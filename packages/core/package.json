@@ -1,0 +1,19 @@
+{
+  "name": "@tuo/player-core",
+  "version": "0.1.0",
+  "description": "Engine-agnostic core of @tuo/player: types, source classification, engine selection, canPlay evaluation, error taxonomy. Zero runtime dependencies.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "files": ["dist"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./caps/web": { "types": "./dist/caps/web.d.ts", "import": "./dist/caps/web.js" },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json",
+    "gen:caps": "node --experimental-strip-types scripts/gen-caps.ts"
+  }
+}

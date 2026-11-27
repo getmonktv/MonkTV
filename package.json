@@ -1,0 +1,118 @@
+{
+  "name": "tuo-player-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "scripts": {
+    "build": "pnpm -r --filter ./packages/* run build",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "vitest run",
+    "test:types": "vitest run --typecheck.only",
+    "test:node-import": "node tests/node-import.mjs",
+    "check:publish": "pnpm -r --filter ./packages/* exec publint && pnpm -r --filter ./packages/* exec attw --pack . --profile esm-only",
+    "size": "size-limit",
+    "fixtures": "bash fixtures/gen.sh",
+    "e2e": "playwright test -c tests/e2e/playwright.config.ts",
+    "demo": "pnpm --filter demo dev",
+    "demo:build": "pnpm --filter demo build",
+    "check": "pnpm build && pnpm test && pnpm test:node-import && pnpm check:publish && pnpm size"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
+    "@changesets/cli": "3.0.3",
+    "@playwright/test": "1.65.1",
+    "@size-limit/preset-small-lib": "14.3.0",
+    "@types/node": "24.19.4",
+    "expect-type": "1.4.0",
+    "publint": "0.3.25",
+    "size-limit": "14.3.0",
+    "tsdown": "0.23.7",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "size-limit": [
+    {
+      "name": "core .",
+      "path": "packages/core/dist/index.js",
+      "limit": "10 kB",
+      "gzip": true
+    },
+    {
+      "name": "core ./caps/web",
+      "path": "packages/core/dist/caps/web.js",
+      "limit": "6 kB",
+      "gzip": true
+    },
+    {
+      "name": "web . (createPlayer + probe, no engines)",
+      "path": "packages/web/dist/index.js",
+      "import": "{ createPlayer, probeCapabilities }",
+      "limit": "6 kB",
+      "gzip": true,
+      "ignore": [
+        "@tuo/player-core",
+        "@tuo/player-core/caps/web",
+        "hls.js"
+      ]
+    },
+    {
+      "name": "engine html-video",
+      "path": "packages/web/dist/engines/html-video.js",
+      "limit": "3 kB",
+      "gzip": true,
+      "ignore": [
+        "@tuo/player-core"
+      ]
+    },
+    {
+      "name": "engine hlsjs",
+      "path": "packages/web/dist/engines/hlsjs.js",
+      "limit": "3 kB",
+      "gzip": true,
+      "ignore": [
+        "hls.js",
+        "@tuo/player-core"
+      ]
+    },
+    {
+      "name": "engine hlsjs-light",
+      "path": "packages/web/dist/engines/hlsjs-light.js",
+      "limit": "3 kB",
+      "gzip": true,
+      "ignore": [
+        "hls.js",
+        "@tuo/player-core"
+      ]
+    },
+    {
+      "name": "engine shaka",
+      "path": "packages/web/dist/engines/shaka.js",
+      "limit": "3 kB",
+      "gzip": true,
+      "ignore": [
+        "shaka-player",
+        "@tuo/player-core"
+      ]
+    },
+    {
+      "name": "engine shaka-dash",
+      "path": "packages/web/dist/engines/shaka-dash.js",
+      "limit": "3 kB",
+      "gzip": true,
+      "ignore": [
+        "shaka-player",
+        "@tuo/player-core"
+      ]
+    },
+    {
+      "name": "engine mpegts",
+      "path": "packages/web/dist/engines/mpegts.js",
+      "limit": "3 kB",
+      "gzip": true,
+      "ignore": [
+        "mpegts.js",
+        "@tuo/player-core"
+      ]
+    }
+  ]
+}
