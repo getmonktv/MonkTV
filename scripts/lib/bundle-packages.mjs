@@ -35,3 +35,23 @@ export function bundlePackages(distDir) {
   }
   return pkgs;
 }
+
+/** Returns Map<package, Set<package root dir>> from the real paths in the sourcemaps (pnpm store paths included),
+ *  so transitive packages that are not hoisted to the top-level node_modules (core-js, systemjs) still resolve. */
+export function bundlePackageRoots(distDir) {
+  const roots = new Map();
+  for (const map of walk(distDir, '.map')) {
+    const json = JSON.parse(readFileSync(map, 'utf8'));
+    for (const s of json.sources ?? []) {
+      const abs = resolve(dirname(map), json.sourceRoot ?? '', s).replace(/\\/g, '/');
+      const i = abs.lastIndexOf('node_modules/');
+      if (i < 0) continue;
+      const nm = NM.exec(abs.slice(i));
+      if (!nm || nm[1].startsWith('.vite')) continue;
+      const root = abs.slice(0, i + 'node_modules/'.length + nm[1].length);
+      if (!roots.has(nm[1])) roots.set(nm[1], new Set());
+      roots.get(nm[1]).add(root);
+    }
+  }
+  return roots;
+}

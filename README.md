@@ -58,8 +58,17 @@ Tested peer versions (pinned devDependencies, also in `testedPeers`): `hls.js@1.
 
 `dist` is lowered to ES2017 (`?.`, `??`, class fields, object spread transpiled; `import()` kept), so consumers never
 transpile `node_modules`. Web apps: Vite `build.target ['chrome68','edge79','firefox78','safari15']`. TV apps:
-`@vitejs/plugin-legacy` with `targets: ['chrome 68']`, `renderModernChunks: false` (classic SystemJS chunks that load
-from `file:`, usage-based polyfills). See `fixtures/apps/*`.
+`@vitejs/plugin-legacy` with `targets: ['chrome 68']`, `renderModernChunks: false` (classic SystemJS chunks,
+usage-based polyfills). See `fixtures/apps/*`.
+
+TV build requirement: packaged apps (.wgt/.ipk) open `index.html` from `file:`, whose origin is `null`. plugin-legacy
+marks its two `<script>` tags `crossorigin`, and desktop Chromium then blocks them ("blocked by CORS policy", then
+"System is not defined"). The TV fixture configs add a post-order `transformIndexHtml` plugin that removes `crossorigin`
+from the `vite-legacy-polyfill` and `vite-legacy-entry` tags only; copy it into your TV app's `vite.config.ts`.
+`tests/e2e/tv-file.spec.ts` opens both TV builds from `file://` in Chromium, with and without
+`--allow-file-access-from-files`, and checks that the player starts and SystemJS loads the lazy `hls-legacy` chunk.
+Desktop Chromium is only a proxy: loading from the packaged origin on real Tizen/webOS devices is still unverified
+(device gate, spec item 17).
 
 ### Features (web only, never in presets)
 

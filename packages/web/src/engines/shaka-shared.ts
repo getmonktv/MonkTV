@@ -1,6 +1,6 @@
 import { evaluateFormat } from '@tuo/player-core';
 import type {
-  EngineAdapter, EngineContext, EngineInstance, EngineLoadOptions, KeySystem, PlaybackStats, RequestType,
+  EngineAdapter, EngineContext, PlayerError, EngineInstance, EngineLoadOptions, KeySystem, PlaybackStats, RequestType,
   SourceKind, SubtitleInput, TextTrack, Tracks,
 } from '@tuo/player-core';
 import { isCrossOrigin, VideoInstanceBase, importPeer } from './common';
@@ -57,19 +57,20 @@ class ShakaInstance extends VideoInstanceBase {
         if (c.licenseUrl) servers[KS[k]] = c.licenseUrl;
         if (c.clearKeys) clearKeys = c.clearKeys;
         if (c.licenseHeaders) Object.assign(licenseHeaders, c.licenseHeaders);
-        advanced[KS[k]] = {
-          ...(c.videoRobustness ? { videoRobustness: c.videoRobustness } : {}),
-          ...(c.audioRobustness ? { audioRobustness: c.audioRobustness } : {}),
-          ...(c.certificateUrl ? { serverCertificateUri: c.certificateUrl } : {}),
-          ...(c.persistentLicense ? { persistentStateRequired: true } : {}),
-        };
+        const a: Record<string, unknown> = {};
+        if (c.videoRobustness) a.videoRobustness = c.videoRobustness;
+        if (c.audioRobustness) a.audioRobustness = c.audioRobustness;
+        if (c.certificateUrl) a.serverCertificateUri = c.certificateUrl;
+        if (c.persistentLicense) a.persistentStateRequired = true;
+        advanced[KS[k]] = a;
       }
     }
     const webkit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
-    player.configure({
-      ...(drm ? { drm: { servers, advanced, ...(clearKeys ? { clearKeys } : {}) } } : {}),
-      ...(drm?.systems.fairplay && webkit ? { streaming: { useNativeHlsForFairPlay: true } } : {}),
-    });
+    // No object spread in this file: spread is ES2018 and the ES2017 build would pull in a helper (Q9 budget).
+    const cfg: Record<string, unknown> = {};
+    if (drm) cfg.drm = clearKeys ? { servers, advanced, clearKeys } : { servers, advanced };
+    if (drm?.systems.fairplay && webkit) cfg.streaming = { useNativeHlsForFairPlay: true };
+    player.configure(cfg);
     if (this.ctx.options.engineConfig?.shaka) player.configure(this.ctx.options.engineConfig.shaka);
 
     const RT = shaka.net.NetworkingEngine.RequestType;
@@ -83,7 +84,7 @@ class ShakaInstance extends VideoInstanceBase {
         if (!t) return;
         Object.assign(request.headers, t === 'license' ? licenseHeaders : headers);
         if (!filter) return;
-        const patch = await filter({ url: request.uris[0] ?? '', headers: { ...request.headers }, type: t });
+        const patch = await filter({ url: request.uris[0] ?? '', headers: Object.assign({}, request.headers), type: t });
         if (!patch) return;
         if (patch.url) request.uris[0] = patch.url;
         if (patch.headers) Object.assign(request.headers, patch.headers);
@@ -104,20 +105,21 @@ class ShakaInstance extends VideoInstanceBase {
     } catch (err) {
       const se = err as ShakaErrorLike;
       if (typeof se?.code !== 'number') throw err;
-      const m = mapShakaError({ ...se, severity: 2 }, isCrossOrigin);
-      throw this.ctx.makeError(m.code, { fatal: true, evidence: 'engine', ...this.partial(m, se) });
+      const m = mapShakaError(Object.assign({}, se, { severity: 2 }), isCrossOrigin);
+      throw this.ctx.makeError(m.code, Object.assign({ fatal: true, evidence: 'engine' as const }, this.partial(m, se)));
     }
     this.events.emit('state', { live: player.isLive() });
     this.emitTracks();
   }
 
   private partial(m: ReturnType<typeof mapShakaError>, se: ShakaErrorLike) {
-    return {
-      message: m.message, confidence: m.confidence, scope: m.scope, engine: 'shaka' as const,
+    const p: Partial<PlayerError> = {
+      message: m.message, confidence: m.confidence, scope: m.scope, engine: 'shaka',
       native: { code: se.code, message: `category ${se.category}` },
-      ...(m.httpStatus !== undefined ? { params: { httpStatus: m.httpStatus } } : {}),
-      ...(m.retryAfterMs !== undefined ? { retryAfterMs: m.retryAfterMs } : {}),
     };
+    if (m.httpStatus !== undefined) p.params = { httpStatus: m.httpStatus };
+    if (m.retryAfterMs !== undefined) p.retryAfterMs = m.retryAfterMs;
+    return p;
   }
 
   protected engineTracks(): Tracks {
@@ -191,7 +193,7 @@ class ShakaInstance extends VideoInstanceBase {
   getStats(): Partial<PlaybackStats> {
     const base = super.getStats();
     const s = this.player?.getStats();
-    return s ? { ...base, currentBitrate: s.streamBandwidth || undefined, bandwidthEstimate: s.estimatedBandwidth || undefined, liveLatency: s.liveLatency || undefined } : base;
+    return s ? Object.assign(base, { currentBitrate: s.streamBandwidth || undefined, bandwidthEstimate: s.estimatedBandwidth || undefined, liveLatency: s.liveLatency || undefined }) : base;
   }
 
   protected async teardown(): Promise<void> {

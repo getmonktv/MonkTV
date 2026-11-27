@@ -111,12 +111,12 @@ export abstract class VideoInstanceBase implements EngineInstance {
 
   protected fail(code: PlaybackReasonCode, partial: Partial<PlayerError>): void {
     if (this.destroyed) return;
-    this.events.emit('error', this.ctx.makeError(code, { fatal: true, evidence: 'engine', ...partial }));
+    this.events.emit('error', this.ctx.makeError(code, Object.assign({ fatal: true, evidence: 'engine' as const }, partial)));
   }
 
   protected warn(code: PlaybackReasonCode, partial: Partial<PlayerError>): void {
     if (this.destroyed) return;
-    this.events.emit('warning', this.ctx.makeError(code, { fatal: false, evidence: 'engine', ...partial }));
+    this.events.emit('warning', this.ctx.makeError(code, Object.assign({ fatal: false, evidence: 'engine' as const }, partial)));
   }
 
   protected emitTracks(): void {

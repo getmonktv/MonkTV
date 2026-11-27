@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bundlePackages } from './lib/bundle-packages.mjs';
+import { bundlePackages, bundlePackageRoots } from './lib/bundle-packages.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const YEAR = 2026;
@@ -49,6 +49,30 @@ function installed(name, fromDir) {
   } catch { return null; }
 }
 
+/** package.json read from a real package root (the path a sourcemap points at), or null. */
+function fromRoot(name, roots, distDir) {
+  for (const raw of roots ?? []) {
+    let dir = raw;
+    // plugin-legacy builds its polyfill chunk in a separate pass, so its sourcemap paths are relative to another
+    // directory; the pnpm store segment (<pkg>@<version>/node_modules/<pkg>) still pins the exact package version.
+    const store = new RegExp(`/([^/]+@[^/]+)/node_modules/${name.replace('/', '\\/')}$`).exec(raw);
+    if (!existsSync(dir) && store) {
+      for (let up = distDir; ; up = dirname(up)) {
+        const cand = join(up, 'node_modules', '.pnpm', store[1], 'node_modules', name);
+        if (existsSync(cand)) { dir = cand; break; }
+        if (dirname(up) === up) break;
+      }
+    }
+    const p = join(dir, 'package.json');
+    if (!existsSync(p)) continue;
+    const json = JSON.parse(readFileSync(p, 'utf8'));
+    if (json.name === name) return { json, dir };
+  }
+  return null;
+}
+
+const unresolved = [];
+
 function licenseText(dir) {
   const f = readdirSync(dir).find((n) => /^(licen[sc]e|copying)(\.(md|txt))?$/i.test(n));
   return f ? readFileSync(join(dir, f), 'utf8').trim() : null;
@@ -67,7 +91,7 @@ ${repo(j)}/tree/${j.version}  (npm: https://www.npmjs.com/package/jassub/v/${j.v
 function notices(entries, header) {
   const parts = [header, ''];
   for (const { name, kind, info } of entries) {
-    if (!info) { parts.push(`${name} (${kind}): NOT INSTALLED, license not verified`, ''); continue; }
+    if (!info) { unresolved.push(name); parts.push(`${name} (${kind}): NOT INSTALLED, license not verified`, ''); continue; }
     const j = info.json;
     parts.push('-'.repeat(78), `${name}@${j.version}  [${kind}]`, `License: ${j.license ?? 'UNKNOWN'}`, `Source: ${repo(j)}`);
     if (name === 'jassub') parts.push('', LGPL_NOTE(j));
@@ -82,7 +106,10 @@ const args = process.argv.slice(2);
 if (args[0] === '--bundle') {
   const dist = resolve(args[1]);
   const pkgs = [...bundlePackages(dist).keys()].filter((n) => !n.startsWith('@tuo/')).sort();
-  const entries = pkgs.map((name) => ({ name, kind: 'bundled', info: installed(name, dirname(dist)) }));
+  const roots = bundlePackageRoots(dist);
+  // Resolve from the real path in the sourcemap first: transitive deps of @vitejs/plugin-legacy (core-js, systemjs)
+  // live only in the pnpm store, not in a top-level node_modules.
+  const entries = pkgs.map((name) => ({ name, kind: 'bundled', info: fromRoot(name, roots.get(name), dist) ?? installed(name, dirname(dist)) }));
   writeFileSync(join(dist, 'THIRD_PARTY_NOTICES'), notices(entries, `Third-party code bundled in this build (from its sourcemaps): ${pkgs.length ? pkgs.join(', ') : 'none'}.`));
   console.log(`notices ${args[1]}: ${pkgs.join(', ') || '(none)'}`);
 } else {
@@ -97,4 +124,10 @@ if (args[0] === '--bundle') {
     writeFileSync(join(dir, 'THIRD_PARTY_NOTICES'), notices(entries, `${json.name} is MIT licensed (see LICENSE). Third-party packages it depends on or loads as optional peers: ${entries.length ? entries.map((e) => e.name).join(', ') : 'none'}.`));
     console.log(`${json.name}: LICENSE + THIRD_PARTY_NOTICES (${entries.map((e) => `${e.name} ${e.info?.json.license}`).join(', ') || 'no third-party deps'})`);
   }
+}
+
+// A bundled package whose license cannot be read breaks Q3: fail the build instead of writing a placeholder.
+if (unresolved.length) {
+  console.error(`notices: license not resolved for ${[...new Set(unresolved)].join(', ')}`);
+  process.exit(1);
 }
