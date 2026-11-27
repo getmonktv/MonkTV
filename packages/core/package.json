@@ -1,19 +1,36 @@
 {
   "name": "@tuo/player-core",
   "version": "0.1.0",
-  "description": "Engine-agnostic core of @tuo/player: types, source classification, engine selection, canPlay evaluation, error taxonomy. Zero runtime dependencies.",
-  "license": "UNLICENSED",
+  "description": "Engine-agnostic core of @tuo/player: types, source classification, engine selection, canPlay evaluation, error taxonomy, generated capability tables. Zero runtime dependencies, no DOM.",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
-  "files": ["dist"],
+  "files": [
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES"
+  ],
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
-    "./caps/web": { "types": "./dist/caps/web.d.ts", "import": "./dist/caps/web.js" },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./caps/web": {
+      "types": "./dist/caps/web.d.ts",
+      "import": "./dist/caps/web.js"
+    },
+    "./caps/tizen": {
+      "types": "./dist/caps/tizen.d.ts",
+      "import": "./dist/caps/tizen.js"
+    },
+    "./caps/webos": {
+      "types": "./dist/caps/webos.d.ts",
+      "import": "./dist/caps/webos.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
     "build": "tsdown",
-    "typecheck": "tsc -p tsconfig.json",
-    "gen:caps": "node --experimental-strip-types scripts/gen-caps.ts"
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
   }
 }

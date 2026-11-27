@@ -3,7 +3,7 @@ import type {
   EngineAdapter, EngineContext, EngineInstance, EngineLoadOptions, KeySystem, PlaybackStats, RequestType,
   SourceKind, SubtitleInput, TextTrack, Tracks,
 } from '@tuo/player-core';
-import { isCrossOrigin, VideoInstanceBase } from './common';
+import { isCrossOrigin, VideoInstanceBase, importPeer } from './common';
 import { mapShakaError, type ShakaErrorLike } from './map-shaka';
 
 /* Minimal structural types for the parts of the Shaka 5.3.6 API we call. */
@@ -175,7 +175,7 @@ class ShakaInstance extends VideoInstanceBase {
     let uri: string;
     if ('url' in sub) uri = sub.url;
     else {
-      const blob = typeof sub.content === 'string' ? new Blob([sub.content], { type: mime }) : sub.content;
+      const blob = typeof sub.content === 'string' ? new Blob([sub.content], { type: mime }) : (sub.content as Blob);
       uri = URL.createObjectURL(blob);
       this.blobs.push(uri);
     }
@@ -214,7 +214,7 @@ export function makeShakaAdapter(kinds: SourceKind[], importer: () => Promise<un
         : evaluateFormat('shaka', source, kind, caps, { container }),
     supportsRequestFilter: true,
     async create(ctx: EngineContext): Promise<EngineInstance> {
-      const mod = (await importer()) as { default?: ShakaNs } & Partial<ShakaNs>;
+      const mod = (await importPeer(ctx, 'shaka-player', importer)) as { default?: ShakaNs } & Partial<ShakaNs>;
       const shaka = (mod.default ?? mod) as ShakaNs;
       return new ShakaInstance(ctx, shaka);
     },

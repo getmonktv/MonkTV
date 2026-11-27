@@ -10,6 +10,7 @@ import type {
   ContainerId,
   EngineAdapter,
   EngineEvaluation,
+  MixedContentReport,
   EngineId,
   PlaybackReason,
   PlaybackReasonCode,
@@ -298,7 +299,7 @@ export function evaluateFormat(
 
 export interface EvaluateOptions {
   hasRequestFilter?: boolean;
-  engineOrder?: Partial<Record<SourceKind, EngineId[]>>;
+  engineOrder?: Partial<Record<SourceKind, readonly EngineId[]>>;
   /** Only consider these engines. */
   only?: EngineId[];
   sniff?: SniffSignature;
@@ -313,6 +314,25 @@ const SEVERITY: Partial<Record<PlaybackReasonCode, number>> = {
 const sev = (r: PlaybackReason) => (r.confidence === 'likely' ? 10 : 0) + (SEVERITY[r.code] ?? 5);
 
 /** Pure, synchronous canPlay verdict (spec 1.5). */
+/**
+ * Q7: deterministic mixed-content report. isMixedContent comes only from the page (secure context, protocol)
+ * and the media URL scheme; the outcome comes only from the caps table policy (with its id and confidence).
+ * Without a table the outcome is 'unknown': it is never guessed.
+ */
+export function mixedContentReport(caps: Capabilities, url: string, engine: EngineId): MixedContentReport {
+  const w = caps.runtime.web;
+  const m = /^([a-z][a-z0-9+.-]*:)/i.exec(url);
+  const urlProtocol = m ? m[1]!.toLowerCase() : (w.pageProtocol ?? '');
+  const fetchedBy = engine === 'html-video' ? 'element' : 'fetch';
+  const basis = { secureContext: w.secureContext, ...(w.pageProtocol ? { pageProtocol: w.pageProtocol } : {}), urlProtocol, fetchedBy } as const;
+  const isMixedContent = w.pageProtocol === 'https:' && (urlProtocol === 'http:' || urlProtocol === 'ws:');
+  if (!isMixedContent) return { isMixedContent, outcome: 'not-applicable', basis };
+  const policy = caps.mixedContent?.[fetchedBy];
+  if (!policy) return { isMixedContent, outcome: 'unknown', basis };
+  const outcome = policy.minChromium !== undefined && w.chromium !== undefined && w.chromium < policy.minChromium && policy.below ? policy.below : policy.outcome;
+  return { isMixedContent, outcome, policyId: policy.id, confidence: policy.confidence, basis };
+}
+
 export function evaluate(
   source: PlayerSource,
   caps: Capabilities,
@@ -334,8 +354,6 @@ export function evaluate(
   let ranked = selectEngine(kind, container, engines, caps, source, { hasRequestFilter: opts.hasRequestFilter, engineOrder: opts.engineOrder });
   if (opts.only) ranked = ranked.filter((r) => opts.only!.indexOf(r.engine) >= 0);
 
-  const pageProtocol = caps.runtime.web.pageProtocol;
-  const mixed = pageProtocol === 'https:' && /^http:/i.test(source.url);
   const hasHeaders = !!source.headers && Object.keys(source.headers).length > 0;
 
   const candidates: Array<CanPlayCandidate & { degraded: PlaybackReason[]; unknowns: CanPlayUnknown[] }> = [];
@@ -352,9 +370,16 @@ export function evaluate(
     const pre: PlaybackReason[] = [];
     const preDegraded: PlaybackReason[] = [];
     let preVerdict: CanPlayVerdict = 'yes';
-    if (mixed) {
-      pre.push(reason('NETWORK_MIXED_CONTENT', `http:// media on an https:// page is blocked by ${rt} (mixed content)`, { engine: r.engine, evidence: 'static', scope: 'network', params: { pageProtocol: 'https:', urlProtocol: 'http:' } }));
-      preVerdict = 'no';
+    const mc = mixedContentReport(caps, source.url, r.engine);
+    if (mc.isMixedContent) {
+      const params = { pageProtocol: 'https:', urlProtocol: mc.basis.urlProtocol, outcome: mc.outcome, ...(mc.policyId ? { policyId: mc.policyId, confidence: mc.confidence! } : {}) };
+      if (mc.outcome === 'blocked') {
+        pre.push(reason('NETWORK_MIXED_CONTENT', `http:// media on an https:// page is blocked by ${rt} (${mc.policyId})`, { engine: r.engine, evidence: 'static', scope: 'network', params }));
+        preVerdict = 'no';
+      } else if (mc.outcome !== 'allowed') {
+        preDegraded.push(reason('NETWORK_MIXED_CONTENT', `http:// media on an https:// page: ${mc.outcome} (${mc.policyId ?? 'no policy in caps'})`, { engine: r.engine, evidence: 'static', scope: 'network', params }));
+        if (preVerdict === 'yes') preVerdict = 'maybe';
+      }
     }
     if (source.userAgent) {
       pre.push(reason('NETWORK_HEADERS_UNSUPPORTED', `Browsers forbid setting User-Agent; ${en} on ${rt} cannot send it`, { engine: r.engine, evidence: 'static', scope: 'network', params: { header: 'User-Agent' } }));
@@ -411,6 +436,7 @@ export function evaluate(
     degraded: picked ? picked.degraded : [],
     candidates: candidates.map((c) => ({ engine: c.engine, verdict: c.verdict, reasons: c.reasons })),
     unknowns: picked ? picked.unknowns : [],
+    ...(picked ? { mixedContent: mixedContentReport(caps, source.url, picked.engine) } : {}),
   };
 }
 

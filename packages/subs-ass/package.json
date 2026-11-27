@@ -1,0 +1,21 @@
+{
+  "name": "@tuo/player-subs-ass",
+  "version": "0.1.0",
+  "description": "Optional ASS/SSA subtitle renderer for @tuo/player-web, built on JASSUB (libass WASM). Not referenced by the TV presets.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": ["dist", "LICENSE", "THIRD_PARTY_NOTICES", "README.md"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@tuo/player-core": "workspace:0.1.0",
+    "jassub": "2.5.38"
+  }
+}

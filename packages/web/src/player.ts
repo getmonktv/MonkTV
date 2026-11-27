@@ -41,6 +41,8 @@ interface Session {
   prefApplied: boolean;
   reconnects: number;
   fallbackUsed: boolean;
+  /** Sidecars shown by an optional SubtitleRenderer (e.g. ASS); destroyed with the engine instance. */
+  rendered: Array<{ track: TextTrack; setOffset?(s: number): void; destroy(): void }>;
   startupTimer?: ReturnType<typeof setTimeout>;
   stallTimer?: ReturnType<typeof setInterval>;
   lastProgressAt: number;
@@ -157,7 +159,7 @@ class WebPlayer implements Player {
     let inspectedCodecs: string | undefined;
     const loadActive = !!this.session && !this.session.ended && this.store.getState().status === 'loading';
     if (options.inspect === 'sniff' && !loadActive) {
-      const r = await sniff(source.url, { headers: source.headers, signal: options.signal, timeoutMs: options.timeoutMs });
+      const r = await sniff(source.url, { headers: source.headers, signal: options.signal as AbortSignal | undefined, timeoutMs: options.timeoutMs });
       sniffSig = r.signature;
     }
     if (options.inspect === 'manifest' && !loadActive && !source.codecs) {
@@ -177,7 +179,7 @@ class WebPlayer implements Player {
     const caps = await this.capabilitiesFor(source, engines, inspectedCodecs);
     const res = evaluate(source, caps, engines, {
       hasRequestFilter: !!this.options.requestFilter,
-      engineOrder: this.options.engineOrder,
+      engineOrder: this.options.engineOrder ?? this.options.caps?.engineOrder,
       ...(options.engines || forced ? { only: forced ? [forced] : options.engines! } : {}),
       ...(sniffSig ? { sniff: sniffSig } : {}),
       ...(inspectedCodecs ? { inspectedCodecs } : {}),
@@ -187,11 +189,12 @@ class WebPlayer implements Player {
   }
 
   private async capabilitiesFor(source: PlayerSource, engines: EngineAdapter[], codecs?: string): Promise<Capabilities> {
-    const base = this.caps ?? (this.caps = await probeCapabilities());
+    const table = this.options.caps;
+    const base = this.caps ?? (this.caps = await probeCapabilities(table ? { caps: table } : {}));
     const reqs = probeRequests(source, Array.from(new Set(engines.map((e) => e.id))), base, codecs);
     const drm = source.drm ? (Object.keys(source.drm.systems) as Array<keyof typeof source.drm.systems>) : undefined;
     if (!reqs.length && !drm) return base;
-    const extra = await probeCapabilities({ requests: reqs, ...(drm ? { drm } : {}) });
+    const extra = await probeCapabilities({ requests: reqs, ...(drm ? { drm } : {}), ...(table ? { caps: table } : {}) });
     return { ...base, runtime: { ...base.runtime, answers: { ...base.runtime.answers, ...extra.runtime.answers }, drm: { ...base.runtime.drm, ...extra.runtime.drm } } };
   }
 
@@ -230,7 +233,7 @@ class WebPlayer implements Player {
     const adapter = this.options.engines.find((e) => e.id === preflight.engine && e.kinds.indexOf(preflight.kind) >= 0) ?? this.options.engines.find((e) => e.id === preflight.engine)!;
     const session: Session = {
       token, source, url: source.url, headers: source.headers, engine: adapter, instance: null, abort, preflight, startedAt,
-      everPlayed: false, firstFrameSent: false, refreshed: false, prefApplied: false, reconnects: 0, fallbackUsed: false,
+      everPlayed: false, firstFrameSent: false, refreshed: false, prefApplied: false, reconnects: 0, fallbackUsed: false, rendered: [],
       lastProgressAt: Date.now(), lastTime: 0, ended: false,
     };
     this.session = session;
@@ -325,7 +328,7 @@ class WebPlayer implements Player {
     this.setStatus('ready');
     if (this.store.getState().live) this.armStallTimer(session, video);
     for (const sub of session.source.subtitles ?? []) {
-      if (instance.addSubtitle) instance.addSubtitle(sub).catch((w: PlayerError) => this.emit('warning', classifyError(w, { fatal: false })));
+      this.addSidecar(session, instance, sub).catch((w: PlayerError) => this.emit('warning', classifyError(w, { fatal: false })));
     }
     if (this.options.autoplay !== false) {
       instance.play().catch((e: unknown) => {
@@ -474,9 +477,12 @@ class WebPlayer implements Player {
     }
     if (live && err.phase === 'playback' && reconnectable) err.attempt = session.reconnects;
 
-    // 3. Optional one-hop engine fallback for UNSUPPORTED_* / MEDIA_CORRUPT.
-    if (this.options.engineFallback && !session.fallbackUsed && err.recovery === 'other-engine' && others.length) {
-      const next = this.options.engines.find((e) => e.id === others[0]!.engine);
+    // 3. One-hop engine fallback. Q8: native HLS failing falls back to hls.js automatically (when registered);
+    //    other engines fall back only with options.engineFallback, for UNSUPPORTED_* / MEDIA_CORRUPT.
+    const nativeHls = session.engine.id === 'html-video' && session.preflight.kind === 'hls' && AUTH_CODES.indexOf(err.code) < 0 && err.code !== 'NETWORK_MIXED_CONTENT';
+    const hlsjsNext = nativeHls ? this.options.engines.find((e) => e.id === 'hlsjs' && e.isAvailable()) : undefined;
+    if (!session.fallbackUsed && (hlsjsNext || this.options.engineFallback && err.recovery === 'other-engine' && others.length)) {
+      const next = hlsjsNext ?? this.options.engines.find((e) => e.id === others[0]!.engine);
       if (next) {
         session.fallbackUsed = true;
         this.emit('warning', { ...err, fatal: false });
@@ -501,6 +507,7 @@ class WebPlayer implements Player {
 
   private async teardownInstance(session: Session): Promise<void> {
     this.clearTimers(session);
+    for (const r of session.rendered.splice(0)) { try { r.destroy(); } catch (e) { this.log('warn', 'subtitle renderer destroy failed', e); } }
     const inst = session.instance;
     session.instance = null;
     if (inst) {
@@ -584,14 +591,38 @@ class WebPlayer implements Player {
   async addSubtitle(sub: SubtitleInput): Promise<TextTrack> {
     const i = this.inst();
     if (!i) throw makeError('ABORTED', { message: 'No source loaded', fatal: false, phase: 'playback' });
-    if (!i.addSubtitle) throw makeError('UNSUPPORTED_SUBTITLE_FORMAT', { fatal: false, phase: 'playback', message: `${this.session!.engine.id} cannot add sidecar subtitles`, params: { format: sub.format } });
+    return this.addSidecar(this.session!, i, sub);
+  }
+
+  /**
+   * Sidecar routing: a registered SubtitleRenderer that handles the format and passes its feature check wins;
+   * otherwise the engine's text path (WebVTT through <track>, any format through Shaka). Anything else is a
+   * typed UNSUPPORTED_SUBTITLE_FORMAT: SRT/ASS have no text parser in v1 (Q2 gate: media-captions not adopted).
+   */
+  private async addSidecar(session: Session, i: EngineInstance, sub: SubtitleInput): Promise<TextTrack> {
+    const renderer = (this.options.subtitleRenderers ?? []).find((r) => r.formats.indexOf(sub.format) >= 0 && r.isAvailable());
+    if (renderer && this.video) {
+      const r = await renderer.attach(this.video, sub, { signal: session.abort.signal });
+      if (this.session !== session || session.ended) { r.destroy(); throw makeError('ABORTED', { fatal: false, phase: 'playback', message: 'Session ended' }); }
+      session.rendered.push(r);
+      this.store.set({ tracks: this.mergedTracks(i) });
+      return r.track;
+    }
+    if (!i.addSubtitle) throw makeError('UNSUPPORTED_SUBTITLE_FORMAT', { fatal: false, phase: 'playback', message: `${session.engine.id} cannot add sidecar subtitles`, params: { format: sub.format } });
     const t = await i.addSubtitle(sub);
-    this.store.set({ tracks: i.getTracks() });
+    this.store.set({ tracks: this.mergedTracks(i) });
     return t;
+  }
+
+  private mergedTracks(i: EngineInstance) {
+    const t = i.getTracks();
+    const extra = this.session ? this.session.rendered.map((r) => r.track) : [];
+    return extra.length ? { ...t, text: t.text.concat(extra) } : t;
   }
 
   setSubtitleOffset(seconds: number): void {
     this.inst()?.setSubtitleOffset?.(seconds);
+    for (const r of this.session?.rendered ?? []) r.setOffset?.(seconds);
     this.store.set({ subtitleOffset: seconds });
   }
 

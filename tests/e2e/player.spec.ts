@@ -227,13 +227,19 @@ test('CORS off on origin B -> NETWORK_CORS likely (MSE engine)', async ({ page }
   expect(r.err).toMatchObject({ code: 'NETWORK_CORS', confidence: 'likely', category: 'network-blocked' });
 });
 
-test('mixed content from https page -> NETWORK_MIXED_CONTENT certain, preflight', async ({ page }) => {
+test('mixed content from https page (Q7): fetch engines blocked in preflight, <video> per caps policy', async ({ page }) => {
   await open(page, 'https://localhost:4443');
-  await build(page);
-  const r = await load(page, { url: x(A, '-', 'mp4_h264_aac.mp4') });
+  await build(page, { engineIds: ['hlsjs', 'mpegts', 'shaka'] });
+  // hls.js fetches over XHR/fetch: blockable mixed content -> typed preflight error, certain, with the policy id.
+  const r = await load(page, { url: x(A, '-', 'hls_ts/master.m3u8') });
   expect(r.err).toMatchObject({ code: 'NETWORK_MIXED_CONTENT', phase: 'preflight' });
-  const cp = await canPlay(page, { url: x(A, '-', 'mp4_h264_aac.mp4') });
-  expect(cp.reasons[0]).toMatchObject({ code: 'NETWORK_MIXED_CONTENT', confidence: 'certain' });
+  const hls = await canPlay(page, { url: x(A, '-', 'hls_ts/master.m3u8') });
+  expect(hls.reasons[0]).toMatchObject({ code: 'NETWORK_MIXED_CONTENT', confidence: 'certain', params: { outcome: 'blocked', policyId: 'web-fetch-blocked' } });
+  await build(page);
+  // <video src>: the table says the browser upgrades to https (Mixed Content Level 2); the report never guesses.
+  const mp4 = await canPlay(page, { url: x(A, '-', 'mp4_h264_aac.mp4') });
+  expect(mp4.mixedContent).toMatchObject({ isMixedContent: true, outcome: 'auto-upgraded', policyId: 'web-element-autoupgrade', confidence: 'spec', basis: { pageProtocol: 'https:', urlProtocol: 'http:', fetchedBy: 'element' } });
+  expect(mp4.degraded[0]).toMatchObject({ code: 'NETWORK_MIXED_CONTENT' });
 });
 
 for (const status of [401, 403, 404]) {

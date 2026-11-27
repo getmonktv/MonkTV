@@ -1,0 +1,8 @@
+{
+  "name": "fixture-web",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "vite build" },
+  "dependencies": { "@tuo/player-core": "workspace:0.1.0", "@tuo/player-web": "workspace:0.1.0", "hls.js": "1.7.4", "shaka-player": "5.3.6", "mpegts.js": "1.8.2" },
+  "devDependencies": { "vite": "7.3.1" }
+}

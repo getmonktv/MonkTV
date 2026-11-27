@@ -1,16 +1,20 @@
+// Q6 demo: the open web always uses presets/web (caps + engine order + adapters; libraries stay lazy).
 import { createPlayer } from '@tuo/player-web';
-import { htmlVideoEngine } from '@tuo/player-web/engines/html-video';
-import { hlsjsEngine } from '@tuo/player-web/engines/hlsjs';
-import { shakaEngine } from '@tuo/player-web/engines/shaka';
-import { mpegtsEngine } from '@tuo/player-web/engines/mpegts';
+import * as preset from '@tuo/player-web/presets/web';
+import { fullscreenSupport } from '@tuo/player-web/features/fullscreen';
+import { pipSupport } from '@tuo/player-web/features/pip';
+import { bindMediaSession, mediaSessionSupported } from '@tuo/player-web/features/media-session';
+import { airplaySupported, hlsjsAirplay } from '@tuo/player-web/features/airplay';
 import type { EngineAdapter, Player, PlayerEvents, PlayerOptions, PlayerSource } from '@tuo/player-web';
 
-const ALL: EngineAdapter[] = [htmlVideoEngine, hlsjsEngine, shakaEngine, mpegtsEngine];
+const ALL: EngineAdapter[] = preset.engines;
+const BASE: Partial<PlayerOptions> = { caps: preset.caps, engineConfig: { hlsjsSetup: hlsjsAirplay } };
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const A = location.origin.startsWith('https') ? 'http://localhost:4000' : location.origin;
 const B = 'http://127.0.0.1:4001';
 const x = (o: string, t: string, f: string) => `${o}/x/${encodeURIComponent(t)}/${f}`;
 
+// localhost / 127.0.0.1 sources are TEST-ONLY: on the https per-branch deploy they are mixed content.
 const PRESETS: Record<string, Partial<PlayerSource>> = {
   'MP4 H.264/AAC': { url: x(A, '-', 'mp4_h264_aac.mp4') },
   'WebM VP9/Opus': { url: x(A, '-', 'webm_vp9_opus.webm') },
@@ -38,7 +42,7 @@ function engineChoices(): EngineAdapter[] {
 }
 
 function build(opts: Partial<PlayerOptions> = {}): Player {
-  const p = createPlayer({ engines: engineChoices(), logLevel: 'warn', ...opts });
+  const p = createPlayer({ ...BASE, engines: engineChoices(), logLevel: 'warn', ...opts });
   p.attach($('video'));
   const evs: Array<keyof PlayerEvents> = ['statusChange', 'error', 'warning', 'firstFrame', 'sessionEnd', 'reconnecting', 'tracksChange', 'selectionChange', 'seeked'];
   for (const ev of evs) p.on(ev, (payload) => {
@@ -145,7 +149,7 @@ const lab = {
     const engines = engineIds ? ALL.filter((e) => engineIds.indexOf(e.id) >= 0) : ALL;
     void player?.destroy();
     log.length = 0;
-    player = createPlayer({ engines, logLevel: 'silent', ...rest });
+    player = createPlayer({ ...BASE, engines, logLevel: 'silent', ...rest });
     player.attach($('video'));
     const evs: Array<keyof PlayerEvents> = ['statusChange', 'error', 'warning', 'firstFrame', 'sessionEnd', 'reconnecting', 'tracksChange', 'selectionChange'];
     for (const ev of evs) player.on(ev, (payload) => log.push({ ev, payload }));
@@ -154,6 +158,7 @@ const lab = {
   },
   log,
   A, B, x,
+  features: { fullscreenSupport, pipSupport, mediaSessionSupported, airplaySupported, bindMediaSession },
 };
 (window as unknown as { __lab: typeof lab }).__lab = lab;
 init();

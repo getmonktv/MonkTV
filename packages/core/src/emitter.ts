@@ -12,7 +12,7 @@ export class Emitter<Events extends { [K in keyof Events]: unknown }> {
     const set = this.map.get(event);
     if (!set) return;
     for (const cb of Array.from(set)) {
-      try { (cb as (p: Events[E]) => void)(payload); } catch (e) { setTimeout(() => { throw e; }, 0); }
+      try { (cb as (p: Events[E]) => void)(payload); } catch (e) { void Promise.reject(e); }
     }
   }
   clear(): void { this.map.clear(); }

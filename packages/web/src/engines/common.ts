@@ -13,6 +13,21 @@ import type {
   Unsubscribe,
 } from '@tuo/player-core';
 
+/**
+ * Loads an optional peer with import(). A rejected import (peer not installed, or its chunk failed to load)
+ * becomes a typed ENGINE_NOT_INSTALLED with params.package = the npm package to install.
+ */
+export async function importPeer<T>(ctx: Pick<EngineContext, 'makeError'>, pkg: string, load: () => Promise<T>): Promise<T> {
+  try {
+    return await load();
+  } catch (e) {
+    throw ctx.makeError('ENGINE_NOT_INSTALLED', {
+      message: `import('${pkg}') failed: install the optional peer ${pkg} (${String(e)})`,
+      params: { package: pkg },
+    });
+  }
+}
+
 export function isCrossOrigin(url: string): boolean {
   try {
     return new URL(url, location.href).origin !== location.origin;
@@ -75,7 +90,7 @@ export abstract class VideoInstanceBase implements EngineInstance {
   private domListeners: Array<() => void> = [];
 
   constructor(protected ctx: EngineContext, protected engineName: string) {
-    this.video = ctx.video;
+    this.video = ctx.video as HTMLVideoElement; // core keeps the element opaque (no DOM lib)
   }
 
   abstract load(url: string, opts: EngineLoadOptions): Promise<void>;
@@ -175,7 +190,7 @@ export abstract class VideoInstanceBase implements EngineInstance {
     let blobUrl: string | undefined;
     if ('url' in sub) src = sub.url;
     else {
-      const blob = typeof sub.content === 'string' ? new Blob([sub.content], { type: 'text/vtt' }) : sub.content;
+      const blob = typeof sub.content === 'string' ? new Blob([sub.content], { type: 'text/vtt' }) : (sub.content as Blob);
       src = blobUrl = URL.createObjectURL(blob);
     }
     const el = document.createElement('track');

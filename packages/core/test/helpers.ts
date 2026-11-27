@@ -1,4 +1,5 @@
-import { WEB_CAPABILITIES } from '../src/caps/web';
+import { caps as WEB } from '../src/caps/web';
+const WEB_CAPABILITIES = WEB.table as Capabilities['static'] extends never ? never : Record<string, Capabilities['static']>;
 import { evaluateFormat } from '../src/evaluate';
 import type { Capabilities, DecoderProbe, EngineAdapter, EngineId, PlatformId, SourceKind } from '../src/types';
 

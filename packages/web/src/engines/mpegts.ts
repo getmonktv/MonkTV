@@ -1,6 +1,6 @@
 import { evaluateFormat } from '@tuo/player-core';
 import type { EngineAdapter, EngineContext, EngineInstance, EngineLoadOptions, PlaybackStats, Tracks } from '@tuo/player-core';
-import { isCrossOrigin, VideoInstanceBase } from './common';
+import { isCrossOrigin, VideoInstanceBase, importPeer } from './common';
 import { mapMpegtsError } from './map-mpegts';
 
 interface MpegtsPlayer {
@@ -103,7 +103,7 @@ export const mpegtsEngine: EngineAdapter = {
   // Static headers only (config.headers): no async per-request patches.
   supportsRequestFilter: false,
   async create(ctx: EngineContext): Promise<EngineInstance> {
-    const mod = (await import('mpegts.js')) as unknown as { default?: MpegtsNs } & Partial<MpegtsNs>;
+    const mod = (await importPeer(ctx, 'mpegts.js', () => import('mpegts.js'))) as unknown as { default?: MpegtsNs } & Partial<MpegtsNs>;
     return new MpegtsInstance(ctx, (mod.default ?? mod) as MpegtsNs);
   },
 };

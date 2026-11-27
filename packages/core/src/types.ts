@@ -5,7 +5,27 @@
 
 // ── Platforms and engines ────────────────────────────────────────────────────
 
-export type PlatformId = 'web-chromium' | 'web-safari' | 'web-firefox' | 'electron';
+export type PlatformId = 'web-chromium' | 'web-safari' | 'web-firefox' | 'electron' | 'tizen' | 'webos';
+
+// ── Host types ───────────────────────────────────────────────────────────────
+// Core is compiled without the DOM lib (no DOM imports, no platform branches). These are the
+// minimal structural shapes core needs; the real DOM objects (AbortSignal, Blob, HTMLVideoElement)
+// are assignable to them, and @tuo/player-web narrows them where it uses DOM APIs.
+
+/** Structural AbortSignal: a DOM AbortSignal is assignable. */
+export interface AbortSignalLike {
+  readonly aborted: boolean;
+  addEventListener(type: 'abort', listener: () => void, options?: { once?: boolean }): void;
+  removeEventListener(type: 'abort', listener: () => void): void;
+}
+/** Structural Blob: a DOM Blob is assignable. */
+export interface BlobLike {
+  readonly size: number;
+  readonly type: string;
+  text(): Promise<string>;
+}
+/** The host media element. On web it is an HTMLVideoElement; core never touches it. */
+export type MediaElementLike = object;
 
 /** Web engine ids shipped in phase 1. Each id is one existing player; the package only adapts its API. */
 export type EngineId = 'html-video' | 'hlsjs' | 'shaka' | 'mpegts';
@@ -44,7 +64,7 @@ export interface DrmConfig {
 export type SubtitleFormat = 'vtt' | 'srt' | 'ttml' | 'ass' | 'ssa';
 
 /** Sidecar subtitle: by URL or by content (string or Blob). */
-export type SubtitleInput = ({ url: string } | { content: string | Blob }) & {
+export type SubtitleInput = ({ url: string } | { content: string | BlobLike }) & {
   format: SubtitleFormat;
   language?: string;
   label?: string;
@@ -55,7 +75,6 @@ export type SubtitleInput = ({ url: string } | { content: string | Blob }) & {
 };
 
 /** Open for declaration merging by plugins: `declare module '@tuo/player-core' { interface SourceMeta { imdbId?: string } }`. */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface SourceMeta {}
 
 export interface SourceHints {
@@ -69,7 +88,7 @@ export interface SourceHints {
 export interface SourceRefreshContext {
   reason: 'auth' | 'gone' | 'reconnect';
   error?: PlayerError;
-  signal: AbortSignal;
+  signal: AbortSignalLike;
 }
 
 export interface PlayerSource {
@@ -84,6 +103,8 @@ export interface PlayerSource {
   codecs?: string;
   kind?: SourceKind;
   live?: boolean;
+  /** The app needs audio-track switching (multiple audio renditions): native HLS without audioTracks is skipped. */
+  needsAudioTracks?: boolean;
   lowLatency?: boolean;
   drm?: DrmConfig;
   subtitles?: SubtitleInput[];
@@ -307,6 +328,47 @@ export interface CapabilityCell {
   until?: string;
   /** Source tag or URL for the claim. Every generated cell carries one. */
   source?: string;
+  /** How the claim is known. A runtime probe answer always overrides a static cell. */
+  confidence?: CapConfidence;
+}
+
+/** 'spec' = vendor docs/standards, 'probed' = measured by a runtime probe, 'device-verified' = tested on a real device. */
+export type CapConfidence = 'spec' | 'probed' | 'device-verified';
+
+/** Outcome of http:// media on a secure (https) page, per runtime policy (Q7). */
+export type MixedContentOutcome = 'blocked' | 'auto-upgraded' | 'allowed';
+
+export interface MixedContentPolicy {
+  id: string;
+  outcome: MixedContentOutcome;
+  /** For Chromium-based runtimes: the outcome applies from this major version; below it, `below` applies. */
+  minChromium?: number;
+  below?: MixedContentOutcome;
+  confidence: CapConfidence;
+  source: string;
+}
+
+/** Generated caps table (scripts/gen-caps.ts): pure data, one per packaged target. */
+export interface CapsTable {
+  id: 'web' | 'tizen' | 'webos';
+  /** Default engine order per source kind. Kinds left out follow the runtime rules of defaultEngineOrder(). */
+  engineOrder: Partial<Record<SourceKind, readonly EngineId[]>>;
+  /** How the app is served on this target, and the mixed-content policy for media fetched by the element vs by MSE engines (fetch/XHR). */
+  origin: {
+    packaged: 'https' | 'file' | 'any';
+    mixedContent: { element: MixedContentPolicy; fetch: MixedContentPolicy };
+  };
+  table: StaticCapabilityTable;
+}
+
+/** Deterministic mixed-content report: never guessed, always tied to a policy id and its confidence. */
+export interface MixedContentReport {
+  isMixedContent: boolean;
+  outcome: MixedContentOutcome | 'not-applicable' | 'unknown';
+  policyId?: string;
+  confidence?: CapConfidence;
+  /** What decided it: page secure context/protocol and the media URL scheme. */
+  basis: { secureContext: boolean; pageProtocol?: string; urlProtocol: string; fetchedBy: 'element' | 'fetch' };
 }
 
 export interface CapabilitySet {
@@ -350,6 +412,10 @@ export interface RuntimeProbe {
     eme: boolean;
     /** canPlayType('application/vnd.apple.mpegurl') raw answer. */
     nativeHls: '' | 'maybe' | 'probably';
+    /** HTMLMediaElement exposes audioTracks (needed to switch audio on native HLS). */
+    audioTracks?: boolean;
+    /** Chromium major version, when the runtime is Chromium-based (mixed-content policy by version). */
+    chromium?: number;
     secureContext: boolean;
     pageOrigin?: string;
     pageProtocol?: string;
@@ -367,7 +433,9 @@ export interface Capabilities {
   platform: PlatformId;
   static: Partial<Record<EngineId, CapabilitySet>>;
   runtime: RuntimeProbe;
-  engineOrder?: Partial<Record<SourceKind, EngineId[]>>;
+  engineOrder?: Partial<Record<SourceKind, readonly EngineId[]>>;
+  /** Mixed-content policy of the caps table in use (absent when the app passed no table). */
+  mixedContent?: CapsTable['origin']['mixedContent'];
 }
 
 export type CanPlayVerdict = 'yes' | 'no' | 'maybe';
@@ -392,13 +460,15 @@ export interface CanPlayResult {
   candidates: CanPlayCandidate[];
   unknowns: CanPlayUnknown[];
   kindEvidence: KindEvidence;
+  /** Q7: deterministic mixed-content report for the selected engine. */
+  mixedContent?: MixedContentReport;
 }
 
 export interface CanPlayOptions {
   /** 'manifest' parses the manifest with the selected library; 'sniff' reads the first 4 KiB. Default 'none'. */
   inspect?: 'none' | 'manifest' | 'sniff';
   timeoutMs?: number;
-  signal?: AbortSignal;
+  signal?: AbortSignalLike;
   engines?: EngineId[];
 }
 
@@ -459,13 +529,13 @@ export interface EngineInstance {
 }
 
 export interface EngineContext {
-  video: HTMLVideoElement;
+  video: MediaElementLike;
   source: PlayerSource;
   options: PlayerOptions;
   requestFilter?: RequestFilter;
   /** Builds a typed PlayerError with phase/position/sourceId filled by the player. */
   makeError(code: PlaybackReasonCode, partial?: Partial<PlayerError>): PlayerError;
-  signal: AbortSignal;
+  signal: AbortSignalLike;
   /** The canPlay result that selected this engine (used by D4: opaque MEDIA_ERR_SRC_NOT_SUPPORTED). */
   preflight?: CanPlayResult;
 }
@@ -488,7 +558,7 @@ export interface EngineAdapter {
 }
 
 export interface EngineInspectOptions {
-  signal?: AbortSignal;
+  signal?: AbortSignalLike;
   timeoutMs?: number;
   headers?: Record<string, string>;
   requestFilter?: RequestFilter;
@@ -520,10 +590,17 @@ export interface Logger {
 export interface PlayerOptions {
   /** Engines this app registered. Unregistered engines are never imported. Required on web. */
   engines: EngineAdapter[];
+  /**
+   * Static capabilities of the packaged target (from a preset or @tuo/player-core/caps/<target>).
+   * Without it the player relies on runtime probes only. Nothing imports a caps table implicitly.
+   */
+  caps?: CapsTable;
+  /** Renderers for sidecar formats the engine cannot show (e.g. ASS via @tuo/player-subs-ass). */
+  subtitleRenderers?: SubtitleRenderer[];
   plugins?: PlayerPlugin[];
   /** Forces one registered engine (canPlay/load consider only that one). Default 'auto'. */
   engine?: EngineId | 'auto';
-  engineOrder?: Partial<Record<SourceKind, EngineId[]>>;
+  engineOrder?: Partial<Record<SourceKind, readonly EngineId[]>>;
   /** After a fatal UNSUPPORTED_* error, try the next candidate once. Default false. */
   engineFallback?: boolean;
   requestFilter?: RequestFilter;
@@ -548,6 +625,8 @@ export interface PlayerOptions {
   timeUpdateIntervalMs?: number;
   engineConfig?: Partial<{
     hlsjs: Record<string, unknown>;
+    /** Called once per hls.js instance before loadSource (e.g. features/airplay's hlsjsAirplay). Returns a cleanup. */
+    hlsjsSetup: (hls: unknown, video: MediaElementLike, url: string) => (() => void) | void;
     shaka: Record<string, unknown>;
     mpegts: Record<string, unknown>;
   }>;
@@ -557,12 +636,12 @@ export interface LoadOptions {
   startPosition?: number;
   /** Reapply the audio/text language, volume, mute and rate of the previous session. */
   keepSelection?: boolean;
-  signal?: AbortSignal;
+  signal?: AbortSignalLike;
 }
 
 export interface Player {
   readonly id: string;
-  attach(video: HTMLVideoElement): void;
+  attach(video: MediaElementLike): void;
   getState(): PlayerState;
   getStats(): PlaybackStats | null;
   canPlay(source: PlayerSource, options?: CanPlayOptions): Promise<CanPlayResult>;
@@ -583,4 +662,13 @@ export interface Player {
   setSubtitleOffset(seconds: number): void;
   on<E extends keyof PlayerEvents>(event: E, listener: (payload: PlayerEvents[E]) => void): Unsubscribe;
   subscribe(listener: () => void): Unsubscribe;
+}
+
+/** Renders a sidecar format the engines cannot (ASS/SSA). Shipped by optional packages, never by the presets. */
+export interface SubtitleRenderer {
+  readonly id: string;
+  readonly formats: readonly SubtitleFormat[];
+  /** Feature detection only (no UA sniffing). false -> the player falls back to the engine's text path. */
+  isAvailable(): boolean;
+  attach(video: MediaElementLike, sub: SubtitleInput, ctx: { signal: AbortSignalLike }): Promise<{ track: TextTrack; setOffset?(seconds: number): void; destroy(): void }>;
 }

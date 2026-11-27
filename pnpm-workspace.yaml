@@ -1,6 +1,9 @@
 packages:
   - packages/*
   - apps/*
+  - fixtures/apps/*
 allowBuilds:
   esbuild: true
   tsdown: false
+  lfa-ponyfill: false
+  core-js: false

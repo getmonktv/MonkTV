@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { canPlayStatic, evaluate } from '../src/evaluate';
 import { ALL, caps, no, yes } from './helpers';
+import { caps as WEB } from '../src/caps/web';
 
 const MSE = 'MediaSource.isTypeSupported';
 
 describe('evaluate (strict rules)', () => {
-  it('mixed content -> no, certain', () => {
-    const c = caps('web-chromium', { pageProtocol: 'https:', pageOrigin: 'https://app' });
-    const r = evaluate({ url: 'http://cdn/x.mp4' }, c, ALL);
+  it('mixed content through an MSE engine (fetch) -> no, certain, with the policy id (Q7)', () => {
+    const c = { ...caps('web-chromium', { pageProtocol: 'https:', pageOrigin: 'https://app' }), mixedContent: WEB.origin.mixedContent };
+    const r = evaluate({ url: 'http://cdn/x.m3u8' }, c, ALL);
     expect(r.verdict).toBe('no');
-    expect(r.reasons[0]).toMatchObject({ code: 'NETWORK_MIXED_CONTENT', confidence: 'certain' });
+    expect(r.reasons[0]).toMatchObject({ code: 'NETWORK_MIXED_CONTENT', confidence: 'certain', params: { outcome: 'blocked', policyId: 'web-fetch-blocked' } });
+  });
+  it('mixed content through <video> -> degraded (auto-upgraded per policy), report attached (Q7)', () => {
+    const c = { ...caps('web-chromium', { pageProtocol: 'https:', pageOrigin: 'https://app', chromium: 120 }), mixedContent: WEB.origin.mixedContent };
+    const r = evaluate({ url: 'http://cdn/x.mp4' }, c, ALL);
+    expect(r.degraded[0]).toMatchObject({ code: 'NETWORK_MIXED_CONTENT', params: { outcome: 'auto-upgraded' } });
+    expect(r.mixedContent).toMatchObject({ isMixedContent: true, outcome: 'auto-upgraded', policyId: 'web-element-autoupgrade', confidence: 'spec' });
   });
   it('userAgent on web -> no for every engine', () => {
     const r = evaluate({ url: 'http://localhost:4000/x.m3u8', userAgent: 'VLC' }, caps('web-chromium'), ALL);

@@ -1,6 +1,6 @@
-import { detectSignature } from '@tuo/player-core';
-import type { Capabilities, DecoderProbe, KeySystem, PlatformId, ProbeApi, RuntimeProbe, SniffSignature } from '@tuo/player-core';
-import { WEB_CAPABILITIES } from '@tuo/player-core/caps/web';
+import { capabilitiesFromTable, detectSignature } from '@tuo/player-core';
+import type { Capabilities, CapsTable, DecoderProbe, KeySystem, PlatformId, ProbeApi, RuntimeProbe, SniffSignature } from '@tuo/player-core';
+// Q9: no caps table is imported here. The table comes from the preset or the app (opts.caps).
 
 const cache = new Map<string, DecoderProbe>();
 const drmCache = new Map<KeySystem, boolean>();
@@ -13,6 +13,8 @@ export function detectPlatform(ua: string): { platform: PlatformId; webEngine: R
 }
 
 export interface ProbeOptions {
+  /** Static table of the packaged target (preset or @tuo/player-core/caps/<target>). Runtime answers override it. */
+  caps?: CapsTable;
   /** Probe keys, as produced by core probeRequests(): api + full MIME with codecs. */
   requests?: Array<{ api: ProbeApi; mime: string }>;
   /** Plain RFC 6381 codecs: probed with isTypeSupported on video/mp4 or audio/mp4. */
@@ -85,18 +87,19 @@ export async function probeCapabilities(opts: ProbeOptions = {}): Promise<Capabi
   const drm: RuntimeProbe['drm'] = {};
   const eme = typeof navigator.requestMediaKeySystemAccess === 'function';
   if (eme) for (const ks of opts.drm ?? []) drm[ks] = { supported: await drmAnswer(ks), via: 'requestMediaKeySystemAccess' };
-  return {
+  const cr = /(?:Chrome|Chromium)\/(\d+)/.exec(navigator.userAgent);
+  const audioTracks = 'audioTracks' in HTMLMediaElement.prototype;
+  return capabilitiesFromTable(opts.caps, {
     platform,
-    static: WEB_CAPABILITIES[platform] ?? {},
-    runtime: {
-      platform,
-      webEngine,
-      web: { mse, managedMediaSource: mms, eme, nativeHls, secureContext: !!window.isSecureContext, pageOrigin: location.origin, pageProtocol: location.protocol },
-      answers,
-      drm,
-      probedAt: Date.now(),
+    webEngine,
+    web: {
+      mse, managedMediaSource: mms, eme, nativeHls, audioTracks, secureContext: !!window.isSecureContext, pageOrigin: location.origin, pageProtocol: location.protocol,
+      ...(cr ? { chromium: Number(cr[1]) } : {}),
     },
-  };
+    answers,
+    drm,
+    probedAt: Date.now(),
+  });
 }
 
 export interface SniffResult {

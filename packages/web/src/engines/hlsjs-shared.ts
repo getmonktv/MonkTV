@@ -4,7 +4,7 @@ import type {
   PlaybackStats, RequestFilter, RequestType, Tracks,
 } from '@tuo/player-core';
 import type HlsType from 'hls.js';
-import { isCrossOrigin, VideoInstanceBase } from './common';
+import { importPeer, isCrossOrigin, VideoInstanceBase } from './common';
 import { mapHlsError, type HlsErrorLike } from './map-hlsjs';
 
 type HlsCtor = typeof HlsType;
@@ -70,7 +70,8 @@ class HlsInstance extends VideoInstanceBase {
     this.manifestUrl = url;
     const filter = this.ctx.requestFilter;
     const needsSetup = !!filter || Object.keys(opts.headers ?? {}).length > 0;
-    const webkitMms = typeof window !== 'undefined' && 'ManagedMediaSource' in window && /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
+    // Q8: on Safari 17.1+ hls.js runs on ManagedMediaSource (needed for AirPlay). Feature-detected, no UA sniffing.
+    const webkitMms = typeof window !== 'undefined' && 'ManagedMediaSource' in window;
     const xhrSetup = makeXhrSetup(() => this.manifestUrl, opts.headers, filter);
     const licenseXhrSetup = (xhr: XMLHttpRequest, licUrl: string, _k: unknown, challenge: Uint8Array) =>
       (async () => {
@@ -114,10 +115,13 @@ class HlsInstance extends VideoInstanceBase {
       for (const ev of [E.AUDIO_TRACKS_UPDATED, E.SUBTITLE_TRACKS_UPDATED, E.LEVEL_SWITCHED, E.AUDIO_TRACK_SWITCHED, E.SUBTITLE_TRACK_SWITCH]) {
         hls.on(ev, () => { this.emitTracks(); if (!this.destroyed) this.events.emit('state', { selection: this.selection() }); });
       }
+      this.offSetup = this.ctx.options.engineConfig?.hlsjsSetup?.(hls, this.video, url);
       hls.loadSource(url);
       hls.attachMedia(this.video);
     });
   }
+
+  private offSetup?: (() => void) | void;
 
   protected currentSelection() { return this.hls ? this.selection() : super.currentSelection(); }
 
@@ -170,6 +174,7 @@ class HlsInstance extends VideoInstanceBase {
   protected async teardown(): Promise<void> {
     const h = this.hls;
     this.hls = null;
+    if (this.offSetup) this.offSetup();
     if (h) { h.detachMedia(); h.destroy(); }
     this.video.removeAttribute('src');
     this.video.load();
@@ -184,7 +189,7 @@ export function makeHlsAdapter(importer: () => Promise<{ default: HlsCtor }>): E
     evaluate: (source, kind, caps, container) => evaluateFormat('hlsjs', source, kind, caps, { container }),
     supportsRequestFilter: true,
     async create(ctx: EngineContext): Promise<EngineInstance> {
-      const mod = await importer();
+      const mod = await importPeer(ctx, 'hls.js', importer);
       return new HlsInstance(ctx, mod.default);
     },
     async inspect(url, _kind, opts) {

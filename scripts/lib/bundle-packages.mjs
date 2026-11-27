@@ -1,0 +1,37 @@
+// Lists the npm packages whose files ended up in a Vite build, from the sourcemaps' `sources` (no bundler plugin).
+// Workspace packages (@tuo/*) are matched by their path under packages/ as well.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve, dirname } from 'node:path';
+
+export function walk(dir, ext) {
+  const out = [];
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) out.push(...walk(p, ext));
+    else if (p.endsWith(ext)) out.push(p);
+  }
+  return out;
+}
+
+const NM = /node_modules\/((?:@[^/]+\/)?[^/]+)\/(.*)$/;
+const WS = /packages\/player\/packages\/(core|web|subs-ass)\/(.*)$/;
+const WS_NAME = { core: '@tuo/player-core', web: '@tuo/player-web', 'subs-ass': '@tuo/player-subs-ass' };
+
+/** Returns Map<package, Set<file inside the package>> for every source in every *.map under distDir. */
+export function bundlePackages(distDir) {
+  const pkgs = new Map();
+  for (const map of walk(distDir, '.map')) {
+    const json = JSON.parse(readFileSync(map, 'utf8'));
+    for (const s of json.sources ?? []) {
+      const abs = resolve(dirname(map), json.sourceRoot ?? '', s).replace(/\\/g, '/');
+      let name, file;
+      const nm = abs.lastIndexOf('node_modules/') >= 0 ? NM.exec(abs.slice(abs.lastIndexOf('node_modules/'))) : null;
+      if (nm) { name = nm[1]; file = nm[2]; }
+      else { const ws = WS.exec(abs); if (ws) { name = WS_NAME[ws[1]]; file = ws[2]; } }
+      if (!name || name.startsWith('.vite')) continue;
+      if (!pkgs.has(name)) pkgs.set(name, new Set());
+      pkgs.get(name).add(file);
+    }
+  }
+  return pkgs;
+}

@@ -1,0 +1,19 @@
+name: player
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: packages/player } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 26, cache: pnpm, cache-dependency-path: packages/player/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      # gen:caps must reproduce the committed tables; lint:compat; build; unit; node-import; no-peer-imports;
+      # exports matrix; publint/attw; fixture builds (+ per-bundle THIRD_PARTY_NOTICES); preset contents; es-check; size-limit.
+      - run: pnpm check
+      # Playwright needs the generated test streams (ffmpeg) and the built demo.
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pnpm fixtures && pnpm demo:build && npx playwright install --with-deps chromium firefox webkit
+      - run: pnpm e2e
