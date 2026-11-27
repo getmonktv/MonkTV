@@ -113,8 +113,11 @@ test('HLS: expected engine, two audio renditions, switch', async ({ page, browse
   const audio = await page.evaluate(() => (window as any).__lab.player.getState().tracks.audio);
   if (r.engine === 'hlsjs') {
     expect(audio.length).toBe(2);
-    await page.evaluate((id) => (window as any).__lab.player.selectAudioTrack(id), audio[1].id);
-    await page.waitForFunction(() => (window as any).__lab.player.getState().selection.audio === 'A1', null, { timeout: 10000 });
+    // state.selection is written only from engine events (hls.js AUDIO_TRACK_SWITCHED), never by selectAudioTrack itself.
+    const sync = await page.evaluate((id) => { const p = (window as any).__lab.player; p.selectAudioTrack(id); return p.getState().selection.audio; }, audio[1].id);
+    expect(sync).not.toBe('A1');
+    await page.waitForFunction(() => (window as any).__lab.log.some((e: any) => e.ev === 'selectionChange' && e.payload.audio === 'A1'), null, { timeout: 10000 });
+    expect(await page.evaluate(() => (window as any).__lab.player.getState().tracks.audio.find((a: any) => a.default)?.id)).toBe('A1');
     expect((await framesAdvance(page)).dt).toBeGreaterThan(0.3);
   } else {
     test.info().annotations.push({ type: 'note', description: `native HLS audio tracks: ${audio.length}` });
@@ -170,6 +173,30 @@ test('subtitles: WebVTT url + content, on/off, offset shifts cues', async ({ pag
   expect(res.after).toBe(3);
   expect(res.showingOff).toBe(0);
   expect(res.srt).toBe('UNSUPPORTED_SUBTITLE_FORMAT');
+});
+
+test('subtitles: sidecar leaves no ghost track after reload with keepSelection', async ({ page }) => {
+  await load(page, { url: x(A, '-', 'mp4_h264_aac.mp4') });
+  const before = await page.evaluate(() => document.querySelector('video')!.textTracks.length);
+  await page.evaluate(async (vtt) => {
+    const p = (window as any).__lab.player;
+    const t = await p.addSubtitle({ url: vtt, format: 'vtt', language: 'en', label: 'side' });
+    p.selectTextTrack(t.id);
+  }, x(A, '-', 'subs.vtt'));
+  expect(await page.evaluate(() => document.querySelector('video')!.textTracks.length)).toBe(before + 1);
+  const r = await load(page, { url: x(A, '-', 'mp4_h264_aac.mp4'), subtitles: [{ url: x(A, '-', 'subs.vtt'), format: 'vtt', language: 'en', label: 'side' }] }, { keepSelection: true });
+  expect(r.ok).toBe(true);
+  await page.waitForFunction(() => (window as any).__lab.player.getState().selection.text?.startsWith('sidecar:'), null, { timeout: 10000 });
+  const st = await page.evaluate(() => {
+    const v = document.querySelector('video')!;
+    const p = (window as any).__lab.player.getState();
+    const showing = Array.from(v.textTracks).filter((t) => t.mode === 'showing');
+    return { n: v.textTracks.length, text: p.tracks.text.map((t: any) => t.origin), showing: showing.length, cues: showing[0]?.cues?.length ?? 0 };
+  });
+  expect(st.n).toBe(before + 1);
+  expect(st.text).toEqual(['sidecar']);
+  expect(st.showing).toBe(1);
+  expect(st.cues).toBeGreaterThan(0);
 });
 
 test('typed error: MP4 with AC-3 (browser oracle)', async ({ page }) => {
@@ -300,11 +327,16 @@ test('zap: 20 rapid loads on live TS with maxconn=1 -> one connection, no 403', 
 });
 
 test('canPlay/load consistency across fixtures', async ({ page }) => {
-  const fixtures = ['mp4_h264_aac.mp4', 'webm_vp9_opus.webm', 'mp4_h264_ac3.mp4', 'ts_h264_aac.ts', 'hls_ts/master.m3u8', 'hls_fmp4/master.m3u8', 'dash_h264/manifest.mpd', '../test-media/03_mkv_h264_ac3.mkv'];
+  // Real codecs (ffprobe of the fixtures); HLS uses inspect:'manifest' (read by the registered hls.js adapter).
+  const fixtures: Array<[string, string | undefined]> = [
+    ['mp4_h264_aac.mp4', 'avc1.4d401e,mp4a.40.2'], ['webm_vp9_opus.webm', 'vp09.00.10.08,opus'], ['mp4_h264_ac3.mp4', 'avc1.4d401e,ac-3'],
+    ['ts_h264_aac.ts', 'avc1.4d401e,mp4a.40.2'], ['hls_ts/master.m3u8', undefined], ['hls_fmp4/master.m3u8', undefined],
+    ['dash_h264/manifest.mpd', undefined], ['../test-media/03_mkv_h264_ac3.mkv', 'avc1.4d401e,ac-3'],
+  ];
   const rows = [];
-  for (const f of fixtures) {
-    const src = { url: x(A, '-', f) };
-    const cp = await canPlay(page, src);
+  for (const [f, codecs] of fixtures) {
+    const src = { url: x(A, '-', f), ...(codecs ? { codecs } : {}) };
+    const cp = await canPlay(page, src, f.endsWith('.m3u8') ? { inspect: 'manifest' } : {});
     const r = await load(page, src);
     const adv = r.ok ? (await framesAdvance(page, 1500)).dt : 0;
     rows.push({ f, verdict: cp.verdict, engine: cp.engine, ok: r.ok, code: r.ok ? null : r.err.code, adv });
@@ -312,6 +344,7 @@ test('canPlay/load consistency across fixtures', async ({ page }) => {
     if (cp.verdict === 'yes') expect(adv, f).toBeGreaterThan(0.2);
   }
   test.info().annotations.push({ type: 'matrix', description: JSON.stringify(rows) });
+  expect(rows.filter((r) => r.verdict === 'yes').length, JSON.stringify(rows)).toBeGreaterThan(0);
 });
 
 test('redaction: headers and token params never appear in payloads', async ({ page }) => {

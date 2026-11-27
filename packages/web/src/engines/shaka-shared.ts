@@ -133,8 +133,11 @@ class ShakaInstance extends VideoInstanceBase {
   protected currentSelection() {
     const t = this.getTracks();
     const sidecar = this.sidecars.find((s) => s.track.mode === 'showing');
-    return { video: 'auto', audio: t.audio.find((a) => a.default)?.id ?? null, text: sidecar ? sidecar.id : null };
+    const engineText = t.text.find((x) => x.default && x.origin !== 'sidecar');
+    return { video: this.manualVideo ?? 'auto', audio: t.audio.find((a) => a.default)?.id ?? null, text: sidecar ? sidecar.id : engineText ? engineText.id : null };
   }
+
+  private manualVideo: string | null = null;
 
   selectAudio(id: string): void {
     const t = this.player?.getAudioTracks()[Number(id.slice(1))];
@@ -144,11 +147,15 @@ class ShakaInstance extends VideoInstanceBase {
   selectQuality(id: string | 'auto'): void {
     const p = this.player;
     if (!p) return;
-    if (id === 'auto') { p.configure({ abr: { enabled: true } }); return; }
-    const t = p.getVideoTracks()[Number(id.slice(1))];
-    if (!t) return;
-    p.configure({ abr: { enabled: false } });
-    p.selectVideoTrack(t, true);
+    if (id === 'auto') { p.configure({ abr: { enabled: true } }); this.manualVideo = null; }
+    else {
+      const t = p.getVideoTracks()[Number(id.slice(1))];
+      if (!t) return;
+      p.configure({ abr: { enabled: false } });
+      p.selectVideoTrack(t, true);
+      this.manualVideo = id;
+    }
+    if (!this.destroyed) this.events.emit('state', { selection: this.currentSelection() });
   }
 
   protected selectEngineText(id: string | null): void {

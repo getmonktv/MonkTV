@@ -4,18 +4,19 @@
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "scripts": {
-    "build": "pnpm -r --filter ./packages/* run build",
+    "build": "pnpm -r --filter './packages/*' run build",
     "typecheck": "pnpm -r run typecheck",
     "test": "vitest run",
     "test:types": "vitest run --typecheck.only",
     "test:node-import": "node tests/node-import.mjs",
-    "check:publish": "pnpm -r --filter ./packages/* exec publint && pnpm -r --filter ./packages/* exec attw --pack . --profile esm-only",
+    "check:publish": "pnpm -r --filter './packages/*' exec publint && pnpm -r --filter './packages/*' exec attw --pack . --profile esm-only",
     "size": "size-limit",
     "fixtures": "bash fixtures/gen.sh",
     "e2e": "playwright test -c tests/e2e/playwright.config.ts",
     "demo": "pnpm --filter demo dev",
     "demo:build": "pnpm --filter demo build",
-    "check": "pnpm build && pnpm test && pnpm test:node-import && pnpm check:publish && pnpm size"
+    "check": "pnpm build && pnpm test && pnpm test:node-import && pnpm test:no-peer-imports && pnpm check:publish && pnpm size",
+    "test:no-peer-imports": "node tests/no-peer-imports.mjs"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
@@ -51,8 +52,7 @@
       "gzip": true,
       "ignore": [
         "@tuo/player-core",
-        "@tuo/player-core/caps/web",
-        "hls.js"
+        "@tuo/player-core/caps/web"
       ]
     },
     {
@@ -113,6 +113,18 @@
         "mpegts.js",
         "@tuo/player-core"
       ]
+    },
+    {
+      "name": "consumer: createPlayer + html-video (core included, report only)",
+      "path": [
+        "packages/web/dist/index.js",
+        "packages/web/dist/engines/html-video.js"
+      ],
+      "import": {
+        "packages/web/dist/index.js": "{ createPlayer }",
+        "packages/web/dist/engines/html-video.js": "{ htmlVideoEngine }"
+      },
+      "gzip": true
     }
   ]
 }

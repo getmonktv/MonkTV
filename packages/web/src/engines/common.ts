@@ -53,16 +53,18 @@ const SIDECAR_PREFIX = 'sidecar:';
 
 interface Sidecar {
   id: string;
+  /** The <track> element's own TextTrack: removed from video.textTracks together with the element. */
   track: globalThis.TextTrack;
   element: HTMLTrackElement;
-  original: Array<{ start: number; end: number; text: string }>;
+  /** Parsed cues with their original times; startTime/endTime are writable (HTML TextTrackCue), so the offset shifts them in place. */
+  original: Array<{ cue: TextTrackCue; start: number; end: number }>;
   meta: TextTrack;
   blobUrl?: string;
 }
 
 /**
  * Shared behaviour for engines that render into the <video> element: transport, volume,
- * WebVTT sidecars (via <track>, copied into an addTextTrack() track so they can be shifted).
+ * WebVTT sidecars (via <track>; the offset shifts the parsed cues in place, and destroy removes the element and its track).
  */
 export abstract class VideoInstanceBase implements EngineInstance {
   protected events = new Emitter<EngineEvents>();
@@ -144,12 +146,12 @@ export abstract class VideoInstanceBase implements EngineInstance {
   selectText(id: string | null): void {
     for (const s of this.sidecars) s.track.mode = s.id === id ? 'showing' : 'disabled';
     this.selectEngineText(id && id.indexOf(SIDECAR_PREFIX) === 0 ? null : id);
-    this.events.emit('state', { selection: { ...this.currentSelection(), text: id } });
+    if (!this.destroyed) this.events.emit('state', { selection: this.currentSelection() });
   }
 
   protected ownTracks(): Set<globalThis.TextTrack> {
     const set = new Set<globalThis.TextTrack>();
-    for (const s of this.sidecars) { set.add(s.track); set.add(s.element.track); }
+    for (const s of this.sidecars) set.add(s.track);
     return set;
   }
 
@@ -192,13 +194,12 @@ export abstract class VideoInstanceBase implements EngineInstance {
     const original: Sidecar['original'] = [];
     const cues = el.track.cues;
     for (let i = 0; cues && i < cues.length; i++) {
-      const c = cues[i] as VTTCue;
-      original.push({ start: c.startTime, end: c.endTime, text: c.text });
+      const c = cues[i]!;
+      original.push({ cue: c, start: c.startTime, end: c.endTime });
     }
-    el.track.mode = 'disabled';
-    // Copy into a script-created track (documented addTextTrack + addCue) so the offset can be applied.
-    const track = this.video.addTextTrack('subtitles', sub.label ?? sub.language ?? 'Subtitles', sub.language ?? '');
-    track.mode = 'hidden';
+    // No addTextTrack() copy: a script-created track can never be removed from the media element.
+    const track = el.track;
+    track.mode = 'disabled';
     const id = `${SIDECAR_PREFIX}${this.sidecars.length}`;
     const meta: TextTrack = { id, origin: 'sidecar', format: 'vtt', supported: true, language: sub.language, label: sub.label, forced: sub.forced, default: sub.default };
     const s: Sidecar = { id, track, element: el, original, meta, blobUrl };
@@ -210,12 +211,12 @@ export abstract class VideoInstanceBase implements EngineInstance {
   }
 
   private fillCues(s: Sidecar): void {
-    const existing = s.track.cues;
-    while (existing && existing.length) s.track.removeCue(existing[0]!);
     for (const c of s.original) {
       const start = Math.max(0, c.start + this.offset);
       const end = Math.max(start, c.end + this.offset);
-      s.track.addCue(new VTTCue(start, end, c.text));
+      // Assign in an order that never leaves endTime < startTime.
+      if (start > c.cue.endTime) { c.cue.endTime = end; c.cue.startTime = start; }
+      else { c.cue.startTime = start; c.cue.endTime = end; }
     }
   }
 
@@ -231,9 +232,7 @@ export abstract class VideoInstanceBase implements EngineInstance {
     this.domListeners = [];
     for (const s of this.sidecars) {
       s.track.mode = 'disabled';
-      const cues = s.track.cues;
-      while (cues && cues.length) s.track.removeCue(cues[0]!);
-      s.element.remove();
+      s.element.remove(); // also removes its TextTrack from video.textTracks
       if (s.blobUrl) URL.revokeObjectURL(s.blobUrl);
     }
     this.sidecars = [];
@@ -245,7 +244,7 @@ export abstract class VideoInstanceBase implements EngineInstance {
   }
 }
 
-/** Embedded text tracks the browser exposes (native HLS, in-band), excluding our sidecar copies. */
+/** Embedded text tracks the browser exposes (native HLS, in-band), excluding this session's sidecar <track> elements. */
 export function nativeTextTracks(video: HTMLVideoElement, exclude: Set<globalThis.TextTrack>): TextTrack[] {
   const out: TextTrack[] = [];
   const list = video.textTracks;

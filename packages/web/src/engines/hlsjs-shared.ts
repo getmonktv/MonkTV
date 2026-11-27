@@ -1,12 +1,63 @@
 import { evaluateFormat } from '@tuo/player-core';
 import type {
-  EngineAdapter, EngineContext, EngineInstance, EngineLoadOptions, PlaybackStats, RequestType, Tracks,
+  EngineAdapter, EngineContext, EngineInspectOptions, EngineInspectResult, EngineInstance, EngineLoadOptions,
+  PlaybackStats, RequestFilter, RequestType, Tracks,
 } from '@tuo/player-core';
 import type HlsType from 'hls.js';
 import { isCrossOrigin, VideoInstanceBase } from './common';
 import { mapHlsError, type HlsErrorLike } from './map-hlsjs';
 
 type HlsCtor = typeof HlsType;
+
+/** hls.js documents xhrSetup(xhr, url): the request type is inferred from the URL (manifest = the loaded URL). */
+function makeXhrSetup(manifestUrl: () => string, headers: Record<string, string> | undefined, filter: RequestFilter | undefined) {
+  const baseHeaders = { ...(headers ?? {}) };
+  return (xhr: XMLHttpRequest, reqUrl: string): Promise<void> => {
+    const type: RequestType = reqUrl === manifestUrl() || /\.m3u8?(\?|#|$)/i.test(reqUrl) ? 'manifest' : /\.key(\?|#|$)/i.test(reqUrl) ? 'key' : /\.vtt(\?|#|$)/i.test(reqUrl) ? 'subtitle' : 'segment';
+    return (async () => {
+      let finalUrl = reqUrl;
+      let h = baseHeaders;
+      if (filter) {
+        const patch = await filter({ url: reqUrl, headers: { ...baseHeaders }, type });
+        if (patch) { finalUrl = patch.url ?? reqUrl; h = { ...baseHeaders, ...(patch.headers ?? {}) }; }
+      }
+      if (finalUrl !== reqUrl || Object.keys(h).length > 0) {
+        xhr.open('GET', finalUrl, true);
+        for (const k of Object.keys(h)) xhr.setRequestHeader(k, h[k]!);
+      }
+    })();
+  };
+}
+
+/**
+ * inspect: 'manifest' with the same hls.js build the adapter loads (full or light):
+ * loadSource() without attachMedia, read levels/audio codecs at MANIFEST_PARSED, then destroy().
+ */
+async function inspectWith(Hls: HlsCtor, url: string, opts: EngineInspectOptions): Promise<EngineInspectResult | null> {
+  const needsSetup = !!opts.requestFilter || Object.keys(opts.headers ?? {}).length > 0;
+  const hls = new Hls({ autoStartLoad: false, ...(needsSetup ? { xhrSetup: makeXhrSetup(() => url, opts.headers, opts.requestFilter) } : {}) });
+  try {
+    return await new Promise<EngineInspectResult | null>((resolve) => {
+      const timer = setTimeout(() => resolve(null), opts.timeoutMs ?? 8000);
+      if (opts.signal?.aborted) { clearTimeout(timer); resolve(null); return; }
+      opts.signal?.addEventListener('abort', () => { clearTimeout(timer); resolve(null); }, { once: true });
+      hls.on(Hls.Events.MANIFEST_PARSED, (_e, data) => {
+        clearTimeout(timer);
+        const set = new Set<string>();
+        for (const l of data.levels) {
+          if (l.videoCodec) set.add(l.videoCodec);
+          if (l.audioCodec) set.add(l.audioCodec);
+        }
+        for (const t of hls.audioTracks) if (t.audioCodec) set.add(t.audioCodec);
+        resolve(set.size ? { codecs: Array.from(set).join(',') } : {});
+      });
+      hls.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) { clearTimeout(timer); resolve(null); } });
+      hls.loadSource(url);
+    });
+  } finally {
+    hls.destroy();
+  }
+}
 
 class HlsInstance extends VideoInstanceBase {
   private hls: HlsType | null = null;
@@ -18,25 +69,9 @@ class HlsInstance extends VideoInstanceBase {
     const Hls = this.Hls;
     this.manifestUrl = url;
     const filter = this.ctx.requestFilter;
-    const baseHeaders = { ...(opts.headers ?? {}) };
-    const needsSetup = !!filter || Object.keys(baseHeaders).length > 0;
+    const needsSetup = !!filter || Object.keys(opts.headers ?? {}).length > 0;
     const webkitMms = typeof window !== 'undefined' && 'ManagedMediaSource' in window && /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent);
-    const xhrSetup = (xhr: XMLHttpRequest, reqUrl: string): Promise<void> | void => {
-      // hls.js documents xhrSetup(xhr, url): the type is inferred from the URL (manifest = the loaded URL).
-      const type: RequestType = reqUrl === this.manifestUrl || /\.m3u8?(\?|#|$)/i.test(reqUrl) ? 'manifest' : /\.key(\?|#|$)/i.test(reqUrl) ? 'key' : /\.vtt(\?|#|$)/i.test(reqUrl) ? 'subtitle' : 'segment';
-      return (async () => {
-        let finalUrl = reqUrl;
-        let headers = baseHeaders;
-        if (filter) {
-          const patch = await filter({ url: reqUrl, headers: { ...baseHeaders }, type });
-          if (patch) { finalUrl = patch.url ?? reqUrl; headers = { ...baseHeaders, ...(patch.headers ?? {}) }; }
-        }
-        if (finalUrl !== reqUrl || Object.keys(headers).length > 0) {
-          xhr.open('GET', finalUrl, true);
-          for (const k of Object.keys(headers)) xhr.setRequestHeader(k, headers[k]!);
-        }
-      })();
-    };
+    const xhrSetup = makeXhrSetup(() => this.manifestUrl, opts.headers, filter);
     const licenseXhrSetup = (xhr: XMLHttpRequest, licUrl: string, _k: unknown, challenge: Uint8Array) =>
       (async () => {
         const patch = filter ? await filter({ url: licUrl, headers: {}, type: 'license' }) : undefined;
@@ -84,6 +119,8 @@ class HlsInstance extends VideoInstanceBase {
     });
   }
 
+  protected currentSelection() { return this.hls ? this.selection() : super.currentSelection(); }
+
   private selection() {
     const h = this.hls!;
     const sidecar = this.sidecars.find((s) => s.track.mode === 'showing');
@@ -111,6 +148,8 @@ class HlsInstance extends VideoInstanceBase {
   selectQuality(id: string | 'auto'): void {
     if (!this.hls) return;
     this.hls.currentLevel = id === 'auto' ? -1 : Number(id.slice(1));
+    // Switching to auto fires no LEVEL_SWITCHED: report hls.js's own autoLevelEnabled.
+    if (id === 'auto' && !this.destroyed) this.events.emit('state', { selection: this.selection() });
   }
 
   protected selectEngineText(id: string | null): void {
@@ -147,6 +186,10 @@ export function makeHlsAdapter(importer: () => Promise<{ default: HlsCtor }>): E
     async create(ctx: EngineContext): Promise<EngineInstance> {
       const mod = await importer();
       return new HlsInstance(ctx, mod.default);
+    },
+    async inspect(url, _kind, opts) {
+      const mod = await importer();
+      return inspectWith(mod.default, url, opts);
     },
   };
 }

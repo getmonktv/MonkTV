@@ -6,7 +6,6 @@ import type {
   PlaybackReasonCode, PlaybackStats, Player, PlayerError, PlayerEvents, PlayerOptions, PlayerSource, PlayerState,
   PlayerStatus, SessionEndReason, SubtitleInput, TextTrack, TimeRange, Unsubscribe,
 } from '@tuo/player-core';
-import { inspectHlsManifest } from './inspect';
 import { probeCapabilities, sniff } from './probe';
 
 const LEVELS: Record<LogLevel, number> = { silent: 0, error: 1, warn: 2, info: 3, debug: 4 };
@@ -39,6 +38,7 @@ interface Session {
   everPlayed: boolean;
   firstFrameSent: boolean;
   refreshed: boolean;
+  prefApplied: boolean;
   reconnects: number;
   fallbackUsed: boolean;
   startupTimer?: ReturnType<typeof setTimeout>;
@@ -151,7 +151,8 @@ class WebPlayer implements Player {
 
   // ── canPlay ───────────────────────────────────────────────────────────────
   async canPlay(source: PlayerSource, options: CanPlayOptions = {}): Promise<CanPlayResult> {
-    const engines = this.options.engines.filter((e) => !options.engines || options.engines.indexOf(e.id) >= 0);
+    const forced = this.options.engine && this.options.engine !== 'auto' ? this.options.engine : undefined;
+    const engines = this.options.engines.filter((e) => (!options.engines || options.engines.indexOf(e.id) >= 0) && (!forced || e.id === forced));
     let sniffSig;
     let inspectedCodecs: string | undefined;
     const loadActive = !!this.session && !this.session.ended && this.store.getState().status === 'loading';
@@ -159,15 +160,25 @@ class WebPlayer implements Player {
       const r = await sniff(source.url, { headers: source.headers, signal: options.signal, timeoutMs: options.timeoutMs });
       sniffSig = r.signature;
     }
-    if (options.inspect === 'manifest' && !loadActive && !source.codecs && classifySource(source).kind === 'hls' && engines.some((e) => e.id === 'hlsjs')) {
-      const info = await inspectHlsManifest(source.url, { timeoutMs: options.timeoutMs, signal: options.signal });
-      inspectedCodecs = info?.codecs;
+    if (options.inspect === 'manifest' && !loadActive && !source.codecs) {
+      // Only a registered adapter reads the manifest, with the library it already imports.
+      const kind = classifySource(source).kind;
+      const inspector = engines.find((e) => e.inspect && e.kinds.indexOf(kind) >= 0 && e.isAvailable());
+      if (inspector) {
+        const info = await inspector.inspect!(source.url, kind, {
+          ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+          ...(options.signal ? { signal: options.signal } : {}),
+          ...(source.headers ? { headers: source.headers } : {}),
+          ...(this.options.requestFilter ? { requestFilter: this.options.requestFilter } : {}),
+        }).catch(() => null);
+        inspectedCodecs = info?.codecs;
+      }
     }
     const caps = await this.capabilitiesFor(source, engines, inspectedCodecs);
     const res = evaluate(source, caps, engines, {
       hasRequestFilter: !!this.options.requestFilter,
       engineOrder: this.options.engineOrder,
-      ...(options.engines ? { only: options.engines } : {}),
+      ...(options.engines || forced ? { only: forced ? [forced] : options.engines! } : {}),
       ...(sniffSig ? { sniff: sniffSig } : {}),
       ...(inspectedCodecs ? { inspectedCodecs } : {}),
     });
@@ -219,7 +230,7 @@ class WebPlayer implements Player {
     const adapter = this.options.engines.find((e) => e.id === preflight.engine && e.kinds.indexOf(preflight.kind) >= 0) ?? this.options.engines.find((e) => e.id === preflight.engine)!;
     const session: Session = {
       token, source, url: source.url, headers: source.headers, engine: adapter, instance: null, abort, preflight, startedAt,
-      everPlayed: false, firstFrameSent: false, refreshed: false, reconnects: 0, fallbackUsed: false,
+      everPlayed: false, firstFrameSent: false, refreshed: false, prefApplied: false, reconnects: 0, fallbackUsed: false,
       lastProgressAt: Date.now(), lastTime: 0, ended: false,
     };
     this.session = session;
@@ -283,10 +294,15 @@ class WebPlayer implements Player {
     instance.on('state', (patch) => {
       if (!current()) return;
       this.store.set(patch);
-      if (patch.tracks) { this.emit('tracksChange', patch.tracks); if (keep) this.applyKeep(instance, keep); }
+      if (patch.tracks) {
+        this.emit('tracksChange', patch.tracks);
+        if (keep) this.applyKeep(instance, keep);
+        else if (!session.prefApplied) this.applyPreferred(session, instance);
+      }
       if (patch.selection) this.emit('selectionChange', patch.selection);
       if (patch.live && this.store.getState().live) this.armStallTimer(session, video);
     });
+    video.loop = !!this.options.loop && !session.source.live;
     if (keep) { instance.setVolume(keep.volume); instance.setMuted(keep.muted); instance.setRate(keep.rate); }
     else {
       if (this.options.muted !== undefined) instance.setMuted(this.options.muted);
@@ -305,6 +321,7 @@ class WebPlayer implements Player {
       return;
     }
     if (!current()) return;
+    if (!keep && !session.prefApplied) this.applyPreferred(session, instance);
     this.setStatus('ready');
     if (this.store.getState().live) this.armStallTimer(session, video);
     for (const sub of session.source.subtitles ?? []) {
@@ -355,6 +372,34 @@ class WebPlayer implements Player {
     if (session.stallTimer) clearInterval(session.stallTimer);
     session.startupTimer = undefined;
     session.stallTimer = undefined;
+  }
+
+  /** preferredAudioLanguages / preferredTextLanguages: applied once per session, on the first track list. */
+  private applyPreferred(session: Session, instance: EngineInstance): void {
+    const pa = this.options.preferredAudioLanguages;
+    const pt = this.options.preferredTextLanguages;
+    if (!pa?.length && !pt?.length) { session.prefApplied = true; return; }
+    const t = instance.getTracks();
+    if (!t.audio.length && !t.text.length) return;
+    session.prefApplied = true;
+    const primary = (l?: string) => (l ?? '').toLowerCase().split('-')[0];
+    const pick = <T extends { language?: string }>(list: T[], prefs: string[]): T | undefined => {
+      for (const p of prefs) {
+        const exact = list.find((x) => (x.language ?? '').toLowerCase() === p.toLowerCase());
+        if (exact) return exact;
+        const loose = list.find((x) => x.language && primary(x.language) === primary(p));
+        if (loose) return loose;
+      }
+      return undefined;
+    };
+    if (pa?.length) {
+      const a = pick(t.audio, pa);
+      if (a && !a.default) instance.selectAudio(a.id);
+    }
+    if (pt?.length) {
+      const x = pick(t.text, pt);
+      if (x) instance.selectText(x.id);
+    }
   }
 
   private applyKeep(instance: EngineInstance, keep: Keep): void {
@@ -531,9 +576,10 @@ class WebPlayer implements Player {
   setRate(rate: number): void { const i = this.inst(); if (i) i.setRate(rate); else if (this.video) this.video.playbackRate = rate; }
   setVolume(volume: number): void { const i = this.inst(); if (i) i.setVolume(volume); else if (this.video) this.video.volume = volume; }
   setMuted(muted: boolean): void { const i = this.inst(); if (i) i.setMuted(muted); else if (this.video) this.video.muted = muted; }
-  selectAudioTrack(id: string): void { this.inst()?.selectAudio(id); this.store.set({ selection: { ...this.store.getState().selection, audio: id } }); }
-  selectTextTrack(id: string | null): void { this.inst()?.selectText(id); this.store.set({ selection: { ...this.store.getState().selection, text: id } }); }
-  selectVideoQuality(id: string | 'auto'): void { this.inst()?.selectQuality(id); this.store.set({ selection: { ...this.store.getState().selection, video: id } }); }
+  // state.selection changes only when the engine reports the switch (engine 'state' events), never optimistically.
+  selectAudioTrack(id: string): void { this.inst()?.selectAudio(id); }
+  selectTextTrack(id: string | null): void { this.inst()?.selectText(id); }
+  selectVideoQuality(id: string | 'auto'): void { this.inst()?.selectQuality(id); }
 
   async addSubtitle(sub: SubtitleInput): Promise<TextTrack> {
     const i = this.inst();

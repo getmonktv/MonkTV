@@ -479,6 +479,25 @@ export interface EngineAdapter {
   /** True when the engine applies async per-request patches (url + headers) for every request type. */
   supportsRequestFilter: boolean;
   create(ctx: EngineContext): Promise<EngineInstance>;
+  /**
+   * Optional: reads the manifest with the library this adapter already imports (canPlay inspect: 'manifest').
+   * The player calls it only on a registered adapter whose `kinds` include the source kind.
+   * Resolves null when the manifest could not be read in time.
+   */
+  inspect?(url: string, kind: SourceKind, opts: EngineInspectOptions): Promise<EngineInspectResult | null>;
+}
+
+export interface EngineInspectOptions {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  headers?: Record<string, string>;
+  requestFilter?: RequestFilter;
+}
+
+export interface EngineInspectResult {
+  /** RFC 6381 codecs found in the manifest, comma-separated. */
+  codecs?: string;
+  live?: boolean;
 }
 
 export interface PlayerPlugin {
@@ -502,6 +521,7 @@ export interface PlayerOptions {
   /** Engines this app registered. Unregistered engines are never imported. Required on web. */
   engines: EngineAdapter[];
   plugins?: PlayerPlugin[];
+  /** Forces one registered engine (canPlay/load consider only that one). Default 'auto'. */
   engine?: EngineId | 'auto';
   engineOrder?: Partial<Record<SourceKind, EngineId[]>>;
   /** After a fatal UNSUPPORTED_* error, try the next candidate once. Default false. */
@@ -517,10 +537,13 @@ export interface PlayerOptions {
   /** Default 'warn'. */
   logLevel?: LogLevel;
   autoplay?: boolean;
+  /** Sets video.loop on VOD sessions (ignored on live). */
   loop?: boolean;
   muted?: boolean;
   volume?: number;
+  /** BCP 47 tags in order of preference; the first audio track that matches (primary subtag) is selected on start. */
   preferredAudioLanguages?: string[];
+  /** BCP 47 tags in order of preference; the first matching text track is shown on start. No match = subtitles off. */
   preferredTextLanguages?: string[];
   timeUpdateIntervalMs?: number;
   engineConfig?: Partial<{

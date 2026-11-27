@@ -35,7 +35,10 @@ class MpegtsInstance extends VideoInstanceBase {
     const lib = this.lib;
     const player = lib.createPlayer(
       { type: opts.container === 'flv' ? 'flv' : 'mpegts', isLive: live, url: finalUrl, ...(this.ctx.source.hints?.sizeBytes ? { filesize: this.ctx.source.hints.sizeBytes } : {}) },
-      { enableWorker: true, headers, reuseRedirectedURL: true, liveSync: live, enableStashBuffer: !live, ...(this.ctx.options.engineConfig?.mpegts ?? {}) },
+      // enableWorker stays at the mpegts.js default (false): unload()/destroy() then abort the loader's fetch
+      // synchronously, so the previous connection is cancelled before the next load opens one (IPTV
+      // providers often allow a single connection). With the worker, the abort is posted and lands later.
+      { headers, reuseRedirectedURL: true, liveSync: live, enableStashBuffer: !live, ...(this.ctx.options.engineConfig?.mpegts ?? {}) },
     );
     this.player = player;
     player.attachMediaElement(this.video);

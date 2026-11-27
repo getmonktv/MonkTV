@@ -69,7 +69,16 @@ class HtmlVideoInstance extends VideoInstanceBase {
     if (!at) return;
     const idx = Number(id.slice(2));
     for (let i = 0; i < at.length; i++) at[i]!.enabled = i === idx;
-    this.events.emit('state', { selection: { ...this.currentSelection(), audio: id } });
+    if (!this.destroyed) this.events.emit('state', { selection: this.currentSelection() });
+  }
+
+  protected currentSelection() {
+    const base = super.currentSelection();
+    if (base.text) return base;
+    const list = this.video.textTracks;
+    const own = this.ownTracks();
+    for (let i = 0; i < list.length; i++) if (!own.has(list[i]!) && list[i]!.mode === 'showing') return { ...base, text: `t:${i}` };
+    return base;
   }
 
   selectQuality(): void { /* <video src> has no quality API (native HLS ABR is automatic). */ }
