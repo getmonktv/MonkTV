@@ -2,11 +2,17 @@
   "name": "@tuo-app/iptv-web",
   "version": "0.1.0",
   "private": true,
-  "description": "Vite build of the @tuo IPTV app for web, Tizen and webOS (react-native-web). Build scripts land with w3-app-platform.",
+  "description": "Vite build of the @tuo IPTV app for web, Tizen and webOS (react-native-web), plus the classic data worker and EPG addon per target.",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "node -e \"console.log('@tuo-app/iptv-web: build not implemented yet (w3-app-platform)')\""
+    "build": "pnpm run build:web && pnpm run build:tizen && pnpm run build:webos",
+    "build:web": "vite build --mode web && vite build -c vite.worker.config.ts --mode web && vite build -c vite.epg.config.ts --mode web",
+    "build:tizen": "vite build --mode tizen && vite build -c vite.worker.config.ts --mode tizen && vite build -c vite.epg.config.ts --mode tizen",
+    "build:webos": "vite build --mode webos && vite build -c vite.worker.config.ts --mode webos && vite build -c vite.epg.config.ts --mode webos",
+    "typecheck": "tsc -p targets/web/tsconfig.json && tsc -p targets/tizen/tsconfig.json && tsc -p targets/webos/tsconfig.json",
+    "size": "size-limit",
+    "test:smoke": "playwright test -c tests/smoke/playwright.config.ts"
   },
   "dependencies": {
     "@tuo-app/iptv": "workspace:0.1.0",

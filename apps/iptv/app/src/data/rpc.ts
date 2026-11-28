@@ -1,0 +1,207 @@
+// Typed postMessage protocol between the UI thread and the data worker (DESIGN §2.7). Only plain data and ArrayBuffers
+// cross it: no functions, no class instances, no closures (play-URL refresh closures stay UI-side, §2.3). The same
+// protocol runs over a real Worker, over the in-thread fallback (a local port pair, §2.7 "No-worker fallback") and in
+// tests.
+import type {
+  AddSourceResult, EpgProgram, ItemRef, MediaKind, MovieDetail, RowView, SeriesDetail, SourceId, SourceInput, SourceRecord,
+} from '@tuo/source-core';
+import type { EpgWindow, HotExport, SearchOptions, SearchResult, UserRecord } from '@tuo/catalog-store';
+import type { SyncStatus } from '../contracts';
+
+/** Structural message port: Worker, DedicatedWorkerGlobalScope, MessagePort or the local pair below. */
+export interface PortLike {
+  postMessage(msg: unknown, transfer?: ArrayBuffer[]): void;
+  onmessage: ((ev: { data: unknown }) => void) | null;
+}
+
+export interface InitOptions {
+  /** Epoch ms of the UI clock (the worker may differ only by thread start time). */
+  now: number;
+  /** Page protocol, so an https page classifies http: final URLs as mixed content (§2.4). */
+  pageProtocol?: string;
+}
+export interface InitResult {
+  thread: 'worker' | 'ui';
+  backend: 'idb' | 'sqlite' | 'memory';
+  sources: SourceRecord[];
+  active?: SourceId;
+  warnings: string[];
+}
+
+/** Worker methods. Every argument and result is structured-cloneable. */
+export interface HostApi {
+  ping(): { pong: true; thread: 'worker' | 'ui' };
+  init(o: InitOptions): Promise<InitResult>;
+  addSource(input: SourceInput): Promise<AddSourceResult>;
+  removeSource(id: SourceId): Promise<void>;
+  setActive(id: SourceId): Promise<void>;
+  hot(source: SourceId, kind: MediaKind): HotExport | undefined;
+  row(source: SourceId, kind: MediaKind, i: number): Promise<RowView>;
+  detail(ref: ItemRef): Promise<MovieDetail | SeriesDetail>;
+  search(q: string, o: SearchOptions): Promise<SearchResult>;
+  epgNowNext(source: SourceId, idx: number[]): Promise<EpgWindow>;
+  epgWindow(source: SourceId, idx: number[], from: number, to: number): Promise<EpgWindow>;
+  epgArchive(ref: ItemRef): Promise<EpgProgram[]>;
+  refresh(source: SourceId): Promise<void>;
+  /** Playback/visibility state from the UI: background sync and EPG pause while playing or hidden (§2.7, §5.11). */
+  setActivity(a: { playing?: boolean; hidden?: boolean }): void;
+  /** Public cfg + secrets of the active mode, for the UI-thread PlayResolver (secrets never enter a chunk, §2). */
+  playCfg(source: SourceId): Promise<{ plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; secrets: string[] }>;
+  user(op: UserOp): Promise<UserRecord>;
+  pinVerify(pin: string): Promise<boolean>;
+  diagnostics(): string[];
+}
+
+export type UserOp =
+  | { op: 'get' }
+  | { op: 'favorite'; k: string; on: boolean }
+  | { op: 'history'; k: string }
+  | { op: 'progress'; k: string; p: { pos: number; dur: number; at: number } }
+  | { op: 'watched'; keys: string[]; on: boolean }
+  | { op: 'groups'; source: string; prefs: { hidden: string[]; renamed: Record<string, string>; order?: string[]; locked: string[] } }
+  | { op: 'epgMatch'; source: string; rid: string | number; epgId?: string }
+  | { op: 'pinSet'; pin: string }
+  | { op: 'pinClear' };
+
+/** Events the worker pushes. */
+export interface HostEvents {
+  status: SyncStatus;
+  sources: { list: SourceRecord[]; active?: SourceId };
+  /** Hot columns after a commit or a derive pass (transferable copies, §2.2 ownership table). */
+  hot: HotExport;
+  user: UserRecord;
+  /** The EPG addon (epg-addon.js) was loaded with importScripts on the first EPG ingest. */
+  epgAddon: { loaded: true };
+  log: string;
+}
+
+export type Method = keyof HostApi;
+type Req = { t: 'req'; id: number; m: Method; a: unknown[] };
+type Res = { t: 'res'; id: number; ok: true; v: unknown } | { t: 'res'; id: number; ok: false; e: RpcErrorData };
+type Evt = { t: 'evt'; e: keyof HostEvents; v: unknown };
+export interface RpcErrorData { name: string; message: string; code?: string; kind?: string }
+
+/** Error rebuilt on the calling side; `code`/`kind` keep the typed taxonomy (StoreError, HttpError). */
+export class RpcError extends Error {
+  readonly code?: string;
+  readonly kind?: string;
+  constructor(d: RpcErrorData) {
+    super(d.message);
+    this.name = d.name || 'RpcError';
+    if (d.code) this.code = d.code;
+    if (d.kind) this.kind = d.kind;
+  }
+}
+
+/** ArrayBuffers listed in a value's `transfer` field (HotExport) are moved, not copied. */
+function transferOf(v: unknown): ArrayBuffer[] | undefined {
+  const t = v && typeof v === 'object' ? (v as { transfer?: unknown }).transfer : undefined;
+  return Array.isArray(t) && t.length && t.every((b) => b instanceof ArrayBuffer) ? (t as ArrayBuffer[]) : undefined;
+}
+
+function post(port: PortLike, msg: unknown, v: unknown): void {
+  const tr = transferOf(v);
+  if (tr) port.postMessage(msg, tr); else port.postMessage(msg);
+}
+
+function errData(e: unknown): RpcErrorData {
+  const o = (e && typeof e === 'object' ? e : {}) as { name?: unknown; message?: unknown; code?: unknown; kind?: unknown };
+  const d: RpcErrorData = { name: typeof o.name === 'string' ? o.name : 'Error', message: typeof o.message === 'string' ? o.message : String(e) };
+  if (typeof o.code === 'string') d.code = o.code;
+  if (typeof o.kind === 'string') d.kind = o.kind;
+  return d;
+}
+
+export type HostImpl = { [M in Method]: (...a: Parameters<HostApi[M]>) => ReturnType<HostApi[M]> | Awaited<ReturnType<HostApi[M]>> };
+
+/** Worker side: answers requests with `impl` and returns an emitter for events. */
+export function serveRpc(port: PortLike, impl: HostImpl): <E extends keyof HostEvents>(e: E, v: HostEvents[E]) => void {
+  port.onmessage = (ev) => {
+    const msg = ev.data as Req;
+    if (!msg || msg.t !== 'req') return;
+    let p: Promise<unknown>;
+    try {
+      const fn = impl[msg.m] as (...a: unknown[]) => unknown;
+      if (typeof fn !== 'function') throw new Error(`unknown method ${String(msg.m)}`);
+      p = Promise.resolve(fn.apply(impl, msg.a));
+    } catch (e) { p = Promise.reject(e); }
+    p.then(
+      (v) => {
+        // A value that cannot be cloned (a function slipped in) must still answer, or the caller would wait forever.
+        try { post(port, { t: 'res', id: msg.id, ok: true, v } satisfies Res, v); } catch (e) { port.postMessage({ t: 'res', id: msg.id, ok: false, e: errData(e) } satisfies Res); }
+      },
+      (e: unknown) => port.postMessage({ t: 'res', id: msg.id, ok: false, e: errData(e) } satisfies Res),
+    );
+  };
+  return (e, v) => post(port, { t: 'evt', e, v } satisfies Evt, v);
+}
+
+export interface RpcClient {
+  call<M extends Method>(m: M, ...a: Parameters<HostApi[M]>): Promise<Awaited<ReturnType<HostApi[M]>>>;
+  on<E extends keyof HostEvents>(e: E, cb: (v: HostEvents[E]) => void): () => void;
+  /** Rejects every pending call (port lost). */
+  close(reason: string): void;
+}
+
+/** UI side. */
+export function createRpcClient(port: PortLike): RpcClient {
+  let seq = 0;
+  const pending = new Map<number, { resolve(v: unknown): void; reject(e: unknown): void }>();
+  const subs = new Map<string, Set<(v: unknown) => void>>();
+  port.onmessage = (ev) => {
+    const msg = ev.data as Res | Evt;
+    if (!msg) return;
+    if (msg.t === 'res') {
+      const p = pending.get(msg.id);
+      if (!p) return;
+      pending.delete(msg.id);
+      if (msg.ok) p.resolve(msg.v); else p.reject(new RpcError(msg.e));
+    } else if (msg.t === 'evt') {
+      const set = subs.get(msg.e);
+      if (set) set.forEach((cb) => { try { cb(msg.v); } catch (_e) { /* a listener's failure never breaks the port */ } });
+    }
+  };
+  return {
+    call(m, ...a) {
+      const id = ++seq;
+      return new Promise((resolve, reject) => {
+        pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
+        port.postMessage({ t: 'req', id, m, a } satisfies Req);
+      });
+    },
+    on(e, cb) {
+      const set = subs.get(e) ?? new Set();
+      subs.set(e, set);
+      set.add(cb as (v: unknown) => void);
+      return () => { set.delete(cb as (v: unknown) => void); };
+    },
+    close(reason) {
+      pending.forEach((p) => p.reject(new RpcError({ name: 'RpcError', message: reason, code: 'PORT_CLOSED' })));
+      pending.clear();
+    },
+  };
+}
+
+/**
+ * Two connected ports on one thread (in-thread fallback and tests). Delivery is asynchronous (a microtask) so the
+ * call order matches a real port; values are passed by reference, which is safe because both sides treat messages as
+ * immutable and transferred buffers are never touched again by the sender.
+ */
+export function localPortPair(): [PortLike, PortLike] {
+  const a: PortLike = { onmessage: null, postMessage: (m) => { void Promise.resolve().then(() => b.onmessage?.({ data: m })); } };
+  const b: PortLike = { onmessage: null, postMessage: (m) => { void Promise.resolve().then(() => a.onmessage?.({ data: m })); } };
+  return [a, b];
+}
+
+/** Deep copy without functions (descriptors carry `detect`/`validate`): what structured clone accepts. */
+export function plain<T>(v: T): T {
+  if (typeof v === 'function') return undefined as unknown as T;
+  if (!v || typeof v !== 'object' || v instanceof ArrayBuffer || ArrayBuffer.isView(v)) return v;
+  if (Array.isArray(v)) return v.map((x: unknown) => plain(x)) as unknown as T;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(v as object)) {
+    const x = (v as Record<string, unknown>)[k];
+    if (typeof x !== 'function') out[k] = plain(x);
+  }
+  return out as T;
+}

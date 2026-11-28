@@ -1,0 +1,548 @@
+// Data host: the worker side of the DataClient (DESIGN §2.7). Owns the catalog store (./idb, else ./memory), the
+// SourceRecord wiring (source-core addSource/resolveSourceRecord with backend.secrets), the sync scheduler, the
+// HttpRouter over fetch per BuildTarget and the lazily loaded EPG addon. UI-agnostic and Metro-safe: every host API
+// (fetch, timers, IDB, importScripts) comes in through `HostDeps`, so the same module runs in the data worker, on the
+// UI thread in the no-worker fallback, and in Node tests.
+import {
+  addSource as coreAddSource, createAccountMeter, createHttpRouter, createRedactingLogger, hostKeyOf, ingestLimitsFor, isInactiveStatus,
+  loadActiveCfg, noteLiveSync, reprobeSourceRecord, resolveSourceRecord, wipeSourceSecrets,
+  type AccountInfo, type AccountMeter, type AppPluginsWorker, type EpgProgram, type FetchLike, type ItemRef, type Logger,
+  type MediaKind, type RouterPolicy, type SourceDeps, type SourceDescriptor, type SourceId, type SourceRecord, type SyncSession, type UrlTemplate,
+} from '@tuo/source-core';
+import {
+  createCatalogStore, migrateUser, openBackendWithFallback, type Backend, type CatalogStoreExt, type EpgWindow, type UserRecord,
+} from '@tuo/catalog-store';
+import type { GunzipLike, IngestXmltvOptions, IngestXmltvResult } from '@tuo/epg-xmltv';
+import type { SyncStatus } from '../contracts';
+import type { HostImpl, PortLike, UserOp } from './rpc';
+import { plain, serveRpc } from './rpc';
+import { ShortEpgThrottle, SyncScheduler, type StepResult } from './scheduler';
+
+/** What epg-addon.js exposes (global `TuoEpgAddon`): epg-xmltv + its ./gunzip, loaded on the first EPG ingest. */
+export interface EpgAddon {
+  ingestXmltv(body: import('@tuo/source-core').ByteReaderLike, sink: Parameters<typeof import('@tuo/epg-xmltv').ingestXmltv>[1],
+    o: IngestXmltvOptions): Promise<IngestXmltvResult>;
+  pickGunzip(): Promise<GunzipLike>;
+}
+
+export interface HostDeps {
+  plugins: AppPluginsWorker;
+  /** Every descriptor of the build (including ones whose root entry is not in it, e.g. the Stalker descriptor on web/TV). */
+  descriptors: readonly SourceDescriptor[];
+  /** Root entries this thread can load (the `inBuild` set of detectInput). */
+  inBuild: ReadonlySet<string>;
+  /** Primary backend (IDB); failing → ./memory with a banner. */
+  openBackend(): Promise<Backend>;
+  memoryBackend(): Backend;
+  fetch: FetchLike;
+  loadEpgAddon(): Promise<EpgAddon>;
+  thread: 'worker' | 'ui';
+  now?(): number;
+  setTimeout?(fn: () => void, ms: number): unknown;
+  clearTimeout?(h: unknown): void;
+  /** Router timing policy (tests shorten the 250 ms spacing). */
+  routerPolicy?: Partial<RouterPolicy>;
+}
+
+interface Live {
+  active: { plugin: string; mode: 'primary' | 'degraded'; secretsKey: string };
+  session: SyncSession;
+  cfg: Record<string, unknown>;
+  account?: AccountInfo;
+}
+
+const KINDS: readonly MediaKind[] = ['live', 'movie', 'series'];
+const SOURCES_KEY = 'app:sources';
+const SYNC_KEY = 'app:sync';
+const LOG_MAX = 300;
+
+function never(): { signal: import('@tuo/source-core').AbortSignalLike; abort(): void } {
+  let aborted = false;
+  const ls: (() => void)[] = [];
+  const signal = {
+    get aborted() { return aborted; },
+    addEventListener(_t: 'abort', cb: () => void) { ls.push(cb); },
+    removeEventListener(_t: 'abort', cb: () => void) { const i = ls.indexOf(cb); if (i >= 0) ls.splice(i, 1); },
+  };
+  return { signal, abort() { if (!aborted) { aborted = true; ls.splice(0).forEach((cb) => cb()); } } };
+}
+
+export interface DataHost {
+  impl: HostImpl;
+  /** Attaches the host to a port; returns the event emitter in use. */
+  serve(port: PortLike): void;
+  scheduler: SyncScheduler;
+}
+
+/** Builds the host. Nothing touches the network or storage until `init()` is called over RPC. */
+export function createDataHost(deps: HostDeps): DataHost {
+  const now = deps.now ?? (() => Date.now());
+  const setT = deps.setTimeout ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
+  const clearT = deps.clearTimeout ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>));
+  const target = deps.plugins.target;
+  const inThread = deps.thread === 'ui';
+  const baseLimits = ingestLimitsFor(target);
+  // No-worker fallback (§2.7 a): never JSON.parse a list on the UI thread; the streaming parser runs from the first byte.
+  const limits = inThread ? Object.assign({}, baseLimits, { jsonParseMaxBytes: 0 }) : baseLimits;
+
+  let emit: <E extends keyof import('./rpc').HostEvents>(e: E, v: import('./rpc').HostEvents[E]) => void = () => undefined;
+  const logLines: string[] = [];
+  const secretValues = new Set<string>();
+  const sink: Logger = {
+    debug: () => undefined,
+    info: (...a: unknown[]) => push('info', a),
+    warn: (...a: unknown[]) => push('warn', a),
+    error: (...a: unknown[]) => push('error', a),
+  };
+  function push(level: string, a: unknown[]): void {
+    let line: string;
+    try { line = `${level} ${a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')}`; } catch (_e) { line = `${level} (unserializable)`; }
+    logLines.push(line);
+    if (logLines.length > LOG_MAX) logLines.shift();
+  }
+  // Every log line goes through redactUrl/redactHeaders plus the secret values the host has seen (§5.7).
+  const log = createRedactingLogger(sink, () => Array.from(secretValues));
+
+  let backend: Backend | undefined;
+  let store: CatalogStoreExt<object> | undefined;
+  let records: SourceRecord[] = [];
+  let active: SourceId | undefined;
+  let syncInfo: Record<SourceId, { lists?: number; epg?: number }> = {};
+  const status: Record<SourceId, SyncStatus> = {};
+  const live = new Map<SourceId, Live>();
+  const meters = new Map<string, AccountMeter>();
+  const accountHost = new Map<SourceId, string>();
+  const throttle = new ShortEpgThrottle(now);
+  const shortCache = new Map<string, EpgProgram[]>();
+  const archiveCache = new Map<string, EpgProgram[]>();
+  let addon: Promise<EpgAddon> | undefined;
+  let initDone: Promise<import('./rpc').InitResult> | undefined;
+  const warnings: string[] = [];
+
+  let routerImpl: ReturnType<typeof createHttpRouter> | undefined;
+  const makeRouter = (pageProtocol?: string): ReturnType<typeof createHttpRouter> =>
+    createHttpRouter({ fetch: deps.fetch, canSetForbiddenHeaders: target.canSetForbiddenHeaders, corsApplies: target.corsApplies }, {
+      paused: () => scheduler.paused(),
+      meterFor: (host) => meters.get(host),
+      ...(deps.routerPolicy ? { policy: deps.routerPolicy } : {}),
+      ...(pageProtocol ? { pageProtocol } : {}),
+    });
+  // Created in init() (it needs the page protocol for the mixed-content classification, §2.4).
+  const router: import('@tuo/source-core').HttpRouterExt = {
+    for: (url) => need(routerImpl).for(url),
+    resume: () => { if (routerImpl) routerImpl.resume(); },
+    hosts: () => (routerImpl ? routerImpl.hosts() : []),
+  };
+
+  const sdeps = (): SourceDeps => ({
+    descriptors: deps.descriptors, loadPlugin: (id) => deps.plugins.loadSource(id), target, http: router,
+    secrets: secretsStore(), log, now, inBuild: deps.inBuild,
+  });
+  function secretsStore(): SourceDeps['secrets'] {
+    const b = need(backend);
+    return {
+      get: async (k) => { const v = await b.secrets.get(k); if (v) learnSecrets(v); return v; },
+      set: async (k, v) => { learnSecrets(v); await b.secrets.set(k, v); },
+      del: (k) => b.secrets.del(k),
+    };
+  }
+  /** Collects secret string values (credential record JSON) so the logger can mask them. */
+  function learnSecrets(raw: string): void {
+    try {
+      const walk = (v: unknown): void => {
+        if (typeof v === 'string') { if (v.length >= 3) secretValues.add(v); return; }
+        if (v && typeof v === 'object') for (const x of Object.values(v as Record<string, unknown>)) walk(x);
+      };
+      walk(JSON.parse(raw));
+    } catch (_e) { if (raw.length >= 3) secretValues.add(raw); }
+  }
+
+  function need<T>(v: T | undefined): T {
+    if (v === undefined) throw Object.assign(new Error('data host not initialised'), { code: 'NOT_READY' });
+    return v;
+  }
+  const rec = (id: SourceId): SourceRecord => {
+    const r = records.find((x) => x.id === id);
+    if (!r) throw Object.assign(new Error('unknown source'), { code: 'UNKNOWN_SOURCE' });
+    return r;
+  };
+  async function saveRecords(): Promise<void> {
+    await need(backend).kv.set(SOURCES_KEY, { list: records, active });
+    emit('sources', active === undefined ? { list: records.slice() } : { list: records.slice(), active });
+  }
+  async function saveSync(): Promise<void> { await need(backend).kv.set(SYNC_KEY, syncInfo); }
+
+  function setStatus(source: SourceId, patch: Partial<SyncStatus>): void {
+    const cur = status[source] ?? { source, phase: 'idle' };
+    const next: SyncStatus = Object.assign({}, cur, patch, { source });
+    const last = syncInfo[source];
+    if (last) next.lastSync = { ...(last.lists !== undefined ? { live: last.lists, movie: last.lists, series: last.lists } : {}), ...(last.epg !== undefined ? { epg: last.epg } : {}) };
+    const r = records.find((x) => x.id === source);
+    if (r) next.mode = r.mode;
+    status[source] = next;
+    emit('status', next);
+  }
+
+  function meterOf(source: SourceId, base: string, maxConnections?: number): void {
+    const host = hostKeyOf(base);
+    accountHost.set(source, host);
+    const m = meters.get(host) ?? createAccountMeter(maxConnections);
+    m.setMaxConnections(maxConnections);
+    meters.set(host, m);
+  }
+
+  /** The session of the record's current mode. `recheck` (start of a sync run): re-resolve the record, so a due re-probe
+   *  (kept-M3U upgrade, or the primary of a degraded record, ≤ 1 per 24 h) runs before the account check. */
+  async function openSession(source: SourceId, recheck = false): Promise<Live> {
+    const cur = live.get(source);
+    const r0 = rec(source);
+    const d = sdeps();
+    const same = (x: Live): boolean => x.active.mode === r0.mode && x.active.plugin === (r0.mode === 'degraded' && r0.fallback ? r0.fallback.plugin : r0.plugin);
+    if (cur && same(cur) && !recheck) return cur;
+    let r = r0;
+    let a = await resolveSourceRecord(r, d);
+    if (cur && same(cur) && !a.reprobeDue) return cur;
+    if (cur) { cur.session.dispose(); live.delete(source); }
+    if (a.reprobeDue) {
+      const rp = await reprobeSourceRecord(r, d);
+      if (rp.record !== r) { replaceRecord(rp.record); await saveRecords(); r = rp.record; a = await resolveSourceRecord(r, d); }
+    }
+    const cfg = (await loadActiveCfg(a, d)) as Record<string, unknown>;
+    const plugin = await deps.plugins.loadSource(a.plugin);
+    const ctx = { http: router, signal: never().signal, log, target, now };
+    const l: Live = { active: { plugin: a.plugin, mode: a.mode, secretsKey: a.secretsKey }, session: plugin.open(cfg, ctx), cfg };
+    const base = typeof cfg.base === 'string' ? cfg.base : typeof cfg.url === 'string' ? cfg.url : undefined;
+    if (base) meterOf(source, base);
+    live.set(source, l);
+    return l;
+  }
+  function replaceRecord(next: SourceRecord): void {
+    records = records.map((x) => (x.id === next.id ? next : x));
+  }
+
+  function postHot(source: SourceId, kinds: readonly MediaKind[]): void {
+    const s = need(store);
+    for (const k of kinds) {
+      const x = s.exportHot(source, k);
+      if (x) emit('hot', x);
+    }
+  }
+  function partialOf(source: SourceId): SyncStatus['partial'] | undefined {
+    const m = need(store).snapshot(source)?.manifest;
+    if (!m) return undefined;
+    const out: NonNullable<SyncStatus['partial']> = {};
+    let any = false;
+    for (const k of KINDS) { const p = m.sections[k]?.partial; if (p) { out[k] = p; any = true; } }
+    return any ? out : undefined;
+  }
+
+  /** Runs one sync of `kinds` into a store writer; credential pairs of templates go to the credential record. */
+  async function syncKinds(source: SourceId, l: Live, kinds: readonly MediaKind[]): Promise<number> {
+    const s = need(store);
+    const pairs: { u: string; p: string }[] = [];
+    if (typeof l.cfg.user === 'string' && typeof l.cfg.pass === 'string') pairs.push({ u: l.cfg.user, p: l.cfg.pass });
+    const w = s.writer(source, kinds, { pairs });
+    const ac = never();
+    let reports;
+    try {
+      reports = await l.session.sync(kinds, w, { signal: ac.signal, paused: () => scheduler.paused(), limits });
+    } catch (e) { w.abort(); throw e; }
+    const templates: UrlTemplate[] = [];
+    for (const rp of reports) if (rp.templates) templates.push(...rp.templates);
+    if (templates.length) {
+      w.templates(templates);
+      // The pair moves to the credential record; the persisted template is stripped (§2.1 UrlTemplate).
+      await secretsStore().set(`${l.active.secretsKey}:templates`, JSON.stringify(templates));
+    }
+    const committed = await w.commit();
+    let liveRows = 0;
+    for (const rp of committed.length ? committed : reports) if (rp.kind === 'live') liveRows = rp.rows;
+    return liveRows;
+  }
+
+  const scheduler: SyncScheduler = new SyncScheduler({
+    async account(source) {
+      const l = await openSession(source, true);
+      if (!l.session.account) return 'ok';
+      const info = await l.session.account(never().signal);
+      l.account = info;
+      const host = accountHost.get(source);
+      if (host) meters.get(host)?.setMaxConnections(info.maxConnections);
+      if (isInactiveStatus(info.status)) {
+        // Expired/banned/disabled: account screen, no list download (§2.7).
+        setStatus(source, { phase: 'error', error: { code: 'ACCOUNT_INACTIVE', params: { status: info.status, expiresAt: info.expiresAt } } });
+        return 'stop';
+      }
+      return 'ok';
+    },
+    async live(source): Promise<StepResult> {
+      const l = await openSession(source);
+      const r = rec(source);
+      const kinds: MediaKind[] = l.active.plugin === 'm3u' ? ['live', 'movie', 'series'] : ['live'];
+      if (inThread) setStatus(source, { blocking: true });
+      let rows = 0;
+      try {
+        rows = await syncKinds(source, l, kinds);
+      } catch (e) {
+        log.warn('live sync failed', { code: (e as { kind?: string }).kind ?? (e as Error).name });
+        const next = noteLiveSync(r, { kind: 'failed' }, now());
+        if (next !== r) { replaceRecord(next); await saveRecords(); }
+        if (next.mode !== r.mode) return scheduler.enqueue(source, 'full').then(() => 'stop' as const);
+        throw e;
+      }
+      const next = noteLiveSync(r, { kind: 'ok', rows, accountOk: !!l.account || l.active.plugin === 'm3u' }, now());
+      if (next !== r) { replaceRecord(next); await saveRecords(); }
+      if (next.mode !== r.mode) { void scheduler.enqueue(source, 'full'); return 'stop'; }
+      syncInfo[source] = Object.assign({}, syncInfo[source], { lists: now() });
+      await saveSync();
+      postHot(source, kinds);
+      const partial = partialOf(source);
+      setStatus(source, partial ? { partial } : {});
+      return 'ok';
+    },
+    async derive(source) {
+      await need(store).derive(source);
+      postHot(source, KINDS);
+    },
+    async vod(source) {
+      const l = await openSession(source);
+      if (l.active.plugin === 'm3u') return; // one download, one pass: done in live()
+      const caps = (await deps.plugins.loadSource(l.active.plugin)).capabilities.kinds;
+      const kinds = (['movie', 'series'] as MediaKind[]).filter((k) => caps.indexOf(k) >= 0);
+      if (!kinds.length) return;
+      await syncKinds(source, l, kinds);
+      postHot(source, kinds);
+      const partial = partialOf(source);
+      setStatus(source, partial ? { partial } : {});
+    },
+    async epg(source) {
+      const l = await openSession(source);
+      const urls = l.session.epg ? l.session.epg.xmltvUrls() : [];
+      const sec = need(store).snapshot(source)?.live as (import('@tuo/catalog-store').Section & { epgIds?: readonly string[] }) | undefined;
+      if (!urls.length || !sec) return;
+      const owned = new Set<string>();
+      if (sec.epgIds) for (const id of sec.epgIds) if (id) owned.add(id.trim().toLowerCase());
+      if (!owned.size) return;
+      const a = await epgAddon();
+      const t = Math.floor(now() / 1000);
+      const days = target.deviceClass === 'tv' || target.deviceClass === 'tv-low' ? 3 : 7;
+      const w = need(store).epg.writer(source);
+      try {
+        const res = await router.for(urls[0]!).get(urls[0]!, { as: 'bytes', lane: 'background', timeoutMs: 120_000 });
+        if (!res.body) throw new Error('xmltv: empty body');
+        await a.ingestXmltv(res.body, w, { owned, window: [t - 2 * 3600, t + days * 86400], gunzip: () => a.pickGunzip() });
+        await w.commit();
+      } catch (e) { w.abort(); throw e; }
+      syncInfo[source] = Object.assign({}, syncInfo[source], { epg: now() });
+      await saveSync();
+    },
+    horizon: (source) => (store ? store.epg.horizon(source) : 0),
+    lastSync: (source) => syncInfo[source] ?? {},
+    phase(source, phase, err) {
+      const cur = status[source];
+      if (phase === 'error') { setStatus(source, { phase, blocking: false, error: { code: errorCode(err) } }); return; }
+      // An inactive account stays on the account screen until the next successful run.
+      if (phase === 'idle' && cur && cur.error && cur.error.code === 'ACCOUNT_INACTIVE') { setStatus(source, { phase: 'error', blocking: false }); return; }
+      if (cur && (phase === 'account' || phase === 'idle')) delete cur.error;
+      setStatus(source, phase === 'idle' ? { phase, blocking: false } : { phase });
+    },
+  }, { now, setTimeout: setT, clearTimeout: clearT, autoRefresh: !inThread });
+
+  function errorCode(err: unknown): string {
+    const e = (err ?? {}) as { code?: unknown; kind?: unknown };
+    if (typeof e.code === 'string') return e.code;
+    if (e.kind === 'cors') return 'NETWORK_CORS';
+    if (e.kind === 'mixed-content') return 'NETWORK_MIXED_CONTENT';
+    if (typeof e.kind === 'string') return `NETWORK_${e.kind.toUpperCase().replace(/-/g, '_')}`;
+    return 'SYNC_FAILED';
+  }
+
+  function epgAddon(): Promise<EpgAddon> {
+    if (!addon) {
+      addon = deps.loadEpgAddon().then((x) => { emit('epgAddon', { loaded: true }); return x; }, (e: unknown) => { addon = undefined; throw e; });
+    }
+    return addon;
+  }
+
+  async function userRecord(): Promise<UserRecord> {
+    const raw = await need(backend).kv.get('user');
+    return migrateUser(raw);
+  }
+
+  async function rowView(source: SourceId, kind: MediaKind, i: number): Promise<import('@tuo/source-core').RowView> {
+    return need(store).row(source, kind, i);
+  }
+
+  const impl: HostImpl = {
+    ping: () => ({ pong: true, thread: deps.thread }),
+    init(o) {
+      if (!initDone) initDone = (async () => {
+        const opened = await openBackendWithFallback(() => deps.openBackend(), () => deps.memoryBackend());
+        backend = opened.backend;
+        if (opened.fellBack) warnings.push('memory-only');
+        routerImpl = makeRouter(o.pageProtocol);
+        store = createCatalogStore(backend, { deviceClass: target.deviceClass, now, onWarning: (w) => { warnings.push(w); } });
+        const rep = await store.open();
+        for (const w of rep.warnings) if (warnings.indexOf(w) < 0) warnings.push(w);
+        const saved = (await backend.kv.get(SOURCES_KEY)) as { list?: SourceRecord[]; active?: SourceId } | undefined;
+        records = saved && Array.isArray(saved.list) ? saved.list : [];
+        active = saved?.active && records.some((r) => r.id === saved.active) ? saved.active : records[0]?.id;
+        syncInfo = ((await backend.kv.get(SYNC_KEY)) as typeof syncInfo | undefined) ?? {};
+        // A memory backend (IDB missing) or a discarded format has no snapshot: resync on start (§2.2).
+        for (const r of records) if (!store.snapshot(r.id) || rep.resync.indexOf(r.id) >= 0) { delete syncInfo[r.id]; void scheduler.enqueue(r.id, 'full'); }
+        store.user.on(() => { void userRecord().then((u) => emit('user', u)); });
+        scheduler.start(() => records.map((r) => r.id));
+        const out: import('./rpc').InitResult = { thread: deps.thread, backend: backend.kind, sources: records.slice(), warnings: warnings.slice() };
+        if (active !== undefined) out.active = active;
+        return out;
+      })();
+      return initDone;
+    },
+    async addSource(input) {
+      // Descriptors carry functions: the result crosses postMessage as plain data (the client re-attaches its own).
+      const res = plain(await coreAddSource(input, sdeps()));
+      if ('record' in res && res.record) {
+        records = records.filter((r) => r.id !== res.record.id).concat([res.record]);
+        active = res.record.id;
+        await saveRecords();
+        if (res.status !== 'account-inactive') void scheduler.enqueue(res.record.id, 'full');
+        else setStatus(res.record.id, { phase: 'error', error: { code: 'ACCOUNT_INACTIVE', params: { status: res.account.status, expiresAt: res.account.expiresAt } } });
+      }
+      return res;
+    },
+    async removeSource(id) {
+      const r = rec(id);
+      live.get(id)?.session.dispose();
+      live.delete(id);
+      await wipeSourceSecrets(r, sdeps());
+      await need(backend).secrets.del(`${r.secretsKey}:templates`);
+      await need(store).removeSource(id);
+      records = records.filter((x) => x.id !== id);
+      if (active === id) active = records[0]?.id;
+      delete syncInfo[id];
+      await saveSync();
+      await saveRecords();
+    },
+    async setActive(id) { rec(id); active = id; await saveRecords(); },
+    hot: (source, kind) => need(store).exportHot(source, kind),
+    row: rowView,
+    async detail(ref) {
+      const s = need(store);
+      const key = `${ref.source}|${ref.kind}|${String(ref.rid)}` as import('@tuo/source-core').ItemKey;
+      const hit = await s.details.get(key);
+      if (hit) return hit;
+      const l = await openSession(ref.source);
+      if (!l.session.detail) throw Object.assign(new Error('no detail for this source'), { code: 'NO_DETAIL' });
+      const sec = s.snapshot(ref.source)?.[ref.kind];
+      let row: import('@tuo/source-core').RowView = { ref, name: '', ext: 0 };
+      if (sec) for (let i = 0; i < sec.count; i++) if (sec.rid(i) === ref.rid) { row = await s.row(ref.source, ref.kind, i); break; }
+      const d = await l.session.detail(ref, row, never().signal);
+      await s.details.set(key, d);
+      return d;
+    },
+    search: (q, o) => need(store).search(q, o),
+    async epgNowNext(source, idx) {
+      const w = await need(store).epg.nowNext(idx, source);
+      return withShortEpg(source, idx, w);
+    },
+    epgWindow: (source, idx, from, to) => need(store).epg.window(idx, from, to, source),
+    async epgArchive(ref) {
+      const day = Math.floor(now() / 86_400_000);
+      const key = `${ref.source}|${String(ref.rid)}|${day}`;
+      const hit = archiveCache.get(key);
+      if (hit) return hit;
+      const l = await openSession(ref.source);
+      if (!l.session.epg || !l.session.epg.archive) return [];
+      const s = need(store);
+      const sec = s.snapshot(ref.source)?.live;
+      let row: import('@tuo/source-core').RowView = { ref, name: '', ext: 0 };
+      if (sec) for (let i = 0; i < sec.count; i++) if (sec.rid(i) === ref.rid) { row = await s.row(ref.source, 'live', i); break; }
+      const out = await l.session.epg.archive(ref, row, never().signal); // foreground lane inside the plugin
+      archiveCache.set(key, out);
+      return out;
+    },
+    refresh: (source) => scheduler.enqueue(rec(source).id, 'full'),
+    setActivity(a) {
+      scheduler.setActivity(a);
+      if (!scheduler.paused()) router.resume();
+    },
+    async playCfg(source) {
+      const l = await openSession(source);
+      const cfg = Object.assign({}, l.cfg);
+      const t = await need(backend).secrets.get(`${l.active.secretsKey}:templates`);
+      if (t) { try { cfg.templates = JSON.parse(t) as unknown; } catch (_e) { /* ignore corrupt record */ } }
+      const plugin = await deps.plugins.loadSource(l.active.plugin);
+      const secrets = plugin.secrets.map((k) => cfg[k]).filter((v): v is string => typeof v === 'string');
+      const out: Awaited<ReturnType<import('./rpc').HostApi['playCfg']>> = { plugin: l.active.plugin, cfg, secrets };
+      const host = accountHost.get(source);
+      if (host) out.account = host;
+      if (l.account?.maxConnections !== undefined) out.maxConnections = l.account.maxConnections;
+      return out;
+    },
+    async user(op: UserOp) {
+      const u = need(store).user;
+      switch (op.op) {
+        case 'get': break;
+        case 'favorite': await u.setFavorite(op.k as never, op.on); break;
+        case 'history': await u.pushHistory(op.k as never); break;
+        case 'progress': await u.setProgress(op.k as never, op.p); break;
+        case 'watched': await u.setWatched(op.keys as never[], op.on); break;
+        case 'groups': await u.setGroups(op.source, op.prefs); break;
+        case 'epgMatch': await u.setEpgMatch(op.source, op.rid, op.epgId); break;
+        case 'pinSet': await u.pin.set(op.pin); break;
+        case 'pinClear': await u.pin.clear(); break;
+      }
+      return userRecord();
+    },
+    pinVerify: (pin) => need(store).user.pin.verify(pin),
+    diagnostics: () => logLines.slice(),
+  };
+
+  /** Fills channels that have an epg id but no XMLTV rows from the short EPG (≤ 6/min, negative cache 8 h, ≤ 24/screen). */
+  async function withShortEpg(source: SourceId, idx: readonly number[], w: EpgWindow): Promise<EpgWindow> {
+    const l = live.get(source);
+    const s = store;
+    if (!l || !s || !l.session.epg || !l.session.epg.shortEpg || scheduler.paused()) return w;
+    const sec = s.snapshot(source)?.live as (import('@tuo/catalog-store').Section & { epgId?(i: number): string | undefined }) | undefined;
+    if (!sec) return w;
+    const extra = new Map<number, EpgProgram[]>();
+    let asked = 0;
+    for (let j = 0; j < idx.length && asked < ShortEpgThrottle.PER_SCREEN; j++) {
+      if (w.offsets[j + 1]! > w.offsets[j]!) continue;
+      const i = idx[j]!;
+      const epgId = sec.epgId ? sec.epgId(i) : undefined;
+      if (!epgId) continue;
+      const key = `${source}|${String(sec.rid(i))}`;
+      const cached = shortCache.get(key);
+      if (cached) { extra.set(j, cached); continue; }
+      asked++;
+      if (!throttle.take(key)) continue;
+      try {
+        const row = await s.row(source, 'live', i);
+        const p = await l.session.epg.shortEpg(row.ref, row, never().signal);
+        if (!p.length) throw new Error('empty');
+        shortCache.set(key, p);
+        extra.set(j, p);
+      } catch (_e) { throttle.empty(key); }
+    }
+    if (!extra.size) return w;
+    const start: number[] = [], stop: number[] = [], title: string[] = [], offsets: number[] = [0];
+    for (let j = 0; j < idx.length; j++) {
+      const add = extra.get(j);
+      if (add) {
+        const t = Math.floor(now() / 1000);
+        for (const p of add) if (p.stop > t) { start.push(p.start); stop.push(p.stop); title.push(p.title); if (start.length - offsets[j]! >= 2) break; }
+      } else {
+        for (let k = w.offsets[j]!; k < w.offsets[j + 1]!; k++) { start.push(w.start[k]!); stop.push(w.stop[k]!); title.push(w.title[k]!); }
+      }
+      offsets.push(start.length);
+    }
+    return { ch: w.ch, start: Uint32Array.from(start), stop: Uint32Array.from(stop), title, offsets: Uint32Array.from(offsets) };
+  }
+
+  return {
+    impl,
+    scheduler,
+    serve(port) { emit = serveRpc(port, impl); },
+  };
+}

@@ -1,0 +1,126 @@
+// Sync scheduler with fake timers (DESIGN §2.7, §5.6): pipeline order, pause while playing/hidden, 24 h list refresh,
+// EPG horizon rule and the 30 min timer, no auto refresh in the fallback mode; short-EPG throttle.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EPG_TIMER_MS, LIST_TTL_MS, ShortEpgThrottle, SyncScheduler, type SyncSteps } from './scheduler';
+
+function steps(o: { horizon?: () => number; last?: { lists?: number; epg?: number } } = {}) {
+  const calls: string[] = [];
+  let last = o.last ?? {};
+  const s: SyncSteps & { calls: string[]; setLast(l: typeof last): void } = {
+    calls,
+    setLast(l) { last = l; },
+    account: async (id) => { calls.push(`account:${id}`); return 'ok'; },
+    live: async (id) => { calls.push(`live:${id}`); return 'ok'; },
+    derive: async (id) => { calls.push(`derive:${id}`); },
+    vod: async (id) => { calls.push(`vod:${id}`); },
+    epg: async (id) => { calls.push(`epg:${id}`); last = { ...last, epg: Date.now() }; },
+    horizon: () => (o.horizon ? o.horizon() : 0),
+    lastSync: () => last,
+    phase: (id, p) => { if (p === 'paused') calls.push(`paused:${id}`); },
+  };
+  return s;
+}
+const opts = (autoRefresh = true) => ({ now: () => Date.now(), setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms), clearTimeout: (h: unknown) => clearTimeout(h as never), autoRefresh });
+
+beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-28T12:00:00Z')); });
+afterEach(() => { vi.useRealTimers(); });
+
+describe('SyncScheduler', () => {
+  it('runs account → live → derive → vod → derive → epg in order', async () => {
+    const st = steps();
+    const s = new SyncScheduler(st, opts());
+    await s.enqueue('src_a', 'full');
+    expect(st.calls).toEqual(['account:src_a', 'live:src_a', 'derive:src_a', 'vod:src_a', 'derive:src_a', 'epg:src_a']);
+  });
+
+  it('an inactive account stops the run before any list step', async () => {
+    const st = steps();
+    st.account = async (id) => { st.calls.push(`account:${id}`); return 'stop'; };
+    await new SyncScheduler(st, opts()).enqueue('src_a', 'full');
+    expect(st.calls).toEqual(['account:src_a']);
+  });
+
+  it('pauses between steps while playing and resumes when playback stops', async () => {
+    const st = steps();
+    const s = new SyncScheduler(st, opts());
+    st.live = async (id) => { st.calls.push(`live:${id}`); s.setActivity({ playing: true }); return 'ok'; };
+    const run = s.enqueue('src_a', 'full');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(st.calls).toEqual(['account:src_a', 'live:src_a', 'paused:src_a']);
+    expect(s.paused()).toBe(true);
+    s.setActivity({ playing: false });
+    await run;
+    expect(st.calls.slice(3)).toEqual(['derive:src_a', 'vod:src_a', 'derive:src_a', 'epg:src_a']);
+  });
+
+  it('hidden pauses too', async () => {
+    const st = steps();
+    const s = new SyncScheduler(st, opts());
+    s.setActivity({ hidden: true });
+    const run = s.enqueue('src_a', 'full');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(st.calls).toEqual(['paused:src_a']);
+    s.setActivity({ hidden: false });
+    await run;
+    expect(st.calls[1]).toBe('account:src_a');
+  });
+
+  it('refreshes lists older than 24 h after start + idle, never earlier', async () => {
+    const st = steps({ last: { lists: Date.now() - LIST_TTL_MS + 60_000, epg: Date.now() }, horizon: () => Date.now() / 1000 + 86400 });
+    const s = new SyncScheduler(st, opts());
+    s.start(() => ['src_a']);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(st.calls).toEqual([]);
+    st.setLast({ lists: Date.now() - LIST_TTL_MS - 1, epg: Date.now() });
+    await vi.advanceTimersByTimeAsync(EPG_TIMER_MS);
+    expect(st.calls[0]).toBe('account:src_a');
+    s.stop();
+  });
+
+  it('EPG horizon rule: refresh when horizon < now + 12 h, checked by the 30 min timer', async () => {
+    let horizon = Date.now() / 1000 + 20 * 3600;
+    const st = steps({ last: { lists: Date.now(), epg: Date.now() }, horizon: () => horizon });
+    const s = new SyncScheduler(st, opts());
+    s.start(() => ['src_a']);
+    await vi.advanceTimersByTimeAsync(EPG_TIMER_MS + 2_000);
+    expect(st.calls).toEqual([]);
+    horizon = Date.now() / 1000 + 11 * 3600;
+    await vi.advanceTimersByTimeAsync(EPG_TIMER_MS);
+    expect(st.calls).toEqual(['epg:src_a']);
+    s.stop();
+  });
+
+  it('EPG older than 12 h is refreshed even with a far horizon', async () => {
+    const st = steps({ last: { lists: Date.now(), epg: Date.now() - 13 * 3600_000 }, horizon: () => Date.now() / 1000 + 5 * 86400 });
+    const s = new SyncScheduler(st, opts());
+    s.start(() => ['src_a']);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(st.calls).toEqual(['epg:src_a']);
+    s.stop();
+  });
+
+  it('fallback mode (autoRefresh false): no timers, offers "Update now" after 72 h', async () => {
+    const st = steps({ last: { lists: Date.now() - 73 * 3600_000 } });
+    const s = new SyncScheduler(st, opts(false));
+    s.start(() => ['src_a']);
+    await vi.advanceTimersByTimeAsync(3 * EPG_TIMER_MS);
+    expect(st.calls).toEqual([]);
+    expect(s.staleOffer('src_a')).toBe(true);
+  });
+});
+
+describe('ShortEpgThrottle', () => {
+  it('≤ 6 requests per minute, negative cache 8 h', () => {
+    let t = 0;
+    const th = new ShortEpgThrottle(() => t);
+    const ok = Array.from({ length: 10 }, (_, i) => th.take(`k${i}`)).filter(Boolean).length;
+    expect(ok).toBe(6);
+    t += 60_001;
+    expect(th.take('k7')).toBe(true);
+    th.empty('k8');
+    t += 120_000;
+    expect(th.take('k8')).toBe(false);
+    t += 8 * 3600_000;
+    expect(th.take('k8')).toBe(true);
+  });
+});
