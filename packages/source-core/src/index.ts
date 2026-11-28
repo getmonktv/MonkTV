@@ -18,6 +18,7 @@ export { fnv1a32, ridFromM3uEntry, ridFromSeriesName } from './rid';
 export type { M3uEntryIds } from './rid';
 export { createHttpRouter, classifyFinalUrl, hostKeyOf, HttpError, isHttpError, DEFAULT_POLICY } from './http';
 export type { HttpErrorKind, HttpRouterOptions, HttpRouterExt, RouterPolicy } from './http';
+export { accountIdentity } from './account';
 export { createAccountMeter, createConnectionGuard, LeaseSupersededError, MeterAbortError, NoSpareSlotError } from './guard';
 export type { AccountMeter, ApiLane, LeasePurpose } from './guard';
 export {

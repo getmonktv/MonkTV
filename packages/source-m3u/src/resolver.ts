@@ -1,7 +1,7 @@
 // @tuo/source-m3u/resolver: UI-thread PlayResolver, pure (no network per zap) (DESIGN §2.3, §2.6).
 // Locator → URL: `tpl` locators use `cfg.templates` (pairs merged back from the credential record by the app),
 // `url` locators are used as stored. Extras become headers only where the transport may set them (native).
-import { buildFromTemplate, extName } from '@tuo/source-core';
+import { Ext, buildFromTemplate, extName } from '@tuo/source-core';
 import type { PlayerSource } from '@tuo/player-core';
 import type { PlayRequest, PlayResolver, ResolveContext, UrlTemplate } from '@tuo/source-core';
 import type { M3uCfg } from './descriptor';
@@ -31,7 +31,12 @@ export const m3uResolver: PlayResolver<M3uCfg> = {
   resolve(req: PlayRequest, ctx: ResolveContext<M3uCfg>): Promise<PlayerSource> {
     const { row, ref } = req;
     const loc = row.loc;
-    let url = !loc ? undefined : loc.k === 'url' ? loc.url : templateUrl(ctx.cfg.templates, loc.tpl, loc.id, loc.ext);
+    // An Xtream template entry serves both formats: with one stream allowed on the account, live HLS becomes ts (a panel
+    // keeps counting an HLS session for seconds after stop, so a zap would hold two; DESIGN §2.4).
+    const live = ref.kind === 'live' && !req.catchup;
+    const single = live && ctx.connectionLimit! <= 1 && ctx.target.liveFormats.indexOf('ts') >= 0;
+    const tplExt = loc && loc.k === 'tpl' ? (single && loc.ext === Ext.m3u8 ? Ext.ts : loc.ext) : 0;
+    let url = !loc ? undefined : loc.k === 'url' ? loc.url : templateUrl(ctx.cfg.templates, loc.tpl, loc.id, tplExt);
     if (!url) return Promise.reject(new Error('m3u: no playable locator for this row'));
     const ex = row.extras;
     if (req.catchup) {
@@ -51,10 +56,12 @@ export const m3uResolver: PlayResolver<M3uCfg> = {
       } else return Promise.reject(new Error('m3u: catch-up source missing'));
     }
     const src: PlayerSource = {
-      id: `${ref.source}|${ref.kind}|${String(ref.rid)}`, url, live: ref.kind === 'live' && !req.catchup,
+      id: `${ref.source}|${ref.kind}|${String(ref.rid)}`, url, live,
       metadata: { title: row.name }, meta: { tuo: ref } as PlayerSource['meta'],
     };
-    const e = extName(row.ext);
+    // An extension-less Xtream short URL (`{base}/{u}/{p}/{id}`) in a live row is the panel's MPEG-TS endpoint: without the
+    // hint the player would classify it as progressive and <video> would request it with Range and fail. No probe request.
+    const e = loc && loc.k === 'tpl' && (tplExt !== loc.ext || live && !extName(tplExt)) ? extName(tplExt) || 'ts' : extName(row.ext);
     if (e) src.hints = { filename: `${String(ref.rid)}.${e}` };
     if (row.logo) (src.metadata as { artworkUrl?: string }).artworkUrl = row.logo;
     if (ctx.target.canSetForbiddenHeaders && ex) {

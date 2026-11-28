@@ -29,6 +29,8 @@ type Overlay = 'none' | 'channels' | 'recent' | 'guide' | 'audio' | 'text';
 /** Optional controls on the controller (not in the §5.18 contract; feature-detected). */
 interface TrackSelectable { selectAudio?(id: string): void; selectText?(id: string | null): void }
 interface Transport { togglePause?(): void; seekBy?(seconds: number): void }
+/** Error-screen actions (PlaybackController.retry; feature-detected). */
+interface Retryable { retry?(o?: { force?: boolean }): Promise<void> }
 export const SEEK_SHORT_S = 10;
 export const SEEK_LONG_S = 30;
 
@@ -42,8 +44,14 @@ export function clockOf(sec: number): string {
 
 interface Programme { start: number; stop: number; title: string }
 
-/** Typed error message: one text per player-core ErrorCategory, plus the stable code. */
+/** Typed error message: one text per player-core ErrorCategory, plus the stable code. A full account (the panel's
+ *  active_cons) and a refused stream (458/509/403/429 after the retry) get their own text, whatever the HTTP category. */
 export function errorMessage(e: PlayerError, t: PlayerStrings): string {
+  const p = (e.params ?? {}) as { reason?: unknown; active?: unknown; max?: unknown };
+  if (p.reason === 'account-full') {
+    return typeof p.max === 'number' ? t.accountFull.replace('{active}', String(p.active ?? p.max)).replace('{max}', String(p.max)) : t['err_rate-limit'];
+  }
+  if (p.reason === 'stream-limit') return t.streamLimit;
   const k = `err_${e.category}` as keyof PlayerStrings;
   return t[k] ?? t.err_unknown;
 }
@@ -138,8 +146,11 @@ export function Screen({ params, nav }: ScreenProps) {
   const togglePause = useCallback(() => { transport.togglePause?.(); showHud(); }, [transport, showHud]);
   const seek = useCallback((d: number) => { transport.seekBy?.(d); showHud(); }, [transport, showHud]);
 
+  const retryable = playback as PlaybackController & Retryable;
   const onKey = useCallback((k: KeyInfo): boolean => {
     if (k.action === 'stop') { goBack(); return true; }
+    // Error screen: OK = Retry (a fresh attempt; the account check runs again on a cold tune).
+    if (st.status === 'error' && overlay === 'none' && retryable.retry && k.action === 'ok') { void retryable.retry(); return true; }
     if (vod && overlay === 'none') {
       switch (k.action) {
         case 'ok': case 'playPause': togglePause(); return true;
@@ -179,7 +190,7 @@ export function Screen({ params, nav }: ScreenProps) {
         if (k.action) showHud();
         return false;
     }
-  }, [overlay, playback, showHud, open, hud, archive, watchFromStart, goBack, vod, togglePause, seek, st.status]);
+  }, [overlay, playback, showHud, open, hud, archive, watchFromStart, goBack, vod, togglePause, seek, st.status, retryable]);
   useScreenKeys(host, keys, onKey);
 
   const row = st.row;
@@ -191,6 +202,14 @@ export function Screen({ params, nav }: ScreenProps) {
           <Text style={live.dialogTitle}>{t.errorTitle}</Text>
           <Text style={live.sub}>{errorMessage(st.error, t)}</Text>
           <Text style={styles.code}>{st.error.code}</Text>
+          {(playback as PlaybackController & Retryable).retry ? (
+            <View style={styles.controls}>
+              <Control testID="player-retry" label={t.retry} onPress={() => { void (playback as PlaybackController & Retryable).retry!(); }} />
+              {(st.error.params as { reason?: unknown } | undefined)?.reason === 'account-full' ? (
+                <Control testID="player-play-anyway" label={t.playAnyway} onPress={() => { void (playback as PlaybackController & Retryable).retry!({ force: true }); }} />
+              ) : null}
+            </View>
+          ) : null}
         </View>
       ) : null}
       {hud || overlay !== 'none' ? (

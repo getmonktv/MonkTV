@@ -89,7 +89,8 @@ export interface SourceCapabilities {
 }
 export interface SourceInput { text?: string; fields?: Record<string, string>; fileName?: string }
 /** score: 0-100. Fixed table, tested: stalker get.php conjunction 95, xtream URL with creds 90, xtream triplet/fields 85,
- *  m3u text starting #EXTM3U 60, m3u URL ending .m3u/.m3u8 50, m3u any other http(s) URL 10. Ties → higher priority. */
+ *  xtream stream URL 70, xtream short stream URL /u/p/id[.ts|.m3u8] 60, m3u text starting #EXTM3U 60, m3u URL ending
+ *  .m3u/.m3u8 50, m3u any other http(s) URL 10. Ties → higher priority. */
 export interface Detection<Cfg> { plugin: string; cfg: Cfg; score: number; fallback?: SourceInput; formatHint?: 'm3u8' | 'ts' }
 export type DetectResult<Cfg = object> =
   | { descriptor: SourceDescriptor; detection: Detection<Cfg>; available: true }
@@ -137,9 +138,15 @@ export interface SyncReport { kind: MediaKind; rows: number; changed: number; ms
 export interface PlayResolver<Cfg extends object = object> {
   readonly plugin: string;
   resolve(req: PlayRequest, ctx: ResolveContext<Cfg>): Promise<PlayerSource>;
+  /** Called once when the source this request resolved to reached playback (first 'playing'): lessons that must only be
+   *  stored when the attempt worked (DESIGN §2.6 format swap) are written here, never in resolve(). */
+  played?(req: PlayRequest, ctx: ResolveContext<Cfg>): void;
 }
 export interface ResolveContext<Cfg> { cfg: Cfg /* with secrets, UI side */; target: BuildTarget; lessons: LessonStore;
-                                       http?: HttpRouter /* Stalker create_link only */; signal: AbortSignalLike }
+                                       http?: HttpRouter /* Stalker create_link only */; signal: AbortSignalLike;
+                                       /** Stream connections this device may hold on the account (the per-source "Connection limit on this
+                                        *  device" over the provider allowance, §2.4); Infinity = no limit; undefined = unknown. */
+                                       connectionLimit?: number }
 export interface RowView { ref: ItemRef; name: string; logo?: string; ext: number; num?: number; epgId?: string;
                            archiveDays?: number; loc?: Locator; extras?: PlayExtras; containerExt?: number }
 export interface LessonStore { get(k: string): string | undefined; set(k: string, v: string, ttlMs: number): void } // e.g. no-hls-variant, catch-up shape

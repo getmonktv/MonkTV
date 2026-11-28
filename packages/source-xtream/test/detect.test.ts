@@ -30,6 +30,10 @@ describe('xtream detect', () => {
     ['triplet (lines)', `${B}\n${USER}\n${PASS}`, B, 85, undefined],
     ['triplet (spaces, no scheme)', `panel.example.test:8080 ${USER} ${PASS}`, B, 85, undefined],
     ['stream URL', `${B}/live/${USER}/${PE}/10001.ts`, B, 70, undefined],
+    // Short stream URLs go to the Xtream probe (player_api.php, no stream) instead of an M3U GET of the stream itself.
+    ['short stream URL', `${B}/${USER}/${PE}/10001`, B, 60, undefined],
+    ['short stream URL .ts', `${B}/${USER}/${PE}/10001.ts`, B, 60, undefined],
+    ['short stream URL .m3u8 (beats the M3U .m3u8 rule, 50)', `${B}/${USER}/${PE}/10001.m3u8`, B, 60, undefined],
   ])('%s', (_n, text, base, score, hint) => {
     const r = d(text);
     expect(r).not.toBeNull();

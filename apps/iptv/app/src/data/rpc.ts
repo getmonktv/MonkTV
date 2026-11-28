@@ -31,6 +31,9 @@ export interface InitResult {
 }
 
 /** Worker methods. Every argument and result is structured-cloneable. */
+/** Account availability answered by `admit` (panel counts; best effort, they can lag). */
+export interface AdmitAnswer { active?: number; max?: number }
+
 export interface HostApi {
   ping(): { pong: true; thread: 'worker' | 'ui' };
   init(o: InitOptions): Promise<InitResult>;
@@ -54,7 +57,10 @@ export interface HostApi {
   /** Playback/visibility state from the UI: background sync and EPG pause while playing or hidden (§2.7, §5.11). */
   setActivity(a: { playing?: boolean; hidden?: boolean }): void;
   /** Public cfg + secrets of the active mode, for the UI-thread PlayResolver (secrets never enter a chunk, §2). */
-  playCfg(source: SourceId): Promise<{ plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; secrets: string[] }>;
+  playCfg(source: SourceId): Promise<{ plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; canAdmit?: boolean; secrets: string[] }>;
+  /** Best-effort account check before a cold tune (Xtream user_info: active_cons / max_connections; ≤ 2.5 s, shared by
+   *  concurrent callers, never cached). undefined = no answer (go ahead). */
+  admit(source: SourceId): Promise<AdmitAnswer | undefined>;
   user(op: UserOp): Promise<UserRecord>;
   pinVerify(pin: string): Promise<boolean>;
   diagnostics(): string[];

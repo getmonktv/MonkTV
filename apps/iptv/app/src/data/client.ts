@@ -72,7 +72,9 @@ export interface AppDataClient extends DataClient {
   thread(): 'worker' | 'ui' | undefined;
   /** Playing / hidden: background sync and EPG pause (§2.7). */
   setActivity(a: { playing?: boolean; hidden?: boolean }): void;
-  playCfg(source: SourceId): Promise<{ plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; secrets: string[] }>;
+  playCfg(source: SourceId): Promise<{ plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; canAdmit?: boolean; secrets: string[] }>;
+  /** Best-effort account availability before a cold tune (worker `admit`). */
+  admit(source: SourceId): Promise<{ active?: number; max?: number } | undefined>;
   /** Section index of a row by its ref, or -1 (worker lookup over the rid column; SectionView carries no rid, §5.18). */
   indexOf(ref: ItemRef): Promise<number>;
   /** Episodes of a series in m3u-only / degraded mode (no provider detail). */
@@ -279,6 +281,7 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     },
     setActivity(a) { void rpcP.then((c) => c.call('setActivity', a)).catch(() => undefined); },
     playCfg: (source) => call('playCfg', source),
+    admit: (source) => call('admit', source),
     indexOf: (ref) => call('indexOf', ref.source, ref.kind, [ref.rid]).then((r) => r[0] ?? -1),
     episodes: (ref) => call('episodes', ref.source, ref.rid),
     setEpgPrefs(list) { void call('setEpgPrefs', list).catch(() => undefined); },

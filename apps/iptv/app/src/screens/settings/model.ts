@@ -50,9 +50,19 @@ export function formFields(d: SourceDescriptor, target: BuildTarget, s: Settings
   return d.form.map((f) => fieldModel(f, d, target, s, blocked));
 }
 
-/** The per-source settings fields of a descriptor (`settings`). */
+/** Values of the per-source "Connection limit on this device" (PlaybackController.effectiveLimit reads them). */
+export const CONNECTION_LIMIT_OPTIONS: readonly string[] = ['auto', '1', '2', '3', 'unlimited'];
+
+/** The per-source settings fields of a descriptor (`settings`), plus the app's connection limit (every source kind). */
 export function settingsFields(d: SourceDescriptor, target: BuildTarget, s: SettingsStrings): FieldModel[] {
-  return (d.settings || []).map((f) => fieldModel(f, d, target, s, false));
+  const out = (d.settings || []).map((f) => fieldModel(f, d, target, s, false));
+  out.push(fieldModel({ key: 'connectionLimit', kind: 'select', label: s.field_connectionLimit, options: CONNECTION_LIMIT_OPTIONS }, d, target, s, false));
+  return out;
+}
+
+/** The provider allowance line under the connection limit (max_connections, shown apart from this device's limit). */
+export function allowanceLine(a: AccountView | undefined, s: SettingsStrings): string {
+  return a && typeof a.maxConnections === 'number' && a.maxConnections > 0 ? fmt(s.providerAllowance, { max: a.maxConnections }) : s.providerAllowanceUnknown;
 }
 
 /** Validation errors of filled form values (required + descriptor validators), keyed by field. */

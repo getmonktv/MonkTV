@@ -565,6 +565,9 @@ class WebPlayer implements Player {
     i.seek(position);
   }
   async stop(): Promise<void> {
+    // A load() still in its preflight has no session yet: advancing the token makes it bail out instead of opening a
+    // stream after the caller believed playback had stopped (and released its connection lease).
+    this.store.nextToken();
     await this.teardownSession('stopped');
     this.store.set({ source: null, engine: null, currentTime: 0, duration: NaN, buffered: [], seekable: [] });
     this.setStatus('idle');

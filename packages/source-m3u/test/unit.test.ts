@@ -107,6 +107,28 @@ describe('resolver', () => {
       metadata: { title: 'A', artworkUrl: 'http://img.example.test/a.png' }, meta: { tuo: ref } });
     await expect(m3uResolver.resolve({ ref, row }, ctx(undefined) as any)).rejects.toThrow(/locator/);
   });
+  it('an extension-less Xtream short URL in a live row gets a ts hint (MPEG-TS engine, not <video> + Range), no request', async () => {
+    const tpl = [{ id: 3, pattern: '{base}/{u}/{p}/{id}', base: X, secret: 'xtream-pair', pair: { u: 'u1', p: 'p@ss/1' } }];
+    const row: RowView = { ref, name: 'S', ext: Ext.none, loc: { k: 'tpl', tpl: 3, id: 1201, ext: Ext.none } };
+    const s = await m3uResolver.resolve({ ref, row }, ctx(tpl) as any);
+    expect(s).toMatchObject({ url: `${X}/u1/${P}/1201`, live: true, hints: { filename: '1201.ts' } });
+    // VOD rows and url locators keep their own (absent) extension.
+    const vref = { ...ref, kind: 'movie' as const };
+    const v = await m3uResolver.resolve({ ref: vref, row: { ...row, ref: vref } }, ctx(tpl) as any);
+    expect(v.hints).toBeUndefined();
+    const u = await m3uResolver.resolve({ ref, row: { ref, name: 'U', ext: Ext.none, loc: { k: 'url', url: 'http://cdn.example.test/x' } } }, ctx() as any);
+    expect(u.hints).toBeUndefined();
+  });
+  it('connection limit 1: an Xtream template HLS entry plays as ts; url locators, catch-up and limit 2 keep their format', async () => {
+    const tpl = [{ id: 2, pattern: '{base}/live/{u}/{p}/{id}.{ext}', base: X, secret: 'xtream-pair', pair: { u: 'u1', p: 'p@ss/1' } }];
+    const row: RowView = { ref, name: 'H', ext: Ext.m3u8, loc: { k: 'tpl', tpl: 2, id: 1201, ext: Ext.m3u8 } };
+    const one = await m3uResolver.resolve({ ref, row }, { ...ctx(tpl), connectionLimit: 1 } as any);
+    expect(one).toMatchObject({ url: `${X}/live/u1/${P}/1201.ts`, hints: { filename: '1201.ts' } });
+    const two = await m3uResolver.resolve({ ref, row }, { ...ctx(tpl), connectionLimit: 2 } as any);
+    expect(two.url).toBe(`${X}/live/u1/${P}/1201.m3u8`);
+    const urlRow: RowView = { ref, name: 'U', ext: Ext.m3u8, loc: { k: 'url', url: 'http://cdn.example.test/u.m3u8' } };
+    expect((await m3uResolver.resolve({ ref, row: urlRow }, { ...ctx(), connectionLimit: 1 } as any)).url).toBe('http://cdn.example.test/u.m3u8');
+  });
   it('url locators, headers only where the transport may set them', async () => {
     const row: RowView = { ref, name: 'B', ext: Ext.m3u8, loc: { k: 'url', url: 'http://cdn.example.test/b.m3u8' },
       extras: { userAgent: 'UA/1', headers: { Referer: 'http://r.example.test/' } } };
@@ -128,5 +150,19 @@ describe('resolver', () => {
     expect(sh.url).toMatch(new RegExp(`^http://cdn\\.example\\.test/c\\.ts\\?utc=${start}&lutc=\\d+$`));
     await expect(m3uResolver.resolve({ ref, row: base, catchup: { start, durationSec: 60 } }, ctx() as any)).rejects.toThrow(/catch-up/);
     expect(expandCatchup('{H}:{M}:{S} {offset}', 3600 + 120 + 5, 0, 3600 + 120 + 65)).toBe('01:02:05 60');
+  });
+});
+
+describe('probe: HLS stream playlists are not channel lists', () => {
+  it('a media or master HLS playlist → not-this-protocol (no source that re-fetches a stream every sync); a list → ok', async () => {
+    const { m3uSource } = await import('../src/index');
+    const { enc: e, ctxFor: cf, chunkFetch: cfh } = await import('./helpers');
+    const media = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:6\n#EXTINF:6.0,\nseg1.ts\n';
+    const master = '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000\nlow.m3u8\n';
+    const list = '#EXTM3U url-tvg="x"\n#EXTINF:-1 tvg-id="a",A\nhttp://h.example.test/a.ts\n';
+    const url = 'http://h.example.test/u/p/1.m3u8';
+    expect(await m3uSource.probe({ url }, cf(cfh(() => [e(media)])))).toEqual({ ok: false, reason: 'not-this-protocol' });
+    expect(await m3uSource.probe({ url }, cf(cfh(() => [e('#EXTM3U\n'), e(master)])))).toEqual({ ok: false, reason: 'not-this-protocol' });
+    expect(await m3uSource.probe({ url }, cf(cfh(() => [e(list)])))).toEqual({ ok: true, cfg: { url } });
   });
 });

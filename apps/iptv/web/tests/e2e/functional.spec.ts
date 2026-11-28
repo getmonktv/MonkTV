@@ -121,6 +121,8 @@ test('Live: number entry, zap, rail debounce, Back; zapping 10x in 3 s opens <= 
   const z = await stats();
   expect(z.streamOpens).toBeLessThanOrEqual(3);
   expect(z.max.streamsPlusApi).toBeLessThanOrEqual(Math.max(3, 2));
+  // Close before open (ARVIO #849): never two stream connections at once on the mock, whatever the zap cadence.
+  expect(z.max.streams).toBeLessThanOrEqual(1);
 
   // Visibility hidden → player stopped, lease released (no stream in flight at the mock).
   await setHidden(page, true);

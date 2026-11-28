@@ -3,6 +3,7 @@
 // Projects:
 //   chromium / firefox / webkit   functional specs against dist/web over http(s)
 //   tv-file-access / tv-file-plain  dist/tizen + dist/webos from file:// (Chromium with / without --allow-file-access-from-files)
+//   connections                   connections.spec.ts, Chromium only: provider connection audit (stream timeline)
 //   perf                          perf.spec.ts, Chromium only (CDP throttling, heap, worker target); `pnpm iptv:perf`
 import { defineConfig } from '@playwright/test';
 
@@ -25,6 +26,7 @@ export default defineConfig({
     { name: 'webkit', testMatch: FUNCTIONAL, use: { browserName: 'webkit' } },
     { name: 'tv-file-access', testMatch: /tv-file\.spec\.ts/, use: { browserName: 'chromium', launchOptions: { args: [...chromiumArgs, '--allow-file-access-from-files'] } } },
     { name: 'tv-file-plain', testMatch: /tv-file\.spec\.ts/, use: { browserName: 'chromium', launchOptions: { args: chromiumArgs } } },
+    { name: 'connections', testMatch: /connections\.spec\.ts/, timeout: 900_000, use: { browserName: 'chromium', launchOptions: { args: chromiumArgs } } },
     { name: 'perf', testMatch: /perf\.spec\.ts/, timeout: 900_000, use: { browserName: 'chromium', launchOptions: { args: chromiumArgs } } },
   ],
 });

@@ -6,7 +6,7 @@
 //   redirect=cross-host|http-edge  scale=small|user|huge  adult=1  outputs=empty|lying  maxcons=<N>  profile=0|1|2  hlsidle=<ms>
 // Routes: /get.php /player_api.php /xmltv.php (optionally under /panel), /live|movie|series|timeshift/U/P/…,
 // short /U/P/ID, /play/live.php, /streaming/timeshift.php, /hlsr/<seg>, /media/<file>, /stalker_portal/server/load.php,
-// /portal.php, /c/, /stalker_portal/c/, /lists/*.m3u, /tmdb/3/*, /cinemeta/*, /subs/*, /logos/*, /__stats, /__reset.
+// /portal.php, /c/, /stalker_portal/c/, /lists/*.m3u, /tmdb/3/*, /cinemeta/*, /subs/*, /logos/*, /__stats, /__reset, /__drop[?down=<ms>].
 // startMock() → {url, url2, httpsUrl, stats(), reset(), close()}; CLI: node tests/iptv-mock/server.mjs --scale user
 import { createServer } from 'node:http';
 import { createServer as createHttps } from 'node:https';
@@ -46,7 +46,7 @@ const dec = (s) => { try { return decodeURIComponent(s); } catch { return null; 
 
 function newStats() {
   return { maxApiConcurrent: 0, maxStreams: 0, maxStreamsPlusApi: 0, streamOpens: 0, stream458: 0, preflights: 0, nonSimple: 0,
-    apiByAction: {}, byClass: {}, requests: [], apiInFlight: 0, streamsInFlight: 0, startedAt: Date.now() };
+    apiByAction: {}, byClass: {}, requests: [], streams: [], apiInFlight: 0, streamsInFlight: 0, startedAt: Date.now() };
 }
 
 export async function startMock(o = {}) {
@@ -55,6 +55,8 @@ export async function startMock(o = {}) {
   const fixtures = new Map();
   const bodyCache = new Map();
   const liveConns = new Set();
+  const openStreams = new Set(); // every counted non-HLS stream response (for /__drop)
+  let downUntil = 0; // /__drop?down=<ms>: stream sockets are destroyed on arrival until then (network outage)
   let ports = { http: cfg.port, http2: cfg.port2, https: cfg.httpsPort };
   const anchorNow = () => (o.anchor ?? Math.floor(Date.now() / 3600000) * 3600);
 
@@ -68,19 +70,30 @@ export async function startMock(o = {}) {
   // ---------- accounting ----------
   const log = (e) => { if (stats.requests.length < REQUEST_LOG_CAP) stats.requests.push({ t: Date.now() - stats.startedAt, ...e }); };
   /** Counts one API request or stream as in flight; the returned function ends it (once, on the stats object it began on). */
-  const slot = (cls) => {
+  // Stream timeline (connection audits): one entry per counted stream {id, kind, port, t0 open, t1 close|null, last
+  // request, reqs}; an HLS session's t1 is the panel-side end (last request + hlsidle).
+  const slot = (cls, info) => {
     const isApi = API_CLASSES.has(cls), isStream = cls === 'stream';
     if (isApi) stats.apiInFlight++;
-    if (isStream) { stats.streamsInFlight++; stats.streamOpens++; }
+    let tl;
+    if (isStream) {
+      stats.streamsInFlight++; stats.streamOpens++;
+      const t0 = Date.now() - stats.startedAt;
+      tl = { id: stats.streams.length + 1, ...info, t0, t1: null, last: t0, reqs: info?.hls ? 0 : 1 };
+      if (stats.streams.length < REQUEST_LOG_CAP) stats.streams.push(tl);
+    }
     stats.maxApiConcurrent = Math.max(stats.maxApiConcurrent, stats.apiInFlight);
     stats.maxStreams = Math.max(stats.maxStreams, stats.streamsInFlight);
     stats.maxStreamsPlusApi = Math.max(stats.maxStreamsPlusApi, stats.apiInFlight + stats.streamsInFlight);
     const gen = stats;
     let done = false;
-    return () => { if (done) return; done = true; if (gen !== stats) return; if (isApi) stats.apiInFlight--; if (isStream) stats.streamsInFlight--; };
+    const end = () => { if (done) return; done = true; if (gen !== stats) return; if (isApi) stats.apiInFlight--; if (isStream) { stats.streamsInFlight--; tl.t1 = Date.now() - stats.startedAt; } };
+    if (tl) end.touch = () => { if (gen === stats) { tl.last = Date.now() - stats.startedAt; tl.reqs++; } };
+    return end;
   };
-  const begin = (cls, res) => {
-    const end = slot(cls);
+  const begin = (cls, res, info) => {
+    const end = slot(cls, info);
+    if (cls === 'stream') { openStreams.add(res); res.on('close', () => openStreams.delete(res)); }
     res.on('close', end);
     res.on('finish', end);
   };
@@ -94,7 +107,7 @@ export async function startMock(o = {}) {
   const hlsBySid = new Map();
   let hlsSeq = 0;
   function hlsEnd(s) { clearTimeout(s.timer); hlsSessions.delete(s.key); hlsBySid.delete(s.sid); s.end(); }
-  function hlsTouch(s) { clearTimeout(s.timer); s.timer = setTimeout(() => hlsEnd(s), s.idleMs); s.timer.unref?.(); }
+  function hlsTouch(s) { s.end.touch?.(); clearTimeout(s.timer); s.timer = setTimeout(() => hlsEnd(s), s.idleMs); s.timer.unref?.(); }
   function hlsEndAll() { for (const s of [...hlsSessions.values()]) hlsEnd(s); }
 
   // ---------- body sending: cache, encoding, truncate, drip ----------
@@ -165,7 +178,8 @@ export async function startMock(o = {}) {
   let tsBuf;
   const mediaPath = (f) => join(STREAMS, f);
 
-  function serveFile(req, res, file, type) {
+  function serveFile(req, res, file, type, t = {}) {
+    const body = (src) => (t.drip ? pipeline(src, dripper(Number(t.drip)), res) : pipeline(src, res)).catch(() => {});
     const p = mediaPath(file);
     if (!existsSync(p)) { res.writeHead(503, { 'Content-Type': 'text/plain' }); return res.end('media missing: run pnpm fixtures'); }
     const size = statSync(p).size;
@@ -178,11 +192,11 @@ export async function startMock(o = {}) {
       if (start >= size) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
       res.writeHead(206, { ...h, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
       if (req.method === 'HEAD') return res.end();
-      return pipeline(createReadStream(p, { start, end }), res).catch(() => {});
+      return body(createReadStream(p, { start, end }));
     }
     res.writeHead(200, { ...h, 'Content-Length': size });
     if (req.method === 'HEAD') return res.end();
-    return pipeline(createReadStream(p), res).catch(() => {});
+    return body(createReadStream(p));
   }
 
   /** Endless live MPEG-TS: the fixture file looped, chunked, burst 512 KiB then paced (drip kbps or 4 Mbps). */
@@ -238,6 +252,16 @@ export async function startMock(o = {}) {
   async function handle(kind, req, res) {
     const url = new URL(req.url, 'http://x');
     if (url.pathname === '/__stats') { res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(publicStats())); }
+    if (url.pathname === '/__drop') {
+      // Drops every open stream connection (TS/progressive sockets destroyed, HLS sessions ended); `down=<ms>` also
+      // destroys new stream sockets on arrival for that long. Logged as {cls:'drop'}.
+      const down = Number(url.searchParams.get('down') ?? 0);
+      if (down > 0) downUntil = Date.now() + down;
+      log({ cls: 'drop', action: String(openStreams.size + hlsSessions.size) });
+      for (const r of [...openStreams]) r.destroy();
+      hlsEndAll();
+      res.writeHead(200, { 'Access-Control-Allow-Origin': '*' }); return res.end('ok');
+    }
     if (url.pathname === '/__reset') { reset(); res.writeHead(200, { 'Access-Control-Allow-Origin': '*' }); return res.end('ok'); }
 
     let path = url.pathname, t = {}, prefix = '';
@@ -354,6 +378,8 @@ export async function startMock(o = {}) {
     if (path.startsWith('/logos/')) { bump('logo'); res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': PNG_1X1.length, 'Cache-Control': 'max-age=86400' }); return res.end(PNG_1X1); }
     if (path.startsWith('/lists/')) {
       log({ cls: 'list', action: path.slice(7) }); bump('list');
+      // The account's catalog as a plain M3U (no get.php URL to upgrade from); entries keep the /x/ toggle prefix.
+      if (path === '/lists/catalog.m3u') { const output = q.get('output') === 'm3u8' ? 'm3u8' : 'ts'; return send(req, res, t, { type: 'audio/x-mpegurl', chunks: fixtureFor(scale, base + prefix).m3u({ output }), cacheKey: huge ? null : ck(`catalog:${output}:${prefix}`) }); }
       return list(req, res, t, path.slice(7), fx);
     }
 
@@ -396,6 +422,8 @@ export async function startMock(o = {}) {
   }
 
   function stream(req, res, t, path, q, fx, cat, prefix) {
+    if (Date.now() < downUntil && !path.startsWith('/logos/')) { log({ cls: 'stream', action: 'down', status: 0 }); return req.socket.destroy(); }
+    const port = req.socket.localPort;
     const segs = path.split('/').slice(1).map(dec);
     const okCreds = (u, p) => t.auth !== '0' && ((u === cfg.user && p === cfg.pass) || (u === 'stbuser' && p === 'stbpass'));
     const deny = (code, msg) => { log({ cls: 'stream', action: 'denied', status: code }); res.writeHead(code, { 'Content-Type': 'text/plain' }); res.end(msg); };
@@ -406,7 +434,7 @@ export async function startMock(o = {}) {
     };
     const open = (kindTag) => {
       if (!admit(kindTag)) return false;
-      begin('stream', res); log({ cls: 'stream', action: kindTag }); return true;
+      begin('stream', res, { kind: kindTag, port, method: req.method, range: req.headers.range ?? null }); log({ cls: 'stream', action: kindTag }); return true;
     };
     /** HLS playlist: joins the client's session for this stream, or opens a new one (maxconn/458 apply to new sessions only). */
     const openHls = (kindTag, streamKey) => {
@@ -415,7 +443,7 @@ export async function startMock(o = {}) {
       if (s) { bump('playlist'); hlsTouch(s); return s.sid; }
       if (!admit(kindTag)) return null;
       const idle = Number(t.hlsidle);
-      s = { key, sid: `s${(++hlsSeq).toString(36)}`, end: slot('stream'), timer: undefined, idleMs: idle > 0 ? idle : HLS_IDLE_MS };
+      s = { key, sid: `s${(++hlsSeq).toString(36)}`, end: slot('stream', { kind: kindTag, port, hls: true }), timer: undefined, idleMs: idle > 0 ? idle : HLS_IDLE_MS };
       hlsSessions.set(key, s); hlsBySid.set(s.sid, s); hlsTouch(s);
       log({ cls: 'stream', action: kindTag });
       return s.sid;
@@ -465,7 +493,7 @@ export async function startMock(o = {}) {
       if (kindSeg === 'movie' && cat.ids.vodIndex(id) < 0) return deny(404, 'not found');
       if (kindSeg === 'series' && !cat.ids.episodeIndex(id)) return deny(404, 'not found');
       const file = ext === 'mkv' ? MEDIA.mkv : MEDIA.mp4;
-      return open(kindSeg) && serveFile(req, res, file, MIME[ext] ?? 'application/octet-stream');
+      return open(kindSeg) && serveFile(req, res, file, MIME[ext] ?? 'application/octet-stream', t);
     }
     if (kindSeg === 'timeshift' && s.length === 6) {
       if (!okCreds(s[1], s[2])) return deny(401, 'Unauthorized');
@@ -490,7 +518,7 @@ export async function startMock(o = {}) {
     return { ...rest, byClass, inFlight: { api: apiInFlight, streams: streamsInFlight }, max: { api: rest.maxApiConcurrent, streams: rest.maxStreams, streamsPlusApi: rest.maxStreamsPlusApi } };
   }
   /** New counters; requests in flight at reset time keep decrementing the old object only. */
-  function reset() { hlsEndAll(); stats = newStats(); }
+  function reset() { hlsEndAll(); downUntil = 0; stats = newStats(); }
 
   // ---------- servers ----------
   const servers = [];

@@ -5,7 +5,7 @@
 // UI thread in the no-worker fallback, and in Node tests.
 import {
   addSource as coreAddSource, createAccountMeter, createHttpRouter, createRedactingLogger, hostKeyOf, ingestLimitsFor, isInactiveStatus,
-  loadActiveCfg, noteLiveSync, reprobeSourceRecord, resolveSourceRecord, wipeSourceSecrets,
+  accountIdentity, loadActiveCfg, noteLiveSync, reprobeSourceRecord, resolveSourceRecord, wipeSourceSecrets,
   type AccountInfo, type AccountMeter, type AppPluginsWorker, type EpgProgram, type FetchLike, type ItemRef, type Logger,
   type MediaKind, type RouterPolicy, type SourceDeps, type SourceDescriptor, type SourceId, type SourceRecord, type SyncSession, type UrlTemplate,
 } from '@tuo/source-core';
@@ -55,6 +55,8 @@ const KINDS: readonly MediaKind[] = ['live', 'movie', 'series'];
 const SOURCES_KEY = 'app:sources';
 const SYNC_KEY = 'app:sync';
 const LOG_MAX = 300;
+/** Cap of the best-effort account check before a cold tune (ARVIO #867: no answer in 2.5 s = go ahead). */
+export const ADMIT_TIMEOUT_MS = 2500;
 
 function never(): { signal: import('@tuo/source-core').AbortSignalLike; abort(): void } {
   let aborted = false;
@@ -116,6 +118,8 @@ export function createDataHost(deps: HostDeps): DataHost {
   const shortCache = new Map<string, EpgProgram[]>();
   const archiveCache = new Map<string, EpgProgram[]>();
   const epgPrefs = new Map<SourceId, import('./rpc').EpgPrefs>();
+  /** In-flight account checks (`admit`): concurrent callers share one request. */
+  const admitting = new Map<SourceId, Promise<import('./rpc').AdmitAnswer | undefined>>();
   let addon: Promise<EpgAddon> | undefined;
   let initDone: Promise<import('./rpc').InitResult> | undefined;
   const warnings: string[] = [];
@@ -544,10 +548,47 @@ export function createDataHost(deps: HostDeps): DataHost {
       const plugin = await deps.plugins.loadSource(l.active.plugin);
       const secrets = plugin.secrets.map((k) => cfg[k]).filter((v): v is string => typeof v === 'string');
       const out: Awaited<ReturnType<import('./rpc').HostApi['playCfg']>> = { plugin: l.active.plugin, cfg, secrets };
+      // Account identity from the saved cfg (host + user + pass, …), never from the URL that plays (redirects, CDN
+      // edges): duplicate playlists of one account share one stream budget on the UI side (§2.4, ARVIO #866 point 3).
       const host = accountHost.get(source);
-      if (host) out.account = host;
+      const id = accountIdentity(l.active.plugin, cfg) ?? host;
+      if (id) out.account = id;
       if (l.account?.maxConnections !== undefined) out.maxConnections = l.account.maxConnections;
+      if (l.session.account) out.canAdmit = true;
       return out;
+    },
+    admit(source) {
+      // Best-effort availability check before a cold tune (§2.4, ARVIO #867): an uncached player_api user_info on the
+      // foreground lane (no stream connection), at most ADMIT_TIMEOUT_MS; any failure answers undefined (= go ahead).
+      let p = admitting.get(source);
+      if (p) return p;
+      p = (async (): Promise<import('./rpc').AdmitAnswer | undefined> => {
+        try {
+          const l = await openSession(source);
+          if (!l.session.account) return undefined;
+          const ac = never();
+          const timer = setT(() => ac.abort(), ADMIT_TIMEOUT_MS);
+          try {
+            const info = await Promise.race([
+              l.session.account(ac.signal),
+              new Promise<never>((_r, reject) => ac.signal.addEventListener('abort', () => reject(new Error('admit timeout')))),
+            ]);
+            l.account = Object.assign({}, l.account, info);
+            const h = accountHost.get(source);
+            if (h) meters.get(h)?.setMaxConnections(info.maxConnections);
+            const out: import('./rpc').AdmitAnswer = {};
+            if (info.maxConnections !== undefined) out.max = info.maxConnections;
+            if (info.activeConnections !== undefined) out.active = info.activeConnections;
+            return out;
+          } finally { clearT(timer); ac.abort(); }
+        } catch (_e) {
+          return undefined;
+        } finally {
+          admitting.delete(source);
+        }
+      })();
+      admitting.set(source, p);
+      return p;
     },
     async user(op: UserOp) {
       const u = need(store).user;

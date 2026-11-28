@@ -13,6 +13,7 @@ export { MAX_LINE } from './ingest';
 export const PROBE_MAX_BYTES = 65536;
 
 const HEAD_RE = /^\uFEFF?\s*#EXT(M3U|INF)/;
+const HLS_RE = /#EXT-X-(TARGETDURATION|STREAM-INF|MEDIA-SEQUENCE|VERSION|PLAYLIST-TYPE)\b/;
 
 /** Whether the start of a body looks like an M3U playlist (#EXTM3U, or a header-less list starting with #EXTINF). */
 export function looksLikeM3u(head: string): boolean {
@@ -39,9 +40,14 @@ async function probe(cfg: M3uCfg, ctx: SourceContext): Promise<ProbeResult<M3uCf
         if (c.done || !c.value) break;
         n += c.value.length;
         head += dec.decode(c.value, { stream: true });
-        if (/\S/.test(head) && /[\r\n]/.test(head.replace(/^\uFEFF?\s+/, ''))) break;
+        // Two lines are enough: the header, then #EXTINF (a channel list) or an #EXT-X- tag (an HLS stream playlist).
+        const lines = head.replace(/^\uFEFF?\s+/, '').split(/\r?\n/);
+        if (lines.length > 2 || (lines.length > 1 && !/^#EXTM3U/i.test(lines[0] ?? ''))) break;
       }
     } finally { body.cancel().catch(() => undefined); }
+    // An HLS playlist (a stream, not a channel list) passes the #EXTM3U check: reject it, or every sync would fetch it
+    // again and a panel would count each fetch as a session.
+    if (HLS_RE.test(head)) return { ok: false, reason: 'not-this-protocol' };
     return looksLikeM3u(head) ? { ok: true, cfg } : { ok: false, reason: 'not-this-protocol' };
   } catch (e) {
     if (isHttpError(e)) {

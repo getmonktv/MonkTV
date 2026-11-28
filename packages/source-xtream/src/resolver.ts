@@ -11,11 +11,18 @@ const enc = encodeURIComponent;
 const vodExt = (ext: number | undefined): string => (ext && extName(ext)) || 'mp4';
 
 /**
- * Live format: a stored lesson (`nohls:` / `nots:`, 7 d) > user preference > detection hint > target order. Only formats
- * the target lists are chosen. `cfg.outputs` (allowed_output_formats) is a tie-break used only when the target states no
- * order, and never a gate: panels misreport it. `alternate` swaps to the other format once and stores the lesson.
+ * Live format: a stored lesson (`nohls:` / `nots:`, 7 d) > user preference > ts when this device may hold one stream on
+ * the account (`ctx.connectionLimit` ≤ 1: a panel keeps counting an HLS session for seconds after the player stopped, so
+ * a zap would hold two, DESIGN §2.4) > detection hint > target order. Only formats the target lists are chosen.
+ * `cfg.outputs` (allowed_output_formats) is a tie-break used only when the target states no order, and never a gate:
+ * panels misreport it. `alternate` swaps to the other format once; the lesson is stored by `played()` only when that
+ * swap actually played (§2.6).
  */
 export function liveFormat(req: PlayRequest, ctx: ResolveContext<XtreamCfg>): Fmt {
+  return pickLive(req, ctx).f;
+}
+
+function pickLive(req: PlayRequest, ctx: ResolveContext<XtreamCfg>): { f: Fmt; swapped: boolean } {
   const { cfg, lessons } = ctx;
   const allowed: readonly Fmt[] = ctx.target.liveFormats.length ? ctx.target.liveFormats : [];
   const ok = (f: string | undefined): f is Fmt => (f === 'm3u8' || f === 'ts') && (!allowed.length || allowed.indexOf(f) >= 0);
@@ -23,18 +30,16 @@ export function liveFormat(req: PlayRequest, ctx: ResolveContext<XtreamCfg>): Fm
   const pref = cfg.formatPreference;
   const outs = cfg.outputs || [];
   const tie = outs.filter(ok)[0];
+  const single = ctx.connectionLimit !== undefined && ctx.connectionLimit <= 1 && !req.catchup;
   let f: Fmt = lessons.get(`nohls:${k}`) && ok('ts') ? 'ts'
     : lessons.get(`nots:${k}`) && ok('m3u8') ? 'm3u8'
-      : ok(pref) ? pref : ok(cfg.formatHint) ? cfg.formatHint : allowed[0] || tie || 'm3u8';
+      : ok(pref) ? pref : single && ok('ts') ? 'ts' : ok(cfg.formatHint) ? cfg.formatHint : allowed[0] || tie || 'm3u8';
+  let swapped = false;
   if (req.alternate && !req.catchup) {
     const other: Fmt = f === 'm3u8' ? 'ts' : 'm3u8';
-    if (ok(other)) {
-      f = other;
-      lessons.set(`${other === 'ts' ? 'nohls' : 'nots'}:${k}`, '1', LESSON_TTL.formatSwap);
-      lessons.set(`${other === 'ts' ? 'nots' : 'nohls'}:${k}`, '', 0);
-    }
+    if (ok(other)) { f = other; swapped = true; }
   }
-  return f;
+  return { f, swapped };
 }
 
 /**
@@ -86,7 +91,8 @@ function build(req: PlayRequest, ctx: ResolveContext<XtreamCfg>): PlayerSource {
   const src: PlayerSource = {
     id, url, live, hints: { filename: file }, metadata: { title: row.name },
     meta: { tuo: ref } as SourceMeta,
-    refresh: () => Promise.resolve({ url }),
+    // No `refresh`: Xtream URLs are static, so a refresh would hand the same URL back and the player would reopen it at
+    // once after a 401/403/404 (an extra connection on a panel that just refused, ARVIO #866 point 1).
   };
   if (row.logo && src.metadata) src.metadata.artworkUrl = row.logo;
   return src;
@@ -96,5 +102,14 @@ export const xtreamResolver: PlayResolver<XtreamCfg> = {
   plugin: 'xtream',
   resolve(req: PlayRequest, ctx: ResolveContext<XtreamCfg>): Promise<PlayerSource> {
     try { return Promise.resolve(build(req, ctx)); } catch (e) { return Promise.reject(e); }
+  },
+  played(req: PlayRequest, ctx: ResolveContext<XtreamCfg>): void {
+    // The format swap worked: remember it for this channel (7 d) and drop the opposite lesson.
+    if (req.ref.kind !== 'live' || req.catchup || !req.alternate) return;
+    const { f, swapped } = pickLive(req, ctx);
+    if (!swapped) return;
+    const k = `${req.ref.source}:${req.ref.rid}`;
+    ctx.lessons.set(`${f === 'ts' ? 'nohls' : 'nots'}:${k}`, '1', LESSON_TTL.formatSwap);
+    ctx.lessons.set(`${f === 'ts' ? 'nots' : 'nohls'}:${k}`, '', 0);
   },
 };

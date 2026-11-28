@@ -2,6 +2,7 @@ import { evaluateFormat } from '@tuo/player-core';
 import type { EngineAdapter, EngineContext, EngineInstance, EngineLoadOptions, PlaybackStats, Tracks } from '@tuo/player-core';
 import { isCrossOrigin, VideoInstanceBase, importPeer } from './common';
 import { mapMpegtsError } from './map-mpegts';
+import { abortingFetchLoader, canUseAbortingLoader, type MpegtsLoaderNs } from './mpegts-loader';
 
 interface MpegtsPlayer {
   pause?(): void;
@@ -13,10 +14,17 @@ interface MpegtsPlayer {
   on(ev: string, cb: (...args: unknown[]) => void): void;
   statisticsInfo?: { speed?: number; droppedFrames?: number; decodedFrames?: number };
 }
-interface MpegtsNs {
+interface MpegtsNs extends Partial<MpegtsLoaderNs> {
   createPlayer(src: object, cfg?: object): MpegtsPlayer;
   isSupported(): boolean;
   Events: { ERROR: string; LOADING_COMPLETE: string; MEDIA_INFO: string };
+}
+
+let loader: ReturnType<typeof abortingFetchLoader> | undefined;
+/** The loader class, built once on the mpegts.js namespace (http(s) URLs only: ws:// keeps the library's WebSocket loader). */
+function loaderFor(lib: MpegtsNs, url: string): ReturnType<typeof abortingFetchLoader> | undefined {
+  if (!/^https?:/i.test(url) || !canUseAbortingLoader(lib)) return undefined;
+  return loader ?? (loader = abortingFetchLoader(lib));
 }
 
 class MpegtsInstance extends VideoInstanceBase {
@@ -33,12 +41,14 @@ class MpegtsInstance extends VideoInstanceBase {
       if (patch) { finalUrl = patch.url ?? url; headers = { ...headers, ...(patch.headers ?? {}) }; }
     }
     const lib = this.lib;
+    const customLoader = loaderFor(lib, finalUrl);
     const player = lib.createPlayer(
       { type: opts.container === 'flv' ? 'flv' : 'mpegts', isLive: live, url: finalUrl, ...(this.ctx.source.hints?.sizeBytes ? { filesize: this.ctx.source.hints.sizeBytes } : {}) },
-      // enableWorker stays at the mpegts.js default (false): unload()/destroy() then abort the loader's fetch
-      // synchronously, so the previous connection is cancelled before the next load opens one (IPTV
-      // providers often allow a single connection). With the worker, the abort is posted and lands later.
-      { headers, reuseRedirectedURL: true, liveSync: live, enableStashBuffer: !live, ...(this.ctx.options.engineConfig?.mpegts ?? {}) },
+      // Close-before-open (IPTV providers often allow a single connection): unload()/destroy() must cancel the
+      // previous fetch before the next load opens one. enableWorker stays at the mpegts.js default (false), so the
+      // abort is not posted to a worker, and `customLoader` (mpegts-loader.ts) always calls AbortController.abort():
+      // the library's own FetchStreamLoader skips it on Chrome while buffering and closes only on the next chunk.
+      { headers, reuseRedirectedURL: true, liveSync: live, enableStashBuffer: !live, ...(customLoader ? { customLoader } : {}), ...(this.ctx.options.engineConfig?.mpegts ?? {}) },
     );
     this.player = player;
     player.attachMediaElement(this.video);
@@ -89,9 +99,12 @@ class MpegtsInstance extends VideoInstanceBase {
     this.player = null;
     if (!p) return;
     try { p.pause?.(); } catch { /* ignore */ }
-    p.unload();
+    p.unload();      // aborts the loader's fetch (customLoader: synchronously)
     p.detachMediaElement();
     p.destroy();
+    // Unload the media element too (no MSE object URL or buffered data left behind), as the other engines do.
+    this.video.removeAttribute('src');
+    this.video.load();
   }
 }
 

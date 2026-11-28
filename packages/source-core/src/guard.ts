@@ -1,5 +1,7 @@
-// Per-account connection accounting (DESIGN §2.4): one AccountMeter is shared by the HTTP router (API slots) and the
+// Per-account connection accounting (DESIGN §2.4): an AccountMeter can be shared by the HTTP router (API slots) and the
 // ConnectionGuard (stream leases), so streams + API requests in flight never exceed max_connections when it is ≥ 2.
+// In the IPTV app the two live on different threads (router in the data worker, guard in the UI's PlaybackController),
+// so the worker meter sees no streams: there the background lane is held back by `paused()` (playing or hidden).
 // With max_connections = 1 the two API lanes merge into one slot and the foreground lane may run beside the single
 // stream (panels count stream sockets, not API calls; checked by the live smoke).
 import type { AbortSignalLike, ConnectionGuard, StreamLease } from './types';
@@ -108,7 +110,9 @@ export function createAccountMeter(maxConnections?: number): AccountMeter {
   };
 }
 
+/** Default 1 when unknown; Infinity = no limit (the per-source "No limit" setting). */
 function norm(n: number | undefined): number {
+  if (n === Infinity) return Infinity;
   return typeof n === 'number' && n >= 1 && isFinite(n) ? Math.floor(n) : 1;
 }
 

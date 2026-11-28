@@ -39,6 +39,10 @@ export const strings = {
     err_resource: 'The device ran out of resources to play this stream.',
     err_aborted: 'Playback was stopped.',
     err_unknown: 'Playback failed for an unknown reason.',
+    accountFull: 'This account is full: {active} of {max} connections are in use on the provider. Retry when one is free.',
+    streamLimit: 'The provider refused another connection on this account. Retry in a moment.',
+    retry: 'Retry',
+    playAnyway: 'Play anyway',
   },
   it: {
     channels: 'Canali',
@@ -79,6 +83,10 @@ export const strings = {
     err_resource: 'Il dispositivo non ha risorse sufficienti per questo stream.',
     err_aborted: 'Riproduzione interrotta.',
     err_unknown: 'Riproduzione non riuscita per un motivo sconosciuto.',
+    accountFull: 'Questo account è pieno: {active} connessioni su {max} sono in uso presso il provider. Riprova quando se ne libera una.',
+    streamLimit: 'Il provider ha rifiutato un’altra connessione su questo account. Riprova tra poco.',
+    retry: 'Riprova',
+    playAnyway: 'Riproduci comunque',
   },
 } as const;
 

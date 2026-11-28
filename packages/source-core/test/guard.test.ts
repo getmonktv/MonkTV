@@ -178,4 +178,13 @@ describe('ConnectionGuard', () => {
     expect(revoked).toEqual([]);
     expect(g.inUse).toBe(2);
   });
+  it('No limit (Infinity): streams are never revoked or queued by the ceiling', async () => {
+    const m = createAccountMeter(Infinity);
+    expect(m.maxConnections).toBe(Infinity);
+    const g = createConnectionGuard(m);
+    const a = await g.acquire('acc', 'main'), b = await g.acquire('acc', 'main');
+    expect(g.leases('acc').length).toBe(2);
+    a.release(); b.release();
+    expect(m.streams).toBe(0);
+  });
 });

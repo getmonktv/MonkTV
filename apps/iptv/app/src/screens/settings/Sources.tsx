@@ -6,7 +6,7 @@ import type { SourceRecord, SyncStatus } from '../../contracts';
 import { useServices } from '../../services';
 import { AddSource } from './AddSource';
 import { Button, Choice, FocusGroup, Heading, Para, TextField, Toggle, styles } from './controls';
-import { accountLines, formatDate, partialLines, settingsFields } from './model';
+import { accountLines, allowanceLine, formatDate, partialLines, settingsFields } from './model';
 import type { AccountView } from './model';
 import { PREF, settingsBackendOf, sourceKeys } from './prefs';
 import { fmt, strings } from './strings';
@@ -45,7 +45,15 @@ function SourceSettings(p: { rec: SourceRecord }) {
         const note = f.reason === 'headers-unsupported' ? s.uaUnsupported : f.reason === 'native-only' ? s.nativeOnly : undefined;
         if (f.kind === 'select' && f.options) {
           const opts = f.options;
-          return <Choice key={f.key} testID={id} label={f.label} value={values[f.key] || opts[0] || ''} options={opts} display={(v) => (v === 'auto' ? s.auto : v)} onChange={(v) => set(f.key, v)} disabled={f.disabled} />;
+          const choice = <Choice key={f.key} testID={id} label={f.label} value={values[f.key] || opts[0] || ''} options={opts} display={(v) => (v === 'auto' ? s.auto : v === 'unlimited' ? s.connectionUnlimited : v)} onChange={(v) => set(f.key, v)} disabled={f.disabled} />;
+          if (f.key !== 'connectionLimit') return choice;
+          // This device's limit, with the provider allowance on its own line (Xtream reports max_connections).
+          return (
+            <View key={f.key}>
+              {choice}
+              <Para tone="dim" testID={`${id}-allowance`}>{allowanceLine(backend.get<AccountView>(PREF.sourceAccount(p.rec.id)), s)}</Para>
+            </View>
+          );
         }
         if (f.kind === 'toggle') {
           return <Toggle key={f.key} testID={id} label={f.label} value={values[f.key] === 'true'} onText={s.on} offText={s.off} onChange={(v) => set(f.key, String(v))} disabled={f.disabled} />;

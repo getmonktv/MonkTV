@@ -31,11 +31,13 @@ curl -s localhost:4100/__stats
 | `/stalker_portal/server/load.php`, `/portal.php` | Stalker API (MAC cookie + Bearer token); `/c/`, `/stalker_portal/c/` portal page |
 | `/media/live.ts`, `/media/hls/index.m3u8`, `/media/movie.mp4`, `/media/catchup.ts` | plain non-Xtream URLs used by M3U entries |
 | `/lists/plain.m3u`, `/lists/bom-crlf.m3u`, `/lists/<corpus file>.m3u` | plain lists and the M3U edge corpus |
+| `/lists/catalog.m3u[?output=m3u8]` | the account's catalog as a plain M3U (no get.php to upgrade from); entries keep the `/x/<toggles>` prefix |
 | `/tmdb/3/*` | `configuration`, `movie/{id}`, `tv/{id}`, `tv/{id}/season/{n}`, `search/movie\|tv`, `find/{imdb}`; `api_key=tmdb-test-key` |
 | `/cinemeta/meta/{movie\|series}/{imdb}.json`, `/cinemeta/catalog/{type}/top/search={q}.json` | `Cache-Control: max-age=10800` |
 | `/subs/search?imdb&langs`, `/subs/<id>.vtt\|.srt` | synthetic subtitles |
 | `/logos/*` | a 1x1 PNG |
 | `/__stats`, `/__reset` | counters (below) |
+| `/__drop[?down=<ms>]` | drops every open stream (TS/progressive sockets destroyed, HLS sessions ended); `down` also destroys new stream sockets on arrival for that long (network outage) |
 
 Credentials are compared exactly after URL decoding (query via `URLSearchParams`, path segments via
 `decodeURIComponent`), so `p@ss/1` must be path-encoded as `p%40ss%2F1`. Stream URLs from Stalker `create_link` use
@@ -60,7 +62,7 @@ Path prefix `/x/<k=v;k=v>/<route>` (as in `tests/server.mjs`; `;` or `&` separat
 | `empty=live[,movie,series]` | those bulk lists return `[]` |
 | `bulk=512\|truncate` | bulk `get_*_streams`/`get_series` (no `category_id`) fail with 512 or are cut mid-JSON; per-category works |
 | `ignorecat=1` | `category_id` is ignored (full list) |
-| `drip=<kbps>` | throttle the body (and the live TS rate) |
+| `drip=<kbps>` | throttle the body (and the live TS rate, and `/movie`/`/series` files) |
 | `redirect=cross-host\|http-edge` | 302 to `url2` (other host) or to the plain-http port, same path minus the toggle |
 | `scale=small\|user\|huge` | catalog for this request |
 | `adult=1`, `outputs=empty\|lying`, `maxcons=<N>`, `profile=0\|1\|2` | adult catalog, `allowed_output_formats` variants (lying: claims m3u8 only and `.m3u8` answers 404), `max_connections`, Stalker profile status |
@@ -78,6 +80,8 @@ The user-scale `get_vod_streams` (12.5 MB) is served in ~110 ms cold and ~15 ms 
 ```
 
 Account API requests (`player_api`, `get.php`, `xmltv.php`, `stalker`) count from arrival (TTFB included); streams count
-from open until the socket closes; metadata/subtitle/logo routes are separate "hosts" and never count. `nonSimple`
+from open until the socket closes; metadata/subtitle/logo routes are separate "hosts" and never count. `streams` is the stream timeline: one entry per counted stream
+`{id, kind, port, method?, range?, hls?, t0, t1, last, reqs}` (ms since reset; `t1` null while open; for an HLS session `last` is
+the last playlist/segment request and `t1` the idle end). `nonSimple`
 counts requests carrying `Content-Type` or `x-*` headers (preflight triggers). The log never holds credentials, query
 strings or paths, only `{t, cls, action, status?}`; `__reset` clears everything.

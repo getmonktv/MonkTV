@@ -75,7 +75,11 @@ export const xtreamDescriptor: SourceDescriptor<XtreamCfg> = {
         return det(u.origin + (m ? m[1] : u.path), user, pass, 90, hint, isGet ? { text: p.text } : undefined);
       }
       const x = parseXtreamStreamPath(p.text);
-      return x && x.kind ? det(x.base, x.u, x.p, 70) : null;
+      if (x && x.kind) return det(x.base, x.u, x.p, 70);
+      // A short stream URL `{base}/{u}/{p}/{id}[.ts|.m3u8]` (pasted from a player): the Xtream probe asks player_api.php,
+      // which opens no stream, instead of the M3U probe GETting the stream URL itself (a provider connection, ARVIO #849).
+      if (x && x.short && (!x.ext || x.ext === 'ts' || x.ext === 'm3u8')) return det(x.base, x.u, x.p, 60);
+      return null;
     }
     const t = p.triplet;
     return t && p.tripletBase ? det(p.tripletBase.replace(FILE_RE, '$1'), t.user, t.pass, 85) : null;
