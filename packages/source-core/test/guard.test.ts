@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createAccountMeter, createConnectionGuard, NoSpareSlotError } from '../src/index';
+import { createAccountMeter, createConnectionGuard, LeaseSupersededError, MeterAbortError, NoSpareSlotError } from '../src/index';
 
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 const settled = <T>(p: Promise<T>): { done: boolean; value?: T } => {
@@ -121,6 +121,52 @@ describe('ConnectionGuard', () => {
     const g1 = createConnectionGuard(createAccountMeter(1));
     await g1.acquire('acc', 'main');
     await expect(g1.acquire('acc', 'preview')).rejects.toMatchObject({ code: 'no-spare-slot' });
+  });
+
+  it('overlapping mains at max 1 (same tick): the first is superseded, the second is granted', async () => {
+    const m = createAccountMeter(1);
+    const g = createConnectionGuard(m);
+    const p1 = g.acquire('acc', 'main');
+    const p2 = g.acquire('acc', 'main');
+    const r1 = p1.then(() => 'granted', (e) => e);
+    const zap2 = settled(p2);
+    await flush();
+    expect(await r1).toBeInstanceOf(LeaseSupersededError);
+    expect(zap2.done).toBe(true);
+    expect(m.streams).toBe(1);
+    expect(g.inUse).toBe(1);
+    expect(g.leases('acc')).toEqual([{ purpose: 'main' }]);
+    (zap2.value as { release(): void }).release();
+    expect(m.streams).toBe(0);
+    expect(g.inUse).toBe(0);
+  });
+
+  it('a main waiting in the meter is superseded by a newer main and its wait is cancelled', async () => {
+    const m = createAccountMeter(2);
+    const g = createConnectionGuard(m);
+    const holdFg = await m.acquireApi('foreground');
+    const holdBg = await m.acquireApi('foreground'); // ceiling reached: mains must wait
+    const p1 = g.acquire('acc', 'main').then(() => 'granted', (e) => e);
+    await flush();
+    const p2 = g.acquire('acc', 'main').then(() => 'granted', (e) => e);
+    const p3 = g.acquire('acc', 'main').then(() => 'granted', (e) => e); // limit 2: revokes the oldest pending (p1)
+    expect(await p1).toBeInstanceOf(LeaseSupersededError);
+    holdFg(); holdBg();
+    expect(await p2).toBe('granted');
+    expect(await p3).toBe('granted');
+    expect(m.streams).toBe(2);
+    expect(g.inUse).toBe(2);
+  });
+
+  it('meter waits are abortable', async () => {
+    const m = createAccountMeter(1);
+    await m.acquireApi('foreground');
+    const ac = new AbortController();
+    const w = m.acquireApi('foreground', ac.signal);
+    ac.abort();
+    await expect(w).rejects.toBeInstanceOf(MeterAbortError);
+    await expect(m.acquireStream(ac.signal)).rejects.toMatchObject({ code: 'aborted' });
+    expect(m.api).toBe(1);
   });
 
   it('accounts are independent with a meter per account', async () => {

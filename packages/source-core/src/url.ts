@@ -117,12 +117,32 @@ export function patternOf(x: XtreamStreamPath): string {
   return x.ext ? TEMPLATE_PATTERNS.shortExt : TEMPLATE_PATTERNS.short;
 }
 
-/** Splits a stream URL into a credential-free template key + locator parts, or null when it is not Xtream-shaped. */
+const LITERAL_EXT = /^[A-Za-z0-9]{1,8}$/;
+
+/**
+ * Splits a stream URL into a credential-free template key + locator parts, or null when it is not Xtream-shaped or
+ * the split would lose information. The result is lossless: `buildFromTemplate(t, t.id, t.ext, t.pair)` gives the
+ * same URL back (credentials normalised to path-encoding). An extension outside the `Ext` enum (mov, flv, webm, ...)
+ * or not in lower case is kept literally in the pattern (e.g. `{base}/movie/{u}/{p}/{id}.mov`, `ext: Ext.other`).
+ * Null (the caller keeps a `{ k: 'url' }` locator) for a query, fragment, userinfo, trailing slash or an extension
+ * that cannot be a literal (`.null]`).
+ */
 export function templateOf(url: string): { pattern: string; base: string; pair: { u: string; p: string }; id: number; ext: number; kind?: 'live' | 'movie' | 'series' } | null {
   const x = parseXtreamStreamPath(url);
   if (!x) return null;
+  const u = parseUrl(url);
+  if (!u || u.query || u.hash || u.userinfo !== undefined || /\/$/.test(u.path) || /[?#]/.test(url.trim().slice(-1))) return null;
+  const last = u.path.slice(u.path.lastIndexOf('/') + 1);
+  const dot = last.indexOf('.');
+  const rawExt = dot >= 0 ? last.slice(dot + 1) : '';
+  const ext = extFromString(rawExt);
+  let pattern: string = patternOf(x);
+  if (rawExt && extName(ext) !== rawExt) {
+    if (!LITERAL_EXT.test(rawExt)) return null;
+    pattern = pattern.replace('{ext}', rawExt);
+  }
   const out: { pattern: string; base: string; pair: { u: string; p: string }; id: number; ext: number; kind?: 'live' | 'movie' | 'series' } =
-    { pattern: patternOf(x), base: x.base, pair: { u: x.u, p: x.p }, id: x.id, ext: extFromString(x.ext) };
+    { pattern, base: x.base, pair: { u: x.u, p: x.p }, id: x.id, ext };
   if (x.kind) out.kind = x.kind;
   return out;
 }

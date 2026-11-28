@@ -135,7 +135,13 @@ export function createHttpRouter(transport: Transport, opts: HttpRouterOptions =
           (e) => { settle(task, undefined, e); release(); },
         );
       };
-      if (meter) meter.acquireApi(name).then(start); else start(() => undefined);
+      if (!meter) { start(() => undefined); return; }
+      // The meter wait stays abortable: the caller's abort drops the waiter, settles the task and frees the lane.
+      meter.acquireApi(name, task.o.signal).then(start, () => {
+        settle(task, undefined, new HttpError('aborted', 'request aborted'));
+        L.busy = false;
+        pump(name);
+      });
     }
 
     function settle(task: Task, r?: HttpResult, e?: unknown): void {
@@ -230,7 +236,8 @@ export function createHttpRouter(transport: Transport, opts: HttpRouterOptions =
           if (o.signal) {
             const sig = o.signal;
             const onAbort = (): void => {
-              // Queued (not started): leave the queue now. In flight: run() handles it.
+              // Queued (not started): leave the queue now. Waiting for an AccountMeter slot: the meter rejects the
+              // wait and pump() settles the task. In flight: run() handles it.
               const L = lanes[lane];
               const i = L.queue.indexOf(task);
               if (i >= 0) { L.queue.splice(i, 1); settle(task, undefined, new HttpError('aborted', 'request aborted')); }

@@ -266,6 +266,9 @@ export type AddSourceResult =
   | { status: 'unavailable'; detection: DetectResult & { available: false } }
   /** The probe failed and no fallback applies. */
   | { status: 'failed'; detection: DetectResult; reason: Extract<ProbeResult<object>, { ok: false }>['reason'] }
+  /** The probe never reached the provider: the host is in a local cooldown (after a 401/403 or 429/503; retry at
+   *  `retryAt`) or the caller aborted. Not a probe outcome of DESIGN §3: no record is created, nothing is scheduled. */
+  | { status: 'retry-later'; detection: DetectResult; reason: 'cooldown' | 'aborted'; retryAt?: number }
   /** No descriptor recognised the input. */
   | { status: 'no-match' };
 

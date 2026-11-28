@@ -123,7 +123,9 @@ describe('routes', () => {
     await settle();
     const s = await stats();
     expect(s.streamOpens).toBeGreaterThanOrEqual(6);
-    expect(s.inFlight.streams).toBe(0);
+    expect(s.inFlight.streams).toBe(1); // only the HLS session, which outlives its playlist response
+    m.reset();
+    expect((await stats()).inFlight.streams).toBe(0);
   });
 
   it('stalker: handshake → profile → lists → create_link; Authorization failed. bodies; portal page', async () => {
@@ -242,6 +244,47 @@ describe('toggles', () => {
     const s = await stats();
     expect(s.stream458).toBe(1);
     expect(s.maxStreams).toBe(2);
+  });
+
+  it('live HLS counts one stream per session: playlist reloads and segments keep it open, maxconn applies to new sessions', async () => {
+    const all = await j(api('action=get_live_streams'));
+    const u = (k: number, x = 'maxconn=1;hlsidle=300') => `${m.url}/x/${x}/live/${U}/${PE}/${all[k].stream_id}.m3u8`;
+    const a = await fetch(u(1));
+    expect(a.status).toBe(200);
+    const seg = (await a.text()).split('\n').find((l) => l.endsWith('.ts'))!;
+    expect(seg).toMatch(/\/hlsr\/s[0-9a-z]+\/[\w.-]+\.ts$/);
+    expect((await stats()).inFlight.streams).toBe(1); // the playlist response ended, the session did not
+    // A second session (other channel) while the first is alive → 458; reloading the first is fine.
+    const b = await fetch(u(2));
+    expect(b.status).toBe(458);
+    await b.text();
+    const segRes = await fetch(`${m.url}${seg}`);
+    expect(segRes.status).toBe(200);
+    await segRes.arrayBuffer();
+    const again = await fetch(u(1));
+    expect(again.status).toBe(200);
+    await again.text();
+    let s = await stats();
+    expect(s.maxStreams).toBe(1);
+    expect(s.streamOpens).toBe(1);
+    expect(s.stream458).toBe(1);
+    // After the idle timeout the session is gone and a new one may open.
+    await new Promise((r) => setTimeout(r, 450));
+    expect((await stats()).inFlight.streams).toBe(0);
+    const c = await fetch(u(2));
+    expect(c.status).toBe(200);
+    await c.text();
+    s = await stats();
+    expect(s.streamOpens).toBe(2);
+    // Two concurrent sessions without a cap are both counted.
+    m.reset();
+    const p1 = await fetch(u(3, 'hlsidle=300')), p2 = await fetch(u(4, 'hlsidle=300'));
+    await p1.text(); await p2.text();
+    s = await stats();
+    expect(s.maxStreams).toBe(2);
+    expect(s.inFlight.streams).toBe(2);
+    m.reset();
+    expect((await stats()).inFlight.streams).toBe(0);
   });
 
   it('rate=429;retry=s (with after=N)', async () => {

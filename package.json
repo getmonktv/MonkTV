@@ -341,6 +341,36 @@
       ]
     },
     {
+      "name": "iptv @tuo/source-core . tree-shaken: descriptor helpers (report)",
+      "path": "packages/source-core/dist/index.js",
+      "import": "{ prepareInput, parseQuery, queryValue }",
+      "gzip": true,
+      "ignore": [
+        "@tuo/player-core",
+        "@streamparser/json"
+      ]
+    },
+    {
+      "name": "iptv @tuo/source-core . tree-shaken: router + meter + guard (report)",
+      "path": "packages/source-core/dist/index.js",
+      "import": "{ createHttpRouter, createAccountMeter, createConnectionGuard }",
+      "gzip": true,
+      "ignore": [
+        "@tuo/player-core",
+        "@streamparser/json"
+      ]
+    },
+    {
+      "name": "iptv @tuo/source-core . tree-shaken: record orchestration (report)",
+      "path": "packages/source-core/dist/index.js",
+      "import": "{ addSource, resolveSourceRecord, reprobeSourceRecord, noteLiveSync }",
+      "gzip": true,
+      "ignore": [
+        "@tuo/player-core",
+        "@streamparser/json"
+      ]
+    },
+    {
       "name": "iptv @tuo/source-m3u . (report, excl. @tuo/source-core, @tuo/player-core)",
       "path": "packages/source-m3u/dist/index.js",
       "gzip": true,

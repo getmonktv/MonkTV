@@ -65,6 +65,29 @@ describe('templates and locators', () => {
     expect(buildFromTemplate({ pattern: TEMPLATE_PATTERNS.short, base: `https://${H}/` }, 9, Ext.none, { u: 'a b', p: 'c' })).toBe(`https://${H}/a%20b/c/9`);
     expect(templateOf(`https://cdn.example.test/x.m3u8`)).toBeNull();
   });
+  it.each([
+    'ts', 'm3u8', 'mp4', 'mkv', 'avi', 'mov', 'flv', 'wmv', 'm4v', 'mpg', 'webm', '3gp', 'MP4', 'Mkv', '',
+  ])('templateOf is lossless for extension %j (live, movie, series, short)', (ext) => {
+    const sfx = ext ? `.${ext}` : '';
+    for (const path of [`/live/u1/p%40ss%2F1/123${sfx}`, `/movie/u1/p%40ss%2F1/123${sfx}`, `/panel/series/u1/p%40ss%2F1/9${sfx}`, `/u1/p%40ss%2F1/77${sfx}`]) {
+      const url = `http://${H}:8080${path}`;
+      const t = templateOf(url);
+      expect(t, url).not.toBeNull();
+      expect(buildFromTemplate({ pattern: t!.pattern, base: t!.base }, t!.id, t!.ext, t!.pair)).toBe(url);
+      expect(t!.pattern).not.toContain('p%40ss');
+      expect(t!.pattern).not.toContain('u1');
+    }
+  });
+  it('templateOf keeps unknown extensions literally and refuses lossy splits', () => {
+    const t = templateOf(`http://${H}:8080/movie/u1/p%40ss/123.mov`);
+    expect(t).toMatchObject({ pattern: '{base}/movie/{u}/{p}/{id}.mov', ext: Ext.other });
+    expect(templateOf(`http://${H}/movie/u1/p/123.null]`)).toBeNull();
+    expect(templateOf(`http://${H}/live/u1/p/123.ts?token=abc`)).toBeNull();
+    expect(templateOf(`http://${H}/live/u1/p/123.ts#x`)).toBeNull();
+    expect(templateOf(`http://${H}/live/u1/p/123.ts?`)).toBeNull();
+    expect(templateOf(`http://${H}/live/u1/p/123.ts/`)).toBeNull();
+    expect(templateOf(`http://a:b@${H}/live/u1/p/123.ts`)).toBeNull();
+  });
   it('locatorUrl', () => {
     const tpls = new Map([[1, { pattern: TEMPLATE_PATTERNS.movie, base: `http://${H}` }]]);
     expect(locatorUrl({ k: 'tpl', tpl: 1, id: 7, ext: Ext.mkv }, tpls, { u: 'u', p: 'p' })).toBe(`http://${H}/movie/u/p/7.mkv`);

@@ -82,13 +82,13 @@ all checks above are reported for it.
 
 | Entry | Size (min + gzip, excl. @tuo/player-core, @streamparser/json) |
 |---|---|
-| `.` whole root | 12.88 kB (size-limit) |
+| `.` whole root | 13.41 kB (size-limit) |
 | `./json-stream` | 433 B |
-| `./testing` | 6.62 kB |
-| tree-shaken: `prepareInput, parseQuery, queryValue` (descriptor helpers) | 1.76 kB |
+| `./testing` | 6.63 kB |
+| tree-shaken: `prepareInput, parseQuery, queryValue` (descriptor helpers; size-limit row) | 1.57 kB |
 | tree-shaken: names (`cleanTitle, titlesAgree, variantKey, ...`) | 2.22 kB |
-| tree-shaken: `createHttpRouter, createAccountMeter, createConnectionGuard` | 4.21 kB |
-| tree-shaken: record orchestration | 2.43 kB |
+| tree-shaken: `createHttpRouter, createAccountMeter, createConnectionGuard` (size-limit row) | 4.56 kB |
+| tree-shaken: record orchestration (`addSource, resolveSourceRecord, reprobeSourceRecord, noteLiveSync`; size-limit row) | 2.51 kB |
 | tree-shaken: `readJsonBounded, INGEST_LIMITS` | 1.24 kB |
 
 The whole root is over the 5 kB target (see Deviations). Ingest: 12.2 MB / 31k rows, `JSON.parse` mode 32 ms, streaming mode
@@ -110,9 +110,24 @@ The whole root is over the 5 kB target (see Deviations). Ingest: 12.2 MB / 31k r
 - A probe that returns `{ ok: false, reason: 'account-inactive' }` (no AccountInfo) yields `account: { status: 'inactive' }`.
 - `createHttpRouter` returns `HttpRouterExt` (`resume()`, `hosts()`); the default lane is `background`; the default timeout is 30 s.
 - A fetch `TypeError` maps to `network` (not `cors`) when the transport has `corsApplies: false` (native: no CORS exists there).
-- Size: the root measures 12.88 kB gz against the 5 kB target. It bundles the router, meter/guard, record orchestration, names, input,
-  rid/url, JSON, time, log and lessons; consumers tree-shake (numbers above). Splitting the root into subpaths would change the
-  package layout of DESIGN §1.1, so it is left to the merger/architect.
+- Size: the root measures 13.41 kB gz against the 5 kB target. It bundles the router, meter/guard, record orchestration, names, input,
+  rid/url, JSON, time, log and lessons; consumers tree-shake (numbers above, tracked as size-limit report rows). **Open architect
+  decision, required before the budgets freeze (+10 %):** either split the root into subpaths (e.g. `./http`, `./record`), which changes
+  the package layout of DESIGN §1.1 and the unit spec's "exported from '.'", or restate the source-core budget per tree-shaken consumer
+  and freeze those rows instead of the whole root. Until then the whole-root number must not be frozen.
+- `AccountMeter.acquireApi(lane, signal?)` / `acquireStream(signal?)` take an optional signal: an abort while waiting drops the waiter
+  and rejects with `MeterAbortError`. The router passes the request's signal, so a request waiting for a meter slot honours abort at once.
+- `ConnectionGuard.acquire('main' | 'probe')` registers the lease as pending before the meter grants it, so overlapping acquires (fast
+  zaps, React StrictMode double effects) see each other: the older pending acquire is revoked, its meter wait cancelled, and its promise
+  rejects with `LeaseSupersededError` (`code: 'superseded'`). `leases()` lists granted leases only.
+- `AddSourceResult` gains `{ status: 'retry-later'; reason: 'cooldown' | 'aborted'; retryAt? }`: the probe never reached the provider
+  (router auth/Retry-After cooldown, or the caller aborted). It is not a §3 outcome: no record is created and no re-probe is scheduled;
+  `reprobeSourceRecord` returns `probed: false` with the record unchanged. Plugins must let `HttpError` kinds `cooldown`/`aborted`
+  propagate (throw) instead of mapping them to `reason: 'network'`.
+- `templateOf(url)` is lossless: an extension outside the `Ext` enum (mov, flv, wmv, m4v, mpg, webm, 3gp, ...) or not in lower case is
+  kept literally in the pattern (`{base}/movie/{u}/{p}/{id}.mov`, `ext: Ext.other`); a URL with a query, fragment, userinfo, trailing
+  slash or a non-literal junk extension (`.null]`) returns null, and the caller keeps a `{ k: 'url' }` locator (secret prefix moved to the
+  credential record per §2.1).
 
 ## Not yet
 

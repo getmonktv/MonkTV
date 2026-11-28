@@ -24,7 +24,7 @@ curl -s localhost:4100/__stats
 | `/xmltv.php?username&password` | XMLTV of the scale |
 | `/panel/…` | the three files above under a sub-path panel |
 | `/live/U/P/ID.ts`, short `/U/P/ID` | endless chunked MPEG-TS (the fixture `.ts` looped; 512 KiB burst, then 4 Mbps or `drip`) |
-| `/live/U/P/ID.m3u8` | live HLS sliding window over `test-streams/hls_live_src`, segments under `/hlsr/` |
+| `/live/U/P/ID.m3u8` | live HLS sliding window over `test-streams/hls_live_src`, segments under `/hlsr/<session>/`. Counted as **one stream per HLS session** (credentials + stream id + client address), open from the first playlist request until no playlist or segment request arrives for `hlsidle` ms (default 6 s = 3 target durations), like a panel's server-side HLS session |
 | `/movie/U/P/ID.ext`, `/series/U/P/EPISODE_ID.ext` | the fixture mp4 (or webm served as `video/x-matroska` for `.mkv`) with Range |
 | `/timeshift/U/P/MIN/YYYY-MM-DD:HH-MM/ID.ts`, `/streaming/timeshift.php` | the fixture `.ts` with Range |
 | `/play/live.php?mac&stream&extension` | XUI direct Stalker link (MAC checked) |
@@ -54,7 +54,8 @@ Path prefix `/x/<k=v;k=v>/<route>` (as in `tests/server.mjs`; `;` or `&` separat
 | `ttfb=<ms>` | delay before the response |
 | `get884` | get.php answers HTTP 884 |
 | `enc=gzip\|br\|none` | force the content encoding (default: negotiated from `Accept-Encoding`, br first) |
-| `maxconn=<N>` | HTTP 458 for a stream opened while N streams are open |
+| `maxconn=<N>` | HTTP 458 for a stream (or a new HLS session) opened while N streams are open; playlist reloads of an open HLS session are not refused |
+| `hlsidle=<ms>` | idle timeout of an HLS session (default 6000) |
 | `rate=429;retry=<s>[;after=<N>]` | 429 with `Retry-After` (after N allowed requests of that class) |
 | `empty=live[,movie,series]` | those bulk lists return `[]` |
 | `bulk=512\|truncate` | bulk `get_*_streams`/`get_series` (no `category_id`) fail with 512 or are cut mid-JSON; per-category works |

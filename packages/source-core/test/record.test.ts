@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addSource, createHttpRouter, loadActiveCfg, noteLiveSync, parseQuery, prepareInput, queryValue, reprobeSourceRecord, resolveSourceRecord,
+  addSource, createHttpRouter, HttpError, loadActiveCfg, noteLiveSync, parseQuery, prepareInput, queryValue, reprobeSourceRecord, resolveSourceRecord,
   REPROBE_INTERVAL_MS, wipeSourceSecrets,
 } from '../src/index';
 import type { BuildTarget, Detection, ProbeResult, SecretStore, SourceDeps, SourceDescriptor, SourceInput, SourcePlugin } from '../src/index';
@@ -117,6 +117,48 @@ describe('addSource: §3 probe-outcome table', () => {
     expect(n.probes.map((p) => p.plugin)).toEqual(['stalker']);
   });
 
+  it('a router cooldown or caller abort is not a probe outcome: retry-later, no kept-M3U record, nothing scheduled', async () => {
+    const s = setup({ ok: true, cfg: {} });
+    let status = 403;
+    const fetched: string[] = [];
+    s.deps.http = createHttpRouter({
+      fetch: async (url) => {
+        fetched.push(url);
+        const body = status === 403 ? 'denied' : '{"user_info":{"auth":1,"status":"Active"}}';
+        return { status, ok: status === 200, url, redirected: false, type: 'basic', headers: { get: () => null }, body: null,
+          text: async () => body, json: async () => JSON.parse(body), arrayBuffer: async () => new TextEncoder().encode(body).buffer as ArrayBuffer };
+      },
+      canSetForbiddenHeaders: false, corsApplies: true,
+    }, { now: s.now });
+    const httpPlugin: SourcePlugin = {
+      ...(xtreamD as SourceDescriptor),
+      probe: async (cfg, ctx) => {
+        const r = await ctx.http.for(H).get(`${H}/player_api.php`, { lane: 'foreground', as: 'text', signal: ctx.signal });
+        return r.status === 403 ? { ok: false, reason: 'auth-rejected' } : { ok: true, cfg };
+      },
+      open: () => { throw new Error('not used'); },
+    };
+    const base = s.deps.loadPlugin;
+    s.deps.loadPlugin = async (id) => (id === 'xtream' ? httpPlugin : base(id));
+    // Wrong password: the panel answers 403, the host enters the 300 s auth cooldown.
+    expect((await addSource({ text: GET_PHP }, s.deps)).status).toBe('auth-rejected');
+    // Corrected password within the cooldown: the probe never reaches the network.
+    status = 200;
+    const r = await addSource({ text: GET_PHP.replace('p%40ss%2F1', 'fixed') }, s.deps);
+    expect(r).toMatchObject({ status: 'retry-later', reason: 'cooldown' });
+    if (r.status === 'retry-later') expect(r.retryAt).toBe(s.now() + 300_000);
+    expect(fetched).toHaveLength(1);
+    expect(s.store.size).toBe(0); // no kept-M3U record, no upgrade scheduled
+    // After the cooldown the same input upgrades normally.
+    s.advance(300_001);
+    expect(await addSource({ text: GET_PHP.replace('p%40ss%2F1', 'fixed') }, s.deps)).toMatchObject({ status: 'added', record: { plugin: 'xtream' } });
+    // A caller abort is reported the same way.
+    const ac = new AbortController();
+    ac.abort();
+    s.deps.signal = ac.signal;
+    expect(await addSource({ text: GET_PHP }, s.deps)).toMatchObject({ status: 'retry-later', reason: 'aborted' });
+  });
+
   it('triplet without fallback: network → failed; no-match', async () => {
     const s = setup({ ok: false, reason: 'network' });
     expect(await addSource({ text: 'panel.example.test u1 p1' }, s.deps)).toMatchObject({ status: 'failed', reason: 'network' });
@@ -168,11 +210,17 @@ describe('runtime fallback: degraded switch keeps the SourceId', () => {
 
   it('kept-M3U upgrade: re-probe once per 24 h, success → Xtream with the M3U fallback and the same SourceId', async () => {
     let outcome: ProbeResult<object> = { ok: false, reason: 'network' };
-    const s = setup(() => outcome);
+    let cool = false;
+    const s = setup(() => { if (cool) throw new HttpError('cooldown', 'cooling down', { retryAt: s.now() + 60_000 }); return outcome; });
     const kept = await addSource({ text: GET_PHP }, s.deps);
     if (kept.status !== 'kept-m3u') throw new Error('expected kept-m3u');
     expect((await reprobeSourceRecord(kept.record, s.deps)).probed).toBe(false);
     s.advance(REPROBE_INTERVAL_MS);
+    // A local cooldown at re-probe time is no attempt: the record is unchanged and the re-probe stays due.
+    cool = true;
+    const cooled = await reprobeSourceRecord(kept.record, s.deps);
+    expect(cooled).toEqual({ record: kept.record, probed: false });
+    cool = false;
     const failed = await reprobeSourceRecord(kept.record, s.deps);
     expect(failed.probed).toBe(true);
     expect(failed.record.upgrade?.nextProbeAt).toBe(s.now() + REPROBE_INTERVAL_MS);

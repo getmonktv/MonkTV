@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { classifyFinalUrl, createAccountMeter, createHttpRouter, isHttpError } from '../src/index';
+import { classifyFinalUrl, createAccountMeter, createConnectionGuard, createHttpRouter, isHttpError } from '../src/index';
 import type { HttpRouterOptions } from '../src/index';
 import { enc, scriptedFetch } from './helpers';
 
@@ -224,5 +224,51 @@ describe('router + account meter', () => {
     fetch.calls[2]!.resolve({ body: '2' });
     await Promise.all([bg1, bg2, fg]);
     expect(meter.api).toBe(0);
+  });
+
+  it('abort while waiting for a meter slot rejects at once, drops the waiter and frees the lane', async () => {
+    const meter = createAccountMeter(1);
+    const lease = await createConnectionGuard(meter).acquire('acc', 'main'); // the single stream is playing
+    const fetch = scriptedFetch(() => 0, () => ({ body: 'ok' }));
+    const r = createHttpRouter({ fetch, canSetForbiddenHeaders: false, corsApplies: false }, { ...timers(), meterFor: () => meter });
+    const ac = new AbortController();
+    const bg = r.for(H).get(`${H}/bg`, { lane: 'background', as: 'text', signal: ac.signal });
+    const outcome = kindOf(bg);
+    await tick(10);
+    expect(fetch.calls.length).toBe(0); // background may not run beside the single stream
+    const t0 = Date.now();
+    ac.abort();
+    let kind = '';
+    void outcome.then((k) => { kind = k; });
+    await tick(0);
+    expect(kind).toBe('aborted');
+    expect(Date.now() - t0).toBeLessThan(100);
+    // The lane is free again: a later background request runs once the stream ends.
+    const next = r.for(H).get(`${H}/next`, { lane: 'background', as: 'text' });
+    lease.release();
+    await tick(300);
+    expect((await next).text).toBe('ok');
+    expect(fetch.calls.map((c) => c.url)).toEqual([`${H}/next`]);
+    expect(meter.api).toBe(0);
+  });
+
+  it('abort while the foreground lane waits at the combined ceiling (max 2) rejects at once', async () => {
+    const meter = createAccountMeter(2);
+    const g = createConnectionGuard(meter);
+    const a = await g.acquire('acc', 'main');
+    const holdBg = await meter.acquireApi('foreground'); // streams + api = 2
+    const fetch = scriptedFetch(() => 0, () => ({ body: 'ok' }));
+    const r = createHttpRouter({ fetch, canSetForbiddenHeaders: false, corsApplies: false }, { ...timers(), meterFor: () => meter });
+    const ac = new AbortController();
+    const outcome = kindOf(r.for(H).get(`${H}/fg`, { lane: 'foreground', as: 'text', signal: ac.signal }));
+    await tick(5);
+    ac.abort();
+    let kind = '';
+    void outcome.then((k) => { kind = k; });
+    await tick(0);
+    expect(kind).toBe('aborted');
+    expect(fetch.calls.length).toBe(0);
+    holdBg(); a.release();
+    expect(meter.api + meter.streams).toBe(0);
   });
 });

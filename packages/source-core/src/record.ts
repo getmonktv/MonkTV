@@ -45,11 +45,19 @@ function ctxOf(deps: SourceDeps): SourceContext {
   return { http: deps.http, signal: deps.signal ?? NEVER, log: deps.log, target: deps.target, now: () => deps.now() };
 }
 
-async function probeOnce(id: string, cfg: object, deps: SourceDeps): Promise<ProbeResult<object>> {
+/** The probe did not reach the provider (router cooldown, caller abort): not a §3 outcome, never recorded. */
+interface LocalOutcome { ok: false; local: true; reason: 'cooldown' | 'aborted'; retryAt?: number }
+
+async function probeOnce(id: string, cfg: object, deps: SourceDeps): Promise<ProbeResult<object> | LocalOutcome> {
   try {
     const plugin = await deps.loadPlugin(id);
     return await plugin.probe(cfg, ctxOf(deps));
   } catch (e) {
+    if (isHttpError(e) && (e.kind === 'cooldown' || e.kind === 'aborted')) {
+      const out: LocalOutcome = { ok: false, local: true, reason: e.kind };
+      if (e.retryAt !== undefined) out.retryAt = e.retryAt;
+      return out;
+    }
     const reason: FailReason = isHttpError(e)
       ? (e.kind === 'cors' ? 'cors' : e.kind === 'timeout' ? 'timeout' : e.kind === 'mixed-content' ? 'mixed-content' : e.kind === 'parse' ? 'not-this-protocol' : 'network')
       : 'network';
@@ -115,6 +123,11 @@ export async function addSource(input: SourceInput, deps: SourceDeps): Promise<A
     if (account && isInactiveStatus(account.status)) return { status: 'account-inactive', record, detection: best, account };
     const out: AddSourceResult = { status: 'added', record, detection: best, upgraded: !!record.fallback };
     if (account) out.account = account;
+    return out;
+  }
+  if ('local' in probe) {
+    const out: AddSourceResult = { status: 'retry-later', detection: best, reason: probe.reason };
+    if (probe.retryAt !== undefined) out.retryAt = probe.retryAt;
     return out;
   }
   switch (probe.reason) {
@@ -213,6 +226,7 @@ export async function reprobeSourceRecord(rec: SourceRecord, deps: SourceDeps): 
     const d = descriptorOf(deps, rec.upgrade.plugin);
     if (!cfg || !d) return { record: with_(rec, { upgrade: { plugin: rec.upgrade.plugin, nextProbeAt: now + REPROBE_INTERVAL_MS } }), probed: false };
     const result = await probeOnce(d.id, cfg, deps);
+    if ('local' in result) return { record: rec, probed: false }; // cooldown/abort: try again on the next refresh
     if (result.ok && !(result.account && isInactiveStatus(result.account.status))) {
       const { pub, sec } = splitCfg(result.cfg, d.secrets);
       await storeSecrets(deps, rec.secretsKey, sec);
@@ -228,6 +242,7 @@ export async function reprobeSourceRecord(rec: SourceRecord, deps: SourceDeps): 
     if (!due) return { record: rec, probed: false };
     const cfg = await loadActiveCfg({ cfg: rec.cfg, secretsKey: rec.secretsKey }, deps);
     const result = await probeOnce(rec.plugin, cfg, deps);
+    if ('local' in result) return { record: rec, probed: false };
     if (result.ok && !(result.account && isInactiveStatus(result.account.status))) {
       return { record: with_(rec, { mode: 'primary', health: { liveFailures: 0 } }), probed: true, result };
     }

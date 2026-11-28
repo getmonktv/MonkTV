@@ -3,7 +3,7 @@
 // Toggles live in a path prefix like tests/server.mjs: /x/<k=v;k=v>/<route>  (URL-encoded or not).
 //   cors=off  auth=0  status=Expired|Banned|Disabled  ttfb=<ms>  get884  enc=gzip|br|none  maxconn=<N>
 //   rate=429;retry=<s>[;after=<N>]  empty=live[,movie,series]  bulk=512|truncate  ignorecat=1  drip=<kbps>
-//   redirect=cross-host|http-edge  scale=small|user|huge  adult=1  outputs=empty|lying  maxcons=<N>  profile=0|1|2
+//   redirect=cross-host|http-edge  scale=small|user|huge  adult=1  outputs=empty|lying  maxcons=<N>  profile=0|1|2  hlsidle=<ms>
 // Routes: /get.php /player_api.php /xmltv.php (optionally under /panel), /live|movie|series|timeshift/U/P/…,
 // short /U/P/ID, /play/live.php, /streaming/timeshift.php, /hlsr/<seg>, /media/<file>, /stalker_portal/server/load.php,
 // /portal.php, /c/, /stalker_portal/c/, /lists/*.m3u, /tmdb/3/*, /cinemeta/*, /subs/*, /logos/*, /__stats, /__reset.
@@ -67,7 +67,8 @@ export async function startMock(o = {}) {
 
   // ---------- accounting ----------
   const log = (e) => { if (stats.requests.length < REQUEST_LOG_CAP) stats.requests.push({ t: Date.now() - stats.startedAt, ...e }); };
-  const begin = (cls, res) => {
+  /** Counts one API request or stream as in flight; the returned function ends it (once, on the stats object it began on). */
+  const slot = (cls) => {
     const isApi = API_CLASSES.has(cls), isStream = cls === 'stream';
     if (isApi) stats.apiInFlight++;
     if (isStream) { stats.streamsInFlight++; stats.streamOpens++; }
@@ -76,10 +77,25 @@ export async function startMock(o = {}) {
     stats.maxStreamsPlusApi = Math.max(stats.maxStreamsPlusApi, stats.apiInFlight + stats.streamsInFlight);
     const gen = stats;
     let done = false;
-    const end = () => { if (done) return; done = true; if (gen !== stats) return; if (isApi) stats.apiInFlight--; if (isStream) stats.streamsInFlight--; };
+    return () => { if (done) return; done = true; if (gen !== stats) return; if (isApi) stats.apiInFlight--; if (isStream) stats.streamsInFlight--; };
+  };
+  const begin = (cls, res) => {
+    const end = slot(cls);
     res.on('close', end);
     res.on('finish', end);
   };
+
+  // HLS sessions. A panel counts an HLS viewer as one connection from the first playlist request until the client stops
+  // polling, not per playlist response (DESIGN §2.4, §10: server-side HLS sessions outlive player.stop). One session per
+  // (route, credentials, stream id, client address); playlist and segment requests keep it alive; it ends after
+  // `hlsidle` ms without a request (default 3 target durations = 6 s). Segment URLs carry the session id like token edges.
+  const HLS_IDLE_MS = 6000;
+  const hlsSessions = new Map(); // key -> { key, sid, end, timer, idleMs }
+  const hlsBySid = new Map();
+  let hlsSeq = 0;
+  function hlsEnd(s) { clearTimeout(s.timer); hlsSessions.delete(s.key); hlsBySid.delete(s.sid); s.end(); }
+  function hlsTouch(s) { clearTimeout(s.timer); s.timer = setTimeout(() => hlsEnd(s), s.idleMs); s.timer.unref?.(); }
+  function hlsEndAll() { for (const s of [...hlsSessions.values()]) hlsEnd(s); }
 
   // ---------- body sending: cache, encoding, truncate, drip ----------
   function negotiate(req, t) {
@@ -197,7 +213,7 @@ export async function startMock(o = {}) {
   }
 
   const LIVE_START = Date.now();
-  function liveHls(res, prefix) {
+  function liveHls(res, prefix, sid) {
     const dir = mediaPath('hls_live_src');
     if (!existsSync(dir)) { res.writeHead(503); return res.end('media missing: run pnpm fixtures'); }
     const segs = readdirSync(dir).filter((f) => f.endsWith('.ts')).sort();
@@ -206,7 +222,7 @@ export async function startMock(o = {}) {
     let out = `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:${first}\n#EXT-X-DISCONTINUITY-SEQUENCE:${Math.floor(first / segs.length)}\n`;
     for (let i = first; i < now; i++) {
       if (i > first && i % segs.length === 0) out += '#EXT-X-DISCONTINUITY\n';
-      out += `#EXTINF:2.0,\n${prefix}/hlsr/${segs[i % segs.length]}\n`;
+      out += `#EXTINF:2.0,\n${prefix}/hlsr/${sid ? `${sid}/` : ''}${segs[i % segs.length]}\n`;
     }
     res.writeHead(200, { 'Content-Type': MIME.m3u8, 'Cache-Control': 'no-store' });
     res.end(out);
@@ -383,18 +399,39 @@ export async function startMock(o = {}) {
     const segs = path.split('/').slice(1).map(dec);
     const okCreds = (u, p) => t.auth !== '0' && ((u === cfg.user && p === cfg.pass) || (u === 'stbuser' && p === 'stbpass'));
     const deny = (code, msg) => { log({ cls: 'stream', action: 'denied', status: code }); res.writeHead(code, { 'Content-Type': 'text/plain' }); res.end(msg); };
-    const open = (kindTag) => {
+    const admit = (kindTag) => {
       if (t.maxconn && stats.streamsInFlight >= Number(t.maxconn)) { stats.stream458++; log({ cls: 'stream', action: kindTag, status: 458 }); res.writeHead(458, { 'Content-Type': 'text/plain' }); res.end('Max connections reached'); return false; }
       if (t.status && t.status !== 'Active') { deny(403, 'Account expired'); return false; }
+      return true;
+    };
+    const open = (kindTag) => {
+      if (!admit(kindTag)) return false;
       begin('stream', res); log({ cls: 'stream', action: kindTag }); return true;
+    };
+    /** HLS playlist: joins the client's session for this stream, or opens a new one (maxconn/458 apply to new sessions only). */
+    const openHls = (kindTag, streamKey) => {
+      const key = `${kindTag}|${streamKey}|${req.socket.remoteAddress ?? ''}`;
+      let s = hlsSessions.get(key);
+      if (s) { bump('playlist'); hlsTouch(s); return s.sid; }
+      if (!admit(kindTag)) return null;
+      const idle = Number(t.hlsidle);
+      s = { key, sid: `s${(++hlsSeq).toString(36)}`, end: slot('stream'), timer: undefined, idleMs: idle > 0 ? idle : HLS_IDLE_MS };
+      hlsSessions.set(key, s); hlsBySid.set(s.sid, s); hlsTouch(s);
+      log({ cls: 'stream', action: kindTag });
+      return s.sid;
     };
     if (segs.some((s) => s === null)) return deny(400, 'bad path');
     // HLS segments of the live playlist (no credentials, like token edges).
+    if (segs[0] === 'hlsr' && segs.length === 3 && /^s[0-9a-z]+$/.test(segs[1]) && /^[\w.-]+\.ts$/.test(segs[2])) {
+      const s = hlsBySid.get(segs[1]);
+      if (s) hlsTouch(s);
+      bump('segment'); return serveFile(req, res, join('hls_live_src', segs[2]), MIME.ts);
+    }
     if (segs[0] === 'hlsr' && segs.length === 2 && /^[\w.-]+\.ts$/.test(segs[1])) { bump('segment'); return serveFile(req, res, join('hls_live_src', segs[1]), MIME.ts); }
     if (segs[0] === 'media') {
       const name = segs.slice(1).join('/');
       if (name === 'live.ts') return open('media') && liveTs(req, res, t);
-      if (name === 'hls/index.m3u8') return open('media') && liveHls(res, prefix);
+      if (name === 'hls/index.m3u8') { const sid = openHls('media-hls', 'media'); return sid !== null && liveHls(res, prefix, sid); }
       if (name === 'movie.mp4') return open('media') && serveFile(req, res, MEDIA.mp4, MIME.mp4);
       if (name === 'catchup.ts' || /^series\/|^\d+\.\w+$/.test(name)) return open('media') && serveFile(req, res, MEDIA.ts, MIME.ts);
       return deny(404, 'not found');
@@ -418,7 +455,11 @@ export async function startMock(o = {}) {
       const id = Number(m[1]), ext = m[2] ?? (kindSeg === 'live' ? 'ts' : 'mp4');
       if (kindSeg === 'live') {
         if (cat.ids.liveIndex(id) < 0) return deny(404, 'not found');
-        if (ext === 'm3u8') { if (t.outputs === 'lying') return deny(404, 'format not available'); return open('live-hls') && liveHls(res, prefix); }
+        if (ext === 'm3u8') {
+          if (t.outputs === 'lying') return deny(404, 'format not available');
+          const sid = openHls('live-hls', `${s[1]}|${s[2]}|${id}`);
+          return sid !== null && liveHls(res, prefix, sid);
+        }
         return open('live') && liveTs(req, res, t);
       }
       if (kindSeg === 'movie' && cat.ids.vodIndex(id) < 0) return deny(404, 'not found');
@@ -449,7 +490,7 @@ export async function startMock(o = {}) {
     return { ...rest, byClass, inFlight: { api: apiInFlight, streams: streamsInFlight }, max: { api: rest.maxApiConcurrent, streams: rest.maxStreams, streamsPlusApi: rest.maxStreamsPlusApi } };
   }
   /** New counters; requests in flight at reset time keep decrementing the old object only. */
-  function reset() { stats = newStats(); }
+  function reset() { hlsEndAll(); stats = newStats(); }
 
   // ---------- servers ----------
   const servers = [];
@@ -475,6 +516,7 @@ export async function startMock(o = {}) {
     reset,
     fixture: (scale = cfg.scale) => fixtureFor(scale, `http://${cfg.host}:${ports.http}`),
     async close() {
+      hlsEndAll();
       for (const r of liveConns) r.destroy();
       await Promise.all(servers.map((s) => new Promise((ok) => { s.close(() => ok()); s.closeAllConnections?.(); })));
     },
