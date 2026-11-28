@@ -13,7 +13,7 @@ export function onKeyDown(cb: (e: { keyCode: number; key: string; preventDefault
   return () => window.removeEventListener('keydown', h);
 }
 
-/** Exposes a debug/test handle (`window.__tuo`); tests drive onboarding through it while screens are placeholders. */
+/** Exposes a debug/test handle (`window.__tuo`); the smoke test reads worker, sync and EPG-addon state through it. */
 export function exposeDebug(name: string, v: unknown): void {
   try { (globalThis as Record<string, unknown>)[name] = v; } catch (_e) { /* ignore */ }
 }

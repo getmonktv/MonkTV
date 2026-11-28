@@ -10,13 +10,16 @@ import { keepAwakeFor } from '../platform/keepAwake';
 import { keyMapFor } from '../platform/keys';
 import { createPrefs, pageProtocol, wantsMuted } from '../platform/storage';
 import { idbHotReader, spawnDataWorker, startInThreadHost } from '../platform/worker';
+import { createSettingsBackend, type ShellSettings } from './settings';
 import { localeOf } from './strings';
 
-export interface WebAppServices extends AppServices { data: AppDataClient; playback: AppPlaybackController; muted: boolean }
+export interface WebAppServices extends AppServices { data: AppDataClient; playback: AppPlaybackController; muted: boolean; settings: ShellSettings }
 
 export function createAppServices(plugins: AppPluginsUi): WebAppServices {
   const target = plugins.target;
   const prefs = createPrefs();
+  const settings = createSettingsBackend(prefs);
+  const chosen = settings.get<string>('app:locale');
   const boot = bootDataPort({ makeWorker: () => spawnDataWorker(), inThread: () => startInThreadHost() });
   const proto = pageProtocol();
   const base = { boot, prefs, readHot: idbHotReader(), descriptors: plugins.sources };
@@ -41,9 +44,10 @@ export function createAppServices(plugins: AppPluginsUi): WebAppServices {
   const refreshLog = (): void => { void data.diagnostics().then((l) => { log = l; }, () => undefined); };
   data.sync.on(() => refreshLog());
   return {
-    data, playback, muted, target, keys: keyMapFor(target), marks,
+    data, playback, muted, settings, target, keys: keyMapFor(target), marks,
     plugins: { sources: plugins.sources, meta: plugins.meta },
     diagnostics: { log: () => log },
-    locale: localeOf(deviceLocale()),
+    // The language picked in onboarding (`app:locale`) wins over the device locale.
+    locale: chosen === 'it' || chosen === 'en' ? chosen : localeOf(deviceLocale()),
   };
 }

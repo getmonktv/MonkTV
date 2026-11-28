@@ -1,9 +1,9 @@
 // App shell (DESIGN §5.3, §5.8, §5.10, §5.12): screen stack, banners, source switcher pill, the blocking "Updating
 // catalog" screen of the no-worker fallback, the exit prompt, key routing (Back ladder, CH±), lifecycle and perf marks.
 // The persistent player layer is rendered by App.tsx next to this, outside the stack.
-import { Suspense, useEffect, useReducer, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { AppServices, MediaKind, SyncStatus } from '../contracts';
+import type { AppServices, BuildTarget, MediaKind, SyncStatus } from '../contracts';
 import type { AppDataClient } from '../data/client';
 import { init as initFocus } from '../focus';
 import type { NavStore } from '../nav/store';
@@ -11,13 +11,30 @@ import type { AppPlaybackController } from '../player/controller';
 import { onKeyDown } from '../platform/dom';
 import { watchLifecycle } from '../platform/lifecycle';
 import { registerTargetKeys } from '../platform/keys';
+import { ServicesContext } from '../services';
 import { Banner, FullScreenMessage, Pill, colors } from '../ui';
 import { ROUTES } from './routes';
+import type { ShellSettings } from './settings';
 import { MASKED_HOST, SHELL_STRINGS, type ShellStrings } from './strings';
 
 let focusReady = false;
 
-export interface ShellProps { services: AppServices & { data: AppDataClient; playback: AppPlaybackController }; nav: NavStore }
+/**
+ * norigin init + target key registration, once per page. main.tsx calls it before the first render: the eager Live
+ * screen registers focusables in its own effects, which run before the shell's (child effects first).
+ */
+export function initPlatform(target: BuildTarget): void {
+  if (focusReady) return;
+  focusReady = true;
+  // norigin performance guide: throttle key presses on low-end TVs (§5.4).
+  initFocus(target.deviceClass === 'tv-low' ? { throttle: 100, throttleKeypresses: true } : {});
+  registerTargetKeys(target);
+}
+
+export interface ShellProps {
+  services: AppServices & { data: AppDataClient; playback: AppPlaybackController; settings?: ShellSettings };
+  nav: NavStore;
+}
 
 /** Typed error code → user message; provider hosts are always masked as HOST (§5.10). */
 export function messageFor(code: string | undefined, t: ShellStrings): string | undefined {
@@ -29,19 +46,23 @@ export function messageFor(code: string | undefined, t: ShellStrings): string | 
 }
 
 export function Shell({ services, nav }: ShellProps) {
-  const { data, playback, target } = services;
-  const t = SHELL_STRINGS[services.locale];
+  const { data, playback, target, settings } = services;
+  // The language chosen in onboarding/settings (`app:locale`) applies at once: screens below get a services object
+  // with that locale.
+  const [locale, setLocale] = useState(services.locale);
+  useEffect(() => (settings ? settings.on((k) => {
+    if (k !== 'app:locale') return;
+    const l = settings.get<string>(k);
+    if (l === 'it' || l === 'en') setLocale(l);
+  }) : undefined), [settings]);
+  const screenServices = useMemo(() => (locale === services.locale ? services : { ...services, locale }), [services, locale]);
+  const t = SHELL_STRINGS[locale];
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const firstFocus = useRef(false);
   const lastBacks = useRef(0);
 
   useEffect(() => {
-    if (!focusReady) {
-      focusReady = true;
-      // norigin performance guide: throttle key presses on low-end TVs (§5.4).
-      initFocus(target.deviceClass === 'tv-low' ? { throttle: 100, throttleKeypresses: true } : {});
-      registerTargetKeys(target);
-    }
+    initPlatform(target);
     const offNav = nav.subscribe(() => bump());
     const offSync = data.sync.on(() => bump());
     const offPlay = playback.on(() => bump());
@@ -63,10 +84,12 @@ export function Shell({ services, nav }: ShellProps) {
   const active = data.activeSource();
   const status: SyncStatus = data.sync.status();
 
-  // Onboarding until a source exists; Live once one does (cold start path, §5.8).
+  // Onboarding until a source exists (cold start path, §5.8). Onboarding leaves by itself (nav.replace('live')) after
+  // the add-source result and the metadata step; the shell only skips it when sources show up for an already
+  // onboarded device (e.g. the prefs cache was empty and the worker reported them).
   useEffect(() => {
     if (!sources.length && top.screen !== 'onboarding' && top.screen !== 'settings') nav.reset('onboarding');
-    else if (sources.length && top.screen === 'onboarding') nav.reset('live');
+    else if (sources.length && top.screen === 'onboarding' && settings?.get('app:onboarded') === true) nav.reset('live');
   });
 
   useEffect(() => {
@@ -123,9 +146,11 @@ export function Shell({ services, nav }: ShellProps) {
         </View>
       ) : null}
       <View style={s.screen}>
-        <Suspense fallback={<View style={s.screen} />}>
-          <Screen key={top.key} nav={nav} {...(top.params ? { params: top.params } : {})} />
-        </Suspense>
+        <ServicesContext.Provider value={screenServices}>
+          <Suspense fallback={<View style={s.screen} />}>
+            <Screen key={top.key} nav={nav} {...(top.params ? { params: top.params } : {})} />
+          </Suspense>
+        </ServicesContext.Provider>
       </View>
       {status.blocking ? <View style={s.overlay}><FullScreenMessage testID="blocking-sync" title={t.updating} detail={t.updatingDetail} /></View> : null}
       {st.exitPrompt ? <View style={s.exit} testID="exit-prompt"><Text style={s.exitText}>{t.exit}</Text></View> : null}

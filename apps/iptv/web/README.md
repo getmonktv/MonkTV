@@ -87,9 +87,13 @@ has no lazy chunks), the source plugins and the core-js modules; splitting store
   new dependencies allowed), so `vite.shared.ts` resolves bare `@tuo/*` imports of this package's files as if imported from
   the app (`this.resolve` with another importer), and `targets/<t>/tsconfig.json` maps them with `paths` to the same dist
   `.d.ts`. Adding them as dependencies of `@tuo-app/iptv-web` (w0) would make both unnecessary.
-- **Onboarding in the smoke test** goes through the `window.__tuo` debug handle because the onboarding/live screens are
-  placeholders in this unit (owned by w3-settings / w3-live); the shell's routing (onboarding until a source exists, then
-  Live) is real.
+- **Onboarding in the smoke test** is driven through the real onboarding UI (language, paste-a-link, §3 result, metadata
+  step, then Live); the `window.__tuo` debug handle is only read for worker, sync and EPG-addon state. The shell sends a
+  device without sources to onboarding; onboarding leaves by itself, so the §3 result and the Cinemeta opt-in step are shown.
+- **Settings backend** (`services.settings`, read by Settings/Onboarding): public prefs are JSON values in localStorage
+  (`tuo:set:<key>`, in-memory fallback). Secret values typed there (e.g. a TMDB key) stay in memory for the session only,
+  because the DataClient has no RPC to the worker's IDB `secrets` store yet. The data layer does not read the per-source
+  settings, EPG URLs/offsets or metadata toggles yet (keys listed in `app/src/screens/settings/prefs.ts`).
 - `plugins.worker.ts` also exports `descriptors` (every descriptor, incl. the Stalker one) and `inBuild` next to the default
   `satisfies AppPluginsWorker` object: the worker runs `addSource`/detect and must know the Stalker shape to refuse it without
   an Xtream request.

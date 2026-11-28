@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 // Smoke test of the screen test stack later units rely on: react-native-web under jsdom, Testing Library,
-// ServicesContext/useServices, the placeholder screens, and the fakes.
-import { afterEach, describe, expect, it } from 'vitest';
+// ServicesContext/useServices, every screen's index.tsx, and the fakes. Screens use norigin, so init() runs first.
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { JSX } from 'react';
 import { ServicesContext, useServices } from '../services';
+import { init } from '../focus';
 import type { AppServices, ScreenId, ScreenProps } from '../contracts';
 import { FakeDataClient } from './fake-data';
 import { FakePlaybackController } from './fake-playback';
@@ -34,13 +35,14 @@ function services(): AppServices {
 }
 const nav = { push() {}, back: () => false, replace() {} };
 
+beforeAll(() => { init({}); });
 afterEach(cleanup);
 
-describe('screen placeholders', () => {
+describe('screens', () => {
   for (const [id, C] of Object.entries(SCREENS)) {
     it(`${id} renders through react-native-web`, () => {
       render(<ServicesContext.Provider value={services()}><C nav={nav} /></ServicesContext.Provider>);
-      expect(screen.getByTestId(`screen-${id}`).textContent).toBe(id);
+      expect(screen.getByTestId(`screen-${id}`)).toBeTruthy();
     });
   }
 
