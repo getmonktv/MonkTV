@@ -73,6 +73,11 @@ export function catsOf(o: J, index: CatIndex): number[] {
   return out;
 }
 
+/** True when the row names any category (`category_id` or a non-empty `category_ids`). */
+export function hasCategory(o: J): boolean {
+  return str(o.category_id) !== undefined || (Array.isArray(o.category_ids) && o.category_ids.some((v) => str(v) !== undefined));
+}
+
 /** True when the row belongs to category `rid` (used by the loop guard: a panel that ignores category_id). */
 export function inCategory(o: J, rid: string): boolean {
   if (str(o.category_id) === rid) return true;

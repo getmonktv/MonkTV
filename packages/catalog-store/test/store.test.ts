@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { cleanTitle, titlesAgree, type LiveRow, type MovieRow } from '@tuo/source-core';
+import { cleanTitle, titlesAgree, type EpisodeRow, type LiveRow, type MovieRow, type PlayExtras } from '@tuo/source-core';
 // The w1 generator (synthetic catalog, user scale: 9,086 live / 24,985 VOD streams / 7,463 series).
 // @ts-ignore -- plain ESM module without types
 import { generate } from '../../../fixtures/iptv/gen.mjs';
-import { createCatalogStore, KvTtlCache, isWatchedProgress, migrateUser, openBackendWithFallback, sectionFromExport, splitUrl, StoreError, USER_FORMAT } from '../src/index';
+import { createCatalogStore, KvTtlCache, isWatchedProgress, migrateUser, openBackendWithFallback, readHotDirect, sectionFromExport, splitUrl, StoreError, USER_FORMAT } from '../src/index';
 import { createMemoryBackend } from '../src/memory';
 import { canReuse } from '../src/search';
 import { feed, FIXTURE_PAIR, fixtureRows, type FixtureRows } from './fixture-rows';
@@ -350,5 +350,94 @@ describe('hot export, caches, user state, recovery', () => {
     expect(splitUrl('http://h/live.m3u8?token=abc')).toEqual(['http://h/live.m3u8?token=abc', '']);
     expect(splitUrl('http://h')).toEqual(['http://h', '']);
     expect(splitUrl('udp://@239.0.0.1:1234')).toEqual(['udp://@239.0.0.1:1234', '']);
+  });
+
+  it('splitUrl with a secret ref keeps the path prefix and references each secret query value', () => {
+    const seen: string[] = [];
+    const ref = (v: string): string => { seen.push(v); return `<${seen.length - 1}>`; };
+    expect(splitUrl('http://h/a/live.m3u8?token=abc&x=1#f', ref)).toEqual(['http://h/a/', 'live.m3u8?token=<0>&x=1#f']);
+    expect(splitUrl('http://h?password=p1', ref)).toEqual(['http://h', '?password=<1>']);
+    expect(splitUrl('x.ts?user=u&pass=p', ref)).toEqual(['', 'x.ts?user=<2>&pass=<3>']);
+    expect(seen).toEqual(['abc', 'p1', 'u', 'p']);
+  });
+});
+
+describe('credentials outside the play URL (DESIGN §2: no secret in any chunk)', () => {
+  const SECRETS = ['SECRETTOK', 'zzuser', 'zzpass', 'pw9', 'SECRETBEARER', 'SECRETCOOKIE', 'SECRETLIC', 'ICONTOK', 'EPTOK'];
+  const extras: PlayExtras[] = [
+    { catchup: { type: 'default', days: 3, source: 'http://cu.example.invalid/arch/{utc}.ts?token=SECRETTOK&x={duration}' } },
+    { catchup: { type: 'default', days: 2, source: 'http://cu.example.invalid/timeshift/zzuser/zzpass/{duration}/{Y}-{m}-{d}:{H}-{M}/7.ts' } },
+    { catchup: { type: 'append', days: 1, source: 'http://joe:pw9@cu.example.invalid/x?utc={utc}' } },
+    { headers: { Authorization: 'Bearer SECRETBEARER', Cookie: 'sid=SECRETCOOKIE', Referer: 'http://r.example.invalid/' }, userAgent: 'UA/1' },
+    { drm: { kodiprop: { 'inputstream.adaptive.license_type': 'clearkey', 'inputstream.adaptive.license_key': 'https://lic.example.invalid/k?SECRETLIC' } } },
+    { catchup: { type: 'default', days: 1, source: 'http://cu.example.invalid/timeshift/{u}/{p}/{duration}/{start}/8.ts' } },
+  ];
+  const rows = (n: number, token = 'SAMETOKEN'): LiveRow[] => Array.from({ length: n }, (_v, i) => ({
+    rid: i + 1, name: `Ch ${i}`, cats: [0], ext: 2,
+    ...(i === 0 ? { logo: 'http://img.example.invalid/l/1.png?token=ICONTOK' } : {}),
+    loc: { k: 'url' as const, url: `http://cdn.example.invalid/hls/${i + 1}.m3u8?token=${token}` },
+  }));
+
+  it('extras, tokenized URLs, icons and episodes: no secret in chunks, exact values on read, one secret record', async () => {
+    const b = createMemoryBackend();
+    let sets = 0, gets = 0;
+    const set = b.secrets.set, get = b.secrets.get;
+    b.secrets.set = (k, v) => { sets++; return set(k, v); };
+    b.secrets.get = (k) => { gets++; return get(k); };
+    const store = createCatalogStore(b, opts);
+    await store.open();
+    const w = store.writer('src_x', ['live', 'series']);
+    w.live!.categories([{ rid: '1', name: 'All', order: 0 }]);
+    const live = rows(9000);
+    const ex = new Map(extras.map((x, i) => [i + 1, x] as const));
+    for (let i = 0; i < live.length; i += 1000) await w.live!.rows(live.slice(i, i + 1000), ex);
+    w.series!.categories([{ rid: '2', name: 'S', order: 0 }]);
+    await w.series!.rows([{ rid: 5, name: 'S', cats: [0] }]);
+    const ep: EpisodeRow = { series: 5, rid: 50, season: 1, ep: 1, loc: { k: 'url', url: 'http://cdn.example.invalid/vod/50.mp4?token=EPTOK' } };
+    await w.episodes!.episodes(5, [ep]);
+    await w.commit();
+    expect(sets).toBe(1);
+    const dec = new TextDecoder('latin1');
+    b.chunks.forEach((c, key) => {
+      const text = dec.decode(new Uint8Array(c));
+      for (const sv of [...SECRETS, 'SAMETOKEN']) if (text.includes(sv)) throw new Error(`${sv} in chunk ${key}`);
+    });
+    const secretRec = [...b.secretMap.values()].join('\n');
+    for (const sv of [...SECRETS, 'SAMETOKEN']) expect(secretRec).toContain(sv);
+    const pfx = JSON.parse(dec.decode(new Uint8Array(b.chunks.get([...b.chunks.keys()].find((k) => k.includes(':live:pfx:'))!)!)));
+    expect(pfx.length).toBeLessThan(40);             // one entry per distinct prefix / secret value, not one per row
+
+    const s2 = createCatalogStore(b, opts);
+    gets = 0;
+    await s2.open();
+    expect(gets).toBeLessThanOrEqual(2);              // one read per section that has secret entries
+    for (let i = 0; i < extras.length; i++) expect((await s2.row('src_x', 'live', i)).extras).toEqual(extras[i]);
+    for (const i of [0, 1, 8999]) expect((await s2.row('src_x', 'live', i)).loc).toEqual(live[i]!.loc);
+    expect(s2.snapshot('src_x')!.live!.icon(0)).toBe(live[0]!.logo);
+    expect(await s2.episodes('src_x', 5)).toEqual([ep]);
+
+    gets = 0;
+    const t0 = performance.now();
+    const hot = await readHotDirect(b, 'src_x', 'live');
+    report('readHotDirect 9k tokenized rows ms', performance.now() - t0);
+    expect(gets).toBe(1);
+    expect(hot!.icon(0)).toBe(live[0]!.logo);
+
+    // A refresh keeps earlier secret ids secret and adds one entry for a rotated token.
+    const w2 = s2.writer('src_x', ['live']);
+    w2.live!.categories([{ rid: '1', name: 'All', order: 0 }]);
+    await w2.live!.rows(rows(10, 'ROTATED'));
+    await w2.commit();
+    b.chunks.forEach((c, key) => {
+      const text = dec.decode(new Uint8Array(c));
+      for (const sv of ['ROTATED', 'SAMETOKEN', 'SECRETTOK']) if (text.includes(sv)) throw new Error(`${sv} in chunk ${key}`);
+    });
+    expect((await s2.row('src_x', 'live', 3)).loc).toEqual({ k: 'url', url: 'http://cdn.example.invalid/hls/4.m3u8?token=ROTATED' });
+  });
+
+  it('user format 2 EPG matches (row-index keys) are dropped by the format 3 migration', () => {
+    const m = migrateUser({ format: 2, favorites: [], history: [], progress: {}, watched: {}, groups: {}, epg: { src_a: { 2: 'x.it' } } });
+    expect(m.format).toBe(3);
+    expect(m.epg).toEqual({});
   });
 });

@@ -7,17 +7,25 @@ import { colType, colsOfTier, loadColumns, toBuf, view, type ColValue, type Tier
 import { SectionImpl, type Cols } from './section';
 import { SNAPSHOT_FORMAT, type Backend, type Manifest, type ManifestSection } from './types';
 
-export const secretPrefixKey = (source: SourceId, id: number): string => `prefix:${source}:${id}`;
+/** backend.secrets key of a source's secret table: one JSON record `{ [prefix-table id]: value }` holding every secret
+ *  prefix and secret value of the source, written once per commit and read once per section load (no per-row records). */
+export const secretTableKey = (source: SourceId): string => `secrets:${source}`;
 
-/** Resolves the persisted prefix table: `null` entries are secret and come from backend.secrets. */
+/** Resolves the persisted prefix table: `null` entries are secret and come from the source's secret table. */
 export async function resolvePrefixes(backend: Backend, source: SourceId, list: readonly (string | null)[]): Promise<string[]> {
-  const out = new Array<string>(list.length);
-  const pending: Promise<void>[] = [];
-  list.forEach((p, i) => {
-    if (p !== null) { out[i] = p; return; }
-    pending.push(backend.secrets.get(secretPrefixKey(source, i)).then((v) => { out[i] = v ?? ''; }));
-  });
-  await Promise.all(pending);
+  const out = list.map((p) => p ?? '');
+  if (list.indexOf(null) < 0) return out;
+  const raw = await backend.secrets.get(secretTableKey(source));
+  let table: Record<string, string> = {};
+  try { if (raw) table = JSON.parse(raw) as Record<string, string>; } catch { /* corrupt record: secret entries stay '' */ }
+  list.forEach((p, i) => { if (p === null) out[i] = table[i] ?? ''; });
+  return out;
+}
+
+/** Ids of the secret entries of a persisted prefix table (null in the `pfx` column). */
+export function secretIdsOf(list: readonly (string | null)[]): number[] {
+  const out: number[] = [];
+  list.forEach((p, i) => { if (p === null) out.push(i); });
   return out;
 }
 

@@ -9,7 +9,9 @@ import type {
 // ── §2.2 Columnar snapshot ─────────────────────────────────────────────────
 
 // one Snapshot per source; generations swap atomically after a full commit
-export const SNAPSHOT_FORMAT = 1;      // bump = discard + resync; user state has its own USER_FORMAT with migrations
+// bump = discard + resync; user state has its own USER_FORMAT with migrations.
+// 2: secret values are references into the prefix table; secret entries live in one backend.secrets record per source.
+export const SNAPSHOT_FORMAT = 2;
 export interface Section {
   readonly kind: MediaKind; readonly count: number; readonly categories: readonly Category[];
   // HOT: read at start (UI reads them directly from IDB, §5.8)
@@ -161,9 +163,10 @@ export interface UserState {
   setWatched(keys: readonly (ItemKey | EpisodeKey)[], watched: boolean): Promise<void>;
   groups(source: SourceId): GroupPrefs;
   setGroups(source: SourceId, prefs: GroupPrefs): Promise<void>;
-  /** XMLTV channel id matched to a live row index (exact or accepted name match). */
-  epgMatch(source: SourceId, ch: number): string | undefined;
-  setEpgMatch(source: SourceId, ch: number, epgId: string | undefined): Promise<void>;
+  /** XMLTV channel id matched to a live channel (exact or accepted name match), keyed by the channel's rid so a match
+   *  survives refreshes that insert or remove channels and the M3U/Xtream fallback (same rids, DESIGN §2.1). */
+  epgMatch(source: SourceId, rid: RemoteId): string | undefined;
+  setEpgMatch(source: SourceId, rid: RemoteId, epgId: string | undefined): Promise<void>;
   pin: { isSet(): boolean; set(pin: string): Promise<void>; verify(pin: string): Promise<boolean>; clear(): Promise<void> };
   on(cb: () => void): () => void;
 }

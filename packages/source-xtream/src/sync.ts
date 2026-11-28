@@ -2,12 +2,15 @@
 // read as counted bytes through readJsonBounded (JSON.parse under the DeviceClass cap, streaming parser above it). When
 // the bulk request errors (5xx incl. 512, timeout) or truncates, every category is fetched with &category_id= one at a
 // time, keeping what the bulk delivered (dedupe by rid). Loop guard as OwnTV XtreamSyncer.kt:399-425.
+// Rows are emitted only once every request of the kind is done: a later category can still add a category to a row
+// (VOD lists carry one row per (stream, category)), and a sink packs rows when it receives them. All rows are held in
+// `rows` anyway (dedupe), bounded by the admission cap, so deferring the emit costs no extra memory.
 import { HttpError, isHttpError, readJsonBounded } from '@tuo/source-core';
 import type {
   AbortSignalLike, CatalogSink, CatalogSinks, Category, HttpResult, LiveRow, MediaKind, MovieRow, SeriesRow, SourceContext,
   SyncOptions, SyncReport,
 } from '@tuo/source-core';
-import { categoriesOf, inCategory, liveRow, movieRow, seriesRow } from './normalize';
+import { categoriesOf, hasCategory, inCategory, liveRow, movieRow, seriesRow } from './normalize';
 import type { CatIndex, J } from './normalize';
 
 type Row = LiveRow | MovieRow | SeriesRow;
@@ -83,10 +86,13 @@ async function syncKind(api: ListApi, kind: MediaKind, sink: CatalogSink<MediaKi
   const rows = new Map<string, Row>();
   const over = new Set<string>();
   let pending: Row[] = [];
-  const add = (v: unknown): void => {
+  /** `fromCat`: index of the category a per-category request asked for; it is the row's category when the row itself
+   *  names none (panels that omit category_id in per-category answers). */
+  const add = (v: unknown, fromCat?: number): void => {
     if (!v || typeof v !== 'object') return;
     const row = K.norm(v as J, index);
     if (!row) return;
+    if (fromCat !== undefined && !row.cats.length && !hasCategory(v as J)) row.cats = [fromCat];
     const key = String(row.rid);
     const prev = rows.get(key);
     if (prev) {
@@ -134,7 +140,6 @@ async function syncKind(api: ListApi, kind: MediaKind, sink: CatalogSink<MediaKi
 
   let bulkItems = 0;
   const bulkOk = await fetchList('', (v) => { bulkItems++; add(v); });
-  await emit();
   if (!bulkOk) {
     await sink.checkpoint(`${kind}:bulk`);
     // Per-category fallback, the category on screen first.
@@ -145,25 +150,28 @@ async function syncKind(api: ListApi, kind: MediaKind, sink: CatalogSink<MediaKi
     for (const cat of order) {
       if (over.size) break;               // capped: no point in asking for more
       let n = 0, foreign = 0;
+      const ci = index.get(cat.rid);
       const ok = await fetchList(`&category_id=${encodeURIComponent(cat.rid)}`, (v) => {
         n++;
-        if (v && typeof v === 'object' && !inCategory(v as J, cat.rid)) foreign++;
-        add(v);
+        if (v && typeof v === 'object' && hasCategory(v as J) && !inCategory(v as J, cat.rid)) foreign++;
+        add(v, ci);
       });
-      await emit();
       await sink.checkpoint(`${kind}:${cat.rid}`);
+      // The panel ignores category_id: most rows name other categories, or (OwnTV's rule) one category returns about
+      // the whole bulk count and still truncates like the bulk did. A complete category answer is never compared with
+      // the bulk count: after a truncated bulk that count is only the part that arrived.
+      const ignored = (n > 5 && foreign * 2 > n) || (!ok && bulkItems > 0 && n >= 0.9 * bulkItems);
+      if (ignored) {
+        ctx.log.warn('xtream: panel ignores category_id, stopping the per-category fallback', kind);
+        partial = true;
+        break;
+      }
       if (!ok) {
         partial = true;
         if (++fails >= 3) break;
         continue;
       }
       fails = 0;
-      // The panel ignores category_id: one category returns about the bulk count, or mostly other categories' rows.
-      if ((bulkItems > 0 && n >= 0.9 * bulkItems) || (n > 5 && foreign * 2 > n)) {
-        ctx.log.warn('xtream: panel ignores category_id, stopping the per-category fallback', kind);
-        partial = true;
-        break;
-      }
     }
   }
   await emit();

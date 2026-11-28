@@ -10,10 +10,10 @@ export const WEB: BuildTarget = { id: 'web', liveFormats: ['m3u8', 'ts'], canSet
 
 export interface Ctx extends SourceContext { logged: unknown[][]; requests: string[] }
 
-/** Router over Node's fetch with 0 ms spacing; `timeScale` shrinks every router timer (timeouts) for fast tests. */
-export function makeCtx(o: { timeScale?: number; signal?: AbortSignalLike } = {}): Ctx {
+/** Router over Node's fetch (or `fetch`, an in-memory panel) with 0 ms spacing; `timeScale` shrinks every router timer (timeouts) for fast tests. */
+export function makeCtx(o: { timeScale?: number; signal?: AbortSignalLike; fetch?: FetchLike } = {}): Ctx {
   const requests: string[] = [];
-  const f: FetchLike = (url, init) => { requests.push(url); return fetch(url, init as RequestInit) as never; };
+  const f: FetchLike = (url, init) => { requests.push(url); return o.fetch ? o.fetch(url, init) : fetch(url, init as RequestInit) as never; };
   const scale = o.timeScale ?? 1;
   const http = createHttpRouter({ fetch: f, canSetForbiddenHeaders: true, corsApplies: false }, {
     policy: { minSpacingMs: 0 },
@@ -38,3 +38,15 @@ export function recordingSinks(): { sinks: CatalogSinks; rec: Recorded } {
 }
 
 export const limits = (patch: Partial<IngestLimits> = {}): IngestLimits => Object.assign({}, INGEST_LIMITS.desktop, patch);
+
+/** Like recordingSinks, but each row is copied when rows() receives it, the way the store's writer packs it at once:
+ *  a later mutation of an emitted row object never reaches the recording. */
+export function copyingSinks(): { sinks: CatalogSinks; rows: Record<MediaKind, { rid: unknown; cats: number[] }[]> } {
+  const rows: Record<MediaKind, { rid: unknown; cats: number[] }[]> = { live: [], movie: [], series: [] };
+  const sink = <K extends MediaKind>(k: K): CatalogSink<K> => ({
+    categories() { /* not needed */ },
+    rows(b: readonly RowOf<K>[]) { for (const r of b) rows[k].push({ rid: r.rid, cats: r.cats.slice() }); return Promise.resolve(); },
+    checkpoint() { return Promise.resolve(); },
+  });
+  return { sinks: { live: sink('live'), movie: sink('movie'), series: sink('series') }, rows };
+}

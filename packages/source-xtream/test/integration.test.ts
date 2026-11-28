@@ -8,7 +8,7 @@ import { startMock } from '../../../tests/iptv-mock/server.mjs';
 import { xtreamSource } from '../src/index';
 import type { XtreamCfg } from '../src/descriptor';
 import { xtreamResolver } from '../src/resolver';
-import { limits, makeCtx, NEVER, PASS, recordingSinks, USER, WEB } from './helpers';
+import { copyingSinks, limits, makeCtx, NEVER, PASS, recordingSinks, USER, WEB } from './helpers';
 
 let m: any;
 const stats = async (): Promise<any> => (await fetch(`${m.url}/__stats`)).json();
@@ -157,6 +157,70 @@ describe('sync', () => {
     expect(text).not.toContain(PASS);
     expect(text).not.toContain(encodeURIComponent(PASS));
     expect(text).not.toMatch(/username=u1/);
+  });
+});
+
+describe('per-category fallback against an in-memory panel', () => {
+  type Item = Record<string, unknown>;
+  /** A synthetic panel: VOD categories, a bulk answer (status or truncated bytes) and per-category answers. */
+  const panel = (o: { cats: string[]; byCat: (cat: string) => { items: Item[]; truncate?: number }; bulk: { status?: number; items?: Item[]; truncate?: number } }): FetchLike =>
+    (url) => {
+      const q = new URL(url).searchParams;
+      const json = (v: unknown, status = 200, cut?: number): Promise<never> => {
+        const bytes = new TextEncoder().encode(JSON.stringify(v));
+        const body = cut === undefined ? bytes : bytes.subarray(0, Math.floor(bytes.length * cut));
+        return Promise.resolve(new Response(body, { status, headers: { 'content-type': 'application/json' } }) as never);
+      };
+      const action = q.get('action');
+      if (action === 'get_vod_categories') return json(o.cats.map((c) => ({ category_id: c, category_name: `Cat ${c}` })));
+      if (action !== 'get_vod_streams') return json([]);
+      const cat = q.get('category_id');
+      if (cat === null) return o.bulk.status ? Promise.resolve(new Response('<html>500</html>', { status: o.bulk.status }) as never) : json(o.bulk.items, 200, o.bulk.truncate);
+      const r = o.byCat(cat);
+      return json(r.items, 200, r.truncate);
+    };
+  const run = async (f: FetchLike) => {
+    const ctx = makeCtx({ fetch: f });
+    const { sinks, rows } = copyingSinks();
+    const [report] = await xtreamSource.open({ base: 'http://panel.example.invalid', user: USER, pass: PASS }, ctx)
+      .sync(['movie'], sinks, { signal: NEVER, paused: () => false, limits: limits() });
+    const actions = ctx.requests.map((u) => { const q = new URL(u).searchParams; return `${q.get('action')}${q.get('category_id') ? `:${q.get('category_id')}` : ''}`; });
+    return { report: report!, rows: rows.movie, actions };
+  };
+
+  it('a stream listed in two categories keeps both, also when rows are emitted to a sink that copies them', async () => {
+    const film = (id: number, cat?: string): Item => ({ stream_id: id, name: `Film ${id}`, ...(cat ? { category_id: cat } : {}), container_extension: 'mp4' });
+    for (const named of [true, false]) {
+      const lists: Record<string, Item[]> = {
+        1: [film(10, named ? '1' : undefined), film(11, named ? '1' : undefined)],
+        2: [film(10, named ? '2' : undefined), film(12, named ? '2' : undefined)],
+      };
+      const { report, rows } = await run(panel({ cats: ['1', '2'], bulk: { status: 500 }, byCat: (c) => ({ items: lists[c] ?? [] }) }));
+      expect(report).toMatchObject({ rows: 3, partial: false });
+      expect(rows).toEqual([{ rid: 10, cats: [0, 1] }, { rid: 11, cats: [0] }, { rid: 12, cats: [1] }]);
+    }
+  });
+
+  it('a truncated bulk from an honest panel completes every category (no false loop guard)', async () => {
+    const all: Item[] = [];
+    for (let c = 1; c <= 4; c++) for (let i = 0; i < 50; i++) all.push({ stream_id: c * 1000 + i, name: `F${c}-${i}`, category_id: String(c) });
+    const { report, rows, actions } = await run(panel({
+      cats: ['1', '2', '3', '4'], bulk: { items: all, truncate: 0.15 },
+      byCat: (c) => ({ items: all.filter((x) => x.category_id === c) }),
+    }));
+    expect(actions).toEqual(['get_vod_categories', 'get_vod_streams', 'get_vod_streams:1', 'get_vod_streams:2', 'get_vod_streams:3', 'get_vod_streams:4']);
+    expect(report).toMatchObject({ rows: 200, partial: false });
+    expect(new Set(rows.map((r) => r.rid)).size).toBe(200);
+  });
+
+  it('a panel that answers every category with the same truncating list (no category fields) stops after one category', async () => {
+    const all: Item[] = [];
+    for (let i = 0; i < 200; i++) all.push({ stream_id: i + 1, name: `F${i}` });
+    const { report, actions } = await run(panel({
+      cats: ['1', '2', '3', '4'], bulk: { items: all, truncate: 0.5 }, byCat: () => ({ items: all, truncate: 0.5 }),
+    }));
+    expect(actions).toEqual(['get_vod_categories', 'get_vod_streams', 'get_vod_streams:1']);
+    expect(report.partial).toBe(true);
   });
 });
 

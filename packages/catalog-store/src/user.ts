@@ -4,11 +4,11 @@
 // PIN: salted SHA-256 via crypto.subtle when present. Without it (e.g. an insecure file:// origin on an old TV) a
 // documented WEAK fallback is used: 1,000 rounds of FNV-1a over salt + pin. The parental PIN is a UI lock against
 // children, not a security boundary: anyone with access to the device storage can clear it.
-import type { EpisodeKey, ItemKey, SourceId } from '@tuo/source-core';
+import type { EpisodeKey, ItemKey, RemoteId, SourceId } from '@tuo/source-core';
 import { FNV0, hStr, utf8Bytes } from './bytes';
 import type { Backend, GroupPrefs, ProgressEntry, UserState } from './types';
 
-export const USER_FORMAT = 2;
+export const USER_FORMAT = 3;
 const HISTORY_MAX = 200;
 
 export interface UserRecord {
@@ -18,6 +18,7 @@ export interface UserRecord {
   progress: Record<string, ProgressEntry>;
   watched: Record<string, 1 | 0>;      // explicit marks: 1 watched, 0 explicitly unwatched
   groups: Record<string, GroupPrefs>;
+  /** source → String(live rid) → XMLTV channel id. */
   epg: Record<string, Record<string, string>>;
   pin?: { algo: 'sha256' | 'fnv-weak'; salt: string; hash: string };
 }
@@ -35,6 +36,10 @@ export const USER_MIGRATIONS: ReadonlyArray<(r: Record<string, unknown>) => Reco
     return { ...r, progress: out, format: 1 };
   },
   (r) => ({ ...r, watched: r.watched ?? {}, epg: r.epg ?? {}, format: 2 }),
+  // Format 2 keyed EPG matches by live row index, which shifts whenever the provider inserts or removes a channel. The
+  // index cannot be mapped back to a rid without the generation it was taken from, so those matches are dropped; exact
+  // id matches come back from the rows' epg ids and name matches from the next EPG ingest.
+  (r) => ({ ...r, epg: {}, format: 3 }),
 ];
 
 export function migrateUser(raw: unknown): UserRecord {
@@ -137,10 +142,10 @@ export class KvUserState implements UserState {
       ...(prefs.order ? { order: prefs.order.slice() } : {}) };
     return this.save();
   }
-  epgMatch(source: SourceId, ch: number): string | undefined { return this.rec.epg[source]?.[ch]; }
-  setEpgMatch(source: SourceId, ch: number, epgId: string | undefined): Promise<void> {
+  epgMatch(source: SourceId, rid: RemoteId): string | undefined { return this.rec.epg[source]?.[String(rid)]; }
+  setEpgMatch(source: SourceId, rid: RemoteId, epgId: string | undefined): Promise<void> {
     const m = this.rec.epg[source] ?? (this.rec.epg[source] = {});
-    if (epgId === undefined) delete m[ch]; else m[ch] = epgId;
+    if (epgId === undefined) delete m[String(rid)]; else m[String(rid)] = epgId;
     return this.save();
   }
   readonly pin = {

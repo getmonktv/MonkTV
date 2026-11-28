@@ -3,7 +3,7 @@
 export * from './types';
 export { createCatalogStore } from './store';
 export type { CatalogStoreOptions, CatalogStoreExt, StoreWriter, WriterOptions } from './store';
-export { readHotDirect, sectionFromExport, openBackendWithFallback, resolvePrefixes, secretPrefixKey } from './hot';
+export { readHotDirect, sectionFromExport, openBackendWithFallback, resolvePrefixes, secretTableKey } from './hot';
 export type { HotExport } from './hot';
 export { SectionImpl } from './section';
 export { KvTtlCache, DAY } from './cache';

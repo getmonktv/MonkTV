@@ -190,8 +190,16 @@ export const CASES: Record<string, (make: MakeBackend, name: string) => Promise<
     await s2.open();
     eq(s2.epg.horizon('src_a'), t + 4 * 1800, 'horizon after reopen');
     eq((await s2.epg.window([0], t, t + 1, 'src_a')).title, ['R0'], 'window after reopen');
-    await s2.user.setEpgMatch('src_a', 2, 'SportUno.it');
+    await s2.user.setEpgMatch('src_a', 103, 'SportUno.it');      // row 2 = rid 103
     eq((await s2.epg.nowNext([2], 'src_a')).title, ['Match'], 'user EPG match');
+    // A refresh that inserts a channel before rid 103 moves it to row 3: the match follows the rid, not the index.
+    const fx = smallFx();
+    fx.live.unshift({ rid: 99, name: 'New First', cats: [0], ext: 1 });
+    const w2 = s2.writer('src_a', ['live'], { pairs: [FIXTURE_PAIR] });
+    await feed(w2, { ...fx, movie: [], series: [] });
+    await w2.commit();
+    eq((await s2.epg.nowNext([3], 'src_a')).title, ['Match'], 'match follows the rid after a refresh');
+    eq((await s2.epg.nowNext([2], 'src_a')).title, ['R0', 'R1'], 'row 2 is now rid 102 (its own epg id)');
   },
   async 'caches and user state persist'(make, n) {
     const b = await make(n);
@@ -251,7 +259,7 @@ export const CASES: Record<string, (make: MakeBackend, name: string) => Promise<
     const { store } = await writeSmall(b);
     await store.removeSource('src_a');
     eq(await b.manifests(), [], 'manifests');
-    eq(await b.secrets.get('prefix:src_a:1'), undefined, 'secret prefix removed');
+    eq(await b.secrets.get('secrets:src_a'), undefined, 'secret table removed');
   },
 };
 

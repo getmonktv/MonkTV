@@ -3,6 +3,7 @@
 import type { Category, Locator, MediaKind, PlayExtras, RemoteId } from '@tuo/source-core';
 import { bufToJson, utf8Slice } from './bytes';
 import type { ColValue } from './columns';
+import { unref, unrefDeep } from './pack';
 import { StoreError, type ManifestSection, type Section, type SortKey } from './types';
 
 export type Cols = Map<string, ColValue>;
@@ -39,7 +40,7 @@ export class SectionImpl implements Section {
     readonly kind: MediaKind,
     readonly meta: ManifestSection,
     readonly cols: Cols,
-    /** Resolved prefix table (secret entries already filled in from backend.secrets). */
+    /** Resolved prefix table (secret entries already filled in from backend.secrets; suffixes and extras reference them). */
     readonly prefixes: readonly string[],
     readonly gen: number,
     readonly rev: number,
@@ -80,8 +81,8 @@ export class SectionImpl implements Section {
     const suffix = utf8Slice(this.iconB, o[i]!, o[i + 1]!);
     const id = p[i]!;
     const none = p instanceof Uint16Array ? 0xffff : 0xffffffff;
-    if (id === none) return suffix || undefined;
-    return (this.prefixes[id] ?? '') + suffix;
+    if (id === none) return unref(suffix, this.prefixes) || undefined;
+    return (this.prefixes[id] ?? '') + unref(suffix, this.prefixes);
   }
 
   members(cat: number): Uint32Array {
@@ -169,13 +170,14 @@ export class SectionImpl implements Section {
     }
     const b = this.cols.get('loc.b') as Uint8Array, o = this.cols.get('loc.o') as Uint32Array;
     const none = this.cols.get('loc.t') instanceof Uint16Array ? 0xffff : 0xffffffff;
-    return { k: 'url', url: (t === none ? '' : this.prefixes[t] ?? '') + utf8Slice(b, o[i]!, o[i + 1]!) };
+    return { k: 'url', url: (t === none ? '' : this.prefixes[t] ?? '') + unref(utf8Slice(b, o[i]!, o[i + 1]!), this.prefixes) };
   }
 
   private xtr?: Record<string, PlayExtras>;
   async extras(i: number): Promise<PlayExtras | undefined> {
     await this.ensureLazy();
     if (!this.xtr) { const j = this.cols.get('xtr.j') as ArrayBuffer | undefined; this.xtr = j ? bufToJson(j) : {}; }
-    return this.xtr[i];
+    const x = this.xtr[i];
+    return x === undefined ? undefined : unrefDeep(x, this.prefixes);
   }
 }

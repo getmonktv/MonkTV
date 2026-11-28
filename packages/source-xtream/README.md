@@ -45,13 +45,16 @@ Status: **implemented** (w2-source-xtream). Normative: `pkg-design/w3/DESIGN.md`
 - **sync(kinds, sinks, opts)**: kinds in the order live → movie → series, sequentially, background lane, categories first. Lists are
   read as counted bytes through `readJsonBounded` (`opts.limits`: JSON.parse under `jsonParseMaxBytes`, streaming parser above,
   hard stop at `hardMaxBytes`). Bulk errors (non-2xx incl. 512, timeout, network, invalid JSON) or truncation → `&category_id=`
-  one category at a time (the `firstCategory` first), keeping the bulk rows (dedupe by rid). Loop guard: a category that returns
-  ≥ 90 % of the bulk count, or more than half rows of other categories (the panel ignores `category_id`; also works when the bulk
-  delivered nothing), or 3 consecutive failing categories → stop, `partial: true`. Admission caps (`maxRows[kind]`,
+  one category at a time (the `firstCategory` first), keeping the bulk rows (dedupe by rid; a row that names no category gets
+  the requested one). Loop guard: more than half of a category's rows name other categories (the panel ignores `category_id`;
+  also works when the bulk delivered nothing), or, as in OwnTV, a category that itself truncates after ≥ 90 % of the bulk count,
+  or 3 consecutive failing categories → stop, `partial: true`. A complete category answer is never compared with the count of a
+  truncated bulk (that count is only the part that arrived). Rows are emitted once every request of the kind is done, so a
+  category found later for a stream reaches the sink with the row. Admission caps (`maxRows[kind]`,
   `maxTotalRows`) stop packing and set `SyncReport.capped = { cap, seen }`; after the cap no further category is requested.
   Batches ≤ min(1000, `limits.batchRows`), each `rows()` awaited; no request starts while `paused()` (polled every 50 ms);
-  abort is honoured within one poll / one batch. Checkpoints: `<kind>:bulk` (bulk failed), `<kind>:<category rid>` after each
-  fallback category, `<kind>:done`.
+  abort is honoured within one poll / one batch. Checkpoints (progress markers; rows follow at the end): `<kind>:bulk` (bulk
+  failed), `<kind>:<category rid>` after each fallback category, `<kind>:done`.
 - **Normalizers** (R-data §3): numbers from numbers or strings; `0`, `"0"`, `""`, `null` → undefined; `rating10` = rating × 10
   (or `rating_5based` × 20); junk extensions → `Ext.other`; separator names → `RowFlag.separator`; `tv_archive=1` →
   `RowFlag.archive` + `archiveDays`; `is_adult=1` → `RowFlag.adult`; `radio_streams` → `RowFlag.radio`; VOD
@@ -82,7 +85,7 @@ Status: **implemented** (w2-source-xtream). Normative: `pkg-design/w3/DESIGN.md`
 |---|---|---|
 | `./descriptor` | 871 B | ≤ 1 kB |
 | `./resolver` | 1.14 kB | ≤ 1.5 kB |
-| `.` (includes the descriptor it extends) | 5.45 kB | ≤ 3.5 kB (over, see Deviations) |
+| `.` (includes the descriptor it extends) | 5.49 kB | ≤ 3.5 kB (over, see Deviations) |
 
 Node ingest of the user-scale fixture (9,086 live + 30,809 VOD rows + 7,463 series; parse + normalize + emit over an in-memory
 transport): **≈ 80 ms** (budget 1.5 s; `test/normalize.test.ts` prints a `[report]` line). Full user-scale sync against the local
@@ -98,7 +101,7 @@ with 0 failures), `test/resolver.test.ts` (zero network, precedence table, lesso
 
 ## Deviations
 
-- **Root size** 5.45 kB vs the 3.5 kB target: the root re-exports the descriptor it extends (0.87 kB) and holds the normalizers for
+- **Root size** 5.49 kB vs the 3.5 kB target: the root re-exports the descriptor it extends (0.87 kB) and holds the normalizers for
   three lists, two details, account and EPG plus the fallback engine. Budgets are report-only for the first build; the architect
   should restate the target (≈ 6 kB with +10 %) or accept a split (e.g. `./detail`) before freezing.
 - An inactive account (auth 1 + Expired/Banned/Disabled) is returned as `{ ok: true, account: { status } }`, not
@@ -112,9 +115,6 @@ with 0 failures), `test/resolver.test.ts` (zero network, precedence table, lesso
 - A movie whose container extension is junk or outside the `Ext` enum (`Ext.other`) plays as `.mp4`: `RowView` does not carry the
   literal extension.
 - `account()` on the session throws `HttpError('parse')` when the panel rejects the credentials or does not answer as Xtream.
-- In fallback mode the bulk rows are emitted before the categories are fetched; a category found later for an already-emitted
-  movie is merged into the same row object, which only reaches the store if the sink keeps references (`category_ids`, sent by
-  XUI panels, already lists every category on the first copy).
 
 ## Not yet
 

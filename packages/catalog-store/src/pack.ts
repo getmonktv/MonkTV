@@ -6,35 +6,137 @@ import { BlobBuilder, FNV0, Grow, hNum, hStr, jsonToBuf } from './bytes';
 import type { ColValue } from './columns';
 import type { ManifestSection } from './types';
 
+/** A secret value inside a stored string is replaced by `\u0000<prefix-table id>\u0000`; the table entry itself is secret
+ *  (null in the `pfx` chunk, value in backend.secrets). NUL never occurs in a URL, a header value or a catch-up template. */
+const REF = '\u0000';
+const REF_RE = /\u0000(\d+)\u0000/g;
+export type SecretRef = (value: string) => string;
+
+/** Restores the secret values referenced in `s` from the resolved prefix table. */
+export function unref(s: string, table: readonly string[]): string {
+  return s.indexOf(REF) < 0 ? s : s.replace(REF_RE, (_m, n: string) => table[+n] ?? '');
+}
+
+/** Deep unref of a JSON value (PlayExtras read back from `xtr.j`). */
+export function unrefDeep<T>(v: T, table: readonly string[]): T {
+  if (typeof v === 'string') return unref(v, table) as T;
+  if (Array.isArray(v)) return v.map((x) => unrefDeep(x, table)) as T;
+  if (v && typeof v === 'object') {
+    const o: Record<string, unknown> = {};
+    for (const k of Object.keys(v)) o[k] = unrefDeep((v as Record<string, unknown>)[k], table);
+    return o as T;
+  }
+  return v;
+}
+
 export class PrefixTable {
   readonly list: string[];
+  /** Ids whose entry is a credential (secret prefixes and secret values): never written into a chunk. */
+  readonly secret: Set<number>;
   private readonly map = new Map<string, number>();
-  constructor(seed: readonly string[] = []) {
+  constructor(seed: readonly string[] = [], secretIds: Iterable<number> = []) {
     this.list = seed.slice();
     this.list.forEach((p, i) => this.map.set(p, i));
+    this.secret = new Set(secretIds);
   }
   id(p: string): number {
     let i = this.map.get(p);
     if (i === undefined) { i = this.list.length; this.list.push(p); this.map.set(p, i); }
     return i;
   }
+  /** Interns a secret value once per distinct value and returns its placeholder. */
+  ref(v: string): string {
+    const i = this.id(v);
+    this.secret.add(i);
+    return REF + i + REF;
+  }
 }
 
-/** prefix = scheme + authority + path up to the last '/'; a query with a credential-like parameter keeps the whole URL
- *  in the prefix (so it can be routed to backend.secrets). Returns [prefix, suffix]; prefix '' = none. */
-export function splitUrl(url: string): [string, string] {
+const decodeKey = (k: string): string => { try { return decodeURIComponent(k); } catch { return k; } };
+/** A catch-up grammar placeholder such as `{utc}`, `${start}` or the `{u}`/`{p}` the M3U plugin already templated. */
+const isTemplateToken = (v: string): boolean => /^\$?\{[^}]*\}$/.test(v);
+
+/** Query string with every credential-like parameter value (SECRET_PARAM_RE) replaced through `ref`. */
+function refQuery(query: string, ref: SecretRef): string {
+  return query.split('&').map((part) => {
+    const eq = part.indexOf('=');
+    if (eq <= 0) return part;
+    const v = part.slice(eq + 1);
+    if (!v || isTemplateToken(v) || v.indexOf(REF) >= 0 || !SECRET_PARAM_RE.test(decodeKey(part.slice(0, eq)))) return part;
+    return `${part.slice(0, eq + 1)}${ref(v)}`;
+  }).join('&');
+}
+
+/** prefix = scheme + authority + path up to the last '/'. A query with a credential-like parameter: with `ref`, each
+ *  secret value is replaced by a reference (one secret entry per distinct value, so a playlist-wide `?token=` costs one
+ *  entry, not one per row); without `ref` the whole URL becomes the prefix. Returns [prefix, suffix]; prefix '' = none. */
+export function splitUrl(url: string, ref?: SecretRef): [string, string] {
   const q = url.indexOf('?');
-  if (q >= 0) {
-    const qs = parseQuery(url.slice(q + 1).split('#')[0] ?? '');
-    for (const k of Object.keys(qs)) if (SECRET_PARAM_RE.test(k) && qs[k]) return [url, ''];
-  }
   const path = q >= 0 ? url.slice(0, q) : url;
+  let tail: string | undefined;
+  if (q >= 0) {
+    const h = url.indexOf('#', q);
+    const query = url.slice(q + 1, h < 0 ? undefined : h);
+    const qs = parseQuery(query);
+    let secret = false;
+    for (const k of Object.keys(qs)) if (SECRET_PARAM_RE.test(k) && qs[k]) { secret = true; break; }
+    if (secret) {
+      if (!ref) return [url, ''];
+      tail = `?${refQuery(query, ref)}${h < 0 ? '' : url.slice(h)}`;
+    }
+  }
   const sch = path.indexOf('://');
   const authEnd = sch >= 0 ? path.indexOf('/', sch + 3) : -1;
-  if (sch >= 0 && authEnd < 0) return [url, ''];
+  const rest = (from: number): string => (tail === undefined ? url.slice(from) : path.slice(from) + tail);
+  if (sch >= 0 && authEnd < 0) return tail === undefined ? [url, ''] : [path, tail];
   const cut = path.lastIndexOf('/') + 1;
-  if (cut <= 0 || (sch >= 0 && cut <= authEnd)) return ['', url];
-  return [url.slice(0, cut), url.slice(cut)];
+  if (cut <= 0 || (sch >= 0 && cut <= authEnd)) return ['', rest(0)];
+  return [path.slice(0, cut), rest(cut)];
+}
+
+/** Header names whose whole value is a credential. */
+const SENSITIVE_KEY_RE = /auth|cookie|token|secret|pass|key|session|sig/i;
+
+/** Credential parts of a free-form string (catch-up source, header value, DRM property): userinfo, an Xtream-shaped
+ *  `/live|movie|series|timeshift/U/P/` pair and credential-like query values (DESIGN §2: credentials never enter a chunk). */
+export function scrubText(s: string, ref: SecretRef): string {
+  let out = s.replace(/^([a-z][a-z0-9+.-]*:\/\/)([^/?#@\s]+)@/i, (_m, a: string, ui: string) => `${a}${ref(ui)}@`);
+  out = out.replace(/\/(live|movie|series|timeshift)\/([^/?#]+)\/([^/?#]+)\//gi, (m, k: string, u: string, p: string) =>
+    (isTemplateToken(u) && isTemplateToken(p) ? m : `/${k}/${isTemplateToken(u) ? u : ref(u)}/${isTemplateToken(p) ? p : ref(p)}/`));
+  const q = out.indexOf('?');
+  if (q >= 0) {
+    const h = out.indexOf('#', q);
+    out = `${out.slice(0, q + 1)}${refQuery(out.slice(q + 1, h < 0 ? undefined : h), ref)}${h < 0 ? '' : out.slice(h)}`;
+  }
+  return out;
+}
+
+function scrubDeep(v: unknown, ref: SecretRef, sensitive: boolean): unknown {
+  if (typeof v === 'string') return !v ? v : sensitive ? ref(v) : scrubText(v, ref);
+  if (Array.isArray(v)) return v.map((x) => scrubDeep(x, ref, sensitive));
+  if (v && typeof v === 'object') {
+    const o: Record<string, unknown> = {};
+    for (const k of Object.keys(v)) o[k] = scrubDeep((v as Record<string, unknown>)[k], ref, sensitive || SENSITIVE_KEY_RE.test(k));
+    return o;
+  }
+  return v;
+}
+
+/** PlayExtras as stored in `xtr.j`: credential-bearing values (Authorization/Cookie/token headers, catch-up sources
+ *  with userinfo, Xtream pairs or secret query values, DRM keys) become references into the secret table. */
+export function scrubExtras(x: PlayExtras, ref: SecretRef): PlayExtras {
+  const out: PlayExtras = { ...x };
+  if (x.headers) {
+    const h: Record<string, string> = {};
+    for (const k of Object.keys(x.headers)) {
+      const v = x.headers[k]!;
+      h[k] = !v ? v : SENSITIVE_KEY_RE.test(k) ? ref(v) : scrubText(v, ref);
+    }
+    out.headers = h;
+  }
+  if (x.catchup && x.catchup.source) out.catchup = { ...x.catchup, source: scrubText(x.catchup.source, ref) };
+  if (x.drm !== undefined) out.drm = scrubDeep(x.drm, ref, false);
+  return out;
 }
 
 type AnyRow = RowOf<'live'> & RowOf<'movie'> & RowOf<'series'>;
@@ -85,8 +187,11 @@ export class SectionBuilder {
   private episodeCount = 0;
   private epHash = FNV0;
 
+  private readonly ref: SecretRef;
+
   constructor(readonly kind: MediaKind, readonly cap: number, private readonly pfx: PrefixTable) {
     this.rowCatOff.push(0);
+    this.ref = (v) => pfx.ref(v);
   }
 
   get count(): number { return this.name.count; }
@@ -105,7 +210,7 @@ export class SectionBuilder {
     h = hStr(h, icon);
     if (icon) {
       this.hasIcon = true;
-      const [p, s] = splitUrl(icon);
+      const [p, s] = splitUrl(icon, this.ref);
       this.iconP.push(p ? this.pfx.id(p) : 0xffffffff);
       this.icon.add(s);
     } else { this.iconP.push(0xffffffff); this.icon.add(''); }
@@ -142,12 +247,12 @@ export class SectionBuilder {
         this.locK.push(1); this.locT.push(loc.tpl); this.locI.push(loc.id); this.locX.push(loc.ext); this.locS.add('');
         h = hNum(hNum(hNum(h, loc.tpl), loc.id), loc.ext);
       } else {
-        const [p, s] = splitUrl(loc.url);
+        const [p, s] = splitUrl(loc.url, this.ref);
         this.locK.push(2); this.locT.push(p ? this.pfx.id(p) : 0xffffffff); this.locI.push(0); this.locX.push(0); this.locS.add(s);
         h = hStr(h, loc.url);
       }
     } else { this.locK.push(0); this.locT.push(0xffffffff); this.locI.push(0); this.locX.push(0); this.locS.add(''); }
-    if (extras) { this.hasXtr = true; this.xtr[this.count - 1] = extras; h = hStr(h, JSON.stringify(extras)); }
+    if (extras) { this.hasXtr = true; this.xtr[this.count - 1] = scrubExtras(extras, this.ref); h = hStr(h, JSON.stringify(extras)); }
     this.hashes.push(h >>> 0);
     return true;
   }
@@ -161,7 +266,7 @@ export class SectionBuilder {
       let lk = 0, la = 0, lb: number | string = 0, lc = 0;
       const loc: Locator = e.loc;
       if (loc.k === 'tpl') { lk = 1; la = loc.tpl; lb = loc.id; lc = loc.ext; } else {
-        const [p, s] = splitUrl(loc.url);
+        const [p, s] = splitUrl(loc.url, this.ref);
         lk = 2; la = p ? this.pfx.id(p) : -1; lb = s;
       }
       list.push([e.rid, e.season, e.ep, e.title ?? null, e.ext ?? null, lk, la, lb, lc]);

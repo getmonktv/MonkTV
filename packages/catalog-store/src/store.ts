@@ -11,8 +11,8 @@ import { deriveSection, haystackOf } from './derive';
 import {
   buildWindow, EPG_INDEX_KEY, EpgBuilder, epgDescKey, epgKey, firstEndingAfter, normCh, type EpgData, type EpgDesc,
 } from './epg';
-import { exportSection, loadSection, secretPrefixKey, type HotExport } from './hot';
-import { PrefixTable, SectionBuilder } from './pack';
+import { exportSection, loadSection, secretIdsOf, secretTableKey, type HotExport } from './hot';
+import { PrefixTable, SectionBuilder, unref } from './pack';
 import { canReuse, MAX_PER_SECTION, needleOf, searchHaystack, TOKEN_IDXS_MAX } from './search';
 import { SectionImpl } from './section';
 import {
@@ -57,6 +57,8 @@ interface Loaded {
   sections: Partial<Record<MediaKind, SectionImpl>>;
   hay: Partial<Record<MediaKind, string[]>>;
   prefixes: string[];
+  /** Prefix-table ids that are secret (kept secret by the next writer even when no rule would flag them again). */
+  secretIds: number[];
 }
 
 const KINDS: readonly MediaKind[] = ['live', 'movie', 'series'];
@@ -112,12 +114,16 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
   }
 
   async function loadSnapshot(m: Manifest): Promise<Loaded> {
-    const L: Loaded = { manifest: m, sections: {}, hay: {}, prefixes: [] };
+    const L: Loaded = { manifest: m, sections: {}, hay: {}, prefixes: [], secretIds: [] };
     for (const k of KINDS) {
       const s = await loadSection(backend, m, k, LIVE_TIERS, read);
       if (!s) continue;
       L.sections[k] = s;
-      if (s.prefixes.length > L.prefixes.length) L.prefixes = s.prefixes.slice();
+      if (s.prefixes.length > L.prefixes.length) {
+        L.prefixes = s.prefixes.slice();
+        const pj = s.cols.get('pfx') as ArrayBuffer | undefined;
+        L.secretIds = pj ? secretIdsOf(bufToJson<(string | null)[]>(pj)) : [];
+      }
     }
     return L;
   }
@@ -171,7 +177,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
 
   function writer(source: SourceId, kinds: readonly MediaKind[], wo: WriterOptions = {}): StoreWriter {
     const prev = loaded.get(source);
-    const pfx = new PrefixTable(prev?.prefixes ?? []);
+    const pfx = new PrefixTable(prev?.prefixes ?? [], prev?.secretIds ?? []);
     const pairs: { u: string; p: string }[] = (wo.pairs ?? []).slice();
     const b: Partial<Record<MediaKind, SectionBuilder>> = {};
     for (const k of kinds) b[k] = new SectionBuilder(k, limits.maxRows[k], pfx);
@@ -235,13 +241,15 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
       const ms = Date.now() - t0;
       return reports.map((r) => ({ ...r, ms }));
     }
-    // Prefix table: secret prefixes go to backend.secrets, never into chunks.
+    // Prefix table: secret prefixes and secret values go to backend.secrets as ONE record per source (one write here,
+    // one read per section load), never into chunks.
     const table: (string | null)[] = pfx.list.slice();
-    const secretWrites: Promise<void>[] = [];
+    const secret: Record<number, string> = {};
+    const secretIds: number[] = [];
     table.forEach((p, i) => {
-      if (p && isSecretPrefix(p, pairs)) { secretWrites.push(backend.secrets.set(secretPrefixKey(source, i), p)); table[i] = null; }
+      if (p && (pfx.secret.has(i) || isSecretPrefix(p, pairs))) { secret[i] = p; table[i] = null; secretIds.push(i); }
     });
-    await Promise.all(secretWrites);
+    if (secretIds.length) await backend.secrets.set(secretTableKey(source), JSON.stringify(secret));
     const gen = (prev?.manifest.gen ?? 0) + 1;
     const m: Manifest = { format: SNAPSHOT_FORMAT, source, gen, rev: 0, builtAt: o.now(), sections: { ...(prev?.manifest.sections ?? {}) } };
     const chunks = new Map<string, ArrayBuffer>();
@@ -266,7 +274,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     }
     await putGen(source, m, chunks);
     // Swap: readers keep gen N until this point.
-    const L: Loaded = { manifest: m, sections: {}, hay: {}, prefixes: pfx.list.slice() };
+    const L: Loaded = { manifest: m, sections: {}, hay: {}, prefixes: pfx.list.slice(), secretIds };
     for (const k of KINDS) {
       const cols = newCols.get(k);
       const sec = m.sections[k];
@@ -403,8 +411,10 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     if (!map) { map = new Map(); data.ids.forEach((id, i) => map!.set(id, i)); chMaps.set(data, map); }
     const live = loaded.get(source)?.sections.live;
     const mp = map;
+    // Persisted matches are keyed by rid (stable across generations and the M3U/Xtream fallback), not by row index.
+    const um = live ? user.rec.epg[source] : undefined;
     return (row) => {
-      const id = user.epgMatch(source, row) ?? live?.epgId(row);
+      const id = (um ? um[String(live!.rid(row))] : undefined) ?? live?.epgId(row);
       if (!id) return -1;
       const c = mp.get(normCh(id));
       return c === undefined ? -1 : c;
@@ -496,7 +506,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     return (chunk[key] ?? []).map((e) => {
       const [rid, season, ep, title, ext, lk, la, lb, lc] = e as [RemoteId, number, number, string | null, number | null, number, number, number | string, number];
       const loc: Locator = lk === 1 ? { k: 'tpl', tpl: la, id: lb as number, ext: lc }
-        : { k: 'url', url: (la >= 0 ? s.prefixes[la] ?? '' : '') + String(lb) };
+        : { k: 'url', url: (la >= 0 ? s.prefixes[la] ?? '' : '') + unref(String(lb), s.prefixes) };
       const row: EpisodeRow = { series, rid, season, ep, loc };
       if (title !== null) row.title = title;
       if (ext !== null) row.ext = ext;
@@ -505,10 +515,9 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
   }
 
   async function removeSource(source: SourceId): Promise<void> {
-    const L = loaded.get(source);
     loaded.delete(source);
     await backend.deleteSource(source);
-    if (L) for (let i = 0; i < L.prefixes.length; i++) await backend.secrets.del(secretPrefixKey(source, i));
+    await backend.secrets.del(secretTableKey(source));
     await backend.kv.del(epgKey(source)); await backend.kv.del(epgDescKey(source));
     const rest = { ...epgIndex };
     delete rest[source];

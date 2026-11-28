@@ -17,9 +17,15 @@ Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EP
 
 - **Writer** (`store.writer(source, kinds, { pairs })` → `CatalogSinks & { commit, abort, templates }`): batches are packed
   into growable typed arrays; names are one UTF-8 blob + Uint32 offsets; icons and URL locators share a per-source prefix table
-  (prefix = scheme + authority + path up to the last `/`; a query with a credential-like key keeps the whole URL in the prefix),
-  ids Uint16 (Uint32 above 65,535 prefixes). Secret prefixes (`isSecretPrefix`, or a path pair equal to a template / writer
-  pair) go to `backend.secrets` under `prefix:<source>:<id>` and are `null` in the persisted table, never in a chunk.
+  (prefix = scheme + authority + path up to the last `/`), ids Uint16 (Uint32 above 65,535 prefixes). Secret prefixes
+  (`isSecretPrefix`, or a path pair equal to a template / writer pair) and secret values are `null` in the persisted table
+  and live in ONE `backend.secrets` record per source (`secrets:<source>`, written once per commit, read once per section
+  load). A secret value is a credential-like query value (`SECRET_PARAM_RE`) of a URL, or a credential inside the play
+  extras: userinfo, an Xtream-shaped `/live|movie|series|timeshift/U/P/` pair or a secret query value in a catch-up source
+  or header, and the whole value of an `Authorization` / `Cookie` / token-like header or DRM key property. It is interned once
+  per distinct value and replaced in the stored suffix or extras by a `\0<id>\0` reference, so a playlist-wide `?token=`
+  costs one secret entry, not one per row, and no credential ever enters a chunk. Readers (`icon`, `locator`, `extras`,
+  `episodes`) restore the references from the resolved table.
   Categories are CSR (`members`); `added` / `rating` orders are precomputed; per-section widths: `epgIdx` u16 → u32 above
   65,534 ids, `rid` i32 → f64 (an id ≥ 2^31) → string table (a string id). Every row gets an FNV-1a hash; an unchanged refresh
   skips the commit (`changed: 0`, no `putGeneration`), otherwise `changed` counts the rows whose hash is new. Admission caps
@@ -41,13 +47,14 @@ Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EP
   last term ≥ 5 chars with a non-digit, or a new term starts), so results equal a fresh search (tested).
 - **EPG** (`store.epg.writer(source)`): programmes are packed per source as CSR by channel (normalized id), start/stop
   Uint32 epoch seconds, title string table; `desc` is a separate kv record read on demand. `window`/`nowNext` take live row
-  indices of the source and map them through `user.epgMatch()` or the row's epg id; binary search per channel.
+  indices of the source and map them through `user.epgMatch(source, rid)` (persisted matches are keyed by the channel's rid,
+  so they survive refreshes and the M3U/Xtream fallback) or the row's epg id; binary search per channel.
 - **Episodes** (`EpisodeSink`): JSON chunks of ≤ 64k episodes keyed by series, locators prefix-compressed like rows.
 - **Caches**: `details` and `meta` are `KvTtlCache`s (7 d, LRU cap 3k on `tv`/`tv-low`, else 20k). `set()` refuses
   `Error` instances: error responses are never cached by contract.
 - **User state**: favorites, history (200), progress `{pos, dur, at}` per ItemKey / EpisodeKey, watched rule
-  (`pos ≥ 0.9 × dur` or `< 120 s` left, explicit marks win), group prefs, EPG matches, PIN. `USER_FORMAT = 2` with migrations
-  from the unversioned record. The PIN is salted SHA-256 through `crypto.subtle`; without it (insecure origins on old TVs) a
+  (`pos ≥ 0.9 × dur` or `< 120 s` left, explicit marks win), group prefs, EPG matches, PIN. `USER_FORMAT = 3` with migrations
+  from the unversioned record (3 drops the format-2 EPG matches, which were keyed by row index). The PIN is salted SHA-256 through `crypto.subtle`; without it (insecure origins on old TVs) a
   documented weak fallback (1,000 FNV-1a rounds) is used. The parental PIN is a UI lock, not a security boundary.
 - **Recovery** (§2.2): `open()` discards sources whose `format` differs (`resync`), deletes orphan chunks, requests
   `navigator.storage.persist()` once on IDB without awaiting it (Firefox can hold it on a prompt). Quota: evict half of the
@@ -68,7 +75,7 @@ Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EP
 | IDB write / read, Chromium | ≈ 6 / 4 ms | ≤ 60 / 40 ms (asserted) |
 | IDB write / read, Firefox | ≈ 13 / 5 ms | report |
 | IDB write / read, WebKit | ≈ 4 / 4 ms | report |
-| Root entry, min+gz excl. deps | 13.07 kB | target 7 kB (report) |
+| Root entry, min+gz excl. deps | 13.9 kB | target 7 kB (report) |
 | `./idb` / `./memory`, min+gz excl. deps | 979 B / 666 B | ≤ 1.5 kB (report) |
 
 ## Tests
@@ -103,7 +110,7 @@ Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EP
 
 ## Not yet
 
-- Root entry size: 13.07 kB min+gz excluding deps against the 7 kB target (report-only budget). The packing, search, EPG,
+- Root entry size: 13.9 kB min+gz excluding deps against the 7 kB target (report-only budget). The packing, search, EPG,
   cache and user-state code all live in the root entry; splitting the writer/derive (worker-only) from the read path into a
   subpath is the obvious next step once the app's import graph is known.
 - `./sqlite` backend (phase 2).
