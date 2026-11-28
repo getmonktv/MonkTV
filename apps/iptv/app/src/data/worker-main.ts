@@ -49,6 +49,16 @@ interface Live {
   session: SyncSession;
   cfg: Record<string, unknown>;
   account?: AccountInfo;
+  /** An M3U whose entries are Xtream stream URLs: that panel's session (player_api user_info for the account check). */
+  panel?: Promise<SyncSession | undefined>;
+}
+
+/** The Xtream account behind an M3U's entries: the first template with a credential pair (the same one accountIdentity
+ *  keys the budget on). Its base is the entry URL before `/live/` (or before `/u/p/id`), where player_api.php answers. */
+export function xtreamOfTemplates(templates: unknown): { base: string; user: string; pass: string } | undefined {
+  const list = Array.isArray(templates) ? (templates as { base?: unknown; pair?: { u?: unknown; p?: unknown } }[]) : [];
+  const t = list.find((x) => x && typeof x.base === 'string' && x.base && x.pair && typeof x.pair.u === 'string' && typeof x.pair.p === 'string');
+  return t ? { base: t.base as string, user: t.pair!.u as string, pass: t.pair!.p as string } : undefined;
 }
 
 const KINDS: readonly MediaKind[] = ['live', 'movie', 'series'];
@@ -227,11 +237,36 @@ export function createDataHost(deps: HostDeps): DataHost {
     live.set(source, l);
     return l;
   }
+  /** The M3U entries' templates with their pair (credential record), as playCfg hands them to the resolver. */
+  async function templatesOf(l: Live): Promise<unknown> {
+    const t = await need(backend).secrets.get(`${l.active.secretsKey}:templates`);
+    if (!t) return undefined;
+    try { return JSON.parse(t) as unknown; } catch (_e) { return undefined; }
+  }
+  /** The session that answers user_info for the source: its own (Xtream), or for an M3U of Xtream entries the Xtream
+   *  plugin opened on that panel (the documented player_api.php; ARVIO #866 resolveXtreamCredentials), else none. */
+  function accountSessionOf(l: Live): Promise<SyncSession | undefined> {
+    if (l.session.account) return Promise.resolve(l.session);
+    if (l.active.plugin !== 'm3u' || !deps.inBuild.has('xtream')) return Promise.resolve(undefined);
+    if (!l.panel) {
+      l.panel = (async () => {
+        const x = xtreamOfTemplates(await templatesOf(l));
+        if (!x) return undefined;
+        const plugin = await deps.plugins.loadSource('xtream');
+        const s = plugin.open(x, { http: router, signal: never().signal, log, target, now });
+        return s.account ? s : undefined;
+      })();
+      // No templates yet (first sync still running): look again next time.
+      const p = l.panel;
+      p.then((v) => { if (!v && l.panel === p) l.panel = undefined; }, () => { if (l.panel === p) l.panel = undefined; });
+    }
+    return l.panel;
+  }
   /** One user_info request in flight per source: concurrent callers share it. */
-  function accountOf(source: SourceId, l: Live): Promise<AccountInfo> {
+  function accountOf(source: SourceId, l: Live, session: SyncSession = l.session): Promise<AccountInfo> {
     let p = accountReq.get(source);
     if (p) return p;
-    p = l.session.account!(never().signal);
+    p = session.account!(never().signal);
     accountReq.set(source, p);
     const drop = (): void => { if (accountReq.get(source) === p) accountReq.delete(source); };
     p.then(drop, drop);
@@ -563,8 +598,8 @@ export function createDataHost(deps: HostDeps): DataHost {
     async playCfg(source) {
       const l = await openSession(source);
       const cfg = Object.assign({}, l.cfg);
-      const t = await need(backend).secrets.get(`${l.active.secretsKey}:templates`);
-      if (t) { try { cfg.templates = JSON.parse(t) as unknown; } catch (_e) { /* ignore corrupt record */ } }
+      const tpls = await templatesOf(l);
+      if (tpls !== undefined) cfg.templates = tpls;
       const plugin = await deps.plugins.loadSource(l.active.plugin);
       const secrets = plugin.secrets.map((k) => cfg[k]).filter((v): v is string => typeof v === 'string');
       const out: Awaited<ReturnType<import('./rpc').HostApi['playCfg']>> = { plugin: l.active.plugin, cfg, secrets };
@@ -574,7 +609,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       const id = accountIdentity(l.active.plugin, cfg) ?? host;
       if (id) out.account = id;
       if (l.account?.maxConnections !== undefined) out.maxConnections = l.account.maxConnections;
-      if (l.session.account) out.canAdmit = true;
+      if (l.session.account || (l.active.plugin === 'm3u' && deps.inBuild.has('xtream') && xtreamOfTemplates(tpls))) out.canAdmit = true;
       return out;
     },
     admit(source) {
@@ -585,17 +620,19 @@ export function createDataHost(deps: HostDeps): DataHost {
       p = (async (): Promise<import('./rpc').AdmitAnswer | undefined> => {
         try {
           const l = await openSession(source);
-          if (!l.session.account) return undefined;
+          const session = await accountSessionOf(l);
+          if (!session) return undefined;
           const ac = never();
           const timer = setT(() => ac.abort(), ADMIT_TIMEOUT_MS);
           try {
             // The shared request is not aborted at the cap (a sync step may be waiting on it): only this answer gives up.
             const info = await Promise.race([
-              accountOf(source, l),
+              accountOf(source, l, session),
               new Promise<never>((_r, reject) => ac.signal.addEventListener('abort', () => reject(new Error('admit timeout')))),
             ]);
             l.account = Object.assign({}, l.account, info);
-            const h = accountHost.get(source);
+            // The host meter is the source's own host: an M3U's list host need not be its entries' panel.
+            const h = session === l.session ? accountHost.get(source) : undefined;
             if (h) meters.get(h)?.setMaxConnections(info.maxConnections);
             const out: import('./rpc').AdmitAnswer = {};
             if (info.maxConnections !== undefined) out.max = info.maxConnections;

@@ -240,7 +240,7 @@ export function Screen({ params, nav }: ScreenProps) {
             </View>
           ) : now ? <View style={live.bar}><View style={[live.barFill, { width: `${Math.round(Math.min(1, (nowSec - now.start) / Math.max(1, now.stop - now.start)) * 100)}%` }]} /></View> : null}
           {!vod && nn?.next && nn.idx === idx ? <Text style={live.sub} numberOfLines={1}>{`${t.next}: ${fmtTime(nn.next.start)}  ${nn.next.title}`}</Text> : null}
-          {st.status === 'loading' || st.status === 'buffering' ? <Text style={live.sub}>{st.status === 'loading' ? t.loading : t.buffering}</Text> : null}
+          {st.status === 'loading' || st.status === 'buffering' ? <Text testID={st.waiting ? 'player-waiting' : undefined} style={live.sub}>{st.status === 'loading' ? (st.waiting === 'previous-stream' ? t.freeingPrevious : t.loading) : t.buffering}</Text> : null}
           {archive && now && !st.catchup ? <Text testID="player-catchup" style={live.sub}>{`● ${t.watchFromStart}`}</Text> : null}
           <Text style={live.sub}>{vod ? t.hintVod : t.hint}</Text>
           <View style={styles.controls}>

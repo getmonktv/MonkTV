@@ -87,6 +87,9 @@ export interface PlaybackState {
   error: PlayerError | null;
   /** A catch-up / timeshift session (§2.6). */
   catchup?: { start: number; durationSec: number };
+  /** Set while the next stream waits for the provider to drop this device's previous one (ARVIO #849: the panel still
+   *  counts a released stream for seconds); the player shows "Freeing the previous channel…" instead of "Loading…". */
+  waiting?: 'previous-stream';
 }
 
 /** Remote-control actions (§5.14). */

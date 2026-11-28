@@ -217,6 +217,28 @@ describe('data host + in-thread DataClient against the mock', () => {
     expect(m.stats().requests.filter((r) => (r.action ?? r.cls) === 'auth').length).toBe(1);
   }, 60_000);
 
+  it('an M3U of Xtream entries: playCfg can admit and admit answers from that panel\'s user_info (A-mock-round2 N1)', async () => {
+    const h = harness({ fault: () => undefined });
+    await h.data.ready;
+    const first = settled(h.data);
+    // A plain M3U (no get.php to upgrade from) whose entries are /x/<toggles>/live/U/P/ID URLs on the mock panel.
+    const res = await h.data.addSource({ text: `${m.url}/x/maxcons=1;maxconn=1/lists/catalog.m3u?output=ts` });
+    expect(res.status).toBe('added');
+    if (res.status !== 'added') return;
+    expect(res.record.plugin).toBe('m3u');
+    await first;
+    m.reset();
+    const pc = await h.data.playCfg(res.record.id);
+    expect(pc.plugin).toBe('m3u');
+    expect(pc.canAdmit).toBe(true);
+    expect(pc.account).toMatch(/^xtream:/);
+    const a = await h.data.admit(res.record.id);
+    expect(a).toEqual({ active: 0, max: 1 });
+    expect(m.stats().requests.filter((r) => r.cls === 'player_api').map((r) => r.action)).toEqual(['auth']);
+    // The answer reaches playCfg as the allowance (the controller's budget).
+    expect((await h.data.playCfg(res.record.id)).maxConnections).toBe(1);
+  }, 60_000);
+
   it('the expired account makes no list request', async () => {
     let fault: string | undefined;
     const h = harness({ fault: () => fault });

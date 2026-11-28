@@ -717,6 +717,106 @@ for (const [a, which] of [
   });
 }
 
+// Round 3 (A-mock-round2 N1/N2): an M3U of Xtream entries on a strict max-1 panel (X-D), and a panel that keeps a released
+// stream counted for 12 s, longer than RELEASE_LAG_MS (X-I: max 1, nobody else; X-J: max 3 with another viewer).
+// `streamDenied == 0`, never past the allowance, no false "account full", every zap run ends playing.
+async function runRound3(page: Page, ctx: BrowserContext, a: Account, which: 'X-D' | 'X-I' | 'X-J'): Promise<Row[]> {
+  const m = (await startMock({ scale: 'small', port: 0, port2: 0, httpsPort: false })) as Mock;
+  const r = new Recorder(m, a);
+  r.attach(ctx);
+  await ctx.route('https://image.tmdb.org/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1X1 }));
+  let other: Awaited<ReturnType<typeof otherDevice>> | undefined;
+  const step = async (name: string, fn: (notes: string[]) => Promise<void>) => {
+    const notes: string[] = []; const t = r.now();
+    try { await fn(notes); } catch (e) { notes.push(`ERROR ${String((e as Error).message ?? e).split('\n').filter((l) => /\S/.test(l)).slice(0, 8).join(' | ').slice(0, 900)}`); }
+    const row = r.record(name, t, notes);
+    if (STRICT) {
+      expect.soft(row.maxConcServer, `${a.id} ${name}: concurrent streams on the panel`).toBeLessThanOrEqual(a.maxcons);
+      expect.soft(row.streamDenied, `${a.id} ${name}: refused stream requests`).toBe(0);
+      const mine = (id: number) => !other || id !== other.id;
+      expect.soft(row.overlaps.filter((x) => x.clientMs > 0 && mine(x.oldId) && mine(x.newId)), `${a.id} ${name}: overlaps`).toEqual([]);
+      expect.soft(notes.filter((n) => n.startsWith('ERROR')), `${a.id} ${name}: step errors`).toEqual([]);
+      expect.soft(row.playback.filter((x) => /account|RATE_LIMITED/.test(x)), `${a.id} ${name}: no account-full while the account has room`).toEqual([]);
+    }
+    return row;
+  };
+  const strictNote = (row: Row, re: RegExp, what: string) => { if (STRICT) expect.soft(row.notes.join(' ; '), `${a.id} ${row.scenario}: ${what}`).toMatch(re); };
+  /** Waits for playing/error like waitPlaying, and notes whether the "freeing the previous channel" state showed. */
+  const settle = async (timeout: number): Promise<{ end: string; waited: boolean }> => {
+    const end = Date.now() + timeout; let waited = false;
+    let s = await pbState(page);
+    while (Date.now() < end) {
+      s = await pbState(page);
+      if ((s as unknown as { waiting?: string }).waiting === 'previous-stream') waited = true;
+      if (s.status === 'playing' || s.status === 'error') break;
+      await page.waitForTimeout(200);
+    }
+    return { end: `${s.status}${s.error ? `/${s.error.code}` : ''}`, waited };
+  };
+  try {
+    r.reset();
+    await openApp(page, webUrl());
+    await r.watchPlayback(page);
+    await step('cold onboarding + sync', async (notes) => {
+      notes.push(await addViaOnboarding(page, link(m, a)));
+      await finishOnboarding(page); await waitLiveRows(page); await waitIdle(page);
+    });
+    if (which === 'X-J') { other = await otherDevice(m, a); await page.waitForTimeout(500); }
+    await step(`${which}: play live`, async (notes) => {
+      await playLiveRow(page, 2);
+      await expect(page.getByTestId('screen-player')).toBeVisible({ timeout: 15_000 });
+      notes.push(await waitPlaying(page)); await page.waitForTimeout(3000);
+    });
+    if (which === 'X-I') {
+      const z = await step('X-I: one CH+, the panel keeps the released stream 12 s', async (notes) => {
+        await page.keyboard.press('ArrowUp');
+        // The tune starts once the row resolved: wait for it to leave the previous channel's 'playing'.
+        await page.waitForFunction(() => window.__tuo!.playback.state().status !== 'playing', undefined, { timeout: 5000 }).catch(() => undefined);
+        const st = await settle(25_000);
+        notes.push(`end: ${st.end}`, `freeing shown: ${st.waited}`);
+      });
+      strictNote(z, /end: playing ; freeing shown: true/, 'plays once the panel dropped the previous stream, never account full');
+    } else {
+      const wait = which === 'X-J' ? 30_000 : 15_000;
+      for (const gap of [2000, 700]) {
+        const z = await step(`${which}: zap ×6 @${gap}ms`, async (notes) => {
+          for (const k of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowUp', 'ArrowUp']) { await page.keyboard.press(k); await page.waitForTimeout(gap); }
+          notes.push(`end: ${(await settle(wait)).end}`);
+          await page.waitForTimeout(5000);
+          notes.push(`after 5 s: ${await waitPlaying(page, 1000)}`);
+          if (other) notes.push(`other device still connected: ${other.open()}`);
+        });
+        strictNote(z, other ? /end: playing ; after 5 s: playing ; other device still connected: true/ : /end: playing ; after 5 s: playing$/, 'every zap run ends playing');
+      }
+      if (which === 'X-D') {
+        const b = await step('X-D: Back → play another channel at once', async (notes) => {
+          await key(page, 'Escape');
+          await expect(page.getByTestId('screen-live')).toBeVisible();
+          await playLiveRow(page, 5);
+          notes.push(`end: ${(await settle(15_000)).end}`);
+        });
+        strictNote(b, /end: playing$/, 'Back → play waits for the panel, then plays');
+      }
+    }
+  } finally { other?.stop(); await m.close(); }
+  return r.rows;
+}
+for (const [a, which] of [
+  [{ id: 'm3u-ts-strict', kind: 'm3u', maxcons: 1, output: 'ts', enforce: true, lag: 1500 }, 'X-D'],
+  [{ id: 'm3u-hls-strict', kind: 'm3u', maxcons: 1, output: 'm3u8', enforce: true, lag: 1500 }, 'X-D'],
+  [{ id: 'xtream-max1-ts-lag12', kind: 'xtream', maxcons: 1, output: 'ts', enforce: true, lag: 12_000 }, 'X-I'],
+  [{ id: 'xtream-max3-ts-shared-lag12', kind: 'xtream', maxcons: 3, output: 'ts', enforce: true, lag: 12_000 }, 'X-J'],
+] as [Account, 'X-D' | 'X-I' | 'X-J'][]) {
+  if (ONLY && !ONLY.includes(a.id)) continue;
+  test(`connections (round 3 ${which}): ${a.id}`, async ({ page, context }) => {
+    test.setTimeout(300_000);
+    const rows = await runRound3(page, context, a, which);
+    mkdirSync(resolve(OUT, '..'), { recursive: true });
+    const prev = existsSync(OUT) ? (JSON.parse(readFileSync(OUT, 'utf8')) as Row[]).filter((x) => x.account !== a.id) : [];
+    writeFileSync(OUT, JSON.stringify([...prev, ...rows], null, 1));
+  });
+}
+
 // VOD with a throttled body (drip): on localhost the 2 MB fixture otherwise finishes in ~10 ms and closes by itself, so
 // version switches, seeks and Back are measured while the progressive connection is still downloading.
 async function runVodDrip(page: Page, ctx: BrowserContext, a: Account): Promise<Row[]> {

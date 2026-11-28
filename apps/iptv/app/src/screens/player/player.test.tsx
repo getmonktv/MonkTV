@@ -126,6 +126,15 @@ describe('Player screen', () => {
     expect(last.catchup!.durationSec).toBeGreaterThan(0);
   });
 
+  it('while the next stream waits for the provider to drop the previous one, the HUD says so instead of Loading (N2)', async () => {
+    const { h } = await open();
+    await act(async () => { h.playback.setState({ status: 'loading', waiting: 'previous-stream' }); });
+    expect(screen.getByTestId('player-waiting').textContent).toBe(strings.en.freeingPrevious);
+    await act(async () => { h.playback.setState({ status: 'loading', waiting: undefined }); });
+    expect(screen.queryByTestId('player-waiting')).toBeNull();
+    expect(screen.getByTestId('player-hud').textContent).toContain(strings.en.loading);
+  });
+
   it('shows typed error messages', async () => {
     const { h } = await open();
     await act(async () => { h.playback.setState({ status: 'error', error: makeError('NETWORK_CORS') }); });
