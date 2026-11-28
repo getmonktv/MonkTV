@@ -1,0 +1,159 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { makeError } from '@tuo/player-core';
+import { RowFlag } from '../../contracts';
+import { FAKE_SOURCE_ID } from '../../testing/fake-data';
+import { notePlayed, resolveRow, useLiveSession } from '../live/session';
+import { harness, installLayout, press, renderWith, type Harness } from '../live/testkit';
+import { errorMessage, HUD_HIDE_MS, Screen } from './index';
+import { strings } from './strings';
+
+const flush = async (ms = 0) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
+
+beforeAll(() => installLayout());
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+/** Plays channel `i` the way Live does (row resolved, session list set) and opens the Player screen. */
+async function open(o: { archive?: boolean; params?: Record<string, string | number> } = {}) {
+  const h: Harness = harness();
+  const s = h.data.section(FAKE_SOURCE_ID, 'live')!;
+  const list: number[] = [];
+  for (let i = 0; i < 40; i++) if (!(s.flags[i]! & RowFlag.separator)) list.push(i);
+  // an archive channel that has EPG, or a plain one
+  const i = list.find((x) => (o.archive ? !!(s.flags[x]! & RowFlag.archive) : !(s.flags[x]! & RowFlag.archive)) && h.data.hasEpg(x))
+    ?? list.find((x) => (o.archive ? !!(s.flags[x]! & RowFlag.archive) : true))!;
+  const row = await resolveRow(h.data, FAKE_SOURCE_ID, i);
+  const prev = list.find((x) => x !== i)!;
+  notePlayed(FAKE_SOURCE_ID, prev, list);
+  notePlayed(FAKE_SOURCE_ID, i, list);
+  await h.playback.play({ ref: row.ref, row });
+  renderWith(h, <Screen nav={h.nav} params={{ idx: i, ...o.params }} />);
+  await flush(10);
+  return { h, s, i, row, list, prev };
+}
+
+describe('Player screen', () => {
+  it('switches the player layer to full screen and shows the HUD, which hides after 5 s', async () => {
+    const { h, row } = await open();
+    expect(h.playback.callsOf('layout').map((c) => c.args[0])).toContain('full');
+    expect(screen.getByTestId('player-hud').textContent).toContain(row.name);
+    expect(screen.getByTestId('player-hud').textContent).toContain(String(row.num));
+    expect(screen.getByTestId('player-clock').textContent).toMatch(/\d/);
+    await flush(HUD_HIDE_MS + 10);
+    expect(screen.queryByTestId('player-hud')).toBeNull();
+    press('F4'.replace('F4', 'x')); // an unmapped key does nothing
+    expect(screen.queryByTestId('player-hud')).toBeNull();
+    press('Enter');
+    await flush(10);
+    expect(screen.getByTestId('player-hud')).toBeTruthy();
+  });
+
+  it('shows now/next from data.epg.nowNext for the current channel', async () => {
+    const { h, i } = await open();
+    const asked = h.data.calls.filter((c) => c.method === 'epg.nowNext').map((c) => c.args[1]);
+    expect(asked).toContainEqual([i]);
+    if (h.data.hasEpg(i)) expect(screen.getByTestId('player-hud').textContent).toMatch(/\d{1,2}.\d\d(\s?[AP]M)?–\d{1,2}.\d\d/);
+  });
+
+  it('Up/Down and CH± zap', async () => {
+    const { h } = await open();
+    press('ArrowUp'); press('ArrowDown'); press('PageUp'); press('PageDown');
+    expect(h.playback.callsOf('zap').map((c) => c.args[0])).toEqual([1, -1, 1, -1]);
+  });
+
+  it('Left opens the channel list, Right the last channels, Guide the mini-guide; Back closes', async () => {
+    const { h, s, list, prev } = await open();
+    press('ArrowLeft');
+    await flush(10);
+    expect(screen.getByTestId('player-channels').textContent).toContain(s.name(list[0]!));
+    press('Escape');
+    await flush(10);
+    expect(screen.queryByTestId('player-channels')).toBeNull();
+    press('ArrowRight');
+    await flush(10);
+    const recent = screen.getByTestId('player-recent');
+    expect(recent.querySelectorAll('[data-testid^="player-opt-"]').length).toBe(useLiveSession.getState().recent.length);
+    // picking a recent channel plays it
+    fireEvent.click(screen.getByTestId('player-opt-1'));
+    await flush(10);
+    expect(h.playback.callsOf('play').map((c) => c.args[0].ref.rid)).toContain(1000 + prev);
+    press('g');
+    await flush(10);
+    expect(screen.getByTestId('player-guide')).toBeTruthy();
+    press('Escape');
+    await flush(10);
+    expect(screen.queryByTestId('player-guide')).toBeNull();
+    expect(h.navCalls).toHaveLength(0);
+  });
+
+  it('audio and subtitle pickers list PlaybackState tracks and call the optional selectors', async () => {
+    const { h } = await open();
+    const selectAudio = vi.fn(), selectText = vi.fn();
+    Object.assign(h.playback, { selectAudio, selectText });
+    await act(async () => {
+      h.playback.setState({
+        tracks: { video: [], audio: [{ id: 'a1', language: 'it', label: 'Italiano', supported: true }, { id: 'a2', language: 'en', label: 'English', supported: true }],
+          text: [{ id: 't1', language: 'it', origin: 'embedded', supported: true }] },
+        selection: { video: 'auto', audio: 'a1', text: null },
+      });
+    });
+    press('F3');
+    await flush(10);
+    expect(screen.getByTestId('player-audio').textContent).toContain('✓ Italiano');
+    fireEvent.click(screen.getByTestId('player-opt-1'));
+    expect(selectAudio).toHaveBeenCalledWith('a2');
+    press('F4');
+    await flush(10);
+    expect(screen.getByTestId('player-text').textContent).toContain(strings.en.off);
+    fireEvent.click(screen.getByTestId('player-opt-1'));
+    expect(selectText).toHaveBeenCalledWith('t1');
+  });
+
+  it("offers catch-up 'watch from start' only for archive channels", async () => {
+    const plain = await open();
+    expect(screen.queryByTestId('player-catchup')).toBeNull();
+    press('F1');
+    expect(plain.h.playback.callsOf('play')).toHaveLength(1);
+    cleanup();
+    const { h, i } = await open({ archive: true });
+    if (!h.data.hasEpg(i)) return; // no programme → nothing to start from
+    expect(screen.getByTestId('player-catchup')).toBeTruthy();
+    press('F1');
+    const last = h.playback.callsOf('play').pop()!.args[0];
+    expect(last.catchup).toBeDefined();
+    expect(last.catchup!.durationSec).toBeGreaterThan(0);
+  });
+
+  it('shows typed error messages', async () => {
+    const { h } = await open();
+    await act(async () => { h.playback.setState({ status: 'error', error: makeError('NETWORK_CORS') }); });
+    const box = screen.getByTestId('player-error');
+    expect(box.textContent).toContain(strings.en.errorTitle);
+    expect(box.textContent).toContain('NETWORK_CORS');
+    expect(errorMessage(makeError('NETWORK_CORS'), strings.en)).toBe(strings.en[`err_${makeError('NETWORK_CORS').category}` as keyof typeof strings.en]);
+  });
+
+  it('Back stops playback, marks returning for nav:back-focused and pops through nav', async () => {
+    const { h } = await open();
+    press('Escape');
+    expect(useLiveSession.getState().returning).toBe(true);
+    expect(h.playback.callsOf('stop')).toHaveLength(1);
+    expect(h.navCalls).toEqual([{ method: 'back' }]);
+  });
+
+  it('Back returns to the preview pane when Live previews first', async () => {
+    const { h } = await open({ params: { preview: 1 } });
+    press('Escape');
+    expect(h.playback.callsOf('stop')).toHaveLength(0);
+    expect(h.playback.callsOf('layout').pop()!.args[0]).toBe('preview');
+  });
+});
+
+describe('strings', () => {
+  it('exist in both locales for Player', () => {
+    expect(Object.keys(strings.it).sort()).toEqual(Object.keys(strings.en).sort());
+    for (const v of [...Object.values(strings.it), ...Object.values(strings.en)]) expect(v.length).toBeGreaterThan(0);
+  });
+});

@@ -1,7 +1,285 @@
-// Placeholder (w0-scaffold): replaced by the unit that owns screens/player.
-import { Text } from 'react-native';
-import type { ScreenProps } from '../../contracts';
+// Player screen (DESIGN §5.3 Player row, §5.11, §5.12, §5.14): full-screen HUD over the persistent player layer (owned by
+// the PlaybackController; this screen only switches its layout), auto-hide, zap keys, Left = channel list, Right = last
+// channels, Guide = mini-guide, audio/subtitle pickers from PlaybackState.tracks, catch-up "watch from start" for archive
+// channels, typed error messages. Back closes an overlay, else marks `returning` so the screen it returns to emits
+// nav:back-focused, and pops through nav.
+// Params: idx (section index of the channel, from Live), preview (1 = return to the preview pane instead of stopping),
+// serverSkewMs (server − device clock, ms, from the account check).
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { LegendList } from '@legendapp/list/react-native';
+import type { PlaybackController, PlaybackState, PlayerError, ScreenProps, SectionView, SourceId } from '../../contracts';
+import { useServices } from '../../services';
+import { setFocus, useFocusable } from '../../focus';
+import { fmtTime } from '../live/format';
+import { useScreenKeys, type KeyInfo } from '../live/keys';
+import { indexOfRow, notePlayed, resolveRow, useLiveSession } from '../live/session';
+import { setClockSkew, useNowSec } from '../live/ticker';
+import { C, styles as live } from '../live/styles';
+import { playerStrings, type PlayerStrings } from './strings';
 
-export function Screen(_p: ScreenProps) {
-  return <Text testID="screen-player">player</Text>;
+export const HUD_HIDE_MS = 5000;
+const OPTION_H = 48;
+
+type Overlay = 'none' | 'channels' | 'recent' | 'guide' | 'audio' | 'text';
+
+/** Optional track selection on the controller (not in the §5.18 contract yet; feature-detected). */
+interface TrackSelectable { selectAudio?(id: string): void; selectText?(id: string | null): void }
+
+interface Programme { start: number; stop: number; title: string }
+
+/** Typed error message: one text per player-core ErrorCategory, plus the stable code. */
+export function errorMessage(e: PlayerError, t: PlayerStrings): string {
+  const k = `err_${e.category}` as keyof PlayerStrings;
+  return t[k] ?? t.err_unknown;
 }
+
+function usePlayback(p: PlaybackController): PlaybackState {
+  return useSyncExternalStore(p.on.bind(p), p.state.bind(p), p.state.bind(p));
+}
+
+export function Screen({ params, nav }: ScreenProps) {
+  const { data, playback, keys, locale } = useServices();
+  const t = playerStrings(locale);
+  const st = usePlayback(playback);
+  const host = useRef<View>(null);
+  const source: SourceId | undefined = st.ref?.source ?? data.activeSource();
+  const section = source ? data.section(source, 'live') : undefined;
+
+  useEffect(() => {
+    playback.layout('full');
+    const skew = Number(params?.serverSkewMs);
+    if (Number.isFinite(skew)) setClockSkew(skew);
+  }, [playback, params]);
+
+  // current section index: from params on entry, then from rows this session resolved (zaps)
+  const paramIdx = typeof params?.idx === 'number' ? params.idx : params?.idx !== undefined ? Number(params.idx) : undefined;
+  const idx = st.row ? indexOfRow(st.row) : paramIdx;
+  // prefetch the zap neighbours of the session list (2 row calls), so the index of the next channel is known after a zap
+  useEffect(() => {
+    if (!source || idx === undefined) return;
+    const list = useLiveSession.getState().list;
+    const p = list.indexOf(idx);
+    if (p < 0) return;
+    for (const q of [p - 1, p + 1]) { const i = list[q]; if (i !== undefined) void resolveRow(data, source, i).catch(() => {}); }
+  }, [data, source, idx]);
+
+  // ── HUD auto-hide ──
+  const [hud, setHud] = useState(true);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const showHud = useCallback(() => {
+    setHud(true);
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setHud(false), HUD_HIDE_MS);
+  }, []);
+  useEffect(() => { showHud(); return () => { if (hideTimer.current) clearTimeout(hideTimer.current); }; }, [showHud]);
+  const rowKey = st.row ? `${st.row.ref.source}|${String(st.row.ref.rid)}` : '';
+  useEffect(() => { if (rowKey) showHud(); }, [rowKey, showHud]);
+
+  // ── now/next of the current channel ──
+  const [nn, setNn] = useState<{ idx: number; now?: Programme; next?: Programme } | undefined>(undefined);
+  const nowSec = useNowSec();
+  useEffect(() => {
+    if (!source || idx === undefined) return undefined;
+    let live = true;
+    data.epg.nowNext(source, [idx]).then((w) => {
+      if (!live) return;
+      const a = w.offsets[0] ?? 0, b = w.offsets[1] ?? 0;
+      const p = (j: number): Programme => ({ start: w.start[j]!, stop: w.stop[j]!, title: w.title[j] ?? '' });
+      setNn({ idx, ...(b > a ? { now: p(a) } : {}), ...(b - a > 1 ? { next: p(a + 1) } : {}) });
+    }, () => { if (live) setNn({ idx }); });
+    return () => { live = false; };
+  }, [data, source, idx, nowSec >= (nn?.now?.stop ?? Infinity)]); // refetch when the current programme ends
+
+  // ── overlays ──
+  const [overlay, setOverlay] = useState<Overlay>('none');
+  const open = useCallback((o: Overlay) => { setOverlay(o); showHud(); }, [showHud]);
+
+  const playIndex = useCallback(async (i: number) => {
+    if (!source) return;
+    const row = await resolveRow(data, source, i);
+    notePlayed(source, i);
+    setOverlay('none');
+    await playback.play({ ref: row.ref, row });
+  }, [data, source, playback]);
+
+  const now = nn && nn.idx === idx && nn.now && nn.now.stop > nowSec ? nn.now : undefined;
+  const archive = !!st.row?.archiveDays;
+  const watchFromStart = useCallback(() => {
+    if (!st.row || !now) return false;
+    void playback.play({ ref: st.row.ref, row: st.row, catchup: { start: now.start, durationSec: now.stop - now.start } });
+    return true;
+  }, [st.row, now, playback]);
+
+  const goBack = useCallback(() => {
+    useLiveSession.setState({ returning: true });
+    if (params?.preview === 1 || params?.preview === '1') playback.layout('preview');
+    else void playback.stop();
+    nav.back();
+  }, [params, playback, nav]);
+
+  const onKey = useCallback((k: KeyInfo): boolean => {
+    if (overlay !== 'none') {
+      if (k.action === 'back') { setOverlay('none'); return true; }
+      if (k.action === 'chUp') { playback.zap(1); return true; }
+      if (k.action === 'chDown') { playback.zap(-1); return true; }
+      showHud();
+      return false;                                     // norigin moves inside the overlay
+    }
+    switch (k.action) {
+      case 'up': case 'chUp': playback.zap(1); showHud(); return true;
+      case 'down': case 'chDown': playback.zap(-1); showHud(); return true;
+      case 'left': open('channels'); return true;
+      case 'right': open('recent'); return true;
+      case 'guide': open('guide'); return true;
+      case 'info': case 'ok': if (hud && k.action === 'info') { setHud(false); } else showHud(); return true;
+      case 'yellow': open('audio'); return true;
+      case 'blue': open('text'); return true;
+      case 'red': return archive ? watchFromStart() : false;
+      case 'back': goBack(); return true;
+      default:
+        if (k.action) showHud();
+        return false;
+    }
+  }, [overlay, playback, showHud, open, hud, archive, watchFromStart, goBack]);
+  useScreenKeys(host, keys, onKey);
+
+  const row = st.row;
+  const num = row?.num;
+  return (
+    <View ref={host} testID="screen-player" style={styles.root}>
+      {st.status === 'error' && st.error ? (
+        <View testID="player-error" style={styles.error}>
+          <Text style={live.dialogTitle}>{t.errorTitle}</Text>
+          <Text style={live.sub}>{errorMessage(st.error, t)}</Text>
+          <Text style={styles.code}>{st.error.code}</Text>
+        </View>
+      ) : null}
+      {hud || overlay !== 'none' ? (
+        <View testID="player-hud" style={styles.hud}>
+          <View style={styles.hudTop}>
+            <Text style={styles.hudName} numberOfLines={1}>{num ? `${num}  ` : ''}{row?.name ?? ''}</Text>
+            <Text testID="player-clock" style={styles.clock}>{fmtTime(nowSec)}</Text>
+          </View>
+          <Text style={live.sub} numberOfLines={1}>
+            {st.catchup ? `${fmtTime(st.catchup.start)} ` : st.live ? `${t.live}  ` : ''}
+            {now ? `${fmtTime(now.start)}–${fmtTime(now.stop)}  ${now.title}` : nn && nn.idx === idx ? t.noInfo : ''}
+          </Text>
+          {now ? <View style={live.bar}><View style={[live.barFill, { width: `${Math.round(Math.min(1, (nowSec - now.start) / Math.max(1, now.stop - now.start)) * 100)}%` }]} /></View> : null}
+          {nn?.next && nn.idx === idx ? <Text style={live.sub} numberOfLines={1}>{`${t.next}: ${fmtTime(nn.next.start)}  ${nn.next.title}`}</Text> : null}
+          {st.status === 'loading' || st.status === 'buffering' ? <Text style={live.sub}>{st.status === 'loading' ? t.loading : t.buffering}</Text> : null}
+          {archive && now && !st.catchup ? <Text testID="player-catchup" style={live.sub}>{`● ${t.watchFromStart}`}</Text> : null}
+          <Text style={live.sub}>{t.hint}</Text>
+        </View>
+      ) : null}
+      {overlay === 'channels' && section ? <ChannelOverlay s={section} title={t.channels} list={useLiveSession.getState().list} current={idx} onPick={playIndex} testID="player-channels" /> : null}
+      {overlay === 'recent' && section ? <ChannelOverlay s={section} title={t.recent} list={useLiveSession.getState().recent} current={idx} onPick={playIndex} testID="player-recent" /> : null}
+      {overlay === 'guide' && section && source ? <MiniGuide s={section} source={source} idx={idx} t={t} /> : null}
+      {overlay === 'audio' || overlay === 'text' ? <TrackPicker kind={overlay} st={st} playback={playback} t={t} onDone={() => setOverlay('none')} /> : null}
+    </View>
+  );
+}
+
+function ChannelOverlay({ s, title, list, current, onPick, testID }: {
+  s: SectionView; title: string; list: readonly number[]; current: number | undefined; onPick: (i: number) => void; testID: string;
+}) {
+  const data = useMemo(() => (list.length ? Array.from(list) : []), [list]);
+  const start = Math.max(0, current === undefined ? 0 : data.indexOf(current));
+  useEffect(() => { requestFocus(`player-opt-${start}`); }, [start]);
+  return (
+    <View testID={testID} style={styles.side}>
+      <Text style={live.dialogTitle}>{title}</Text>
+      <LegendList
+        data={data}
+        keyExtractor={(_, i) => String(i)}
+        getFixedItemSize={() => OPTION_H}
+        estimatedItemSize={OPTION_H}
+        initialScrollIndex={start}
+        recycleItems={false}
+        renderItem={({ item, index }) => <Option k={index} label={`${s.num?.[item] || ''} ${s.name(item)}`.trim()} active={item === current} onPick={() => onPick(item)} />}
+      />
+    </View>
+  );
+}
+
+function MiniGuide({ s, source, idx, t }: { s: SectionView; source: SourceId; idx: number | undefined; t: PlayerStrings }) {
+  const { data } = useServices();
+  const list = useLiveSession.getState().list;
+  const rows = useMemo(() => {
+    const p = idx === undefined ? -1 : list.indexOf(idx);
+    if (p < 0) return idx === undefined ? [] : [idx];
+    return list.slice(Math.max(0, p - 2), p + 3);
+  }, [list, idx]);
+  const [w, setW] = useState<Awaited<ReturnType<typeof data.epg.nowNext>> | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    if (rows.length) data.epg.nowNext(source, rows).then((x) => { if (alive) setW(x); }, () => {});
+    return () => { alive = false; };
+  }, [data, source, rows]);
+  return (
+    <View testID="player-guide" style={styles.bottom}>
+      <Text style={live.dialogTitle}>{t.miniGuide}</Text>
+      {rows.map((i, k) => {
+        const a = w?.offsets[k] ?? 0, b = w?.offsets[k + 1] ?? 0;
+        const line = !w ? '' : b > a ? `${fmtTime(w.start[a]!)} ${w.title[a] ?? ''}${b - a > 1 ? `  ·  ${fmtTime(w.start[a + 1]!)} ${w.title[a + 1] ?? ''}` : ''}` : t.noInfo;
+        return (
+          <View key={i} style={[styles.guideRow, i === idx && styles.guideCurrent]}>
+            <Text style={live.optionText} numberOfLines={1}>{s.name(i)}</Text>
+            <Text style={live.sub} numberOfLines={1}>{line}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function TrackPicker({ kind, st, playback, t, onDone }: { kind: 'audio' | 'text'; st: PlaybackState; playback: PlaybackController; t: PlayerStrings; onDone: () => void }) {
+  const sel = playback as PlaybackController & TrackSelectable;
+  const tracks = kind === 'audio' ? st.tracks.audio : st.tracks.text;
+  const current = kind === 'audio' ? st.selection.audio : st.selection.text;
+  const options: { id: string | null; label: string }[] = [
+    ...(kind === 'text' ? [{ id: null, label: t.off }] : []),
+    ...tracks.map((x, k) => ({ id: x.id, label: x.label || x.language || `${t.track} ${k + 1}` })),
+  ];
+  useEffect(() => { requestFocus('player-opt-0'); }, []);
+  const pick = (id: string | null) => {
+    if (kind === 'audio' && id !== null) sel.selectAudio?.(id);
+    if (kind === 'text') sel.selectText?.(id);
+    onDone();
+  };
+  return (
+    <View testID={`player-${kind}`} style={styles.side}>
+      <Text style={live.dialogTitle}>{kind === 'audio' ? t.audio : t.subtitles}</Text>
+      {options.length === 0 ? <Text style={live.sub}>{t.noTracks}</Text> : null}
+      {options.map((o, k) => <Option key={o.id ?? 'off'} k={k} label={o.label} active={o.id === current} onPick={() => pick(o.id)} />)}
+    </View>
+  );
+}
+
+function Option({ k, label, active, onPick }: { k: number; label: string; active: boolean; onPick: () => void }) {
+  const { ref, focused } = useFocusable({ focusKey: `player-opt-${k}`, onEnterPress: onPick });
+  return (
+    <Pressable ref={ref} testID={`player-opt-${k}`} onPress={onPick} style={[live.option, focused && live.rowFocused]}>
+      <Text style={[live.optionText, active && { color: C.accent }]} numberOfLines={1}>{active ? `✓ ${label}` : label}</Text>
+    </Pressable>
+  );
+}
+
+function requestFocus(key: string) {
+  setTimeout(() => { void setFocus(key); }, 0);
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: 'transparent' },
+  hud: { position: 'absolute', left: 48, right: 48, bottom: 40, padding: 20, backgroundColor: 'rgba(11,13,18,0.85)', borderRadius: 8 },
+  hudTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  hudName: { color: C.text, fontSize: 26, flex: 1 },
+  clock: { color: C.text, fontSize: 22, marginLeft: 16 },
+  error: { position: 'absolute', left: 0, right: 0, top: 120, alignItems: 'center', padding: 24 },
+  code: { color: C.dim, fontSize: 12, marginTop: 8 },
+  side: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 420, padding: 16, backgroundColor: 'rgba(18,21,28,0.95)' },
+  bottom: { position: 'absolute', left: 48, right: 48, bottom: 40, padding: 16, backgroundColor: 'rgba(18,21,28,0.95)', borderRadius: 8 },
+  guideRow: { paddingVertical: 6, paddingHorizontal: 8 },
+  guideCurrent: { backgroundColor: C.focus },
+});
+
