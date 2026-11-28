@@ -2,7 +2,7 @@
 // dependency/peer license from its INSTALLED package.json (never hardcoded).
 //   node scripts/notices.mjs                -> packages/*/{LICENSE,THIRD_PARTY_NOTICES}
 //   node scripts/notices.mjs --bundle <dir> -> <dir>/THIRD_PARTY_NOTICES for the packages found in its sourcemaps
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -113,14 +113,24 @@ if (args[0] === '--bundle') {
   writeFileSync(join(dist, 'THIRD_PARTY_NOTICES'), notices(entries, `Third-party code bundled in this build (from its sourcemaps): ${pkgs.length ? pkgs.join(', ') : 'none'}.`));
   console.log(`notices ${args[1]}: ${pkgs.join(', ') || '(none)'}`);
 } else {
-  for (const p of ['core', 'web', 'subs-ass', 'subs-srt']) {
+  // Every workspace package. Runtime dependencies are walked transitively (htmlparser2 brings the BSD-2-Clause
+  // entities/domhandler/domutils/domelementtype, DESIGN §1.3); optional peers are listed as declared.
+  const dirs = readdirSync(join(root, 'packages')).filter((d) => existsSync(join(root, 'packages', d, 'package.json'))).sort();
+  for (const p of dirs) {
     const dir = join(root, 'packages', p);
     const json = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
     writeFileSync(join(dir, 'LICENSE'), MIT);
     const entries = [];
-    for (const [field, kind] of [['dependencies', 'dependency'], ['peerDependencies', 'optional peer']]) {
-      for (const name of Object.keys(json[field] ?? {})) if (!name.startsWith('@tuo/')) entries.push({ name, kind, info: installed(name, dir) });
-    }
+    const seen = new Set();
+    const walk = (name, from, kind) => {
+      if (name.startsWith('@tuo/') || seen.has(name)) return;
+      seen.add(name);
+      const info = installed(name, from);
+      entries.push({ name, kind, info });
+      if (info) for (const dep of Object.keys(info.json.dependencies ?? {})) walk(dep, realpathSync(info.dir), `dependency of ${name}`);
+    };
+    for (const name of Object.keys(json.dependencies ?? {})) walk(name, dir, 'dependency');
+    for (const name of Object.keys(json.peerDependencies ?? {})) if (!name.startsWith('@tuo/')) entries.push({ name, kind: 'optional peer', info: installed(name, dir) });
     writeFileSync(join(dir, 'THIRD_PARTY_NOTICES'), notices(entries, `${json.name} is MIT licensed (see LICENSE). Third-party packages it depends on or loads as optional peers: ${entries.length ? entries.map((e) => e.name).join(', ') : 'none'}.`));
     console.log(`${json.name}: LICENSE + THIRD_PARTY_NOTICES (${entries.map((e) => `${e.name} ${e.info?.json.license}`).join(', ') || 'no third-party deps'})`);
   }

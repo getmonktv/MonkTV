@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cleanTitle, titlesAgree, type LiveRow, type MovieRow } from '@tuo/source-core';
 // The w1 generator (synthetic catalog, user scale: 9,086 live / 24,985 VOD streams / 7,463 series).
+// @ts-ignore -- plain ESM module without types
 import { generate } from '../../../fixtures/iptv/gen.mjs';
 import { createCatalogStore, KvTtlCache, isWatchedProgress, migrateUser, openBackendWithFallback, sectionFromExport, splitUrl, StoreError, USER_FORMAT } from '../src/index';
 import { createMemoryBackend } from '../src/memory';

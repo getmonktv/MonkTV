@@ -51,6 +51,9 @@ const RULES = [
   ['web', 'index.js', (s) => (pkgOf(s) === 'subsrt-ts' ? `player-web root references '${s}'` : null)],
   ['web', 'probe.js', (s) => (pkgOf(s) === 'subsrt-ts' ? `player-web probe references '${s}'` : null)],
   ['subs-srt', 'index.js', (s, dyn) => (pkgOf(s) === 'subsrt-ts' && !dyn ? `static import of '${s}' (must be a lazy import())` : null)],
+  // epg-xmltv: htmlparser2 is its root dependency (src/sax.ts); fflate only through ./gunzip, and only as a lazy import().
+  ['epg-xmltv', 'index.js', (s) => (pkgOf(s) === 'fflate' ? `root references '${s}'` : null)],
+  ['epg-xmltv', 'gunzip.js', (s, dyn) => (pkgOf(s) === 'fflate' && !dyn ? `static import of '${s}' (must be a lazy import())` : null)],
 ];
 for (const [dir, entry, rule] of RULES) {
   const base = resolve(pkgs, dir, 'dist');
