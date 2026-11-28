@@ -113,7 +113,7 @@ if (args[0] === '--bundle') {
   writeFileSync(join(dist, 'THIRD_PARTY_NOTICES'), notices(entries, `Third-party code bundled in this build (from its sourcemaps): ${pkgs.length ? pkgs.join(', ') : 'none'}.`));
   console.log(`notices ${args[1]}: ${pkgs.join(', ') || '(none)'}`);
 } else {
-  for (const p of ['core', 'web', 'subs-ass']) {
+  for (const p of ['core', 'web', 'subs-ass', 'subs-srt']) {
     const dir = join(root, 'packages', p);
     const json = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
     writeFileSync(join(dir, 'LICENSE'), MIT);
