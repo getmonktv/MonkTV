@@ -1,0 +1,7 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="du.one" group-title="Dup A",Dup One
+http://cdn.example.test/a/du1.ts
+#EXTINF:-1 tvg-id="du.one" group-title="Dup B",Dup One
+http://cdn.example.test/a/du1.ts
+#EXTINF:-1 tvg-id="du.one" group-title="Dup A",Dup One
+http://cdn.example.test/a/du1.ts

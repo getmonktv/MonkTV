@@ -1,0 +1,7 @@
+#EXTM3U
+#EXTINF:-1 tvg-id='sq.one' tvg-name='Single One' group-title='Apostrophes',Single One
+http://cdn.example.test/a/sq1.ts
+#EXTINF:-1 tvg-id="rq.one" tvg-name="The "Raw" Channel" group-title="Raw",The "Raw" Channel
+http://cdn.example.test/a/rq1.ts
+#EXTINF:-1 tvg-id="ap.one" tvg-name="L'Ora" group-title="Apostrophes",L'Ora d'Aria
+http://cdn.example.test/a/ap1.ts

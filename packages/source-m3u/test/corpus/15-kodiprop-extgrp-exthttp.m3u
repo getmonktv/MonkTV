@@ -1,0 +1,11 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="ko.one",Kodi One
+#EXTGRP:From EXTGRP
+#KODIPROP:inputstream.adaptive.manifest_type=mpd
+#KODIPROP:inputstream.adaptive.license_type=clearkey
+#KODIPROP:inputstream.adaptive.stream_headers=X-Token=abc&Origin=http%3A%2F%2Forigin.example.test
+http://cdn.example.test/dash/ko1.mpd
+#EXTINF:-1 tvg-id="ht.one" group-title="Attr Wins",Http One
+#EXTGRP:Ignored Because Attr
+#EXTHTTP:{"User-Agent":"Http/3.0","Cookie":"a=b"}
+http://cdn.example.test/a/ht1.ts

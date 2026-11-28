@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="pi.one" group-title="Pipe",Pipe One
+http://cdn.example.test/a/pi1.m3u8|User-Agent=Agent%2F1.0&Referer=http://ref.example.test/
+#EXTINF:-1 tvg-id="pi.two" group-title="Pipe",Pipe Two
+http://cdn.example.test/a/pi2.ts|

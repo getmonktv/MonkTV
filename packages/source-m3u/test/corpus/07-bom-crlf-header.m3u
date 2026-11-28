@@ -1,0 +1,3 @@
+﻿#EXTM3U url-tvg="http://cdn.example.test/epg/a.xml.gz,http://cdn.example.test/epg/b.xml" x-tvg-url="http://cdn.example.test/epg/a.xml.gz"
+#EXTINF:-1 tvg-id="bom.one" group-title="BOM",BOM One
+http://cdn.example.test/a/bom1.ts

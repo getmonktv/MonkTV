@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="mu.lost" group-title="Missing",Lost Entry
+#EXTINF:-1 tvg-id="mu.kept" group-title="Missing",Kept Entry
+http://cdn.example.test/a/mu1.ts
+#EXTINF:-1 tvg-id="mu.tail" group-title="Missing",Tail Without URL
