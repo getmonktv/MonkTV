@@ -14,18 +14,33 @@ export interface MetaMatch { id: MetaId; score: number; via: 'provider-id' | 'ex
 export interface ImageRef { host: 'tmdb' | 'metahub' | 'provider'; path: string }  // size chosen at render (§4.5)
 export interface MetaRecord { id: MetaId; lang: string; title?: string; overview?: string; year?: number; runtimeMin?: number;
   genres?: string[]; cast?: { name: string; role?: string; photo?: ImageRef }[]; director?: string[]; poster?: ImageRef;
-  backdrop?: ImageRef; logo?: ImageRef; ratings?: { imdb?: number; tmdb?: number }; trailerYt?: string; imdb?: string; tmdb?: number }
+  backdrop?: ImageRef; logo?: ImageRef; ratings?: { imdb?: number; tmdb?: number }; trailerYt?: string; imdb?: string; tmdb?: number;
+  /** Additive (w2-meta): episode titles/stills of a series (Cinemeta `videos`). */
+  episodes?: MetaEpisode[] }
 export interface MetaProvider {
   readonly id: string; readonly apiVersion: 1; readonly needsKey: boolean; readonly languages: 'any' | readonly string[];
   readonly provides: readonly MetaField[];
+  /** Additive (w2-meta): id spaces whose MetaIds this provider fetches directly (linkMeta step 1/2). */
+  readonly ids?: readonly MetaIdSpace[];
   lookup(q: MetaQuery, ctx: MetaContext): Promise<MetaMatch[]>;       // ids first, search last
   fetch(id: MetaId, want: readonly MetaField[], ctx: MetaContext): Promise<Partial<MetaRecord>>;
 }
-export interface MetaContext { http: HttpRouter; signal: AbortSignalLike; lang: string; deviceClass: DeviceClass; baseUrl?: string /* tests */ }
+export interface MetaContext { http: HttpRouter; signal: AbortSignalLike; lang: string; deviceClass: DeviceClass; baseUrl?: string /* tests */;
+  /** Additive (w2-meta): dispatcher lane of this call (default 'immediate'; 'background' uses the router's background lane). */
+  priority?: DispatchLane;
+  /** Additive (w2-meta): values of the entry's declared `secrets` (e.g. `{ apiKey }`), read from the secure store by the app. */
+  secrets?: Readonly<Record<string, string>> }
 export interface MergePolicy { order: readonly ('provider' | string /* provider id */)[]; preferProviderPlotWhenLang: string }
 export interface MetaView extends MetaRecord { sources: Partial<Record<MetaField, string>> /* which layer won each field */ }
-export interface MetaProviderEntry { id: string; descriptor: { label: string; needsKey: boolean; settings: readonly SettingField[]; secrets: readonly string[] };
+export interface MetaProviderEntry { id: string; descriptor: MetaProviderDescriptor;
                                      load(): Promise<MetaProvider> }   // lazy, so a disabled provider costs no bytes
+/** `MetaProviderEntry.descriptor`; the optional fields are additive (w2-meta) and drive Settings/About (§4.1). */
+export interface MetaProviderDescriptor { label: string; needsKey: boolean; settings: readonly SettingField[]; secrets: readonly string[];
+  /** Notice the About and detail screens must show when this provider's data is displayed (TMDB terms). */
+  attribution?: string;
+  /** Off until the user accepts `disclosure` (Cinemeta, U8). */
+  optIn?: boolean;
+  disclosure?: string }
 
 // ── §2.3 Subtitle providers (contract in @tuo/meta-core; first plugin later) ──
 
@@ -46,6 +61,15 @@ export interface SubtitleProviderEntry { id: string; descriptor: { label: string
 
 /** Provider detail as mergeMeta's first argument. */
 export type ProviderDetail = MovieDetail | SeriesDetail;
+
+/** Id spaces of MetaId (`tmdb:…`, `imdb:…`). */
+export type MetaIdSpace = 'tmdb' | 'imdb';
+
+/** One episode of a MetaRecord (season/episode numbers as the provider gives them). */
+export interface MetaEpisode { season: number; ep: number; title?: string; plot?: string; airDate?: string; still?: ImageRef }
+
+/** Request priority lanes of the metadata dispatcher (DESIGN §4.4, after ARVIO TmdbPriorityDispatcher). */
+export type DispatchLane = 'immediate' | 'deferred' | 'background';
 
 /** Image slots of the §4.5 table. */
 export type ImageSlot = 'poster' | 'poster-focused' | 'backdrop' | 'cast' | 'still' | 'logo';
