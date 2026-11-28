@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1,Senza Attributi
+http://localhost:4100/media/live.ts
+#EXTINF:0,Durata Zero
+http://localhost:4100/media/live.ts

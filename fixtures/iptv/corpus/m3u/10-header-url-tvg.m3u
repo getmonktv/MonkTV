@@ -1,0 +1,3 @@
+#EXTM3U url-tvg="http://localhost:4100/xmltv.php?username=u1&password=p@ss/1" x-tvg-url="http://localhost:4100/epg2.xml.gz" tvg-shift="1"
+#EXTINF:-1 tvg-id="h.one" group-title="Header",Header Uno
+http://localhost:4100/media/live.ts

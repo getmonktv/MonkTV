@@ -1,0 +1,11 @@
+#EXTM3U
+
+
+# a plain comment
+#EXTINF:-1 tvg-id="b.one" group-title="Vuote",Righe Vuote
+
+   
+http://localhost:4100/media/live.ts
+
+#EXTINF:-1 tvg-id="b.two" group-title="Vuote",Seconda
+http://localhost:4100/media/live.ts

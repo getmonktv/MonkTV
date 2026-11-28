@@ -1,0 +1,8 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE tv SYSTEM "xmltv.dtd">
+<tv generator-info-name="x">
+  <channel id="ml.it"><display-name lang="it">Lingue</display-name><display-name lang="en">Languages</display-name><icon src="http://localhost:4100/logos/a/ml.png"/></channel>
+  <programme start="20261128120000 +0100" stop="20261128130000 +0100" channel="ml.it"><title lang="it">Titolo</title><title lang="en">Title</title><desc lang="it">Descrizione</desc><category lang="it">Film</category><episode-num system="xmltv_ns">0.1.</episode-num></programme>
+  <programme start="20261128130000 +0100" stop="20261128140000 +0100" channel="ML.IT "><title>Id con spazio e maiuscole</title></programme>
+  <programme start="20261128140000 +0100" stop="20261128150000 +0100" channel="unknown.xx"><title>Canale non dichiarato</title></programme>
+</tv>

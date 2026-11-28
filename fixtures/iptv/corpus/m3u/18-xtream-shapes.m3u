@@ -1,0 +1,16 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="AuroraUno.it" group-title="X",Short Form
+http://localhost:4100/u1/p%40ss%2F1/10003
+#EXTINF:-1 group-title="X",Live Form
+http://localhost:4100/live/u1/p%40ss%2F1/10003.ts
+#EXTINF:-1 group-title="Film",Movie Form (2020)
+http://localhost:4100/movie/u1/p%40ss%2F1/1000001.mp4
+#EXTINF:-1 group-title="Serie",Una Serie S01 E01
+http://localhost:4100/series/u1/p%40ss%2F1/5000001.mkv
+#EXTINF:-1 group-title="X",Duplicate Short
+http://localhost:4100/u1/p%40ss%2F1/10003
+#EXTINF:-1 group-title="X",Missing URL
+#EXTINF:-1 group-title="X",After Missing
+http://localhost:4100/media/live.ts
+#EXTINF:-1 group-title="X",Relative URL
+media/live.ts

@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="p.one" group-title="Pipe",Pipe Headers
+http://localhost:4100/media/live.ts|User-Agent=TuoFixture%2F1.0&Referer=http://referrer.example.invalid/
+#EXTINF:-1 tvg-id="p.two" group-title="Pipe",Pipe Single
+http://localhost:4100/media/live.ts|user-agent=Lower/2.0

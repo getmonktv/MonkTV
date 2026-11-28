@@ -1,0 +1,9 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="cu.xc" catchup="xc" catchup-days="3" group-title="Catchup",Catchup XC
+http://localhost:4100/u1/p%40ss%2F1/10003
+#EXTINF:-1 tvg-id="cu.def" catchup="default" catchup-days="5" catchup-source="http://localhost:4100/media/catchup.ts?utc={utc}&lutc={lutc}" group-title="Catchup",Catchup Default
+http://localhost:4100/media/live.ts
+#EXTINF:-1 tvg-id="cu.app" catchup="append" catchup-days="1" catchup-source="?start={utc}&end={utcend}" group-title="Catchup",Catchup Append
+http://localhost:4100/media/hls/index.m3u8
+#EXTINF:-1 tvg-id="cu.shift" catchup="shift" tvg-rec="2" timeshift="2" group-title="Catchup",Catchup Shift
+http://localhost:4100/media/hls/index.m3u8

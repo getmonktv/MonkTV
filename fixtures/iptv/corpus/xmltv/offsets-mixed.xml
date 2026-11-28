@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv>
+  <channel id="off.it"><display-name>Offset</display-name></channel>
+  <programme start="20261128110000 +0000" stop="20261128120000 +0000" channel="off.it"><title>UTC</title></programme>
+  <programme start="20261128130000" stop="20261128140000" channel="off.it"><title>Senza offset</title></programme>
+  <programme start="202611281400 +0100" stop="202611281500 +0100" channel="off.it"><title>Minuti soltanto</title></programme>
+  <programme start="20261128150000 -0500" stop="20261128160000 -0500" channel="off.it"><title>Negativo</title></programme>
+  <programme start="20261128170000 +0100" channel="off.it"><title>Senza stop</title></programme>
+</tv>

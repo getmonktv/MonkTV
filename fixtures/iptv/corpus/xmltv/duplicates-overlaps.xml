@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv>
+  <channel id="dup.it"><display-name>Duplicati</display-name></channel>
+  <programme start="20261128120000 +0100" stop="20261128130000 +0100" channel="dup.it"><title>Notiziario</title></programme>
+  <programme start="20261128120000 +0100" stop="20261128130000 +0100" channel="dup.it"><title>Notiziario</title></programme>
+  <programme start="20261128120200 +0100" stop="20261128130200 +0100" channel="dup.it"><title>Notiziario</title></programme>
+  <programme start="20261128123000 +0100" stop="20261128133000 +0100" channel="dup.it"><title>Telefilm</title></programme>
+  <programme start="20261128130000 +0100" stop="20261128140000 +0100" channel="dup.it"><title>EPG non disponibile</title></programme>
+  <programme start="20261128140000 +0100" stop="20261128150000 +0100" channel="dup.it"><title>Quiz della Sera</title></programme>
+</tv>

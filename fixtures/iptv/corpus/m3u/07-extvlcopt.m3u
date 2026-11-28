@@ -1,0 +1,8 @@
+#EXTM3U
+#EXTVLCOPT:http-user-agent=Before/1.0
+#EXTINF:-1 tvg-id="v.one" group-title="VLC",Opzioni Prima
+http://localhost:4100/media/live.ts
+#EXTINF:-1 tvg-id="v.two" group-title="VLC",Opzioni Dopo
+#EXTVLCOPT:http-user-agent=TuoFixture/1.0
+#EXTVLCOPT:http-referrer=http://referrer.example.invalid/
+http://localhost:4100/media/live.ts

@@ -1,0 +1,7 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="g.one",Gruppo Da Extgrp
+#EXTGRP:Gruppo Esterno
+http://localhost:4100/media/live.ts
+#EXTINF:-1 tvg-id="g.two" group-title="Attributo",Gruppo Da Attributo
+#EXTGRP:Ignorato
+http://localhost:4100/media/live.ts

@@ -1,0 +1,5 @@
+﻿#EXTM3U
+#EXTINF:-1 tvg-id="bom.one" group-title="Uno",Bom One
+http://localhost:4100/media/live.ts
+#EXTINF:-1 tvg-id="bom.two" group-title="Due",Bom Two
+http://localhost:4100/media/movie.mp4

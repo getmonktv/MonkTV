@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="k.one" group-title="Kodi",Kodi Prop
+#KODIPROP:inputstream.adaptive.manifest_type=hls
+#KODIPROP:inputstream.adaptive.license_type=clearkey
+http://localhost:4100/media/hls/index.m3u8

@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="c.one" group-title="UK | News, Sport",Comma Attr One
+http://localhost:4100/media/live.ts
+#EXTINF:-1 tvg-name="A, B" group-title="Misc, Varie",Comma Attr Two
+http://localhost:4100/media/live.ts
