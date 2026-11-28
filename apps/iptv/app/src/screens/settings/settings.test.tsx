@@ -1,0 +1,253 @@
+// @vitest-environment jsdom
+// Settings through react-native-web with FakeDataClient and the real descriptors/meta entries: sources (remove with
+// confirm + wipe, refresh, account state, per-source settings with the UA field disabled on web), metadata keys masked
+// after save, parental PIN lockout with fake timers, groups, EPG offsets, diagnostics redaction and export.
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { init } from '../../focus';
+import { FAKE_SOURCE_ID } from '../../testing/fake-data';
+import { Screen } from './index';
+import { PREF, rememberSecrets } from './prefs';
+import { PIN_LOCKOUT_MS } from './pin';
+import { ANDROID, SECRET_PASS, SECRET_USER, harness, nav, renderWith } from './testkit';
+import type { Harness } from './testkit';
+
+beforeAll(() => { init(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
+const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+const click = async (id: string) => { fireEvent.click(screen.getByTestId(id)); await flush(); };
+const type = (id: string, value: string) => fireEvent.change(screen.getByTestId(id), { target: { value } });
+const open = (h: Harness, section?: string) => renderWith(h, <Screen nav={nav(h)} {...(section ? { params: { section } } : {})} />);
+
+describe('sources', () => {
+  it('lists sources with mode and account status from the add result', async () => {
+    const h = harness();
+    await h.backend.set(PREF.sourceAccount(FAKE_SOURCE_ID), { status: 'active', expiresAt: Date.UTC(2027, 0, 15) / 1000, maxConnections: 3, activeConnections: 1 });
+    open(h);
+    const row = screen.getByTestId(`source-${FAKE_SOURCE_ID}`);
+    expect(row.textContent).toContain('Fake provider · Active');
+    expect(row.textContent).toContain('Full mode');
+    expect(row.textContent).toContain('Account: active');
+    expect(row.textContent).toContain('Expires: January 15, 2027');
+    expect(row.textContent).toContain('Connections: 1 of 3');
+  });
+
+  it('remove asks for confirmation, then removes and wipes the source keys', async () => {
+    const h = harness();
+    await h.backend.set(PREF.sourceSettings(FAKE_SOURCE_ID), { epgUrl: 'https://epg.example.invalid/x.xml' });
+    await h.backend.set(PREF.sourceAccount(FAKE_SOURCE_ID), { status: 'active' });
+    open(h);
+    await click(`source-${FAKE_SOURCE_ID}-remove`);
+    expect(screen.getByTestId(`source-${FAKE_SOURCE_ID}-confirm`).textContent).toContain('Remove "Fake provider"?');
+    expect(h.data.calls.some((c) => c.method === 'removeSource')).toBe(false);
+    await click(`source-${FAKE_SOURCE_ID}-confirm-no`);
+    expect(h.data.sources()).toHaveLength(1);
+    await click(`source-${FAKE_SOURCE_ID}-remove`);
+    await click(`source-${FAKE_SOURCE_ID}-confirm-yes`);
+    expect(h.data.calls.filter((c) => c.method === 'removeSource')).toEqual([{ method: 'removeSource', args: [FAKE_SOURCE_ID] }]);
+    expect(h.backend.get(PREF.sourceSettings(FAKE_SOURCE_ID))).toBeUndefined();
+    expect(h.backend.get(PREF.sourceAccount(FAKE_SOURCE_ID))).toBeUndefined();
+    expect(screen.queryByTestId(`source-${FAKE_SOURCE_ID}`)).toBeNull();
+    expect(screen.getByText('No sources yet.')).toBeTruthy();
+  });
+
+  it('refresh calls sync.refresh; degraded mode shows the banner; catalog too large', async () => {
+    const h = harness();
+    const rec = h.data.sources()[0]!;
+    (rec as { mode: string }).mode = 'degraded';
+    vi.spyOn(h.data, 'sources').mockReturnValue([rec]);
+    open(h);
+    expect(screen.getByTestId(`source-${FAKE_SOURCE_ID}-mode`).textContent).toMatch(/^Limited mode/);
+    await click(`source-${FAKE_SOURCE_ID}-refresh`);
+    expect(h.data.calls.some((c) => c.method === 'sync.refresh' && c.args[0] === FAKE_SOURCE_ID)).toBe(true);
+    act(() => { h.data.emitSync({ phase: 'idle', source: FAKE_SOURCE_ID, partial: { live: { cap: 60000, seen: 90000 } } }); });
+    expect(screen.getByTestId(`source-${FAKE_SOURCE_ID}`).textContent).toContain('Live: Catalog too large for this device (60000 of 90000 shown).');
+  });
+
+  it('per-source settings from the descriptor: UA disabled on a web target with the explanation', async () => {
+    const h = harness();
+    open(h);
+    await click(`source-${FAKE_SOURCE_ID}-settings`);
+    const ua = screen.getByTestId(`setting-${FAKE_SOURCE_ID}-userAgent`) as HTMLInputElement;
+    expect(ua.readOnly).toBe(true);
+    expect(screen.getByTestId(`setting-${FAKE_SOURCE_ID}-userAgent-note`).textContent).toContain('NETWORK_HEADERS_UNSUPPORTED');
+    await click(`setting-${FAKE_SOURCE_ID}-formatPreference`);
+    expect(screen.getByTestId(`setting-${FAKE_SOURCE_ID}-formatPreference`).textContent).toBe('Live format: m3u8');
+    type(`setting-${FAKE_SOURCE_ID}-epgUrl`, 'https://epg.example.invalid/guide.xml.gz');
+    await click(`setting-${FAKE_SOURCE_ID}-save`);
+    expect(h.backend.get(PREF.sourceSettings(FAKE_SOURCE_ID))).toEqual({ formatPreference: 'm3u8', epgUrl: 'https://epg.example.invalid/guide.xml.gz' });
+  });
+
+  it('UA field is editable on a native target', async () => {
+    const h = harness({ target: ANDROID });
+    open(h);
+    await click(`source-${FAKE_SOURCE_ID}-settings`);
+    expect((screen.getByTestId(`setting-${FAKE_SOURCE_ID}-userAgent`) as HTMLInputElement).readOnly).toBe(false);
+  });
+
+  it('adds a source from Settings', async () => {
+    const h = harness();
+    open(h);
+    await click('sources-add');
+    type('field-paste', `https://panel.example.invalid/get.php?username=${SECRET_USER}&password=${SECRET_PASS}`);
+    expect(screen.getByTestId('detect-preview').textContent).toBe('Recognized: Xtream (from get.php)');
+    await click('action-submit');
+    await click('action-done');
+    expect(h.data.sources()).toHaveLength(2);
+    expect(screen.getAllByText(/Added \(fake\)/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('metadata', () => {
+  it('Cinemeta needs acceptance of the disclosure; the TMDB key is masked after save; About shows the attribution', async () => {
+    const h = harness();
+    open(h, 'meta');
+    expect(screen.getByTestId('meta-cinemeta-disclosure').textContent).toContain('IMDb ids');
+    expect(screen.queryByTestId('meta-cinemeta-enabled')).toBeNull();
+    await click('meta-cinemeta-accept');
+    expect(h.backend.get(PREF.metaEnabled('cinemeta'))).toBe(true);
+    expect(screen.getByTestId('meta-cinemeta-enabled').textContent).toBe('Use Cinemeta: On');
+    // TMDB: toggle disabled until a key is saved; the key is never echoed back
+    expect(screen.getByTestId('meta-tmdb-enabled').getAttribute('aria-disabled')).toBe('true');
+    type('meta-tmdb-apiKey-input', 'tmdbKeySynthetic456');
+    await click('meta-tmdb-apiKey-save');
+    expect(document.body.textContent).not.toContain('tmdbKeySynthetic456');
+    expect(Array.from(document.querySelectorAll('input')).every((i) => i.value !== 'tmdbKeySynthetic456')).toBe(true);
+    expect(screen.getByTestId('meta-tmdb-apiKey-masked').textContent).toBe('API key: •••••••• Saved (hidden)');
+    await click('meta-tmdb-enabled');
+    expect(h.backend.get(PREF.metaEnabled('tmdb'))).toBe(true);
+    await click('meta-tmdb-apiKey-clear');
+    expect(h.backend.secrets.has(PREF.metaSecret('tmdb', 'apiKey'))).toBe(false);
+    expect(h.backend.get(PREF.metaEnabled('tmdb'))).toBe(false);
+    await click('settings-tab-about');
+    expect(screen.getByTestId('about-tmdb-attribution').textContent).toBe('This product uses the TMDB API but is not endorsed or certified by TMDB.');
+  });
+});
+
+describe('parental PIN', () => {
+  it('set, then 5 wrong tries lock for 5 minutes (fake timers)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.UTC(2026, 10, 28, 20, 0));
+    const h = harness();
+    open(h, 'parental');
+    type('pin-new', '12');
+    await click('pin-save');
+    expect(screen.getByTestId('pin-msg').textContent).toBe('The PIN must be 4 digits.');
+    type('pin-new', '4321');
+    await click('pin-save');
+    expect(h.data.user.pin.isSet()).toBe(true);
+    // leave and come back: locked again
+    cleanup();
+    open(h, 'parental');
+    for (let i = 1; i <= 4; i++) {
+      type('pin-current', '0000');
+      await click('pin-unlock');
+      expect(screen.getByTestId('pin-msg').textContent).toBe(`Wrong PIN. ${5 - i} tries left.`);
+    }
+    type('pin-current', '0000');
+    await click('pin-unlock');
+    expect(screen.getByTestId('pin-msg').textContent).toMatch(/^Too many wrong tries\. Try again after /);
+    type('pin-current', '4321');
+    await click('pin-unlock');
+    expect(screen.getByTestId('pin-msg').textContent).toMatch(/^Too many wrong tries/);
+    expect(screen.queryByTestId('pin-new')).toBeNull();
+    vi.setSystemTime(Date.now() + PIN_LOCKOUT_MS);
+    type('pin-current', '4321');
+    await click('pin-unlock');
+    expect(screen.getByTestId('pin-new')).toBeTruthy();
+    // the PIN never appears in the UI
+    expect(document.body.textContent).not.toContain('4321');
+  });
+});
+
+describe('groups', () => {
+  it('hide, rename, reorder and lock (lock needs a PIN)', async () => {
+    const h = harness();
+    open(h, 'groups');
+    const first = h.data.section(FAKE_SOURCE_ID, 'live')!.categories[0]!;
+    const second = h.data.section(FAKE_SOURCE_ID, 'live')!.categories[1]!;
+    expect(screen.getByTestId(`group-${first.rid}-lock`).getAttribute('aria-disabled')).toBe('true');
+    await click(`group-${first.rid}-hide`);
+    expect(h.data.user.groups(FAKE_SOURCE_ID).hidden).toEqual([first.rid]);
+    await click(`group-${first.rid}-rename`);
+    type(`group-${first.rid}-name`, 'Main channels');
+    await click(`group-${first.rid}-name-save`);
+    expect(h.data.user.groups(FAKE_SOURCE_ID).renamed).toEqual({ [first.rid]: 'Main channels' });
+    expect(screen.getByTestId(`group-${first.rid}`).textContent).toContain('Main channels (hidden)');
+    await click(`group-${first.rid}-down`);
+    expect(h.data.user.groups(FAKE_SOURCE_ID).order!.slice(0, 2)).toEqual([second.rid, first.rid]);
+    await h.data.user.pin.set('1111');
+    cleanup();
+    open(h, 'groups');
+    await click(`group-${second.rid}-lock`);
+    expect(h.data.user.groups(FAKE_SOURCE_ID).locked).toEqual([second.rid]);
+    // unlocking a locked group needs the parental unlock
+    expect(screen.getByTestId(`group-${second.rid}-lock`).getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+describe('EPG and player', () => {
+  it('guide URLs, per-source and per-channel offsets; player preferences', async () => {
+    const h = harness();
+    open(h, 'epg');
+    type('epg-url-new', 'https://epg.example.invalid/guide.xml');
+    await click('epg-url-add');
+    expect(h.backend.get(PREF.epgUrls)).toEqual(['https://epg.example.invalid/guide.xml']);
+    await click('epg-offset-source-plus');
+    await click('epg-offset-source-plus');
+    expect(h.backend.get(PREF.epgOffsetSource(FAKE_SOURCE_ID))).toBe(60);
+    type('epg-channel-number', '5');
+    await click('epg-channel-find');
+    await click('epg-offset-channel-minus');
+    const idx = h.data.section(FAKE_SOURCE_ID, 'live')!.num!.indexOf(5);
+    const rid = String((await h.data.row(FAKE_SOURCE_ID, 'live', idx)).ref.rid);
+    expect(h.backend.get(PREF.epgOffsetChannels(FAKE_SOURCE_ID))).toEqual({ [rid]: -30 });
+    type('epg-channel-number', '99999');
+    await click('epg-channel-find');
+    expect(screen.getByTestId('epg-channel-msg').textContent).toBe('No channel with this number');
+    await click('settings-tab-player');
+    await click('player-previews');
+    await click('player-audio');
+    expect(h.backend.get(PREF.previews)).toBe(true);
+    expect(h.backend.get(PREF.audioLang)).toBe('it');
+  });
+});
+
+describe('diagnostics', () => {
+  it('shows the redacted log with session secrets masked and exports it as a file on web', async () => {
+    rememberSecrets([SECRET_PASS, SECRET_USER]);
+    const log = [
+      '12:00:01 probe ok host=HOST',
+      `12:00:02 GET https://panel.example.invalid/player_api.php?username=${SECRET_USER}&password=${SECRET_PASS}`,
+      `12:00:03 live url /live/${SECRET_USER}/${SECRET_PASS}/1001.ts`,
+    ];
+    const h = harness({ log });
+    const created: Blob[] = [];
+    const createObjectURL = vi.fn((b: Blob) => { created.push(b); return 'blob:diag'; });
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    const clicks = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    open(h, 'diagnostics');
+    const shown = screen.getByTestId('diag-log').textContent || '';
+    expect(shown).toContain('probe ok host=HOST');
+    expect(shown).not.toContain(SECRET_PASS);
+    expect(shown).not.toContain(SECRET_USER);
+    await click('diag-export');
+    expect(clicks).toHaveBeenCalledTimes(1);
+    const text = await created[0]!.text();
+    expect(text.split('\n')).toHaveLength(3);
+    expect(text).not.toContain(SECRET_PASS);
+    expect(text).not.toContain(SECRET_USER);
+    expect(screen.getByTestId('diag-export').textContent).toBe('Log exported');
+  });
+});
+
+describe('locales', () => {
+  it('renders in Italian', async () => {
+    const h = harness({ locale: 'it' });
+    open(h);
+    expect(screen.getByText('Impostazioni')).toBeTruthy();
+    expect(screen.getByTestId('settings-tab-parental').textContent).toBe('Controllo genitori');
+    expect(screen.getByTestId(`source-${FAKE_SOURCE_ID}-remove`).textContent).toBe('Rimuovi');
+  });
+});
