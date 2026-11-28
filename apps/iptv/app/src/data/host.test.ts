@@ -239,4 +239,15 @@ describe('data host + in-thread DataClient against the mock', () => {
     expect(res.status).toBe('unavailable');
     expect(h.urls).toEqual([]);
   });
+
+  it('sync.status() keeps its identity between changes (useSyncExternalStore snapshot)', async () => {
+    const h = harness({ fault: () => undefined });
+    await h.data.ready;
+    expect(h.data.sync.status()).toBe(h.data.sync.status());
+    await h.data.addSource({ text: getPhp() });
+    await settled(h.data);
+    const a = h.data.sync.status();
+    expect(a.source).toBe(h.data.activeSource());
+    expect(h.data.sync.status()).toBe(a);
+  });
 });

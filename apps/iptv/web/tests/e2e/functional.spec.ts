@@ -193,11 +193,9 @@ test('sync reaches idle with all kinds', async ({ page }) => {
   for (const c of counts) expect(c).toBeGreaterThan(0);
 });
 
-// Known app bug found by this unit (owner: w3-vod / shell): after a warm start (reload with a snapshot in IDB), opening
-// Movies throws React error #185 (maximum update depth exceeded) and the screen never mounts. Marked as an expected
-// failure so the suite stays green while it is open; Playwright reports it as "unexpectedly passed" once it is fixed.
-test('known bug: warm start → Movies grid mounts', async ({ page }) => {
-  test.fail(true, 'React #185 on Movies after a warm start (handed to the merger)');
+// Regression: after a warm start (reload with a snapshot in IDB) `sync.status()` returned a fresh object per call, so the
+// Movies screen's useSyncExternalStore looped (React error #185) and the grid never mounted.
+test('warm start → Movies grid mounts', async ({ page }) => {
   const errors = (page as unknown as { __errors: string[] }).__errors;
   try {
     await onboardSource(page, webUrl(), getPhp(env.mock()));

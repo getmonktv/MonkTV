@@ -40,6 +40,8 @@ export type StoreWriter = CatalogSinks & {
   commit(): Promise<SyncReport[]>; abort(): void;
   /** Declares the sync's templates before commit; their pairs mark prefixes as secret. */
   templates(t: readonly UrlTemplate[]): void;
+  /** Declares an admission cap the source applied itself (`SyncReport.capped`), so the manifest records it (§2.8). */
+  capped(kind: MediaKind, c: { cap: number; seen: number }): void;
 };
 
 export interface CatalogStoreExt<MetaRec extends object> extends CatalogStore<MetaRec> {
@@ -196,13 +198,15 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
       checkpoint: () => Promise.resolve(),
     });
     const capTotal = new Set<MediaKind>();
+    const declared = new Map<MediaKind, { cap: number; seen: number }>();
     const sinks: StoreWriter = {
       templates: (t) => { for (const x of t) if (x.pair) pairs.push(x.pair); },
+      capped: (k, c) => { if (b[k]) declared.set(k, { cap: c.cap, seen: c.seen }); },
       abort: () => { done = true; },
       commit: async () => {
         if (done) throw new Error('writer already committed or aborted');
         done = true;
-        return commitWriter(source, kinds, b, pfx, pairs, capTotal, maxTotal);
+        return commitWriter(source, kinds, b, pfx, pairs, capTotal, maxTotal, declared);
       },
     };
     if (b.live) sinks.live = sinkOf('live');
@@ -215,7 +219,8 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
   }
 
   async function commitWriter(source: SourceId, kinds: readonly MediaKind[], b: Partial<Record<MediaKind, SectionBuilder>>,
-    pfx: PrefixTable, pairs: readonly { u: string; p: string }[], capTotal: Set<MediaKind>, maxTotal: number): Promise<SyncReport[]> {
+    pfx: PrefixTable, pairs: readonly { u: string; p: string }[], capTotal: Set<MediaKind>, maxTotal: number,
+    declared: ReadonlyMap<MediaKind, { cap: number; seen: number }>): Promise<SyncReport[]> {
     const t0 = Date.now();
     const prev = loaded.get(source);
     const packs = kinds.map((k) => ({ k, sb: b[k]!, p: b[k]!.finish() }));
@@ -232,8 +237,8 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
         const old = await prev.sections[k]!.ensureLazy().then(() => prev.sections[k]!.cols.get('hash') as Uint32Array | undefined, () => undefined);
         if (old) changed = countNew(p.rowHashes, old);
       }
-      const r: SyncReport = { kind: k, rows: p.count, changed, ms: 0, partial: !!p.partial || capTotal.has(k) };
-      const cap = p.partial ?? (capTotal.has(k) ? { cap: maxTotal, seen: sb.seen } : undefined);
+      const r: SyncReport = { kind: k, rows: p.count, changed, ms: 0, partial: !!p.partial || declared.has(k) || capTotal.has(k) };
+      const cap = p.partial ?? declared.get(k) ?? (capTotal.has(k) ? { cap: maxTotal, seen: sb.seen } : undefined);
       if (cap) { r.capped = cap; p.partial = cap; }
       reports.push(r);
     }

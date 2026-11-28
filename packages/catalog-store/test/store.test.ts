@@ -107,6 +107,19 @@ describe('pack / unpack at user scale', () => {
     expect(store.snapshot('src_c')!.manifest.sections.live!.partial).toEqual({ cap: 60_000, seen: 61_000 });
   });
 
+  it('a cap the source applied itself (SyncReport.capped) → manifest.partial', async () => {
+    const b = createMemoryBackend();
+    const store = createCatalogStore(b, { ...opts, deviceClass: 'tv-low' });
+    await store.open();
+    const w = store.writer('src_d', ['movie']);
+    w.movie!.categories([{ rid: '1', name: 'All', order: 0 }]);
+    await w.movie!.rows(Array.from({ length: 10 }, (_, i) => ({ rid: i, name: `M${i}`, cats: [0] })));
+    w.capped('movie', { cap: 10, seen: 25 });
+    const [r] = await w.commit();
+    expect(r).toMatchObject({ rows: 10, partial: true, capped: { cap: 10, seen: 25 } });
+    expect(store.snapshot('src_d')!.manifest.sections.movie!.partial).toEqual({ cap: 10, seen: 25 });
+  });
+
   it('unchanged refresh at user scale skips the commit', async () => {
     const { b, store } = await userStore();
     const before = b.stats.putGeneration;

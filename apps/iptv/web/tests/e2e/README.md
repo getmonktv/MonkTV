@@ -43,10 +43,9 @@ Keys follow DESIGN §5.14 (web column): arrows, Enter, Escape = Back, PageUp/Pag
   (ingest, EPG) are optimistic proxies.
 - **Big JSON** is measured in Node (the test runner) over the mock's user-scale `get_vod_streams` body: `JSON.parse` vs
   `@tuo/source-core/json-stream` in 64 KiB chunks; the in-worker number needs worker marks the app does not post yet.
-- **Grid before the warm start**: the perf run measures the Movies grid on the cold-start session, because Movies after a
-  reload hits React error #185 (app bug, expected-failure spec `known bug: warm start → Movies grid mounts`).
-- **Huge run is report-only for the caps message**: OOM is asserted; the banner is recorded in `perf.json.huge`
-  (`capsMessageShown`), because `SyncStatus.partial` stays empty although the tv-low caps apply (app bug, DECISIONI).
+- **Grid before the warm start**: the perf run measures the Movies grid on the cold-start session. Movies after a reload
+  used to hit React error #185 (fixed at integration; regression spec `warm start → Movies grid mounts`).
+- **Huge run**: no OOM and the "catalog too large" banner are both asserted; details go to `perf.json.huge`.
 
 ## Not yet
 

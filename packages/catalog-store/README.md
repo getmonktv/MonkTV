@@ -15,7 +15,7 @@ Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EP
 
 ## How it works
 
-- **Writer** (`store.writer(source, kinds, { pairs })` → `CatalogSinks & { commit, abort, templates }`): batches are packed
+- **Writer** (`store.writer(source, kinds, { pairs })` → `CatalogSinks & { commit, abort, templates, capped }`): batches are packed
   into growable typed arrays; names are one UTF-8 blob + Uint32 offsets; icons and URL locators share a per-source prefix table
   (prefix = scheme + authority + path up to the last `/`), ids Uint16 (Uint32 above 65,535 prefixes). Secret prefixes
   (`isSecretPrefix`, or a path pair equal to a template / writer pair) and secret values are `null` in the persisted table
@@ -99,6 +99,8 @@ Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EP
   passes one). `ch` are live row indices of that source. `epg.writer()` also has `abort()`.
 - `writer()` takes an optional third argument `{ pairs }` and the returned writer has `templates(t)`: the store needs the
   credential pairs to recognise short `/U/P/ID` prefixes as secret.
+- The writer also has `capped(kind, { cap, seen })`: a source that applied an admission cap itself (`SyncReport.capped`)
+  declares it before `commit()`, so the section is committed with `manifest.partial` (DESIGN §2.8).
 - `SearchOptions.includeAdult` added; `CatalogStoreOptions` gained `exclude` and `onWarning`; the store also exposes
   `exportHot`, `removeSource`, `warnings`.
 - `LiveRow.cats` etc. are read as indices into the categories array given to the sink.

@@ -255,6 +255,8 @@ export function createDataHost(deps: HostDeps): DataHost {
       // The pair moves to the credential record; the persisted template is stripped (§2.1 UrlTemplate).
       await secretsStore().set(`${l.active.secretsKey}:templates`, JSON.stringify(templates));
     }
+    // Sources apply the admission caps themselves and report them; the manifest must carry them (§2.8 typed message).
+    for (const rp of reports) if (rp.capped) w.capped(rp.kind, rp.capped);
     const committed = await w.commit();
     let liveRows = 0;
     for (const rp of committed.length ? committed : reports) if (rp.kind === 'live') liveRows = rp.rows;

@@ -173,8 +173,8 @@ async function measureRate(page: Page, rate: number, row: Row): Promise<Row> {
   row.thread = await page.evaluate(() => window.__tuo!.data.thread() ?? null);
   row.workerHeapPeakAfterIngestMB = r1(await workerHeapMB(cdp));
 
-  // The grid is measured on the cold-start session, before the warm-start reload: after a reload the Movies screen
-  // currently hits React error #185 (maximum update depth), see functional.spec.ts 'warm start → Movies' (known app bug).
+  // The grid is measured on the cold-start session, before the warm-start reload (kept from when Movies after a reload
+  // hit React error #185; fixed at integration, regression spec 'warm start → Movies grid mounts').
   console.log(`[perf ${rate}x] 31k grid (Movies ${JSON.stringify(row)}`);
   // 31k grid (Movies "All", reps): key → 2×rAF p90 with the real cell, mounted cells/posters, category swap.
   await page.getByTestId('nav-movies').click();
@@ -311,7 +311,7 @@ test('held key 20 Hz for 10 s at 4x on the grid: frames, long tasks, image reque
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await ctx.newPage();
   try {
-    // Cold-start session (no reload: see the warm start → Movies known bug in functional.spec.ts).
+    // Cold-start session (no reload needed for this measurement).
     await instrument(page);
     await openApp(page, webUrl());
     await addViaOnboarding(page, getPhp(env.mock(), 'scale=user'));
@@ -393,15 +393,15 @@ test('huge fixture on the TV build (--max-old-space-size=256): no OOM, caps mess
     expect(outcome).toBe('outcome-upgraded');
     await finishOnboarding(page);
     await waitLiveRows(page, 600_000);
-    // Caps (§2.8): the "catalog too large for this device" banner once an admission cap is hit; bounded wait, reported.
+    // Caps (§2.8): the "catalog too large for this device" banner once an admission cap is hit.
     const capped = await page.waitForFunction(() => { const p = window.__tuo!.data.sync.status().partial; return !!p && Object.keys(p).length > 0; }, undefined, { timeout: 300_000 }).then(() => true, () => false);
     const banner = capped && await page.locator('[data-testid^="banner-partial-"]').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
     const st = await page.evaluate(() => window.__tuo!.data.sync.status()).catch(() => null);
     const counts = await page.evaluate(() => { const d = window.__tuo!.data; const s = d.activeSource()!; return { live: d.section(s, 'live')?.count ?? 0, movie: d.section(s, 'movie')?.count ?? 0, series: d.section(s, 'series')?.count ?? 0 }; }).catch(() => null);
     results.huge = { oom: crashed, capsHit: capped, capsMessageShown: banner, syncStatus: st as unknown as Record<string, unknown>, counts: counts as unknown as Record<string, unknown>,
       thread: await page.evaluate(() => window.__tuo!.data.thread() ?? null).catch(() => null), seconds: r1((Date.now() - t0) / 1000), pageErrors: errors.length };
-    if (!banner) test.info().annotations.push({ type: 'not-yet', description: 'huge: no caps message within 5 min (see perf.json huge.syncStatus)' });
     expect(crashed).toBe(false);
+    expect(banner).toBe(true);
   } finally { await b.close(); }
 });
 

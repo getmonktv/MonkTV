@@ -165,7 +165,22 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
 
   const key = (s: SourceId, k: MediaKind): string => `${s}|${k}`;
   const notify = (s: SyncStatus): void => { subs.forEach((cb) => { try { cb(s); } catch (_e) { /* listener */ } }); };
-  const statusOf = (s: SourceId | undefined): SyncStatus => (s && statusBy.get(s)) || (s ? { source: s, phase: 'idle' } : { phase: 'idle' });
+  // `sync.status()` feeds useSyncExternalStore, so it must return the same object until something changes (a fresh
+  // object per call loops React, error #185). `changed()` swaps in a copy, so subscribers that key on identity re-read
+  // sections and records after a hot-column load or a source change that is not a worker status event.
+  const idleNone: SyncStatus = { phase: 'idle' };
+  const statusOf = (s: SourceId | undefined): SyncStatus => {
+    if (!s) return idleNone;
+    let st = statusBy.get(s);
+    if (!st) { st = { source: s, phase: 'idle' }; statusBy.set(s, st); }
+    return st;
+  };
+  const changed = (s: SourceId | undefined): SyncStatus => {
+    if (!s) return idleNone;
+    const st: SyncStatus = { ...statusOf(s) };
+    statusBy.set(s, st);
+    return st;
+  };
   const saveRecords = (): void => {
     o.prefs.set(PREF_SOURCES, JSON.stringify(records));
     if (active !== undefined) o.prefs.set(PREF_ACTIVE, active);
@@ -176,7 +191,7 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     const src = active;
     const rh = o.readHot;
     void Promise.all((['live', 'movie', 'series'] as MediaKind[]).map((k) => rh(src, k).then((s) => {
-      if (s && !sections.has(key(src, k))) { sections.set(key(src, k), s); notify(statusOf(src)); }
+      if (s && !sections.has(key(src, k))) { sections.set(key(src, k), s); notify(changed(src)); }
     }, () => undefined)));
   }
 
@@ -186,12 +201,12 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     rpc.on('status', (s) => { if (s.source) statusBy.set(s.source, s); notify(s); });
     rpc.on('sources', (x) => {
       records = x.list; if (x.active !== undefined) active = x.active; else if (!records.some((r) => r.id === active)) active = records[0]?.id;
-      saveRecords(); notify(statusOf(active));
+      saveRecords(); notify(changed(active));
     });
     rpc.on('hot', (x: HotExport) => {
       const prev = sections.get(key(x.source, x.kind));
       sections.set(key(x.source, x.kind), sectionFromExport(x, prev));
-      notify(statusOf(x.source));
+      notify(changed(x.source));
     });
     rpc.on('user', (u) => user.apply(u));
     rpc.on('epgAddon', () => { addonLoaded = true; });
@@ -212,7 +227,7 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
         if (x) sections.set(key(active, k), sectionFromExport(x));
       }
     }
-    notify(statusOf(active));
+    notify(changed(active));
     return init;
   });
 
@@ -225,14 +240,14 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     sources: () => records,
     activeSource: () => active,
     setActiveSource(id) {
-      active = id; saveRecords(); notify(statusOf(id));
+      active = id; saveRecords(); notify(changed(id));
       void call('setActive', id).then(async () => {
         for (const k of ['live', 'movie', 'series'] as MediaKind[]) {
           if (sections.has(key(id, k))) continue;
           const x = await call('hot', id, k);
           if (x) sections.set(key(id, k), sectionFromExport(x));
         }
-        notify(statusOf(id));
+        notify(changed(id));
       });
     },
     async addSource(input) {
