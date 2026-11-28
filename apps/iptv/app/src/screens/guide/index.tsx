@@ -65,7 +65,7 @@ export function Screen({ nav, params }: ScreenProps) {
 }
 
 function Guide({ nav, source, s, t }: ScreenProps & { source: SourceId; s: SectionView; t: GuideStrings }) {
-  const { data, playback, keys, locale } = useServices();
+  const { data, playback, keys, locale, marks } = useServices();
   const host = useRef<View>(null);
   const lt = liveStrings(locale);
   const nowSec = useNowSec();
@@ -88,6 +88,15 @@ function Guide({ nav, source, s, t }: ScreenProps & { source: SourceId; s: Secti
   const fetcher = useMemo(() => createRowFetcher(data, source, store), [data, source, store]);
   useEffect(() => () => fetcher.dispose(), [fetcher]);
   useEffect(() => { store.setState({ rows: {} }); }, [start, list, store]);
+  // epg:window-shifted after the browser painted the commit that moved the window (§6 "EPG window shift"): the passive
+  // effect of that commit plus one frame.
+  const shownStart = useRef(start);
+  useEffect(() => {
+    if (shownStart.current === start) return;
+    shownStart.current = start;
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => marks('epg:window-shifted'));
+    else marks('epg:window-shifted');
+  }, [start, marks]);
 
   const shift = useCallback((steps: number) => {
     const st = store.getState();

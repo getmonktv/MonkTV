@@ -56,6 +56,8 @@ function Channel({ pos, i, ctx }: { pos: number; i: number; ctx: RowContext }) {
     <Pressable
       ref={ref}
       testID={`live-row-${pos}`}
+      // `data-focus` mirrors the rendered focus style (norigin sets its own `data-focused` on the node it focuses).
+      dataSet={{ focus: focused ? 1 : 0 }}
       accessibilityLabel={num ? `${num} ${name}` : name}
       onPress={() => ctx.onPress(pos)}
       style={[styles.row, focused && styles.rowFocused]}

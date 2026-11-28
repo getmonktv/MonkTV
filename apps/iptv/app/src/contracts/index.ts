@@ -49,7 +49,7 @@ export interface AppServices { data: DataClient; playback: PlaybackController; k
   plugins: { sources: readonly SourceDescriptor[]; meta: readonly MetaProviderEntry[] };    // descriptors only (forms, detect)
   meta?: { view(ref: ItemRef, row: RowView, detail?: MovieDetail | SeriesDetail): Promise<MetaView | undefined> }; // stretch
   diagnostics: { log(): readonly string[] /* already redacted */ }; locale: 'it' | 'en'; marks: (name: PerfMark) => void }   // each screen owns screens/<id>/strings.ts {it,en}
-export type PerfMark = 'app:first-focus' | 'source:probed' | 'catalog:live-ready' | 'catalog:all-ready' | 'nav:category-painted' | 'zap:load-called' | 'nav:back-focused' | 'search:results';
+export type PerfMark = 'app:first-focus' | 'source:probed' | 'catalog:live-ready' | 'catalog:all-ready' | 'nav:category-painted' | 'zap:load-called' | 'nav:back-focused' | 'search:results' | 'epg:window-shifted';
 
 // ── Helper types (named by §5.18, shapes chosen by w0-scaffold) ──────────────
 

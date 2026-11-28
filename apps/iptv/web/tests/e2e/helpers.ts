@@ -11,6 +11,9 @@ export interface Tuo {
     epgAddonLoaded(): boolean; sync: { status(): { phase: string; partial?: Record<string, { cap: number; seen: number }>; error?: { code: string } }; on(cb: (s: { phase: string }) => void): () => void };
   };
   playback: { state(): { status: string; layout: string; error: { code: string } | null } };
+  target: { deviceClass: string };
+  /** norigin's current focus key (read-only). */
+  focus: { current(): string };
 }
 declare global { interface Window { __tuo?: Tuo } }
 

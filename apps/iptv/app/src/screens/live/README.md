@@ -35,7 +35,7 @@ Screen params (the shell maps `player:previews` from Settings to `okPreviews`; t
 | param | values | default |
 |---|---|---|
 | `numbering` | `provider`, `group`, `sequential` (1..n file order) | `provider`, or `sequential` when the source has no numbers |
-| `listData` | `array`, `typed` | `array` |
+| `listData` | `array`, `typed` | `LIST_PROBE.liveData` (`array`; `?listprobe=` overrides it, `src/listProbe.ts`) |
 | `okPreviews` | `1` = "OK previews first" (first OK plays in the preview pane, second OK goes full screen) | off |
 
 ## Player (`screens/player`)
@@ -59,8 +59,9 @@ Up/Down through norigin `onArrowPress`, Left/Right past the window edge (and FF/
 
 ## Deviations / not yet
 
-- Legend List 3.7.2 renders no cells when `data` is a `Uint32Array` (checked under jsdom); `listData: 'typed'` is kept for
-  w4 to measure in a browser, the default is the `Array.from` copy.
+- Legend List 3.7.2 renders no cells when `data` is a `Uint32Array` under jsdom; in Chromium it does. The w4 list probe
+  (`?listprobe=liveData:typed`, perf.json `listProbe`) measured it as no faster than the `Array.from` copy, so the default
+  stays the copy (§5.5: the typed array is kept only if it works and is not slower).
 - `SectionView` has no rid column, so Favorites/History map `ItemKey → index` from rows this session resolved
   (`session.ts`) and, for unknown keys, the DataClient's optional `indexOf(ref)` (the app's client answers from the worker's
   rid → index map); without it, a bounded background scan of `data.row` in chunks of 128.

@@ -2,16 +2,22 @@
 // rows of N posters, image URLs and cell sizes per device class. No React, no I/O.
 import { imageUrl } from '@tuo/meta-core';
 import type { BuildTarget, DeviceClass, MediaKind, RowView, SectionView, SortKey, SourceId } from '../../contracts';
+import { LIST_PROBE } from '../../listProbe';
 
 /** Rail id of the synthetic "All" category (every representative of the section). */
 export const ALL = -1;
 
 /**
- * Knobs w4 measures (§5.5): a Uint32Array as LegendList `data` vs an Array.from copy, category swap as a keyed remount vs a
- * data change, recycleItems on/off. Mutable on purpose so the perf harness can flip them before mounting a screen.
+ * Knobs the perf harness measures (§5.5): a Uint32Array as LegendList `data` vs an Array copy, category swap as a keyed
+ * remount vs a data change, recycleItems on/off. A view over the app-wide LIST_PROBE knobs (`?listprobe=`, set at start).
  */
 export const GRID_OPTIONS: { typedData: boolean; swap: 'remount' | 'data'; recycleItems: boolean } = {
-  typedData: true, swap: 'remount', recycleItems: false,
+  get typedData() { return LIST_PROBE.gridData === 'typed'; },
+  set typedData(v: boolean) { LIST_PROBE.gridData = v ? 'typed' : 'array'; },
+  get swap() { return LIST_PROBE.swap; },
+  set swap(v: 'remount' | 'data') { LIST_PROBE.swap = v; },
+  get recycleItems() { return LIST_PROBE.recycle; },
+  set recycleItems(v: boolean) { LIST_PROBE.recycle = v; },
 };
 
 /** Sorts offered for a section: 'name' only exists from gen x.1 (rev ≥ 1). */

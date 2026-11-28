@@ -22,7 +22,7 @@ mock (offline warm start) or need a fresh one start their own instance.
 | `functional.spec.ts` | get.php → upgrade; probe failure → M3U + re-probe note; `status=Expired` → account screen, no list request (`/__stats`); Stalker link → limitation; `cors=off` → `NETWORK_CORS`; https page + `redirect=http-edge` → `NETWORK_MIXED_CONTENT`; Live rail debounce, number entry, zap, 10 zaps in 3 s ≤ 3 stream opens, streams + API ≤ max(max_connections, 2), hidden → lease released, Back → focused; Movies grid → detail → versions; offline warm start from the snapshot; sync reaches idle |
 | `tv-file.spec.ts` | tizen and webos from `file://`, with (`worker` thread, ping) and without (`ui` in-thread fallback) `--allow-file-access-from-files`; EPG addon loaded; warm start |
 | `stretch.spec.ts` | Guide, Series → episodes, Search, PIN; each skipped while its screen is a placeholder |
-| `perf.spec.ts` | DESIGN §6 rows per CPU rate; 1x budgets fail, 6x+ reported with a ±20 % comparison against the previous `test-results/perf.json` |
+| `perf.spec.ts` | DESIGN §6 rows per CPU rate (warm start, ingest, 9k list, 31k grid, Live/VOD category swap, zap → load, CH± → first video frame, Back, EPG window shift, search, UI/worker heap incl. the worker peak during ingest, mounted cells); held key at 4x; §5.5 list probe; tv-low w185 posters; big JSON; huge. 1x budgets fail (unmeasured rows too), 6x+ reported with a ±20 % comparison against the previous `test-results/perf.json` |
 
 Keys follow DESIGN §5.14 (web column): arrows, Enter, Escape = Back, PageUp/PageDown = CH±, digits.
 
@@ -36,21 +36,23 @@ Keys follow DESIGN §5.14 (web column): arrows, Enter, Escape = Back, PageUp/Pag
   `player_api.php` 404s (not this protocol); the M3U fallback is the same URL.
 - **Visibility**: headless browsers stay visible, so the lifecycle spec overrides `document.visibilityState` and fires
   `visibilitychange` (what the app listens to).
-- **List probe variants (§5.5)**: `GRID_OPTIONS` and the Live `listData` param are compile-time/nav knobs with no runtime
-  hook in the built dist, so the harness measures the shipped defaults and records the w3 finding (Legend List 3.7.2 draws
-  no cells with a `Uint32Array` `data`) in `perf.json.listProbe`. A runtime switch in the app would let w5 measure all four.
+- **List probe variants (§5.5)**: the app reads `?listprobe=liveData:typed|gridData:array|recycle:1|swap:data` once at
+  start (`app/src/listProbe.ts`; defaults = the shipped choice). The `list probe` perf test warm-starts each variant,
+  measures the 9k list, the Live swap, the 31k grid and the VOD swap at 1x, and records the per-knob winner in
+  `perf.json.listProbe`.
+- **Focus**: screens are entered with the D-pad from the section menu. Focus is read from norigin
+  (`__tuo.focus.current()`) and from the cells' `data-focus="1"` (rendered with the focus style), never from
+  `document.activeElement` (norigin does not move DOM focus). A key run whose presses do not all move the focused cell
+  records null, which fails the 1x gate.
+- **Images**: the synthetic catalog's art points at image.tmdb.org; perf pages route that host to a 1×1 PNG.
 - **CPU throttling covers the page target only**: the data worker runs unthrottled, so worker-side timings at 6x/15x/20x
   (ingest, EPG) are optimistic proxies.
 - **Big JSON** is measured in Node (the test runner) over the mock's user-scale `get_vod_streams` body: `JSON.parse` vs
   `@tuo/source-core/json-stream` in 64 KiB chunks; the in-worker number needs worker marks the app does not post yet.
-- **Grid before the warm start**: the perf run measures the Movies grid on the cold-start session. Movies after a reload
-  used to hit React error #185 (fixed at integration; regression spec `warm start → Movies grid mounts`).
-- **Huge run**: no OOM and the "catalog too large" banner are both asserted; details go to `perf.json.huge`.
+- **Huge run**: no OOM through the whole ingest (sync idle with movie and series sections, under
+  `--max-old-space-size=256`) and the "catalog too large" banner are asserted; caps and counts go to `perf.json.huge`.
 
 ## Not yet
 
-- Grid key → 2×rAF: the harness cannot prove that norigin focus entered the grid (`gridFocused: false`), so the number is a
-  lower bound; the VOD category-swap mark (`categoryPaintedVodMs`) is not captured.
 - Worker marks for ingest/XMLTV (the numbers come from sync phase transitions observed on the UI thread).
-- List-probe variants need a runtime switch in the app.
 - `TUO_LIVE_PLAY=1` live smoke: implemented, not executed (needs explicit user approval).

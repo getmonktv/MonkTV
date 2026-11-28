@@ -68,7 +68,8 @@ export const PosterCell = memo(function PosterCell({ idx, pos, ctx }: { idx: num
   const uri = posterUrl(ctx.section.icon(idx), ctx.deviceClass, width);
   return (
     <Pressable ref={ref} testID={`poster-${idx}`} accessibilityRole="button" accessibilityLabel={name} onPress={onPress} onFocus={onFocus}
-      dataSet={{ pos, focused: focused ? 1 : 0 }}
+      // `data-focus` (not `data-focused`: norigin sets that one on the node it focuses) mirrors the rendered focus style.
+      dataSet={{ pos, focus: focused ? 1 : 0 }}
       style={[st.cell, { width, marginRight: ctx.cell.gap }, focused ? st.cellFocused : null]}>
       {armed && uri
         ? <Image source={{ uri, width, height: posterHeight }} style={{ width, height: posterHeight }} resizeMode="cover" dataSet={{ uri }} testID={`poster-img-${idx}`} />

@@ -2,7 +2,7 @@
 // OK = play, CH± = zap, number entry (≤ 6 digits, '0' = last channel), 'choose feed' picker for variant groups, Back ladder.
 // Options come from screen params (the shell maps user prefs to them):
 //   numbering: 'provider' | 'group' | 'sequential'   (default provider, or sequential when the source has no numbers)
-//   listData:  'array' | 'typed'                      (Array.from copy or the Uint32Array view itself; w4 measures both)
+//   listData:  'array' | 'typed'                      (Array.from copy or the Uint32Array view itself; default LIST_PROBE.liveData)
 //   okPreviews: 1                                     ("OK previews first": the first OK plays in the preview pane)
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
@@ -10,6 +10,7 @@ import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { RowFlag, type DataClient, type Rect, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
 import { variantKey } from '@tuo/source-core';
 import { useServices } from '../../services';
+import { LIST_PROBE } from '../../listProbe';
 import { FocusContext, setFocus, useFocusable } from '../../focus';
 import { ChannelRow, HEADER_H, ROW_H, type RowContext } from './ChannelRow';
 import {
@@ -42,7 +43,7 @@ export function liveOptions(params: ScreenProps['params'], s: SectionView): Live
   const n = params?.numbering;
   const hasNum = !!s.num && s.num.some((x) => x > 0);
   const numbering: NumberingMode = n === 'group' || n === 'sequential' || n === 'provider' ? n : hasNum ? 'provider' : 'sequential';
-  return { numbering: numbering === 'provider' && !hasNum ? 'sequential' : numbering, listData: params?.listData === 'typed' ? 'typed' : 'array',
+  return { numbering: numbering === 'provider' && !hasNum ? 'sequential' : numbering, listData: params?.listData === 'typed' || params?.listData === 'array' ? params.listData : LIST_PROBE.liveData,
     okPreviews: params?.okPreviews === 1 || params?.okPreviews === '1' };
 }
 
@@ -195,6 +196,19 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
     });
   }, []);
 
+  // A new rail entry resets the focus to position 0; when that row is a group header (not focusable), move it to the first
+  // channel, so OK and the focus style land on a real row.
+  const firstList = useRef(true);
+  useEffect(() => {
+    if (firstList.current) { firstList.current = false; return; }
+    const p = Math.min(store.getState().focused, Math.max(0, list.length - 1));
+    const at = list[p];
+    if (at !== undefined && s.flags[at]! & RowFlag.separator) {
+      const n = stepChannel(s, list, p, 1);
+      if (n >= 0) store.setState({ focused: n });
+    }
+  }, [list]);
+
   // ── number entry ──
   const digitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [notFound, setNotFound] = useState(false);
@@ -303,13 +317,14 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
         <View ref={listPaneRef} style={styles.list} accessibilityLabel={t.channelsLabel}>
           {pinOpen ? <PinPane t={t} entered={pin.length} message={data.user.pin.isSet() ? pinMsg : t.pinNotSet} onDigit={pinDigit} /> : list.length === 0 ? <Text style={styles.empty}>{t.noChannels}</Text> : (
             <LegendList
-              key={entry?.id}
+              // Category swap as a keyed remount (default) or a data change (§5.5 list probe).
+              key={LIST_PROBE.swap === 'remount' ? entry?.id : 'list'}
               ref={listRef}
               data={list as readonly number[]}
               keyExtractor={(_, i) => String(i)}
               getFixedItemSize={(i: number) => (s.flags[i]! & RowFlag.separator ? HEADER_H : ROW_H)}
               estimatedItemSize={ROW_H}
-              recycleItems={false}
+              recycleItems={LIST_PROBE.recycle}
               extraData={ctx}
               renderItem={({ index }) => <ChannelRow pos={index} ctx={ctx} />}
             />
@@ -366,7 +381,8 @@ const RailItem = memo(function RailItem({ entry, pos, store, t }: { entry: RailE
         store.setState({ expanded: next });
       } else {
         store.getState().commitRail(entry.id);
-        void setFocus(`live-ch-${store.getState().focused}`);
+        // After the new list rendered (its focus fix-up above runs in that commit's effects).
+        afterPaint(() => void setFocus(`live-ch-${store.getState().focused}`));
       }
     },
   });

@@ -182,6 +182,8 @@ test('offline warm start from the snapshot (mock stopped)', async ({ page }) => 
     await expect(page.getByTestId('screen-live')).toBeVisible({ timeout: 30_000 });
     await waitLiveRows(page);
     expect(await page.evaluate(() => { const d = window.__tuo!.data; return d.section(d.activeSource()!, 'live')!.count; })).toBe(count);
+    // app:first-focus fires once a live row holds the norigin focus (two frames after it), so it may follow the rows.
+    await page.waitForFunction(() => performance.getEntriesByName('app:first-focus').length > 0, undefined, { timeout: 15_000 });
     expect(await lastMark(page, 'app:first-focus')).toBeDefined();
   } finally { if (!closed) await m.close(); }
 });

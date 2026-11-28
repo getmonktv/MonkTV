@@ -6,7 +6,7 @@ import { Suspense, memo, useEffect, useMemo, useReducer, useRef, useState } from
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { AppServices, BuildTarget, MediaKind, ScreenId, ScreenProps, SyncStatus } from '../contracts';
 import type { AppDataClient } from '../data/client';
-import { init as initFocus, setFocus, useFocusable } from '../focus';
+import { doesFocusableExist, getCurrentFocusKey, init as initFocus, setFocus, useFocusable } from '../focus';
 import type { NavStore } from '../nav/store';
 import type { AppPlaybackController } from '../player/controller';
 import { onKeyDown } from '../platform/dom';
@@ -26,6 +26,8 @@ export const SECTIONS: readonly ScreenId[] = ['home', 'live', 'guide', 'movies',
 /** Screens that hide the section menu (first run, full-screen video). */
 const NO_MENU: readonly ScreenId[] = ['onboarding', 'player'];
 const EXIT_PROMPT_MS = 4000;
+/** app:first-focus gives up when no screen focuses anything within this many frames (e.g. onboarding used by mouse). */
+const FIRST_FOCUS_MAX_FRAMES = 1200;
 
 let focusReady = false;
 
@@ -148,10 +150,18 @@ export function Shell({ services, nav }: ShellProps) {
   });
 
   useEffect(() => {
-    // app:first-focus after the first screen painted (two frames: layout + paint).
+    // app:first-focus once the first screen has a focused cell (norigin holds a registered focus key; screens set their
+    // initial focus after their first paint), plus two frames for layout + paint (§6 "warm start → first focused cell").
+    // Checked once per frame, for at most FIRST_FOCUS_MAX_FRAMES.
     if (!firstFocus.current) {
       firstFocus.current = true;
-      requestAnimationFrame(() => requestAnimationFrame(() => services.marks('app:first-focus')));
+      let frames = 0;
+      const poll = (): void => {
+        const k = getCurrentFocusKey();
+        if (k && doesFocusableExist(k)) requestAnimationFrame(() => requestAnimationFrame(() => services.marks('app:first-focus')));
+        else if (++frames < FIRST_FOCUS_MAX_FRAMES) requestAnimationFrame(poll);
+      };
+      requestAnimationFrame(poll);
     }
     if (st.backs !== lastBacks.current) {
       lastBacks.current = st.backs;

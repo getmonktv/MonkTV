@@ -31,6 +31,14 @@ export function wantsMuted(): boolean {
   try { return typeof location !== 'undefined' && /[?&]muted=1(&|$)/.test(location.search); } catch (_e) { return false; }
 }
 
+/** `?listprobe=<spec>` (perf harness only, DESIGN §5.5): the list-probe variant to run, see listProbe.ts. */
+export function listProbeParam(): string | undefined {
+  try {
+    const m = typeof location !== 'undefined' ? /[?&]listprobe=([^&]*)/.exec(location.search) : null;
+    return m ? decodeURIComponent(m[1]!) : undefined;
+  } catch (_e) { return undefined; }
+}
+
 export function pageProtocol(): string | undefined {
   try { return typeof location !== 'undefined' ? location.protocol : undefined; } catch (_e) { return undefined; }
 }
