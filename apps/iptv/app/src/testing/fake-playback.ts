@@ -1,0 +1,70 @@
+// FakePlaybackController: records every call and keeps a PlaybackState, no player, no media, no network (DESIGN §5.18).
+import { emptyTracks, makeError, type PlaybackReasonCode } from '@tuo/player-core';
+import type { PlaybackController, PlaybackState, Rect, RowView } from '../contracts';
+
+export type FakePlaybackCall =
+  | { method: 'play'; args: [Parameters<PlaybackController['play']>[0]] }
+  | { method: 'zap'; args: [1 | -1] }
+  | { method: 'stop'; args: [] }
+  | { method: 'layout'; args: [PlaybackState['layout'], Rect | undefined] }
+  | { method: 'canPlay'; args: [RowView] };
+
+export interface FakePlaybackOptions {
+  /** Verdict per row (default: mkv/avi containers → 'unknown', everything else 'yes'). */
+  canPlay?: (row: RowView) => 'yes' | 'no' | 'unknown';
+  /** When set, play() ends in status 'error' with this code instead of 'playing'. */
+  failWith?: PlaybackReasonCode;
+}
+
+const MKV = 4, AVI = 5; // Ext.mkv / Ext.avi
+
+export class FakePlaybackController implements PlaybackController {
+  readonly calls: FakePlaybackCall[] = [];
+  private st: PlaybackState = {
+    status: 'idle', layout: 'hidden', live: false, currentTime: 0, duration: NaN,
+    tracks: emptyTracks(), selection: { video: 'auto', audio: null, text: null }, error: null,
+  };
+  private subs = new Set<(s: PlaybackState) => void>();
+  constructor(private readonly o: FakePlaybackOptions = {}) {}
+
+  /** Calls of one method, in order. */
+  callsOf<M extends FakePlaybackCall['method']>(m: M): Extract<FakePlaybackCall, { method: M }>[] {
+    return this.calls.filter((c): c is Extract<FakePlaybackCall, { method: M }> => c.method === m);
+  }
+  /** Merges a partial state and notifies subscribers (tests: tracks, errors, progress). */
+  setState(patch: Partial<PlaybackState>): void {
+    this.st = { ...this.st, ...patch };
+    for (const cb of this.subs) cb(this.st);
+  }
+
+  play(req: Parameters<PlaybackController['play']>[0]): Promise<void> {
+    this.calls.push({ method: 'play', args: [req] });
+    const live = req.ref.kind === 'live' && !req.catchup;
+    this.setState({ status: 'loading', ref: req.ref, ...(req.row ? { row: req.row } : {}), live, error: null, currentTime: 0,
+      ...(req.catchup ? { catchup: req.catchup } : {}) });
+    if (this.o.failWith) {
+      this.setState({ status: 'error', error: makeError(this.o.failWith) });
+      return Promise.resolve();
+    }
+    this.setState({ status: 'playing', duration: live ? Infinity : 3600 });
+    return Promise.resolve();
+  }
+  zap(delta: 1 | -1): void { this.calls.push({ method: 'zap', args: [delta] }); }
+  stop(): Promise<void> {
+    this.calls.push({ method: 'stop', args: [] });
+    this.setState({ status: 'idle', error: null, currentTime: 0 });
+    return Promise.resolve();
+  }
+  layout(mode: PlaybackState['layout'], rect?: Rect): void {
+    this.calls.push({ method: 'layout', args: [mode, rect] });
+    this.setState({ layout: mode });
+  }
+  state(): PlaybackState { return this.st; }
+  on(cb: (s: PlaybackState) => void): () => void { this.subs.add(cb); return () => { this.subs.delete(cb); }; }
+  canPlay(row: RowView): 'yes' | 'no' | 'unknown' {
+    this.calls.push({ method: 'canPlay', args: [row] });
+    if (this.o.canPlay) return this.o.canPlay(row);
+    const c = row.containerExt ?? row.ext;
+    return c === MKV || c === AVI ? 'unknown' : 'yes';
+  }
+}

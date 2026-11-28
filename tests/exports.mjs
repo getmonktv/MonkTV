@@ -2,7 +2,7 @@
 // Every peer is made unresolvable with a Node resolve hook; importing any subpath must still succeed (libraries are
 // lazy), and creating an adapter must reject with ENGINE_NOT_INSTALLED and params.package = the peer to install.
 import { registerHooks } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -54,4 +54,26 @@ for (const [p, peers] of Object.entries(PRESET_PEERS)) {
 }
 const ass = await import(resolve(root, 'packages/subs-ass/dist/index.js'));
 check(typeof ass.assRenderer === 'function', '@tuo/player-subs-ass imports with jassub missing (jassub is loaded lazily)');
+
+// Every package with an exports map: each subpath's files exist, the module imports, and it exports something
+// (the player peers above stay blocked, so no entry may need one at import time).
+for (const dir of readdirSync(resolve(root, 'packages')).sort()) {
+  const pj = resolve(root, 'packages', dir, 'package.json');
+  if (!existsSync(pj)) continue;
+  const json = JSON.parse(readFileSync(pj, 'utf8'));
+  if (!json.exports) continue;
+  for (const [sub, target] of Object.entries(json.exports)) {
+    if (typeof target !== 'object') continue;
+    const label = `${json.name}${sub === '.' ? '' : sub.slice(1)}`;
+    const js = resolve(root, 'packages', dir, target.import);
+    const dts = resolve(root, 'packages', dir, target.types);
+    if (!existsSync(js) || !existsSync(dts)) { check(false, `${label}: ${existsSync(js) ? '' : target.import + ' '}${existsSync(dts) ? '' : target.types} missing`); continue; }
+    try {
+      const mod = await import(js);
+      check(Object.keys(mod).length > 0, `${label} imports and has exports (${Object.keys(mod).length})`);
+    } catch (e) {
+      check(false, `${label}: ${e.message}`);
+    }
+  }
+}
 process.exit(failed ? 1 : 0);

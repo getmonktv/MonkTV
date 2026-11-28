@@ -1,0 +1,39 @@
+{
+  "name": "@tuo/epg-xmltv",
+  "version": "0.1.0",
+  "description": "Streaming XMLTV ingest with owned-channel filter, gzip sniff, caps, dedupe and an EPG channel-name matcher.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./gunzip": {
+      "types": "./dist/gunzip.d.ts",
+      "import": "./dist/gunzip.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "htmlparser2": "12.0.0",
+    "fflate": "0.8.3"
+  },
+  "peerDependencies": {
+    "@tuo/source-core": "workspace:^0.1.0"
+  },
+  "devDependencies": {
+    "@tuo/source-core": "workspace:0.1.0"
+  }
+}

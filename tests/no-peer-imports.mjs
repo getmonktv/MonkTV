@@ -5,21 +5,65 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const dist = resolve(dirname(fileURLToPath(import.meta.url)), '../packages/web/dist');
+const pkgs = resolve(dirname(fileURLToPath(import.meta.url)), '../packages');
+const dist = resolve(pkgs, 'web/dist');
 const PEER = /(?:import\s*\(\s*|from\s*|import\s*)["'](hls\.js|shaka-player|mpegts\.js|media-captions|jassub|@tuo\/player-core\/caps\/[a-z]+)(?:\/[^"']*)?["']/;
 let failed = false;
-for (const entry of ['index.js', 'probe.js', 'engines/html-video.js']) {
+
+/** Every file reachable from `entry` through relative imports (static and dynamic). */
+function reachable(entry) {
   const seen = new Set();
-  const queue = [resolve(dist, entry)];
+  const queue = [entry];
   while (queue.length) {
     const file = queue.pop();
     if (seen.has(file) || !existsSync(file)) continue;
     seen.add(file);
-    const src = readFileSync(file, 'utf8');
-    const m = PEER.exec(src);
-    if (m) { console.error(`FAIL ${entry}: ${file.slice(dist.length + 1)} references '${m[1]}'`); failed = true; }
-    for (const r of src.matchAll(/["'](\.{1,2}\/[^"']+\.js)["']/g)) queue.push(resolve(dirname(file), r[1]));
+    for (const r of readFileSync(file, 'utf8').matchAll(/["'](\.{1,2}\/[^"']+\.js)["']/g)) queue.push(resolve(dirname(file), r[1]));
   }
-  if (!failed) console.log(`ok   ${entry} (${seen.size} files, no optional peer or caps table referenced)`);
+  return seen;
+}
+
+for (const entry of ['index.js', 'probe.js', 'engines/html-video.js']) {
+  const files = reachable(resolve(dist, entry));
+  for (const file of files) {
+    const m = PEER.exec(readFileSync(file, 'utf8'));
+    if (m) { console.error(`FAIL ${entry}: ${file.slice(dist.length + 1)} references '${m[1]}'`); failed = true; }
+  }
+  if (!failed) console.log(`ok   ${entry} (${files.size} files, no optional peer or caps table referenced)`);
+}
+
+// Second table (DESIGN §1.2-§1.4): data-layer roots stay dependency-free, descriptors are pure, subsrt-ts stays lazy.
+const HEAVY = ['idb', 'fflate', 'htmlparser2', 'expo-sqlite', '@streamparser/json', 'subsrt-ts'];
+const CONTRACTS = ['@tuo/source-core', '@tuo/player-core'];
+/** Bare specifiers referenced by a file: [specifier, isDynamic]. */
+function bare(src) {
+  const out = [];
+  for (const m of src.matchAll(/(?:\bfrom\s*|\bimport\s*)["']([^"'./][^"']*)["']/g)) out.push([m[1], false]);
+  for (const m of src.matchAll(/\bimport\s*\(\s*["']([^"'./][^"']*)["']\s*\)/g)) out.push([m[1], true]);
+  return out;
+}
+const pkgOf = (spec) => (spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]);
+const RULES = [
+  // [package dir, dist entry, predicate(spec, dynamic) → reason | null]
+  ...['source-core', 'meta-core', 'catalog-store'].map((d) => [d, 'index.js', (s) => (HEAVY.includes(pkgOf(s)) ? `root references '${s}'` : null)]),
+  ...['source-m3u', 'source-xtream', 'source-stalker'].map((d) => [d, 'descriptor.js', (s, dyn) =>
+    dyn ? `descriptor has a dynamic import of '${s}'` : s !== pkgOf(s) || !CONTRACTS.includes(s) ? `descriptor references '${s}' (only ${CONTRACTS.join(', ')} roots allowed)` : null]),
+  ['web', 'index.js', (s) => (pkgOf(s) === 'subsrt-ts' ? `player-web root references '${s}'` : null)],
+  ['web', 'probe.js', (s) => (pkgOf(s) === 'subsrt-ts' ? `player-web probe references '${s}'` : null)],
+  ['subs-srt', 'index.js', (s, dyn) => (pkgOf(s) === 'subsrt-ts' && !dyn ? `static import of '${s}' (must be a lazy import())` : null)],
+];
+for (const [dir, entry, rule] of RULES) {
+  const base = resolve(pkgs, dir, 'dist');
+  const start = resolve(base, entry);
+  if (!existsSync(start)) { console.error(`FAIL ${dir}/${entry}: missing (run pnpm build)`); failed = true; continue; }
+  const files = reachable(start);
+  let bad = 0;
+  for (const file of files) {
+    for (const [spec, dyn] of bare(readFileSync(file, 'utf8'))) {
+      const why = rule(spec, dyn);
+      if (why) { console.error(`FAIL ${dir}/${entry}: ${file.slice(base.length + 1)} ${why}`); failed = true; bad++; }
+    }
+  }
+  if (!bad) console.log(`ok   ${dir}/${entry} (${files.size} files)`);
 }
 process.exit(failed ? 1 : 0);

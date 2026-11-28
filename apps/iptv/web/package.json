@@ -1,0 +1,27 @@
+{
+  "name": "@tuo-app/iptv-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vite build of the @tuo IPTV app for web, Tizen and webOS (react-native-web). Build scripts land with w3-app-platform.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node -e \"console.log('@tuo-app/iptv-web: build not implemented yet (w3-app-platform)')\""
+  },
+  "dependencies": {
+    "@tuo-app/iptv": "workspace:0.1.0",
+    "@tuo/player-core": "workspace:0.1.0",
+    "@tuo/player-web": "workspace:0.1.0",
+    "core-js": "3.51.0",
+    "hls.js": "1.7.4",
+    "mpegts.js": "1.8.2",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-legacy": "7.2.1",
+    "@vitejs/plugin-react": "5.2.0",
+    "terser": "5.49.2",
+    "vite": "7.3.8"
+  }
+}

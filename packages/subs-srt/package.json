@@ -1,0 +1,34 @@
+{
+  "name": "@tuo/player-subs-srt",
+  "version": "0.1.0",
+  "description": "Lazy SRT to WebVTT converter for @tuo/player (subsrt-ts loaded on demand).",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "subsrt-ts": "2.1.3"
+  },
+  "peerDependencies": {
+    "@tuo/player-core": "workspace:^0.1.0"
+  },
+  "devDependencies": {
+    "@tuo/player-core": "workspace:0.1.0"
+  }
+}

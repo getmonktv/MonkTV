@@ -5,3 +5,5 @@ playwright-report
 *.tsbuildinfo
 fixtures/certs
 fixtures/apps/*/dist
+fixtures/iptv/out/
+test-results/live-smoke.json

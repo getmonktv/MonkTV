@@ -1,0 +1,42 @@
+{
+  "name": "@tuo/source-core",
+  "version": "0.1.0",
+  "description": "Domain model and plugin contracts for @tuo IPTV sources: descriptors, sync sessions, play resolvers, HTTP lanes, connection guard, names, bounded JSON ingest. No DOM, no runtime deps on the root entry.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./json-stream": {
+      "types": "./dist/json-stream.d.ts",
+      "import": "./dist/json-stream.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@streamparser/json": "0.0.26"
+  },
+  "peerDependencies": {
+    "@tuo/player-core": "workspace:^0.1.0"
+  },
+  "devDependencies": {
+    "@tuo/player-core": "workspace:0.1.0"
+  }
+}

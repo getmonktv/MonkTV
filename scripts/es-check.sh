@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ES=node_modules/.bin/es-check
-echo "== dist (core, web, subs-ass): ES2017; import() is kept on purpose (lazy peers)"
-$ES es2017 --module --checkFeatures --ignore DynamicImport "packages/core/dist/**/*.js" "packages/web/dist/**/*.js" "packages/subs-ass/dist/**/*.js"
+echo "== dist (every package in packages/*): ES2017; import() is kept on purpose (lazy peers)"
+$ES es2017 --module --checkFeatures --ignore DynamicImport "packages/*/dist/**/*.js"
 for t in tizen webos; do
   echo "== fixture $t: ES2017, classic scripts (plugin-legacy). Polyfillable APIs are covered by the core-js chunk;"
   echo "   BigInt is only referenced by core-js feature detection (a BigInt literal would fail the ES2017 parse)."

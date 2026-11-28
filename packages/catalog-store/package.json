@@ -1,0 +1,43 @@
+{
+  "name": "@tuo/catalog-store",
+  "version": "0.1.0",
+  "description": "Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EPG arrays, caches and user state, with ./memory and ./idb backends.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./memory": {
+      "types": "./dist/memory.d.ts",
+      "import": "./dist/memory.js"
+    },
+    "./idb": {
+      "types": "./dist/idb.d.ts",
+      "import": "./dist/idb.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@leeoniya/ufuzzy": "1.0.19",
+    "idb": "8.0.4"
+  },
+  "peerDependencies": {
+    "@tuo/source-core": "workspace:^0.1.0"
+  },
+  "devDependencies": {
+    "@tuo/source-core": "workspace:0.1.0"
+  }
+}
