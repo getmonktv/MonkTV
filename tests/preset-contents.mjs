@@ -60,4 +60,50 @@ for (const app of ['web', 'web-video-only', 'tizen', 'webos']) {
   if (errs.length) { failed++; console.error(`FAIL ${app}: ${errs.join('; ')}\n     contains: ${list}`); }
   else console.log(`ok   ${app}${r.engines ? ` [engines: ${r.engines.join(', ')}]` : ''}: ${list}`);
 }
+
+// IPTV app dists (DESIGN §1.4, §7.3): allow/deny per target and per thread, from the sourcemaps' `sources` of
+// apps/iptv/web/dist/<t>/assets/*.js (UI thread), data-worker.js and epg-addon.js (worker side).
+const APP_DIST = resolve(root, 'apps/iptv/web/dist');
+const pnpmPkg = (name) => new RegExp(`node_modules/${name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}/`);
+const ROOT_ENTRY = (pkg) => new RegExp(`packages/${pkg}/(dist|src)/(?!descriptor\\.|resolver\\.)`);
+/** Never in web/TV, either thread: the Stalker client, native-only packages, the SQLite backend. */
+const WEB_TV_DENY = [
+  ['source-stalker root entry', ROOT_ENTRY('source-stalker')], ['expo-*', /node_modules\/expo(-[^/]+)?\//],
+  ['react-navigation', /node_modules\/@react-navigation\//], ['catalog-store ./sqlite', /packages\/catalog-store\/(dist|src)\/sqlite/],
+];
+/** Never in a UI-thread bundle: sync clients (source root entries), parsers that live in the worker. */
+const UI_DENY = [
+  ['source-xtream root entry', ROOT_ENTRY('source-xtream')], ['source-m3u root entry', ROOT_ENTRY('source-m3u')],
+  ['htmlparser2', pnpmPkg('htmlparser2')], ['fflate', pnpmPkg('fflate')], ['@streamparser/json', pnpmPkg('@streamparser/json')],
+  ['source-core ./json-stream', /packages\/source-core\/(dist|src)\/json-stream\./], ['epg-xmltv', /packages\/epg-xmltv\//],
+];
+const TV_DENY = [['shaka-player', pnpmPkg('shaka-player')], ['jassub', pnpmPkg('jassub')], ['subs-ass', /packages\/subs-ass\//], ['features/pip|airplay', /packages\/web\/(dist|src)\/features\/(pip|airplay)/]];
+const WORKER_DENY = [['react', pnpmPkg('react')], ['react-dom', pnpmPkg('react-dom')], ['react-native-web', pnpmPkg('react-native-web')], ['@tuo/player-web', /packages\/web\/(dist|src)\//]];
+const sourcesOf = (file) => {
+  if (!existsSync(`${file}.map`)) return null;
+  const j = JSON.parse(readFileSync(`${file}.map`, 'utf8'));
+  return (j.sources ?? []).map((x) => resolve(dirname(file), j.sourceRoot ?? '', x).replace(/\\/g, '/'));
+};
+for (const t of ['web', 'tizen', 'webos']) {
+  const dir = resolve(APP_DIST, t);
+  if (!existsSync(dir)) { console.error(`FAIL iptv ${t}: no build (run pnpm --filter @tuo-app/iptv-web build)`); failed++; continue; }
+  const tv = t !== 'web';
+  const errs = [];
+  const check = (thread, file, rulesList) => {
+    const src = sourcesOf(file);
+    if (src === null) { errs.push(`${thread}: no sourcemap for ${file}`); return 0; }
+    for (const x of src) for (const [label, re] of rulesList) if (re.test(x)) errs.push(`${thread} ${file.slice(dir.length + 1)}: ${label} (${x.slice(x.indexOf('packages/') >= 0 ? x.indexOf('packages/') : 0)})`);
+    return src.length;
+  };
+  let n = 0;
+  const ui = readdirSync(resolve(dir, 'assets')).filter((f) => f.endsWith('.js'));
+  for (const f of ui) n += check('ui', resolve(dir, 'assets', f), [...WEB_TV_DENY, ...UI_DENY, ...(tv ? TV_DENY : [])]);
+  for (const f of ['data-worker.js', 'epg-addon.js']) n += check('worker', resolve(dir, f), [...WEB_TV_DENY, ...WORKER_DENY]);
+  // The worker must carry the sync clients and the EPG addon htmlparser2 (else the split is wrong the other way).
+  const wk = sourcesOf(resolve(dir, 'data-worker.js')) ?? [];
+  if (!wk.some((x) => /packages\/source-xtream\/dist\/index\./.test(x))) errs.push('worker: source-xtream root entry missing');
+  if (!(sourcesOf(resolve(dir, 'epg-addon.js')) ?? []).some((x) => /node_modules\/htmlparser2\//.test(x))) errs.push('epg-addon.js: htmlparser2 missing');
+  if (errs.length) { failed++; console.error(`FAIL iptv ${t}:\n  ${[...new Set(errs)].join('\n  ')}`); }
+  else console.log(`ok   iptv ${t}: ${ui.length} UI chunks + data-worker.js + epg-addon.js (${n} sources checked)`);
+}
 process.exit(failed ? 1 : 0);

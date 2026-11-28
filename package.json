@@ -15,7 +15,7 @@
     "e2e": "playwright test -c tests/e2e/playwright.config.ts",
     "demo": "pnpm --filter demo dev",
     "demo:build": "pnpm --filter demo build",
-    "check": "pnpm gen:caps:check && pnpm lint:compat && pnpm build && pnpm test && pnpm test:node-import && pnpm test:no-peer-imports && pnpm test:exports && pnpm check:publish && pnpm fixtures:build && pnpm test:preset-contents && pnpm es-check && pnpm size",
+    "check": "pnpm gen:caps:check && pnpm lint:compat && pnpm build && pnpm test && pnpm test:node-import && pnpm test:no-peer-imports && pnpm test:exports && pnpm check:publish && pnpm fixtures:build && pnpm iptv:build && pnpm test:preset-contents && pnpm es-check && pnpm size",
     "test:no-peer-imports": "node tests/no-peer-imports.mjs",
     "gen:caps": "node scripts/gen-caps.ts",
     "gen:caps:check": "node scripts/gen-caps.ts && git diff --exit-code -- packages/core/src/caps",
@@ -29,7 +29,9 @@
     "iptv:mock": "node tests/iptv-mock/server.mjs",
     "smoke:live": "node tests/live-smoke/run.mjs",
     "iptv:build": "pnpm --filter @tuo-app/iptv-web build",
-    "iptv:e2e": "playwright test -c apps/iptv/web/tests/e2e/playwright.config.ts"
+    "iptv:e2e": "playwright test -c apps/iptv/web/tests/e2e/playwright.config.ts --project=chromium --project=firefox --project=webkit --project=tv-file-access --project=tv-file-plain",
+    "iptv:e2e:chromium": "playwright test -c apps/iptv/web/tests/e2e/playwright.config.ts --project=chromium --project=tv-file-access --project=tv-file-plain",
+    "iptv:perf": "playwright test -c apps/iptv/web/tests/e2e/playwright.config.ts --project=perf"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
@@ -314,209 +316,231 @@
       "brotli": false
     },
     {
-      "name": "iptv @tuo/source-core . (report, excl. @tuo/player-core, @streamparser/json)",
+      "name": "iptv @tuo/source-core . (frozen 2026-11-28: 13415 B + 10 %; excl. @tuo/player-core, @streamparser/json)",
       "path": "packages/source-core/dist/index.js",
       "gzip": true,
       "ignore": [
         "@tuo/player-core",
         "@streamparser/json"
-      ]
+      ],
+      "limit": "14757 B"
     },
     {
-      "name": "iptv @tuo/source-core ./json-stream (report, excl. @tuo/player-core, @streamparser/json)",
+      "name": "iptv @tuo/source-core ./json-stream (frozen 2026-11-28: 433 B + 10 %; excl. @tuo/player-core, @streamparser/json)",
       "path": "packages/source-core/dist/json-stream.js",
       "gzip": true,
       "ignore": [
         "@tuo/player-core",
         "@streamparser/json"
-      ]
+      ],
+      "limit": "477 B"
     },
     {
-      "name": "iptv @tuo/source-core ./testing (report, excl. @tuo/player-core, @streamparser/json)",
+      "name": "iptv @tuo/source-core ./testing (frozen 2026-11-28: 6629 B + 10 %; excl. @tuo/player-core, @streamparser/json)",
       "path": "packages/source-core/dist/testing.js",
       "gzip": true,
       "ignore": [
         "@tuo/player-core",
         "@streamparser/json"
-      ]
+      ],
+      "limit": "7292 B"
     },
     {
-      "name": "iptv @tuo/source-core . tree-shaken: descriptor helpers (report)",
+      "name": "iptv @tuo/source-core . tree-shaken: descriptor helpers (frozen 2026-11-28: 1566 B + 10 %)",
       "path": "packages/source-core/dist/index.js",
       "import": "{ prepareInput, parseQuery, queryValue }",
       "gzip": true,
       "ignore": [
         "@tuo/player-core",
         "@streamparser/json"
-      ]
+      ],
+      "limit": "1723 B"
     },
     {
-      "name": "iptv @tuo/source-core . tree-shaken: router + meter + guard (report)",
+      "name": "iptv @tuo/source-core . tree-shaken: router + meter + guard (frozen 2026-11-28: 4557 B + 10 %)",
       "path": "packages/source-core/dist/index.js",
       "import": "{ createHttpRouter, createAccountMeter, createConnectionGuard }",
       "gzip": true,
       "ignore": [
         "@tuo/player-core",
         "@streamparser/json"
-      ]
+      ],
+      "limit": "5013 B"
     },
     {
-      "name": "iptv @tuo/source-core . tree-shaken: record orchestration (report)",
+      "name": "iptv @tuo/source-core . tree-shaken: record orchestration (frozen 2026-11-28: 2513 B + 10 %)",
       "path": "packages/source-core/dist/index.js",
       "import": "{ addSource, resolveSourceRecord, reprobeSourceRecord, noteLiveSync }",
       "gzip": true,
       "ignore": [
         "@tuo/player-core",
         "@streamparser/json"
-      ]
+      ],
+      "limit": "2765 B"
     },
     {
-      "name": "iptv @tuo/source-m3u . (report, excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @tuo/source-m3u . (frozen 2026-11-28: 6394 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
       "path": "packages/source-m3u/dist/index.js",
       "gzip": true,
       "ignore": [
         "@tuo/source-core",
         "@tuo/player-core"
-      ]
+      ],
+      "limit": "7034 B"
     },
     {
-      "name": "iptv @tuo/source-m3u ./descriptor (report, excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @tuo/source-m3u ./descriptor (frozen 2026-11-28: 492 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
       "path": "packages/source-m3u/dist/descriptor.js",
       "gzip": true,
       "ignore": [
         "@tuo/source-core",
         "@tuo/player-core"
-      ]
+      ],
+      "limit": "542 B"
     },
     {
-      "name": "iptv @tuo/source-m3u ./resolver (report, excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @tuo/source-m3u ./resolver (frozen 2026-11-28: 956 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
       "path": "packages/source-m3u/dist/resolver.js",
       "gzip": true,
       "ignore": [
         "@tuo/source-core",
         "@tuo/player-core"
-      ]
+      ],
+      "limit": "1052 B"
     },
     {
-      "name": "iptv @tuo/source-xtream . (report, excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @tuo/source-xtream . (frozen 2026-11-28: 5493 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
       "path": "packages/source-xtream/dist/index.js",
       "gzip": true,
       "ignore": [
         "@tuo/source-core",
         "@tuo/player-core"
-      ]
+      ],
+      "limit": "6043 B"
     },
     {
-      "name": "iptv @tuo/source-xtream ./descriptor (report, excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @tuo/source-xtream ./descriptor (frozen 2026-11-28: 871 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
       "path": "packages/source-xtream/dist/descriptor.js",
       "gzip": true,
       "ignore": [
         "@tuo/source-core",
         "@tuo/player-core"
-      ]
+      ],
+      "limit": "959 B"
     },
     {
-      "name": "iptv @tuo/source-xtream ./resolver (report, excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @tuo/source-xtream ./resolver (frozen 2026-11-28: 1143 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
       "path": "packages/source-xtream/dist/resolver.js",
       "gzip": true,
       "ignore": [
         "@tuo/source-core",
         "@tuo/player-core"
-      ]
+      ],
+      "limit": "1258 B"
     },
     {
-      "name": "iptv @tuo/source-stalker ./descriptor (report, excl. @tuo/source-core)",
+      "name": "iptv @tuo/source-stalker ./descriptor (frozen 2026-11-28: 832 B + 10 %; excl. @tuo/source-core)",
       "path": "packages/source-stalker/dist/descriptor.js",
       "gzip": true,
       "ignore": [
         "@tuo/source-core"
-      ]
+      ],
+      "limit": "916 B"
     },
     {
-      "name": "iptv @tuo/epg-xmltv . (report, excl. @tuo/source-core, htmlparser2, fflate)",
+      "name": "iptv @tuo/epg-xmltv . (frozen 2026-11-28: 3678 B + 10 %; excl. @tuo/source-core, htmlparser2, fflate)",
       "path": "packages/epg-xmltv/dist/index.js",
       "gzip": true,
       "ignore": [
         "@tuo/source-core",
         "htmlparser2",
         "fflate"
-      ]
+      ],
+      "limit": "4046 B"
     },
     {
-      "name": "iptv @tuo/epg-xmltv ./gunzip (report, excl. @tuo/source-core, htmlparser2, fflate)",
+      "name": "iptv @tuo/epg-xmltv ./gunzip (frozen 2026-11-28: 496 B + 10 %; excl. @tuo/source-core, htmlparser2, fflate)",
       "path": "packages/epg-xmltv/dist/gunzip.js",
       "gzip": true,
       "ignore": [
         "@tuo/source-core",
         "htmlparser2",
         "fflate"
-      ]
+      ],
+      "limit": "546 B"
     },
     {
-      "name": "iptv @tuo/meta-core . (report, excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @tuo/meta-core . (frozen 2026-11-28: 3330 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
       "path": "packages/meta-core/dist/index.js",
       "gzip": true,
       "ignore": [
         "@tuo/source-core",
         "@tuo/player-core"
-      ]
+      ],
+      "limit": "3664 B"
     },
     {
-      "name": "iptv @tuo/meta-tmdb . (report, excl. @tuo/meta-core, @tuo/source-core)",
+      "name": "iptv @tuo/meta-tmdb . (frozen 2026-11-28: 2491 B + 10 %; excl. @tuo/meta-core, @tuo/source-core)",
       "path": "packages/meta-tmdb/dist/index.js",
       "gzip": true,
       "ignore": [
         "@tuo/meta-core",
         "@tuo/source-core"
-      ]
+      ],
+      "limit": "2741 B"
     },
     {
-      "name": "iptv @tuo/meta-cinemeta . (report, excl. @tuo/meta-core, @tuo/source-core)",
+      "name": "iptv @tuo/meta-cinemeta . (frozen 2026-11-28: 2225 B + 10 %; excl. @tuo/meta-core, @tuo/source-core)",
       "path": "packages/meta-cinemeta/dist/index.js",
       "gzip": true,
       "ignore": [
         "@tuo/meta-core",
         "@tuo/source-core"
-      ]
+      ],
+      "limit": "2448 B"
     },
     {
-      "name": "iptv @tuo/catalog-store . (report, excl. @tuo/source-core, @leeoniya/ufuzzy, idb)",
+      "name": "iptv @tuo/catalog-store . (frozen 2026-11-28: 13896 B + 10 %; excl. @tuo/source-core, @leeoniya/ufuzzy, idb)",
       "path": "packages/catalog-store/dist/index.js",
       "gzip": true,
       "ignore": [
         "@tuo/source-core",
         "@leeoniya/ufuzzy",
         "idb"
-      ]
+      ],
+      "limit": "15286 B"
     },
     {
-      "name": "iptv @tuo/catalog-store ./memory (report, excl. @tuo/source-core, @leeoniya/ufuzzy, idb)",
+      "name": "iptv @tuo/catalog-store ./memory (frozen 2026-11-28: 666 B + 10 %; excl. @tuo/source-core, @leeoniya/ufuzzy, idb)",
       "path": "packages/catalog-store/dist/memory.js",
       "gzip": true,
       "ignore": [
         "@tuo/source-core",
         "@leeoniya/ufuzzy",
         "idb"
-      ]
+      ],
+      "limit": "733 B"
     },
     {
-      "name": "iptv @tuo/catalog-store ./idb (report, excl. @tuo/source-core, @leeoniya/ufuzzy, idb)",
+      "name": "iptv @tuo/catalog-store ./idb (frozen 2026-11-28: 979 B + 10 %; excl. @tuo/source-core, @leeoniya/ufuzzy, idb)",
       "path": "packages/catalog-store/dist/idb.js",
       "gzip": true,
       "ignore": [
         "@tuo/source-core",
         "@leeoniya/ufuzzy",
         "idb"
-      ]
+      ],
+      "limit": "1077 B"
     },
     {
-      "name": "iptv @tuo/player-subs-srt . (report, excl. @tuo/player-core, subsrt-ts)",
+      "name": "iptv @tuo/player-subs-srt . (frozen 2026-11-28: 877 B + 10 %; excl. @tuo/player-core, subsrt-ts)",
       "path": "packages/subs-srt/dist/index.js",
       "gzip": true,
       "ignore": [
         "@tuo/player-core",
         "subsrt-ts"
-      ]
+      ],
+      "limit": "965 B"
     },
     {
       "name": "subs-srt lazy chunk incl. subsrt-ts",
@@ -526,6 +550,66 @@
       "ignore": [
         "@tuo/player-core"
       ]
+    },
+    {
+      "name": "iptv app web: initial UI JS (gzip; target 180 kB, report-only)",
+      "path": "apps/iptv/web/dist/web/assets/index-*.js",
+      "gzip": true,
+      "rolldown": false
+    },
+    {
+      "name": "iptv app web: data-worker.js (gzip; target 45 kB, report-only)",
+      "path": "apps/iptv/web/dist/web/data-worker.js",
+      "gzip": true,
+      "rolldown": false
+    },
+    {
+      "name": "iptv app web: epg-addon.js (gzip; target 30 kB, report-only)",
+      "path": "apps/iptv/web/dist/web/epg-addon.js",
+      "gzip": true,
+      "rolldown": false
+    },
+    {
+      "name": "iptv app tizen: initial UI JS incl. polyfills (gzip; target 200 kB, report-only)",
+      "path": [
+        "apps/iptv/web/dist/tizen/assets/index-legacy-*.js",
+        "apps/iptv/web/dist/tizen/assets/polyfills-legacy-*.js"
+      ],
+      "gzip": true,
+      "rolldown": false
+    },
+    {
+      "name": "iptv app tizen: data-worker.js (gzip; target 45 kB, report-only)",
+      "path": "apps/iptv/web/dist/tizen/data-worker.js",
+      "gzip": true,
+      "rolldown": false
+    },
+    {
+      "name": "iptv app tizen: epg-addon.js (gzip; target 30 kB, report-only)",
+      "path": "apps/iptv/web/dist/tizen/epg-addon.js",
+      "gzip": true,
+      "rolldown": false
+    },
+    {
+      "name": "iptv app webos: initial UI JS incl. polyfills (gzip; target 200 kB, report-only)",
+      "path": [
+        "apps/iptv/web/dist/webos/assets/index-legacy-*.js",
+        "apps/iptv/web/dist/webos/assets/polyfills-legacy-*.js"
+      ],
+      "gzip": true,
+      "rolldown": false
+    },
+    {
+      "name": "iptv app webos: data-worker.js (gzip; target 45 kB, report-only)",
+      "path": "apps/iptv/web/dist/webos/data-worker.js",
+      "gzip": true,
+      "rolldown": false
+    },
+    {
+      "name": "iptv app webos: epg-addon.js (gzip; target 30 kB, report-only)",
+      "path": "apps/iptv/web/dist/webos/epg-addon.js",
+      "gzip": true,
+      "rolldown": false
     }
   ],
   "browserslist": [
