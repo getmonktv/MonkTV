@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, screen } from '@testing-library/react';
+import { RowFlag, type EpgWindow } from '../../contracts';
+import { FAKE_SOURCE_ID } from '../../testing/fake-data';
+import { useLiveSession } from '../live/session';
+import { harness, installLayout, press, renderWith } from '../live/testkit';
+import { cellBox, nowLine, openingStart, programmeAt, programmesIn, shiftStart, snap, SNAP_SEC, TV_WIDTH_SEC } from './grid';
+import { Screen } from './index';
+import { strings } from './strings';
+
+const flush = async (ms = 0) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
+const NOW = Date.UTC(2026, 10, 28, 20, 47, 0);
+
+/** Two channels: 0 has 30-min programmes from 18:00, 1 has none. */
+function win(): EpgWindow {
+  const t0 = Date.UTC(2026, 10, 28, 18, 0, 0) / 1000;
+  const n = 12;
+  return {
+    ch: Uint32Array.of(7, 9), start: Uint32Array.from({ length: n }, (_, k) => t0 + k * 1800),
+    stop: Uint32Array.from({ length: n }, (_, k) => t0 + (k + 1) * 1800), title: Array.from({ length: n }, (_, k) => `P${k}`),
+    offsets: Uint32Array.of(0, n, n),
+  };
+}
+
+describe('guide grid model', () => {
+  it('opens snapped to 30 min with the now-line near 1/3', () => {
+    const now = NOW / 1000;
+    const start = openingStart(now);
+    expect(start % SNAP_SEC).toBe(0);
+    const f = nowLine(now, start)!;
+    expect(f).toBeGreaterThanOrEqual(1 / 3);
+    expect(f).toBeLessThan(1 / 3 + SNAP_SEC / TV_WIDTH_SEC);
+    expect(nowLine(now, start + TV_WIDTH_SEC + 60)).toBeUndefined();
+  });
+
+  it('shifts the window by 30 min steps', () => {
+    const s = snap(NOW / 1000);
+    expect(shiftStart(s, 1)).toBe(s + 1800);
+    expect(shiftStart(s, -3)).toBe(s - 5400);
+    expect(shiftStart(s, -10, s - 3600)).toBe(s - 3600);
+  });
+
+  it('finds the programmes of a row by binary search', () => {
+    const w = win();
+    const from = Date.UTC(2026, 10, 28, 19, 15, 0) / 1000; // inside P2 (19:00-19:30)
+    const [a, b] = programmesIn(w, 0, from, from + TV_WIDTH_SEC);
+    expect(w.title.slice(a, b)).toEqual(['P2', 'P3', 'P4', 'P5', 'P6']);
+    expect(programmesIn(w, 1, from, from + TV_WIDTH_SEC)).toEqual([12, 12]);
+    expect(w.title[programmeAt(w, a, b, from + 1800)]).toBe('P3');
+    const box = cellBox(w.start[a]!, w.stop[a]!, from);
+    expect(box.left).toBe(0);
+    expect(box.width).toBeCloseTo(15 / 120);
+  });
+});
+
+describe('Guide screen', () => {
+  beforeAll(() => installLayout());
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW); });
+  afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+  async function mount(railId = 'cat:1') {
+    const h = harness({ now: () => NOW });
+    useLiveSession.setState({ railId });
+    renderWith(h, <Screen nav={h.nav} />);
+    await flush(100);
+    return { h, s: h.data.section(FAKE_SOURCE_ID, 'live')! };
+  }
+
+  it('lists every channel of the selected group; rows without data get one "No information" block', async () => {
+    const { h, s } = await mount();
+    const members = Array.from(s.members(1));
+    const channels = members.filter((i) => !(s.flags[i]! & RowFlag.separator));
+    const noEpg = channels.map((i) => members.indexOf(i)).filter((p) => !h.data.hasEpg(members[p]!));
+    const withEpg = channels.map((i) => members.indexOf(i)).filter((p) => h.data.hasEpg(members[p]!));
+    for (const p of noEpg) {
+      if (!screen.queryByTestId(`guide-row-${p}`)) continue; // not mounted (virtualized)
+      expect(screen.getByTestId(`guide-noinfo-${p}`).textContent).toBe(strings.en.noInfo);
+    }
+    for (const p of withEpg) {
+      if (!screen.queryByTestId(`guide-row-${p}`)) continue;
+      expect(screen.queryByTestId(`guide-noinfo-${p}`)).toBeNull();
+      expect(screen.getByTestId(`guide-cell-${p}-0`)).toBeTruthy();
+    }
+    expect(screen.getAllByRole('heading').length).toBeGreaterThan(0); // the group's separator row
+    // one batched window request for the mounted rows only
+    const calls = h.data.calls.filter((c) => c.method === 'epg.window');
+    expect(calls).toHaveLength(1);
+    expect((calls[0]!.args[1] as number[]).every((i) => !(s.flags[i]! & RowFlag.separator))).toBe(true);
+  });
+
+  it('draws the now-line at ~1/3 and shifts the window on FF/RW, refetching the window', async () => {
+    const { h } = await mount();
+    const frac = Number(screen.getByTestId('guide-now-line').getAttribute('data-frac'));
+    expect(frac).toBeGreaterThanOrEqual(1 / 3);
+    expect(frac).toBeLessThan(1 / 3 + 0.25);
+    const windows = () => h.data.calls.filter((c) => c.method === 'epg.window').map((c) => c.args[2] as number);
+    const first = windows()[0]!;
+    expect(first).toBe(openingStart(NOW / 1000));
+    press('MediaFastForward');
+    await flush(100);
+    expect(windows()).toEqual([first, first + 1800]);
+    const frac2 = Number(screen.getByTestId('guide-now-line').getAttribute('data-frac'));
+    expect(frac2).toBeCloseTo(frac - 0.25, 5);
+    press('MediaRewind'); press('MediaRewind');
+    await flush(100);
+    expect(windows().slice(-1)).toEqual([first - 1800]);
+  });
+
+  it('Back pops through nav and marks returning', async () => {
+    const { h } = await mount();
+    press('Escape');
+    expect(h.navCalls).toEqual([{ method: 'back' }]);
+    expect(useLiveSession.getState().returning).toBe(true);
+  });
+});
+
+describe('strings', () => {
+  it('exist in both locales for Guide', () => {
+    expect(Object.keys(strings.it).sort()).toEqual(Object.keys(strings.en).sort());
+    for (const v of [...Object.values(strings.it), ...Object.values(strings.en)]) expect(v.length).toBeGreaterThan(0);
+  });
+});
