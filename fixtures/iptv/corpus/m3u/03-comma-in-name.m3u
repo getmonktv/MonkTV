@@ -1,0 +1,3 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="n.one" group-title="Film",Il Buono, il Brutto, il Cattivo (1966)
+http://localhost:4100/media/movie.mp4

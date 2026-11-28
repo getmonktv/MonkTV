@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:0 tvg-id="s.zero" tvg-shift="0" tvg-chno="7" group-title="Shift",Shift Zero
+http://localhost:4100/media/live.ts
+#EXTINF:-1 tvg-id="s.neg" tvg-shift="-1.5" tvg-chno="8" group-title="Shift",Shift Negativo
+http://localhost:4100/media/live.ts

@@ -1,0 +1,3 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="ns.one"tvg-name="Senza Spazi"group-title="Spazi",Senza Spazi
+http://localhost:4100/media/live.ts

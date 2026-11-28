@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv>
+  <channel id="ent.it"><display-name>Entit&#224; &amp; Co</display-name></channel>
+  <programme start="20261128120000 +0100" stop="20261128130000 +0100" channel="ent.it">
+    <title>Gatti &amp; Topi &lt;Speciale&gt; &quot;Live&quot; &#39;s</title>
+    <desc><![CDATA[Una <b>descrizione</b> con & e <tag>]]></desc>
+  </programme>
+  <programme start="20261128130000 +0100" stop="20261128140000 +0100" channel="ent.it">
+    <title>Caff&#232; Insieme</title>
+    <desc>Testo &#x2013; con trattino</desc>
+  </programme>
+</tv>

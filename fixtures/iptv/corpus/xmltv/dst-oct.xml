@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv>
+  <channel id="dst.it"><display-name>Ora Legale</display-name></channel>
+  <programme start="20261025013000 +0200" stop="20261025023000 +0200" channel="dst.it"><title>Prima del cambio</title></programme>
+  <programme start="20261025023000 +0200" stop="20261025020000 +0100" channel="dst.it"><title>Ora ripetuta A</title></programme>
+  <programme start="20261025020000 +0100" stop="20261025030000 +0100" channel="dst.it"><title>Ora ripetuta B</title></programme>
+  <programme start="20261025030000 +0100" stop="20261025040000 +0100" channel="dst.it"><title>Dopo il cambio</title></programme>
+</tv>

@@ -1,0 +1,7 @@
+#EXTM3U
+#EXTINF:-1 group-title="Proto",RTMP Uno
+rtmp://rtmp.example.invalid/live/uno
+#EXTINF:-1 group-title="Proto",UDP Due
+udp://@239.1.1.1:1234
+#EXTINF:-1 group-title="Proto",RTSP Tre
+rtsp://rtsp.example.invalid/tre

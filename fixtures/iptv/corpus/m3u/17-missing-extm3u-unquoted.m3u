@@ -1,0 +1,2 @@
+#EXTINF:-1 tvg-id=unq.one group-title=Unquoted,Senza Header
+http://localhost:4100/media/live.ts

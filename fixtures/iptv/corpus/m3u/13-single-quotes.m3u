@@ -1,0 +1,3 @@
+#EXTM3U
+#EXTINF:-1 tvg-id='sq.one' tvg-name='Apici Singoli' group-title='Apici',Apici Singoli
+http://localhost:4100/media/live.ts
