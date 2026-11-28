@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent } from '@testing-library/react';
+import { RowFlag, type MediaKind, type SearchResult } from '../../contracts';
+import { FAKE_SOURCE_ID, FakeDataClient } from '../../testing/fake-data';
+import { harness, renderScreen, settle } from '../movies/testkit';
+import { DEBOUNCE_TV_MS, PER_SECTION, createSearchRunner, groupResults } from './model';
+import { Screen } from './index';
+import { strings } from './strings';
+
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+function runner(data: FakeDataClient, focus?: MediaKind) {
+  const results: { q: string; r: SearchResult | undefined }[] = [];
+  const spy = vi.spyOn(data, 'search');
+  const r = createSearchRunner({ search: (q, o) => data.search(q, o), source: FAKE_SOURCE_ID, delayMs: DEBOUNCE_TV_MS, focus: () => focus,
+    onResult: (q, res) => results.push({ q, r: res }) });
+  return { r, spy, results };
+}
+
+describe('search runner', () => {
+  it('debounces keystrokes by 150 ms on TV', async () => {
+    vi.useFakeTimers();
+    const { r, spy } = runner(new FakeDataClient());
+    r.input('a'); vi.advanceTimersByTime(50);
+    r.input('al'); vi.advanceTimersByTime(50);
+    r.input('alb');
+    vi.advanceTimersByTime(DEBOUNCE_TV_MS - 1);
+    expect(spy).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0]![0]).toBe('alb');
+    r.dispose();
+  });
+
+  it('reuses the previous token only when the query extends the previous one', async () => {
+    vi.useFakeTimers();
+    const { r, spy, results } = runner(new FakeDataClient());
+    r.input('al');
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_TV_MS);
+    expect(spy.mock.calls[0]![1].prev).toBeUndefined();
+    const first = results[results.length - 1]!.r!;
+    r.input('alb');
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_TV_MS);
+    expect(spy.mock.calls[1]![1].prev).toBe(first.token);
+    r.input('mare');
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_TV_MS);
+    expect(spy.mock.calls[2]![1].prev).toBeUndefined();
+    expect(spy.mock.calls[2]![1]).toMatchObject({ limit: PER_SECTION, source: FAKE_SOURCE_ID, kinds: ['live', 'movie', 'series'] });
+    r.input('');
+    expect(results[results.length - 1]).toEqual({ q: '', r: undefined });
+    r.dispose();
+  });
+
+  it('asks for the focused section first and drops stale responses', async () => {
+    vi.useFakeTimers();
+    const data = new FakeDataClient({ latencyMs: 300 });
+    const { r, spy, results } = runner(data, 'movie');
+    r.input('al');
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_TV_MS);   // 'al' in flight until +300 ms
+    r.input('alb');                                       // 'alb' issued at +150 ms, before 'al' answers
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_TV_MS + 300);
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(spy.mock.calls[0]![1]).toMatchObject({ focus: 'movie', kinds: ['movie', 'live', 'series'] });
+    expect(results.map((x) => x.q)).toEqual(['alb']);
+    r.dispose();
+  });
+});
+
+describe('grouping', () => {
+  it('groups Live / Movies / Series, focused first, ≤ 50 each, and drops adult rows', async () => {
+    const data = new FakeDataClient();
+    const sec = (k: MediaKind) => data.section(FAKE_SOURCE_ID, k);
+    const res = await data.search('a', { kinds: ['live', 'movie', 'series'], limit: 50 });
+    const live = sec('live')!;
+    const adult = Array.from({ length: live.count }, (_, i) => i).find((i) => live.flags[i]! & RowFlag.adult)!;
+    const injected: SearchResult = { ...res, hits: [{ source: FAKE_SOURCE_ID, kind: 'live', idx: adult, score: 9 }, ...res.hits] };
+    const items = groupResults(injected, 'series', sec);
+    const heads = items.filter((x) => x.t === 'h').map((x) => x.kind);
+    expect(heads[0]).toBe('series');
+    expect(heads).toEqual(['series', 'live', 'movie']);
+    for (const k of ['live', 'movie', 'series'] as const) expect(items.filter((x) => x.t === 'hit' && x.kind === k).length).toBeLessThanOrEqual(PER_SECTION);
+    expect(items.some((x) => x.t === 'hit' && x.kind === 'live' && x.idx === adult)).toBe(false);
+  });
+});
+
+describe('Search screen', () => {
+  it('types, shows grouped results, emits search:results and opens a hit', async () => {
+    const h = harness({ deviceClass: 'tv' });
+    const spy = vi.spyOn(h.data, 'search');
+    const { getByTestId } = renderScreen(Screen, h);
+    act(() => { fireEvent.change(getByTestId('search-input'), { target: { value: 'Mar' } }); });
+    act(() => { fireEvent.change(getByTestId('search-input'), { target: { value: 'Mare' } }); });
+    await settle(DEBOUNCE_TV_MS + 50);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0]![0]).toBe('Mare');
+    expect(h.marks).toContain('search:results');
+    expect(getByTestId('results-live').textContent).toContain(strings.en.live);
+    const liveHit = getByTestId('screen-search').querySelector('[data-testid^="hit-live-"]')!;
+    const idx = Number(liveHit.getAttribute('data-testid')!.slice('hit-live-'.length));
+    fireEvent.click(liveHit);
+    await settle();
+    expect(h.playback.callsOf('play')[0]!.args[0].ref.rid).toBe(1000 + idx);
+    expect(h.pushes).toEqual([{ screen: 'player' }]);
+  });
+
+  it('digits match channel numbers', async () => {
+    const h = harness();
+    const { getByTestId } = renderScreen(Screen, h);
+    act(() => { fireEvent.change(getByTestId('search-input'), { target: { value: '12' } }); });
+    await settle(150);
+    const live = h.data.section(FAKE_SOURCE_ID, 'live')!;
+    const ch12 = Array.from({ length: live.count }, (_, i) => i).find((i) => live.num![i] === 12)!;
+    expect(getByTestId(`hit-live-${ch12}`)).toBeTruthy();
+  });
+});
+
+describe('strings', () => {
+  it('both locales have the same non-empty keys', () => {
+    expect(Object.keys(strings.it).sort()).toEqual(Object.keys(strings.en).sort());
+    for (const v of [...Object.values(strings.it), ...Object.values(strings.en)]) expect(v.length).toBeGreaterThan(0);
+  });
+});
