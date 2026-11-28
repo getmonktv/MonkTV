@@ -7,7 +7,7 @@ import type { MediaKind, ScreenProps, SectionView, SourceId } from '../../contra
 import { ALL, cellSize, gridView, hotRow, posterUrl } from '../movies/model';
 import { createGridStore, type GridStore } from '../movies/store';
 import { PosterCell, colors, type CellContext } from '../movies/grid';
-import { useSyncStatus, useUserTick } from '../movies/hooks';
+import { useSyncStatus, useUserTick, useVerdictRev } from '../movies/hooks';
 import { strings as gridStrings } from '../movies/strings';
 import { fmt } from '../detail/strings';
 import { FocusButton } from '../detail/ui';
@@ -101,12 +101,13 @@ function RecentRow({ title, kind, section, source, nav }:
   const store: GridStore = useMemo(() => createGridStore(), []);
   useEffect(() => () => store.dispose(), [store]);
   const view = useMemo(() => gridView(section, ALL, 'added').subarray(0, ROW_LIMIT), [section]);
+  const verdictRev = useVerdictRev(playback);
   const ctx = useMemo<CellContext>(() => ({
     section, store, cell: cellSize(target.deviceClass), deviceClass: target.deviceClass, strings: gridStrings[locale], prefix: `home-${kind}`,
     canPlay: (i) => playback.canPlay(hotRow(source, kind, section, i)),
     open: (i) => nav.push('detail', { kind, idx: i }),
     focus: (pos) => store.move(pos),
-  }), [section, store, target.deviceClass, locale, kind, playback, source, nav]);
+  }), [section, store, target.deviceClass, locale, kind, playback, source, nav, verdictRev]);
   if (!view.length) return null;
   return (
     <>

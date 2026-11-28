@@ -10,6 +10,7 @@ import { keepAwakeFor } from '../platform/keepAwake';
 import { keyMapFor } from '../platform/keys';
 import { createPrefs, pageProtocol, wantsMuted } from '../platform/storage';
 import { idbHotReader, spawnDataWorker, startInThreadHost } from '../platform/worker';
+import { PREF } from '../screens/settings/prefs';
 import { createSettingsBackend, type ShellSettings } from './settings';
 import { localeOf } from './strings';
 
@@ -22,7 +23,7 @@ export function createAppServices(plugins: AppPluginsUi): WebAppServices {
   const chosen = settings.get<string>('app:locale');
   const boot = bootDataPort({ makeWorker: () => spawnDataWorker(), inThread: () => startInThreadHost() });
   const proto = pageProtocol();
-  const base = { boot, prefs, readHot: idbHotReader(), descriptors: plugins.sources };
+  const base = { boot, prefs, readHot: idbHotReader(), descriptors: plugins.sources, deviceClass: target.deviceClass };
   const data = createDataClient(proto ? Object.assign(base, { pageProtocol: proto }) : base);
   const seen = new Set<PerfMark>();
   const marks = (m: PerfMark): void => {
@@ -39,7 +40,29 @@ export function createAppServices(plugins: AppPluginsUi): WebAppServices {
     lessons: createLessonStore(prefs),
     marks,
     keepAwake: keepAwakeFor(target),
+    // Settings → Sources (descriptor `settings`: format preference, User-Agent) reach the resolver cfg.
+    sourceSettings: (source) => settings.get<Record<string, unknown>>(PREF.sourceSettings(source)),
+    // Settings → Player default languages, applied once per session when the tracks are known.
+    languages: () => {
+      const audio = settings.get<string>(PREF.audioLang), text = settings.get<string>(PREF.subLang);
+      return { ...(audio ? { audio } : {}), ...(text ? { text } : {}) };
+    },
   });
+  // EPG URLs and offsets from Settings go to the data host (it ingests XMLTV); re-sent whenever they change.
+  const pushEpgPrefs = (): void => {
+    const list = data.sources().map((r) => ({
+      source: r.id,
+      urls: (settings.get<string[]>(PREF.epgUrls) ?? []).filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)),
+      epgUrl: (settings.get<Record<string, string>>(PREF.sourceSettings(r.id)) ?? {}).epgUrl,
+      offsetMin: Number(settings.get<number>(PREF.epgOffsetSource(r.id))) || 0,
+      channels: settings.get<Record<string, number>>(PREF.epgOffsetChannels(r.id)) ?? {},
+    }));
+    data.setEpgPrefs(list);
+  };
+  void data.ready.then(pushEpgPrefs, () => undefined);
+  let knownSources = -1;
+  data.sync.on(() => { const n = data.sources().length; if (n !== knownSources) { knownSources = n; pushEpgPrefs(); } });
+  settings.on((k) => { if (k === PREF.epgUrls || k.startsWith('epg:offset:') || /^source:.*:settings$/.test(k)) pushEpgPrefs(); });
   let log: readonly string[] = [];
   const refreshLog = (): void => { void data.diagnostics().then((l) => { log = l; }, () => undefined); };
   data.sync.on(() => refreshLog());

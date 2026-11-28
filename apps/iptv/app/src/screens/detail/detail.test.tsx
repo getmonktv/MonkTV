@@ -132,6 +132,37 @@ describe('series detail', () => {
   });
 });
 
+describe('without a provider detail (M3U, degraded, get_vod_info failure)', () => {
+  it('still shows the title and Play when data.detail() rejects', async () => {
+    const h = harness();
+    h.data.detail = () => Promise.reject(Object.assign(new Error('no detail for this source'), { code: 'NO_DETAIL' }));
+    const { getByTestId, queryByTestId } = renderScreen(Screen, h, { kind: 'movie', idx: 0 });
+    await settle();
+    expect(getByTestId('detail-title')).toBeTruthy();
+    expect(queryByTestId('detail-plot')).toBeNull();
+    fireEvent.click(getByTestId('movie-play'));
+    await settle();
+    expect(h.playback.callsOf('play')).toHaveLength(1);
+  });
+
+  it('m3u-only series: episodes come from data.episodes and play with their own locator', async () => {
+    const h = harness();
+    h.data.detail = () => Promise.reject(new Error('no detail'));
+    const loc = { k: 'url' as const, url: 'https://cdn.example/series/7001.mkv' };
+    (h.data as unknown as { episodes: () => Promise<unknown[]> }).episodes = () => Promise.resolve([
+      { series: 1, rid: 7001, season: 1, ep: 1, title: 'Pilot', ext: Ext.mkv, loc },
+      { series: 1, rid: 7002, season: 1, ep: 2, ext: Ext.mkv, loc: { k: 'url', url: 'https://cdn.example/series/7002.mkv' } },
+    ]);
+    const { getByTestId } = renderScreen(Screen, h, { kind: 'series', idx: 0 });
+    await settle();
+    fireEvent.click(getByTestId('episode-play-7001'));
+    await settle();
+    const req = h.playback.callsOf('play')[0]!.args[0];
+    expect(req.episode).toEqual({ rid: 7001, ext: Ext.mkv });
+    expect(req.row?.loc).toEqual(loc);
+  });
+});
+
 describe('enrichment (stretch)', () => {
   it('shows the localized plot, IMDb rating and the TMDB attribution after open', async () => {
     const view: MetaView = { id: 'tmdb:movie:1', lang: 'en', overview: 'Localized plot', ratings: { imdb: 7.46 }, sources: { plot: 'tmdb', 'ratings.imdb': 'cinemeta' } };

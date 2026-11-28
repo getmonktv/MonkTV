@@ -9,8 +9,6 @@ import type {
 } from '@tuo/meta-core';
 
 export const CINEMETA_BASE_URL = 'https://v3-cinemeta.strem.io';
-export const CINEMETA_DISCLOSURE = 'Cinemeta is a free community service run for Stremio. When it is on, the IMDb ids of the titles you open ' +
-  'are sent to it. It has no service guarantee and its data is in English only.';
 
 export interface CinemetaOptions {
   baseUrl?: string;
@@ -176,12 +174,5 @@ export function createCinemeta(o: CinemetaOptions = {}): MetaProvider {
   return { id: 'cinemeta', apiVersion: 1, needsKey: false, languages: ['en'], provides: PROVIDES, ids: ['imdb'], lookup, fetch: fetchRecord };
 }
 
-export const cinemetaDescriptor: MetaProviderDescriptor = {
-  label: 'Cinemeta', needsKey: false, settings: [], secrets: [], optIn: true, disclosure: CINEMETA_DISCLOSURE,
-};
-
-export const cinemetaEntry: MetaProviderEntry = {
-  id: 'cinemeta',
-  descriptor: cinemetaDescriptor,
-  load: () => Promise.resolve(createCinemeta()),
-};
+// The registry entry and descriptor live in ./descriptor (pure, lazy load()); re-exported for the root entry.
+export { CINEMETA_DISCLOSURE, cinemetaDescriptor, cinemetaEntry } from './descriptor';

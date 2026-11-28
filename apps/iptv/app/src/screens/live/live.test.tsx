@@ -213,6 +213,56 @@ describe('Live model', () => {
   });
 });
 
+describe('Live parental locks', () => {
+  it('adult and Settings-locked categories are hidden, also from All, until the PIN is entered', async () => {
+    const h = harness();
+    const s = h.data.section(FAKE_SOURCE_ID, 'live')!;
+    const adult = s.categories.findIndex((c) => c.adult);
+    const lockedCat = adult === 0 ? 1 : 0;
+    await h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: {}, locked: [s.categories[lockedCat]!.rid] });
+    await h.data.user.pin.set('1234');
+    const { r } = await mount(h);
+    expect(r.container.querySelector(`[data-testid="live-rail-cat:${adult}"]`)).toBeNull();
+    expect(r.container.querySelector(`[data-testid="live-rail-cat:${lockedCat}"]`)).toBeNull();
+    expect(screen.getByTestId('live-rail-locked').textContent).toContain('2');
+    // 'All' leaves out the rows of locked categories
+    const lockedRows = new Set([...s.members(adult), ...s.members(lockedCat)]);
+    const allCount = Number(screen.getByTestId('live-rail-all').textContent!.replace(/\D+/g, ''));
+    let expected = 0;
+    for (let i = 0; i < s.count; i++) if (!(s.flags[i]! & RowFlag.separator) && !lockedRows.has(i) && !(s.flags[i]! & RowFlag.adult)) expected++;
+    expect(allCount).toBe(expected);
+    const first = s.members(adult)[1]!;
+    expect(r.container.querySelector(`[data-testid="live-row-${first}"]`)).toBeNull();
+    expect(lockedRows.size).toBeGreaterThan(0);
+    // open the locked entry and type a wrong, then the right PIN
+    await act(async () => { screen.getByTestId('live-rail-locked').click(); });
+    await flush(10);
+    expect(screen.getByTestId('live-pin')).toBeTruthy();
+    for (const d of '9999') { await act(async () => { screen.getByTestId(`live-pin-${d}`).click(); }); }
+    await flush(10);
+    expect(screen.getByTestId('live-pin-message').textContent).toBe(strings.en.pinWrong);
+    for (const d of '1234') { await act(async () => { screen.getByTestId(`live-pin-${d}`).click(); }); }
+    await flush(10);
+    expect(useLiveSession.getState().unlocked).toBe(true);
+    expect(screen.getByTestId(`live-rail-cat:${adult}`)).toBeTruthy();
+    expect(r.container.querySelector('[data-testid="live-rail-locked"]')).toBeNull();
+  });
+
+  it('OK records live history once (the controller does it), and data events do not emit nav:category-painted', async () => {
+    const { h } = await mount();
+    h.marks.length = 0;
+    await act(async () => { await h.data.user.setFavorite(`${FAKE_SOURCE_ID}|live|1` as never, true); });
+    await act(async () => { h.data.emitSync({ source: FAKE_SOURCE_ID, phase: 'vod' }); });
+    await flush(50);
+    expect(h.marks.filter((m) => m === 'nav:category-painted')).toHaveLength(0);
+    const before = h.data.user.history().length;
+    await act(async () => { screen.getByTestId('live-row-1').click(); });
+    await flush(10);
+    expect(h.playback.callsOf('play')).toHaveLength(1);
+    expect(h.data.user.history().length).toBe(before); // FakePlaybackController does not write history; Live no longer does
+  });
+});
+
 describe('strings', () => {
   it('exist in both locales for Live', () => {
     expect(Object.keys(strings.it).sort()).toEqual(Object.keys(strings.en).sort());

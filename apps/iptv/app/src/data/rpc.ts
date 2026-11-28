@@ -3,7 +3,7 @@
 // protocol runs over a real Worker, over the in-thread fallback (a local port pair, §2.7 "No-worker fallback") and in
 // tests.
 import type {
-  AddSourceResult, EpgProgram, ItemRef, MediaKind, MovieDetail, RowView, SeriesDetail, SourceId, SourceInput, SourceRecord,
+  AddSourceResult, EpgProgram, EpisodeRow, ItemRef, MediaKind, MovieDetail, RemoteId, RowView, SeriesDetail, SourceId, SourceInput, SourceRecord,
 } from '@tuo/source-core';
 import type { EpgWindow, HotExport, SearchOptions, SearchResult, UserRecord } from '@tuo/catalog-store';
 import type { SyncStatus } from '../contracts';
@@ -19,6 +19,8 @@ export interface InitOptions {
   now: number;
   /** Page protocol, so an https page classifies http: final URLs as mixed content (§2.4). */
   pageProtocol?: string;
+  /** The UI thread's DeviceClass (tv vs tv-low is read from the platform API, which a worker does not have, §5.9). */
+  deviceClass?: import('@tuo/source-core').DeviceClass;
 }
 export interface InitResult {
   thread: 'worker' | 'ui';
@@ -37,7 +39,13 @@ export interface HostApi {
   setActive(id: SourceId): Promise<void>;
   hot(source: SourceId, kind: MediaKind): HotExport | undefined;
   row(source: SourceId, kind: MediaKind, i: number): Promise<RowView>;
+  /** Section indexes of rows by rid (-1 when absent); one rid → index map per section generation in the worker. */
+  indexOf(source: SourceId, kind: MediaKind, rids: RemoteId[]): Promise<number[]>;
   detail(ref: ItemRef): Promise<MovieDetail | SeriesDetail>;
+  /** Episodes of a series from the M3U (m3u-only / degraded mode, cold per-series chunks). */
+  episodes(source: SourceId, series: RemoteId): Promise<EpisodeRow[]>;
+  /** User EPG sources and offsets (Settings): XMLTV URLs first, then the provider's; offsets in minutes. */
+  setEpgPrefs(list: EpgPrefs[]): void;
   search(q: string, o: SearchOptions): Promise<SearchResult>;
   epgNowNext(source: SourceId, idx: number[]): Promise<EpgWindow>;
   epgWindow(source: SourceId, idx: number[], from: number, to: number): Promise<EpgWindow>;
@@ -50,6 +58,18 @@ export interface HostApi {
   user(op: UserOp): Promise<UserRecord>;
   pinVerify(pin: string): Promise<boolean>;
   diagnostics(): string[];
+}
+
+export interface EpgPrefs {
+  source: SourceId;
+  /** User XMLTV URLs (Settings → EPG sources), tried before the provider's. */
+  urls: string[];
+  /** Per-source EPG URL override (descriptor setting `epgUrl`). */
+  epgUrl?: string;
+  /** Whole-source offset, minutes. */
+  offsetMin: number;
+  /** Per-channel offsets, rid → minutes. */
+  channels: Record<string, number>;
 }
 
 export type UserOp =

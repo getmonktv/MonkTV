@@ -2,17 +2,29 @@
 // The list `data` is the SectionView index view itself; `listData` selects a Uint32Array or an Array.from copy (w4 measures both).
 import { RowFlag } from '../../contracts';
 import type { DataClient, ItemKey, SectionView, SourceId } from '../../contracts';
-import { indexOfKey, resolveRow } from './session';
+import { indexOfKey, rememberKey, resolveRow } from './session';
 import { liveKeyPrefix, sectionStats, type RailEntry } from './rail';
 
 export type NumberingMode = 'provider' | 'group' | 'sequential';
 export type ListDataMode = 'array' | 'typed';
 export type ListData = readonly number[] | Uint32Array;
 
-/** Row indexes of a rail entry (separators kept: they render as headers). */
-export function entryIndexes(s: SectionView, e: RailEntry | undefined, keys?: { favorites: readonly ItemKey[]; history: readonly ItemKey[] }): Uint32Array {
+/** Row indexes of a rail entry (separators kept: they render as headers); rows behind the parental PIN are left out. */
+export function entryIndexes(s: SectionView, e: RailEntry | undefined, keys?: { favorites: readonly ItemKey[]; history: readonly ItemKey[] }, blocked?: Uint8Array): Uint32Array {
+  const all = rawIndexes(s, e, keys);
+  if (!blocked) return all;
+  let n = 0;
+  for (let k = 0; k < all.length; k++) if (!blocked[all[k]!]) n++;
+  if (n === all.length) return all;
+  const out = new Uint32Array(n);
+  for (let k = 0, p = 0; k < all.length; k++) if (!blocked[all[k]!]) out[p++] = all[k]!;
+  return out;
+}
+
+function rawIndexes(s: SectionView, e: RailEntry | undefined, keys?: { favorites: readonly ItemKey[]; history: readonly ItemKey[] }): Uint32Array {
   if (!e) return new Uint32Array(0);
   switch (e.kind) {
+    case 'locked': return new Uint32Array(0);
     case 'all': return s.order('provider');
     case 'group': return s.members(e.cat);
     case 'catchup': return sectionStats(s).archive;
@@ -111,6 +123,15 @@ export async function learnKeys(data: DataClient, source: SourceId, s: SectionVi
   const p = liveKeyPrefix(source);
   const missing = new Set(keys.filter((k) => k.startsWith(p) && indexOfKey(k) === undefined));
   if (!missing.size) return false;
+  // Clients with a rid lookup (the worker's rid → index map) answer each key directly; otherwise scan rows in chunks.
+  const lookup = (data as DataClient & { indexOf?: (ref: { source: SourceId; kind: 'live'; rid: string }) => number | Promise<number> }).indexOf;
+  if (typeof lookup === 'function') {
+    await Promise.all(Array.from(missing).map(async (k) => {
+      const i = await lookup.call(data, { source, kind: 'live', rid: k.slice(p.length) });
+      if (i >= 0 && i < s.count) rememberKey(k, i);
+    }));
+    return true;
+  }
   for (let start = 0; start < s.count && missing.size && !signal.aborted; start += chunk) {
     const idx: number[] = [];
     for (let i = start; i < Math.min(s.count, start + chunk); i++) if (!(s.flags[i]! & RowFlag.separator)) idx.push(i);

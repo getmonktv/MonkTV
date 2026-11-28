@@ -79,11 +79,11 @@ export function createDataHost(deps: HostDeps): DataHost {
   const now = deps.now ?? (() => Date.now());
   const setT = deps.setTimeout ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
   const clearT = deps.clearTimeout ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>));
-  const target = deps.plugins.target;
+  let target = deps.plugins.target;
   const inThread = deps.thread === 'ui';
-  const baseLimits = ingestLimitsFor(target);
   // No-worker fallback (§2.7 a): never JSON.parse a list on the UI thread; the streaming parser runs from the first byte.
-  const limits = inThread ? Object.assign({}, baseLimits, { jsonParseMaxBytes: 0 }) : baseLimits;
+  const limitsFor = (t: typeof target) => { const b = ingestLimitsFor(t); return inThread ? Object.assign({}, b, { jsonParseMaxBytes: 0 }) : b; };
+  let limits = limitsFor(target);
 
   let emit: <E extends keyof import('./rpc').HostEvents>(e: E, v: import('./rpc').HostEvents[E]) => void = () => undefined;
   const logLines: string[] = [];
@@ -115,6 +115,7 @@ export function createDataHost(deps: HostDeps): DataHost {
   const throttle = new ShortEpgThrottle(now);
   const shortCache = new Map<string, EpgProgram[]>();
   const archiveCache = new Map<string, EpgProgram[]>();
+  const epgPrefs = new Map<SourceId, import('./rpc').EpgPrefs>();
   let addon: Promise<EpgAddon> | undefined;
   let initDone: Promise<import('./rpc').InitResult> | undefined;
   const warnings: string[] = [];
@@ -287,7 +288,9 @@ export function createDataHost(deps: HostDeps): DataHost {
         log.warn('live sync failed', { code: (e as { kind?: string }).kind ?? (e as Error).name });
         const next = noteLiveSync(r, { kind: 'failed' }, now());
         if (next !== r) { replaceRecord(next); await saveRecords(); }
-        if (next.mode !== r.mode) return scheduler.enqueue(source, 'full').then(() => 'stop' as const);
+        // Switched to degraded: queue a fresh run in the new mode and end this one. Never await it here: this step
+        // runs inside SyncScheduler.run(), so awaiting the queued run would wait on ourselves (deadlock).
+        if (next.mode !== r.mode) { void scheduler.enqueue(source, 'full'); return 'stop'; }
         throw e;
       }
       const next = noteLiveSync(r, { kind: 'ok', rows, accountOk: !!l.account || l.active.plugin === 'm3u' }, now());
@@ -317,7 +320,11 @@ export function createDataHost(deps: HostDeps): DataHost {
     },
     async epg(source) {
       const l = await openSession(source);
-      const urls = l.session.epg ? l.session.epg.xmltvUrls() : [];
+      // §5.6 priority: user XMLTV URLs, then the provider's (or the per-source override), M3U url-tvg included there.
+      const pref = epgPrefs.get(source);
+      const provider = pref && pref.epgUrl ? [pref.epgUrl] : l.session.epg ? l.session.epg.xmltvUrls() : [];
+      const urls: string[] = [];
+      for (const u of (pref ? pref.urls : []).concat(provider)) if (u && urls.indexOf(u) < 0) urls.push(u);
       const sec = need(store).snapshot(source)?.live as (import('@tuo/catalog-store').Section & { epgIds?: readonly string[] }) | undefined;
       if (!urls.length || !sec) return;
       const owned = new Set<string>();
@@ -326,13 +333,21 @@ export function createDataHost(deps: HostDeps): DataHost {
       const a = await epgAddon();
       const t = Math.floor(now() / 1000);
       const days = target.deviceClass === 'tv' || target.deviceClass === 'tv-low' ? 3 : 7;
-      const w = need(store).epg.writer(source);
-      try {
-        const res = await router.for(urls[0]!).get(urls[0]!, { as: 'bytes', lane: 'background', timeoutMs: 120_000 });
-        if (!res.body) throw new Error('xmltv: empty body');
-        await a.ingestXmltv(res.body, w, { owned, window: [t - 2 * 3600, t + days * 86400], gunzip: () => a.pickGunzip() });
-        await w.commit();
-      } catch (e) { w.abort(); throw e; }
+      const shift = epgShift(source, sec);
+      let lastErr: unknown;
+      for (const url of urls) {
+        const w = need(store).epg.writer(source);
+        const sink = shift ? shiftedSink(w, shift) : w;
+        try {
+          const res = await router.for(url).get(url, { as: 'bytes', lane: 'background', timeoutMs: 120_000 });
+          if (!res.body) throw new Error('xmltv: empty body');
+          await a.ingestXmltv(res.body, sink, { owned, window: [t - 2 * 3600, t + days * 86400], gunzip: () => a.pickGunzip() });
+          await w.commit();
+          lastErr = undefined;
+          break;
+        } catch (e) { w.abort(); lastErr = e; log.warn('xmltv ingest failed', { code: (e as { kind?: string }).kind ?? (e as Error).name }); }
+      }
+      if (lastErr) throw lastErr;
       syncInfo[source] = Object.assign({}, syncInfo[source], { epg: now() });
       await saveSync();
     },
@@ -347,6 +362,49 @@ export function createDataHost(deps: HostDeps): DataHost {
       setStatus(source, phase === 'idle' ? { phase, blocking: false } : { phase });
     },
   }, { now, setTimeout: setT, clearTimeout: clearT, autoRefresh: !inThread });
+
+  /** Settings offsets (minutes): whole source plus per channel (rid → epg id of the row), as seconds per epg id. */
+  function epgShift(source: SourceId, sec: import('@tuo/catalog-store').Section & { epgIds?: readonly string[] }): { all: number; by: Map<string, number> } | undefined {
+    const pref = epgPrefs.get(source);
+    if (!pref) return undefined;
+    const by = new Map<string, number>();
+    const rids = Object.keys(pref.channels);
+    if (rids.length && sec.epgIds) {
+      const want = new Map<string, number>();
+      for (const r of rids) { const m = Number(pref.channels[r]); if (m) want.set(r, m * 60); }
+      for (let i = 0; i < sec.count && want.size; i++) {
+        const off = want.get(String(sec.rid(i)));
+        const id = sec.epgIds[i];
+        if (off !== undefined && id) by.set(id.trim().toLowerCase(), off);
+      }
+    }
+    const all = (Number(pref.offsetMin) || 0) * 60;
+    return all || by.size ? { all, by } : undefined;
+  }
+  function shiftedSink<S extends import('@tuo/epg-xmltv').EpgSink>(w: S, shift: { all: number; by: Map<string, number> }): import('@tuo/epg-xmltv').EpgSink {
+    return {
+      channel: (id, names, icon) => w.channel(id, names, icon),
+      programmes: (batch) => w.programmes(batch.map((p) => {
+        const d = shift.all + (shift.by.get(p.ch) ?? 0);
+        return d ? Object.assign({}, p, { start: p.start + d, stop: p.stop + d }) : p;
+      })),
+    };
+  }
+
+  /** rid → section index, one map per section object (a new generation is a new object). */
+  const ridIndex = new WeakMap<object, Map<string, number>>();
+  function indexesOf(source: SourceId, kind: MediaKind, rids: readonly (string | number)[]): number[] {
+    const sec = need(store).snapshot(source)?.[kind];
+    if (!sec) return rids.map(() => -1);
+    let m = ridIndex.get(sec);
+    if (!m) {
+      m = new Map<string, number>();
+      for (let i = 0; i < sec.count; i++) { const k = String(sec.rid(i)); if (!m.has(k)) m.set(k, i); }
+      ridIndex.set(sec, m);
+    }
+    const map = m;
+    return rids.map((r) => { const i = map.get(String(r)); return i === undefined ? -1 : i; });
+  }
 
   function errorCode(err: unknown): string {
     const e = (err ?? {}) as { code?: unknown; kind?: unknown };
@@ -377,6 +435,8 @@ export function createDataHost(deps: HostDeps): DataHost {
     ping: () => ({ pong: true, thread: deps.thread }),
     init(o) {
       if (!initDone) initDone = (async () => {
+        // tv vs tv-low comes from the UI thread (platform version API), before any limit or store is used (§5.9).
+        if (o.deviceClass && o.deviceClass !== target.deviceClass) { target = Object.assign({}, target, { deviceClass: o.deviceClass }); limits = limitsFor(target); }
         const opened = await openBackendWithFallback(() => deps.openBackend(), () => deps.memoryBackend());
         backend = opened.backend;
         if (opened.fellBack) warnings.push('memory-only');
@@ -426,6 +486,16 @@ export function createDataHost(deps: HostDeps): DataHost {
     async setActive(id) { rec(id); active = id; await saveRecords(); },
     hot: (source, kind) => need(store).exportHot(source, kind),
     row: rowView,
+    indexOf: (source, kind, rids) => indexesOf(source, kind, rids),
+    episodes: async (source, series) => (await need(store).episodes(source, series)).slice(),
+    setEpgPrefs(list) {
+      for (const p of list) {
+        const prev = epgPrefs.get(p.source);
+        epgPrefs.set(p.source, p);
+        // A change after the first push re-ingests the guide with the new URLs/offsets.
+        if (prev && JSON.stringify(prev) !== JSON.stringify(p) && records.some((r) => r.id === p.source)) void scheduler.enqueue(p.source, 'epg');
+      }
+    },
     async detail(ref) {
       const s = need(store);
       const key = `${ref.source}|${ref.kind}|${String(ref.rid)}` as import('@tuo/source-core').ItemKey;
@@ -433,9 +503,8 @@ export function createDataHost(deps: HostDeps): DataHost {
       if (hit) return hit;
       const l = await openSession(ref.source);
       if (!l.session.detail) throw Object.assign(new Error('no detail for this source'), { code: 'NO_DETAIL' });
-      const sec = s.snapshot(ref.source)?.[ref.kind];
-      let row: import('@tuo/source-core').RowView = { ref, name: '', ext: 0 };
-      if (sec) for (let i = 0; i < sec.count; i++) if (sec.rid(i) === ref.rid) { row = await s.row(ref.source, ref.kind, i); break; }
+      const i = indexesOf(ref.source, ref.kind, [ref.rid])[0]!;
+      const row: import('@tuo/source-core').RowView = i >= 0 ? await s.row(ref.source, ref.kind, i) : { ref, name: '', ext: 0 };
       const d = await l.session.detail(ref, row, never().signal);
       await s.details.set(key, d);
       return d;
@@ -454,9 +523,8 @@ export function createDataHost(deps: HostDeps): DataHost {
       const l = await openSession(ref.source);
       if (!l.session.epg || !l.session.epg.archive) return [];
       const s = need(store);
-      const sec = s.snapshot(ref.source)?.live;
-      let row: import('@tuo/source-core').RowView = { ref, name: '', ext: 0 };
-      if (sec) for (let i = 0; i < sec.count; i++) if (sec.rid(i) === ref.rid) { row = await s.row(ref.source, 'live', i); break; }
+      const i = indexesOf(ref.source, 'live', [ref.rid])[0]!;
+      const row: import('@tuo/source-core').RowView = i >= 0 ? await s.row(ref.source, 'live', i) : { ref, name: '', ext: 0 };
       const out = await l.session.epg.archive(ref, row, never().signal); // foreground lane inside the plugin
       archiveCache.set(key, out);
       return out;

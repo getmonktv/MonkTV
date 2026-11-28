@@ -1,21 +1,31 @@
-// App shell (DESIGN §5.3, §5.8, §5.10, §5.12): screen stack, banners, source switcher pill, the blocking "Updating
-// catalog" screen of the no-worker fallback, the exit prompt, key routing (Back ladder, CH±), lifecycle and perf marks.
-// The persistent player layer is rendered by App.tsx next to this, outside the stack.
-import { Suspense, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import type { AppServices, BuildTarget, MediaKind, SyncStatus } from '../contracts';
+// App shell (DESIGN §5.3, §5.8, §5.10, §5.12): section menu, screen stack, banners, source switcher pill, the blocking
+// "Updating catalog" screen of the no-worker fallback, the exit prompt, key routing (Back ladder, CH±), lifecycle and
+// perf marks. The persistent player layer is rendered by App.tsx below this, outside the stack; the shell is transparent
+// so the video shows through the screens that leave room for it.
+import { Suspense, memo, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { AppServices, BuildTarget, MediaKind, ScreenId, ScreenProps, SyncStatus } from '../contracts';
 import type { AppDataClient } from '../data/client';
-import { init as initFocus } from '../focus';
+import { init as initFocus, setFocus, useFocusable } from '../focus';
 import type { NavStore } from '../nav/store';
 import type { AppPlaybackController } from '../player/controller';
 import { onKeyDown } from '../platform/dom';
+import { exitApp } from '../platform/exit';
 import { watchLifecycle } from '../platform/lifecycle';
 import { registerTargetKeys } from '../platform/keys';
+import { useLiveSession } from '../screens/live/session';
+import { PREF } from '../screens/settings/prefs';
 import { ServicesContext } from '../services';
 import { Banner, FullScreenMessage, Pill, colors } from '../ui';
 import { ROUTES } from './routes';
 import type { ShellSettings } from './settings';
 import { MASKED_HOST, SHELL_STRINGS, type ShellStrings } from './strings';
+
+/** Sections of the menu, in order (§5.3). Each one is a stack root: choosing it resets the stack. */
+export const SECTIONS: readonly ScreenId[] = ['home', 'live', 'guide', 'movies', 'series', 'search', 'settings'];
+/** Screens that hide the section menu (first run, full-screen video). */
+const NO_MENU: readonly ScreenId[] = ['onboarding', 'player'];
+const EXIT_PROMPT_MS = 4000;
 
 let focusReady = false;
 
@@ -50,7 +60,10 @@ export function Shell({ services, nav }: ShellProps) {
   // The language chosen in onboarding/settings (`app:locale`) applies at once: screens below get a services object
   // with that locale.
   const [locale, setLocale] = useState(services.locale);
+  // "OK previews first" (Settings → Player) becomes the Live screen's `okPreviews` param.
+  const [previews, setPreviews] = useState(() => settings?.get<boolean>(PREF.previews) === true);
   useEffect(() => (settings ? settings.on((k) => {
+    if (k === PREF.previews) { setPreviews(settings.get<boolean>(k) === true); return; }
     if (k !== 'app:locale') return;
     const l = settings.get<string>(k);
     if (l === 'it' || l === 'en') setLocale(l);
@@ -60,26 +73,68 @@ export function Shell({ services, nav }: ShellProps) {
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const firstFocus = useRef(false);
   const lastBacks = useRef(0);
+  const menuFocused = useRef(false);
+  const lastPlay = useRef<{ status: string; layout: string; error: unknown }>({ status: '', layout: '', error: null });
 
   useEffect(() => {
     initPlatform(target);
     const offNav = nav.subscribe(() => bump());
     const offSync = data.sync.on(() => bump());
-    const offPlay = playback.on(() => bump());
+    // Only status/layout/error changes re-render the shell (banners), not every timeUpdate.
+    const offPlay = playback.on((p) => {
+      const l = lastPlay.current;
+      if (p.status === l.status && p.layout === l.layout && p.error === l.error) return;
+      lastPlay.current = { status: p.status, layout: p.layout, error: p.error };
+      bump();
+    });
+    // Back at a section root: focus the section menu first, then the exit prompt, then the platform exit (§5.3).
+    nav.setRootBack(() => {
+      const top = nav.getState().stack[0]!;
+      if (menuFocused.current || NO_MENU.indexOf(top.screen) >= 0) return false;
+      void setFocus(`nav-${top.screen}`);
+      return true;
+    });
+    nav.setExit(() => { exitApp(target); });
+    let exitTimer: ReturnType<typeof setTimeout> | undefined;
+    const offExit = nav.subscribe((st) => {
+      if (exitTimer) { clearTimeout(exitTimer); exitTimer = undefined; }
+      if (st.exitPrompt) exitTimer = setTimeout(() => nav.dismissExit(), EXIT_PROMPT_MS);
+    });
+    // CH± walks the channel list the user played from in Live (separators excluded), not the raw provider order.
+    const feedZap = (ls: { source?: string; list: readonly number[] }): void => { if (ls.source && ls.list.length) playback.setZapList(ls.source, ls.list); };
+    feedZap(useLiveSession.getState());
+    const offZap = useLiveSession.subscribe((ls, prev) => { if (ls.list !== prev.list || ls.source !== prev.source) feedZap(ls); });
     const offKeys = onKeyDown((e) => {
       const a = services.keys.action(e);
-      if (a === 'back') { e.preventDefault(); nav.back(); }
-      else if ((a === 'chUp' || a === 'chDown') && playback.state().ref?.kind === 'live') { e.preventDefault(); playback.zap(a === 'chUp' ? 1 : -1); }
+      if (a === 'back') { e.preventDefault(); nav.back(); return; }
+      // Any other key dismisses the exit prompt.
+      if (nav.getState().exitPrompt) nav.dismissExit();
+      if ((a === 'chUp' || a === 'chDown') && playback.state().ref?.kind === 'live') { e.preventDefault(); playback.zap(a === 'chUp' ? 1 : -1); }
     });
     const offLife = watchLifecycle({
       hidden: () => { data.setActivity({ hidden: true }); void playback.setHidden(true); },
       shown: () => { data.setActivity({ hidden: false }); void playback.setHidden(false); },
     });
-    return () => { offNav(); offSync(); offPlay(); offKeys(); offLife(); };
+    return () => {
+      offNav(); offSync(); offPlay(); offKeys(); offLife(); offExit(); offZap();
+      if (exitTimer) clearTimeout(exitTimer);
+      nav.setRootBack(undefined); nav.setExit(undefined);
+    };
   }, [data, playback, nav, services.keys, target]);
 
   const st = nav.getState();
   const top = st.stack[st.stack.length - 1]!;
+
+  // Leaving Live with a preview still playing (OK-previews mode): stop it, so no hidden stream holds a connection.
+  useEffect(() => {
+    const p = playback.state();
+    if (p.layout === 'preview' && top.screen !== 'live' && top.screen !== 'player' && p.status !== 'idle') void playback.stop();
+  }, [top.screen, playback]);
+
+  const params = useMemo<ScreenProps['params'] | undefined>(() => {
+    if (top.screen !== 'live') return top.params;
+    return previews ? Object.assign({}, top.params, { okPreviews: 1 }) : top.params;
+  }, [top, previews]);
   const sources = data.sources();
   const active = data.activeSource();
   const status: SyncStatus = data.sync.status();
@@ -139,8 +194,14 @@ export function Shell({ services, nav }: ShellProps) {
   return (
     <View style={s.root} testID="shell">
       {banners.map((b) => <Banner key={b.key} tone={b.tone} testID={`banner-${b.key}`}>{b.text}</Banner>)}
-      {activeRec ? (
-        <View style={s.bar}>
+      {activeRec && NO_MENU.indexOf(top.screen) < 0 ? (
+        <View style={s.bar} testID="section-menu">
+          {SECTIONS.map((id) => (
+            <MenuItem key={id} id={id} label={t.sections[id]} active={st.stack[0]!.screen === id}
+              onFocusChange={(f) => { menuFocused.current = f; }}
+              onPress={() => { if (top.screen !== id || st.stack.length > 1) nav.reset(id); }} />
+          ))}
+          <View style={s.spacer} />
           <Pill testID="source-pill" focusKey="source-pill" label={`${t.source}: ${activeRec.label}`} onPress={switchSource} />
           {data.thread() ? <Text style={s.thread} testID="data-thread">{data.thread()}</Text> : null}
         </View>
@@ -148,7 +209,7 @@ export function Shell({ services, nav }: ShellProps) {
       <View style={s.screen}>
         <ServicesContext.Provider value={screenServices}>
           <Suspense fallback={<View style={s.screen} />}>
-            <Screen key={top.key} nav={nav} {...(top.params ? { params: top.params } : {})} />
+            <Screen key={top.key} nav={nav} {...(params ? { params } : {})} />
           </Suspense>
         </ServicesContext.Provider>
       </View>
@@ -158,9 +219,27 @@ export function Shell({ services, nav }: ShellProps) {
   );
 }
 
+/** One section of the menu: focusable (remote), clickable (mouse/touch). */
+const MenuItem = memo(function MenuItem(p: { id: ScreenId; label: string; active: boolean; onPress(): void; onFocusChange(f: boolean): void }) {
+  const { ref, focused } = useFocusable({ focusKey: `nav-${p.id}`, onEnterPress: p.onPress, onFocus: () => p.onFocusChange(true), onBlur: () => p.onFocusChange(false) });
+  return (
+    <Pressable ref={ref as never} testID={`nav-${p.id}`} dataSet={{ active: p.active ? 1 : 0 }} accessibilityRole="tab" accessibilityLabel={p.label}
+      onPress={p.onPress} style={[s.menuItem, p.active ? s.menuActive : null, focused ? s.menuFocused : null]}>
+      <Text style={[s.menuText, p.active ? s.menuTextActive : null]} numberOfLines={1}>{p.label}</Text>
+    </Pressable>
+  );
+});
+
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
-  bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
+  // Transparent: the page background is on the app root, below the player layer (App.tsx).
+  root: { flex: 1, backgroundColor: 'transparent' },
+  bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.bg },
+  spacer: { flex: 1 },
+  menuItem: { paddingVertical: 6, paddingHorizontal: 12, marginRight: 4, borderRadius: 6, borderWidth: 2, borderColor: 'transparent' },
+  menuActive: { backgroundColor: colors.panel },
+  menuFocused: { borderColor: colors.accent },
+  menuText: { color: colors.dim, fontSize: 16 },
+  menuTextActive: { color: colors.text },
   thread: { color: colors.dim, marginLeft: 12, fontSize: 12 },
   screen: { flex: 1, display: 'flex' },
   overlay: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 10 },

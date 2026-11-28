@@ -16,8 +16,9 @@ export interface ContinueItem {
   episode?: Episode;
 }
 
-/** rid → row index. Not part of DataClient (§5.18); clients that can answer it expose `indexOf(ref)`. */
-export type IndexOf = (ref: ItemRef) => number;
+/** rid → row index, -1 when absent. Not part of DataClient (§5.18): the app's DataClient answers it from the worker's rid
+ *  map (async), FakeDataClient synchronously. */
+export type IndexOf = (ref: ItemRef) => number | Promise<number>;
 
 export function indexLookup(data: DataClient): IndexOf | undefined {
   const f = (data as DataClient & { indexOf?: unknown }).indexOf;
@@ -36,7 +37,7 @@ export async function continueWatching(data: DataClient, source: SourceId, index
     seen.add(key);
     const ref = refOfKey(key);
     if (!ref || ref.source !== source || ref.kind === 'live') continue;
-    const idx = indexOf(ref);
+    const idx = await indexOf(ref);
     if (idx < 0) continue;
     if (ref.kind === 'movie') {
       const p = data.user.progress(itemKeyOf(ref));
@@ -61,7 +62,7 @@ export async function favoriteChannels(data: DataClient, source: SourceId, index
   for (const key of data.user.favorites()) {
     const ref = refOfKey(key);
     if (!ref || ref.source !== source || ref.kind !== 'live') continue;
-    const idx = indexOf(ref);
+    const idx = await indexOf(ref);
     if (idx >= 0) favs.push({ idx, ref });
     if (favs.length >= limit) break;
   }

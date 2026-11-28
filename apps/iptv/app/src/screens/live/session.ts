@@ -17,6 +17,8 @@ export interface LiveSession {
   livePos?: number;
   /** Set by the player before nav.back(): the screen it returns to emits nav:back-focused once focused. */
   returning: boolean;
+  /** The parental PIN was entered in this session: locked and adult categories are shown. */
+  unlocked?: boolean;
 }
 
 export const useLiveSession = create<LiveSession>(() => ({ list: [], recent: [], returning: false }));
@@ -27,6 +29,11 @@ const keyOf = (source: SourceId, rid: RowView['ref']['rid']): ItemKey => `${sour
 /** Remembers the index of a resolved row. */
 export function rememberRow(i: number, row: RowView): void {
   keyIndex.set(keyOf(row.ref.source, row.ref.rid), i);
+  if (keyIndex.size > 4096) keyIndex.delete(keyIndex.keys().next().value as string);
+}
+/** Remembers the index of an ItemKey found by a lookup. */
+export function rememberKey(k: ItemKey, i: number): void {
+  keyIndex.set(k, i);
   if (keyIndex.size > 4096) keyIndex.delete(keyIndex.keys().next().value as string);
 }
 /** Index of a row by its ItemKey, if this session has resolved it. */
@@ -58,5 +65,5 @@ export function previousChannel(source: SourceId): number | undefined {
 /** Tests only. */
 export function resetLiveSession(): void {
   keyIndex.clear();
-  useLiveSession.setState({ list: [], recent: [], returning: false, source: undefined, railId: undefined, livePos: undefined });
+  useLiveSession.setState({ list: [], recent: [], returning: false, source: undefined, railId: undefined, livePos: undefined, unlocked: false });
 }

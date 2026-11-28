@@ -1,7 +1,9 @@
-// Root component: the AppServices provider (ServicesContext from w0), the shell with the screen stack, and the single
-// persistent player layer outside the stack (DESIGN §5.12).
+// Root component: the AppServices provider (ServicesContext from w0), the single persistent player layer outside the
+// stack (DESIGN §5.12) and, above it, the shell with the screen stack. The root carries the page background; the shell is
+// transparent, so the video shows wherever the top screen leaves its area transparent (Player, Live preview pane).
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { colors } from './ui';
 import { ServicesContext } from './services';
 import { createNavStore, type NavStore } from './nav/store';
 import { PlayerLayer } from './player/PlayerLayer.web';
@@ -13,11 +15,17 @@ export function App(p: { services: WebAppServices; nav?: NavStore }) {
   return (
     <ServicesContext.Provider value={p.services}>
       <View style={s.root}>
-        <Shell services={p.services} nav={nav} />
         <PlayerLayer playback={p.services.playback} muted={p.services.muted} />
+        <View style={s.stack}>
+          <Shell services={p.services} nav={nav} />
+        </View>
       </View>
     </ServicesContext.Provider>
   );
 }
 
-const s = StyleSheet.create({ root: { flex: 1, display: 'flex' } });
+const s = StyleSheet.create({
+  root: { flex: 1, display: 'flex', backgroundColor: colors.bg },
+  // Above the player layer (z-index 0): its own stacking context, so every screen and overlay draws over the video.
+  stack: { flex: 1, display: 'flex', zIndex: 1 },
+});

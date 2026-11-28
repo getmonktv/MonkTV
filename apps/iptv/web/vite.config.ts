@@ -59,6 +59,9 @@ export default defineConfig(({ mode }) => {
       outDir: outDirOf(t),
       emptyOutDir: true,
       sourcemap: true,
+      // Lazy chunks get a `chunk-` prefix, so the entry is the only `index-*.js` (`index-legacy-*.js` on TV) and the
+      // size-limit "initial UI JS" globs measure exactly the entry (screens are `screens/<id>/index.tsx` chunks).
+      rollupOptions: { output: { chunkFileNames: 'assets/chunk-[name]-[hash].js' } },
       ...(tv ? {} : { target: ['chrome68', 'edge79', 'firefox78', 'safari15'] }),
     },
   };

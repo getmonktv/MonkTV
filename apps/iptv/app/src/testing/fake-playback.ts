@@ -7,7 +7,9 @@ export type FakePlaybackCall =
   | { method: 'zap'; args: [1 | -1] }
   | { method: 'stop'; args: [] }
   | { method: 'layout'; args: [PlaybackState['layout'], Rect | undefined] }
-  | { method: 'canPlay'; args: [RowView] };
+  | { method: 'canPlay'; args: [RowView] }
+  | { method: 'togglePause'; args: [] }
+  | { method: 'seekBy'; args: [number] };
 
 export interface FakePlaybackOptions {
   /** Verdict per row (default: mkv/avi containers → 'unknown', everything else 'yes'). */
@@ -50,6 +52,15 @@ export class FakePlaybackController implements PlaybackController {
     return Promise.resolve();
   }
   zap(delta: 1 | -1): void { this.calls.push({ method: 'zap', args: [delta] }); }
+  /** VOD transport (the app controller's extension, feature-detected by the Player screen). */
+  togglePause(): void {
+    this.calls.push({ method: 'togglePause', args: [] });
+    this.setState({ status: this.st.status === 'paused' ? 'playing' : 'paused' });
+  }
+  seekBy(seconds: number): void {
+    this.calls.push({ method: 'seekBy', args: [seconds] });
+    this.setState({ currentTime: Math.max(0, this.st.currentTime + seconds) });
+  }
   stop(): Promise<void> {
     this.calls.push({ method: 'stop', args: [] });
     this.setState({ status: 'idle', error: null, currentTime: 0 });

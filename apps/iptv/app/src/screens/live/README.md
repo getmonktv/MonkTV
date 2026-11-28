@@ -19,10 +19,18 @@
   handled keys are stopped before norigin's window listener. OK (norigin `onEnterPress`) plays, CH± → `playback.zap`,
   digits → number entry (≤ 6 digits, 2 s commit or OK, name preview, `0` = previous channel), Green/Info → choose feed,
   Guide → `nav.push('guide')`, Back: number entry → overlay → list → rail → `nav.back()`.
-- Marks: `nav:category-painted` after the list for a committed rail entry painted; `nav:back-focused` when the screen is
-  focused again after the player set `useLiveSession.returning`.
+- Marks: `nav:category-painted` after the list for a newly committed rail entry painted (sync and user-state events do not
+  rebuild the list or emit it, except for the Favorites/History entries); `nav:back-focused` when the screen is focused
+  again after the player set `useLiveSession.returning`.
+- Parental locks: Settings-locked and adult categories (`Category.adult`, rows flagged `adult`) are left out of the rail,
+  All, Catch-up, Favorites and History until the PIN is entered (one "Locked" rail entry with remote digits or an on-screen
+  keypad, `screens/settings/pin.ts` gate: 5 wrong tries → 5 min lockout); the unlock lasts for the session.
+- Live history is recorded by the PlaybackController (one write per play). The zap list (separators excluded) is stored in
+  `useLiveSession.list`; the shell hands it to the controller, so CH± walks the list on screen.
+- "OK previews first": the preview box is measured in viewport coordinates (`measureInWindow`), because the player layer is
+  `position: fixed`; the screen root and the preview pane are transparent so the layer below shows through.
 
-Screen params (the shell maps user preferences to them):
+Screen params (the shell maps `player:previews` from Settings to `okPreviews`; there is no numbering setting yet):
 
 | param | values | default |
 |---|---|---|
@@ -32,11 +40,15 @@ Screen params (the shell maps user preferences to them):
 
 ## Player (`screens/player`)
 
-Sets the persistent layer to `full`; HUD (number, name, now/next with progress, clock) hides after 5 s and returns on any key.
-Up/Down and CH± zap; Left = channel list of the list played from; Right = last channels; Guide = mini-guide; Yellow = audio,
-Blue = subtitles (from `PlaybackState.tracks`); Red = catch-up "watch from start" when the row has `archiveDays`; errors
-show the category text plus the stable code. Back closes an overlay, else stops (or returns to the preview layout with
-`params.preview = 1`), sets `returning` and calls `nav.back()`. Params: `idx`, `preview`, `serverSkewMs`.
+Sets the persistent layer to `full` (the layer sits below the screen stack, so HUD, overlays, pickers and errors draw over the
+video); HUD (number, name, now/next with progress, clock) hides after 5 s and returns on any key or a tap.
+Live: Up/Down and CH± zap; Left = channel list of the list played from; Right = last channels; Guide = mini-guide;
+Red = catch-up "watch from start" when the row has `archiveDays`. VOD, episodes and catch-up: OK / Play-Pause pause and
+resume, Left/Right seek 10 s, RW/FF 30 s, the HUD shows position / duration (optional `togglePause()` / `seekBy(s)` on the
+controller, feature-detected). Both: Yellow = audio, Blue = subtitles (from `PlaybackState.tracks`), Stop = Back, on-screen
+Back and Play/Pause controls for mouse and touch; errors show the category text plus the stable code. Back closes an overlay,
+else sets the layer to `hidden` and stops (or returns to the preview layout with `params.preview = 1`), sets `returning`
+and calls `nav.back()`. Params: `idx`, `preview`, `serverSkewMs`.
 
 ## Guide (`screens/guide`, stretch)
 
@@ -50,14 +62,13 @@ Up/Down through norigin `onArrowPress`, Left/Right past the window edge (and FF/
 - Legend List 3.7.2 renders no cells when `data` is a `Uint32Array` (checked under jsdom); `listData: 'typed'` is kept for
   w4 to measure in a browser, the default is the `Array.from` copy.
 - `SectionView` has no rid column, so Favorites/History map `ItemKey → index` from rows this session resolved
-  (`session.ts`) and, for unknown keys, a bounded background scan of `data.row` in chunks of 128 that stops when all keys
-  are found. A `SectionView.indexOf(rid)` (or a rid column) in the contract would remove the scan.
-- `PlaybackController` has no track-selection method: the pickers call optional `selectAudio(id)` / `selectText(id | null)`
-  when the controller provides them (feature-detected).
+  (`session.ts`) and, for unknown keys, the DataClient's optional `indexOf(ref)` (the app's client answers from the worker's
+  rid → index map); without it, a bounded background scan of `data.row` in chunks of 128.
+- `PlaybackController` (§5.18) has no track-selection method: the pickers call `selectAudio(id)` / `selectText(id | null)`,
+  which the app's controller provides (feature-detected).
 - The zap order is the controller's: the HUD learns the new channel's index from the two prefetched neighbours of the
   list the user played from.
 - Server clock skew comes from `params.serverSkewMs` (the account check); no skew source exists in the row/EPG contract.
-- Parental lock of groups is not enforced here (settings unit); hidden and renamed groups are.
 
 ## Notes for the merger
 

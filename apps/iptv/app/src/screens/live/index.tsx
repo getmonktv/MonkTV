@@ -4,10 +4,10 @@
 //   numbering: 'provider' | 'group' | 'sequential'   (default provider, or sequential when the source has no numbers)
 //   listData:  'array' | 'typed'                      (Array.from copy or the Uint32Array view itself; w4 measures both)
 //   okPreviews: 1                                     ("OK previews first": the first OK plays in the preview pane)
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
-import { RowFlag, type DataClient, type ItemKey, type Rect, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
+import { RowFlag, type DataClient, type Rect, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
 import { variantKey } from '@tuo/source-core';
 import { useServices } from '../../services';
 import { FocusContext, setFocus, useFocusable } from '../../focus';
@@ -17,7 +17,8 @@ import {
   type ListData, type ListDataMode, type NumberingMode,
 } from './channels';
 import { useScreenKeys, type KeyInfo } from './keys';
-import { buildRail, visibleRail, type RailEntry } from './rail';
+import { blockedRows, buildRail, lockedCategories, visibleRail, type RailEntry } from './rail';
+import { pinGate } from '../settings/pin';
 import { notePlayed, previousChannel, resolveRow, useLiveSession } from './session';
 import {
   createEpgBatcher, createLiveStore, NUMBER_COMMIT_MS, NUMBER_MAX_DIGITS, type LiveStore,
@@ -81,10 +82,16 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
   // ── rail ──
   const favorites = data.user.favorites();
   const history = data.user.history();
+  // Parental locks (§5.3): Settings-locked and adult categories stay hidden until the PIN is entered in this session.
+  const unlocked = useLiveSession((st) => !!st.unlocked);
+  const groupPrefs = data.user.groups(source);
+  const lockKey = `${unlocked ? 1 : 0}|${groupPrefs.locked.join(',')}`;
+  const locked = useMemo(() => lockedCategories(s, groupPrefs, unlocked), [s, s.rev, lockKey]);
+  const blocked = useMemo(() => blockedRows(s, locked), [s, s.rev, locked]);
   const rail = useMemo(
-    () => buildRail({ section: s, source, t, favorites, history, prefs: data.user.groups(source) }),
+    () => buildRail({ section: s, source, t, favorites, history, prefs: groupPrefs, locked, ...(blocked ? { blocked } : {}) }),
     // favorites/history/prefs changes arrive through data.user.on → version
-    [s, s.rev, source, t, version],
+    [s, s.rev, source, t, version, locked, blocked],
   );
   const store = useState<LiveStore>(() => {
     const sess = useLiveSession.getState();
@@ -108,8 +115,11 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
   }, [entry?.id, version]);
 
   // ── list ──
-  const indexes = useMemo(() => entryIndexes(s, entry, { favorites, history }),
-    [s, s.rev, entry?.id, version, learnt]);
+  // Rebuilt on a rail change, a new section revision or a lock change only; sync phases and user-state events touch the
+  // list only for the Favorites/History entries (their keys are the list).
+  const keysVersion = entry?.kind === 'favorites' || entry?.kind === 'history' ? version : 0;
+  const indexes = useMemo(() => entryIndexes(s, entry, { favorites, history }, blocked),
+    [s, s.rev, entry?.id, keysVersion, learnt, blocked]);
   const list: ListData = useMemo(() => toListData(indexes, opts.listData), [indexes, opts.listData]);
   const groupNums = useMemo(() => (opts.numbering === 'group' ? groupNumbers(s, list) : undefined), [opts.numbering, s, list]);
   const listRefState = useRef(list);
@@ -119,15 +129,27 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
     (i) => !!(s.flags[i]! & (RowFlag.separator | RowFlag.noEpg))), [data, source, store, s]);
   useEffect(() => () => epg.dispose(), [epg]);
 
-  // nav:category-painted after the list for a committed rail entry has painted
-  const firstPaint = useRef(true);
+  // nav:category-painted after the list for a newly committed rail entry has painted (not on data refreshes)
+  const paintedRail = useRef(railId);
   useEffect(() => {
-    if (firstPaint.current) { firstPaint.current = false; return; }
+    if (paintedRail.current === railId) return;
+    paintedRail.current = railId;
     afterPaint(() => marks('nav:category-painted'));
-  }, [list, marks]);
+  }, [list, railId, marks]);
 
   // ── playback ──
+  // The preview box in viewport coordinates (the player layer is position:fixed), measured on the video area itself.
   const previewRect = useRef<Rect | undefined>(undefined);
+  const previewBox = useRef<View>(null);
+  const measurePreview = useCallback(() => new Promise<Rect | undefined>((resolve) => {
+    const v = previewBox.current as unknown as { measureInWindow?(cb: (x: number, y: number, w: number, h: number) => void): void } | null;
+    if (!v || typeof v.measureInWindow !== 'function') { resolve(undefined); return; }
+    v.measureInWindow((x, y, width, height) => {
+      const r = width > 0 && height > 0 ? { x, y, width, height } : undefined;
+      if (r) previewRect.current = r;
+      resolve(r);
+    });
+  }), []);
   const playIndex = useCallback(async (i: number, fromList: boolean) => {
     if (s.flags[i]! & RowFlag.separator) return;
     const row = await resolveRow(data, source, i);
@@ -136,11 +158,11 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
     const l = listRefState.current;
     const zapList: number[] = [];
     if (fromList) for (let p = 0; p < l.length; p++) { const x = l[p]!; if (!(s.flags[x]! & RowFlag.separator)) zapList.push(x); }
+    // History is recorded by the PlaybackController for every live play.
     notePlayed(source, i, fromList ? zapList : undefined);
-    void data.user.pushHistory(`${source}|live|${String(row.ref.rid)}` as ItemKey).catch(() => {});
     if (opts.okPreviews && !(playingThis && st.layout === 'preview')) {
       if (!playingThis) await playback.play({ ref: row.ref, row });
-      playback.layout('preview', previewRect.current);
+      playback.layout('preview', (await measurePreview()) ?? previewRect.current);
       return;
     }
     if (!playingThis) await playback.play({ ref: row.ref, row });
@@ -201,10 +223,28 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
     return true;
   }, [store, s]);
 
+  // ── parental PIN (the 'locked' rail entry) ──
+  const [pin, setPin] = useState('');
+  const [pinMsg, setPinMsg] = useState<string | undefined>(undefined);
+  const gate = useMemo(() => pinGate(data.user.pin), [data]);
+  const pinDigit = useCallback((d: number) => {
+    if (!data.user.pin.isSet()) { setPinMsg(t.pinNotSet); return; }
+    const next = (pin + String(d)).slice(0, 4);
+    setPin(next);
+    if (next.length < 4) return;
+    void gate.verify(next).then((r) => {
+      setPin('');
+      if (r.ok) { setPinMsg(undefined); useLiveSession.setState({ unlocked: true }); store.getState().commitRail('all'); }
+      else setPinMsg(r.reason === 'locked' ? t.pinLockedOut : t.pinWrong);
+    });
+  }, [data, pin, gate, store, t]);
+  const pinOpen = entry?.kind === 'locked';
+
   // ── keys ──
   const onKey = useCallback((k: KeyInfo): boolean => {
     const st = store.getState();
     st.noteKey(k.at);
+    if (k.digit !== undefined && pinOpen) { pinDigit(k.digit); return true; }
     if (k.digit !== undefined && st.overlay === 'none') {
       if (!st.digits && k.digit === 0) {
         const last = previousChannel(source);
@@ -234,13 +274,13 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
       }
       default: return false;
     }
-  }, [store, source, playIndex, commitDigits, playback, openFeeds, nav]);
+  }, [store, source, playIndex, commitDigits, playback, openFeeds, nav, pinOpen, pinDigit]);
   useScreenKeys(host, keys, onKey);
 
-  const onPreviewLayout = useCallback((e: LayoutChangeEvent) => {
-    const { x, y, width, height } = e.nativeEvent.layout;
-    previewRect.current = { x, y, width, height: Math.round((width * 9) / 16) };
-  }, []);
+  const onPreviewLayout = useCallback((_e: LayoutChangeEvent) => {
+    void measurePreview().then((r) => { if (r && playback.state().layout === 'preview') playback.layout('preview', r); });
+  }, [measurePreview, playback]);
+
 
   const { ref: railRef, focusKey: railKey } = useFocusable({ focusKey: 'live-rail', saveLastFocusedChild: true, trackChildren: true });
   const { ref: listPaneRef, focusKey: listKey } = useFocusable({ focusKey: 'live-list', saveLastFocusedChild: true });
@@ -261,7 +301,7 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
       </FocusContext.Provider>
       <FocusContext.Provider value={listKey}>
         <View ref={listPaneRef} style={styles.list} accessibilityLabel={t.channelsLabel}>
-          {list.length === 0 ? <Text style={styles.empty}>{t.noChannels}</Text> : (
+          {pinOpen ? <PinPane t={t} entered={pin.length} message={data.user.pin.isSet() ? pinMsg : t.pinNotSet} onDigit={pinDigit} /> : list.length === 0 ? <Text style={styles.empty}>{t.noChannels}</Text> : (
             <LegendList
               key={entry?.id}
               ref={listRef}
@@ -276,8 +316,8 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
           )}
         </View>
       </FocusContext.Provider>
-      <View style={styles.preview} onLayout={onPreviewLayout}>
-        <PreviewPane s={s} list={list} store={store} t={t} preview={opts.okPreviews} />
+      <View style={[styles.preview, opts.okPreviews ? styles.previewOpen : null]}>
+        <PreviewPane s={s} list={list} store={store} t={t} preview={opts.okPreviews} box={previewBox} onBoxLayout={onPreviewLayout} />
       </View>
       <NumberEntry store={store} s={s} list={list} mode={opts.numbering} notFound={notFound} t={t} />
       <FeedPicker store={store} s={s} feeds={feeds} t={t} onPick={(i) => { store.setState({ overlay: 'none' }); void playIndex(i, false); }} />
@@ -339,7 +379,10 @@ const RailItem = memo(function RailItem({ entry, pos, store, t }: { entry: RailE
   );
 });
 
-function PreviewPane({ s, list, store, t, preview }: { s: SectionView; list: ListData; store: LiveStore; t: LiveStrings; preview: boolean }) {
+function PreviewPane({ s, list, store, t, preview, box, onBoxLayout }: {
+  s: SectionView; list: ListData; store: LiveStore; t: LiveStrings; preview: boolean;
+  box: RefObject<View | null>; onBoxLayout: (e: LayoutChangeEvent) => void;
+}) {
   const pos = store((st) => st.focused);
   const i = list[pos];
   const nn = store((st) => (i === undefined ? undefined : st.epg[i]));
@@ -348,12 +391,36 @@ function PreviewPane({ s, list, store, t, preview }: { s: SectionView; list: Lis
   const now = nn?.now && nn.now.stop > nowSec ? nn.now : undefined;
   return (
     <View testID="live-preview">
-      {preview ? <View style={styles.previewVideo} accessibilityLabel={t.preview} /> : null}
+      {preview ? <View ref={box} testID="live-preview-video" style={styles.previewVideo} accessibilityLabel={t.preview} onLayout={onBoxLayout} /> : null}
       <Text style={styles.title} numberOfLines={2}>{s.name(i)}</Text>
       <Text style={styles.sub} numberOfLines={2}>{now ? `${fmtTime(now.start)}–${fmtTime(now.stop)}  ${now.title}` : nn === null ? t.noInfo : ''}</Text>
       {nn?.next ? <Text style={styles.sub} numberOfLines={1}>{`${fmtTime(nn.next.start)}  ${nn.next.title}`}</Text> : null}
       <Text style={styles.sub}>{preview ? t.previewHint : t.pressOk}</Text>
     </View>
+  );
+}
+
+/** PIN entry for the 'locked' rail entry: remote digits or the on-screen keypad (mouse/touch). */
+function PinPane({ t, entered, message, onDigit }: { t: LiveStrings; entered: number; message: string | undefined; onDigit: (d: number) => void }) {
+  return (
+    <View testID="live-pin" style={styles.pinPane}>
+      <Text style={styles.dialogTitle}>{t.pinTitle}</Text>
+      <Text style={styles.sub}>{t.pinHint}</Text>
+      <Text testID="live-pin-dots" style={styles.numberDigits}>{'●'.repeat(entered) + '○'.repeat(4 - entered)}</Text>
+      {message ? <Text testID="live-pin-message" style={styles.sub}>{message}</Text> : null}
+      <View style={styles.keypad}>
+        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d) => <PinKey key={d} d={d} onDigit={onDigit} />)}
+      </View>
+    </View>
+  );
+}
+
+function PinKey({ d, onDigit }: { d: number; onDigit: (d: number) => void }) {
+  const { ref, focused } = useFocusable({ focusKey: `live-pin-${d}`, onEnterPress: () => onDigit(d) });
+  return (
+    <Pressable ref={ref} testID={`live-pin-${d}`} onPress={() => onDigit(d)} style={[styles.pinKey, focused && styles.rowFocused]}>
+      <Text style={styles.optionText}>{String(d)}</Text>
+    </Pressable>
   );
 }
 

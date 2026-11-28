@@ -6,9 +6,9 @@ import {
   isWatchedProgress, migrateUser, sectionFromExport, type GroupPrefs, type HotExport, type ProgressEntry, type SectionImpl, type UserRecord,
   type UserState,
 } from '@tuo/catalog-store';
-import type { EpisodeKey, ItemKey, MediaKind, RemoteId, SourceId, SourceRecord } from '@tuo/source-core';
+import type { EpisodeKey, EpisodeRow, ItemKey, ItemRef, MediaKind, RemoteId, SourceId, SourceRecord } from '@tuo/source-core';
 import type { DataClient, SectionView, SyncStatus } from '../contracts';
-import { createRpcClient, type InitResult, type PortLike, type RpcClient } from './rpc';
+import { createRpcClient, type EpgPrefs, type InitResult, type PortLike, type RpcClient } from './rpc';
 
 export const PING_TIMEOUT_MS = 3000;
 
@@ -62,6 +62,8 @@ export interface DataClientOptions {
   now?(): number;
   /** UI-side descriptors: re-attached to AddSourceResult.detection (functions do not cross postMessage). */
   descriptors?: readonly import('@tuo/source-core').SourceDescriptor[];
+  /** The UI thread's DeviceClass, sent with init (the worker cannot read the TV platform version). */
+  deviceClass?: import('@tuo/source-core').DeviceClass;
 }
 
 export interface AppDataClient extends DataClient {
@@ -71,6 +73,12 @@ export interface AppDataClient extends DataClient {
   /** Playing / hidden: background sync and EPG pause (§2.7). */
   setActivity(a: { playing?: boolean; hidden?: boolean }): void;
   playCfg(source: SourceId): Promise<{ plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; secrets: string[] }>;
+  /** Section index of a row by its ref, or -1 (worker lookup over the rid column; SectionView carries no rid, §5.18). */
+  indexOf(ref: ItemRef): Promise<number>;
+  /** Episodes of a series in m3u-only / degraded mode (no provider detail). */
+  episodes(ref: ItemRef): Promise<readonly EpisodeRow[]>;
+  /** EPG URLs and offsets from Settings, forwarded to the data host. */
+  setEpgPrefs(list: EpgPrefs[]): void;
   epgAddonLoaded(): boolean;
   warnings(): readonly string[];
   diagnostics(): Promise<string[]>;
@@ -187,7 +195,10 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     });
     rpc.on('user', (u) => user.apply(u));
     rpc.on('epgAddon', () => { addonLoaded = true; });
-    const init = await rpc.call('init', o.pageProtocol ? { now: (o.now ?? Date.now)(), pageProtocol: o.pageProtocol } : { now: (o.now ?? Date.now)() });
+    const initOpts: import('./rpc').InitOptions = { now: (o.now ?? Date.now)() };
+    if (o.pageProtocol) initOpts.pageProtocol = o.pageProtocol;
+    if (o.deviceClass) initOpts.deviceClass = o.deviceClass;
+    const init = await rpc.call('init', initOpts);
     records = init.sources;
     if (init.active !== undefined) active = init.active;
     warnings = init.warnings.slice();
@@ -253,6 +264,9 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     },
     setActivity(a) { void rpcP.then((c) => c.call('setActivity', a)).catch(() => undefined); },
     playCfg: (source) => call('playCfg', source),
+    indexOf: (ref) => call('indexOf', ref.source, ref.kind, [ref.rid]).then((r) => r[0] ?? -1),
+    episodes: (ref) => call('episodes', ref.source, ref.rid),
+    setEpgPrefs(list) { void call('setEpgPrefs', list).catch(() => undefined); },
     epgAddonLoaded: () => addonLoaded,
     warnings: () => warnings,
     diagnostics: () => call('diagnostics'),

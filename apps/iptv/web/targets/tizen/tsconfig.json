@@ -29,8 +29,14 @@
       "@tuo/source-stalker/descriptor": [
         "../../../app/node_modules/@tuo/source-stalker/dist/descriptor.d.ts"
       ],
+      "@tuo/meta-cinemeta/descriptor": [
+        "../../../app/node_modules/@tuo/meta-cinemeta/dist/descriptor.d.ts"
+      ],
       "@tuo/meta-cinemeta": [
         "../../../app/node_modules/@tuo/meta-cinemeta/dist/index.d.ts"
+      ],
+      "@tuo/meta-tmdb/descriptor": [
+        "../../../app/node_modules/@tuo/meta-tmdb/dist/descriptor.d.ts"
       ],
       "@tuo/meta-tmdb": [
         "../../../app/node_modules/@tuo/meta-tmdb/dist/index.d.ts"

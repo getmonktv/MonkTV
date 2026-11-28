@@ -13,6 +13,9 @@ TMDB v3 metadata provider for `@tuo/meta-core`, over plain GETs with the **user'
 
 - `@tuo/meta-tmdb`: `createTmdb({ apiKey?, baseUrl = 'https://api.themoviedb.org/3', dispatcher?, timeoutMs? })`,
   `tmdbEntry`, `tmdbDescriptor`, `TMDB_ATTRIBUTION`, `languageChain`, the `Tmdb*` wire types.
+- `@tuo/meta-tmdb/descriptor`: `tmdbEntry`, `tmdbDescriptor`, `TMDB_ATTRIBUTION` only (no client code). `tmdbEntry.load()`
+  imports the root entry on first use, so an app registry that imports this subpath carries no client bytes until a key is
+  set and TMDB is used (DESIGN §4.3).
 
 ## Behaviour
 

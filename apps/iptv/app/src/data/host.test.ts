@@ -34,8 +34,20 @@ afterAll(async () => { await m.close(); });
 const TARGET: BuildTarget = { id: 'web', liveFormats: ['m3u8', 'ts'], canSetForbiddenHeaders: false, corsApplies: true, deviceClass: 'desktop' };
 const USER = 'u1', PASS = 'p@ss/1';
 
-function harness(o: { fault: () => string | undefined }) {
-  const roots: Record<string, SourcePlugin> = { m3u: m3uSource as SourcePlugin, xtream: xtreamSource as SourcePlugin };
+function harness(o: { fault: () => string | undefined; failLive?: () => boolean }) {
+  // failLive: the Xtream session's live sync rejects (injected failure, e.g. the network dropped mid-list).
+  const xt = xtreamSource as SourcePlugin;
+  const xtream: SourcePlugin = !o.failLive ? xt : Object.assign(Object.create(xt) as SourcePlugin, {
+    open(cfg: object, ctx: Parameters<SourcePlugin['open']>[1]) {
+      const real = xt.open(cfg, ctx);
+      const sess = Object.create(real) as typeof real;
+      sess.sync = (kinds, sinks, opts) => (o.failLive!() && kinds.indexOf('live') >= 0
+        ? Promise.reject(Object.assign(new Error('injected live sync failure'), { kind: 'network' }))
+        : real.sync(kinds, sinks, opts));
+      return sess;
+    },
+  });
+  const roots: Record<string, SourcePlugin> = { m3u: m3uSource as SourcePlugin, xtream };
   const plugins: AppPluginsWorker = { target: TARGET, loadSource: (id) => (roots[id] ? Promise.resolve(roots[id]!) : Promise.reject(new Error('not in build'))) };
   const backend = createMemoryBackend();
   let clock = Date.now();
@@ -152,6 +164,37 @@ describe('data host + in-thread DataClient against the mock', () => {
     for (const n of needles) expect(log.join('\n').indexOf(n)).toBe(-1);
     // Credentials live only in the credential record.
     expect(Array.from(back.secretMap.values()).some((v) => v.indexOf(PASS) >= 0)).toBe(true);
+  }, 60_000);
+
+  it('two failing Xtream live syncs → degraded without deadlocking the scheduler; later runs still happen', async () => {
+    let failLive = false;
+    const h = harness({ fault: () => undefined, failLive: () => failLive });
+    await h.data.ready;
+    const first = settled(h.data);
+    const res = await h.data.addSource({ text: getPhp() });
+    expect(res.status).toBe('added');
+    if (res.status !== 'added') return;
+    const src = res.record.id;
+    await first;
+    const fav = await h.data.row(src, 'live', 2);
+    const favKey = `${src}|live|${String(fav.ref.rid)}` as ItemKey;
+    await h.data.user.setFavorite(favKey, true);
+
+    failLive = true;
+    await h.data.sync.refresh(src);                       // 1st failure: still primary, typed error
+    expect(h.data.sources().find((r) => r.id === src)!.mode).toBe('primary');
+    expect(h.data.sync.status().phase).toBe('error');
+    // 2nd failure switches to degraded and queues the M3U run; refresh resolves only once that run finished.
+    await h.data.sync.refresh(src);
+    expect(h.data.sources().find((r) => r.id === src)!.mode).toBe('degraded');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(h.data.sync.status().phase).toBe('idle');
+    expect(h.data.sync.status().mode).toBe('degraded');
+    expect(await findRow(h.data, src, fav.ref.rid)).toBeGreaterThanOrEqual(0);
+    expect(h.data.user.isFavorite(favKey)).toBe(true);
+    // The scheduler is not stuck: another run starts and completes.
+    await h.data.sync.refresh(src);
+    expect(h.data.sync.status().phase).toBe('idle');
   }, 60_000);
 
   it('the expired account makes no list request', async () => {

@@ -5,7 +5,7 @@ import { useServices } from '../../services';
 import type { MediaKind, ScreenProps, SortKey } from '../../contracts';
 import { ALL, cellSize, columnsFor, gridView, hotRow, isTv, railCounts, sortsFor, validSort } from './model';
 import { createGridStore } from './store';
-import { useSyncStatus, useUserTick } from './hooks';
+import { useSyncStatus, useUserTick, useVerdictRev } from './hooks';
 import { CategoryRail, PosterGrid, SortBar, colors, railEntries, type CellContext } from './grid';
 import type { GridStrings } from './strings';
 
@@ -48,12 +48,14 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
   const cols = columnsFor(Math.max(0, width - RAIL_WIDTH - 32), cell);
   const tv = isTv(target);
 
+  // A new verdict table makes a new context, so mounted cells re-read their badge once.
+  const verdictRev = useVerdictRev(playback);
   const ctx = useMemo<CellContext | undefined>(() => section && source ? {
     section, store, cell, deviceClass: target.deviceClass, strings, prefix: kind,
     canPlay: (i) => playback.canPlay(hotRow(source, kind, section, i)),
     open: (i) => nav.push('detail', { kind, idx: i }),
     focus: (pos) => store.move(pos),
-  } : undefined, [section, source, store, cell.width, target.deviceClass, strings, kind, playback, nav]);
+  } : undefined, [section, source, store, cell.width, target.deviceClass, strings, kind, playback, nav, verdictRev]);
 
   // nav:category-painted from the passive effect of the commit that swapped the category: React runs it after the browser
   // painted that commit (§6: measured after the 200 ms rest).

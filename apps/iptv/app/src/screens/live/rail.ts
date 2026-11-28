@@ -7,6 +7,7 @@ import type { LiveStrings } from './strings';
 
 export type RailEntry =
   | { id: 'fav' | 'hist' | 'catchup' | 'all'; kind: 'favorites' | 'history' | 'catchup' | 'all'; label: string; count: number }
+  | { id: 'locked'; kind: 'locked'; label: string; count: number }
   | { id: string; kind: 'group'; label: string; count: number; cat: number; run?: string }
   | { id: string; kind: 'run'; label: string; count: number; cats: readonly number[] };
 
@@ -69,6 +70,38 @@ const ofSource = (keys: readonly ItemKey[], source: SourceId) => {
 export interface RailInput {
   section: SectionView; source: SourceId; t: LiveStrings;
   favorites: readonly ItemKey[]; history: readonly ItemKey[]; prefs?: GroupPrefs;
+  /** Category indexes hidden behind the parental PIN (lockedCategories()); one 'locked' entry asks for the PIN. */
+  locked?: ReadonlySet<number>;
+  /** blockedRows() for `locked`: All / Catch-up counts leave those rows out. */
+  blocked?: Uint8Array;
+}
+
+/**
+ * Categories behind the parental PIN: the ones locked in Settings plus the adult ones (Category.adult), unless this session
+ * entered the PIN. Search and the Movies/Series rails apply the same rule.
+ */
+export function lockedCategories(s: SectionView, prefs: GroupPrefs | undefined, unlocked: boolean): Set<number> {
+  const out = new Set<number>();
+  if (unlocked) return out;
+  const locked = new Set(prefs?.locked ?? []);
+  s.categories.forEach((c, i) => { if (c.adult || locked.has(c.rid)) out.add(i); });
+  return out;
+}
+
+const blockedCache = new WeakMap<SectionView, { rev: number; key: string; rows: Uint8Array }>();
+/** Rows in any locked category (and rows flagged adult): never listed, counted or zapped to while locked. */
+export function blockedRows(s: SectionView, locked: ReadonlySet<number>): Uint8Array | undefined {
+  let any = locked.size > 0;
+  if (!any) for (let i = 0; i < s.count; i++) if (s.flags[i]! & RowFlag.adult) { any = true; break; }
+  if (!any) return undefined;
+  const key = Array.from(locked).sort((a, b) => a - b).join(',');
+  const hit = blockedCache.get(s);
+  if (hit && hit.rev === s.rev && hit.key === key) return hit.rows;
+  const rows = new Uint8Array(s.count);
+  locked.forEach((c) => { const m = s.members(c); for (let k = 0; k < m.length; k++) rows[m[k]!] = 1; });
+  for (let i = 0; i < s.count; i++) if (s.flags[i]! & RowFlag.adult) rows[i] = 1;
+  blockedCache.set(s, { rev: s.rev, key, rows });
+  return rows;
 }
 
 /** Full rail, runs included (their member groups carry `run`). */
@@ -77,15 +110,24 @@ export function buildRail(o: RailInput): RailEntry[] {
   const stats = sectionStats(s);
   const hidden = new Set(o.prefs?.hidden ?? []);
   const renamed = o.prefs?.renamed ?? {};
+  const locked = o.locked ?? new Set<number>();
   const out: RailEntry[] = [
     { id: 'fav', kind: 'favorites', label: t.favorites, count: ofSource(o.favorites, o.source).length },
     { id: 'hist', kind: 'history', label: t.history, count: ofSource(o.history, o.source).length },
   ];
-  if (stats.archive.length) out.push({ id: 'catchup', kind: 'catchup', label: t.catchup, count: stats.archive.length });
-  out.push({ id: 'all', kind: 'all', label: t.all, count: stats.channels });
+  let hiddenRows = 0, hiddenArchive = 0;
+  if (o.blocked) {
+    for (let i = 0; i < s.count; i++) {
+      if (!o.blocked[i] || s.flags[i]! & RowFlag.separator) continue;
+      hiddenRows++;
+      if (s.flags[i]! & RowFlag.archive) hiddenArchive++;
+    }
+  }
+  if (stats.archive.length - hiddenArchive > 0) out.push({ id: 'catchup', kind: 'catchup', label: t.catchup, count: stats.archive.length - hiddenArchive });
+  out.push({ id: 'all', kind: 'all', label: t.all, count: stats.channels - hiddenRows });
   const cats = s.categories
     .map((c, i) => ({ c, i }))
-    .filter(({ c }) => !hidden.has(c.rid))
+    .filter(({ c, i }) => !hidden.has(c.rid) && !locked.has(i))
     .sort((a, b) => a.c.order - b.c.order || a.i - b.i);
   for (let k = 0; k < cats.length;) {
     const prefix = runPrefix(cats[k]!.c.name);
@@ -103,6 +145,9 @@ export function buildRail(o: RailInput): RailEntry[] {
     }
     k = end;
   }
+  let lockedShown = 0;
+  locked.forEach((i) => { const c = s.categories[i]; if (c && !hidden.has(c.rid)) lockedShown++; });
+  if (lockedShown) out.push({ id: 'locked', kind: 'locked', label: t.locked, count: lockedShown });
   return out;
 }
 

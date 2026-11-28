@@ -1,22 +1,40 @@
 // Detail: provider detail (plot, cast, runtime, genres, backdrop), versions picker with canPlay verdicts, resume prompt,
 // Play; series → seasons → episodes with progress, watched marks, "mark season watched" and a next-episode button
 // (DESIGN §2.1, §4.1, §4.2, §5.3). Enrichment through services.meta (stretch) arrives after open and never blocks it.
+// The provider detail is optional: title, versions, resume and Play render from the row as soon as it resolves; plot and
+// cast appear only when data.detail() answers (it never does for plain M3U sources, degraded Xtream sources or a failed
+// get_vod_info). Series without a provider detail take their episodes from the M3U (data.episodes, m3u-only mode).
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LegendList } from '@legendapp/list/react-native';
 import { imageUrl } from '@tuo/meta-core';
 import { useServices } from '../../services';
 import type {
-  Episode, MediaKind, MetaView, MovieDetail, ProgressEntry, RowView, ScreenProps, Season, SeriesDetail,
+  DataClient, Episode, ItemRef, MediaKind, MetaView, MovieDetail, ProgressEntry, RowView, ScreenProps, Season, SeriesDetail,
 } from '../../contracts';
 import { colors } from '../movies/grid';
-import { useUserTick } from '../movies/hooks';
+import { useUserTick, useVerdictRev } from '../movies/hooks';
 import { clock, episodeKeyOf, itemKeyOf, playTarget, shouldResume, sortEpisodes } from './progress';
 import { versionLabel, versionsOf } from './versions';
 import { strings, fmt, type DetailStrings } from './strings';
 import { FocusButton } from './ui';
 
 type Verdict = 'yes' | 'no' | 'unknown';
+type Loc = NonNullable<RowView['loc']>;
+/** Episodes from the M3U (not in §5.18; clients that have them expose `episodes(ref)`). */
+type EpisodeSource = { episodes?(ref: ItemRef): Promise<readonly { rid: Episode['rid']; season: number; ep: number; title?: string; ext?: number; loc: Loc }[]> };
+
+/** m3u-only series: episodes (and their locators) from the data layer, or none. */
+export async function m3uEpisodes(data: DataClient, ref: ItemRef): Promise<{ episodes: Episode[]; locs: Map<string, Loc> }> {
+  const f = (data as DataClient & EpisodeSource).episodes;
+  const rows = typeof f === 'function' ? await f.call(data, ref).catch(() => []) : [];
+  const locs = new Map<string, Loc>();
+  const episodes = rows.map((e) => {
+    locs.set(String(e.rid), e.loc);
+    return { rid: e.rid, season: e.season, ep: e.ep, ...(e.title ? { title: e.title } : {}), ...(e.ext !== undefined ? { ext: e.ext } : {}) };
+  });
+  return { episodes, locs };
+}
 interface Version { idx: number; row: RowView; verdict: Verdict; label: string }
 
 const st = StyleSheet.create({
@@ -53,6 +71,12 @@ export function Screen({ params, nav }: ScreenProps): ReactElement {
   const [versions, setVersions] = useState<Version[]>([]);
   const [selected, setSelected] = useState(0);
   const [season, setSeason] = useState<number | undefined>();
+  const [locs, setLocs] = useState<Map<string, Loc> | undefined>();
+  // Verdicts that land after open update the versions picker.
+  const verdictRev = useVerdictRev(playback);
+  useEffect(() => {
+    setVersions((vs) => (vs.length ? vs.map((v) => ({ ...v, verdict: playback.canPlay(v.row) })) : vs));
+  }, [verdictRev, playback]);
 
   useEffect(() => {
     if (!source || !section || !(idx >= 0 && idx < section.count)) { setFailed(true); return; }
@@ -68,11 +92,18 @@ export function Screen({ params, nav }: ScreenProps): ReactElement {
         setVersions(rows.map((vr, k) => ({ idx: group[k]!, row: vr, verdict: playback.canPlay(vr), label: versionLabel(section, group[k]!) })));
         setSelected(Math.max(0, group.indexOf(idx)));
       }
-      const d = await data.detail(r.ref);
+      // Optional: a missing or failing provider detail never hides Play.
+      const d = await data.detail(r.ref).catch(() => undefined);
       if (!live) return;
-      setDetail(d);
+      if (d) setDetail(d);
       // Stretch: enrichment after open (logo, ratings, cast photos, localized plot). Failures are non-fatal.
       services.meta?.view(r.ref, r, d).then((m) => { if (live && m) setMeta(m); }, () => {});
+      if (kind === 'series' && !(d && 'episodes' in d && d.episodes.length)) {
+        const m3u = await m3uEpisodes(data, r.ref);
+        if (!live || !m3u.episodes.length) return;
+        setLocs(m3u.locs);
+        setDetail(Object.assign({ ref: r.ref, seasons: [] }, d, { episodes: m3u.episodes }) as SeriesDetail);
+      }
     })().catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [data, source, section, kind, idx, playback, services.meta]);
@@ -83,9 +114,12 @@ export function Screen({ params, nav }: ScreenProps): ReactElement {
     // PlayRequest carries no start offset (§5.18): "start over" resets the stored position the controller resumes from.
     if (fromStart && p) await data.user.setProgress(key, { pos: 0, dur: p.dur, at: Date.now() });
     void data.user.pushHistory(itemKeyOf(r.ref));
-    await playback.play({ ref: r.ref, row: r, ...(episode ? { episode: { rid: episode.rid, ...(episode.ext !== undefined ? { ext: episode.ext } : {}) } } : {}) });
+    // m3u-only episodes play from their own locator.
+    const loc = episode && locs ? locs.get(String(episode.rid)) : undefined;
+    const row = loc ? Object.assign({}, r, { loc, ext: episode!.ext ?? r.ext }) : r;
+    await playback.play({ ref: r.ref, row, ...(episode ? { episode: { rid: episode.rid, ...(episode.ext !== undefined ? { ext: episode.ext } : {}) } } : {}) });
     nav.push('player');
-  }, [data.user, playback, nav]);
+  }, [data.user, playback, nav, locs]);
 
   if (failed) return <View testID="screen-detail" style={st.root}><Text style={[st.meta, st.body]}>{s.error}</Text></View>;
   if (!row || !section) return <View testID="screen-detail" style={st.root}><Text style={[st.meta, st.body]}>{s.loading}</Text></View>;

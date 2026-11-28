@@ -143,6 +143,38 @@ describe('Player screen', () => {
     expect(h.navCalls).toEqual([{ method: 'back' }]);
   });
 
+  it('Back hides the player layer, so no black full-screen video stays over Live', async () => {
+    const { h } = await open();
+    press('Escape');
+    const modes = h.playback.callsOf('layout').map((c) => c.args[0]);
+    expect(modes[modes.length - 1]).toBe('hidden');
+    expect(h.playback.state().layout).toBe('hidden');
+  });
+
+  it('VOD: OK pauses/resumes, Left/Right and RW/FF seek, the HUD shows position/duration; no live overlays', async () => {
+    const h: Harness = harness();
+    const row = { ref: { source: FAKE_SOURCE_ID, kind: 'movie' as const, rid: 1 }, name: 'A movie', ext: 3, containerExt: 3 };
+    await h.playback.play({ ref: row.ref, row });
+    await act(async () => { h.playback.setState({ currentTime: 65, duration: 5400 }); });
+    renderWith(h, <Screen nav={h.nav} />);
+    await flush(10);
+    expect(screen.getByTestId('player-position').textContent).toContain('1:05 / 1:30:00');
+    press('Enter');
+    expect(h.playback.callsOf('togglePause')).toHaveLength(1);
+    press(' ');
+    expect(h.playback.callsOf('togglePause')).toHaveLength(2);
+    press('ArrowRight'); press('ArrowLeft'); press('MediaFastForward'); press('MediaRewind');
+    expect(h.playback.callsOf('seekBy').map((c) => c.args[0])).toEqual([10, -10, 30, -30]);
+    press('ArrowUp');
+    expect(h.playback.callsOf('zap')).toHaveLength(0);
+    expect(screen.queryByTestId('player-channels')).toBeNull();
+    // pointer controls
+    fireEvent.click(screen.getByTestId('player-playpause'));
+    expect(h.playback.callsOf('togglePause')).toHaveLength(3);
+    fireEvent.click(screen.getByTestId('player-back'));
+    expect(h.navCalls).toEqual([{ method: 'back' }]);
+  });
+
   it('Back returns to the preview pane when Live previews first', async () => {
     const { h } = await open({ params: { preview: 1 } });
     press('Escape');

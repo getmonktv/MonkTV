@@ -3,7 +3,7 @@ import { defineConfig } from 'tsdown';
 // transpiled, dynamic import() is kept. Consumers never need to transpile node_modules.
 // Peers and dependencies are never bundled: the app's bundler dedupes them.
 export default defineConfig({
-  entry: { 'index': 'src/index.ts' },
+  entry: { 'index': 'src/index.ts', 'descriptor': 'src/descriptor.ts' },
   format: ['esm'],
   target: ['es2017', 'chrome68', 'safari15'],
   dts: true,

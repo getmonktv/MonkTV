@@ -52,14 +52,25 @@ forces it), serves the mock at small scale, opens `dist/tizen/index.html` from `
 `--allow-file-access-from-files`, and asserts: worker ping (with access) or the in-thread fallback (without), onboarding first,
 add the mock `get.php` → `added` → Live renders with rows, the EPG addon loaded, sync idle, no page errors.
 
-## Sizes (first build, gzip, report-only)
+## Sizes (gzip, report-only; wave 3 review build, 2026-11-28)
+
+`size-limit` (`pnpm --filter @tuo-app/iptv-web size`). Lazy chunks are emitted as `assets/chunk-*.js`, so the
+`index-*.js` / `index-legacy-*.js` globs match only the entry chunk.
 
 | Entry | Measured | Target |
 |---|---|---|
-| web initial UI JS (`index-*.js`) | 152.7 kB | ≤ 180 kB |
-| tizen / webos initial UI JS incl. polyfills | 179.1 / 179.0 kB | ≤ 200 kB |
-| `data-worker.js` | 74.4 kB | ≤ 45 kB (over) |
+| web initial UI JS (`index-*.js`) | 219.2 kB | ≤ 180 kB (over by 39 kB) |
+| tizen / webos initial UI JS incl. polyfills (`index-legacy-*.js` + `polyfills-legacy-*.js`) | 243.3 / 243.2 kB | ≤ 200 kB (over by 43 kB) |
+| `data-worker.js` | 74.9 kB | ≤ 45 kB (over) |
 | `epg-addon.js` | 37.9 kB | ≤ 30 kB (over) |
+
+The earlier table (152.7 / 179.1 kB) was measured before the screens and the player controller were wired and is
+superseded. What the entry carries (minified, before gzip, from its source map): react-dom ≈ 205 kB, @legendapp/list
+≈ 166 kB, react-native-web ≈ 71 kB, norigin + lodash-es ≈ 52 kB, @tuo/player-core ≈ 25 kB (error table, track helpers),
+then the eager Live screen, shell, controller and data client (≈ 45 kB together). The meta clients are no longer in it: the
+registries import `@tuo/meta-tmdb/descriptor` and `@tuo/meta-cinemeta/descriptor`, whose `load()` imports the client on
+first use (§4.3). The overshoot is library weight on the warm-start path; it is handed to w4 as measured (candidates:
+per-target aliasing of the platform key/keep-awake files, a lighter list on the rail, player-core error-table split).
 
 The worker carries catalog-store (root ≈ 14 kB, README of that package), uFuzzy, idb, `@streamparser/json` (inlined: iife
 has no lazy chunks), the source plugins and the core-js modules; splitting store write/read paths is the catalog-store "Not yet".
@@ -92,12 +103,20 @@ has no lazy chunks), the source plugins and the core-js modules; splitting store
   device without sources to onboarding; onboarding leaves by itself, so the §3 result and the Cinemeta opt-in step are shown.
 - **Settings backend** (`services.settings`, read by Settings/Onboarding): public prefs are JSON values in localStorage
   (`tuo:set:<key>`, in-memory fallback). Secret values typed there (e.g. a TMDB key) stay in memory for the session only,
-  because the DataClient has no RPC to the worker's IDB `secrets` store yet. The data layer does not read the per-source
-  settings, EPG URLs/offsets or metadata toggles yet (keys listed in `app/src/screens/settings/prefs.ts`).
+  because the DataClient has no RPC to the worker's IDB `secrets` store yet. What reads the other keys
+  (`app/src/screens/settings/prefs.ts`): per-source settings (format preference, User-Agent) are merged into the resolver
+  cfg by the PlaybackController; EPG URLs, the per-source EPG URL override and the source/channel offsets go to the data
+  host (`setEpgPrefs` RPC; XMLTV URLs are tried user first, then the provider's; a change re-ingests the guide);
+  "OK previews first" becomes the Live screen's `okPreviews` param; the default audio/subtitle languages are applied once
+  per session when the tracks are known. Metadata toggles are read by Settings/Onboarding only (enrichment is stretch).
 - `plugins.worker.ts` also exports `descriptors` (every descriptor, incl. the Stalker one) and `inBuild` next to the default
   `satisfies AppPluginsWorker` object: the worker runs `addSource`/detect and must know the Stalker shape to refuse it without
   an Xtream request.
-- The Tizen/webOS `deviceClass` is the constant `'tv'`; the `tv-low` split from the platform version API is not implemented yet.
+- Tizen/webOS `deviceClass` is read once at start (`app/src/platform/deviceClass.ts`): Tizen from
+  `tizen.systeminfo.getCapability('http://tizen.org/feature/platform.version')` (≥ 6.5, i.e. 2022+ sets, → `tv`, else
+  `tv-low`); webOS stays `tv-low` until the device gate verifies a version source (the documented `webOS.deviceInfo()` needs
+  LG's webOSTV.js, which is not shipped). The data worker has no platform API: it starts as `tv-low` and takes the UI
+  thread's class from `init`. `tv-low` selects w185 posters, the tv-low ingest caps and the norigin key throttle.
 
 ## Not yet
 

@@ -14,7 +14,6 @@ export type * from './wire';
 
 export const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 /** Notice required by the TMDB terms; shown on About and on detail screens that display TMDB data. */
-export const TMDB_ATTRIBUTION = 'This product uses the TMDB API but is not endorsed or certified by TMDB.';
 
 export interface TmdbOptions {
   /** v3 API key. Omitted: `ctx.secrets.apiKey` is used per call. */
@@ -198,14 +197,5 @@ export function createTmdb(o: TmdbOptions = {}): MetaProvider {
   return { id: 'tmdb', apiVersion: 1, needsKey: true, languages: 'any', provides: PROVIDES, ids: ['tmdb'], lookup, fetch: fetchRecord };
 }
 
-export const tmdbDescriptor: MetaProviderDescriptor = {
-  label: 'TMDB', needsKey: true, settings: [{ key: 'apiKey', kind: 'secret', label: 'TMDB API key (v3)', required: true }], secrets: ['apiKey'],
-  attribution: TMDB_ATTRIBUTION,
-};
-
-/** Registry entry: the provider reads the key from `ctx.secrets.apiKey` (the app fills it from the secure store). */
-export const tmdbEntry: MetaProviderEntry = {
-  id: 'tmdb',
-  descriptor: tmdbDescriptor,
-  load: () => Promise.resolve(createTmdb()),
-};
+// The registry entry and descriptor live in ./descriptor (pure, lazy load()); re-exported for the root entry.
+export { TMDB_ATTRIBUTION, tmdbDescriptor, tmdbEntry } from './descriptor';

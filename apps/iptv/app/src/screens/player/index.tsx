@@ -5,6 +5,9 @@
 // nav:back-focused, and pops through nav.
 // Params: idx (section index of the channel, from Live), preview (1 = return to the preview pane instead of stopping),
 // serverSkewMs (server − device clock, ms, from the account check).
+// VOD and catch-up (movies, episodes, timeshift): OK / Play-Pause pause and resume, Left/Right and RW/FF seek, the HUD
+// shows position and duration; the live-only overlays (channel list, last channels, mini-guide, zap) stay live-only.
+// Pointer users get on-screen Back and Play/Pause controls in the HUD.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LegendList } from '@legendapp/list/react-native';
@@ -23,8 +26,19 @@ const OPTION_H = 48;
 
 type Overlay = 'none' | 'channels' | 'recent' | 'guide' | 'audio' | 'text';
 
-/** Optional track selection on the controller (not in the §5.18 contract yet; feature-detected). */
+/** Optional controls on the controller (not in the §5.18 contract; feature-detected). */
 interface TrackSelectable { selectAudio?(id: string): void; selectText?(id: string | null): void }
+interface Transport { togglePause?(): void; seekBy?(seconds: number): void }
+export const SEEK_SHORT_S = 10;
+export const SEEK_LONG_S = 30;
+
+/** "1:02:03" / "4:05". */
+export function clockOf(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00';
+  const s = Math.floor(sec % 60), m = Math.floor(sec / 60) % 60, h = Math.floor(sec / 3600);
+  const mm = h ? String(m).padStart(2, '0') : String(m);
+  return `${h ? `${h}:` : ''}${mm}:${String(s).padStart(2, '0')}`;
+}
 
 interface Programme { start: number; stop: number; title: string }
 
@@ -113,12 +127,35 @@ export function Screen({ params, nav }: ScreenProps) {
 
   const goBack = useCallback(() => {
     useLiveSession.setState({ returning: true });
-    if (params?.preview === 1 || params?.preview === '1') playback.layout('preview');
-    else void playback.stop();
+    // Back to the preview pane (the controller keeps its last box), else nothing plays and the layer is hidden again.
+    if (st.ref?.kind === 'live' && !st.catchup && (params?.preview === 1 || params?.preview === '1')) playback.layout('preview');
+    else { playback.layout('hidden'); void playback.stop(); }
     nav.back();
-  }, [params, playback, nav]);
+  }, [params, playback, nav, st.ref, st.catchup]);
+
+  const transport = playback as PlaybackController & Transport;
+  const vod = !!st.ref && (st.ref.kind !== 'live' || !!st.catchup);
+  const togglePause = useCallback(() => { transport.togglePause?.(); showHud(); }, [transport, showHud]);
+  const seek = useCallback((d: number) => { transport.seekBy?.(d); showHud(); }, [transport, showHud]);
 
   const onKey = useCallback((k: KeyInfo): boolean => {
+    if (k.action === 'stop') { goBack(); return true; }
+    if (vod && overlay === 'none') {
+      switch (k.action) {
+        case 'ok': case 'playPause': togglePause(); return true;
+        case 'play': if (st.status === 'paused') togglePause(); else showHud(); return true;
+        case 'pause': if (st.status === 'playing' || st.status === 'buffering') togglePause(); else showHud(); return true;
+        case 'left': seek(-SEEK_SHORT_S); return true;
+        case 'right': seek(SEEK_SHORT_S); return true;
+        case 'rw': seek(-SEEK_LONG_S); return true;
+        case 'ff': seek(SEEK_LONG_S); return true;
+        case 'up': case 'down': case 'info': showHud(); return true;
+        case 'yellow': open('audio'); return true;
+        case 'blue': open('text'); return true;
+        case 'back': goBack(); return true;
+        default: if (k.action) showHud(); return false;
+      }
+    }
     if (overlay !== 'none') {
       if (k.action === 'back') { setOverlay('none'); return true; }
       if (k.action === 'chUp') { playback.zap(1); return true; }
@@ -137,11 +174,12 @@ export function Screen({ params, nav }: ScreenProps) {
       case 'blue': open('text'); return true;
       case 'red': return archive ? watchFromStart() : false;
       case 'back': goBack(); return true;
+      case 'playPause': case 'play': case 'pause': showHud(); return true;
       default:
         if (k.action) showHud();
         return false;
     }
-  }, [overlay, playback, showHud, open, hud, archive, watchFromStart, goBack]);
+  }, [overlay, playback, showHud, open, hud, archive, watchFromStart, goBack, vod, togglePause, seek, st.status]);
   useScreenKeys(host, keys, onKey);
 
   const row = st.row;
@@ -165,16 +203,27 @@ export function Screen({ params, nav }: ScreenProps) {
             {st.catchup ? `${fmtTime(st.catchup.start)} ` : st.live ? `${t.live}  ` : ''}
             {now ? `${fmtTime(now.start)}–${fmtTime(now.stop)}  ${now.title}` : nn && nn.idx === idx ? t.noInfo : ''}
           </Text>
-          {now ? <View style={live.bar}><View style={[live.barFill, { width: `${Math.round(Math.min(1, (nowSec - now.start) / Math.max(1, now.stop - now.start)) * 100)}%` }]} /></View> : null}
-          {nn?.next && nn.idx === idx ? <Text style={live.sub} numberOfLines={1}>{`${t.next}: ${fmtTime(nn.next.start)}  ${nn.next.title}`}</Text> : null}
+          {vod ? (
+            <View testID="player-position">
+              <Text style={live.sub}>{`${st.status === 'paused' ? `${t.paused}  ` : ''}${clockOf(st.currentTime)} / ${Number.isFinite(st.duration) ? clockOf(st.duration) : '--:--'}`}</Text>
+              <View style={live.bar}><View style={[live.barFill, { width: `${Number.isFinite(st.duration) && st.duration > 0 ? Math.round(Math.min(1, st.currentTime / st.duration) * 100) : 0}%` }]} /></View>
+            </View>
+          ) : now ? <View style={live.bar}><View style={[live.barFill, { width: `${Math.round(Math.min(1, (nowSec - now.start) / Math.max(1, now.stop - now.start)) * 100)}%` }]} /></View> : null}
+          {!vod && nn?.next && nn.idx === idx ? <Text style={live.sub} numberOfLines={1}>{`${t.next}: ${fmtTime(nn.next.start)}  ${nn.next.title}`}</Text> : null}
           {st.status === 'loading' || st.status === 'buffering' ? <Text style={live.sub}>{st.status === 'loading' ? t.loading : t.buffering}</Text> : null}
           {archive && now && !st.catchup ? <Text testID="player-catchup" style={live.sub}>{`● ${t.watchFromStart}`}</Text> : null}
-          <Text style={live.sub}>{t.hint}</Text>
+          <Text style={live.sub}>{vod ? t.hintVod : t.hint}</Text>
+          <View style={styles.controls}>
+            <Control testID="player-back" label={t.back} onPress={goBack} />
+            {vod ? <Control testID="player-playpause" label={st.status === 'paused' ? t.play : t.pause} onPress={togglePause} /> : null}
+            {vod ? <Control testID="player-rw" label={`−${SEEK_SHORT_S}s`} onPress={() => seek(-SEEK_SHORT_S)} /> : null}
+            {vod ? <Control testID="player-ff" label={`+${SEEK_SHORT_S}s`} onPress={() => seek(SEEK_SHORT_S)} /> : null}
+          </View>
         </View>
-      ) : null}
-      {overlay === 'channels' && section ? <ChannelOverlay s={section} title={t.channels} list={useLiveSession.getState().list} current={idx} onPick={playIndex} testID="player-channels" /> : null}
-      {overlay === 'recent' && section ? <ChannelOverlay s={section} title={t.recent} list={useLiveSession.getState().recent} current={idx} onPick={playIndex} testID="player-recent" /> : null}
-      {overlay === 'guide' && section && source ? <MiniGuide s={section} source={source} idx={idx} t={t} /> : null}
+      ) : <Pressable testID="player-tap" style={StyleSheet.absoluteFill} onPress={showHud} accessibilityLabel={t.showControls} />}
+      {overlay === 'channels' && section && !vod ? <ChannelOverlay s={section} title={t.channels} list={useLiveSession.getState().list} current={idx} onPick={playIndex} testID="player-channels" /> : null}
+      {overlay === 'recent' && section && !vod ? <ChannelOverlay s={section} title={t.recent} list={useLiveSession.getState().recent} current={idx} onPick={playIndex} testID="player-recent" /> : null}
+      {overlay === 'guide' && section && source && !vod ? <MiniGuide s={section} source={source} idx={idx} t={t} /> : null}
       {overlay === 'audio' || overlay === 'text' ? <TrackPicker kind={overlay} st={st} playback={playback} t={t} onDone={() => setOverlay('none')} /> : null}
     </View>
   );
@@ -256,6 +305,16 @@ function TrackPicker({ kind, st, playback, t, onDone }: { kind: 'audio' | 'text'
   );
 }
 
+/** On-screen control for mouse/touch (Back, Play/Pause, seek); also focusable for the remote. */
+function Control({ testID, label, onPress }: { testID: string; label: string; onPress: () => void }) {
+  const { ref, focused } = useFocusable({ focusKey: testID, onEnterPress: onPress });
+  return (
+    <Pressable ref={ref} testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.control, focused && live.rowFocused]}>
+      <Text style={live.optionText}>{label}</Text>
+    </Pressable>
+  );
+}
+
 function Option({ k, label, active, onPick }: { k: number; label: string; active: boolean; onPick: () => void }) {
   const { ref, focused } = useFocusable({ focusKey: `player-opt-${k}`, onEnterPress: onPick });
   return (
@@ -280,6 +339,8 @@ const styles = StyleSheet.create({
   side: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 420, padding: 16, backgroundColor: 'rgba(18,21,28,0.95)' },
   bottom: { position: 'absolute', left: 48, right: 48, bottom: 40, padding: 16, backgroundColor: 'rgba(18,21,28,0.95)', borderRadius: 8 },
   guideRow: { paddingVertical: 6, paddingHorizontal: 8 },
+  controls: { flexDirection: 'row', marginTop: 12 },
+  control: { paddingVertical: 8, paddingHorizontal: 16, marginRight: 8, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.08)' },
   guideCurrent: { backgroundColor: C.focus },
 });
 

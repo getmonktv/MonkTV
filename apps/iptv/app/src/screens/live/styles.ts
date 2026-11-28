@@ -6,11 +6,17 @@ export const C = {
 } as const;
 
 export const styles = StyleSheet.create({
-  root: { flex: 1, flexDirection: 'row', backgroundColor: C.bg },
+  // Transparent: in "OK previews first" mode the persistent player layer shows through the preview box (App.tsx stacks
+  // it below the screens; the app root carries the same background colour).
+  root: { flex: 1, flexDirection: 'row', backgroundColor: 'transparent' },
   rail: { width: 280, backgroundColor: C.pane },
   list: { flex: 1 },
   preview: { width: 420, padding: 16, backgroundColor: C.pane },
-  previewVideo: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#000' },
+  previewOpen: { backgroundColor: 'transparent' },
+  previewVideo: { width: '100%', aspectRatio: 16 / 9, backgroundColor: 'transparent', borderWidth: 1, borderColor: C.bar },
+  pinPane: { padding: 24 },
+  keypad: { flexDirection: 'row', flexWrap: 'wrap', width: 3 * 72, marginTop: 16 },
+  pinKey: { width: 64, height: 48, margin: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: C.pane, borderRadius: 6 },
   railItem: { height: 48, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   railFocused: { backgroundColor: C.focus },
   railSelected: { borderLeftWidth: 4, borderLeftColor: C.accent },

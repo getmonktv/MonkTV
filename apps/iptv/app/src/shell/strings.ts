@@ -1,9 +1,20 @@
 // Shell strings (DESIGN §5.17): Italian and English. Screens own their own screens/<id>/strings.ts.
+import type { ScreenId } from '../contracts';
 export interface ShellStrings {
   updating: string; updatingDetail: string; degraded: string; storageMemory: string; storageQuota: string;
   tooLarge(kind: string, n: number, m: number): string; cors(host: string): string; mixed(host: string): string;
   accountInactive: string; syncFailed: string; exit: string; source: string; updateNow: string;
+  sections: Record<ScreenId, string>;
 }
+
+const SECTIONS_EN: Record<ScreenId, string> = {
+  home: 'Home', live: 'Live TV', guide: 'Guide', movies: 'Movies', series: 'Series', search: 'Search', settings: 'Settings',
+  detail: 'Detail', onboarding: 'Welcome', player: 'Player',
+};
+const SECTIONS_IT: Record<ScreenId, string> = {
+  home: 'Home', live: 'TV in diretta', guide: 'Guida', movies: 'Film', series: 'Serie', search: 'Cerca', settings: 'Impostazioni',
+  detail: 'Dettaglio', onboarding: 'Benvenuto', player: 'Player',
+};
 
 export const SHELL_STRINGS: Record<'en' | 'it', ShellStrings> = {
   en: {
@@ -20,6 +31,7 @@ export const SHELL_STRINGS: Record<'en' | 'it', ShellStrings> = {
     exit: 'Press Back again to exit.',
     source: 'Source',
     updateNow: 'Lists are more than 3 days old. Update now?',
+    sections: SECTIONS_EN,
   },
   it: {
     updating: 'Aggiornamento del catalogo',
@@ -35,6 +47,7 @@ export const SHELL_STRINGS: Record<'en' | 'it', ShellStrings> = {
     exit: 'Premi di nuovo Indietro per uscire.',
     source: 'Sorgente',
     updateNow: 'Le liste hanno più di 3 giorni. Aggiornare ora?',
+    sections: SECTIONS_IT,
   },
 };
 
