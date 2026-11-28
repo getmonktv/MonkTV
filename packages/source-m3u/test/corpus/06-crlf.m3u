@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="cr.one" group-title="CRLF",CRLF One
+http://cdn.example.test/a/cr1.ts
+#EXTINF:-1 tvg-id="cr.two" group-title="CRLF",CRLF Two
+http://cdn.example.test/a/cr2.ts

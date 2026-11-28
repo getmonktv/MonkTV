@@ -1,0 +1,12 @@
+#EXTM3U
+
+# a comment line
+#EXTINF:-1 tvg-id="bl.one" group-title="Blank",Blank One
+
+   
+#PLAYLIST:ignored directive
+http://cdn.example.test/a/bl1.ts
+
+#EXTINF:-1 tvg-id="bl.two" group-title="Blank",Blank Two
+  http://cdn.example.test/a/bl2.ts  
+

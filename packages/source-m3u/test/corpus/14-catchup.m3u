@@ -1,0 +1,11 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="cu.def" catchup="default" catchup-days="5" catchup-source="http://cdn.example.test/arch/cua.ts?utc={utc}&lutc={lutc}" group-title="Catchup",Catchup Default
+http://cdn.example.test/a/cua.ts
+#EXTINF:-1 tvg-id="cu.app" catchup="append" catchup-days="2" catchup-source="?start=${start}&end=${end}" group-title="Catchup",Catchup Append
+http://cdn.example.test/a/cub.m3u8
+#EXTINF:-1 tvg-id="cu.rec" tvg-rec="3" group-title="Catchup",Rec Days
+http://cdn.example.test/a/cuc.ts
+#EXTINF:-1 tvg-id="cu.ts" timeshift="4" catchup="shift" group-title="Catchup",Timeshift Days
+http://cdn.example.test/a/cud.ts
+#EXTINF:-1 tvg-id="cu.xc" catchup="xc" catchup-days="7" catchup-source="http://panel.example.test:8080/timeshift/u1/p%40ss%2F1/{duration}/{Y}-{m}-{d}:{H}-{M}/501.ts" group-title="Catchup",Catchup Xtream
+http://panel.example.test:8080/live/u1/p%40ss%2F1/501.ts

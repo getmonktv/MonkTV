@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="c.one" group-title="UK | News, Sport",News, Weather, Sport
+http://cdn.example.test/a/c1.ts
+#EXTINF:-1 tvg-name="X, Y" group-title="Film",The Good, the Bad (1966)
+http://cdn.example.test/vod/good.mp4

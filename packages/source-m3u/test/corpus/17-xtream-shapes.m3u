@@ -1,0 +1,15 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="ShortOne.it" group-title="Live X",Short One
+http://panel.example.test:8080/u1/p%40ss%2F1/1001
+#EXTINF:-1 tvg-id="" group-title="Live X",Live Form
+http://panel.example.test:8080/live/u1/p%40ss%2F1/1002.m3u8
+#EXTINF:-1 tvg-id="" tvg-logo="http://img.example.test/m.jpg" group-title="Movies X",Movie Form (2021) FHD
+http://panel.example.test:8080/movie/u1/p%40ss%2F1/2001.mkv
+#EXTINF:-1 tvg-id="" tvg-logo="http://img.example.test/s.jpg" group-title="Series X",My Show (2019) S02 E03 The Title
+http://panel.example.test:8080/series/u1/p%40ss%2F1/3001.mp4
+#EXTINF:-1 tvg-id="" group-title="Series X",My Show (2019) S02 E04
+http://panel.example.test:8080/series/u1/p%40ss%2F1/3002.mp4
+#EXTINF:-1 tvg-id="" group-title="Series Y",Other Show S01E01
+http://panel.example.test:8080/series/u1/p%40ss%2F1/3101.mkv
+#EXTINF:-1 tvg-id="" group-title="Live X",Short Duplicate
+http://panel.example.test:8080/u1/p%40ss%2F1/1001
