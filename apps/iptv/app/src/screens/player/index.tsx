@@ -147,6 +147,9 @@ export function Screen({ params, nav }: ScreenProps) {
   const seek = useCallback((d: number) => { transport.seekBy?.(d); showHud(); }, [transport, showHud]);
 
   const retryable = playback as PlaybackController & Retryable;
+  // "Play anyway" (account full) needs a second, explicit step: the warning that it may disconnect another viewer.
+  const [confirmForce, setConfirmForce] = useState(false);
+  useEffect(() => { setConfirmForce(false); }, [st.error]);
   const onKey = useCallback((k: KeyInfo): boolean => {
     if (k.action === 'stop') { goBack(); return true; }
     // Error screen: OK = Retry (a fresh attempt; the account check runs again on a cold tune).
@@ -202,11 +205,19 @@ export function Screen({ params, nav }: ScreenProps) {
           <Text style={live.dialogTitle}>{t.errorTitle}</Text>
           <Text style={live.sub}>{errorMessage(st.error, t)}</Text>
           <Text style={styles.code}>{st.error.code}</Text>
-          {(playback as PlaybackController & Retryable).retry ? (
+          {retryable.retry && confirmForce ? (
+            <View testID="player-play-anyway-warning">
+              <Text style={live.sub}>{t.playAnywayWarning}</Text>
+              <View style={styles.controls}>
+                <Control testID="player-play-anyway-confirm" label={t.playAnywayConfirm} onPress={() => { setConfirmForce(false); void retryable.retry!({ force: true }); }} />
+                <Control testID="player-play-anyway-cancel" label={t.cancel} onPress={() => setConfirmForce(false)} />
+              </View>
+            </View>
+          ) : retryable.retry ? (
             <View style={styles.controls}>
-              <Control testID="player-retry" label={t.retry} onPress={() => { void (playback as PlaybackController & Retryable).retry!(); }} />
+              <Control testID="player-retry" label={t.retry} onPress={() => { void retryable.retry!(); }} />
               {(st.error.params as { reason?: unknown } | undefined)?.reason === 'account-full' ? (
-                <Control testID="player-play-anyway" label={t.playAnyway} onPress={() => { void (playback as PlaybackController & Retryable).retry!({ force: true }); }} />
+                <Control testID="player-play-anyway" label={t.playAnyway} onPress={() => setConfirmForce(true)} />
               ) : null}
             </View>
           ) : null}
@@ -239,7 +250,8 @@ export function Screen({ params, nav }: ScreenProps) {
             {vod ? <Control testID="player-ff" label={`+${SEEK_SHORT_S}s`} onPress={() => seek(SEEK_SHORT_S)} /> : null}
           </View>
         </View>
-      ) : <Pressable testID="player-tap" style={StyleSheet.absoluteFill} onPress={showHud} accessibilityLabel={t.showControls} />}
+      ) : st.status === 'error' && st.error ? null /* the full-screen tap layer would cover Retry / Play anyway */
+        : <Pressable testID="player-tap" style={StyleSheet.absoluteFill} onPress={showHud} accessibilityLabel={t.showControls} />}
       {overlay === 'channels' && section && !vod ? <ChannelOverlay s={section} title={t.channels} list={useLiveSession.getState().list} current={idx} onPick={playIndex} testID="player-channels" /> : null}
       {overlay === 'recent' && section && !vod ? <ChannelOverlay s={section} title={t.recent} list={useLiveSession.getState().recent} current={idx} onPick={playIndex} testID="player-recent" /> : null}
       {overlay === 'guide' && section && source && !vod ? <MiniGuide s={section} source={source} idx={idx} t={t} /> : null}

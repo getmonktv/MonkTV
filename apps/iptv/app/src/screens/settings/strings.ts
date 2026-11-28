@@ -62,7 +62,7 @@ const en = {
   field_epgUrl: 'EPG URL override',
   field_connectionLimit: 'Connection limit on this device',
   connectionUnlimited: 'No limit',
-  providerAllowance: 'Provider allowance: {max} connections (shared by every device on this account)',
+  providerAllowance: 'Provider allowance: {max} connections (shared by every device on this account). Automatic uses 2 when the provider last showed 2 or more free, otherwise 1',
   providerAllowanceUnknown: 'Provider allowance: not reported (Automatic = 1)',
   field_apiKey: 'API key',
   // §3 outcomes
@@ -237,7 +237,7 @@ const it: SettingsStrings = {
   field_epgUrl: 'URL EPG alternativo',
   field_connectionLimit: 'Limite connessioni su questo dispositivo',
   connectionUnlimited: 'Nessun limite',
-  providerAllowance: 'Consentite dal provider: {max} connessioni (condivise da tutti i dispositivi di questo account)',
+  providerAllowance: 'Consentite dal provider: {max} connessioni (condivise da tutti i dispositivi di questo account). Automatico usa 2 quando il provider ne ha indicate libere almeno 2, altrimenti 1',
   providerAllowanceUnknown: 'Consentite dal provider: non indicato (Automatico = 1)',
   field_apiKey: 'Chiave API',
   outUpgraded: 'Passato alle API Xtream: film, serie, guida e valutazioni disponibili',

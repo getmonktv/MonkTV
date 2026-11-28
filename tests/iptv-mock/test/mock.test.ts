@@ -246,6 +246,29 @@ describe('toggles', () => {
     expect(s.maxStreams).toBe(2);
   });
 
+  it('tslag=ms: a closed TS stream stays counted (active_cons, maxconn) for the release lag, then frees its slot', async () => {
+    const all = await j(api('action=get_live_streams'));
+    const u = (k: number) => `${m.url}/x/maxconn=1;tslag=400/live/${U}/${PE}/${all[k].stream_id}.ts`;
+    const a = await openStream(u(1));
+    expect(a.status).toBe(200);
+    a.release();
+    await settle();
+    expect((await stats()).inFlight.streams).toBe(1);   // the socket closed, the panel still counts it
+    expect((await j(api())).user_info.active_cons).toBe('1');
+    const b = await fetch(u(2));
+    expect(b.status).toBe(458);                         // a zap inside the lag is refused by a strict panel
+    await b.text();
+    await new Promise((r) => setTimeout(r, 450));
+    expect((await stats()).inFlight.streams).toBe(0);
+    const c = await openStream(u(3));
+    expect(c.status).toBe(200);
+    c.release();
+    await settle();
+    const tl = (await stats()).streams as { closed?: boolean; last: number; t1: number | null }[];
+    expect(tl[0]!.closed).toBe(true);
+    expect(tl[0]!.t1! - tl[0]!.last).toBeGreaterThanOrEqual(350);
+  });
+
   it('live HLS counts one stream per session: playlist reloads and segments keep it open, maxconn applies to new sessions', async () => {
     const all = await j(api('action=get_live_streams'));
     const u = (k: number, x = 'maxconn=1;hlsidle=300') => `${m.url}/x/${x}/live/${U}/${PE}/${all[k].stream_id}.m3u8`;

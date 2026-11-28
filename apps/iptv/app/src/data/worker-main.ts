@@ -57,6 +57,8 @@ const SYNC_KEY = 'app:sync';
 const LOG_MAX = 300;
 /** Cap of the best-effort account check before a cold tune (ARVIO #867: no answer in 2.5 s = go ahead). */
 export const ADMIT_TIMEOUT_MS = 2500;
+/** The first sync after an add reuses the add-time account answer (the probe's user_info) when it is this fresh. */
+export const PROBE_ACCOUNT_REUSE_MS = 30_000;
 
 function never(): { signal: import('@tuo/source-core').AbortSignalLike; abort(): void } {
   let aborted = false;
@@ -120,6 +122,10 @@ export function createDataHost(deps: HostDeps): DataHost {
   const epgPrefs = new Map<SourceId, import('./rpc').EpgPrefs>();
   /** In-flight account checks (`admit`): concurrent callers share one request. */
   const admitting = new Map<SourceId, Promise<import('./rpc').AdmitAnswer | undefined>>();
+  /** In-flight user_info requests per source (sync account step and `admit` share one: R6). */
+  const accountReq = new Map<SourceId, Promise<AccountInfo>>();
+  /** The account answer of the add-time probe, for the first sync's account step (no second user_info at onboarding). */
+  const probeAccount = new Map<SourceId, { info: AccountInfo; at: number }>();
   let addon: Promise<EpgAddon> | undefined;
   let initDone: Promise<import('./rpc').InitResult> | undefined;
   const warnings: string[] = [];
@@ -221,6 +227,16 @@ export function createDataHost(deps: HostDeps): DataHost {
     live.set(source, l);
     return l;
   }
+  /** One user_info request in flight per source: concurrent callers share it. */
+  function accountOf(source: SourceId, l: Live): Promise<AccountInfo> {
+    let p = accountReq.get(source);
+    if (p) return p;
+    p = l.session.account!(never().signal);
+    accountReq.set(source, p);
+    const drop = (): void => { if (accountReq.get(source) === p) accountReq.delete(source); };
+    p.then(drop, drop);
+    return p;
+  }
   function replaceRecord(next: SourceRecord): void {
     records = records.map((x) => (x.id === next.id ? next : x));
   }
@@ -271,7 +287,10 @@ export function createDataHost(deps: HostDeps): DataHost {
     async account(source) {
       const l = await openSession(source, true);
       if (!l.session.account) return 'ok';
-      const info = await l.session.account(never().signal);
+      // Right after an add the probe has just answered user_info: reuse it instead of asking again (R6).
+      const probed = probeAccount.get(source);
+      probeAccount.delete(source);
+      const info = probed && now() - probed.at < PROBE_ACCOUNT_REUSE_MS ? probed.info : await accountOf(source, l);
       l.account = info;
       const host = accountHost.get(source);
       if (host) meters.get(host)?.setMaxConnections(info.maxConnections);
@@ -470,6 +489,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       if ('record' in res && res.record) {
         records = records.filter((r) => r.id !== res.record.id).concat([res.record]);
         active = res.record.id;
+        if (res.status === 'added' && res.account) probeAccount.set(res.record.id, { info: res.account, at: now() });
         await saveRecords();
         if (res.status !== 'account-inactive') void scheduler.enqueue(res.record.id, 'full');
         else setStatus(res.record.id, { phase: 'error', error: { code: 'ACCOUNT_INACTIVE', params: { status: res.account.status, expiresAt: res.account.expiresAt } } });
@@ -569,8 +589,9 @@ export function createDataHost(deps: HostDeps): DataHost {
           const ac = never();
           const timer = setT(() => ac.abort(), ADMIT_TIMEOUT_MS);
           try {
+            // The shared request is not aborted at the cap (a sync step may be waiting on it): only this answer gives up.
             const info = await Promise.race([
-              l.session.account(ac.signal),
+              accountOf(source, l),
               new Promise<never>((_r, reject) => ac.signal.addEventListener('abort', () => reject(new Error('admit timeout')))),
             ]);
             l.account = Object.assign({}, l.account, info);

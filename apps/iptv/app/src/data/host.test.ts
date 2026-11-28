@@ -4,7 +4,7 @@
 // real source plugins, real catalog store (./memory), real fetch.
 // - fallback identity: favorite in Xtream mode → bulk live list empty → degraded (M3U, same SourceId) → favorite
 //   resolves → re-probe after 24 h → primary again → favorite still resolves;
-// - an expired account makes no list request;
+// - an expired account makes no list request; onboarding sends one user_info (the first sync reuses the probe's);
 // - secrets never reach a snapshot chunk, the kv store or the diagnostics log.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMemoryBackend, type MemoryBackend } from '@tuo/catalog-store/memory';
@@ -195,6 +195,26 @@ describe('data host + in-thread DataClient against the mock', () => {
     // The scheduler is not stuck: another run starts and completes.
     await h.data.sync.refresh(src);
     expect(h.data.sync.status().phase).toBe('idle');
+  }, 60_000);
+
+  it('onboarding asks the account once: the first sync reuses the add-time probe answer (R6)', async () => {
+    const h = harness({ fault: () => undefined });
+    await h.data.ready;
+    m.reset();
+    const first = settled(h.data);
+    const res = await h.data.addSource({ text: getPhp() });
+    expect(res.status).toBe('added');
+    await first;
+    const actions = m.stats().requests.map((r) => r.action ?? r.cls);
+    expect(actions.filter((a) => a === 'auth')).toEqual(['auth']);
+    expect(actions.filter((a) => a === 'xmltv.php').length).toBeLessThanOrEqual(1);
+    // A later refresh asks again (the reuse is for the first sync only).
+    m.reset();
+    if (res.status !== 'added') return;
+    const again = settled(h.data);
+    await h.data.sync.refresh(res.record.id);
+    await again;
+    expect(m.stats().requests.filter((r) => (r.action ?? r.cls) === 'auth').length).toBe(1);
   }, 60_000);
 
   it('the expired account makes no list request', async () => {

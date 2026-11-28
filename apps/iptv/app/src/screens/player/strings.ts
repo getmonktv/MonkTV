@@ -43,6 +43,9 @@ export const strings = {
     streamLimit: 'The provider refused another connection on this account. Retry in a moment.',
     retry: 'Retry',
     playAnyway: 'Play anyway',
+    playAnywayWarning: 'Playing anyway may disconnect another viewer on this account: the provider says every connection is in use.',
+    playAnywayConfirm: 'Play anyway, I understand',
+    cancel: 'Cancel',
   },
   it: {
     channels: 'Canali',
@@ -87,6 +90,9 @@ export const strings = {
     streamLimit: 'Il provider ha rifiutato un’altra connessione su questo account. Riprova tra poco.',
     retry: 'Riprova',
     playAnyway: 'Riproduci comunque',
+    playAnywayWarning: 'Riprodurre comunque potrebbe disconnettere un’altra persona che guarda con questo account: il provider dice che tutte le connessioni sono in uso.',
+    playAnywayConfirm: 'Riproduci comunque, ho capito',
+    cancel: 'Annulla',
   },
 } as const;
 

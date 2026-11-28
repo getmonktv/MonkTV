@@ -1,5 +1,6 @@
 // Sync scheduler with fake timers (DESIGN §2.7, §5.6): pipeline order, pause while playing/hidden, 24 h list refresh,
-// EPG horizon rule and the 30 min timer, no auto refresh in the fallback mode; short-EPG throttle.
+// EPG horizon rule and the 30 min timer, no auto refresh in the fallback mode; an EPG request during a run of the same
+// source joins it (one XMLTV download in flight per source); short-EPG throttle.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EPG_TIMER_MS, LIST_TTL_MS, ShortEpgThrottle, SyncScheduler, type SyncSteps } from './scheduler';
 
@@ -31,6 +32,49 @@ describe('SyncScheduler', () => {
     const s = new SyncScheduler(st, opts());
     await s.enqueue('src_a', 'full');
     expect(st.calls).toEqual(['account:src_a', 'live:src_a', 'derive:src_a', 'vod:src_a', 'derive:src_a', 'epg:src_a']);
+  });
+
+  it('an EPG run asked for during a run of the same source joins it: one XMLTV ingest, not two back to back (R6)', async () => {
+    const st = steps();
+    const s = new SyncScheduler(st, opts());
+    // The startup stale check (or a settings push) asks for the EPG while the onboarding sync is still listing.
+    st.live = async (id) => { st.calls.push(`live:${id}`); void s.enqueue(id, 'epg'); return 'ok'; };
+    await s.enqueue('src_a', 'full');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(st.calls.filter((c) => c.startsWith('epg:'))).toEqual(['epg:src_a']);
+    // Joined even when the run itself would not have ingested (EPG fresh): a settings change still re-ingests once.
+    const fresh = steps({ horizon: () => Date.now() / 1000 + 3 * 86400, last: { lists: Date.now(), epg: Date.now() } });
+    const s2 = new SyncScheduler(fresh, opts());
+    fresh.live = async (id) => { fresh.calls.push(`live:${id}`); void s2.enqueue(id, 'epg'); return 'ok'; };
+    await s2.enqueue('src_a', 'lists');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fresh.calls.filter((c) => c.startsWith('epg:'))).toEqual(['epg:src_a']);
+  });
+
+  it('the stale check skips a source whose run is in progress (onboarding: the EPG step is already under way)', async () => {
+    const st = steps();
+    const s = new SyncScheduler(st, opts());
+    s.start(() => ['src_a']);
+    // The onboarding sync is in its EPG step (lists already committed) when the startup stale check fires.
+    let release!: () => void;
+    st.epg = async (id) => { st.calls.push(`epg:${id}`); st.setLast({ lists: Date.now() }); await new Promise<void>((r) => { release = r; }); st.setLast({ lists: Date.now(), epg: Date.now() }); };
+    const run = s.enqueue('src_a', 'full');
+    await vi.advanceTimersByTimeAsync(2_000);         // idle stale check (1.5 s) during the EPG step
+    release();
+    await run;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(st.calls.filter((c) => c.startsWith('epg:'))).toEqual(['epg:src_a']);
+    s.stop();
+  });
+
+  it('an EPG run asked for once the EPG step started is queued (the new settings need their own ingest)', async () => {
+    const st = steps();
+    const s = new SyncScheduler(st, opts());
+    let asked = false;
+    st.epg = async (id) => { st.calls.push(`epg:${id}`); if (!asked) { asked = true; void s.enqueue(id, 'epg'); } };
+    await s.enqueue('src_a', 'full');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(st.calls.filter((c) => c.startsWith('epg:'))).toEqual(['epg:src_a', 'epg:src_a']);
   });
 
   it('an inactive account stops the run before any list step', async () => {

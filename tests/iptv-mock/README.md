@@ -58,6 +58,7 @@ Path prefix `/x/<k=v;k=v>/<route>` (as in `tests/server.mjs`; `;` or `&` separat
 | `enc=gzip\|br\|none` | force the content encoding (default: negotiated from `Accept-Encoding`, br first) |
 | `maxconn=<N>` | HTTP 458 for a stream (or a new HLS session) opened while N streams are open; playlist reloads of an open HLS session are not refused |
 | `hlsidle=<ms>` | idle timeout of an HLS session (default 6000) |
+| `tslag=<ms>` | panel release lag for TS and progressive streams (default 0): a closed stream stays counted (`active_cons`, `maxconn`) this long after its socket closed, as on the real panel (A-real-after: a cancelled `/live` request is released seconds later). Its timeline entry gets `closed: true` and `last` = the close |
 | `rate=429;retry=<s>[;after=<N>]` | 429 with `Retry-After` (after N allowed requests of that class) |
 | `empty=live[,movie,series]` | those bulk lists return `[]` |
 | `bulk=512\|truncate` | bulk `get_*_streams`/`get_series` (no `category_id`) fail with 512 or are cut mid-JSON; per-category works |
@@ -81,7 +82,7 @@ The user-scale `get_vod_streams` (12.5 MB) is served in ~110 ms cold and ~15 ms 
 
 Account API requests (`player_api`, `get.php`, `xmltv.php`, `stalker`) count from arrival (TTFB included); streams count
 from open until the socket closes; metadata/subtitle/logo routes are separate "hosts" and never count. `streams` is the stream timeline: one entry per counted stream
-`{id, kind, port, method?, range?, hls?, t0, t1, last, reqs}` (ms since reset; `t1` null while open; for an HLS session `last` is
-the last playlist/segment request and `t1` the idle end). `nonSimple`
+`{id, kind, port, method?, range?, hls?, closed?, t0, t1, last, reqs}` (ms since reset; `t1` null while open; for an HLS session `last` is
+the last playlist/segment request and `t1` the idle end; with `tslag`, `last` is the socket close and `t1` the panel-side end). `nonSimple`
 counts requests carrying `Content-Type` or `x-*` headers (preflight triggers). The log never holds credentials, query
 strings or paths, only `{t, cls, action, status?}`; `__reset` clears everything.

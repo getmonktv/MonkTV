@@ -135,6 +135,38 @@ describe('Player screen', () => {
     expect(errorMessage(makeError('NETWORK_CORS'), strings.en)).toBe(strings.en[`err_${makeError('NETWORK_CORS').category}` as keyof typeof strings.en]);
   });
 
+  it('account full: Play anyway shows the warning first; only the explicit confirm forces one attempt (R2)', async () => {
+    const { h } = await open();
+    const calls: unknown[] = [];
+    (h.playback as unknown as { retry(o?: { force?: boolean }): Promise<void> }).retry = async (o) => { calls.push(o ?? {}); };
+    const full = makeError('NETWORK_RATE_LIMITED', { params: { reason: 'account-full', active: 1, max: 1 } });
+    await act(async () => { h.playback.setState({ status: 'error', error: full }); });
+    expect(screen.getByTestId('player-error').textContent).toContain(errorMessage(full, strings.en));
+    await flush(HUD_HIDE_MS + 10);
+    expect(screen.queryByTestId('player-tap')).toBeNull(); // no full-screen tap layer over the buttons (pointer, touch)
+    fireEvent.click(screen.getByTestId('player-play-anyway'));
+    await flush(10);
+    expect(calls).toEqual([]);                          // nothing is played by the first press
+    expect(screen.getByTestId('player-play-anyway-warning').textContent).toContain(strings.en.playAnywayWarning);
+    expect(strings.en.playAnywayWarning).toMatch(/may disconnect another viewer on this account/);
+    fireEvent.click(screen.getByTestId('player-play-anyway-cancel'));
+    await flush(10);
+    expect(screen.queryByTestId('player-play-anyway-warning')).toBeNull();
+    expect(calls).toEqual([]);
+    press('Enter');                                     // OK on the error screen is Retry, never Play anyway
+    await flush(10);
+    expect(calls).toEqual([{}]);
+    fireEvent.click(screen.getByTestId('player-play-anyway'));
+    await flush(10);
+    fireEvent.click(screen.getByTestId('player-play-anyway-confirm'));
+    await flush(10);
+    expect(calls).toEqual([{}, { force: true }]);
+    // A refusal (stream-limit) offers Retry only.
+    await act(async () => { h.playback.setState({ status: 'error', error: makeError('NETWORK_HTTP_STATUS', { params: { httpStatus: 458, reason: 'stream-limit' } }) }); });
+    expect(screen.getByTestId('player-retry')).toBeTruthy();
+    expect(screen.queryByTestId('player-play-anyway')).toBeNull();
+  });
+
   it('Back stops playback, marks returning for nav:back-focused and pops through nav', async () => {
     const { h } = await open();
     press('Escape');

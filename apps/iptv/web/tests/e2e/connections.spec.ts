@@ -17,7 +17,8 @@ const STRICT = process.env.CONN_STRICT === '1';
 const OUT = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../../../../test-results/connections.json');
 const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
-interface Tl { id: number; kind: string; port: number; method?: string; range?: string | null; hls?: boolean; t0: number; t1: number | null; last: number; reqs: number }
+/** Stream timeline entry; `closed`: the client closed it while the panel still counts it (tslag), `last` = that close. */
+interface Tl { id: number; kind: string; port: number; method?: string; range?: string | null; hls?: boolean; closed?: boolean; t0: number; t1: number | null; last: number; reqs: number }
 interface Req { t: number; cls: string; action?: string; status?: number }
 interface Mock { url: string; url2: string; ports: { http: number; http2: number }; stats(): { streams: Tl[]; requests: Req[] }; reset(): void; close(): Promise<void> }
 interface BrowserReq { t: number; method: string; cls: string; range: boolean }
@@ -28,7 +29,8 @@ interface Row {
   playback: string[]; notes: string[];
 }
 
-interface Account { id: string; kind: 'xtream' | 'm3u'; maxcons: number; output: 'ts' | 'm3u8'; enforce?: boolean }
+/** `lag`: the mock's panel release lag for TS/progressive streams (tslag, ms), as measured on the real panel. */
+interface Account { id: string; kind: 'xtream' | 'm3u'; maxcons: number; output: 'ts' | 'm3u8'; enforce?: boolean; lag?: number }
 const ACCOUNTS: Account[] = [
   { id: 'xtream-max1-ts', kind: 'xtream', maxcons: 1, output: 'ts' },
   { id: 'xtream-max3-hls', kind: 'xtream', maxcons: 3, output: 'm3u8' },
@@ -40,7 +42,7 @@ const ACCOUNTS: Account[] = [
 const ONLY = process.env.CONN_ACCOUNTS ? process.env.CONN_ACCOUNTS.split(',') : undefined;
 
 function link(m: Mock, a: Account, base = m.url, extraToggles = ''): string {
-  const tg = [`maxcons=${a.maxcons}`, a.enforce ? `maxconn=${a.maxcons}` : '', extraToggles].filter(Boolean).join(';');
+  const tg = [`maxcons=${a.maxcons}`, a.enforce ? `maxconn=${a.maxcons}` : '', a.lag ? `tslag=${a.lag}` : '', extraToggles].filter(Boolean).join(';');
   if (a.kind === 'xtream') return getPhp(base, tg, a.output);
   return `${base}/x/${tg}/lists/catalog.m3u?output=${a.output}`;
 }
@@ -81,7 +83,7 @@ class Recorder {
     const st = this.m.stats();
     const inWin = (t: number) => t >= a && t <= b;
     const serverEnd = (s: Tl) => s.t1 ?? Infinity;
-    const clientEnd = (s: Tl) => (s.hls ? Math.min(s.last, serverEnd(s)) : serverEnd(s));
+    const clientEnd = (s: Tl) => (s.hls || s.closed ? Math.min(s.last, serverEnd(s)) : serverEnd(s));
     const touching = st.streams.filter((s) => s.t0 <= b && serverEnd(s) >= a);
     const opened = st.streams.filter((s) => inWin(s.t0));
     const maxConc = (end: (s: Tl) => number) => {
@@ -130,7 +132,7 @@ async function waitPlaying(page: Page, timeout = 20_000): Promise<string> {
 async function waitStreamsClosed(r: Recorder, timeout: number): Promise<number> {
   const a = Date.now();
   while (Date.now() - a < timeout) {
-    const open = r.m.stats().streams.filter((s) => s.t1 === null && (!s.hls || r.now() - s.last < 2500));
+    const open = r.m.stats().streams.filter((s) => s.t1 === null && !s.closed && (!s.hls || r.now() - s.last < 2500));
     if (!open.length) return Date.now() - a;
     await new Promise((ok) => setTimeout(ok, 100));
   }
@@ -212,13 +214,18 @@ async function runAccount(page: Page, ctx: BrowserContext, a: Account): Promise<
     r.reset();
     await openApp(page, webUrl());
     await r.watchPlayback(page);
-    await step('cold onboarding + sync', async (notes) => {
+    const cold = await step('cold onboarding + sync', async (notes) => {
       const outcome = await addViaOnboarding(page, link(m, a));
       notes.push(outcome);
       await finishOnboarding(page);
       await waitLiveRows(page);
       await waitIdle(page);
     });
+    if (STRICT && a.kind === 'xtream') {
+      // R6: one user_info (the first sync reuses the probe's answer) and one XMLTV download per source.
+      expect.soft(cold.apiByAction['auth'] ?? 0, `${a.id}: onboarding user_info requests`).toBeLessThanOrEqual(1);
+      expect.soft(cold.apiByAction['xmltv.php'] ?? 0, `${a.id}: onboarding XMLTV downloads`).toBeLessThanOrEqual(1);
+    }
     const browse = await step('browse all sections (no play)', async (notes) => {
       await key(page, 'ArrowLeft'); await key(page, 'ArrowDown', 6, 120); await key(page, 'ArrowRight'); // rail moves
       await key(page, 'ArrowDown', 15, 80); // channel list focus moves
@@ -540,8 +547,8 @@ async function runEnforced(page: Page, ctx: BrowserContext, a: Account): Promise
     await key(page, 'Escape');
     if (await page.getByTestId('screen-player').count()) await key(page, 'Escape');
     await waitStreamsClosed(r, 8000);
-    // A cold tune: this device held no stream on the account for over 60 s (within 60 s there is no check, ARVIO #867).
-    await page.waitForTimeout(61_000);
+    // A cold tune: this device released its last stream over 10 s ago (RELEASE_LAG_MS: no check inside that window).
+    await page.waitForTimeout(11_000);
     // Another device holds the only connection (a raw client streaming the same account), then this device plays.
     const full = await step('account full (other device streaming) → play', async (notes) => {
       const ids = await (await fetch(`${m.url}/player_api.php?username=${USER}&password=${encodeURIComponent(PASS)}&action=get_live_streams`)).json() as { stream_id: number }[];
@@ -567,12 +574,143 @@ async function runEnforced(page: Page, ctx: BrowserContext, a: Account): Promise
   } finally { await m.close(); }
   return r.rows;
 }
-const ENFORCED: Account[] = [{ id: 'xtream-max1-ts-strict', kind: 'xtream', maxcons: 1, output: 'ts', enforce: true }, { id: 'xtream-max1-hls-strict', kind: 'xtream', maxcons: 1, output: 'm3u8', enforce: true }];
+// The strict panels also model the release lag (tslag 1500 ms): a zap opens only once the panel dropped the old stream.
+const ENFORCED: Account[] = [
+  { id: 'xtream-max1-ts-strict', kind: 'xtream', maxcons: 1, output: 'ts', enforce: true, lag: 1500 },
+  { id: 'xtream-max1-hls-strict', kind: 'xtream', maxcons: 1, output: 'm3u8', enforce: true, lag: 1500 },
+];
 for (const a of ENFORCED) {
   if (ONLY && !ONLY.includes(a.id)) continue;
   test(`connections (strict panel): ${a.id}`, async ({ page, context }) => {
     test.setTimeout(600_000);
     const rows = await runEnforced(page, context, a);
+    mkdirSync(resolve(OUT, '..'), { recursive: true });
+    const prev = existsSync(OUT) ? (JSON.parse(readFileSync(OUT, 'utf8')) as Row[]).filter((x) => x.account !== a.id) : [];
+    writeFileSync(OUT, JSON.stringify([...prev, ...rows], null, 1));
+  });
+}
+
+// Shared accounts (A-mock-after X-A / X-B / X-C, R1-R5): another device streams on the same account while this one zaps,
+// is offered Play anyway, or plays again after Back. Strict panels with the release lag; `streamDenied == 0` is strict.
+/** Another device on the account: a raw client streaming one TS channel until stop(); `open()`: still connected. */
+async function otherDevice(m: Mock, a: Account): Promise<{ id: number; stop(): void; open(): boolean }> {
+  const ids = await (await fetch(`${m.url}/player_api.php?username=${USER}&password=${encodeURIComponent(PASS)}&action=get_live_streams`)).json() as { stream_id: number }[];
+  const ac = new AbortController();
+  const tg = [`maxconn=${a.maxcons}`, a.lag ? `tslag=${a.lag}` : ''].filter(Boolean).join(';');
+  const res = await fetch(`${m.url}/x/${tg}/live/${encodeURIComponent(USER)}/${encodeURIComponent(PASS)}/${ids[ids.length - 1]!.stream_id}.ts`, { signal: ac.signal });
+  const rd = res.body!.getReader();
+  void (async () => { try { for (;;) { const x = await rd.read(); if (x.done) break; } } catch { /* stopped */ } })();
+  await new Promise((ok) => setTimeout(ok, 300));
+  const tl = m.stats().streams;
+  const id = tl[tl.length - 1]!.id;
+  return { id, stop: () => ac.abort(), open: () => { const e = m.stats().streams.find((x) => x.id === id); return !!e && e.t1 === null && !e.closed; } };
+}
+async function runShared(page: Page, ctx: BrowserContext, a: Account, which: 'X-A' | 'X-BC'): Promise<Row[]> {
+  const m = (await startMock({ scale: 'small', port: 0, port2: 0, httpsPort: false })) as Mock;
+  const r = new Recorder(m, a);
+  r.attach(ctx);
+  await ctx.route('https://image.tmdb.org/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1X1 }));
+  /** `denied`: refused stream requests the step expects (only the confirmed Play anyway into a full account). */
+  const step = async (name: string, fn: (notes: string[]) => Promise<void>, o: { denied?: number } = {}) => {
+    const notes: string[] = []; const t = r.now();
+    try { await fn(notes); } catch (e) { notes.push(`ERROR ${String((e as Error).message ?? e).split('\n').filter((l) => /\S/.test(l)).slice(0, 12).join(' | ').slice(0, 1500)}`); }
+    const row = r.record(name, t, notes);
+    if (STRICT) {
+      expect.soft(row.maxConcServer, `${a.id} ${name}: concurrent streams on the panel`).toBeLessThanOrEqual(a.maxcons);
+      expect.soft(row.streamDenied, `${a.id} ${name}: refused stream requests`).toBe(o.denied ?? 0);
+      // This device's own streams never overlap (the other device's stream overlaps everything by design).
+      const mine = (id: number) => !other || id !== other.id;
+      expect.soft(row.overlaps.filter((x) => x.clientMs > 0 && mine(x.oldId) && mine(x.newId)), `${a.id} ${name}: overlaps`).toEqual([]);
+      expect.soft(notes.filter((n) => n.startsWith('ERROR')), `${a.id} ${name}: step errors`).toEqual([]);
+    }
+    return row;
+  };
+  const strictNote = (row: Row, re: RegExp, what: string) => { if (STRICT) expect.soft(row.notes.join(' ; '), `${a.id} ${row.scenario}: ${what}`).toMatch(re); };
+  let other: Awaited<ReturnType<typeof otherDevice>> | undefined;
+  try {
+    r.reset();
+    await openApp(page, webUrl());
+    await r.watchPlayback(page);
+    await step('cold onboarding + sync', async (notes) => {
+      notes.push(await addViaOnboarding(page, link(m, a)));
+      await finishOnboarding(page); await waitLiveRows(page); await waitIdle(page);
+    });
+    if (which === 'X-A') {
+      // X-A: max 3 HLS, another device streams 1 TS; this device plays, then zaps ×6 at 2 s and at 700 ms.
+      other = await otherDevice(m, a);
+      await page.waitForTimeout(500);
+      await step('X-A: play with another viewer on the account', async (notes) => {
+        await playLiveRow(page, 2);
+        await expect(page.getByTestId('screen-player')).toBeVisible({ timeout: 15_000 });
+        notes.push(await waitPlaying(page)); await page.waitForTimeout(3000);
+      });
+      for (const gap of [2000, 700]) {
+        const z = await step(`X-A: zap ×6 @${gap}ms with another viewer`, async (notes) => {
+          for (const k of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowUp', 'ArrowUp']) { await page.keyboard.press(k); await page.waitForTimeout(gap); }
+          notes.push(`end: ${await waitPlaying(page, 15_000)}`);
+          await page.waitForTimeout(5000);
+          notes.push(`after 5 s: ${await waitPlaying(page, 1000)}`);
+          notes.push(`other device still connected: ${other!.open()}`);
+        });
+        strictNote(z, /end: playing ; after 5 s: playing ; other device still connected: true/, 'every zap plays next to the other viewer');
+      }
+    } else {
+      // X-C: play, Back, 20 s in the list, another device takes the only slot, then play another channel.
+      await step('X-C: play → Back → 20 s in the list', async (notes) => {
+        await playLiveRow(page, 2);
+        await expect(page.getByTestId('screen-player')).toBeVisible({ timeout: 15_000 });
+        notes.push(await waitPlaying(page)); await page.waitForTimeout(3000);
+        await key(page, 'Escape');
+        await expect(page.getByTestId('screen-live')).toBeVisible();
+        await page.waitForTimeout(20_000);
+      });
+      other = await otherDevice(m, a);
+      await page.waitForTimeout(500);
+      const xc = await step('X-C: another device took the slot → play another channel', async (notes) => {
+        await waitLiveRows(page);
+        await playLiveRow(page, 5);
+        await page.waitForTimeout(8000);
+        const st = await pbState(page);
+        notes.push(`state ${st.status}${st.error ? `/${st.error.code}` : ''} ${JSON.stringify((st.error as unknown as { params?: unknown } | null)?.params ?? null)}`);
+        notes.push(`other device still connected: ${other!.open()}`);
+      });
+      strictNote(xc, /state error\/NETWORK_RATE_LIMITED \{"reason":"account-full"/, 'account full, no stream request');
+      strictNote(xc, /other device still connected: true/, 'the other viewer is never evicted');
+      if (STRICT) expect.soft(xc.streamOpens, `${a.id}: X-C opened no stream`).toBe(0);
+      // X-B: on that error screen, Play anyway → the warning; Cancel sends nothing; confirm sends exactly one request
+      // (refused by the strict panel) and no automatic retry follows.
+      const xb = await step('X-B: Play anyway → warning → Cancel', async (notes) => {
+        await page.getByTestId('player-play-anyway').click();
+        await expect(page.getByTestId('player-play-anyway-warning')).toBeVisible();
+        notes.push(`warning: ${(await page.getByTestId('player-play-anyway-warning').textContent())?.includes('may disconnect another viewer on this account')}`);
+        await page.waitForTimeout(3000);
+        await page.getByTestId('player-play-anyway-cancel').click();
+        await page.waitForTimeout(3000);
+        notes.push(`after cancel: ${(await pbState(page)).status}`);
+      });
+      strictNote(xb, /warning: true ; after cancel: error/, 'the warning comes first, Cancel plays nothing');
+      if (STRICT) expect.soft(xb.streamOpens, `${a.id}: X-B warning opened no stream`).toBe(0);
+      const xb2 = await step('X-B: confirm Play anyway → one request, no automatic retry', async (notes) => {
+        await page.getByTestId('player-play-anyway').click();
+        await page.getByTestId('player-play-anyway-confirm').click();
+        await page.waitForTimeout(10_000);
+        const st = await pbState(page);
+        notes.push(`state ${st.status}${st.error ? `/${st.error.code}` : ''} ${JSON.stringify((st.error as unknown as { params?: unknown } | null)?.params ?? null)}`);
+      }, { denied: 1 });
+      strictNote(xb2, /"reason":"stream-limit"/, 'the refused forced play ends at once');
+      if (STRICT) expect.soft(xb2.streamDenied + xb2.streamOpens, `${a.id}: X-B confirm sends exactly one stream request`).toBe(1);
+    }
+  } finally { other?.stop(); await m.close(); }
+  return r.rows;
+}
+for (const [a, which] of [
+  [{ id: 'xtream-max3-hls-shared', kind: 'xtream', maxcons: 3, output: 'm3u8', enforce: true, lag: 1500 }, 'X-A'],
+  [{ id: 'xtream-max1-ts-shared', kind: 'xtream', maxcons: 1, output: 'ts', enforce: true, lag: 1500 }, 'X-BC'],
+] as [Account, 'X-A' | 'X-BC'][]) {
+  if (ONLY && !ONLY.includes(a.id)) continue;
+  test(`connections (shared account ${which}): ${a.id}`, async ({ page, context }) => {
+    test.setTimeout(300_000);
+    const rows = await runShared(page, context, a, which);
     mkdirSync(resolve(OUT, '..'), { recursive: true });
     const prev = existsSync(OUT) ? (JSON.parse(readFileSync(OUT, 'utf8')) as Row[]).filter((x) => x.account !== a.id) : [];
     writeFileSync(OUT, JSON.stringify([...prev, ...rows], null, 1));

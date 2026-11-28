@@ -42,6 +42,8 @@ export class SyncScheduler {
   private hidden = false;
   private queue: { source: SourceId; kind: RunKind }[] = [];
   private running: Promise<void> | undefined;
+  /** The run in progress: its source, whether its EPG step started, and whether it must run that step (a joined 'epg'). */
+  private current: { source: SourceId; epgStarted: boolean; epg: boolean } | undefined;
   private waiters: (() => void)[] = [];
   private epgTimer: unknown;
   private idleTimer: unknown;
@@ -67,8 +69,16 @@ export class SyncScheduler {
     return new Promise((r) => { this.waiters.push(r); });
   }
 
-  /** Queues a run (deduped per source and kind); returns when that run finished. */
+  /** Queues a run (deduped per source and kind); returns when that run finished. An 'epg' run asked for while a run of
+   *  the same source is in progress and has not reached its EPG step yet joins that run (which then ingests the guide
+   *  with the settings of that moment): one XMLTV download in flight per source, not two back to back (R6). */
   enqueue(source: SourceId, kind: RunKind): Promise<void> {
+    const cur = this.current;
+    if (kind === 'epg' && cur && cur.source === source && !cur.epgStarted && this.running) {
+      cur.epg = true;
+      const r = this.running;
+      return r.then(() => (this.queue.length ? this.pump() : undefined));
+    }
     if (!this.queue.some((q) => q.source === source && (q.kind === kind || q.kind === 'full'))) this.queue.push({ source, kind });
     return this.pump();
   }
@@ -97,6 +107,8 @@ export class SyncScheduler {
     for (const s of this.sources()) {
       const last = this.steps.lastSync(s);
       if (last.lists === undefined) continue; // never synced: the first run is started by addSource / open
+      // A run of this source is in progress: it refreshes what is due itself (no second XMLTV download behind it).
+      if (this.current && this.current.source === s) continue;
       if (now - last.lists >= LIST_TTL_MS) { void this.enqueue(s, 'lists'); continue; }
       if (this.epgDue(s, now)) void this.enqueue(s, 'epg');
     }
@@ -130,6 +142,8 @@ export class SyncScheduler {
 
   private async run(source: SourceId, kind: RunKind): Promise<void> {
     const st = this.steps;
+    const cur = { source, epgStarted: false, epg: kind === 'epg' };
+    this.current = cur;
     try {
       if (kind !== 'epg') {
         await this.gate(source);
@@ -148,14 +162,18 @@ export class SyncScheduler {
         st.phase(source, 'derive');
         await st.derive(source);
       }
-      if (kind === 'epg' || this.epgDue(source)) {
+      if (cur.epg || this.epgDue(source)) {
         await this.gate(source);
+        cur.epgStarted = true;
         st.phase(source, 'epg');
         await st.epg(source);
       }
       st.phase(source, 'idle');
     } catch (e) {
       st.phase(source, 'error', e);
+    } finally {
+      cur.epgStarted = true;
+      if (this.current === cur) this.current = undefined;
     }
   }
 }

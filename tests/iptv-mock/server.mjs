@@ -4,6 +4,7 @@
 //   cors=off  auth=0  status=Expired|Banned|Disabled  ttfb=<ms>  get884  enc=gzip|br|none  maxconn=<N>
 //   rate=429;retry=<s>[;after=<N>]  empty=live[,movie,series]  bulk=512|truncate  ignorecat=1  drip=<kbps>
 //   redirect=cross-host|http-edge  scale=small|user|huge  adult=1  outputs=empty|lying  maxcons=<N>  profile=0|1|2  hlsidle=<ms>
+//   tslag=<ms> (a closed TS/progressive stream stays counted that long, like a real panel's release lag)
 // Routes: /get.php /player_api.php /xmltv.php (optionally under /panel), /live|movie|series|timeshift/U/P/…,
 // short /U/P/ID, /play/live.php, /streaming/timeshift.php, /hlsr/<seg>, /media/<file>, /stalker_portal/server/load.php,
 // /portal.php, /c/, /stalker_portal/c/, /lists/*.m3u, /tmdb/3/*, /cinemeta/*, /subs/*, /logos/*, /__stats, /__reset, /__drop[?down=<ms>].
@@ -89,13 +90,23 @@ export async function startMock(o = {}) {
     let done = false;
     const end = () => { if (done) return; done = true; if (gen !== stats) return; if (isApi) stats.apiInFlight--; if (isStream) { stats.streamsInFlight--; tl.t1 = Date.now() - stats.startedAt; } };
     if (tl) end.touch = () => { if (gen === stats) { tl.last = Date.now() - stats.startedAt; tl.reqs++; } };
+    // Client side closed while the panel still counts the stream (tslag): `last` = the close, `closed` = true.
+    if (tl) end.closed = () => { if (gen === stats) { tl.last = Date.now() - stats.startedAt; tl.closed = true; } };
     return end;
   };
-  const begin = (cls, res, info) => {
+  /** `lag` (tslag): the panel keeps counting the stream (active_cons, maxconn) for that long after its socket closed. */
+  const begin = (cls, res, info, lag = 0) => {
     const end = slot(cls, info);
     if (cls === 'stream') { openStreams.add(res); res.on('close', () => openStreams.delete(res)); }
-    res.on('close', end);
-    res.on('finish', end);
+    let fired = false;
+    const fin = () => {
+      if (fired) return; fired = true;
+      if (!(lag > 0)) return end();
+      end.closed?.();
+      setTimeout(end, lag).unref?.();
+    };
+    res.on('close', fin);
+    res.on('finish', fin);
   };
 
   // HLS sessions. A panel counts an HLS viewer as one connection from the first playlist request until the client stops
@@ -434,7 +445,7 @@ export async function startMock(o = {}) {
     };
     const open = (kindTag) => {
       if (!admit(kindTag)) return false;
-      begin('stream', res, { kind: kindTag, port, method: req.method, range: req.headers.range ?? null }); log({ cls: 'stream', action: kindTag }); return true;
+      begin('stream', res, { kind: kindTag, port, method: req.method, range: req.headers.range ?? null }, Number(t.tslag) || 0); log({ cls: 'stream', action: kindTag }); return true;
     };
     /** HLS playlist: joins the client's session for this stream, or opens a new one (maxconn/458 apply to new sessions only). */
     const openHls = (kindTag, streamKey) => {

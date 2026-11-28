@@ -8,6 +8,10 @@
 // rapid channel and version changes at limits 1 and 2, duplicate-account playlists and redirects (one identity), the
 // account check (full account, no delay on zaps, bounded, cancellable, Play anyway), HLS at limit 1, live drops (bounded
 // recovery that releases before it reacquires, offline wait, eviction check), refusals, and browsing that opens nothing.
+// Round 2 ('zap bursts and released streams'): `panelModel` counts like the real panel (other viewers, release lag), so the
+// tests check the panel's count at every open: a burst costs one open, released streams and other viewers count against
+// the allowance (allowance 1 waits for the panel, X-A, version switch near full), Auto as ARVIO #866, Play anyway, the
+// limit retry asking first (R4) and the 10 s no-check window (R3, X-C).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyTracks, makeError, type PlayerError, type PlayerEvents, type PlayerSource, type PlayerState } from '@tuo/player-core';
 import {
@@ -40,7 +44,10 @@ class FakePlayer implements PlayerLike {
   }
   emit<E extends keyof PlayerEvents>(e: E, p: PlayerEvents[E]): void { this.ls.get(e)?.forEach((cb) => cb(p)); }
   getState(): PlayerState { return this.state; }
+  /** Called right before a load opens its stream (the panel model reads its count there). */
+  beforeOpen?: () => void;
   async load(src: PlayerSource, opts?: { signal?: AbortSignal }): Promise<void> {
+    if (this.beforeOpen) this.beforeOpen();
     this.loads.push(src);
     this.signals.push(opts?.signal);
     if (this.probe) this.atLoad.push({ ...this.probe(), stillOpen: this.open });
@@ -51,7 +58,9 @@ class FakePlayer implements PlayerLike {
     this.state = Object.assign({}, this.state, { status: 'playing' });
     this.emit('statusChange', { status: 'playing', previous: 'loading' });
   }
-  async stop(): Promise<void> { this.stops++; this.open = false; this.state = Object.assign({}, this.state, { status: 'idle' }); this.emit('statusChange', { status: 'idle', previous: 'playing' }); }
+  /** Called when an open stream closes (the panel model's release clock). */
+  onClose?: () => void;
+  async stop(): Promise<void> { this.stops++; if (this.open && this.onClose) this.onClose(); this.open = false; this.state = Object.assign({}, this.state, { status: 'idle' }); this.emit('statusChange', { status: 'idle', previous: 'playing' }); }
   async play(): Promise<void> { this.state = Object.assign({}, this.state, { status: 'playing' }); this.emit('statusChange', { status: 'playing', previous: 'paused' }); }
   pause(): void { this.state = Object.assign({}, this.state, { status: 'paused' }); this.emit('statusChange', { status: 'paused', previous: 'playing' }); }
   async seek(pos: number): Promise<void> { this.state = Object.assign({}, this.state, { currentTime: pos }); }
@@ -76,12 +85,31 @@ const xtreamPlayCfg = (max: number) => ({
   account: 'h.example:8443', maxConnections: max, secrets: ['u1', 'p@ss/1'],
 });
 
+/**
+ * A panel that counts like the real one (A-real-after): this device's open stream, `others` viewers on other devices,
+ * and each stream this device closed for `lag` ms after the close (0 = released at once). `admit` answers from it.
+ */
+function panelModel(player: FakePlayer, max: number) {
+  /** atOpen: the panel's count right before each open (an open at atOpen >= max would be refused or evict someone). */
+  const m = { others: 0, lag: 0, closed: [] as number[], asks: [] as number[], atOpen: [] as number[], max };
+  player.onClose = () => { m.closed.push(Date.now()); };
+  const active = () => (player.open ? 1 : 0) + m.others + m.closed.filter((x) => Date.now() - x < m.lag).length;
+  player.beforeOpen = () => { m.atOpen.push(active() - (player.open ? 1 : 0)); };
+  return Object.assign(m, {
+    active,
+    admit: async () => { m.asks.push(Date.now()); return { active: active(), max: m.max }; },
+  });
+}
+
 function setup(o: {
   maxConnections?: number; plugin?: 'xtream' | 'm3u'; settings?: Record<string, unknown>; languages?: { audio?: string; text?: string };
   admit?: ControllerDeps['data']['admit']; canAdmit?: boolean; network?: ControllerDeps['network'];
   playCfg?: ControllerDeps['data']['playCfg']; gatePlayer?: Promise<void>;
 } = {}) {
   const player = new FakePlayer();
+  // Xtream sources answer the account check from the panel model unless the test brings its own `admit`.
+  const panel = panelModel(player, o.maxConnections ?? 1);
+  const canAdmit = o.canAdmit ?? o.plugin !== 'm3u';
   const meter = createAccountMeter(o.maxConnections ?? 1);
   const guard = createConnectionGuard(meter);
   const activity: boolean[] = [];
@@ -107,10 +135,11 @@ function setup(o: {
       row: async (_s, _k, i) => rowOf(i),
       // The worker's rid lookup (screens never pass an index).
       indexOf: async (ref) => Number(ref.rid) - 100,
+      // An M3U reports no allowance (worker playCfg: no account info), so only this device's limit applies.
       playCfg: o.playCfg ?? (async () => (o.plugin === 'm3u'
-        ? { plugin: 'm3u', cfg: { url: 'https://m.example/list.m3u' }, account: 'm.example', maxConnections: 1, secrets: [] }
-        : { ...xtreamPlayCfg(o.maxConnections ?? 1), ...(o.canAdmit ? { canAdmit: true } : {}) })),
-      ...(o.admit ? { admit: o.admit } : {}),
+        ? { plugin: 'm3u', cfg: { url: 'https://m.example/list.m3u' }, account: 'm.example', secrets: [] }
+        : { ...xtreamPlayCfg(o.maxConnections ?? 1), ...(canAdmit ? { canAdmit: true } : {}) })),
+      admit: o.admit ?? panel.admit,
       user: user as never,
       setActivity: (a) => { if (a.playing !== undefined) activity.push(a.playing); },
     },
@@ -125,7 +154,7 @@ function setup(o: {
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (h) => clearTimeout(h as never),
   });
-  return { c, player, guard, meter, progress, marks, awake, activity };
+  return { c, player, guard, meter, progress, marks, awake, activity, panel };
 }
 
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-28T20:00:00Z')); });
@@ -266,6 +295,7 @@ describe('PlaybackController', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(player.loads.map((s) => s.url.split('.').pop())).toEqual(['m3u8', 'ts']);
     expect(c.state().status).toBe('error');
+    await vi.advanceTimersByTimeAsync(11_000);        // past the release window (released streams steer ts)
     await play(c, 6);                                 // next play starts from m3u8 again
     expect(player.loads[player.loads.length - 1]!.url.endsWith('/106.m3u8')).toBe(true);
   });
@@ -366,9 +396,14 @@ const offlineNet = () => {
 };
 
 describe('PlaybackController: provider connections', () => {
-  it('effective limit: Auto = provider allowance when reported, else 1; 1/2/3 capped at the allowance; No limit', () => {
+  it('effective limit (ARVIO #866 as merged): Auto = 2 when the last answer showed 2+ free, else 1; 1/2/3 capped at the allowance; No limit', () => {
     expect(effectiveLimit(undefined, undefined)).toBe(1);
-    expect(effectiveLimit('auto', 3)).toBe(3);
+    expect(effectiveLimit('auto', 3)).toBe(1);        // the allowance alone says nothing about who is watching now
+    expect(effectiveLimit('auto', 3, { active: 1, max: 3 })).toBe(2);
+    expect(effectiveLimit('auto', 3, { active: 0, max: 3 })).toBe(2); // never more than 2 under Auto
+    expect(effectiveLimit('auto', 3, { active: 2, max: 3 })).toBe(1);
+    expect(effectiveLimit('auto', 1, { active: 0, max: 1 })).toBe(1);
+    expect(effectiveLimit('auto', undefined, { active: 0, max: 5 })).toBe(1); // allowance unknown
     expect(effectiveLimit('auto', 0)).toBe(1);        // max_connections 0 / missing = unreliable
     expect(effectiveLimit('2', 3)).toBe(2);
     expect(effectiveLimit('3', 1)).toBe(1);
@@ -380,7 +415,8 @@ describe('PlaybackController: provider connections', () => {
     const { c, player, guard, meter } = setup({ maxConnections: max });
     await play(c, 0);
     for (const i of [3, 4, 5, 6, 7]) await play(c, i);               // OK presses, version switches, overlay picks
-    c.zap(1); await vi.advanceTimersByTimeAsync(0);                  // isolated CH±
+    await vi.advanceTimersByTimeAsync(5_000);
+    c.zap(1); await vi.advanceTimersByTimeAsync(0);                  // isolated CH± (over 4 s after the last open)
     for (let k = 0; k < 4; k++) { await vi.advanceTimersByTimeAsync(100); c.zap(1); }
     await vi.advanceTimersByTimeAsync(600);
     expect(player.loads.length).toBe(8);
@@ -438,7 +474,7 @@ describe('PlaybackController: provider connections', () => {
         user: { rec: migrateUser({}), progress: () => undefined, isWatched: () => false, setProgress: async () => undefined, pushHistory: async () => undefined } as never,
         setActivity: () => undefined,
       },
-      sourceSettings: (src) => (src === 'src_b' ? { connectionLimit: '1' } : undefined),
+      sourceSettings: (src) => (src === 'src_b' ? { connectionLimit: '1' } : { connectionLimit: '3' }),
       lessons: createLessonStore(createMemoryKv()), marks: () => undefined, keepAwake: { on() {}, off() {} }, guard,
     });
     const rb = (i: number): RowView => ({ ref: { source: 'src_b', kind: 'live', rid: 200 + i }, name: `B${i}`, ext: 1 });
@@ -447,7 +483,7 @@ describe('PlaybackController: provider connections', () => {
     await c.play({ ref: rowOf(2).ref, row: rowOf(2) });
     expect(player.atLoad.every((x) => x.leases === 1 && !x.stillOpen)).toBe(true);
     expect(guard.leases(id).length).toBe(1);
-    // src_b chose 1 on the shared account: the strictest choice wins for both, so live picks ts (HLS outlives stop).
+    // src_a allows 3, src_b chose 1 on the shared account: the strictest choice wins for both, so live picks ts (HLS outlives stop).
     expect(player.loads.map((s) => s.url.split('.').pop())).toEqual(['m3u8', 'ts', 'ts']);
   });
 
@@ -460,13 +496,15 @@ describe('PlaybackController: provider connections', () => {
     expect(explicit.player.loads[0]!.url.endsWith('/103.m3u8')).toBe(true); // the user's explicit choice wins
   });
 
-  it('HLS at limit 3: sessions the panel still counts after a zap push the next tunes to ts, never past the allowance', async () => {
-    const { c, player } = setup({ maxConnections: 3 });
+  it('HLS at limit 3: streams the panel still counts after a zap push the next tunes to ts, never past the allowance', async () => {
+    const { c, player, panel } = setup({ maxConnections: 3, settings: { connectionLimit: '3' } });
     for (const i of [1, 3, 4, 5, 6]) { await play(c, i); await vi.advanceTimersByTimeAsync(700); }
-    // m3u8, m3u8 (1 lingering), then ts while 2 HLS sessions may still be counted: ≤ 3 on the panel at any time.
+    // m3u8, m3u8 (1 released), then ts while 2 released streams may still be counted: ≤ 3 on the panel at any time.
     expect(player.loads.map((s) => s.url.split('.').pop())).toEqual(['m3u8', 'm3u8', 'ts', 'ts', 'ts']);
+    // The 4th and 5th open: 3 and 4 released streams within 10 s fill the allowance, so the panel was asked first.
+    expect(panel.asks.length).toBe(3);                  // the cold tune + those two
     await vi.advanceTimersByTimeAsync(11_000);
-    await play(c, 7);                                   // the lingering sessions expired: HLS again
+    await play(c, 7);                                   // the released streams dropped out: HLS again
     expect(player.loads[player.loads.length - 1]!.url.endsWith('/107.m3u8')).toBe(true);
   });
 
@@ -489,23 +527,38 @@ describe('PlaybackController: provider connections', () => {
       answer = { active: 0, max: 1 };
     });
 
-    it('free account: one check on the cold tune, none on zaps or within 60 s of holding a stream on the account', async () => {
+    it('free account: one check on the cold tune; none while holding a stream or within 10 s of releasing one (R3)', async () => {
       const asked: number[] = [];
-      const { c, player } = setup({ canAdmit: true, admit: async () => { asked.push(Date.now()); return { active: 0, max: 1 }; } });
+      const { c, player } = setup({ maxConnections: 3, canAdmit: true, admit: async () => { asked.push(Date.now()); return { active: 0, max: 3 }; } });
       await play(c, 1);
       await vi.advanceTimersByTimeAsync(5_000);
       c.zap(1); await vi.advanceTimersByTimeAsync(0);
       await play(c, 6);
-      expect(asked.length).toBe(1);
+      expect(asked.length).toBe(1);                     // zaps and plays while a stream is held: no check, no delay
       expect(player.loads.length).toBe(3);
+      await vi.advanceTimersByTimeAsync(11_000);        // (the two streams released by those tunes drop out)
       await c.stop();
-      await vi.advanceTimersByTimeAsync(30_000);
-      await play(c, 7);                                 // 30 s after the last stream: no check, no delay
+      await vi.advanceTimersByTimeAsync(9_000);
+      await play(c, 7);                                 // 9 s after the release: no check
       expect(asked.length).toBe(1);
       await c.stop();
-      await vi.advanceTimersByTimeAsync(61_000);
-      await play(c, 8);                                 // over 60 s: a cold tune again
+      await vi.advanceTimersByTimeAsync(10_000);
+      await play(c, 8);                                 // 10 s after the release (Back, then browsing): a cold tune again
       expect(asked.length).toBe(2);
+    });
+
+    it('X-C: another device takes the slot 20 s after Back → the next play asks, shows account full, opens nothing', async () => {
+      const { c, player, panel } = setup({ maxConnections: 1 });
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(3_000);
+      await c.stop();                                   // Back to the list
+      await vi.advanceTimersByTimeAsync(20_000);
+      panel.others = 1;                                 // the other device starts streaming
+      await play(c, 4);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(player.loads.length).toBe(1);
+      expect(c.state().error?.params).toMatchObject({ reason: 'account-full', active: 1, max: 1 });
+      expect(panel.atOpen.every((n) => n < panel.max)).toBe(true);
     });
 
     it('no answer within 2.5 s = go ahead; a stop during the check opens nothing and ends the wait at once', async () => {
@@ -537,6 +590,171 @@ describe('PlaybackController: provider connections', () => {
       await m.c.play({ ref: row.ref, row });
       expect(m.player.loads.length).toBe(1);
       expect(asked).toEqual([]);
+    });
+  });
+
+  describe('zap bursts and released streams (A-real-after R1/R2, A-mock-after R1-R4)', () => {
+    it('a press within 4 s of the last tune that opened a stream waits for the key to rest: a burst costs one open', async () => {
+      const { c, player } = setup({ maxConnections: 3 });
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      // The real run: three zaps 2 s apart, then three presses 300 ms apart 1.5 s after the last of them.
+      const opensAt: number[] = [];
+      const t0 = Date.now();
+      player.beforeOpen = () => { opensAt.push(Date.now() - t0); };
+      for (let k = 0; k < 3; k++) { c.zap(1); await vi.advanceTimersByTimeAsync(2_000); }
+      for (let k = 0; k < 3; k++) { c.zap(1); await vi.advanceTimersByTimeAsync(300); }
+      await vi.advanceTimersByTimeAsync(2_000);
+      // First press isolated (10 s after the play): at once. The 2nd and 3rd come 2 s after an open: 500 ms after the
+      // press. The fast burst (presses at 6.0, 6.3, 6.6 s): one open, 500 ms after its last press.
+      expect(opensAt).toEqual([0, 2500, 4500, 7100]);
+      expect(player.loads.map(rid).slice(1)).toEqual(['103', '104', '105', '108']); // row 2 is a separator
+    });
+
+    it('an isolated press (over 4 s after the last open) still tunes at once', async () => {
+      const { c, player } = setup({ maxConnections: 3 });
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(4_000);
+      c.zap(1); await vi.advanceTimersByTimeAsync(0);
+      expect(player.loads.length).toBe(2);
+    });
+
+    it('allowance 1: a zap opens only once the panel dropped the previous stream (it lags 1.5 s); the count never passes 1', async () => {
+      const { c, player, panel } = setup({ maxConnections: 1 });
+      panel.lag = 1500;
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      const asks0 = panel.asks.length;
+      c.zap(1);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(player.loads.length).toBe(1);              // the panel still counts the stream we just closed
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(player.loads.length).toBe(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(player.loads.length).toBe(2);              // asked again after 1 s, then 2 s: room
+      expect(panel.asks.length - asks0).toBe(3);
+      expect(panel.atOpen).toEqual([0, 0]);
+      expect(c.state().status).toBe('playing');
+    });
+
+    it('X-A: allowance 3 with another viewer, zaps at 700 ms and 2 s while the panel lags 3 s: never past 3, no refusal', async () => {
+      const { c, player, panel } = setup({ maxConnections: 3 });
+      panel.others = 1;
+      panel.lag = 3000;
+      await play(c, 1);
+      expect(c.state().status).toBe('playing');
+      for (const gap of [700, 2000]) {
+        for (let k = 0; k < 6; k++) { c.zap(k === 3 ? -1 : 1); await vi.advanceTimersByTimeAsync(gap); }
+        await vi.advanceTimersByTimeAsync(12_000);
+        expect(c.state().status).toBe('playing');
+      }
+      expect(panel.atOpen.every((n) => n + 1 <= panel.max)).toBe(true);
+      expect(player.loads.length).toBeGreaterThan(3);
+    });
+
+    it('others from the last answer count: allowance 3, 2 other viewers → a zap asks first; with nobody else it does not', async () => {
+      const busy = setup({ maxConnections: 3 });
+      busy.panel.others = 2;
+      await play(busy.c, 1);
+      const a0 = busy.panel.asks.length;
+      await vi.advanceTimersByTimeAsync(5_000);
+      busy.c.zap(1); await vi.advanceTimersByTimeAsync(0);
+      expect(busy.panel.asks.length).toBe(a0 + 1);      // 3 − 2 others − 1 released = 0 slots: the panel decides
+      expect(busy.player.loads.length).toBe(2);         // it already dropped ours (lag 0): room
+      const free = setup({ maxConnections: 3 });
+      await play(free.c, 1);
+      const b0 = free.panel.asks.length;
+      await vi.advanceTimersByTimeAsync(5_000);
+      free.c.zap(1); await vi.advanceTimersByTimeAsync(0);
+      expect(free.panel.asks.length).toBe(b0);          // 3 − 0 − 1 = 2 slots: no request, no delay
+      expect(free.player.loads.length).toBe(2);
+    });
+
+    it('version switch near full (allowance 3, 2 others): v2 waits until the panel dropped v1, never 4 on the panel', async () => {
+      const { c, player, panel } = setup({ maxConnections: 3 });
+      panel.others = 2;
+      panel.lag = 4000;
+      const mv = (r: number): RowView => ({ ref: { source: 'src_a', kind: 'movie', rid: r }, name: 'M', ext: 3, containerExt: 3 });
+      await c.play({ ref: mv(1).ref, row: mv(1) });
+      await vi.advanceTimersByTimeAsync(3_000);
+      void c.play({ ref: mv(2).ref, row: mv(2) });
+      await vi.advanceTimersByTimeAsync(3_900);
+      expect(player.loads.length).toBe(1);
+      await vi.advanceTimersByTimeAsync(1_200);
+      expect(player.loads.length).toBe(2);
+      expect(panel.atOpen).toEqual([2, 2]);
+    });
+
+    it('the panel keeps counting a released stream past 10 s while full: account full, no stream request', async () => {
+      const { c, player, panel } = setup({ maxConnections: 1 });
+      panel.lag = 60_000;
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      void c.play({ ref: rowOf(4).ref, row: rowOf(4) });
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(player.loads.length).toBe(1);
+      expect(c.state().error?.params).toMatchObject({ reason: 'account-full' });
+      expect(panel.asks.length).toBeLessThanOrEqual(13); // bounded: about one per second for 10 s
+    });
+
+    it('M3U (no allowance reported): released streams only steer the format, no wait and no panel request', async () => {
+      const { c, player, panel } = setup({ plugin: 'm3u' });
+      const r = (i: number): RowView => ({ ref: { source: 'src_a', kind: 'live', rid: i }, name: 'M', ext: 1, loc: { k: 'url', url: `https://cdn.example/a/${i}.ts` } });
+      for (const i of [1, 2, 3]) await c.play({ ref: r(i).ref, row: r(i) });
+      expect(player.loads.length).toBe(3);
+      expect(panel.asks).toEqual([]);
+    });
+
+    it('Auto follows the panel answer (ARVIO #866): 2+ free → 2 (HLS allowed), 1 free → 1 (ts)', async () => {
+      const roomy = setup({ maxConnections: 3 });
+      await play(roomy.c, 1);
+      expect(roomy.player.loads[0]!.url.endsWith('.m3u8')).toBe(true);
+      const tight = setup({ maxConnections: 3 });
+      tight.panel.others = 2;
+      await play(tight.c, 1);
+      expect(tight.player.loads[0]!.url.endsWith('.ts')).toBe(true);
+    });
+
+    it('R2: Play anyway is one attempt with no automatic retry; a 458 ends it at once; Retry checks again', async () => {
+      const { c, player, panel } = setup({ maxConnections: 1 });
+      panel.others = 1;
+      await play(c, 1);
+      expect(player.loads.length).toBe(0);
+      expect(c.state().error?.params).toMatchObject({ reason: 'account-full' });
+      player.failNext = [makeError('NETWORK_HTTP_STATUS', { params: { httpStatus: 458 } })];
+      await c.retry({ force: true }); await vi.advanceTimersByTimeAsync(0);
+      expect(player.loads.length).toBe(1);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(player.loads.length).toBe(1);              // no chained 4 s limit retry
+      expect(c.state().error?.params).toMatchObject({ reason: 'stream-limit' });
+      const a0 = panel.asks.length;
+      await vi.advanceTimersByTimeAsync(11_000);
+      await c.retry(); await vi.advanceTimersByTimeAsync(0);
+      expect(panel.asks.length).toBe(a0 + 1);           // a plain Retry asks the panel again
+      expect(player.loads.length).toBe(1);
+    });
+
+    it('R2: a stream started with Play anyway that drops reconnects only through the checks', async () => {
+      const { c, player, panel } = setup({ maxConnections: 1 });
+      panel.others = 1;
+      await play(c, 1);
+      await c.retry({ force: true }); await vi.advanceTimersByTimeAsync(0);
+      expect(c.state().status).toBe('playing');
+      player.emit('error', drop('STALL_TIMEOUT'));
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(player.loads.length).toBe(1);              // the other viewer still holds the slot: no reconnect into it
+      expect(c.state().error?.params).toMatchObject({ reason: 'account-full' });
+    });
+
+    it('R4: the limit retry asks the panel first; still full → account full with no second stream request', async () => {
+      const { c, player, panel } = setup({ maxConnections: 1 });
+      player.failNext = [makeError('NETWORK_HTTP_STATUS', { params: { httpStatus: 458 } })];
+      player.beforeOpen = () => { panel.others = 1; };  // another device took the slot just as we opened
+      await play(c, 1);
+      expect(player.loads.length).toBe(1);
+      await vi.advanceTimersByTimeAsync(4_100);
+      expect(player.loads.length).toBe(1);
+      expect(c.state().error?.params).toMatchObject({ reason: 'account-full', active: 1, max: 1 });
     });
   });
 
@@ -593,7 +811,7 @@ describe('PlaybackController: provider connections', () => {
     });
 
     it('a MANIFEST_PARSE after the stream played is a drop: no format swap, no lesson', async () => {
-      const { c, player } = setup({ maxConnections: 3 });
+      const { c, player } = setup({ maxConnections: 3, settings: { connectionLimit: '3' } });
       await play(c, 1);
       player.emit('error', drop('MANIFEST_PARSE'));
       await vi.advanceTimersByTimeAsync(2_001);
