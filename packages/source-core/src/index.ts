@@ -1,39 +1,34 @@
-// @tuo/source-core root entry. Skeleton (w0-scaffold): contract types are final, functions are stubs that throw.
-// The root entry has zero runtime dependencies and never touches DOM globals at import time.
-import type {
-  AddSourceResult, ActiveSource, BuildTarget, CleanTitle, DetectResult, SourceDeps, SourceDescriptor, SourceInput, SourceRecord,
-} from './types';
-
+// @tuo/source-core root entry: contract types plus the shared helpers. Zero runtime dependencies besides the
+// @tuo/player-core peer (redactUrl/redactHeaders); never touches host globals at import time. The streaming JSON
+// parser lives in './json-stream' and is never referenced from here.
 export * from './types';
-
-const notImplemented = (name: string): never => { throw new Error(`not implemented: ${name}`); };
-
-/** Runs every descriptor's pure `detect`, sorted by score desc, then priority desc (DESIGN §2.3, §3). */
-export function detectInput(input: SourceInput, descriptors: readonly SourceDescriptor[], target: BuildTarget): DetectResult[] {
-  void input; void descriptors; void target;
-  return notImplemented('detectInput');
-}
-
-/** detect → probe → record (DESIGN §3 probe-outcome table). */
-export function addSource(input: SourceInput, deps: SourceDeps): Promise<AddSourceResult> {
-  void input; void deps;
-  return notImplemented('addSource');
-}
-
-/** Picks primary/degraded for a stored record and schedules the re-probe (DESIGN §2.3, §3). */
-export function resolveSourceRecord(rec: SourceRecord, deps: SourceDeps): Promise<ActiveSource> {
-  void rec; void deps;
-  return notImplemented('resolveSourceRecord');
-}
-
-/** Shared title cleaner used at ingest and by metadata matching (DESIGN §1.1 `names`, §4.2 step 3). */
-export function cleanTitle(raw: string): CleanTitle {
-  void raw;
-  return notImplemented('cleanTitle');
-}
-
-/** Version-grouping guard: token Dice ≥ 0.8 or Jaro-Winkler ≥ 0.92 on cleaned titles (DESIGN §4.2 step 5). */
-export function titlesAgree(a: string, b: string): boolean {
-  void a; void b;
-  return notImplemented('titlesAgree');
-}
+export { detectInput } from './detect';
+export type { DetectOptions } from './detect';
+export { cleanTitle, foldAscii, normalizeChannelName, isSeparatorName, variantKey, jaroWinkler, tokenDice, titlesAgree } from './names';
+export {
+  parseUrl, parseQuery, queryValue, decodeBase64Utf8, decodeLegacyBase64Url, normalizeHost, splitTriplet, prepareInput,
+  withDefaultScheme, parseXtreamStreamPath,
+} from './input';
+export type { UrlParts, Triplet, PreparedInput, XtreamStreamPath, XtreamStreamKind } from './input';
+export {
+  SECRET_PARAM_RE, TEMPLATE_PATTERNS, extFromString, extName, stripCredentials, hasCredentials, isSecretPrefix, buildFromTemplate,
+  patternOf, templateOf, locatorUrl,
+} from './url';
+export { fnv1a32, ridFromM3uEntry, ridFromSeriesName } from './rid';
+export type { M3uEntryIds } from './rid';
+export { createHttpRouter, classifyFinalUrl, hostKeyOf, HttpError, isHttpError, DEFAULT_POLICY } from './http';
+export type { HttpErrorKind, HttpRouterOptions, HttpRouterExt, RouterPolicy } from './http';
+export { createAccountMeter, createConnectionGuard, NoSpareSlotError } from './guard';
+export type { AccountMeter, ApiLane, LeasePurpose } from './guard';
+export {
+  addSource, resolveSourceRecord, loadActiveCfg, noteLiveSync, reprobeSourceRecord, wipeSourceSecrets, newSourceId, splitCfg,
+  isInactiveStatus, REPROBE_INTERVAL_MS,
+} from './record';
+export type { LiveSyncOutcome, ReprobeResult } from './record';
+export { readJsonBounded, INGEST_LIMITS, ingestLimitsFor, JsonBoundedError } from './json';
+export type { ReadJsonBoundedOptions, ReadJsonBoundedResult, JsonStreamModule, JsonBoundedErrorKind } from './json';
+export { serverLocalParts, supportsTimeZone, clockSkewMs, formatTimeshiftStart, serverOffsetMin } from './time';
+export type { LocalParts } from './time';
+export { createRedactingLogger, maskSecrets, redactForLog } from './log';
+export { createLessonStore, createMemoryKv, LESSON_TTL } from './lessons';
+export type { KvSyncLike } from './lessons';

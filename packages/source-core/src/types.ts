@@ -155,7 +155,10 @@ export interface AppPluginsWorker { target: BuildTarget; loadSource(id: string):
 export interface SourceRecord { id: SourceId; plugin: string; label: string; cfg: object /* public part */; secretsKey: string;
   fallback?: { plugin: string; inputKey: string /* credential record: the original get.php URL */ };
   upgrade?: { plugin: string; nextProbeAt: number };       // plain M3U that looked like Xtream but the probe failed: re-probe ≤ 1/24 h
-  mode: 'primary' | 'degraded'; addedAt: number }
+  mode: 'primary' | 'degraded'; addedAt: number;
+  /** Runtime-fallback bookkeeping (source-core addition, README "Deviations"): consecutive primary live-sync failures,
+   *  when the record went degraded, and when the primary may be re-probed (≤ 1 per 24 h). */
+  health?: { liveFailures: number; degradedAt?: number; nextProbeAt?: number } }
 
 // ── §2.4 Transport, request lanes, connection guard ─────────────────────────
 
@@ -274,8 +277,10 @@ export interface ActiveSource {
   mode: 'primary' | 'degraded';
   /** Public cfg for that plugin (secrets are merged in by the caller from deps.secrets). */
   cfg: object;
-  /** True when a re-probe of `record.upgrade` is due now. */
+  /** True when a re-probe (of `record.upgrade`, or of the primary while degraded) is due now. */
   reprobeDue: boolean;
+  /** Credential-record key whose JSON value holds this mode's secret cfg fields (source-core addition). */
+  secretsKey: string;
 }
 
 /** Output of the shared title cleaner (`names`, §4.2 step 3). */
