@@ -1,13 +1,14 @@
-// @tuo/catalog-store root entry (DESIGN §2.2, §2.5). Skeleton (w0-scaffold): types are final, functions throw.
-// The root never imports idb or expo-sqlite; backends live in ./memory, ./idb (and ./sqlite later).
-import type { DeviceClass } from '@tuo/source-core';
-import type { Backend, CatalogStore } from './types';
-
+// @tuo/catalog-store root entry (DESIGN §2.2, §2.5). The root never imports idb or expo-sqlite; backends live in
+// ./memory, ./idb (and ./sqlite later).
 export * from './types';
-
-export interface CatalogStoreOptions { deviceClass: DeviceClass; now(): number }
-
-export function createCatalogStore<MetaRec extends object = object>(backend: Backend, o: CatalogStoreOptions): CatalogStore<MetaRec> {
-  void backend; void o;
-  throw new Error('not implemented: createCatalogStore');
-}
+export { createCatalogStore } from './store';
+export type { CatalogStoreOptions, CatalogStoreExt, StoreWriter, WriterOptions } from './store';
+export { readHotDirect, sectionFromExport, openBackendWithFallback, resolvePrefixes, secretPrefixKey } from './hot';
+export type { HotExport } from './hot';
+export { SectionImpl } from './section';
+export { KvTtlCache, DAY } from './cache';
+export { USER_FORMAT, USER_MIGRATIONS, migrateUser, isWatchedProgress } from './user';
+export type { UserRecord } from './user';
+export { splitUrl } from './pack';
+export { canReuse as canReuseSearchToken, MAX_PER_SECTION } from './search';
+export { COLS, CHUNK_ELEMS } from './columns';

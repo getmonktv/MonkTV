@@ -30,8 +30,11 @@ export interface Section {
   extras(i: number): Promise<PlayExtras | undefined>;
 }
 export interface Manifest { format: typeof SNAPSHOT_FORMAT; source: SourceId; gen: number; rev: number /* x.1 = rev 1 */;
-  builtAt: number; sections: Partial<Record<MediaKind, { count: number; widths: Record<string, 'u16' | 'u32' | 'i32' | 'f64' | 'str'>;
-  chunks: Record<string, string[]> /* column → chunk keys */; partial?: { cap: number; seen: number } }>> }
+  builtAt: number; sections: Partial<Record<MediaKind, ManifestSection>> }
+/** One section of a manifest. `hash` (FNV-1a over row hashes + categories) is an addition to DESIGN §2.2: it lets an
+ *  unchanged refresh skip the commit. */
+export interface ManifestSection { count: number; widths: Record<string, 'u16' | 'u32' | 'i32' | 'f64' | 'str'>;
+  chunks: Record<string, string[]> /* column → chunk keys */; partial?: { cap: number; seen: number }; hash?: number }
 export interface Snapshot { readonly manifest: Manifest; readonly live?: Section; readonly movie?: Section; readonly series?: Section }
 
 // ── §2.5 Store contract ─────────────────────────────────────────────────────
@@ -43,11 +46,14 @@ export interface CatalogStore<MetaRec extends object = object> {
   writer(source: SourceId, kinds: readonly MediaKind[]): CatalogSinks & { commit(): Promise<SyncReport[]>; abort(): void };
   derive(source: SourceId): Promise<void>;                  // gen x.1: cleanTitle, group, reps, folded haystack, 'name' order
   row(source: SourceId, kind: MediaKind, i: number): Promise<RowView>;
-  search(q: string, o: { kinds: readonly MediaKind[]; limit: number; source?: SourceId; focus?: MediaKind; prev?: SearchToken }): Promise<SearchResult>;
-  epg: { writer(source: SourceId): EpgSink & { commit(): Promise<void> };
-         window(ch: readonly number[], from: number, to: number): Promise<EpgWindow>; nowNext(ch: readonly number[]): Promise<EpgWindow>;
+  search(q: string, o: SearchOptions): Promise<SearchResult>;
+  /** `ch` are live row indices of `source` (an addition: the trailing `source` argument; when omitted, the source of the
+   *  most recent EPG commit). Each row maps to its EPG channel through user.epgMatch() or the row's epg id. */
+  epg: { writer(source: SourceId): EpgSink & { commit(): Promise<void>; abort(): void };
+         window(ch: readonly number[], from: number, to: number, source?: SourceId): Promise<EpgWindow>;
+         nowNext(ch: readonly number[], source?: SourceId): Promise<EpgWindow>;
          horizon(source: SourceId): number;                 // max(stop) over owned channels, drives refresh (§5.6)
-         desc(ch: number, start: number): Promise<string | undefined> };
+         desc(ch: number, start: number, source?: SourceId): Promise<string | undefined> };
   episodes(source: SourceId, series: RemoteId): Promise<readonly EpisodeRow[]>;  // m3u-only mode
   details: TtlCache<ItemKey, MovieDetail | SeriesDetail>;   // 7 d
   meta: TtlCache<MetaId, MetaRec>;                          // §4.4 (DESIGN: Partial<MetaRecord>); match cache: TtlCache<ItemKey, MetaMatch | null>
@@ -57,9 +63,19 @@ export interface SearchResult { hits: readonly SearchHit[]; token: SearchToken /
 /** CSR layout: `ch[i]` is the i-th requested channel; its programmes are `[offsets[i], offsets[i+1])` of start/stop/title. */
 export interface EpgWindow { ch: Uint32Array; start: Uint32Array; stop: Uint32Array; title: readonly string[]; offsets: Uint32Array }
 export interface Backend {  // the only per-platform part: ./idb, ./sqlite, ./memory
+  /** Addition to DESIGN §2.5: which backend this is (OpenReport.backend, persist() request). */
+  readonly kind: 'idb' | 'sqlite' | 'memory';
   getChunks(keys: readonly string[]): Promise<(ArrayBuffer | undefined)[]>;
+  /** Atomic swap: writes `chunks`, replaces the source's manifest and deletes the chunks of the previous manifest that
+   *  the new one no longer references, all in one transaction. `chunks` may hold only new columns (derive, gen x.1):
+   *  the manifest may reference chunk keys of the previous generation. */
   putGeneration(source: SourceId, manifest: Manifest, chunks: ReadonlyMap<string, ArrayBuffer>): Promise<void>; // atomic swap
+  /** Deletes chunks no manifest references (crash leftovers); returns how many. */
   deleteOrphans(): Promise<number>;
+  /** Addition to DESIGN §2.5: every stored manifest (open(), readHotDirect). */
+  manifests(): Promise<Manifest[]>;
+  /** Addition to DESIGN §2.5: removes a source's manifest and chunks (format discard, remove source). */
+  deleteSource(source: SourceId): Promise<void>;
   kv: { get(k: string): Promise<unknown>; set(k: string, v: unknown): Promise<void>; del(k: string): Promise<void> };
   secrets: { get(k: string): Promise<string | undefined>; set(k: string, v: string): Promise<void>; del(k: string): Promise<void> };
 }
@@ -88,7 +104,9 @@ export interface TtlCache<K extends string, V> {
 export type SortKey = 'provider' | 'name' | 'added' | 'rating';
 
 /** Options of CatalogStore.search (DESIGN §2.5 inline type, named). */
-export interface SearchOptions { kinds: readonly MediaKind[]; limit: number; source?: SourceId; focus?: MediaKind; prev?: SearchToken }
+export interface SearchOptions { kinds: readonly MediaKind[]; limit: number; source?: SourceId; focus?: MediaKind; prev?: SearchToken;
+  /** Adult rows are excluded unless true (locked categories are always excluded, see CatalogStoreOptions.exclude). */
+  includeAdult?: boolean }
 /** One search result: a row index into the source's section. */
 export interface SearchHit { source: SourceId; kind: MediaKind; idx: number; score: number }
 /** Plain data (crosses postMessage): the previous query and the matched idxs per section, for uFuzzy's `filter(…, prevIdxs)`. */
@@ -104,7 +122,23 @@ export interface OpenReport {
   orphansDeleted: number;
   /** navigator.storage.persist() result where it exists. */
   persisted?: boolean;
-  warnings: readonly ('quota' | 'memory-only' | 'persist-denied')[];
+  warnings: readonly StoreWarning[];
+}
+export type StoreWarning = 'quota' | 'memory-only' | 'persist-denied' | 'resync';
+
+/** Typed storage errors. Backends map IndexedDB's QuotaExceededError to code 'STORAGE_QUOTA'. */
+export class StoreError extends Error {
+  readonly code: 'STORAGE_QUOTA' | 'STORAGE_FAILED' | 'NOT_LOADED';
+  constructor(code: StoreError['code'], message: string, readonly cause?: unknown) {
+    super(message);
+    this.name = 'StoreError';
+    this.code = code;
+  }
+}
+export function isQuotaError(e: unknown): boolean {
+  if (e instanceof StoreError) return e.code === 'STORAGE_QUOTA';
+  const n = (e as { name?: unknown } | null)?.name;
+  return n === 'QuotaExceededError' || n === 'NS_ERROR_DOM_QUOTA_REACHED';
 }
 
 /** Watch progress (DESIGN §2.1): written every 10 s while playing and on pause/stop/background/zap. */
