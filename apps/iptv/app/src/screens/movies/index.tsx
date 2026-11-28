@@ -1,7 +1,11 @@
-// Placeholder (w0-scaffold): replaced by the unit that owns screens/movies.
-import { Text } from 'react-native';
+// Movies: category rail + poster grid over reps(cat) with provider/added/name/rating sorts (DESIGN §5.3, §4.5).
+import type { ReactElement } from 'react';
+import { useServices } from '../../services';
 import type { ScreenProps } from '../../contracts';
+import { CatalogScreen } from './catalog';
+import { strings } from './strings';
 
-export function Screen(_p: ScreenProps) {
-  return <Text testID="screen-movies">movies</Text>;
+export function Screen(p: ScreenProps): ReactElement {
+  const s = strings[useServices().locale];
+  return <CatalogScreen {...p} kind="movie" strings={s} title={s.title} />;
 }

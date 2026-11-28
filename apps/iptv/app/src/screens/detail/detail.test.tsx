@@ -1,0 +1,153 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent } from '@testing-library/react';
+import { Ext, type MetaView, type SeriesDetail } from '../../contracts';
+import { FAKE_SOURCE_ID } from '../../testing/fake-data';
+import { harness, renderScreen, settle } from '../movies/testkit';
+import { Screen } from './index';
+import { episodeKeyOf, itemKeyOf } from './progress';
+import { versionsOf } from './versions';
+import { strings } from './strings';
+
+afterEach(cleanup);
+
+/** A movie row with at least two versions in the fake catalog, and its version group. */
+function movieWithVersions(h: ReturnType<typeof harness>): { idx: number; group: number[] } {
+  const sec = h.data.section(FAKE_SOURCE_ID, 'movie')!;
+  for (let i = 0; i < sec.count; i++) {
+    const g = h.data.versionsOf(i);
+    if (g.length >= 3 && g[0] === i && sec.reps(0).length) return { idx: i, group: g };
+  }
+  throw new Error('fixture has no versioned movie');
+}
+
+describe('versions', () => {
+  it('reconstructs the fake catalog groups from reps/members', () => {
+    const h = harness();
+    const sec = h.data.section(FAKE_SOURCE_ID, 'movie')!;
+    const { idx, group } = movieWithVersions(h);
+    expect(new Set(versionsOf(sec, idx))).toEqual(new Set(group));
+    expect(versionsOf(sec, idx)[0]).toBe(idx);
+    // opened from a non-representative member, the representative still comes first
+    expect(versionsOf(sec, group[1]!)[0]).toBe(idx);
+    // a lone movie is its own group
+    const lone = Array.from({ length: sec.count }, (_, i) => i).find((i) => h.data.versionsOf(i).length === 1 && sec.reps(0).indexOf(i) >= 0)!;
+    expect(versionsOf(sec, lone)).toEqual([lone]);
+  });
+
+  it('shows a versions picker with each canPlay verdict and plays the picked version', async () => {
+    const h = harness({ playback: { canPlay: (r) => (r.ext === Ext.mp4 ? 'yes' : r.ext === Ext.mkv ? 'no' : 'unknown') } });
+    const { idx, group } = movieWithVersions(h);
+    const sec = h.data.section(FAKE_SOURCE_ID, 'movie')!;
+    const { getByTestId } = renderScreen(Screen, h, { kind: 'movie', idx });
+    await settle();
+    expect(getByTestId('detail-plot').textContent!.length).toBeGreaterThan(0);
+    for (const j of group) {
+      const v = sec.ext[j] === Ext.mp4 ? strings.en.playable : sec.ext[j] === Ext.mkv ? strings.en.notPlayable : strings.en.unknownPlayable;
+      expect(getByTestId(`version-verdict-${j}`).textContent).toBe(v);
+    }
+    // verdicts come from the real rows (data.row), not from hot columns
+    expect(h.playback.callsOf('canPlay').map((c) => c.args[0].ref.rid)).toEqual(group.map((j) => 50_000 + j));
+    expect(getByTestId(`version-${idx}`).getAttribute('data-active')).toBe('1');
+    fireEvent.click(getByTestId(`version-${group[1]}`));
+    expect(getByTestId(`version-${group[1]}`).getAttribute('data-active')).toBe('1');
+    fireEvent.click(getByTestId('movie-play'));
+    await settle();
+    expect(h.playback.callsOf('play')[0]!.args[0].ref.rid).toBe(50_000 + group[1]!);
+    expect(h.pushes).toEqual([{ screen: 'player' }]);
+  });
+});
+
+describe('resume prompt', () => {
+  async function open(pos: number, dur: number) {
+    const h = harness();
+    const idx = 0;
+    const key = itemKeyOf({ source: FAKE_SOURCE_ID, kind: 'movie', rid: 50_000 + idx });
+    await h.data.user.setProgress(key, { pos, dur, at: 1 });
+    const r = renderScreen(Screen, h, { kind: 'movie', idx });
+    await settle();
+    return { h, key, ...r };
+  }
+
+  it('asks to resume past 60 s and plays on Resume', async () => {
+    const { h, getByTestId } = await open(754, 6000);
+    expect(getByTestId('movie-resume').textContent).toBe(strings.en.resumeFrom.replace('{t}', '12:34'));
+    fireEvent.click(getByTestId('movie-resume'));
+    await settle();
+    expect(h.playback.callsOf('play')).toHaveLength(1);
+    expect(h.data.user.progress(itemKeyOf({ source: FAKE_SOURCE_ID, kind: 'movie', rid: 50_000 }))!.pos).toBe(754);
+  });
+
+  it('Start over resets the stored position before playing', async () => {
+    const { h, key, getByTestId } = await open(754, 6000);
+    fireEvent.click(getByTestId('movie-start-over'));
+    await settle();
+    expect(h.data.user.progress(key)!.pos).toBe(0);
+    expect(h.playback.callsOf('play')).toHaveLength(1);
+  });
+
+  for (const [pos, why] of [[60, 'at 60 s'], [5500, 'when watched']] as const) {
+    it(`offers plain Play ${why}`, async () => {
+      const { queryByTestId } = await open(pos, 6000);
+      expect(queryByTestId('movie-resume-prompt')).toBeNull();
+      expect(queryByTestId('movie-play')).not.toBeNull();
+    });
+  }
+});
+
+describe('series detail', () => {
+  it('lists seasons and episodes, marks a season watched and resolves the next episode', async () => {
+    const h = harness();
+    const ref = { source: FAKE_SOURCE_ID, kind: 'series' as const, rid: 90_000 };
+    const d = (await h.data.detail(ref)) as SeriesDetail;
+    const s1 = d.episodes.filter((e) => e.season === 1);
+    // episode 1 watched most recently → next is episode 2
+    await h.data.user.setProgress(episodeKeyOf(ref, s1[0]!.rid), { pos: 1500, dur: 1500, at: 50 });
+    const { getByTestId, queryByTestId } = renderScreen(Screen, h, { kind: 'series', idx: 0 });
+    await settle();
+    expect(getByTestId('next-episode').textContent).toBe('Next episode: S1 E2');
+    expect(getByTestId(`episode-watched-${s1[0]!.rid}`)).toBeTruthy();
+    expect(queryByTestId(`episode-watched-${s1[1]!.rid}`)).toBeNull();
+    fireEvent.click(getByTestId('mark-season'));
+    await settle();
+    for (const e of s1.slice(0, 5)) expect(getByTestId(`episode-${e.rid}`).getAttribute('data-watched')).toBe('1');
+    expect(h.data.user.isWatched(episodeKeyOf(ref, s1[s1.length - 1]!.rid))).toBe(true);
+    // season 1 is watched: next is S2 E1 (or nothing for a one-season series)
+    const s2 = d.episodes.find((e) => e.season === 2);
+    if (s2) expect(getByTestId('next-episode').textContent).toBe('Next episode: S2 E1');
+  });
+
+  it('plays an episode with its rid', async () => {
+    const h = harness();
+    const ref = { source: FAKE_SOURCE_ID, kind: 'series' as const, rid: 90_000 };
+    const d = (await h.data.detail(ref)) as SeriesDetail;
+    const { getByTestId } = renderScreen(Screen, h, { kind: 'series', idx: 0 });
+    await settle();
+    fireEvent.click(getByTestId(`episode-play-${d.episodes[1]!.rid}`));
+    await settle();
+    const req = h.playback.callsOf('play')[0]!.args[0];
+    expect(req.ref).toEqual(ref);
+    expect(req.episode).toEqual({ rid: d.episodes[1]!.rid, ext: Ext.mp4 });
+    expect(h.data.user.history()[0]).toBe(itemKeyOf(ref));
+  });
+});
+
+describe('enrichment (stretch)', () => {
+  it('shows the localized plot, IMDb rating and the TMDB attribution after open', async () => {
+    const view: MetaView = { id: 'tmdb:movie:1', lang: 'en', overview: 'Localized plot', ratings: { imdb: 7.46 }, sources: { plot: 'tmdb', 'ratings.imdb': 'cinemeta' } };
+    const h = harness({ meta: { view: () => Promise.resolve(view) } });
+    const { getByTestId } = renderScreen(Screen, h, { kind: 'movie', idx: 0 });
+    await settle();
+    expect(getByTestId('detail-plot').textContent).toBe('Localized plot');
+    expect(getByTestId('detail-info').textContent).toContain('IMDb 7.5');
+    expect(getByTestId('tmdb-attribution').textContent).toBe(strings.en.tmdbAttribution);
+  });
+
+  it('works without enrichment and without TMDB attribution', async () => {
+    const h = harness();
+    const { queryByTestId } = renderScreen(Screen, h, { kind: 'movie', idx: 0 });
+    await settle();
+    expect(queryByTestId('tmdb-attribution')).toBeNull();
+    expect(queryByTestId('detail-plot')).not.toBeNull();
+  });
+});
