@@ -10,5 +10,5 @@
     "shaka-player": "5.3.6",
     "mpegts.js": "1.8.2"
   },
-  "devDependencies": { "vite": "7.3.1" }
+  "devDependencies": { "vite": "7.3.8" }
 }
