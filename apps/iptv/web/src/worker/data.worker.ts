@@ -15,32 +15,22 @@ import { createMemoryBackend } from '@tuo/catalog-store/memory';
 import type { FetchLike } from '@tuo/source-core';
 import { createDataHost, type EpgAddon, type HostDeps } from '@tuo-app/iptv/src/data/worker-main';
 import { localPortPair, type PortLike } from '@tuo-app/iptv/src/data/rpc';
+import { loadClassicScript } from '@tuo-app/iptv/src/platform/dom';
 
 declare const importScripts: ((...urls: string[]) => void) | undefined;
 const EPG_ADDON_URL = './epg-addon.js';
-const g = globalThis as unknown as { TuoEpgAddon?: EpgAddon; document?: { createElement(t: string): HTMLScriptElement; head: HTMLElement } };
+const g = globalThis as unknown as { TuoEpgAddon?: EpgAddon; document?: unknown };
 const isWorker = typeof importScripts === 'function' && typeof g.document === 'undefined';
 
 const fetchLike: FetchLike = (url, init) => fetch(url, init as RequestInit) as unknown as ReturnType<FetchLike>;
 
-function loadAddonInWorker(): Promise<EpgAddon> {
-  if (!g.TuoEpgAddon) (importScripts as (...u: string[]) => void)(EPG_ADDON_URL);
-  return g.TuoEpgAddon ? Promise.resolve(g.TuoEpgAddon) : Promise.reject(new Error('epg-addon.js did not define TuoEpgAddon'));
+async function loadEpgAddon(): Promise<EpgAddon> {
+  if (!g.TuoEpgAddon) { if (isWorker) importScripts!(EPG_ADDON_URL); else await loadClassicScript(EPG_ADDON_URL); }
+  if (!g.TuoEpgAddon) throw new Error('epg-addon.js did not define TuoEpgAddon');
+  return g.TuoEpgAddon;
 }
 
-function loadAddonOnPage(): Promise<EpgAddon> {
-  if (g.TuoEpgAddon) return Promise.resolve(g.TuoEpgAddon);
-  return new Promise((resolve, reject) => {
-    const doc = g.document!;
-    const s = doc.createElement('script');
-    s.src = EPG_ADDON_URL;
-    s.onload = () => (g.TuoEpgAddon ? resolve(g.TuoEpgAddon) : reject(new Error('epg-addon.js did not define TuoEpgAddon')));
-    s.onerror = () => reject(new Error('failed to load epg-addon.js'));
-    doc.head.appendChild(s);
-  });
-}
-
-function hostDeps(thread: 'worker' | 'ui'): HostDeps {
+function hostDeps(): HostDeps {
   return {
     plugins,
     descriptors,
@@ -48,16 +38,16 @@ function hostDeps(thread: 'worker' | 'ui'): HostDeps {
     openBackend: () => createIdbBackend(),
     memoryBackend: () => createMemoryBackend(),
     fetch: fetchLike,
-    loadEpgAddon: thread === 'worker' ? loadAddonInWorker : loadAddonOnPage,
-    thread,
+    loadEpgAddon,
+    thread: isWorker ? 'worker' : 'ui',
   };
 }
 
-if (isWorker) createDataHost(hostDeps('worker')).serve(globalThis as unknown as PortLike);
+if (isWorker) createDataHost(hostDeps()).serve(globalThis as unknown as PortLike);
 
 /** No-worker fallback: runs the host on the UI thread. */
 export function startInThread(): PortLike {
   const [ui, host] = localPortPair();
-  createDataHost(hostDeps('ui')).serve(host);
+  createDataHost(hostDeps()).serve(host);
   return ui;
 }
