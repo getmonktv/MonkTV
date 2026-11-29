@@ -256,8 +256,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   let lastZapAt = -Infinity;
   /** When the last tune opened a stream (load called): the zap burst window is measured from it. */
   let lastOpenAt = -Infinity;
-  let zapTimer: unknown;
-  let zapTarget: number | undefined;
+  /** A CH± press whose session has not started: the key still rests (timer), or its row is being read. */
+  let tune: { pos: number; timer?: unknown } | undefined;
   let progressTimer: unknown;
   let hiddenResume: PlayArg | undefined;
   let layoutRect: Rect | undefined;
@@ -413,6 +413,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     if (a) { try { a.abort(); } catch (_e) { /* already aborted */ } }
   }
   function cancelWaits(): void { for (const c of Array.from(cancels)) c(); }
+  function cancelTune(): void { if (tune && tune.timer !== undefined) clearT(tune.timer); tune = undefined; }
   /** Resolves `p`'s value, or `fallback` after `ms` or when cancelled (stop, a new play). */
   function bounded<T>(p: Promise<T> | undefined, ms: number, fallback: T): Promise<T> {
     return new Promise<T>((resolve) => {
@@ -671,7 +672,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
 
   async function run(req: PlayArg, reuse?: Session): Promise<void> {
     const t = reuse ? reuse.token : ++token;
-    if (!reuse) cancelWaits();
+    if (!reuse) { cancelWaits(); cancelTune(); }
     const row = req.row ?? (req.idx !== undefined ? await deps.data.row(req.ref.source, req.ref.kind, req.idx) : undefined);
     if (!row) throw makeError('UNSUPPORTED_FEATURE', { message: 'play() needs a row or a row index' });
     let s: Session;
@@ -707,8 +708,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   async function stopInternal(): Promise<void> {
     token++;
     cancelWaits();
+    cancelTune();
     stopProgressTimer();
-    if (zapTimer !== undefined) { clearT(zapTimer); zapTimer = undefined; }
     await saveProgress();
     abortLoad();
     if (player) await player.stop();
@@ -748,15 +749,16 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     return defaultOrder(s.ref.source);
   }
 
-  function tuneTo(list: ArrayLike<number>, pos: number, delta: 1 | -1): void {
+  function tuneTo(me: NonNullable<typeof tune>, list: ArrayLike<number>, delta: 1 | -1): void {
     const s = sess;
-    if (!s || !list.length) return;
+    if (!s) return;
     const sec = deps.data.section(s.ref.source, 'live');
     // Separator rows never play (a list handed in by a screen may still carry one).
-    let p = pos;
+    let p = me.pos;
     for (let n = 0; sec && n < list.length && ((sec.flags[list[p]!] ?? 0) & RowFlag.separator); n++) p = (p + delta + list.length) % list.length;
     const idx = list[p]!;
-    void deps.data.row(s.ref.source, 'live', idx).then((row) => run({ ref: row.ref, row, idx }));
+    me.pos = p;
+    deps.data.row(s.ref.source, 'live', idx).then((row) => { if (tune === me) void run({ ref: row.ref, row, idx }); }, () => { if (tune === me) tune = undefined; });
     if (sec) set({ row: { ref: s.ref, name: sec.name(idx), ext: sec.ext[idx] ?? 0 } });
   }
 
@@ -783,25 +785,20 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       const s = sess;
       if (!s || s.ref.kind !== 'live') return;
       // The current position is still being looked up: zap once it is known.
-      if (s.idx === undefined && s.idxP && zapTarget === undefined) { const w = s.idxP; void w.then(() => { if (sess === s) api.zap(delta); }); return; }
+      if (s.idx === undefined && s.idxP && !tune) { const w = s.idxP; void w.then(() => { if (sess === s) api.zap(delta); }); return; }
       const list = zapList(s);
       if (!list || !list.length) return;
-      let pos = zapTarget;
-      if (pos === undefined) {
-        pos = posIn(list, s.idx);
-        if (pos < 0) pos = delta > 0 ? -1 : 0;
-      }
-      pos = (pos + delta + list.length) % list.length;
-      zapTarget = pos;
+      let pos = tune ? tune.pos : posIn(list, s.idx);
+      if (pos < 0) pos = delta > 0 ? -1 : 0;
       const t = now();
       // Part of a burst: within 1.5 s of the previous press, within 4 s of the last tune that opened a stream, or a tune
       // still pending. A burst opens one stream, 500 ms after its last press; an isolated CH± tunes at once.
-      const burst = t - lastZapAt < ZAP_WINDOW_MS || t - lastOpenAt < ZAP_BURST_WINDOW_MS || zapTimer !== undefined;
+      const burst = t - lastZapAt < ZAP_WINDOW_MS || t - lastOpenAt < ZAP_BURST_WINDOW_MS || (tune !== undefined && tune.timer !== undefined);
       lastZapAt = t;
-      if (zapTimer !== undefined) { clearT(zapTimer); zapTimer = undefined; }
-      if (!burst) { zapTarget = undefined; tuneTo(list, pos, delta); return; }
-      const target = pos;
-      zapTimer = setT(() => { zapTimer = undefined; zapTarget = undefined; tuneTo(list, target, delta); }, ZAP_DELAY_MS);
+      cancelTune();
+      const me: NonNullable<typeof tune> = tune = { pos: (pos + delta + list.length) % list.length };
+      if (!burst) { tuneTo(me, list, delta); return; }
+      me.timer = setT(() => { me.timer = undefined; tuneTo(me, list, delta); }, ZAP_DELAY_MS);
     },
     stop: () => stopInternal(),
     // Without a rect the previous preview/mini box is kept (Back from full screen to the preview pane).

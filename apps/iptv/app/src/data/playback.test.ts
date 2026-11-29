@@ -107,6 +107,8 @@ function setup(o: {
   maxConnections?: number; plugin?: 'xtream' | 'm3u'; settings?: Record<string, unknown>; languages?: { audio?: string; text?: string };
   admit?: ControllerDeps['data']['admit']; canAdmit?: boolean; network?: ControllerDeps['network'];
   playCfg?: ControllerDeps['data']['playCfg']; gatePlayer?: Promise<void>; row?: (i: number) => RowView;
+  /** Row RPC with its own timing (default: answers at once from `row`). */
+  rowRpc?: (i: number) => Promise<RowView>;
 } = {}) {
   const player = new FakePlayer();
   // Xtream sources answer the account check from the panel model unless the test brings its own `admit`.
@@ -134,7 +136,7 @@ function setup(o: {
     target: { id: 'web', liveFormats: ['m3u8', 'ts'], canSetForbiddenHeaders: false, corsApplies: true, deviceClass: 'desktop' },
     data: {
       section: () => section,
-      row: async (_s, _k, i) => (o.row ?? rowOf)(i),
+      row: async (_s, _k, i) => (o.rowRpc ? o.rowRpc(i) : (o.row ?? rowOf)(i)),
       // The worker's rid lookup (screens never pass an index).
       indexOf: async (ref) => Number(ref.rid) - 100,
       // An M3U reports no allowance (worker playCfg: no account info), so only this device's limit applies.
@@ -1036,5 +1038,118 @@ describe('PlaybackController: provider connections', () => {
     c.layout('preview');
     expect(player.loads.length).toBe(1);
     expect(player.stops).toBe(0);
+  });
+});
+
+// ── connection round 4: newest action wins, every close is first ──────────────────────────────────────────────────
+const wait = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
+const slowRow = (ms: number) => async (i: number) => { await wait(ms); return rowOf(i); };
+
+describe('PlaybackController: connection round 4', () => {
+  describe('a pending CH± has one owner', () => {
+    it.each([
+      ['stop()', (c: ReturnType<typeof setup>['c']) => c.stop()],
+      ['setHidden(true)', (c: ReturnType<typeof setup>['c']) => c.setHidden(true)],
+    ])('CH+ then %s while the row is read: nothing opens', async (_n, leave) => {
+      const { c, player, guard } = setup({ maxConnections: 3, rowRpc: slowRow(40) });
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      c.zap(1);
+      await vi.advanceTimersByTimeAsync(10);
+      await leave(c);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(player.loads.map(rid)).toEqual(['101']);
+      expect(player.open).toBe(false);
+      expect(guard.inUse).toBe(0);
+      expect(c.state()).toMatchObject({ status: 'idle', layout: 'hidden' });
+    });
+
+    const newer: [string, (c: ReturnType<typeof setup>['c']) => Promise<void>, string[]][] = [
+      ['play(7)', (c) => play(c, 7), ['101', '107']],
+      ['Retry', (c) => c.retry(), ['101', '101']],
+    ];
+    it.each(newer)('%s cancels a burst that still rests', async (_n, next, loads) => {
+      const { c, player } = setup({ maxConnections: 3 });
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(100);
+      c.zap(1);                                         // waits 500 ms
+      await vi.advanceTimersByTimeAsync(100);
+      await next(c);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(player.loads.map(rid)).toEqual(loads);
+    });
+
+    it.each(newer)('%s cancels a CH± whose row is being read', async (_n, next, loads) => {
+      const { c, player } = setup({ maxConnections: 3, rowRpc: slowRow(40) });
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      c.zap(1);
+      await vi.advanceTimersByTimeAsync(10);
+      await next(c);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(player.loads.map(rid)).toEqual(loads);
+    });
+
+    it('stop during a burst: after the next play, CH+ counts from the new channel', async () => {
+      const { c, player } = setup({ maxConnections: 3 });
+      await play(c, 3);
+      await vi.advanceTimersByTimeAsync(100);
+      c.zap(1); c.zap(1);
+      await c.stop();
+      await vi.advanceTimersByTimeAsync(10_000);
+      await play(c, 7);
+      await vi.advanceTimersByTimeAsync(5_000);
+      c.zap(1);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(player.loads.map(rid)).toEqual(['103', '107', '108']);
+    });
+
+    it('rows that answer out of order: only the newest press opens', async () => {
+      let n = 0;
+      const { c, player } = setup({ maxConnections: 3, rowRpc: async (i) => { await wait(n++ === 0 ? 3_000 : 10); return rowOf(i); } });
+      await play(c, 3);
+      await vi.advanceTimersByTimeAsync(5_000);
+      c.zap(1);
+      await vi.advanceTimersByTimeAsync(100);
+      c.zap(1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(player.loads.map(rid)).toEqual(['103', '105']);
+    });
+
+    it('a press while the first row is still read counts from the first target', async () => {
+      const { c, player } = setup({ maxConnections: 3, rowRpc: slowRow(200) });
+      await play(c, 3);
+      await vi.advanceTimersByTimeAsync(5_000);
+      c.zap(1);
+      await vi.advanceTimersByTimeAsync(100);
+      c.zap(1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(player.loads.map(rid)).toEqual(['103', '105']);
+    });
+
+    it('near a separator that press counts from the channel shown', async () => {
+      const { c, player } = setup({ maxConnections: 3, rowRpc: slowRow(200) });
+      await play(c, 3);
+      await vi.advanceTimersByTimeAsync(5_000);
+      c.zap(-1);                                        // 2 is a separator: shows 1
+      expect(c.state().row?.name).toBe('Ch 1');
+      await vi.advanceTimersByTimeAsync(100);
+      c.zap(-1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(player.loads.map(rid)).toEqual(['103', '100']);
+    });
+
+    it('a row that cannot be read: the next press starts from the playing channel', async () => {
+      let n = 0;
+      const { c, player } = setup({ maxConnections: 3, rowRpc: async (i) => { if (n++ === 0) throw new Error('rpc'); return rowOf(i); } });
+      await play(c, 3);
+      await vi.advanceTimersByTimeAsync(5_000);
+      c.zap(1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(player.loads.map(rid)).toEqual(['103']);
+      c.zap(1);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(player.loads.map(rid)).toEqual(['103', '104']);
+    });
   });
 });
