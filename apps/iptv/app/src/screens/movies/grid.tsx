@@ -31,8 +31,9 @@ export interface CellContext {
   prefix: string;
   canPlay(i: number): Verdict;
   open(i: number): void;
-  /** Up from the first row of posters (`cols` of them) goes to the sort control. False: the usual direction. */
-  up?(pos: number): boolean;
+  /** Leaving the grid: Up from the first row goes to the sort control, Left from the first column to the selected category.
+   *  False: the usual direction. */
+  leave?(dir: string, pos: number): boolean;
 }
 
 /** Category row height (TOKENS §4: 60 in Movies) and the rail's width, px on a 1920x1080 TV. */
@@ -95,7 +96,7 @@ export const PosterCell = memo(function PosterCell({ idx, pos, ctx }: { idx: num
   // Only the remote's focus scrolls the list: a click must not move its target away.
   const onRemote = useCallback(() => { ctx.store.move(pos); ctx.store.reveal.current?.(pos); }, [ctx, pos]);
   const onBlur = useCallback(() => ctx.store.leave(pos), [ctx, pos]);
-  const onArrow = useCallback((dir: string) => !(dir === 'up' && ctx.up?.(pos)), [ctx, pos]);
+  const onArrow = useCallback((dir: string) => !ctx.leave?.(dir, pos), [ctx, pos]);
   const onPress = useCallback(() => ctx.open(idx), [ctx, idx]);
   const { ref } = useFocusable({ focusKey: `${ctx.prefix}-${pos}`, onEnterPress: onPress, onFocus: onRemote, onBlur, onArrowPress: onArrow });
   const s = st(ctx.u);

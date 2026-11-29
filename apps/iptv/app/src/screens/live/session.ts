@@ -172,6 +172,8 @@ export function placeIn({ section: old, idx }: LivePlace, s: SectionView): numbe
   const key = keyAt(old, idx);
   if (key) return indexOfKey(key, s);
   const name = old.name(idx);
+  // Usually it has not moved. Reading every name takes hundreds of ms on a TV, and a sync replaces the section many times.
+  if (idx < s.count && s.name(idx) === name) return idx;
   let found: number | undefined;
   for (let i = 0; i < s.count; i++) {
     if (s.name(i) !== name) continue;

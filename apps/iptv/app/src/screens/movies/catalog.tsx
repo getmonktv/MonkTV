@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { allowedOf, isBlocked, lockNow, useAccess, useHidden } from '../../data/access';
-import { setFocus } from '../../focus';
+import { doesFocusableExist, setFocus } from '../../focus';
 import { useServices } from '../../services';
 import { PillButton } from '../../ui/press';
 import { color, themed, useUi } from '../../ui/theme';
@@ -78,6 +78,7 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
   const cols = columnsFor(u.width - u.gutter * 2 - (u.stacked ? 0 : railWidth(u) + u.px(40)), cell);
   const tv = isTv(target);
 
+  const catRef = useRef(cat);
   const sortRef = useRef(effSort);
   sortRef.current = effSort;
   // A new verdict table makes a new context, so mounted cells re-read their badge once.
@@ -86,10 +87,13 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
     section, store, u, cell, deviceClass: target.deviceClass, strings, prefix: kind,
     canPlay: (i) => playback.canPlay(hotRow(source, kind, section, i)),
     open: (i) => { if (!isBlocked(data, source, kind, i)) nav.push('detail', { kind, idx: i }); },
-    // The sort control is at the right: the first posters would go straight to the section menu.
-    up: (pos) => {
-      if (pos >= cols) return false;
-      void setFocus(`${kind}-sort-${sortRef.current}`);
+    leave: (dir, pos) => {
+      // By position, Up would reach the section menu (the sort control is at the right) and Left any category, also one
+      // that is mounted but off screen.
+      const key = dir === 'up' && pos < cols ? `${kind}-sort-${sortRef.current}`
+        : dir === 'left' && pos % cols === 0 ? `${kind}-rail-${catRef.current}` : undefined;
+      if (!key || !doesFocusableExist(key)) return false;
+      void setFocus(key);
       return true;
     },
   } : undefined, [data, section, source, store, u, cell, cols, target.deviceClass, strings, kind, playback, nav, verdictRev]);
@@ -97,7 +101,6 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
   // nav:category-painted from the passive effect of the commit that swapped the category: React runs it after the browser
   // painted that commit (§6: measured after the 200 ms rest).
   const pendingPaint = useRef(false);
-  const catRef = useRef(cat);
   const applyCat = useCallback((id: number) => {
     if (catRef.current === id) return;
     catRef.current = id;

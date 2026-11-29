@@ -269,7 +269,8 @@ const MenuItem = memo(function MenuItem(p: { id: ScreenId; label: string; active
   const s = p.styles;
   return (
     <Pressable ref={ref as never} testID={`nav-${p.id}`} dataSet={{ active: p.active ? 1 : 0 }} accessibilityRole="tab" accessibilityLabel={p.label}
-      onPress={p.onPress} style={({ hovered }) => [s.item, p.active ? s.itemActive : hovered ? s.itemHover : null, focused ? s.itemFocused : null]}>
+      // A click moves the remote's focus too: the old one was on the screen that goes away, and the arrows would be dead.
+      onPress={() => { void setFocus(`nav-${p.id}`); p.onPress(); }} style={({ hovered }) => [s.item, p.active ? s.itemActive : hovered ? s.itemHover : null, focused ? s.itemFocused : null]}>
       <Text style={[s.itemText, p.active ? s.itemTextActive : null, focused ? s.itemTextFocused : null]} numberOfLines={1}>{p.label}</Text>
     </Pressable>
   );
