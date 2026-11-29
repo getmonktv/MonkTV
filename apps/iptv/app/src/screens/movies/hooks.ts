@@ -1,4 +1,5 @@
-// Subscriptions to the DataClient's change feeds, shared by the VOD screens.
+// Subscriptions to the change feeds of the DataClient and the PlaybackController, shared by Live, Home and the VOD
+// screens. Live imports this file, so it is in the startup chunk.
 import { useCallback, useSyncExternalStore } from 'react';
 import type { DataClient, PlaybackController, SyncStatus, UserState } from '../../contracts';
 
