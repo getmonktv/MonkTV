@@ -114,6 +114,22 @@ describe('readJsonBounded', () => {
     expect(items.length).toBeLessThan(200);
   });
 
+  it('whitespace around the value, split across chunks: only whitespace is truncated, data after the value is invalid', async () => {
+    const stream = { maxParseBytes: 0, hardMaxBytes: 1e6, loadStream };
+    const read = async (...chunks: string[]) => {
+      const items: unknown[] = [];
+      const res = await readJsonBounded(readerOf(chunks.map(enc)), { ...stream, onItem: (v) => { items.push(v); } }).catch((e: unknown) => e);
+      return { res, items };
+    };
+    expect(await read(' \n', '\r\t', ' ')).toEqual({ res: { mode: 'stream', items: 0, bytes: 5, truncated: true }, items: [] });
+    expect(await read(' \n', '\r\t[1', ',2]', ' \t', '\r\n')).toEqual({ res: { mode: 'stream', items: 2, bytes: 13, truncated: false }, items: [1, 2] });
+    for (const tail of ['x', ' \n x', '\v', ']']) {
+      const { res, items } = await read('[1,2]', ' \r\n\t', tail);
+      expect(res).toMatchObject({ kind: 'invalid', message: 'data after the end of the JSON value' });
+      expect(items).toEqual([1, 2]);
+    }
+  });
+
   it('awaits onItem (backpressure), yields every N items, honours abort', async () => {
     const u8 = enc(JSON.stringify(Array.from({ length: 50 }, (_, i) => i)));
     let yields = 0;

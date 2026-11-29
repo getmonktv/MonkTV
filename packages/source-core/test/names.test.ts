@@ -80,6 +80,11 @@ describe('cleanTitle', () => {
     if (tags) expect([...c.tags].sort()).toEqual([...tags].sort());
     expect(c.lang).toBe(lang);
   });
+  it('mixed [..] and (..) groups: brackets first, then parentheses, then release tags; the first year wins', () => {
+    expect(cleanTitle('A (one) [two] B (2001) [1999] (three) [ ] () [web-dl] 4K')).toEqual({ title: 'a b', tags: ['TWO', 'WEB-DL', 'ONE', 'THREE', '4K'], year: 1999 });
+    expect(cleanTitle('EN: C (2004-2008) (2010) [x (y] z)')).toEqual({ title: 'c z', tags: ['X (Y'], lang: 'EN', year: 2004 });
+    expect(cleanTitle('|IT|HD| D [(1987)] (1990) (uhd)')).toEqual({ title: 'd', tags: ['HD', '(1987)', '4K'], lang: 'IT', year: 1990 });
+  });
   it('has at least 60 table cases together with the live table', () => {
     expect(TITLES.length + LIVE.length + SEPARATORS.length).toBeGreaterThanOrEqual(60);
   });

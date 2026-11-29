@@ -17,6 +17,8 @@ export class JsonStreamError extends Error {
   constructor(message: string) { super(message); this.name = 'JsonStreamError'; (this as { kind: string }).kind = 'invalid'; }
 }
 
+const blank = (u8: Uint8Array): boolean => u8.every((c) => c === 0x20 || c === 0x0a || c === 0x0d || c === 0x09);
+
 export function createJsonItemStream(onItem: (value: unknown) => void): JsonItemStream {
   const parser = new JSONParser({ paths: ['$.*'], keepStack: false });
   let sawData = false;
@@ -26,13 +28,10 @@ export function createJsonItemStream(onItem: (value: unknown) => void): JsonItem
       if (!chunk.length) return;
       if (parser.isEnded) {
         // Only whitespace may follow the top-level value.
-        for (let i = 0; i < chunk.length; i++) {
-          const c = chunk[i];
-          if (c !== 0x20 && c !== 0x0a && c !== 0x0d && c !== 0x09) throw new JsonStreamError('data after the end of the JSON value');
-        }
+        if (!blank(chunk)) throw new JsonStreamError('data after the end of the JSON value');
         return;
       }
-      if (!sawData) for (let i = 0; i < chunk.length; i++) { const c = chunk[i]; if (c !== 0x20 && c !== 0x0a && c !== 0x0d && c !== 0x09) { sawData = true; break; } }
+      if (!sawData) sawData = !blank(chunk);
       try { parser.write(chunk); } catch (e) { throw new JsonStreamError(e instanceof Error ? e.message : String(e)); }
     },
     end() {
