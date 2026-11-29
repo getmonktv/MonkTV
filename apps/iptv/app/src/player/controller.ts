@@ -110,7 +110,8 @@ export function effectiveLimit(setting: unknown, allowance: number | undefined, 
   if (setting === 'unlimited') return Infinity;
   const n = Number(setting);
   if (Number.isInteger(n) && n >= 1) return a !== undefined ? Math.min(n, a) : n;
-  // `active` counts this device's own streams too; they are never credited back, so a count that still holds one errs towards 1.
+  // `latest.active` = the other viewers: our released streams are credited back as far as the last answers allow, so a
+  // count that may still hold one of ours errs towards 1.
   return a !== undefined && latest && latest.max - latest.active >= 2 ? 2 : 1;
 }
 
@@ -203,9 +204,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   let holder: { s: Session; lease?: StreamLease; account: string; counted: boolean } | undefined;
   /** Release times of this device's streams per account (any kind), kept RELEASE_WAIT_MAX_MS: the panel may still count them. */
   const released = new Map<string, number[]>();
-  /** The panel's last answer per account (our released streams credited back, for Auto), and the other viewers in it. */
+  /** The panel's last complete answer per account. `active` = the other viewers: our released streams are credited back. */
   const usage = new Map<string, { active: number; max: number; at: number }>();
-  const others = new Map<string, number>();
   /** Effective limit per account identity and source (duplicate playlists: the strictest wins). */
   const accountLimits = new Map<string, Map<SourceId, number>>();
   /** Live reconnect times per channel key (budget window). */
@@ -373,9 +373,9 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     return typeof stored === 'number' && stored >= 1 && Number.isFinite(stored) ? Math.floor(stored) : undefined;
   }
   /** Local estimate of the slots left for a new stream: min(device limit, allowance − the other viewers of the last
-   *  answer) − our streams released within `lag` (no stream is held when it is read: close before open). */
+   *  answer, however old) − our streams released within `lag` (no stream is held when it is read: close before open). */
   function roomOf(account: string, allowance: number | undefined, limit: number, lag: number): number {
-    const budget = Math.min(limit, allowance === undefined ? Infinity : allowance - (others.get(account) ?? 0));
+    const budget = Math.min(limit, allowance === undefined ? Infinity : allowance - (usage.get(account)?.active ?? 0));
     return budget - releasedWithin(account, lag).length;
   }
   function cancelWaits(): void { for (const c of Array.from(cancels)) c(); }
@@ -397,11 +397,11 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     return sess === s;
   }
   /**
-   * The account check: active_cons / max_connections from the panel, <= 2.5 s, undefined when unanswered. A complete
-   * answer updates the other viewers of the account. `active` may still include our streams released in the last
-   * RELEASE_WAIT_MAX_MS, so with r of them: active − held − r <= others <= active − held; with none it is exact, else the
-   * previous estimate is kept inside those bounds (a viewer who left lowers it, one who joined raises it). Auto reads the
-   * answer with our released streams credited back (others + the stream held), so a zap run does not flip it to 1.
+   * The account check: active_cons / max_connections from the panel, <= 2.5 s, undefined when unanswered. It is only
+   * asked with no stream held (close before open), so a complete answer counts the other viewers plus those of our r
+   * streams released in the last RELEASE_WAIT_MAX_MS it may still include: active − r <= others <= active. With r = 0 it
+   * is exact, else the previous estimate is kept inside those bounds (a viewer who left lowers it, one who joined raises
+   * it). Auto reads the same estimate, so a zap run does not flip it to 1.
    */
   async function askPanel(source: SourceId, account: string): Promise<AdmitAnswer | undefined> {
     const admit = deps.data.admit;
@@ -409,14 +409,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     try { p = admit ? admit(source) : undefined; } catch (_e) { p = undefined; }
     const a = await bounded<AdmitAnswer | undefined>(p, ADMIT_CAP_MS, undefined);
     if (isComplete(a)) {
-      const held = holder && holder.account === account ? 1 : 0;
       const r = releasedWithin(account, RELEASE_WAIT_MAX_MS).length;
-      const hi = Math.max(0, a.active - held);
-      const lo = Math.max(0, hi - r);
-      const prev = others.get(account);
-      const o = r === 0 ? hi : prev === undefined ? lo : Math.min(hi, Math.max(lo, prev));
-      others.set(account, o);
-      usage.set(account, { active: Math.min(a.active, o + held), max: a.max, at: Date.now() });
+      usage.set(account, { active: Math.min(a.active, Math.max(a.active - r, usage.get(account)?.active ?? 0)), max: a.max, at: Date.now() });
     }
     return a;
   }
@@ -448,9 +442,9 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
           if (sess !== s) return 'stale';
           if (isComplete(a)) {
             const limit = refreshLimit();
-            const counted = Math.min(releasedWithin(account, RELEASE_WAIT_MAX_MS).length, Math.max(0, a.active - (others.get(account) ?? 0)));
-            if (a.active + 1 <= a.max && counted + 1 <= limit) return 'go';
-            if (counted < 1) return a;
+            const ours = a.active - usage.get(account)!.active;
+            if (a.active + 1 <= a.max && ours + 1 <= limit) return 'go';
+            if (ours < 1) return a;
             waiting(s, true);
             if (!(await sleep(ROOM_POLL_MS, s))) return 'stale';
             continue;
