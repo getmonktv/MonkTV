@@ -50,7 +50,7 @@ export function Screen({ nav }: ScreenProps): ReactElement {
       void startPlay(async (r) => {
         const row = await data.row(source, 'live', idx);
         if (!r.current()) return;
-        await r.play({ ref: row.ref, row });
+        await r.play({ ref: row.ref, row, idx });
         if (!r.current()) return;
         r.finish();
         nav.push('player');

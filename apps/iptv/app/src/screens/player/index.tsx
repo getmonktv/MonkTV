@@ -134,7 +134,7 @@ export function Screen({ params, nav }: ScreenProps) {
     if (pick.current !== mine) return;
     notePlayed(source, i);
     setOverlay('none');
-    await play({ ref: row.ref, row });
+    await play({ ref: row.ref, row, idx: i });
   }, [data, source, play]);
 
   const now = nn && nn.idx === idx && nn.now && nn.now.stop > nowSec ? nn.now : undefined;

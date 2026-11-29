@@ -164,7 +164,7 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
     // History is recorded by the PlaybackController for every live play.
     notePlayed(source, i, fromList ? zapList : undefined);
     if (opts.okPreviews && !(playingThis && st.layout === 'preview')) {
-      if (!playingThis) await r.play({ ref: row.ref, row });
+      if (!playingThis) await r.play({ ref: row.ref, row, idx: i });
       await r.turn();
       if (!r.current()) return;
       const box = await measurePreview();
@@ -172,7 +172,7 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
       if (r.current()) playback.layout('preview', box ?? previewRect.current);
       return;
     }
-    if (!playingThis) await r.play({ ref: row.ref, row });
+    if (!playingThis) await r.play({ ref: row.ref, row, idx: i });
     await r.turn();
     if (!r.current()) return;
     r.finish();

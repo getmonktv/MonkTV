@@ -121,7 +121,7 @@ function Guide({ nav, source, s, t }: ScreenProps & { source: SourceId; s: Secti
       if (!r.current()) return;
       notePlayed(source, i, (listRef.current as number[]).filter((x) => !(s.flags[x]! & RowFlag.separator)));
       void data.user.pushHistory(`${source}|live|${String(row.ref.rid)}` as ItemKey).catch(() => {});
-      await r.play({ ref: row.ref, row });
+      await r.play({ ref: row.ref, row, idx: i });
       if (!r.current()) return;
       r.finish();
       nav.push('player', { idx: i });

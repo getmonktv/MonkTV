@@ -39,7 +39,7 @@ export interface SectionView { kind: MediaKind; count: number; categories: reado
   flags: Uint8Array; ext: Uint8Array; num?: Uint32Array; members(cat: number): Uint32Array; reps(cat: number): Uint32Array;
   order(sort: SortKey, cat?: number): Uint32Array; rev: number }
 export interface PlaybackController {             // owns the single player layer (§5.12), the lease and the zap debounce
-  play(req: Omit<PlayRequest, 'row'> & { row?: RowView }): Promise<void>; zap(delta: 1 | -1): void; stop(): Promise<void>;
+  play(req: PlayRequest & { idx?: number /* the row's index in its section: where CH± starts */ }): Promise<void>; zap(delta: 1 | -1): void; stop(): Promise<void>;
   layout(mode: 'hidden' | 'preview' | 'mini' | 'full', rect?: Rect): void; state(): PlaybackState; on(cb: (s: PlaybackState) => void): () => void;
   canPlay(row: RowView): 'yes' | 'no' | 'unknown' }      // from the player's canPlay with the build's caps table
 export interface ScreenProps { params?: Record<string, string | number>; nav: Nav }

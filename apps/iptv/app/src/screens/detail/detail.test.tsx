@@ -54,6 +54,7 @@ describe('versions', () => {
     fireEvent.click(getByTestId('movie-play'));
     await settle();
     expect(h.playback.callsOf('play')[0]!.args[0].ref.rid).toBe(50_000 + group[1]!);
+    expect(h.playback.callsOf('play')[0]!.args[0]).not.toHaveProperty('idx');
     expect(h.pushes).toEqual([{ screen: 'player' }]);
   });
 });
@@ -189,6 +190,7 @@ describe('series detail', () => {
     const req = h.playback.callsOf('play')[0]!.args[0];
     expect(req.ref).toEqual(ref);
     expect(req.episode).toEqual({ rid: d.episodes[1]!.rid, ext: Ext.mp4 });
+    expect(req).not.toHaveProperty('idx');
     expect(h.data.user.history()[0]).toBe(itemKeyOf(ref));
   });
 });

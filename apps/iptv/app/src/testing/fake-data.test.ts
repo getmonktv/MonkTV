@@ -118,7 +118,8 @@ describe('FakePlaybackController', () => {
     const p = new FakePlaybackController();
     const seen: string[] = [];
     p.on((s) => seen.push(s.status));
-    await p.play({ ref: { source: FAKE_SOURCE_ID, kind: 'live', rid: 1000 } });
+    const row = await make().row(FAKE_SOURCE_ID, 'live', 0);
+    await p.play({ ref: row.ref, row });
     p.zap(1);
     p.layout('full');
     await p.stop();

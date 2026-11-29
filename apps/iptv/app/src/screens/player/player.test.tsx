@@ -125,6 +125,7 @@ describe('Player screen', () => {
     const last = h.playback.callsOf('play').pop()!.args[0];
     expect(last.catchup).toBeDefined();
     expect(last.catchup!.durationSec).toBeGreaterThan(0);
+    expect(last).not.toHaveProperty('idx');             // its index may come from the session cache
   });
 
   it('while the next stream waits for the provider to drop the previous one, the HUD says so instead of Loading (N2)', async () => {
