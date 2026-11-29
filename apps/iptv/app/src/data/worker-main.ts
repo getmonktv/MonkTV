@@ -6,8 +6,8 @@
 import {
   addSource as coreAddSource, createAccountMeter, createHttpRouter, createRedactingLogger, hostKeyOf, ingestLimitsFor, isInactiveStatus,
   accountIdentity, loadActiveCfg, noteLiveSync, reprobeSourceRecord, resolveSourceRecord, wipeSourceSecrets,
-  type AbortSignalLike, type AccountInfo, type AccountMeter, type AppPluginsWorker, type EpgProgram, type FetchLike, type ItemRef, type Logger,
-  type MediaKind, type RouterPolicy, type SourceDeps, type SourceDescriptor, type SourceId, type SourceRecord, type SyncSession, type UrlTemplate,
+  type AbortSignalLike, type AccountInfo, type AccountMeter, type AddSourceResult, type AppPluginsWorker, type EpgProgram, type FetchLike,
+  type ItemRef, type Logger, type MediaKind, type RouterPolicy, type SourceDeps, type SourceDescriptor, type SourceId, type SourceRecord, type SyncSession, type UrlTemplate,
 } from '@tuo/source-core';
 import {
   createCatalogStore, migrateUser, openBackendWithFallback, type Backend, type CatalogStoreExt, type EpgWindow, type UserRecord,
@@ -15,7 +15,7 @@ import {
 import type { GunzipLike, IngestXmltvOptions, IngestXmltvResult } from '@tuo/epg-xmltv';
 import type { SyncStatus } from '../contracts';
 import type { HostImpl, PlayCfg, PortLike, UserOp } from './rpc';
-import { plain, serveRpc } from './rpc';
+import { serveRpc } from './rpc';
 import { ShortEpgThrottle, SyncScheduler, type StepResult } from './scheduler';
 
 /** What epg-addon.js exposes (global `TuoEpgAddon`): epg-xmltv + its ./gunzip, loaded on the first EPG ingest. */
@@ -515,8 +515,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       return initDone;
     },
     async addSource(input) {
-      // Descriptors carry functions: the result crosses postMessage as plain data (the client re-attaches its own).
-      const res = plain(await coreAddSource(input, sdeps()));
+      const res = await coreAddSource(input, sdeps());
       if ('record' in res && res.record) {
         records = records.filter((r) => r.id !== res.record.id).concat([res.record]);
         active = res.record.id;
@@ -525,7 +524,10 @@ export function createDataHost(deps: HostDeps): DataHost {
         if (res.status !== 'account-inactive') void scheduler.enqueue(res.record.id, 'full');
         else setStatus(res.record.id, { phase: 'error', error: { code: 'ACCOUNT_INACTIVE', params: { status: res.account.status, expiresAt: res.account.expiresAt } } });
       }
-      return res;
+      // Descriptors have functions, which postMessage cannot clone: send only the id, and the client puts its own
+      // descriptor back.
+      return 'detection' in res
+        ? { ...res, detection: { ...res.detection, descriptor: { id: res.detection.descriptor.id } } } as unknown as AddSourceResult : res;
     },
     async removeSource(id) {
       const r = rec(id);

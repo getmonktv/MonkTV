@@ -204,16 +204,3 @@ export function localPortPair(): [PortLike, PortLike] {
   const b: PortLike = { onmessage: null, postMessage: (m) => { void Promise.resolve().then(() => a.onmessage?.({ data: m })); } };
   return [a, b];
 }
-
-/** Deep copy without functions (descriptors carry `detect`/`validate`): what structured clone accepts. */
-export function plain<T>(v: T): T {
-  if (typeof v === 'function') return undefined as unknown as T;
-  if (!v || typeof v !== 'object' || v instanceof ArrayBuffer || ArrayBuffer.isView(v)) return v;
-  if (Array.isArray(v)) return v.map((x: unknown) => plain(x)) as unknown as T;
-  const out: Record<string, unknown> = {};
-  for (const k of Object.keys(v as object)) {
-    const x = (v as Record<string, unknown>)[k];
-    if (typeof x !== 'function') out[k] = plain(x);
-  }
-  return out as T;
-}

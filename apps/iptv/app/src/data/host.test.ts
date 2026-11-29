@@ -34,6 +34,8 @@ afterAll(async () => { await m.close(); });
 
 const TARGET: BuildTarget = { id: 'web', liveFormats: ['m3u8', 'ts'], canSetForbiddenHeaders: false, corsApplies: true, deviceClass: 'desktop' };
 const USER = 'u1', PASS = 'p@ss/1';
+/** The UI build's own descriptors (with their functions, which never cross the port). */
+const UI_DESCRIPTORS = [m3uSource, xtreamSource, stalkerDescriptor] as unknown as readonly SourceDescriptor[];
 
 function harness(o: { fault: () => string | undefined; failLive?: () => boolean; backend?: MemoryBackend; fetch?: FetchLike; beforeLoad?: (id: string) => Promise<void>;
   /** A local port pair (values by reference) instead of a MessageChannel. */ local?: boolean;
@@ -77,7 +79,7 @@ function harness(o: { fault: () => string | undefined; failLive?: () => boolean;
   host.serve(side);
   const rpc = createRpcClient(ui);
   const boot = Promise.resolve(o.before && o.before(rpc)).then(() => ({ rpc, thread: 'ui' as const }));
-  const data = Object.assign(createDataClient({ boot, prefs: memPrefs() }), { rpc: () => Promise.resolve(rpc) });
+  const data = Object.assign(createDataClient({ boot, prefs: memPrefs(), descriptors: UI_DESCRIPTORS }), { rpc: () => Promise.resolve(rpc) });
   return { data, backend, host, urls, advance(ms: number) { clock += ms; } };
 }
 
@@ -412,6 +414,39 @@ describe('data host + in-thread DataClient against the mock', () => {
     expect(res.status).toBe('unavailable');
     expect(h.urls).toEqual([]);
   });
+
+  it.each([false, true])('addSource answers every field, with the UI descriptor object itself (local port: %s)', async (local) => {
+    let fault: string | undefined;
+    const h = harness({ fault: () => fault, local });
+    await h.data.ready;
+    const text = getPhp();
+    expect(await h.data.addSource({ text: 'nothing' })).toEqual({ status: 'no-match' });
+
+    const mac = '00:1A:79:AA:BB:CC';
+    const stalker = await h.data.addSource({ text: `${m.url}/get.php?username=${mac}&password=live.php?mac=${mac}&stream=1&extension=ts&type=m3u_plus` });
+    if (stalker.status !== 'unavailable') throw new Error(stalker.status);
+    expect(stalker.detection.available).toBe(false);
+    expect(stalker.detection.descriptor).toBe(stalkerDescriptor);
+    expect(typeof stalker.detection.descriptor.detect).toBe('function');
+
+    fault = 'auth=0';
+    const rejected = await h.data.addSource({ text });
+    if (rejected.status !== 'auth-rejected') throw new Error(rejected.status);
+    expect(rejected.keepAsM3u).toEqual({ text });
+    expect(rejected.detection.detection.cfg).toMatchObject({ user: USER, pass: PASS });
+    expect(rejected.detection.descriptor).toBe(xtreamSource);
+
+    fault = undefined;
+    const first = settled(h.data);
+    const added = await h.data.addSource({ text });
+    if (added.status !== 'added') throw new Error(added.status);
+    expect(Object.keys(added).sort()).toEqual(['account', 'detection', 'record', 'status', 'upgraded']);
+    expect(added.account!.status).toBe('active');
+    expect(added.record).toMatchObject({ id: h.data.activeSource(), plugin: 'xtream', mode: 'primary', fallback: { plugin: 'm3u' } });
+    expect(Object.keys(added.detection).sort()).toEqual(Object.keys(rejected.detection).sort());
+    expect(added.detection.descriptor).toBe(xtreamSource);
+    await first;
+  }, 60_000);
 
   it('sync.status() keeps its identity between changes (useSyncExternalStore snapshot)', async () => {
     const h = harness({ fault: () => undefined });
