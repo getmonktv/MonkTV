@@ -60,28 +60,23 @@ export function categoriesOf(list: unknown): { cats: Category[]; index: CatIndex
   return { cats, index };
 }
 
-/** Category indices of a row: `category_id` plus every `category_ids` entry, unknown ids dropped. */
-export function catsOf(o: J, index: CatIndex): number[] {
-  const out: number[] = [];
-  const add = (v: unknown): void => {
-    const s = str(v);
-    const i = s === undefined ? undefined : index.get(s);
-    if (i !== undefined && out.indexOf(i) < 0) out.push(i);
-  };
+/** Category ids a row names: `category_id`, then every `category_ids` entry (absent values dropped, duplicates kept). */
+export function catIdsOf(o: J): string[] {
+  const out: string[] = [];
+  const add = (v: unknown): void => { const s = str(v); if (s) out.push(s); };
   add(o.category_id);
   if (Array.isArray(o.category_ids)) for (const v of o.category_ids) add(v);
   return out;
 }
 
-/** True when the row names any category (`category_id` or a non-empty `category_ids`). */
-export function hasCategory(o: J): boolean {
-  return str(o.category_id) !== undefined || (Array.isArray(o.category_ids) && o.category_ids.some((v) => str(v) !== undefined));
-}
-
-/** True when the row belongs to category `rid` (used by the loop guard: a panel that ignores category_id). */
-export function inCategory(o: J, rid: string): boolean {
-  if (str(o.category_id) === rid) return true;
-  return Array.isArray(o.category_ids) && o.category_ids.some((v) => str(v) === rid);
+/** Category indices of a row, unknown ids dropped. */
+export function catsOf(o: J, index: CatIndex): number[] {
+  const out: number[] = [];
+  for (const id of catIdsOf(o)) {
+    const i = index.get(id);
+    if (i !== undefined && out.indexOf(i) < 0) out.push(i);
+  }
+  return out;
 }
 
 const adult = (o: J): number => (num(o.is_adult) === 1 ? RowFlag.adult : 0);

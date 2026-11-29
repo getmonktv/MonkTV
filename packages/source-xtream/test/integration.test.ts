@@ -151,6 +151,21 @@ describe('sync', () => {
     expect(Date.now() - t1).toBeLessThan(500);
   });
 
+  it('abort after the first of several batches, sync or async sink: rejects, sends no more rows and no done checkpoint', async () => {
+    for (const wait of [false, true]) {
+      for (const signal of ['sync', 'context'] as const) {
+        const ac = new AbortController();
+        const { sinks, rec } = recordingSinks();
+        const rows = sinks.live!.rows;
+        sinks.live!.rows = (b) => { void rows(b); ac.abort(); return wait ? new Promise((r) => { setTimeout(r, 5); }) : undefined; };
+        const p = xtreamSource.open(cfgFor(), makeCtx(signal === 'context' ? { signal: ac.signal } : {}))
+          .sync(['live', 'movie'], sinks, { signal: signal === 'sync' ? ac.signal : NEVER, paused: () => false, limits: limits({ batchRows: 100 }) });
+        await expect(p).rejects.toMatchObject({ name: 'HttpError', kind: 'aborted' });
+        expect([rec.batches, rec.checkpoints, rec.cats.movie]).toEqual([[100], [], undefined]);
+      }
+    }
+  });
+
   it('logs are redacted', async () => {
     const { ctx } = await sync(cfgFor('bulk=512'), { kinds: ['series'] });
     const text = JSON.stringify(ctx.logged);
@@ -199,6 +214,38 @@ describe('per-category fallback against an in-memory panel', () => {
       expect(report).toMatchObject({ rows: 3, partial: false });
       expect(rows).toEqual([{ rid: 10, cats: [0, 1] }, { rid: 11, cats: [0] }, { rid: 12, cats: [1] }]);
     }
+  });
+
+  it('categories of odd rows: a row without any usable id takes the requested category; unknown ids, duplicates and their order', async () => {
+    const items: Item[] = [
+      { category_id: null }, { category_id: '0', category_ids: ['null', '', 0, null, {}] }, { category_id: ' 2 ', category_ids: [2, '1', '1', 'x'] },
+      { category_id: 'x' }, { category_ids: ['x'] }, { category_ids: '2' }, { category_id: ['2'], category_ids: [1] },
+    ].map((x, i) => ({ stream_id: i + 1, name: `F${i}`, ...x }));
+    const { report, rows, actions } = await run(panel({ cats: ['1', '2'], bulk: { status: 500 }, byCat: (c) => ({ items: c === '2' ? items : [null, 'text', 7] as never[] }) }));
+    expect(rows.map((r) => r.cats)).toEqual([[1], [1], [1, 0], [], [], [1], [0]]);
+    expect([report.rows, report.partial, actions.length]).toEqual([7, false, 4]);
+  });
+
+  it('the loop guard counts only rows that name categories, all of them foreign: more than half of more than 5 rows', async () => {
+    const stops = async (...cats: Item[]) => {
+      const items = cats.map((x, i) => ({ stream_id: i + 1, name: `F${i}`, ...x }));
+      return (await run(panel({ cats: ['1', '2'], bulk: { status: 500 }, byCat: () => ({ items }) }))).actions.length === 3;
+    };
+    const foreign = { category_id: '9' }, both = { category_id: '9', category_ids: ['9', 1] }, none = { category_id: '0' };
+    expect(await stops(foreign, foreign, foreign, foreign, none, none)).toBe(true);
+    expect(await stops(foreign, foreign, foreign, none, none, none)).toBe(false);
+    expect(await stops(foreign, foreign, foreign, both, both, both)).toBe(false);
+    expect(await stops(foreign, foreign, foreign, foreign, foreign)).toBe(false);
+  });
+
+  it('a success between failed categories resets the failure count', async () => {
+    const film = (id: number): Item => ({ stream_id: id, name: `F${id}` });
+    const { report, rows, actions } = await run(panel({
+      cats: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], bulk: { status: 500 },
+      byCat: (c) => ({ items: [film(Number(c)), film(Number(c) + 100)], ...(c === '3' ? {} : { truncate: 0.8 }) }),
+    }));
+    expect(actions.slice(2)).toEqual(['1', '2', '3', '4', '5', '6'].map((c) => `get_vod_streams:${c}`));
+    expect([report.partial, rows.length]).toEqual([true, 7]);
   });
 
   it('a truncated bulk from an honest panel completes every category (no false loop guard)', async () => {
