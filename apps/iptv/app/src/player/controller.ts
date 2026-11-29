@@ -167,7 +167,7 @@ interface Session {
   limitRetried: boolean;
   /** Started by Play anyway: no automatic limit retry. */
   forced?: boolean;
-  /** One-shot flag for the next start(): skip the checks (Play anyway), or the panel just answered "room". */
+  /** One-shot flag for the next start(): skip the checks (Play anyway only). */
   skipChecks?: boolean;
   key: string;
   /** Account identity, effective limit and whether the panel can be asked (set by start()). */
@@ -626,8 +626,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       for (;;) {
         const a = await askPanel(s.ref.source, s.account ?? s.ref.source);
         if (s.token !== token || sess !== s) return;
-        // The panel just showed a free slot: the reconnect needs no second check.
-        if (!isFull(a)) { if (a && typeof a.active === 'number') s.skipChecks = true; break; }
+        // Not full: the reconnect still goes through the open gate (the panel may count our lost stream).
+        if (!isFull(a)) break;
         if (now() + EVICTION_POLL_MS > end) { giveUp(s, accountFullError(a)); return; }
         if (!(await sleep(EVICTION_POLL_MS, s))) return;
       }

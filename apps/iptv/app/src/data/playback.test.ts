@@ -1316,4 +1316,42 @@ describe('PlaybackController: connection round 4', () => {
       expect(guard.inUse).toBe(0);
     });
   });
+
+  describe('a reconnect after an eviction goes through the open gate (C2)', () => {
+    it('limit 1, max 3, lag 8 s: it waits until the panel dropped our stream; this device stays at 1', async () => {
+      const { c, player, panel } = setup({ maxConnections: 3, settings: { connectionLimit: '1' } });
+      panel.lag = 8_000;
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(15_000);
+      player.emit('error', drop());
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(panel.mineAtOpen).toEqual([1, 1]);
+      expect(panel.atOpen.every((n) => n + 1 <= panel.max)).toBe(true);
+      expect(c.state()).toMatchObject({ status: 'playing', error: null });
+    });
+
+    it('an answer without max_connections cannot skip the checks: the local 10 s rule decides', async () => {
+      const { c, player } = setup({ maxConnections: 1, admit: async () => ({ active: 1 }) });
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(15_000);
+      const t0 = Date.now();
+      const opens: number[] = [];
+      player.beforeOpen = () => { opens.push(Date.now() - t0); };
+      player.emit('error', drop());
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(opens).toEqual([10_000]);
+      expect(c.state().status).toBe('playing');
+    });
+
+    it('with local room the eviction check is the only question', async () => {
+      const { c, player, panel } = setup({ maxConnections: 3 });  // Auto = 2
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(15_000);
+      const asks0 = panel.asks.length;
+      player.emit('error', drop());
+      await vi.advanceTimersByTimeAsync(2_001);
+      expect(player.loads.length).toBe(2);
+      expect(panel.asks.length).toBe(asks0 + 1);
+    });
+  });
 });
