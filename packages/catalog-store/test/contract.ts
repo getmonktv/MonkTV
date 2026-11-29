@@ -250,9 +250,20 @@ export const CASES: Record<string, (make: MakeBackend, name: string) => Promise<
     assert(s, 'section');
     eq([s.count, s.name(1), s.icon(1)], [5, 'IT: Rai 1 HEVC', 'http://cdn.example.invalid/logos/a/rai1b.png'], 'hot');
     eq(s.year, undefined, 'no warm columns');
-    let threw = false;
-    try { s.rid(0); } catch { threw = true; }
-    assert(threw, 'rid is cold');
+    let code = '';
+    try { s.rid(0); } catch (e) { code = (e as { code: string }).code; }
+    eq(code, 'NOT_LOADED', 'rid is cold');
+    const get = b.getChunks.bind(b);
+    let reads = 0;
+    b.getChunks = (keys) => { reads++; return get(keys); };
+    eq([await s.locator(0), await s.extras(0), reads], [undefined, undefined, 0], 'lazy columns are never loaded');
+    const s2 = createCatalogStore(b, opts);
+    await s2.open();
+    reads = 0;
+    const live = s2.snapshot('src_a')!.live!;
+    eq(await live.locator(1), { k: 'tpl', tpl: 1, id: 102, ext: 1 }, 'a store section loads its locators lazily');
+    await live.extras(1);
+    eq(reads, 1, 'one lazy read');
   },
   async 'row() works while the first commit after a reopen is written'(make, n) {
     // That commit deletes chunks no reader has loaded yet (locators, extras): readers keep gen N until the swap.
