@@ -94,6 +94,17 @@ describe('readJsonBounded', () => {
     expect(ended.res).toEqual({ mode: 'stream', items: 5, bytes: 11, truncated: true });
   });
 
+  it('a body that fails JSON.parse is streamed in the pieces it arrived in: same abort checks, same error messages', async () => {
+    const ac = new AbortController();
+    const reader = readerOf([enc('[1,'), enc('2,'), enc('{"a":')]);
+    const seen: unknown[] = [];
+    await expect(readJsonBounded(reader, { maxParseBytes: 1e6, hardMaxBytes: 1e6, loadStream, signal: ac.signal,
+      onItem: (v) => { seen.push(v); ac.abort(); } })).rejects.toMatchObject({ kind: 'aborted' });
+    expect(seen).toEqual([1]);
+    expect(reader.cancelled).toBe(true);
+    await expect(run(enc('[1,2]x'), {}, 5)).rejects.toMatchObject({ kind: 'invalid', message: 'data after the end of the JSON value' });
+  });
+
   it('invalid JSON rejects with kind invalid; without loadStream the stream path rejects', async () => {
     await expect(run(enc('<html>error</html>'), {})).rejects.toMatchObject({ kind: 'invalid' });
     await expect(run(enc('[1,2]x'), {})).rejects.toBeInstanceOf(JsonBoundedError);

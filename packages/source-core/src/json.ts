@@ -115,11 +115,10 @@ async function readItems(body: ByteReaderLike, o: ReadJsonBoundedOptions): Promi
     if (bytes > o.maxParseBytes) streaming = true;
   }
   if (!streaming) {
-    // Only the joined copy of the body is kept while it is parsed.
-    chunks.splice(0, chunks.length, concatBytes(chunks, bytes));
+    const buf = concatBytes(chunks, bytes);
     let value: unknown;
     let ok = true;
-    try { value = JSON.parse(decodeUtf8(chunks[0] as Uint8Array)); } catch (_e) { ok = false; }
+    try { value = JSON.parse(decodeUtf8(buf)); } catch (_e) { ok = false; }
     if (ok) {
       chunks.length = 0;
       await deliver(Array.isArray(value) ? value : value && typeof value === 'object' ? Object.values(value) : [], true);
