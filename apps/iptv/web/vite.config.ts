@@ -7,17 +7,8 @@ import { existsSync } from 'node:fs';
 import { defineConfig, transformWithEsbuild, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import legacy from '@vitejs/plugin-legacy';
-import { WEB_DIR, outDirOf, resolveFromApp, targetFile, targetOf } from './vite.shared';
-
-const noCrossoriginOnLegacyTags = (): Plugin => ({
-  name: 'tv-no-crossorigin-legacy-tags',
-  apply: 'build',
-  transformIndexHtml: {
-    order: 'post',
-    handler: (html) =>
-      html.replace(/<script\b[^>]*\bid="vite-legacy-(?:polyfill|entry)"[^>]*>/g, (tag) => tag.replace(/\s+crossorigin(?:="[^"]*")?/, '')),
-  },
-});
+import { noCrossoriginOnLegacyTags } from '../../../scripts/lib/no-crossorigin';
+import { WEB_DIR, outDirOf, targetFile, targetOf } from './vite.shared';
 
 // plugin-legacy's babel pass targets chrome 68, which parses object spread and optional catch binding, so those reach
 // the legacy chunks from dependencies (idb's object spread, the commonjs interop helper's `catch {}`). es-check es2017 is
@@ -51,7 +42,6 @@ export default defineConfig(({ mode }) => {
       ],
     },
     plugins: [
-      resolveFromApp(),
       react(),
       ...(tv ? [legacy({ targets: ['chrome 68'], renderModernChunks: false }), noCrossoriginOnLegacyTags(), lowerLegacyChunksToEs2017()] : []),
     ],

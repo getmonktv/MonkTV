@@ -12,7 +12,7 @@ export interface SelectContext {
 export function nativeHlsFirst(caps: Capabilities): boolean {
   const w = caps.runtime.web;
   if (w.nativeHls === '') return false;
-  return w.managedMediaSource || (!w.mse && !w.managedMediaSource);
+  return w.managedMediaSource || !w.mse;
 }
 
 /** Drops native HLS when the app needs audio switching and the element exposes no audioTracks. */

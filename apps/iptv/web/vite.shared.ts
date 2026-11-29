@@ -1,10 +1,9 @@
 // Shared pieces of the three Vite builds (app, data worker, EPG addon). DESIGN §2.7 "Worker build recipe", §5.9.
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-import type { Plugin } from 'vite';
+import { defineConfig } from 'vite';
 
 export const WEB_DIR = fileURLToPath(new URL('.', import.meta.url));
-export const APP_DIR = resolve(WEB_DIR, '../app');
 export const TARGETS = ['web', 'tizen', 'webos'] as const;
 export type TargetId = (typeof TARGETS)[number];
 
@@ -16,19 +15,26 @@ export const targetFile = (t: TargetId, file: string): string => resolve(WEB_DIR
 export const outDirOf = (t: TargetId): string => resolve(WEB_DIR, 'dist', t);
 
 /**
- * The plugin registries in targets/<t>/ import the @tuo/* packages the shared app depends on (source plugins, meta,
- * catalog-store). They are dependencies of @tuo-app/iptv, not of this package, so bare @tuo/* imports from files of
- * this package are resolved as if imported from the app (documented Vite plugin API: `this.resolve` with another
- * importer). Same packages, same versions, one copy in the bundle.
+ * A classic-iife library build (data worker, EPG addon): one file per build in the UI build's outDir. The UI build runs
+ * first and empties that folder, so emptyOutDir stays false here. Vite sets inlineDynamicImports for iife output itself.
  */
-export function resolveFromApp(): Plugin {
-  const anchor = resolve(APP_DIR, 'src/main.tsx');
-  return {
-    name: 'tuo-resolve-from-app',
-    enforce: 'pre',
-    async resolveId(source, importer, options) {
-      if (!importer || !source.startsWith('@tuo/') || !importer.startsWith(WEB_DIR) || importer.indexOf('/node_modules/') >= 0) return null;
-      return this.resolve(source, anchor, Object.assign({}, options, { skipSelf: true }));
-    },
-  };
-}
+export const iifeBuild = (entry: string, name: string, file: string) =>
+  defineConfig(({ mode }) => {
+    const t = targetOf(mode);
+    return {
+      root: WEB_DIR,
+      publicDir: false,
+      // Only the data worker imports '#app-plugins/worker'; the EPG addon never matches this exact alias.
+      resolve: { alias: [{ find: /^#app-plugins\/worker$/, replacement: targetFile(t, 'plugins.worker.ts') }] },
+      define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+      build: {
+        outDir: outDirOf(t),
+        emptyOutDir: false,
+        sourcemap: true,
+        // chrome68 + es2017: es-check es2017 is the gate for both worker files (DESIGN §7.3).
+        target: ['es2017', 'chrome68'],
+        minify: 'esbuild',
+        lib: { entry: resolve(WEB_DIR, entry), formats: ['iife'], name, fileName: () => file },
+      },
+    };
+  });

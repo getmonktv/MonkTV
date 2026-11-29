@@ -63,12 +63,12 @@ export function parseCodec(raw: string): CodecInfo | undefined {
   if (/^(vp09|vp9)/.test(l)) return v('vp9');
   if (/^vp8/.test(l)) return v('vp8');
   if (/^av01/.test(l)) return v('av1');
-  if (/^mp4v\.(6[0-5]|61)/.test(l)) return v('mpeg2');
+  if (/^mp4v\.6[0-5]/.test(l)) return v('mpeg2');
   if (/^mp4a\.(40|67)/.test(l)) return a('aac');
   if (/^mp4a\.(69|6b)$|^mp3$/.test(l)) return a('mp3');
   if (l === 'opus') return a('opus');
   if (l === 'vorbis') return a('vorbis');
-  if (l === 'flac' || l === 'fLaC'.toLowerCase()) return a('flac');
+  if (l === 'flac') return a('flac');
   if (l === 'ac-3' || l === 'ac3' || l === 'mp4a.a5') return a('ac3');
   if (l === 'ec-3' || l === 'eac3' || l === 'mp4a.a6') return a('eac3');
   if (/^(dtsc|dtse|dtsh|dtsl|dtsx)$/.test(l)) return a('dts');
@@ -165,7 +165,6 @@ export function evaluateFormat(
   const degraded: PlaybackReason[] = [];
   const unknowns: CanPlayUnknown[] = [];
   let verdict: CanPlayVerdict = 'yes';
-  let confirmed = true;
   const block = (r: PlaybackReason) => { reasons.push({ engine, ...r }); verdict = 'no'; };
   const soften = (r: PlaybackReason | null, u?: CanPlayUnknown) => {
     if (r) reasons.push({ engine, ...r });
@@ -243,7 +242,6 @@ export function evaluateFormat(
   // Codecs
   const list = splitCodecs(ctx.codecs ?? source.codecs);
   if (list.length === 0) {
-    confirmed = false;
     soften(reason('UNKNOWN', `Codecs not declared; ${rt} can only be confirmed with source.codecs or inspect: 'manifest'`, { confidence: 'likely', params: { missing: 'codecs', runtime: rt } }), 'codecs');
   } else {
     const infos = list.map(parseCodec);
@@ -252,7 +250,6 @@ export function evaluateFormat(
     for (let i = 0; i < list.length; i++) {
       const info = infos[i];
       if (!info) {
-        confirmed = false;
         soften(reason('UNKNOWN', `Codec '${list[i]}' is not recognised`, { confidence: 'likely', params: { codec: list[i]! } }), 'codecs');
         continue;
       }
@@ -270,13 +267,11 @@ export function evaluateFormat(
         const ok = engine === 'html-video' ? answer.raw === 'probably' || answer.raw === 'maybe' : answer.supported;
         if (!ok) { unsupported('probe'); continue; }
         if (engine === 'html-video' && !(answer.raw === 'probably' && cell?.level === 'yes')) {
-          confirmed = false;
           soften(reason('UNKNOWN', `canPlayType answered '${answer.raw}' for ${mime}`, { evidence: 'probe', confidence: 'likely', params: { codec: info.raw } }), 'device-cell');
         }
       } else if (cell && cell.level === 'no') {
         unsupported('static');
       } else {
-        confirmed = false;
         soften(cell && cell.level !== 'yes'
           ? reason('UNKNOWN', `${info.raw} on ${rt} depends on the device: ${cell.note ?? ''}`.trim(), { evidence: 'static', confidence: 'likely', params: { codec: info.raw } })
           : null, 'device-cell');
@@ -291,7 +286,6 @@ export function evaluateFormat(
     if (pageOrigin && o && o !== pageOrigin && unknowns.indexOf('cors') < 0) unknowns.push('cors');
   }
 
-  if (verdict === 'yes' && !confirmed) verdict = 'maybe';
   return { verdict, reasons, degraded, unknowns };
 }
 
@@ -313,7 +307,6 @@ const SEVERITY: Partial<Record<PlaybackReasonCode, number>> = {
 };
 const sev = (r: PlaybackReason) => (r.confidence === 'likely' ? 10 : 0) + (SEVERITY[r.code] ?? 5);
 
-/** Pure, synchronous canPlay verdict (spec 1.5). */
 /**
  * Q7: deterministic mixed-content report. isMixedContent comes only from the page (secure context, protocol)
  * and the media URL scheme; the outcome comes only from the caps table policy (with its id and confidence).
@@ -333,6 +326,7 @@ export function mixedContentReport(caps: Capabilities, url: string, engine: Engi
   return { isMixedContent, outcome, policyId: policy.id, confidence: policy.confidence, basis };
 }
 
+/** Pure, synchronous canPlay verdict (spec 1.5). */
 export function evaluate(
   source: PlayerSource,
   caps: Capabilities,
@@ -342,9 +336,8 @@ export function evaluate(
   const cls = classifySource(source, opts.sniff);
   const kind = cls.kind;
   const container = cls.container;
-  const kindEvidence = source.drm && cls.evidence === 'default' ? 'drm' : cls.evidence;
   const rt = runtimeName(caps);
-  const base = { kind, kindEvidence, ...(container ? { container } : {}) } as const;
+  const base = { kind, kindEvidence: cls.evidence, ...(container ? { container } : {}) } as const;
 
   if (opts.sniff?.notMedia) {
     const r = reason('SOURCE_NOT_MEDIA', 'The URL returned an HTML page, not media (login wall, expired link or error page)', { evidence: 'probe', scope: 'source' });
@@ -355,6 +348,7 @@ export function evaluate(
   if (opts.only) ranked = ranked.filter((r) => opts.only!.indexOf(r.engine) >= 0);
 
   const hasHeaders = !!source.headers && Object.keys(source.headers).length > 0;
+  const checked = opts.inspectedCodecs && !source.codecs ? { ...source, codecs: opts.inspectedCodecs } : source;
 
   const candidates: Array<CanPlayCandidate & { degraded: PlaybackReason[]; unknowns: CanPlayUnknown[] }> = [];
   for (const r of ranked) {
@@ -398,16 +392,13 @@ export function evaluate(
         preVerdict = 'no';
       }
     }
-    const ev = r.adapter.evaluate(source, kind, caps, container);
-    const codecEv = opts.inspectedCodecs && !source.codecs
-      ? r.adapter.evaluate({ ...source, codecs: opts.inspectedCodecs }, kind, caps, container)
-      : ev;
+    const ev = r.adapter.evaluate(checked, kind, caps, container);
     candidates.push({
       engine: r.engine,
-      verdict: minVerdict(preVerdict, codecEv.verdict),
-      reasons: pre.concat(codecEv.reasons),
-      degraded: preDegraded.concat(codecEv.degraded),
-      unknowns: codecEv.unknowns ?? [],
+      verdict: minVerdict(preVerdict, ev.verdict),
+      reasons: pre.concat(ev.reasons),
+      degraded: preDegraded.concat(ev.degraded),
+      unknowns: ev.unknowns ?? [],
     });
   }
 

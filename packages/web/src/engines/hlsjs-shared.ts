@@ -4,29 +4,29 @@ import type {
   PlaybackStats, RequestFilter, RequestType, Tracks,
 } from '@tuo/player-core';
 import type HlsType from 'hls.js';
-import { importPeer, isCrossOrigin, VideoInstanceBase } from './common';
+import { importPeer, isCrossOrigin, mappedFields, VideoInstanceBase } from './common';
 import { mapHlsError, type HlsErrorLike } from './map-hlsjs';
 
 type HlsCtor = typeof HlsType;
 
 /** hls.js documents xhrSetup(xhr, url): the request type is inferred from the URL (manifest = the loaded URL). */
-function makeXhrSetup(manifestUrl: () => string, headers: Record<string, string> | undefined, filter: RequestFilter | undefined) {
+function requestConfig(url: string, headers: Record<string, string> | undefined, filter: RequestFilter | undefined) {
   const baseHeaders = { ...(headers ?? {}) };
-  return (xhr: XMLHttpRequest, reqUrl: string): Promise<void> => {
-    const type: RequestType = reqUrl === manifestUrl() || /\.m3u8?(\?|#|$)/i.test(reqUrl) ? 'manifest' : /\.key(\?|#|$)/i.test(reqUrl) ? 'key' : /\.vtt(\?|#|$)/i.test(reqUrl) ? 'subtitle' : 'segment';
-    return (async () => {
-      let finalUrl = reqUrl;
-      let h = baseHeaders;
-      if (filter) {
-        const patch = await filter({ url: reqUrl, headers: { ...baseHeaders }, type });
-        if (patch) { finalUrl = patch.url ?? reqUrl; h = { ...baseHeaders, ...(patch.headers ?? {}) }; }
-      }
-      if (finalUrl !== reqUrl || Object.keys(h).length > 0) {
-        xhr.open('GET', finalUrl, true);
-        for (const k of Object.keys(h)) xhr.setRequestHeader(k, h[k]!);
-      }
-    })();
+  if (!filter && Object.keys(baseHeaders).length === 0) return {};
+  const xhrSetup = async (xhr: XMLHttpRequest, reqUrl: string): Promise<void> => {
+    const type: RequestType = reqUrl === url || /\.m3u8?(\?|#|$)/i.test(reqUrl) ? 'manifest' : /\.key(\?|#|$)/i.test(reqUrl) ? 'key' : /\.vtt(\?|#|$)/i.test(reqUrl) ? 'subtitle' : 'segment';
+    let finalUrl = reqUrl;
+    let h = baseHeaders;
+    if (filter) {
+      const patch = await filter({ url: reqUrl, headers: { ...baseHeaders }, type });
+      if (patch) { finalUrl = patch.url ?? reqUrl; h = { ...baseHeaders, ...(patch.headers ?? {}) }; }
+    }
+    if (finalUrl !== reqUrl || Object.keys(h).length > 0) {
+      xhr.open('GET', finalUrl, true);
+      for (const k of Object.keys(h)) xhr.setRequestHeader(k, h[k]!);
+    }
   };
+  return { xhrSetup };
 }
 
 /**
@@ -34,24 +34,23 @@ function makeXhrSetup(manifestUrl: () => string, headers: Record<string, string>
  * loadSource() without attachMedia, read levels/audio codecs at MANIFEST_PARSED, then destroy().
  */
 async function inspectWith(Hls: HlsCtor, url: string, opts: EngineInspectOptions): Promise<EngineInspectResult | null> {
-  const needsSetup = !!opts.requestFilter || Object.keys(opts.headers ?? {}).length > 0;
-  const hls = new Hls({ autoStartLoad: false, ...(needsSetup ? { xhrSetup: makeXhrSetup(() => url, opts.headers, opts.requestFilter) } : {}) });
+  const hls = new Hls({ autoStartLoad: false, ...requestConfig(url, opts.headers, opts.requestFilter) });
   try {
     return await new Promise<EngineInspectResult | null>((resolve) => {
       const timer = setTimeout(() => resolve(null), opts.timeoutMs ?? 8000);
-      if (opts.signal?.aborted) { clearTimeout(timer); resolve(null); return; }
-      opts.signal?.addEventListener('abort', () => { clearTimeout(timer); resolve(null); }, { once: true });
+      const done = (r: EngineInspectResult | null) => { clearTimeout(timer); resolve(r); };
+      if (opts.signal?.aborted) { done(null); return; }
+      opts.signal?.addEventListener('abort', () => done(null), { once: true });
       hls.on(Hls.Events.MANIFEST_PARSED, (_e, data) => {
-        clearTimeout(timer);
         const set = new Set<string>();
         for (const l of data.levels) {
           if (l.videoCodec) set.add(l.videoCodec);
           if (l.audioCodec) set.add(l.audioCodec);
         }
         for (const t of hls.audioTracks) if (t.audioCodec) set.add(t.audioCodec);
-        resolve(set.size ? { codecs: Array.from(set).join(',') } : {});
+        done(set.size ? { codecs: Array.from(set).join(',') } : {});
       });
-      hls.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) { clearTimeout(timer); resolve(null); } });
+      hls.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) done(null); });
       hls.loadSource(url);
     });
   } finally {
@@ -61,31 +60,26 @@ async function inspectWith(Hls: HlsCtor, url: string, opts: EngineInspectOptions
 
 class HlsInstance extends VideoInstanceBase {
   private hls: HlsType | null = null;
-  private manifestUrl = '';
 
   constructor(ctx: EngineContext, private Hls: HlsCtor) { super(ctx, 'hls.js'); }
 
   load(url: string, opts: EngineLoadOptions): Promise<void> {
     const Hls = this.Hls;
-    this.manifestUrl = url;
     const filter = this.ctx.requestFilter;
-    const needsSetup = !!filter || Object.keys(opts.headers ?? {}).length > 0;
     // Q8: on Safari 17.1+ hls.js runs on ManagedMediaSource (needed for AirPlay). Feature-detected, no UA sniffing.
     const webkitMms = typeof window !== 'undefined' && 'ManagedMediaSource' in window;
-    const xhrSetup = makeXhrSetup(() => this.manifestUrl, opts.headers, filter);
-    const licenseXhrSetup = (xhr: XMLHttpRequest, licUrl: string, _k: unknown, challenge: Uint8Array) =>
-      (async () => {
-        const patch = filter ? await filter({ url: licUrl, headers: {}, type: 'license' }) : undefined;
-        xhr.open('POST', patch?.url ?? licUrl, true);
-        const h = patch?.headers ?? {};
-        for (const k of Object.keys(h)) xhr.setRequestHeader(k, h[k]!);
-        return challenge;
-      })();
+    const licenseXhrSetup = async (xhr: XMLHttpRequest, licUrl: string, _k: unknown, challenge: Uint8Array) => {
+      const patch = filter ? await filter({ url: licUrl, headers: {}, type: 'license' }) : undefined;
+      xhr.open('POST', patch?.url ?? licUrl, true);
+      const h = patch?.headers ?? {};
+      for (const k of Object.keys(h)) xhr.setRequestHeader(k, h[k]!);
+      return challenge;
+    };
     const hls = new Hls({
       enableWorker: true,
       ...(webkitMms ? { preferManagedMediaSource: true } : {}),
       ...(opts.startPosition !== undefined ? { startPosition: opts.startPosition } : {}),
-      ...(needsSetup ? { xhrSetup } : {}),
+      ...requestConfig(url, opts.headers, filter),
       ...(filter ? { licenseXhrSetup } : {}),
       ...(this.ctx.options.engineConfig?.hlsjs ?? {}),
     });
@@ -95,12 +89,7 @@ class HlsInstance extends VideoInstanceBase {
     return new Promise<void>((resolve, reject) => {
       hls.on(E.ERROR, (_e, data) => {
         const m = mapHlsError(data as unknown as HlsErrorLike, isCrossOrigin);
-        const partial = {
-          message: m.message, confidence: m.confidence, scope: m.scope, engine: 'hlsjs' as const,
-          native: { code: (data as { details: string }).details, message: (data as { type?: string }).type },
-          ...(m.httpStatus !== undefined ? { params: { httpStatus: m.httpStatus } } : {}),
-          ...(m.retryAfterMs !== undefined ? { retryAfterMs: m.retryAfterMs } : {}),
-        };
+        const partial = mappedFields(m, { code: (data as { details: string }).details, message: (data as { type?: string }).type });
         if (!data.fatal) { this.warn(m.code, partial); return; }
         if (!settled) { settled = true; reject(this.ctx.makeError(m.code, { fatal: true, evidence: 'engine', ...partial })); return; }
         this.fail(m.code, partial);

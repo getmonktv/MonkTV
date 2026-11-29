@@ -76,9 +76,13 @@ const UI_DENY = [
   ['source-xtream root entry', ROOT_ENTRY('source-xtream')], ['source-m3u root entry', ROOT_ENTRY('source-m3u')],
   ['htmlparser2', pnpmPkg('htmlparser2')], ['fflate', pnpmPkg('fflate')], ['@streamparser/json', pnpmPkg('@streamparser/json')],
   ['source-core ./json-stream', /packages\/source-core\/(dist|src)\/json-stream\./], ['epg-xmltv', /packages\/epg-xmltv\//],
+  // The app has no ASS support yet. DESIGN §1.4 allows web to load subs-ass lazily: the change that adds it must move both rules back to TV_DENY.
+  ['jassub', pnpmPkg('jassub')], ['subs-ass', /packages\/subs-ass\//],
 ];
-const TV_DENY = [['shaka-player', pnpmPkg('shaka-player')], ['jassub', pnpmPkg('jassub')], ['subs-ass', /packages\/subs-ass\//], ['features/pip|airplay', /packages\/web\/(dist|src)\/features\/(pip|airplay)/]];
+const TV_DENY = [['shaka-player', pnpmPkg('shaka-player')], ['features/pip|airplay', /packages\/web\/(dist|src)\/features\/(pip|airplay)/]];
 const WORKER_DENY = [['react', pnpmPkg('react')], ['react-dom', pnpmPkg('react-dom')], ['react-native-web', pnpmPkg('react-native-web')], ['@tuo/player-web', /packages\/web\/(dist|src)\//]];
+/** Only in the EPG addon, never in the data worker. */
+const DATA_WORKER_DENY = [['htmlparser2', pnpmPkg('htmlparser2')], ['fflate', pnpmPkg('fflate')]];
 const sourcesOf = (file) => {
   if (!existsSync(`${file}.map`)) return null;
   const j = JSON.parse(readFileSync(`${file}.map`, 'utf8'));
@@ -98,7 +102,7 @@ for (const t of ['web', 'tizen', 'webos']) {
   let n = 0;
   const ui = readdirSync(resolve(dir, 'assets')).filter((f) => f.endsWith('.js'));
   for (const f of ui) n += check('ui', resolve(dir, 'assets', f), [...WEB_TV_DENY, ...UI_DENY, ...(tv ? TV_DENY : [])]);
-  for (const f of ['data-worker.js', 'epg-addon.js']) n += check('worker', resolve(dir, f), [...WEB_TV_DENY, ...WORKER_DENY]);
+  for (const f of ['data-worker.js', 'epg-addon.js']) n += check('worker', resolve(dir, f), [...WEB_TV_DENY, ...WORKER_DENY, ...(f === 'data-worker.js' ? DATA_WORKER_DENY : [])]);
   // The worker must carry the sync clients and the EPG addon htmlparser2 (else the split is wrong the other way).
   const wk = sourcesOf(resolve(dir, 'data-worker.js')) ?? [];
   if (!wk.some((x) => /packages\/source-xtream\/dist\/index\./.test(x))) errs.push('worker: source-xtream root entry missing');

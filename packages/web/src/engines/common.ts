@@ -12,6 +12,7 @@ import type {
   Tracks,
   Unsubscribe,
 } from '@tuo/player-core';
+import type { MappedError } from './map-hlsjs';
 
 /**
  * Loads an optional peer with import(). A rejected import (peer not installed, or its chunk failed to load)
@@ -37,7 +38,7 @@ export function isCrossOrigin(url: string): boolean {
 }
 
 /** HTTP status (0 = blocked/unreachable) -> code + confidence. */
-export function networkCode(status: number, url: string, crossOrigin: (u: string) => boolean = isCrossOrigin): { code: PlaybackReasonCode; confidence: 'certain' | 'likely' } {
+export function networkCode(status: number, url: string, crossOrigin: (u: string) => boolean): { code: PlaybackReasonCode; confidence: 'certain' | 'likely' } {
   if (status === 0) {
     return crossOrigin(url) ? { code: 'NETWORK_CORS', confidence: 'likely' } : { code: 'NETWORK_UNREACHABLE', confidence: 'likely' };
   }
@@ -54,6 +55,14 @@ export function networkMessage(code: PlaybackReasonCode, status: number, engine:
     case 'NETWORK_RATE_LIMITED': return `${engine}: HTTP 429 Too Many Requests`;
     default: return `${engine}: HTTP ${status}`;
   }
+}
+
+/** The PlayerError fields of a mapped library error. No object spread: it is ES2018 and the ES2017 build would pull in a helper (Q9 budget). */
+export function mappedFields(m: MappedError, native: PlayerError['native']): Partial<PlayerError> {
+  const p: Partial<PlayerError> = { message: m.message, confidence: m.confidence, scope: m.scope, native };
+  if (m.httpStatus !== undefined) p.params = { httpStatus: m.httpStatus };
+  if (m.retryAfterMs !== undefined) p.retryAfterMs = m.retryAfterMs;
+  return p;
 }
 
 export function parseRetryAfter(value: string | null | undefined): number | undefined {

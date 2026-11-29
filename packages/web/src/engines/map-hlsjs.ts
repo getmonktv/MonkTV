@@ -31,9 +31,7 @@ export function mapHlsError(data: HlsErrorLike, crossOrigin: (url: string) => bo
   const url = data.url ?? data.context?.url ?? data.frag?.url ?? '';
   if (LOAD_ERRORS.indexOf(d) >= 0) {
     const status = data.response?.code ?? 0;
-    const nc = status === 0
-      ? { code: (crossOrigin(url) ? 'NETWORK_CORS' : 'NETWORK_UNREACHABLE') as PlaybackReasonCode, confidence: 'likely' as const }
-      : networkCode(status, url);
+    const nc = networkCode(status, url, crossOrigin);
     let retryAfterMs: number | undefined;
     if (status === 429) {
       try { retryAfterMs = parseRetryAfter(data.networkDetails?.getResponseHeader?.('Retry-After')); } catch { /* header not exposed by CORS */ }

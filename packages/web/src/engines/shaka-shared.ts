@@ -1,9 +1,9 @@
 import { evaluateFormat } from '@tuo/player-core';
 import type {
-  EngineAdapter, EngineContext, PlayerError, EngineInstance, EngineLoadOptions, KeySystem, PlaybackStats, RequestType,
+  EngineAdapter, EngineContext, EngineInstance, EngineLoadOptions, KeySystem, PlaybackStats, RequestType,
   SourceKind, SubtitleInput, TextTrack, Tracks,
 } from '@tuo/player-core';
-import { isCrossOrigin, VideoInstanceBase, importPeer } from './common';
+import { isCrossOrigin, mappedFields, VideoInstanceBase, importPeer } from './common';
 import { mapShakaError, type ShakaErrorLike } from './map-shaka';
 
 /* Minimal structural types for the parts of the Shaka 5.3.6 API we call. */
@@ -93,7 +93,7 @@ class ShakaInstance extends VideoInstanceBase {
     player.addEventListener('error', (e) => {
       const se = e.detail as ShakaErrorLike;
       const m = mapShakaError(se, isCrossOrigin);
-      const partial = this.partial(m, se);
+      const partial = mappedFields(m, { code: se.code, message: `category ${se.category}` });
       if (m.fatal) this.fail(m.code, partial);
       else this.warn(m.code, partial);
     });
@@ -106,20 +106,10 @@ class ShakaInstance extends VideoInstanceBase {
       const se = err as ShakaErrorLike;
       if (typeof se?.code !== 'number') throw err;
       const m = mapShakaError(Object.assign({}, se, { severity: 2 }), isCrossOrigin);
-      throw this.ctx.makeError(m.code, Object.assign({ fatal: true, evidence: 'engine' as const }, this.partial(m, se)));
+      throw this.ctx.makeError(m.code, Object.assign({ fatal: true, evidence: 'engine' as const }, mappedFields(m, { code: se.code, message: `category ${se.category}` })));
     }
     this.events.emit('state', { live: player.isLive() });
     this.emitTracks();
-  }
-
-  private partial(m: ReturnType<typeof mapShakaError>, se: ShakaErrorLike) {
-    const p: Partial<PlayerError> = {
-      message: m.message, confidence: m.confidence, scope: m.scope, engine: 'shaka',
-      native: { code: se.code, message: `category ${se.category}` },
-    };
-    if (m.httpStatus !== undefined) p.params = { httpStatus: m.httpStatus };
-    if (m.retryAfterMs !== undefined) p.retryAfterMs = m.retryAfterMs;
-    return p;
   }
 
   protected engineTracks(): Tracks {
@@ -133,10 +123,8 @@ class ShakaInstance extends VideoInstanceBase {
   }
 
   protected currentSelection() {
-    const t = this.getTracks();
-    const sidecar = this.sidecars.find((s) => s.track.mode === 'showing');
-    const engineText = t.text.find((x) => x.default && x.origin !== 'sidecar');
-    return { video: this.manualVideo ?? 'auto', audio: t.audio.find((a) => a.default)?.id ?? null, text: sidecar ? sidecar.id : engineText ? engineText.id : null };
+    const t = this.engineTracks(); // Shaka sidecars are its own text tracks, never base-class <track> elements
+    return { video: this.manualVideo ?? 'auto', audio: t.audio.find((a) => a.default)?.id ?? null, text: t.text.find((x) => x.default)?.id ?? null };
   }
 
   private manualVideo: string | null = null;

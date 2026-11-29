@@ -1,6 +1,6 @@
 import { evaluateFormat } from '@tuo/player-core';
 import type { EngineAdapter, EngineContext, EngineInstance, EngineLoadOptions, PlaybackStats, Tracks } from '@tuo/player-core';
-import { isCrossOrigin, VideoInstanceBase, importPeer } from './common';
+import { isCrossOrigin, mappedFields, VideoInstanceBase, importPeer } from './common';
 import { mapMpegtsError } from './map-mpegts';
 import { abortingFetchLoader, canUseAbortingLoader, type MpegtsLoaderNs } from './mpegts-loader';
 
@@ -55,29 +55,23 @@ class MpegtsInstance extends VideoInstanceBase {
     player.attachMediaElement(this.video);
     return new Promise<void>((resolve, reject) => {
       let settled = false;
-      const onMeta = () => {
+      this.listen(this.video, 'loadedmetadata', () => {
         if (settled) return;
         settled = true;
-        this.video.removeEventListener('loadedmetadata', onMeta);
         this.events.emit('state', { live });
         this.emitTracks();
         resolve();
-      };
-      this.video.addEventListener('loadedmetadata', onMeta);
+      });
       player.on(lib.Events.ERROR, (type, detail, info) => {
         const m = mapMpegtsError(String(type), String(detail), info as { code?: number; msg?: string }, finalUrl, isCrossOrigin);
-        const partial = {
-          message: m.message, confidence: m.confidence, scope: m.scope, engine: 'mpegts' as const,
-          native: { code: String(detail), message: String(type) },
-          ...(m.httpStatus !== undefined ? { params: { httpStatus: m.httpStatus } } : {}),
-        };
+        const partial = mappedFields(m, { code: String(detail), message: String(type) });
         if (!settled) { settled = true; reject(this.ctx.makeError(m.code, { fatal: true, evidence: 'engine', ...partial })); return; }
         this.fail(m.code, partial);
       });
       if (live) {
         // A live HTTP stream that completes has dropped: report it so the player reconnects.
         player.on(lib.Events.LOADING_COMPLETE, () => {
-          this.fail('NETWORK_UNREACHABLE', { message: 'mpegts.js: the live stream connection closed (LOADING_COMPLETE on a live source)', scope: 'network', engine: 'mpegts', confidence: 'likely' });
+          this.fail('NETWORK_UNREACHABLE', { message: 'mpegts.js: the live stream connection closed (LOADING_COMPLETE on a live source)', scope: 'network', confidence: 'likely' });
         });
       }
       player.load();

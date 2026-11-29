@@ -10,14 +10,20 @@
     "build:web": "vite build --mode web && vite build -c vite.worker.config.ts --mode web && vite build -c vite.epg.config.ts --mode web",
     "build:tizen": "vite build --mode tizen && vite build -c vite.worker.config.ts --mode tizen && vite build -c vite.epg.config.ts --mode tizen",
     "build:webos": "vite build --mode webos && vite build -c vite.worker.config.ts --mode webos && vite build -c vite.epg.config.ts --mode webos",
-    "typecheck": "tsc -p targets/web/tsconfig.json && tsc -p targets/tizen/tsconfig.json && tsc -p targets/webos/tsconfig.json",
-    "size": "size-limit",
-    "test:smoke": "playwright test -c tests/smoke/playwright.config.ts"
+    "typecheck": "tsc -p targets/tsconfig.json"
   },
   "dependencies": {
     "@tuo-app/iptv": "workspace:0.1.0",
+    "@tuo/catalog-store": "workspace:0.1.0",
+    "@tuo/epg-xmltv": "workspace:0.1.0",
+    "@tuo/meta-cinemeta": "workspace:0.1.0",
+    "@tuo/meta-tmdb": "workspace:0.1.0",
     "@tuo/player-core": "workspace:0.1.0",
     "@tuo/player-web": "workspace:0.1.0",
+    "@tuo/source-core": "workspace:0.1.0",
+    "@tuo/source-m3u": "workspace:0.1.0",
+    "@tuo/source-stalker": "workspace:0.1.0",
+    "@tuo/source-xtream": "workspace:0.1.0",
     "core-js": "3.51.0",
     "hls.js": "1.7.4",
     "mpegts.js": "1.8.2",

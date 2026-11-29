@@ -348,12 +348,36 @@ importers:
       '@tuo-app/iptv':
         specifier: workspace:0.1.0
         version: link:../app
+      '@tuo/catalog-store':
+        specifier: workspace:0.1.0
+        version: link:../../../packages/catalog-store
+      '@tuo/epg-xmltv':
+        specifier: workspace:0.1.0
+        version: link:../../../packages/epg-xmltv
+      '@tuo/meta-cinemeta':
+        specifier: workspace:0.1.0
+        version: link:../../../packages/meta-cinemeta
+      '@tuo/meta-tmdb':
+        specifier: workspace:0.1.0
+        version: link:../../../packages/meta-tmdb
       '@tuo/player-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/core
       '@tuo/player-web':
         specifier: workspace:0.1.0
         version: link:../../../packages/web
+      '@tuo/source-core':
+        specifier: workspace:0.1.0
+        version: link:../../../packages/source-core
+      '@tuo/source-m3u':
+        specifier: workspace:0.1.0
+        version: link:../../../packages/source-m3u
+      '@tuo/source-stalker':
+        specifier: workspace:0.1.0
+        version: link:../../../packages/source-stalker
+      '@tuo/source-xtream':
+        specifier: workspace:0.1.0
+        version: link:../../../packages/source-xtream
       core-js:
         specifier: 3.51.0
         version: 3.51.0

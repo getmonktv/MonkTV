@@ -17,7 +17,7 @@ import { chromium, expect, test, type BrowserContext, type CDPSession, type Page
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { addViaOnboarding, env, fileUrl, finishOnboarding, getPhp, openApp, waitIdle, waitLiveRows, webUrl } from './helpers';
+import { addViaOnboarding, env, fileUrl, finishOnboarding, getPhp, markCount, openApp, waitIdle, waitLiveRows, webUrl } from './helpers';
 
 const WS = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..');
 const OUT = resolve(WS, 'test-results/perf.json');
@@ -198,7 +198,6 @@ function sampleWorkerHeap(wk: WorkerCdp | null, everyMs = 100): { stop(): Promis
 
 const markTime = (page: Page, n: string, which: 'first' | 'last' = 'last'): Promise<number | null> =>
   page.evaluate(([name, w]) => { const e = performance.getEntriesByName(name!); if (!e.length) return null; return (w === 'first' ? e[0]! : e[e.length - 1]!).startTime; }, [n, which] as const);
-const markCount = (page: Page, n: string): Promise<number> => page.evaluate((name) => performance.getEntriesByName(name).length, n);
 const kdLast = (page: Page): Promise<number> => page.evaluate(() => { const a = (window as unknown as { __kd: number[] }).__kd; return a[a.length - 1] ?? NaN; });
 const focusKey = (page: Page): Promise<string> => page.evaluate(() => window.__tuo!.focus.current() ?? '');
 const focusedCell = (page: Page, prefix: string): Promise<string | null> =>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluate } from '../src/evaluate';
-import { selectEngine } from '../src/select';
+import { nativeHlsFirst, selectEngine } from '../src/select';
 import { ALL, caps } from './helpers';
 import type { Capabilities, PlayerSource } from '../src/types';
 
@@ -24,6 +24,14 @@ const table: Array<[string, Capabilities, PlayerSource, boolean, string[]]> = [
   ['ts vod => mpegts', firefox, { url: 'http://a/v.ts' }, false, ['mpegts']],
   ['mp4 => html-video', firefox, { url: 'http://a/v.mp4' }, false, ['html-video']],
 ];
+
+// [managedMediaSource, mse, native first when canPlayType answers for HLS]
+it.each([[true, true, true], [true, false, true], [false, true, false], [false, false, true]])(
+  'nativeHlsFirst: ManagedMediaSource %s, MSE %s -> %s', (managedMediaSource, mse, first) => {
+    for (const nativeHls of ['', 'maybe', 'probably'] as const) {
+      expect(nativeHlsFirst(caps('web-safari', { managedMediaSource, mse, nativeHls }))).toBe(nativeHls !== '' && first);
+    }
+  });
 
 describe('selectEngine', () => {
   it.each(table)('%s', (_n, c, src, rf, expected) => {

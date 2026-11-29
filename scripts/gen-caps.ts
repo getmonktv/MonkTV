@@ -233,8 +233,6 @@ const write = (name: string, body: string) => { writeFileSync(resolve(outDir, `$
 const lit = (v: unknown) => JSON.stringify(v);
 
 write('base', `/** Facts shared by every table: standards-level, not tied to one runtime. */
-export const FETCH_FORBIDS_USER_AGENT = ${lit(curated('no', 'https://fetch.spec.whatwg.org/#forbidden-request-header'))} as const;
-export const MIXED_CONTENT_SPEC = ${lit(MC)} as const;
 export const ENGINE_ORDER_TV = ${lit(ORDER_TV)} as const;
 `);
 // Compact format: every distinct cell is emitted once in C and referenced by index (pure data, no code).
@@ -252,14 +250,13 @@ function compact(data: unknown): { cells: string; body: string } {
   const body = walkOut(data);
   return { cells: `const C = [\n  ${[...index.keys()].join(',\n  ')},\n] as const;`, body };
 }
-const table = (id: string, order: string, mixed: unknown, packaged: string, data: unknown) => { const c = compact(data); return `import type { CapsTable } from '../types';
-import { ${order} } from './base';
-
+const table = (id: string, tv: boolean, mixed: unknown, packaged: string, data: unknown) => { const c = compact(data); return `import type { CapsTable } from '../types';
+${tv ? "import { ENGINE_ORDER_TV } from './base';\n" : ''}
 ${c.cells}
 
 export const caps = {
   id: '${id}',
-  engineOrder: ${order === 'ENGINE_ORDER_TV' ? 'ENGINE_ORDER_TV' : lit(ORDER_WEB)},
+  engineOrder: ${tv ? 'ENGINE_ORDER_TV' : lit(ORDER_WEB)},
   origin: { packaged: '${packaged}', mixedContent: ${lit(mixed)} },
   table: ${c.body},
 } as const satisfies CapsTable;
@@ -267,6 +264,6 @@ export const caps = {
 export const engineOrder = caps.engineOrder;
 export default caps;
 `; };
-write('web', table('web', 'MIXED_CONTENT_SPEC', policies.web, 'https', out).replace("import { MIXED_CONTENT_SPEC } from './base';\n", ''));
-write('tizen', table('tizen', 'ENGINE_ORDER_TV', policies.tv('tizen'), 'file', { tizen: tvTable('tizen') }));
-write('webos', table('webos', 'ENGINE_ORDER_TV', policies.tv('webos'), 'file', { webos: tvTable('webos') }));
+write('web', table('web', false, policies.web, 'https', out));
+write('tizen', table('tizen', true, policies.tv('tizen'), 'file', { tizen: tvTable('tizen') }));
+write('webos', table('webos', true, policies.tv('webos'), 'file', { webos: tvTable('webos') }));

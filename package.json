@@ -558,6 +558,12 @@
       "rolldown": false
     },
     {
+      "name": "iptv app web: all UI assets (gzip, report)",
+      "path": "apps/iptv/web/dist/web/assets/*.js",
+      "gzip": true,
+      "rolldown": false
+    },
+    {
       "name": "iptv app web: data-worker.js (gzip; target 45 kB, report-only)",
       "path": "apps/iptv/web/dist/web/data-worker.js",
       "gzip": true,
@@ -579,6 +585,12 @@
       "rolldown": false
     },
     {
+      "name": "iptv app tizen: all UI assets (gzip, report)",
+      "path": "apps/iptv/web/dist/tizen/assets/*.js",
+      "gzip": true,
+      "rolldown": false
+    },
+    {
       "name": "iptv app tizen: data-worker.js (gzip; target 45 kB, report-only)",
       "path": "apps/iptv/web/dist/tizen/data-worker.js",
       "gzip": true,
@@ -596,6 +608,12 @@
         "apps/iptv/web/dist/webos/assets/index-legacy-*.js",
         "apps/iptv/web/dist/webos/assets/polyfills-legacy-*.js"
       ],
+      "gzip": true,
+      "rolldown": false
+    },
+    {
+      "name": "iptv app webos: all UI assets (gzip, report)",
+      "path": "apps/iptv/web/dist/webos/assets/*.js",
       "gzip": true,
       "rolldown": false
     },
