@@ -48,8 +48,9 @@ export interface ControllerDeps {
   keepAwake: { on(): void; off(): void };
   /** Stream leases per account (default: a guard with one slot). */
   guard?: ConnectionGuard;
-  /** Network state for live recovery (default: navigator.onLine and the window 'online' event). */
-  network?: { online(): boolean; waitOnline(ms: number): Promise<boolean> };
+  /** Network state for live recovery (default: navigator.onLine and the global 'online' event); the recovery bounds
+   *  the wait. */
+  network?: { online(): boolean; waitOnline(): Promise<boolean> };
 }
 
 /** A CH± within this long of the previous press is part of a burst (it waits for the key to rest). */
@@ -85,7 +86,7 @@ export const USAGE_FRESH_MS = 60_000;
 /** Live recovery budget: 3 reconnects per channel in 5 minutes, after 2 s, 5 s and 10 s (ARVIO #867). */
 export const RECONNECT_DELAYS_MS: readonly number[] = [2000, 5000, 10_000];
 export const RECONNECT_WINDOW_MS = 300_000;
-/** Network gone: wait this long for it to come back, then reconnect without asking the panel (ARVIO #866). */
+/** Network gone: wait this long for it to come back, then reconnect without the eviction check (ARVIO #866). */
 export const OFFLINE_WAIT_MS = 30_000;
 /** Reset/EOF on a healthy network (looks like an eviction): ask the panel every 3 s for up to 15 s for a free slot. */
 export const EVICTION_POLL_MS = 3000;
@@ -125,12 +126,9 @@ const isComplete = (a: AdmitAnswer | undefined): a is Counts =>
 
 const defaultNetwork: NonNullable<ControllerDeps['network']> = {
   online: () => typeof navigator === 'undefined' || (navigator as { onLine?: boolean }).onLine !== false,
-  waitOnline: (ms) => new Promise<boolean>((resolve) => {
-    const w = typeof window !== 'undefined' ? window : undefined;
-    let done = false;
-    const on = (): void => { if (done) return; done = true; if (w) w.removeEventListener('online', on); resolve(true); };
-    if (w) w.addEventListener('online', on);
-    setTimeout(() => { if (done) return; done = true; if (w) w.removeEventListener('online', on); resolve(false); }, ms);
+  // Without an event target (React Native) the caller's bound ends the wait.
+  waitOnline: () => new Promise<boolean>((resolve) => {
+    if (typeof addEventListener === 'function') addEventListener('online', () => { resolve(true); }, { once: true });
   }),
 };
 
@@ -559,8 +557,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     await closeStream();
     if (!(await sleep(RECONNECT_DELAYS_MS[log.length - 1]!, s))) return;
     if (!network.online()) {
-      // The network is gone: wait for it (bounded), then reconnect without asking the panel.
-      const back = await bounded<boolean>(network.waitOnline(OFFLINE_WAIT_MS), OFFLINE_WAIT_MS + 1000, false);
+      // The network is gone: wait for it (bounded), then reconnect through the open gate, without the eviction check.
+      const back = await bounded<boolean>(network.waitOnline(), OFFLINE_WAIT_MS, false);
       if (sess !== s) return;
       if (!back) { fail(makeError('NETWORK_OFFLINE', { fatal: true, phase: 'playback', message: 'The network did not come back' })); return; }
     } else if (s.canAdmit && e.code === 'NETWORK_UNREACHABLE') {
