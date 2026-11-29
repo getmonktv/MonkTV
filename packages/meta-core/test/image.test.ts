@@ -31,6 +31,13 @@ describe('imageUrl §4.5 table', () => {
     expect(imageWidth('poster', 'tablet', { slotWidth: 160, pixelRatio: 3 })).toBe(342);
     expect(imageWidth('poster', 'tv-low', { slotWidth: 160, pixelRatio: 3 })).toBe(185);
   });
+  it('phone/tablet posters: a needed width of exactly 185, just above it and above 342', () => {
+    const width = (slotWidth: number, pixelRatio?: number) => (['phone', 'tablet'] as const).map((d) => imageWidth('poster', d, pixelRatio === undefined ? { slotWidth } : { slotWidth, pixelRatio }));
+    for (const [slot, ratio] of [[185, undefined], [92.5, 2], [185, 0], [1, 1], [154.5, 1]] as const) expect(width(slot, ratio)).toEqual([185, 185]);
+    for (const [slot, ratio] of [[185.5, undefined], [93, 2], [342, 1], [342.5, 1], [800, 3], [0, 3]] as const) expect(width(slot, ratio)).toEqual([342, 342]);
+    expect(imageWidth('poster-focused', 'phone', { slotWidth: 10 })).toBe(500);
+    expect(imageWidth('poster', 'desktop', { slotWidth: 10 })).toBe(342);
+  });
   it('tmdb paths without a leading slash', () => {
     expect(imageUrl({ host: 'tmdb', path: 'abc.jpg' }, 'cast', 'tv')).toBe(`${T}w185/abc.jpg`);
   });

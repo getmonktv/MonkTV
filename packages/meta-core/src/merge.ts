@@ -41,21 +41,10 @@ function providerLayer(p: MovieDetail | SeriesDetail): Partial<MetaRecord> {
 
 export function mergeMeta(provider: MovieDetail | SeriesDetail, records: readonly Partial<MetaRecord>[], policy: MergePolicy): MetaView {
   const named = policy.order.filter((n) => n !== 'provider');
-  const layers: Layer[] = [];
-  const recLayer = (i: number): Layer | undefined => {
-    const r = records[i];
-    if (!r) return undefined;
-    return { name: named[i] || (r.id ? r.id.split(':')[0] as string : `record${i}`), r };
-  };
   const prov: Layer = { name: 'provider', r: providerLayer(provider) };
-  let ri = 0, sawProvider = false;
-  for (const n of policy.order) {
-    if (n === 'provider') { if (!sawProvider) { layers.push(prov); sawProvider = true; } continue; }
-    const l = recLayer(ri++);
-    if (l) layers.push(l);
-  }
-  for (; ri < records.length; ri++) { const l = recLayer(ri); if (l) layers.push(l); }
-  if (!sawProvider) layers.push(prov);
+  const layers: Layer[] = records.map((r, i) => ({ name: named[i] || (r.id ? r.id.split(':')[0] as string : `record${i}`), r }));
+  const at = policy.order.indexOf('provider');
+  layers.splice(at < 0 ? layers.length : at, 0, prov);
 
   const out: Record<string, unknown> = {};
   const sources: Partial<Record<MetaField, string>> = {};
