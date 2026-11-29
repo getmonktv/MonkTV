@@ -1,11 +1,11 @@
 // rid rule table (§2.1), descriptor detect table (§2.3), scanner details and the resolver.
 import { describe, expect, it } from 'vitest';
-import { Ext, createLessonStore, createMemoryKv, fnv1a32, ridFromSeriesName, stripCredentials } from '@tuo/source-core';
+import { Ext, INGEST_LIMITS, createLessonStore, createMemoryKv, fnv1a32, ridFromSeriesName, stripCredentials } from '@tuo/source-core';
 import type { RowView } from '@tuo/source-core';
 import { m3uDescriptor } from '../src/descriptor';
 import { resolveUrl } from '../src/ingest';
 import { m3uResolver, expandCatchup } from '../src/resolver';
-import { scanLine } from '../src/scan';
+import { scanLine, splitPipe } from '../src/scan';
 import { chunkFetch, never, runSync, WEB } from './helpers';
 
 const X = 'http://panel.example.test:8080';
@@ -93,6 +93,77 @@ describe('scanner', () => {
     expect(resolveUrl('/r.ts', 'http://h.example.test:81/x/l.m3u?q=1')).toBe('http://h.example.test:81/r.ts');
     expect(resolveUrl('udp://@1.2.3.4:5', 'http://h.example.test/')).toBe('udp://@1.2.3.4:5');
     expect(resolveUrl('a.ts', undefined)).toBe('a.ts');
+  });
+});
+
+describe('directives', () => {
+  const DIRECTIVES = ['#EXTGRP:Stale', '#EXTVLCOPT:http-user-agent=Stale/1', '#KODIPROP:inputstream.adaptive.license_type=stale', '#EXTHTTP:{"Referer":"http://stale.example.test/"}'];
+  const LIVE = ['#EXTINF:-1,Next', 'http://cdn.example.test/next.ts'];
+  const MOVIE = ['#EXTINF:-1,Film (2001)', `${X}/movie/u1/${P}/7.mp4`], EPISODE = ['#EXTINF:-1,Show S01E02', `${X}/series/u1/${P}/8.mkv`];
+  const all = INGEST_LIMITS.desktop;
+  const cases: [string, string[], Parameters<typeof runSync>[2]][] = [
+    ['no #EXTINF', ['http://cdn.example.test/skipped.ts'], {}],
+    ['no sink for its kind', MOVIE, { kinds: ['live'] }],
+    ['beyond its cap', MOVIE, { limits: { ...all, maxRows: { ...all.maxRows, movie: 0 } } }],
+    ['an episode without sinks', EPISODE, { kinds: ['live'] }],
+    ['an episode without an episode sink', EPISODE, {}],
+    ['an episode of a series beyond the cap', EPISODE, { episodes: true, limits: { ...all, maxRows: { ...all.maxRows, series: 0 } } }],
+    ['a kept episode', EPISODE, { episodes: true }],
+    ['a kept movie', MOVIE, {}],
+  ];
+  for (const [what, skipped, o] of cases) {
+    it(`directives before an entry do not reach the next one: ${what}`, async () => {
+      const r = await runSync({ text: ['#EXTM3U', ...DIRECTIVES, ...skipped, ...LIVE].join('\n') }, chunkFetch(() => []), o);
+      expect(r.rows.live).toHaveLength(1);
+      expect(r.rows.live[0]).toMatchObject({ name: 'Next', cats: [] });
+      expect(Array.from(r.extras.keys()).filter((k) => String(k).startsWith('live:'))).toEqual([]);
+    });
+  }
+
+  it('directives before any comment, blank line or #EXTINF still belong to the next URL', async () => {
+    const r = await one([...DIRECTIVES, '', '# comment', ...LIVE]);
+    expect(r.cats.live!.map((c) => c.name)).toEqual(['Stale']);
+    expect(Array.from(r.extras.values())).toEqual([{ userAgent: 'Stale/1', headers: { Referer: 'http://stale.example.test/' },
+      drm: { kodiprop: { 'inputstream.adaptive.license_type': 'stale' } } }]);
+  });
+
+  const HEADERS = 'X-Mixed= a%20b &user-AGENT=UA%2F1&Bad=100%&X-Empty=&novalue&=noname&Dup=1&Dup=2&Last=kept&Last=';
+  it('headers: name case, decoding (raw when it fails), duplicates and empty values', async () => {
+    const pipe = await one(['#EXTINF:-1,A', `http://cdn.example.test/a.ts|${HEADERS}`]);
+    const kodi = await one([`#KODIPROP:inputstream.adaptive.stream_headers=${HEADERS}`, '#KODIPROP:Inputstream.Adaptive.Common_Headers=More=x=y', '#EXTINF:-1,A', 'http://cdn.example.test/a.ts']);
+    const [p] = Array.from(pipe.extras.values()), [k] = Array.from(kodi.extras.values());
+    // Pipe headers are one record (an empty last duplicate removes the header); KODIPROP pairs apply one by one.
+    expect(JSON.stringify(p)).toBe('{"headers":{"X-Mixed":"a b","Bad":"100%","Dup":"2"},"userAgent":"UA/1"}');
+    expect(JSON.stringify(k)).toBe('{"headers":{"X-Mixed":"a b","Bad":"100%","Dup":"2","Last":"kept","More":"x=y"},"userAgent":"UA/1"}');
+    expect(pipe.rows.live[0].loc).toEqual(kodi.rows.live[0].loc);
+    expect(splitPipe(`u|${HEADERS}`)).toEqual(['u', { 'X-Mixed': 'a b', 'user-AGENT': 'UA/1', Bad: '100%', 'X-Empty': '', Dup: '2', Last: '' }]);
+    expect([splitPipe('u'), splitPipe('u|'), splitPipe('u|x&=y')]).toEqual([['u', undefined], ['u', undefined], ['u', undefined]]);
+  });
+});
+
+describe('admission caps', () => {
+  it('maxTotalRows before the cap of a kind: each kind reports the rows it kept and the entries it saw', async () => {
+    const live = (n: number) => [`#EXTINF:-1,L${n}`, `http://cdn.example.test/${n}.ts`], movie = (n: number) => [`#EXTINF:-1,M${n} (2001)`, `http://cdn.example.test/${n}.mp4`];
+    const text = [...live(1), ...live(2), ...movie(3), ...live(4), ...movie(5), ...movie(6), ...live(7), '#EXTINF:-1,S S01E01', `${X}/series/u1/${P}/8.mkv`].join('\n');
+    const run = async (maxTotalRows: number, live_: number) => {
+      const limits = { ...INGEST_LIMITS.desktop, maxTotalRows, maxRows: { live: live_, movie: 100, series: 100 } };
+      const r = await runSync({ text: `#EXTM3U\n${text}` }, chunkFetch(() => []), { limits });
+      return r.reports.map((x) => [x.kind, x.rows, x.partial, x.capped]);
+    };
+    expect(await run(3, 100)).toEqual([['live', 2, true, { cap: 2, seen: 4 }], ['movie', 1, true, { cap: 1, seen: 3 }], ['series', 0, true, { cap: 0, seen: 1 }]]);
+    expect(await run(5, 2)).toEqual([['live', 2, true, { cap: 2, seen: 4 }], ['movie', 3, false, undefined], ['series', 0, true, { cap: 0, seen: 1 }]]);
+    expect(await run(8, 4)).toEqual([['live', 4, false, undefined], ['movie', 3, false, undefined], ['series', 1, false, undefined]]);
+  });
+});
+
+describe('extension of a plain URL', () => {
+  const table: [string, number][] = [
+    ['http://h.example.test/a.ts', Ext.ts], ['http://h.example.test/a.M3U8?x=1.mp4', Ext.m3u8], ['http://h.example.test/a.mp4#b?c.ts', Ext.mp4],
+    ['http://h.example.test/a.b.mkv', Ext.mkv], ['http://h.example.test', Ext.other], ['http://h.example.test/a.ts/', Ext.none],
+    ['http://h.example.test/a', Ext.none], ['http://h.example.test/a.', Ext.none], ['http://h.example.test/a.toolong', Ext.none], ['http://h.example.test/.ts', Ext.ts],
+  ];
+  it.each(table)('%s', async (url, ext) => {
+    expect((await one(['#EXTINF:-1,A', url])).rows.live[0].ext).toBe(ext);
   });
 });
 

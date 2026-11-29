@@ -8,7 +8,7 @@ import type {
   CatalogSinks, Category, CatchupSpec, EpisodeRow, IngestLimits, LiveRow, Locator, MediaKind, MovieRow, PlayExtras, RemoteId,
   SeriesRow, SyncReport, UrlTemplate,
 } from '@tuo/source-core';
-import { scanLine, splitOpt, splitPipe } from './scan';
+import { headerPairs, scanLine, splitOpt, splitPipe } from './scan';
 import type { Attrs } from './scan';
 
 /** Lines longer than this (UTF-16 code units) are skipped and counted. */
@@ -19,13 +19,13 @@ export type SinkOp =
   | { t: 'rows'; kind: MediaKind; rows: (LiveRow | MovieRow | SeriesRow)[]; extras?: Map<RemoteId, PlayExtras> }
   | { t: 'eps'; series: RemoteId; rows: EpisodeRow[] };
 
-export interface IngestStats { lines: number; entries: number; longLines: number; missingUrl: number; noExtinf: number;
+export interface IngestStats { entries: number; longLines: number; missingUrl: number; noExtinf: number;
   noSink: number; episodesSkipped: number; episodes: number }
 
 interface KindState {
   cats: Map<string, number>; catList: Category[]; catsSent: number;
   batch: (LiveRow | MovieRow | SeriesRow)[]; extras: Map<RemoteId, PlayExtras> | undefined;
-  rows: number; seen: number; capped: boolean; capBy: number; rids: Map<string, number>;
+  rows: number; seen: number; rids: Map<string, number>;
 }
 
 const PATH_KIND = /\/(live|movie|series)\//i;
@@ -54,16 +54,8 @@ export function resolveUrl(u: string, base: string | undefined): string {
 }
 
 function extOfUrl(u: string): number {
-  let end = u.length;
-  const q = u.indexOf('?'), h = u.indexOf('#');
-  if (q >= 0) end = q;
-  if (h >= 0 && h < end) end = h;
-  const p = u.slice(0, end);
-  const last = p.slice(p.lastIndexOf('/') + 1);
-  const dot = last.lastIndexOf('.');
-  if (dot < 0) return 0;
-  const e = last.slice(dot + 1);
-  return /^[a-z0-9]{1,5}$/i.test(e) ? extFromString(e) : 0;
+  const m = /\.([a-z0-9]{1,5})$/i.exec(u.split(/[?#]/, 1)[0] as string);
+  return m ? extFromString(m[1]) : 0;
 }
 
 /**
@@ -109,9 +101,9 @@ export function createIngest(sinks: CatalogSinks, limits: IngestLimits, baseUrl?
   const batchRows = Math.max(1, Math.min(1000, limits.batchRows || 1000));
   const st = {} as Record<MediaKind, KindState>;
   for (const k of KINDS) {
-    st[k] = { cats: new Map(), catList: [], catsSent: 0, batch: [], extras: undefined, rows: 0, seen: 0, capped: false, capBy: 0, rids: new Map() };
+    st[k] = { cats: new Map(), catList: [], catsSent: 0, batch: [], extras: undefined, rows: 0, seen: 0, rids: new Map() };
   }
-  const stats: IngestStats = { lines: 0, entries: 0, longLines: 0, missingUrl: 0, noExtinf: 0, noSink: 0, episodesSkipped: 0, episodes: 0 };
+  const stats: IngestStats = { entries: 0, longLines: 0, missingUrl: 0, noExtinf: 0, noSink: 0, episodesSkipped: 0, episodes: 0 };
   const queue: SinkOp[] = [];
   const templates = new Map<string, UrlTemplate>();
   const pairs: { u: string; p: string }[] = [];
@@ -123,13 +115,11 @@ export function createIngest(sinks: CatalogSinks, limits: IngestLimits, baseUrl?
   let inf: string | null = null, grp: string | undefined, vlc: string[] | undefined, kodi: string[] | undefined, xhttp: string | undefined;
   let total = 0;
 
-  const capOf = (k: MediaKind): number => limits.maxRows[k];
+  /** An admitted row is always pushed, so a kind is capped when it has seen more rows than it has. */
   const admit = (k: MediaKind): boolean => {
     const s = st[k];
     s.seen++;
-    if (s.rows >= capOf(k)) { s.capped = true; s.capBy = capOf(k); return false; }
-    if (limits.maxTotalRows !== undefined && total >= limits.maxTotalRows) { s.capped = true; s.capBy = s.rows; return false; }
-    return true;
+    return s.rows < limits.maxRows[k] && (limits.maxTotalRows === undefined || total < limits.maxTotalRows);
   };
 
   function category(k: MediaKind, name: string | undefined): number[] {
@@ -226,7 +216,7 @@ export function createIngest(sinks: CatalogSinks, limits: IngestLimits, baseUrl?
         const kv = splitOpt(o);
         if (!kv) continue;
         if (/stream_headers$|common_headers$/.test(kv[0])) {
-          for (const part of kv[1].split('&')) { const h = splitOpt(part); if (h) { let v = h[1]; try { v = decodeURIComponent(v); } catch (_e) { /* raw */ } hdr(part.slice(0, part.indexOf('=')).trim(), v); } }
+          for (const [k, v] of headerPairs(kv[1])) hdr(k, v);
         } else { props[kv[0]] = kv[1]; any = true; }
       }
       if (any) { ex = ex || {}; ex.drm = { kodiprop: props }; }
@@ -281,11 +271,10 @@ export function createIngest(sinks: CatalogSinks, limits: IngestLimits, baseUrl?
 
   function entry(raw: string): void {
     const line = inf;
-    const g = grp, pipeLine = raw;
     inf = null;
-    if (line === null) { stats.noExtinf++; vlc = kodi = xhttp = grp = undefined; return; }
+    if (line === null) { stats.noExtinf++; return; }
     stats.entries++;
-    let url = pipeLine, pipe: Record<string, string> | undefined;
+    let url = raw, pipe: Record<string, string> | undefined;
     if (url.indexOf('|') >= 0) [url, pipe] = splitPipe(url);
     url = resolveUrl(url.trim(), baseUrl);
     const pm = PATH_KIND.exec(url);
@@ -295,16 +284,16 @@ export function createIngest(sinks: CatalogSinks, limits: IngestLimits, baseUrl?
       name = scanLine(line, 8, true, false).name;
       kind = SE_RE.test(name) ? 'series' : YEAR_RE.test(name) ? 'movie' : 'live';
     }
-    if (kind === 'series') { seriesEntry(line, url, name); vlc = kodi = xhttp = grp = undefined; return; }
-    if (!sinks[kind]) { stats.noSink++; vlc = kodi = xhttp = grp = undefined; return; }
-    if (!admit(kind)) { vlc = kodi = xhttp = grp = undefined; return; }
+    if (kind === 'series') { seriesEntry(line, url, name); return; }
+    if (!sinks[kind]) { stats.noSink++; return; }
+    if (!admit(kind)) return;
     const sc = scanLine(line, 8, true, true);
     const a = sc.attrs as Attrs;
     const nm = sc.name || a['tvg-name'] || '';
     const loc = locator(url);
     const ext = loc.k === 'tpl' ? loc.ext : extOfUrl(url);
     const rid = ridFromM3uEntry({ url, tvgId: a['tvg-id'] }, st[kind].rids);
-    const cats = category(kind, a['group-title'] || g);
+    const cats = category(kind, a['group-title'] || grp);
     let flags = RowFlag.hasLocator;
     if (kind === 'live') {
       const archiveDays = int(a['catchup-days']) ?? int(a['tvg-rec']) ?? int(a.timeshift);
@@ -332,7 +321,6 @@ export function createIngest(sinks: CatalogSinks, limits: IngestLimits, baseUrl?
       row.flags = flags;
       push('movie', row, ex);
     }
-    vlc = kodi = xhttp = grp = undefined;
   }
 
   function header(line: string): void {
@@ -345,10 +333,9 @@ export function createIngest(sinks: CatalogSinks, limits: IngestLimits, baseUrl?
   }
 
   function line(l: string): void {
-    stats.lines++;
     const s = l.trim();
     if (!s) return;
-    if (s.charCodeAt(0) !== 35) { entry(s); return; }
+    if (s.charCodeAt(0) !== 35) { entry(s); vlc = kodi = xhttp = grp = undefined; return; }
     if (s.startsWith('#EXTINF:')) { if (inf !== null) stats.missingUrl++; inf = s; return; }
     if (s.startsWith('#EXTGRP:')) { grp = s.slice(8).trim(); return; }
     if (s.startsWith('#EXTVLCOPT:')) { (vlc || (vlc = [])).push(s.slice(11)); return; }
@@ -397,9 +384,9 @@ export function createIngest(sinks: CatalogSinks, limits: IngestLimits, baseUrl?
     reports(kinds, ms): SyncReport[] {
       const tpls = Array.from(templates.values());
       return kinds.map((k, i) => {
-        const s = st[k];
-        const r: SyncReport = { kind: k, rows: s.rows, changed: s.rows, ms, partial: s.capped };
-        if (s.capped) r.capped = { cap: s.capBy, seen: s.seen };
+        const s = st[k], capped = s.seen > s.rows;
+        const r: SyncReport = { kind: k, rows: s.rows, changed: s.rows, ms, partial: capped };
+        if (capped) r.capped = { cap: s.rows, seen: s.seen };
         if (i === 0 && tpls.length) r.templates = tpls;
         return r;
       });
