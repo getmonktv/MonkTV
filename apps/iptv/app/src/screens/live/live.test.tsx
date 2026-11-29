@@ -4,10 +4,13 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { createLessonStore, createMemoryKv, type PlayResolver } from '@tuo/source-core';
 import { RowFlag, type RowView } from '../../contracts';
 import { setFocus } from '../../focus';
+import { createNavStore } from '../../nav/store';
 import { createPlaybackController, type PlayerLike } from '../../player/controller';
 import { ServicesContext } from '../../services';
+import { Shell, type ShellProps } from '../../shell/Shell';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { Screen as PlayerScreen } from '../player/index';
+import { PREF } from '../settings/prefs';
 import { Screen } from './index';
 import { cellRenderProbe } from './ChannelRow';
 import { findByNumber, groupNumbers, initials, numbering } from './channels';
@@ -193,7 +196,8 @@ function holdRows(h: Harness) {
 const ok = async (pos: number) => { await act(async () => { await setFocus(`live-ch-${pos}`); }); press('Enter'); await act(async () => { await Promise.resolve(); }); };
 const pushes = (h: Harness) => h.navCalls.filter((c) => c.screen === 'player').length;
 
-/** Puts the real controller behind the screen: loads by rid, leases held, panel requests (they wait for `hold`). */
+/** Puts the real controller behind the screen: loads by rid, leases held (revoke() takes the newest), panel requests
+ *  (they wait for `hold`). `hold` and `stopMs` are read at each use. */
 function realPlayback(h: Harness, o: { active: number; max: number; hold?: Promise<void>; stopMs?: number }) {
   const on = new Map<string, (p: unknown) => void>();
   const status = (s: string) => on.get('statusChange')!({ status: s, previous: 'idle' });
@@ -204,7 +208,7 @@ function realPlayback(h: Harness, o: { active: number; max: number; hold?: Promi
     stop: async () => { if (o.stopMs) await new Promise((r) => { setTimeout(r, o.stopMs); }); },
   } as unknown as PlayerLike;
   const row = h.data.row.bind(h.data);                    // the controller's own reads are never held
-  const x = { loads: [] as number[], asks: 0, leases: 0, playback: createPlaybackController({
+  const x = { loads: [] as number[], asks: 0, leases: 0, revoke: (): void => undefined, playback: createPlaybackController({
     createPlayer: async () => player,
     resolvers: { fake: async () => ({ plugin: 'fake', resolve: async (q: { row: RowView }) => ({ url: `https://h.example/${q.row.ref.rid}.ts`, live: true }) }) as unknown as PlayResolver },
     target: h.services.target,
@@ -214,7 +218,10 @@ function realPlayback(h: Harness, o: { active: number; max: number; hold?: Promi
       playCfg: async () => ({ plugin: 'fake', cfg: {}, account: 'acc', maxConnections: o.max, canAdmit: true }),
       admit: async () => { x.asks++; await o.hold; return { active: o.active, max: o.max }; },
     },
-    guard: { get inUse() { return x.leases; }, leases: () => [], acquire: async () => { x.leases++; return { release: () => { x.leases--; }, onRevoke: () => undefined }; } } as never,
+    guard: { get inUse() { return x.leases; }, leases: () => [], acquire: async () => {
+      x.leases++;
+      return { release: () => { x.leases--; }, onRevoke: (cb: () => void) => { x.revoke = () => { x.leases--; cb(); }; } };
+    } } as never,
     lessons: createLessonStore(createMemoryKv()), marks: () => undefined, keepAwake: { on() {}, off() {} },
   }) };
   h.services = { ...h.services, playback: x.playback };
@@ -548,6 +555,188 @@ describe('Live: CH± while an OK still reads its row', () => {
     expect(h.playback.callsOf('zap').map((c) => c.args[0])).toEqual([1]);
     expect(pushes(h)).toBe(1);
     expect(h.playback.callsOf('stop')).toHaveLength(0);
+  });
+});
+
+describe('Live: the old stream still closes (real Shell, Player and controller)', () => {
+  const closes = [80, 500];
+  beforeAll(async () => { await Promise.all([import('../player/index'), import('../home/index')]); }); // the Shell's lazy screens
+
+  /** The app on Live; 'OK previews first' with `previews`. */
+  async function app(previews: boolean) {
+    const h = harness();
+    const o: Parameters<typeof realPlayback>[1] = { active: 0, max: 5 };
+    const x = realPlayback(h, o);
+    Object.assign(h.data, { warnings: () => [], thread: () => undefined, setActivity: () => undefined });
+    const services = { ...h.services, settings: { get: (k: string) => (k === PREF.previews ? previews : undefined), on: () => () => undefined } };
+    const nav = createNavStore('live');
+    renderWith(h, <Shell services={services as unknown as ShellProps['services']} nav={nav} />);
+    await flush(100);
+    const go = async (f: () => void) => { await act(async () => { f(); }); await flush(5); };
+    const top = () => nav.getState().stack[nav.getState().stack.length - 1]!.screen;
+    /** To Home and back to Live, before the close ends. */
+    const homeAndBack = async () => {
+      await go(() => nav.push('home'));
+      expect(screen.getByTestId('screen-home')).toBeTruthy();
+      await go(() => nav.back());
+      expect(screen.getByTestId('screen-live')).toBeTruthy();
+    };
+    return { h, o, x, top, homeAndBack };
+  }
+  const playing = (x: ReturnType<typeof realPlayback>, rid: number, layout: string) => {
+    expect(x.leases).toBe(1);
+    expect(x.playback.state()).toMatchObject({ status: 'playing', layout, ref: { rid } });
+  };
+
+  it.each(closes)('T1, %d ms: preview > Home > back > OK on another channel > CH+: the OK plays', async (stopMs) => {
+    const { h, o, x, homeAndBack } = await app(true);
+    await ok(3);
+    await flush(15_000);
+    playing(x, 1003, 'preview');
+    o.stopMs = stopMs;
+    await homeAndBack();
+    const rows = holdRows(h);
+    await ok(6);
+    press('PageUp');
+    await flush(30);
+    expect(x.playback.state().status).toBe('playing');    // still closing
+    rows[0]!.open();
+    await flush(10_000);
+    expect(x.loads).toEqual([1003, 1006]);
+    playing(x, 1006, 'preview');
+  });
+
+  it.each(closes)('T2, %d ms: Player > Back > OK on the same channel plays it again', async (stopMs) => {
+    const { o, x, top } = await app(false);
+    await ok(3);
+    await flush(15_000);
+    expect(top()).toBe('player');
+    playing(x, 1003, 'full');
+    o.stopMs = stopMs;
+    press('Escape');
+    await flush(5);
+    expect(top()).toBe('live');
+    await ok(3);
+    await flush(10_000);
+    expect(x.loads).toEqual([1003, 1003]);
+    expect(top()).toBe('player');
+    playing(x, 1003, 'full');
+  });
+
+  it.each(closes)('T3, %d ms: OK (opening) > Home > back > OK on the same channel plays it', async (stopMs) => {
+    const { o, x, top, homeAndBack } = await app(false);
+    await ok(3);                                          // the player exists, idle
+    await flush(15_000);
+    press('Escape');
+    await flush(25_000);
+    const g = gate();
+    Object.assign(o, { hold: g.wait, stopMs });
+    await ok(6);
+    await flush(stopMs + 50);
+    expect(x.asks).toBe(2);                               // waits for the panel
+    await homeAndBack();
+    g.open();
+    o.hold = undefined;
+    await ok(6);
+    await flush(10_000);
+    expect(x.loads).toEqual([1003, 1006]);
+    expect(top()).toBe('player');
+    playing(x, 1006, 'full');
+  });
+
+  it.each(closes)('T6, %d ms: preview > Home > back > OK on the same channel plays it in the preview', async (stopMs) => {
+    const { o, x, top, homeAndBack } = await app(true);
+    await ok(3);
+    await flush(15_000);
+    o.stopMs = stopMs;
+    await homeAndBack();
+    await ok(3);
+    await flush(10_000);
+    expect(x.loads).toEqual([1003, 1003]);
+    expect(top()).toBe('live');
+    playing(x, 1003, 'preview');
+  });
+
+  it.each(closes)('lease revoked, %d ms: OK on the same channel plays it again in the preview', async (stopMs) => {
+    const { o, x, top } = await app(true);
+    await ok(3);
+    await flush(15_000);
+    o.stopMs = stopMs;
+    await act(async () => { x.revoke(); });
+    await ok(3);
+    await flush(25_000);
+    expect(x.loads).toEqual([1003, 1003]);
+    expect(top()).toBe('live');
+    playing(x, 1003, 'preview');
+  });
+
+  it.each(closes)('lease revoked, %d ms: CH+ leaves the OK that reads its row', async (stopMs) => {
+    const { h, o, x } = await app(true);
+    await ok(3);
+    await flush(15_000);
+    o.stopMs = stopMs;
+    await act(async () => { x.revoke(); });
+    const rows = holdRows(h);
+    await ok(6);
+    press('PageUp');
+    await flush(30);
+    rows[0]!.open();
+    await flush(25_000);
+    expect(x.loads).toEqual([1003, 1006]);
+    playing(x, 1006, 'preview');
+  });
+
+  it.each([['during the close', 80, 5], ['during the close', 500, 5], ['after it', 80, 1_000]])('lease revoked in Player, a channel pick %s (%d ms) has its picture', async (_n, stopMs, after) => {
+    const { h, o, x, top } = await app(false);
+    await ok(3);
+    await flush(15_000);
+    playing(x, 1003, 'full');
+    o.stopMs = stopMs;
+    await act(async () => { x.revoke(); });
+    await flush(after);
+    press('ArrowLeft');
+    await flush(10);
+    const options = Array.from(document.querySelectorAll('[data-testid^="player-opt-"]'));
+    fireEvent.click(options.find((e) => e.textContent!.includes(h.data.section(FAKE_SOURCE_ID, 'live')!.name(4)))!);
+    await flush(25_000);
+    expect(x.loads).toEqual([1003, 1004]);
+    expect(top()).toBe('player');
+    playing(x, 1004, 'full');
+  });
+
+  it.each(closes)('app hidden, %d ms: OK on another channel, then on the one that was playing: show plays that one', async (stopMs) => {
+    const { o, x } = await app(true);
+    await ok(3);
+    await flush(15_000);
+    o.stopMs = stopMs;
+    await act(async () => { void x.playback.setHidden(true); });
+    await ok(6);
+    await flush(20);
+    await ok(3);
+    await flush(25_000);
+    expect(x.loads).toEqual([1003]);
+    await act(async () => { void x.playback.setHidden(false); });
+    await flush(10_000);
+    expect(x.loads).toEqual([1003, 1003]);
+    playing(x, 1003, 'preview');
+  });
+
+  it.each([0, ...closes])('app hidden, %d ms: Back from Player to the preview still shows the stream there after show', async (stopMs) => {
+    const { o, x, top } = await app(true);
+    await ok(3);
+    await flush(15_000);
+    await ok(3);                                          // second OK: Player
+    await flush(10);
+    expect(top()).toBe('player');
+    o.stopMs = stopMs;
+    await act(async () => { void x.playback.setHidden(true); });
+    press('Escape');
+    await flush(25_000);
+    expect(top()).toBe('live');
+    await act(async () => { void x.playback.setHidden(false); });
+    await flush(10_000);
+    expect(x.loads).toEqual([1003, 1003]);
+    playing(x, 1003, 'preview');
   });
 });
 

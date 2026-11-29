@@ -1275,6 +1275,73 @@ describe('PlaybackController: connection round 4', () => {
     });
   });
 
+  describe('once a close starts, state() has nothing left to step from or to reuse', () => {
+    type X = ReturnType<typeof setup>;
+    const ends: [string, (x: X) => void][] = [
+      ['stop()', (x) => { void x.c.stop(); }],
+      ['a lease revoke', (x) => { void x.guard.acquire('h.example:8443', 'main'); }],
+      ['hide', (x) => { void x.c.setHidden(true); }],
+    ];
+    const cases = ends.flatMap(([name, close]) => [80, 500].map((ms) => [name, ms, close] as const));
+    const slowStop = (player: FakePlayer, ms: number) => {
+      const stop = player.stop.bind(player);
+      player.stop = async () => { await stop(); await wait(ms); };
+    };
+
+    it.each(cases)('%s, %d ms: ref and layout change at once, status and activity when the close ends', async (_n, ms, close) => {
+      const x = setup();
+      const { c, player, activity } = x;
+      await play(c, 1);
+      c.layout('preview');
+      const seen: string[] = [];
+      c.on((s) => { seen.push(`${s.status}/${s.layout}/${String(s.ref?.rid)}`); });
+      slowStop(player, ms);
+      close(x);
+      expect(c.state()).toMatchObject({ status: 'playing', layout: 'hidden' });
+      expect(c.state().ref).toBeUndefined();
+      expect(seen[seen.length - 1]).toBe('playing/hidden/undefined');
+      await vi.advanceTimersByTimeAsync(ms - 1);
+      expect(c.state().status).toBe('playing');
+      expect(activity).toEqual([true]);                 // background sync stays paused
+      await vi.advanceTimersByTimeAsync(1);
+      expect(c.state()).toMatchObject({ status: 'idle', layout: 'hidden' });
+      expect(c.state().ref).toBeUndefined();
+      expect(activity).toEqual([true, false]);
+    });
+
+    it.each(cases)('%s, %d ms: a play during the close has its own ref and layout; it opens after the close', async (name, ms, close) => {
+      const x = setup({ maxConnections: 3 });
+      const { c, player } = x;
+      await play(c, 1);
+      c.layout('preview');
+      slowStop(player, ms);
+      close(x);
+      await vi.advanceTimersByTimeAsync(10);
+      if (name === 'hide') void c.setHidden(false);
+      void c.play({ ref: rowOf(5).ref, row: rowOf(5) });
+      c.layout('full');
+      expect(c.state()).toMatchObject({ status: 'loading', layout: 'full', ref: rowOf(5).ref });
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(c.state()).toMatchObject({ status: 'playing', layout: 'full', ref: rowOf(5).ref });
+      expect(player.loads.map(rid)).toEqual(['101', '105']);
+      expect(player.atLoad.map((l) => l.stillOpen)).toEqual([false, false]);
+    });
+
+    it.each([80, 500])('hide, %d ms, then show: the ref and the layout saved by hide are back', async (ms) => {
+      const { c, player } = setup();
+      await play(c, 1);
+      c.layout('preview');
+      slowStop(player, ms);
+      void c.setHidden(true);
+      await vi.advanceTimersByTimeAsync(10);
+      void c.setHidden(false);
+      expect(c.state()).toMatchObject({ status: 'loading', layout: 'preview', ref: rowOf(1).ref });
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(c.state()).toMatchObject({ status: 'playing', layout: 'preview', ref: rowOf(1).ref });
+      expect(player.loads.map(rid)).toEqual(['101', '101']);
+    });
+  });
+
   describe('every start closes the old stream first (C1)', () => {
     const rowB: RowView = { ref: { source: 'src_b', kind: 'live', rid: 205 }, name: 'B', ext: 1 };
     const cfgFor = (b: () => Promise<Awaited<ReturnType<ControllerDeps['data']['playCfg']>>>): ControllerDeps['data']['playCfg'] =>

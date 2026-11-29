@@ -58,10 +58,8 @@ export function createStarter(playback: PlaybackController): Starter {
       finish();
     },
     zap(delta) {
-      const p = playback.state();
-      // With nothing to step from CH± does nothing and the press goes on. A close in progress keeps its last status, so
-      // only a stream on screen or one this screen is opening counts.
-      if (p.ref?.kind === 'live' && p.status !== 'idle' && (opening || p.layout !== 'hidden')) update(opening, opening);
+      // With nothing to step from (no ref: idle, or its stream closes) CH± does nothing and the press goes on.
+      if (playback.state().ref?.kind === 'live') update(opening, opening);
       playback.zap(delta);
     },
     leave() {

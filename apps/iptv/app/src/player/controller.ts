@@ -737,13 +737,16 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     stopProgressTimer();
     void saveProgress(); // reads the position now: the write never delays the close
     sess = undefined;
+    // With the session goes its ref: screens have nothing to step from or reuse. The layer is hidden at once too, but the
+    // status (and with it background sync) changes only when the stream is closed. The row stays: Player shows it.
+    set({ ref: undefined, layout: 'hidden' });
     abortLoad();
     if (player) await player.stop();
     if (mine !== token) return; // a newer play or stop closes and owns the state
     releaseLease();
     deps.keepAwake.off();
-    // Nothing plays any more: the layer goes back to its hidden box, so no black full-screen video stays over the screens.
-    // Not with a play kept for show: hide resets the layout before the close, and a screen may have chosen one since.
+    // Nothing plays any more: a layout chosen during the close goes too, so no black full-screen video stays over the
+    // screens. Not with a play kept for show: that layout is the one to show it in.
     set({ status: 'idle', error: null, waiting: undefined, currentTime: 0, ...(hiddenResume ? {} : { layout: 'hidden' as const }) });
     if (lastActivity !== false) { lastActivity = false; deps.data.setActivity({ playing: false }); }
   }
@@ -866,7 +869,6 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
         if (sess) {
           hiddenResume = Object.assign({}, sess.req, sess.idx !== undefined ? { idx: sess.idx } : {});
           hiddenLayout = st.layout;
-          set({ layout: 'hidden' });
           await stopInternal();
         }
       } else if (hiddenResume) {

@@ -65,7 +65,10 @@ export function Screen({ params, nav }: ScreenProps) {
   const t = playerStrings(locale);
   const st = usePlayback(playback);
   const host = useRef<View>(null);
-  const source: SourceId | undefined = st.ref?.source ?? data.activeSource();
+  // There is no ref once the stream closes (also for hide, until show): Player keeps the row's item, so its source,
+  // keys and Back stay the same.
+  const item = st.ref ?? st.row?.ref;
+  const source: SourceId | undefined = item?.source ?? data.activeSource();
   const section = source ? data.section(source, 'live') : undefined;
 
   useEffect(() => {
@@ -121,6 +124,8 @@ export function Screen({ params, nav }: ScreenProps) {
    *  Leaving Player itself never stops the stream (Back to the preview pane keeps it). */
   const pick = useRef<object | undefined>(undefined);
   useEffect(() => () => { pick.current = undefined; }, []);
+  /** Every play from Player is shown full screen: a close (a revoked lease) has hidden the layer. */
+  const play = useCallback((req: Parameters<PlaybackController['play']>[0]) => { playback.layout('full'); return playback.play(req); }, [playback]);
   const zap = useCallback((d: 1 | -1) => { pick.current = undefined; playback.zap(d); }, [playback]);
   const playIndex = useCallback(async (i: number) => {
     if (!source) return;
@@ -129,29 +134,29 @@ export function Screen({ params, nav }: ScreenProps) {
     if (pick.current !== mine) return;
     notePlayed(source, i);
     setOverlay('none');
-    await playback.play({ ref: row.ref, row });
-  }, [data, source, playback]);
+    await play({ ref: row.ref, row });
+  }, [data, source, play]);
 
   const now = nn && nn.idx === idx && nn.now && nn.now.stop > nowSec ? nn.now : undefined;
   const archive = !!st.row?.archiveDays;
   const watchFromStart = useCallback(() => {
     if (!st.row || !now) return false;
     pick.current = undefined;
-    void playback.play({ ref: st.row.ref, row: st.row, catchup: { start: now.start, durationSec: now.stop - now.start } });
+    void play({ ref: st.row.ref, row: st.row, catchup: { start: now.start, durationSec: now.stop - now.start } });
     return true;
-  }, [st.row, now, playback]);
+  }, [st.row, now, play]);
 
   const goBack = useCallback(() => {
     pick.current = undefined;
     useLiveSession.setState({ returning: true });
     // Back to the preview pane (the controller keeps its last box), else nothing plays and the layer is hidden again.
-    if (st.ref?.kind === 'live' && !st.catchup && (params?.preview === 1 || params?.preview === '1')) playback.layout('preview');
+    if (item?.kind === 'live' && !st.catchup && (params?.preview === 1 || params?.preview === '1')) playback.layout('preview');
     else { playback.layout('hidden'); void playback.stop(); }
     nav.back();
-  }, [params, playback, nav, st.ref, st.catchup]);
+  }, [params, playback, nav, item, st.catchup]);
 
   const transport = playback as PlaybackController & Transport;
-  const vod = !!st.ref && (st.ref.kind !== 'live' || !!st.catchup);
+  const vod = !!item && (item.kind !== 'live' || !!st.catchup);
   const togglePause = useCallback(() => { transport.togglePause?.(); showHud(); }, [transport, showHud]);
   const seek = useCallback((d: number) => { transport.seekBy?.(d); showHud(); }, [transport, showHud]);
 

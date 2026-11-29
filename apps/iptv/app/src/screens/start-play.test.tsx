@@ -99,8 +99,8 @@ describe('start-play', () => {
     const shown: number[] = [];
     for (const [state, plays] of [
       [{ status: 'playing', layout: 'preview', ref: req(9).ref }, []],
-      [{ status: 'playing', layout: 'hidden', ref: req(9).ref }, [1]],             // its stream is closing
-      [{ status: 'idle', layout: 'hidden', ref: req(9).ref }, [1]],
+      [{ status: 'error', layout: 'preview', ref: req(9).ref }, []],
+      [{ status: 'playing', layout: 'hidden', ref: undefined }, [1]],              // its stream is closing
       [{ status: 'playing', layout: 'preview', ref: { ...req(9).ref, kind: 'movie' } }, [1]],
       [{ status: 'idle', layout: 'hidden' }, [1]],
     ] as [Parameters<FakePlaybackController['setState']>[0], number[]][]) {

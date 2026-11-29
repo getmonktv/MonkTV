@@ -69,7 +69,7 @@ export class FakePlaybackController implements PlaybackController {
   }
   stop(): Promise<void> {
     this.calls.push({ method: 'stop', args: [] });
-    this.setState({ status: 'idle', error: null, currentTime: 0 });
+    this.setState({ status: 'idle', layout: 'hidden', ref: undefined, error: null, currentTime: 0 });
     return Promise.resolve();
   }
   layout(mode: PlaybackState['layout'], rect?: Rect): void {

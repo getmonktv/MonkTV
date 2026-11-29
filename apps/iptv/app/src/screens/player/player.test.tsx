@@ -225,6 +225,57 @@ describe('Player screen', () => {
   });
 });
 
+describe('Player without a ref (its stream closes or the app is hidden)', () => {
+  const close = (h: Harness) => act(async () => { h.playback.setState({ status: 'playing', layout: 'hidden', ref: undefined }); });
+
+  it('keeps the channel: a pick plays from its source, not from the active one', async () => {
+    const { h } = await open();
+    await close(h);
+    h.data.activeSource = () => 'src_b';
+    await act(async () => { h.playback.setState({}); });
+    press('ArrowLeft');
+    await flush(10);
+    fireEvent.click(screen.getByTestId('player-channels').querySelector('[data-testid^="player-opt-"]')!);
+    await flush(10);
+    const plays = h.playback.callsOf('play').map((c) => c.args[0].ref.source);
+    expect(plays).toEqual([FAKE_SOURCE_ID, FAKE_SOURCE_ID]);
+  });
+
+  it('VOD stays VOD: no zap and no channel list', async () => {
+    const h: Harness = harness();
+    const row = { ref: { source: FAKE_SOURCE_ID, kind: 'movie' as const, rid: 1 }, name: 'A movie', ext: 3, containerExt: 3 };
+    await h.playback.play({ ref: row.ref, row });
+    renderWith(h, <Screen nav={h.nav} />);
+    await flush(10);
+    await close(h);
+    press('ArrowUp'); press('ArrowLeft');
+    await flush(10);
+    expect(h.playback.callsOf('zap')).toHaveLength(0);
+    expect(screen.queryByTestId('player-channels')).toBeNull();
+    expect(screen.getByTestId('player-position')).toBeTruthy();
+    press('Escape');
+    expect(h.playback.callsOf('stop')).toHaveLength(1);
+    expect(h.playback.state().layout).toBe('hidden');
+  });
+
+  it('Watch from start shows its stream full screen', async () => {
+    const { h } = await open({ archive: true });
+    expect(screen.getByTestId('player-catchup')).toBeTruthy();
+    await close(h);
+    press('F1');
+    expect(h.playback.callsOf('play').pop()!.args[0].catchup).toBeDefined();
+    expect(h.playback.state().layout).toBe('full');
+  });
+
+  it('Back to the preview pane keeps the play saved for show', async () => {
+    const { h } = await open({ params: { preview: 1 } });
+    await close(h);
+    press('Escape');
+    expect(h.playback.callsOf('stop')).toHaveLength(0);
+    expect(h.playback.state().layout).toBe('preview');
+  });
+});
+
 describe('Player: a channel pick whose row is still read', () => {
   /** Opens Player and its channel list; `choose(k)` picks the k-th option on screen, whose row waits for the test. */
   async function pick(o: Parameters<typeof open>[0] = {}) {
