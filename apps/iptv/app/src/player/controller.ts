@@ -130,6 +130,8 @@ export function httpStatusOf(e: PlayerError): number | undefined {
   return typeof v === 'number' && v > 0 ? v : undefined;
 }
 
+type PlayCfg = Awaited<ReturnType<ControllerDeps['data']['playCfg']>>;
+
 interface AdmitAnswer { active?: number; max?: number }
 const isFull = (a: AdmitAnswer | undefined): boolean =>
   !!a && typeof a.max === 'number' && a.max > 0 && typeof a.active === 'number' && a.active >= a.max;
@@ -243,7 +245,11 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   const cancels = new Set<() => void>();
   let loadAbort: AbortController | undefined;
   let lastActivity: boolean | undefined;
-  const cfgCache = new Map<SourceId, Promise<Awaited<ReturnType<ControllerDeps['data']['playCfg']>>>>();
+  /** playCfg per source and the section objects (`of`) read when it was asked: a refresh replaces them, so a newer
+   *  catalog asks again. */
+  const cfgCache = new Map<SourceId, { p: Promise<PlayCfg>; of: readonly unknown[] }>();
+  /** The cfg a row first opened with: every later attempt on the same row object keeps it (its locator matches it). */
+  const rowCfg = new WeakMap<RowView, PlayCfg>();
   const verdicts = new Map<string, 'yes' | 'no' | 'unknown'>();
   const subs = new Set<(s: PlaybackState) => void>();
   const zapLists = new Map<SourceId, ArrayLike<number>>();
@@ -348,10 +354,14 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     return out;
   }
 
-  function cfgOf(source: SourceId): ReturnType<ControllerDeps['data']['playCfg']> {
-    let p = cfgCache.get(source);
-    if (!p) { p = deps.data.playCfg(source); cfgCache.set(source, p); p.catch(() => cfgCache.delete(source)); }
-    return p;
+  function cfgOf(source: SourceId): Promise<PlayCfg> {
+    const of = VERDICT_KINDS.map((k) => deps.data.section(source, k));
+    const hit = cfgCache.get(source);
+    if (hit && hit.of.every((x, i) => x === of[i])) return hit.p;
+    const e = { p: new Promise<PlayCfg>((resolve) => { resolve(deps.data.playCfg(source)); }), of };
+    cfgCache.set(source, e);
+    e.p.catch(() => { if (cfgCache.get(source) === e) cfgCache.delete(source); });
+    return e.p;
   }
 
   async function saveProgress(): Promise<void> {
@@ -525,6 +535,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   }
 
   async function start(req: PlayArg, s: Session): Promise<void> {
+    // The cfg of the catalog on screen at the press (its RPC runs while the old stream closes), or the row's own.
+    const cfgP = rowCfg.get(s.row) ?? cfgOf(req.ref.source);
     // Close before open (§5.11), first of all: the load in flight is aborted, the player stopped (engine destroyed:
     // fetch aborted, media element unloaded) and the previous lease released. It never waits for the cfg or the resolver.
     abortLoad();
@@ -532,8 +544,9 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     if (s.token !== token) return;
     releaseLease();
     // playCfg answers { plugin, cfg, account, maxConnections, canAdmit, secrets }: only `cfg` goes to the resolver.
-    const pc = await cfgOf(req.ref.source);
+    const pc = await cfgP;
     if (s.token !== token) return;
+    rowCfg.set(s.row, pc);
     const resolverLoad = deps.resolvers[pc.plugin];
     if (!resolverLoad) throw makeError('UNSUPPORTED_FEATURE', { message: `no resolver for ${pc.plugin} in this build` });
     const resolver = await resolverLoad();

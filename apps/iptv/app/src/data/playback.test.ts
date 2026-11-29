@@ -18,6 +18,9 @@ import {
   RowFlag, createAccountMeter, createConnectionGuard, createLessonStore, createMemoryKv, type PlayResolver, type RowView,
 } from '@tuo/source-core';
 import { xtreamResolver } from '@tuo/source-xtream/resolver';
+// Tests are never bundled: the real M3U parser makes the template tables of two list versions.
+// eslint-disable-next-line no-restricted-imports
+import { m3uSource } from '@tuo/source-m3u';
 import { m3uResolver } from '@tuo/source-m3u/resolver';
 import { migrateUser } from '@tuo/catalog-store';
 import { accountIdentity } from '@tuo/source-core';
@@ -113,6 +116,7 @@ function setup(o: {
   writeProgress?: () => Promise<void>;
   /** Added to (or replacing) the two real resolvers. */
   resolvers?: ControllerDeps['resolvers'];
+  section?: ControllerDeps['data']['section'];
 } = {}) {
   const player = new FakePlayer();
   // Xtream sources answer the account check from the panel model unless the test brings its own `admit`.
@@ -141,7 +145,7 @@ function setup(o: {
     },
     target: { id: 'web', liveFormats: ['m3u8', 'ts'], canSetForbiddenHeaders: false, corsApplies: true, deviceClass: 'desktop' },
     data: {
-      section: () => section,
+      section: o.section ?? (() => section),
       row: async (_s, _k, i) => (o.rowRpc ? o.rowRpc(i) : (o.row ?? rowOf)(i)),
       // The worker's rid lookup (screens never pass an index).
       indexOf: async (ref) => Number(ref.rid) - 100,
@@ -1455,6 +1459,183 @@ describe('PlaybackController: connection round 4', () => {
       await c.setHidden(false);
       await vi.advanceTimersByTimeAsync(5_000);
       expect(player.loads.map(rid)).toEqual(['104', '106']);
+    });
+  });
+
+  describe('the cfg of an open matches its catalog (C4)', () => {
+    type PlayCfg = Awaited<ReturnType<ControllerDeps['data']['playCfg']>>;
+    type Opts = NonNullable<Parameters<typeof setup>[0]>;
+    /** A source whose refresh replaces its section objects (as the client does on every hot event) and its cfg. */
+    const refreshable = (cfg: (v: number) => PlayCfg) => {
+      let v = 1;
+      let cur = { ...section };
+      const calls: number[] = [];
+      const opts: Opts = { section: () => cur, playCfg: async () => { calls.push(v); return cfg(v); } };
+      return { refresh() { v++; cur = { ...section }; }, calls, opts };
+    };
+    /** Xtream cfg v answers from host h<v>, so the URL shows which cfg an open used. */
+    const hostCfg = (v: number): PlayCfg => ({ ...xtreamPlayCfg(3), cfg: { ...xtreamPlayCfg(3).cfg, base: `https://h${v}.example` }, canAdmit: true });
+    const opened = (player: FakePlayer) => player.loads.map((x) => `${new URL(x.url).hostname.split('.')[0]}/${rid(x)}`);
+
+    it('an M3U refresh that reorders the templates: a new row opens its live URL, also after hide and show', async () => {
+      const parse = async (text: string) => {
+        const rows: Record<string, RowView[]> = { live: [], movie: [], series: [] };
+        const sink = (k: string) => ({ categories() { /* not needed */ }, rows(b: RowView[]) { rows[k]!.push(...b); } });
+        const log = { info() {}, warn() {}, debug() {}, error() {} };
+        const reports = await m3uSource.open({ text } as never, { http: {}, log, target: { id: 'web', liveFormats: ['ts', 'm3u8'] }, now: () => Date.now() } as never)
+          .sync(['live', 'movie', 'series'], { live: sink('live'), movie: sink('movie'), series: sink('series') } as never, {
+            signal: { aborted: false, addEventListener() {}, removeEventListener() {} }, paused: () => false,
+            limits: { maxRows: { live: 10, movie: 10, series: 10 }, batchRows: 10, maxFieldBytes: 4096 },
+          } as never);
+        const r = rows.live![0] as unknown as { rid: number; name: string; ext: number; loc: RowView['loc'] };
+        const row: RowView = { ref: { source: 'src_a', kind: 'live', rid: r.rid }, name: r.name, ext: r.ext, loc: r.loc } as RowView;
+        return { row, templates: reports.reduce<unknown[]>((all, x) => all.concat(x.templates ?? []), []) };
+      };
+      const tv = '#EXTINF:-1 group-title="TV",News\nhttp://panel.example:80/live/U/P/10.ts\n';
+      const film = '#EXTINF:-1 group-title="VOD",Film (2020)\nhttp://panel.example:80/movie/U/P/10.mkv\n';
+      vi.useRealTimers();
+      const lists = [await parse(`#EXTM3U\n${tv}${film}`), await parse(`#EXTM3U\n${film}${tv}`)];
+      vi.useFakeTimers();
+      const src = refreshable((v) => ({ plugin: 'm3u', cfg: { templates: lists[v - 1]!.templates }, account: ACC }));
+      const { c, player } = setup({ plugin: 'm3u', settings: { connectionLimit: 'unlimited' }, ...src.opts });
+      await c.play({ ref: lists[0]!.row.ref, row: lists[0]!.row });
+      src.refresh();
+      await c.play({ ref: lists[1]!.row.ref, row: lists[1]!.row });
+      await c.setHidden(true);
+      await c.setHidden(false);
+      expect(player.loads.map((x) => x.url)).toEqual(Array(3).fill('http://panel.example:80/live/U/P/10.ts'));
+    });
+
+    it('the row of before a refresh, shown again after it, still opens with its own cfg', async () => {
+      const src = refreshable(hostCfg);
+      const { c, player } = setup({ maxConnections: 3, ...src.opts });
+      const old = rowOf(1);
+      await c.play({ ref: old.ref, row: old });
+      src.refresh();
+      await play(c, 3);
+      await c.play({ ref: old.ref, row: old });           // Watch from start, or OK on a row a screen still holds
+      expect(opened(player)).toEqual(['h1/101', 'h2/103', 'h1/101']);
+    });
+
+    it.each<[string, (x: ReturnType<typeof setup>, refresh: () => void) => Promise<void>]>([
+      ['the alternate format', async ({ c, player }, refresh) => {
+        player.beforeOpen = () => { if (player.loads.length === 0) refresh(); };
+        player.failNext = [makeError('UNSUPPORTED_CONTAINER')];
+        await play(c, 1);
+      }],
+      ['the limit retry', async ({ c, player }, refresh) => {
+        player.failNext = [makeError('NETWORK_HTTP_STATUS', { params: { httpStatus: 458 } })];
+        await play(c, 1);
+        refresh();
+        await vi.advanceTimersByTimeAsync(5_000);
+      }],
+      ['a reconnect', async ({ c, player }, refresh) => {
+        await play(c, 1);
+        refresh();
+        player.emit('error', drop());
+        await vi.advanceTimersByTimeAsync(5_000);
+      }],
+      ['Retry', async ({ c }, refresh) => { await play(c, 1); refresh(); await c.retry(); }],
+      ['hide and show', async ({ c }, refresh) => { await play(c, 1); refresh(); await c.setHidden(true); await c.setHidden(false); }],
+      ['a refresh while hidden', async ({ c }, refresh) => { await play(c, 1); await c.setHidden(true); refresh(); await c.setHidden(false); }],
+    ])('%s keeps the cfg of the first open', async (_n, act) => {
+      const src = refreshable(hostCfg);
+      const x = setup({ maxConnections: 3, ...src.opts });
+      await act(x, src.refresh);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(opened(x.player)).toEqual(['h1/101', 'h1/101']);
+    });
+
+    it('canAdmit and the account follow a refresh: the panel is asked before the load, with the new account', async () => {
+      const src = refreshable((v) => (v === 1
+        ? { plugin: 'm3u', cfg: {}, account: 'm.example' }
+        : { plugin: 'm3u', cfg: {}, account: ACC, canAdmit: true }));
+      const loc = (i: number): RowView => ({ ref: rowOf(i).ref, name: 'M', ext: 1, loc: { k: 'url', url: `https://cdn.example/${100 + i}.ts` } });
+      const { c, player, guard, panel } = setup({ plugin: 'm3u', canAdmit: true, ...src.opts });
+      await c.play({ ref: loc(1).ref, row: loc(1) });
+      expect(panel.asks.length).toBe(0);
+      src.refresh();
+      await vi.advanceTimersByTimeAsync(5_000);
+      let asksAtOpen = -1;
+      player.beforeOpen = () => { asksAtOpen = panel.asks.length; };
+      void c.play({ ref: loc(3).ref, row: loc(3) });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(player.loads.length).toBe(2);
+      expect(asksAtOpen).toBe(1);
+      expect(guard.leases(ACC).length).toBe(1);
+      expect(guard.inUse).toBe(1);
+    });
+
+    it('a refresh during a slow player.stop() does not change the cfg chosen at the press', async () => {
+      const src = refreshable(hostCfg);
+      const { c, player } = setup({ maxConnections: 3, ...src.opts });
+      await play(c, 1);
+      const stop = player.stop.bind(player);
+      player.stop = async () => { await stop(); await wait(50); };
+      void c.play({ ref: rowOf(3).ref, row: rowOf(3) });
+      await vi.advanceTimersByTimeAsync(10);
+      src.refresh();
+      await vi.advanceTimersByTimeAsync(1_000);
+      void c.play({ ref: rowOf(4).ref, row: rowOf(4) });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(opened(player)).toEqual(['h1/101', 'h1/103', 'h2/104']);
+    });
+
+    it('the cfg is read while the old stream closes, once per catalog', async () => {
+      const src = refreshable(hostCfg);
+      const { c, player } = setup({ maxConnections: 3, ...src.opts });
+      await play(c, 1);
+      for (let k = 0; k < 3; k++) { await vi.advanceTimersByTimeAsync(5_000); c.zap(1); }
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(player.loads.length).toBe(4);
+      expect(src.calls).toEqual([1]);
+      src.refresh();
+      const stop = player.stop.bind(player);
+      const atStop: number[] = [];
+      player.stop = async () => { await stop(); atStop.push(src.calls.length); };
+      for (let k = 0; k < 2; k++) { c.zap(1); await vi.advanceTimersByTimeAsync(5_000); }
+      expect(player.loads.length).toBe(6);
+      expect(src.calls).toEqual([1, 2]);
+      expect(atStop).toEqual([2, 2]);
+    });
+
+    it.each<[string, () => Promise<PlayCfg>]>([
+      ['rejects', () => Promise.reject(new Error('rpc'))],
+      ['throws', () => { throw new Error('rpc'); }],
+    ])('a playCfg that %s never blocks the close and can be retried', async (_n, broken) => {
+      const src = refreshable(hostCfg);
+      const ok = src.opts.playCfg!;
+      let down = false;
+      const { c, player, guard } = setup({ maxConnections: 3, ...src.opts, playCfg: (s) => (down ? broken() : ok(s)) });
+      await play(c, 1);
+      down = true;
+      src.refresh();
+      await play(c, 3);
+      expect(c.state().status).toBe('error');
+      expect(player.open).toBe(false);
+      expect(guard.inUse).toBe(0);
+      down = false;
+      await play(c, 3);
+      expect(opened(player)).toEqual(['h1/101', 'h2/103']);
+    });
+
+    it('an old playCfg failure does not drop the answer for the new catalog', async () => {
+      const src = refreshable(hostCfg);
+      const ok = src.opts.playCfg!;
+      let fail: (() => void) | undefined;
+      const { c, player } = setup({ maxConnections: 3, ...src.opts, playCfg: (s) => (fail ? ok(s)
+        : new Promise<PlayCfg>((_r, reject) => { fail = () => reject(new Error('rpc')); })) });
+      void c.play({ ref: rowOf(3).ref, row: rowOf(3) });   // its playCfg stays pending
+      await vi.advanceTimersByTimeAsync(0);
+      src.refresh();
+      void c.play({ ref: rowOf(4).ref, row: rowOf(4) });
+      await vi.advanceTimersByTimeAsync(0);
+      fail!();
+      await vi.advanceTimersByTimeAsync(0);
+      void c.play({ ref: rowOf(5).ref, row: rowOf(5) });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(opened(player)).toEqual(['h2/104', 'h2/105']);
+      expect(src.calls).toEqual([2]);
     });
   });
 });
