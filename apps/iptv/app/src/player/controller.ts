@@ -136,24 +136,16 @@ const defaultNetwork: NonNullable<ControllerDeps['network']> = {
   }),
 };
 
-type PlayArg = Parameters<PlaybackController['play']>[0] & {
-  /** "Play anyway" (after the explicit warning): this one attempt skips the account check and the released-session
-   *  rule, and a refusal ends it with no automatic retry. Never carried into reconnects or retries. */ force?: boolean;
-};
+type PlayArg = Parameters<PlaybackController['play']>[0];
 
 /** One play and all its attempts. The object is the generation: work for `s` is current while sess === s. */
 interface Session {
-  ref: PlayArg['ref'];
-  row: RowView;
   langApplied?: boolean;
   /** With the row's index: where CH± starts. */
   req: PlayArg;
   alternateTried: boolean;
+  /** The one automatic retry after a limit answer is spent (Play anyway starts without it). */
   limitRetried: boolean;
-  /** Started by Play anyway: no automatic limit retry. */
-  forced?: boolean;
-  /** One-shot flag for the next start(): skip the checks (Play anyway only). */
-  skipChecks?: boolean;
   key: string;
   /** Account identity, effective limit and whether the panel can be asked (set by start()). */
   account?: string;
@@ -161,13 +153,15 @@ interface Session {
   canAdmit?: boolean;
   /** Slots the resolver saw on the first attempt (connectionLimit), reused by the alternate-format attempt. */
   free?: number;
-  /** Reached 'playing' at least once (a later live failure is a drop, not a startup failure). */
-  played: boolean;
-  /** Inside a live recovery (between the drop and the reconnected stream playing). */
-  recovering: boolean;
+  /** 'starting' until it first plays (a later live failure is a drop, not a startup failure); 'recovering' between a live
+   *  drop and the reconnected stream playing. */
+  phase: 'starting' | 'playing' | 'recovering';
   /** Resolver hook for lessons that may only be stored once the attempt played (format swap). */
   onPlayed?: () => void;
 }
+
+/** `skip`: Play anyway's one attempt without the open gate. `alternate`: the other format of the same choice. */
+interface AttemptOptions { skip?: boolean; alternate?: boolean }
 
 export interface AppPlaybackController extends PlaybackController {
   /** Attaches the persistent <video> of the root player layer (§5.12: mounted once, never re-parented). */
@@ -246,12 +240,11 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   /** A CH± press whose session has not started: the key still rests (timer), or its row is being read. */
   let tune: { pos: number; timer?: ReturnType<typeof setTimeout> } | undefined;
   let progressTimer: ReturnType<typeof setInterval> | undefined;
-  /** The app is hidden: no play starts, the newest one is kept in hiddenResume for show. */
+  /** The app is hidden: no play starts. Show runs the newest one (what hide stopped, or a play made since) and restores
+   *  the layout that hide replaced with 'hidden', unless a screen chose one meanwhile. */
   let hidden = false;
-  let hiddenResume: PlayArg | undefined;
+  let resume: { req: PlayArg; layout?: PlaybackState['layout'] } | undefined;
   let layoutRect: Rect | undefined;
-  /** The layout hide replaced with 'hidden': show restores it unless a screen chose one meanwhile. */
-  let hiddenLayout: PlaybackState['layout'] | undefined;
   let verdictsRev = 0;
   let warming = false;
   const defaultOrders = new WeakMap<SectionView, { rev: number; list: Uint32Array }>();
@@ -286,13 +279,11 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
           // error event, which decides (recovery, retry or the error screen): neither is shown as is, and nothing is
           // without a session (a stop in progress).
           if (!s || status === 'idle' || status === 'error') return;
-          let shown = status;
-          if (s && s.recovering && (status === 'loading' || status === 'ready')) shown = 'buffering';
-          const patch: Partial<PlaybackState> = { status: shown };
-          if (s && status === 'playing') {
-            s.recovering = false;
+          const patch: Partial<PlaybackState> = { status: s.phase === 'recovering' && (status === 'loading' || status === 'ready') ? 'buffering' : status };
+          if (status === 'playing') {
             if (st.error) patch.error = null;
-            if (!s.played) { s.played = true; const h = s.onPlayed; s.onPlayed = undefined; if (h) { try { h(); } catch (_e) { /* lesson store */ } } }
+            if (s.phase === 'starting' && s.onPlayed) { try { s.onPlayed(); } catch (_e) { /* lesson store */ } }
+            s.phase = 'playing';
           }
           set(patch);
           if (status === 'paused' || status === 'ended') void saveProgress();
@@ -462,8 +453,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       for (;;) {
         const lag = s.canAdmit ? releaseLag : UNASKED_RELEASE_LAG_MS;
         const local = roomOf(account, allowanceOf(account, allowanceStored), s.limit ?? 1, lag) >= 1;
-        if (s.canAdmit && (!s.recovering || !local)) {
-          const a = await askPanel(s.ref.source, account);
+        if (s.canAdmit && (s.phase !== 'recovering' || !local)) {
+          const a = await askPanel(s.req.ref.source, account);
           if (sess !== s) return 'stale';
           if (isComplete(a)) {
             const limit = refreshLimit();
@@ -505,16 +496,17 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     set({ error: e, status: 'error' });
   }
 
-  async function start(req: PlayArg, s: Session): Promise<void> {
+  async function start(s: Session, o: AttemptOptions): Promise<void> {
+    const { req } = s;
     // The cfg of the catalog on screen at the press (its RPC runs while the old stream closes), or the row's own.
-    const cfgP = rowCfg.get(s.row) ?? cfgOf(req.ref.source);
+    const cfgP = rowCfg.get(req.row) ?? cfgOf(req.ref.source);
     // Close before open, first of all: it never waits for the cfg or the resolver.
     await closeStream();
     if (sess !== s) return;
     // playCfg answers { plugin, cfg, account, maxConnections, canAdmit, secrets }: only `cfg` goes to the resolver.
     const pc = await cfgP;
     if (sess !== s) return;
-    rowCfg.set(s.row, pc);
+    rowCfg.set(req.row, pc);
     const resolverLoad = deps.resolvers[pc.plugin];
     if (!resolverLoad) throw makeError('UNSUPPORTED_FEATURE', { message: `no resolver for ${pc.plugin} in this build` });
     const resolver = await resolverLoad();
@@ -527,9 +519,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const m = meters.get(account) ?? createAccountMeter(limit);
     m.setMaxConnections(limit);
     meters.set(account, m);
-    const skip = !!s.skipChecks;
-    s.skipChecks = false;
-    if (limit !== Infinity && !skip) {
+    if (limit !== Infinity && !o.skip) {
       // The open gate: a full line shows "account full" instead of evicting another viewer (ARVIO #849/#867), and the
       // streams the panel still counts for this device stay within its limit. Auto follows each answer (2 with 2+ free).
       const refresh = (): number => {
@@ -547,14 +537,15 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const h: NonNullable<typeof holder> = holder = { s, lease, account, counted: true };
     lease.onRevoke(() => { h.lease = undefined; if (sess === s) void stopInternal(); });
     const { signal } = loadAbort = new AbortController();
-    const preq: import('@tuo/source-core').PlayRequest = { ref: req.ref, row: s.row };
+    const preq: import('@tuo/source-core').PlayRequest = { ref: req.ref, row: req.row };
     if (req.episode) preq.episode = req.episode;
     if (req.catchup) preq.catchup = req.catchup;
-    if (req.alternate) preq.alternate = true;
+    const alternate = o.alternate || req.alternate;
+    if (alternate) preq.alternate = true;
     // The resolver sees the slots left once our released streams (any kind) and the other viewers are counted: at ≤ 1 it
     // picks ts, so a run of zaps never stacks HLS sessions (they outlive stop on the panel) past the account's room.
     // The alternate attempt keeps the first attempt's value: `alternate` means "the other format" of the same choice.
-    const free = req.alternate && s.free !== undefined ? s.free
+    const free = alternate && s.free !== undefined ? s.free
       : limit === Infinity ? Infinity : Math.max(1, roomOf(account, allowanceOf(account, pc.maxConnections), limit, releaseLag));
     s.free = free;
     const rctx: import('@tuo/source-core').ResolveContext<Record<string, unknown>> = {
@@ -565,8 +556,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const p = await ensurePlayer();
     if (sess !== s) return;
     s.onPlayed = resolver.played ? () => resolver.played!(preq, rctx) : undefined;
-    const resume = !src.live ? deps.data.user.progress(s.key as ItemKey) : undefined;
-    if (resume && resume.pos > 60 && !deps.data.user.isWatched(s.key as ItemKey) && src.startPosition === undefined) src.startPosition = resume.pos;
+    const saved = !src.live ? deps.data.user.progress(s.key as ItemKey) : undefined;
+    if (saved && saved.pos > 60 && !deps.data.user.isWatched(s.key as ItemKey) && src.startPosition === undefined) src.startPosition = saved.pos;
     deps.marks('zap:load-called');
     lastOpenAt = Date.now();
     set({ live: !!src.live });
@@ -588,7 +579,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     if (log.length >= RECONNECT_DELAYS_MS.length) { reconnects.set(s.key, log); fail(e); return; }
     log.push(t);
     reconnects.set(s.key, log);
-    s.recovering = true;
+    s.phase = 'recovering';
     set({ status: 'buffering', error: null });
     await closeStream();
     if (!(await sleep(RECONNECT_DELAYS_MS[log.length - 1]!, s))) return;
@@ -602,7 +593,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       // shows a free slot (our own lost connection can linger in its count), else "account full".
       const end = Date.now() + EVICTION_WAIT_MS;
       for (;;) {
-        const a = await askPanel(s.ref.source, s.account ?? s.ref.source);
+        const a = await askPanel(s.req.ref.source, s.account ?? s.req.ref.source);
         if (sess !== s) return;
         // Not full: the reconnect still goes through the open gate (the panel may count our lost stream).
         if (!isFull(a)) break;
@@ -610,7 +601,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
         if (!(await sleep(EVICTION_POLL_MS, s))) return;
       }
     }
-    await run(s.req, s);
+    await attempt(s);
   }
 
   async function onError(e: PlayerError): Promise<void> {
@@ -622,58 +613,52 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const panelRefused = status === 458 || status === 509;
     if (panelRefused && holder) holder.counted = false;
     const refusal = panelRefused || e.code === 'NETWORK_FORBIDDEN' || e.code === 'NETWORK_RATE_LIMITED';
-    const liveStream = s.ref.kind === 'live' && !s.req.catchup;
-    const limited = (): PlayerError => Object.assign({}, e, { params: Object.assign({}, e.params, { reason: 'stream-limit' }) });
+    const live = s.req.ref.kind === 'live', starting = s.phase === 'starting';
     // 1. A live channel that already played and dropped: bounded recovery here (the player itself never reconnects).
-    if (s.played && liveStream) {
-      if (!refusal && (DROP_CODES.test(e.code) || (e.code === 'NETWORK_HTTP_STATUS' && status >= 500))) { await recoverLive(s, e); return; }
-      // A refusal on a reconnect ends it at once (ARVIO #867): no retry against a panel that says no.
-      fail(refusal ? limited() : e);
+    if (!starting && live && !s.req.catchup && !refusal && (DROP_CODES.test(e.code) || (e.code === 'NETWORK_HTTP_STATUS' && status >= 500))) {
+      await recoverLive(s, e);
       return;
     }
-    set({ error: e, status: 'error' });
     // 2. Startup: one alternate-format attempt (live, catch-up URL shapes).
-    if (!s.played && ALTERNATE_CODES.test(e.code) && !s.alternateTried && s.ref.kind === 'live') {
+    if (starting && live && ALTERNATE_CODES.test(e.code) && !s.alternateTried) {
       s.alternateTried = true;
-      await run(Object.assign({}, s.req, { alternate: true }), s);
+      fail(e);
+      await attempt(s, { alternate: true });
       return;
     }
     // 3. Stream limit at startup: release, wait 4 s, retry once, then surface `stream-limit` (§2.4). The retry asks the
     // panel first when it can: still full → account full, with no stream request. Never after Play anyway.
-    if (refusal && !s.limitRetried && !s.played && !s.forced) {
+    if (starting && refusal && !s.limitRetried) {
       s.limitRetried = true;
-      releaseLease();
-      if (await sleep(STREAM_LIMIT_RETRY_MS, s)) await run(s.req, s);
+      fail(e);
+      if (await sleep(STREAM_LIMIT_RETRY_MS, s)) await attempt(s);
       return;
     }
-    if (refusal) set({ error: limited() });
-    releaseLease();
+    // A refusal on a reconnect ends it at once (ARVIO #867): no retry against a panel that says no.
+    fail(refusal ? Object.assign({}, e, { params: Object.assign({}, e.params, { reason: 'stream-limit' }) }) : e);
   }
 
-  async function run(req: PlayArg, reuse?: Session): Promise<void> {
-    let s = reuse;
-    if (!s) {
-      // Play anyway is one attempt: the session keeps the request without `force`, so reconnects and retries check again.
-      const { force, ...base } = req;
-      const key = keyOf(req.ref, req.episode);
-      // Watch from start comes without an index: it keeps the one of the channel it plays.
-      if (sess && sess.key === key) base.idx = base.idx ?? sess.req.idx;
-      s = { ref: req.ref, row: req.row, req: base, alternateTried: false, limitRetried: false, key, played: false, recovering: false };
-      if (force) { s.forced = true; s.skipChecks = true; }
-      // Nothing is awaited before start() begins to close: the new session replaces the old one and its work in one step.
-      cancelWaits();
-      cancelTune();
-      void saveProgress(); // the previous session's position, read now: the write never delays the close
-      sess = s;
-      set({ status: 'loading', ref: req.ref, row: req.row, key: s.key as ItemKey, error: null, waiting: undefined, currentTime: 0, live: req.ref.kind === 'live' && !req.catchup,
-        ...(req.catchup ? { catchup: req.catchup } : {}) });
-      if (req.ref.kind === 'live') void deps.data.user.pushHistory(keyOf(req.ref) as ItemKey).catch(() => undefined);
-    }
-    try {
-      await start(req, s);
-    } catch (e) {
-      if (sess === s) await onError(classifyError(e));
-    }
+  /** One try of the session to open its stream: the first, the alternate format, the limit retry or a reconnect. */
+  async function attempt(s: Session, o: AttemptOptions = {}): Promise<void> {
+    try { await start(s, o); } catch (e) { if (sess === s) await onError(classifyError(e)); }
+  }
+
+  /** Starts a new session. `force` = Play anyway (after the explicit warning): its first attempt skips the account check
+   *  and the released-session rule, and a refusal ends it with no automatic retry. Never part of the request, so every
+   *  later attempt checks again. Nothing is awaited before start() begins to close: the new session replaces the old one
+   *  and its work in one step. */
+  function run(req: PlayArg, force = false): Promise<void> {
+    cancelWaits();
+    cancelTune();
+    void saveProgress(); // the previous session's position, read now: the write never delays the close
+    const key = keyOf(req.ref, req.episode), live = req.ref.kind === 'live';
+    // Watch from start comes without an index: it keeps the one of the channel it plays.
+    const idx = req.idx ?? (sess && sess.key === key ? sess.req.idx : undefined);
+    const s: Session = sess = { req: Object.assign({}, req, { idx }), key, phase: 'starting', alternateTried: false, limitRetried: force };
+    set({ status: 'loading', ref: req.ref, row: req.row, key: key as ItemKey, error: null, waiting: undefined, currentTime: 0, live: live && !req.catchup,
+      ...(req.catchup ? { catchup: req.catchup } : {}) });
+    if (live) void deps.data.user.pushHistory(keyOf(req.ref) as ItemKey).catch(() => undefined);
+    return attempt(s, { skip: force });
   }
 
   async function stopInternal(): Promise<void> {
@@ -690,7 +675,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     deps.keepAwake.off();
     // Nothing plays any more: a layout chosen during the close goes too, so no black full-screen video stays over the
     // screens. Not with a play kept for show: that layout is the one to show it in.
-    set({ status: 'idle', error: null, waiting: undefined, currentTime: 0, ...(hiddenResume ? {} : { layout: 'hidden' as const }) });
+    set({ status: 'idle', error: null, waiting: undefined, currentTime: 0, ...(resume ? {} : { layout: 'hidden' as const }) });
     if (lastActivity !== false) { lastActivity = false; deps.data.setActivity({ playing: false }); }
   }
 
@@ -717,22 +702,22 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
 
   /** CH± walks the list on screen (setZapList) when it contains the current channel, else the provider order. */
   function zapList(s: Session): ArrayLike<number> | undefined {
-    const l = zapLists.get(s.ref.source);
+    const l = zapLists.get(s.req.ref.source);
     if (l && l.length && posIn(l, s.req.idx) >= 0) return l;
-    return defaultOrder(s.ref.source);
+    return defaultOrder(s.req.ref.source);
   }
 
   function tuneTo(me: NonNullable<typeof tune>, list: ArrayLike<number>, delta: 1 | -1): void {
     const s = sess;
     if (!s) return;
-    const sec = deps.data.section(s.ref.source, 'live');
+    const sec = deps.data.section(s.req.ref.source, 'live');
     // Separator rows never play (a list handed in by a screen may still carry one).
     let p = me.pos;
     for (let n = 0; sec && n < list.length && ((sec.flags[list[p]!] ?? 0) & RowFlag.separator); n++) p = (p + delta + list.length) % list.length;
     const idx = list[p]!;
     me.pos = p;
-    deps.data.row(s.ref.source, 'live', idx).then((row) => { if (tune === me) void run({ ref: row.ref, row, idx }); }, () => { if (tune === me) tune = undefined; });
-    if (sec) set({ row: { ref: s.ref, name: sec.name(idx), ext: sec.ext[idx] ?? 0 } });
+    deps.data.row(s.req.ref.source, 'live', idx).then((row) => { if (tune === me) void run({ ref: row.ref, row, idx }); }, () => { if (tune === me) tune = undefined; });
+    if (sec) set({ row: { ref: s.req.ref, name: sec.name(idx), ext: sec.ext[idx] ?? 0 } });
   }
 
   /** Verdicts for every container, live or not (films and series share theirs), in one pass, then one change
@@ -749,24 +734,18 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
 
   const api: AppPlaybackController = {
     play(req) {
-      if (hidden) {
-        // Kept for show, which starts it through the normal checks (never as Play anyway).
-        const { force: _force, ...base } = req as PlayArg;
-        hiddenResume = base;
-        return Promise.resolve();
-      }
-      return run(req as PlayArg);
+      if (hidden) { resume = Object.assign({}, resume, { req }); return Promise.resolve(); }
+      return run(req);
     },
     retry(o) {
       const s = sess;
       if (!s) return Promise.resolve();
       reconnects.delete(s.key); // Retry starts a fresh recovery budget
-      const req: PlayArg = Object.assign({}, s.req, { force: !!(o && o.force) });
-      return run(req);
+      return run(s.req, !!(o && o.force));
     },
     zap(delta) {
       const s = sess;
-      if (!s || s.ref.kind !== 'live') return;
+      if (!s || s.req.ref.kind !== 'live') return;
       const list = zapList(s);
       if (!list || !list.length) return;
       let pos = tune ? tune.pos : posIn(list, s.req.idx);
@@ -781,7 +760,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       if (!burst) { tuneTo(me, list, delta); return; }
       me.timer = setTimeout(() => { me.timer = undefined; tuneTo(me, list, delta); }, ZAP_DELAY_MS);
     },
-    stop() { hiddenResume = undefined; hiddenLayout = undefined; return stopInternal(); },
+    stop() { resume = undefined; return stopInternal(); },
     // Without a rect the previous preview/mini box is kept (Back from full screen to the preview pane).
     layout(mode, rect) { if (rect) layoutRect = rect; set({ layout: mode }); },
     rect: () => layoutRect,
@@ -815,16 +794,15 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       hidden = h;
       if (h) {
         if (sess) {
-          hiddenResume = sess.req;
-          hiddenLayout = st.layout;
+          resume = { req: sess.req, layout: st.layout };
           await stopInternal();
         }
-      } else if (hiddenResume) {
-        const r = hiddenResume; hiddenResume = undefined;
-        const l = hiddenLayout; hiddenLayout = undefined;
+      } else if (resume) {
+        const { req, layout } = resume;
+        resume = undefined;
         cfgCache.clear(); // re-resolve (Stalker/tmp links need it)
-        if (l && st.layout === 'hidden') set({ layout: l });
-        await run(r);
+        if (layout && st.layout === 'hidden') set({ layout });
+        await run(req);
       }
     },
     saveProgress,
