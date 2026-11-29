@@ -69,6 +69,8 @@ class WebPlayer implements Player {
   private pluginCleanups: Array<() => void> = [];
   private videoOff: Array<() => void> = [];
   private destroyed = false;
+  /** Settles once every engine destroyed so far has closed (its destroy() promise). */
+  private closing: Promise<void> = Promise.resolve();
 
   constructor(private options: PlayerOptions) {
     if (!options || !Array.isArray(options.engines)) throw new TypeError('createPlayer: options.engines is required on web');
@@ -203,8 +205,11 @@ class WebPlayer implements Player {
     if (this.destroyed) throw makeError('ABORTED', { message: 'Player destroyed', phase: 'preflight' });
     const video = this.requireVideo();
     const keep = opts.keepSelection ? this.captureKeep() : undefined;
-    await this.teardownSession('replaced');
+    // The newest call wins: the token is taken before the first await.
     const token = this.store.nextToken();
+    const superseded = () => makeError('ABORTED', { message: 'Superseded by another load()', phase: 'preflight', sourceId: source.id });
+    await this.teardownSession('replaced');
+    if (!this.store.isCurrent(token)) throw superseded();
     const abort = new AbortController();
     if (opts.signal) {
       if (opts.signal.aborted) abort.abort();
@@ -220,7 +225,7 @@ class WebPlayer implements Player {
     } catch (e) {
       throw this.finalError(classifyError(e, { phase: 'preflight', sourceId: source.id }), token);
     }
-    if (!this.store.isCurrent(token) || abort.signal.aborted) throw makeError('ABORTED', { message: 'Superseded by another load()', phase: 'preflight', sourceId: source.id });
+    if (!this.store.isCurrent(token) || abort.signal.aborted) throw superseded();
     if (preflight.verdict === 'no' || !preflight.engine) {
       const r = preflight.reasons[0];
       const code = r?.code ?? 'UNKNOWN';
@@ -529,7 +534,7 @@ class WebPlayer implements Player {
       s.settle?.reject(err);
     }
     s.settle = undefined;
-    if (err && reason === 'error') {
+    if (err && reason === 'error' && this.store.isCurrent(s.token)) {
       this.store.set({ error: err });
       this.setStatus('error');
       this.emit('error', err);
@@ -567,15 +572,17 @@ class WebPlayer implements Player {
   async stop(): Promise<void> {
     // A load() still in its preflight has no session yet: advancing the token makes it bail out instead of opening a
     // stream after the caller believed playback had stopped (and released its connection lease).
-    this.store.nextToken();
+    const token = this.store.nextToken();
     await this.teardownSession('stopped');
+    if (!this.store.isCurrent(token)) return;
     this.store.set({ source: null, engine: null, currentTime: 0, duration: NaN, buffered: [], seekable: [] });
     this.setStatus('idle');
   }
   async destroy(): Promise<void> {
-    if (this.destroyed) return;
-    await this.teardownSession('destroyed');
+    if (this.destroyed) return this.closing;
     this.destroyed = true;
+    this.store.nextToken();
+    await this.teardownSession('destroyed');
     for (const off of this.pluginCleanups) { try { off(); } catch (e) { this.log('warn', 'plugin cleanup failed', e); } }
     this.pluginCleanups = [];
     for (const off of this.videoOff) off();
