@@ -2,13 +2,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent } from '@testing-library/react';
 import { RowFlag, type MediaKind, type RowView, type SearchResult } from '../../contracts';
+import { lockNow, unlock } from '../../data/access';
 import { FAKE_SOURCE_ID, FakeDataClient } from '../../testing/fake-data';
 import { harness, renderScreen, settle } from '../movies/testkit';
 import { DEBOUNCE_TV_MS, PER_SECTION, createSearchRunner, groupResults } from './model';
 import { Screen } from './index';
 import { strings } from './strings';
 
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); lockNow(); vi.useRealTimers(); });
 
 function runner(data: FakeDataClient, focus?: MediaKind) {
   const results: { q: string; r: SearchResult | undefined }[] = [];
@@ -112,6 +113,52 @@ describe('Search screen', () => {
     const live = h.data.section(FAKE_SOURCE_ID, 'live')!;
     const ch12 = Array.from({ length: live.count }, (_, i) => i).find((i) => live.num![i] === 12)!;
     expect(getByTestId(`hit-live-${ch12}`)).toBeTruthy();
+  });
+});
+
+describe('Search: hidden rows', () => {
+  it('are found only after the PIN, with no token kept across a lock change, and go at once on a relock, late answers too', async () => {
+    const h = harness();
+    const sec = h.data.section(FAKE_SOURCE_ID, 'series')!;
+    const name = sec.name(7), cat = sec.categories.find((_, c) => sec.members(c).indexOf(7) >= 0)!;
+    await h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: {}, locked: [cat.rid] });
+    const spy = vi.spyOn(h.data, 'search');
+    const { getByTestId, queryByTestId } = renderScreen(Screen, h);
+    act(() => { fireEvent.change(getByTestId('search-input'), { target: { value: name.slice(0, -1) } }); });
+    await settle(150);
+    expect(queryByTestId('hit-series-7')).toBeNull();
+    act(() => unlock());
+    await settle(150);
+    expect(getByTestId('hit-series-7')).toBeTruthy();
+    act(() => { fireEvent.change(getByTestId('search-input'), { target: { value: name } }); });
+    await settle(150);
+    const asked = () => spy.mock.calls.map((c) => [!!c[1].unlocked, !!c[1].prev]);
+    expect(asked()).toEqual([[false, false], [true, false], [true, true]]);
+    const real = spy.getMockImplementation() ?? FakeDataClient.prototype.search.bind(h.data);
+    let answer!: () => void;
+    spy.mockImplementationOnce((q, o) => new Promise((res) => { answer = () => { void real(q, o).then(res); }; }));
+    act(() => { fireEvent.change(getByTestId('search-input'), { target: { value: name.slice(0, 4) } }); });
+    await settle(150);
+    act(() => lockNow());
+    expect(queryByTestId('hit-series-7')).toBeNull();
+    await act(async () => { answer(); });
+    await settle(150);
+    expect(queryByTestId('hit-series-7')).toBeNull();
+    expect(asked().slice(3)).toEqual([[true, false], [false, false]]);
+  });
+
+  it('adult rows are shown after the PIN', async () => {
+    const data = new FakeDataClient();
+    const live = data.section(FAKE_SOURCE_ID, 'live')!;
+    const adult = Array.from({ length: live.count }, (_, i) => i).find((i) => live.flags[i]! & RowFlag.adult)!;
+    const h = harness({ dataClient: data });
+    const { getByTestId, queryByTestId } = renderScreen(Screen, h);
+    act(() => { fireEvent.change(getByTestId('search-input'), { target: { value: String(live.num![adult]) } }); });
+    await settle(150);
+    expect(queryByTestId(`hit-live-${adult}`)).toBeNull();
+    act(() => unlock());
+    await settle(150);
+    expect(getByTestId(`hit-live-${adult}`)).toBeTruthy();
   });
 });
 

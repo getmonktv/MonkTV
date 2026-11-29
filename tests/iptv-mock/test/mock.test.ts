@@ -175,6 +175,30 @@ describe('routes', () => {
     expect((await j('/cinemeta/catalog/movie/top/search=quartz.json')).metas.map((x: any) => [x.id, x.moviedb_id])).toEqual([['tt9000001', undefined]]);
   });
 
+  it('public series lists and partial search: library series, some the library does not have, one adult row', async () => {
+    const j = async (u: string) => (await fetch(m.url + u)).json();
+    const key = 'api_key=tmdb-test-key';
+    const firsts = new Set<number>();
+    for (const l of ['trending/tv/week', 'tv/on_the_air', 'tv/popular', 'tv/top_rated']) {
+      const p1 = await j(`/tmdb/3/${l}?${key}`), p2 = await j(`/tmdb/3/${l}?${key}&page=2`);
+      firsts.add(p1.results[0].id);
+      expect([p1.results.length, p2.results.length]).toEqual([21, 20]);
+      expect(p1.results.filter((r: any) => r.id > 910000 && !r.adult).length).toBe(3);
+      expect(p1.results.every((r: any) => typeof r.name === 'string' && !('title' in r))).toBe(true);
+    }
+    expect(firsts.size).toBe(4);
+    expect((await fetch(`${m.url}/tmdb/3/tv/now_playing?${key}`)).status).toBe(404); // no such list for series
+    expect((await fetch(`${m.url}/tmdb/3/tv/popular?api_key=nope`)).status).toBe(401);
+    const full = await j(`/tmdb/3/tv/910002?${key}&append_to_response=translations,alternative_titles`);
+    expect([full.name, full.number_of_seasons, full.translations.translations[1].data.name, full.alternative_titles.results[0].title])
+      .toEqual(['Quartz Harbour', 2, 'English Quartz Harbour', 'Otra Quartz Harbour']);
+    expect((await j(`/tmdb/3/search/tv?${key}&query=quartz`)).results.map((r: any) => r.id)).toEqual([910002]);
+    expect((await j(`/tmdb/3/search/tv?${key}&query=quartz&first_air_date_year=2022`)).results).toEqual([]);
+    const top = (await j('/cinemeta/catalog/series/top.json')).metas, best = (await j('/cinemeta/catalog/series/imdbRating.json')).metas;
+    expect([top.length, best.length, top[0].id === best[0].id, top.every((x: any) => x.type === 'series')]).toEqual([50, 50, false, true]);
+    expect((await j('/cinemeta/catalog/series/top/search=quartz.json')).metas.map((x: any) => [x.id, x.moviedb_id])).toEqual([['tt9100002', undefined]]);
+  });
+
   it('tmdb, cinemeta, subs, logos', async () => {
     const fx = m.fixture();
     const tid = fx.catalog.tmdbOfWork(0);

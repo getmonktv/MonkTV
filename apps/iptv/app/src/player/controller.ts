@@ -52,6 +52,8 @@ export interface ControllerDeps {
   sourceSettings?(source: SourceId): Readonly<Record<string, unknown>> | undefined;
   /** Default audio / subtitle language (BCP 47 primary subtag, 'auto' / 'off' = none), applied once per session on tracksChange. */
   languages?(): { audio?: string; text?: string };
+  /** The parental rule right now (data/access.ts): CH± never opens such a live row, whatever list it walks. */
+  blocked?(source: SourceId, idx: number): boolean;
   lessons: LessonStore;
   marks(m: PerfMark): void;
   keepAwake: { on(): void; off(): void };
@@ -663,13 +665,26 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   function tuneTo(me: NonNullable<typeof tune>, list: ArrayLike<number>, delta: 1 | -1): void {
     const s = sess;
     if (!s) return;
-    const sec = deps.data.section(s.req.ref.source, 'live');
-    // Separator rows never play (a list handed in by a screen may still carry one).
-    let p = me.pos;
-    for (let n = 0; sec && n < list.length && ((sec.flags[list[p]!] ?? 0) & RowFlag.separator); n++) p = (p + delta + list.length) % list.length;
+    const source = s.req.ref.source, sec = deps.data.section(source, 'live');
+    const blocked = (i: number): boolean => !!deps.blocked && deps.blocked(source, i);
+    // Separator rows and the rows behind the parental PIN never play (a list handed in by a screen may still carry them).
+    let p = me.pos, skipped = 0;
+    while (sec && skipped < list.length && (((sec.flags[list[p]!] ?? 0) & RowFlag.separator) || blocked(list[p]!))) {
+      p = (p + delta + list.length) % list.length;
+      skipped++;
+    }
+    /** Nothing to open: the playing channel goes on and is the one shown. */
+    const drop = (): void => { tune = undefined; if (sess === s) set({ row: s.req.row }); };
+    if (skipped === list.length) { drop(); return; }
     const idx = list[p]!;
     me.pos = p;
-    deps.data.row(s.req.ref.source, 'live', idx).then((row) => { if (tune === me) void run({ ref: row.ref, row, idx }); }, () => { if (tune === me) tune = undefined; });
+    deps.data.row(source, 'live', idx).then((row) => {
+      if (tune !== me) return;
+      if (blocked(idx)) drop(); else void run({ ref: row.ref, row, idx }); // the lock may close while the row is read
+    }, () => {
+      if (tune !== me) return;
+      if (blocked(idx)) drop(); else tune = undefined;
+    });
     if (sec) set({ row: { ref: s.req.ref, name: sec.name(idx), ext: sec.ext[idx] ?? 0 } });
   }
 

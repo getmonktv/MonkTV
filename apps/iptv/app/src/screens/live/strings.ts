@@ -1,6 +1,9 @@
 // UI strings of the Live screen (DESIGN §5.17). Both locales carry the same keys; the screen picks by services.locale.
+import { accessStrings } from '../access/strings';
+
 export const strings = {
   en: {
+    ...accessStrings.en,
     favorites: 'Favorites',
     history: 'History',
     catchup: 'Catch-up',
@@ -20,15 +23,9 @@ export const strings = {
     lastChannel: 'Last channel',
     channelsLabel: 'Channels',
     categoriesLabel: 'Categories',
-    locked: 'Locked',
-    pinTitle: 'Parental PIN',
-    pinHint: 'Enter the 4-digit PIN to show locked categories.',
-    pinWrong: 'Wrong PIN',
-    pinLockedOut: 'Too many wrong tries. Try again in a few minutes.',
-    pinNotSet: 'Set a parental PIN in Settings to open locked categories.',
-    cancel: 'Cancel',
   },
   it: {
+    ...accessStrings.it,
     favorites: 'Preferiti',
     history: 'Cronologia',
     catchup: 'Catch-up',
@@ -48,13 +45,6 @@ export const strings = {
     lastChannel: 'Ultimo canale',
     channelsLabel: 'Canali',
     categoriesLabel: 'Categorie',
-    locked: 'Bloccati',
-    pinTitle: 'PIN parentale',
-    pinHint: 'Inserisci il PIN di 4 cifre per mostrare le categorie bloccate.',
-    pinWrong: 'PIN errato',
-    pinLockedOut: 'Troppi tentativi errati. Riprova tra qualche minuto.',
-    pinNotSet: 'Imposta un PIN parentale nelle Impostazioni per aprire le categorie bloccate.',
-    cancel: 'Annulla',
   },
 } as const;
 

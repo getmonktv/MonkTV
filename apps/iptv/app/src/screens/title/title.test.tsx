@@ -1,17 +1,20 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent } from '@testing-library/react';
-import type { MetaRecord, TitleMatch } from '../../contracts';
+import type { MetaRecord, RowView, TitleMatch } from '../../contracts';
+import { lockNow, unlock } from '../../data/access';
 import { itemKeyOf } from '../../data/item-key';
 import { getCurrentFocusKey, setFocus } from '../../focus';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { harness, renderScreen, settle, type Harness } from '../movies/testkit';
-import { displayName, queryOf } from './library';
+import { createSettingsBackend } from '../../shell/settings';
+import { PREF } from '../settings/prefs';
+import { displayName, playChannel, playItem, queryOf, rowGuard } from './library';
 import { Screen } from './index';
 import { strings } from './strings';
-import { cardOf, deferred, withContent } from './testkit';
+import { cardOf, deferred, seriesCardOf, withContent } from './testkit';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); lockNow(); });
 const s = strings.en;
 const ID = 'tmdb:movie:7';
 const ref = (idx: number, source = FAKE_SOURCE_ID) => ({ source, kind: 'movie' as const, rid: 50_000 + idx });
@@ -208,34 +211,27 @@ describe('title page: possible and missing matches', () => {
     expect(h.pushes).toEqual([{ screen: 'detail', params: { kind: 'movie', idx: 6 } }]);
   });
 
-  it('in another source it needs a second, separate press', async () => {
+  it('in another source its press opens that source\'s item, without changing the active source', async () => {
     const { h, getByTestId, queryByTestId } = await mount([maybe(6, 'other')], {}, secondSource);
-    const press = async () => { fireEvent.click(getByTestId('title-possible-other-6')); await settle(); };
-    await press();
-    await press(); // the same press again confirms nothing
-    expect(h.playback.callsOf('play')).toEqual([]);
-    fireEvent.click(getByTestId('title-possible-cancel'));
-    await settle();
-    expect(queryByTestId('title-possible-prompt')).toBeNull();
-    await press();
-    fireEvent.click(getByTestId('title-possible-confirm'));
-    await settle();
-    expect(h.playback.callsOf('play').map((c) => c.args[0].ref)).toEqual([ref(6, 'other')]);
-  });
-
-  it('a held OK does not also confirm: only its first press counts', async () => {
-    const { h, getByTestId } = await mount([maybe(6, 'other')], {}, secondSource);
+    expect(queryByTestId('title-play')).toBeNull();
     fireEvent.click(getByTestId('title-possible-other-6'));
     await settle();
-    expect(getByTestId('title-possible-confirm').getAttribute('data-focused')).toBe('true');
+    expect(h.pushes).toEqual([{ screen: 'detail', params: { kind: 'movie', idx: 6, source: 'other' } }]);
+    expect(h.playback.callsOf('play')).toEqual([]);
+    expect(h.data.calls.filter((c) => c.method === 'setActiveSource')).toEqual([]);
+  });
+
+  it('a held OK that opened the page does not also press Play: only its first press counts', async () => {
+    const { h } = await mount([sure(3)]);
     const enter = (type: 'keydown' | 'keyup') => act(async () => {
       const e = new KeyboardEvent(type, { key: 'Enter', bubbles: true });
       Object.defineProperty(e, 'keyCode', { value: 13 });
       window.dispatchEvent(e);
     });
-    await act(async () => { await setFocus('title-search-none'); });
-    await enter('keydown');                                         // the press that asked
-    await act(async () => { await setFocus('title-possible-confirm'); });
+    const play = getCurrentFocusKey();
+    await act(async () => { await setFocus('nothing-here'); });
+    await enter('keydown');                                         // the press that opened the page
+    await act(async () => { await setFocus(play); });
     await enter('keydown');                                         // still held
     await settle();
     expect(h.playback.callsOf('play')).toEqual([]);
@@ -262,10 +258,235 @@ describe('title page: possible and missing matches', () => {
   });
 });
 
+const TV = 'tmdb:tv:9';
+async function mountSeries(matches: TitleMatch[], prepare?: (h: Harness) => void, record?: Partial<MetaRecord>) {
+  const h = harness();
+  const content = withContent(h);
+  content.cards.set(TV, seriesCardOf(9, 'The Series', { overview: 'From the card' }));
+  content.titleOf = () => Promise.resolve(record);
+  const ask = vi.fn(() => Promise.resolve([matches]));
+  h.data.matchTitles = ask;
+  prepare?.(h);
+  const r = renderScreen(Screen, h, { id: TV, kind: 'series' });
+  await settle();
+  return { h, content, ask, ...r };
+}
+const requestsOf = (h: Harness) => h.data.calls.filter((c) => c.method === 'detail' || c.method === 'sync.refresh');
+
+describe('title page: series', () => {
+  it('shows the record with its seasons, and looks only among the series', async () => {
+    const { h, content, ask, getByTestId } = await mountSeries([], undefined,
+      { title: 'The Series', titles: ['The Series', 'La serie'], year: 2021, genres: ['Drama'], overview: 'Full', cast: [{ name: 'Bob' }], director: ['Ann'], seasons: 3, id: TV });
+    expect(getByTestId('title-info').textContent).toBe('2021 · Drama · 3 seasons');
+    expect(getByTestId('title-plot').textContent).toBe('Full');
+    expect(getByTestId('title-credits').textContent).toBe('Created by Ann · With Bob');
+    expect(ask.mock.calls).toEqual([[[{ kind: 'series', tmdb: 9, titles: ['The Series', 'La serie'], year: 2021 }], { deep: true }]]);
+    expect(getByTestId('title-none').textContent).toBe(s.none);
+    expect(content.requests).toEqual([`title ${TV}`]);
+    expect(requestsOf(h)).toEqual([]);
+  });
+
+  it('counts the seasons of the listed episodes, without the specials', async () => {
+    const { getByTestId } = await mountSeries([], undefined,
+      { title: 'The Series', year: 2021, episodes: [{ season: 0, ep: 1 }, { season: 1, ep: 1 }, { season: 1, ep: 2 }] });
+    expect(getByTestId('title-info').textContent).toBe('2021 · 1 season');
+  });
+
+  it('a sure match: "Watch episodes" opens the library series; no stream and no provider request before that', async () => {
+    const { h, getByTestId, queryByTestId } = await mountSeries([sure(4)]);
+    expect(getByTestId('title-in-library').textContent).toBe(s.inLibrary);
+    expect(getByTestId('title-episodes').textContent).toBe(s.episodes);
+    expect([queryByTestId('title-play'), queryByTestId('title-versions'), queryByTestId('title-none')]).toEqual([null, null, null]);
+    expect([h.pushes, requestsOf(h)]).toEqual([[], []]);
+    fireEvent.click(getByTestId('title-episodes'));
+    await settle();
+    expect(h.pushes).toEqual([{ screen: 'detail', params: { kind: 'series', idx: 4 } }]);
+    expect(h.playback.callsOf('play')).toEqual([]);
+    expect(requestsOf(h)).toEqual([]);
+  });
+
+  it('several sure matches show their source; the active one is the default and the chosen one opens in its own source', async () => {
+    const { h, getByTestId } = await mountSeries([sure(5, 'other'), sure(4)], secondSource);
+    expect(getByTestId('title-version-other-5').textContent).toContain('Other provider');
+    expect(getByTestId(`title-version-${FAKE_SOURCE_ID}-4`).textContent).toContain('Fake provider');
+    expect(getByTestId(`title-version-${FAKE_SOURCE_ID}-4`).getAttribute('data-active')).toBe('1');
+    fireEvent.click(getByTestId('title-version-other-5'));
+    expect(h.pushes).toEqual([]);
+    fireEvent.click(getByTestId('title-episodes'));
+    expect(h.pushes).toEqual([{ screen: 'detail', params: { kind: 'series', idx: 5, source: 'other' } }]);
+    expect(h.data.calls.filter((c) => c.method === 'setActiveSource')).toEqual([]);
+  });
+
+  it('a possible match is in its own section and never the default', async () => {
+    const { h, getByTestId, queryByTestId } = await mountSeries([maybe(6)]);
+    expect([queryByTestId('title-episodes'), queryByTestId('title-in-library')]).toEqual([null, null]);
+    fireEvent.click(getByTestId(`title-possible-${FAKE_SOURCE_ID}-6`));
+    await settle();
+    expect(h.pushes).toEqual([{ screen: 'detail', params: { kind: 'series', idx: 6 } }]);
+    expect(requestsOf(h)).toEqual([]);
+  });
+
+  it('a film with the same title as a library series matches nothing', async () => {
+    const h = harness();
+    const content = withContent(h);
+    const sec = h.data.section(FAKE_SOURCE_ID, 'series')!, movies = h.data.section(FAKE_SOURCE_ID, 'movie')!;
+    const films = new Set(Array.from({ length: movies.count }, (_, i) => displayName(movies.name(i)).title));
+    const idx = Array.from({ length: sec.count }, (_, i) => i).find((i) => !films.has(displayName(sec.name(i)).title))!;
+    const { title, year } = displayName(sec.name(idx));
+    content.cards.set(ID, cardOf(7, title, { year: year! }));
+    content.cards.set(TV, seriesCardOf(9, title, { year: year! }));
+    const film = renderScreen(Screen, h, { id: ID });
+    await settle();
+    expect(film.getByTestId('title-none')).toBeTruthy();
+    film.unmount();
+    const series = renderScreen(Screen, h, { id: TV });
+    await settle();
+    expect(series.getByTestId('title-episodes')).toBeTruthy();
+  });
+});
+
+const lockAll = (h: Harness, kind: 'movie' | 'series' | 'live') => h.data.user.setGroups(FAKE_SOURCE_ID,
+  { hidden: [], renamed: {}, locked: h.data.section(FAKE_SOURCE_ID, kind)!.categories.map((c) => c.rid) });
+
+describe('title page: the parental rule', () => {
+  it('while public content is locked it shows and asks nothing; the PIN opens it, and a relock closes it at once', async () => {
+    const { h, content, ask, container, getByTestId, queryByTestId } = await mount([sure(3)], {}, (x) => x.data.user.pin.set('1234'));
+    expect(getByTestId('title-pin')).toBeTruthy();
+    expect(container.textContent).not.toContain('The Film');
+    expect([content.requests, ask.mock.calls]).toEqual([[], []]);
+    for (const d of '1234') fireEvent.click(getByTestId(`title-pin-${d}`));
+    await settle();
+    expect(getByTestId('title-title').textContent).toBe('The Film');
+    expect(ask.mock.calls).toEqual([[[expect.anything()], { deep: true, unlocked: true }]]);
+    expect(getByTestId('title-play')).toBeTruthy();
+    act(() => lockNow());
+    expect(container.textContent).not.toContain('The Film');
+    expect([queryByTestId('title-play'), !!getByTestId('title-pin')]).toEqual([null, true]);
+  });
+
+  it('answers that arrive after a relock are not shown', async () => {
+    const h = harness();
+    const content = withContent(h);
+    content.cards.set(ID, cardOf(7, 'The Film'));
+    const record = deferred<Partial<MetaRecord> | undefined>();
+    content.titleOf = () => record.promise;
+    await h.data.user.pin.set('1234');
+    unlock();
+    const ask = vi.spyOn(h.data, 'matchTitles');
+    const { container } = renderScreen(Screen, h, { id: ID });
+    await settle();
+    act(() => lockNow());
+    await act(async () => { record.resolve({ title: 'Late title', id: ID }); });
+    await settle();
+    expect(container.textContent).not.toMatch(/Late title|The Film/);
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('with the setting off it stays open, but hidden matches need the PIN and go at once on a relock', async () => {
+    const asked: unknown[] = [];
+    const h = harness();
+    const content = withContent(h);
+    content.cards.set(ID, cardOf(7, 'The Film'));
+    const settings = createSettingsBackend({ get: () => undefined, set: () => undefined }, { read: async () => ({}), write: async () => undefined });
+    Object.assign(h.services, { settings });
+    await settings.set(PREF.publicNeedsPin, false);
+    await h.data.user.pin.set('1234');
+    const late = deferred<TitleMatch[][]>();
+    h.data.matchTitles = (_q, o) => { asked.push(o); return o?.unlocked ? Promise.resolve([[sure(1), maybe(2)]]) : asked.length > 2 ? late.promise : Promise.resolve([[]]); };
+    const { getByTestId, queryByTestId, container } = renderScreen(Screen, h, { id: ID });
+    await settle();
+    expect(getByTestId('title-none')).toBeTruthy();
+    act(() => unlock());
+    await settle();
+    expect(asked).toEqual([{ deep: true }, { deep: true, unlocked: true }]);
+    expect([!!getByTestId('title-play'), !!getByTestId(`title-possible-${FAKE_SOURCE_ID}-2`)]).toEqual([true, true]);
+    act(() => lockNow());
+    expect([queryByTestId('title-play'), queryByTestId('title-possible'), queryByTestId('title-in-library')]).toEqual([null, null, null]);
+    expect(container.textContent).toContain('The Film');
+    await act(async () => { late.resolve([[]]); });
+    await settle();
+    expect(getByTestId('title-none')).toBeTruthy();
+    await act(async () => { await settings.set(PREF.publicNeedsPin, true); });
+    expect(getByTestId('title-pin')).toBeTruthy();
+    await act(async () => { await h.data.user.pin.clear(); });
+    expect(getByTestId('title-title')).toBeTruthy();
+  });
+
+  it('nothing is asked until the user data (the PIN) has been read', async () => {
+    const h = harness();
+    const content = withContent(h);
+    content.cards.set(ID, cardOf(7, 'The Film'));
+    const ready = deferred<void>();
+    Object.assign(h.data, { ready: ready.promise });
+    const { container, getByTestId } = renderScreen(Screen, h, { id: ID });
+    await settle();
+    expect([content.requests, container.textContent!.includes('The Film')]).toEqual([[], false]);
+    await h.data.user.pin.set('1234');
+    await act(async () => { ready.resolve(); });
+    await settle();
+    expect([content.requests, !!getByTestId('title-pin')]).toEqual([[], true]);
+  });
+});
+
+describe('starting a hidden row', () => {
+  const press = (over: Partial<Parameters<typeof playItem>[0]> = {}) => ({ current: () => true, turn: async () => undefined, finish: () => undefined, play: async () => undefined, ...over });
+
+  it('is refused at the press, after the row is read and after play(), which is then stopped', async () => {
+    const h = harness();
+    const row = await h.data.row(FAKE_SOURCE_ID, 'movie', 1);
+    const play = vi.fn(async () => undefined);
+    await lockAll(h, 'movie');
+    await playItem(press({ play }), h.services, h.nav, { row, idx: 1 });
+    expect([play.mock.calls.length, h.data.user.history()]).toEqual([0, []]);
+    // Relocked while the stored position is reset.
+    unlock();
+    await h.data.user.setProgress(itemKeyOf(row.ref), { pos: 500, dur: 6000, at: 1 });
+    const started = playItem(press({ play }), h.services, h.nav, { row, idx: 1, fromStart: true });
+    lockNow();
+    await started;
+    expect(play).not.toHaveBeenCalled();
+    // Relocked while the stream opens.
+    unlock();
+    await playItem(press({ play: async () => { lockNow(); } }), h.services, h.nav, { row, idx: 1 });
+    expect([h.playback.callsOf('stop').length, h.pushes]).toEqual([1, []]);
+  });
+
+  it('a channel too', async () => {
+    const h = harness();
+    await lockAll(h, 'live');
+    const rows = vi.spyOn(h.data, 'row');
+    const play = vi.fn(async () => undefined);
+    await playChannel(press({ play }), h.services, h.nav, FAKE_SOURCE_ID, 1);
+    expect(rows).not.toHaveBeenCalled();
+    unlock();
+    const answer = deferred<RowView>();
+    rows.mockImplementation(() => answer.promise);
+    const started = playChannel(press({ play }), h.services, h.nav, FAKE_SOURCE_ID, 1);
+    lockNow();
+    answer.resolve({ ref: { source: FAKE_SOURCE_ID, kind: 'live', rid: 1001 }, name: 'x', ext: 1 });
+    await started;
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it('in a source whose lists are not loaded here, the worker decides and only for the groups it was asked with', async () => {
+    const h = harness();
+    secondSource(h);
+    const row = await h.data.row('other', 'movie', 2);
+    h.data.matchTitles = vi.fn(() => Promise.resolve([[maybe(2, 'other')]]));
+    const guard = rowGuard(h.data, 'other', 'movie', 2);
+    expect([guard.ok(), await guard.check(row), guard.ok()]).toEqual([false, true, true]);
+    await h.data.user.setGroups('other', { hidden: [], renamed: {}, locked: ['200'] });
+    expect(guard.ok()).toBe(false);
+    h.data.matchTitles = () => Promise.reject(new Error('worker'));
+    expect(await guard.check(row)).toBe(false);
+  });
+});
+
 describe('helpers', () => {
   it('asks with the known titles, else the card titles once each', () => {
     expect(queryOf(cardOf(1, 'A', { originalTitle: 'A' }))).toEqual({ tmdb: 1, titles: ['A'], year: 2020 });
     expect(queryOf(undefined, {})).toBeUndefined();
+    expect(queryOf(seriesCardOf(1, 'A'))).toEqual({ kind: 'series', tmdb: 1, titles: ['A'], year: 2020 });
   });
   it('shows a provider name without year and tags, with its accents', () => {
     expect(displayName('Café Noir (2021) [4K]')).toEqual({ title: 'Café Noir', year: 2021 });

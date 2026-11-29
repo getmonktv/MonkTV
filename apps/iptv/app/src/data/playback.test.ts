@@ -122,6 +122,8 @@ function setup(o: {
   /** The controller's own guard instead of the injected one. */
   ownGuard?: boolean;
   saved?: { pos: number; watched: boolean };
+  /** The parental rule. */
+  blocked?: ControllerDeps['blocked'];
 } = {}) {
   const player = new FakePlayer();
   // Xtream sources answer the account check from the panel model unless the test brings its own `admit`.
@@ -165,6 +167,7 @@ function setup(o: {
     marks: (m) => marks.push(m),
     keepAwake: { on: () => awake.push('on'), off: () => awake.push('off') },
     ...(o.ownGuard ? {} : { guard }),
+    ...(o.blocked ? { blocked: o.blocked } : {}),
     ...(o.settings ? { sourceSettings: () => o.settings } : o.settingsOf ? { sourceSettings: o.settingsOf } : {}),
     ...(o.languages ? { languages: () => o.languages! } : {}),
   });
@@ -253,6 +256,94 @@ describe('PlaybackController', () => {
     c.zap(1);
     await vi.advanceTimersByTimeAsync(0);
     expect(player.loads.map(rid).slice(-1)).toEqual(['107']);
+  });
+
+  describe('parental lock', () => {
+    const rest = () => vi.advanceTimersByTimeAsync(5_000);
+    const zapTo = async (x: ReturnType<typeof setup>, d: 1 | -1) => { await rest(); x.c.zap(d); await vi.advanceTimersByTimeAsync(0); return rid(x.player.loads[x.player.loads.length - 1]!); };
+
+    it.each([
+      { name: 'provider order (no list: started from Home)', list: undefined, from: 1, up: '105', down: '100' },
+      { name: 'the list on screen', list: [1, 3, 9, 7, 4], from: 1, up: '109', down: '107' },
+      { name: 'a list without the playing channel', list: [3, 4, 7], from: 1, up: '105', down: '100' },
+    ])('CH± skips blocked rows: $name', async ({ list, from, up, down }) => {
+      for (const [d, want] of [[1, up], [-1, down]] as const) {
+        const x = setup({ maxConnections: 3, blocked: (source, i) => source === 'src_a' && (i === 3 || i === 4) });
+        if (list) x.c.setZapList('src_a', list);
+        await play(x.c, from);
+        expect(await zapTo(x, d)).toBe(want);
+      }
+    });
+
+    it('skips a blocked run across a separator and the end of the list, in both directions', async () => {
+      const open = new Set([5]);
+      const x = setup({ maxConnections: 3, blocked: (_s, i) => !open.has(i) && i !== SEP });
+      await play(x.c, 8);                             // blocked, but already playing: it goes on
+      expect(await zapTo(x, 1)).toBe('105');
+      open.add(0);
+      expect(await zapTo(x, -1)).toBe('100');
+      expect(await zapTo(x, -1)).toBe('105');
+    });
+
+    it('a burst lands on an allowed row', async () => {
+      const x = setup({ maxConnections: 3, blocked: (_s, i) => i === 6 || i === 7 });
+      await play(x.c, 3);
+      await rest();
+      x.c.zap(1);
+      await vi.advanceTimersByTimeAsync(0);
+      for (let k = 0; k < 2; k++) { await vi.advanceTimersByTimeAsync(200); x.c.zap(1); } // 4 → 6: blocked, so 8
+      await vi.advanceTimersByTimeAsync(600);
+      expect(x.player.loads.map(rid)).toEqual(['103', '104', '108']);
+    });
+
+    it('every row blocked (or a separator): no tune, no row read, and the channel goes on', async () => {
+      let reads = 0, checks = 0, all = false;
+      const x = setup({ maxConnections: 3, rowRpc: async (i) => { reads++; return rowOf(i); }, blocked: (_s, i) => { checks++; return all && i !== SEP; } });
+      await play(x.c, 5);
+      all = true;
+      for (const d of [1, -1, 1] as const) expect(await zapTo(x, d)).toBe('105');
+      expect(reads).toBe(0);
+      expect(checks).toBeLessThanOrEqual(3 * N);
+      expect(x.player.loads).toHaveLength(1);
+      expect(x.player.open).toBe(true);
+      expect(x.c.state()).toMatchObject({ status: 'playing', row: { name: 'Ch 5' } });
+      all = false;                                    // unlocked: CH± starts from the playing channel again
+      expect(await zapTo(x, 1)).toBe('106');
+    });
+
+    it.each(['answers', 'fails'])('the lock closes while the row of a press is read (the read %s): it never opens and its name goes', async (how) => {
+      let locked = false;
+      const wait: { resolve(): void; reject(): void }[] = [];
+      const x = setup({ maxConnections: 3, blocked: (_s, i) => locked && i === 6,
+        rowRpc: (i) => new Promise((resolve, reject) => { wait.push({ resolve: () => resolve(rowOf(i)), reject: () => reject(new Error('rpc')) }); }) });
+      await play(x.c, 5);
+      await rest();
+      x.c.zap(1);
+      expect(x.c.state().row!.name).toBe('Ch 6');
+      locked = true;
+      if (how === 'answers') wait[0]!.resolve(); else wait[0]!.reject();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(x.player.loads.map(rid)).toEqual(['105']);
+      expect(x.player.open).toBe(true);
+      expect(x.history).toHaveLength(1);
+      expect(x.c.state()).toMatchObject({ status: 'playing', row: { name: 'Ch 5' } });
+      x.c.zap(1);                                     // from 5, over 6
+      await vi.advanceTimersByTimeAsync(0);
+      wait[1]!.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(x.player.loads.map(rid)).toEqual(['105', '107']);
+    });
+
+    it('the lock closes while a burst rests: its row is chosen after the lock', async () => {
+      let locked = false;
+      const x = setup({ maxConnections: 3, blocked: (_s, i) => locked && i === 5 });
+      await play(x.c, 3);
+      x.c.zap(1);                                     // right after an open: waits
+      x.c.zap(1);
+      locked = true;
+      await vi.advanceTimersByTimeAsync(600);
+      expect(x.player.loads.map(rid)).toEqual(['103', '106']);
+    });
   });
 
   it('one main lease per account: the previous stream is stopped and released before the next load', async () => {

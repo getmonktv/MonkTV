@@ -2,18 +2,21 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { RowFlag, type RowView, type SectionView } from '../../contracts';
+import { blockedRows, isUnlocked, lockNow, unlock } from '../../data/access';
+import { itemKeyOf } from '../../data/item-key';
 import { setFocus } from '../../focus';
 import { createNavStore } from '../../nav/store';
 import { ServicesContext } from '../../services';
 import { Shell, type ShellProps } from '../../shell/Shell';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { Screen as PlayerScreen } from '../player/index';
+import { PinPrompt } from '../access/PinPrompt';
 import { PREF } from '../settings/prefs';
 import { Screen, variantsOf } from './index';
 import { cellRenderProbe } from './ChannelRow';
 import { findByNumber, groupNumbers, initials, numbering } from './channels';
-import { blockedRows, buildRail, RUN_MIN, runPrefix, sectionStats, visibleRail } from './rail';
-import { useLiveSession } from './session';
+import { buildRail, RUN_MIN, runPrefix, sectionStats, visibleRail } from './rail';
+import { notePlayed, previousChannel, useLiveSession } from './session';
 import { strings } from './strings';
 import { harness, installLayout, press, realPlayback, renderWith, type Harness } from './testkit';
 
@@ -22,7 +25,7 @@ const flush = async (ms = 0) => { await act(async () => { await vi.advanceTimers
 
 beforeAll(() => installLayout());
 beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { cleanup(); cellRenderProbe.current = undefined; vi.useRealTimers(); });
+afterEach(() => { cleanup(); cellRenderProbe.current = undefined; lockNow(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 async function mount(h: Harness = harness(), params?: Record<string, string | number>) {
   const r = renderWith(h, <Screen nav={h.nav} {...(params ? { params } : {})} />);
@@ -914,6 +917,11 @@ describe('Live model', () => {
 });
 
 describe('Live parental locks', () => {
+  /** Row indexes on screen, by name (`live-row-N` is a list position). */
+  const shownIn = (s: SectionView) => {
+    const texts = screen.queryAllByTestId(/^live-row-\d+$/).map((e) => e.textContent!);
+    return Array.from({ length: s.count }, (_, i) => i).filter((i) => !(s.flags[i]! & RowFlag.separator) && texts.some((x) => x.includes(`${s.num![i]}`) && x.includes(s.name(i))));
+  };
   it('adult and Settings-locked categories are hidden, also from All, until the PIN is entered', async () => {
     const h = harness();
     const s = h.data.section(FAKE_SOURCE_ID, 'live')!;
@@ -933,6 +941,8 @@ describe('Live parental locks', () => {
     expect(allCount).toBe(expected);
     const first = s.members(adult)[1]!;
     expect(r.container.querySelector(`[data-testid="live-row-${first}"]`)).toBeNull();
+    expect(shownIn(s).length).toBeGreaterThan(0);
+    expect(shownIn(s).some((i) => lockedRows.has(i))).toBe(false);
     expect(lockedRows.size).toBeGreaterThan(0);
     // open the locked entry and type a wrong, then the right PIN
     await act(async () => { screen.getByTestId('live-rail-locked').click(); });
@@ -943,9 +953,221 @@ describe('Live parental locks', () => {
     expect(screen.getByTestId('live-pin-message').textContent).toBe(strings.en.pinWrong);
     for (const d of '1234') { await act(async () => { screen.getByTestId(`live-pin-${d}`).click(); }); }
     await flush(10);
-    expect(useLiveSession.getState().unlocked).toBe(true);
+    expect(isUnlocked()).toBe(true);
     expect(screen.getByTestId(`live-rail-cat:${adult}`)).toBeTruthy();
     expect(r.container.querySelector('[data-testid="live-rail-locked"]')).toBeNull();
+  });
+
+  /** A harness with the PIN set and category 1 locked; `adult` is the adult category. */
+  async function lockedHarness() {
+    const h = harness();
+    const s = h.data.section(FAKE_SOURCE_ID, 'live')!;
+    await h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: {}, locked: [s.categories[1]!.rid] });
+    await h.data.user.pin.set('1234');
+    const hidden = new Set([...s.members(1), ...s.members(s.categories.findIndex((c) => c.adult))]);
+    const row = s.members(1)[3]!, open = s.members(0)[3]!;
+    return { h, s, hidden, row, open };
+  }
+  const plays = (h: Harness) => h.playback.callsOf('play').map((c) => c.args[0].idx);
+
+  it('Lock again (a press, never focus alone) hides the open category, its rows and its preview at once', async () => {
+    const { h, s, hidden, row } = await lockedHarness();
+    const shownRows = () => shownIn(s);
+    await mount(h);
+    expect(screen.queryByTestId('live-rail-relock')).toBeNull();
+    act(unlock);
+    await act(async () => { screen.getByTestId('live-rail-cat:1').click(); });
+    await flush(100);
+    expect(shownRows()).toContain(row);
+    const relock = screen.getAllByTestId(/^live-rail-/).findIndex((e) => e.getAttribute('data-testid') === 'live-rail-relock');
+    await act(async () => { await setFocus(`live-rail-${relock}`); });
+    await flush(1000);
+    expect(isUnlocked()).toBe(true);
+    expect(shownRows()).toContain(row);
+    await act(async () => { screen.getByTestId('live-rail-relock').click(); });
+    await flush(300);
+    expect(isUnlocked()).toBe(false);
+    expect(screen.queryByTestId('live-rail-cat:1')).toBeNull();
+    expect(screen.getByTestId('live-rail-locked')).toBeTruthy();
+    expect(shownRows().length).toBeGreaterThan(0);
+    expect(shownRows().some((i) => hidden.has(i))).toBe(false);
+    expect(useLiveSession.getState().railId).toBe('all');
+  });
+
+  it.each(['fav', 'hist'])('%s: hidden channels are left out of the list and the count', async (id) => {
+    const { h, s, row, open } = await lockedHarness();
+    const shownRows = () => shownIn(s);
+    for (const i of [row, open]) {
+      const key = itemKeyOf((await h.data.row(FAKE_SOURCE_ID, 'live', i)).ref);
+      await h.data.user.setFavorite(key, true);
+      await h.data.user.pushHistory(key);
+    }
+    await mount(h);
+    const count = () => screen.getByTestId(`live-rail-${id}`).textContent!.replace(/\D+/g, '');
+    expect(count()).toBe('1');
+    await act(async () => { screen.getByTestId(`live-rail-${id}`).click(); });
+    await flush(20);
+    expect(shownRows()).toEqual([open]);
+    act(unlock);
+    await flush(20);
+    expect(count()).toBe('2');
+    expect(shownRows()).toEqual([open, row].sort((a, b) => a - b));
+    act(lockNow);
+    await flush(20);
+    expect([count(), shownRows()]).toEqual(['1', [open]]);
+  });
+
+  it("'0' goes to the newest channel that may be shown; a number never reaches or names a hidden row", async () => {
+    const { h, s, row, open } = await lockedHarness();
+    const other = s.members(0)[5]!;
+    for (const i of [open, row, other]) notePlayed(FAKE_SOURCE_ID, i);      // recent: other, row, open
+    expect(previousChannel(FAKE_SOURCE_ID)).toBe(row);
+    await mount(h);
+    press('0');
+    await flush(10);
+    expect(plays(h)).toEqual([open]);
+    const dial = async () => {
+      for (const d of String(s.num![row])) press(d);
+      await flush(10);
+      return screen.getByTestId('live-number-name').textContent;
+    };
+    expect(await dial()).toBe(strings.en.numberNotFound);
+    await flush(4000);
+    expect(plays(h)).toEqual([open]);
+    act(unlock);
+    expect(await dial()).toBe(s.name(row));
+    act(lockNow);                                                           // digits typed before the relock
+    await flush(4000);
+    expect(plays(h)).toEqual([open]);
+    act(unlock);
+    await dial();
+    await flush(4000);
+    expect(plays(h)).toEqual([open, row]);
+  });
+
+  it('a sync that replaces the section keeps the digits typed so far', async () => {
+    const { h, s, open } = await lockedHarness();
+    await mount(h);
+    press(String(s.num![open]));
+    await flush(10);
+    const next = { ...s };
+    vi.spyOn(h.data, 'section').mockImplementation(() => next);
+    await act(async () => { h.data.emitSync({ source: FAKE_SOURCE_ID, phase: 'idle' }); });
+    await flush(10);
+    expect(screen.getByTestId('live-number-name').textContent).toBe(s.name(open));
+  });
+
+  it('findByNumber: hidden rows have no number, in every numbering mode; a duplicate number finds the allowed row', () => {
+    const s = harness().data.section(FAKE_SOURCE_ID, 'live')!;
+    const a = s.members(0)[1]!, b = s.members(1)[1]!;
+    const num = Uint32Array.from(s.num!);
+    num[b] = num[a]!;
+    const dup: SectionView = { ...s, num };
+    const blocked = new Uint8Array(s.count);
+    blocked[a] = 1;
+    expect(findByNumber('provider', num[a]!, dup, [])).toBe(a);
+    expect(findByNumber('provider', num[a]!, dup, [], blocked)).toBe(b);
+    expect(findByNumber('sequential', numbering(s).seq[a]!, s, [], blocked)).toBeUndefined();
+    expect(findByNumber('sequential', numbering(s).seq[b]!, s, [], blocked)).toBe(b);
+  });
+
+  it('a press whose row is still read when the lock closes plays nothing', async () => {
+    const { h, row } = await lockedHarness();
+    act(unlock);
+    await mount(h);
+    await act(async () => { screen.getByTestId('live-rail-cat:1').click(); });
+    await flush(100);
+    const read = h.data.row.bind(h.data);
+    let release = (): void => undefined;
+    const gate = new Promise<void>((r) => { release = r; });
+    vi.spyOn(h.data, 'row').mockImplementation((...a) => gate.then(() => read(...a)));
+    await act(async () => { screen.getByTestId('live-row-3').click(); });    // position 3 of category 1
+    act(lockNow);
+    release();
+    await flush(100);
+    expect(plays(h)).toEqual([]);
+    expect(useLiveSession.getState().recent).toEqual([]);
+    expect(h.navCalls).toEqual([]);
+  });
+
+  it('the feed picker lists allowed feeds only and closes with the lock', async () => {
+    const { h, s } = await lockedHarness();
+    const [a, b] = [s.members(0)[1]!, s.members(0)[2]!], c = s.members(1)[1]!;
+    const name = s.name.bind(s);
+    vi.spyOn(s, 'name').mockImplementation((i) => (i === a ? 'Uno HD' : i === b ? 'Uno FHD' : i === c ? 'Uno 4K' : name(i)));
+    expect(variantsOf(s, a)).toEqual([a, b, c]);
+    await mount(h);
+    const feeds = () => screen.queryAllByTestId(/^live-feed-\d+$/).map((e) => e.textContent);
+    await act(async () => { await setFocus('live-ch-1'); });
+    await flush(10);
+    press('i');
+    await flush(50);
+    expect(feeds()).toEqual(['Uno HD', 'Uno FHD']);
+    press('Escape');
+    act(unlock);
+    await act(async () => { await setFocus('live-ch-1'); });
+    press('i');
+    await flush(50);
+    expect(feeds()).toEqual(['Uno HD', 'Uno FHD', 'Uno 4K']);
+    act(lockNow);
+    await flush(50);
+    expect(feeds()).toEqual([]);
+  });
+
+  it('digits typed faster than renders count, extra ones are not tries, and a lockout shows in every prompt', async () => {
+    const { h } = await lockedHarness();
+    const verify = vi.spyOn(h.data.user.pin, 'verify');
+    const onUnlocked = vi.fn();
+    const one = renderWith(h, <PinPrompt testID="a-pin" onUnlocked={onUnlocked} />);
+    act(() => { for (const d of '99991') press(d); });                       // the fifth while the first four are checked
+    await flush(50);
+    expect(verify.mock.calls).toEqual([['9999']]);
+    expect(screen.getByTestId('a-pin-message').textContent).toBe(strings.en.pinWrong);
+    for (let k = 0; k < 2; k++) { act(() => { for (const d of '0000') press(d); }); await flush(50); }
+    one.unmount();
+    const onCancel = vi.fn();
+    const two = renderWith(h, <PinPrompt testID="b-pin" onUnlocked={onUnlocked} onCancel={onCancel} />);
+    for (let k = 0; k < 2; k++) { act(() => { for (const d of '0000') press(d); }); await flush(50); }
+    expect(screen.getByTestId('b-pin-message').textContent).toBe(strings.en.pinLockedOut);
+    two.unmount();
+    renderWith(h, <PinPrompt onUnlocked={onUnlocked} onCancel={onCancel} />);
+    expect(screen.getByTestId('live-pin-message').textContent).toBe(strings.en.pinLockedOut);
+    act(() => { for (const d of '1234') press(d); });
+    await flush(50);
+    expect(verify).toHaveBeenCalledTimes(5);
+    expect([isUnlocked(), onUnlocked.mock.calls.length]).toEqual([false, 0]);
+    press('Escape');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('a prompt that is closed while its PIN is checked does not unlock', async () => {
+    const { h } = await lockedHarness();
+    const r = renderWith(h, <PinPrompt onUnlocked={() => undefined} />);
+    act(() => { for (const d of '1234') press(d); });
+    r.unmount();
+    await flush(50);
+    expect(isUnlocked()).toBe(false);
+  });
+
+  it('Shell feeds CH± the list without hidden rows, again at each relock and lock change', async () => {
+    const { h, s, hidden, row, open } = await lockedHarness();
+    const fed: number[][] = [];
+    const playback = Object.assign(h.playback, { setZapList: (_s: string, l: ArrayLike<number>) => { fed.push(Array.from(l)); }, setHidden: async () => undefined });
+    const data = Object.assign(h.data, { warnings: () => [], thread: () => 'ui', setActivity: () => undefined });
+    const nav = createNavStore('live');
+    renderWith(h, <Shell services={{ ...h.services, data, playback } as unknown as ShellProps['services']} nav={nav} />);
+    await flush(100);
+    act(unlock);
+    act(() => { notePlayed(FAKE_SOURCE_ID, row, [row, open]); });
+    expect(last(fed)).toEqual([row, open]);
+    act(lockNow);
+    expect(last(fed)).toEqual([open]);
+    const n = fed.length;
+    await act(async () => { await h.data.user.setFavorite(`${FAKE_SOURCE_ID}|live|1` as never, true); });
+    expect(fed).toHaveLength(n);                                            // nothing about the rule changed
+    await act(async () => { await h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: {}, locked: [0, 1].map((c) => s.categories[c]!.rid) }); });
+    expect(last(fed)).toEqual([]);                                          // the old list is replaced, not kept
+    expect(hidden.has(open)).toBe(false);
   });
 
   it('OK records live history once (the controller does it), and data events do not emit nav:category-painted', async () => {

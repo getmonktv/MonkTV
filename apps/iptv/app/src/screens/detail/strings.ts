@@ -3,6 +3,7 @@ export const strings = {
   it: {
     loading: 'Caricamento…',
     error: 'Dettagli non disponibili',
+    locked: 'Questo contenuto è bloccato',
     play: 'Guarda',
     resumeFrom: 'Riprendi da {t}',
     startOver: 'Dall’inizio',
@@ -26,6 +27,7 @@ export const strings = {
   en: {
     loading: 'Loading…',
     error: 'Details not available',
+    locked: 'This item is locked',
     play: 'Play',
     resumeFrom: 'Resume from {t}',
     startOver: 'Start over',

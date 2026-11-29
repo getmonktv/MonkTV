@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
 import { redactForLog } from '@tuo/source-core';
 import type { Category, GroupPrefs, MediaKind, MetaProviderEntry, SourceId } from '../../contracts';
+import { hiddenIn, isBlocked, lockNow, useAccess } from '../../data/access';
 import { useServices } from '../../services';
 import { Button, Choice, FocusGroup, Heading, Para, TextField, Toggle, colors, styles } from './controls';
 import { downloadText } from './download.web';
@@ -53,9 +54,12 @@ export function EpgSection() {
     const n = Number(chNum.trim());
     const sec = source ? data.section(source, 'live') : undefined;
     if (!source || !sec || !sec.num || !Number.isInteger(n) || n <= 0) { setChMsg(s.epgChannelNotFound); return; }
-    const idx = sec.num.indexOf(n);
+    // Behind the parental PIN a channel has no number: another row with the same one answers.
+    const { blocked } = hiddenIn(data, source, sec);
+    const idx = sec.num.findIndex((x, i) => x === n && !(blocked && blocked[i]));
     if (idx < 0) { setChMsg(s.epgChannelNotFound); return; }
     const row = await data.row(source, 'live', idx);
+    if (isBlocked(data, source, 'live', idx)) { setChMsg(s.epgChannelNotFound); return; }
     setChRid(String(row.ref.rid));
     setChMsg(row.name);
   };
@@ -194,9 +198,13 @@ export function AboutSection() {
 
 // ── parental ──────────────────────────────────────────────────────────────
 
+/** The unlock here (`p`) protects the PIN settings while Settings is open; it never opens the categories (data/access.ts). */
 export function ParentalSection(p: { unlocked: boolean; setUnlocked: (v: boolean) => void }) {
-  const { data, locale } = useServices();
+  const services = useServices();
+  const { data, locale } = services;
   const s = strings[locale];
+  const [publicNeedsPin, setPublicNeedsPin] = useLocal<boolean>(settingsBackendOf(services), PREF.publicNeedsPin, true);
+  const open = useAccess((a) => a.unlocked);
   const pin = data.user.pin;
   const gate = useMemo(() => pinGate(pin), [pin]);
   const [isSet, setIsSet] = useState(() => pin.isSet());
@@ -219,6 +227,11 @@ export function ParentalSection(p: { unlocked: boolean; setUnlocked: (v: boolean
     setNext(''); setIsSet(true); p.setUnlocked(true);
     setMsg({ tone: 'ok', text: s.pinSaved });
   };
+  const remove = () => {
+    lockNow();
+    void pin.clear().then(() => { setIsSet(false); p.setUnlocked(false); setMsg({ tone: 'ok', text: s.pinRemoved }); });
+  };
+  const lockAgain = () => { lockNow(); p.setUnlocked(false); setMsg({ tone: 'ok', text: s.lockedAgain }); };
   return (
     <FocusGroup testID="settings-parental">
       {!unlocked ? (
@@ -232,10 +245,15 @@ export function ParentalSection(p: { unlocked: boolean; setUnlocked: (v: boolean
           <TextField testID="pin-new" label={s.pinNew} value={next} onChangeText={setNext} secret keyboard="numeric" />
           <View style={styles.row}>
             <Button testID="pin-save" label={isSet ? s.pinChange : s.pinSet} onPress={() => { void save(); }} />
-            {isSet ? <Button testID="pin-remove" tone="danger" label={s.pinRemove} onPress={() => { void pin.clear().then(() => { setIsSet(false); p.setUnlocked(false); setMsg({ tone: 'ok', text: s.pinRemoved }); }); }} /> : null}
+            {isSet ? <Button testID="pin-remove" tone="danger" label={s.pinRemove} onPress={remove} /> : null}
+          </View>
+          <View style={styles.row}>
+            <Toggle testID="parental-public" label={s.publicNeedsPin} value={publicNeedsPin} onText={s.on} offText={s.off} disabled={!isSet} onChange={setPublicNeedsPin} />
           </View>
         </View>
       )}
+      {/* Also before the PIN is typed here, while the categories are open. */}
+      {isSet && (p.unlocked || open) ? <View style={styles.row}><Button testID="parental-lock" label={s.lockAgain} onPress={lockAgain} /></View> : null}
       {msg ? <Para tone={msg.tone} testID="pin-msg">{msg.text}</Para> : null}
     </FocusGroup>
   );
@@ -290,12 +308,14 @@ export function GroupsSection(p: { unlocked: boolean }) {
       {cats.slice(cur * PAGE, cur * PAGE + PAGE).map((c, k) => {
         const i = cur * PAGE + k;
         const hidden = prefs.hidden.indexOf(c.rid) >= 0, locked = prefs.locked.indexOf(c.rid) >= 0;
-        const name = prefs.renamed[c.rid] || c.name;
+        // Until the PIN is entered here, the name of a locked or adult group is not shown, nor put in the rename field.
+        const masked = !p.unlocked && (locked || !!c.adult);
+        const name = masked ? s.lockedGroup : prefs.renamed[c.rid] || c.name;
         const tags = [hidden ? s.hidden : '', locked ? s.locked : ''].filter(Boolean).join(', ');
         return (
           <View key={c.rid} style={styles.panel} testID={`group-${c.rid}`}>
             <Text style={{ color: colors.text, fontSize: 18 }}>{tags ? `${name} (${tags})` : name}</Text>
-            {renaming === c.rid ? (
+            {renaming === c.rid && !masked ? (
               <View>
                 <TextField testID={`group-${c.rid}-name`} label={s.rename} value={draft} onChangeText={setDraft} />
                 <View style={styles.row}>
@@ -313,7 +333,7 @@ export function GroupsSection(p: { unlocked: boolean }) {
                 <Button testID={`group-${c.rid}-hide`} label={hidden ? s.show : s.hide} onPress={() => update({ ...prefs, hidden: toggleIn(prefs.hidden, c.rid) })} />
                 <Button testID={`group-${c.rid}-lock`} label={locked ? s.unlock : s.lock} disabled={!pinSet || (locked && !p.unlocked)}
                   onPress={() => update({ ...prefs, locked: toggleIn(prefs.locked, c.rid) })} />
-                <Button testID={`group-${c.rid}-rename`} label={s.rename} onPress={() => { setDraft(name); setRenaming(c.rid); }} />
+                <Button testID={`group-${c.rid}-rename`} label={s.rename} disabled={masked} onPress={() => { setDraft(name); setRenaming(c.rid); }} />
                 <Button testID={`group-${c.rid}-up`} label={s.moveUp} disabled={i === 0} onPress={() => move(i, -1)} />
                 <Button testID={`group-${c.rid}-down`} label={s.moveDown} disabled={i === cats.length - 1} onPress={() => move(i, 1)} />
               </View>

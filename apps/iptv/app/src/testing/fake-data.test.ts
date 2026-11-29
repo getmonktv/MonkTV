@@ -45,6 +45,23 @@ describe('FakeDataClient', () => {
     expect(withVersions.length).toBeGreaterThan(1);
   });
 
+  it('matchTitles searches the section of the query kind and leaves out locked rows unless unlocked', async () => {
+    const d = make();
+    const find = async (kind: 'movie' | 'series' | undefined, title: string, o: { unlocked?: boolean } = {}) =>
+      (await d.matchTitles([{ ...(kind ? { kind } : {}), titles: [title] }], { deep: true, ...o }))[0]!.map((m) => m.idx);
+    const series = d.section(FAKE_SOURCE_ID, 'series')!, movies = d.section(FAKE_SOURCE_ID, 'movie')!;
+    const movieNames = new Set(Array.from({ length: movies.count }, (_, i) => movies.name(i).replace(/ \(\d+\).*/, '')));
+    const own = Array.from({ length: series.count }, (_, i) => i).find((i) => !movieNames.has(series.name(i).replace(/ \(\d+\).*/, '')))!;
+    expect(await find('series', series.name(own))).toContain(own);
+    expect(await find(undefined, series.name(own))).toEqual([]);       // a movie query never finds a series
+    const cat = series.categories.findIndex((_, c) => series.members(c).indexOf(own) >= 0);
+    await d.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: {}, locked: [series.categories[cat]!.rid] });
+    expect(await find('series', series.name(own))).not.toContain(own);
+    expect(await find('series', series.name(own), { unlocked: true })).toContain(own);
+    const hits = async (unlocked: boolean) => (await d.search(series.name(own), { kinds: ['series'], limit: 50, unlocked })).hits.map((h) => h.idx);
+    expect([(await hits(false)).includes(own), (await hits(true)).includes(own)]).toEqual([false, true]);
+  });
+
   it('orders are Uint32Array permutations; name order needs rev >= 1', () => {
     const s = make().section(FAKE_SOURCE_ID, 'movie')!;
     for (const k of ['provider', 'name', 'added', 'rating'] as const) {

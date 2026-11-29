@@ -50,7 +50,7 @@ export interface HostApi {
   setEpgPrefs(list: EpgPrefs[]): void;
   search(q: string, o: SearchOptions): Promise<SearchResult>;
   /** Library movies that match public titles (local data only). */
-  matchTitles(qs: TitleQuery[], o: { deep?: boolean }): Promise<TitleMatch[][]>;
+  matchTitles(qs: TitleQuery[], o: { deep?: boolean; unlocked?: boolean }): Promise<TitleMatch[][]>;
   epgNowNext(source: SourceId, idx: number[]): Promise<EpgWindow>;
   epgWindow(source: SourceId, idx: number[], from: number, to: number): Promise<EpgWindow>;
   epgArchive(ref: ItemRef): Promise<EpgProgram[]>;

@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { makeError } from '@tuo/player-core';
 import { RowFlag, type RowView } from '../../contracts';
+import { lockNow, unlock } from '../../data/access';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { fmtTime } from '../live/format';
 import { notePlayed, resolveRow, useLiveSession } from '../live/session';
@@ -14,7 +15,7 @@ const flush = async (ms = 0) => { await act(async () => { await vi.advanceTimers
 
 beforeAll(() => installLayout());
 beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); lockNow(); vi.useRealTimers(); });
 
 /** Plays channel `i` the way Live does (row resolved, session list set) and opens the Player screen. */
 async function open(o: { archive?: boolean; params?: Record<string, string | number> } = {}) {
@@ -399,6 +400,49 @@ describe('Player: a channel pick whose row is still read', () => {
     expect(x.h.playback.callsOf('play')).toHaveLength(1);
     expect(x.h.playback.callsOf('stop')).toHaveLength(0);
     expect(x.h.playback.callsOf('layout').pop()!.args[0]).toBe('preview');
+  });
+});
+
+describe('Player parental locks', () => {
+  it('channel list, last channels and mini-guide leave hidden rows out; a relock keeps the stream but nothing hidden starts', async () => {
+    const x = await open();
+    act(unlock);
+    const { h, s, list, i } = x;
+    const cat = s.categories.findIndex((_c, c) => Array.from(s.members(c)).includes(list[list.length - 1]!));
+    const hidden = new Set(s.members(cat)), hiddenRow = list.find((r) => hidden.has(r))!;
+    expect(hidden.has(i)).toBe(false);
+    await h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: {}, locked: [s.categories[cat]!.rid] });
+    act(() => { notePlayed(FAKE_SOURCE_ID, hiddenRow, list); notePlayed(FAKE_SOURCE_ID, i, list); });
+    // Whole labels ("✓ 12 Name", "Name"): one name can be part of another.
+    const has = (id: string, row: number) => Array.from(screen.getByTestId(id).querySelectorAll('*'))
+      .some((e) => [s.name(row), `${s.num![row]} ${s.name(row)}`].includes(e.textContent!.replace(/^✓ /, '')));
+    press('ArrowRight');
+    await flush(50);
+    expect(has('player-recent', hiddenRow)).toBe(true);
+    const k = screen.getAllByTestId(/^player-opt-/).findIndex((e) => e.textContent!.includes(s.name(hiddenRow)));
+    // A pick whose row is still read when the lock closes.
+    const real = h.data.row.bind(h.data);
+    let release = (): void => undefined;
+    const gate = new Promise<void>((r) => { release = r; });
+    h.data.row = (...a) => gate.then(() => real(...a));
+    const before = h.playback.callsOf('play').length;
+    await act(async () => { screen.getAllByTestId(/^player-opt-/)[k]!.click(); });
+    act(lockNow);
+    release();
+    await flush(50);
+    expect(h.playback.callsOf('play')).toHaveLength(before);
+    expect(h.playback.callsOf('stop')).toHaveLength(0);
+    expect(h.playback.state().status).toBe('playing');
+    expect(has('player-recent', hiddenRow)).toBe(false);
+    expect(has('player-recent', i)).toBe(true);
+    for (const [key, id] of [['ArrowLeft', 'player-channels'], ['g', 'player-guide']] as const) {
+      press('Escape');
+      await flush(10);
+      press(key);
+      await flush(50);
+      expect(list.some((r) => has(id, r))).toBe(true);
+      expect(Array.from(hidden).some((r) => has(id, r))).toBe(false);
+    }
   });
 });
 

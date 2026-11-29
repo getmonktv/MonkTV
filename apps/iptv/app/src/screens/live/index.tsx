@@ -19,11 +19,12 @@ import {
   type ListData, type ListDataMode, type NumberingMode,
 } from './channels';
 import { useScreenKeys, type KeyInfo } from './keys';
-import { blockedRows, buildRail, lockedCategories, visibleRail, type RailEntry } from './rail';
+import { isBlocked, lockNow, useAccess, useHidden } from '../../data/access';
+import { PinPrompt } from '../access/PinPrompt';
+import { buildRail, visibleRail, type RailEntry } from './rail';
 import { useSyncStatus, useUserTick } from '../movies/hooks';
-import { pinGate } from '../settings/pin';
 import { canZap, useStarter } from '../start-play';
-import { notePlayed, previousChannel, resolveRow, useLiveSession } from './session';
+import { indexOfKey, notePlayed, previousChannel, resolveRow, useLiveSession } from './session';
 import {
   createEpgBatcher, createLiveStore, NUMBER_COMMIT_MS, NUMBER_MAX_DIGITS, type LiveStore,
 } from './store';
@@ -75,16 +76,16 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
   // ── rail ──
   const favorites = data.user.favorites();
   const history = data.user.history();
-  // Parental locks (§5.3): Settings-locked and adult categories stay hidden until the PIN is entered in this session.
-  const unlocked = useLiveSession((st) => !!st.unlocked);
+  // Parental locks (§5.3, data/access.ts).
+  const unlocked = useAccess((a) => a.unlocked);
+  const { locked, blocked } = useHidden(data, source, s);
+  const relock = unlocked && data.user.pin.isSet();
   const groupPrefs = data.user.groups(source);
-  const lockKey = `${unlocked ? 1 : 0}|${groupPrefs.locked.join(',')}`;
-  const locked = useMemo(() => lockedCategories(s, groupPrefs, unlocked), [s, lockKey]);
-  const blocked = useMemo(() => blockedRows(s, locked), [s, locked]);
+  const [learnt, setLearnt] = useState(0);
   const rail = useMemo(
-    () => buildRail({ section: s, source, t, favorites, history, prefs: groupPrefs, locked, ...(blocked ? { blocked } : {}) }),
+    () => buildRail({ section: s, source, t, favorites, history, prefs: groupPrefs, locked, indexOf: indexOfKey, relock, ...(blocked ? { blocked } : {}) }),
     // favorites/history/prefs changes arrive through data.user.on → version
-    [s, source, t, version, locked, blocked],
+    [s, source, t, version, locked, blocked, relock, learnt],
   );
   const store = useState<LiveStore>(() => {
     const sess = useLiveSession.getState();
@@ -94,25 +95,32 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
   useEffect(() => () => store.getState().dispose(), [store]);
   const expanded = store((st) => st.expanded);
   const shownRail = useMemo(() => visibleRail(rail, expanded), [rail, expanded]);
+  const shownRailRef = useRef(shownRail);
+  shownRailRef.current = shownRail;
   const railId = store((st) => st.railId);
   const entry = rail.find((e) => e.id === railId) ?? rail.find((e) => e.id === 'all');
   useEffect(() => { useLiveSession.setState({ railId }); }, [railId]);
+  // The selected entry is gone (its category was locked, or the PIN opened 'Locked'): All, which is already shown.
+  useEffect(() => { if (entry && entry.id !== railId) store.getState().commitRail(entry.id); }, [entry?.id, railId, store]);
 
   // Favorites/History: learn the indexes of keys this session has not resolved yet (SectionView has no rid column).
-  const [learnt, setLearnt] = useState(0);
+  // While rows are blocked both lists are needed: their counts leave out the blocked ones.
   useEffect(() => {
-    if (entry?.kind !== 'favorites' && entry?.kind !== 'history') return undefined;
+    const open = entry?.kind === 'favorites' ? favorites : entry?.kind === 'history' ? history : undefined;
+    const wanted = blocked ? favorites.concat(history) : open;
+    if (!wanted) return undefined;
     const signal = { aborted: false };
-    learnKeys(data, source, s, entry.kind === 'favorites' ? favorites : history, signal).then((changed) => { if (changed && !signal.aborted) setLearnt((x) => x + 1); }, () => {});
+    learnKeys(data, source, s, wanted, signal).then((changed) => { if (changed && !signal.aborted) setLearnt((x) => x + 1); }, () => {});
     return () => { signal.aborted = true; };
-  }, [s, entry?.id, version]);
+  }, [s, entry?.id, version, blocked]);
 
   // ── list ──
   // Rebuilt on a rail change, a new section or a lock change only; sync phases and user-state events touch the
   // list only for the Favorites/History entries (their keys are the list).
-  const keysVersion = entry?.kind === 'favorites' || entry?.kind === 'history' ? version : 0;
+  const byKey = entry?.kind === 'favorites' || entry?.kind === 'history';
+  const keysVersion = byKey ? version : 0, keysLearnt = byKey ? learnt : 0;
   const indexes = useMemo(() => entryIndexes(s, entry, { favorites, history }, blocked),
-    [s, entry?.id, keysVersion, learnt, blocked]);
+    [s, entry?.id, keysVersion, keysLearnt, blocked]);
   const list: ListData = useMemo(() => toListData(indexes, opts.listData), [indexes, opts.listData]);
   const groupNums = useMemo(() => (opts.numbering === 'group' ? groupNumbers(s, list) : undefined), [opts.numbering, s, list]);
   const listRefState = useRef(list);
@@ -144,9 +152,9 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
     });
   }), []);
   const starter = useStarter(playback);
-  const playIndex = useCallback((i: number, fromList: boolean) => (s.flags[i]! & RowFlag.separator ? undefined : starter.start(async (r) => {
+  const playIndex = useCallback((i: number, fromList: boolean) => (s.flags[i]! & RowFlag.separator || isBlocked(data, source, 'live', i) ? undefined : starter.start(async (r) => {
     const row = await resolveRow(data, source, i);
-    if (!r.current()) return;
+    if (!r.current() || isBlocked(data, source, 'live', i)) return; // the lock may close while the row is read
     const st = playback.state();
     const playingThis = st.ref && st.ref.source === row.ref.source && String(st.ref.rid) === String(row.ref.rid) && st.status !== 'error' && st.status !== 'idle';
     const l = listRefState.current;
@@ -201,13 +209,21 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
   const firstList = useRef(true);
   useEffect(() => {
     if (firstList.current) { firstList.current = false; return; }
-    const p = Math.min(store.getState().focused, Math.max(0, list.length - 1));
+    const was = store.getState().focused;
+    let p = Math.min(was, Math.max(0, list.length - 1));   // a relock shortens the list
     const at = list[p];
     if (at !== undefined && s.flags[at]! & RowFlag.separator) {
       const n = stepChannel(s, list, p, 1);
-      if (n >= 0) store.setState({ focused: n });
+      if (n >= 0) p = n;
     }
+    if (p !== was) store.setState({ focused: p });
   }, [list]);
+  // The lock closed: what was picked or typed before may be hidden now. (`blocked` also changes with every new section.)
+  useEffect(() => {
+    if (unlocked) return;
+    clearDigits();
+    if (store.getState().overlay === 'feed') store.setState({ overlay: 'none' });
+  }, [unlocked]);
 
   // ── number entry ──
   const digitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -221,10 +237,10 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
     const d = store.getState().digits;
     clearDigits();
     if (!d) return;
-    const i = findByNumber(opts.numbering, Number(d), s, listRefState.current);
+    const i = findByNumber(opts.numbering, Number(d), s, listRefState.current, blocked);
     if (i === undefined) { setNotFound(true); setTimeout(() => setNotFound(false), 1500); return; }
     void playIndex(i, false);
-  }, [store, clearDigits, opts.numbering, s, playIndex]);
+  }, [store, clearDigits, opts.numbering, s, playIndex, blocked]);
   /** CH±: a newer action than the digits typed before it, when it can act. */
   const zap = useCallback((d: 1 | -1) => {
     if (canZap(playback)) clearDigits();
@@ -238,38 +254,33 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
     const st = store.getState();
     const i = listRefState.current[st.focused];
     if (i === undefined) return false;
-    const v = variantsOf(s, i);
+    const v = variantsOf(s, i).filter((x) => !blocked || !blocked[x]);
     if (v.length < 2) return false;
     setFeeds(v);
     store.setState({ overlay: 'feed' });
     return true;
-  }, [store, s]);
+  }, [store, s, blocked]);
 
-  // ── parental PIN (the 'locked' rail entry) ──
-  const [pin, setPin] = useState('');
-  const [pinMsg, setPinMsg] = useState<string | undefined>(undefined);
-  const gate = useMemo(() => pinGate(data.user.pin), [data]);
-  const pinDigit = useCallback((d: number) => {
-    if (!data.user.pin.isSet()) { setPinMsg(t.pinNotSet); return; }
-    const next = (pin + String(d)).slice(0, 4);
-    setPin(next);
-    if (next.length < 4) return;
-    void gate.verify(next).then((r) => {
-      setPin('');
-      if (r.ok) { setPinMsg(undefined); useLiveSession.setState({ unlocked: true }); store.getState().commitRail('all'); }
-      else setPinMsg(r.reason === 'locked' ? t.pinLockedOut : t.pinWrong);
-    });
-  }, [data, pin, gate, store, t]);
+  // ── parental PIN (the 'locked' and 'relock' rail entries) ──
+  const toAll = useCallback((focus: () => string) => {
+    store.getState().commitRail('all');
+    afterPaint(() => void setFocus(focus()));
+  }, [store]);
+  const onUnlocked = useCallback(() => toAll(() => `live-ch-${store.getState().focused}`), [toAll, store]);
+  const onRelock = useCallback(() => {
+    lockNow();
+    toAll(() => `live-rail-${Math.max(0, shownRailRef.current.findIndex((e) => e.id === 'all'))}`);
+  }, [toAll]);
   const pinOpen = entry?.kind === 'locked';
 
   // ── keys ──
   const onKey = useCallback((k: KeyInfo): boolean => {
     const st = store.getState();
     st.noteKey(k.at);
-    if (k.digit !== undefined && pinOpen) { pinDigit(k.digit); return true; }
+    if (k.digit !== undefined && pinOpen) return false;      // PinPrompt reads them
     if (k.digit !== undefined && st.overlay === 'none') {
       if (!st.digits && k.digit === 0) {
-        const last = previousChannel(source);
+        const last = previousChannel(source, blocked);
         if (last !== undefined) void playIndex(last, false);
         return true;
       }
@@ -296,7 +307,7 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
       }
       default: return false;
     }
-  }, [store, source, playIndex, clearDigits, commitDigits, zap, openFeeds, nav, pinOpen, pinDigit]);
+  }, [store, source, playIndex, clearDigits, commitDigits, zap, openFeeds, nav, pinOpen, blocked]);
   useScreenKeys(host, keys, onKey);
 
   const onPreviewLayout = useCallback((_e: LayoutChangeEvent) => {
@@ -317,13 +328,13 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
             getFixedItemSize={() => RAIL_H}
             estimatedItemSize={RAIL_H}
             recycleItems={false}
-            renderItem={({ item, index }) => <RailItem entry={item} pos={index} store={store} t={t} />}
+            renderItem={({ item, index }) => <RailItem entry={item} pos={index} store={store} t={t} onRelock={onRelock} />}
           />
         </View>
       </FocusContext.Provider>
       <FocusContext.Provider value={listKey}>
         <View ref={listPaneRef} style={styles.list} accessibilityLabel={t.channelsLabel}>
-          {pinOpen ? <PinPane t={t} entered={pin.length} message={data.user.pin.isSet() ? pinMsg : t.pinNotSet} onDigit={pinDigit} /> : list.length === 0 ? <Text style={styles.empty}>{t.noChannels}</Text> : (
+          {pinOpen ? <PinPrompt onUnlocked={onUnlocked} /> : list.length === 0 ? <Text style={styles.empty}>{t.noChannels}</Text> : (
             <LegendList
               // Category swap as a keyed remount (default) or a data change (§5.5 list probe).
               key={LIST_PROBE.swap === 'remount' ? entry?.id : 'list'}
@@ -342,8 +353,8 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
       <View style={[styles.preview, opts.okPreviews ? styles.previewOpen : null]}>
         <PreviewPane s={s} list={list} store={store} t={t} preview={opts.okPreviews} box={previewBox} onBoxLayout={onPreviewLayout} />
       </View>
-      <NumberEntry store={store} s={s} list={list} mode={opts.numbering} notFound={notFound} t={t} />
-      <FeedPicker store={store} s={s} feeds={feeds} t={t} onPick={(i) => { store.setState({ overlay: 'none' }); void playIndex(i, false); }} />
+      <NumberEntry store={store} s={s} list={list} mode={opts.numbering} notFound={notFound} blocked={blocked} t={t} />
+      <FeedPicker store={store} s={s} feeds={blocked ? feeds.filter((i) => !blocked[i]) : feeds} t={t} onPick={(i) => { store.setState({ overlay: 'none' }); void playIndex(i, false); }} />
     </View>
   );
 }
@@ -367,7 +378,7 @@ export function variantsOf(s: SectionView, i: number): number[] {
   return key ? rowsByVariant(s).get(key) ?? [i] : [i];
 }
 
-const RailItem = memo(function RailItem({ entry, pos, store, t }: { entry: RailEntry; pos: number; store: LiveStore; t: LiveStrings }) {
+const RailItem = memo(function RailItem({ entry, pos, store, t, onRelock }: { entry: RailEntry; pos: number; store: LiveStore; t: LiveStrings; onRelock(): void }) {
   const focused = store((st) => st.pane === 'rail' && st.railFocus === pos);
   const selected = store((st) => st.railId === entry.id);
   const open = store((st) => entry.kind === 'run' && st.expanded.has(entry.id.slice(4)));
@@ -375,11 +386,12 @@ const RailItem = memo(function RailItem({ entry, pos, store, t }: { entry: RailE
     focusKey: `live-rail-${pos}`,
     onFocus: () => {
       store.setState({ pane: 'rail' });
-      if (entry.kind === 'run') store.setState({ railFocus: pos });
+      if (entry.kind === 'run' || entry.kind === 'relock') store.setState({ railFocus: pos });
       else store.getState().focusRail(pos, entry.id);
     },
     onEnterPress: () => {
-      if (entry.kind === 'run') {
+      if (entry.kind === 'relock') onRelock();
+      else if (entry.kind === 'run') {
         const run = entry.id.slice(4);
         const next = new Set(store.getState().expanded);
         if (next.has(run)) next.delete(run); else next.add(run);
@@ -387,15 +399,15 @@ const RailItem = memo(function RailItem({ entry, pos, store, t }: { entry: RailE
       } else {
         store.getState().commitRail(entry.id);
         // After the new list rendered (its focus fix-up above runs in that commit's effects).
-        afterPaint(() => void setFocus(`live-ch-${store.getState().focused}`));
+        afterPaint(() => void setFocus(entry.kind === 'locked' ? 'live-pin-1' : `live-ch-${store.getState().focused}`));
       }
     },
   });
   return (
     <Pressable ref={ref} testID={`live-rail-${entry.id}`} style={[styles.railItem, focused && styles.railFocused, selected && styles.railSelected]}
-      onPress={() => store.getState().commitRail(entry.id)}>
+      onPress={() => { if (entry.kind === 'relock') onRelock(); else store.getState().commitRail(entry.id); }}>
       <Text style={styles.railText} numberOfLines={1}>{entry.kind === 'group' && entry.run ? `  ${entry.label}` : entry.label}</Text>
-      <Text style={styles.railCount}>{entry.kind === 'run' ? (open ? t.collapse : `${t.expand} ${entry.count}`) : entry.count}</Text>
+      <Text style={styles.railCount}>{entry.kind === 'run' ? (open ? t.collapse : `${t.expand} ${entry.count}`) : entry.kind === 'relock' || (entry.kind === 'locked' && !entry.count) ? '' : entry.count}</Text>
     </Pressable>
   );
 });
@@ -421,34 +433,10 @@ function PreviewPane({ s, list, store, t, preview, box, onBoxLayout }: {
   );
 }
 
-/** PIN entry for the 'locked' rail entry: remote digits or the on-screen keypad (mouse/touch). */
-function PinPane({ t, entered, message, onDigit }: { t: LiveStrings; entered: number; message: string | undefined; onDigit: (d: number) => void }) {
-  return (
-    <View testID="live-pin" style={styles.pinPane}>
-      <Text style={styles.dialogTitle}>{t.pinTitle}</Text>
-      <Text style={styles.sub}>{t.pinHint}</Text>
-      <Text testID="live-pin-dots" style={styles.numberDigits}>{'●'.repeat(entered) + '○'.repeat(4 - entered)}</Text>
-      {message ? <Text testID="live-pin-message" style={styles.sub}>{message}</Text> : null}
-      <View style={styles.keypad}>
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d) => <PinKey key={d} d={d} onDigit={onDigit} />)}
-      </View>
-    </View>
-  );
-}
-
-function PinKey({ d, onDigit }: { d: number; onDigit: (d: number) => void }) {
-  const { ref, focused } = useFocusable({ focusKey: `live-pin-${d}`, onEnterPress: () => onDigit(d) });
-  return (
-    <Pressable ref={ref} testID={`live-pin-${d}`} onPress={() => onDigit(d)} style={[styles.pinKey, focused && styles.rowFocused]}>
-      <Text style={styles.optionText}>{String(d)}</Text>
-    </Pressable>
-  );
-}
-
-function NumberEntry({ store, s, list, mode, notFound, t }: { store: LiveStore; s: SectionView; list: ListData; mode: NumberingMode; notFound: boolean; t: LiveStrings }) {
+function NumberEntry({ store, s, list, mode, notFound, blocked, t }: { store: LiveStore; s: SectionView; list: ListData; mode: NumberingMode; notFound: boolean; blocked: Uint8Array | undefined; t: LiveStrings }) {
   const digits = store((st) => st.digits);
   if (!digits && !notFound) return null;
-  const i = digits ? findByNumber(mode, Number(digits), s, list) : undefined;
+  const i = digits ? findByNumber(mode, Number(digits), s, list, blocked) : undefined;
   return (
     <View testID="live-number" style={styles.numberBox}>
       <Text style={styles.numberDigits}>{digits}</Text>

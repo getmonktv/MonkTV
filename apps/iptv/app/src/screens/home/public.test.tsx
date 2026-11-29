@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent } from '@testing-library/react';
-import type { ContentCard, ContentListId, TitleMatch } from '../../contracts';
+import type { ContentCard, ContentListId, TitleMatch, TitleQuery } from '../../contracts';
+import { lockNow, unlock } from '../../data/access';
 import { getCurrentFocusKey, setFocus } from '../../focus';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { motion } from '../../ui/theme';
 import { harness, renderScreen, settle } from '../movies/testkit';
-import { cardOf, deferred, withContent, type Deferred } from '../title/testkit';
+import { cardOf, deferred, seriesCardOf, withContent, type Deferred } from '../title/testkit';
+import { createSettingsBackend } from '../../shell/settings';
+import { PREF } from '../settings/prefs';
 import { Screen } from './index';
+import { LIST_WAIT_MS } from './public';
 import { strings } from './strings';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); lockNow(); vi.useRealTimers(); });
 const s = strings.en;
 const cards = (from: number, n = 5): ContentCard[] => Array.from({ length: n }, (_, k) => cardOf(from + k));
 const order = (root: HTMLElement) => Array.from(root.querySelectorAll('[data-row]'), (e) => e.getAttribute('data-row'));
@@ -214,5 +218,178 @@ describe('Home: discovery off', () => {
     await settle();
     expect(order(container)).toEqual(['movie', 'series']);
     expect(queryByTestId('home-discover')).toBeNull();
+  });
+});
+
+describe('Home: public series', () => {
+  function withSeries() {
+    const x = withLists();
+    const series = new Map<ContentListId, Deferred<ContentCard[]>>();
+    x.content.ids = ['popular'];
+    x.content.seriesIds = ['trending', 'popular', 'now', 'top'];
+    x.content.seriesListOf = (id) => { const d = deferred<ContentCard[]>(); series.set(id, d); return d.promise; };
+    const answerSeries = async (id: ContentListId, c: ContentCard[]) => { await act(async () => { series.get(id)!.resolve(c); }); await settle(); };
+    const kinds = () => x.match.mock.calls.map((c) => (c[0] as readonly TitleQuery[]).map((q) => q.kind ?? 'movie'));
+    return { ...x, series, answerSeries, kinds };
+  }
+  const tv = (from: number, n = 5): ContentCard[] => Array.from({ length: n }, (_, k) => seriesCardOf(from + k));
+
+  it('come after the movie rows with their own names; the movies never wait for them', async () => {
+    const { h, series, answer, answerSeries, kinds, content } = withSeries();
+    const { container, getByTestId } = renderScreen(Screen, h);
+    await settle();
+    expect(order(container)).toEqual(['library', 'popular', 'series-library', 'series-trending', 'series-popular', 'series-now', 'movie', 'series']);
+    expect(content.requests.filter((r) => r.startsWith('list series'))).toEqual(['list series trending', 'list series popular', 'list series now']);
+    await answer('popular', cards(100, 8));
+    expect(kinds()).toEqual([Array(8).fill('movie')]);                 // matched while every series list still loads
+    expect(getByTestId('home-popular-library').textContent).toContain('Public movie 100');
+    await act(async () => { series.get('popular')!.reject(new Error('offline')); });
+    await answerSeries('trending', tv(200, 9));
+    expect(kinds()).toHaveLength(1);
+    await answerSeries('now', tv(300, 2));
+    expect(kinds()).toEqual([Array(8).fill('movie'), Array(11).fill('series')]);
+    expect(order(container)).toEqual(['library', 'popular', 'series-library', 'series-trending', 'series-now', 'movie', 'series']);
+    const heads = Array.from(container.querySelectorAll('[data-row] [role="heading"]'), (e) => e.textContent);
+    expect(heads).toEqual([s.popularInLibrary, s.popular, s.seriesPopularInLibrary, s.seriesTrending, s.seriesNow, s.recentMovies, s.recentSeries]);
+    expect(new Set(heads).size).toBe(heads.length);
+    await act(async () => { await setFocus('home-popular-0'); });       // the rows near it get their cards
+    expect(Array.from(getByTestId('home-series-popular-library').querySelectorAll('[data-pos]'), (e) => e.getAttribute('aria-label')))
+      .toEqual([200, 202, 204, 206, 208, 300].map((n) => `Public series ${n}`));
+  });
+
+  it('a list that never answers holds up only itself, and only for a while', async () => {
+    const { h, answer, answerSeries, kinds, content } = withSeries();
+    content.ids = ['popular', 'top'];                                  // 'top' never answers
+    const { queryByTestId, getByTestId } = renderScreen(Screen, h);
+    await answer('popular', cards(100, 8));
+    await answerSeries('trending', tv(200, 8));
+    await answerSeries('popular', []);                                 // series 'now' never answers
+    expect(kinds()).toEqual([]);
+    await settle(LIST_WAIT_MS + 50);
+    expect(kinds().map((k) => [k[0], k.length]).sort()).toEqual([['movie', 8], ['series', 8]]);
+    expect(getByTestId('home-popular-library').textContent).toContain('Public movie 100');
+    await act(async () => { await setFocus('home-popular-0'); });       // the rows near it get their cards
+    expect(getByTestId('home-list-popular').textContent).toContain(s.inLibrary);
+    expect(queryByTestId('home-series-popular-library')).toBeTruthy();
+    expect(queryByTestId('home-list-top-skeleton')).toBeTruthy();
+    await answer('top', cards(400, 1));                                // late: its movies are matched too, the series are not asked again
+    expect(kinds().slice(2).map((k) => [k[0], k.length])).toEqual([['movie', 9]]);
+  }, 15_000);
+
+  it('a series opens its title page as a series; there is nothing to play, and no provider request', async () => {
+    const { h, answerSeries, content } = withSeries();
+    content.ids = [];
+    const { getByTestId, queryByTestId } = renderScreen(Screen, h);
+    await answerSeries('trending', tv(200, 4));
+    await act(async () => { await setFocus('home-series-trending-0'); });
+    await settle(motion.backdropSettleMs + 50);
+    expect([getByTestId('home-hero-title').textContent, queryByTestId('home-watch')]).toEqual(['Public series 200', null]);
+    fireEvent.click(getByTestId('home-list-series-trending').querySelector('[data-pos="0"]')!);
+    expect(h.pushes).toEqual([{ screen: 'title', params: { id: 'tmdb:tv:200', kind: 'series' } }]);
+    expect([h.playback.callsOf('play'), h.data.calls.filter((c) => c.method === 'detail')]).toEqual([[], []]);
+  });
+});
+
+describe('Home: public content behind the PIN', () => {
+  const PIN_CARD = 'home-public-locked';
+
+  it('one card and no request while locked; the PIN shows the rows; locking again removes them, the hero and late answers at once', async () => {
+    const { h, content, answer, lists, match } = withLists();
+    content.ids = ['popular', 'trending'];
+    await h.data.user.pin.set('1234');
+    const { container, getByTestId, queryByTestId, getAllByTestId } = renderScreen(Screen, h);
+    await settle();
+    expect(order(container)).toEqual(['movie', 'series']);
+    expect([getAllByTestId(PIN_CARD).length, content.requests.length, match.mock.calls.length]).toEqual([1, 0, 0]);
+    expect(getByTestId(PIN_CARD).textContent).toContain(s.publicLocked);
+    fireEvent.click(getByTestId('home-public-pin'));
+    await settle();
+    expect(getByTestId('home-pin')).toBeTruthy();
+    for (const d of '1234') fireEvent.click(getByTestId(`home-pin-${d}`));
+    await settle();
+    expect([queryByTestId('home-pin'), queryByTestId(PIN_CARD)]).toEqual([null, null]);
+    await answer('popular', cards(10));
+    expect(content.requests).toEqual(['list movie trending', 'list movie popular']);
+    await act(async () => { await setFocus('home-popular-1'); });
+    await settle(motion.backdropSettleMs + 50);
+    expect(getByTestId('home-hero-title').textContent).toBe('Public movie 11');
+    act(() => lockNow());
+    expect(container.textContent).not.toContain('Public movie');
+    await act(async () => { lists.get('trending')!.resolve(cards(50)); });
+    await settle(motion.backdropSettleMs + 50);
+    expect(container.textContent).not.toContain('Public movie');
+    expect([order(container), match.mock.calls.length, content.requests.length, !!getByTestId(PIN_CARD)]).toEqual([['movie', 'series'], 0, 2, true]);
+  });
+
+  it('cancel returns to the button', async () => {
+    const { h } = withLists();
+    await h.data.user.pin.set('1234');
+    const { getByTestId, queryByTestId } = renderScreen(Screen, h);
+    await settle();
+    fireEvent.click(getByTestId('home-public-pin'));
+    await settle();
+    fireEvent.click(getByTestId('home-pin-cancel'));
+    await settle();
+    expect([queryByTestId('home-pin'), getCurrentFocusKey()]).toEqual([null, 'home-public-pin']);
+  });
+
+  it('a title that waits for the hero does not appear after a relock; unlocking does not move the focus', async () => {
+    const { h, content, answer } = withLists();
+    content.ids = ['popular'];
+    await h.data.user.pin.set('1234');
+    unlock();
+    const { container, getByTestId } = renderScreen(Screen, h);
+    await answer('popular', cards(10));
+    await act(async () => { await setFocus('home-popular-1'); });
+    act(() => lockNow());
+    await settle(motion.backdropSettleMs + 100);
+    expect(container.textContent).not.toContain('Public movie');
+    await act(async () => { await setFocus('home-movie-1'); });
+    act(() => unlock());
+    await answer('popular', cards(10));
+    expect(getCurrentFocusKey()).toBe('home-movie-1');
+    expect(getByTestId('home-list-popular').textContent).toContain('Public movie 10');
+  });
+
+  it('follows the setting and the PIN; there is no card without a provider', async () => {
+    const { h, content } = withLists();
+    const settings = createSettingsBackend({ get: () => undefined, set: () => undefined }, { read: async () => ({}), write: async () => undefined });
+    Object.assign(h.services, { settings });
+    await h.data.user.pin.set('1234');
+    const { queryByTestId } = renderScreen(Screen, h);
+    await settle();
+    const shown = () => [!!queryByTestId(PIN_CARD), !!queryByTestId('home-list-popular')];
+    expect(shown()).toEqual([true, false]);
+    await act(async () => { await settings.set(PREF.publicNeedsPin, false); });
+    expect(shown()).toEqual([false, true]);
+    await act(async () => { await settings.set(PREF.publicNeedsPin, true); });
+    expect(shown()).toEqual([true, false]);
+    await act(async () => { await h.data.user.pin.clear(); });
+    expect(shown()).toEqual([false, true]);
+    await act(async () => { await h.data.user.pin.set('1234'); });
+    content.on_ = false;
+    act(() => content.change());
+    expect(shown()).toEqual([false, false]);
+  });
+
+  it('with the setting off, marks found with the PIN go at once on a relock', async () => {
+    const { h, content, answer } = withLists();
+    content.ids = ['popular'];
+    const settings = createSettingsBackend({ get: () => undefined, set: () => undefined }, { read: async () => ({}), write: async () => undefined });
+    Object.assign(h.services, { settings });
+    await settings.set(PREF.publicNeedsPin, false);
+    await h.data.user.pin.set('1234');
+    const late = deferred<TitleMatch[][]>();
+    h.data.matchTitles = (qs, o) => (o?.unlocked ? evenIsSure(qs) : late.promise);
+    unlock();
+    const { getByTestId, queryByTestId } = renderScreen(Screen, h);
+    await answer('popular', cards(10, 8));
+    expect(getByTestId('home-popular-library').textContent).toContain('Public movie 10');
+    act(() => lockNow());
+    expect(getByTestId('home-list-popular').textContent).not.toContain(s.inLibrary);
+    expect(queryByTestId('home-watch')).toBeNull();
+    await act(async () => { late.resolve([]); });
+    await settle();
+    expect(queryByTestId('home-popular-library')).toBeNull();
   });
 });

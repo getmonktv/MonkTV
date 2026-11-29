@@ -4,6 +4,7 @@
 // after save, parental PIN lockout with fake timers, groups, EPG offsets, diagnostics redaction and export.
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { isUnlocked, lockNow, unlock } from '../../data/access';
 import { init } from '../../focus';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { Screen } from './index';
@@ -14,7 +15,7 @@ import { ANDROID, SECRET_PASS, SECRET_USER, harness, nav, renderWith } from './t
 import type { Harness } from './testkit';
 
 beforeAll(() => { init(); });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); lockNow(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 const click = async (id: string) => { fireEvent.click(screen.getByTestId(id)); await flush(); };
@@ -164,7 +165,95 @@ describe('parental PIN', () => {
   });
 });
 
+describe('parental lock of the app', () => {
+  it('the unlock here never opens the categories; changing the PIN does not either; removing it locks them', async () => {
+    const h = harness();
+    open(h, 'parental');
+    type('pin-new', '4321');
+    await click('pin-save');
+    expect(isUnlocked()).toBe(false);
+    cleanup();
+    open(h, 'parental');
+    type('pin-current', '4321');
+    await click('pin-unlock');
+    type('pin-new', '1111');
+    await click('pin-save');
+    expect(isUnlocked()).toBe(false);
+    act(unlock);
+    await click('pin-remove');
+    expect([isUnlocked(), h.data.user.pin.isSet()]).toEqual([false, false]);
+  });
+
+  it('Lock again locks the categories and Settings; without its PIN it is there only while they are open', async () => {
+    const h = harness({ locale: 'it' });
+    await h.data.user.pin.set('1111');
+    open(h, 'parental');
+    expect(screen.queryByTestId('parental-lock')).toBeNull();
+    act(unlock);
+    expect(screen.getByTestId('parental-lock').textContent).toBe('Blocca di nuovo');
+    type('pin-current', '1111');
+    await click('pin-unlock');
+    await click('parental-lock');
+    expect(isUnlocked()).toBe(false);
+    expect(screen.getByTestId('pin-current')).toBeTruthy();
+    expect(screen.queryByTestId('parental-lock')).toBeNull();
+  });
+
+  it('the PIN for public lists: on by default, changed only with a PIN set and entered here', async () => {
+    const h = harness();
+    open(h, 'parental');
+    expect(screen.getByTestId('parental-public').getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByTestId('parental-public').getAttribute('aria-checked')).toBe('true');
+    await h.data.user.pin.set('1111');
+    cleanup();
+    open(h, 'parental');
+    expect(screen.queryByTestId('parental-public')).toBeNull();
+    type('pin-current', '1111');
+    await click('pin-unlock');
+    await click('parental-public');
+    expect(h.backend.get(PREF.publicNeedsPin)).toBe(false);
+  });
+
+  it('EPG offsets: a hidden channel is not found by its number', async () => {
+    const h = harness();
+    const s = h.data.section(FAKE_SOURCE_ID, 'live')!;
+    const i = s.members(s.categories.findIndex((c) => c.adult))[1]!;
+    const find = async () => {
+      type('epg-channel-number', String(s.num![i]));
+      await click('epg-channel-find');
+      return screen.getByTestId('epg-channel-msg').textContent;
+    };
+    open(h, 'epg');
+    expect(await find()).toBe('No channel with this number');
+    expect(screen.queryByTestId('epg-offset-channel')).toBeNull();
+    act(unlock);
+    expect(await find()).toBe(s.name(i));
+  });
+});
+
 describe('groups', () => {
+  it('the names of adult and locked groups are masked until the PIN is entered here', async () => {
+    const h = harness();
+    const cats = h.data.section(FAKE_SOURCE_ID, 'live')!.categories;
+    const adult = cats.find((c) => c.adult)!, locked = cats[1]!;
+    await h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: { [locked.rid]: 'Secret name' }, locked: [locked.rid] });
+    await h.data.user.pin.set('1111');
+    act(unlock);                                          // the app's own lock is another one
+    open(h, 'groups');
+    for (const c of [adult, locked]) {
+      expect(screen.getByTestId(`group-${c.rid}`).textContent).toContain('Locked category');
+      expect(screen.getByTestId(`group-${c.rid}-rename`).getAttribute('aria-disabled')).toBe('true');
+    }
+    const text = screen.getByTestId('settings-groups').textContent!;
+    for (const name of [adult.name, locked.name, 'Secret name']) expect(text).not.toContain(name);
+    await click('settings-tab-parental');
+    type('pin-current', '1111');
+    await click('pin-unlock');
+    await click('settings-tab-groups');
+    expect(screen.getByTestId(`group-${locked.rid}`).textContent).toContain('Secret name (locked)');
+    expect(screen.getByTestId(`group-${adult.rid}`).textContent).toContain(adult.name);
+  });
+
   it('hide, rename, reorder and lock (lock needs a PIN)', async () => {
     const h = harness();
     open(h, 'groups');

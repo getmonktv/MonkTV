@@ -100,6 +100,7 @@ function mapDetails(j: TmdbMovieDetails & TmdbTvDetails, kind: 'movie' | 'series
   const r: Partial<MetaRecord> = common(j, kind);
   const rt = j.runtime || (j.episode_run_time && j.episode_run_time[0]);
   if (rt) r.runtimeMin = rt;
+  if (j.number_of_seasons) r.seasons = j.number_of_seasons;
   if (j.genres && j.genres.length) r.genres = j.genres.map((g) => g.name || '').filter(Boolean);
   const cast = j.credits && j.credits.cast;
   if (cast && cast.length) {

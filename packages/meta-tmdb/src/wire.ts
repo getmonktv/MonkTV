@@ -28,6 +28,7 @@ export interface TmdbMovieDetails extends TmdbDetailsBase {
 }
 export interface TmdbTvDetails extends TmdbDetailsBase {
   name?: string; original_name?: string; first_air_date?: string; episode_run_time?: number[]; created_by?: TmdbCreatedBy[];
+  number_of_seasons?: number;
 }
 
 /** Fields shared by the rows of lists and searches. */

@@ -4,6 +4,7 @@
 // SectionView carries no rid column (§5.18), so ItemKey → index is learnt from every RowView a screen resolves.
 import { create } from 'zustand';
 import type { DataClient, ItemKey, RowView, SourceId } from '../../contracts';
+import { lockNow } from '../../data/access';
 import { itemKeyOf } from '../../data/item-key';
 
 export interface LiveSession {
@@ -18,8 +19,6 @@ export interface LiveSession {
   livePos?: number;
   /** Set by the player before nav.back(): the screen it returns to emits nav:back-focused once focused. */
   returning: boolean;
-  /** The parental PIN was entered in this session: locked and adult categories are shown. */
-  unlocked?: boolean;
 }
 
 export const useLiveSession = create<LiveSession>(() => ({ list: [], recent: [], returning: false }));
@@ -56,14 +55,15 @@ export function notePlayed(source: SourceId, i: number, list?: readonly number[]
   useLiveSession.setState({ source, recent, ...(list ? { list } : {}) });
 }
 
-/** The channel before the current one, for '0'. */
-export function previousChannel(source: SourceId): number | undefined {
+/** The channel before the current one that may be shown, for '0'. */
+export function previousChannel(source: SourceId, blocked?: Uint8Array): number | undefined {
   const s = useLiveSession.getState();
-  return s.source === source ? s.recent[1] : undefined;
+  return s.source === source ? s.recent.slice(1).find((i) => !blocked || !blocked[i]) : undefined;
 }
 
 /** Tests only. */
 export function resetLiveSession(): void {
   keyIndex.clear();
-  useLiveSession.setState({ list: [], recent: [], returning: false, source: undefined, railId: undefined, livePos: undefined, unlocked: false });
+  useLiveSession.setState({ list: [], recent: [], returning: false, source: undefined, railId: undefined, livePos: undefined });
+  lockNow();
 }

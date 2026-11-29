@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent } from '@testing-library/react';
-import { Ext, type MetaView, type SeriesDetail } from '../../contracts';
+import { Ext, RowFlag, type MetaView, type RowView, type SeriesDetail, type TitleMatch } from '../../contracts';
+import { lockNow, unlock } from '../../data/access';
 import { episodeKeyOf, itemKeyOf } from '../../data/item-key';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { harness, renderScreen, settle } from '../movies/testkit';
 import { Screen } from './index';
+import { deferred } from '../title/testkit';
 import { versionsOf } from './versions';
 import { strings } from './strings';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); lockNow(); });
 
 /** A movie row with at least two versions in the fake catalog, and its version group. */
 function movieWithVersions(h: ReturnType<typeof harness>): { idx: number; group: number[] } {
@@ -78,6 +80,136 @@ describe('verdicts that land after open', () => {
     expect(getByTestId('movie-resume').textContent).toBe(strings.en.resumeFrom.replace('{t}', '12:34')); // the selected version's
     expect(h.playback.callsOf('canPlay')).toHaveLength(2 * group.length);
     expect(h.data.calls).toHaveLength(requests);
+  });
+});
+
+type H = ReturnType<typeof harness>;
+/** A second source whose lists are not on this thread (it was never active). */
+function otherSource(h: H, allowed: TitleMatch[] = [{ source: 'other', idx: 3, sure: true }]) {
+  const { row, sources, section, detail } = { row: h.data.row.bind(h.data), sources: h.data.sources.bind(h.data), section: h.data.section.bind(h.data), detail: h.data.detail.bind(h.data) };
+  const details: string[] = [];
+  h.data.sources = () => [...sources(), { ...sources()[0]!, id: 'other', label: 'Other provider' }];
+  h.data.section = (src, kind) => (src === 'other' ? undefined : section(src, kind));
+  h.data.row = async (src, kind, i) => { const r = await row(FAKE_SOURCE_ID, kind, i); return { ...r, ref: { ...r.ref, source: src } }; };
+  h.data.detail = async (ref) => { details.push(ref.source); return { ...await detail({ ...ref, source: FAKE_SOURCE_ID }), ref }; };
+  h.data.matchTitles = vi.fn(() => Promise.resolve([allowed]));
+  return details;
+}
+
+describe('another source', () => {
+  it('reads and plays a movie of that source, without changing the active one', async () => {
+    const h = harness();
+    const details = otherSource(h);
+    const { getByTestId } = renderScreen(Screen, h, { kind: 'movie', idx: 3, source: 'other' });
+    await settle();
+    expect(details).toEqual(['other']);
+    expect(getByTestId('detail-title').textContent!.length).toBeGreaterThan(0);
+    expect(h.playback.callsOf('play')).toEqual([]);
+    fireEvent.click(getByTestId('movie-play'));
+    await settle();
+    expect(h.playback.callsOf('play').map((c) => c.args[0].ref)).toEqual([{ source: 'other', kind: 'movie', rid: 50_003 }]);
+    expect(h.data.activeSource()).toBe(FAKE_SOURCE_ID);
+    expect(h.data.calls.filter((c) => c.method === 'setActiveSource')).toEqual([]);
+  });
+
+  it('a series shows and plays the episodes of that source', async () => {
+    const h = harness();
+    const details = otherSource(h);
+    const { getByTestId } = renderScreen(Screen, h, { kind: 'series', idx: 3, source: 'other' });
+    await settle();
+    expect(details).toEqual(['other']);
+    fireEvent.click(getByTestId('next-episode'));
+    await settle();
+    expect(h.playback.callsOf('play').map((c) => c.args[0].ref)).toEqual([{ source: 'other', kind: 'series', rid: 90_003 }]);
+  });
+
+  it('a row the worker hides, or cannot check, is locked: no detail request', async () => {
+    const h = harness();
+    const details = otherSource(h, []);
+    const { getByTestId, queryByTestId } = renderScreen(Screen, h, { kind: 'movie', idx: 3, source: 'other' });
+    await settle();
+    expect([!!getByTestId('detail-locked'), queryByTestId('detail-title'), details]).toEqual([true, null, []]);
+    act(() => unlock());
+    await settle();
+    expect([!!getByTestId('movie-play'), details]).toEqual([true, ['other']]);
+    act(() => lockNow());
+    expect([!!queryByTestId('movie-play'), !!queryByTestId('detail-title')]).toEqual([false, false]);
+  });
+});
+
+describe('the parental rule', () => {
+  const lock = (h: H, kind: 'movie' | 'series', idx: number) => {
+    const sec = h.data.section(FAKE_SOURCE_ID, kind)!;
+    const locked = sec.categories.filter((_, c) => sec.members(c).indexOf(idx) >= 0).map((c) => c.rid);
+    return h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: {}, locked });
+  };
+  const requests = (h: H) => h.data.calls.filter((c) => c.method === 'row' || c.method === 'detail').length;
+
+  it.each(['movie', 'series'] as const)('a blocked %s: the PIN instead of its data and requests; locked again at once', async (kind) => {
+    const view = vi.fn(() => Promise.resolve(undefined));
+    const h = harness({ meta: { view } });
+    await lock(h, kind, 2);
+    await h.data.user.pin.set('1234');
+    const name = h.data.section(FAKE_SOURCE_ID, kind)!.name(2).replace(/ \(\d+\).*/, '');
+    const { container, getByTestId, queryByTestId } = renderScreen(Screen, h, { kind, idx: 2 });
+    await settle();
+    expect([requests(h), view.mock.calls.length, container.textContent!.includes(name)]).toEqual([0, 0, false]);
+    for (const d of '1234') fireEvent.click(getByTestId(`detail-pin-${d}`));
+    await settle();
+    expect(getByTestId('detail-title').textContent).toContain(name);
+    expect(queryByTestId('detail-pin')).toBeNull();
+    const before = requests(h);
+    act(() => lockNow());
+    expect([container.textContent!.includes(name), !!getByTestId('detail-pin')]).toEqual([false, true]);
+    await settle();
+    expect(requests(h)).toBe(before);
+  });
+
+  it('a row or a play that is late after a relock asks, shows and starts nothing', async () => {
+    const h = harness();
+    await lock(h, 'movie', 2);
+    unlock();
+    const real = h.data.row.bind(h.data);
+    const row = deferred<RowView>();
+    h.data.row = () => row.promise;
+    const a = renderScreen(Screen, h, { kind: 'movie', idx: 2 });
+    await settle();
+    act(() => lockNow());
+    await act(async () => { row.resolve(await real(FAKE_SOURCE_ID, 'movie', 2)); });
+    await settle();
+    expect([a.queryByTestId('detail-title'), h.data.calls.some((c) => c.method === 'detail')]).toEqual([null, false]);
+    a.unmount();
+    h.data.row = real;
+    unlock();
+    const b = renderScreen(Screen, h, { kind: 'movie', idx: 2 });
+    await settle();
+    const open = deferred<void>();
+    h.playback.holdPlay = open.promise;
+    fireEvent.click(b.getByTestId('movie-play'));
+    await settle();
+    act(() => lockNow());
+    await act(async () => { open.resolve(); });
+    await settle();
+    expect([h.playback.callsOf('stop').length, h.pushes]).toEqual([1, []]);
+  });
+
+  it('blocked versions of a shown movie are left out', async () => {
+    const h = harness();
+    const { idx, group } = movieWithVersions(h);
+    const sec = h.data.section(FAKE_SOURCE_ID, 'movie')!;
+    const flags = sec.flags.slice();
+    flags[group[1]!] = flags[group[1]!]! | RowFlag.adult;
+    const next = { ...sec, flags };
+    const section = h.data.section.bind(h.data);
+    h.data.section = (src, kind) => (kind === 'movie' ? next : section(src, kind));
+    const { getByTestId, queryByTestId } = renderScreen(Screen, h, { kind: 'movie', idx });
+    await settle();
+    expect([!!getByTestId(`version-${group[2]}`), queryByTestId(`version-${group[1]}`)]).toEqual([true, null]);
+    act(() => unlock());
+    expect(getByTestId(`version-${group[1]}`)).toBeTruthy();
+    fireEvent.click(getByTestId(`version-${group[1]}`));
+    act(() => lockNow());
+    expect([queryByTestId(`version-${group[1]}`), getByTestId(`version-${idx}`).getAttribute('data-active')]).toEqual([null, '1']);
   });
 });
 

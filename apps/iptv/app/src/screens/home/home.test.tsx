@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent } from '@testing-library/react';
 import { RowFlag, type ItemRef, type RowView, type SeriesDetail } from '../../contracts';
+import { lockNow, unlock } from '../../data/access';
 import { episodeKeyOf, itemKeyOf } from '../../data/item-key';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { harness, renderScreen, settle } from '../movies/testkit';
@@ -10,7 +11,7 @@ import { continueWatching, indexLookup, ROW_LIMIT } from './model';
 import { Screen } from './index';
 import { strings } from './strings';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); lockNow(); });
 
 const movie = (idx: number): ItemRef => ({ source: FAKE_SOURCE_ID, kind: 'movie', rid: 50_000 + idx });
 const series = (idx: number): ItemRef => ({ source: FAKE_SOURCE_ID, kind: 'series', rid: 90_000 + idx });
@@ -85,6 +86,76 @@ describe('Home rows', () => {
     expect(badges()).toEqual(new Set([strings.en.notPlayable]));
     act(() => { h.playback.setVerdicts(() => 'yes'); });
     expect(badges()).toEqual(new Set());
+  });
+});
+
+describe('Home: hidden items', () => {
+  const lock = (h: ReturnType<typeof harness>, rows: readonly (readonly ['live' | 'movie' | 'series', number])[]) => {
+    const locked = rows.flatMap(([kind, idx]) => {
+      const sec = h.data.section(FAKE_SOURCE_ID, kind)!;
+      return sec.categories.filter((_, c) => sec.members(c).indexOf(idx) >= 0).map((c) => c.rid);
+    });
+    return h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: {}, locked });
+  };
+
+  it('are in no row or hero, and ask for no detail, until the PIN; locked again they go at once', async () => {
+    const h = harness();
+    await seed(h);
+    await h.data.user.setFavorite(`${FAKE_SOURCE_ID}|live|1001`, true);
+    await h.data.user.setFavorite(`${FAKE_SOURCE_ID}|live|1030`, true);
+    await lock(h, [['series', 1], ['movie', 5], ['live', 1]]);
+    h.data.calls.length = 0;
+    const movies = h.data.section(FAKE_SOURCE_ID, 'movie')!, shows = h.data.section(FAKE_SOURCE_ID, 'series')!;
+    const locked = new Set(h.data.user.groups(FAKE_SOURCE_ID).locked);
+    const isLocked = (sec: typeof movies, i: number) => sec.categories.some((c, k) => locked.has(c.rid) && sec.members(k).indexOf(i) >= 0);
+    const { container, getByTestId, queryByTestId } = renderScreen(Screen, h);
+    await settle();
+    const hidden = () => ['continue-series-1', 'continue-movie-5', 'fav-1'].map((id) => !!queryByTestId(id));
+    expect([hidden(), !!getByTestId('fav-30')]).toEqual([[false, false, false], true]);
+    const asked = () => h.data.calls.filter((c) => c.method === 'detail').map((c) => (c.args[0] as ItemRef).rid);
+    expect(asked()).not.toContain(90_001);
+    const ids = (row: string) => Array.from(getByTestId(row).querySelectorAll('[data-pos]'), (e) => Number(e.getAttribute('data-testid')!.slice(7)));
+    expect(ids('home-recent-movie').length).toBe(ROW_LIMIT);
+    expect(ids('home-recent-movie').some((i) => isLocked(movies, i))).toBe(false);
+    expect(ids('home-recent-series').some((i) => isLocked(shows, i))).toBe(false);
+    act(() => unlock());
+    await settle();
+    expect([hidden(), asked().includes(90_001)]).toEqual([[true, true, true], true]);
+    expect(getByTestId('home-hero-title').textContent).toBe(shows.name(1).replace(/ \(\d+\)$/, '')); // the newest one
+    act(() => lockNow());
+    expect(hidden()).toEqual([false, false, false]);
+    expect(getByTestId('home-hero-title').textContent).not.toBe(shows.name(1).replace(/ \(\d+\)$/, ''));
+    expect(ids('home-recent-movie').some((i) => isLocked(movies, i))).toBe(false);
+    expect(container.textContent).not.toContain('S1 E3');
+  });
+
+  it('a relock while a detail is read asks for no hidden series after it', async () => {
+    const h = harness();
+    await seed(h);
+    await lock(h, [['series', 0]]);
+    unlock();
+    const detail = h.data.detail.bind(h.data);
+    const asked: unknown[] = [];
+    h.data.detail = async (ref) => { asked.push(ref.rid); lockNow(); return detail(ref); };
+    await continueWatching(h.data, FAKE_SOURCE_ID, indexLookup(h.data)!);
+    // Newest first: series 1 (shown unless it shares the locked category), then series 0 must not be asked.
+    expect(asked).toEqual([90_001]);
+  });
+
+  it('a favorite channel pressed, then locked while its row is read, is not played', async () => {
+    const h = harness();
+    await h.data.user.setFavorite(`${FAKE_SOURCE_ID}|live|1001`, true);
+    await lock(h, [['live', 1]]);
+    unlock();
+    const { getByTestId } = renderScreen(Screen, h);
+    await settle();
+    const rows = holdRows(h);
+    fireEvent.click(getByTestId('fav-open-1'));
+    await settle(5);
+    act(() => lockNow());
+    rows[0]!.open();
+    await settle();
+    expect([h.playback.callsOf('play'), h.pushes]).toEqual([[], []]);
   });
 });
 

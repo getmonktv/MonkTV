@@ -2,7 +2,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { RowFlag, type EpgWindow, type RowView } from '../../contracts';
+import { lockNow, unlock } from '../../data/access';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
+import { setFocus } from '../../focus';
 import { useLiveSession } from '../live/session';
 import { harness, installLayout, press, renderWith } from '../live/testkit';
 import { cellBox, nowLine, openingStart, programmeAt, programmesIn, shiftStart, snap, SNAP_SEC, TV_WIDTH_SEC } from './grid';
@@ -163,6 +165,68 @@ describe('Guide screen', () => {
       r.unmount();
       expect(h.playback.callsOf('stop')).toHaveLength(0);
     });
+  });
+});
+
+describe('Guide parental locks', () => {
+  beforeAll(() => installLayout());
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW); });
+  afterEach(() => { cleanup(); lockNow(); vi.useRealTimers(); });
+
+  /** Category 1 is locked and was the one selected in Live. */
+  async function mount() {
+    const h = harness({ now: () => NOW });
+    const s = h.data.section(FAKE_SOURCE_ID, 'live')!;
+    await h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: {}, locked: [s.categories[1]!.rid] });
+    await h.data.user.pin.set('1234');
+    useLiveSession.setState({ railId: 'cat:1' });
+    renderWith(h, <Screen nav={h.nav} />);
+    await flush(100);
+    return { h, s, hidden: new Set([...s.members(1), ...s.members(s.categories.findIndex((c) => c.adult))]) };
+  }
+  const click = async (id: string) => { await act(async () => { screen.getByTestId(id).click(); }); await flush(100); };
+  const asked = (h: Awaited<ReturnType<typeof mount>>['h']) => h.data.calls.filter((c) => c.method === 'epg.window').reduce<number[]>((l, c) => l.concat(c.args[1] as number[]), []);
+
+  it('locked → unlocked with the shared PIN → relocked: rail, rows, panel and programme requests', async () => {
+    const { h, s, hidden } = await mount();
+    const inCat1 = (text: string) => Array.from(s.members(1)).some((i) => text.includes(s.name(i)));
+    const closed = () => {
+      expect(screen.queryByTestId('guide-rail-cat:1')).toBeNull();
+      expect(screen.getByTestId('guide-rail-locked')).toBeTruthy();
+      expect(screen.getAllByTestId(/^guide-row-/).length).toBeGreaterThan(0);
+      expect(screen.getAllByTestId(/^guide-row-/).some((e) => inCat1(e.textContent!))).toBe(false);
+      expect(inCat1(screen.getByTestId('guide-preview').textContent!)).toBe(false);
+    };
+    closed();
+    expect(asked(h).some((i) => hidden.has(i))).toBe(false);
+    await click('guide-rail-locked');
+    expect(screen.queryAllByTestId(/^guide-row-/)).toHaveLength(0);
+    act(() => { for (const d of '1234') press(d); });
+    await flush(100);
+    expect(screen.queryByTestId('live-pin')).toBeNull();
+    await click('guide-rail-cat:1');
+    expect(screen.getAllByTestId(/^guide-row-/).every((e) => inCat1(e.textContent!))).toBe(true);
+    await act(async () => { await setFocus('guide-rail-relock'); });
+    await flush(1000);                                                      // focus alone does not lock
+    expect(screen.getByTestId('guide-rail-cat:1')).toBeTruthy();
+    const before = asked(h).length;
+    await click('guide-rail-relock');
+    closed();
+    expect(asked(h).slice(before).some((i) => hidden.has(i))).toBe(false);
+  });
+
+  it('a press whose row is still read when the lock closes plays nothing', async () => {
+    const { h } = await mount();
+    act(unlock);
+    await click('guide-rail-cat:1');
+    const rows = holdRows(h);
+    await act(async () => { screen.getAllByTestId(/^guide-(cell-\d+-0|noinfo-\d+)$/)[0]!.click(); });
+    expect(rows).toHaveLength(1);
+    act(lockNow);
+    rows[0]!.open();
+    await flush(50);
+    expect(h.playback.callsOf('play')).toHaveLength(0);
+    expect(h.navCalls).toEqual([]);
   });
 });
 

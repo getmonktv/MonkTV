@@ -6,6 +6,8 @@ import { LIST_PROBE } from '../../listProbe';
 
 /** Rail id of the synthetic "All" category (every representative of the section). */
 export const ALL = -1;
+/** Rail ids of the parental entries: the PIN for what is hidden, and "lock again" while it is open. */
+export const LOCKED = -2, RELOCK = -3;
 
 /** Sorts offered for a section: 'name' only exists from gen x.1 (rev ≥ 1). */
 export function sortsFor(section: Pick<SectionView, 'rev'>): readonly SortKey[] {
@@ -51,15 +53,16 @@ function repMark(section: SectionView, cat: number): Uint8Array {
  */
 export function gridView(section: SectionView, cat: number, sort: SortKey): Uint32Array {
   const s = validSort(section, sort);
-  if (cat !== ALL && s === 'provider') return section.reps(cat);
   let cache = viewCache.get(section);
   if (!cache) { cache = new Map(); viewCache.set(section, cache); }
   const key = `${cat}:${s}`;
   let v = cache.get(key);
   if (!v) {
-    const mark = repMark(section, cat);
-    const src = cat === ALL ? section.order(s) : section.order(s, cat);
-    v = src.filter((i) => mark[i] === 1);
+    if (cat !== ALL && s === 'provider') v = section.reps(cat); // a new object at each call: cached for its identity
+    else {
+      const mark = repMark(section, cat);
+      v = (cat === ALL ? section.order(s) : section.order(s, cat)).filter((i) => mark[i] === 1);
+    }
     if (cache.size > MAX_VIEWS) cache.clear();
     cache.set(key, v);
   }

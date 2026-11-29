@@ -2,6 +2,7 @@
 // The list `data` is the SectionView index view itself; `listData` selects a Uint32Array or an Array.from copy (w4 measures both).
 import { RowFlag } from '../../contracts';
 import type { DataClient, ItemKey, SectionView, SourceId } from '../../contracts';
+import { allowedOf } from '../../data/access';
 import { perSection } from '../../data/section-memo';
 import { indexOfKey, rememberKey, resolveRow } from './session';
 import { liveKeyPrefix, sectionStats, type RailEntry } from './rail';
@@ -12,20 +13,13 @@ export type ListData = readonly number[] | Uint32Array;
 
 /** Row indexes of a rail entry (separators kept: they render as headers); rows behind the parental PIN are left out. */
 export function entryIndexes(s: SectionView, e: RailEntry | undefined, keys?: { favorites: readonly ItemKey[]; history: readonly ItemKey[] }, blocked?: Uint8Array): Uint32Array {
-  const all = rawIndexes(s, e, keys);
-  if (!blocked) return all;
-  let n = 0;
-  for (let k = 0; k < all.length; k++) if (!blocked[all[k]!]) n++;
-  if (n === all.length) return all;
-  const out = new Uint32Array(n);
-  for (let k = 0, p = 0; k < all.length; k++) if (!blocked[all[k]!]) out[p++] = all[k]!;
-  return out;
+  return allowedOf(rawIndexes(s, e, keys), blocked);
 }
 
 function rawIndexes(s: SectionView, e: RailEntry | undefined, keys?: { favorites: readonly ItemKey[]; history: readonly ItemKey[] }): Uint32Array {
   if (!e) return new Uint32Array(0);
   switch (e.kind) {
-    case 'locked': return new Uint32Array(0);
+    case 'locked': case 'relock': return new Uint32Array(0);
     case 'all': return s.order('provider');
     case 'group': return s.members(e.cat);
     case 'catchup': return sectionStats(s).archive;
@@ -84,11 +78,19 @@ export const numbering = perSection((s) => {
   return { seq, bySeq: bySeq.subarray(0, n + 1), byNum };
 });
 
-/** Row index for a typed channel number under a numbering mode, or undefined. */
-export function findByNumber(mode: NumberingMode, n: number, s: SectionView, list: ListData): number | undefined {
+/** Row index for a typed channel number under a numbering mode, or undefined. A blocked row has no number: another row
+ *  with the same provider number answers for it. `list` (group mode) has no blocked rows. */
+export function findByNumber(mode: NumberingMode, n: number, s: SectionView, list: ListData, blocked?: Uint8Array): number | undefined {
   if (!(n > 0)) return undefined;
-  if (mode === 'provider') return numbering(s).byNum.get(n);
-  if (mode === 'sequential') { const b = numbering(s).bySeq; return n < b.length ? b[n] : undefined; }
+  if (mode === 'provider') {
+    const i = numbering(s).byNum.get(n);
+    if (i === undefined || !blocked || !blocked[i]) return i;
+    return s.order('provider').find((x) => s.num![x] === n && !blocked[x] && !(s.flags[x]! & RowFlag.separator));
+  }
+  if (mode === 'sequential') {
+    const b = numbering(s).bySeq, i = n < b.length ? b[n] : undefined;
+    return i !== undefined && blocked && blocked[i] ? undefined : i;
+  }
   let k = 0;
   for (let p = 0; p < list.length; p++) {
     const i = list[p]!;

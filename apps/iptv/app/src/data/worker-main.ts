@@ -571,9 +571,13 @@ export function createDataHost(deps: HostDeps): DataHost {
       await s.details.set(key, d);
       return d;
     },
-    search: (q, o) => need(store).search(q, o),
+    // Both wait for the user record: the locked categories come with it.
+    async search(q, o) {
+      await initDone;
+      return need(store).search(q, o);
+    },
     async matchTitles(qs, o) {
-      await initDone; // the locked categories come with the user record
+      await initDone;
       return need(store).matchTitles(qs, o);
     },
     async epgNowNext(source, idx) {

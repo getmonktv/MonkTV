@@ -5,6 +5,8 @@
 import { Suspense, memo, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { AppServices, BuildTarget, MediaKind, ScreenId, ScreenProps, SyncStatus } from '../contracts';
+import { hiddenIn, useAccess } from '../data/access';
+import { stopHiddenOnLock } from '../data/relock';
 import type { AppDataClient } from '../data/client';
 import { doesFocusableExist, getCurrentFocusKey, init as initFocus, setFocus, useFocusable } from '../focus';
 import type { NavStore } from '../nav/store';
@@ -108,9 +110,19 @@ export function Shell({ services, nav }: ShellProps) {
       if (st.exitPrompt) exitTimer = setTimeout(() => nav.dismissExit(), EXIT_PROMPT_MS);
     });
     // CH± walks the channel list the user played from in Live (separators excluded), not the raw provider order.
-    const feedZap = (ls: { source?: string; list: readonly number[] }): void => { if (ls.source && ls.list.length) playback.setZapList(ls.source, ls.list); };
-    feedZap(useLiveSession.getState());
-    const offZap = useLiveSession.subscribe((ls, prev) => { if (ls.list !== prev.list || ls.source !== prev.source) feedZap(ls); });
+    // Without the rows behind the parental PIN: fed again when the lock, the locked groups or the section change. An
+    // empty result is fed too: the list before it may hold hidden rows.
+    let fed: { source?: string; list?: readonly number[]; blocked?: Uint8Array | undefined } = {};
+    const feedZap = (): void => {
+      const { source, list } = useLiveSession.getState();
+      if (!source || !list.length) return;
+      const { blocked } = hiddenIn(data, source, data.section(source, 'live'));
+      if (fed.source === source && fed.list === list && fed.blocked === blocked) return;
+      fed = { source, list, blocked };
+      playback.setZapList(source, blocked ? list.filter((i) => !blocked[i]) : list);
+    };
+    feedZap();
+    const offs = [useLiveSession.subscribe(feedZap), useAccess.subscribe(feedZap), data.user.on(feedZap), data.sync.on(feedZap)];
     const offKeys = onKeyDown((e) => {
       const a = services.keys.action(e);
       if (a === 'back') { e.preventDefault(); nav.back(); return; }
@@ -123,7 +135,7 @@ export function Shell({ services, nav }: ShellProps) {
       shown: () => { data.setActivity({ hidden: false }); void playback.setHidden(false); },
     });
     return () => {
-      offNav(); offSync(); offPlay(); offKeys(); offLife(); offExit(); offZap();
+      offNav(); offSync(); offPlay(); offKeys(); offLife(); offExit(); offs.forEach((off) => off());
       if (exitTimer) clearTimeout(exitTimer);
       nav.setRootBack(undefined); nav.setExit(undefined);
     };
@@ -131,6 +143,12 @@ export function Shell({ services, nav }: ShellProps) {
 
   const st = nav.getState();
   const top = st.stack[st.stack.length - 1]!;
+
+  // "Lock again" also stops a hidden item that is playing, and leaves its player.
+  useEffect(() => stopHiddenOnLock(data, playback, () => {
+    const { stack } = nav.getState();
+    if (stack[stack.length - 1]!.screen === 'player') nav.back();
+  }), [data, playback, nav]);
 
   // Leaving Live with a preview still playing (OK-previews mode): stop it, so no hidden stream holds a connection.
   useEffect(() => {

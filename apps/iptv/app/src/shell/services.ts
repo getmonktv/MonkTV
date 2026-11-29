@@ -3,6 +3,7 @@
 import { createLessonStore, type FetchLike } from '@tuo/source-core';
 import { createContent, metaBaseParam } from '../content';
 import type { AppPluginsUi, AppServices, PerfMark } from '../contracts';
+import { isBlocked } from '../data/access';
 import { bootDataPort, createDataClient, type AppDataClient } from '../data/client';
 import { createPlaybackController, type AppPlaybackController } from '../player/controller';
 import { createWebPlayer } from '../player/web-player';
@@ -46,6 +47,7 @@ export function createAppServices(plugins: AppPluginsUi): WebAppServices {
     resolvers: plugins.resolvers,
     target,
     data,
+    blocked: (source, idx) => isBlocked(data, source, 'live', idx),
     lessons: createLessonStore(prefs),
     marks,
     keepAwake: keepAwakeFor(target),

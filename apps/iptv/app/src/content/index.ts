@@ -1,4 +1,4 @@
-// Content runtime (the public movie catalogue, separate from the sources that play it): ContentService, and
+// Content runtime (the public movie and series catalogue, separate from the sources that play it): ContentService, and
 // AppServices.meta.view for library items. UI thread, small JSON answers only. This file only decides which provider is
 // active, so startup stays light: the requests, the caches and the provider's code load with the first call (./session).
 //
@@ -16,7 +16,7 @@ import type { Session } from './session';
 type ProviderId = 'tmdb' | 'cinemeta';
 /** Preferred order. */
 const PROVIDERS: readonly ProviderId[] = ['tmdb', 'cinemeta'];
-/** Lists of each provider (its `content.lists`), so `lists()` can answer before the provider is loaded. */
+/** Lists of each provider (its `content.lists`, the same for movies and series), so `lists()` can answer before the provider is loaded. */
 export const PROVIDER_LISTS: Readonly<Record<ProviderId, readonly ContentListId[]>> = {
   tmdb: ['trending', 'now', 'popular', 'top'], cinemeta: ['popular', 'featured'],
 };
@@ -136,8 +136,8 @@ export function createContent(o: ContentOptions): ContentRuntime {
     content: {
       provider: () => current?.id,
       lists: () => (current ? PROVIDER_LISTS[current.id] : []),
-      list: (id) => cardsOf((s) => s.list(id)),
-      search: (q) => (q.trim() ? cardsOf((s) => s.search(q.trim())) : Promise.resolve([])),
+      list: (id, kind = 'movie') => cardsOf((s) => s.list(id, kind)),
+      search: (q, kind = 'movie') => (q.trim() ? cardsOf((s) => s.search(q.trim(), kind)) : Promise.resolve([])),
       card: (id) => cards.get(id),
       title: (id) => call((s) => s.title(id), () => undefined),
       attribution: () => current?.entry.descriptor.attribution,

@@ -108,15 +108,19 @@ export type SortKey = 'provider' | 'name' | 'added' | 'rating';
 /** Options of CatalogStore.search (DESIGN §2.5 inline type, named). */
 export interface SearchOptions { kinds: readonly MediaKind[]; limit: number; source?: SourceId; focus?: MediaKind; prev?: SearchToken;
   /** Adult rows are excluded unless true (locked categories are always excluded, see CatalogStoreOptions.exclude). */
-  includeAdult?: boolean }
+  includeAdult?: boolean;
+  /** The parental PIN was entered: adult rows and locked categories are included too. */
+  unlocked?: boolean }
 /** One search result: a row index into the source's section. */
 export interface SearchHit { source: SourceId; kind: MediaKind; idx: number; score: number }
 /** Plain data (crosses postMessage): the previous query and the matched idxs per section, for uFuzzy's `filter(…, prevIdxs)`. */
-export interface SearchToken { readonly q: string; readonly source?: SourceId; readonly idxs: Partial<Record<MediaKind, readonly number[]>> }
+export interface SearchToken { readonly q: string; readonly source?: SourceId;
+  /** The search was made with the PIN: only a search in the same lock state reuses the token. */
+  readonly unlocked?: boolean; readonly idxs: Partial<Record<MediaKind, readonly number[]>> }
 
 /** A public title to find in the library: its TMDB id, every known title and its year. */
-export interface TitleQuery { tmdb?: number; titles: readonly string[]; year?: number }
-/** A library movie for a TitleQuery. Not `sure` = only a possible match (the rules are in match.ts). */
+export interface TitleQuery { kind?: 'movie' | 'series' /* default movie */; tmdb?: number; titles: readonly string[]; year?: number }
+/** A library item of the query's kind. Not `sure` = only a possible match (the rules are in match.ts). */
 export interface TitleMatch { source: SourceId; idx: number; sure: boolean }
 
 /** Result of CatalogStore.open (versioning and recovery, DESIGN §2.2). */

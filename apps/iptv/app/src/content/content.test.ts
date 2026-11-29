@@ -130,6 +130,34 @@ describe('lists, searches and titles', () => {
     expect(f.paths()).toEqual(['/cinemeta/catalog/movie/imdbRating.json', '/cinemeta/catalog/movie/top/search=quartz.json', '/cinemeta/meta/movie/tt9000001.json']);
   });
 
+  it('series have their own lists, search and cache entries; default is movies', async () => {
+    const { content, f } = setup({ prefs: TMDB_ON, saved: { [KEY]: GOOD } });
+    await tick();
+    expect(content.lists('series')).toEqual(['trending', 'now', 'popular', 'top']);
+    const [movies, series] = await Promise.all([content.list('popular'), content.list('popular', 'series')]);
+    expect([movies.every((c) => c.kind === 'movie'), series.every((c) => c.kind === 'series'), series.some((c) => c.title === 'Adult Series Row')]).toEqual([true, true, false]);
+    expect(await content.list('popular', 'movie')).toBe(movies);
+    expect(await content.list('popular', 'series')).toBe(series);
+    await content.list('now', 'series');
+    expect((await content.search('Quartz', 'series')).map((c) => c.id)).toEqual(['tmdb:tv:910002']);
+    expect((await content.search('quartz')).map((c) => c.id)).toEqual(['tmdb:movie:900001']);
+    await content.search('QUARTZ', 'series');
+    const t = await content.title('tmdb:tv:910002');
+    expect([t!.titles, t!.seasons]).toEqual([['Quartz Harbour', 'English Quartz Harbour', 'Otra Quartz Harbour'], 2]);
+    expect(f.paths().map((p) => p.replace('/tmdb/3/', '')).sort()).toEqual(['movie/popular', 'search/movie', 'search/tv', 'tv/910002', 'tv/on_the_air', 'tv/popular']);
+  });
+
+  it('Cinemeta series: top and imdbRating, search, and the record of a card without a second guess', async () => {
+    const { content, f } = setup({ prefs: CINEMETA_ON });
+    const popular = await content.list('popular', 'series');
+    expect([popular.length, popular.every((c) => c.kind === 'series'), content.lists('series')]).toEqual([50, true, ['popular', 'featured']]);
+    await content.list('featured', 'series');
+    expect((await content.search('quartz', 'series')).map((c) => c.id)).toEqual(['imdb:tt9100002']);
+    expect((await content.title('imdb:tt9100002'))!.title).toBe('Quartz Harbour');
+    expect(f.paths()).toEqual(['/cinemeta/catalog/series/top.json', '/cinemeta/catalog/series/imdbRating.json',
+      '/cinemeta/catalog/series/top/search=quartz.json', '/cinemeta/meta/series/tt9100002.json']);
+  });
+
   it('a new key, provider or language drops what was known', async () => {
     const { settings, content, f } = setup({ prefs: { ...TMDB_ON, ...CINEMETA_ON }, saved: { [KEY]: GOOD } });
     await tick();
@@ -198,27 +226,27 @@ describe('a session', () => {
   it('keeps TMDB answers 6 h and Cinemeta answers for their max-age; a failure is asked again', async () => {
     let clock = 0;
     const t = open(tmdbEntry, `${m.url}/tmdb/3`, () => clock);
-    await t.s.list('top'); clock = 6 * 3_600_000 - 1; await t.s.list('top');
+    await t.s.list('top', 'movie'); clock = 6 * 3_600_000 - 1; await t.s.list('top', 'movie');
     expect(t.f.urls.length).toBe(1);
-    clock += 1; await t.s.list('top');
+    clock += 1; await t.s.list('top', 'movie');
     expect(t.f.urls.length).toBe(2);
     // A stand-in without a cache of its own (the real Cinemeta client also keeps answers, by its own clock).
     let asked = 0;
     const plain = { ...cinemetaEntry, load: async () => ({ ...await cinemetaEntry.load(), content: { lists: [], search: async () => [], list: async () => { asked++; return []; } } }) };
     clock = 0;
     const c = open(plain, '', () => clock);
-    await c.s.list('popular'); clock = CINEMETA_MAX_AGE_MS - 1; await c.s.list('popular');
+    await c.s.list('popular', 'movie'); clock = CINEMETA_MAX_AGE_MS - 1; await c.s.list('popular', 'movie');
     expect(asked).toBe(1);
-    clock += 1; await c.s.list('popular');
+    clock += 1; await c.s.list('popular', 'movie');
     expect(asked).toBe(2);
     const gone = open(cinemetaEntry, `${m.url}/nowhere`, () => 0);
-    await gone.s.list('popular'); await gone.s.list('popular');
+    await gone.s.list('popular', 'movie'); await gone.s.list('popular', 'movie');
     expect(gone.f.urls.length).toBe(2);
   });
   it('honours 429: waits for Retry-After and tries once more', async () => {
     const { s, f } = open(tmdbEntry, `${m.url}/x/rate=429;retry=1/tmdb/3`, () => Date.now());
     const t0 = Date.now();
-    const r = await s.list('top');
+    const r = await s.list('top', 'movie');
     expect([r, isFailedResult(r), f.urls.length]).toEqual([[], true, 2]);
     expect(Date.now() - t0).toBeGreaterThanOrEqual(950);
   });

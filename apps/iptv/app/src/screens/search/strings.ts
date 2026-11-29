@@ -8,6 +8,7 @@ export const strings = {
     noResults: 'Nessun risultato nella tua libreria',
     channel: 'Canale {n}',
     publicMovies: 'Film',
+    publicSeries: 'Serie',
     inLibrary: 'Nella tua libreria',
   },
   en: {
@@ -18,6 +19,7 @@ export const strings = {
     noResults: 'Nothing found in your library',
     channel: 'Channel {n}',
     publicMovies: 'Movies',
+    publicSeries: 'Series',
     inLibrary: 'In your library',
   },
 } as const;

@@ -325,6 +325,52 @@ describe('search', () => {
   });
 });
 
+describe('search and the parental PIN', () => {
+  const locked = { kinds: ['movie'] as const, limit: 10, source: 'src_p' };
+  async function open() {
+    const store = createCatalogStore(createMemoryBackend(), opts);
+    await store.open();
+    const w = store.writer('src_p', ['movie']);
+    w.movie!.categories([{ rid: 'film', name: 'Film', order: 0 }, { rid: 'xxx', name: 'XXX', order: 1, adult: true }, { rid: 'kids', name: 'Kids', order: 2 }]);
+    await w.movie!.rows([
+      { rid: 1, name: 'Notte uno', cats: [0] }, { rid: 2, name: 'Notte due', cats: [1] }, { rid: 3, name: 'Notte tre', cats: [0, 2] },
+      { rid: 4, name: 'Notte quattro', cats: [0], flags: 2 },
+    ]);
+    await w.commit();
+    await store.user.setGroups('src_p', { hidden: [], renamed: {}, locked: ['kids'] });
+    return store;
+  }
+  const idx = (r: { hits: readonly { idx: number }[] }) => r.hits.map((h) => h.idx).sort();
+
+  it('unlocked adds adult rows and locked categories; locked again leaves them out', async () => {
+    const store = await open();
+    expect(idx(await store.search('notte', locked))).toEqual([0]);
+    expect(idx(await store.search('notte', { ...locked, unlocked: true }))).toEqual([0, 1, 2, 3]);
+    expect(idx(await store.search('notte', locked))).toEqual([0]);
+    const q = [{ titles: ['Notte due'] }];
+    expect(store.matchTitles(q, { deep: true })[0]).toEqual([]);
+    expect(store.matchTitles(q, { deep: true, unlocked: true })[0]!.map((m) => m.idx)).toEqual([1]);
+  });
+
+  it('a token of the other lock state is never reused, and no hidden row comes back through one', async () => {
+    const store = await open();
+    for (const q of ['notte', 'notte d', 'notte due']) {
+      const open = await store.search('notte', { ...locked, unlocked: true });
+      expect(open.token.unlocked).toBe(true);
+      const after = await store.search(q, { ...locked, prev: open.token });
+      expect(after.hits).toEqual((await store.search(q, locked)).hits);
+      expect(idx(after).filter((i) => i !== 0)).toEqual([]);
+      expect(after.token.unlocked).toBeUndefined();
+    }
+    // A token that names only one row would narrow the answer to it: its lock state decides whether it is used.
+    const only = { q: 'notte', source: 'src_p', idxs: { movie: [1] } };
+    expect(idx(await store.search('notte', { ...locked, prev: { ...only, unlocked: true } }))).toEqual([0]);
+    expect(idx(await store.search('notte', { ...locked, unlocked: true, prev: only }))).toEqual([0, 1, 2, 3]);
+    expect(idx(await store.search('notte', { ...locked, unlocked: true, prev: { ...only, unlocked: true } }))).toEqual([1]);
+    expect(idx(await store.search('notte', { ...locked, prev: only }))).toEqual([]);
+  });
+});
+
 describe('search ranking limit (1,000 matches)', () => {
   // Every row matches; the last one is the only exact match. Up to 1,000 matches are ranked, above that the provider
   // order is kept.

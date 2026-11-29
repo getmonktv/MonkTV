@@ -280,10 +280,11 @@ describe('createTmdb content', () => {
     expect([bad, isFailedResult(bad)]).toEqual([[], true]);
   });
 
-  it('titles of a TV record: localized, original, translated, alternative; no duplicates', async () => {
-    const json = { id: 7, name: 'Uno', original_name: 'One', translations: { translations: [{ data: { name: 'Uno' } }, { data: { name: 'Eins' } }, { data: {} }, {}] },
+  it('seasons and titles of a TV record: localized, original, translated, alternative; no duplicates', async () => {
+    const json = { id: 7, name: 'Uno', number_of_seasons: 3, original_name: 'One', translations: { translations: [{ data: { name: 'Uno' } }, { data: { name: 'Eins' } }, { data: {} }, {}] },
       alternative_titles: { results: [{ title: 'One ' }, { title: 'Unus' }] } };
     const http = { for: () => ({ get: async (): Promise<HttpResult> => ({ status: 200, finalUrl: '', redirected: false, headers: () => null, json }) }) } as HttpRouter;
-    expect((await createTmdb({ apiKey: KEY }).fetch('tmdb:tv:7', ['title'], metaCtx(http, base))).titles).toEqual(['Uno', 'One', 'Eins', 'Unus']);
+    const rec = await createTmdb({ apiKey: KEY }).fetch('tmdb:tv:7', ['title'], metaCtx(http, base));
+    expect([rec.titles, rec.seasons]).toEqual([['Uno', 'One', 'Eins', 'Unus'], 3]);
   });
 });

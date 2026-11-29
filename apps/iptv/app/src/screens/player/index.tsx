@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LegendList } from '@legendapp/list/react-native';
 import type { PlaybackController, PlaybackState, PlayerError, ScreenProps, SectionView, SourceId } from '../../contracts';
+import { isBlocked, useHidden } from '../../data/access';
 import { nowNextAt, type Programme } from '../../data/epg-window';
 import { useServices } from '../../services';
 import { setFocus, useFocusable } from '../../focus';
@@ -57,6 +58,11 @@ export function Screen({ params, nav }: ScreenProps) {
   const item = st.ref ?? st.row?.ref;
   const source: SourceId | undefined = item?.source ?? data.activeSource();
   const section = source ? data.section(source, 'live') : undefined;
+  // The channels of the overlays and the neighbours to prefetch: never a row behind the parental PIN.
+  const { blocked } = useHidden(data, source, section);
+  const playedList = useLiveSession((x) => x.list), played = useLiveSession((x) => x.recent);
+  const zapRows = useMemo(() => (blocked ? playedList.filter((i) => !blocked[i]) : playedList), [playedList, blocked]);
+  const recent = useMemo(() => (blocked ? played.filter((i) => !blocked[i]) : played), [played, blocked]);
 
   useEffect(() => {
     playback.layout('full');
@@ -70,11 +76,10 @@ export function Screen({ params, nav }: ScreenProps) {
   // prefetch the zap neighbours of the session list (2 row calls), so the index of the next channel is known after a zap
   useEffect(() => {
     if (!source || idx === undefined) return;
-    const list = useLiveSession.getState().list;
-    const p = list.indexOf(idx);
+    const p = zapRows.indexOf(idx);
     if (p < 0) return;
-    for (const q of [p - 1, p + 1]) { const i = list[q]; if (i !== undefined) void resolveRow(data, source, i).catch(() => {}); }
-  }, [data, source, idx]);
+    for (const q of [p - 1, p + 1]) { const i = zapRows[q]; if (i !== undefined) void resolveRow(data, source, i).catch(() => {}); }
+  }, [data, source, idx, zapRows]);
 
   // ── HUD auto-hide ──
   const [hud, setHud] = useState(true);
@@ -112,17 +117,18 @@ export function Screen({ params, nav }: ScreenProps) {
   const play = useCallback((req: Parameters<PlaybackController['play']>[0]) => { playback.layout('full'); return playback.play(req); }, [playback]);
   const zap = useCallback((d: 1 | -1) => { pick.current = undefined; playback.zap(d); }, [playback]);
   const playIndex = useCallback(async (i: number) => {
-    if (!source) return;
+    if (!source || isBlocked(data, source, 'live', i)) return;
     const mine = pick.current = {};
     const row = await resolveRow(data, source, i);
-    if (pick.current !== mine) return;
+    if (pick.current !== mine || isBlocked(data, source, 'live', i)) return; // the lock may close while the row is read
     notePlayed(source, i);
     setOverlay('none');
     await play({ ref: row.ref, row, idx: i });
   }, [data, source, play]);
 
   const now = nn && nn.idx === idx && nn.now && nn.now.stop > nowSec ? nn.now : undefined;
-  const archive = !!st.row?.archiveDays;
+  // A channel hidden by a relock goes on playing, but nothing new starts from it.
+  const archive = !!st.row?.archiveDays && !(blocked && idx !== undefined && blocked[idx]);
   const watchFromStart = useCallback(() => {
     if (!st.row || !now) return false;
     pick.current = undefined;
@@ -249,9 +255,9 @@ export function Screen({ params, nav }: ScreenProps) {
         </View>
       ) : st.status === 'error' && st.error ? null /* the full-screen tap layer would cover Retry / Play anyway */
         : <Pressable testID="player-tap" style={StyleSheet.absoluteFill} onPress={showHud} accessibilityLabel={t.showControls} />}
-      {overlay === 'channels' && section && !vod ? <ChannelOverlay s={section} title={t.channels} list={useLiveSession.getState().list} current={idx} onPick={playIndex} testID="player-channels" /> : null}
-      {overlay === 'recent' && section && !vod ? <ChannelOverlay s={section} title={t.recent} list={useLiveSession.getState().recent} current={idx} onPick={playIndex} testID="player-recent" /> : null}
-      {overlay === 'guide' && section && source && !vod ? <MiniGuide s={section} source={source} idx={idx} t={t} /> : null}
+      {overlay === 'channels' && section && !vod ? <ChannelOverlay s={section} title={t.channels} list={zapRows} current={idx} onPick={playIndex} testID="player-channels" /> : null}
+      {overlay === 'recent' && section && !vod ? <ChannelOverlay s={section} title={t.recent} list={recent} current={idx} onPick={playIndex} testID="player-recent" /> : null}
+      {overlay === 'guide' && section && source && !vod ? <MiniGuide s={section} source={source} idx={idx} list={zapRows} t={t} /> : null}
       {overlay === 'audio' || overlay === 'text' ? <TrackPicker kind={overlay} st={st} playback={playback} t={t} onDone={() => setOverlay('none')} /> : null}
     </View>
   );
@@ -279,9 +285,8 @@ function ChannelOverlay({ s, title, list, current, onPick, testID }: {
   );
 }
 
-function MiniGuide({ s, source, idx, t }: { s: SectionView; source: SourceId; idx: number | undefined; t: PlayerStrings }) {
+function MiniGuide({ s, source, idx, list, t }: { s: SectionView; source: SourceId; idx: number | undefined; list: readonly number[]; t: PlayerStrings }) {
   const { data } = useServices();
-  const list = useLiveSession.getState().list;
   const rows = useMemo(() => {
     const p = idx === undefined ? -1 : list.indexOf(idx);
     if (p < 0) return idx === undefined ? [] : [idx];

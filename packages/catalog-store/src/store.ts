@@ -51,7 +51,7 @@ export interface CatalogStoreExt<MetaRec extends object> extends CatalogStore<Me
   exportHot(source: SourceId, kind: MediaKind, only?: readonly string[]): HotExport | undefined;
   /** Movies of every source that match public titles, one list per query: the sure ones first, then provider order. The
    *  same rows as search are left out (adult, locked). `deep` also compares titles, not only TMDB ids. */
-  matchTitles(qs: readonly TitleQuery[], o?: { deep?: boolean }): TitleMatch[][];
+  matchTitles(qs: readonly TitleQuery[], o?: { deep?: boolean; unlocked?: boolean }): TitleMatch[][];
   /** Removes a source: manifest, chunks, secret prefixes, EPG. */
   removeSource(source: SourceId): Promise<void>;
   /** Warnings raised since open. */
@@ -329,14 +329,15 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
 
   async function search(q: string, so: SearchOptions): Promise<SearchResult> {
     const needle = needleOf(q);
-    const token: { q: string; source?: SourceId; idxs: Partial<Record<MediaKind, number[]>> } = { q, idxs: {} };
+    const token: { q: string; source?: SourceId; unlocked?: boolean; idxs: Partial<Record<MediaKind, number[]>> } = { q, idxs: {} };
+    if (so.unlocked) token.unlocked = true;
     if (so.source) token.source = so.source;
     if (!needle) return { hits: [], token };
     const sources = so.source ? [so.source] : Array.from(loaded.keys());
     const kinds = so.focus && so.kinds.indexOf(so.focus) >= 0 ? [so.focus, ...so.kinds.filter((k) => k !== so.focus)] : so.kinds.slice();
     const limit = Math.min(so.limit, MAX_PER_SECTION);
     const prev = so.prev;
-    const reuse = !!prev && sources.length === 1 && prev.source === so.source && canReuse(needleOf(prev.q), needle);
+    const reuse = !!prev && sources.length === 1 && prev.source === so.source && !!prev.unlocked === !!so.unlocked && canReuse(needleOf(prev.q), needle);
     const digits = /^\d+$/.test(needle) ? Number(needle) : -1;
     const hits: SearchHit[] = [];
     for (const k of kinds) {
@@ -345,7 +346,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
         const s = L?.sections[k];
         const hay = L && hayOf(L, k);
         if (!s || !hay) continue;
-        const allow = allowFn(src, k, s, !!so.includeAdult);
+        const allow = allowFn(src, k, s, !!so.includeAdult, !!so.unlocked);
         const out: number[] = [];
         if (digits >= 0 && s.num) {
           for (let i = 0; i < s.count && out.length < limit; i++) if (s.num[i] === digits && allow(i)) out.push(i);
@@ -359,20 +360,26 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     return { hits, token };
   }
 
-  function matchTitles(qs: readonly TitleQuery[], mo: { deep?: boolean } = {}): TitleMatch[][] {
-    const wanted = qs.map(wantedOf);
+  function matchTitles(qs: readonly TitleQuery[], mo: { deep?: boolean; unlocked?: boolean } = {}): TitleMatch[][] {
     const out = qs.map((): TitleMatch[] => []);
-    loaded.forEach((L, source) => {
-      const s = L.sections.movie;
-      if (!s) return;
-      const found = matchSection(s, wanted, allowFn(source, 'movie', s, false), mo.deep ? hayOf(L, 'movie') : undefined);
-      found.forEach((list, qi) => { for (const x of list) out[qi]!.push({ source, idx: x.idx, sure: x.sure }); });
-    });
+    for (const kind of ['movie', 'series'] as const) {
+      const at: number[] = [];
+      qs.forEach((q, qi) => { if ((q.kind || 'movie') === kind) at.push(qi); });
+      if (!at.length) continue;
+      const wanted = at.map((qi) => wantedOf(qs[qi]!));
+      loaded.forEach((L, source) => {
+        const s = L.sections[kind];
+        if (!s) return;
+        const found = matchSection(s, wanted, allowFn(source, kind, s, false, !!mo.unlocked), mo.deep ? hayOf(L, kind) : undefined);
+        found.forEach((list, k) => { for (const x of list) out[at[k]!]!.push({ source, idx: x.idx, sure: x.sure }); });
+      });
+    }
     return out.map((l) => l.filter((x) => x.sure).concat(l.filter((x) => !x.sure)).slice(0, MAX_MATCHES));
   }
 
   /** Rows that search and matchTitles may return. */
-  function allowFn(source: SourceId, kind: MediaKind, s: SectionImpl, includeAdult: boolean): (i: number) => boolean {
+  function allowFn(source: SourceId, kind: MediaKind, s: SectionImpl, includeAdult: boolean, unlocked: boolean): (i: number) => boolean {
+    if (unlocked) { const x = o.exclude; return (i) => !(x && x(source, kind, i)); }
     const locked = user.groups(source).locked;
     let hidden: Uint8Array | undefined;
     for (let ci = 0; ci < s.categories.length; ci++) {

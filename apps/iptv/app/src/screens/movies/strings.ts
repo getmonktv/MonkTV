@@ -1,6 +1,10 @@
 // UI strings of the Movies screen and the shared poster grid (DESIGN §5.17). Both locales carry the same keys.
+import { accessStrings } from '../access/strings';
+
 export const strings = {
   it: {
+    locked: accessStrings.it.locked,
+    lockAgain: accessStrings.it.lockAgain,
     title: 'Film',
     all: 'Tutti',
     sortLabel: 'Ordina',
@@ -15,6 +19,8 @@ export const strings = {
     items: 'titoli',
   },
   en: {
+    locked: accessStrings.en.locked,
+    lockAgain: accessStrings.en.lockAgain,
     title: 'Movies',
     all: 'All',
     sortLabel: 'Sort',

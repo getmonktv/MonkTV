@@ -3,6 +3,7 @@ import type { DataClient, Episode, ItemRef, ProgressEntry, SeriesDetail, SourceI
 import { nowNextAt } from '../../data/epg-window';
 import { itemKeyOf, refOfKey } from '../../data/item-key';
 import { nextUp } from '../detail/progress';
+import { rowGuard } from '../title/library';
 
 /** Items per Home row; 3 poster rows × 12 stay under the 60-mounted-posters budget (§4.5). */
 export const ROW_LIMIT = 12;
@@ -29,7 +30,8 @@ export function indexLookup(data: DataClient): IndexOf | undefined {
 
 /**
  * Movies in progress (not watched) and, per series, the first unwatched episode after the most recent progress, newest
- * first. Candidates come from the history list; series details are fetched one at a time (provider etiquette, §2.4).
+ * first. Candidates come from the history list; series details are fetched one at a time (provider etiquette, §2.4), and
+ * never for a hidden series.
  */
 export async function continueWatching(data: DataClient, source: SourceId, indexOf: IndexOf, limit = ROW_LIMIT): Promise<ContinueItem[]> {
   const out: ContinueItem[] = [];
@@ -40,7 +42,7 @@ export async function continueWatching(data: DataClient, source: SourceId, index
     const ref = refOfKey(key);
     if (!ref || ref.source !== source || ref.kind === 'live') continue;
     const idx = await indexOf(ref);
-    if (idx < 0) continue;
+    if (idx < 0 || !rowGuard(data, source, ref.kind, idx).ok()) continue;
     if (ref.kind === 'movie') {
       const p = data.user.progress(itemKeyOf(ref));
       if (p && p.pos > 0 && !data.user.isWatched(itemKeyOf(ref))) out.push({ kind: 'movie', idx, ref, at: p.at, progress: p });
@@ -58,14 +60,14 @@ export async function continueWatching(data: DataClient, source: SourceId, index
 
 export interface FavoriteChannel { idx: number; ref: ItemRef; now?: string; next?: string }
 
-/** Favorite live channels of the source with now/next titles (one nowNext call for the visible favorites). */
+/** Favorite live channels of the source that are not hidden, with now/next titles (one nowNext call for the visible favorites). */
 export async function favoriteChannels(data: DataClient, source: SourceId, indexOf: IndexOf, limit = ROW_LIMIT): Promise<FavoriteChannel[]> {
   const favs: FavoriteChannel[] = [];
   for (const key of data.user.favorites()) {
     const ref = refOfKey(key);
     if (!ref || ref.source !== source || ref.kind !== 'live') continue;
     const idx = await indexOf(ref);
-    if (idx >= 0) favs.push({ idx, ref });
+    if (idx >= 0 && rowGuard(data, source, 'live', idx).ok()) favs.push({ idx, ref });
     if (favs.length >= limit) break;
   }
   if (!favs.length) return favs;

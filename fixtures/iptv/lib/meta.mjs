@@ -1,8 +1,9 @@
 // TMDB v3 and Cinemeta shaped JSON for a subset of the catalog's works. TMDB knows works with w % 10 != 9
 // (movies) and s % 10 != 9 (series); Cinemeta knows w % 4 != 3. TMDB years differ by +1 for w % 17 == 0
 // (the "year ±1" case); Italian overviews are empty for w % 6 == 0 (the language-chain fallback case).
-// Public movie lists (TMDB trending/now_playing/popular/top_rated, Cinemeta top/imdbRating): 20 rows per page (Cinemeta 50),
-// library works plus, on page 1, the OUTSIDE titles the library does not have (every 4th row) and one adult row (TMDB).
+// Public lists of movies (TMDB trending/now_playing/popular/top_rated) and series (trending/on_the_air/popular/top_rated),
+// and Cinemeta's top/imdbRating of both: 20 rows per page (Cinemeta 50), library titles plus, on page 1, the OUTSIDE ones
+// the library does not have (every 4th row) and one adult row (TMDB).
 import { mix, SALT, token } from './prng.mjs';
 import { plot, people } from './catalog.mjs';
 import * as W from './words.mjs';
@@ -15,16 +16,21 @@ const img = (h) => `/${token(h, 27)}.jpg`;
 /** Public titles that are in no synthetic library. TMDB ids 900001…, IMDb ids tt9000001…. */
 export const OUTSIDE = ['Quartz Meridian', 'The Paper Lighthouse', 'Vela Nona', 'Zephyr Protocol', 'Kumquat Season'].map((title, k) => (
   { title, year: 2020 + k, tmdb: 900001 + k, imdb: `tt${9000001 + k}`, h: 77001 + k * 31 }));
+/** The same for series. TMDB ids 910001…, IMDb ids tt9100001…. */
+export const OUTSIDE_SERIES = ['Marmalade Station', 'Quartz Harbour', 'The Ninth Orchard'].map((title, k) => (
+  { title, year: 2021 + k, tmdb: 910001 + k, imdb: `tt${9100001 + k}`, h: 88001 + k * 31 }));
 const ADULT_ROW = { id: 900099, title: 'Adult Row', original_title: 'Adult Row', release_date: '2024-01-01', adult: true, vote_average: 5, vote_count: 10 };
-/** First work of each list, so the lists differ. */
+const ADULT_TV_ROW = { id: 910099, name: 'Adult Series Row', original_name: 'Adult Series Row', first_air_date: '2024-01-01', adult: true, vote_average: 5, vote_count: 10 };
+/** First work or series of each list, so the lists differ. */
 const TMDB_LISTS = { 'trending/movie/week': 0, 'movie/now_playing': 40, 'movie/popular': 80, 'movie/top_rated': 120 };
+const TMDB_TV_LISTS = { 'trending/tv/week': 0, 'tv/on_the_air': 30, 'tv/popular': 60, 'tv/top_rated': 90 };
 const CINEMETA_LISTS = { top: 0, imdbRating: 60 };
 
-/** `n` works from `from` that `known` accepts, with the outside titles as every 4th row of page 1. */
-function listed(cat, from, page, n, known, work, outside) {
-  const rows = [], extra = page === 1 ? OUTSIDE.slice() : [];
+/** `n` works (or series: `count` of them) from `from` that `known` accepts, with the `outsiders` as every 4th row of page 1. */
+function listed(count, outsiders, from, page, n, known, work, outside) {
+  const rows = [], extra = page === 1 ? outsiders.slice() : [];
   let w = from, skip = (page - 1) * n;
-  while (rows.length < n && w < cat.vod.works) {
+  while (rows.length < n && w < count) {
     if (extra.length && rows.length % 4 === 3) { rows.push(outside(extra.shift())); continue; }
     if (known(w) && skip-- <= 0) rows.push(work(w));
     w++;
@@ -36,6 +42,10 @@ const movieRow = (id, title, year, h) => ({ id, title, original_title: title, ov
   poster_path: img(h), backdrop_path: img(h + 1), adult: false, popularity: 1 + (h % 50), vote_average: 6.5, vote_count: 100 });
 const workRow = (cat, w) => { const t = cat.titleOf(w); return movieRow(cat.tmdbOfWork(w), t.title, t.year + (w % 17 === 0 ? 1 : 0), mix(cat.seed, SALT.meta, w)); };
 const outsideRow = (o) => movieRow(o.tmdb, o.title, o.year, o.h);
+const tvRow = (id, name, year, h) => ({ id, name, original_name: name, overview: plot(h, 30), first_air_date: `${year}-09-01`,
+  poster_path: img(h), backdrop_path: img(h + 1), adult: false, popularity: 1 + (h % 50), vote_average: 7.5, vote_count: 100 });
+const seriesRow = (cat, s) => { const t = cat.seriesTitleOf(s); return tvRow(cat.tmdbOfSeries(s), t.title, t.year, mix(cat.seed, SALT.meta, s + 1e6)); };
+const outsideTvRow = (o) => tvRow(o.tmdb, o.title, o.year, o.h);
 
 function outsideRecord(o, language, append) {
   const it = lang(language) === 'it';
@@ -44,7 +54,14 @@ function outsideRecord(o, language, append) {
   return rec;
 }
 
-const cineRow = (imdb, title, year, tmdb, h) => ({ id: imdb, imdb_id: imdb, type: 'movie', name: title, year: String(year), releaseInfo: String(year),
+function outsideTvRecord(o, language, append) {
+  const it = lang(language) === 'it';
+  const rec = { ...outsideTvRow(o), overview: `${it ? '' : 'EN '}${plot(o.h, 30)}`, number_of_seasons: 2, number_of_episodes: 16, genres: [{ id: 18, name: W.GENRES[o.h % 8] }] };
+  addAppends(rec, append, o.h, o.imdb);
+  return rec;
+}
+
+const cineRow = (imdb, title, year, tmdb, h, type = 'movie') => ({ id: imdb, imdb_id: imdb, type, name: title, year: String(year), releaseInfo: String(year),
   imdbRating: (1 + (h % 80) / 10).toFixed(1), moviedb_id: tmdb, description: `EN ${plot(h, 25)}`,
   poster: `https://images.metahub.space/poster/small/${imdb}/img`, background: `https://images.metahub.space/background/medium/${imdb}/img` });
 
@@ -91,6 +108,11 @@ function addAppends(rec, append, h, imdb) {
     { iso_639_1: 'en', iso_3166_1: 'US', name: 'English', english_name: 'English', data: { title: `English ${rec.title}`, overview: '', tagline: '', homepage: '', runtime: 0 } },
     { iso_639_1: 'fr', iso_3166_1: 'FR', name: 'Français', english_name: 'French', data: { title: '', overview: '', tagline: '', homepage: '', runtime: 0 } }] };
   if (set.has('alternative_titles') && rec.title) rec.alternative_titles = { titles: [{ iso_3166_1: 'ES', title: `Otra ${rec.title}`, type: '' }] };
+  // TMDB's TV shape: `name` in the translations, `results` for the alternative titles.
+  if (set.has('translations') && rec.name) rec.translations = { translations: [
+    { iso_639_1: 'it', iso_3166_1: 'IT', name: 'Italiano', english_name: 'Italian', data: { name: rec.name, overview: '', tagline: '', homepage: '' } },
+    { iso_639_1: 'en', iso_3166_1: 'US', name: 'English', english_name: 'English', data: { name: `English ${rec.name}`, overview: '', tagline: '', homepage: '' } }] };
+  if (set.has('alternative_titles') && rec.name) rec.alternative_titles = { results: [{ iso_3166_1: 'ES', title: `Otra ${rec.name}`, type: '' }] };
   if (set.has('videos')) rec.videos = { results: h % 3 ? [{ key: token(h + 40, 11), site: 'YouTube', type: 'Trailer', iso_639_1: 'it', name: 'Trailer' }] : [] };
 }
 
@@ -103,10 +125,17 @@ export function tmdb(cat, path, q) {
   if (path === 'configuration') return { status: 200, json: { images: { secure_base_url: 'https://image.tmdb.org/t/p/', poster_sizes: ['w92', 'w154', 'w185', 'w342', 'w500', 'w780', 'original'], backdrop_sizes: ['w300', 'w780', 'w1280', 'original'], logo_sizes: ['w45', 'w92', 'w154', 'w185', 'w300', 'w500', 'original'] } } };
   if (path in TMDB_LISTS) {
     const page = Math.max(1, Number(q.get('page')) || 1);
-    const results = listed(cat, TMDB_LISTS[path], page, 20, (w) => w % 10 !== 9, (w) => workRow(cat, w), outsideRow);
+    const results = listed(cat.vod.works, OUTSIDE, TMDB_LISTS[path], page, 20, (w) => w % 10 !== 9, (w) => workRow(cat, w), outsideRow);
     if (page === 1) results.push(ADULT_ROW);
     return { status: 200, json: { page, results, total_pages: 5, total_results: 100 } };
   }
+  if (path in TMDB_TV_LISTS) {
+    const page = Math.max(1, Number(q.get('page')) || 1);
+    const results = listed(cat.series.count, OUTSIDE_SERIES, TMDB_TV_LISTS[path], page, 20, (s) => s % 10 !== 9, (s) => seriesRow(cat, s), outsideTvRow);
+    if (page === 1) results.push(ADULT_TV_ROW);
+    return { status: 200, json: { page, results, total_pages: 5, total_results: 100 } };
+  }
+  if ((m = /^tv\/(\d+)$/.exec(path))) { const o = OUTSIDE_SERIES.find((x) => x.tmdb === Number(m[1])); if (o) return { status: 200, json: outsideTvRecord(o, lng, app) }; }
   if ((m = /^movie\/(\d+)$/.exec(path))) { const o = OUTSIDE.find((x) => x.tmdb === Number(m[1])); if (o) return { status: 200, json: outsideRecord(o, lng, app) }; }
   if ((m = /^movie\/(\d+)$/.exec(path))) { const w = cat.workOfTmdb(Number(m[1])); return w < 0 || w % 10 === 9 ? nf : { status: 200, json: movieRecord(cat, w, lng, app) }; }
   if ((m = /^tv\/(\d+)$/.exec(path))) { const s = cat.seriesOfTmdb(Number(m[1])); return s < 0 || s % 10 === 9 ? nf : { status: 200, json: tvRecord(cat, s, lng, app) }; }
@@ -136,11 +165,16 @@ export function tmdb(cat, path, q) {
         // Part of a title: only without an exact hit and without a year, so title + year lookups stay exact.
         if (!results.length && !year) find((t) => t.includes(query));
       } else {
-        for (let s = 0; s < cat.series.count && results.length < 20; s++) {
-          if (s % 10 === 9) continue;
-          const t = cat.seriesTitleOf(s);
-          if (t.title.toLowerCase() === query && (!year || year === t.year)) results.push({ id: cat.tmdbOfSeries(s), name: t.title, original_name: t.title, first_air_date: `${t.year}-09-01`, poster_path: img(mix(cat.seed, SALT.meta, s + 1e6)), popularity: 1 + (s % 50) });
-        }
+        const find = (hit) => {
+          for (const o of OUTSIDE_SERIES) if (hit(o.title.toLowerCase()) && (!year || year === o.year)) results.push(outsideTvRow(o));
+          for (let s = 0; s < cat.series.count && results.length < 20; s++) {
+            if (s % 10 === 9) continue;
+            const t = cat.seriesTitleOf(s);
+            if (hit(t.title.toLowerCase()) && (!year || year === t.year)) results.push(seriesRow(cat, s));
+          }
+        };
+        find((t) => t === query);
+        if (!results.length && !year) find((t) => t.includes(query)); // as for movies
       }
     }
     return { status: 200, json: { page: 1, results, total_pages: 1, total_results: results.length } };
@@ -150,6 +184,8 @@ export function tmdb(cat, path, q) {
     const out = { movie_results: [], tv_results: [], person_results: [] };
     const o = OUTSIDE.find((x) => x.imdb === m[1]);
     if (o) { out.movie_results.push(outsideRow(o)); return { status: 200, json: out }; }
+    const os = OUTSIDE_SERIES.find((x) => x.imdb === m[1]);
+    if (os) { out.tv_results.push(outsideTvRow(os)); return { status: 200, json: out }; }
     if (n >= 1000000 && n < 5000000) { const w = n - 1000000; if (w < cat.vod.works && w % 10 !== 9) out.movie_results.push({ id: cat.tmdbOfWork(w), title: cat.titleOf(w).title }); }
     if (n >= 5000000) { const s = n - 5000000; if (s < cat.series.count && s % 10 !== 9) out.tv_results.push({ id: cat.tmdbOfSeries(s), name: cat.seriesTitleOf(s).title }); }
     return { status: 200, json: out };
@@ -163,9 +199,16 @@ export function cinemeta(cat, path) {
   const nf = { status: 404, json: { err: 'not found' } };
   if ((m = /^catalog\/movie\/(top|imdbRating)(?:\/skip=(\d+))?\.json$/.exec(path))) {
     const page = Math.floor(Number(m[2] || 0) / 50) + 1;
-    const metas = listed(cat, CINEMETA_LISTS[m[1]], page, 50, (w) => w % 4 !== 3,
+    const metas = listed(cat.vod.works, OUTSIDE, CINEMETA_LISTS[m[1]], page, 50, (w) => w % 4 !== 3,
       (w) => { const t = cat.titleOf(w); return cineRow(imdbMovie(w), t.title, t.year, cat.tmdbOfWork(w), mix(cat.seed, SALT.meta, w)); },
       (o) => cineRow(o.imdb, o.title, o.year, o.tmdb, o.h));
+    return { status: 200, json: { metas } };
+  }
+  if ((m = /^catalog\/series\/(top|imdbRating)(?:\/skip=(\d+))?\.json$/.exec(path))) {
+    const page = Math.floor(Number(m[2] || 0) / 50) + 1;
+    const metas = listed(cat.series.count, OUTSIDE_SERIES, CINEMETA_LISTS[m[1]], page, 50, (s) => s % 4 !== 3,
+      (s) => { const t = cat.seriesTitleOf(s); return cineRow(imdbSeries(s), t.title, t.year, cat.tmdbOfSeries(s), mix(cat.seed, SALT.meta, s + 1e6), 'series'); },
+      (o) => cineRow(o.imdb, o.title, o.year, o.tmdb, o.h, 'series'));
     return { status: 200, json: { metas } };
   }
   if ((m = /^meta\/(movie|series)\/(tt\d+)\.json$/.exec(path))) {
@@ -181,6 +224,8 @@ export function cinemeta(cat, path) {
         poster: `https://images.metahub.space/poster/medium/${m[2]}/img`, background: `https://images.metahub.space/background/medium/${m[2]}/img`, logo: `https://images.metahub.space/logo/medium/${m[2]}/img`,
         description: `EN ${plot(h, 25)}`, runtime: `${80 + (h % 70)} min` } } };
     }
+    const o = OUTSIDE_SERIES.find((x) => x.imdb === m[2]);
+    if (o) return { status: 200, json: { meta: cineRow(o.imdb, o.title, o.year, o.tmdb, o.h, 'series') } };
     const s = n - 5000000;
     if (s < 0 || s >= cat.series.count || s % 4 === 3) return { status: 200, json: { meta: {} } };
     const t = cat.seriesTitleOf(s), h = mix(cat.seed, SALT.meta, s + 1e6);
@@ -197,6 +242,7 @@ export function cinemeta(cat, path) {
       for (const o of OUTSIDE) if (o.title.toLowerCase().includes(query)) { const { moviedb_id: _id, ...row } = cineRow(o.imdb, o.title, o.year, o.tmdb, o.h); metas.push(row); }
       for (let w = 0; w < cat.vod.works && metas.length < 10; w++) { if (w % 4 === 3) continue; const t = cat.titleOf(w); if (t.title.toLowerCase().includes(query)) metas.push({ id: imdbMovie(w), imdb_id: imdbMovie(w), type: 'movie', name: t.title, releaseInfo: String(t.year), poster: `https://images.metahub.space/poster/medium/${imdbMovie(w)}/img` }); }
     } else {
+      for (const o of OUTSIDE_SERIES) if (o.title.toLowerCase().includes(query)) { const { moviedb_id: _id, ...row } = cineRow(o.imdb, o.title, o.year, o.tmdb, o.h, 'series'); metas.push(row); }
       for (let s = 0; s < cat.series.count && metas.length < 10; s++) { if (s % 4 === 3) continue; const t = cat.seriesTitleOf(s); if (t.title.toLowerCase().includes(query)) metas.push({ id: imdbSeries(s), imdb_id: imdbSeries(s), type: 'series', name: t.title, releaseInfo: `${t.year}-` }); }
     }
     return { status: 200, json: { metas } };

@@ -1,5 +1,6 @@
 // UI strings of the Settings screen and of the add-source flow shared with Onboarding (DESIGN §5.17: {it, en}).
 // Placeholders are `{name}` and are filled by `fmt`. Provider hosts are never interpolated: messages say "HOST" (§5.10).
+import { accessStrings } from '../access/strings';
 
 const en = {
   title: 'Settings',
@@ -149,6 +150,10 @@ const en = {
   pinNeeded: 'Set a PIN first to lock groups.',
   pinUnlock: 'Enter the PIN to change parental settings',
   pinOk: 'Unlock',
+  publicNeedsPin: 'Ask for the PIN for public lists too',
+  lockAgain: accessStrings.en.lockAgain,
+  lockedAgain: 'Locked again on every screen',
+  lockedGroup: 'Locked category',
   // groups
   groupsOf: 'Groups of {kind}',
   hide: 'Hide',
@@ -319,6 +324,10 @@ const it: SettingsStrings = {
   pinNeeded: 'Imposta prima un PIN per bloccare i gruppi.',
   pinUnlock: 'Inserisci il PIN per modificare il controllo genitori',
   pinOk: 'Sblocca',
+  publicNeedsPin: 'Chiedi il PIN anche per le liste pubbliche',
+  lockAgain: accessStrings.it.lockAgain,
+  lockedAgain: 'Di nuovo bloccato in tutte le schermate',
+  lockedGroup: 'Categoria bloccata',
   groupsOf: 'Gruppi di {kind}',
   hide: 'Nascondi',
   show: 'Mostra',

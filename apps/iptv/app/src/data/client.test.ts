@@ -299,7 +299,7 @@ it('the app\'s own secrets are kept in the secrets store across hosts, under the
   expect(b.secretMap.size).toBe(0);
 });
 
-it('matchTitles waits for the user record, so a locked category is never shown', async () => {
+it('matchTitles and search wait for the user record, so a locked category is never shown; `unlocked` reaches the store', async () => {
   const b = createMemoryBackend();
   const store = createCatalogStore(b, { deviceClass: 'desktop', now: () => 0 });
   await store.open();
@@ -319,11 +319,38 @@ it('matchTitles waits for the user record, so a locked category is never shown',
   await asked;
   await new Promise((r) => setTimeout(r, 10));                             // the rows are loaded by now
   const early = data.matchTitles([{ tmdb: 603, titles: ['Matrix'], year: 1999 }]);
+  const earlySearch = data.search('matrix', { kinds: ['movie'], limit: 10 });
   await new Promise((r) => setTimeout(r, 10));                             // the call has reached the host
   release();
   expect(await early).toEqual([[{ source: 'src_a', idx: 0, sure: true }]]);
+  expect((await earlySearch).hits.map((h) => h.idx)).toEqual([0]);
+  const unlocked = { unlocked: true };
+  expect((await data.matchTitles([{ tmdb: 603, titles: ['Matrix'], year: 1999 }], unlocked))[0]!.map((x) => x.idx)).toEqual([0, 1]);
+  expect((await data.search('matrix', { kinds: ['movie'], limit: 10, ...unlocked })).hits.map((h) => h.idx).sort()).toEqual([0, 1]);
   expect(await data.matchTitles([{ titles: ['Matrix'], year: 1999 }])).toEqual([[]]);
   expect(await data.matchTitles([{ titles: ['Matrix'], year: 1999 }], { deep: true })).toEqual([[{ source: 'src_a', idx: 0, sure: true }]]);
+});
+
+it('the groups (and their locks) are known before the host answers: hot rows are read first at a start', async () => {
+  const prefs = memPrefs(), b = createMemoryBackend();
+  const start = (host: boolean) => {
+    const [ui, side] = localPortPair();
+    if (host) serveHost(side, () => Promise.resolve(b));
+    return createDataClient({ boot: Promise.resolve({ rpc: createRpcClient(ui), thread: 'ui' as const }), prefs });
+  };
+  const first = start(true);
+  expect(first.user.groups('src_a').locked).toEqual([]);
+  await first.ready;
+  const groups = { hidden: ['h'], renamed: { r: 'R' }, locked: ['b'], order: ['b', 'h'] };
+  await first.user.setGroups('src_a', groups);
+  expect(start(false).user.groups('src_a')).toEqual(groups);              // the host never answers
+  const again = start(true);
+  await again.ready;
+  expect(again.user.groups('src_a')).toEqual(groups);
+  await again.user.setGroups('src_a', { ...groups, locked: [] });
+  expect(start(false).user.groups('src_a').locked).toEqual([]);
+  prefs.set('tuo.groups', '{broken');
+  expect(start(false).user.groups('src_a').locked).toEqual([]);
 });
 
 describe('hot sections', () => {

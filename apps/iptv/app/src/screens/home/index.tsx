@@ -1,24 +1,28 @@
 // Home (DESIGN §2.1, §5.3, design A): a hero for the focused title, then Continue watching, favorite channels, what is
 // popular and in the library, the public lists, and recently added movies and series. The library part never waits for
 // the public one, whose rows fill reserved space. Focus, hover and opening a title load images and metadata only: a
-// stream starts from Watch (a title that is surely in the library) or from a channel the user opens.
+// stream starts from Watch (a movie that is surely in the library) or from a channel the user opens. What the parental rule
+// hides is in no row and not in the hero; while public content is locked, one card offers the PIN instead of its rows.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { imageUrl } from '@tuo/meta-core';
 import { useServices } from '../../services';
 import { FocusContext, doesFocusableExist, getCurrentFocusKey, setFocus, useFocusable } from '../../focus';
-import type { ContentCard, ContentListId, MediaKind, MetaId, ScreenProps, SectionView, SourceId, TitleMatch } from '../../contracts';
+import { usePublicAccess } from '../../content/public';
+import type { ContentCard, ContentListId, MediaKind, ScreenProps, SectionView, SourceId, TitleMatch } from '../../contracts';
+import { allowedOf, useHidden } from '../../data/access';
 import { shouldResume } from '../../data/item-key';
 import { Backdrop } from '../../ui/art';
 import { Row, rowHeight, type CardItem, type CardShape } from '../../ui/cards';
 import { PillButton, focusIfLost } from '../../ui/press';
 import { color, motion, themed, useUi, type Ui } from '../../ui/theme';
+import { PinPrompt } from '../access/PinPrompt';
 import { ALL, gridView, hotRow, posterUrl } from '../movies/model';
 import { useSyncStatus, useUserTick, useVerdictRev } from '../movies/hooks';
 import { settingsBackendOf } from '../settings/prefs';
 import { useStartPlay } from '../start-play';
 import { fmt } from '../text';
-import { defaultVersion, displayName, loadVersions, playItem, sureOf } from '../title/library';
+import { defaultVersion, displayName, loadVersions, playChannel, playItem, sureOf, useLockKey, type Kind } from '../title/library';
 import { Hero, type HeroInfo } from './Hero';
 import { ROW_LIMIT, continueWatching, favoriteChannels, indexLookup, type ContinueItem, type FavoriteChannel } from './model';
 import { MIN_POPULAR, useListMatches, usePublicLists } from './public';
@@ -26,12 +30,15 @@ import { strings } from './strings';
 
 /** Public pref: the "Show the movies of the moment" card was dismissed. */
 export const DISCOVER_DISMISSED = 'home:discover-dismissed';
-const PAGE = 'home', ROWS = 'home-rows';
+const PAGE = 'home', ROWS = 'home-rows', PIN_BUTTON = 'home-public-pin';
 
 interface HomeItem extends CardItem { hero: HeroInfo; heroKey: string }
 interface HomeRow { id: string; title: string; shape: CardShape; items?: readonly HomeItem[]; testID: string; focusPrefix: string }
+/** A title and when it could be shown: for this source, this lock and these public rows (`seal`). Later it is shown only
+ *  if a row still has it. */
+interface Shown { source: SourceId | undefined; seal: string; item: HomeItem }
 /** What Home was showing when the remote opened something from it: Back returns there. */
-interface Place { source: SourceId | undefined; row: string; focusKey: string; item: HomeItem }
+interface Place extends Shown { row: string; focusKey: string }
 let leftFrom: Place | undefined;
 
 const styles = themed((u) => StyleSheet.create({
@@ -42,12 +49,15 @@ const styles = themed((u) => StyleSheet.create({
   discover: { height: discoverHeight(u), paddingHorizontal: u.gutter, justifyContent: 'center' },
   discoverText: { ...u.type.meta, color: color.text3, marginBottom: u.stacked ? 8 : u.px(12) },
   buttons: { flexDirection: 'row' },
+  dialog: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: color.bg, paddingHorizontal: u.gutter },
 }));
 function discoverHeight(u: Ui): number { return u.stacked ? 150 : u.px(170); }
 
 export function Screen({ nav }: ScreenProps): ReactElement {
   const services = useServices();
-  const { data, playback, target, locale, content } = services;
+  const { data, playback, target, locale } = services;
+  const access = usePublicAccess(services);
+  const { content } = access;
   const s = strings[locale];
   const dc = target.deviceClass;
   const u = useUi(dc);
@@ -60,57 +70,60 @@ export function Screen({ nav }: ScreenProps): ReactElement {
   const series = source ? data.section(source, 'series') : undefined;
   const live = source ? data.section(source, 'live') : undefined;
   const indexOf = useMemo(() => indexLookup(data), [data]);
+  const lock = useLockKey(data);
+  const hiddenMovies = useHidden(data, source, movies).blocked;
+  const hiddenSeries = useHidden(data, source, series).blocked;
+  const hiddenLive = useHidden(data, source, live).blocked;
+  const seal = `${lock}|${content ? 'public' : ''}`;
+  const sealNow = useRef(seal);
+  sealNow.current = seal;
 
   const [from] = useState(() => (leftFrom && leftFrom.source === source ? leftFrom : undefined));
   const [cont, setCont] = useState<ContinueItem[]>([]);
   const [favs, setFavs] = useState<FavoriteChannel[]>([]);
+  const hasVod = !!movies && !!series, hasLive = !!live;
   useEffect(() => {
     if (!source || !indexOf) return;
     let alive = true;
     continueWatching(data, source, indexOf).then((c) => { if (alive) setCont(c); }, () => {});
     favoriteChannels(data, source, indexOf).then((f) => { if (alive) setFavs(f); }, () => {});
     return () => { alive = false; };
-  }, [data, source, indexOf, tick]);
+  }, [data, source, indexOf, tick, lock, hasVod, hasLive]);
 
   const discovery = usePublicLists(content);
-  const matches = useListMatches(data, discovery);
-  /** Library row → the public card that is surely the same movie (its artwork and overview). */
+  const movieMatches = useListMatches(data, discovery, 'movie', lock);
+  const seriesMatches = useListMatches(data, discovery, 'series', lock);
+  const matches = useMemo(() => ({ movie: movieMatches, series: seriesMatches }), [movieMatches, seriesMatches]);
+  /** Library row → the public card that is surely the same title (its artwork and overview). */
   const publicOf = useMemo(() => {
     const out = new Map<string, ContentCard>();
-    if (matches) for (const l of discovery.lists) for (const c of l.cards ?? []) for (const m of sureOf(matches.get(c.id))) out.set(`${m.source}|${m.idx}`, c);
+    for (const l of discovery.lists) for (const c of l.cards ?? []) for (const m of sureOf(matches[l.kind]?.get(c.id))) out.set(`${m.source}|${l.kind}|${m.idx}`, c);
     return out;
   }, [matches, discovery]);
 
   // ── Leaving for another screen ─────────────────────────────────────────────
-  const place = useRef<Pick<Place, 'row' | 'item'> | undefined>(undefined);
+  const place = useRef<Pick<Place, 'row' | 'item' | 'seal'> | undefined>(undefined);
   const push = useCallback<ScreenProps['nav']['push']>((screen, params) => {
     const focusKey = getCurrentFocusKey();
     leftFrom = place.current && focusKey && doesFocusableExist(focusKey) ? { ...place.current, focusKey, source } : undefined;
     nav.push(screen, params);
   }, [nav, source]);
   const openDetail = useCallback((kind: MediaKind, idx: number) => push('detail', { kind, idx }), [push]);
-  const openTitle = useCallback((id: MetaId) => push('title', { id }), [push]);
+  const openTitle = useCallback((c: ContentCard) => push('title', { id: c.id, ...(c.kind === 'series' ? { kind: c.kind } : {}) }), [push]);
 
   // ── Playing (explicit presses only) ────────────────────────────────────────
   const startPlay = useStartPlay(playback);
   const playNav = useMemo(() => ({ ...nav, push }), [nav, push]);
   const openChannel = useCallback((from: SourceId, idx: number) => {
-    void startPlay(async (r) => {
-      const row = await data.row(from, 'live', idx);
-      if (!r.current()) return;
-      await r.play({ ref: row.ref, row, idx });
-      if (!r.current()) return;
-      r.finish();
-      push('player');
-    });
-  }, [data, startPlay, push]);
+    void startPlay((r) => playChannel(r, { data, playback }, playNav, from, idx));
+  }, [data, playback, startPlay, playNav]);
   /** Plays the default version; when there is none (no supported format), opens the page where the user can choose. */
   const watch = useCallback((sure: readonly TitleMatch[], choose: () => void) => {
     void startPlay(async (r) => {
       const versions = await loadVersions(data, sure);
       if (!r.current()) return;
       const v = defaultVersion(versions, playback, data.user, data.activeSource());
-      if (v) await playItem(r, data, playNav, { row: v.row });
+      if (v) await playItem(r, { data, playback }, playNav, { row: v.row, idx: v.match.idx });
       else { r.finish(); choose(); }
     });
   }, [data, playback, startPlay, playNav]);
@@ -118,7 +131,7 @@ export function Screen({ nav }: ScreenProps): ReactElement {
   // ── Rows ───────────────────────────────────────────────────────────────────
   const libraryItem = useCallback((from: SourceId, kind: 'movie' | 'series', idx: number, sec: SectionView): Omit<HomeItem, 'id'> => {
     const named = displayName(sec.name(idx));
-    const card = kind === 'movie' ? publicOf.get(`${from}|${idx}`) : undefined;
+    const card = publicOf.get(`${from}|${kind}|${idx}`);
     const icon = sec.icon(idx);
     const open = (): void => openDetail(kind, idx);
     const year = named.year ?? card?.year;
@@ -140,9 +153,9 @@ export function Screen({ nav }: ScreenProps): ReactElement {
     for (const c of cont) {
       const sec = c.kind === 'movie' ? movies : series;
       // A row index of an older generation may be past the end until the list is read again.
-      if (!source || !sec || c.idx >= sec.count) continue;
+      if (!source || !sec || c.idx >= sec.count || (c.kind === 'movie' ? hiddenMovies : hiddenSeries)?.[c.idx]) continue;
       const base = libraryItem(source, c.kind, c.idx, sec);
-      const card = c.kind === 'movie' ? publicOf.get(`${source}|${c.idx}`) : undefined;
+      const card = publicOf.get(`${source}|${c.kind}|${c.idx}`);
       const p = c.progress, icon = sec.icon(c.idx);
       const left = p && p.dur > p.pos ? fmt(s.left, { n: Math.max(1, Math.round((p.dur - p.pos) / 60)) }) : undefined;
       const badge = c.episode ? fmt(s.episode, { s: c.episode.season, e: c.episode.ep }) : left;
@@ -159,9 +172,9 @@ export function Screen({ nav }: ScreenProps): ReactElement {
       });
     }
     return out;
-  }, [cont, movies, series, source, libraryItem, publicOf, s, u, dc]);
+  }, [cont, movies, series, hiddenMovies, hiddenSeries, source, libraryItem, publicOf, s, u, dc]);
 
-  const favItems = useMemo(() => (source && live ? favs.filter((f) => f.idx < live.count).map((f): HomeItem => {
+  const favItems = useMemo(() => (source && live ? favs.filter((f) => f.idx < live.count && !hiddenLive?.[f.idx]).map((f): HomeItem => {
     const title = live.name(f.idx), logo = live.icon(f.idx);
     const sub = f.now ? fmt(s.now, { t: f.now }) : s.noInfo;
     const sub2 = f.next ? fmt(s.next, { t: f.next }) : undefined;
@@ -172,86 +185,97 @@ export function Screen({ nav }: ScreenProps): ReactElement {
       heroKey: `${source}|live|${f.idx}`,
       hero: { title, info: [sub], watch: { label: s.watch, run: open }, ...(sub2 ? { overview: sub2 } : {}) },
     };
-  }) : []), [favs, live, source, openChannel, s]);
+  }) : []), [favs, live, hiddenLive, source, openChannel, s]);
 
   const publicRows = useMemo(() => {
     const itemOf = (c: ContentCard, marked: boolean): HomeItem => {
-      const sure = sureOf(matches?.get(c.id));
-      const open = (): void => openTitle(c.id);
+      const sure = sureOf(matches[c.kind]?.get(c.id));
+      const open = (): void => openTitle(c);
       return {
         id: c.id, title: c.title, open, heroKey: c.id,
         ...(c.year ? { sub: String(c.year) } : {}), ...(c.rating ? { rating: c.rating } : {}),
         ...(c.poster ? { image: imageUrl(c.poster, 'poster', dc, { slotWidth: u.poster.width }) } : {}),
         ...(marked && sure.length ? { mark: s.inLibrary } : {}),
         hero: {
-          title: c.title, info: c.year ? [String(c.year)] : [], details: open,
+          title: c.title, info: [...(c.kind === 'series' ? [s.series] : []), ...(c.year ? [String(c.year)] : [])], details: open,
           ...(c.rating ? { rating: c.rating } : {}), ...(c.overview ? { overview: c.overview } : {}),
           ...(c.backdrop ? { backdrop: imageUrl(c.backdrop, 'backdrop', dc) } : {}),
           ...(c.poster ? { poster: imageUrl(c.poster, 'poster-focused', dc) } : {}),
-          ...(sure.length ? { watch: { label: s.watch, run: () => watch(sure, open) } } : {}),
+          // A series is opened, not played.
+          ...(sure.length && c.kind === 'movie' ? { watch: { label: s.watch, run: () => watch(sure, open) } } : {}),
         },
       };
     };
-    const titles: Record<ContentListId, string> = { trending: s.trending, now: s.nowPlaying, popular: s.popular, top: s.top, featured: s.featured };
+    const titles: Record<Kind, Record<ContentListId | 'library', string>> = {
+      movie: { library: s.popularInLibrary, trending: s.trending, now: s.nowPlaying, popular: s.popular, top: s.top, featured: s.featured },
+      series: { library: s.seriesPopularInLibrary, trending: s.seriesTrending, now: s.seriesNow, popular: s.seriesPopular, top: s.seriesTop, featured: s.seriesFeatured },
+    };
     const out: HomeRow[] = [];
-    if (!discovery.lists.length) return out;
-    // "Popular in your library": not from the top rated list, which says nothing about what is popular.
-    const inLibrary: HomeItem[] = [];
-    if (matches) {
-      for (const id of ['popular', 'trending', 'now', 'featured'] as const) {
-        for (const c of discovery.lists.find((l) => l.id === id)?.cards ?? []) {
-          if (inLibrary.length < ROW_LIMIT && sureOf(matches.get(c.id)).length && !inLibrary.some((x) => x.id === c.id)) inLibrary.push(itemOf(c, false));
+    for (const kind of ['movie', 'series'] as const) {
+      const lists = discovery.lists.filter((l) => l.kind === kind), found = matches[kind];
+      if (!lists.length) continue;
+      const prefix = kind === 'series' ? 'series-' : '';
+      // "Popular in your library": not from the top rated list, which says nothing about what is popular.
+      const inLibrary: HomeItem[] = [];
+      if (found) {
+        for (const id of ['popular', 'trending', 'now', 'featured'] as const) {
+          for (const c of lists.find((l) => l.id === id)?.cards ?? []) {
+            if (inLibrary.length < ROW_LIMIT && sureOf(found.get(c.id)).length && !inLibrary.some((x) => x.id === c.id)) inLibrary.push(itemOf(c, false));
+          }
         }
       }
-    }
-    if (!matches || inLibrary.length >= MIN_POPULAR) {
-      out.push({ id: 'library', title: s.popularInLibrary, shape: 'poster', testID: 'home-popular-library', focusPrefix: 'home-library', ...(matches ? { items: inLibrary } : {}) });
-    }
-    for (const l of discovery.lists) {
-      if (l.cards && !l.cards.length) continue;
-      out.push({ id: l.id, title: titles[l.id], shape: 'poster', testID: `home-list-${l.id}`, focusPrefix: `home-${l.id}`,
-        ...(l.cards ? { items: l.cards.slice(0, ROW_LIMIT).map((c) => itemOf(c, true)) } : {}) });
+      if (!found || inLibrary.length >= MIN_POPULAR) {
+        out.push({ id: `${prefix}library`, title: titles[kind].library, shape: 'poster', testID: `home-${prefix}popular-library`, focusPrefix: `home-${prefix}library`,
+          ...(found ? { items: inLibrary } : {}) });
+      }
+      for (const l of lists) {
+        if (l.cards && !l.cards.length) continue;
+        out.push({ id: prefix + l.id, title: titles[kind][l.id], shape: 'poster', testID: `home-list-${prefix}${l.id}`, focusPrefix: `home-${prefix}${l.id}`,
+          ...(l.cards ? { items: l.cards.slice(0, ROW_LIMIT).map((c) => itemOf(c, true)) } : {}) });
+      }
     }
     return out;
   }, [discovery, matches, openTitle, watch, s, dc, u]);
 
   const recent = useCallback((kind: 'movie' | 'series', section: SectionView | undefined): HomeItem[] => (!source || !section ? []
-    : Array.from(gridView(section, ALL, 'added').subarray(0, ROW_LIMIT), (idx): HomeItem => {
+    : Array.from(allowedOf(gridView(section, ALL, 'added'), kind === 'movie' ? hiddenMovies : hiddenSeries).subarray(0, ROW_LIMIT), (idx): HomeItem => {
       const icon = posterUrl(section.icon(idx), dc, u.poster.width);
       return {
         ...libraryItem(source, kind, idx, section), id: String(idx), testID: `poster-${idx}`,
         ...(icon ? { image: icon } : {}),
         ...(playback.canPlay(hotRow(source, kind, section, idx)) === 'no' ? { warning: { text: s.notPlayable, testID: `badge-${idx}` } } : {}),
       };
-    })), [source, libraryItem, playback, s, dc, u, verdictRev]);
+    })), [source, hiddenMovies, hiddenSeries, libraryItem, playback, s, dc, u, verdictRev]);
   const recentMovies = useMemo(() => recent('movie', movies), [recent, movies]);
   const recentSeries = useMemo(() => recent('series', series), [recent, series]);
 
   const settings = settingsBackendOf(services);
   const [dismissed, setDismissed] = useState(() => settings.get<boolean>(DISCOVER_DISMISSED) === true);
   const offer = !!content && !discovery.on && !dismissed;
+  const { locked } = access;
   const blocks = useMemo(() => {
-    const out: (HomeRow | 'discover')[] = [];
+    const out: (HomeRow | 'discover' | 'locked')[] = [];
     const add = (id: string, title: string, shape: CardShape, items: readonly HomeItem[], testID: string, focusPrefix: string): void => {
       if (items.length) out.push({ id, title, shape, items, testID, focusPrefix });
     };
     add('continue', s.continueWatching, 'wide', contItems, 'home-continue', 'home-continue');
     add('favorites', s.favorites, 'channel', favItems, 'home-favorites', 'home-fav');
     if (offer) out.push('discover');
+    if (locked) out.push('locked');
     for (const r of publicRows) out.push(r);
     add('movie', s.recentMovies, 'poster', recentMovies, 'home-recent-movie', 'home-movie');
     add('series', s.recentSeries, 'poster', recentSeries, 'home-recent-series', 'home-series');
     return out;
-  }, [contItems, favItems, offer, publicRows, recentMovies, recentSeries, s]);
+  }, [contItems, favItems, offer, locked, publicRows, recentMovies, recentSeries, s]);
 
   // ── Which rows have cards and images ───────────────────────────────────────
   const scroll = useRef<ScrollView>(null);
   const y = useRef(0);
   const heroH = useRef(0);                    // stacked: the hero scrolls with the rows
-  const ids = useMemo(() => blocks.map((b) => (b === 'discover' ? b : b.id)), [blocks]);
+  const ids = useMemo(() => blocks.map((b) => (typeof b === 'string' ? b : b.id)), [blocks]);
   const tops = useMemo(() => {
     const out = [0];
-    for (const b of blocks) out.push(out[out.length - 1]! + (b === 'discover' ? discoverHeight(u) : rowHeight(u, b.shape)));
+    for (const b of blocks) out.push(out[out.length - 1]! + (typeof b === 'string' ? discoverHeight(u) : rowHeight(u, b.shape)));
     return out;
   }, [blocks, u]);
   const viewH = u.stacked ? u.height : Math.max(0, u.height - u.bar - u.px(500));
@@ -274,7 +298,7 @@ export function Screen({ nav }: ScreenProps): ReactElement {
       for (let i = from - 1; i <= to + 1; i++) out.add(i);
       // Rows that still load cannot have the focus: the remote goes past them to the next one with cards, so a slow
       // public list never shuts the library rows below it off.
-      const ready = (i: number): boolean => { const b = blocks[i]; return b === 'discover' || !!(b && b.items && b.items.length); };
+      const ready = (i: number): boolean => { const b = blocks[i]; return typeof b === 'string' || !!(b && b.items && b.items.length); };
       let up = from - 1, down = to + 1;
       while (up > 0 && !ready(up)) up--;
       while (down < blocks.length && !ready(down)) down++;
@@ -312,42 +336,43 @@ export function Screen({ nav }: ScreenProps): ReactElement {
   // ── Hero ───────────────────────────────────────────────────────────────────
   // It changes after 420 ms of rest, so holding a key loads no backdrop. Its buttons freeze it: Watch always starts the
   // title on screen.
-  const [picked, setPicked] = useState<{ source: SourceId | undefined; item: HomeItem } | undefined>(() => from && { source, item: from.item });
-  const setChosen = useCallback((item: HomeItem) => setPicked({ source, item }), [source]);
+  const [picked, setPicked] = useState<Shown | undefined>(from);
+  const setChosen = useCallback((item: HomeItem, at: string) => setPicked({ source, seal: at, item }), [source]);
   // Another source's title goes when the source changes.
-  const chosen = picked && picked.source === source ? picked.item : undefined;
-  const next = useRef<{ item: HomeItem; t: ReturnType<typeof setTimeout> } | undefined>(undefined);
+  const chosen = picked && picked.source === source ? picked : undefined;
+  const next = useRef<{ item: HomeItem; seal: string; t: ReturnType<typeof setTimeout> } | undefined>(undefined);
   const cancel = useCallback(() => { if (next.current) clearTimeout(next.current.t); next.current = undefined; }, []);
   useEffect(() => cancel, [cancel]);
   const rest = useCallback((item: HomeItem) => {
     cancel();
-    next.current = { item, t: setTimeout(() => { next.current = undefined; setChosen(item); }, motion.backdropSettleMs) };
+    const at = sealNow.current;
+    next.current = { item, seal: at, t: setTimeout(() => { next.current = undefined; setChosen(item, at); }, motion.backdropSettleMs) };
   }, [cancel, setChosen]);
   const onFocusItem = useCallback((row: string, item: CardItem) => {
-    place.current = { row, item: item as HomeItem };
+    place.current = { row, item: item as HomeItem, seal: sealNow.current };
     inRow(row);
     rest(item as HomeItem);
   }, [inRow, rest]);
   const onHoverItem = useCallback((item: CardItem | undefined) => { if (item) rest(item as HomeItem); else cancel(); }, [rest, cancel]);
   const all = useMemo(() => {
     const out: HomeItem[] = [];
-    for (const b of blocks) if (b !== 'discover' && b.items) for (const x of b.items) out.push(x);
+    for (const b of blocks) if (typeof b !== 'string' && b.items) for (const x of b.items) out.push(x);
     return out;
   }, [blocks]);
   const first = all.find((x) => x.hero.details);
   // The same title with what is known now (a match may have arrived).
-  const hero = (chosen && all.find((x) => x.heroKey === chosen.heroKey)) ?? chosen ?? first;
+  const hero = (chosen && all.find((x) => x.heroKey === chosen.item.heroKey)) ?? (chosen?.seal === seal ? chosen.item : undefined) ?? first;
   const heroNow = useRef(hero);
   heroNow.current = hero;
   const hold = useCallback(() => {
-    const item = next.current?.item ?? heroNow.current;
+    const item = next.current?.item ?? heroNow.current, at = next.current?.seal ?? sealNow.current;
     cancel();
-    if (item) { setChosen(item); if (!place.current) place.current = { row: '', item }; }
+    if (item) { setChosen(item, at); if (!place.current) place.current = { row: '', item, seal: at }; }
   }, [cancel, setChosen]);
 
   // ── Focus ──────────────────────────────────────────────────────────────────
   const some = all.length > 0;
-  const page = useFocusable({ focusKey: PAGE, focusable: some || offer, saveLastFocusedChild: true });
+  const page = useFocusable({ focusKey: PAGE, focusable: some || offer || locked, saveLastFocusedChild: true });
   // Back from a title or the Player returns to the card it was opened from; never away from something that has focus.
   const back = useRef(from);
   const restored = useRef(false);
@@ -367,14 +392,33 @@ export function Screen({ nav }: ScreenProps): ReactElement {
     return () => clearTimeout(t);
   }, [some]);
 
+  // ── The PIN of the public rows ─────────────────────────────────────────────
+  const [asking, setAsking] = useState(false);
+  const dialog = asking && locked;
+  const closing = useRef(false);
+  useEffect(() => {
+    if (dialog) { closing.current = true; return; }
+    setAsking(false);                                     // opened another way: the next lock must not ask by itself
+    if (!closing.current) return;
+    closing.current = false;
+    if (doesFocusableExist(PIN_BUTTON)) void setFocus(PIN_BUTTON); else focusIfLost(ROWS);
+  }, [dialog]);
+
   if (!source) return <View testID="screen-home" style={st.root}><Text style={st.dim}>{s.empty}</Text></View>;
 
   const heroView = <Hero info={hero?.hero} onHold={hold} />;
   const rowViews = (
-    <RowsGroup focusable={some || offer} style={st.rows}>
+    <RowsGroup focusable={some || offer || locked} style={st.rows}>
         {blocks.map((b, i) => (b === 'discover'
-          ? <DiscoverCard key={b} st={st} s={s} onFocus={() => inRow('discover')} onOpen={() => nav.push('settings', { section: 'meta' })}
-              onDismiss={() => { void settings.set(DISCOVER_DISMISSED, true); setDismissed(true); }} />
+          ? <NoteCard key={b} id={b} st={st} text={s.discoverHint} testID="home-discover">
+              <PillButton label={s.discover} onPress={() => nav.push('settings', { section: 'meta' })} onFocus={() => inRow(b)} testID="home-discover-open" />
+              <PillButton label={s.dismiss} onFocus={() => inRow(b)} testID="home-discover-dismiss"
+                onPress={() => { void settings.set(DISCOVER_DISMISSED, true); setDismissed(true); }} />
+            </NoteCard>
+          : b === 'locked'
+          ? <NoteCard key={b} id={b} st={st} text={s.publicLocked} testID="home-public-locked">
+              <PillButton label={s.enterPin} onPress={() => setAsking(true)} onFocus={() => inRow(b)} focusKey={PIN_BUTTON} testID={PIN_BUTTON} />
+            </NoteCard>
           : <Row key={b.id} id={b.id} focusPrefix={b.focusPrefix} title={b.title} shape={b.shape} items={b.items} testID={b.testID}
               mounted={mounted.has(i)} images={i >= arted.from - 1 && i <= arted.to + 1} onFocusItem={onFocusItem} onHoverItem={onHoverItem} />))}
         {blocks.length ? null : <Text style={st.dim}>{s.noCatalog}</Text>}
@@ -392,7 +436,18 @@ export function Screen({ nav }: ScreenProps): ReactElement {
           </ScrollView>
         </View>
       </FocusContext.Provider>
+      {dialog ? <PinDialog style={st.dialog} onClose={() => setAsking(false)} /> : null}
     </View>
+  );
+}
+
+/** Over the page, which keeps its place; the remote stays inside. */
+function PinDialog({ style, onClose }: { style: ViewStyle; onClose(): void }): ReactElement {
+  const { ref, focusKey } = useFocusable({ focusKey: 'home-pin-dialog', isFocusBoundary: true });
+  return (
+    <FocusContext.Provider value={focusKey}>
+      <View ref={ref as never} style={style}><PinPrompt testID="home-pin" onUnlocked={onClose} onCancel={onClose} /></View>
+    </FocusContext.Provider>
   );
 }
 
@@ -403,18 +458,14 @@ function RowsGroup({ focusable, style, children }: { focusable: boolean; style: 
   return <FocusContext.Provider value={focusKey}><View ref={ref as never} style={style} testID="home-rows">{children}</View></FocusContext.Provider>;
 }
 
-function DiscoverCard({ st, s, onFocus, onOpen, onDismiss }: {
-  st: ReturnType<typeof styles>; s: Record<'discover' | 'discoverHint' | 'dismiss', string>; onFocus(): void; onOpen(): void; onDismiss(): void;
-}): ReactElement {
-  const { ref, focusKey } = useFocusable({ focusKey: 'row-discover' });
+/** A short text with its buttons, as high as `discoverHeight`. */
+function NoteCard({ id, st, text, testID, children }: { id: string; st: ReturnType<typeof styles>; text: string; testID: string; children: ReactNode }): ReactElement {
+  const { ref, focusKey } = useFocusable({ focusKey: `row-${id}` });
   return (
     <FocusContext.Provider value={focusKey}>
-      <View ref={ref as never} style={st.discover} testID="home-discover">
-        <Text style={st.discoverText}>{s.discoverHint}</Text>
-        <View style={st.buttons}>
-          <PillButton label={s.discover} onPress={onOpen} onFocus={onFocus} testID="home-discover-open" />
-          <PillButton label={s.dismiss} onPress={onDismiss} onFocus={onFocus} testID="home-discover-dismiss" />
-        </View>
+      <View ref={ref as never} style={st.discover} testID={testID}>
+        <Text style={st.discoverText}>{text}</Text>
+        <View style={st.buttons}>{children}</View>
       </View>
     </FocusContext.Provider>
   );

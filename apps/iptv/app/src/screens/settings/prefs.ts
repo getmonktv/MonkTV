@@ -24,6 +24,8 @@ export const PREF = {
   epgOffsetSource: (id: SourceId) => `epg:offset:${id}`,
   /** Per-channel offsets of a source: Record<rid, minutes>. */
   epgOffsetChannels: (id: SourceId) => `epg:offset:${id}:channels`,
+  /** Public lists, search and title pages wait for the PIN too (when a PIN is set). Default: yes. */
+  publicNeedsPin: 'parental:publicNeedsPin',
   previews: 'player:previews',
   audioLang: 'player:audioLang',
   subLang: 'player:subLang',

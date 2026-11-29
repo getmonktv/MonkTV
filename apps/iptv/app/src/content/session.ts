@@ -8,6 +8,8 @@ import { createHttpRouter, type FetchLike, type MovieDetail, type RowView, type 
 import type { MetaContext, MetaMatch, MetaQuery } from '@tuo/meta-core';
 import type { BuildTarget, ContentCard, ContentListId, ItemRef, MetaId, MetaProviderEntry, MetaRecord, MetaView } from '../contracts';
 
+type Kind = ContentCard['kind'];
+
 /** How long lists, searches, titles and matches are used again. */
 const TMDB_TTL_MS = 6 * 3_600_000;
 const CACHE_MAX = 200;
@@ -28,8 +30,8 @@ export interface SessionOptions {
 
 /** Every call resolves; a failed list or search is `[]` marked with failedResult. */
 export interface Session {
-  list(id: ContentListId): Promise<ContentCard[]>;
-  search(q: string): Promise<ContentCard[]>;
+  list(id: ContentListId, kind: Kind): Promise<ContentCard[]>;
+  search(q: string, kind: Kind): Promise<ContentCard[]>;
   title(id: MetaId): Promise<Partial<MetaRecord> | undefined>;
   view(ref: ItemRef, row: RowView, detail?: MovieDetail | SeriesDetail): Promise<MetaView | undefined>;
   /** Ends its requests (queued and running). */
@@ -77,13 +79,13 @@ export function createSession(o: SessionOptions): Session {
   const cards = (key: string, load: () => Promise<ContentCard[]>): Promise<ContentCard[]> => cached(key, load).catch(() => failedResult([]));
 
   return {
-    list: (id) => cards(`list|${id}`, async () => {
+    list: (id, kind) => cards(`list|${kind}|${id}`, async () => {
       const c = (await provider).content;
-      return c ? c.list('movie', id, 1, ctx) : [];
+      return c ? c.list(kind, id, 1, ctx) : [];
     }),
-    search: (q) => cards(`search|${q.toLowerCase()}`, async () => {
+    search: (q, kind) => cards(`search|${kind}|${q.toLowerCase()}`, async () => {
       const c = (await provider).content;
-      return c ? c.search('movie', q, ctx) : [];
+      return c ? c.search(kind, q, ctx) : [];
     }),
     async title(id) {
       try {

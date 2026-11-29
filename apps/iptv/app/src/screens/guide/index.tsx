@@ -9,13 +9,16 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LegendList } from '@legendapp/list/react-native';
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { RowFlag, type DataClient, type EpgWindow, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
+import { isBlocked, lockNow, useAccess, useHidden } from '../../data/access';
 import { useServices } from '../../services';
+import { PinPrompt } from '../access/PinPrompt';
 import { setFocus, useFocusable } from '../../focus';
 import { entryIndexes, stepChannel, type ListData } from '../live/channels';
 import { fmtDay, fmtTime } from '../live/format';
 import { useScreenKeys, type KeyInfo } from '../live/keys';
-import { buildRail } from '../live/rail';
+import { buildRail, type RailEntry } from '../live/rail';
 import { notePlayed, resolveRow, useLiveSession } from '../live/session';
+import { useUserTick } from '../movies/hooks';
 import { useStartPlay } from '../start-play';
 import { liveStrings } from '../live/strings';
 import { C, styles as live } from '../live/styles';
@@ -72,11 +75,26 @@ function Guide({ nav, source, s, t }: ScreenProps & { source: SourceId; s: Secti
   const nowSec = useNowSec();
 
   // same rail as Live, scoped to its selection
-  const rail = useMemo(() => buildRail({ section: s, source, t: lt, favorites: data.user.favorites(), history: data.user.history(), prefs: data.user.groups(source) }),
-    [s, source, lt, data]);
+  const { locked, blocked } = useHidden(data, source, s);
+  useUserTick(data.user);                                 // the PIN may be set or removed
+  const relock = useAccess((a) => a.unlocked) && data.user.pin.isSet();
+  const rail = useMemo(() => buildRail({ section: s, source, t: lt, favorites: data.user.favorites(), history: data.user.history(), prefs: data.user.groups(source),
+    locked, relock, ...(blocked ? { blocked } : {}) }), [s, source, lt, data, locked, blocked, relock]);
   const [railId, setRailId] = useState(() => useLiveSession.getState().railId ?? 'all');
   const entry = rail.find((e) => e.id === railId) ?? rail.find((e) => e.id === 'all');
-  const list: ListData = useMemo(() => Array.from(entryIndexes(s, entry, { favorites: data.user.favorites(), history: data.user.history() })), [s, entry, data]);
+  const list: ListData = useMemo(() => Array.from(entryIndexes(s, entry, { favorites: data.user.favorites(), history: data.user.history() }, blocked)), [s, entry?.id, data, blocked]);
+  const pinOpen = entry?.kind === 'locked';
+  const pickRail = useCallback((id: string) => { setRailId(id); useLiveSession.setState({ railId: id }); }, []);
+  const onUnlocked = useCallback(() => pickRail('all'), [pickRail]);
+  const onRelock = useCallback(() => {
+    lockNow();
+    pickRail('all');
+    setTimeout(() => void setFocus('guide-rail-all'), 0);
+  }, [pickRail]);
+  const railShown = useMemo(() => {
+    const own = (e: RailEntry): boolean => e.kind === 'locked' || e.kind === 'relock';
+    return rail.filter((e) => !own(e) && (e.kind !== 'group' || !e.run)).slice(0, 60).concat(rail.filter(own));
+  }, [rail]);
   const listRef = useRef(list);
   listRef.current = list;
 
@@ -115,10 +133,10 @@ function Guide({ nav, source, s, t }: ScreenProps & { source: SourceId; s: Secti
   const startPlay = useStartPlay(playback);
   const play = useCallback((pos: number) => {
     const i = listRef.current[pos];
-    if (i === undefined || s.flags[i]! & RowFlag.separator) return;
+    if (i === undefined || s.flags[i]! & RowFlag.separator || isBlocked(data, source, 'live', i)) return;
     void startPlay(async (r) => {
       const row = await resolveRow(data, source, i);
-      if (!r.current()) return;
+      if (!r.current() || isBlocked(data, source, 'live', i)) return; // the lock may close while the row is read
       notePlayed(source, i, (listRef.current as number[]).filter((x) => !(s.flags[x]! & RowFlag.separator)));
       await r.play({ ref: row.ref, row, idx: i });
       if (!r.current()) return;
@@ -138,6 +156,7 @@ function Guide({ nav, source, s, t }: ScreenProps & { source: SourceId; s: Secti
   useEffect(() => {
     const first = s.flags[list[0] ?? 0]! & RowFlag.separator ? Math.max(0, stepChannel(s, list, 0, 1)) : 0;
     store.setState({ focusPos: first });
+    if (!list.length) return undefined;                   // empty, or the PIN: the rail keeps the focus
     const tm = setTimeout(() => void setFocus(`guide-${first}-0`), 0);
     return () => clearTimeout(tm);
   }, [list, s, store]);
@@ -150,11 +169,15 @@ function Guide({ nav, source, s, t }: ScreenProps & { source: SourceId; s: Secti
       <GuidePreview ctx={ctx} />
       <View style={styles.body}>
         <View style={styles.rail}>
-          {rail.filter((e) => e.kind !== 'group' || !e.run).slice(0, 60).map((e) => (
-            <RailButton key={e.id} id={e.id} label={e.label} selected={e.id === entry?.id} onPick={() => { setRailId(e.id); useLiveSession.setState({ railId: e.id }); }} />
+          {railShown.map((e) => (
+            <RailButton key={e.id} id={e.id} label={e.label} selected={e.id === entry?.id} onRest={e.kind === 'relock' ? undefined : () => pickRail(e.id)}
+              onPick={e.kind === 'relock' ? onRelock : () => {
+                pickRail(e.id);
+                if (e.kind === 'locked') setTimeout(() => void setFocus('live-pin-1'), 0);
+              }} />
           ))}
         </View>
-        <View style={styles.grid}>
+        {pinOpen ? <PinPrompt onUnlocked={onUnlocked} /> : <View style={styles.grid}>
           <View style={styles.timeline}>
             <Text testID="guide-label" style={[styles.chName, { color: C.dim }]}>{start < nowSec - XMLTV_BACK_SEC ? `${t.earlier} · ${fmtDay(start)}` : `${t.title} · ${fmtDay(start)}`}</Text>
             <View style={styles.timelineTrack}>
@@ -179,7 +202,7 @@ function Guide({ nav, source, s, t }: ScreenProps & { source: SourceId; s: Secti
               ) : null}
             </View>
           )}
-        </View>
+        </View>}
       </View>
     </View>
   );
@@ -308,12 +331,13 @@ function GuidePreview({ ctx }: { ctx: GuideCtx }) {
   );
 }
 
-function RailButton({ id, label, selected, onPick }: { id: string; label: string; selected: boolean; onPick: () => void }) {
+/** `onRest`: focus that rests on it picks it ('lock again' needs a press). */
+function RailButton({ id, label, selected, onPick, onRest }: { id: string; label: string; selected: boolean; onPick: () => void; onRest: (() => void) | undefined }) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const { ref, focused } = useFocusable({
     focusKey: `guide-rail-${id}`,
-    onFocus: () => { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(onPick, 200); },
+    onFocus: () => { if (timer.current) clearTimeout(timer.current); timer.current = onRest ? setTimeout(onRest, 200) : undefined; },
     onEnterPress: onPick,
   });
   return (

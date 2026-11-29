@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent } from '@testing-library/react';
+import { act, cleanup, fireEvent } from '@testing-library/react';
+import { lockNow, unlock } from '../../data/access';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
-import { harness, renderScreen, settle } from '../movies/testkit';
+import { harness, renderedPosters, renderScreen, settle } from '../movies/testkit';
 import { ALL, gridView } from '../movies/model';
 import { strings as movieStrings } from '../movies/strings';
 import { Screen } from './index';
 import { strings } from './strings';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); lockNow(); });
 
 describe('Series grid', () => {
   it('renders the series section and opens the series detail', async () => {
@@ -21,6 +22,25 @@ describe('Series grid', () => {
     expect(getByTestId('series-count').textContent).toContain(String(sec.count));
     fireEvent.click(container.querySelector(`[data-testid="poster-${first}"]`)!);
     expect(h.pushes[0]).toEqual({ screen: 'detail', params: { kind: 'series', idx: first } });
+  });
+
+  it('locked → unlocked (in another screen) → relocked', async () => {
+    const h = harness();
+    const sec = h.data.section(FAKE_SOURCE_ID, 'series')!, hidden = new Set(sec.members(1));
+    await h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: {}, locked: [sec.categories[1]!.rid] });
+    await h.data.user.pin.set('1234');
+    const { container, getByTestId, queryByTestId } = renderScreen(Screen, h);
+    const check = async (open: boolean) => {
+      await settle();
+      expect(getByTestId('series-count').textContent).toBe(`${sec.count - (open ? 0 : hidden.size)} series`);
+      expect([!!queryByTestId('rail-1'), !!queryByTestId('rail-locked'), !!queryByTestId('rail-relock')]).toEqual([open, !open, open]);
+      if (!open) expect(renderedPosters(container).some((i) => hidden.has(i))).toBe(false);
+    };
+    await check(false);
+    act(unlock);
+    await check(true);
+    act(lockNow);
+    await check(false);
   });
 });
 

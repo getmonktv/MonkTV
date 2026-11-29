@@ -1,59 +1,89 @@
-// The public lists of Home and their library matches. They load beside the library rows and never hold them up.
-import { useEffect, useMemo, useState } from 'react';
+// The public lists of Home and their library matches. They load beside the library rows and never hold them up, and the
+// series lists never hold up the movies (or the other way round).
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ContentCard, ContentListId, ContentService, DataClient, MetaId, TitleMatch } from '../../contracts';
-import { matchCards, useLibraryRev } from '../title/library';
+import { matchCards, stillAllowed, useLibraryRev, type Kind } from '../title/library';
 
-export const LIST_ORDER: readonly ContentListId[] = ['trending', 'now', 'popular', 'top', 'featured'];
+/** Rows of each kind, in order, and how many at most. For series, "now" is what is on the air. */
+const ROWS: Readonly<Record<Kind, { order: readonly ContentListId[]; max: number }>> = {
+  movie: { order: ['trending', 'now', 'popular', 'top', 'featured'], max: 5 },
+  series: { order: ['trending', 'popular', 'now', 'featured'], max: 3 },
+};
 /** Fewer sure matches than this: no "Popular in your library" row. */
 export const MIN_POPULAR = 4;
+/** Lists that have not answered by then no longer hold up the matches of the others of their kind. */
+export const LIST_WAIT_MS = 3000;
 
 /** `cards` is undefined while the list loads; a list that failed or is empty has none. */
-export interface PublicList { id: ContentListId; cards?: readonly ContentCard[] }
+export interface PublicList { kind: Kind; id: ContentListId; cards?: readonly ContentCard[] }
 export interface PublicLists { on: boolean; lists: readonly PublicList[] }
 
 function offered(content: ContentService | undefined): PublicLists {
   if (!content || !content.provider()) return { on: false, lists: [] };
-  const ids = content.lists();
-  return { on: true, lists: LIST_ORDER.filter((id) => ids.indexOf(id) >= 0).map((id) => ({ id })) };
+  const of = (kind: Kind): PublicList[] => {
+    const ids = content.lists(kind);
+    return ROWS[kind].order.filter((id) => ids.indexOf(id) >= 0).slice(0, ROWS[kind].max).map((id) => ({ kind, id }));
+  };
+  return { on: true, lists: of('movie').concat(of('series')) };
 }
+const same = (a: PublicList, b: PublicList): boolean => a.kind === b.kind && a.id === b.id;
 
 export function usePublicLists(content: ContentService | undefined): PublicLists {
-  const [state, setState] = useState(() => offered(content));
+  const start = useMemo(() => offered(content), [content]);
+  const [state, setState] = useState({ of: content, value: start });
   useEffect(() => {
     if (!content) return;
     let run = 0;
-    const load = (first: boolean): void => {
+    const load = (): void => {
       const me = ++run;
       const next = offered(content);
       // After a provider change the old rows stay until the new ones are there.
-      if (!first) setState((s) => ({ on: next.on, lists: next.lists.map((l) => s.lists.find((x) => x.id === l.id) ?? l) }));
-      for (const { id } of next.lists) {
+      setState((s) => ({ of: content, value: s.of !== content ? next : { on: next.on, lists: next.lists.map((l) => s.value.lists.find((x) => same(x, l)) ?? l) } }));
+      for (const l of next.lists) {
         const put = (cards: readonly ContentCard[]): void => {
-          if (me === run) setState((s) => ({ on: s.on, lists: s.lists.map((l) => (l.id === id ? { id, cards } : l)) }));
+          if (me === run) setState((s) => ({ of: s.of, value: { on: s.value.on, lists: s.value.lists.map((x) => (same(x, l) ? { ...l, cards } : x)) } }));
         };
-        content.list(id).then(put, () => put([]));
+        content.list(l.id, l.kind).then(put, () => put([]));
       }
     };
-    load(true);
-    const off = content.on(() => load(false));
+    load();
+    const off = content.on(load);
     return () => { run++; off(); };
   }, [content]);
-  return state;
+  // What another service (or none: public content is locked) has loaded is not shown.
+  return state.of === content ? state.value : start;
 }
 
-const NONE: ReadonlyMap<MetaId, TitleMatch[]> = new Map();
-/** Matches of all the cards, asked once when every list has answered and again only when a list or the library changes.
- *  Undefined until the first answer. */
-export function useListMatches(data: DataClient, { lists }: PublicLists): ReadonlyMap<MetaId, TitleMatch[]> | undefined {
+export type Matches = ReadonlyMap<MetaId, TitleMatch[]>;
+const NONE: Matches = new Map();
+/** Matches of all the cards of one kind: one call when its lists have answered (or LIST_WAIT_MS has passed), and again only
+ *  when one of them, the library or the lock (useLockKey) changes. Undefined until there is an answer that may be shown. */
+export function useListMatches(data: DataClient, { lists }: PublicLists, kind: Kind, lock: string): Matches | undefined {
   const rev = useLibraryRev(data);
-  const cards = useMemo(() => (lists.every((l) => l.cards) ? lists.reduce<ContentCard[]>((all, l) => all.concat(l.cards!), []) : undefined), [lists]);
-  const [matches, setMatches] = useState<ReadonlyMap<MetaId, TitleMatch[]> | undefined>();
+  const mine = lists.filter((l) => l.kind === kind);
+  const ids = mine.map((l) => l.id).join();
+  const settled = mine.every((l) => l.cards);
+  const [waited, setWaited] = useState<string | undefined>();
+  useEffect(() => {
+    if (settled) return;
+    const t = setTimeout(() => setWaited(ids), LIST_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [ids, settled]);
+  // The same array while its lists stay the same: a list of the other kind must not ask again.
+  const loaded = useRef<readonly PublicList['cards'][]>([]);
+  if (loaded.current.length !== mine.length || mine.some((l, i) => l.cards !== loaded.current[i])) loaded.current = mine.map((l) => l.cards);
+  const arrays = loaded.current;
+  const ready = settled || waited === ids;
+  const cards = useMemo(() => (ready ? arrays.reduce<ContentCard[]>((all, c) => all.concat(c ?? []), []) : undefined), [arrays, ready]);
+
+  const [answer, setAnswer] = useState<{ lock: string; matches: Matches } | undefined>();
   useEffect(() => {
     if (!cards) return;
-    if (!cards.length) { setMatches(NONE); return; }
+    if (!cards.length) { setAnswer({ lock, matches: NONE }); return; }
     let live = true;
-    matchCards(data, cards).then((m) => { if (live) setMatches(m); }, () => { if (live) setMatches((m) => m ?? NONE); });
+    matchCards(data, cards, lock === 'open').then((matches) => { if (live) setAnswer({ lock, matches }); },
+      () => { if (live) setAnswer((a) => (a && stillAllowed(a.lock, lock) ? a : { lock, matches: NONE })); });
     return () => { live = false; };
-  }, [data, cards, rev]);
-  return matches;
+  }, [data, cards, rev, lock]);
+  return answer && stillAllowed(answer.lock, lock) ? answer.matches : undefined;
 }

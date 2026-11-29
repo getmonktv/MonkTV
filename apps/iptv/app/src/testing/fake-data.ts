@@ -7,6 +7,7 @@
 // Uint32 num, CSR members/reps, precomputed Uint32 orders. Image URLs use the reserved .invalid TLD or the TMDB image
 // path shape; nothing is ever fetched.
 import { cleanTitle, Ext, RowFlag } from '@tuo/source-core';
+import { blockedRows, lockedCategories } from '../data/access';
 import type {
   AddSourceResult, Category, DataClient, EpgProgram, EpgWindow, EpisodeKey, Episode, GroupPrefs, ItemKey, ItemRef, MediaKind,
   MovieDetail, ProgressEntry, RowView, SearchHit, SearchOptions, SearchResult, SectionView, Season, SeriesDetail, SortKey,
@@ -434,17 +435,24 @@ export class FakeDataClient implements DataClient {
     }
     return this.delay({ ref, plot: `${words(14)}.`, cast, genres: [words(1)], backdrops: [`https://backdrops.example.invalid/series/${i}.jpg`], seasons, episodes });
   }
-  /** A simple version of the worker's rules (catalog-store match.ts): equal titles after cleaning, years at most 1 apart. */
-  matchTitles(qs: readonly TitleQuery[], o: { deep?: boolean } = {}): Promise<TitleMatch[][]> {
+  /** As the worker: rows that search and matchTitles leave out unless `unlocked`. */
+  private blocked(source: SourceId, kind: MediaKind, unlocked = false): Uint8Array | undefined {
+    const s = this.data[kind].section;
+    return unlocked ? undefined : blockedRows(s, lockedCategories(s, this.user.groups(source), false));
+  }
+  /** A simple version of the worker's rules (catalog-store match.ts): the section of the query's kind, equal titles after
+   *  cleaning, years at most 1 apart. The fake series have no TMDB id. */
+  matchTitles(qs: readonly TitleQuery[], o: { deep?: boolean; unlocked?: boolean } = {}): Promise<TitleMatch[][]> {
     this.log('matchTitles', [qs, o]);
-    const b = this.data.movie;
     const source = this.active ?? FAKE_SOURCE_ID;
     return this.delay(qs.map((q) => {
+      const kind = q.kind ?? 'movie', b = this.data[kind];
+      const blocked = this.blocked(source, kind, o.unlocked);
       const titles = q.titles.map((t) => cleanTitle(t).title);
       const out: TitleMatch[] = [];
       for (let i = 0; i < b.section.count; i++) {
-        const id = b.tmdb![i]!, sameId = !!id && id === q.tmdb;
-        if ((b.section.flags[i]! & RowFlag.adult) || (!sameId && (!o.deep || (id && q.tmdb)))) continue;
+        const id = b.tmdb?.[i] ?? 0, sameId = !!id && id === q.tmdb;
+        if (blocked?.[i] || (!sameId && (!o.deep || (id && q.tmdb)))) continue;
         const sameTitle = titles.indexOf(cleanTitle(b.section.name(i)).title) >= 0;
         const gap = q.year ? Math.abs(q.year - b.year![i]!) : undefined;
         if (gap !== undefined && gap > 1 ? sameId : sameId || sameTitle) {
@@ -466,10 +474,10 @@ export class FakeDataClient implements DataClient {
       const b = this.data[kind];
       const prev = o.prev && needle.startsWith(o.prev.q) ? o.prev.idxs[kind] : undefined;
       const pool = prev ?? Array.from(b.section.order('provider'));
+      const blocked = this.blocked(source, kind, o.unlocked);
       const found: number[] = [];
       for (const i of pool) {
-        const f = b.section.flags[i]!;
-        if (f & (RowFlag.separator | RowFlag.adult)) continue;
+        if ((b.section.flags[i]! & RowFlag.separator) || blocked?.[i]) continue;
         if (!needle || b.folded[i]!.includes(needle) || (digits >= 0 && b.section.num?.[i] === digits)) found.push(i);
       }
       idxs[kind] = found;

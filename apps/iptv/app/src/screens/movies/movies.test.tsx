@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { Ext } from '../../contracts';
+import { Ext, RowFlag, type SectionView } from '../../contracts';
+import { allowedOf, hiddenIn, lockNow } from '../../data/access';
+import { setFocus } from '../../focus';
 import { FAKE_SOURCE_ID, FakeDataClient } from '../../testing/fake-data';
 import { LIST_PROBE } from '../../listProbe';
 import { ServicesContext } from '../../services';
@@ -13,7 +15,7 @@ import { PosterCell, type CellContext } from './grid';
 import { cellSize } from './model';
 import { harness, installLayout, renderScreen, renderedPosters, settle } from './testkit';
 
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); lockNow(); vi.useRealTimers(); });
 
 const movieSection = (d: FakeDataClient) => d.section(FAKE_SOURCE_ID, 'movie')!;
 /** Version rows hidden by the store: members of a category that are not its representatives (the fake's `group`). */
@@ -169,7 +171,7 @@ describe('Movies screen', () => {
     const count = (id: number) => getByTestId(`rail-${id}`).textContent!.match(/\d+$/)![0];
     const name = (id: number) => getByTestId(`rail-${id}`).getAttribute('aria-label');
     const check = (shown: number[]) => {
-      expect([name(ALL), count(ALL)]).toEqual([strings.en.all, String(gridView(sec, ALL, 'provider').length)]);
+      expect([name(ALL), count(ALL)]).toEqual([strings.en.all, String(allowedOf(gridView(sec, ALL, 'provider'), hiddenIn(h.data, FAKE_SOURCE_ID, sec).blocked).length)]);
       for (const c of shown) expect([name(c), count(c)]).toEqual([sec.categories[c]!.name, String(sec.reps(c).length)]);
     };
     check([0, 1, 2, 3]);
@@ -178,6 +180,102 @@ describe('Movies screen', () => {
     expect(queryByTestId('rail-0')).toBeNull();
     expect(queryByTestId('rail-2')).toBeNull();
     check([1, 3]);
+  });
+
+  it('locked → unlocked → relocked: rail, counts, every sort and the open category follow the PIN', async () => {
+    const h = harness();
+    const sec = movieSection(h.data), rid = sec.categories[2]!.rid;
+    await h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: {}, locked: [rid] });
+    const { container, getByTestId, queryByTestId } = renderScreen(Screen, h, { cat: 2 });   // a link to a locked category
+    await settle();
+    const inCat = new Set(sec.members(2));
+    const total = gridView(sec, ALL, 'provider').length, open = total - sec.reps(2).length;
+    const count = () => Number(getByTestId('movie-count').textContent!.replace(/\D+/g, ''));
+    const hiddenNow = async () => {
+      expect(queryByTestId('rail-2')).toBeNull();
+      expect(getByTestId('rail-locked').textContent).toContain('1');
+      expect(getByTestId(`rail-${ALL}`).textContent).toContain(String(open));
+      for (const sort of sortsFor(sec)) {
+        await act(async () => { getByTestId(`sort-${sort}`).click(); });
+        await settle();
+        expect(count()).toBe(open);
+        expect(renderedPosters(container).length).toBeGreaterThan(0);
+        expect(renderedPosters(container).some((i) => inCat.has(i))).toBe(false);
+      }
+    };
+    await hiddenNow();
+
+    // No PIN yet: the entry says where to set one, and digits do nothing.
+    await act(async () => { getByTestId('rail-locked').click(); });
+    expect(getByTestId('live-pin-message').textContent).toContain('Settings');
+    for (const d of '1234') await act(async () => { getByTestId(`live-pin-${d}`).click(); });
+    await settle();
+    expect(getByTestId('live-pin')).toBeTruthy();
+    await act(async () => { await h.data.user.pin.set('1234'); });
+    for (const d of '1234') await act(async () => { getByTestId(`live-pin-${d}`).click(); });
+    await settle();
+    expect(queryByTestId('live-pin')).toBeNull();
+    expect(queryByTestId('rail-locked')).toBeNull();
+    expect(count()).toBe(total);
+    await act(async () => { getByTestId('rail-2').click(); });
+    await settle();
+    expect(count()).toBe(sec.reps(2).length);
+    expect(renderedPosters(container).every((i) => inCat.has(i))).toBe(true);
+
+    await act(async () => { getByTestId('rail-relock').click(); });
+    await settle();
+    expect(queryByTestId('rail-relock')).toBeNull();
+    await hiddenNow();
+  });
+
+  it('a sync that replaces the section keeps the focused poster', async () => {
+    const h = harness();
+    const sec = movieSection(h.data);
+    await h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: {}, locked: [sec.categories[2]!.rid] });
+    const { container } = renderScreen(Screen, h);
+    await settle();
+    const focused = () => container.querySelector('[data-focus="1"]')?.getAttribute('data-pos');
+    await act(async () => { await setFocus('movie-1'); });
+    expect(focused()).toBe('1');
+    const next = { ...sec };
+    vi.spyOn(h.data, 'section').mockImplementation(() => next);
+    await act(async () => { h.data.emitSync({ source: FAKE_SOURCE_ID, phase: 'idle' }); });
+    await settle();
+    expect(focused()).toBe('1');
+  });
+
+  it('a poster of a row that is blocked meanwhile does not open the detail', async () => {
+    const h = harness();
+    const { container } = renderScreen(Screen, h);
+    await settle();
+    const sec = movieSection(h.data), i = renderedPosters(container)[0]!;
+    const cat = sec.categories.findIndex((_c, c) => Array.from(sec.members(c)).includes(i));
+    const el = container.querySelector<HTMLElement>(`[data-testid="poster-${i}"]`)!;
+    act(() => {
+      void h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: {}, locked: [sec.categories[cat]!.rid] });
+      el.click();
+    });
+    expect(h.pushes).toEqual([]);
+  });
+
+  it('version groups: a blocked version is never shown, and neither is an allowed one behind a blocked representative', async () => {
+    // Category 0 (open): group {0, 1}, its representative 0 is adult; group {2, 3}: the other version 3 is adult; row 4 is
+    // also in the locked category 1. Category 2 (open) holds row 5, of the group of 4, as its own representative.
+    const members = [[0, 1, 2, 3, 4], [4], [5]], reps = [[0, 2, 4], [4], [5]];
+    const all = Uint32Array.of(0, 1, 2, 3, 4, 5), flags = new Uint8Array(6);
+    flags[0] = flags[3] = RowFlag.adult;
+    const sec: SectionView = { kind: 'movie', count: 6, rev: 1, flags, ext: new Uint8Array(6), name: (i) => `M${i}`, icon: () => undefined,
+      categories: ['a', 'b', 'c'].map((rid, order) => ({ rid, name: rid, order })), order: (_s, c) => (c === undefined ? all : Uint32Array.from(members[c]!)),
+      members: (c) => Uint32Array.from(members[c]!), reps: (c) => Uint32Array.from(reps[c]!) };
+    const d = new FakeDataClient();
+    await d.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: {}, locked: ['b'] });
+    const { blocked } = hiddenIn(d, FAKE_SOURCE_ID, sec);
+    for (const sort of sortsFor(sec)) {
+      expect(Array.from(allowedOf(gridView(sec, ALL, sort), blocked))).toEqual([2, 5]);
+      expect(Array.from(allowedOf(gridView(sec, 0, sort), blocked))).toEqual([2]);
+      // Stable arrays: the list and the focus see no change.
+      for (const cat of [ALL, 0]) expect(allowedOf(gridView(sec, cat, sort), blocked)).toBe(allowedOf(gridView(sec, cat, sort), blocked));
+    }
   });
 
   it('OK on a poster opens the detail', async () => {

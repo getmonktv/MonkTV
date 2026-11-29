@@ -8,7 +8,8 @@ import { useStore } from 'zustand';
 import { useFocusable } from '../../focus';
 import type { DeviceClass, SectionView, SortKey } from '../../contracts';
 import { LIST_PROBE } from '../../listProbe';
-import { ALL, gridRows, gridView, initials, posterUrl, type CellSize } from './model';
+import { allowedCount, type Hidden } from '../../data/access';
+import { ALL, gridRows, gridView, initials, LOCKED, posterUrl, RELOCK, type CellSize } from './model';
 import type { GridStore } from './store';
 import type { GridStrings } from './strings';
 
@@ -135,18 +136,26 @@ export function PosterGrid({ view, cols, ctx, tv, viewKey, testID }: PosterGridP
 }
 const rowKey = (_row: number, index: number) => String(index);
 
-export interface RailEntry { id: number; name: string; count: number }
+export interface RailEntry { id: number; name: string; count?: number }
 
-/** The rail entries with their number of representatives: ALL first, then the provider categories that are neither hidden
- *  nor locked. */
-export function railEntries(section: SectionView, allLabel: string, hidden: readonly string[], locked: readonly string[]): RailEntry[] {
-  const out: RailEntry[] = [{ id: ALL, name: allLabel, count: gridView(section, ALL, 'provider').length }];
+/** The rail entries with the number of titles each one shows: ALL first, then the provider categories that are neither
+ *  hidden nor behind the parental PIN (`rule`, data/access.ts). While something is, one entry asks for the PIN. */
+export function railEntries(section: SectionView, t: GridStrings, hidden: readonly string[], rule: Hidden, relock: boolean): RailEntry[] {
+  const { locked, blocked } = rule;
+  const all = gridView(section, ALL, 'provider'), count = allowedCount(all, blocked);
+  const out: RailEntry[] = [{ id: ALL, name: t.all, count }];
+  let lockedShown = 0;
   section.categories.forEach((c, i) => {
-    if (hidden.indexOf(c.rid) >= 0 || locked.indexOf(c.rid) >= 0) return;
-    out.push({ id: i, name: c.name, count: section.reps(i).length });
+    if (hidden.indexOf(c.rid) >= 0) return;
+    if (locked.has(i)) lockedShown++;
+    else out.push({ id: i, name: c.name, count: allowedCount(section.reps(i), blocked) });
   });
+  if (lockedShown || count < all.length) out.push({ id: LOCKED, name: t.locked, ...(lockedShown ? { count: lockedShown } : {}) });
+  if (relock) out.push({ id: RELOCK, name: t.lockAgain });
   return out;
 }
+/** "rail-3", "rail--1" (ALL), "rail-locked", "rail-relock". */
+const railTestID = (id: number): string => `rail-${id === LOCKED ? 'locked' : id === RELOCK ? 'relock' : id}`;
 
 const RailItem = memo(function RailItem({ entry, active, prefix, onFocusEntry, onPick }:
   { entry: RailEntry; active: boolean; prefix: string; onFocusEntry(id: number): void; onPick(id: number): void }) {
@@ -156,29 +165,31 @@ const RailItem = memo(function RailItem({ entry, active, prefix, onFocusEntry, o
   const pick = useCallback(() => onPick(entry.id), [entry.id, onPick]);
   const { ref } = useFocusable({ focusKey: `${prefix}-rail-${entry.id}`, onFocus: focus, onBlur: blur, onEnterPress: pick });
   return (
-    <Pressable ref={ref} testID={`rail-${entry.id}`} accessibilityRole="tab" accessibilityLabel={entry.name} onFocus={focus} onBlur={blur} onPress={pick}
+    <Pressable ref={ref} testID={railTestID(entry.id)} accessibilityRole="tab" accessibilityLabel={entry.name} onFocus={focus} onBlur={blur} onPress={pick}
       dataSet={{ active: active ? 1 : 0 }} style={[st.railItem, focused || active ? st.railFocused : null]}>
       <Text style={st.railText} numberOfLines={1}>{entry.name}</Text>
-      <Text style={st.railCount}>{entry.count}</Text>
+      {entry.count === undefined ? null : <Text style={st.railCount}>{entry.count}</Text>}
     </Pressable>
   );
 });
 
 const RAIL_ITEM_H = 58;
 
-/** Category rail. Focus applies after `restMs` of focus rest; OK applies at once. */
-export function CategoryRail({ entries, active, prefix, restMs, onApply, width = 240 }:
-  { entries: readonly RailEntry[]; active: number; prefix: string; restMs: number; onApply(id: number): void; width?: number }): ReactElement {
+/** Category rail. Focus applies after `restMs` of focus rest; OK and a click (`onPress`) act at once. */
+export function CategoryRail({ entries, active, prefix, restMs, onApply, onPress, width = 240 }:
+  { entries: readonly RailEntry[]; active: number; prefix: string; restMs: number; onApply(id: number): void; onPress(id: number): void; width?: number }): ReactElement {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => { if (timer.current !== undefined) clearTimeout(timer.current); }, []);
   const onFocusEntry = useCallback((id: number) => {
     if (timer.current !== undefined) clearTimeout(timer.current);
+    timer.current = undefined;
+    if (id === RELOCK) return;                            // needs a press
     timer.current = setTimeout(() => { timer.current = undefined; onApply(id); }, restMs);
   }, [onApply, restMs]);
   const onPick = useCallback((id: number) => {
     if (timer.current !== undefined) { clearTimeout(timer.current); timer.current = undefined; }
-    onApply(id);
-  }, [onApply]);
+    onPress(id);
+  }, [onPress]);
   const renderItem = useCallback(({ item }: { item: RailEntry }) =>
     <RailItem entry={item} active={item.id === active} prefix={prefix} onFocusEntry={onFocusEntry} onPick={onPick} />, [active, prefix, onFocusEntry, onPick]);
   return (

@@ -17,6 +17,8 @@ export interface MetaRecord { id: MetaId; lang: string; title?: string; overview
   backdrop?: ImageRef; logo?: ImageRef; ratings?: { imdb?: number; tmdb?: number }; trailerYt?: string; imdb?: string; tmdb?: number;
   /** Additive (w2-meta): episode titles/stills of a series (Cinemeta `videos`). */
   episodes?: MetaEpisode[];
+  /** Additive: how many seasons a series has. */
+  seasons?: number;
   /** Additive: every known title (localized, original, other languages), used to match library items exactly. */
   titles?: string[] }
 

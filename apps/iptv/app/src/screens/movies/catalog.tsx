@@ -1,9 +1,12 @@
 // Category rail + sort bar + poster grid over reps(cat), shared by the Movies and Series screens (DESIGN §5.3).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
+import { allowedOf, isBlocked, lockNow, useAccess, useHidden } from '../../data/access';
+import { setFocus } from '../../focus';
 import { useServices } from '../../services';
+import { PinPrompt } from '../access/PinPrompt';
 import type { MediaKind, ScreenProps, SortKey } from '../../contracts';
-import { ALL, cellSize, columnsFor, gridView, hotRow, isTv, sortsFor, validSort } from './model';
+import { ALL, cellSize, columnsFor, gridView, hotRow, isTv, LOCKED, RELOCK, sortsFor, validSort } from './model';
 import { createGridStore } from './store';
 import { useSyncStatus, useUserTick, useVerdictRev } from './hooks';
 import { CategoryRail, PosterGrid, SortBar, colors, railEntries, type CellContext } from './grid';
@@ -30,17 +33,23 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
   const store = useMemo(() => createGridStore(), []);
   useEffect(() => () => store.dispose(), [store]);
 
+  // Parental locks (data/access.ts). The selected category may be gone: locked meanwhile, or 'Locked' after the PIN.
+  const rule = useHidden(data, source, section);
+  const { locked, blocked } = rule;
+  const unlocked = useAccess((a) => a.unlocked);
+  const relock = unlocked && data.user.pin.isSet();
   const initialCat = typeof params?.cat === 'number' ? params.cat : ALL;
-  const [cat, setCat] = useState<number>(initialCat);
+  const [chosen, setCat] = useState<number>(initialCat);
+  const cat = locked.has(chosen) || (chosen === LOCKED && !blocked) ? ALL : chosen;
   const [sort, setSort] = useState<SortKey>('provider');
   const effSort = section ? validSort(section, sort) : 'provider';
 
   const entries = useMemo(() => {
     if (!section || !source) return [];
     const g = data.user.groups(source);
-    return railEntries(section, strings.all, g.hidden, g.locked);
-  }, [section, source, strings.all, data.user, userTick]);
-  const view = useMemo(() => (section ? gridView(section, cat, effSort) : new Uint32Array(0)), [section, cat, effSort]);
+    return railEntries(section, strings, g.hidden, rule, relock);
+  }, [section, source, strings, data.user, userTick, rule, relock]);
+  const view = useMemo(() => (section && cat !== LOCKED ? allowedOf(gridView(section, cat, effSort), blocked) : new Uint32Array(0)), [section, cat, effSort, blocked]);
 
   const { width } = useWindowDimensions();
   const cell = cellSize(target.deviceClass);
@@ -52,8 +61,8 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
   const ctx = useMemo<CellContext | undefined>(() => section && source ? {
     section, store, cell, deviceClass: target.deviceClass, strings, prefix: kind,
     canPlay: (i) => playback.canPlay(hotRow(source, kind, section, i)),
-    open: (i) => nav.push('detail', { kind, idx: i }),
-  } : undefined, [section, source, store, cell.width, target.deviceClass, strings, kind, playback, nav, verdictRev]);
+    open: (i) => { if (!isBlocked(data, source, kind, i)) nav.push('detail', { kind, idx: i }); },
+  } : undefined, [data, section, source, store, cell.width, target.deviceClass, strings, kind, playback, nav, verdictRev]);
 
   // nav:category-painted from the passive effect of the commit that swapped the category: React runs it after the browser
   // painted that commit (§6: measured after the 200 ms rest).
@@ -66,6 +75,24 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
     store.setState({ focused: -1 });
     setCat(id);
   }, [store]);
+  // `cat` fell back to All (above): the choice follows it, so the category does not come back by itself.
+  useEffect(() => { if (cat !== chosen) { catRef.current = cat; setCat(cat); } }, [cat, chosen]);
+  // The lock opened or closed: the focused position would mean another title. (`blocked` also changes with every sync.)
+  const shownUnlocked = useRef(unlocked);
+  useEffect(() => {
+    if (shownUnlocked.current === unlocked) return;
+    shownUnlocked.current = unlocked;
+    store.setState({ focused: -1 });
+  }, [unlocked, store]);
+  const toAll = useCallback(() => {
+    applyCat(ALL);
+    setTimeout(() => void setFocus(`${kind}-rail-${ALL}`), 0);
+  }, [applyCat, kind]);
+  const pressRail = useCallback((id: number) => {
+    if (id === RELOCK) { lockNow(); toAll(); return; }
+    applyCat(id);
+    if (id === LOCKED) setTimeout(() => void setFocus('live-pin-1'), 0);
+  }, [applyCat, toAll]);
   useEffect(() => {
     if (!pendingPaint.current) return;
     pendingPaint.current = false;
@@ -77,15 +104,15 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
   }
   return (
     <View testID={`screen-${kind === 'movie' ? 'movies' : 'series'}`} style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.bg }}>
-      <CategoryRail entries={entries} active={cat} prefix={kind} restMs={RAIL_REST_MS} onApply={applyCat} width={RAIL_WIDTH} />
-      <View style={{ flex: 1, paddingHorizontal: 16 }}>
+      <CategoryRail entries={entries} active={cat} prefix={kind} restMs={RAIL_REST_MS} onApply={applyCat} onPress={pressRail} width={RAIL_WIDTH} />
+      {cat === LOCKED ? <PinPrompt onUnlocked={toAll} /> : <View style={{ flex: 1, paddingHorizontal: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text style={{ color: colors.text, fontSize: 22, fontWeight: '600', marginRight: 16 }} accessibilityRole="header">{title}</Text>
           <Text style={{ color: colors.dim }} testID={`${kind}-count`}>{`${view.length} ${strings.items}`}</Text>
         </View>
         <SortBar sorts={sortsFor(section)} active={effSort} prefix={kind} strings={strings} onPick={setSort} />
         <PosterGrid view={view} cols={cols} ctx={ctx} tv={tv} viewKey={`${cat}:${effSort}`} testID={`${kind}-grid`} />
-      </View>
+      </View>}
     </View>
   );
 }

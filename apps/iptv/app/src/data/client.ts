@@ -78,14 +78,24 @@ export interface AppDataClient extends DataClient {
 const KINDS: readonly MediaKind[] = ['live', 'movie', 'series'];
 const PREF_SOURCES = 'tuo.sources';
 const PREF_ACTIVE = 'tuo.active';
+const PREF_GROUPS = 'tuo.groups';
 
 /** Mirror of the worker's user record: synchronous reads, writes forwarded (optimistic, then replaced by the answer). */
 class RemoteUserState implements UserState {
   rec: UserRecord = migrateUser({});
   private fav = new Set<string>();
   private subs = new Set<() => void>();
-  constructor(private readonly rpc: Promise<RpcClient>) {}
-  apply(r: UserRecord): void { this.rec = r; this.fav = new Set(r.favorites); this.subs.forEach((cb) => { try { cb(); } catch (_e) { /* listener */ } }); }
+  // The hot columns are read before the host sends the user record: the last groups are known from the start, so a
+  // locked category is not shown meanwhile.
+  constructor(private readonly rpc: Promise<RpcClient>, private readonly prefs: PrefStore) {
+    const groups = readJson<UserRecord['groups']>(prefs, PREF_GROUPS);
+    if (groups) this.rec = migrateUser({ groups });
+  }
+  private saveGroups(): void {
+    const v = JSON.stringify(this.rec.groups);
+    if (v !== this.prefs.get(PREF_GROUPS)) this.prefs.set(PREF_GROUPS, v);
+  }
+  apply(r: UserRecord): void { this.rec = r; this.saveGroups(); this.fav = new Set(r.favorites); this.subs.forEach((cb) => { try { cb(); } catch (_e) { /* listener */ } }); }
   private send(op: UserOp): Promise<void> {
     this.subs.forEach((cb) => { try { cb(); } catch (_e) { /* listener */ } });
     return this.rpc.then((c) => c.call('user', op)).then((r) => this.apply(r));
@@ -152,7 +162,7 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
   const subs = new Set<(s: SyncStatus) => void>();
   let addonLoaded = false;
   let warnings: string[] = [];
-  const user = new RemoteUserState(rpcP);
+  const user = new RemoteUserState(rpcP, o.prefs);
 
   const key = (s: SourceId, k: MediaKind): string => `${s}|${k}`;
   const notify = (s: SyncStatus): void => { subs.forEach((cb) => { try { cb(s); } catch (_e) { /* listener */ } }); };

@@ -4,22 +4,27 @@
 // The provider detail is optional: title, versions, resume and Play render from the row as soon as it resolves; plot and
 // cast appear only when data.detail() answers (it never does for plain M3U sources, degraded Xtream sources or a failed
 // get_vod_info). Series without a provider detail take their episodes from the M3U (data.episodes, m3u-only mode).
+//
+// The item is of the `source` param (default: the active source, which never changes here). One that the parental rule
+// hides shows the PIN instead of its data, and the provider is not asked about it.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { imageUrl } from '@tuo/meta-core';
 import { useServices } from '../../services';
+import { useHidden } from '../../data/access';
 import type {
-  DataClient, Episode, ItemRef, MediaKind, MetaView, MovieDetail, RowView, ScreenProps, Season, SeriesDetail,
+  DataClient, Episode, ItemRef, MetaView, MovieDetail, RowView, ScreenProps, Season, SeriesDetail, SourceId,
 } from '../../contracts';
 import { CinemaPage, pageStyles } from '../../ui/page';
 import { PillButton, focusIfLost } from '../../ui/press';
 import { color, themed, useUi, type Ui } from '../../ui/theme';
-import { useUserTick, useVerdictRev } from '../movies/hooks';
+import { PinPrompt } from '../access/PinPrompt';
+import { useSyncStatus, useUserTick, useVerdictRev } from '../movies/hooks';
 import { episodeKeyOf, itemKeyOf, shouldResume } from '../../data/item-key';
 import { fmt } from '../text';
 import { ResumeButtons } from '../title/actions';
-import { displayName, playItem } from '../title/library';
+import { displayName, playItem, rowGuard, rowLabel, useLockKey, type Kind, type RowGuard } from '../title/library';
 import { playTarget, sortEpisodes } from './progress';
 import { versionLabel, versionsOf } from './versions';
 import { strings, type DetailStrings } from './strings';
@@ -42,6 +47,7 @@ export async function m3uEpisodes(data: DataClient, ref: ItemRef): Promise<{ epi
   return { episodes, locs };
 }
 interface Version { idx: number; row: RowView; label: string }
+type Start = (r: RowView, idx: number, e: Episode | undefined, fromStart: boolean) => Promise<void>;
 interface ShownVersion extends Version { verdict: Verdict }
 
 const PAGE = 'detail-page';
@@ -56,16 +62,53 @@ const styles = themed((u) => StyleSheet.create({
   castPhoto: { width: u.stacked ? 84 : u.px(150), height: u.stacked ? 126 : u.px(225), borderRadius: u.radius.chip, backgroundColor: color.s2, marginBottom: 6 },
 }));
 
+const noop = (): void => undefined;
+
 export function Screen({ params, nav }: ScreenProps): ReactElement {
+  const { data, target, locale } = useServices();
+  const st = pageStyles(useUi(target.deviceClass));
+  const s = strings[locale];
+  const kind: Kind = params?.kind === 'series' ? 'series' : 'movie';
+  const idx = Number(params?.idx ?? -1);
+  const source = typeof params?.source === 'string' ? params.source as SourceId : data.activeSource();
+  useSyncStatus(data);                                    // the lists may arrive
+  const section = source ? data.section(source, kind) : undefined;
+  const lock = useLockKey(data);
+  const guard = useMemo(() => (source ? rowGuard(data, source, kind, idx) : undefined), [data, source, kind, idx]);
+  // Lists that are not on this thread: the worker says whether the row is hidden, before anything of it is shown.
+  const [checked, setChecked] = useState<{ guard: RowGuard; lock: string; missing?: boolean } | undefined>();
+  const missing = !source || (section ? !(idx >= 0 && idx < section.count) : false);
+  const open = !missing && !!guard && guard.ok();
+  const ask = !!guard && !open && !missing && !section;
+  useEffect(() => {
+    if (!ask || !guard || !source) return;
+    let live = true;
+    data.row(source, kind, idx).then((r) => guard.check(r)).then(() => { if (live) setChecked({ guard, lock }); },
+      () => { if (live) setChecked({ guard, lock, missing: true }); });
+    return () => { live = false; };
+  }, [ask, guard, data, source, kind, idx, lock]);
+  const answer = checked && checked.guard === guard && checked.lock === lock ? checked : undefined;
+  const locked = !open && !missing && (!ask || (!!answer && !answer.missing));
+  useEffect(() => { if (locked) focusIfLost('detail-pin'); }, [locked]);
+
+  // Its own component: locking drops everything it knows and the answers it waits for, and stops a play that is starting.
+  if (open && source && guard) return <DetailPage key={`${source}|${kind}|${idx}`} guard={guard} source={source} kind={kind} idx={idx} nav={nav} />;
+  return (
+    <View testID="screen-detail" style={[st.root, st.body]}>
+      <Text style={st.message} testID={locked ? 'detail-locked' : undefined}>{locked ? s.locked : missing || answer?.missing ? s.error : s.loading}</Text>
+      {locked ? <PinPrompt testID="detail-pin" onUnlocked={noop} /> : null}
+    </View>
+  );
+}
+
+function DetailPage({ guard, source, kind, idx, nav }: { guard: RowGuard; source: SourceId; kind: Kind; idx: number; nav: ScreenProps['nav'] }): ReactElement {
   const services = useServices();
   const { data, playback, target, locale } = services;
   const s = strings[locale];
   const u = useUi(target.deviceClass);
   const st = pageStyles(u), own = styles(u);
-  const kind: Extract<MediaKind, 'movie' | 'series'> = params?.kind === 'series' ? 'series' : 'movie';
-  const idx = Number(params?.idx ?? -1);
-  const source = data.activeSource();
-  const section = source ? data.section(source, kind) : undefined;
+  const section = data.section(source, kind);
+  const { blocked } = useHidden(data, source, section);
   useUserTick(data.user);
 
   const [row, setRow] = useState<RowView | undefined>();
@@ -73,30 +116,31 @@ export function Screen({ params, nav }: ScreenProps): ReactElement {
   const [failed, setFailed] = useState(false);
   const [meta, setMeta] = useState<MetaView | undefined>();
   const [versions, setVersions] = useState<Version[]>([]);
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState(idx);
   const [season, setSeason] = useState<number | undefined>();
   const [locs, setLocs] = useState<Map<string, Loc> | undefined>();
   // Verdicts that land after open update the versions picker.
   const verdictRev = useVerdictRev(playback);
-  const shownVersions = useMemo(() => versions.map((v) => ({ ...v, verdict: playback.canPlay(v.row) })), [versions, playback, verdictRev]);
+  const shownVersions = useMemo(() => versions.filter((v) => !blocked?.[v.idx]).map((v) => ({ ...v, verdict: playback.canPlay(v.row) })),
+    [versions, blocked, playback, verdictRev]);
 
   useEffect(() => {
-    if (!source || !section || !(idx >= 0 && idx < section.count)) { setFailed(true); return; }
     let live = true;
+    const going = (): boolean => live && guard.ok();     // an answer may come before this page is gone
     (async () => {
       const r = await data.row(source, kind, idx);
-      if (!live) return;
+      if (!going()) return;
       setRow(r);
       if (kind === 'movie') {
-        const group = versionsOf(section, idx);
+        // Without the source's lists on this thread its other versions are not known.
+        const group = section ? versionsOf(section, idx) : [idx];
         const rows = group.length > 1 ? await Promise.all(group.map((j) => (j === idx ? r : data.row(source, 'movie', j)))) : [r];
-        if (!live) return;
-        setVersions(rows.map((vr, k) => ({ idx: group[k]!, row: vr, label: versionLabel(section, group[k]!) })));
-        setSelected(Math.max(0, group.indexOf(idx)));
+        if (!going()) return;
+        setVersions(rows.map((vr, k) => ({ idx: group[k]!, row: vr, label: section ? versionLabel(section, group[k]!) : rowLabel(vr) })));
       }
       // Optional: a missing or failing provider detail never hides Play.
       const d = await data.detail(r.ref).catch(() => undefined);
-      if (!live) return;
+      if (!going()) return;
       if (d) setDetail(d);
       // Stretch: enrichment after open (logo, ratings, cast photos, localized plot). Failures are non-fatal.
       services.meta?.view(r.ref, r, d).then((m) => { if (live && m) setMeta(m); }, () => {});
@@ -108,19 +152,19 @@ export function Screen({ params, nav }: ScreenProps): ReactElement {
       }
     })().catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [data, source, section, kind, idx, services.meta]);
+  }, [data, guard, source, section, kind, idx, services.meta]);
 
   const startPlay = useStartPlay(playback);
-  const start = useCallback((r: RowView, episode: Episode | undefined, fromStart: boolean) => startPlay((press) => {
+  const start = useCallback<Start>((r, i, episode, fromStart) => startPlay((press) => {
     const loc = episode && locs ? locs.get(String(episode.rid)) : undefined;
-    return playItem(press, data, nav, { row: r, fromStart, ...(episode ? { episode } : {}), ...(loc ? { loc } : {}) });
-  }), [data, nav, locs, startPlay]);
+    return playItem(press, { data, playback }, nav, { row: r, idx: i, fromStart, ...(episode ? { episode } : {}), ...(loc ? { loc } : {}) });
+  }), [data, playback, nav, locs, startPlay]);
 
   // Play is there as soon as the row is; a series has its buttons once its episodes are known.
   const ready = !!row && (kind === 'movie' || !!(detail && 'episodes' in detail));
   useEffect(() => { if (ready) focusIfLost(PAGE, PAGE); }, [ready]);
 
-  if (failed || !row || !section) {
+  if (failed || !row) {
     return <View testID="screen-detail" style={[st.root, st.body]}><Text style={st.message}>{failed ? s.error : s.loading}</Text></View>;
   }
 
@@ -129,7 +173,7 @@ export function Screen({ params, nav }: ScreenProps): ReactElement {
   const backdrop = meta?.backdrop ? imageUrl(meta.backdrop, 'backdrop', dc) : detail?.backdrops?.[0] ? imageUrl(detail.backdrops[0], 'backdrop', dc) : undefined;
   const castNames = meta?.cast?.length ? meta.cast : (detail?.cast ?? []).map((name) => ({ name, photo: undefined }));
   const usesTmdb = !!meta && Object.keys(meta.sources).some((k) => meta.sources[k as keyof MetaView['sources']] === 'tmdb');
-  const named = displayName(section.name(idx));
+  const named = displayName(section ? section.name(idx) : row.name);
   const year = meta?.year ?? named.year;
   const info: string[] = year ? [String(year)] : [];
   if (detail && 'runtimeSec' in detail && detail.runtimeSec) info.push(fmt(s.minutes, { n: Math.round(detail.runtimeSec / 60) }));
@@ -137,16 +181,16 @@ export function Screen({ params, nav }: ScreenProps): ReactElement {
   if (genres?.length) info.push(genres.join(', '));
   if (meta?.ratings?.imdb) info.push(fmt(s.imdb, { r: meta.ratings.imdb.toFixed(1) }));
   const director = meta?.director?.join(', ') ?? (detail && 'director' in detail ? detail.director : undefined);
-  const poster = meta?.poster ?? section.icon(idx);
+  const poster = meta?.poster ?? (section ? section.icon(idx) : row.logo);
 
   return (
     <CinemaPage testID="screen-detail" focusKey={PAGE} id="detail" title={meta?.title ?? named.title} info={info} overview={plot} backdrop={backdrop}
       logo={meta?.logo ? imageUrl(meta.logo, 'logo', dc) : undefined} poster={poster ? imageUrl(poster, 'poster-focused', dc) : undefined}
       credits={director ? [`${s.director}: ${director}`] : undefined}>
       {kind === 'movie'
-        ? <MovieActions s={s} versions={shownVersions} selected={selected} onSelect={setSelected} fallback={row} start={start} />
+        ? <MovieActions s={s} versions={shownVersions} selected={selected} onSelect={setSelected} fallback={{ idx, row }} start={start} />
         : detail && 'episodes' in detail
-          ? <SeriesPart s={s} row={row} detail={detail} season={season} onSeason={setSeason} start={start} />
+          ? <SeriesPart s={s} row={row} idx={idx} detail={detail} season={season} onSeason={setSeason} start={start} />
           : null}
       {castNames.length ? <>
         <Text style={st.h2} accessibilityRole="header">{s.cast}</Text>
@@ -174,21 +218,21 @@ function VerdictLine({ s, v, focused, testID }: { s: DetailStrings; v: Verdict; 
 }
 
 function MovieActions({ s, versions, selected, onSelect, fallback, start }: {
-  s: DetailStrings; versions: readonly ShownVersion[]; selected: number; onSelect(k: number): void; fallback: RowView;
-  start(r: RowView, e: Episode | undefined, fromStart: boolean): Promise<void>;
+  s: DetailStrings; versions: readonly ShownVersion[]; selected: number; onSelect(idx: number): void; fallback: Pick<Version, 'idx' | 'row'>; start: Start;
 }): ReactElement {
   const { data: { user }, target } = useServices();
   const st = pageStyles(useUi(target.deviceClass));
-  const current = versions[selected]?.row ?? fallback;
-  const key = itemKeyOf(current.ref);
+  // The selected version may have been hidden meanwhile.
+  const current = versions.find((v) => v.idx === selected) ?? fallback;
+  const key = itemKeyOf(current.row.ref);
   return (
     <View>
-      <ResumeButtons progress={user.progress(key)} watched={user.isWatched(key)} onPlay={(fs) => void start(current, undefined, fs)} testPrefix="movie" />
+      <ResumeButtons progress={user.progress(key)} watched={user.isWatched(key)} onPlay={(fs) => void start(current.row, current.idx, undefined, fs)} testPrefix="movie" />
       {versions.length > 1 ? <>
         <Text style={st.h2} accessibilityRole="header">{s.versions}</Text>
         <View style={st.row} testID="versions">
-          {versions.map((v, k) => (
-            <PillButton key={v.idx} label={v.label} active={k === selected} onPress={() => onSelect(k)} testID={`version-${v.idx}`}>
+          {versions.map((v) => (
+            <PillButton key={v.idx} label={v.label} active={v.idx === current.idx} onPress={() => onSelect(v.idx)} testID={`version-${v.idx}`}>
               {(focused) => <VerdictLine s={s} v={v.verdict} focused={focused} testID={`version-verdict-${v.idx}`} />}
             </PillButton>
           ))}
@@ -208,9 +252,8 @@ function seasonsOf(d: SeriesDetail): Season[] {
   return Array.from(counts, ([n, count]) => ({ n, count })).sort((a, b) => a.n - b.n);
 }
 
-function SeriesPart({ s, row, detail, season, onSeason, start }: {
-  s: DetailStrings; row: RowView; detail: SeriesDetail; season: number | undefined; onSeason(n: number): void;
-  start(r: RowView, e: Episode | undefined, fromStart: boolean): Promise<void>;
+function SeriesPart({ s, row, idx, detail, season, onSeason, start }: {
+  s: DetailStrings; row: RowView; idx: number; detail: SeriesDetail; season: number | undefined; onSeason(n: number): void; start: Start;
 }): ReactElement {
   const { data, target } = useServices();
   const u = useUi(target.deviceClass);
@@ -230,8 +273,8 @@ function SeriesPart({ s, row, detail, season, onSeason, start }: {
   const openEpisode = useCallback((e: Episode) => {
     const key = episodeKeyOf(row.ref, e.rid);
     if (shouldResume(user.progress(key), user.isWatched(key))) setPrompt(e);
-    else void start(row, e, false);
-  }, [row, user, start]);
+    else void start(row, idx, e, false);
+  }, [row, idx, user, start]);
   const markSeason = useCallback(() => {
     void user.setWatched(eps.map((e) => episodeKeyOf(row.ref, e.rid)), true);
   }, [eps, row.ref, user]);
@@ -255,7 +298,7 @@ function SeriesPart({ s, row, detail, season, onSeason, start }: {
     <View>
       {next ? <View style={st.row}><PillButton primary label={fmt(s.nextEpisode, { s: next.season, e: next.ep })} onPress={() => openEpisode(next)} testID="next-episode" /></View> : null}
       {prompt ? <ResumeButtons progress={user.progress(episodeKeyOf(row.ref, prompt.rid))} watched={false}
-        onPlay={(fs) => { setPrompt(undefined); void start(row, prompt, fs); }} testPrefix="episode" /> : null}
+        onPlay={(fs) => { setPrompt(undefined); void start(row, idx, prompt, fs); }} testPrefix="episode" /> : null}
       <Text style={st.h2} accessibilityRole="header">{s.seasons}</Text>
       <View style={st.row}>
         {seasons.map((x) => <PillButton key={x.n} label={x.name ?? fmt(s.season, { n: x.n })} active={x.n === cur} onPress={() => onSeason(x.n)} testID={`season-${x.n}`} />)}

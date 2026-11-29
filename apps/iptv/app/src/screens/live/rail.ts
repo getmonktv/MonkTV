@@ -9,6 +9,7 @@ import type { LiveStrings } from './strings';
 export type RailEntry =
   | { id: 'fav' | 'hist' | 'catchup' | 'all'; kind: 'favorites' | 'history' | 'catchup' | 'all'; label: string; count: number }
   | { id: 'locked'; kind: 'locked'; label: string; count: number }
+  | { id: 'relock'; kind: 'relock'; label: string; count: number }
   | { id: string; kind: 'group'; label: string; count: number; cat: number; run?: string }
   | { id: string; kind: 'run'; label: string; count: number; cats: readonly number[] };
 
@@ -68,36 +69,12 @@ export interface RailInput {
   favorites: readonly ItemKey[]; history: readonly ItemKey[]; prefs?: GroupPrefs;
   /** Category indexes hidden behind the parental PIN (lockedCategories()); one 'locked' entry asks for the PIN. */
   locked?: ReadonlySet<number>;
-  /** blockedRows() for `locked`: All / Catch-up counts leave those rows out. */
+  /** blockedRows() for `locked`: every count leaves those rows out. */
   blocked?: Uint8Array;
-}
-
-/**
- * Categories behind the parental PIN: the ones locked in Settings plus the adult ones (Category.adult), unless this session
- * entered the PIN. Search and the Movies/Series rails apply the same rule.
- */
-export function lockedCategories(s: SectionView, prefs: GroupPrefs | undefined, unlocked: boolean): Set<number> {
-  const out = new Set<number>();
-  if (unlocked) return out;
-  const locked = new Set(prefs?.locked ?? []);
-  s.categories.forEach((c, i) => { if (c.adult || locked.has(c.rid)) out.add(i); });
-  return out;
-}
-
-const blockedCache = new WeakMap<SectionView, { key: string; rows: Uint8Array }>();
-/** Rows in any locked category (and rows flagged adult): never listed, counted or zapped to while locked. */
-export function blockedRows(s: SectionView, locked: ReadonlySet<number>): Uint8Array | undefined {
-  let any = locked.size > 0;
-  if (!any) for (let i = 0; i < s.count; i++) if (s.flags[i]! & RowFlag.adult) { any = true; break; }
-  if (!any) return undefined;
-  const key = Array.from(locked).sort((a, b) => a - b).join(',');
-  const hit = blockedCache.get(s);
-  if (hit && hit.key === key) return hit.rows;
-  const rows = new Uint8Array(s.count);
-  locked.forEach((c) => { const m = s.members(c); for (let k = 0; k < m.length; k++) rows[m[k]!] = 1; });
-  for (let i = 0; i < s.count; i++) if (s.flags[i]! & RowFlag.adult) rows[i] = 1;
-  blockedCache.set(s, { key, rows });
-  return rows;
+  /** Index of a favourite or history key, when known. While rows are blocked, a key counts only once its row is known. */
+  indexOf?: (k: ItemKey) => number | undefined;
+  /** Unlocked with a PIN set: one entry locks everything again. */
+  relock?: boolean;
 }
 
 /** Full rail, runs included (their member groups carry `run`). */
@@ -107,9 +84,15 @@ export function buildRail(o: RailInput): RailEntry[] {
   const hidden = new Set(o.prefs?.hidden ?? []);
   const renamed = o.prefs?.renamed ?? {};
   const locked = o.locked ?? new Set<number>();
+  const { blocked, indexOf } = o;
+  const keysCount = (keys: readonly ItemKey[]): number => {
+    const mine = ofSource(keys, o.source);
+    if (!blocked || !indexOf) return mine.length;
+    return mine.filter((k) => { const i = indexOf(k); return i !== undefined && i < s.count && !blocked[i]; }).length;
+  };
   const out: RailEntry[] = [
-    { id: 'fav', kind: 'favorites', label: t.favorites, count: ofSource(o.favorites, o.source).length },
-    { id: 'hist', kind: 'history', label: t.history, count: ofSource(o.history, o.source).length },
+    { id: 'fav', kind: 'favorites', label: t.favorites, count: keysCount(o.favorites) },
+    { id: 'hist', kind: 'history', label: t.history, count: keysCount(o.history) },
   ];
   let hiddenRows = 0, hiddenArchive = 0;
   if (o.blocked) {
@@ -137,13 +120,18 @@ export function buildRail(o: RailInput): RailEntry[] {
     }
     for (let j = k; j < end; j++) {
       const { c, i } = cats[j]!;
-      out.push({ id: `cat:${i}`, kind: 'group', label: renamed[c.rid] ?? c.name, count: stats.counts[i]!, cat: i, ...(run ? { run } : {}) });
+      let count = stats.counts[i]!;
+      // An open category may hold blocked rows too: flagged adult, or also in a locked category.
+      if (blocked && hiddenRows) { const m = s.members(i); for (let q = 0; q < m.length; q++) if (blocked[m[q]!] && !(s.flags[m[q]!]! & RowFlag.separator)) count--; }
+      out.push({ id: `cat:${i}`, kind: 'group', label: renamed[c.rid] ?? c.name, count, cat: i, ...(run ? { run } : {}) });
     }
     k = end;
   }
   let lockedShown = 0;
   locked.forEach((i) => { const c = s.categories[i]; if (c && !hidden.has(c.rid)) lockedShown++; });
-  if (lockedShown) out.push({ id: 'locked', kind: 'locked', label: t.locked, count: lockedShown });
+  // Also for adult rows in open categories only: the PIN entry is the way to them.
+  if (lockedShown || hiddenRows) out.push({ id: 'locked', kind: 'locked', label: t.locked, count: lockedShown });
+  if (o.relock) out.push({ id: 'relock', kind: 'relock', label: t.lockAgain, count: 0 });
   return out;
 }
 

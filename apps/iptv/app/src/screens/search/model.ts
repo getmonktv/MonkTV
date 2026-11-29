@@ -15,6 +15,8 @@ export function kindOrder(focus: MediaKind | undefined): MediaKind[] {
 export interface SearchRunnerOptions {
   search: DataClient['search'];
   source: SourceId | undefined;
+  /** The PIN was entered. A runner is for one lock state: its tokens hold the rows that were visible then. */
+  unlocked?: boolean;
   delayMs: number;
   focus(): MediaKind | undefined;
   onResult(q: string, r: SearchResult | undefined): void;
@@ -31,7 +33,7 @@ export function createSearchRunner(o: SearchRunnerOptions): SearchRunner {
     const my = ++seq;
     const focus = o.focus();
     const prev = last && last.q && q.startsWith(last.q) ? last.token : undefined;
-    o.search(q, { kinds: kindOrder(focus), limit: PER_SECTION, ...(o.source ? { source: o.source } : {}), ...(focus ? { focus } : {}), ...(prev ? { prev } : {}) })
+    o.search(q, { kinds: kindOrder(focus), limit: PER_SECTION, ...(o.source ? { source: o.source } : {}), ...(focus ? { focus } : {}), ...(prev ? { prev } : {}), ...(o.unlocked ? { unlocked: true } : {}) })
       .then((r) => {
         if (my !== seq) return;           // a newer query is in flight or done
         last = { q, token: r.token };
@@ -52,15 +54,17 @@ export function createSearchRunner(o: SearchRunnerOptions): SearchRunner {
 
 export type ResultItem = { t: 'h'; kind: MediaKind; count: number } | { t: 'hit'; kind: MediaKind; idx: number };
 
-/** Flattened, grouped result list. Adult and separator rows are dropped here as well (the store excludes them already). */
+const isAdult = (_kind: MediaKind, idx: number, sec: SectionView): boolean => !!((sec.flags[idx] ?? 0) & RowFlag.adult);
+/** Flattened, grouped result list. Hidden and separator rows are dropped here as well (the store leaves them out, but these
+ *  results may be older than the lock). */
 export function groupResults(r: SearchResult | undefined, focus: MediaKind | undefined,
-  sectionOf: (k: MediaKind) => SectionView | undefined): ResultItem[] {
+  sectionOf: (k: MediaKind) => SectionView | undefined, isHidden = isAdult): ResultItem[] {
   if (!r) return [];
   const by = new Map<MediaKind, SearchHit[]>();
   for (const h of r.hits) {
     const sec = sectionOf(h.kind);
     if (!sec) continue;
-    if ((sec.flags[h.idx] ?? 0) & (RowFlag.adult | RowFlag.separator)) continue;
+    if (((sec.flags[h.idx] ?? 0) & RowFlag.separator) || isHidden(h.kind, h.idx, sec)) continue;
     let l = by.get(h.kind);
     if (!l) { l = []; by.set(h.kind, l); }
     if (l.length < PER_SECTION) l.push(h);
