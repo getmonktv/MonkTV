@@ -125,11 +125,12 @@ function setup(o: {
   const progress: { k: string; pos: number }[] = [];
   const marks: string[] = [];
   const awake: string[] = [];
+  const history: string[] = [];
   const user = {
     rec: migrateUser({}),
     progress: () => undefined, isWatched: () => false,
     setProgress: async (k: string, p: { pos: number }) => { progress.push({ k, pos: p.pos }); if (o.writeProgress) await o.writeProgress(); },
-    pushHistory: async () => undefined,
+    pushHistory: async (k: string) => { history.push(k); },
   };
   const c = createPlaybackController({
     createPlayer: async () => { if (o.gatePlayer) await o.gatePlayer; return player; },
@@ -163,7 +164,7 @@ function setup(o: {
     setTimeout: (fn, ms) => setTimeout(fn, ms),
     clearTimeout: (h) => clearTimeout(h as never),
   });
-  return { c, player, guard, meter, progress, marks, awake, activity, panel };
+  return { c, player, guard, meter, progress, marks, awake, activity, panel, history };
 }
 
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-28T20:00:00Z')); });
@@ -1352,6 +1353,108 @@ describe('PlaybackController: connection round 4', () => {
       await vi.advanceTimersByTimeAsync(2_001);
       expect(player.loads.length).toBe(2);
       expect(panel.asks.length).toBe(asks0 + 1);
+    });
+  });
+
+  describe('a play that arrives while the app is hidden (C3)', () => {
+    const req = (i: number) => ({ ref: rowOf(i).ref, row: rowOf(i) });
+
+    it('does nothing until show, which starts it once through the normal checks and keeps the layout', async () => {
+      const asked: string[] = [];
+      const { c, player, guard, panel, history } = setup({ maxConnections: 3, playCfg: async (s) => { asked.push(s); return { ...xtreamPlayCfg(3), canAdmit: true }; } });
+      await c.setHidden(true);
+      await c.play(req(1));
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect({ asked, asks: panel.asks, history, loads: player.loads.length, leases: guard.inUse }).toEqual({ asked: [], asks: [], history: [], loads: 0, leases: 0 });
+      c.layout('full');                                 // Player opened meanwhile
+      await c.setHidden(false);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(player.loads.map(rid)).toEqual(['101']);
+      expect(panel.asks.length).toBe(1);
+      expect(c.state()).toMatchObject({ status: 'playing', layout: 'full' });
+    });
+
+    it('Play anyway is never carried over: show asks the panel, account full, nothing opens', async () => {
+      const { c, player, panel } = setup({ maxConnections: 1 });
+      panel.others = 1;
+      await c.setHidden(true);
+      await c.play({ ...req(1), force: true } as never);
+      await c.setHidden(false);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(panel.asks.length).toBe(1);
+      expect(player.loads.length).toBe(0);
+      expect(c.state().error?.params).toMatchObject({ reason: 'account-full' });
+    });
+
+    it('two plays while hidden: only the newest runs, not the stream that was playing', async () => {
+      const { c, player } = setup({ maxConnections: 3 });
+      await play(c, 1);
+      c.layout('full');
+      await vi.advanceTimersByTimeAsync(10_000);
+      await c.setHidden(true);
+      await c.play(req(4));
+      await c.play(req(5));
+      expect(player.loads.map(rid)).toEqual(['101']);
+      c.layout('preview');
+      await c.setHidden(false);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await c.setHidden(false);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(player.loads.map(rid)).toEqual(['101', '105']);
+      expect(c.state()).toMatchObject({ status: 'playing', layout: 'preview' }); // the layout saved by hide belonged to 101
+    });
+
+    it.each([
+      ['a play saved while hidden', async (c: ReturnType<typeof setup>['c']) => { await c.setHidden(true); await c.play(req(5)); }],
+      ['the stream that was playing', async (c: ReturnType<typeof setup>['c']) => { await play(c, 1); c.layout('full'); await c.setHidden(true); }],
+    ])('stop while hidden drops %s: show opens nothing', async (_n, hide) => {
+      const { c, player, guard } = setup({ maxConnections: 3 });
+      await hide(c);
+      const before = player.loads.length;
+      await c.stop();
+      await c.setHidden(false);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(player.loads.length).toBe(before);
+      expect(guard.inUse).toBe(0);
+      expect(c.state()).toMatchObject({ status: 'idle', layout: 'hidden' });
+    });
+
+    it('hide, show, hide: nothing opens while hidden and an older resume never runs', async () => {
+      const { c, player, guard } = setup({ maxConnections: 3, admit: async () => { await wait(100); return { active: 0, max: 3 }; } });
+      void c.play(req(1));
+      await vi.advanceTimersByTimeAsync(10_000);
+      void c.setHidden(true);
+      void c.play(req(5));
+      void c.setHidden(false);                          // 105 waits for the panel
+      void c.setHidden(true);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(player.loads.map(rid)).toEqual(['101']);
+      expect(player.open).toBe(false);
+      expect(guard.inUse).toBe(0);
+      void c.setHidden(false);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(player.loads.map(rid)).toEqual(['101', '105']);
+    });
+
+    it('a play by index whose row arrives while hidden opens nothing; show plays the newest once', async () => {
+      const { c, player, guard } = setup({ maxConnections: 3, rowRpc: slowRow(40) });
+      void c.play({ ref: rowOf(4).ref, idx: 4 } as never);
+      await vi.advanceTimersByTimeAsync(10);
+      await c.setHidden(true);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(player.loads).toEqual([]);
+      expect(guard.inUse).toBe(0);
+      await c.setHidden(false);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(player.loads.map(rid)).toEqual(['104']);
+      await c.stop();
+      void c.play({ ref: rowOf(4).ref, idx: 4 } as never);
+      await c.setHidden(true);
+      await c.play(req(6));                             // newer than the index play, whose row arrives after it
+      await vi.advanceTimersByTimeAsync(5_000);
+      await c.setHidden(false);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(player.loads.map(rid)).toEqual(['104', '106']);
     });
   });
 });

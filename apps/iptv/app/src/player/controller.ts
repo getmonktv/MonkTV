@@ -259,6 +259,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   /** A CH± press whose session has not started: the key still rests (timer), or its row is being read. */
   let tune: { pos: number; timer?: unknown } | undefined;
   let progressTimer: unknown;
+  /** The app is hidden: no play starts, the newest one is kept in hiddenResume for show. */
+  let hidden = false;
   let hiddenResume: PlayArg | undefined;
   let layoutRect: Rect | undefined;
   let hiddenLayout: PlaybackState['layout'] | undefined;
@@ -671,6 +673,13 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     releaseLease(s, counted);
   }
 
+  /** Keeps a play made while hidden for show, which starts it through the normal checks (never as Play anyway). */
+  function resumeOnShow(req: PlayArg): void {
+    const { force: _force, ...base } = req;
+    hiddenResume = base;
+    hiddenLayout = undefined;
+  }
+
   async function run(req: PlayArg, reuse?: Session): Promise<void> {
     const t = reuse ? reuse.token : ++token;
     if (!reuse) { cancelWaits(); cancelTune(); }
@@ -691,6 +700,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     }
     if (!reuse) {
       if (t !== token) return;
+      // Its row arrived while the app is hidden; anything already kept for show is newer.
+      if (hidden) { if (!hiddenResume) resumeOnShow(Object.assign({}, req, { row })); return; }
       void saveProgress(); // the previous session's position, read now: the write never delays the close
       sess = s;
       set({ status: 'loading', ref: req.ref, row, key: s.key as ItemKey, error: null, waiting: undefined, currentTime: 0, live: req.ref.kind === 'live' && !req.catchup,
@@ -775,7 +786,10 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   }
 
   const api: AppPlaybackController = {
-    play: (req) => run(req as PlayArg),
+    play(req) {
+      if (hidden) { resumeOnShow(req as PlayArg); return Promise.resolve(); }
+      return run(req as PlayArg);
+    },
     retry(o) {
       const s = sess;
       if (!s) return Promise.resolve();
@@ -802,7 +816,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       if (!burst) { tuneTo(me, list, delta); return; }
       me.timer = setT(() => { me.timer = undefined; tuneTo(me, list, delta); }, ZAP_DELAY_MS);
     },
-    stop: () => stopInternal(),
+    stop() { hiddenResume = undefined; hiddenLayout = undefined; return stopInternal(); },
     // Without a rect the previous preview/mini box is kept (Back from full screen to the preview pane).
     layout(mode, rect) { if (rect) layoutRect = rect; set({ layout: mode }); },
     rect: () => layoutRect,
@@ -832,8 +846,9 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     },
     attachSurface(video) { surface = video; if (player) player.attach(video as never); },
     setZapList(source, order) { zapLists.set(source, order); },
-    async setHidden(hidden) {
-      if (hidden) {
+    async setHidden(h) {
+      hidden = h;
+      if (h) {
         if (sess) { hiddenResume = Object.assign({}, sess.req, sess.idx !== undefined ? { idx: sess.idx } : {}); hiddenLayout = st.layout; await stopInternal(); }
       } else if (hiddenResume) {
         const r = hiddenResume; hiddenResume = undefined;
