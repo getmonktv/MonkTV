@@ -16,7 +16,7 @@
 // another viewer.
 import { classifyError, emptyTracks, makeError, type Player, type PlayerError, type PlayerSource } from '@tuo/player-core';
 import {
-  RowFlag, createAccountMeter, createConnectionGuard, type BuildTarget, type ConnectionGuard, type ItemKey, type ItemRef, type LessonStore, type MediaKind,
+  RowFlag, createAccountMeter, createConnectionGuard, type BuildTarget, type ConnectionGuard, type ItemKey, type LessonStore, type MediaKind,
   type PlayResolver, type RemoteId, type RowView, type SourceId, type StreamLease,
 } from '@tuo/source-core';
 import type { UserState } from '@tuo/catalog-store';
@@ -36,8 +36,6 @@ export interface ControllerDeps {
     playCfg(source: SourceId): Promise<{ plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; canAdmit?: boolean }>;
     /** Best-effort account availability (Xtream user_info, worker-capped at 2.5 s); undefined = no answer. */
     admit?(source: SourceId): Promise<{ active?: number; max?: number } | undefined>;
-    /** Section index of a row by its ref (worker lookup over the rid column); -1 when absent. */
-    indexOf?(ref: ItemRef): Promise<number>;
     user: UserState;
     setActivity(a: { playing?: boolean }): void;
   };
@@ -139,7 +137,6 @@ const defaultNetwork: NonNullable<ControllerDeps['network']> = {
 };
 
 type PlayArg = Parameters<PlaybackController['play']>[0] & {
-  /** row index in the section (zap context) */ idx?: number;
   /** "Play anyway" (after the explicit warning): this one attempt skips the account check and the released-session
    *  rule, and a refusal ends it with no automatic retry. Never carried into reconnects or retries. */ force?: boolean;
 };
@@ -148,10 +145,8 @@ interface Session {
   token: number;
   ref: PlayArg['ref'];
   row: RowView;
-  idx?: number;
-  /** Pending index lookup when the caller gave none (zap waits for it). */
-  idxP?: Promise<void>;
   langApplied?: boolean;
+  /** With the row's index: where CH± starts. */
   req: PlayArg;
   alternateTried: boolean;
   limitRetried: boolean;
@@ -671,13 +666,11 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     else {
       // Play anyway is one attempt: the session keeps the request without `force`, so reconnects and retries check again.
       const { force, ...base } = req;
-      s = { token: t, ref: req.ref, row, req: base, alternateTried: false, limitRetried: false, key: keyOf(req.ref, req.episode), played: false, recovering: false };
+      const key = keyOf(req.ref, req.episode);
+      // Watch from start comes without an index: it keeps the one of the channel it plays.
+      if (sess && sess.key === key) base.idx = base.idx ?? sess.req.idx;
+      s = { token: t, ref: req.ref, row, req: base, alternateTried: false, limitRetried: false, key, played: false, recovering: false };
       if (force) { s.forced = true; s.skipChecks = true; }
-    }
-    if (req.idx !== undefined) s.idx = req.idx;
-    else if (!reuse && req.ref.kind === 'live' && deps.data.indexOf) {
-      // Screens play with { ref, row } only (§5.18): the zap position comes from the worker's rid lookup, off the load path.
-      s.idxP = deps.data.indexOf(req.ref).then((i) => { if (i >= 0) s.idx = i; }, () => undefined).then(() => { s.idxP = undefined; });
     }
     if (!reuse) {
       if (t !== token) return;
@@ -739,7 +732,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   /** CH± walks the list on screen (setZapList) when it contains the current channel, else the provider order. */
   function zapList(s: Session): ArrayLike<number> | undefined {
     const l = zapLists.get(s.ref.source);
-    if (l && l.length && posIn(l, s.idx) >= 0) return l;
+    if (l && l.length && posIn(l, s.req.idx) >= 0) return l;
     return defaultOrder(s.ref.source);
   }
 
@@ -777,17 +770,15 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       const s = sess;
       if (!s) return Promise.resolve();
       reconnects.delete(s.key); // Retry starts a fresh recovery budget
-      const req: PlayArg = Object.assign({}, s.req, s.idx !== undefined ? { idx: s.idx } : {}, { force: !!(o && o.force) });
+      const req: PlayArg = Object.assign({}, s.req, { force: !!(o && o.force) });
       return run(req);
     },
     zap(delta) {
       const s = sess;
       if (!s || s.ref.kind !== 'live') return;
-      // The current position is still being looked up: zap once it is known.
-      if (s.idx === undefined && s.idxP && !tune) { const w = s.idxP; void w.then(() => { if (sess === s) api.zap(delta); }); return; }
       const list = zapList(s);
       if (!list || !list.length) return;
-      let pos = tune ? tune.pos : posIn(list, s.idx);
+      let pos = tune ? tune.pos : posIn(list, s.req.idx);
       if (pos < 0) pos = delta > 0 ? -1 : 0;
       const t = Date.now();
       // Part of a burst: within 1.5 s of the previous press, within 4 s of the last tune that opened a stream, or a tune
@@ -833,7 +824,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       hidden = h;
       if (h) {
         if (sess) {
-          hiddenResume = Object.assign({}, sess.req, sess.idx !== undefined ? { idx: sess.idx } : {});
+          hiddenResume = sess.req;
           hiddenLayout = st.layout;
           await stopInternal();
         }

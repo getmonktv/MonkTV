@@ -1,6 +1,6 @@
 // PlaybackController with a FakePlayer and the REAL Xtream / M3U PlayResolvers (pure, no network) fed exactly what the data
 // host's playCfg answers ({ plugin, cfg, account, maxConnections, secrets }), and play() called the way screens call it
-// ({ ref, row }: no index). DESIGN §5.11, §2.4, §2.6, §5.12: zap debounce (isolated press tunes at once, a burst within
+// ({ ref, row, idx }; Watch from start has no idx). DESIGN §5.11, §2.4, §2.6, §5.12: zap debounce (isolated press tunes at once, a burst within
 // 1.5 s waits 500 ms after the last press), CH± from the playing channel through the list on screen (separators never
 // tuned), one main lease per account, onRevoke → stop, alternate format swap once, stream-limit retry after 4 s, progress
 // writes, layout reset on stop, track selection, canPlay verdict notification.
@@ -152,8 +152,6 @@ function setup(o: {
     data: {
       section: o.section ?? (() => section),
       row: async (_s, _k, i) => (o.rowRpc ? o.rowRpc(i) : (o.row ?? rowOf)(i)),
-      // The worker's rid lookup (screens never pass an index).
-      indexOf: async (ref) => Number(ref.rid) - 100,
       // An M3U reports no allowance (worker playCfg: no account info), so only this device's limit applies.
       playCfg: o.playCfg ?? (async () => (o.plugin === 'm3u'
         ? { plugin: 'm3u', cfg: { url: 'https://m.example/list.m3u' }, account: 'm.example', secrets: [] }
@@ -177,7 +175,7 @@ beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-28T20:
 afterEach(() => { vi.useRealTimers(); });
 
 const rid = (s: PlayerSource) => s.url.replace(/^.*\/(\d+)\.\w+$/, '$1');
-const play = async (c: ReturnType<typeof setup>['c'], i: number) => { await c.play({ ref: rowOf(i).ref, row: rowOf(i) }); await vi.advanceTimersByTimeAsync(0); };
+const play = async (c: ReturnType<typeof setup>['c'], i: number) => { await c.play({ ref: rowOf(i).ref, row: rowOf(i), idx: i }); await vi.advanceTimersByTimeAsync(0); };
 
 describe('PlaybackController', () => {
   it('passes the source cfg (not the playCfg wrapper) to the real Xtream resolver', async () => {
@@ -203,7 +201,7 @@ describe('PlaybackController', () => {
     expect(player.loads.map((s) => s.url)).toEqual(['https://cdn.example/a/7.ts']);
   });
 
-  it('first CH± after play({ ref, row }) tunes the neighbour of the playing channel', async () => {
+  it('first CH± after play({ ref, row, idx }) tunes the neighbour of the playing channel', async () => {
     const { c, player } = setup();
     await play(c, 5);
     await vi.advanceTimersByTimeAsync(5_000);
@@ -735,7 +733,7 @@ describe('PlaybackController: provider connections', () => {
       const r = (i: number): RowView => ({ ref: { source: 'src_a', kind: 'live', rid: 100 + i }, name: `Ch ${i}`, ext: 1, loc: { k: 'url', url: `https://h.example/live/u1/p1/${100 + i}.ts` } });
       const { c, player, panel } = setup({ plugin: 'm3u', canAdmit: true, playCfg: async () => tplCfg, row: r });
       panel.lag = 1_500;
-      await c.play({ ref: r(1).ref, row: r(1) });
+      await c.play({ ref: r(1).ref, row: r(1), idx: 1 });
       for (let k = 0; k < 6; k++) { c.zap(1); await vi.advanceTimersByTimeAsync(700); }
       await vi.advanceTimersByTimeAsync(5_000);
       await c.stop();
@@ -1430,7 +1428,7 @@ describe('PlaybackController: connection round 4', () => {
   });
 
   describe('a play that arrives while the app is hidden (C3)', () => {
-    const req = (i: number) => ({ ref: rowOf(i).ref, row: rowOf(i) });
+    const req = (i: number) => ({ ref: rowOf(i).ref, row: rowOf(i), idx: i });
 
     it('does nothing until show, which starts it once through the normal checks and keeps the layout', async () => {
       const asked: string[] = [];
@@ -1771,7 +1769,7 @@ describe('PlaybackController: connection round 4', () => {
 describe('PlaybackController: what the one-session rewrite keeps', () => {
   type C = ReturnType<typeof setup>['c'];
   type Cfg = Awaited<ReturnType<ControllerDeps['data']['playCfg']>>;
-  const req = (i: number) => ({ ref: rowOf(i).ref, row: rowOf(i) });
+  const req = (i: number) => ({ ref: rowOf(i).ref, row: rowOf(i), idx: i });
   const movie = (r: number): RowView => ({ ref: { source: 'src_a', kind: 'movie', rid: r }, name: 'M', ext: 3, containerExt: 3 });
   const http = (httpStatus: number, code: 'NETWORK_HTTP_STATUS' | 'NETWORK_FORBIDDEN' | 'NETWORK_RATE_LIMITED' = 'NETWORK_HTTP_STATUS') =>
     makeError(code, { params: { httpStatus } });
@@ -1954,7 +1952,7 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
       http(503), ...refusals.map((r) => r[1]),
     ].map((e) => [`${e.code} ${String(e.params?.httpStatus ?? '')}`, e] as const);
     it.each(all)('a film or catch-up that played never opens again by itself: %s', async (_n, e) => {
-      for (const r of [{ ref: movie(1).ref, row: movie(1) }, { ...req(1), catchup: { start: Date.now() / 1000 - 3600, durationSec: 1800 } }]) {
+      for (const r of [{ ref: movie(1).ref, row: movie(1) }, { ref: rowOf(1).ref, row: rowOf(1), catchup: { start: Date.now() / 1000 - 3600, durationSec: 1800 } }]) {
         const { c, player, guard } = setup({ maxConnections: 3 });
         await c.play(r);
         expect(c.state().status).toBe('playing');
@@ -2408,12 +2406,14 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
   });
 
   describe('CH± starts from the channel that plays', () => {
+    /** As Player calls it: no index. */
+    const fromStart = (c: C) => c.play({ ref: rowOf(5).ref, row: rowOf(5), catchup: { start: Date.now() / 1000 - 3600, durationSec: 1800 } });
     it.each<[string, (c: C) => Promise<unknown>]>([
       ['Retry', (c) => c.retry()],
       ['hide and show', async (c) => { await c.setHidden(true); await wait(5_000); return c.setHidden(false); }],
-      ['Watch from start', (c) => c.play({ ...req(5), catchup: { start: Date.now() / 1000 - 3600, durationSec: 1800 } })],
+      ['Watch from start', (c) => fromStart(c)],
       ['Watch from start, then Retry, hide and show', async (c) => {
-        await c.play({ ...req(5), catchup: { start: Date.now() / 1000 - 3600, durationSec: 1800 } });
+        await fromStart(c);
         await c.retry();
         await c.setHidden(true);
         return c.setHidden(false);
@@ -2431,6 +2431,16 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
         expect(player.loads.slice(-1).map(rid)).toEqual([list ? '101' : '106']);
         expect(c.state()).toMatchObject({ status: 'playing', row: { name: list ? 'Ch 1' : 'Ch 6' } });
       }
+    });
+
+    it('a play without an index never takes the index of another channel', async () => {
+      const { c, player } = setup({ maxConnections: 3 });
+      await play(c, 5);
+      await c.play({ ref: rowOf(8).ref, row: rowOf(8) });
+      await vi.advanceTimersByTimeAsync(5_000);
+      c.zap(1);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(player.loads.map(rid)).toEqual(['105', '108', '100']); // unknown position: the first channel
     });
 
     it('a new section brings its own provider order; without a section nothing moves', async () => {
