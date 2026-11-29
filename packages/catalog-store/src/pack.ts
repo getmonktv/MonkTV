@@ -2,7 +2,7 @@
 // source shared by icons and URL locators (Uint16 ids, Uint32 above 65,535 entries).
 import { SECRET_PARAM_RE, parseQuery } from '@tuo/source-core';
 import type { Category, EpisodeRow, Locator, MediaKind, PlayExtras, RemoteId, RowOf } from '@tuo/source-core';
-import { BlobBuilder, FNV0, Grow, hNum, hStr, jsonToBuf } from './bytes';
+import { BlobBuilder, FNV0, Grow, hNum, hStr, Interner, jsonToBuf } from './bytes';
 import type { ColValue } from './columns';
 import type { ManifestSection } from './types';
 
@@ -29,20 +29,12 @@ export function unrefDeep<T>(v: T, table: readonly string[]): T {
   return v;
 }
 
-export class PrefixTable {
-  readonly list: string[];
+export class PrefixTable extends Interner {
   /** Ids whose entry is a credential (secret prefixes and secret values): never written into a chunk. */
   readonly secret: Set<number>;
-  private readonly map = new Map<string, number>();
   constructor(seed: readonly string[] = [], secretIds: Iterable<number> = []) {
-    this.list = seed.slice();
-    this.list.forEach((p, i) => this.map.set(p, i));
+    super(seed.slice());
     this.secret = new Set(secretIds);
-  }
-  id(p: string): number {
-    let i = this.map.get(p);
-    if (i === undefined) { i = this.list.length; this.list.push(p); this.map.set(p, i); }
-    return i;
   }
   /** Interns a secret value once per distinct value and returns its placeholder. */
   ref(v: string): string {
@@ -165,8 +157,7 @@ export class SectionBuilder {
   private readonly added = new Grow(Uint32Array);
   private readonly arch = new Grow(Uint8Array);
   private readonly epgIdx = new Grow(Uint32Array);
-  private readonly epgMap = new Map<string, number>();
-  private readonly epgIds: string[] = [];
+  private readonly epg = new Interner();
   private readonly rids: RemoteId[] = [];
   private readonly hashes = new Grow(Uint32Array);
   private readonly locK = new Grow(Uint8Array);
@@ -222,11 +213,7 @@ export class SectionBuilder {
     this.arch.pushOpt(r.archiveDays); h = hNum(h, r.archiveDays); h = hNum(h, r.epgShiftMin);
     const e = r.epgId;
     h = hStr(h, e);
-    if (e) {
-      let ix = this.epgMap.get(e);
-      if (ix === undefined) { ix = this.epgIds.length; this.epgIds.push(e); this.epgMap.set(e, ix); }
-      this.epgIdx.push(ix);
-    } else this.epgIdx.push(0xffffffff);
+    this.epgIdx.push(e ? this.epg.id(e) : 0xffffffff);
     this.rids.push(r.rid);
     const loc = r.loc;
     let lk = 0, lt = 0xffffffff, li = 0, lx = 0, ls = '';
@@ -300,11 +287,11 @@ export class SectionBuilder {
     if (this.tmdb.used) cols.set('tmdb', this.tmdb.done());
     if (this.added.used) { const a = this.added.done(); cols.set('added', a); cols.set('ord.added', orderDesc(a)); }
     if (this.arch.used) cols.set('archiveDays', this.arch.done());
-    if (this.epgIds.length) {
-      const wide = this.epgIds.length > 65534;
+    if (this.epg.list.length) {
+      const wide = this.epg.list.length > 65534;
       cols.set('epgIdx', narrow(this.epgIdx.done(), wide));
       widths.epgIdx = wide ? 'u32' : 'u16';
-      cols.set('epg.j', jsonToBuf(this.epgIds));
+      cols.set('epg.j', jsonToBuf(this.epg.list));
     }
     packRids(this.rids, cols, widths);
     const rowHashes = this.hashes.done();

@@ -31,6 +31,17 @@ export class Grow<T extends NumArray> {
   done(): T { return this.a.slice(0, this.n) as T; }
 }
 
+/** Strings to dense ids, in order of first use. */
+export class Interner {
+  private readonly map = new Map<string, number>();
+  constructor(readonly list: string[] = []) { list.forEach((s, i) => this.map.set(s, i)); }
+  id(s: string): number {
+    let i = this.map.get(s);
+    if (i === undefined) { i = this.list.push(s) - 1; this.map.set(s, i); }
+    return i;
+  }
+}
+
 /** UTF-8 string blob: bytes + Uint32 offsets (count + 1 entries). */
 export class BlobBuilder {
   readonly bytes = new Grow(Uint8Array, 1 << 16);
