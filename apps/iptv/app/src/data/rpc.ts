@@ -5,7 +5,7 @@
 import type {
   AddSourceResult, EpgProgram, EpisodeRow, ItemRef, MediaKind, MovieDetail, RemoteId, RowView, SeriesDetail, SourceId, SourceInput, SourceRecord,
 } from '@tuo/source-core';
-import type { EpgWindow, HotExport, SearchOptions, SearchResult, UserRecord } from '@tuo/catalog-store';
+import type { EpgWindow, HotExport, SearchOptions, SearchResult, UserRecord, UserState } from '@tuo/catalog-store';
 import type { SyncStatus } from '../contracts';
 
 /** Structural message port: Worker, DedicatedWorkerGlobalScope, MessagePort or the local pair below. */
@@ -79,16 +79,10 @@ export interface EpgPrefs {
   channels: Record<string, number>;
 }
 
-export type UserOp =
-  | { op: 'get' }
-  | { op: 'favorite'; k: string; on: boolean }
-  | { op: 'history'; k: string }
-  | { op: 'progress'; k: string; p: { pos: number; dur: number; at: number } }
-  | { op: 'watched'; keys: string[]; on: boolean }
-  | { op: 'groups'; source: string; prefs: { hidden: string[]; renamed: Record<string, string>; order?: string[]; locked: string[] } }
-  | { op: 'epgMatch'; source: string; rid: string | number; epgId?: string }
-  | { op: 'pinSet'; pin: string }
-  | { op: 'pinClear' };
+type Writes = Pick<UserState, 'setFavorite' | 'pushHistory' | 'setProgress' | 'setWatched' | 'setGroups' | 'setEpgMatch'>;
+/** A read, a PIN change, or one UserState write by name with its arguments. */
+export type UserOp = { op: 'get' } | { op: 'pinSet'; pin: string } | { op: 'pinClear' }
+  | { [M in keyof Writes]: { op: M; a: Parameters<Writes[M]> } }[keyof Writes];
 
 /** Events the worker pushes. */
 export interface HostEvents {

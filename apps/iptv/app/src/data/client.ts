@@ -8,7 +8,7 @@ import {
 } from '@tuo/catalog-store';
 import type { EpisodeKey, EpisodeRow, ItemKey, ItemRef, MediaKind, RemoteId, SourceId, SourceRecord } from '@tuo/source-core';
 import type { DataClient, SectionView, SyncStatus } from '../contracts';
-import { createRpcClient, type AdmitAnswer, type EpgPrefs, type InitResult, type PlayCfg, type PortLike, type RpcClient } from './rpc';
+import { createRpcClient, type AdmitAnswer, type EpgPrefs, type InitResult, type PlayCfg, type PortLike, type RpcClient, type UserOp } from './rpc';
 
 export const PING_TIMEOUT_MS = 3000;
 
@@ -96,26 +96,26 @@ class RemoteUserState implements UserState {
   private subs = new Set<() => void>();
   constructor(private readonly rpc: Promise<RpcClient>) {}
   apply(r: UserRecord): void { this.rec = r; this.fav = new Set(r.favorites); this.subs.forEach((cb) => { try { cb(); } catch (_e) { /* listener */ } }); }
-  private send(op: Parameters<RpcClient['call']>[1] & object): Promise<void> {
+  private send(op: UserOp): Promise<void> {
     this.subs.forEach((cb) => { try { cb(); } catch (_e) { /* listener */ } });
-    return this.rpc.then((c) => c.call('user', op as never)).then((r) => this.apply(r as UserRecord));
+    return this.rpc.then((c) => c.call('user', op)).then((r) => this.apply(r));
   }
   favorites(): readonly ItemKey[] { return this.rec.favorites as ItemKey[]; }
   isFavorite(k: ItemKey): boolean { return this.fav.has(k); }
   setFavorite(k: ItemKey, on: boolean): Promise<void> {
     if (on) { if (!this.fav.has(k)) { this.fav.add(k); this.rec.favorites = this.rec.favorites.concat([k]); } }
     else { this.fav.delete(k); this.rec.favorites = this.rec.favorites.filter((x) => x !== k); }
-    return this.send({ op: 'favorite', k, on });
+    return this.send({ op: 'setFavorite', a: [k, on] });
   }
   history(): readonly ItemKey[] { return this.rec.history as ItemKey[]; }
   pushHistory(k: ItemKey): Promise<void> {
     this.rec.history = [k as string].concat(this.rec.history.filter((x) => x !== k)).slice(0, 200);
-    return this.send({ op: 'history', k });
+    return this.send({ op: 'pushHistory', a: [k] });
   }
   progress(k: ItemKey | EpisodeKey): ProgressEntry | undefined { return this.rec.progress[k]; }
   setProgress(k: ItemKey | EpisodeKey, p: ProgressEntry): Promise<void> {
     this.rec.progress[k] = { pos: p.pos, dur: p.dur, at: p.at };
-    return this.send({ op: 'progress', k, p: { pos: p.pos, dur: p.dur, at: p.at } });
+    return this.send({ op: 'setProgress', a: [k, { pos: p.pos, dur: p.dur, at: p.at }] });
   }
   isWatched(k: ItemKey | EpisodeKey): boolean {
     const m = this.rec.watched[k];
@@ -123,17 +123,17 @@ class RemoteUserState implements UserState {
   }
   setWatched(keys: readonly (ItemKey | EpisodeKey)[], watched: boolean): Promise<void> {
     for (const k of keys) this.rec.watched[k] = watched ? 1 : 0;
-    return this.send({ op: 'watched', keys: keys.slice(), on: watched });
+    return this.send({ op: 'setWatched', a: [keys.slice(), watched] });
   }
   groups(source: SourceId): GroupPrefs { return this.rec.groups[source] ?? { hidden: [], renamed: {}, locked: [] }; }
   setGroups(source: SourceId, prefs: GroupPrefs): Promise<void> {
     const p = { hidden: prefs.hidden.slice(), renamed: Object.assign({}, prefs.renamed), locked: prefs.locked.slice(), ...(prefs.order ? { order: prefs.order.slice() } : {}) };
     this.rec.groups[source] = p;
-    return this.send({ op: 'groups', source, prefs: p });
+    return this.send({ op: 'setGroups', a: [source, p] });
   }
   epgMatch(source: SourceId, rid: RemoteId): string | undefined { return this.rec.epg[source]?.[String(rid)]; }
   setEpgMatch(source: SourceId, rid: RemoteId, epgId: string | undefined): Promise<void> {
-    return this.send(epgId === undefined ? { op: 'epgMatch', source, rid } : { op: 'epgMatch', source, rid, epgId });
+    return this.send({ op: 'setEpgMatch', a: [source, rid, epgId] });
   }
   readonly pin = {
     isSet: (): boolean => !!this.rec.pin,

@@ -648,14 +648,9 @@ export function createDataHost(deps: HostDeps): DataHost {
       const u = need(store).user;
       switch (op.op) {
         case 'get': break;
-        case 'favorite': await u.setFavorite(op.k as never, op.on); break;
-        case 'history': await u.pushHistory(op.k as never); break;
-        case 'progress': await u.setProgress(op.k as never, op.p); break;
-        case 'watched': await u.setWatched(op.keys as never[], op.on); break;
-        case 'groups': await u.setGroups(op.source, op.prefs); break;
-        case 'epgMatch': await u.setEpgMatch(op.source, op.rid, op.epgId); break;
         case 'pinSet': await u.pin.set(op.pin); break;
         case 'pinClear': await u.pin.clear(); break;
+        default: await (u[op.op] as (...a: unknown[]) => Promise<void>).apply(u, op.a);
       }
       return userRecord();
     },
