@@ -118,10 +118,9 @@ export function effectiveLimit(setting: unknown, allowance: number | undefined, 
 type PlayCfg = Awaited<ReturnType<ControllerDeps['data']['playCfg']>>;
 
 interface AdmitAnswer { active?: number; max?: number }
-const isFull = (a: AdmitAnswer | undefined): boolean =>
-  !!a && typeof a.max === 'number' && a.max > 0 && typeof a.active === 'number' && a.active >= a.max;
-/** A panel answer with both counts (the gate and the estimates only use those). */
-const isComplete = (a: AdmitAnswer | undefined): a is { active: number; max: number } =>
+/** A complete panel answer: the gate, the estimates and the eviction check only use those. */
+interface Counts { active: number; max: number }
+const isComplete = (a: AdmitAnswer | undefined): a is Counts =>
   !!a && typeof a.active === 'number' && typeof a.max === 'number' && a.max > 0 && a.active >= 0;
 
 const defaultNetwork: NonNullable<ControllerDeps['network']> = {
@@ -143,7 +142,7 @@ interface Account {
   /** When our last streams (TS, HLS and VOD alike) were released, oldest first: the panel may still count them. */
   released: number[];
   /** The panel's last complete answer. `active` = the other viewers: our released streams are credited back. */
-  usage?: { active: number; max: number; at: number };
+  usage?: Counts & { at: number };
   /** Effective limit per source: the strictest wins. */
   limits: Map<SourceId, number>;
 }
@@ -432,35 +431,34 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
    * - The panel can be asked (Xtream, an M3U of Xtream entries): every open asks, except a reconnect inside a live
    *   recovery while the local estimate has room. The panel's count is exact at that moment, so the open goes ahead
    *   only when active + 1 <= max (never evicts another viewer) and our streams it may still count (released in the last
-   *   RELEASE_WAIT_MAX_MS, at most active − others) + 1 <= the device limit. Otherwise, while some of the count may be
-   *   ours, it polls every ROOM_POLL_MS; when the other viewers alone fill the account it answers "full".
+   *   RELEASE_WAIT_MAX_MS, at most active − the other viewers) + 1 <= the device limit. Otherwise, while some of the
+   *   count may be ours, it polls every ROOM_POLL_MS; when the other viewers alone fill the account it answers "full".
    * - No answer (or no panel to ask): the local estimate (`roomOf`, released within RELEASE_LAG_MS, or
    *   UNASKED_RELEASE_LAG_MS without a panel) decides, waiting for our oldest released stream to drop out; when none of
    *   ours can still be counted it goes ahead (best effort).
-   * 'go', 'stale' (superseded or stopped meanwhile) or the panel's full answer.
+   * The limit follows each complete answer, never an answer that expires during a wait (Auto: 2 with 2+ free).
+   * Returns the panel's full answer, or undefined: go ahead, or superseded / stopped meanwhile (the caller checks).
    */
-  async function admitOpen(s: Session, refreshLimit: () => number): Promise<'go' | 'stale' | AdmitAnswer> {
+  async function admitOpen(s: Session): Promise<Counts | undefined> {
+    const lag = s.canAdmit ? RELEASE_LAG_MS : UNASKED_RELEASE_LAG_MS;
     try {
       for (;;) {
-        const lag = s.canAdmit ? RELEASE_LAG_MS : UNASKED_RELEASE_LAG_MS;
         const local = roomOf(s, lag) >= 1;
-        if (s.canAdmit && (s.phase !== 'recovering' || !local)) {
-          const a = await askPanel(s);
-          if (sess !== s) return 'stale';
-          if (isComplete(a)) {
-            const limit = refreshLimit();
-            const ours = a.active - s.account.usage!.active;
-            if (a.active + 1 <= a.max && ours + 1 <= limit) return 'go';
-            if (ours < 1) return a;
-            waiting(s, true);
-            if (!(await sleep(ROOM_POLL_MS, s))) return 'stale';
-            continue;
-          }
+        const a = s.canAdmit && (s.phase !== 'recovering' || !local) ? await askPanel(s) : undefined;
+        if (sess !== s) return undefined;
+        let ms = ROOM_POLL_MS;
+        if (isComplete(a)) {
+          s.limit = limitFor(s);
+          const ours = a.active - s.account.usage!.active;
+          if (a.active + 1 <= a.max && ours + 1 <= s.limit) return undefined;
+          if (ours < 1) return a;
+        } else {
+          const oldest = releasedWithin(s.account, lag)[0];
+          if (local || oldest === undefined) return undefined;
+          ms = Math.max(1, oldest + lag - Date.now());
         }
-        const mine = releasedWithin(s.account, lag);
-        if (local || !mine.length) return 'go';
         waiting(s, true);
-        if (!(await sleep(Math.max(1, mine[0]! + lag - Date.now()), s))) return 'stale';
+        if (!(await sleep(ms, s))) return undefined;
       }
     } finally { waiting(s, false); }
   }
@@ -473,10 +471,10 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     limits.set(source, effectiveLimit(settings ? settings.connectionLimit : undefined, allowanceOf(s), fresh));
     return Math.min(...Array.from(limits.values()));
   }
-  function accountFullError(a: AdmitAnswer | undefined): PlayerError {
+  function accountFullError(a: Counts): PlayerError {
     return makeError('NETWORK_RATE_LIMITED', {
       fatal: true, phase: 'preflight', message: 'The account is full (active_cons >= max_connections): no stream was opened',
-      params: { reason: 'account-full', ...(a && a.active !== undefined ? { active: a.active } : {}), ...(a && a.max !== undefined ? { max: a.max } : {}) },
+      params: { reason: 'account-full', active: a.active, max: a.max },
     });
   }
   /** Ends the current session's attempts with an error screen (Retry / Play anyway) and releases its lease. */
@@ -504,13 +502,11 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     s.max = pc.maxConnections;
     s.limit = limitFor(s);
     s.canAdmit = !!pc.canAdmit && !!deps.data.admit && s.limit !== Infinity;
-    if (s.limit !== Infinity && !o.skip) {
-      // The open gate: a full line shows "account full" instead of evicting another viewer (ARVIO #849/#867), and the
-      // streams the panel still counts for this device stay within its limit. Auto follows each answer (2 with 2+ free).
-      const r = await admitOpen(s, () => { s.limit = limitFor(s); return s.limit; });
-      if (r === 'stale' || sess !== s) return;
-      if (r !== 'go') { fail(accountFullError(r)); return; }
-    }
+    // A full line shows "account full" instead of evicting another viewer (ARVIO #849/#867), and the streams the panel
+    // still counts for this device stay within its limit.
+    const full = s.limit === Infinity || o.skip ? undefined : await admitOpen(s);
+    if (sess !== s) return;
+    if (full) { fail(accountFullError(full)); return; }
     const lease = await guard.acquire(s.account.id, 'main');
     if (sess !== s) { lease.release(); return; }
     const h: NonNullable<typeof holder> = holder = { s, lease, counted: true };
@@ -575,7 +571,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
         const a = await askPanel(s);
         if (sess !== s) return;
         // Not full: the reconnect still goes through the open gate (the panel may count our lost stream).
-        if (!isFull(a)) break;
+        if (!isComplete(a) || a.active < a.max) break;
         if (Date.now() + EVICTION_POLL_MS > end) { fail(accountFullError(a)); return; }
         if (!(await sleep(EVICTION_POLL_MS, s))) return;
       }
