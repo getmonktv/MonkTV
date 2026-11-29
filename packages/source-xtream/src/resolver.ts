@@ -24,12 +24,11 @@ export function liveFormat(req: PlayRequest, ctx: ResolveContext<XtreamCfg>): Fm
 
 function pickLive(req: PlayRequest, ctx: ResolveContext<XtreamCfg>): { f: Fmt; swapped: boolean } {
   const { cfg, lessons } = ctx;
-  const allowed: readonly Fmt[] = ctx.target.liveFormats.length ? ctx.target.liveFormats : [];
+  const allowed: readonly Fmt[] = ctx.target.liveFormats;
   const ok = (f: string | undefined): f is Fmt => (f === 'm3u8' || f === 'ts') && (!allowed.length || allowed.indexOf(f) >= 0);
   const k = `${req.ref.source}:${req.ref.rid}`;
   const pref = cfg.formatPreference;
-  const outs = cfg.outputs || [];
-  const tie = outs.filter(ok)[0];
+  const tie = (cfg.outputs || []).find(ok);
   const single = ctx.connectionLimit !== undefined && ctx.connectionLimit <= 1 && !req.catchup;
   let f: Fmt = lessons.get(`nohls:${k}`) && ok('ts') ? 'ts'
     : lessons.get(`nots:${k}`) && ok('m3u8') ? 'm3u8'
@@ -100,8 +99,8 @@ function build(req: PlayRequest, ctx: ResolveContext<XtreamCfg>): PlayerSource {
 
 export const xtreamResolver: PlayResolver<XtreamCfg> = {
   plugin: 'xtream',
-  resolve(req: PlayRequest, ctx: ResolveContext<XtreamCfg>): Promise<PlayerSource> {
-    try { return Promise.resolve(build(req, ctx)); } catch (e) { return Promise.reject(e); }
+  async resolve(req: PlayRequest, ctx: ResolveContext<XtreamCfg>): Promise<PlayerSource> {
+    return build(req, ctx);
   },
   played(req: PlayRequest, ctx: ResolveContext<XtreamCfg>): void {
     // The format swap worked: remember it for this channel (7 d) and drop the opposite lesson.

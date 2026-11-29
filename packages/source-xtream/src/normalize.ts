@@ -161,7 +161,7 @@ const list = (v: unknown): string[] | undefined => {
 };
 const strs = (v: unknown): string[] | undefined => {
   const out: string[] = [];
-  if (Array.isArray(v)) for (const x of v) { const s = str(x); if (s) out.push(s); } else { const s = str(v); if (s) out.push(s); }
+  for (const x of Array.isArray(v) ? v : [v]) { const s = str(x); if (s) out.push(s); }
   return out.length ? out : undefined;
 };
 
@@ -190,8 +190,7 @@ export function seriesDetail(ref: ItemRef, j: unknown): SeriesDetail {
   const episodes: Episode[] = [];
   const eps = top.episodes;
   if (eps && typeof eps === 'object') {
-    const groups = Array.isArray(eps) ? eps : Object.keys(eps).map((k) => (eps as J)[k]);
-    for (const g of groups) {
+    for (const g of Object.values(eps)) {
       if (!Array.isArray(g)) continue;
       for (const v of g) {
         const o = obj(v), ei = obj(o.info);
