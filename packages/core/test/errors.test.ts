@@ -43,4 +43,17 @@ describe('error table', () => {
     expect(classifyError(new Error('boom'))).toMatchObject({ code: 'UNKNOWN', confidence: 'likely' });
     expect(classifyError({ name: 'AbortError' }).code).toBe('ABORTED');
   });
+  it('makeError: a missing field gets its default, in this order; a given one wins, even undefined; an unknown code uses the UNKNOWN rule', () => {
+    const e = makeError('NETWORK_CORS', { params: { a: 1 } });
+    expect(e).toStrictEqual({
+      code: 'NETWORK_CORS', message: 'NETWORK_CORS', fatal: true, category: 'network-blocked', recovery: 'other-source',
+      phase: 'startup', everPlayed: false, confidence: 'likely', params: { a: 1 },
+    });
+    expect(Object.keys(e)).toEqual(['code', 'message', 'fatal', 'category', 'recovery', 'phase', 'everPlayed', 'confidence', 'params']);
+    const given = { message: 'm', fatal: false, category: 'media', recovery: 'none', phase: 'playback', everPlayed: true, confidence: 'certain' } as const;
+    expect(makeError('NETWORK_CORS', given)).toStrictEqual({ code: 'NETWORK_CORS', ...given });
+    const unset = { message: undefined, fatal: undefined, category: undefined, recovery: undefined, phase: undefined, everPlayed: undefined, confidence: undefined };
+    expect(makeError('NETWORK_CORS', unset)).toStrictEqual({ code: 'NETWORK_CORS', ...unset });
+    expect(makeError('FUTURE_CODE' as never)).toStrictEqual({ ...makeError('UNKNOWN'), code: 'FUTURE_CODE', message: 'FUTURE_CODE' });
+  });
 });

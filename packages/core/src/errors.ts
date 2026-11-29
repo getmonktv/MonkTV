@@ -104,13 +104,13 @@ export function makeError(code: PlaybackReasonCode, partial: Partial<PlayerError
   const rule = isKnownCode(code) ? ERROR_TABLE[code] : ERROR_TABLE.UNKNOWN;
   return {
     code,
-    message: partial.message ?? code,
-    fatal: partial.fatal ?? true,
-    category: partial.category ?? rule.category,
-    recovery: partial.recovery ?? rule.recovery,
-    phase: partial.phase ?? 'startup',
-    everPlayed: partial.everPlayed ?? false,
-    confidence: partial.confidence ?? rule.defaultConfidence,
+    message: code,
+    fatal: true,
+    category: rule.category,
+    recovery: rule.recovery,
+    phase: 'startup',
+    everPlayed: false,
+    confidence: rule.defaultConfidence,
     ...partial,
   } as PlayerError;
 }

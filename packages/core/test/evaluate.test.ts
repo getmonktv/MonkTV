@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { canPlayStatic, evaluate } from '../src/evaluate';
-import { ALL, caps, no, yes } from './helpers';
+import { canPlayStatic, evaluate, evaluateFormat, parseCodec } from '../src/evaluate';
+import type { EngineAdapter, PlayerSource } from '../src/types';
+import { ALL, caps, fakeEngine, no, yes } from './helpers';
 import { caps as WEB } from '../src/caps/web';
 
 const MSE = 'MediaSource.isTypeSupported';
@@ -103,4 +104,52 @@ describe('evaluate (strict rules)', () => {
     const r = evaluate({ url: 'http://localhost:4000/a.m3u8' }, caps('web-firefox'), ALL);
     expect(r.engine).toBe('hlsjs');
   });
+  it('an unrecognised codec next to a confirmed one -> maybe, with a reason and unknowns codecs', () => {
+    const c = caps('web-chromium', {}, { [`${MSE}|video/mp4; codecs="avc1.64001f"`]: yes() });
+    const r = evaluateFormat('hlsjs', { url: 'http://localhost:4000/a.m3u8', codecs: 'avc1.64001f,zzzz' }, 'hls', c);
+    expect(r).toMatchObject({ verdict: 'maybe', reasons: [{ code: 'UNKNOWN', params: { codec: 'zzzz' } }], unknowns: ['codecs'] });
+    expect(r.reasons).toHaveLength(1);
+  });
+  it('a check without a reason still lowers the verdict to maybe (codec not probed, TS VOD), and never raises a no', () => {
+    expect(evaluateFormat('hlsjs', { url: 'http://localhost:4000/a.m3u8', codecs: 'avc1.64001f' }, 'hls', caps('web-chromium')))
+      .toEqual({ verdict: 'maybe', reasons: [], degraded: [], unknowns: ['device-cell'] });
+    const ts: PlayerSource = { url: 'http://localhost:4000/v.ts', codecs: 'avc1.64001f' };
+    const c = caps('web-chromium', {}, { [`${MSE}|video/mp4; codecs="avc1.64001f"`]: yes() });
+    expect(evaluateFormat('mpegts', ts, 'progressive', c, { container: 'mpegts' })).toMatchObject({ verdict: 'maybe', reasons: [], unknowns: [] });
+    expect(evaluateFormat('mpegts', ts, 'progressive', { ...c, runtime: { ...c.runtime, web: { ...c.runtime.web, mse: false } } }, { container: 'mpegts' }).verdict).toBe('no');
+  });
+  it('kindEvidence of an undeclared kind: drm for a DRM source, default otherwise', () => {
+    expect(evaluate({ url: 'https://a/v', drm: { systems: { clearkey: {} } } }, caps('web-chromium'), ALL).kindEvidence).toBe('drm');
+    expect(evaluate({ url: 'https://a/v' }, caps('web-chromium'), ALL).kindEvidence).toBe('default');
+    expect(evaluate({ url: 'https://a/v.mpd', drm: { systems: { clearkey: {} } } }, caps('web-chromium'), ALL).kindEvidence).toBe('url-extension');
+  });
+  it('inspected codecs: used unless the source declares codecs; the checks of the source itself still apply', () => {
+    const hlsjs = fakeEngine('hlsjs');
+    const c = caps('web-chromium', {}, { [`${MSE}|video/mp4; codecs="avc1.64001f"`]: yes(), [`${MSE}|audio/mp4; codecs="ac-3"`]: no() });
+    const source = { url: 'http://localhost:4000/a.m3u8' };
+    expect(evaluate(source, c, [hlsjs], { inspectedCodecs: 'avc1.64001f' })).toMatchObject({ verdict: 'yes', engine: 'hlsjs', reasons: [], unknowns: [] });
+    expect(evaluate(source, c, [hlsjs], { inspectedCodecs: 'ac-3' })).toMatchObject({ verdict: 'no', reasons: [{ code: 'UNSUPPORTED_CODEC' }] });
+    expect(evaluate({ ...source, codecs: 'avc1.64001f' }, c, [hlsjs], { inspectedCodecs: 'ac-3' }).verdict).toBe('yes');
+    expect(evaluate(source, c, [hlsjs], { inspectedCodecs: '' }).verdict).toBe('maybe');
+    const pre = evaluate({ ...source, userAgent: 'VLC' }, c, [hlsjs], { inspectedCodecs: 'ac-3' });
+    expect(pre.reasons.map((r) => r.code)).toEqual(['NETWORK_HEADERS_UNSUPPORTED', 'UNSUPPORTED_CODEC']);
+  });
+  it('inspected codecs: each adapter is asked once', () => {
+    const asked: PlayerSource[] = [];
+    const hlsjs: EngineAdapter = { ...fakeEngine('hlsjs'), evaluate: (s) => { asked.push(s); return { verdict: 'yes', reasons: [], degraded: [] }; } };
+    const source = { url: 'http://localhost:4000/a.m3u8' };
+    evaluate(source, caps('web-chromium'), [hlsjs], { inspectedCodecs: 'ac-3' });
+    evaluate(source, caps('web-chromium'), [hlsjs]);
+    expect(asked).toEqual([{ ...source, codecs: 'ac-3' }, source]);
+    expect(source).toEqual({ url: 'http://localhost:4000/a.m3u8' });
+  });
+});
+
+describe('parseCodec', () => {
+  const cases: Array<[string, string | undefined]> = [
+    ['flac', 'flac'], ['fLaC', 'flac'], ['FLAC', 'flac'],
+    ['mp4v.60', 'mpeg2'], ['mp4v.61', 'mpeg2'], ['mp4v.62', 'mpeg2'], ['mp4v.63', 'mpeg2'], ['mp4v.64', 'mpeg2'], ['mp4v.65', 'mpeg2'],
+    ['mp4v.61.1', 'mpeg2'], ['MP4V.61', 'mpeg2'], ['mp4v.66', undefined], ['mp4v.6', undefined], ['mp4v.20.9', undefined],
+  ];
+  it.each(cases)('%s -> %s', (raw, id) => { expect(parseCodec(raw)?.id).toBe(id); });
 });
