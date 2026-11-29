@@ -7,7 +7,7 @@ import { ServicesContext } from '../../services';
 import { Screen } from './index';
 import { strings } from './strings';
 import { ALL, GRID_OPTIONS, gridRows, gridView, hotRow, posterUrl, sortsFor } from './model';
-import { createGridStore, HELD_REST_MS } from './store';
+import { createGridStore, HELD_REST_MS, type GridStore } from './store';
 import { PosterCell, type CellContext } from './grid';
 import { cellSize } from './model';
 import { harness, installLayout, renderScreen, renderedPosters, settle } from './testkit';
@@ -201,18 +201,50 @@ describe('held keys', () => {
     expect(s.getState().held).toBe(false);
   });
 
-  it('cells mounted while held show a placeholder and set the src after the rest', async () => {
+  /** One poster on its own store; `renders` counts its renders (each one reads the name once). */
+  function poster(store: GridStore) {
     installLayout();
     const h = harness({ deviceClass: 'tv-low' });
     const sec = movieSection(h.data);
-    const store = createGridStore();
-    store.setState({ held: true });
+    const renders = vi.fn();
     const idx = gridView(sec, ALL, 'provider').find((i) => !!sec.icon(i)?.includes('image.tmdb.org'))!;
     const ctx: CellContext = {
-      section: sec, store, cell: cellSize('tv-low'), deviceClass: 'tv-low', strings: strings.en, prefix: 't',
+      section: { ...sec, name: (i) => { renders(); return sec.name(i); } },
+      store, cell: cellSize('tv-low'), deviceClass: 'tv-low', strings: strings.en, prefix: 't',
       canPlay: (i) => h.playback.canPlay(hotRow(FAKE_SOURCE_ID, 'movie', sec, i)), open() {}, focus: (p) => store.move(p),
     };
-    const { queryByTestId } = render(<ServicesContext.Provider value={h.services}><PosterCell idx={idx} pos={0} ctx={ctx} /></ServicesContext.Provider>);
+    return { idx, renders, ...render(<ServicesContext.Provider value={h.services}><PosterCell idx={idx} pos={0} ctx={ctx} /></ServicesContext.Provider>) };
+  }
+
+  it('a poster that shows its image does not render when a held key starts or stops', () => {
+    const store = createGridStore();
+    const { idx, renders, queryByTestId } = poster(store);
+    expect(queryByTestId(`poster-img-${idx}`)).not.toBeNull();
+    renders.mockClear();
+    act(() => store.setState({ held: true }));
+    act(() => store.setState({ held: false }));
+    act(() => store.setState({ held: true }));
+    expect(renders).not.toHaveBeenCalled();
+    expect(queryByTestId(`poster-img-${idx}`)).not.toBeNull();
+  });
+
+  it('a poster mounted during a hold shows its image 120 ms after the key rests', () => {
+    vi.useFakeTimers();
+    const store = createGridStore();
+    store.move(5, 1000);
+    store.move(6, 1050);
+    const { idx, queryByTestId } = poster(store);
+    act(() => { vi.advanceTimersByTime(100); store.move(7, 1150); });
+    act(() => { vi.advanceTimersByTime(HELD_REST_MS - 1); });
+    expect(queryByTestId(`poster-ph-${idx}`)).not.toBeNull();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(queryByTestId(`poster-img-${idx}`)).not.toBeNull();
+  });
+
+  it('cells mounted while held show a placeholder and set the src after the rest', async () => {
+    const store = createGridStore();
+    store.setState({ held: true });
+    const { idx, queryByTestId } = poster(store);
     expect(queryByTestId(`poster-ph-${idx}`)).not.toBeNull();
     expect(queryByTestId(`poster-img-${idx}`)).toBeNull();
     act(() => store.setState({ held: false }));

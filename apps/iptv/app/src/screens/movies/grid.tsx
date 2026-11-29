@@ -52,13 +52,14 @@ const st = StyleSheet.create({
   empty: { color: colors.dim, fontSize: 16, padding: 24 },
 });
 
-/** One poster. Re-renders only when its own focus flips, when `held` changes, or when its index changes. */
+/** One poster. Re-renders only when its own focus flips, when its index changes, and, if it was mounted during a held key,
+ *  when that hold ends. */
 export const PosterCell = memo(function PosterCell({ idx, pos, ctx }: { idx: number; pos: number; ctx: CellContext }) {
   const focused = useStore(ctx.store, (s) => s.focused === pos);
-  const held = useStore(ctx.store, (s) => s.held);
   // Once a cell has shown its image it keeps it; a cell mounted during a held key waits for the 120 ms rest (§4.5).
-  const [armed, setArmed] = useState(!held);
-  useEffect(() => { if (!held && !armed) setArmed(true); }, [held, armed]);
+  const [armed, setArmed] = useState(() => !ctx.store.getState().held);
+  const hold = useStore(ctx.store, (s) => !armed && s.held);
+  useEffect(() => { if (!hold && !armed) setArmed(true); }, [hold, armed]);
   const name = ctx.section.name(idx);
   const verdict = useMemo(() => ctx.canPlay(idx), [ctx, idx]);
   const onFocus = useCallback(() => ctx.focus(pos, idx), [ctx, pos, idx]);
