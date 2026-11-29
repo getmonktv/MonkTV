@@ -499,6 +499,41 @@ describe('hot export, caches, user state, recovery', () => {
     expect(await desc()).toBe('saved again');
   });
 
+  it('EPG descriptions: they stay with the guide in memory during a commit and after a failed one', async () => {
+    const b = createMemoryBackend();
+    const store = createCatalogStore(b, opts);
+    await store.open();
+    const w = store.writer('src_e', ['live']);
+    await w.live!.rows([{ rid: 1, name: 'Uno', cats: [], epgId: 'uno.it' }]);
+    await w.commit();
+    const commit = async (...starts: number[]) => {
+      const e = store.epg.writer('src_e');
+      await e.programmes(starts.map((start) => ({ ch: 'uno.it', start, stop: start + 100, title: `T${start}`, desc: `D${start}` })));
+      await e.commit();
+    };
+    const desc = (start: number) => store.epg.desc(0, start, 'src_e');
+    const guide = async () => {
+      const { title } = await store.epg.window([0], 0, 1000, 'src_e');
+      return [title, await desc(100), await desc(200), await desc(300)];
+    };
+    const old = [['T200', 'T300'], undefined, 'D200', 'D300'];
+    // The index is the last write: by then the new guide and descriptions are stored.
+    const set = b.kv.set;
+    const onIndex = (fn: () => Promise<void>) => { b.kv.set = async (k, v) => { if (k === 'epg:#') await fn(); return set(k, v); }; };
+    await commit(200, 300);
+    onIndex(async () => { throw new Error('disk'); });
+    await expect(commit(100, 200)).rejects.toThrow('disk');
+    expect(await guide()).toEqual(old);
+
+    b.kv.set = set;
+    await commit(200, 300);
+    let during: unknown;
+    onIndex(async () => { during = await guide(); });
+    await commit(100, 200);
+    expect(during).toEqual(old);
+    expect(await guide()).toEqual([['T100', 'T200'], 'D100', 'D200', undefined]);
+  });
+
   it('a failed orphan cleanup, or a failed read of the user record, rejects open()', async () => {
     const b = createMemoryBackend();
     b.inject('deleteOrphans', new Error('cleanup'));
