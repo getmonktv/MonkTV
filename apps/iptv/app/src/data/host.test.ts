@@ -18,7 +18,7 @@ import { m3uSource } from '@tuo/source-m3u';
 // eslint-disable-next-line no-restricted-imports
 import { xtreamSource } from '@tuo/source-xtream';
 import { stalkerDescriptor } from '@tuo/source-stalker/descriptor';
-import type { AppPluginsWorker, BuildTarget, CatalogSinks, FetchLike, ItemKey, SourceDescriptor, SourcePlugin } from '@tuo/source-core';
+import type { AppPluginsWorker, BuildTarget, CatalogSinks, FetchLike, ItemKey, RowView, SourceDescriptor, SourcePlugin, SyncSession } from '@tuo/source-core';
 // @ts-ignore untyped .mjs test helper (tests/iptv-mock)
 import { startMock } from '../../../../../tests/iptv-mock/server.mjs';
 import { createDataClient, type AppDataClient } from './client';
@@ -39,11 +39,12 @@ const UI_DESCRIPTORS = [m3uSource, xtreamSource, stalkerDescriptor] as unknown a
 
 function harness(o: { fault: () => string | undefined; failLive?: () => boolean; backend?: MemoryBackend; fetch?: FetchLike; beforeLoad?: (id: string) => Promise<void>;
   /** Runs at the start of every Xtream sync(); it may throw. */ onSync?: (sinks: CatalogSinks) => void;
+  /** Replaces members of the Xtream session. */ session?: Partial<SyncSession>;
   /** A local port pair (values by reference) instead of a MessageChannel. */ local?: boolean;
   /** Calls sent before init. */ before?: (rpc: RpcClient) => Promise<unknown> }) {
   // failLive: the Xtream session's live sync rejects (injected failure, e.g. the network dropped mid-list).
   const xt = xtreamSource as SourcePlugin;
-  const xtream: SourcePlugin = !o.failLive && !o.onSync ? xt : Object.assign(Object.create(xt) as SourcePlugin, {
+  const xtream: SourcePlugin = !o.failLive && !o.onSync && !o.session ? xt : Object.assign(Object.create(xt) as SourcePlugin, {
     open(cfg: object, ctx: Parameters<SourcePlugin['open']>[1]) {
       const real = xt.open(cfg, ctx);
       const sess = Object.create(real) as typeof real;
@@ -53,7 +54,7 @@ function harness(o: { fault: () => string | undefined; failLive?: () => boolean;
           ? Promise.reject(Object.assign(new Error('injected live sync failure'), { kind: 'network' }))
           : real.sync(kinds, sinks, opts);
       };
-      return sess;
+      return Object.assign(sess, o.session);
     },
   });
   const roots: Record<string, SourcePlugin> = { m3u: m3uSource as SourcePlugin, xtream };
@@ -295,6 +296,34 @@ describe('data host + in-thread DataClient against the mock', () => {
     boom = false;
     await h.data.sync.refresh(src);
     expect([record().mode, h.data.sync.status().phase, h.data.section(src, 'live')!.count]).toEqual(['primary', 'idle', rows]);
+  }, 60_000);
+
+  it('row lookups by rid; detail and archive of a row that is not in the list get an empty row', async () => {
+    const asked: RowView[] = [];
+    const h = harness({ fault: () => undefined, session: {
+      detail: async (ref, row) => { asked.push(row); return { ref }; },
+      epg: { xmltvUrls: () => [], archive: async (_ref, row) => { asked.push(row); return []; } },
+    } });
+    await h.data.ready;
+    const first = settled(h.data);
+    const res = await h.data.addSource({ text: getPhp() });
+    if (res.status !== 'added') throw new Error(res.status);
+    await first;
+    const source = res.record.id;
+    const row = await h.data.row(source, 'live', 1);
+    const rid = row.ref.rid as number;
+    expect(typeof rid).toBe('number');
+    const rpc = await h.data.rpc();
+    expect(await rpc.call('indexOf', source, 'live', [rid, String(rid), 'gone', -5])).toEqual([1, 1, -1, -1]);
+    expect(await rpc.call('indexOf', 'src_none', 'live', [rid, 'x'])).toEqual([-1, -1]);
+    expect([await h.data.indexOf(row.ref), await h.data.indexOf({ ...row.ref, rid: 'gone' })]).toEqual([1, -1]);
+    const film = await h.data.row(source, 'movie', 0);
+    const noFilm = { ...film.ref, rid: 'gone' }, noChannel = { ...row.ref, rid: 'gone' };
+    await h.data.detail(film.ref);
+    await h.data.detail(noFilm);
+    await h.data.epg.archive(row.ref);
+    await h.data.epg.archive(noChannel);
+    expect(asked).toEqual([film, { ref: noFilm, name: '', ext: 0 }, row, { ref: noChannel, name: '', ext: 0 }]);
   }, 60_000);
 
   it('onboarding asks the account once: the first sync reuses the add-time probe answer (R6)', async () => {
