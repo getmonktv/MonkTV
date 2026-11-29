@@ -131,7 +131,6 @@ export interface Packed {
   widths: ManifestSection['widths'];
   count: number;
   hash: number;
-  rowHashes: Uint32Array;
   partial?: { cap: number; seen: number };
 }
 
@@ -310,7 +309,7 @@ export class SectionBuilder {
     for (let i = 0; i < n; i++) hash = Math.imul(hash ^ rowHashes[i]!, 0x01000193);
     hash = hStr(hash, JSON.stringify(this.cats));
     hash = Math.imul(hash ^ (this.epHash >>> 0), 0x01000193);
-    const out: Packed = { cols, widths, count: n, hash: hash >>> 0, rowHashes };
+    const out: Packed = { cols, widths, count: n, hash: hash >>> 0 };
     const partial = this.seen > n ? { cap: this.cap, seen: this.seen } : this.capped;
     if (partial) out.partial = partial;
     return out;

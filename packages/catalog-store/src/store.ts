@@ -6,7 +6,7 @@ import type {
 } from '@tuo/source-core';
 import { bufToJson, jsonToBuf } from './bytes';
 import { DAY, KvTtlCache } from './cache';
-import { chunkKey, colType, columnLoader, DERIVED_COLS, splitColumn, toBuf, type ColValue } from './columns';
+import { colType, columnLoader, DERIVED_COLS, putChunks, splitColumn, toBuf } from './columns';
 import { deriveSection, haystackOf } from './derive';
 import {
   buildWindow, EPG_INDEX_KEY, EpgBuilder, epgDescKey, epgKey, firstEndingAfter, normCh, type EpgData, type EpgDesc,
@@ -222,23 +222,25 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     const prev = loaded.get(source);
     const packs = kinds.map((k) => ({ k, sb: b[k]!, p: b[k]!.finish() }));
     const reports: SyncReport[] = [];
-    const changedKinds = packs.filter(({ k, p }) => {
-      const ps = prev?.manifest.sections[k];
-      return !ps || ps.hash !== p.hash || ps.count !== p.count;
-    });
-    for (const { k, p } of packs) {
-      const ps = prev?.manifest.sections[k];
-      let changed = p.count;
-      if (ps && changedKinds.every((c) => c.k !== k)) changed = 0;
-      else if (ps && prev?.sections[k]) {
-        const old = await prev.sections[k]!.ensureLazy().then(() => prev.sections[k]!.cols.get('hash') as Uint32Array | undefined, () => undefined);
-        if (old) changed = countNew(p.rowHashes, old);
+    const fresh: typeof packs = [];
+    for (const pack of packs) {
+      const { k, p } = pack;
+      const ps = prev?.manifest.sections[k], old = prev?.sections[k];
+      let changed = 0;
+      if (!ps || ps.hash !== p.hash || ps.count !== p.count) {
+        fresh.push(pack);
+        changed = p.count;
+        if (old) {
+          // Also loads the old locators before putGeneration deletes their chunks: readers keep gen N until the swap.
+          const hashes = await old.ensureLazy().then(() => old.cols.get('hash') as Uint32Array | undefined, () => undefined);
+          if (hashes) changed = countNew(p.cols.get('hash') as Uint32Array, hashes);
+        }
       }
       const r: SyncReport = { kind: k, rows: p.count, changed, ms: 0, partial: !!p.partial };
       if (p.partial) r.capped = p.partial;
       reports.push(r);
     }
-    if (!changedKinds.length) {
+    if (!fresh.length) {
       const ms = Date.now() - t0;
       return reports.map((r) => ({ ...r, ms }));
     }
@@ -254,38 +256,27 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     const gen = (prev?.manifest.gen ?? 0) + 1;
     const m: Manifest = { format: SNAPSHOT_FORMAT, source, gen, rev: 0, builtAt: o.now(), sections: { ...(prev?.manifest.sections ?? {}) } };
     const chunks = new Map<string, ArrayBuffer>();
-    const newCols = new Map<MediaKind, Map<string, ColValue>>();
-    for (const { k, p, sb } of changedKinds) {
+    for (const { k, p, sb } of fresh) {
       p.cols.set('pfx', jsonToBuf(table));
       const sec: ManifestSection = { count: p.count, widths: p.widths, chunks: {}, hash: p.hash };
       if (p.partial) sec.partial = p.partial;
-      p.cols.forEach((v, name) => {
-        const parts = splitColumn(name, colType(name, p.widths), toBuf(v));
-        sec.chunks[name] = parts.map((part, n) => { const key = chunkKey(source, gen, 0, k, name, n); chunks.set(key, part); return key; });
-      });
+      p.cols.forEach((v, name) => { putChunks(chunks, m, k, sec, name, splitColumn(colType(name, p.widths), toBuf(v))); });
       const ep = sb.finishEpisodes();
       if (ep) {
         const idx = jsonToBuf(ep.idx);
         p.cols.set('ep.idx', idx);
-        const ik = chunkKey(source, gen, 0, k, 'ep.idx', 0); chunks.set(ik, idx); sec.chunks['ep.idx'] = [ik];
-        sec.chunks['ep.d'] = ep.chunks.map((c, n) => { const key = chunkKey(source, gen, 0, k, 'ep.d', n); chunks.set(key, c); return key; });
+        putChunks(chunks, m, k, sec, 'ep.idx', [idx]); // always one chunk, whatever its size
+        putChunks(chunks, m, k, sec, 'ep.d', ep.chunks);
       }
       m.sections[k] = sec;
-      newCols.set(k, p.cols);
     }
     await putGen(source, m, chunks);
     // Swap: readers keep gen N until this point.
-    const L: Loaded = { manifest: m, sections: {}, hay: {}, prefixes: pfx.list.slice(), secretIds };
-    for (const k of KINDS) {
-      const cols = newCols.get(k);
-      const sec = m.sections[k];
-      if (!sec) continue;
-      if (cols) {
-        L.sections[k] = new SectionImpl(k, sec, cols, L.prefixes, gen, 0, columnLoader(read, sec, cols));
-      } else if (prev?.sections[k]) {
-        L.sections[k] = prev.sections[k];
-        if (prev.hay[k]) L.hay[k] = prev.hay[k];
-      }
+    const L: Loaded = { manifest: m, sections: { ...prev?.sections }, hay: { ...prev?.hay }, prefixes: pfx.list.slice(), secretIds };
+    for (const { k, p } of fresh) {
+      const sec = m.sections[k]!;
+      L.sections[k] = new SectionImpl(k, sec, p.cols, L.prefixes, gen, 0, columnLoader(read, sec, p.cols));
+      delete L.hay[k];
     }
     loaded.set(source, L);
     const ms = Date.now() - t0;
@@ -308,9 +299,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
       L.hay[k] = d.haystack;
       const sec: ManifestSection = { ...m.sections[k]!, chunks: { ...m.sections[k]!.chunks } };
       for (const name of DERIVED_COLS) {
-        const v = d.cols.get(name)!;
-        const parts = splitColumn(name, colType(name, sec.widths), toBuf(v));
-        sec.chunks[name] = parts.map((part, n) => { const key = chunkKey(source, m.gen, rev, k, name, n); chunks.set(key, part); return key; });
+        putChunks(chunks, nm, k, sec, name, splitColumn(colType(name, sec.widths), toBuf(d.cols.get(name)!)));
       }
       nm.sections[k] = sec;
       const cols = new Map(s.cols);

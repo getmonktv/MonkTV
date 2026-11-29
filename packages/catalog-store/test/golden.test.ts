@@ -300,6 +300,25 @@ describe('golden commits', () => {
     expect(await s2.episodes('src_g', 'none')).toEqual([]);
   });
 
+  it('a commit of several kinds replaces only the sections that changed', async () => {
+    const store = createCatalogStore(createMemoryBackend(), opts);
+    await store.open();
+    const write = async (live: string, movie: string) => {
+      const w = store.writer('src_k', ['live', 'movie']);
+      await w.live!.rows([{ rid: 1, name: live, cats: [] }]);
+      await w.movie!.rows([{ rid: 1, name: movie, cats: [] }]);
+      return (await w.commit()).map((r) => r.changed);
+    };
+    const find = async (q: string) => (await store.search(q, { kinds: ['live', 'movie'], limit: 5 })).hits.map((h) => h.kind);
+    expect(await write('Alfa', 'Beta')).toEqual([1, 1]);
+    expect(await find('beta')).toEqual(['movie']);
+    const a = store.snapshot('src_k')!;
+    expect(await write('Alfa', 'Gamma')).toEqual([0, 1]);
+    const b = store.snapshot('src_k')!;
+    expect([b.manifest.gen, b.live === a.live, b.movie === a.movie]).toEqual([2, true, false]);
+    expect([await find('alfa'), await find('beta'), await find('gamma')]).toEqual([['live'], [], ['movie']]);
+  });
+
   it('a reopened store keeps every prefix id, and a later commit leaves the previous list alone', async () => {
     const b = createMemoryBackend();
     const open = async () => { const s = createCatalogStore(b, opts); await s.open(); return s; };
