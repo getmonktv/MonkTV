@@ -7,13 +7,17 @@ const log = vi.hoisted(() => [] as string[]);
 /** The library instance made last: `fire` runs the handler the engine registered for an event. */
 const lib = vi.hoisted(() => {
   const handlers: Record<string, (...args: unknown[]) => void> = {};
-  return { on(ev: string, cb: (...args: unknown[]) => void) { handlers[ev] = cb; }, fire(ev: string, ...args: unknown[]) { handlers[ev]!(...args); } };
+  return { config: {} as Record<string, unknown>, on(ev: string, cb: (...args: unknown[]) => void) { handlers[ev] = cb; }, fire(ev: string, ...args: unknown[]) { handlers[ev]!(...args); } };
 });
 
 vi.mock('hls.js', () => ({
   default: class {
     static Events = { ERROR: 'error', MANIFEST_PARSED: 'parsed', LEVEL_LOADED: 'level' };
-    on() { /* no events */ }
+    levels = [];
+    audioTracks = [{ audioCodec: 'ac-3' }, {}];
+    subtitleTracks = [];
+    constructor(config: Record<string, unknown>) { lib.config = config; }
+    on = lib.on;
     loadSource(url: string) { log.push(`hls.loadSource ${url}`); }
     attachMedia() { log.push('hls.attachMedia'); }
     detachMedia() { log.push('hls.detachMedia'); }
@@ -95,6 +99,143 @@ describe('hls.js', () => {
     await i.destroy();
     await i.destroy();
     expect(log).toEqual(['offSetup', 'hls.detachMedia', 'hls.destroy', 'video.remove src', 'video.load']);
+  });
+
+  const URL_A = 'http://localhost/live/a';
+  type Headers = Record<string, string>;
+  type Filter = NonNullable<EngineContext['requestFilter']>;
+  type XhrSetup = (xhr: unknown, url: string) => Promise<void>;
+  /** The config hls.js gets from load() or from inspect() for the same headers and filter. */
+  const configs: Array<[string, (headers?: Headers, requestFilter?: Filter) => Promise<Record<string, unknown>>]> = [
+    ['load()', async (headers, requestFilter) => {
+      const i = await hlsjsEngine.create(ctxOf(new FakeVideo(), requestFilter ? { requestFilter } : {}));
+      void i.load(URL_A, headers ? { headers } : {});
+      return lib.config;
+    }],
+    ['inspect()', async (headers, requestFilter) => {
+      log.length = 0;
+      const p = hlsjsEngine.inspect!(URL_A, 'hls', { headers, requestFilter });
+      await vi.waitFor(() => expect(log).toContain(`hls.loadSource ${URL_A}`));
+      lib.fire('error', 'error', { fatal: true });
+      await p;
+      return lib.config;
+    }],
+  ];
+  /** What xhrSetup (or licenseXhrSetup) does to the XHR. */
+  const fakeXhr = () => {
+    const calls: string[] = [];
+    return { calls, open: (m: string, u: string) => calls.push(`${m} ${u}`), setRequestHeader: (k: string, v: string) => calls.push(`${k}: ${v}`) };
+  };
+  const request = async (config: Record<string, unknown>, url: string) => {
+    const xhr = fakeXhr();
+    expect(await (config.xhrSetup as XhrSetup)(xhr, url)).toBeUndefined();
+    return xhr.calls;
+  };
+
+  describe.each(configs)('requests of %s', (_name, configOf) => {
+    it('no headers and no filter: no xhrSetup key', async () => {
+      expect(Object.keys(await configOf()).filter((k) => /xhrSetup/i.test(k))).toEqual([]);
+      expect(Object.keys(await configOf({})).filter((k) => /xhrSetup/i.test(k))).toEqual([]);
+    });
+
+    it('headers only: every request is opened with them, copied when the load starts', async () => {
+      const headers: Headers = { Referer: 'http://p.test/', 'X-A': '1' };
+      const config = await configOf(headers);
+      headers['X-A'] = '2';
+      expect(await request(config, 'http://localhost/1.ts')).toEqual(['GET http://localhost/1.ts', 'Referer: http://p.test/', 'X-A: 1']);
+      expect('licenseXhrSetup' in config).toBe(false);
+    });
+
+    it('a filter gets the request type, in this order: loaded URL or playlist, key, subtitle, segment', async () => {
+      const types: string[] = [];
+      const config = await configOf(undefined, ({ url, type }) => { types.push(`${type} ${url}`); });
+      const urls = [URL_A, 'http://localhost/v.m3u8?t=1', 'http://localhost/v.m3u', 'http://localhost/k.key', 'http://localhost/s.vtt#x', 'http://localhost/1.ts', `${URL_A}/`];
+      for (const u of urls) expect(await request(config, u)).toEqual([]); // nothing changed: hls.js opens the request itself
+      expect(types).toEqual(['manifest', 'manifest', 'manifest', 'key', 'subtitle', 'segment', 'segment'].map((t, n) => `${t} ${urls[n]}`));
+    });
+
+    it('sync and async filters patch the URL and headers; each call gets its own copy of the headers', async () => {
+      const got: Headers[] = [];
+      const config = await configOf({ 'X-A': '1' }, ({ url, headers }) => {
+        got.push({ ...headers });
+        headers['X-Leak'] = 'x';
+        if (/url/.test(url)) return { url: `${url}?t=2` };
+        return /async/.test(url) ? tick().then(() => ({ headers: { 'X-A': '2', 'X-B': '3' } })) : undefined;
+      });
+      expect(await request(config, 'http://localhost/url.ts')).toEqual(['GET http://localhost/url.ts?t=2', 'X-A: 1']);
+      expect(await request(config, 'http://localhost/async.ts')).toEqual(['GET http://localhost/async.ts', 'X-A: 2', 'X-B: 3']);
+      expect(await request(config, 'http://localhost/same.ts')).toEqual(['GET http://localhost/same.ts', 'X-A: 1']);
+      expect(got).toEqual([{ 'X-A': '1' }, { 'X-A': '1' }, { 'X-A': '1' }]);
+    });
+
+    it('a filter that throws or rejects makes xhrSetup reject and nothing is opened', async () => {
+      const config = await configOf({ 'X-A': '1' }, ({ url }) => {
+        if (/sync/.test(url)) throw new Error('sync');
+        return Promise.reject(new Error('later'));
+      });
+      const xhr = fakeXhr();
+      await expect((config.xhrSetup as XhrSetup)(xhr, 'http://localhost/sync.ts')).rejects.toThrow('sync');
+      await expect((config.xhrSetup as XhrSetup)(xhr, 'http://localhost/1.ts')).rejects.toThrow('later');
+      expect(xhr.calls).toEqual([]);
+    });
+  });
+
+  it('engineConfig.hlsjs overrides xhrSetup and licenseXhrSetup', async () => {
+    const hlsjs = { xhrSetup: () => undefined, licenseXhrSetup: () => undefined, enableWorker: false };
+    const i = await hlsjsEngine.create(ctxOf(new FakeVideo(), { requestFilter: () => undefined, options: { engines: [], engineConfig: { hlsjs } } }));
+    void i.load(URL_A, { headers: { 'X-A': '1' }, startPosition: 7 });
+    expect(lib.config).toEqual({ startPosition: 7, ...hlsjs });
+  });
+
+  it('license: POST to the patched URL with only the patched headers, and the challenge is returned', async () => {
+    const seen: unknown[] = [];
+    const i = await hlsjsEngine.create(ctxOf(new FakeVideo(), {
+      requestFilter: (r) => { seen.push(r); return /patch/.test(r.url) ? { url: 'http://localhost/lic2', headers: { 'X-L': '1' } } : undefined; },
+    }));
+    void i.load(URL_A, { headers: { 'X-A': '1' } });
+    const challenge = new Uint8Array([1, 2]);
+    const license = lib.config.licenseXhrSetup as (xhr: unknown, url: string, ks: unknown, c: Uint8Array) => Promise<Uint8Array>;
+    const a = fakeXhr(), b = fakeXhr();
+    expect(await license(a, 'http://localhost/patch', null, challenge)).toBe(challenge);
+    expect(await license(b, 'http://localhost/plain', null, challenge)).toBe(challenge);
+    expect([a.calls, b.calls]).toEqual([['POST http://localhost/lic2', 'X-L: 1'], ['POST http://localhost/plain']]);
+    expect(seen).toEqual(['patch', 'plain'].map((u) => ({ url: `http://localhost/${u}`, headers: {}, type: 'license' })));
+  });
+
+  describe('inspect()', () => {
+    const parsed = (...levels: object[]) => lib.fire('parsed', 'parsed', { levels });
+    const outcomes: Array<[string, (abort: AbortController) => void, unknown]> = [
+      ['manifest with codecs', () => parsed({ videoCodec: 'avc1', audioCodec: 'mp4a' }, { videoCodec: 'avc1' }), { codecs: 'avc1,mp4a,ac-3' }],
+      ['fatal error after a non-fatal one', () => { lib.fire('error', 'error', { fatal: false }); lib.fire('error', 'error', { fatal: true }); }, null],
+      ['abort during it', (abort) => abort.abort(), null],
+    ];
+    afterEach(() => { vi.useRealTimers(); });
+
+    it.each(outcomes)('%s: one result, no timer left, hls.js destroyed once', async (_name, act, result) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const abort = new AbortController();
+      const p = hlsjsEngine.inspect!(URL_A, 'hls', { signal: abort.signal });
+      await vi.waitFor(() => expect(log).toContain(`hls.loadSource ${URL_A}`));
+      expect([lib.config.autoStartLoad, vi.getTimerCount()]).toEqual([false, 1]);
+      act(abort);
+      expect(await p).toEqual(result);
+      expect([log, vi.getTimerCount()]).toEqual([[`hls.loadSource ${URL_A}`, 'hls.destroy'], 0]);
+    });
+
+    it('already aborted: null without a request', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const p = hlsjsEngine.inspect!(URL_A, 'hls', { signal: AbortSignal.abort() });
+      expect(await p).toBeNull();
+      expect([log, vi.getTimerCount()]).toEqual([['hls.destroy'], 0]);
+    });
+
+    it('timeout: null; later events change nothing', async () => {
+      expect(await hlsjsEngine.inspect!(URL_A, 'hls', { timeoutMs: 5 })).toBeNull();
+      parsed({ videoCodec: 'avc1' });
+      lib.fire('error', 'error', { fatal: true });
+      await tick();
+      expect(log).toEqual([`hls.loadSource ${URL_A}`, 'hls.destroy']);
+    });
   });
 });
 
