@@ -94,6 +94,38 @@ describe('readJsonBounded', () => {
   });
 });
 
+describe('readJsonBounded closes the response when it fails', () => {
+  const more = [enc('[1,2,'), enc('3,4,'), enc('5]')];
+  const stream = { maxParseBytes: 0, hardMaxBytes: 1e6, onItem: () => {}, loadStream };
+  const boom = new Error('boom');
+  const cases: Array<[string, Uint8Array[], ReadJsonBoundedOptions, object]> = [
+    ['invalid JSON', [enc('[1,2'), enc('<html>'), enc('more')], stream, { kind: 'invalid' }],
+    ['a failed loadStream()', more, { ...stream, loadStream: () => Promise.reject(boom) }, boom],
+    ['an onItem error', more, { ...stream, onItem: () => { throw boom; } }, boom],
+    ['a rejected onItem', more, { ...stream, onItem: () => Promise.reject(boom) }, boom],
+    ['an abort', more, { ...stream, signal: { aborted: true, addEventListener() {}, removeEventListener() {} } }, { kind: 'aborted' }],
+    ['no stream parser', more, { maxParseBytes: 0, hardMaxBytes: 1e6, onItem: () => {} }, { kind: 'no-stream-parser' }],
+  ];
+  for (const [name, chunks, o, error] of cases) {
+    it(`${name}: cancelled once, without waiting, and the same error is thrown`, async () => {
+      for (const cancel of [() => Promise.reject(new Error('cancel failed')), () => new Promise<void>(() => {}), () => { throw new Error('cancel failed'); }]) {
+        const reader = readerOf(chunks);
+        let cancels = 0;
+        reader.cancel = () => { cancels++; return cancel(); };
+        const e = await Promise.race([readJsonBounded(reader, o).catch((x: unknown) => x), new Promise((r) => setTimeout(() => r('stuck'), 500))]);
+        if (error === boom) expect(e).toBe(boom); else expect(e).toMatchObject(error);
+        expect(cancels).toBe(1);
+      }
+    });
+  }
+
+  it('a complete read is not cancelled', async () => {
+    const reader = readerOf(more);
+    await readJsonBounded(reader, stream);
+    expect(reader.cancelled).toBe(false);
+  });
+});
+
 describe('INGEST_LIMITS (§2.8)', () => {
   it('per DeviceClass', () => {
     const MiB = 1024 * 1024;

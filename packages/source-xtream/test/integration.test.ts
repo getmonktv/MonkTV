@@ -1,6 +1,6 @@
 // Integration against the local mock (tests/iptv-mock/server.mjs). Synthetic data only; no provider is contacted.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createHttpRouter, createRedactingLogger } from '@tuo/source-core';
+import { createAccountMeter, createHttpRouter, createRedactingLogger } from '@tuo/source-core';
 import type { FetchLike, LiveRow, MediaKind, MovieRow, SourceContext } from '@tuo/source-core';
 import { runSourceConformance } from '@tuo/source-core/testing';
 // @ts-ignore -- plain ESM module without types
@@ -274,6 +274,30 @@ describe('fallback loop guard: 3 consecutive category failures', () => {
     const r = await xtreamSource.open({ base: 'http://mem.test', user: 'a', pass: 'b' }, ctx).sync(['live'], sinks, { signal: NEVER, paused: () => false, limits: limits() });
     expect(r[0]).toMatchObject({ rows: 0, partial: true });
     expect(seen).toEqual(['get_live_categories:', 'get_live_streams:', 'get_live_streams:1', 'get_live_streams:2', 'get_live_streams:3']);
+  });
+});
+
+describe('a list that is an HTML page with status 200', () => {
+  it('meter max 1, streaming parser: the sync ends partial, account() is answered and no API slot stays taken', async () => {
+    const enc = (s: string) => new TextEncoder().encode(s);
+    const f: FetchLike = async (url) => {
+      const action = new URL(url).searchParams.get('action');
+      const text = !action ? '{"user_info":{"auth":1,"status":"Active","max_connections":"1","active_cons":"1"}}'
+        : action === 'get_live_categories' ? '[{"category_id":"1","category_name":"A"}]' : '<html>panel error</html>';
+      const chunks = [enc(text)];
+      return { status: 200, ok: true, url, redirected: false, headers: { get: () => null }, arrayBuffer: async () => enc(text).buffer,
+        body: { getReader: () => ({ read: async () => (chunks.length ? { done: false, value: chunks.shift() } : { done: true }), cancel: async () => {} }) } } as any;
+    };
+    const meter = createAccountMeter(1);
+    const ctx: SourceContext = {
+      http: createHttpRouter({ fetch: f, canSetForbiddenHeaders: true, corsApplies: false }, { policy: { minSpacingMs: 0 }, meterFor: () => meter }),
+      signal: NEVER, log: createRedactingLogger({ debug() {}, info() {}, warn() {}, error() {} }, () => []), target: WEB, now: () => Date.now(),
+    };
+    const within = <T>(p: Promise<T>): Promise<T | 'stuck'> => Promise.race([p, new Promise<'stuck'>((r) => setTimeout(() => r('stuck'), 1000))]);
+    const session = xtreamSource.open({ base: 'http://mem.test', user: 'a', pass: 'b' }, ctx);
+    const reports = await within(session.sync(['live'], recordingSinks().sinks, { signal: NEVER, paused: () => false, limits: limits({ jsonParseMaxBytes: 0 }) }));
+    const account = await within(session.account!(NEVER));
+    expect([reports, account, meter.api]).toMatchObject([[{ kind: 'live', rows: 0, partial: true }], { status: 'active', activeConnections: 1 }, 0]);
   });
 });
 

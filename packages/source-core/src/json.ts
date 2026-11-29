@@ -76,7 +76,17 @@ export class JsonBoundedError extends Error {
   constructor(kind: JsonBoundedErrorKind, message: string) { super(message); this.name = 'JsonBoundedError'; this.kind = kind; }
 }
 
+/** On any error the body is cancelled (not waited for), so the router frees its lane and API slot at once. */
 export async function readJsonBounded(body: ByteReaderLike, o: ReadJsonBoundedOptions): Promise<ReadJsonBoundedResult> {
+  try {
+    return await readItems(body, o);
+  } catch (e) {
+    try { body.cancel().then(undefined, () => undefined); } catch (_e) { /* ignore */ }
+    throw e;
+  }
+}
+
+async function readItems(body: ByteReaderLike, o: ReadJsonBoundedOptions): Promise<ReadJsonBoundedResult> {
   const yieldEvery = o.yieldEvery ?? 2000;
   const slice = o.sliceBytes ?? 65_536;
   let items = 0, sinceYield = 0, bytes = 0;
@@ -116,10 +126,7 @@ export async function readJsonBounded(body: ByteReaderLike, o: ReadJsonBoundedOp
     // (EOF inside the value) from invalid input.
   }
 
-  if (!o.loadStream) {
-    try { await body.cancel(); } catch (_e) { /* ignore */ }
-    throw new JsonBoundedError('no-stream-parser', 'body needs the streaming parser but no loadStream was given');
-  }
+  if (!o.loadStream) throw new JsonBoundedError('no-stream-parser', 'body needs the streaming parser but no loadStream was given');
   const mod = await o.loadStream();
   const pending: unknown[] = [];
   const stream = mod.createJsonItemStream((v) => { pending.push(v); });
