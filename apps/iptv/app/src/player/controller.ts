@@ -14,7 +14,7 @@
 // min(device limit, allowance). A zap burst costs one open; a live drop gets a bounded recovery (3 per channel in 5 min
 // at 2/5/10 s) that waits for the network or, after a reset on a healthy network, for a free slot, instead of evicting
 // another viewer.
-import { emptyTracks, makeError, type Player, type PlayerError, type PlayerSource } from '@tuo/player-core';
+import { classifyError, emptyTracks, makeError, type Player, type PlayerError, type PlayerSource } from '@tuo/player-core';
 import {
   RowFlag, createAccountMeter, createConnectionGuard, type BuildTarget, type ConnectionGuard, type ItemKey, type ItemRef, type LessonStore, type MediaKind,
   type PlayResolver, type RemoteId, type RowView, type SourceId, type StreamLease,
@@ -54,9 +54,6 @@ export interface ControllerDeps {
   network?: { online(): boolean; waitOnline(ms: number): Promise<boolean> };
   /** How long a released stream may still count on the panel (default RELEASE_LAG_MS). */
   releaseLagMs?: number;
-  now?(): number;
-  setTimeout?(fn: () => void, ms: number): unknown;
-  clearTimeout?(h: unknown): void;
 }
 
 /** A CH± within this long of the previous press is part of a burst (it waits for the key to rest). */
@@ -118,7 +115,7 @@ export function effectiveLimit(setting: unknown, allowance: number | undefined, 
   const a = typeof allowance === 'number' && allowance >= 1 && Number.isFinite(allowance) ? Math.floor(allowance) : undefined;
   if (setting === 'unlimited') return Infinity;
   const n = Number(setting);
-  if (setting !== undefined && setting !== null && setting !== '' && Number.isInteger(n) && n >= 1) return a !== undefined ? Math.min(n, a) : n;
+  if (Number.isInteger(n) && n >= 1) return a !== undefined ? Math.min(n, a) : n;
   // `active` counts this device's own streams too; they are never credited back, so a count that still holds one errs towards 1.
   return a !== undefined && latest && latest.max - latest.active >= 2 ? 2 : 1;
 }
@@ -139,16 +136,16 @@ const isFull = (a: AdmitAnswer | undefined): boolean =>
 const isComplete = (a: AdmitAnswer | undefined): a is { active: number; max: number } =>
   !!a && typeof a.active === 'number' && typeof a.max === 'number' && a.max > 0 && a.active >= 0;
 
-const defaultNetwork = (setT: (fn: () => void, ms: number) => unknown): NonNullable<ControllerDeps['network']> => ({
+const defaultNetwork: NonNullable<ControllerDeps['network']> = {
   online: () => typeof navigator === 'undefined' || (navigator as { onLine?: boolean }).onLine !== false,
   waitOnline: (ms) => new Promise<boolean>((resolve) => {
     const w = typeof window !== 'undefined' ? window : undefined;
     let done = false;
     const on = (): void => { if (done) return; done = true; if (w) w.removeEventListener('online', on); resolve(true); };
     if (w) w.addEventListener('online', on);
-    setT(() => { if (done) return; done = true; if (w) w.removeEventListener('online', on); resolve(false); }, ms);
+    setTimeout(() => { if (done) return; done = true; if (w) w.removeEventListener('online', on); resolve(false); }, ms);
   }),
-});
+};
 
 type PlayArg = Parameters<PlaybackController['play']>[0] & {
   /** row index in the section (zap context) */ idx?: number;
@@ -212,23 +209,20 @@ export interface AppPlaybackController extends PlaybackController {
 
 /** Containers canPlay answers for (Ext enum order); 'none' and 'other' stay 'unknown'. */
 const EXT_NAMES = ['', 'ts', 'm3u8', 'mp4', 'mkv', 'avi'];
-const VERDICT_KINDS: readonly MediaKind[] = ['live', 'movie', 'series'];
+const KINDS: readonly MediaKind[] = ['live', 'movie', 'series'];
 const sameLang = (a: string | undefined, want: string): boolean => !!a && a.toLowerCase().split(/[-_]/)[0] === want.toLowerCase().split(/[-_]/)[0];
 
 const keyOf = (ref: { source: SourceId; kind: MediaKind; rid: RemoteId }, episode?: { rid: RemoteId }): string =>
   `${ref.source}|${ref.kind}|${String(ref.rid)}${episode ? `|e|${String(episode.rid)}` : ''}`;
 
 export function createPlaybackController(deps: ControllerDeps): AppPlaybackController {
-  const now = deps.now ?? (() => Date.now());
-  const setT = deps.setTimeout ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
-  const clearT = deps.clearTimeout ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>));
   const meters = new Map<string, ReturnType<typeof createAccountMeter>>();
   const guard: ConnectionGuard = deps.guard ?? createConnectionGuard((account) => {
     let m = meters.get(account);
     if (!m) { m = createAccountMeter(1); meters.set(account, m); }
     return m;
   });
-  const network = deps.network ?? defaultNetwork(setT);
+  const network = deps.network ?? defaultNetwork;
   const releaseLag = deps.releaseLagMs ?? RELEASE_LAG_MS;
   /** The one stream lease this controller holds (one player surface, §5.12). */
   let holder: { s: Session; lease: StreamLease; account: string } | undefined;
@@ -263,8 +257,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   /** When the last tune opened a stream (load called): the zap burst window is measured from it. */
   let lastOpenAt = -Infinity;
   /** A CH± press whose session has not started: the key still rests (timer), or its row is being read. */
-  let tune: { pos: number; timer?: unknown } | undefined;
-  let progressTimer: unknown;
+  let tune: { pos: number; timer?: ReturnType<typeof setTimeout> } | undefined;
+  let progressTimer: ReturnType<typeof setInterval> | undefined;
   /** The app is hidden: no play starts, the newest one is kept in hiddenResume for show. */
   let hidden = false;
   let hiddenResume: PlayArg | undefined;
@@ -272,7 +266,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   /** The layout hide replaced with 'hidden': show restores it unless a screen chose one meanwhile. */
   let hiddenLayout: PlaybackState['layout'] | undefined;
   let verdictsRev = 0;
-  let warming: Promise<void> | undefined;
+  let warming = false;
   const defaultOrders = new WeakMap<SectionView, { rev: number; list: Uint32Array }>();
   let st: PlaybackState = {
     status: 'idle', layout: 'hidden', live: false, currentTime: 0, duration: NaN, tracks: emptyTracks(),
@@ -356,7 +350,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   }
 
   function cfgOf(source: SourceId): Promise<PlayCfg> {
-    const of = VERDICT_KINDS.map((k) => deps.data.section(source, k));
+    const of = KINDS.map((k) => deps.data.section(source, k));
     const hit = cfgCache.get(source);
     if (hit && hit.of.every((x, i) => x === of[i])) return hit.p;
     const e = { p: new Promise<PlayCfg>((resolve) => { resolve(deps.data.playCfg(source)); }), of };
@@ -370,20 +364,13 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     if (!s || st.live || !player) return;
     const { currentTime, duration } = player.getState();
     if (!(duration > 0) || !Number.isFinite(duration) || !(currentTime > 0)) return;
-    try { await deps.data.user.setProgress(s.key as ItemKey, { pos: currentTime, dur: duration, at: now() }); } catch (_e) { /* storage: playback goes on */ }
+    try { await deps.data.user.setProgress(s.key as ItemKey, { pos: currentTime, dur: duration, at: Date.now() }); } catch (_e) { /* storage: playback goes on */ }
   }
-
-  function startProgressTimer(): void {
-    stopProgressTimer();
-    const tick = (): void => { progressTimer = setT(() => { void saveProgress(); tick(); }, PROGRESS_EVERY_MS); };
-    tick();
-  }
-  function stopProgressTimer(): void { if (progressTimer !== undefined) clearT(progressTimer); progressTimer = undefined; }
 
   /** Notes a released stream of `account` (the panel may still count it for a while). */
   function noteReleased(account: string): void {
     const l = released.get(account) ?? [];
-    l.push(now());
+    l.push(Date.now());
     released.set(account, l);
   }
   /** Releases the controller's lease (only `only`'s, when given) and notes the release, unless the panel refused the
@@ -397,7 +384,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   }
   /** Release times (oldest first) of this account's streams (TS, HLS and VOD alike) released less than `ms` ago. */
   function releasedWithin(account: string, ms: number): number[] {
-    const t = now();
+    const t = Date.now();
     const keep = Math.max(releaseLag, RELEASE_WAIT_MAX_MS, UNASKED_RELEASE_LAG_MS);
     const all = (released.get(account) ?? []).filter((x) => t - x < keep);
     if (all.length) released.set(account, all); else released.delete(account);
@@ -406,7 +393,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   /** The panel's last answer, when it is fresh enough for Auto. */
   function freshUsage(account: string): { active: number; max: number } | undefined {
     const u = usage.get(account);
-    return u && now() - u.at < USAGE_FRESH_MS ? u : undefined;
+    return u && Date.now() - u.at < USAGE_FRESH_MS ? u : undefined;
   }
   /** The account's allowance: the panel's last answer, else the stored max_connections; undefined = unknown. */
   function allowanceOf(account: string, stored: number | undefined): number | undefined {
@@ -427,14 +414,14 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     if (a) { try { a.abort(); } catch (_e) { /* already aborted */ } }
   }
   function cancelWaits(): void { for (const c of Array.from(cancels)) c(); }
-  function cancelTune(): void { if (tune && tune.timer !== undefined) clearT(tune.timer); tune = undefined; }
+  function cancelTune(): void { if (tune) clearTimeout(tune.timer); tune = undefined; }
   /** Resolves `p`'s value, or `fallback` after `ms` or when cancelled (stop, a new play). */
   function bounded<T>(p: Promise<T> | undefined, ms: number, fallback: T): Promise<T> {
     return new Promise<T>((resolve) => {
       let done = false;
-      const finish = (v: T): void => { if (done) return; done = true; cancels.delete(cancel); clearT(h); resolve(v); };
+      const finish = (v: T): void => { if (done) return; done = true; cancels.delete(cancel); clearTimeout(h); resolve(v); };
       const cancel = (): void => finish(fallback);
-      const h = setT(() => finish(fallback), ms);
+      const h = setTimeout(() => finish(fallback), ms);
       cancels.add(cancel);
       if (p) p.then(finish, () => finish(fallback));
     });
@@ -464,7 +451,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       const prev = others.get(account);
       const o = r === 0 ? hi : prev === undefined ? lo : Math.min(hi, Math.max(lo, prev));
       others.set(account, o);
-      usage.set(account, { active: Math.min(a.active, o + held), max: a.max, at: now() });
+      usage.set(account, { active: Math.min(a.active, o + held), max: a.max, at: Date.now() });
     }
     return a;
   }
@@ -507,7 +494,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
         const mine = releasedWithin(account, lag);
         if (local || !mine.length) return 'go';
         waiting(s, true);
-        if (!(await sleep(Math.max(1, mine[0]! + lag - now()), s))) return 'stale';
+        if (!(await sleep(Math.max(1, mine[0]! + lag - Date.now()), s))) return 'stale';
       }
     } finally { waiting(s, false); }
   }
@@ -604,7 +591,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const resume = !src.live ? deps.data.user.progress(s.key as ItemKey) : undefined;
     if (resume && resume.pos > 60 && !deps.data.user.isWatched(s.key as ItemKey) && src.startPosition === undefined) src.startPosition = resume.pos;
     deps.marks('zap:load-called');
-    lastOpenAt = now();
+    lastOpenAt = Date.now();
     set({ live: !!src.live });
     const abort = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
     loadAbort = abort;
@@ -614,12 +601,14 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       // A fatal load error also arrives as the player's 'error' event, which handles it (once); aborts need nothing.
       return;
     }
-    if (s.token === token) startProgressTimer();
+    if (s.token !== token) return;
+    clearInterval(progressTimer);
+    progressTimer = setInterval(() => { void saveProgress(); }, PROGRESS_EVERY_MS);
   }
 
   /** Bounded live recovery after a drop (ARVIO #866 point 1, #867): stop + release first, then wait, then reacquire. */
   async function recoverLive(s: Session, e: PlayerError): Promise<void> {
-    const t = now();
+    const t = Date.now();
     const log = (reconnects.get(s.key) ?? []).filter((x) => t - x < RECONNECT_WINDOW_MS);
     if (log.length >= RECONNECT_DELAYS_MS.length) { reconnects.set(s.key, log); giveUp(s, e); return; }
     log.push(t);
@@ -638,13 +627,13 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     } else if (s.canAdmit && e.code === 'NETWORK_UNREACHABLE') {
       // A reset or EOF on a healthy network looks like an eviction by another device: reconnect only once the panel
       // shows a free slot (our own lost connection can linger in its count), else "account full".
-      const end = now() + EVICTION_WAIT_MS;
+      const end = Date.now() + EVICTION_WAIT_MS;
       for (;;) {
         const a = await askPanel(s.ref.source, s.account ?? s.ref.source);
         if (s.token !== token || sess !== s) return;
         // Not full: the reconnect still goes through the open gate (the panel may count our lost stream).
         if (!isFull(a)) break;
-        if (now() + EVICTION_POLL_MS > end) { giveUp(s, accountFullError(a)); return; }
+        if (Date.now() + EVICTION_POLL_MS > end) { giveUp(s, accountFullError(a)); return; }
         if (!(await sleep(EVICTION_POLL_MS, s))) return;
       }
     }
@@ -724,9 +713,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     try {
       await start(req, s);
     } catch (e) {
-      if (s.token !== token) return;
-      const err = e && typeof e === 'object' && 'code' in e && 'category' in e ? e as PlayerError : makeError('UNKNOWN', { message: String((e as Error)?.message ?? e) });
-      await onError(err);
+      if (s.token === token) await onError(classifyError(e));
     }
   }
 
@@ -734,7 +721,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const mine = ++token;
     cancelWaits();
     cancelTune();
-    stopProgressTimer();
+    clearInterval(progressTimer);
     void saveProgress(); // reads the position now: the write never delays the close
     sess = undefined;
     // With the session goes its ref: screens have nothing to step from or reuse. The layer is hidden at once too, but the
@@ -792,14 +779,16 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     if (sec) set({ row: { ref: s.ref, name: sec.name(idx), ext: sec.ext[idx] ?? 0 } });
   }
 
-  /** Verdicts for every container × kind in one pass, then one change notification (cells re-read canPlay). */
+  /** Verdicts for every container, live or not (films and series share theirs), in one pass, then one change
+   *  notification (cells re-read canPlay). */
   function warmVerdicts(): void {
     if (warming) return;
-    warming = ensurePlayer().then((p) => Promise.all(VERDICT_KINDS.map((kind) => Promise.all(EXT_NAMES.map((ext, code) => {
+    warming = true;
+    ensurePlayer().then((p) => Promise.all([true, false].map((live) => Promise.all(EXT_NAMES.map((ext, code) => {
       if (!ext) return undefined;
-      return p.canPlay({ url: `https://invalid.example/x.${ext}`, live: kind === 'live', hints: { filename: `x.${ext}` } })
-        .then((r) => { verdicts.set(`${kind}:${code}`, r.verdict === 'no' ? 'no' : r.verdict === 'yes' ? 'yes' : 'unknown'); }, () => undefined);
-    }))))).then(() => { verdictsRev++; set({}); }, () => { warming = undefined; });
+      return p.canPlay({ url: `https://invalid.example/x.${ext}`, live, hints: { filename: `x.${ext}` } })
+        .then((r) => { verdicts.set(`${live}:${code}`, r.verdict === 'no' ? 'no' : r.verdict === 'yes' ? 'yes' : 'unknown'); }, () => undefined);
+    }))))).then(() => { verdictsRev++; set({}); }, () => { warming = false; });
   }
 
   const api: AppPlaybackController = {
@@ -823,7 +812,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       if (!list || !list.length) return;
       let pos = tune ? tune.pos : posIn(list, s.idx);
       if (pos < 0) pos = delta > 0 ? -1 : 0;
-      const t = now();
+      const t = Date.now();
       // Part of a burst: within 1.5 s of the previous press, within 4 s of the last tune that opened a stream, or a tune
       // still pending. A burst opens one stream, 500 ms after its last press; an isolated CH± tunes at once.
       const burst = t - lastZapAt < ZAP_WINDOW_MS || t - lastOpenAt < ZAP_BURST_WINDOW_MS || (tune !== undefined && tune.timer !== undefined);
@@ -831,7 +820,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       cancelTune();
       const me: NonNullable<typeof tune> = tune = { pos: (pos + delta + list.length) % list.length };
       if (!burst) { tuneTo(me, list, delta); return; }
-      me.timer = setT(() => { me.timer = undefined; tuneTo(me, list, delta); }, ZAP_DELAY_MS);
+      me.timer = setTimeout(() => { me.timer = undefined; tuneTo(me, list, delta); }, ZAP_DELAY_MS);
     },
     stop() { hiddenResume = undefined; hiddenLayout = undefined; return stopInternal(); },
     // Without a rect the previous preview/mini box is kept (Back from full screen to the preview pane).
@@ -842,7 +831,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     canPlay(row) {
       // The player's own canPlay with the build's caps table, on a synthetic source per container: all containers are
       // answered in one pass on the first call; until then 'unknown', and verdictRev() + a state notification announce them.
-      const hit = verdicts.get(`${row.ref.kind}:${row.containerExt ?? row.ext}`);
+      const hit = verdicts.get(`${row.ref.kind === 'live'}:${row.containerExt ?? row.ext}`);
       if (hit) return hit;
       warmVerdicts();
       return 'unknown';

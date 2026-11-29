@@ -169,9 +169,6 @@ function setup(o: {
     ...(o.ownGuard ? {} : { guard }),
     ...(o.settings ? { sourceSettings: () => o.settings } : o.settingsOf ? { sourceSettings: o.settingsOf } : {}),
     ...(o.languages ? { languages: () => o.languages! } : {}),
-    now: () => Date.now(),
-    setTimeout: (fn, ms) => setTimeout(fn, ms),
-    clearTimeout: (h) => clearTimeout(h as never),
   });
   return { c, player, guard, meter, progress, marks, awake, activity, panel, history };
 }
@@ -1802,7 +1799,8 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
 
   it('canPlay: movies and series share their verdicts, one notification, and a player that could not be made is made again', async () => {
     let n = 0;
-    const { c } = setup({ createPlayer: async (p) => { if (n++ === 0) throw new Error('chunk'); return p; } });
+    const { c, player } = setup({ createPlayer: async (p) => { if (n++ === 0) throw new Error('chunk'); return p; } });
+    const asked = vi.spyOn(player, 'canPlay');
     const row = (kind: 'live' | 'movie' | 'series', ext: number): RowView => ({ ref: { source: 'src_a', kind, rid: 1 }, name: 'M', ext, containerExt: ext });
     const seen: number[] = [];
     c.on(() => seen.push(c.verdictRev()));
@@ -1812,6 +1810,7 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
     for (let k = 0; k < 3; k++) c.canPlay(row('live', 1));
     await vi.advanceTimersByTimeAsync(0);
     expect([n, c.verdictRev(), seen]).toEqual([2, 1, [1]]);
+    expect(asked.mock.calls.length).toBe(10);           // 5 containers, live or not
     for (const ext of [1, 2, 3, 4, 5]) {
       const want = ext >= 4 ? 'no' : 'yes';
       expect((['live', 'movie', 'series'] as const).map((k) => c.canPlay(row(k, ext)))).toEqual([want, want, want]);
