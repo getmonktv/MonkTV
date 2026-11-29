@@ -5,15 +5,13 @@
 // The TMDB typings package is a root devDependency for type tests only and is never imported here.
 import { createPriorityDispatcher, failedResult, parseMetaId, scoreMatch, tmdbId } from '@tuo/meta-core';
 import type {
-  ImageRef, MetaContext, MetaField, MetaId, MetaMatch, MetaProvider, MetaProviderDescriptor, MetaProviderEntry, MetaQuery, MetaRecord,
-  PriorityDispatcher,
+  ImageRef, MetaContext, MetaField, MetaId, MetaMatch, MetaProvider, MetaQuery, MetaRecord, PriorityDispatcher,
 } from '@tuo/meta-core';
 import type { TmdbFindResult, TmdbImage, TmdbMovieDetails, TmdbMovieResult, TmdbSearch, TmdbTvDetails, TmdbTvResult } from './wire';
 
 export type * from './wire';
 
 export const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
-/** Notice required by the TMDB terms; shown on About and on detail screens that display TMDB data. */
 
 export interface TmdbOptions {
   /** v3 API key. Omitted: `ctx.secrets.apiKey` is used per call. */
@@ -25,7 +23,6 @@ export interface TmdbOptions {
 }
 
 type Params = Record<string, string | number | undefined>;
-type Got<T> = { ok: true; json: T } | { ok: false };
 
 const PROVIDES: readonly MetaField[] = ['title', 'plot', 'cast', 'images', 'logo', 'ratings.tmdb', 'trailer', 'genres'];
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -96,9 +93,10 @@ export function createTmdb(o: TmdbOptions = {}): MetaProvider {
   const dispatcher = o.dispatcher || createPriorityDispatcher({ lanes: { immediate: 2, deferred: 1, background: 1 } });
   const kinds = new Map<string, 'movie' | 'series'>();
 
-  async function req<T>(ctx: MetaContext, path: string, params: Params): Promise<Got<T>> {
+  /** The JSON answer, or undefined on any failure. */
+  async function req<T>(ctx: MetaContext, path: string, params: Params): Promise<T | undefined> {
     const key = o.apiKey || (ctx.secrets && ctx.secrets.apiKey);
-    if (!key) return { ok: false };
+    if (!key) return undefined;
     let url = `${(o.baseUrl || ctx.baseUrl || TMDB_BASE_URL).replace(/\/+$/, '')}/${path}?api_key=${encodeURIComponent(key)}`;
     for (const k of Object.keys(params)) {
       const v = params[k];
@@ -109,14 +107,14 @@ export function createTmdb(o: TmdbOptions = {}): MetaProvider {
       const res = await dispatcher.run(lane, () => ctx.http.for(url).get(url, {
         as: 'json', lane: lane === 'background' ? 'background' : 'foreground', signal: ctx.signal, timeoutMs: o.timeoutMs || 15_000, maxBytes: MAX_BYTES,
       }), { signal: ctx.signal });
-      if (res.status < 200 || res.status >= 300 || !res.json || typeof res.json !== 'object') return { ok: false };
-      return { ok: true, json: res.json as T };
+      if (res.status < 200 || res.status >= 300 || !res.json || typeof res.json !== 'object') return undefined;
+      return res.json as T;
     } catch (_e) {
-      return { ok: false };
+      return undefined;
     }
   }
 
-  async function search(ctx: MetaContext, q: MetaQuery, year: number | undefined): Promise<Got<TmdbSearch<TmdbMovieResult & TmdbTvResult>>> {
+  async function search(ctx: MetaContext, q: MetaQuery, year: number | undefined): Promise<TmdbSearch<TmdbMovieResult & TmdbTvResult> | undefined> {
     const movie = q.kind === 'movie';
     const p: Params = { query: q.title.title, include_adult: 'false', language: languageChain(ctx.lang)[0] };
     if (year) p[movie ? 'year' : 'first_air_date_year'] = year;
@@ -128,18 +126,18 @@ export function createTmdb(o: TmdbOptions = {}): MetaProvider {
     if (q.ids.tmdb) return [{ id: tmdbId(q.kind, q.ids.tmdb), score: 100, via: 'provider-id' }];
     if (q.ids.imdb) {
       const r = await req<TmdbFindResult>(ctx, `find/${encodeURIComponent(q.ids.imdb)}`, { external_source: 'imdb_id' });
-      if (!r.ok) return failedResult([]);
-      const hit = ((movie ? r.json.movie_results : r.json.tv_results) || [])[0];
+      if (!r) return failedResult([]);
+      const hit = ((movie ? r.movie_results : r.tv_results) || [])[0];
       if (hit) return [{ id: tmdbId(q.kind, hit.id), score: 100, via: 'external-id' }];
     }
     if (!q.title.title) return [];
     const year = q.year || q.title.year;
     let r = await search(ctx, q, year);
     // TMDB's year filter is exact; one retry without it lets the ±1 year case score (+8) instead of vanishing.
-    if (r.ok && year && !(r.json.results && r.json.results.length)) r = await search(ctx, q, undefined);
-    if (!r.ok) return failedResult([]);
+    if (r && year && !(r.results && r.results.length)) r = await search(ctx, q, undefined);
+    if (!r) return failedResult([]);
     const out: MetaMatch[] = [];
-    for (const c of (r.json.results || []).slice(0, SEARCH_MAX)) {
+    for (const c of (r.results || []).slice(0, SEARCH_MAX)) {
       if (typeof c.id !== 'number') continue;
       const y = yearOf(movie ? c.release_date : c.first_air_date);
       const names = movie ? [c.title, c.original_title] : [c.name, c.original_name];
@@ -156,8 +154,8 @@ export function createTmdb(o: TmdbOptions = {}): MetaProvider {
     let kind: 'movie' | 'series', num: number;
     if (pid.space === 'imdb') {
       const r = await req<TmdbFindResult>(ctx, `find/${pid.imdb}`, { external_source: 'imdb_id' });
-      if (!r.ok) return failedResult({});
-      const m = r.json.movie_results && r.json.movie_results[0], t = r.json.tv_results && r.json.tv_results[0];
+      if (!r) return failedResult({});
+      const m = r.movie_results && r.movie_results[0], t = r.tv_results && r.tv_results[0];
       const hint = kinds.get(pid.imdb);
       const hit = hint === 'series' ? t || m : m || t;
       if (!hit) return {};
@@ -176,16 +174,16 @@ export function createTmdb(o: TmdbOptions = {}): MetaProvider {
     const main = await req<TmdbMovieDetails & TmdbTvDetails>(ctx, path, {
       language: primary, append_to_response: append.join(','), include_image_language: primary === 'en' ? 'en,null' : `${primary},en,null`,
     });
-    if (!main.ok) return failedResult({});
-    const rec = mapDetails(main.json, kind, primary);
+    if (!main) return failedResult({});
+    const rec = mapDetails(main, kind, primary);
     let lang = primary;
     if ((wants('plot') && !rec.overview) || (wants('title') && !rec.title)) {
       for (const l of chain.slice(1)) {
         const r = await req<TmdbMovieDetails & TmdbTvDetails>(ctx, path, { language: l });
-        if (!r.ok) break;
-        const t = kind === 'movie' ? r.json.title : r.json.name;
+        if (!r) break;
+        const t = kind === 'movie' ? r.title : r.name;
         if (!rec.title && t) rec.title = t;
-        if (!rec.overview && r.json.overview) { rec.overview = r.json.overview; lang = l; }
+        if (!rec.overview && r.overview) { rec.overview = r.overview; lang = l; }
         if (rec.overview) break;
       }
     }

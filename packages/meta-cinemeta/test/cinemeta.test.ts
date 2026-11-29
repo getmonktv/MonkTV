@@ -131,6 +131,33 @@ describe('createCinemeta limits and failures', () => {
     expect(peak).toBe(2);
   });
 
+  it('identical calls at the same time share one request and its success or failure; a failure is not kept', async () => {
+    const pending: { url: string; resolve(r: HttpResult): void; reject(e: unknown): void }[] = [];
+    const fake: HttpRouter = { for: () => ({ get: (url) => new Promise((resolve, reject) => { pending.push({ url, resolve, reject }); }) }) };
+    const answer = (json: unknown, status = 200, cacheControl: string | null = null): HttpResult =>
+      ({ status, finalUrl: '', redirected: false, headers: (n) => (n === 'cache-control' ? cacheControl : null), json });
+    const c = createCinemeta({ now: () => 0 });
+    const ctx = metaCtx(fake, base);
+    c.lookup(q('X (2000)', { imdb: 'tt1' }), ctx);   // tt1 is a movie: one request per fetch
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const both = async (settle: (p: typeof pending[number]) => void) => {
+      const calls = [c.fetch('imdb:tt1', [], ctx), c.fetch('imdb:tt1', [], ctx)];
+      await tick();
+      expect(pending.map((p) => p.url)).toEqual([`${base}/meta/movie/tt1.json`]);
+      settle(pending.pop()!);
+      const out = await Promise.all(calls);
+      return out.map((r) => [r, isFailedResult(r)]);
+    };
+    for (const settle of [(p: typeof pending[number]) => p.reject(new Error('network')), (p: typeof pending[number]) => p.resolve(answer({ meta: { name: 'X' } }, 500)),
+      (p: typeof pending[number]) => p.resolve(answer(null)), (p: typeof pending[number]) => p.resolve(answer('html'))]) {
+      expect(await both(settle)).toEqual([[{}, true], [{}, true]]);
+    }
+    const ok = [{ id: 'imdb:tt1', imdb: 'tt1', lang: 'en', title: 'X' }, false];
+    expect(await both((p) => p.resolve(answer({ meta: { name: 'X' } })))).toEqual([ok, ok]);   // no max-age: asked again
+    expect(await both((p) => p.resolve(answer({ meta: { name: 'X' } }, 200, 'max-age=60')))).toEqual([ok, ok]);
+    expect([await c.fetch('imdb:tt1', [], ctx), pending.length]).toEqual([ok[0], 0]);          // cached
+  });
+
   it('429 and dead hosts are non-fatal and marked failed; linkMeta does not cache them', async () => {
     const { http } = recordingRouter();
     const c = createCinemeta();
