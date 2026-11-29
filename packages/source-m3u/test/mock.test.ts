@@ -1,14 +1,14 @@
 // Integration against the local mock (tests/iptv-mock, synthetic data only): single pass, credential scan, identity
 // with the Xtream ids, conformance kit, user-scale timing and the huge TV-stress stream with tv-low caps.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { INGEST_LIMITS } from '@tuo/source-core';
-import type { FetchLike } from '@tuo/source-core';
+import { createAccountMeter, createHttpRouter, INGEST_LIMITS } from '@tuo/source-core';
+import type { ByteChunk, FetchLike } from '@tuo/source-core';
 import { runSourceConformance } from '@tuo/source-core/testing';
 // @ts-ignore -- plain ESM module without types
 import { startMock } from '../../../tests/iptv-mock/server.mjs';
 import { m3uSource } from '../src/index';
 import { m3uResolver } from '../src/resolver';
-import { ctxFor, runSync } from './helpers';
+import { ctxFor, enc, runSync } from './helpers';
 
 const U = 'u1', P = 'p@ss/1', PE = encodeURIComponent(P);
 const fetchLike: FetchLike = (url, init) => fetch(url, init as RequestInit) as unknown as ReturnType<FetchLike>;
@@ -95,6 +95,83 @@ describe('mock get.php (small)', () => {
       expect(failures).toEqual([]);
     } finally { await m2.close(); }
   }, 60_000);
+});
+
+describe('playback starts during the download (real router, meter max 1)', () => {
+  const LIST = 'http://mem.test/get.php', OTHER = 'http://mem.test/other', BACK = 'http://mem.test/background';
+  const wait = (ms: number) => new Promise((res) => setTimeout(res, ms));
+  /** The first playlist chunk pauses background work; the second read waits for `gate`. */
+  function setup(gate: Promise<void>) {
+    const s = { paused: false, started: [] as string[], cancelled: 0 };
+    const f = (async (url: string) => {
+      s.started.push(url);
+      let i = 0;
+      const read = async (): Promise<ByteChunk> => {
+        if (url !== LIST) return i++ ? { done: true, value: undefined } : { done: false, value: enc('{}') };
+        if (++i === 1) s.paused = true;
+        if (i === 2) await gate;
+        return i > 4 ? { done: true, value: undefined } : { done: false, value: enc(`#EXTINF:-1,C${i}\nhttp://mem.test/live/a/b/${i}.ts\n`) };
+      };
+      return { status: 200, ok: true, url, redirected: false, headers: { get: () => null },
+        body: { getReader: () => ({ read, cancel: async () => { s.cancelled++; } }) } };
+    }) as unknown as FetchLike;
+    const meter = createAccountMeter(1);
+    const http = createHttpRouter({ fetch: f, canSetForbiddenHeaders: false, corsApplies: false },
+      { policy: { minSpacingMs: 0 }, paused: () => s.paused, pausePollMs: 20, meterFor: () => meter });
+    return { s, f, meter, http, ctx: { ...ctxFor(f), http } };
+  }
+  const within = <T>(p: Promise<T>): Promise<T | 'stuck'> => Promise.race([p, new Promise<'stuck'>((r) => setTimeout(() => r('stuck'), 1000))]);
+
+  it('the download finishes and frees its slot: a queued foreground request runs, no new background request starts', async () => {
+    let open!: () => void;
+    const { s, f, meter, http, ctx } = setup(new Promise((r) => { open = r; }));
+    const sync = runSync({ url: LIST }, f, { ctx, kinds: ['live'], paused: () => s.paused });
+    await wait(20);
+    expect([s.paused, s.started, meter.api]).toEqual([true, [LIST], 1]);
+    const foreground = http.for(OTHER).get(OTHER, { lane: 'foreground' });
+    let backgroundDone = false;
+    const background = http.for(BACK).get(BACK, { lane: 'background' }).then(() => { backgroundDone = true; });
+    await wait(20);
+    expect(s.started).toEqual([LIST]);   // the download holds the only slot
+    open();
+    const r = await within(sync);
+    expect(r === 'stuck' ? r : r.rows.live.length).toBe(4);
+    expect(await within(foreground)).toMatchObject({ status: 200 });
+    expect([s.paused, meter.api]).toEqual([true, 0]);
+    // A second sync and a queued background request wait for the end of the pause.
+    const second = runSync({ url: LIST }, f, { ctx, kinds: ['live'], paused: () => s.paused });
+    await wait(150);
+    expect([s.started, backgroundDone]).toEqual([[LIST, OTHER], false]);
+    s.paused = false;
+    expect(await within(background)).not.toBe('stuck');
+    expect(await within(second)).not.toBe('stuck');
+    expect([s.started, meter.api]).toEqual([[LIST, OTHER, BACK, LIST], 0]);
+  });
+
+  it('abort during the paused download cancels the body and frees the slot', async () => {
+    const { s, f, meter, http, ctx } = setup(new Promise(() => undefined));
+    const ac = new AbortController();
+    const sync = runSync({ url: LIST }, f, { ctx, kinds: ['live'], paused: () => s.paused, signal: ac.signal });
+    const outcome = within(sync.then(() => 'done', (e: { kind?: string }) => e.kind));
+    await wait(50);
+    expect([s.paused, meter.api]).toEqual([true, 1]);
+    ac.abort();
+    expect(await outcome).toBe('aborted');
+    expect([s.cancelled > 0, meter.api]).toEqual([true, 0]);
+    expect(await within(http.for(OTHER).get(OTHER, { lane: 'foreground' }))).toMatchObject({ status: 200 });
+  });
+
+  it('a local text still waits between its slices while paused', async () => {
+    const { f } = setup(Promise.resolve());
+    let text = '#EXTM3U\n', n = 0;
+    while (text.length < 200_000) text += `#EXTINF:-1,C${++n}\nhttp://mem.test/live/a/b/${n}.ts\n`;
+    let checks = 0, hold = true, done = false;
+    const sync = runSync({ text }, f, { kinds: ['live'], paused: () => ++checks > 1 && hold }).then((r) => { done = true; return r; });
+    await wait(150);
+    expect([done, checks > 2]).toEqual([false, true]);
+    hold = false;
+    expect((await sync).rows.live.length).toBe(n);
+  });
 });
 
 describe('scale', () => {

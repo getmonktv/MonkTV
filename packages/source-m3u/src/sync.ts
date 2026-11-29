@@ -88,7 +88,7 @@ export function createSession(cfg: M3uCfg, ctx: SourceContext): SyncSession {
           if (res.body) res.body.cancel().catch(() => undefined);
           throw new HttpError('network', `playlist answered HTTP ${res.status}`, { status: res.status });
         }
-        await pump(res.body, ing, drain, opts, signal);
+        await pump(res.body, ing, drain, signal);
       }
       ing.end();
       await drain();
@@ -101,7 +101,7 @@ export function createSession(cfg: M3uCfg, ctx: SourceContext): SyncSession {
   };
 }
 
-async function pump(reader: ByteReaderLike, ing: Ingest, drain: () => Promise<void>, opts: SyncOptions, signal: AbortSignalLike): Promise<void> {
+async function pump(reader: ByteReaderLike, ing: Ingest, drain: () => Promise<void>, signal: AbortSignalLike): Promise<void> {
   const dec = new TextDecoder('utf-8');
   let onAbort: (() => void) | undefined;
   const aborted = new Promise<never>((_r, reject) => {
@@ -113,7 +113,6 @@ async function pump(reader: ByteReaderLike, ing: Ingest, drain: () => Promise<vo
   try {
     for (;;) {
       if (signal.aborted) throw abortError();
-      if (opts.paused()) await whilePaused(opts.paused, signal);
       const c = await Promise.race([reader.read(), aborted]);
       if (c.done) { done = true; break; }
       if (c.value) ing.text(dec.decode(c.value, { stream: true }));

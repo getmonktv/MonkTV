@@ -26,8 +26,9 @@ The tokenizer is own integration code (judges' ruling J1), tested against an own
 
 - **One GET** (background lane) → `reader.read()` loop → `TextDecoder#decode(u8, { stream: true })` → line splitter (`\n`, `\r\n`
   and bare `\r`; BOM stripped; lines longer than 64 KiB, measured in UTF-16 units, are skipped and counted). A file source (`cfg.text`)
-  goes through the same splitter in 64 KiB slices. No read while `opts.paused()` (polled every 50 ms); abort cancels the body and rejects
-  with `HttpError('aborted')` at once.
+  goes through the same splitter in 64 KiB slices. No request starts and no local slice is read while `opts.paused()` (polled every 50 ms);
+  a download already in progress finishes, so a pause never keeps its API slot taken. Abort cancels the body and rejects with
+  `HttpError('aborted')` at once.
 - The `#EXTINF` line is kept as a raw string until its URL line. `#EXTVLCOPT`, `#KODIPROP`, `#EXTHTTP` and `#EXTGRP` seen since the
   previous URL line (before or after the `#EXTINF`) belong to the entry. `#EXTINF` without a URL is dropped and counted.
 - **Classification**, cheapest first: URL path `/series/`, `/movie/`, `/live/`; otherwise the title (`SxxEyy` → series episode,
