@@ -21,7 +21,7 @@ export function mapShakaError(e: ShakaErrorLike, crossOrigin: (url: string) => b
   switch (e.code) {
     case 1001: { // BAD_HTTP_STATUS: [uri, status, responseText, headers, requestType]
       const status = Number(data[1]) || 0;
-      const nc = networkCode(status, String(data[0] ?? ''));
+      const nc = networkCode(status, String(data[0] ?? ''), crossOrigin);
       const headers = (data[3] ?? {}) as Record<string, string>;
       const retryAfterMs = status === 429 ? parseRetryAfter(headers['retry-after'] ?? headers['Retry-After']) : undefined;
       const r = out(nc.code, `${networkMessage(nc.code, status, 'Shaka')} (${tag} BAD_HTTP_STATUS)`, { httpStatus: status, scope: 'network', confidence: nc.confidence });
@@ -29,10 +29,8 @@ export function mapShakaError(e: ShakaErrorLike, crossOrigin: (url: string) => b
       return r;
     }
     case 1002: { // HTTP_ERROR: status 0, the browser hides the cause
-      const url = String(data[0] ?? '');
-      const cors = crossOrigin(url);
-      const code = cors ? 'NETWORK_CORS' : 'NETWORK_UNREACHABLE';
-      return out(code, `${networkMessage(code, 0, 'Shaka')} (${tag} HTTP_ERROR)`, { httpStatus: 0, scope: 'network', confidence: 'likely' });
+      const nc = networkCode(0, String(data[0] ?? ''), crossOrigin);
+      return out(nc.code, `${networkMessage(nc.code, 0, 'Shaka')} (${tag} HTTP_ERROR)`, { httpStatus: 0, scope: 'network', confidence: nc.confidence });
     }
     case 1003: return out('NETWORK_TIMEOUT', `Shaka: request timed out (${tag} TIMEOUT)`, { scope: 'network' });
     case 4032: return out('UNSUPPORTED_CODEC', `Shaka: no variant is playable by this browser (${tag} CONTENT_UNSUPPORTED_BY_BROWSER)`, { scope: 'video' });

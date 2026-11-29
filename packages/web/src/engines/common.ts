@@ -37,7 +37,7 @@ export function isCrossOrigin(url: string): boolean {
 }
 
 /** HTTP status (0 = blocked/unreachable) -> code + confidence. */
-export function networkCode(status: number, url: string, crossOrigin: (u: string) => boolean = isCrossOrigin): { code: PlaybackReasonCode; confidence: 'certain' | 'likely' } {
+export function networkCode(status: number, url: string, crossOrigin: (u: string) => boolean): { code: PlaybackReasonCode; confidence: 'certain' | 'likely' } {
   if (status === 0) {
     return crossOrigin(url) ? { code: 'NETWORK_CORS', confidence: 'likely' } : { code: 'NETWORK_UNREACHABLE', confidence: 'likely' };
   }

@@ -7,12 +7,12 @@ export function mapMpegtsError(type: string, detail: string, info: { code?: numb
   if (type === 'NetworkError') {
     if (detail === 'HttpStatusCodeInvalid') {
       const status = info?.code ?? 0;
-      const nc = networkCode(status, url);
+      const nc = networkCode(status, url, crossOrigin);
       return { code: nc.code, confidence: nc.confidence, message: `${networkMessage(nc.code, status, 'mpegts.js')} (HttpStatusCodeInvalid)`, httpStatus: status, scope: 'network' };
     }
     if (detail === 'Exception') {
-      const code = crossOrigin(url) ? 'NETWORK_CORS' : 'NETWORK_UNREACHABLE';
-      return { code, confidence: 'likely', message: `${networkMessage(code, 0, 'mpegts.js')} (Exception: ${msg})`, httpStatus: 0, scope: 'network' };
+      const nc = networkCode(0, url, crossOrigin);
+      return { code: nc.code, confidence: nc.confidence, message: `${networkMessage(nc.code, 0, 'mpegts.js')} (Exception: ${msg})`, httpStatus: 0, scope: 'network' };
     }
     if (detail === 'ConnectingTimeout') return { code: 'NETWORK_TIMEOUT', confidence: 'certain', message: 'mpegts.js: connecting timeout', scope: 'network' };
     if (detail === 'UnrecoverableEarlyEof') return { code: 'NETWORK_UNREACHABLE', confidence: 'certain', message: 'mpegts.js: connection dropped (UnrecoverableEarlyEof)', scope: 'network' };
