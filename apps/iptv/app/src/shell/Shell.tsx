@@ -15,6 +15,7 @@ import { onKeyDown } from '../platform/dom';
 import { exitApp } from '../platform/exit';
 import { watchLifecycle } from '../platform/lifecycle';
 import { registerTargetKeys } from '../platform/keys';
+import { setTimeLocale } from '../screens/live/format';
 import { useLiveSession } from '../screens/live/session';
 import { PREF } from '../screens/settings/prefs';
 import { ServicesContext } from '../services';
@@ -78,6 +79,7 @@ export function Shell({ services, nav }: ShellProps) {
     if (l === 'it' || l === 'en') setLocale(l);
   }) : undefined), [settings]);
   const screenServices = useMemo(() => (locale === services.locale ? services : { ...services, locale }), [services, locale]);
+  setTimeLocale(locale);
   const t = SHELL_STRINGS[locale];
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const firstFocus = useRef(false);
