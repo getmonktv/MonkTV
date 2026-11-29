@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent } from '@testing-library/react';
-import { RowFlag, type MediaKind, type SearchResult } from '../../contracts';
+import { RowFlag, type MediaKind, type RowView, type SearchResult } from '../../contracts';
 import { FAKE_SOURCE_ID, FakeDataClient } from '../../testing/fake-data';
 import { harness, renderScreen, settle } from '../movies/testkit';
 import { DEBOUNCE_TV_MS, PER_SECTION, createSearchRunner, groupResults } from './model';
@@ -112,6 +112,71 @@ describe('Search screen', () => {
     const live = h.data.section(FAKE_SOURCE_ID, 'live')!;
     const ch12 = Array.from({ length: live.count }, (_, i) => i).find((i) => live.num![i] === 12)!;
     expect(getByTestId(`hit-live-${ch12}`)).toBeTruthy();
+  });
+});
+
+/** A promise the test resolves. */
+function gate() {
+  let open!: () => void;
+  const wait = new Promise<void>((r) => { open = r; });
+  return { wait, open };
+}
+/** Rows answer (per request, in order) only when the test opens them. */
+function holdRows(h: ReturnType<typeof harness>) {
+  const real = h.data.row.bind(h.data);
+  const rows: { i: number; open(): void }[] = [];
+  h.data.row = (source, kind, i) => new Promise<RowView>((resolve) => { rows.push({ i, open: () => resolve(real(source, kind, i)) }); });
+  return rows;
+}
+
+describe('Search: a channel hit that is still starting', () => {
+  async function mount() {
+    const h = harness();
+    const r = renderScreen(Screen, h);
+    act(() => { fireEvent.change(r.getByTestId('search-input'), { target: { value: 'Mare' } }); });
+    await settle(250);
+    const hits = Array.from(r.container.querySelectorAll('[data-testid^="hit-live-"]'));
+    expect(hits.length).toBeGreaterThan(1);
+    const idx = hits.map((x) => Number(x.getAttribute('data-testid')!.slice('hit-live-'.length)));
+    return { h, r, idx, press: async (k: number) => { fireEvent.click(hits[k]!); await settle(5); } };
+  }
+
+  it('leaving while the row is read plays nothing', async () => {
+    const { h, r, idx, press } = await mount();
+    const rows = holdRows(h);
+    await press(0);
+    expect(rows.map((x) => x.i)).toEqual([idx[0]]);
+    r.unmount();
+    rows[0]!.open();
+    await settle();
+    expect(h.playback.callsOf('play')).toHaveLength(0);
+    expect(h.playback.callsOf('stop')).toHaveLength(0);
+    expect(h.pushes).toEqual([]);
+  });
+
+  it('leaving during play() stops it once and opens no Player', async () => {
+    const { h, r, press } = await mount();
+    const g = gate();
+    h.playback.holdPlay = g.wait;
+    await press(0);
+    expect(h.playback.callsOf('play')).toHaveLength(1);
+    r.unmount();
+    g.open();
+    await settle();
+    expect(h.playback.callsOf('stop')).toHaveLength(1);
+    expect(h.pushes).toEqual([]);
+  });
+
+  it.each([['in order', [0, 1]], ['the newest first', [1, 0]]])('two presses, rows answering %s: only the newest plays; leaving after it stops nothing', async (_n, order) => {
+    const { h, r, idx, press } = await mount();
+    const rows = holdRows(h);
+    await press(0);
+    await press(1);
+    for (const k of order as number[]) { rows[k]!.open(); await settle(5); }
+    expect(h.playback.callsOf('play').map((c) => c.args[0].ref.rid)).toEqual([1000 + idx[1]!]);
+    expect(h.pushes).toEqual([{ screen: 'player' }]);
+    r.unmount();
+    expect(h.playback.callsOf('stop')).toHaveLength(0);
   });
 });
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent } from '@testing-library/react';
-import type { ItemRef, SeriesDetail } from '../../contracts';
+import type { ItemRef, RowView, SeriesDetail } from '../../contracts';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { harness, renderScreen, settle } from '../movies/testkit';
 import { ALL, gridView } from '../movies/model';
@@ -70,6 +70,69 @@ describe('Home rows', () => {
     const cells = Array.from(getByTestId('home-recent-movie').querySelectorAll('[data-pos]')).map((e) => e.getAttribute('data-testid'));
     expect(cells).toEqual(Array.from(recent.subarray(0, ROW_LIMIT), (i) => `poster-${i}`));
     expect(getByTestId('home-recent-series')).toBeTruthy();
+  });
+});
+
+/** A promise the test resolves. */
+function gate() {
+  let open!: () => void;
+  const wait = new Promise<void>((r) => { open = r; });
+  return { wait, open };
+}
+/** Rows answer (per request, in order) only when the test opens them. */
+function holdRows(h: ReturnType<typeof harness>) {
+  const real = h.data.row.bind(h.data);
+  const rows: { i: number; open(): void }[] = [];
+  h.data.row = (source, kind, i) => new Promise<RowView>((resolve) => { rows.push({ i, open: () => resolve(real(source, kind, i)) }); });
+  return rows;
+}
+
+describe('Home: a favorite channel that is still starting', () => {
+  async function mount() {
+    const h = harness();
+    const favs = [1, 2];
+    for (const i of favs) await h.data.user.setFavorite(`${FAKE_SOURCE_ID}|live|${1000 + i}`, true);
+    const r = renderScreen(Screen, h);
+    await settle();
+    return { h, r, favs, press: async (i: number) => { fireEvent.click(r.getByTestId(`fav-open-${i}`)); await settle(5); } };
+  }
+
+  it('leaving while the row is read plays nothing', async () => {
+    const { h, r, favs, press } = await mount();
+    const rows = holdRows(h);
+    await press(favs[0]!);
+    expect(rows.map((x) => x.i)).toEqual([favs[0]]);
+    r.unmount();
+    rows[0]!.open();
+    await settle();
+    expect(h.playback.callsOf('play')).toHaveLength(0);
+    expect(h.playback.callsOf('stop')).toHaveLength(0);
+    expect(h.pushes).toEqual([]);
+  });
+
+  it('leaving during play() stops it once and opens no Player', async () => {
+    const { h, r, favs, press } = await mount();
+    const g = gate();
+    h.playback.holdPlay = g.wait;
+    await press(favs[0]!);
+    expect(h.playback.callsOf('play')).toHaveLength(1);
+    r.unmount();
+    g.open();
+    await settle();
+    expect(h.playback.callsOf('stop')).toHaveLength(1);
+    expect(h.pushes).toEqual([]);
+  });
+
+  it.each([['in order', [0, 1]], ['the newest first', [1, 0]]])('two presses, rows answering %s: only the newest plays; leaving after it stops nothing', async (_n, order) => {
+    const { h, r, favs, press } = await mount();
+    const rows = holdRows(h);
+    await press(favs[0]!);
+    await press(favs[1]!);
+    for (const k of order as number[]) { rows[k]!.open(); await settle(5); }
+    expect(h.playback.callsOf('play').map((c) => c.args[0].ref.rid)).toEqual([1000 + favs[1]!]);
+    expect(h.pushes).toEqual([{ screen: 'player' }]);
+    r.unmount();
+    expect(h.playback.callsOf('stop')).toHaveLength(0);
   });
 });
 

@@ -95,6 +95,67 @@ describe('resume prompt', () => {
   }
 });
 
+/** A promise the test resolves. */
+function gate() {
+  let open!: () => void;
+  const wait = new Promise<void>((r) => { open = r; });
+  return { wait, open };
+}
+
+describe('Detail: a play that is still starting', () => {
+  const key = itemKeyOf({ source: FAKE_SOURCE_ID, kind: 'movie', rid: 50_000 });
+  /** A movie with a resume point whose 'start over' write (the n-th one) waits for the test. */
+  async function mount() {
+    const h = harness();
+    await h.data.user.setProgress(key, { pos: 754, dur: 6000, at: 1 });
+    const r = renderScreen(Screen, h, { kind: 'movie', idx: 0 });
+    await settle();
+    const real = h.data.user.setProgress.bind(h.data.user);
+    const writes: ReturnType<typeof gate>[] = [];
+    h.data.user.setProgress = async (k, p) => { const g = gate(); writes.push(g); await g.wait; await real(k, p); };
+    return { h, r, writes, press: async (id: string) => { fireEvent.click(r.getByTestId(id)); await settle(5); } };
+  }
+
+  it("leaving during the 'start over' write plays nothing and adds no history", async () => {
+    const { h, r, writes, press } = await mount();
+    await press('movie-start-over');
+    expect(writes).toHaveLength(1);
+    r.unmount();
+    writes[0]!.open();
+    await settle();
+    expect(h.playback.callsOf('play')).toHaveLength(0);
+    expect(h.playback.callsOf('stop')).toHaveLength(0);
+    expect(h.data.user.history()).toEqual([]);
+    expect(h.pushes).toEqual([]);
+  });
+
+  it('leaving during play() stops it once and opens no Player', async () => {
+    const { h, r, press } = await mount();
+    const g = gate();
+    h.playback.holdPlay = g.wait;
+    await press('movie-resume');
+    expect(h.playback.callsOf('play')).toHaveLength(1);
+    r.unmount();
+    g.open();
+    await settle();
+    expect(h.playback.callsOf('stop')).toHaveLength(1);
+    expect(h.pushes).toEqual([]);
+  });
+
+  it("a newer press replaces one that waits for its 'start over' write; leaving after it stops nothing", async () => {
+    for (const order of [[0, 1], [1, 0]]) {
+      const { h, r, writes, press } = await mount();
+      await press('movie-start-over');
+      await press('movie-start-over');
+      for (const k of order) { writes[k]!.open(); await settle(5); }
+      expect(h.playback.callsOf('play')).toHaveLength(1);
+      expect(h.pushes).toEqual([{ screen: 'player' }]);
+      r.unmount();
+      expect(h.playback.callsOf('stop')).toHaveLength(0);
+    }
+  });
+});
+
 describe('series detail', () => {
   it('lists seasons and episodes, marks a season watched and resolves the next episode', async () => {
     const h = harness();

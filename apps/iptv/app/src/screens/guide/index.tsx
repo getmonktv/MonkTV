@@ -16,6 +16,7 @@ import { fmtDay, fmtTime } from '../live/format';
 import { useScreenKeys, type KeyInfo } from '../live/keys';
 import { buildRail } from '../live/rail';
 import { notePlayed, resolveRow, useLiveSession } from '../live/session';
+import { useStartPlay } from '../start-play';
 import { liveStrings } from '../live/strings';
 import { C, styles as live } from '../live/styles';
 import { useNowSec } from '../live/ticker';
@@ -111,15 +112,21 @@ function Guide({ nav, source, s, t }: ScreenProps & { source: SourceId; s: Secti
     }
   }, [store, data, source, s]);
 
-  const play = useCallback(async (pos: number) => {
+  const startPlay = useStartPlay(playback);
+  const play = useCallback((pos: number) => {
     const i = listRef.current[pos];
     if (i === undefined || s.flags[i]! & RowFlag.separator) return;
-    const row = await resolveRow(data, source, i);
-    notePlayed(source, i, (listRef.current as number[]).filter((x) => !(s.flags[x]! & RowFlag.separator)));
-    void data.user.pushHistory(`${source}|live|${String(row.ref.rid)}` as ItemKey).catch(() => {});
-    await playback.play({ ref: row.ref, row });
-    nav.push('player', { idx: i });
-  }, [data, source, s, playback, nav]);
+    void startPlay(async (r) => {
+      const row = await resolveRow(data, source, i);
+      if (!r.current()) return;
+      notePlayed(source, i, (listRef.current as number[]).filter((x) => !(s.flags[x]! & RowFlag.separator)));
+      void data.user.pushHistory(`${source}|live|${String(row.ref.rid)}` as ItemKey).catch(() => {});
+      await r.play({ ref: row.ref, row });
+      if (!r.current()) return;
+      r.finish();
+      nav.push('player', { idx: i });
+    });
+  }, [data, source, s, nav, startPlay]);
 
   const onKey = useCallback((k: KeyInfo) => {
     if (k.action === 'back') { useLiveSession.setState({ returning: true }); nav.back(); return true; }
@@ -136,7 +143,7 @@ function Guide({ nav, source, s, t }: ScreenProps & { source: SourceId; s: Secti
     return () => clearTimeout(tm);
   }, [list, s, store]);
 
-  const ctx: GuideCtx = useMemo(() => ({ s, list, store, fetcher, t, shift, play: (pos: number) => { void play(pos); } }), [s, list, store, fetcher, t, shift, play]);
+  const ctx: GuideCtx = useMemo(() => ({ s, list, store, fetcher, t, shift, play }), [s, list, store, fetcher, t, shift, play]);
   const line = nowLine(nowSec, start);
 
   return (

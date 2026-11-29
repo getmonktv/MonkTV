@@ -11,6 +11,7 @@ import { useSyncStatus, useUserTick, useVerdictRev } from '../movies/hooks';
 import { strings as gridStrings } from '../movies/strings';
 import { fmt } from '../detail/strings';
 import { FocusButton } from '../detail/ui';
+import { useStartPlay } from '../start-play';
 import { ROW_LIMIT, continueWatching, favoriteChannels, indexLookup, type ContinueItem, type FavoriteChannel } from './model';
 import { strings } from './strings';
 
@@ -45,9 +46,17 @@ export function Screen({ nav }: ScreenProps): ReactElement {
   }, [data, source, indexOf, tick]);
 
   const live = source ? data.section(source, 'live') : undefined;
+  const startPlay = useStartPlay(playback);
   const openChannel = (f: FavoriteChannel) => {
     if (!source) return;
-    void data.row(source, 'live', f.idx).then((row) => playback.play({ ref: row.ref, row })).then(() => nav.push('player'));
+    void startPlay(async (r) => {
+      const row = await data.row(source, 'live', f.idx);
+      if (!r.current()) return;
+      await r.play({ ref: row.ref, row });
+      if (!r.current()) return;
+      r.finish();
+      nav.push('player');
+    });
   };
 
   if (!source) return <View testID="screen-home" style={st.root}><Text style={[st.dim, st.body]}>{s.empty}</Text></View>;

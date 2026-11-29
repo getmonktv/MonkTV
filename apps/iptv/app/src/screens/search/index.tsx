@@ -9,6 +9,7 @@ import { colors } from '../movies/grid';
 import { isTv } from '../movies/model';
 import { fmt } from '../detail/strings';
 import { FocusButton } from '../detail/ui';
+import { useStartPlay } from '../start-play';
 import { DEBOUNCE_MS, DEBOUNCE_TV_MS, createSearchRunner, groupResults, type ResultItem } from './model';
 import { strings } from './strings';
 
@@ -42,12 +43,20 @@ export function Screen({ nav }: ScreenProps): ReactElement {
   // Passive effect of the commit that rendered the results: runs after that paint.
   useEffect(() => { if (result.r) marks('search:results'); }, [result, marks]);
 
+  const startPlay = useStartPlay(playback);
   const open = useCallback((kind: MediaKind, idx: number) => {
     if (kind === 'live') {
       if (!source) return;
-      void data.row(source, 'live', idx).then((row) => playback.play({ ref: row.ref, row })).then(() => nav.push('player'));
+      void startPlay(async (r) => {
+        const row = await data.row(source, 'live', idx);
+        if (!r.current()) return;
+        await r.play({ ref: row.ref, row });
+        if (!r.current()) return;
+        r.finish();
+        nav.push('player');
+      });
     } else nav.push('detail', { kind, idx });
-  }, [data, source, playback, nav]);
+  }, [data, source, nav, startPlay]);
 
   const label: Record<MediaKind, string> = { live: s.live, movie: s.movie, series: s.series };
   const renderItem = useCallback(({ item }: { item: ResultItem }) => {

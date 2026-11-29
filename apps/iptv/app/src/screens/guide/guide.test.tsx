@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, screen } from '@testing-library/react';
-import { RowFlag, type EpgWindow } from '../../contracts';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { RowFlag, type EpgWindow, type RowView } from '../../contracts';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { useLiveSession } from '../live/session';
 import { harness, installLayout, press, renderWith } from '../live/testkit';
@@ -62,9 +62,9 @@ describe('Guide screen', () => {
   async function mount(railId = 'cat:1') {
     const h = harness({ now: () => NOW });
     useLiveSession.setState({ railId });
-    renderWith(h, <Screen nav={h.nav} />);
+    const r = renderWith(h, <Screen nav={h.nav} />);
     await flush(100);
-    return { h, s: h.data.section(FAKE_SOURCE_ID, 'live')! };
+    return { h, r, s: h.data.section(FAKE_SOURCE_ID, 'live')! };
   }
 
   it('lists every channel of the selected group; rows without data get one "No information" block', async () => {
@@ -113,7 +113,72 @@ describe('Guide screen', () => {
     expect(h.navCalls).toEqual([{ method: 'back' }]);
     expect(useLiveSession.getState().returning).toBe(true);
   });
+
+  describe('a play that is still starting', () => {
+    /** Presses the k-th programme cell on screen (one per channel row). */
+    const press2 = async (k: number) => {
+      const rows = Array.from(document.querySelectorAll('[data-testid^="guide-row-"]'));
+      fireEvent.click(rows[k]!.querySelector('[data-testid^="guide-cell-"],[data-testid^="guide-noinfo-"]')!);
+      await act(async () => { await Promise.resolve(); });
+    };
+
+    it('leaving while the row is read plays nothing and adds no history', async () => {
+      const { h, r } = await mount();
+      const rows = holdRows(h);
+      await press2(0);
+      expect(rows).toHaveLength(1);
+      r.unmount();
+      rows[0]!.open();
+      await flush(50);
+      expect(h.playback.callsOf('play')).toHaveLength(0);
+      expect(h.playback.callsOf('stop')).toHaveLength(0);
+      expect(h.data.user.history()).toEqual([]);
+      expect(useLiveSession.getState().recent).toEqual([]);
+      expect(h.navCalls).toEqual([]);
+    });
+
+    it('leaving during play() stops it once and opens no Player', async () => {
+      const { h, r } = await mount();
+      const g = gate();
+      h.playback.holdPlay = g.wait;
+      await press2(0);
+      await flush(10);
+      expect(h.playback.callsOf('play')).toHaveLength(1);
+      r.unmount();
+      g.open();
+      await flush(50);
+      expect(h.playback.callsOf('stop')).toHaveLength(1);
+      expect(h.navCalls).toEqual([]);
+    });
+
+    it.each([['in order', [0, 1]], ['the newest first', [1, 0]]])('two presses, rows answering %s: only the newest plays; leaving after it stops nothing', async (_n, order) => {
+      const { h, r } = await mount();
+      const rows = holdRows(h);
+      await press2(0);
+      await press2(1);
+      for (const k of order as number[]) { rows[k]!.open(); await flush(10); }
+      expect(h.playback.callsOf('play').map((c) => c.args[0].ref.rid)).toEqual([1000 + rows[1]!.i]);
+      expect(h.data.user.history()).toHaveLength(1);
+      expect(h.navCalls).toEqual([{ method: 'push', screen: 'player', params: { idx: rows[1]!.i } }]);
+      r.unmount();
+      expect(h.playback.callsOf('stop')).toHaveLength(0);
+    });
+  });
 });
+
+/** A promise the test resolves. */
+function gate() {
+  let open!: () => void;
+  const wait = new Promise<void>((r) => { open = r; });
+  return { wait, open };
+}
+/** Rows answer (per request, in order) only when the test opens them. */
+function holdRows(h: ReturnType<typeof harness>) {
+  const real = h.data.row.bind(h.data);
+  const rows: { i: number; open(): void }[] = [];
+  h.data.row = (source, kind, i) => new Promise<RowView>((resolve) => { rows.push({ i, open: () => resolve(real(source, kind, i)) }); });
+  return rows;
+}
 
 describe('strings', () => {
   it('exist in both locales for Guide', () => {
