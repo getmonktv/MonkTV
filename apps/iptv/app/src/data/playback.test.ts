@@ -2044,7 +2044,8 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
       const stop = player.stop.bind(player);
       player.stop = async () => { await stop(); await hold('player.stop'); };
       const acquire = guard.acquire.bind(guard);
-      guard.acquire = async (a, p) => { const l = await acquire(a, p); await hold('guard.acquire'); return l; };
+      let acquires = 0;
+      guard.acquire = async (a, p) => { acquires++; const l = await acquire(a, p); await hold('guard.acquire'); return l; };
       const first = point === 'createPlayer' ? 0 : 1;
       if (first) await play(c, 1);
       at = point;
@@ -2073,8 +2074,74 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
       expect(guard.inUse).toBe(opens ? 1 : 0);
       expect(c.state()).toMatchObject(opens ? { status: 'playing', ref: rowOf(5).ref, error: null } : { status: 'idle', error: null });
       expect(c.state().waiting).toBeUndefined();
+      // A replaced start that has not asked for a lease yet never does: its acquire could revoke the newer one.
+      const asked = points.indexOf(point) >= points.indexOf('guard.acquire') ? 1 : 0;
+      expect(acquires).toBe(first + asked + (opens ? 1 : 0));
       await c.stop();
       expect([player.open, guard.inUse]).toEqual([false, 0]);
+    });
+
+    it('a start stopped while its resolver works does not make the player', async () => {
+      let made = 0;
+      const r = Object.assign({}, xtreamResolver, {
+        resolve: async (q: never, x: never) => { await wait(50); return (xtreamResolver as unknown as PlayResolver).resolve(q, x); },
+      }) as unknown as PlayResolver;
+      const { c, guard } = setup({ maxConnections: 3, resolvers: { xtream: async () => r }, createPlayer: async (p) => { made++; return p; } });
+      void c.play(req(1));
+      await vi.advanceTimersByTimeAsync(10);
+      await c.stop();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect([made, guard.inUse]).toEqual([0, 0]);
+    });
+
+    it('a load that resolves after stop leaves no progress timer', async () => {
+      const { c, player } = setup({ maxConnections: 3 });
+      const load = player.load.bind(player);
+      player.load = async (src, o) => { await load(src, o); await wait(50); };
+      void c.play(req(1));
+      await vi.advanceTimersByTimeAsync(10);
+      await c.stop();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('a stop while the gate asks, or waits, leaves no timer and no change of its own', async () => {
+      for (const admit of [() => new Promise<undefined>(() => { /* never */ }), noAnswer]) {
+        let up = true;
+        const { c, player } = setup({ maxConnections: 1, admit: () => (up ? Promise.resolve({ active: 0, max: 1 }) : admit()) });
+        await play(c, 1);
+        up = false;
+        void c.play(req(3));
+        await vi.advanceTimersByTimeAsync(10);
+        const before = c.state().waiting;
+        expect(before).toBe(admit === noAnswer ? 'previous-stream' : undefined);
+        const stop = player.stop.bind(player);
+        player.stop = async () => { await stop(); await wait(50); };
+        const seen: unknown[] = [];
+        c.on((s) => { seen.push([s.status, s.waiting]); });
+        void c.stop();
+        await vi.advanceTimersByTimeAsync(49);
+        expect(seen).toEqual([['loading', before]]);    // the ref and the layout, at once
+        expect(vi.getTimerCount()).toBe(1);             // the slow stop itself
+        await vi.advanceTimersByTimeAsync(1);
+        expect(seen).toEqual([['loading', before], ['idle', undefined]]);
+        expect(vi.getTimerCount()).toBe(0);
+      }
+    });
+
+    it('a revoke of the lease of an older stream, still closing, does not stop the newer play', async () => {
+      const { c, player, guard } = setup({ maxConnections: 3, settings: { connectionLimit: '3' } });
+      const revoke: (() => void)[] = [];
+      const acquire = guard.acquire.bind(guard);
+      guard.acquire = async (a, p) => { const l = await acquire(a, p); return { release: () => l.release(), onRevoke: (cb) => { revoke.push(() => { cb(); l.release(); }); } }; };
+      await play(c, 1);
+      const stop = player.stop.bind(player);
+      player.stop = async () => { await stop(); await wait(100); };
+      void c.play(req(3));
+      await vi.advanceTimersByTimeAsync(10);
+      revoke[0]!();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect([player.loads.map(rid), c.state().status, guard.inUse]).toEqual([['101', '103'], 'playing', 1]);
     });
 
     // As an engine whose second stop() returns before the first one ends.
