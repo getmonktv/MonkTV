@@ -111,6 +111,8 @@ function setup(o: {
   rowRpc?: (i: number) => Promise<RowView>;
   /** The storage write behind setProgress (default: done at once). */
   writeProgress?: () => Promise<void>;
+  /** Added to (or replacing) the two real resolvers. */
+  resolvers?: ControllerDeps['resolvers'];
 } = {}) {
   const player = new FakePlayer();
   // Xtream sources answer the account check from the panel model unless the test brings its own `admit`.
@@ -134,6 +136,7 @@ function setup(o: {
     resolvers: {
       xtream: async () => xtreamResolver as unknown as PlayResolver,
       m3u: async () => m3uResolver as unknown as PlayResolver,
+      ...(o.resolvers ?? {}),
     },
     target: { id: 'web', liveFormats: ['m3u8', 'ts'], canSetForbiddenHeaders: false, corsApplies: true, deviceClass: 'desktop' },
     data: {
@@ -1263,6 +1266,53 @@ describe('PlaybackController: connection round 4', () => {
       await vi.advanceTimersByTimeAsync(5_000);
       expect(player.loads.map(rid)).toEqual(['101']);
       expect(c.state()).toMatchObject({ status: 'idle', layout: 'hidden' });
+      expect(guard.inUse).toBe(0);
+    });
+  });
+
+  describe('every start closes the old stream first (C1)', () => {
+    const rowB: RowView = { ref: { source: 'src_b', kind: 'live', rid: 205 }, name: 'B', ext: 1 };
+    const cfgFor = (b: () => Promise<Awaited<ReturnType<ControllerDeps['data']['playCfg']>>>): ControllerDeps['data']['playCfg'] =>
+      async (source) => (source === 'src_b' ? b() : { ...xtreamPlayCfg(3), canAdmit: true });
+
+    it.each<[string, () => Promise<Awaited<ReturnType<ControllerDeps['data']['playCfg']>>>]>([
+      ['its playCfg fails', async () => { throw new Error('rpc'); }],
+      ['its resolver import fails', async () => ({ ...xtreamPlayCfg(3), plugin: 'broken' })],
+      ['its resolver is not in this build', async () => ({ ...xtreamPlayCfg(3), plugin: 'absent' })],
+    ])('the new source cannot start (%s): the old stream is closed and its lease released', async (_n, b) => {
+      const { c, player, guard } = setup({ maxConnections: 3, playCfg: cfgFor(b), resolvers: { broken: async () => { throw new Error('chunk'); } } });
+      await play(c, 1);
+      await c.play({ ref: rowB.ref, row: rowB });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(player.open).toBe(false);
+      expect(guard.inUse).toBe(0);
+      expect(c.state().status).toBe('error');
+      expect(player.loads.map(rid)).toEqual(['101']);
+    });
+
+    it('the close waits for neither playCfg nor the resolver import', async () => {
+      const never = new Promise<never>(() => { /* never */ });
+      for (const b of [() => never, async () => ({ ...xtreamPlayCfg(3), plugin: 'slow' })]) {
+        const { c, player, guard } = setup({ maxConnections: 3, playCfg: cfgFor(b), resolvers: { slow: () => never } });
+        await play(c, 1);
+        void c.play({ ref: rowB.ref, row: rowB });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(player.open).toBe(false);
+        expect(guard.inUse).toBe(0);
+      }
+    });
+
+    it("the old stream cannot fail inside the new session: one load, one lease", async () => {
+      const { c, player, guard } = setup({ maxConnections: 3, playCfg: cfgFor(async () => { await wait(100); return { ...xtreamPlayCfg(3), canAdmit: true }; }) });
+      await play(c, 1);
+      void c.play({ ref: rowB.ref, row: rowB });
+      await vi.advanceTimersByTimeAsync(10);
+      if (player.open) player.emit('error', drop('MANIFEST_PARSE')); // only an open stream can fail
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(player.loads.map(rid)).toEqual(['101', '205']);
+      expect(guard.inUse).toBe(1);
+      expect(c.state().status).toBe('playing');
+      await c.stop();
       expect(guard.inUse).toBe(0);
     });
   });

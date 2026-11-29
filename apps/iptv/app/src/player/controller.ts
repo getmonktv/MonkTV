@@ -523,6 +523,12 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   }
 
   async function start(req: PlayArg, s: Session): Promise<void> {
+    // Close before open (§5.11), first of all: the load in flight is aborted, the player stopped (engine destroyed:
+    // fetch aborted, media element unloaded) and the previous lease released. It never waits for the cfg or the resolver.
+    abortLoad();
+    if (player) await player.stop();
+    if (s.token !== token) return;
+    releaseLease();
     // playCfg answers { plugin, cfg, account, maxConnections, canAdmit, secrets }: only `cfg` goes to the resolver.
     const pc = await cfgOf(req.ref.source);
     if (s.token !== token) return;
@@ -540,12 +546,6 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     meters.set(account, m);
     const skip = !!s.skipChecks;
     s.skipChecks = false;
-    // Close before open (§5.11): the load in flight is aborted, the player stopped (engine destroyed: fetch aborted,
-    // media element unloaded) and the previous lease released before the next stream is acquired.
-    abortLoad();
-    if (player) await player.stop();
-    if (s.token !== token) return;
-    releaseLease();
     if (limit !== Infinity && !skip) {
       // The open gate: a full line shows "account full" instead of evicting another viewer (ARVIO #849/#867), and the
       // streams the panel still counts for this device stay within its limit. Auto follows each answer (2 with 2+ free).
