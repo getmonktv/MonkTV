@@ -311,7 +311,7 @@ class WebPlayer implements Player {
         else if (!session.prefApplied) this.applyPreferred(session, instance);
       }
       if (patch.selection) this.emit('selectionChange', patch.selection);
-      if (patch.live && this.store.getState().live) this.armStallTimer(session, video);
+      if (patch.live && this.store.getState().live && current()) this.armStallTimer(session, video);
     });
     video.loop = !!this.options.loop && !session.source.live;
     if (keep) { instance.setVolume(keep.volume); instance.setMuted(keep.muted); instance.setRate(keep.rate); }
@@ -335,6 +335,7 @@ class WebPlayer implements Player {
     if (!current()) return;
     if (!keep && !session.prefApplied) this.applyPreferred(session, instance);
     this.setStatus('ready');
+    if (!current()) return; // a 'ready' listener ended the session: no play(), sidecar or timer for a closed engine
     if (this.store.getState().live) this.armStallTimer(session, video);
     for (const sub of session.source.subtitles ?? []) {
       this.addSidecar(session, instance, sub).catch((w: PlayerError) => this.emit('warning', classifyError(w, { fatal: false })));

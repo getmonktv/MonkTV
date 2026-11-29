@@ -30,7 +30,10 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** Runs the timers due in `ms` and every microtask they start. */
 const run = (ms = 500) => vi.advanceTimersByTimeAsync(ms);
 
-interface FakeInstance { url: string; loads: number; destroys: number; fail(err: PlayerError): void }
+interface FakeInstance {
+  url: string; loads: number; destroys: number; plays: number; subtitles: number;
+  fail(err: PlayerError): void; state(patch: EngineEvents['state']): void;
+}
 interface FakeEngine extends EngineAdapter { open: Set<FakeInstance>; maxOpen: number; instances: FakeInstance[]; urls(): string[] }
 
 function fakeEngine(o: { id?: EngineAdapter['id']; createMs?: number; destroyMs?: number; load?: () => Promise<void> } = {}): FakeEngine {
@@ -42,7 +45,9 @@ function fakeEngine(o: { id?: EngineAdapter['id']; createMs?: number; destroyMs?
     async create(_ctx: EngineContext): Promise<EngineInstance> {
       if (o.createMs) await sleep(o.createMs);
       const on: { [E in keyof EngineEvents]?: (p: EngineEvents[E]) => void } = {};
-      const me: FakeInstance = { url: '', loads: 0, destroys: 0, fail: (err) => on.error?.(err) };
+      const me: FakeInstance = {
+        url: '', loads: 0, destroys: 0, plays: 0, subtitles: 0, fail: (err) => on.error?.(err), state: (patch) => on.state?.(patch),
+      };
       engine.instances.push(me);
       return {
         on(e, cb) { (on as Record<string, unknown>)[e] = cb; return () => undefined; },
@@ -57,7 +62,9 @@ function fakeEngine(o: { id?: EngineAdapter['id']; createMs?: number; destroyMs?
           if (o.destroyMs) await sleep(o.destroyMs);
           open.delete(me);
         },
-        play: async () => undefined, pause() {}, seek() {}, setRate() {}, setVolume() {}, setMuted() {},
+        play: async () => { me.plays++; },
+        addSubtitle: async () => { me.subtitles++; return { id: 's', origin: 'sidecar', format: 'vtt', supported: true }; },
+        pause() {}, seek() {}, setRate() {}, setVolume() {}, setMuted() {},
         selectAudio() {}, selectText() {}, selectQuality() {},
         getTracks: () => ({ video: [], audio: [], text: [] }), getStats: () => ({}),
       };
@@ -323,6 +330,45 @@ describe('one live engine start per session', () => {
       await run();
       expect([a.value, engine.instances[0]!.loads, engine.instances[0]!.destroys]).toEqual(['ABORTED', 0, 1]);
       expect([engine.urls(), engine.maxOpen]).toEqual(next === 'stop' ? [[], 0] : [[src('b').url], 1]);
+    });
+  }
+
+  for (const next of ['stop', 'load'] as const) {
+    it(`${next}() from a 'ready' listener: load(a) rejects ABORTED and the closed engine is not used again`, async () => {
+      const engine = fakeEngine({ destroyMs: 5 });
+      const { player } = setup(engine);
+      let called = false;
+      player.on('statusChange', ({ status }) => {
+        if (called || status !== 'ready') return;
+        called = true;
+        if (next === 'stop') void player.stop(); else void player.load(src('b'));
+      });
+      const a = outcome(player.load(src('a', { live: true, subtitles: [{ format: 'vtt', url: 'http://localhost/a.vtt' }] })));
+      await run();
+      const first = engine.instances[0]!;
+      expect([a.value, first.destroys, first.plays, first.subtitles]).toEqual(['ABORTED', 1, 0, 0]);
+      expect([engine.urls(), engine.maxOpen]).toEqual([next === 'stop' ? [] : [src('b').url], 1]);
+      void player.destroy();
+      await run();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it(`${next}() from a state listener when the engine reports live: no stall timer stays`, async () => {
+      const engine = fakeEngine();
+      const { player } = setup(engine);
+      await loaded(player, src('a'));
+      let called = false;
+      player.subscribe(() => {
+        if (called || !player.getState().live) return;
+        called = true;
+        if (next === 'stop') void player.stop(); else void player.load(src('b'));
+      });
+      engine.instances[0]!.state({ live: true });
+      await run();
+      expect([engine.urls(), engine.maxOpen]).toEqual([next === 'stop' ? [] : [src('b').url], 1]);
+      if (next === 'load') void player.stop();
+      await run();
+      expect(vi.getTimerCount()).toBe(0);
     });
   }
 
