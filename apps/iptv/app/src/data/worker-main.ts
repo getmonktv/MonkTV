@@ -51,6 +51,8 @@ interface Live {
   account?: AccountInfo;
   /** An M3U whose entries are Xtream stream URLs: that panel's session (player_api user_info for the account check). */
   panel?: Promise<SyncSession | undefined>;
+  /** The M3U entries' templates of the committed rows: read once, replaced by a sync only after its commit. */
+  templates?: Promise<unknown>;
 }
 
 /** The Xtream account behind an M3U's entries: the first template with a credential pair (the same one accountIdentity
@@ -238,10 +240,22 @@ export function createDataHost(deps: HostDeps): DataHost {
     return l;
   }
   /** The M3U entries' templates with their pair (credential record), as playCfg hands them to the resolver. */
-  async function templatesOf(l: Live): Promise<unknown> {
-    const t = await need(backend).secrets.get(`${l.active.secretsKey}:templates`);
-    if (!t) return undefined;
-    try { return JSON.parse(t) as unknown; } catch (_e) { return undefined; }
+  function templatesOf(l: Live): Promise<unknown> {
+    if (!l.templates) {
+      const p = (async (): Promise<unknown> => {
+        const t = await need(backend).secrets.get(`${l.active.secretsKey}:templates`);
+        if (!t) return undefined;
+        try { return JSON.parse(t) as unknown; } catch (_e) { return undefined; }
+      })();
+      l.templates = p;
+      p.catch(() => { if (l.templates === p) l.templates = undefined; }); // a failed read is retried by the next call
+    }
+    return l.templates;
+  }
+  /** The open sessions on `l`'s catalog: `l`, and one a concurrent openSession may have put in its place. */
+  function sharing(source: SourceId, l: Live): Live[] {
+    const cur = live.get(source);
+    return cur && cur !== l && cur.active.secretsKey === l.active.secretsKey ? [l, cur] : [l];
   }
   /** The session that answers user_info for the source: its own (Xtream), or for an M3U of Xtream entries the Xtream
    *  plugin opened on that panel (the documented player_api.php; ARVIO #866 resolveXtreamCredentials), else none. */
@@ -305,7 +319,11 @@ export function createDataHost(deps: HostDeps): DataHost {
     } catch (e) { w.abort(); throw e; }
     const templates: UrlTemplate[] = [];
     for (const rp of reports) if (rp.templates) templates.push(...rp.templates);
+    let old: unknown;
     if (templates.length) {
+      // The old templates stay in memory until their rows are replaced (or for good when the commit fails).
+      for (const x of sharing(source, l)) await templatesOf(x);
+      old = await templatesOf(l);
       w.templates(templates);
       // The pair moves to the credential record; the persisted template is stripped (§2.1 UrlTemplate).
       await secretsStore().set(`${l.active.secretsKey}:templates`, JSON.stringify(templates));
@@ -313,6 +331,16 @@ export function createDataHost(deps: HostDeps): DataHost {
     // Sources apply the admission caps themselves and report them; the manifest must carry them (§2.8 typed message).
     for (const rp of reports) if (rp.capped) w.capped(rp.kind, rp.capped);
     const committed = await w.commit();
+    if (templates.length) {
+      const a = xtreamOfTemplates(old), b = xtreamOfTemplates(templates);
+      const moved = a && b ? a.base !== b.base || a.user !== b.user || a.pass !== b.pass : a !== b;
+      for (const x of sharing(source, l)) {
+        x.templates = Promise.resolve(templates);
+        // Another Xtream account: the old panel's session and answers do not apply any more.
+        if (moved && !x.session.account) { x.panel = undefined; x.account = undefined; }
+      }
+      if (moved) { accountReq.delete(source); admitting.delete(source); }
+    }
     let liveRows = 0;
     for (const rp of committed.length ? committed : reports) if (rp.kind === 'live') liveRows = rp.rows;
     return liveRows;
@@ -357,8 +385,8 @@ export function createDataHost(deps: HostDeps): DataHost {
       if (next !== r) { replaceRecord(next); await saveRecords(); }
       if (next.mode !== r.mode) { void scheduler.enqueue(source, 'full'); return 'stop'; }
       syncInfo[source] = Object.assign({}, syncInfo[source], { lists: now() });
+      postHot(source, kinds); // before any other write: the UI's rows and playCfg must change together
       await saveSync();
-      postHot(source, kinds);
       const partial = partialOf(source);
       setStatus(source, partial ? { partial } : {});
       return 'ok';
@@ -620,8 +648,10 @@ export function createDataHost(deps: HostDeps): DataHost {
       p = (async (): Promise<import('./rpc').AdmitAnswer | undefined> => {
         try {
           const l = await openSession(source);
-          const session = await accountSessionOf(l);
-          if (!session) return undefined;
+          const asked = accountSessionOf(l);
+          const panel = l.panel; // undefined when the source answers itself
+          const session = await asked;
+          if (!session || l.panel !== panel) return undefined;
           const ac = never();
           const timer = setT(() => ac.abort(), ADMIT_TIMEOUT_MS);
           try {
@@ -630,6 +660,7 @@ export function createDataHost(deps: HostDeps): DataHost {
               accountOf(source, l, session),
               new Promise<never>((_r, reject) => ac.signal.addEventListener('abort', () => reject(new Error('admit timeout')))),
             ]);
+            if (l.panel !== panel) return undefined; // a refresh moved the list to another account meanwhile
             l.account = Object.assign({}, l.account, info);
             // The host meter is the source's own host: an M3U's list host need not be its entries' panel.
             const h = session === l.session ? accountHost.get(source) : undefined;
@@ -642,7 +673,7 @@ export function createDataHost(deps: HostDeps): DataHost {
         } catch (_e) {
           return undefined;
         } finally {
-          admitting.delete(source);
+          if (admitting.get(source) === p) admitting.delete(source);
         }
       })();
       admitting.set(source, p);

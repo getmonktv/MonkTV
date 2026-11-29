@@ -5,7 +5,8 @@
 // - fallback identity: favorite in Xtream mode → bulk live list empty → degraded (M3U, same SourceId) → favorite
 //   resolves → re-probe after 24 h → primary again → favorite still resolves;
 // - an expired account makes no list request; onboarding sends one user_info (the first sync reuses the probe's);
-// - secrets never reach a snapshot chunk, the kv store or the diagnostics log.
+// - secrets never reach a snapshot chunk, the kv store or the diagnostics log;
+// - an M3U of Xtream entries (controllable backend and fetch): playCfg and admit always match the committed rows.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMemoryBackend, type MemoryBackend } from '@tuo/catalog-store/memory';
 import { ingestXmltv } from '@tuo/epg-xmltv';
@@ -34,7 +35,7 @@ afterAll(async () => { await m.close(); });
 const TARGET: BuildTarget = { id: 'web', liveFormats: ['m3u8', 'ts'], canSetForbiddenHeaders: false, corsApplies: true, deviceClass: 'desktop' };
 const USER = 'u1', PASS = 'p@ss/1';
 
-function harness(o: { fault: () => string | undefined; failLive?: () => boolean }) {
+function harness(o: { fault: () => string | undefined; failLive?: () => boolean; backend?: MemoryBackend; fetch?: FetchLike; beforeLoad?: (id: string) => Promise<void> }) {
   // failLive: the Xtream session's live sync rejects (injected failure, e.g. the network dropped mid-list).
   const xt = xtreamSource as SourcePlugin;
   const xtream: SourcePlugin = !o.failLive ? xt : Object.assign(Object.create(xt) as SourcePlugin, {
@@ -48,8 +49,12 @@ function harness(o: { fault: () => string | undefined; failLive?: () => boolean 
     },
   });
   const roots: Record<string, SourcePlugin> = { m3u: m3uSource as SourcePlugin, xtream };
-  const plugins: AppPluginsWorker = { target: TARGET, loadSource: (id) => (roots[id] ? Promise.resolve(roots[id]!) : Promise.reject(new Error('not in build'))) };
-  const backend = createMemoryBackend();
+  const plugins: AppPluginsWorker = { target: TARGET, loadSource: async (id) => {
+    if (o.beforeLoad) await o.beforeLoad(id);
+    if (!roots[id]) throw new Error('not in build');
+    return roots[id]!;
+  } };
+  const backend = o.backend ?? createMemoryBackend();
   let clock = Date.now();
   const urls: string[] = [];
   // Fault injection at the transport: player_api.php requests get a mock toggle prefix while `fault()` returns one.
@@ -61,7 +66,7 @@ function harness(o: { fault: () => string | undefined; failLive?: () => boolean 
   };
   const host = createDataHost({
     plugins, descriptors: [roots.m3u!, roots.xtream!, stalkerDescriptor as SourceDescriptor], inBuild: new Set(['m3u', 'xtream']),
-    openBackend: () => Promise.resolve(backend), memoryBackend: () => createMemoryBackend(), fetch: fetchLike,
+    openBackend: () => Promise.resolve(backend), memoryBackend: () => createMemoryBackend(), fetch: o.fetch ?? fetchLike,
     loadEpgAddon: () => Promise.resolve({ ingestXmltv, pickGunzip }), thread: 'ui', now: () => clock,
     routerPolicy: { minSpacingMs: 0 },
   });
@@ -292,4 +297,255 @@ describe('data host + in-thread DataClient against the mock', () => {
     expect(a.source).toBe(h.data.activeSource());
     expect(h.data.sync.status()).toBe(a);
   });
+});
+
+// ── connection round 4: playCfg and admit match the committed rows (C5) ───────────────────────────────────────────
+describe('an M3U of Xtream entries whose list changes', () => {
+  const tv = (host: string, user = 'U', id = 10) => `#EXTINF:-1 group-title="TV",News ${id}\nhttp://${host}/live/${user}/P/${id}.ts\n`;
+  const film = (host: string, user = 'U') => `#EXTINF:-1 group-title="VOD",Film (2020)\nhttp://${host}/movie/${user}/P/10.mkv\n`;
+  interface Gate { wait: Promise<void>; open(): void }
+  const gate = (): Gate => { let open!: () => void; const wait = new Promise<void>((r) => { open = r; }); return { wait, open }; };
+  const until = async (ok: () => boolean): Promise<void> => {
+    for (let n = 0; n < 400 && !ok(); n++) await new Promise((r) => setTimeout(r, 5));
+    expect(ok()).toBe(true);
+  };
+
+  /** A host on a fake list and fake panels: `x` holds the list text, the gates and what was asked. */
+  async function open(first: string) {
+    const x = {
+      list: first, lists: 0, listGate: undefined as Gate | undefined, putGate: undefined as Gate | undefined, syncGate: undefined as Gate | undefined,
+      puts: 0, syncWrites: 0,
+      asks: [] as string[],
+      /** Panel answer (max_connections) per host, with an optional gate per request. */
+      max: {} as Record<string, number>, panelGate: undefined as Gate | undefined,
+      /** Holds the load of the Xtream plugin (an account session being opened). */
+      loadGate: undefined as Gate | undefined, loads: 0,
+    };
+    const backend = createMemoryBackend();
+    const put = backend.putGeneration.bind(backend);
+    backend.putGeneration = async (...a) => { x.puts++; if (x.putGate) await x.putGate.wait; return put(...a); };
+    const kvSet = backend.kv.set.bind(backend.kv);
+    backend.kv.set = async (k, v) => { if (k === 'app:sync') { x.syncWrites++; if (x.syncGate) await x.syncGate.wait; } return kvSet(k, v); };
+    const fetchLike: FetchLike = async (url) => {
+      const u = new URL(url);
+      if (u.pathname !== '/player_api.php') {
+        x.lists++;
+        const text = x.list;
+        if (x.listGate) await x.listGate.wait;
+        return new Response(text, { status: 200 }) as never;
+      }
+      x.asks.push(`${u.hostname}|${u.searchParams.get('username')}`);
+      const g = x.panelGate;
+      if (g) await g.wait;
+      const max = x.max[u.hostname] ?? 1;
+      return new Response(JSON.stringify({ user_info: { auth: 1, status: 'Active', max_connections: String(max), active_cons: '0' }, server_info: {} }), { status: 200 }) as never;
+    };
+    const h = harness({
+      fault: () => undefined, backend, fetch: fetchLike,
+      beforeLoad: async (plugin) => { if (plugin === 'xtream' && x.loadGate) { x.loads++; await x.loadGate.wait; } },
+    });
+    await h.data.ready;
+    const done = settled(h.data);
+    const res = await h.data.addSource({ text: 'http://lists.example/tv.m3u' });
+    if (res.status !== 'added') throw new Error(res.status);
+    await done;
+    const id = res.record.id;
+    /** The live URL shape of the playCfg of now: `host|user` and the template ids in order, as the resolver reads them. */
+    const cfg = async () => {
+      const pc = await h.data.playCfg(id);
+      const t = pc.cfg.templates as { id: number; base?: string; pattern: string; pair?: { u: string } }[];
+      return { patterns: t.map((y) => `${y.id}:${y.pattern}`).join(' '), user: t.find((y) => y.pair)?.pair?.u, account: pc.account, max: pc.maxConnections };
+    };
+    return { x, h, id, cfg, backend };
+  }
+
+  it('a slow commit: playCfg keeps the old templates until the rows are swapped, then answers the new ones', async () => {
+    const { x, h, id, cfg } = await open(`#EXTM3U\n${tv('p1.example')}${film('p1.example')}`);
+    const before = await cfg();
+    x.list = `#EXTM3U\n${film('p1.example')}${tv('p1.example')}`;
+    x.putGate = gate();
+    const puts = x.puts;
+    const run = h.data.sync.refresh(id);
+    await until(() => x.puts > puts);                     // the new templates are saved, their rows are not
+    expect(await cfg()).toEqual(before);
+    x.putGate.open();
+    x.putGate = undefined;
+    await run;
+    const after = await cfg();
+    expect(after.patterns).not.toBe(before.patterns);
+    expect(after.patterns.split(' ').length).toBe(2);
+  }, 20_000);
+
+  it('a failed commit keeps the old templates; the next good one brings the new ones', async () => {
+    const { x, h, id, cfg, backend } = await open(`#EXTM3U\n${tv('p1.example')}${film('p1.example')}`);
+    const before = await cfg();
+    x.list = `#EXTM3U\n${film('p1.example')}${tv('p1.example')}`;
+    backend.inject('putGeneration', new Error('disk full'));
+    await h.data.sync.refresh(id);
+    expect(h.data.sync.status().phase).toBe('error');
+    expect(await cfg()).toEqual(before);
+    await h.data.sync.refresh(id);
+    expect((await cfg()).patterns).not.toBe(before.patterns);
+  }, 20_000);
+
+  it('a failed read of the saved templates is retried by the next call', async () => {
+    const { h, id, backend } = await open(`#EXTM3U\n${tv('p1.example')}`);
+    const again = harness({ fault: () => undefined, backend });  // a new host on the same storage: nothing in memory
+    await again.data.ready;
+    const get = backend.secrets.get.bind(backend.secrets);
+    let fail = true;
+    backend.secrets.get = async (k) => { if (fail && k.endsWith(':templates')) { fail = false; throw new Error('read'); } return get(k); };
+    await expect(again.data.playCfg(id)).rejects.toBeTruthy();
+    expect((await again.data.playCfg(id)).cfg.templates).toEqual((await h.data.playCfg(id)).cfg.templates);
+  }, 20_000);
+
+  it('new credentials: admit asks the new panel; a late answer of the old one changes nothing', async () => {
+    const { x, h, id, cfg } = await open(`#EXTM3U\n${tv('p1.example', 'OLD')}`);
+    x.max = { 'p1.example': 5, 'p2.example': 2 };
+    x.panelGate = gate();
+    const old = x.panelGate;
+    const late = h.data.admit(id);
+    await until(() => x.asks.length === 1);
+    x.panelGate = undefined;
+    x.list = `#EXTM3U\n${tv('p2.example', 'NEW')}`;
+    await h.data.sync.refresh(id);
+    expect(await h.data.admit(id)).toEqual({ active: 0, max: 2 });
+    expect(x.asks).toEqual(['p1.example|OLD', 'p2.example|NEW']);
+    const now = await cfg();
+    expect(now).toMatchObject({ user: 'NEW', max: 2 });
+    old.open();
+    expect(await late).toBeUndefined();
+    expect(await cfg()).toEqual(now);
+    expect(await h.data.admit(id)).toEqual({ active: 0, max: 2 });
+    expect(x.asks.length).toBe(3);
+  }, 20_000);
+
+  it('new credentials drop the old allowance, and a late check never ends the sharing of a newer one', async () => {
+    const { x, h, id, cfg } = await open(`#EXTM3U\n${tv('p1.example', 'OLD')}`);
+    x.max = { 'p1.example': 5, 'p2.example': 2 };
+    expect(await h.data.admit(id)).toEqual({ active: 0, max: 5 });
+    expect((await cfg()).max).toBe(5);
+    const old = gate();
+    x.panelGate = old;
+    const late = h.data.admit(id);
+    await until(() => x.asks.length === 2);
+    x.panelGate = undefined;
+    x.list = `#EXTM3U\n${tv('p2.example', 'NEW')}`;
+    await h.data.sync.refresh(id);
+    expect((await cfg()).max).toBeUndefined();
+    const fresh = gate();
+    x.panelGate = fresh;
+    const a = h.data.admit(id);
+    await until(() => x.asks.length === 3);
+    old.open();
+    expect(await late).toBeUndefined();
+    const b = h.data.admit(id);                           // still shares the newer check
+    await new Promise((r) => setTimeout(r, 20));
+    fresh.open();
+    expect(await a).toEqual({ active: 0, max: 2 });
+    expect(await b).toEqual({ active: 0, max: 2 });
+    expect(x.asks.length).toBe(3);
+  }, 20_000);
+
+  it('new credentials while the old panel session is still being opened: only the new panel is asked', async () => {
+    const { x, h, id } = await open(`#EXTM3U\n${tv('p1.example', 'OLD')}`);
+    x.max = { 'p1.example': 5, 'p2.example': 2 };
+    x.loadGate = gate();
+    const late = h.data.admit(id);
+    await until(() => x.loads === 1);
+    x.list = `#EXTM3U\n${tv('p2.example', 'NEW')}`;
+    await h.data.sync.refresh(id);
+    const now = h.data.admit(id);
+    await new Promise((r) => setTimeout(r, 20));
+    x.loadGate.open();
+    expect(await now).toEqual({ active: 0, max: 2 });
+    expect(await late).toBeUndefined();
+    expect(x.asks).toEqual(['p2.example|NEW']);
+  }, 20_000);
+
+  it('an unchanged refresh, or one with other channels of the same account, keeps the panel session', async () => {
+    const { x, h, id, cfg } = await open(`#EXTM3U\n${tv('p1.example')}`);
+    x.max = { 'p1.example': 3 };
+    const g = gate();
+    x.panelGate = g;
+    const a = h.data.admit(id);
+    await until(() => x.asks.length === 1);
+    await h.data.sync.refresh(id);
+    x.list = `#EXTM3U\n${tv('p1.example')}${tv('p1.example', 'U', 11)}`;
+    await h.data.sync.refresh(id);
+    g.open();
+    expect(await a).toEqual({ active: 0, max: 3 });        // the answer is still this account's
+    expect((await cfg()).max).toBe(3);
+    expect(x.asks).toEqual(['p1.example|U']);
+  }, 20_000);
+
+  it('a list without templates keeps the saved ones', async () => {
+    const { x, h, id, cfg } = await open(`#EXTM3U\n${tv('p1.example')}`);
+    const before = await cfg();
+    x.list = '#EXTM3U\n#EXTINF:-1 group-title="TV",Plain\nhttp://cdn.example/a/index.m3u8\n';
+    await h.data.sync.refresh(id);
+    expect(await cfg()).toEqual(before);
+  }, 20_000);
+
+  it('a session that a concurrent playCfg opened during the sync gets the new templates too', async () => {
+    const first = await open(`#EXTM3U\n${tv('p1.example')}${film('p1.example')}`);
+    const { x, id, backend } = first;
+    const before = await first.cfg();
+    x.list = `#EXTM3U\n${film('p1.example')}${tv('p1.example')}`;
+    const list = gate();
+    const again = harness({ fault: () => undefined, backend, fetch: async () => { const t = x.list; await list.wait; return new Response(t, { status: 200 }) as never; } });
+    await again.data.ready;
+    // playCfg and the sync both open a session: playCfg's arrives later and replaces the one the sync works with.
+    const slow = gate();
+    let held = false;
+    const get = backend.secrets.get.bind(backend.secrets);
+    backend.secrets.get = async (k) => { if (!held) { held = true; await slow.wait; } return get(k); };
+    const p = again.data.playCfg(id);
+    await until(() => held);
+    const run = again.data.sync.refresh(id);
+    await until(() => again.data.sync.status().phase === 'live');
+    await new Promise((r) => setTimeout(r, 20));
+    slow.open();
+    const patterns = (pc: { cfg: Record<string, unknown> }) => (pc.cfg.templates as { id: number; pattern: string }[]).map((y) => `${y.id}:${y.pattern}`).join(' ');
+    expect(patterns(await p)).toBe(before.patterns);
+    list.open();
+    await run;
+    expect(patterns(await again.data.playCfg(id))).not.toBe(before.patterns);
+  }, 20_000);
+
+  it('the new rows reach the UI before the sync record is written, once per kind', async () => {
+    const { x, h, id } = await open(`#EXTM3U\n${tv('p1.example')}`);
+    const hot: string[] = [];
+    (await h.data.rpc()).on('hot', (e) => { hot.push(`${e.kind}:${e.rev}`); });
+    x.list = `#EXTM3U\n${tv('p1.example')}${tv('p1.example', 'U', 11)}`;
+    x.syncGate = gate();
+    const writes = x.syncWrites;
+    const run = h.data.sync.refresh(id);
+    await until(() => x.syncWrites > writes);
+    await until(() => hot.length > 0);
+    expect(hot.filter((e) => e === 'live:0').length).toBe(1);
+    expect(h.data.section(id, 'live')!.count).toBe(2);
+    x.syncGate.open();
+    x.syncGate = undefined;
+    await run;
+    expect(hot.filter((e) => e === 'live:0').length).toBe(1);
+  }, 20_000);
+
+  it('no hot event after a live sync that switched the source to degraded mode', async () => {
+    let fault: string | undefined;
+    const h = harness({ fault: () => fault });
+    await h.data.ready;
+    const first = settled(h.data);
+    const res = await h.data.addSource({ text: getPhp() });
+    if (res.status !== 'added') throw new Error(res.status);
+    await first;
+    const liveRows: number[] = [];
+    (await h.data.rpc()).on('hot', (e) => { if (e.kind === 'live') liveRows.push(e.meta.count); });
+    fault = 'empty=live';                                  // committed with 0 rows, then the mode switches
+    const deg = settled(h.data);
+    await h.data.sync.refresh(res.record.id);
+    expect((await deg).mode).toBe('degraded');
+    expect(liveRows.length).toBeGreaterThan(0);            // the M3U run's rows
+    expect(liveRows.every((n) => n > 0)).toBe(true);
+  }, 60_000);
 });
