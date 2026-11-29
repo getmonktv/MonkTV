@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineAdapter, EngineContext, EngineInstance, PlaybackReasonCode, PlayerError } from '@tuo/player-core';
 
 const log = vi.hoisted(() => [] as string[]);
+/** The library instance made last: `fire` runs the handler the engine registered for an event. */
+const lib = vi.hoisted(() => {
+  const handlers: Record<string, (...args: unknown[]) => void> = {};
+  return { on(ev: string, cb: (...args: unknown[]) => void) { handlers[ev] = cb; }, fire(ev: string, ...args: unknown[]) { handlers[ev]!(...args); } };
+});
 
 vi.mock('hls.js', () => ({
   default: class {
@@ -22,7 +27,7 @@ vi.mock('mpegts.js', () => ({
     createPlayer(src: { url: string }) {
       log.push(`mpegts.createPlayer ${src.url}`);
       return {
-        on() { /* no events */ },
+        on: lib.on,
         load() { log.push('mpegts.load'); }, pause() { log.push('mpegts.pause'); }, unload() { log.push('mpegts.unload'); },
         attachMediaElement() { log.push('mpegts.attach'); }, detachMediaElement() { log.push('mpegts.detach'); },
         destroy() { log.push('mpegts.destroy'); },
@@ -115,6 +120,51 @@ describe('mpegts.js', () => {
     log.length = 0;
     await i.destroy();
     expect(log).toEqual(['mpegts.pause', 'mpegts.unload', 'mpegts.detach', 'mpegts.destroy', 'video.remove src', 'video.load']);
+  });
+
+  /** A load() with its settled values, and the engine events, in order. */
+  async function start(video: FakeVideo, live: boolean) {
+    const seen: string[] = [];
+    const i = await mpegtsEngine.create(ctxOf(video));
+    i.on('state', (p) => { seen.push(p.tracks ? 'tracks' : `live ${p.live}`); });
+    i.on('error', (e) => seen.push(`error ${e.code}`));
+    i.load('http://localhost/a.ts', { live }).then(() => seen.push('loaded'), (e: PlayerError) => seen.push(`rejected ${e.code}`));
+    return { i, seen };
+  }
+  const http458 = () => lib.fire('error', 'NetworkError', 'HttpStatusCodeInvalid', { code: 458 });
+
+  it.each([true, false])('the metadata reports live=%s, then the tracks, then resolves once; a later error is one engine error', async (live) => {
+    const video = new FakeVideo();
+    const a = await start(video, live);
+    video.fire('loadedmetadata');
+    await tick();
+    video.fire('loadedmetadata');
+    http458();
+    await tick();
+    expect(a.seen).toEqual([`live ${live}`, 'tracks', 'loaded', 'error NETWORK_HTTP_STATUS']);
+    await a.i.destroy();
+    video.fire('loadedmetadata');
+    expect([a.seen.length, video.listening]).toEqual([4, []]);
+  });
+
+  it('an error before the metadata rejects once; later metadata does nothing and destroy() leaves no listener', async () => {
+    const video = new FakeVideo();
+    const a = await start(video, true);
+    http458();
+    video.fire('loadedmetadata');
+    await a.i.destroy();
+    video.fire('loadedmetadata');
+    await tick();
+    expect([a.seen, video.listening]).toEqual([['rejected NETWORK_HTTP_STATUS'], []]);
+  });
+
+  it('destroy() before the metadata leaves no listener; the metadata of a newer load does not settle this one', async () => {
+    const video = new FakeVideo();
+    const a = await start(video, true);
+    await a.i.destroy();
+    video.fire('loadedmetadata');
+    await tick();
+    expect([a.seen, video.listening]).toEqual([[], []]);
   });
 });
 

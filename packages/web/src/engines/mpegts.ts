@@ -55,15 +55,13 @@ class MpegtsInstance extends VideoInstanceBase {
     player.attachMediaElement(this.video);
     return new Promise<void>((resolve, reject) => {
       let settled = false;
-      const onMeta = () => {
+      this.listen(this.video, 'loadedmetadata', () => {
         if (settled) return;
         settled = true;
-        this.video.removeEventListener('loadedmetadata', onMeta);
         this.events.emit('state', { live });
         this.emitTracks();
         resolve();
-      };
-      this.video.addEventListener('loadedmetadata', onMeta);
+      });
       player.on(lib.Events.ERROR, (type, detail, info) => {
         const m = mapMpegtsError(String(type), String(detail), info as { code?: number; msg?: string }, finalUrl, isCrossOrigin);
         const partial = {
