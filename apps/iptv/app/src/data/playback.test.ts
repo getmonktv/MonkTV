@@ -1834,6 +1834,22 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
       expect(signals.length).toBe(player.loads.length);
     });
 
+    it('a revoked lease is never released again, any other one exactly once', async () => {
+      const { c, guard } = setup({ maxConnections: 1 });
+      const released: number[] = [];
+      const revoke: (() => void)[] = [];
+      let n = 0;
+      guard.acquire = async () => { const k = n++; return { release: () => { released.push(k); }, onRevoke: (cb) => { revoke[k] = cb; } }; };
+      await play(c, 1);
+      revoke[0]!();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect([c.state().status, released]).toEqual(['idle', []]);
+      await play(c, 3);
+      await play(c, 4);
+      await c.stop();
+      expect([n, released]).toEqual([3, [1, 2]]);
+    });
+
     it('a revoke with a slow stop: the stream counts as released from the moment it is closed', async () => {
       const { c, player, guard } = setup({ maxConnections: 1, canAdmit: false });
       await play(c, 1);

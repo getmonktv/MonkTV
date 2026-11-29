@@ -211,8 +211,9 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   const network = deps.network ?? defaultNetwork;
   const releaseLag = deps.releaseLagMs ?? RELEASE_LAG_MS;
   /** The one stream lease this controller holds (one player surface, §5.12). Not `counted` once the panel refused its
-   *  stream with the max-connections answer (458/509): no connection registered, nothing of ours lingers in its count. */
-  let holder: { s: Session; lease: StreamLease; account: string; counted: boolean } | undefined;
+   *  stream with the max-connections answer (458/509): no connection registered, nothing of ours lingers in its count.
+   *  Without `lease` once revoked: the guard has taken it back, its stream is still to be closed and counted. */
+  let holder: { s: Session; lease?: StreamLease; account: string; counted: boolean } | undefined;
   /** Release times of this device's streams per account (any kind), kept RELEASE_WAIT_MAX_MS: the panel may still count them. */
   const released = new Map<string, number[]>();
   /** The panel's last answer per account (our released streams credited back, for Auto), and the other viewers in it. */
@@ -360,7 +361,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     if (!h) return;
     holder = undefined;
     if (h.counted) released.set(h.account, (released.get(h.account) ?? []).concat(Date.now()));
-    h.lease.release();
+    if (h.lease) h.lease.release();
   }
   /** The close of close-before-open (§5.11): aborts the load (one still in preflight never opens its stream), stops the
    *  player (engine destroyed: fetch aborted, media element unloaded), then releases the lease held when the close began,
@@ -544,8 +545,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     }
     const lease = await guard.acquire(account, 'main');
     if (s.token !== token) { lease.release(); return; }
-    holder = { s, lease, account, counted: true };
-    lease.onRevoke(() => { if (sess === s) void stopInternal(); });
+    const h: NonNullable<typeof holder> = holder = { s, lease, account, counted: true };
+    lease.onRevoke(() => { h.lease = undefined; if (sess === s) void stopInternal(); });
     const { signal } = loadAbort = new AbortController();
     const preq: import('@tuo/source-core').PlayRequest = { ref: req.ref, row: s.row };
     if (req.episode) preq.episode = req.episode;
