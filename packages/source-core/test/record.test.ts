@@ -234,3 +234,66 @@ describe('runtime fallback: degraded switch keeps the SourceId', () => {
     expect(s.store.size).toBe(0);
   });
 });
+
+describe('secret storage', () => {
+  /** Records every write and delete in order; a write that is not awaited would end after the next one starts. */
+  function opsOf(deps: SourceDeps): string[] {
+    const ops: string[] = [];
+    const { set, del } = deps.secrets;
+    const slow = async (name: string, op: () => Promise<void>): Promise<void> => {
+      ops.push(name);
+      await new Promise((r) => setTimeout(r, 1));
+      await op();
+      ops.push('done');
+    };
+    deps.secrets.set = (k, v) => slow(`set ${k} ${v}`, () => set(k, v));
+    deps.secrets.del = (k) => slow(`del ${k}`, () => del(k));
+    return ops;
+  }
+  const KEY = 'source:src_test00000001';
+  const SECRET = `set ${KEY} {"user":"u1","pass":"p@ss/1"}`;
+  const FALLBACK = `set ${KEY}:fallback ${JSON.stringify({ text: GET_PHP })}`;
+
+  it('loadActiveCfg: a missing or invalid secret leaves the public settings; a stored one overrides them', async () => {
+    const s = setup({ ok: true, cfg: {} });
+    const active = { cfg: { base: H, user: 'public' }, secretsKey: 'k' };
+    expect(await loadActiveCfg(active, s.deps)).toEqual({ base: H, user: 'public' });
+    for (const bad of ['', '{"user":', 'null']) {
+      s.store.set('k', bad);
+      expect(await loadActiveCfg(active, s.deps)).toEqual({ base: H, user: 'public' });
+    }
+    s.store.set('k', '{"pass":"x","user":"u1"}');
+    const cfg = await loadActiveCfg(active, s.deps);
+    expect(JSON.stringify(cfg)).toBe(`{"base":"${H}","user":"u1","pass":"x"}`);
+    expect(active.cfg).toEqual({ base: H, user: 'public' });
+  });
+
+  it('a primary record writes its secret, then the fallback input', async () => {
+    const s = setup({ ok: true, cfg: {} });
+    const ops = opsOf(s.deps);
+    const r = await addSource({ text: GET_PHP }, s.deps);
+    expect(ops).toEqual([SECRET, 'done', FALLBACK, 'done']);
+    expect('record' in r && JSON.stringify(r.record)).toBe(`{"id":"src_test00000001","plugin":"xtream","label":"Xtream Codes","cfg":{"base":"${H}"},` +
+      `"secretsKey":"${KEY}","mode":"primary","addedAt":${s.now()},"fallback":{"plugin":"m3u","inputKey":"${KEY}:fallback"}}`);
+  });
+
+  it('a kept M3U writes its secret, :upgrade, then :fallback; a completed upgrade writes its secret before it deletes :upgrade; degraded writes its own key', async () => {
+    let outcome: ProbeResult<object> = { ok: false, reason: 'network' };
+    const s = setup(() => outcome);
+    const ops = opsOf(s.deps);
+    const kept = await addSource({ text: GET_PHP }, s.deps);
+    if (kept.status !== 'kept-m3u') throw new Error('expected kept-m3u');
+    const M3U = `{"url":${JSON.stringify(GET_PHP)}}`;
+    expect(ops).toEqual([`set ${KEY} ${M3U}`, 'done', `set ${KEY}:upgrade {"base":"${H}","user":"u1","pass":"p@ss/1"}`, 'done', FALLBACK, 'done']);
+    ops.length = 0;
+    s.advance(REPROBE_INTERVAL_MS);
+    outcome = { ok: true, cfg: {} };
+    const up = await reprobeSourceRecord(kept.record, s.deps);
+    expect(ops).toEqual([SECRET, 'done', `del ${KEY}:upgrade`, 'done']);
+    expect(JSON.stringify(up.record)).toBe(`{"id":"src_test00000001","plugin":"xtream","label":"M3U playlist","cfg":{"base":"${H}"},` +
+      `"secretsKey":"${KEY}","mode":"primary","addedAt":${kept.record.addedAt},"fallback":{"plugin":"m3u","inputKey":"${KEY}:fallback"}}`);
+    ops.length = 0;
+    await resolveSourceRecord({ ...up.record, mode: 'degraded' }, s.deps);
+    expect(ops).toEqual([`set ${KEY}:degraded ${M3U}`, 'done']);
+  });
+});

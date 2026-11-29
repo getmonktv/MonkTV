@@ -66,21 +66,22 @@ async function probeOnce(id: string, cfg: object, deps: SourceDeps): Promise<Pro
 }
 
 function descriptorOf(deps: SourceDeps, id: string): SourceDescriptor | undefined {
-  for (const d of deps.descriptors) if (d.id === id) return d;
-  return undefined;
+  return deps.descriptors.find((d) => d.id === id);
 }
 
 /** Best other plugin that recognises the fallback input (pure detect; usually m3u for a get.php). */
 function pickFallback(input: SourceInput, primary: string, deps: SourceDeps): DetectResult | undefined {
-  for (const r of detectInput(input, deps.descriptors, deps.target)) if (r.descriptor.id !== primary && r.available) return r;
-  return undefined;
+  return detectInput(input, deps.descriptors, deps.target).find((r) => r.descriptor.id !== primary && r.available);
 }
 
-async function storeSecrets(deps: SourceDeps, key: string, sec: Record<string, unknown>): Promise<void> {
+/** Stores the secret fields of a cfg under `key` and returns its public part. */
+async function storeCfg(deps: SourceDeps, key: string, d: SourceDescriptor, cfg: object): Promise<Record<string, unknown>> {
+  const { pub, sec } = splitCfg(cfg, d.secrets);
   await deps.secrets.set(key, JSON.stringify(sec));
+  return pub;
 }
 
-async function readJson<T>(deps: SourceDeps, key: string): Promise<T | undefined> {
+async function readJson<T>(deps: Pick<SourceDeps, 'secrets'>, key: string): Promise<T | undefined> {
   const raw = await deps.secrets.get(key);
   if (raw === undefined) return undefined;
   try { return JSON.parse(raw) as T; } catch (_e) { return undefined; }
@@ -107,8 +108,7 @@ export async function addSource(input: SourceInput, deps: SourceDeps): Promise<A
   const fallbackKey = `${secretsKey}:fallback`;
 
   const primaryRecord = async (cfg: object): Promise<SourceRecord> => {
-    const { pub, sec } = splitCfg(cfg, d.secrets);
-    await storeSecrets(deps, secretsKey, sec);
+    const pub = await storeCfg(deps, secretsKey, d, cfg);
     const rec: SourceRecord = { id, plugin: d.id, label: labelOf(input, d), cfg: pub, secretsKey, mode: 'primary', addedAt: now };
     if (fb && fbInput) {
       await deps.secrets.set(fallbackKey, JSON.stringify(fbInput));
@@ -145,8 +145,7 @@ export async function addSource(input: SourceInput, deps: SourceDeps): Promise<A
       if (!fb || !fbInput) return { status: 'failed', detection: best, reason: probe.reason };
       // Plain M3U with a scheduled re-probe (OwnTV SourceImporter.kt:253-287). No further request now.
       const fd = fb.descriptor;
-      const { pub, sec } = splitCfg(fb.detection.cfg, fd.secrets);
-      await storeSecrets(deps, secretsKey, sec);
+      const pub = await storeCfg(deps, secretsKey, fd, fb.detection.cfg);
       await deps.secrets.set(`${secretsKey}:upgrade`, JSON.stringify(best.detection.cfg));
       await deps.secrets.set(fallbackKey, JSON.stringify(fbInput));
       const nextProbeAt = now + REPROBE_INTERVAL_MS;
@@ -172,9 +171,8 @@ export async function resolveSourceRecord(rec: SourceRecord, deps: SourceDeps): 
     let detection = null;
     if (d && input) { try { detection = d.detect(input); } catch (_e) { detection = null; } }
     if (d && detection) {
-      const { pub, sec } = splitCfg(detection.cfg, d.secrets);
       const key = `${rec.secretsKey}:degraded`;
-      await storeSecrets(deps, key, sec);
+      const pub = await storeCfg(deps, key, d, detection.cfg);
       return { record: rec, plugin: d.id, mode: 'degraded', cfg: pub, secretsKey: key, reprobeDue };
     }
   }
@@ -183,10 +181,7 @@ export async function resolveSourceRecord(rec: SourceRecord, deps: SourceDeps): 
 
 /** Public cfg + the secret fields from the credential record: what the plugin's probe/open/resolver need. */
 export async function loadActiveCfg(active: Pick<ActiveSource, 'cfg' | 'secretsKey'>, deps: Pick<SourceDeps, 'secrets'>): Promise<object> {
-  const raw = await deps.secrets.get(active.secretsKey);
-  let sec: Record<string, unknown> = {};
-  if (raw !== undefined) { try { sec = JSON.parse(raw) as Record<string, unknown>; } catch (_e) { sec = {}; } }
-  return Object.assign({}, active.cfg, sec);
+  return Object.assign({}, active.cfg, await readJson<object>(deps, active.secretsKey));
 }
 
 export type LiveSyncOutcome =
@@ -228,8 +223,7 @@ export async function reprobeSourceRecord(rec: SourceRecord, deps: SourceDeps): 
     const result = await probeOnce(d.id, cfg, deps);
     if ('local' in result) return { record: rec, probed: false }; // cooldown/abort: try again on the next refresh
     if (result.ok && !(result.account && isInactiveStatus(result.account.status))) {
-      const { pub, sec } = splitCfg(result.cfg, d.secrets);
-      await storeSecrets(deps, rec.secretsKey, sec);
+      const pub = await storeCfg(deps, rec.secretsKey, d, result.cfg);
       await deps.secrets.del(`${rec.secretsKey}:upgrade`);
       const next: SourceRecord = { id: rec.id, plugin: d.id, label: rec.label, cfg: pub, secretsKey: rec.secretsKey, mode: 'primary', addedAt: rec.addedAt,
         fallback: { plugin: rec.plugin, inputKey: `${rec.secretsKey}:fallback` } };
