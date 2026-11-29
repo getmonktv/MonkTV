@@ -184,22 +184,22 @@ class WebPlayer implements Player {
     const res = evaluate(source, caps, engines, {
       hasRequestFilter: !!this.options.requestFilter,
       engineOrder: this.options.engineOrder ?? this.options.caps?.engineOrder,
-      ...(options.engines || forced ? { only: forced ? [forced] : options.engines! } : {}),
-      ...(sniffSig ? { sniff: sniffSig } : {}),
-      ...(inspectedCodecs ? { inspectedCodecs } : {}),
+      only: forced ? [forced] : options.engines,
+      sniff: sniffSig,
+      inspectedCodecs,
     });
     if (options.inspect === 'manifest' && !inspectedCodecs && res.unknowns.indexOf('manifest') < 0 && (res.kind === 'hls' || res.kind === 'dash')) res.unknowns.push('manifest');
     return res;
   }
 
   private async capabilitiesFor(source: PlayerSource, engines: EngineAdapter[], codecs?: string): Promise<Capabilities> {
-    const table = this.options.caps;
-    const base = this.caps ?? (this.caps = await probeCapabilities(table ? { caps: table } : {}));
+    const base = this.caps ?? (this.caps = await probeCapabilities({ caps: this.options.caps }));
     const reqs = probeRequests(source, Array.from(new Set(engines.map((e) => e.id))), base, codecs);
     const drm = source.drm ? (Object.keys(source.drm.systems) as Array<keyof typeof source.drm.systems>) : undefined;
     if (!reqs.length && !drm) return base;
-    const extra = await probeCapabilities({ requests: reqs, ...(drm ? { drm } : {}), ...(table ? { caps: table } : {}) });
-    return { ...base, runtime: { ...base.runtime, answers: { ...base.runtime.answers, ...extra.runtime.answers }, drm: { ...base.runtime.drm, ...extra.runtime.drm } } };
+    // The base has no answers; its browser flags stay those of the first probe (Shaka's polyfills can add EME later).
+    const { runtime } = await probeCapabilities({ requests: reqs, drm });
+    return { ...base, runtime: { ...base.runtime, answers: runtime.answers, drm: runtime.drm } };
   }
 
   // ── load ──────────────────────────────────────────────────────────────────
@@ -250,7 +250,7 @@ class WebPlayer implements Player {
     abort.signal.addEventListener('abort', () => {
       if (!session.ended) void this.teardownSession('stopped', makeError('ABORTED', { message: 'Load aborted by signal', phase: 'startup', sourceId: source.id }));
     }, { once: true });
-    void this.startEngine(session, adapter, opts.startPosition ?? source.startPosition, keep, video);
+    void this.startEngine(session, opts.startPosition ?? source.startPosition, keep, video);
     return done;
   }
 
@@ -280,7 +280,8 @@ class WebPlayer implements Player {
     };
   }
 
-  private async startEngine(session: Session, adapter: EngineAdapter, startPosition: number | undefined, keep: Keep | undefined, video: HTMLVideoElement): Promise<void> {
+  private async startEngine(session: Session, startPosition: number | undefined, keep: Keep | undefined, video: HTMLVideoElement): Promise<void> {
+    const adapter = session.engine; // of this start: a fallback replaces session.engine, late errors keep this id
     const run = ++session.run;
     const current = () => !session.ended && session.run === run;
     this.clearTimers(session);
@@ -459,7 +460,7 @@ class WebPlayer implements Player {
       try {
         const fresh = await session.source.refresh({ reason, error: redact(err), signal: session.abort.signal });
         if (session.ended || session.run !== run) return;
-        await this.restart(session, fresh, session.everPlayed ? video.currentTime : undefined, true);
+        await this.restart(session, fresh, session.everPlayed ? video.currentTime : undefined);
         return;
       } catch (e) {
         if (session.ended || session.run !== run) return;
@@ -484,7 +485,7 @@ class WebPlayer implements Player {
         try { fresh = await session.source.refresh({ reason: 'reconnect', error: redact(err), signal: session.abort.signal }); } catch (e) { this.log('warn', 'refresh(reconnect) failed', e); }
       }
       if (session.ended) return;
-      await this.restart(session, fresh, undefined, true);
+      await this.restart(session, fresh, undefined);
       return;
     }
     if (live && err.phase === 'playback' && reconnectable) err.attempt = session.reconnects;
@@ -501,7 +502,7 @@ class WebPlayer implements Player {
         await this.teardownInstance(session);
         if (session.ended) return;
         session.engine = next;
-        void this.startEngine(session, next, session.everPlayed ? video.currentTime : undefined, this.captureKeep(), video);
+        void this.startEngine(session, session.everPlayed ? video.currentTime : undefined, this.captureKeep(), video);
         return;
       }
     }
@@ -510,13 +511,13 @@ class WebPlayer implements Player {
     await this.teardownSession('error', err);
   }
 
-  private async restart(session: Session, fresh: { url: string; headers?: Record<string, string> } | undefined, position: number | undefined, keepSel: boolean): Promise<void> {
-    const keep = keepSel ? this.captureKeep() : undefined;
+  private async restart(session: Session, fresh: { url: string; headers?: Record<string, string> } | undefined, position: number | undefined): Promise<void> {
+    const keep = this.captureKeep();
     await this.teardownInstance(session);
     if (session.ended) return;
     if (fresh) { session.url = fresh.url; if (fresh.headers) session.headers = fresh.headers; }
     session.firstFrameSent = false;
-    void this.startEngine(session, session.engine, position, keep, this.video!);
+    void this.startEngine(session, position, keep, this.video!);
   }
 
   private async teardownInstance(session: Session): Promise<void> {
@@ -546,11 +547,7 @@ class WebPlayer implements Player {
     const position = this.video?.currentTime ?? 0;
     const duration = this.video?.duration ?? NaN;
     await this.teardownInstance(s);
-    if (reason === 'replaced' || reason === 'stopped' || reason === 'destroyed') {
-      s.settle?.reject(err ?? makeError('ABORTED', { message: reason === 'replaced' ? 'Superseded by another load()' : `Player ${reason}`, phase: s.everPlayed ? 'playback' : 'startup', everPlayed: s.everPlayed, ...(s.source.id ? { sourceId: s.source.id } : {}) }));
-    } else if (err) {
-      s.settle?.reject(err);
-    }
+    s.settle?.reject(err ?? makeError('ABORTED', { message: reason === 'replaced' ? 'Superseded by another load()' : `Player ${reason}`, phase: s.everPlayed ? 'playback' : 'startup', everPlayed: s.everPlayed, ...(s.source.id ? { sourceId: s.source.id } : {}) }));
     s.settle = undefined;
     if (err && reason === 'error' && this.store.isCurrent(s.token)) {
       this.store.set({ error: err });
