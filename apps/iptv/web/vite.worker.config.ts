@@ -4,7 +4,7 @@
 // entry imports the core-js modules it needs explicitly.
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
-import { WEB_DIR, outDirOf, resolveFromApp, targetFile, targetOf } from './vite.shared';
+import { WEB_DIR, outDirOf, targetFile, targetOf } from './vite.shared';
 
 export default defineConfig(({ mode }) => {
   const t = targetOf(mode);
@@ -12,7 +12,6 @@ export default defineConfig(({ mode }) => {
     root: WEB_DIR,
     publicDir: false,
     resolve: { alias: [{ find: /^#app-plugins\/worker$/, replacement: targetFile(t, 'plugins.worker.ts') }] },
-    plugins: [resolveFromApp()],
     define: { 'process.env.NODE_ENV': JSON.stringify('production') },
     build: {
       outDir: outDirOf(t),

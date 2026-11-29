@@ -3,14 +3,13 @@
 // importScripts('./epg-addon.js') on the first EPG ingest, so it is not part of the worker's start cost.
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
-import { WEB_DIR, outDirOf, resolveFromApp, targetOf } from './vite.shared';
+import { WEB_DIR, outDirOf, targetOf } from './vite.shared';
 
 export default defineConfig(({ mode }) => {
   const t = targetOf(mode);
   return {
     root: WEB_DIR,
     publicDir: false,
-    plugins: [resolveFromApp()],
     define: { 'process.env.NODE_ENV': JSON.stringify('production') },
     build: {
       outDir: outDirOf(t),

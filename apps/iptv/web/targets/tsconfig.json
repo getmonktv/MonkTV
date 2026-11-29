@@ -1,0 +1,6 @@
+// Type-checks every target's plugin setup (each targets/<t>/plugins.*.ts `satisfies` check, DESIGN §5.2).
+{
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": { "jsx": "react-jsx" },
+  "include": ["**/*.ts"]
+}
