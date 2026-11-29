@@ -95,8 +95,6 @@ export const OFFLINE_WAIT_MS = 30_000;
 export const EVICTION_POLL_MS = 3000;
 export const EVICTION_WAIT_MS = 15_000;
 const ALTERNATE_CODES = /^(UNSUPPORTED_|MANIFEST_PARSE|NETWORK_GONE)/;
-/** HTTP answers that mean "this account may not open another stream now" (XC panels: 458/509; 403; 429). */
-const LIMIT_STATUS = [458, 403, 509, 429];
 /** A live stream that already played and fails with one of these has dropped (the same URL worked a moment ago, so a
  *  status-0 failure reported as NETWORK_CORS is a connection failure, not CORS). */
 const DROP_CODES = /^(NETWORK_UNREACHABLE|NETWORK_TIMEOUT|NETWORK_OFFLINE|NETWORK_CORS|STALL_TIMEOUT|STARTUP_TIMEOUT|MANIFEST_PARSE)$/;
@@ -118,13 +116,6 @@ export function effectiveLimit(setting: unknown, allowance: number | undefined, 
   if (Number.isInteger(n) && n >= 1) return a !== undefined ? Math.min(n, a) : n;
   // `active` counts this device's own streams too; they are never credited back, so a count that still holds one errs towards 1.
   return a !== undefined && latest && latest.max - latest.active >= 2 ? 2 : 1;
-}
-
-/** HTTP status of an engine error (`params.httpStatus` from the engine mappers; `status` kept as a fallback). */
-export function httpStatusOf(e: PlayerError): number | undefined {
-  const p = e.params as { httpStatus?: unknown; status?: unknown } | undefined;
-  const v = p ? (typeof p.httpStatus === 'number' ? p.httpStatus : p.status) : undefined;
-  return typeof v === 'number' && v > 0 ? v : undefined;
 }
 
 type PlayCfg = Awaited<ReturnType<ControllerDeps['data']['playCfg']>>;
@@ -643,17 +634,18 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   async function onError(e: PlayerError): Promise<void> {
     const s = sess;
     if (!s) return;
-    const status = httpStatusOf(e);
-    const refusal = e.code === 'NETWORK_FORBIDDEN' || e.code === 'NETWORK_RATE_LIMITED' || (status !== undefined && LIMIT_STATUS.indexOf(status) >= 0);
+    const status = Number(e.params?.httpStatus) || 0;
+    // "This account may not open another stream now": 458/509 are the panel's own "no" (no connection registered); a
+    // 403/429, which the engines map to these codes, may come from the edge after the panel's 302 (registered there).
+    const panelRefused = status === 458 || status === 509;
+    const refusal = panelRefused || e.code === 'NETWORK_FORBIDDEN' || e.code === 'NETWORK_RATE_LIMITED';
     const liveStream = s.ref.kind === 'live' && !s.req.catchup;
-    // A 403/429 may come from the edge after the panel's 302 (registered there); 458/509 are the panel's own "no".
-    const counted = !(status === 458 || status === 509);
-    const limited = (): PlayerError => makeError(e.code, Object.assign({}, e, { params: Object.assign({}, e.params, { reason: 'stream-limit' }) }));
+    const limited = (): PlayerError => Object.assign({}, e, { params: Object.assign({}, e.params, { reason: 'stream-limit' }) });
     // 1. A live channel that already played and dropped: bounded recovery here (the player itself never reconnects).
     if (s.played && liveStream) {
-      if (!refusal && (DROP_CODES.test(e.code) || (e.code === 'NETWORK_HTTP_STATUS' && status !== undefined && status >= 500))) { await recoverLive(s, e); return; }
+      if (!refusal && (DROP_CODES.test(e.code) || (e.code === 'NETWORK_HTTP_STATUS' && status >= 500))) { await recoverLive(s, e); return; }
       // A refusal on a reconnect ends it at once (ARVIO #867): no retry against a panel that says no.
-      giveUp(s, refusal ? limited() : e, counted);
+      giveUp(s, refusal ? limited() : e, !panelRefused);
       return;
     }
     set({ error: e, status: 'error' });
@@ -667,13 +659,13 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     // panel first when it can: still full → account full, with no stream request. Never after Play anyway.
     if (refusal && !s.limitRetried && !s.played && !s.forced) {
       s.limitRetried = true;
-      releaseLease(s, counted);
+      releaseLease(s, !panelRefused);
       if (await sleep(STREAM_LIMIT_RETRY_MS, s)) await run(s.req, s);
       return;
     }
     if (refusal) set({ error: limited() });
     s.recovering = false;
-    releaseLease(s, counted);
+    releaseLease(s, !panelRefused);
   }
 
   /** Keeps a play made while hidden for show, which starts it through the normal checks (never as Play anyway). */
