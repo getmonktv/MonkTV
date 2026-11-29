@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { cleanTitle, titlesAgree, type EpisodeRow, type LiveRow, type MovieRow, type PlayExtras } from '@tuo/source-core';
+import 'fake-indexeddb/auto';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanTitle, INGEST_LIMITS, titlesAgree, type EpisodeRow, type LiveRow, type MovieRow, type PlayExtras } from '@tuo/source-core';
 // The w1 generator (synthetic catalog, user scale: 9,086 live / 24,985 VOD streams / 7,463 series).
 // @ts-ignore -- plain ESM module without types
 import { generate } from '../../../fixtures/iptv/gen.mjs';
-import { createCatalogStore, KvTtlCache, isWatchedProgress, migrateUser, openBackendWithFallback, readHotDirect, sectionFromExport, splitUrl, StoreError, USER_FORMAT } from '../src/index';
+import { COLS, createCatalogStore, KvTtlCache, isWatchedProgress, migrateUser, openBackendWithFallback, readHotDirect, sectionFromExport, splitUrl, StoreError, USER_FORMAT } from '../src/index';
+import { createIdbBackend } from '../src/idb';
 import { createMemoryBackend } from '../src/memory';
 import { canReuse } from '../src/search';
 import { feed, FIXTURE_PAIR, fixtureRows, type FixtureRows } from './fixture-rows';
@@ -118,6 +120,40 @@ describe('pack / unpack at user scale', () => {
     const [r] = await w.commit();
     expect(r).toMatchObject({ rows: 10, partial: true, capped: { cap: 10, seen: 25 } });
     expect(store.snapshot('src_d')!.manifest.sections.movie!.partial).toEqual({ cap: 10, seen: 25 });
+  });
+
+  it('the store cap wins over a cap the source declared', async () => {
+    const store = createCatalogStore(createMemoryBackend(), { ...opts, deviceClass: 'tv-low' });
+    await store.open();
+    const w = store.writer('src_e', ['live']);
+    w.capped('live', { cap: 5, seen: 99_999 });
+    await w.live!.rows(Array.from({ length: 60_010 }, (_, i) => ({ rid: i, name: `C${i}`, cats: [] })));
+    const [r] = await w.commit();
+    expect(r).toMatchObject({ rows: 60_000, partial: true, capped: { cap: 60_000, seen: 60_010 } });
+    expect(store.snapshot('src_e')!.manifest.sections.live!.partial).toEqual({ cap: 60_000, seen: 60_010 });
+  });
+
+  it('the total cap across kinds reports the per-kind cap and every row seen', async () => {
+    const store = createCatalogStore(createMemoryBackend(), opts);
+    await store.open();
+    const { maxRows, maxTotalRows } = INGEST_LIMITS.desktop;
+    const w = store.writer('src_t', ['live', 'movie', 'series']);
+    const rows = (n: number): LiveRow[] => new Array<LiveRow>(n).fill({ rid: 1, name: 'R', cats: [] });
+    const left = maxTotalRows! - maxRows.live;
+    expect(left).toBeGreaterThan(0);
+    expect(left).toBeLessThan(maxRows.movie);
+    await w.live!.rows(rows(maxRows.live + 3));
+    await w.movie!.rows(rows(left + 7));
+    await w.series!.rows(rows(2));
+    w.capped('series', { cap: 1, seen: 1 });             // loses to the store's own cap
+    const live = { cap: maxRows.live, seen: maxRows.live + 3 }, movie = { cap: maxRows.movie, seen: left + 7 }, series = { cap: maxRows.series, seen: 2 };
+    expect(await w.commit()).toMatchObject([
+      { kind: 'live', rows: maxRows.live, partial: true, capped: live },
+      { kind: 'movie', rows: left, partial: true, capped: movie },
+      { kind: 'series', rows: 0, partial: true, capped: series },
+    ]);
+    const s = store.snapshot('src_t')!.manifest.sections;
+    expect([s.live!.partial, s.movie!.partial, s.series!.partial]).toEqual([live, movie, series]);
   });
 
   it('unchanged refresh at user scale skips the commit', async () => {
@@ -258,6 +294,84 @@ describe('search', () => {
     const after = (await store.search(live.name(100), { kinds: ['live'], limit: 50, source: 'src_u' })).hits.map((h) => h.idx);
     expect(after).not.toContain(100);
   });
+
+  it.each<[string[], boolean, number[]]>([
+    [[], false, [0, 4]],
+    [[], true, [0, 1, 2, 3, 4]],
+    [['missing'], false, [0, 4]],
+    [['missing'], true, [0, 1, 2, 3, 4]],
+    [['film'], false, [4]],
+    [['film'], true, [1, 4]],
+    [['kids'], false, [0]],
+    [['kids'], true, [0, 1, 2, 3]],
+    [['xxx'], false, [0, 4]],
+    [['xxx'], true, [0, 3, 4]],
+  ])('locked %j, includeAdult %s: rows %j', async (locked, includeAdult, rows) => {
+    const store = createCatalogStore(createMemoryBackend(), opts);
+    await store.open();
+    const w = store.writer('src_l', ['movie']);
+    w.movie!.categories([{ rid: 'film', name: 'Film', order: 0 }, { rid: 'xxx', name: 'XXX', order: 1, adult: true }, { rid: 'kids', name: 'Kids', order: 2 }]);
+    await w.movie!.rows([
+      { rid: 1, name: 'Notte', cats: [0] },
+      { rid: 2, name: 'Notte', cats: [1] },
+      { rid: 3, name: 'Notte', cats: [0, 1] },             // in a hidden and a visible category
+      { rid: 4, name: 'Notte', cats: [0], flags: 2 },      // adult by its own flag only
+      { rid: 5, name: 'Notte', cats: [2] },
+    ]);
+    await w.commit();
+    await store.user.setGroups('src_l', { hidden: [], renamed: {}, locked });
+    const { hits } = await store.search('notte', { kinds: ['movie'], limit: 10, includeAdult });
+    expect(hits.map((h) => h.idx).sort()).toEqual(rows);
+  });
+});
+
+describe('search ranking limit (1,000 matches)', () => {
+  // Every row matches; the last one is the only exact match. Up to 1,000 matches are ranked, above that the provider
+  // order is kept.
+  const hits = async (n: number, limit: number, exclude?: (i: number) => boolean) => {
+    const store = createCatalogStore(createMemoryBackend(), { ...opts, exclude: (_s, _k, i) => !!exclude && exclude(i) });
+    await store.open();
+    const w = store.writer('src_r', ['movie']);
+    for (let from = 0; from < n; from += 1000) {
+      await w.movie!.rows(Array.from({ length: Math.min(1000, n - from) }, (_, k) => ({ rid: from + k, name: from + k === n - 1 ? 'Notte' : `La lunga notte ${from + k}`, cats: [] })));
+    }
+    await w.commit();
+    const r = await store.search('notte', { kinds: ['movie'], limit, source: 'src_r' });
+    return { idx: r.hits.map((h) => h.idx), token: r.token.idxs.movie!.length };
+  };
+
+  it('1,000 matches are ranked, and blocked rows do not use up the limit', async () => {
+    const all = await hits(1000, 3);
+    expect(all.token).toBe(1000);
+    expect(all.idx[0]).toBe(999);
+    expect(all.idx.length).toBe(3);
+    const [a, b, c] = (await hits(1000, 4)).idx.slice(1);
+    expect((await hits(1000, 3, (i) => i === 999)).idx).toEqual([a, b, c]);
+  });
+
+  it('1,001 matches keep the provider order, and blocked rows do not use up the limit', async () => {
+    expect(await hits(1001, 3)).toEqual({ idx: [0, 1, 2], token: 1001 });
+    expect((await hits(1001, 3, (i) => i === 1)).idx).toEqual([0, 2, 3]);
+    expect((await hits(1001, 3, () => true)).idx).toEqual([]);
+  });
+});
+
+describe('./idb quota errors', () => {
+  const full = (): Error => Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('a plain QuotaExceededError in kv.set and in deleteSource becomes STORAGE_QUOTA with its cause', async () => {
+    const b = await createIdbBackend({ name: `quota-${Math.random().toString(36).slice(2)}` });
+    const e = full();
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw e; });
+    await expect(b.kv.set('k', 1)).rejects.toMatchObject({ name: 'StoreError', code: 'STORAGE_QUOTA', cause: e });
+    vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => Promise.reject(e) as never);
+    await expect(b.deleteSource('src_a')).rejects.toMatchObject({ name: 'StoreError', code: 'STORAGE_QUOTA', cause: e });
+    const other = new Error('closed');
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw other; });
+    await expect(b.kv.set('k', 1)).rejects.toBe(other);
+    b.close();
+  });
 });
 
 describe('hot export, caches, user state, recovery', () => {
@@ -272,7 +386,11 @@ describe('hot export, caches, user state, recovery', () => {
     expect(Array.from(s.order('added', 3))).toEqual(Array.from(src.order('added', 3)));
     expect(x.transfer.length).toBe(Object.keys(x.columns).length);
     expect(x.columns['rid.i']).toBeUndefined();
+    const hot = (): string[] => Object.keys(store.snapshot('src_u')!.manifest.sections.movie!.chunks).filter((n) => COLS[n]![1] === 'hot').sort();
+    expect(Object.keys(x.columns).sort()).toEqual(hot());
     await store.derive('src_u');
+    expect(hot()).toContain('ord.name');
+    expect(Object.keys(store.exportHot('src_u', 'movie')!.columns).sort()).toEqual(hot());
     const d = store.exportHot('src_u', 'movie', ['reps.o', 'reps.m', 'ord.name'])!;
     const s2 = sectionFromExport(d, s);
     expect(Array.from(s2.order('name').slice(0, 20))).toEqual(Array.from(store.snapshot('src_u')!.movie!.order('name').slice(0, 20)));
@@ -348,10 +466,95 @@ describe('hot export, caches, user state, recovery', () => {
     expect(b.manifestMap.get('src_q')!.gen).toBe(1);   // persisted generation untouched
   });
 
+  it('EPG descriptions: each commit has its own; from memory when they could not be saved', async () => {
+    const b = createMemoryBackend();
+    const store = createCatalogStore(b, opts);
+    await store.open();
+    const w = store.writer('src_e', ['live']);
+    await w.live!.rows([{ rid: 1, name: 'Uno', cats: [], epgId: 'uno.it' }]);
+    await w.commit();
+    const commit = async (desc?: string) => {
+      const e = store.epg.writer('src_e');
+      await e.programmes([{ ch: 'uno.it', start: 100, stop: 200, title: 'T', ...(desc ? { desc } : {}) }]);
+      await e.commit();
+    };
+    const desc = () => store.epg.desc(0, 100, 'src_e');
+    await commit('first');
+    expect(await desc()).toBe('first');
+    await commit('second');
+    expect(await desc()).toBe('second');
+    await commit();
+    expect(await desc()).toBeUndefined();
+    await commit('saved');
+    const set = b.kv.set;
+    b.kv.set = async (k, v) => { if (k === 'epgd:src_e') throw new StoreError('STORAGE_QUOTA', 'full'); return set(k, v); };
+    await commit('not saved');                           // the guide itself was saved
+    expect(store.warnings).toContain('memory-only');
+    expect([await desc(), await desc()]).toEqual(['not saved', 'not saved']);
+    b.kv.set = async () => { throw new Error('closed'); };
+    await expect(commit('lost')).rejects.toThrow('closed');
+    expect(await desc()).toBe('not saved');
+    b.kv.set = set;
+    await commit('saved again');
+    expect(await desc()).toBe('saved again');
+  });
+
+  it('EPG descriptions: they stay with the guide in memory during a commit and after a failed one', async () => {
+    const b = createMemoryBackend();
+    const store = createCatalogStore(b, opts);
+    await store.open();
+    const w = store.writer('src_e', ['live']);
+    await w.live!.rows([{ rid: 1, name: 'Uno', cats: [], epgId: 'uno.it' }]);
+    await w.commit();
+    const commit = async (...starts: number[]) => {
+      const e = store.epg.writer('src_e');
+      await e.programmes(starts.map((start) => ({ ch: 'uno.it', start, stop: start + 100, title: `T${start}`, desc: `D${start}` })));
+      await e.commit();
+    };
+    const desc = (start: number) => store.epg.desc(0, start, 'src_e');
+    const guide = async () => {
+      const { title } = await store.epg.window([0], 0, 1000, 'src_e');
+      return [title, await desc(100), await desc(200), await desc(300)];
+    };
+    const old = [['T200', 'T300'], undefined, 'D200', 'D300'];
+    // The index is the last write: by then the new guide and descriptions are stored.
+    const set = b.kv.set;
+    const onIndex = (fn: () => Promise<void>) => { b.kv.set = async (k, v) => { if (k === 'epg:#') await fn(); return set(k, v); }; };
+    await commit(200, 300);
+    onIndex(async () => { throw new Error('disk'); });
+    await expect(commit(100, 200)).rejects.toThrow('disk');
+    expect(await guide()).toEqual(old);
+
+    b.kv.set = set;
+    await commit(200, 300);
+    let during: unknown;
+    onIndex(async () => { during = await guide(); });
+    await commit(100, 200);
+    expect(during).toEqual(old);
+    expect(await guide()).toEqual([['T100', 'T200'], 'D100', 'D200', undefined]);
+  });
+
+  it('a failed orphan cleanup, or a failed read of the user record, rejects open()', async () => {
+    const b = createMemoryBackend();
+    b.inject('deleteOrphans', new Error('cleanup'));
+    await expect(createCatalogStore(b, opts).open()).rejects.toThrow('cleanup');
+    const get = b.kv.get;
+    b.kv.get = async (k) => { if (k === 'user') throw new Error('user'); return get(k); };
+    await expect(createCatalogStore(b, opts).open()).rejects.toThrow('user');
+    b.inject('deleteOrphans', new Error('cleanup'));
+    await expect(createCatalogStore(b, opts).open()).rejects.toThrow(/cleanup|user/);   // both at once: no unhandled rejection
+    b.kv.get = get;
+    expect(await createCatalogStore(b, opts).open()).toMatchObject({ sources: [], resync: [], orphansDeleted: 0 });
+  });
+
   it('IDB open failure → ./memory fallback; user format migration', async () => {
     const r = await openBackendWithFallback(() => Promise.reject(new Error('InvalidStateError')), () => createMemoryBackend());
     expect(r.fellBack).toBe(true);
     expect(r.backend.kind).toBe('memory');
+    const thrown = new Error('no indexedDB');
+    expect(await openBackendWithFallback(() => { throw thrown; }, () => createMemoryBackend())).toMatchObject({ fellBack: true, error: thrown });
+    expect(await openBackendWithFallback(() => new Promise(() => undefined), () => createMemoryBackend(), { timeoutMs: 5 }))
+      .toMatchObject({ fellBack: true, error: { message: 'backend open timed out' } });
     const m = migrateUser({ favorites: ['a|live|1'], progress: { 'a|movie|2': [10, 100, 5] } });
     expect(m.format).toBe(USER_FORMAT);
     expect(m.progress['a|movie|2']).toEqual({ pos: 10, dur: 100, at: 5 });

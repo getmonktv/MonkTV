@@ -3,7 +3,7 @@
 // worker to the UI as transferable copies.
 import type { MediaKind, SourceId } from '@tuo/source-core';
 import { bufToJson } from './bytes';
-import { colType, colsOfTier, loadColumns, toBuf, view, type ColValue, type Tier } from './columns';
+import { colType, colsOfTier, columnLoader, loadColumns, tierOf, toBuf, view, type ChunkReader, type ColValue, type Tier } from './columns';
 import { SectionImpl, type Cols } from './section';
 import { SNAPSHOT_FORMAT, type Backend, type Manifest, type ManifestSection } from './types';
 
@@ -29,27 +29,21 @@ export function secretIdsOf(list: readonly (string | null)[]): number[] {
   return out;
 }
 
+/** Without `read`, the columns of `tiers` come straight from the backend and no lazy column is ever loaded. */
 export async function loadSection(backend: Backend, m: Manifest, kind: MediaKind, tiers: readonly Tier[],
-  read: (keys: readonly string[]) => Promise<(ArrayBuffer | undefined)[]> = (k) => backend.getChunks(k)): Promise<SectionImpl | undefined> {
+  read?: ChunkReader): Promise<SectionImpl | undefined> {
   const sec = m.sections[kind];
   if (!sec) return undefined;
-  const cols = await loadColumns(read, sec, colsOfTier(sec, tiers));
+  const cols = await loadColumns(read ?? ((k) => backend.getChunks(k)), sec, colsOfTier(sec, tiers));
   const pj = cols.get('pfx') as ArrayBuffer | undefined;
   const prefixes = pj ? await resolvePrefixes(backend, m.source, bufToJson<(string | null)[]>(pj)) : [];
-  const lazy = (names: readonly string[]): Promise<Cols> => {
-    const want = names.filter((n) => !cols.has(n));
-    return want.length ? loadColumns(read, sec, want) : Promise.resolve(new Map());
-  };
-  return new SectionImpl(kind, sec, cols, prefixes, m.gen, m.rev, lazy);
+  return new SectionImpl(kind, sec, cols, prefixes, m.gen, m.rev, read && columnLoader(read, sec, cols));
 }
 
 /** UI-thread start path (§5.8): manifest + hot columns of one section, no worker needed. rid/locators are not loaded. */
 export async function readHotDirect(backend: Backend, source: SourceId, kind: MediaKind): Promise<SectionImpl | undefined> {
   const m = (await backend.manifests()).filter((x) => x.source === source && x.format === SNAPSHOT_FORMAT)[0];
-  if (!m) return undefined;
-  const s = await loadSection(backend, m, kind, ['hot']);
-  if (!s) return undefined;
-  return new SectionImpl(kind, s.meta, s.cols, s.prefixes, s.gen, s.rev);
+  return m && loadSection(backend, m, kind, ['hot']);
 }
 
 /** Plain data + ArrayBuffers: post it with `transfer`. */
@@ -62,7 +56,7 @@ export function exportSection(source: SourceId, sec: SectionImpl, only?: readonl
   const columns: Record<string, ArrayBuffer> = {};
   const transfer: ArrayBuffer[] = [];
   sec.cols.forEach((v, name) => {
-    if (only ? only.indexOf(name) < 0 : colsOfTier(sec.meta, ['hot']).indexOf(name) < 0) return;
+    if (only ? only.indexOf(name) < 0 : tierOf(name) !== 'hot') return;
     const b = toBuf(v).slice(0);
     columns[name] = b; transfer.push(b);
   });

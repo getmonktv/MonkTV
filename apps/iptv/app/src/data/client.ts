@@ -8,7 +8,7 @@ import {
 } from '@tuo/catalog-store';
 import type { EpisodeKey, EpisodeRow, ItemKey, ItemRef, MediaKind, RemoteId, SourceId, SourceRecord } from '@tuo/source-core';
 import type { DataClient, SectionView, SyncStatus } from '../contracts';
-import { createRpcClient, type EpgPrefs, type InitResult, type PortLike, type RpcClient } from './rpc';
+import { createRpcClient, type AdmitAnswer, type EpgPrefs, type InitResult, type PlayCfg, type PortLike, type RpcClient, type UserOp } from './rpc';
 
 export const PING_TIMEOUT_MS = 3000;
 
@@ -17,40 +17,27 @@ export interface PrefStore { get(k: string): string | undefined; set(k: string, 
 
 export interface BootOptions {
   /** Creates the classic worker (`new Worker('./data-worker.js')`); may throw (file:// without access, CSP). */
-  makeWorker?(): PortLike & { terminate?(): void };
+  makeWorker(): PortLike & { terminate(): void };
   /** Starts the host on this thread and returns its port (the no-worker fallback). */
   inThread(): Promise<PortLike>;
-  pingTimeoutMs?: number;
-  setTimeout?(fn: () => void, ms: number): unknown;
 }
 
-export interface BootedPort { port: PortLike; rpc: RpcClient; thread: 'worker' | 'ui'; workerError?: string }
+export interface BootedPort { rpc: RpcClient; thread: 'worker' | 'ui' }
 
 /** Worker first; no answer to `ping` within 3 s (or a throwing constructor) → the in-thread fallback (§2.7). */
 export async function bootDataPort(o: BootOptions): Promise<BootedPort> {
-  const setT = o.setTimeout ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
-  let workerError: string | undefined;
-  if (o.makeWorker) {
-    let w: (PortLike & { terminate?(): void }) | undefined;
-    try {
-      w = o.makeWorker();
-      const rpc = createRpcClient(w);
-      const ok = await Promise.race([
-        rpc.call('ping').then((p) => p.pong === true, () => false),
-        new Promise<boolean>((r) => { setT(() => r(false), o.pingTimeoutMs ?? PING_TIMEOUT_MS); }),
-      ]);
-      if (ok) return { port: w, rpc, thread: 'worker' };
-      workerError = 'ping-timeout';
-      rpc.close('worker did not answer ping');
-    } catch (e) {
-      workerError = (e as { name?: string }).name || 'worker-error';
-    }
-    try { w?.terminate?.(); } catch (_e) { /* already gone */ }
-  }
-  const port = await o.inThread();
-  const out: BootedPort = { port, rpc: createRpcClient(port), thread: 'ui' };
-  if (workerError) out.workerError = workerError;
-  return out;
+  let w: ReturnType<BootOptions['makeWorker']> | undefined;
+  try {
+    w = o.makeWorker();
+    const rpc = createRpcClient(w);
+    const ok = await Promise.race([
+      rpc.call('ping').then((p) => p.pong === true, () => false),
+      new Promise<boolean>((r) => { setTimeout(() => r(false), PING_TIMEOUT_MS); }),
+    ]);
+    if (ok) return { rpc, thread: 'worker' };
+  } catch (_e) { /* no worker here */ }
+  try { w?.terminate(); } catch (_e) { /* already gone */ }
+  return { rpc: createRpcClient(await o.inThread()), thread: 'ui' };
 }
 
 export interface DataClientOptions {
@@ -59,7 +46,6 @@ export interface DataClientOptions {
   /** UI-thread hot read straight from IDB at start (§5.8 step 2a); omitted on platforms without it. */
   readHot?(source: SourceId, kind: MediaKind): Promise<SectionImpl | undefined>;
   pageProtocol?: string;
-  now?(): number;
   /** UI-side descriptors: re-attached to AddSourceResult.detection (functions do not cross postMessage). */
   descriptors?: readonly import('@tuo/source-core').SourceDescriptor[];
   /** The UI thread's DeviceClass, sent with init (the worker cannot read the TV platform version). */
@@ -67,14 +53,14 @@ export interface DataClientOptions {
 }
 
 export interface AppDataClient extends DataClient {
-  /** Resolves when the host answered init (sources, backend, thread). */
+  /** Resolves when the host answered init (sources, warnings). */
   readonly ready: Promise<InitResult>;
   thread(): 'worker' | 'ui' | undefined;
   /** Playing / hidden: background sync and EPG pause (§2.7). */
   setActivity(a: { playing?: boolean; hidden?: boolean }): void;
-  playCfg(source: SourceId): Promise<{ plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; canAdmit?: boolean; secrets: string[] }>;
+  playCfg(source: SourceId): Promise<PlayCfg>;
   /** Best-effort account availability before a cold tune (worker `admit`). */
-  admit(source: SourceId): Promise<{ active?: number; max?: number } | undefined>;
+  admit(source: SourceId): Promise<AdmitAnswer | undefined>;
   /** Section index of a row by its ref, or -1 (worker lookup over the rid column; SectionView carries no rid, §5.18). */
   indexOf(ref: ItemRef): Promise<number>;
   /** Episodes of a series in m3u-only / degraded mode (no provider detail). */
@@ -84,9 +70,9 @@ export interface AppDataClient extends DataClient {
   epgAddonLoaded(): boolean;
   warnings(): readonly string[];
   diagnostics(): Promise<string[]>;
-  rpc(): Promise<RpcClient>;
 }
 
+const KINDS: readonly MediaKind[] = ['live', 'movie', 'series'];
 const PREF_SOURCES = 'tuo.sources';
 const PREF_ACTIVE = 'tuo.active';
 
@@ -97,26 +83,26 @@ class RemoteUserState implements UserState {
   private subs = new Set<() => void>();
   constructor(private readonly rpc: Promise<RpcClient>) {}
   apply(r: UserRecord): void { this.rec = r; this.fav = new Set(r.favorites); this.subs.forEach((cb) => { try { cb(); } catch (_e) { /* listener */ } }); }
-  private send(op: Parameters<RpcClient['call']>[1] & object): Promise<void> {
+  private send(op: UserOp): Promise<void> {
     this.subs.forEach((cb) => { try { cb(); } catch (_e) { /* listener */ } });
-    return this.rpc.then((c) => c.call('user', op as never)).then((r) => this.apply(r as UserRecord));
+    return this.rpc.then((c) => c.call('user', op)).then((r) => this.apply(r));
   }
   favorites(): readonly ItemKey[] { return this.rec.favorites as ItemKey[]; }
   isFavorite(k: ItemKey): boolean { return this.fav.has(k); }
   setFavorite(k: ItemKey, on: boolean): Promise<void> {
     if (on) { if (!this.fav.has(k)) { this.fav.add(k); this.rec.favorites = this.rec.favorites.concat([k]); } }
     else { this.fav.delete(k); this.rec.favorites = this.rec.favorites.filter((x) => x !== k); }
-    return this.send({ op: 'favorite', k, on });
+    return this.send({ op: 'setFavorite', a: [k, on] });
   }
   history(): readonly ItemKey[] { return this.rec.history as ItemKey[]; }
   pushHistory(k: ItemKey): Promise<void> {
     this.rec.history = [k as string].concat(this.rec.history.filter((x) => x !== k)).slice(0, 200);
-    return this.send({ op: 'history', k });
+    return this.send({ op: 'pushHistory', a: [k] });
   }
   progress(k: ItemKey | EpisodeKey): ProgressEntry | undefined { return this.rec.progress[k]; }
   setProgress(k: ItemKey | EpisodeKey, p: ProgressEntry): Promise<void> {
     this.rec.progress[k] = { pos: p.pos, dur: p.dur, at: p.at };
-    return this.send({ op: 'progress', k, p: { pos: p.pos, dur: p.dur, at: p.at } });
+    return this.send({ op: 'setProgress', a: [k, { pos: p.pos, dur: p.dur, at: p.at }] });
   }
   isWatched(k: ItemKey | EpisodeKey): boolean {
     const m = this.rec.watched[k];
@@ -124,17 +110,17 @@ class RemoteUserState implements UserState {
   }
   setWatched(keys: readonly (ItemKey | EpisodeKey)[], watched: boolean): Promise<void> {
     for (const k of keys) this.rec.watched[k] = watched ? 1 : 0;
-    return this.send({ op: 'watched', keys: keys.slice(), on: watched });
+    return this.send({ op: 'setWatched', a: [keys.slice(), watched] });
   }
   groups(source: SourceId): GroupPrefs { return this.rec.groups[source] ?? { hidden: [], renamed: {}, locked: [] }; }
   setGroups(source: SourceId, prefs: GroupPrefs): Promise<void> {
     const p = { hidden: prefs.hidden.slice(), renamed: Object.assign({}, prefs.renamed), locked: prefs.locked.slice(), ...(prefs.order ? { order: prefs.order.slice() } : {}) };
     this.rec.groups[source] = p;
-    return this.send({ op: 'groups', source, prefs: p });
+    return this.send({ op: 'setGroups', a: [source, p] });
   }
   epgMatch(source: SourceId, rid: RemoteId): string | undefined { return this.rec.epg[source]?.[String(rid)]; }
   setEpgMatch(source: SourceId, rid: RemoteId, epgId: string | undefined): Promise<void> {
-    return this.send(epgId === undefined ? { op: 'epgMatch', source, rid } : { op: 'epgMatch', source, rid, epgId });
+    return this.send({ op: 'setEpgMatch', a: [source, rid, epgId] });
   }
   readonly pin = {
     isSet: (): boolean => !!this.rec.pin,
@@ -192,27 +178,36 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
   if (o.readHot && active) {
     const src = active;
     const rh = o.readHot;
-    void Promise.all((['live', 'movie', 'series'] as MediaKind[]).map((k) => rh(src, k).then((s) => {
+    void Promise.all(KINDS.map((k) => rh(src, k).then((s) => {
       if (s && !sections.has(key(src, k))) { sections.set(key(src, k), s); notify(changed(src)); }
     }, () => undefined)));
   }
+
+  const call: RpcClient['call'] = (m, ...a) => rpcP.then((c) => c.call(m, ...a));
+  const loadMissing = async (source: SourceId): Promise<void> => {
+    for (const k of KINDS) {
+      if (sections.has(key(source, k))) continue;
+      const x = await call('hot', source, k);
+      if (x) sections.set(key(source, k), sectionFromExport(x));
+    }
+  };
 
   const ready: Promise<InitResult> = o.boot.then(async (b) => {
     thread = b.thread;
     const rpc = b.rpc;
     rpc.on('status', (s) => { if (s.source) statusBy.set(s.source, s); notify(s); });
     rpc.on('sources', (x) => {
-      records = x.list; if (x.active !== undefined) active = x.active; else if (!records.some((r) => r.id === active)) active = records[0]?.id;
+      records = x.list; active = x.active; // the host sends an active id whenever the list is not empty
       saveRecords(); notify(changed(active));
     });
     rpc.on('hot', (x: HotExport) => {
-      const prev = sections.get(key(x.source, x.kind));
-      sections.set(key(x.source, x.kind), sectionFromExport(x, prev));
+      // Always a new object: the controller reads playCfg again when it changes.
+      sections.set(key(x.source, x.kind), sectionFromExport(x));
       notify(changed(x.source));
     });
     rpc.on('user', (u) => user.apply(u));
     rpc.on('epgAddon', () => { addonLoaded = true; });
-    const initOpts: import('./rpc').InitOptions = { now: (o.now ?? Date.now)() };
+    const initOpts: import('./rpc').InitOptions = {};
     if (o.pageProtocol) initOpts.pageProtocol = o.pageProtocol;
     if (o.deviceClass) initOpts.deviceClass = o.deviceClass;
     const init = await rpc.call('init', initOpts);
@@ -222,35 +217,19 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     saveRecords();
     user.apply(await rpc.call('user', { op: 'get' }));
     // Sections not read from IDB at start (memory backend, first run after a worker restart) come from the worker.
-    if (active) {
-      for (const k of ['live', 'movie', 'series'] as MediaKind[]) {
-        if (sections.has(key(active, k))) continue;
-        const x = await rpc.call('hot', active, k);
-        if (x) sections.set(key(active, k), sectionFromExport(x));
-      }
-    }
+    if (active) await loadMissing(active);
     notify(changed(active));
     return init;
   });
 
-  const call: RpcClient['call'] = (m, ...a) => rpcP.then((c) => c.call(m, ...a));
-
   return {
     ready,
     thread: () => thread,
-    rpc: () => rpcP,
     sources: () => records,
     activeSource: () => active,
     setActiveSource(id) {
       active = id; saveRecords(); notify(changed(id));
-      void call('setActive', id).then(async () => {
-        for (const k of ['live', 'movie', 'series'] as MediaKind[]) {
-          if (sections.has(key(id, k))) continue;
-          const x = await call('hot', id, k);
-          if (x) sections.set(key(id, k), sectionFromExport(x));
-        }
-        notify(changed(id));
-      });
+      void call('setActive', id).then(() => loadMissing(id)).then(() => { notify(changed(id)); });
     },
     async addSource(input) {
       await ready;
@@ -262,7 +241,7 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     },
     async removeSource(id) {
       await call('removeSource', id);
-      for (const k of ['live', 'movie', 'series'] as MediaKind[]) sections.delete(key(id, k));
+      for (const k of KINDS) sections.delete(key(id, k));
     },
     section: (source, kind): SectionView | undefined => sections.get(key(source, kind)),
     row: (source, kind, i) => call('row', source, kind, i),
@@ -279,7 +258,7 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
       refresh: (source) => call('refresh', source),
       on(cb) { subs.add(cb); return () => { subs.delete(cb); }; },
     },
-    setActivity(a) { void rpcP.then((c) => c.call('setActivity', a)).catch(() => undefined); },
+    setActivity(a) { void call('setActivity', a).catch(() => undefined); },
     playCfg: (source) => call('playCfg', source),
     admit: (source) => call('admit', source),
     indexOf: (ref) => call('indexOf', ref.source, ref.kind, [ref.rid]).then((r) => r[0] ?? -1),

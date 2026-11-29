@@ -8,10 +8,16 @@ type NumCtor<T extends NumArray> = { new (n: number): T; BYTES_PER_ELEMENT: numb
 export class Grow<T extends NumArray> {
   a: T;
   n = 0;
+  /** Whether pushOpt got a value (even 0): an optional column with none is not stored. */
+  used = false;
   constructor(private readonly C: NumCtor<T>, cap = 1024) { this.a = new C(cap); }
   push(v: number): void {
     if (this.n === this.a.length) this.reserve(this.n + 1);
     this.a[this.n++] = v;
+  }
+  pushOpt(v: number | undefined): void {
+    if (v !== undefined) this.used = true;
+    this.push(v ?? 0);
   }
   reserve(min: number): void {
     if (min <= this.a.length) return;
@@ -23,6 +29,17 @@ export class Grow<T extends NumArray> {
   }
   /** Exact-length copy of the content. */
   done(): T { return this.a.slice(0, this.n) as T; }
+}
+
+/** Strings to dense ids, in order of first use. */
+export class Interner {
+  private readonly map = new Map<string, number>();
+  constructor(readonly list: string[] = []) { list.forEach((s, i) => this.map.set(s, i)); }
+  id(s: string): number {
+    let i = this.map.get(s);
+    if (i === undefined) { i = this.list.push(s) - 1; this.map.set(s, i); }
+    return i;
+  }
 }
 
 /** UTF-8 string blob: bytes + Uint32 offsets (count + 1 entries). */
@@ -65,9 +82,7 @@ let dec: { decode(u: Uint8Array): string } | undefined;
 export function utf8Slice(u8: Uint8Array, from: number, to: number): string {
   let ascii = true;
   for (let i = from; i < to; i++) if (u8[i]! > 0x7f) { ascii = false; break; }
-  if (ascii) {
-    if (to - from < 4096) return String.fromCharCode.apply(null, u8.subarray(from, to) as unknown as number[]);
-  }
+  if (ascii && to - from < 4096) return String.fromCharCode.apply(null, u8.subarray(from, to) as unknown as number[]);
   if (!dec) dec = new TextDecoder();
   return dec.decode(u8.subarray(from, to));
 }

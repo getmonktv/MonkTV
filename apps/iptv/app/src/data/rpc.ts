@@ -5,7 +5,7 @@
 import type {
   AddSourceResult, EpgProgram, EpisodeRow, ItemRef, MediaKind, MovieDetail, RemoteId, RowView, SeriesDetail, SourceId, SourceInput, SourceRecord,
 } from '@tuo/source-core';
-import type { EpgWindow, HotExport, SearchOptions, SearchResult, UserRecord } from '@tuo/catalog-store';
+import type { EpgWindow, HotExport, SearchOptions, SearchResult, UserRecord, UserState } from '@tuo/catalog-store';
 import type { SyncStatus } from '../contracts';
 
 /** Structural message port: Worker, DedicatedWorkerGlobalScope, MessagePort or the local pair below. */
@@ -15,25 +15,24 @@ export interface PortLike {
 }
 
 export interface InitOptions {
-  /** Epoch ms of the UI clock (the worker may differ only by thread start time). */
-  now: number;
   /** Page protocol, so an https page classifies http: final URLs as mixed content (§2.4). */
   pageProtocol?: string;
   /** The UI thread's DeviceClass (tv vs tv-low is read from the platform API, which a worker does not have, §5.9). */
   deviceClass?: import('@tuo/source-core').DeviceClass;
 }
 export interface InitResult {
-  thread: 'worker' | 'ui';
-  backend: 'idb' | 'sqlite' | 'memory';
   sources: SourceRecord[];
   active?: SourceId;
   warnings: string[];
 }
 
-/** Worker methods. Every argument and result is structured-cloneable. */
 /** Account availability answered by `admit` (panel counts; best effort, they can lag). */
 export interface AdmitAnswer { active?: number; max?: number }
+/** What playing a source needs: the active mode's plugin and cfg (secrets and templates included), its account identity
+ *  and allowance, and whether `admit` can ask the panel. */
+export interface PlayCfg { plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; canAdmit?: boolean }
 
+/** Worker methods. Every argument and result is structured-cloneable. */
 export interface HostApi {
   ping(): { pong: true; thread: 'worker' | 'ui' };
   init(o: InitOptions): Promise<InitResult>;
@@ -57,9 +56,9 @@ export interface HostApi {
   /** Playback/visibility state from the UI: background sync and EPG pause while playing or hidden (§2.7, §5.11). */
   setActivity(a: { playing?: boolean; hidden?: boolean }): void;
   /** Public cfg + secrets of the active mode, for the UI-thread PlayResolver (secrets never enter a chunk, §2). */
-  playCfg(source: SourceId): Promise<{ plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; canAdmit?: boolean; secrets: string[] }>;
-  /** Best-effort account check before a cold tune (Xtream user_info: active_cons / max_connections; ≤ 2.5 s, shared by
-   *  concurrent callers, never cached). undefined = no answer (go ahead). */
+  playCfg(source: SourceId): Promise<PlayCfg>;
+  /** Best-effort account check before a cold tune (Xtream user_info: active_cons / max_connections; shared by concurrent
+   *  callers, never cached). undefined = no answer (go ahead). The caller sets its own limit (the UI: ADMIT_CAP_MS). */
   admit(source: SourceId): Promise<AdmitAnswer | undefined>;
   user(op: UserOp): Promise<UserRecord>;
   pinVerify(pin: string): Promise<boolean>;
@@ -78,16 +77,10 @@ export interface EpgPrefs {
   channels: Record<string, number>;
 }
 
-export type UserOp =
-  | { op: 'get' }
-  | { op: 'favorite'; k: string; on: boolean }
-  | { op: 'history'; k: string }
-  | { op: 'progress'; k: string; p: { pos: number; dur: number; at: number } }
-  | { op: 'watched'; keys: string[]; on: boolean }
-  | { op: 'groups'; source: string; prefs: { hidden: string[]; renamed: Record<string, string>; order?: string[]; locked: string[] } }
-  | { op: 'epgMatch'; source: string; rid: string | number; epgId?: string }
-  | { op: 'pinSet'; pin: string }
-  | { op: 'pinClear' };
+type Writes = Pick<UserState, 'setFavorite' | 'pushHistory' | 'setProgress' | 'setWatched' | 'setGroups' | 'setEpgMatch'>;
+/** A read, a PIN change, or one UserState write by name with its arguments. */
+export type UserOp = { op: 'get' } | { op: 'pinSet'; pin: string } | { op: 'pinClear' }
+  | { [M in keyof Writes]: { op: M; a: Parameters<Writes[M]> } }[keyof Writes];
 
 /** Events the worker pushes. */
 export interface HostEvents {
@@ -98,7 +91,6 @@ export interface HostEvents {
   user: UserRecord;
   /** The EPG addon (epg-addon.js) was loaded with importScripts on the first EPG ingest. */
   epgAddon: { loaded: true };
-  log: string;
 }
 
 export type Method = keyof HostApi;
@@ -165,8 +157,6 @@ export function serveRpc(port: PortLike, impl: HostImpl): <E extends keyof HostE
 export interface RpcClient {
   call<M extends Method>(m: M, ...a: Parameters<HostApi[M]>): Promise<Awaited<ReturnType<HostApi[M]>>>;
   on<E extends keyof HostEvents>(e: E, cb: (v: HostEvents[E]) => void): () => void;
-  /** Rejects every pending call (port lost). */
-  close(reason: string): void;
 }
 
 /** UI side. */
@@ -201,10 +191,6 @@ export function createRpcClient(port: PortLike): RpcClient {
       set.add(cb as (v: unknown) => void);
       return () => { set.delete(cb as (v: unknown) => void); };
     },
-    close(reason) {
-      pending.forEach((p) => p.reject(new RpcError({ name: 'RpcError', message: reason, code: 'PORT_CLOSED' })));
-      pending.clear();
-    },
   };
 }
 
@@ -217,17 +203,4 @@ export function localPortPair(): [PortLike, PortLike] {
   const a: PortLike = { onmessage: null, postMessage: (m) => { void Promise.resolve().then(() => b.onmessage?.({ data: m })); } };
   const b: PortLike = { onmessage: null, postMessage: (m) => { void Promise.resolve().then(() => a.onmessage?.({ data: m })); } };
   return [a, b];
-}
-
-/** Deep copy without functions (descriptors carry `detect`/`validate`): what structured clone accepts. */
-export function plain<T>(v: T): T {
-  if (typeof v === 'function') return undefined as unknown as T;
-  if (!v || typeof v !== 'object' || v instanceof ArrayBuffer || ArrayBuffer.isView(v)) return v;
-  if (Array.isArray(v)) return v.map((x: unknown) => plain(x)) as unknown as T;
-  const out: Record<string, unknown> = {};
-  for (const k of Object.keys(v as object)) {
-    const x = (v as Record<string, unknown>)[k];
-    if (typeof x !== 'function') out[k] = plain(x);
-  }
-  return out as T;
 }

@@ -6,7 +6,7 @@ import type {
 } from '@tuo/source-core';
 import { bufToJson, jsonToBuf } from './bytes';
 import { DAY, KvTtlCache } from './cache';
-import { chunkKey, colType, DERIVED_COLS, loadColumns, splitColumn, toBuf, type ColValue } from './columns';
+import { colType, columnLoader, DERIVED_COLS, putChunks, splitColumn, toBuf } from './columns';
 import { deriveSection, haystackOf } from './derive';
 import {
   buildWindow, EPG_INDEX_KEY, EpgBuilder, epgDescKey, epgKey, firstEndingAfter, normCh, type EpgData, type EpgDesc,
@@ -17,7 +17,7 @@ import { canReuse, MAX_PER_SECTION, needleOf, searchHaystack, TOKEN_IDXS_MAX } f
 import { SectionImpl } from './section';
 import {
   isQuotaError, SNAPSHOT_FORMAT, StoreError, type Backend, type CatalogStore, type EpgSink, type EpgWindow, type Manifest,
-  type ManifestSection, type MetaId, type OpenReport, type SearchHit, type SearchOptions, type SearchResult, type Snapshot,
+  type ManifestSection, type MetaId, type OpenReport, type SearchHit, type SearchOptions, type SearchResult,
   type StoreWarning,
 } from './types';
 import { KvUserState } from './user';
@@ -130,12 +130,6 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     return L;
   }
 
-  function snapshotOf(L: Loaded): Snapshot {
-    const s: { manifest: Manifest; live?: SectionImpl; movie?: SectionImpl; series?: SectionImpl } = { manifest: L.manifest };
-    for (const k of KINDS) if (L.sections[k]) s[k] = L.sections[k];
-    return s;
-  }
-
   function sectionOrThrow(source: SourceId, kind: MediaKind): SectionImpl {
     const s = loaded.get(source)?.sections[kind];
     if (!s) throw new Error(`no ${kind} section for source ${source}`);
@@ -158,10 +152,10 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
       }
     }
     if (resync.length) warn('resync');
-    const orphansDeleted = await backend.deleteOrphans();
-    await user.load();
-    await details.load(); await meta.load();
-    const idx = await backend.kv.get(EPG_INDEX_KEY);
+    // Independent of each other; orphans only after the old formats are gone.
+    const [orphansDeleted, idx] = await Promise.all([
+      backend.deleteOrphans(), backend.kv.get(EPG_INDEX_KEY), user.load(), details.load(), meta.load(),
+    ]);
     epgIndex = idx && typeof idx === 'object' ? { ...(idx as Record<string, number>) } : {};
     const report: { -readonly [K in keyof OpenReport]: OpenReport[K] } = {
       backend: backend.kind, sources: Array.from(loaded.keys()), resync, orphansDeleted, warnings,
@@ -191,22 +185,20 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
         if (done) throw new Error('writer already committed or aborted');
         const sb = b[k]!;
         for (const r of batch) {
-          if (total >= maxTotal) { sb.seen++; capTotal.add(k); continue; }
+          if (total >= maxTotal) { sb.seen++; continue; }
           if (sb.add(r as never, extras?.get(r.rid))) total++;
         }
       },
       checkpoint: () => Promise.resolve(),
     });
-    const capTotal = new Set<MediaKind>();
-    const declared = new Map<MediaKind, { cap: number; seen: number }>();
     const sinks: StoreWriter = {
       templates: (t) => { for (const x of t) if (x.pair) pairs.push(x.pair); },
-      capped: (k, c) => { if (b[k]) declared.set(k, { cap: c.cap, seen: c.seen }); },
+      capped: (k, c) => { const sb = b[k]; if (sb) sb.capped = { cap: c.cap, seen: c.seen }; },
       abort: () => { done = true; },
       commit: async () => {
         if (done) throw new Error('writer already committed or aborted');
         done = true;
-        return commitWriter(source, kinds, b, pfx, pairs, capTotal, maxTotal, declared);
+        return commitWriter(source, kinds, b, pfx, pairs);
       },
     };
     if (b.live) sinks.live = sinkOf('live');
@@ -219,30 +211,30 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
   }
 
   async function commitWriter(source: SourceId, kinds: readonly MediaKind[], b: Partial<Record<MediaKind, SectionBuilder>>,
-    pfx: PrefixTable, pairs: readonly { u: string; p: string }[], capTotal: Set<MediaKind>, maxTotal: number,
-    declared: ReadonlyMap<MediaKind, { cap: number; seen: number }>): Promise<SyncReport[]> {
+    pfx: PrefixTable, pairs: readonly { u: string; p: string }[]): Promise<SyncReport[]> {
     const t0 = Date.now();
     const prev = loaded.get(source);
     const packs = kinds.map((k) => ({ k, sb: b[k]!, p: b[k]!.finish() }));
     const reports: SyncReport[] = [];
-    const changedKinds = packs.filter(({ k, p }) => {
-      const ps = prev?.manifest.sections[k];
-      return !ps || ps.hash !== p.hash || ps.count !== p.count;
-    });
-    for (const { k, p, sb } of packs) {
-      const ps = prev?.manifest.sections[k];
-      let changed = p.count;
-      if (ps && changedKinds.every((c) => c.k !== k)) changed = 0;
-      else if (ps && prev?.sections[k]) {
-        const old = await prev.sections[k]!.ensureLazy().then(() => prev.sections[k]!.cols.get('hash') as Uint32Array | undefined, () => undefined);
-        if (old) changed = countNew(p.rowHashes, old);
+    const fresh: typeof packs = [];
+    for (const pack of packs) {
+      const { k, p } = pack;
+      const ps = prev?.manifest.sections[k], old = prev?.sections[k];
+      let changed = 0;
+      if (!ps || ps.hash !== p.hash || ps.count !== p.count) {
+        fresh.push(pack);
+        changed = p.count;
+        if (old) {
+          // Also loads the old locators before putGeneration deletes their chunks: readers keep gen N until the swap.
+          const hashes = await old.ensureLazy().then(() => old.cols.get('hash') as Uint32Array | undefined, () => undefined);
+          if (hashes) changed = countNew(p.cols.get('hash') as Uint32Array, hashes);
+        }
       }
-      const r: SyncReport = { kind: k, rows: p.count, changed, ms: 0, partial: !!p.partial || declared.has(k) || capTotal.has(k) };
-      const cap = p.partial ?? declared.get(k) ?? (capTotal.has(k) ? { cap: maxTotal, seen: sb.seen } : undefined);
-      if (cap) { r.capped = cap; p.partial = cap; }
+      const r: SyncReport = { kind: k, rows: p.count, changed, ms: 0, partial: !!p.partial };
+      if (p.partial) r.capped = p.partial;
       reports.push(r);
     }
-    if (!changedKinds.length) {
+    if (!fresh.length) {
       const ms = Date.now() - t0;
       return reports.map((r) => ({ ...r, ms }));
     }
@@ -258,42 +250,27 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     const gen = (prev?.manifest.gen ?? 0) + 1;
     const m: Manifest = { format: SNAPSHOT_FORMAT, source, gen, rev: 0, builtAt: o.now(), sections: { ...(prev?.manifest.sections ?? {}) } };
     const chunks = new Map<string, ArrayBuffer>();
-    const newCols = new Map<MediaKind, Map<string, ColValue>>();
-    for (const { k, p, sb } of changedKinds) {
+    for (const { k, p, sb } of fresh) {
       p.cols.set('pfx', jsonToBuf(table));
       const sec: ManifestSection = { count: p.count, widths: p.widths, chunks: {}, hash: p.hash };
       if (p.partial) sec.partial = p.partial;
-      p.cols.forEach((v, name) => {
-        const parts = splitColumn(name, colType(name, p.widths), toBuf(v));
-        sec.chunks[name] = parts.map((part, n) => { const key = chunkKey(source, gen, 0, k, name, n); chunks.set(key, part); return key; });
-      });
+      p.cols.forEach((v, name) => { putChunks(chunks, m, k, sec, name, splitColumn(colType(name, p.widths), toBuf(v))); });
       const ep = sb.finishEpisodes();
       if (ep) {
         const idx = jsonToBuf(ep.idx);
         p.cols.set('ep.idx', idx);
-        const ik = chunkKey(source, gen, 0, k, 'ep.idx', 0); chunks.set(ik, idx); sec.chunks['ep.idx'] = [ik];
-        sec.chunks['ep.d'] = ep.chunks.map((c, n) => { const key = chunkKey(source, gen, 0, k, 'ep.d', n); chunks.set(key, c); return key; });
+        putChunks(chunks, m, k, sec, 'ep.idx', [idx]); // always one chunk, whatever its size
+        putChunks(chunks, m, k, sec, 'ep.d', ep.chunks);
       }
       m.sections[k] = sec;
-      newCols.set(k, p.cols);
     }
     await putGen(source, m, chunks);
     // Swap: readers keep gen N until this point.
-    const L: Loaded = { manifest: m, sections: {}, hay: {}, prefixes: pfx.list.slice(), secretIds };
-    for (const k of KINDS) {
-      const cols = newCols.get(k);
-      const sec = m.sections[k];
-      if (!sec) continue;
-      if (cols) {
-        const lazy = (names: readonly string[]): Promise<Map<string, ColValue>> => {
-          const want = names.filter((n) => !cols.has(n));
-          return want.length ? loadColumns(read, sec, want) : Promise.resolve(new Map());
-        };
-        L.sections[k] = new SectionImpl(k, sec, cols, L.prefixes, gen, 0, lazy);
-      } else if (prev?.sections[k]) {
-        L.sections[k] = prev.sections[k];
-        if (prev.hay[k]) L.hay[k] = prev.hay[k];
-      }
+    const L: Loaded = { manifest: m, sections: { ...prev?.sections }, hay: { ...prev?.hay }, prefixes: pfx.list.slice(), secretIds };
+    for (const { k, p } of fresh) {
+      const sec = m.sections[k]!;
+      L.sections[k] = new SectionImpl(k, sec, p.cols, L.prefixes, gen, 0, columnLoader(read, sec, p.cols));
+      delete L.hay[k];
     }
     loaded.set(source, L);
     const ms = Date.now() - t0;
@@ -316,17 +293,12 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
       L.hay[k] = d.haystack;
       const sec: ManifestSection = { ...m.sections[k]!, chunks: { ...m.sections[k]!.chunks } };
       for (const name of DERIVED_COLS) {
-        const v = d.cols.get(name)!;
-        const parts = splitColumn(name, colType(name, sec.widths), toBuf(v));
-        sec.chunks[name] = parts.map((part, n) => { const key = chunkKey(source, m.gen, rev, k, name, n); chunks.set(key, part); return key; });
+        putChunks(chunks, nm, k, sec, name, splitColumn(colType(name, sec.widths), toBuf(d.cols.get(name)!)));
       }
       nm.sections[k] = sec;
       const cols = new Map(s.cols);
       d.cols.forEach((v, n) => cols.set(n, v));
-      next[k] = new SectionImpl(k, sec, cols, s.prefixes, m.gen, rev, (names) => {
-        const want = names.filter((n) => !cols.has(n));
-        return want.length ? loadColumns(read, sec, want) : Promise.resolve(new Map());
-      });
+      next[k] = new SectionImpl(k, sec, cols, s.prefixes, m.gen, rev, columnLoader(read, sec, cols));
     }
     if (!chunks.size) return;
     await putGen(source, nm, chunks);
@@ -371,8 +343,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
         if (digits >= 0 && s.num) {
           for (let i = 0; i < s.count && out.length < limit; i++) if (s.num[i] === digits && allow(i)) out.push(i);
         }
-        const prevIdxs = reuse ? prev!.idxs[k] : undefined;
-        const r = searchHaystack(hay, needle, limit, reuse && prevIdxs ? prevIdxs : undefined, allow);
+        const r = searchHaystack(hay, needle, limit, reuse ? prev!.idxs[k] : undefined, allow);
         for (const i of r.ranked) { if (out.length >= limit) break; if (out.indexOf(i) < 0) out.push(i); }
         out.forEach((idx, rank) => hits.push({ source: src, kind: k, idx, score: limit - rank }));
         if (sources.length === 1 && r.idxs.length <= TOKEN_IDXS_MAX) token.idxs[k] = r.idxs;
@@ -383,22 +354,18 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
 
   function allowFn(source: SourceId, kind: MediaKind, s: SectionImpl, includeAdult: boolean): (i: number) => boolean {
     const locked = user.groups(source).locked;
-    let lockedRows: Uint8Array | undefined;
-    if (locked.length) {
-      lockedRows = new Uint8Array(s.count);
-      s.categories.forEach((c, ci) => {
-        if (locked.indexOf(c.rid) < 0 && !(c.adult && !includeAdult)) return;
-        const m = s.members(ci);
-        for (let j = 0; j < m.length; j++) lockedRows![m[j]!] = 1;
-      });
-    } else if (!includeAdult && s.categories.some((c) => c.adult)) {
-      lockedRows = new Uint8Array(s.count);
-      s.categories.forEach((c, ci) => { if (!c.adult) return; const m = s.members(ci); for (let j = 0; j < m.length; j++) lockedRows![m[j]!] = 1; });
+    let hidden: Uint8Array | undefined;
+    for (let ci = 0; ci < s.categories.length; ci++) {
+      const c = s.categories[ci]!;
+      if (locked.indexOf(c.rid) < 0 && (!c.adult || includeAdult)) continue;
+      hidden = hidden ?? new Uint8Array(s.count);
+      const m = s.members(ci);
+      for (let j = 0; j < m.length; j++) hidden[m[j]!] = 1;
     }
     const ex = o.exclude;
     return (i) => {
       if (!includeAdult && (s.flags[i]! & 2)) return false;
-      if (lockedRows && lockedRows[i]) return false;
+      if (hidden && hidden[i]) return false;
       return !(ex && ex(source, kind, i));
     };
   }
@@ -533,7 +500,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
 
   return {
     open,
-    snapshot: (source) => { const L = loaded.get(source); return L ? snapshotOf(L) : undefined; },
+    snapshot: (source) => { const L = loaded.get(source); return L ? { manifest: L.manifest, ...L.sections } : undefined; },
     writer,
     derive,
     row,

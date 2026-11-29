@@ -3,7 +3,7 @@
 // side tables ≤ 1 MiB per chunk. Chunk key: `<source>:<gen>.<rev>:<kind>:<column>:<n>`.
 import type { MediaKind, SourceId } from '@tuo/source-core';
 import { concat, ownBuf } from './bytes';
-import type { ManifestSection } from './types';
+import type { Manifest, ManifestSection } from './types';
 
 export type ColType = 'u8' | 'u16' | 'u32' | 'i32' | 'f64' | 'blob' | 'json' | 'w';
 export type Tier = 'hot' | 'warm' | 'cold' | 'lazy';
@@ -40,17 +40,26 @@ export function tierOf(name: string): Tier { return COLS[name]?.[1] ?? 'lazy'; }
 const BPE: Record<string, number> = { u8: 1, u16: 2, u32: 4, i32: 4, f64: 8, blob: 1, json: 1 };
 
 /** Splits a column buffer into chunk buffers (each an own ArrayBuffer). `ep.d` is pre-chunked by the writer. */
-export function splitColumn(name: string, type: Exclude<ColType, 'w'>, buf: ArrayBuffer): ArrayBuffer[] {
+export function splitColumn(type: Exclude<ColType, 'w'>, buf: ArrayBuffer): ArrayBuffer[] {
   const step = type === 'blob' || type === 'json' ? CHUNK_BYTES : CHUNK_ELEMS * BPE[type]!;
   if (buf.byteLength <= step) return [buf];
-  void name;
   const out: ArrayBuffer[] = [];
   for (let o = 0; o < buf.byteLength; o += step) out.push(buf.slice(o, Math.min(buf.byteLength, o + step)));
   return out;
 }
 
-export function chunkKey(source: SourceId, gen: number, rev: number, kind: MediaKind, col: string, n: number): string {
+function chunkKey(source: SourceId, gen: number, rev: number, kind: MediaKind, col: string, n: number): string {
   return `${source}:${gen}.${rev}:${kind}:${col}:${n}`;
+}
+
+/** Adds the chunks of one column of generation `m` to `out` and records their keys in `sec`. */
+export function putChunks(out: Map<string, ArrayBuffer>, m: Manifest, kind: MediaKind, sec: ManifestSection, name: string,
+  parts: readonly ArrayBuffer[]): void {
+  sec.chunks[name] = parts.map((part, n) => {
+    const key = chunkKey(m.source, m.gen, m.rev, kind, name, n);
+    out.set(key, part);
+    return key;
+  });
 }
 
 export function view(type: Exclude<ColType, 'w'>, buf: ArrayBuffer): ColValue {
@@ -88,6 +97,11 @@ export async function loadColumns(read: ChunkReader, sec: ManifestSection, names
   }
   return out;
 }
+
+/** Loads the columns of `sec` that `cols` does not have yet. Module-level on purpose: a closure created inside commit or
+ *  derive would keep the writer, its chunks and the previous generation alive. */
+export const columnLoader = (read: ChunkReader, sec: ManifestSection, cols: Map<string, ColValue>) =>
+  (names: readonly string[]): Promise<Map<string, ColValue>> => loadColumns(read, sec, names.filter((n) => !cols.has(n)));
 
 export function colsOfTier(sec: ManifestSection, tiers: readonly Tier[]): string[] {
   return Object.keys(sec.chunks).filter((n) => tiers.indexOf(tierOf(n)) >= 0);

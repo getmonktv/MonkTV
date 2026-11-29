@@ -2,27 +2,16 @@
 // chunks, manifests, cache, user, secrets. idb is imported only by this entry, never by the root. idb opens through
 // the global `indexedDB` (tests in Node load `fake-indexeddb/auto`, its documented setup).
 import { openDB, type IDBPDatabase } from 'idb';
-import { StoreError, type Backend, type Manifest } from './types';
+import { manifestChunkKeys } from './manifest';
+import { isQuotaError, StoreError, type Backend, type Manifest } from './types';
 
 export const IDB_NAME = 'tuo-catalog';
 export const IDB_VERSION = 1;
 const STORES = ['chunks', 'manifests', 'cache', 'user', 'secrets'] as const;
 
-function refs(m: Manifest): string[] {
-  const out: string[] = [];
-  for (const s of Object.values(m.sections)) if (s) for (const keys of Object.values(s.chunks)) out.push(...keys);
-  return out;
-}
-
 /** Maps QuotaExceededError (also when it surfaces as a transaction abort) to StoreError('STORAGE_QUOTA'). */
-function mapErr(e: unknown): unknown {
-  const n = (e as { name?: string } | null)?.name;
-  if (n === 'QuotaExceededError' || n === 'NS_ERROR_DOM_QUOTA_REACHED') return new StoreError('STORAGE_QUOTA', 'storage quota exceeded', e);
-  return e;
-}
-async function guard<T>(p: Promise<T>): Promise<T> {
-  try { return await p; } catch (e) { throw mapErr(e); }
-}
+const mapErr = (e: unknown): unknown => (isQuotaError(e) ? new StoreError('STORAGE_QUOTA', 'storage quota exceeded', e) : e);
+const guard = <T>(p: Promise<T>): Promise<T> => p.catch((e: unknown) => { throw mapErr(e); });
 
 export interface IdbBackend extends Backend { close(): void }
 
@@ -51,8 +40,8 @@ export async function createIdbBackend(o: { name?: string } = {}): Promise<IdbBa
         const puts: Promise<unknown>[] = [];
         chunks.forEach((buf, k) => { puts.push(cs.put(buf, k)); });
         if (old) {
-          const keep = new Set(refs(manifest));
-          for (const k of refs(old)) if (!keep.has(k)) puts.push(cs.delete(k));
+          const keep = new Set(manifestChunkKeys(manifest));
+          for (const k of manifestChunkKeys(old)) if (!keep.has(k)) puts.push(cs.delete(k));
         }
         puts.push(ms.put(manifest, source));
         await Promise.all(puts);
@@ -62,7 +51,7 @@ export async function createIdbBackend(o: { name?: string } = {}): Promise<IdbBa
     async deleteOrphans() {
       const tx = d.transaction(['chunks', 'manifests'], 'readwrite');
       const keep = new Set<string>();
-      for (const m of (await tx.objectStore('manifests').getAll()) as Manifest[]) for (const k of refs(m)) keep.add(k);
+      for (const m of (await tx.objectStore('manifests').getAll()) as Manifest[]) for (const k of manifestChunkKeys(m)) keep.add(k);
       const dels: Promise<unknown>[] = [];
       for (const k of await tx.objectStore('chunks').getAllKeys()) if (!keep.has(String(k))) dels.push(tx.objectStore('chunks').delete(k));
       await Promise.all(dels);
@@ -72,11 +61,11 @@ export async function createIdbBackend(o: { name?: string } = {}): Promise<IdbBa
     async manifests() { return (await d.getAll('manifests')) as Manifest[]; },
     async deleteSource(source) {
       const tx = d.transaction(['chunks', 'manifests'], 'readwrite');
-      await Promise.all([
+      await guard(Promise.all([
         tx.objectStore('manifests').delete(source),
         tx.objectStore('chunks').delete(IDBKeyRange.bound(`${source}:`, `${source}:￿`)),
         tx.done,
-      ]).catch((e: unknown) => { throw mapErr(e); });
+      ]));
     },
     kv: {
       get: (k) => d.get(kvStore(k), k),

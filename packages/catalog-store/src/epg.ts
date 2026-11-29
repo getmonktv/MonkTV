@@ -1,7 +1,7 @@
 // EPG arrays per source (DESIGN §2.5, §5.6): programmes sorted by (channel, start) in CSR form; channel idx Uint32,
 // start/stop Uint32 (UTC epoch s), title idx into a string table. `desc` is stored apart (cold) and read on demand.
 import type { EpgProgram, SourceId } from '@tuo/source-core';
-import { Grow } from './bytes';
+import { Grow, Interner } from './bytes';
 import type { EpgWindow } from './types';
 
 export interface EpgData {
@@ -16,37 +16,27 @@ export interface EpgDesc { v: 1; desc: (string | null)[] }
 export const normCh = (s: string): string => s.trim().toLowerCase();
 
 export class EpgBuilder {
-  private readonly map = new Map<string, number>();
-  private readonly ids: string[] = [];
+  private readonly ids = new Interner();
   private readonly ch = new Grow(Uint32Array, 4096);
   private readonly start = new Grow(Uint32Array, 4096);
   private readonly stop = new Grow(Uint32Array, 4096);
   private readonly title = new Grow(Uint32Array, 4096);
-  private readonly titleMap = new Map<string, number>();
-  private readonly titles: string[] = [];
+  private readonly titles = new Interner();
   private readonly desc: (string | null)[] = [];
   private hasDesc = false;
 
-  chIdx(id: string): number {
-    const k = normCh(id);
-    let i = this.map.get(k);
-    if (i === undefined) { i = this.ids.length; this.ids.push(k); this.map.set(k, i); }
-    return i;
-  }
-  channel(id: string): void { this.chIdx(id); }
+  channel(id: string): void { this.ids.id(normCh(id)); }
   programmes(batch: readonly EpgProgram[]): void {
     for (const p of batch) {
-      this.ch.push(this.chIdx(p.ch));
+      this.ch.push(this.ids.id(normCh(p.ch)));
       this.start.push(p.start); this.stop.push(p.stop);
-      let t = this.titleMap.get(p.title);
-      if (t === undefined) { t = this.titles.length; this.titles.push(p.title); this.titleMap.set(p.title, t); }
-      this.title.push(t);
+      this.title.push(this.titles.id(p.title));
       this.desc.push(p.desc ?? null);
       if (p.desc) this.hasDesc = true;
     }
   }
   finish(): { data: EpgData; desc?: EpgDesc } {
-    const n = this.ch.n, C = this.ids.length;
+    const n = this.ch.n, C = this.ids.list.length;
     const ch = this.ch.a, st = this.start.a;
     const order = new Uint32Array(n);
     for (let i = 0; i < n; i++) order[i] = i;
@@ -63,7 +53,7 @@ export class EpgBuilder {
       if (stop[k]! > horizon) horizon = stop[k]!;
       if (this.hasDesc) desc[k] = this.desc[i] ?? null;
     }
-    const data: EpgData = { v: 1, ids: this.ids, off, start, stop, title, titles: this.titles, horizon };
+    const data: EpgData = { v: 1, ids: this.ids.list, off, start, stop, title, titles: this.titles.list, horizon };
     return this.hasDesc ? { data, desc: { v: 1, desc } } : { data };
   }
 }

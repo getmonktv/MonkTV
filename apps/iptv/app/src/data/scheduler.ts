@@ -1,8 +1,9 @@
 // Sync scheduler (DESIGN §2.7, §5.6): account check → live gen 1 → derive → movie/series → derive → EPG; lists refresh
 // after 24 h when idle; never while playing or hidden; EPG refresh when the horizon is < now + 12 h or 12 h passed,
 // re-checked by a 30 min in-app timer (web TVs have no background tasks). Pure orchestration over injected steps and
-// timers, so it runs the same in the worker, in the in-thread fallback and under fake timers in tests.
+// the global timers, so it runs the same in the worker, in the in-thread fallback and under fake timers in tests.
 import type { SourceId } from '@tuo/source-core';
+import type { SyncStatus } from '../contracts';
 
 export const LIST_TTL_MS = 24 * 3600_000;
 export const EPG_MAX_AGE_MS = 12 * 3600_000;
@@ -24,13 +25,11 @@ export interface SyncSteps {
   horizon(source: SourceId): number;
   /** Epoch ms of the last completed list / EPG commit. */
   lastSync(source: SourceId): { lists?: number; epg?: number };
-  phase(source: SourceId, phase: 'idle' | 'account' | 'live' | 'derive' | 'vod' | 'epg' | 'paused' | 'error', err?: unknown): void;
+  phase(source: SourceId, phase: SyncStatus['phase'], err?: unknown): void;
 }
 
 export interface SchedulerOptions {
   now(): number;
-  setTimeout(fn: () => void, ms: number): unknown;
-  clearTimeout(h: unknown): void;
   /** false in the no-worker fallback: no automatic refresh, the user is offered "Update now" (§2.7). */
   autoRefresh: boolean;
 }
@@ -45,8 +44,6 @@ export class SyncScheduler {
   /** The run in progress: its source, whether its EPG step started, and whether it must run that step (a joined 'epg'). */
   private current: { source: SourceId; epgStarted: boolean; epg: boolean } | undefined;
   private waiters: (() => void)[] = [];
-  private epgTimer: unknown;
-  private idleTimer: unknown;
   private sources: () => readonly SourceId[] = () => [];
 
   constructor(private readonly steps: SyncSteps, private readonly o: SchedulerOptions) {}
@@ -63,22 +60,12 @@ export class SyncScheduler {
     }
   }
 
-  /** Resolves once neither playing nor hidden. */
-  whenRunnable(): Promise<void> {
-    if (!this.paused()) return Promise.resolve();
-    return new Promise((r) => { this.waiters.push(r); });
-  }
-
   /** Queues a run (deduped per source and kind); returns when that run finished. An 'epg' run asked for while a run of
    *  the same source is in progress and has not reached its EPG step yet joins that run (which then ingests the guide
    *  with the settings of that moment): one XMLTV download in flight per source, not two back to back (R6). */
   enqueue(source: SourceId, kind: RunKind): Promise<void> {
     const cur = this.current;
-    if (kind === 'epg' && cur && cur.source === source && !cur.epgStarted && this.running) {
-      cur.epg = true;
-      const r = this.running;
-      return r.then(() => (this.queue.length ? this.pump() : undefined));
-    }
+    if (kind === 'epg' && cur && cur.source === source && !cur.epgStarted) { cur.epg = true; return this.pump(); }
     if (!this.queue.some((q) => q.source === source && (q.kind === kind || q.kind === 'full'))) this.queue.push({ source, kind });
     return this.pump();
   }
@@ -87,17 +74,8 @@ export class SyncScheduler {
   start(sources: () => readonly SourceId[]): void {
     this.sources = sources;
     if (!this.o.autoRefresh) return;
-    this.idleTimer = this.o.setTimeout(() => this.checkStale(), IDLE_DELAY_MS);
-    const tick = (): void => {
-      this.epgTimer = this.o.setTimeout(() => { this.checkStale(); tick(); }, EPG_TIMER_MS);
-    };
-    tick();
-  }
-
-  stop(): void {
-    if (this.epgTimer !== undefined) this.o.clearTimeout(this.epgTimer);
-    if (this.idleTimer !== undefined) this.o.clearTimeout(this.idleTimer);
-    this.epgTimer = this.idleTimer = undefined;
+    setTimeout(() => this.checkStale(), IDLE_DELAY_MS);
+    setInterval(() => this.checkStale(), EPG_TIMER_MS);
   }
 
   /** Lists older than 24 h, or an EPG whose horizon/age rule fires (§5.6). Auto refresh only. */
@@ -137,43 +115,31 @@ export class SyncScheduler {
   private async gate(source: SourceId): Promise<void> {
     if (!this.paused()) return;
     this.steps.phase(source, 'paused');
-    await this.whenRunnable();
+    await new Promise<void>((r) => { this.waiters.push(r); });
   }
 
   private async run(source: SourceId, kind: RunKind): Promise<void> {
-    const st = this.steps;
     const cur = { source, epgStarted: false, epg: kind === 'epg' };
     this.current = cur;
+    const step = async (p: 'account' | 'live' | 'derive' | 'vod' | 'epg'): Promise<StepResult | void> => {
+      await this.gate(source);
+      if (p === 'epg') cur.epgStarted = true; // after the gate: an EPG request made during the wait still joins
+      this.steps.phase(source, p);
+      return this.steps[p](source);
+    };
     try {
       if (kind !== 'epg') {
-        await this.gate(source);
-        st.phase(source, 'account');
-        if ((await st.account(source)) === 'stop') { st.phase(source, 'idle'); return; }
-        await this.gate(source);
-        st.phase(source, 'live');
-        if ((await st.live(source)) === 'stop') { st.phase(source, 'idle'); return; }
-        await this.gate(source);
-        st.phase(source, 'derive');
-        await st.derive(source);
-        await this.gate(source);
-        st.phase(source, 'vod');
-        await st.vod(source);
-        await this.gate(source);
-        st.phase(source, 'derive');
-        await st.derive(source);
+        if (await step('account') === 'stop' || await step('live') === 'stop') { this.steps.phase(source, 'idle'); return; }
+        await step('derive');
+        await step('vod');
+        await step('derive');
       }
-      if (cur.epg || this.epgDue(source)) {
-        await this.gate(source);
-        cur.epgStarted = true;
-        st.phase(source, 'epg');
-        await st.epg(source);
-      }
-      st.phase(source, 'idle');
+      if (cur.epg || this.epgDue(source)) await step('epg');
+      this.steps.phase(source, 'idle');
     } catch (e) {
-      st.phase(source, 'error', e);
+      this.steps.phase(source, 'error', e);
     } finally {
-      cur.epgStarted = true;
-      if (this.current === cur) this.current = undefined;
+      this.current = undefined;
     }
   }
 }

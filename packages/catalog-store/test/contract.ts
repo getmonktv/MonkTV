@@ -1,6 +1,6 @@
 // Store contract suite, framework-agnostic: runs in vitest (./memory, ./idb over fake-indexeddb) and in the browser
 // page (./idb over real IndexedDB in Chromium, Firefox, WebKit). Each case gets a fresh backend.
-import type { EpgProgram, LiveRow, MovieRow, SeriesRow } from '@tuo/source-core';
+import type { EpgProgram, LiveRow, MovieRow, RowView, SeriesRow } from '@tuo/source-core';
 import { createCatalogStore, readHotDirect, SNAPSHOT_FORMAT, type Backend, type Manifest } from '../src/index';
 import { feed, FIXTURE_PAIR, type FixtureRows } from './fixture-rows';
 
@@ -250,9 +250,49 @@ export const CASES: Record<string, (make: MakeBackend, name: string) => Promise<
     assert(s, 'section');
     eq([s.count, s.name(1), s.icon(1)], [5, 'IT: Rai 1 HEVC', 'http://cdn.example.invalid/logos/a/rai1b.png'], 'hot');
     eq(s.year, undefined, 'no warm columns');
-    let threw = false;
-    try { s.rid(0); } catch { threw = true; }
-    assert(threw, 'rid is cold');
+    let code = '';
+    try { s.rid(0); } catch (e) { code = (e as { code: string }).code; }
+    eq(code, 'NOT_LOADED', 'rid is cold');
+    const get = b.getChunks.bind(b);
+    let reads = 0;
+    b.getChunks = (keys) => { reads++; return get(keys); };
+    eq([await s.locator(0), await s.extras(0), reads], [undefined, undefined, 0], 'lazy columns are never loaded');
+    const s2 = createCatalogStore(b, opts);
+    await s2.open();
+    reads = 0;
+    const live = s2.snapshot('src_a')!.live!;
+    eq(await live.locator(1), { k: 'tpl', tpl: 1, id: 102, ext: 1 }, 'a store section loads its locators lazily');
+    await live.extras(1);
+    eq(reads, 1, 'one lazy read');
+  },
+  async 'row() works while the first commit after a reopen is written'(make, n) {
+    // That commit deletes chunks no reader has loaded yet (locators, extras): readers keep gen N until the swap.
+    const b = await make(n);
+    const w = createCatalogStore(b, opts).writer('src_r', ['live'], { pairs: [FIXTURE_PAIR] });
+    const extras = new Map([[101, { userAgent: 'UA' }]]);
+    const fx = smallFx();
+    w.live!.categories(fx.cats.live);
+    await w.live!.rows(fx.live, extras);
+    await w.commit();
+    const s2 = createCatalogStore(b, opts);
+    await s2.open();
+    const put = b.putGeneration.bind(b);
+    let during: Promise<RowView> | undefined;
+    b.putGeneration = async (...a) => {
+      const p = put(...a);
+      during = s2.row('src_r', 'live', 0);
+      during.catch(() => undefined);
+      await p;
+    };
+    const w2 = s2.writer('src_r', ['live'], { pairs: [FIXTURE_PAIR] });
+    w2.live!.categories(fx.cats.live);
+    await w2.live!.rows([{ ...fx.live[0]!, name: 'New' }, ...fx.live.slice(1)], extras);
+    await w2.commit();
+    const loc = fx.live[0]!.loc;
+    const old = await during!;
+    eq([old.name, old.loc, old.extras], ['IT: Rai 1 FHD', loc, { userAgent: 'UA' }], 'row of the old generation');
+    const now = await s2.row('src_r', 'live', 0);
+    eq([now.name, now.loc, now.extras], ['New', loc, { userAgent: 'UA' }], 'row of the new generation');
   },
   async 'removeSource wipes chunks and secrets'(make, n) {
     const b = await make(n);

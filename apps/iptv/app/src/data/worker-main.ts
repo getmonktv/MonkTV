@@ -1,21 +1,23 @@
 // Data host: the worker side of the DataClient (DESIGN §2.7). Owns the catalog store (./idb, else ./memory), the
 // SourceRecord wiring (source-core addSource/resolveSourceRecord with backend.secrets), the sync scheduler, the
 // HttpRouter over fetch per BuildTarget and the lazily loaded EPG addon. UI-agnostic and Metro-safe: every host API
-// (fetch, timers, IDB, importScripts) comes in through `HostDeps`, so the same module runs in the data worker, on the
+// (fetch, IDB, importScripts) comes in through `HostDeps`, so the same module runs in the data worker, on the
 // UI thread in the no-worker fallback, and in Node tests.
 import {
   addSource as coreAddSource, createAccountMeter, createHttpRouter, createRedactingLogger, hostKeyOf, ingestLimitsFor, isInactiveStatus,
   accountIdentity, loadActiveCfg, noteLiveSync, reprobeSourceRecord, resolveSourceRecord, wipeSourceSecrets,
-  type AccountInfo, type AccountMeter, type AppPluginsWorker, type EpgProgram, type FetchLike, type ItemRef, type Logger,
-  type MediaKind, type RouterPolicy, type SourceDeps, type SourceDescriptor, type SourceId, type SourceRecord, type SyncSession, type UrlTemplate,
+  type AbortSignalLike, type AccountInfo, type AccountMeter, type AddSourceResult, type AppPluginsWorker, type EpgProgram, type FetchLike,
+  type ItemRef, type Logger, type MediaKind, type RouterPolicy, type RowView, type SourceDeps, type SourceDescriptor, type SourceId,
+  type SourceRecord, type SyncSession, type UrlTemplate,
 } from '@tuo/source-core';
 import {
-  createCatalogStore, migrateUser, openBackendWithFallback, type Backend, type CatalogStoreExt, type EpgWindow, type UserRecord,
+  createCatalogStore, migrateUser, openBackendWithFallback, type Backend, type CatalogStoreExt, type EpgWindow, type SectionImpl,
+  type UserRecord,
 } from '@tuo/catalog-store';
 import type { GunzipLike, IngestXmltvOptions, IngestXmltvResult } from '@tuo/epg-xmltv';
 import type { SyncStatus } from '../contracts';
-import type { HostImpl, PortLike, UserOp } from './rpc';
-import { plain, serveRpc } from './rpc';
+import type { HostImpl, PlayCfg, PortLike, UserOp } from './rpc';
+import { serveRpc } from './rpc';
 import { ShortEpgThrottle, SyncScheduler, type StepResult } from './scheduler';
 
 /** What epg-addon.js exposes (global `TuoEpgAddon`): epg-xmltv + its ./gunzip, loaded on the first EPG ingest. */
@@ -38,8 +40,6 @@ export interface HostDeps {
   loadEpgAddon(): Promise<EpgAddon>;
   thread: 'worker' | 'ui';
   now?(): number;
-  setTimeout?(fn: () => void, ms: number): unknown;
-  clearTimeout?(h: unknown): void;
   /** Router timing policy (tests shorten the 250 ms spacing). */
   routerPolicy?: Partial<RouterPolicy>;
 }
@@ -48,6 +48,8 @@ interface Live {
   active: { plugin: string; mode: 'primary' | 'degraded'; secretsKey: string };
   session: SyncSession;
   cfg: Record<string, unknown>;
+  /** Host key of the cfg's base or URL: its meter, and the account key when the plugin has no identity of its own. */
+  host?: string;
   account?: AccountInfo;
   /** An M3U whose entries are Xtream stream URLs: that panel's session (player_api user_info for the account check). */
   panel?: Promise<SyncSession | undefined>;
@@ -57,7 +59,7 @@ interface Live {
 
 /** The Xtream account behind an M3U's entries: the first template with a credential pair (the same one accountIdentity
  *  keys the budget on). Its base is the entry URL before `/live/` (or before `/u/p/id`), where player_api.php answers. */
-export function xtreamOfTemplates(templates: unknown): { base: string; user: string; pass: string } | undefined {
+function xtreamOfTemplates(templates: unknown): { base: string; user: string; pass: string } | undefined {
   const list = Array.isArray(templates) ? (templates as { base?: unknown; pair?: { u?: unknown; p?: unknown } }[]) : [];
   const t = list.find((x) => x && typeof x.base === 'string' && x.base && x.pair && typeof x.pair.u === 'string' && typeof x.pair.p === 'string');
   return t ? { base: t.base as string, user: t.pair!.u as string, pass: t.pair!.p as string } : undefined;
@@ -67,39 +69,24 @@ const KINDS: readonly MediaKind[] = ['live', 'movie', 'series'];
 const SOURCES_KEY = 'app:sources';
 const SYNC_KEY = 'app:sync';
 const LOG_MAX = 300;
-/** Cap of the best-effort account check before a cold tune (ARVIO #867: no answer in 2.5 s = go ahead). */
-export const ADMIT_TIMEOUT_MS = 2500;
 /** The first sync after an add reuses the add-time account answer (the probe's user_info) when it is this fresh. */
 export const PROBE_ACCOUNT_REUSE_MS = 30_000;
 
-function never(): { signal: import('@tuo/source-core').AbortSignalLike; abort(): void } {
-  let aborted = false;
-  const ls: (() => void)[] = [];
-  const signal = {
-    get aborted() { return aborted; },
-    addEventListener(_t: 'abort', cb: () => void) { ls.push(cb); },
-    removeEventListener(_t: 'abort', cb: () => void) { const i = ls.indexOf(cb); if (i >= 0) ls.splice(i, 1); },
-  };
-  return { signal, abort() { if (!aborted) { aborted = true; ls.splice(0).forEach((cb) => cb()); } } };
-}
+/** The host never aborts a plugin call. */
+const NEVER: AbortSignalLike = { aborted: false, addEventListener() { /* never fires */ }, removeEventListener() { /* noop */ } };
 
 export interface DataHost {
-  impl: HostImpl;
-  /** Attaches the host to a port; returns the event emitter in use. */
+  /** Attaches the host to a port. */
   serve(port: PortLike): void;
-  scheduler: SyncScheduler;
 }
 
 /** Builds the host. Nothing touches the network or storage until `init()` is called over RPC. */
 export function createDataHost(deps: HostDeps): DataHost {
   const now = deps.now ?? (() => Date.now());
-  const setT = deps.setTimeout ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
-  const clearT = deps.clearTimeout ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>));
   let target = deps.plugins.target;
   const inThread = deps.thread === 'ui';
   // No-worker fallback (§2.7 a): never JSON.parse a list on the UI thread; the streaming parser runs from the first byte.
   const limitsFor = (t: typeof target) => { const b = ingestLimitsFor(t); return inThread ? Object.assign({}, b, { jsonParseMaxBytes: 0 }) : b; };
-  let limits = limitsFor(target);
 
   let emit: <E extends keyof import('./rpc').HostEvents>(e: E, v: import('./rpc').HostEvents[E]) => void = () => undefined;
   const logLines: string[] = [];
@@ -127,7 +114,6 @@ export function createDataHost(deps: HostDeps): DataHost {
   const status: Record<SourceId, SyncStatus> = {};
   const live = new Map<SourceId, Live>();
   const meters = new Map<string, AccountMeter>();
-  const accountHost = new Map<SourceId, string>();
   const throttle = new ShortEpgThrottle(now);
   const shortCache = new Map<string, EpgProgram[]>();
   const archiveCache = new Map<string, EpgProgram[]>();
@@ -140,25 +126,12 @@ export function createDataHost(deps: HostDeps): DataHost {
   const probeAccount = new Map<SourceId, { info: AccountInfo; at: number }>();
   let addon: Promise<EpgAddon> | undefined;
   let initDone: Promise<import('./rpc').InitResult> | undefined;
-  const warnings: string[] = [];
 
-  let routerImpl: ReturnType<typeof createHttpRouter> | undefined;
-  const makeRouter = (pageProtocol?: string): ReturnType<typeof createHttpRouter> =>
-    createHttpRouter({ fetch: deps.fetch, canSetForbiddenHeaders: target.canSetForbiddenHeaders, corsApplies: target.corsApplies }, {
-      paused: () => scheduler.paused(),
-      meterFor: (host) => meters.get(host),
-      ...(deps.routerPolicy ? { policy: deps.routerPolicy } : {}),
-      ...(pageProtocol ? { pageProtocol } : {}),
-    });
   // Created in init() (it needs the page protocol for the mixed-content classification, §2.4).
-  const router: import('@tuo/source-core').HttpRouterExt = {
-    for: (url) => need(routerImpl).for(url),
-    resume: () => { if (routerImpl) routerImpl.resume(); },
-    hosts: () => (routerImpl ? routerImpl.hosts() : []),
-  };
+  let router: ReturnType<typeof createHttpRouter> | undefined;
 
   const sdeps = (): SourceDeps => ({
-    descriptors: deps.descriptors, loadPlugin: (id) => deps.plugins.loadSource(id), target, http: router,
+    descriptors: deps.descriptors, loadPlugin: (id) => deps.plugins.loadSource(id), target, http: need(router),
     secrets: secretsStore(), log, now, inBuild: deps.inBuild,
   });
   function secretsStore(): SourceDeps['secrets'] {
@@ -196,22 +169,11 @@ export function createDataHost(deps: HostDeps): DataHost {
   async function saveSync(): Promise<void> { await need(backend).kv.set(SYNC_KEY, syncInfo); }
 
   function setStatus(source: SourceId, patch: Partial<SyncStatus>): void {
-    const cur = status[source] ?? { source, phase: 'idle' };
-    const next: SyncStatus = Object.assign({}, cur, patch, { source });
-    const last = syncInfo[source];
-    if (last) next.lastSync = { ...(last.lists !== undefined ? { live: last.lists, movie: last.lists, series: last.lists } : {}), ...(last.epg !== undefined ? { epg: last.epg } : {}) };
+    const next: SyncStatus = Object.assign({ phase: 'idle' as const }, status[source], patch, { source });
     const r = records.find((x) => x.id === source);
     if (r) next.mode = r.mode;
     status[source] = next;
     emit('status', next);
-  }
-
-  function meterOf(source: SourceId, base: string, maxConnections?: number): void {
-    const host = hostKeyOf(base);
-    accountHost.set(source, host);
-    const m = meters.get(host) ?? createAccountMeter(maxConnections);
-    m.setMaxConnections(maxConnections);
-    meters.set(host, m);
   }
 
   /** The session of the record's current mode. `recheck` (start of a sync run): re-resolve the record, so a due re-probe
@@ -232,10 +194,15 @@ export function createDataHost(deps: HostDeps): DataHost {
     }
     const cfg = (await loadActiveCfg(a, d)) as Record<string, unknown>;
     const plugin = await deps.plugins.loadSource(a.plugin);
-    const ctx = { http: router, signal: never().signal, log, target, now };
+    const ctx = { http: need(router), signal: NEVER, log, target, now };
     const l: Live = { active: { plugin: a.plugin, mode: a.mode, secretsKey: a.secretsKey }, session: plugin.open(cfg, ctx), cfg };
     const base = typeof cfg.base === 'string' ? cfg.base : typeof cfg.url === 'string' ? cfg.url : undefined;
-    if (base) meterOf(source, base);
+    if (base) {
+      l.host = hostKeyOf(base);
+      const meter = meters.get(l.host) ?? createAccountMeter();
+      meter.setMaxConnections(undefined);
+      meters.set(l.host, meter);
+    }
     live.set(source, l);
     return l;
   }
@@ -267,7 +234,7 @@ export function createDataHost(deps: HostDeps): DataHost {
         const x = xtreamOfTemplates(await templatesOf(l));
         if (!x) return undefined;
         const plugin = await deps.plugins.loadSource('xtream');
-        const s = plugin.open(x, { http: router, signal: never().signal, log, target, now });
+        const s = plugin.open(x, { http: need(router), signal: NEVER, log, target, now });
         return s.account ? s : undefined;
       })();
       // No templates yet (first sync still running): look again next time.
@@ -280,7 +247,7 @@ export function createDataHost(deps: HostDeps): DataHost {
   function accountOf(source: SourceId, l: Live, session: SyncSession = l.session): Promise<AccountInfo> {
     let p = accountReq.get(source);
     if (p) return p;
-    p = session.account!(never().signal);
+    p = session.account!(NEVER);
     accountReq.set(source, p);
     const drop = (): void => { if (accountReq.get(source) === p) accountReq.delete(source); };
     p.then(drop, drop);
@@ -305,6 +272,13 @@ export function createDataHost(deps: HostDeps): DataHost {
     for (const k of KINDS) { const p = m.sections[k]?.partial; if (p) { out[k] = p; any = true; } }
     return any ? out : undefined;
   }
+  /** Tells the UI about the committed rows of `kinds` and the caps they hit. */
+  function publish(source: SourceId, kinds: readonly MediaKind[]): void {
+    postHot(source, kinds);
+    const partial = partialOf(source);
+    setStatus(source, partial ? { partial } : {});
+  }
+  const liveOf = (source: SourceId): SectionImpl | undefined => need(store).snapshot(source)?.live as SectionImpl | undefined;
 
   /** Runs one sync of `kinds` into a store writer; credential pairs of templates go to the credential record. */
   async function syncKinds(source: SourceId, l: Live, kinds: readonly MediaKind[]): Promise<number> {
@@ -312,13 +286,16 @@ export function createDataHost(deps: HostDeps): DataHost {
     const pairs: { u: string; p: string }[] = [];
     if (typeof l.cfg.user === 'string' && typeof l.cfg.pass === 'string') pairs.push({ u: l.cfg.user, p: l.cfg.pass });
     const w = s.writer(source, kinds, { pairs });
-    const ac = never();
     let reports;
     try {
-      reports = await l.session.sync(kinds, w, { signal: ac.signal, paused: () => scheduler.paused(), limits });
+      reports = await l.session.sync(kinds, w, { signal: NEVER, paused: () => scheduler.paused(), limits: limitsFor(target) });
     } catch (e) { w.abort(); throw e; }
     const templates: UrlTemplate[] = [];
-    for (const rp of reports) if (rp.templates) templates.push(...rp.templates);
+    for (const rp of reports) {
+      if (rp.templates) templates.push(...rp.templates);
+      // Sources apply the admission caps themselves and report them; the manifest must carry them (§2.8 typed message).
+      if (rp.capped) w.capped(rp.kind, rp.capped);
+    }
     let old: unknown;
     if (templates.length) {
       // The old templates stay in memory until their rows are replaced (or for good when the commit fails).
@@ -328,8 +305,6 @@ export function createDataHost(deps: HostDeps): DataHost {
       // The pair moves to the credential record; the persisted template is stripped (§2.1 UrlTemplate).
       await secretsStore().set(`${l.active.secretsKey}:templates`, JSON.stringify(templates));
     }
-    // Sources apply the admission caps themselves and report them; the manifest must carry them (§2.8 typed message).
-    for (const rp of reports) if (rp.capped) w.capped(rp.kind, rp.capped);
     const committed = await w.commit();
     if (templates.length) {
       const a = xtreamOfTemplates(old), b = xtreamOfTemplates(templates);
@@ -341,9 +316,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       }
       if (moved) { accountReq.delete(source); admitting.delete(source); }
     }
-    let liveRows = 0;
-    for (const rp of committed.length ? committed : reports) if (rp.kind === 'live') liveRows = rp.rows;
-    return liveRows;
+    return committed.find((r) => r.kind === 'live')?.rows ?? 0;
   }
 
   const scheduler: SyncScheduler = new SyncScheduler({
@@ -355,8 +328,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       probeAccount.delete(source);
       const info = probed && now() - probed.at < PROBE_ACCOUNT_REUSE_MS ? probed.info : await accountOf(source, l);
       l.account = info;
-      const host = accountHost.get(source);
-      if (host) meters.get(host)?.setMaxConnections(info.maxConnections);
+      if (l.host) meters.get(l.host)?.setMaxConnections(info.maxConnections);
       if (isInactiveStatus(info.status)) {
         // Expired/banned/disabled: account screen, no list download (§2.7).
         setStatus(source, { phase: 'error', error: { code: 'ACCOUNT_INACTIVE', params: { status: info.status, expiresAt: info.expiresAt } } });
@@ -367,7 +339,7 @@ export function createDataHost(deps: HostDeps): DataHost {
     async live(source): Promise<StepResult> {
       const l = await openSession(source);
       const r = rec(source);
-      const kinds: MediaKind[] = l.active.plugin === 'm3u' ? ['live', 'movie', 'series'] : ['live'];
+      const kinds: readonly MediaKind[] = l.active.plugin === 'm3u' ? KINDS : ['live'];
       if (inThread) setStatus(source, { blocking: true });
       let rows = 0;
       try {
@@ -385,10 +357,8 @@ export function createDataHost(deps: HostDeps): DataHost {
       if (next !== r) { replaceRecord(next); await saveRecords(); }
       if (next.mode !== r.mode) { void scheduler.enqueue(source, 'full'); return 'stop'; }
       syncInfo[source] = Object.assign({}, syncInfo[source], { lists: now() });
-      postHot(source, kinds); // before any other write: the UI's rows and playCfg must change together
+      publish(source, kinds); // before any other write: the UI's rows and playCfg must change together
       await saveSync();
-      const partial = partialOf(source);
-      setStatus(source, partial ? { partial } : {});
       return 'ok';
     },
     async derive(source) {
@@ -402,9 +372,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       const kinds = (['movie', 'series'] as MediaKind[]).filter((k) => caps.indexOf(k) >= 0);
       if (!kinds.length) return;
       await syncKinds(source, l, kinds);
-      postHot(source, kinds);
-      const partial = partialOf(source);
-      setStatus(source, partial ? { partial } : {});
+      publish(source, kinds);
     },
     async epg(source) {
       const l = await openSession(source);
@@ -413,10 +381,9 @@ export function createDataHost(deps: HostDeps): DataHost {
       const provider = pref && pref.epgUrl ? [pref.epgUrl] : l.session.epg ? l.session.epg.xmltvUrls() : [];
       const urls: string[] = [];
       for (const u of (pref ? pref.urls : []).concat(provider)) if (u && urls.indexOf(u) < 0) urls.push(u);
-      const sec = need(store).snapshot(source)?.live as (import('@tuo/catalog-store').Section & { epgIds?: readonly string[] }) | undefined;
+      const sec = liveOf(source);
       if (!urls.length || !sec) return;
-      const owned = new Set<string>();
-      if (sec.epgIds) for (const id of sec.epgIds) if (id) owned.add(id.trim().toLowerCase());
+      const owned = new Set(sec.epgIds);
       if (!owned.size) return;
       const a = await epgAddon();
       const t = Math.floor(now() / 1000);
@@ -427,7 +394,7 @@ export function createDataHost(deps: HostDeps): DataHost {
         const w = need(store).epg.writer(source);
         const sink = shift ? shiftedSink(w, shift) : w;
         try {
-          const res = await router.for(url).get(url, { as: 'bytes', lane: 'background', timeoutMs: 120_000 });
+          const res = await need(router).for(url).get(url, { as: 'bytes', lane: 'background', timeoutMs: 120_000 });
           if (!res.body) throw new Error('xmltv: empty body');
           await a.ingestXmltv(res.body, sink, { owned, window: [t - 2 * 3600, t + days * 86400], gunzip: () => a.pickGunzip() });
           await w.commit();
@@ -442,17 +409,16 @@ export function createDataHost(deps: HostDeps): DataHost {
     horizon: (source) => (store ? store.epg.horizon(source) : 0),
     lastSync: (source) => syncInfo[source] ?? {},
     phase(source, phase, err) {
-      const cur = status[source];
-      if (phase === 'error') { setStatus(source, { phase, blocking: false, error: { code: errorCode(err) } }); return; }
       // An inactive account stays on the account screen until the next successful run.
-      if (phase === 'idle' && cur && cur.error && cur.error.code === 'ACCOUNT_INACTIVE') { setStatus(source, { phase: 'error', blocking: false }); return; }
-      if (cur && (phase === 'account' || phase === 'idle')) delete cur.error;
-      setStatus(source, phase === 'idle' ? { phase, blocking: false } : { phase });
+      const inactive = status[source]?.error?.code === 'ACCOUNT_INACTIVE';
+      if (phase === 'error') setStatus(source, { phase, blocking: false, error: { code: errorCode(err) } });
+      else if (phase === 'idle') setStatus(source, inactive ? { phase: 'error', blocking: false } : { phase, blocking: false, error: undefined });
+      else setStatus(source, phase === 'account' ? { phase, error: undefined } : { phase });
     },
-  }, { now, setTimeout: setT, clearTimeout: clearT, autoRefresh: !inThread });
+  }, { now, autoRefresh: !inThread });
 
   /** Settings offsets (minutes): whole source plus per channel (rid → epg id of the row), as seconds per epg id. */
-  function epgShift(source: SourceId, sec: import('@tuo/catalog-store').Section & { epgIds?: readonly string[] }): { all: number; by: Map<string, number> } | undefined {
+  function epgShift(source: SourceId, sec: SectionImpl): { all: number; by: Map<string, number> } | undefined {
     const pref = epgPrefs.get(source);
     if (!pref) return undefined;
     const by = new Map<string, number>();
@@ -515,8 +481,10 @@ export function createDataHost(deps: HostDeps): DataHost {
     return migrateUser(raw);
   }
 
-  async function rowView(source: SourceId, kind: MediaKind, i: number): Promise<import('@tuo/source-core').RowView> {
-    return need(store).row(source, kind, i);
+  /** The row of `ref`, or an empty one when it is not in the list. */
+  async function rowOf(ref: ItemRef): Promise<RowView> {
+    const i = indexesOf(ref.source, ref.kind, [ref.rid])[0]!;
+    return i >= 0 ? need(store).row(ref.source, ref.kind, i) : { ref, name: '', ext: 0 };
   }
 
   const impl: HostImpl = {
@@ -524,31 +492,33 @@ export function createDataHost(deps: HostDeps): DataHost {
     init(o) {
       if (!initDone) initDone = (async () => {
         // tv vs tv-low comes from the UI thread (platform version API), before any limit or store is used (§5.9).
-        if (o.deviceClass && o.deviceClass !== target.deviceClass) { target = Object.assign({}, target, { deviceClass: o.deviceClass }); limits = limitsFor(target); }
+        if (o.deviceClass && o.deviceClass !== target.deviceClass) target = Object.assign({}, target, { deviceClass: o.deviceClass });
         const opened = await openBackendWithFallback(() => deps.openBackend(), () => deps.memoryBackend());
         backend = opened.backend;
-        if (opened.fellBack) warnings.push('memory-only');
-        routerImpl = makeRouter(o.pageProtocol);
-        store = createCatalogStore(backend, { deviceClass: target.deviceClass, now, onWarning: (w) => { warnings.push(w); } });
-        const rep = await store.open();
-        for (const w of rep.warnings) if (warnings.indexOf(w) < 0) warnings.push(w);
-        const saved = (await backend.kv.get(SOURCES_KEY)) as { list?: SourceRecord[]; active?: SourceId } | undefined;
+        router = createHttpRouter({ fetch: deps.fetch, canSetForbiddenHeaders: target.canSetForbiddenHeaders, corsApplies: target.corsApplies }, {
+          paused: () => scheduler.paused(),
+          meterFor: (host) => meters.get(host),
+          ...(deps.routerPolicy ? { policy: deps.routerPolicy } : {}),
+          ...(o.pageProtocol ? { pageProtocol: o.pageProtocol } : {}),
+        });
+        store = createCatalogStore(backend, { deviceClass: target.deviceClass, now });
+        const [rep, rawSources, rawSync] = await Promise.all([store.open(), backend.kv.get(SOURCES_KEY), backend.kv.get(SYNC_KEY)]);
+        const saved = rawSources as { list?: SourceRecord[]; active?: SourceId } | undefined;
         records = saved && Array.isArray(saved.list) ? saved.list : [];
         active = saved?.active && records.some((r) => r.id === saved.active) ? saved.active : records[0]?.id;
-        syncInfo = ((await backend.kv.get(SYNC_KEY)) as typeof syncInfo | undefined) ?? {};
+        syncInfo = (rawSync as typeof syncInfo | undefined) ?? {};
         // A memory backend (IDB missing) or a discarded format has no snapshot: resync on start (§2.2).
         for (const r of records) if (!store.snapshot(r.id) || rep.resync.indexOf(r.id) >= 0) { delete syncInfo[r.id]; void scheduler.enqueue(r.id, 'full'); }
         store.user.on(() => { void userRecord().then((u) => emit('user', u)); });
         scheduler.start(() => records.map((r) => r.id));
-        const out: import('./rpc').InitResult = { thread: deps.thread, backend: backend.kind, sources: records.slice(), warnings: warnings.slice() };
+        const out: import('./rpc').InitResult = { sources: records.slice(), warnings: (opened.fellBack ? ['memory-only'] : []).concat(store.warnings) };
         if (active !== undefined) out.active = active;
         return out;
       })();
       return initDone;
     },
     async addSource(input) {
-      // Descriptors carry functions: the result crosses postMessage as plain data (the client re-attaches its own).
-      const res = plain(await coreAddSource(input, sdeps()));
+      const res = await coreAddSource(input, sdeps());
       if ('record' in res && res.record) {
         records = records.filter((r) => r.id !== res.record.id).concat([res.record]);
         active = res.record.id;
@@ -557,7 +527,10 @@ export function createDataHost(deps: HostDeps): DataHost {
         if (res.status !== 'account-inactive') void scheduler.enqueue(res.record.id, 'full');
         else setStatus(res.record.id, { phase: 'error', error: { code: 'ACCOUNT_INACTIVE', params: { status: res.account.status, expiresAt: res.account.expiresAt } } });
       }
-      return res;
+      // Descriptors have functions, which postMessage cannot clone: send only the id, and the client puts its own
+      // descriptor back.
+      return 'detection' in res
+        ? { ...res, detection: { ...res.detection, descriptor: { id: res.detection.descriptor.id } } } as unknown as AddSourceResult : res;
     },
     async removeSource(id) {
       const r = rec(id);
@@ -574,7 +547,7 @@ export function createDataHost(deps: HostDeps): DataHost {
     },
     async setActive(id) { rec(id); active = id; await saveRecords(); },
     hot: (source, kind) => need(store).exportHot(source, kind),
-    row: rowView,
+    row: (source, kind, i) => need(store).row(source, kind, i),
     indexOf: (source, kind, rids) => indexesOf(source, kind, rids),
     episodes: async (source, series) => (await need(store).episodes(source, series)).slice(),
     setEpgPrefs(list) {
@@ -592,9 +565,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       if (hit) return hit;
       const l = await openSession(ref.source);
       if (!l.session.detail) throw Object.assign(new Error('no detail for this source'), { code: 'NO_DETAIL' });
-      const i = indexesOf(ref.source, ref.kind, [ref.rid])[0]!;
-      const row: import('@tuo/source-core').RowView = i >= 0 ? await s.row(ref.source, ref.kind, i) : { ref, name: '', ext: 0 };
-      const d = await l.session.detail(ref, row, never().signal);
+      const d = await l.session.detail(ref, await rowOf(ref), NEVER);
       await s.details.set(key, d);
       return d;
     },
@@ -611,30 +582,24 @@ export function createDataHost(deps: HostDeps): DataHost {
       if (hit) return hit;
       const l = await openSession(ref.source);
       if (!l.session.epg || !l.session.epg.archive) return [];
-      const s = need(store);
-      const i = indexesOf(ref.source, 'live', [ref.rid])[0]!;
-      const row: import('@tuo/source-core').RowView = i >= 0 ? await s.row(ref.source, 'live', i) : { ref, name: '', ext: 0 };
-      const out = await l.session.epg.archive(ref, row, never().signal); // foreground lane inside the plugin
+      const out = await l.session.epg.archive(ref, await rowOf(ref), NEVER); // foreground lane inside the plugin
       archiveCache.set(key, out);
       return out;
     },
     refresh: (source) => scheduler.enqueue(rec(source).id, 'full'),
     setActivity(a) {
       scheduler.setActivity(a);
-      if (!scheduler.paused()) router.resume();
+      if (router && !scheduler.paused()) router.resume();
     },
     async playCfg(source) {
       const l = await openSession(source);
       const cfg = Object.assign({}, l.cfg);
       const tpls = await templatesOf(l);
       if (tpls !== undefined) cfg.templates = tpls;
-      const plugin = await deps.plugins.loadSource(l.active.plugin);
-      const secrets = plugin.secrets.map((k) => cfg[k]).filter((v): v is string => typeof v === 'string');
-      const out: Awaited<ReturnType<import('./rpc').HostApi['playCfg']>> = { plugin: l.active.plugin, cfg, secrets };
+      const out: PlayCfg = { plugin: l.active.plugin, cfg };
       // Account identity from the saved cfg (host + user + pass, …), never from the URL that plays (redirects, CDN
       // edges): duplicate playlists of one account share one stream budget on the UI side (§2.4, ARVIO #866 point 3).
-      const host = accountHost.get(source);
-      const id = accountIdentity(l.active.plugin, cfg) ?? host;
+      const id = accountIdentity(l.active.plugin, cfg) ?? l.host;
       if (id) out.account = id;
       if (l.account?.maxConnections !== undefined) out.maxConnections = l.account.maxConnections;
       if (l.session.account || (l.active.plugin === 'm3u' && deps.inBuild.has('xtream') && xtreamOfTemplates(tpls))) out.canAdmit = true;
@@ -642,7 +607,8 @@ export function createDataHost(deps: HostDeps): DataHost {
     },
     admit(source) {
       // Best-effort availability check before a cold tune (§2.4, ARVIO #867): an uncached player_api user_info on the
-      // foreground lane (no stream connection), at most ADMIT_TIMEOUT_MS; any failure answers undefined (= go ahead).
+      // foreground lane (no stream connection), shared by concurrent callers; any failure answers undefined (= go ahead).
+      // The UI stops waiting at its ADMIT_CAP_MS (2.5 s); that does not abort the request (a sync step may need it too).
       let p = admitting.get(source);
       if (p) return p;
       p = (async (): Promise<import('./rpc').AdmitAnswer | undefined> => {
@@ -652,24 +618,16 @@ export function createDataHost(deps: HostDeps): DataHost {
           const panel = l.panel; // undefined when the source answers itself
           const session = await asked;
           if (!session || l.panel !== panel) return undefined;
-          const ac = never();
-          const timer = setT(() => ac.abort(), ADMIT_TIMEOUT_MS);
-          try {
-            // The shared request is not aborted at the cap (a sync step may be waiting on it): only this answer gives up.
-            const info = await Promise.race([
-              accountOf(source, l, session),
-              new Promise<never>((_r, reject) => ac.signal.addEventListener('abort', () => reject(new Error('admit timeout')))),
-            ]);
-            if (l.panel !== panel) return undefined; // a refresh moved the list to another account meanwhile
-            l.account = Object.assign({}, l.account, info);
-            // The host meter is the source's own host: an M3U's list host need not be its entries' panel.
-            const h = session === l.session ? accountHost.get(source) : undefined;
-            if (h) meters.get(h)?.setMaxConnections(info.maxConnections);
-            const out: import('./rpc').AdmitAnswer = {};
-            if (info.maxConnections !== undefined) out.max = info.maxConnections;
-            if (info.activeConnections !== undefined) out.active = info.activeConnections;
-            return out;
-          } finally { clearT(timer); ac.abort(); }
+          const info = await accountOf(source, l, session);
+          if (l.panel !== panel) return undefined; // a refresh moved the list to another account meanwhile
+          l.account = Object.assign({}, l.account, info);
+          // The host meter is the source's own host: an M3U's list host need not be its entries' panel.
+          const h = session === l.session ? l.host : undefined;
+          if (h) meters.get(h)?.setMaxConnections(info.maxConnections);
+          const out: import('./rpc').AdmitAnswer = {};
+          if (info.maxConnections !== undefined) out.max = info.maxConnections;
+          if (info.activeConnections !== undefined) out.active = info.activeConnections;
+          return out;
         } catch (_e) {
           return undefined;
         } finally {
@@ -683,14 +641,9 @@ export function createDataHost(deps: HostDeps): DataHost {
       const u = need(store).user;
       switch (op.op) {
         case 'get': break;
-        case 'favorite': await u.setFavorite(op.k as never, op.on); break;
-        case 'history': await u.pushHistory(op.k as never); break;
-        case 'progress': await u.setProgress(op.k as never, op.p); break;
-        case 'watched': await u.setWatched(op.keys as never[], op.on); break;
-        case 'groups': await u.setGroups(op.source, op.prefs); break;
-        case 'epgMatch': await u.setEpgMatch(op.source, op.rid, op.epgId); break;
         case 'pinSet': await u.pin.set(op.pin); break;
         case 'pinClear': await u.pin.clear(); break;
+        default: await (u[op.op] as (...a: unknown[]) => Promise<void>).apply(u, op.a);
       }
       return userRecord();
     },
@@ -703,15 +656,14 @@ export function createDataHost(deps: HostDeps): DataHost {
     const l = live.get(source);
     const s = store;
     if (!l || !s || !l.session.epg || !l.session.epg.shortEpg || scheduler.paused()) return w;
-    const sec = s.snapshot(source)?.live as (import('@tuo/catalog-store').Section & { epgId?(i: number): string | undefined }) | undefined;
+    const sec = liveOf(source);
     if (!sec) return w;
     const extra = new Map<number, EpgProgram[]>();
     let asked = 0;
     for (let j = 0; j < idx.length && asked < ShortEpgThrottle.PER_SCREEN; j++) {
       if (w.offsets[j + 1]! > w.offsets[j]!) continue;
       const i = idx[j]!;
-      const epgId = sec.epgId ? sec.epgId(i) : undefined;
-      if (!epgId) continue;
+      if (!sec.epgId(i)) continue;
       const key = `${source}|${String(sec.rid(i))}`;
       const cached = shortCache.get(key);
       if (cached) { extra.set(j, cached); continue; }
@@ -719,7 +671,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       if (!throttle.take(key)) continue;
       try {
         const row = await s.row(source, 'live', i);
-        const p = await l.session.epg.shortEpg(row.ref, row, never().signal);
+        const p = await l.session.epg.shortEpg(row.ref, row, NEVER);
         if (!p.length) throw new Error('empty');
         shortCache.set(key, p);
         extra.set(j, p);
@@ -740,9 +692,5 @@ export function createDataHost(deps: HostDeps): DataHost {
     return { ch: w.ch, start: Uint32Array.from(start), stop: Uint32Array.from(stop), title, offsets: Uint32Array.from(offsets) };
   }
 
-  return {
-    impl,
-    scheduler,
-    serve(port) { emit = serveRpc(port, impl); },
-  };
+  return { serve(port) { emit = serveRpc(port, impl); } };
 }
