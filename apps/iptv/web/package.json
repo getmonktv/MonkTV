@@ -10,8 +10,7 @@
     "build:web": "vite build --mode web && vite build -c vite.worker.config.ts --mode web && vite build -c vite.epg.config.ts --mode web",
     "build:tizen": "vite build --mode tizen && vite build -c vite.worker.config.ts --mode tizen && vite build -c vite.epg.config.ts --mode tizen",
     "build:webos": "vite build --mode webos && vite build -c vite.worker.config.ts --mode webos && vite build -c vite.epg.config.ts --mode webos",
-    "typecheck": "tsc -p targets/tsconfig.json",
-    "test:smoke": "playwright test -c tests/smoke/playwright.config.ts"
+    "typecheck": "tsc -p targets/tsconfig.json"
   },
   "dependencies": {
     "@tuo-app/iptv": "workspace:0.1.0",

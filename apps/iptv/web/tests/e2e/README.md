@@ -20,7 +20,7 @@ mock (offline warm start) or need a fresh one start their own instance.
 | Spec | What |
 |---|---|
 | `functional.spec.ts` | get.php → upgrade; probe failure → M3U + re-probe note; `status=Expired` → account screen, no list request (`/__stats`); Stalker link → limitation; `cors=off` → `NETWORK_CORS`; https page + `redirect=http-edge` → `NETWORK_MIXED_CONTENT`; Live rail debounce, number entry, zap, 10 zaps in 3 s ≤ 3 stream opens, streams + API ≤ max(max_connections, 2), hidden → lease released, Back → focused; Movies grid → detail → versions; offline warm start from the snapshot; sync reaches idle |
-| `tv-file.spec.ts` | tizen and webos from `file://`, with (`worker` thread, ping) and without (`ui` in-thread fallback) `--allow-file-access-from-files`; EPG addon loaded; warm start |
+| `tv-file.spec.ts` | tizen and webos from `file://`, with (`worker` thread, ping) and without (`ui` in-thread fallback) `--allow-file-access-from-files`: Xtream preview, one source, EPG addon loaded; one channel plays (no resolver error, HUD over the video); Back shows Live with the layer hidden; section menu to Movies, Settings and Live; warm start |
 | `stretch.spec.ts` | Guide, Series → episodes, Search, PIN; each skipped while its screen is a placeholder |
 | `perf.spec.ts` | DESIGN §6 rows per CPU rate (warm start, ingest, 9k list, 31k grid, Live/VOD category swap, zap → load, CH± → first video frame, Back, EPG window shift, search, UI/worker heap incl. the worker peak during ingest, mounted cells); held key at 4x; §5.5 list probe; tv-low w185 posters; big JSON; huge. 1x budgets fail (unmeasured rows too), 6x+ reported with a ±20 % comparison against the previous `test-results/perf.json` |
 

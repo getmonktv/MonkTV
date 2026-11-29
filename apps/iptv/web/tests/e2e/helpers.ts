@@ -41,12 +41,13 @@ export async function openApp(page: Page, url: string): Promise<void> {
   await page.evaluate(() => window.__tuo!.data.ready);
 }
 
-/** Onboarding up to the §3 result; returns the outcome test id (`outcome-<id>`). */
-export async function addViaOnboarding(page: Page, link: string): Promise<string> {
+/** Onboarding up to the §3 result; returns the outcome test id (`outcome-<id>`). `preview`: text the pre-submit detection must show. */
+export async function addViaOnboarding(page: Page, link: string, preview?: string): Promise<string> {
   await expect(page.getByTestId('screen-onboarding')).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('onboarding-lang-en').click();
   await page.getByTestId('onboarding-continue').click();
   await page.getByTestId('field-paste').fill(link);
+  if (preview) await expect(page.getByTestId('detect-preview')).toContainText(preview);
   await page.getByTestId('action-submit').click();
   await expect(page.getByTestId('add-source-result')).toBeVisible({ timeout: 60_000 });
   return (await page.locator('[data-testid^="outcome-"]').first().getAttribute('data-testid')) ?? '';
