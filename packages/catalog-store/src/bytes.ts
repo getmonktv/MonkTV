@@ -8,10 +8,16 @@ type NumCtor<T extends NumArray> = { new (n: number): T; BYTES_PER_ELEMENT: numb
 export class Grow<T extends NumArray> {
   a: T;
   n = 0;
+  /** Whether pushOpt got a value (even 0): an optional column with none is not stored. */
+  used = false;
   constructor(private readonly C: NumCtor<T>, cap = 1024) { this.a = new C(cap); }
   push(v: number): void {
     if (this.n === this.a.length) this.reserve(this.n + 1);
     this.a[this.n++] = v;
+  }
+  pushOpt(v: number | undefined): void {
+    if (v !== undefined) this.used = true;
+    this.push(v ?? 0);
   }
   reserve(min: number): void {
     if (min <= this.a.length) return;

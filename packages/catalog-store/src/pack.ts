@@ -126,14 +126,7 @@ function scrubDeep(v: unknown, ref: SecretRef, sensitive: boolean): unknown {
  *  with userinfo, Xtream pairs or secret query values, DRM keys) become references into the secret table. */
 export function scrubExtras(x: PlayExtras, ref: SecretRef): PlayExtras {
   const out: PlayExtras = { ...x };
-  if (x.headers) {
-    const h: Record<string, string> = {};
-    for (const k of Object.keys(x.headers)) {
-      const v = x.headers[k]!;
-      h[k] = !v ? v : SENSITIVE_KEY_RE.test(k) ? ref(v) : scrubText(v, ref);
-    }
-    out.headers = h;
-  }
+  if (x.headers) out.headers = scrubDeep(x.headers, ref, false) as Record<string, string>;
   if (x.catchup && x.catchup.source) out.catchup = { ...x.catchup, source: scrubText(x.catchup.source, ref) };
   if (x.drm !== undefined) out.drm = scrubDeep(x.drm, ref, false);
   return out;
@@ -164,14 +157,13 @@ export class SectionBuilder {
   private readonly flags = new Grow(Uint8Array);
   private readonly ext = new Grow(Uint8Array);
   private readonly num = new Grow(Uint32Array);
-  private hasNum = false;
   private readonly rowCatOff = new Grow(Uint32Array);
   private readonly rowCats = new Grow(Uint32Array);
-  private readonly year = new Grow(Uint16Array); private hasYear = false;
-  private readonly rating = new Grow(Uint8Array); private hasRating = false;
-  private readonly tmdb = new Grow(Uint32Array); private hasTmdb = false;
-  private readonly added = new Grow(Uint32Array); private hasAdded = false;
-  private readonly arch = new Grow(Uint8Array); private hasArch = false;
+  private readonly year = new Grow(Uint16Array);
+  private readonly rating = new Grow(Uint8Array);
+  private readonly tmdb = new Grow(Uint32Array);
+  private readonly added = new Grow(Uint32Array);
+  private readonly arch = new Grow(Uint8Array);
   private readonly epgIdx = new Grow(Uint32Array);
   private readonly epgMap = new Map<string, number>();
   private readonly epgIds: string[] = [];
@@ -186,7 +178,6 @@ export class SectionBuilder {
   private readonly xtr: Record<number, PlayExtras> = {};
   private hasXtr = false;
   readonly episodes = new Map<string, unknown[][]>();
-  private episodeCount = 0;
   private epHash = FNV0;
 
   private readonly ref: SecretRef;
@@ -219,21 +210,16 @@ export class SectionBuilder {
     const flags = (r.flags ?? 0) | (r.loc ? 64 : 0) | (extras ? 16 : 0);
     this.flags.push(flags); h = hNum(h, flags);
     this.ext.push(r.ext ?? 0); h = hNum(h, r.ext);
-    if (r.num !== undefined) this.hasNum = true;
-    this.num.push(r.num ?? 0); h = hNum(h, r.num);
-    for (const c of r.cats) { this.rowCats.push(c); h = hNum(h, c); }
+    this.num.pushOpt(r.num); h = hNum(h, r.num);
+    // The hash covers every category as sent; a row listed twice in one category is kept once.
+    for (let j = 0; j < r.cats.length; j++) { const c = r.cats[j]!; h = hNum(h, c); if (r.cats.indexOf(c) === j) this.rowCats.push(c); }
     this.rowCatOff.push(this.rowCats.n);
-    if (r.year !== undefined) this.hasYear = true;
-    this.year.push(r.year ?? 0); h = hNum(h, r.year);
-    if (r.rating10 !== undefined) this.hasRating = true;
-    this.rating.push(r.rating10 ?? 0); h = hNum(h, r.rating10);
-    if (r.tmdb !== undefined) this.hasTmdb = true;
-    this.tmdb.push(r.tmdb ?? 0); h = hNum(h, r.tmdb); h = hStr(h, r.imdb);
+    this.year.pushOpt(r.year); h = hNum(h, r.year);
+    this.rating.pushOpt(r.rating10); h = hNum(h, r.rating10);
+    this.tmdb.pushOpt(r.tmdb); h = hNum(h, r.tmdb); h = hStr(h, r.imdb);
     const added = r.added ?? r.updated;
-    if (added !== undefined) this.hasAdded = true;
-    this.added.push(added ?? 0); h = hNum(h, added);
-    if (r.archiveDays !== undefined) this.hasArch = true;
-    this.arch.push(r.archiveDays ?? 0); h = hNum(h, r.archiveDays); h = hNum(h, r.epgShiftMin);
+    this.added.pushOpt(added); h = hNum(h, added);
+    this.arch.pushOpt(r.archiveDays); h = hNum(h, r.archiveDays); h = hNum(h, r.epgShiftMin);
     const e = r.epgId;
     h = hStr(h, e);
     if (e) {
@@ -243,17 +229,20 @@ export class SectionBuilder {
     } else this.epgIdx.push(0xffffffff);
     this.rids.push(r.rid);
     const loc = r.loc;
+    let lk = 0, lt = 0xffffffff, li = 0, lx = 0, ls = '';
     if (loc) {
       this.hasLoc = true;
       if (loc.k === 'tpl') {
-        this.locK.push(1); this.locT.push(loc.tpl); this.locI.push(loc.id); this.locX.push(loc.ext); this.locS.add('');
-        h = hNum(hNum(hNum(h, loc.tpl), loc.id), loc.ext);
+        lk = 1; lt = loc.tpl; li = loc.id; lx = loc.ext;
+        h = hNum(hNum(hNum(h, lt), li), lx);
       } else {
         const [p, s] = splitUrl(loc.url, this.ref);
-        this.locK.push(2); this.locT.push(p ? this.pfx.id(p) : 0xffffffff); this.locI.push(0); this.locX.push(0); this.locS.add(s);
+        lk = 2; ls = s;
+        if (p) lt = this.pfx.id(p);
         h = hStr(h, loc.url);
       }
-    } else { this.locK.push(0); this.locT.push(0xffffffff); this.locI.push(0); this.locX.push(0); this.locS.add(''); }
+    }
+    this.locK.push(lk); this.locT.push(lt); this.locI.push(li); this.locX.push(lx); this.locS.add(ls);
     if (extras) { this.hasXtr = true; this.xtr[this.count - 1] = scrubExtras(extras, this.ref); h = hStr(h, JSON.stringify(extras)); }
     this.hashes.push(h >>> 0);
     return true;
@@ -274,7 +263,6 @@ export class SectionBuilder {
       list.push([e.rid, e.season, e.ep, e.title ?? null, e.ext ?? null, lk, la, lb, lc]);
       h = hStr(hNum(hNum(hStr(h, String(e.rid)), e.season), e.ep), e.title);
       h = hStr(h, loc.k === 'tpl' ? `${loc.tpl}/${loc.id}/${loc.ext}` : loc.url);
-      this.episodeCount++;
     }
     this.epHash = h;
   }
@@ -294,38 +282,24 @@ export class SectionBuilder {
     }
     cols.set('flags', this.flags.done());
     cols.set('ext', this.ext.done());
-    if (this.hasNum) cols.set('num', this.num.done());
+    if (this.num.used) cols.set('num', this.num.done());
     // CSR categories, provider order. Row cats are indices into the categories array (DESIGN §2.1 `cats`).
     const C = this.cats.length;
-    const cnt = new Uint32Array(C + 1);
+    const off = new Uint32Array(C + 1);
     const rc = this.rowCats.a, ro = this.rowCatOff.a;
-    for (let i = 0; i < n; i++) for (let k = ro[i]!; k < ro[i + 1]!; k++) { const c = rc[k]!; if (c < C) cnt[c + 1]!++; }
-    for (let c = 0; c < C; c++) cnt[c + 1]! += cnt[c]!;
-    const fill = cnt.slice(0, C);
-    const members = new Uint32Array(cnt[C]!);
-    for (let i = 0; i < n; i++) {
-      for (let k = ro[i]!; k < ro[i + 1]!; k++) {
-        const c = rc[k]!;
-        if (c >= C) continue;
-        // a row listed twice in one category is kept once
-        const at = fill[c]!;
-        if (at > cnt[c]! && members[at - 1] === i) continue;
-        members[fill[c]!++] = i;
-      }
-    }
-    // compact duplicates out (rare): rebuild offsets from fill
-    const offs = new Uint32Array(C + 1);
-    let w = 0;
-    for (let c = 0; c < C; c++) { offs[c] = w; for (let k = cnt[c]!; k < fill[c]!; k++) members[w++] = members[k]!; }
-    offs[C] = w;
+    for (let k = 0; k < this.rowCats.n; k++) { const c = rc[k]!; if (c < C) off[c + 1]!++; }
+    for (let c = 0; c < C; c++) off[c + 1]! += off[c]!;
+    const fill = off.slice(0, C);
+    const members = new Uint32Array(off[C]!);
+    for (let i = 0; i < n; i++) for (let k = ro[i]!; k < ro[i + 1]!; k++) { const c = rc[k]!; if (c < C) members[fill[c]!++] = i; }
     cols.set('cat.j', jsonToBuf(this.cats));
-    cols.set('cat.o', offs);
-    cols.set('cat.m', members.slice(0, w));
-    if (this.hasYear) cols.set('year', this.year.done());
-    if (this.hasRating) { const r = this.rating.done(); cols.set('rating10', r); cols.set('ord.rating', orderDesc(r)); }
-    if (this.hasTmdb) cols.set('tmdb', this.tmdb.done());
-    if (this.hasAdded) { const a = this.added.done(); cols.set('added', a); cols.set('ord.added', orderDesc(a)); }
-    if (this.hasArch) cols.set('archiveDays', this.arch.done());
+    cols.set('cat.o', off);
+    cols.set('cat.m', members);
+    if (this.year.used) cols.set('year', this.year.done());
+    if (this.rating.used) { const r = this.rating.done(); cols.set('rating10', r); cols.set('ord.rating', orderDesc(r)); }
+    if (this.tmdb.used) cols.set('tmdb', this.tmdb.done());
+    if (this.added.used) { const a = this.added.done(); cols.set('added', a); cols.set('ord.added', orderDesc(a)); }
+    if (this.arch.used) cols.set('archiveDays', this.arch.done());
     if (this.epgIds.length) {
       const wide = this.epgIds.length > 65534;
       cols.set('epgIdx', narrow(this.epgIdx.done(), wide));
@@ -357,7 +331,6 @@ export class SectionBuilder {
 
   /** Episodes as JSON chunks of ≤ 64k rows: returns the chunk buffers and the series → chunk index. */
   finishEpisodes(): { chunks: ArrayBuffer[]; idx: Record<string, number> } | undefined {
-    if (!this.episodeCount) return undefined;
     const chunks: ArrayBuffer[] = [];
     const idx: Record<string, number> = {};
     let cur: Record<string, unknown[][]> = {}, rows = 0;
@@ -366,7 +339,7 @@ export class SectionBuilder {
       cur[key] = list; idx[key] = chunks.length; rows += list.length;
     });
     if (rows) chunks.push(jsonToBuf(cur));
-    return { chunks, idx };
+    return chunks.length ? { chunks, idx } : undefined;
   }
 }
 
