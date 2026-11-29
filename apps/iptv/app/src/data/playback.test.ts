@@ -109,6 +109,8 @@ function setup(o: {
   playCfg?: ControllerDeps['data']['playCfg']; gatePlayer?: Promise<void>; row?: (i: number) => RowView;
   /** Row RPC with its own timing (default: answers at once from `row`). */
   rowRpc?: (i: number) => Promise<RowView>;
+  /** The storage write behind setProgress (default: done at once). */
+  writeProgress?: () => Promise<void>;
 } = {}) {
   const player = new FakePlayer();
   // Xtream sources answer the account check from the panel model unless the test brings its own `admit`.
@@ -124,7 +126,7 @@ function setup(o: {
   const user = {
     rec: migrateUser({}),
     progress: () => undefined, isWatched: () => false,
-    setProgress: async (k: string, p: { pos: number }) => { progress.push({ k, pos: p.pos }); },
+    setProgress: async (k: string, p: { pos: number }) => { progress.push({ k, pos: p.pos }); if (o.writeProgress) await o.writeProgress(); },
     pushHistory: async () => undefined,
   };
   const c = createPlaybackController({
@@ -1150,6 +1152,118 @@ describe('PlaybackController: connection round 4', () => {
       c.zap(1);
       await vi.advanceTimersByTimeAsync(0);
       expect(player.loads.map(rid)).toEqual(['103', '104']);
+    });
+  });
+
+  describe('a progress write or an old stop never delays a close or touches a newer play', () => {
+    const movie = (r: number): RowView => ({ ref: { source: 'src_a', kind: 'movie', rid: r }, name: 'M', ext: 3, containerExt: 3 });
+    const at = (player: FakePlayer, pos: number) => { player.state = Object.assign({}, player.state, { currentTime: pos, duration: 3600 }); };
+    const fails = async (): Promise<void> => { throw new Error('quota'); };
+
+    it.each([
+      ['stop()', (c: ReturnType<typeof setup>['c']) => c.stop()],
+      ['hide', (c: ReturnType<typeof setup>['c']) => c.setHidden(true)],
+    ])('the write fails: %s resolves, closes the stream and releases the lease', async (_n, leave) => {
+      const { c, player, guard } = setup({ maxConnections: 3, writeProgress: fails });
+      await c.play({ ref: movie(1).ref, row: movie(1) });
+      at(player, 30);
+      await expect(leave(c)).resolves.toBeUndefined();
+      expect(player.open).toBe(false);
+      expect(guard.inUse).toBe(0);
+      expect(c.state()).toMatchObject({ status: 'idle', layout: 'hidden' });
+    });
+
+    it('the write fails: saveProgress() resolves', async () => {
+      const { c, player } = setup({ maxConnections: 3, writeProgress: fails });
+      await c.play({ ref: movie(1).ref, row: movie(1) });
+      at(player, 30);
+      await expect(c.saveProgress()).resolves.toBeUndefined();
+    });
+
+    it('the write fails: the next play still loads', async () => {
+      const { c, player, guard } = setup({ maxConnections: 3, writeProgress: fails });
+      await c.play({ ref: movie(1).ref, row: movie(1) });
+      at(player, 30);
+      await expect(c.play({ ref: movie(2).ref, row: movie(2) })).resolves.toBeUndefined();
+      expect(player.loads.map((x) => x.url.replace(/^.*\//, ''))).toEqual(['1.mp4', '2.mp4']);
+      expect(guard.inUse).toBe(1);
+    });
+
+    it('the write never settles: stop() closes at once with the position from before it; a version switch loads', async () => {
+      const { c, player, guard, progress } = setup({ maxConnections: 3, writeProgress: () => new Promise(() => { /* never */ }) });
+      await c.play({ ref: movie(1).ref, row: movie(1) });
+      at(player, 30);
+      player.onClose = () => { at(player, 0); };          // the closed engine has no position any more
+      void c.stop();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(player.open).toBe(false);
+      expect(guard.inUse).toBe(0);
+      expect(c.state().status).toBe('idle');
+      expect(progress).toEqual([{ k: 'src_a|movie|1', pos: 30 }]);
+      await vi.advanceTimersByTimeAsync(30_000);
+      void c.play({ ref: movie(1).ref, row: movie(1) });
+      await vi.advanceTimersByTimeAsync(0);
+      at(player, 45);
+      void c.play({ ref: movie(2).ref, row: movie(2) });  // version switch
+      await vi.advanceTimersByTimeAsync(0);
+      expect(player.loads.map((x) => x.url.replace(/^.*\//, ''))).toEqual(['1.mp4', '1.mp4', '2.mp4']);
+      expect(progress[1]).toEqual({ k: 'src_a|movie|1', pos: 45 });
+    });
+
+    it('a slow write, hide, then show 10 ms later: ends playing in the saved layout with one lease', async () => {
+      const { c, player, guard } = setup({ maxConnections: 3, settings: { connectionLimit: 'unlimited' }, writeProgress: () => wait(300) });
+      await c.play({ ref: movie(1).ref, row: movie(1) });
+      c.layout('full');
+      at(player, 30);
+      void c.setHidden(true);
+      await vi.advanceTimersByTimeAsync(10);
+      void c.setHidden(false);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(c.state()).toMatchObject({ status: 'playing', layout: 'full' });
+      expect(player.open).toBe(true);
+      expect(guard.inUse).toBe(1);
+    });
+
+    /** As the real player: the first stop() waits for the engine's destroy, a second one returns at once. */
+    const slowFirstStop = (player: FakePlayer, ms: number) => {
+      const stop = player.stop.bind(player);
+      let n = 0;
+      player.stop = async () => { const first = n++ === 0; await stop(); if (first) await wait(ms); };
+    };
+
+    it('a slow stop and a newer play: that play keeps its status, layout and lease', async () => {
+      const { c, player, guard } = setup({ maxConnections: 3, settings: { connectionLimit: 'unlimited' } });
+      await play(c, 1);
+      c.layout('full');
+      slowFirstStop(player, 50);
+      void c.stop();
+      await vi.advanceTimersByTimeAsync(1);
+      void c.play({ ref: rowOf(5).ref, row: rowOf(5) });
+      c.layout('full');
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(c.state()).toMatchObject({ status: 'playing', layout: 'full', ref: rowOf(5).ref });
+      expect(player.loads.map(rid)).toEqual(['101', '105']);
+      expect(player.open).toBe(true);
+      expect(guard.inUse).toBe(1);
+      await c.stop();
+      expect(guard.inUse).toBe(0);
+    });
+
+    it.each([
+      ['CH±', async (c: ReturnType<typeof setup>['c']) => { c.zap(1); await vi.advanceTimersByTimeAsync(5_000); }],
+      ['hide and show', async (c: ReturnType<typeof setup>['c']) => { await c.setHidden(true); await vi.advanceTimersByTimeAsync(5_000); await c.setHidden(false); }],
+    ])('%s while a stop is pending opens nothing and saves nothing to resume', async (_n, act) => {
+      const { c, player, guard } = setup({ maxConnections: 3 });
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      slowFirstStop(player, 50);
+      void c.stop();
+      await vi.advanceTimersByTimeAsync(1);
+      await act(c);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(player.loads.map(rid)).toEqual(['101']);
+      expect(c.state()).toMatchObject({ status: 'idle', layout: 'hidden' });
+      expect(guard.inUse).toBe(0);
     });
   });
 });

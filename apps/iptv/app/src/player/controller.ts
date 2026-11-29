@@ -292,9 +292,10 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
         if (surface) p.attach(surface as never);
         p.on('statusChange', ({ status }) => {
           const s = sess;
-          // With a session, 'idle' is the controller's own stop before a (re)load and 'error' is always followed by the
-          // error event, which decides (recovery, retry or the error screen): neither is shown as is.
-          if (s && (status === 'idle' || status === 'error')) return;
+          // 'idle' is the controller's own stop (only stopInternal publishes it) and 'error' is always followed by the
+          // error event, which decides (recovery, retry or the error screen): neither is shown as is, and nothing is
+          // without a session (a stop in progress).
+          if (!s || status === 'idle' || status === 'error') return;
           let shown = status;
           if (s && s.recovering && (status === 'loading' || status === 'ready')) shown = 'buffering';
           const patch: Partial<PlaybackState> = { status: shown };
@@ -356,7 +357,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     if (!s || st.live || !player) return;
     const { currentTime, duration } = player.getState();
     if (!(duration > 0) || !Number.isFinite(duration) || !(currentTime > 0)) return;
-    await deps.data.user.setProgress(s.key as ItemKey, { pos: currentTime, dur: duration, at: now() });
+    try { await deps.data.user.setProgress(s.key as ItemKey, { pos: currentTime, dur: duration, at: now() }); } catch (_e) { /* storage: playback goes on */ }
   }
 
   function startProgressTimer(): void {
@@ -636,7 +637,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
 
   async function onError(e: PlayerError): Promise<void> {
     const s = sess;
-    if (!s || !e.fatal) { set({ error: e, status: 'error' }); return; }
+    if (!s) return;
     const status = httpStatusOf(e);
     const refusal = e.code === 'NETWORK_FORBIDDEN' || e.code === 'NETWORK_RATE_LIMITED' || (status !== undefined && LIMIT_STATUS.indexOf(status) >= 0);
     const liveStream = s.ref.kind === 'live' && !s.req.catchup;
@@ -689,8 +690,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       s.idxP = deps.data.indexOf(req.ref).then((i) => { if (i >= 0) s.idx = i; }, () => undefined).then(() => { s.idxP = undefined; });
     }
     if (!reuse) {
-      if (sess && sess !== s) await saveProgress();
       if (t !== token) return;
+      void saveProgress(); // the previous session's position, read now: the write never delays the close
       sess = s;
       set({ status: 'loading', ref: req.ref, row, key: s.key as ItemKey, error: null, waiting: undefined, currentTime: 0, live: req.ref.kind === 'live' && !req.catchup,
         ...(req.catchup ? { catchup: req.catchup } : {}) });
@@ -706,15 +707,16 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   }
 
   async function stopInternal(): Promise<void> {
-    token++;
+    const mine = ++token;
     cancelWaits();
     cancelTune();
     stopProgressTimer();
-    await saveProgress();
+    void saveProgress(); // reads the position now: the write never delays the close
+    sess = undefined;
     abortLoad();
     if (player) await player.stop();
+    if (mine !== token) return; // a newer play or stop closes and owns the state
     releaseLease();
-    sess = undefined;
     deps.keepAwake.off();
     // Nothing plays any more: the layer goes back to its hidden box, so no black full-screen video stays over the screens.
     set({ status: 'idle', error: null, waiting: undefined, currentTime: 0, layout: 'hidden' });
