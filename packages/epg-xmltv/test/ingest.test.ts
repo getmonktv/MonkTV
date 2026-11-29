@@ -124,6 +124,30 @@ describe('XML shapes', () => {
     expect(res.dropped).toBe(3);
   });
 
+  it('fields: nested fields, an empty first title or desc, up to 8 non-empty display names', async () => {
+    const at = 'start="20261128120000 +0000" stop="20261128130000 +0000"';
+    const names = ['', ' 1 ', '2', ' ', '3', '4', '5', '6', '7', '8', '9'].map((n) => `<display-name>${n}</display-name>`).join('');
+    const { rows, sink, res } = await run(doc([
+      `<channel id="a"><title>no</title>${names}</channel>`,
+      `<programme ${at} channel="a"><display-name>no</display-name><title>A<desc> in </desc>lost</title><title>B<title>C</title>lost</title></programme>`,
+      `<programme ${at} channel="b"><title> </title><title>second</title></programme>`,
+      `<programme ${at} channel="c"><title>T</title><desc> </desc><desc>second</desc></programme>`,
+      `<programme ${at} channel="d"><title> x <sub>y</sub> z </title>outside</programme>`,
+    ].join('')), { owned: new Set(['a', 'b', 'c', 'd']) });
+    expect(sink.chans).toEqual([{ id: 'a', names: ['1', '2', '3', '4', '5', '6', '7', '8'] }]);
+    expect(rows.map((r) => [r[0], r[3], r[4]])).toEqual([['a', 'C', 'in'], ['c', 'T', 'second'], ['d', 'x y z', undefined]]);
+    expect(res.dropped).toBe(1);
+  });
+
+  it('a programme that starts (shift included) at the end of the window is dropped, counted once', async () => {
+    const xml = doc([prog('w', '20261128120000 +0000', '20261128130000 +0000', 'In'), prog('w', '20261128130000 +0000', '20261128140000 +0000', 'At w1'),
+      '<programme start="20261128130000 +0000" channel="w"><title>At w1, no stop</title></programme>'].join(''));
+    const end = utc(2026, 11, 28, 14);
+    const { rows, res } = await run(xml, { owned: new Set(['w']), shift: () => 60, window: [utc(2026, 11, 28, 0), end] });
+    expect(rows.map((r) => [r[1], r[2], r[3]])).toEqual([[utc(2026, 11, 28, 13), end, 'In']]);
+    expect(res).toEqual({ channels: 0, programmes: 1, dropped: 2, capped: false });
+  });
+
   it('window keeps only intersecting programmes (times are not trimmed)', async () => {
     const xml = doc([10, 11, 12, 13].map((h) => prog('w', `20261128${h}0000 +0000`, `20261128${h + 1}0000 +0000`, `P${h}`)).join('\n'));
     const { rows } = await run(xml, { owned: new Set(['w']), window: [utc(2026, 11, 28, 11, 30), utc(2026, 11, 28, 13)] });
@@ -206,6 +230,17 @@ describe('caps', () => {
     expect(rows[0]?.[3]).toBe('xxxxxxxxxx');
     expect(sink.chans[0]?.names).toEqual(['C0']);
   });
+  it('fieldBytes is exact when the text arrives in several callbacks', async () => {
+    const xml = doc('<channel id="c0"><display-name>AB&amp;CD</display-name></channel>' +
+      prog('c0', '20261128120000 +0000', '20261128130000 +0000', 'ab&amp;<![CDATA[cd]]>&lt;e', '<desc>12&gt;</desc>'));
+    for (const every of [1, 3, 1000]) {
+      for (const fieldBytes of [7, 6, 5, 4, 3, 2]) {
+        const { res, rows, sink } = await run(split(xml, every), { owned, limits: { fieldBytes } });
+        expect([rows[0]?.[3], rows[0]?.[4], sink.chans[0]?.names]).toEqual(['ab&cd<e'.slice(0, fieldBytes), '12>'.slice(0, fieldBytes), ['AB&CD'.slice(0, fieldBytes)]]);
+        expect(res).toEqual({ channels: 1, programmes: 1, dropped: 0, capped: fieldBytes < 7 });
+      }
+    }
+  });
   it('depth cap stops the ingest', async () => {
     const deep = doc(`<channel id="c0">${'<x>'.repeat(20)}${'</x>'.repeat(20)}</channel>${prog('c0', '20261128120000 +0000', '20261128130000 +0000', 'T')}`);
     const { res } = await run(deep, { owned, limits: { depth: 8 } });
@@ -230,6 +265,18 @@ describe('gzip', () => {
   it('magic split across the first two chunks is still detected', async () => {
     const b = await run([z.subarray(0, 1), z.subarray(1)], { owned: new Set(['ent.it']), gunzip: () => Promise.resolve(fflateGunzip()) });
     expect(b.rows.length).toBe(2);
+  });
+  it('a reader that fails while the head is sniffed: a plain body error cancels it only once its first 2 bytes are there', async () => {
+    const boom = new Error('boom');
+    const fails = async (good: Uint8Array[]) => {
+      const r = reader(good);
+      const read = r.read;
+      let n = 0;
+      r.read = () => (n++ < good.length ? read() : Promise.reject(boom));
+      await expect(ingestXmltv(r, collector(), { owned: new Set(), window: ALL })).rejects.toBe(boom);
+      return r.cancelled;
+    };
+    expect([await fails([]), await fails([plain.subarray(0, 1)]), await fails([plain.subarray(0, 1), plain.subarray(1, 9)]), await fails([plain])]).toEqual([false, false, true, true]);
   });
   it('gzip without a gunzip option is a typed error, the body is cancelled', async () => {
     const r = reader([z]);
