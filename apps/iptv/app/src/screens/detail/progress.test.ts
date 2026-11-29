@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Episode, ItemRef, ProgressEntry } from '../../contracts';
-import { clock, episodeKeyOf, isWatchedEntry, itemKeyOf, nextEpisode, nextUp, playTarget, refOfKey, shouldResume } from './progress';
+import { isWatchedProgress } from '@tuo/catalog-store';
+import { episodeKeyOf } from '../../data/item-key';
+import { clock, nextEpisode, nextUp, playTarget } from './progress';
 import { strings, fmt } from './strings';
 
 const p = (pos: number, dur: number, at = 0): ProgressEntry => ({ pos, dur, at });
@@ -14,31 +16,9 @@ function userOf(prog: Record<number, ProgressEntry>, marks: Record<number, boole
   const markBy = new Map<string, boolean>(Object.entries(marks).map(([rid, w]) => [episodeKeyOf(ref, Number(rid)), w]));
   return {
     progress: (k: string) => byKey.get(k),
-    isWatched: (k: string) => markBy.get(k) ?? isWatchedEntry(byKey.get(k)),
+    isWatched: (k: string) => markBy.get(k) ?? isWatchedProgress(byKey.get(k)),
   };
 }
-
-describe('watched rule', () => {
-  it('pos ≥ 90 % of dur or < 120 s left', () => {
-    expect(isWatchedEntry(undefined)).toBe(false);
-    expect(isWatchedEntry(p(5399, 6000))).toBe(false);
-    expect(isWatchedEntry(p(5400, 6000))).toBe(true);   // 90 %
-    expect(isWatchedEntry(p(800, 1000))).toBe(false);
-    expect(isWatchedEntry(p(881, 1000))).toBe(true);    // 119 s left, below 90 %
-    expect(isWatchedEntry(p(880, 1000))).toBe(false);   // exactly 120 s left
-    expect(isWatchedEntry(p(10, 0))).toBe(false);       // unknown duration
-  });
-});
-
-describe('resume prompt thresholds', () => {
-  it('only when 60 s < pos and not watched', () => {
-    expect(shouldResume(undefined, false)).toBe(false);
-    expect(shouldResume(p(59, 3600), false)).toBe(false);
-    expect(shouldResume(p(60, 3600), false)).toBe(false);
-    expect(shouldResume(p(61, 3600), false)).toBe(true);
-    expect(shouldResume(p(1800, 3600), true)).toBe(false);
-  });
-});
 
 describe('next episode', () => {
   it('follows (season, ep) order regardless of input order', () => {
@@ -65,15 +45,7 @@ describe('next episode', () => {
   });
 });
 
-describe('keys', () => {
-  it('round-trips ItemKeys and builds EpisodeKeys', () => {
-    expect(itemKeyOf(ref)).toBe('src_x|series|7');
-    expect(episodeKeyOf(ref, 101)).toBe('src_x|series|7|e|101');
-    expect(refOfKey('src_x|series|7')).toEqual(ref);
-    expect(refOfKey('src_x|movie|abc')).toEqual({ source: 'src_x', kind: 'movie', rid: 'abc' });
-    expect(refOfKey('src_x|series|7|e|101')).toBeUndefined();
-    expect(refOfKey('garbage')).toBeUndefined();
-  });
+describe('clock', () => {
   it('formats clocks', () => {
     expect(clock(65)).toBe('1:05');
     expect(clock(3725)).toBe('1:02:05');

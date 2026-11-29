@@ -1,35 +1,6 @@
-// Watch-progress rules (DESIGN §2.1), pure: watched, resume prompt, next episode, "continue watching" next-up.
-import type { Episode, EpisodeKey, ItemKey, ItemRef, ProgressEntry, UserState } from '../../contracts';
-
-type RemoteId = ItemRef['rid'];
-
-/** Resume prompt only past this position. */
-export const RESUME_MIN_SEC = 60;
-/** Watched = pos ≥ 90 % of dur, or less than 120 s left. */
-export const WATCHED_RATIO = 0.9;
-export const WATCHED_TAIL_SEC = 120;
-
-export const itemKeyOf = (ref: ItemRef): ItemKey => `${ref.source}|${ref.kind}|${String(ref.rid)}`;
-export const episodeKeyOf = (ref: ItemRef, episode: RemoteId): EpisodeKey => `${itemKeyOf(ref)}|e|${String(episode)}`;
-
-/** Splits an ItemKey back into a ref (source ids never contain '|'); numeric rids come back as numbers. */
-export function refOfKey(key: string): ItemRef | undefined {
-  const p = key.split('|');
-  if (p.length !== 3) return undefined;
-  const [source, kind, rid] = p as [string, string, string];
-  if (kind !== 'live' && kind !== 'movie' && kind !== 'series') return undefined;
-  return { source, kind, rid: /^\d+$/.test(rid) ? Number(rid) : rid };
-}
-
-/** The progress rule alone (explicit marks are UserState.isWatched's business). */
-export function isWatchedEntry(p: ProgressEntry | undefined): boolean {
-  return !!p && p.dur > 0 && (p.pos >= WATCHED_RATIO * p.dur || p.dur - p.pos < WATCHED_TAIL_SEC);
-}
-
-/** Resume prompt when 60 s < pos and not watched. */
-export function shouldResume(p: ProgressEntry | undefined, watched: boolean): boolean {
-  return !!p && p.pos > RESUME_MIN_SEC && !watched;
-}
+// Watch-progress rules (DESIGN §2.1), pure: next episode, "continue watching" next-up.
+import type { Episode, EpisodeKey, ItemRef, ProgressEntry, UserState } from '../../contracts';
+import { episodeKeyOf } from '../../data/item-key';
 
 /** Episodes in (season, ep) order; a copy, the input is never mutated. */
 export function sortEpisodes(eps: readonly Episode[]): Episode[] {

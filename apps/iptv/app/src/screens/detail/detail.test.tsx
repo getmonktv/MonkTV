@@ -2,10 +2,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent } from '@testing-library/react';
 import { Ext, type MetaView, type SeriesDetail } from '../../contracts';
+import { episodeKeyOf, itemKeyOf } from '../../data/item-key';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { harness, renderScreen, settle } from '../movies/testkit';
 import { Screen } from './index';
-import { episodeKeyOf, itemKeyOf } from './progress';
 import { versionsOf } from './versions';
 import { strings } from './strings';
 

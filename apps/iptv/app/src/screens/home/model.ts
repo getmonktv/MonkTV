@@ -1,6 +1,7 @@
 // Home rows (DESIGN §2.1, §5.3): Continue watching, favorite channels, recently added. Pure over the DataClient seam.
 import type { DataClient, Episode, ItemRef, ProgressEntry, SeriesDetail, SourceId } from '../../contracts';
-import { itemKeyOf, nextUp, refOfKey } from '../detail/progress';
+import { itemKeyOf, refOfKey } from '../../data/item-key';
+import { nextUp } from '../detail/progress';
 
 /** Items per Home row; 3 poster rows × 12 stay under the 60-mounted-posters budget (§4.5). */
 export const ROW_LIMIT = 12;

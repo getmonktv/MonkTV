@@ -48,6 +48,7 @@ it.each(cases)('%s: play() gets the row and its index, and CH+ goes on from ther
   await h.data.user.setFavorite(`${FAKE_SOURCE_ID}|live|1003`, true);
   const x = realPlayback(h, { active: 0, max: 5 });
   const calls = vi.spyOn(x.playback, 'play');
+  const history = vi.spyOn(h.data.user, 'pushHistory');
   const row = await h.data.row(FAKE_SOURCE_ID, 'live', 3);
   renderWith(h, <C nav={h.nav} {...(params ? { params } : {})} />);
   await flush(100);
@@ -55,6 +56,7 @@ it.each(cases)('%s: play() gets the row and its index, and CH+ goes on from ther
   await flush(15_000);
   expect(calls.mock.calls).toEqual([[{ ref: row.ref, row, idx: 3 }]]);
   expect(x.loads).toEqual([1003]);
+  expect(history.mock.calls).toEqual([[`${FAKE_SOURCE_ID}|live|1003`]]); // by the controller, not by the screen
   x.playback.zap(1);
   await flush(5_000);
   expect(x.loads).toEqual([1003, 1004]);

@@ -4,6 +4,7 @@
 // SectionView carries no rid column (§5.18), so ItemKey → index is learnt from every RowView a screen resolves.
 import { create } from 'zustand';
 import type { DataClient, ItemKey, RowView, SourceId } from '../../contracts';
+import { itemKeyOf } from '../../data/item-key';
 
 export interface LiveSession {
   source?: SourceId;
@@ -24,11 +25,10 @@ export interface LiveSession {
 export const useLiveSession = create<LiveSession>(() => ({ list: [], recent: [], returning: false }));
 
 const keyIndex = new Map<string, number>();
-const keyOf = (source: SourceId, rid: RowView['ref']['rid']): ItemKey => `${source}|live|${String(rid)}`;
 
 /** Remembers the index of a resolved row. */
 export function rememberRow(i: number, row: RowView): void {
-  keyIndex.set(keyOf(row.ref.source, row.ref.rid), i);
+  keyIndex.set(itemKeyOf(row.ref), i);
   if (keyIndex.size > 4096) keyIndex.delete(keyIndex.keys().next().value as string);
 }
 /** Remembers the index of an ItemKey found by a lookup. */
@@ -39,7 +39,7 @@ export function rememberKey(k: ItemKey, i: number): void {
 /** Index of a row by its ItemKey, if this session has resolved it. */
 export function indexOfKey(k: ItemKey): number | undefined { return keyIndex.get(k); }
 export function indexOfRow(row: RowView | undefined): number | undefined {
-  return row ? keyIndex.get(keyOf(row.ref.source, row.ref.rid)) : undefined;
+  return row ? keyIndex.get(itemKeyOf(row.ref)) : undefined;
 }
 
 /** Resolves a row and remembers its index. */

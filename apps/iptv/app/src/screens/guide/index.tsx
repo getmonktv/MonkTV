@@ -8,7 +8,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElem
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LegendList } from '@legendapp/list/react-native';
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
-import { RowFlag, type DataClient, type EpgWindow, type ItemKey, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
+import { RowFlag, type DataClient, type EpgWindow, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
 import { useServices } from '../../services';
 import { setFocus, useFocusable } from '../../focus';
 import { entryIndexes, stepChannel, type ListData } from '../live/channels';
@@ -120,7 +120,6 @@ function Guide({ nav, source, s, t }: ScreenProps & { source: SourceId; s: Secti
       const row = await resolveRow(data, source, i);
       if (!r.current()) return;
       notePlayed(source, i, (listRef.current as number[]).filter((x) => !(s.flags[x]! & RowFlag.separator)));
-      void data.user.pushHistory(`${source}|live|${String(row.ref.rid)}` as ItemKey).catch(() => {});
       await r.play({ ref: row.ref, row, idx: i });
       if (!r.current()) return;
       r.finish();

@@ -158,7 +158,7 @@ describe('Guide screen', () => {
       await press2(1);
       for (const k of order as number[]) { rows[k]!.open(); await flush(10); }
       expect(h.playback.callsOf('play').map((c) => c.args[0].ref.rid)).toEqual([1000 + rows[1]!.i]);
-      expect(h.data.user.history()).toHaveLength(1);
+      expect(h.data.user.history()).toEqual([]);       // the controller writes it (play-index.test.tsx)
       expect(h.navCalls).toEqual([{ method: 'push', screen: 'player', params: { idx: rows[1]!.i } }]);
       r.unmount();
       expect(h.playback.callsOf('stop')).toHaveLength(0);

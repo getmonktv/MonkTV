@@ -14,7 +14,8 @@ import type {
 } from '../../contracts';
 import { colors } from '../movies/grid';
 import { useUserTick, useVerdictRev } from '../movies/hooks';
-import { clock, episodeKeyOf, itemKeyOf, playTarget, shouldResume, sortEpisodes } from './progress';
+import { episodeKeyOf, itemKeyOf, shouldResume } from '../../data/item-key';
+import { clock, playTarget, sortEpisodes } from './progress';
 import { versionLabel, versionsOf } from './versions';
 import { strings, fmt, type DetailStrings } from './strings';
 import { FocusButton } from './ui';

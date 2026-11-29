@@ -2,10 +2,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent } from '@testing-library/react';
 import type { ItemRef, RowView, SeriesDetail } from '../../contracts';
+import { episodeKeyOf, itemKeyOf } from '../../data/item-key';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { harness, renderScreen, settle } from '../movies/testkit';
 import { ALL, gridView } from '../movies/model';
-import { episodeKeyOf, itemKeyOf } from '../detail/progress';
 import { continueWatching, indexLookup, ROW_LIMIT } from './model';
 import { Screen } from './index';
 import { strings as gridStrings } from '../movies/strings';

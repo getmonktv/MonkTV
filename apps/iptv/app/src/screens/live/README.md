@@ -1,8 +1,8 @@
 # Live, Player and Guide screens (w3-live)
 
 `screens/live`, `screens/player` and `screens/guide` each export `Screen(p: ScreenProps)` and use only
-`src/contracts`, `src/services` (`useServices()`), `src/focus` (norigin), react-native(-web), `@legendapp/list/react-native`
-3.7.2 and zustand 5.1.0. `@tuo/source-core` is imported for `variantKey` (the "choose feed" groups) and `RowFlag`.
+`src/contracts`, the small pure helpers of `src/data`, `src/services` (`useServices()`), `src/focus` (norigin),
+react-native(-web), `@legendapp/list/react-native` 3.7.2 and zustand 5.1.0. `@tuo/source-core` is imported for `variantKey` (the "choose feed" groups) and `RowFlag`.
 
 ## Live (`screens/live`)
 
