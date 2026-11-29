@@ -2,10 +2,10 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { makeError } from '@tuo/player-core';
-import { RowFlag } from '../../contracts';
+import { RowFlag, type RowView } from '../../contracts';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { notePlayed, resolveRow, useLiveSession } from '../live/session';
-import { harness, installLayout, press, renderWith, type Harness } from '../live/testkit';
+import { harness, installLayout, press, renderWith, webKeys, type Harness } from '../live/testkit';
 import { errorMessage, HUD_HIDE_MS, Screen } from './index';
 import { strings } from './strings';
 
@@ -18,6 +18,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 /** Plays channel `i` the way Live does (row resolved, session list set) and opens the Player screen. */
 async function open(o: { archive?: boolean; params?: Record<string, string | number> } = {}) {
   const h: Harness = harness();
+  h.services.keys = { ...h.services.keys, action: (e) => (e.key === 'MediaStop' ? 'stop' : webKeys.action(e)) };
   const s = h.data.section(FAKE_SOURCE_ID, 'live')!;
   const list: number[] = [];
   for (let i = 0; i < 40; i++) if (!(s.flags[i]! & RowFlag.separator)) list.push(i);
@@ -29,9 +30,9 @@ async function open(o: { archive?: boolean; params?: Record<string, string | num
   notePlayed(FAKE_SOURCE_ID, prev, list);
   notePlayed(FAKE_SOURCE_ID, i, list);
   await h.playback.play({ ref: row.ref, row });
-  renderWith(h, <Screen nav={h.nav} params={{ idx: i, ...o.params }} />);
+  const r = renderWith(h, <Screen nav={h.nav} params={{ idx: i, ...o.params }} />);
   await flush(10);
-  return { h, s, i, row, list, prev };
+  return { h, s, i, row, list, prev, r };
 }
 
 describe('Player screen', () => {
@@ -221,6 +222,95 @@ describe('Player screen', () => {
     press('Escape');
     expect(h.playback.callsOf('stop')).toHaveLength(0);
     expect(h.playback.callsOf('layout').pop()!.args[0]).toBe('preview');
+  });
+});
+
+describe('Player: a channel pick whose row is still read', () => {
+  /** Opens Player and its channel list; `choose(k)` picks the k-th option on screen, whose row waits for the test. */
+  async function pick(o: Parameters<typeof open>[0] = {}) {
+    const x = await open(o);
+    const real = x.h.data.row.bind(x.h.data);
+    const rows: { i: number; open(): void }[] = [];
+    x.h.data.row = (source, kind, i) => new Promise<RowView>((resolve) => { rows.push({ i, open: () => resolve(real(source, kind, i)) }); });
+    press('ArrowLeft');
+    await flush(10);
+    const choose = async (k: number): Promise<{ i: number; open(): void }> => {
+      const n = rows.length;
+      fireEvent.click(x.r.container.querySelectorAll('[data-testid^="player-opt-"]')[k]!);
+      await flush(0);
+      expect(rows.length).toBe(n + 1);
+      return rows[n]!;
+    };
+    return { ...x, choose };
+  }
+  const full = makeError('NETWORK_RATE_LIMITED', { params: { reason: 'account-full', active: 1, max: 1 } });
+  const closeOverlay = async () => { press('Escape'); await flush(10); };
+  const fail = async (h: Harness) => {
+    (h.playback as unknown as { retry(): Promise<void> }).retry = async () => undefined;
+    await act(async () => { h.playback.setState({ status: 'error', error: full }); });
+  };
+
+  it.each<[string, (x: Awaited<ReturnType<typeof pick>>) => Promise<void> | void]>([
+    ['Stop', () => press('MediaStop')],
+    ['the on-screen Back', () => { fireEvent.click(screen.getByTestId('player-back')); }],
+    ['Back', async () => { await closeOverlay(); press('Escape'); }],
+    ['CH+ in the channel list', () => press('PageUp')],
+    ['CH- in the channel list', () => press('PageDown')],
+    ['CH+', async () => { await closeOverlay(); press('PageUp'); }],
+    ['Down', async () => { await closeOverlay(); press('ArrowDown'); }],
+    ['OK = Retry', async ({ h }) => { await closeOverlay(); await fail(h); press('Enter'); }],
+    ['the Retry button', async ({ h }) => { await fail(h); fireEvent.click(screen.getByTestId('player-retry')); }],
+    ['Play anyway', async ({ h }) => {
+      await fail(h);
+      fireEvent.click(screen.getByTestId('player-play-anyway'));
+      await flush(10);
+      fireEvent.click(screen.getByTestId('player-play-anyway-confirm'));
+    }],
+    ['leaving the screen', ({ r }) => { r.unmount(); }],
+  ])('%s cancels it', async (_n, act2) => {
+    const x = await pick();
+    const row = await x.choose(0);
+    const recent = useLiveSession.getState().recent;
+    await act2(x);
+    await flush(10);
+    row.open();
+    await flush(50);
+    expect(x.h.playback.callsOf('play')).toHaveLength(1);  // only the one that opened Player
+    expect(useLiveSession.getState().recent).toEqual(recent);
+  });
+
+  it('Watch from start cancels it', async () => {
+    const x = await pick({ archive: true });
+    expect(x.h.data.hasEpg(x.i)).toBe(true);
+    const row = await x.choose(0);
+    await closeOverlay();
+    press('F1');
+    await flush(10);
+    row.open();
+    await flush(50);
+    const plays = x.h.playback.callsOf('play').map((c) => c.args[0]);
+    expect(plays).toHaveLength(2);
+    expect(plays[1]!.catchup).toBeDefined();
+  });
+
+  it.each([['in order', [0, 1]], ['the newest first', [1, 0]]])('two picks, rows answering %s: only the newest plays', async (_n, order) => {
+    const x = await pick();
+    const rows = [await x.choose(0), await x.choose(1)];
+    for (const k of order as number[]) { rows[k]!.open(); await flush(10); }
+    expect(x.h.playback.callsOf('play').map((c) => c.args[0].ref.rid).slice(1)).toEqual([1000 + rows[1]!.i]);
+    expect(useLiveSession.getState().recent[0]).toBe(rows[1]!.i);
+  });
+
+  it('Back to the preview pane cancels it and keeps the stream', async () => {
+    const x = await pick({ params: { preview: 1 } });
+    const row = await x.choose(0);
+    fireEvent.click(screen.getByTestId('player-back'));
+    x.r.unmount();
+    row.open();
+    await flush(50);
+    expect(x.h.playback.callsOf('play')).toHaveLength(1);
+    expect(x.h.playback.callsOf('stop')).toHaveLength(0);
+    expect(x.h.playback.callsOf('layout').pop()!.args[0]).toBe('preview');
   });
 });
 
