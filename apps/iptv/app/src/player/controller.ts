@@ -269,6 +269,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   let hidden = false;
   let hiddenResume: PlayArg | undefined;
   let layoutRect: Rect | undefined;
+  /** The layout hide replaced with 'hidden': show restores it unless a screen chose one meanwhile. */
   let hiddenLayout: PlaybackState['layout'] | undefined;
   let verdictsRev = 0;
   let warming: Promise<void> | undefined;
@@ -690,7 +691,6 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   function resumeOnShow(req: PlayArg): void {
     const { force: _force, ...base } = req;
     hiddenResume = base;
-    hiddenLayout = undefined;
   }
 
   async function run(req: PlayArg, reuse?: Session): Promise<void> {
@@ -743,7 +743,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     releaseLease();
     deps.keepAwake.off();
     // Nothing plays any more: the layer goes back to its hidden box, so no black full-screen video stays over the screens.
-    set({ status: 'idle', error: null, waiting: undefined, currentTime: 0, layout: 'hidden' });
+    // Not with a play kept for show: hide resets the layout before the close, and a screen may have chosen one since.
+    set({ status: 'idle', error: null, waiting: undefined, currentTime: 0, ...(hiddenResume ? {} : { layout: 'hidden' as const }) });
     if (lastActivity !== false) { lastActivity = false; deps.data.setActivity({ playing: false }); }
   }
 
@@ -862,12 +863,17 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     async setHidden(h) {
       hidden = h;
       if (h) {
-        if (sess) { hiddenResume = Object.assign({}, sess.req, sess.idx !== undefined ? { idx: sess.idx } : {}); hiddenLayout = st.layout; await stopInternal(); }
+        if (sess) {
+          hiddenResume = Object.assign({}, sess.req, sess.idx !== undefined ? { idx: sess.idx } : {});
+          hiddenLayout = st.layout;
+          set({ layout: 'hidden' });
+          await stopInternal();
+        }
       } else if (hiddenResume) {
         const r = hiddenResume; hiddenResume = undefined;
         const l = hiddenLayout; hiddenLayout = undefined;
         cfgCache.clear(); // re-resolve (Stalker/tmp links need it)
-        if (l) set({ layout: l });
+        if (l && st.layout === 'hidden') set({ layout: l });
         await run(r);
       }
     },

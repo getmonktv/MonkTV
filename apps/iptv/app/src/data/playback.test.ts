@@ -1408,6 +1408,63 @@ describe('PlaybackController: connection round 4', () => {
       expect(c.state()).toMatchObject({ status: 'playing', layout: 'preview' }); // the layout saved by hide belonged to 101
     });
 
+    it('a play saved while hidden, with no layout chosen since: show restores the one saved by hide', async () => {
+      const { c, player, guard } = setup({ maxConnections: 3 });
+      await play(c, 1);
+      c.layout('full');                                 // Player, with a pick whose row is still read
+      await c.setHidden(true);
+      expect(c.state()).toMatchObject({ status: 'idle', layout: 'hidden' });
+      await c.play(req(5));
+      await c.setHidden(false);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(player.loads.map(rid)).toEqual(['101', '105']);
+      expect(guard.inUse).toBe(1);
+      expect(c.state()).toMatchObject({ status: 'playing', layout: 'full' });
+    });
+
+    it.each([
+      ['a play and', async (c: ReturnType<typeof setup>['c']) => { await c.play(req(5)); }, '105'],
+      ['', async () => undefined, '101'],
+    ])('a slow close by hide: %s a layout chosen during it stay for show', async (_n, act, shown) => {
+      const { c, player, guard } = setup({ maxConnections: 3 });
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      const stop = player.stop.bind(player);
+      player.stop = async () => { await stop(); await wait(80); };
+      void c.setHidden(true);
+      await vi.advanceTimersByTimeAsync(10);
+      await act(c);
+      c.layout('full');                                 // Player opened
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(player.open).toBe(false);
+      expect(guard.inUse).toBe(0);
+      expect(c.state()).toMatchObject({ status: 'idle', layout: 'full' });
+      void c.setHidden(false);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(player.loads.map(rid)).toEqual(['101', shown]);
+      expect(guard.inUse).toBe(1);
+      expect(c.state()).toMatchObject({ status: 'playing', layout: 'full' });
+    });
+
+    it('a stop during the slow close by hide still ends idle and hidden, and show opens nothing', async () => {
+      const { c, player, guard } = setup({ maxConnections: 3 });
+      await play(c, 1);
+      c.layout('full');
+      const stop = player.stop.bind(player);
+      player.stop = async () => { await stop(); await wait(80); };
+      void c.setHidden(true);
+      await vi.advanceTimersByTimeAsync(10);
+      c.layout('full');
+      void c.stop();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(c.state()).toMatchObject({ status: 'idle', layout: 'hidden' });
+      await c.setHidden(false);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(player.loads.map(rid)).toEqual(['101']);
+      expect(guard.inUse).toBe(0);
+      expect(c.state()).toMatchObject({ status: 'idle', layout: 'hidden' });
+    });
+
     it.each([
       ['a play saved while hidden', async (c: ReturnType<typeof setup>['c']) => { await c.setHidden(true); await c.play(req(5)); }],
       ['the stream that was playing', async (c: ReturnType<typeof setup>['c']) => { await play(c, 1); c.layout('full'); await c.setHidden(true); }],

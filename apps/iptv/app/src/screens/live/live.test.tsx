@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { createLessonStore, createMemoryKv, type PlayResolver } from '@tuo/source-core';
 import { RowFlag, type RowView } from '../../contracts';
 import { setFocus } from '../../focus';
 import { createPlaybackController, type PlayerLike } from '../../player/controller';
+import { ServicesContext } from '../../services';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
+import { Screen as PlayerScreen } from '../player/index';
 import { Screen } from './index';
 import { cellRenderProbe } from './ChannelRow';
 import { findByNumber, groupNumbers, initials, numbering } from './channels';
@@ -372,6 +374,51 @@ describe('Live: a play that is still starting', () => {
     expect(x.leases).toBe(0);
     expect(x.playback.state()).toMatchObject({ status: 'idle', layout: 'hidden' });
     expect(pushes(h)).toBe(0);
+  });
+});
+
+describe('hide and show with the real controller: Player has its picture', () => {
+  it('a channel pick whose row arrives while the app is hidden', async () => {
+    const h = harness();
+    const x = realPlayback(h, { active: 0, max: 5 });
+    const row = await h.data.row(FAKE_SOURCE_ID, 'live', 4);
+    const r = renderWith(h, <PlayerScreen nav={h.nav} params={{ idx: 4 }} />);
+    await act(async () => { await x.playback.play({ ref: row.ref, row }); });
+    await flush(15_000);
+    useLiveSession.setState({ source: FAKE_SOURCE_ID, list: [2, 4] });
+    press('ArrowLeft');
+    await flush(10);
+    const rows = holdRows(h);
+    fireEvent.click(r.container.querySelector('[data-testid^="player-opt-"]')!);
+    await act(async () => { void x.playback.setHidden(true); await vi.advanceTimersByTimeAsync(1_000); });
+    expect(rows.map((y) => y.i)).toEqual([2]);
+    rows[0]!.open();
+    await flush(10);
+    await act(async () => { void x.playback.setHidden(false); await vi.advanceTimersByTimeAsync(5_000); });
+    expect(x.loads).toEqual([1004, 1002]);
+    expect(x.leases).toBe(1);
+    expect(x.playback.state()).toMatchObject({ status: 'playing', layout: 'full' });
+  });
+
+  it.each([0, 80])('an OK in Live that opens Player while hidden, during the account check (close of %d ms)', async (stopMs) => {
+    const h = harness();
+    const g = gate();
+    const x = realPlayback(h, { active: 0, max: 5, hold: g.wait, stopMs });
+    h.nav = { ...h.nav, push: (screen, params) => {
+      if (screen === 'player') r.rerender(<ServicesContext.Provider value={h.services}><PlayerScreen nav={h.nav} {...(params ? { params } : {})} /></ServicesContext.Provider>);
+    } };
+    const { r } = await mount(h);
+    await ok(3);
+    await flush(10);
+    expect(x.asks).toBe(1);
+    await act(async () => { void x.playback.setHidden(true); await vi.advanceTimersByTimeAsync(1_000); });
+    g.open();
+    expect(screen.getByTestId('screen-player')).toBeTruthy();
+    expect(x.loads).toEqual([]);
+    await act(async () => { void x.playback.setHidden(false); await vi.advanceTimersByTimeAsync(5_000); });
+    expect(x.loads).toEqual([1003]);
+    expect(x.leases).toBe(1);
+    expect(x.playback.state()).toMatchObject({ status: 'playing', layout: 'full' });
   });
 });
 
