@@ -47,7 +47,7 @@ export function clockSkewMs(serverEpochSec: number, nowMs: number): number {
   return serverEpochSec * 1000 - nowMs;
 }
 
-const pad = (n: number, w = 2): string => { let s = String(n); while (s.length < w) s = `0${s}`; return s; };
+const pad = (n: number, w = 2): string => String(n).padStart(w, '0');
 
 /** Xtream timeshift start: 'YYYY-MM-DD:HH-MM'. */
 export function formatTimeshiftStart(p: LocalParts): string {

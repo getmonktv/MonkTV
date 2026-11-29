@@ -4,8 +4,7 @@
 // shared. Failures are non-fatal: `[]` / `{}` marked with failedResult so nothing caches them.
 import { createPriorityDispatcher, failedResult, parseMetaId, pickMatch, scoreMatch } from '@tuo/meta-core';
 import type {
-  ImageRef, MetaContext, MetaEpisode, MetaField, MetaId, MetaMatch, MetaProvider, MetaProviderDescriptor, MetaProviderEntry, MetaQuery,
-  MetaRecord, PriorityDispatcher,
+  ImageRef, MetaContext, MetaEpisode, MetaField, MetaId, MetaMatch, MetaProvider, MetaQuery, MetaRecord, PriorityDispatcher,
 } from '@tuo/meta-core';
 
 export const CINEMETA_BASE_URL = 'https://v3-cinemeta.strem.io';
@@ -29,7 +28,6 @@ export interface CinemetaMeta { id?: string; imdb_id?: string; type?: string; na
   videos?: CinemetaVideo[] }
 
 type Kind = 'movie' | 'series';
-type Got<T> = { ok: true; json: T } | { ok: false };
 const PROVIDES: readonly MetaField[] = ['title', 'plot', 'cast', 'images', 'logo', 'ratings.imdb', 'trailer', 'episodes', 'genres'];
 const IMDB_RE = /^tt\d+$/;
 
@@ -90,34 +88,35 @@ export function createCinemeta(o: CinemetaOptions = {}): MetaProvider {
   const now = o.now || (() => Date.now());
   const cap = o.cacheEntries || 128;
   const cache = new Map<string, { exp: number; json: unknown }>();
-  const inflight = new Map<string, Promise<Got<unknown>>>();
+  const inflight = new Map<string, Promise<unknown>>();
   const kinds = new Map<string, Kind>();
 
-  function get<T>(ctx: MetaContext, path: string): Promise<Got<T>> {
+  /** The JSON answer, or undefined on any failure. */
+  function get<T>(ctx: MetaContext, path: string): Promise<T | undefined> {
     const url = `${(o.baseUrl || ctx.baseUrl || CINEMETA_BASE_URL).replace(/\/+$/, '')}/${path}`;
     const c = cache.get(url);
     if (c) {
-      if (c.exp > now()) { cache.delete(url); cache.set(url, c); return Promise.resolve({ ok: true, json: c.json as T }); }
+      if (c.exp > now()) { cache.delete(url); cache.set(url, c); return Promise.resolve(c.json as T); }
       cache.delete(url);
     }
     const pending = inflight.get(url);
-    if (pending) return pending as Promise<Got<T>>;
+    if (pending) return pending as Promise<T | undefined>;
     const lane = ctx.priority || 'immediate';
     const p = dispatcher.run(lane, () => ctx.http.for(url).get(url, {
       as: 'json', lane: lane === 'background' ? 'background' : 'foreground', signal: ctx.signal, timeoutMs: o.timeoutMs || 15_000, maxBytes: 4 * 1024 * 1024,
-    }), { signal: ctx.signal }).then((res): Got<unknown> => {
-      if (res.status < 200 || res.status >= 300 || !res.json || typeof res.json !== 'object') return { ok: false };
+    }), { signal: ctx.signal }).then((res) => {
+      if (res.status < 200 || res.status >= 300 || !res.json || typeof res.json !== 'object') return undefined;
       const age = maxAgeMs(res.headers('cache-control'));
       if (age > 0) {
         if (cache.size >= cap) { const first = cache.keys().next(); if (!first.done) cache.delete(first.value); }
         cache.set(url, { exp: now() + age, json: res.json });
       }
-      return { ok: true, json: res.json };
-    }, (): Got<unknown> => ({ ok: false }));
+      return res.json;
+    }, () => undefined);
     inflight.set(url, p);
     const clear = (): void => { inflight.delete(url); };
     p.then(clear, clear);
-    return p as Promise<Got<T>>;
+    return p as Promise<T | undefined>;
   }
 
   function note(imdb: string, kind: Kind): void {
@@ -132,9 +131,9 @@ export function createCinemeta(o: CinemetaOptions = {}): MetaProvider {
     if (q.ids.imdb && IMDB_RE.test(q.ids.imdb)) { note(q.ids.imdb, kind); return [{ id: `imdb:${q.ids.imdb}`, score: 100, via: 'provider-id' }]; }
     if (!q.title.title) return [];
     const r = await get<{ metas?: CinemetaMeta[] }>(ctx, `catalog/${kind}/top/search=${encodeURIComponent(q.title.title)}.json`);
-    if (!r.ok) return failedResult([]);
+    if (!r) return failedResult([]);
     const cands: MetaMatch[] = [];
-    for (const m of r.json.metas || []) {
+    for (const m of r.metas || []) {
       const imdb = m.imdb_id || m.id;
       if (!imdb || !IMDB_RE.test(imdb) || !m.name) continue;
       const y = yearOf(m.releaseInfo || m.year);
@@ -148,8 +147,8 @@ export function createCinemeta(o: CinemetaOptions = {}): MetaProvider {
     if (q.ids.tmdb) {
       // The provider gave a TMDB id: the top candidate counts only when its moviedb_id agrees.
       const meta = await get<{ meta?: CinemetaMeta }>(ctx, metaPath(kind, topImdb));
-      if (!meta.ok) return failedResult([]);
-      const mid = meta.json.meta ? Number(meta.json.meta.moviedb_id) : NaN;
+      if (!meta) return failedResult([]);
+      const mid = meta.meta ? Number(meta.meta.moviedb_id) : NaN;
       return mid === q.ids.tmdb ? [{ id: top.id, score: Math.max(top.score, 100), via: 'external-id' }] : [];
     }
     // Accepted on title + year: fetch the top candidate's meta now, so the detail fetch that follows hits the cache.
@@ -164,8 +163,8 @@ export function createCinemeta(o: CinemetaOptions = {}): MetaProvider {
     const tries: Kind[] = hint ? [hint] : ['movie', 'series'];
     for (const kind of tries) {
       const r = await get<{ meta?: CinemetaMeta | null }>(ctx, metaPath(kind, pid.imdb));
-      if (!r.ok) return failedResult({});
-      const m = r.json.meta;
+      if (!r) return failedResult({});
+      const m = r.meta;
       if (m && m.name) return mapMeta(m, pid.imdb);
     }
     return {};

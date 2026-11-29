@@ -3,8 +3,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock } from '../../../tests/iptv-mock/server.mjs';
 import { cleanTitle, isFailedResult, linkMeta, MATCH_NEGATIVE_TTL_MS, MATCH_TTL_MS } from '@tuo/meta-core';
 import type { MatchCacheLike, MetaMatch, MetaQuery } from '@tuo/meta-core';
+import type { HttpResult, HttpRouter } from '@tuo/source-core';
 import { createTmdb, languageChain, TMDB_ATTRIBUTION, tmdbEntry } from '../src/index';
-import { metaCtx, recordingRouter } from './helpers';
+import { metaCtx, recordingRouter } from '../../meta-core/test/helpers';
 
 const KEY = 'tmdb-test-key';
 let m: any;
@@ -103,6 +104,50 @@ describe('createTmdb lookup', () => {
     expect(isFailedResult(r2)).toBe(true);
     const none = createTmdb();
     expect(isFailedResult(await none.lookup(q('Film (2001)'), metaCtx(recordingRouter().http, base)))).toBe(true);
+  });
+});
+
+describe('createTmdb failures against a scripted router', () => {
+  const answer = (json: unknown, status = 200): HttpResult => ({ status, finalUrl: '', redirected: false, headers: () => null, json });
+  /** Answers each request in turn (an Error rejects) and records the URLs. */
+  function scripted(...answers: (HttpResult | Error)[]): { http: HttpRouter; urls: URL[] } {
+    const urls: URL[] = [];
+    const get = async (url: string): Promise<HttpResult> => {
+      urls.push(new URL(url));
+      const a = answers[urls.length - 1];
+      if (!a || a instanceof Error) throw a || new Error('unexpected request');
+      return a;
+    };
+    return { http: { for: () => ({ get }) }, urls };
+  }
+  const failures: [string, HttpResult | Error][] = [
+    ['HTTP 500', answer({ results: [] }, 500)], ['a null answer', answer(null)], ['a text answer', answer('html')], ['a network error', new Error('network')],
+  ];
+  it.each(failures)('a failed search with a year makes one request, not two: %s', async (_n, failure) => {
+    const { http, urls } = scripted(failure, answer({ results: [] }));
+    const r = await createTmdb({ apiKey: KEY }).lookup(q('Film (2001)'), metaCtx(http, base));
+    expect([r, isFailedResult(r), urls.map((u) => u.searchParams.get('year'))]).toEqual([[], true, ['2001']]);
+  });
+  it.each(failures)('a failed retry, /find, detail or language request: %s', async (_n, failure) => {
+    const retry = scripted(answer({ results: [] }), failure);
+    const r = await createTmdb({ apiKey: KEY }).lookup(q('Film (2001)'), metaCtx(retry.http, base));
+    expect([r, isFailedResult(r), retry.urls.length]).toEqual([[], true, 2]);
+    const find = scripted(failure, failure);
+    const f = await createTmdb({ apiKey: KEY }).lookup(q('Film (2001)', { imdb: 'tt1' }), metaCtx(find.http, base));
+    const i = await createTmdb({ apiKey: KEY }).fetch('imdb:tt1', [], metaCtx(find.http, base));
+    expect([f, isFailedResult(f), i, isFailedResult(i), find.urls.length]).toEqual([[], true, {}, true, 2]);
+    // A failed fallback language keeps the first answer and asks no further language.
+    const lang = scripted(answer({ id: 5, title: 'T' }), failure, answer({ overview: 'EN' }));
+    const rec = await createTmdb({ apiKey: KEY }).fetch('tmdb:movie:5', ['plot'], metaCtx(lang.http, base));
+    expect([rec, isFailedResult(rec), lang.urls.length]).toEqual([{ id: 'tmdb:movie:5', tmdb: 5, title: 'T', lang: 'it' }, false, 2]);
+  });
+  it('a first search without a results list is retried; an empty answer is no failure', async () => {
+    const { http, urls } = scripted(answer({}), answer({}));
+    const r = await createTmdb({ apiKey: KEY }).lookup(q('Film (2001)'), metaCtx(http, base));
+    expect([r, isFailedResult(r), urls.map((u) => u.searchParams.get('year'))]).toEqual([[], false, ['2001', null]]);
+    const noKey = scripted();
+    const n = await createTmdb().lookup(q('Film (2001)'), metaCtx(noKey.http, base));
+    expect([n, isFailedResult(n), noKey.urls.length]).toEqual([[], true, 0]);
   });
 });
 

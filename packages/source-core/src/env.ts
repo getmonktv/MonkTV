@@ -5,8 +5,8 @@ import type { AbortSignalLike } from './types';
 export interface AbortControllerLike { readonly signal: AbortSignalLike; abort(reason?: unknown): void }
 interface TextDecoderLike { decode(input?: Uint8Array, o?: { stream?: boolean }): string }
 
-declare const AbortController: (new () => AbortControllerLike) | undefined;
-declare const TextDecoder: (new (label?: string) => TextDecoderLike) | undefined;
+declare const AbortController: new () => AbortControllerLike;
+declare const TextDecoder: new (label?: string) => TextDecoderLike;
 declare const setTimeout: (fn: () => void, ms: number) => unknown;
 declare const clearTimeout: (h: unknown) => void;
 
@@ -16,12 +16,8 @@ export type ClearTimeoutLike = (h: unknown) => void;
 export const hostSetTimeout: SetTimeoutLike = (fn, ms) => setTimeout(fn, ms);
 export const hostClearTimeout: ClearTimeoutLike = (h) => clearTimeout(h);
 
-export function newAbortController(): AbortControllerLike | undefined {
-  return typeof AbortController === 'function' ? new AbortController() : undefined;
-}
-
-export function newTextDecoder(): TextDecoderLike | undefined {
-  return typeof TextDecoder === 'function' ? new TextDecoder('utf-8') : undefined;
+export function newAbortController(): AbortControllerLike {
+  return new AbortController();
 }
 
 /** Concatenates byte chunks into one buffer. */
@@ -37,7 +33,5 @@ export function concatBytes(chunks: readonly Uint8Array[], total?: number): Uint
 
 /** UTF-8 decode (BOM stripped by TextDecoder). */
 export function decodeUtf8(u8: Uint8Array): string {
-  const d = newTextDecoder();
-  if (!d) throw new Error('TextDecoder is not available in this runtime');
-  return d.decode(u8);
+  return new TextDecoder('utf-8').decode(u8);
 }

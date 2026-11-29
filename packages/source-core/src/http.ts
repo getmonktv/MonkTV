@@ -3,7 +3,7 @@
 // optional per-account AccountMeter for the combined streams + API ceiling. Simple GETs only: no Content-Type and,
 // where CORS applies, no headers at all, so no preflight. Timeouts use AbortController + setTimeout.
 import { concatBytes, decodeUtf8, hostClearTimeout, hostSetTimeout, newAbortController } from './env';
-import type { ClearTimeoutLike, SetTimeoutLike } from './env';
+import type { AbortControllerLike, ClearTimeoutLike, SetTimeoutLike } from './env';
 import type { AccountMeter, ApiLane } from './guard';
 import { parseUrl } from './input';
 import type { AbortSignalLike, ByteChunk, ByteReaderLike, HttpClient, HttpResult, HttpRouter, ResponseLike, Transport } from './types';
@@ -63,7 +63,8 @@ export function hostKeyOf(url: string): string {
 
 type GetOptions = NonNullable<Parameters<HttpClient['get']>[1]>;
 interface Task { url: string; o: GetOptions; resolve(r: HttpResult): void; reject(e: unknown): void; done: boolean; detach?: () => void }
-interface Lane { busy: boolean; queue: Task[]; nextStart: number; timer: unknown; pausePoll: boolean; inFlight: number }
+type Client = HttpClient & { pump(l: ApiLane, wake?: boolean): void };
+interface Lane { busy: boolean; queue: Task[]; nextStart: number; timer: unknown; pausePoll: boolean }
 
 export interface HttpRouterExt extends HttpRouter {
   /** Wakes a paused background lane immediately (call when `paused()` turns false). */
@@ -79,12 +80,12 @@ export function createHttpRouter(transport: Transport, opts: HttpRouterOptions =
   const clearT = opts.clearTimeout ?? hostClearTimeout;
   const paused = opts.paused ?? (() => false);
   const pollMs = opts.pausePollMs ?? 500;
-  const clients = new Map<string, HttpClient & { pump(l: ApiLane, wake?: boolean): void }>();
+  const clients = new Map<string, Client>();
 
-  function createClient(hostKey: string): HttpClient & { pump(l: ApiLane, wake?: boolean): void } {
+  function createClient(hostKey: string): Client {
     const lanes: Record<ApiLane, Lane> = {
-      foreground: { busy: false, queue: [], nextStart: 0, timer: undefined, pausePoll: false, inFlight: 0 },
-      background: { busy: false, queue: [], nextStart: 0, timer: undefined, pausePoll: false, inFlight: 0 },
+      foreground: { busy: false, queue: [], nextStart: 0, timer: undefined, pausePoll: false },
+      background: { busy: false, queue: [], nextStart: 0, timer: undefined, pausePoll: false },
     };
     let blockedUntil = 0;
 
@@ -120,12 +121,10 @@ export function createHttpRouter(transport: Transport, opts: HttpRouterOptions =
       const start = (releaseSlot: () => void): void => {
         if (task.done) { releaseSlot(); L.busy = false; pump(name); return; }
         L.nextStart = now() + policy.minSpacingMs;
-        L.inFlight++;
         let released = false;
         const release = (): void => {
           if (released) return;
           released = true;
-          L.inFlight--;
           releaseSlot();
           L.busy = false;
           pump(name);
@@ -155,18 +154,17 @@ export function createHttpRouter(transport: Transport, opts: HttpRouterOptions =
       const { url, o } = task;
       const ac = newAbortController();
       let timedOut = false, callerAborted = false;
-      const onAbort = (): void => { callerAborted = true; if (ac) ac.abort(); };
+      const onAbort = (): void => { callerAborted = true; ac.abort(); };
       if (o.signal) o.signal.addEventListener('abort', onAbort, { once: true });
       const detachSignal = (): void => { if (o.signal) o.signal.removeEventListener('abort', onAbort); };
       const timeoutMs = o.timeoutMs ?? opts.timeoutMs ?? 30_000;
-      let timer: unknown = setT(() => { timedOut = true; if (ac) ac.abort(); }, timeoutMs);
+      let timer: unknown = setT(() => { timedOut = true; ac.abort(); }, timeoutMs);
       const clearTimer = (): void => { if (timer !== undefined) { clearT(timer); timer = undefined; } };
       const fail = (kind: HttpErrorKind, msg: string, extra?: { status?: number }): HttpError => new HttpError(kind, msg, extra);
       const abortKind = (): HttpError | undefined =>
         callerAborted ? fail('aborted', 'request aborted') : timedOut ? fail('timeout', `request timed out after ${timeoutMs} ms`) : undefined;
 
-      const init: Parameters<Transport['fetch']>[1] = { method: 'GET', credentials: 'omit' };
-      if (ac) init.signal = ac.signal;
+      const init: Parameters<Transport['fetch']>[1] = { method: 'GET', credentials: 'omit', signal: ac.signal };
       if (o.headers && !transport.corsApplies) {
         const h: Record<string, string> = {};
         for (const k of Object.keys(o.headers)) if (k.toLowerCase() !== 'content-type') h[k] = o.headers[k] as string;
@@ -176,7 +174,7 @@ export function createHttpRouter(transport: Transport, opts: HttpRouterOptions =
       try {
         if (o.signal && o.signal.aborted) throw fail('aborted', 'request aborted');
         // A transport that ignores the signal must still lose the race against abort/timeout.
-        res = await raceAbort(transport.fetch(url, init), () => abortKind(), ac ? ac.signal : undefined);
+        res = await raceAbort(transport.fetch(url, init), () => abortKind(), ac.signal);
       } catch (e) {
         clearTimer(); detachSignal();
         const ak = abortKind();
@@ -204,7 +202,7 @@ export function createHttpRouter(transport: Transport, opts: HttpRouterOptions =
       if (status < 200 || status >= 300) { clearTimer(); detachSignal(); cancelBody(res); return result; }
       const maxBytes = o.maxBytes ?? Infinity;
       if (contentLength !== undefined && contentLength > maxBytes) {
-        clearTimer(); detachSignal(); cancelBody(res); if (ac) ac.abort();
+        clearTimer(); detachSignal(); cancelBody(res); ac.abort();
         throw fail('too-large', `content-length ${contentLength} exceeds maxBytes ${maxBytes}`);
       }
       const as = o.as ?? 'json';
@@ -225,7 +223,7 @@ export function createHttpRouter(transport: Transport, opts: HttpRouterOptions =
       } finally { clearTimer(); detachSignal(); }
     }
 
-    const client: HttpClient & { pump(l: ApiLane, wake?: boolean): void } = {
+    const client: Client = {
       pump,
       get(url, o = {}) {
         return new Promise<HttpResult>((resolve, reject) => {
@@ -253,7 +251,7 @@ export function createHttpRouter(transport: Transport, opts: HttpRouterOptions =
     return client;
   }
 
-  function clientFor(url: string): HttpClient & { pump(l: ApiLane, wake?: boolean): void } {
+  function clientFor(url: string): Client {
     const key = hostKeyOf(url);
     let c = clients.get(key);
     if (!c) { c = createClient(key); clients.set(key, c); }
@@ -285,8 +283,7 @@ function cancelBody(res: ResponseLike): void {
   } catch (_e) { /* already consumed or locked */ }
 }
 
-function raceAbort<T>(p: Promise<T>, why: () => HttpError | undefined, signal: AbortSignalLike | undefined): Promise<T> {
-  if (!signal) return p;
+function raceAbort<T>(p: Promise<T>, why: () => HttpError | undefined, signal: AbortSignalLike): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const onAbort = (): void => reject(why() ?? new HttpError('aborted', 'request aborted'));
     if (signal.aborted) { onAbort(); return; }
@@ -295,7 +292,7 @@ function raceAbort<T>(p: Promise<T>, why: () => HttpError | undefined, signal: A
   });
 }
 
-async function readAll(res: ResponseLike, maxBytes: number, why: () => HttpError | undefined, ac: { signal: AbortSignalLike; abort(): void } | undefined): Promise<Uint8Array> {
+async function readAll(res: ResponseLike, maxBytes: number, why: () => HttpError | undefined, ac: AbortControllerLike): Promise<Uint8Array> {
   if (!res.body) {
     const buf = new Uint8Array(await res.arrayBuffer());
     if (buf.length > maxBytes) throw new HttpError('too-large', `body exceeds maxBytes ${maxBytes}`);
@@ -314,13 +311,13 @@ async function readAll(res: ResponseLike, maxBytes: number, why: () => HttpError
 
 /** A reader that counts bytes, enforces maxBytes, honours abort, and calls `onEnd` once (done, error or cancel). */
 function countedReader(res: ResponseLike, maxBytes: number, onEnd: () => void, why: () => HttpError | undefined,
-  ac: { signal: AbortSignalLike; abort(): void } | undefined): ByteReaderLike {
+  ac: AbortControllerLike): ByteReaderLike {
   let inner: ByteReaderLike | undefined;
   let fallback: Uint8Array | undefined;
   let bytesRead = 0, ended = false;
   const end = (): void => { if (!ended) { ended = true; onEnd(); } };
   // An abort while nobody reads still frees the lane.
-  if (ac) ac.signal.addEventListener('abort', () => { if (!ended) { end(); if (inner) inner.cancel().then(undefined, () => undefined); } }, { once: true });
+  ac.signal.addEventListener('abort', () => { if (!ended) { end(); if (inner) inner.cancel().then(undefined, () => undefined); } }, { once: true });
   const getInner = async (): Promise<ByteReaderLike | undefined> => {
     if (inner || fallback) return inner;
     if (res.body) inner = res.body.getReader();
@@ -336,7 +333,7 @@ function countedReader(res: ResponseLike, maxBytes: number, onEnd: () => void, w
       let r: ByteChunk;
       try {
         const rd = await getInner();
-        if (rd) r = await raceAbort(rd.read(), why, ac ? ac.signal : undefined);
+        if (rd) r = await raceAbort(rd.read(), why, ac.signal);
         else { const v = fallback as Uint8Array; fallback = new Uint8Array(0); r = v.length ? { done: false, value: v } : { done: true, value: undefined }; }
       } catch (e) {
         end();
@@ -348,7 +345,7 @@ function countedReader(res: ResponseLike, maxBytes: number, onEnd: () => void, w
       if (bytesRead > maxBytes) {
         end();
         if (inner) inner.cancel().then(undefined, () => undefined);
-        if (ac) ac.abort();
+        ac.abort();
         throw new HttpError('too-large', `body exceeds maxBytes ${maxBytes}`);
       }
       return r;
@@ -356,7 +353,7 @@ function countedReader(res: ResponseLike, maxBytes: number, onEnd: () => void, w
     async cancel(reason?: unknown): Promise<void> {
       end();
       if (inner) { try { await inner.cancel(reason); } catch (_e) { /* ignore */ } }
-      if (ac) ac.abort();
+      ac.abort();
     },
   };
 }

@@ -57,6 +57,10 @@ describe('xtream resolver', () => {
     ['empty outputs = all', { outputs: [] }, ANDROID, 'ts'],
     ['outputs break the tie when the target states no order', { outputs: ['ts'] }, { ...WEB, liveFormats: [] }, 'ts'],
     ['a format the target cannot play is skipped', { formatPreference: 'ts' }, IOS, 'm3u8'],
+    ['a target without formats: the first playable output', { outputs: ['rtmp', 'ts', 'm3u8'] }, { ...WEB, liveFormats: [] }, 'ts'],
+    ['a target without formats and no playable output', { outputs: ['rtmp'] }, { ...WEB, liveFormats: [] }, 'm3u8'],
+    ['a target without formats and no outputs', {}, { ...WEB, liveFormats: [] }, 'm3u8'],
+    ['a target without formats: the hint beats the outputs', { formatHint: 'ts', outputs: ['m3u8'] }, { ...WEB, liveFormats: [] }, 'ts'],
   ] as const)('format precedence: %s', (_n, cfg, target, want) => {
     expect(liveFormat(req('live', 1), ctxOf(cfg as Partial<XtreamCfg>, target as BuildTarget))).toBe(want);
   });
@@ -80,6 +84,14 @@ describe('xtream resolver', () => {
     const ctx = { ...ctxOf({}, WEB, lessons), connectionLimit: 1 };
     expect(liveFormat(req('live', 4), ctx)).toBe('m3u8');
     expect(liveFormat(req('live', 5, { catchup: { start: 1, durationSec: 60 } }), ctx)).toBe('m3u8');
+  });
+
+  it('a play that cannot be built rejects, it never throws synchronously', async () => {
+    const ctx = ctxOf();
+    const future = { start: Math.ceil(Date.now() / 1000) + 3600, durationSec: 60 };
+    const plays = [req('series', 3), req('live', 4, { catchup: future })].map((r) => xtreamResolver.resolve(r, ctx));
+    await expect(plays[0]).rejects.toThrow('xtream: a series play request needs an episode');
+    await expect(plays[1]).rejects.toThrow('xtream: catch-up start is in the future');
   });
 
   it('lesson flow: alternate swaps once; the 7-day nohls/nots lesson is stored only when the swap played (§2.6)', async () => {

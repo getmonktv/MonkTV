@@ -29,10 +29,8 @@ export interface ImageSizeHints {
 export function imageWidth(slot: ImageSlot, deviceClass: DeviceClass, hints?: ImageSizeHints): number {
   const col = deviceClass in COL ? COL[deviceClass] : 3;
   if (slot === 'poster' && col === 2 && hints && hints.slotWidth) {
-    const need = hints.slotWidth * (hints.pixelRatio || 1);
-    let w = 342;
-    for (const x of TMDB_POSTER_WIDTHS) if (x >= need) { w = x; break; }
-    return Math.min(342, Math.max(185, w));
+    // The next TMDB width after 185 is 342.
+    return hints.slotWidth * (hints.pixelRatio || 1) <= 185 ? 185 : 342;
   }
   return (TABLE[slot] || TABLE.poster)[col];
 }

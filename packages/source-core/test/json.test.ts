@@ -60,6 +60,51 @@ describe('readJsonBounded', () => {
     expect((await run(enc(''), {})).res.truncated).toBe(true);
   });
 
+  it('a truncated body of several pieces under the parse cap: its items, bytes and truncated flag', async () => {
+    const full = JSON.stringify([{ n: 'àè' }, { n: 'é€' }, { n: 'c' }]);
+    const cut = enc(full.slice(0, full.length - 3));
+    for (const size of [1, 5, 1000]) {
+      const { res, items } = await run(cut, {}, size);
+      expect(res).toEqual({ mode: 'stream', items: 2, bytes: cut.length, truncated: true });
+      expect(items).toEqual([{ n: 'àè' }, { n: 'é€' }]);
+    }
+  });
+
+  it('object values keep the order of Object.keys in parse mode; null and scalars have no items', async () => {
+    const { res, items } = await run(enc('{"b":1,"10":2,"a":[3],"2":null,"b":4}'), {}, 6);
+    expect(res).toEqual({ mode: 'parse', items: 4, bytes: 37, truncated: false });
+    expect(items).toEqual([null, 2, 4, [3]]);
+    for (const text of ['null', '7', '"text"']) expect((await run(enc(text), {})).res).toMatchObject({ mode: 'parse', items: 0 });
+  });
+
+  it('streaming: an onItem abort still delivers the rest of its batch; only the check before the next read rejects', async () => {
+    const abortAt4 = async (chunks: Uint8Array[], maxParseBytes: number) => {
+      const ac = new AbortController();
+      const seen: unknown[] = [];
+      const res = await readJsonBounded(readerOf(chunks), { maxParseBytes, hardMaxBytes: 1e6, loadStream, signal: ac.signal,
+        onItem: (v) => { seen.push(v); if (v === 4) ac.abort(); } }).catch((e: unknown) => e);
+      return { res, seen };
+    };
+    const open = await abortAt4([enc('[1,2,'), enc('3,4,5]')], 0);
+    expect(open.seen).toEqual([1, 2, 3, 4, 5]);
+    expect(open.res).toMatchObject({ kind: 'aborted' });
+    // A truncated body under the parse cap has already ended: there is no next read.
+    const ended = await abortAt4([enc('[1,2,3,4,5,')], 1e6);
+    expect(ended.seen).toEqual([1, 2, 3, 4, 5]);
+    expect(ended.res).toEqual({ mode: 'stream', items: 5, bytes: 11, truncated: true });
+  });
+
+  it('a body that fails JSON.parse is streamed in the pieces it arrived in: same abort checks, same error messages', async () => {
+    const ac = new AbortController();
+    const reader = readerOf([enc('[1,'), enc('2,'), enc('{"a":')]);
+    const seen: unknown[] = [];
+    await expect(readJsonBounded(reader, { maxParseBytes: 1e6, hardMaxBytes: 1e6, loadStream, signal: ac.signal,
+      onItem: (v) => { seen.push(v); ac.abort(); } })).rejects.toMatchObject({ kind: 'aborted' });
+    expect(seen).toEqual([1]);
+    expect(reader.cancelled).toBe(true);
+    await expect(run(enc('[1,2]x'), {}, 5)).rejects.toMatchObject({ kind: 'invalid', message: 'data after the end of the JSON value' });
+  });
+
   it('invalid JSON rejects with kind invalid; without loadStream the stream path rejects', async () => {
     await expect(run(enc('<html>error</html>'), {})).rejects.toMatchObject({ kind: 'invalid' });
     await expect(run(enc('[1,2]x'), {})).rejects.toBeInstanceOf(JsonBoundedError);
@@ -78,6 +123,22 @@ describe('readJsonBounded', () => {
     expect(reader.cancelled).toBe(true);
     expect(items.length).toBeGreaterThan(50);
     expect(items.length).toBeLessThan(200);
+  });
+
+  it('whitespace around the value, split across chunks: only whitespace is truncated, data after the value is invalid', async () => {
+    const stream = { maxParseBytes: 0, hardMaxBytes: 1e6, loadStream };
+    const read = async (...chunks: string[]) => {
+      const items: unknown[] = [];
+      const res = await readJsonBounded(readerOf(chunks.map(enc)), { ...stream, onItem: (v) => { items.push(v); } }).catch((e: unknown) => e);
+      return { res, items };
+    };
+    expect(await read(' \n', '\r\t', ' ')).toEqual({ res: { mode: 'stream', items: 0, bytes: 5, truncated: true }, items: [] });
+    expect(await read(' \n', '\r\t[1', ',2]', ' \t', '\r\n')).toEqual({ res: { mode: 'stream', items: 2, bytes: 13, truncated: false }, items: [1, 2] });
+    for (const tail of ['x', ' \n x', '\v', ']']) {
+      const { res, items } = await read('[1,2]', ' \r\n\t', tail);
+      expect(res).toMatchObject({ kind: 'invalid', message: 'data after the end of the JSON value' });
+      expect(items).toEqual([1, 2]);
+    }
   });
 
   it('awaits onItem (backpressure), yields every N items, honours abort', async () => {

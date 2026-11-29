@@ -182,23 +182,21 @@ export async function runSourceConformance<Cfg extends object>(o: ConformanceOpt
   // 5. Abort: the sync settles within the deadline after abort.
   {
     const ac = newAbortController();
-    if (ac) {
-      const rec = newRecorder();
-      allRecorders.push(rec);
-      let abortedAt = 0;
-      const doAbort = (): void => { if (!abortedAt) { abortedAt = nowMs(); ac.abort(); } };
-      rec.onBatch = doAbort;
-      const timer = hostSetTimeout(doAbort, 20);
-      const session = o.plugin.open(o.cfg, ctxWith(ac.signal));
-      const p = session.sync(kinds, recordingSinks(kinds, rec), { signal: ac.signal, paused: () => false, limits }).then(() => 'resolved', () => 'rejected');
-      const outcome = await withTimeout(p, syncTimeout);
-      hostClearTimeout(timer);
-      const settledAt = nowMs();
-      try { session.dispose(); } catch (_e) { /* ignore */ }
-      if (abortedAt) {
-        const waited = outcome === 'timeout' ? syncTimeout : settledAt - abortedAt;
-        if (waited > abortDeadline) fail('abort', `sync took ${waited} ms to settle after abort (max ${abortDeadline} ms)`);
-      }
+    const rec = newRecorder();
+    allRecorders.push(rec);
+    let abortedAt = 0;
+    const doAbort = (): void => { if (!abortedAt) { abortedAt = nowMs(); ac.abort(); } };
+    rec.onBatch = doAbort;
+    const timer = hostSetTimeout(doAbort, 20);
+    const session = o.plugin.open(o.cfg, ctxWith(ac.signal));
+    const p = session.sync(kinds, recordingSinks(kinds, rec), { signal: ac.signal, paused: () => false, limits }).then(() => 'resolved', () => 'rejected');
+    const outcome = await withTimeout(p, syncTimeout);
+    hostClearTimeout(timer);
+    const settledAt = nowMs();
+    try { session.dispose(); } catch (_e) { /* ignore */ }
+    if (abortedAt) {
+      const waited = outcome === 'timeout' ? syncTimeout : settledAt - abortedAt;
+      if (waited > abortDeadline) fail('abort', `sync took ${waited} ms to settle after abort (max ${abortDeadline} ms)`);
     }
   }
 

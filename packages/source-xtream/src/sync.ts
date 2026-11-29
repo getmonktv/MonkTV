@@ -5,12 +5,12 @@
 // Rows are emitted only once every request of the kind is done: a later category can still add a category to a row
 // (VOD lists carry one row per (stream, category)), and a sink packs rows when it receives them. All rows are held in
 // `rows` anyway (dedupe), bounded by the admission cap, so deferring the emit costs no extra memory.
-import { HttpError, isHttpError, readJsonBounded } from '@tuo/source-core';
+import { HttpError, readJsonBounded } from '@tuo/source-core';
 import type {
   AbortSignalLike, CatalogSink, CatalogSinks, Category, HttpResult, LiveRow, MediaKind, MovieRow, SeriesRow, SourceContext,
   SyncOptions, SyncReport,
 } from '@tuo/source-core';
-import { categoriesOf, hasCategory, inCategory, liveRow, movieRow, seriesRow } from './normalize';
+import { categoriesOf, catIdsOf, liveRow, movieRow, seriesRow } from './normalize';
 import type { CatIndex, J } from './normalize';
 
 type Row = LiveRow | MovieRow | SeriesRow;
@@ -28,8 +28,7 @@ const PAUSE_POLL_MS = 50;
 const loadStream = () => import('@tuo/source-core/json-stream');
 
 const aborted = (): HttpError => new HttpError('aborted', 'sync aborted');
-const isAbort = (e: unknown): boolean =>
-  (isHttpError(e) && e.kind === 'aborted') || (!!e && (e as { kind?: unknown }).kind === 'aborted');
+const isAbort = (e: unknown): boolean => !!e && (e as { kind?: unknown }).kind === 'aborted';
 
 /** Waits while `paused()` (no request may start), honouring abort within one poll. */
 async function idle(opts: SyncOptions): Promise<void> {
@@ -85,14 +84,13 @@ async function syncKind(api: ListApi, kind: MediaKind, sink: CatalogSink<MediaKi
   // Rows by rid (provider order), merged cats; rows beyond the admission cap are only counted.
   const rows = new Map<string, Row>();
   const over = new Set<string>();
-  let pending: Row[] = [];
   /** `fromCat`: index of the category a per-category request asked for; it is the row's category when the row itself
    *  names none (panels that omit category_id in per-category answers). */
   const add = (v: unknown, fromCat?: number): void => {
     if (!v || typeof v !== 'object') return;
     const row = K.norm(v as J, index);
     if (!row) return;
-    if (fromCat !== undefined && !row.cats.length && !hasCategory(v as J)) row.cats = [fromCat];
+    if (fromCat !== undefined && !row.cats.length && !catIdsOf(v as J).length) row.cats = [fromCat];
     const key = String(row.rid);
     const prev = rows.get(key);
     if (prev) {
@@ -104,18 +102,6 @@ async function syncKind(api: ListApi, kind: MediaKind, sink: CatalogSink<MediaKi
     if (over.has(key)) return;
     if (rows.size >= cap) { over.add(key); return; }
     rows.set(key, row);
-    pending.push(row);
-  };
-  let emitted = 0;
-  const emit = async (): Promise<void> => {
-    const out = pending;
-    pending = [];
-    for (let i = 0; i < out.length; i += batchN) {
-      check();
-      const r = sink.rows(out.slice(i, i + batchN) as never);
-      if (r && typeof (r as Promise<void>).then === 'function') await r;
-    }
-    emitted += out.length;
   };
 
   /** One list request: items go to `onItem`; true when the whole JSON array arrived. */
@@ -153,7 +139,10 @@ async function syncKind(api: ListApi, kind: MediaKind, sink: CatalogSink<MediaKi
       const ci = index.get(cat.rid);
       const ok = await fetchList(`&category_id=${encodeURIComponent(cat.rid)}`, (v) => {
         n++;
-        if (v && typeof v === 'object' && hasCategory(v as J) && !inCategory(v as J, cat.rid)) foreign++;
+        if (v && typeof v === 'object') {
+          const ids = catIdsOf(v as J);
+          if (ids.length && ids.indexOf(cat.rid) < 0) foreign++;
+        }
         add(v, ci);
       });
       await sink.checkpoint(`${kind}:${cat.rid}`);
@@ -166,19 +155,19 @@ async function syncKind(api: ListApi, kind: MediaKind, sink: CatalogSink<MediaKi
         partial = true;
         break;
       }
-      if (!ok) {
-        partial = true;
-        if (++fails >= 3) break;
-        continue;
-      }
-      fails = 0;
+      if (ok) fails = 0;
+      else { partial = true; if (++fails >= 3) break; }
     }
   }
-  await emit();
+  const all = Array.from(rows.values());
+  for (let i = 0; i < all.length; i += batchN) {
+    check();
+    await sink.rows(all.slice(i, i + batchN) as never);
+  }
   await sink.checkpoint(`${kind}:done`);
-  total.n += emitted;
-  const report: SyncReport = { kind, rows: emitted, changed: emitted, ms: ctx.now() - t0, partial };
+  total.n += all.length;
+  const report: SyncReport = { kind, rows: all.length, changed: all.length, ms: ctx.now() - t0, partial };
   if (over.size) report.capped = { cap, seen: rows.size + over.size };
-  ctx.log.info('xtream: synced', kind, { rows: emitted, partial, capped: !!over.size, ms: report.ms });
+  ctx.log.info('xtream: synced', kind, { rows: all.length, partial, capped: !!over.size, ms: report.ms });
   return report;
 }

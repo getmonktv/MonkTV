@@ -37,10 +37,7 @@ export function requestHeaders(cfg: M3uCfg, ctx: SourceContext): Record<string, 
 
 export function openPlaylist(cfg: M3uCfg, ctx: SourceContext, signal: AbortSignalLike): Promise<HttpResult> {
   const url = cfg.url as string;
-  const o: Parameters<ReturnType<SourceContext['http']['for']>['get']>[1] = { as: 'bytes', lane: 'background', signal };
-  const headers = requestHeaders(cfg, ctx);
-  if (headers) o.headers = headers;
-  return ctx.http.for(url).get(url, o);
+  return ctx.http.for(url).get(url, { as: 'bytes', lane: 'background', signal, headers: requestHeaders(cfg, ctx) });
 }
 
 async function apply(op: SinkOp, sinks: CatalogSinks): Promise<void> {

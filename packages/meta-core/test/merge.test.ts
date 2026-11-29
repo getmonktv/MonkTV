@@ -75,6 +75,27 @@ describe('mergeMeta precedence', () => {
     expect(v.sources.title).toBeUndefined();
   });
 
+  it('layers: an order without provider, a repeated provider, fewer records than names', () => {
+    const rec = (n: string, fields: Partial<MetaRecord>): Partial<MetaRecord> => ({ title: n, ...fields });
+    const a = rec('a', { genres: ['a'], year: 1 }), b = rec('b', { genres: ['b'], overview: 'b', imdb: 'tt1' }), c = rec('c', { overview: 'c', cast: [{ name: 'c' }] });
+    const merged = (order: string[], records: Partial<MetaRecord>[]) => {
+      const v = mergeMeta(provider, records, { order, preferProviderPlotWhenLang: '' });
+      return [v.sources.title, v.sources.genres, v.sources.plot, v.sources.cast];
+    };
+    // Without 'provider' in the order the provider is the last layer, after unnamed records.
+    expect(merged(['x', 'y'], [a, b, c])).toEqual(['x', 'x', 'y', 'record2']);
+    expect(merged([], [c])).toEqual(['record0', 'provider', 'record0', 'record0']);
+    expect(merged(['x'], [])).toEqual([undefined, 'provider', 'provider', 'provider']);
+    // Only the first 'provider' counts; later ones do not shift the record names.
+    expect(merged(['x', 'provider', 'provider', 'y', 'provider'], [rec('a', {}), b, c])).toEqual(['x', 'provider', 'provider', 'provider']);
+    expect(merged(['x', 'y', 'provider', 'provider', 'z'], [rec('', {}), rec('b', {}), c])).toEqual(['y', 'provider', 'provider', 'provider']);
+    // Fewer records than names: the missing ones are skipped, the provider keeps its place after the others.
+    expect(merged(['x', 'y', 'z', 'provider'], [c])).toEqual(['x', 'provider', 'x', 'x']);
+    expect(merged(['x', 'provider', 'y'], [a])).toEqual(['x', 'x', 'provider', 'provider']);
+    // Extra records follow every named layer.
+    expect(merged(['x', 'provider'], [rec('', {}), b, c])).toEqual(['record1', 'provider', 'provider', 'provider']);
+  });
+
   it('records beyond the named order follow, named by their id space; episodes merge from records', () => {
     const eps = [{ season: 1, ep: 1, title: 'Pilot' }];
     const v = mergeMeta(provider, [{ id: 'imdb:tt1', episodes: eps }], { order: ['provider'], preferProviderPlotWhenLang: '' });

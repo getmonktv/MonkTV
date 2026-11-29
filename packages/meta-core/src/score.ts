@@ -28,17 +28,12 @@ export function scoreMatch(candidate: { title: string; year?: number }, query: M
  * ≥ MATCH_ACCEPT and a lead of ≥ MATCH_LEAD over the best other id. Duplicate ids keep their best score.
  */
 export function pickMatch(cands: readonly MetaMatch[]): MetaMatch | null {
-  const best = new Map<string, MetaMatch>();
+  let top: MetaMatch | undefined;
   for (const c of cands) {
     if (c.via !== 'title-year') return c;
-    const prev = best.get(c.id);
-    if (!prev || c.score > prev.score) best.set(c.id, c);
+    if (!top || c.score > top.score) top = c;
   }
-  let top: MetaMatch | undefined, second = -Infinity;
-  best.forEach((c) => {
-    if (!top || c.score > top.score) { if (top) second = top.score; top = c; }
-    else if (c.score > second) second = c.score;
-  });
-  if (!top || top.score < MATCH_ACCEPT || top.score - second < MATCH_LEAD) return null;
-  return top;
+  if (!top || top.score < MATCH_ACCEPT) return null;
+  const best = top;
+  return cands.some((c) => c.id !== best.id && best.score - c.score < MATCH_LEAD) ? null : best;
 }

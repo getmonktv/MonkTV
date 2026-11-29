@@ -73,8 +73,12 @@ export function cleanTitle(raw: string): CleanTitle {
   }
   const lp = LANG_PREFIX_RE.exec(s) ?? LANG_PIPE_RE.exec(s);
   if (lp) { lang = lang ?? (lp[1] ?? '').toUpperCase(); s = s.slice(lp[0].length); }
-  s = s.replace(BRACKET_RE, (_m, inner: string) => { pushGroup(inner, tags, (y) => { year = year ?? y; }); return ' '; });
-  s = s.replace(PAREN_RE, (_m, inner: string) => { pushGroup(inner, tags, (y) => { year = year ?? y; }); return ' '; });
+  const group = (_m: string, inner: string): string => {
+    const y = YEAR_ONLY_RE.exec(inner), t = inner.trim();
+    if (y) year = year ?? Number(y[1]); else if (t) tags.push(canonTag(t));
+    return ' ';
+  };
+  s = s.replace(BRACKET_RE, group).replace(PAREN_RE, group);
   s = s.replace(EPISODE_RE, ' ');
   const beforeTags = s;
   s = s.replace(RELEASE_RE, (_m, t: string) => { tags.push(canonTag(t)); return ' '; });
@@ -84,13 +88,6 @@ export function cleanTitle(raw: string): CleanTitle {
   if (year !== undefined) out.year = year;
   if (lang) out.lang = lang;
   return out;
-}
-
-function pushGroup(inner: string, tags: string[], onYear: (y: number) => void): void {
-  const y = YEAR_ONLY_RE.exec(inner);
-  if (y) { onYear(Number(y[1])); return; }
-  const t = inner.trim();
-  if (t) tags.push(canonTag(t));
 }
 
 // ── Live channel names ────────────────────────────────────────────────────

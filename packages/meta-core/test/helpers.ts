@@ -2,7 +2,7 @@
 // assert simple GETs. Talks only to the local mock (tests/iptv-mock/server.mjs).
 import { createHttpRouter } from '@tuo/source-core';
 import type { FetchLike, HttpRouter, ResponseLike } from '@tuo/source-core';
-import type { MetaContext } from '@tuo/meta-core';
+import type { MetaContext } from '../src/index';
 
 export interface Recorded { url: string; method?: string; headers?: Record<string, string> }
 

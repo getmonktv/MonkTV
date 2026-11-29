@@ -83,26 +83,30 @@ export function scanLine(line: string, start: number, skipDuration: boolean, wan
 
 /** Splits `#EXTVLCOPT:`/`#KODIPROP:` payloads `key=value`. */
 export function splitOpt(s: string): [string, string] | null {
-  const eq = s.indexOf('=');
-  if (eq <= 0) return null;
-  return [s.slice(0, eq).trim().toLowerCase(), s.slice(eq + 1).trim()];
+  const kv = splitOptRaw(s);
+  return kv && [kv[0].toLowerCase(), kv[1]];
+}
+
+/** `Name=value&...` pairs in order, duplicates included; a value that cannot be decoded stays raw. */
+export function headerPairs(s: string): [string, string][] {
+  const out: [string, string][] = [];
+  for (const part of s.split('&')) {
+    const kv = splitOptRaw(part);
+    if (!kv) continue;
+    try { kv[1] = decodeURIComponent(kv[1]); } catch (_e) { /* keep raw */ }
+    out.push(kv);
+  }
+  return out;
 }
 
 /** `url|User-Agent=a&Referer=b` → [url, headers]. A '|' only splits when something follows it. */
 export function splitPipe(url: string): [string, Record<string, string> | undefined] {
   const bar = url.indexOf('|');
   if (bar < 0 || bar === url.length - 1) return [bar < 0 ? url : url.slice(0, bar), undefined];
+  const pairs = headerPairs(url.slice(bar + 1));
   const h: Record<string, string> = {};
-  let any = false;
-  for (const part of url.slice(bar + 1).split('&')) {
-    const kv = splitOptRaw(part);
-    if (!kv) continue;
-    let val = kv[1];
-    try { val = decodeURIComponent(val); } catch (_e) { /* keep raw */ }
-    h[kv[0]] = val;
-    any = true;
-  }
-  return [url.slice(0, bar), any ? h : undefined];
+  for (const [k, v] of pairs) h[k] = v;
+  return [url.slice(0, bar), pairs.length ? h : undefined];
 }
 
 function splitOptRaw(s: string): [string, string] | null {

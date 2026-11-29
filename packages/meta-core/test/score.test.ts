@@ -131,4 +131,15 @@ describe('pickMatch', () => {
     expect(pickMatch([m('tmdb:movie:2', 120), m('tmdb:movie:3', 120), m('imdb:tt1', 100, 'external-id')])?.id).toBe('imdb:tt1');
     expect(pickMatch([m('tmdb:movie:2', 120), m('tmdb:movie:3', 115)])).toBeNull();
   });
+  it('duplicate ids in both orders and ties: the original object of the best score, the first one on a tie', () => {
+    const a100 = m('tmdb:movie:1', 100), a98 = m('tmdb:movie:1', 98), a100b = m('tmdb:movie:1', 100), b92 = m('tmdb:movie:2', 92), b93 = m('tmdb:movie:2', 93);
+    expect(pickMatch([a100, a98])).toBe(a100);
+    expect(pickMatch([a98, a100])).toBe(a100);
+    expect(pickMatch([a100, a100b])).toBe(a100);
+    expect(pickMatch([a98, a100b, a100])).toBe(a100b);
+    for (const list of [[b92, a98, a100], [a98, b92, a100], [a100, a98, b92], [b92, a100, b92]]) expect(pickMatch(list)).toBe(a100);
+    for (const list of [[b93, a98, a100], [a98, b93, a100], [a100, b92, b93], [a100, m('tmdb:movie:2', 100)], [a98, m('tmdb:movie:2', 100), a100]]) expect(pickMatch(list)).toBeNull();
+    const id = m('imdb:tt1', 0, 'provider-id'), other = m('imdb:tt2', 100, 'external-id');
+    expect(pickMatch([a100, id, other])).toBe(id);
+  });
 });

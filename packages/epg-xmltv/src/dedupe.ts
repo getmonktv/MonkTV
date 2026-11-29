@@ -22,8 +22,7 @@ export interface DedupeOut {
  * A same-title overlap (a source shifted by a few minutes) keeps the first entry's times, so it never pushes into the
  * next programme; a missing `desc` is taken from the dropped copy.
  */
-export function dedupeChannel(ch: string, buf: Prog[], tail: EpgProgram | undefined, fillers: ReadonlySet<string>,
-  w0: number, w1: number): DedupeOut {
+export function dedupeChannel(ch: string, buf: Prog[], tail: EpgProgram | undefined, fillers: ReadonlySet<string>, w0: number): DedupeOut {
   let sorted = true;
   for (let k = 1; k < buf.length; k++) if ((buf[k] as Prog).start < (buf[k - 1] as Prog).start) { sorted = false; break; }
   // Explicit tie-break: Array#sort is not stable before Chrome 70.
@@ -37,7 +36,7 @@ export function dedupeChannel(ch: string, buf: Prog[], tail: EpgProgram | undefi
     if (!stop) {
       for (let j = k + 1; j < buf.length; j++) { const q = buf[j] as Prog; if (q.start > p.start) { stop = q.start; break; } }
     }
-    if (stop <= p.start || stop <= w0 || p.start >= w1 || fillers.has(p.title.toLowerCase())) { removed++; continue; }
+    if (stop <= p.start || stop <= w0 || fillers.has(p.title.toLowerCase())) { removed++; continue; }
     if (last && p.start < last.stop) {
       // Exact duplicate or same-title overlap: one airing. Different title: keep-first.
       if (p.title === last.title && last !== tail && last.desc === undefined && p.desc !== undefined) last.desc = p.desc;

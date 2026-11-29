@@ -89,6 +89,24 @@ describe('normalizers (user-scale fixture)', () => {
     expect(seriesDetail({ source: 's', kind: 'series', rid: 999999 }, api('get_series_info', { series_id: '999999' }))).toMatchObject({ seasons: [], episodes: [] });
   });
 
+  it('episode groups as an object or an array; single and array backdrops', () => {
+    const ref = { source: 's', kind: 'series' as const, rid: 1 };
+    const ep = (id: unknown, season: number, n: number) => ({ id, season, episode_num: n });
+    const groups = [[ep(1, 1, 1), ep('2', 1, 2)], 'junk', null, { 0: ep(9, 9, 9) }, [ep(3, 2, 1), null, ep(null, 2, 2)], [ep(4, 1, 1)]];
+    const byArray = seriesDetail(ref, { episodes: groups });
+    expect(byArray.episodes.map((e) => [e.rid, e.season, e.ep])).toEqual([[1, 1, 1], [4, 1, 1], [2, 1, 2], [3, 2, 1]]);
+    expect(byArray.seasons).toEqual([{ n: 1, count: 3 }, { n: 2, count: 1 }]);
+    expect(seriesDetail(ref, { episodes: Object.assign({}, groups) })).toEqual(byArray);
+    // Object keys in the order of Object.keys: integer keys first, ascending. Equal season and episode keep that order.
+    expect(seriesDetail(ref, { episodes: { b: [ep(7, 1, 1)], 2: [ep(8, 1, 1)], 1: [ep(9, 1, 1)] } }).episodes.map((e) => e.rid)).toEqual([9, 8, 7]);
+    for (const episodes of [null, undefined, 'text', 5, [], {}]) expect(seriesDetail(ref, { episodes })).toEqual({ ref, seasons: [], episodes: [] });
+    const backdrops = (backdrop_path: unknown) => [seriesDetail(ref, { info: { backdrop_path } }).backdrops, movieDetail(ref, { info: { backdrop_path } }).backdrops];
+    for (const [v, want] of [['a.jpg', ['a.jpg']], [['a.jpg', '', null, ' b.jpg ', 0, 7, ['c']], ['a.jpg', 'b.jpg', '7']], [12, ['12']],
+      ['', undefined], [[], undefined], [['', null], undefined], [null, undefined], [undefined, undefined], [{ a: 1 }, undefined]] as const) {
+      expect(backdrops(v)).toEqual([want, want]);
+    }
+  });
+
   it('short EPG / archive table: base64 titles, timestamps only, archived entries only', () => {
     const sid = fx.samples.epg[0];
     const p = programmesOf(api('get_short_epg', { stream_id: String(sid) }), ' Ch.IT ', false);
