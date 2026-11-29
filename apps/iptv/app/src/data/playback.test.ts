@@ -117,6 +117,11 @@ function setup(o: {
   /** Added to (or replacing) the two real resolvers. */
   resolvers?: ControllerDeps['resolvers'];
   section?: ControllerDeps['data']['section'];
+  createPlayer?: (player: FakePlayer) => Promise<PlayerLike>;
+  settingsOf?: ControllerDeps['sourceSettings'];
+  /** The controller's own guard instead of the injected one. */
+  ownGuard?: boolean;
+  saved?: { pos: number; watched: boolean };
 } = {}) {
   const player = new FakePlayer();
   // Xtream sources answer the account check from the panel model unless the test brings its own `admit`.
@@ -132,12 +137,12 @@ function setup(o: {
   const history: string[] = [];
   const user = {
     rec: migrateUser({}),
-    progress: () => undefined, isWatched: () => false,
+    progress: () => (o.saved ? { pos: o.saved.pos, dur: 3600, at: 0 } : undefined), isWatched: () => !!o.saved && o.saved.watched,
     setProgress: async (k: string, p: { pos: number }) => { progress.push({ k, pos: p.pos }); if (o.writeProgress) await o.writeProgress(); },
     pushHistory: async (k: string) => { history.push(k); },
   };
   const c = createPlaybackController({
-    createPlayer: async () => { if (o.gatePlayer) await o.gatePlayer; return player; },
+    createPlayer: async () => { if (o.gatePlayer) await o.gatePlayer; return o.createPlayer ? o.createPlayer(player) : player; },
     resolvers: {
       xtream: async () => xtreamResolver as unknown as PlayResolver,
       m3u: async () => m3uResolver as unknown as PlayResolver,
@@ -161,8 +166,8 @@ function setup(o: {
     lessons: createLessonStore(createMemoryKv()),
     marks: (m) => marks.push(m),
     keepAwake: { on: () => awake.push('on'), off: () => awake.push('off') },
-    guard,
-    ...(o.settings ? { sourceSettings: () => o.settings } : {}),
+    ...(o.ownGuard ? {} : { guard }),
+    ...(o.settings ? { sourceSettings: () => o.settings } : o.settingsOf ? { sourceSettings: o.settingsOf } : {}),
     ...(o.languages ? { languages: () => o.languages! } : {}),
     now: () => Date.now(),
     setTimeout: (fn, ms) => setTimeout(fn, ms),
@@ -1761,5 +1766,672 @@ describe('PlaybackController: connection round 4', () => {
       expect(opened(player)).toEqual(['h2/104', 'h2/105']);
       expect(src.calls).toEqual([2]);
     });
+  });
+});
+
+// ── what the one-session rewrite keeps ────────────────────────────────────────────────────────────────────────────
+// Characterization tests, all seen passing on the controller before it.
+describe('PlaybackController: what the one-session rewrite keeps', () => {
+  type C = ReturnType<typeof setup>['c'];
+  type Cfg = Awaited<ReturnType<ControllerDeps['data']['playCfg']>>;
+  const req = (i: number) => ({ ref: rowOf(i).ref, row: rowOf(i) });
+  const movie = (r: number): RowView => ({ ref: { source: 'src_a', kind: 'movie', rid: r }, name: 'M', ext: 3, containerExt: 3 });
+  const http = (httpStatus: number, code: 'NETWORK_HTTP_STATUS' | 'NETWORK_FORBIDDEN' | 'NETWORK_RATE_LIMITED' = 'NETWORK_HTTP_STATUS') =>
+    makeError(code, { params: { httpStatus } });
+  /** Every limit answer as the engines report it, and whether its stream may still be counted by the panel. */
+  const refusals: [number, PlayerError, boolean][] = [
+    [403, http(403, 'NETWORK_FORBIDDEN'), true], [429, http(429, 'NETWORK_RATE_LIMITED'), true], [458, http(458), false], [509, http(509), false],
+  ];
+  const fmts = (player: FakePlayer) => player.loads.map((x) => x.url.split('.').pop());
+  const noAnswer = async () => undefined;
+
+  describe('errors of a start', () => {
+    it.each<[string, () => unknown, object]>([
+      ['an Error', () => new Error('x'), { code: 'UNKNOWN', message: 'x' }],
+      ['a typed error', () => makeError('MEDIA_CORRUPT', { message: 'y' }), { code: 'MEDIA_CORRUPT', message: 'y', category: makeError('MEDIA_CORRUPT').category }],
+    ])('a resolver that throws %s: that error, nothing open, no lease', async (_n, thrown, error) => {
+      const bad = { plugin: 'xtream', resolve: async () => { throw thrown(); } } as unknown as PlayResolver;
+      const { c, player, guard } = setup({ maxConnections: 3, resolvers: { xtream: async () => bad } });
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(c.state()).toMatchObject({ status: 'error', error });
+      expect(player.loads).toEqual([]);
+      expect(guard.inUse).toBe(0);
+    });
+  });
+
+  it('canPlay: movies and series share their verdicts, one notification, and a player that could not be made is made again', async () => {
+    let n = 0;
+    const { c } = setup({ createPlayer: async (p) => { if (n++ === 0) throw new Error('chunk'); return p; } });
+    const row = (kind: 'live' | 'movie' | 'series', ext: number): RowView => ({ ref: { source: 'src_a', kind, rid: 1 }, name: 'M', ext, containerExt: ext });
+    const seen: number[] = [];
+    c.on(() => seen.push(c.verdictRev()));
+    expect(c.canPlay(row('movie', 4))).toBe('unknown');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(c.canPlay(row('movie', 4))).toBe('unknown'); // the first pass failed: this call starts another
+    for (let k = 0; k < 3; k++) c.canPlay(row('live', 1));
+    await vi.advanceTimersByTimeAsync(0);
+    expect([n, c.verdictRev(), seen]).toEqual([2, 1, [1]]);
+    for (const ext of [1, 2, 3, 4, 5]) {
+      const want = ext >= 4 ? 'no' : 'yes';
+      expect((['live', 'movie', 'series'] as const).map((k) => c.canPlay(row(k, ext)))).toEqual([want, want, want]);
+    }
+    expect(c.canPlay(row('movie', 0))).toBe('unknown');
+  });
+
+  describe('limit answers: 403, 429, 458, 509', () => {
+    it.each(refusals)('%d at startup: one retry after 4 s that asks first, then stream-limit', async (_s, e) => {
+      const { c, player, panel, guard } = setup({ maxConnections: 1 });
+      player.failNext = [e, e];
+      await play(c, 1);
+      expect(c.state()).toMatchObject({ status: 'error', error: { code: e.code } });
+      expect(c.state().error?.params).not.toMatchObject({ reason: 'stream-limit' });
+      expect([player.loads.length, panel.asks.length, guard.inUse]).toEqual([1, 1, 0]);
+      await vi.advanceTimersByTimeAsync(3_999);
+      expect(player.loads.length).toBe(1);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect([player.loads.length, panel.asks.length, guard.inUse]).toEqual([2, 2, 0]);
+      expect(c.state()).toMatchObject({ status: 'error', error: { code: e.code, params: { ...e.params, reason: 'stream-limit' } } });
+    });
+
+    it.each(refusals)('%d on a reconnect ends the recovery at once', async (_s, e) => {
+      const { c, player, guard } = setup({ maxConnections: 1 });
+      await play(c, 1);
+      player.failNext = [e];
+      player.emit('error', drop('STALL_TIMEOUT'));
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(c.state()).toMatchObject({ status: 'error', error: { code: e.code, params: { ...e.params, reason: 'stream-limit' } } });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect([player.loads.length, guard.inUse]).toEqual([2, 0]);
+    });
+
+    // Limit 1 and no panel to ask: the next open waits 3 s for a refused stream that may be counted, else not at all.
+    it.each(refusals)('%d: at startup and on a reconnect, the next open counts it as released: %3$s', async (_s, e, counted) => {
+      const opened = async (x: ReturnType<typeof setup>): Promise<number> => {
+        const n = x.player.loads.length, t = Date.now();
+        void x.c.play(req(5));
+        for (let k = 0; k < 4 && x.player.loads.length === n; k++) await vi.advanceTimersByTimeAsync(k ? 1_000 : 0);
+        return Date.now() - t;
+      };
+      const first = setup({ maxConnections: 1, canAdmit: false });
+      first.player.failNext = [e, e];
+      await play(first.c, 1);
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(first.player.loads.length).toBe(2);
+      expect(await opened(first)).toBe(counted ? 3_000 : 0);
+      const later = setup({ maxConnections: 1, canAdmit: false });
+      await play(later.c, 1);
+      later.player.failNext = [e];
+      later.player.emit('error', drop('STALL_TIMEOUT'));
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect([later.player.loads.length, later.c.state().status]).toEqual([2, 'error']);
+      expect(await opened(later)).toBe(counted ? 3_000 : 0);
+    });
+
+    it('a 503 on a live stream that played is a drop, and recovers', async () => {
+      const { c, player } = setup({ maxConnections: 3 });
+      await play(c, 1);
+      player.emit('error', http(503));
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(player.loads.map(rid)).toEqual(['101', '101']);
+      expect(c.state()).toMatchObject({ status: 'playing', error: null });
+    });
+
+    it.each(refusals)('%d after Play anyway is never retried', async (_s, e) => {
+      const { c, player, panel } = setup({ maxConnections: 1 });
+      panel.others = 1;
+      await play(c, 1);
+      player.failNext = [e];
+      await c.retry({ force: true });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect([player.loads.length, panel.asks.length]).toEqual([1, 1]);
+      expect(c.state()).toMatchObject({ status: 'error', error: { params: { reason: 'stream-limit' } } });
+    });
+  });
+
+  describe('which attempt follows which error', () => {
+    it.each([[0, 2], [1, 1]])('Play anyway, then an unsupported format, %d other viewers: the alternate format asks the panel (%d loads)', async (others, loads) => {
+      const { c, player, panel } = setup({ maxConnections: 1 });
+      panel.others = 1;
+      await play(c, 1);
+      panel.others = others;
+      player.failNext = [makeError('UNSUPPORTED_CONTAINER')];
+      await c.retry({ force: true });
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect([player.loads.length, panel.asks.length]).toEqual([loads, 2]);
+      if (others) expect(c.state().error?.params).toMatchObject({ reason: 'account-full' });
+      else expect(c.state()).toMatchObject({ status: 'playing', error: null });
+    });
+
+    it('an alternate format that meets a 458: one retry after 4 s, in the normal format', async () => {
+      const { c, player } = setup({ maxConnections: 3, settings: { connectionLimit: '3' } });
+      player.failNext = [makeError('UNSUPPORTED_CONTAINER'), http(458)];
+      await play(c, 1);
+      expect(fmts(player)).toEqual(['m3u8', 'ts']);
+      await vi.advanceTimersByTimeAsync(3_999);
+      expect(player.loads.length).toBe(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fmts(player)).toEqual(['m3u8', 'ts', 'm3u8']);
+      expect(c.state()).toMatchObject({ status: 'playing', error: null });
+    });
+
+    const all = [
+      drop(), drop('STALL_TIMEOUT'), drop('MANIFEST_PARSE'), drop('NETWORK_CORS'), makeError('NETWORK_GONE'), makeError('UNSUPPORTED_CODEC'),
+      http(503), ...refusals.map((r) => r[1]),
+    ].map((e) => [`${e.code} ${String(e.params?.httpStatus ?? '')}`, e] as const);
+    it.each(all)('a film or catch-up that played never opens again by itself: %s', async (_n, e) => {
+      for (const r of [{ ref: movie(1).ref, row: movie(1) }, { ...req(1), catchup: { start: Date.now() / 1000 - 3600, durationSec: 1800 } }]) {
+        const { c, player, guard } = setup({ maxConnections: 3 });
+        await c.play(r);
+        expect(c.state().status).toBe('playing');
+        player.emit('error', e);
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect([player.loads.length, guard.inUse]).toEqual([1, 0]);
+        expect(c.state()).toMatchObject({ status: 'error', error: { code: e.code } });
+        expect(c.state().error?.params?.reason).toBe(refusals.some((x) => x[1] === e) ? 'stream-limit' : undefined);
+      }
+    });
+
+    it('loading and ready are shown as they are, also after it played (the native HLS fallback); as buffering only in a recovery', async () => {
+      const { c, player } = setup({ maxConnections: 3 });
+      await play(c, 1);
+      const shown = (status: 'loading' | 'ready') => { player.emit('statusChange', { status, previous: 'playing' }); return c.state().status; };
+      expect([shown('loading'), shown('ready')]).toEqual(['loading', 'ready']);
+      player.emit('error', drop());
+      expect([shown('loading'), shown('ready')]).toEqual(['buffering', 'buffering']);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(c.state().status).toBe('playing');
+      expect([shown('loading'), shown('ready')]).toEqual(['loading', 'ready']);
+    });
+
+    it('the played() hook of the resolver runs once per play that played, never for a reconnect', async () => {
+      const played: unknown[] = [];
+      const r = Object.assign({}, xtreamResolver, { played: (q: { ref: { rid: unknown }; alternate?: boolean }) => { played.push([q.ref.rid, !!q.alternate]); } }) as unknown as PlayResolver;
+      const { c, player } = setup({ maxConnections: 3, resolvers: { xtream: async () => r } });
+      player.failNext = [makeError('UNSUPPORTED_CONTAINER')];
+      await play(c, 1);
+      expect(played).toEqual([[101, true]]);
+      c.togglePause(); c.togglePause();
+      player.emit('error', drop());
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect([player.loads.length, c.state().status]).toEqual([3, 'playing']);
+      expect(played).toEqual([[101, true]]);
+    });
+
+    it('live history is written once per play, not for its other attempts', async () => {
+      const { c, player, history } = setup({ maxConnections: 3 });
+      player.failNext = [makeError('UNSUPPORTED_CONTAINER'), http(458)];
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      player.emit('error', drop());
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect([player.loads.length, history]).toEqual([4, ['src_a|live|101']]);
+      await c.play({ ref: movie(1).ref, row: movie(1) });
+      expect(history).toEqual(['src_a|live|101']);
+    });
+  });
+
+  describe('a start that was replaced does nothing any more', () => {
+    const points = ['playCfg', 'resolver import', 'player.stop', 'admit', 'guard.acquire', 'resolve', 'createPlayer'] as const;
+    const newer: [string, (c: C, next: () => Promise<void>) => Promise<void>, boolean][] = [
+      ['a play', (_c, next) => next(), true], ['stop', (c) => c.stop(), false], ['hide', (c) => c.setHidden(true), false],
+    ];
+    it.each(points.flatMap((p) => newer.map(([n, act, opens]) => [p, n, act, opens] as const)))('paused in %s, then %s', async (point, _n, act, opens) => {
+      let open!: () => void;
+      const gate = new Promise<void>((r) => { open = r; });
+      let at: string | undefined;
+      /** Holds the first call of `point` once armed. */
+      const hold = async (p: string): Promise<void> => { if (at !== p) return; at = undefined; await gate; };
+      const resolver = Object.assign({}, xtreamResolver, {
+        resolve: async (q: never, x: never) => { const r = (xtreamResolver as unknown as PlayResolver).resolve(q, x); await hold('resolve'); return r; },
+      }) as unknown as PlayResolver;
+      const { c, player, guard, panel } = setup({
+        maxConnections: 3, settings: { connectionLimit: '3' },
+        // Two sources on two accounts, so a playCfg that hangs belongs to the old play only.
+        playCfg: async (src) => { await hold('playCfg'); return { ...xtreamPlayCfg(3), account: `acc_${src}`, canAdmit: true }; },
+        resolvers: { xtream: async () => { await hold('resolver import'); return resolver; } },
+        admit: async () => { const a = await panel.admit(); await hold('admit'); return a; },
+        createPlayer: async (p) => { await hold('createPlayer'); return p; },
+      });
+      const stop = player.stop.bind(player);
+      player.stop = async () => { await stop(); await hold('player.stop'); };
+      const acquire = guard.acquire.bind(guard);
+      guard.acquire = async (a, p) => { const l = await acquire(a, p); await hold('guard.acquire'); return l; };
+      const first = point === 'createPlayer' ? 0 : 1;
+      if (first) await play(c, 1);
+      at = point;
+      const old: RowView = { ref: { source: 'src_b', kind: 'live', rid: 203 }, name: 'B', ext: 1 };
+      void c.play({ ref: old.ref, row: old });
+      await vi.advanceTimersByTimeAsync(5);
+      expect(at).toBeUndefined();                       // the old start waits there
+      expect(player.loads.length).toBe(first);
+      await vi.advanceTimersByTimeAsync(100);
+      void act(c, () => c.play(req(5)));
+      await vi.advanceTimersByTimeAsync(5_000);
+      const done = point === 'createPlayer' && opens ? 0 : 1; // the newer play needs the player too
+      const states: string[] = [];
+      const off = c.on((s) => { states.push(s.status); });
+      const before = { loads: player.loads.length, asks: panel.asks.length, stops: player.stops, state: c.state() };
+      open();
+      await vi.advanceTimersByTimeAsync(30_000);
+      off();
+      if (done) {
+        expect(states).toEqual([]);
+        expect({ loads: player.loads.length, asks: panel.asks.length, stops: player.stops, state: c.state() }).toEqual(before);
+      }
+      expect(player.loads.map(rid)).toEqual([...(first ? ['101'] : []), ...(opens ? ['105'] : [])]);
+      expect(player.atLoad.every((x) => !x.stillOpen)).toBe(true);
+      expect(player.open).toBe(opens);
+      expect(guard.inUse).toBe(opens ? 1 : 0);
+      expect(c.state()).toMatchObject(opens ? { status: 'playing', ref: rowOf(5).ref, error: null } : { status: 'idle', error: null });
+      expect(c.state().waiting).toBeUndefined();
+      await c.stop();
+      expect([player.open, guard.inUse]).toEqual([false, 0]);
+    });
+
+    // As an engine whose second stop() returns before the first one ends.
+    it.each([[100, 50], [50, 100]])('stop (%d ms), play B, stop (%d ms): the lease of B and the idle status wait for the stop of B', async (a, b) => {
+      const { c, player, guard, activity } = setup({ maxConnections: 3 });
+      await play(c, 1);
+      const stop = player.stop.bind(player);
+      const ms = [a, 0, b];
+      player.stop = async () => { const w = ms.shift() ?? 0; await stop(); if (w) await wait(w); };
+      void c.stop();
+      await vi.advanceTimersByTimeAsync(10);
+      void c.play(req(5));
+      await vi.advanceTimersByTimeAsync(10);
+      expect(player.loads.map(rid)).toEqual(['101', '105']);
+      void c.stop();                                    // 20 ms after the first one
+      const end = 20 + b;
+      for (let t = 20; t < end; t += 5) {
+        expect([t, guard.inUse, c.state().status, activity]).toEqual([t, 1, 'playing', [true]]);
+        await vi.advanceTimersByTimeAsync(5);
+      }
+      expect([guard.inUse, c.state().status, activity]).toEqual([0, 'idle', [true, false]]);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect([guard.inUse, c.state().status, c.state().layout, player.loads.length]).toEqual([0, 'idle', 'hidden', 2]);
+    });
+
+    it('play() shows loading at once, on the first play and during a slow progress write', async () => {
+      const { c, player } = setup({ maxConnections: 3, writeProgress: () => wait(500) });
+      void c.play(req(1));
+      expect(c.state()).toMatchObject({ status: 'loading', ref: rowOf(1).ref, key: 'src_a|live|101', live: true });
+      await vi.advanceTimersByTimeAsync(5_000);
+      void c.play({ ref: movie(1).ref, row: movie(1) });
+      expect(c.state()).toMatchObject({ status: 'loading', key: 'src_a|movie|1', live: false });
+      await vi.advanceTimersByTimeAsync(5_000);
+      player.state = Object.assign({}, player.state, { currentTime: 30, duration: 3600 });
+      void c.play(req(5));
+      expect(c.state()).toMatchObject({ status: 'loading', key: 'src_a|live|105', live: true, currentTime: 0 });
+    });
+
+    it.each([2, undefined])('two accounts with the own guard, limit %s or none: the newest play wins, stop closes it, the next play works', async (limit) => {
+      for (const delays of [[0, 0, 0], [30, 0, 10], [0, 30, 0], [5, 5, 5]]) {
+        let n = 0;
+        const { c, player } = setup({
+          maxConnections: 5, ownGuard: true, settings: { connectionLimit: limit ? String(limit) : 'unlimited' },
+          playCfg: async (src) => { await wait(delays[n++ % 3]!); return { ...xtreamPlayCfg(5), account: `acc_${src}`, canAdmit: true }; },
+        });
+        const on = (source: string, i: number) => { const row: RowView = { ...rowOf(i), ref: { source, kind: 'live', rid: 100 + i } }; return { ref: row.ref, row }; };
+        for (const [k, i] of [['src_a', 1], ['src_b', 3], ['src_a', 4], ['src_b', 5]] as const) { void c.play(on(k, i)); await vi.advanceTimersByTimeAsync(k === 'src_a' ? 1 : 0); }
+        await vi.advanceTimersByTimeAsync(20_000);
+        expect([rid(player.loads[player.loads.length - 1]!), player.open, c.state().status]).toEqual(['105', true, 'playing']);
+        expect(player.atLoad.every((x) => !x.stillOpen)).toBe(true);
+        await c.stop();
+        expect([player.open, c.state().status]).toEqual([false, 'idle']);
+        await vi.advanceTimersByTimeAsync(20_000);
+        void c.play(on('src_a', 6));
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect([rid(player.loads[player.loads.length - 1]!), player.open, c.state().status]).toEqual(['106', true, 'playing']);
+      }
+    });
+  });
+
+  describe('the open gate', () => {
+    // r streams released just now, an earlier answer with `prev` other viewers (or none), then a panel count of `active`.
+    const table = [['1', 1], ['1', 3], ['2', 3], ['3', 3], ['3', 5]] as const;
+    it.each(table)('device limit %s, allowance %d: opens, waits or is full as the counts say, with one question', async (connectionLimit, max) => {
+      for (let active = 0; active <= 5; active++) for (let r = 0; r <= 5; r++) for (const prev of [undefined, 0, 1, 2, 3, 4, 5]) {
+        let answer: { active: number; max: number } | undefined;
+        const { c, player, panel } = setup({ maxConnections: max, settings: { connectionLimit }, admit: async () => { panel.asks.push(0); return answer; } });
+        if (prev !== undefined) { answer = { active: prev, max: r ? 9 : prev || 1 }; if (!prev && !r) continue; } // a first play that opens releases one
+        if (r || prev !== undefined) {
+          await play(c, 1);                             // opens (r > 0) or is full (r = 0)
+          expect(player.loads.length).toBe(r ? 1 : 0);
+          for (let k = 1; k < r; k++) { await c.retry({ force: true }); await vi.advanceTimersByTimeAsync(0); }
+        }
+        answer = { active, max };
+        const before = { loads: player.loads.length, asks: panel.asks.length };
+        void c.play(req(5));
+        await vi.advanceTimersByTimeAsync(0);
+        const limit = Math.min(Number(connectionLimit), max);
+        const others = Math.min(active, Math.max(active - r, prev ?? 0));
+        const ours = active - others;
+        const want = active + 1 <= max && ours + 1 <= limit ? 'open' : ours < 1 ? 'full' : 'wait';
+        const st = c.state();
+        const got = player.loads.length > before.loads ? 'open' : st.error?.params?.reason === 'account-full' ? 'full' : st.waiting === 'previous-stream' ? 'wait' : 'none';
+        const at = { active, r, prev };
+        expect({ ...at, got, asks: panel.asks.length - before.asks }).toEqual({ ...at, got: want, asks: 1 });
+        if (got === 'full') expect(st.error?.params).toMatchObject({ active, max });
+        if (got === 'open') expect({ ...at, fmt: fmts(player).pop() }).toEqual({ ...at, fmt: Math.min(limit, max - others) - r <= 1 ? 'ts' : 'm3u8' });
+        await c.stop();
+      }
+    });
+
+    const answers: [string, () => Promise<{ active?: number; max?: number } | undefined>, number, number][] = [
+      ['none', noAnswer, 10_000, 2],
+      ['only active', async () => ({ active: 0 }), 10_000, 2],
+      ['only max', async () => ({ max: 3 }), 10_000, 2],
+      ['max 0', async () => ({ active: 0, max: 0 }), 10_000, 2],
+      ['a failure', async () => { throw new Error('rpc'); }, 10_000, 2],
+      ['a throw', () => { throw new Error('rpc'); }, 10_000, 2],
+      ['a hanging request', () => new Promise(() => { /* never */ }), 12_500, 2],
+    ];
+    it.each(answers)('without a complete answer (%s) the local 10 s rule decides', async (_n, admit, opensAt, asks) => {
+      let n = 0;
+      let down = false;
+      const { c, player } = setup({ maxConnections: 1, admit: async () => { n++; return down ? admit() : { active: 0, max: 1 }; } });
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(15_000);
+      down = true;
+      const t0 = Date.now(), n0 = n;
+      const opens: number[] = [];
+      player.beforeOpen = () => { opens.push(Date.now() - t0); };
+      void c.play(req(3));
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(opens).toEqual([]);
+      expect(c.state()).toMatchObject({ status: 'loading', waiting: 'previous-stream', error: null });
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect([opens, n - n0]).toEqual([[opensAt], asks]);
+      expect(c.state().waiting).toBeUndefined();
+    });
+
+    it.each([
+      ['no panel to ask: 3 s', { canAdmit: false }, 3_000],
+      ['a panel that does not answer: 10 s', { admit: noAnswer }, 10_000],
+    ] as const)('%s after the release, to the millisecond', async (_n, o, ms) => {
+      const { c, player } = setup({ maxConnections: 1, ...o });
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      void c.play(req(3));
+      await vi.advanceTimersByTimeAsync(ms - 1);
+      expect([player.loads.length, c.state().waiting]).toEqual([1, 'previous-stream']);
+      await vi.advanceTimersByTimeAsync(1);
+      expect([player.loads.length, c.state().waiting]).toEqual([2, undefined]);
+    });
+
+    it('a count that may be ours is polled every second until 20 s after the release, then the account is full', async () => {
+      const { c, player, panel } = setup({ maxConnections: 1 });
+      panel.lag = 60_000;
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      const t0 = Date.now(), a0 = panel.asks.length;
+      void c.play(req(3));
+      await vi.advanceTimersByTimeAsync(19_999);
+      expect([c.state().status, c.state().waiting]).toEqual(['loading', 'previous-stream']);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(c.state()).toMatchObject({ status: 'error', error: { params: { reason: 'account-full', active: 1, max: 1 } } });
+      expect(c.state().waiting).toBeUndefined();
+      expect(panel.asks.slice(a0).map((t) => t - t0)).toEqual(Array.from({ length: 21 }, (_, k) => k * 1000));
+      expect(player.loads.length).toBe(1);
+    });
+
+    it('other viewers who join or leave during the wait are followed', async () => {
+      const { c, player, panel } = setup({ maxConnections: 3, settings: { connectionLimit: '3' } });
+      panel.others = 2;
+      panel.lag = 8_000;
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      void c.play(req(3));                              // 2 + ours = 3 of 3
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect([player.loads.length, c.state().waiting]).toEqual([1, 'previous-stream']);
+      panel.others = 1;
+      await vi.advanceTimersByTimeAsync(500);
+      expect([player.loads.length, c.state().waiting]).toEqual([2, undefined]);
+      await vi.advanceTimersByTimeAsync(20_000);
+      panel.others = 3;
+      panel.lag = 0;
+      void c.play(req(4));
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(player.loads.length).toBe(2);
+      expect(c.state().error?.params).toMatchObject({ reason: 'account-full', active: 3, max: 3 });
+    });
+
+    it.each([['1', 1], ['2', 0]])('a recovery (no eviction check) at device limit %s asks %d times: only without local room', async (connectionLimit, asks) => {
+      const { c, player, panel } = setup({ maxConnections: 3, settings: { connectionLimit } });
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(15_000);
+      const a0 = panel.asks.length;
+      player.emit('error', drop('STALL_TIMEOUT'));
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect([player.loads.length, panel.asks.length - a0, c.state().status]).toEqual([2, asks, 'playing']);
+    });
+
+    it('an answer that is 60 s old no longer lets Auto use 2, but its other viewers still count', async () => {
+      for (const [ms, fmt] of [[59_999, 'm3u8'], [60_000, 'ts']] as const) {
+        let up = true;
+        const { c, player } = setup({ maxConnections: 3, admit: async () => (up ? { active: 0, max: 3 } : undefined) });
+        await play(c, 1);
+        up = false;
+        await c.stop();
+        await vi.advanceTimersByTimeAsync(ms);
+        await play(c, 3);
+        expect(fmts(player)).toEqual(['m3u8', fmt]);
+      }
+      for (const [active, fmt] of [[0, 'm3u8'], [2, 'ts']] as const) {
+        let up = true;
+        const { c, player } = setup({ maxConnections: 3, settings: { connectionLimit: '3' }, admit: async () => (up ? { active, max: 3 } : undefined) });
+        await play(c, 1);
+        up = false;
+        await c.stop();
+        await vi.advanceTimersByTimeAsync(61_000);
+        await play(c, 3);
+        expect(fmts(player).pop()).toBe(fmt);
+      }
+    });
+
+    it('two sources on one account share its answer, its released streams and its strictest limit', async () => {
+      const b = (i: number) => { const row: RowView = { ref: { source: 'src_b', kind: 'live', rid: 200 + i }, name: 'B', ext: 1 }; return { ref: row.ref, row }; };
+      for (const [active, opensAt] of [[0, 0], [2, 10_000]] as const) { // 3 allowed − others − 1 released
+        let up = true;
+        const { c, player } = setup({ maxConnections: 3, settings: { connectionLimit: '3' }, admit: async () => (up ? { active, max: 3 } : undefined) });
+        await play(c, 1);
+        up = false;
+        const t0 = Date.now();
+        player.beforeOpen = () => { expect(Date.now() - t0).toBe(opensAt); };
+        void c.play(b(1));
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(player.loads.map(rid)).toEqual(['101', '201']);
+      }
+      const { c, player } = setup({ maxConnections: 3, settingsOf: (s) => ({ connectionLimit: s === 'src_b' ? '1' : '3' }) });
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(20_000);
+      await c.play(b(1));
+      await vi.advanceTimersByTimeAsync(20_000);
+      await play(c, 3);
+      expect(fmts(player)).toEqual(['m3u8', 'ts', 'ts']);
+    });
+
+    it('a replaced wait does not clear the "freeing" message of the newer play', async () => {
+      const { c, player, panel } = setup({ maxConnections: 1 });
+      panel.lag = 8_000;
+      await play(c, 1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      void c.play(req(3));
+      await vi.advanceTimersByTimeAsync(500);
+      expect(c.state().waiting).toBe('previous-stream');
+      void c.play(req(4));
+      expect(c.state().waiting).toBeUndefined();        // its own gate has not asked yet
+      await vi.advanceTimersByTimeAsync(1);
+      expect(c.state().waiting).toBe('previous-stream');
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(c.state().waiting).toBe('previous-stream');
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect([player.loads.map(rid), c.state().waiting]).toEqual([['101', '104'], undefined]);
+    });
+  });
+
+  describe('a network that is gone', () => {
+    const browser = () => {
+      const w = new EventTarget();
+      const nav = { onLine: false };
+      vi.stubGlobal('window', w);                       // in a browser the global object is the window
+      vi.stubGlobal('addEventListener', w.addEventListener.bind(w));
+      vi.stubGlobal('navigator', nav);
+      return { nav, back: () => { nav.onLine = true; w.dispatchEvent(new Event('online')); } };
+    };
+    afterEach(() => { vi.unstubAllGlobals(); });
+
+    it('the recovery gives up 30 s after its 2 s wait, not before', async () => {
+      browser();
+      const { c, player, guard } = setup({ maxConnections: 3 });
+      await play(c, 1);
+      player.emit('error', drop());
+      await vi.advanceTimersByTimeAsync(31_900);
+      expect([c.state().status, guard.inUse]).toEqual(['buffering', 0]);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(c.state()).toMatchObject({ status: 'error', error: { code: 'NETWORK_OFFLINE' } });
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect([player.loads.length, guard.inUse]).toEqual([1, 0]);
+    });
+
+    it("the 'online' event ends the wait, once, with no eviction check", async () => {
+      const net = browser();
+      const { c, player, panel } = setup({ maxConnections: 3 });
+      await play(c, 1);
+      const a0 = panel.asks.length;
+      player.emit('error', drop());
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(player.loads.length).toBe(1);
+      net.back();
+      net.back();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([player.loads.length, c.state().status, panel.asks.length]).toEqual([2, 'playing', a0]);
+      net.back();
+      await vi.advanceTimersByTimeAsync(40_000);
+      expect([player.loads.length, c.state().status]).toEqual([2, 'playing']);
+    });
+
+    it.each<[string, (c: C) => void, string[]]>([
+      ['stop', (c) => { void c.stop(); }, ['101']],
+      ['CH+', (c) => { c.zap(1); }, ['101', '103']],
+    ])('%s ends the wait at once; a late online event opens nothing', async (_n, act, loads) => {
+      const net = browser();
+      const { c, player, guard } = setup({ maxConnections: 3 });
+      await play(c, 1);
+      player.emit('error', drop());
+      await vi.advanceTimersByTimeAsync(10_000);
+      act(c);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(player.loads.map(rid)).toEqual(loads);
+      net.back();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect([player.loads.map(rid), guard.inUse]).toEqual([loads, loads.length - 1]);
+    });
+  });
+
+  describe('activity and keep-awake follow the status', () => {
+    const last = (a: string[]) => a[a.length - 1];
+
+    it('an error sends playing=false once; a stop after it does not send it again', async () => {
+      const { c, player, activity, awake } = setup({ maxConnections: 3 });
+      await play(c, 1);
+      player.emit('error', makeError('MEDIA_CORRUPT'));
+      expect([c.state().status, activity, last(awake)]).toEqual(['error', [true, false], 'off']);
+      await c.stop();
+      expect([activity, last(awake)]).toEqual([[true, false], 'off']);
+    });
+
+    it.each<[string, (x: ReturnType<typeof setup>) => unknown]>([
+      ['hide', (x) => x.c.setHidden(true)],
+      ['a lease revoke', (x) => x.guard.acquire(ACC, 'main')],
+      ['stop', (x) => x.c.stop()],
+      ['the natural end', (x) => { x.player.emit('statusChange', { status: 'ended', previous: 'playing' }); }],
+    ])('%s: playing=false once and keep-awake off', async (_n, act) => {
+      const x = setup();
+      await play(x.c, 1);
+      expect([x.activity, last(x.awake)]).toEqual([[true], 'on']);
+      void act(x);
+      await vi.advanceTimersByTimeAsync(0);
+      expect([x.activity, last(x.awake)]).toEqual([[true, false], 'off']);
+    });
+
+    it('pause lets the screen sleep and keeps background sync paused', async () => {
+      const { c, activity, awake } = setup({ maxConnections: 3 });
+      await c.play({ ref: movie(1).ref, row: movie(1) });
+      c.togglePause();
+      expect([c.state().status, activity, last(awake)]).toEqual(['paused', [true], 'off']);
+    });
+  });
+
+  it.each([
+    [60, false, undefined, undefined], [61, false, undefined, 61], [61, true, undefined, undefined], [61, false, 5, 5],
+  ])('resume: saved at %d s (watched: %s, the source starts at %s) → starts at %s', async (pos, watched, startPosition, want) => {
+    const r = { plugin: 'xtream', resolve: async () => ({ url: 'https://h.example/1.mp4', ...(startPosition === undefined ? {} : { startPosition }) }) } as unknown as PlayResolver;
+    const { c, player } = setup({ maxConnections: 3, saved: { pos, watched }, resolvers: { xtream: async () => r } });
+    await c.play({ ref: movie(1).ref, row: movie(1) });
+    expect(player.loads.map((s) => s.startPosition)).toEqual([want]);
+  });
+
+  describe('CH± starts from the channel that plays', () => {
+    it.each<[string, (c: C) => Promise<unknown>]>([
+      ['Retry', (c) => c.retry()],
+      ['hide and show', async (c) => { await c.setHidden(true); await wait(5_000); return c.setHidden(false); }],
+      ['Watch from start', (c) => c.play({ ...req(5), catchup: { start: Date.now() / 1000 - 3600, durationSec: 1800 } })],
+      ['Watch from start, then Retry, hide and show', async (c) => {
+        await c.play({ ...req(5), catchup: { start: Date.now() / 1000 - 3600, durationSec: 1800 } });
+        await c.retry();
+        await c.setHidden(true);
+        return c.setHidden(false);
+      }],
+    ])('after %s, in the list on screen and in the provider order', async (_n, act) => {
+      for (const list of [undefined, [8, 5, 1, 0]]) {
+        const { c, player } = setup({ maxConnections: 3 });
+        if (list) c.setZapList('src_a', list);
+        await play(c, 5);
+        await vi.advanceTimersByTimeAsync(5_000);
+        void act(c);
+        await vi.advanceTimersByTimeAsync(20_000);
+        c.zap(1);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(player.loads.slice(-1).map(rid)).toEqual([list ? '101' : '106']);
+        expect(c.state()).toMatchObject({ status: 'playing', row: { name: list ? 'Ch 1' : 'Ch 6' } });
+      }
+    });
+
+    it('a new section brings its own provider order; without a section nothing moves', async () => {
+      let cur: SectionView | undefined = section;
+      const { c, player } = setup({ maxConnections: 3, section: () => cur });
+      await play(c, 5);
+      const zap = async (): Promise<string> => { await vi.advanceTimersByTimeAsync(5_000); c.zap(1); await vi.advanceTimersByTimeAsync(0); return rid(player.loads[player.loads.length - 1]!); };
+      expect(await zap()).toBe('106');
+      cur = { ...section, order: () => Uint32Array.from([9, 6, 2, 0, 5]) };
+      expect([await zap(), await zap()]).toEqual(['100', '105']); // 2 is a separator
+      cur = undefined;
+      expect(await zap()).toBe('105');
+    });
+  });
+
+  it('a cfg that another catalog replaced is never used by a start that was replaced meanwhile', async () => {
+    let cur: SectionView = { ...section };
+    const asked: string[] = [];
+    let first: ((x: Cfg) => void) | undefined;
+    const cfg = (host: string): Cfg => ({ ...xtreamPlayCfg(3), cfg: { ...xtreamPlayCfg(3).cfg, base: `https://${host}.example` }, canAdmit: true });
+    const { c, player, guard } = setup({ maxConnections: 3, section: () => cur, playCfg: (s) => {
+      asked.push(s);
+      return first ? Promise.resolve(cfg('new')) : new Promise<Cfg>((r) => { first = r; });
+    } });
+    const row = rowOf(3);
+    void c.play({ ref: row.ref, row });                 // its cfg is still on the way
+    await vi.advanceTimersByTimeAsync(0);
+    cur = { ...section };
+    void c.play({ ref: row.ref, row });
+    await vi.advanceTimersByTimeAsync(0);
+    first!(cfg('old'));                                 // answers late, to a start that was replaced: not the row's cfg
+    await vi.advanceTimersByTimeAsync(5_000);
+    void c.retry();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(player.loads.map((s) => new URL(s.url).hostname)).toEqual(['new.example', 'new.example']);
+    expect([asked.length, guard.inUse]).toEqual([2, 1]);
   });
 });
