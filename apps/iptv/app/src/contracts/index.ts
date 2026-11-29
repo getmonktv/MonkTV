@@ -6,12 +6,13 @@ import type {
   SourceInput, SourceRecord,
 } from '@tuo/source-core';
 import type { EpgWindow, SearchOptions, SearchResult, SortKey, UserState } from '@tuo/catalog-store';
-import type { MetaProviderEntry, MetaView, SubtitleProviderEntry } from '@tuo/meta-core';
+import type { ContentCard, ContentListId, MetaId, MetaProviderEntry, MetaRecord, MetaView, SubtitleProviderEntry } from '@tuo/meta-core';
 import type { PlayerError, PlayerStatus, TrackSelection, Tracks } from '@tuo/player-core';
 
 // Re-exports of the package types the seams use, so screens import from one place.
 export type {
   AddSourceResult, AppPluginsWorker, BuildTarget, Category, DeviceClass, EpgProgram, EpgWindow, EpisodeKey, ItemKey, ItemRef,
+  ContentCard, ContentListId, MetaId, MetaRecord,
   MediaKind, MetaProviderEntry, MetaView, MovieDetail, PlayRequest, PlayerError, RowView, SearchOptions, SearchResult,
   SeriesDetail, SortKey, SourceDescriptor, SourceId, SourceInput, SourceRecord, SubtitleProviderEntry, Tracks, TrackSelection,
   UserState,
@@ -32,8 +33,31 @@ export interface DataClient {                     // implemented over RPC to the
   row(source: SourceId, kind: MediaKind, i: number): Promise<RowView>;
   detail(ref: ItemRef): Promise<MovieDetail | SeriesDetail>;
   search(q: string, o: SearchOptions): Promise<SearchResult>;
+  /** Library movies (every source, locked and adult rows excluded) that match public titles; one list per query. Local
+   *  data only: no provider request. `deep` also looks for rows without a TMDB id by title (one title page, not rows). */
+  matchTitles(qs: readonly TitleQuery[], o?: { deep?: boolean }): Promise<TitleMatch[][]>;
   epg: { nowNext(source: SourceId, idx: readonly number[]): Promise<EpgWindow>; window(source: SourceId, idx: readonly number[], from: number, to: number): Promise<EpgWindow>; archive(ref: ItemRef): Promise<EpgProgram[]> };
   user: UserState; sync: { status(): SyncStatus; refresh(source: SourceId): Promise<void>; on(cb: (s: SyncStatus) => void): () => void };
+}
+/** A public title to look for: its TMDB id, every known title and its year. */
+export interface TitleQuery { tmdb?: number; titles: readonly string[]; year?: number }
+/** `sure`: the ids do not conflict, a title is equal after cleaning and the years agree. Otherwise it is only a
+ *  possible match: shown as "maybe", never played without the user choosing it. */
+export interface TitleMatch { source: SourceId; idx: number; sure: boolean }
+/** Public movie catalogue (TMDB with the user's key, else Cinemeta when accepted, else off). */
+export interface ContentService {
+  /** The active provider, or undefined when discovery is off. */
+  provider(): 'tmdb' | 'cinemeta' | undefined;
+  lists(): readonly ContentListId[];
+  list(id: ContentListId): Promise<ContentCard[]>;
+  search(q: string): Promise<ContentCard[]>;
+  /** A card seen in a list or search of this session (first paint of the title page). */
+  card(id: MetaId): ContentCard | undefined;
+  title(id: MetaId): Promise<Partial<MetaRecord> | undefined>;
+  /** Notice required by the active provider. */
+  attribution(): string | undefined;
+  /** The provider changed (key saved or removed, toggled, accepted). */
+  on(cb: () => void): () => void;
 }
 export interface SectionView { kind: MediaKind; count: number; categories: readonly Category[]; name(i: number): string; icon(i: number): string | undefined;
   flags: Uint8Array; ext: Uint8Array; num?: Uint32Array; members(cat: number): Uint32Array; reps(cat: number): Uint32Array;
@@ -49,9 +73,10 @@ export interface PlaybackController {             // owns the single player laye
   togglePause(): void; seekBy(seconds: number): void }   // VOD and catch-up: pause ⇄ resume, relative seek
 export interface ScreenProps { params?: Record<string, string | number>; nav: Nav }
 export interface Nav { push(screen: ScreenId, params?: ScreenProps['params']): void; back(): boolean; replace(screen: ScreenId, params?: ScreenProps['params']): void }
-export type ScreenId = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'detail' | 'search' | 'settings' | 'onboarding' | 'player';
+export type ScreenId = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'detail' | 'title' | 'search' | 'settings' | 'onboarding' | 'player';
 export interface AppServices { data: DataClient; playback: PlaybackController; keys: KeyMap; target: BuildTarget;
   plugins: { sources: readonly SourceDescriptor[]; meta: readonly MetaProviderEntry[] };    // descriptors only (forms, detect)
+  content?: ContentService;
   meta?: { view(ref: ItemRef, row: RowView, detail?: MovieDetail | SeriesDetail): Promise<MetaView | undefined> }; // stretch
   diagnostics: { log(): readonly string[] /* already redacted */ }; locale: 'it' | 'en'; marks: (name: PerfMark) => void }   // each screen owns screens/<id>/strings.ts {it,en}
 export type PerfMark = 'app:first-focus' | 'source:probed' | 'catalog:live-ready' | 'catalog:all-ready' | 'nav:category-painted' | 'zap:load-called' | 'nav:back-focused' | 'search:results' | 'epg:window-shifted';

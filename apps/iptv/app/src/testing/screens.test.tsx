@@ -15,13 +15,14 @@ import { Screen as Guide } from '../screens/guide';
 import { Screen as Movies } from '../screens/movies';
 import { Screen as Series } from '../screens/series';
 import { Screen as Detail } from '../screens/detail';
+import { Screen as Title } from '../screens/title';
 import { Screen as Search } from '../screens/search';
 import { Screen as Settings } from '../screens/settings';
 import { Screen as Onboarding } from '../screens/onboarding';
 import { Screen as Player } from '../screens/player';
 
 const SCREENS: Record<ScreenId, (p: ScreenProps) => JSX.Element> = {
-  home: Home, live: Live, guide: Guide, movies: Movies, series: Series, detail: Detail, search: Search, settings: Settings,
+  home: Home, live: Live, guide: Guide, movies: Movies, series: Series, detail: Detail, title: Title, search: Search, settings: Settings,
   onboarding: Onboarding, player: Player,
 };
 

@@ -117,8 +117,9 @@ describe('metadata', () => {
     expect(document.body.textContent).not.toContain('tmdbKeySynthetic456');
     expect(Array.from(document.querySelectorAll('input')).every((i) => i.value !== 'tmdbKeySynthetic456')).toBe(true);
     expect(screen.getByTestId('meta-tmdb-apiKey-masked').textContent).toBe('API key: •••••••• Saved (hidden)');
+    expect(h.backend.get(PREF.metaEnabled('tmdb'))).toBe(true); // a saved key turns it on
     await click('meta-tmdb-enabled');
-    expect(h.backend.get(PREF.metaEnabled('tmdb'))).toBe(true);
+    expect(h.backend.get(PREF.metaEnabled('tmdb'))).toBe(false);
     await click('meta-tmdb-apiKey-clear');
     expect(h.backend.secrets.has(PREF.metaSecret('tmdb', 'apiKey'))).toBe(false);
     expect(h.backend.get(PREF.metaEnabled('tmdb'))).toBe(false);

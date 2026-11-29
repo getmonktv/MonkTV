@@ -1,13 +1,13 @@
 // Our TMDB wire types must accept what tmdb-ts (2.3.0, devDependency, types only) says TMDB returns.
 import { describe, expectTypeOf, it } from 'vitest';
-import type { Credits, ExternalIds, FindResult, Images, Movie, MovieDetails, Search, TV, TvShowDetails, Videos } from 'tmdb-ts';
+import type { AlternativeTitles, Credits, ExternalIds, FindResult, Images, Movie, MovieDetails, Search, Translations, TrendingResults, TV, TvShowDetails, Videos } from 'tmdb-ts';
 import type { MetaProvider, MetaProviderEntry } from '@tuo/meta-core';
 import type {
-  TmdbCredits, TmdbExternalIds, TmdbFindResult, TmdbImages, TmdbMovieDetails, TmdbMovieResult, TmdbSearch, TmdbTvDetails, TmdbTvResult, TmdbVideos,
+  TmdbAltTitles, TmdbCredits, TmdbExternalIds, TmdbFindResult, TmdbImages, TmdbMovieDetails, TmdbMovieResult, TmdbSearch, TmdbTranslations, TmdbTvDetails, TmdbTvResult, TmdbVideos,
 } from '../src/index';
 import { createTmdb, tmdbEntry } from '../src/index';
 
-type Appended = { credits: Credits; images: Images; external_ids: ExternalIds; videos: Videos };
+type Appended = { credits: Credits; images: Images; external_ids: ExternalIds; videos: Videos; translations: Translations; alternative_titles: AlternativeTitles };
 
 describe('TMDB wire types are assignable from tmdb-ts', () => {
   it('details with append_to_response', () => {
@@ -22,6 +22,10 @@ describe('TMDB wire types are assignable from tmdb-ts', () => {
   it('search and find', () => {
     expectTypeOf<Search<Movie>>().toMatchTypeOf<TmdbSearch<TmdbMovieResult>>();
     expectTypeOf<Search<TV>>().toMatchTypeOf<TmdbSearch<TmdbTvResult>>();
+    expectTypeOf<TrendingResults<'movie'>>().toMatchTypeOf<TmdbSearch<TmdbMovieResult>>();
+    expectTypeOf<TrendingResults<'tv'>>().toMatchTypeOf<TmdbSearch<TmdbTvResult>>();
+    expectTypeOf<Translations>().toMatchTypeOf<TmdbTranslations>();
+    expectTypeOf<AlternativeTitles>().toMatchTypeOf<TmdbAltTitles>();
     expectTypeOf<FindResult>().toMatchTypeOf<TmdbFindResult>();
   });
   it('provider and entry', () => {

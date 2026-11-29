@@ -11,12 +11,17 @@ export interface TmdbCredits { cast?: TmdbCast[]; crew?: TmdbCrew[] }
 export interface TmdbVideo { key?: string; site?: string; type?: string; iso_639_1?: string | null }
 export interface TmdbVideos { results?: TmdbVideo[] }
 export interface TmdbExternalIds { imdb_id?: string | null }
+/** Movies carry `title`, TV shows `name`; '' when that language has no title of its own. */
+export interface TmdbTranslations { translations?: { data?: { title?: string; name?: string } }[] }
+/** Movies answer `titles`, TV shows `results`. */
+export interface TmdbAltTitles { titles?: { title?: string }[]; results?: { title?: string }[] }
 export interface TmdbCreatedBy { name?: string }
 
 interface TmdbDetailsBase {
   id: number; overview?: string | null; poster_path?: string | null; backdrop_path?: string | null; genres?: TmdbGenre[];
   vote_average?: number; vote_count?: number;
   credits?: TmdbCredits; images?: TmdbImages; external_ids?: TmdbExternalIds; videos?: TmdbVideos;
+  translations?: TmdbTranslations; alternative_titles?: TmdbAltTitles;
 }
 export interface TmdbMovieDetails extends TmdbDetailsBase {
   title?: string; original_title?: string; release_date?: string; runtime?: number | null; imdb_id?: string | null;
@@ -25,7 +30,10 @@ export interface TmdbTvDetails extends TmdbDetailsBase {
   name?: string; original_name?: string; first_air_date?: string; episode_run_time?: number[]; created_by?: TmdbCreatedBy[];
 }
 
-export interface TmdbMovieResult { id: number; title?: string; original_title?: string; release_date?: string }
-export interface TmdbTvResult { id: number; name?: string; original_name?: string; first_air_date?: string }
+/** Fields shared by the rows of lists and searches. */
+interface TmdbRowBase { id: number; adult?: boolean; overview?: string | null; poster_path?: string | null; backdrop_path?: string | null;
+  vote_average?: number; vote_count?: number }
+export interface TmdbMovieResult extends TmdbRowBase { title?: string; original_title?: string; release_date?: string }
+export interface TmdbTvResult extends TmdbRowBase { name?: string; original_name?: string; first_air_date?: string }
 export interface TmdbSearch<T> { results?: T[] }
 export interface TmdbFindResult { movie_results?: TmdbMovieResult[]; tv_results?: TmdbTvResult[] }

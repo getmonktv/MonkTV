@@ -14,6 +14,7 @@ export const ROUTES: Readonly<Record<ScreenId, ScreenComponent>> = {
   movies: lazyScreen(() => import('../screens/movies')),
   series: lazyScreen(() => import('../screens/series')),
   detail: lazyScreen(() => import('../screens/detail')),
+  title: lazyScreen(() => import('../screens/title')),
   search: lazyScreen(() => import('../screens/search')),
   settings: lazyScreen(() => import('../screens/settings')),
   onboarding: lazyScreen(() => import('../screens/onboarding')),

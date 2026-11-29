@@ -6,11 +6,11 @@
 // SectionView is backed by typed arrays exactly as §5.18: names in a UTF-8 blob + Uint32 offsets, Uint8 flags/ext,
 // Uint32 num, CSR members/reps, precomputed Uint32 orders. Image URLs use the reserved .invalid TLD or the TMDB image
 // path shape; nothing is ever fetched.
-import { Ext, RowFlag } from '@tuo/source-core';
+import { cleanTitle, Ext, RowFlag } from '@tuo/source-core';
 import type {
   AddSourceResult, Category, DataClient, EpgProgram, EpgWindow, EpisodeKey, Episode, GroupPrefs, ItemKey, ItemRef, MediaKind,
   MovieDetail, ProgressEntry, RowView, SearchHit, SearchOptions, SearchResult, SectionView, Season, SeriesDetail, SortKey,
-  SourceDescriptor, SourceId, SourceInput, SourceRecord, SyncStatus, UserState,
+  SourceDescriptor, SourceId, SourceInput, SourceRecord, SyncStatus, TitleMatch, TitleQuery, UserState,
 } from '../contracts';
 
 export const FAKE_SOURCE_ID: SourceId = 'src_fake00000001';
@@ -433,6 +433,26 @@ export class FakeDataClient implements DataClient {
       for (let e = 1; e <= count; e++) episodes.push({ rid: rid * 1000 + s * 100 + e, season: s, ep: e, title: words(2), ext: Ext.mp4, durationSec: (20 + Math.floor(rnd() * 40)) * 60 });
     }
     return this.delay({ ref, plot: `${words(14)}.`, cast, genres: [words(1)], backdrops: [`https://backdrops.example.invalid/series/${i}.jpg`], seasons, episodes });
+  }
+  /** A simple version of the worker's rules (catalog-store match.ts): equal titles after cleaning, years at most 1 apart. */
+  matchTitles(qs: readonly TitleQuery[], o: { deep?: boolean } = {}): Promise<TitleMatch[][]> {
+    this.log('matchTitles', [qs, o]);
+    const b = this.data.movie;
+    const source = this.active ?? FAKE_SOURCE_ID;
+    return this.delay(qs.map((q) => {
+      const titles = q.titles.map((t) => cleanTitle(t).title);
+      const out: TitleMatch[] = [];
+      for (let i = 0; i < b.section.count; i++) {
+        const id = b.tmdb![i]!, sameId = !!id && id === q.tmdb;
+        if ((b.section.flags[i]! & RowFlag.adult) || (!sameId && (!o.deep || (id && q.tmdb)))) continue;
+        const sameTitle = titles.indexOf(cleanTitle(b.section.name(i)).title) >= 0;
+        const gap = q.year ? Math.abs(q.year - b.year![i]!) : undefined;
+        if (gap !== undefined && gap > 1 ? sameId : sameId || sameTitle) {
+          out.push({ source, idx: i, sure: sameTitle && (sameId ? gap === undefined || gap <= 1 : gap === 0) });
+        }
+      }
+      return out.filter((x) => x.sure).concat(out.filter((x) => !x.sure));
+    }));
   }
   search(q: string, o: SearchOptions): Promise<SearchResult> {
     this.log('search', [q, o]);

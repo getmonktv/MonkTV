@@ -100,13 +100,14 @@ has no lazy chunks), the source plugins and the core-js modules; splitting store
   step, then Live); the `window.__tuo` debug handle is only read for worker, sync, playback and EPG-addon state. The shell sends a
   device without sources to onboarding; onboarding leaves by itself, so the §3 result and the Cinemeta opt-in step are shown.
 - **Settings backend** (`services.settings`, read by Settings/Onboarding): public prefs are JSON values in localStorage
-  (`tuo:set:<key>`, in-memory fallback). Secret values typed there (e.g. a TMDB key) stay in memory for the session only,
-  because the DataClient has no RPC to the worker's IDB `secrets` store yet. What reads the other keys
+  (`tuo:set:<key>`, in-memory fallback). Secret values typed there (e.g. a TMDB key) are saved in the worker's IDB
+  `secrets` store (`uiSecrets` / `setUiSecret` RPC), never in localStorage. What reads the other keys
   (`app/src/screens/settings/prefs.ts`): per-source settings (format preference, User-Agent) are merged into the resolver
   cfg by the PlaybackController; EPG URLs, the per-source EPG URL override and the source/channel offsets go to the data
   host (`setEpgPrefs` RPC; XMLTV URLs are tried user first, then the provider's; a change re-ingests the guide);
   "OK previews first" becomes the Live screen's `okPreviews` param; the default audio/subtitle languages are applied once
-  per session when the tracks are known. Metadata toggles are read by Settings/Onboarding only (enrichment is stretch).
+  per session when the tracks are known. The metadata toggles choose the
+  public catalogue (`app/src/content`): TMDB with its key, else Cinemeta, else none. `?metaBase=<local mock URL>` is test only.
 - `plugins.worker.ts` also exports `descriptors` (every descriptor, incl. the Stalker one) and `inBuild` next to the default
   `satisfies AppPluginsWorker` object: the worker runs `addSource`/detect and must know the Stalker shape to refuse it without
   an Xtream request.

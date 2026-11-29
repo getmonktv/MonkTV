@@ -149,7 +149,8 @@ export function MetaProviderRow(p: { entry: MetaProviderEntry; locale?: 'it' | '
       {d.secrets.map((k) => {
         const f = d.settings.find((x) => x.key === k);
         return <SecretSetting key={k} backend={backend} skey={PREF.metaSecret(e.id, k)} label={fieldLabel(s, k, f ? f.label : k)} testID={`meta-${e.id}-${k}`} s={s}
-          onChange={() => { setTick((t) => t + 1); if (!d.secrets.every((x) => backend.secrets.has(PREF.metaSecret(e.id, x)))) setEnabled(false); }} />;
+          onChange={() => { setTick((t) => t + 1); // A saved key turns the provider on, a removed one turns it off.
+            setEnabled(d.secrets.every((x) => backend.secrets.has(PREF.metaSecret(e.id, x)))); }} />;
       })}
       <View style={styles.row}>
         {d.optIn && !accepted ? (

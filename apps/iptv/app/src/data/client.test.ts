@@ -3,7 +3,7 @@
 // port, storage warnings, and which hot sections it asks for.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessageChannel } from 'node:worker_threads';
-import { migrateUser, sectionFromExport, SNAPSHOT_FORMAT, type HotExport } from '@tuo/catalog-store';
+import { createCatalogStore, migrateUser, sectionFromExport, SNAPSHOT_FORMAT, type HotExport } from '@tuo/catalog-store';
 import { createMemoryBackend, type MemoryBackend } from '@tuo/catalog-store/memory';
 import type { ItemKey, MediaKind, SourceRecord } from '@tuo/source-core';
 import { bootDataPort, createDataClient, PING_TIMEOUT_MS } from './client';
@@ -187,6 +187,143 @@ describe.each(Object.keys(PORTS))('user state over %s', (kind) => {
     }
     expect((backend.kvMap.get('user') as { epg: unknown }).epg).toEqual({ src_a: {} });
   });
+});
+
+describe('user writes before the stored record is loaded', () => {
+  const LIVE = 'src_a|live|1' as ItemKey, SEEN = 'src_a|live|2' as ItemKey;
+  /** A stored record with a favourite, progress and a PIN. */
+  async function stored(): Promise<MemoryBackend> {
+    const b = createMemoryBackend();
+    const [ui, side] = localPortPair();
+    serveHost(side, () => Promise.resolve(b));
+    const rpc = createRpcClient(ui);
+    await rpc.call('init', {});
+    await rpc.call('user', { op: 'setFavorite', a: [LIVE, true] });
+    await rpc.call('user', { op: 'setProgress', a: [LIVE, { pos: 1, dur: 2, at: 3 }] });
+    await rpc.call('user', { op: 'pinSet', pin: '1234' });
+    return b;
+  }
+  /** A new host whose first read of the user record waits for `first`; `asked` resolves when the host asks for it. */
+  function slow(b: MemoryBackend, first: () => Promise<unknown>) {
+    const get = b.kv.get;
+    let n = 0;
+    let mark = (): void => undefined;
+    const asked = new Promise<void>((r) => { mark = r; });
+    b.kv.get = (k) => { if (k !== 'user' || n++) return get(k); mark(); return first().then(() => get(k)); };
+    const [ui, side] = localPortPair();
+    serveHost(side, () => Promise.resolve(b));
+    return { rpc: createRpcClient(ui), asked };
+  }
+
+  it('wait for it: favourite, progress and PIN stay, the history item is added, the order is kept', async () => {
+    const b = await stored();
+    let release = (): void => undefined;
+    const gate = new Promise<void>((r) => { release = r; });
+    const { rpc, asked } = slow(b, () => gate);
+    const init = rpc.call('init', {});
+    await asked;
+    const writes = [
+      rpc.call('user', { op: 'pushHistory', a: [LIVE] }), rpc.call('user', { op: 'pushHistory', a: [SEEN] }),
+      rpc.call('user', { op: 'setFavorite', a: [SEEN, true] }), rpc.call('user', { op: 'setFavorite', a: [SEEN, false] }),
+    ];
+    await new Promise((r) => setTimeout(r, 10));
+    release();
+    await init;
+    await Promise.all(writes);
+    const rec = b.kvMap.get('user') as ReturnType<typeof migrateUser>;
+    expect([rec.favorites, rec.history, rec.progress]).toEqual([[LIVE], [SEEN, LIVE], { [LIVE]: { pos: 1, dur: 2, at: 3 } }]);
+    expect([await rpc.call('pinVerify', '1234'), await rpc.call('pinVerify', '0000')]).toEqual([true, false]);
+  });
+
+  it('a PIN check waits for it too: a wrong PIN never passes early', async () => {
+    const b = await stored();
+    let release = (): void => undefined;
+    const gate = new Promise<void>((r) => { release = r; });
+    const { rpc, asked } = slow(b, () => gate);
+    const init = rpc.call('init', {});
+    await asked;
+    const wrong = rpc.call('pinVerify', '0000'), right = rpc.call('pinVerify', '1234');
+    await new Promise((r) => setTimeout(r, 10));
+    release();
+    await init;
+    expect([await wrong, await right]).toEqual([false, true]);
+  });
+
+  it('a failed load rejects them, then and later, and nothing is overwritten', async () => {
+    const b = await stored();
+    const before = JSON.stringify(b.kvMap.get('user'));
+    let fail = (): void => undefined;
+    const { rpc, asked } = slow(b, () => new Promise((_r, j) => { fail = () => j(new Error('read failed')); }));
+    const init = rpc.call('init', {});
+    init.catch(() => undefined);
+    await asked;
+    const early = rpc.call('user', { op: 'pushHistory', a: [SEEN] });
+    early.catch(() => undefined);
+    const pin = rpc.call('user', { op: 'pinClear' });
+    pin.catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 10));
+    fail();
+    await expect(init).rejects.toThrow('read failed');
+    await expect(early).rejects.toThrow('read failed');
+    await expect(pin).rejects.toThrow('read failed');
+    await expect(rpc.call('user', { op: 'setFavorite', a: [SEEN, true] })).rejects.toThrow('read failed');
+    expect(JSON.stringify(b.kvMap.get('user'))).toBe(before);
+  });
+
+  it('a start that fails in another step does not leave them waiting', async () => {
+    const b = await stored();
+    b.inject('manifests', new Error('no manifests'));
+    const [ui, side] = localPortPair();
+    serveHost(side, () => Promise.resolve(b));
+    const rpc = createRpcClient(ui);
+    await expect(rpc.call('init', {})).rejects.toThrow('no manifests');
+    const u = await rpc.call('user', { op: 'pushHistory', a: [SEEN] });
+    expect([u.favorites, u.history]).toEqual([[LIVE], [SEEN]]);
+  });
+});
+
+it('the app\'s own secrets are kept in the secrets store across hosts, under their own prefix, and never in the kv store', async () => {
+  const b = createMemoryBackend();
+  const open = () => {
+    const [ui, side] = PORTS.MessageChannel!();
+    serveHost(side, () => Promise.resolve(b));
+    return createDataClient({ boot: Promise.resolve({ rpc: createRpcClient(ui), thread: 'ui' }), prefs: memPrefs() });
+  };
+  await open().setUiSecret('meta:tmdb:apiKey', '0123456789');              // sent before init has answered: it waits
+  expect(Array.from(b.secretMap)).toEqual([['ui:meta:tmdb:apiKey', '0123456789']]);
+  expect(JSON.stringify(Array.from(b.kvMap))).not.toContain('0123456789');
+  const next = open();
+  expect(await next.uiSecrets(['meta:tmdb:apiKey', 'meta:x:y'])).toEqual({ 'meta:tmdb:apiKey': '0123456789' });
+  expect((await next.diagnostics()).join()).not.toContain('0123456789');
+  await next.setUiSecret('meta:tmdb:apiKey');
+  expect(b.secretMap.size).toBe(0);
+});
+
+it('matchTitles waits for the user record, so a locked category is never shown', async () => {
+  const b = createMemoryBackend();
+  const store = createCatalogStore(b, { deviceClass: 'desktop', now: () => 0 });
+  await store.open();
+  const w = store.writer('src_a', ['movie']);
+  w.movie!.categories([{ rid: 'a', name: 'Film', order: 0 }, { rid: 'b', name: 'Altri', order: 1 }]);
+  await w.movie!.rows([{ rid: 1, name: 'Matrix (1999)', cats: [0], tmdb: 603, ext: 4 }, { rid: 2, name: 'Matrix (1999)', cats: [1], tmdb: 603, ext: 4 }]);
+  await w.commit();
+  await store.user.setGroups('src_a', { hidden: [], renamed: {}, locked: ['b'] });
+  const get = b.kv.get;
+  let release = (): void => undefined;
+  let mark = (): void => undefined;
+  const gate = new Promise<void>((r) => { release = r; }), asked = new Promise<void>((r) => { mark = r; });
+  b.kv.get = (k) => { if (k !== 'user') return get(k); mark(); return gate.then(() => get(k)); };
+  const [ui, side] = PORTS.MessageChannel!();
+  serveHost(side, () => Promise.resolve(b));
+  const data = createDataClient({ boot: Promise.resolve({ rpc: createRpcClient(ui), thread: 'ui' }), prefs: memPrefs() });
+  await asked;
+  await new Promise((r) => setTimeout(r, 10));                             // the rows are loaded by now
+  const early = data.matchTitles([{ tmdb: 603, titles: ['Matrix'], year: 1999 }]);
+  await new Promise((r) => setTimeout(r, 10));                             // the call has reached the host
+  release();
+  expect(await early).toEqual([[{ source: 'src_a', idx: 0, sure: true }]]);
+  expect(await data.matchTitles([{ titles: ['Matrix'], year: 1999 }])).toEqual([[]]);
+  expect(await data.matchTitles([{ titles: ['Matrix'], year: 1999 }], { deep: true })).toEqual([[{ source: 'src_a', idx: 0, sure: true }]]);
 });
 
 describe('hot sections', () => {

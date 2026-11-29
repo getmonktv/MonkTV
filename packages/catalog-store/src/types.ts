@@ -114,6 +114,11 @@ export interface SearchHit { source: SourceId; kind: MediaKind; idx: number; sco
 /** Plain data (crosses postMessage): the previous query and the matched idxs per section, for uFuzzy's `filter(…, prevIdxs)`. */
 export interface SearchToken { readonly q: string; readonly source?: SourceId; readonly idxs: Partial<Record<MediaKind, readonly number[]>> }
 
+/** A public title to find in the library: its TMDB id, every known title and its year. */
+export interface TitleQuery { tmdb?: number; titles: readonly string[]; year?: number }
+/** A library movie for a TitleQuery. Not `sure` = only a possible match (the rules are in match.ts). */
+export interface TitleMatch { source: SourceId; idx: number; sure: boolean }
+
 /** Result of CatalogStore.open (versioning and recovery, DESIGN §2.2). */
 export interface OpenReport {
   backend: 'idb' | 'sqlite' | 'memory';

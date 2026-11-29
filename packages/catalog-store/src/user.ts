@@ -1,5 +1,6 @@
 // User state (DESIGN §2.1 "Watch progress", §5.6 EPG matches, §5.7): one kv record `user`, held in memory after open,
-// written through a serial queue. USER_FORMAT migrations run on load.
+// written through a serial queue. USER_FORMAT migrations run on load. Writes made before the stored record is loaded wait
+// for it (in order), and are rejected when it cannot be read: a default record never replaces the stored one.
 //
 // PIN: salted SHA-256 via crypto.subtle when present. Without it (e.g. an insecure file:// origin on an old TV) a
 // documented WEAK fallback is used: 1,000 rounds of FNV-1a over salt + pin. The parental PIN is a UI lock against
@@ -92,15 +93,37 @@ export class KvUserState implements UserState {
   private fav = new Set<string>();
   private q: Promise<void> = Promise.resolve();
   private readonly subs = new Set<() => void>();
+  private state: 'loading' | 'loaded' | 'failed' = 'loading';
+  private loadError: unknown;
+  /** Writes made while loading, in order. */
+  private early: { run(): void; reject(e: unknown): void }[] = [];
 
   constructor(private readonly kv: Backend['kv']) {}
 
   async load(): Promise<void> {
-    const raw = await this.kv.get('user');
-    const before = (raw as { format?: number } | undefined)?.format;
-    this.rec = migrateUser(raw);
-    this.fav = new Set(this.rec.favorites);
-    if (raw !== undefined && before !== USER_FORMAT) await this.save();
+    if (this.state === 'failed') this.state = 'loading';
+    let raw: unknown;
+    try {
+      raw = await this.kv.get('user');
+      this.rec = migrateUser(raw);
+      this.fav = new Set(this.rec.favorites);
+    } catch (e) {
+      this.state = 'failed';
+      this.loadError = e;
+      this.early.splice(0).forEach((w) => w.reject(e));
+      throw e;
+    }
+    this.state = 'loaded';
+    const migrated = raw !== undefined && (raw as { format?: number } | null)?.format !== USER_FORMAT ? this.save() : undefined;
+    this.early.splice(0).forEach((w) => w.run());
+    await migrated;
+  }
+
+  /** Runs `change` (which edits `rec` and saves it) now, or once the stored record is loaded. */
+  private write(change: () => Promise<void>): Promise<void> {
+    if (this.state === 'loaded') return change();
+    if (this.state === 'failed') return Promise.reject(this.loadError);
+    return new Promise((resolve, reject) => { this.early.push({ run: () => { change().then(resolve, reject); }, reject }); });
   }
 
   private save(): Promise<void> {
@@ -113,19 +136,23 @@ export class KvUserState implements UserState {
   favorites(): readonly ItemKey[] { return this.rec.favorites as ItemKey[]; }
   isFavorite(k: ItemKey): boolean { return this.fav.has(k); }
   setFavorite(k: ItemKey, on: boolean): Promise<void> {
-    if (on === this.fav.has(k)) return Promise.resolve();
-    if (on) { this.fav.add(k); this.rec.favorites.push(k); } else { this.fav.delete(k); this.rec.favorites = this.rec.favorites.filter((x) => x !== k); }
-    return this.save();
+    return this.write(() => {
+      if (on === this.fav.has(k)) return Promise.resolve();
+      if (on) { this.fav.add(k); this.rec.favorites.push(k); } else { this.fav.delete(k); this.rec.favorites = this.rec.favorites.filter((x) => x !== k); }
+      return this.save();
+    });
   }
   history(): readonly ItemKey[] { return this.rec.history as ItemKey[]; }
   pushHistory(k: ItemKey): Promise<void> {
-    this.rec.history = [k, ...this.rec.history.filter((x) => x !== k)].slice(0, HISTORY_MAX);
-    return this.save();
+    return this.write(() => {
+      this.rec.history = [k, ...this.rec.history.filter((x) => x !== k)].slice(0, HISTORY_MAX);
+      return this.save();
+    });
   }
   progress(k: ItemKey | EpisodeKey): ProgressEntry | undefined { return this.rec.progress[k]; }
   setProgress(k: ItemKey | EpisodeKey, p: ProgressEntry): Promise<void> {
-    this.rec.progress[k] = { pos: p.pos, dur: p.dur, at: p.at };
-    return this.save();
+    const copy = { pos: p.pos, dur: p.dur, at: p.at };
+    return this.write(() => { this.rec.progress[k] = copy; return this.save(); });
   }
   isWatched(k: ItemKey | EpisodeKey): boolean {
     const m = this.rec.watched[k];
@@ -133,36 +160,42 @@ export class KvUserState implements UserState {
     return isWatchedProgress(this.rec.progress[k]);
   }
   setWatched(keys: readonly (ItemKey | EpisodeKey)[], watched: boolean): Promise<void> {
-    for (const k of keys) this.rec.watched[k] = watched ? 1 : 0;
-    return this.save();
+    const copy = keys.slice();
+    return this.write(() => {
+      for (const k of copy) this.rec.watched[k] = watched ? 1 : 0;
+      return this.save();
+    });
   }
   groups(source: SourceId): GroupPrefs { return this.rec.groups[source] ?? { hidden: [], renamed: {}, locked: [] }; }
   setGroups(source: SourceId, prefs: GroupPrefs): Promise<void> {
-    this.rec.groups[source] = { hidden: prefs.hidden.slice(), renamed: { ...prefs.renamed }, locked: prefs.locked.slice(),
+    const copy = { hidden: prefs.hidden.slice(), renamed: { ...prefs.renamed }, locked: prefs.locked.slice(),
       ...(prefs.order ? { order: prefs.order.slice() } : {}) };
-    return this.save();
+    return this.write(() => { this.rec.groups[source] = copy; return this.save(); });
   }
   epgMatch(source: SourceId, rid: RemoteId): string | undefined { return this.rec.epg[source]?.[String(rid)]; }
   setEpgMatch(source: SourceId, rid: RemoteId, epgId: string | undefined): Promise<void> {
-    const m = this.rec.epg[source] ?? (this.rec.epg[source] = {});
-    if (epgId === undefined) delete m[String(rid)]; else m[String(rid)] = epgId;
-    return this.save();
+    return this.write(() => {
+      const m = this.rec.epg[source] ?? (this.rec.epg[source] = {});
+      if (epgId === undefined) delete m[String(rid)]; else m[String(rid)] = epgId;
+      return this.save();
+    });
   }
   readonly pin = {
     isSet: (): boolean => !!this.rec.pin,
     set: async (pin: string): Promise<void> => {
       const algo = subtle() ? 'sha256' as const : 'fnv-weak' as const;
       const salt = newSalt();
-      this.rec.pin = { algo, salt, hash: await hashPin(pin, salt, algo) };
-      return this.save();
+      const hash = await hashPin(pin, salt, algo);
+      return this.write(() => { this.rec.pin = { algo, salt, hash }; return this.save(); });
     },
     verify: async (pin: string): Promise<boolean> => {
+      await this.write(() => Promise.resolve()); // before the stored record is loaded there is no PIN, and any PIN would pass
       const p = this.rec.pin;
       if (!p) return true;
       if (p.algo === 'sha256' && !subtle()) return false;
       return (await hashPin(pin, p.salt, p.algo)) === p.hash;
     },
-    clear: (): Promise<void> => { delete this.rec.pin; return this.save(); },
+    clear: (): Promise<void> => this.write(() => { delete this.rec.pin; return this.save(); }),
   };
   on(cb: () => void): () => void { this.subs.add(cb); return () => { this.subs.delete(cb); }; }
 }

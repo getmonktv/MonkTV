@@ -12,13 +12,14 @@ import {
   buildWindow, EPG_INDEX_KEY, EpgBuilder, epgDescKey, epgKey, firstEndingAfter, normCh, type EpgData, type EpgDesc,
 } from './epg';
 import { exportSection, loadSection, secretIdsOf, secretTableKey, type HotExport } from './hot';
+import { MAX_MATCHES, matchSection, wantedOf } from './match';
 import { PrefixTable, SectionBuilder, unref } from './pack';
 import { canReuse, MAX_PER_SECTION, needleOf, searchHaystack, TOKEN_IDXS_MAX } from './search';
 import { SectionImpl } from './section';
 import {
   isQuotaError, SNAPSHOT_FORMAT, StoreError, type Backend, type CatalogStore, type EpgSink, type EpgWindow, type Manifest,
   type ManifestSection, type MetaId, type OpenReport, type SearchHit, type SearchOptions, type SearchResult,
-  type StoreWarning,
+  type StoreWarning, type TitleMatch, type TitleQuery,
 } from './types';
 import { KvUserState } from './user';
 
@@ -48,6 +49,9 @@ export interface CatalogStoreExt<MetaRec extends object> extends CatalogStore<Me
   writer(source: SourceId, kinds: readonly MediaKind[], o?: WriterOptions): StoreWriter;
   /** Hot columns as transferable copies for the UI thread (`only` = a subset, e.g. the derived columns after derive). */
   exportHot(source: SourceId, kind: MediaKind, only?: readonly string[]): HotExport | undefined;
+  /** Movies of every source that match public titles, one list per query: the sure ones first, then provider order. The
+   *  same rows as search are left out (adult, locked). `deep` also compares titles, not only TMDB ids. */
+  matchTitles(qs: readonly TitleQuery[], o?: { deep?: boolean }): TitleMatch[][];
   /** Removes a source: manifest, chunks, secret prefixes, EPG. */
   removeSource(source: SourceId): Promise<void>;
   /** Warnings raised since open. */
@@ -143,6 +147,9 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
   }
 
   async function open(): Promise<OpenReport> {
+    // Started first: user writes wait for it, so they must also settle when a later step fails.
+    const userLoad = user.load();
+    userLoad.catch(() => undefined); // awaited below
     const resync: SourceId[] = [];
     const all = await backend.manifests();
     for (const m of all) {
@@ -154,7 +161,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     if (resync.length) warn('resync');
     // Independent of each other; orphans only after the old formats are gone.
     const [orphansDeleted, idx] = await Promise.all([
-      backend.deleteOrphans(), backend.kv.get(EPG_INDEX_KEY), user.load(), details.load(), meta.load(),
+      backend.deleteOrphans(), backend.kv.get(EPG_INDEX_KEY), userLoad, details.load(), meta.load(),
     ]);
     epgIndex = idx && typeof idx === 'object' ? { ...(idx as Record<string, number>) } : {};
     const report: { -readonly [K in keyof OpenReport]: OpenReport[K] } = {
@@ -352,6 +359,19 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     return { hits, token };
   }
 
+  function matchTitles(qs: readonly TitleQuery[], mo: { deep?: boolean } = {}): TitleMatch[][] {
+    const wanted = qs.map(wantedOf);
+    const out = qs.map((): TitleMatch[] => []);
+    loaded.forEach((L, source) => {
+      const s = L.sections.movie;
+      if (!s) return;
+      const found = matchSection(s, wanted, allowFn(source, 'movie', s, false), mo.deep ? hayOf(L, 'movie') : undefined);
+      found.forEach((list, qi) => { for (const x of list) out[qi]!.push({ source, idx: x.idx, sure: x.sure }); });
+    });
+    return out.map((l) => l.filter((x) => x.sure).concat(l.filter((x) => !x.sure)).slice(0, MAX_MATCHES));
+  }
+
+  /** Rows that search and matchTitles may return. */
   function allowFn(source: SourceId, kind: MediaKind, s: SectionImpl, includeAdult: boolean): (i: number) => boolean {
     const locked = user.groups(source).locked;
     let hidden: Uint8Array | undefined;
@@ -505,6 +525,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     derive,
     row,
     search,
+    matchTitles,
     epg,
     episodes,
     details,

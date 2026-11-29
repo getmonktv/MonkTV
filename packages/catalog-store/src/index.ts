@@ -10,5 +10,6 @@ export { KvTtlCache, DAY } from './cache';
 export { USER_FORMAT, USER_MIGRATIONS, migrateUser, isWatchedProgress } from './user';
 export type { UserRecord } from './user';
 export { splitUrl } from './pack';
+export { comparableTitle } from './match';
 export { canReuse as canReuseSearchToken, MAX_PER_SECTION } from './search';
 export { COLS, CHUNK_ELEMS } from './columns';

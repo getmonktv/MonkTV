@@ -5,7 +5,7 @@
 // The TMDB typings package is a root devDependency for type tests only and is never imported here.
 import { createPriorityDispatcher, failedResult, parseMetaId, scoreMatch, tmdbId } from '@tuo/meta-core';
 import type {
-  ImageRef, MetaContext, MetaField, MetaId, MetaMatch, MetaProvider, MetaQuery, MetaRecord, PriorityDispatcher,
+  ContentCard, ContentListId, ImageRef, MetaContent, MetaContext, MetaField, MetaId, MetaMatch, MetaProvider, MetaQuery, MetaRecord, PriorityDispatcher,
 } from '@tuo/meta-core';
 import type { TmdbFindResult, TmdbImage, TmdbMovieDetails, TmdbMovieResult, TmdbSearch, TmdbTvDetails, TmdbTvResult } from './wire';
 
@@ -22,12 +22,18 @@ export interface TmdbOptions {
   timeoutMs?: number;
 }
 
+type TmdbRow = TmdbMovieResult & TmdbTvResult;
 type Params = Record<string, string | number | undefined>;
 
 const PROVIDES: readonly MetaField[] = ['title', 'plot', 'cast', 'images', 'logo', 'ratings.tmdb', 'trailer', 'genres'];
 const MAX_BYTES = 2 * 1024 * 1024;
 const CAST_MAX = 20;
 const SEARCH_MAX = 10;
+
+/** Documented list endpoints ('$' = movie or tv; trending of the week). "now" is in cinemas, or on the air for TV. */
+const LISTS: Partial<Record<ContentListId, string>> = {
+  trending: 'trending/$/week', now: '$/now_playing', popular: '$/popular', top: '$/top_rated',
+};
 
 /** lang → lang-REGION → en, deduplicated ('it-IT' → ['it', 'it-IT', 'en']). */
 export function languageChain(lang: string): string[] {
@@ -45,6 +51,45 @@ const yearOf = (d: string | undefined): number | undefined => {
 };
 const img = (p: string | null | undefined): ImageRef | undefined => (p ? { host: 'tmdb', path: p } : undefined);
 
+// Movies have title, original_title and release_date; TV shows have name, original_name and first_air_date instead.
+const titleOf = (j: TmdbRow): string | undefined => j.title || j.name;
+const originalOf = (j: TmdbRow): string | undefined => j.original_title || j.original_name;
+const rowYear = (j: TmdbRow): number | undefined => yearOf(j.release_date || j.first_air_date);
+
+/** Fields that details and list rows share. */
+function common(j: TmdbRow, kind: 'movie' | 'series') {
+  const r: Pick<MetaRecord, 'id' | 'tmdb' | 'title' | 'overview' | 'year' | 'poster' | 'backdrop'> = { id: tmdbId(kind, j.id), tmdb: j.id };
+  const title = titleOf(j), y = rowYear(j);
+  if (title) r.title = title;
+  if (j.overview) r.overview = j.overview;
+  if (y) r.year = y;
+  const poster = img(j.poster_path), backdrop = img(j.backdrop_path);
+  if (poster) r.poster = poster;
+  if (backdrop) r.backdrop = backdrop;
+  return r;
+}
+const ratingOf = (j: TmdbRow): number | undefined => (j.vote_count ? j.vote_average : undefined);
+
+/** A list or search row; undefined for adult rows and rows without an id or a title. */
+function cardOf(j: TmdbRow, kind: 'movie' | 'series'): ContentCard | undefined {
+  const r = common(j, kind);
+  if (j.adult || !(j.id > 0) || !r.title) return undefined;
+  const c = Object.assign(r, { kind }) as ContentCard;
+  const orig = originalOf(j), rating = ratingOf(j);
+  if (orig) c.originalTitle = orig;
+  if (rating !== undefined) c.rating = rating;
+  return c;
+}
+
+/** Every known title once: localized, original, translated and alternative ones. */
+function titlesOf(j: TmdbMovieDetails & TmdbTvDetails): string[] {
+  const out = [titleOf(j), originalOf(j)];
+  for (const t of (j.translations && j.translations.translations) || []) out.push(t.data && (t.data.title || t.data.name));
+  const alt = j.alternative_titles;
+  for (const t of (alt && (alt.titles || alt.results)) || []) out.push(t.title);
+  return Array.from(new Set(out.map((t) => (t || '').trim()).filter(Boolean)));
+}
+
 function pickLogo(logos: readonly TmdbImage[] | undefined, primary: string): ImageRef | undefined {
   if (!logos || !logos.length) return undefined;
   const by = (l: string | null): TmdbImage | undefined => logos.find((x) => (x.iso_639_1 || null) === l && !!x.file_path);
@@ -52,13 +97,8 @@ function pickLogo(logos: readonly TmdbImage[] | undefined, primary: string): Ima
 }
 
 function mapDetails(j: TmdbMovieDetails & TmdbTvDetails, kind: 'movie' | 'series', primary: string): Partial<MetaRecord> {
-  const r: Partial<MetaRecord> = { id: tmdbId(kind, j.id), tmdb: j.id };
-  const title = kind === 'movie' ? j.title : j.name;
-  if (title) r.title = title;
-  if (j.overview) r.overview = j.overview;
-  const y = yearOf(kind === 'movie' ? j.release_date : j.first_air_date);
-  if (y) r.year = y;
-  const rt = kind === 'movie' ? j.runtime : j.episode_run_time && j.episode_run_time[0];
+  const r: Partial<MetaRecord> = common(j, kind);
+  const rt = j.runtime || (j.episode_run_time && j.episode_run_time[0]);
   if (rt) r.runtimeMin = rt;
   if (j.genres && j.genres.length) r.genres = j.genres.map((g) => g.name || '').filter(Boolean);
   const cast = j.credits && j.credits.cast;
@@ -76,16 +116,17 @@ function mapDetails(j: TmdbMovieDetails & TmdbTvDetails, kind: 'movie' | 'series
     : (j.created_by || []).map((c) => c.name || '');
   const d = dir.filter(Boolean);
   if (d.length) r.director = d;
-  const poster = img(j.poster_path), backdrop = img(j.backdrop_path), logo = pickLogo(j.images && j.images.logos, primary);
-  if (poster) r.poster = poster;
-  if (backdrop) r.backdrop = backdrop;
+  const logo = pickLogo(j.images && j.images.logos, primary);
   if (logo) r.logo = logo;
-  if (j.vote_count && typeof j.vote_average === 'number') r.ratings = { tmdb: j.vote_average };
+  const rating = ratingOf(j);
+  if (rating !== undefined) r.ratings = { tmdb: rating };
   const vids = (j.videos && j.videos.results || []).filter((v) => v.site === 'YouTube' && !!v.key);
   const trailer = vids.find((v) => v.type === 'Trailer' && v.iso_639_1 === primary) || vids.find((v) => v.type === 'Trailer') || vids.find((v) => v.type === 'Teaser');
   if (trailer) r.trailerYt = trailer.key as string;
   const imdb = (j.external_ids && j.external_ids.imdb_id) || j.imdb_id;
   if (imdb) r.imdb = imdb;
+  const titles = titlesOf(j);
+  if (titles.length) r.titles = titles;
   return r;
 }
 
@@ -114,10 +155,10 @@ export function createTmdb(o: TmdbOptions = {}): MetaProvider {
     }
   }
 
-  async function search(ctx: MetaContext, q: MetaQuery, year: number | undefined): Promise<TmdbSearch<TmdbMovieResult & TmdbTvResult> | undefined> {
-    const movie = q.kind === 'movie';
-    const p: Params = { query: q.title.title, include_adult: 'false', language: languageChain(ctx.lang)[0] };
-    if (year) p[movie ? 'year' : 'first_air_date_year'] = year;
+  function search(ctx: MetaContext, kind: 'movie' | 'series', query: string, year?: number): Promise<TmdbSearch<TmdbRow> | undefined> {
+    const movie = kind === 'movie';
+    const p: Params = { query, include_adult: 'false', language: languageChain(ctx.lang)[0] };
+    p[movie ? 'year' : 'first_air_date_year'] = year;
     return req(ctx, movie ? 'search/movie' : 'search/tv', p);
   }
 
@@ -132,17 +173,16 @@ export function createTmdb(o: TmdbOptions = {}): MetaProvider {
     }
     if (!q.title.title) return [];
     const year = q.year || q.title.year;
-    let r = await search(ctx, q, year);
+    let r = await search(ctx, q.kind, q.title.title, year);
     // TMDB's year filter is exact; one retry without it lets the ±1 year case score (+8) instead of vanishing.
-    if (r && year && !(r.results && r.results.length)) r = await search(ctx, q, undefined);
+    if (r && year && !(r.results && r.results.length)) r = await search(ctx, q.kind, q.title.title);
     if (!r) return failedResult([]);
     const out: MetaMatch[] = [];
     for (const c of (r.results || []).slice(0, SEARCH_MAX)) {
       if (typeof c.id !== 'number') continue;
-      const y = yearOf(movie ? c.release_date : c.first_air_date);
-      const names = movie ? [c.title, c.original_title] : [c.name, c.original_name];
+      const y = rowYear(c);
       let score = 0;
-      for (const n of names) if (n) score = Math.max(score, scoreMatch(y ? { title: n, year: y } : { title: n }, q));
+      for (const n of [titleOf(c), originalOf(c)]) if (n) score = Math.max(score, scoreMatch(y ? { title: n, year: y } : { title: n }, q));
       out.push({ id: tmdbId(q.kind, c.id), score, via: 'title-year' });
     }
     return out.sort((a, b) => b.score - a.score);
@@ -170,6 +210,7 @@ export function createTmdb(o: TmdbOptions = {}): MetaProvider {
     if (wants('images') || wants('logo')) append.push('images');
     append.push('external_ids'); // always: the IMDb id links Cinemeta
     if (wants('trailer')) append.push('videos');
+    if (wants('title')) append.push('translations', 'alternative_titles');
     const path = `${kind === 'movie' ? 'movie' : 'tv'}/${num}`;
     const main = await req<TmdbMovieDetails & TmdbTvDetails>(ctx, path, {
       language: primary, append_to_response: append.join(','), include_image_language: primary === 'en' ? 'en,null' : `${primary},en,null`,
@@ -181,7 +222,7 @@ export function createTmdb(o: TmdbOptions = {}): MetaProvider {
       for (const l of chain.slice(1)) {
         const r = await req<TmdbMovieDetails & TmdbTvDetails>(ctx, path, { language: l });
         if (!r) break;
-        const t = kind === 'movie' ? r.title : r.name;
+        const t = titleOf(r);
         if (!rec.title && t) rec.title = t;
         if (!rec.overview && r.overview) { rec.overview = r.overview; lang = l; }
         if (rec.overview) break;
@@ -192,7 +233,20 @@ export function createTmdb(o: TmdbOptions = {}): MetaProvider {
     return rec;
   }
 
-  return { id: 'tmdb', apiVersion: 1, needsKey: true, languages: 'any', provides: PROVIDES, ids: ['tmdb'], lookup, fetch: fetchRecord };
+  const cards = (kind: 'movie' | 'series', answer: Promise<TmdbSearch<TmdbRow> | undefined>): Promise<ContentCard[]> => answer.then((r) => (
+    r ? (r.results || []).map((x) => cardOf(x, kind)).filter((c): c is ContentCard => !!c) : failedResult([])));
+  const content: MetaContent = {
+    lists: Object.keys(LISTS) as ContentListId[],
+    async list(kind, id, page, ctx) {
+      const path = LISTS[id], movie = kind === 'movie';
+      // Only the search endpoints document include_adult: list rows marked adult are dropped by cardOf.
+      return path ? cards(kind, req(ctx, !movie && id === 'now' ? 'tv/on_the_air' : path.replace('$', movie ? 'movie' : 'tv'),
+        { language: languageChain(ctx.lang)[0], page: page > 1 ? page : undefined })) : [];
+    },
+    search: async (kind, q, ctx) => (q.trim() ? cards(kind, search(ctx, kind, q.trim())) : []),
+  };
+
+  return { id: 'tmdb', apiVersion: 1, needsKey: true, languages: 'any', provides: PROVIDES, ids: ['tmdb'], lookup, fetch: fetchRecord, content };
 }
 
 // The registry entry and descriptor live in ./descriptor (pure, lazy load()); re-exported for the root entry.

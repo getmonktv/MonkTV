@@ -68,6 +68,8 @@ function xtreamOfTemplates(templates: unknown): { base: string; user: string; pa
 const KINDS: readonly MediaKind[] = ['live', 'movie', 'series'];
 const SOURCES_KEY = 'app:sources';
 const SYNC_KEY = 'app:sync';
+/** The app's own secrets in the secrets store (apart from the credential records and prefix tables). */
+export const UI_SECRET_PREFIX = 'ui:';
 const LOG_MAX = 300;
 /** The first sync after an add reuses the add-time account answer (the probe's user_info) when it is this fresh. */
 export const PROBE_ACCOUNT_REUSE_MS = 30_000;
@@ -570,6 +572,10 @@ export function createDataHost(deps: HostDeps): DataHost {
       return d;
     },
     search: (q, o) => need(store).search(q, o),
+    async matchTitles(qs, o) {
+      await initDone; // the locked categories come with the user record
+      return need(store).matchTitles(qs, o);
+    },
     async epgNowNext(source, idx) {
       const w = await need(store).epg.nowNext(idx, source);
       return withShortEpg(source, idx, w);
@@ -648,6 +654,23 @@ export function createDataHost(deps: HostDeps): DataHost {
       return userRecord();
     },
     pinVerify: (pin) => need(store).user.pin.verify(pin),
+    async uiSecrets(keys) {
+      const b = need(backend);
+      const out: Record<string, string> = {};
+      await Promise.all(keys.map(async (k) => {
+        const v = await b.secrets.get(UI_SECRET_PREFIX + k);
+        if (v === undefined) return;
+        if (v.length >= 3) secretValues.add(v); // as is: learnSecrets would read a digits-only key as a number
+        out[k] = v;
+      }));
+      return out;
+    },
+    setUiSecret(key, value) {
+      const s = need(backend).secrets;
+      if (value === undefined) return s.del(UI_SECRET_PREFIX + key);
+      if (value.length >= 3) secretValues.add(value);
+      return s.set(UI_SECRET_PREFIX + key, value);
+    },
     diagnostics: () => logLines.slice(),
   };
 

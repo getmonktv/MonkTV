@@ -126,6 +126,24 @@ describe('FakeDataClient.addSource', () => {
   });
 });
 
+describe('FakeDataClient.matchTitles', () => {
+  it('ids, and titles when deep; sure first; another film with the same id is only possible', async () => {
+    const d = make();
+    const row = await d.row(FAKE_SOURCE_ID, 'movie', 0);
+    const year = Number(/\((\d{4})\)/.exec(row.name)![1]);
+    const [deep, none, other] = await d.matchTitles([{ titles: [row.name], year }, { titles: ['Nothing like it'] }, { tmdb: 1, titles: [row.name], year }], { deep: true });
+    expect(deep!).toContainEqual({ source: FAKE_SOURCE_ID, idx: 0, sure: true });
+    expect([none, deep!.map((m) => m.sure).lastIndexOf(true) < deep!.filter((m) => m.sure).length]).toEqual([[], true]);
+    expect(other!.every((m) => m.idx !== 0 || m.sure)).toBe(true);
+    expect((await d.matchTitles([{ titles: [row.name], year }]))[0]).toEqual([]);
+    const details = await Promise.all(Array.from({ length: 5 }, (_, i) => d.detail({ source: FAKE_SOURCE_ID, kind: 'movie', rid: 50_000 + i })));
+    const at = details.findIndex((x) => x.tmdb);
+    const byId = (await d.matchTitles([{ tmdb: details[at]!.tmdb!, titles: ['Another film'] }]))[0]!;
+    expect(byId).toContainEqual({ source: FAKE_SOURCE_ID, idx: at, sure: false });
+    expect(d.calls.filter((c) => c.method === 'matchTitles').length).toBe(3);
+  });
+});
+
 describe('FakePlaybackController', () => {
   it('records calls and tracks state', async () => {
     const p = new FakePlaybackController();

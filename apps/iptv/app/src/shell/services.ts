@@ -1,6 +1,7 @@
 // Builds AppServices for a web/TV target (DESIGN §5.18): DataClient over the data worker (or the in-thread fallback),
-// PlaybackController with the build's preset, key map, keep-awake, lessons, perf marks.
-import { createLessonStore } from '@tuo/source-core';
+// PlaybackController with the build's preset, key map, keep-awake, lessons, perf marks, and the content runtime.
+import { createLessonStore, type FetchLike } from '@tuo/source-core';
+import { createContent, metaBaseParam } from '../content';
 import type { AppPluginsUi, AppServices, PerfMark } from '../contracts';
 import { bootDataPort, createDataClient, type AppDataClient } from '../data/client';
 import { createPlaybackController, type AppPlaybackController } from '../player/controller';
@@ -19,12 +20,20 @@ export interface WebAppServices extends AppServices { data: AppDataClient; playb
 export function createAppServices(plugins: AppPluginsUi): WebAppServices {
   const target = plugins.target;
   const prefs = createPrefs();
-  const settings = createSettingsBackend(prefs);
-  const chosen = settings.get<string>('app:locale');
   const boot = bootDataPort({ makeWorker: () => spawnDataWorker(), inThread: () => startInThreadHost() });
   const proto = pageProtocol();
   const base = { boot, prefs, readHot: idbHotReader(), descriptors: plugins.sources, deviceClass: target.deviceClass };
   const data = createDataClient(proto ? Object.assign(base, { pageProtocol: proto }) : base);
+  const settings = createSettingsBackend(prefs, { read: (keys) => data.uiSecrets(keys), write: (k, v) => data.setUiSecret(k, v) });
+  // The secrets store cannot list its keys: the plugins declare them.
+  const secretKeys = plugins.meta.reduce<string[]>((l, e) => l.concat(e.descriptor.secrets.map((k) => PREF.metaSecret(e.id, k))), []);
+  const locale = localeOf(deviceLocale());
+  const testBase = metaBaseParam(typeof location !== 'undefined' ? location.search : '');
+  const fetchLike: FetchLike = (url, init) => fetch(url, init as RequestInit) as unknown as ReturnType<FetchLike>;
+  const { content, meta } = createContent({
+    entries: plugins.meta, settings, hydrated: settings.hydrate(secretKeys), deviceLocale: locale, target, fetch: fetchLike,
+    ...(proto ? { pageProtocol: proto } : {}), ...(testBase ? { testBase } : {}),
+  });
   const seen = new Set<PerfMark>();
   const marks = (m: PerfMark): void => {
     // One-shot marks are recorded once; repeating ones (zap, back, category) every time.
@@ -66,11 +75,12 @@ export function createAppServices(plugins: AppPluginsUi): WebAppServices {
   let log: readonly string[] = [];
   const refreshLog = (): void => { void data.diagnostics().then((l) => { log = l; }, () => undefined); };
   data.sync.on(() => refreshLog());
+  const chosen = settings.get<string>(PREF.locale);
   return {
-    data, playback, muted, settings, target, keys: keyMapFor(target), marks,
+    data, playback, muted, settings, content, meta, target, keys: keyMapFor(target), marks,
     plugins: { sources: plugins.sources, meta: plugins.meta },
     diagnostics: { log: () => log },
     // The language picked in onboarding (`app:locale`) wins over the device locale.
-    locale: chosen === 'it' || chosen === 'en' ? chosen : localeOf(deviceLocale()),
+    locale: chosen === 'it' || chosen === 'en' ? chosen : locale,
   };
 }

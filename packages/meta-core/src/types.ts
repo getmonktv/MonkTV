@@ -16,7 +16,24 @@ export interface MetaRecord { id: MetaId; lang: string; title?: string; overview
   genres?: string[]; cast?: { name: string; role?: string; photo?: ImageRef }[]; director?: string[]; poster?: ImageRef;
   backdrop?: ImageRef; logo?: ImageRef; ratings?: { imdb?: number; tmdb?: number }; trailerYt?: string; imdb?: string; tmdb?: number;
   /** Additive (w2-meta): episode titles/stills of a series (Cinemeta `videos`). */
-  episodes?: MetaEpisode[] }
+  episodes?: MetaEpisode[];
+  /** Additive: every known title (localized, original, other languages), used to match library items exactly. */
+  titles?: string[] }
+
+// ── Public catalogue (content is separate from the sources that can play it) ─
+
+/** Public lists a provider can fill. Labels are honest: 'trending' is not "most watched". */
+export type ContentListId = 'trending' | 'popular' | 'now' | 'top' | 'featured';
+/** One title of a public list or search. */
+export interface ContentCard { id: MetaId; kind: 'movie' | 'series'; title: string; originalTitle?: string; year?: number; overview?: string;
+  poster?: ImageRef; backdrop?: ImageRef; rating?: number; tmdb?: number; imdb?: string }
+/** Optional part of a MetaProvider. Failures are non-fatal: `[]` marked with failedResult. */
+export interface MetaContent {
+  readonly lists: readonly ContentListId[];
+  list(kind: 'movie' | 'series', id: ContentListId, page: number, ctx: MetaContext): Promise<ContentCard[]>;
+  search(kind: 'movie' | 'series', q: string, ctx: MetaContext): Promise<ContentCard[]>;
+}
+
 export interface MetaProvider {
   readonly id: string; readonly apiVersion: 1; readonly needsKey: boolean; readonly languages: 'any' | readonly string[];
   readonly provides: readonly MetaField[];
@@ -24,6 +41,8 @@ export interface MetaProvider {
   readonly ids?: readonly MetaIdSpace[];
   lookup(q: MetaQuery, ctx: MetaContext): Promise<MetaMatch[]>;       // ids first, search last
   fetch(id: MetaId, want: readonly MetaField[], ctx: MetaContext): Promise<Partial<MetaRecord>>;
+  /** Additive: public lists and search. */
+  readonly content?: MetaContent;
 }
 export interface MetaContext { http: HttpRouter; signal: AbortSignalLike; lang: string; deviceClass: DeviceClass; baseUrl?: string /* tests */;
   /** Additive (w2-meta): dispatcher lane of this call (default 'immediate'; 'background' uses the router's background lane). */

@@ -6,7 +6,7 @@ import type {
   AddSourceResult, EpgProgram, EpisodeRow, ItemRef, MediaKind, MovieDetail, RemoteId, RowView, SeriesDetail, SourceId, SourceInput, SourceRecord,
 } from '@tuo/source-core';
 import type { EpgWindow, HotExport, SearchOptions, SearchResult, UserRecord, UserState } from '@tuo/catalog-store';
-import type { SyncStatus } from '../contracts';
+import type { SyncStatus, TitleMatch, TitleQuery } from '../contracts';
 
 /** Structural message port: Worker, DedicatedWorkerGlobalScope, MessagePort or the local pair below. */
 export interface PortLike {
@@ -49,6 +49,8 @@ export interface HostApi {
   /** User EPG sources and offsets (Settings): XMLTV URLs first, then the provider's; offsets in minutes. */
   setEpgPrefs(list: EpgPrefs[]): void;
   search(q: string, o: SearchOptions): Promise<SearchResult>;
+  /** Library movies that match public titles (local data only). */
+  matchTitles(qs: TitleQuery[], o: { deep?: boolean }): Promise<TitleMatch[][]>;
   epgNowNext(source: SourceId, idx: number[]): Promise<EpgWindow>;
   epgWindow(source: SourceId, idx: number[], from: number, to: number): Promise<EpgWindow>;
   epgArchive(ref: ItemRef): Promise<EpgProgram[]>;
@@ -62,6 +64,10 @@ export interface HostApi {
   admit(source: SourceId): Promise<AdmitAnswer | undefined>;
   user(op: UserOp): Promise<UserRecord>;
   pinVerify(pin: string): Promise<boolean>;
+  /** Saved values of the app's own secrets (e.g. a metadata key), kept in the secrets store under UI_SECRET_PREFIX. */
+  uiSecrets(keys: string[]): Promise<Record<string, string>>;
+  /** Saves one of them; without a value it is deleted. */
+  setUiSecret(key: string, value?: string): Promise<void>;
   diagnostics(): string[];
 }
 

@@ -8,12 +8,12 @@ export interface ShellStrings {
 }
 
 const SECTIONS_EN: Record<ScreenId, string> = {
-  home: 'Home', live: 'Live TV', guide: 'Guide', movies: 'Movies', series: 'Series', search: 'Search', settings: 'Settings',
-  detail: 'Detail', onboarding: 'Welcome', player: 'Player',
+  home: 'Home', live: 'TV', guide: 'Guide', movies: 'Movies', series: 'Series', search: 'Search', settings: 'Settings',
+  detail: 'Detail', title: 'Title', onboarding: 'Welcome', player: 'Player',
 };
 const SECTIONS_IT: Record<ScreenId, string> = {
-  home: 'Home', live: 'TV in diretta', guide: 'Guida', movies: 'Film', series: 'Serie', search: 'Cerca', settings: 'Impostazioni',
-  detail: 'Dettaglio', onboarding: 'Benvenuto', player: 'Player',
+  home: 'Home', live: 'TV', guide: 'Guida', movies: 'Film', series: 'Serie', search: 'Cerca', settings: 'Impostazioni',
+  detail: 'Dettaglio', title: 'Titolo', onboarding: 'Benvenuto', player: 'Player',
 };
 
 export const SHELL_STRINGS: Record<'en' | 'it', ShellStrings> = {

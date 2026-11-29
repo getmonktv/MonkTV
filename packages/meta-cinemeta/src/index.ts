@@ -1,10 +1,11 @@
 // @tuo/meta-cinemeta: keyless Cinemeta MetaProvider, opt-in (DESIGN §4.1, §4.3, §4.4, R-libs (d)). English only.
-// Endpoints: /meta/{movie|series}/{imdb}.json and /catalog/{movie|series}/top/search={q}.json. 2 requests in flight,
+// Endpoints: /meta/{movie|series}/{imdb}.json, /catalog/{movie|series}/top/search={q}.json, and the manifest's "Popular" (top)
+// and "Featured" (imdbRating) catalogues, /catalog/{movie|series}/{id}.json. 2 requests in flight,
 // responses kept in memory for their Cache-Control max-age (10800 s on the real service), identical requests in flight
 // shared. Failures are non-fatal: `[]` / `{}` marked with failedResult so nothing caches them.
 import { createPriorityDispatcher, failedResult, parseMetaId, pickMatch, scoreMatch } from '@tuo/meta-core';
 import type {
-  ImageRef, MetaContext, MetaEpisode, MetaField, MetaId, MetaMatch, MetaProvider, MetaQuery, MetaRecord, PriorityDispatcher,
+  ContentCard, ContentListId, ImageRef, MetaContent, MetaContext, MetaEpisode, MetaField, MetaId, MetaMatch, MetaProvider, MetaQuery, MetaRecord, PriorityDispatcher,
 } from '@tuo/meta-core';
 
 export const CINEMETA_BASE_URL = 'https://v3-cinemeta.strem.io';
@@ -29,6 +30,10 @@ export interface CinemetaMeta { id?: string; imdb_id?: string; type?: string; na
 
 type Kind = 'movie' | 'series';
 const PROVIDES: readonly MetaField[] = ['title', 'plot', 'cast', 'images', 'logo', 'ratings.imdb', 'trailer', 'episodes', 'genres'];
+/** Catalogue ids of the service's manifest. It has no "trending" one. */
+const LISTS: Partial<Record<ContentListId, string>> = { popular: 'top', featured: 'imdbRating' };
+/** Rows per page of its catalogues (`skip` steps). */
+const PAGE = 50;
 const IMDB_RE = /^tt\d+$/;
 
 const yearOf = (v: unknown): number | undefined => {
@@ -43,28 +48,53 @@ function maxAgeMs(cc: string | null): number {
   return m ? Number(m[1]) * 1000 : 0;
 }
 
-function mapMeta(m: CinemetaMeta, imdb: string): Partial<MetaRecord> {
-  const r: Partial<MetaRecord> = { id: `imdb:${imdb}`, imdb, lang: 'en' };
+const ratingOf = (m: CinemetaMeta): number | undefined => {
+  const v = parseFloat(String(m.imdbRating || ''));
+  return v > 0 ? v : undefined; // NaN: no rating
+};
+const imdbOf = (m: CinemetaMeta): string | undefined => {
+  const id = m.imdb_id || m.id;
+  return id && IMDB_RE.test(id) ? id : undefined;
+};
+
+/** Fields that records and catalogue rows share. */
+function common(m: CinemetaMeta, imdb: string) {
+  const r: Pick<MetaRecord, 'id' | 'imdb' | 'title' | 'overview' | 'year' | 'poster' | 'backdrop' | 'tmdb'> = { id: `imdb:${imdb}`, imdb };
   if (m.name) r.title = m.name;
   if (m.description) r.overview = m.description;
-  const y = yearOf(m.year || m.releaseInfo);
+  const y = yearOf(m.year || m.releaseInfo), tmdb = Number(m.moviedb_id), poster = pic(m.poster), backdrop = pic(m.background);
   if (y) r.year = y;
+  if (poster) r.poster = poster;
+  if (backdrop) r.backdrop = backdrop;
+  if (tmdb > 0) r.tmdb = tmdb;
+  return r;
+}
+
+/** A catalogue or search row; undefined without an IMDb id or a name. */
+function cardOf(m: CinemetaMeta, kind: Kind): ContentCard | undefined {
+  const imdb = imdbOf(m);
+  if (!imdb || !m.name) return undefined;
+  const c = Object.assign(common(m, imdb), { kind }) as ContentCard;
+  const rating = ratingOf(m);
+  if (rating) c.rating = rating;
+  return c;
+}
+
+function mapMeta(m: CinemetaMeta, imdb: string): Partial<MetaRecord> {
+  const r: Partial<MetaRecord> = Object.assign(common(m, imdb), { lang: 'en' });
+  if (m.name) r.titles = [m.name];
   const rt = /(\d+)\s*min/.exec(m.runtime || '');
   if (rt) r.runtimeMin = Number(rt[1]);
   if (m.genres && m.genres.length) r.genres = m.genres.slice();
   if (m.cast && m.cast.length) r.cast = m.cast.filter(Boolean).map((name) => ({ name }));
   const dir = typeof m.director === 'string' ? [m.director] : m.director;
   if (dir && dir.length) r.director = dir.filter(Boolean);
-  const poster = pic(m.poster), backdrop = pic(m.background), logo = pic(m.logo);
-  if (poster) r.poster = poster;
-  if (backdrop) r.backdrop = backdrop;
+  const logo = pic(m.logo);
   if (logo) r.logo = logo;
-  const rating = parseFloat(String(m.imdbRating || ''));
-  if (isFinite(rating) && rating > 0) r.ratings = { imdb: rating };
+  const rating = ratingOf(m);
+  if (rating) r.ratings = { imdb: rating };
   const tr = (m.trailers || []).find((t) => !!t.source && (!t.type || t.type === 'Trailer'));
   if (tr) r.trailerYt = tr.source as string;
-  const tmdb = Number(m.moviedb_id);
-  if (m.moviedb_id !== undefined && isFinite(tmdb) && tmdb > 0) r.tmdb = tmdb;
   if (m.videos && m.videos.length) {
     const eps: MetaEpisode[] = [];
     for (const v of m.videos) {
@@ -124,18 +154,19 @@ export function createCinemeta(o: CinemetaOptions = {}): MetaProvider {
     kinds.set(imdb, kind);
   }
 
+  const searchPath = (kind: Kind, q: string): string => `catalog/${kind}/top/search=${encodeURIComponent(q)}.json`;
   const metaPath = (kind: Kind, imdb: string): string => `meta/${kind}/${imdb}.json`;
 
   async function lookup(q: MetaQuery, ctx: MetaContext): Promise<MetaMatch[]> {
     const kind: Kind = q.kind;
     if (q.ids.imdb && IMDB_RE.test(q.ids.imdb)) { note(q.ids.imdb, kind); return [{ id: `imdb:${q.ids.imdb}`, score: 100, via: 'provider-id' }]; }
     if (!q.title.title) return [];
-    const r = await get<{ metas?: CinemetaMeta[] }>(ctx, `catalog/${kind}/top/search=${encodeURIComponent(q.title.title)}.json`);
+    const r = await get<{ metas?: CinemetaMeta[] }>(ctx, searchPath(kind, q.title.title));
     if (!r) return failedResult([]);
     const cands: MetaMatch[] = [];
     for (const m of r.metas || []) {
-      const imdb = m.imdb_id || m.id;
-      if (!imdb || !IMDB_RE.test(imdb) || !m.name) continue;
+      const imdb = imdbOf(m);
+      if (!imdb || !m.name) continue;
       const y = yearOf(m.releaseInfo || m.year);
       cands.push({ id: `imdb:${imdb}`, score: scoreMatch(y ? { title: m.name, year: y } : { title: m.name }, q), via: 'title-year' });
     }
@@ -170,7 +201,30 @@ export function createCinemeta(o: CinemetaOptions = {}): MetaProvider {
     return {};
   }
 
-  return { id: 'cinemeta', apiVersion: 1, needsKey: false, languages: ['en'], provides: PROVIDES, ids: ['imdb'], lookup, fetch: fetchRecord };
+  async function cards(kind: Kind, path: string, ctx: MetaContext): Promise<ContentCard[]> {
+    const r = await get<{ metas?: CinemetaMeta[] | null }>(ctx, path);
+    if (!r) return failedResult([]);
+    const out: ContentCard[] = [];
+    for (const m of r.metas || []) {
+      const c = cardOf(m, kind);
+      if (c) { note(c.imdb as string, kind); out.push(c); }
+    }
+    return out;
+  }
+  const content: MetaContent = {
+    lists: Object.keys(LISTS) as ContentListId[],
+    list(kind, id, page, ctx) {
+      const cat = LISTS[id];
+      if (!cat) return Promise.resolve([]);
+      return cards(kind, `catalog/${kind}/${cat}${page > 1 ? `/skip=${(page - 1) * PAGE}` : ''}.json`, ctx);
+    },
+    search(kind, q, ctx) {
+      const query = q.trim();
+      return query ? cards(kind, searchPath(kind, query), ctx) : Promise.resolve([]);
+    },
+  };
+
+  return { id: 'cinemeta', apiVersion: 1, needsKey: false, languages: ['en'], provides: PROVIDES, ids: ['imdb'], lookup, fetch: fetchRecord, content };
 }
 
 // The registry entry and descriptor live in ./descriptor (pure, lazy load()); re-exported for the root entry.

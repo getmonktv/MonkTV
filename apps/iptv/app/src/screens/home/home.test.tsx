@@ -8,7 +8,6 @@ import { harness, renderScreen, settle } from '../movies/testkit';
 import { ALL, gridView } from '../movies/model';
 import { continueWatching, indexLookup, ROW_LIMIT } from './model';
 import { Screen } from './index';
-import { strings as gridStrings } from '../movies/strings';
 import { strings } from './strings';
 
 afterEach(cleanup);
@@ -80,9 +79,10 @@ describe('Home rows', () => {
     const { container } = renderScreen(Screen, h);
     await settle();
     const badges = () => new Set(Array.from(container.querySelectorAll('[data-testid^="badge-"]'), (e) => e.textContent));
-    expect(badges()).toEqual(new Set([gridStrings.en.unknownPlayable]));
+    expect(badges()).toEqual(new Set()); // an unknown verdict has no badge
+    expect(container.querySelectorAll('[data-testid^="poster-"][data-pos]').length).toBeGreaterThan(0);
     act(() => { h.playback.setVerdicts(() => 'no'); });
-    expect(badges()).toEqual(new Set([gridStrings.en.notPlayable]));
+    expect(badges()).toEqual(new Set([strings.en.notPlayable]));
     act(() => { h.playback.setVerdicts(() => 'yes'); });
     expect(badges()).toEqual(new Set());
   });

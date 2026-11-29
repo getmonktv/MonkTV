@@ -32,8 +32,8 @@ curl -s localhost:4100/__stats
 | `/media/live.ts`, `/media/hls/index.m3u8`, `/media/movie.mp4`, `/media/catchup.ts` | plain non-Xtream URLs used by M3U entries |
 | `/lists/plain.m3u`, `/lists/bom-crlf.m3u`, `/lists/<corpus file>.m3u` | plain lists and the M3U edge corpus |
 | `/lists/catalog.m3u[?output=m3u8]` | the account's catalog as a plain M3U (no get.php to upgrade from); entries keep the `/x/<toggles>` prefix |
-| `/tmdb/3/*` | `configuration`, `movie/{id}`, `tv/{id}`, `tv/{id}/season/{n}`, `search/movie\|tv`, `find/{imdb}`; `api_key=tmdb-test-key` |
-| `/cinemeta/meta/{movie\|series}/{imdb}.json`, `/cinemeta/catalog/{type}/top/search={q}.json` | `Cache-Control: max-age=10800` |
+| `/tmdb/3/*` | `configuration`, `trending/movie/week`, `movie/now_playing`, `movie/popular`, `movie/top_rated` (`page`), `movie/{id}`, `tv/{id}`, `tv/{id}/season/{n}`, `search/movie\|tv`, `find/{imdb}`; `api_key=tmdb-test-key` |
+| `/cinemeta/meta/{movie\|series}/{imdb}.json`, `/cinemeta/catalog/{type}/top/search={q}.json`, `/cinemeta/catalog/movie/{top\|imdbRating}[/skip={n}].json` | `Cache-Control: max-age=10800` |
 | `/subs/search?imdb&langs`, `/subs/<id>.vtt\|.srt` | synthetic subtitles |
 | `/logos/*` | a 1x1 PNG |
 | `/__stats`, `/__reset` | counters (below) |

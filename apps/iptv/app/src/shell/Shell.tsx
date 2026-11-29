@@ -3,7 +3,7 @@
 // perf marks. The persistent player layer is rendered by App.tsx below this, outside the stack; the shell is transparent
 // so the video shows through the screens that leave room for it.
 import { Suspense, memo, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { AppServices, BuildTarget, MediaKind, ScreenId, ScreenProps, SyncStatus } from '../contracts';
 import type { AppDataClient } from '../data/client';
 import { doesFocusableExist, getCurrentFocusKey, init as initFocus, setFocus, useFocusable } from '../focus';
@@ -16,7 +16,8 @@ import { registerTargetKeys } from '../platform/keys';
 import { useLiveSession } from '../screens/live/session';
 import { PREF } from '../screens/settings/prefs';
 import { ServicesContext } from '../services';
-import { Banner, FullScreenMessage, Pill, colors } from '../ui';
+import { Banner, FullScreenMessage } from '../ui';
+import { color, themed, useUi } from '../ui/theme';
 import { ROUTES } from './routes';
 import type { ShellSettings } from './settings';
 import { MASKED_HOST, SHELL_STRINGS, type ShellStrings } from './strings';
@@ -25,6 +26,8 @@ import { MASKED_HOST, SHELL_STRINGS, type ShellStrings } from './strings';
 export const SECTIONS: readonly ScreenId[] = ['home', 'live', 'guide', 'movies', 'series', 'search', 'settings'];
 /** Screens that hide the section menu (first run, full-screen video). */
 const NO_MENU: readonly ScreenId[] = ['onboarding', 'player'];
+/** Screens whose backdrop continues under the menu: the menu is transparent there (the backdrop's scrim darkens it). */
+const CINEMA: readonly ScreenId[] = ['home', 'title', 'detail'];
 const EXIT_PROMPT_MS = 4000;
 /** app:first-focus gives up when no screen focuses anything within this many frames (e.g. onboarding used by mouse). */
 const FIRST_FOCUS_MAX_FRAMES = 1200;
@@ -59,6 +62,8 @@ export function messageFor(code: string | undefined, t: ShellStrings): string | 
 
 export function Shell({ services, nav }: ShellProps) {
   const { data, playback, target, settings } = services;
+  const u = useUi(target.deviceClass);
+  const s = styles(u);
   // The language chosen in onboarding/settings (`app:locale`) applies at once: screens below get a services object
   // with that locale.
   const [locale, setLocale] = useState(services.locale);
@@ -205,15 +210,19 @@ export function Shell({ services, nav }: ShellProps) {
     <View style={s.root} testID="shell">
       {banners.map((b) => <Banner key={b.key} tone={b.tone} testID={`banner-${b.key}`}>{b.text}</Banner>)}
       {activeRec && NO_MENU.indexOf(top.screen) < 0 ? (
-        <View style={s.bar} testID="section-menu">
-          {SECTIONS.map((id) => (
-            <MenuItem key={id} id={id} label={t.sections[id]} active={st.stack[0]!.screen === id}
-              onFocusChange={(f) => { menuFocused.current = f; }}
-              onPress={() => { if (top.screen !== id || st.stack.length > 1) nav.reset(id); }} />
-          ))}
-          <View style={s.spacer} />
-          <Pill testID="source-pill" focusKey="source-pill" label={`${t.source}: ${activeRec.label}`} onPress={switchSource} />
-          {data.thread() ? <Text style={s.thread} testID="data-thread">{data.thread()}</Text> : null}
+        <View style={[s.bar, CINEMA.indexOf(top.screen) >= 0 ? null : s.barSolid]} testID="section-menu">
+          {/* A phone scrolls the menu sideways; elsewhere it fits. */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.menu} contentContainerStyle={s.menuRow}>
+            {SECTIONS.map((id) => (
+              <MenuItem key={id} id={id} label={t.sections[id]} active={st.stack[0]!.screen === id} styles={s}
+                onFocusChange={(f) => { menuFocused.current = f; }}
+                onPress={() => { if (top.screen !== id || st.stack.length > 1) nav.reset(id); }} />
+            ))}
+          </ScrollView>
+          <SourcePill label={sources.length > 1 ? `${t.source}: ${activeRec.label}` : activeRec.label} switchable={sources.length > 1} styles={s} onPress={switchSource} />
+          {u.stacked ? null : <Clock style={s.clock} />}
+          {/* Diagnostics only (the thread that runs the catalog): never on screen. */}
+          {data.thread() ? <Text style={s.thread} aria-hidden testID="data-thread">{data.thread()}</Text> : null}
         </View>
       ) : null}
       <View style={s.screen}>
@@ -229,30 +238,66 @@ export function Shell({ services, nav }: ShellProps) {
   );
 }
 
+type Styles = ReturnType<typeof styles>;
+type TypedStyle = Styles['clock'];
+
 /** One section of the menu: focusable (remote), clickable (mouse/touch). */
-const MenuItem = memo(function MenuItem(p: { id: ScreenId; label: string; active: boolean; onPress(): void; onFocusChange(f: boolean): void }) {
+const MenuItem = memo(function MenuItem(p: { id: ScreenId; label: string; active: boolean; styles: Styles; onPress(): void; onFocusChange(f: boolean): void }) {
   const { ref, focused } = useFocusable({ focusKey: `nav-${p.id}`, onEnterPress: p.onPress, onFocus: () => p.onFocusChange(true), onBlur: () => p.onFocusChange(false) });
+  const s = p.styles;
   return (
     <Pressable ref={ref as never} testID={`nav-${p.id}`} dataSet={{ active: p.active ? 1 : 0 }} accessibilityRole="tab" accessibilityLabel={p.label}
-      onPress={p.onPress} style={[s.menuItem, p.active ? s.menuActive : null, focused ? s.menuFocused : null]}>
-      <Text style={[s.menuText, p.active ? s.menuTextActive : null]} numberOfLines={1}>{p.label}</Text>
+      onPress={p.onPress} style={({ hovered }) => [s.item, p.active ? s.itemActive : hovered ? s.itemHover : null, focused ? s.itemFocused : null]}>
+      <Text style={[s.itemText, p.active ? s.itemTextActive : null, focused ? s.itemTextFocused : null]} numberOfLines={1}>{p.label}</Text>
     </Pressable>
   );
 });
 
-const s = StyleSheet.create({
+/** The active source; with two or more it switches between them, with one it is only a quiet label. */
+const SourcePill = memo(function SourcePill(p: { label: string; switchable: boolean; styles: Styles; onPress(): void }) {
+  const { ref, focused } = useFocusable({ focusKey: 'source-pill', focusable: p.switchable, onEnterPress: p.onPress });
+  const s = p.styles;
+  return (
+    <Pressable ref={ref as never} testID="source-pill" accessibilityRole={p.switchable ? 'button' : 'text'} accessibilityLabel={p.label}
+      disabled={!p.switchable} onPress={p.onPress} style={[s.source, p.switchable ? s.sourceSwitch : null, focused ? s.itemFocused : null]}>
+      <Text style={[s.sourceText, focused ? s.itemTextFocused : null]} numberOfLines={1}>{p.label}</Text>
+    </Pressable>
+  );
+});
+
+const two = (n: number): string => (n < 10 ? `0${n}` : String(n));
+/** 24-hour clock, updated when the minute changes (only itself re-renders). */
+const Clock = memo(function Clock({ style }: { style: TypedStyle }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setTimeout(() => setNow(new Date()), 60_000 - (Date.now() % 60_000) + 50);
+    return () => clearTimeout(t);
+  }, [now]);
+  return <Text style={style} testID="clock">{`${two(now.getHours())}:${two(now.getMinutes())}`}</Text>;
+});
+
+const styles = themed((u) => StyleSheet.create({
   // Transparent: the page background is on the app root, below the player layer (App.tsx).
   root: { flex: 1, backgroundColor: 'transparent' },
-  bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.bg },
-  spacer: { flex: 1 },
-  menuItem: { paddingVertical: 6, paddingHorizontal: 12, marginRight: 4, borderRadius: 6, borderWidth: 2, borderColor: 'transparent' },
-  menuActive: { backgroundColor: colors.panel },
-  menuFocused: { borderColor: colors.accent },
-  menuText: { color: colors.dim, fontSize: 16 },
-  menuTextActive: { color: colors.text },
-  thread: { color: colors.dim, marginLeft: 12, fontSize: 12 },
+  // Above the screen: cinematic backdrops continue under it.
+  bar: { flexDirection: 'row', alignItems: 'center', height: u.bar, paddingLeft: u.gutter, paddingRight: u.gutter, zIndex: 2 },
+  barSolid: { backgroundColor: color.bg },
+  menu: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  menuRow: { alignItems: 'center' },
+  item: { height: u.stacked ? 44 : u.px(60), justifyContent: 'center', paddingHorizontal: u.stacked ? 14 : u.px(26), marginRight: u.stacked ? 2 : u.px(10), borderRadius: 999 },
+  itemActive: { backgroundColor: color.pill },
+  itemHover: { backgroundColor: 'rgba(255,255,255,.08)' },
+  itemFocused: { backgroundColor: color.focus },
+  itemText: { ...u.type.title, color: color.text2 },
+  itemTextActive: { color: color.text },
+  itemTextFocused: { color: color.onFocus },
+  source: { height: u.stacked ? 36 : u.px(60), justifyContent: 'center', marginLeft: u.px(16), borderRadius: 999, maxWidth: u.stacked ? 110 : u.px(340) },
+  sourceSwitch: { backgroundColor: color.pill, paddingHorizontal: u.stacked ? 12 : u.px(26) },
+  sourceText: { ...u.type.meta, color: color.text2, textShadow: '0 1px 4px rgba(0,0,0,.9)' },
+  clock: { color: color.text, fontSize: u.px(34), fontVariant: ['tabular-nums'], marginLeft: u.px(32) },
+  thread: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   screen: { flex: 1, display: 'flex' },
   overlay: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 10 },
-  exit: { position: 'absolute', bottom: 40, alignSelf: 'center', backgroundColor: colors.panel, padding: 16, borderRadius: 8 },
-  exitText: { color: colors.text, fontSize: 18 },
-});
+  exit: { position: 'absolute', bottom: 40, alignSelf: 'center', zIndex: 5, backgroundColor: color.glass, padding: 20, borderRadius: 20 },
+  exitText: { color: color.text, fontSize: 18, fontWeight: '600' },
+}));

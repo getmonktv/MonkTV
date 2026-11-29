@@ -152,6 +152,29 @@ describe('routes', () => {
     expect((await fetch(`${m.url}/portal.php?type=stb&action=handshake`, { headers: { cookie } })).status).toBe(200);
   });
 
+  it('public lists: library titles, titles the library does not have, and an adult row (TMDB)', async () => {
+    const j = async (u: string) => (await fetch(m.url + u)).json();
+    const firsts = new Set<number>();
+    for (const l of ['trending/movie/week', 'movie/now_playing', 'movie/popular', 'movie/top_rated']) {
+      const p1 = await j(`/tmdb/3/${l}?api_key=tmdb-test-key`), p2 = await j(`/tmdb/3/${l}?api_key=tmdb-test-key&page=2`);
+      firsts.add(p1.results[0].id);
+      expect([p1.results.length, p2.results.length]).toEqual([21, 20]);
+      expect(p1.results.filter((r: any) => r.id > 900000 && !r.adult).length).toBe(5);
+      expect(p1.results.filter((r: any) => r.adult).length).toBe(1);
+      expect(p2.results.some((r: any) => r.id > 900000)).toBe(false);
+    }
+    expect(firsts.size).toBe(4);
+    expect((await fetch(`${m.url}/tmdb/3/trending/movie/week?api_key=nope`)).status).toBe(401);
+    expect((await j('/tmdb/3/movie/900001?api_key=tmdb-test-key')).title).toBe('Quartz Meridian');
+    const top = (await j('/cinemeta/catalog/movie/top.json')).metas, best = (await j('/cinemeta/catalog/movie/imdbRating.json')).metas;
+    const more = (await j('/cinemeta/catalog/movie/top/skip=50.json')).metas;
+    expect([top.length, best.length, more.length, top[0].id === best[0].id]).toEqual([50, 50, 50, false]);
+    expect(top.filter((x: any) => x.moviedb_id > 900000).length).toBe(5);
+    const seen = new Set(top.map((x: any) => x.id));
+    expect(more.filter((x: any) => seen.has(x.id)).length).toBe(0);
+    expect((await j('/cinemeta/catalog/movie/top/search=quartz.json')).metas.map((x: any) => [x.id, x.moviedb_id])).toEqual([['tt9000001', undefined]]);
+  });
+
   it('tmdb, cinemeta, subs, logos', async () => {
     const fx = m.fixture();
     const tid = fx.catalog.tmdbOfWork(0);
@@ -168,6 +191,14 @@ describe('routes', () => {
     expect(miss.results.map((r: any) => r.id)).not.toContain(tid);
     const hit = await j(`${m.url}/tmdb/3/search/movie?api_key=tmdb-test-key&query=${encodeURIComponent(title.title)}&year=${title.year + 1}`);
     expect(hit.results.map((r: any) => r.id)).toContain(tid);
+    // A part of a title, only without a year; the appended titles.
+    const part = t1.title.split(' ').slice(1).join(' ').toLowerCase();
+    expect((await j(`${m.url}/tmdb/3/search/movie?api_key=tmdb-test-key&query=${encodeURIComponent(part)}`)).results.map((r: any) => r.title.toLowerCase().includes(part))).toContain(true);
+    expect((await j(`${m.url}/tmdb/3/search/movie?api_key=tmdb-test-key&query=quartz`)).results.map((r: any) => r.id)).toEqual([900001]);
+    expect((await j(`${m.url}/tmdb/3/search/movie?api_key=tmdb-test-key&query=quartz&year=2020`)).results).toEqual([]);
+    const full = await j(`${m.url}/tmdb/3/movie/${tid}?api_key=tmdb-test-key&append_to_response=translations,alternative_titles`);
+    expect(full.translations.translations.map((x: any) => x.data.title)).toEqual([full.title, `English ${full.title}`, '']);
+    expect(full.alternative_titles.titles[0].title).toBe(`Otra ${full.title}`);
     const c = await fetch(`${m.url}/cinemeta/meta/movie/tt1000000.json`);
     expect(c.headers.get('cache-control')).toBe('max-age=10800');
     expect((await c.json()).meta.moviedb_id).toBe(tid);

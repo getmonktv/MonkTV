@@ -152,7 +152,7 @@ describe('createCinemeta limits and failures', () => {
       (p: typeof pending[number]) => p.resolve(answer(null)), (p: typeof pending[number]) => p.resolve(answer('html'))]) {
       expect(await both(settle)).toEqual([[{}, true], [{}, true]]);
     }
-    const ok = [{ id: 'imdb:tt1', imdb: 'tt1', lang: 'en', title: 'X' }, false];
+    const ok = [{ id: 'imdb:tt1', imdb: 'tt1', lang: 'en', title: 'X', titles: ['X'] }, false];
     expect(await both((p) => p.resolve(answer({ meta: { name: 'X' } })))).toEqual([ok, ok]);   // no max-age: asked again
     expect(await both((p) => p.resolve(answer({ meta: { name: 'X' } }, 200, 'max-age=60')))).toEqual([ok, ok]);
     expect([await c.fetch('imdb:tt1', [], ctx), pending.length]).toEqual([ok[0], 0]);          // cached
@@ -184,5 +184,37 @@ describe('cinemetaEntry', () => {
     const p = await cinemetaEntry.load();
     expect(p).toMatchObject({ id: 'cinemeta', needsKey: false, languages: ['en'] });
     expect(p.provides).toEqual(expect.arrayContaining(['ratings.imdb', 'cast', 'logo', 'episodes']));
+  });
+});
+
+describe('createCinemeta content', () => {
+  it('popular = top, featured = imdbRating, no trending; tmdb comes from moviedb_id; pages skip 50 rows', async () => {
+    const { http, requests } = recordingRouter();
+    const c = createCinemeta().content!;
+    const ctx = metaCtx(http, base);
+    expect(c.lists).toEqual(['popular', 'featured']);
+    const top = await c.list('movie', 'popular', 1, ctx);
+    const best = await c.list('movie', 'featured', 1, ctx);
+    const more = await c.list('movie', 'popular', 2, ctx);
+    expect(paths(requests)).toEqual(['/cinemeta/catalog/movie/top.json', '/cinemeta/catalog/movie/imdbRating.json', '/cinemeta/catalog/movie/top/skip=50.json']);
+    expect([top.length, best.length, more.length]).toEqual([50, 50, 50]);
+    const out = top.find((x) => x.tmdb === 900001)!;
+    expect(out).toMatchObject({ id: 'imdb:tt9000001', imdb: 'tt9000001', kind: 'movie', title: 'Quartz Meridian', year: 2020, poster: { host: 'metahub' }, backdrop: { host: 'metahub' } });
+    expect(out.rating).toBeGreaterThan(0);
+    expect(await c.list('movie', 'trending', 1, ctx)).toEqual([]);
+    await c.list('movie', 'popular', 1, ctx);                               // within max-age: no request
+    expect(requests.length).toBe(3);
+    expect((await createCinemeta().fetch('imdb:tt9000001', [], ctx)).titles).toEqual(['Quartz Meridian']);
+  });
+
+  it('search uses the search catalogue; its rows have no TMDB id; failures are marked', async () => {
+    const { http, requests } = recordingRouter();
+    const c = createCinemeta().content!;
+    const r = await c.search('movie', ' quartz ', metaCtx(http, base));
+    expect([r.map((x) => [x.id, x.tmdb]), paths(requests)]).toEqual([[['imdb:tt9000001', undefined]], ['/cinemeta/catalog/movie/top/search=quartz.json']]);
+    expect(await c.search('movie', ' ', metaCtx(http, base))).toEqual([]);
+    expect(requests.length).toBe(1);
+    const bad = await c.list('movie', 'popular', 1, metaCtx(recordingRouter().http, `${m.url}/nowhere`));
+    expect([bad, isFailedResult(bad)]).toEqual([[], true]);
   });
 });

@@ -67,6 +67,9 @@ export interface AppDataClient extends DataClient {
   episodes(ref: ItemRef): Promise<readonly EpisodeRow[]>;
   /** EPG URLs and offsets from Settings, forwarded to the data host. */
   setEpgPrefs(list: EpgPrefs[]): void;
+  /** The app's own secrets in the worker's secrets store: the saved values of `keys`, and one write (no value = delete). */
+  uiSecrets(keys: readonly string[]): Promise<Record<string, string>>;
+  setUiSecret(key: string, value?: string): Promise<void>;
   epgAddonLoaded(): boolean;
   warnings(): readonly string[];
   diagnostics(): Promise<string[]>;
@@ -247,6 +250,7 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     row: (source, kind, i) => call('row', source, kind, i),
     detail: (ref) => call('detail', ref),
     search: (q, opts) => call('search', q, opts),
+    matchTitles: (qs, opts) => call('matchTitles', qs.slice(), opts ?? {}),
     epg: {
       nowNext: (source, idx) => call('epgNowNext', source, idx.slice()),
       window: (source, idx, from, to) => call('epgWindow', source, idx.slice(), from, to),
@@ -264,6 +268,8 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     indexOf: (ref) => call('indexOf', ref.source, ref.kind, [ref.rid]).then((r) => r[0] ?? -1),
     episodes: (ref) => call('episodes', ref.source, ref.rid),
     setEpgPrefs(list) { void call('setEpgPrefs', list).catch(() => undefined); },
+    uiSecrets: (keys) => ready.then(() => call('uiSecrets', keys.slice())),
+    setUiSecret: (key, value) => ready.then(() => call('setUiSecret', key, value)),
     epgAddonLoaded: () => addonLoaded,
     warnings: () => warnings,
     diagnostics: () => call('diagnostics'),

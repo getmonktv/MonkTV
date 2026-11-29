@@ -139,7 +139,7 @@ describe('createTmdb failures against a scripted router', () => {
     // A failed fallback language keeps the first answer and asks no further language.
     const lang = scripted(answer({ id: 5, title: 'T' }), failure, answer({ overview: 'EN' }));
     const rec = await createTmdb({ apiKey: KEY }).fetch('tmdb:movie:5', ['plot'], metaCtx(lang.http, base));
-    expect([rec, isFailedResult(rec), lang.urls.length]).toEqual([{ id: 'tmdb:movie:5', tmdb: 5, title: 'T', lang: 'it' }, false, 2]);
+    expect([rec, isFailedResult(rec), lang.urls.length]).toEqual([{ id: 'tmdb:movie:5', tmdb: 5, title: 'T', titles: ['T'], lang: 'it' }, false, 2]);
   });
   it('a first search without a results list is retried; an empty answer is no failure', async () => {
     const { http, urls } = scripted(answer({}), answer({}));
@@ -159,9 +159,10 @@ describe('createTmdb fetch', () => {
     expect(requests.length).toBe(1);
     const u = new URL(requests[0]!.url);
     expect(u.pathname).toBe(`/tmdb/3/movie/${W1.tmdb}`);
-    expect(u.searchParams.get('append_to_response')).toBe('credits,images,external_ids,videos');
+    expect(u.searchParams.get('append_to_response')).toBe('credits,images,external_ids,videos,translations,alternative_titles');
     expect(u.searchParams.get('language')).toBe('it');
-    expect(r).toMatchObject({ id: `tmdb:movie:${W1.tmdb}`, tmdb: W1.tmdb, imdb: W1.imdb, title: W1.title, year: W1.year, lang: 'it' });
+    expect(r).toMatchObject({ id: `tmdb:movie:${W1.tmdb}`, tmdb: W1.tmdb, imdb: W1.imdb, title: W1.title, year: W1.year, lang: 'it',
+      titles: [W1.title, `English ${W1.title}`, `Otra ${W1.title}`] });
     expect(r.overview && r.overview.length).toBeGreaterThan(10);
     expect(r.poster?.host).toBe('tmdb');
     expect(r.poster?.path).toMatch(/^\/.+\.jpg$/);
@@ -232,5 +233,57 @@ describe('tmdbEntry', () => {
     const { http } = recordingRouter();
     const r = await p.lookup(q(`${W1.title} (${W1.year})`), metaCtx(http, base, { secrets: { apiKey: KEY } }));
     expect(r[0]?.id).toBe(`tmdb:movie:${W1.tmdb}`);
+  });
+});
+
+describe('createTmdb content', () => {
+  const paths = (rs: { url: string }[]) => rs.map((r) => new URL(r.url).pathname.replace('/tmdb/3/', ''));
+
+  it('lists: the documented endpoints, the language, pages; adult rows are dropped; one request per list', async () => {
+    const { http, requests } = recordingRouter();
+    const c = createTmdb({ apiKey: KEY }).content!;
+    const ctx = metaCtx(http, base);
+    expect(c.lists).toEqual(['trending', 'now', 'popular', 'top']);
+    const first = await c.list('movie', 'trending', 1, ctx);
+    for (const id of ['now', 'popular', 'top'] as const) expect((await c.list('movie', id, 1, ctx)).length).toBe(20);
+    expect(paths(requests)).toEqual(['trending/movie/week', 'movie/now_playing', 'movie/popular', 'movie/top_rated']);
+    expect(Object.fromEntries(new URL(requests[0]!.url).searchParams)).toEqual({ api_key: KEY, language: 'it' });
+    expect(first.length).toBe(20);
+    expect(first.some((x) => x.title === 'Adult Row')).toBe(false);
+    const out = first.find((x) => x.tmdb === 900001)!;
+    expect(out).toMatchObject({ id: 'tmdb:movie:900001', kind: 'movie', title: 'Quartz Meridian', originalTitle: 'Quartz Meridian', year: 2020, rating: 6.5, poster: { host: 'tmdb' }, backdrop: { host: 'tmdb' } });
+    const page2 = await c.list('movie', 'popular', 2, ctx);
+    expect([page2.length, new URL(requests[4]!.url).searchParams.get('page')]).toEqual([20, '2']);
+    expect(await c.list('movie', 'featured', 1, ctx)).toEqual([]);
+    expect(requests.length).toBe(5);
+  });
+
+  it('TV lists and row mapping; search sends include_adult=false; rows without a title are dropped', async () => {
+    const urls: URL[] = [];
+    const rows = { results: [{ id: 1, name: 'Uno', original_name: 'One', first_air_date: '2001-02-03', vote_average: 7, vote_count: 0 }, { id: 2, name: '' },
+      { id: 3, name: 'X', adult: true }, { name: 'no id' }] };
+    const http = { for: () => ({ get: async (u: string): Promise<HttpResult> => { urls.push(new URL(u)); return { status: 200, finalUrl: '', redirected: false, headers: () => null, json: rows }; } }) } as HttpRouter;
+    const c = createTmdb({ apiKey: KEY }).content!;
+    for (const id of c.lists) expect(await c.list('series', id, 1, metaCtx(http, base))).toEqual([{ id: 'tmdb:tv:1', kind: 'series', title: 'Uno', originalTitle: 'One', year: 2001, tmdb: 1 }]);
+    await c.search('series', ' uno ', metaCtx(http, base));
+    expect(urls.map((u) => u.pathname.replace('/tmdb/3/', ''))).toEqual(['trending/tv/week', 'tv/on_the_air', 'tv/popular', 'tv/top_rated', 'search/tv']);
+    expect(Object.fromEntries(urls[4]!.searchParams)).toEqual({ api_key: KEY, query: 'uno', include_adult: 'false', language: 'it' });
+  });
+
+  it('search by a part of the title; an empty query makes no request; failures are marked', async () => {
+    const { http, requests } = recordingRouter();
+    const c = createTmdb({ apiKey: KEY }).content!;
+    expect((await c.search('movie', 'quartz', metaCtx(http, base))).map((x) => x.id)).toEqual(['tmdb:movie:900001']);
+    expect(await c.search('movie', '  ', metaCtx(http, base))).toEqual([]);
+    expect(requests.length).toBe(1);
+    const bad = await createTmdb({ apiKey: 'wrong' }).content!.list('movie', 'top', 1, metaCtx(recordingRouter().http, base));
+    expect([bad, isFailedResult(bad)]).toEqual([[], true]);
+  });
+
+  it('titles of a TV record: localized, original, translated, alternative; no duplicates', async () => {
+    const json = { id: 7, name: 'Uno', original_name: 'One', translations: { translations: [{ data: { name: 'Uno' } }, { data: { name: 'Eins' } }, { data: {} }, {}] },
+      alternative_titles: { results: [{ title: 'One ' }, { title: 'Unus' }] } };
+    const http = { for: () => ({ get: async (): Promise<HttpResult> => ({ status: 200, finalUrl: '', redirected: false, headers: () => null, json }) }) } as HttpRouter;
+    expect((await createTmdb({ apiKey: KEY }).fetch('tmdb:tv:7', ['title'], metaCtx(http, base))).titles).toEqual(['Uno', 'One', 'Eins', 'Unus']);
   });
 });
