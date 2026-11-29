@@ -291,8 +291,9 @@ test('live TS: drop -> reconnecting then resume', async ({ page }) => {
   const r = await load(page, { url: x(A, 'drop-after=4', 'live/ch.ts'), live: true });
   expect(r).toMatchObject({ ok: true, engine: 'mpegts' });
   await page.waitForFunction(() => (window as any).__lab.log.some((e: any) => e.ev === 'reconnecting'), null, { timeout: 25000 });
-  await page.waitForTimeout(3000);
-  expect((await framesAdvance(page, 2000)).dt).toBeGreaterThan(0.3);
+  // The server drops every connection 4 s after it opens, so measure as soon as playback is back, not across the next drop.
+  await page.waitForFunction(() => (window as any).__lab.player.getState().status === 'playing', null, { timeout: 10000 });
+  expect((await framesAdvance(page, 1500)).dt).toBeGreaterThan(0.3);
 });
 
 test('live TS: stall -> reconnects up to maxReconnects then STALL_TIMEOUT', async ({ page }) => {
