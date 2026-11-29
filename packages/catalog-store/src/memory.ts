@@ -1,5 +1,6 @@
 // @tuo/catalog-store/memory: in-memory Backend (tests, the no-IDB fallback) with fault injection hooks.
 import type { SourceId } from '@tuo/source-core';
+import { manifestChunkKeys } from './manifest';
 import type { Backend, Manifest } from './types';
 
 export type FaultOp = 'putGeneration' | 'getChunks' | 'kvSet' | 'deleteOrphans' | 'manifests';
@@ -18,11 +19,7 @@ export interface MemoryBackend extends Backend {
   plantManifest(m: Manifest): void;
 }
 
-export function manifestChunkKeys(m: Manifest): string[] {
-  const out: string[] = [];
-  for (const s of Object.values(m.sections)) if (s) for (const keys of Object.values(s.chunks)) out.push(...keys);
-  return out;
-}
+export { manifestChunkKeys };
 
 export function createMemoryBackend(): MemoryBackend {
   const chunks = new Map<string, ArrayBuffer>();
