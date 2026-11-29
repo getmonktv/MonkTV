@@ -157,3 +157,103 @@ describe('newest call wins', () => {
     }
   });
 });
+
+describe('every close is waited for', () => {
+  for (const destroyMs of [0, 5, 30]) for (const n of [2, 20]) for (const gapMs of [0, 10]) {
+    it(`${n} loads ${gapMs} ms apart, engine close ${destroyMs} ms: never more than one open stream`, async () => {
+      const engine = fakeEngine({ destroyMs });
+      const { player } = setup(engine);
+      await loaded(player, src('a'));
+      const results: Array<{ value: string }> = [];
+      for (let i = 0; i < n; i++) {
+        results.push(outcome(player.load(src(`l${i}`))));
+        if (gapMs) await run(gapMs);
+      }
+      await run();
+      expect(engine.maxOpen).toBe(1);
+      expect(engine.urls()).toEqual([src(`l${n - 1}`).url]);
+      expect(results[n - 1]!.value).toBe('ok');
+      expect(results.map((r) => r.value)).not.toContain('pending');
+      const stop = outcome(player.stop());
+      await run(50);
+      expect([stop.value, engine.open.size, engine.instances.every((i) => i.destroys === 1)]).toEqual(['ok', 0, true]);
+    });
+  }
+
+  for (const next of ['stop', 'load', 'destroy'] as const) {
+    it(`an engine that played to its end stays until ${next}(), which closes it once and waits`, async () => {
+      const engine = fakeEngine({ destroyMs: 30 });
+      const { player, video, ends } = setup(engine);
+      await loaded(player, src('a'));
+      video.ended = true;
+      video.fire('ended');
+      await run(1000);
+      // The last frame stays on screen: nothing is destroyed yet.
+      expect([ends, engine.instances[0]!.destroys, player.getState().status]).toEqual([['ended'], 0, 'ended']);
+      const done = outcome(next === 'load' ? player.load(src('b')) : player[next]());
+      await run(29);
+      expect([done.value, engine.instances.length, engine.instances[0]!.destroys, engine.open.size]).toEqual(['pending', 1, 1, 1]);
+      await run();
+      expect([done.value, engine.maxOpen, engine.instances[0]!.destroys, ends]).toEqual(['ok', 1, 1, ['ended']]);
+      expect(engine.urls()).toEqual(next === 'load' ? [src('b').url] : []);
+      void player.destroy();
+      await run();
+      expect([engine.open.size, engine.instances[0]!.destroys]).toEqual([0, 1]);
+    });
+  }
+
+  it('abort closes the engine at once; stop() and the next load() wait for that close', async () => {
+    for (const next of ['stop', 'load'] as const) {
+      const engine = fakeEngine({ destroyMs: 30 });
+      const { player, ends } = setup(engine);
+      const ac = new AbortController();
+      await loaded(player, src('a'), ac.signal);
+      ac.abort();
+      expect(engine.instances[0]!.destroys).toBe(1); // synchronous: mpegts.js aborts its fetch there
+      const done = outcome(next === 'stop' ? player.stop() : player.load(src('b')));
+      await run(29);
+      expect([done.value, engine.urls()]).toEqual(['pending', [src('a').url]]);
+      await run();
+      expect([done.value, engine.maxOpen, ends]).toEqual(['ok', 1, ['stopped']]);
+      expect(engine.urls()).toEqual(next === 'load' ? [src('b').url] : []);
+    }
+  });
+
+  it('stop() and the next load() wait for an engine that failed and is still closing', async () => {
+    for (const next of ['stop', 'load'] as const) {
+      const engine = fakeEngine({ destroyMs: 30 });
+      const { player, errors } = setup(engine);
+      await loaded(player, src('a'));
+      engine.instances[0]!.fail(fatal('MEDIA_CORRUPT', 'media'));
+      const done = outcome(next === 'stop' ? player.stop() : player.load(src('b')));
+      await run(29);
+      expect([done.value, engine.urls()]).toEqual(['pending', [src('a').url]]);
+      await run();
+      expect([done.value, engine.maxOpen, errors]).toEqual(['ok', 1, []]);
+    }
+  });
+
+  it('stop() then load(b) in one tick: b opens after a has closed', async () => {
+    const engine = fakeEngine({ destroyMs: 30 });
+    const { player } = setup(engine);
+    await loaded(player, src('a'));
+    void player.stop();
+    const b = outcome(player.load(src('b')));
+    await run(29);
+    expect(engine.urls()).toEqual([src('a').url]);
+    await run();
+    expect([b.value, engine.maxOpen, engine.urls()]).toEqual(['ok', 1, [src('b').url]]);
+  });
+
+  it('destroy() and stop() during a destroy() wait for the close, and the player stays destroyed', async () => {
+    const engine = fakeEngine({ destroyMs: 30 });
+    const { player, ends } = setup(engine);
+    await loaded(player, src('a'));
+    const all = [outcome(player.destroy()), outcome(player.destroy()), outcome(player.stop())];
+    await run(29);
+    expect([all.map((r) => r.value), engine.open.size]).toEqual([['pending', 'pending', 'pending'], 1]);
+    await run();
+    expect([all.map((r) => r.value), engine.open.size]).toEqual([['ok', 'ok', 'ok'], 0]);
+    expect([engine.instances[0]!.destroys, ends, player.getState().status]).toEqual([1, ['destroyed'], 'destroyed']);
+  });
+});

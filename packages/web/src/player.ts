@@ -516,14 +516,22 @@ class WebPlayer implements Player {
     const inst = session.instance;
     session.instance = null;
     if (inst) {
-      try { await inst.destroy(); } catch (e) { this.log('warn', 'engine destroy failed', e); }
+      const before = this.closing;
+      // destroy() is called now, not after `before`: mpegts.js aborts its fetch synchronously.
+      this.closing = (async () => {
+        try { await inst.destroy(); } catch (e) { this.log('warn', 'engine destroy failed', e); }
+        await before;
+      })();
     }
+    await this.closing;
   }
 
   /** Ends the current session: destroys the engine, emits sessionEnd, rejects a pending load() with `err`. */
   private async teardownSession(reason: SessionEndReason, err?: PlayerError): Promise<void> {
     const s = this.session;
-    if (!s || s.ended) return;
+    if (!s) return;
+    // Already over: a natural end keeps the engine (last frame) until now, and a close in progress is waited for.
+    if (s.ended) return this.teardownInstance(s);
     s.ended = true;
     const position = this.video?.currentTime ?? 0;
     const duration = this.video?.duration ?? NaN;
@@ -574,7 +582,7 @@ class WebPlayer implements Player {
     // stream after the caller believed playback had stopped (and released its connection lease).
     const token = this.store.nextToken();
     await this.teardownSession('stopped');
-    if (!this.store.isCurrent(token)) return;
+    if (this.destroyed || !this.store.isCurrent(token)) return;
     this.store.set({ source: null, engine: null, currentTime: 0, duration: NaN, buffered: [], seekable: [] });
     this.setStatus('idle');
   }
