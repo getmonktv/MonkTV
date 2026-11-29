@@ -6,11 +6,9 @@ interface AudioTrackLike { id: string; language: string; label: string; enabled:
 interface AudioTrackListLike { length: number; [i: number]: AudioTrackLike; addEventListener(t: string, f: () => void): void; removeEventListener(t: string, f: () => void): void }
 
 class HtmlVideoInstance extends VideoInstanceBase {
-  private url = '';
   constructor(ctx: EngineContext) { super(ctx, '<video src>'); }
 
   load(url: string, opts: EngineLoadOptions): Promise<void> {
-    this.url = url;
     const v = this.video;
     return new Promise<void>((resolve, reject) => {
       // listen(): destroy() removes both, so an abandoned load never seeks or settles on a newer one.
@@ -97,7 +95,6 @@ class HtmlVideoInstance extends VideoInstanceBase {
   }
 
   protected async teardown(): Promise<void> {
-    void this.url;
     this.video.removeAttribute('src');
     this.video.load();
   }

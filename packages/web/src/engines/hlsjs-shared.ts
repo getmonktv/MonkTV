@@ -4,7 +4,7 @@ import type {
   PlaybackStats, RequestFilter, RequestType, Tracks,
 } from '@tuo/player-core';
 import type HlsType from 'hls.js';
-import { importPeer, isCrossOrigin, VideoInstanceBase } from './common';
+import { importPeer, isCrossOrigin, mappedFields, VideoInstanceBase } from './common';
 import { mapHlsError, type HlsErrorLike } from './map-hlsjs';
 
 type HlsCtor = typeof HlsType;
@@ -89,12 +89,7 @@ class HlsInstance extends VideoInstanceBase {
     return new Promise<void>((resolve, reject) => {
       hls.on(E.ERROR, (_e, data) => {
         const m = mapHlsError(data as unknown as HlsErrorLike, isCrossOrigin);
-        const partial = {
-          message: m.message, confidence: m.confidence, scope: m.scope, engine: 'hlsjs' as const,
-          native: { code: (data as { details: string }).details, message: (data as { type?: string }).type },
-          ...(m.httpStatus !== undefined ? { params: { httpStatus: m.httpStatus } } : {}),
-          ...(m.retryAfterMs !== undefined ? { retryAfterMs: m.retryAfterMs } : {}),
-        };
+        const partial = mappedFields(m, { code: (data as { details: string }).details, message: (data as { type?: string }).type });
         if (!data.fatal) { this.warn(m.code, partial); return; }
         if (!settled) { settled = true; reject(this.ctx.makeError(m.code, { fatal: true, evidence: 'engine', ...partial })); return; }
         this.fail(m.code, partial);

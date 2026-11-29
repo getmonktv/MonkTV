@@ -1,6 +1,7 @@
 // Engine adapters on one shared <video> (fake libraries, no network): an instance that was destroyed or never loaded
 // must not touch the network, the video or a newer load.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeError } from '@tuo/player-core';
 import type { EngineAdapter, EngineContext, EngineInstance, PlaybackReasonCode, PlayerError } from '@tuo/player-core';
 
 const log = vi.hoisted(() => [] as string[]);
@@ -39,10 +40,31 @@ vi.mock('mpegts.js', () => ({
     },
   },
 }));
+/** What the fake Shaka player returns from load(). */
+const shaka = vi.hoisted(() => ({ load: () => Promise.resolve() as Promise<void> }));
+vi.mock('shaka-player/dist/shaka-player.compiled.js', () => ({
+  default: {
+    polyfill: { installAll() {} },
+    net: { NetworkingEngine: { RequestType: {} } },
+    Player: class {
+      addEventListener = lib.on;
+      load() { return shaka.load(); }
+      async attach() {}
+      async destroy() {}
+      configure() { return true; }
+      isLive() { return false; }
+      getVideoTracks() { return []; }
+      getAudioTracks() { return []; }
+      getTextTracks() { return []; }
+    },
+  },
+}));
 
+const { mappedFields } = await import('../src/engines/common');
 const { htmlVideoEngine } = await import('../src/engines/html-video');
 const { hlsjsEngine } = await import('../src/engines/hlsjs');
 const { mpegtsEngine } = await import('../src/engines/mpegts');
+const { shakaEngine } = await import('../src/engines/shaka');
 const { createPlayer } = await import('../src/player');
 
 /** EventTarget that counts its listeners. */
@@ -381,5 +403,132 @@ describe('html-video', () => {
     await tick();
     expect([video.currentTime, result, player.getState().status]).toEqual([0, 'pending', 'loading']);
     await player.destroy();
+  });
+});
+
+it('mappedFields: status 0 is kept, unset params and retryAfterMs add no key, scope and native are passed on', () => {
+  const m = { code: 'NETWORK_CORS', confidence: 'likely', message: 'm' } as const;
+  const native = { code: 1, message: 'n' };
+  expect(mappedFields({ ...m, httpStatus: 0, scope: 'network' }, native)).toStrictEqual({ message: 'm', confidence: 'likely', scope: 'network', native, params: { httpStatus: 0 } });
+  expect(mappedFields({ ...m, retryAfterMs: 0 }, native)).toStrictEqual({ message: 'm', confidence: 'likely', scope: undefined, native, retryAfterMs: 0 });
+});
+
+describe('the whole error of an engine', () => {
+  /** As player.ts: the engine id first, then what the engine passes. */
+  const at = { phase: 'playback', everPlayed: true, position: 3 } as const;
+  async function start(engine: EngineAdapter) {
+    const seen: unknown[] = [];
+    const i = await engine.create(ctxOf(new FakeVideo(), { makeError: (code, p = {}) => makeError(code, { engine: engine.id, ...p, ...at }) }));
+    i.on('error', (e) => seen.push(['error', e]));
+    i.on('warning', (e) => seen.push(['warning', e]));
+    return { i, seen, load: (live = false) => i.load('http://localhost/a', { live }).then(() => seen.push(['loaded']), (e: unknown) => seen.push(['rejected', e])) };
+  }
+  const error = (code: PlaybackReasonCode, p: Partial<PlayerError>) => makeError(code, { evidence: 'engine', fatal: true, ...p, ...at });
+  const codeOf = { 403: 'NETWORK_FORBIDDEN', 429: 'NETWORK_RATE_LIMITED', 458: 'NETWORK_HTTP_STATUS', 509: 'NETWORK_HTTP_STATUS' } as const;
+  const textOf = { 403: 'HTTP 403 Forbidden (token expired, geo-blocked or connection limit reached)', 429: 'HTTP 429 Too Many Requests', 458: 'HTTP 458', 509: 'HTTP 509' } as const;
+  const unreachable = 'request failed with status 0 (server unreachable, connection reset or blocked)';
+  const statuses = [403, 429, 458, 509] as const;
+
+  const hlsHttp = (code: number, isFatal = true) => lib.fire('error', 'error', {
+    details: 'fragLoadError', type: 'networkError', fatal: isFatal, url: 'http://localhost/1.ts', response: { code }, networkDetails: { getResponseHeader: () => '7' },
+  });
+
+  it.each(statuses)('hls.js HTTP %s: before the manifest, after it, and as a warning', async (status) => {
+    const want = (isFatal = true) => error(codeOf[status], {
+      engine: 'hlsjs', message: `hls.js: ${textOf[status]} (fragLoadError)`, confidence: 'certain', scope: 'network', fatal: isFatal,
+      native: { code: 'fragLoadError', message: 'networkError' }, params: { httpStatus: status }, ...(status === 429 ? { retryAfterMs: 7000 } : {}),
+    });
+    const a = await start(hlsjsEngine);
+    void a.load();
+    hlsHttp(status, false);
+    hlsHttp(status);
+    await tick();
+    expect(a.seen).toStrictEqual([['warning', want(false)], ['rejected', want()]]);
+    const b = await start(hlsjsEngine);
+    void b.load();
+    lib.fire('parsed');
+    await tick();
+    hlsHttp(status);
+    hlsHttp(status, false);
+    expect(b.seen).toStrictEqual([['loaded'], ['error', want()], ['warning', want(false)]]);
+  });
+
+  it('hls.js: status 0 is kept; an error without a status has no params and no retryAfterMs', async () => {
+    const a = await start(hlsjsEngine);
+    void a.load();
+    lib.fire('parsed');
+    await tick();
+    hlsHttp(0);
+    lib.fire('error', 'error', { details: 'bufferStalledError', type: 'mediaError', fatal: false });
+    expect(a.seen).toStrictEqual([
+      ['loaded'],
+      ['error', error('NETWORK_UNREACHABLE', {
+        engine: 'hlsjs', message: `hls.js: ${unreachable} (fragLoadError)`, confidence: 'likely', scope: 'network',
+        native: { code: 'fragLoadError', message: 'networkError' }, params: { httpStatus: 0 },
+      })],
+      ['warning', error('MEDIA_CORRUPT', {
+        engine: 'hlsjs', message: 'hls.js: media error (bufferStalledError)', confidence: 'likely', scope: undefined, fatal: false,
+        native: { code: 'bufferStalledError', message: 'mediaError' },
+      })],
+    ]);
+  });
+
+  it.each(statuses)('mpegts.js HTTP %s: before the metadata and after it', async (status) => {
+    const want = error(codeOf[status], {
+      engine: 'mpegts', message: `mpegts.js: ${textOf[status]} (HttpStatusCodeInvalid)`, confidence: 'certain', scope: 'network',
+      native: { code: 'HttpStatusCodeInvalid', message: 'NetworkError' }, params: { httpStatus: status },
+    });
+    const http = () => lib.fire('error', 'NetworkError', 'HttpStatusCodeInvalid', { code: status });
+    const a = await start(mpegtsEngine);
+    void a.load();
+    http();
+    http();
+    await tick();
+    // The second one is reported first: the rejection of load() is a promise.
+    expect(a.seen).toStrictEqual([['error', want], ['rejected', want]]);
+  });
+
+  it('mpegts.js: a fetch exception keeps status 0, a format error has no params, and a closed live stream is an error', async () => {
+    const a = await start(mpegtsEngine);
+    void a.load(true);
+    lib.fire('error', 'NetworkError', 'Exception', { code: -1, msg: 'm' });
+    lib.fire('error', 'MediaError', 'CodecUnsupported');
+    lib.fire('complete');
+    await tick();
+    expect(a.seen).toStrictEqual([
+      ['error', error('UNSUPPORTED_CODEC', {
+        engine: 'mpegts', message: 'mpegts.js: CodecUnsupported; mpegts.js passes H.264/H.265/AV1 + AAC/Opus/AC-3/E-AC-3/MP3 to MSE only', confidence: 'certain', scope: 'video',
+        native: { code: 'CodecUnsupported', message: 'MediaError' },
+      })],
+      ['error', error('NETWORK_UNREACHABLE', {
+        engine: 'mpegts', message: 'mpegts.js: the live stream connection closed (LOADING_COMPLETE on a live source)', confidence: 'likely', scope: 'network',
+      })],
+      ['rejected', error('NETWORK_UNREACHABLE', {
+        engine: 'mpegts', message: `mpegts.js: ${unreachable} (Exception: m)`, confidence: 'likely', scope: 'network',
+        native: { code: 'Exception', message: 'NetworkError' }, params: { httpStatus: 0 },
+      })],
+    ]);
+  });
+
+  it.each([...statuses, 0] as const)('Shaka HTTP %s: from load(), as a fatal event and as a warning', async (status) => {
+    const want = (isFatal = true) => error(status ? codeOf[status] : 'NETWORK_UNREACHABLE', {
+      engine: 'shaka', message: `Shaka: ${status ? textOf[status] : unreachable} (Shaka error 1001 BAD_HTTP_STATUS)`, confidence: status ? 'certain' : 'likely', scope: 'network', fatal: isFatal,
+      native: { code: 1001, message: 'category 1' }, params: { httpStatus: status }, ...(status === 429 ? { retryAfterMs: 7000 } : {}),
+    });
+    const http = (severity: number) => ({ severity, category: 1, code: 1001, data: ['http://localhost/1.mp4', status, '', { 'retry-after': '7' }] });
+    const a = await start(shakaEngine);
+    shaka.load = () => Promise.reject(http(1));
+    await a.load();
+    shaka.load = () => Promise.resolve();
+    lib.fire('error', { detail: http(2) });
+    lib.fire('error', { detail: http(1) });
+    lib.fire('error', { detail: { severity: 1, category: 2, code: 2000 } });
+    expect(a.seen).toStrictEqual([
+      ['rejected', want()], ['error', want()], ['warning', want(false)],
+      ['warning', error('MANIFEST_PARSE', {
+        engine: 'shaka', message: 'Shaka: text parsing error (Shaka error 2000)', confidence: 'certain', scope: undefined, fatal: false,
+        native: { code: 2000, message: 'category 2' },
+      })],
+    ]);
   });
 });
