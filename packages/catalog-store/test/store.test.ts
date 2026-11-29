@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanTitle, titlesAgree, type EpisodeRow, type LiveRow, type MovieRow, type PlayExtras } from '@tuo/source-core';
+import { cleanTitle, INGEST_LIMITS, titlesAgree, type EpisodeRow, type LiveRow, type MovieRow, type PlayExtras } from '@tuo/source-core';
 // The w1 generator (synthetic catalog, user scale: 9,086 live / 24,985 VOD streams / 7,463 series).
 // @ts-ignore -- plain ESM module without types
 import { generate } from '../../../fixtures/iptv/gen.mjs';
@@ -118,6 +118,40 @@ describe('pack / unpack at user scale', () => {
     const [r] = await w.commit();
     expect(r).toMatchObject({ rows: 10, partial: true, capped: { cap: 10, seen: 25 } });
     expect(store.snapshot('src_d')!.manifest.sections.movie!.partial).toEqual({ cap: 10, seen: 25 });
+  });
+
+  it('the store cap wins over a cap the source declared', async () => {
+    const store = createCatalogStore(createMemoryBackend(), { ...opts, deviceClass: 'tv-low' });
+    await store.open();
+    const w = store.writer('src_e', ['live']);
+    w.capped('live', { cap: 5, seen: 99_999 });
+    await w.live!.rows(Array.from({ length: 60_010 }, (_, i) => ({ rid: i, name: `C${i}`, cats: [] })));
+    const [r] = await w.commit();
+    expect(r).toMatchObject({ rows: 60_000, partial: true, capped: { cap: 60_000, seen: 60_010 } });
+    expect(store.snapshot('src_e')!.manifest.sections.live!.partial).toEqual({ cap: 60_000, seen: 60_010 });
+  });
+
+  it('the total cap across kinds reports the per-kind cap and every row seen', async () => {
+    const store = createCatalogStore(createMemoryBackend(), opts);
+    await store.open();
+    const { maxRows, maxTotalRows } = INGEST_LIMITS.desktop;
+    const w = store.writer('src_t', ['live', 'movie', 'series']);
+    const rows = (n: number): LiveRow[] => new Array<LiveRow>(n).fill({ rid: 1, name: 'R', cats: [] });
+    const left = maxTotalRows! - maxRows.live;
+    expect(left).toBeGreaterThan(0);
+    expect(left).toBeLessThan(maxRows.movie);
+    await w.live!.rows(rows(maxRows.live + 3));
+    await w.movie!.rows(rows(left + 7));
+    await w.series!.rows(rows(2));
+    w.capped('series', { cap: 1, seen: 1 });             // loses to the store's own cap
+    const live = { cap: maxRows.live, seen: maxRows.live + 3 }, movie = { cap: maxRows.movie, seen: left + 7 }, series = { cap: maxRows.series, seen: 2 };
+    expect(await w.commit()).toMatchObject([
+      { kind: 'live', rows: maxRows.live, partial: true, capped: live },
+      { kind: 'movie', rows: left, partial: true, capped: movie },
+      { kind: 'series', rows: 0, partial: true, capped: series },
+    ]);
+    const s = store.snapshot('src_t')!.manifest.sections;
+    expect([s.live!.partial, s.movie!.partial, s.series!.partial]).toEqual([live, movie, series]);
   });
 
   it('unchanged refresh at user scale skips the commit', async () => {

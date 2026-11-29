@@ -155,6 +155,8 @@ const ID_NONE16 = 0xffff;
 export class SectionBuilder {
   cats: Category[] = [];
   seen = 0;
+  /** A cap the source applied itself (SyncReport.capped); the builder's own cap wins. */
+  capped?: { cap: number; seen: number };
   private readonly name = new BlobBuilder();
   private readonly iconP = new Grow(Uint32Array);
   private readonly icon = new BlobBuilder();
@@ -348,7 +350,8 @@ export class SectionBuilder {
     hash = hStr(hash, JSON.stringify(this.cats));
     hash = Math.imul(hash ^ (this.epHash >>> 0), 0x01000193);
     const out: Packed = { cols, widths, count: n, hash: hash >>> 0, rowHashes };
-    if (this.seen > n) out.partial = { cap: this.cap, seen: this.seen };
+    const partial = this.seen > n ? { cap: this.cap, seen: this.seen } : this.capped;
+    if (partial) out.partial = partial;
     return out;
   }
 
