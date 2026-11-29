@@ -25,6 +25,17 @@ describe('Series grid', () => {
 });
 
 describe('strings', () => {
+  it('differ from Movies only where Series has its own words', () => {
+    for (const l of ['it', 'en'] as const) {
+      expect((Object.keys(strings[l]) as (keyof typeof strings.en)[]).filter((k) => strings[l][k] !== movieStrings[l][k]).sort())
+        .toEqual((l === 'en' ? ['empty', 'items', 'sortAdded', 'title'] : ['all', 'empty', 'items', 'sortAdded', 'title']));
+    }
+    expect([strings.it.title, strings.it.all, strings.it.sortAdded, strings.it.empty, strings.it.items])
+      .toEqual(['Serie TV', 'Tutte', 'Aggiornate di recente', 'Nessuna serie in questa categoria', 'serie']);
+    expect([strings.en.title, strings.en.all, strings.en.sortAdded, strings.en.empty, strings.en.items])
+      .toEqual(['Series', 'All', 'Recently updated', 'No series in this category', 'series']);
+  });
+
   it('both locales have the same non-empty keys, matching the grid keys', () => {
     expect(Object.keys(strings.it).sort()).toEqual(Object.keys(strings.en).sort());
     expect(Object.keys(strings.en).sort()).toEqual(Object.keys(movieStrings.en).sort());

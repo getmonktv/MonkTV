@@ -2,7 +2,7 @@
 // groups (hide/rename/reorder/lock), player preferences, diagnostics, About. Each renders only while its tab is open.
 import { useEffect, useMemo, useState } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
-import { maskSecrets, redactForLog } from '@tuo/source-core';
+import { redactForLog } from '@tuo/source-core';
 import type { Category, GroupPrefs, MediaKind, MetaProviderEntry, SourceId } from '../../contracts';
 import { useServices } from '../../services';
 import { Button, Choice, FocusGroup, Heading, Para, TextField, Toggle, colors, styles } from './controls';
@@ -11,7 +11,8 @@ import { formatTime } from './model';
 import { PIN_RE, pinGate } from './pin';
 import { PREF, knownSecrets, settingsBackendOf } from './prefs';
 import type { SettingsBackend } from './prefs';
-import { fieldLabel, fmt, strings } from './strings';
+import { fieldLabel, strings } from './strings';
+import { fmt } from '../text';
 import type { SettingsStrings } from './strings';
 
 function useLocal<T>(backend: SettingsBackend, key: string, initial: T): [T, (v: T) => void] {
@@ -52,9 +53,7 @@ export function EpgSection() {
     const n = Number(chNum.trim());
     const sec = source ? data.section(source, 'live') : undefined;
     if (!source || !sec || !sec.num || !Number.isInteger(n) || n <= 0) { setChMsg(s.epgChannelNotFound); return; }
-    const num = sec.num;
-    let idx = -1;
-    for (let i = 0; i < num.length; i++) if (num[i] === n) { idx = i; break; }
+    const idx = sec.num.indexOf(n);
     if (idx < 0) { setChMsg(s.epgChannelNotFound); return; }
     const row = await data.row(source, 'live', idx);
     setChRid(String(row.ref.rid));
@@ -356,11 +355,11 @@ export function PlayerSection() {
 // ── diagnostics ───────────────────────────────────────────────────────────
 
 const DIAG_LINES = 300;
-/** The log as shown and exported: already redacted by the data layer; URLs re-redacted and session secrets masked here. */
+/** The log as shown and exported: already redacted by the data layer; here redactForLog redacts the URLs again and masks
+ *  this session's secrets, which the worker may not have seen. */
 export function diagnosticsLines(log: readonly string[]): string[] {
-  const secrets = knownSecrets().sort((a, b) => b.length - a.length);
-  const tail = log.length > DIAG_LINES ? log.slice(log.length - DIAG_LINES) : log;
-  return tail.map((l) => maskSecrets(String(redactForLog(String(l), secrets)), secrets));
+  const secrets = knownSecrets();
+  return log.slice(-DIAG_LINES).map((l) => String(redactForLog(String(l), secrets)));
 }
 
 export function DiagnosticsSection() {

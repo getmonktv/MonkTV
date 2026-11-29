@@ -7,19 +7,6 @@ import { LIST_PROBE } from '../../listProbe';
 /** Rail id of the synthetic "All" category (every representative of the section). */
 export const ALL = -1;
 
-/**
- * Knobs the perf harness measures (§5.5): a Uint32Array as LegendList `data` vs an Array copy, category swap as a keyed
- * remount vs a data change, recycleItems on/off. A view over the app-wide LIST_PROBE knobs (`?listprobe=`, set at start).
- */
-export const GRID_OPTIONS: { typedData: boolean; swap: 'remount' | 'data'; recycleItems: boolean } = {
-  get typedData() { return LIST_PROBE.gridData === 'typed'; },
-  set typedData(v: boolean) { LIST_PROBE.gridData = v ? 'typed' : 'array'; },
-  get swap() { return LIST_PROBE.swap; },
-  set swap(v: 'remount' | 'data') { LIST_PROBE.swap = v; },
-  get recycleItems() { return LIST_PROBE.recycle; },
-  set recycleItems(v: boolean) { LIST_PROBE.recycle = v; },
-};
-
 /** Sorts offered for a section: 'name' only exists from gen x.1 (rev ≥ 1). */
 export function sortsFor(section: Pick<SectionView, 'rev'>): readonly SortKey[] {
   return section.rev >= 1 ? ['provider', 'added', 'name', 'rating'] : ['provider', 'added', 'rating'];
@@ -79,15 +66,8 @@ export function gridView(section: SectionView, cat: number, sort: SortKey): Uint
   return v;
 }
 
-/** Number of representatives per rail entry (ALL first). */
-export function railCounts(section: SectionView): number[] {
-  const out = [gridView(section, ALL, 'provider').length];
-  for (let c = 0; c < section.categories.length; c++) out.push(section.reps(c).length);
-  return out;
-}
-
 /** LegendList data for a grid: one entry per row of `cols` posters, holding the row's start offset into the view. */
-export function gridRows(viewLength: number, cols: number, typed = GRID_OPTIONS.typedData): readonly number[] {
+export function gridRows(viewLength: number, cols: number, typed = LIST_PROBE.gridData === 'typed'): readonly number[] {
   const n = Math.ceil(viewLength / Math.max(1, cols));
   const rows = new Uint32Array(n);
   for (let r = 0; r < n; r++) rows[r] = r * cols;

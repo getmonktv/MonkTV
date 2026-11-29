@@ -6,7 +6,7 @@ import { xtreamDescriptor } from '@tuo/source-xtream/descriptor';
 import { m3uDescriptor } from '@tuo/source-m3u/descriptor';
 import { stalkerDescriptor } from '@tuo/source-stalker/descriptor';
 import type { SourceDescriptor } from '../../contracts';
-import { detectPreview, formFields, formInput, keepAsM3uInput, outcomeView, partialLines, settingsFields, validateForm } from './model';
+import { detectPreview, formFields, formInput, keepAsM3uInput, outcomeView, partialLines, publicAccount, settingsFields, validateForm } from './model';
 import { PIN_LOCKOUT_MS, pinGate } from './pin';
 import { strings } from './strings';
 import { strings as onboardingStrings } from '../onboarding/strings';
@@ -28,11 +28,12 @@ describe('form generation from the real descriptors', () => {
   });
   it('m3u: URL field, the file field is not usable on web/TV', () => {
     const f = formFields(M, WEB, s);
-    expect(f.map((x) => [x.key, x.disabled, x.reason])).toEqual([['url', false, undefined], ['text', true, 'file-unsupported']]);
+    expect(f.map((x) => [x.key, x.disabled, x.reason, x.note])).toEqual([['url', false, undefined, undefined], ['text', true, 'file-unsupported', s.fileNotHere]]);
   });
   it('stalker: portal + MAC, disabled on web (needs the native app), enabled on Android', () => {
     const web = formFields(S, WEB, s);
     expect(web.map((x) => [x.key, x.kind, x.disabled, x.reason])).toEqual([['portal', 'url', true, 'plugin-unavailable'], ['mac', 'mac', true, 'plugin-unavailable']]);
+    expect(web.map((x) => x.note)).toEqual([undefined, undefined]);  // the form says it once
     const native = formFields(S, ANDROID, s);
     expect(native.every((x) => !x.disabled)).toBe(true);
     expect(validateForm(native, { portal: 'https://portal.example.invalid/c/', mac: 'zz' }, s).mac).toMatch(/MAC/);
@@ -44,9 +45,23 @@ describe('form generation from the real descriptors', () => {
   it('settings: UA disabled on a web target with the headers explanation, enabled natively', () => {
     const web = settingsFields(X, WEB, s);
     const ua = web.find((f) => f.key === 'userAgent')!;
-    expect([ua.disabled, ua.reason]).toEqual([true, 'headers-unsupported']);
+    expect([ua.disabled, ua.reason, ua.note]).toEqual([true, 'headers-unsupported', s.uaUnsupported]);
     expect(web.find((f) => f.key === 'formatPreference')!.options).toEqual(['auto', 'm3u8', 'ts']);
     expect(settingsFields(X, ANDROID, s).find((f) => f.key === 'userAgent')!.disabled).toBe(false);
+  });
+  it('the reason of a field follows the plugin, then the native restriction, then the file kind', () => {
+    const fields = [
+      { key: 'userAgent', kind: 'text', label: 'UA', nativeOnly: true }, { key: 'other', kind: 'file', label: 'Other', nativeOnly: true },
+      { key: 'list', kind: 'file', label: 'List' }, { key: 'plain', kind: 'text', label: 'Plain' },
+    ] as const;
+    const of = (d: SourceDescriptor, target: typeof WEB) => formFields(d, target, strings.it).map((f) => [f.disabled, f.reason, f.note]);
+    const open = { ...M, form: fields };
+    expect(of(open, WEB)).toEqual([
+      [true, 'headers-unsupported', strings.it.uaUnsupported], [true, 'native-only', strings.it.nativeOnly],
+      [true, 'file-unsupported', strings.it.fileNotHere], [false, undefined, undefined],
+    ]);
+    expect(of(open, ANDROID).map((f) => f[1])).toEqual([undefined, 'file-unsupported', 'file-unsupported', undefined]);
+    expect(of({ ...S, form: fields }, WEB)).toEqual(fields.map(() => [true, 'plugin-unavailable', undefined]));
   });
   it('form values become inputs every descriptor detects as intended', () => {
     const xi = formInput(X, { base: 'https://panel.example.invalid:8443', user: SECRET_USER, pass: SECRET_PASS });
@@ -59,6 +74,17 @@ describe('form generation from the real descriptors', () => {
     const sr = detectInput(si, DESCRIPTORS, WEB)[0]!;
     expect([sr.descriptor.id, sr.available]).toEqual(['stalker', false]);
     expect(detectInput(si, DESCRIPTORS, ANDROID)[0]!.available).toBe(true);
+  });
+});
+
+describe('what Settings keeps of an account', () => {
+  it('only the four public facts; the saved JSON leaves out missing values', () => {
+    const account = { status: 'active', expiresAt: 1_800_000_000, maxConnections: 2, activeConnections: 0, outputs: ['ts'], serverTz: 'Europe/Rome',
+      serverNow: 1, serverOffsetMin: 60, username: SECRET_USER, password: SECRET_PASS, url: 'panel.example.invalid' };
+    expect(JSON.stringify(publicAccount(account))).toBe('{"status":"active","expiresAt":1800000000,"maxConnections":2,"activeConnections":0}');
+    expect(JSON.stringify(publicAccount({ activeConnections: 1, status: 'x' }))).toBe('{"status":"x","activeConnections":1}');
+    expect(JSON.stringify(publicAccount({}))).toBe('{}');
+    expect(publicAccount(undefined)).toBeUndefined();
   });
 });
 
@@ -116,6 +142,9 @@ describe('§3 outcome messages', () => {
     expect(byId('kept-m3u:cors').lines.join(' ')).toContain('use the Android/iOS app');
     expect(byId('failed:mixed-content').lines.join(' ')).toContain('NETWORK_MIXED_CONTENT');
     expect(byId('unavailable').lines.join(' ')).toContain('needs the Android/iOS app');
+    expect(byId('added').lines[0]).toContain('Xtream');
+    expect(byId('added').lines[0]).not.toContain(X.label);
+    expect(byId('unavailable').lines[0]).toContain(S.label);
   });
   it('keep as M3U resubmits through the m3u descriptor only', () => {
     const r = outcomes(now).find((o) => o.id === 'auth-rejected')!.result;

@@ -5,9 +5,9 @@ import { readHotDirect, type Backend, type SectionImpl } from '@tuo/catalog-stor
 import { createIdbBackend } from '@tuo/catalog-store/idb';
 import type { MediaKind, SourceId } from '@tuo/source-core';
 import type { PortLike } from '../data/rpc';
+import { loadClassicScript } from './dom';
 
 export const DATA_WORKER_URL = './data-worker.js';
-export const EPG_ADDON_URL = './epg-addon.js';
 
 /** What data-worker.js exposes as the global `TuoDataWorker` when it runs as a classic script on the UI thread. */
 export interface TuoDataWorkerGlobal { startInThread(): PortLike }
@@ -16,19 +16,6 @@ export interface TuoDataWorkerGlobal { startInThread(): PortLike }
 export function spawnDataWorker(url = DATA_WORKER_URL): PortLike & { terminate(): void } {
   if (typeof Worker === 'undefined') throw Object.assign(new Error('Worker is not available'), { name: 'NoWorker' });
   return new Worker(url) as unknown as PortLike & { terminate(): void };
-}
-
-/** Loads a classic script once (the fallback path for data-worker.js and epg-addon.js). */
-export function loadClassicScript(src: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (typeof document === 'undefined') { reject(new Error('no document')); return; }
-    const s = document.createElement('script');
-    s.src = src;
-    s.async = true;
-    s.onload = () => resolve();
-    s.onerror = () => reject(new Error(`failed to load ${src}`));
-    document.head.appendChild(s);
-  });
 }
 
 /** The no-worker fallback: runs the data host on this thread and returns the UI side of a local port pair. */

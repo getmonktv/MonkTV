@@ -9,7 +9,10 @@ export type FakePlaybackCall =
   | { method: 'layout'; args: [PlaybackState['layout'], Rect | undefined] }
   | { method: 'canPlay'; args: [RowView] }
   | { method: 'togglePause'; args: [] }
-  | { method: 'seekBy'; args: [number] };
+  | { method: 'seekBy'; args: [number] }
+  | { method: 'retry'; args: [{ force?: boolean } | undefined] }
+  | { method: 'selectAudio'; args: [string] }
+  | { method: 'selectText'; args: [string | null] };
 
 export interface FakePlaybackOptions {
   /** Verdict per row (default: mkv/avi containers → 'unknown', everything else 'yes'). */
@@ -27,6 +30,7 @@ export class FakePlaybackController implements PlaybackController {
     tracks: emptyTracks(), selection: { video: 'auto', audio: null, text: null }, error: null,
   };
   private subs = new Set<(s: PlaybackState) => void>();
+  private verdicts = 0;
   /** While set, play() stays in 'loading' until it resolves (the account check and the load of the real controller). */
   holdPlay: Promise<void> | undefined;
   constructor(private readonly o: FakePlaybackOptions = {}) {}
@@ -44,7 +48,7 @@ export class FakePlaybackController implements PlaybackController {
   play(req: Parameters<PlaybackController['play']>[0]): Promise<void> {
     this.calls.push({ method: 'play', args: [req] });
     const live = req.ref.kind === 'live' && !req.catchup;
-    this.setState({ status: 'loading', ref: req.ref, ...(req.row ? { row: req.row } : {}), live, error: null, currentTime: 0,
+    this.setState({ status: 'loading', ref: req.ref, row: req.row, live, error: null, currentTime: 0,
       ...(req.catchup ? { catchup: req.catchup } : {}) });
     const n = this.calls.length;
     const settle = (): void => {
@@ -58,7 +62,16 @@ export class FakePlaybackController implements PlaybackController {
     return Promise.resolve();
   }
   zap(delta: 1 | -1): void { this.calls.push({ method: 'zap', args: [delta] }); }
-  /** VOD transport (the app controller's extension, feature-detected by the Player screen). */
+  /** Only recorded: tests set the state that follows. */
+  retry(o?: { force?: boolean }): Promise<void> { this.calls.push({ method: 'retry', args: [o] }); return Promise.resolve(); }
+  selectAudio(id: string): void {
+    this.calls.push({ method: 'selectAudio', args: [id] });
+    this.setState({ selection: { ...this.st.selection, audio: id } });
+  }
+  selectText(id: string | null): void {
+    this.calls.push({ method: 'selectText', args: [id] });
+    this.setState({ selection: { ...this.st.selection, text: id } });
+  }
   togglePause(): void {
     this.calls.push({ method: 'togglePause', args: [] });
     this.setState({ status: this.st.status === 'paused' ? 'playing' : 'paused' });
@@ -78,6 +91,13 @@ export class FakePlaybackController implements PlaybackController {
   }
   state(): PlaybackState { return this.st; }
   on(cb: (s: PlaybackState) => void): () => void { this.subs.add(cb); return () => { this.subs.delete(cb); }; }
+  /** New verdicts landed (tests): canPlay answers from `canPlay`, verdictRev() increments and subscribers are notified. */
+  setVerdicts(canPlay: NonNullable<FakePlaybackOptions['canPlay']>): void {
+    this.o.canPlay = canPlay;
+    this.verdicts++;
+    this.setState({});
+  }
+  verdictRev(): number { return this.verdicts; }
   canPlay(row: RowView): 'yes' | 'no' | 'unknown' {
     this.calls.push({ method: 'canPlay', args: [row] });
     if (this.o.canPlay) return this.o.canPlay(row);

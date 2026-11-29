@@ -14,9 +14,11 @@ import type {
 } from '../../contracts';
 import { colors } from '../movies/grid';
 import { useUserTick, useVerdictRev } from '../movies/hooks';
-import { clock, episodeKeyOf, itemKeyOf, playTarget, shouldResume, sortEpisodes } from './progress';
+import { episodeKeyOf, itemKeyOf, shouldResume } from '../../data/item-key';
+import { clockOf, fmt } from '../text';
+import { playTarget, sortEpisodes } from './progress';
 import { versionLabel, versionsOf } from './versions';
-import { strings, fmt, type DetailStrings } from './strings';
+import { strings, type DetailStrings } from './strings';
 import { FocusButton } from './ui';
 import { useStartPlay } from '../start-play';
 
@@ -36,7 +38,8 @@ export async function m3uEpisodes(data: DataClient, ref: ItemRef): Promise<{ epi
   });
   return { episodes, locs };
 }
-interface Version { idx: number; row: RowView; verdict: Verdict; label: string }
+interface Version { idx: number; row: RowView; label: string }
+interface ShownVersion extends Version { verdict: Verdict }
 
 const st = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
@@ -75,9 +78,7 @@ export function Screen({ params, nav }: ScreenProps): ReactElement {
   const [locs, setLocs] = useState<Map<string, Loc> | undefined>();
   // Verdicts that land after open update the versions picker.
   const verdictRev = useVerdictRev(playback);
-  useEffect(() => {
-    setVersions((vs) => (vs.length ? vs.map((v) => ({ ...v, verdict: playback.canPlay(v.row) })) : vs));
-  }, [verdictRev, playback]);
+  const shownVersions = useMemo(() => versions.map((v) => ({ ...v, verdict: playback.canPlay(v.row) })), [versions, playback, verdictRev]);
 
   useEffect(() => {
     if (!source || !section || !(idx >= 0 && idx < section.count)) { setFailed(true); return; }
@@ -90,7 +91,7 @@ export function Screen({ params, nav }: ScreenProps): ReactElement {
         const group = versionsOf(section, idx);
         const rows = group.length > 1 ? await Promise.all(group.map((j) => (j === idx ? r : data.row(source, 'movie', j)))) : [r];
         if (!live) return;
-        setVersions(rows.map((vr, k) => ({ idx: group[k]!, row: vr, verdict: playback.canPlay(vr), label: versionLabel(section, group[k]!) })));
+        setVersions(rows.map((vr, k) => ({ idx: group[k]!, row: vr, label: versionLabel(section, group[k]!) })));
         setSelected(Math.max(0, group.indexOf(idx)));
       }
       // Optional: a missing or failing provider detail never hides Play.
@@ -107,7 +108,7 @@ export function Screen({ params, nav }: ScreenProps): ReactElement {
       }
     })().catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [data, source, section, kind, idx, playback, services.meta]);
+  }, [data, source, section, kind, idx, services.meta]);
 
   const startPlay = useStartPlay(playback);
   const start = useCallback((r: RowView, episode: Episode | undefined, fromStart: boolean) => startPlay(async (press) => {
@@ -151,8 +152,7 @@ export function Screen({ params, nav }: ScreenProps): ReactElement {
         {info.length ? <Text style={st.meta} testID="detail-info">{info.join(' · ')}</Text> : null}
         {plot ? <Text style={st.plot} testID="detail-plot">{plot}</Text> : null}
         {kind === 'movie'
-          ? <MovieActions s={s} versions={versions} selected={selected} onSelect={setSelected} fallback={row} start={start} progressOf={(r) => data.user.progress(itemKeyOf(r.ref))}
-              watched={(r) => data.user.isWatched(itemKeyOf(r.ref))} />
+          ? <MovieActions s={s} versions={shownVersions} selected={selected} onSelect={setSelected} fallback={row} start={start} />
           : detail && 'episodes' in detail
             ? <SeriesPart s={s} row={row} detail={detail} season={season} onSeason={setSeason} start={start} />
             : null}
@@ -183,7 +183,7 @@ function ResumeButtons({ s, progress, watched, onPlay, testPrefix }:
   if (shouldResume(progress, watched)) {
     return (
       <View style={st.row} testID={`${testPrefix}-resume-prompt`}>
-        <FocusButton primary label={fmt(s.resumeFrom, { t: clock(progress!.pos) })} onPress={() => onPlay(false)} testID={`${testPrefix}-resume`} />
+        <FocusButton primary label={fmt(s.resumeFrom, { t: clockOf(progress!.pos) })} onPress={() => onPlay(false)} testID={`${testPrefix}-resume`} />
         <FocusButton label={s.startOver} onPress={() => onPlay(true)} testID={`${testPrefix}-start-over`} />
       </View>
     );
@@ -191,15 +191,16 @@ function ResumeButtons({ s, progress, watched, onPlay, testPrefix }:
   return <View style={st.row}><FocusButton primary label={s.play} onPress={() => onPlay(false)} testID={`${testPrefix}-play`} /></View>;
 }
 
-function MovieActions({ s, versions, selected, onSelect, fallback, start, progressOf, watched }: {
-  s: DetailStrings; versions: readonly Version[]; selected: number; onSelect(k: number): void; fallback: RowView;
+function MovieActions({ s, versions, selected, onSelect, fallback, start }: {
+  s: DetailStrings; versions: readonly ShownVersion[]; selected: number; onSelect(k: number): void; fallback: RowView;
   start(r: RowView, e: Episode | undefined, fromStart: boolean): Promise<void>;
-  progressOf(r: RowView): ProgressEntry | undefined; watched(r: RowView): boolean;
 }): ReactElement {
+  const { user } = useServices().data;
   const current = versions[selected]?.row ?? fallback;
+  const key = itemKeyOf(current.ref);
   return (
     <View>
-      <ResumeButtons s={s} progress={progressOf(current)} watched={watched(current)} onPlay={(fs) => void start(current, undefined, fs)} testPrefix="movie" />
+      <ResumeButtons s={s} progress={user.progress(key)} watched={user.isWatched(key)} onPlay={(fs) => void start(current, undefined, fs)} testPrefix="movie" />
       {versions.length > 1 ? <>
         <Text style={st.h2}>{s.versions}</Text>
         <View style={st.row} testID="versions">

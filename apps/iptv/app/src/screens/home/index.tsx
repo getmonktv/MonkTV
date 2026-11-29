@@ -9,8 +9,8 @@ import { createGridStore, type GridStore } from '../movies/store';
 import { PosterCell, colors, type CellContext } from '../movies/grid';
 import { useSyncStatus, useUserTick, useVerdictRev } from '../movies/hooks';
 import { strings as gridStrings } from '../movies/strings';
-import { fmt } from '../detail/strings';
 import { FocusButton } from '../detail/ui';
+import { fmt } from '../text';
 import { useStartPlay } from '../start-play';
 import { ROW_LIMIT, continueWatching, favoriteChannels, indexLookup, type ContinueItem, type FavoriteChannel } from './model';
 import { strings } from './strings';
@@ -29,10 +29,10 @@ export function Screen({ nav }: ScreenProps): ReactElement {
   const { data, playback, target, locale } = services;
   const s = strings[locale];
   const source = data.activeSource();
-  const sync = useSyncStatus(data);
+  useSyncStatus(data);
   const tick = useUserTick(data.user);
-  const movies = useMemo(() => (source ? data.section(source, 'movie') : undefined), [data, source, sync]);
-  const series = useMemo(() => (source ? data.section(source, 'series') : undefined), [data, source, sync]);
+  const movies = source ? data.section(source, 'movie') : undefined;
+  const series = source ? data.section(source, 'series') : undefined;
   const indexOf = useMemo(() => indexLookup(data), [data]);
 
   const [cont, setCont] = useState<ContinueItem[]>([]);
@@ -52,7 +52,7 @@ export function Screen({ nav }: ScreenProps): ReactElement {
     void startPlay(async (r) => {
       const row = await data.row(source, 'live', f.idx);
       if (!r.current()) return;
-      await r.play({ ref: row.ref, row });
+      await r.play({ ref: row.ref, row, idx: f.idx });
       if (!r.current()) return;
       r.finish();
       nav.push('player');
@@ -115,7 +115,6 @@ function RecentRow({ title, kind, section, source, nav }:
     section, store, cell: cellSize(target.deviceClass), deviceClass: target.deviceClass, strings: gridStrings[locale], prefix: `home-${kind}`,
     canPlay: (i) => playback.canPlay(hotRow(source, kind, section, i)),
     open: (i) => nav.push('detail', { kind, idx: i }),
-    focus: (pos) => store.move(pos),
   }), [section, store, target.deviceClass, locale, kind, playback, source, nav, verdictRev]);
   if (!view.length) return null;
   return (

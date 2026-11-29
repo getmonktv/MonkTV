@@ -1,13 +1,14 @@
 // Poster grid, category rail and sort bar shared by Movies, Series and Home (DESIGN §4.5, §5.3-§5.5).
 // The grid is a LegendList of rows of N posters with a fixed row size; `data` holds row start offsets into the index view
-// (a Uint32Array or an Array copy, GRID_OPTIONS.typedData). Cells read focus from the per-list zustand store.
+// (a Uint32Array or an Array copy, LIST_PROBE.gridData). Cells read focus from the per-list zustand store.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Image, Pressable, Text, View, StyleSheet } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { useStore } from 'zustand';
 import { useFocusable } from '../../focus';
 import type { DeviceClass, SectionView, SortKey } from '../../contracts';
-import { ALL, GRID_OPTIONS, gridRows, initials, posterUrl, type CellSize } from './model';
+import { LIST_PROBE } from '../../listProbe';
+import { ALL, gridRows, gridView, initials, posterUrl, type CellSize } from './model';
 import type { GridStore } from './store';
 import type { GridStrings } from './strings';
 
@@ -24,7 +25,6 @@ export interface CellContext {
   prefix: string;
   canPlay(i: number): Verdict;
   open(i: number): void;
-  focus(pos: number, i: number): void;
 }
 
 export const colors = {
@@ -52,16 +52,17 @@ const st = StyleSheet.create({
   empty: { color: colors.dim, fontSize: 16, padding: 24 },
 });
 
-/** One poster. Re-renders only when its own focus flips, when `held` changes, or when its index changes. */
+/** One poster. Re-renders only when its own focus flips, when its index changes, and, if it was mounted during a held key,
+ *  when that hold ends. */
 export const PosterCell = memo(function PosterCell({ idx, pos, ctx }: { idx: number; pos: number; ctx: CellContext }) {
   const focused = useStore(ctx.store, (s) => s.focused === pos);
-  const held = useStore(ctx.store, (s) => s.held);
   // Once a cell has shown its image it keeps it; a cell mounted during a held key waits for the 120 ms rest (§4.5).
-  const [armed, setArmed] = useState(!held);
-  useEffect(() => { if (!held && !armed) setArmed(true); }, [held, armed]);
+  const [armed, setArmed] = useState(() => !ctx.store.getState().held);
+  const hold = useStore(ctx.store, (s) => !armed && s.held);
+  useEffect(() => { if (!hold && !armed) setArmed(true); }, [hold, armed]);
   const name = ctx.section.name(idx);
   const verdict = useMemo(() => ctx.canPlay(idx), [ctx, idx]);
-  const onFocus = useCallback(() => ctx.focus(pos, idx), [ctx, pos, idx]);
+  const onFocus = useCallback(() => ctx.store.move(pos), [ctx, pos]);
   const onPress = useCallback(() => ctx.open(idx), [ctx, idx]);
   const { ref } = useFocusable({ focusKey: `${ctx.prefix}-${pos}`, onEnterPress: onPress, onFocus });
   const { width, posterHeight } = ctx.cell;
@@ -87,7 +88,7 @@ export interface PosterGridProps {
   cols: number;
   ctx: CellContext;
   tv: boolean;
-  /** Changes on every category/sort swap; with GRID_OPTIONS.swap = 'remount' it keys the list. */
+  /** Changes on every category/sort swap; with LIST_PROBE.swap = 'remount' it keys the list. */
   viewKey: string;
   testID?: string;
 }
@@ -117,14 +118,14 @@ export function PosterGrid({ view, cols, ctx, tv, viewKey, testID }: PosterGridP
   return (
     <View style={{ flex: 1 }} testID={testID}>
       <LegendList
-        key={GRID_OPTIONS.swap === 'remount' ? viewKey : 'grid'}
+        key={LIST_PROBE.swap === 'remount' ? viewKey : 'grid'}
         ref={listRef}
         data={rows}
         renderItem={renderItem}
         keyExtractor={rowKey}
         getFixedItemSize={() => rowH}
         estimatedItemSize={rowH}
-        recycleItems={GRID_OPTIONS.recycleItems}
+        recycleItems={LIST_PROBE.recycle}
         // TV: one row above and below the viewport (decoded-image budget, §4.5).
         {...(tv ? { drawDistance: rowH } : {})}
         style={{ flex: 1 }}
@@ -136,13 +137,13 @@ const rowKey = (_row: number, index: number) => String(index);
 
 export interface RailEntry { id: number; name: string; count: number }
 
-/** Builds the rail entries: ALL first, then the provider categories that are neither hidden nor locked. */
-export function railEntries(section: SectionView, counts: readonly number[], allLabel: string,
-  hidden: readonly string[], locked: readonly string[]): RailEntry[] {
-  const out: RailEntry[] = [{ id: ALL, name: allLabel, count: counts[0] ?? 0 }];
+/** The rail entries with their number of representatives: ALL first, then the provider categories that are neither hidden
+ *  nor locked. */
+export function railEntries(section: SectionView, allLabel: string, hidden: readonly string[], locked: readonly string[]): RailEntry[] {
+  const out: RailEntry[] = [{ id: ALL, name: allLabel, count: gridView(section, ALL, 'provider').length }];
   section.categories.forEach((c, i) => {
     if (hidden.indexOf(c.rid) >= 0 || locked.indexOf(c.rid) >= 0) return;
-    out.push({ id: i, name: c.name, count: counts[i + 1] ?? 0 });
+    out.push({ id: i, name: c.name, count: section.reps(i).length });
   });
   return out;
 }

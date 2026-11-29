@@ -9,7 +9,8 @@ import { Button, Choice, FocusGroup, Heading, Para, TextField, Toggle, styles } 
 import { accountLines, allowanceLine, formatDate, partialLines, settingsFields } from './model';
 import type { AccountView } from './model';
 import { PREF, settingsBackendOf, sourceKeys } from './prefs';
-import { fmt, strings } from './strings';
+import { strings } from './strings';
+import { fmt } from '../text';
 
 function SourceSettings(p: { rec: SourceRecord }) {
   const services = useServices();
@@ -29,7 +30,6 @@ function SourceSettings(p: { rec: SourceRecord }) {
   const [saved, setSaved] = useState(false);
   if (!d) return null;
   const fields = settingsFields(d, services.target, s);
-  if (!fields.length) return null;
   const set = (k: string, v: string) => { setSaved(false); setValues((o) => ({ ...o, [k]: v })); };
   const save = async () => {
     const out: Record<string, string> = {};
@@ -42,7 +42,6 @@ function SourceSettings(p: { rec: SourceRecord }) {
       <Para tone="dim">{s.sourceSettings}</Para>
       {fields.map((f) => {
         const id = `setting-${p.rec.id}-${f.key}`;
-        const note = f.reason === 'headers-unsupported' ? s.uaUnsupported : f.reason === 'native-only' ? s.nativeOnly : undefined;
         if (f.kind === 'select' && f.options) {
           const opts = f.options;
           const choice = <Choice key={f.key} testID={id} label={f.label} value={values[f.key] || opts[0] || ''} options={opts} display={(v) => (v === 'auto' ? s.auto : v === 'unlimited' ? s.connectionUnlimited : v)} onChange={(v) => set(f.key, v)} disabled={f.disabled} />;
@@ -60,7 +59,7 @@ function SourceSettings(p: { rec: SourceRecord }) {
         }
         return (
           <TextField key={f.key} testID={id} label={f.label} value={f.disabled ? '' : values[f.key] || ''} onChangeText={(v) => set(f.key, v)}
-            secret={f.secret} disabled={f.disabled} keyboard={f.kind === 'number' ? 'numeric' : f.kind === 'url' ? 'url' : 'default'} {...(note ? { note } : {})} />
+            secret={f.secret} disabled={f.disabled} keyboard={f.kind === 'number' ? 'numeric' : f.kind === 'url' ? 'url' : 'default'} note={f.note} />
         );
       })}
       <View style={styles.row}>

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LegendList } from '@legendapp/list/react-native';
 import type { PlaybackController, PlaybackState, PlayerError, ScreenProps, SectionView, SourceId } from '../../contracts';
+import { nowNextAt, type Programme } from '../../data/epg-window';
 import { useServices } from '../../services';
 import { setFocus, useFocusable } from '../../focus';
 import { fmtTime } from '../live/format';
@@ -19,6 +20,7 @@ import { useScreenKeys, type KeyInfo } from '../live/keys';
 import { indexOfRow, notePlayed, resolveRow, useLiveSession } from '../live/session';
 import { setClockSkew, useNowSec } from '../live/ticker';
 import { C, styles as live } from '../live/styles';
+import { clockOf, fmt } from '../text';
 import { playerStrings, type PlayerStrings } from './strings';
 
 export const HUD_HIDE_MS = 5000;
@@ -26,30 +28,15 @@ const OPTION_H = 48;
 
 type Overlay = 'none' | 'channels' | 'recent' | 'guide' | 'audio' | 'text';
 
-/** Optional controls on the controller (not in the §5.18 contract; feature-detected). */
-interface TrackSelectable { selectAudio?(id: string): void; selectText?(id: string | null): void }
-interface Transport { togglePause?(): void; seekBy?(seconds: number): void }
-/** Error-screen actions (PlaybackController.retry; feature-detected). */
-interface Retryable { retry?(o?: { force?: boolean }): Promise<void> }
 export const SEEK_SHORT_S = 10;
 export const SEEK_LONG_S = 30;
-
-/** "1:02:03" / "4:05". */
-export function clockOf(sec: number): string {
-  if (!Number.isFinite(sec) || sec < 0) return '0:00';
-  const s = Math.floor(sec % 60), m = Math.floor(sec / 60) % 60, h = Math.floor(sec / 3600);
-  const mm = h ? String(m).padStart(2, '0') : String(m);
-  return `${h ? `${h}:` : ''}${mm}:${String(s).padStart(2, '0')}`;
-}
-
-interface Programme { start: number; stop: number; title: string }
 
 /** Typed error message: one text per player-core ErrorCategory, plus the stable code. A full account (the panel's
  *  active_cons) and a refused stream (458/509/403/429 after the retry) get their own text, whatever the HTTP category. */
 export function errorMessage(e: PlayerError, t: PlayerStrings): string {
   const p = (e.params ?? {}) as { reason?: unknown; active?: unknown; max?: unknown };
   if (p.reason === 'account-full') {
-    return typeof p.max === 'number' ? t.accountFull.replace('{active}', String(p.active ?? p.max)).replace('{max}', String(p.max)) : t['err_rate-limit'];
+    return typeof p.max === 'number' ? fmt(t.accountFull, { active: String(p.active ?? p.max), max: String(p.max) }) : t['err_rate-limit'];
   }
   if (p.reason === 'stream-limit') return t.streamLimit;
   const k = `err_${e.category}` as keyof PlayerStrings;
@@ -108,10 +95,7 @@ export function Screen({ params, nav }: ScreenProps) {
     if (!source || idx === undefined) return undefined;
     let live = true;
     data.epg.nowNext(source, [idx]).then((w) => {
-      if (!live) return;
-      const a = w.offsets[0] ?? 0, b = w.offsets[1] ?? 0;
-      const p = (j: number): Programme => ({ start: w.start[j]!, stop: w.stop[j]!, title: w.title[j] ?? '' });
-      setNn({ idx, ...(b > a ? { now: p(a) } : {}), ...(b - a > 1 ? { next: p(a + 1) } : {}) });
+      if (live) setNn({ idx, ...nowNextAt(w, 0) });
     }, () => { if (live) setNn({ idx }); });
     return () => { live = false; };
   }, [data, source, idx, nowSec >= (nn?.now?.stop ?? Infinity)]); // refetch when the current programme ends
@@ -134,7 +118,7 @@ export function Screen({ params, nav }: ScreenProps) {
     if (pick.current !== mine) return;
     notePlayed(source, i);
     setOverlay('none');
-    await play({ ref: row.ref, row });
+    await play({ ref: row.ref, row, idx: i });
   }, [data, source, play]);
 
   const now = nn && nn.idx === idx && nn.now && nn.now.stop > nowSec ? nn.now : undefined;
@@ -155,20 +139,18 @@ export function Screen({ params, nav }: ScreenProps) {
     nav.back();
   }, [params, playback, nav, item, st.catchup]);
 
-  const transport = playback as PlaybackController & Transport;
   const vod = !!item && (item.kind !== 'live' || !!st.catchup);
-  const togglePause = useCallback(() => { transport.togglePause?.(); showHud(); }, [transport, showHud]);
-  const seek = useCallback((d: number) => { transport.seekBy?.(d); showHud(); }, [transport, showHud]);
+  const togglePause = useCallback(() => { playback.togglePause(); showHud(); }, [playback, showHud]);
+  const seek = useCallback((d: number) => { playback.seekBy(d); showHud(); }, [playback, showHud]);
 
-  const retryable = playback as PlaybackController & Retryable;
-  const retry = (o?: { force?: boolean }): void => { pick.current = undefined; void retryable.retry!(o); };
+  const retry = (o?: { force?: boolean }): void => { pick.current = undefined; void playback.retry(o); };
   // "Play anyway" (account full) needs a second, explicit step: the warning that it may disconnect another viewer.
   const [confirmForce, setConfirmForce] = useState(false);
   useEffect(() => { setConfirmForce(false); }, [st.error]);
   const onKey = useCallback((k: KeyInfo): boolean => {
     if (k.action === 'stop') { goBack(); return true; }
     // Error screen: OK = Retry (a fresh attempt; the account check runs again on a cold tune).
-    if (st.status === 'error' && overlay === 'none' && retryable.retry && k.action === 'ok') { retry(); return true; }
+    if (st.status === 'error' && overlay === 'none' && k.action === 'ok') { retry(); return true; }
     if (vod && overlay === 'none') {
       switch (k.action) {
         case 'ok': case 'playPause': togglePause(); return true;
@@ -208,7 +190,7 @@ export function Screen({ params, nav }: ScreenProps) {
         if (k.action) showHud();
         return false;
     }
-  }, [overlay, zap, showHud, open, hud, archive, watchFromStart, goBack, vod, togglePause, seek, st.status, retryable]);
+  }, [overlay, zap, showHud, open, hud, archive, watchFromStart, goBack, vod, togglePause, seek, st.status, playback]);
   useScreenKeys(host, keys, onKey);
 
   const row = st.row;
@@ -220,7 +202,7 @@ export function Screen({ params, nav }: ScreenProps) {
           <Text style={live.dialogTitle}>{t.errorTitle}</Text>
           <Text style={live.sub}>{errorMessage(st.error, t)}</Text>
           <Text style={styles.code}>{st.error.code}</Text>
-          {retryable.retry && confirmForce ? (
+          {confirmForce ? (
             <View testID="player-play-anyway-warning">
               <Text style={live.sub}>{t.playAnywayWarning}</Text>
               <View style={styles.controls}>
@@ -228,14 +210,14 @@ export function Screen({ params, nav }: ScreenProps) {
                 <Control testID="player-play-anyway-cancel" label={t.cancel} onPress={() => setConfirmForce(false)} />
               </View>
             </View>
-          ) : retryable.retry ? (
+          ) : (
             <View style={styles.controls}>
               <Control testID="player-retry" label={t.retry} onPress={() => retry()} />
               {(st.error.params as { reason?: unknown } | undefined)?.reason === 'account-full' ? (
                 <Control testID="player-play-anyway" label={t.playAnyway} onPress={() => setConfirmForce(true)} />
               ) : null}
             </View>
-          ) : null}
+          )}
         </View>
       ) : null}
       {hud || overlay !== 'none' ? (
@@ -315,8 +297,8 @@ function MiniGuide({ s, source, idx, t }: { s: SectionView; source: SourceId; id
     <View testID="player-guide" style={styles.bottom}>
       <Text style={live.dialogTitle}>{t.miniGuide}</Text>
       {rows.map((i, k) => {
-        const a = w?.offsets[k] ?? 0, b = w?.offsets[k + 1] ?? 0;
-        const line = !w ? '' : b > a ? `${fmtTime(w.start[a]!)} ${w.title[a] ?? ''}${b - a > 1 ? `  ·  ${fmtTime(w.start[a + 1]!)} ${w.title[a + 1] ?? ''}` : ''}` : t.noInfo;
+        const { now, next } = w ? nowNextAt(w, k) : {};
+        const line = !w ? '' : now ? `${fmtTime(now.start)} ${now.title}${next ? `  ·  ${fmtTime(next.start)} ${next.title}` : ''}` : t.noInfo;
         return (
           <View key={i} style={[styles.guideRow, i === idx && styles.guideCurrent]}>
             <Text style={live.optionText} numberOfLines={1}>{s.name(i)}</Text>
@@ -329,7 +311,6 @@ function MiniGuide({ s, source, idx, t }: { s: SectionView; source: SourceId; id
 }
 
 function TrackPicker({ kind, st, playback, t, onDone }: { kind: 'audio' | 'text'; st: PlaybackState; playback: PlaybackController; t: PlayerStrings; onDone: () => void }) {
-  const sel = playback as PlaybackController & TrackSelectable;
   const tracks = kind === 'audio' ? st.tracks.audio : st.tracks.text;
   const current = kind === 'audio' ? st.selection.audio : st.selection.text;
   const options: { id: string | null; label: string }[] = [
@@ -338,8 +319,8 @@ function TrackPicker({ kind, st, playback, t, onDone }: { kind: 'audio' | 'text'
   ];
   useEffect(() => { requestFocus('player-opt-0'); }, []);
   const pick = (id: string | null) => {
-    if (kind === 'audio' && id !== null) sel.selectAudio?.(id);
-    if (kind === 'text') sel.selectText?.(id);
+    if (kind === 'audio' && id !== null) playback.selectAudio(id);
+    if (kind === 'text') playback.selectText(id);
     onDone();
   };
   return (

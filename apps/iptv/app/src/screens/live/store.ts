@@ -3,8 +3,8 @@
 // state that defers logos, number entry and the now/next cache filled for mounted (visible) rows only.
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import type { EpgWindow } from '../../contracts';
+import { nowNextAt, type Programme } from '../../data/epg-window';
 
-export interface Programme { start: number; stop: number; title: string }
 /** now/next of one row; `null` = fetched, no data ("No information"). */
 export type NowNext = { now?: Programme; next?: Programme } | null;
 
@@ -69,11 +69,8 @@ export function createLiveStore(init: { railId: string; railFocus: number }): Li
       for (let k = 0; k < w.ch.length; k++) pos.set(w.ch[k]!, k);
       for (const i of idx) {
         const k = pos.get(i);
-        if (k === undefined) { next[i] = null; continue; }
-        const a = w.offsets[k]!, b = w.offsets[k + 1]!;
-        if (a === b) { next[i] = null; continue; }
-        const p = (j: number): Programme => ({ start: w.start[j]!, stop: w.stop[j]!, title: w.title[j] ?? '' });
-        next[i] = { now: p(a), ...(b - a > 1 ? { next: p(a + 1) } : {}) };
+        const nn = k === undefined ? {} : nowNextAt(w, k);
+        next[i] = nn.now ? nn : null;
       }
       set({ epg: next });
     },

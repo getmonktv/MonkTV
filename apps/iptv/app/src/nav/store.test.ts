@@ -1,4 +1,4 @@
-// Back ladder of the app-owned stack (DESIGN §5.3): overlay/pane handlers → pop → section menu → exit prompt → platform exit.
+// Back ladder of the app-owned stack (DESIGN §5.3): pop → section menu → exit prompt → platform exit.
 import { describe, expect, it } from 'vitest';
 import { createNavStore } from './store';
 
@@ -21,13 +21,8 @@ describe('nav store Back ladder', () => {
     expect(nav.getState().exitPrompt).toBe(false);
   });
 
-  it('overlay and pane handlers run before any pop; dismissExit hides the prompt', () => {
+  it('dismissExit hides the prompt', () => {
     const nav = createNavStore('movies');
-    let closed = false;
-    const off = nav.registerBack('overlay', () => { if (closed) return false; closed = true; return true; });
-    expect(nav.back()).toBe(true);
-    expect(closed).toBe(true);
-    off();
     expect(nav.back()).toBe(true);
     expect(nav.getState().exitPrompt).toBe(true);
     nav.dismissExit();

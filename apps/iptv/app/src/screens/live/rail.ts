@@ -1,8 +1,9 @@
 // Category rail model (DESIGN §5.3 Live row): Favorites, History, Catch-up (archive flag), All, then the provider groups in
 // provider order with channel counts. Editorial runs of > 20 consecutive categories sharing a prefix ("Saga: …") collapse
-// into one expandable entry. Pure functions over the SectionView; everything O(n) runs once per section revision.
+// into one expandable entry. Pure functions over the SectionView; everything O(n) runs once per section.
 import { RowFlag } from '../../contracts';
 import type { GroupPrefs, ItemKey, SectionView, SourceId } from '../../contracts';
+import { perSection } from '../../data/section-memo';
 import type { LiveStrings } from './strings';
 
 export type RailEntry =
@@ -30,11 +31,8 @@ export interface SectionStats {
   channels: number;
 }
 
-const statsCache = new WeakMap<SectionView, { rev: number; stats: SectionStats }>();
-/** One O(n) pass per section revision. */
-export function sectionStats(s: SectionView): SectionStats {
-  const hit = statsCache.get(s);
-  if (hit && hit.rev === s.rev) return hit.stats;
+/** One O(n) pass per section. */
+export const sectionStats = perSection((s): SectionStats => {
   const counts = new Uint32Array(s.categories.length);
   for (let c = 0; c < counts.length; c++) {
     const m = s.members(c);
@@ -56,10 +54,8 @@ export function sectionStats(s: SectionView): SectionStats {
     const f = s.flags[i]!;
     if (!(f & RowFlag.separator) && f & RowFlag.archive) archive[p++] = i;
   }
-  const stats = { counts, archive, channels };
-  statsCache.set(s, { rev: s.rev, stats });
-  return stats;
-}
+  return { counts, archive, channels };
+});
 
 export const liveKeyPrefix = (source: SourceId) => `${source}|live|`;
 const ofSource = (keys: readonly ItemKey[], source: SourceId) => {
@@ -88,7 +84,7 @@ export function lockedCategories(s: SectionView, prefs: GroupPrefs | undefined, 
   return out;
 }
 
-const blockedCache = new WeakMap<SectionView, { rev: number; key: string; rows: Uint8Array }>();
+const blockedCache = new WeakMap<SectionView, { key: string; rows: Uint8Array }>();
 /** Rows in any locked category (and rows flagged adult): never listed, counted or zapped to while locked. */
 export function blockedRows(s: SectionView, locked: ReadonlySet<number>): Uint8Array | undefined {
   let any = locked.size > 0;
@@ -96,11 +92,11 @@ export function blockedRows(s: SectionView, locked: ReadonlySet<number>): Uint8A
   if (!any) return undefined;
   const key = Array.from(locked).sort((a, b) => a - b).join(',');
   const hit = blockedCache.get(s);
-  if (hit && hit.rev === s.rev && hit.key === key) return hit.rows;
+  if (hit && hit.key === key) return hit.rows;
   const rows = new Uint8Array(s.count);
   locked.forEach((c) => { const m = s.members(c); for (let k = 0; k < m.length; k++) rows[m[k]!] = 1; });
   for (let i = 0; i < s.count; i++) if (s.flags[i]! & RowFlag.adult) rows[i] = 1;
-  blockedCache.set(s, { rev: s.rev, key, rows });
+  blockedCache.set(s, { key, rows });
   return rows;
 }
 

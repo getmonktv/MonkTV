@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent } from '@testing-library/react';
+import { act, cleanup, fireEvent } from '@testing-library/react';
 import { Ext, type MetaView, type SeriesDetail } from '../../contracts';
+import { episodeKeyOf, itemKeyOf } from '../../data/item-key';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { harness, renderScreen, settle } from '../movies/testkit';
 import { Screen } from './index';
-import { episodeKeyOf, itemKeyOf } from './progress';
 import { versionsOf } from './versions';
 import { strings } from './strings';
 
@@ -54,7 +54,30 @@ describe('versions', () => {
     fireEvent.click(getByTestId('movie-play'));
     await settle();
     expect(h.playback.callsOf('play')[0]!.args[0].ref.rid).toBe(50_000 + group[1]!);
+    expect(h.playback.callsOf('play')[0]!.args[0]).not.toHaveProperty('idx');
     expect(h.pushes).toEqual([{ screen: 'player' }]);
+  });
+});
+
+describe('verdicts that land after open', () => {
+  it('update the versions picker without another row or detail request', async () => {
+    const h = harness({ playback: { canPlay: () => 'unknown' } });
+    const { idx, group } = movieWithVersions(h);
+    const { getByTestId } = renderScreen(Screen, h, { kind: 'movie', idx });
+    await settle();
+    fireEvent.click(getByTestId(`version-${group[1]}`));
+    const requests = h.data.calls.length;
+    act(() => { h.playback.setVerdicts((r) => (r.ref.rid === 50_000 + group[0]! ? 'no' : 'yes')); });
+    await settle();
+    expect(group.map((j) => getByTestId(`version-verdict-${j}`).textContent))
+      .toEqual(group.map((_, k) => (k === 0 ? strings.en.notPlayable : strings.en.playable)));
+    expect(getByTestId(`version-${group[1]}`).getAttribute('data-active')).toBe('1');
+    expect(h.data.calls).toHaveLength(requests);
+    expect(h.playback.callsOf('canPlay').map((c) => c.args[0].ref.rid)).toEqual([...group, ...group].map((j) => 50_000 + j));
+    await act(async () => { await h.data.user.setProgress(itemKeyOf({ source: FAKE_SOURCE_ID, kind: 'movie', rid: 50_000 + group[1]! }), { pos: 754, dur: 6000, at: 1 }); });
+    expect(getByTestId('movie-resume').textContent).toBe(strings.en.resumeFrom.replace('{t}', '12:34')); // the selected version's
+    expect(h.playback.callsOf('canPlay')).toHaveLength(2 * group.length);
+    expect(h.data.calls).toHaveLength(requests);
   });
 });
 
@@ -189,6 +212,7 @@ describe('series detail', () => {
     const req = h.playback.callsOf('play')[0]!.args[0];
     expect(req.ref).toEqual(ref);
     expect(req.episode).toEqual({ rid: d.episodes[1]!.rid, ext: Ext.mp4 });
+    expect(req).not.toHaveProperty('idx');
     expect(h.data.user.history()[0]).toBe(itemKeyOf(ref));
   });
 });

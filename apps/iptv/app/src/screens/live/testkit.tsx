@@ -2,7 +2,9 @@
 // jsdom has no layout: Legend List renders nothing at height 0, so tests give every element a fixed box.
 import { render, type RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import type { AppServices, KeyAction, KeyMap, Nav, PerfMark, ScreenId } from '../../contracts';
+import { createLessonStore, createMemoryKv, type PlayResolver } from '@tuo/source-core';
+import type { AppServices, KeyAction, KeyMap, Nav, PerfMark, RowView, ScreenId } from '../../contracts';
+import { createPlaybackController, type PlayerLike } from '../../player/controller';
 import { ServicesContext } from '../../services';
 import { FakeDataClient, type FakeDataOptions } from '../../testing/fake-data';
 import { FakePlaybackController } from '../../testing/fake-playback';
@@ -56,6 +58,38 @@ export function harness(o: FakeDataOptions = {}): Harness {
     plugins: { sources: [], meta: [] }, diagnostics: { log: () => [] }, locale: 'en', marks: (m) => { marks.push(m); },
   };
   return { data, playback, services, marks, navCalls, nav };
+}
+
+/** Puts the real controller behind the screen: loads by rid, leases held (revoke() takes the newest), panel requests
+ *  (they wait for `hold`). `hold` and `stopMs` are read at each use. CH± starts from the index the screen passed: there is
+ *  no index lookup. */
+export function realPlayback(h: Harness, o: { active: number; max: number; hold?: Promise<void>; stopMs?: number }) {
+  const on = new Map<string, (p: unknown) => void>();
+  const status = (s: string) => on.get('statusChange')!({ status: s, previous: 'idle' });
+  const player = {
+    attach() {}, on: (e: string, cb: (p: unknown) => void) => { on.set(e, cb); return () => undefined; },
+    getState: () => ({ status: 'idle', currentTime: 0, duration: NaN }),
+    load: async (src: { url: string }) => { x.loads.push(Number(src.url.replace(/\D/g, ''))); status('playing'); },
+    stop: async () => { if (o.stopMs) await new Promise((r) => { setTimeout(r, o.stopMs); }); },
+  } as unknown as PlayerLike;
+  const row = h.data.row.bind(h.data);                    // the controller's own reads are never held
+  const x = { loads: [] as number[], asks: 0, leases: 0, revoke: (): void => undefined, playback: createPlaybackController({
+    createPlayer: async () => player,
+    resolvers: { fake: async () => ({ plugin: 'fake', resolve: async (q: { row: RowView }) => ({ url: `https://h.example/${q.row.ref.rid}.ts`, live: true }) }) as unknown as PlayResolver },
+    target: h.services.target,
+    data: {
+      section: (s, k) => h.data.section(s, k), row, user: h.data.user, setActivity: () => undefined,
+      playCfg: async () => ({ plugin: 'fake', cfg: {}, account: 'acc', maxConnections: o.max, canAdmit: true }),
+      admit: async () => { x.asks++; await o.hold; return { active: o.active, max: o.max }; },
+    },
+    guard: { get inUse() { return x.leases; }, leases: () => [], acquire: async () => {
+      x.leases++;
+      return { release: () => { x.leases--; }, onRevoke: (cb: () => void) => { x.revoke = () => { x.leases--; cb(); }; } };
+    } } as never,
+    lessons: createLessonStore(createMemoryKv()), marks: () => undefined, keepAwake: { on() {}, off() {} },
+  }) };
+  h.services = { ...h.services, playback: x.playback };
+  return x;
 }
 
 let lastContainer: HTMLElement | undefined;

@@ -6,7 +6,7 @@ import { cleanup, renderHook } from '@testing-library/react';
 import { FakePlaybackController } from '../testing/fake-playback';
 import { createStarter, useStartPlay, type StartRequest } from './start-play';
 
-const req = (rid: number) => ({ ref: { source: 'src_a', kind: 'live' as const, rid } });
+const req = (rid: number) => { const ref = { source: 'src_a', kind: 'live' as const, rid }; return { ref, row: { ref, name: `Channel ${rid}`, ext: 1 } }; };
 function gate() {
   let open!: () => void, fail!: (e: Error) => void;
   const wait = new Promise<void>((res, rej) => { open = res; fail = rej; });

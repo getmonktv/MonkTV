@@ -49,8 +49,3 @@ export const strings = {
 } as const;
 
 export type DetailStrings = { readonly [K in keyof typeof strings.en]: string };
-
-/** Fills `{name}` placeholders. */
-export function fmt(s: string, v: Record<string, string | number>): string {
-  return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? String(v[k]) : m));
-}

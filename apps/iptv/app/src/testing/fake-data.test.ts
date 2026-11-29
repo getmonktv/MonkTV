@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RowFlag } from '@tuo/source-core';
+import { RowFlag, type AddSourceResult } from '@tuo/source-core';
 import { FAKE_COUNTS, FAKE_SOURCE_ID, FakeDataClient } from './fake-data';
 import { FakePlaybackController } from './fake-playback';
 
@@ -105,6 +105,7 @@ describe('FakeDataClient', () => {
   it('addSource is configurable and user state follows the watched rule', async () => {
     const d = new FakeDataClient({ addSource: () => ({ status: 'no-match' }) });
     expect((await d.addSource({ text: 'x' })).status).toBe('no-match');
+    expect(d.activeSource()).toBe(FAKE_SOURCE_ID);
     const k = `${FAKE_SOURCE_ID}|movie|1` as const;
     await d.user.setProgress(k, { pos: 95, dur: 100, at: 0 });
     expect(d.user.isWatched(k)).toBe(true);
@@ -113,12 +114,25 @@ describe('FakeDataClient', () => {
   });
 });
 
+describe('FakeDataClient.addSource', () => {
+  it('activates the returned record like the host, also one from its override', async () => {
+    const d = make();
+    const r = await d.addSource({ text: 'x' });
+    expect('record' in r && r.record.id).toBe(d.activeSource());
+    expect(d.activeSource()).not.toBe(FAKE_SOURCE_ID);
+    const inactive = new FakeDataClient({ addSource: () => ({ ...r, status: 'account-inactive', account: { status: 'Expired' } }) as AddSourceResult });
+    await inactive.addSource({ text: 'x' });
+    expect(inactive.activeSource()).toBe(d.activeSource());
+  });
+});
+
 describe('FakePlaybackController', () => {
   it('records calls and tracks state', async () => {
     const p = new FakePlaybackController();
     const seen: string[] = [];
     p.on((s) => seen.push(s.status));
-    await p.play({ ref: { source: FAKE_SOURCE_ID, kind: 'live', rid: 1000 } });
+    const row = await make().row(FAKE_SOURCE_ID, 'live', 0);
+    await p.play({ ref: row.ref, row });
     p.zap(1);
     p.layout('full');
     await p.stop();
@@ -126,5 +140,39 @@ describe('FakePlaybackController', () => {
     expect(seen).toContain('playing');
     expect(p.state().status).toBe('idle');
     expect(p.canPlay({ ref: { source: FAKE_SOURCE_ID, kind: 'movie', rid: 1 }, name: 'x', ext: 4 })).toBe('unknown');
+  });
+
+  it('records the Player actions; pause, seek and the track selection change the state', async () => {
+    const p = new FakePlaybackController();
+    const row = await make().row(FAKE_SOURCE_ID, 'movie', 0);
+    await p.play({ ref: row.ref, row });
+    p.togglePause();
+    expect(p.state().status).toBe('paused');
+    p.togglePause();
+    p.seekBy(30);
+    p.seekBy(-10);
+    p.selectAudio('a2');
+    p.selectText('t1');
+    p.selectText(null);
+    await p.retry();
+    await p.retry({ force: true });
+    expect(p.state()).toMatchObject({ status: 'playing', currentTime: 20, selection: { audio: 'a2', text: null } });
+    expect(p.calls.slice(1)).toEqual([
+      { method: 'togglePause', args: [] }, { method: 'togglePause', args: [] },
+      { method: 'seekBy', args: [30] }, { method: 'seekBy', args: [-10] },
+      { method: 'selectAudio', args: ['a2'] }, { method: 'selectText', args: ['t1'] }, { method: 'selectText', args: [null] },
+      { method: 'retry', args: [undefined] }, { method: 'retry', args: [{ force: true }] },
+    ]);
+  });
+
+  it('setVerdicts changes canPlay, increments verdictRev and notifies', async () => {
+    const p = new FakePlaybackController();
+    const row = await make().row(FAKE_SOURCE_ID, 'movie', 0);
+    const revs: number[] = [];
+    p.on(() => { revs.push(p.verdictRev()); });
+    expect(p.verdictRev()).toBe(0);
+    p.setVerdicts(() => 'no');
+    expect(revs).toEqual([1]);
+    expect(p.canPlay(row)).toBe('no');
   });
 });

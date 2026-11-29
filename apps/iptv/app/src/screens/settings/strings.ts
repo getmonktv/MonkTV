@@ -346,11 +346,6 @@ const it: SettingsStrings = {
 
 export const strings: { readonly it: SettingsStrings; readonly en: SettingsStrings } = { it, en };
 
-/** Fills `{name}` placeholders. Unknown names are left as they are. */
-export function fmt(s: string, params: Readonly<Record<string, string | number>>): string {
-  return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m));
-}
-
 /** Localized label of a descriptor field: the catalog entry for its key, else the descriptor's English label. */
 export function fieldLabel(s: SettingsStrings, key: string, fallback: string): string {
   const v = (s as Record<string, string>)[`field_${key}`];

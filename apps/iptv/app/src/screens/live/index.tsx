@@ -7,8 +7,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
-import { RowFlag, type DataClient, type Rect, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
+import { RowFlag, type Rect, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
 import { variantKey } from '@tuo/source-core';
+import { perSection } from '../../data/section-memo';
 import { useServices } from '../../services';
 import { LIST_PROBE } from '../../listProbe';
 import { FocusContext, setFocus, useFocusable } from '../../focus';
@@ -19,6 +20,7 @@ import {
 } from './channels';
 import { useScreenKeys, type KeyInfo } from './keys';
 import { blockedRows, buildRail, lockedCategories, visibleRail, type RailEntry } from './rail';
+import { useSyncStatus, useUserTick } from '../movies/hooks';
 import { pinGate } from '../settings/pin';
 import { canZap, useStarter } from '../start-play';
 import { notePlayed, previousChannel, resolveRow, useLiveSession } from './session';
@@ -48,21 +50,10 @@ export function liveOptions(params: ScreenProps['params'], s: SectionView): Live
     okPreviews: params?.okPreviews === 1 || params?.okPreviews === '1' };
 }
 
-/** Re-renders on catalog sync and user-state changes (favorites, history, group prefs). */
-function useDataVersion(data: DataClient): number {
-  const [v, setV] = useState(0);
-  useEffect(() => {
-    const bump = () => setV((x) => x + 1);
-    const a = data.sync.on(bump);
-    const b = data.user.on(bump);
-    return () => { a(); b(); };
-  }, [data]);
-  return v;
-}
-
 export function Screen(p: ScreenProps) {
   const { data, locale } = useServices();
-  const version = useDataVersion(data);
+  useSyncStatus(data);                                  // a new section or another active source
+  const version = useUserTick(data.user);
   const t = liveStrings(locale);
   const source = data.activeSource();
   const section = source ? data.section(source, 'live') : undefined;
@@ -72,7 +63,7 @@ export function Screen(p: ScreenProps) {
   return <Live key={source} {...p} source={source} section={section} version={version} t={t} />;
 }
 
-interface LiveProps extends ScreenProps { source: SourceId; section: SectionView; version: number; t: LiveStrings }
+interface LiveProps extends ScreenProps { source: SourceId; section: SectionView; /** Counts user-state changes. */ version: number; t: LiveStrings }
 
 function Live({ params, nav, source, section: s, version, t }: LiveProps) {
   const services = useServices();
@@ -88,12 +79,12 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
   const unlocked = useLiveSession((st) => !!st.unlocked);
   const groupPrefs = data.user.groups(source);
   const lockKey = `${unlocked ? 1 : 0}|${groupPrefs.locked.join(',')}`;
-  const locked = useMemo(() => lockedCategories(s, groupPrefs, unlocked), [s, s.rev, lockKey]);
-  const blocked = useMemo(() => blockedRows(s, locked), [s, s.rev, locked]);
+  const locked = useMemo(() => lockedCategories(s, groupPrefs, unlocked), [s, lockKey]);
+  const blocked = useMemo(() => blockedRows(s, locked), [s, locked]);
   const rail = useMemo(
     () => buildRail({ section: s, source, t, favorites, history, prefs: groupPrefs, locked, ...(blocked ? { blocked } : {}) }),
     // favorites/history/prefs changes arrive through data.user.on → version
-    [s, s.rev, source, t, version, locked, blocked],
+    [s, source, t, version, locked, blocked],
   );
   const store = useState<LiveStore>(() => {
     const sess = useLiveSession.getState();
@@ -114,14 +105,14 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
     const signal = { aborted: false };
     learnKeys(data, source, s, entry.kind === 'favorites' ? favorites : history, signal).then((changed) => { if (changed && !signal.aborted) setLearnt((x) => x + 1); }, () => {});
     return () => { signal.aborted = true; };
-  }, [entry?.id, version]);
+  }, [s, entry?.id, version]);
 
   // ── list ──
-  // Rebuilt on a rail change, a new section revision or a lock change only; sync phases and user-state events touch the
+  // Rebuilt on a rail change, a new section or a lock change only; sync phases and user-state events touch the
   // list only for the Favorites/History entries (their keys are the list).
   const keysVersion = entry?.kind === 'favorites' || entry?.kind === 'history' ? version : 0;
   const indexes = useMemo(() => entryIndexes(s, entry, { favorites, history }, blocked),
-    [s, s.rev, entry?.id, keysVersion, learnt, blocked]);
+    [s, entry?.id, keysVersion, learnt, blocked]);
   const list: ListData = useMemo(() => toListData(indexes, opts.listData), [indexes, opts.listData]);
   const groupNums = useMemo(() => (opts.numbering === 'group' ? groupNumbers(s, list) : undefined), [opts.numbering, s, list]);
   const listRefState = useRef(list);
@@ -164,7 +155,7 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
     // History is recorded by the PlaybackController for every live play.
     notePlayed(source, i, fromList ? zapList : undefined);
     if (opts.okPreviews && !(playingThis && st.layout === 'preview')) {
-      if (!playingThis) await r.play({ ref: row.ref, row });
+      if (!playingThis) await r.play({ ref: row.ref, row, idx: i });
       await r.turn();
       if (!r.current()) return;
       const box = await measurePreview();
@@ -172,7 +163,7 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
       if (r.current()) playback.layout('preview', box ?? previewRect.current);
       return;
     }
-    if (!playingThis) await r.play({ ref: row.ref, row });
+    if (!playingThis) await r.play({ ref: row.ref, row, idx: i });
     await r.turn();
     if (!r.current()) return;
     r.finish();
@@ -357,26 +348,23 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
   );
 }
 
-const variantCache = new WeakMap<SectionView, { rev: number; byKey: Map<string, number[]> }>();
+const rowsByVariant = perSection((s) => {
+  const byKey = new Map<string, number[]>();
+  const order = s.order('provider');
+  for (let k = 0; k < order.length; k++) {
+    const x = order[k]!;
+    if (s.flags[x]! & RowFlag.separator) continue;
+    const key = variantKey(s.name(x));
+    if (!key) continue;
+    const a = byKey.get(key);
+    if (a) a.push(x); else byKey.set(key, [x]);
+  }
+  return byKey;
+});
 /** Rows sharing the focused row's live variant key (FHD/HEVC/RAW feeds of one channel), provider order. Built on demand. */
 export function variantsOf(s: SectionView, i: number): number[] {
-  let c = variantCache.get(s);
-  if (!c || c.rev !== s.rev) {
-    const byKey = new Map<string, number[]>();
-    const order = s.order('provider');
-    for (let k = 0; k < order.length; k++) {
-      const x = order[k]!;
-      if (s.flags[x]! & RowFlag.separator) continue;
-      const key = variantKey(s.name(x));
-      if (!key) continue;
-      const a = byKey.get(key);
-      if (a) a.push(x); else byKey.set(key, [x]);
-    }
-    c = { rev: s.rev, byKey };
-    variantCache.set(s, c);
-  }
   const key = variantKey(s.name(i));
-  return key ? c.byKey.get(key) ?? [i] : [i];
+  return key ? rowsByVariant(s).get(key) ?? [i] : [i];
 }
 
 const RailItem = memo(function RailItem({ entry, pos, store, t }: { entry: RailEntry; pos: number; store: LiveStore; t: LiveStrings }) {

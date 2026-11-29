@@ -2,6 +2,7 @@
 // The list `data` is the SectionView index view itself; `listData` selects a Uint32Array or an Array.from copy (w4 measures both).
 import { RowFlag } from '../../contracts';
 import type { DataClient, ItemKey, SectionView, SourceId } from '../../contracts';
+import { perSection } from '../../data/section-memo';
 import { indexOfKey, rememberKey, resolveRow } from './session';
 import { liveKeyPrefix, sectionStats, type RailEntry } from './rail';
 
@@ -65,11 +66,8 @@ export function channelNumber(mode: NumberingMode, s: SectionView, list: ListDat
   return n ? n : undefined;
 }
 
-const seqCache = new WeakMap<SectionView, { rev: number; seq: Uint32Array; bySeq: Uint32Array; byNum: Map<number, number> }>();
-/** 1..n in provider (file) order, separators skipped, its reverse, and a provider-number → index map. Once per revision. */
-export function numbering(s: SectionView): { seq: Uint32Array; bySeq: Uint32Array; byNum: Map<number, number> } {
-  const hit = seqCache.get(s);
-  if (hit && hit.rev === s.rev) return hit;
+/** 1..n in provider (file) order, separators skipped, its reverse, and a provider-number → index map. Once per section. */
+export const numbering = perSection((s) => {
   const seq = new Uint32Array(s.count);
   const bySeq = new Uint32Array(s.count + 1);
   const byNum = new Map<number, number>();
@@ -83,10 +81,8 @@ export function numbering(s: SectionView): { seq: Uint32Array; bySeq: Uint32Arra
     const pn = s.num?.[i];
     if (pn && !byNum.has(pn)) byNum.set(pn, i);
   }
-  const v = { rev: s.rev, seq, bySeq: bySeq.subarray(0, n + 1), byNum };
-  seqCache.set(s, v);
-  return v;
-}
+  return { seq, bySeq: bySeq.subarray(0, n + 1), byNum };
+});
 
 /** Row index for a typed channel number under a numbering mode, or undefined. */
 export function findByNumber(mode: NumberingMode, n: number, s: SectionView, list: ListData): number | undefined {

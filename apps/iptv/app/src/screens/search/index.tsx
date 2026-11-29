@@ -7,8 +7,8 @@ import { useServices } from '../../services';
 import type { MediaKind, ScreenProps, SearchResult } from '../../contracts';
 import { colors } from '../movies/grid';
 import { isTv } from '../movies/model';
-import { fmt } from '../detail/strings';
 import { FocusButton } from '../detail/ui';
+import { fmt } from '../text';
 import { useStartPlay } from '../start-play';
 import { DEBOUNCE_MS, DEBOUNCE_TV_MS, createSearchRunner, groupResults, type ResultItem } from './model';
 import { strings } from './strings';
@@ -50,7 +50,7 @@ export function Screen({ nav }: ScreenProps): ReactElement {
       void startPlay(async (r) => {
         const row = await data.row(source, 'live', idx);
         if (!r.current()) return;
-        await r.play({ ref: row.ref, row });
+        await r.play({ ref: row.ref, row, idx });
         if (!r.current()) return;
         r.finish();
         nav.push('player');

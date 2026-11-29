@@ -1,4 +1,5 @@
-// Subscriptions to the DataClient's change feeds, shared by the VOD screens.
+// Subscriptions to the change feeds of the DataClient and the PlaybackController, shared by Live, Home and the VOD
+// screens. Live imports this file, so it is in the startup chunk.
 import { useCallback, useSyncExternalStore } from 'react';
 import type { DataClient, PlaybackController, SyncStatus, UserState } from '../../contracts';
 
@@ -31,13 +32,12 @@ export function useSyncStatus(data: DataClient): SyncStatus {
 }
 
 /**
- * canPlay answers 'unknown' until the build's verdicts are known; controllers that compute them asynchronously expose a
- * `verdictRev()` counter and notify through `on`. Returns that counter, so a grid context or the versions picker that
- * depends on it re-reads canPlay once (only the counter's change re-renders, not every playback event).
+ * canPlay answers 'unknown' until the build's verdicts are known; then verdictRev() increments and `on` notifies. Returns
+ * that counter, so a grid context or the versions picker that depends on it re-reads canPlay once (only the counter's
+ * change re-renders, not every playback event).
  */
 export function useVerdictRev(playback: PlaybackController): number {
-  const rev = (playback as PlaybackController & { verdictRev?(): number }).verdictRev;
   const sub = useCallback((cb: () => void) => playback.on(() => cb()), [playback]);
-  const snap = useCallback(() => (typeof rev === 'function' ? rev.call(playback) : 0), [playback, rev]);
+  const snap = useCallback(() => playback.verdictRev(), [playback]);
   return useSyncExternalStore(sub, snap, snap);
 }

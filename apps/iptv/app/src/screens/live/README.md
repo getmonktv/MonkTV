@@ -1,8 +1,8 @@
 # Live, Player and Guide screens (w3-live)
 
 `screens/live`, `screens/player` and `screens/guide` each export `Screen(p: ScreenProps)` and use only
-`src/contracts`, `src/services` (`useServices()`), `src/focus` (norigin), react-native(-web), `@legendapp/list/react-native`
-3.7.2 and zustand 5.1.0. `@tuo/source-core` is imported for `variantKey` (the "choose feed" groups) and `RowFlag`.
+`src/contracts`, the small pure helpers of `src/data`, `src/services` (`useServices()`), `src/focus` (norigin),
+react-native(-web), `@legendapp/list/react-native` 3.7.2 and zustand 5.1.0. `@tuo/source-core` is imported for `variantKey` (the "choose feed" groups) and `RowFlag`.
 
 ## Live (`screens/live`)
 
@@ -44,9 +44,8 @@ Sets the persistent layer to `full` (the layer sits below the screen stack, so H
 video); HUD (number, name, now/next with progress, clock) hides after 5 s and returns on any key or a tap.
 Live: Up/Down and CH± zap; Left = channel list of the list played from; Right = last channels; Guide = mini-guide;
 Red = catch-up "watch from start" when the row has `archiveDays`. VOD, episodes and catch-up: OK / Play-Pause pause and
-resume, Left/Right seek 10 s, RW/FF 30 s, the HUD shows position / duration (optional `togglePause()` / `seekBy(s)` on the
-controller, feature-detected). Both: Yellow = audio, Blue = subtitles (from `PlaybackState.tracks`), Stop = Back, on-screen
-Back and Play/Pause controls for mouse and touch; errors show the category text plus the stable code. Back closes an overlay,
+resume, Left/Right seek 10 s, RW/FF 30 s, the HUD shows position / duration. Both: Yellow = audio, Blue = subtitles (from
+`PlaybackState.tracks`), Stop = Back, on-screen Back and Play/Pause controls for mouse and touch; errors show the category text plus the stable code. Back closes an overlay,
 else sets the layer to `hidden` and stops (or returns to the preview layout with `params.preview = 1`), sets `returning`
 and calls `nav.back()`. Params: `idx`, `preview`, `serverSkewMs`.
 
@@ -65,8 +64,6 @@ Up/Down through norigin `onArrowPress`, Left/Right past the window edge (and FF/
 - `SectionView` has no rid column, so Favorites/History map `ItemKey → index` from rows this session resolved
   (`session.ts`) and, for unknown keys, the DataClient's optional `indexOf(ref)` (the app's client answers from the worker's
   rid → index map); without it, a bounded background scan of `data.row` in chunks of 128.
-- `PlaybackController` (§5.18) has no track-selection method: the pickers call `selectAudio(id)` / `selectText(id | null)`,
-  which the app's controller provides (feature-detected).
 - The zap order is the controller's: the HUD learns the new channel's index from the two prefetched neighbours of the
   list the user played from.
 - Server clock skew comes from `params.serverSkewMs` (the account check); no skew source exists in the row/EPG contract.

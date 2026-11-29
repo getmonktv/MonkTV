@@ -1,23 +1,21 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { createLessonStore, createMemoryKv, type PlayResolver } from '@tuo/source-core';
-import { RowFlag, type RowView } from '../../contracts';
+import { RowFlag, type RowView, type SectionView } from '../../contracts';
 import { setFocus } from '../../focus';
 import { createNavStore } from '../../nav/store';
-import { createPlaybackController, type PlayerLike } from '../../player/controller';
 import { ServicesContext } from '../../services';
 import { Shell, type ShellProps } from '../../shell/Shell';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { Screen as PlayerScreen } from '../player/index';
 import { PREF } from '../settings/prefs';
-import { Screen } from './index';
+import { Screen, variantsOf } from './index';
 import { cellRenderProbe } from './ChannelRow';
 import { findByNumber, groupNumbers, initials, numbering } from './channels';
-import { buildRail, RUN_MIN, runPrefix, visibleRail } from './rail';
+import { blockedRows, buildRail, RUN_MIN, runPrefix, sectionStats, visibleRail } from './rail';
 import { useLiveSession } from './session';
 import { strings } from './strings';
-import { harness, installLayout, press, renderWith, type Harness } from './testkit';
+import { harness, installLayout, press, realPlayback, renderWith, type Harness } from './testkit';
 
 const last = <T,>(a: readonly T[]): T | undefined => a[a.length - 1];
 const flush = async (ms = 0) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
@@ -144,6 +142,29 @@ describe('Live screen', () => {
     expect(asked.every((i) => h.data.hasEpg(i))).toBe(true);
   });
 
+  it('now/next is empty while it loads, then the programme or "No information"', async () => {
+    const h = harness();
+    const answer = gate();
+    // Every mounted row is asked; the answer leaves out the last one (no slot).
+    const s = h.data.section(FAKE_SOURCE_ID, 'live')!;
+    for (let i = 0; i < s.count; i++) s.flags[i] = s.flags[i]! & ~RowFlag.noEpg;
+    const real = h.data.epg.nowNext;
+    let asked: readonly number[] = [];
+    h.data.epg.nowNext = async (source, idx) => { asked = idx; await answer.wait; return real(source, idx.slice(0, -1)); };
+    await mount(h);
+    const line = (i: number) => screen.getByTestId(`live-row-${i}`).textContent!;
+    const noInfo = (i: number) => line(i).endsWith(strings.en.noInfo);
+    expect(asked.length).toBeGreaterThan(2);
+    expect(asked.some(noInfo)).toBe(false);
+    answer.open();
+    await flush(10);
+    const missing = last(asked)!;
+    for (const i of asked) expect(noInfo(i)).toBe(i === missing || !h.data.hasEpg(i));
+    const w = await real(FAKE_SOURCE_ID, asked);
+    asked.forEach((i, k) => { if (!noInfo(i)) expect(line(i)).toContain(w.title[w.offsets[k]!]); });
+    expect(asked.some((i) => h.data.hasEpg(i) && i !== missing)).toBe(true);
+  });
+
   it('Back closes overlays, then leaves the list for the rail, then pops the screen', async () => {
     const { h } = await mount();
     press('4');
@@ -195,38 +216,6 @@ function holdRows(h: Harness) {
 }
 const ok = async (pos: number) => { await act(async () => { await setFocus(`live-ch-${pos}`); }); press('Enter'); await act(async () => { await Promise.resolve(); }); };
 const pushes = (h: Harness) => h.navCalls.filter((c) => c.screen === 'player').length;
-
-/** Puts the real controller behind the screen: loads by rid, leases held (revoke() takes the newest), panel requests
- *  (they wait for `hold`). `hold` and `stopMs` are read at each use. */
-function realPlayback(h: Harness, o: { active: number; max: number; hold?: Promise<void>; stopMs?: number }) {
-  const on = new Map<string, (p: unknown) => void>();
-  const status = (s: string) => on.get('statusChange')!({ status: s, previous: 'idle' });
-  const player = {
-    attach() {}, on: (e: string, cb: (p: unknown) => void) => { on.set(e, cb); return () => undefined; },
-    getState: () => ({ status: 'idle', currentTime: 0, duration: NaN }),
-    load: async (src: { url: string }) => { x.loads.push(Number(src.url.replace(/\D/g, ''))); status('playing'); },
-    stop: async () => { if (o.stopMs) await new Promise((r) => { setTimeout(r, o.stopMs); }); },
-  } as unknown as PlayerLike;
-  const row = h.data.row.bind(h.data);                    // the controller's own reads are never held
-  const x = { loads: [] as number[], asks: 0, leases: 0, revoke: (): void => undefined, playback: createPlaybackController({
-    createPlayer: async () => player,
-    resolvers: { fake: async () => ({ plugin: 'fake', resolve: async (q: { row: RowView }) => ({ url: `https://h.example/${q.row.ref.rid}.ts`, live: true }) }) as unknown as PlayResolver },
-    target: h.services.target,
-    data: {
-      section: (s, k) => h.data.section(s, k), row, user: h.data.user, setActivity: () => undefined,
-      indexOf: async (ref) => Number(ref.rid) - 1000,
-      playCfg: async () => ({ plugin: 'fake', cfg: {}, account: 'acc', maxConnections: o.max, canAdmit: true }),
-      admit: async () => { x.asks++; await o.hold; return { active: o.active, max: o.max }; },
-    },
-    guard: { get inUse() { return x.leases; }, leases: () => [], acquire: async () => {
-      x.leases++;
-      return { release: () => { x.leases--; }, onRevoke: (cb: () => void) => { x.revoke = () => { x.leases--; cb(); }; } };
-    } } as never,
-    lessons: createLessonStore(createMemoryKv()), marks: () => undefined, keepAwake: { on() {}, off() {} },
-  }) };
-  h.services = { ...h.services, playback: x.playback };
-  return x;
-}
 
 describe('Live: a play that is still starting', () => {
   const modes: [string, Record<string, string | number> | undefined][] = [['full screen', undefined], ['preview first', { okPreviews: 1 }]];
@@ -778,6 +767,77 @@ describe('Live: the old stream still closes (real Shell, Player and controller)'
   });
 });
 
+describe('Live: what rebuilds the rail and the list', () => {
+  /** Counts the reads of the section's categories (only the rail and the locks read them). */
+  function countRail(s: SectionView) {
+    const categories = s.categories;
+    const x = { reads: 0 };
+    Object.defineProperty(s, 'categories', { configurable: true, get: () => { x.reads++; return categories; } });
+    return x;
+  }
+
+  it('user changes rebuild the rail; a status event alone does not', async () => {
+    const h = harness();
+    const rail = countRail(h.data.section(FAKE_SOURCE_ID, 'live')!);
+    await mount(h);
+    expect(rail.reads).toBeGreaterThan(0);
+    rail.reads = 0;
+    for (const phase of ['account', 'vod', 'idle'] as const) await act(async () => { h.data.emitSync({ source: FAKE_SOURCE_ID, phase }); });
+    expect(rail.reads).toBe(0);
+    await act(async () => { await h.data.user.setFavorite(`${FAKE_SOURCE_ID}|live|1005`, true); });
+    expect(rail.reads).toBeGreaterThan(0);
+    expect(screen.getByTestId('live-rail-fav').textContent).toContain('1');
+    await act(async () => { await h.data.user.pushHistory(`${FAKE_SOURCE_ID}|live|1006`); });
+    expect(screen.getByTestId('live-rail-hist').textContent).toContain('1');
+    await act(async () => { await h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: ['101'], renamed: { 100: 'Renamed' }, locked: ['102'] }); });
+    expect(screen.getByTestId('live-rail-cat:0').textContent).toContain('Renamed');
+    expect(screen.queryByTestId('live-rail-cat:1')).toBeNull();
+    expect(screen.queryByTestId('live-rail-cat:2')).toBeNull();
+  });
+
+  it('a new section shows without user input: first load, refresh and source change', async () => {
+    const h = harness();
+    const s = h.data.section(FAKE_SOURCE_ID, 'live')!;
+    let now: SectionView | undefined;
+    h.data.section = () => now;
+    const r = renderWith(h, <Screen nav={h.nav} />);
+    await flush(100);
+    expect(screen.getByTestId('screen-live').textContent).toBe(strings.en.noChannels);
+    const show = async (x: SectionView) => {
+      now = x;
+      const source = h.data.activeSource()!;
+      await act(async () => { h.data.emitSync({ source, phase: 'idle' }); });
+      await flush(100);
+    };
+    await show(s);
+    expect(screen.getByTestId('live-row-1').textContent).toContain(s.name(1));
+    await show({ ...s, name: (i) => `Refreshed ${i}` });   // the same rev
+    expect(screen.getByTestId('live-row-1').textContent).toContain('Refreshed 1');
+    await h.data.addSource({});                            // activates the new source
+    await show({ ...s, name: (i) => `Other ${i}` });
+    expect(screen.getByTestId('live-row-1').textContent).toContain('Other 1');
+    expect(r.container.textContent).not.toContain('Refreshed');
+  });
+
+  it('a new section looks the missing favorites up again and lists the ones it has', async () => {
+    const h = harness();
+    const s = h.data.section(FAKE_SOURCE_ID, 'live')!;
+    await h.data.user.setFavorite(`${FAKE_SOURCE_ID}|live|7777`, true);
+    useLiveSession.setState({ source: FAKE_SOURCE_ID, railId: 'fav' });
+    const lookup = vi.spyOn(h.data, 'indexOf').mockReturnValue(-1);
+    await mount(h);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('live-row-0')).toBeNull();
+    lookup.mockReturnValue(5);
+    const next = { ...s };
+    h.data.section = () => next;
+    await act(async () => { h.data.emitSync({ source: FAKE_SOURCE_ID, phase: 'idle' }); });
+    await flush(100);
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('live-row-0').textContent).toContain(s.name(5));
+  });
+});
+
 describe('Live model', () => {
   it('collapses editorial runs of more than 20 similar categories', () => {
     const h = harness();
@@ -809,6 +869,41 @@ describe('Live model', () => {
     expect(findByNumber('sequential', 1, s, group)).toBe(1);
     expect(n.seq[1]).toBe(1);
     expect(findByNumber('sequential', 100_000, s, group)).toBeUndefined();
+  });
+
+  it('per-section data is built once and again for a new section object, even with the same rev', () => {
+    const s = harness().data.section(FAKE_SOURCE_ID, 'live')!;
+    const order = vi.spyOn(s, 'order');
+    const builders = [sectionStats, numbering, (x: typeof s) => variantsOf(x, 1)];
+    for (const build of builders) {
+      order.mockClear();
+      const first = build(s);
+      expect(build(s)).toBe(first);
+      expect(order).toHaveBeenCalledTimes(1);
+      // A refresh replaced the rows: the new section holds one channel, with the same rev.
+      const next = { ...s, count: 2, flags: Uint8Array.of(RowFlag.separator, RowFlag.archive), categories: [], order: () => Uint32Array.of(0, 1) };
+      expect(next.rev).toBe(s.rev);
+      expect(build(next)).not.toBe(first);
+    }
+    const one = { ...s, count: 2, flags: Uint8Array.of(RowFlag.separator, RowFlag.archive), categories: [], order: () => Uint32Array.of(0, 1) };
+    expect(sectionStats(one)).toEqual({ counts: new Uint32Array(0), archive: Uint32Array.of(1), channels: 1 });
+    expect(Array.from(numbering(one).bySeq)).toEqual([0, 1]);
+    expect(variantsOf(one, 1)).toEqual([1]);
+  });
+
+  it('blockedRows follows the locks on the same section', () => {
+    const s = harness().data.section(FAKE_SOURCE_ID, 'live')!;
+    const inCat = (c: number) => Array.from(s.members(c));
+    const a = blockedRows(s, new Set([0]))!;
+    expect(inCat(0).every((i) => a[i] === 1)).toBe(true);
+    expect(inCat(1).some((i) => a[i] === 1)).toBe(false);
+    expect(blockedRows(s, new Set([0]))).toBe(a);
+    const b = blockedRows(s, new Set([1]))!;
+    expect(inCat(0).some((i) => b[i] === 1)).toBe(false);
+    expect(inCat(1).every((i) => b[i] === 1)).toBe(true);
+    const none = blockedRows(s, new Set())!;              // adult rows only
+    expect([...inCat(0), ...inCat(1)].some((i) => none[i] === 1)).toBe(false);
+    expect(blockedRows({ ...s }, new Set([1]))).not.toBe(b);
   });
 
   it('initials placeholder', () => {
