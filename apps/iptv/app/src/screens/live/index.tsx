@@ -7,7 +7,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
-import { RowFlag, type DataClient, type Rect, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
+import { RowFlag, type Rect, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
 import { variantKey } from '@tuo/source-core';
 import { perSection } from '../../data/section-memo';
 import { useServices } from '../../services';
@@ -20,6 +20,7 @@ import {
 } from './channels';
 import { useScreenKeys, type KeyInfo } from './keys';
 import { blockedRows, buildRail, lockedCategories, visibleRail, type RailEntry } from './rail';
+import { useSyncStatus, useUserTick } from '../movies/hooks';
 import { pinGate } from '../settings/pin';
 import { canZap, useStarter } from '../start-play';
 import { notePlayed, previousChannel, resolveRow, useLiveSession } from './session';
@@ -49,21 +50,10 @@ export function liveOptions(params: ScreenProps['params'], s: SectionView): Live
     okPreviews: params?.okPreviews === 1 || params?.okPreviews === '1' };
 }
 
-/** Re-renders on catalog sync and user-state changes (favorites, history, group prefs). */
-function useDataVersion(data: DataClient): number {
-  const [v, setV] = useState(0);
-  useEffect(() => {
-    const bump = () => setV((x) => x + 1);
-    const a = data.sync.on(bump);
-    const b = data.user.on(bump);
-    return () => { a(); b(); };
-  }, [data]);
-  return v;
-}
-
 export function Screen(p: ScreenProps) {
   const { data, locale } = useServices();
-  const version = useDataVersion(data);
+  useSyncStatus(data);                                  // a new section or another active source
+  const version = useUserTick(data.user);
   const t = liveStrings(locale);
   const source = data.activeSource();
   const section = source ? data.section(source, 'live') : undefined;
@@ -73,7 +63,7 @@ export function Screen(p: ScreenProps) {
   return <Live key={source} {...p} source={source} section={section} version={version} t={t} />;
 }
 
-interface LiveProps extends ScreenProps { source: SourceId; section: SectionView; version: number; t: LiveStrings }
+interface LiveProps extends ScreenProps { source: SourceId; section: SectionView; /** Counts user-state changes. */ version: number; t: LiveStrings }
 
 function Live({ params, nav, source, section: s, version, t }: LiveProps) {
   const services = useServices();
@@ -115,7 +105,7 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
     const signal = { aborted: false };
     learnKeys(data, source, s, entry.kind === 'favorites' ? favorites : history, signal).then((changed) => { if (changed && !signal.aborted) setLearnt((x) => x + 1); }, () => {});
     return () => { signal.aborted = true; };
-  }, [entry?.id, version]);
+  }, [s, entry?.id, version]);
 
   // ── list ──
   // Rebuilt on a rail change, a new section or a lock change only; sync phases and user-state events touch the

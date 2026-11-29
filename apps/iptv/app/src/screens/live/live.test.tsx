@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { RowFlag, type RowView } from '../../contracts';
+import { RowFlag, type RowView, type SectionView } from '../../contracts';
 import { setFocus } from '../../focus';
 import { createNavStore } from '../../nav/store';
 import { ServicesContext } from '../../services';
@@ -764,6 +764,77 @@ describe('Live: the old stream still closes (real Shell, Player and controller)'
     await flush(10_000);
     expect(x.loads).toEqual([1003, 1003]);
     playing(x, 1003, 'preview');
+  });
+});
+
+describe('Live: what rebuilds the rail and the list', () => {
+  /** Counts the reads of the section's categories (only the rail and the locks read them). */
+  function countRail(s: SectionView) {
+    const categories = s.categories;
+    const x = { reads: 0 };
+    Object.defineProperty(s, 'categories', { configurable: true, get: () => { x.reads++; return categories; } });
+    return x;
+  }
+
+  it('user changes rebuild the rail; a status event alone does not', async () => {
+    const h = harness();
+    const rail = countRail(h.data.section(FAKE_SOURCE_ID, 'live')!);
+    await mount(h);
+    expect(rail.reads).toBeGreaterThan(0);
+    rail.reads = 0;
+    for (const phase of ['account', 'vod', 'idle'] as const) await act(async () => { h.data.emitSync({ source: FAKE_SOURCE_ID, phase }); });
+    expect(rail.reads).toBe(0);
+    await act(async () => { await h.data.user.setFavorite(`${FAKE_SOURCE_ID}|live|1005`, true); });
+    expect(rail.reads).toBeGreaterThan(0);
+    expect(screen.getByTestId('live-rail-fav').textContent).toContain('1');
+    await act(async () => { await h.data.user.pushHistory(`${FAKE_SOURCE_ID}|live|1006`); });
+    expect(screen.getByTestId('live-rail-hist').textContent).toContain('1');
+    await act(async () => { await h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: ['101'], renamed: { 100: 'Renamed' }, locked: ['102'] }); });
+    expect(screen.getByTestId('live-rail-cat:0').textContent).toContain('Renamed');
+    expect(screen.queryByTestId('live-rail-cat:1')).toBeNull();
+    expect(screen.queryByTestId('live-rail-cat:2')).toBeNull();
+  });
+
+  it('a new section shows without user input: first load, refresh and source change', async () => {
+    const h = harness();
+    const s = h.data.section(FAKE_SOURCE_ID, 'live')!;
+    let now: SectionView | undefined;
+    h.data.section = () => now;
+    const r = renderWith(h, <Screen nav={h.nav} />);
+    await flush(100);
+    expect(screen.getByTestId('screen-live').textContent).toBe(strings.en.noChannels);
+    const show = async (x: SectionView) => {
+      now = x;
+      const source = h.data.activeSource()!;
+      await act(async () => { h.data.emitSync({ source, phase: 'idle' }); });
+      await flush(100);
+    };
+    await show(s);
+    expect(screen.getByTestId('live-row-1').textContent).toContain(s.name(1));
+    await show({ ...s, name: (i) => `Refreshed ${i}` });   // the same rev
+    expect(screen.getByTestId('live-row-1').textContent).toContain('Refreshed 1');
+    await h.data.addSource({});                            // activates the new source
+    await show({ ...s, name: (i) => `Other ${i}` });
+    expect(screen.getByTestId('live-row-1').textContent).toContain('Other 1');
+    expect(r.container.textContent).not.toContain('Refreshed');
+  });
+
+  it('a new section looks the missing favorites up again and lists the ones it has', async () => {
+    const h = harness();
+    const s = h.data.section(FAKE_SOURCE_ID, 'live')!;
+    await h.data.user.setFavorite(`${FAKE_SOURCE_ID}|live|7777`, true);
+    useLiveSession.setState({ source: FAKE_SOURCE_ID, railId: 'fav' });
+    const lookup = vi.spyOn(h.data, 'indexOf').mockReturnValue(-1);
+    await mount(h);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('live-row-0')).toBeNull();
+    lookup.mockReturnValue(5);
+    const next = { ...s };
+    h.data.section = () => next;
+    await act(async () => { h.data.emitSync({ source: FAKE_SOURCE_ID, phase: 'idle' }); });
+    await flush(100);
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('live-row-0').textContent).toContain(s.name(5));
   });
 });
 
