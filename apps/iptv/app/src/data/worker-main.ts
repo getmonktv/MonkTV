@@ -285,7 +285,11 @@ export function createDataHost(deps: HostDeps): DataHost {
       reports = await l.session.sync(kinds, w, { signal: NEVER, paused: () => scheduler.paused(), limits });
     } catch (e) { w.abort(); throw e; }
     const templates: UrlTemplate[] = [];
-    for (const rp of reports) if (rp.templates) templates.push(...rp.templates);
+    for (const rp of reports) {
+      if (rp.templates) templates.push(...rp.templates);
+      // Sources apply the admission caps themselves and report them; the manifest must carry them (§2.8 typed message).
+      if (rp.capped) w.capped(rp.kind, rp.capped);
+    }
     let old: unknown;
     if (templates.length) {
       // The old templates stay in memory until their rows are replaced (or for good when the commit fails).
@@ -295,8 +299,6 @@ export function createDataHost(deps: HostDeps): DataHost {
       // The pair moves to the credential record; the persisted template is stripped (§2.1 UrlTemplate).
       await secretsStore().set(`${l.active.secretsKey}:templates`, JSON.stringify(templates));
     }
-    // Sources apply the admission caps themselves and report them; the manifest must carry them (§2.8 typed message).
-    for (const rp of reports) if (rp.capped) w.capped(rp.kind, rp.capped);
     const committed = await w.commit();
     if (templates.length) {
       const a = xtreamOfTemplates(old), b = xtreamOfTemplates(templates);
@@ -308,9 +310,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       }
       if (moved) { accountReq.delete(source); admitting.delete(source); }
     }
-    let liveRows = 0;
-    for (const rp of committed.length ? committed : reports) if (rp.kind === 'live') liveRows = rp.rows;
-    return liveRows;
+    return committed.find((r) => r.kind === 'live')?.rows ?? 0;
   }
 
   const scheduler: SyncScheduler = new SyncScheduler({

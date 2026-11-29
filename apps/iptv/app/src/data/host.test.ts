@@ -18,7 +18,7 @@ import { m3uSource } from '@tuo/source-m3u';
 // eslint-disable-next-line no-restricted-imports
 import { xtreamSource } from '@tuo/source-xtream';
 import { stalkerDescriptor } from '@tuo/source-stalker/descriptor';
-import type { AppPluginsWorker, BuildTarget, FetchLike, ItemKey, SourceDescriptor, SourcePlugin } from '@tuo/source-core';
+import type { AppPluginsWorker, BuildTarget, CatalogSinks, FetchLike, ItemKey, SourceDescriptor, SourcePlugin } from '@tuo/source-core';
 // @ts-ignore untyped .mjs test helper (tests/iptv-mock)
 import { startMock } from '../../../../../tests/iptv-mock/server.mjs';
 import { createDataClient, type AppDataClient } from './client';
@@ -38,17 +38,21 @@ const USER = 'u1', PASS = 'p@ss/1';
 const UI_DESCRIPTORS = [m3uSource, xtreamSource, stalkerDescriptor] as unknown as readonly SourceDescriptor[];
 
 function harness(o: { fault: () => string | undefined; failLive?: () => boolean; backend?: MemoryBackend; fetch?: FetchLike; beforeLoad?: (id: string) => Promise<void>;
+  /** Runs at the start of every Xtream sync(); it may throw. */ onSync?: (sinks: CatalogSinks) => void;
   /** A local port pair (values by reference) instead of a MessageChannel. */ local?: boolean;
   /** Calls sent before init. */ before?: (rpc: RpcClient) => Promise<unknown> }) {
   // failLive: the Xtream session's live sync rejects (injected failure, e.g. the network dropped mid-list).
   const xt = xtreamSource as SourcePlugin;
-  const xtream: SourcePlugin = !o.failLive ? xt : Object.assign(Object.create(xt) as SourcePlugin, {
+  const xtream: SourcePlugin = !o.failLive && !o.onSync ? xt : Object.assign(Object.create(xt) as SourcePlugin, {
     open(cfg: object, ctx: Parameters<SourcePlugin['open']>[1]) {
       const real = xt.open(cfg, ctx);
       const sess = Object.create(real) as typeof real;
-      sess.sync = (kinds, sinks, opts) => (o.failLive!() && kinds.indexOf('live') >= 0
-        ? Promise.reject(Object.assign(new Error('injected live sync failure'), { kind: 'network' }))
-        : real.sync(kinds, sinks, opts));
+      sess.sync = (kinds, sinks, opts) => {
+        if (o.onSync) o.onSync(sinks);
+        return o.failLive && o.failLive() && kinds.indexOf('live') >= 0
+          ? Promise.reject(Object.assign(new Error('injected live sync failure'), { kind: 'network' }))
+          : real.sync(kinds, sinks, opts);
+      };
       return sess;
     },
   });
@@ -260,6 +264,37 @@ describe('data host + in-thread DataClient against the mock', () => {
     await h.data.sync.refresh(res.record.id);
     expect(h.data.sync.status()).toMatchObject({ phase: 'idle', mode: 'primary' });
     expect(events.map((s) => JSON.stringify(s))).toEqual(copies);
+  }, 60_000);
+
+  it('an unchanged list keeps the source primary; a sync() that throws at once aborts its writer', async () => {
+    let boom = false;
+    let sinks: CatalogSinks | undefined;
+    const h = harness({ fault: () => undefined, onSync: (s) => {
+      sinks = s;
+      if (boom) throw Object.assign(new Error('threw at once'), { kind: 'parse' });
+    } });
+    await h.data.ready;
+    const first = settled(h.data);
+    const res = await h.data.addSource({ text: getPhp() });
+    if (res.status !== 'added') throw new Error(res.status);
+    await first;
+    const src = res.record.id;
+    const record = () => h.data.sources().find((r) => r.id === src)!;
+    const writes = h.backend.stats.putGeneration;
+    await h.data.sync.refresh(src);
+    expect([record().mode, record().health, h.data.sync.status().phase]).toEqual(['primary', undefined, 'idle']);
+    expect(h.backend.stats.putGeneration).toBe(writes);       // really unchanged
+    const rows = h.data.section(src, 'live')!.count;
+    expect(rows).toBeGreaterThan(0);
+
+    boom = true;
+    await h.data.sync.refresh(src);
+    expect(h.data.sync.status()).toMatchObject({ phase: 'error', error: { code: 'NETWORK_PARSE' } });
+    expect(record()).toMatchObject({ mode: 'primary', health: { liveFailures: 1 } });
+    expect(() => sinks!.live!.rows([])).toThrow('aborted');
+    boom = false;
+    await h.data.sync.refresh(src);
+    expect([record().mode, h.data.sync.status().phase, h.data.section(src, 'live')!.count]).toEqual(['primary', 'idle', rows]);
   }, 60_000);
 
   it('onboarding asks the account once: the first sync reuses the add-time probe answer (R6)', async () => {
