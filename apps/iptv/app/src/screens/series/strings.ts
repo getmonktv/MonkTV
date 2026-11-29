@@ -1,31 +1,21 @@
-// UI strings of the Series screen (DESIGN §5.17). Both locales carry the same keys; the grid keys mirror screens/movies.
+// UI strings of the Series screen (DESIGN §5.17): the Movies ones (the shared grid) with the words Series has of its own.
+import { strings as movieStrings } from '../movies/strings';
+
 export const strings = {
   it: {
+    ...movieStrings.it,
     title: 'Serie TV',
     all: 'Tutte',
-    sortLabel: 'Ordina',
-    sortProvider: 'Provider',
     sortAdded: 'Aggiornate di recente',
-    sortName: 'Nome',
-    sortRating: 'Valutazione',
-    notPlayable: 'Non riproducibile su questo dispositivo',
-    unknownPlayable: 'Compatibilità sconosciuta',
     empty: 'Nessuna serie in questa categoria',
-    noCatalog: 'Catalogo non ancora disponibile',
     items: 'serie',
   },
   en: {
+    ...movieStrings.en,
     title: 'Series',
     all: 'All',
-    sortLabel: 'Sort',
-    sortProvider: 'Provider',
     sortAdded: 'Recently updated',
-    sortName: 'Name',
-    sortRating: 'Rating',
-    notPlayable: 'Not playable on this device',
-    unknownPlayable: 'Compatibility unknown',
     empty: 'No series in this category',
-    noCatalog: 'Catalog not available yet',
     items: 'series',
   },
 } as const;

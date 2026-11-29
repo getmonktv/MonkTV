@@ -11,7 +11,8 @@ import { formatTime } from './model';
 import { PIN_RE, pinGate } from './pin';
 import { PREF, knownSecrets, settingsBackendOf } from './prefs';
 import type { SettingsBackend } from './prefs';
-import { fieldLabel, fmt, strings } from './strings';
+import { fieldLabel, strings } from './strings';
+import { fmt } from '../text';
 import type { SettingsStrings } from './strings';
 
 function useLocal<T>(backend: SettingsBackend, key: string, initial: T): [T, (v: T) => void] {

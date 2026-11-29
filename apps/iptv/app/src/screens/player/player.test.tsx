@@ -174,6 +174,16 @@ describe('Player screen', () => {
     expect(errorMessage(makeError('NETWORK_CORS'), strings.en)).toBe(strings.en[`err_${makeError('NETWORK_CORS').category}` as keyof typeof strings.en]);
   });
 
+  it('a full account is told with its numbers, or as rate-limited without them', () => {
+    const msg = (params: Record<string, unknown>, t: Parameters<typeof errorMessage>[1]) =>
+      errorMessage(makeError('NETWORK_RATE_LIMITED', { params: { reason: 'account-full', ...params } }), t);
+    expect(msg({ active: 2, max: 3 }, strings.en)).toBe('This account is full: 2 of 3 connections are in use on the provider. Retry when one is free.');
+    expect(msg({ active: 0, max: 1 }, strings.it)).toBe('Questo account è pieno: 0 connessioni su 1 sono in uso presso il provider. Riprova quando se ne libera una.');
+    expect(msg({ max: 1 }, strings.en)).toContain('full: 1 of 1 connections');
+    expect(msg({ active: null, max: 1 }, strings.en)).toContain('full: 1 of 1 connections');
+    for (const params of [{}, { active: 1 }, { active: 1, max: '1' }]) expect(msg(params, strings.en)).toBe(strings.en['err_rate-limit']);
+  });
+
   it('account full: Play anyway shows the warning first; only the explicit confirm forces one attempt (R2)', async () => {
     const { h } = await open();
     const retries = () => h.playback.callsOf('retry').map((c) => c.args[0]);

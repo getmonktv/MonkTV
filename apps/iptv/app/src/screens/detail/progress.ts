@@ -51,11 +51,3 @@ export function playTarget(series: ItemRef, eps: readonly Episode[], user: Pick<
   const ordered = sortEpisodes(eps);
   return ordered.find((e) => !user.isWatched(episodeKeyOf(series, e.rid))) ?? ordered[0];
 }
-
-/** mm:ss or h:mm:ss. */
-export function clock(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
-  const two = (n: number) => (n < 10 ? `0${n}` : String(n));
-  return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
-}

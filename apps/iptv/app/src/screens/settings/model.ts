@@ -5,7 +5,8 @@ import { detectInput, prepareInput } from '@tuo/source-core';
 import type {
   AccountInfo, AddSourceResult, BuildTarget, DetectResult, SettingField, SourceDescriptor, SourceInput, SyncStatus,
 } from '../../contracts';
-import { fieldLabel, fmt } from './strings';
+import { fieldLabel } from './strings';
+import { fmt } from '../text';
 import type { SettingsStrings } from './strings';
 
 // ── form generation ───────────────────────────────────────────────────────

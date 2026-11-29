@@ -15,9 +15,10 @@ import type {
 import { colors } from '../movies/grid';
 import { useUserTick, useVerdictRev } from '../movies/hooks';
 import { episodeKeyOf, itemKeyOf, shouldResume } from '../../data/item-key';
-import { clock, playTarget, sortEpisodes } from './progress';
+import { clockOf, fmt } from '../text';
+import { playTarget, sortEpisodes } from './progress';
 import { versionLabel, versionsOf } from './versions';
-import { strings, fmt, type DetailStrings } from './strings';
+import { strings, type DetailStrings } from './strings';
 import { FocusButton } from './ui';
 import { useStartPlay } from '../start-play';
 
@@ -182,7 +183,7 @@ function ResumeButtons({ s, progress, watched, onPlay, testPrefix }:
   if (shouldResume(progress, watched)) {
     return (
       <View style={st.row} testID={`${testPrefix}-resume-prompt`}>
-        <FocusButton primary label={fmt(s.resumeFrom, { t: clock(progress!.pos) })} onPress={() => onPlay(false)} testID={`${testPrefix}-resume`} />
+        <FocusButton primary label={fmt(s.resumeFrom, { t: clockOf(progress!.pos) })} onPress={() => onPlay(false)} testID={`${testPrefix}-resume`} />
         <FocusButton label={s.startOver} onPress={() => onPlay(true)} testID={`${testPrefix}-start-over`} />
       </View>
     );

@@ -20,6 +20,7 @@ import { useScreenKeys, type KeyInfo } from '../live/keys';
 import { indexOfRow, notePlayed, resolveRow, useLiveSession } from '../live/session';
 import { setClockSkew, useNowSec } from '../live/ticker';
 import { C, styles as live } from '../live/styles';
+import { clockOf, fmt } from '../text';
 import { playerStrings, type PlayerStrings } from './strings';
 
 export const HUD_HIDE_MS = 5000;
@@ -30,20 +31,12 @@ type Overlay = 'none' | 'channels' | 'recent' | 'guide' | 'audio' | 'text';
 export const SEEK_SHORT_S = 10;
 export const SEEK_LONG_S = 30;
 
-/** "1:02:03" / "4:05". */
-export function clockOf(sec: number): string {
-  if (!Number.isFinite(sec) || sec < 0) return '0:00';
-  const s = Math.floor(sec % 60), m = Math.floor(sec / 60) % 60, h = Math.floor(sec / 3600);
-  const mm = h ? String(m).padStart(2, '0') : String(m);
-  return `${h ? `${h}:` : ''}${mm}:${String(s).padStart(2, '0')}`;
-}
-
 /** Typed error message: one text per player-core ErrorCategory, plus the stable code. A full account (the panel's
  *  active_cons) and a refused stream (458/509/403/429 after the retry) get their own text, whatever the HTTP category. */
 export function errorMessage(e: PlayerError, t: PlayerStrings): string {
   const p = (e.params ?? {}) as { reason?: unknown; active?: unknown; max?: unknown };
   if (p.reason === 'account-full') {
-    return typeof p.max === 'number' ? t.accountFull.replace('{active}', String(p.active ?? p.max)).replace('{max}', String(p.max)) : t['err_rate-limit'];
+    return typeof p.max === 'number' ? fmt(t.accountFull, { active: String(p.active ?? p.max), max: String(p.max) }) : t['err_rate-limit'];
   }
   if (p.reason === 'stream-limit') return t.streamLimit;
   const k = `err_${e.category}` as keyof PlayerStrings;

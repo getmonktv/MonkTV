@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Episode, ItemRef, ProgressEntry } from '../../contracts';
 import { isWatchedProgress } from '@tuo/catalog-store';
 import { episodeKeyOf } from '../../data/item-key';
-import { clock, nextEpisode, nextUp, playTarget } from './progress';
-import { strings, fmt } from './strings';
+import { fmt } from '../text';
+import { nextEpisode, nextUp, playTarget } from './progress';
+import { strings } from './strings';
 
 const p = (pos: number, dur: number, at = 0): ProgressEntry => ({ pos, dur, at });
 const ref: ItemRef = { source: 'src_x', kind: 'series', rid: 7 };
@@ -42,13 +43,6 @@ describe('next episode', () => {
   it('the detail button falls back to the first unwatched, then the first episode', () => {
     expect(playTarget(ref, eps, userOf({}))!.rid).toBe(101);
     expect(playTarget(ref, eps, userOf({}, { 101: true, 102: true }))!.rid).toBe(201);
-  });
-});
-
-describe('clock', () => {
-  it('formats clocks', () => {
-    expect(clock(65)).toBe('1:05');
-    expect(clock(3725)).toBe('1:02:05');
   });
 });
 

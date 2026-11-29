@@ -9,7 +9,8 @@ import { Button, Choice, FocusGroup, Heading, Para, TextField, Toggle, styles } 
 import { accountLines, allowanceLine, formatDate, partialLines, settingsFields } from './model';
 import type { AccountView } from './model';
 import { PREF, settingsBackendOf, sourceKeys } from './prefs';
-import { fmt, strings } from './strings';
+import { strings } from './strings';
+import { fmt } from '../text';
 
 function SourceSettings(p: { rec: SourceRecord }) {
   const services = useServices();
