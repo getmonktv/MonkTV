@@ -123,10 +123,8 @@ class ShakaInstance extends VideoInstanceBase {
   }
 
   protected currentSelection() {
-    const t = this.getTracks();
-    const sidecar = this.sidecars.find((s) => s.track.mode === 'showing');
-    const engineText = t.text.find((x) => x.default && x.origin !== 'sidecar');
-    return { video: this.manualVideo ?? 'auto', audio: t.audio.find((a) => a.default)?.id ?? null, text: sidecar ? sidecar.id : engineText ? engineText.id : null };
+    const t = this.engineTracks(); // Shaka sidecars are its own text tracks, never base-class <track> elements
+    return { video: this.manualVideo ?? 'auto', audio: t.audio.find((a) => a.default)?.id ?? null, text: t.text.find((x) => x.default)?.id ?? null };
   }
 
   private manualVideo: string | null = null;

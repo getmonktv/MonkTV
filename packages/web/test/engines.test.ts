@@ -40,8 +40,11 @@ vi.mock('mpegts.js', () => ({
     },
   },
 }));
-/** What the fake Shaka player returns from load(). */
-const shaka = vi.hoisted(() => ({ load: () => Promise.resolve() as Promise<void> }));
+/** What the fake Shaka player returns from load(), and its tracks (selecting one makes it the active one). */
+const shaka = vi.hoisted(() => {
+  type Track = { id?: number; language?: string; kind?: string; active: boolean };
+  return { load: () => Promise.resolve() as Promise<void>, video: [] as Track[], audio: [] as Track[], text: [] as Track[] };
+});
 vi.mock('shaka-player/dist/shaka-player.compiled.js', () => ({
   default: {
     polyfill: { installAll() {} },
@@ -53,9 +56,16 @@ vi.mock('shaka-player/dist/shaka-player.compiled.js', () => ({
       async destroy() {}
       configure() { return true; }
       isLive() { return false; }
-      getVideoTracks() { return []; }
-      getAudioTracks() { return []; }
-      getTextTracks() { return []; }
+      getVideoTracks() { return shaka.video; }
+      getAudioTracks() { return shaka.audio; }
+      getTextTracks() { return shaka.text; }
+      selectVideoTrack() {}
+      selectTextTrack(t: object | null) { for (const x of shaka.text) x.active = x === t; }
+      async addTextTrackAsync(_uri: string, language: string, kind: string) {
+        const t = { id: 10 + shaka.text.length, language, kind, active: false };
+        shaka.text.push(t);
+        return t;
+      }
     },
   },
 }));
@@ -403,6 +413,43 @@ describe('html-video', () => {
     await tick();
     expect([video.currentTime, result, player.getState().status]).toEqual([0, 'pending', 'loading']);
     await player.destroy();
+  });
+});
+
+describe('Shaka', () => {
+  it('selection: auto and manual quality, the active audio, the active text from the manifest or addTextTrackAsync', async () => {
+    Object.assign(shaka, {
+      video: [{ active: true }, { active: false }], audio: [{ language: 'it', active: false }, { language: 'en', active: true }],
+      text: [{ id: 1, language: 'it', active: false }, { id: 2, language: 'en', active: false }],
+    });
+    const seen: unknown[] = [];
+    const i = await shakaEngine.create(ctxOf(new FakeVideo()));
+    i.on('state', (p) => { if (p.selection) seen.push(p.selection); });
+    const selected = () => seen.splice(0);
+
+    i.selectText(null); // before load(): no Shaka player yet
+    expect(selected()).toStrictEqual([{ video: 'auto', audio: null, text: null }]);
+    await i.load('http://localhost/a.mpd', {});
+    for (const ev of ['trackschanged', 'variantchanged', 'adaptation', 'textchanged']) lib.fire(ev);
+    expect(selected()).toStrictEqual(Array(4).fill({ video: 'auto', audio: 'A1', text: null }));
+
+    i.selectText('T2');
+    i.selectQuality('V1');
+    expect(selected()).toStrictEqual([{ video: 'auto', audio: 'A1', text: 'T2' }, { video: 'V1', audio: 'A1', text: 'T2' }]);
+
+    const sub = await i.addSubtitle!({ url: 'http://localhost/a.srt', format: 'srt', language: 'fr' });
+    expect(sub).toMatchObject({ id: 'T12', origin: 'sidecar' });
+    lib.fire('textchanged');
+    i.selectText('T12');
+    shaka.audio[1]!.active = false;
+    i.selectQuality('auto');
+    i.selectText(null);
+    expect(selected()).toStrictEqual([
+      { video: 'V1', audio: 'A1', text: 'T2' }, { video: 'V1', audio: 'A1', text: 'T12' },
+      { video: 'auto', audio: null, text: 'T12' }, { video: 'auto', audio: null, text: null },
+    ]);
+    await i.destroy();
+    Object.assign(shaka, { video: [], audio: [], text: [] });
   });
 });
 
