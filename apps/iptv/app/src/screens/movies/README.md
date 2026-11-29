@@ -8,7 +8,7 @@ The five screens in `screens/{home,movies,series,detail,search}` code against `s
 
 | File | What it holds |
 |---|---|
-| `movies/model.ts` | Pure grid model: `gridView(section, cat, sort)` (reps only, cached per section), `gridRows` (row start offsets as a `Uint32Array` or an `Array`), cell sizes, `posterUrl` (w185 on tv-low, §4.5), `hotRow` for the canPlay badge, `GRID_OPTIONS` (a view over `src/listProbe.ts`, the knobs the perf list probe measures; `?listprobe=` sets them at start) |
+| `movies/model.ts` | Pure grid model: `gridView(section, cat, sort)` (reps only, cached per section), `gridRows` (row start offsets as a `Uint32Array` or an `Array`), cell sizes, `posterUrl` (w185 on tv-low, §4.5), `hotRow` for the canPlay badge. The list choices the perf list probe measures are in `src/listProbe.ts` (`?listprobe=` sets them at start) |
 | `movies/store.ts` | Per-list zustand store: the focused position and the held-key detector (> 8 Hz → placeholders, `src` after 120 ms of rest) |
 | `movies/grid.tsx` | `PosterCell`, `PosterGrid` (LegendList of rows of N posters, `getFixedItemSize`, index keys, `drawDistance` = one row on TV), `CategoryRail` (200 ms focus rest), `SortBar` |
 | `movies/catalog.tsx` | Rail + sort bar + grid, shared by Movies and Series; emits `nav:category-painted` |

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { Text, View, useWindowDimensions } from 'react-native';
 import { useServices } from '../../services';
 import type { MediaKind, ScreenProps, SortKey } from '../../contracts';
-import { ALL, cellSize, columnsFor, gridView, hotRow, isTv, railCounts, sortsFor, validSort } from './model';
+import { ALL, cellSize, columnsFor, gridView, hotRow, isTv, sortsFor, validSort } from './model';
 import { createGridStore } from './store';
 import { useSyncStatus, useUserTick, useVerdictRev } from './hooks';
 import { CategoryRail, PosterGrid, SortBar, colors, railEntries, type CellContext } from './grid';
@@ -24,8 +24,8 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
   const { data, playback, target, marks } = services;
   const source = data.activeSource();
   // Re-read the section when sync commits a new generation.
-  const syncTick = useSyncStatus(data);
-  const section = useMemo(() => (source ? data.section(source, kind) : undefined), [data, source, kind, syncTick]);
+  useSyncStatus(data);
+  const section = source ? data.section(source, kind) : undefined;
   const userTick = useUserTick(data.user);
   const store = useMemo(() => createGridStore(), []);
   useEffect(() => () => store.dispose(), [store]);
@@ -35,12 +35,11 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
   const [sort, setSort] = useState<SortKey>('provider');
   const effSort = section ? validSort(section, sort) : 'provider';
 
-  const counts = useMemo(() => (section ? railCounts(section) : []), [section]);
   const entries = useMemo(() => {
     if (!section || !source) return [];
     const g = data.user.groups(source);
-    return railEntries(section, counts, strings.all, g.hidden, g.locked);
-  }, [section, source, counts, strings.all, data.user, userTick]);
+    return railEntries(section, strings.all, g.hidden, g.locked);
+  }, [section, source, strings.all, data.user, userTick]);
   const view = useMemo(() => (section ? gridView(section, cat, effSort) : new Uint32Array(0)), [section, cat, effSort]);
 
   const { width } = useWindowDimensions();
@@ -54,7 +53,6 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
     section, store, cell, deviceClass: target.deviceClass, strings, prefix: kind,
     canPlay: (i) => playback.canPlay(hotRow(source, kind, section, i)),
     open: (i) => nav.push('detail', { kind, idx: i }),
-    focus: (pos) => store.move(pos),
   } : undefined, [section, source, store, cell.width, target.deviceClass, strings, kind, playback, nav, verdictRev]);
 
   // nav:category-painted from the passive effect of the commit that swapped the category: React runs it after the browser

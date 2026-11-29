@@ -29,10 +29,10 @@ export function Screen({ nav }: ScreenProps): ReactElement {
   const { data, playback, target, locale } = services;
   const s = strings[locale];
   const source = data.activeSource();
-  const sync = useSyncStatus(data);
+  useSyncStatus(data);
   const tick = useUserTick(data.user);
-  const movies = useMemo(() => (source ? data.section(source, 'movie') : undefined), [data, source, sync]);
-  const series = useMemo(() => (source ? data.section(source, 'series') : undefined), [data, source, sync]);
+  const movies = source ? data.section(source, 'movie') : undefined;
+  const series = source ? data.section(source, 'series') : undefined;
   const indexOf = useMemo(() => indexLookup(data), [data]);
 
   const [cont, setCont] = useState<ContinueItem[]>([]);
@@ -115,7 +115,6 @@ function RecentRow({ title, kind, section, source, nav }:
     section, store, cell: cellSize(target.deviceClass), deviceClass: target.deviceClass, strings: gridStrings[locale], prefix: `home-${kind}`,
     canPlay: (i) => playback.canPlay(hotRow(source, kind, section, i)),
     open: (i) => nav.push('detail', { kind, idx: i }),
-    focus: (pos) => store.move(pos),
   }), [section, store, target.deviceClass, locale, kind, playback, source, nav, verdictRev]);
   if (!view.length) return null;
   return (
