@@ -91,11 +91,14 @@ async function readItems(body: ByteReaderLike, o: ReadJsonBoundedOptions): Promi
   const slice = o.sliceBytes ?? 65_536;
   let items = 0, sinceYield = 0, bytes = 0;
   const checkAbort = (): void => { if (o.signal && o.signal.aborted) throw new JsonBoundedError('aborted', 'aborted'); };
-  const deliver = async (v: unknown): Promise<void> => {
-    const r = o.onItem(v);
-    if (r && typeof (r as Promise<void>).then === 'function') await r;
-    items++;
-    if (o.yieldFn && ++sinceYield >= yieldEvery) { sinceYield = 0; await o.yieldFn(); checkAbort(); }
+  const deliver = async (list: readonly unknown[], check: boolean): Promise<void> => {
+    for (const v of list) {
+      if (check) checkAbort();
+      const r = o.onItem(v);
+      if (r && typeof (r as Promise<void>).then === 'function') await r;
+      items++;
+      if (o.yieldFn && ++sinceYield >= yieldEvery) { sinceYield = 0; await o.yieldFn(); checkAbort(); }
+    }
   };
 
   const chunks: Uint8Array[] = [];
@@ -112,14 +115,14 @@ async function readItems(body: ByteReaderLike, o: ReadJsonBoundedOptions): Promi
     if (bytes > o.maxParseBytes) streaming = true;
   }
   if (!streaming) {
-    const buf = concatBytes(chunks, bytes);
+    // Only the joined copy of the body is kept while it is parsed.
+    chunks.splice(0, chunks.length, concatBytes(chunks, bytes));
     let value: unknown;
     let ok = true;
-    try { value = JSON.parse(decodeUtf8(buf)); } catch (_e) { ok = false; }
+    try { value = JSON.parse(decodeUtf8(chunks[0] as Uint8Array)); } catch (_e) { ok = false; }
     if (ok) {
       chunks.length = 0;
-      if (Array.isArray(value)) { for (let i = 0; i < value.length; i++) { checkAbort(); await deliver(value[i]); } }
-      else if (value && typeof value === 'object') { for (const k of Object.keys(value)) { checkAbort(); await deliver((value as Record<string, unknown>)[k]); } }
+      await deliver(Array.isArray(value) ? value : value && typeof value === 'object' ? Object.values(value) : [], true);
       return { mode: 'parse', items, bytes, truncated: false };
     }
     // Not valid as a whole: let the streaming parser salvage the items before the break and tell truncation
@@ -142,9 +145,7 @@ async function readItems(body: ByteReaderLike, o: ReadJsonBoundedOptions): Promi
     }
   };
   const flush = async (): Promise<void> => {
-    if (!pending.length) return;
-    const batch = pending.splice(0);
-    for (const v of batch) await deliver(v);
+    if (pending.length) await deliver(pending.splice(0), false);
   };
   for (const c of chunks) await feed(c);
   chunks.length = 0;
