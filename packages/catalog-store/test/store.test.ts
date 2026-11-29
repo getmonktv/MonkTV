@@ -258,6 +258,35 @@ describe('search', () => {
     const after = (await store.search(live.name(100), { kinds: ['live'], limit: 50, source: 'src_u' })).hits.map((h) => h.idx);
     expect(after).not.toContain(100);
   });
+
+  it.each<[string[], boolean, number[]]>([
+    [[], false, [0, 4]],
+    [[], true, [0, 1, 2, 3, 4]],
+    [['missing'], false, [0, 4]],
+    [['missing'], true, [0, 1, 2, 3, 4]],
+    [['film'], false, [4]],
+    [['film'], true, [1, 4]],
+    [['kids'], false, [0]],
+    [['kids'], true, [0, 1, 2, 3]],
+    [['xxx'], false, [0, 4]],
+    [['xxx'], true, [0, 3, 4]],
+  ])('locked %j, includeAdult %s: rows %j', async (locked, includeAdult, rows) => {
+    const store = createCatalogStore(createMemoryBackend(), opts);
+    await store.open();
+    const w = store.writer('src_l', ['movie']);
+    w.movie!.categories([{ rid: 'film', name: 'Film', order: 0 }, { rid: 'xxx', name: 'XXX', order: 1, adult: true }, { rid: 'kids', name: 'Kids', order: 2 }]);
+    await w.movie!.rows([
+      { rid: 1, name: 'Notte', cats: [0] },
+      { rid: 2, name: 'Notte', cats: [1] },
+      { rid: 3, name: 'Notte', cats: [0, 1] },             // in a hidden and a visible category
+      { rid: 4, name: 'Notte', cats: [0], flags: 2 },      // adult by its own flag only
+      { rid: 5, name: 'Notte', cats: [2] },
+    ]);
+    await w.commit();
+    await store.user.setGroups('src_l', { hidden: [], renamed: {}, locked });
+    const { hits } = await store.search('notte', { kinds: ['movie'], limit: 10, includeAdult });
+    expect(hits.map((h) => h.idx).sort()).toEqual(rows);
+  });
 });
 
 describe('hot export, caches, user state, recovery', () => {

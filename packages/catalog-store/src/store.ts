@@ -383,22 +383,18 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
 
   function allowFn(source: SourceId, kind: MediaKind, s: SectionImpl, includeAdult: boolean): (i: number) => boolean {
     const locked = user.groups(source).locked;
-    let lockedRows: Uint8Array | undefined;
-    if (locked.length) {
-      lockedRows = new Uint8Array(s.count);
-      s.categories.forEach((c, ci) => {
-        if (locked.indexOf(c.rid) < 0 && !(c.adult && !includeAdult)) return;
-        const m = s.members(ci);
-        for (let j = 0; j < m.length; j++) lockedRows![m[j]!] = 1;
-      });
-    } else if (!includeAdult && s.categories.some((c) => c.adult)) {
-      lockedRows = new Uint8Array(s.count);
-      s.categories.forEach((c, ci) => { if (!c.adult) return; const m = s.members(ci); for (let j = 0; j < m.length; j++) lockedRows![m[j]!] = 1; });
+    let hidden: Uint8Array | undefined;
+    for (let ci = 0; ci < s.categories.length; ci++) {
+      const c = s.categories[ci]!;
+      if (locked.indexOf(c.rid) < 0 && (!c.adult || includeAdult)) continue;
+      hidden = hidden ?? new Uint8Array(s.count);
+      const m = s.members(ci);
+      for (let j = 0; j < m.length; j++) hidden[m[j]!] = 1;
     }
     const ex = o.exclude;
     return (i) => {
       if (!includeAdult && (s.flags[i]! & 2)) return false;
-      if (lockedRows && lockedRows[i]) return false;
+      if (hidden && hidden[i]) return false;
       return !(ex && ex(source, kind, i));
     };
   }
