@@ -43,9 +43,9 @@ first sync, no automatic refresh. The UI bundle never contains a sync client. Th
 ```sh
 pnpm exec tsc -p apps/iptv/web/targets/tsconfig.json
 node_modules/.bin/es-check es2017 --checkFeatures --ignorePolyfillable=core-js --ignore BigInt 'apps/iptv/web/dist/tizen/**/*.js'
-node apps/iptv/web/scripts/check-contents.mjs                 # UI bundle: no source roots, htmlparser2, fflate, @streamparser/json
+pnpm test:preset-contents   # per target and thread; UI bundle: no source roots, htmlparser2, fflate, @streamparser/json
 pnpm exec playwright test -c apps/iptv/web/tests/smoke/playwright.config.ts
-(cd apps/iptv/web && ../../../node_modules/.bin/size-limit)   # report-only budgets (.size-limit.json)
+pnpm size                   # report-only app budgets (the `iptv app` entries of the root package.json)
 ```
 
 The smoke test (Chromium, `--mute-audio`, `?muted=1`) builds web + tizen when their dist is missing (`TUO_SMOKE_REBUILD=1`
@@ -55,7 +55,7 @@ add the mock `get.php` → `added` → Live renders with rows, the EPG addon loa
 
 ## Sizes (gzip, report-only; wave 3 review build, 2026-11-28)
 
-`size-limit` (`pnpm --filter @tuo-app/iptv-web size`). Lazy chunks are emitted as `assets/chunk-*.js`, so the
+`pnpm size` from the workspace root (the `iptv app` entries). Lazy chunks are emitted as `assets/chunk-*.js`, so the
 `index-*.js` / `index-legacy-*.js` globs match only the entry chunk.
 
 | Entry | Measured | Target |
