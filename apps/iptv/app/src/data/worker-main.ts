@@ -171,10 +171,7 @@ export function createDataHost(deps: HostDeps): DataHost {
   async function saveSync(): Promise<void> { await need(backend).kv.set(SYNC_KEY, syncInfo); }
 
   function setStatus(source: SourceId, patch: Partial<SyncStatus>): void {
-    const cur = status[source] ?? { source, phase: 'idle' };
-    const next: SyncStatus = Object.assign({}, cur, patch, { source });
-    const last = syncInfo[source];
-    if (last) next.lastSync = { ...(last.lists !== undefined ? { live: last.lists, movie: last.lists, series: last.lists } : {}), ...(last.epg !== undefined ? { epg: last.epg } : {}) };
+    const next: SyncStatus = Object.assign({ phase: 'idle' as const }, status[source], patch, { source });
     const r = records.find((x) => x.id === source);
     if (r) next.mode = r.mode;
     status[source] = next;
@@ -412,12 +409,11 @@ export function createDataHost(deps: HostDeps): DataHost {
     horizon: (source) => (store ? store.epg.horizon(source) : 0),
     lastSync: (source) => syncInfo[source] ?? {},
     phase(source, phase, err) {
-      const cur = status[source];
-      if (phase === 'error') { setStatus(source, { phase, blocking: false, error: { code: errorCode(err) } }); return; }
       // An inactive account stays on the account screen until the next successful run.
-      if (phase === 'idle' && cur && cur.error && cur.error.code === 'ACCOUNT_INACTIVE') { setStatus(source, { phase: 'error', blocking: false }); return; }
-      if (cur && (phase === 'account' || phase === 'idle')) delete cur.error;
-      setStatus(source, phase === 'idle' ? { phase, blocking: false } : { phase });
+      const inactive = status[source]?.error?.code === 'ACCOUNT_INACTIVE';
+      if (phase === 'error') setStatus(source, { phase, blocking: false, error: { code: errorCode(err) } });
+      else if (phase === 'idle') setStatus(source, inactive ? { phase: 'error', blocking: false } : { phase, blocking: false, error: undefined });
+      else setStatus(source, phase === 'account' ? { phase, error: undefined } : { phase });
     },
   }, { now, autoRefresh: !inThread });
 

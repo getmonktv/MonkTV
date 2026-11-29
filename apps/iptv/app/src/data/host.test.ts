@@ -23,7 +23,7 @@ import type { AppPluginsWorker, BuildTarget, FetchLike, ItemKey, SourceDescripto
 import { startMock } from '../../../../../tests/iptv-mock/server.mjs';
 import { createDataClient, type AppDataClient } from './client';
 import { MessageChannel, type MessagePort } from 'node:worker_threads';
-import { createRpcClient, type PortLike, type RpcClient } from './rpc';
+import { createRpcClient, localPortPair, type PortLike, type RpcClient } from './rpc';
 import { createDataHost } from './worker-main';
 import type { SyncStatus } from '../contracts';
 
@@ -36,6 +36,7 @@ const TARGET: BuildTarget = { id: 'web', liveFormats: ['m3u8', 'ts'], canSetForb
 const USER = 'u1', PASS = 'p@ss/1';
 
 function harness(o: { fault: () => string | undefined; failLive?: () => boolean; backend?: MemoryBackend; fetch?: FetchLike; beforeLoad?: (id: string) => Promise<void>;
+  /** A local port pair (values by reference) instead of a MessageChannel. */ local?: boolean;
   /** Calls sent before init. */ before?: (rpc: RpcClient) => Promise<unknown> }) {
   // failLive: the Xtream session's live sync rejects (injected failure, e.g. the network dropped mid-list).
   const xt = xtreamSource as SourcePlugin;
@@ -72,17 +73,20 @@ function harness(o: { fault: () => string | undefined; failLive?: () => boolean;
     routerPolicy: { minSpacingMs: 0 },
   });
   // A real MessageChannel: every message is structured-cloned exactly as across a Worker boundary.
-  const ch = new MessageChannel();
-  channels.push(ch);
-  const ui = nodePort(ch.port1), side = nodePort(ch.port2);
+  const [ui, side] = o.local ? localPortPair() : channelPair();
   host.serve(side);
   const rpc = createRpcClient(ui);
   const boot = Promise.resolve(o.before && o.before(rpc)).then(() => ({ port: ui, rpc, thread: 'ui' as const }));
   const data = createDataClient({ boot, prefs: memPrefs() });
-  return { data, backend, host, urls, advance(ms: number) { clock += ms; } };
+  return { data, rpc, backend, host, urls, advance(ms: number) { clock += ms; } };
 }
 
 const channels: MessageChannel[] = [];
+function channelPair(): [PortLike, PortLike] {
+  const ch = new MessageChannel();
+  channels.push(ch);
+  return [nodePort(ch.port1), nodePort(ch.port2)];
+}
 afterAll(() => { for (const c of channels) { c.port1.close(); c.port2.close(); } });
 function nodePort(p: MessagePort): PortLike {
   const port: PortLike = { onmessage: null, postMessage: (msg, tr) => p.postMessage(msg, tr as never) };
@@ -205,6 +209,55 @@ describe('data host + in-thread DataClient against the mock', () => {
     // The scheduler is not stuck: another run starts and completes.
     await h.data.sync.refresh(src);
     expect(h.data.sync.status().phase).toBe('idle');
+  }, 60_000);
+
+  it('phases and errors: a failed run, then a good one; an EPG run keeps an inactive account on its screen', async () => {
+    let failLive = false, fault: string | undefined;
+    const h = harness({ fault: () => fault, failLive: () => failLive });
+    await h.data.ready;
+    const first = settled(h.data);
+    const res = await h.data.addSource({ text: getPhp() });
+    if (res.status !== 'added') throw new Error(res.status);
+    const src = res.record.id;
+    await first;
+    const seen: string[] = [];
+    h.rpc.on('status', (s) => { seen.push([s.phase, s.error?.code, s.blocking ? 'blocking' : undefined].filter((x) => x).join(' ')); });
+    const run = async (p: Promise<void>): Promise<string[]> => { await p; await new Promise((r) => setTimeout(r, 20)); return seen.splice(0); };
+
+    failLive = true;
+    expect(await run(h.data.sync.refresh(src))).toEqual(['account', 'live', 'live blocking', 'error NETWORK_NETWORK']);
+    failLive = false;
+    expect(await run(h.data.sync.refresh(src))).toEqual([
+      'account', 'live', 'live blocking', 'live blocking', 'derive blocking', 'vod blocking', 'vod blocking', 'derive blocking', 'idle',
+    ]);
+    fault = 'status=Expired';
+    expect(await run(h.data.sync.refresh(src))).toEqual(['account', 'error ACCOUNT_INACTIVE', 'error ACCOUNT_INACTIVE']);
+    fault = undefined;
+    const prefs = { source: src, urls: [], offsetMin: 0, channels: {} };
+    h.data.setEpgPrefs([prefs]);
+    h.data.setEpgPrefs([{ ...prefs, offsetMin: 30 }]);       // a change starts an EPG-only run
+    const epg = settled(h.data);
+    expect(await run(epg.then(() => undefined))).toEqual(['epg ACCOUNT_INACTIVE', 'error ACCOUNT_INACTIVE']);
+    expect(await run(h.data.sync.refresh(src))).toEqual([
+      'account', 'live', 'live blocking', 'live blocking', 'derive blocking', 'vod blocking', 'vod blocking', 'derive blocking', 'idle',
+    ]);
+  }, 60_000);
+
+  it('a status event never changes after it was sent (the no-worker fallback passes the same object)', async () => {
+    let failLive = true;
+    const h = harness({ fault: () => undefined, failLive: () => failLive, local: true });
+    await h.data.ready;
+    const events: SyncStatus[] = [], copies: string[] = [];
+    h.rpc.on('status', (s) => { events.push(s); copies.push(JSON.stringify(s)); });
+    const first = settled(h.data);
+    const res = await h.data.addSource({ text: getPhp() });
+    if (res.status !== 'added') throw new Error(res.status);
+    await first;
+    expect(events[events.length - 1]!.error?.code).toBe('NETWORK_NETWORK');
+    failLive = false;
+    await h.data.sync.refresh(res.record.id);
+    expect(h.data.sync.status()).toMatchObject({ phase: 'idle', mode: 'primary' });
+    expect(events.map((s) => JSON.stringify(s))).toEqual(copies);
   }, 60_000);
 
   it('onboarding asks the account once: the first sync reuses the add-time probe answer (R6)', async () => {

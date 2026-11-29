@@ -3,6 +3,7 @@
 // re-checked by a 30 min in-app timer (web TVs have no background tasks). Pure orchestration over injected steps and
 // the global timers, so it runs the same in the worker, in the in-thread fallback and under fake timers in tests.
 import type { SourceId } from '@tuo/source-core';
+import type { SyncStatus } from '../contracts';
 
 export const LIST_TTL_MS = 24 * 3600_000;
 export const EPG_MAX_AGE_MS = 12 * 3600_000;
@@ -24,7 +25,7 @@ export interface SyncSteps {
   horizon(source: SourceId): number;
   /** Epoch ms of the last completed list / EPG commit. */
   lastSync(source: SourceId): { lists?: number; epg?: number };
-  phase(source: SourceId, phase: 'idle' | 'account' | 'live' | 'derive' | 'vod' | 'epg' | 'paused' | 'error', err?: unknown): void;
+  phase(source: SourceId, phase: SyncStatus['phase'], err?: unknown): void;
 }
 
 export interface SchedulerOptions {
