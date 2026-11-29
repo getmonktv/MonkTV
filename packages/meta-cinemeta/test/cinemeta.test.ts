@@ -5,7 +5,7 @@ import { cleanTitle, isFailedResult, linkMeta, MATCH_TTL_MS } from '@tuo/meta-co
 import type { HttpResult, HttpRouter } from '@tuo/source-core';
 import type { MatchCacheLike, MetaMatch, MetaQuery } from '@tuo/meta-core';
 import { CINEMETA_DISCLOSURE, cinemetaEntry, createCinemeta } from '../src/index';
-import { metaCtx, recordingRouter } from './helpers';
+import { metaCtx, recordingRouter } from '../../meta-core/test/helpers';
 
 let m: any;
 let base: string;

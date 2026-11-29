@@ -5,7 +5,7 @@ import { cleanTitle, isFailedResult, linkMeta, MATCH_NEGATIVE_TTL_MS, MATCH_TTL_
 import type { MatchCacheLike, MetaMatch, MetaQuery } from '@tuo/meta-core';
 import type { HttpResult, HttpRouter } from '@tuo/source-core';
 import { createTmdb, languageChain, TMDB_ATTRIBUTION, tmdbEntry } from '../src/index';
-import { metaCtx, recordingRouter } from './helpers';
+import { metaCtx, recordingRouter } from '../../meta-core/test/helpers';
 
 const KEY = 'tmdb-test-key';
 let m: any;
