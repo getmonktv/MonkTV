@@ -50,8 +50,6 @@ export interface ControllerDeps {
   guard?: ConnectionGuard;
   /** Network state for live recovery (default: navigator.onLine and the window 'online' event). */
   network?: { online(): boolean; waitOnline(ms: number): Promise<boolean> };
-  /** How long a released stream may still count on the panel (default RELEASE_LAG_MS). */
-  releaseLagMs?: number;
 }
 
 /** A CH± within this long of the previous press is part of a burst (it waits for the key to rest). */
@@ -203,7 +201,6 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     return m;
   });
   const network = deps.network ?? defaultNetwork;
-  const releaseLag = deps.releaseLagMs ?? RELEASE_LAG_MS;
   /** The one stream lease this controller holds (one player surface, §5.12). Not `counted` once the panel refused its
    *  stream with the max-connections answer (458/509): no connection registered, nothing of ours lingers in its count.
    *  Without `lease` once revoked: the guard has taken it back, its stream is still to be closed and counted. */
@@ -350,7 +347,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const h = holder;
     if (!h) return;
     holder = undefined;
-    if (h.counted) released.set(h.account, (released.get(h.account) ?? []).concat(Date.now()));
+    if (h.counted) released.set(h.account, releasedWithin(h.account, RELEASE_WAIT_MAX_MS).concat(Date.now()));
     if (h.lease) h.lease.release();
   }
   /** The close of close-before-open (§5.11): aborts the load (one still in preflight never opens its stream), stops the
@@ -366,10 +363,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   /** Release times (oldest first) of this account's streams (TS, HLS and VOD alike) released less than `ms` ago. */
   function releasedWithin(account: string, ms: number): number[] {
     const t = Date.now();
-    const keep = Math.max(releaseLag, RELEASE_WAIT_MAX_MS, UNASKED_RELEASE_LAG_MS);
-    const all = (released.get(account) ?? []).filter((x) => t - x < keep);
-    if (all.length) released.set(account, all); else released.delete(account);
-    return all.filter((x) => t - x < ms);
+    return (released.get(account) ?? []).filter((x) => t - x < ms);
   }
   /** The panel's last answer, when it is fresh enough for Auto. */
   function freshUsage(account: string): { active: number; max: number } | undefined {
@@ -451,7 +445,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const account = s.account!;
     try {
       for (;;) {
-        const lag = s.canAdmit ? releaseLag : UNASKED_RELEASE_LAG_MS;
+        const lag = s.canAdmit ? RELEASE_LAG_MS : UNASKED_RELEASE_LAG_MS;
         const local = roomOf(account, allowanceOf(account, allowanceStored), s.limit ?? 1, lag) >= 1;
         if (s.canAdmit && (s.phase !== 'recovering' || !local)) {
           const a = await askPanel(s.req.ref.source, account);
@@ -546,7 +540,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     // picks ts, so a run of zaps never stacks HLS sessions (they outlive stop on the panel) past the account's room.
     // The alternate attempt keeps the first attempt's value: `alternate` means "the other format" of the same choice.
     const free = alternate && s.free !== undefined ? s.free
-      : limit === Infinity ? Infinity : Math.max(1, roomOf(account, allowanceOf(account, pc.maxConnections), limit, releaseLag));
+      : limit === Infinity ? Infinity : Math.max(1, roomOf(account, allowanceOf(account, pc.maxConnections), limit, RELEASE_LAG_MS));
     s.free = free;
     const rctx: import('@tuo/source-core').ResolveContext<Record<string, unknown>> = {
       cfg: resolverCfg(req.ref.source, pc.cfg), target: deps.target, lessons: deps.lessons, signal, connectionLimit: free,
