@@ -114,6 +114,7 @@ export interface SniffResult {
  * Used only for inspect: 'sniff' or diagnostics, never while another load is active.
  */
 export async function sniff(url: string, opts: { headers?: Record<string, string>; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<SniffResult> {
+  if (opts.signal?.aborted) return { status: 0, finalUrl: url, signature: {} };
   const ctrl = new AbortController();
   const onAbort = () => ctrl.abort();
   opts.signal?.addEventListener('abort', onAbort);
