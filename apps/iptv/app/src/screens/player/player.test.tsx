@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { makeError } from '@tuo/player-core';
 import { RowFlag, type RowView } from '../../contracts';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
+import { fmtTime } from '../live/format';
 import { notePlayed, resolveRow, useLiveSession } from '../live/session';
 import { harness, installLayout, press, renderWith, webKeys, type Harness } from '../live/testkit';
 import { errorMessage, HUD_HIDE_MS, Screen } from './index';
@@ -56,6 +57,35 @@ describe('Player screen', () => {
     const asked = h.data.calls.filter((c) => c.method === 'epg.nowNext').map((c) => c.args[1]);
     expect(asked).toContainEqual([i]);
     if (h.data.hasEpg(i)) expect(screen.getByTestId('player-hud').textContent).toMatch(/\d{1,2}.\d\d(\s?[AP]M)?–\d{1,2}.\d\d/);
+  });
+
+  it('now/next is empty while it loads, then shows both programmes or "No information"', async () => {
+    const { h, s, list, i } = await open();
+    const real = h.data.epg.nowNext;
+    const without = list.find((x) => !h.data.hasEpg(x))!;
+    const row = await resolveRow(h.data, FAKE_SOURCE_ID, without);
+    let answer!: () => void;
+    const answered = new Promise<void>((r) => { answer = r; });
+    h.data.epg.nowNext = async (source, idx) => { await answered; return real(source, idx); };
+    await act(async () => { h.playback.setState({ ref: row.ref, row }); });  // a zap to a channel without EPG
+    const hudLine = () => screen.getByTestId('player-hud').textContent!;
+    expect(hudLine()).toContain(`${strings.en.live}  ${strings.en.hint}`);
+    press('g');
+    await flush(10);
+    const p = list.indexOf(without);
+    const rows = list.slice(Math.max(0, p - 2), p + 3);
+    const lines = () => Array.from(screen.getByTestId('player-guide').children).slice(1).map((e) => e.textContent);
+    expect(lines()).toEqual(rows.map((x) => s.name(x)));
+    answer();
+    await flush(10);
+    expect(hudLine()).toContain(`${strings.en.live}  ${strings.en.noInfo}`);
+    const w = await real(FAKE_SOURCE_ID, rows);
+    expect(rows.some((x) => h.data.hasEpg(x))).toBe(true);
+    expect(lines()).toEqual(rows.map((x, k) => {
+      const a = w.offsets[k]!;
+      return s.name(x) + (h.data.hasEpg(x) ? `${fmtTime(w.start[a]!)} ${w.title[a]}  ·  ${fmtTime(w.start[a + 1]!)} ${w.title[a + 1]}` : strings.en.noInfo);
+    }));
+    expect(i).not.toBe(without);
   });
 
   it('Up/Down and CH± zap', async () => {

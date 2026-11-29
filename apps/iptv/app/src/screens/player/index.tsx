@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LegendList } from '@legendapp/list/react-native';
 import type { PlaybackController, PlaybackState, PlayerError, ScreenProps, SectionView, SourceId } from '../../contracts';
+import { nowNextAt, type Programme } from '../../data/epg-window';
 import { useServices } from '../../services';
 import { setFocus, useFocusable } from '../../focus';
 import { fmtTime } from '../live/format';
@@ -36,8 +37,6 @@ export function clockOf(sec: number): string {
   const mm = h ? String(m).padStart(2, '0') : String(m);
   return `${h ? `${h}:` : ''}${mm}:${String(s).padStart(2, '0')}`;
 }
-
-interface Programme { start: number; stop: number; title: string }
 
 /** Typed error message: one text per player-core ErrorCategory, plus the stable code. A full account (the panel's
  *  active_cons) and a refused stream (458/509/403/429 after the retry) get their own text, whatever the HTTP category. */
@@ -103,10 +102,7 @@ export function Screen({ params, nav }: ScreenProps) {
     if (!source || idx === undefined) return undefined;
     let live = true;
     data.epg.nowNext(source, [idx]).then((w) => {
-      if (!live) return;
-      const a = w.offsets[0] ?? 0, b = w.offsets[1] ?? 0;
-      const p = (j: number): Programme => ({ start: w.start[j]!, stop: w.stop[j]!, title: w.title[j] ?? '' });
-      setNn({ idx, ...(b > a ? { now: p(a) } : {}), ...(b - a > 1 ? { next: p(a + 1) } : {}) });
+      if (live) setNn({ idx, ...nowNextAt(w, 0) });
     }, () => { if (live) setNn({ idx }); });
     return () => { live = false; };
   }, [data, source, idx, nowSec >= (nn?.now?.stop ?? Infinity)]); // refetch when the current programme ends
@@ -308,8 +304,8 @@ function MiniGuide({ s, source, idx, t }: { s: SectionView; source: SourceId; id
     <View testID="player-guide" style={styles.bottom}>
       <Text style={live.dialogTitle}>{t.miniGuide}</Text>
       {rows.map((i, k) => {
-        const a = w?.offsets[k] ?? 0, b = w?.offsets[k + 1] ?? 0;
-        const line = !w ? '' : b > a ? `${fmtTime(w.start[a]!)} ${w.title[a] ?? ''}${b - a > 1 ? `  ·  ${fmtTime(w.start[a + 1]!)} ${w.title[a + 1] ?? ''}` : ''}` : t.noInfo;
+        const { now, next } = w ? nowNextAt(w, k) : {};
+        const line = !w ? '' : now ? `${fmtTime(now.start)} ${now.title}${next ? `  ·  ${fmtTime(next.start)} ${next.title}` : ''}` : t.noInfo;
         return (
           <View key={i} style={[styles.guideRow, i === idx && styles.guideCurrent]}>
             <Text style={live.optionText} numberOfLines={1}>{s.name(i)}</Text>

@@ -1,5 +1,6 @@
 // Home rows (DESIGN §2.1, §5.3): Continue watching, favorite channels, recently added. Pure over the DataClient seam.
 import type { DataClient, Episode, ItemRef, ProgressEntry, SeriesDetail, SourceId } from '../../contracts';
+import { nowNextAt } from '../../data/epg-window';
 import { itemKeyOf, refOfKey } from '../../data/item-key';
 import { nextUp } from '../detail/progress';
 
@@ -70,9 +71,9 @@ export async function favoriteChannels(data: DataClient, source: SourceId, index
   if (!favs.length) return favs;
   const w = await data.epg.nowNext(source, favs.map((f) => f.idx));
   for (let k = 0; k < favs.length; k++) {
-    const from = w.offsets[k] ?? 0, to = w.offsets[k + 1] ?? from;
-    if (to > from) favs[k]!.now = w.title[from];
-    if (to > from + 1) favs[k]!.next = w.title[from + 1];
+    const { now, next } = nowNextAt(w, k);
+    if (now) favs[k]!.now = now.title;
+    if (next) favs[k]!.next = next.title;
   }
   return favs;
 }

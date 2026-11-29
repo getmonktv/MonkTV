@@ -142,6 +142,29 @@ describe('Live screen', () => {
     expect(asked.every((i) => h.data.hasEpg(i))).toBe(true);
   });
 
+  it('now/next is empty while it loads, then the programme or "No information"', async () => {
+    const h = harness();
+    const answer = gate();
+    // Every mounted row is asked; the answer leaves out the last one (no slot).
+    const s = h.data.section(FAKE_SOURCE_ID, 'live')!;
+    for (let i = 0; i < s.count; i++) s.flags[i] = s.flags[i]! & ~RowFlag.noEpg;
+    const real = h.data.epg.nowNext;
+    let asked: readonly number[] = [];
+    h.data.epg.nowNext = async (source, idx) => { asked = idx; await answer.wait; return real(source, idx.slice(0, -1)); };
+    await mount(h);
+    const line = (i: number) => screen.getByTestId(`live-row-${i}`).textContent!;
+    const noInfo = (i: number) => line(i).endsWith(strings.en.noInfo);
+    expect(asked.length).toBeGreaterThan(2);
+    expect(asked.some(noInfo)).toBe(false);
+    answer.open();
+    await flush(10);
+    const missing = last(asked)!;
+    for (const i of asked) expect(noInfo(i)).toBe(i === missing || !h.data.hasEpg(i));
+    const w = await real(FAKE_SOURCE_ID, asked);
+    asked.forEach((i, k) => { if (!noInfo(i)) expect(line(i)).toContain(w.title[w.offsets[k]!]); });
+    expect(asked.some((i) => h.data.hasEpg(i) && i !== missing)).toBe(true);
+  });
+
   it('Back closes overlays, then leaves the list for the rail, then pops the screen', async () => {
     const { h } = await mount();
     press('4');

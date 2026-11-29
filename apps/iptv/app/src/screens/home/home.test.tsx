@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent } from '@testing-library/react';
-import type { ItemRef, RowView, SeriesDetail } from '../../contracts';
+import { RowFlag, type ItemRef, type RowView, type SeriesDetail } from '../../contracts';
 import { episodeKeyOf, itemKeyOf } from '../../data/item-key';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { harness, renderScreen, settle } from '../movies/testkit';
@@ -60,10 +60,12 @@ describe('Home rows', () => {
     const h = harness();
     const live = h.data.section(FAKE_SOURCE_ID, 'live')!;
     const withEpg = Array.from({ length: live.count }, (_, i) => i).filter((i) => h.data.hasEpg(i)).slice(0, 2);
-    for (const i of withEpg) await h.data.user.setFavorite(`${FAKE_SOURCE_ID}|live|${1000 + i}`, true);
+    const without = Array.from({ length: live.count }, (_, i) => i).find((i) => !h.data.hasEpg(i) && !(live.flags[i]! & RowFlag.separator))!;
+    for (const i of [...withEpg, without]) await h.data.user.setFavorite(`${FAKE_SOURCE_ID}|live|${1000 + i}`, true);
     const { getByTestId } = renderScreen(Screen, h);
     await settle();
     for (const i of withEpg) expect(getByTestId(`fav-${i}`).textContent).toMatch(/Now: .+Next: .+/);
+    expect(getByTestId(`fav-${without}`).textContent).toBe(`${live.name(without)}${strings.en.noInfo}`);
     fireEvent.click(getByTestId(`fav-open-${withEpg[0]}`));
     await settle();
     expect(h.playback.callsOf('play')[0]!.args[0].ref.rid).toBe(1000 + withEpg[0]!);
