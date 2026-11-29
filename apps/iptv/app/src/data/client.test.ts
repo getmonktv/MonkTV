@@ -1,11 +1,12 @@
 /// <reference types="node" />
-// DataClient against a real data host (DESIGN §2.7): user writes over both kinds of port.
+// DataClient (DESIGN §2.7): user writes to a real data host over both kinds of port; which hot sections it asks for.
 import { afterEach, describe, expect, it } from 'vitest';
 import { MessageChannel } from 'node:worker_threads';
+import { migrateUser, sectionFromExport, type HotExport } from '@tuo/catalog-store';
 import { createMemoryBackend } from '@tuo/catalog-store/memory';
-import type { ItemKey } from '@tuo/source-core';
+import type { ItemKey, MediaKind, SourceRecord } from '@tuo/source-core';
 import { createDataClient } from './client';
-import { createRpcClient, localPortPair, type PortLike } from './rpc';
+import { createRpcClient, localPortPair, serveRpc, type HostImpl, type PortLike } from './rpc';
 import { createDataHost } from './worker-main';
 
 const closers: (() => void)[] = [];
@@ -107,5 +108,56 @@ describe.each(Object.keys(PORTS))('user state over %s', (kind) => {
       expect([u.isFavorite(LIVE), u.isWatched(LIVE), u.epgMatch('src_a', 7), u.pin.isSet()]).toEqual([false, false, undefined, false]);
     }
     expect((backend.kvMap.get('user') as { epg: unknown }).epg).toEqual({ src_a: {} });
+  });
+});
+
+describe('hot sections', () => {
+  const hot = (source: string, kind: MediaKind): HotExport => ({
+    source, kind, gen: 1, rev: 0, meta: { count: 0, widths: {}, chunks: {} }, prefixes: [], columns: {}, transfer: [],
+  });
+
+  it('startup and a source switch ask only for the missing kinds, one after the other', async () => {
+    const [ui, side] = localPortPair();
+    const log: string[] = [];
+    let busy = false;
+    const impl: Partial<HostImpl> = {
+      init: () => { log.push('init'); return { thread: 'ui', backend: 'memory', sources: ['src_a', 'src_b'].map((id) => ({ id }) as SourceRecord), active: 'src_a', warnings: [] }; },
+      user: () => { log.push('user'); return migrateUser({}); },
+      setActive: (id) => { log.push(`setActive ${id}`); },
+      hot: (async (source: string, kind: MediaKind) => {
+        log.push(`${busy ? 'too early: ' : ''}${source} ${kind}`);
+        busy = true;
+        await new Promise((r) => setTimeout(r, 1));
+        busy = false;
+        return source === 'src_b' && kind === 'series' ? undefined : hot(source, kind);
+      }) as never,
+    };
+    serveRpc(side, impl as HostImpl);
+    const prefs = memPrefs();
+    prefs.set('tuo.active', 'src_a');
+    const data = createDataClient({
+      boot: Promise.resolve({ port: ui, rpc: createRpcClient(ui), thread: 'ui' }), prefs,
+      readHot: async (source, kind) => (kind === 'movie' ? sectionFromExport(hot(source, kind)) : undefined),
+    });
+    const changes: string[] = [];
+    data.sync.on((s) => { changes.push(`${s.source} ${['live', 'movie', 'series'].filter((k) => data.section(s.source!, k as MediaKind)).join()}`); });
+    await data.ready;
+    expect(log.splice(0)).toEqual(['init', 'user', 'src_a live', 'src_a series']);
+    expect(changes.splice(0)).toEqual(['src_a movie', 'src_a live,movie,series']);
+    expect(JSON.parse(prefs.get('tuo.sources')!)).toEqual([{ id: 'src_a' }, { id: 'src_b' }]);
+
+    const switchTo = async (id: string): Promise<void> => {
+      data.setActiveSource(id);
+      expect([data.activeSource(), prefs.get('tuo.active'), changes.length]).toEqual([id, id, 1]);   // at once
+      while (changes.length < 2) await new Promise((r) => setTimeout(r, 1));
+    };
+    await switchTo('src_b');
+    expect(log.splice(0)).toEqual(['setActive src_b', 'src_b live', 'src_b movie', 'src_b series']);
+    expect(changes.splice(0)).toEqual(['src_b ', 'src_b live,movie']);
+    await switchTo('src_a');
+    expect(log.splice(0)).toEqual(['setActive src_a']);
+    expect(changes.splice(0)).toEqual(['src_a live,movie,series', 'src_a live,movie,series']);
+    await switchTo('src_b');
+    expect(log.splice(0)).toEqual(['setActive src_b', 'src_b series']);
   });
 });

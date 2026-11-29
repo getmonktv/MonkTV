@@ -121,6 +121,8 @@ describe('data host + in-thread DataClient against the mock', () => {
     const res = await h.data.addSource({ text: getPhp() });
     expect(res.status).toBe('added');
     if (res.status !== 'added') return;
+    expect(h.data.activeSource()).toBe(res.record.id);    // the host activated it before it answered
+    expect(h.data.sources().map((r) => r.id)).toEqual([res.record.id]);
     expect(res.upgraded).toBe(true);
     const src = res.record.id;
     const st1 = await first;

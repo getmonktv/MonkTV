@@ -86,6 +86,7 @@ export interface AppDataClient extends DataClient {
   rpc(): Promise<RpcClient>;
 }
 
+const KINDS: readonly MediaKind[] = ['live', 'movie', 'series'];
 const PREF_SOURCES = 'tuo.sources';
 const PREF_ACTIVE = 'tuo.active';
 
@@ -191,10 +192,19 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
   if (o.readHot && active) {
     const src = active;
     const rh = o.readHot;
-    void Promise.all((['live', 'movie', 'series'] as MediaKind[]).map((k) => rh(src, k).then((s) => {
+    void Promise.all(KINDS.map((k) => rh(src, k).then((s) => {
       if (s && !sections.has(key(src, k))) { sections.set(key(src, k), s); notify(changed(src)); }
     }, () => undefined)));
   }
+
+  const call: RpcClient['call'] = (m, ...a) => rpcP.then((c) => c.call(m, ...a));
+  const loadMissing = async (source: SourceId): Promise<void> => {
+    for (const k of KINDS) {
+      if (sections.has(key(source, k))) continue;
+      const x = await call('hot', source, k);
+      if (x) sections.set(key(source, k), sectionFromExport(x));
+    }
+  };
 
   const ready: Promise<InitResult> = o.boot.then(async (b) => {
     thread = b.thread;
@@ -221,18 +231,10 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     saveRecords();
     user.apply(await rpc.call('user', { op: 'get' }));
     // Sections not read from IDB at start (memory backend, first run after a worker restart) come from the worker.
-    if (active) {
-      for (const k of ['live', 'movie', 'series'] as MediaKind[]) {
-        if (sections.has(key(active, k))) continue;
-        const x = await rpc.call('hot', active, k);
-        if (x) sections.set(key(active, k), sectionFromExport(x));
-      }
-    }
+    if (active) await loadMissing(active);
     notify(changed(active));
     return init;
   });
-
-  const call: RpcClient['call'] = (m, ...a) => rpcP.then((c) => c.call(m, ...a));
 
   return {
     ready,
@@ -242,14 +244,7 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     activeSource: () => active,
     setActiveSource(id) {
       active = id; saveRecords(); notify(changed(id));
-      void call('setActive', id).then(async () => {
-        for (const k of ['live', 'movie', 'series'] as MediaKind[]) {
-          if (sections.has(key(id, k))) continue;
-          const x = await call('hot', id, k);
-          if (x) sections.set(key(id, k), sectionFromExport(x));
-        }
-        notify(changed(id));
-      });
+      void call('setActive', id).then(() => loadMissing(id)).then(() => { notify(changed(id)); });
     },
     async addSource(input) {
       await ready;
@@ -261,7 +256,7 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     },
     async removeSource(id) {
       await call('removeSource', id);
-      for (const k of ['live', 'movie', 'series'] as MediaKind[]) sections.delete(key(id, k));
+      for (const k of KINDS) sections.delete(key(id, k));
     },
     section: (source, kind): SectionView | undefined => sections.get(key(source, kind)),
     row: (source, kind, i) => call('row', source, kind, i),
