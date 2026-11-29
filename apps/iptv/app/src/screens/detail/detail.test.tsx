@@ -73,6 +73,11 @@ describe('verdicts that land after open', () => {
       .toEqual(group.map((_, k) => (k === 0 ? strings.en.notPlayable : strings.en.playable)));
     expect(getByTestId(`version-${group[1]}`).getAttribute('data-active')).toBe('1');
     expect(h.data.calls).toHaveLength(requests);
+    expect(h.playback.callsOf('canPlay').map((c) => c.args[0].ref.rid)).toEqual([...group, ...group].map((j) => 50_000 + j));
+    await act(async () => { await h.data.user.setProgress(itemKeyOf({ source: FAKE_SOURCE_ID, kind: 'movie', rid: 50_000 + group[1]! }), { pos: 754, dur: 6000, at: 1 }); });
+    expect(getByTestId('movie-resume').textContent).toBe(strings.en.resumeFrom.replace('{t}', '12:34')); // the selected version's
+    expect(h.playback.callsOf('canPlay')).toHaveLength(2 * group.length);
+    expect(h.data.calls).toHaveLength(requests);
   });
 });
 
