@@ -9,10 +9,10 @@ import { Shell, type ShellProps } from '../../shell/Shell';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { Screen as PlayerScreen } from '../player/index';
 import { PREF } from '../settings/prefs';
-import { Screen } from './index';
+import { Screen, variantsOf } from './index';
 import { cellRenderProbe } from './ChannelRow';
 import { findByNumber, groupNumbers, initials, numbering } from './channels';
-import { buildRail, RUN_MIN, runPrefix, visibleRail } from './rail';
+import { blockedRows, buildRail, RUN_MIN, runPrefix, sectionStats, visibleRail } from './rail';
 import { useLiveSession } from './session';
 import { strings } from './strings';
 import { harness, installLayout, press, realPlayback, renderWith, type Harness } from './testkit';
@@ -798,6 +798,41 @@ describe('Live model', () => {
     expect(findByNumber('sequential', 1, s, group)).toBe(1);
     expect(n.seq[1]).toBe(1);
     expect(findByNumber('sequential', 100_000, s, group)).toBeUndefined();
+  });
+
+  it('per-section data is built once and again for a new section object, even with the same rev', () => {
+    const s = harness().data.section(FAKE_SOURCE_ID, 'live')!;
+    const order = vi.spyOn(s, 'order');
+    const builders = [sectionStats, numbering, (x: typeof s) => variantsOf(x, 1)];
+    for (const build of builders) {
+      order.mockClear();
+      const first = build(s);
+      expect(build(s)).toBe(first);
+      expect(order).toHaveBeenCalledTimes(1);
+      // A refresh replaced the rows: the new section holds one channel, with the same rev.
+      const next = { ...s, count: 2, flags: Uint8Array.of(RowFlag.separator, RowFlag.archive), categories: [], order: () => Uint32Array.of(0, 1) };
+      expect(next.rev).toBe(s.rev);
+      expect(build(next)).not.toBe(first);
+    }
+    const one = { ...s, count: 2, flags: Uint8Array.of(RowFlag.separator, RowFlag.archive), categories: [], order: () => Uint32Array.of(0, 1) };
+    expect(sectionStats(one)).toEqual({ counts: new Uint32Array(0), archive: Uint32Array.of(1), channels: 1 });
+    expect(Array.from(numbering(one).bySeq)).toEqual([0, 1]);
+    expect(variantsOf(one, 1)).toEqual([1]);
+  });
+
+  it('blockedRows follows the locks on the same section', () => {
+    const s = harness().data.section(FAKE_SOURCE_ID, 'live')!;
+    const inCat = (c: number) => Array.from(s.members(c));
+    const a = blockedRows(s, new Set([0]))!;
+    expect(inCat(0).every((i) => a[i] === 1)).toBe(true);
+    expect(inCat(1).some((i) => a[i] === 1)).toBe(false);
+    expect(blockedRows(s, new Set([0]))).toBe(a);
+    const b = blockedRows(s, new Set([1]))!;
+    expect(inCat(0).some((i) => b[i] === 1)).toBe(false);
+    expect(inCat(1).every((i) => b[i] === 1)).toBe(true);
+    const none = blockedRows(s, new Set())!;              // adult rows only
+    expect([...inCat(0), ...inCat(1)].some((i) => none[i] === 1)).toBe(false);
+    expect(blockedRows({ ...s }, new Set([1]))).not.toBe(b);
   });
 
   it('initials placeholder', () => {

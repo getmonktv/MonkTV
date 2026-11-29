@@ -9,6 +9,7 @@ import { Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { RowFlag, type DataClient, type Rect, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
 import { variantKey } from '@tuo/source-core';
+import { perSection } from '../../data/section-memo';
 import { useServices } from '../../services';
 import { LIST_PROBE } from '../../listProbe';
 import { FocusContext, setFocus, useFocusable } from '../../focus';
@@ -88,12 +89,12 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
   const unlocked = useLiveSession((st) => !!st.unlocked);
   const groupPrefs = data.user.groups(source);
   const lockKey = `${unlocked ? 1 : 0}|${groupPrefs.locked.join(',')}`;
-  const locked = useMemo(() => lockedCategories(s, groupPrefs, unlocked), [s, s.rev, lockKey]);
-  const blocked = useMemo(() => blockedRows(s, locked), [s, s.rev, locked]);
+  const locked = useMemo(() => lockedCategories(s, groupPrefs, unlocked), [s, lockKey]);
+  const blocked = useMemo(() => blockedRows(s, locked), [s, locked]);
   const rail = useMemo(
     () => buildRail({ section: s, source, t, favorites, history, prefs: groupPrefs, locked, ...(blocked ? { blocked } : {}) }),
     // favorites/history/prefs changes arrive through data.user.on → version
-    [s, s.rev, source, t, version, locked, blocked],
+    [s, source, t, version, locked, blocked],
   );
   const store = useState<LiveStore>(() => {
     const sess = useLiveSession.getState();
@@ -117,11 +118,11 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
   }, [entry?.id, version]);
 
   // ── list ──
-  // Rebuilt on a rail change, a new section revision or a lock change only; sync phases and user-state events touch the
+  // Rebuilt on a rail change, a new section or a lock change only; sync phases and user-state events touch the
   // list only for the Favorites/History entries (their keys are the list).
   const keysVersion = entry?.kind === 'favorites' || entry?.kind === 'history' ? version : 0;
   const indexes = useMemo(() => entryIndexes(s, entry, { favorites, history }, blocked),
-    [s, s.rev, entry?.id, keysVersion, learnt, blocked]);
+    [s, entry?.id, keysVersion, learnt, blocked]);
   const list: ListData = useMemo(() => toListData(indexes, opts.listData), [indexes, opts.listData]);
   const groupNums = useMemo(() => (opts.numbering === 'group' ? groupNumbers(s, list) : undefined), [opts.numbering, s, list]);
   const listRefState = useRef(list);
@@ -357,26 +358,23 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
   );
 }
 
-const variantCache = new WeakMap<SectionView, { rev: number; byKey: Map<string, number[]> }>();
+const rowsByVariant = perSection((s) => {
+  const byKey = new Map<string, number[]>();
+  const order = s.order('provider');
+  for (let k = 0; k < order.length; k++) {
+    const x = order[k]!;
+    if (s.flags[x]! & RowFlag.separator) continue;
+    const key = variantKey(s.name(x));
+    if (!key) continue;
+    const a = byKey.get(key);
+    if (a) a.push(x); else byKey.set(key, [x]);
+  }
+  return byKey;
+});
 /** Rows sharing the focused row's live variant key (FHD/HEVC/RAW feeds of one channel), provider order. Built on demand. */
 export function variantsOf(s: SectionView, i: number): number[] {
-  let c = variantCache.get(s);
-  if (!c || c.rev !== s.rev) {
-    const byKey = new Map<string, number[]>();
-    const order = s.order('provider');
-    for (let k = 0; k < order.length; k++) {
-      const x = order[k]!;
-      if (s.flags[x]! & RowFlag.separator) continue;
-      const key = variantKey(s.name(x));
-      if (!key) continue;
-      const a = byKey.get(key);
-      if (a) a.push(x); else byKey.set(key, [x]);
-    }
-    c = { rev: s.rev, byKey };
-    variantCache.set(s, c);
-  }
   const key = variantKey(s.name(i));
-  return key ? c.byKey.get(key) ?? [i] : [i];
+  return key ? rowsByVariant(s).get(key) ?? [i] : [i];
 }
 
 const RailItem = memo(function RailItem({ entry, pos, store, t }: { entry: RailEntry; pos: number; store: LiveStore; t: LiveStrings }) {
