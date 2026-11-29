@@ -52,9 +52,7 @@ export function EpgSection() {
     const n = Number(chNum.trim());
     const sec = source ? data.section(source, 'live') : undefined;
     if (!source || !sec || !sec.num || !Number.isInteger(n) || n <= 0) { setChMsg(s.epgChannelNotFound); return; }
-    const num = sec.num;
-    let idx = -1;
-    for (let i = 0; i < num.length; i++) if (num[i] === n) { idx = i; break; }
+    const idx = sec.num.indexOf(n);
     if (idx < 0) { setChMsg(s.epgChannelNotFound); return; }
     const row = await data.row(source, 'live', idx);
     setChRid(String(row.ref.rid));

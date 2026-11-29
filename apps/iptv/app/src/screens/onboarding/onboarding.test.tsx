@@ -8,6 +8,7 @@ import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { Screen } from './index';
 import { PREF } from '../settings/prefs';
 import { imeKey } from '../settings/controls';
+import { strings } from '../settings/strings';
 import { GET_PHP, SECRET_PASS, SECRET_USER, harness, nav, outcomes, renderWith } from '../settings/testkit';
 import type { AddSourceResult, SourceInput } from '../../contracts';
 
@@ -38,12 +39,15 @@ describe('onboarding', () => {
     await click('onboarding-continue');
     // default tab: the first descriptor that runs in this build
     expect(screen.getByTestId('form-m3u')).toBeTruthy();
+    expect(['m3u', 'xtream', 'stalker'].map((id) => screen.getByTestId(`tab-${id}`).textContent)).toEqual(['M3U playlist', 'Xtream', 'Stalker / Ministra portal']);
+    expect(screen.getByTestId('field-m3u-text-note').textContent).toBe(`Playlist file: ${strings.en.fileNotHere}`);
     await click('tab-xtream');
     expect(screen.getByTestId('field-xtream-base')).toBeTruthy();
     expect((screen.getByTestId('field-xtream-pass') as HTMLInputElement).type).toBe('password');
     await click('tab-stalker');
     expect(screen.getByTestId('form-stalker-unavailable').textContent).toContain('Needs the Android/iOS app');
     expect((screen.getByTestId('field-stalker-portal') as HTMLInputElement).readOnly).toBe(true);
+    expect(screen.queryByTestId('field-stalker-portal-note')).toBeNull();
     expect(screen.getByTestId('detect-preview').textContent).toBe('Not recognized yet');
     type('field-paste', GET_PHP);
     expect(screen.getByTestId('detect-preview').textContent).toBe('Recognized: Xtream (from get.php)');

@@ -18,36 +18,38 @@ export interface FieldModel {
   /** Rendered as a masked input; the value is never shown back after save. */
   secret: boolean;
   options?: readonly string[];
-  /** Field cannot be used in this build; `reason` says why (shown next to the disabled field). */
+  /** Field cannot be used in this build; `reason` says why and `note` is shown next to the disabled field (none for
+   *  plugin-unavailable: the form says it once). */
   disabled: boolean;
   reason?: 'native-only' | 'headers-unsupported' | 'file-unsupported' | 'plugin-unavailable';
+  note?: string;
   validate?: (v: string) => string | null;
 }
+
+/** Short name of a source type. */
+export function sourceLabel(d: Pick<SourceDescriptor, 'id' | 'label'>): string { return d.id === 'xtream' ? 'Xtream' : d.label; }
 
 /** Why a descriptor cannot run in this build, or undefined when it can. */
 export function unavailableReason(d: SourceDescriptor, target: BuildTarget): 'transport-unsupported' | undefined {
   return d.capabilities.needs.forbiddenHeaders && !target.canSetForbiddenHeaders ? 'transport-unsupported' : undefined;
 }
 
-function fieldModel(f: SettingField, d: SourceDescriptor, target: BuildTarget, s: SettingsStrings, pluginBlocked: boolean): FieldModel {
-  const m: FieldModel = {
-    key: f.key, kind: f.kind, label: fieldLabel(s, f.key, f.label), required: !!f.required,
-    secret: f.kind === 'secret', disabled: false,
+function fieldModel(f: SettingField, target: BuildTarget, s: SettingsStrings, pluginBlocked: boolean): FieldModel {
+  const reason: FieldModel['reason'] = pluginBlocked ? 'plugin-unavailable'
+    : f.nativeOnly && !target.canSetForbiddenHeaders ? (f.key === 'userAgent' ? 'headers-unsupported' : 'native-only')
+    : f.kind === 'file' ? 'file-unsupported' : undefined;
+  const note = reason === 'headers-unsupported' ? s.uaUnsupported : reason === 'native-only' ? s.nativeOnly
+    : reason === 'file-unsupported' ? s.fileNotHere : undefined;
+  return {
+    key: f.key, kind: f.kind, label: fieldLabel(s, f.key, f.label), required: !!f.required, secret: f.kind === 'secret',
+    options: f.options, validate: f.validate && f.validate.bind(f), disabled: reason !== undefined, reason, note,
   };
-  if (f.options) m.options = f.options;
-  if (f.validate) m.validate = f.validate.bind(f);
-  if (pluginBlocked) { m.disabled = true; m.reason = 'plugin-unavailable'; }
-  else if (f.nativeOnly && !target.canSetForbiddenHeaders) {
-    m.disabled = true;
-    m.reason = f.key === 'userAgent' ? 'headers-unsupported' : 'native-only';
-  } else if (f.kind === 'file') { m.disabled = true; m.reason = 'file-unsupported'; }
-  return m;
 }
 
 /** The add-source fields of a descriptor (`form`), in descriptor order. */
 export function formFields(d: SourceDescriptor, target: BuildTarget, s: SettingsStrings): FieldModel[] {
   const blocked = unavailableReason(d, target) !== undefined;
-  return d.form.map((f) => fieldModel(f, d, target, s, blocked));
+  return d.form.map((f) => fieldModel(f, target, s, blocked));
 }
 
 /** Values of the per-source "Connection limit on this device" (PlaybackController.effectiveLimit reads them). */
@@ -55,8 +57,8 @@ export const CONNECTION_LIMIT_OPTIONS: readonly string[] = ['auto', '1', '2', '3
 
 /** The per-source settings fields of a descriptor (`settings`), plus the app's connection limit (every source kind). */
 export function settingsFields(d: SourceDescriptor, target: BuildTarget, s: SettingsStrings): FieldModel[] {
-  const out = (d.settings || []).map((f) => fieldModel(f, d, target, s, false));
-  out.push(fieldModel({ key: 'connectionLimit', kind: 'select', label: s.field_connectionLimit, options: CONNECTION_LIMIT_OPTIONS }, d, target, s, false));
+  const out = (d.settings || []).map((f) => fieldModel(f, target, s, false));
+  out.push(fieldModel({ key: 'connectionLimit', kind: 'select', label: s.field_connectionLimit, options: CONNECTION_LIMIT_OPTIONS }, target, s, false));
   return out;
 }
 
@@ -108,12 +110,9 @@ function hasTriplet(d: SourceDescriptor, values: Readonly<Record<string, string>
 // ── detection preview ─────────────────────────────────────────────────────
 
 export interface Preview {
-  /** Plugin id of the best candidate. */
-  plugin: string;
-  label: string;
   available: boolean;
-  via: string;
   text: string;
+  /** The best candidate. */
   result: DetectResult;
 }
 
@@ -138,9 +137,8 @@ export function detectPreview(input: SourceInput, descriptors: readonly SourceDe
   const best = detectInput(input, descriptors, target)[0];
   if (!best) return undefined;
   const via = viaOf(input, best.descriptor.id, s);
-  const label = best.descriptor.id === 'xtream' ? 'Xtream' : best.descriptor.label;
-  const text = fmt(best.available ? s.recognized : s.recognizedUnavailable, { plugin: label, via });
-  return { plugin: best.descriptor.id, label, available: best.available, via, text, result: best };
+  const text = fmt(best.available ? s.recognized : s.recognizedUnavailable, { plugin: sourceLabel(best.descriptor), via });
+  return { available: best.available, text, result: best };
 }
 
 // ── dates ─────────────────────────────────────────────────────────────────
@@ -179,12 +177,8 @@ export function statusLabel(status: string | undefined, s: SettingsStrings): str
 export interface AccountView { status?: string; expiresAt?: number; maxConnections?: number; activeConnections?: number }
 export function publicAccount(a: AccountInfo | undefined): AccountView | undefined {
   if (!a) return undefined;
-  const out: AccountView = {};
-  if (a.status !== undefined) out.status = a.status;
-  if (a.expiresAt !== undefined) out.expiresAt = a.expiresAt;
-  if (a.maxConnections !== undefined) out.maxConnections = a.maxConnections;
-  if (a.activeConnections !== undefined) out.activeConnections = a.activeConnections;
-  return out;
+  const { status, expiresAt, maxConnections, activeConnections } = a; // never spread: an account may hold more
+  return { status, expiresAt, maxConnections, activeConnections };
 }
 
 export function accountLines(a: AccountView | undefined, s: SettingsStrings, locale: string): string[] {
@@ -220,15 +214,13 @@ function reasonLines(r: FailReason, s: SettingsStrings): string[] {
   }
 }
 
-function labelOf(d: DetectResult): string { return d.descriptor.id === 'xtream' ? 'Xtream' : d.descriptor.label; }
-
 /** The message and the actions for one AddSourceResult (DESIGN §3 table, §5.10 network messages). */
 export function outcomeView(r: AddSourceResult, s: SettingsStrings, locale: string, now: number = Date.now()): OutcomeView {
   switch (r.status) {
     case 'added':
       return r.upgraded
         ? { tone: 'success', id: 'upgraded', lines: [s.outUpgraded], actions: ['done'] }
-        : { tone: 'success', id: 'added', lines: [fmt(s.outAdded, { label: labelOf(r.detection) })], actions: ['done'] };
+        : { tone: 'success', id: 'added', lines: [fmt(s.outAdded, { label: sourceLabel(r.detection.descriptor) })], actions: ['done'] };
     case 'account-inactive': {
       const a = r.account;
       const lines = [fmt(s.outAccountInactive, { status: statusLabel(a.status, s) })];
@@ -249,7 +241,7 @@ export function outcomeView(r: AddSourceResult, s: SettingsStrings, locale: stri
     case 'unavailable':
       return {
         tone: 'error', id: 'unavailable',
-        lines: r.detection.reason === 'plugin-not-in-build' ? [s.notInBuild] : [fmt(s.outUnavailable, { plugin: labelOf(r.detection) }), s.needsNativeApp],
+        lines: r.detection.reason === 'plugin-not-in-build' ? [s.notInBuild] : [fmt(s.outUnavailable, { plugin: sourceLabel(r.detection.descriptor) }), s.needsNativeApp],
         actions: ['retry'],
       };
     case 'failed':

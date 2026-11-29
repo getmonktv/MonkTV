@@ -8,7 +8,7 @@ import { useServices } from '../../services';
 import { Button, FocusGroup, Heading, Para, TextField, styles } from './controls';
 import {
   detectPreview, formFields, formInput, keepAsM3uInput, outcomeView, partialLines, publicAccount, secretValuesOf, secretsOfDetection,
-  unavailableReason, validateForm,
+  sourceLabel, unavailableReason, validateForm,
 } from './model';
 import { PREF, rememberSecrets, settingsBackendOf } from './prefs';
 import { strings } from './strings';
@@ -32,8 +32,7 @@ function Fields(p: { d: SourceDescriptor; s: SettingsStrings; values: Record<str
     <View testID={`form-${p.d.id}`}>
       {blocked ? <Para tone="warn" testID={`form-${p.d.id}-unavailable`}>{p.s.needsNativeApp}</Para> : null}
       {fields.map((f) => {
-        const note = f.reason === 'file-unsupported' ? p.s.fileNotHere : f.reason === 'headers-unsupported' ? p.s.uaUnsupported : f.reason === 'native-only' ? p.s.nativeOnly : undefined;
-        if (f.reason === 'file-unsupported') return <Para key={f.key} tone="dim" testID={`field-${p.d.id}-${f.key}-note`}>{`${f.label}: ${p.s.fileNotHere}`}</Para>;
+        if (f.reason === 'file-unsupported') return <Para key={f.key} tone="dim" testID={`field-${p.d.id}-${f.key}-note`}>{`${f.label}: ${f.note}`}</Para>;
         return (
           <TextField
             key={f.key}
@@ -45,7 +44,7 @@ function Fields(p: { d: SourceDescriptor; s: SettingsStrings; values: Record<str
             disabled={f.disabled}
             keyboard={f.kind === 'url' ? 'url' : 'default'}
             onSubmit={p.onSubmit}
-            {...(f.reason === 'plugin-unavailable' ? {} : note ? { note } : {})}
+            note={f.note}
             {...(p.errors[f.key] ? { error: p.errors[f.key] } : {})}
           />
         );
@@ -133,7 +132,7 @@ export function AddSource(p: AddSourceProps) {
       <Para tone="dim">{s.orFields}</Para>
       <View style={styles.row} accessibilityRole="tablist">
         {descriptors.map((x) => (
-          <Button key={x.id} role="tab" selected={x.id === tab} testID={`tab-${x.id}`} label={x.id === 'xtream' ? 'Xtream' : x.label} onPress={() => { setTab(x.id); setErrors({}); }} />
+          <Button key={x.id} role="tab" selected={x.id === tab} testID={`tab-${x.id}`} label={sourceLabel(x)} onPress={() => { setTab(x.id); setErrors({}); }} />
         ))}
       </View>
       {d ? <Fields d={d} s={s} values={values} errors={errors} set={(k, v) => setValues((o) => ({ ...o, [k]: v }))} onSubmit={submit} /> : null}
