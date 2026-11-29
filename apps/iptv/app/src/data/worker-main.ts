@@ -502,11 +502,11 @@ export function createDataHost(deps: HostDeps): DataHost {
           ...(o.pageProtocol ? { pageProtocol: o.pageProtocol } : {}),
         });
         store = createCatalogStore(backend, { deviceClass: target.deviceClass, now });
-        const rep = await store.open();
-        const saved = (await backend.kv.get(SOURCES_KEY)) as { list?: SourceRecord[]; active?: SourceId } | undefined;
+        const [rep, rawSources, rawSync] = await Promise.all([store.open(), backend.kv.get(SOURCES_KEY), backend.kv.get(SYNC_KEY)]);
+        const saved = rawSources as { list?: SourceRecord[]; active?: SourceId } | undefined;
         records = saved && Array.isArray(saved.list) ? saved.list : [];
         active = saved?.active && records.some((r) => r.id === saved.active) ? saved.active : records[0]?.id;
-        syncInfo = ((await backend.kv.get(SYNC_KEY)) as typeof syncInfo | undefined) ?? {};
+        syncInfo = (rawSync as typeof syncInfo | undefined) ?? {};
         // A memory backend (IDB missing) or a discarded format has no snapshot: resync on start (§2.2).
         for (const r of records) if (!store.snapshot(r.id) || rep.resync.indexOf(r.id) >= 0) { delete syncInfo[r.id]; void scheduler.enqueue(r.id, 'full'); }
         store.user.on(() => { void userRecord().then((u) => emit('user', u)); });

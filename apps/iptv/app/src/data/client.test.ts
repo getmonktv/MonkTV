@@ -102,6 +102,14 @@ describe('storage warnings of init', () => {
   });
 });
 
+it('init() is rejected when the saved sources cannot be read', async () => {
+  const b = createMemoryBackend();
+  b.kv.get = (k) => (k === 'app:sources' ? Promise.reject(new Error('read')) : Promise.resolve(undefined));
+  const [ui, side] = localPortPair();
+  serveHost(side, () => Promise.resolve(b));
+  await expect(createRpcClient(ui).call('init', {})).rejects.toThrow('read');
+});
+
 describe.each(Object.keys(PORTS))('user state over %s', (kind) => {
   const backend = createMemoryBackend();
   /** A client on a new host over the same storage, and the number of `user` calls it sent. */

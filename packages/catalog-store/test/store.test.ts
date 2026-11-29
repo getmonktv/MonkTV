@@ -499,6 +499,19 @@ describe('hot export, caches, user state, recovery', () => {
     expect(await desc()).toBe('saved again');
   });
 
+  it('a failed orphan cleanup, or a failed read of the user record, rejects open()', async () => {
+    const b = createMemoryBackend();
+    b.inject('deleteOrphans', new Error('cleanup'));
+    await expect(createCatalogStore(b, opts).open()).rejects.toThrow('cleanup');
+    const get = b.kv.get;
+    b.kv.get = async (k) => { if (k === 'user') throw new Error('user'); return get(k); };
+    await expect(createCatalogStore(b, opts).open()).rejects.toThrow('user');
+    b.inject('deleteOrphans', new Error('cleanup'));
+    await expect(createCatalogStore(b, opts).open()).rejects.toThrow(/cleanup|user/);   // both at once: no unhandled rejection
+    b.kv.get = get;
+    expect(await createCatalogStore(b, opts).open()).toMatchObject({ sources: [], resync: [], orphansDeleted: 0 });
+  });
+
   it('IDB open failure → ./memory fallback; user format migration', async () => {
     const r = await openBackendWithFallback(() => Promise.reject(new Error('InvalidStateError')), () => createMemoryBackend());
     expect(r.fellBack).toBe(true);

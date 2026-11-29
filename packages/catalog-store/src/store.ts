@@ -152,10 +152,10 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
       }
     }
     if (resync.length) warn('resync');
-    const orphansDeleted = await backend.deleteOrphans();
-    await user.load();
-    await details.load(); await meta.load();
-    const idx = await backend.kv.get(EPG_INDEX_KEY);
+    // Independent of each other; orphans only after the old formats are gone.
+    const [orphansDeleted, idx] = await Promise.all([
+      backend.deleteOrphans(), backend.kv.get(EPG_INDEX_KEY), user.load(), details.load(), meta.load(),
+    ]);
     epgIndex = idx && typeof idx === 'object' ? { ...(idx as Record<string, number>) } : {};
     const report: { -readonly [K in keyof OpenReport]: OpenReport[K] } = {
       backend: backend.kind, sources: Array.from(loaded.keys()), resync, orphansDeleted, warnings,
