@@ -1564,23 +1564,23 @@ describe('PlaybackController: connection round 4', () => {
       expect(player.loads.map(rid)).toEqual(['101', '105']);
     });
 
-    it('a play by index whose row arrives while hidden opens nothing; show plays the newest once', async () => {
-      const { c, player, guard } = setup({ maxConnections: 3, rowRpc: slowRow(40) });
-      void c.play({ ref: rowOf(4).ref, idx: 4 } as never);
+    it('a play whose cfg arrives while hidden opens nothing; show plays the newest once', async () => {
+      const { c, player, guard } = setup({ maxConnections: 3, playCfg: async () => { await wait(40); return { ...xtreamPlayCfg(3), canAdmit: true }; } });
+      void c.play(req(4));
       await vi.advanceTimersByTimeAsync(10);
       await c.setHidden(true);
       await vi.advanceTimersByTimeAsync(5_000);
       expect(player.loads).toEqual([]);
       expect(guard.inUse).toBe(0);
-      await c.setHidden(false);
+      void c.setHidden(false);
       await vi.advanceTimersByTimeAsync(5_000);
       expect(player.loads.map(rid)).toEqual(['104']);
       await c.stop();
-      void c.play({ ref: rowOf(4).ref, idx: 4 } as never);
+      void c.play(req(4));
       await c.setHidden(true);
-      await c.play(req(6));                             // newer than the index play, whose row arrives after it
+      await c.play(req(6));                             // newer than the play whose cfg arrives after it
       await vi.advanceTimersByTimeAsync(5_000);
-      await c.setHidden(false);
+      void c.setHidden(false);
       await vi.advanceTimersByTimeAsync(5_000);
       expect(player.loads.map(rid)).toEqual(['104', '106']);
     });
