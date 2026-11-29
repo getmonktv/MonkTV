@@ -49,6 +49,8 @@ interface Session {
   lastTime: number;
   settle?: { resolve: () => void; reject: (e: PlayerError) => void };
   ended: boolean;
+  /** +1 on every engine start and teardown: a late result of an older engine of this session is dropped. */
+  run: number;
 }
 
 interface Keep {
@@ -239,14 +241,14 @@ class WebPlayer implements Player {
     const session: Session = {
       token, source, url: source.url, headers: source.headers, engine: adapter, instance: null, abort, preflight, startedAt,
       everPlayed: false, firstFrameSent: false, refreshed: false, prefApplied: false, reconnects: 0, fallbackUsed: false, rendered: [],
-      lastProgressAt: Date.now(), lastTime: 0, ended: false,
+      lastProgressAt: Date.now(), lastTime: 0, ended: false, run: 0,
     };
     this.session = session;
     const done = new Promise<void>((resolve, reject) => { session.settle = { resolve, reject }; });
     // Mark as handled so an early reject never shows up as an unhandled rejection before we await it.
     done.catch(() => undefined);
     abort.signal.addEventListener('abort', () => {
-      if (this.session === session && !session.ended) void this.teardownSession('stopped', makeError('ABORTED', { message: 'Load aborted by signal', phase: 'startup', sourceId: source.id }));
+      if (!session.ended) void this.teardownSession('stopped', makeError('ABORTED', { message: 'Load aborted by signal', phase: 'startup', sourceId: source.id }));
     }, { once: true });
     void this.startEngine(session, adapter, opts.startPosition ?? source.startPosition, keep, video);
     return done;
@@ -279,7 +281,8 @@ class WebPlayer implements Player {
   }
 
   private async startEngine(session: Session, adapter: EngineAdapter, startPosition: number | undefined, keep: Keep | undefined, video: HTMLVideoElement): Promise<void> {
-    const current = () => this.session === session && !session.ended && this.store.isCurrent(session.token);
+    const run = ++session.run;
+    const current = () => !session.ended && session.run === run;
     this.clearTimers(session);
     const startupMs = this.options.startupTimeoutMs ?? 15000;
     session.startupTimer = setTimeout(() => {
@@ -317,6 +320,7 @@ class WebPlayer implements Player {
       if (this.options.volume !== undefined) instance.setVolume(this.options.volume);
     }
     this.watchFirstFrame(session, video);
+    if (!current()) return; // a listener above stopped or replaced the session: this instance is destroyed
     try {
       await instance.load(session.url, {
         ...(startPosition !== undefined ? { startPosition } : {}),
@@ -366,7 +370,7 @@ class WebPlayer implements Player {
     const limit = this.options.stallTimeoutMs ?? 10000;
     session.lastProgressAt = Date.now();
     session.stallTimer = setInterval(() => {
-      if (this.session !== session || session.ended) return;
+      if (session.ended) return;
       const st = this.store.getState().status;
       if (video.currentTime !== session.lastTime) { session.lastTime = video.currentTime; session.lastProgressAt = Date.now(); return; }
       if ((st === 'playing' || st === 'buffering') && Date.now() - session.lastProgressAt > limit) {
@@ -425,7 +429,7 @@ class WebPlayer implements Player {
 
   // ── errors and recovery ───────────────────────────────────────────────────
   private async onFatal(session: Session, raw: PlayerError): Promise<void> {
-    if (this.session !== session || session.ended) return;
+    if (session.ended) return;
     const video = this.video!;
     const phase: PlayerError['phase'] = session.everPlayed ? 'playback' : 'startup';
     const live = !!session.source.live || this.store.getState().live;
@@ -449,13 +453,15 @@ class WebPlayer implements Player {
     // 1. Auth/gone: refresh the source once, then reload at the current position with keepSelection.
     if (AUTH_CODES.indexOf(err.code) >= 0 && session.source.refresh && !session.refreshed) {
       session.refreshed = true;
+      const run = session.run;
       const reason = err.code === 'NETWORK_GONE' ? 'gone' : 'auth';
       try {
         const fresh = await session.source.refresh({ reason, error: redact(err), signal: session.abort.signal });
-        if (this.session !== session || session.ended) return;
+        if (session.ended || session.run !== run) return;
         await this.restart(session, fresh, session.everPlayed ? video.currentTime : undefined, true);
         return;
       } catch (e) {
+        if (session.ended || session.run !== run) return;
         this.log('warn', 'source.refresh failed', e);
         err.recovery = 'other-source';
       }
@@ -471,12 +477,12 @@ class WebPlayer implements Player {
       this.setStatus('buffering');
       await this.teardownInstance(session);
       await new Promise((r) => setTimeout(r, delayMs));
-      if (this.session !== session || session.ended) return;
+      if (session.ended) return;
       let fresh: { url: string; headers?: Record<string, string> } | undefined;
       if (session.source.refresh) {
         try { fresh = await session.source.refresh({ reason: 'reconnect', error: redact(err), signal: session.abort.signal }); } catch (e) { this.log('warn', 'refresh(reconnect) failed', e); }
       }
-      if (this.session !== session || session.ended) return;
+      if (session.ended) return;
       await this.restart(session, fresh, undefined, true);
       return;
     }
@@ -492,6 +498,7 @@ class WebPlayer implements Player {
         session.fallbackUsed = true;
         this.emit('warning', { ...err, fatal: false });
         await this.teardownInstance(session);
+        if (session.ended) return;
         session.engine = next;
         void this.startEngine(session, next, session.everPlayed ? video.currentTime : undefined, this.captureKeep(), video);
         return;
@@ -505,12 +512,14 @@ class WebPlayer implements Player {
   private async restart(session: Session, fresh: { url: string; headers?: Record<string, string> } | undefined, position: number | undefined, keepSel: boolean): Promise<void> {
     const keep = keepSel ? this.captureKeep() : undefined;
     await this.teardownInstance(session);
+    if (session.ended) return;
     if (fresh) { session.url = fresh.url; if (fresh.headers) session.headers = fresh.headers; }
     session.firstFrameSent = false;
     void this.startEngine(session, session.engine, position, keep, this.video!);
   }
 
   private async teardownInstance(session: Session): Promise<void> {
+    session.run++;
     this.clearTimers(session);
     for (const r of session.rendered.splice(0)) { try { r.destroy(); } catch (e) { this.log('warn', 'subtitle renderer destroy failed', e); } }
     const inst = session.instance;

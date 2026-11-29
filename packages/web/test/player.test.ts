@@ -257,3 +257,145 @@ describe('every close is waited for', () => {
     expect([engine.instances[0]!.destroys, ends, player.getState().status]).toEqual([1, ['destroyed'], 'destroyed']);
   });
 });
+
+describe('one live engine start per session', () => {
+  const drop = () => fatal('NETWORK_UNREACHABLE', 'network');
+
+  it('a 403 refresh and a reconnect that end together start one engine, and stop() leaves none open', async () => {
+    const engine = fakeEngine({ createMs: 1 });
+    const { player, video } = setup(engine);
+    const refresh = vi.fn(async ({ reason }: { reason: string }) => {
+      await sleep(reason === 'auth' ? 1250 : 250);
+      return { url: src(`fresh-${reason}`).url };
+    });
+    await loaded(player, src('a', { live: true, refresh }));
+    video.frame();
+    engine.instances[0]!.fail(fatal('NETWORK_FORBIDDEN', 'auth'));
+    engine.instances[0]!.fail(drop());
+    await run(1600);
+    expect(refresh.mock.calls.map(([c]) => c.reason)).toEqual(['auth', 'reconnect']);
+    expect([engine.maxOpen, engine.urls(), engine.instances.length]).toEqual([1, [src('fresh-reconnect').url], 2]);
+    void player.stop();
+    await run(50);
+    expect(engine.open.size).toBe(0);
+  });
+
+  it('a 403 refresh that fails after a reconnect has started does not end the reconnected session', async () => {
+    const engine = fakeEngine();
+    const { player, video, errors, ends } = setup(engine);
+    const refresh = vi.fn(async ({ reason }: { reason: string }) => {
+      if (reason === 'reconnect') return { url: src('fresh').url };
+      await sleep(1500);
+      throw new Error('refresh failed');
+    });
+    await loaded(player, src('a', { live: true, refresh }));
+    video.frame();
+    engine.instances[0]!.fail(fatal('NETWORK_FORBIDDEN', 'auth'));
+    engine.instances[0]!.fail(drop());
+    await run(2000);
+    expect([errors, ends, engine.urls(), engine.maxOpen]).toEqual([[], [], [src('fresh').url], 1]);
+  });
+
+  it('a second error of an engine that is being replaced starts no second recovery', async () => {
+    const engine = fakeEngine({ destroyMs: 30 });
+    const { player, video } = setup(engine);
+    const attempts: number[] = [];
+    player.on('reconnecting', (e) => attempts.push(e.attempt));
+    await loaded(player, src('a', { live: true }));
+    video.frame();
+    engine.instances[0]!.fail(drop());
+    engine.instances[0]!.fail(drop());
+    await run(5000);
+    expect([attempts, engine.instances.length, engine.maxOpen]).toEqual([[1], 2, 1]);
+  });
+
+  for (const next of ['stop', 'load'] as const) {
+    it(`${next}() from a state listener when the engine is set: the closed engine never loads`, async () => {
+      const engine = fakeEngine();
+      const { player } = setup(engine);
+      let called = false;
+      player.subscribe(() => {
+        if (called || !player.getState().engine) return;
+        called = true;
+        if (next === 'stop') void player.stop(); else void player.load(src('b')).catch(() => undefined);
+      });
+      const a = outcome(player.load(src('a')));
+      await run();
+      expect([a.value, engine.instances[0]!.loads, engine.instances[0]!.destroys]).toEqual(['ABORTED', 0, 1]);
+      expect([engine.urls(), engine.maxOpen]).toEqual(next === 'stop' ? [[], 0] : [[src('b').url], 1]);
+    });
+  }
+
+  const hls = (name: string): PlayerSource => ({ url: `http://localhost/${name}.m3u8` });
+  const order: Partial<PlayerOptions> = { engineOrder: { hls: ['html-video', 'hlsjs'] }, startupTimeoutMs: 1000 };
+
+  for (const late of ['resolve', 'reject'] as const) {
+    it(`a late ${late} of the native engine load does not settle the hls.js load after the fallback`, async () => {
+      let settle: () => void = () => undefined;
+      const native = fakeEngine({ load: () => new Promise((resolve, reject) => { settle = late === 'resolve' ? resolve : () => reject(drop()); }) });
+      const next = fakeEngine({ id: 'hlsjs', load: () => sleep(200) });
+      const { player, errors } = setup([native, next], order);
+      const a = outcome(player.load(hls('a')));
+      await run(1010);
+      expect([native.open.size, next.open.size]).toEqual([0, 1]);
+      settle();
+      await run(50);
+      expect([a.value, player.getState().status, errors]).toEqual(['pending', 'loading', []]);
+      await run(200);
+      expect([a.value, player.getState().status, next.open.size]).toEqual(['ok', 'ready', 1]);
+      void player.stop();
+      await run(50);
+    });
+  }
+
+  it('an engine created after the fallback has started is destroyed without loading', async () => {
+    const native = fakeEngine({ createMs: 1500 });
+    const next = fakeEngine({ id: 'hlsjs' });
+    const { player } = setup([native, next], order);
+    const a = outcome(player.load(hls('a')));
+    await run(1600);
+    expect(a.value).toBe('ok');
+    expect([native.instances[0]!.loads, native.instances[0]!.destroys, next.open.size]).toEqual([0, 1, 1]);
+    void player.stop();
+    await run();
+    expect([native.open.size, next.open.size]).toEqual([0, 0]);
+  });
+
+  it('stop() while the fallback closes the native engine starts no other engine', async () => {
+    const native = fakeEngine({ destroyMs: 30, load: () => new Promise(() => undefined) });
+    const next = fakeEngine({ id: 'hlsjs' });
+    const { player } = setup([native, next], order);
+    const a = outcome(player.load(hls('a')));
+    await run(1010);
+    expect([native.instances[0]!.destroys, native.open.size]).toEqual([1, 1]);
+    const stop = outcome(player.stop());
+    await run();
+    expect([a.value, stop.value, native.open.size, next.instances.length]).toEqual(['ABORTED', 'ok', 0, 0]);
+  });
+
+  for (const [when, waitMs] of [['close', 10], ['delay', 500], ['refresh', 1100]] as const) {
+    it(`stop() during the ${when} of a reconnect starts no engine`, async () => {
+      const engine = fakeEngine({ destroyMs: 30 });
+      const { player, video } = setup(engine);
+      await loaded(player, src('a', { live: true, refresh: async () => { await sleep(200); return { url: src('fresh').url }; } }));
+      video.frame();
+      engine.instances[0]!.fail(drop());
+      await run(waitMs);
+      void player.stop();
+      await run(5000);
+      expect([engine.instances.length, engine.open.size, player.getState().status]).toEqual([1, 0, 'idle']);
+    });
+  }
+
+  it('stop() while a 403 refresh closes the old engine starts no engine', async () => {
+    const engine = fakeEngine({ destroyMs: 30 });
+    const { player } = setup(engine);
+    await loaded(player, src('a', { refresh: async () => ({ url: src('fresh').url }) }));
+    engine.instances[0]!.fail(fatal('NETWORK_FORBIDDEN', 'auth'));
+    await run(10);
+    expect(engine.instances[0]!.destroys).toBe(1);
+    void player.stop();
+    await run();
+    expect([engine.instances.length, engine.open.size, player.getState().status]).toEqual([1, 0, 'idle']);
+  });
+});
