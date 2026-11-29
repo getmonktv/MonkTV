@@ -82,9 +82,7 @@ let dec: { decode(u: Uint8Array): string } | undefined;
 export function utf8Slice(u8: Uint8Array, from: number, to: number): string {
   let ascii = true;
   for (let i = from; i < to; i++) if (u8[i]! > 0x7f) { ascii = false; break; }
-  if (ascii) {
-    if (to - from < 4096) return String.fromCharCode.apply(null, u8.subarray(from, to) as unknown as number[]);
-  }
+  if (ascii && to - from < 4096) return String.fromCharCode.apply(null, u8.subarray(from, to) as unknown as number[]);
   if (!dec) dec = new TextDecoder();
   return dec.decode(u8.subarray(from, to));
 }

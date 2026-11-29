@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import 'fake-indexeddb/auto';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanTitle, INGEST_LIMITS, titlesAgree, type EpisodeRow, type LiveRow, type MovieRow, type PlayExtras } from '@tuo/source-core';
 // The w1 generator (synthetic catalog, user scale: 9,086 live / 24,985 VOD streams / 7,463 series).
 // @ts-ignore -- plain ESM module without types
 import { generate } from '../../../fixtures/iptv/gen.mjs';
 import { createCatalogStore, KvTtlCache, isWatchedProgress, migrateUser, openBackendWithFallback, readHotDirect, sectionFromExport, splitUrl, StoreError, USER_FORMAT } from '../src/index';
+import { createIdbBackend } from '../src/idb';
 import { createMemoryBackend } from '../src/memory';
 import { canReuse } from '../src/search';
 import { feed, FIXTURE_PAIR, fixtureRows, type FixtureRows } from './fixture-rows';
@@ -323,6 +325,55 @@ describe('search', () => {
   });
 });
 
+describe('search ranking limit (1,000 matches)', () => {
+  // Every row matches; the last one is the only exact match. Up to 1,000 matches are ranked, above that the provider
+  // order is kept.
+  const hits = async (n: number, limit: number, exclude?: (i: number) => boolean) => {
+    const store = createCatalogStore(createMemoryBackend(), { ...opts, exclude: (_s, _k, i) => !!exclude && exclude(i) });
+    await store.open();
+    const w = store.writer('src_r', ['movie']);
+    for (let from = 0; from < n; from += 1000) {
+      await w.movie!.rows(Array.from({ length: Math.min(1000, n - from) }, (_, k) => ({ rid: from + k, name: from + k === n - 1 ? 'Notte' : `La lunga notte ${from + k}`, cats: [] })));
+    }
+    await w.commit();
+    const r = await store.search('notte', { kinds: ['movie'], limit, source: 'src_r' });
+    return { idx: r.hits.map((h) => h.idx), token: r.token.idxs.movie!.length };
+  };
+
+  it('1,000 matches are ranked, and blocked rows do not use up the limit', async () => {
+    const all = await hits(1000, 3);
+    expect(all.token).toBe(1000);
+    expect(all.idx[0]).toBe(999);
+    expect(all.idx.length).toBe(3);
+    const [a, b, c] = (await hits(1000, 4)).idx.slice(1);
+    expect((await hits(1000, 3, (i) => i === 999)).idx).toEqual([a, b, c]);
+  });
+
+  it('1,001 matches keep the provider order, and blocked rows do not use up the limit', async () => {
+    expect(await hits(1001, 3)).toEqual({ idx: [0, 1, 2], token: 1001 });
+    expect((await hits(1001, 3, (i) => i === 1)).idx).toEqual([0, 2, 3]);
+    expect((await hits(1001, 3, () => true)).idx).toEqual([]);
+  });
+});
+
+describe('./idb quota errors', () => {
+  const full = (): Error => Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('a plain QuotaExceededError in kv.set and in deleteSource becomes STORAGE_QUOTA with its cause', async () => {
+    const b = await createIdbBackend({ name: `quota-${Math.random().toString(36).slice(2)}` });
+    const e = full();
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw e; });
+    await expect(b.kv.set('k', 1)).rejects.toMatchObject({ name: 'StoreError', code: 'STORAGE_QUOTA', cause: e });
+    vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => Promise.reject(e) as never);
+    await expect(b.deleteSource('src_a')).rejects.toMatchObject({ name: 'StoreError', code: 'STORAGE_QUOTA', cause: e });
+    const other = new Error('closed');
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw other; });
+    await expect(b.kv.set('k', 1)).rejects.toBe(other);
+    b.close();
+  });
+});
+
 describe('hot export, caches, user state, recovery', () => {
   it('exportHot → transferable copies → sectionFromExport', async () => {
     const { store } = await userStore();
@@ -415,6 +466,10 @@ describe('hot export, caches, user state, recovery', () => {
     const r = await openBackendWithFallback(() => Promise.reject(new Error('InvalidStateError')), () => createMemoryBackend());
     expect(r.fellBack).toBe(true);
     expect(r.backend.kind).toBe('memory');
+    const thrown = new Error('no indexedDB');
+    expect(await openBackendWithFallback(() => { throw thrown; }, () => createMemoryBackend())).toMatchObject({ fellBack: true, error: thrown });
+    expect(await openBackendWithFallback(() => new Promise(() => undefined), () => createMemoryBackend(), { timeoutMs: 5 }))
+      .toMatchObject({ fellBack: true, error: { message: 'backend open timed out' } });
     const m = migrateUser({ favorites: ['a|live|1'], progress: { 'a|movie|2': [10, 100, 5] } });
     expect(m.format).toBe(USER_FORMAT);
     expect(m.progress['a|movie|2']).toEqual({ pos: 10, dur: 100, at: 5 });

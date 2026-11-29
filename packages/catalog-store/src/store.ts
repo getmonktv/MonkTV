@@ -17,7 +17,7 @@ import { canReuse, MAX_PER_SECTION, needleOf, searchHaystack, TOKEN_IDXS_MAX } f
 import { SectionImpl } from './section';
 import {
   isQuotaError, SNAPSHOT_FORMAT, StoreError, type Backend, type CatalogStore, type EpgSink, type EpgWindow, type Manifest,
-  type ManifestSection, type MetaId, type OpenReport, type SearchHit, type SearchOptions, type SearchResult, type Snapshot,
+  type ManifestSection, type MetaId, type OpenReport, type SearchHit, type SearchOptions, type SearchResult,
   type StoreWarning,
 } from './types';
 import { KvUserState } from './user';
@@ -128,12 +128,6 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
       }
     }
     return L;
-  }
-
-  function snapshotOf(L: Loaded): Snapshot {
-    const s: { manifest: Manifest; live?: SectionImpl; movie?: SectionImpl; series?: SectionImpl } = { manifest: L.manifest };
-    for (const k of KINDS) if (L.sections[k]) s[k] = L.sections[k];
-    return s;
   }
 
   function sectionOrThrow(source: SourceId, kind: MediaKind): SectionImpl {
@@ -349,8 +343,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
         if (digits >= 0 && s.num) {
           for (let i = 0; i < s.count && out.length < limit; i++) if (s.num[i] === digits && allow(i)) out.push(i);
         }
-        const prevIdxs = reuse ? prev!.idxs[k] : undefined;
-        const r = searchHaystack(hay, needle, limit, reuse && prevIdxs ? prevIdxs : undefined, allow);
+        const r = searchHaystack(hay, needle, limit, reuse ? prev!.idxs[k] : undefined, allow);
         for (const i of r.ranked) { if (out.length >= limit) break; if (out.indexOf(i) < 0) out.push(i); }
         out.forEach((idx, rank) => hits.push({ source: src, kind: k, idx, score: limit - rank }));
         if (sources.length === 1 && r.idxs.length <= TOKEN_IDXS_MAX) token.idxs[k] = r.idxs;
@@ -507,7 +500,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
 
   return {
     open,
-    snapshot: (source) => { const L = loaded.get(source); return L ? snapshotOf(L) : undefined; },
+    snapshot: (source) => { const L = loaded.get(source); return L ? { manifest: L.manifest, ...L.sections } : undefined; },
     writer,
     derive,
     row,

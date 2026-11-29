@@ -42,18 +42,15 @@ export function searchHaystack(haystack: string[], needle: string, limit: number
   allow: (i: number) => boolean): SectionSearch {
   const u = fuzzy();
   const idxs = (prevIdxs ? u.filter(haystack, needle, prevIdxs as number[]) : u.filter(haystack, needle)) ?? [];
-  let ranked: number[];
-  if (idxs.length && idxs.length <= INFO_THRESH) {
+  let n = idxs.length;
+  let at = (k: number): number => idxs[k]!;
+  if (n && n <= INFO_THRESH) {
     const info = u.info(idxs, haystack, needle);
     const order = u.sort(info, haystack, needle);
-    ranked = [];
-    for (let k = 0; k < order.length && ranked.length < limit; k++) {
-      const i = info.idx[order[k]!]!;
-      if (allow(i)) ranked.push(i);
-    }
-  } else {
-    ranked = [];
-    for (let k = 0; k < idxs.length && ranked.length < limit; k++) if (allow(idxs[k]!)) ranked.push(idxs[k]!);
+    n = order.length;
+    at = (k) => info.idx[order[k]!]!;
   }
+  const ranked: number[] = [];
+  for (let k = 0; k < n && ranked.length < limit; k++) { const i = at(k); if (allow(i)) ranked.push(i); }
   return { idxs, ranked };
 }

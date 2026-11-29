@@ -3,21 +3,15 @@
 // the global `indexedDB` (tests in Node load `fake-indexeddb/auto`, its documented setup).
 import { openDB, type IDBPDatabase } from 'idb';
 import { manifestChunkKeys } from './manifest';
-import { StoreError, type Backend, type Manifest } from './types';
+import { isQuotaError, StoreError, type Backend, type Manifest } from './types';
 
 export const IDB_NAME = 'tuo-catalog';
 export const IDB_VERSION = 1;
 const STORES = ['chunks', 'manifests', 'cache', 'user', 'secrets'] as const;
 
 /** Maps QuotaExceededError (also when it surfaces as a transaction abort) to StoreError('STORAGE_QUOTA'). */
-function mapErr(e: unknown): unknown {
-  const n = (e as { name?: string } | null)?.name;
-  if (n === 'QuotaExceededError' || n === 'NS_ERROR_DOM_QUOTA_REACHED') return new StoreError('STORAGE_QUOTA', 'storage quota exceeded', e);
-  return e;
-}
-async function guard<T>(p: Promise<T>): Promise<T> {
-  try { return await p; } catch (e) { throw mapErr(e); }
-}
+const mapErr = (e: unknown): unknown => (isQuotaError(e) ? new StoreError('STORAGE_QUOTA', 'storage quota exceeded', e) : e);
+const guard = <T>(p: Promise<T>): Promise<T> => p.catch((e: unknown) => { throw mapErr(e); });
 
 export interface IdbBackend extends Backend { close(): void }
 
@@ -67,11 +61,11 @@ export async function createIdbBackend(o: { name?: string } = {}): Promise<IdbBa
     async manifests() { return (await d.getAll('manifests')) as Manifest[]; },
     async deleteSource(source) {
       const tx = d.transaction(['chunks', 'manifests'], 'readwrite');
-      await Promise.all([
+      await guard(Promise.all([
         tx.objectStore('manifests').delete(source),
         tx.objectStore('chunks').delete(IDBKeyRange.bound(`${source}:`, `${source}:￿`)),
         tx.done,
-      ]).catch((e: unknown) => { throw mapErr(e); });
+      ]));
     },
     kv: {
       get: (k) => d.get(kvStore(k), k),
