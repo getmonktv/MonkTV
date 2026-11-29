@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent } from '@testing-library/react';
+import { act, cleanup, fireEvent } from '@testing-library/react';
 import type { ItemRef, RowView, SeriesDetail } from '../../contracts';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { harness, renderScreen, settle } from '../movies/testkit';
@@ -8,6 +8,7 @@ import { ALL, gridView } from '../movies/model';
 import { episodeKeyOf, itemKeyOf } from '../detail/progress';
 import { continueWatching, indexLookup, ROW_LIMIT } from './model';
 import { Screen } from './index';
+import { strings as gridStrings } from '../movies/strings';
 import { strings } from './strings';
 
 afterEach(cleanup);
@@ -70,6 +71,18 @@ describe('Home rows', () => {
     const cells = Array.from(getByTestId('home-recent-movie').querySelectorAll('[data-pos]')).map((e) => e.getAttribute('data-testid'));
     expect(cells).toEqual(Array.from(recent.subarray(0, ROW_LIMIT), (i) => `poster-${i}`));
     expect(getByTestId('home-recent-series')).toBeTruthy();
+  });
+
+  it('verdicts that land later update the badges', async () => {
+    const h = harness({ playback: { canPlay: () => 'unknown' } });
+    const { container } = renderScreen(Screen, h);
+    await settle();
+    const badges = () => new Set(Array.from(container.querySelectorAll('[data-testid^="badge-"]'), (e) => e.textContent));
+    expect(badges()).toEqual(new Set([gridStrings.en.unknownPlayable]));
+    act(() => { h.playback.setVerdicts(() => 'no'); });
+    expect(badges()).toEqual(new Set([gridStrings.en.notPlayable]));
+    act(() => { h.playback.setVerdicts(() => 'yes'); });
+    expect(badges()).toEqual(new Set());
   });
 });
 

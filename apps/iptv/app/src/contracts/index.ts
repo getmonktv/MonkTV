@@ -41,7 +41,12 @@ export interface SectionView { kind: MediaKind; count: number; categories: reado
 export interface PlaybackController {             // owns the single player layer (§5.12), the lease and the zap debounce
   play(req: PlayRequest & { idx?: number /* the row's index in its section: where CH± starts */ }): Promise<void>; zap(delta: 1 | -1): void; stop(): Promise<void>;
   layout(mode: 'hidden' | 'preview' | 'mini' | 'full', rect?: Rect): void; state(): PlaybackState; on(cb: (s: PlaybackState) => void): () => void;
-  canPlay(row: RowView): 'yes' | 'no' | 'unknown' }      // from the player's canPlay with the build's caps table
+  canPlay(row: RowView): 'yes' | 'no' | 'unknown';       // from the player's canPlay with the build's caps table
+  verdictRev(): number;                                  // increments whenever new canPlay verdicts landed (then notifies)
+  /** Error screen: Retry and, with `force` (after the explicit warning), Play anyway: one attempt without the account check. */
+  retry(o?: { force?: boolean }): Promise<void>;
+  selectAudio(id: string): void; selectText(id: string | null): void;
+  togglePause(): void; seekBy(seconds: number): void }   // VOD and catch-up: pause ⇄ resume, relative seek
 export interface ScreenProps { params?: Record<string, string | number>; nav: Nav }
 export interface Nav { push(screen: ScreenId, params?: ScreenProps['params']): void; back(): boolean; replace(screen: ScreenId, params?: ScreenProps['params']): void }
 export type ScreenId = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'detail' | 'search' | 'settings' | 'onboarding' | 'player';

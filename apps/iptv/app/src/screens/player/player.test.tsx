@@ -89,10 +89,8 @@ describe('Player screen', () => {
     expect(h.navCalls).toHaveLength(0);
   });
 
-  it('audio and subtitle pickers list PlaybackState tracks and call the optional selectors', async () => {
+  it('audio and subtitle pickers list PlaybackState tracks and call the selectors', async () => {
     const { h } = await open();
-    const selectAudio = vi.fn(), selectText = vi.fn();
-    Object.assign(h.playback, { selectAudio, selectText });
     await act(async () => {
       h.playback.setState({
         tracks: { video: [], audio: [{ id: 'a1', language: 'it', label: 'Italiano', supported: true }, { id: 'a2', language: 'en', label: 'English', supported: true }],
@@ -104,12 +102,12 @@ describe('Player screen', () => {
     await flush(10);
     expect(screen.getByTestId('player-audio').textContent).toContain('✓ Italiano');
     fireEvent.click(screen.getByTestId('player-opt-1'));
-    expect(selectAudio).toHaveBeenCalledWith('a2');
+    expect(h.playback.callsOf('selectAudio').map((c) => c.args)).toEqual([['a2']]);
     press('F4');
     await flush(10);
     expect(screen.getByTestId('player-text').textContent).toContain(strings.en.off);
     fireEvent.click(screen.getByTestId('player-opt-1'));
-    expect(selectText).toHaveBeenCalledWith('t1');
+    expect(h.playback.callsOf('selectText').map((c) => c.args)).toEqual([['t1']]);
   });
 
   it("offers catch-up 'watch from start' only for archive channels", async () => {
@@ -148,8 +146,7 @@ describe('Player screen', () => {
 
   it('account full: Play anyway shows the warning first; only the explicit confirm forces one attempt (R2)', async () => {
     const { h } = await open();
-    const calls: unknown[] = [];
-    (h.playback as unknown as { retry(o?: { force?: boolean }): Promise<void> }).retry = async (o) => { calls.push(o ?? {}); };
+    const retries = () => h.playback.callsOf('retry').map((c) => c.args[0]);
     const full = makeError('NETWORK_RATE_LIMITED', { params: { reason: 'account-full', active: 1, max: 1 } });
     await act(async () => { h.playback.setState({ status: 'error', error: full }); });
     expect(screen.getByTestId('player-error').textContent).toContain(errorMessage(full, strings.en));
@@ -157,21 +154,21 @@ describe('Player screen', () => {
     expect(screen.queryByTestId('player-tap')).toBeNull(); // no full-screen tap layer over the buttons (pointer, touch)
     fireEvent.click(screen.getByTestId('player-play-anyway'));
     await flush(10);
-    expect(calls).toEqual([]);                          // nothing is played by the first press
+    expect(retries()).toEqual([]);                      // nothing is played by the first press
     expect(screen.getByTestId('player-play-anyway-warning').textContent).toContain(strings.en.playAnywayWarning);
     expect(strings.en.playAnywayWarning).toMatch(/may disconnect another viewer on this account/);
     fireEvent.click(screen.getByTestId('player-play-anyway-cancel'));
     await flush(10);
     expect(screen.queryByTestId('player-play-anyway-warning')).toBeNull();
-    expect(calls).toEqual([]);
+    expect(retries()).toEqual([]);
     press('Enter');                                     // OK on the error screen is Retry, never Play anyway
     await flush(10);
-    expect(calls).toEqual([{}]);
+    expect(retries()).toEqual([undefined]);
     fireEvent.click(screen.getByTestId('player-play-anyway'));
     await flush(10);
     fireEvent.click(screen.getByTestId('player-play-anyway-confirm'));
     await flush(10);
-    expect(calls).toEqual([{}, { force: true }]);
+    expect(retries()).toEqual([undefined, { force: true }]);
     // A refusal (stream-limit) offers Retry only.
     await act(async () => { h.playback.setState({ status: 'error', error: makeError('NETWORK_HTTP_STATUS', { params: { httpStatus: 458, reason: 'stream-limit' } }) }); });
     expect(screen.getByTestId('player-retry')).toBeTruthy();
@@ -298,7 +295,6 @@ describe('Player: a channel pick whose row is still read', () => {
   const full = makeError('NETWORK_RATE_LIMITED', { params: { reason: 'account-full', active: 1, max: 1 } });
   const closeOverlay = async () => { press('Escape'); await flush(10); };
   const fail = async (h: Harness) => {
-    (h.playback as unknown as { retry(): Promise<void> }).retry = async () => undefined;
     await act(async () => { h.playback.setState({ status: 'error', error: full }); });
   };
 

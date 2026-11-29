@@ -26,11 +26,6 @@ const OPTION_H = 48;
 
 type Overlay = 'none' | 'channels' | 'recent' | 'guide' | 'audio' | 'text';
 
-/** Optional controls on the controller (not in the §5.18 contract; feature-detected). */
-interface TrackSelectable { selectAudio?(id: string): void; selectText?(id: string | null): void }
-interface Transport { togglePause?(): void; seekBy?(seconds: number): void }
-/** Error-screen actions (PlaybackController.retry; feature-detected). */
-interface Retryable { retry?(o?: { force?: boolean }): Promise<void> }
 export const SEEK_SHORT_S = 10;
 export const SEEK_LONG_S = 30;
 
@@ -155,20 +150,18 @@ export function Screen({ params, nav }: ScreenProps) {
     nav.back();
   }, [params, playback, nav, item, st.catchup]);
 
-  const transport = playback as PlaybackController & Transport;
   const vod = !!item && (item.kind !== 'live' || !!st.catchup);
-  const togglePause = useCallback(() => { transport.togglePause?.(); showHud(); }, [transport, showHud]);
-  const seek = useCallback((d: number) => { transport.seekBy?.(d); showHud(); }, [transport, showHud]);
+  const togglePause = useCallback(() => { playback.togglePause(); showHud(); }, [playback, showHud]);
+  const seek = useCallback((d: number) => { playback.seekBy(d); showHud(); }, [playback, showHud]);
 
-  const retryable = playback as PlaybackController & Retryable;
-  const retry = (o?: { force?: boolean }): void => { pick.current = undefined; void retryable.retry!(o); };
+  const retry = (o?: { force?: boolean }): void => { pick.current = undefined; void playback.retry(o); };
   // "Play anyway" (account full) needs a second, explicit step: the warning that it may disconnect another viewer.
   const [confirmForce, setConfirmForce] = useState(false);
   useEffect(() => { setConfirmForce(false); }, [st.error]);
   const onKey = useCallback((k: KeyInfo): boolean => {
     if (k.action === 'stop') { goBack(); return true; }
     // Error screen: OK = Retry (a fresh attempt; the account check runs again on a cold tune).
-    if (st.status === 'error' && overlay === 'none' && retryable.retry && k.action === 'ok') { retry(); return true; }
+    if (st.status === 'error' && overlay === 'none' && k.action === 'ok') { retry(); return true; }
     if (vod && overlay === 'none') {
       switch (k.action) {
         case 'ok': case 'playPause': togglePause(); return true;
@@ -208,7 +201,7 @@ export function Screen({ params, nav }: ScreenProps) {
         if (k.action) showHud();
         return false;
     }
-  }, [overlay, zap, showHud, open, hud, archive, watchFromStart, goBack, vod, togglePause, seek, st.status, retryable]);
+  }, [overlay, zap, showHud, open, hud, archive, watchFromStart, goBack, vod, togglePause, seek, st.status, playback]);
   useScreenKeys(host, keys, onKey);
 
   const row = st.row;
@@ -220,7 +213,7 @@ export function Screen({ params, nav }: ScreenProps) {
           <Text style={live.dialogTitle}>{t.errorTitle}</Text>
           <Text style={live.sub}>{errorMessage(st.error, t)}</Text>
           <Text style={styles.code}>{st.error.code}</Text>
-          {retryable.retry && confirmForce ? (
+          {confirmForce ? (
             <View testID="player-play-anyway-warning">
               <Text style={live.sub}>{t.playAnywayWarning}</Text>
               <View style={styles.controls}>
@@ -228,14 +221,14 @@ export function Screen({ params, nav }: ScreenProps) {
                 <Control testID="player-play-anyway-cancel" label={t.cancel} onPress={() => setConfirmForce(false)} />
               </View>
             </View>
-          ) : retryable.retry ? (
+          ) : (
             <View style={styles.controls}>
               <Control testID="player-retry" label={t.retry} onPress={() => retry()} />
               {(st.error.params as { reason?: unknown } | undefined)?.reason === 'account-full' ? (
                 <Control testID="player-play-anyway" label={t.playAnyway} onPress={() => setConfirmForce(true)} />
               ) : null}
             </View>
-          ) : null}
+          )}
         </View>
       ) : null}
       {hud || overlay !== 'none' ? (
@@ -329,7 +322,6 @@ function MiniGuide({ s, source, idx, t }: { s: SectionView; source: SourceId; id
 }
 
 function TrackPicker({ kind, st, playback, t, onDone }: { kind: 'audio' | 'text'; st: PlaybackState; playback: PlaybackController; t: PlayerStrings; onDone: () => void }) {
-  const sel = playback as PlaybackController & TrackSelectable;
   const tracks = kind === 'audio' ? st.tracks.audio : st.tracks.text;
   const current = kind === 'audio' ? st.selection.audio : st.selection.text;
   const options: { id: string | null; label: string }[] = [
@@ -338,8 +330,8 @@ function TrackPicker({ kind, st, playback, t, onDone }: { kind: 'audio' | 'text'
   ];
   useEffect(() => { requestFocus('player-opt-0'); }, []);
   const pick = (id: string | null) => {
-    if (kind === 'audio' && id !== null) sel.selectAudio?.(id);
-    if (kind === 'text') sel.selectText?.(id);
+    if (kind === 'audio' && id !== null) playback.selectAudio(id);
+    if (kind === 'text') playback.selectText(id);
     onDone();
   };
   return (
