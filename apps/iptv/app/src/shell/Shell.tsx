@@ -130,6 +130,13 @@ export function Shell({ services, nav }: ShellProps) {
     const offKeys = onKeyDown((e) => {
       const a = services.keys.action(e);
       if (a === 'back') { e.preventDefault(); nav.back(); return; }
+      // The focused element can be gone (a click opened another section): the first arrow brings the focus back to the
+      // menu. OK does nothing until then, so it cannot press something the user did not choose.
+      if (a === 'up' || a === 'down' || a === 'left' || a === 'right') {
+        const cur = getCurrentFocusKey(), { stack } = nav.getState();
+        const key = `nav-${stack[0]!.screen}`;
+        if ((!cur || !doesFocusableExist(cur)) && doesFocusableExist(key)) void setFocus(key);
+      }
       // Any other key dismisses the exit prompt.
       if (nav.getState().exitPrompt) nav.dismissExit();
       if ((a === 'chUp' || a === 'chDown') && playback.state().ref?.kind === 'live') { e.preventDefault(); playback.zap(a === 'chUp' ? 1 : -1); }
@@ -269,8 +276,7 @@ const MenuItem = memo(function MenuItem(p: { id: ScreenId; label: string; active
   const s = p.styles;
   return (
     <Pressable ref={ref as never} testID={`nav-${p.id}`} dataSet={{ active: p.active ? 1 : 0 }} accessibilityRole="tab" accessibilityLabel={p.label}
-      // A click moves the remote's focus too: the old one was on the screen that goes away, and the arrows would be dead.
-      onPress={() => { void setFocus(`nav-${p.id}`); p.onPress(); }} style={({ hovered }) => [s.item, p.active ? s.itemActive : hovered ? s.itemHover : null, focused ? s.itemFocused : null]}>
+      onPress={p.onPress} style={({ hovered }) => [s.item, p.active ? s.itemActive : hovered ? s.itemHover : null, focused ? s.itemFocused : null]}>
       <Text style={[s.itemText, p.active ? s.itemTextActive : null, focused ? s.itemTextFocused : null]} numberOfLines={1}>{p.label}</Text>
     </Pressable>
   );
