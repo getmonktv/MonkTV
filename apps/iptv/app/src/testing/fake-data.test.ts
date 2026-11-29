@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RowFlag } from '@tuo/source-core';
+import { RowFlag, type AddSourceResult } from '@tuo/source-core';
 import { FAKE_COUNTS, FAKE_SOURCE_ID, FakeDataClient } from './fake-data';
 import { FakePlaybackController } from './fake-playback';
 
@@ -105,11 +105,24 @@ describe('FakeDataClient', () => {
   it('addSource is configurable and user state follows the watched rule', async () => {
     const d = new FakeDataClient({ addSource: () => ({ status: 'no-match' }) });
     expect((await d.addSource({ text: 'x' })).status).toBe('no-match');
+    expect(d.activeSource()).toBe(FAKE_SOURCE_ID);
     const k = `${FAKE_SOURCE_ID}|movie|1` as const;
     await d.user.setProgress(k, { pos: 95, dur: 100, at: 0 });
     expect(d.user.isWatched(k)).toBe(true);
     await d.user.setProgress(k, { pos: 61, dur: 3600, at: 0 });
     expect(d.user.isWatched(k)).toBe(false);
+  });
+});
+
+describe('FakeDataClient.addSource', () => {
+  it('activates the returned record like the host, also one from its override', async () => {
+    const d = make();
+    const r = await d.addSource({ text: 'x' });
+    expect('record' in r && r.record.id).toBe(d.activeSource());
+    expect(d.activeSource()).not.toBe(FAKE_SOURCE_ID);
+    const inactive = new FakeDataClient({ addSource: () => ({ ...r, status: 'account-inactive', account: { status: 'Expired' } }) as AddSourceResult });
+    await inactive.addSource({ text: 'x' });
+    expect(inactive.activeSource()).toBe(d.activeSource());
   });
 });
 

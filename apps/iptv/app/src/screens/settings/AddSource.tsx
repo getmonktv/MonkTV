@@ -85,7 +85,6 @@ export function AddSource(p: AddSourceProps) {
         services.marks('source:probed');
         const acc = publicAccount('account' in r ? r.account : undefined);
         if (acc) await backend.set(PREF.sourceAccount(r.record.id), acc);
-        if (r.status === 'added' || r.status === 'kept-m3u') data.setActiveSource(r.record.id);
       }
       setResult(r);
     } finally {

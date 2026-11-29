@@ -95,7 +95,8 @@ describe('sources', () => {
     await click('action-submit');
     await click('action-done');
     expect(h.data.sources()).toHaveLength(2);
-    expect(screen.getAllByText(/Added \(fake\)/).length).toBeGreaterThan(0);
+    expect(screen.getByText('Added (fake) · Active')).toBeTruthy();
+    expect(h.data.calls.some((c) => c.method === 'setActiveSource')).toBe(false); // addSource() has activated it
   });
 });
 

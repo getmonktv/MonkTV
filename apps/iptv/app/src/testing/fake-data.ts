@@ -390,9 +390,14 @@ export class FakeDataClient implements DataClient {
   setActiveSource(id: SourceId) { this.log('setActiveSource', [id]); this.active = id; }
   async addSource(input: SourceInput): Promise<AddSourceResult> {
     this.log('addSource', [input]);
-    if (this.opts.addSource) return this.delay(await this.opts.addSource(input));
-    const record: SourceRecord = { id: `src_fake${String(this.records.length).padStart(8, '0')}`, plugin: 'xtream', label: 'Added (fake)', cfg: {}, secretsKey: 'secret:added', mode: 'primary', addedAt: this.now() };
+    if (this.opts.addSource) {
+      const r = await this.opts.addSource(input);
+      if ('record' in r) this.active = r.record.id;       // the host activates any record it returns
+      return this.delay(r);
+    }
+    const record: SourceRecord = { id: `src_fake${String(this.records.length + 1).padStart(8, '0')}`, plugin: 'xtream', label: 'Added (fake)', cfg: {}, secretsKey: 'secret:added', mode: 'primary', addedAt: this.now() };
     this.records.push(record);
+    this.active = record.id;
     return this.delay({ status: 'added', record, upgraded: true, detection: { descriptor: fakeXtreamDescriptor, detection: { plugin: 'xtream', cfg: {}, score: 90 }, available: true }, account: { status: 'active', maxConnections: 1, activeConnections: 0 } });
   }
   removeSource(id: SourceId) {
