@@ -175,7 +175,9 @@ class HlsInstance extends VideoInstanceBase {
     const h = this.hls;
     this.hls = null;
     if (this.offSetup) this.offSetup();
-    if (h) { h.detachMedia(); h.destroy(); }
+    if (!h) return; // never loaded: the shared <video> may already belong to a newer engine
+    h.detachMedia();
+    h.destroy();
     this.video.removeAttribute('src');
     this.video.load();
   }

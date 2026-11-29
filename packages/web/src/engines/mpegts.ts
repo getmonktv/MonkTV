@@ -39,6 +39,7 @@ class MpegtsInstance extends VideoInstanceBase {
     if (this.ctx.requestFilter) {
       const patch = await this.ctx.requestFilter({ url, headers: { ...headers }, type: 'media' });
       if (patch) { finalUrl = patch.url ?? url; headers = { ...headers, ...(patch.headers ?? {}) }; }
+      if (this.destroyed) return; // destroyed while the filter ran: nothing could close a stream opened now
     }
     const lib = this.lib;
     const customLoader = loaderFor(lib, finalUrl);
