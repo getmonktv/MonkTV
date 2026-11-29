@@ -13,17 +13,20 @@ class HtmlVideoInstance extends VideoInstanceBase {
     this.url = url;
     const v = this.video;
     return new Promise<void>((resolve, reject) => {
-      const onMeta = () => {
-        cleanup();
+      // listen(): destroy() removes both, so an abandoned load never seeks or settles on a newer one.
+      let state: 'loading' | 'loaded' | 'failed' = 'loading';
+      this.listen(v, 'loadedmetadata', () => {
+        if (state !== 'loading') return;
+        state = 'loaded';
         if (opts.startPosition !== undefined && opts.startPosition > 0) v.currentTime = opts.startPosition;
-        this.listen(v, 'error', () => this.events.emit('error', this.mapError()));
         this.emitTracks();
         resolve();
-      };
-      const onErr = () => { cleanup(); reject(this.mapError()); };
-      const cleanup = () => { v.removeEventListener('loadedmetadata', onMeta); v.removeEventListener('error', onErr); };
-      v.addEventListener('loadedmetadata', onMeta);
-      v.addEventListener('error', onErr);
+      });
+      this.listen(v, 'error', () => {
+        if (state === 'loaded') { this.events.emit('error', this.mapError()); return; }
+        state = 'failed';
+        reject(this.mapError());
+      });
       const at = (v as unknown as { audioTracks?: AudioTrackListLike }).audioTracks;
       if (at && typeof at.addEventListener === 'function') {
         this.listen(at as unknown as EventTarget, 'addtrack', () => this.emitTracks());

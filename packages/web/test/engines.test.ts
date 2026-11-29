@@ -1,7 +1,7 @@
 // Engine adapters on one shared <video> (fake libraries, no network): an instance that was destroyed or never loaded
 // must not touch the network, the video or a newer load.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EngineContext, PlaybackReasonCode, PlayerError } from '@tuo/player-core';
+import type { EngineAdapter, EngineContext, EngineInstance, PlaybackReasonCode, PlayerError } from '@tuo/player-core';
 
 const log = vi.hoisted(() => [] as string[]);
 
@@ -31,8 +31,10 @@ vi.mock('mpegts.js', () => ({
   },
 }));
 
+const { htmlVideoEngine } = await import('../src/engines/html-video');
 const { hlsjsEngine } = await import('../src/engines/hlsjs');
 const { mpegtsEngine } = await import('../src/engines/mpegts');
+const { createPlayer } = await import('../src/player');
 
 /** EventTarget that counts its listeners. */
 class Target extends EventTarget {
@@ -113,5 +115,80 @@ describe('mpegts.js', () => {
     log.length = 0;
     await i.destroy();
     expect(log).toEqual(['mpegts.pause', 'mpegts.unload', 'mpegts.detach', 'mpegts.destroy', 'video.remove src', 'video.load']);
+  });
+});
+
+describe('html-video', () => {
+  /** A load() with its settled values, and the engine events, in order. */
+  async function start(video: FakeVideo, url: string, startPosition?: number) {
+    const seen: string[] = [];
+    const i = await htmlVideoEngine.create(ctxOf(video));
+    i.on('state', (p) => { if (p.tracks) seen.push(`tracks at ${video.currentTime}`); });
+    i.on('error', (e) => seen.push(`error ${e.code}`));
+    i.load(url, startPosition === undefined ? {} : { startPosition }).then(() => seen.push('loaded'), (e: PlayerError) => seen.push(`rejected ${e.code}`));
+    return { i, seen };
+  }
+
+  it('a load destroyed before its metadata neither seeks nor settles on the next load, and no listener stays', async () => {
+    const video = new FakeVideo();
+    const a = await start(video, 'http://localhost/a.mp4', 500);
+    await a.i.destroy();
+    const b = await start(video, 'http://localhost/b.mp4');
+    video.fire('loadedmetadata');
+    await tick();
+    expect([video.currentTime, a.seen, b.seen]).toEqual([0, [], ['tracks at 0', 'loaded']]);
+    await b.i.destroy();
+    expect([video.listening, video.textTracks.listening]).toEqual([[], []]);
+  });
+
+  it('an error before the metadata rejects once; later metadata does nothing', async () => {
+    const video = new FakeVideo();
+    const a = await start(video, 'http://localhost/a.mp4', 500);
+    video.error = { code: 3, message: 'decode' };
+    video.fire('error');
+    video.fire('error');
+    video.fire('loadedmetadata');
+    await tick();
+    expect([video.currentTime, a.seen]).toEqual([0, ['rejected MEDIA_CORRUPT']]);
+  });
+
+  it('seeks, reports the tracks, then resolves; a later error is one engine error and more metadata does nothing', async () => {
+    const video = new FakeVideo();
+    const a = await start(video, 'http://localhost/a.mp4', 500);
+    video.fire('loadedmetadata');
+    await tick();
+    video.currentTime = 510;
+    video.fire('loadedmetadata');
+    video.error = { code: 2, message: 'network' };
+    video.fire('error');
+    await tick();
+    expect([video.currentTime, a.seen]).toEqual([510, ['tracks at 500', 'loaded', 'error NETWORK_UNREACHABLE']]);
+  });
+
+  it('native HLS timeout, then hls.js: the metadata of hls.js neither seeks nor settles the pending load', async () => {
+    vi.stubGlobal('document', { createElement: () => ({ canPlayType: () => 'maybe' }) });
+    vi.stubGlobal('navigator', { userAgent: 'Safari' });
+    vi.stubGlobal('HTMLMediaElement', class {});
+    const evaluate: EngineAdapter['evaluate'] = () => ({ verdict: 'yes', reasons: [], degraded: [], unknowns: [] });
+    let loads = 0;
+    const next: EngineAdapter = {
+      id: 'hlsjs', kinds: ['hls'], supportsRequestFilter: true, isAvailable: () => true, evaluate,
+      create: async () => ({
+        load: () => { loads++; return new Promise(() => undefined); },
+        on: () => () => undefined, setVolume() {}, setMuted() {}, setRate() {}, destroy: async () => undefined,
+      }) as unknown as EngineInstance,
+    };
+    const video = new FakeVideo();
+    const player = createPlayer({
+      engines: [{ ...htmlVideoEngine, evaluate }, next], engineOrder: { hls: ['html-video', 'hlsjs'] }, startupTimeoutMs: 200, logLevel: 'silent',
+    });
+    player.attach(video as unknown as HTMLVideoElement);
+    let result = 'pending';
+    player.load({ url: 'http://localhost/a.m3u8' }, { startPosition: 77 }).then(() => { result = 'ok'; }, () => { result = 'rejected'; });
+    await vi.waitFor(() => expect(loads).toBe(1));
+    video.fire('loadedmetadata');
+    await tick();
+    expect([video.currentTime, result, player.getState().status]).toEqual([0, 'pending', 'loading']);
+    await player.destroy();
   });
 });
