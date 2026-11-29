@@ -244,6 +244,54 @@ describe('data host + in-thread DataClient against the mock', () => {
     expect((await h.data.playCfg(res.record.id)).maxConnections).toBe(1);
   }, 60_000);
 
+  it('two admits at once on an open Xtream source send one user_info', async () => {
+    const h = harness({ fault: () => undefined });
+    await h.data.ready;
+    const first = settled(h.data);
+    const res = await h.data.addSource({ text: getPhp() });
+    if (res.status !== 'added') throw new Error(res.status);
+    await first;
+    m.reset();
+    const [a, b] = await Promise.all([h.data.admit(res.record.id), h.data.admit(res.record.id)]);
+    expect(a).toMatchObject({ active: 0 });
+    expect(b).toEqual(a);
+    expect(m.stats().requests.map((r) => r.action ?? r.cls)).toEqual(['auth']);
+  }, 60_000);
+
+  it.each(['kept-m3u', 'degraded'] as const)('two admits at once while the re-probe of a %s source is due: one probe, then one user_info', async (kind) => {
+    const asks: string[] = [];
+    let down = kind === 'kept-m3u';
+    const fetchLike: FetchLike = async (url) => {
+      const u = new URL(url);
+      if (u.pathname !== '/player_api.php') return new Response('#EXTM3U\n#EXTINF:-1,One\nhttp://panel.example/live/U/P/1.ts\n', { status: 200 }) as never;
+      if (down) throw new TypeError('failed to fetch');
+      if (u.searchParams.get('action')) return new Response('[]', { status: 200 }) as never;
+      asks.push(u.hostname);
+      await new Promise((r) => setTimeout(r, 20));        // both admits are waiting by then
+      return new Response(JSON.stringify({ user_info: { auth: 1, status: 'Active', max_connections: '2', active_cons: '1' }, server_info: {} }), { status: 200 }) as never;
+    };
+    const h = harness({ fault: () => undefined, fetch: fetchLike });
+    await h.data.ready;
+    const first = settled(h.data);
+    const res = await h.data.addSource({ text: 'http://panel.example/get.php?username=U&password=P&type=m3u_plus&output=ts' });
+    expect(res.status).toBe(kind === 'kept-m3u' ? kind : 'added');   // added: its empty live list degrades it
+    await first;
+    const id = h.data.activeSource()!;
+    await h.data.sync.refresh(id);
+    down = false;
+    // A day later, on a new host over the same storage: nothing is open yet.
+    const next = harness({ fault: () => undefined, fetch: fetchLike, backend: h.backend });
+    next.advance(25 * 3600_000);
+    await next.data.ready;
+    expect((await h.data.playCfg(id)).plugin).toBe('m3u');
+    asks.length = 0;
+    const [a, b] = await Promise.all([next.data.admit(id), next.data.admit(id)]);
+    expect(a).toEqual({ active: 1, max: 2 });
+    expect(b).toEqual(a);
+    expect(asks.length).toBe(2);
+    expect((await next.data.playCfg(id)).plugin).toBe('xtream');
+  }, 20_000);
+
   it('the expired account makes no list request', async () => {
     let fault: string | undefined;
     const h = harness({ fault: () => fault });
@@ -476,6 +524,30 @@ describe('an M3U of Xtream entries whose list changes', () => {
     g.open();
     expect(await a).toEqual({ active: 0, max: 3 });        // the answer is still this account's
     expect((await cfg()).max).toBe(3);
+    expect(x.asks).toEqual(['p1.example|U']);
+  }, 20_000);
+
+  it('the host has no limit of its own: an answer after 2.5 s still comes, with the allowance', async () => {
+    const { x, h, id, cfg } = await open(`#EXTM3U\n${tv('p1.example')}`);
+    x.max = { 'p1.example': 3 };
+    x.panelGate = gate();
+    const late = h.data.admit(id);
+    const answered = await Promise.race([late.then(() => true), new Promise((r) => setTimeout(() => r(false), 2_600))]);
+    expect(answered).toBe(false);
+    x.panelGate.open();
+    expect(await late).toEqual({ active: 0, max: 3 });
+    expect((await cfg()).max).toBe(3);
+    expect(x.asks).toEqual(['p1.example|U']);
+  }, 20_000);
+
+  it('two admits at once send one user_info', async () => {
+    const { x, h, id } = await open(`#EXTM3U\n${tv('p1.example')}`);
+    x.panelGate = gate();
+    const both = Promise.all([h.data.admit(id), h.data.admit(id)]);
+    await until(() => x.asks.length === 1);
+    await new Promise((r) => setTimeout(r, 20));
+    x.panelGate.open();
+    expect(await both).toEqual([{ active: 0, max: 1 }, { active: 0, max: 1 }]);
     expect(x.asks).toEqual(['p1.example|U']);
   }, 20_000);
 

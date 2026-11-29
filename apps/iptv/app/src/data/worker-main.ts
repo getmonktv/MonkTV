@@ -6,7 +6,7 @@
 import {
   addSource as coreAddSource, createAccountMeter, createHttpRouter, createRedactingLogger, hostKeyOf, ingestLimitsFor, isInactiveStatus,
   accountIdentity, loadActiveCfg, noteLiveSync, reprobeSourceRecord, resolveSourceRecord, wipeSourceSecrets,
-  type AccountInfo, type AccountMeter, type AppPluginsWorker, type EpgProgram, type FetchLike, type ItemRef, type Logger,
+  type AbortSignalLike, type AccountInfo, type AccountMeter, type AppPluginsWorker, type EpgProgram, type FetchLike, type ItemRef, type Logger,
   type MediaKind, type RouterPolicy, type SourceDeps, type SourceDescriptor, type SourceId, type SourceRecord, type SyncSession, type UrlTemplate,
 } from '@tuo/source-core';
 import {
@@ -67,21 +67,11 @@ const KINDS: readonly MediaKind[] = ['live', 'movie', 'series'];
 const SOURCES_KEY = 'app:sources';
 const SYNC_KEY = 'app:sync';
 const LOG_MAX = 300;
-/** Cap of the best-effort account check before a cold tune (ARVIO #867: no answer in 2.5 s = go ahead). */
-export const ADMIT_TIMEOUT_MS = 2500;
 /** The first sync after an add reuses the add-time account answer (the probe's user_info) when it is this fresh. */
 export const PROBE_ACCOUNT_REUSE_MS = 30_000;
 
-function never(): { signal: import('@tuo/source-core').AbortSignalLike; abort(): void } {
-  let aborted = false;
-  const ls: (() => void)[] = [];
-  const signal = {
-    get aborted() { return aborted; },
-    addEventListener(_t: 'abort', cb: () => void) { ls.push(cb); },
-    removeEventListener(_t: 'abort', cb: () => void) { const i = ls.indexOf(cb); if (i >= 0) ls.splice(i, 1); },
-  };
-  return { signal, abort() { if (!aborted) { aborted = true; ls.splice(0).forEach((cb) => cb()); } } };
-}
+/** The host never aborts a plugin call. */
+const NEVER: AbortSignalLike = { aborted: false, addEventListener() { /* never fires */ }, removeEventListener() { /* noop */ } };
 
 export interface DataHost {
   impl: HostImpl;
@@ -232,7 +222,7 @@ export function createDataHost(deps: HostDeps): DataHost {
     }
     const cfg = (await loadActiveCfg(a, d)) as Record<string, unknown>;
     const plugin = await deps.plugins.loadSource(a.plugin);
-    const ctx = { http: router, signal: never().signal, log, target, now };
+    const ctx = { http: router, signal: NEVER, log, target, now };
     const l: Live = { active: { plugin: a.plugin, mode: a.mode, secretsKey: a.secretsKey }, session: plugin.open(cfg, ctx), cfg };
     const base = typeof cfg.base === 'string' ? cfg.base : typeof cfg.url === 'string' ? cfg.url : undefined;
     if (base) meterOf(source, base);
@@ -267,7 +257,7 @@ export function createDataHost(deps: HostDeps): DataHost {
         const x = xtreamOfTemplates(await templatesOf(l));
         if (!x) return undefined;
         const plugin = await deps.plugins.loadSource('xtream');
-        const s = plugin.open(x, { http: router, signal: never().signal, log, target, now });
+        const s = plugin.open(x, { http: router, signal: NEVER, log, target, now });
         return s.account ? s : undefined;
       })();
       // No templates yet (first sync still running): look again next time.
@@ -280,7 +270,7 @@ export function createDataHost(deps: HostDeps): DataHost {
   function accountOf(source: SourceId, l: Live, session: SyncSession = l.session): Promise<AccountInfo> {
     let p = accountReq.get(source);
     if (p) return p;
-    p = session.account!(never().signal);
+    p = session.account!(NEVER);
     accountReq.set(source, p);
     const drop = (): void => { if (accountReq.get(source) === p) accountReq.delete(source); };
     p.then(drop, drop);
@@ -312,10 +302,9 @@ export function createDataHost(deps: HostDeps): DataHost {
     const pairs: { u: string; p: string }[] = [];
     if (typeof l.cfg.user === 'string' && typeof l.cfg.pass === 'string') pairs.push({ u: l.cfg.user, p: l.cfg.pass });
     const w = s.writer(source, kinds, { pairs });
-    const ac = never();
     let reports;
     try {
-      reports = await l.session.sync(kinds, w, { signal: ac.signal, paused: () => scheduler.paused(), limits });
+      reports = await l.session.sync(kinds, w, { signal: NEVER, paused: () => scheduler.paused(), limits });
     } catch (e) { w.abort(); throw e; }
     const templates: UrlTemplate[] = [];
     for (const rp of reports) if (rp.templates) templates.push(...rp.templates);
@@ -594,7 +583,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       if (!l.session.detail) throw Object.assign(new Error('no detail for this source'), { code: 'NO_DETAIL' });
       const i = indexesOf(ref.source, ref.kind, [ref.rid])[0]!;
       const row: import('@tuo/source-core').RowView = i >= 0 ? await s.row(ref.source, ref.kind, i) : { ref, name: '', ext: 0 };
-      const d = await l.session.detail(ref, row, never().signal);
+      const d = await l.session.detail(ref, row, NEVER);
       await s.details.set(key, d);
       return d;
     },
@@ -614,7 +603,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       const s = need(store);
       const i = indexesOf(ref.source, 'live', [ref.rid])[0]!;
       const row: import('@tuo/source-core').RowView = i >= 0 ? await s.row(ref.source, 'live', i) : { ref, name: '', ext: 0 };
-      const out = await l.session.epg.archive(ref, row, never().signal); // foreground lane inside the plugin
+      const out = await l.session.epg.archive(ref, row, NEVER); // foreground lane inside the plugin
       archiveCache.set(key, out);
       return out;
     },
@@ -642,7 +631,8 @@ export function createDataHost(deps: HostDeps): DataHost {
     },
     admit(source) {
       // Best-effort availability check before a cold tune (§2.4, ARVIO #867): an uncached player_api user_info on the
-      // foreground lane (no stream connection), at most ADMIT_TIMEOUT_MS; any failure answers undefined (= go ahead).
+      // foreground lane (no stream connection), shared by concurrent callers; any failure answers undefined (= go ahead).
+      // The UI stops waiting at its ADMIT_CAP_MS (2.5 s); that does not abort the request (a sync step may need it too).
       let p = admitting.get(source);
       if (p) return p;
       p = (async (): Promise<import('./rpc').AdmitAnswer | undefined> => {
@@ -652,24 +642,16 @@ export function createDataHost(deps: HostDeps): DataHost {
           const panel = l.panel; // undefined when the source answers itself
           const session = await asked;
           if (!session || l.panel !== panel) return undefined;
-          const ac = never();
-          const timer = setT(() => ac.abort(), ADMIT_TIMEOUT_MS);
-          try {
-            // The shared request is not aborted at the cap (a sync step may be waiting on it): only this answer gives up.
-            const info = await Promise.race([
-              accountOf(source, l, session),
-              new Promise<never>((_r, reject) => ac.signal.addEventListener('abort', () => reject(new Error('admit timeout')))),
-            ]);
-            if (l.panel !== panel) return undefined; // a refresh moved the list to another account meanwhile
-            l.account = Object.assign({}, l.account, info);
-            // The host meter is the source's own host: an M3U's list host need not be its entries' panel.
-            const h = session === l.session ? accountHost.get(source) : undefined;
-            if (h) meters.get(h)?.setMaxConnections(info.maxConnections);
-            const out: import('./rpc').AdmitAnswer = {};
-            if (info.maxConnections !== undefined) out.max = info.maxConnections;
-            if (info.activeConnections !== undefined) out.active = info.activeConnections;
-            return out;
-          } finally { clearT(timer); ac.abort(); }
+          const info = await accountOf(source, l, session);
+          if (l.panel !== panel) return undefined; // a refresh moved the list to another account meanwhile
+          l.account = Object.assign({}, l.account, info);
+          // The host meter is the source's own host: an M3U's list host need not be its entries' panel.
+          const h = session === l.session ? accountHost.get(source) : undefined;
+          if (h) meters.get(h)?.setMaxConnections(info.maxConnections);
+          const out: import('./rpc').AdmitAnswer = {};
+          if (info.maxConnections !== undefined) out.max = info.maxConnections;
+          if (info.activeConnections !== undefined) out.active = info.activeConnections;
+          return out;
         } catch (_e) {
           return undefined;
         } finally {
@@ -719,7 +701,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       if (!throttle.take(key)) continue;
       try {
         const row = await s.row(source, 'live', i);
-        const p = await l.session.epg.shortEpg(row.ref, row, never().signal);
+        const p = await l.session.epg.shortEpg(row.ref, row, NEVER);
         if (!p.length) throw new Error('empty');
         shortCache.set(key, p);
         extra.set(j, p);
