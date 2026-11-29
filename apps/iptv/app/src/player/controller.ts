@@ -46,7 +46,7 @@ export interface ControllerDeps {
   lessons: LessonStore;
   marks(m: PerfMark): void;
   keepAwake: { on(): void; off(): void };
-  /** Stream leases per account (default: a guard over per-account meters with the effective connection limit). */
+  /** Stream leases per account (default: a guard with one slot). */
   guard?: ConnectionGuard;
   /** Network state for live recovery (default: navigator.onLine and the window 'online' event). */
   network?: { online(): boolean; waitOnline(ms: number): Promise<boolean> };
@@ -194,12 +194,8 @@ const keyOf = (ref: { source: SourceId; kind: MediaKind; rid: RemoteId }, episod
   `${ref.source}|${ref.kind}|${String(ref.rid)}${episode ? `|e|${String(episode.rid)}` : ''}`;
 
 export function createPlaybackController(deps: ControllerDeps): AppPlaybackController {
-  const meters = new Map<string, ReturnType<typeof createAccountMeter>>();
-  const guard: ConnectionGuard = deps.guard ?? createConnectionGuard((account) => {
-    let m = meters.get(account);
-    if (!m) { m = createAccountMeter(1); meters.set(account, m); }
-    return m;
-  });
+  // One player surface, so one stream slot; the open gate enforces the account and device limits.
+  const guard: ConnectionGuard = deps.guard ?? createConnectionGuard(createAccountMeter(1));
   const network = deps.network ?? defaultNetwork;
   /** The one stream lease this controller holds (one player surface, §5.12). Not `counted` once the panel refused its
    *  stream with the max-connections answer (458/509): no connection registered, nothing of ours lingers in its count.
@@ -467,7 +463,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       }
     } finally { waiting(s, false); }
   }
-  /** Effective limit of this source, and the meter limit of its account (strictest of the sources sharing it). */
+  /** Effective limit of the account: the strictest of the sources sharing it. */
   function limitFor(source: SourceId, account: string, allowance: number | undefined): number {
     const settings = deps.sourceSettings ? deps.sourceSettings(source) : undefined;
     const l = effectiveLimit(settings ? settings.connectionLimit : undefined, allowance, freshUsage(account));
@@ -510,16 +506,12 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     s.account = account;
     s.limit = limit;
     s.canAdmit = !!pc.canAdmit && !!deps.data.admit && limit !== Infinity;
-    const m = meters.get(account) ?? createAccountMeter(limit);
-    m.setMaxConnections(limit);
-    meters.set(account, m);
     if (limit !== Infinity && !o.skip) {
       // The open gate: a full line shows "account full" instead of evicting another viewer (ARVIO #849/#867), and the
       // streams the panel still counts for this device stay within its limit. Auto follows each answer (2 with 2+ free).
       const refresh = (): number => {
         limit = limitFor(req.ref.source, account, allowanceOf(account, pc.maxConnections));
         s.limit = limit;
-        m.setMaxConnections(limit);
         return limit;
       };
       const r = await admitOpen(s, pc.maxConnections, refresh);
