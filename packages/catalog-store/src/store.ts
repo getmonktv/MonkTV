@@ -411,10 +411,12 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
             if (desc) await backend.kv.set(epgDescKey(source), desc); else await backend.kv.del(epgDescKey(source));
             await backend.kv.set(EPG_INDEX_KEY, { ...epgIndex, [source]: data.horizon });
           };
-          try { await withQuota(write, source); } catch (e) { if (!isQuotaError(e)) throw e; warn('memory-only', source); }
+          let saved = true;
+          try { await withQuota(write, source); } catch (e) { if (!isQuotaError(e)) throw e; saved = false; warn('memory-only', source); }
           epgIndex = { ...epgIndex, [source]: data.horizon };
           epgData.set(source, Promise.resolve(data));
-          epgDescs.set(source, Promise.resolve(desc));
+          // Descriptions are read from storage when asked for, unless this save failed.
+          if (saved) epgDescs.delete(source); else epgDescs.set(source, Promise.resolve(desc));
           lastEpg = source;
         },
       };

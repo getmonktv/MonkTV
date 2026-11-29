@@ -462,6 +462,39 @@ describe('hot export, caches, user state, recovery', () => {
     expect(b.manifestMap.get('src_q')!.gen).toBe(1);   // persisted generation untouched
   });
 
+  it('EPG descriptions: each commit has its own; from memory when they could not be saved', async () => {
+    const b = createMemoryBackend();
+    const store = createCatalogStore(b, opts);
+    await store.open();
+    const w = store.writer('src_e', ['live']);
+    await w.live!.rows([{ rid: 1, name: 'Uno', cats: [], epgId: 'uno.it' }]);
+    await w.commit();
+    const commit = async (desc?: string) => {
+      const e = store.epg.writer('src_e');
+      await e.programmes([{ ch: 'uno.it', start: 100, stop: 200, title: 'T', ...(desc ? { desc } : {}) }]);
+      await e.commit();
+    };
+    const desc = () => store.epg.desc(0, 100, 'src_e');
+    await commit('first');
+    expect(await desc()).toBe('first');
+    await commit('second');
+    expect(await desc()).toBe('second');
+    await commit();
+    expect(await desc()).toBeUndefined();
+    await commit('saved');
+    const set = b.kv.set;
+    b.kv.set = async (k, v) => { if (k === 'epgd:src_e') throw new StoreError('STORAGE_QUOTA', 'full'); return set(k, v); };
+    await commit('not saved');                           // the guide itself was saved
+    expect(store.warnings).toContain('memory-only');
+    expect([await desc(), await desc()]).toEqual(['not saved', 'not saved']);
+    b.kv.set = async () => { throw new Error('closed'); };
+    await expect(commit('lost')).rejects.toThrow('closed');
+    expect(await desc()).toBe('not saved');
+    b.kv.set = set;
+    await commit('saved again');
+    expect(await desc()).toBe('saved again');
+  });
+
   it('IDB open failure → ./memory fallback; user format migration', async () => {
     const r = await openBackendWithFallback(() => Promise.reject(new Error('InvalidStateError')), () => createMemoryBackend());
     expect(r.fellBack).toBe(true);
