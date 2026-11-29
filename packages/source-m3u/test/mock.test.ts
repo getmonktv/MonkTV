@@ -182,8 +182,8 @@ describe('abort during the download (real router, meter max 1)', () => {
     return { done: false, value: enc(text) };
   };
   const END: ByteChunk = { done: true, value: undefined };
-  /** `read(n)` answers the n-th read of the playlist; one row per batch. */
-  async function abortedSync(read: (n: number, abort: () => void) => Promise<ByteChunk>, onRow: (abort: () => void) => void = () => undefined) {
+  /** `read(n)` answers the n-th read of the playlist (arrayBuffer() when `stream` is false); one row per batch. */
+  async function abortedSync(read: (n: number, abort: () => void) => Promise<ByteChunk>, onRow: (abort: () => void) => void = () => undefined, stream = true) {
     const ac = new AbortController();
     const abort = (): void => ac.abort();
     const s = { outcome: undefined as unknown, rows: 0, reads: 0, cancelled: false };
@@ -191,7 +191,8 @@ describe('abort during the download (real router, meter max 1)', () => {
       let n = 0;
       const reader = url === LIST ? { read: () => read(++s.reads, abort), cancel: async () => { s.cancelled = true; } }
         : { read: async () => (n++ ? END : { done: false, value: enc('{}') }), cancel: async () => undefined };
-      return { status: 200, ok: true, url, redirected: false, headers: { get: () => null }, body: { getReader: () => reader } };
+      return { status: 200, ok: true, url, redirected: false, headers: { get: () => null },
+        body: stream || url !== LIST ? { getReader: () => reader } : null, arrayBuffer: () => reader.read() };
     }) as unknown as FetchLike;
     const meter = createAccountMeter(1);
     const http = createHttpRouter({ fetch: f, canSetForbiddenHeaders: false, corsApplies: false }, { policy: { minSpacingMs: 0 }, meterFor: () => meter });
@@ -213,6 +214,11 @@ describe('abort during the download (real router, meter max 1)', () => {
       return new Promise(() => undefined);
     });
     expect(s).toEqual({ outcome: 'HttpError aborted', rows: 2, reads: 2, cancelled: true });
+  });
+
+  it('during arrayBuffer() of a response without a body stream, on a transport that ignores the signal: rejects all the same', async () => {
+    const s = await abortedSync((_n, abort) => { setTimeout(abort, 20); return new Promise(() => undefined); }, undefined, false);
+    expect(s).toEqual({ outcome: 'HttpError aborted', rows: 0, reads: 1, cancelled: false });
   });
 
   it('between reads, from a row callback: rejects, no further row and no further read', async () => {
