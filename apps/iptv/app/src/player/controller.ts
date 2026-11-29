@@ -215,8 +215,9 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   });
   const network = deps.network ?? defaultNetwork;
   const releaseLag = deps.releaseLagMs ?? RELEASE_LAG_MS;
-  /** The one stream lease this controller holds (one player surface, §5.12). */
-  let holder: { s: Session; lease: StreamLease; account: string } | undefined;
+  /** The one stream lease this controller holds (one player surface, §5.12). Not `counted` once the panel refused its
+   *  stream with the max-connections answer (458/509): no connection registered, nothing of ours lingers in its count. */
+  let holder: { s: Session; lease: StreamLease; account: string; counted: boolean } | undefined;
   /** Release times of this device's streams per account (any kind), kept RELEASE_WAIT_MAX_MS: the panel may still count them. */
   const released = new Map<string, number[]>();
   /** The panel's last answer per account (our released streams credited back, for Auto), and the other viewers in it. */
@@ -358,20 +359,23 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     try { await deps.data.user.setProgress(s.key as ItemKey, { pos: currentTime, dur: duration, at: Date.now() }); } catch (_e) { /* storage: playback goes on */ }
   }
 
-  /** Notes a released stream of `account` (the panel may still count it for a while). */
-  function noteReleased(account: string): void {
-    const l = released.get(account) ?? [];
-    l.push(Date.now());
-    released.set(account, l);
-  }
-  /** Releases the controller's lease (only `only`'s, when given) and notes the release, unless the panel refused the
-   *  stream with its max-connections answer (458/509: no connection registered, nothing of ours lingers in its count). */
-  function releaseLease(only?: Session, counted = true): void {
+  /** Releases the lease and, when its stream counts, notes the release (the panel may still count it for a while). */
+  function releaseLease(): void {
     const h = holder;
-    if (!h || (only && h.s !== only)) return;
+    if (!h) return;
     holder = undefined;
-    if (counted) noteReleased(h.account);
+    if (h.counted) released.set(h.account, (released.get(h.account) ?? []).concat(Date.now()));
     h.lease.release();
+  }
+  /** The close of close-before-open (§5.11): aborts the load (one still in preflight never opens its stream), stops the
+   *  player (engine destroyed: fetch aborted, media element unloaded), then releases the lease held when the close began,
+   *  never a newer one. */
+  async function closeStream(): Promise<void> {
+    const h = holder;
+    if (loadAbort) loadAbort.abort();
+    loadAbort = undefined;
+    if (player) await player.stop();
+    if (holder === h) releaseLease();
   }
   /** Release times (oldest first) of this account's streams (TS, HLS and VOD alike) released less than `ms` ago. */
   function releasedWithin(account: string, ms: number): number[] {
@@ -397,12 +401,6 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   function roomOf(account: string, allowance: number | undefined, limit: number, lag: number): number {
     const budget = Math.min(limit, allowance === undefined ? Infinity : allowance - (others.get(account) ?? 0));
     return budget - releasedWithin(account, lag).length;
-  }
-  /** Aborts the signal of the load in flight (a load still in preflight never opens its stream). */
-  function abortLoad(): void {
-    const a = loadAbort;
-    loadAbort = undefined;
-    if (a) { try { a.abort(); } catch (_e) { /* already aborted */ } }
   }
   function cancelWaits(): void { for (const c of Array.from(cancels)) c(); }
   function cancelTune(): void { if (tune) clearTimeout(tune.timer); tune = undefined; }
@@ -506,22 +504,18 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       params: { reason: 'account-full', ...(a && a.active !== undefined ? { active: a.active } : {}), ...(a && a.max !== undefined ? { max: a.max } : {}) },
     });
   }
-  /** Ends the session's attempts with an error screen (Retry / Play anyway); the stream and lease are released. */
-  function giveUp(s: Session, e: PlayerError, counted = true): void {
-    s.recovering = false;
-    releaseLease(s, counted);
-    if (sess === s) set({ error: e, status: 'error' });
+  /** Ends the current session's attempts with an error screen (Retry / Play anyway) and releases its lease. */
+  function fail(e: PlayerError): void {
+    releaseLease();
+    set({ error: e, status: 'error' });
   }
 
   async function start(req: PlayArg, s: Session): Promise<void> {
     // The cfg of the catalog on screen at the press (its RPC runs while the old stream closes), or the row's own.
     const cfgP = rowCfg.get(s.row) ?? cfgOf(req.ref.source);
-    // Close before open (§5.11), first of all: the load in flight is aborted, the player stopped (engine destroyed:
-    // fetch aborted, media element unloaded) and the previous lease released. It never waits for the cfg or the resolver.
-    abortLoad();
-    if (player) await player.stop();
+    // Close before open, first of all: it never waits for the cfg or the resolver.
+    await closeStream();
     if (s.token !== token) return;
-    releaseLease();
     // playCfg answers { plugin, cfg, account, maxConnections, canAdmit, secrets }: only `cfg` goes to the resolver.
     const pc = await cfgP;
     if (s.token !== token) return;
@@ -551,16 +545,13 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       };
       const r = await admitOpen(s, pc.maxConnections, refresh);
       if (r === 'stale' || s.token !== token) return;
-      if (r !== 'go') { giveUp(s, accountFullError(r)); return; }
+      if (r !== 'go') { fail(accountFullError(r)); return; }
     }
     const lease = await guard.acquire(account, 'main');
     if (s.token !== token) { lease.release(); return; }
-    holder = { s, lease, account };
-    lease.onRevoke(() => {
-      if (holder && holder.lease === lease) { holder = undefined; noteReleased(account); }
-      if (sess === s) void stopInternal();
-    });
-    const ac = { aborted: false, addEventListener() { /* resolvers are pure */ }, removeEventListener() { /* noop */ } };
+    holder = { s, lease, account, counted: true };
+    lease.onRevoke(() => { if (sess === s) void stopInternal(); });
+    const { signal } = loadAbort = new AbortController();
     const preq: import('@tuo/source-core').PlayRequest = { ref: req.ref, row: s.row };
     if (req.episode) preq.episode = req.episode;
     if (req.catchup) preq.catchup = req.catchup;
@@ -572,22 +563,20 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       : limit === Infinity ? Infinity : Math.max(1, roomOf(account, allowanceOf(account, pc.maxConnections), limit, releaseLag));
     s.free = free;
     const rctx: import('@tuo/source-core').ResolveContext<Record<string, unknown>> = {
-      cfg: resolverCfg(req.ref.source, pc.cfg), target: deps.target, lessons: deps.lessons, signal: ac, connectionLimit: free,
+      cfg: resolverCfg(req.ref.source, pc.cfg), target: deps.target, lessons: deps.lessons, signal, connectionLimit: free,
     };
     const src: PlayerSource = await resolver.resolve(preq, rctx);
-    if (s.token !== token) { releaseLease(s); return; }
+    if (s.token !== token) return; // the newer play or stop has closed, or is closing, what this attempt held
     const p = await ensurePlayer();
-    if (s.token !== token) { releaseLease(s); return; }
+    if (s.token !== token) return;
     s.onPlayed = resolver.played ? () => resolver.played!(preq, rctx) : undefined;
     const resume = !src.live ? deps.data.user.progress(s.key as ItemKey) : undefined;
     if (resume && resume.pos > 60 && !deps.data.user.isWatched(s.key as ItemKey) && src.startPosition === undefined) src.startPosition = resume.pos;
     deps.marks('zap:load-called');
     lastOpenAt = Date.now();
     set({ live: !!src.live });
-    const abort = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
-    loadAbort = abort;
     try {
-      await p.load(src, abort ? { signal: abort.signal } : {});
+      await p.load(src, { signal });
     } catch (_e) {
       // A fatal load error also arrives as the player's 'error' event, which handles it (once); aborts need nothing.
       return;
@@ -601,20 +590,18 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   async function recoverLive(s: Session, e: PlayerError): Promise<void> {
     const t = Date.now();
     const log = (reconnects.get(s.key) ?? []).filter((x) => t - x < RECONNECT_WINDOW_MS);
-    if (log.length >= RECONNECT_DELAYS_MS.length) { reconnects.set(s.key, log); giveUp(s, e); return; }
+    if (log.length >= RECONNECT_DELAYS_MS.length) { reconnects.set(s.key, log); fail(e); return; }
     log.push(t);
     reconnects.set(s.key, log);
     s.recovering = true;
     set({ status: 'buffering', error: null });
-    abortLoad();
-    if (player) await player.stop();
-    releaseLease(s);
+    await closeStream();
     if (!(await sleep(RECONNECT_DELAYS_MS[log.length - 1]!, s))) return;
     if (!network.online()) {
       // The network is gone: wait for it (bounded), then reconnect without asking the panel.
       const back = await bounded<boolean>(network.waitOnline(OFFLINE_WAIT_MS), OFFLINE_WAIT_MS + 1000, false);
       if (s.token !== token || sess !== s) return;
-      if (!back) { giveUp(s, makeError('NETWORK_OFFLINE', { fatal: true, phase: 'playback', message: 'The network did not come back' })); return; }
+      if (!back) { fail(makeError('NETWORK_OFFLINE', { fatal: true, phase: 'playback', message: 'The network did not come back' })); return; }
     } else if (s.canAdmit && e.code === 'NETWORK_UNREACHABLE') {
       // A reset or EOF on a healthy network looks like an eviction by another device: reconnect only once the panel
       // shows a free slot (our own lost connection can linger in its count), else "account full".
@@ -624,7 +611,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
         if (s.token !== token || sess !== s) return;
         // Not full: the reconnect still goes through the open gate (the panel may count our lost stream).
         if (!isFull(a)) break;
-        if (Date.now() + EVICTION_POLL_MS > end) { giveUp(s, accountFullError(a)); return; }
+        if (Date.now() + EVICTION_POLL_MS > end) { fail(accountFullError(a)); return; }
         if (!(await sleep(EVICTION_POLL_MS, s))) return;
       }
     }
@@ -638,6 +625,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     // "This account may not open another stream now": 458/509 are the panel's own "no" (no connection registered); a
     // 403/429, which the engines map to these codes, may come from the edge after the panel's 302 (registered there).
     const panelRefused = status === 458 || status === 509;
+    if (panelRefused && holder) holder.counted = false;
     const refusal = panelRefused || e.code === 'NETWORK_FORBIDDEN' || e.code === 'NETWORK_RATE_LIMITED';
     const liveStream = s.ref.kind === 'live' && !s.req.catchup;
     const limited = (): PlayerError => Object.assign({}, e, { params: Object.assign({}, e.params, { reason: 'stream-limit' }) });
@@ -645,7 +633,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     if (s.played && liveStream) {
       if (!refusal && (DROP_CODES.test(e.code) || (e.code === 'NETWORK_HTTP_STATUS' && status >= 500))) { await recoverLive(s, e); return; }
       // A refusal on a reconnect ends it at once (ARVIO #867): no retry against a panel that says no.
-      giveUp(s, refusal ? limited() : e, !panelRefused);
+      fail(refusal ? limited() : e);
       return;
     }
     set({ error: e, status: 'error' });
@@ -659,13 +647,12 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     // panel first when it can: still full → account full, with no stream request. Never after Play anyway.
     if (refusal && !s.limitRetried && !s.played && !s.forced) {
       s.limitRetried = true;
-      releaseLease(s, !panelRefused);
+      releaseLease();
       if (await sleep(STREAM_LIMIT_RETRY_MS, s)) await run(s.req, s);
       return;
     }
     if (refusal) set({ error: limited() });
-    s.recovering = false;
-    releaseLease(s, !panelRefused);
+    releaseLease();
   }
 
   /** Keeps a play made while hidden for show, which starts it through the normal checks (never as Play anyway). */
@@ -719,10 +706,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     // With the session goes its ref: screens have nothing to step from or reuse. The layer is hidden at once too, but the
     // status (and with it background sync) changes only when the stream is closed. The row stays: Player shows it.
     set({ ref: undefined, layout: 'hidden' });
-    abortLoad();
-    if (player) await player.stop();
+    await closeStream();
     if (mine !== token) return; // a newer play or stop closes and owns the state
-    releaseLease();
     deps.keepAwake.off();
     // Nothing plays any more: a layout chosen during the close goes too, so no black full-screen video stays over the
     // screens. Not with a play kept for show: that layout is the one to show it in.

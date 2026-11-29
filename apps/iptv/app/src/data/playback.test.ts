@@ -1818,6 +1818,41 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
     expect(c.canPlay(row('movie', 0))).toBe('unknown');
   });
 
+  describe('one close sequence', () => {
+    it('the resolver and the load get one signal; the next play, stop and revoke abort it', async () => {
+      const signals: unknown[] = [];
+      const r = Object.assign({}, xtreamResolver, {
+        resolve: (q: never, x: { signal: unknown }) => { signals.push(x.signal); return (xtreamResolver as unknown as PlayResolver).resolve(q, x as never); },
+      }) as unknown as PlayResolver;
+      const { c, player, guard } = setup({ maxConnections: 1, resolvers: { xtream: async () => r } });
+      for (const end of [() => play(c, 3), () => c.stop(), () => guard.acquire(ACC, 'main').then((l) => l.release())]) {
+        await play(c, 1);
+        const k = player.loads.length - 1;
+        expect(player.signals[k]).toBe(signals[k]);
+        expect(player.signals[k]!.aborted).toBe(false);
+        await end();
+        expect(player.signals[k]!.aborted).toBe(true);
+      }
+      expect(signals.length).toBe(player.loads.length);
+    });
+
+    it('a revoke with a slow stop: the stream counts as released from the moment it is closed', async () => {
+      const { c, player, guard } = setup({ maxConnections: 1, canAdmit: false });
+      await play(c, 1);
+      const stop = player.stop.bind(player);
+      let ms = 500;
+      player.stop = async () => { await wait(ms); ms = 0; await stop(); };
+      void guard.acquire(ACC, 'main').then((l) => l.release());
+      await vi.advanceTimersByTimeAsync(500);
+      expect(player.open).toBe(false);
+      void c.play(req(3));
+      await vi.advanceTimersByTimeAsync(2_999);
+      expect([player.loads.length, c.state().waiting]).toEqual([1, 'previous-stream']);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(player.loads.map(rid)).toEqual(['101', '103']);
+    });
+  });
+
   describe('limit answers: 403, 429, 458, 509', () => {
     it.each(refusals)('%d at startup: one retry after 4 s that asks first, then stream-limit', async (_s, e) => {
       const { c, player, panel, guard } = setup({ maxConnections: 1 });
