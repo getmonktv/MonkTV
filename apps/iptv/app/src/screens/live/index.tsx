@@ -20,6 +20,7 @@ import {
 import { useScreenKeys, type KeyInfo } from './keys';
 import { blockedRows, buildRail, lockedCategories, visibleRail, type RailEntry } from './rail';
 import { pinGate } from '../settings/pin';
+import { useStartPlay } from '../start-play';
 import { notePlayed, previousChannel, resolveRow, useLiveSession } from './session';
 import {
   createEpgBatcher, createLiveStore, NUMBER_COMMIT_MS, NUMBER_MAX_DIGITS, type LiveStore,
@@ -151,9 +152,10 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
       resolve(r);
     });
   }), []);
-  const playIndex = useCallback(async (i: number, fromList: boolean) => {
-    if (s.flags[i]! & RowFlag.separator) return;
+  const startPlay = useStartPlay(playback);
+  const playIndex = useCallback((i: number, fromList: boolean) => (s.flags[i]! & RowFlag.separator ? undefined : startPlay(async (r) => {
     const row = await resolveRow(data, source, i);
+    if (!r.current()) return;
     const st = playback.state();
     const playingThis = st.ref && st.ref.source === row.ref.source && String(st.ref.rid) === String(row.ref.rid) && st.status !== 'error' && st.status !== 'idle';
     const l = listRefState.current;
@@ -162,13 +164,17 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
     // History is recorded by the PlaybackController for every live play.
     notePlayed(source, i, fromList ? zapList : undefined);
     if (opts.okPreviews && !(playingThis && st.layout === 'preview')) {
-      if (!playingThis) await playback.play({ ref: row.ref, row });
-      playback.layout('preview', (await measurePreview()) ?? previewRect.current);
+      if (!playingThis) await r.play({ ref: row.ref, row });
+      if (!r.current()) return;
+      const box = await measurePreview();
+      if (r.current()) playback.layout('preview', box ?? previewRect.current);
       return;
     }
-    if (!playingThis) await playback.play({ ref: row.ref, row });
+    if (!playingThis) await r.play({ ref: row.ref, row });
+    if (!r.current()) return;
+    r.finish();
     nav.push('player', opts.okPreviews ? { idx: i, preview: 1 } : { idx: i });
-  }, [data, source, s, playback, opts.okPreviews, nav]);
+  })), [data, source, s, playback, opts.okPreviews, nav, startPlay]);
 
   const onPress = useCallback((pos: number) => {
     const i = listRefState.current[pos];

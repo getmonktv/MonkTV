@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, screen } from '@testing-library/react';
-import { RowFlag } from '../../contracts';
+import { createLessonStore, createMemoryKv, type PlayResolver } from '@tuo/source-core';
+import { RowFlag, type RowView } from '../../contracts';
 import { setFocus } from '../../focus';
+import { createPlaybackController, type PlayerLike } from '../../player/controller';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { Screen } from './index';
 import { cellRenderProbe } from './ChannelRow';
@@ -170,6 +172,196 @@ describe('Live screen', () => {
     await flush(10);
     expect(h.playback.callsOf('play')).toHaveLength(1);
     expect(last(h.navCalls)).toMatchObject({ method: 'push', screen: 'player' });
+  });
+});
+
+/** A promise the test resolves. */
+function gate() {
+  let open!: () => void;
+  const wait = new Promise<void>((r) => { open = r; });
+  return { wait, open };
+}
+/** Live rows answer (per request, in order) only when the test opens them. */
+function holdRows(h: Harness) {
+  const real = h.data.row.bind(h.data);
+  const asked: { i: number; open(): void }[] = [];
+  h.data.row = (source, kind, i) => new Promise<RowView>((resolve) => { asked.push({ i, open: () => resolve(real(source, kind, i)) }); });
+  return asked;
+}
+const ok = async (pos: number) => { await act(async () => { await setFocus(`live-ch-${pos}`); }); press('Enter'); await act(async () => { await Promise.resolve(); }); };
+const pushes = (h: Harness) => h.navCalls.filter((c) => c.screen === 'player').length;
+
+describe('Live: a play that is still starting', () => {
+  const modes: [string, Record<string, string | number> | undefined][] = [['full screen', undefined], ['preview first', { okPreviews: 1 }]];
+
+  it.each(modes)('%s: leaving while the row is read plays nothing', async (_n, params) => {
+    const { h, r } = await mount(harness(), params);
+    const rows = holdRows(h);
+    await ok(3);
+    expect(rows.map((x) => x.i)).toEqual([3]);
+    r.unmount();
+    rows[0]!.open();
+    await flush(50);
+    expect(h.playback.callsOf('play')).toHaveLength(0);
+    expect(h.playback.callsOf('stop')).toHaveLength(0);
+    expect(h.playback.callsOf('layout')).toHaveLength(0);
+    expect(pushes(h)).toBe(0);
+    expect(useLiveSession.getState().recent).toEqual([]);
+  });
+
+  it.each(modes)('%s: leaving during play() stops it once, with no Player and no preview', async (_n, params) => {
+    const { h, r } = await mount(harness(), params);
+    const g = gate();
+    h.playback.holdPlay = g.wait;
+    await ok(3);
+    await flush(10);
+    expect(h.playback.callsOf('play')).toHaveLength(1);
+    r.unmount();
+    expect(h.playback.callsOf('stop')).toHaveLength(1);
+    g.open();
+    await flush(50);
+    expect(h.playback.callsOf('stop')).toHaveLength(1);
+    expect(h.playback.callsOf('layout')).toHaveLength(0);
+    expect(pushes(h)).toBe(0);
+  });
+
+  it('leaving while the preview is measured stops it once and sets no layout', async () => {
+    const { h, r } = await mount(harness(), { okPreviews: 1 });
+    await ok(3);
+    for (let k = 0; k < 20; k++) await act(async () => { await Promise.resolve(); }); // no timer: the box is still measured
+    expect(h.playback.state().status).toBe('playing');
+    expect(h.playback.callsOf('layout')).toHaveLength(0);
+    r.unmount();
+    expect(h.playback.callsOf('stop')).toHaveLength(1);
+    await flush(50);
+    expect(h.playback.callsOf('stop')).toHaveLength(1);
+    expect(h.playback.callsOf('layout')).toHaveLength(0);
+  });
+
+  it('a source change during play() stops it', async () => {
+    const { h } = await mount();
+    const g = gate();
+    h.playback.holdPlay = g.wait;
+    await ok(3);
+    await flush(10);
+    const section = h.data.section.bind(h.data);
+    h.data.activeSource = () => 'src_b';
+    h.data.section = (_s, kind) => section(FAKE_SOURCE_ID, kind);
+    await act(async () => { h.data.emitSync({ source: 'src_b', phase: 'idle' }); });
+    expect(h.playback.callsOf('stop')).toHaveLength(1);
+    g.open();
+    await flush(50);
+    expect(pushes(h)).toBe(0);
+  });
+
+  it.each([['in order', [0, 1]], ['the newest first', [1, 0]]])('two OKs, rows answering %s: only the newest plays, Player opens once', async (_n, order) => {
+    for (const [, params] of modes) {
+      const { h, r } = await mount(harness(), params);
+      const rows = holdRows(h);
+      await ok(3);
+      await ok(4);
+      for (const k of order as number[]) { rows[k]!.open(); await flush(20); }
+      expect(h.playback.callsOf('play').map((c) => c.args[0].ref.rid)).toEqual([1004]);
+      expect(useLiveSession.getState().recent).toEqual([4]);
+      expect(pushes(h)).toBe(params ? 0 : 1);
+      expect(h.playback.callsOf('layout')).toHaveLength(params ? 1 : 0);
+      r.unmount();
+      expect(h.playback.callsOf('stop')).toHaveLength(0);
+    }
+  });
+
+  it('a replaced press never stops the newer play or opens Player again', async () => {
+    const { h, r } = await mount();
+    const g = gate();
+    h.playback.holdPlay = g.wait;
+    await ok(3);
+    await flush(10);
+    h.playback.holdPlay = undefined;
+    await ok(4);
+    await flush(10);
+    expect(pushes(h)).toBe(1);
+    r.unmount();                                          // Player opened
+    g.open();
+    await flush(50);
+    expect(h.playback.callsOf('play').map((c) => c.args[0].ref.rid)).toEqual([1003, 1004]);
+    expect(h.playback.callsOf('stop')).toHaveLength(0);
+    expect(pushes(h)).toBe(1);
+  });
+
+  it('leaving while a newer press still reads its row also stops the older play that is opening', async () => {
+    const { h, r } = await mount();
+    const g = gate();
+    h.playback.holdPlay = g.wait;
+    await ok(3);
+    await flush(10);
+    holdRows(h);
+    await ok(4);
+    r.unmount();
+    expect(h.playback.callsOf('stop')).toHaveLength(1);
+    g.open();
+    await flush(50);
+    expect(pushes(h)).toBe(0);
+  });
+
+  it('a finished play is never stopped: full screen, preview, and the second and third OK on the same preview', async () => {
+    const full = await mount();
+    await ok(3);
+    await flush(10);
+    expect(pushes(full.h)).toBe(1);
+    full.r.unmount();
+    expect(full.h.playback.callsOf('stop')).toHaveLength(0);
+    const { h, r } = await mount(harness(), { okPreviews: 1 });
+    await ok(3);
+    await flush(10);
+    await ok(3);                                          // second OK: layout only, Player opens
+    await flush(10);
+    expect(pushes(h)).toBe(1);
+    r.unmount();
+    h.playback.layout('full');                            // Player, then Back to the preview pane
+    h.playback.layout('preview');
+    const back = renderWith(h, <Screen nav={h.nav} params={{ okPreviews: 1 }} />);
+    await flush(100);
+    await ok(3);                                          // third OK
+    await flush(10);
+    expect(pushes(h)).toBe(2);
+    back.unmount();
+    expect(h.playback.callsOf('play')).toHaveLength(1);
+    expect(h.playback.callsOf('stop')).toHaveLength(0);
+  });
+
+  it('real controller: leaving during the account check opens nothing and leaves no lease', async () => {
+    const loads: string[] = [];
+    const player = {
+      attach() {}, on: () => () => undefined, getState: () => ({ status: 'idle', currentTime: 0, duration: NaN }),
+      load: async (src: { url: string }) => { loads.push(src.url); }, stop: async () => undefined,
+    } as unknown as PlayerLike;
+    const h = harness();
+    const g = gate();
+    let asks = 0, leases = 0;
+    const playback = createPlaybackController({
+      createPlayer: async () => player,
+      resolvers: { fake: async () => ({ plugin: 'fake', resolve: async () => ({ url: 'https://h.example/1.ts', live: true }) }) as unknown as PlayResolver },
+      target: h.services.target,
+      data: {
+        section: (s, k) => h.data.section(s, k), row: (s, k, i) => h.data.row(s, k, i), user: h.data.user, setActivity: () => undefined,
+        playCfg: async () => ({ plugin: 'fake', cfg: {}, account: 'acc', maxConnections: 1, canAdmit: true }),
+        admit: async () => { asks++; await g.wait; return { active: 0, max: 1 }; },
+      },
+      guard: { get inUse() { return leases; }, leases: () => [], acquire: async () => { leases++; return { release: () => { leases--; }, onRevoke: () => undefined }; } } as never,
+      lessons: createLessonStore(createMemoryKv()), marks: () => undefined, keepAwake: { on() {}, off() {} },
+    });
+    h.services = { ...h.services, playback };
+    const { r } = await mount(h, { okPreviews: 1 });
+    await ok(3);
+    await flush(10);
+    expect(asks).toBe(1);
+    r.unmount();
+    g.open();
+    await flush(30_000);
+    expect(loads).toEqual([]);
+    expect(leases).toBe(0);
+    expect(playback.state()).toMatchObject({ status: 'idle', layout: 'hidden' });
+    expect(pushes(h)).toBe(0);
   });
 });
 

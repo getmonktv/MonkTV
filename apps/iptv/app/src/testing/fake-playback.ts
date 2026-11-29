@@ -27,6 +27,8 @@ export class FakePlaybackController implements PlaybackController {
     tracks: emptyTracks(), selection: { video: 'auto', audio: null, text: null }, error: null,
   };
   private subs = new Set<(s: PlaybackState) => void>();
+  /** While set, play() stays in 'loading' until it resolves (the account check and the load of the real controller). */
+  holdPlay: Promise<void> | undefined;
   constructor(private readonly o: FakePlaybackOptions = {}) {}
 
   /** Calls of one method, in order. */
@@ -44,11 +46,15 @@ export class FakePlaybackController implements PlaybackController {
     const live = req.ref.kind === 'live' && !req.catchup;
     this.setState({ status: 'loading', ref: req.ref, ...(req.row ? { row: req.row } : {}), live, error: null, currentTime: 0,
       ...(req.catchup ? { catchup: req.catchup } : {}) });
-    if (this.o.failWith) {
-      this.setState({ status: 'error', error: makeError(this.o.failWith) });
-      return Promise.resolve();
-    }
-    this.setState({ status: 'playing', duration: live ? Infinity : 3600 });
+    const n = this.calls.length;
+    const settle = (): void => {
+      // A newer play or stop replaced this one while it was held.
+      if (this.calls.slice(n).some((c) => c.method === 'play' || c.method === 'stop')) return;
+      if (this.o.failWith) this.setState({ status: 'error', error: makeError(this.o.failWith) });
+      else this.setState({ status: 'playing', duration: live ? Infinity : 3600 });
+    };
+    if (this.holdPlay) return this.holdPlay.then(settle);
+    settle();
     return Promise.resolve();
   }
   zap(delta: 1 | -1): void { this.calls.push({ method: 'zap', args: [delta] }); }
