@@ -20,7 +20,7 @@ import {
 import { useScreenKeys, type KeyInfo } from './keys';
 import { blockedRows, buildRail, lockedCategories, visibleRail, type RailEntry } from './rail';
 import { pinGate } from '../settings/pin';
-import { useStarter } from '../start-play';
+import { canZap, useStarter } from '../start-play';
 import { notePlayed, previousChannel, resolveRow, useLiveSession } from './session';
 import {
   createEpgBatcher, createLiveStore, NUMBER_COMMIT_MS, NUMBER_MAX_DIGITS, type LiveStore,
@@ -221,16 +221,24 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
   // ── number entry ──
   const digitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [notFound, setNotFound] = useState(false);
-  const commitDigits = useCallback(() => {
+  const clearDigits = useCallback(() => {
     if (digitTimer.current) clearTimeout(digitTimer.current);
     digitTimer.current = undefined;
-    const d = store.getState().digits;
     store.setState({ digits: '' });
+  }, [store]);
+  const commitDigits = useCallback(() => {
+    const d = store.getState().digits;
+    clearDigits();
     if (!d) return;
     const i = findByNumber(opts.numbering, Number(d), s, listRefState.current);
     if (i === undefined) { setNotFound(true); setTimeout(() => setNotFound(false), 1500); return; }
     void playIndex(i, false);
-  }, [store, opts.numbering, s, playIndex]);
+  }, [store, clearDigits, opts.numbering, s, playIndex]);
+  /** CH±: a newer action than the digits typed before it, when it can act. */
+  const zap = useCallback((d: 1 | -1) => {
+    if (canZap(playback)) clearDigits();
+    starter.zap(d);
+  }, [playback, clearDigits, starter]);
   useEffect(() => () => { if (digitTimer.current) clearTimeout(digitTimer.current); }, []);
 
   // ── feed picker ──
@@ -284,12 +292,12 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
       case 'ok':
         if (st.digits) { commitDigits(); return true; }
         return false;                                   // norigin onEnterPress plays the focused row
-      case 'chUp': starter.zap(1); return true;
-      case 'chDown': starter.zap(-1); return true;
+      case 'chUp': zap(1); return true;
+      case 'chDown': zap(-1); return true;
       case 'green': case 'info': return st.overlay === 'none' ? openFeeds() : false;
       case 'guide': nav.push('guide'); return true;
       case 'back': {
-        if (st.digits) { if (digitTimer.current) clearTimeout(digitTimer.current); store.setState({ digits: '' }); return true; }
+        if (st.digits) { clearDigits(); return true; }
         if (st.overlay !== 'none') { store.setState({ overlay: 'none' }); afterPaint(() => void setFocus(`live-ch-${store.getState().focused}`)); return true; }
         if (st.pane === 'list') { store.setState({ pane: 'rail' }); void setFocus(`live-rail-${store.getState().railFocus}`); return true; }
         nav.back();
@@ -297,7 +305,7 @@ function Live({ params, nav, source, section: s, version, t }: LiveProps) {
       }
       default: return false;
     }
-  }, [store, source, playIndex, commitDigits, starter, openFeeds, nav, pinOpen, pinDigit]);
+  }, [store, source, playIndex, clearDigits, commitDigits, zap, openFeeds, nav, pinOpen, pinDigit]);
   useScreenKeys(host, keys, onKey);
 
   const onPreviewLayout = useCallback((_e: LayoutChangeEvent) => {

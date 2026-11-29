@@ -513,6 +513,44 @@ describe('Live: CH± while an OK still reads its row', () => {
     expect(x.playback.state()).toMatchObject({ status: 'playing', layout: 'preview' });
   });
 
+  it.each([['CH+', 'PageUp', 1004], ['CH-', 'PageDown', 1002]])('%s also cancels the digits typed before it', async (_n, key, next) => {
+    const h = harness();
+    const x = realPlayback(h, { active: 0, max: 5 });
+    await mount(h, previews);
+    await ok(3);
+    await flush(15_000);
+    press('1'); press('2');
+    await flush(100);
+    press(key);
+    await flush(10);
+    expect(screen.queryByTestId('live-number')).toBeNull();
+    await flush(10_000);
+    expect(x.loads).toEqual([1003, next]);
+    expect(x.playback.state()).toMatchObject({ status: 'playing', layout: 'preview' });
+    press('3');                                           // a new number starts empty
+    await flush(10);
+    expect(screen.getByTestId('live-number').textContent).toMatch(/^3\D/);
+  });
+
+  it.each([['when nothing plays', undefined], ['while its stream still closes', 3_000]])('with nothing to step from (%s) CH± keeps the digits', async (_n, stopMs) => {
+    const h = harness();
+    const x = realPlayback(h, { active: 0, max: 5, ...(stopMs ? { stopMs } : {}) });
+    if (stopMs) {
+      const row = await h.data.row(FAKE_SOURCE_ID, 'live', 3);
+      await x.playback.play({ ref: row.ref, row });
+      await flush(15_000);
+      void x.playback.stop();
+    }
+    const { s } = await mount(h, previews);
+    press('1'); press('2');
+    await flush(100);
+    press('PageUp');
+    await flush(10);
+    expect(screen.getByTestId('live-number')).toBeTruthy();
+    await flush(25_000);
+    expect(x.loads).toEqual([...(stopMs ? [1003] : []), 1000 + s.num!.indexOf(12)]);
+  });
+
   it('with nothing to step from CH± does nothing and the OK plays', async () => {
     const { h } = await mount();
     const rows = holdRows(h);

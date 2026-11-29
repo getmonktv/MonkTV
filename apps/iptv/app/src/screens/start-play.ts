@@ -26,6 +26,9 @@ export interface Starter {
   leave(): void;
 }
 
+/** CH± has a live channel to step from. Without one (no ref: nothing plays, or its stream closes) it does nothing. */
+export const canZap = (playback: PlaybackController): boolean => playback.state().ref?.kind === 'live';
+
 export function createStarter(playback: PlaybackController): Starter {
   let newest: object | undefined;
   /** The press whose play() is still unfinished. When it was replaced, the newest press answers for it. */
@@ -58,8 +61,7 @@ export function createStarter(playback: PlaybackController): Starter {
       finish();
     },
     zap(delta) {
-      // With nothing to step from (no ref: idle, or its stream closes) CH± does nothing and the press goes on.
-      if (playback.state().ref?.kind === 'live') update(opening, opening);
+      if (canZap(playback)) update(opening, opening);     // else the press goes on
       playback.zap(delta);
     },
     leave() {
