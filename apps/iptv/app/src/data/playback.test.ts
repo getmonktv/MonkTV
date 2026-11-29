@@ -2404,6 +2404,12 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
       expect([x.activity, last(x.awake)]).toEqual([[true, false], 'off']);
     });
 
+    it('a stop before any play changes nothing', async () => {
+      const { c, activity, awake, player } = setup();
+      await c.stop();
+      expect([c.state().status, activity, awake, player.stops]).toEqual(['idle', [], [], 0]);
+    });
+
     it('pause lets the screen sleep and keeps background sync paused', async () => {
       const { c, activity, awake } = setup({ maxConnections: 3 });
       await c.play({ ref: movie(1).ref, row: movie(1) });

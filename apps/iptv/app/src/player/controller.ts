@@ -218,7 +218,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   /** Pending cancellable waits (account check, backoff, offline wait): stop and a new play end them at once. */
   const cancels = new Set<() => void>();
   let loadAbort: AbortController | undefined;
-  let lastActivity: boolean | undefined;
+  let lastActivity = false;
   /** playCfg per source and the section objects (`of`) read when it was asked: a refresh replaces them, so a newer
    *  catalog asks again. */
   const cfgCache = new Map<SourceId, { p: Promise<PlayCfg>; of: readonly unknown[] }>();
@@ -648,11 +648,9 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     set({ ref: undefined, layout: 'hidden' });
     await closeStream();
     if (sess || holder) return; // a newer play owns the state, or the stop that closes its stream does
-    deps.keepAwake.off();
     // Nothing plays any more: a layout chosen during the close goes too, so no black full-screen video stays over the
     // screens. Not with a play kept for show: that layout is the one to show it in.
     set({ status: 'idle', error: null, waiting: undefined, currentTime: 0, ...(resume ? {} : { layout: 'hidden' as const }) });
-    if (lastActivity !== false) { lastActivity = false; deps.data.setActivity({ playing: false }); }
   }
 
   /** Provider order of the live section without separator rows (cached per section revision). */
