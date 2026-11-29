@@ -14,7 +14,7 @@ import {
 } from '@tuo/catalog-store';
 import type { GunzipLike, IngestXmltvOptions, IngestXmltvResult } from '@tuo/epg-xmltv';
 import type { SyncStatus } from '../contracts';
-import type { HostImpl, PortLike, UserOp } from './rpc';
+import type { HostImpl, PlayCfg, PortLike, UserOp } from './rpc';
 import { plain, serveRpc } from './rpc';
 import { ShortEpgThrottle, SyncScheduler, type StepResult } from './scheduler';
 
@@ -603,9 +603,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       const cfg = Object.assign({}, l.cfg);
       const tpls = await templatesOf(l);
       if (tpls !== undefined) cfg.templates = tpls;
-      const plugin = await deps.plugins.loadSource(l.active.plugin);
-      const secrets = plugin.secrets.map((k) => cfg[k]).filter((v): v is string => typeof v === 'string');
-      const out: Awaited<ReturnType<import('./rpc').HostApi['playCfg']>> = { plugin: l.active.plugin, cfg, secrets };
+      const out: PlayCfg = { plugin: l.active.plugin, cfg };
       // Account identity from the saved cfg (host + user + pass, …), never from the URL that plays (redirects, CDN
       // edges): duplicate playlists of one account share one stream budget on the UI side (§2.4, ARVIO #866 point 3).
       const id = accountIdentity(l.active.plugin, cfg) ?? l.host;

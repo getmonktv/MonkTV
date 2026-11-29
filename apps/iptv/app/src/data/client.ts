@@ -8,7 +8,7 @@ import {
 } from '@tuo/catalog-store';
 import type { EpisodeKey, EpisodeRow, ItemKey, ItemRef, MediaKind, RemoteId, SourceId, SourceRecord } from '@tuo/source-core';
 import type { DataClient, SectionView, SyncStatus } from '../contracts';
-import { createRpcClient, type EpgPrefs, type InitResult, type PortLike, type RpcClient } from './rpc';
+import { createRpcClient, type AdmitAnswer, type EpgPrefs, type InitResult, type PlayCfg, type PortLike, type RpcClient } from './rpc';
 
 export const PING_TIMEOUT_MS = 3000;
 
@@ -59,7 +59,6 @@ export interface DataClientOptions {
   /** UI-thread hot read straight from IDB at start (§5.8 step 2a); omitted on platforms without it. */
   readHot?(source: SourceId, kind: MediaKind): Promise<SectionImpl | undefined>;
   pageProtocol?: string;
-  now?(): number;
   /** UI-side descriptors: re-attached to AddSourceResult.detection (functions do not cross postMessage). */
   descriptors?: readonly import('@tuo/source-core').SourceDescriptor[];
   /** The UI thread's DeviceClass, sent with init (the worker cannot read the TV platform version). */
@@ -72,9 +71,9 @@ export interface AppDataClient extends DataClient {
   thread(): 'worker' | 'ui' | undefined;
   /** Playing / hidden: background sync and EPG pause (§2.7). */
   setActivity(a: { playing?: boolean; hidden?: boolean }): void;
-  playCfg(source: SourceId): Promise<{ plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; canAdmit?: boolean; secrets: string[] }>;
+  playCfg(source: SourceId): Promise<PlayCfg>;
   /** Best-effort account availability before a cold tune (worker `admit`). */
-  admit(source: SourceId): Promise<{ active?: number; max?: number } | undefined>;
+  admit(source: SourceId): Promise<AdmitAnswer | undefined>;
   /** Section index of a row by its ref, or -1 (worker lookup over the rid column; SectionView carries no rid, §5.18). */
   indexOf(ref: ItemRef): Promise<number>;
   /** Episodes of a series in m3u-only / degraded mode (no provider detail). */
@@ -212,7 +211,7 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     });
     rpc.on('user', (u) => user.apply(u));
     rpc.on('epgAddon', () => { addonLoaded = true; });
-    const initOpts: import('./rpc').InitOptions = { now: (o.now ?? Date.now)() };
+    const initOpts: import('./rpc').InitOptions = {};
     if (o.pageProtocol) initOpts.pageProtocol = o.pageProtocol;
     if (o.deviceClass) initOpts.deviceClass = o.deviceClass;
     const init = await rpc.call('init', initOpts);

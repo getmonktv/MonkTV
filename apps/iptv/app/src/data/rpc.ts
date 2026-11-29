@@ -15,8 +15,6 @@ export interface PortLike {
 }
 
 export interface InitOptions {
-  /** Epoch ms of the UI clock (the worker may differ only by thread start time). */
-  now: number;
   /** Page protocol, so an https page classifies http: final URLs as mixed content (§2.4). */
   pageProtocol?: string;
   /** The UI thread's DeviceClass (tv vs tv-low is read from the platform API, which a worker does not have, §5.9). */
@@ -30,10 +28,13 @@ export interface InitResult {
   warnings: string[];
 }
 
-/** Worker methods. Every argument and result is structured-cloneable. */
 /** Account availability answered by `admit` (panel counts; best effort, they can lag). */
 export interface AdmitAnswer { active?: number; max?: number }
+/** What playing a source needs: the active mode's plugin and cfg (secrets and templates included), its account identity
+ *  and allowance, and whether `admit` can ask the panel. */
+export interface PlayCfg { plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; canAdmit?: boolean }
 
+/** Worker methods. Every argument and result is structured-cloneable. */
 export interface HostApi {
   ping(): { pong: true; thread: 'worker' | 'ui' };
   init(o: InitOptions): Promise<InitResult>;
@@ -57,7 +58,7 @@ export interface HostApi {
   /** Playback/visibility state from the UI: background sync and EPG pause while playing or hidden (§2.7, §5.11). */
   setActivity(a: { playing?: boolean; hidden?: boolean }): void;
   /** Public cfg + secrets of the active mode, for the UI-thread PlayResolver (secrets never enter a chunk, §2). */
-  playCfg(source: SourceId): Promise<{ plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; canAdmit?: boolean; secrets: string[] }>;
+  playCfg(source: SourceId): Promise<PlayCfg>;
   /** Best-effort account check before a cold tune (Xtream user_info: active_cons / max_connections; shared by concurrent
    *  callers, never cached). undefined = no answer (go ahead). The caller sets its own limit (the UI: ADMIT_CAP_MS). */
   admit(source: SourceId): Promise<AdmitAnswer | undefined>;
@@ -98,7 +99,6 @@ export interface HostEvents {
   user: UserRecord;
   /** The EPG addon (epg-addon.js) was loaded with importScripts on the first EPG ingest. */
   epgAddon: { loaded: true };
-  log: string;
 }
 
 export type Method = keyof HostApi;

@@ -78,7 +78,7 @@ function harness(o: { fault: () => string | undefined; failLive?: () => boolean;
   host.serve(side);
   const rpc = createRpcClient(ui);
   const boot = Promise.resolve(o.before && o.before(rpc)).then(() => ({ port: ui, rpc, thread: 'ui' as const }));
-  const data = createDataClient({ boot, prefs: memPrefs(), now: () => clock });
+  const data = createDataClient({ boot, prefs: memPrefs() });
   return { data, backend, host, urls, advance(ms: number) { clock += ms; } };
 }
 
