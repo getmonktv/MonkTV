@@ -14,7 +14,7 @@ export function start(): void {
   applyListProbe(listProbeParam());
   const services = createAppServices(plugins);
   initPlatform(services.target);
-  // Test/diagnostics handle (the smoke and perf tests read worker/sync state and the norigin focus key through it).
+  // Test/diagnostics handle (the e2e and perf tests read worker/sync state and the norigin focus key through it).
   exposeDebug('__tuo', { data: services.data, playback: services.playback, target: services.target, focus: { current: getCurrentFocusKey } });
   AppRegistry.registerComponent('tuo', () => () => <App services={services} />);
   AppRegistry.runApplication('tuo', { rootTag: rootTag() });

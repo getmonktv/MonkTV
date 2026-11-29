@@ -64,7 +64,8 @@ usage-based polyfills). See `fixtures/apps/*`.
 TV build requirement: packaged apps (.wgt/.ipk) open `index.html` from `file:`, whose origin is `null`. plugin-legacy
 marks its two `<script>` tags `crossorigin`, and desktop Chromium then blocks them ("blocked by CORS policy", then
 "System is not defined"). The TV fixture configs add a post-order `transformIndexHtml` plugin that removes `crossorigin`
-from the `vite-legacy-polyfill` and `vite-legacy-entry` tags only; copy it into your TV app's `vite.config.ts`.
+from the `vite-legacy-polyfill` and `vite-legacy-entry` tags only; copy `scripts/lib/no-crossorigin.ts` and add its
+plugin to your TV app's `vite.config.ts`.
 `tests/e2e/tv-file.spec.ts` opens both TV builds from `file://` in Chromium, with and without
 `--allow-file-access-from-files`, and checks that the player starts and SystemJS loads the lazy `hls-legacy` chunk.
 Desktop Chromium is only a proxy: loading from the packaged origin on real Tizen/webOS devices is still unverified
