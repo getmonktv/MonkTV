@@ -76,9 +76,9 @@ function harness(o: { fault: () => string | undefined; failLive?: () => boolean;
   const [ui, side] = o.local ? localPortPair() : channelPair();
   host.serve(side);
   const rpc = createRpcClient(ui);
-  const boot = Promise.resolve(o.before && o.before(rpc)).then(() => ({ port: ui, rpc, thread: 'ui' as const }));
-  const data = createDataClient({ boot, prefs: memPrefs() });
-  return { data, rpc, backend, host, urls, advance(ms: number) { clock += ms; } };
+  const boot = Promise.resolve(o.before && o.before(rpc)).then(() => ({ rpc, thread: 'ui' as const }));
+  const data = Object.assign(createDataClient({ boot, prefs: memPrefs() }), { rpc: () => Promise.resolve(rpc) });
+  return { data, backend, host, urls, advance(ms: number) { clock += ms; } };
 }
 
 const channels: MessageChannel[] = [];
@@ -221,7 +221,7 @@ describe('data host + in-thread DataClient against the mock', () => {
     const src = res.record.id;
     await first;
     const seen: string[] = [];
-    h.rpc.on('status', (s) => { seen.push([s.phase, s.error?.code, s.blocking ? 'blocking' : undefined].filter((x) => x).join(' ')); });
+    (await h.data.rpc()).on('status', (s) => { seen.push([s.phase, s.error?.code, s.blocking ? 'blocking' : undefined].filter((x) => x).join(' ')); });
     const run = async (p: Promise<void>): Promise<string[]> => { await p; await new Promise((r) => setTimeout(r, 20)); return seen.splice(0); };
 
     failLive = true;
@@ -248,7 +248,7 @@ describe('data host + in-thread DataClient against the mock', () => {
     const h = harness({ fault: () => undefined, failLive: () => failLive, local: true });
     await h.data.ready;
     const events: SyncStatus[] = [], copies: string[] = [];
-    h.rpc.on('status', (s) => { events.push(s); copies.push(JSON.stringify(s)); });
+    (await h.data.rpc()).on('status', (s) => { events.push(s); copies.push(JSON.stringify(s)); });
     const first = settled(h.data);
     const res = await h.data.addSource({ text: getPhp() });
     if (res.status !== 'added') throw new Error(res.status);

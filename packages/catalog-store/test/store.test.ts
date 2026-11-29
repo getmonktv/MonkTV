@@ -4,7 +4,7 @@ import { cleanTitle, INGEST_LIMITS, titlesAgree, type EpisodeRow, type LiveRow, 
 // The w1 generator (synthetic catalog, user scale: 9,086 live / 24,985 VOD streams / 7,463 series).
 // @ts-ignore -- plain ESM module without types
 import { generate } from '../../../fixtures/iptv/gen.mjs';
-import { createCatalogStore, KvTtlCache, isWatchedProgress, migrateUser, openBackendWithFallback, readHotDirect, sectionFromExport, splitUrl, StoreError, USER_FORMAT } from '../src/index';
+import { COLS, createCatalogStore, KvTtlCache, isWatchedProgress, migrateUser, openBackendWithFallback, readHotDirect, sectionFromExport, splitUrl, StoreError, USER_FORMAT } from '../src/index';
 import { createIdbBackend } from '../src/idb';
 import { createMemoryBackend } from '../src/memory';
 import { canReuse } from '../src/search';
@@ -386,7 +386,11 @@ describe('hot export, caches, user state, recovery', () => {
     expect(Array.from(s.order('added', 3))).toEqual(Array.from(src.order('added', 3)));
     expect(x.transfer.length).toBe(Object.keys(x.columns).length);
     expect(x.columns['rid.i']).toBeUndefined();
+    const hot = (): string[] => Object.keys(store.snapshot('src_u')!.manifest.sections.movie!.chunks).filter((n) => COLS[n]![1] === 'hot').sort();
+    expect(Object.keys(x.columns).sort()).toEqual(hot());
     await store.derive('src_u');
+    expect(hot()).toContain('ord.name');
+    expect(Object.keys(store.exportHot('src_u', 'movie')!.columns).sort()).toEqual(hot());
     const d = store.exportHot('src_u', 'movie', ['reps.o', 'reps.m', 'ord.name'])!;
     const s2 = sectionFromExport(d, s);
     expect(Array.from(s2.order('name').slice(0, 20))).toEqual(Array.from(store.snapshot('src_u')!.movie!.order('name').slice(0, 20)));

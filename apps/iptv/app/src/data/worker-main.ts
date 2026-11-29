@@ -127,7 +127,6 @@ export function createDataHost(deps: HostDeps): DataHost {
   const probeAccount = new Map<SourceId, { info: AccountInfo; at: number }>();
   let addon: Promise<EpgAddon> | undefined;
   let initDone: Promise<import('./rpc').InitResult> | undefined;
-  const warnings: string[] = [];
 
   // Created in init() (it needs the page protocol for the mixed-content classification, §2.4).
   let router: ReturnType<typeof createHttpRouter> | undefined;
@@ -493,16 +492,14 @@ export function createDataHost(deps: HostDeps): DataHost {
         if (o.deviceClass && o.deviceClass !== target.deviceClass) { target = Object.assign({}, target, { deviceClass: o.deviceClass }); limits = limitsFor(target); }
         const opened = await openBackendWithFallback(() => deps.openBackend(), () => deps.memoryBackend());
         backend = opened.backend;
-        if (opened.fellBack) warnings.push('memory-only');
         router = createHttpRouter({ fetch: deps.fetch, canSetForbiddenHeaders: target.canSetForbiddenHeaders, corsApplies: target.corsApplies }, {
           paused: () => scheduler.paused(),
           meterFor: (host) => meters.get(host),
           ...(deps.routerPolicy ? { policy: deps.routerPolicy } : {}),
           ...(o.pageProtocol ? { pageProtocol: o.pageProtocol } : {}),
         });
-        store = createCatalogStore(backend, { deviceClass: target.deviceClass, now, onWarning: (w) => { warnings.push(w); } });
+        store = createCatalogStore(backend, { deviceClass: target.deviceClass, now });
         const rep = await store.open();
-        for (const w of rep.warnings) if (warnings.indexOf(w) < 0) warnings.push(w);
         const saved = (await backend.kv.get(SOURCES_KEY)) as { list?: SourceRecord[]; active?: SourceId } | undefined;
         records = saved && Array.isArray(saved.list) ? saved.list : [];
         active = saved?.active && records.some((r) => r.id === saved.active) ? saved.active : records[0]?.id;
@@ -511,7 +508,7 @@ export function createDataHost(deps: HostDeps): DataHost {
         for (const r of records) if (!store.snapshot(r.id) || rep.resync.indexOf(r.id) >= 0) { delete syncInfo[r.id]; void scheduler.enqueue(r.id, 'full'); }
         store.user.on(() => { void userRecord().then((u) => emit('user', u)); });
         scheduler.start(() => records.map((r) => r.id));
-        const out: import('./rpc').InitResult = { thread: deps.thread, backend: backend.kind, sources: records.slice(), warnings: warnings.slice() };
+        const out: import('./rpc').InitResult = { sources: records.slice(), warnings: (opened.fellBack ? ['memory-only'] : []).concat(store.warnings) };
         if (active !== undefined) out.active = active;
         return out;
       })();

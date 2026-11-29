@@ -3,7 +3,7 @@
 // worker to the UI as transferable copies.
 import type { MediaKind, SourceId } from '@tuo/source-core';
 import { bufToJson } from './bytes';
-import { colType, colsOfTier, columnLoader, loadColumns, toBuf, view, type ChunkReader, type ColValue, type Tier } from './columns';
+import { colType, colsOfTier, columnLoader, loadColumns, tierOf, toBuf, view, type ChunkReader, type ColValue, type Tier } from './columns';
 import { SectionImpl, type Cols } from './section';
 import { SNAPSHOT_FORMAT, type Backend, type Manifest, type ManifestSection } from './types';
 
@@ -56,7 +56,7 @@ export function exportSection(source: SourceId, sec: SectionImpl, only?: readonl
   const columns: Record<string, ArrayBuffer> = {};
   const transfer: ArrayBuffer[] = [];
   sec.cols.forEach((v, name) => {
-    if (only ? only.indexOf(name) < 0 : colsOfTier(sec.meta, ['hot']).indexOf(name) < 0) return;
+    if (only ? only.indexOf(name) < 0 : tierOf(name) !== 'hot') return;
     const b = toBuf(v).slice(0);
     columns[name] = b; transfer.push(b);
   });

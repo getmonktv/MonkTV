@@ -1,11 +1,12 @@
 /// <reference types="node" />
-// DataClient (DESIGN §2.7): user writes to a real data host over both kinds of port; which hot sections it asks for.
-import { afterEach, describe, expect, it } from 'vitest';
+// DataClient (DESIGN §2.7): worker boot and fallback, user writes to a real data host over both kinds of
+// port, storage warnings, and which hot sections it asks for.
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessageChannel } from 'node:worker_threads';
-import { migrateUser, sectionFromExport, type HotExport } from '@tuo/catalog-store';
-import { createMemoryBackend } from '@tuo/catalog-store/memory';
+import { migrateUser, sectionFromExport, SNAPSHOT_FORMAT, type HotExport } from '@tuo/catalog-store';
+import { createMemoryBackend, type MemoryBackend } from '@tuo/catalog-store/memory';
 import type { ItemKey, MediaKind, SourceRecord } from '@tuo/source-core';
-import { createDataClient } from './client';
+import { bootDataPort, createDataClient, PING_TIMEOUT_MS } from './client';
 import { createRpcClient, localPortPair, serveRpc, type HostImpl, type PortLike } from './rpc';
 import { createDataHost } from './worker-main';
 
@@ -28,20 +29,89 @@ const PORTS: Record<string, () => [PortLike, PortLike]> = {
 
 function memPrefs() { const m = new Map<string, string>(); return { get: (k: string) => m.get(k), set: (k: string, v: string) => { m.set(k, v); } }; }
 
+/** Serves a host that has no plugins and no network on `port`. */
+function serveHost(port: PortLike, openBackend: () => Promise<MemoryBackend>): void {
+  createDataHost({
+    plugins: { target: { id: 'web', liveFormats: ['ts'], canSetForbiddenHeaders: false, corsApplies: true, deviceClass: 'desktop' }, loadSource: () => Promise.reject(new Error('none')) },
+    descriptors: [], inBuild: new Set(), openBackend, memoryBackend: () => createMemoryBackend(),
+    fetch: () => Promise.reject(new Error('no network')), loadEpgAddon: () => Promise.reject(new Error('none')), thread: 'ui',
+  }).serve(port);
+}
+
+describe('bootDataPort', () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const pong = (port: PortLike, thread: 'worker' | 'ui'): void => { serveRpc(port, { ping: () => ({ pong: true, thread }) } as unknown as HostImpl); };
+  /** A worker port, what answers its messages, and how often it was terminated. */
+  function worker() {
+    const [ui, side] = localPortPair();
+    const w = Object.assign(ui, { ended: 0, terminate() { w.ended++; } });
+    return { w, side };
+  }
+  const inThread = () => { const [ui, side] = localPortPair(); pong(side, 'ui'); return Promise.resolve(ui); };
+
+  it('uses a worker that answers ping', async () => {
+    const { w, side } = worker();
+    pong(side, 'worker');
+    const b = await bootDataPort({ makeWorker: () => w, inThread: () => Promise.reject(new Error('not needed')) });
+    expect(b.thread).toBe('worker');
+    expect(await b.rpc.call('ping')).toEqual({ pong: true, thread: 'worker' });
+    expect(w.ended).toBe(0);
+  });
+
+  it('runs the host on this thread when the worker cannot be made, or refuses ping', async () => {
+    const thrown = await bootDataPort({ makeWorker: () => { throw new Error('file://'); }, inThread });
+    expect([thrown.thread, await thrown.rpc.call('ping')]).toEqual(['ui', { pong: true, thread: 'ui' }]);
+    const { w, side } = worker();
+    serveRpc(side, {} as HostImpl);
+    expect((await bootDataPort({ makeWorker: () => w, inThread })).thread).toBe('ui');
+    expect(w.ended).toBe(1);
+  });
+
+  it('a silent worker is terminated once after 3 s; its late answer changes nothing', async () => {
+    vi.useFakeTimers();
+    const { w, side } = worker();
+    const asked: { id: number }[] = [];
+    side.onmessage = (ev) => { asked.push(ev.data as { id: number }); };
+    let booted: Awaited<ReturnType<typeof bootDataPort>> | undefined;
+    void bootDataPort({ makeWorker: () => w, inThread }).then((b) => { booted = b; });
+    await vi.advanceTimersByTimeAsync(PING_TIMEOUT_MS - 1);
+    expect([w.ended, booted]).toEqual([0, undefined]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect([w.ended, booted!.thread]).toEqual([1, 'ui']);
+    side.postMessage({ t: 'res', id: asked[0]!.id, ok: false, e: { name: 'Error', message: 'late' } });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(w.ended).toBe(1);
+    expect(await booted!.rpc.call('ping')).toEqual({ pong: true, thread: 'ui' });
+  });
+});
+
+describe('storage warnings of init', () => {
+  const warnings = async (openBackend: () => Promise<MemoryBackend>) => {
+    const [ui, side] = localPortPair();
+    serveHost(side, openBackend);
+    const data = createDataClient({ boot: Promise.resolve({ rpc: createRpcClient(ui), thread: 'ui' }), prefs: memPrefs() });
+    await data.ready;
+    return data.warnings();
+  };
+  it('memory fallback, discarded snapshot, or none', async () => {
+    const stale = createMemoryBackend();
+    stale.plantManifest({ format: (SNAPSHOT_FORMAT + 1) as never, source: 'src_old', gen: 1, rev: 0, builtAt: 0, sections: {} });
+    expect(await warnings(() => Promise.reject(new Error('no indexedDB')))).toEqual(['memory-only']);
+    expect(await warnings(() => Promise.resolve(stale))).toEqual(['resync']);
+    expect(await warnings(() => Promise.resolve(stale))).toEqual([]);
+  });
+});
+
 describe.each(Object.keys(PORTS))('user state over %s', (kind) => {
   const backend = createMemoryBackend();
   /** A client on a new host over the same storage, and the number of `user` calls it sent. */
   async function open() {
     const [ui, side] = PORTS[kind]!();
-    createDataHost({
-      plugins: { target: { id: 'web', liveFormats: ['ts'], canSetForbiddenHeaders: false, corsApplies: true, deviceClass: 'desktop' }, loadSource: () => Promise.reject(new Error('none')) },
-      descriptors: [], inBuild: new Set(), openBackend: () => Promise.resolve(backend), memoryBackend: () => createMemoryBackend(),
-      fetch: () => Promise.reject(new Error('no network')), loadEpgAddon: () => Promise.reject(new Error('none')), thread: 'ui',
-    }).serve(side);
+    serveHost(side, () => Promise.resolve(backend));
     const post = ui.postMessage;
     const sent = { user: 0 };
     ui.postMessage = (msg, tr) => { if ((msg as { m: string }).m === 'user') sent.user++; post(msg, tr); };
-    const data = createDataClient({ boot: Promise.resolve({ port: ui, rpc: createRpcClient(ui), thread: 'ui' }), prefs: memPrefs() });
+    const data = createDataClient({ boot: Promise.resolve({ rpc: createRpcClient(ui), thread: 'ui' }), prefs: memPrefs() });
     await data.ready;
     return { user: data.user, sent };
   }
@@ -121,7 +191,7 @@ describe('hot sections', () => {
     const log: string[] = [];
     let busy = false;
     const impl: Partial<HostImpl> = {
-      init: () => { log.push('init'); return { thread: 'ui', backend: 'memory', sources: ['src_a', 'src_b'].map((id) => ({ id }) as SourceRecord), active: 'src_a', warnings: [] }; },
+      init: () => { log.push('init'); return { sources: ['src_a', 'src_b'].map((id) => ({ id }) as SourceRecord), active: 'src_a', warnings: [] }; },
       user: () => { log.push('user'); return migrateUser({}); },
       setActive: (id) => { log.push(`setActive ${id}`); },
       hot: (async (source: string, kind: MediaKind) => {
@@ -136,7 +206,7 @@ describe('hot sections', () => {
     const prefs = memPrefs();
     prefs.set('tuo.active', 'src_a');
     const data = createDataClient({
-      boot: Promise.resolve({ port: ui, rpc: createRpcClient(ui), thread: 'ui' }), prefs,
+      boot: Promise.resolve({ rpc: createRpcClient(ui), thread: 'ui' }), prefs,
       readHot: async (source, kind) => (kind === 'movie' ? sectionFromExport(hot(source, kind)) : undefined),
     });
     const changes: string[] = [];

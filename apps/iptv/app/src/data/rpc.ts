@@ -21,8 +21,6 @@ export interface InitOptions {
   deviceClass?: import('@tuo/source-core').DeviceClass;
 }
 export interface InitResult {
-  thread: 'worker' | 'ui';
-  backend: 'idb' | 'sqlite' | 'memory';
   sources: SourceRecord[];
   active?: SourceId;
   warnings: string[];
@@ -159,8 +157,6 @@ export function serveRpc(port: PortLike, impl: HostImpl): <E extends keyof HostE
 export interface RpcClient {
   call<M extends Method>(m: M, ...a: Parameters<HostApi[M]>): Promise<Awaited<ReturnType<HostApi[M]>>>;
   on<E extends keyof HostEvents>(e: E, cb: (v: HostEvents[E]) => void): () => void;
-  /** Rejects every pending call (port lost). */
-  close(reason: string): void;
 }
 
 /** UI side. */
@@ -194,10 +190,6 @@ export function createRpcClient(port: PortLike): RpcClient {
       subs.set(e, set);
       set.add(cb as (v: unknown) => void);
       return () => { set.delete(cb as (v: unknown) => void); };
-    },
-    close(reason) {
-      pending.forEach((p) => p.reject(new RpcError({ name: 'RpcError', message: reason, code: 'PORT_CLOSED' })));
-      pending.clear();
     },
   };
 }

@@ -17,40 +17,27 @@ export interface PrefStore { get(k: string): string | undefined; set(k: string, 
 
 export interface BootOptions {
   /** Creates the classic worker (`new Worker('./data-worker.js')`); may throw (file:// without access, CSP). */
-  makeWorker?(): PortLike & { terminate?(): void };
+  makeWorker(): PortLike & { terminate(): void };
   /** Starts the host on this thread and returns its port (the no-worker fallback). */
   inThread(): Promise<PortLike>;
-  pingTimeoutMs?: number;
-  setTimeout?(fn: () => void, ms: number): unknown;
 }
 
-export interface BootedPort { port: PortLike; rpc: RpcClient; thread: 'worker' | 'ui'; workerError?: string }
+export interface BootedPort { rpc: RpcClient; thread: 'worker' | 'ui' }
 
 /** Worker first; no answer to `ping` within 3 s (or a throwing constructor) → the in-thread fallback (§2.7). */
 export async function bootDataPort(o: BootOptions): Promise<BootedPort> {
-  const setT = o.setTimeout ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
-  let workerError: string | undefined;
-  if (o.makeWorker) {
-    let w: (PortLike & { terminate?(): void }) | undefined;
-    try {
-      w = o.makeWorker();
-      const rpc = createRpcClient(w);
-      const ok = await Promise.race([
-        rpc.call('ping').then((p) => p.pong === true, () => false),
-        new Promise<boolean>((r) => { setT(() => r(false), o.pingTimeoutMs ?? PING_TIMEOUT_MS); }),
-      ]);
-      if (ok) return { port: w, rpc, thread: 'worker' };
-      workerError = 'ping-timeout';
-      rpc.close('worker did not answer ping');
-    } catch (e) {
-      workerError = (e as { name?: string }).name || 'worker-error';
-    }
-    try { w?.terminate?.(); } catch (_e) { /* already gone */ }
-  }
-  const port = await o.inThread();
-  const out: BootedPort = { port, rpc: createRpcClient(port), thread: 'ui' };
-  if (workerError) out.workerError = workerError;
-  return out;
+  let w: ReturnType<BootOptions['makeWorker']> | undefined;
+  try {
+    w = o.makeWorker();
+    const rpc = createRpcClient(w);
+    const ok = await Promise.race([
+      rpc.call('ping').then((p) => p.pong === true, () => false),
+      new Promise<boolean>((r) => { setTimeout(() => r(false), PING_TIMEOUT_MS); }),
+    ]);
+    if (ok) return { rpc, thread: 'worker' };
+  } catch (_e) { /* no worker here */ }
+  try { w?.terminate(); } catch (_e) { /* already gone */ }
+  return { rpc: createRpcClient(await o.inThread()), thread: 'ui' };
 }
 
 export interface DataClientOptions {
@@ -66,7 +53,7 @@ export interface DataClientOptions {
 }
 
 export interface AppDataClient extends DataClient {
-  /** Resolves when the host answered init (sources, backend, thread). */
+  /** Resolves when the host answered init (sources, warnings). */
   readonly ready: Promise<InitResult>;
   thread(): 'worker' | 'ui' | undefined;
   /** Playing / hidden: background sync and EPG pause (§2.7). */
@@ -83,7 +70,6 @@ export interface AppDataClient extends DataClient {
   epgAddonLoaded(): boolean;
   warnings(): readonly string[];
   diagnostics(): Promise<string[]>;
-  rpc(): Promise<RpcClient>;
 }
 
 const KINDS: readonly MediaKind[] = ['live', 'movie', 'series'];
@@ -211,12 +197,12 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     const rpc = b.rpc;
     rpc.on('status', (s) => { if (s.source) statusBy.set(s.source, s); notify(s); });
     rpc.on('sources', (x) => {
-      records = x.list; if (x.active !== undefined) active = x.active; else if (!records.some((r) => r.id === active)) active = records[0]?.id;
+      records = x.list; active = x.active; // the host sends an active id whenever the list is not empty
       saveRecords(); notify(changed(active));
     });
     rpc.on('hot', (x: HotExport) => {
-      const prev = sections.get(key(x.source, x.kind));
-      sections.set(key(x.source, x.kind), sectionFromExport(x, prev));
+      // Always a new object: the controller reads playCfg again when it changes.
+      sections.set(key(x.source, x.kind), sectionFromExport(x));
       notify(changed(x.source));
     });
     rpc.on('user', (u) => user.apply(u));
@@ -239,7 +225,6 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
   return {
     ready,
     thread: () => thread,
-    rpc: () => rpcP,
     sources: () => records,
     activeSource: () => active,
     setActiveSource(id) {
@@ -273,7 +258,7 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
       refresh: (source) => call('refresh', source),
       on(cb) { subs.add(cb); return () => { subs.delete(cb); }; },
     },
-    setActivity(a) { void rpcP.then((c) => c.call('setActivity', a)).catch(() => undefined); },
+    setActivity(a) { void call('setActivity', a).catch(() => undefined); },
     playCfg: (source) => call('playCfg', source),
     admit: (source) => call('admit', source),
     indexOf: (ref) => call('indexOf', ref.source, ref.kind, [ref.rid]).then((r) => r[0] ?? -1),
