@@ -7,6 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { init } from '../../focus';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { Screen } from './index';
+import { diagnosticsLines } from './Sections';
 import { PREF, rememberSecrets } from './prefs';
 import { PIN_LOCKOUT_MS } from './pin';
 import { ANDROID, SECRET_PASS, SECRET_USER, harness, nav, renderWith } from './testkit';
@@ -240,6 +241,31 @@ describe('diagnostics', () => {
     expect(text).not.toContain(SECRET_PASS);
     expect(text).not.toContain(SECRET_USER);
     expect(screen.getByTestId('diag-export').textContent).toBe('Log exported');
+  });
+});
+
+describe('diagnosticsLines', () => {
+  it('masks raw, encoded and overlapping secrets and URL credentials, and keeps the last 300 lines', () => {
+    const short = 'synthKey', long = 'synthKey-longer/7 x', inPath = 'pathUser55';
+    rememberSecrets([short, long, inPath]);               // the shorter one first
+    const lines = diagnosticsLines([
+      'dropped line',
+      ...Array.from({ length: 295 }, (_, i) => `line ${i}`),
+      `raw ${long} and ${short}.`,
+      `encoded ${encodeURIComponent(long)}.`,
+      `open https://HOST/live/${inPath}/${encodeURIComponent(long)}/1001.ts`,
+      'get https://HOST/get.php?username=unseenUser&password=unseenPass&type=m3u_plus',
+      7 as unknown as string,
+    ]);
+    expect(lines).toHaveLength(300);
+    expect(lines.slice(0, 2)).toEqual(['line 0', 'line 1']);
+    expect(lines.slice(295)).toEqual([
+      'raw *** and ***.',
+      'encoded ***.',
+      'open https://HOST/live/***/***/1001.ts',
+      'get https://HOST/get.php?username=***&password=***&type=m3u_plus',
+      '7',
+    ]);
   });
 });
 
