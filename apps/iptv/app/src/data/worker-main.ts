@@ -1,7 +1,7 @@
 // Data host: the worker side of the DataClient (DESIGN §2.7). Owns the catalog store (./idb, else ./memory), the
 // SourceRecord wiring (source-core addSource/resolveSourceRecord with backend.secrets), the sync scheduler, the
 // HttpRouter over fetch per BuildTarget and the lazily loaded EPG addon. UI-agnostic and Metro-safe: every host API
-// (fetch, timers, IDB, importScripts) comes in through `HostDeps`, so the same module runs in the data worker, on the
+// (fetch, IDB, importScripts) comes in through `HostDeps`, so the same module runs in the data worker, on the
 // UI thread in the no-worker fallback, and in Node tests.
 import {
   addSource as coreAddSource, createAccountMeter, createHttpRouter, createRedactingLogger, hostKeyOf, ingestLimitsFor, isInactiveStatus,
@@ -38,8 +38,6 @@ export interface HostDeps {
   loadEpgAddon(): Promise<EpgAddon>;
   thread: 'worker' | 'ui';
   now?(): number;
-  setTimeout?(fn: () => void, ms: number): unknown;
-  clearTimeout?(h: unknown): void;
   /** Router timing policy (tests shorten the 250 ms spacing). */
   routerPolicy?: Partial<RouterPolicy>;
 }
@@ -83,8 +81,6 @@ export interface DataHost {
 /** Builds the host. Nothing touches the network or storage until `init()` is called over RPC. */
 export function createDataHost(deps: HostDeps): DataHost {
   const now = deps.now ?? (() => Date.now());
-  const setT = deps.setTimeout ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
-  const clearT = deps.clearTimeout ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>));
   let target = deps.plugins.target;
   const inThread = deps.thread === 'ui';
   // No-worker fallback (§2.7 a): never JSON.parse a list on the UI thread; the streaming parser runs from the first byte.
@@ -438,7 +434,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       if (cur && (phase === 'account' || phase === 'idle')) delete cur.error;
       setStatus(source, phase === 'idle' ? { phase, blocking: false } : { phase });
     },
-  }, { now, setTimeout: setT, clearTimeout: clearT, autoRefresh: !inThread });
+  }, { now, autoRefresh: !inThread });
 
   /** Settings offsets (minutes): whole source plus per channel (rid → epg id of the row), as seconds per epg id. */
   function epgShift(source: SourceId, sec: import('@tuo/catalog-store').Section & { epgIds?: readonly string[] }): { all: number; by: Map<string, number> } | undefined {

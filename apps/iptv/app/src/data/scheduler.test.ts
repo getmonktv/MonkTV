@@ -21,7 +21,7 @@ function steps(o: { horizon?: () => number; last?: { lists?: number; epg?: numbe
   };
   return s;
 }
-const opts = (autoRefresh = true) => ({ now: () => Date.now(), setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms), clearTimeout: (h: unknown) => clearTimeout(h as never), autoRefresh });
+const opts = (autoRefresh = true) => ({ now: () => Date.now(), autoRefresh });
 
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-28T12:00:00Z')); });
 afterEach(() => { vi.useRealTimers(); });
@@ -64,7 +64,6 @@ describe('SyncScheduler', () => {
     await run;
     await vi.advanceTimersByTimeAsync(0);
     expect(st.calls.filter((c) => c.startsWith('epg:'))).toEqual(['epg:src_a']);
-    s.stop();
   });
 
   it('an EPG run asked for once the EPG step started is queued (the new settings need their own ingest)', async () => {
@@ -75,6 +74,45 @@ describe('SyncScheduler', () => {
     await s.enqueue('src_a', 'full');
     await vi.advanceTimersByTimeAsync(0);
     expect(st.calls.filter((c) => c.startsWith('epg:'))).toEqual(['epg:src_a', 'epg:src_a']);
+  });
+
+  it('an EPG request made while the EPG step waits for playback to stop joins it', async () => {
+    const st = steps();
+    const s = new SyncScheduler(st, opts());
+    let derived = 0;
+    st.derive = async (id) => { st.calls.push(`derive:${id}`); if (++derived === 2) s.setActivity({ playing: true }); };
+    const run = s.enqueue('src_a', 'full');
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(st.calls.slice(-2)).toEqual(['derive:src_a', 'paused:src_a']);
+    const joined = s.enqueue('src_a', 'epg');
+    s.setActivity({ playing: false });
+    await Promise.all([run, joined]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(st.calls.filter((c) => c.startsWith('epg:'))).toEqual(['epg:src_a']);
+  });
+
+  it('the stale check runs once after 1.5 s, then every 30 min', async () => {
+    const at: number[] = [];
+    const st = steps({ last: { lists: Date.now() - LIST_TTL_MS } });
+    const t0 = Date.now();
+    st.account = async () => { at.push(Date.now() - t0); return 'stop'; };   // never refreshed: due at every check
+    new SyncScheduler(st, opts()).start(() => ['src_a']);
+    await vi.advanceTimersByTimeAsync(1_499);
+    expect(at).toEqual([]);
+    await vi.advanceTimersByTimeAsync(2 * EPG_TIMER_MS);
+    expect(at).toEqual([1_500, EPG_TIMER_MS, 2 * EPG_TIMER_MS]);
+  });
+
+  it('a step error ends the run in the error phase, and the next queued run still starts', async () => {
+    const st = steps({ last: { lists: Date.now(), epg: Date.now() }, horizon: () => Date.now() / 1000 + 86400 });
+    const phases: string[] = [];
+    st.phase = (id, p, e) => { phases.push(`${p}:${id}${e ? `:${(e as Error).message}` : ''}`); };
+    st.vod = async (id) => { if (id === 'src_a') throw new Error('vod'); };
+    const s = new SyncScheduler(st, opts());
+    await Promise.all([s.enqueue('src_a', 'full'), s.enqueue('src_b', 'lists')]);
+    await vi.advanceTimersByTimeAsync(0);
+    const ok = ['account', 'live', 'derive', 'vod'];
+    expect(phases).toEqual([...ok.map((p) => `${p}:src_a`), 'error:src_a:vod', ...[...ok, 'derive', 'idle'].map((p) => `${p}:src_b`)]);
   });
 
   it('an inactive account stops the run before any list step', async () => {
@@ -118,7 +156,6 @@ describe('SyncScheduler', () => {
     st.setLast({ lists: Date.now() - LIST_TTL_MS - 1, epg: Date.now() });
     await vi.advanceTimersByTimeAsync(EPG_TIMER_MS);
     expect(st.calls[0]).toBe('account:src_a');
-    s.stop();
   });
 
   it('EPG horizon rule: refresh when horizon < now + 12 h, checked by the 30 min timer', async () => {
@@ -131,7 +168,6 @@ describe('SyncScheduler', () => {
     horizon = Date.now() / 1000 + 11 * 3600;
     await vi.advanceTimersByTimeAsync(EPG_TIMER_MS);
     expect(st.calls).toEqual(['epg:src_a']);
-    s.stop();
   });
 
   it('EPG older than 12 h is refreshed even with a far horizon', async () => {
@@ -140,7 +176,6 @@ describe('SyncScheduler', () => {
     s.start(() => ['src_a']);
     await vi.advanceTimersByTimeAsync(2_000);
     expect(st.calls).toEqual(['epg:src_a']);
-    s.stop();
   });
 
   it('fallback mode (autoRefresh false): no timers, offers "Update now" after 72 h', async () => {
