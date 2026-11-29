@@ -27,9 +27,10 @@ Each target writes `dist/<target>/`:
   core-js polyfills) plus the crossorigin strip of the player TV fixtures, so the app runs from `file://`.
 - Workers: library builds, `formats: ['iife']`, target chrome68 (+ es2017, see Deviations); `data.worker.ts` starts with explicit
   `core-js/actual/*` imports because plugin-legacy does not polyfill workers.
-- `targets/<t>/plugins.ui.ts` (descriptors of m3u/xtream/stalker, m3u/xtream resolvers, meta entries) and `plugins.worker.ts`
-  (m3u/xtream root entries) end in `satisfies AppPluginsUi` / `AppPluginsWorker`; `pnpm exec tsc -p targets/tsconfig.json`
-  checks every target's wiring.
+- `targets/browser.ui.ts` (descriptors of m3u/xtream/stalker, m3u/xtream resolvers, meta entries) and `targets/browser.worker.ts`
+  (m3u/xtream root entries) list only the plugins DESIGN §1.4 gives to all three targets. Each `targets/<t>/plugins.*.ts` adds its
+  target, and any plugin only that target has, and ends in `satisfies AppPluginsUi` / `AppPluginsWorker`;
+  `pnpm exec tsc -p targets/tsconfig.json` checks every target's wiring.
 
 At runtime the UI creates `new Worker('./data-worker.js')` and expects `ping` within 3 s. If the constructor throws (desktop
 Chromium on plain `file://`, CSP) or the ping times out, the **same** `data-worker.js` is loaded as a classic `<script>` and runs on
