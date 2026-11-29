@@ -95,6 +95,59 @@ describe('start-play', () => {
     expect(p.callsOf('stop')).toHaveLength(1);
   });
 
+  it('CH± drops a press that reads its row, only when there is a channel to step from', async () => {
+    const shown: number[] = [];
+    for (const [state, plays] of [
+      [{ status: 'playing', layout: 'preview', ref: req(9).ref }, []],
+      [{ status: 'playing', layout: 'hidden', ref: req(9).ref }, [1]],             // its stream is closing
+      [{ status: 'idle', layout: 'hidden', ref: req(9).ref }, [1]],
+      [{ status: 'playing', layout: 'preview', ref: { ...req(9).ref, kind: 'movie' } }, [1]],
+      [{ status: 'idle', layout: 'hidden' }, [1]],
+    ] as [Parameters<FakePlaybackController['setState']>[0], number[]][]) {
+      const p = new FakePlaybackController();
+      p.setState(state);
+      const s = createStarter(p);
+      const row = gate();
+      const pressed = s.start(press(row.wait, 1, shown));
+      s.zap(1);
+      row.open();
+      await pressed;
+      expect(p.callsOf('play').map((c) => c.args[0].ref.rid)).toEqual(plays);
+      expect(p.callsOf('zap').map((c) => c.args[0])).toEqual([1]);
+    }
+  });
+
+  it('a replaced play waits in turn(): CH± gives it back its turn; a newer play, a failure or leaving ends the wait', async () => {
+    const after: [string, (s: ReturnType<typeof createStarter>, row: ReturnType<typeof gate>) => void, number[], number][] = [
+      ['CH±', (s) => { s.zap(1); }, [1], 0],
+      ['a newer play', (_s, row) => { row.open(); }, [2], 0],
+      ['a failed row', (_s, row) => { row.fail(new Error('row')); }, [], 1],
+      ['leaving', (s) => { s.leave(); }, [], 1],
+    ];
+    for (const [name, act, want, stops] of after) {
+      const p = new FakePlaybackController();
+      const s = createStarter(p);
+      const shown: number[] = [];
+      const first = s.start(async (r) => {
+        await r.play(req(1));
+        await r.turn();
+        if (r.current()) { r.finish(); shown.push(1); }
+      });
+      const row = gate();
+      const second = s.start(press(row.wait, 2, shown)).catch(() => undefined);
+      await tick();
+      expect(shown, name).toEqual([]);
+      act(s, row);
+      await first;                                        // never left waiting
+      row.open();
+      await second;
+      expect(shown, name).toEqual(want);
+      expect(p.callsOf('stop'), name).toHaveLength(stops);
+      s.leave();
+      expect(p.callsOf('stop'), name).toHaveLength(stops);
+    }
+  });
+
   it('unmounting leaves: a play that is opening is stopped once, a row still being read is only dropped', async () => {
     const p = new FakePlaybackController();
     const shown: number[] = [];
