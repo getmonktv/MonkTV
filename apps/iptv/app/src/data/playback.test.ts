@@ -2585,6 +2585,15 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
     expect(player.loads.map((s) => s.startPosition)).toEqual([want]);
   });
 
+  it('a live channel after a recording is live again', async () => {
+    const { c } = setup({ maxConnections: 3 });
+    const catchup = { start: Date.now() / 1000 - 3600, durationSec: 1800 };
+    await c.play({ ref: rowOf(5).ref, row: rowOf(5), catchup });
+    expect(c.state()).toMatchObject({ live: false, catchup });
+    await play(c, 7);
+    expect([c.state().live, c.state().catchup]).toEqual([true, undefined]);
+  });
+
   describe('CH± starts from the channel that plays', () => {
     /** As Player calls it: no index. */
     const fromStart = (c: C) => c.play({ ref: rowOf(5).ref, row: rowOf(5), catchup: { start: Date.now() / 1000 - 3600, durationSec: 1800 } });

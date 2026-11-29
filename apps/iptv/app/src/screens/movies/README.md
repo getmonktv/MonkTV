@@ -9,9 +9,9 @@ The five screens in `screens/{home,movies,series,detail,search}` code against `s
 | File | What it holds |
 |---|---|
 | `movies/model.ts` | Pure grid model: `gridView(section, cat, sort)` (reps only, cached per section), `gridRows` (row start offsets as a `Uint32Array` or an `Array`), cell sizes, `posterUrl` (w185 on tv-low, §4.5), `hotRow` for the canPlay badge. The list choices the perf list probe measures are in `src/listProbe.ts` (`?listprobe=` sets them at start) |
-| `movies/store.ts` | Per-list zustand store: the focused position and the held-key detector (> 8 Hz → placeholders, `src` after 120 ms of rest) |
-| `movies/grid.tsx` | `PosterCell`, `PosterGrid` (LegendList of rows of N posters, `getFixedItemSize`, index keys, `drawDistance` = one row on TV), `CategoryRail` (200 ms focus rest), `SortBar` |
-| `movies/catalog.tsx` | Rail + sort bar + grid, shared by Movies and Series; emits `nav:category-painted` |
+| `movies/store.ts` | Per-list zustand store: the focused position (cleared when the remote leaves the posters), the scroll hook of the mounted grid (remote focus only) and the held-key detector (> 8 Hz → placeholders, `src` after 120 ms of rest) |
+| `movies/grid.tsx` | `PosterCell`, `PosterGrid` (LegendList of rows of N posters, `getFixedItemSize`, index keys, `drawDistance` = one row on TV), `CategoryRail` (200 ms focus rest; names and order: `settings/categories.ts`), `SortBar` |
+| `movies/catalog.tsx` | Categories (a button that opens the list on a small screen) + header with the sorts + grid, shared by Movies and Series; emits `nav:category-painted` |
 | `movies/hooks.ts` | `useUserTick`, `useSyncStatus` (subscriptions to `user.on` / `sync.on`) |
 | `movies/testkit.tsx` | Test-only: layout stubs for jsdom (ResizeObserver, `getBoundingClientRect`, `clientWidth/Height`), norigin `init`, the `harness()` around the w0 fakes |
 | `detail/progress.ts` | §2.1 rules: next episode, next-up for Continue watching (keys and the resume rule: `data/item-key.ts`) |
@@ -21,7 +21,7 @@ The five screens in `screens/{home,movies,series,detail,search}` code against `s
 
 ## Deviations
 
-- **canPlay badge on grid cells** uses a `RowView` built from the hot columns (`name`, `ext`, `containerExt`). `rid` is not a
+- **canPlay on grid cells** (only a 'no' shows anything) uses a `RowView` built from the hot columns (`name`, `ext`, `containerExt`). `rid` is not a
   hot column, so the badge row's `ref.rid` is the row index. The alternative was one `data.row()` RPC per visible poster. The
   detail screen uses real rows from `data.row()`.
 - **Versions picker**: `SectionView` (§5.18) does not expose the derive pass's `group` column. The group is rebuilt on the UI

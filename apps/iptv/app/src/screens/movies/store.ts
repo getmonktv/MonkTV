@@ -17,6 +17,10 @@ export interface GridState {
 export interface GridStore extends StoreApi<GridState> {
   /** Records a focus move at `now` (ms) and updates `held`. */
   move(pos: number, now?: number): void;
+  /** The remote left `pos`: it has no ring any more, unless another cell took the focus. */
+  leave(pos: number): void;
+  /** Set by the mounted grid: brings a position into view. */
+  readonly reveal: { current: ((pos: number) => void) | undefined };
   dispose(): void;
 }
 
@@ -32,5 +36,6 @@ export function createGridStore(): GridStore {
     if (timer !== undefined) clearTimeout(timer);
     timer = setTimeout(() => { timer = undefined; if (store.getState().held) store.setState({ held: false }); }, HELD_REST_MS);
   };
-  return Object.assign(store, { move, dispose: () => { if (timer !== undefined) clearTimeout(timer); } });
+  const leave = (pos: number) => { if (store.getState().focused === pos) store.setState({ focused: -1 }); };
+  return Object.assign(store, { move, leave, reveal: { current: undefined }, dispose: () => { if (timer !== undefined) clearTimeout(timer); } });
 }

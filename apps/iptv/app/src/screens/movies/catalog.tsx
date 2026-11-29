@@ -1,20 +1,41 @@
-// Category rail + sort bar + poster grid over reps(cat), shared by the Movies and Series screens (DESIGN §5.3).
+// Categories, a header (category, count, sort) and the poster grid over reps(cat), shared by Movies and Series
+// (DESIGN §5.3; look: design A).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { allowedOf, isBlocked, lockNow, useAccess, useHidden } from '../../data/access';
 import { setFocus } from '../../focus';
 import { useServices } from '../../services';
+import { PillButton } from '../../ui/press';
+import { color, themed, useUi } from '../../ui/theme';
 import { PinPrompt } from '../access/PinPrompt';
 import type { MediaKind, ScreenProps, SortKey } from '../../contracts';
-import { ALL, cellSize, columnsFor, gridView, hotRow, isTv, LOCKED, RELOCK, sortsFor, validSort } from './model';
+import { ALL, cellSize, columnsFor, countText, gridView, hotRow, isTv, LOCKED, RELOCK, sortsFor, validSort } from './model';
+import { useScreenKeys } from '../live/keys';
 import { createGridStore } from './store';
 import { useSyncStatus, useUserTick, useVerdictRev } from './hooks';
-import { CategoryRail, PosterGrid, SortBar, colors, railEntries, type CellContext } from './grid';
+import { CategoryRail, PosterGrid, SortBar, railEntries, railWidth, type CellContext } from './grid';
 import type { GridStrings } from './strings';
 
 /** Rail focus applies after this much focus rest (§5.3). */
 export const RAIL_REST_MS = 200;
-const RAIL_WIDTH = 240;
+
+const styles = themed((u) => {
+  const { pad } = cellSize(u);
+  return StyleSheet.create({
+    root: { flex: 1, flexDirection: u.stacked ? 'column' : 'row', backgroundColor: color.bg, paddingLeft: u.stacked ? 0 : u.gutter },
+    // The grid's own padding is the room for the focus ring: the posters line up with the header.
+    main: { flex: 1, minWidth: 0, marginLeft: u.stacked ? u.gutter - pad : u.px(40) - pad, paddingRight: u.stacked ? 0 : u.gutter - pad * 2 },
+    pin: { flex: 1, minWidth: 0 },
+    picker: { flexDirection: 'row', paddingHorizontal: u.gutter, paddingTop: 4 },
+    header: u.stacked
+      ? { paddingLeft: pad, paddingRight: u.gutter }
+      : { flexDirection: 'row', alignItems: 'center', height: u.px(72), paddingLeft: pad },
+    titles: { flexDirection: 'row', alignItems: 'baseline', flexGrow: 1, flexShrink: 1, minWidth: 0, ...(u.stacked ? { marginTop: 4 } : { marginRight: u.px(24) }) },
+    title: { ...u.type.h2, color: color.text, flexShrink: 1 },
+    count: { ...u.type.meta, color: color.text3, marginLeft: u.stacked ? 10 : u.px(18), flexShrink: 0 },
+    none: { ...u.type.bodyLg, color: color.text2, padding: u.gutter },
+  });
+});
 
 export interface CatalogScreenProps extends ScreenProps {
   kind: Extract<MediaKind, 'movie' | 'series'>;
@@ -24,7 +45,9 @@ export interface CatalogScreenProps extends ScreenProps {
 
 export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScreenProps): ReactElement {
   const services = useServices();
-  const { data, playback, target, marks } = services;
+  const { data, playback, target, marks, keys, locale } = services;
+  const u = useUi(target.deviceClass);
+  const st = styles(u);
   const source = data.activeSource();
   // Re-read the section when sync commits a new generation.
   useSyncStatus(data);
@@ -47,22 +70,29 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
   const entries = useMemo(() => {
     if (!section || !source) return [];
     const g = data.user.groups(source);
-    return railEntries(section, strings, g.hidden, rule, relock);
+    return railEntries(section, strings, g, rule, relock);
   }, [section, source, strings, data.user, userTick, rule, relock]);
   const view = useMemo(() => (section && cat !== LOCKED ? allowedOf(gridView(section, cat, effSort), blocked) : new Uint32Array(0)), [section, cat, effSort, blocked]);
 
-  const { width } = useWindowDimensions();
-  const cell = cellSize(target.deviceClass);
-  const cols = columnsFor(Math.max(0, width - RAIL_WIDTH - 32), cell);
+  const cell = useMemo(() => cellSize(u), [u]);
+  const cols = columnsFor(u.width - u.gutter * 2 - (u.stacked ? 0 : railWidth(u) + u.px(40)), cell);
   const tv = isTv(target);
 
+  const sortRef = useRef(effSort);
+  sortRef.current = effSort;
   // A new verdict table makes a new context, so mounted cells re-read their badge once.
   const verdictRev = useVerdictRev(playback);
   const ctx = useMemo<CellContext | undefined>(() => section && source ? {
-    section, store, cell, deviceClass: target.deviceClass, strings, prefix: kind,
+    section, store, u, cell, deviceClass: target.deviceClass, strings, prefix: kind,
     canPlay: (i) => playback.canPlay(hotRow(source, kind, section, i)),
     open: (i) => { if (!isBlocked(data, source, kind, i)) nav.push('detail', { kind, idx: i }); },
-  } : undefined, [data, section, source, store, cell.width, target.deviceClass, strings, kind, playback, nav, verdictRev]);
+    // The sort control is at the right: the first posters would go straight to the section menu.
+    up: (pos) => {
+      if (pos >= cols) return false;
+      void setFocus(`${kind}-sort-${sortRef.current}`);
+      return true;
+    },
+  } : undefined, [data, section, source, store, u, cell, cols, target.deviceClass, strings, kind, playback, nav, verdictRev]);
 
   // nav:category-painted from the passive effect of the commit that swapped the category: React runs it after the browser
   // painted that commit (§6: measured after the 200 ms rest).
@@ -88,7 +118,18 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
     applyCat(ALL);
     setTimeout(() => void setFocus(`${kind}-rail-${ALL}`), 0);
   }, [applyCat, kind]);
+  // A small screen: the categories open over the grid, and Back closes them first.
+  const [picking, setPicking] = useState(false);
+  const open = picking && u.stacked;
+  const host = useRef<View | null>(null);
+  useScreenKeys(host, keys, useCallback((k) => {
+    if (k.action !== 'back' || !open) return false;
+    setPicking(false);
+    return true;
+  }, [open]));
+  const togglePicking = useCallback(() => setPicking((p) => !p), []);
   const pressRail = useCallback((id: number) => {
+    setPicking(false);
     if (id === RELOCK) { lockNow(); toAll(); return; }
     applyCat(id);
     if (id === LOCKED) setTimeout(() => void setFocus('live-pin-1'), 0);
@@ -99,21 +140,28 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
     marks('nav:category-painted');
   }, [cat, marks]);
 
-  if (!section || !source || !ctx) {
-    return <View testID={`screen-${kind === 'movie' ? 'movies' : 'series'}`} style={{ flex: 1, backgroundColor: colors.bg }}><Text style={{ color: colors.dim, padding: 24 }}>{strings.noCatalog}</Text></View>;
-  }
+  const screenId = `screen-${kind === 'movie' ? 'movies' : 'series'}`;
+  if (!section || !source || !ctx) return <View testID={screenId} style={st.root}><Text style={st.none}>{strings.noCatalog}</Text></View>;
+  const heading = (cat === ALL ? undefined : entries.find((e) => e.id === cat)?.name) ?? title;
+  const rail = <CategoryRail entries={entries} active={cat} prefix={kind} u={u} locale={locale} restMs={RAIL_REST_MS} onApply={applyCat} onPress={pressRail} />;
+  const count = `${countText(view.length, locale)} ${strings.items}`;
   return (
-    <View testID={`screen-${kind === 'movie' ? 'movies' : 'series'}`} style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.bg }}>
-      <CategoryRail entries={entries} active={cat} prefix={kind} restMs={RAIL_REST_MS} onApply={applyCat} onPress={pressRail} width={RAIL_WIDTH} />
-      {cat === LOCKED ? <PinPrompt onUnlocked={toAll} /> : <View style={{ flex: 1, paddingHorizontal: 16 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={{ color: colors.text, fontSize: 22, fontWeight: '600', marginRight: 16 }} accessibilityRole="header">{title}</Text>
-          <Text style={{ color: colors.dim }} testID={`${kind}-count`}>{`${view.length} ${strings.items}`}</Text>
+    <View ref={host} testID={screenId} style={st.root}>
+      {u.stacked
+        ? <View style={st.picker}>
+            <PillButton testID={`${kind}-categories`} label={`${cat === ALL ? strings.allCategories : heading}  ${open ? '▴' : '▾'}`} active={open} onPress={togglePicking} />
+          </View>
+        : rail}
+      {open ? rail : cat === LOCKED ? <View style={st.pin}><PinPrompt onUnlocked={toAll} /></View> : <View style={st.main}>
+        <View style={[st.header, u.stacked ? null : { width: cell.pad + cols * (cell.width + cell.gap) - cell.gap }]}>
+          <View style={st.titles}>
+            <Text style={st.title} accessibilityRole="header" numberOfLines={1} testID={`${kind}-heading`}>{heading}</Text>
+            <Text style={st.count} testID={`${kind}-count`}>{count}</Text>
+          </View>
+          <SortBar sorts={sortsFor(section)} active={effSort} prefix={kind} u={u} strings={strings} onPick={setSort} />
         </View>
-        <SortBar sorts={sortsFor(section)} active={effSort} prefix={kind} strings={strings} onPick={setSort} />
         <PosterGrid view={view} cols={cols} ctx={ctx} tv={tv} viewKey={`${cat}:${effSort}`} testID={`${kind}-grid`} />
       </View>}
     </View>
   );
 }
-

@@ -4,8 +4,10 @@
 // after save, parental PIN lockout with fake timers, groups, EPG offsets, diagnostics redaction and export.
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { RowFlag } from '../../contracts';
 import { isUnlocked, lockNow, unlock } from '../../data/access';
 import { init } from '../../focus';
+import { createSettingsBackend } from '../../shell/settings';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { Screen } from './index';
 import { diagnosticsLines } from './Sections';
@@ -33,6 +35,19 @@ describe('sources', () => {
     expect(row.textContent).toContain('Account: active');
     expect(row.textContent).toContain('Expires: January 15, 2027');
     expect(row.textContent).toContain('Connections: 1 of 3');
+  });
+
+  it('says when the account was checked: the status and the connections are not live', async () => {
+    const h = harness();
+    const rec = { ...h.data.sources()[0]!, addedAt: Date.UTC(2026, 10, 3, 12) };
+    vi.spyOn(h.data, 'sources').mockReturnValue([rec]);
+    await h.backend.set(PREF.sourceAccount(FAKE_SOURCE_ID), { status: 'active', maxConnections: 3, activeConnections: 1 });
+    open(h);
+    expect(screen.getByTestId(`source-${FAKE_SOURCE_ID}-account-checked`).textContent).toBe('Account details from November 3, 2026, when the source was added.');
+    cleanup();
+    await h.backend.del(PREF.sourceAccount(FAKE_SOURCE_ID));
+    open(h);
+    expect(screen.queryByTestId(`source-${FAKE_SOURCE_ID}-account-checked`)).toBeNull();
   });
 
   it('remove asks for confirmation, then removes and wipes the source keys', async () => {
@@ -75,7 +90,8 @@ describe('sources', () => {
     expect(ua.readOnly).toBe(true);
     expect(screen.getByTestId(`setting-${FAKE_SOURCE_ID}-userAgent-note`).textContent).toContain('NETWORK_HEADERS_UNSUPPORTED');
     await click(`setting-${FAKE_SOURCE_ID}-formatPreference`);
-    expect(screen.getByTestId(`setting-${FAKE_SOURCE_ID}-formatPreference`).textContent).toBe('Live format: m3u8');
+    expect(screen.getByTestId(`setting-${FAKE_SOURCE_ID}-formatPreference`).getAttribute('aria-label')).toBe('Live format: m3u8');
+    expect(screen.getByTestId(`setting-${FAKE_SOURCE_ID}-formatPreference`).textContent).toBe('Live formatm3u8›');
     type(`setting-${FAKE_SOURCE_ID}-epgUrl`, 'https://epg.example.invalid/guide.xml.gz');
     await click(`setting-${FAKE_SOURCE_ID}-save`);
     expect(h.backend.get(PREF.sourceSettings(FAKE_SOURCE_ID))).toEqual({ formatPreference: 'm3u8', epgUrl: 'https://epg.example.invalid/guide.xml.gz' });
@@ -110,7 +126,8 @@ describe('metadata', () => {
     expect(screen.queryByTestId('meta-cinemeta-enabled')).toBeNull();
     await click('meta-cinemeta-accept');
     expect(h.backend.get(PREF.metaEnabled('cinemeta'))).toBe(true);
-    expect(screen.getByTestId('meta-cinemeta-enabled').textContent).toBe('Use Cinemeta: On');
+    expect(screen.getByTestId('meta-cinemeta-enabled').getAttribute('aria-label')).toBe('Use Cinemeta: On');
+    expect(screen.getByTestId('meta-cinemeta-enabled').textContent).toBe('Use CinemetaOn');
     // TMDB: toggle disabled until a key is saved; the key is never echoed back
     expect(screen.getByTestId('meta-tmdb-enabled').getAttribute('aria-disabled')).toBe('true');
     type('meta-tmdb-apiKey-input', 'tmdbKeySynthetic456');
@@ -126,6 +143,34 @@ describe('metadata', () => {
     expect(h.backend.get(PREF.metaEnabled('tmdb'))).toBe(false);
     await click('settings-tab-about');
     expect(screen.getByTestId('about-tmdb-attribution').textContent).toBe('This product uses the TMDB API but is not endorsed or certified by TMDB.');
+  });
+});
+
+describe('a saved secret that is read after the screen opens', () => {
+  it('replaces the empty field and enables the provider; its value never shows', async () => {
+    const h = harness();
+    let release = (): void => undefined;
+    const settings = createSettingsBackend({ get: () => undefined, set: () => undefined }, {
+      read: async (keys) => { await new Promise<void>((r) => { release = r; }); return { [keys[0]!]: 'tmdbKeySaved789' }; },
+      write: async () => undefined,
+    });
+    h.services.settings = settings;
+    const done = settings.hydrate([PREF.metaSecret('tmdb', 'apiKey')]);
+    open(h, 'meta');
+    expect(screen.getByTestId('meta-tmdb-apiKey-input')).toBeTruthy();
+    expect(screen.getByTestId('meta-tmdb-enabled').getAttribute('aria-disabled')).toBe('true');
+    await act(async () => { release(); await done; });
+    expect(screen.getByTestId('meta-tmdb-apiKey-masked').textContent).toBe('API key: •••••••• Saved (hidden)');
+    expect(screen.queryByTestId('meta-tmdb-apiKey-input')).toBeNull();
+    expect(screen.getByTestId('meta-tmdb-enabled').getAttribute('aria-disabled')).toBeNull();
+    expect(document.body.innerHTML).not.toContain('tmdbKeySaved789');
+    // Replacing it keeps the field open until it is saved.
+    await click('meta-tmdb-apiKey-replace');
+    expect(screen.getByTestId('meta-tmdb-apiKey-input')).toBeTruthy();
+    type('meta-tmdb-apiKey-input', 'tmdbKeyNew');
+    await click('meta-tmdb-apiKey-save');
+    expect(screen.getByTestId('meta-tmdb-apiKey-masked')).toBeTruthy();
+    expect(settings.secrets.get(PREF.metaSecret('tmdb', 'apiKey'))).toBe('tmdbKeyNew');
   });
 });
 
@@ -303,6 +348,88 @@ describe('EPG and player', () => {
     await click('player-audio');
     expect(h.backend.get(PREF.previews)).toBe(true);
     expect(h.backend.get(PREF.audioLang)).toBe('it');
+  });
+});
+
+describe('EPG of another source', () => {
+  const OTHER = 'src_other';
+  function two() {
+    const h = harness();
+    const live = h.data.section(FAKE_SOURCE_ID, 'live')!;
+    let active = FAKE_SOURCE_ID;
+    vi.spyOn(h.data, 'activeSource').mockImplementation(() => active);
+    const section = h.data.section.bind(h.data);
+    vi.spyOn(h.data, 'section').mockImplementation((s, k) => (s === OTHER ? (k === 'live' ? live : undefined) : section(s, k)));
+    return { h, pick: (id: string) => { active = id; act(() => { h.data.emitSync({ source: id, phase: 'idle' }); }); } };
+  }
+  it('a source change shows and saves the offsets of the new source; the channel goes, the guide URL stays', async () => {
+    const { h, pick } = two();
+    await h.backend.set(PREF.epgOffsetSource(FAKE_SOURCE_ID), 60);
+    await h.backend.set(PREF.epgOffsetSource(OTHER), -90);
+    open(h, 'epg');
+    type('epg-url-new', 'https://epg.example.invalid/typed.xml');
+    type('epg-channel-number', '5');
+    await click('epg-channel-find');
+    await click('epg-offset-channel-plus');
+    const first = h.backend.get(PREF.epgOffsetChannels(FAKE_SOURCE_ID));
+    expect(screen.getByTestId('epg-offset-source').textContent).toContain('+60 min');
+    pick(OTHER);
+    expect(screen.getByTestId('epg-offset-source').textContent).toContain('-90 min');
+    expect((screen.getByTestId('epg-url-new') as HTMLInputElement).value).toBe('https://epg.example.invalid/typed.xml');
+    expect((screen.getByTestId('epg-channel-number') as HTMLInputElement).value).toBe('');
+    expect(screen.queryByTestId('epg-offset-channel')).toBeNull();
+    await click('epg-offset-source-plus');
+    expect([h.backend.get(PREF.epgOffsetSource(FAKE_SOURCE_ID)), h.backend.get(PREF.epgOffsetSource(OTHER))]).toEqual([60, -60]);
+    expect([h.backend.get(PREF.epgOffsetChannels(FAKE_SOURCE_ID)), h.backend.get(PREF.epgOffsetChannels(OTHER))]).toEqual([first, undefined]);
+    pick(FAKE_SOURCE_ID);
+    expect(screen.getByTestId('epg-offset-source').textContent).toContain('+60 min');
+  });
+  it('a channel found late for the source left meanwhile is not selected', async () => {
+    const { h, pick } = two();
+    let answer = (): void => undefined;
+    const row = h.data.row.bind(h.data);
+    vi.spyOn(h.data, 'row').mockImplementation(async (...a) => { await new Promise<void>((r) => { answer = r; }); return row(...a); });
+    open(h, 'epg');
+    type('epg-channel-number', '5');
+    await click('epg-channel-find');
+    pick(OTHER);
+    await act(async () => { answer(); await new Promise((r) => setTimeout(r, 0)); });
+    expect(screen.queryByTestId('epg-offset-channel')).toBeNull();
+    expect(screen.queryByTestId('epg-channel-msg')).toBeNull();
+  });
+  it('a setting changed elsewhere updates the screen', async () => {
+    const h = harness();
+    open(h, 'epg');
+    await act(async () => { await h.backend.set(PREF.epgOffsetSource(FAKE_SOURCE_ID), 120); });
+    expect(screen.getByTestId('epg-offset-source').textContent).toContain('+120 min');
+  });
+});
+
+describe('the channel number of an EPG offset', () => {
+  it('skips separators: the next channel with the same number answers, else none does', async () => {
+    const h = harness();
+    const s = h.data.section(FAKE_SOURCE_ID, 'live')!;
+    const sep = Array.from(s.flags).findIndex((f) => !!(f & RowFlag.separator));
+    const num = Uint32Array.from(s.num!);
+    num[sep] = 5;                                         // a separator before the channel 5
+    const only = Array.from(s.flags).findIndex((f, i) => i > sep && !!(f & RowFlag.separator));
+    num[only] = 7777;
+    const twin = num.lastIndexOf(0) - 1;
+    num[twin] = 5;                                        // a later duplicate
+    let sec = { ...s, num } as typeof s;
+    vi.spyOn(h.data, 'section').mockImplementation(() => sec);
+    open(h, 'epg');
+    const find = async (n: string) => {
+      type('epg-channel-number', n);
+      await click('epg-channel-find');
+      return screen.getByTestId('epg-channel-msg').textContent;
+    };
+    expect(await find('5')).toBe(s.name(s.num!.indexOf(5)));
+    expect(await find('7777')).toBe('No channel with this number');
+    expect(await find('99999')).toBe('No channel with this number');
+    const { num: _none, ...bare } = s;
+    sec = bare;
+    expect(await find('5')).toBe('No channel with this number');
   });
 });
 

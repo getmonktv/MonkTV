@@ -90,7 +90,7 @@ const PinKey = memo(function PinKey({ id, d, onDigit }: { id: string; d: number;
   const { ref, focused, hovered, hoverIn, hoverOut } = usePress({ onPress: press, focusKey: id });
   return (
     <Pressable ref={ref} testID={id} accessibilityRole="button" accessibilityLabel={String(d)} onPress={press} onHoverIn={hoverIn} onHoverOut={hoverOut}
-      style={[st.key, hovered ? st.keyHover : null, focused ? st.keyFocused : null, focusScale(u, focused)]}>
+      style={[st.key, d === 0 ? st.zero : null, hovered ? st.keyHover : null, focused ? st.keyFocused : null, focusScale(u, focused)]}>
       <Text style={[st.keyText, focused ? st.keyTextFocused : null]}>{String(d)}</Text>
     </Pressable>
   );
@@ -106,6 +106,8 @@ const styles = themed((u) => {
     message: { ...u.type.meta, color: color.warn, marginTop: gap },
     keypad: { flexDirection: 'row', flexWrap: 'wrap', width: 3 * (key + gap), marginTop: gap * 1.5, marginBottom: gap },
     key: { width: key, height: key, marginRight: gap, marginBottom: gap, borderRadius: u.radius.card, alignItems: 'center', justifyContent: 'center', backgroundColor: color.pill },
+    // Under the 8, as on a phone.
+    zero: { marginLeft: key + gap },
     keyHover: { backgroundColor: color.pillHover },
     keyFocused: { backgroundColor: color.focus },
     keyText: { ...u.type.title, color: color.text },

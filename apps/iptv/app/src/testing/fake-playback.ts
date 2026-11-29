@@ -49,7 +49,7 @@ export class FakePlaybackController implements PlaybackController {
     this.calls.push({ method: 'play', args: [req] });
     const live = req.ref.kind === 'live' && !req.catchup;
     this.setState({ status: 'loading', ref: req.ref, row: req.row, live, error: null, currentTime: 0,
-      ...(req.catchup ? { catchup: req.catchup } : {}) });
+      catchup: req.catchup });
     const n = this.calls.length;
     const settle = (): void => {
       // A newer play or stop replaced this one while it was held.

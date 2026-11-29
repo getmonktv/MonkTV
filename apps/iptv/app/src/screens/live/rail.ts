@@ -4,6 +4,7 @@
 import { RowFlag } from '../../contracts';
 import type { GroupPrefs, ItemKey, SectionView, SourceId } from '../../contracts';
 import { perSection } from '../../data/section-memo';
+import { categoryList } from '../settings/categories';
 import type { LiveStrings } from './strings';
 
 export type RailEntry =
@@ -82,7 +83,6 @@ export function buildRail(o: RailInput): RailEntry[] {
   const { section: s, t } = o;
   const stats = sectionStats(s);
   const hidden = new Set(o.prefs?.hidden ?? []);
-  const renamed = o.prefs?.renamed ?? {};
   const locked = o.locked ?? new Set<number>();
   const { blocked, indexOf } = o;
   const keysCount = (keys: readonly ItemKey[]): number => {
@@ -104,10 +104,7 @@ export function buildRail(o: RailInput): RailEntry[] {
   }
   if (stats.archive.length - hiddenArchive > 0) out.push({ id: 'catchup', kind: 'catchup', label: t.catchup, count: stats.archive.length - hiddenArchive });
   out.push({ id: 'all', kind: 'all', label: t.all, count: stats.channels - hiddenRows });
-  const cats = s.categories
-    .map((c, i) => ({ c, i }))
-    .filter(({ c, i }) => !hidden.has(c.rid) && !locked.has(i))
-    .sort((a, b) => a.c.order - b.c.order || a.i - b.i);
+  const cats = categoryList(s.categories, o.prefs).filter(({ c, i }) => !hidden.has(c.rid) && !locked.has(i));
   for (let k = 0; k < cats.length;) {
     const prefix = runPrefix(cats[k]!.c.name);
     let end = k + 1;
@@ -119,11 +116,11 @@ export function buildRail(o: RailInput): RailEntry[] {
       out.push({ id: `run:${run}`, kind: 'run', label, count: members.length, cats: members });
     }
     for (let j = k; j < end; j++) {
-      const { c, i } = cats[j]!;
+      const { i, name } = cats[j]!;
       let count = stats.counts[i]!;
       // An open category may hold blocked rows too: flagged adult, or also in a locked category.
       if (blocked && hiddenRows) { const m = s.members(i); for (let q = 0; q < m.length; q++) if (blocked[m[q]!] && !(s.flags[m[q]!]! & RowFlag.separator)) count--; }
-      out.push({ id: `cat:${i}`, kind: 'group', label: renamed[c.rid] ?? c.name, count, cat: i, ...(run ? { run } : {}) });
+      out.push({ id: `cat:${i}`, kind: 'group', label: name, count, cat: i, ...(run ? { run } : {}) });
     }
     k = end;
   }
@@ -133,6 +130,23 @@ export function buildRail(o: RailInput): RailEntry[] {
   if (lockedShown || hiddenRows) out.push({ id: 'locked', kind: 'locked', label: t.locked, count: lockedShown });
   if (o.relock) out.push({ id: 'relock', kind: 'relock', label: t.lockAgain, count: 0 });
   return out;
+}
+
+/** The same entry in the section that replaced `old`: a category keeps its rid, not its index. undefined = it is gone. */
+export function moveRailId(old: SectionView, next: SectionView, id: string): string | undefined {
+  const m = /^cat:(\d+)$/.exec(id);
+  if (!m || old === next) return id;
+  const rid = old.categories[Number(m[1])]?.rid;
+  const i = rid === undefined ? -1 : next.categories.findIndex((c) => c.rid === rid);
+  return i < 0 ? undefined : `cat:${i}`;
+}
+
+/** The channels of All, Catch-up or a category (separators left out), hidden ones included; undefined for the entries
+ *  that also depend on user state. */
+export function railRows(s: SectionView, id: string): number[] | undefined {
+  const m = /^cat:(\d+)$/.exec(id);
+  const rows = m ? (Number(m[1]) < s.categories.length ? s.members(Number(m[1])) : undefined) : id === 'all' ? s.order('provider') : id === 'catchup' ? sectionStats(s).archive : undefined;
+  return rows && Array.from(rows).filter((i) => !(s.flags[i]! & RowFlag.separator));
 }
 
 /** The rail as shown: groups of a collapsed run are left out. */

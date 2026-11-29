@@ -24,6 +24,16 @@ describe('Series grid', () => {
     expect(h.pushes[0]).toEqual({ screen: 'detail', params: { kind: 'series', idx: first } });
   });
 
+  it('the order and the names chosen in Settings apply to the rail', async () => {
+    const h = harness();
+    const cats = h.data.section(FAKE_SOURCE_ID, 'series')!.categories;
+    await h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: { [cats[1]!.rid]: 'My series' }, locked: [], order: [cats[2]!.rid, cats[1]!.rid] });
+    const { container } = renderScreen(Screen, h);
+    await settle();
+    expect(Array.from(container.querySelectorAll('[role="tab"][data-testid^="rail-"]')).slice(0, 4).map((e) => e.getAttribute('aria-label')))
+      .toEqual([strings.en.all, cats[2]!.name, 'My series', cats[0]!.name]);
+  });
+
   it('locked → unlocked (in another screen) → relocked', async () => {
     const h = harness();
     const sec = h.data.section(FAKE_SOURCE_ID, 'series')!, hidden = new Set(sec.members(1));

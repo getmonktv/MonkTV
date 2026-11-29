@@ -1,11 +1,11 @@
 // Channel list views for a rail entry, numbering modes and number lookup (DESIGN §5.3 Live row, §5.5).
 // The list `data` is the SectionView index view itself; `listData` selects a Uint32Array or an Array.from copy (w4 measures both).
 import { RowFlag } from '../../contracts';
-import type { DataClient, ItemKey, SectionView, SourceId } from '../../contracts';
+import type { ItemKey, SectionView } from '../../contracts';
 import { allowedOf } from '../../data/access';
 import { perSection } from '../../data/section-memo';
-import { indexOfKey, rememberKey, resolveRow } from './session';
-import { liveKeyPrefix, sectionStats, type RailEntry } from './rail';
+import { indexOfKey } from './session';
+import { sectionStats, type RailEntry } from './rail';
 
 export type NumberingMode = 'provider' | 'group' | 'sequential';
 export type ListDataMode = 'array' | 'typed';
@@ -34,7 +34,7 @@ function rawIndexes(s: SectionView, e: RailEntry | undefined, keys?: { favorites
     case 'history': {
       const list = (e.kind === 'favorites' ? keys?.favorites : keys?.history) ?? [];
       const idx: number[] = [];
-      for (const k of list) { const i = indexOfKey(k); if (i !== undefined && i < s.count) idx.push(i); }
+      for (const k of list) { const i = indexOfKey(k, s); if (i !== undefined) idx.push(i); }
       return Uint32Array.from(idx);
     }
   }
@@ -111,30 +111,4 @@ export function initials(name: string): string {
 export function stepChannel(s: SectionView, list: ListData, pos: number, d: 1 | -1): number {
   for (let p = pos + d; p >= 0 && p < list.length; p += d) if (!(s.flags[list[p]!]! & RowFlag.separator)) return p;
   return -1;
-}
-
-/**
- * Favorites/History keys whose index this session has not learnt yet: resolved by a bounded background scan of
- * data.row in chunks (SectionView has no rid column, §5.18). Stops as soon as every key is found.
- */
-export async function learnKeys(data: DataClient, source: SourceId, s: SectionView, keys: readonly ItemKey[], signal: { aborted: boolean }, chunk = 128): Promise<boolean> {
-  const p = liveKeyPrefix(source);
-  const missing = new Set(keys.filter((k) => k.startsWith(p) && indexOfKey(k) === undefined));
-  if (!missing.size) return false;
-  // Clients with a rid lookup (the worker's rid → index map) answer each key directly; otherwise scan rows in chunks.
-  const lookup = (data as DataClient & { indexOf?: (ref: { source: SourceId; kind: 'live'; rid: string }) => number | Promise<number> }).indexOf;
-  if (typeof lookup === 'function') {
-    await Promise.all(Array.from(missing).map(async (k) => {
-      const i = await lookup.call(data, { source, kind: 'live', rid: k.slice(p.length) });
-      if (i >= 0 && i < s.count) rememberKey(k, i);
-    }));
-    return true;
-  }
-  for (let start = 0; start < s.count && missing.size && !signal.aborted; start += chunk) {
-    const idx: number[] = [];
-    for (let i = start; i < Math.min(s.count, start + chunk); i++) if (!(s.flags[i]! & RowFlag.separator)) idx.push(i);
-    const rows = await Promise.all(idx.map((i) => resolveRow(data, source, i)));
-    for (const r of rows) missing.delete(`${source}|live|${String(r.ref.rid)}` as ItemKey);
-  }
-  return true;
 }

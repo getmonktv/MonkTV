@@ -8,3 +8,10 @@ export function nowNextAt(w: EpgWindow, k: number): { now?: Programme; next?: Pr
   const p = (j: number): Programme => ({ start: w.start[j]!, stop: w.stop[j]!, title: w.title[j] ?? '' });
   return { ...(b > a ? { now: p(a) } : {}), ...(b - a > 1 ? { next: p(a + 1) } : {}) };
 }
+
+/** Every programme of one channel in a packed answer, in order. */
+export function programmesAt(w: EpgWindow, k: number): Programme[] {
+  const out: Programme[] = [];
+  for (let j = w.offsets[k] ?? 0; j < (w.offsets[k + 1] ?? 0); j++) out.push({ start: w.start[j]!, stop: w.stop[j]!, title: w.title[j] ?? '' });
+  return out;
+}

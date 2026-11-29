@@ -155,11 +155,12 @@ export function detailParams(data: DataClient, kind: Kind, source: SourceId, idx
 export interface PlayServices { data: DataClient; playback: PlaybackController }
 
 /** The stream is open: shows the Player, or stops it when its row was hidden meanwhile. */
-function show(press: StartRequest, playback: PlaybackController, nav: Nav, guard: RowGuard): void {
+function show(press: StartRequest, playback: PlaybackController, nav: Nav, guard: RowGuard, episode?: Episode): void {
   if (!press.current()) return;
   press.finish();
-  if (guard.ok()) nav.push('player');
-  else void playback.stop();
+  if (!guard.ok()) void playback.stop();
+  else if (episode) nav.push('player', { season: episode.season, ep: episode.ep });
+  else nav.push('player');
 }
 
 /** Starts a channel from an explicit press, then shows the Player. Never a hidden one. */
@@ -187,5 +188,5 @@ export async function playItem(press: StartRequest, { data, playback }: PlayServ
   void data.user.pushHistory(itemKeyOf(r.ref));
   const row = loc ? Object.assign({}, r, { loc, ext: episode?.ext ?? r.ext }) : r;
   await press.play({ ref: r.ref, row, ...(episode ? { episode: { rid: episode.rid, ...(episode.ext !== undefined ? { ext: episode.ext } : {}) } } : {}) });
-  show(press, playback, nav, guard);
+  show(press, playback, nav, guard, episode);
 }

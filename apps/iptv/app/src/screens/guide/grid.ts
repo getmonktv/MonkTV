@@ -59,3 +59,6 @@ export function cellBox(start: number, stop: number, from: number, widthSec = TV
   const l = Math.max(start, from), r = Math.min(stop, from + widthSec);
   return { left: (l - from) / widthSec, width: Math.max(0, r - l) / widthSec };
 }
+
+/** A separator row as a header, with Live's rule: the name without its decoration, or as it is when nothing is left. */
+export const separatorLabel = (name: string): string => name.replace(/^[\s\-=_*~#.•★⭐]+|[\s\-=_*~#.•★⭐]+$/gu, '') || name;

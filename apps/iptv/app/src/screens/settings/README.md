@@ -11,9 +11,10 @@ is imported.
 |---|---|
 | `settings/model.ts` | Pure view-model: form fields from a descriptor's `form`/`settings`, validation, `SourceInput` from form values, the live detection preview (`detectInput`), the message for every `AddSourceResult`, "catalog too large (N of M)", account lines, cached `Intl.DateTimeFormat` |
 | `settings/AddSource.tsx` | Add-source flow shared by both screens: paste-a-link field, one tab per descriptor, preview, submit → `data.addSource`, outcome and its actions (keep as M3U, try again, done) |
-| `settings/controls.tsx` | Focusable Button/Toggle/Choice/TextField. TextField: the IME opens on OK only (`tabIndex -1`, norigin `onEnterPress` focuses the input), Back closes the IME first (Backspace still edits), arrows are suspended while it is open (`onArrowPress` returns false) |
+| `settings/controls.tsx` | The look (design A) and the focusable Button/Toggle/Choice/SectionTab/TextField; `ScrollPage` scrolls to the control the remote focuses. TextField: the IME opens on OK only (`tabIndex -1`, norigin `onEnterPress` focuses the input), Back closes the IME first (Backspace still edits), arrows are suspended while it is open (`onArrowPress` returns false) |
 | `settings/Sources.tsx` | Sources list: active source, mode banner, re-probe note, account status/expiry/connections, refresh, remove with confirmation, per-source settings (User-Agent disabled on web/TV with the `NETWORK_HEADERS_UNSUPPORTED` text) |
 | `settings/Sections.tsx` | EPG URLs and offsets (per source and per channel), metadata providers (Cinemeta opt-in with disclosure, TMDB key masked after save), About (TMDB attribution), parental PIN, groups (hide/rename/reorder/lock, 20 per page), player preferences, diagnostics view + export |
+| `settings/categories.ts` | `categoryList`: the one rule for the order and the names of the categories (Groups, Movies, Series; Live and Guide can use it) |
 | `settings/pin.ts` | 5 wrong tries → 5 min lockout, kept per `UserState.pin` object |
 | `settings/prefs.ts` | `SettingsBackend` seam and its key names (`PREF`) |
 | `settings/download.web.ts` | Blob + `<a download>` export, called only when `Platform.OS === 'web'` |
@@ -23,7 +24,7 @@ is imported.
 ## Deviations
 
 - **Settings persistence seam.** The §5.18 contracts give screens no prefs or secrets API. Both screens read an optional
-  `settings: SettingsBackend` field from `AppServices` (`prefs.ts`: `get/set/del` plus write-only `secrets.has/set/del`) and
+  `settings: SettingsBackend` field from `AppServices` (`prefs.ts`: `get/set/del`, write-only `secrets.has/set/del`, and `on` for changes, also when a saved secret has been read) and
   fall back to an in-memory backend for the session. The shell should provide it (kv + the IDB/secure secrets store, §5.7),
   and the data layer should read these keys: `source:<id>:settings` (descriptor `settings` values: `formatPreference`,
   `epgUrl`, `userAgent`), `source:<id>:account` (public account facts recorded at add time), `epg:urls`,
@@ -31,7 +32,7 @@ is imported.
   secret `meta:<id>:<key>` (e.g. `meta:tmdb:apiKey`), `player:previews`, `player:audioLang`, `player:subLang`, `app:locale`,
   `app:onboarded`.
 - **Account status in the list** comes from the `AddSourceResult.account` stored at add time (`source:<id>:account`), because
-  `SourceRecord`/`SyncStatus` carry no account facts. If the data layer refreshes the account, it can overwrite that key.
+  `SourceRecord`/`SyncStatus` carry no account facts. The list shows the date the source was added beside them. If the data layer refreshes the account, it can overwrite that key.
 - **Keep as M3U.** `AddSourceResult.keepAsM3u` holds the original `{ text: get.php }`, which would be detected as Xtream again.
   The screen resubmits `{ fields: { url } }` instead: the m3u descriptor reads `fields.url`, xtream and stalker read only
   `text`, so the resubmission goes to the M3U path through each descriptor's documented `detect` (tested).

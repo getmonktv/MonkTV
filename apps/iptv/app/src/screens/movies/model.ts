@@ -3,6 +3,7 @@
 import { imageUrl } from '@tuo/meta-core';
 import type { BuildTarget, DeviceClass, MediaKind, RowView, SectionView, SortKey, SourceId } from '../../contracts';
 import { LIST_PROBE } from '../../listProbe';
+import type { Ui } from '../../ui/theme';
 
 /** Rail id of the synthetic "All" category (every representative of the section). */
 export const ALL = -1;
@@ -78,17 +79,30 @@ export function gridRows(viewLength: number, cols: number, typed = LIST_PROBE.gr
   return typed ? (rows as unknown as readonly number[]) : Array.from(rows);
 }
 
-export interface CellSize { width: number; posterHeight: number; rowHeight: number; gap: number }
+export interface CellSize {
+  width: number; posterHeight: number; gap: number;
+  /** Above and beside the posters: room for the focus ring and scale (the list clips its content). */
+  pad: number;
+  titleGap: number;
+  /** The exact height of a row: pad, poster, the title line, the year line and the space below them. */
+  rowHeight: number;
+}
 
-/** Poster cell geometry per device class, in layout pixels (2:3 posters). */
-export function cellSize(deviceClass: DeviceClass): CellSize {
-  switch (deviceClass) {
-    case 'tv-low':
-    case 'tv': return { width: 150, posterHeight: 225, rowHeight: 290, gap: 16 };
-    case 'phone': return { width: 104, posterHeight: 156, rowHeight: 206, gap: 8 };
-    case 'tablet': return { width: 132, posterHeight: 198, rowHeight: 252, gap: 12 };
-    default: return { width: 160, posterHeight: 240, rowHeight: 304, gap: 16 };
+/** Widest small-screen poster, before the columns share the width left over. */
+const STACKED_MIN = 98, STACKED_GAP = 11;
+
+/** Poster cell geometry in layout pixels (2:3 posters; TOKENS §4: 6 of 210 beside the categories at 1920). */
+export function cellSize(u: Pick<Ui, 'stacked' | 'width' | 'gutter' | 'px' | 'type'>): CellSize {
+  const pad = u.stacked ? 4 : u.px(18), gap = u.stacked ? STACKED_GAP : u.px(24), titleGap = u.stacked ? 8 : u.px(14);
+  let width = u.px(210);
+  if (u.stacked) {
+    const room = u.width - u.gutter * 2;
+    const cols = Math.max(2, Math.floor((room + gap) / (STACKED_MIN + gap)));
+    width = Math.floor((room - gap * (cols - 1)) / cols);
   }
+  const posterHeight = Math.round(width * 1.5);
+  const rowHeight = pad + posterHeight + titleGap + u.type.title.lineHeight + u.type.meta.lineHeight + (u.stacked ? 12 : u.px(9));
+  return { width, posterHeight, gap, pad, titleGap, rowHeight };
 }
 
 /** Columns that fit `width` layout pixels. */
@@ -114,8 +128,7 @@ export function hotRow(source: SourceId, kind: MediaKind, section: SectionView, 
   return { ref: { source, kind, rid: i }, name: section.name(i), ext, ...(kind === 'movie' ? { containerExt: ext } : {}) };
 }
 
-/** Two-letter initials for a placeholder tile. */
-export function initials(name: string): string {
-  const w = name.replace(/\(.*?\)|\[.*?\]/g, ' ').trim().split(/\s+/).filter(Boolean);
-  return ((w[0]?.charAt(0) ?? '') + (w[1]?.charAt(0) ?? '')).toUpperCase() || '?';
+/** "12.408" / "12,408". */
+export function countText(n: number, locale: 'it' | 'en'): string {
+  return String(n).replace(/\B(?=(\d{3})+$)/g, locale === 'it' ? '.' : ',');
 }

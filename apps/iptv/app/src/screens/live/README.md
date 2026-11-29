@@ -9,12 +9,24 @@ react-native(-web), `@legendapp/list/react-native` 3.7.2 and zustand 5.1.0. `@tu
 - Rail: Favorites, History, Catch-up (rows with `RowFlag.archive`), All, provider groups in `order` with channel counts
   (separators excluded); hidden/renamed groups from `user.groups(source)`; runs of more than 20 consecutive categories with
   the same `Prefix:` collapse into one entry (OK toggles it). Rail focus applies after 200 ms of rest (`store.ts`).
-- List: Legend List, `getFixedItemSize` (64 px rows, 40 px separator headers), `keyExtractor` = index string,
+- Layout (`look.ts`, design B with design A colours): categories, list and info pane below the app's menu; on a small
+  screen a row of category chips, the preview box when there is one, and the list. `sizes(u)` are the fixed cell sizes that
+  `getFixedItemSize` returns. `styles.ts` is the older look that other screens may still import.
+- List: Legend List, `keyExtractor` = index string,
   `data` = `members(cat)` / `order('provider')` as an `Array.from` copy or the `Uint32Array` itself (`params.listData`).
   One focused index in a per-screen zustand store; cells subscribe with `focused === pos`, so a focus move re-renders two cells.
-- Now/next: `data.epg.nowNext` for mounted rows only, batched after 60 ms of rest; rows with `noEpg` are never asked.
-- Logos: initials placeholder; while keys repeat faster than 8 Hz a cell that is not showing its logo yet keeps the placeholder
+- Now/next: `data.epg.nowNext` for mounted rows only, batched after 60 ms of rest; rows with `noEpg` are never asked. When a
+  programme ends, the known next one takes its place and the stored guide (`data.epg.window`, never the provider) is read
+  once for all the rows that ended together.
+- Info pane (`InfoPane.tsx`): text follows focus; after 300 ms of rest it reads the row and 12 h of the stored guide (both
+  local). The preview box exists only in "OK previews first" or while a preview plays, and always says something unless
+  the video shows.
+- Logos (`LogoPlate`): while keys repeat faster than 8 Hz a cell that is not showing its logo yet keeps the channel name
   and sets the src after 120 ms of rest.
+- Refreshes (`session.ts`): a row index belongs to one `SectionView`. Played channels are kept by key; the CH± list, the
+  open category and the focused channel move to the new section, or are dropped.
+- '0' and the recent channels include every live channel that starts after Live first mounted, also from Home, Search
+  and CH± (`followPlayback`).
 - Keys (`keys.ts`): a keydown listener on the host node's `ownerDocument` (no browser globals) maps through `services.keys`;
   handled keys are stopped before norigin's window listener. OK (norigin `onEnterPress`) plays, CH± → `playback.zap`,
   digits → number entry (≤ 6 digits, 2 s commit or OK, name preview, `0` = previous channel), Green/Info → choose feed,

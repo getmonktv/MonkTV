@@ -16,7 +16,7 @@ import { exitApp } from '../platform/exit';
 import { watchLifecycle } from '../platform/lifecycle';
 import { registerTargetKeys } from '../platform/keys';
 import { setTimeLocale } from '../screens/live/format';
-import { useLiveSession } from '../screens/live/session';
+import { followPlayback, useLiveSession } from '../screens/live/session';
 import { PREF } from '../screens/settings/prefs';
 import { ServicesContext } from '../services';
 import { Banner, FullScreenMessage } from '../ui';
@@ -89,6 +89,7 @@ export function Shell({ services, nav }: ShellProps) {
 
   useEffect(() => {
     initPlatform(target);
+    followPlayback(data, playback);
     const offNav = nav.subscribe(() => bump());
     const offSync = data.sync.on(() => bump());
     // Only status/layout/error changes re-render the shell (banners), not every timeUpdate.
@@ -117,7 +118,8 @@ export function Shell({ services, nav }: ShellProps) {
     let fed: { source?: string; list?: readonly number[]; blocked?: Uint8Array | undefined } = {};
     const feedZap = (): void => {
       const { source, list } = useLiveSession.getState();
-      if (!source || !list.length) return;
+      // An emptied list is sent too, so CH± does not keep walking the old one.
+      if (!source || (!list.length && fed.source !== source)) return;
       const { blocked } = hiddenIn(data, source, data.section(source, 'live'));
       if (fed.source === source && fed.list === list && fed.blocked === blocked) return;
       fed = { source, list, blocked };

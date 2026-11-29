@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
-import { Ext, RowFlag, type SectionView } from '../../contracts';
+import { Dimensions } from 'react-native';
+import { RowFlag, type SectionView } from '../../contracts';
 import { allowedOf, hiddenIn, lockNow } from '../../data/access';
-import { setFocus } from '../../focus';
+import { getCurrentFocusKey, setFocus } from '../../focus';
 import { FAKE_SOURCE_ID, FakeDataClient } from '../../testing/fake-data';
 import { LIST_PROBE } from '../../listProbe';
 import { ServicesContext } from '../../services';
+import { uiFor, type Ui } from '../../ui/theme';
 import { Screen } from './index';
 import { strings } from './strings';
-import { ALL, gridRows, gridView, hotRow, posterUrl, sortsFor } from './model';
+import { ALL, columnsFor, countText, gridRows, gridView, hotRow, posterUrl, sortsFor } from './model';
 import { createGridStore, HELD_REST_MS, type GridStore } from './store';
 import { PosterCell, type CellContext } from './grid';
 import { cellSize } from './model';
@@ -75,7 +77,101 @@ describe('model', () => {
   });
 });
 
+describe('geometry (design A)', () => {
+  const railAndGap = (u: Ui) => (u.stacked ? 0 : u.px(300) + u.px(40));
+  for (const [w, h, dc, cols] of [[1920, 1080, 'tv', 6], [1280, 720, 'tv', 6], [1280, 720, 'desktop', 6], [390, 844, 'phone', 3], [360, 740, 'phone', 3]] as const) {
+    it(`${dc} ${w}x${h}: ${cols} columns that fit, rows as high as their content`, () => {
+      const u = uiFor(w, h, dc), c = cellSize(u);
+      const room = u.width - u.gutter * 2 - railAndGap(u);
+      expect(columnsFor(room, c)).toBe(cols);
+      expect(cols * c.width + (cols - 1) * c.gap).toBeLessThanOrEqual(room);
+      expect(c.posterHeight).toBe(Math.round(c.width * 1.5));
+      expect(c.rowHeight).toBeGreaterThanOrEqual(c.pad + c.posterHeight + c.titleGap + u.type.title.lineHeight + u.type.meta.lineHeight);
+      // Two whole rows on a wide screen, and at most 60 mounted posters with a row (250 px) above and below.
+      const list = u.height - u.bar - (u.stacked ? 160 : u.px(72));
+      if (!u.stacked) expect(c.rowHeight * 2).toBeLessThanOrEqual(list + c.titleGap);
+      expect((Math.ceil((list + 2 * Math.max(250, c.rowHeight)) / c.rowHeight) + 1) * cols).toBeLessThanOrEqual(60);
+    });
+  }
+  it('groups the digits of a count', () => {
+    expect([countText(7, 'it'), countText(999, 'en'), countText(30809, 'it'), countText(1234567, 'en')]).toEqual(['7', '999', '30.809', '1,234,567']);
+  });
+});
+
 describe('Movies screen', () => {
+  it('a missing or broken poster shows the title, never initials; year and name come from the provider name', async () => {
+    const h = harness();
+    const sec = movieSection(h.data);
+    const all = gridView(sec, ALL, 'provider');
+    const i = all[0]!;
+    vi.spyOn(h.data, 'section').mockImplementation(() => named);
+    const named: SectionView = { ...sec, name: (k) => (k === i ? 'Café Noir (2021) [4K]' : sec.name(k)), icon: () => undefined };
+    const { getByTestId } = renderScreen(Screen, h);
+    await settle();
+    expect(getByTestId(`poster-ph-${i}`).textContent).toBe('Café Noir');
+    expect(getByTestId(`poster-${i}`).textContent).toBe('Café NoirCafé Noir2021');
+    expect(getByTestId(`poster-${i}`).getAttribute('aria-label')).toBe('Café Noir (2021) [4K]');
+  });
+
+  it('only one thing looks focused: a poster loses its ring when the remote goes to the categories', async () => {
+    const h = harness();
+    const { container } = renderScreen(Screen, h);
+    await settle();
+    const ringed = () => Array.from(container.querySelectorAll('[data-focus="1"]')).map((e) => e.getAttribute('data-pos'));
+    await act(async () => { await setFocus('movie-1'); });
+    expect(ringed()).toEqual(['1']);
+    await act(async () => { await setFocus('movie-2'); });
+    expect(ringed()).toEqual(['2']);
+    await act(async () => { await setFocus('movie-rail-0'); });
+    expect(ringed()).toEqual([]);
+    await act(async () => { await setFocus('movie-2'); });
+    expect(ringed()).toEqual(['2']);
+  });
+
+  it('Up from the first posters goes to the sort in use, whatever the column', async () => {
+    const h = harness();
+    const { getByTestId } = renderScreen(Screen, h);
+    await settle();
+    fireEvent.click(getByTestId('sort-rating'));
+    await settle();
+    await act(async () => { await setFocus('movie-0'); });
+    fireEvent.keyDown(window, { key: 'ArrowUp', keyCode: 38 });
+    await settle();
+    expect(getCurrentFocusKey()).toBe('movie-sort-rating');
+  });
+
+  it('a phone chooses the category in a list that replaces the grid; Back closes it first', async () => {
+    const h = harness({ deviceClass: 'phone' });
+    h.services.keys = { ...h.services.keys, action: (e) => (e.key === 'Escape' ? 'back' : undefined) };
+    const size = vi.spyOn(Dimensions, 'get').mockReturnValue({ width: 390, height: 844, scale: 1, fontScale: 1 });
+    try {
+      const { container, getByTestId, queryByTestId } = renderScreen(Screen, h);
+      await settle();
+      const sec = movieSection(h.data);
+      expect(queryByTestId('movie-rail')).toBeNull();
+      expect(getByTestId('movie-categories').textContent).toContain(strings.en.allCategories);
+      fireEvent.click(getByTestId('movie-categories'));
+      await settle();
+      expect([!!queryByTestId('rail-1'), !!queryByTestId('movie-grid')]).toEqual([true, false]);
+      const reachedShell = vi.fn();
+      window.addEventListener('keydown', reachedShell);   // past the document: the shell's Back ladder
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      await settle();
+      expect(reachedShell).not.toHaveBeenCalled();
+      expect([!!queryByTestId('movie-rail'), !!queryByTestId('movie-grid')]).toEqual([false, true]);
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      window.removeEventListener('keydown', reachedShell);
+      expect(reachedShell).toHaveBeenCalledTimes(1);
+      fireEvent.click(getByTestId('movie-categories'));
+      await settle();
+      fireEvent.click(getByTestId('rail-1'));
+      await settle();
+      expect(queryByTestId('movie-rail')).toBeNull();
+      expect(getByTestId('movie-heading').textContent).toBe(sec.categories[1]!.name);
+      expect(byPos(container, 0)).toBe(`poster-${sec.reps(1)[0]}`);
+    } finally { size.mockRestore(); }
+  });
+
   it('renders representatives, never other version members', async () => {
     const h = harness();
     const { container } = renderScreen(Screen, h);
@@ -86,7 +182,7 @@ describe('Movies screen', () => {
     for (const i of shown) expect(versions.has(i)).toBe(false);
     const all = gridView(movieSection(h.data), ALL, 'provider');
     expect(byPos(container, 0)).toBe(`poster-${all[0]}`);
-    expect(container.querySelector('[data-testid="movie-count"]')!.textContent).toContain(String(all.length));
+    expect(container.querySelector('[data-testid="movie-count"]')!.textContent).toBe(`${countText(all.length, 'en')} titles`);
   });
 
   it('switches sorts', async () => {
@@ -121,16 +217,17 @@ describe('Movies screen', () => {
       expect(tmdb.length).toBeGreaterThan(0);
       for (const u of tmdb) expect(u).toContain(`/t/p/${w}/`);
       for (const e of imgs) expect(e.getAttribute('loading')).toBeNull();
-      const cell = cellSize(dc);
+      const { width, height } = Dimensions.get('window');
+      const cell = cellSize(uiFor(width, height, dc));
       const style = (imgs[0] as HTMLElement).style;
       expect(style.width).toBe(`${cell.width}px`);
       expect(style.height).toBe(`${cell.posterHeight}px`);
     });
   }
 
-  it("shows the canPlay badge ('no' → not playable, 'unknown' → unknown)", async () => {
-    const verdict = (ext: number): 'yes' | 'no' | 'unknown' => (ext === Ext.mp4 ? 'yes' : ext === Ext.mkv ? 'no' : 'unknown');
-    const h = harness({ playback: { canPlay: (r) => verdict(r.ext) } });
+  it("shows the canPlay badge only for a real 'no'", async () => {
+    const verdict = (i: number): 'yes' | 'no' | 'unknown' => (['yes', 'no', 'unknown'] as const)[i % 3]!;
+    const h = harness({ playback: { canPlay: (r) => verdict(Number(r.ref.rid)) } });
     const { container } = renderScreen(Screen, h);
     await settle();
     const sec = movieSection(h.data);
@@ -138,11 +235,12 @@ describe('Movies screen', () => {
     let badges = 0;
     for (const i of shown) {
       const b = container.querySelector(`[data-testid="badge-${i}"]`);
-      const v = verdict(sec.ext[i]!);
-      if (v === 'yes') expect(b).toBeNull();
-      else { badges++; expect(b!.textContent).toBe(v === 'no' ? strings.en.notPlayable : strings.en.unknownPlayable); }
+      const v = verdict(i);
+      if (v !== 'no') expect(b).toBeNull();
+      else { badges++; expect(b!.textContent).toBe(strings.en.notPlayable); }
     }
     expect(badges).toBeGreaterThan(0);
+    expect(shown.some((i) => verdict(i) === 'unknown')).toBe(true);
     // the badge is computed from the hot columns of the row
     const asked = h.playback.callsOf('canPlay').map((c) => c.args[0]);
     expect(asked.every((r) => r.containerExt === r.ext && r.name === sec.name(Number(r.ref.rid)))).toBe(true);
@@ -168,11 +266,11 @@ describe('Movies screen', () => {
     const { getByTestId, queryByTestId } = renderScreen(Screen, h);
     await settle();
     const sec = movieSection(h.data);
-    const count = (id: number) => getByTestId(`rail-${id}`).textContent!.match(/\d+$/)![0];
+    const count = (id: number) => getByTestId(`rail-${id}`).textContent!.match(/[\d,]+$/)![0];
     const name = (id: number) => getByTestId(`rail-${id}`).getAttribute('aria-label');
     const check = (shown: number[]) => {
-      expect([name(ALL), count(ALL)]).toEqual([strings.en.all, String(allowedOf(gridView(sec, ALL, 'provider'), hiddenIn(h.data, FAKE_SOURCE_ID, sec).blocked).length)]);
-      for (const c of shown) expect([name(c), count(c)]).toEqual([sec.categories[c]!.name, String(sec.reps(c).length)]);
+      expect([name(ALL), count(ALL)]).toEqual([strings.en.all, countText(allowedOf(gridView(sec, ALL, 'provider'), hiddenIn(h.data, FAKE_SOURCE_ID, sec).blocked).length, 'en')]);
+      for (const c of shown) expect([name(c), count(c)]).toEqual([sec.categories[c]!.name, countText(sec.reps(c).length, 'en')]);
     };
     check([0, 1, 2, 3]);
     act(() => { void h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: ['200'], renamed: {}, locked: ['202'] }); });
@@ -180,6 +278,24 @@ describe('Movies screen', () => {
     expect(queryByTestId('rail-0')).toBeNull();
     expect(queryByTestId('rail-2')).toBeNull();
     check([1, 3]);
+  });
+
+  it('the order and the names chosen in Settings apply to the rail and the header; numbers stay with their category', async () => {
+    const h = harness();
+    const sec = movieSection(h.data), [a, b, c] = sec.categories as [(typeof sec.categories)[0], (typeof sec.categories)[0], (typeof sec.categories)[0]];
+    await h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [b.rid], renamed: { [c.rid]: 'My films' }, locked: [], order: [c.rid, 'gone', c.rid, b.rid] });
+    const { container, getByTestId } = renderScreen(Screen, h);
+    await settle();
+    const rail = () => Array.from(container.querySelectorAll('[role="tab"][data-testid^="rail-"]')).map((e) => e.getAttribute('aria-label'));
+    expect(rail().slice(0, 3)).toEqual([strings.en.all, 'My films', a.name]);
+    fireEvent.click(getByTestId('rail-2'));
+    await settle();
+    expect(getByTestId('movie-heading').textContent).toBe('My films');
+    expect(byPos(container, 0)).toBe(`poster-${sec.reps(2)[0]}`);
+    await act(async () => { await h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: {}, locked: [], order: [b.rid] }); });
+    await settle();
+    expect(rail().slice(0, 4)).toEqual([strings.en.all, b.name, a.name, c.name]);
+    expect(getByTestId('movie-heading').textContent).toBe(c.name);
   });
 
   it('locked → unlocked → relocked: rail, counts, every sort and the open category follow the PIN', async () => {
@@ -194,7 +310,7 @@ describe('Movies screen', () => {
     const hiddenNow = async () => {
       expect(queryByTestId('rail-2')).toBeNull();
       expect(getByTestId('rail-locked').textContent).toContain('1');
-      expect(getByTestId(`rail-${ALL}`).textContent).toContain(String(open));
+      expect(getByTestId(`rail-${ALL}`).textContent).toContain(countText(open, 'en'));
       for (const sort of sortsFor(sec)) {
         await act(async () => { getByTestId(`sort-${sort}`).click(); });
         await settle();
@@ -329,9 +445,10 @@ describe('held keys', () => {
     const sec = movieSection(h.data);
     const renders = vi.fn();
     const idx = gridView(sec, ALL, 'provider').find((i) => !!sec.icon(i)?.includes('image.tmdb.org'))!;
+    const u = uiFor(1280, 720, 'tv-low');
     const ctx: CellContext = {
-      section: { ...sec, name: (i) => { renders(); return sec.name(i); } },
-      store, cell: cellSize('tv-low'), deviceClass: 'tv-low', strings: strings.en, prefix: 't',
+      u, section: { ...sec, name: (i) => { renders(); return sec.name(i); } },
+      store, cell: cellSize(u), deviceClass: 'tv-low', strings: strings.en, prefix: 't',
       canPlay: (i) => h.playback.canPlay(hotRow(FAKE_SOURCE_ID, 'movie', sec, i)), open() {},
     };
     return { idx, renders, ...render(<ServicesContext.Provider value={h.services}><PosterCell idx={idx} pos={0} ctx={ctx} /></ServicesContext.Provider>) };

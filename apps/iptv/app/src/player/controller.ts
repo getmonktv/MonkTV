@@ -627,7 +627,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       account: accountOf(req.ref.source), limit: 1, canAdmit: false, // start() sets them before anything reads them
     };
     set({ status: 'loading', ref: req.ref, row: req.row, key, error: null, waiting: undefined, currentTime: 0, live: live && !req.catchup,
-      ...(req.catchup ? { catchup: req.catchup } : {}) });
+      catchup: req.catchup });
     if (live) void deps.data.user.pushHistory(item).catch(() => undefined);
     return attempt(s, { skip: force });
   }

@@ -20,6 +20,8 @@ export function installLayout(width = 800, height = 600): void {
   HTMLElement.prototype.getBoundingClientRect = function () { return rect as DOMRect; };
   Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => height });
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => width });
+  // Legend List scrolls by the size that rows above the viewport gain.
+  HTMLElement.prototype.scrollBy = () => undefined;
   init({});
 }
 

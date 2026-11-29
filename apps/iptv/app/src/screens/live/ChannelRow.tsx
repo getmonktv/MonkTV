@@ -1,21 +1,22 @@
-// One channel list cell (DESIGN §5.3, §5.4, §5.5): number, logo (initials placeholder), name, now title + progress.
-// Re-renders only when its own `focused === pos` selector flips, its now/next entry changes, or the minute ticks.
+// One channel list cell (DESIGN §5.3, §5.4, §5.5): number, logo, name with its marks, the current programme with the time
+// left. Re-renders only when its own selector flips (focused, playing, favourite), its guide entry changes, or the minute
+// ticks. Its height is fixed (look.ts sizes).
 import { memo, useEffect, useState } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { RowFlag } from '../../contracts';
 import type { SectionView } from '../../contracts';
 import { useFocusable } from '../../focus';
-import { channelNumber, initials, type ListData, type NumberingMode } from './channels';
+import { LogoPlate, Progress } from '../../ui/live';
+import type { Ui } from '../../ui/theme';
+import { channelNumber, type ListData, type NumberingMode } from './channels';
+import { fmtTime } from './format';
+import { look, minutesLeft, progressOf, sizes } from './look';
 import type { EpgBatcher, LiveStore } from './store';
 import type { LiveStrings } from './strings';
 import { useNowSec } from './ticker';
-import { styles } from './styles';
-
-export const ROW_H = 64;
-export const HEADER_H = 40;
 
 export interface RowContext {
-  s: SectionView; list: ListData; mode: NumberingMode; groupNums?: Uint32Array;
+  u: Ui; s: SectionView; list: ListData; mode: NumberingMode; groupNums?: Uint32Array;
   store: LiveStore; epg: EpgBatcher; t: LiveStrings;
   onPress(pos: number): void; onFocus(pos: number): void;
 }
@@ -25,65 +26,81 @@ export const cellRenderProbe: { current?: (pos: number) => void } = {};
 
 export const ChannelRow = memo(function ChannelRow({ pos, ctx }: { pos: number; ctx: RowContext }) {
   const i = ctx.list[pos]!;
-  if (ctx.s.flags[i]! & RowFlag.separator) return <SeparatorRow name={ctx.s.name(i)} />;
+  if (ctx.s.flags[i]! & RowFlag.separator) return <SeparatorRow u={ctx.u} name={ctx.s.name(i)} />;
   return <Channel pos={pos} i={i} ctx={ctx} />;
 });
 
-function SeparatorRow({ name }: { name: string }) {
+function SeparatorRow({ u, name }: { u: Ui; name: string }) {
+  const st = look(u);
   const label = name.replace(/^[\s\-=_*~#.•★⭐]+|[\s\-=_*~#.•★⭐]+$/gu, '') || name;
   return (
-    <View style={styles.header}>
-      <Text accessibilityRole="header" style={styles.headerText} numberOfLines={1}>{label}</Text>
+    <View style={st.header}>
+      <Text accessibilityRole="header" style={st.headerText} numberOfLines={1}>{label}</Text>
     </View>
   );
 }
 
 function Channel({ pos, i, ctx }: { pos: number; i: number; ctx: RowContext }) {
   cellRenderProbe.current?.(pos);
-  const { s, store, epg, t } = ctx;
-  const focused = store((st) => st.focused === pos);
-  const nn = store((st) => st.epg[i]);
+  const { u, s, store, epg, t } = ctx;
+  const st = look(u);
+  const focused = store((x) => x.focused === pos);
+  const playing = store((x) => x.playing === i);
+  const favorite = store((x) => x.favorites.has(i));
+  const nn = store((x) => x.epg[i]);
   const { ref } = useFocusable({ focusKey: `live-ch-${pos}`, onFocus: () => ctx.onFocus(pos), onEnterPress: () => ctx.onPress(pos) });
   const nowSec = useNowSec();
   useEffect(() => { epg.want(i); }, [epg, i]);
-  useEffect(() => { if (nn?.now && nn.now.stop <= nowSec) epg.expire(i); }, [epg, i, nn, nowSec]);
+  useEffect(() => { if (nn?.now && nn.now.stop <= nowSec) epg.expire(i, nowSec); }, [epg, i, nn, nowSec]);
   const name = s.name(i);
   const num = channelNumber(ctx.mode, s, ctx.list, pos, ctx.groupNums);
-  const now = nn?.now && nn.now.start <= nowSec && nn.now.stop > nowSec ? nn.now : undefined;
-  const progress = now ? Math.min(1, Math.max(0, (nowSec - now.start) / Math.max(1, now.stop - now.start))) : 0;
-  const archive = !!(s.flags[i]! & RowFlag.archive);
+  const shown = nn?.now && nn.now.stop > nowSec ? nn.now : undefined;
+  const now = shown && shown.start <= nowSec ? shown : undefined;
+  // Between two programmes: when the next one starts.
+  const line = now ? now.title : shown ? `${fmtTime(shown.start)}  ${shown.title}` : nn === null ? t.noInfo : '';
+  const on = focused ? st.on : null, on2 = focused ? st.on2 : null;
+  const accent = playing ? (focused ? st.playingOn : st.playing) : null;
   return (
     <Pressable
       ref={ref}
       testID={`live-row-${pos}`}
       // `data-focus` mirrors the rendered focus style (norigin sets its own `data-focused` on the node it focuses).
-      dataSet={{ focus: focused ? 1 : 0 }}
+      dataSet={{ focus: focused ? 1 : 0, playing: playing ? 1 : 0 }}
       accessibilityLabel={num ? `${num} ${name}` : name}
       onPress={() => ctx.onPress(pos)}
-      style={[styles.row, focused && styles.rowFocused]}
+      style={({ hovered }) => [st.row, focused ? st.focused : hovered ? st.hover : null]}
     >
-      <Text style={styles.num}>{num ?? ''}</Text>
-      <Logo src={s.icon(i)} name={name} store={store} />
-      <View style={styles.rowBody}>
-        <Text style={styles.name} numberOfLines={1}>{name}{archive ? '  ⟲' : ''}</Text>
-        <Text style={styles.now} numberOfLines={1}>{now ? now.title : nn === null ? t.noInfo : ''}</Text>
-        {now ? <View style={styles.bar}><View style={[styles.barFill, { width: `${Math.round(progress * 100)}%` }]} /></View> : null}
+      <Text style={[st.number, on2, accent]} numberOfLines={1}>{num ?? ''}</Text>
+      <Logo u={u} src={s.icon(i)} name={name} store={store} />
+      <View style={st.body}>
+        <View style={st.line}>
+          <Text style={[st.name, on, accent]} numberOfLines={1}>{name}</Text>
+          {favorite ? <Text style={[st.mark, on2]} accessibilityLabel={t.favorite}>♥</Text> : null}
+          {s.flags[i]! & RowFlag.archive ? (
+            <View style={[st.clock, focused ? st.clockOn : null]} accessibilityLabel={t.archive}>
+              <View style={[st.hand, focused ? st.handOn : null]} />
+              <View style={[st.handShort, focused ? st.handOn : null]} />
+            </View>
+          ) : null}
+        </View>
+        <View style={st.line}>
+          <Text style={[st.now, nn === null ? st.noGuide : null, on2]} numberOfLines={1}>{line}</Text>
+          {now ? <Text style={[st.left, on2]}>{`${minutesLeft(now.stop, nowSec)} min`}</Text> : null}
+          {now ? <View style={st.rowBar}><Progress u={u} value={progressOf(now, nowSec)} onFocus={focused} /></View> : null}
+        </View>
       </View>
     </Pressable>
   );
 }
 
 /**
- * Logo with an initials placeholder. While a key repeats faster than 8 Hz (`store.fast`), a cell whose image is not shown yet
- * keeps the placeholder and sets the src only after LOGO_REST_MS of rest; a cell already showing its logo never subscribes.
+ * The channel's logo plate. While a key repeats faster than 8 Hz (`store.fast`), a cell whose image is not shown yet keeps
+ * the name and sets the src only after LOGO_REST_MS of rest; a cell already showing its logo never subscribes.
  */
-export function Logo({ src, name, store }: { src: string | undefined; name: string; store: LiveStore }) {
+function Logo({ u, src, name, store }: { u: Ui; src: string | undefined; name: string; store: LiveStore }) {
   const [ready, setReady] = useState<string | undefined>(() => (store.getState().fast ? undefined : src));
-  const [failed, setFailed] = useState<string | undefined>(undefined);
-  const hold = store((st) => (ready === src ? false : st.fast));
+  const hold = store((x) => (ready === src ? false : x.fast));
   useEffect(() => { if (!hold && ready !== src) setReady(src); }, [hold, ready, src]);
-  if (src && ready === src && failed !== src) {
-    return <Image testID="live-logo" source={{ uri: src }} style={styles.logo} resizeMode="contain" onError={() => setFailed(src)} />;
-  }
-  return <View testID="live-logo-placeholder" style={[styles.logo, styles.logoPh]}><Text style={styles.logoText}>{initials(name)}</Text></View>;
+  const { width, height } = sizes(u).logo;
+  return <LogoPlate u={u} src={src} name={name} width={width} height={height} wait={ready !== src} testID="live-logo" />;
 }

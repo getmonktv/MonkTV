@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import type { AddSourceResult, SourceDescriptor, SourceInput, SyncStatus } from '../../contracts';
 import { useServices } from '../../services';
-import { Button, FocusGroup, Heading, Para, TextField, styles } from './controls';
+import { Button, FocusGroup, Heading, Para, Row, TextField, useControls } from './controls';
 import {
   detectPreview, formFields, formInput, keepAsM3uInput, outcomeView, partialLines, publicAccount, secretValuesOf, secretsOfDetection,
   sourceLabel, unavailableReason, validateForm,
@@ -58,6 +58,7 @@ export function AddSource(p: AddSourceProps) {
   const { data, plugins, target } = services;
   const locale = p.locale || services.locale;
   const s = strings[locale];
+  const { st } = useControls();
   const descriptors = plugins.sources;
   const backend = settingsBackendOf(services);
   const [tab, setTab] = useState<string | undefined>(() => (descriptors.find((d) => !unavailableReason(d, target)) || descriptors[0])?.id);
@@ -109,37 +110,37 @@ export function AddSource(p: AddSourceProps) {
     const v = outcomeView(result, s, locale);
     const extra = hasRecord(result) && sync && sync.source === result.record.id ? partialLines(sync, s) : [];
     return (
-      <FocusGroup autoFocus={!!p.autoFocus} testID="add-source-result" style={styles.panel}>
+      <FocusGroup autoFocus={!!p.autoFocus} testID="add-source-result" style={st.panel}>
         <View testID={`outcome-${v.id}`}>
           {v.lines.map((l, i) => <Para key={i} tone={v.tone === 'success' ? 'ok' : v.tone === 'warning' ? 'warn' : 'err'}>{l}</Para>)}
           {extra.map((l, i) => <Para key={`p${i}`} tone="warn" testID="outcome-partial">{l}</Para>)}
         </View>
-        <View style={styles.row}>
+        <Row>
           {v.actions.indexOf('keep-m3u') >= 0 && result.status === 'auth-rejected' ? (
             <Button testID="action-keep-m3u" label={s.outKeepM3u} onPress={() => { const k = keepAsM3uInput(result); if (k) { setResult(undefined); void submitInput(k); } }} />
           ) : null}
           {v.actions.indexOf('retry') >= 0 ? <Button testID="action-retry" label={s.tryAgain} onPress={reset} /> : null}
           {v.actions.indexOf('done') >= 0 ? <Button testID="action-done" tone="primary" label={s.done} onPress={() => { if (p.onDone) p.onDone(result); else reset(); }} /> : null}
-        </View>
+        </Row>
       </FocusGroup>
     );
   }
 
   return (
-    <FocusGroup autoFocus={!!p.autoFocus} testID="add-source" style={styles.panel}>
+    <FocusGroup autoFocus={!!p.autoFocus} testID="add-source" style={st.panel}>
       <Heading>{s.addSource}</Heading>
       <TextField testID="field-paste" label={s.pasteLink} placeholder={s.pasteHint} value={pasted} onChangeText={setPasted} keyboard="url" onSubmit={submit} />
       <Para tone="dim">{s.orFields}</Para>
-      <View style={styles.row} accessibilityRole="tablist">
+      <Row role="tablist">
         {descriptors.map((x) => (
-          <Button key={x.id} role="tab" selected={x.id === tab} testID={`tab-${x.id}`} label={sourceLabel(x)} onPress={() => { setTab(x.id); setErrors({}); }} />
+          <Button key={x.id} role="tab" small selected={x.id === tab} testID={`tab-${x.id}`} label={sourceLabel(x)} onPress={() => { setTab(x.id); setErrors({}); }} />
         ))}
-      </View>
+      </Row>
       {d ? <Fields d={d} s={s} values={values} errors={errors} set={(k, v) => setValues((o) => ({ ...o, [k]: v }))} onSubmit={submit} /> : null}
       <Para tone={preview ? (preview.available ? 'ok' : 'warn') : 'dim'} testID="detect-preview">{preview ? preview.text : s.notRecognized}</Para>
-      <View style={styles.row}>
+      <Row>
         <Button testID="action-submit" tone="primary" label={busy ? s.adding : s.submit} disabled={busy} onPress={submit} />
-      </View>
+      </Row>
     </FocusGroup>
   );
 }

@@ -1,31 +1,39 @@
-// Player screen (DESIGN §5.3 Player row, §5.11, §5.12, §5.14): full-screen HUD over the persistent player layer (owned by
-// the PlaybackController; this screen only switches its layout), auto-hide, zap keys, Left = channel list, Right = last
-// channels, Guide = mini-guide, audio/subtitle pickers from PlaybackState.tracks, catch-up "watch from start" for archive
-// channels, typed error messages. Back closes an overlay, else marks `returning` so the screen it returns to emits
-// nav:back-focused, and pops through nav.
+// Player screen (DESIGN §5.3 Player row, §5.11, §5.12, §5.14; look: design A): full-screen HUD over the persistent player
+// layer (owned by the PlaybackController; this screen only switches its layout), auto-hide, zap keys, Left = channel list,
+// Right = last channels, Guide = mini-guide, audio/subtitle pickers from PlaybackState.tracks, catch-up "watch from start"
+// for archive channels, typed error messages. Back closes an overlay, else marks `returning` so the screen it returns to
+// emits nav:back-focused, and pops through nav.
 // Params: idx (section index of the channel, from Live), preview (1 = return to the preview pane instead of stopping),
-// serverSkewMs (server − device clock, ms, from the account check).
+// serverSkewMs (server − device clock, ms, from the account check), season and ep (numbers of the episode, for its title).
 // VOD and catch-up (movies, episodes, timeshift): OK / Play-Pause pause and resume, Left/Right and RW/FF seek, the HUD
 // shows position and duration; the live-only overlays (channel list, last channels, mini-guide, zap) stay live-only.
-// Pointer users get on-screen Back and Play/Pause controls in the HUD.
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { LegendList } from '@legendapp/list/react-native';
-import type { PlaybackController, PlaybackState, PlayerError, ScreenProps, SectionView, SourceId } from '../../contracts';
+// The remote reaches the HUD's buttons only on purpose, so the keys above keep their meaning: OK on the visible HUD (live)
+// or Down on it (VOD, where OK pauses) enters the row, Left/Right move, OK presses, Up and Back leave it; CH± and the
+// hidden HUD leave it too. On the error screen Left/Right move between its buttons (focus starts on Retry) and past the
+// ends keep their meaning. The screen owns this focus, so no arrow depends on the layout. Mouse and touch press any button.
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { PlaybackController, PlaybackState, PlayerError, ScreenProps, SourceId } from '../../contracts';
 import { isBlocked, useHidden } from '../../data/access';
 import { nowNextAt, type Programme } from '../../data/epg-window';
+import { itemKeyOf } from '../../data/item-key';
 import { useServices } from '../../services';
-import { setFocus, useFocusable } from '../../focus';
+import { LiveChip, LogoPlate } from '../../ui/live';
+import { useUi, type Ui } from '../../ui/theme';
 import { fmtTime } from '../live/format';
 import { useScreenKeys, type KeyInfo } from '../live/keys';
 import { indexOfRow, notePlayed, resolveRow, useLiveSession } from '../live/session';
 import { setClockSkew, useNowSec } from '../live/ticker';
-import { C, styles as live } from '../live/styles';
 import { clockOf, fmt } from '../text';
+import { Bar, Chip, Pill, RoundButton, type RoundAction } from './controls';
+import { ChannelSheet, MiniGuide, TrackSheet, type SheetKeys } from './Sheets';
+import { neighbour, useHeldOk, usePlayback, usePosition, type Action } from './state';
 import { playerStrings, type PlayerStrings } from './strings';
+import { plateSize, styles } from './styles';
 
 export const HUD_HIDE_MS = 5000;
-const OPTION_H = 48;
+/** How long a seek's jump stays on screen; seeks closer than this add up. */
+const SEEK_NOTE_MS = 1200;
 
 type Overlay = 'none' | 'channels' | 'recent' | 'guide' | 'audio' | 'text';
 
@@ -44,13 +52,21 @@ export function errorMessage(e: PlayerError, t: PlayerStrings): string {
   return t[k] ?? t.err_unknown;
 }
 
-function usePlayback(p: PlaybackController): PlaybackState {
-  return useSyncExternalStore(p.on.bind(p), p.state.bind(p), p.state.bind(p));
+/** The picture's height class, once its track is known (one track, or the one the user chose). */
+function qualityOf({ status, tracks, selection }: Pick<PlaybackState, 'status' | 'tracks' | 'selection'>): string | undefined {
+  if (status === 'loading' || status === 'idle') return undefined;
+  const v = tracks.video.length === 1 ? tracks.video[0] : tracks.video.find((x) => x.id === selection.video);
+  const w = v?.width ?? 0, h = v?.height ?? 0;
+  if (!w && !h) return undefined;
+  return w >= 3800 || h >= 2100 ? '4K' : w >= 1900 || h >= 1080 ? 'FHD' : w >= 1280 || h >= 720 ? 'HD' : 'SD';
 }
 
 export function Screen({ params, nav }: ScreenProps) {
-  const { data, playback, keys, locale } = useServices();
-  const t = playerStrings(locale);
+  const services = useServices();
+  const { data, playback, keys, target } = services;
+  const t = playerStrings(services.locale);
+  const u = useUi(target.deviceClass);
+  const look = styles(u);
   const st = usePlayback(playback);
   const host = useRef<View>(null);
   // There is no ref once the stream closes (also for hide, until show): Player keeps the row's item, so its source,
@@ -74,40 +90,54 @@ export function Screen({ params, nav }: ScreenProps) {
   const paramIdx = typeof params?.idx === 'number' ? params.idx : params?.idx !== undefined ? Number(params.idx) : undefined;
   const idx = st.row ? indexOfRow(st.row) : paramIdx;
   // prefetch the zap neighbours of the session list (2 row calls), so the index of the next channel is known after a zap
+  const [, rowKnown] = useReducer((x: number) => x + 1, 0);
   useEffect(() => {
     if (!source || idx === undefined) return;
     const p = zapRows.indexOf(idx);
     if (p < 0) return;
-    for (const q of [p - 1, p + 1]) { const i = zapRows[q]; if (i !== undefined) void resolveRow(data, source, i).catch(() => {}); }
-  }, [data, source, idx, zapRows]);
+    for (const q of [p - 1, p + 1]) {
+      const i = zapRows[q];
+      // The rows known so far are not reactive: a zap may have reached this one while it was read.
+      if (i !== undefined) void resolveRow(data, source, i).then(() => { if (indexOfRow(playback.state().row) === i) rowKnown(); }, () => {});
+    }
+  }, [data, playback, source, idx, zapRows]);
 
   // ── HUD auto-hide ──
   const [hud, setHud] = useState(true);
+  /** The button of the row with remote focus; undefined outside the row. */
+  const [rowFocus, setRowFocus] = useState<string | undefined>(undefined);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hideHud = useCallback(() => { setHud(false); setRowFocus(undefined); }, []);
   const showHud = useCallback(() => {
     setHud(true);
     if (hideTimer.current) clearTimeout(hideTimer.current);
-    hideTimer.current = setTimeout(() => setHud(false), HUD_HIDE_MS);
-  }, []);
+    hideTimer.current = setTimeout(hideHud, HUD_HIDE_MS);
+  }, [hideHud]);
   useEffect(() => { showHud(); return () => { if (hideTimer.current) clearTimeout(hideTimer.current); }; }, [showHud]);
   const rowKey = st.row ? `${st.row.ref.source}|${String(st.row.ref.rid)}` : '';
-  useEffect(() => { if (rowKey) showHud(); }, [rowKey, showHud]);
+  useEffect(() => { setRowFocus(undefined); if (rowKey) showHud(); }, [rowKey, showHud]);
 
-  // ── now/next of the current channel ──
-  const [nn, setNn] = useState<{ idx: number; now?: Programme; next?: Programme } | undefined>(undefined);
+  // ── now/next of the current channel; for a recording, the programme it starts with ──
+  const from = st.catchup?.start;
+  const [nn, setNn] = useState<{ idx: number; from: number | undefined; now?: Programme; next?: Programme } | undefined>(undefined);
   const nowSec = useNowSec();
   useEffect(() => {
     if (!source || idx === undefined) return undefined;
     let live = true;
-    data.epg.nowNext(source, [idx]).then((w) => {
-      if (live) setNn({ idx, ...nowNextAt(w, 0) });
-    }, () => { if (live) setNn({ idx }); });
+    (from === undefined ? data.epg.nowNext(source, [idx]) : data.epg.window(source, [idx], from, from + 1)).then((w) => {
+      if (live) setNn({ idx, from, ...nowNextAt(w, 0) });
+    }, () => { if (live) setNn({ idx, from }); });
     return () => { live = false; };
-  }, [data, source, idx, nowSec >= (nn?.now?.stop ?? Infinity)]); // refetch when the current programme ends
+  }, [data, source, idx, from, nowSec >= (nn?.now?.stop ?? Infinity)]); // refetch when the current programme ends
+  const known = nn && nn.idx === idx && nn.from === from ? nn : undefined;
 
   // ── overlays ──
   const [overlay, setOverlay] = useState<Overlay>('none');
+  const sheetKeys: SheetKeys = useRef(null);
   const open = useCallback((o: Overlay) => { setOverlay(o); showHud(); }, [showHud]);
+  const closeSheet = useCallback(() => setOverlay('none'), []);
+  // A clicked button keeps the browser's focus, and with it OK: the screen takes both back when a sheet opens or closes.
+  useEffect(() => { host.current?.focus(); }, [overlay]);
 
   /** The newest pick whose row is still read: Stop, Back, CH±, Retry, Play anyway and Watch from start cancel it.
    *  Leaving Player itself never stops the stream (Back to the preview pane keeps it). */
@@ -115,7 +145,7 @@ export function Screen({ params, nav }: ScreenProps) {
   useEffect(() => () => { pick.current = undefined; }, []);
   /** Every play from Player is shown full screen: a close (a revoked lease) has hidden the layer. */
   const play = useCallback((req: Parameters<PlaybackController['play']>[0]) => { playback.layout('full'); return playback.play(req); }, [playback]);
-  const zap = useCallback((d: 1 | -1) => { pick.current = undefined; playback.zap(d); }, [playback]);
+  const zap = useCallback((d: 1 | -1) => { pick.current = undefined; setRowFocus(undefined); playback.zap(d); }, [playback]);
   const playIndex = useCallback(async (i: number) => {
     if (!source || isBlocked(data, source, 'live', i)) return;
     const mine = pick.current = {};
@@ -123,15 +153,17 @@ export function Screen({ params, nav }: ScreenProps) {
     if (pick.current !== mine || isBlocked(data, source, 'live', i)) return; // the lock may close while the row is read
     notePlayed(source, i);
     setOverlay('none');
+    setRowFocus(undefined);
     await play({ ref: row.ref, row, idx: i });
   }, [data, source, play]);
 
-  const now = nn && nn.idx === idx && nn.now && nn.now.stop > nowSec ? nn.now : undefined;
+  const now = from === undefined && known?.now && known.now.stop > nowSec ? known.now : undefined;
   // A channel hidden by a relock goes on playing, but nothing new starts from it.
   const archive = !!st.row?.archiveDays && !(blocked && idx !== undefined && blocked[idx]);
   const watchFromStart = useCallback(() => {
     if (!st.row || !now) return false;
     pick.current = undefined;
+    setOverlay('none');
     void play({ ref: st.row.ref, row: st.row, catchup: { start: now.start, durationSec: now.stop - now.start } });
     return true;
   }, [st.row, now, play]);
@@ -147,16 +179,80 @@ export function Screen({ params, nav }: ScreenProps) {
 
   const vod = !!item && (item.kind !== 'live' || !!st.catchup);
   const togglePause = useCallback(() => { playback.togglePause(); showHud(); }, [playback, showHud]);
-  const seek = useCallback((d: number) => { playback.seekBy(d); showHud(); }, [playback, showHud]);
+  /** The jump of the seeks just made, shown for a moment. */
+  const [jump, setJump] = useState(0);
+  useEffect(() => {
+    if (!jump) return undefined;
+    const timer = setTimeout(() => setJump(0), SEEK_NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [jump]);
+  const seek = useCallback((d: number) => { playback.seekBy(d); setJump((j) => (j * d > 0 ? j + d : d)); showHud(); }, [playback, showHud]);
 
+  // ── favourite ──
+  // While a zap waits for its row, the row shown has the new name but still the old channel's ref.
+  const favKey = st.row && (idx === undefined || !section || st.row.ref.kind !== 'live' || section.name(idx) === st.row.name) ? itemKeyOf(st.row.ref) : undefined;
+  const favorite = useSyncExternalStore(
+    useCallback((cb: () => void) => data.user.on(cb), [data]),
+    () => !!favKey && data.user.isFavorite(favKey),
+  );
+
+  // ── error screen ──
+  const failed = st.status === 'error' && st.error ? st.error : undefined;
   const retry = (o?: { force?: boolean }): void => { pick.current = undefined; void playback.retry(o); };
   // "Play anyway" (account full) needs a second, explicit step: the warning that it may disconnect another viewer.
   const [confirmForce, setConfirmForce] = useState(false);
-  useEffect(() => { setConfirmForce(false); }, [st.error]);
-  const onKey = useCallback((k: KeyInfo): boolean => {
+  /** The button of the error screen the arrows moved to, else its first one. The HUD's timer leaves it alone. */
+  const [answer, setAnswer] = useState<string | undefined>(undefined);
+  const askForce = (on: boolean): void => { setConfirmForce(on); setAnswer(undefined); };
+  useEffect(() => { setConfirmForce(false); setAnswer(undefined); setRowFocus(undefined); }, [st.error]);
+  const answers: Action[] = !failed ? [] : confirmForce ? [
+    { id: 'player-play-anyway-cancel', label: t.cancel, press: () => askForce(false) },
+    { id: 'player-play-anyway-confirm', label: t.playAnywayConfirm, press: () => { askForce(false); retry({ force: true }); } },
+  ] : [
+    { id: 'player-retry', label: t.retry, press: () => retry() },
+    ...((failed.params as { reason?: unknown } | undefined)?.reason === 'account-full'
+      ? [{ id: 'player-play-anyway', label: t.playAnyway, press: () => askForce(true) }] : []),
+  ];
+
+  // ── the HUD's buttons: only what works for this item ──
+  const buttons: RoundAction[] = [];
+  const add = (on: unknown, b: RoundAction): void => { if (on) buttons.push(b); };
+  add(vod, { id: 'player-playpause', icon: st.status === 'paused' ? 'play' : 'pause', label: st.status === 'paused' ? t.play : t.pause, press: togglePause });
+  add(vod, { id: 'player-rw', icon: 'rw', label: fmt(t.rw, { n: SEEK_SHORT_S }), press: () => seek(-SEEK_SHORT_S) });
+  add(vod, { id: 'player-ff', icon: 'ff', label: fmt(t.ff, { n: SEEK_SHORT_S }), press: () => seek(SEEK_SHORT_S) });
+  add(!vod && section && zapRows.length, { id: 'player-btn-channels', icon: 'channels', label: t.channels, press: () => open('channels') });
+  add(!vod && section && idx !== undefined, { id: 'player-btn-guide', icon: 'guide', label: t.miniGuide, press: () => open('guide') });
+  add(!vod && archive && now, { id: 'player-catchup', icon: 'start', label: t.watchFromStart, hint: t.keyRed, press: watchFromStart });
+  add(!vod && section && recent.length, { id: 'player-btn-recent', icon: 'recent', label: t.recent, press: () => open('recent') });
+  add(st.tracks.audio.length > 1, { id: 'player-btn-audio', icon: 'audio', label: t.audio, hint: t.keyYellow, press: () => open('audio') });
+  add(st.tracks.text.length, { id: 'player-btn-text', icon: 'text', label: t.subtitles, hint: t.keyBlue, press: () => open('text') });
+  add(favKey, {
+    id: 'player-btn-favorite', icon: 'favorite', filled: favorite, label: favorite ? t.unfavorite : t.favorite,
+    press: () => { if (favKey) void data.user.setFavorite(favKey, !favorite).catch(() => undefined); showHud(); },
+  });
+
+  // The buttons the remote is on: the error screen's, or the row's once it was entered. None while a sheet has the keys.
+  const inRow = !failed && hud && buttons.some((b) => b.id === rowFocus);
+  const active: readonly Action[] = overlay !== 'none' ? [] : failed ? answers : inRow ? buttons : [];
+  const focused = active.find((b) => b.id === (failed ? answer : rowFocus)) ?? active[0];
+  const enterRow = (): void => { showHud(); setRowFocus(buttons[0]?.id); };
+
+  const heldOk = useHeldOk(host, keys);
+  const onKey = (k: KeyInfo): boolean => {
+    if (k.action === 'ok' && heldOk(k)) { showHud(); return true; }   // a held OK counts once
     if (k.action === 'stop') { goBack(); return true; }
-    // Error screen: OK = Retry (a fresh attempt; the account check runs again on a cold tune).
-    if (st.status === 'error' && overlay === 'none' && k.action === 'ok') { retry(); return true; }
+    if (focused) {
+      const step = k.action === 'left' ? -1 : k.action === 'right' ? 1 : 0;
+      const to = step ? neighbour(active, focused.id, step) : undefined;
+      if (to) { if (failed) setAnswer(to.id); else setRowFocus(to.id); showHud(); return true; }
+      // Error screen: OK = Retry until the arrows moved (a fresh attempt; the account check runs again on a cold tune).
+      if (k.action === 'ok') { showHud(); focused.press(); return true; }
+      // The ends of the row and of the warning hold the focus; past the error buttons Left and Right open the lists.
+      if (step && (inRow || confirmForce)) { showHud(); return true; }
+      if (confirmForce && k.action === 'back') { askForce(false); return true; }
+      if (inRow && (k.action === 'up' || k.action === 'back')) { setRowFocus(undefined); showHud(); return true; }
+      if (inRow && k.action === 'down') { showHud(); return true; }
+    }
     if (vod && overlay === 'none') {
       switch (k.action) {
         case 'ok': case 'playPause': togglePause(); return true;
@@ -166,7 +262,8 @@ export function Screen({ params, nav }: ScreenProps) {
         case 'right': seek(SEEK_SHORT_S); return true;
         case 'rw': seek(-SEEK_LONG_S); return true;
         case 'ff': seek(SEEK_LONG_S); return true;
-        case 'up': case 'down': case 'info': showHud(); return true;
+        case 'down': if (hud && !failed) enterRow(); else showHud(); return true;
+        case 'up': case 'info': showHud(); return true;
         case 'yellow': open('audio'); return true;
         case 'blue': open('text'); return true;
         case 'back': goBack(); return true;
@@ -174,11 +271,14 @@ export function Screen({ params, nav }: ScreenProps) {
       }
     }
     if (overlay !== 'none') {
-      if (k.action === 'back') { setOverlay('none'); return true; }
+      if (k.action === 'back') { closeSheet(); return true; }
       if (k.action === 'chUp') { zap(1); return true; }
       if (k.action === 'chDown') { zap(-1); return true; }
       showHud();
-      return false;                                     // norigin moves inside the overlay
+      if (k.action === 'left' || k.action === 'right') return true;
+      if (k.action !== 'up' && k.action !== 'down' && k.action !== 'ok') return false;
+      sheetKeys.current?.(k.action);
+      return true;
     }
     switch (k.action) {
       case 'up': case 'chUp': zap(1); showHud(); return true;
@@ -186,7 +286,8 @@ export function Screen({ params, nav }: ScreenProps) {
       case 'left': open('channels'); return true;
       case 'right': open('recent'); return true;
       case 'guide': open('guide'); return true;
-      case 'info': case 'ok': if (hud && k.action === 'info') { setHud(false); } else showHud(); return true;
+      case 'info': if (hud) hideHud(); else showHud(); return true;
+      case 'ok': if (hud) enterRow(); else showHud(); return true;
       case 'yellow': open('audio'); return true;
       case 'blue': open('text'); return true;
       case 'red': return archive ? watchFromStart() : false;
@@ -196,183 +297,136 @@ export function Screen({ params, nav }: ScreenProps) {
         if (k.action) showHud();
         return false;
     }
-  }, [overlay, zap, showHud, open, hud, archive, watchFromStart, goBack, vod, togglePause, seek, st.status, playback]);
+  };
   useScreenKeys(host, keys, onKey);
 
   const row = st.row;
-  const num = row?.num;
+  const live = item?.kind === 'live';
+  const quality = qualityOf(st);
+  const days = live ? row?.archiveDays : undefined;
+  const episode = Number(params?.season) > 0 && Number(params?.ep) > 0 ? ` · S${Number(params!.season)} · E${Number(params!.ep)}` : '';
+  const logo = row?.logo ?? (favKey && live && idx !== undefined ? section?.icon(idx) : undefined);
+  const chrome = hud || overlay !== 'none';
+  const status = st.status === 'loading' ? (st.waiting === 'previous-stream' ? t.freeingPrevious : t.loading) : st.status === 'buffering' ? t.buffering : '';
+  const middle = (
+    <View style={look.middle} pointerEvents="none">
+      {failed ? null : jump
+        ? <Text testID="player-seek" style={look.status}>{`${jump < 0 ? '−' : '+'}${Math.abs(jump)} s`}</Text>
+        : status ? <Text testID={st.waiting ? 'player-waiting' : undefined} style={look.status}>{status}</Text> : null}
+    </View>
+  );
+  const sheet = { u, t, onClose: closeSheet };
   return (
-    <View ref={host} testID="screen-player" style={styles.root}>
-      {st.status === 'error' && st.error ? (
-        <View testID="player-error" style={styles.error}>
-          <Text style={live.dialogTitle}>{t.errorTitle}</Text>
-          <Text style={live.sub}>{errorMessage(st.error, t)}</Text>
-          <Text style={styles.code}>{st.error.code}</Text>
-          {confirmForce ? (
-            <View testID="player-play-anyway-warning">
-              <Text style={live.sub}>{t.playAnywayWarning}</Text>
-              <View style={styles.controls}>
-                <Control testID="player-play-anyway-confirm" label={t.playAnywayConfirm} onPress={() => { setConfirmForce(false); retry({ force: true }); }} />
-                <Control testID="player-play-anyway-cancel" label={t.cancel} onPress={() => setConfirmForce(false)} />
+    <View ref={host} testID="screen-player" style={look.root} tabIndex={-1}>
+      {failed ? (
+        <View testID="player-error" style={look.error}>
+          <View style={look.errorBody}>
+            <ScrollView contentContainerStyle={look.errorPage}>
+              <Text style={look.errorTitle}>{t.errorTitle}</Text>
+              <Text style={look.errorText}>{errorMessage(failed, t)}</Text>
+              <Text style={look.code}>{failed.code}</Text>
+              {confirmForce ? <View testID="player-play-anyway-warning"><Text style={[look.errorText, look.warning]}>{t.playAnywayWarning}</Text></View> : null}
+              <View style={look.actions}>
+                {answers.map((a) => <Pill key={a.id} u={u} action={a} focused={a === focused} />)}
               </View>
-            </View>
-          ) : (
-            <View style={styles.controls}>
-              <Control testID="player-retry" label={t.retry} onPress={() => retry()} />
-              {(st.error.params as { reason?: unknown } | undefined)?.reason === 'account-full' ? (
-                <Control testID="player-play-anyway" label={t.playAnyway} onPress={() => setConfirmForce(true)} />
+            </ScrollView>
+          </View>
+        </View>
+      ) : null}
+      {chrome || failed ? (
+        <View testID="player-hud" style={[look.hud, failed ? null : look.hudShade]} pointerEvents={failed ? 'box-none' : 'auto'}>
+          {/* A tap on the picture closes the sheet, else hides the HUD. Never over the error buttons. */}
+          {failed ? null : <Pressable testID="player-tap" style={StyleSheet.absoluteFill} onPress={overlay !== 'none' ? closeSheet : hideHud} accessibilityLabel={t.close} />}
+          <View style={look.top} pointerEvents="box-none">
+            {u.tv ? null : <View style={look.back}><RoundButton u={u} bare action={{ id: 'player-back', icon: 'back', label: t.back, press: goBack }} /></View>}
+            {live && row ? <View style={look.plate}><LogoPlate u={u} src={logo} name={row.name} {...plateSize(u)} /></View> : null}
+            <View style={look.names} pointerEvents="none">
+              <Text style={look.name} numberOfLines={1}>{`${row?.num ? `${row.num} · ` : ''}${row?.name ?? ''}${episode}`}</Text>
+              {quality || days ? (
+                <View style={look.chips}>
+                  {quality ? <Chip u={u} label={quality} /> : null}
+                  {days ? <Chip u={u} label={days === 1 ? t.catchupDay : fmt(t.catchupDays, { n: days })} /> : null}
+                </View>
               ) : null}
+            </View>
+            <Text testID="player-clock" style={look.clock}>{fmtTime(nowSec)}</Text>
+          </View>
+          {middle}
+          {failed ? null : (
+            <View style={look.bottom} pointerEvents="box-none">
+              {vod ? (
+                <>
+                  {st.catchup ? (
+                    <View testID="player-programme">
+                      <View style={look.line}>
+                        <Chip u={u} label={t.catchup} />
+                        <Text style={look.state}>{`${fmtTime(st.catchup.start)}–${fmtTime(st.catchup.start + st.catchup.durationSec)}`}</Text>
+                      </View>
+                      {known?.now ? <Text style={look.title} numberOfLines={1}>{known.now.title}</Text> : null}
+                    </View>
+                  ) : null}
+                  <Position u={u} t={t} playback={playback} paused={st.status === 'paused'} />
+                </>
+              ) : <LiveNow u={u} t={t} live={st.live} nowSec={nowSec} now={now} next={known?.next} none={!!known} />}
+              <View style={look.row} pointerEvents="box-none">
+                {buttons.map((b) => <RoundButton key={b.id} u={u} action={b} focused={b === focused} />)}
+              </View>
             </View>
           )}
         </View>
-      ) : null}
-      {hud || overlay !== 'none' ? (
-        <View testID="player-hud" style={styles.hud}>
-          <View style={styles.hudTop}>
-            <Text style={styles.hudName} numberOfLines={1}>{num ? `${num}  ` : ''}{row?.name ?? ''}</Text>
-            <Text testID="player-clock" style={styles.clock}>{fmtTime(nowSec)}</Text>
-          </View>
-          <Text style={live.sub} numberOfLines={1}>
-            {st.catchup ? `${fmtTime(st.catchup.start)} ` : st.live ? `${t.live}  ` : ''}
-            {now ? `${fmtTime(now.start)}–${fmtTime(now.stop)}  ${now.title}` : nn && nn.idx === idx ? t.noInfo : ''}
-          </Text>
-          {vod ? (
-            <View testID="player-position">
-              <Text style={live.sub}>{`${st.status === 'paused' ? `${t.paused}  ` : ''}${clockOf(st.currentTime)} / ${Number.isFinite(st.duration) ? clockOf(st.duration) : '--:--'}`}</Text>
-              <View style={live.bar}><View style={[live.barFill, { width: `${Number.isFinite(st.duration) && st.duration > 0 ? Math.round(Math.min(1, st.currentTime / st.duration) * 100) : 0}%` }]} /></View>
-            </View>
-          ) : now ? <View style={live.bar}><View style={[live.barFill, { width: `${Math.round(Math.min(1, (nowSec - now.start) / Math.max(1, now.stop - now.start)) * 100)}%` }]} /></View> : null}
-          {!vod && nn?.next && nn.idx === idx ? <Text style={live.sub} numberOfLines={1}>{`${t.next}: ${fmtTime(nn.next.start)}  ${nn.next.title}`}</Text> : null}
-          {st.status === 'loading' || st.status === 'buffering' ? <Text testID={st.waiting ? 'player-waiting' : undefined} style={live.sub}>{st.status === 'loading' ? (st.waiting === 'previous-stream' ? t.freeingPrevious : t.loading) : t.buffering}</Text> : null}
-          {archive && now && !st.catchup ? <Text testID="player-catchup" style={live.sub}>{`● ${t.watchFromStart}`}</Text> : null}
-          <Text style={live.sub}>{vod ? t.hintVod : t.hint}</Text>
-          <View style={styles.controls}>
-            <Control testID="player-back" label={t.back} onPress={goBack} />
-            {vod ? <Control testID="player-playpause" label={st.status === 'paused' ? t.play : t.pause} onPress={togglePause} /> : null}
-            {vod ? <Control testID="player-rw" label={`−${SEEK_SHORT_S}s`} onPress={() => seek(-SEEK_SHORT_S)} /> : null}
-            {vod ? <Control testID="player-ff" label={`+${SEEK_SHORT_S}s`} onPress={() => seek(SEEK_SHORT_S)} /> : null}
-          </View>
+      ) : (
+        <>
+          {/* Nothing covers the video: the text of the wait shows only while there is no picture yet. */}
+          {st.status === 'loading' ? <View style={look.hud} pointerEvents="none">{middle}</View> : null}
+          <Pressable testID="player-tap" style={StyleSheet.absoluteFill} onPress={showHud} accessibilityLabel={t.showControls} />
+        </>
+      )}
+      {overlay === 'channels' && section && !vod ? <ChannelSheet {...sheet} keys={sheetKeys} side="left" s={section} title={t.channels} list={zapRows} current={idx} onPick={playIndex} testID="player-channels" /> : null}
+      {overlay === 'recent' && section && !vod ? <ChannelSheet {...sheet} keys={sheetKeys} side="right" s={section} title={t.recent} list={recent} current={idx} onPick={playIndex} testID="player-recent" /> : null}
+      {overlay === 'guide' && section && source && !vod ? <MiniGuide {...sheet} s={section} source={source} idx={idx} list={zapRows} /> : null}
+      {overlay === 'audio' || overlay === 'text' ? <TrackSheet key={overlay} {...sheet} keys={sheetKeys} kind={overlay} st={st} playback={playback} /> : null}
+    </View>
+  );
+}
+
+/** A live channel: its programme with start, end and what is left, and the next one. `none`: the EPG answered. */
+function LiveNow({ u, t, live, nowSec, now, next, none }: {
+  u: Ui; t: PlayerStrings; live: boolean; nowSec: number; now: Programme | undefined; next: Programme | undefined; none: boolean;
+}): ReactElement {
+  const look = styles(u);
+  return (
+    <View testID="player-programme" pointerEvents="none">
+      <View style={look.line}>{live ? <LiveChip u={u} label={t.live} /> : null}</View>
+      <Text testID="player-title" style={look.title} numberOfLines={1}>{now ? now.title : none ? t.noInfo : ''}</Text>
+      {now ? (
+        <View style={look.line}>
+          <Text testID="player-start" style={[look.time, look.timeLeft]}>{fmtTime(now.start)}</Text>
+          <Bar u={u} value={(nowSec - now.start) / Math.max(1, now.stop - now.start)} />
+          <Text testID="player-end" style={[look.time, look.timeRight]}>{fmtTime(now.stop)}</Text>
         </View>
-      ) : st.status === 'error' && st.error ? null /* the full-screen tap layer would cover Retry / Play anyway */
-        : <Pressable testID="player-tap" style={StyleSheet.absoluteFill} onPress={showHud} accessibilityLabel={t.showControls} />}
-      {overlay === 'channels' && section && !vod ? <ChannelOverlay s={section} title={t.channels} list={zapRows} current={idx} onPick={playIndex} testID="player-channels" /> : null}
-      {overlay === 'recent' && section && !vod ? <ChannelOverlay s={section} title={t.recent} list={recent} current={idx} onPick={playIndex} testID="player-recent" /> : null}
-      {overlay === 'guide' && section && source && !vod ? <MiniGuide s={section} source={source} idx={idx} list={zapRows} t={t} /> : null}
-      {overlay === 'audio' || overlay === 'text' ? <TrackPicker kind={overlay} st={st} playback={playback} t={t} onDone={() => setOverlay('none')} /> : null}
+      ) : null}
+      {now || next ? (
+        <View style={look.ends}>
+          <Text testID="player-left" style={look.dim} numberOfLines={1}>{now ? fmt(t.minutesLeft, { n: Math.max(1, Math.ceil((now.stop - nowSec) / 60)) }) : ''}</Text>
+          {next ? <Text testID="player-next" style={[look.dim, look.next]} numberOfLines={1}>{`${t.next} · ${fmtTime(next.start)} ${next.title}`}</Text> : null}
+        </View>
+      ) : null}
     </View>
   );
 }
 
-function ChannelOverlay({ s, title, list, current, onPick, testID }: {
-  s: SectionView; title: string; list: readonly number[]; current: number | undefined; onPick: (i: number) => void; testID: string;
-}) {
-  const data = useMemo(() => (list.length ? Array.from(list) : []), [list]);
-  const start = Math.max(0, current === undefined ? 0 : data.indexOf(current));
-  useEffect(() => { requestFocus(`player-opt-${start}`); }, [start]);
+/** A film, an episode or a recording: the only part that follows the time. */
+function Position({ u, t, playback, paused }: { u: Ui; t: PlayerStrings; playback: PlaybackController; paused: boolean }): ReactElement {
+  const look = styles(u);
+  const { at, duration } = usePosition(playback);
+  const ends = Number.isFinite(duration) && duration > 0;
   return (
-    <View testID={testID} style={styles.side}>
-      <Text style={live.dialogTitle}>{title}</Text>
-      <LegendList
-        data={data}
-        keyExtractor={(_, i) => String(i)}
-        getFixedItemSize={() => OPTION_H}
-        estimatedItemSize={OPTION_H}
-        initialScrollIndex={start}
-        recycleItems={false}
-        renderItem={({ item, index }) => <Option k={index} label={`${s.num?.[item] || ''} ${s.name(item)}`.trim()} active={item === current} onPick={() => onPick(item)} />}
-      />
+    <View testID="player-position" pointerEvents="none">
+      <View style={look.line}><Bar u={u} value={ends ? at / duration : 0} /></View>
+      <View style={look.ends}>
+        <Text style={look.time}>{`${paused ? `${t.paused}  ` : ''}${clockOf(at)} / ${Number.isFinite(duration) ? clockOf(duration) : '--:--'}`}</Text>
+        {ends ? <Text style={[look.dim, look.next]}>{fmt(t.minutesLeft, { n: Math.ceil(Math.max(0, duration - at) / 60) })}</Text> : null}
+      </View>
     </View>
   );
 }
-
-function MiniGuide({ s, source, idx, list, t }: { s: SectionView; source: SourceId; idx: number | undefined; list: readonly number[]; t: PlayerStrings }) {
-  const { data } = useServices();
-  const rows = useMemo(() => {
-    const p = idx === undefined ? -1 : list.indexOf(idx);
-    if (p < 0) return idx === undefined ? [] : [idx];
-    return list.slice(Math.max(0, p - 2), p + 3);
-  }, [list, idx]);
-  const [w, setW] = useState<Awaited<ReturnType<typeof data.epg.nowNext>> | undefined>(undefined);
-  useEffect(() => {
-    let alive = true;
-    if (rows.length) data.epg.nowNext(source, rows).then((x) => { if (alive) setW(x); }, () => {});
-    return () => { alive = false; };
-  }, [data, source, rows]);
-  return (
-    <View testID="player-guide" style={styles.bottom}>
-      <Text style={live.dialogTitle}>{t.miniGuide}</Text>
-      {rows.map((i, k) => {
-        const { now, next } = w ? nowNextAt(w, k) : {};
-        const line = !w ? '' : now ? `${fmtTime(now.start)} ${now.title}${next ? `  ·  ${fmtTime(next.start)} ${next.title}` : ''}` : t.noInfo;
-        return (
-          <View key={i} style={[styles.guideRow, i === idx && styles.guideCurrent]}>
-            <Text style={live.optionText} numberOfLines={1}>{s.name(i)}</Text>
-            <Text style={live.sub} numberOfLines={1}>{line}</Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-function TrackPicker({ kind, st, playback, t, onDone }: { kind: 'audio' | 'text'; st: PlaybackState; playback: PlaybackController; t: PlayerStrings; onDone: () => void }) {
-  const tracks = kind === 'audio' ? st.tracks.audio : st.tracks.text;
-  const current = kind === 'audio' ? st.selection.audio : st.selection.text;
-  const options: { id: string | null; label: string }[] = [
-    ...(kind === 'text' ? [{ id: null, label: t.off }] : []),
-    ...tracks.map((x, k) => ({ id: x.id, label: x.label || x.language || `${t.track} ${k + 1}` })),
-  ];
-  useEffect(() => { requestFocus('player-opt-0'); }, []);
-  const pick = (id: string | null) => {
-    if (kind === 'audio' && id !== null) playback.selectAudio(id);
-    if (kind === 'text') playback.selectText(id);
-    onDone();
-  };
-  return (
-    <View testID={`player-${kind}`} style={styles.side}>
-      <Text style={live.dialogTitle}>{kind === 'audio' ? t.audio : t.subtitles}</Text>
-      {options.length === 0 ? <Text style={live.sub}>{t.noTracks}</Text> : null}
-      {options.map((o, k) => <Option key={o.id ?? 'off'} k={k} label={o.label} active={o.id === current} onPick={() => pick(o.id)} />)}
-    </View>
-  );
-}
-
-/** On-screen control for mouse/touch (Back, Play/Pause, seek); also focusable for the remote. */
-function Control({ testID, label, onPress }: { testID: string; label: string; onPress: () => void }) {
-  const { ref, focused } = useFocusable({ focusKey: testID, onEnterPress: onPress });
-  return (
-    <Pressable ref={ref} testID={testID} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[styles.control, focused && live.rowFocused]}>
-      <Text style={live.optionText}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function Option({ k, label, active, onPick }: { k: number; label: string; active: boolean; onPick: () => void }) {
-  const { ref, focused } = useFocusable({ focusKey: `player-opt-${k}`, onEnterPress: onPick });
-  return (
-    <Pressable ref={ref} testID={`player-opt-${k}`} onPress={onPick} style={[live.option, focused && live.rowFocused]}>
-      <Text style={[live.optionText, active && { color: C.accent }]} numberOfLines={1}>{active ? `✓ ${label}` : label}</Text>
-    </Pressable>
-  );
-}
-
-function requestFocus(key: string) {
-  setTimeout(() => { void setFocus(key); }, 0);
-}
-
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: 'transparent' },
-  hud: { position: 'absolute', left: 48, right: 48, bottom: 40, padding: 20, backgroundColor: 'rgba(11,13,18,0.85)', borderRadius: 8 },
-  hudTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  hudName: { color: C.text, fontSize: 26, flex: 1 },
-  clock: { color: C.text, fontSize: 22, marginLeft: 16 },
-  error: { position: 'absolute', left: 0, right: 0, top: 120, alignItems: 'center', padding: 24 },
-  code: { color: C.dim, fontSize: 12, marginTop: 8 },
-  side: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 420, padding: 16, backgroundColor: 'rgba(18,21,28,0.95)' },
-  bottom: { position: 'absolute', left: 48, right: 48, bottom: 40, padding: 16, backgroundColor: 'rgba(18,21,28,0.95)', borderRadius: 8 },
-  guideRow: { paddingVertical: 6, paddingHorizontal: 8 },
-  controls: { flexDirection: 'row', marginTop: 12 },
-  control: { paddingVertical: 8, paddingHorizontal: 16, marginRight: 8, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.08)' },
-  guideCurrent: { backgroundColor: C.focus },
-});
-

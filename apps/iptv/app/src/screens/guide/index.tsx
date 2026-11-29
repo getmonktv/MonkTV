@@ -1,112 +1,142 @@
-// Guide screen (STRETCH; DESIGN §5.3 Guide row, §5.5, §5.6): EPG grid scoped to the group selected in Live (same rail),
-// preview on top, a vertical Legend List of channel rows; the horizontal axis is a window start snapped to 30 min, 2 h wide,
-// with programmes per row found by binary search in the EpgWindow arrays (no nested horizontal scroller). The now-line sits at
-// ~1/3 on open; every channel is listed, rows without data show one "No information" block; archive channels load "Earlier"
-// programmes from data.epg.archive. Up/Down are time-aligned through norigin's onArrowPress; Left/Right past the window edge
-// shift it by 30 min. One minute ticker atom moves the now-line.
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { LegendList } from '@legendapp/list/react-native';
-import { create, type StoreApi, type UseBoundStore } from 'zustand';
-import { RowFlag, type DataClient, type EpgWindow, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
+// Guide screen (DESIGN §5.3 Guide row, §5.5, §5.6): the programmes of the group selected in Live. The focused programme is
+// described in a band on top; below are the day, "Now" and the group, the time ruler and a vertical Legend List of channels.
+// The horizontal axis is a 2 h window snapped to 30 min, with the programmes of a row found by binary search in the
+// EpgWindow arrays (no nested horizontal scroller); Left and Right past its edge (and RW/FF) move it by 30 min. The
+// now-line stands at ~1/3 on open. A phone shows a list of channels with the programme at the selected time and the next.
+// Connections: browsing reads only the stored guide (data.epg.window). Earlier programmes of an archive channel are the one
+// thing the provider is asked for, and only by pressing OK on the row that offers them. No stream is ever on screen here
+// (the shell stops a preview that leaves Live, Player stops its own), so there is no video box.
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
+import { RowFlag, type PlaybackController, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
 import { isBlocked, lockNow, useAccess, useHidden } from '../../data/access';
 import { useServices } from '../../services';
+import { setFocus } from '../../focus';
+import { LogoPlate, Progress } from '../../ui/live';
+import { usePress } from '../../ui/press';
+import { useUi, type Ui } from '../../ui/theme';
 import { PinPrompt } from '../access/PinPrompt';
-import { setFocus, useFocusable } from '../../focus';
 import { entryIndexes, stepChannel, type ListData } from '../live/channels';
 import { fmtDay, fmtTime } from '../live/format';
 import { useScreenKeys, type KeyInfo } from '../live/keys';
 import { buildRail, type RailEntry } from '../live/rail';
-import { notePlayed, resolveRow, useLiveSession } from '../live/session';
+import { followSections, indexOfRow, notePlayed, resolveRow, useLiveSession } from '../live/session';
+import { liveStrings } from '../live/strings';
+import { useNowSec } from '../live/ticker';
 import { useUserTick } from '../movies/hooks';
 import { useStartPlay } from '../start-play';
-import { liveStrings } from '../live/strings';
-import { C, styles as live } from '../live/styles';
-import { useNowSec } from '../live/ticker';
-import { cellBox, channelSlots, nowLine, openingStart, programmeAt, programmesIn, shiftStart, TV_WIDTH_SEC } from './grid';
-import { guideStrings, type GuideStrings } from './strings';
+import { nowLine, openingStart, shiftStart, SNAP_SEC, TV_WIDTH_SEC } from './grid';
+import { groupKey, Groups } from './Groups';
+import { GuideRow, rowKey, type GuideCtx } from './Row';
+import { cellsOf, createGuideStore, createKeyRate, createRest, createRowFetcher, offersEarlier, programmesToWindow, rowWindow, XMLTV_BACK_SEC, type GuideStore } from './store';
+import { guideStrings, nearDay, timing, type GuideStrings } from './strings';
+import { bandLogo, headerHeight, rowHeight, styles } from './styles';
 
-export const GUIDE_ROW_H = 56;
-const NAME_W = 220;
-const BATCH_MS = 60;
-/** The XMLTV window keeps now − 2 h (§5.6); earlier than that is archive territory. */
-const XMLTV_BACK_SEC = 2 * 3600;
-
-interface RowData { w: EpgWindow; k: number }
-interface GuideState {
-  start: number;
-  focusPos: number;
-  /** Time the focus is aligned to (start of the focused programme, clipped to the window). */
-  focusTime: number;
-  /** EPG per row index for the current window start; `null` = fetched, nothing. */
-  rows: Readonly<Record<number, RowData | null>>;
-  /** Archive programmes per row index (archive channels, on demand). */
-  archive: Readonly<Record<number, EpgWindow>>;
-}
-type GuideStore = UseBoundStore<StoreApi<GuideState>>;
-
-const EMPTY: EpgWindow = { ch: new Uint32Array(0), start: new Uint32Array(0), stop: new Uint32Array(0), title: [], offsets: new Uint32Array(1) };
-function programmesToWindow(i: number, ps: readonly { start: number; stop: number; title: string }[]): EpgWindow {
-  const sorted = ps.slice().sort((a, b) => a.start - b.start);
-  return { ch: Uint32Array.of(i), start: Uint32Array.from(sorted, (p) => p.start), stop: Uint32Array.from(sorted, (p) => p.stop),
-    title: sorted.map((p) => p.title), offsets: Uint32Array.of(0, sorted.length) };
-}
-
-/** The data a row draws from: archive programmes when the window is before the XMLTV range and the row has them. */
-function rowWindow(st: GuideState, i: number, nowSec: number): RowData | null | undefined {
-  const a = st.archive[i];
-  if (a && st.start < nowSec - XMLTV_BACK_SEC) return { w: a, k: 0 };
-  return st.rows[i];
-}
+const clock = (): number => Math.floor(Date.now() / 1000);
+/** The group is shared with Live. */
+const applyGroup = (id: string): void => { useLiveSession.setState({ railId: id }); };
 
 export function Screen({ nav, params }: ScreenProps) {
-  const { data, locale } = useServices();
+  const { data, locale, target } = useServices();
+  const u = useUi(target.deviceClass);
   const t = guideStrings(locale);
   const source = data.activeSource();
   const s = source ? data.section(source, 'live') : undefined;
-  if (!source || !s || s.count === 0) return <View testID="screen-guide" style={live.root}><Text style={live.empty}>{t.noChannels}</Text></View>;
-  return <Guide nav={nav} {...(params ? { params } : {})} source={source} s={s} t={t} />;
+  if (!source || !s || s.count === 0) return <View testID="screen-guide" style={styles(u).root}><Text style={styles(u).emptyScreen}>{t.noChannels}</Text></View>;
+  return <Guide key={source} nav={nav} {...(params ? { params } : {})} source={source} s={s} t={t} u={u} />;
 }
 
-function Guide({ nav, source, s, t }: ScreenProps & { source: SourceId; s: SectionView; t: GuideStrings }) {
+function Guide({ nav, source, s, t, u }: ScreenProps & { source: SourceId; s: SectionView; t: GuideStrings; u: Ui }) {
   const { data, playback, keys, locale, marks } = useServices();
+  const st = styles(u);
   const host = useRef<View>(null);
   const lt = liveStrings(locale);
-  const nowSec = useNowSec();
 
-  // same rail as Live, scoped to its selection
+  // ── group: Live's rail, scoped to its selection ──
   const { locked, blocked } = useHidden(data, source, s);
   useUserTick(data.user);                                 // the PIN may be set or removed
   const relock = useAccess((a) => a.unlocked) && data.user.pin.isSet();
   const rail = useMemo(() => buildRail({ section: s, source, t: lt, favorites: data.user.favorites(), history: data.user.history(), prefs: data.user.groups(source),
     locked, relock, ...(blocked ? { blocked } : {}) }), [s, source, lt, data, locked, blocked, relock]);
-  const [railId, setRailId] = useState(() => useLiveSession.getState().railId ?? 'all');
+  // Read from the session, not copied: a refresh of the catalogue moves it to the new category index.
+  useEffect(() => followSections(data), [data]);
+  const railId = useLiveSession((x) => x.railId) ?? 'all';
   const entry = rail.find((e) => e.id === railId) ?? rail.find((e) => e.id === 'all');
   const list: ListData = useMemo(() => Array.from(entryIndexes(s, entry, { favorites: data.user.favorites(), history: data.user.history() }, blocked)), [s, entry?.id, data, blocked]);
   const pinOpen = entry?.kind === 'locked';
-  const pickRail = useCallback((id: string) => { setRailId(id); useLiveSession.setState({ railId: id }); }, []);
-  const onUnlocked = useCallback(() => pickRail('all'), [pickRail]);
-  const onRelock = useCallback(() => {
-    lockNow();
-    pickRail('all');
-    setTimeout(() => void setFocus('guide-rail-all'), 0);
-  }, [pickRail]);
-  const railShown = useMemo(() => {
-    const own = (e: RailEntry): boolean => e.kind === 'locked' || e.kind === 'relock';
-    return rail.filter((e) => !own(e) && (e.kind !== 'group' || !e.run)).slice(0, 60).concat(rail.filter(own));
-  }, [rail]);
-  const listRef = useRef(list);
-  listRef.current = list;
+  // The groups of a run are one entry, except the one selected in Live.
+  const groups = useMemo(() => rail.filter((e) => e.kind !== 'group' || !e.run || e.id === entry?.id), [rail, entry?.id]);
+  const [choosing, setChoosing] = useState(false);
 
-  const store = useState<GuideStore>(() => create<GuideState>(() => ({
-    start: openingStart(Math.floor(Date.now() / 1000)), focusPos: 0, focusTime: Math.floor(Date.now() / 1000), rows: {}, archive: {},
-  })))[0];
-  const start = store((st) => st.start);
+  const store = useState<GuideStore>(() => {
+    const now = clock(), start = openingStart(now);
+    return createGuideStore(start, u.stacked ? now : start);
+  })[0];
+  const start = store((x) => x.start);
+  const latest = useRef({ s, list, choosing });
+  latest.current = { s, list, choosing };
+  const rows = useRef<LegendListRef | null>(null);
+  const reveal = useCallback((index: number) => { void rows.current?.scrollToIndex({ index, animated: false, viewPosition: 0.4 })?.catch?.(() => undefined); }, []);
 
-  // batch window fetch for mounted rows, per window start
+  // One timer for the focus moves that wait for the next render: the newest one wins, leaving cancels it.
+  const focusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const focusSoon = useCallback((key: () => string) => {
+    if (focusTimer.current) clearTimeout(focusTimer.current);
+    focusTimer.current = setTimeout(() => void setFocus(key()), 0);
+  }, []);
+  useEffect(() => () => { if (focusTimer.current) clearTimeout(focusTimer.current); }, []);
+  const focusGrid = useCallback((at?: number) => focusSoon(() => {
+    const pos = at ?? store.getState().focusPos;
+    reveal(pos);
+    return rowKey(pos);
+  }), [focusSoon, store, reveal]);
+
+  const rest = useMemo(() => createRest(applyGroup), []);
+  useEffect(() => rest.cancel, [rest]);
+  const onRest = useCallback((e: RailEntry) => { if (e.kind === 'relock') rest.cancel(); else rest.on(e.id); }, [rest]);
+  const choose = useCallback((id: string) => {
+    rest.cancel();
+    applyGroup(id);
+    setChoosing(false);
+  }, [rest]);
+  const onPick = useCallback((e: RailEntry) => {
+    if (e.kind === 'relock') {                            // the panel stays open, without the groups that are closed now
+      rest.cancel();
+      lockNow();
+      applyGroup('all');
+      focusSoon(() => groupKey('all'));
+      return;
+    }
+    choose(e.id);
+    if (e.kind === 'locked') focusSoon(() => 'live-pin-1');
+    else if (latest.current.list.length || e.id !== entry?.id) focusGrid();
+    else focusSoon(() => 'guide-group');
+  }, [choose, rest, focusSoon, focusGrid, entry?.id]);
+  const onUnlocked = useCallback(() => { choose('all'); focusGrid(); }, [choose, focusGrid]);
+  const openGroups = useCallback(() => setChoosing(true), []);
+  const closeGroups = useCallback(() => {
+    rest.cancel();
+    setChoosing(false);
+    focusSoon(() => 'guide-group');
+  }, [rest, focusSoon]);
+
+  // ── programmes ──
   const fetcher = useMemo(() => createRowFetcher(data, source, store), [data, source, store]);
-  useEffect(() => () => fetcher.dispose(), [fetcher]);
-  useEffect(() => { store.setState({ rows: {} }); }, [start, list, store]);
+  useEffect(() => () => fetcher.drop(), [fetcher]);
+  // Before the new list or catalogue is painted, and before its rows ask for their programmes.
+  useLayoutEffect(() => { store.setState({ archive: {}, loading: -1 }); }, [s, store]);
+  const first = useMemo(() => (s.flags[list[0] ?? 0]! & RowFlag.separator ? Math.max(0, stepChannel(s, list, 0, 1)) : 0), [s, list]);
+  useLayoutEffect(() => {
+    fetcher.drop();
+    store.setState({ rows: {}, focusPos: first });
+  }, [list, first, store, fetcher]);
+  useEffect(() => {
+    if (latest.current.choosing) return;                  // the focus stays on the groups
+    // `first`, not focusPos: norigin may focus a new row that has the key of the one focused before.
+    if (list.length) focusGrid(first);
+  }, [list, first, focusGrid]);
+
   // epg:window-shifted after the browser painted the commit that moved the window (§6 "EPG window shift"): the passive
   // effect of that commit plus one frame.
   const shownStart = useRef(start);
@@ -117,253 +147,273 @@ function Guide({ nav, source, s, t }: ScreenProps & { source: SourceId; s: Secti
     else marks('epg:window-shifted');
   }, [start, marks]);
 
-  const shift = useCallback((steps: number) => {
-    const st = store.getState();
-    const next = shiftStart(st.start, steps);
-    store.setState({ start: next, focusTime: Math.max(next, Math.min(st.focusTime + steps * 1800, next + TV_WIDTH_SEC - 1)) });
-    // archive channels: "Earlier" programmes for the focused row once the window leaves the XMLTV range
-    const i = listRef.current[st.focusPos];
-    if (i !== undefined && next < Math.floor(Date.now() / 1000) - XMLTV_BACK_SEC && s.flags[i]! & RowFlag.archive && !store.getState().archive[i]) {
-      void resolveRow(data, source, i).then((row) => data.epg.archive(row.ref)).then((ps) => {
-        store.setState({ archive: { ...store.getState().archive, [i]: programmesToWindow(i, ps) } });
-      }, () => {});
-    }
-  }, [store, data, source, s]);
+  /** Moves the window and drops its programmes in one update: they are never drawn at other times. */
+  const moveTo = useCallback((next: number, focusTime: number) => {
+    store.setState(next === store.getState().start ? { focusTime } : { start: next, rows: {}, focusTime });
+  }, [store]);
+  const shift = useCallback((steps: number, from = store.getState().focusTime) => {
+    const next = shiftStart(store.getState().start, steps);
+    moveTo(next, Math.max(next, Math.min(from + steps * SNAP_SEC, next + TV_WIDTH_SEC - 1)));
+  }, [store, moveTo]);
+  const toNow = useCallback(() => {
+    const now = clock();
+    moveTo(openingStart(now), now);
+    if (latest.current.list.length) focusGrid();
+  }, [moveTo, focusGrid]);
 
+  // ── play ──
+  useEffect(() => {
+    const note = (): void => {
+      const i = playingIndex(playback, source);
+      if (store.getState().playing !== i) store.setState({ playing: i });
+    };
+    note();
+    return playback.on(note);
+  }, [playback, source, store]);
   const startPlay = useStartPlay(playback);
-  const play = useCallback((pos: number) => {
-    const i = listRef.current[pos];
-    if (i === undefined || s.flags[i]! & RowFlag.separator || isBlocked(data, source, 'live', i)) return;
+  /** False when the row may no longer be opened: the lock closed, or a refresh gave its number to another channel. */
+  const same = useCallback((i: number) => data.section(source, 'live') === s && !isBlocked(data, source, 'live', i), [data, source, s]);
+  const play = useCallback((i: number) => {
     void startPlay(async (r) => {
       const row = await resolveRow(data, source, i);
-      if (!r.current() || isBlocked(data, source, 'live', i)) return; // the lock may close while the row is read
-      notePlayed(source, i, (listRef.current as number[]).filter((x) => !(s.flags[x]! & RowFlag.separator)));
+      if (!r.current() || !same(i)) return;               // asked again: the row was read meanwhile
+      notePlayed(source, i, (latest.current.list as number[]).filter((x) => !(s.flags[x]! & RowFlag.separator)));
       await r.play({ ref: row.ref, row, idx: i });
       if (!r.current()) return;
       r.finish();
       nav.push('player', { idx: i });
     });
-  }, [data, source, s, nav, startPlay]);
+  }, [data, source, s, nav, startPlay, same]);
+  /** The only request to the provider of this screen: one at a time, never by itself. */
+  const loadEarlier = useCallback((i: number) => {
+    if (store.getState().loading >= 0) return;
+    store.setState({ loading: i });
+    const current = (): boolean => latest.current.s === s && store.getState().loading === i;
+    void (async () => {
+      try {
+        const row = await resolveRow(data, source, i);
+        if (!host.current || !current() || !same(i)) return;
+        const ps = await data.epg.archive(row.ref);
+        if (current()) store.setState({ archive: { ...store.getState().archive, [i]: programmesToWindow(i, ps) } });
+      } catch { /* OK asks again */ } finally {
+        if (current()) store.setState({ loading: -1 });
+      }
+    })();
+  }, [data, source, s, store, same]);
+  const onOpen = useCallback((pos: number) => {
+    const i = latest.current.list[pos];
+    if (i === undefined || s.flags[i]! & RowFlag.separator || !same(i)) return;
+    const x = store.getState();
+    if (offersEarlier(s, i, x.start, rowWindow(x, i, clock()), clock())) loadEarlier(i);
+    else play(i);
+  }, [s, store, play, loadEarlier, same]);
 
-  const onKey = useCallback((k: KeyInfo) => {
-    if (k.action === 'back') { useLiveSession.setState({ returning: true }); nav.back(); return true; }
-    if (k.action === 'ff') { shift(1); return true; }
-    if (k.action === 'rw') { shift(-1); return true; }
+  // ── remote ──
+  const onFocus = useCallback((pos: number) => {
+    if (store.getState().focusPos !== pos) store.setState({ focusPos: pos });
+    reveal(pos);
+  }, [store, reveal]);
+  const onArrow = useCallback((pos: number, dir: string, held: boolean) => {
+    const l = latest.current.list;
+    if (dir === 'up' || dir === 'down') {
+      const to = stepChannel(s, l, pos, dir === 'down' ? 1 : -1);
+      if (to >= 0) {
+        reveal(to);
+        void setFocus(rowKey(to));
+      } else if (dir === 'up' && !held) void setFocus('guide-group'); // a held key stops at the first channel
+      return;
+    }
+    const step = dir === 'right' ? 1 : -1;
+    const x = store.getState();
+    if (u.stacked) { shift(step); return; }
+    const rd = rowWindow(x, l[pos]!, clock());
+    const { a, b, at } = cellsOf(rd, x.start, x.focusTime);
+    const to = at + step;
+    if (rd && at >= 0 && to >= a && to < b) store.setState({ focusTime: Math.max(rd.w.start[to]!, x.start) });
+    else shift(step, rd && at >= 0 ? Math.max(rd.w.start[at]!, x.start) : x.focusTime);
+  }, [s, store, shift, reveal, u.stacked]);
+  const toolArrow = useCallback((dir: string) => {
+    if (dir !== 'down' || pinOpen || !latest.current.list.length) return true;
+    focusGrid();
     return false;
-  }, [nav, shift]);
+  }, [focusGrid, pinOpen]);
+
+  const rate = useMemo(() => createKeyRate(store), [store]);
+  useEffect(() => rate.dispose, [rate]);
+  const onKey = useCallback((k: KeyInfo) => {
+    rate.note(k.at);
+    if (k.action === 'back') {
+      if (latest.current.choosing) { closeGroups(); return true; }
+      useLiveSession.setState({ returning: true });
+      nav.back();
+      return true;
+    }
+    if (k.action !== 'ff' && k.action !== 'rw') return false;
+    if (!latest.current.choosing) shift(k.action === 'ff' ? 1 : -1);
+    return true;
+  }, [nav, shift, rate, closeGroups]);
   useScreenKeys(host, keys, onKey);
 
-  useEffect(() => {
-    const first = s.flags[list[0] ?? 0]! & RowFlag.separator ? Math.max(0, stepChannel(s, list, 0, 1)) : 0;
-    store.setState({ focusPos: first });
-    if (!list.length) return undefined;                   // empty, or the PIN: the rail keeps the focus
-    const tm = setTimeout(() => void setFocus(`guide-${first}-0`), 0);
-    return () => clearTimeout(tm);
-  }, [list, s, store]);
-
-  const ctx: GuideCtx = useMemo(() => ({ s, list, store, fetcher, t, shift, play }), [s, list, store, fetcher, t, shift, play]);
-  const line = nowLine(nowSec, start);
-
+  const ctx: GuideCtx = useMemo(() => ({ s, list, store, fetcher, t, u, onFocus, onArrow, onOpen }), [s, list, store, fetcher, t, u, onFocus, onArrow, onOpen]);
+  const rowH = rowHeight(u), headerH = headerHeight(u);
   return (
-    <View ref={host} testID="screen-guide" style={styles.root}>
-      <GuidePreview ctx={ctx} />
-      <View style={styles.body}>
-        <View style={styles.rail}>
-          {railShown.map((e) => (
-            <RailButton key={e.id} id={e.id} label={e.label} selected={e.id === entry?.id} onRest={e.kind === 'relock' ? undefined : () => pickRail(e.id)}
-              onPick={e.kind === 'relock' ? onRelock : () => {
-                pickRail(e.id);
-                if (e.kind === 'locked') setTimeout(() => void setFocus('live-pin-1'), 0);
-              }} />
-          ))}
+    <View ref={host} testID="screen-guide" style={st.root}>
+      <View style={st.body}>
+        {pinOpen || u.stacked ? null : <Band ctx={ctx} />}
+        <View style={[st.tools, pinOpen ? st.toolsTop : null]}>
+          {u.stacked ? null : <Day store={store} t={t} u={u} />}
+          <Tool id="guide-now" u={u} label={t.now} onPress={toNow} onArrow={toolArrow} />
+          <Tool id="guide-group" u={u} group={t.group} label={entry?.label ?? ''} onPress={openGroups} onArrow={toolArrow}><View style={[st.tri, st.triDown]} /></Tool>
+          {/* Mouse: the remote has Left and Right. */}
+          {u.tv || u.stacked ? null : <Shift u={u} t={t} shift={shift} onArrow={toolArrow} />}
         </View>
-        {pinOpen ? <PinPrompt onUnlocked={onUnlocked} /> : <View style={styles.grid}>
-          <View style={styles.timeline}>
-            <Text testID="guide-label" style={[styles.chName, { color: C.dim }]}>{start < nowSec - XMLTV_BACK_SEC ? `${t.earlier} · ${fmtDay(start)}` : `${t.title} · ${fmtDay(start)}`}</Text>
-            <View style={styles.timelineTrack}>
-              {[0, 1, 2, 3].map((q) => <Text key={q} style={[styles.tick, { left: `${q * 25}%` }]}>{fmtTime(start + q * 1800)}</Text>)}
-            </View>
-          </View>
-          {list.length === 0 ? <Text style={live.empty}>{t.noChannels}</Text> : (
-            <View style={styles.rows}>
-              <LegendList
-                data={list as readonly number[]}
-                keyExtractor={(_, i) => String(i)}
-                getFixedItemSize={() => GUIDE_ROW_H}
-                estimatedItemSize={GUIDE_ROW_H}
-                recycleItems={false}
-                extraData={ctx}
-                renderItem={({ index }) => <GuideRow pos={index} ctx={ctx} />}
-              />
-              {line !== undefined ? (
-                <View pointerEvents="none" style={styles.lineTrack}>
-                  <View testID="guide-now-line" style={[styles.nowLine, { left: `${line * 100}%` }]} dataSet={{ frac: line.toFixed(4) }} />
-                </View>
-              ) : null}
-            </View>
-          )}
-        </View>}
+        {pinOpen ? <PinPrompt onUnlocked={onUnlocked} /> : (
+          <>
+            {u.stacked ? (
+              <View style={st.tools}>
+                <Shift u={u} t={t} shift={shift} onArrow={toolArrow}><PhoneTime store={store} t={t} u={u} /></Shift>
+              </View>
+            ) : <Ruler store={store} t={t} u={u} />}
+            {list.length === 0 ? <Text style={st.empty}>{t.noChannels}</Text> : (
+              <View style={st.rows}>
+                <LegendList
+                  key={entry?.id}
+                  ref={rows}
+                  data={list as readonly number[]}
+                  keyExtractor={(_, k) => String(k)}
+                  getFixedItemSize={(i: number) => (s.flags[i]! & RowFlag.separator ? headerH : rowH)}
+                  estimatedItemSize={rowH}
+                  recycleItems={false}
+                  extraData={ctx}
+                  renderItem={({ index }) => <GuideRow pos={index} ctx={ctx} />}
+                />
+                {u.stacked ? null : <NowLine store={store} u={u} />}
+              </View>
+            )}
+          </>
+        )}
       </View>
+      {choosing ? <Groups u={u} t={t} entries={groups} selected={entry?.id} onRest={onRest} onPick={onPick} onClose={closeGroups} /> : null}
     </View>
   );
 }
 
-interface GuideCtx { s: SectionView; list: ListData; store: GuideStore; fetcher: RowFetcher; t: GuideStrings; shift(steps: number): void; play(pos: number): void }
-
-function createRowFetcher(data: DataClient, source: SourceId, store: GuideStore) {
-  const pending = new Set<number>();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let disposed = false;
-  const flush = () => {
-    timer = undefined;
-    const st = store.getState();
-    const idx = [...pending].filter((i) => !(i in st.rows));
-    pending.clear();
-    if (!idx.length) return;
-    const from = st.start, to = st.start + TV_WIDTH_SEC;
-    data.epg.window(source, idx, from, to).then((w) => {
-      if (disposed || store.getState().start !== from) return;
-      const slots = channelSlots(w);
-      const rows: Record<number, RowData | null> = { ...store.getState().rows };
-      for (const i of idx) {
-        const k = slots.get(i);
-        rows[i] = k === undefined || w.offsets[k] === w.offsets[k + 1] ? null : { w, k };
-      }
-      store.setState({ rows });
-    }, () => {});
-  };
-  return {
-    want(i: number) { pending.add(i); if (timer) clearTimeout(timer); timer = setTimeout(flush, BATCH_MS); },
-    dispose() { disposed = true; if (timer) clearTimeout(timer); },
-  };
+/** Row index of the live channel that plays (known once a screen has read its row), else -1. */
+function playingIndex(playback: PlaybackController, source: SourceId): number {
+  const p = playback.state();
+  if (!p.live || !p.ref || p.ref.kind !== 'live' || p.ref.source !== source || p.status === 'idle' || p.status === 'error') return -1;
+  return indexOfRow(p.row) ?? -1;
 }
-type RowFetcher = ReturnType<typeof createRowFetcher>;
 
-const GuideRow = memo(function GuideRow({ pos, ctx }: { pos: number; ctx: GuideCtx }) {
-  const { s, list, store, fetcher, t } = ctx;
-  const i = list[pos]!;
-  const start = store((st) => st.start);
+/** The focused programme. Its channel and its programme come from the same row, so they always match. */
+const Band = memo(function Band({ ctx }: { ctx: GuideCtx }): ReactElement {
+  const { s, list, store, t, u } = ctx;
+  const st = styles(u);
   const nowSec = useNowSec();
-  const rd = store((st) => rowWindow(st, i, nowSec));
-  const sep = !!(s.flags[i]! & RowFlag.separator);
-  useEffect(() => { if (!sep && rd === undefined) fetcher.want(i); }, [fetcher, i, rd, sep, start]);
-  if (sep) return <View style={[live.header, { height: GUIDE_ROW_H }]}><Text accessibilityRole="header" style={live.headerText}>{s.name(i).replace(/^[\s\-=*~#.]+|[\s\-=*~#.]+$/g, '')}</Text></View>;
-  const end = start + TV_WIDTH_SEC;
-  const range = rd ? programmesIn(rd.w, rd.k, start, end) : ([0, 0] as [number, number]);
-  const cells: ReactElement[] = [];
-  if (rd) {
-    for (let j = range[0]; j < range[1]; j++) {
-      const box = cellBox(rd.w.start[j]!, rd.w.stop[j]!, start);
-      cells.push(<ProgCell key={j} pos={pos} n={j - range[0]} last={j === range[1] - 1} ctx={ctx} title={rd.w.title[j] ?? ''}
-        startSec={rd.w.start[j]!} stopSec={rd.w.stop[j]!} left={box.left} width={box.width} />);
-    }
-  }
-  if (!cells.length) {
-    cells.push(<ProgCell key="none" pos={pos} n={0} last ctx={ctx} title={rd === undefined ? '' : t.noInfo} startSec={start} stopSec={end} left={0} width={1} empty />);
-  }
-  return (
-    <View testID={`guide-row-${pos}`} style={styles.row}>
-      <Text style={styles.chName} numberOfLines={1}>{s.num?.[i] ? `${s.num[i]} ` : ''}{s.name(i)}</Text>
-      <View style={styles.track}>{cells}</View>
-    </View>
-  );
-});
-
-function ProgCell({ pos, n, last, ctx, title, startSec, stopSec, left, width, empty }: {
-  pos: number; n: number; last: boolean; ctx: GuideCtx; title: string; startSec: number; stopSec: number; left: number; width: number; empty?: boolean;
-}) {
-  const { store, s, list } = ctx;
-  const { ref, focused } = useFocusable({
-    focusKey: `guide-${pos}-${n}`,
-    onFocus: () => {
-      const st = store.getState();
-      store.setState({ focusPos: pos, focusTime: Math.max(startSec, st.start) });
-    },
-    onEnterPress: () => ctx.play(pos),
-    onArrowPress: (dir) => {
-      if (dir === 'left' && n === 0) { ctx.shift(-1); return false; }
-      if (dir === 'right' && last) { ctx.shift(1); return false; }
-      if (dir !== 'up' && dir !== 'down') return true;
-      const target = stepChannel(s, list, pos, dir === 'down' ? 1 : -1);
-      if (target < 0) return false;
-      void setFocus(`guide-${target}-${alignedCell(store.getState(), list[target]!, store.getState().focusTime)}`);
-      return false;
-    },
-  });
-  return (
-    <Pressable ref={ref} testID={empty ? `guide-noinfo-${pos}` : `guide-cell-${pos}-${n}`} onPress={() => ctx.play(pos)}
-      style={[styles.cell, { left: `${left * 100}%`, width: `${width * 100}%` }, focused && live.rowFocused]}>
-      <Text style={styles.cellTitle} numberOfLines={1}>{title}</Text>
-      {!empty ? <Text style={styles.cellTime} numberOfLines={1}>{`${fmtTime(startSec)}–${fmtTime(stopSec)}`}</Text> : null}
-    </Pressable>
-  );
-}
-
-/** Cell order (within the window) of row `i` at time `t`; 0 when the row has no data yet. */
-export function alignedCell(st: GuideState, i: number, t: number): number {
-  const rd = st.rows[i];
-  if (!rd) return 0;
-  const [a, b] = programmesIn(rd.w, rd.k, st.start, st.start + TV_WIDTH_SEC);
-  const j = programmeAt(rd.w, a, b, t);
-  return j < 0 ? 0 : j - a;
-}
-
-function GuidePreview({ ctx }: { ctx: GuideCtx }) {
-  const { s, list, store } = ctx;
-  const pos = store((st) => st.focusPos);
-  const t = store((st) => st.focusTime);
+  const pos = store((x) => x.focusPos);
   const i = list[pos];
-  const rd = store((st) => (i === undefined ? undefined : st.rows[i]));
-  if (i === undefined) return <View style={styles.preview} />;
-  let line = '';
-  if (rd) {
-    const [a, b] = programmesIn(rd.w, rd.k, t, t + 1);
-    if (b > a) line = `${fmtTime(rd.w.start[a]!)}–${fmtTime(rd.w.stop[a]!)}  ${rd.w.title[a] ?? ''}`;
-  }
+  const start = store((x) => x.start);
+  const time = store((x) => x.focusTime);
+  const rd = store((x) => (i === undefined ? undefined : rowWindow(x, i, nowSec)));
+  const fast = store((x) => x.fast);
+  if (i === undefined) return <View testID="guide-preview" style={st.band} />;
+  const { at } = cellsOf(rd, start, time);
+  const p = rd && at >= 0 ? { title: rd.w.title[at] ?? '', start: rd.w.start[at]!, stop: rd.w.stop[at]! } : undefined;
+  const name = s.name(i);
+  const num = s.num?.[i] ? String(s.num[i]) : '';
+  const older = offersEarlier(s, i, start, rd, nowSec);
+  const about = p ? [num, name, timing(t, p.start, p.stop, nowSec)] : [num];
   return (
-    <View testID="guide-preview" style={styles.preview}>
-      <View style={styles.previewVideo} />
-      <View style={{ flex: 1, paddingLeft: 16 }}>
-        <Text style={live.title} numberOfLines={1}>{s.name(i)}</Text>
-        <Text style={live.sub} numberOfLines={2}>{line || (rd === null ? ctx.t.noInfo : '')}</Text>
+    <View testID="guide-preview" style={st.band}>
+      <LogoPlate u={u} src={s.icon(i)} name={name} wait={fast} {...bandLogo(u)} />
+      <View style={st.bandText}>
+        <Text testID="guide-channel" style={st.channel} numberOfLines={1}>{about.filter((x) => x).join(' · ')}</Text>
+        <Text style={st.heading} numberOfLines={1}>{p ? p.title : name}</Text>
+        <View style={st.line}>
+          <Text style={st.times} numberOfLines={1}>{p ? `${fmtTime(p.start)}–${fmtTime(p.stop)}` : rd === undefined ? '' : t.noInfo}</Text>
+          {p && p.start <= nowSec && p.stop > nowSec
+            ? <View style={st.progress}><Progress u={u} value={(nowSec - p.start) / Math.max(1, p.stop - p.start)} height={Math.max(3, u.px(6))} testID="guide-progress" /></View>
+            : null}
+        </View>
+        <View style={st.hints}>
+          <View style={st.keycap}><Text style={st.keycapText}>OK</Text></View><Text style={st.hint}>{older ? t.hintEarlier : t.hintWatch}</Text>
+          <View style={st.keycap}><View style={[st.tri, st.triLeft]} /><View style={st.keyGap} /><View style={[st.tri, st.triRight]} /></View><Text style={st.hint}>{t.hintTime}</Text>
+        </View>
       </View>
     </View>
   );
-}
+});
 
-/** `onRest`: focus that rests on it picks it ('lock again' needs a press). */
-function RailButton({ id, label, selected, onPick, onRest }: { id: string; label: string; selected: boolean; onPick: () => void; onRest: (() => void) | undefined }) {
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  const { ref, focused } = useFocusable({
-    focusKey: `guide-rail-${id}`,
-    onFocus: () => { if (timer.current) clearTimeout(timer.current); timer.current = onRest ? setTimeout(onRest, 200) : undefined; },
-    onEnterPress: onPick,
-  });
+interface TimeProps { store: GuideStore; t: GuideStrings; u: Ui }
+
+const Day = memo(function Day({ store, t, u }: TimeProps): ReactElement {
+  const nowSec = useNowSec();
+  const start = store((x) => x.start);
+  return <Text style={styles(u).day} numberOfLines={1}>{nearDay(t, start, nowSec) ?? fmtDay(start)}</Text>;
+});
+
+const PhoneTime = memo(function PhoneTime({ store, t, u }: TimeProps): ReactElement {
+  const st = styles(u);
+  const nowSec = useNowSec();
+  const time = store((x) => x.focusTime);
   return (
-    <Pressable ref={ref} testID={`guide-rail-${id}`} onPress={onPick} style={[live.railItem, focused && live.railFocused, selected && live.railSelected]}>
-      <Text style={live.railText} numberOfLines={1}>{label}</Text>
+    <View style={st.phoneTime}>
+      <Text testID="guide-label" style={st.phoneTimeText} numberOfLines={1}>{`${nearDay(t, time, nowSec) ?? fmtDay(time)} · ${fmtTime(time)}`}</Text>
+    </View>
+  );
+});
+
+const Ruler = memo(function Ruler({ store, t, u }: TimeProps): ReactElement {
+  const st = styles(u);
+  const nowSec = useNowSec();
+  const start = store((x) => x.start);
+  const line = nowLine(nowSec, start);
+  return (
+    <View style={st.ruler}>
+      <Text testID="guide-label" style={st.rulerDay} numberOfLines={1}>{start < nowSec - XMLTV_BACK_SEC ? `${t.earlier} · ${fmtDay(start)}` : fmtDay(start)}</Text>
+      <View style={st.rulerTrack}>
+        {[0, 1, 2, 3].map((q) => <View key={q} style={[st.tick, { left: `${q * 25}%` }]}><Text style={st.tickText}>{fmtTime(start + q * SNAP_SEC)}</Text></View>)}
+        {line === undefined ? null : <View style={[st.nowChip, { left: `${line * 100}%` }]}><Text style={st.nowChipText}>{fmtTime(nowSec)}</Text></View>}
+      </View>
+    </View>
+  );
+});
+
+const NowLine = memo(function NowLine({ store, u }: { store: GuideStore; u: Ui }): ReactElement | null {
+  const st = styles(u);
+  const nowSec = useNowSec();
+  const line = nowLine(nowSec, store((x) => x.start));
+  if (line === undefined) return null;
+  return <View style={st.lineTrack}><View testID="guide-now-line" style={[st.nowLine, { left: `${line * 100}%` }]} dataSet={{ frac: line.toFixed(4) }} /></View>;
+});
+
+interface ToolProps { id: string; u: Ui; label: string; group?: string; icon?: ReactNode; children?: ReactNode; onPress(): void; onArrow(dir: string): boolean }
+const Tool = memo(function Tool({ id, u, label, group, icon, children, onPress, onArrow }: ToolProps): ReactElement {
+  const st = styles(u);
+  const { ref, focused, hovered, hoverIn, hoverOut } = usePress({ onPress, focusKey: id, onArrow });
+  return (
+    <Pressable ref={ref} testID={id} accessibilityRole="button" accessibilityLabel={group ? `${group}: ${label}` : label} onPress={onPress} onHoverIn={hoverIn} onHoverOut={hoverOut}
+      style={[st.tool, group ? st.toolGroup : null, hovered ? st.hover : null, focused ? st.focused : null]}>
+      {icon ?? (
+        <>
+          {group && !u.stacked ? <Text style={[st.toolDim, focused ? st.onFocus2 : null]}>{group}</Text> : null}
+          <Text style={[st.toolText, focused ? st.onFocus : null]} numberOfLines={1}>{label}</Text>
+        </>
+      )}
+      {children}
     </Pressable>
   );
-}
-
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: C.bg },
-  preview: { height: 180, flexDirection: 'row', padding: 16, backgroundColor: C.pane },
-  previewVideo: { height: 148, aspectRatio: 16 / 9, backgroundColor: '#000' },
-  body: { flex: 1, flexDirection: 'row' },
-  rail: { width: 240, backgroundColor: C.pane, overflow: 'hidden' },
-  grid: { flex: 1 },
-  timeline: { height: 32, flexDirection: 'row' },
-  timelineTrack: { flex: 1, position: 'relative' },
-  tick: { position: 'absolute', top: 6, color: C.dim, fontSize: 13 },
-  rows: { flex: 1, position: 'relative' },
-  row: { height: GUIDE_ROW_H, flexDirection: 'row' },
-  lineTrack: { position: 'absolute', left: NAME_W, right: 0, top: 0, bottom: 0 },
-  chName: { width: NAME_W, color: C.text, fontSize: 15, paddingHorizontal: 12, alignSelf: 'center' },
-  track: { flex: 1, position: 'relative' },
-  cell: { position: 'absolute', top: 2, bottom: 2, paddingHorizontal: 8, justifyContent: 'center', backgroundColor: C.bar, borderRightWidth: 1, borderRightColor: C.bg },
-  cellTitle: { color: C.text, fontSize: 14 },
-  cellTime: { color: C.dim, fontSize: 12 },
-  nowLine: { position: 'absolute', top: 0, bottom: 0, width: 2, backgroundColor: C.accent },
 });
+
+function Shift({ u, t, shift, onArrow, children }: { u: Ui; t: GuideStrings; shift(steps: number): void; onArrow(dir: string): boolean; children?: ReactNode }): ReactElement {
+  const st = styles(u);
+  const before = useCallback(() => shift(-1), [shift]);
+  const after = useCallback(() => shift(1), [shift]);
+  return (
+    <>
+      <Tool id="guide-before" u={u} label={t.before} onPress={before} onArrow={onArrow} icon={<View style={[st.tri, st.triLeft]} />} />
+      {children}
+      <Tool id="guide-after" u={u} label={t.after} onPress={after} onArrow={onArrow} icon={<View style={[st.tri, st.triRight]} />} />
+    </>
+  );
+}

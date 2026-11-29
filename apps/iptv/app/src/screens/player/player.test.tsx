@@ -57,7 +57,13 @@ describe('Player screen', () => {
     const { h, i } = await open();
     const asked = h.data.calls.filter((c) => c.method === 'epg.nowNext').map((c) => c.args[1]);
     expect(asked).toContainEqual([i]);
-    if (h.data.hasEpg(i)) expect(screen.getByTestId('player-hud').textContent).toMatch(/\d{1,2}.\d\d(\s?[AP]M)?–\d{1,2}.\d\d/);
+    expect(h.data.hasEpg(i)).toBe(true);
+    const w = await h.data.epg.nowNext(FAKE_SOURCE_ID, [i]);
+    expect(screen.getByTestId('player-title').textContent).toBe(w.title[0]);
+    expect(screen.getByTestId('player-start').textContent).toBe(fmtTime(w.start[0]!));
+    expect(screen.getByTestId('player-end').textContent).toBe(fmtTime(w.stop[0]!));
+    expect(screen.getByTestId('player-left').textContent).toMatch(/^\d+ min left$/);
+    expect(screen.getByTestId('player-next').textContent).toBe(`${strings.en.next} · ${fmtTime(w.start[1]!)} ${w.title[1]}`);
   });
 
   it('now/next is empty while it loads, then shows both programmes or "No information"', async () => {
@@ -69,8 +75,8 @@ describe('Player screen', () => {
     const answered = new Promise<void>((r) => { answer = r; });
     h.data.epg.nowNext = async (source, idx) => { await answered; return real(source, idx); };
     await act(async () => { h.playback.setState({ ref: row.ref, row }); });  // a zap to a channel without EPG
-    const hudLine = () => screen.getByTestId('player-hud').textContent!;
-    expect(hudLine()).toContain(`${strings.en.live}  ${strings.en.hint}`);
+    const programme = () => screen.getByTestId('player-programme').textContent!;
+    expect(programme()).toBe(strings.en.live);
     press('g');
     await flush(10);
     const p = list.indexOf(without);
@@ -79,7 +85,7 @@ describe('Player screen', () => {
     expect(lines()).toEqual(rows.map((x) => s.name(x)));
     answer();
     await flush(10);
-    expect(hudLine()).toContain(`${strings.en.live}  ${strings.en.noInfo}`);
+    expect(programme()).toBe(`${strings.en.live}${strings.en.noInfo}`);
     const w = await real(FAKE_SOURCE_ID, rows);
     expect(rows.some((x) => h.data.hasEpg(x))).toBe(true);
     expect(lines()).toEqual(rows.map((x, k) => {

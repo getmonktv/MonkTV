@@ -440,7 +440,7 @@ describe('Live: CH± while an OK still reads its row', () => {
     expect(x.loads).toEqual([1003, next]);
     expect(x.leases).toBe(1);
     expect(x.playback.state()).toMatchObject({ status: 'playing', layout: 'preview' });
-    expect(useLiveSession.getState().recent).toEqual([3]);
+    expect(useLiveSession.getState().recent).toEqual([next - 1000, 3]); // the channel CH± opened, never row 6
   });
 
   it.each([['full screen', undefined], ['preview first', previews]])('%s: an older play that is still opening is shown on the zapped channel', async (_n, params) => {

@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import type { SourceRecord, SyncStatus } from '../../contracts';
 import { useServices } from '../../services';
 import { AddSource } from './AddSource';
-import { Button, Choice, FocusGroup, Heading, Para, TextField, Toggle, styles } from './controls';
+import { Button, Choice, FocusGroup, Heading, Panel, Para, Row, TextField, Toggle } from './controls';
 import { accountLines, allowanceLine, formatDate, partialLines, settingsFields } from './model';
 import type { AccountView } from './model';
 import { PREF, settingsBackendOf, sourceKeys } from './prefs';
@@ -39,7 +39,7 @@ function SourceSettings(p: { rec: SourceRecord }) {
   };
   return (
     <View testID={`source-settings-${p.rec.id}`}>
-      <Para tone="dim">{s.sourceSettings}</Para>
+      <Heading>{s.sourceSettings}</Heading>
       {fields.map((f) => {
         const id = `setting-${p.rec.id}-${f.key}`;
         if (f.kind === 'select' && f.options) {
@@ -62,9 +62,9 @@ function SourceSettings(p: { rec: SourceRecord }) {
             secret={f.secret} disabled={f.disabled} keyboard={f.kind === 'number' ? 'numeric' : f.kind === 'url' ? 'url' : 'default'} note={f.note} />
         );
       })}
-      <View style={styles.row}>
+      <Row>
         <Button testID={`setting-${p.rec.id}-save`} label={saved ? s.saved : s.save} onPress={() => { void save(); }} />
-      </View>
+      </Row>
     </View>
   );
 }
@@ -91,30 +91,32 @@ function SourceRow(p: { rec: SourceRecord; active: boolean; sync: SyncStatus | u
   };
   const mine = p.sync && p.sync.source === r.id ? p.sync : undefined;
   return (
-    <View style={styles.panel} testID={`source-${r.id}`}>
+    <Panel testID={`source-${r.id}`}>
       <Heading>{p.active ? `${r.label} · ${s.active}` : r.label}</Heading>
       <Para tone={r.mode === 'degraded' ? 'warn' : 'dim'} testID={`source-${r.id}-mode`}>{r.mode === 'degraded' ? s.modeDegraded : s.modePrimary}</Para>
       {r.upgrade ? <Para tone="dim">{fmt(s.upgradePending, { date: formatDate(r.upgrade.nextProbeAt, locale) })}</Para> : null}
       {accountLines(account, s, locale).map((l, i) => <Para key={i} testID={`source-${r.id}-account-${i}`}>{l}</Para>)}
+      {/* Saved by the add-source form only: these facts are as old as the source. */}
+      {account && r.addedAt ? <Para tone="dim" testID={`source-${r.id}-account-checked`}>{fmt(s.accountChecked, { date: formatDate(r.addedAt, locale) })}</Para> : null}
       {partialLines(mine, s).map((l, i) => <Para key={`p${i}`} tone="warn">{l}</Para>)}
       {confirming ? (
         <View testID={`source-${r.id}-confirm`}>
           <Para tone="warn">{fmt(s.removeConfirm, { label: r.label })}</Para>
-          <View style={styles.row}>
+          <Row>
             <Button testID={`source-${r.id}-confirm-yes`} tone="danger" label={s.remove} onPress={() => { void remove(); }} />
             <Button testID={`source-${r.id}-confirm-no`} label={s.cancel} onPress={() => setConfirming(false)} />
-          </View>
+          </Row>
         </View>
       ) : (
-        <View style={styles.row}>
+        <Row>
           {!p.active ? <Button testID={`source-${r.id}-activate`} label={s.makeActive} onPress={() => { data.setActiveSource(r.id); p.onChanged(); }} /> : null}
           <Button testID={`source-${r.id}-refresh`} label={refreshing ? s.refreshing : s.refresh} disabled={refreshing} onPress={() => { void refresh(); }} />
           <Button testID={`source-${r.id}-settings`} label={s.sourceSettings} selected={open} onPress={() => setOpen(!open)} />
           <Button testID={`source-${r.id}-remove`} tone="danger" label={s.remove} onPress={() => setConfirming(true)} />
-        </View>
+        </Row>
       )}
       {open ? <SourceSettings rec={r} /> : null}
-    </View>
+    </Panel>
   );
 }
 
@@ -134,7 +136,7 @@ export function SourcesSection() {
       {adding ? (
         <AddSource autoFocus onDone={() => { setAdding(false); bump(); }} />
       ) : (
-        <View style={styles.row}><Button testID="sources-add" tone="primary" label={s.addSource} onPress={() => setAdding(true)} /></View>
+        <Row><Button testID="sources-add" tone="primary" label={s.addSource} onPress={() => setAdding(true)} /></Row>
       )}
     </FocusGroup>
   );

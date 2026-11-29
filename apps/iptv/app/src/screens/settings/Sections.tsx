@@ -1,12 +1,15 @@
 // Settings sections beyond Sources (DESIGN §5.3 STRETCH): EPG sources and offsets, metadata providers, parental PIN,
 // groups (hide/rename/reorder/lock), player preferences, diagnostics, About. Each renders only while its tab is open.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
 import { redactForLog } from '@tuo/source-core';
-import type { Category, GroupPrefs, MediaKind, MetaProviderEntry, SourceId } from '../../contracts';
+import type { GroupPrefs, MediaKind, MetaProviderEntry, SourceId } from '../../contracts';
 import { hiddenIn, isBlocked, lockNow, useAccess } from '../../data/access';
 import { useServices } from '../../services';
-import { Button, Choice, FocusGroup, Heading, Para, TextField, Toggle, colors, styles } from './controls';
+import { findByNumber } from '../live/channels';
+import { useSyncStatus } from '../movies/hooks';
+import { categoryList } from './categories';
+import { Button, Choice, FocusGroup, Heading, Label, Panel, Para, Row, TextField, Toggle, useControls } from './controls';
 import { downloadText } from './download.web';
 import { formatTime } from './model';
 import { PIN_RE, pinGate } from './pin';
@@ -16,9 +19,20 @@ import { fieldLabel, strings } from './strings';
 import { fmt } from '../text';
 import type { SettingsStrings } from './strings';
 
+/** A public setting, read again when its key or its saved value changes. Not for secrets: they are write-only. */
 function useLocal<T>(backend: SettingsBackend, key: string, initial: T): [T, (v: T) => void] {
-  const [v, setV] = useState<T>(() => { const x = backend.get<T>(key); return x === undefined ? initial : x; });
-  return [v, (n: T) => { setV(n); void backend.set(key, n); }];
+  const v = useSyncExternalStore(
+    useCallback((cb: () => void) => backend.on((k) => { if (k === key) cb(); }), [backend, key]),
+    () => backend.get<T | null>(key),
+  );
+  return [v === undefined || v === null ? initial : v, (n: T) => { void backend.set(key, n); }];
+}
+/** How many of these secrets are saved. They are read after the app starts, so it can change while the screen is open. */
+function useSavedSecrets(backend: SettingsBackend, keys: readonly string[]): number {
+  return useSyncExternalStore(
+    useCallback((cb: () => void) => backend.on(cb), [backend]),
+    () => keys.filter((k) => backend.secrets.has(k)).length,
+  );
 }
 
 // ── EPG ───────────────────────────────────────────────────────────────────
@@ -28,11 +42,57 @@ const clampOffset = (n: number) => Math.max(-OFFSET_MAX, Math.min(OFFSET_MAX, n)
 
 function OffsetControl(p: { label: string; value: number; onChange: (n: number) => void; testID: string; s: SettingsStrings }) {
   return (
-    <View style={styles.row} testID={p.testID}>
-      <Text style={{ color: colors.text, fontSize: 18, marginRight: 12 }}>{`${p.label}: ${fmt(p.s.minutes, { n: p.value > 0 ? `+${p.value}` : p.value })}`}</Text>
-      <Button testID={`${p.testID}-minus`} label="−30" onPress={() => p.onChange(clampOffset(p.value - OFFSET_STEP))} />
-      <Button testID={`${p.testID}-plus`} label="+30" onPress={() => p.onChange(clampOffset(p.value + OFFSET_STEP))} />
+    <View testID={p.testID}>
+      <Label>{`${p.label}: ${fmt(p.s.minutes, { n: p.value > 0 ? `+${p.value}` : p.value })}`}</Label>
+      <Row>
+        <Button testID={`${p.testID}-minus`} label="−30" onPress={() => p.onChange(clampOffset(p.value - OFFSET_STEP))} />
+        <Button testID={`${p.testID}-plus`} label="+30" onPress={() => p.onChange(clampOffset(p.value + OFFSET_STEP))} />
+      </Row>
     </View>
+  );
+}
+
+/** The offsets of one source. Keyed by it: another source starts with its own values, and no channel chosen. */
+function EpgOffsets({ source }: { source: SourceId }) {
+  const services = useServices();
+  const { data, locale } = services;
+  const s = strings[locale];
+  const backend = settingsBackendOf(services);
+  const [srcOffset, setSrcOffset] = useLocal<number>(backend, PREF.epgOffsetSource(source), 0);
+  const [chOffsets, setChOffsets] = useLocal<Record<string, number>>(backend, PREF.epgOffsetChannels(source), {});
+  const [chNum, setChNum] = useState('');
+  const [found, setFound] = useState<{ rid?: string; msg: string } | undefined>();
+  const asked = useRef(0);
+  const findChannel = async () => {
+    const id = ++asked.current;
+    const none = () => setFound({ msg: s.epgChannelNotFound });
+    setFound(undefined);
+    const n = Number(chNum.trim());
+    const sec = data.section(source, 'live');
+    if (!sec || !sec.num || !Number.isInteger(n) || n <= 0) { none(); return; }
+    // Live's lookup. Behind the parental PIN a channel has no number: another row with the same one answers.
+    const idx = findByNumber('provider', n, sec, [], hiddenIn(data, source, sec).blocked);
+    if (idx === undefined) { none(); return; }
+    const row = await data.row(source, 'live', idx);
+    if (id !== asked.current) return;
+    if (isBlocked(data, source, 'live', idx)) { none(); return; }
+    setFound({ rid: String(row.ref.rid), msg: row.name });
+  };
+  const rid = found?.rid;
+  return (
+    <>
+      <Panel><OffsetControl testID="epg-offset-source" label={s.epgOffsetSource} value={srcOffset} onChange={setSrcOffset} s={s} /></Panel>
+      <Panel>
+        <Heading>{s.epgOffsetChannel}</Heading>
+        <TextField testID="epg-channel-number" label={s.epgChannelNumber} value={chNum} onChangeText={setChNum} keyboard="numeric" onSubmit={() => { void findChannel(); }} />
+        <Row><Button testID="epg-channel-find" label={s.confirm} onPress={() => { void findChannel(); }} /></Row>
+        {found ? <Para tone={rid !== undefined ? 'dim' : 'err'} testID="epg-channel-msg">{found.msg}</Para> : null}
+        {found && rid !== undefined ? (
+          <OffsetControl testID="epg-offset-channel" label={found.msg} value={chOffsets[rid] || 0} s={s}
+            onChange={(n) => { const o = { ...chOffsets }; if (n) o[rid] = n; else delete o[rid]; setChOffsets(o); }} />
+        ) : null}
+      </Panel>
+    </>
   );
 }
 
@@ -41,57 +101,30 @@ export function EpgSection() {
   const { data, locale } = services;
   const s = strings[locale];
   const backend = settingsBackendOf(services);
-  const [urls, setUrls] = useLocal<string[]>(backend, PREF.epgUrls, []);
+  useSyncStatus(data);                                    // the source can change while this is open
+  const [urls, setUrls] = useLocal<readonly string[]>(backend, PREF.epgUrls, NO_URLS);
   const [draft, setDraft] = useState('');
   const source = data.activeSource();
-  const [srcOffset, setSrcOffset] = useLocal<number>(backend, PREF.epgOffsetSource(source || '-'), 0);
-  const [chOffsets, setChOffsets] = useLocal<Record<string, number>>(backend, PREF.epgOffsetChannels(source || '-'), {});
-  const [chNum, setChNum] = useState('');
-  const [chRid, setChRid] = useState<string | undefined>();
-  const [chMsg, setChMsg] = useState('');
-  const findChannel = async () => {
-    setChRid(undefined); setChMsg('');
-    const n = Number(chNum.trim());
-    const sec = source ? data.section(source, 'live') : undefined;
-    if (!source || !sec || !sec.num || !Number.isInteger(n) || n <= 0) { setChMsg(s.epgChannelNotFound); return; }
-    // Behind the parental PIN a channel has no number: another row with the same one answers.
-    const { blocked } = hiddenIn(data, source, sec);
-    const idx = sec.num.findIndex((x, i) => x === n && !(blocked && blocked[i]));
-    if (idx < 0) { setChMsg(s.epgChannelNotFound); return; }
-    const row = await data.row(source, 'live', idx);
-    if (isBlocked(data, source, 'live', idx)) { setChMsg(s.epgChannelNotFound); return; }
-    setChRid(String(row.ref.rid));
-    setChMsg(row.name);
-  };
   return (
     <FocusGroup testID="settings-epg">
-      <Para>{s.epgUrls}</Para>
-      {urls.map((u, i) => (
-        <View key={`${i}`} style={styles.row}>
-          <Text style={{ color: colors.text, fontSize: 16, marginRight: 12 }}>{String(redactForLog(u, []))}</Text>
-          <Button testID={`epg-url-${i}-remove`} label={s.remove} onPress={() => setUrls(urls.filter((_, j) => j !== i))} />
-        </View>
-      ))}
-      <TextField testID="epg-url-new" label={s.epgAddUrl} value={draft} onChangeText={setDraft} keyboard="url" />
-      <View style={styles.row}>
-        <Button testID="epg-url-add" label={s.epgAddUrl} onPress={() => { const u = draft.trim(); if (/^https?:\/\//i.test(u)) { setUrls([...urls, u]); setDraft(''); } }} />
-      </View>
-      {source ? (
-        <View>
-          <OffsetControl testID="epg-offset-source" label={s.epgOffsetSource} value={srcOffset} onChange={setSrcOffset} s={s} />
-          <Para>{s.epgOffsetChannel}</Para>
-          <TextField testID="epg-channel-number" label={s.epgChannelNumber} value={chNum} onChangeText={setChNum} keyboard="numeric" onSubmit={() => { void findChannel(); }} />
-          <View style={styles.row}><Button testID="epg-channel-find" label={s.confirm} onPress={() => { void findChannel(); }} /></View>
-          {chMsg ? <Para tone={chRid ? 'dim' : 'err'} testID="epg-channel-msg">{chMsg}</Para> : null}
-          {chRid !== undefined ? (
-            <OffsetControl testID="epg-offset-channel" label={chMsg} value={chOffsets[chRid] || 0} s={s}
-              onChange={(n) => { const o = { ...chOffsets }; if (n) o[chRid] = n; else delete o[chRid]; setChOffsets(o); }} />
-          ) : null}
-        </View>
-      ) : <Para tone="dim">{s.noActiveSource}</Para>}
+      <Panel>
+        <Heading>{s.epgUrls}</Heading>
+        {urls.map((u, i) => (
+          <Row key={`${i}`}>
+            <Label>{String(redactForLog(u, []))}</Label>
+            <Button testID={`epg-url-${i}-remove`} label={s.remove} small onPress={() => setUrls(urls.filter((_, j) => j !== i))} />
+          </Row>
+        ))}
+        <TextField testID="epg-url-new" label={s.epgUrlLabel} placeholder="https://" value={draft} onChangeText={setDraft} keyboard="url" />
+        <Row>
+          <Button testID="epg-url-add" label={s.epgAddUrl} onPress={() => { const u = draft.trim(); if (/^https?:\/\//i.test(u)) { setUrls([...urls, u]); setDraft(''); } }} />
+        </Row>
+      </Panel>
+      {source ? <EpgOffsets key={source} source={source} /> : <Para tone="dim">{s.noActiveSource}</Para>}
     </FocusGroup>
   );
 }
+const NO_URLS: readonly string[] = [];
 
 // ── metadata ──────────────────────────────────────────────────────────────
 
@@ -104,32 +137,40 @@ export function attributionOf(e: MetaProviderEntry, s: SettingsStrings): string 
   return e.descriptor.attribution;
 }
 
-/** A write-only secret: masked after save, never echoed back (only "Saved (hidden)"). */
-function SecretSetting(p: { backend: SettingsBackend; skey: string; label: string; testID: string; s: SettingsStrings; onChange?: () => void }) {
-  const [has, setHas] = useState(() => p.backend.secrets.has(p.skey));
+/** A write-only secret: masked after save, never echoed back (only "Saved (hidden)"). `has`: one is saved; it can be read
+ *  while this is open, and then the empty field goes, unless it is being used to replace it or already typed in. */
+function SecretSetting(p: { backend: SettingsBackend; skey: string; has: boolean; label: string; testID: string; s: SettingsStrings; onChange: () => void }) {
   const [draft, setDraft] = useState('');
-  const [editing, setEditing] = useState(!has);
-  if (has && !editing) {
+  const [replacing, setReplacing] = useState(false);
+  if (p.has && !replacing && !draft) {
     return (
-      <View style={styles.row} testID={p.testID}>
-        <Text style={{ color: colors.text, fontSize: 18, marginRight: 12 }} testID={`${p.testID}-masked`}>{`${p.label}: •••••••• ${p.s.secretSaved}`}</Text>
-        <Button testID={`${p.testID}-replace`} label={p.s.replace} onPress={() => setEditing(true)} />
-        <Button testID={`${p.testID}-clear`} label={p.s.clear} onPress={() => { void p.backend.secrets.del(p.skey).then(() => { setHas(false); setEditing(true); if (p.onChange) p.onChange(); }); }} />
+      <View testID={p.testID}>
+        <Label testID={`${p.testID}-masked`}>{`${p.label}: •••••••• ${p.s.secretSaved}`}</Label>
+        <Row>
+          <Button testID={`${p.testID}-replace`} label={p.s.replace} onPress={() => setReplacing(true)} />
+          <Button testID={`${p.testID}-clear`} tone="danger" label={p.s.clear} onPress={() => { void p.backend.secrets.del(p.skey).then(p.onChange); }} />
+        </Row>
       </View>
     );
   }
   return (
     <View testID={p.testID}>
       <TextField testID={`${p.testID}-input`} label={p.label} value={draft} onChangeText={setDraft} secret />
-      <View style={styles.row}>
+      <Row>
         <Button testID={`${p.testID}-save`} label={p.s.save} onPress={() => {
           const v = draft.trim();
           if (!v) return;
-          void p.backend.secrets.set(p.skey, v).then(() => { setDraft(''); setHas(true); setEditing(false); if (p.onChange) p.onChange(); });
+          void p.backend.secrets.set(p.skey, v).then(() => { setDraft(''); setReplacing(false); p.onChange(); });
         }} />
-      </View>
+        {p.has ? <Button testID={`${p.testID}-cancel`} label={p.s.cancel} onPress={() => { setDraft(''); setReplacing(false); }} /> : null}
+      </Row>
     </View>
   );
+}
+
+/** What a provider needs and which language it has, in one line. */
+export function metaSummary(e: MetaProviderEntry, s: SettingsStrings): string | undefined {
+  return e.id === 'tmdb' ? s.tmdbSummary : e.id === 'cinemeta' ? s.cinemetaSummary : e.descriptor.needsKey ? s.metaKeyNeeded : undefined;
 }
 
 /** One metadata provider: opt-in with disclosure (Cinemeta, U8: off until accepted), keys (TMDB), enable toggle. */
@@ -141,29 +182,27 @@ export function MetaProviderRow(p: { entry: MetaProviderEntry; locale?: 'it' | '
   const d = e.descriptor;
   const [accepted, setAccepted] = useLocal<boolean>(backend, PREF.metaAccepted(e.id), false);
   const [enabled, setEnabled] = useLocal<boolean>(backend, PREF.metaEnabled(e.id), false);
-  const [, setTick] = useState(0);
-  const keysSaved = d.secrets.every((k) => backend.secrets.has(PREF.metaSecret(e.id, k)));
-  const disclosure = disclosureOf(e, s);
+  const secretKey = (k: string) => PREF.metaSecret(e.id, k);
+  const keysSaved = useSavedSecrets(backend, d.secrets.map(secretKey)) === d.secrets.length;
+  const disclosure = disclosureOf(e, s), summary = metaSummary(e, s);
   const canEnable = (!d.optIn || accepted) && (!d.needsKey || keysSaved);
   return (
-    <View style={styles.panel} testID={`meta-${e.id}`}>
+    <Panel testID={`meta-${e.id}`}>
       <Heading>{d.label}</Heading>
+      {summary ? <Para testID={`meta-${e.id}-summary`}>{summary}</Para> : null}
       {disclosure ? <Para tone="dim" testID={`meta-${e.id}-disclosure`}>{disclosure}</Para> : null}
-      {d.needsKey ? <Para tone="dim">{s.metaKeyNeeded}</Para> : null}
       {d.secrets.map((k) => {
         const f = d.settings.find((x) => x.key === k);
-        return <SecretSetting key={k} backend={backend} skey={PREF.metaSecret(e.id, k)} label={fieldLabel(s, k, f ? f.label : k)} testID={`meta-${e.id}-${k}`} s={s}
-          onChange={() => { setTick((t) => t + 1); // A saved key turns the provider on, a removed one turns it off.
-            setEnabled(d.secrets.every((x) => backend.secrets.has(PREF.metaSecret(e.id, x)))); }} />;
+        return <SecretSetting key={k} backend={backend} skey={secretKey(k)} has={backend.secrets.has(secretKey(k))} label={fieldLabel(s, k, f ? f.label : k)} testID={`meta-${e.id}-${k}`} s={s}
+          // A saved key turns the provider on, a removed one turns it off.
+          onChange={() => setEnabled(d.secrets.every((x) => backend.secrets.has(secretKey(x))))} />;
       })}
-      <View style={styles.row}>
-        {d.optIn && !accepted ? (
-          <Button testID={`meta-${e.id}-accept`} tone="primary" label={s.metaAccept} onPress={() => { setAccepted(true); setEnabled(true); }} />
-        ) : (
-          <Toggle testID={`meta-${e.id}-enabled`} label={fmt(s.metaEnable, { label: d.label })} value={enabled && canEnable} onText={s.on} offText={s.off} disabled={!canEnable} onChange={setEnabled} />
-        )}
-      </View>
-    </View>
+      {d.optIn && !accepted ? (
+        <Row><Button testID={`meta-${e.id}-accept`} tone="primary" label={s.metaAccept} onPress={() => { setAccepted(true); setEnabled(true); }} /></Row>
+      ) : (
+        <Toggle testID={`meta-${e.id}-enabled`} label={fmt(s.metaEnable, { label: d.label })} value={enabled && canEnable} onText={s.on} offText={s.off} disabled={!canEnable} onChange={setEnabled} />
+      )}
+    </Panel>
   );
 }
 
@@ -172,6 +211,7 @@ export function MetaSection() {
   const s = strings[locale];
   return (
     <FocusGroup testID="settings-meta">
+      {plugins.meta.length ? <Para tone="dim">{s.metaIntro}</Para> : null}
       {plugins.meta.length ? plugins.meta.map((e) => <MetaProviderRow key={e.id} entry={e} />) : <Para tone="dim">{s.metaNone}</Para>}
     </FocusGroup>
   );
@@ -185,11 +225,11 @@ export function AboutSection() {
       {plugins.meta.map((e) => {
         const a = attributionOf(e, s), dis = disclosureOf(e, s);
         return (a || dis) ? (
-          <View key={e.id} style={styles.panel}>
+          <Panel key={e.id}>
             <Heading>{e.descriptor.label}</Heading>
             {a ? <Para testID={`about-${e.id}-attribution`}>{a}</Para> : null}
             {dis ? <Para tone="dim">{dis}</Para> : null}
-          </View>
+          </Panel>
         ) : null;
       })}
     </FocusGroup>
@@ -235,25 +275,23 @@ export function ParentalSection(p: { unlocked: boolean; setUnlocked: (v: boolean
   return (
     <FocusGroup testID="settings-parental">
       {!unlocked ? (
-        <View>
+        <Panel>
           <Para>{s.pinUnlock}</Para>
           <TextField testID="pin-current" label={s.pinCurrent} value={current} onChangeText={setCurrent} secret keyboard="numeric" onSubmit={() => { void unlock(); }} />
-          <View style={styles.row}><Button testID="pin-unlock" label={s.pinOk} onPress={() => { void unlock(); }} /></View>
-        </View>
+          <Row><Button testID="pin-unlock" label={s.pinOk} onPress={() => { void unlock(); }} /></Row>
+        </Panel>
       ) : (
-        <View>
+        <Panel>
           <TextField testID="pin-new" label={s.pinNew} value={next} onChangeText={setNext} secret keyboard="numeric" />
-          <View style={styles.row}>
+          <Row>
             <Button testID="pin-save" label={isSet ? s.pinChange : s.pinSet} onPress={() => { void save(); }} />
             {isSet ? <Button testID="pin-remove" tone="danger" label={s.pinRemove} onPress={remove} /> : null}
-          </View>
-          <View style={styles.row}>
-            <Toggle testID="parental-public" label={s.publicNeedsPin} value={publicNeedsPin} onText={s.on} offText={s.off} disabled={!isSet} onChange={setPublicNeedsPin} />
-          </View>
-        </View>
+          </Row>
+          <Toggle testID="parental-public" label={s.publicNeedsPin} value={publicNeedsPin} onText={s.on} offText={s.off} disabled={!isSet} onChange={setPublicNeedsPin} />
+        </Panel>
       )}
       {/* Also before the PIN is typed here, while the categories are open. */}
-      {isSet && (p.unlocked || open) ? <View style={styles.row}><Button testID="parental-lock" label={s.lockAgain} onPress={lockAgain} /></View> : null}
+      {isSet && (p.unlocked || open) ? <Row><Button testID="parental-lock" label={s.lockAgain} onPress={lockAgain} /></Row> : null}
       {msg ? <Para tone={msg.tone} testID="pin-msg">{msg.text}</Para> : null}
     </FocusGroup>
   );
@@ -264,30 +302,26 @@ export function ParentalSection(p: { unlocked: boolean; setUnlocked: (v: boolean
 const PAGE = 20; // focusables registered at once stay bounded on TV
 const KINDS: readonly MediaKind[] = ['live', 'movie', 'series'];
 
-/** Categories in the user's order: `prefs.order` first (known rids only), then the rest in provider order. */
-export function orderedCategories(cats: readonly Category[], prefs: GroupPrefs): Category[] {
-  const byRid = new Map<string, Category>();
-  for (const c of cats) byRid.set(c.rid, c);
-  const out: Category[] = [];
-  const seen = new Set<string>();
-  for (const rid of prefs.order || []) { const c = byRid.get(rid); if (c && !seen.has(rid)) { out.push(c); seen.add(rid); } }
-  for (const c of cats) if (!seen.has(c.rid)) out.push(c);
-  return out;
-}
-
 export function GroupsSection(p: { unlocked: boolean }) {
   const { data, locale } = useServices();
+  useSyncStatus(data);                                    // the source can change while this is open
+  const source = data.activeSource();
+  return source ? <Groups key={source} source={source} unlocked={p.unlocked} /> : <Para tone="dim">{strings[locale].noActiveSource}</Para>;
+}
+
+/** The groups of one source. Keyed by it: the choices of one are never saved for another. */
+function Groups(p: { source: SourceId; unlocked: boolean }) {
+  const { source } = p;
+  const { data, locale } = useServices();
   const s = strings[locale];
-  const source: SourceId | undefined = data.activeSource();
   const [kind, setKind] = useState<MediaKind>('live');
   const [page, setPage] = useState(0);
   const [renaming, setRenaming] = useState<string | undefined>();
   const [draft, setDraft] = useState('');
-  const [prefs, setPrefs] = useState<GroupPrefs>(() => (source ? data.user.groups(source) : { hidden: [], renamed: {}, locked: [] }));
-  useEffect(() => { if (source) setPrefs(data.user.groups(source)); }, [data, source]);
-  if (!source) return <Para tone="dim">{s.noActiveSource}</Para>;
+  const [prefs, setPrefs] = useState<GroupPrefs>(() => data.user.groups(source));
+  useEffect(() => { setPrefs(data.user.groups(source)); }, [data, source]);
   const sec = data.section(source, kind);
-  const cats = sec ? orderedCategories(sec.categories, prefs) : [];
+  const cats = sec ? categoryList(sec.categories, prefs) : [];
   const pages = Math.max(1, Math.ceil(cats.length / PAGE));
   const cur = Math.min(page, pages - 1);
   const update = (next: GroupPrefs) => { setPrefs(next); void data.user.setGroups(source, next); };
@@ -295,7 +329,7 @@ export function GroupsSection(p: { unlocked: boolean }) {
   const move = (i: number, delta: number) => {
     const j = i + delta;
     if (j < 0 || j >= cats.length) return;
-    const order = cats.map((c) => c.rid);
+    const order = cats.map((x) => x.c.rid);
     const t = order[i]!; order[i] = order[j]!; order[j] = t;
     update({ ...prefs, order });
   };
@@ -303,22 +337,22 @@ export function GroupsSection(p: { unlocked: boolean }) {
   const kindName = (k: MediaKind) => (k === 'live' ? s.kindLive : k === 'movie' ? s.kindMovie : s.kindSeries);
   return (
     <FocusGroup testID="settings-groups">
-      <Choice testID="groups-kind" label={fmt(s.groupsOf, { kind: '' }).trim()} value={kind} options={KINDS} display={(k) => kindName(k as MediaKind)} onChange={(k) => { setKind(k as MediaKind); setPage(0); }} />
+      <Choice testID="groups-kind" label={s.groupsKind} value={kind} options={KINDS} display={(k) => kindName(k as MediaKind)} onChange={(k) => { setKind(k as MediaKind); setPage(0); }} />
       {!pinSet ? <Para tone="dim">{s.pinNeeded}</Para> : null}
-      {cats.slice(cur * PAGE, cur * PAGE + PAGE).map((c, k) => {
+      {cats.slice(cur * PAGE, cur * PAGE + PAGE).map(({ c, i: cat, name: shown }, k) => {
         const i = cur * PAGE + k;
         const hidden = prefs.hidden.indexOf(c.rid) >= 0, locked = prefs.locked.indexOf(c.rid) >= 0;
         // Until the PIN is entered here, the name of a locked or adult group is not shown, nor put in the rename field.
         const masked = !p.unlocked && (locked || !!c.adult);
-        const name = masked ? s.lockedGroup : prefs.renamed[c.rid] || c.name;
+        const name = masked ? s.lockedGroup : shown;
         const tags = [hidden ? s.hidden : '', locked ? s.locked : ''].filter(Boolean).join(', ');
         return (
-          <View key={c.rid} style={styles.panel} testID={`group-${c.rid}`}>
-            <Text style={{ color: colors.text, fontSize: 18 }}>{tags ? `${name} (${tags})` : name}</Text>
+          <Panel key={cat} testID={`group-${c.rid}`}>
+            <Label>{tags ? `${name} (${tags})` : name}</Label>
             {renaming === c.rid && !masked ? (
               <View>
                 <TextField testID={`group-${c.rid}-name`} label={s.rename} value={draft} onChangeText={setDraft} />
-                <View style={styles.row}>
+                <Row>
                   <Button testID={`group-${c.rid}-name-save`} label={s.save} onPress={() => {
                     const renamed: Record<string, string> = { ...prefs.renamed };
                     const v = draft.trim();
@@ -326,27 +360,27 @@ export function GroupsSection(p: { unlocked: boolean }) {
                     update({ ...prefs, renamed }); setRenaming(undefined);
                   }} />
                   <Button label={s.cancel} onPress={() => setRenaming(undefined)} />
-                </View>
+                </Row>
               </View>
             ) : (
-              <View style={styles.row}>
-                <Button testID={`group-${c.rid}-hide`} label={hidden ? s.show : s.hide} onPress={() => update({ ...prefs, hidden: toggleIn(prefs.hidden, c.rid) })} />
-                <Button testID={`group-${c.rid}-lock`} label={locked ? s.unlock : s.lock} disabled={!pinSet || (locked && !p.unlocked)}
+              <Row>
+                <Button small testID={`group-${c.rid}-hide`} label={hidden ? s.show : s.hide} onPress={() => update({ ...prefs, hidden: toggleIn(prefs.hidden, c.rid) })} />
+                <Button small testID={`group-${c.rid}-lock`} label={locked ? s.unlock : s.lock} disabled={!pinSet || (locked && !p.unlocked)}
                   onPress={() => update({ ...prefs, locked: toggleIn(prefs.locked, c.rid) })} />
-                <Button testID={`group-${c.rid}-rename`} label={s.rename} disabled={masked} onPress={() => { setDraft(name); setRenaming(c.rid); }} />
-                <Button testID={`group-${c.rid}-up`} label={s.moveUp} disabled={i === 0} onPress={() => move(i, -1)} />
-                <Button testID={`group-${c.rid}-down`} label={s.moveDown} disabled={i === cats.length - 1} onPress={() => move(i, 1)} />
-              </View>
+                <Button small testID={`group-${c.rid}-rename`} label={s.rename} disabled={masked} onPress={() => { setDraft(name); setRenaming(c.rid); }} />
+                <Button small testID={`group-${c.rid}-up`} label={s.moveUp} disabled={i === 0} onPress={() => move(i, -1)} />
+                <Button small testID={`group-${c.rid}-down`} label={s.moveDown} disabled={i === cats.length - 1} onPress={() => move(i, 1)} />
+              </Row>
             )}
-          </View>
+          </Panel>
         );
       })}
       {pages > 1 ? (
-        <View style={styles.row}>
+        <Row>
           <Button testID="groups-prev" label="‹" disabled={cur === 0} onPress={() => setPage(cur - 1)} />
-          <Text style={{ color: colors.dim, fontSize: 16, marginRight: 8 }}>{`${cur + 1} / ${pages}`}</Text>
+          <Label>{`${cur + 1} / ${pages}`}</Label>
           <Button testID="groups-next" label="›" disabled={cur >= pages - 1} onPress={() => setPage(cur + 1)} />
-        </View>
+        </Row>
       ) : null}
     </FocusGroup>
   );
@@ -386,19 +420,20 @@ export function diagnosticsLines(log: readonly string[]): string[] {
 export function DiagnosticsSection() {
   const { diagnostics, locale } = useServices();
   const s = strings[locale];
+  const { u, st } = useControls();
   const [lines] = useState(() => diagnosticsLines(diagnostics.log()));
   const [exported, setExported] = useState(false);
   return (
     <FocusGroup testID="settings-diagnostics">
       <Para tone="dim">{s.diagNote}</Para>
       {Platform.OS === 'web' ? (
-        <View style={styles.row}>
+        <Row>
           <Button testID="diag-export" label={exported ? s.diagExported : s.diagExport}
             onPress={() => { setExported(downloadText('tuo-iptv-diagnostics.txt', diagnosticsLines(diagnostics.log()).join('\n'))); }} />
-        </View>
+        </Row>
       ) : null}
-      <ScrollView style={{ maxHeight: 520 }} testID="diag-log">
-        {lines.length ? <Text style={{ color: colors.text, fontSize: 14, fontFamily: 'monospace' }} selectable>{lines.join('\n')}</Text> : <Para tone="dim">{s.diagEmpty}</Para>}
+      <ScrollView style={{ maxHeight: Math.round(u.height * 0.6) }} testID="diag-log">
+        {lines.length ? <Text style={st.mono} selectable>{lines.join('\n')}</Text> : <Para tone="dim">{s.diagEmpty}</Para>}
       </ScrollView>
     </FocusGroup>
   );

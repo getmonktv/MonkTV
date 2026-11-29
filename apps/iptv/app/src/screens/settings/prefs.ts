@@ -10,6 +10,8 @@ export interface SettingsBackend {
   del(key: string): Promise<void>;
   /** Secret values (TMDB key, …): write-only from the UI; the UI only learns whether one is stored. */
   secrets: { has(key: string): boolean; set(key: string, value: string): Promise<void>; del(key: string): Promise<void> };
+  /** Told the key of every public value or secret that changes; also of each saved secret, once it has been read. */
+  on(cb: (key: string) => void): () => void;
 }
 
 export const PREF = {
@@ -37,15 +39,18 @@ export const sourceKeys = (id: SourceId): string[] => [PREF.sourceSettings(id), 
 export function createMemorySettingsBackend(): SettingsBackend {
   const kv = new Map<string, unknown>();
   const sec = new Map<string, string>();
+  const subs = new Set<(key: string) => void>();
+  const changed = (k: string): Promise<void> => { subs.forEach((cb) => cb(k)); return Promise.resolve(); };
   return {
     get: <T>(k: string) => kv.get(k) as T | undefined,
-    set: (k, v) => { kv.set(k, v); return Promise.resolve(); },
-    del: (k) => { kv.delete(k); return Promise.resolve(); },
+    set: (k, v) => { kv.set(k, v); return changed(k); },
+    del: (k) => { kv.delete(k); return changed(k); },
     secrets: {
       has: (k) => sec.has(k),
-      set: (k, v) => { sec.set(k, v); return Promise.resolve(); },
-      del: (k) => { sec.delete(k); return Promise.resolve(); },
+      set: (k, v) => { sec.set(k, v); return changed(k); },
+      del: (k) => { sec.delete(k); return changed(k); },
     },
+    on: (cb) => { subs.add(cb); return () => { subs.delete(cb); }; },
   };
 }
 
