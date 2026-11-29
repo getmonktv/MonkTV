@@ -2,25 +2,33 @@
 // debounce, the alternate-format swap, the stream-limit retry, live recovery after a drop and progress writes. The player
 // itself comes from @tuo/player-web with the build's preset ('#tuo-preset'), created lazily on the first play so neither
 // the engines nor the preset sit in the initial UI chunk.
-// Provider connections (ARVIO #849 / #866 / #867): one stream lease per account identity (host + user + pass, from the
-// saved cfg), never more than the per-source "Connection limit on this device"; the previous stream is aborted, stopped
-// and released before the next one is acquired (zap, version switch, reconnect, alternate format). Every open on a
-// limited account that can be asked (Xtream, an M3U of Xtream entries) asks the panel first (active_cons, <= 2.5 s):
-// it opens only when the panel's count + 1 fits the allowance and this device's streams the panel may still count
-// (released in the last RELEASE_WAIT_MAX_MS, panels release a cancelled /live seconds later) + 1 fit the device limit;
-// otherwise it polls while those streams may still be counted ("freeing the previous channel") and shows "account full"
-// only when the other viewers alone fill the account. Without a panel answer the local estimate decides: released
-// streams (RELEASE_LAG_MS, or UNASKED_RELEASE_LAG_MS without a panel to ask) and the other viewers count against
-// min(device limit, allowance). A zap burst costs one open; a live drop gets a bounded recovery (3 per channel in 5 min
-// at 2/5/10 s) that waits for the network or, after a reset on a healthy network, for a free slot, instead of evicting
-// another viewer.
+// One Session object per play holds its request, phase and account facts for all its attempts (first, alternate format,
+// limit retry, reconnect). The object is the generation: play() and stop() replace `sess` before they await anything, and
+// work for `s` goes on after an await only while sess === s. run() starts a session, attempt() tries once to open its
+// stream, admitOpen() is the one gate, closeStream() the one close sequence, and onStatus() alone drives background sync
+// and keep-awake.
+// Provider connections (ARVIO #849 / #866 / #867): one stream lease, taken on the account identity (host + user + pass,
+// from the saved cfg), never more than the per-source "Connection limit on this device"; the previous stream is aborted,
+// stopped and released before the next one is acquired (zap, version switch, reconnect, alternate format). Every open on
+// a limited account that can be asked (Xtream, an M3U of Xtream entries) asks the panel first (active_cons, <= 2.5 s),
+// except Play anyway and a reconnect with local room: it opens only when the panel's count + 1 fits the allowance and
+// this device's streams the panel may still count (released in the last RELEASE_WAIT_MAX_MS, panels release a cancelled
+// /live seconds later) + 1 fit the device limit; otherwise it polls while those streams may still be counted ("freeing
+// the previous channel") and shows "account full" only when the other viewers alone fill the account. Without a panel
+// answer the local estimate decides: released streams (RELEASE_LAG_MS, or UNASKED_RELEASE_LAG_MS without a panel to ask)
+// and the other viewers count against min(device limit, allowance). A zap burst costs one open; a live drop gets a
+// bounded recovery (3 per channel in 5 min at 2/5/10 s) that waits for the network or, after a reset on a healthy
+// network, for a free slot, instead of evicting another viewer. While the app is hidden nothing opens.
 import { classifyError, emptyTracks, makeError, type Player, type PlayerError, type PlayerSource } from '@tuo/player-core';
 import {
-  RowFlag, createAccountMeter, createConnectionGuard, type BuildTarget, type ConnectionGuard, type ItemKey, type LessonStore, type MediaKind,
-  type PlayResolver, type RemoteId, type RowView, type SourceId, type StreamLease,
+  RowFlag, createAccountMeter, createConnectionGuard, type BuildTarget, type ConnectionGuard, type LessonStore, type MediaKind,
+  type PlayResolver, type RowView, type SourceId, type StreamLease,
 } from '@tuo/source-core';
 import type { UserState } from '@tuo/catalog-store';
-import type { PerfMark, PlaybackController, PlaybackState, Rect, SectionView } from '../contracts';
+import type { EpisodeKey, ItemKey, PerfMark, PlaybackController, PlaybackState, Rect, SectionView } from '../contracts';
+import { episodeKeyOf, itemKeyOf, shouldResume } from '../data/item-key';
+import type { AdmitAnswer, PlayCfg } from '../data/rpc';
+import { perSection } from '../data/section-memo';
 
 /** The subset of the player the controller drives (FakePlayer in tests implements it). */
 export type PlayerLike = Pick<Player, 'attach' | 'load' | 'stop' | 'play' | 'pause' | 'seek' | 'getState' | 'on' | 'canPlay' | 'selectAudioTrack' | 'selectTextTrack'>;
@@ -33,9 +41,10 @@ export interface ControllerDeps {
   data: {
     section(source: SourceId, kind: MediaKind): SectionView | undefined;
     row(source: SourceId, kind: MediaKind, i: number): Promise<RowView>;
-    playCfg(source: SourceId): Promise<{ plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; canAdmit?: boolean }>;
-    /** Best-effort account availability (Xtream user_info, worker-capped at 2.5 s); undefined = no answer. */
-    admit?(source: SourceId): Promise<{ active?: number; max?: number } | undefined>;
+    playCfg(source: SourceId): Promise<PlayCfg>;
+    /** Best-effort account availability (Xtream user_info; concurrent callers share one request); undefined = no answer.
+     *  The worker has no limit of its own: ADMIT_CAP_MS bounds the wait. */
+    admit?(source: SourceId): Promise<AdmitAnswer | undefined>;
     user: UserState;
     setActivity(a: { playing?: boolean }): void;
   };
@@ -62,7 +71,8 @@ export const ZAP_BURST_WINDOW_MS = 4000;
 export const ZAP_DELAY_MS = 500;
 export const STREAM_LIMIT_RETRY_MS = 4000;
 export const PROGRESS_EVERY_MS = 10_000;
-/** UI-side cap of the account check (the worker caps its request at the same 2.5 s). */
+/** How long an open waits for the account check. The only limit of 2.5 s: the worker's request goes on, and a later
+ *  check that starts meanwhile shares it. */
 export const ADMIT_CAP_MS = 2500;
 /**
  * How long the panel may still count a stream this device already closed. Measured on the real panel (A-real-after,
@@ -96,17 +106,14 @@ const ALTERNATE_CODES = /^(UNSUPPORTED_|MANIFEST_PARSE|NETWORK_GONE)/;
  *  status-0 failure reported as NETWORK_CORS is a connection failure, not CORS). */
 const DROP_CODES = /^(NETWORK_UNREACHABLE|NETWORK_TIMEOUT|NETWORK_OFFLINE|NETWORK_CORS|STALL_TIMEOUT|STARTUP_TIMEOUT|MANIFEST_PARSE)$/;
 
-/** Per-source setting "Connection limit on this device" (Settings → Sources). */
-export type ConnectionLimitSetting = 'auto' | '1' | '2' | '3' | 'unlimited';
-export const CONNECTION_LIMIT_OPTIONS: readonly ConnectionLimitSetting[] = ['auto', '1', '2', '3', 'unlimited'];
-
 /**
- * Stream connections this device may hold on the account (ARVIO #866 `iptvStreamPolicy`, as merged): Auto = 2 when the
+ * Stream connections this device may hold on the account, from the per-source setting "Connection limit on this device"
+ * (Settings → Sources: 'auto', '1', '2', '3', 'unlimited') (ARVIO #866 `iptvStreamPolicy`, as merged): Auto = 2 when the
  * allowance is known and the panel's last fresh answer (`latest`, under a minute old) showed 2+ free, otherwise 1 (the
  * allowance alone cannot tell whether someone else is watching right now); 1/2/3 = the choice, capped at the allowance
  * when known; unlimited = Infinity.
  */
-export function effectiveLimit(setting: unknown, allowance: number | undefined, latest?: { active: number; max: number }): number {
+export function effectiveLimit(setting: unknown, allowance: number | undefined, latest?: Counts): number {
   const a = typeof allowance === 'number' && allowance >= 1 && Number.isFinite(allowance) ? Math.floor(allowance) : undefined;
   if (setting === 'unlimited') return Infinity;
   const n = Number(setting);
@@ -116,9 +123,6 @@ export function effectiveLimit(setting: unknown, allowance: number | undefined, 
   return a !== undefined && latest && latest.max - latest.active >= 2 ? 2 : 1;
 }
 
-type PlayCfg = Awaited<ReturnType<ControllerDeps['data']['playCfg']>>;
-
-interface AdmitAnswer { active?: number; max?: number }
 /** A complete panel answer: the gate, the estimates and the eviction check only use those. */
 interface Counts { active: number; max: number }
 const isComplete = (a: AdmitAnswer | undefined): a is Counts =>
@@ -153,11 +157,11 @@ interface Session {
   alternateTried: boolean;
   /** The one automatic retry after a limit answer is spent (Play anyway starts without it). */
   limitRetried: boolean;
-  key: string;
+  key: ItemKey | EpisodeKey;
   /** Set by every start(): the account, its stored allowance, the effective limit (which follows each complete answer)
    *  and whether the panel can be asked. */
   account: Account;
-  max?: number | undefined;
+  max?: number;
   limit: number;
   canAdmit: boolean;
   /** Slots the resolver saw on the first attempt (connectionLimit), reused by the alternate-format attempt. */
@@ -183,26 +187,16 @@ export interface AppPlaybackController extends PlaybackController {
   setHidden(hidden: boolean): Promise<void>;
   /** Saves progress now (pause, stop, hide, zap). */
   saveProgress(): Promise<void>;
-  /** Error screen actions: Retry (fresh recovery budget) and, with `force`, Play anyway (the screen shows the warning
-   *  first; one attempt that skips the account check, with no automatic retry after it). */
-  retry(o?: { force?: boolean }): Promise<void>;
-  /** Track selection from the Player's audio/subtitle pickers. */
-  selectAudio(id: string): void;
-  selectText(id: string | null): void;
-  /** VOD / catch-up transport: pause ⇄ resume, relative seek in seconds. */
-  togglePause(): void;
-  seekBy(seconds: number): void;
-  /** Increments whenever new canPlay verdicts landed (cells re-read canPlay). */
-  verdictRev(): number;
 }
 
 /** Containers canPlay answers for (Ext enum order); 'none' and 'other' stay 'unknown'. */
 const EXT_NAMES = ['', 'ts', 'm3u8', 'mp4', 'mkv', 'avi'];
+/** A source's sections: a refresh replaces their objects. */
 const KINDS: readonly MediaKind[] = ['live', 'movie', 'series'];
 const sameLang = (a: string | undefined, want: string): boolean => !!a && a.toLowerCase().split(/[-_]/)[0] === want.toLowerCase().split(/[-_]/)[0];
 
-const keyOf = (ref: { source: SourceId; kind: MediaKind; rid: RemoteId }, episode?: { rid: RemoteId }): string =>
-  `${ref.source}|${ref.kind}|${String(ref.rid)}${episode ? `|e|${String(episode.rid)}` : ''}`;
+/** Provider order of a live section without separator rows. */
+const defaultOrder = perSection((sec) => sec.order('provider').filter((i) => !((sec.flags[i] ?? 0) & RowFlag.separator)));
 
 export function createPlaybackController(deps: ControllerDeps): AppPlaybackController {
   // One player surface, so one stream slot; the open gate enforces the account and device limits.
@@ -245,7 +239,6 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   let layoutRect: Rect | undefined;
   let verdictsRev = 0;
   let warming = false;
-  const defaultOrders = new WeakMap<SectionView, { rev: number; list: Uint32Array }>();
   let st: PlaybackState = {
     status: 'idle', layout: 'hidden', live: false, currentTime: 0, duration: NaN, tracks: emptyTracks(),
     selection: { video: 'auto', audio: null, text: null }, error: null,
@@ -340,7 +333,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     if (!s || st.live || !player) return;
     const { currentTime, duration } = player.getState();
     if (!(duration > 0) || !Number.isFinite(duration) || !(currentTime > 0)) return;
-    try { await deps.data.user.setProgress(s.key as ItemKey, { pos: currentTime, dur: duration, at: Date.now() }); } catch (_e) { /* storage: playback goes on */ }
+    try { await deps.data.user.setProgress(s.key, { pos: currentTime, dur: duration, at: Date.now() }); } catch (_e) { /* storage: playback goes on */ }
   }
 
   /** Releases the lease and, when its stream counts, notes the release (the panel may still count it for a while). */
@@ -488,7 +481,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     // Close before open, first of all: it never waits for the cfg or the resolver.
     await closeStream();
     if (sess !== s) return;
-    // playCfg answers { plugin, cfg, account, maxConnections, canAdmit, secrets }: only `cfg` goes to the resolver.
+    // Of the PlayCfg only `cfg` goes to the resolver.
     const pc = await cfgP;
     if (sess !== s) return;
     rowCfg.set(req.row, pc);
@@ -529,8 +522,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const p = await ensurePlayer();
     if (sess !== s) return;
     s.onPlayed = resolver.played ? () => resolver.played!(preq, rctx) : undefined;
-    const saved = !src.live ? deps.data.user.progress(s.key as ItemKey) : undefined;
-    if (saved && saved.pos > 60 && !deps.data.user.isWatched(s.key as ItemKey) && src.startPosition === undefined) src.startPosition = saved.pos;
+    const saved = !src.live ? deps.data.user.progress(s.key) : undefined;
+    if (saved && shouldResume(saved, deps.data.user.isWatched(s.key)) && src.startPosition === undefined) src.startPosition = saved.pos;
     deps.marks('zap:load-called');
     lastOpenAt = Date.now();
     set({ live: !!src.live });
@@ -624,16 +617,16 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     cancelWaits();
     cancelTune();
     void saveProgress(); // the previous session's position, read now: the write never delays the close
-    const key = keyOf(req.ref, req.episode), live = req.ref.kind === 'live';
+    const item = itemKeyOf(req.ref), key = req.episode ? episodeKeyOf(req.ref, req.episode.rid) : item, live = req.ref.kind === 'live';
     // Watch from start comes without an index: it keeps the one of the channel it plays.
     const idx = req.idx ?? (sess && sess.key === key ? sess.req.idx : undefined);
     const s: Session = sess = {
       req: Object.assign({}, req, { idx }), key, phase: 'starting', alternateTried: false, limitRetried: force,
       account: accountOf(req.ref.source), limit: 1, canAdmit: false, // start() sets them before anything reads them
     };
-    set({ status: 'loading', ref: req.ref, row: req.row, key: key as ItemKey, error: null, waiting: undefined, currentTime: 0, live: live && !req.catchup,
+    set({ status: 'loading', ref: req.ref, row: req.row, key, error: null, waiting: undefined, currentTime: 0, live: live && !req.catchup,
       ...(req.catchup ? { catchup: req.catchup } : {}) });
-    if (live) void deps.data.user.pushHistory(keyOf(req.ref) as ItemKey).catch(() => undefined);
+    if (live) void deps.data.user.pushHistory(item).catch(() => undefined);
     return attempt(s, { skip: force });
   }
 
@@ -653,21 +646,6 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     set({ status: 'idle', error: null, waiting: undefined, currentTime: 0, ...(resume ? {} : { layout: 'hidden' as const }) });
   }
 
-  /** Provider order of the live section without separator rows (cached per section revision). */
-  function defaultOrder(source: SourceId): ArrayLike<number> | undefined {
-    const sec = deps.data.section(source, 'live');
-    if (!sec) return undefined;
-    const hit = defaultOrders.get(sec);
-    if (hit && hit.rev === sec.rev) return hit.list;
-    const order = sec.order('provider');
-    const out = new Uint32Array(order.length);
-    let n = 0;
-    for (let k = 0; k < order.length; k++) { const i = order[k]!; if (!((sec.flags[i] ?? 0) & RowFlag.separator)) out[n++] = i; }
-    const list = out.subarray(0, n);
-    defaultOrders.set(sec, { rev: sec.rev, list });
-    return list;
-  }
-
   const posIn = (list: ArrayLike<number>, idx: number | undefined): number => {
     if (idx === undefined) return -1;
     for (let i = 0; i < list.length; i++) if (list[i] === idx) return i;
@@ -678,7 +656,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   function zapList(s: Session): ArrayLike<number> | undefined {
     const l = zapLists.get(s.req.ref.source);
     if (l && l.length && posIn(l, s.req.idx) >= 0) return l;
-    return defaultOrder(s.req.ref.source);
+    const sec = deps.data.section(s.req.ref.source, 'live');
+    return sec && defaultOrder(sec);
   }
 
   function tuneTo(me: NonNullable<typeof tune>, list: ArrayLike<number>, delta: 1 | -1): void {

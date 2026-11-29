@@ -1,5 +1,5 @@
 // PlaybackController with a FakePlayer and the REAL Xtream / M3U PlayResolvers (pure, no network) fed exactly what the data
-// host's playCfg answers ({ plugin, cfg, account, maxConnections, secrets }), and play() called the way screens call it
+// host's playCfg answers ({ plugin, cfg, account, maxConnections, canAdmit }), and play() called the way screens call it
 // ({ ref, row, idx }; Watch from start has no idx). DESIGN §5.11, §2.4, §2.6, §5.12: zap debounce (isolated press tunes at once, a burst within
 // 1.5 s waits 500 ms after the last press), CH± from the playing channel through the list on screen (separators never
 // tuned), one main lease per account, onRevoke → stop, alternate format swap once, stream-limit retry after 4 s, progress
@@ -85,7 +85,7 @@ const rowOf = (i: number): RowView => ({ ref: { source: 'src_a', kind: 'live', r
 // What the data host's playCfg answers for an Xtream source (worker-main.ts `playCfg`).
 const xtreamPlayCfg = (max: number) => ({
   plugin: 'xtream', cfg: { base: 'https://h.example:8443/sub', user: 'u1', pass: 'p@ss/1', formatHint: 'm3u8' },
-  account: 'h.example:8443', maxConnections: max, secrets: ['u1', 'p@ss/1'],
+  account: 'h.example:8443', maxConnections: max,
 });
 
 /**
@@ -154,7 +154,7 @@ function setup(o: {
       row: async (_s, _k, i) => (o.rowRpc ? o.rowRpc(i) : (o.row ?? rowOf)(i)),
       // An M3U reports no allowance (worker playCfg: no account info), so only this device's limit applies.
       playCfg: o.playCfg ?? (async () => (o.plugin === 'm3u'
-        ? { plugin: 'm3u', cfg: { url: 'https://m.example/list.m3u' }, account: 'm.example', secrets: [] }
+        ? { plugin: 'm3u', cfg: { url: 'https://m.example/list.m3u' }, account: 'm.example' }
         : { ...xtreamPlayCfg(o.maxConnections ?? 1), ...(canAdmit ? { canAdmit: true } : {}) })),
       admit: o.admit ?? panel.admit,
       user: user as never,
@@ -484,7 +484,7 @@ describe('PlaybackController: provider connections', () => {
       target: { id: 'web', liveFormats: ['m3u8', 'ts'], canSetForbiddenHeaders: false, corsApplies: true, deviceClass: 'desktop' },
       data: {
         section: () => section, row: async (_s, _k, i) => rowOf(i),
-        playCfg: async (src) => ({ plugin: 'xtream', cfg: src === 'src_b' ? cfgB : cfgA, account: id, maxConnections: 3, secrets: [] }),
+        playCfg: async (src) => ({ plugin: 'xtream', cfg: src === 'src_b' ? cfgB : cfgA, account: id, maxConnections: 3 }),
         user: { rec: migrateUser({}), progress: () => undefined, isWatched: () => false, setProgress: async () => undefined, pushHistory: async () => undefined } as never,
         setActivity: () => undefined,
       },
@@ -729,7 +729,7 @@ describe('PlaybackController: provider connections', () => {
     });
 
     it('N1: an M3U of Xtream entries asks the panel like an Xtream source: never past the allowance on zaps or Back → play', async () => {
-      const tplCfg = { plugin: 'm3u', cfg: { url: 'https://m.example/list.m3u' }, account: ACC, canAdmit: true, secrets: [] };
+      const tplCfg = { plugin: 'm3u', cfg: { url: 'https://m.example/list.m3u' }, account: ACC, canAdmit: true };
       const r = (i: number): RowView => ({ ref: { source: 'src_a', kind: 'live', rid: 100 + i }, name: `Ch ${i}`, ext: 1, loc: { k: 'url', url: `https://h.example/live/u1/p1/${100 + i}.ts` } });
       const { c, player, panel } = setup({ plugin: 'm3u', canAdmit: true, playCfg: async () => tplCfg, row: r });
       panel.lag = 1_500;
