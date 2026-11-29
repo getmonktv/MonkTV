@@ -23,7 +23,7 @@ import type { AppPluginsWorker, BuildTarget, FetchLike, ItemKey, SourceDescripto
 import { startMock } from '../../../../../tests/iptv-mock/server.mjs';
 import { createDataClient, type AppDataClient } from './client';
 import { MessageChannel, type MessagePort } from 'node:worker_threads';
-import { createRpcClient, type PortLike } from './rpc';
+import { createRpcClient, type PortLike, type RpcClient } from './rpc';
 import { createDataHost } from './worker-main';
 import type { SyncStatus } from '../contracts';
 
@@ -35,7 +35,8 @@ afterAll(async () => { await m.close(); });
 const TARGET: BuildTarget = { id: 'web', liveFormats: ['m3u8', 'ts'], canSetForbiddenHeaders: false, corsApplies: true, deviceClass: 'desktop' };
 const USER = 'u1', PASS = 'p@ss/1';
 
-function harness(o: { fault: () => string | undefined; failLive?: () => boolean; backend?: MemoryBackend; fetch?: FetchLike; beforeLoad?: (id: string) => Promise<void> }) {
+function harness(o: { fault: () => string | undefined; failLive?: () => boolean; backend?: MemoryBackend; fetch?: FetchLike; beforeLoad?: (id: string) => Promise<void>;
+  /** Calls sent before init. */ before?: (rpc: RpcClient) => Promise<unknown> }) {
   // failLive: the Xtream session's live sync rejects (injected failure, e.g. the network dropped mid-list).
   const xt = xtreamSource as SourcePlugin;
   const xtream: SourcePlugin = !o.failLive ? xt : Object.assign(Object.create(xt) as SourcePlugin, {
@@ -75,7 +76,9 @@ function harness(o: { fault: () => string | undefined; failLive?: () => boolean;
   channels.push(ch);
   const ui = nodePort(ch.port1), side = nodePort(ch.port2);
   host.serve(side);
-  const data = createDataClient({ boot: Promise.resolve({ port: ui, rpc: createRpcClient(ui), thread: 'ui' }), prefs: memPrefs(), now: () => clock });
+  const rpc = createRpcClient(ui);
+  const boot = Promise.resolve(o.before && o.before(rpc)).then(() => ({ port: ui, rpc, thread: 'ui' as const }));
+  const data = createDataClient({ boot, prefs: memPrefs(), now: () => clock });
   return { data, backend, host, urls, advance(ms: number) { clock += ms; } };
 }
 
@@ -242,6 +245,26 @@ describe('data host + in-thread DataClient against the mock', () => {
     expect(m.stats().requests.filter((r) => r.cls === 'player_api').map((r) => r.action)).toEqual(['auth']);
     // The answer reaches playCfg as the allowance (the controller's budget).
     expect((await h.data.playCfg(res.record.id)).maxConnections).toBe(1);
+  }, 60_000);
+
+  it('setActivity before init is kept (the first run waits); other calls before init are refused', async () => {
+    const h = harness({ fault: () => undefined, before: async (rpc) => {
+      await rpc.call('setActivity', { hidden: true });
+      for (const p of [rpc.call('hot', 'src_x', 'live'), rpc.call('search', 'x', { kinds: ['live'], limit: 5 }), rpc.call('addSource', { text: getPhp() })]) {
+        await expect(p).rejects.toMatchObject({ code: 'NOT_READY' });
+      }
+    } });
+    await h.data.ready;
+    m.reset();
+    const res = await h.data.addSource({ text: getPhp() });
+    expect(res.status).toBe('added');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(h.data.sync.status().phase).toBe('paused');
+    expect(m.stats().requests.map((r) => r.action ?? r.cls)).toEqual(['auth']);
+    const done = settled(h.data);
+    h.data.setActivity({ hidden: false });
+    expect((await done).phase).toBe('idle');
+    expect(h.data.section(h.data.activeSource()!, 'live')!.count).toBeGreaterThan(0);
   }, 60_000);
 
   it('two admits at once on an open Xtream source send one user_info', async () => {

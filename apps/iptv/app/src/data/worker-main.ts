@@ -46,6 +46,8 @@ interface Live {
   active: { plugin: string; mode: 'primary' | 'degraded'; secretsKey: string };
   session: SyncSession;
   cfg: Record<string, unknown>;
+  /** Host key of the cfg's base or URL: its meter, and the account key when the plugin has no identity of its own. */
+  host?: string;
   account?: AccountInfo;
   /** An M3U whose entries are Xtream stream URLs: that panel's session (player_api user_info for the account check). */
   panel?: Promise<SyncSession | undefined>;
@@ -55,7 +57,7 @@ interface Live {
 
 /** The Xtream account behind an M3U's entries: the first template with a credential pair (the same one accountIdentity
  *  keys the budget on). Its base is the entry URL before `/live/` (or before `/u/p/id`), where player_api.php answers. */
-export function xtreamOfTemplates(templates: unknown): { base: string; user: string; pass: string } | undefined {
+function xtreamOfTemplates(templates: unknown): { base: string; user: string; pass: string } | undefined {
   const list = Array.isArray(templates) ? (templates as { base?: unknown; pair?: { u?: unknown; p?: unknown } }[]) : [];
   const t = list.find((x) => x && typeof x.base === 'string' && x.base && x.pair && typeof x.pair.u === 'string' && typeof x.pair.p === 'string');
   return t ? { base: t.base as string, user: t.pair!.u as string, pass: t.pair!.p as string } : undefined;
@@ -113,7 +115,6 @@ export function createDataHost(deps: HostDeps): DataHost {
   const status: Record<SourceId, SyncStatus> = {};
   const live = new Map<SourceId, Live>();
   const meters = new Map<string, AccountMeter>();
-  const accountHost = new Map<SourceId, string>();
   const throttle = new ShortEpgThrottle(now);
   const shortCache = new Map<string, EpgProgram[]>();
   const archiveCache = new Map<string, EpgProgram[]>();
@@ -128,23 +129,11 @@ export function createDataHost(deps: HostDeps): DataHost {
   let initDone: Promise<import('./rpc').InitResult> | undefined;
   const warnings: string[] = [];
 
-  let routerImpl: ReturnType<typeof createHttpRouter> | undefined;
-  const makeRouter = (pageProtocol?: string): ReturnType<typeof createHttpRouter> =>
-    createHttpRouter({ fetch: deps.fetch, canSetForbiddenHeaders: target.canSetForbiddenHeaders, corsApplies: target.corsApplies }, {
-      paused: () => scheduler.paused(),
-      meterFor: (host) => meters.get(host),
-      ...(deps.routerPolicy ? { policy: deps.routerPolicy } : {}),
-      ...(pageProtocol ? { pageProtocol } : {}),
-    });
   // Created in init() (it needs the page protocol for the mixed-content classification, §2.4).
-  const router: import('@tuo/source-core').HttpRouterExt = {
-    for: (url) => need(routerImpl).for(url),
-    resume: () => { if (routerImpl) routerImpl.resume(); },
-    hosts: () => (routerImpl ? routerImpl.hosts() : []),
-  };
+  let router: ReturnType<typeof createHttpRouter> | undefined;
 
   const sdeps = (): SourceDeps => ({
-    descriptors: deps.descriptors, loadPlugin: (id) => deps.plugins.loadSource(id), target, http: router,
+    descriptors: deps.descriptors, loadPlugin: (id) => deps.plugins.loadSource(id), target, http: need(router),
     secrets: secretsStore(), log, now, inBuild: deps.inBuild,
   });
   function secretsStore(): SourceDeps['secrets'] {
@@ -192,14 +181,6 @@ export function createDataHost(deps: HostDeps): DataHost {
     emit('status', next);
   }
 
-  function meterOf(source: SourceId, base: string, maxConnections?: number): void {
-    const host = hostKeyOf(base);
-    accountHost.set(source, host);
-    const m = meters.get(host) ?? createAccountMeter(maxConnections);
-    m.setMaxConnections(maxConnections);
-    meters.set(host, m);
-  }
-
   /** The session of the record's current mode. `recheck` (start of a sync run): re-resolve the record, so a due re-probe
    *  (kept-M3U upgrade, or the primary of a degraded record, ≤ 1 per 24 h) runs before the account check. */
   async function openSession(source: SourceId, recheck = false): Promise<Live> {
@@ -218,10 +199,15 @@ export function createDataHost(deps: HostDeps): DataHost {
     }
     const cfg = (await loadActiveCfg(a, d)) as Record<string, unknown>;
     const plugin = await deps.plugins.loadSource(a.plugin);
-    const ctx = { http: router, signal: NEVER, log, target, now };
+    const ctx = { http: need(router), signal: NEVER, log, target, now };
     const l: Live = { active: { plugin: a.plugin, mode: a.mode, secretsKey: a.secretsKey }, session: plugin.open(cfg, ctx), cfg };
     const base = typeof cfg.base === 'string' ? cfg.base : typeof cfg.url === 'string' ? cfg.url : undefined;
-    if (base) meterOf(source, base);
+    if (base) {
+      l.host = hostKeyOf(base);
+      const meter = meters.get(l.host) ?? createAccountMeter();
+      meter.setMaxConnections(undefined);
+      meters.set(l.host, meter);
+    }
     live.set(source, l);
     return l;
   }
@@ -253,7 +239,7 @@ export function createDataHost(deps: HostDeps): DataHost {
         const x = xtreamOfTemplates(await templatesOf(l));
         if (!x) return undefined;
         const plugin = await deps.plugins.loadSource('xtream');
-        const s = plugin.open(x, { http: router, signal: NEVER, log, target, now });
+        const s = plugin.open(x, { http: need(router), signal: NEVER, log, target, now });
         return s.account ? s : undefined;
       })();
       // No templates yet (first sync still running): look again next time.
@@ -340,8 +326,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       probeAccount.delete(source);
       const info = probed && now() - probed.at < PROBE_ACCOUNT_REUSE_MS ? probed.info : await accountOf(source, l);
       l.account = info;
-      const host = accountHost.get(source);
-      if (host) meters.get(host)?.setMaxConnections(info.maxConnections);
+      if (l.host) meters.get(l.host)?.setMaxConnections(info.maxConnections);
       if (isInactiveStatus(info.status)) {
         // Expired/banned/disabled: account screen, no list download (§2.7).
         setStatus(source, { phase: 'error', error: { code: 'ACCOUNT_INACTIVE', params: { status: info.status, expiresAt: info.expiresAt } } });
@@ -412,7 +397,7 @@ export function createDataHost(deps: HostDeps): DataHost {
         const w = need(store).epg.writer(source);
         const sink = shift ? shiftedSink(w, shift) : w;
         try {
-          const res = await router.for(url).get(url, { as: 'bytes', lane: 'background', timeoutMs: 120_000 });
+          const res = await need(router).for(url).get(url, { as: 'bytes', lane: 'background', timeoutMs: 120_000 });
           if (!res.body) throw new Error('xmltv: empty body');
           await a.ingestXmltv(res.body, sink, { owned, window: [t - 2 * 3600, t + days * 86400], gunzip: () => a.pickGunzip() });
           await w.commit();
@@ -513,7 +498,12 @@ export function createDataHost(deps: HostDeps): DataHost {
         const opened = await openBackendWithFallback(() => deps.openBackend(), () => deps.memoryBackend());
         backend = opened.backend;
         if (opened.fellBack) warnings.push('memory-only');
-        routerImpl = makeRouter(o.pageProtocol);
+        router = createHttpRouter({ fetch: deps.fetch, canSetForbiddenHeaders: target.canSetForbiddenHeaders, corsApplies: target.corsApplies }, {
+          paused: () => scheduler.paused(),
+          meterFor: (host) => meters.get(host),
+          ...(deps.routerPolicy ? { policy: deps.routerPolicy } : {}),
+          ...(o.pageProtocol ? { pageProtocol: o.pageProtocol } : {}),
+        });
         store = createCatalogStore(backend, { deviceClass: target.deviceClass, now, onWarning: (w) => { warnings.push(w); } });
         const rep = await store.open();
         for (const w of rep.warnings) if (warnings.indexOf(w) < 0) warnings.push(w);
@@ -606,7 +596,7 @@ export function createDataHost(deps: HostDeps): DataHost {
     refresh: (source) => scheduler.enqueue(rec(source).id, 'full'),
     setActivity(a) {
       scheduler.setActivity(a);
-      if (!scheduler.paused()) router.resume();
+      if (router && !scheduler.paused()) router.resume();
     },
     async playCfg(source) {
       const l = await openSession(source);
@@ -618,8 +608,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       const out: Awaited<ReturnType<import('./rpc').HostApi['playCfg']>> = { plugin: l.active.plugin, cfg, secrets };
       // Account identity from the saved cfg (host + user + pass, …), never from the URL that plays (redirects, CDN
       // edges): duplicate playlists of one account share one stream budget on the UI side (§2.4, ARVIO #866 point 3).
-      const host = accountHost.get(source);
-      const id = accountIdentity(l.active.plugin, cfg) ?? host;
+      const id = accountIdentity(l.active.plugin, cfg) ?? l.host;
       if (id) out.account = id;
       if (l.account?.maxConnections !== undefined) out.maxConnections = l.account.maxConnections;
       if (l.session.account || (l.active.plugin === 'm3u' && deps.inBuild.has('xtream') && xtreamOfTemplates(tpls))) out.canAdmit = true;
@@ -642,7 +631,7 @@ export function createDataHost(deps: HostDeps): DataHost {
           if (l.panel !== panel) return undefined; // a refresh moved the list to another account meanwhile
           l.account = Object.assign({}, l.account, info);
           // The host meter is the source's own host: an M3U's list host need not be its entries' panel.
-          const h = session === l.session ? accountHost.get(source) : undefined;
+          const h = session === l.session ? l.host : undefined;
           if (h) meters.get(h)?.setMaxConnections(info.maxConnections);
           const out: import('./rpc').AdmitAnswer = {};
           if (info.maxConnections !== undefined) out.max = info.maxConnections;
