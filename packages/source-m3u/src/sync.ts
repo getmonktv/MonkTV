@@ -37,10 +37,7 @@ export function requestHeaders(cfg: M3uCfg, ctx: SourceContext): Record<string, 
 
 export function openPlaylist(cfg: M3uCfg, ctx: SourceContext, signal: AbortSignalLike): Promise<HttpResult> {
   const url = cfg.url as string;
-  const o: Parameters<ReturnType<SourceContext['http']['for']>['get']>[1] = { as: 'bytes', lane: 'background', signal };
-  const headers = requestHeaders(cfg, ctx);
-  if (headers) o.headers = headers;
-  return ctx.http.for(url).get(url, o);
+  return ctx.http.for(url).get(url, { as: 'bytes', lane: 'background', signal, headers: requestHeaders(cfg, ctx) });
 }
 
 async function apply(op: SinkOp, sinks: CatalogSinks): Promise<void> {
@@ -103,24 +100,19 @@ export function createSession(cfg: M3uCfg, ctx: SourceContext): SyncSession {
 
 async function pump(reader: ByteReaderLike, ing: Ingest, drain: () => Promise<void>, signal: AbortSignalLike): Promise<void> {
   const dec = new TextDecoder('utf-8');
-  let onAbort: (() => void) | undefined;
-  const aborted = new Promise<never>((_r, reject) => {
-    onAbort = (): void => { reject(abortError()); reader.cancel().catch(() => undefined); };
-    signal.addEventListener('abort', onAbort, { once: true });
-  });
-  aborted.catch(() => undefined);
   let done = false;
   try {
     for (;;) {
       if (signal.aborted) throw abortError();
-      const c = await Promise.race([reader.read(), aborted]);
+      const c = await reader.read();
       if (c.done) { done = true; break; }
       if (c.value) ing.text(dec.decode(c.value, { stream: true }));
       await drain();
     }
+    // After an abort, the router's reader may say done: never treat a cut list as complete.
+    if (signal.aborted) throw abortError();
     ing.text(dec.decode());
   } finally {
-    if (onAbort) signal.removeEventListener('abort', onAbort);
     if (!done) reader.cancel().catch(() => undefined);
   }
 }
