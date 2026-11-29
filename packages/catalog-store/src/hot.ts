@@ -3,7 +3,7 @@
 // worker to the UI as transferable copies.
 import type { MediaKind, SourceId } from '@tuo/source-core';
 import { bufToJson } from './bytes';
-import { colType, colsOfTier, loadColumns, toBuf, view, type ColValue, type Tier } from './columns';
+import { colType, colsOfTier, columnLoader, loadColumns, toBuf, view, type ColValue, type Tier } from './columns';
 import { SectionImpl, type Cols } from './section';
 import { SNAPSHOT_FORMAT, type Backend, type Manifest, type ManifestSection } from './types';
 
@@ -36,11 +36,7 @@ export async function loadSection(backend: Backend, m: Manifest, kind: MediaKind
   const cols = await loadColumns(read, sec, colsOfTier(sec, tiers));
   const pj = cols.get('pfx') as ArrayBuffer | undefined;
   const prefixes = pj ? await resolvePrefixes(backend, m.source, bufToJson<(string | null)[]>(pj)) : [];
-  const lazy = (names: readonly string[]): Promise<Cols> => {
-    const want = names.filter((n) => !cols.has(n));
-    return want.length ? loadColumns(read, sec, want) : Promise.resolve(new Map());
-  };
-  return new SectionImpl(kind, sec, cols, prefixes, m.gen, m.rev, lazy);
+  return new SectionImpl(kind, sec, cols, prefixes, m.gen, m.rev, columnLoader(read, sec, cols));
 }
 
 /** UI-thread start path (§5.8): manifest + hot columns of one section, no worker needed. rid/locators are not loaded. */

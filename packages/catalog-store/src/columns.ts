@@ -89,6 +89,11 @@ export async function loadColumns(read: ChunkReader, sec: ManifestSection, names
   return out;
 }
 
+/** Loads the columns of `sec` that `cols` does not have yet. Module-level on purpose: a closure created inside commit or
+ *  derive would keep the writer, its chunks and the previous generation alive. */
+export const columnLoader = (read: ChunkReader, sec: ManifestSection, cols: Map<string, ColValue>) =>
+  (names: readonly string[]): Promise<Map<string, ColValue>> => loadColumns(read, sec, names.filter((n) => !cols.has(n)));
+
 export function colsOfTier(sec: ManifestSection, tiers: readonly Tier[]): string[] {
   return Object.keys(sec.chunks).filter((n) => tiers.indexOf(tierOf(n)) >= 0);
 }

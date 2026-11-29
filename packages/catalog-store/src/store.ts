@@ -6,7 +6,7 @@ import type {
 } from '@tuo/source-core';
 import { bufToJson, jsonToBuf } from './bytes';
 import { DAY, KvTtlCache } from './cache';
-import { chunkKey, colType, DERIVED_COLS, loadColumns, splitColumn, toBuf, type ColValue } from './columns';
+import { chunkKey, colType, columnLoader, DERIVED_COLS, splitColumn, toBuf, type ColValue } from './columns';
 import { deriveSection, haystackOf } from './derive';
 import {
   buildWindow, EPG_INDEX_KEY, EpgBuilder, epgDescKey, epgKey, firstEndingAfter, normCh, type EpgData, type EpgDesc,
@@ -285,11 +285,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
       const sec = m.sections[k];
       if (!sec) continue;
       if (cols) {
-        const lazy = (names: readonly string[]): Promise<Map<string, ColValue>> => {
-          const want = names.filter((n) => !cols.has(n));
-          return want.length ? loadColumns(read, sec, want) : Promise.resolve(new Map());
-        };
-        L.sections[k] = new SectionImpl(k, sec, cols, L.prefixes, gen, 0, lazy);
+        L.sections[k] = new SectionImpl(k, sec, cols, L.prefixes, gen, 0, columnLoader(read, sec, cols));
       } else if (prev?.sections[k]) {
         L.sections[k] = prev.sections[k];
         if (prev.hay[k]) L.hay[k] = prev.hay[k];
@@ -323,10 +319,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
       nm.sections[k] = sec;
       const cols = new Map(s.cols);
       d.cols.forEach((v, n) => cols.set(n, v));
-      next[k] = new SectionImpl(k, sec, cols, s.prefixes, m.gen, rev, (names) => {
-        const want = names.filter((n) => !cols.has(n));
-        return want.length ? loadColumns(read, sec, want) : Promise.resolve(new Map());
-      });
+      next[k] = new SectionImpl(k, sec, cols, s.prefixes, m.gen, rev, columnLoader(read, sec, cols));
     }
     if (!chunks.size) return;
     await putGen(source, nm, chunks);
