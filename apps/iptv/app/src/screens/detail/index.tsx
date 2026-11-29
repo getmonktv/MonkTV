@@ -18,6 +18,7 @@ import { clock, episodeKeyOf, itemKeyOf, playTarget, shouldResume, sortEpisodes 
 import { versionLabel, versionsOf } from './versions';
 import { strings, fmt, type DetailStrings } from './strings';
 import { FocusButton } from './ui';
+import { useStartPlay } from '../start-play';
 
 type Verdict = 'yes' | 'no' | 'unknown';
 type Loc = NonNullable<RowView['loc']>;
@@ -108,18 +109,22 @@ export function Screen({ params, nav }: ScreenProps): ReactElement {
     return () => { live = false; };
   }, [data, source, section, kind, idx, playback, services.meta]);
 
-  const start = useCallback(async (r: RowView, episode: Episode | undefined, fromStart: boolean) => {
+  const startPlay = useStartPlay(playback);
+  const start = useCallback((r: RowView, episode: Episode | undefined, fromStart: boolean) => startPlay(async (press) => {
     const key = episode ? episodeKeyOf(r.ref, episode.rid) : itemKeyOf(r.ref);
     const p = data.user.progress(key);
     // PlayRequest carries no start offset (§5.18): "start over" resets the stored position the controller resumes from.
     if (fromStart && p) await data.user.setProgress(key, { pos: 0, dur: p.dur, at: Date.now() });
+    if (!press.current()) return;
     void data.user.pushHistory(itemKeyOf(r.ref));
     // m3u-only episodes play from their own locator.
     const loc = episode && locs ? locs.get(String(episode.rid)) : undefined;
     const row = loc ? Object.assign({}, r, { loc, ext: episode!.ext ?? r.ext }) : r;
-    await playback.play({ ref: r.ref, row, ...(episode ? { episode: { rid: episode.rid, ...(episode.ext !== undefined ? { ext: episode.ext } : {}) } } : {}) });
+    await press.play({ ref: r.ref, row, ...(episode ? { episode: { rid: episode.rid, ...(episode.ext !== undefined ? { ext: episode.ext } : {}) } } : {}) });
+    if (!press.current()) return;
+    press.finish();
     nav.push('player');
-  }, [data.user, playback, nav, locs]);
+  }), [data.user, nav, locs, startPlay]);
 
   if (failed) return <View testID="screen-detail" style={st.root}><Text style={[st.meta, st.body]}>{s.error}</Text></View>;
   if (!row || !section) return <View testID="screen-detail" style={st.root}><Text style={[st.meta, st.body]}>{s.loading}</Text></View>;
