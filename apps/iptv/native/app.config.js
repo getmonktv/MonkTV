@@ -9,7 +9,11 @@ module.exports = {
   orientation: tv ? 'landscape' : 'default',
   userInterfaceStyle: 'dark',
   backgroundColor: '#06070A',
-  android: { package: 'dev.tuo.iptv' },
+  android: {
+    package: 'dev.tuo.iptv',
+    // From Expo's template; the app uses none of them.
+    blockedPermissions: ['SYSTEM_ALERT_WINDOW', 'VIBRATE', 'READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE'].map((p) => `android.permission.${p}`),
+  },
   extra: { target: tv ? 'android-tv' : 'android' },
   plugins: [
     ...(tv ? [['@react-native-tvos/config-tv', { isTV: true }]] : []),
