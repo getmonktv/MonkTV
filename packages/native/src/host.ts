@@ -62,8 +62,7 @@ export class NativeView {
   cleared = false;
   /** It is no longer in the tree. */
   gone = false;
-  /** Answers whether the close was confirmed. */
-  closing: Promise<boolean> | undefined;
+  closing: Promise<void> | undefined;
   private waiting = new Set<() => void>();
 
   constructor(readonly key: number, private listener: (e: ViewEvent) => void) {}
@@ -174,15 +173,13 @@ export class ViewHost {
   }
 
   /**
-   * Resolves when the source is closed as far as JS can know, with false when the native player did not confirm it: the native player reported idle after the source was
+   * Resolves when the source is closed as far as JS can know: the native player reported idle after the source was
    * cleared, and the component left the React tree. What cannot be awaited: the end of the HTTP connection (Media3
    * closes it on its loader thread) and the native release() of the unmounted view (it has no event).
    */
-  close(view: NativeView): Promise<boolean> { return view.closing ?? (view.closing = this.release(view)); }
+  close(view: NativeView): Promise<void> { return view.closing ?? (view.closing = this.release(view)); }
 
-  private async release(view: NativeView): Promise<boolean> {
-    // Nothing was opened, or an error or the close below left the native player idle.
-    let sure = !view.used;
+  private async release(view: NativeView): Promise<void> {
     if (view.used && !view.gone) {
       // Not before onLoadStart (see above). A view that fails before it never opened its source.
       const settled = await view.until(() => view.started || view.failed || view.gone, this.releaseTimeoutMs);
@@ -191,11 +188,9 @@ export class ViewHost {
         this.warn('the native player did not report idle after its source was cleared: its view is unmounted');
       }
     }
-    sure = sure || view.idle || (view.failed && !view.started);
     if (this.current?.view === view) { this.current = null; this.emit(); }
     // No time limit: the next source must never be in the same commit as this one, or both would be open natively.
     if (view.used) await view.until(() => view.gone);
-    return sure;
   }
 
   private lose(view: NativeView): void {

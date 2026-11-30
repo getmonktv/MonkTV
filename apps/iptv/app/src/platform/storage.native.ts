@@ -22,11 +22,6 @@ export function createPrefs(prefix = 'tuo:'): PrefStore & KvSyncLike {
   };
 }
 
-/** The record of the last stream (player/controller.ts), for the app after a restart: only one instance runs. */
-export function streamLog(prefs: KvSyncLike): { get(): string | undefined; set(v: string): void; shared: boolean } {
-  return { get: () => prefs.get('stream') ?? undefined, set: (v) => prefs.set('stream', v), shared: false };
-}
-
 /** Test builds only (EXPO_PUBLIC_TUO_MUTED=1, inlined at build time): the player starts muted. */
 export function wantsMuted(): boolean { return process.env.EXPO_PUBLIC_TUO_MUTED === '1'; }
 export function listProbeParam(): string | undefined { return undefined; }

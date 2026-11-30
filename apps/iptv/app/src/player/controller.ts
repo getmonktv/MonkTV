@@ -11,18 +11,15 @@
 // started: whatever is newer replaces it, so after each wait it goes on only while it is still `pending`. A stream opens
 // only when nothing is pending: else it waits, and then passes the checks again. `owner` is the press whose screen still
 // has to show the session (it passed a signal): an abort, or a newer press that plays nothing, stops that session.
-// ONE stream connection, always, whatever the account allows (the user's rule, 2026-11-30; ARVIO #849 / #866 / #867). It
-// counts as the provider counts: a closed stream stays in a panel's active_cons for seconds, so a new one opens only when
-// the one before is closed here AND, as far as it can be known, no longer counted there. There is no setting, and no path
-// skips this wait: zap, version switch, alternate format, retry, reconnect, Play anyway, links of add-ons, a restart of
-// the app and another tab (`streamLog`) all go through admitOpen().
-// - A panel that can be asked (Xtream, an M3U of Xtream entries) is asked before every open (<= 2.5 s), with no stream
-//   held: while its count may hold one of ours it is polled ("freeing the previous channel"). When the other viewers
-//   alone fill the account: "account full". Play anyway skips only that answer, never the wait.
-// - Without an answer the new stream waits for a fixed time after the close: UNASKED_RELEASE_LAG_MS where there is no
-//   panel to ask, RELEASE_WAIT_MAX_MS where one did not answer or the player could not confirm its close.
-// - A link whose account is not known may be on any account, so it waits for all of them, and they wait for it.
-// - The user's own server (no provider limit) has nothing to wait for; this device still plays one stream at a time.
+// ONE stream connection, always, whatever the account allows (the user's rule, 2026-11-30). As ARVIO does (#849 / #866 /
+// #867, IptvPlaybackConnections and LiveTvStreamGate), with the limit always 1: the old stream is really closed (its
+// requests cancelled, and that awaited), and then the new one opens at once. There is no setting, and NO fixed wait
+// between two streams: a panel can keep a closed stream in its count for seconds, which nothing here can change.
+// - A channel change is not checked against the panel. It is asked (Xtream, an M3U of Xtream entries) only on a cold
+//   start (no stream of ours on the account for COLD_START_MS), after it answered "full", and on a reconnect after a
+//   reset. Only an answer of "full" delays a stream, for a bounded time, and then shows "account full" instead of
+//   evicting another viewer; silence never does. Play anyway skips it.
+// - Another tab of the app is another player: one at a time holds the stream lock (`exclusive`).
 // A zap burst costs one open; a live drop gets a bounded recovery (3 per channel in 5 min at 2/5/10 s) that waits for the
 // network or, after a reset on a healthy network, for a free slot, instead of evicting another viewer. While the app is
 // hidden nothing opens.
@@ -38,10 +35,7 @@ import type { AdmitAnswer, PlayCfg, SourceAccounts } from '../data/rpc';
 import { perSection } from '../data/section-memo';
 
 /** The subset of the player the controller drives (FakePlayer in tests implements it). */
-export type PlayerLike = Pick<Player, 'attach' | 'load' | 'stop' | 'play' | 'pause' | 'seek' | 'getState' | 'on' | 'canPlay' | 'selectAudioTrack' | 'selectTextTrack'> & {
-  /** After stop(): false when the close could not be confirmed (native builds). Absent = stop() is the confirmation. */
-  closeConfirmed?(): boolean;
-};
+export type PlayerLike = Pick<Player, 'attach' | 'load' | 'stop' | 'play' | 'pause' | 'seek' | 'getState' | 'on' | 'canPlay' | 'selectAudioTrack' | 'selectTextTrack'>;
 
 export interface ControllerDeps {
   /** Lazily creates the player with the build's preset (muted in tests). */
@@ -73,9 +67,9 @@ export interface ControllerDeps {
   keepAwake: { on(): void; off(): void };
   /** The data layer's router, where both run on one thread: resolve() may ask a portal for a link (Stalker). */
   http?(): import('@tuo/source-core').HttpRouter | undefined;
-  /** Synchronous storage shared by every instance of the app on this device (tabs, and the app before a restart): where
-   *  the last stream is recorded. */
-  streamLog?: { get(): string | undefined; set(v: string): void; /** Several instances can run at once (tabs). */ shared: boolean };
+  /** The stream lock of this device's instances of the app (browser tabs): its release, or undefined while another one
+   *  holds it. It is answered at once. */
+  exclusive?(): Promise<(() => void) | undefined>;
   /** Stream leases per account (default: a guard with one slot). */
   guard?: ConnectionGuard;
   /** Network state for live recovery (default: navigator.onLine and the global 'online' event); the recovery bounds
@@ -95,23 +89,11 @@ export const PROGRESS_EVERY_MS = 10_000;
 /** How long an open waits for the account check. The only limit of 2.5 s: the worker's request goes on, and a later
  *  check that starts meanwhile shares it. */
 export const ADMIT_CAP_MS = 2500;
-/**
- * How long a panel may still count a stream this device closed, where its count does not say that it is gone. Measured
- * on the real panel (A-real-after, 2026-11-28): every /live request registers a connection at the 302 to the edge; a
- * cancelled one is released seconds later (a version switch's previous stream after ~10 s, Back after 2.2 s, one Stop
- * after 16.8 s).
- */
-export const RELEASE_WAIT_MAX_MS = 20_000;
-/** No panel to ask (plain M3U, Stalker): nothing can tell when the count drops, so this is only an estimate (ARVIO #866:
- *  1-3 s after a channel change; Back 2.2 s on the real panel). Also the least time between two different accounts:
- *  one account can have two addresses. */
-export const UNASKED_RELEASE_LAG_MS = 3000;
-/** A panel that did not answer is asked again this often. */
-export const ASK_AGAIN_MS = 3000;
-/** While it plays, the record of the open stream (`streamLog`) is renewed this often: another tab sees it change. */
-export const STREAM_LOG_EVERY_MS = 4000;
-/** While our released streams may still be counted and the account has no spare slot: ask the panel this often. */
-export const ROOM_POLL_MS = 1000;
+/** With no stream of ours on the account for this long, the panel's count says who else is watching (ARVIO). */
+export const COLD_START_MS = 30_000;
+/** A full account is asked again this often, for this long (ARVIO). */
+export const FULL_POLL_MS = 2000;
+export const FULL_WAIT_MS = 6000;
 /** Live recovery budget: 3 reconnects per channel in 5 minutes, after 2 s, 5 s and 10 s (ARVIO #867). */
 export const RECONNECT_DELAYS_MS: readonly number[] = [2000, 5000, 10_000];
 export const RECONNECT_WINDOW_MS = 300_000;
@@ -145,22 +127,14 @@ type Req = PlayTarget & { of?: SectionView | undefined };
  *  row. `done` is when it stops being the pending one. */
 interface Pending { steps?: number; timer?: ReturnType<typeof setTimeout>; done: Promise<void>; end(): void }
 
-/** What the playlists on one account share (DESIGN §2.4): the panel's last complete answer. `active` = the other viewers:
- *  our released streams are credited back. */
-interface Account { id: string; usage?: Counts & { at: number } }
-
-/** A closed stream that its provider may still count. */
-interface Released {
-  /** Its account; undefined = not known: it may be on any. */
-  id: string | undefined;
-  at: number;
-  /** A source whose panel can tell. */
-  ask?: SourceId;
-  /** The player confirmed the close. */
-  sure: boolean;
+/** What the playlists on one account share (DESIGN §2.4). */
+interface Account {
+  id: string;
+  /** When our last stream on it was closed. */
+  closedAt?: number;
+  /** The panel answered "full" to the last open: the next one asks again, whenever it comes. */
+  full?: boolean;
 }
-/** The last stream of any instance of the app on this device (a hash of its account, never a credential). */
-interface StreamRecord { by: string; open: boolean; at: number; id?: string; ask?: SourceId }
 
 /** One play and all its attempts. The object is the generation: work for `s` is current while sess === s. */
 interface Session {
@@ -216,17 +190,11 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   // One player surface, so one stream slot; the open gate enforces the account and device limits.
   const guard: ConnectionGuard = deps.guard ?? createConnectionGuard(createAccountMeter(1));
   const network = deps.network ?? defaultNetwork;
-  /** The one stream lease this controller holds (one player surface, §5.12). `counted` from its load() on, and not
-   *  once the panel refused it with the max-connections answer (458/509): no connection registered, nothing lingers.
-   *  Without `lease` once revoked: the guard has taken it back, its stream is still to be closed and counted. */
-  let holder: { s: Session; lease?: StreamLease; counted: boolean } | undefined;
+  /** The one stream lease this controller holds (one player surface, §5.12), and the lock that keeps other tabs from
+   *  opening a stream. `opened` from its load() on. Without `lease` once revoked: the guard has taken it back, its stream
+   *  is still to be closed. */
+  let holder: { s: Session; lease?: StreamLease; unlock(): void; opened: boolean } | undefined;
   const accounts = new Map<string, Account>();
-  /** Our closed streams that may still be counted somewhere, oldest first. */
-  let released: Released[] = [];
-  /** This instance of the app, and the last record of another one: `seen` = when this very record was first read. */
-  const me = Math.random().toString(36).slice(2);
-  let foreign: { raw: string; seen: number } | undefined;
-  let logTimer: ReturnType<typeof setInterval> | undefined;
   /** Live reconnect times per channel key (budget window). */
   const reconnects = new Map<string, number[]>();
   /** Pending cancellable waits (account check, backoff, offline wait): stop and a new play end them at once. */
@@ -372,37 +340,13 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     try { await deps.data.user.setProgress(s.key, { pos: currentTime, dur: duration, at: Date.now() }); } catch (_e) { /* storage: playback goes on */ }
   }
 
-  /** Who may count the stream of `s`. */
-  const lineOf = (s: Session): Pick<Released, 'id' | 'ask'> =>
-    ({ id: s.req.direct && !s.payers.length ? undefined : s.account.id, ...(s.canAdmit ? { ask: s.payers[0]! } : {}) });
-  function writeLog(s: Session, open: boolean): void {
-    if (!deps.streamLog || s.unlimited) return;
-    const r: StreamRecord = { by: me, open, at: Date.now(), ...lineOf(s) };
-    try { deps.streamLog.set(JSON.stringify(r)); } catch (_e) { /* storage: this instance still keeps its own list */ }
-  }
-  /** The last stream, when another instance had it: still open in another tab, or of the app before a restart. Nobody
-   *  can tell when an instance that ended abruptly closed it: at the latest when its record is first seen. */
-  function foreignStream(): (Released & { open: boolean }) | undefined {
-    let raw: string | undefined, r: StreamRecord | undefined;
-    try { raw = deps.streamLog?.get(); r = raw ? JSON.parse(raw) as StreamRecord : undefined; } catch (_e) { return undefined; }
-    if (!raw || !r || typeof r !== 'object' || r.by === me) return undefined;
-    if (!foreign || foreign.raw !== raw) foreign = { raw, seen: Date.now() };
-    // A clock that was set back must not make it last.
-    const at = r.open || !(Number(r.at) <= foreign.seen) ? foreign.seen : Number(r.at);
-    return { id: typeof r.id === 'string' ? r.id : undefined, at, sure: false, open: r.open === true,
-      ...(typeof r.ask === 'string' ? { ask: r.ask } : {}) };
-  }
-  /** Releases the lease and, when its stream counts, notes the release (the provider may still count it for a while). */
-  function releaseLease(sure = true): void {
+  /** Releases the lease and the stream lock. */
+  function releaseLease(): void {
     const h = holder;
     if (!h) return;
     holder = undefined;
-    clearInterval(logTimer);
-    if (h.counted && !h.s.unlimited) {
-      const t = Date.now();
-      released = released.filter((r) => t - r.at < RELEASE_WAIT_MAX_MS).concat({ ...lineOf(h.s), at: t, sure });
-      writeLog(h.s, false);
-    }
+    if (h.opened) h.s.account.closedAt = Date.now();
+    if (h.unlock) h.unlock();
     if (h.lease) h.lease.release();
   }
   /** The close of close-before-open (§5.11): aborts the load (one still in preflight never opens its stream), stops the
@@ -412,21 +356,13 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const h = holder;
     if (loadAbort) loadAbort.abort();
     loadAbort = undefined;
-    clearInterval(logTimer);
-    if (h && h.counted) writeLog(h.s, false); // now: a page that is being left runs nothing after an await
     if (player) await player.stop();
-    if (holder === h) releaseLease(!player || !player.closeConfirmed || player.closeConfirmed());
+    if (holder === h) releaseLease();
   }
   function accountOf(id: string): Account {
     let a = accounts.get(id);
     if (!a) { a = { id }; accounts.set(id, a); }
     return a;
-  }
-  /** Our closed streams of the last `ms` (and the one of another instance) that `id` may still count: those of that
-   *  account, and those of no known account. `id` undefined = any account. */
-  function recent(id: string | undefined, ms = RELEASE_WAIT_MAX_MS): Released[] {
-    const t = Date.now(), other = foreignStream();
-    return released.concat(other ? [other] : []).filter((r) => t - r.at < ms && (id === undefined || r.id === undefined || r.id === id));
   }
   function cancelWaits(): void { for (const c of Array.from(cancels)) c(); }
   function endPending(): void {
@@ -456,92 +392,29 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     await bounded<void>(undefined, ms, undefined);
     return sess === s;
   }
-  /**
-   * The account check: active_cons / max_connections from the panel, <= 2.5 s, undefined when unanswered. It is only
-   * asked with no stream held (close before open), so a complete answer counts the other viewers plus those of our r
-   * streams closed in the last RELEASE_WAIT_MAX_MS it may still include: active − r <= others <= active. With r = 0 it
-   * is exact, else the previous estimate is kept inside those bounds (a viewer who left lowers it, one who joined raises
-   * it). With no estimate yet every one that can be ours is taken for ours.
-   */
-  async function askPanel(acc: Account, source: SourceId): Promise<AdmitAnswer | undefined> {
+  /** active_cons / max_connections from the panel, <= 2.5 s, undefined when unanswered. Never asked with a stream held. */
+  async function askPanel(s: Session): Promise<AdmitAnswer | undefined> {
     const admit = deps.data.admit;
     let p: Promise<AdmitAnswer | undefined> | undefined;
-    try { p = admit ? admit(source) : undefined; } catch (_e) { p = undefined; }
-    const a = await bounded<AdmitAnswer | undefined>(p, ADMIT_CAP_MS, undefined);
-    if (isComplete(a)) {
-      const r = recent(acc.id).length;
-      acc.usage = { active: Math.min(a.active, Math.max(a.active - r, acc.usage?.active ?? 0)), max: a.max, at: Date.now() };
-    }
-    return a;
-  }
-  /** Shows "freeing the previous channel" while the open gate waits for the panel to drop our released stream. */
-  function waiting(s: Session, on: boolean): void {
-    const v = on ? 'previous-stream' as const : undefined;
-    if (sess === s && st.waiting !== v) set({ waiting: v });
+    try { p = admit ? admit(s.payers[0]!) : undefined; } catch (_e) { p = undefined; }
+    return bounded<AdmitAnswer | undefined>(p, ADMIT_CAP_MS, undefined);
   }
   /**
-   * Waits until `acc` counts none of our closed streams. With a panel (`ask`): until its count has none of them (with `always`
-   * it is asked also when there is nothing to wait for, so the answer is the one right before the open); while it does not answer, until they are RELEASE_WAIT_MAX_MS old. Without one: until
-   * they are UNASKED_RELEASE_LAG_MS old, or RELEASE_WAIT_MAX_MS when their close is not confirmed or their own panel
-   * could have told. Answers the panel's last complete answer, if any. The caller checks whether `s` is still current.
+   * Whether the other viewers fill the account (ARVIO admit): asked on a cold start and after a "full" answer, never on a
+   * channel change. A full account is asked again until FULL_WAIT_MS; no complete answer lets the stream open. Returns
+   * the full answer, or undefined: go ahead, or superseded / stopped meanwhile (the caller checks).
    */
-  async function freed(s: Session, acc: Account | undefined, ask: SourceId | undefined, always: boolean): Promise<Counts | undefined> {
-    const lasts = (r: Released): number => (ask || r.ask || !r.sure ? RELEASE_WAIT_MAX_MS : UNASKED_RELEASE_LAG_MS) - (Date.now() - r.at);
-    const ours = (): Released[] => recent(acc ? acc.id : undefined).filter((r) => lasts(r) > 0);
+  async function admitOpen(s: Session): Promise<Counts | undefined> {
+    const acc = s.account, t = Date.now();
+    if (!s.canAdmit || (!acc.full && acc.closedAt !== undefined && t - acc.closedAt < COLD_START_MS)) return undefined;
     for (;;) {
-      const a = acc && ask && (always || ours().length) ? await askPanel(acc, ask) : undefined;
+      const a = await askPanel(s);
       if (sess !== s) return undefined;
-      if (isComplete(a) && a.active - acc!.usage!.active < 1) return a;
-      const left = ours();
-      if (!isComplete(a) && !left.length) return undefined;
-      waiting(s, true);
-      const ms = isComplete(a) ? ROOM_POLL_MS : Math.max(1, Math.min(...left.map(lasts), ...(ask ? [ASK_AGAIN_MS] : [])));
-      if (!(await sleep(ms, s))) return undefined;
+      acc.full = isComplete(a) && a.active >= a.max;
+      if (!isComplete(a) || !acc.full) return undefined;
+      if (Date.now() - t + FULL_POLL_MS > FULL_WAIT_MS) return a;
+      if (!(await sleep(FULL_POLL_MS, s))) return undefined;
     }
-  }
-  /**
-   * The open gate (§2.4, ARVIO #849), before every open that a provider counts: no earlier stream of this device may
-   * still be counted. Returns an error (another tab plays, or the other viewers fill the account), or undefined: go
-   * ahead, or superseded / stopped meanwhile (the caller checks).
-   */
-  async function admitOpen(s: Session, force: boolean): Promise<PlayerError | undefined> {
-    const tab = deps.streamLog?.shared ? foreignStream() : undefined, before = tab && tab.open ? foreign!.raw : undefined;
-    try {
-      // Renewed meanwhile: it plays in another tab. Looked at for as long as a running one needs to renew it.
-      if (before !== undefined) {
-        for (const end = tab!.at + 2 * STREAM_LOG_EVERY_MS; Date.now() < end;) {
-          waiting(s, true);
-          if (!(await sleep(Math.min(500, end - Date.now()), s))) return undefined;
-          const now = foreignStream();
-          if (!now || !now.open) break;
-          if (foreign!.raw !== before) return otherTabError();
-        }
-      }
-      let a: Counts | undefined;
-      if (lineOf(s).id === undefined) {
-        // It may be on any account: each panel that can tell about a stream of ours is asked, then the rest is waited for.
-        const asks = new Map<string, SourceId>();
-        for (const r of recent(undefined)) if (r.id !== undefined && r.ask) asks.set(r.id, r.ask);
-        const gone = new Set<string>();
-        for (const [id, ask] of Array.from(asks)) {
-          if (await freed(s, accountOf(id), ask, false)) gone.add(id);
-          if (sess !== s) return undefined;
-        }
-        released = released.filter((r) => r.id === undefined || !gone.has(r.id));
-        if (recent(undefined).some((r) => r.id === undefined || !gone.has(r.id))) await freed(s, undefined, undefined, false);
-      } else {
-        a = await freed(s, s.account, s.canAdmit ? s.payers[0] : undefined, !force);
-        // Another account's stream: one account can have two addresses.
-        while (sess === s) {
-          const last = recent(undefined, UNASKED_RELEASE_LAG_MS).filter((r) => r.id !== undefined && r.id !== s.account.id).pop();
-          if (!last) break;
-          waiting(s, true);
-          await sleep(Math.max(1, last.at + UNASKED_RELEASE_LAG_MS - Date.now()), s);
-        }
-      }
-      if (sess !== s) return undefined;
-      return a && !force && a.active + 1 > a.max ? accountFullError(a) : undefined;
-    } finally { waiting(s, false); }
   }
   function otherTabError(): PlayerError {
     return makeError('NETWORK_RATE_LIMITED', {
@@ -556,7 +429,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   }
   /** Ends the current session's attempts with an error screen (Retry / Play anyway) and releases its lease. */
   function fail(e: PlayerError): void {
-    releaseLease();
+    void closeStream(); // the lease and the lock go back only when the stream is closed
     set({ error: e, status: 'error' });
   }
 
@@ -585,12 +458,19 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     s.unlimited = !!pc?.unlimited;
     s.canAdmit = !!pc?.canAdmit && !!deps.data.admit && !s.unlimited;
     // An account that the other viewers fill shows "account full" instead of evicting one of them (ARVIO #849/#867).
-    const refused = s.unlimited ? undefined : await admitOpen(s, !!o.force);
+    const full = o.force ? undefined : await admitOpen(s);
     if (sess !== s) return;
-    if (refused) { fail(refused); return; }
+    if (full) { fail(accountFullError(full)); return; }
     const lease = await guard.acquire(s.account.id, 'main');
     if (sess !== s) { lease.release(); return; }
-    const h: NonNullable<typeof holder> = holder = { s, lease, counted: false };
+    const unlock = deps.exclusive ? await deps.exclusive() : () => undefined;
+    if (sess !== s || !unlock) {
+      if (unlock) unlock();
+      lease.release();
+      if (sess === s) fail(otherTabError());
+      return;
+    }
+    const h: NonNullable<typeof holder> = holder = { s, lease, unlock, opened: false };
     lease.onRevoke(() => { h.lease = undefined; if (sess === s) { owner = undefined; void stopInternal(); } });
     const { signal } = loadAbort = new AbortController();
     const preq: import('@tuo/source-core').PlayRequest = { ref: req.ref, row: req.row };
@@ -623,13 +503,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const saved = !src.live ? deps.data.user.progress(s.key) : undefined;
     if (saved && shouldResume(saved, deps.data.user.isWatched(s.key)) && src.startPosition === undefined) src.startPosition = saved.pos;
     deps.marks('zap:load-called');
-    // Another tab that opened while this one waited comes first: its record is newer than the gate's look.
-    const other = s.unlimited || !deps.streamLog?.shared ? undefined : foreignStream();
-    if (other && other.open && Date.now() - foreign!.seen < 2 * STREAM_LOG_EVERY_MS) { fail(otherTabError()); return; }
-    h.counted = true; // from here on its provider may count it
-    writeLog(s, true);
-    clearInterval(logTimer);
-    if (deps.streamLog && !s.unlimited) logTimer = setInterval(() => { if (holder === h) writeLog(s, true); }, STREAM_LOG_EVERY_MS);
+    h.opened = true;
     lastOpenAt = Date.now();
     set({ live: !!src.live });
     try {
@@ -664,7 +538,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       // shows a free slot (our own lost connection can linger in its count), else "account full".
       const end = Date.now() + EVICTION_WAIT_MS;
       for (;;) {
-        const a = await askPanel(s.account, s.payers[0]!);
+        const a = await askPanel(s);
         if (sess !== s) return;
         // Not full: the reconnect still goes through the open gate (the panel may count our lost stream).
         if (!isComplete(a) || a.active < a.max) break;
@@ -682,7 +556,6 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     // "This account may not open another stream now": 458/509 are the panel's own "no" (no connection registered); a
     // 403/429, which the engines map to these codes, may come from the edge after the panel's 302 (registered there).
     const panelRefused = status === 458 || status === 509;
-    if (panelRefused && holder) holder.counted = false;
     const refusal = s.payers.length > 0 && (panelRefused || e.code === 'NETWORK_FORBIDDEN' || e.code === 'NETWORK_RATE_LIMITED');
     const live = s.req.ref.kind === 'live', starting = s.phase === 'starting';
     // 1. A live channel that already played and dropped: bounded recovery here (the player itself never reconnects).
@@ -727,8 +600,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   }
 
   /** The newest request starts a new session, or waits for show. `force` = Play anyway (after the explicit warning): its
-   *  first attempt opens also when the other viewers fill the account, never while a stream of ours may still be
-   *  counted, and a refusal ends it with no automatic retry.
+   *  first attempt is not checked against the panel, and a refusal ends it with no automatic retry.
    *  Never part of the request, so every later attempt checks again. Nothing is awaited before start() begins to close:
    *  the new session replaces the old one and its work in one step. */
   function begin(req: Req, force = false): Promise<void> {
