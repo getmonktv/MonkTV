@@ -70,7 +70,7 @@ describe('the app drives it as the web player', () => {
     const t = setup();
     const n = await t.play(src('a'));
     expect(n.first).toMatchObject({
-      muted: true, minLoadRetryCount: 0, disableDisconnectError: false, controls: false, controlsStyles: { hideLiveBadge: true }, focusable: false,
+      muted: true, minLoadRetryCount: 0, disableDisconnectError: true, controls: false, controlsStyles: { hideLiveBadge: true }, focusable: false,
       playInBackground: false, showNotificationControls: false,
     });
     expect(n.first.source).not.toHaveProperty('minLoadRetryCount'); // a 0 there is lost

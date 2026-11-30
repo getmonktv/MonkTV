@@ -15,13 +15,18 @@ export interface NativeVideoSurfaceProps {
  * The same for every source.
  * - minLoadRetryCount: 0 turns the library's automatic retries off. Only this prop can say it: `source.minLoadRetryCount`
  *   is read as `_source.minLoadRetryCount || minLoadRetryCount` (Video.tsx:277-278), so a 0 there becomes the native 3.
- *   The app's controller owns every reconnect. disableDisconnectError would retry for ever.
+ *   The app's controller owns every reconnect.
+ * - disableDisconnectError: the only prop that really ends the retries. Without it Media3's default policy answers the
+ *   first failure with one immediate retry, whatever the count (seen on the emulator: two requests 2 ms apart for each
+ *   refused stream; a panel may count both). With it the library's own policy does not retry an HTTP error at all
+ *   (ReactExoplayerLoadErrorHandlingPolicy). Its two exceptions retry every second, but only for messages that Media3
+ *   1.8.0 does not produce. Count the requests again on the emulator when the library or Media3 is updated.
  * - Nothing of the library's UI: no controls, and no "LIVE" badge, which it draws even without controls
  *   (ExoPlayerView.kt:28-38, 219-225). focusable: the remote's focus stays in the app.
  */
 const FIXED: ReactVideoProps = {
   minLoadRetryCount: 0,
-  disableDisconnectError: false,
+  disableDisconnectError: true,
   controls: false,
   controlsStyles: { hideLiveBadge: true },
   focusable: false,
