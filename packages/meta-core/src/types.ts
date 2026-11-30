@@ -24,17 +24,30 @@ export interface MetaRecord { id: MetaId; lang: string; title?: string; overview
 
 // ── Public catalogue (content is separate from the sources that can play it) ─
 
-/** Public lists a provider can fill. Labels are honest: 'trending' is not "most watched". */
-export type ContentListId = 'trending' | 'popular' | 'now' | 'top' | 'featured';
+/** Public lists a provider can fill. Labels are honest: 'trending' is not "most watched". 'digital' = recent digital
+ *  releases, 'imdb' = popular on IMDb, 'watched' = a list whose author calls it the most watched of the week. */
+export type ContentListId = 'trending' | 'popular' | 'now' | 'top' | 'featured' | 'digital' | 'upcoming' | 'anime' | 'kdrama' | 'imdb' | 'watched';
+export type ContentLists = Readonly<Record<'movie' | 'series', readonly ContentListId[]>>;
 /** One title of a public list or search. */
 export interface ContentCard { id: MetaId; kind: 'movie' | 'series'; title: string; originalTitle?: string; year?: number; overview?: string;
   poster?: ImageRef; backdrop?: ImageRef; rating?: number; tmdb?: number; imdb?: string }
 /** Optional part of a MetaProvider. Failures are non-fatal: `[]` marked with failedResult. */
 export interface MetaContent {
-  readonly lists: readonly ContentListId[];
+  readonly lists: ContentLists;
   list(kind: 'movie' | 'series', id: ContentListId, page: number, ctx: MetaContext): Promise<ContentCard[]>;
   search(kind: 'movie' | 'series', q: string, ctx: MetaContext): Promise<ContentCard[]>;
+  /** The card of a TMDB id: `[]` when there is none to show. For the lists of a ListSource. */
+  byTmdb?(kind: 'movie' | 'series', tmdb: number, ctx: MetaContext): Promise<ContentCard[]>;
 }
+
+/** A service that only says which titles are in a list, as TMDB ids in order. A provider with `byTmdb` supplies the cards. */
+export interface ListSource {
+  readonly id: string; readonly apiVersion: 1;
+  /** Undefined on any failure: the caller stops asking for a while. */
+  ids(kind: 'movie' | 'series', list: ContentListId, ctx: MetaContext): Promise<readonly number[] | undefined>;
+}
+/** Lazy registry entry. Only a build that can read the service has it (a browser needs its CORS permission). */
+export interface ListSourceEntry { id: string; label: string; lists: ContentLists; load(): Promise<ListSource> }
 
 export interface MetaProvider {
   readonly id: string; readonly apiVersion: 1; readonly needsKey: boolean; readonly languages: 'any' | readonly string[];

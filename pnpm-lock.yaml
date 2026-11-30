@@ -306,6 +306,9 @@ importers:
       '@tuo/meta-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/meta-core
+      '@tuo/meta-mdblist':
+        specifier: workspace:0.1.0
+        version: link:../../../packages/meta-mdblist
       '@tuo/meta-tmdb':
         specifier: workspace:0.1.0
         version: link:../../../packages/meta-tmdb
@@ -366,6 +369,9 @@ importers:
       '@tuo/meta-cinemeta':
         specifier: workspace:0.1.0
         version: link:../../../packages/meta-cinemeta
+      '@tuo/meta-mdblist':
+        specifier: workspace:0.1.0
+        version: link:../../../packages/meta-mdblist
       '@tuo/meta-tmdb':
         specifier: workspace:0.1.0
         version: link:../../../packages/meta-tmdb
@@ -640,6 +646,15 @@ importers:
       '@tuo/player-core':
         specifier: workspace:0.1.0
         version: link:../core
+      '@tuo/source-core':
+        specifier: workspace:0.1.0
+        version: link:../source-core
+
+  packages/meta-mdblist:
+    devDependencies:
+      '@tuo/meta-core':
+        specifier: workspace:0.1.0
+        version: link:../meta-core
       '@tuo/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core

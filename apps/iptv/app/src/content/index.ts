@@ -6,7 +6,7 @@
 // enabled, else none. Without one nothing is loaded and no request is made. When the provider, its key or the language
 // changes, everything known is dropped, the requests still running are ended, and a late answer is ignored (it comes
 // back as a failed result, which callers must not keep).
-import { failedResult, type MetaProviderEntry } from '@tuo/meta-core';
+import { failedResult, type ContentLists, type ListSourceEntry, type MetaProviderEntry } from '@tuo/meta-core';
 import type { FetchLike } from '@tuo/source-core';
 import type { AppServices, BuildTarget, ContentCard, ContentListId, ContentService, MetaId } from '../contracts';
 import { PREF } from '../screens/settings/prefs';
@@ -16,15 +16,18 @@ import type { Session } from './session';
 type ProviderId = 'tmdb' | 'cinemeta';
 /** Preferred order. */
 const PROVIDERS: readonly ProviderId[] = ['tmdb', 'cinemeta'];
-/** Lists of each provider (its `content.lists`, the same for movies and series), so `lists()` can answer before the provider is loaded. */
-export const PROVIDER_LISTS: Readonly<Record<ProviderId, readonly ContentListId[]>> = {
-  tmdb: ['trending', 'now', 'popular', 'top'], cinemeta: ['popular', 'featured'],
+/** Lists of each provider (its `content.lists`), so `lists()` can answer before the provider is loaded. */
+export const PROVIDER_LISTS: Readonly<Record<ProviderId, ContentLists>> = {
+  tmdb: { movie: ['trending', 'now', 'popular', 'top', 'digital', 'upcoming'], series: ['trending', 'now', 'popular', 'top', 'anime', 'kdrama'] },
+  cinemeta: { movie: ['popular', 'featured'], series: ['popular', 'featured'] },
 };
 /** Cards kept for `card()`. */
 const CARDS_MAX = 1000;
 
 export interface ContentOptions {
   entries: readonly MetaProviderEntry[];
+  /** List services of this build. Used with TMDB, which supplies the cards, unless they are turned off in Settings. */
+  lists?: readonly ListSourceEntry[];
   settings: Pick<ShellSettings, 'get' | 'on'> & { secrets: Pick<ShellSettings['secrets'], 'get'> };
   /** Settles when the saved secrets were read: until then an enabled provider that needs a key is waited for. */
   hydrated: Promise<unknown>;
@@ -33,7 +36,7 @@ export interface ContentOptions {
   target: BuildTarget;
   fetch: FetchLike;
   pageProtocol?: string;
-  /** Test only (see metaBaseParam): the origin or prefix that serves /tmdb/3 and /cinemeta. */
+  /** Test only (see metaBaseParam): the origin or prefix that serves /tmdb/3, /cinemeta and the list services. */
   testBase?: string;
 }
 
@@ -61,7 +64,7 @@ export function createContent(o: ContentOptions): ContentRuntime {
   const cards = new Map<MetaId, ContentCard>();
   const subs = new Set<() => void>();
 
-  interface Active { id: ProviderId; entry: MetaProviderEntry; secrets: Record<string, string>; lang: string; key: string; session?: Promise<Session> }
+  interface Active { id: ProviderId; entry: MetaProviderEntry; lists: readonly ListSourceEntry[]; secrets: Record<string, string>; lang: string; key: string; session?: Promise<Session> }
 
   function active(): Active | undefined {
     const chosen = settings.get<string>(PREF.locale);
@@ -78,7 +81,8 @@ export function createContent(o: ContentOptions): ContentRuntime {
         if (!hydrated) return undefined;
         continue;
       }
-      return { id, entry, secrets, lang, key: JSON.stringify([id, secrets, lang]) };
+      const lists = id === 'tmdb' ? (o.lists ?? []).filter((l) => settings.get(PREF.metaEnabled(l.id)) !== false) : [];
+      return { id, entry, lists, secrets, lang, key: JSON.stringify([id, secrets, lang, lists.map((l) => l.id)]) };
     }
     return undefined;
   }
@@ -104,9 +108,9 @@ export function createContent(o: ContentOptions): ContentRuntime {
   function sessionOf(a: Active): Promise<Session> {
     if (!a.session) {
       const p = import('./session').then((m) => m.createSession({
-        entry: a.entry, secrets: a.secrets, lang: a.lang, target: o.target, fetch: o.fetch,
+        entry: a.entry, lists: a.lists, secrets: a.secrets, lang: a.lang, target: o.target, fetch: o.fetch,
         ...(o.pageProtocol ? { pageProtocol: o.pageProtocol } : {}),
-        ...(o.testBase ? { baseUrl: o.testBase + (a.id === 'tmdb' ? '/tmdb/3' : '/cinemeta') } : {}),
+        ...(o.testBase ? { baseUrl: o.testBase + (a.id === 'tmdb' ? '/tmdb/3' : '/cinemeta'), listsBase: o.testBase } : {}),
       }));
       a.session = p;
       p.catch(() => { if (a.session === p) delete a.session; }); // a chunk that did not load is asked again
@@ -145,7 +149,12 @@ export function createContent(o: ContentOptions): ContentRuntime {
   return {
     content: {
       provider: () => current?.id,
-      lists: () => (current ? PROVIDER_LISTS[current.id] : []),
+      lists(kind = 'movie') {
+        if (!current) return [];
+        const out = PROVIDER_LISTS[current.id][kind].slice();
+        for (const l of current.lists) for (const id of l.lists[kind]) if (out.indexOf(id) < 0) out.push(id);
+        return out;
+      },
       list: (id, kind = 'movie') => cardsOf((s) => s.list(id, kind)),
       search: (q, kind = 'movie') => (q.trim() ? cardsOf((s) => s.search(q.trim(), kind)) : Promise.resolve([])),
       card: (id) => cards.get(id),

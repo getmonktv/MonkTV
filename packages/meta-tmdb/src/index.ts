@@ -6,7 +6,7 @@
 // The TMDB typings package is a root devDependency for type tests only and is never imported here.
 import { createPriorityDispatcher, failedResult, parseMetaId, scoreMatch, tmdbId } from '@tuo/meta-core';
 import type {
-  ContentCard, ContentListId, ImageRef, MetaContent, MetaContext, MetaField, MetaId, MetaMatch, MetaProvider, MetaQuery, MetaRecord, PriorityDispatcher,
+  ContentCard, ContentListId, ContentLists, ImageRef, MetaContent, MetaContext, MetaField, MetaId, MetaMatch, MetaProvider, MetaQuery, MetaRecord, PriorityDispatcher,
 } from '@tuo/meta-core';
 import type { TmdbFindResult, TmdbImage, TmdbMovieDetails, TmdbMovieResult, TmdbSearch, TmdbTvDetails, TmdbTvResult } from './wire';
 
@@ -34,6 +34,28 @@ const SEARCH_MAX = 10;
 /** Documented list endpoints ('$' = movie or tv; trending of the week). "now" is in cinemas, or on the air for TV. */
 const LISTS: Partial<Record<ContentListId, string>> = {
   trending: 'trending/$/week', now: '$/now_playing', popular: '$/popular', top: '$/top_rated',
+};
+/** Where release dates are read (they differ by country). */
+const REGIONS: Readonly<Record<string, string>> = { it: 'IT', en: 'US' };
+const ANIME = 210024, ANIMATION = 16, DRAMA = 18;
+const DAY_MS = 86_400_000;
+/** The lists that are a /discover query. */
+function discover(id: ContentListId, kind: 'movie' | 'series', lang: string, now: number): Params | undefined {
+  const day = (n: number): string => new Date(now + n * DAY_MS).toISOString().slice(0, 10);
+  const region = REGIONS[lang] || 'US', sort_by = 'popularity.desc';
+  if (kind === 'movie') {
+    // Release types: 2 = cinema (limited), 3 = cinema, 4 = digital.
+    if (id === 'digital') return { region, with_release_type: 4, 'release_date.gte': day(-60), 'release_date.lte': day(0), sort_by };
+    if (id === 'upcoming') return { region, with_release_type: '2|3', 'release_date.gte': day(1), 'release_date.lte': day(120), sort_by };
+    return undefined;
+  }
+  // As ARVIO's anime row: aired in the last 18 months, with a few votes.
+  if (id === 'anime') return { with_genres: ANIMATION, with_keywords: ANIME, 'air_date.gte': day(-540), 'vote_count.gte': 10, sort_by };
+  if (id === 'kdrama') return { with_genres: DRAMA, with_origin_country: 'KR', 'first_air_date.gte': day(-365), sort_by };
+  return undefined;
+}
+const TMDB_LISTS: ContentLists = {
+  movie: ['trending', 'now', 'popular', 'top', 'digital', 'upcoming'], series: ['trending', 'now', 'popular', 'top', 'anime', 'kdrama'],
 };
 
 /** lang → lang-REGION → en, deduplicated ('it-IT' → ['it', 'it-IT', 'en']). */
@@ -238,12 +260,23 @@ export function createTmdb(o: TmdbOptions = {}): MetaProvider {
   const cards = (kind: 'movie' | 'series', answer: Promise<TmdbSearch<TmdbRow> | undefined>): Promise<ContentCard[]> => answer.then((r) => (
     r ? (r.results || []).map((x) => cardOf(x, kind)).filter((c): c is ContentCard => !!c) : failedResult([])));
   const content: MetaContent = {
-    lists: Object.keys(LISTS) as ContentListId[],
+    lists: TMDB_LISTS,
     async list(kind, id, page, ctx) {
-      const path = LISTS[id], movie = kind === 'movie';
+      const path = LISTS[id], movie = kind === 'movie', lang = languageChain(ctx.lang)[0] as string;
+      const query = discover(id, kind, lang, Date.now());
+      if (query) {
+        return cards(kind, req(ctx, movie ? 'discover/movie' : 'discover/tv',
+          Object.assign({ include_adult: 'false', language: lang, page: page > 1 ? page : undefined }, query)));
+      }
       // Only the search endpoints document include_adult: list rows marked adult are dropped by cardOf.
       return path ? cards(kind, req(ctx, !movie && id === 'now' ? 'tv/on_the_air' : path.replace('$', movie ? 'movie' : 'tv'),
-        { language: languageChain(ctx.lang)[0], page: page > 1 ? page : undefined })) : [];
+        { language: lang, page: page > 1 ? page : undefined })) : [];
+    },
+    async byTmdb(kind, tmdb, ctx) {
+      const r = await req<TmdbRow>(ctx, `${kind === 'movie' ? 'movie' : 'tv'}/${tmdb}`, { language: languageChain(ctx.lang)[0] });
+      if (!r) return failedResult([]);
+      const c = cardOf(r, kind);
+      return c ? [c] : [];
     },
     search: async (kind, q, ctx) => (q.trim() ? cards(kind, search(ctx, kind, q.trim())) : []),
   };

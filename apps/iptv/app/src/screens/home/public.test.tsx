@@ -221,6 +221,22 @@ describe('Home: discovery off', () => {
   });
 });
 
+describe('Home: ready-made lists', () => {
+  it('ARVIO\'s nine rows come first and in its order, then the others; every name is different', async () => {
+    const { h, content } = withLists();
+    content.ids = ['trending', 'now', 'popular', 'top', 'digital', 'upcoming', 'imdb', 'watched'];
+    content.seriesIds = ['trending', 'now', 'popular', 'top', 'anime', 'kdrama', 'imdb'];
+    content.seriesListOf = () => new Promise(() => undefined);
+    const { container } = renderScreen(Screen, h);
+    await settle();
+    expect(order(container)).toEqual(['library', 'series-library',
+      'trending', 'series-trending', 'series-anime', 'imdb', 'series-imdb', 'digital', 'watched', 'series-kdrama', 'upcoming',
+      'now', 'series-now', 'popular', 'series-popular', 'top', 'movie', 'series']);
+    const heads = Array.from(container.querySelectorAll('[data-row] [role="heading"]'), (e) => e.textContent);
+    expect(new Set(heads).size).toBe(heads.length);
+  });
+});
+
 describe('Home: public series', () => {
   function withSeries() {
     const x = withLists();
@@ -234,12 +250,12 @@ describe('Home: public series', () => {
   }
   const tv = (from: number, n = 5): ContentCard[] => Array.from({ length: n }, (_, k) => seriesCardOf(from + k));
 
-  it('come after the movie rows with their own names; the movies never wait for them', async () => {
+  it('are mixed with the movie rows in ARVIO\'s order, with their own names; the movies never wait for them', async () => {
     const { h, series, answer, answerSeries, kinds, content } = withSeries();
     const { container, getByTestId } = renderScreen(Screen, h);
     await settle();
-    expect(order(container)).toEqual(['library', 'popular', 'series-library', 'series-trending', 'series-popular', 'series-now', 'movie', 'series']);
-    expect(content.requests.filter((r) => r.startsWith('list series'))).toEqual(['list series trending', 'list series popular', 'list series now']);
+    expect(order(container)).toEqual(['library', 'series-library', 'series-trending', 'series-now', 'popular', 'series-popular', 'movie', 'series']);
+    expect(content.requests.filter((r) => r.startsWith('list series'))).toEqual(['list series trending', 'list series now', 'list series popular']);
     await answer('popular', cards(100, 8));
     expect(kinds()).toEqual([Array(8).fill('movie')]);                 // matched while every series list still loads
     expect(getByTestId('home-popular-library').textContent).toContain('Public movie 100');
@@ -248,9 +264,9 @@ describe('Home: public series', () => {
     expect(kinds()).toHaveLength(1);
     await answerSeries('now', tv(300, 2));
     expect(kinds()).toEqual([Array(8).fill('movie'), Array(11).fill('series')]);
-    expect(order(container)).toEqual(['library', 'popular', 'series-library', 'series-trending', 'series-now', 'movie', 'series']);
+    expect(order(container)).toEqual(['library', 'series-library', 'series-trending', 'series-now', 'popular', 'movie', 'series']);
     const heads = Array.from(container.querySelectorAll('[data-row] [role="heading"]'), (e) => e.textContent);
-    expect(heads).toEqual([s.popularInLibrary, s.popular, s.seriesPopularInLibrary, s.seriesTrending, s.seriesNow, s.recentMovies, s.recentSeries]);
+    expect(heads).toEqual([s.popularInLibrary, s.seriesPopularInLibrary, s.seriesTrending, s.seriesNow, s.popular, s.recentMovies, s.recentSeries]);
     expect(new Set(heads).size).toBe(heads.length);
     await act(async () => { await setFocus('home-popular-0'); });       // the rows near it get their cards
     expect(Array.from(getByTestId('home-series-popular-library').querySelectorAll('[data-pos]'), (e) => e.getAttribute('aria-label')))

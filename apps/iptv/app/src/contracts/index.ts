@@ -6,14 +6,14 @@ import type {
   SourceInput, SourceRecord,
 } from '@tuo/source-core';
 import type { EpgWindow, SearchOptions, SearchResult, SortKey, UserState } from '@tuo/catalog-store';
-import type { ContentCard, ContentListId, MetaId, MetaProviderEntry, MetaRecord, MetaView, SubtitleProviderEntry } from '@tuo/meta-core';
+import type { ContentCard, ContentListId, ListSourceEntry, MetaId, MetaProviderEntry, MetaRecord, MetaView, SubtitleProviderEntry } from '@tuo/meta-core';
 import type { AddonErrorReason, AddonStream, InstallUrlProblem, StreamList, StreamRequest, StreamVerdict } from '@tuo/stremio-addon';
 import type { PlayerError, PlayerSource, PlayerStatus, TrackSelection, Tracks } from '@tuo/player-core';
 
 // Re-exports of the package types the seams use, so screens import from one place.
 export type {
   AddSourceResult, AppPluginsWorker, BuildTarget, Category, DeviceClass, EpgProgram, EpgWindow, EpisodeKey, ItemKey, ItemRef,
-  ContentCard, ContentListId, MetaId, MetaRecord,
+  ContentCard, ContentListId, ListSourceEntry, MetaId, MetaRecord,
   MediaKind, MetaProviderEntry, MetaView, MovieDetail, PlayRequest, PlayerError, RowView, SearchOptions, SearchResult,
   SeriesDetail, SortKey, SourceDescriptor, SourceId, SourceInput, SourceRecord, SubtitleProviderEntry, Tracks, TrackSelection,
   UserState,
@@ -23,7 +23,9 @@ export type { Episode, Season, MovieRow, LiveRow, SeriesRow, AccountInfo, Settin
 export { RowFlag, Ext } from '@tuo/source-core';
 
 /** UI-thread plugin registry of a target (`#app-plugins/ui`), bound to the meta-core entry types. */
-export type AppPluginsUi = AppPluginsUiOf<MetaProviderEntry, SubtitleProviderEntry>;
+export type AppPluginsUi = AppPluginsUiOf<MetaProviderEntry, SubtitleProviderEntry> & {
+  /** Services that only say which titles are in a list; only where the build can read them. */
+  lists?: readonly ListSourceEntry[] };
 
 // ── §5.18 (verbatim) ─────────────────────────────────────────────────────────
 
@@ -104,7 +106,7 @@ export interface ScreenProps { params?: Record<string, string | number>; nav: Na
 export interface Nav { push(screen: ScreenId, params?: ScreenProps['params']): void; back(): boolean; replace(screen: ScreenId, params?: ScreenProps['params']): void }
 export type ScreenId = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'detail' | 'title' | 'search' | 'settings' | 'onboarding' | 'player';
 export interface AppServices { data: DataClient; playback: PlaybackController; keys: KeyMap; target: BuildTarget;
-  plugins: { sources: readonly SourceDescriptor[]; meta: readonly MetaProviderEntry[] };    // descriptors only (forms, detect)
+  plugins: { sources: readonly SourceDescriptor[]; meta: readonly MetaProviderEntry[]; lists?: readonly ListSourceEntry[] };    // descriptors only (forms, detect)
   content?: ContentService;
   addons?: AddonService;
   meta?: { view(ref: ItemRef, row: RowView, detail?: MovieDetail | SeriesDetail): Promise<MetaView | undefined> }; // stretch

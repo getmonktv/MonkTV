@@ -4,6 +4,7 @@
 // after save, parental PIN lockout with fake timers, groups, EPG offsets, diagnostics redaction and export.
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { mdblistEntry } from '@tuo/meta-mdblist/descriptor';
 import { RowFlag } from '../../contracts';
 import { isUnlocked, lockNow, unlock } from '../../data/access';
 import { init } from '../../focus';
@@ -151,6 +152,21 @@ describe('sources', () => {
 });
 
 describe('metadata', () => {
+  it('a list service of the build: what it receives is said, it is on from the start and can be turned off', async () => {
+    const h = harness();
+    open(h, 'meta');
+    expect(screen.queryByTestId('lists-mdblist')).toBeNull();
+    cleanup();
+    h.services.plugins = { ...h.services.plugins, lists: [mdblistEntry] };
+    open(h, 'meta');
+    expect(screen.getByTestId('lists-mdblist-disclosure').textContent).toContain('IP address');
+    expect(h.backend.get(PREF.metaEnabled('mdblist'))).toBeUndefined();
+    await click('lists-mdblist-enabled');
+    expect(h.backend.get(PREF.metaEnabled('mdblist'))).toBe(false);
+    await click('lists-mdblist-enabled');
+    expect(h.backend.get(PREF.metaEnabled('mdblist'))).toBe(true);
+  });
+
   it('Cinemeta needs acceptance of the disclosure; the TMDB key is masked after save; About shows the attribution', async () => {
     const h = harness();
     open(h, 'meta');

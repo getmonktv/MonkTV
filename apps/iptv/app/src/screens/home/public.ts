@@ -4,11 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ContentCard, ContentListId, ContentService, DataClient, MetaId, TitleMatch } from '../../contracts';
 import { matchCards, stillAllowed, useLibraryRev, type Kind } from '../title/library';
 
-/** Rows of each kind, in order, and how many at most. For series, "now" is what is on the air. */
-const ROWS: Readonly<Record<Kind, { order: readonly ContentListId[]; max: number }>> = {
-  movie: { order: ['trending', 'now', 'popular', 'top', 'featured'], max: 5 },
-  series: { order: ['trending', 'popular', 'now', 'featured'], max: 3 },
-};
+/** The rows in order, of those that are offered: first ARVIO's nine (MediaRepository.kt:815-826), then the others. For
+ *  series, "now" is what is on the air. */
+const ROWS: readonly (readonly [Kind, ContentListId])[] = [
+  ['movie', 'trending'], ['series', 'trending'], ['series', 'anime'], ['movie', 'imdb'], ['series', 'imdb'], ['movie', 'digital'],
+  ['movie', 'watched'], ['series', 'kdrama'], ['movie', 'upcoming'],
+  ['movie', 'now'], ['series', 'now'], ['movie', 'popular'], ['series', 'popular'], ['movie', 'top'], ['movie', 'featured'], ['series', 'featured'],
+];
 /** Fewer sure matches than this: no "Popular in your library" row. */
 export const MIN_POPULAR = 4;
 /** Lists that have not answered by then no longer hold up the matches of the others of their kind. */
@@ -20,11 +22,8 @@ export interface PublicLists { on: boolean; lists: readonly PublicList[] }
 
 function offered(content: ContentService | undefined): PublicLists {
   if (!content || !content.provider()) return { on: false, lists: [] };
-  const of = (kind: Kind): PublicList[] => {
-    const ids = content.lists(kind);
-    return ROWS[kind].order.filter((id) => ids.indexOf(id) >= 0).slice(0, ROWS[kind].max).map((id) => ({ kind, id }));
-  };
-  return { on: true, lists: of('movie').concat(of('series')) };
+  const ids = { movie: content.lists('movie'), series: content.lists('series') };
+  return { on: true, lists: ROWS.filter(([kind, id]) => ids[kind].indexOf(id) >= 0).map(([kind, id]) => ({ kind, id })) };
 }
 const same = (a: PublicList, b: PublicList): boolean => a.kind === b.kind && a.id === b.id;
 

@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cinemetaEntry } from '@tuo/meta-cinemeta/descriptor';
 import { CINEMETA_MAX_AGE_MS, isFailedResult } from '@tuo/meta-core';
+import { mdblistEntry } from '@tuo/meta-mdblist/descriptor';
 import { tmdbEntry } from '@tuo/meta-tmdb/descriptor';
 import type { BuildTarget, FetchLike, ItemRef, RowView } from '@tuo/source-core';
 // @ts-ignore untyped .mjs test helper (tests/iptv-mock)
@@ -11,7 +12,7 @@ import { startMock } from '../../../../../tests/iptv-mock/server.mjs';
 import { PREF } from '../screens/settings/prefs';
 import { createSettingsBackend } from '../shell/settings';
 import { createContent, metaBaseParam, PROVIDER_LISTS } from './index';
-import { createSession } from './session';
+import { createSession, IDS_MAX } from './session';
 
 interface Mock { url: string; reset(): void; close(): Promise<void> }
 let m: Mock;
@@ -133,7 +134,7 @@ describe('lists, searches and titles', () => {
   it('series have their own lists, search and cache entries; default is movies', async () => {
     const { content, f } = setup({ prefs: TMDB_ON, saved: { [KEY]: GOOD } });
     await tick();
-    expect(content.lists('series')).toEqual(['trending', 'now', 'popular', 'top']);
+    expect(content.lists('series')).toEqual(['trending', 'now', 'popular', 'top', 'anime', 'kdrama']);
     const [movies, series] = await Promise.all([content.list('popular'), content.list('popular', 'series')]);
     expect([movies.every((c) => c.kind === 'movie'), series.every((c) => c.kind === 'series'), series.some((c) => c.title === 'Adult Series Row')]).toEqual([true, true, false]);
     expect(await content.list('popular', 'movie')).toBe(movies);
@@ -211,7 +212,7 @@ describe('lists, searches and titles', () => {
     const gate = deferred();
     let asked = 0;
     const card = { id: 'tmdb:movie:1', kind: 'movie', title: 'Old' } as const;
-    const slow = { ...tmdbEntry, load: async () => ({ ...await tmdbEntry.load(), content: { lists: [], search: async () => [], list: async () => { asked++; await gate.wait; return [card]; } } }) };
+    const slow = { ...tmdbEntry, load: async () => ({ ...await tmdbEntry.load(), content: { lists: { movie: ['popular'], series: ['popular'] } as const, search: async () => [], list: async () => { asked++; await gate.wait; return [card]; } } }) };
     const settings = createSettingsBackend({ get: () => undefined, set: () => undefined }, { read: async () => ({ [KEY]: GOOD }), write: async () => undefined });
     await settings.set(PREF.metaEnabled('tmdb'), true);
     const hydrated = settings.hydrate([KEY]);
@@ -253,7 +254,7 @@ describe('a session', () => {
     expect(t.f.urls.length).toBe(2);
     // A stand-in without a cache of its own (the real Cinemeta client also keeps answers, by its own clock).
     let asked = 0;
-    const plain = { ...cinemetaEntry, load: async () => ({ ...await cinemetaEntry.load(), content: { lists: [], search: async () => [], list: async () => { asked++; return []; } } }) };
+    const plain = { ...cinemetaEntry, load: async () => ({ ...await cinemetaEntry.load(), content: { lists: { movie: ['popular'], series: ['popular'] } as const, search: async () => [], list: async () => { asked++; return []; } } }) };
     clock = 0;
     const c = open(plain, '', () => clock);
     await c.s.list('popular', 'movie'); clock = CINEMETA_MAX_AGE_MS - 1; await c.s.list('popular', 'movie');
@@ -274,10 +275,10 @@ describe('a session', () => {
   it('is bounded: the oldest answer is asked again', async () => {
     const { s, f } = open(tmdbEntry, `${m.url}/tmdb/3`, () => 0);
     await s.title('tmdb:movie:900001');
-    for (let i = 0; i < 199; i++) await s.title(`imdb:bad${i}`);             // no request: not an IMDb id
+    for (let i = 0; i < 399; i++) await s.title(`imdb:bad${i}`);             // no request: not an IMDb id
     await s.title('tmdb:movie:900001');
     expect(f.urls.length).toBe(1);
-    for (let i = 0; i < 200; i++) await s.title(`imdb:bad${i}`);
+    for (let i = 0; i < 400; i++) await s.title(`imdb:bad${i}`);
     await s.title('tmdb:movie:900001');
     expect(f.urls.length).toBe(2);
   });
@@ -333,4 +334,95 @@ it('metaBase accepts only plain http URLs of this machine', () => {
   for (const bad of ['https://evil.example', 'http://localhost.evil.example', 'http://localhost@evil.example', 'http://localhost:80@evil.example',
     'http://127.0.0.1.evil.example/', 'http://127.0.0.1:1/a@b', 'http://127.0.0.1:1/?x', 'javascript:alert(1)', '']) expect(of(bad)).toBeUndefined();
   expect([metaBaseParam(''), metaBaseParam('?metaBase=%')]).toEqual([undefined, undefined]);
+});
+
+describe('list services (MDBList)', () => {
+  /** TMDB and MDBList on their real addresses, without the network. `mdb` answers each list. */
+  function world(mdb: (path: string) => { status?: number; json?: unknown }, o: { noCard?: number } = {}) {
+    const urls: URL[] = [];
+    const fetchLike = (async (url: string) => {
+      const u = new URL(url);
+      urls.push(u);
+      const id = Number(u.pathname.split('/').pop());
+      const r = u.host === 'mdblist.com' ? mdb(u.pathname)
+        : /\/(movie|tv)\/\d+$/.test(u.pathname) ? (id === o.noCard ? { status: 500, json: {} } : { json: { id, title: `T${id}`, name: `T${id}` } })
+          : { json: { results: [{ id: 7, title: 'From TMDB', name: 'From TMDB' }] } };
+      return new Response(JSON.stringify(r.json ?? null), { status: r.status ?? 200, headers: { 'content-type': 'application/json' } });
+    }) as unknown as FetchLike;
+    let clock = 0;
+    const open = (lists = [mdblistEntry]) => createSession({ entry: tmdbEntry, lists, secrets: { apiKey: GOOD }, lang: 'it', target: { ...TARGET, corsApplies: false }, fetch: fetchLike, now: () => clock });
+    return { urls, open, pass(ms: number) { clock += ms; }, mdb: () => urls.filter((u) => u.host === 'mdblist.com'), cards: () => urls.filter((u) => /\/(movie|tv)\/\d+$/.test(u.pathname)) };
+  }
+  const items = (n: number, from = 100) => Array.from({ length: n }, (_, k) => ({ id: from + k, mediatype: 'movie' }));
+
+  it('the service says what is in the list, TMDB supplies at most 12 cards, in its order, each asked once', async () => {
+    const x = world((p) => ({ json: p.includes('trending') ? items(200) : items(200, 106) }));
+    const s = x.open();
+    expect((await s.list('trending', 'movie')).map((c) => c.id)).toEqual(items(IDS_MAX).map((i) => `tmdb:movie:${i.id}`));
+    await s.list('imdb', 'movie');                        // 6 of its 12 are known already
+    await s.list('trending', 'movie');
+    expect([x.mdb().length, x.cards().length]).toEqual([2, 18]);
+    expect(x.urls.some((u) => u.pathname.includes('trending/movie'))).toBe(false);
+  });
+
+  it('the TMDB key never reaches the service, and nothing is sent in the query', async () => {
+    const x = world(() => ({ json: items(2) }));
+    await x.open().list('watched', 'movie');
+    expect(x.mdb().map((u) => u.href)).toEqual(['https://mdblist.com/lists/linaspurinis/top-watched-movies-of-the-week/json']);
+    expect(x.cards().every((u) => u.host === 'api.themoviedb.org')).toBe(true);
+  });
+
+  it('a refusal (403) is not asked again: not for another list, nor for the same one', async () => {
+    const x = world(() => ({ status: 403 }));
+    const s = x.open();
+    expect((await s.list('digital', 'movie')).map((c) => c.title)).toEqual(['From TMDB']);
+    for (const id of ['imdb', 'watched', 'imdb', 'trending'] as const) await s.list(id, 'movie');
+    expect(x.mdb()).toHaveLength(1);
+  });
+
+  // 500 and not 403: the router blocks a host that answers 403 for 5 minutes of the real clock, which a test cannot pass.
+  it('a failure: TMDB has its own list or the row is empty and not kept; the service is left alone for 30 minutes', async () => {
+    let refuse = true;
+    const x = world(() => (refuse ? { status: 500 } : { json: items(3) }));
+    const s = x.open();
+    expect((await s.list('digital', 'movie')).map((c) => c.title)).toEqual(['From TMDB']);
+    const none = await s.list('imdb', 'movie');
+    expect([none, isFailedResult(none), x.mdb().length]).toEqual([[], true, 1]);
+    refuse = false;
+    x.pass(30 * 60_000 - 1);
+    expect(await s.list('imdb', 'movie')).toEqual([]);
+    expect(x.mdb()).toHaveLength(1);
+    x.pass(1);
+    expect((await s.list('imdb', 'movie')).map((c) => c.tmdb)).toEqual([100, 101, 102]);
+    expect(x.mdb()).toHaveLength(2);
+  });
+
+  it('a card that fails leaves the others, and the list is asked again without asking the service again', async () => {
+    const x = world(() => ({ json: items(3) }), { noCard: 101 });
+    const s = x.open();
+    const got = await s.list('imdb', 'movie');
+    expect([got.map((c) => c.tmdb), isFailedResult(got)]).toEqual([[100, 102], true]);
+    await s.list('imdb', 'movie');
+    expect([x.mdb().length, x.cards().length]).toEqual([1, 4]);
+  });
+
+  it('only with TMDB, only in a build that has it, and not when it is turned off', async () => {
+    const of = async (prefs: Record<string, unknown>, lists?: typeof mdblistEntry[]) => {
+      const kv = new Map(Object.entries(prefs).map(([k, v]) => [`set:${k}`, JSON.stringify(v)]));
+      const settings = createSettingsBackend({ get: (k) => kv.get(k), set: (k, v) => { kv.set(k, v); } }, { read: async () => ({ [KEY]: GOOD }), write: async () => undefined });
+      const hydrated = settings.hydrate([KEY]);
+      const { content } = createContent({ entries: [cinemetaEntry, tmdbEntry], ...(lists ? { lists } : {}), settings, hydrated, deviceLocale: 'it', target: TARGET, fetch: fetcher().fetchLike });
+      await hydrated; await tick();
+      return { content, settings };
+    };
+    const has = (c: { lists(k: 'movie'): readonly string[] }) => c.lists('movie').indexOf('watched') >= 0;
+    expect(has((await of(TMDB_ON)).content)).toBe(false);
+    expect(has((await of(CINEMETA_ON, [mdblistEntry])).content)).toBe(false);
+    const { content, settings } = await of(TMDB_ON, [mdblistEntry]);
+    expect(has(content)).toBe(true);
+    let changes = 0;
+    content.on(() => { changes++; });
+    await settings.set(PREF.metaEnabled('mdblist'), false);
+    expect([has(content), changes]).toEqual([false, 1]);
+  });
 });

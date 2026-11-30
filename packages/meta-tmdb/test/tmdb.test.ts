@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-ignore -- plain ESM module without types
 import { startMock } from '../../../tests/iptv-mock/server.mjs';
 import { cleanTitle, isFailedResult, linkMeta, MATCH_NEGATIVE_TTL_MS, MATCH_TTL_MS } from '@tuo/meta-core';
@@ -243,7 +243,7 @@ describe('createTmdb content', () => {
     const { http, requests } = recordingRouter();
     const c = createTmdb({ apiKey: KEY }).content!;
     const ctx = metaCtx(http, base);
-    expect(c.lists).toEqual(['trending', 'now', 'popular', 'top']);
+    expect(c.lists).toEqual({ movie: ['trending', 'now', 'popular', 'top', 'digital', 'upcoming'], series: ['trending', 'now', 'popular', 'top', 'anime', 'kdrama'] });
     const first = await c.list('movie', 'trending', 1, ctx);
     for (const id of ['now', 'popular', 'top'] as const) expect((await c.list('movie', id, 1, ctx)).length).toBe(20);
     expect(paths(requests)).toEqual(['trending/movie/week', 'movie/now_playing', 'movie/popular', 'movie/top_rated']);
@@ -264,10 +264,36 @@ describe('createTmdb content', () => {
       { id: 3, name: 'X', adult: true }, { name: 'no id' }] };
     const http = { for: () => ({ get: async (u: string): Promise<HttpResult> => { urls.push(new URL(u)); return { status: 200, finalUrl: '', redirected: false, headers: () => null, json: rows }; } }) } as HttpRouter;
     const c = createTmdb({ apiKey: KEY }).content!;
-    for (const id of c.lists) expect(await c.list('series', id, 1, metaCtx(http, base))).toEqual([{ id: 'tmdb:tv:1', kind: 'series', title: 'Uno', originalTitle: 'One', year: 2001, tmdb: 1 }]);
+    for (const id of ['trending', 'now', 'popular', 'top'] as const) expect(await c.list('series', id, 1, metaCtx(http, base))).toEqual([{ id: 'tmdb:tv:1', kind: 'series', title: 'Uno', originalTitle: 'One', year: 2001, tmdb: 1 }]);
     await c.search('series', ' uno ', metaCtx(http, base));
     expect(urls.map((u) => u.pathname.replace('/tmdb/3/', ''))).toEqual(['trending/tv/week', 'tv/on_the_air', 'tv/popular', 'tv/top_rated', 'search/tv']);
     expect(Object.fromEntries(urls[4]!.searchParams)).toEqual({ api_key: KEY, query: 'uno', include_adult: 'false', language: 'it' });
+  });
+
+  it('discover lists: the query of each, the dates and the region of the language; one card by id', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2026, 10, 30) });
+    try {
+      const urls: URL[] = [];
+      let json: unknown = { results: [{ id: 1, title: 'Uno', name: 'Uno' }] };
+      const http = { for: () => ({ get: async (u: string): Promise<HttpResult> => { urls.push(new URL(u)); return { status: 200, finalUrl: '', redirected: false, headers: () => null, json }; } }) } as unknown as HttpRouter;
+      const c = createTmdb({ apiKey: KEY }).content!;
+      const ask = async (kind: 'movie' | 'series', id: 'digital' | 'upcoming' | 'anime' | 'kdrama') => {
+        expect(await c.list(kind, id, 1, metaCtx(http, base))).toHaveLength(1);
+        const u = urls[urls.length - 1]!, { api_key: _k, language, include_adult, sort_by, ...rest } = Object.fromEntries(u.searchParams);
+        expect([language, include_adult, sort_by]).toEqual(['it', 'false', 'popularity.desc']);
+        return [u.pathname.replace('/tmdb/3/', ''), rest];
+      };
+      expect(await ask('movie', 'digital')).toEqual(['discover/movie', { region: 'IT', with_release_type: '4', 'release_date.gte': '2026-10-01', 'release_date.lte': '2026-11-30' }]);
+      expect(await ask('movie', 'upcoming')).toEqual(['discover/movie', { region: 'IT', with_release_type: '2|3', 'release_date.gte': '2026-12-01', 'release_date.lte': '2027-03-30' }]);
+      expect(await ask('series', 'anime')).toEqual(['discover/tv', { with_genres: '16', with_keywords: '210024', 'air_date.gte': '2025-06-08', 'vote_count.gte': '10' }]);
+      expect(await ask('series', 'kdrama')).toEqual(['discover/tv', { with_genres: '18', with_origin_country: 'KR', 'first_air_date.gte': '2025-11-30' }]);
+      expect([await c.list('movie', 'anime', 1, metaCtx(http, base)), await c.list('series', 'digital', 1, metaCtx(http, base)), urls.length]).toEqual([[], [], 4]);
+      json = { id: 5, name: 'Cinque' };
+      expect(await c.byTmdb!('series', 5, metaCtx(http, base))).toEqual([{ id: 'tmdb:tv:5', kind: 'series', title: 'Cinque', tmdb: 5 }]);
+      expect(urls[4]!.pathname).toContain('/tv/5');
+      json = { id: 6, title: 'Adult', adult: true };
+      expect(await c.byTmdb!('movie', 6, metaCtx(http, base))).toEqual([]);
+    } finally { vi.useRealTimers(); }
   });
 
   it('search by a part of the title; an empty query makes no request; failures are marked', async () => {

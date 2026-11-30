@@ -192,7 +192,7 @@ describe('createCinemeta content', () => {
     const { http, requests } = recordingRouter();
     const c = createCinemeta().content!;
     const ctx = metaCtx(http, base);
-    expect(c.lists).toEqual(['popular', 'featured']);
+    expect(c.lists).toEqual({ movie: ['popular', 'featured'], series: ['popular', 'featured'] });
     const top = await c.list('movie', 'popular', 1, ctx);
     const best = await c.list('movie', 'featured', 1, ctx);
     const more = await c.list('movie', 'popular', 2, ctx);

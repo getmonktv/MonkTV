@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Platform, ScrollView, Text, View } from 'react-native';
 import { redactForLog } from '@tuo/source-core';
-import type { GroupPrefs, MediaKind, MetaProviderEntry, SourceId } from '../../contracts';
+import type { GroupPrefs, ListSourceEntry, MediaKind, MetaProviderEntry, SourceId } from '../../contracts';
 import { hiddenIn, isBlocked, lockNow, useAccess } from '../../data/access';
 import { useServices } from '../../services';
 import { findByNumber } from '../live/channels';
@@ -206,6 +206,21 @@ export function MetaProviderRow(p: { entry: MetaProviderEntry; locale?: 'it' | '
   );
 }
 
+/** A list service (MDBList): on from the start, as the rows it fills need no choice of their own. */
+function ListSourceRow({ entry }: { entry: ListSourceEntry }) {
+  const services = useServices();
+  const s = strings[services.locale];
+  const [enabled, setEnabled] = useLocal<boolean>(settingsBackendOf(services), PREF.metaEnabled(entry.id), true);
+  return (
+    <Panel testID={`lists-${entry.id}`}>
+      <Heading>{entry.label}</Heading>
+      <Para>{s.listsSummary}</Para>
+      <Para tone="dim" testID={`lists-${entry.id}-disclosure`}>{s.listsDisclosure}</Para>
+      <Toggle testID={`lists-${entry.id}-enabled`} label={fmt(s.metaEnable, { label: entry.label })} value={enabled} onText={s.on} offText={s.off} onChange={setEnabled} />
+    </Panel>
+  );
+}
+
 export function MetaSection() {
   const { plugins, locale } = useServices();
   const s = strings[locale];
@@ -213,6 +228,7 @@ export function MetaSection() {
     <FocusGroup testID="settings-meta">
       {plugins.meta.length ? <Para tone="dim">{s.metaIntro}</Para> : null}
       {plugins.meta.length ? plugins.meta.map((e) => <MetaProviderRow key={e.id} entry={e} />) : <Para tone="dim">{s.metaNone}</Para>}
+      {(plugins.lists ?? []).map((e) => <ListSourceRow key={e.id} entry={e} />)}
     </FocusGroup>
   );
 }

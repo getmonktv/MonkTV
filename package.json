@@ -581,6 +581,16 @@
       "limit": "2448 B"
     },
     {
+      "name": "iptv @tuo/meta-mdblist . (native builds only; excl. @tuo/meta-core, @tuo/source-core)",
+      "path": "packages/meta-mdblist/dist/index.js",
+      "gzip": true,
+      "ignore": [
+        "@tuo/meta-core",
+        "@tuo/source-core"
+      ],
+      "limit": "1000 B"
+    },
+    {
       "name": "iptv @tuo/catalog-store . (frozen 2026-11-28: 13896 B + 10 %; excl. @tuo/source-core, @leeoniya/ufuzzy, idb)",
       "path": "packages/catalog-store/dist/index.js",
       "gzip": true,

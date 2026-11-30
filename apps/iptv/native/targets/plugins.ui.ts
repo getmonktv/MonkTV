@@ -4,6 +4,7 @@ import { m3uDescriptor } from '@tuo/source-m3u/descriptor';
 import { xtreamDescriptor } from '@tuo/source-xtream/descriptor';
 import { stalkerDescriptor } from '@tuo/source-stalker/descriptor';
 import { cinemetaEntry } from '@tuo/meta-cinemeta/descriptor';
+import { mdblistEntry } from '@tuo/meta-mdblist/descriptor';
 import { tmdbEntry } from '@tuo/meta-tmdb/descriptor';
 import type { PlayResolver, SourceDescriptor } from '@tuo/source-core';
 import type { AppPluginsUi } from '@tuo-app/iptv/src/contracts';
@@ -19,4 +20,5 @@ export default {
     jellyfin: () => import('@tuo/source-jellyfin/resolver').then((m) => m.jellyfinResolver as PlayResolver),
   },
   meta: [cinemetaEntry, tmdbEntry],
+  lists: [mdblistEntry], // not in the browser builds: its answers allow no other origin
 } satisfies AppPluginsUi;

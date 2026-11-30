@@ -39,7 +39,7 @@ export function createAppServices(plugins: AppPluginsUi): WebAppServices {
   const locale = localeOf(deviceLocale());
   const testBase = metaBaseParam(metaBase());
   const { content, meta } = createContent({
-    entries: plugins.meta, settings, hydrated, deviceLocale: locale, target, fetch: appFetch,
+    entries: plugins.meta, ...(plugins.lists ? { lists: plugins.lists } : {}), settings, hydrated, deviceLocale: locale, target, fetch: appFetch,
     ...(proto ? { pageProtocol: proto } : {}), ...(testBase ? { testBase } : {}),
   });
   const seen = new Set<PerfMark>();
@@ -89,7 +89,7 @@ export function createAppServices(plugins: AppPluginsUi): WebAppServices {
   const services: WebAppServices = {
     data, playback, muted, settings, content, meta, target,
     addons: createAddons({ services: () => services, settings, hydrated, fetch: appFetch, ...(proto ? { pageProtocol: proto } : {}) }), keys: keyMapFor(target), marks,
-    plugins: { sources: plugins.sources, meta: plugins.meta },
+    plugins: { sources: plugins.sources, meta: plugins.meta, ...(plugins.lists ? { lists: plugins.lists } : {}) },
     // The worker's log is read when Diagnostics opens; `log()` is the last one read.
     diagnostics: { log: () => log, load: () => data.diagnostics().then((l) => (log = l)) },
     // The language picked in onboarding (`app:locale`) wins over the device locale.

@@ -238,8 +238,10 @@ export function Screen({ nav }: ScreenProps): ReactElement {
       };
     };
     const titles: Record<Kind, Record<ContentListId | 'library', string>> = {
-      movie: { library: s.popularInLibrary, trending: s.trending, now: s.nowPlaying, popular: s.popular, top: s.top, featured: s.featured },
-      series: { library: s.seriesPopularInLibrary, trending: s.seriesTrending, now: s.seriesNow, popular: s.seriesPopular, top: s.seriesTop, featured: s.seriesFeatured },
+      movie: { library: s.popularInLibrary, trending: s.trending, now: s.nowPlaying, popular: s.popular, top: s.top, featured: s.featured,
+        digital: s.digital, upcoming: s.upcoming, anime: s.anime, kdrama: s.kdrama, imdb: s.imdb, watched: s.watched },
+      series: { library: s.seriesPopularInLibrary, trending: s.seriesTrending, now: s.seriesNow, popular: s.seriesPopular, top: s.seriesTop, featured: s.seriesFeatured,
+        digital: s.digital, upcoming: s.upcoming, anime: s.anime, kdrama: s.kdrama, imdb: s.seriesImdb, watched: s.watched },
     };
     const out: HomeRow[] = [];
     for (const kind of ['movie', 'series'] as const) {
@@ -259,11 +261,12 @@ export function Screen({ nav }: ScreenProps): ReactElement {
         out.push({ id: `${prefix}library`, title: titles[kind].library, shape: 'poster', testID: `home-${prefix}popular-library`, focusPrefix: `home-${prefix}library`,
           ...(found ? { items: inLibrary } : {}) });
       }
-      for (const l of lists) {
-        if (l.cards && !l.cards.length) continue;
-        out.push({ id: prefix + l.id, title: titles[kind][l.id], shape: 'poster', testID: `home-list-${prefix}${l.id}`, focusPrefix: `home-${prefix}${l.id}`,
-          ...(l.cards ? { items: l.cards.slice(0, ROW_LIMIT).map((c) => itemOf(c, true)) } : {}) });
-      }
+    }
+    for (const l of discovery.lists) {
+      if (l.cards && !l.cards.length) continue;
+      const prefix = l.kind === 'series' ? 'series-' : '';
+      out.push({ id: prefix + l.id, title: titles[l.kind][l.id], shape: 'poster', testID: `home-list-${prefix}${l.id}`, focusPrefix: `home-${prefix}${l.id}`,
+        ...(l.cards ? { items: l.cards.slice(0, ROW_LIMIT).map((c) => itemOf(c, true)) } : {}) });
     }
     return out;
   }, [discovery, matches, openTitle, watch, s, dc, u]);

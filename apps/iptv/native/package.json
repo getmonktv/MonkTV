@@ -16,6 +16,7 @@
     "@tuo/catalog-store": "workspace:0.1.0",
     "@tuo/epg-xmltv": "workspace:0.1.0",
     "@tuo/meta-cinemeta": "workspace:0.1.0",
+    "@tuo/meta-mdblist": "workspace:0.1.0",
     "@tuo/meta-tmdb": "workspace:0.1.0",
     "@tuo/player-core": "workspace:0.1.0",
     "@tuo/player-native": "workspace:0.1.0",

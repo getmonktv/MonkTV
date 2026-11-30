@@ -212,7 +212,7 @@ export function createCinemeta(o: CinemetaOptions = {}): MetaProvider {
     return out;
   }
   const content: MetaContent = {
-    lists: Object.keys(LISTS) as ContentListId[],
+    lists: { movie: Object.keys(LISTS) as ContentListId[], series: Object.keys(LISTS) as ContentListId[] },
     list(kind, id, page, ctx) {
       const cat = LISTS[id];
       if (!cat) return Promise.resolve([]);
