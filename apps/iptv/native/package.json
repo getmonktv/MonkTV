@@ -8,7 +8,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "prebuild:tv": "EXPO_TV=1 APP_TARGET=tv expo prebuild -p android --clean --no-install",
-    "prebuild:phone": "APP_TARGET=phone expo prebuild -p android --clean --no-install"
+    "prebuild:phone": "APP_TARGET=phone expo prebuild -p android --clean --no-install",
+    "prebuild:ios": "expo prebuild -p ios --clean --no-install"
   },
   "dependencies": {
     "@noriginmedia/norigin-spatial-navigation": "3.4.0",
