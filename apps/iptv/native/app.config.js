@@ -18,7 +18,11 @@ module.exports = {
     bundleIdentifier: 'dev.tuo.iptv',
     supportsTablet: true,
     // Most IPTV panels are http only.
-    infoPlist: { NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }, ITSAppUsesNonExemptEncryption: false },
+    infoPlist: {
+      NSAppTransportSecurity: { NSAllowsArbitraryLoads: true },
+      NSLocalNetworkUsageDescription: 'Serve per raggiungere i server della tua rete di casa, come Jellyfin.',
+      ITSAppUsesNonExemptEncryption: false,
+    },
   },
   extra: { target: tv ? 'android-tv' : 'android' },
   plugins: [

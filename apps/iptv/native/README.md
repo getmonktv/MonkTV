@@ -20,3 +20,18 @@ METRO_MAX_WORKERS=2 ./gradlew :app:assembleRelease -PreactNativeArchitectures=ar
 - `modules/stream-connections` (Kotlin, linked by Expo) cancels the requests of a closed stream, through react-native-video's
   experimental plugin API. After an update check that `setSrc` and `buildMediaSource` still call it (DESIGN §2.4).
 - After updating react-native-video or Media3, count the requests of a refused stream and of a dropped one again.
+
+## iPhone
+
+The same app with libmpv instead of Media3 (`targets/engine.ios.ts`, `modules/mpv-player`). Needs Xcode with the iOS platform,
+and CocoaPods. `scripts/ipa.sh` makes an **unsigned** IPA: iOS installs it only once it is signed (Xcode, AltStore, SideStore).
+It must be signed with a Keychain entitlement: without one the app cannot save credentials ("A required entitlement is not
+present").
+
+- `pod install` needs `REACT_NATIVE_NODE_MODULES_DIR=<this folder>/node_modules` (react-native-svg looks for React Native by
+  its folder name, and this app uses react-native-tvos).
+- MPVKit is LGPL and linked statically. Before anyone else gets the app: its notices and the LGPL's relinking terms.
+- After updating MPVKit: the list of parts in `MpvPlayer.podspec`, and every test of `spike/`.
+- `modules/mpv-player/scripts/cacert.mjs` writes the root certificates again.
+- Tests on the simulator (silent): `spike/run.sh all` (the module alone), and with `ENTRY=spike-app.tsx DRIVER=app-driver.mjs`
+  the real app. `spike*.tsx` are never in the normal build.
