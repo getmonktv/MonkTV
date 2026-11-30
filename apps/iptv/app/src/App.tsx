@@ -7,6 +7,7 @@ import { color } from './ui/theme';
 import { SafeArea } from './ui/SafeArea';
 import { ServicesContext } from './services';
 import { createNavStore, type NavStore } from './nav/store';
+import { exposeDebug } from './platform/dom';
 import { PlayerLayer } from './player/PlayerLayer';
 import { KeyCatcher } from './platform/KeyCatcher';
 import { Shell } from './shell/Shell';
@@ -14,6 +15,7 @@ import type { WebAppServices } from './shell/services';
 
 export function App(p: { services: WebAppServices; nav?: NavStore }) {
   const nav = useMemo(() => p.nav ?? createNavStore(p.services.data.sources().length ? 'live' : 'onboarding'), [p.nav, p.services]);
+  exposeDebug('__tuoNav', nav); // as __tuo (main.tsx): the test tools open screens with it
   return (
     <ServicesContext.Provider value={p.services}>
       <View style={s.root}>

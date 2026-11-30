@@ -1,17 +1,22 @@
 // Test only (ENTRY_FILE=spike-app.tsx): the real app, driven by spike/app-driver.mjs through its own data client and
 // playback controller. The simulator has no way to tap. No sound: the app is muted (EXPO_PUBLIC_TUO_MUTED=1).
 import './index';
-import type { DataClient, PlaybackController, SourceId } from '../app/src/contracts';
+import type { DataClient, PlaybackController, ScreenId, SourceId } from '../app/src/contracts';
 
 const BASE = 'http://localhost:8097';
 type Hook = { data: DataClient; playback: PlaybackController & { setZapList(source: SourceId, order: ArrayLike<number>): void } };
-interface Cmd { op: 'add' | 'play' | 'film' | 'zap' | 'stop' | 'seek' | 'pause' | 'sections'; text?: string; i?: number; by?: number }
+interface Cmd { op: 'add' | 'play' | 'film' | 'zap' | 'stop' | 'seek' | 'pause' | 'sections' | 'open' | 'push' | 'back' | 'stack'; screen?: ScreenId; params?: Record<string, string | number>; text?: string; i?: number; by?: number }
 const say = (type: string, data?: unknown) => { void fetch(`${BASE}/ev`, { method: 'POST', body: JSON.stringify({ type, data }) }).catch(() => undefined); };
 
 async function run(h: Hook, c: Cmd): Promise<unknown> {
   const source = h.data.activeSource();
   if (c.op === 'add') return (await h.data.addSource({ text: c.text! })).status;
   if (c.op === 'sections') return (['live', 'movie', 'series'] as const).map((k) => (source && h.data.section(source, k)?.count) ?? -1);
+  const nav = (globalThis as { __tuoNav?: { reset(s: ScreenId): void; push(s: ScreenId, p?: object): void; back(): boolean; getState(): { stack: { screen: string }[] } } }).__tuoNav!;
+  if (c.op === 'open') { nav.reset(c.screen!); return true; }
+  if (c.op === 'push') { nav.push(c.screen!, c.params); return true; }
+  if (c.op === 'back') return nav.back();
+  if (c.op === 'stack') return nav.getState().stack.map((x) => x.screen).join(' > ');
   if (c.op === 'zap') return h.playback.zap(1);
   if (c.op === 'seek') { h.playback.seekBy(c.by!); return true; }
   if (c.op === 'pause') { h.playback.togglePause(); return true; }

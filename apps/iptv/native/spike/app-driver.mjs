@@ -72,6 +72,12 @@ if (added !== 'added') { shot('app-add-failed'); process.exit(3); }
 for (let i = 0; i < 40; i++) { const s = await ask({ op: 'sections' }); if (Array.isArray(s) && s.every((n) => n > 0)) { console.log('live, films, series:', s.join(', ')); break; } await wait(1000); }
 await wait(4000); shot('app-library');
 
+// Every screen once, for the pictures.
+for (const id of ['home', 'live', 'guide', 'movies', 'series', 'search', 'settings']) { await ask({ op: 'open', screen: id }); await wait(2500); shot(`ui-${id}`); }
+await ask({ op: 'open', screen: 'movies' }); await ask({ op: 'push', screen: 'detail', params: { kind: 'movie', idx: 0 } }); await wait(2500); shot('ui-detail'); console.log('screens:', await ask({ op: 'stack' }));
+await ask({ op: 'open', screen: 'live' }); await wait(800); await ask({ op: 'push', screen: 'player', params: { idx: 2 } }); await wait(500);
+if (process.env.UI_ONLY) { const q = status(['playing', 'error']); cmd({ op: 'play', i: 2 }); await q; await wait(1500); shot('ui-player-controls'); await wait(6500); shot('ui-player'); await ask({ op: 'stop' }); process.exit(0); }
+
 // The API requests of the app also pass here: only media requests are counted.
 let busy = 0, most = 0; clear();
 const watch = setInterval(() => { busy = media().filter((x) => x.b === undefined && x.status !== 458).length; most = Math.max(most, busy); }, 2);

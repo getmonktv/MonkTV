@@ -244,6 +244,12 @@ export function Shell({ services, nav }: ShellProps) {
       {banners.map((b) => <Banner key={b.key} tone={b.tone} testID={`banner-${b.key}`}>{b.text}</Banner>)}
       {activeRec && NO_MENU.indexOf(top.screen) < 0 ? (
         <View style={[s.bar, CINEMA.indexOf(top.screen) >= 0 ? null : s.barSolid]} testID="section-menu">
+          {/* An iPhone has no Back of its own. The player has its button. */}
+          {target.id === 'ios' && st.stack.length > 1 ? (
+            <Pressable testID="shell-back" accessibilityRole="button" accessibilityLabel={t.back} hitSlop={8} onPress={() => { nav.back(); }} style={s.back}>
+              <Text style={s.backText}>‹</Text>
+            </Pressable>
+          ) : null}
           {/* A phone scrolls the menu sideways; elsewhere it fits. */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.menu} contentContainerStyle={s.menuRow}>
             {SECTIONS.map((id) => (
@@ -315,6 +321,8 @@ const styles = themed((u) => StyleSheet.create({
   // Above the screen: cinematic backdrops continue under it.
   bar: { flexDirection: 'row', alignItems: 'center', height: u.bar, paddingLeft: u.gutter, paddingRight: u.gutter, zIndex: 2 },
   barSolid: { backgroundColor: color.bg },
+  back: { width: 44, height: 44, marginLeft: -8, marginRight: 4, alignItems: 'center', justifyContent: 'center', borderRadius: 999, backgroundColor: color.pill },
+  backText: { color: color.text, fontSize: 30, lineHeight: 34, fontWeight: '600' },
   menu: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   menuRow: { alignItems: 'center' },
   item: { height: u.stacked ? 44 : u.px(60), justifyContent: 'center', paddingHorizontal: u.stacked ? 14 : u.px(26), marginRight: u.stacked ? 2 : u.px(10), borderRadius: 999 },

@@ -3,7 +3,7 @@ import type { ScreenId } from '../contracts';
 export interface ShellStrings {
   updating: string; updatingDetail: string; degraded: string; storageMemory: string; storageQuota: string;
   tooLarge(kind: string, n: number, m: number): string; cors(host: string): string; mixed(host: string): string;
-  accountInactive: string; signInAgain: string; syncFailed: string; exit: string; source: string; updateNow: string;
+  accountInactive: string; signInAgain: string; syncFailed: string; exit: string; back: string; source: string; updateNow: string;
   sections: Record<ScreenId, string>;
 }
 
@@ -17,7 +17,7 @@ const SECTIONS_IT: Record<ScreenId, string> = {
 };
 
 export const SHELL_STRINGS: Record<'en' | 'it', ShellStrings> = {
-  en: {
+  en: { back: 'Back',
     updating: 'Updating catalog',
     updatingDetail: 'This device runs the catalog on the main thread; the list is ready in a moment.',
     degraded: 'Limited mode: the provider API is not answering, the playlist is used instead (no ratings, plots or guide).',
@@ -34,7 +34,7 @@ export const SHELL_STRINGS: Record<'en' | 'it', ShellStrings> = {
     updateNow: 'Lists are more than 3 days old. Update now?',
     sections: SECTIONS_EN,
   },
-  it: {
+  it: { back: 'Indietro',
     updating: 'Aggiornamento del catalogo',
     updatingDetail: 'Su questo dispositivo il catalogo gira sul thread principale; la lista sarà pronta tra poco.',
     degraded: 'Modalità limitata: l’API del provider non risponde, si usa la playlist (niente voti, trame o guida).',
