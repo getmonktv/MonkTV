@@ -1,0 +1,19 @@
+import ExpoModulesCore
+
+public class MpvPlayerModule: Module {
+  public func definition() -> ModuleDefinition {
+    Name("MpvPlayer")
+
+    View(MpvPlayerView.self) {
+      Events("onState", "onFailure", "onTime", "onDuration", "onTracks")
+      Prop("source") { (v: MpvPlayerView, s: MpvSource) in if v.source == nil { v.source = s } }
+      Prop("muted", false) { (v: MpvPlayerView, m: Bool) in v.muted = m }
+      OnViewDidUpdateProps { (v: MpvPlayerView) in v.start() }
+
+      AsyncFunction("setPaused") { (v: MpvPlayerView, paused: Bool) in v.setPaused(paused) }
+      AsyncFunction("seek") { (v: MpvPlayerView, seconds: Double) in v.seek(seconds) }
+      AsyncFunction("select") { (v: MpvPlayerView, type: String, id: String) in v.select(type, id) }
+      AsyncFunction("stop") { (v: MpvPlayerView, promise: Promise) in v.stop { promise.resolve($0) } }
+    }
+  }
+}

@@ -1,0 +1,116 @@
+import ExpoModulesCore
+import QuartzCore
+import UIKit
+
+struct MpvSource: Record {
+  @Field var uri: String = ""
+  /// mpv opens the playlist and its segments itself. Everything else is read through HttpSource.
+  @Field var hls: Bool = false
+  @Field var live: Bool = false
+  @Field var headers: [String: String] = [:]
+  /// Seconds.
+  @Field var start: Double = 0
+  /// Extra mpv options (tests: no sound).
+  @Field var options: [String: String] = [:]
+}
+
+/// One source per view, as on Android: a view never changes it.
+final class MpvPlayerView: ExpoView {
+  let onState = EventDispatcher()
+  let onFailure = EventDispatcher()
+  let onTime = EventDispatcher()
+  let onDuration = EventDispatcher()
+  let onTracks = EventDispatcher()
+
+  var source: MpvSource?
+  var muted = false { didSet { core?.set("mute", muted ? "yes" : "no") } }
+
+  private let metal = CAMetalLayer()
+  private var core: MpvCore?
+  private var started = false
+  private var stopping: [(Bool) -> Void]?
+  private var stopped = false
+  private var status: Int?
+
+  required init(appContext: AppContext? = nil) {
+    super.init(appContext: appContext)
+    clipsToBounds = true
+    backgroundColor = .black
+    metal.framebufferOnly = true
+    metal.backgroundColor = UIColor.black.cgColor
+    layer.addSublayer(metal)
+  }
+
+  deinit { core?.destroy() }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    let scale = window?.screen.nativeScale ?? UIScreen.main.nativeScale
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    metal.frame = bounds
+    metal.contentsScale = scale
+    metal.drawableSize = CGSize(width: max(1, bounds.width * scale), height: max(1, bounds.height * scale))
+    CATransaction.commit()
+  }
+
+  func start() {
+    guard !started, !stopped, let s = source else { return }
+    started = true
+    let scheme = URL(string: s.uri)?.scheme?.lowercased()
+    guard scheme == "http" || scheme == "https" else { return onFailure(["kind": "source"]) }
+    var options = [("mute", muted ? "yes" : "no")]
+    if s.start > 0, !s.live { options.append(("start", String(s.start))) }
+    var input: HttpSource?
+    if s.hls {
+      for (k, v) in s.headers where k.lowercased() == "user-agent" { options.append(("user-agent", v)) }
+    } else {
+      input = HttpSource(url: s.uri, headers: s.headers, live: s.live)
+    }
+    options += s.options.map { ($0.key, $0.value) }
+    guard let c = MpvCore(layer: metal, source: input, options: options, onEvent: { [weak self] e in
+      DispatchQueue.main.async { self?.handle(e) }
+    }) else { return onFailure(["kind": "player"]) }
+    core = c
+    if s.hls { c.setHeaders(s.headers.filter { $0.key.lowercased() != "user-agent" }) }
+    c.load(s.uri)
+  }
+
+  func setPaused(_ v: Bool) { core?.set("pause", v ? "yes" : "no") }
+  func seek(_ seconds: Double) { core?.seek(seconds) }
+  func select(_ type: String, _ id: String) { if type == "aid" || type == "sid" { core?.set(type, id) } }
+
+  /// True once mpv has ended the file and its requests are closed; false when that takes over 3 s (then nothing else may
+  /// be opened). Every caller gets the same answer.
+  func stop(_ done: @escaping (Bool) -> Void) {
+    if stopping != nil { stopping?.append(done); return }
+    guard let c = core, !stopped else { stopped = true; return done(true) }
+    stopping = [done]
+    let answer = { [self] (ok: Bool) in
+      guard let all = stopping else { return }
+      stopping = nil
+      stopped = ok
+      all.forEach { $0(ok) }
+    }
+    c.stop { answer(true) }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { answer(false) }
+  }
+
+  private func handle(_ e: MpvEvent) {
+    switch e {
+    case .loaded: onState(["state": "loaded"])
+    case .playing: onState(["state": "playing"])
+    case .paused(let v): onState(["state": v ? "paused" : "resumed"])
+    case .buffering(let v): onState(["state": v ? "buffering" : "buffered"])
+    case .httpError(let code): status = code
+    case .ended(let error):
+      if error, stopping == nil, !stopped {
+        if let s = status { onFailure(["kind": "http", "status": s]) } else { onFailure(["kind": "media"]) }
+      }
+      onState(["state": "ended"])
+    case .time(let t): onTime(["seconds": t])
+    case .duration(let d): onDuration(["seconds": d])
+    case .tracks: onTracks(["json": core?.get("track-list") ?? "[]"])
+    }
+  }
+}
