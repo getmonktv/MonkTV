@@ -1,6 +1,8 @@
 // Builds AppServices for a web/TV target (DESIGN §5.18): DataClient over the data worker (or the in-thread fallback),
 // PlaybackController with the build's preset, key map, keep-awake, lessons, perf marks, and the content runtime.
 import { createLessonStore, type FetchLike } from '@tuo/source-core';
+import { createAddons } from '../addons';
+import { savedAddons } from '../addons/saved';
 import { createContent, metaBaseParam } from '../content';
 import type { AppPluginsUi, AppServices, PerfMark } from '../contracts';
 import { isBlocked } from '../data/access';
@@ -26,13 +28,15 @@ export function createAppServices(plugins: AppPluginsUi): WebAppServices {
   const base = { boot, prefs, readHot: idbHotReader(), descriptors: plugins.sources, deviceClass: target.deviceClass };
   const data = createDataClient(proto ? Object.assign(base, { pageProtocol: proto }) : base);
   const settings = createSettingsBackend(prefs, { read: (keys) => data.uiSecrets(keys), write: (k, v) => data.setUiSecret(k, v) });
-  // The secrets store cannot list its keys: the plugins declare them.
-  const secretKeys = plugins.meta.reduce<string[]>((l, e) => l.concat(e.descriptor.secrets.map((k) => PREF.metaSecret(e.id, k))), []);
+  // The secrets store cannot list its keys: the plugins and the list of add-ons name them.
+  const secretKeys = plugins.meta.reduce<string[]>((l, e) => l.concat(e.descriptor.secrets.map((k) => PREF.metaSecret(e.id, k))), [])
+    .concat(savedAddons(settings).map((a) => PREF.addonUrl(a.id)));
+  const hydrated = settings.hydrate(secretKeys);
   const locale = localeOf(deviceLocale());
   const testBase = metaBaseParam(typeof location !== 'undefined' ? location.search : '');
   const fetchLike: FetchLike = (url, init) => fetch(url, init as RequestInit) as unknown as ReturnType<FetchLike>;
   const { content, meta } = createContent({
-    entries: plugins.meta, settings, hydrated: settings.hydrate(secretKeys), deviceLocale: locale, target, fetch: fetchLike,
+    entries: plugins.meta, settings, hydrated, deviceLocale: locale, target, fetch: fetchLike,
     ...(proto ? { pageProtocol: proto } : {}), ...(testBase ? { testBase } : {}),
   });
   const seen = new Set<PerfMark>();
@@ -76,12 +80,14 @@ export function createAppServices(plugins: AppPluginsUi): WebAppServices {
   settings.on((k) => { if (k === PREF.epgUrls || k.startsWith('epg:offset:') || /^source:.*:settings$/.test(k)) pushEpgPrefs(); });
   let log: readonly string[] = [];
   const chosen = settings.get<string>(PREF.locale);
-  return {
-    data, playback, muted, settings, content, meta, target, keys: keyMapFor(target), marks,
+  const services: WebAppServices = {
+    data, playback, muted, settings, content, meta, target,
+    addons: createAddons({ services: () => services, settings, hydrated, fetch: fetchLike, ...(proto ? { pageProtocol: proto } : {}) }), keys: keyMapFor(target), marks,
     plugins: { sources: plugins.sources, meta: plugins.meta },
     // The worker's log is read when Diagnostics opens; `log()` is the last one read.
     diagnostics: { log: () => log, load: () => data.diagnostics().then((l) => (log = l)) },
     // The language picked in onboarding (`app:locale`) wins over the device locale.
     locale: chosen === 'it' || chosen === 'en' ? chosen : locale,
   };
+  return services;
 }

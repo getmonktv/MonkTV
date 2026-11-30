@@ -7,13 +7,14 @@ import type { ScreenProps } from '../../contracts';
 import { useServices } from '../../services';
 import { color, themed } from '../../ui/theme';
 import { FocusGroup, ScrollPage, SectionTab, useControls } from './controls';
+import { AddonsSection } from './Addons';
 import { AboutSection, DiagnosticsSection, EpgSection, GroupsSection, MetaSection, ParentalSection, PlayerSection } from './Sections';
 import { SourcesSection } from './Sources';
 import { strings } from './strings';
 import type { SettingsStrings } from './strings';
 
 const MENU = [
-  { title: 'navLibrary', sections: ['sources', 'groups', 'epg', 'meta'] },
+  { title: 'navLibrary', sections: ['sources', 'addons', 'groups', 'epg', 'meta'] },
   { title: 'navViewing', sections: ['player', 'parental'] },
   { title: 'navApp', sections: ['diagnostics', 'about'] },
 ] as const;
@@ -21,7 +22,7 @@ export type SectionId = typeof MENU[number]['sections'][number];
 export const SECTIONS: readonly SectionId[] = ([] as SectionId[]).concat(...MENU.map((m) => m.sections));
 
 const titleOf = (id: SectionId, s: SettingsStrings): string => ({
-  sources: s.secSources, epg: s.secEpg, meta: s.secMeta, parental: s.secParental, groups: s.secGroups, player: s.secPlayer,
+  sources: s.secSources, addons: s.secAddons, epg: s.secEpg, meta: s.secMeta, parental: s.secParental, groups: s.secGroups, player: s.secPlayer,
   diagnostics: s.secDiagnostics, about: s.secAbout,
 })[id];
 
@@ -67,6 +68,7 @@ export function Screen(p: ScreenProps) {
         <ScrollPage key={section} testID={`settings-section-${section}`} contentStyle={st.page}>
           <Text accessibilityRole="header" style={st.section}>{titleOf(section, s)}</Text>
           {section === 'sources' ? <SourcesSection /> : null}
+          {section === 'addons' ? <AddonsSection unlocked={unlocked} /> : null}
           {section === 'epg' ? <EpgSection /> : null}
           {section === 'meta' ? <MetaSection /> : null}
           {section === 'parental' ? <ParentalSection unlocked={unlocked} setUnlocked={setUnlocked} /> : null}

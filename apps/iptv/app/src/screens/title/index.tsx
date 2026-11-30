@@ -2,7 +2,7 @@
 // library. Opening it reads local data and public metadata only. A stream starts from Play (a sure movie match). A series
 // opens its library page, which then asks the provider for the episodes; so does a possible match the user chose, which
 // is never the default. While public content is locked the page is only the PIN.
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Text, View } from 'react-native';
 import { imageUrl } from '@tuo/meta-core';
 import { useServices } from '../../services';
@@ -17,6 +17,7 @@ import { useUserTick, useVerdictRev } from '../movies/hooks';
 import { useLeave } from '../start-play';
 import { fmt } from '../text';
 import { ResumeButtons } from './actions';
+import { AddonSection, type AddonTitle } from './addons';
 import { defaultVersion, detailParams, loadVersions, playItem, queryOf, stillAllowed, useLibraryRev, useLockKey, type Kind, type LibraryVersion } from './library';
 import { strings } from './strings';
 
@@ -90,6 +91,10 @@ function TitlePage({ id, series, content, nav }: { id: MetaId; series: boolean; 
 
   const settled = library.state !== 'loading';
   useEffect(() => { if (settled) focusIfLost(PAGE, PAGE); }, [settled]);
+  // Add-ons come after the library's buttons, which get the first focus, and then stay: mounted again after a relock,
+  // they would search by themselves (PREF.addonsAuto).
+  const addonsReady = useRef(false);
+  if (settled && loaded) addonsReady.current = true;
 
   const record = loaded?.record;
   const title = record?.title ?? card?.title;
@@ -174,9 +179,15 @@ function TitlePage({ id, series, content, nav }: { id: MetaId; series: boolean; 
           ))}
         </View>
       </> : null}
+      {addonsReady.current ? <AddonSection kind={kind} name={title} record={record} nav={nav} ids={idsOf(id, record, card)} /> : null}
       {notice ? <Text style={st.attribution} testID="title-attribution">{notice}</Text> : null}
     </CinemaPage>
   );
+}
+
+function idsOf(id: MetaId, record: Partial<MetaRecord> | undefined, card: ContentCard | undefined): AddonTitle {
+  const imdb = record?.imdb ?? card?.imdb ?? /^imdb:(tt\d+)$/.exec(id)?.[1], tmdb = record?.tmdb ?? card?.tmdb ?? Number(/^tmdb:\w+:(\d+)$/.exec(id)?.[1]);
+  return { ...(imdb ? { imdb } : {}), ...(tmdb ? { tmdb } : {}) };
 }
 
 /** The provider's number, else the seasons of its episodes (0 = the specials). */

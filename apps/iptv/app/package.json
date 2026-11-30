@@ -40,6 +40,7 @@
     "@tuo/source-m3u": "workspace:0.1.0",
     "@tuo/source-stalker": "workspace:0.1.0",
     "@tuo/source-xtream": "workspace:0.1.0",
+    "@tuo/stremio-addon": "workspace:0.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native-web": "0.21.4",

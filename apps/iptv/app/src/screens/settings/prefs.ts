@@ -28,6 +28,14 @@ export const PREF = {
   epgOffsetChannels: (id: SourceId) => `epg:offset:${id}:channels`,
   /** Public lists, search and title pages wait for the PIN too (when a PIN is set). Default: yes. */
   publicNeedsPin: 'parental:publicNeedsPin',
+  /** AddonInfo[] (addons/saved.ts): never a URL. */
+  addons: 'addons:list',
+  /** The user read what add-ons receive. Nothing is asked before. */
+  addonsAccepted: 'addons:accepted',
+  /** Title pages search without a press. Default: no. */
+  addonsAuto: 'addons:auto',
+  /** A secret: the whole URL of an add-on. */
+  addonUrl: (id: string) => `addon:${id}:url`,
   previews: 'player:previews',
   audioLang: 'player:audioLang',
   subLang: 'player:subLang',

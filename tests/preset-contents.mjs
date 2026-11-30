@@ -81,7 +81,8 @@ const UI_DENY = [
   ['jassub', pnpmPkg('jassub')], ['subs-ass', /packages\/subs-ass\//],
 ];
 const TV_DENY = [['shaka-player', pnpmPkg('shaka-player')], ['features/pip|airplay', /packages\/web\/(dist|src)\/features\/(pip|airplay)/]];
-const WORKER_DENY = [['react', pnpmPkg('react')], ['react-dom', pnpmPkg('react-dom')], ['react-native-web', pnpmPkg('react-native-web')], ['@tuo/player-web', /packages\/web\/(dist|src)\//]];
+/** Add-ons stay on the UI thread: their URLs and streams never go to the worker. */
+const WORKER_DENY = [['stremio-addon', /packages\/stremio-addon\//], ['react', pnpmPkg('react')], ['react-dom', pnpmPkg('react-dom')], ['react-native-web', pnpmPkg('react-native-web')], ['@tuo/player-web', /packages\/web\/(dist|src)\//]];
 /** Only in the EPG addon, never in the data worker. */
 const DATA_WORKER_DENY = [['htmlparser2', pnpmPkg('htmlparser2')], ['fflate', pnpmPkg('fflate')]];
 const sourcesOf = (file) => {

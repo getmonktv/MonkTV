@@ -148,6 +148,7 @@ export async function startApp(o: Partial<Timing> & { previews?: boolean; screen
     data: {
       section: h.data.section, indexOf, user: h.data.user, setActivity: () => undefined,
       row: (source, kind, i) => readRow(source, kind, i, t.tuneRow()),
+      accountIds: async () => [],
       playCfg: async () => ({ plugin: 'fake', cfg: {}, account: 'acc', maxConnections: t.max, canAdmit: true }),
       admit: async () => { await wait(t.admit); const active = t.others + player.open; t.onAnswer?.(active); return { active, max: t.max }; },
     },

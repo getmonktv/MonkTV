@@ -25,13 +25,13 @@
 // network, for a free slot, instead of evicting another viewer. While the app is hidden nothing opens.
 import { classifyError, emptyTracks, makeError, type Player, type PlayerError, type PlayerSource } from '@tuo/player-core';
 import {
-  RowFlag, createAccountMeter, createConnectionGuard, type BuildTarget, type ConnectionGuard, type LessonStore, type MediaKind,
+  RowFlag, accountIdentity, createAccountMeter, createConnectionGuard, parseXtreamStreamPath, type BuildTarget, type ConnectionGuard, type LessonStore, type MediaKind,
   type PlayResolver, type RowView, type SourceId, type StreamLease,
 } from '@tuo/source-core';
 import type { UserState } from '@tuo/catalog-store';
 import type { EpisodeKey, ItemKey, ItemRef, PerfMark, PlaybackController, PlaybackState, PlayTarget, Rect, SectionView } from '../contracts';
 import { episodeKeyOf, itemKeyOf, shouldResume } from '../data/item-key';
-import type { AdmitAnswer, PlayCfg } from '../data/rpc';
+import type { AdmitAnswer, PlayCfg, SourceAccounts } from '../data/rpc';
 import { perSection } from '../data/section-memo';
 
 /** The subset of the player the controller drives (FakePlayer in tests implements it). */
@@ -48,6 +48,8 @@ export interface ControllerDeps {
     /** Where the playing channel is after a refresh (no provider request), or -1. */
     indexOf(ref: ItemRef): Promise<number>;
     playCfg(source: SourceId): Promise<PlayCfg>;
+    /** The accounts of the configured sources, from local data only (it starts no request). */
+    accountIds(): Promise<SourceAccounts[]>;
     /** Best-effort account availability (Xtream user_info; concurrent callers share one request); undefined = no answer.
      *  The worker has no limit of its own: ADMIT_CAP_MS bounds the wait. */
     admit?(source: SourceId): Promise<AdmitAnswer | undefined>;
@@ -178,6 +180,9 @@ interface Session {
   max?: number;
   limit: number;
   canAdmit: boolean;
+  /** The sources whose account the stream uses, the one asked first: the request's own, or for a direct link those it is
+   *  an Xtream URL of. Nobody's link has none: no limit, no account check, and a refusal is not about connections. */
+  payers: readonly SourceId[];
   /** The source has no provider limit: only a number set by the user applies. */
   unlimited?: boolean;
   /** Slots the resolver saw on the first attempt (connectionLimit), reused by the alternate-format attempt. */
@@ -346,6 +351,20 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     return e.p;
   }
 
+  /**
+   * The configured sources whose account a direct link uses: it is an Xtream URL of their host, user and password. Only
+   * local data answers. A failure is not "nobody's": it fails the play, or the link could pass that account's limit. A
+   * redirect to an account cannot be seen here.
+   */
+  async function payersOf(url: string): Promise<SourceId[]> {
+    const x = parseXtreamStreamPath(url);
+    const id = x ? accountIdentity('xtream', { base: x.base, user: x.u, pass: x.p }) : undefined;
+    if (!id) return [];
+    const mine = (await deps.data.accountIds()).filter((a) => a.ids.indexOf(id) >= 0);
+    const first = mine.find((a) => a.ids[0] === id);     // an M3U can hold other accounts than its own
+    return (first ? [first].concat(mine.filter((a) => a !== first)) : mine).map((a) => a.source);
+  }
+
   async function saveProgress(): Promise<void> {
     const s = sess;
     if (!s || st.live || !player) return;
@@ -432,7 +451,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   async function askPanel(s: Session): Promise<AdmitAnswer | undefined> {
     const admit = deps.data.admit;
     let p: Promise<AdmitAnswer | undefined> | undefined;
-    try { p = admit ? admit(s.req.ref.source) : undefined; } catch (_e) { p = undefined; }
+    try { p = admit ? admit(s.payers[0]!) : undefined; } catch (_e) { p = undefined; }
     const a = await bounded<AdmitAnswer | undefined>(p, ADMIT_CAP_MS, undefined);
     if (isComplete(a)) {
       const acc = s.account, r = releasedWithin(acc, RELEASE_WAIT_MAX_MS).length;
@@ -484,11 +503,13 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   /** Effective limit of the account: the strictest of the sources sharing it. Auto reads an answer under USAGE_FRESH_MS
    *  old. */
   function limitFor(s: Session): number {
-    const { usage, limits } = s.account, source = s.req.ref.source;
-    const settings = deps.sourceSettings ? deps.sourceSettings(source) : undefined;
+    const { usage, limits } = s.account;
     const fresh = usage && Date.now() - usage.at < USAGE_FRESH_MS ? usage : undefined;
-    const setting = settings ? settings.connectionLimit : undefined;
-    limits.set(source, s.unlimited && !(Number(setting) >= 1) ? Infinity : effectiveLimit(setting, allowanceOf(s), fresh));
+    for (const source of s.payers) {
+      const settings = deps.sourceSettings ? deps.sourceSettings(source) : undefined;
+      const setting = settings ? settings.connectionLimit : undefined;
+      limits.set(source, s.unlimited && !(Number(setting) >= 1) ? Infinity : effectiveLimit(setting, allowanceOf(s), fresh));
+    }
     return Math.min(...Array.from(limits.values()));
   }
   function accountFullError(a: Counts): PlayerError {
@@ -504,25 +525,31 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   }
 
   async function start(s: Session, o: AttemptOptions): Promise<void> {
-    const { req } = s;
+    const { req } = s, link = req.direct;
     // The cfg of the catalog on screen at the press (its RPC runs while the old stream closes), or the row's own.
-    const cfgP = rowCfg.get(req.row) ?? cfgOf(req.ref.source);
+    const cfgP = link ? undefined : rowCfg.get(req.row) ?? cfgOf(req.ref.source);
     // Close before open, first of all: it never waits for the cfg or the resolver.
     await closeStream();
     if (sess !== s) return;
-    // Of the PlayCfg only `cfg` goes to the resolver.
-    const pc = await cfgP;
+    const payers = link ? await payersOf(link.url) : [req.ref.source];
     if (sess !== s) return;
-    rowCfg.set(req.row, pc);
-    const resolverLoad = deps.resolvers[pc.plugin];
-    if (!resolverLoad) throw makeError('UNSUPPORTED_FEATURE', { message: `no resolver for ${pc.plugin} in this build` });
-    const resolver = await resolverLoad();
+    // A direct link reads the cfg of one source, and only for its account. Of the PlayCfg only `cfg` goes to the resolver.
+    const pc = cfgP ? await cfgP : payers.length ? await cfgOf(payers[0]!) : undefined;
     if (sess !== s) return;
-    s.account = accountOf(pc.account ?? req.ref.source);
-    s.max = pc.maxConnections;
-    s.unlimited = !!pc.unlimited;
-    s.limit = limitFor(s);
-    s.canAdmit = !!pc.canAdmit && !!deps.data.admit && s.limit !== Infinity;
+    let resolver: PlayResolver | undefined;
+    if (!link && pc) {
+      rowCfg.set(req.row, pc);
+      const resolverLoad = deps.resolvers[pc.plugin];
+      if (!resolverLoad) throw makeError('UNSUPPORTED_FEATURE', { message: `no resolver for ${pc.plugin} in this build` });
+      resolver = await resolverLoad();
+      if (sess !== s) return;
+    }
+    s.payers = payers;
+    s.account = accountOf(pc?.account ?? req.ref.source);
+    s.max = pc?.maxConnections;
+    s.unlimited = !!pc?.unlimited;
+    s.limit = limitFor(s);                               // without payers: no limit
+    s.canAdmit = !!pc?.canAdmit && !!deps.data.admit && s.limit !== Infinity;
     // A full line shows "account full" instead of evicting another viewer (ARVIO #849/#867), and the streams the panel
     // still counts for this device stay within its limit.
     const full = s.limit === Infinity || o.skip ? undefined : await admitOpen(s);
@@ -545,13 +572,14 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       : s.limit === Infinity ? Infinity : Math.max(1, roomOf(s, RELEASE_LAG_MS));
     s.free = free;
     const rctx: import('@tuo/source-core').ResolveContext<Record<string, unknown>> = {
-      cfg: resolverCfg(req.ref.source, pc.cfg), target: deps.target, lessons: deps.lessons, signal, connectionLimit: free,
+      cfg: resolverCfg(req.ref.source, pc?.cfg ?? {}), target: deps.target, lessons: deps.lessons, signal, connectionLimit: free,
     };
-    const src: PlayerSource = await resolver.resolve(preq, rctx);
+    // A copy of the link: the saved position below is set on it.
+    const src: PlayerSource = link ? Object.assign({}, link) : await resolver!.resolve(preq, rctx);
     if (sess !== s) return; // the newer play or stop has closed, or is closing, what this attempt held
     const p = await ensurePlayer();
     if (sess !== s) return;
-    s.onPlayed = resolver.played ? () => resolver.played!(preq, rctx) : undefined;
+    s.onPlayed = resolver && resolver.played ? () => resolver!.played!(preq, rctx) : undefined;
     if (pending) {
       // Something newer will replace this stream, reuse it or leave it: until then nothing opens. The lease goes back (no
       // stream opened on it) and the checks, whose answer would be old, run again.
@@ -617,7 +645,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     // 403/429, which the engines map to these codes, may come from the edge after the panel's 302 (registered there).
     const panelRefused = status === 458 || status === 509;
     if (panelRefused && holder) holder.counted = false;
-    const refusal = panelRefused || e.code === 'NETWORK_FORBIDDEN' || e.code === 'NETWORK_RATE_LIMITED';
+    const refusal = s.payers.length > 0 && (panelRefused || e.code === 'NETWORK_FORBIDDEN' || e.code === 'NETWORK_RATE_LIMITED');
     const live = s.req.ref.kind === 'live', starting = s.phase === 'starting';
     // 1. A live channel that already played and dropped: bounded recovery here (the player itself never reconnects).
     if (!starting && live && !s.req.catchup && !refusal && (DROP_CODES.test(e.code) || (e.code === 'NETWORK_HTTP_STATUS' && status >= 500))) {
@@ -682,6 +710,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const { idx, of } = req.idx === undefined && sess && sess.key === key ? sess.req : req;
     const s: Session = sess = {
       req: Object.assign({}, req, { idx, of }), key, phase: 'starting', alternateTried: false, limitRetried: force,
+      payers: req.direct ? [] : [req.ref.source],
       account: accountOf(req.ref.source), limit: 1, canAdmit: false, // start() sets them before anything reads them
     };
     set({ status: 'loading', ref: req.ref, row: req.row, key, error: null, waiting: undefined, saved: undefined, currentTime: 0,

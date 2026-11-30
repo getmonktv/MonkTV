@@ -4,6 +4,7 @@ import type {
   AbortSignalLike, BuildTarget, CatalogSink, CatalogSinks, Category, FetchLike, IngestLimits, Logger, MediaKind, MovieRow, RowOf, SeriesRow,
   SourceContext, SyncOptions,
 } from '@tuo/source-core';
+// @ts-ignore -- plain ESM module without types
 import { PASSWORD, USER } from '../../../tests/jellyfin-mock/server.mjs';
 import { jellyfinSource } from '../src/index';
 import type { JellyfinCfg } from '../src/index';

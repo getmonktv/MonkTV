@@ -76,6 +76,11 @@ cooldown after a 401 or 403. Its fetch should pass `cache: 'no-store'` and `refe
 
 A browser reports CORS errors and unreachable hosts in the same way, so `cors` means one or the other.
 
+## In the app
+
+`apps/iptv/app/src/addons` is the service (`index.ts` starts with the app, `runtime.ts` loads with the first use). The
+screens are `screens/title/addons.tsx` and `screens/settings/Addons.tsx`. The app's rules are in DECISIONI.md, "Add-on".
+
 ## Sources
 
 [stremio-addon-sdk](https://github.com/Stremio/stremio-addon-sdk) `docs/` (protocol, deep-links, advanced,

@@ -82,6 +82,7 @@ export function realPlayback(h: Harness, o: { active: number; max: number; hold?
     data: {
       section: (s, k) => h.data.section(s, k), row, user: h.data.user, setActivity: () => undefined,
       indexOf: async (ref) => { x.lookups++; return h.data.indexOf(ref); },
+      accountIds: async () => [],
       playCfg: async () => ({ plugin: 'fake', cfg: {}, account: 'acc', maxConnections: o.max, canAdmit: true }),
       admit: async () => { x.asks++; await o.hold; return { active: o.active, max: o.max }; },
     },

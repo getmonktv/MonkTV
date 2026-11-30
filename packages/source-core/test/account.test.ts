@@ -24,6 +24,14 @@ describe('accountIdentity', () => {
     expect(a).not.toContain('u1');
     expect(a).not.toContain('p@ss');
   });
+  it('64 bits: users whose names share a 32-bit FNV-1a hash are different accounts', () => {
+    // Known FNV-1a collisions; the same suffix (the password) keeps them.
+    for (const [a, b] of [['declinate', 'macallums'], ['altarage', 'zinke']]) {
+      const x = accountIdentity('xtream', { ...X, user: a })!, y = accountIdentity('xtream', { ...X, user: b })!;
+      expect(x.slice(-16, -8)).toBe(y.slice(-16, -8));
+      expect(x).not.toBe(y);
+    }
+  });
   it('an M3U whose entries carry the Xtream pair is that Xtream account (M3U + Xtream of one line share a budget)', () => {
     const m = { url: 'http://cdn.example.test/get.m3u', templates: [{ id: 1, pattern: '{base}/live/{u}/{p}/{id}.{ext}', base: 'http://panel.example.test:8080', secret: 'xtream-pair', pair: { u: 'u1', p: 'p@ss/1' } }] };
     expect(accountIdentity('m3u', m)).toBe(accountIdentity('xtream', X));

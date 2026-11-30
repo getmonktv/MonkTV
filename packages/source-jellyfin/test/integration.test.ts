@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Ext, HttpError, RowFlag, addSource, redactForLog } from '@tuo/source-core';
 import type { FetchLike, MovieDetail, SeriesDetail, SourceDescriptor, SourcePlugin } from '@tuo/source-core';
 import { runSourceConformance } from '@tuo/source-core/testing';
+// @ts-ignore -- plain ESM module without types
 import { PASSWORD, USER, episodeId, movieId, seriesId, start } from '../../../tests/jellyfin-mock/server.mjs';
 import { jellyfinSource } from '../src/index';
 import { jellyfinResolver } from '../src/resolver';
@@ -55,7 +56,7 @@ describe('sign-in', () => {
     const kv = new Map<string, string>();
     const ctx = makeCtx();
     const r = await addSource({ fields: { jellyfinUrl: jf.url, jellyfinUser: USER, jellyfinPassword: PASSWORD } }, {
-      descriptors: [jellyfinSource as SourceDescriptor], loadPlugin: () => Promise.resolve(jellyfinSource as SourcePlugin), target: WEB, http: ctx.http,
+      descriptors: [jellyfinSource as unknown as SourceDescriptor], loadPlugin: () => Promise.resolve(jellyfinSource as SourcePlugin), target: WEB, http: ctx.http,
       secrets: { get: (k) => Promise.resolve(kv.get(k)), set: async (k, v) => { kv.set(k, v); }, del: async (k) => { kv.delete(k); } },
       log: ctx.log, now: () => 1,
     });
@@ -98,10 +99,16 @@ describe('sign-in', () => {
     expect(await probe(undefined, { user: undefined, pass: undefined })).toEqual({ ok: false, reason: 'auth-rejected' }); // a web link: no request
     expect(await probe(undefined, { user: undefined, token: 'revoked' })).toEqual({ ok: false, reason: 'auth-rejected' });
   });
-  it('a cooldown is not an outcome (source-core turns it into retry-later)', async () => {
+  it('a mistyped password can be corrected at once', async () => {
     const jf = await mock();
     const ctx = makeCtx();
     expect(await jellyfinSource.probe({ base: jf.url, user: USER, pass: 'x' }, ctx)).toEqual({ ok: false, reason: 'auth-rejected' });
+    expect(await jellyfinSource.probe({ base: jf.url, user: USER, pass: PASSWORD }, ctx)).toMatchObject({ ok: true });
+  });
+  it('a cooldown is not an outcome (source-core turns it into retry-later)', async () => {
+    const jf = await mock();
+    const ctx = makeCtx();
+    await ctx.http.for(jf.url).get(`${jf.url}/Items?ApiKey=revoked`); // a refused GET blocks the host
     await expect(jellyfinSource.probe({ base: jf.url, user: USER, pass: PASSWORD }, ctx)).rejects.toMatchObject({ kind: 'cooldown' });
   });
 });

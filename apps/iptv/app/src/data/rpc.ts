@@ -36,6 +36,9 @@ export interface PlayCfg { plugin: string; cfg: Record<string, unknown>; account
   /** The source has no provider limit (SourceCapabilities.streamLimit). */
   unlimited?: boolean }
 
+/** The accounts whose stream links a source has (its own one first): hashes, never a credential. */
+export interface SourceAccounts { source: SourceId; ids: string[] }
+
 /** Worker methods. Every argument and result is structured-cloneable. */
 export interface HostApi {
   ping(): { pong: true; thread: 'worker' | 'ui' };
@@ -64,6 +67,9 @@ export interface HostApi {
   setActivity(a: { playing?: boolean; hidden?: boolean }): void;
   /** Public cfg + secrets of the active mode, for the UI-thread PlayResolver (secrets never enter a chunk, §2). */
   playCfg(source: SourceId): Promise<PlayCfg>;
+  /** The Xtream accounts of the saved logins and M3U templates. It reads local data only: it opens no source and makes no
+   *  request (playCfg can start a due re-probe). Rejects when one cannot be read. */
+  accountIds(): Promise<SourceAccounts[]>;
   /** Best-effort account check before a cold tune (Xtream user_info: active_cons / max_connections; shared by concurrent
    *  callers, never cached). undefined = no answer (go ahead). The caller sets its own limit (the UI: ADMIT_CAP_MS). */
   admit(source: SourceId): Promise<AdmitAnswer | undefined>;

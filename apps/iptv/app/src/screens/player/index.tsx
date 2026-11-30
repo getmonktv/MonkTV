@@ -13,7 +13,7 @@
 // ends keep their meaning. The screen owns this focus, so no arrow depends on the layout. Mouse and touch press any button.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { PlaybackController, PlaybackState, PlayerError, ScreenProps, SourceId } from '../../contracts';
+import { ADDONS, type PlaybackController, type PlaybackState, type PlayerError, type ScreenProps, type SourceId } from '../../contracts';
 import { isBlocked, useHidden } from '../../data/access';
 import { nowNextAt, type Programme } from '../../data/epg-window';
 import { itemKeyOf } from '../../data/item-key';
@@ -187,7 +187,8 @@ export function Screen({ params, nav }: ScreenProps) {
 
   // ── favourite ──
   // While a zap waits for its row, the row shown has the new name but still the old channel's ref.
-  const favKey = st.row && (idx === undefined || !section || st.row.ref.kind !== 'live' || section.name(idx) === st.row.name) ? itemKeyOf(st.row.ref) : undefined;
+  // An add-on stream is no library item: nothing could open the favourite.
+  const favKey = st.row && st.row.ref.source !== ADDONS && (idx === undefined || !section || st.row.ref.kind !== 'live' || section.name(idx) === st.row.name) ? itemKeyOf(st.row.ref) : undefined;
   const favorite = useSyncExternalStore(
     useCallback((cb: () => void) => data.user.on(cb), [data]),
     () => !!favKey && data.user.isFavorite(favKey),

@@ -8,7 +8,7 @@ import {
 } from '@tuo/catalog-store';
 import type { EpisodeKey, EpisodeRow, ItemKey, ItemRef, MediaKind, RemoteId, SourceId, SourceRecord } from '@tuo/source-core';
 import type { AccountStatus, DataClient, SectionView, SyncStatus } from '../contracts';
-import { createRpcClient, type AdmitAnswer, type EpgPrefs, type InitResult, type PlayCfg, type PortLike, type RpcClient, type UserOp, type UserSnapshot } from './rpc';
+import { createRpcClient, type AdmitAnswer, type EpgPrefs, type InitResult, type PlayCfg, type PortLike, type RpcClient, type SourceAccounts, type UserOp, type UserSnapshot } from './rpc';
 
 export const PING_TIMEOUT_MS = 3000;
 
@@ -59,6 +59,8 @@ export interface AppDataClient extends DataClient {
   /** Playing / hidden: background sync and EPG pause (§2.7). */
   setActivity(a: { playing?: boolean; hidden?: boolean }): void;
   playCfg(source: SourceId): Promise<PlayCfg>;
+  /** The accounts of the configured sources, from local data only (worker `accountIds`). */
+  accountIds(): Promise<SourceAccounts[]>;
   /** Best-effort account availability before a cold tune (worker `admit`). */
   admit(source: SourceId): Promise<AdmitAnswer | undefined>;
   /** Episodes of a series in m3u-only / degraded mode (no provider detail). */
@@ -318,6 +320,7 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     },
     setActivity(a) { void call('setActivity', a).catch(() => undefined); },
     playCfg: (source) => call('playCfg', source),
+    accountIds: () => call('accountIds'),
     admit: (source) => call('admit', source),
     indexOf: (ref) => call('indexOf', ref.source, ref.kind, [ref.rid]).then((r) => r[0] ?? -1),
     episodes: (ref) => call('episodes', ref.source, ref.rid),

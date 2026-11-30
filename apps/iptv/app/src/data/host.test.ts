@@ -18,6 +18,7 @@ import { m3uSource } from '@tuo/source-m3u';
 // eslint-disable-next-line no-restricted-imports
 import { xtreamSource } from '@tuo/source-xtream';
 import { stalkerDescriptor } from '@tuo/source-stalker/descriptor';
+import { accountIdentity } from '@tuo/source-core';
 import type { AppPluginsWorker, BuildTarget, CatalogSinks, FetchLike, ItemKey, RowView, SourceDescriptor, SourcePlugin, SyncSession } from '@tuo/source-core';
 // @ts-ignore untyped .mjs test helper (tests/iptv-mock)
 import { startMock } from '../../../../../tests/iptv-mock/server.mjs';
@@ -434,6 +435,44 @@ describe('data host + in-thread DataClient against the mock', () => {
     expect(b).toEqual(a);
     expect(asks.length).toBe(2);
     expect((await next.data.playCfg(id)).plugin).toBe('xtream');
+  }, 20_000);
+
+  it.each(['kept-m3u', 'degraded'] as const)('accountIds of a %s source whose re-probe is due: its account, no request, no credential', async (kind) => {
+    const asks: string[] = [];
+    const down = kind === 'kept-m3u';
+    const fetchLike: FetchLike = async (url) => {
+      const u = new URL(url);
+      asks.push(u.pathname);
+      if (u.pathname !== '/player_api.php') return new Response('#EXTM3U\n#EXTINF:-1,One\nhttp://panel.example/live/U1/SECRET1/1.ts\n#EXTINF:-1,Two\nhttp://second.example/live/U2/SECRET2/2.ts\n', { status: 200 }) as never;
+      if (down) throw new TypeError('failed to fetch');
+      if (u.searchParams.get('action')) return new Response('[]', { status: 200 }) as never;
+      return new Response(JSON.stringify({ user_info: { auth: 1, status: 'Active', max_connections: '2', active_cons: '1' }, server_info: {} }), { status: 200 }) as never;
+    };
+    const h = harness({ fault: () => undefined, fetch: fetchLike });
+    await h.data.ready;
+    const first = settled(h.data);
+    await h.data.addSource({ text: 'http://panel.example/get.php?username=U1&password=SECRET1&type=m3u_plus&output=ts' });
+    await first;
+    const id = h.data.activeSource()!;
+    await h.data.sync.refresh(id);
+    const next = harness({ fault: () => undefined, fetch: fetchLike, backend: h.backend });
+    next.advance(25 * 3600_000);
+    await next.data.ready;
+    asks.length = 0;
+    const got = await next.data.accountIds();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(asks).toEqual([]);
+    const idOf = (base: string, user: string, pass: string) => accountIdentity('xtream', { base, user, pass });
+    expect(got.map((x) => x.source)).toEqual([id]);
+    expect(got[0]!.ids[0]).toBe((await h.data.playCfg(id)).account);
+    expect(got[0]!.ids).toEqual(expect.arrayContaining([idOf('https://PANEL.example:8443', 'U1', 'SECRET1'), idOf('http://second.example', 'U2', 'SECRET2')]));
+    expect(JSON.stringify(got)).not.toMatch(/SECRET|U1|U2/);
+    expect(asks).toEqual([]);
+    // A login that cannot be read is an error, never "no account".
+    h.backend.secretMap.set(`source:${id}`, '{broken');
+    h.backend.secretMap.set(`source:${id}:templates`, '{broken');
+    h.backend.secretMap.set(`source:${id}:degraded:templates`, '{broken');
+    await expect(next.data.accountIds()).rejects.toBeTruthy();
   }, 20_000);
 
   it('the expired account makes no list request', async () => {

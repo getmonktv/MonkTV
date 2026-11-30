@@ -195,6 +195,16 @@ describe('Player screen', () => {
     expect(strings.it.connections).toContain('Connessioni {active} di {max}');
   });
 
+  it('an add-on stream has the film controls and no favourite', async () => {
+    const h: Harness = harness();
+    const row = { ref: { source: 'addons', kind: 'movie' as const, rid: 'tt0000001' }, name: 'A film', ext: 0 };
+    await h.playback.play({ ref: row.ref, row, direct: { url: 'https://media.example.net/a.mp4' } });
+    renderWith(h, <Screen nav={h.nav} />);
+    await flush(10);
+    expect(screen.getByTestId('player-playpause')).toBeTruthy();
+    expect(screen.queryByTestId('player-btn-favorite')).toBeNull();
+  });
+
   it('a film that ended offers Play', async () => {
     const h: Harness = harness();
     const row = { ref: { source: FAKE_SOURCE_ID, kind: 'movie' as const, rid: 1 }, name: 'A movie', ext: 3, containerExt: 3 };

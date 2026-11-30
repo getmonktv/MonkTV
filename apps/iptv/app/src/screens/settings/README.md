@@ -13,6 +13,7 @@ is imported.
 | `settings/AddSource.tsx` | Add-source flow shared by both screens: paste-a-link field, one tab per descriptor, preview, submit → `data.addSource`, outcome and its actions (keep as M3U, try again, done) |
 | `settings/controls.tsx` | The look (design A) and the focusable Button/Toggle/Choice/SectionTab/TextField; `ScrollPage` scrolls to the control the remote focuses. TextField: the IME opens on OK only (`tabIndex -1`, norigin `onEnterPress` focuses the input), Back closes the IME first (Backspace still edits), arrows are suspended while it is open (`onArrowPress` returns false) |
 | `settings/Sources.tsx` | Sources list: active source, mode banner, re-probe note, account status/expiry/connections, refresh, remove with confirmation, per-source settings (User-Agent disabled on web/TV with the `NETWORK_HEADERS_UNSUPPORTED` text) |
+| `settings/Addons.tsx` | add-ons: disclosure, add by URL (secret), on/off, remove, automatic search (off); adult ones masked as the names of locked groups |
 | `settings/Sections.tsx` | EPG URLs and offsets (per source and per channel), metadata providers (Cinemeta opt-in with disclosure, TMDB key masked after save), About (TMDB attribution), parental PIN, groups (hide/rename/reorder/lock, 20 per page), player preferences, diagnostics view + export |
 | `settings/categories.ts` | `categoryList`: the one rule for the order and the names of the categories (Groups, Movies, Series; Live and Guide can use it) |
 | `settings/pin.ts` | 5 wrong tries → 5 min lockout, kept per `UserState.pin` object |

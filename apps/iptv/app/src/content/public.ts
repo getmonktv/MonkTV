@@ -22,6 +22,9 @@ function stateOf(services: AppServices): 'open' | 'locked' | 'unknown' {
   return !isUnlocked() && services.data.user.pin.isSet() && settingsBackendOf(services).get(PREF.publicNeedsPin) !== false ? 'locked' : 'open';
 }
 
+/** Public content may be shown and asked for right now (for code outside React). */
+export const publicOpen = (services: AppServices): boolean => stateOf(services) === 'open';
+
 type Watched = SettingsBackend & { on?(cb: (key: string) => void): () => void };
 const watched = new WeakSet<ContentService>();
 /** Ends the public requests whenever public content becomes locked. Once per content service and for good: a screen that

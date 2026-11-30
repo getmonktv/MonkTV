@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { RowFlag, type ItemRef, type PlaybackState, type SectionView } from '../contracts';
+import { ADDONS, RowFlag, type ItemRef, type PlaybackState, type SectionView } from '../contracts';
 import { lockNow, unlock, useAccess } from './access';
 import { stopHiddenOnLock } from './relock';
 
@@ -29,6 +29,7 @@ it.each([
   ['an allowed item goes on', refOf(0), 0],
   ['an item no longer in the catalogue stops', refOf(-1), 1],
   ['an item of a source whose rows are not loaded stops', refOf(0, 'b'), 1],
+  ['an add-on stream stops (its ref is in no catalogue)', { source: ADDONS, kind: 'movie', rid: 'tt0000001' } as ItemRef, 1],
   ['nothing playing', undefined, 0],
 ])('%s', async (_name, ref, calls) => {
   playing = ref;

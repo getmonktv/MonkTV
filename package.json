@@ -471,6 +471,16 @@
       "limit": "896 B"
     },
     {
+      "name": "iptv @tuo/stremio-addon . (frozen 2026-11-30: 6271 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
+      "path": "packages/stremio-addon/dist/index.js",
+      "gzip": true,
+      "ignore": [
+        "@tuo/source-core",
+        "@tuo/player-core"
+      ],
+      "limit": "6898 B"
+    },
+    {
       "name": "iptv @tuo/source-stalker ./descriptor (frozen 2026-11-28: 832 B + 10 %; excl. @tuo/source-core)",
       "path": "packages/source-stalker/dist/descriptor.js",
       "gzip": true,

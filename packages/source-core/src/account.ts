@@ -7,8 +7,9 @@ import { parseUrl } from './input';
 import { fnv1a32 } from './rid';
 
 const hex = (n: number): string => (n >>> 0).toString(16).padStart(8, '0');
-/** 64 bits of FNV-1a over two seeds: enough to tell a household's accounts apart, and no secret in the key. */
-const digest = (s: string): string => `${hex(fnv1a32(s))}${hex(fnv1a32(`${s}\u0001`))}`;
+/** 64 bits of FNV-1a over two seeds: enough to tell a household's accounts apart, and no secret in the key. The seed comes
+ *  first: after the text, the second half would follow from the first. The keys are only kept in memory. */
+const digest = (s: string): string => `${hex(fnv1a32(s))}${hex(fnv1a32(`\u0001${s}`))}`;
 const hostOf = (u: string | undefined): string | undefined => {
   const p = u ? parseUrl(u) : null;
   return p && p.host ? p.host.toLowerCase() : undefined;

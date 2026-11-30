@@ -7,7 +7,8 @@ import type {
 } from '@tuo/source-core';
 import type { EpgWindow, SearchOptions, SearchResult, SortKey, UserState } from '@tuo/catalog-store';
 import type { ContentCard, ContentListId, MetaId, MetaProviderEntry, MetaRecord, MetaView, SubtitleProviderEntry } from '@tuo/meta-core';
-import type { PlayerError, PlayerStatus, TrackSelection, Tracks } from '@tuo/player-core';
+import type { AddonErrorReason, AddonStream, InstallUrlProblem, StreamList, StreamRequest, StreamVerdict } from '@tuo/stremio-addon';
+import type { PlayerError, PlayerSource, PlayerStatus, TrackSelection, Tracks } from '@tuo/player-core';
 
 // Re-exports of the package types the seams use, so screens import from one place.
 export type {
@@ -72,7 +73,12 @@ export interface SectionView { kind: MediaKind; count: number; categories: reado
   flags: Uint8Array; ext: Uint8Array; num?: Uint32Array; members(cat: number): Uint32Array; reps(cat: number): Uint32Array;
   order(sort: SortKey, cat?: number): Uint32Array; rev: number }
 /** What to play; `idx` is the row's index in its section: where CH± starts. */
-export type PlayTarget = PlayRequest & { idx?: number };
+export type PlayTarget = PlayRequest & { idx?: number;
+  /** A link that no library source resolves (an add-on's stream). Its ref has the source ADDONS and the id of the title,
+   *  never anything of the link, which can hold secrets: it stays in memory and is never logged. */
+  direct?: PlayerSource };
+/** The source of the refs of direct links: never the id of a library source. */
+export const ADDONS = 'addons';
 /** Reads what to play; undefined = nothing (the row may not be opened). `current()` is false once something newer replaced
  *  this press: ask it after every wait, before writing or showing anything. */
 export type ReadTarget = (current: () => boolean) => Promise<PlayTarget | undefined>;
@@ -100,8 +106,47 @@ export type ScreenId = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'detail
 export interface AppServices { data: DataClient; playback: PlaybackController; keys: KeyMap; target: BuildTarget;
   plugins: { sources: readonly SourceDescriptor[]; meta: readonly MetaProviderEntry[] };    // descriptors only (forms, detect)
   content?: ContentService;
+  addons?: AddonService;
   meta?: { view(ref: ItemRef, row: RowView, detail?: MovieDetail | SeriesDetail): Promise<MetaView | undefined> }; // stretch
   diagnostics: { log(): readonly string[] /* already redacted */ }; locale: 'it' | 'en'; marks: (name: PerfMark) => void }   // each screen owns screens/<id>/strings.ts {it,en}
+
+// ── Add-ons (the Stremio add-on protocol) that the user installed ────────────
+/** What is saved in the settings. The URL of the add-on is a secret: it is only in the secret store. */
+export interface AddonInfo { id: string; host: string; name: string;
+  /** The whole add-on is behind the PIN, its name too (data/access.ts). */
+  adult: boolean; enabled: boolean }
+export interface AddonFailure { status?: number; /** Epoch ms: no request before. */ retryAt?: number;
+  reason: InstallUrlProblem | AddonErrorReason | 'invalid-manifest' | 'needs-configuration' | 'not-accepted' | 'already' | 'conflict' | 'missing-url' | 'storage' }
+/** `configureUrl` is a secret: shown, and opened only by a press. */
+export type AddonAdded = { ok: true; addon: AddonInfo } | { ok: false; error: AddonFailure; configureUrl?: string };
+/** `key` is stable while the search is open and holds nothing of the stream. */
+export interface AddonVersion { key: string; stream: AddonStream; verdict: StreamVerdict }
+export interface AddonVersions { addon: AddonInfo; status: 'loading' | 'done' | 'error'; versions: readonly AddonVersion[];
+  skipped: StreamList['skipped']; /** The add-on does not answer this title: it was not asked. */ other?: boolean;
+  stale?: boolean; error?: AddonFailure }
+/** The versions of one title. Making it and reading it makes no request. It ends with its signal; a relock empties it,
+ *  ends its requests and drops their answers. */
+export interface AddonSearch {
+  /** Only from a press (or the automatic search). Each add-on once: more calls ask only those not asked yet. */
+  ask(): Promise<void>;
+  /** The user asks one add-on again. */
+  refresh(addon: string): Promise<void>;
+  /** In the order of the add-ons; only those that may be shown now. A title searched just before is still here. */
+  results(): readonly AddonVersions[];
+}
+export interface AddonRuntime {
+  add(url: string, signal: AbortSignal): Promise<AddonAdded>;
+  setEnabled(id: string, on: boolean): Promise<void>;
+  /** Rejects when its URL could not be deleted: it stays in the list, to try again. */
+  remove(id: string): Promise<void>;
+  search(request: StreamRequest, o: { signal: AbortSignal; onChange(): void }): AddonSearch;
+  /** The add-on is on and its streams may be shown and started right now: ask after every wait. */
+  allowed(id: string): boolean;
+  /** For PlayTarget.direct. */
+  source(stream: AddonStream, title: string): PlayerSource;
+}
+/** The runtime loads with the first use: until then there are only the saved add-ons (addons/saved.ts). */
+export interface AddonService { load(): Promise<AddonRuntime> }
 export type PerfMark = 'app:first-focus' | 'source:probed' | 'catalog:live-ready' | 'catalog:all-ready' | 'nav:category-painted' | 'zap:load-called' | 'nav:back-focused' | 'search:results' | 'epg:window-shifted';
 
 // ── Helper types (named by §5.18, shapes chosen by w0-scaffold) ──────────────

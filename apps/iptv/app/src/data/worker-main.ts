@@ -5,7 +5,7 @@
 // UI thread in the no-worker fallback, and in Node tests.
 import {
   addSource as coreAddSource, createAccountMeter, createHttpRouter, createRedactingLogger, hostKeyOf, ingestLimitsFor, isInactiveStatus,
-  accountIdentity, loadActiveCfg, noteLiveSync, reprobeSourceRecord, resolveSourceRecord, wipeSourceSecrets,
+  accountIdentity, loadActiveCfg, noteLiveSync, parseQuery, parseUrl, reprobeSourceRecord, resolveSourceRecord, wipeSourceSecrets,
   type AccountInfo, type AccountMeter, type AddSourceResult, type AppPluginsWorker, type EpgProgram, type FetchLike,
   type ItemRef, type Logger, type MediaKind, type RouterPolicy, type RowView, type SourceDeps, type SourceDescriptor, type SourceId,
   type SourceRecord, type SyncSession, type UrlTemplate,
@@ -15,7 +15,7 @@ import {
 } from '@tuo/catalog-store';
 import type { GunzipLike, IngestXmltvOptions, IngestXmltvResult } from '@tuo/epg-xmltv';
 import type { AccountStatus, SyncStatus } from '../contracts';
-import type { HostImpl, PlayCfg, PortLike, UserOp, UserSnapshot } from './rpc';
+import type { HostImpl, PlayCfg, PortLike, SourceAccounts, UserOp, UserSnapshot } from './rpc';
 import { serveRpc } from './rpc';
 import { ShortEpgThrottle, SyncScheduler, type RunKind, type StepResult } from './scheduler';
 
@@ -813,6 +813,29 @@ export function createDataHost(deps: HostDeps): DataHost {
       if (l.session.account || (l.active.plugin === 'm3u' && deps.inBuild.has('xtream') && xtreamOfTemplates(tpls))) out.canAdmit = true;
       return out;
     },
+    accountIds: () => Promise.all(records.filter((r) => has(r.id)).map(async (r): Promise<SourceAccounts> => {
+      const b = need(backend), ids: string[] = [];
+      const add = (plugin: string, cfg: object): void => {
+        const id = accountIdentity(plugin, cfg as Record<string, unknown>);
+        if (id && ids.indexOf(id) < 0) ids.push(id);
+      };
+      // What is saved for the active mode and for the primary one. resolveSourceRecord makes no request.
+      const logins = await locked(r.id, async () => {
+        const d = sdeps(r.id), a = await resolveSourceRecord(r, d);
+        const primary = { plugin: r.plugin, cfg: r.cfg, secretsKey: r.secretsKey };
+        return Promise.all((a.mode === 'degraded' ? [a, primary] : [primary]).map(async (l) => (
+          { plugin: l.plugin, cfg: await loadActiveCfg(l, d), templates: await b.secrets.get(`${l.secretsKey}:templates`) })));
+      });
+      for (const { plugin, cfg, templates } of logins) {
+        const list = templates === undefined ? [] : JSON.parse(templates) as object[];
+        add(plugin, Object.assign({}, cfg, { templates: list }));
+        for (const t of list) add('m3u', { templates: [t] }); // an M3U can hold more than one account
+        // A get.php list that has no templates yet.
+        const url = parseUrl(String((cfg as { url?: unknown }).url ?? '')), q = url && parseQuery(url.query);
+        if (url && q && q.username && q.password) add('xtream', { base: url.origin, user: q.username, pass: q.password });
+      }
+      return { source: r.id, ids };
+    })),
     admit(source) {
       // Best-effort availability check before a cold tune (§2.4, ARVIO #867): an uncached player_api user_info on the
       // foreground lane (no stream connection), shared by concurrent callers; any failure answers undefined (= go ahead).

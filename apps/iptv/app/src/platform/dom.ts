@@ -28,6 +28,11 @@ export function rootTag(): unknown {
   return typeof document !== 'undefined' ? document.getElementById('root') : undefined;
 }
 
+/** Opens a web page in a new tab that knows nothing of this one. Only from a press. */
+export function openExternal(url: string): void {
+  if (typeof window !== 'undefined' && /^https?:\/\//i.test(url)) window.open(url, '_blank', 'noopener,noreferrer');
+}
+
 /** Loads a classic script once (the fallback path for data-worker.js and epg-addon.js). */
 export function loadClassicScript(src: string): Promise<void> {
   return new Promise((resolve, reject) => {

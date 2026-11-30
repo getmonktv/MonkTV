@@ -114,6 +114,8 @@ function setup(o: {
   rowRpc?: (i: number) => Promise<RowView>;
   /** Where a channel is after a refresh (default: where it was). */
   indexOf?: ControllerDeps['data']['indexOf'];
+  /** The accounts of the configured sources (default: none). */
+  accountIds?: ControllerDeps['data']['accountIds'];
   /** The storage write behind setProgress (default: done at once). */
   writeProgress?: () => Promise<void>;
   /** Added to (or replacing) the two real resolvers. */
@@ -161,6 +163,7 @@ function setup(o: {
       playCfg: o.playCfg ?? (async () => (o.plugin === 'm3u'
         ? { plugin: 'm3u', cfg: { url: 'https://m.example/list.m3u' }, account: 'm.example' }
         : { ...xtreamPlayCfg(o.maxConnections ?? 1), ...(canAdmit ? { canAdmit: true } : {}) })),
+      accountIds: o.accountIds ?? (async () => []),
       admit: o.admit ?? panel.admit,
       user: user as never,
       setActivity: (a) => { if (a.playing !== undefined) activity.push(a.playing); },
@@ -579,7 +582,7 @@ describe('PlaybackController: provider connections', () => {
       data: {
         section: () => section, row: async (_s, _k, i) => rowOf(i),
         playCfg: async (src) => ({ plugin: 'xtream', cfg: src === 'src_b' ? cfgB : cfgA, account: id, maxConnections: 3 }),
-        indexOf: async () => -1, user: { rec: migrateUser({}), progress: () => undefined, isWatched: () => false, setProgress: async () => undefined, pushHistory: async () => undefined } as never,
+        indexOf: async () => -1, accountIds: async () => [], user: { rec: migrateUser({}), progress: () => undefined, isWatched: () => false, setProgress: async () => undefined, pushHistory: async () => undefined } as never,
         setActivity: () => undefined,
       },
       sourceSettings: (src) => (src === 'src_b' ? { connectionLimit: '1' } : { connectionLimit: '3' }),
@@ -2822,3 +2825,184 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
     expect([asked.length, guard.inUse]).toEqual([2, 1]);
   });
 });
+
+// ── links that no library source resolves (add-on streams) ────────────────────────────────────────────────────────
+
+describe('a direct link', () => {
+  const TITLE = { source: 'addons', kind: 'movie' as const, rid: 'tt0000001' };
+  const FREE = 'https://media.example/film.mp4?token=S3cret';
+  const OURS = 'https://h.example/movie/u1/p%40ss%2F1/9.mkv';
+  const ID = accountIdentity('xtream', { base: 'https://h.example:8443/sub', user: 'u1', pass: 'p@ss/1' })!;
+  const target = (url: string) => ({ ref: TITLE, row: { ref: TITLE, name: 'Film', ext: 0 }, direct: { url } as PlayerSource });
+  const open = async (c: ReturnType<typeof setup>['c'], url: string) => { const p = c.play(target(url)); await vi.advanceTimersByTimeAsync(0); return p; };
+  const limitOf = (message: string, code: 'NETWORK_FORBIDDEN' | 'NETWORK_RATE_LIMITED', httpStatus: number) =>
+    makeError(code, { message, fatal: true, phase: 'startup', params: { httpStatus } });
+  /** playCfg of the matching source, and every call to it. */
+  function ours(o: Parameters<typeof setup>[0] & { max?: number; ids?: { source: string; ids: string[] }[] } = {}) {
+    const asked: string[] = [];
+    const x = setup({
+      maxConnections: o.max ?? 1, accountIds: async () => o.ids ?? [{ source: 'src_z', ids: ['xtream:other:1'] }, { source: 'src_a', ids: [ID] }],
+      playCfg: async (s) => { asked.push(s); return { ...xtreamPlayCfg(o.max ?? 1), account: ID, canAdmit: true }; }, ...o,
+    });
+    return { ...x, asked };
+  }
+
+  it('nobody\'s account: no account check, no playCfg, one lease, the old stream closed first', async () => {
+    const asked: string[] = [];
+    const ids = vi.fn(async () => []);
+    const { c, player, guard, panel } = setup({ accountIds: ids, playCfg: async (s) => { asked.push(s); return { ...xtreamPlayCfg(1), canAdmit: true }; } });
+    await play(c, 1);
+    panel.asks.length = asked.length = 0;
+    expect(await open(c, FREE)).toBe(true);
+    expect(player.loads[1]!.url).toBe(FREE);
+    expect([panel.asks, asked, ids.mock.calls.length]).toEqual([[], [], 0]); // not an Xtream URL: nothing is asked at all
+    expect(player.atLoad[1]).toEqual({ leases: 1, streams: 1, stillOpen: false });
+    expect(c.state()).toMatchObject({ status: 'playing', live: false, key: 'addons|movie|tt0000001', error: null });
+    await c.stop();
+    expect(guard.inUse).toBe(0);
+    // Back on the IPTV account: its checks are the usual ones.
+    await play(c, 2);
+    expect(panel.asks.length).toBeGreaterThan(0);
+  });
+
+  it('an Xtream URL of no configured source is nobody\'s; only the local identities are asked', async () => {
+    const x = ours({ ids: [{ source: 'src_z', ids: ['xtream:other:1'] }] });
+    await open(x.c, OURS);
+    expect([x.player.loads.length, x.asked, x.panel.asks]).toEqual([1, [], []]);
+  });
+
+  it.each([
+    ['long', OURS], ['short', 'http://H.example/u1/p%40ss%2F1/9.ts'], ['another port', 'https://h.example:9999/series/u1/p%40ss%2F1/9.mp4'],
+  ])('the Xtream URL of a configured account (%s) has its check: full, then Play anyway once', async (_n, url) => {
+    const x = ours();
+    x.panel.others = 1;
+    await open(x.c, url);
+    expect(x.asked).toEqual(['src_a']);
+    expect([x.panel.asks.length, x.player.loads.length]).toEqual([1, 0]);
+    expect(x.c.state().error?.params).toMatchObject({ reason: 'account-full', active: 1, max: 1 });
+    expect(x.guard.inUse).toBe(0);
+    await x.c.retry(); await vi.advanceTimersByTimeAsync(0);
+    expect([x.panel.asks.length, x.player.loads.length]).toEqual([2, 0]);
+    await x.c.retry({ force: true }); await vi.advanceTimersByTimeAsync(0);
+    expect([x.panel.asks.length, x.player.loads.map((s) => s.url)]).toEqual([2, [url]]);
+    expect(x.guard.leases(ID)).toHaveLength(1);
+  });
+
+  it('the matching source is the one asked, and its released stream counts', async () => {
+    const admitted: string[] = [];
+    const x = ours({ admit: async (s) => { admitted.push(s); return x.panel.admit(); } });
+    x.panel.lag = 5_000;
+    await play(x.c, 1);
+    admitted.length = 0;
+    void x.c.play(target(OURS));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(x.c.state().waiting).toBe('previous-stream');
+    expect(x.player.loads).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(x.player.loads).toHaveLength(2);
+    expect(new Set(admitted)).toEqual(new Set(['src_a']));
+    expect(x.panel.atOpen.every((n) => n < x.panel.max)).toBe(true);
+    expect(x.player.atLoad[1]).toMatchObject({ leases: 1, stillOpen: false });
+  });
+
+  it('duplicate sources: the strictest device limit, playCfg of one only, the one whose own account it is first', async () => {
+    const x = ours({
+      max: 3, ids: [{ source: 'src_m', ids: ['xtream:h2:1', ID] }, { source: 'src_a', ids: [ID] }, { source: 'src_b', ids: [ID] }],
+      settingsOf: (s: string) => ({ connectionLimit: s === 'src_b' ? '1' : '3' }),
+    });
+    x.panel.lag = 4_000;
+    await open(x.c, OURS);
+    expect(x.asked).toEqual(['src_a']);
+    void x.c.play(target(`${OURS}?again`));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(x.player.loads).toHaveLength(1);              // the panel has room (3), the device limit of src_b has not
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(x.player.loads).toHaveLength(2);
+    expect(Math.max(...x.panel.mineAtOpen)).toBe(1);
+  });
+
+  it.each([
+    ['the identities cannot be read', { accountIds: () => Promise.reject(new Error('rpc')) }],
+    ['playCfg of the match fails', { playCfg: () => Promise.reject(new Error('rpc')) }],
+  ])('%s: the old stream is closed, nothing opens, no lease', async (_n, o) => {
+    const x = ours(o as never);
+    await open(x.c, OURS);
+    expect(x.player.loads).toEqual([]);
+    expect(x.guard.inUse).toBe(0);
+    expect(x.c.state().status).toBe('error');
+    expect(JSON.stringify(x.c.state().error)).not.toMatch(/p%40ss|u1/);
+  });
+
+  it('the close never waits for the identities', async () => {
+    let answer = (_v: { source: string; ids: string[] }[]): void => undefined;
+    const x = ours({ accountIds: () => new Promise((r) => { answer = r; }) });
+    await play(x.c, 1);
+    void x.c.play(target(OURS));
+    await vi.advanceTimersByTimeAsync(0);
+    expect([x.player.open, x.guard.inUse, x.player.loads.length]).toEqual([false, 0, 1]);
+    const newer = play(x.c, 3);                          // the newest press wins over the one that waits
+    await newer;
+    answer([{ source: 'src_a', ids: [ID] }]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(x.player.loads.map(rid)).toEqual(['101', '103']);
+    expect(x.guard.inUse).toBe(1);
+  });
+
+  it.each([['NETWORK_FORBIDDEN', 403], ['NETWORK_RATE_LIMITED', 429], ['NETWORK_RATE_LIMITED', 458]] as const)('nobody\'s link refused with %s (%i): no retry and no stream-limit error', async (code, status) => {
+    const { c, player, guard } = setup();
+    player.failNext = [limitOf('refused', code, status)];
+    await open(c, FREE);
+    await vi.advanceTimersByTimeAsync(STREAM_RETRY);
+    expect(player.loads).toHaveLength(1);
+    expect(c.state()).toMatchObject({ status: 'error', error: { code } });
+    expect(c.state().error?.params?.reason).toBeUndefined();
+    expect(guard.inUse).toBe(0);
+  });
+
+  it('a refused link of a configured account keeps its one retry', async () => {
+    const x = ours();
+    x.player.failNext = [limitOf('refused', 'NETWORK_FORBIDDEN', 403), limitOf('refused', 'NETWORK_FORBIDDEN', 403)];
+    await open(x.c, OURS);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(x.player.loads).toHaveLength(2);
+    expect(x.c.state().error?.params?.reason).toBe('stream-limit');
+  });
+
+  it('leaving the page while it opens stops it', async () => {
+    let answer = (_v: never[]): void => undefined;
+    const x = ours({ accountIds: () => new Promise((r) => { answer = r; }) });
+    const leave = new AbortController();
+    const p = x.c.play(target(OURS), leave.signal);
+    await vi.advanceTimersByTimeAsync(0);
+    leave.abort();
+    answer([]);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(await p).toBe(false);
+    expect([x.player.loads.length, x.guard.inUse]).toEqual([0, 0]);
+  });
+
+  it('hide closes it; show matches and checks again', async () => {
+    const x = ours();
+    await open(x.c, OURS);
+    await x.c.setHidden(true);
+    expect([x.player.open, x.guard.inUse]).toEqual([false, 0]);
+    x.panel.others = 1;
+    void x.c.setHidden(false);
+    await vi.advanceTimersByTimeAsync(30_000);           // its own released stream may still be counted for a while
+    expect(x.player.loads).toHaveLength(1);
+    expect(x.c.state().error?.params?.reason).toBe('account-full');
+  });
+
+  it('resumes by title and never changes the request\'s own source', async () => {
+    const x = setup({ saved: { pos: 600, watched: false } });
+    const t = target(FREE);
+    await x.c.play(t);
+    expect(x.player.loads[0]!.startPosition).toBe(600);
+    expect(t.direct).toEqual({ url: FREE });
+    x.player.state = Object.assign({}, x.player.state, { currentTime: 700, duration: 3600 });
+    await x.c.stop();
+    expect(x.progress).toEqual([{ k: 'addons|movie|tt0000001', pos: 700 }]);
+    expect(x.history).toEqual([]);
+  });
+});
+const STREAM_RETRY = 10_000;

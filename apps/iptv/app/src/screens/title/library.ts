@@ -2,9 +2,10 @@
 // data.matchTitles, which version plays by default, what the parental rule lets through, and the one way a movie, an
 // episode or a channel starts.
 import { useRef } from 'react';
+import type { PlayerSource } from '@tuo/player-core';
 import { cleanTitle } from '@tuo/source-core';
 import type {
-  ContentCard, DataClient, Episode, ItemKey, MediaKind, MetaId, MetaRecord, Nav, PlaybackController, RowView, ScreenProps, SourceId,
+  ContentCard, DataClient, Episode, EpisodeKey, ItemKey, ItemRef, MediaKind, MetaId, MetaRecord, Nav, PlaybackController, RowView, ScreenProps, SourceId,
   TitleMatch, TitleQuery,
 } from '../../contracts';
 import { hiddenIn, isUnlocked, useAccess } from '../../data/access';
@@ -168,6 +169,23 @@ export async function playChannel(services: PlayServices, nav: Nav, leave: Abort
     const req = await read(current);
     return guard.ok() ? req : undefined;
   }, leave)) show(services, nav, guard);
+}
+
+export interface PlayDirect { ref: ItemRef; name: string; episode?: { season: number; ep: number }; link: PlayerSource; fromStart?: boolean;
+  /** The link may be started at this moment. */ allowed(): boolean }
+/** The saved position belongs to the title (and the episode), whatever link plays it. */
+export const directKey = (ref: ItemRef, e?: PlayDirect['episode']): ItemKey | EpisodeKey => (e ? episodeKeyOf(ref, `${e.season}:${e.ep}`) : itemKeyOf(ref));
+/** Starts a link that no library source resolves, from an explicit press, then shows the Player. Not in the history: no
+ *  library row could open it again. */
+export async function playDirect(services: PlayServices, nav: Nav, leave: AbortSignal, p: PlayDirect): Promise<void> {
+  const { user } = services.data, { ref, episode: e } = p, key = directKey(ref, e);
+  if (await services.playback.play(async (current) => {
+    if (!p.allowed()) return undefined;
+    const saved = user.progress(key);
+    if (p.fromStart && saved) await user.setProgress(key, { pos: 0, dur: saved.dur, at: Date.now() });
+    if (!current() || !p.allowed()) return undefined;
+    return { ref, row: { ref, name: p.name, ext: 0 }, direct: p.link, ...(e ? { episode: { rid: `${e.season}:${e.ep}` } } : {}) };
+  }, leave)) show(services, nav, { ok: p.allowed, check: () => Promise.resolve(p.allowed()) }, e && { season: e.season, ep: e.ep });
 }
 
 export interface PlayItem { row: RowView; /** The row's index in its section. */ idx: number; episode?: Episode; /** m3u-only episodes play from their own locator. */ loc?: RowView['loc']; fromStart?: boolean }
