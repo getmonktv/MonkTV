@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { NativeVideoSurface } from '@tuo/player-native/surface';
+import { SystemBars } from '../platform/SystemBars.native';
 import type { AppPlaybackController } from './controller';
 import { nativePlayer } from './create.native';
 
@@ -19,9 +20,12 @@ export function PlayerLayer(p: { playback: AppPlaybackController; muted: boolean
       ? { left: 0, top: 0, width: 1, height: 1, opacity: 0 }
       : { left: r.x, top: r.y, width: r.width, height: r.height, backgroundColor: '#000' };
   return (
-    <View testID="player-layer" collapsable={false} pointerEvents="none" style={[base, box]}>
-      <NativeVideoSurface player={player} style={fill} />
-    </View>
+    <>
+      <SystemBars hidden={layout === 'full'} />
+      <View testID="player-layer" collapsable={false} pointerEvents="none" style={[base, box]}>
+        <NativeVideoSurface player={player} style={fill} />
+      </View>
+    </>
   );
 }
 

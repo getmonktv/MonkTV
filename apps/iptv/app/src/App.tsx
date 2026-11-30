@@ -4,6 +4,7 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { color } from './ui/theme';
+import { SafeArea } from './ui/SafeArea';
 import { ServicesContext } from './services';
 import { createNavStore, type NavStore } from './nav/store';
 import { PlayerLayer } from './player/PlayerLayer';
@@ -19,7 +20,7 @@ export function App(p: { services: WebAppServices; nav?: NavStore }) {
         <KeyCatcher />
         <PlayerLayer playback={p.services.playback} muted={p.services.muted} />
         <View style={s.stack}>
-          <Shell services={p.services} nav={nav} />
+          <SafeArea><Shell services={p.services} nav={nav} /></SafeArea>
         </View>
       </View>
     </ServicesContext.Provider>

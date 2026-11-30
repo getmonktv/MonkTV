@@ -11,5 +11,6 @@ declare module 'react-native' {
   export interface ViewProps { hasTVPreferredFocus?: boolean; importantForAccessibility?: 'auto' | 'yes' | 'no' | 'no-hide-descendants' }
   export const BackHandler: { exitApp(): void; addEventListener(type: 'hardwareBackPress', cb: () => boolean): Subscription };
   export const Keyboard: { isVisible(): boolean; dismiss(): void; addListener(type: 'keyboardDidShow' | 'keyboardDidHide', cb: () => void): Subscription };
+  export class StatusBar extends React.Component<{ hidden?: boolean; barStyle?: 'light-content' | 'dark-content' }> {}
   export const Linking: { openURL(url: string): Promise<void> };
 }

@@ -19,5 +19,8 @@ module.exports = {
     ['expo-secure-store', { configureAndroidBackup: true }],
     'expo-sqlite',
     'expo-localization',
+    'expo-system-ui',
+    // No white strip behind the navigation buttons; `light` = light buttons.
+    ['expo-navigation-bar', { enforceContrast: false, style: 'light' }],
   ],
 };

@@ -16,6 +16,7 @@
       "expo-*": ["./node_modules/expo-*"],
       "@tuo/player-native": ["./node_modules/@tuo/player-native/dist/index"],
       "@tuo/player-native/surface": ["./node_modules/@tuo/player-native/dist/surface"],
+      "react-native-safe-area-context": ["./node_modules/react-native-safe-area-context"],
       "react-native-svg": ["./node_modules/react-native-svg"],
       "react-native-video": ["./node_modules/react-native-video"]
     }
