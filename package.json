@@ -561,14 +561,14 @@
       "limit": "3664 B"
     },
     {
-      "name": "iptv @tuo/meta-tmdb . (re-frozen 2026-11-29 with lists, search and titles: 2858 B + 10 %; excl. @tuo/meta-core, @tuo/source-core)",
+      "name": "iptv @tuo/meta-tmdb . (re-frozen 2026-11-30 with the discover lists and cards by id: 3236 B + 10 %; excl. @tuo/meta-core, @tuo/source-core)",
       "path": "packages/meta-tmdb/dist/index.js",
       "gzip": true,
       "ignore": [
         "@tuo/meta-core",
         "@tuo/source-core"
       ],
-      "limit": "3144 B"
+      "limit": "3560 B"
     },
     {
       "name": "iptv @tuo/meta-cinemeta . (frozen 2026-11-28: 2225 B + 10 %; excl. @tuo/meta-core, @tuo/source-core)",
