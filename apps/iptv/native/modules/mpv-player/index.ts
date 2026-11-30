@@ -12,7 +12,9 @@ export interface MpvRef {
 type On<T> = (e: { nativeEvent: T }) => void;
 export interface MpvProps extends ViewProps {
   ref?: Ref<MpvRef>; source: MpvSource; muted?: boolean;
-  onState?: On<{ state: 'loaded' | 'playing' | 'paused' | 'resumed' | 'buffering' | 'buffered' | 'ended' }>;
+  onState?: On<{ state: 'loaded' | 'playing' | 'paused' | 'resumed' | 'buffering' | 'buffered' | 'ended'
+    /** The app went to the background: the module closes the stream by itself, and the view plays nothing more. */
+    | 'hidden' }>;
   onFailure?: On<{ kind: 'http' | 'tls' | 'media' | 'source' | 'player'; status?: number }>;
   onTime?: On<{ seconds: number }>; onDuration?: On<{ seconds: number }>;
   /** mpv's `track-list`, as JSON. */

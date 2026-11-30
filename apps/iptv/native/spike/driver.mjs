@@ -92,17 +92,26 @@ const S = {
   headers: async () => {
     for (const ext of ['ts', 'm3u8']) {
       await fresh(); await start(ch(0, ext), { headers: { 'User-Agent': 'TestAgent/1.0', Referer: 'http://ref.example/', Authorization: 'Bearer test', 'X-Test': 'a, b' } }); await wait(4000);
-      const n = reqs.length; await halt(); await start(ch(1, ext)); await wait(3000);
+      await halt(); const n = reqs.length; await start(ch(1, ext)); await wait(3000);
       const sum = (l) => [...new Set(l.map((x) => `UA=${x.ua} REF=${x.ref} AUTH=${x.auth} X=${x.extra}`))].join(' | ');
       console.log(`\n${ext} headers, first (${n} requests): ${sum(reqs.slice(0, n))}\n  next channel: ${sum(reqs.slice(n))}`);
     }
   },
   drop: async () => { for (const ext of ['ts', 'm3u8']) { await fresh(); await start(ch(0, ext)); await wait(4000); const t = now(), n = reqs.length; await fetch(`${m.url}/__drop?down=4000`); await wait(24_000); console.log(`\n${ext}, network drop: events ${evs.filter((e) => e.t > t && ['failure', 'ended', 'buffering'].includes(e.type)).map((e) => `${e.type}@${e.t - t}`).join(' ') || 'none'}; requests after it ${reqs.length - n}; ${fails()}`); } },
-  background: async () => {                                     // the app stops the player when it is hidden, as the real one does
+  memory: async () => {
+    await fresh(); await start('http://localhost:8096/film.mkv'); await wait(4000);
+    const length = evs.filter((e) => e.type === 'first').at(-1)?.data; let line = `playing ${memory()}`;
+    for (let i = 1; i <= 30; i++) { cmd({ op: 'seek', ms: Math.round(length * ((i * 37) % 95) / 100) }); await wait(900); if (i % 10 === 0) line += `, ${i} seeks ${memory()}`; }
+    await halt(); cmd({ op: 'unmount' }); await wait(3000); line += `, closed ${memory()}`;
+    for (let i = 1; i <= 20; i++) { await start(ch(i % 5, 'ts')); await wait(400); await halt(); if (i % 10 === 0) line += `, ${i} zaps ${memory()}`; }
+    cmd({ op: 'unmount' }); await wait(5000); console.log(`\nmemory: ${line}, closed ${memory()}; most requests at once ${max}`);
+  },
+  background: async () => {                                     // the module closes the stream, without JavaScript
     await fresh(); await start(ch(0, 'ts')); await wait(2500); const t = now();
     execSync('xcrun simctl launch booted com.apple.Preferences', { stdio: 'ignore' }); await wait(6000);
-    console.log(`\nbackground: ${reqs.map((x) => (x.b ? `closed ${x.b - t} ms after the switch` : 'STILL OPEN')).join(', ')}; events ${evs.filter((e) => e.t > t && e.type !== 'time').map((e) => `${e.type}:${e.data}@${e.t - t}`).join(' ')}`);
-    execSync('xcrun simctl launch booted dev.tuo.iptv', { stdio: 'ignore' }); await wait(2500);
+    const back = now(); console.log(`\nbackground: ${reqs.map((x) => (x.b ? `closed ${x.b - t} ms after the switch` : 'STILL OPEN')).join(', ')}; events ${evs.filter((e) => e.t > t && !['time', 'first', 'tracks'].includes(e.type)).map((e) => `${e.type}:${e.data}@${e.t - t}`).join(' ')}`);
+    execSync('xcrun simctl launch booted dev.tuo.iptv', { stdio: 'ignore' }); await wait(3500);
+    console.log(`  shown again: events ${evs.filter((e) => e.t > back && !['time', 'first', 'tracks'].includes(e.type)).map((e) => `${e.type}:${e.data}`).join(' ')}; new requests ${reqs.filter((x) => x.a > back).length}`);
   },
   https: async () => {
     if (process.env.HTTPS_FILM) { await fresh(); const p = await start(process.env.HTTPS_FILM); await wait(3000); cmd({ op: 'seek', ms: 30_000 }); await wait(5000); console.log(`\nhttps film: ${p ? 'plays' : 'DOES NOT PLAY'}, at ${at()} after the seek to 30000; ${fails()}`); await halt(); }

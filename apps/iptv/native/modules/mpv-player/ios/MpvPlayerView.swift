@@ -32,6 +32,9 @@ final class MpvPlayerView: ExpoView {
   private var stopped = false
   private var status: Int?
   private var badCertificate = false
+  private var hidden = false
+  private var lastTime: CFTimeInterval = 0
+  private var lastDuration: CFTimeInterval = 0
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -40,9 +43,26 @@ final class MpvPlayerView: ExpoView {
     metal.framebufferOnly = true
     metal.backgroundColor = UIColor.black.cgColor
     layer.addSublayer(metal)
+    NotificationCenter.default.addObserver(self, selector: #selector(wentToBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
   }
 
-  deinit { core?.destroy() }
+  deinit {
+    NotificationCenter.default.removeObserver(self)
+    core?.destroy()
+  }
+
+  /// iOS suspends the app before JavaScript hears of it, and the stream would stay open: it is closed here, in the time
+  /// that a background task gives.
+  @objc private func wentToBackground() {
+    guard started, !stopped else { return }
+    hidden = true
+    onState(["state": "hidden"])
+    let app = UIApplication.shared
+    var task = UIBackgroundTaskIdentifier.invalid
+    let end = { if task != .invalid { app.endBackgroundTask(task); task = .invalid } }
+    task = app.beginBackgroundTask(withName: "close the stream", expirationHandler: end)
+    stop { _ in end() }
+  }
 
   override func layoutSubviews() {
     super.layoutSubviews()
@@ -97,6 +117,13 @@ final class MpvPlayerView: ExpoView {
     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { answer(false) }
   }
 
+  private func due(_ last: inout CFTimeInterval) -> Bool {
+    let t = CACurrentMediaTime()
+    guard t - last >= 0.25 else { return false }
+    last = t
+    return true
+  }
+
   private func handle(_ e: MpvEvent) {
     switch e {
     case .loaded: onState(["state": "loaded"])
@@ -106,12 +133,13 @@ final class MpvPlayerView: ExpoView {
     case .httpError(let code): status = code
     case .certificateError: badCertificate = true
     case .ended(let error):
-      if error, stopping == nil, !stopped {
+      if error, stopping == nil, !stopped, !hidden {
         if let s = status { onFailure(["kind": "http", "status": s]) } else { onFailure(["kind": badCertificate ? "tls" : "media"]) }
       }
       onState(["state": "ended"])
-    case .time(let t): onTime(["seconds": t])
-    case .duration(let d): onDuration(["seconds": d])
+    // At most 4 a second: the duration of a live channel changes with every frame.
+    case .time(let t): if due(&lastTime) { onTime(["seconds": t]) }
+    case .duration(let d): if due(&lastDuration) { onDuration(["seconds": d]) }
     case .tracks: onTracks(["json": core?.get("track-list") ?? "[]"])
     }
   }

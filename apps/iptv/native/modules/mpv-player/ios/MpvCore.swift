@@ -126,7 +126,10 @@ final class MpvCore {
     all.forEach { $0() }
   }
 
+  /// mpv returns its log messages only after the other events, so END_FILE can come before the error that explains it: the
+  /// end is reported once everything that waits was read.
   private func drain() {
+    var ended: Bool?
     while let m = mpv, let e = mpv_wait_event(m, 0)?.pointee, e.event_id != MPV_EVENT_NONE {
       switch e.event_id {
       case MPV_EVENT_FILE_LOADED: onEvent(.loaded)
@@ -135,7 +138,7 @@ final class MpvCore {
         let end = e.data.assumingMemoryBound(to: mpv_event_end_file.self).pointee
         if end.reason == MPV_END_FILE_REASON_REDIRECT { break } // a playlist entry follows
         finish()
-        onEvent(.ended(error: end.reason == MPV_END_FILE_REASON_ERROR))
+        ended = end.reason == MPV_END_FILE_REASON_ERROR
       case MPV_EVENT_LOG_MESSAGE:
         let text = String(cString: e.data.assumingMemoryBound(to: mpv_event_log_message.self).pointee.text)
         if let r = text.range(of: "HTTP error "), let status = Int(text[r.upperBound...].prefix(3)) { onEvent(.httpError(status)) }
@@ -146,6 +149,7 @@ final class MpvCore {
       default: break
       }
     }
+    if let error = ended { onEvent(.ended(error: error)) }
   }
 
   private func changed(_ name: String, _ p: mpv_event_property) {
