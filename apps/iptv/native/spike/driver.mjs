@@ -108,7 +108,12 @@ const S = {
   },
   background: async () => {                                     // the module closes the stream, without JavaScript
     await fresh(); await start(ch(0, 'ts')); await wait(2500); const t = now();
-    execSync('xcrun simctl launch booted com.apple.Preferences', { stdio: 'ignore' }); await wait(6000);
+    execSync('xcrun simctl launch booted com.apple.Preferences', { stdio: 'ignore' }); const launched = now() - t;
+    await wait(4000);
+    if (process.env.SHOTS) { try { execSync(`xcrun simctl io booted screenshot ${process.env.SHOTS}/hidden.png`, { stdio: 'ignore' }); } catch { /* no picture */ } }
+    for (let i = 0; i < 52 && open; i++) await wait(500);       // up to 30 s in all
+    const ticks = evs.filter((e) => e.t > t && e.type === 'time').map((e) => e.t - t);
+    console.log(`\nthe other app was launched after ${launched} ms; the last position came ${ticks.at(-1) ?? '-'} ms after the switch (${ticks.length} of them)`);
     const back = now(); console.log(`\nbackground: ${reqs.map((x) => (x.b ? `closed ${x.b - t} ms after the switch` : 'STILL OPEN')).join(', ')}; events ${evs.filter((e) => e.t > t && !['time', 'first', 'tracks'].includes(e.type)).map((e) => `${e.type}:${e.data}@${e.t - t}`).join(' ')}`);
     execSync('xcrun simctl launch booted dev.tuo.iptv', { stdio: 'ignore' }); await wait(3500);
     console.log(`  shown again: events ${evs.filter((e) => e.t > back && !['time', 'first', 'tracks'].includes(e.type)).map((e) => `${e.type}:${e.data}`).join(' ')}; new requests ${reqs.filter((x) => x.a > back).length}`);
