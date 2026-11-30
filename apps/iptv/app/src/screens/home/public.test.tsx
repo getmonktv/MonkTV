@@ -307,7 +307,7 @@ describe('Home: public series', () => {
     await answer('top', cards(100, 8));
     expect(kinds()).toHaveLength(1);
     const qs = match.mock.calls[0]![0] as readonly TitleQuery[];
-    await act(async () => { first.resolve(await evenIsSure(qs as { tmdb?: number }[])); });
+    await act(async () => { first.resolve(await evenIsSure(qs.map((q) => ({ tmdb: q.tmdb! })))); });
     await settle();
     expect(match.mock.calls.map((c) => (c[0] as readonly TitleQuery[]).map((q) => q.tmdb))).toEqual([
       [100, 101, 102, 103, 104, 105, 106, 107], [108, 109, 110, 111, 200, 201]]);

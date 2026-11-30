@@ -48,7 +48,7 @@ const event = (type, ms = 10_000) => new Promise((res) => {
   const l = (e) => { if (e.type === type) { listeners.delete(l); clearTimeout(t); res(e); } };
   const t = setTimeout(() => { listeners.delete(l); res(null); }, ms); listeners.add(l);
 });
-const memory = () => { try { const pid = execSync("pgrep -f 'Tuo.app/Tuo' | head -1").toString().trim(); return `${Math.round(Number(execSync(`ps -o rss= -p ${pid}`).toString()) / 1024)} MB`; } catch { return '?'; } };
+const memory = () => { if (process.env.ANDROID) return 'not measured'; try { const pid = execSync("pgrep -f 'Tuo.app/Tuo' | head -1").toString().trim(); return `${Math.round(Number(execSync(`ps -o rss= -p ${pid}`).toString()) / 1024)} MB`; } catch { return '?'; } };
 listeners.add((e) => { if (e.type === 'loop-error') console.log(`  error in the app: ${e.data}`); });
 const ask = async (c, ms = 60_000) => { const p = event(`done:${c.op}`, ms); cmd(c); return (await p)?.data; };
 const status = (want, ms = 20_000) => new Promise((res) => {
@@ -58,7 +58,11 @@ const status = (want, ms = 20_000) => new Promise((res) => {
 });
 const states = (from = 0) => evs.filter((e) => e.type === 'state' && e.t >= from).map((e) => `${e.data.status}${e.data.error ? `(${e.data.error.code} ${e.data.error.status ?? ''} ${e.data.error.reason ?? ''})` : ''}`).join(' ');
 const at = () => evs.filter((e) => e.type === 'time').at(-1)?.data;
-const shot = (name) => { if (process.env.SHOTS) { try { execSync(`xcrun simctl io booted screenshot ${process.env.SHOTS}/${name}.png`, { stdio: 'ignore' }); } catch { /* no picture */ } } };
+// ANDROID=emulator-5580: the same test on the Android emulator (spike/android.sh).
+const A = process.env.ANDROID, adb = `adb -s ${A}`, quiet = { stdio: 'ignore' };
+const shot = (name) => { if (process.env.SHOTS) { try { execSync(A ? `${adb} exec-out screencap -p > ${process.env.SHOTS}/android-${name}.png` : `xcrun simctl io booted screenshot ${process.env.SHOTS}/${name}.png`, quiet); } catch { /* no picture */ } } };
+const hide = () => execSync(A ? `${adb} shell input keyevent HOME` : 'xcrun simctl launch booted com.apple.Preferences', quiet);
+const show = () => execSync(A ? `${adb} shell am start -n dev.tuo.iptv/.MainActivity` : 'xcrun simctl launch booted dev.tuo.iptv', quiet);
 const media = () => reqs.filter((x) => /\/(live|movie|hlsr)\//.test(x.url) || x.url.startsWith('/hlsr'));
 const clear = () => { m.reset(); reqs = []; evs = []; open = max = refused = 0; };
 
@@ -90,10 +94,10 @@ clear(); for (let i = 0; i < 5; i++) { cmd({ op: 'zap' }); await wait(150); } p 
 await ask({ op: 'stop' }); await wait(1000); line('after stop');
 clear(); cmd({ op: 'play', i: 5 }); await wait(60); await ask({ op: 'stop' }); await wait(5000); line('stop while opening');
 clear(); p = status(['playing', 'error']); cmd({ op: 'play', i: 4 }); await p; await wait(3000); const t0 = now();
-execSync('xcrun simctl launch booted com.apple.Preferences', { stdio: 'ignore' });
+hide();
 for (let i = 0; i < 60 && media().some((x) => x.b === undefined); i++) await wait(500);
 line('background', `closed ${media().at(-1)?.b - t0} ms after the switch; `);
-const t1 = now(); execSync('xcrun simctl launch booted dev.tuo.iptv', { stdio: 'ignore' }); p = await status(['playing', 'error'], 20_000); await wait(2000); line('shown again', `${states(t1)}; `);
+const t1 = now(); show(); p = await status(['playing', 'error'], 20_000); await wait(2000); line('shown again', `${states(t1)}; `);
 await ask({ op: 'stop' }); await wait(1500);
 for (const i of (process.env.FILMS ?? '0 4').split(' ').map(Number)) {
   clear(); p = status(['playing', 'error']); cmd({ op: 'film', i }); const e = await p; await wait(3000); const a = at(); cmd({ op: 'seek', by: 8 }); await wait(3500); const b = at(); cmd({ op: 'pause' }); await wait(1000); shot(`app-film${i}`);
