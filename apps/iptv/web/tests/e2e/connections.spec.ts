@@ -610,13 +610,14 @@ async function runShared(page: Page, ctx: BrowserContext, a: Account, which: 'X-
   r.attach(ctx);
   await ctx.route('https://image.tmdb.org/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1X1 }));
   /** `denied`: refused stream requests the step expects (only the confirmed Play anyway into a full account). */
-  const step = async (name: string, fn: (notes: string[]) => Promise<void>, o: { denied?: number } = {}) => {
+  const step = async (name: string, fn: (notes: string[]) => Promise<void>, o: { denied?: number; requests?: number } = {}) => {
     const notes: string[] = []; const t = r.now();
     try { await fn(notes); } catch (e) { notes.push(`ERROR ${String((e as Error).message ?? e).split('\n').filter((l) => /\S/.test(l)).slice(0, 12).join(' | ').slice(0, 1500)}`); }
     const row = r.record(name, t, notes);
     if (STRICT) {
       expect.soft(row.maxConcServer, `${a.id} ${name}: concurrent streams on the panel`).toBeLessThanOrEqual(a.maxcons);
-      expect.soft(row.streamDenied, `${a.id} ${name}: refused stream requests`).toBe(o.denied ?? 0);
+      if (o.requests === undefined) expect.soft(row.streamDenied, `${a.id} ${name}: refused stream requests`).toBe(o.denied ?? 0);
+      else expect.soft(row.streamOpens + row.streamDenied, `${a.id} ${name}: stream requests, refused ones included`).toBeLessThanOrEqual(o.requests);
       // This device's own streams never overlap (the other device's stream overlaps everything by design).
       const mine = (id: number) => !other || id !== other.id;
       expect.soft(row.overlaps.filter((x) => x.clientMs > 0 && mine(x.oldId) && mine(x.newId)), `${a.id} ${name}: overlaps`).toEqual([]);
@@ -650,8 +651,11 @@ async function runShared(page: Page, ctx: BrowserContext, a: Account, which: 'X-
           await page.waitForTimeout(5000);
           notes.push(`after 5 s: ${await waitPlaying(page, 1000)}`);
           notes.push(`other device still connected: ${other!.open()}`);
-        });
-        strictNote(z, /end: playing ; after 5 s: playing ; other device still connected: true/, 'every zap plays next to the other viewer');
+        }, gap < 1500 ? { requests: 7 } : {});
+        // 700 ms apart the panel (1.5 s lag) still counts two closed streams of ours, so with the other viewer it can refuse
+        // an open: a zap never waits for its counter. One request per press, one retry after 4 s, and the last zap plays.
+        strictNote(z, gap < 1500 ? /after 5 s: playing ; other device still connected: true/ : /end: playing ; after 5 s: playing ; other device still connected: true/,
+          'the last zap plays next to the other viewer');
       }
     } else {
       // X-C: play, Back, 31 s in the list (a cold start), another device takes the only slot, then play another channel.
