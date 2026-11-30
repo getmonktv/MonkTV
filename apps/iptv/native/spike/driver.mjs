@@ -97,7 +97,7 @@ const S = {
       console.log(`\n${ext} headers, first (${n} requests): ${sum(reqs.slice(0, n))}\n  next channel: ${sum(reqs.slice(n))}`);
     }
   },
-  drop: async () => { for (const ext of ['ts', 'm3u8']) { await fresh(); await start(ch(0, ext)); await wait(4000); const t = now(), n = reqs.length; await fetch(`${m.url}/__drop?down=4000`); await wait(24_000); console.log(`\n${ext}, network drop: events ${evs.filter((e) => e.t > t && ['failure', 'ended', 'buffering'].includes(e.type)).map((e) => `${e.type}@${e.t - t}`).join(' ') || 'none'}; requests after it ${reqs.length - n}; ${fails()}`); } },
+  drop: async () => { for (const ext of ['ts', 'm3u8']) { await fresh(); await start(ch(0, ext)); await wait(4000); const t = now(), n = reqs.length; await fetch(`${m.url}/__drop?down=4000`); await wait(24_000); console.log(`\n${ext}, network drop: events ${evs.filter((e) => e.t > t && ['failure', 'ended', 'buffering'].includes(e.type)).map((e) => `${e.type}@${e.t - t}`).join(' ') || 'none'}; requests after it ${reqs.length - n}, most at once ${max}; ${fails()}`); reqs.slice(n).forEach((x) => console.log(`     +${x.a - t} ms ${x.how ?? ''} ${x.status ?? 'no answer'} ${x.url.slice(0, 40)}`)); } },
   memory: async () => {
     await fresh(); await start('http://localhost:8096/film.mkv'); await wait(4000);
     const length = evs.filter((e) => e.type === 'first').at(-1)?.data; let line = `playing ${memory()}`;
