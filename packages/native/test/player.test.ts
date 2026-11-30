@@ -131,6 +131,87 @@ describe('the app drives it as the web player', () => {
   });
 });
 
+/** The Android module, in the same log as the views. Each close ends when the test says so. */
+function fakeConnections(log: () => string[]) {
+  const ends: Array<{ resolve: (ok: boolean) => void; reject: (e: Error) => void }> = [];
+  return {
+    ends,
+    allow: () => { log().push('allow'); },
+    close: () => { log().push('cancel'); return new Promise<boolean>((resolve, reject) => { ends.push({ resolve, reject }); }); },
+  };
+}
+
+describe('with the app\'s hold on the network', () => {
+  function connected(options: NativePlayerOptions = {}) {
+    let log: string[] = [];
+    const c = fakeConnections(() => log);
+    const t = setup({ ...options, connections: c });
+    log = t.w.log;
+    return { ...t, c };
+  }
+
+  it('b opens only once the requests of a are cancelled, and then at once: no event of the native player is awaited', async () => {
+    const t = connected();
+    t.w.idleMs = 1e6;
+    await t.play(src('a'));
+    void t.player.load(src('b')).catch(() => undefined);
+    await run(5000);
+    expect(t.w.log).toEqual(['allow', 'mount a', 'open a', 'clear a', 'cancel']);
+    t.c.ends[0]!.resolve(true);
+    await run(0); // no time passes
+    expect(t.w.log).toEqual(['allow', 'mount a', 'open a', 'clear a', 'cancel', 'unmount a', 'allow', 'mount b']);
+    expect([t.w.maxMounted, t.w.maxCreated]).toEqual([1, 1]);
+  });
+  it('a source that is still opening is cancelled too, without waiting for onLoadStart', async () => {
+    const t = connected();
+    t.w.initMs = 1e6;
+    void t.player.load(src('a')).catch(() => undefined);
+    await run();
+    const stop = outcome(t.player.stop());
+    await run(0);
+    t.c.ends[0]!.resolve(true);
+    await run(0);
+    expect(stop.value).toBe('ok');
+    expect(t.w.log).toEqual(['allow', 'mount a', 'cancel', 'unmount a']);
+  });
+  it('a second stop, and a load after it, wait for the close in progress', async () => {
+    const t = connected();
+    await t.play(src('a'));
+    const first = outcome(t.player.stop()), second = outcome(t.player.stop());
+    void t.player.load(src('b')).catch(() => undefined);
+    await run(5000);
+    expect([first.value, second.value]).toEqual(['pending', 'pending']);
+    expect(t.w.log).not.toContain('mount b');
+    expect(t.c.ends).toHaveLength(1);
+    t.c.ends[0]!.resolve(true);
+    await run(0);
+    expect([first.value, second.value]).toEqual(['ok', 'ok']);
+    expect(t.w.log).toContain('mount b');
+  });
+  for (const how of ['not in time', 'an error'] as const) {
+    it(`requests that could not be cancelled (${how}): the close waits for the native player's answer`, async () => {
+      const t = connected({ releaseTimeoutMs: 1000 });
+      t.w.idleMs = 500;
+      await t.play(src('a'));
+      void t.player.load(src('b')).catch(() => undefined);
+      await run(0);
+      if (how === 'an error') t.c.ends[0]!.reject(new Error('no module')); else t.c.ends[0]!.resolve(false);
+      await run(490);
+      expect(t.w.log).not.toContain('unmount a');
+      await run(50);
+      expect(t.w.log.slice(-4)).toEqual(['unmount a', 'allow', 'mount b', 'open b']);
+    });
+  }
+  it('a surface that goes away cancels the requests before anything else can be opened', async () => {
+    const t = connected();
+    await t.play(src('a'));
+    act(() => { t.tree.rerender(null as never); });
+    await run(0);
+    expect(t.w.log).toContain('cancel');
+    expect(t.w.log.filter((l) => l === 'allow')).toHaveLength(1);
+  });
+});
+
 describe('one stream at a time', () => {
   it('load(b) clears a, waits for its idle, takes it out of the tree, and only then mounts b', async () => {
     const t = setup();

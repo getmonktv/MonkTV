@@ -27,6 +27,16 @@ export interface ViewHandle {
   getCurrentPosition(): Promise<number>;
 }
 
+/** The app's hold on the network of the native sources (an Android module on react-native-video's plugin API). With it a
+ *  close does not depend on the events above: its requests are cancelled, and a source that opens late gets no network. */
+export interface StreamConnections {
+  /** Until close(), the newest source may use the network, once the requests of the one before it are cancelled. */
+  allow(): void;
+  /** Before it returns, every source is refused the network until allow(). Resolves once the requests are cancelled;
+   *  false when that takes too long (the next source is still refused the network until they are). */
+  close(): Promise<boolean>;
+}
+
 /** The props that differ between views or change while one is mounted; surface.ts has the fixed ones. */
 export interface ViewProps {
   source: NativeSource;
@@ -118,7 +128,7 @@ export class ViewHost {
   private listeners = new Set<() => void>();
   private keys = 0;
 
-  constructor(private releaseTimeoutMs: number, private warn: (message: string) => void) {}
+  constructor(private releaseTimeoutMs: number, private warn: (message: string) => void, private connections?: StreamConnections) {}
 
   // ── for the surface ───────────────────────────────────────────────────────
   subscribe = (l: () => void): (() => void) => { this.listeners.add(l); return () => { this.listeners.delete(l); }; };
@@ -160,6 +170,7 @@ export class ViewHost {
     const view = new NativeView(++this.keys, listener);
     this.mountedBy = null;
     this.current = { view, props };
+    this.connections?.allow();
     this.emit();
     return view;
   }
@@ -180,7 +191,8 @@ export class ViewHost {
   close(view: NativeView): Promise<void> { return view.closing ?? (view.closing = this.release(view)); }
 
   private async release(view: NativeView): Promise<void> {
-    if (view.used && !view.gone) {
+    if (await this.cut(view)) { /* its requests are cancelled, and a late opening gets none: no event to wait for */ }
+    else if (view.used && !view.gone) {
       // Not before onLoadStart (see above). A view that fails before it never opened its source.
       const settled = await view.until(() => view.started || view.failed || view.gone, this.releaseTimeoutMs);
       if (!settled) this.warn('the native player did not start: its view is unmounted');
@@ -193,8 +205,20 @@ export class ViewHost {
     if (view.used) await view.until(() => view.gone);
   }
 
+  /** Stops the player and cancels its requests. False when only the player's own events can tell that it is closed. */
+  private async cut(view: NativeView): Promise<boolean> {
+    if (!this.connections) return false;
+    view.clear();
+    try {
+      if (await this.connections.close()) return true;
+      this.warn('the requests of the closed source were not cancelled in time');
+    } catch (e) { this.warn(`the requests of the closed source could not be cancelled: ${e instanceof Error ? e.message : String(e)}`); }
+    return false;
+  }
+
   private lose(view: NativeView): void {
     if (view.gone) return;
+    this.connections?.close().catch(() => undefined);
     if (this.current?.view === view) this.current = null;
     view.lost();
     this.emit();

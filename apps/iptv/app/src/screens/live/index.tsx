@@ -198,6 +198,8 @@ function Live({ params, nav, u, source, section: s, version, t }: LiveProps) {
     });
   }, [playback]);
   const leave = useLeave();
+  /** The press whose channel is opening and not shown yet: Back cancels it, and does nothing else. */
+  const opening = useRef<AbortController | undefined>(undefined);
   const playIndex = useCallback(async (i: number, fromList: boolean) => {
     if (s.flags[i]! & RowFlag.separator || isBlocked(data, source, 'live', i)) return;
     const l = listRefState.current;
@@ -206,13 +208,19 @@ function Live({ params, nav, u, source, section: s, version, t }: LiveProps) {
     // History is recorded by the PlaybackController for every live play.
     const read = readChannel(data, source, s, i, () => notePlayed(source, i, fromList ? zapList : undefined));
     let full = !opts.okPreviews;
+    if (leave.aborted) return;
+    const mine = opening.current = new AbortController(), drop = (): void => mine.abort();
+    leave.addEventListener('abort', drop);
     const show = await playback.play(async (current) => {
       const req = await read(current);
       // The second OK on the channel in the preview pane opens it full screen.
       const { ref, status, layout } = playback.state();
       if (req && ref && itemKeyOf(ref) === itemKeyOf(req.ref) && layout === 'preview' && status !== 'error' && status !== 'idle') full = true;
       return req;
-    }, leave);
+    }, mine.signal).finally(() => {
+      leave.removeEventListener('abort', drop);
+      if (opening.current === mine) opening.current = undefined;
+    });
     if (!show) return;
     if (full) { nav.push('player', opts.okPreviews ? { idx: i, preview: 1 } : { idx: i }); return; }
     playback.layout('preview', previewRect.current);
@@ -387,6 +395,7 @@ function Live({ params, nav, u, source, section: s, version, t }: LiveProps) {
       case 'back': {
         if (st.digits) { clearDigits(); return true; }
         if (st.overlay !== 'none') { store.setState({ overlay: 'none' }); afterPaint(() => void setFocus(`live-ch-${store.getState().focused}`)); return true; }
+        if (opening.current) { opening.current.abort(); return true; }
         if (st.pane === 'list') { store.setState({ pane: 'rail' }); void setFocus(`live-rail-${store.getState().railFocus}`); return true; }
         nav.back();
         return true;

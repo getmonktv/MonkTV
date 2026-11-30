@@ -6,6 +6,7 @@ const config = getDefaultConfig(__dirname);
 
 // The plugin registries of this build, as Vite aliases them on the web (DESIGN §5.2).
 const ALIAS = {
+  '#stream-connections': path.join(__dirname, 'modules/stream-connections/index.ts'),
   '#app-plugins/ui': path.join(__dirname, 'targets/plugins.ui.ts'),
   '#app-plugins/worker': path.join(__dirname, 'targets/plugins.worker.ts'),
 };

@@ -9,6 +9,8 @@
     "types": ["node"],
     "typeRoots": ["../../../node_modules/@types"],
     "paths": {
+      "#stream-connections": ["./modules/stream-connections/index.ts"],
+      "expo": ["./node_modules/expo"],
       "#app-plugins/ui": ["./targets/plugins.ui.ts"],
       "#app-plugins/worker": ["./targets/plugins.worker.ts"],
       // Modules that only this app installs (metro.config.js: extraNodeModules).

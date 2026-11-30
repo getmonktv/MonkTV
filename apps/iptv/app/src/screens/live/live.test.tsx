@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { RowFlag, type RowView, type SectionView } from '../../contracts';
 import { blockedRows, isUnlocked, lockNow, unlock } from '../../data/access';
 import { itemKeyOf } from '../../data/item-key';
-import { setFocus } from '../../focus';
+import { getCurrentFocusKey, setFocus } from '../../focus';
 import { createNavStore } from '../../nav/store';
 import { ServicesContext } from '../../services';
 import { Shell, type ShellProps } from '../../shell/Shell';
@@ -373,6 +373,24 @@ describe('Live: a play that is still starting', () => {
     expect(x.leases).toBe(0);
     expect(x.playback.state()).toMatchObject({ status: 'idle', layout: 'hidden' });
     expect(pushes(h)).toBe(0);
+  });
+  it('real controller: Back during the opening cancels it and keeps the focus; the next Back goes to the categories', async () => {
+    const g = gate();
+    const h = harness();
+    const x = realPlayback(h, { active: 0, max: 1, hold: g.wait });
+    await mount(h, {});
+    await ok(3);
+    await flush(100);
+    expect(x.asks).toBe(1);
+    press('Escape');
+    await flush(100);
+    expect(getCurrentFocusKey()).toBe('live-ch-3');
+    g.open();
+    await flush(10_000);
+    expect([x.loads, x.leases, pushes(h), x.playback.state().status]).toEqual([[], 0, 0, 'idle']);
+    press('Escape');
+    await flush(100);
+    expect(getCurrentFocusKey()).toMatch(/^live-rail-/);
   });
 });
 

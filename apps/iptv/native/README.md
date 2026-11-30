@@ -17,4 +17,6 @@ METRO_MAX_WORKERS=2 ./gradlew :app:assembleRelease -PreactNativeArchitectures=ar
 - Metro's cache does not see a rebuilt workspace package in `app/build/generated/assets`: delete that folder first.
 - Test builds: `EXPO_PUBLIC_TUO_MUTED=1` (no sound), `EXPO_PUBLIC_TUO_LAG=1` (logs blocked moments and the playback
   position), `EXPO_PUBLIC_TUO_META_BASE` (metadata from a local server). They are inlined at build time.
+- `modules/stream-connections` (Kotlin, linked by Expo) cancels the requests of a closed stream, through react-native-video's
+  experimental plugin API. After an update check that `setSrc` and `buildMediaSource` still call it (DESIGN §2.4).
 - After updating react-native-video or Media3, count the requests of a refused stream and of a dropped one again.

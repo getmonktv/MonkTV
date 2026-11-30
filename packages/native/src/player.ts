@@ -4,7 +4,7 @@ import type {
   PlayerState, PlayerStatus, SessionEndReason, TrackSelection, Unsubscribe,
 } from '@tuo/player-core';
 import { evaluateNative } from './can-play';
-import { ViewHost, type NativeView, type ViewEvent } from './host';
+import { ViewHost, type NativeView, type ViewEvent, type StreamConnections } from './host';
 import { mapMedia3Error } from './map-media3';
 import { canAddSidecar, classifyNative, toNativeSource } from './source';
 import { seconds } from './time';
@@ -25,6 +25,8 @@ export interface NativePlayerOptions {
   stallTimeoutMs?: number;
   /** How long closing a source waits for each answer of the native player (see ViewHost.close). Default 3000. */
   releaseTimeoutMs?: number;
+  /** Cancels the requests of a closed source, so a close need not wait for the native player's events. */
+  connections?: StreamConnections;
   /** Default 250. */
   timeUpdateIntervalMs?: number;
   logger?: Logger;
@@ -83,7 +85,7 @@ class AndroidPlayer implements NativePlayer {
   constructor(private options: NativePlayerOptions) {
     this.store = new Store(0); // progressUpdateInterval already spaces the events: a second limit would drop every early one
     this.store.set({ muted: !!options.muted });
-    this.host = new ViewHost(options.releaseTimeoutMs ?? 3000, (m) => this.log('warn', m));
+    this.host = new ViewHost(options.releaseTimeoutMs ?? 3000, (m) => this.log('warn', m), options.connections);
   }
 
   private log(level: Exclude<LogLevel, 'silent'>, ...args: unknown[]): void {
