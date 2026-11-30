@@ -581,7 +581,7 @@
       "limit": "2448 B"
     },
     {
-      "name": "iptv @tuo/meta-mdblist . (native builds only; excl. @tuo/meta-core, @tuo/source-core)",
+      "name": "iptv @tuo/meta-mdblist . (not in the web build; excl. @tuo/meta-core, @tuo/source-core)",
       "path": "packages/meta-mdblist/dist/index.js",
       "gzip": true,
       "ignore": [

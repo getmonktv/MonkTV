@@ -24,9 +24,9 @@ export interface MetaRecord { id: MetaId; lang: string; title?: string; overview
 
 // ── Public catalogue (content is separate from the sources that can play it) ─
 
-/** Public lists a provider can fill. Labels are honest: 'trending' is not "most watched". 'digital' = recent digital
+/** Public lists a provider can fill. Labels are honest: 'trending' (this week) and 'today' are not "most watched". 'digital' = recent digital
  *  releases, 'imdb' = popular on IMDb, 'watched' = a list whose author calls it the most watched of the week. */
-export type ContentListId = 'trending' | 'popular' | 'now' | 'top' | 'featured' | 'digital' | 'upcoming' | 'anime' | 'kdrama' | 'imdb' | 'watched';
+export type ContentListId = 'trending' | 'today' | 'popular' | 'now' | 'top' | 'featured' | 'digital' | 'upcoming' | 'anime' | 'kdrama' | 'imdb' | 'watched';
 export type ContentLists = Readonly<Record<'movie' | 'series', readonly ContentListId[]>>;
 /** One title of a public list or search. */
 export interface ContentCard { id: MetaId; kind: 'movie' | 'series'; title: string; originalTitle?: string; year?: number; overview?: string;

@@ -238,9 +238,9 @@ export function Screen({ nav }: ScreenProps): ReactElement {
       };
     };
     const titles: Record<Kind, Record<ContentListId | 'library', string>> = {
-      movie: { library: s.popularInLibrary, trending: s.trending, now: s.nowPlaying, popular: s.popular, top: s.top, featured: s.featured,
+      movie: { library: s.popularInLibrary, trending: s.trending, today: s.today, now: s.nowPlaying, popular: s.popular, top: s.top, featured: s.featured,
         digital: s.digital, upcoming: s.upcoming, anime: s.anime, kdrama: s.kdrama, imdb: s.imdb, watched: s.watched },
-      series: { library: s.seriesPopularInLibrary, trending: s.seriesTrending, now: s.seriesNow, popular: s.seriesPopular, top: s.seriesTop, featured: s.seriesFeatured,
+      series: { library: s.seriesPopularInLibrary, trending: s.seriesTrending, today: s.seriesToday, now: s.seriesNow, popular: s.seriesPopular, top: s.seriesTop, featured: s.seriesFeatured,
         digital: s.digital, upcoming: s.upcoming, anime: s.anime, kdrama: s.kdrama, imdb: s.seriesImdb, watched: s.watched },
     };
     const out: HomeRow[] = [];

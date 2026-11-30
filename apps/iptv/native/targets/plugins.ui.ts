@@ -20,5 +20,5 @@ export default {
     jellyfin: () => import('@tuo/source-jellyfin/resolver').then((m) => m.jellyfinResolver as PlayResolver),
   },
   meta: [cinemetaEntry, tmdbEntry],
-  lists: [mdblistEntry], // not in the browser builds: its answers allow no other origin
+  lists: [mdblistEntry], // not in the web build: its answers allow no other origin
 } satisfies AppPluginsUi;

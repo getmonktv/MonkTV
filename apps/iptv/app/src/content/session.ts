@@ -88,17 +88,25 @@ export function createSession(o: SessionOptions): Session {
 
   /** When each list service may be asked again. */
   const rest = new Map<string, number>();
+  /** One question at a time: after a failure the lists that wait are not asked for either. */
+  let turn: Promise<unknown> = Promise.resolve();
   /** The ids of a list from the first service that has it; undefined when none has, or it failed. */
   async function idsOf(id: ContentListId, kind: Kind): Promise<readonly number[] | undefined> {
     const from = (o.lists ?? []).find((l) => l.lists[kind].indexOf(id) >= 0);
     if (!from || (rest.get(from.id) ?? 0) > now()) return undefined;
     const { baseUrl: _provider, secrets: _keys, ...own } = ctx; // the provider's key is never in reach of another service
-    const r = await cached(`ids|${kind}|${id}`, async () => {
+    const ask = async (): Promise<{ ids: readonly number[] | undefined }> => {
+      if (abort.signal.aborted || (rest.get(from.id) ?? 0) > now()) return failedResult({ ids: undefined });
       const ids = await from.load().then((s) => s.ids(kind, id, { ...own, ...(o.listsBase ? { baseUrl: `${o.listsBase}/${from.id}` } : {}) })).catch(() => undefined);
-      return ids ? { ids } : failedResult({ ids: undefined });
-    }, IDS_TTL_MS);
-    if (!r.ids && !abort.signal.aborted) rest.set(from.id, now() + IDS_REST_MS);
-    return r.ids;
+      if (ids) return { ids };
+      if (!abort.signal.aborted) rest.set(from.id, now() + IDS_REST_MS);
+      return failedResult({ ids: undefined });
+    };
+    return (await cached(`ids|${kind}|${id}`, () => {
+      const mine = turn.then(ask);
+      turn = mine;
+      return mine;
+    }, IDS_TTL_MS)).ids;
   }
   /** Their cards, in order. In the background lane, one at a time: a search or a title page never waits for them.
    *  Marked as failed, so not kept, when a request failed. */

@@ -31,9 +31,9 @@ const MAX_BYTES = 2 * 1024 * 1024;
 const CAST_MAX = 20;
 const SEARCH_MAX = 10;
 
-/** Documented list endpoints ('$' = movie or tv; trending of the week). "now" is in cinemas, or on the air for TV. */
+/** Documented list endpoints ('$' = movie or tv; trending of the week and of the day). "now" is in cinemas, or on the air for TV. */
 const LISTS: Partial<Record<ContentListId, string>> = {
-  trending: 'trending/$/week', now: '$/now_playing', popular: '$/popular', top: '$/top_rated',
+  trending: 'trending/$/week', today: 'trending/$/day', now: '$/now_playing', popular: '$/popular', top: '$/top_rated',
 };
 /** Where release dates are read (they differ by country). */
 const REGIONS: Readonly<Record<string, string>> = { it: 'IT', en: 'US' };
@@ -55,7 +55,7 @@ function discover(id: ContentListId, kind: 'movie' | 'series', lang: string, now
   return undefined;
 }
 const TMDB_LISTS: ContentLists = {
-  movie: ['trending', 'now', 'popular', 'top', 'digital', 'upcoming'], series: ['trending', 'now', 'popular', 'top', 'anime', 'kdrama'],
+  movie: ['trending', 'today', 'now', 'popular', 'top', 'digital', 'upcoming'], series: ['trending', 'today', 'now', 'popular', 'top', 'anime', 'kdrama'],
 };
 
 /** lang → lang-REGION → en, deduplicated ('it-IT' → ['it', 'it-IT', 'en']). */

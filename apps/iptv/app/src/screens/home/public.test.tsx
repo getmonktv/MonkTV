@@ -224,14 +224,14 @@ describe('Home: discovery off', () => {
 describe('Home: ready-made lists', () => {
   it('ARVIO\'s nine rows come first and in its order, then the others; every name is different', async () => {
     const { h, content } = withLists();
-    content.ids = ['trending', 'now', 'popular', 'top', 'digital', 'upcoming', 'imdb', 'watched'];
-    content.seriesIds = ['trending', 'now', 'popular', 'top', 'anime', 'kdrama', 'imdb'];
+    content.ids = ['trending', 'today', 'now', 'popular', 'top', 'digital', 'upcoming', 'imdb', 'watched'];
+    content.seriesIds = ['trending', 'today', 'now', 'popular', 'top', 'anime', 'kdrama', 'imdb'];
     content.seriesListOf = () => new Promise(() => undefined);
     const { container } = renderScreen(Screen, h);
     await settle();
     expect(order(container)).toEqual(['library', 'series-library',
       'trending', 'series-trending', 'series-anime', 'imdb', 'series-imdb', 'digital', 'watched', 'series-kdrama', 'upcoming',
-      'now', 'series-now', 'popular', 'series-popular', 'top', 'movie', 'series']);
+      'today', 'series-today', 'now', 'series-now', 'popular', 'series-popular', 'top', 'movie', 'series']);
     const heads = Array.from(container.querySelectorAll('[data-row] [role="heading"]'), (e) => e.textContent);
     expect(new Set(heads).size).toBe(heads.length);
   });

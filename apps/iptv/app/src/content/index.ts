@@ -18,7 +18,7 @@ type ProviderId = 'tmdb' | 'cinemeta';
 const PROVIDERS: readonly ProviderId[] = ['tmdb', 'cinemeta'];
 /** Lists of each provider (its `content.lists`), so `lists()` can answer before the provider is loaded. */
 export const PROVIDER_LISTS: Readonly<Record<ProviderId, ContentLists>> = {
-  tmdb: { movie: ['trending', 'now', 'popular', 'top', 'digital', 'upcoming'], series: ['trending', 'now', 'popular', 'top', 'anime', 'kdrama'] },
+  tmdb: { movie: ['trending', 'today', 'now', 'popular', 'top', 'digital', 'upcoming'], series: ['trending', 'today', 'now', 'popular', 'top', 'anime', 'kdrama'] },
   cinemeta: { movie: ['popular', 'featured'], series: ['popular', 'featured'] },
 };
 /** Cards kept for `card()`. */

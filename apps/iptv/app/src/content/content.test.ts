@@ -134,7 +134,7 @@ describe('lists, searches and titles', () => {
   it('series have their own lists, search and cache entries; default is movies', async () => {
     const { content, f } = setup({ prefs: TMDB_ON, saved: { [KEY]: GOOD } });
     await tick();
-    expect(content.lists('series')).toEqual(['trending', 'now', 'popular', 'top', 'anime', 'kdrama']);
+    expect(content.lists('series')).toEqual(['trending', 'today', 'now', 'popular', 'top', 'anime', 'kdrama']);
     const [movies, series] = await Promise.all([content.list('popular'), content.list('popular', 'series')]);
     expect([movies.every((c) => c.kind === 'movie'), series.every((c) => c.kind === 'series'), series.some((c) => c.title === 'Adult Series Row')]).toEqual([true, true, false]);
     expect(await content.list('popular', 'movie')).toBe(movies);
@@ -378,6 +378,13 @@ describe('list services (MDBList)', () => {
     expect((await s.list('digital', 'movie')).map((c) => c.title)).toEqual(['From TMDB']);
     for (const id of ['imdb', 'watched', 'imdb', 'trending'] as const) await s.list(id, 'movie');
     expect(x.mdb()).toHaveLength(1);
+  });
+
+  it('lists asked for together: one failure (no CORS permission on a TV) is the only request', async () => {
+    const x = world(() => { throw new TypeError('Failed to fetch'); });
+    const s = x.open();
+    const got = await Promise.all((['trending', 'imdb', 'digital', 'watched', 'upcoming'] as const).map((id) => s.list(id, 'movie')));
+    expect([got.map((c) => c.length), x.mdb().length]).toEqual([[1, 0, 1, 0, 1], 1]);
   });
 
   // 500 and not 403: the router blocks a host that answers 403 for 5 minutes of the real clock, which a test cannot pass.

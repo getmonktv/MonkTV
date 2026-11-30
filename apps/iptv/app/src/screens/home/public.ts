@@ -9,7 +9,7 @@ import { matchCards, stillAllowed, useLibraryRev, type Kind } from '../title/lib
 const ROWS: readonly (readonly [Kind, ContentListId])[] = [
   ['movie', 'trending'], ['series', 'trending'], ['series', 'anime'], ['movie', 'imdb'], ['series', 'imdb'], ['movie', 'digital'],
   ['movie', 'watched'], ['series', 'kdrama'], ['movie', 'upcoming'],
-  ['movie', 'now'], ['series', 'now'], ['movie', 'popular'], ['series', 'popular'], ['movie', 'top'], ['movie', 'featured'], ['series', 'featured'],
+  ['movie', 'today'], ['series', 'today'], ['movie', 'now'], ['series', 'now'], ['movie', 'popular'], ['series', 'popular'], ['movie', 'top'], ['movie', 'featured'], ['series', 'featured'],
 ];
 /** Fewer sure matches than this: no "Popular in your library" row. */
 export const MIN_POPULAR = 4;
