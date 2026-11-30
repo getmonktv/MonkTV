@@ -524,12 +524,11 @@ async function runEnforced(page: Page, ctx: BrowserContext, a: Account): Promise
     for (const gap of [2000, 700]) {
       const z = await step(`zap ×6 @${gap}ms`, async (notes) => {
         for (const k of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowUp', 'ArrowUp']) { await page.keyboard.press(k); await page.waitForTimeout(gap); }
-        notes.push(`end: ${await waitPlaying(page, 15_000)}`);
-        await page.waitForTimeout(5000);
-        notes.push(`after 5 s: ${await waitPlaying(page, 1000)}`);
+        await page.waitForTimeout(8000);
+        notes.push(`after 8 s: ${await waitPlaying(page, 1000)}`);
       });
-      strictNote(z, /end: playing ; after 5 s: playing$/, 'every zap plays on a strict max-1 panel');
-      if (STRICT) expect.soft(z.streamDenied, `${a.id} ${z.scenario}: 458 answers`).toBe(0);
+      // The stream opens at once, so a panel that still counts the closed one (tslag) may refuse it: one retry, 4 s later.
+      strictNote(z, /after 8 s: playing$/, 'the last zap plays on a strict max-1 panel, at the latest with its one retry');
     }
     // Recovery budget: 3 automatic reconnects per channel in 5 minutes; the 4th drop ends with the error screen (Retry).
     for (let k = 1; k <= 4; k++) {
@@ -547,8 +546,8 @@ async function runEnforced(page: Page, ctx: BrowserContext, a: Account): Promise
     await key(page, 'Escape');
     if (await page.getByTestId('screen-player').count()) await key(page, 'Escape');
     await waitStreamsClosed(r, 8000);
-    // A cold tune: this device released its last stream over 10 s ago (RELEASE_LAG_MS: no check inside that window).
-    await page.waitForTimeout(11_000);
+    // A cold tune: this device closed its last stream over 30 s ago (COLD_START_MS: no check inside that window).
+    await page.waitForTimeout(31_000);
     // Another device holds the only connection (a raw client streaming the same account), then this device plays.
     const full = await step('account full (other device streaming) → play', async (notes) => {
       const ids = await (await fetch(`${m.url}/player_api.php?username=${USER}&password=${encodeURIComponent(PASS)}&action=get_live_streams`)).json() as { stream_id: number }[];
@@ -574,7 +573,7 @@ async function runEnforced(page: Page, ctx: BrowserContext, a: Account): Promise
   } finally { await m.close(); }
   return r.rows;
 }
-// The strict panels also model the release lag (tslag 1500 ms): a zap opens only once the panel dropped the old stream.
+// The strict panels also model the release lag (tslag 1500 ms): a zap opens at once, whatever the panel still counts.
 const ENFORCED: Account[] = [
   { id: 'xtream-max1-ts-strict', kind: 'xtream', maxcons: 1, output: 'ts', enforce: true, lag: 1500 },
   { id: 'xtream-max1-hls-strict', kind: 'xtream', maxcons: 1, output: 'm3u8', enforce: true, lag: 1500 },
@@ -655,14 +654,14 @@ async function runShared(page: Page, ctx: BrowserContext, a: Account, which: 'X-
         strictNote(z, /end: playing ; after 5 s: playing ; other device still connected: true/, 'every zap plays next to the other viewer');
       }
     } else {
-      // X-C: play, Back, 20 s in the list, another device takes the only slot, then play another channel.
-      await step('X-C: play → Back → 20 s in the list', async (notes) => {
+      // X-C: play, Back, 31 s in the list (a cold start), another device takes the only slot, then play another channel.
+      await step('X-C: play → Back → 31 s in the list', async (notes) => {
         await playLiveRow(page, 2);
         await expect(page.getByTestId('screen-player')).toBeVisible({ timeout: 15_000 });
         notes.push(await waitPlaying(page)); await page.waitForTimeout(3000);
         await key(page, 'Escape');
         await expect(page.getByTestId('screen-live')).toBeVisible();
-        await page.waitForTimeout(20_000);
+        await page.waitForTimeout(31_000);
       });
       other = await otherDevice(m, a);
       await page.waitForTimeout(500);
@@ -718,8 +717,9 @@ for (const [a, which] of [
 }
 
 // Round 3 (A-mock-round2 N1/N2): an M3U of Xtream entries on a strict max-1 panel (X-D), and a panel that keeps a released
-// stream counted for 12 s, longer than RELEASE_LAG_MS (X-I: max 1, nobody else; X-J: max 3 with another viewer).
-// `streamDenied == 0`, never past the allowance, no false "account full", every zap run ends playing.
+// stream counted for 12 s (X-I: max 1, nobody else; X-J: max 3 with another viewer). A zap never waits for the panel, so
+// a strict one may refuse it: one retry after 4 s, then the stream-limit error (X-I, X-J). This device never has two
+// streams open, the other viewer is never evicted, and there is no false "account full".
 async function runRound3(page: Page, ctx: BrowserContext, a: Account, which: 'X-D' | 'X-I' | 'X-J'): Promise<Row[]> {
   const m = (await startMock({ scale: 'small', port: 0, port2: 0, httpsPort: false })) as Mock;
   const r = new Recorder(m, a);
@@ -732,7 +732,7 @@ async function runRound3(page: Page, ctx: BrowserContext, a: Account, which: 'X-
     const row = r.record(name, t, notes);
     if (STRICT) {
       expect.soft(row.maxConcServer, `${a.id} ${name}: concurrent streams on the panel`).toBeLessThanOrEqual(a.maxcons);
-      expect.soft(row.streamDenied, `${a.id} ${name}: refused stream requests`).toBe(0);
+      expect.soft(row.maxConcClient, `${a.id} ${name}: open streams`).toBeLessThanOrEqual(other ? 2 : 1);
       const mine = (id: number) => !other || id !== other.id;
       expect.soft(row.overlaps.filter((x) => x.clientMs > 0 && mine(x.oldId) && mine(x.newId)), `${a.id} ${name}: overlaps`).toEqual([]);
       expect.soft(notes.filter((n) => n.startsWith('ERROR')), `${a.id} ${name}: step errors`).toEqual([]);
@@ -741,18 +741,6 @@ async function runRound3(page: Page, ctx: BrowserContext, a: Account, which: 'X-
     return row;
   };
   const strictNote = (row: Row, re: RegExp, what: string) => { if (STRICT) expect.soft(row.notes.join(' ; '), `${a.id} ${row.scenario}: ${what}`).toMatch(re); };
-  /** Waits for playing/error like waitPlaying, and notes whether the "freeing the previous channel" state showed. */
-  const settle = async (timeout: number): Promise<{ end: string; waited: boolean }> => {
-    const end = Date.now() + timeout; let waited = false;
-    let s = await pbState(page);
-    while (Date.now() < end) {
-      s = await pbState(page);
-      if ((s as unknown as { waiting?: string }).waiting === 'previous-stream') waited = true;
-      if (s.status === 'playing' || s.status === 'error') break;
-      await page.waitForTimeout(200);
-    }
-    return { end: `${s.status}${s.error ? `/${s.error.code}` : ''}`, waited };
-  };
   try {
     r.reset();
     await openApp(page, webUrl());
@@ -770,32 +758,35 @@ async function runRound3(page: Page, ctx: BrowserContext, a: Account, which: 'X-
     if (which === 'X-I') {
       const z = await step('X-I: one CH+, the panel keeps the released stream 12 s', async (notes) => {
         await page.keyboard.press('ArrowUp');
-        // The tune starts once the row resolved: wait for it to leave the previous channel's 'playing'.
-        await page.waitForFunction(() => window.__tuo!.playback.state().status !== 'playing', undefined, { timeout: 5000 }).catch(() => undefined);
-        const st = await settle(25_000);
-        notes.push(`end: ${st.end}`, `freeing shown: ${st.waited}`);
+        await page.waitForTimeout(8000);                  // opened at once and refused, and so is its retry after 4 s
+        const st = await pbState(page);
+        notes.push(`end: ${st.status} ${JSON.stringify((st.error as unknown as { params?: unknown } | null)?.params ?? null)}`);
+        await page.waitForTimeout(6000);
+        await page.getByTestId('player-retry').click();   // the panel dropped the old stream
+        notes.push(`Retry: ${await waitPlaying(page)}`);
       });
-      strictNote(z, /end: playing ; freeing shown: true/, 'plays once the panel dropped the previous stream, never account full');
+      strictNote(z, /end: error .*"reason":"stream-limit".* ; Retry: playing$/, 'refused twice, never account full; Retry plays once the panel dropped the stream');
+      if (STRICT) expect.soft(z.streamDenied, `${a.id}: one open and one retry`).toBe(2);
     } else {
-      const wait = which === 'X-J' ? 30_000 : 15_000;
       for (const gap of [2000, 700]) {
         const z = await step(`${which}: zap ×6 @${gap}ms`, async (notes) => {
           for (const k of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowUp', 'ArrowUp']) { await page.keyboard.press(k); await page.waitForTimeout(gap); }
-          notes.push(`end: ${(await settle(wait)).end}`);
-          await page.waitForTimeout(5000);
-          notes.push(`after 5 s: ${await waitPlaying(page, 1000)}`);
+          await page.waitForTimeout(8000);
+          notes.push(`after 8 s: ${await waitPlaying(page, 1000)}`);
           if (other) notes.push(`other device still connected: ${other.open()}`);
         });
-        strictNote(z, other ? /end: playing ; after 5 s: playing ; other device still connected: true/ : /end: playing ; after 5 s: playing$/, 'every zap run ends playing');
+        // X-J: a 12 s lag outlasts the one retry, so the run may end with the stream-limit error.
+        strictNote(z, other ? /other device still connected: true$/ : /after 8 s: playing$/, other ? 'the other viewer is never evicted' : 'the last zap plays, at the latest with its one retry');
       }
       if (which === 'X-D') {
         const b = await step('X-D: Back → play another channel at once', async (notes) => {
           await key(page, 'Escape');
           await expect(page.getByTestId('screen-live')).toBeVisible();
           await playLiveRow(page, 5);
-          notes.push(`end: ${(await settle(15_000)).end}`);
+          await page.waitForTimeout(8000);
+          notes.push(`after 8 s: ${await waitPlaying(page, 1000)}`);
         });
-        strictNote(b, /end: playing$/, 'Back → play waits for the panel, then plays');
+        strictNote(b, /after 8 s: playing$/, 'Back → play opens at once, and plays at the latest with its one retry');
       }
     }
   } finally { other?.stop(); await m.close(); }

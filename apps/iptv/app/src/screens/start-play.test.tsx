@@ -89,7 +89,9 @@ describe('start-play', () => {
   it('a play that fails is shown with its error, and leaving stops nothing more', async () => {
     const { o, x, shown, left, press, stop } = setup();
     Object.assign(o, { active: 5 });
-    await press(none, 1);
+    const pressed = press(none, 1);
+    await settle(6_000);                                  // a full account is asked for 6 s
+    await pressed;
     left.abort();
     expect([shown, x.loads, stop.mock.calls.length, x.playback.state().status]).toEqual([[1], [], 0, 'error']);
   });
@@ -129,7 +131,7 @@ describe('start-play', () => {
   it('CH± drops a press that reads its row, only when there is a channel to step from', async () => {
     for (const [name, before, plays, acts] of [
       ['a channel plays', async (s) => { await s.press(none, 1009); }, [1009, 1010], true],
-      ['a channel failed', async (s) => { s.o.active = 5; await s.press(none, 1009); s.o.active = 0; }, [1010], true],
+      ['a channel failed', async (s) => { s.o.active = 5; const p = s.press(none, 1009); await settle(6_000); await p; s.o.active = 0; }, [1010], true],
       ['its stream is closing', async (s) => { await s.press(none, 1009); s.o.stopMs = 500; void s.x.playback.stop(); }, [1009, 1001], false],
       ['a film plays', async (s) => { await s.x.playback.play(req(9, 'movie')); }, [9, 1001], false],
       ['nothing plays', async () => undefined, [1001], false],

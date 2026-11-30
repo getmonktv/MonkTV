@@ -657,7 +657,7 @@ describe('Live: the old stream still closes (real Shell, Player and controller)'
     await ok(3);                                          // the player exists, idle
     await flush(15_000);
     press('Escape');
-    await flush(25_000);
+    await flush(30_000);                                  // a cold start: the panel is asked
     const g = gate();
     Object.assign(o, { hold: g.wait, stopMs });
     await ok(6);

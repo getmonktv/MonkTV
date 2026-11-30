@@ -314,12 +314,12 @@ export function Screen({ params, nav }: ScreenProps) {
   const episode = Number(params?.season) > 0 && Number(params?.ep) > 0 ? ` · S${Number(params!.season)} · E${Number(params!.ep)}` : '';
   const logo = row?.logo ?? (favKey && live && idx !== undefined ? section?.icon(idx) : undefined);
   const chrome = hud || overlay !== 'none';
-  const status = st.status === 'loading' ? (st.waiting === 'previous-stream' ? t.freeingPrevious : t.loading) : st.status === 'buffering' ? t.buffering : '';
+  const status = st.status === 'loading' ? t.loading : st.status === 'buffering' ? t.buffering : '';
   const middle = (
     <View style={look.middle} pointerEvents="none">
       {failed ? null : jump
         ? <Text testID="player-seek" style={look.status}>{`${jump < 0 ? '−' : '+'}${Math.abs(jump)} s`}</Text>
-        : status ? <Text testID={st.waiting ? 'player-waiting' : undefined} style={look.status}>{status}</Text> : null}
+        : status ? <Text style={look.status}>{status}</Text> : null}
     </View>
   );
   const sheet = { u, t, onClose: closeSheet };

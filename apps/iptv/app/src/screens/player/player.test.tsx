@@ -163,12 +163,9 @@ describe('Player screen', () => {
     expect(last).not.toHaveProperty('idx');             // its index may come from the session cache
   });
 
-  it('while the next stream waits for the provider to drop the previous one, the HUD says so instead of Loading (N2)', async () => {
+  it('while the next stream opens, the HUD says Loading', async () => {
     const { h } = await open();
-    await act(async () => { h.playback.setState({ status: 'loading', waiting: 'previous-stream' }); });
-    expect(screen.getByTestId('player-waiting').textContent).toBe(strings.en.freeingPrevious);
-    await act(async () => { h.playback.setState({ status: 'loading', waiting: undefined }); });
-    expect(screen.queryByTestId('player-waiting')).toBeNull();
+    await act(async () => { h.playback.setState({ status: 'loading' }); });
     expect(screen.getByTestId('player-hud').textContent).toContain(strings.en.loading);
   });
 
@@ -262,6 +259,16 @@ describe('Player screen', () => {
     expect(retries()).toEqual([undefined, { force: true }]);
     // A refusal (stream-limit) offers Retry only.
     await act(async () => { h.playback.setState({ status: 'error', error: makeError('NETWORK_HTTP_STATUS', { params: { httpStatus: 458, reason: 'stream-limit' } }) }); });
+    expect(screen.getByTestId('player-retry')).toBeTruthy();
+    expect(screen.queryByTestId('player-play-anyway')).toBeNull();
+  });
+
+  it('another tab plays: its own error, with Retry and never Play anyway', async () => {
+    const { h } = await open();
+    const error = makeError('NETWORK_RATE_LIMITED', { params: { reason: 'other-tab' } });
+    await act(async () => { h.playback.setState({ status: 'error', error }); });
+    expect(screen.getByTestId('player-error').textContent).toContain('This app is already playing in another tab.');
+    expect(errorMessage(error, strings.it)).toContain('un’altra scheda');
     expect(screen.getByTestId('player-retry')).toBeTruthy();
     expect(screen.queryByTestId('player-play-anyway')).toBeNull();
   });

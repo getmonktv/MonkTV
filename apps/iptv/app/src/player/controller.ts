@@ -68,7 +68,7 @@ export interface ControllerDeps {
   /** The data layer's router, where both run on one thread: resolve() may ask a portal for a link (Stalker). */
   http?(): import('@tuo/source-core').HttpRouter | undefined;
   /** The stream lock of this device's instances of the app (browser tabs): its release, or undefined while another one
-   *  holds it. It is answered at once. */
+   *  holds it. Only a lock that is taken can make it wait, for a bounded time. */
   exclusive?(): Promise<(() => void) | undefined>;
   /** Stream leases per account (default: a guard with one slot). */
   guard?: ConnectionGuard;
@@ -265,6 +265,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
             if (st.error) patch.error = null;
             if (s.phase === 'starting' && s.onPlayed) { try { s.onPlayed(); } catch (_e) { /* lesson store */ } }
             s.phase = 'playing';
+            // The panel let it in (Play anyway): the next channel change is one like any other.
+            s.account.full = false;
           }
           set(patch);
           if (status === 'paused' || status === 'ended') void saveProgress();
@@ -272,7 +274,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
         p.on('timeUpdate', ({ currentTime, duration }) => set({ currentTime, duration }));
         p.on('tracksChange', (tracks) => { set({ tracks }); applyLanguages(p, tracks); });
         p.on('selectionChange', (selection) => set({ selection }));
-        p.on('error', (e) => { void onError(e); });
+        p.on('error', (e) => { onError(e).catch((x: unknown) => { if (sess) fail(classifyError(x)); }); });
         return p;
       }, (e: unknown) => { playerP = undefined; throw e; });
     }
@@ -392,27 +394,32 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     await bounded<void>(undefined, ms, undefined);
     return sess === s;
   }
-  /** active_cons / max_connections from the panel, <= 2.5 s, undefined when unanswered. Never asked with a stream held. */
-  async function askPanel(s: Session): Promise<AdmitAnswer | undefined> {
+  /** active_cons / max_connections from the panel, <= 2.5 s and <= `left`, undefined when unanswered. Never asked with
+   *  a stream held. */
+  async function askPanel(s: Session, left: number): Promise<AdmitAnswer | undefined> {
     const admit = deps.data.admit;
     let p: Promise<AdmitAnswer | undefined> | undefined;
     try { p = admit ? admit(s.payers[0]!) : undefined; } catch (_e) { p = undefined; }
-    return bounded<AdmitAnswer | undefined>(p, ADMIT_CAP_MS, undefined);
+    return bounded<AdmitAnswer | undefined>(p, Math.max(0, Math.min(ADMIT_CAP_MS, left)), undefined);
   }
   /**
    * Whether the other viewers fill the account (ARVIO admit): asked on a cold start and after a "full" answer, never on a
-   * channel change. A full account is asked again until FULL_WAIT_MS; no complete answer lets the stream open. Returns
+   * channel change. A full account is asked again until FULL_WAIT_MS, and stays full until an answer says otherwise; a
+   * panel that gives no answer at all lets the stream open. Returns
    * the full answer, or undefined: go ahead, or superseded / stopped meanwhile (the caller checks).
    */
   async function admitOpen(s: Session): Promise<Counts | undefined> {
     const acc = s.account, t = Date.now();
     if (!s.canAdmit || (!acc.full && acc.closedAt !== undefined && t - acc.closedAt < COLD_START_MS)) return undefined;
-    for (;;) {
-      const a = await askPanel(s);
+    for (let full: Counts | undefined; ;) {
+      const a = await askPanel(s, t + FULL_WAIT_MS - Date.now());
       if (sess !== s) return undefined;
-      acc.full = isComplete(a) && a.active >= a.max;
-      if (!isComplete(a) || !acc.full) return undefined;
-      if (Date.now() - t + FULL_POLL_MS > FULL_WAIT_MS) return a;
+      if (isComplete(a)) {
+        acc.full = a.active >= a.max;
+        full = acc.full ? a : undefined;
+      }
+      if (!full) return undefined;
+      if (Date.now() - t + FULL_POLL_MS > FULL_WAIT_MS) return full;
       if (!(await sleep(FULL_POLL_MS, s))) return undefined;
     }
   }
@@ -429,7 +436,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   }
   /** Ends the current session's attempts with an error screen (Retry / Play anyway) and releases its lease. */
   function fail(e: PlayerError): void {
-    void closeStream(); // the lease and the lock go back only when the stream is closed
+    // The lease and the lock go back only when the stream is closed: never after a stop() that failed.
+    closeStream().catch(() => undefined);
     set({ error: e, status: 'error' });
   }
 
@@ -458,19 +466,17 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     s.unlimited = !!pc?.unlimited;
     s.canAdmit = !!pc?.canAdmit && !!deps.data.admit && !s.unlimited;
     // An account that the other viewers fill shows "account full" instead of evicting one of them (ARVIO #849/#867).
+    // The lock comes first, or the panel would count the stream of our own other tab.
+    const unlock = deps.exclusive ? await deps.exclusive() : () => undefined;
+    if (sess !== s) { if (unlock) unlock(); return; }
+    if (!unlock) { fail(otherTabError()); return; }
+    const h: NonNullable<typeof holder> = holder = { s, unlock, opened: false };
     const full = o.force ? undefined : await admitOpen(s);
-    if (sess !== s) return;
+    if (sess !== s) return; // whatever replaced it gives the lock back
     if (full) { fail(accountFullError(full)); return; }
     const lease = await guard.acquire(s.account.id, 'main');
     if (sess !== s) { lease.release(); return; }
-    const unlock = deps.exclusive ? await deps.exclusive() : () => undefined;
-    if (sess !== s || !unlock) {
-      if (unlock) unlock();
-      lease.release();
-      if (sess === s) fail(otherTabError());
-      return;
-    }
-    const h: NonNullable<typeof holder> = holder = { s, lease, unlock, opened: false };
+    h.lease = lease;
     lease.onRevoke(() => { h.lease = undefined; if (sess === s) { owner = undefined; void stopInternal(); } });
     const { signal } = loadAbort = new AbortController();
     const preq: import('@tuo/source-core').PlayRequest = { ref: req.ref, row: req.row };
@@ -538,11 +544,15 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       // shows a free slot (our own lost connection can linger in its count), else "account full".
       const end = Date.now() + EVICTION_WAIT_MS;
       for (;;) {
-        const a = await askPanel(s);
+        const a = await askPanel(s, end - Date.now());
         if (sess !== s) return;
-        // Not full: the reconnect still goes through the open gate (the panel may count our lost stream).
+        // Not full, or no answer: reconnect.
         if (!isComplete(a) || a.active < a.max) break;
-        if (Date.now() + EVICTION_POLL_MS > end) { fail(accountFullError(a)); return; }
+        if (Date.now() + EVICTION_POLL_MS > end) {
+          s.account.full = true; // the next open asks again, however soon it comes
+          fail(accountFullError(a));
+          return;
+        }
         if (!(await sleep(EVICTION_POLL_MS, s))) return;
       }
     }
@@ -570,8 +580,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       await attempt(s, { alternate: true });
       return;
     }
-    // 3. Stream limit at startup: release, wait 4 s, retry once, then surface `stream-limit` (§2.4). The retry asks the
-    // panel first when it can: still full → account full, with no stream request. Never after Play anyway.
+    // 3. Stream limit at startup: release, wait 4 s, retry once, then surface `stream-limit` (§2.4). Never after Play anyway.
     if (starting && refusal && !s.limitRetried) {
       s.limitRetried = true;
       fail(e);
@@ -624,7 +633,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       payers: req.direct ? [] : [req.ref.source],
       account: accountOf(req.ref.source), canAdmit: false, // start() sets them before anything reads them
     };
-    set({ status: 'loading', ref: req.ref, row: req.row, key, error: null, waiting: undefined, saved: undefined, currentTime: 0,
+    set({ status: 'loading', ref: req.ref, row: req.row, key, error: null, saved: undefined, currentTime: 0,
       live: live && !req.catchup, catchup: req.catchup, ...(layout && st.layout === 'hidden' ? { layout } : {}) });
     if (live) void deps.data.user.pushHistory(item).catch(() => undefined);
     return attempt(s, { force });
@@ -653,7 +662,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     if (sess || holder) return; // a newer play owns the state, or the stop that closes its stream does
     // Nothing plays any more: a layout chosen during the close goes too, so no black full-screen video stays over the
     // screens. Not with a play kept for show: that layout is the one to show it in.
-    set({ status: 'idle', error: null, waiting: undefined, currentTime: 0, ...(resume ? {} : { layout: 'hidden' as const }) });
+    set({ status: 'idle', error: null, currentTime: 0, ...(resume ? {} : { layout: 'hidden' as const }) });
   }
 
   const posIn = (list: ArrayLike<number>, idx: number | undefined): number => {
@@ -810,7 +819,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
         // automatic retry or the alternate format that may be on its way.
         endWork();
         sess = Object.assign({}, s, { closed: true });
-        set({ row: s.req.row, waiting: undefined });
+        set({ row: s.req.row });
         await closeStream();
       } else if (s) {
         resume = { req: s.req, layout: st.layout };

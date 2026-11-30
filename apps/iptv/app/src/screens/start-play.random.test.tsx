@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // Seeded random scripts over the whole app (start-play.testkit): OK, digits, CH±, picks, Back, Retry, Play anyway, leaving
 // and coming back, hide and show, revokes, relocks and refreshes, with slow rows, panel answers, lookups and closes. A small
-// model says which channel the newest action wants. At every load(): it is that channel, with no newer press still reading
-// its row, and room on the account. At every open: one stream, one lease, the app shown, and no stop or leave before it. Every 20 ms and at the end: see `sample`, `end`.
+// model says which channel the newest action wants. At every load(): no stream is open or closing, it is that channel, no
+// newer press still reads its row, and the panel did not say full last. At every open: one stream, one lease, the app
+// shown, and no stop or leave before it. Every 20 ms and at the end: see `sample`, `end`.
 // More seeds, one mode at a time (it is heavy): RANDOM_MODE=hide RANDOM_FROM=3 RANDOM_RUNS=298 nice -n 15 vitest run
 // --maxWorkers=2 start-play.random (RANDOM_LOG=1 prints the scripts).
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
@@ -61,10 +62,11 @@ async function script(mode: Mode, seed: number): Promise<{ bad: string[]; log: s
     onLoad: (rid) => {
       digitsDue(rid === rid12 ? Date.now() : Date.now() - 1); // in the same millisecond either may come first
       say(`load ${rid}`);
+      if (a.player.open) bad.add('load with a stream open, or still closing');
       if (reading()) bad.add('load while a newer press reads its row');
       if (typeof want === 'number' && want !== rid) bad.add('load of an older action');
       if (parked) bad.add('an error started again by itself');
-      if (!forced && asked + 1 > max) bad.add('open on a full account');
+      if (!forced && asked + 1 > max) bad.add('open after the panel said full'); // it is not asked on a channel change
       forced = false;
       const i = a.indexOfRid(rid);
       if (isBlocked(a.h.data, FAKE_SOURCE_ID, 'live', i) && Date.now() - lockedAt > indexMs + 20) bad.add('load of a hidden channel');
@@ -130,6 +132,7 @@ async function script(mode: Mode, seed: number): Promise<{ bad: string[]; log: s
     if (zap && refNow() !== zap.base) zap = undefined;
     if (digitsAt !== undefined && top !== 'live') digitsAt = undefined;
     digitsDue();
+    if (s.status === 'playing') asked = 0;                // it had room, or Play anyway overrode the answer
     if (a.player.open > 1) bad.add('two open streams');
     if (a.player.now !== undefined && a.x.leases !== 1) bad.add('a stream without a lease');
     if (a.x.leases > 1) bad.add('two leases');

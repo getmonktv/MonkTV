@@ -45,15 +45,21 @@ describe('a. an OK newer than a waiting CH± (T5)', () => {
   });
 
   it('nothing opens while a newer OK still reads its row: not the channel that waits for the panel', async () => {
-    const a = await startApp({ previews: true, admit: 200 });
+    const a = await startApp({ previews: true, admit: 200, others: 5 });
     await ok(3);
     await flush(15_000);
-    press('PageUp');                                      // asks the panel
+    expect(a.playback.state().error?.params?.reason).toBe('account-full');
+    a.t.others = 0;
+    const answered = vi.fn();
+    a.t.onAnswer = answered;
+    press('PageUp');                                      // asks the panel, which was full
     await flush(50);
     a.t.row = () => 1_000;
     await ok(8);
+    await flush(500);
+    expect([answered.mock.calls.length, a.player.opened]).toEqual([1, []]);
     await flush(10_000);
-    expect(a.player.opened).toEqual([1003, 1008]);
+    expect(a.player.opened).toEqual([1008]);
     playing(a, 1008, 'preview', 'live');
   });
 });
@@ -311,8 +317,8 @@ describe('coming back to the app', () => {
   it('after an error in Player: the error stays, and only Retry plays', async () => {
     const a = await startApp({ others: 5 });
     await ok(3);
-    await flush(1_000);
-    expect(a.player.opened).toEqual([]);
+    await flush(7_000);                                   // asked for 6 s
+    expect([a.player.opened, a.playback.state().status]).toEqual([[], 'error']);
     a.t.others = 0;
     await a.hide(true);
     await flush(1_000);

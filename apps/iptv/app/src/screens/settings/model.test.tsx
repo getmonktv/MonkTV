@@ -49,6 +49,7 @@ describe('form generation from the real descriptors', () => {
     expect([ua.disabled, ua.reason, ua.note]).toEqual([true, 'headers-unsupported', s.uaUnsupported]);
     expect(web.find((f) => f.key === 'formatPreference')!.options).toEqual(['auto', 'm3u8', 'ts']);
     expect(settingsFields(X, ANDROID, s).find((f) => f.key === 'userAgent')!.disabled).toBe(false);
+    expect(web.map((f) => f.key)).toEqual((X.settings ?? []).map((f) => f.key)); // only the descriptor's: no connection limit
   });
   it('the reason of a field follows the plugin, then the native restriction, then the file kind', () => {
     const fields = [

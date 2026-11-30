@@ -116,6 +116,19 @@ describe('sources', () => {
     expect(h.backend.get(PREF.sourceSettings(FAKE_SOURCE_ID))).toEqual({ formatPreference: 'm3u8', epgUrl: 'https://epg.example.invalid/guide.xml.gz' });
   });
 
+  it.each([[3, 'Your provider allows 3, shared by every device on this account.'], [undefined, 'Your provider does not say how many it allows.']])('one connection, not a setting: the provider allowance (%s) is only told', async (maxConnections, text) => {
+    const h = harness();
+    await h.backend.set(PREF.sourceAccount(FAKE_SOURCE_ID), { status: 'active', ...(maxConnections ? { maxConnections } : {}) });
+    await h.backend.set(PREF.sourceSettings(FAKE_SOURCE_ID), { connectionLimit: '3' }); // saved by an older version
+    open(h);
+    await click(`source-${FAKE_SOURCE_ID}-settings`);
+    expect(screen.queryByTestId(`setting-${FAKE_SOURCE_ID}-connectionLimit`)).toBeNull();
+    expect(screen.getByTestId(`setting-${FAKE_SOURCE_ID}-connections`).textContent).toBe('This app uses one stream connection at a time, whatever your provider allows.');
+    expect(screen.getByTestId(`setting-${FAKE_SOURCE_ID}-allowance`).textContent).toBe(text);
+    await click(`setting-${FAKE_SOURCE_ID}-save`);
+    expect(h.backend.get(PREF.sourceSettings(FAKE_SOURCE_ID))).not.toHaveProperty('connectionLimit');
+  });
+
   it('UA field is editable on a native target', async () => {
     const h = harness({ target: ANDROID });
     open(h);

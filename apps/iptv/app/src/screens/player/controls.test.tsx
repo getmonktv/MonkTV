@@ -414,11 +414,11 @@ describe('a live channel after Watch from start', () => {
 describe('status', () => {
   it('loading stays on screen after the HUD hides, and goes away with the first picture', async () => {
     const { h } = await live();
-    await act(async () => { h.playback.setState({ status: 'loading', waiting: 'previous-stream' }); });
+    await act(async () => { h.playback.setState({ status: 'loading' }); });
     await flush(HUD_HIDE_MS + 10);
     expect(screen.queryByTestId('player-hud')).toBeNull();
-    expect(screen.getByTestId('player-waiting').textContent).toBe(strings.en.freeingPrevious);
-    await act(async () => { h.playback.setState({ status: 'playing', waiting: undefined }); });
+    expect(screen.getByTestId('screen-player').textContent).toContain(strings.en.loading);
+    await act(async () => { h.playback.setState({ status: 'playing' }); });
     expect(screen.getByTestId('screen-player').textContent).toBe('');
   });
 
@@ -443,7 +443,7 @@ describe('status', () => {
     expect(focused()).toEqual([]);
   });
 
-  it('Italian: 24-hour clock and the text of the wait', async () => {
+  it('Italian: 24-hour clock and the episode', async () => {
     const { h } = await movie();
     h.services.locale = 'it';
     setTimeLocale('it');
@@ -451,6 +451,5 @@ describe('status', () => {
     await flush();
     expect(screen.getByTestId('player-clock').textContent).toMatch(/^\d\d:\d\d$/);
     expect(screen.getByTestId('player-hud').textContent).toContain('A movie · S2 · E5');
-    expect(strings.it.freeingPrevious).toBe('Sto liberando il canale precedente sul provider…');
   });
 });

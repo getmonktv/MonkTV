@@ -187,9 +187,6 @@ export interface PlaybackState {
   catchup?: { start: number; durationSec: number };
   /** The app is hidden and a play waits for it to be shown again (stop() drops it). */
   saved?: boolean;
-  /** Set while the next stream waits for the provider to drop this device's previous one (ARVIO #849: the panel still
-   *  counts a released stream for seconds); the player shows "Freeing the previous channel…" instead of "Loading…". */
-  waiting?: 'previous-stream';
 }
 
 /** Remote-control actions (§5.14). */
