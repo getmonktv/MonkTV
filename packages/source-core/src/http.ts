@@ -185,6 +185,7 @@ export function createHttpRouter(transport: Transport, opts: HttpRouterOptions =
         callerAborted ? fail('aborted', 'request aborted') : timedOut ? fail('timeout', `request timed out after ${timeoutMs} ms`) : undefined;
 
       const init: NonNullable<Parameters<Transport['fetch']>[1]> = { method: 'GET', credentials: 'omit', signal: ac.signal };
+      if (o.redirect) init.redirect = o.redirect;
       // A GET stays a simple request where CORS applies (no headers, no preflight). A POST has a preflight anyway.
       const h: Record<string, string> = {};
       if (o.headers && (!transport.corsApplies || o.post !== undefined)) {

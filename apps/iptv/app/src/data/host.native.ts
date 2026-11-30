@@ -7,6 +7,7 @@ import * as SecureStore from 'expo-secure-store';
 import { openDatabaseAsync } from 'expo-sqlite';
 import { breathe } from '../platform/breathe.native';
 import { appFetch } from '../platform/fetch';
+import { shareRouter } from '../platform/router.native';
 import { slicedReader } from '../platform/slices';
 import { localPortPair, type PortLike } from './rpc';
 import { createDataHost } from './worker-main';
@@ -35,6 +36,7 @@ export function startNativeHost(): PortLike {
     },
     thread: 'ui',
     breathe,
+    shareRouter,
   }).serve(host);
   return ui;
 }

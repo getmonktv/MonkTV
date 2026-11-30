@@ -117,6 +117,16 @@ describe('addSource: §3 probe-outcome table', () => {
     expect(n.probes.map((p) => p.plugin)).toEqual(['stalker']);
   });
 
+  it('device-rejected and moved → failed, no record; only moved has an origin', async () => {
+    for (const probe of [{ ok: false, reason: 'device-rejected' }, { ok: false, reason: 'moved', origin: 'https://new.example.test' }] as const) {
+      const s = setup(probe, { id: 'android', canSetForbiddenHeaders: true, corsApplies: false });
+      const r = await addSource({ text: STALKER }, s.deps);
+      expect(r).toMatchObject({ status: 'failed', reason: probe.reason });
+      expect((r as { origin?: string }).origin).toBe('origin' in probe ? probe.origin : undefined);
+      expect(s.store.size).toBe(0);
+    }
+  });
+
   it('a router cooldown or caller abort is not a probe outcome: retry-later, no kept-M3U record, nothing scheduled', async () => {
     const s = setup({ ok: true, cfg: {} });
     let status = 403;

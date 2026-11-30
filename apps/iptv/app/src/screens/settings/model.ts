@@ -203,7 +203,7 @@ export interface OutcomeView {
 }
 
 type FailReason = Extract<AddSourceResult, { status: 'failed' }>['reason'];
-function reasonLines(r: FailReason, s: SettingsStrings): string[] {
+function reasonLines(r: FailReason, s: SettingsStrings, origin?: string): string[] {
   switch (r) {
     case 'cors': return [s.outCors, s.outCorsFix];
     case 'mixed-content': return [s.outMixed, s.outMixedFix];
@@ -212,6 +212,8 @@ function reasonLines(r: FailReason, s: SettingsStrings): string[] {
     case 'transport-unsupported': return [s.outTransport, s.needsNativeApp];
     case 'auth-rejected': return [s.outAuthRejected];
     case 'account-inactive': return [fmt(s.outAccountInactive, { status: s.statusInactive })];
+    case 'device-rejected': return [s.outDeviceRejected];
+    case 'moved': return [fmt(s.outMoved, { origin: origin ?? '—' })];
     default: return [s.outNetwork];
   }
 }
@@ -247,7 +249,7 @@ export function outcomeView(r: AddSourceResult, s: SettingsStrings, locale: stri
         actions: ['retry'],
       };
     case 'failed':
-      return { tone: 'error', id: `failed:${r.reason}`, lines: [s.outFailed, ...reasonLines(r.reason, s)], actions: ['retry'] };
+      return { tone: 'error', id: `failed:${r.reason}`, lines: [s.outFailed, ...reasonLines(r.reason, s, r.origin)], actions: ['retry'] };
     case 'retry-later':
       return r.reason === 'aborted'
         ? { tone: 'warning', id: 'aborted', lines: [s.outAborted], actions: ['retry'] }

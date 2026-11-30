@@ -117,6 +117,22 @@ describe('runSourceConformance', () => {
     expect(JSON.stringify(f)).not.toContain('p@ss/1');
   }, 30_000);
 
+  it('probeRequests: the declared number is the limit, and it is 1 when nothing is declared', async () => {
+    const probing = (n: number, declared?: number): SourcePlugin<Cfg> => ({
+      ...good,
+      capabilities: { ...good.capabilities, ...(declared !== undefined ? { probeRequests: declared } : {}) },
+      probe: async (cfg, ctx) => {
+        for (let i = 0; i < n; i++) await ctx.http.for(cfg.base).get(apiUrl(cfg), { lane: 'foreground' });
+        return { ok: true, cfg };
+      },
+    });
+    const run = async (plugin: SourcePlugin<Cfg>) =>
+      (await runSourceConformance({ plugin, cfg: CFG, secrets: SECRETS, fetch })).filter((x) => x.check === 'probe-requests').map((x) => x.message);
+    expect(await run(probing(3, 3))).toEqual([]);
+    expect(await run(probing(4, 3))).toEqual(['probe made 4 requests (max 3)']);
+    expect(await run(probing(2))).toEqual(['probe made 2 requests (max 1)']);
+  }, 30_000);
+
   it('flags a category list that is sent again, and a row that refers to a category not sent yet', async () => {
     const withSync = (edit: (sink: NonNullable<CatalogSinks['live']>) => NonNullable<CatalogSinks['live']>): SourcePlugin<Cfg> => ({
       ...good,

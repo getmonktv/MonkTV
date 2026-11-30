@@ -4,6 +4,7 @@
 //   cors=off  auth=0  status=Expired|Banned|Disabled  ttfb=<ms>  get884  enc=gzip|br|none  maxconn=<N>
 //   rate=429;retry=<s>[;after=<N>]  empty=live[,movie,series]  bulk=512|truncate  ignorecat=1  drip=<kbps>
 //   redirect=cross-host|http-edge  scale=small|user|huge  adult=1  outputs=empty|lying  maxcons=<N>  profile=0|1|2  hlsidle=<ms>
+//   Stalker: ep, hop, hint, macq, cookie, login, device, rotate, expire, noall, nosec, repeat, total, link, with on=<type.action>: body, code, to2
 //   tslag=<ms> (a closed TS/progressive stream stays counted that long, like a real panel's release lag)
 // Routes: /get.php /player_api.php /xmltv.php (optionally under /panel), /live|movie|series|timeshift/U/P/…,
 // short /U/P/ID, /play/live.php, /streaming/timeshift.php, /hlsr/<seg>, /media/<file>, /stalker_portal/server/load.php,
@@ -303,7 +304,7 @@ export async function startMock(o = {}) {
     // Account API requests are in flight from arrival (TTFB included); streams count from open().
     const apiPath = path.replace(/^\/panel(?=\/)/, '');
     const preCls = apiPath === '/player_api.php' ? 'player_api' : apiPath === '/get.php' ? 'get.php' : apiPath === '/xmltv.php' ? 'xmltv.php'
-      : /^\/(stalker_portal\/server\/load\.php|portal\.php|server\/load\.php)$/.test(path) ? 'stalker' : null;
+      : /^\/((stalker_portal|install)\/server\/load\.php|(stalker_portal\/)?portal\.php|server\/load\.php)$/.test(path) ? 'stalker' : null;
     if (preCls) begin(preCls, res);
     if (t.ttfb) await new Promise((r) => setTimeout(r, Number(t.ttfb)));
     if (res.destroyed) return;
@@ -363,9 +364,14 @@ export async function startMock(o = {}) {
       const action = `${q.get('type') ?? ''}.${q.get('action') ?? ''}`;
       count(`stalker:${action}`); log({ cls: 'stalker', action });
       if (rateLimited('stalker')) return reply429();
-      const r = fx.stalker(q, { cookie: req.headers.cookie, authorization: req.headers.authorization }, { profileStatus: t.profile });
+      const x = stalkerExtra(req, res, t, path, url, q, action, fx, prefix || '-');
+      if (x.done) return x.done(req, res, t);
+      const r = fx.stalker(q, { cookie: req.headers.cookie, authorization: x.authorization }, { profileStatus: x.profile });
+      if (x.after) x.after(r);
       return r.text !== undefined ? send(req, res, t, { type: 'text/html; charset=utf-8', text: r.text }) : send(req, res, t, { json: r.json, type: 'text/javascript; charset=utf-8' });
     }
+    // hint=1: the address itself redirects to the install path (the only request that carries no identity).
+    if (path === '/' && t.hint) { log({ cls: 'stalker-hint', action: req.headers.cookie || req.headers['x-user-agent'] || req.headers.authorization ? 'identity' : 'clean' }); res.writeHead(302, { Location: `${prefix}/install/c/` }); return res.end(); }
     if (path === '/c/' || path === '/stalker_portal/c/' || path === '/c' || path === '/stalker_portal/c') {
       log({ cls: 'portal' });
       return send(req, res, t, { type: 'text/html; charset=utf-8', text: '<!doctype html><html><head><title>Portal</title><script src="version.js"></script></head><body>stb portal (synthetic)</body></html>' });
@@ -523,13 +529,94 @@ export async function startMock(o = {}) {
     res.end('not found');
   }
 
+  // ---------- Stalker toggles (see README) ----------
+  // Per toggle prefix: the tokens given so far (`gen`), the calls made with the current one, and whether do_auth passed.
+  const stalkerState = new Map();
+  const STALKER_LINKS = {
+    quoted: (u) => `ffmpeg "${u}"`, ffrt: (u) => `ffrt3 ${u}`, auto: (u) => `auto ${u}`, plain: (u) => u, relative: (u) => `ffmpeg ${new URL(u).pathname}`,
+    file: () => 'ffmpeg file:///etc/hosts', rtmp: () => 'ffmpeg rtmp://h.example.test/x', args: (u) => `ffmpeg ${u} -i other`, local: () => 'ffmpeg http://localhost/ch/1_',
+    away: () => `ffmpeg http://cdn.example.test/play/live.php?mac=${STALKER_MAC}&stream=1`, cdn: () => 'ffmpeg http://cdn.example.test/live/1.ts?play_token=synthetic',
+  };
+  /** `done`: answers the request itself. Otherwise the fixture answers, with this `authorization` and `profile`. */
+  function stalkerExtra(req, res, t, path, url, q, action, fx, key) {
+    const st = stalkerState.get(key) ?? { gen: 0, calls: 0, loggedIn: false };
+    stalkerState.set(key, st);
+    const answer = (js) => ({ done: (rq, rs, tt) => send(rq, rs, tt, { json: { js } }) });
+    const text = (body, status = 200) => ({ done: (rq, rs, tt) => send(rq, rs, tt, { status, type: 'text/html; charset=utf-8', text: body }) });
+    const go = (location) => ({ done: () => { res.writeHead(302, { Location: location }); res.end(); } });
+    const on = !t.on || t.on === action;
+    const rest = (p) => `${key === '-' ? '' : key}${p}${url.search}`;
+    if (t.ep && path !== ({ load: '/server/load.php', portal: '/portal.php', stalker: '/stalker_portal/server/load.php', install: '/install/server/load.php' })[t.ep]) return text('not found', 404);
+    if (t.hop === 'loop') return go(rest(path));
+    if (t.hop && path === '/server/load.php') return go(rest('/stalker_portal/server/load.php'));
+    if (t.to2 && on) return go(`http://127.0.0.1:${ports.http2}${path}${url.search}`);
+    if (t.code && on) return text('refused', Number(t.code));
+    if (t.body && on) return text({ html: '<html><body>{"not":"a portal"}</body></html>', empty: '', bad: '{"js":{"data":[', refused: 'Authorization failed.', nojs: '{"result":1}' }[t.body]);
+    if (t.macq && /\.(handshake|get_profile|do_auth|create_link)$/.test(action) && q.get('mac') !== STALKER_MAC) return text('');
+    const rotates = t.expire !== undefined || t.cookie || t.rotate; // otherwise one token that never ends
+    if (action === 'stb.handshake') {
+      st.gen++; st.calls = 0; st.loggedIn = false;
+      if (t.cookie) res.setHeader('Set-Cookie', [`PHPSESSID=s${st.gen}; expires=Wed, 21 Oct 2037 07:28:00 GMT; path=/`, 'mac=evil; path=/']);
+      return { authorization: undefined, after: (r) => { if (r.json && rotates) r.json.js.token += `-${st.gen}`; } };
+    }
+    // A rotating token ends with the next handshake, and after `expire` calls (get_profile and do_auth do not count).
+    const m = /^(Bearer [A-Z0-9]+)-(\d+)$/.exec(req.headers.authorization ?? '');
+    let authorization = req.headers.authorization;
+    if (m) {
+      const session = /^stb\./.test(action);
+      if (!session) st.calls++;
+      authorization = Number(m[2]) !== st.gen || (t.expire !== undefined && !session && st.calls > Number(t.expire)) ? undefined : m[1];
+    }
+    if (t.cookie && !new RegExp(`PHPSESSID=s${st.gen}(;|$)`).test(req.headers.cookie ?? '')) authorization = undefined;
+    if (!fx.stalker(new URLSearchParams('type=stb&action=get_profile'), { cookie: req.headers.cookie, authorization }).json) return { authorization };
+    if (action === 'stb.get_profile') {
+      if (t.device && q.get('device_id') !== 'typed-device') return answer({ status: 1, msg: 'Device conflict - device_id mismatch', block_msg: '' });
+      return { authorization, profile: t.login ? (st.loggedIn && q.get('auth_second_step') === '1' ? '0' : '2') : t.profile };
+    }
+    if (action === 'stb.do_auth') {
+      st.loggedIn = q.get('login') === 'stbuser' && q.get('password') === 'stbpass';
+      return answer(st.loggedIn);
+    }
+    if (t.noall && action === 'itv.get_all_channels') return answer(false);
+    if (t.nosec && action === 'series.get_categories') return answer(false);
+    if (/\.get_ordered_list$/.test(action) && !q.get('movie_id')) {
+      if (t.repeat) { q.set('p', '1'); return { authorization, after: (r) => { r.json.js.total_items = 9999; } }; }
+      if (t.total === 'none') return { authorization, after: (r) => { r.json.js = r.json.js.data; } };
+      // total=<n>: endless pages of synthetic rows.
+      if (t.total) return answer({ total_items: Number(t.total), max_page_items: 14, data: Array.from({ length: 14 }, (_, i) => ({ id: `${q.get('category') ?? ''}x${(Number(q.get('p')) - 1) * 14 + i}`, name: `Row ${i}`, cmd: '/media/1.mpg' })) });
+    }
+    if (action === 'vod.get_ordered_list' && q.get('movie_id')) {
+      const movie = q.get('movie_id'), season = q.get('season_id'), ep = q.get('episode_id');
+      const data = !season || season === '0' ? [{ id: `${movie}-s0`, name: 'Specials' }, { id: `${movie}-s1`, name: 'Season 1', description: 'A synthetic show.' }]
+        : !ep || ep === '0' ? Array.from({ length: 16 }, (_, i) => ({ id: `${season}-e${i + 1}`, series_number: i + 1, series_name: `Part ${i + 1}` })).slice((Number(q.get('p')) - 1) * 14, Number(q.get('p')) * 14)
+          : [{ id: `file-${ep}`, name: 'HD', cmd: `/media/file_${ep.replace(/\W/g, '')}.mpg` }];
+      return answer({ total_items: season && season !== '0' && (!ep || ep === '0') ? 16 : data.length, max_page_items: 14, data });
+    }
+    const hour = Math.floor(Date.now() / 3600000) * 3600;
+    if (action === 'itv.get_short_epg') return answer([{ id: '1', name: 'Now', descr: 'On air', start_timestamp: hour, stop_timestamp: hour + 3600 },
+      { id: '2', name: 'Next', start_timestamp: String(hour + 3600), stop_timestamp: String(hour + 7200) }, { id: '3', name: 'No times', time: '2026-01-01 10:00:00' }]);
+    if (action === 'epg.get_simple_data_table') {
+      // 24 one-hour programmes that end with the running hour, two pages.
+      const all = Array.from({ length: 24 }, (_, i) => ({ id: `${9000 + i}_${q.get('ch_id')}`, start_timestamp: hour - (23 - i) * 3600, stop_timestamp: hour - (22 - i) * 3600, mark_archive: 1 }));
+      return answer({ total_items: 24, max_page_items: 14, data: all.slice((Number(q.get('p')) - 1) * 14, Number(q.get('p')) * 14) });
+    }
+    if (/\.create_link$/.test(action)) {
+      log({ cls: 'create_link', action: `${q.get('type')}|${q.get('series')}|${q.get('cmd').replace(STALKER_MAC, '{mac}')}` });
+      if (q.get('type') === 'tv_archive') return answer({ cmd: `ffmpeg http://${req.headers.host}/media/catchup.ts?play_token=synthetic`, error: '' });
+      if (t.link === 'none') return answer({ cmd: '', error: '' });
+      if (/^(nothing_to_play|link_fault|other)$/.test(t.link ?? '')) return answer({ cmd: '', error: t.link === 'other' ? `<b>portal text ${STALKER_MAC}</b>` : t.link });
+      if (t.link) return { authorization, after: (r) => { r.json.js.cmd = STALKER_LINKS[t.link](r.json.js.cmd.replace('ffmpeg ', '')); } };
+    }
+    return { authorization, profile: t.profile };
+  }
+
   function publicStats() {
     const { apiInFlight, streamsInFlight, startedAt, ...rest } = stats;
     const byClass = Object.fromEntries(Object.entries(rest.byClass).filter(([k]) => !k.endsWith(':seen')));
     return { ...rest, byClass, inFlight: { api: apiInFlight, streams: streamsInFlight }, max: { api: rest.maxApiConcurrent, streams: rest.maxStreams, streamsPlusApi: rest.maxStreamsPlusApi } };
   }
   /** New counters; requests in flight at reset time keep decrementing the old object only. */
-  function reset() { hlsEndAll(); downUntil = 0; stats = newStats(); }
+  function reset() { hlsEndAll(); downUntil = 0; stats = newStats(); stalkerState.clear(); }
 
   // ---------- servers ----------
   const servers = [];

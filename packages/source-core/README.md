@@ -71,7 +71,7 @@ through a router over the given `fetch` (spacing 0, no router-side pause, so the
 
 | check | rule |
 |---|---|
-| `probe-requests` | probe ≤ 1 request |
+| `probe-requests` | probe ≤ `capabilities.probeRequests` requests (default 1) |
 | `batch-size` | every `rows()` batch ≤ 1000 (and ≤ `limits.batchRows`) |
 | `paused` | no request starts while `paused()` is true (a 120 ms paused window before sync) |
 | `abort` | sync settles < 100 ms after abort (abort at the first batch or 20 ms) |
@@ -131,6 +131,11 @@ The whole root is over the 5 kB target (see Deviations). Ingest: 12.2 MB / 31k r
   (router auth/Retry-After cooldown, or the caller aborted). It is not a §3 outcome: no record is created and no re-probe is scheduled;
   `reprobeSourceRecord` returns `probed: false` with the record unchanged. Plugins must let `HttpError` kinds `cooldown`/`aborted`
   propagate (throw) instead of mapping them to `reason: 'network'`.
+- `HttpClient.get` and `FetchLike` take `redirect?: 'follow' | 'manual'` (default: not passed on, so the transport follows). With
+  `'manual'` the 3xx is the result and its target gets nothing. Native fetch forwards a hand-set `Cookie` and `X-*` headers on a
+  followed redirect, so every request with identity needs it (source-stalker).
+- `SourceCapabilities.probeRequests` (default 1), and the probe reasons `device-rejected` and `moved`. `moved` carries `origin`
+  (scheme, host and port only), which `addSource` copies to its `failed` result.
 - `templateOf(url)` is lossless: an extension outside the `Ext` enum (mov, flv, wmv, m4v, mpg, webm, 3gp, ...) or not in lower case is
   kept literally in the pattern (`{base}/movie/{u}/{p}/{id}.mov`, `ext: Ext.other`); a URL with a query, fragment, userinfo, trailing
   slash or a non-literal junk extension (`.null]`) returns null, and the caller keeps a `{ k: 'url' }` locator (secret prefix moved to the

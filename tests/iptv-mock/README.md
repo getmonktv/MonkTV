@@ -28,7 +28,7 @@ curl -s localhost:4100/__stats
 | `/movie/U/P/ID.ext`, `/series/U/P/EPISODE_ID.ext` | the fixture mp4 (or webm served as `video/x-matroska` for `.mkv`) with Range |
 | `/timeshift/U/P/MIN/YYYY-MM-DD:HH-MM/ID.ts`, `/streaming/timeshift.php` | the fixture `.ts` with Range |
 | `/play/live.php?mac&stream&extension` | XUI direct Stalker link (MAC checked) |
-| `/stalker_portal/server/load.php`, `/portal.php` | Stalker API (MAC cookie + Bearer token); `/c/`, `/stalker_portal/c/` portal page |
+| `/stalker_portal/server/load.php`, `/server/load.php`, `/portal.php`, `/stalker_portal/portal.php`, `/install/server/load.php` | Stalker API (MAC cookie + Bearer token); `/c/`, `/stalker_portal/c/` portal page |
 | `/media/live.ts`, `/media/hls/index.m3u8`, `/media/movie.mp4`, `/media/catchup.ts` | plain non-Xtream URLs used by M3U entries |
 | `/lists/plain.m3u`, `/lists/bom-crlf.m3u`, `/lists/<corpus file>.m3u` | plain lists and the M3U edge corpus |
 | `/lists/catalog.m3u[?output=m3u8]` | the account's catalog as a plain M3U (no get.php to upgrade from); entries keep the `/x/<toggles>` prefix |
@@ -67,6 +67,12 @@ Path prefix `/x/<k=v;k=v>/<route>` (as in `tests/server.mjs`; `;` or `&` separat
 | `redirect=cross-host\|http-edge` | 302 to `url2` (other host) or to the plain-http port, same path minus the toggle |
 | `scale=small\|user\|huge` | catalog for this request |
 | `adult=1`, `outputs=empty\|lying`, `maxcons=<N>`, `profile=0\|1\|2` | adult catalog, `allowed_output_formats` variants (lying: claims m3u8 only and `.m3u8` answers 404), `max_connections`, Stalker profile status |
+| `ep=load\|portal\|stalker\|install`, `hop=1\|loop`, `hint=1` | Stalker: the only API address that answers; a same-origin 302 to `/stalker_portal/…`, or to itself; `/` redirects to `/install/c/` |
+| `macq=1`, `cookie=1`, `login=1`, `device=1` | Stalker: an empty 200 without `mac=` in the query; a `PHPSESSID` cookie is needed (and a `mac=evil` one is offered); login needed (`stbuser`/`stbpass`); a device conflict unless `device_id=typed-device` |
+| `rotate=1`, `expire=<N>` | Stalker: a new handshake ends the older token (also with `cookie=1`); with `expire`, each token also dies after N calls (session calls do not count) |
+| `noall=1`, `nosec=1`, `repeat=1`, `total=<N>\|none` | Stalker lists: no `get_all_channels`; no series section; page 1 again and again with 9,999 as the total; endless synthetic pages with that total, or bare arrays |
+| `link=quoted\|ffrt\|auto\|plain\|relative\|file\|rtmp\|args\|local\|away\|cdn\|none\|nothing_to_play\|link_fault\|other` | Stalker `create_link` answer. Each call is logged as `{cls:'create_link', action:'type\|series\|cmd'}` (MAC masked) |
+| `body=html\|empty\|bad\|refused\|nojs`, `code=<status>`, `to2=1`; `on=<type.action>` | Stalker: that body, that status, or a 302 to `url2`; with `on`, only for that call |
 
 Huge responses are streamed (never buffered); smaller scales cache the rendered body and its compressed forms.
 The user-scale `get_vod_streams` (12.5 MB) is served in ~110 ms cold and ~15 ms warm locally.

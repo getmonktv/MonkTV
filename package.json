@@ -504,13 +504,29 @@
       "limit": "6898 B"
     },
     {
-      "name": "iptv @tuo/source-stalker ./descriptor (frozen 2026-11-28: 832 B + 10 %; excl. @tuo/source-core)",
+      "name": "iptv @tuo/source-stalker ./descriptor (re-frozen 2026-11-30 with the optional identity fields: 1070 B + 10 %; excl. @tuo/source-core)",
       "path": "packages/source-stalker/dist/descriptor.js",
       "gzip": true,
       "ignore": [
         "@tuo/source-core"
       ],
-      "limit": "916 B"
+      "limit": "1177 B"
+    },
+    {
+      "name": "iptv @tuo/source-stalker . native only (report; excl. @tuo/source-core)",
+      "path": "packages/source-stalker/dist/index.js",
+      "gzip": true,
+      "ignore": [
+        "@tuo/source-core"
+      ]
+    },
+    {
+      "name": "iptv @tuo/source-stalker ./resolver native only (report; excl. @tuo/source-core)",
+      "path": "packages/source-stalker/dist/resolver.js",
+      "gzip": true,
+      "ignore": [
+        "@tuo/source-core"
+      ]
     },
     {
       "name": "iptv @tuo/epg-xmltv . (frozen 2026-11-28: 3678 B + 10 %; excl. @tuo/source-core, htmlparser2, fflate)",

@@ -27,6 +27,20 @@ describe('stalker detect', () => {
     expect(d(`${B}/c/`, { mac: 'bad' })).toMatchObject({ score: 90, cfg: { mac: null } });
   });
 
+  it('the form: any address, only what was typed, the password as it is', () => {
+    const fields = { portal: 'portal.example.test:8080', mac: MAC.toLowerCase(), login: ' me ', password: ' p ', deviceId: '  ' };
+    expect(stalkerDescriptor.detect({ text: fields.portal, fields })).toEqual({ plugin: 'stalker', score: 90, cfg: { portal: B, mac: MAC, login: 'me', password: ' p ' } });
+    expect(d(`${B}/`, { mac: MAC })).toBeNull(); // not this form
+    expect(stalkerDescriptor.detect({ fields: { portal: 'ftp://h/c/', mac: MAC } })).toBeNull();
+    expect(stalkerDescriptor.form.filter((f) => f.required).map((f) => f.key)).toEqual(['portal', 'mac']);
+  });
+
+  it('every identity value is a secret, and the endpoint is not', () => {
+    expect([...stalkerDescriptor.secrets].sort()).toEqual(['deviceId', 'deviceId2', 'login', 'mac', 'password', 'signature', 'sn']);
+    expect(stalkerDescriptor.capabilities.probeRequests).toBe(9);
+    expect(stalkerDescriptor.form.every((f) => f.nativeOnly)).toBe(true);
+  });
+
   it.each([
     ['portal without MAC', `${B}/stalker_portal/c/`],
     ['normal get.php with a stray mac=', `${B}/get.php?username=u1&password=pw&type=m3u_plus&output=ts&mac=00:1A:79:AA:BB:CC`],
@@ -50,6 +64,6 @@ describe('stalker detect', () => {
   });
 
   it('descriptor contract', () => {
-    expect(stalkerDescriptor).toMatchObject({ id: 'stalker', priority: 40, secrets: ['mac'], capabilities: { needs: { forbiddenHeaders: true } } });
+    expect(stalkerDescriptor).toMatchObject({ id: 'stalker', priority: 40, capabilities: { needs: { forbiddenHeaders: true } } });
   });
 });

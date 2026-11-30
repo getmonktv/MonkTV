@@ -20,6 +20,8 @@ const SPEC = {
   series: { type: 'Series', view: 'tvshows', fields: 'ProviderIds,DateCreated,DateLastMediaAdded', row: seriesRow },
 } as const;
 
+/** Largest page where lists are never parsed at once (no worker: jsonParseMaxBytes 0): 500 items are about 1 MB. */
+const PAGE_MAX_BYTES = 8 * 1024 * 1024;
 /** Items per page: one page stays far below the parse limit of the smallest TVs. */
 export const pageSize = (deviceClass: string): number => (deviceClass === 'tv-low' ? 200 : 500);
 
@@ -30,7 +32,7 @@ export async function syncAll(cfg: JellyfinCfg, ctx: SourceContext, kinds: reado
   const check = (): void => { if (opts.signal.aborted || ctx.signal.aborted) throw new HttpError('aborted', 'sync aborted'); };
   const get = async (path: string): Promise<J> => {
     for (check(); opts.paused(); check()) await new Promise<void>((r) => { setTimeout(r, PAUSE_POLL_MS); });
-    return getJson(cfg, ctx, path, { signal: opts.signal, lane: 'background', timeoutMs: LIST_TIMEOUT_MS, maxBytes: lim.jsonParseMaxBytes });
+    return getJson(cfg, ctx, path, { signal: opts.signal, lane: 'background', timeoutMs: LIST_TIMEOUT_MS, maxBytes: lim.jsonParseMaxBytes || PAGE_MAX_BYTES });
   };
   const views = itemsOf(await get('/UserViews')).items;
   const reports: SyncReport[] = [];

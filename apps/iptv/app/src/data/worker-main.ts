@@ -41,6 +41,8 @@ export interface HostDeps {
   /** Pauses for long work, on a host without a worker (React Native): asked between batches and inside the store. It also
    *  means no blocking screen, and automatic refreshes as in a worker. */
   breathe?(): Promise<void> | undefined;
+  /** Gets the host's router once it exists: for resolvers on the same thread (React Native). */
+  shareRouter?(router: import('@tuo/source-core').HttpRouter): void;
   /** For the PIN, on a host without Web Crypto (React Native). */
   pinCrypto?: PinCrypto;
   now?(): number;
@@ -279,7 +281,8 @@ export function createDataHost(deps: HostDeps): DataHost {
         if (rec(source) !== r) continue; // changed meanwhile
         const ctx = { http: need(router), signal: signalOf(source), log, target, now };
         const l: Live = { active: { plugin: a.plugin, mode: a.mode, secretsKey: a.secretsKey }, session: plugin.open(cfg, ctx), cfg };
-        const base = typeof cfg.base === 'string' ? cfg.base : typeof cfg.url === 'string' ? cfg.url : undefined;
+        const base = typeof cfg.base === 'string' ? cfg.base : typeof cfg.url === 'string' ? cfg.url
+          : typeof cfg.portal === 'string' ? cfg.portal : undefined;
         if (base) {
           l.host = hostKeyOf(base);
           const meter = meters.get(l.host) ?? createAccountMeter();
@@ -569,7 +572,11 @@ export function createDataHost(deps: HostDeps): DataHost {
     phase(source, phase, err) {
       // An inactive account stays on the account screen until the next successful run.
       const inactive = status[source]?.error?.code === 'ACCOUNT_INACTIVE';
-      if (phase === 'error') setStatus(source, { phase, blocking: false, error: { code: errorCode(err) } });
+      if (phase === 'error') {
+        // Only a bare origin (scheme, host, port) the server moved to: for the user to enter.
+        const origin = (err as { origin?: unknown } | undefined)?.origin;
+        setStatus(source, { phase, blocking: false, error: { code: errorCode(err), ...(typeof origin === 'string' ? { params: { origin } } : {}) } });
+      }
       else if (phase === 'idle') setStatus(source, inactive ? { phase: 'error', blocking: false } : { phase, blocking: false, error: undefined });
       else setStatus(source, phase === 'account' ? { phase, error: undefined } : { phase });
     },
@@ -699,6 +706,7 @@ export function createDataHost(deps: HostDeps): DataHost {
           ...(deps.routerPolicy ? { policy: deps.routerPolicy } : {}),
           ...(o.pageProtocol ? { pageProtocol: o.pageProtocol } : {}),
         });
+        deps.shareRouter?.(router);
         store = createCatalogStore(backend, { deviceClass: target.deviceClass, now, ...(deps.breathe ? { breathe: deps.breathe } : {}), ...(deps.pinCrypto ? { pinCrypto: deps.pinCrypto } : {}) });
         store.user.on(() => { userN++; emit('user', userSnapshot()); });
         const [rep, rawSources, rawSync] = await Promise.all([store.open(), backend.kv.get(SOURCES_KEY), backend.kv.get(SYNC_KEY)]);
@@ -815,7 +823,8 @@ export function createDataHost(deps: HostDeps): DataHost {
       if (id) out.account = id;
       if (l.account?.maxConnections !== undefined) out.maxConnections = l.account.maxConnections;
       if ((await deps.plugins.loadSource(l.active.plugin)).capabilities.streamLimit === 'none') out.unlimited = true;
-      if (l.session.account || (l.active.plugin === 'm3u' && deps.inBuild.has('xtream') && xtreamOfTemplates(tpls))) out.canAdmit = true;
+      // A Stalker portal is never asked before a play: every request there can count as a use (DESIGN §2.4).
+      if ((l.session.account && l.active.plugin !== 'stalker') || (l.active.plugin === 'm3u' && deps.inBuild.has('xtream') && xtreamOfTemplates(tpls))) out.canAdmit = true;
       return out;
     },
     accountIds: () => Promise.all(records.filter((r) => has(r.id)).map(async (r): Promise<SourceAccounts> => {

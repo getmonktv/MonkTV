@@ -566,6 +566,63 @@ describe('PlaybackController: provider connections', () => {
     expect(meter.streams).toBe(0);
   });
 
+  describe('a resolver that makes a link on the portal (each one counts)', () => {
+    const portal = (onResolve?: () => Promise<void>) => {
+      const asked: string[] = [];
+      const http: unknown[] = [];
+      const r: PlayResolver = { plugin: 'xtream', resolve: async (req, ctx) => {
+        asked.push(String(req.ref.rid));
+        http.push(ctx.http);
+        if (onResolve) await onResolve();
+        return { url: `http://portal.example/${req.ref.rid}.ts`, live: true };
+      } };
+      return { asked, http, resolvers: { xtream: async () => r } };
+    };
+
+    it('a press that still reads its channel while the player loads: no link for the older one', async () => {
+      let ready!: () => void;
+      const x = portal();
+      const { c, player } = setup({ maxConnections: 3, gatePlayer: new Promise<void>((r) => { ready = r; }), resolvers: x.resolvers });
+      void c.play({ ref: rowOf(4).ref, row: rowOf(4), idx: 4 });
+      await vi.advanceTimersByTimeAsync(0);
+      let read!: () => void;
+      void c.play(async () => { await new Promise<void>((r) => { read = r; }); return { ref: rowOf(5).ref, row: rowOf(5), idx: 5 }; });
+      ready();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect([x.asked, player.loads.length]).toEqual([[], 0]);
+      read();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect([x.asked, player.loads.map(rid)]).toEqual([['105'], ['105']]);
+    });
+
+    it('a press that plays nothing: the older one asks for its link only then, once', async () => {
+      let ready!: () => void;
+      const x = portal();
+      const { c, player } = setup({ maxConnections: 3, gatePlayer: new Promise<void>((r) => { ready = r; }), resolvers: x.resolvers });
+      void c.play({ ref: rowOf(4).ref, row: rowOf(4), idx: 4 });
+      await vi.advanceTimersByTimeAsync(0);
+      let read!: () => void;
+      void c.play(async () => { await new Promise<void>((r) => { read = r; }); return undefined; });
+      ready();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(x.asked).toEqual([]);
+      read();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect([x.asked, player.loads.map(rid)]).toEqual([['104'], ['104']]);
+    });
+
+    it('a burst of CH± asks for one link, the last channel\'s', async () => {
+      const x = portal();
+      const { c } = setup({ maxConnections: 3, resolvers: x.resolvers });
+      await play(c, 3);
+      await vi.advanceTimersByTimeAsync(1_000);
+      for (let k = 0; k < 4; k++) { c.zap(1); await vi.advanceTimersByTimeAsync(200); }
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(x.asked).toHaveLength(2);
+      expect(x.asked[0]).toBe('103');
+    });
+  });
+
   it('duplicate playlists and a redirected copy of one account share one identity: one stream, the strictest limit', async () => {
     // Same account added twice: the same link, and behind a cross-host redirect (sub-path toggle); identity from the cfg.
     const cfgA = { base: 'https://h.example:8443/sub', user: 'u1', pass: 'p@ss/1' };
@@ -2179,17 +2236,29 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
       expect([player.open, guard.inUse]).toEqual([false, 0]);
     });
 
-    it('a start stopped while its resolver works does not make the player', async () => {
-      let made = 0;
+    it('a start stopped while its resolver works opens nothing', async () => {
       const r = Object.assign({}, xtreamResolver, {
         resolve: async (q: never, x: never) => { await wait(50); return (xtreamResolver as unknown as PlayResolver).resolve(q, x); },
       }) as unknown as PlayResolver;
-      const { c, guard } = setup({ maxConnections: 3, resolvers: { xtream: async () => r }, createPlayer: async (p) => { made++; return p; } });
+      const { c, player, guard } = setup({ maxConnections: 3, resolvers: { xtream: async () => r } });
       void c.play(req(1));
       await vi.advanceTimersByTimeAsync(10);
       await c.stop();
       await vi.advanceTimersByTimeAsync(5_000);
-      expect([made, guard.inUse]).toEqual([0, 0]);
+      expect([player.loads.length, guard.inUse]).toEqual([0, 0]);
+    });
+
+    it('a start stopped while the player loads never asks its resolver (a portal would make a link)', async () => {
+      let asked = 0, ready!: () => void;
+      const r: PlayResolver = { plugin: 'xtream', resolve: async () => { asked++; return { url: 'http://portal.example/1.ts', live: true }; } };
+      const { c, player, guard } = setup({ maxConnections: 3, gatePlayer: new Promise<void>((f) => { ready = f; }), resolvers: { xtream: async () => r } });
+      void c.play(req(1));
+      await vi.advanceTimersByTimeAsync(10);
+      const stopped = c.stop();
+      ready();
+      await vi.advanceTimersByTimeAsync(5_000);
+      await stopped;
+      expect([asked, player.loads.length, guard.inUse]).toEqual([0, 0, 0]);
     });
 
     it('a load that resolves after stop leaves no progress timer', async () => {

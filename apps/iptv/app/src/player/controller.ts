@@ -65,6 +65,8 @@ export interface ControllerDeps {
   lessons: LessonStore;
   marks(m: PerfMark): void;
   keepAwake: { on(): void; off(): void };
+  /** The data layer's router, where both run on one thread: resolve() may ask a portal for a link (Stalker). */
+  http?(): import('@tuo/source-core').HttpRouter | undefined;
   /** Stream leases per account (default: a guard with one slot). */
   guard?: ConnectionGuard;
   /** Network state for live recovery (default: navigator.onLine and the global 'online' event); the recovery bounds
@@ -571,24 +573,28 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const free = alternate && s.free !== undefined ? s.free
       : s.limit === Infinity ? Infinity : Math.max(1, roomOf(s, RELEASE_LAG_MS));
     s.free = free;
+    const http = deps.http?.();
     const rctx: import('@tuo/source-core').ResolveContext<Record<string, unknown>> = {
+      ...(http ? { http } : {}),
       cfg: resolverCfg(req.ref.source, pc?.cfg ?? {}), target: deps.target, lessons: deps.lessons, signal, connectionLimit: free,
     };
-    // A copy of the link: the saved position below is set on it.
-    const src: PlayerSource = link ? Object.assign({}, link) : await resolver!.resolve(preq, rctx);
-    if (sess !== s) return; // the newer play or stop has closed, or is closing, what this attempt held
-    const p = await ensurePlayer();
-    if (sess !== s) return;
-    s.onPlayed = resolver && resolver.played ? () => resolver!.played!(preq, rctx) : undefined;
-    if (pending) {
-      // Something newer will replace this stream, reuse it or leave it: until then nothing opens. The lease goes back (no
-      // stream opened on it) and the checks, whose answer would be old, run again.
+    // Something newer will replace this stream, reuse it or leave it: until then nothing opens. The lease goes back (no
+    // stream opened on it) and the checks, whose answer would be old, run again.
+    const afterPending = async (): Promise<void> => {
       h.counted = false;
       releaseLease();
       while (pending && sess === s) await pending.done;
       if (sess === s) await start(s, o);
-      return;
-    }
+    };
+    // All that can wait comes before resolve(): some portals make a link there, and every link counts.
+    const p = await ensurePlayer();
+    if (sess !== s) return; // the newer play or stop has closed, or is closing, what this attempt held
+    if (pending) return afterPending();
+    // A copy of the link: the saved position below is set on it.
+    const src: PlayerSource = link ? Object.assign({}, link) : await resolver!.resolve(preq, rctx);
+    if (sess !== s) return;
+    if (pending) return afterPending(); // pressed while it was resolved: its link is old by the time the press is over
+    s.onPlayed = resolver && resolver.played ? () => resolver!.played!(preq, rctx) : undefined;
     const saved = !src.live ? deps.data.user.progress(s.key) : undefined;
     if (saved && shouldResume(saved, deps.data.user.isWatched(s.key)) && src.startPosition === undefined) src.startPosition = saved.pos;
     deps.marks('zap:load-called');

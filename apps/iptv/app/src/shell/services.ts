@@ -13,6 +13,7 @@ import { deviceLocale, perfMark } from '../platform/dom';
 import { appFetch } from '../platform/fetch';
 import { keepAwakeFor } from '../platform/keepAwake';
 import { keyMapFor } from '../platform/keys';
+import { sharedRouter } from '../platform/router';
 import { createPrefs, metaBase, pageProtocol, wantsMuted } from '../platform/storage';
 import { idbHotReader, spawnDataWorker, startInThreadHost } from '../platform/worker';
 import { PREF, type LoadedDiagnostics } from '../screens/settings/prefs';
@@ -50,6 +51,7 @@ export function createAppServices(plugins: AppPluginsUi): WebAppServices {
   const playback = createPlaybackController({
     createPlayer: () => createAppPlayer({ muted }),
     resolvers: plugins.resolvers,
+    http: sharedRouter,
     target,
     data,
     blocked: (source, idx) => isBlocked(data, source, 'live', idx),

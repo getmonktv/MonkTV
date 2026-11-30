@@ -50,6 +50,7 @@ const RULES = [
   ['catalog-store', 'sqlite.js', (s) => (HEAVY.includes(pkgOf(s)) || pkgOf(s).startsWith('expo') ? `references '${s}'` : null)],
   ...['source-m3u', 'source-xtream', 'source-stalker', 'source-jellyfin'].map((d) => [d, 'descriptor.js', (s, dyn) =>
     dyn ? `descriptor has a dynamic import of '${s}'` : s !== pkgOf(s) || !CONTRACTS.includes(s) ? `descriptor references '${s}' (only ${CONTRACTS.join(', ')} roots allowed)` : null]),
+  ...['index.js', 'resolver.js'].map((e) => ['source-stalker', e, (s) => (pkgOf(s) !== '@tuo/source-core' ? `references '${s}'` : null)]),
   ['web', 'index.js', (s) => (pkgOf(s) === 'subsrt-ts' || /native/.test(s) ? `player-web root references '${s}'` : null)],
   // Each build has only its own runtime: no web engine in the native one, and React and react-native-video only in ./surface.
   ['native', 'index.js', (s) => (s !== '@tuo/player-core' ? `player-native root references '${s}'` : null)],

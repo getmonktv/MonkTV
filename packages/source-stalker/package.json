@@ -1,7 +1,7 @@
 {
   "name": "@tuo/source-stalker",
   "version": "0.1.0",
-  "description": "Ministra/Stalker portal source plugin for @tuo/source-core. Phase 1 ships only ./descriptor (detection and form).",
+  "description": "Ministra/Stalker portal source plugin for @tuo/source-core (native builds): sign-in, bounded sync, series, short EPG, play links. ./descriptor is for every build.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -12,9 +12,17 @@
     "README.md"
   ],
   "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
     "./descriptor": {
       "types": "./dist/descriptor.d.ts",
       "import": "./dist/descriptor.js"
+    },
+    "./resolver": {
+      "types": "./dist/resolver.d.ts",
+      "import": "./dist/resolver.js"
     },
     "./package.json": "./package.json"
   },

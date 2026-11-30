@@ -88,6 +88,9 @@ export interface SourceCapabilities {
   needs: { forbiddenHeaders?: boolean; cors?: boolean };
   /** 'none': the user's own server, with no provider limit on streams (the app still plays one at a time). */
   streamLimit?: 'none';
+  /** Most requests one probe() may make, redirect hops included (default 1; more only when the protocol has to look for
+   *  its endpoint). The conformance kit checks it. */
+  probeRequests?: number;
 }
 export interface SourceInput { text?: string; fields?: Record<string, string>; fileName?: string }
 /** score: 0-100. Fixed table, tested: stalker get.php conjunction 95, xtream URL with creds 90, jellyfin fields 90, xtream triplet/fields 85,
@@ -101,12 +104,15 @@ export type DetectResult<Cfg = object> =
 
 /** Root entry of a source plugin: worker side (web/TV) or JS thread (RN). */
 export interface SourcePlugin<Cfg extends object = object> extends SourceDescriptor<Cfg> {
-  probe(cfg: Cfg, ctx: SourceContext): Promise<ProbeResult<Cfg>>;     // at most ONE request (conformance kit asserts)
+  probe(cfg: Cfg, ctx: SourceContext): Promise<ProbeResult<Cfg>>;     // at most capabilities.probeRequests (1) requests (conformance kit asserts)
   open(cfg: Cfg, ctx: SourceContext): SyncSession;
 }
 export type ProbeResult<Cfg> =
   | { ok: true; cfg: Cfg; account?: AccountInfo }
-  | { ok: false; reason: 'auth-rejected' | 'account-inactive' | 'not-this-protocol' | 'network' | 'cors' | 'mixed-content' | 'timeout' | 'transport-unsupported' };
+  | { ok: false; reason: 'auth-rejected' | 'account-inactive' | 'not-this-protocol' | 'network' | 'cors' | 'mixed-content' | 'timeout' | 'transport-unsupported'
+      | 'device-rejected' /* the account is bound to another device */ | 'moved' /* the server redirects to another origin, which got nothing */;
+      /** With 'moved' only: `scheme://host[:port]`, never a path or a query, for the user to enter. */
+      origin?: string };
 export interface AccountInfo { status?: 'active' | 'expired' | 'banned' | 'disabled' | string; expiresAt?: number; maxConnections?: number;
   activeConnections?: number; outputs?: readonly string[] /* informative only, §2.6 */; serverOffsetMin?: number; serverTz?: string; serverNow?: number }
 
@@ -174,11 +180,16 @@ export interface SourceRecord { id: SourceId; plugin: string; label: string; cfg
 
 // ── §2.4 Transport, request lanes, connection guard ─────────────────────────
 
-export interface FetchLike { (url: string, init?: { headers?: Record<string, string>; signal?: AbortSignalLike; credentials?: 'omit'; method?: 'GET' | 'HEAD' | 'POST'; body?: string }): Promise<ResponseLike> }
+export interface FetchLike { (url: string, init?: { headers?: Record<string, string>; signal?: AbortSignalLike; credentials?: 'omit'; method?: 'GET' | 'HEAD' | 'POST'; body?: string;
+  redirect?: 'follow' | 'manual' }): Promise<ResponseLike> }
 export interface HttpRouter { for(url: string): HttpClient }   // one HttpClient (budget) per host, created lazily
 export interface HttpClient {
   get(url: string, o?: { as?: 'json' | 'text' | 'bytes'; headers?: Record<string, string>; signal?: AbortSignalLike;
                          timeoutMs?: number; lane?: 'foreground' | 'background'; maxBytes?: number;
+                         /** 'manual': a 3xx is the result (`headers('location')`) and nothing is sent to its target. For a
+                          *  request with identity in its headers or query: a followed redirect sends them on to other
+                          *  origins. Omitted: the transport follows. A browser hides the 3xx ('cors'). */
+                         redirect?: 'follow' | 'manual';
                          /** A JSON body: the request is a POST (sign-in calls of media servers). Same lanes and limits. */
                          post?: string }): Promise<HttpResult>;
 }
@@ -282,7 +293,7 @@ export type AddSourceResult =
   /** The best candidate cannot run in this build (e.g. Stalker on web/TV). */
   | { status: 'unavailable'; detection: DetectResult & { available: false } }
   /** The probe failed and no fallback applies. */
-  | { status: 'failed'; detection: DetectResult; reason: Extract<ProbeResult<object>, { ok: false }>['reason'] }
+  | { status: 'failed'; detection: DetectResult; reason: Extract<ProbeResult<object>, { ok: false }>['reason']; origin?: string /* with 'moved' */ }
   /** The probe never reached the provider: the host is in a local cooldown (after a 401/403 or 429/503; retry at
    *  `retryAt`) or the caller aborted. Not a probe outcome of DESIGN §3: no record is created, nothing is scheduled. */
   | { status: 'retry-later'; detection: DetectResult; reason: 'cooldown' | 'aborted'; retryAt?: number }

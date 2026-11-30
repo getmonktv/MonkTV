@@ -15,6 +15,7 @@ export default {
   resolvers: {
     m3u: () => import('@tuo/source-m3u/resolver').then((m) => m.m3uResolver as PlayResolver),
     xtream: () => import('@tuo/source-xtream/resolver').then((m) => m.xtreamResolver as PlayResolver),
+    stalker: () => import('@tuo/source-stalker/resolver').then((m) => m.stalkerResolver as PlayResolver),
     jellyfin: () => import('@tuo/source-jellyfin/resolver').then((m) => m.jellyfinResolver as PlayResolver),
   },
   meta: [cinemetaEntry, tmdbEntry],

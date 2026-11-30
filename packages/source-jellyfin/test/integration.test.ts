@@ -191,6 +191,14 @@ describe('sync', () => {
     const t = await sync(cfg, makeCtx(), { limits: limits({ maxTotalRows: 10 }) });
     expect([t.rec.movie.length, t.rec.series.length]).toEqual([10, 0]);
   });
+
+  it('where nothing may be parsed at once (no worker: jsonParseMaxBytes 0) a page still has its own limit', async () => {
+    const jf = await mock({ movies: 60 });
+    const cfg = await signIn(jf.url);
+    const { reports } = await sync(cfg, makeCtx(), { kinds: ['movie'], limits: limits({ jsonParseMaxBytes: 0, maxRows: { live: 0, movie: 50, series: 0 } }) });
+    expect(reports.map((r) => r.rows)).toEqual([50]);
+  });
+
   it('backpressure and pause: no request while a batch is being stored or while paused', async () => {
     const jf = await mock({ movies: 1100 });
     const cfg = await signIn(jf.url);

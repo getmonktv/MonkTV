@@ -30,10 +30,11 @@ describe('form generation from the real descriptors', () => {
     const f = formFields(M, WEB, s);
     expect(f.map((x) => [x.key, x.disabled, x.reason, x.note])).toEqual([['url', false, undefined, undefined], ['text', true, 'file-unsupported', s.fileNotHere]]);
   });
-  it('stalker: portal + MAC, disabled on web (needs the native app), enabled on Android', () => {
+  it('stalker: portal + MAC (then optional fields), disabled on web (needs the native app), enabled on Android', () => {
     const web = formFields(S, WEB, s);
-    expect(web.map((x) => [x.key, x.kind, x.disabled, x.reason])).toEqual([['portal', 'url', true, 'plugin-unavailable'], ['mac', 'mac', true, 'plugin-unavailable']]);
-    expect(web.map((x) => x.note)).toEqual([undefined, undefined]);  // the form says it once
+    expect(web.slice(0, 2).map((x) => [x.key, x.kind])).toEqual([['portal', 'url'], ['mac', 'mac']]);
+    expect(web.length).toBeGreaterThan(2);
+    expect(web.every((x) => x.disabled && x.reason === 'plugin-unavailable' && x.note === undefined)).toBe(true);  // the form says it once
     const native = formFields(S, ANDROID, s);
     expect(native.every((x) => !x.disabled)).toBe(true);
     expect(validateForm(native, { portal: 'https://portal.example.invalid/c/', mac: 'zz' }, s).mac).toMatch(/MAC/);

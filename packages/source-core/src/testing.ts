@@ -145,12 +145,13 @@ export async function runSourceConformance<Cfg extends object>(o: ConformanceOpt
     if (requests !== before) fail('detect-pure', `detect made ${requests - before} request(s)`);
   }
 
-  // 2. probe: at most one request.
+  // 2. probe: at most `capabilities.probeRequests` requests (default 1).
   {
     const before = requests;
     try { await o.plugin.probe(o.cfg, ctxWith(never)); } catch (e) { fail('error', `probe threw: ${e instanceof Error ? e.message : String(e)}`); }
     await sleep(0);
-    if (requests - before > 1) fail('probe-requests', `probe made ${requests - before} requests (max 1)`);
+    const max = o.plugin.capabilities.probeRequests ?? 1;
+    if (requests - before > max) fail('probe-requests', `probe made ${requests - before} requests (max ${max})`);
   }
 
   const limits: IngestLimits = INGEST_LIMITS[target.deviceClass];

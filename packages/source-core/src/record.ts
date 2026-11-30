@@ -92,7 +92,7 @@ function labelOf(input: SourceInput, d: SourceDescriptor): string {
   return l && l.trim() ? l.trim() : d.label;
 }
 
-/** detect → probe → record, per the DESIGN §3 probe-outcome table. Makes at most one probe request. */
+/** detect → probe → record, per the DESIGN §3 probe-outcome table. Runs one probe (its request limit: capabilities.probeRequests). */
 export async function addSource(input: SourceInput, deps: SourceDeps): Promise<AddSourceResult> {
   const results = detectInput(input, deps.descriptors, deps.target, deps.inBuild ? { inBuild: deps.inBuild } : {});
   const best = results[0];
@@ -155,8 +155,11 @@ export async function addSource(input: SourceInput, deps: SourceDeps): Promise<A
       };
       return { status: 'kept-m3u', record, detection: best, reason: probe.reason, nextProbeAt };
     }
-    default:
-      return { status: 'failed', detection: best, reason: probe.reason };
+    default: {
+      const out: AddSourceResult = { status: 'failed', detection: best, reason: probe.reason };
+      if (probe.origin !== undefined) out.origin = probe.origin;
+      return out;
+    }
   }
 }
 
