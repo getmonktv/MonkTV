@@ -2935,14 +2935,12 @@ describe('a direct link', () => {
   it('leaving the page while it opens stops it', async () => {
     let answer = (_v: never[]): void => undefined;
     const x = ours({ accountIds: () => new Promise((r) => { answer = r; }) });
-    const leave = new AbortController();
-    const p = x.c.play(target(OURS), leave.signal);
+    expect(await x.c.play(target(OURS), new AbortController().signal)).toBe(true); // Player is shown now
     await vi.advanceTimersByTimeAsync(0);
-    leave.abort();
+    void x.c.stop();                                     // its Back, and the Shell on a screen without video
     answer([]);
     await vi.advanceTimersByTimeAsync(10);
-    expect(await p).toBe(false);
-    expect([x.player.loads.length, x.guard.inUse]).toEqual([0, 0]);
+    expect([x.player.loads.length, x.guard.inUse, x.c.state().status]).toEqual([0, 0, 'idle']);
   });
 
   it('hide closes it; show matches and checks again', async () => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-// Presses on the real controller, as the screens make them: the newest one wins, leaving cancels a play that is still
-// starting, and a finished or replaced press never stops a stream. The screen tests cover Live, Guide, Home, Search and
-// Detail with delayed rows and plays; start-play.limits.test.tsx the whole app.
+// Presses on the real controller, as the screens make them: the newest one wins, leaving cancels a press that still
+// reads its row, the Player is shown while the stream opens, and a press never stops a stream. The screen tests cover
+// Live, Guide, Home, Search and Detail with delayed rows and plays; start-play.limits.test.tsx the whole app.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, renderHook } from '@testing-library/react';
 import type { PlayTarget } from '../contracts';
@@ -61,6 +61,7 @@ describe('start-play', () => {
     await first;
     b.open();
     await second;
+    await settle();
     expect([x.loads, shown]).toEqual([[2], [2]]);
   });
 
@@ -108,31 +109,52 @@ describe('start-play', () => {
     expect(stop).not.toHaveBeenCalled();
     g.open();
     await second;
+    await settle();
     expect([shown, x.loads]).toEqual([[2], [2]]);
   });
 
-  it('a press that plays nothing after replacing one that is still opening stops that one', async () => {
+  it('is answered while its stream still opens, and the screen left behind does not stop it', async () => {
+    const { o, x, shown, left, press, stop } = setup();
+    const g = gate();
+    o.hold = g.wait;
+    await press(none, 1);
+    expect([shown, x.loads, x.playback.state().status]).toEqual([[1], [], 'loading']);
+    left.abort();                                         // the Player is over it now
+    g.open();
+    await settle(1_000);
+    expect([x.loads, x.leases, stop.mock.calls.length]).toEqual([[1], 1, 0]);
+  });
+
+  it('without a signal (Player) it is answered when the stream has opened', async () => {
+    const { o, x } = setup();
+    const g = gate(), done = vi.fn();
+    o.hold = g.wait;
+    void x.playback.play(req(1)).then(done);
+    await settle(1_000);
+    expect(done).not.toHaveBeenCalled();
+    g.open();
+    await settle();
+    expect([done.mock.calls.length, x.loads]).toEqual([1, [1]]);
+  });
+
+  it('a press that plays nothing leaves the one that still opens alone', async () => {
     for (const nothing of [() => Promise.reject(new Error('row')), () => Promise.resolve(undefined)]) {
       const { o, x, shown, left, press, stop } = setup();
       const g = gate();
       o.hold = g.wait;
-      const first = press(none, 1);
-      await settle();
+      await press(none, 1);
       expect(await x.playback.play(nothing, left.signal)).toBe(false);
-      expect(stop).toHaveBeenCalledTimes(1);
       g.open();
-      await first;
-      left.abort();
       await settle(1_000);
-      expect([shown, x.loads, x.leases, stop.mock.calls.length]).toEqual([[], [], 0, 1]);
+      expect([shown, x.loads, x.leases, stop.mock.calls.length]).toEqual([[1], [1], 1, 0]);
     }
   });
 
   it('CH± drops a press that reads its row, only when there is a channel to step from', async () => {
     for (const [name, before, plays, acts] of [
-      ['a channel plays', async (s) => { await s.press(none, 1009); }, [1009, 1010], true],
+      ['a channel plays', async (s) => { await s.press(none, 1009); await settle(); }, [1009, 1010], true],
       ['a channel failed', async (s) => { s.o.active = 5; const p = s.press(none, 1009); await settle(6_000); await p; s.o.active = 0; }, [1010], true],
-      ['its stream is closing', async (s) => { await s.press(none, 1009); s.o.stopMs = 500; void s.x.playback.stop(); }, [1009, 1001], false],
+      ['its stream is closing', async (s) => { await s.press(none, 1009); await settle(); s.o.stopMs = 500; void s.x.playback.stop(); }, [1009, 1001], false],
       ['a film plays', async (s) => { await s.x.playback.play(req(9, 'movie')); }, [9, 1001], false],
       ['nothing plays', async () => undefined, [1001], false],
     ] as [string, (s: ReturnType<typeof setup>) => Promise<void>, number[], boolean][]) {
@@ -148,51 +170,45 @@ describe('start-play', () => {
     }
   });
 
-  it('a replaced play that still opens: CH± has nothing to step from; a newer play, a failure or leaving ends it', async () => {
+  it('a play that still opens waits for a newer press that reads: one stream opens, whatever that press does', async () => {
     const after: [string, (s: ReturnType<typeof setup>, row: ReturnType<typeof gate>) => void, number[], number][] = [
-      ['CH±', (s) => { expect(s.x.playback.zap(1)).toBe(false); }, [2], 0],
-      ['a newer play', (_s, row) => { row.open(); }, [2], 0],
-      ['a failed row', (_s, row) => { row.fail(new Error('row')); }, [], 1],
-      ['leaving', (s) => { s.left.abort(); }, [], 1],
+      ['CH±', (s) => { expect(s.x.playback.zap(1)).toBe(true); }, [1009], 1010],
+      ['it plays', (_s, row) => { row.open(); }, [1009, 2], 2],
+      ['its row fails', (_s, row) => { row.fail(new Error('row')); }, [1009], 1009],
+      ['leaving', (s) => { s.left.abort(); }, [1009], 1009],
     ];
-    for (const [name, act, want, stops] of after) {
+    for (const [name, act, shown, loads] of after) {
       const s = setup();
       const g = gate(), row = gate();
       s.o.hold = g.wait;
-      const first = s.press(none, 1);
-      await settle();
+      await s.press(none, 1009);
       const second = s.press(row.wait, 2);
       g.open();
       await settle(5_000);
-      expect([s.shown, s.x.loads, s.x.leases], name).toEqual([[], [], 0]); // it opens nothing before the newer press has its row
+      expect([s.x.loads, s.x.leases], name).toEqual([[], 0]); // it opens nothing before the newer press has its row
       act(s, row);
       row.open();
-      await Promise.all([first, second]);                  // neither is left waiting
-      expect([s.shown, s.x.loads], name).toEqual([want, want]);
-      expect(s.stop, name).toHaveBeenCalledTimes(stops);
-      s.left.abort();
-      expect(s.stop, name).toHaveBeenCalledTimes(stops);
+      await second;
+      await settle(5_000);
+      expect([s.shown, s.x.loads, s.x.leases, s.stop.mock.calls.length], name).toEqual([shown, [loads], 1, 0]);
     }
   });
 
-  it('unmounting leaves: a play that is opening is stopped once, a row still being read is only dropped', async () => {
+  it('unmounting leaves: a row still being read is dropped, a play that opens belongs to the Player', async () => {
     const { o, x, shown, press, stop } = setup();
     const g = gate(), row = gate();
     o.hold = g.wait;
     const a = renderHook(() => useLeave());
-    const opening = press(none, 1, a.result.current);
-    await settle();
+    await press(none, 1, a.result.current);
     a.rerender();
-    expect(stop).not.toHaveBeenCalled();
     a.unmount();
-    g.open();
-    await opening;
-    expect(stop).toHaveBeenCalledTimes(1);
     const b = renderHook(() => useLeave());
     const reading = press(row.wait, 2, b.result.current);
     b.unmount();
     row.open();
     await reading;
-    expect([shown, x.loads, x.leases, stop.mock.calls.length]).toEqual([[], [], 0, 1]);
+    g.open();
+    await settle(1_000);
+    expect([shown, x.loads, x.leases, stop.mock.calls.length]).toEqual([[1], [1], 1, 0]);
   });
 });

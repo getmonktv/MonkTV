@@ -86,9 +86,9 @@ export const ADDONS = 'addons';
 export type ReadTarget = (current: () => boolean) => Promise<PlayTarget | undefined>;
 export interface PlaybackController {             // owns the single player layer (§5.12), the lease, the zap debounce and which play action is the newest
   /** A press: the newest play action from this call on. Every newer one, stop and retry replace it, also while it reads;
-   *  a live channel that already plays or opens is not opened again. With `signal` the stream is the caller's until this
-   *  answers: an abort (its screen is left), or a newer press that plays nothing, stops it. Answers true when the caller
-   *  should show it now, whatever channel CH± moved it to. */
+   *  a live channel that already plays or opens is not opened again. With `signal` it answers as soon as the stream starts
+   *  to open (state() is already 'loading'): true = the caller shows it now, and the wait or the error is seen there. An
+   *  abort before that (its screen is left) starts nothing. Without `signal` it answers when the stream has opened or failed. */
   play(what: PlayTarget | ReadTarget, signal?: AbortSignal): Promise<boolean>;
   /** CH±. False when there is no live channel to step from: then it changes nothing, and a press that still reads goes on. */
   zap(delta: 1 | -1): boolean;

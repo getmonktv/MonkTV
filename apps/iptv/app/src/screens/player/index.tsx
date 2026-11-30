@@ -26,7 +26,7 @@ import { indexOfRow, notePlayed, readChannel, resolveRow, useLiveSession } from 
 import { setClockSkew, useNowSec } from '../live/ticker';
 import { useLeave } from '../start-play';
 import { clockOf, fmt } from '../text';
-import { Bar, Chip, Pill, RoundButton, type RoundAction } from './controls';
+import { Bar, Chip, Pill, RoundButton, SeekBar, type RoundAction } from './controls';
 import { ChannelSheet, MiniGuide, TrackSheet, type SheetKeys } from './Sheets';
 import { neighbour, useHeldOk, usePlayback, usePosition, type Action } from './state';
 import { playerStrings, type PlayerStrings } from './strings';
@@ -36,6 +36,9 @@ import { Pressable } from '../../ui/Pressable';
 export const HUD_HIDE_MS = 5000;
 /** How long a seek's jump stays on screen; seeks closer than this add up. */
 const SEEK_NOTE_MS = 1200;
+/** After a drag the bar stays at its target until the film is this near to it, or for this long when it never gets there. */
+const SEEK_NEAR_S = 3;
+const SEEK_WAIT_MS = 15_000;
 
 type Overlay = 'none' | 'channels' | 'recent' | 'guide' | 'audio' | 'text';
 
@@ -373,7 +376,7 @@ export function Screen({ params, nav }: ScreenProps) {
                       {known?.now ? <Text style={look.title} numberOfLines={1}>{known.now.title}</Text> : null}
                     </View>
                   ) : null}
-                  <Position u={u} t={t} playback={playback} paused={st.status === 'paused'} />
+                  <Position key={st.key} u={u} t={t} playback={playback} paused={st.status === 'paused'} onUse={showHud} />
                 </>
               ) : <LiveNow u={u} t={t} live={st.live} nowSec={nowSec} now={now} next={known?.next} none={!!known} />}
               <View style={look.row} pointerEvents="box-none">
@@ -424,14 +427,33 @@ function LiveNow({ u, t, live, nowSec, now, next, none }: {
 }
 
 /** A film, an episode or a recording: the only part that follows the time. */
-function Position({ u, t, playback, paused }: { u: Ui; t: PlayerStrings; playback: PlaybackController; paused: boolean }): ReactElement {
+function Position({ u, t, playback, paused, onUse }: { u: Ui; t: PlayerStrings; playback: PlaybackController; paused: boolean; onUse(): void }): ReactElement {
   const look = styles(u);
-  const { at, duration } = usePosition(playback);
+  const { at: played, duration } = usePosition(playback);
   const ends = Number.isFinite(duration) && duration > 0;
+  /** Where the finger is; once let go, where the film is going until it gets there. */
+  const [target, setTarget] = useState<{ to: number; released?: boolean } | undefined>(undefined);
+  const arrived = !!target?.released && Math.abs(played - target.to) <= SEEK_NEAR_S;
+  useEffect(() => {
+    if (!target?.released) return undefined;
+    if (arrived) { setTarget(undefined); return undefined; }
+    const timer = setTimeout(() => setTarget(undefined), SEEK_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [target, arrived]);
+  const at = target ? target.to : played;
+  const drag = (v: number | undefined): void => { onUse(); setTarget(v === undefined ? undefined : { to: Math.floor(v * duration) }); };
+  const seek = (v: number): void => {
+    const to = Math.floor(v * duration);
+    onUse();
+    setTarget({ to, released: true });
+    playback.seekBy(to - playback.state().currentTime);
+  };
   return (
-    <View testID="player-position" pointerEvents="none">
-      <View style={look.line}><Bar u={u} value={ends ? at / duration : 0} /></View>
-      <View style={look.ends}>
+    <View testID="player-position" pointerEvents="box-none">
+      <View style={look.line}>
+        {ends ? <SeekBar u={u} value={at / duration} label={clockOf(at)} onDrag={drag} onSeek={seek} /> : <Bar u={u} value={0} />}
+      </View>
+      <View style={look.ends} pointerEvents="none">
         <Text style={look.time}>{`${paused ? `${t.paused}  ` : ''}${clockOf(at)} / ${Number.isFinite(duration) ? clockOf(duration) : '--:--'}`}</Text>
         {ends ? <Text style={[look.dim, look.next]}>{fmt(t.minutesLeft, { n: Math.ceil(Math.max(0, duration - at) / 60) })}</Text> : null}
       </View>

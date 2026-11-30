@@ -198,7 +198,7 @@ function Live({ params, nav, u, source, section: s, version, t }: LiveProps) {
     });
   }, [playback]);
   const leave = useLeave();
-  /** The press whose channel is opening and not shown yet: Back cancels it, and does nothing else. */
+  /** The press that still reads its channel: Back cancels it, and does nothing else. */
   const opening = useRef<AbortController | undefined>(undefined);
   const playIndex = useCallback(async (i: number, fromList: boolean) => {
     if (s.flags[i]! & RowFlag.separator || isBlocked(data, source, 'live', i)) return;
@@ -396,13 +396,15 @@ function Live({ params, nav, u, source, section: s, version, t }: LiveProps) {
         if (st.digits) { clearDigits(); return true; }
         if (st.overlay !== 'none') { store.setState({ overlay: 'none' }); afterPaint(() => void setFocus(`live-ch-${store.getState().focused}`)); return true; }
         if (opening.current) { opening.current.abort(); return true; }
+        // The channel of the preview pane that is still opening: Back cancels it too.
+        if (playback.state().status === 'loading' && playback.state().layout === 'preview') { void playback.stop(); return true; }
         if (st.pane === 'list') { store.setState({ pane: 'rail' }); void setFocus(`live-rail-${store.getState().railFocus}`); return true; }
         nav.back();
         return true;
       }
       default: return false;
     }
-  }, [store, source, playIndex, clearDigits, commitDigits, zap, openFeeds, nav, pinOpen, blocked]);
+  }, [store, source, playIndex, clearDigits, commitDigits, zap, openFeeds, nav, pinOpen, blocked, playback]);
   useScreenKeys(host, keys, onKey);
 
 

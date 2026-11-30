@@ -262,6 +262,35 @@ describe('button row with the remote', () => {
     expect(h.playback.callsOf('zap')).toEqual([]);
   });
 
+  it('VOD: the bar is dragged: it follows the pointer, seeks once where it is let go, and waits there for the film', async () => {
+    const { h } = await movie();
+    renderWith(h, <Screen nav={h.nav} />);
+    await flush();
+    const bar = screen.getByTestId('player-seekbar'), position = () => screen.getByTestId('player-position').textContent;
+    const seeks = () => h.playback.callsOf('seekBy').map((c) => c.args[0]);
+    const drag = async (type: 'mouseDown' | 'mouseMove' | 'mouseUp', x: number) => {
+      fireEvent[type](bar, { clientX: x, button: 0, buttons: type === 'mouseUp' ? 0 : 1 });
+      await flush(50);
+    };
+    await drag('mouseDown', 100);
+    await drag('mouseMove', 200);                         // a quarter of the 800 px of the bar
+    expect(position()).toContain('22:30 / 1:30:00');
+    await flush(HUD_HIDE_MS - 1_000);
+    await drag('mouseMove', 400);
+    await flush(HUD_HIDE_MS - 1_000);                     // a long drag keeps the bar on screen
+    expect(position()).toContain('45:00 / 1:30:00');
+    expect(seeks()).toEqual([]);
+    const seek = h.playback.seekBy.bind(h.playback);
+    h.playback.seekBy = (n) => { seek(n); h.playback.setState({ currentTime: 65 }); }; // not there yet
+    await drag('mouseUp', 400);
+    expect(seeks()).toEqual([2700 - 65]);
+    expect(position()).toContain('45:00 / 1:30:00');
+    await act(async () => { h.playback.setState({ currentTime: 2699 }); });
+    await act(async () => { h.playback.setState({ currentTime: 2710 }); });
+    expect(position()).toContain('45:10 / 1:30:00');
+    expect([seeks().length, h.playback.state().status]).toEqual([1, 'playing']); // and it is no tap on the film
+  });
+
   it('mouse and touch: the buttons open their sheets, and a tap beside a sheet closes it', async () => {
     const { h } = await live();
     for (const [btn, sheet] of [['channels', 'player-channels'], ['recent', 'player-recent'], ['guide', 'player-guide']] as const) {

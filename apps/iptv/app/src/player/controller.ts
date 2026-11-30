@@ -9,8 +9,8 @@
 // sequence, and onStatus() alone drives background sync and keep-awake.
 // Which play action is the newest is decided here alone. `pending` is the newest press or CH± whose session has not
 // started: whatever is newer replaces it, so after each wait it goes on only while it is still `pending`. A stream opens
-// only when nothing is pending: else it waits, and then passes the checks again. `owner` is the press whose screen still
-// has to show the session (it passed a signal): an abort, or a newer press that plays nothing, stops that session.
+// only when nothing is pending: else it waits, and then passes the checks again. A press from a screen
+// answers when its session starts, so the wait is seen in the Player: there is no session that nobody shows.
 // ONE stream connection, always, whatever the account allows (the user's rule, 2026-11-30). As ARVIO does (#849 / #866 /
 // #867, IptvPlaybackConnections and LiveTvStreamGate), with the limit always 1: the old stream is really closed (its
 // requests cancelled, and that awaited), and then the new one opens at once. There is no setting, and NO fixed wait
@@ -218,8 +218,6 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   /** When the last tune opened a stream (load called): the zap burst window is measured from it. */
   let lastOpenAt = -Infinity;
   let pending: Pending | undefined;
-  /** Also the pending press, when the session is one that an older press opened and nobody shows yet. */
-  let owner: Pending | undefined;
   let progressTimer: ReturnType<typeof setInterval> | undefined;
   /** The app is hidden: no play starts. Show runs the newest one (what hide stopped, or a play made since) and restores
    *  the layout that hide replaced with 'hidden', unless a screen chose one meanwhile. What hide found in an error, or a
@@ -477,7 +475,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const lease = await guard.acquire(s.account.id, 'main');
     if (sess !== s) { lease.release(); return; }
     h.lease = lease;
-    lease.onRevoke(() => { h.lease = undefined; if (sess === s) { owner = undefined; void stopInternal(); } });
+    lease.onRevoke(() => { h.lease = undefined; if (sess === s) void stopInternal(); });
     const { signal } = loadAbort = new AbortController();
     const preq: import('@tuo/source-core').PlayRequest = { ref: req.ref, row: req.row };
     if (req.episode) preq.episode = req.episode;
@@ -727,26 +725,25 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     async play(what, signal) {
       if (signal && signal.aborted) return false;
       const me = newPending();
-      if (owner) owner = me;                              // it answers for the stream that nobody shows yet
       /** This press plays nothing (any more). */
-      const drop = (): void => {
-        if (owner === me) void api.stop();
-        else if (pending === me) { endPending(); void resumeSaved(); }
-      };
+      const drop = (): void => { if (pending === me) { endPending(); void resumeSaved(); } };
       if (signal) signal.addEventListener('abort', drop);
       try {
         const target = typeof what === 'function' ? await what(() => pending === me).catch(() => undefined) : what;
         if (pending !== me) return false;
         if (!target) { drop(); return false; }
         const req: Req = Object.assign({}, target, { of: deps.data.section(target.ref.source, target.ref.kind) });
-        owner = signal && me;
         if (sess && playsIt(req)) {
           sess.req = Object.assign({}, sess.req, req.idx === undefined ? {} : { idx: req.idx, of: req.of });
           keep(sess);
-        } else await begin(req);
-        return !signal || owner === me;
+        } else {
+          const opened = begin(req);
+          // With a signal the caller shows the Player now, and the wait or the error is seen there. Waiting here left the
+          // pressed screen as it was until the stream had loaded, as if nothing had happened.
+          if (!signal) await opened;
+        }
+        return true;
       } finally {
-        if (owner === me) owner = undefined;
         if (signal) signal.removeEventListener('abort', drop);
       }
     },
@@ -758,8 +755,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     },
     zap(delta) {
       const s = sess;
-      // An older press opened what nobody shows yet and the pending one replaces it: there is nothing to step from.
-      if (!s || hidden || s.req.ref.kind !== 'live' || (pending && owner === pending)) return false;
+      if (!s || hidden || s.req.ref.kind !== 'live') return false;
       const list = zapList(s);
       if (!list || !list.length) return false;
       const t = Date.now();
@@ -773,7 +769,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       return true;
     },
     stop(o) {
-      resume = owner = undefined;
+      resume = undefined;
       if (!(o && o.keepPress)) endPending();
       if (st.saved) set({ saved: undefined });
       return stopInternal();

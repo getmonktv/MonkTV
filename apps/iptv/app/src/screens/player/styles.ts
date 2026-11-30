@@ -50,6 +50,8 @@ export const styles = themed((u) => {
     stateFirst: { marginLeft: 0 },
     title: { ...(u.stacked ? u.type.h2 : u.type.h1), color: color.text, marginTop: u.stacked ? 4 : u.px(14), ...SHADOW },
     bar: { flex: 1, minWidth: 0, justifyContent: 'center', marginTop: u.stacked ? 6 : u.px(22), marginBottom: u.stacked ? 6 : u.px(22) },
+    // The touch area of the seek bar: a finger needs more than the bar's own height.
+    seek: { flex: 1, minWidth: 0, justifyContent: 'center', minHeight: u.stacked ? 44 : u.px(48), cursor: 'pointer', userSelect: 'none', touchAction: 'none' },
     time: { ...u.type.meta, color: color.text, fontVariant: ['tabular-nums'] },
     timeLeft: { marginRight: u.stacked ? 10 : u.px(20) },
     timeRight: { marginLeft: u.stacked ? 10 : u.px(20) },

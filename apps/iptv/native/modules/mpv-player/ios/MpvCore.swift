@@ -9,6 +9,8 @@ enum MpvEvent {
   case httpError(Int)
   case certificateError
   case time(Double), duration(Double), paused(Bool), buffering(Bool)
+  /// The shape of the picture, with its aspect ratio and rotation applied.
+  case picture(Double, Double)
   /// mpv's track-list, as JSON.
   case tracks(String)
 }
@@ -16,12 +18,15 @@ enum MpvEvent {
 /// One libmpv player for one source (its documented client API and stream_cb API). It outlives its view until mpv has gone.
 final class MpvCore {
   private var mpv: OpaquePointer?
+  /// mpv draws on it until it has gone, also when its view is gone.
+  private let layer: CAMetalLayer
   private let source: HttpSource?
   private let onEvent: (MpvEvent) -> Void
   private let queue = DispatchQueue(label: "dev.tuo.mpv")
-  /// Both only on `queue`.
+  /// All only on `queue`.
   private var over = false
   private var whenOver: [() -> Void] = []
+  private var width = 0.0, height = 0.0
 
   /// Main thread only: the players whose file or request may still be open, also of views that are gone.
   private static var alive: [MpvCore] = []
@@ -44,6 +49,7 @@ final class MpvCore {
   init?(layer: CAMetalLayer, source: HttpSource?, options: [(String, String)], onEvent: @escaping (MpvEvent) -> Void) {
     guard let m = mpv_create() else { return nil }
     mpv = m
+    self.layer = layer
     self.source = source
     self.onEvent = onEvent
     mpv_request_log_messages(m, "warn") // only to find the HTTP status or a certificate that was refused: the text has URLs and is never passed on
@@ -57,6 +63,8 @@ final class MpvCore {
       // Reconnects belong to the app, and HLS never fetches two segments at once.
       ("stream-lavf-o", "reconnect=0"), ("demuxer-lavf-o", "http_multiple=0"),
       ("autoload-files", "no"),
+      // Subtitles stay on the picture: the view may cut off the black edges of the canvas (MpvPlayerView).
+      ("sub-use-margins", "no"),
       // Off, mpv would not open what a playlist points to: only HLS needs it.
       ("access-references", source == nil ? "yes" : "no"),
       ("tls-verify", "yes"), ("tls-ca-file", Certificates.file),
@@ -67,7 +75,8 @@ final class MpvCore {
       mpv_stream_cb_add_ro(m, "tuo", Unmanaged.passUnretained(s).toOpaque(), openSource)
     }
     for (name, format) in [("time-pos", MPV_FORMAT_DOUBLE), ("duration", MPV_FORMAT_DOUBLE), ("pause", MPV_FORMAT_FLAG),
-                           ("paused-for-cache", MPV_FORMAT_FLAG), ("track-list", MPV_FORMAT_STRING)] {
+                           ("paused-for-cache", MPV_FORMAT_FLAG), ("track-list", MPV_FORMAT_STRING),
+                           ("dwidth", MPV_FORMAT_DOUBLE), ("dheight", MPV_FORMAT_DOUBLE)] {
       mpv_observe_property(m, 0, name, format)
     }
     mpv_set_wakeup_callback(m, { me in
@@ -173,6 +182,12 @@ final class MpvCore {
     switch (name, p.format) {
     case ("time-pos", MPV_FORMAT_DOUBLE): onEvent(.time(data.assumingMemoryBound(to: Double.self).pointee))
     case ("duration", MPV_FORMAT_DOUBLE): onEvent(.duration(data.assumingMemoryBound(to: Double.self).pointee))
+    case ("dwidth", MPV_FORMAT_DOUBLE):
+      width = data.assumingMemoryBound(to: Double.self).pointee
+      if width > 0, height > 0 { onEvent(.picture(width, height)) }
+    case ("dheight", MPV_FORMAT_DOUBLE):
+      height = data.assumingMemoryBound(to: Double.self).pointee
+      if width > 0, height > 0 { onEvent(.picture(width, height)) }
     case ("pause", MPV_FORMAT_FLAG): onEvent(.paused(data.assumingMemoryBound(to: Int32.self).pointee != 0))
     case ("paused-for-cache", MPV_FORMAT_FLAG): onEvent(.buffering(data.assumingMemoryBound(to: Int32.self).pointee != 0))
     case ("track-list", MPV_FORMAT_STRING):

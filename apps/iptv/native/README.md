@@ -35,3 +35,8 @@ present").
 - `modules/mpv-player/scripts/cacert.mjs` writes the root certificates again.
 - Tests on the simulator (silent): `spike/run.sh all` (the module alone), and with `ENTRY=spike-app.tsx DRIVER=app-driver.mjs`
   the real app. `spike*.tsx` are never in the normal build.
+  These drivers bypass the screens: they count requests and do not show what a user sees.
+- **What a user sees:** `ENTRY=index.ts spike/run.sh build`, then `spike/ui.sh` (real taps on the normal app, silent). Look at
+  the pictures in `ios-build/tap-*.png`: a running clock is no proof of a picture. Keep the Mac's lid open.
+  `LINK_FILE=<file> spike/ui.sh -only-testing:Tap/TapTests/testR0_RealFilm` uses a real account: nothing plays while the panel
+  counts a connection, and at the end the app and its data are removed. Never commit its pictures.

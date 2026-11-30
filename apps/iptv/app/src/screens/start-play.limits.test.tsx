@@ -96,7 +96,7 @@ describe('b. OK on the channel that plays', () => {
     expect(a.playback.state().row!.name).toBe(a.section().name(3));
   });
 
-  it.each([['preview first', true], ['full screen', false]])('%s: a second OK while it opens keeps that one stream', async (_n, previews) => {
+  it.each([['preview first', true], ['full screen', false]])('%s: a second OK while it opens keeps that one stream, full screen', async (_n, previews) => {
     const a = await startApp({ previews, load: 500 });
     await ok(3);
     await flush(700);                                     // its stream is open and loads
@@ -104,7 +104,7 @@ describe('b. OK on the channel that plays', () => {
     await ok(3);
     await flush(10_000);
     expect(a.player.opened).toEqual([1003]);
-    playing(a, 1003, previews ? 'preview' : 'full', previews ? 'live' : 'player');
+    playing(a, 1003, 'full', 'player');                   // from the preview pane too: its second OK
   });
 });
 
@@ -182,18 +182,15 @@ describe('d. Player: CH± with nothing live to step from', () => {
 });
 
 describe("e. the Shell's CH±", () => {
-  it('Home: a press replaced the one that opens, so there is nothing to step from and CH± changes nothing', async () => {
+  it('Home: Player is there while the stream opens, and CH± steps from it', async () => {
     const a = await startApp({ screen: 'home', load: 3_000 });
-    const fav = async (i: number) => { fireEvent.click(screen.getByTestId(`fav-open-${i}`)); await flush(0); };
-    await fav(3);
-    await flush(3_100);                                   // its stream is open and loads
-    a.t.load = 50;
-    a.t.row = () => 1_500;
-    await fav(6);
+    fireEvent.click(screen.getByTestId('fav-open-3'));
+    await flush(3_100);                                    // its stream is open and loads
+    expect([a.top(), a.playback.state().status, a.playback.state().layout, a.player.opened]).toEqual(['player', 'loading', 'full', [1003]]);
     press('PageUp');
     await flush(25_000);
-    expect(a.player.opened).toEqual([1003, 1006]);
-    playing(a, 1006, 'full', 'player');
+    expect(a.player.opened).toEqual([1003, 1004]);
+    playing(a, 1004, 'full', 'player');
   });
 
   it('Search and Home: CH± while the press opens steps from it, and Player shows that channel', async () => {

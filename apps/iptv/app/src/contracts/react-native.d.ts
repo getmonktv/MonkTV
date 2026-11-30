@@ -65,6 +65,13 @@ declare module 'react-native' {
     hitSlop?: Insets | number;
     collapsable?: boolean;
     onKeyDown?: (e: KeyboardEvent) => void;
+    onStartShouldSetResponder?: (e: GestureResponderEvent) => boolean;
+    onMoveShouldSetResponder?: (e: GestureResponderEvent) => boolean;
+    onResponderTerminationRequest?: (e: GestureResponderEvent) => boolean;
+    onResponderGrant?: (e: GestureResponderEvent) => void;
+    onResponderMove?: (e: GestureResponderEvent) => void;
+    onResponderRelease?: (e: GestureResponderEvent) => void;
+    onResponderTerminate?: (e: GestureResponderEvent) => void;
   }
   export interface TextProps extends CommonProps {
     children?: React.ReactNode;
@@ -138,7 +145,10 @@ declare module 'react-native' {
   export interface ActivityIndicatorProps extends ViewProps { animating?: boolean; color?: ColorValue; size?: 'small' | 'large' | number }
 
   // ── Components (classes so each name is usable as a value and as an instance type) ──
-  export class View extends React.Component<ViewProps> { focus(): void; blur(): void }
+  export class View extends React.Component<ViewProps> {
+    focus(): void; blur(): void;
+    measureInWindow(cb: (x: number, y: number, width: number, height: number) => void): void;
+  }
   export class Text extends React.Component<TextProps> {}
   export class Image extends React.Component<ImageProps> {
     static prefetch(url: string): Promise<boolean>;

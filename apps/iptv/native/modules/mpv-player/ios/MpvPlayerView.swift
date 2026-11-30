@@ -14,6 +14,24 @@ struct MpvSource: Record {
   @Field var options: [String: String] = [:]
 }
 
+/// What mpv draws on. It reads the layer's size only when it sets up the video (MPVKit's issue 3), and the box of the player
+/// changes after that: hidden (1x1) to full screen, preview, a turned phone. So its size is the whole screen's and never
+/// changes; the view scales the layer. Both setters as in MPVKit's own example (MetalLayer.swift): MoltenVK may set 1x1
+/// to end a frame, and the screen's HDR mode can only be changed on the main thread.
+private final class Canvas: CAMetalLayer {
+  override var drawableSize: CGSize {
+    get { super.drawableSize }
+    set { if newValue.width > 1, newValue.height > 1 { super.drawableSize = newValue } }
+  }
+  override var wantsExtendedDynamicRangeContent: Bool {
+    get { super.wantsExtendedDynamicRangeContent }
+    set {
+      if Thread.isMainThread { super.wantsExtendedDynamicRangeContent = newValue }
+      else { DispatchQueue.main.sync { super.wantsExtendedDynamicRangeContent = newValue } }
+    }
+  }
+}
+
 /// One source per view, as on Android: a view never changes it.
 final class MpvPlayerView: ExpoView {
   let onState = EventDispatcher()
@@ -26,7 +44,11 @@ final class MpvPlayerView: ExpoView {
   var paused = false { didSet { if paused != oldValue { core?.set("pause", paused ? "yes" : "no") } } }
   var muted = false { didSet { if muted != oldValue { core?.set("mute", muted ? "yes" : "no") } } }
 
-  private let metal = CAMetalLayer()
+  private let metal = Canvas()
+  /// The size of `metal` in points, lying down: most videos are wide. Fixed before mpv starts.
+  private let canvas: CGSize
+  /// The shape of the picture (width by height), once mpv knows it.
+  private var picture = CGSize.zero
   private var core: MpvCore?
   private var started = false
   private var stopping: [(Bool) -> Void]?
@@ -36,13 +58,20 @@ final class MpvPlayerView: ExpoView {
   private var inBackground = false
   private var lastTime: CFTimeInterval = 0
   private var lastDuration: CFTimeInterval = 0
+  private var duration: Double?
+  private var sentDuration: Double?
 
   required init(appContext: AppContext? = nil) {
+    let screen = UIScreen.main, size = screen.nativeBounds.size, scale = screen.nativeScale
+    canvas = CGSize(width: max(size.width, size.height) / scale, height: min(size.width, size.height) / scale)
     super.init(appContext: appContext)
     clipsToBounds = true
     backgroundColor = .black
     metal.framebufferOnly = true
     metal.backgroundColor = UIColor.black.cgColor
+    metal.contentsScale = scale
+    metal.bounds = CGRect(origin: .zero, size: canvas)
+    metal.drawableSize = CGSize(width: (canvas.width * scale).rounded(), height: (canvas.height * scale).rounded())
     layer.addSublayer(metal)
     NotificationCenter.default.addObserver(self, selector: #selector(wentToBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
   }
@@ -67,12 +96,18 @@ final class MpvPlayerView: ExpoView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    let scale = window?.screen.nativeScale ?? UIScreen.main.nativeScale
+    place()
+  }
+
+  /// Scales the canvas so that the picture that mpv centred in it fits this view.
+  private func place() {
+    let shape = picture.width > 0 && picture.height > 0 ? picture : canvas
+    let fit = { (box: CGSize) in min(box.width / shape.width, box.height / shape.height) }
+    let scale = max(fit(bounds.size) / fit(canvas), 0.001) // a transform of 0 cannot be inverted
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    metal.frame = bounds
-    metal.contentsScale = scale
-    metal.drawableSize = CGSize(width: max(1, bounds.width * scale), height: max(1, bounds.height * scale))
+    metal.position = CGPoint(x: bounds.midX, y: bounds.midY)
+    metal.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
     CATransaction.commit()
   }
 
@@ -134,6 +169,12 @@ final class MpvPlayerView: ExpoView {
     return true
   }
 
+  private func sendDuration() {
+    guard let d = duration, d != sentDuration, due(&lastDuration) else { return }
+    sentDuration = d
+    onDuration(["seconds": d])
+  }
+
   private func handle(_ e: MpvEvent) {
     switch e {
     case .loaded: onState(["state": "loaded"])
@@ -148,9 +189,17 @@ final class MpvPlayerView: ExpoView {
       if let code = error {
         if let s = status { onFailure(["kind": "http", "status": s, "code": code]) } else { onFailure(["kind": badCertificate ? "tls" : "media", "code": code]) }
       } else { onState(["state": "ended"]) }
-    // At most 4 a second: the duration of a live channel changes with every frame.
-    case .time(let t): if due(&lastTime) { onTime(["seconds": t]) }
-    case .duration(let d): if due(&lastDuration) { onDuration(["seconds": d]) }
+    case .picture(let w, let h):
+      picture = CGSize(width: w, height: h)
+      place()
+    // At most 4 a second: the duration of a live channel changes with every frame. The last one is never lost: without
+    // it a film has no bar.
+    case .time(let t):
+      if due(&lastTime) { onTime(["seconds": t]) }
+      sendDuration()
+    case .duration(let d):
+      duration = d
+      sendDuration()
     case .tracks(let json): onTracks(["json": json])
     }
   }

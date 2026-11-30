@@ -358,27 +358,11 @@ describe('Live: a play that is still starting', () => {
     expect(h.playback.callsOf('stop')).toHaveLength(0);
   });
 
-  it('real controller: leaving during the account check opens nothing and leaves no lease', async () => {
-    const h = harness();
-    const g = gate();
-    const x = realPlayback(h, { active: 0, max: 1, hold: g.wait });
-    const { r } = await mount(h, { okPreviews: 1 });
-    await ok(3);
-    await flush(10);
-    expect(x.asks).toBe(1);
-    r.unmount();
-    g.open();
-    await flush(30_000);
-    expect(x.loads).toEqual([]);
-    expect(x.leases).toBe(0);
-    expect(x.playback.state()).toMatchObject({ status: 'idle', layout: 'hidden' });
-    expect(pushes(h)).toBe(0);
-  });
-  it('real controller: Back during the opening cancels it and keeps the focus; the next Back goes to the categories', async () => {
+  it('real controller: Back while the preview opens cancels it and keeps the focus; the next Back goes to the categories', async () => {
     const g = gate();
     const h = harness();
     const x = realPlayback(h, { active: 0, max: 1, hold: g.wait });
-    await mount(h, {});
+    await mount(h, { okPreviews: 1 });
     await ok(3);
     await flush(100);
     expect(x.asks).toBe(1);
@@ -461,13 +445,14 @@ describe('Live: CH± while an OK still reads its row', () => {
     expect(useLiveSession.getState().recent).toEqual([next - 1000, 3]); // the channel CH± opened, never row 6
   });
 
-  it.each([['full screen', undefined], ['preview first', previews]])('%s: with an older play that is still opening there is nothing to step from: the OK plays', async (_n, params) => {
+  it('CH± steps from a preview that still opens, too: the OK opens nothing', async () => {
     const h = harness();
     const g = gate();
     const x = realPlayback(h, { active: 0, max: 5, hold: g.wait });
-    await mount(h, params);
+    await mount(h, previews);
     await ok(3);                                          // waits for the panel
     await flush(10);
+    expect(x.playback.state()).toMatchObject({ status: 'loading', layout: 'preview' });
     const rows = holdRows(h);
     await ok(6);
     press('PageUp');
@@ -475,35 +460,26 @@ describe('Live: CH± while an OK still reads its row', () => {
     await flush(50);
     rows[0]!.open();
     await flush(5_000);
-    expect(x.loads).toEqual([1006]);
-    expect(x.leases).toBe(1);
-    expect(pushes(h)).toBe(params ? 0 : 1);
-    expect(x.playback.state().layout).toBe(params ? 'preview' : 'hidden'); // Player sets 'full' when it opens
+    expect(x.loads).toEqual([1004]);
+    expect([x.leases, pushes(h), x.playback.state().layout]).toEqual([1, 0, 'preview']);
   });
 
-  it.each([['full screen', undefined], ['preview first', previews]])('%s: the older play opens nothing while the OK reads its row, and CH± leaves the OK', async (_n, params) => {
+  it('a preview that still opens opens nothing while an OK reads its row, and that OK then plays', async () => {
     const h = harness();
     const g = gate();
     const x = realPlayback(h, { active: 0, max: 5, hold: g.wait });
-    const { r } = await mount(h, params);
+    await mount(h, previews);
     await ok(3);
     await flush(10);
     const rows = holdRows(h);
     await ok(6);
     g.open();
     await flush(5_000);                                   // the OK on 6 is newer than 1003
-    expect([x.loads, x.leases]).toEqual([[], 0]);
-    expect(pushes(h)).toBe(0);
-    expect(x.playback.state().layout).toBe('hidden');
-    press('PageUp');
+    expect([x.loads, x.leases, pushes(h)]).toEqual([[], 0, 0]);
     rows[0]!.open();
     await flush(5_000);
     expect(x.loads).toEqual([1006]);
-    expect(pushes(h)).toBe(params ? 0 : 1);
-    expect(x.playback.state().layout).toBe(params ? 'preview' : 'hidden');
-    r.unmount();                                          // handed over: leaving stops nothing
-    await flush(50);
-    expect(x.leases).toBe(1);
+    expect([x.leases, pushes(h), x.playback.state().layout]).toEqual([1, 0, 'preview']);
   });
 
   it('CH± from a preview that is still measured: the OK that reads its row opens nothing', async () => {
@@ -670,25 +646,29 @@ describe('Live: the old stream still closes (real Shell, Player and controller)'
     playing(x, 1003, 'full');
   });
 
-  it.each(closes)('T3, %d ms: OK (opening) > Home > back > OK on the same channel plays it', async (stopMs) => {
-    const { o, x, top, homeAndBack } = await app(false);
+  it.each(closes.flatMap((ms) => [[ms, 'preview'], [ms, 'full']] as const))('T3, %d ms, %s: leaving while it opens opens nothing; OK on the same channel plays it', async (stopMs, layout) => {
+    const { o, x, top, homeAndBack } = await app(layout === 'preview');
+    const leave = layout === 'preview' ? homeAndBack : async () => { expect(top()).toBe('player'); press('Escape'); await flush(5); expect(top()).toBe('live'); };
     await ok(3);                                          // the player exists, idle
     await flush(15_000);
-    press('Escape');
+    await leave();
     await flush(30_000);                                  // a cold start: the panel is asked
     const g = gate();
     Object.assign(o, { hold: g.wait, stopMs });
     await ok(6);
     await flush(stopMs + 50);
-    expect(x.asks).toBe(2);                               // waits for the panel
-    await homeAndBack();
+    expect([x.asks, x.playback.state().status]).toEqual([2, 'loading']); // waits for the panel
+    await leave();
     g.open();
     o.hold = undefined;
+    await flush(10_000);
+    expect([x.loads, x.leases]).toEqual([[1003], 0]);
+    expect(x.playback.state()).toMatchObject({ status: 'idle', layout: 'hidden' });
     await ok(6);
     await flush(10_000);
     expect(x.loads).toEqual([1003, 1006]);
-    expect(top()).toBe('player');
-    playing(x, 1006, 'full');
+    expect(top()).toBe(layout === 'preview' ? 'live' : 'player');
+    playing(x, 1006, layout);
   });
 
   it.each(closes)('T6, %d ms: preview > Home > back > OK on the same channel plays it in the preview', async (stopMs) => {
