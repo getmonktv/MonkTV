@@ -40,6 +40,7 @@ const ENGINE_NAME: Record<EngineId, string> = {
   hlsjs: 'hls.js',
   shaka: 'Shaka Player',
   mpegts: 'mpegts.js',
+  media3: 'Media3',
 };
 
 export const MSE_ENGINES: EngineId[] = ['hlsjs', 'shaka', 'mpegts'];

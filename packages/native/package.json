@@ -1,0 +1,44 @@
+{
+  "name": "@tuo/player-native",
+  "version": "0.1.0",
+  "description": "Android runtime of @tuo/player: createNativePlayer and one video surface on react-native-video 6 (Media3), used through its documented props and ref commands.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./surface": {
+      "types": "./dist/surface.d.ts",
+      "import": "./dist/surface.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@tuo/player-core": "workspace:0.1.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-native": "*",
+    "react-native-video": "^6.19.3"
+  },
+  "devDependencies": {
+    "react": "19.3.0",
+    "react-native": "npm:react-native-tvos@0.88.1-0",
+    "react-native-video": "6.19.3"
+  },
+  "testedPeers": {
+    "react-native-video": "6.19.3"
+  }
+}

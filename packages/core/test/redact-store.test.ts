@@ -7,6 +7,13 @@ describe('redact', () => {
     expect(redactUrl('https://a/x.m3u8?token=abc&q=1&Signature=zz&api_key=k#t')).toBe('https://a/x.m3u8?token=***&q=1&Signature=***&api_key=***#t');
     expect(redactUrl('https://a/x.m3u8')).toBe('https://a/x.m3u8');
   });
+  it('masks the portal identity parameters, by exact name only', () => {
+    expect(redactUrl('http://p/play/live.php?mac=00%3A1A&stream=7&play_token=t&extension=ts')).toBe('http://p/play/live.php?mac=***&stream=7&play_token=***&extension=ts');
+    expect(redactUrl('http://p/portal.php?action=do_auth&login=me&password=pw&MAC=00:1A')).toBe('http://p/portal.php?action=do_auth&login=***&password=***&MAC=***');
+    expect(redactUrl('http://p/x?%6Dac=00&mac')).toBe('http://p/x?%6Dac=***&mac');
+    expect(redactUrl('http://p/x?machine=1&macro=2&loginless=3&hmac_alg=4')).toBe('http://p/x?machine=1&macro=2&loginless=3&hmac_alg=4');
+    expect(redact({ message: 'failed http://p/portal.php?login=me&mac=00 now' })).toEqual({ message: 'failed http://p/portal.php?login=***&mac=*** now' });
+  });
   it('masks headers and nested URLs and messages', () => {
     const r = redact({ source: { url: 'https://a/v?auth=s', headers: { Authorization: 'Bearer x' } }, message: 'failed https://a/v?session=1 now', n: 1 });
     expect(r).toEqual({ source: { url: 'https://a/v?auth=***', headers: { Authorization: '***' } }, message: 'failed https://a/v?session=*** now', n: 1 });

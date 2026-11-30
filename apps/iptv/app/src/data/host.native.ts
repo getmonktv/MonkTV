@@ -5,7 +5,9 @@ import { createSecureStoreSecrets, createSqliteBackend } from '@tuo/catalog-stor
 import { CryptoDigestAlgorithm, digest, getRandomValues } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { openDatabaseAsync } from 'expo-sqlite';
+import { breathe } from '../platform/breathe.native';
 import { appFetch } from '../platform/fetch';
+import { slicedReader } from '../platform/slices';
 import { localPortPair, type PortLike } from './rpc';
 import { createDataHost } from './worker-main';
 
@@ -21,13 +23,18 @@ export function startNativeHost(): PortLike {
     fetch: appFetch,
     loadEpgAddon: async () => {
       const [xmltv, gunzip] = await Promise.all([import('@tuo/epg-xmltv'), import('@tuo/epg-xmltv/gunzip')]);
-      return { ingestXmltv: xmltv.ingestXmltv, pickGunzip: gunzip.pickGunzip };
+      return {
+        ingestXmltv: xmltv.ingestXmltv,
+        // A small compressed piece can be a large piece of XML: what comes out is sliced again.
+        pickGunzip: async () => { const g = await gunzip.pickGunzip(); return (c) => slicedReader(g(c), breathe); },
+      };
     },
     pinCrypto: {
       sha256: (d) => digest(CryptoDigestAlgorithm.SHA256, d as Uint8Array<ArrayBuffer>),
       randomBytes: (n) => getRandomValues(new Uint8Array(n)),
     },
     thread: 'ui',
+    breathe,
   }).serve(host);
   return ui;
 }

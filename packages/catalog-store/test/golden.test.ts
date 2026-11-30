@@ -39,18 +39,18 @@ const SERIES: SeriesRow[] = [{ rid: 2 ** 31, name: 'Serie', cats: [0], cover: 'h
 const ep = (series: string | number, rid: number, loc: EpisodeRow['loc']): EpisodeRow => ({ series, rid, season: 1, ep: rid, loc });
 
 describe('golden columns of one section', () => {
-  const cols = (b: SectionBuilder) => {
-    const p = b.finish();
+  const cols = async (b: SectionBuilder) => {
+    const p = await b.finish();
     return { p, out: Array.from(p.cols).map(([n, v]) => `${n} ${toBuf(v).byteLength} ${sha(toBuf(v))}`) };
   };
 
-  it('live: duplicate, unknown and late categories, every locator kind, optional columns, scrubbed extras', () => {
+  it('live: duplicate, unknown and late categories, every locator kind, optional columns, scrubbed extras', async () => {
     const pfx = new PrefixTable(['seed/', 'seed2/', 'seed/'], [1]);
     const b = new SectionBuilder('live', 100, pfx);
     b.categories([{ rid: 'a', name: 'A', order: 0 }]);
     for (const r of LIVE) expect(b.add(r as never, EXTRAS.get(r.rid as number))).toBe(true);
     b.categories([{ rid: 'b', name: 'B', order: 1 }, { rid: 'c', name: 'C', order: 2 }, { rid: 'd', name: 'D', order: 3 }]); // after the rows
-    const { p, out } = cols(b);
+    const { p, out } = await cols(b);
     expect(Array.from(p.cols.get('cat.o') as Uint32Array)).toEqual([0, 1, 5, 6, 6]);
     expect(Array.from(p.cols.get('cat.m') as Uint32Array)).toEqual([0, 0, 1, 3, 4, 3]);
     expect(Array.from(p.cols.get('num') as Uint32Array)).toEqual([0, 0, 0, 9, 0]);
@@ -125,26 +125,26 @@ describe('golden columns of one section', () => {
     `);
   });
 
-  it('an explicit 0 makes the optional column exist; without any value it does not', () => {
-    const col = (row: Partial<MovieRow & LiveRow>): string[] => {
+  it('an explicit 0 makes the optional column exist; without any value it does not', async () => {
+    const col = async (row: Partial<MovieRow & LiveRow>): Promise<string[]> => {
       const b = new SectionBuilder('movie', 100, new PrefixTable());
       b.add({ rid: 1, name: 'x', cats: [], ...row } as never);
-      return Array.from(b.finish().cols.keys()).filter((n) => ['num', 'year', 'rating10', 'ord.rating', 'tmdb', 'added', 'ord.added', 'archiveDays'].indexOf(n) >= 0);
+      return Array.from((await b.finish()).cols.keys()).filter((n) => ['num', 'year', 'rating10', 'ord.rating', 'tmdb', 'added', 'ord.added', 'archiveDays'].indexOf(n) >= 0);
     };
-    expect(col({})).toEqual([]);
-    expect(col({ num: 0 })).toEqual(['num']);
-    expect(col({ year: 0 })).toEqual(['year']);
-    expect(col({ rating10: 0 })).toEqual(['rating10', 'ord.rating']);
-    expect(col({ tmdb: 0 })).toEqual(['tmdb']);
-    expect(col({ added: 0 })).toEqual(['added', 'ord.added']);
-    expect(col({ archiveDays: 0 })).toEqual(['archiveDays']);
+    expect(await col({})).toEqual([]);
+    expect(await col({ num: 0 })).toEqual(['num']);
+    expect(await col({ year: 0 })).toEqual(['year']);
+    expect(await col({ rating10: 0 })).toEqual(['rating10', 'ord.rating']);
+    expect(await col({ tmdb: 0 })).toEqual(['tmdb']);
+    expect(await col({ added: 0 })).toEqual(['added', 'ord.added']);
+    expect(await col({ archiveDays: 0 })).toEqual(['archiveDays']);
   });
 
-  it('movies: string rids, hash of every field; no locator columns', () => {
+  it('movies: string rids, hash of every field; no locator columns', async () => {
     const b = new SectionBuilder('movie', 100, new PrefixTable());
     b.categories([{ rid: 1, name: 'A', order: 0 }, { rid: 2, name: 'B', order: 1 }] as never);
     for (const r of MOVIES) b.add(r as never);
-    const { p, out } = cols(b);
+    const { p, out } = await cols(b);
     expect(p.widths).toEqual({ 'icon.p': 'u16', rid: 'str' });
     expect(p.hash).toMatchInlineSnapshot(`438482216`);
     expect(out).toMatchInlineSnapshot(`
@@ -173,7 +173,7 @@ describe('golden columns of one section', () => {
     `);
   });
 
-  it('episodes: an empty batch alone gives none; with others it keeps its place in the index', () => {
+  it('episodes: an empty batch alone gives none; with others it keeps its place in the index', async () => {
     const none = new SectionBuilder('series', 10, new PrefixTable());
     none.addEpisodes(5, []);
     expect(none.finishEpisodes()).toBeUndefined();
@@ -189,7 +189,7 @@ describe('golden columns of one section', () => {
         "{"5":[],"6":[],"s2":[[1,1,1,null,null,1,3,9,2],[2,1,2,null,null,2,1,"2.mp4?token=\\u00000\\u0000",0]]}",
       ]
     `);
-    expect(b.finish().hash).toMatchInlineSnapshot(`101499306`);
+    expect((await b.finish()).hash).toMatchInlineSnapshot(`101499306`);
     expect(pfx.list).toEqual(['E', 'http://cdn.example/v/']);
   });
 });

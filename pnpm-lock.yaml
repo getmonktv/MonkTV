@@ -372,6 +372,9 @@ importers:
       '@tuo/player-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/core
+      '@tuo/player-native':
+        specifier: workspace:0.1.0
+        version: link:../../../packages/native
       '@tuo/source-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-core

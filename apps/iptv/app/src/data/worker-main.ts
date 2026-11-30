@@ -38,6 +38,9 @@ export interface HostDeps {
   fetch: FetchLike;
   loadEpgAddon(): Promise<EpgAddon>;
   thread: 'worker' | 'ui';
+  /** Pauses for long work, on a host without a worker (React Native): asked between batches and inside the store. It also
+   *  means no blocking screen, and automatic refreshes as in a worker. */
+  breathe?(): Promise<void> | undefined;
   /** For the PIN, on a host without Web Crypto (React Native). */
   pinCrypto?: PinCrypto;
   now?(): number;
@@ -84,9 +87,9 @@ export interface DataHost {
 export function createDataHost(deps: HostDeps): DataHost {
   const now = deps.now ?? (() => Date.now());
   let target = deps.plugins.target;
-  const inThread = deps.thread === 'ui';
+  const inThread = deps.thread === 'ui' && !deps.breathe;
   // No-worker fallback (§2.7 a): never JSON.parse a list on the UI thread; the streaming parser runs from the first byte.
-  const limitsFor = (t: typeof target) => { const b = ingestLimitsFor(t); return inThread ? Object.assign({}, b, { jsonParseMaxBytes: 0 }) : b; };
+  const limitsFor = (t: typeof target) => { const b = ingestLimitsFor(t); return deps.thread === 'ui' ? Object.assign({}, b, { jsonParseMaxBytes: 0 }) : b; };
 
   let emit: <E extends keyof import('./rpc').HostEvents>(e: E, v: import('./rpc').HostEvents[E]) => void = () => undefined;
   const logLines: string[] = [];
@@ -696,7 +699,7 @@ export function createDataHost(deps: HostDeps): DataHost {
           ...(deps.routerPolicy ? { policy: deps.routerPolicy } : {}),
           ...(o.pageProtocol ? { pageProtocol: o.pageProtocol } : {}),
         });
-        store = createCatalogStore(backend, { deviceClass: target.deviceClass, now, ...(deps.pinCrypto ? { pinCrypto: deps.pinCrypto } : {}) });
+        store = createCatalogStore(backend, { deviceClass: target.deviceClass, now, ...(deps.breathe ? { breathe: deps.breathe } : {}), ...(deps.pinCrypto ? { pinCrypto: deps.pinCrypto } : {}) });
         store.user.on(() => { userN++; emit('user', userSnapshot()); });
         const [rep, rawSources, rawSync] = await Promise.all([store.open(), backend.kv.get(SOURCES_KEY), backend.kv.get(SYNC_KEY)]);
         const saved = rawSources as { list?: SourceRecord[]; active?: SourceId } | undefined;

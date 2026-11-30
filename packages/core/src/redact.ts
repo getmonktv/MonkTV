@@ -1,4 +1,6 @@
 const SENSITIVE_PARAM = /token|key|sig|signature|auth|session|password|pass|user/i;
+/** Stalker portals: exact names, because `mac` and `login` are also parts of harmless ones (machine, loginless). */
+const SENSITIVE_EXACT = /^(mac|login|password|play_token)$/i;
 
 export function redactUrl(url: string): string {
   const q = url.indexOf('?');
@@ -11,7 +13,7 @@ export function redactUrl(url: string): string {
     const name = eq < 0 ? p : p.slice(0, eq);
     let decoded = name;
     try { decoded = decodeURIComponent(name); } catch { /* keep raw */ }
-    return SENSITIVE_PARAM.test(decoded) && eq >= 0 ? `${name}=***` : p;
+    return (SENSITIVE_PARAM.test(decoded) || SENSITIVE_EXACT.test(decoded)) && eq >= 0 ? `${name}=***` : p;
   });
   return `${url.slice(0, q)}?${parts.join('&')}${hash}`;
 }

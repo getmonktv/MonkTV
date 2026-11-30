@@ -7,13 +7,13 @@ import type {
 import { bufToJson, jsonToBuf } from './bytes';
 import { DAY, KvTtlCache } from './cache';
 import { colType, columnLoader, DERIVED_COLS, putChunks, splitColumn, toBuf } from './columns';
-import { deriveSection, haystackOf } from './derive';
+import { buildHaystack, deriveSection, haystackOf } from './derive';
 import {
   buildWindow, EPG_INDEX_KEY, EpgBuilder, epgDescKey, epgKey, firstEndingAfter, normCh, type EpgData, type EpgDesc,
 } from './epg';
 import { exportSection, loadSection, secretIdsOf, secretTableKey, type HotExport } from './hot';
 import { MAX_MATCHES, matchSection, wantedOf } from './match';
-import { PrefixTable, SectionBuilder, unref } from './pack';
+import { PrefixTable, SectionBuilder, unref, type Packed } from './pack';
 import { canReuse, MAX_PER_SECTION, needleOf, searchHaystack, TOKEN_IDXS_MAX } from './search';
 import { SectionImpl } from './section';
 import {
@@ -21,6 +21,7 @@ import {
   type ManifestSection, type MetaId, type OpenReport, type SearchHit, type SearchOptions, type SearchResult,
   type StoreWarning, type TitleMatch, type TitleQuery,
 } from './types';
+import type { Breathe } from './slices';
 import { KvUserState, type PinCrypto, type UserRecord } from './user';
 
 export interface CatalogStoreOptions {
@@ -30,6 +31,8 @@ export interface CatalogStoreOptions {
   exclude?(source: SourceId, kind: MediaKind, idx: number): boolean;
   /** Storage warnings after open: quota (caches evicted), memory-only (generation kept in memory), resync. */
   onWarning?(w: StoreWarning, source?: SourceId): void;
+  /** Pauses for the long steps (commit, derive, EPG commit), on a host without a worker. */
+  breathe?: Breathe;
   /** For the PIN, on a host without Web Crypto. */
   pinCrypto?: PinCrypto;
 }
@@ -222,6 +225,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
           if (total >= maxTotal) { sb.seen++; continue; }
           if (sb.add(r as never, extras?.get(r.rid))) total++;
         }
+        return o.breathe?.();
       },
       checkpoint: () => Promise.resolve(),
     });
@@ -248,8 +252,11 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     b: Partial<Record<MediaKind, SectionBuilder>>, pfx: PrefixTable, pairs: readonly { u: string; p: string }[]): Promise<SyncReport[]> {
     checkLife(source, life);
     const t0 = Date.now();
+    const packs: { k: MediaKind; sb: SectionBuilder; p: Packed }[] = [];
+    for (const k of kinds) packs.push({ k, sb: b[k]!, p: await b[k]!.finish(o.breathe) });
+    checkLife(source, life);
+    // After the pauses: what is loaded now is what this generation follows.
     const prev = loaded.get(source);
-    const packs = kinds.map((k) => ({ k, sb: b[k]!, p: b[k]!.finish() }));
     const reports: SyncReport[] = [];
     const fresh: typeof packs = [];
     for (const pack of packs) {
@@ -329,8 +336,8 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     for (const k of KINDS) {
       const s = L.sections[k];
       if (!s) continue;
-      if (s.cols.has('group') && s.cols.has('ord.name')) { hayOf(L, k); continue; }
-      const d = deriveSection(s);
+      if (s.cols.has('group') && s.cols.has('ord.name')) { L.hay[k] ??= await buildHaystack(s, o.breathe); continue; }
+      const d = await deriveSection(s, o.breathe);
       L.hay[k] = d.haystack;
       const sec: ManifestSection = { ...m.sections[k]!, chunks: { ...m.sections[k]!.chunks } };
       for (const name of DERIVED_COLS) {
@@ -342,6 +349,9 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
       next[k] = new SectionImpl(k, sec, cols, s.prefixes, m.gen, rev, columnLoader(read, sec, cols));
     }
     if (!chunks.size) return;
+    checkLife(source, life);
+    // A commit made during the pauses: this work is of the generation before it, and must not be stored over it.
+    if (loaded.get(source) !== L || L.manifest !== m) return;
     await putGen(source, nm, chunks);
     checkLife(source, life);
     L.manifest = nm;
@@ -478,7 +488,8 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
           if (done) throw new Error('EPG writer closed');
           done = true;
           checkLife(source, life);
-          const { data, desc } = eb.finish();
+          const { data, desc } = await eb.finish(o.breathe);
+          checkLife(source, life);
           const write = async (): Promise<void> => {
             await backend.kv.set(epgKey(source), data);
             checkLife(source, life);

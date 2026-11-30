@@ -1,4 +1,4 @@
-// Generates packages/core/src/caps/{base,web,tizen,webos}.ts from docs/capabilities/capabilities.json and
+// Generates packages/core/src/caps/{base,web,tizen,webos,android}.ts from docs/capabilities/capabilities.json and
 // MATRIX-CON-LIBRERIE.md. Pure `as const` data, compact (no prose notes: the source tag/URL is kept).
 // Run: npm run gen:caps (Node >= 23 strips types). CI runs it and fails if the output differs (gen:caps:check).
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -209,6 +209,46 @@ function tvTable(t: 'tizen' | 'webos') {
   };
 }
 
+// ── Android: Media3 through react-native-video (engines.md §0) ──────────────
+const an = section(/^Android/);
+const RNV = 'https://github.com/TheWidlarzGroup/react-native-video/blob/v6.19.3';
+// capabilities.json counts Media3's FFmpeg extension, which react-native-video cannot load (MATRIX-CON-LIBRERIE.md, note B):
+// what is left is a decoder of the device or HDMI passthrough.
+const deviceOnly = (item: string): Cell => ({ ...an(item), level: 'device' });
+// 6.19.3 sets sidecars on the MediaItem but builds it with the Progressive/Hls/Dash factories, which do not read them.
+const sidecar = curated('unknown', `${RNV}/android/src/main/java/com/brentvatne/exoplayer/ReactExoplayerView.java#L1143-L1241`);
+const other = an('mpeg-ps / ogg / wav / adts / flac / mp3 / amr');
+const android = {
+  media3: {
+    containers: {
+      mp4: an('mp4/mov'), fmp4: an('mp4/mov'), mov: an('mp4/mov'), mkv: an('mkv'), webm: an('webm'), mpegts: an('mpeg-ts'), avi: an('avi'), flv: an('flv'),
+      ogg: other, wav: other, 'aac-adts': other, flac: other, mp3: other,
+    },
+    codecs: {
+      video: {
+        h264: an('h264-8bit'), 'h264-hi10p': an('h264-10bit'), hevc: an('hevc-8bit'), 'hevc-main10': an('hevc-10bit'), av1: an('av1'), vp9: an('vp9'),
+        mpeg2: an('mpeg2'), vc1: an('vc1'),
+      },
+      audio: {
+        aac: an('aac'), mp3: an('mp3'), opus: an('opus'), flac: an('flac'), mp2: an('mp2'),
+        ac3: deviceOnly('ac3'), eac3: deviceOnly('eac3'), 'eac3-joc': an('eac3-atmos'), dts: deviceOnly('dts'), truehd: an('truehd'),
+      },
+    },
+    streaming: {
+      progressive: an('http-progressive-range'), hls: an('hls-live'), 'll-hls': an('low-latency'), dash: an('dash'), 'll-dash': an('low-latency'),
+      smooth: curated('extension', `${RNV}/android/gradle.properties`, 'RNVideo_useExoplayerSmoothStreaming, true by default'),
+      'mpegts-live': an('mpegts-live'), 'flv-live': an('flv'),
+    },
+    subtitles: { sidecar: { vtt: sidecar, srt: sidecar, ttml: sidecar, ass: curated('no', `${RNV}/docs/pages/component/props.mdx`, 'textTracks: SUBRIP, TTML, VTT'), ssa: curated('no', `${RNV}/docs/pages/component/props.mdx`) } },
+    drm: {},
+    network: {
+      customHeaders: an('custom-headers-user-agent'), userAgent: an('custom-headers-user-agent'), corsApplies: an('cors'),
+      mixedContentBlocked: curated('no', 'https://developer.android.com/privacy-and-security/security-config', 'no web page; cleartext follows the app\'s Network Security Config'),
+    },
+  },
+};
+const ORDER_ANDROID = Object.fromEntries(['hls', 'dash', 'smooth', 'mpegts-live', 'flv-live', 'progressive'].map((k) => [k, ['media3']]));
+
 // ── Policies (Q7) and engine order (Q8) ─────────────────────────────────────
 const MC = 'https://www.w3.org/TR/mixed-content/';
 const CR_UPGRADE = 'https://blog.chromium.org/2019/10/no-more-mixed-messages-about-https.html';
@@ -250,13 +290,13 @@ function compact(data: unknown): { cells: string; body: string } {
   const body = walkOut(data);
   return { cells: `const C = [\n  ${[...index.keys()].join(',\n  ')},\n] as const;`, body };
 }
-const table = (id: string, tv: boolean, mixed: unknown, packaged: string, data: unknown) => { const c = compact(data); return `import type { CapsTable } from '../types';
+const table = (id: string, tv: boolean, mixed: unknown, packaged: string, data: unknown, order: unknown = ORDER_WEB) => { const c = compact(data); return `import type { CapsTable } from '../types';
 ${tv ? "import { ENGINE_ORDER_TV } from './base';\n" : ''}
 ${c.cells}
 
 export const caps = {
   id: '${id}',
-  engineOrder: ${tv ? 'ENGINE_ORDER_TV' : lit(ORDER_WEB)},
+  engineOrder: ${tv ? 'ENGINE_ORDER_TV' : lit(order)},
   origin: { packaged: '${packaged}', mixedContent: ${lit(mixed)} },
   table: ${c.body},
 } as const satisfies CapsTable;
@@ -267,3 +307,6 @@ export default caps;
 write('web', table('web', false, policies.web, 'https', out));
 write('tizen', table('tizen', true, policies.tv('tizen'), 'file', { tizen: tvTable('tizen') }));
 write('webos', table('webos', true, policies.tv('webos'), 'file', { webos: tvTable('webos') }));
+// No web page on Android, so nothing is ever mixed content there; the table shape still wants a policy.
+const noPage = { id: 'android-no-page', outcome: 'allowed', confidence: 'spec', source: 'https://developer.android.com/privacy-and-security/security-config' };
+write('android', table('android', false, { element: noPage, fetch: noPage }, 'any', { android }, ORDER_ANDROID));

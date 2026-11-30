@@ -5,7 +5,7 @@
 
 // ── Platforms and engines ────────────────────────────────────────────────────
 
-export type PlatformId = 'web-chromium' | 'web-safari' | 'web-firefox' | 'electron' | 'tizen' | 'webos';
+export type PlatformId = 'web-chromium' | 'web-safari' | 'web-firefox' | 'electron' | 'tizen' | 'webos' | 'android';
 
 // ── Host types ───────────────────────────────────────────────────────────────
 // Core is compiled without the DOM lib (no DOM imports, no platform branches). These are the
@@ -27,10 +27,11 @@ export interface BlobLike {
 /** The host media element. On web it is an HTMLVideoElement; core never touches it. */
 export type MediaElementLike = object;
 
-/** Web engine ids shipped in phase 1. Each id is one existing player; the package only adapts its API. */
-export type EngineId = 'html-video' | 'hlsjs' | 'shaka' | 'mpegts';
+/** Each id is one existing player; the package only adapts its API. 'media3' is Android only (@tuo/player-native). */
+export type EngineId = 'html-video' | 'hlsjs' | 'shaka' | 'mpegts' | 'media3';
 
-export type SourceKind = 'hls' | 'dash' | 'mpegts-live' | 'flv-live' | 'progressive';
+/** 'smooth' (SmoothStreaming) is only recognised by @tuo/player-native: classifySource() never returns it unless `kind` says so. */
+export type SourceKind = 'hls' | 'dash' | 'smooth' | 'mpegts-live' | 'flv-live' | 'progressive';
 
 export type ContainerId =
   | 'mp4' | 'fmp4' | 'mov' | 'mkv' | 'webm' | 'mpegts' | 'm2ts' | 'avi' | 'flv' | 'ogg' | 'mp3' | 'aac-adts' | 'flac' | 'wav';
@@ -350,7 +351,7 @@ export interface MixedContentPolicy {
 
 /** Generated caps table (scripts/gen-caps.ts): pure data, one per packaged target. */
 export interface CapsTable {
-  id: 'web' | 'tizen' | 'webos';
+  id: 'web' | 'tizen' | 'webos' | 'android';
   /** Default engine order per source kind. Kinds left out follow the runtime rules of defaultEngineOrder(). */
   engineOrder: Partial<Record<SourceKind, readonly EngineId[]>>;
   /** How the app is served on this target, and the mixed-content policy for media fetched by the element vs by MSE engines (fetch/XHR). */

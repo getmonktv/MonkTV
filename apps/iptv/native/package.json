@@ -18,6 +18,7 @@
     "@tuo/meta-cinemeta": "workspace:0.1.0",
     "@tuo/meta-tmdb": "workspace:0.1.0",
     "@tuo/player-core": "workspace:0.1.0",
+    "@tuo/player-native": "workspace:0.1.0",
     "@tuo/source-core": "workspace:0.1.0",
     "@tuo/source-jellyfin": "workspace:0.1.0",
     "@tuo/source-m3u": "workspace:0.1.0",

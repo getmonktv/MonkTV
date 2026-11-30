@@ -87,6 +87,29 @@
       "gzip": true
     },
     {
+      "name": "caps table android (report)",
+      "path": "packages/core/dist/caps/android.js",
+      "gzip": true
+    },
+    {
+      "name": "native . createNativePlayer (report; excl. @tuo/player-core)",
+      "path": "packages/native/dist/index.js",
+      "gzip": true,
+      "ignore": [
+        "@tuo/player-core"
+      ]
+    },
+    {
+      "name": "native ./surface (report; excl. react, react-native-video)",
+      "path": "packages/native/dist/surface.js",
+      "gzip": true,
+      "ignore": [
+        "@tuo/player-core",
+        "react",
+        "react-native-video"
+      ]
+    },
+    {
       "name": "web . createPlayer + probe, no engines, no caps (report; the Q9 budget is the scenario entry)",
       "path": "packages/web/dist/index.js",
       "import": "{ createPlayer, probeCapabilities }",
@@ -573,6 +596,14 @@
         "idb"
       ],
       "limit": "1077 B"
+    },
+    {
+      "name": "iptv @tuo/catalog-store ./sqlite (report; excl. @tuo/source-core)",
+      "path": "packages/catalog-store/dist/sqlite.js",
+      "gzip": true,
+      "ignore": [
+        "@tuo/source-core"
+      ]
     },
     {
       "name": "iptv @tuo/player-subs-srt . (frozen 2026-11-28: 877 B + 10 %; excl. @tuo/player-core, subsrt-ts)",

@@ -3,6 +3,7 @@
 import type { EpgProgram, SourceId } from '@tuo/source-core';
 import { Grow, Interner } from './bytes';
 import type { EpgWindow } from './types';
+import { sortRows, type Breathe } from './slices';
 
 export interface EpgData {
   v: 1;
@@ -35,12 +36,12 @@ export class EpgBuilder {
       if (p.desc) this.hasDesc = true;
     }
   }
-  finish(): { data: EpgData; desc?: EpgDesc } {
+  async finish(breathe?: Breathe): Promise<{ data: EpgData; desc?: EpgDesc }> {
     const n = this.ch.n, C = this.ids.list.length;
     const ch = this.ch.a, st = this.start.a;
     const order = new Uint32Array(n);
     for (let i = 0; i < n; i++) order[i] = i;
-    order.sort((a, b) => (ch[a]! - ch[b]!) || (st[a]! - st[b]!) || (a - b));
+    await sortRows(order, (a, b) => (ch[a]! - ch[b]!) || (st[a]! - st[b]!) || (a - b), breathe);
     const off = new Uint32Array(C + 1);
     for (let i = 0; i < n; i++) off[ch[i]! + 1]!++;
     for (let c = 0; c < C; c++) off[c + 1]! += off[c]!;

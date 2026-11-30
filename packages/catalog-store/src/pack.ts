@@ -5,6 +5,7 @@ import type { Category, EpisodeRow, Locator, MediaKind, PlayExtras, RemoteId, Ro
 import { BlobBuilder, FNV0, Grow, hNum, hStr, Interner, jsonToBuf } from './bytes';
 import type { ColValue } from './columns';
 import type { ManifestSection } from './types';
+import { sortRows, type Breathe } from './slices';
 
 /** A secret value inside a stored string is replaced by `\u0000<prefix-table id>\u0000`; the table entry itself is secret
  *  (null in the `pfx` chunk, value in backend.secrets). NUL never occurs in a URL, a header value or a catch-up template. */
@@ -253,7 +254,7 @@ export class SectionBuilder {
     this.epHash = h;
   }
 
-  finish(): Packed {
+  async finish(breathe?: Breathe): Promise<Packed> {
     const n = this.count;
     const cols = new Map<string, ColValue>();
     const widths: ManifestSection['widths'] = {};
@@ -282,9 +283,9 @@ export class SectionBuilder {
     cols.set('cat.o', off);
     cols.set('cat.m', members);
     if (this.year.used) cols.set('year', this.year.done());
-    if (this.rating.used) { const r = this.rating.done(); cols.set('rating10', r); cols.set('ord.rating', orderDesc(r)); }
+    if (this.rating.used) { const r = this.rating.done(); cols.set('rating10', r); cols.set('ord.rating', await orderDesc(r, breathe)); }
     if (this.tmdb.used) cols.set('tmdb', this.tmdb.done());
-    if (this.added.used) { const a = this.added.done(); cols.set('added', a); cols.set('ord.added', orderDesc(a)); }
+    if (this.added.used) { const a = this.added.done(); cols.set('added', a); cols.set('ord.added', await orderDesc(a, breathe)); }
     if (this.arch.used) cols.set('archiveDays', this.arch.done());
     if (this.epg.list.length) {
       const wide = this.epg.list.length > 65534;
@@ -337,10 +338,10 @@ function narrow(a: Uint32Array, wide: boolean): Uint16Array | Uint32Array {
 }
 
 /** Stable descending order (newest / best first); ties keep provider order. */
-function orderDesc(v: ArrayLike<number>): Uint32Array {
+function orderDesc(v: ArrayLike<number>, breathe?: Breathe): Promise<Uint32Array> {
   const idx = new Uint32Array(v.length);
   for (let i = 0; i < idx.length; i++) idx[i] = i;
-  return idx.sort((a, b) => (v[b]! - v[a]!) || (a - b));
+  return sortRows(idx, (a, b) => (v[b]! - v[a]!) || (a - b), breathe);
 }
 
 /** rid width: Int32 when every id is an integer in int32 range, Float64 when a larger number appears, else strings. */

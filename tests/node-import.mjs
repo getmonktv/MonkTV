@@ -1,10 +1,9 @@
 // Imports every published entry point of every package in packages/* in plain Node (no DOM globals). Nothing may touch
-// browser globals at import time. './sqlite' entries are skipped: they need expo-sqlite (React Native only, DESIGN §1.3).
+// browser globals at import time. That includes catalog-store's './sqlite': the app passes the Expo modules in.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const SKIP = new Set(['./sqlite']);
 let failed = 0;
 for (const pkg of readdirSync(resolve(root, 'packages')).sort()) {
   const dir = resolve(root, 'packages', pkg);
@@ -12,7 +11,8 @@ for (const pkg of readdirSync(resolve(root, 'packages')).sort()) {
   const json = JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'));
   if (!json.exports) continue;
   for (const [sub, target] of Object.entries(json.exports)) {
-    if (typeof target !== 'object' || SKIP.has(sub)) continue;
+    if (typeof target !== 'object') continue;
+    if (json.name === '@tuo/player-native' && sub === './surface') continue; // imports react-native-video: Metro only
     const file = resolve(dir, target.import);
     try {
       await import(file);

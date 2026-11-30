@@ -68,6 +68,7 @@ for (const dir of readdirSync(resolve(root, 'packages')).sort()) {
     const js = resolve(root, 'packages', dir, target.import);
     const dts = resolve(root, 'packages', dir, target.types);
     if (!existsSync(js) || !existsSync(dts)) { check(false, `${label}: ${existsSync(js) ? '' : target.import + ' '}${existsSync(dts) ? '' : target.types} missing`); continue; }
+    if (label === '@tuo/player-native/surface') { check(true, `${label} exists (imports react-native-video: Metro only)`); continue; }
     try {
       const mod = await import(js);
       check(Object.keys(mod).length > 0, `${label} imports and has exports (${Object.keys(mod).length})`);

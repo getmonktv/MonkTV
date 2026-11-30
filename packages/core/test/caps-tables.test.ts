@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { caps as web } from '../src/caps/web';
 import { caps as tizen } from '../src/caps/tizen';
 import { caps as webos } from '../src/caps/webos';
+import { caps as android } from '../src/caps/android';
 import { capabilitiesFromTable, mixedContentReport, nativeHlsFirst, selectEngine } from '../src/index';
 import type { CapsTable, RuntimeProbe } from '../src/types';
 import { ALL, caps } from './helpers';
@@ -26,7 +27,7 @@ function cells(t: CapsTable): Array<{ confidence?: string; source?: string }> {
 }
 
 describe('generated caps tables (P3)', () => {
-  it.each([web, tizen, webos])('%s: every cell has a confidence and a source', (t) => {
+  it.each([web, tizen, webos, android])('%s: every cell has a confidence and a source', (t) => {
     const all = cells(t as CapsTable);
     expect(all.length).toBeGreaterThan(20);
     for (const c of all) {
@@ -55,6 +56,19 @@ describe('generated caps tables (P3)', () => {
   it('a TV table puts hls.js first when audio switching is required and audioTracks is missing', () => {
     const c = capabilitiesFromTable(tizen as CapsTable, runtime({ nativeHls: 'maybe', audioTracks: false }));
     expect(selectEngine('hls', undefined, ALL, c, { ...hls, needsAudioTracks: true }).map((r) => r.engine)).toEqual(['hlsjs', 'html-video']);
+  });
+});
+
+describe('android table (react-native-video, no FFmpeg extension)', () => {
+  const media3 = android.table.android.media3;
+  it('only describes media3 on android, and every kind goes to it', () => {
+    expect(Object.keys(android.table)).toEqual(['android']);
+    expect(Object.keys(android.table.android)).toEqual(['media3']);
+    expect(new Set(Object.values(android.engineOrder).flat())).toEqual(new Set(['media3']));
+  });
+  it('a codec that needs a device decoder or passthrough is never a yes', () => {
+    const { video, audio } = media3.codecs;
+    for (const c of [audio.ac3, audio.eac3, audio.dts, audio.truehd, audio.mp2, video.hevc, video['hevc-main10'], video['h264-hi10p'], video.av1, video.mpeg2, video.vc1]) expect(c.level).toBe('device');
   });
 });
 
