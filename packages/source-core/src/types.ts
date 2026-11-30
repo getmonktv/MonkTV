@@ -86,9 +86,12 @@ export interface SourceCapabilities {
   epg: readonly ('xmltv-url' | 'short-epg' | 'archive-table' | 'bulk')[]; catchup: boolean; account: boolean;
   ids: 'numeric' | 'string' | 'derived';
   needs: { forbiddenHeaders?: boolean; cors?: boolean };
+  /** 'none': the user's own server, with no provider limit on streams (the app still plays one at a time). */
+  streamLimit?: 'none';
 }
 export interface SourceInput { text?: string; fields?: Record<string, string>; fileName?: string }
-/** score: 0-100. Fixed table, tested: stalker get.php conjunction 95, xtream URL with creds 90, xtream triplet/fields 85,
+/** score: 0-100. Fixed table, tested: stalker get.php conjunction 95, xtream URL with creds 90, jellyfin fields 90, xtream triplet/fields 85,
+ *  jellyfin web link 80,
  *  xtream stream URL 70, xtream short stream URL /u/p/id[.ts|.m3u8] 60, m3u text starting #EXTM3U 60, m3u URL ending
  *  .m3u/.m3u8 50, m3u any other http(s) URL 10. Ties → higher priority. */
 export interface Detection<Cfg> { plugin: string; cfg: Cfg; score: number; fallback?: SourceInput; formatHint?: 'm3u8' | 'ts' }

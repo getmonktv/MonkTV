@@ -32,7 +32,9 @@ export interface AdmitAnswer { active?: number; max?: number }
 export interface UserSnapshot { n: number; rec: UserRecord }
 /** What playing a source needs: the active mode's plugin and cfg (secrets and templates included), its account identity
  *  and allowance, and whether `admit` can ask the panel. */
-export interface PlayCfg { plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; canAdmit?: boolean }
+export interface PlayCfg { plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; canAdmit?: boolean;
+  /** The source has no provider limit (SourceCapabilities.streamLimit). */
+  unlimited?: boolean }
 
 /** Worker methods. Every argument and result is structured-cloneable. */
 export interface HostApi {

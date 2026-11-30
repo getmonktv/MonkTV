@@ -36,6 +36,7 @@
     "@tuo/player-subs-srt": "workspace:0.1.0",
     "@tuo/player-web": "workspace:0.1.0",
     "@tuo/source-core": "workspace:0.1.0",
+    "@tuo/source-jellyfin": "workspace:0.1.0",
     "@tuo/source-m3u": "workspace:0.1.0",
     "@tuo/source-stalker": "workspace:0.1.0",
     "@tuo/source-xtream": "workspace:0.1.0",

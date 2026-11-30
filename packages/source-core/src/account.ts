@@ -42,5 +42,9 @@ export function accountIdentity(plugin: string, cfg: Readonly<Record<string, unk
     if (!p || !p.host) return undefined;
     return `m3u:${p.host.toLowerCase()}:${digest(`${p.path}?${p.query ?? ''}`)}`;
   }
+  if (plugin === 'jellyfin') {
+    const host = hostOf(str(cfg.base)), id = str(cfg.userId);
+    return host && id ? `jellyfin:${host}:${digest(id)}` : undefined;
+  }
   return undefined;
 }

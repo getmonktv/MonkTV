@@ -74,6 +74,7 @@ const WEB_TV_DENY = [
 /** Never in a UI-thread bundle: sync clients (source root entries), parsers that live in the worker. */
 const UI_DENY = [
   ['source-xtream root entry', ROOT_ENTRY('source-xtream')], ['source-m3u root entry', ROOT_ENTRY('source-m3u')],
+  ['source-jellyfin root entry', ROOT_ENTRY('source-jellyfin')],
   ['htmlparser2', pnpmPkg('htmlparser2')], ['fflate', pnpmPkg('fflate')], ['@streamparser/json', pnpmPkg('@streamparser/json')],
   ['source-core ./json-stream', /packages\/source-core\/(dist|src)\/json-stream\./], ['epg-xmltv', /packages\/epg-xmltv\//],
   // The app has no ASS support yet. DESIGN §1.4 allows web to load subs-ass lazily: the change that adds it must move both rules back to TV_DENY.
@@ -105,7 +106,7 @@ for (const t of ['web', 'tizen', 'webos']) {
   for (const f of ['data-worker.js', 'epg-addon.js']) n += check('worker', resolve(dir, f), [...WEB_TV_DENY, ...WORKER_DENY, ...(f === 'data-worker.js' ? DATA_WORKER_DENY : [])]);
   // The worker must carry the sync clients and the EPG addon htmlparser2 (else the split is wrong the other way).
   const wk = sourcesOf(resolve(dir, 'data-worker.js')) ?? [];
-  if (!wk.some((x) => /packages\/source-xtream\/dist\/index\./.test(x))) errs.push('worker: source-xtream root entry missing');
+  for (const p of ['source-xtream', 'source-jellyfin']) if (!wk.some((x) => x.includes(`packages/${p}/dist/index.`))) errs.push(`worker: ${p} root entry missing`);
   if (!(sourcesOf(resolve(dir, 'epg-addon.js')) ?? []).some((x) => /node_modules\/htmlparser2\//.test(x))) errs.push('epg-addon.js: htmlparser2 missing');
   if (errs.length) { failed++; console.error(`FAIL iptv ${t}:\n  ${[...new Set(errs)].join('\n  ')}`); }
   else console.log(`ok   iptv ${t}: ${ui.length} UI chunks + data-worker.js + epg-addon.js (${n} sources checked)`);

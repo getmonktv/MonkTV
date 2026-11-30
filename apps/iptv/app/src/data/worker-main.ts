@@ -484,7 +484,9 @@ export function createDataHost(deps: HostDeps): DataHost {
     async live(source): Promise<StepResult> {
       const l = await openSession(source);
       const r = rec(source);
-      const kinds: readonly MediaKind[] = l.active.plugin === 'm3u' ? KINDS : ['live'];
+      const caps = (await deps.plugins.loadSource(l.active.plugin)).capabilities.kinds;
+      const kinds: readonly MediaKind[] = l.active.plugin === 'm3u' ? KINDS : caps.indexOf('live') >= 0 ? ['live'] : [];
+      if (!kinds.length) return 'ok'; // a library without channels: vod() does the whole sync
       if (inThread) setStatus(source, { blocking: true });
       let rows = 0;
       try {
@@ -504,6 +506,7 @@ export function createDataHost(deps: HostDeps): DataHost {
     },
     async derive(source) {
       rec(source);
+      if (!need(store).snapshot(source)) return; // nothing committed yet (a library without channels, first sync)
       await need(store).derive(source);
       postHot(source, KINDS);
     },
@@ -514,7 +517,10 @@ export function createDataHost(deps: HostDeps): DataHost {
       const kinds = (['movie', 'series'] as MediaKind[]).filter((k) => caps.indexOf(k) >= 0);
       if (!kinds.length) return;
       await syncKinds(source, l, kinds);
+      const lists = caps.indexOf('live') < 0;
+      if (lists) syncInfo[source] = Object.assign({}, syncInfo[source], { lists: now() });
       publish(source, kinds);
+      if (lists) await saveSync();
     },
     async epg(source) {
       const l = await openSession(source);
@@ -803,6 +809,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       const id = accountIdentity(l.active.plugin, cfg) ?? l.host;
       if (id) out.account = id;
       if (l.account?.maxConnections !== undefined) out.maxConnections = l.account.maxConnections;
+      if ((await deps.plugins.loadSource(l.active.plugin)).capabilities.streamLimit === 'none') out.unlimited = true;
       if (l.session.account || (l.active.plugin === 'm3u' && deps.inBuild.has('xtream') && xtreamOfTemplates(tpls))) out.canAdmit = true;
       return out;
     },

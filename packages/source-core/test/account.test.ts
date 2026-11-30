@@ -6,6 +6,14 @@ import { accountIdentity } from '../src/account';
 const X = { base: 'http://panel.example.test:8080', user: 'u1', pass: 'p@ss/1' };
 
 describe('accountIdentity', () => {
+  it('Jellyfin: host and user, never the token', () => {
+    const a = accountIdentity('jellyfin', { base: 'https://Media.example.test/jf', userId: 'u1', token: 't1' });
+    expect(a).toMatch(/^jellyfin:media\.example\.test:/);
+    expect(accountIdentity('jellyfin', { base: 'http://media.example.test', userId: 'u1', token: 't2' })).toBe(a);
+    expect(accountIdentity('jellyfin', { base: 'http://media.example.test', userId: 'u2' })).not.toBe(a);
+    expect(accountIdentity('jellyfin', { base: 'http://media.example.test' })).toBeUndefined();
+  });
+
   it('Xtream: host + user + pass; scheme, port and sub-path (toggles, /panel) do not split an account', () => {
     const a = accountIdentity('xtream', X)!;
     expect(a).toMatch(/^xtream:panel\.example\.test:[0-9a-f]{16}$/);

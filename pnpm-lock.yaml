@@ -321,6 +321,9 @@ importers:
       '@tuo/source-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-core
+      '@tuo/source-jellyfin':
+        specifier: workspace:0.1.0
+        version: link:../../../packages/source-jellyfin
       '@tuo/source-m3u':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-m3u
@@ -369,6 +372,9 @@ importers:
       '@tuo/source-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-core
+      '@tuo/source-jellyfin':
+        specifier: workspace:0.1.0
+        version: link:../../../packages/source-jellyfin
       '@tuo/source-m3u':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-m3u

@@ -118,6 +118,15 @@ describe('POST', () => {
 });
 
 describe('cooldowns', () => {
+  it('a refused sign-in (POST) does not block the host; a refused GET does', async () => {
+    const fetch: FetchLike = () => Promise.resolve(fakeResponse({ status: 401, body: '{}' }));
+    const c = createHttpRouter({ fetch, canSetForbiddenHeaders: false, corsApplies: true }, timers()).for(H);
+    const all = (async () => [(await c.get(`${H}/login`, { post: '{}' })).status, (await c.get(`${H}/login`, { post: '{}' })).status,
+      (await c.get(`${H}/x`)).status, await kindOf(c.get(`${H}/x`))])();
+    await tick(2000);
+    expect(await all).toEqual([401, 401, 401, 'cooldown']);
+  });
+
   it('401/403 → auth cooldown 300 s for the host', async () => {
     const fetch = scriptedFetch(() => 0, (u) => (u.endsWith('/denied') ? { status: 401 } : { body: '{}' }));
     const r = createHttpRouter({ fetch, canSetForbiddenHeaders: false, corsApplies: false }, timers());

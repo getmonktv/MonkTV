@@ -46,7 +46,7 @@ const pkgOf = (spec) => (spec.startsWith('@') ? spec.split('/').slice(0, 2).join
 const RULES = [
   // [package dir, dist entry, predicate(spec, dynamic) → reason | null]
   ...['source-core', 'meta-core', 'catalog-store'].map((d) => [d, 'index.js', (s) => (HEAVY.includes(pkgOf(s)) ? `root references '${s}'` : null)]),
-  ...['source-m3u', 'source-xtream', 'source-stalker'].map((d) => [d, 'descriptor.js', (s, dyn) =>
+  ...['source-m3u', 'source-xtream', 'source-stalker', 'source-jellyfin'].map((d) => [d, 'descriptor.js', (s, dyn) =>
     dyn ? `descriptor has a dynamic import of '${s}'` : s !== pkgOf(s) || !CONTRACTS.includes(s) ? `descriptor references '${s}' (only ${CONTRACTS.join(', ')} roots allowed)` : null]),
   ['web', 'index.js', (s) => (pkgOf(s) === 'subsrt-ts' ? `player-web root references '${s}'` : null)],
   ['web', 'probe.js', (s) => (pkgOf(s) === 'subsrt-ts' ? `player-web probe references '${s}'` : null)],

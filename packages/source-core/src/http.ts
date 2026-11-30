@@ -216,7 +216,8 @@ export function createHttpRouter(transport: Transport, opts: HttpRouterOptions =
         throw fail('mixed-content', 'redirected to an http: URL from an https page');
       }
       let retryAt: number | undefined;
-      if (status === 401 || status === 403) retryAt = block(policy.cooldownAuthMs);
+      // A refused sign-in (POST) is a mistyped password, not credentials to stop using: it can be tried again at once.
+      if ((status === 401 || status === 403) && o.post === undefined) retryAt = block(policy.cooldownAuthMs);
       else if (status === 429 || status === 503 || status === 513) retryAt = block(retryAfterMs(res.headers.get('retry-after'), now(), policy));
       const cl = res.headers.get('content-length');
       const contentLength = cl !== null && /^\d+$/.test(cl.trim()) ? Number(cl) : undefined;

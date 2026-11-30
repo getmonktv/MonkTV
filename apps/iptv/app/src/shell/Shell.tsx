@@ -60,6 +60,7 @@ export function messageFor(code: string | undefined, t: ShellStrings): string | 
   if (code === 'NETWORK_CORS') return t.cors(MASKED_HOST);
   if (code === 'NETWORK_MIXED_CONTENT') return t.mixed(MASKED_HOST);
   if (code === 'ACCOUNT_INACTIVE') return t.accountInactive;
+  if (code === 'SIGN_IN_REQUIRED') return t.signInAgain;
   return t.syncFailed;
 }
 

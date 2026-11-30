@@ -441,6 +441,36 @@
       "limit": "1258 B"
     },
     {
+      "name": "iptv @tuo/source-jellyfin . (frozen 2026-11-30: 4358 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
+      "path": "packages/source-jellyfin/dist/index.js",
+      "gzip": true,
+      "ignore": [
+        "@tuo/source-core",
+        "@tuo/player-core"
+      ],
+      "limit": "4794 B"
+    },
+    {
+      "name": "iptv @tuo/source-jellyfin ./descriptor (frozen 2026-11-30: 674 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
+      "path": "packages/source-jellyfin/dist/descriptor.js",
+      "gzip": true,
+      "ignore": [
+        "@tuo/source-core",
+        "@tuo/player-core"
+      ],
+      "limit": "742 B"
+    },
+    {
+      "name": "iptv @tuo/source-jellyfin ./resolver (frozen 2026-11-30: 814 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
+      "path": "packages/source-jellyfin/dist/resolver.js",
+      "gzip": true,
+      "ignore": [
+        "@tuo/source-core",
+        "@tuo/player-core"
+      ],
+      "limit": "896 B"
+    },
+    {
       "name": "iptv @tuo/source-stalker ./descriptor (frozen 2026-11-28: 832 B + 10 %; excl. @tuo/source-core)",
       "path": "packages/source-stalker/dist/descriptor.js",
       "gzip": true,

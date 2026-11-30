@@ -3,7 +3,7 @@ import type { ScreenId } from '../contracts';
 export interface ShellStrings {
   updating: string; updatingDetail: string; degraded: string; storageMemory: string; storageQuota: string;
   tooLarge(kind: string, n: number, m: number): string; cors(host: string): string; mixed(host: string): string;
-  accountInactive: string; syncFailed: string; exit: string; source: string; updateNow: string;
+  accountInactive: string; signInAgain: string; syncFailed: string; exit: string; source: string; updateNow: string;
   sections: Record<ScreenId, string>;
 }
 
@@ -27,6 +27,7 @@ export const SHELL_STRINGS: Record<'en' | 'it', ShellStrings> = {
     cors: (host: string) => `${host} does not allow this app to read it from a browser or TV. Ask your provider, or use the Android/iOS app.`,
     mixed: (host: string) => `${host} redirects to an insecure (http) address, which this page cannot open. Use the Android/iOS app.`,
     accountInactive: 'This account is not active.',
+    signInAgain: 'The server ended this session. Add the source again in Settings to sign in.',
     syncFailed: 'Could not update the catalog.',
     exit: 'Press Back again to exit.',
     source: 'Source',
@@ -43,6 +44,7 @@ export const SHELL_STRINGS: Record<'en' | 'it', ShellStrings> = {
     cors: (host: string) => `${host} non permette a questa app di leggerlo da browser o TV. Chiedi al provider, oppure usa l’app Android/iOS.`,
     mixed: (host: string) => `${host} reindirizza a un indirizzo non sicuro (http) che questa pagina non può aprire. Usa l’app Android/iOS.`,
     accountInactive: 'Questo account non è attivo.',
+    signInAgain: 'Il server ha chiuso la sessione. Aggiungi di nuovo la sorgente nelle Impostazioni per accedere.',
     syncFailed: 'Impossibile aggiornare il catalogo.',
     exit: 'Premi di nuovo Indietro per uscire.',
     source: 'Sorgente',

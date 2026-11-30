@@ -91,9 +91,10 @@ export function formInput(d: SourceDescriptor, values: Readonly<Record<string, s
   const fields: Record<string, string> = {};
   let text: string | undefined;
   for (const f of d.form) {
-    const v = (values[f.key] || '').trim();
+    // A password may start or end with a space.
+    const raw = values[f.key] || '', v = raw.trim();
     if (!v) continue;
-    fields[f.key] = v;
+    fields[f.key] = f.kind === 'secret' ? raw : v;
     if (text === undefined && f.kind === 'url' && !hasTriplet(d, values)) text = v;
   }
   const input: SourceInput = { fields };

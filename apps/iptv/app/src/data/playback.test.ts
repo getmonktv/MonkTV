@@ -2589,6 +2589,28 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
     expect(player.loads.map((s) => s.startPosition)).toEqual([want]);
   });
 
+  it.each<[string, Record<string, unknown> | undefined, number]>([
+    ['Auto: no wait', undefined, 0], ['a limit of 1 set by the user still waits for the released stream', { connectionLimit: 1 }, 2000],
+  ])('a source without a provider limit closes before it opens, one stream at a time (%s)', async (_n, settings, atLeast) => {
+    const asked = vi.fn(async () => ({ active: 9, max: 1 }));
+    const { c, player } = setup({
+      admit: asked, ...(settings ? { settings } : {}), playCfg: async () => ({ ...xtreamPlayCfg(1), maxConnections: undefined, unlimited: true } as never),
+    });
+    await c.play({ ref: movie(1).ref, row: movie(1) });
+    await vi.advanceTimersByTimeAsync(100);
+    const t0 = Date.now();
+    let at = 0;
+    player.beforeOpen = () => { at = Date.now(); };
+    const second = c.play({ ref: movie(2).ref, row: movie(2) });
+    await vi.advanceTimersByTimeAsync(20_000);
+    await second;
+    expect(player.loads).toHaveLength(2);
+    expect(player.atLoad.every((x) => x.streams <= 1 && x.leases <= 1 && !x.stillOpen)).toBe(true);
+    const waited = at - t0;
+    expect(atLeast ? waited >= atLeast : waited < 100).toBe(true);
+    expect(asked).not.toHaveBeenCalled();
+  });
+
   it('a live channel after a recording is live again', async () => {
     const { c } = setup({ maxConnections: 3 });
     const catchup = { start: Date.now() / 1000 - 3600, durationSec: 1800 };

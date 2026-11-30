@@ -178,6 +178,8 @@ interface Session {
   max?: number;
   limit: number;
   canAdmit: boolean;
+  /** The source has no provider limit: only a number set by the user applies. */
+  unlimited?: boolean;
   /** Slots the resolver saw on the first attempt (connectionLimit), reused by the alternate-format attempt. */
   free?: number;
   /** 'starting' until it first plays (a later live failure is a drop, not a startup failure); 'recovering' between a live
@@ -485,7 +487,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const { usage, limits } = s.account, source = s.req.ref.source;
     const settings = deps.sourceSettings ? deps.sourceSettings(source) : undefined;
     const fresh = usage && Date.now() - usage.at < USAGE_FRESH_MS ? usage : undefined;
-    limits.set(source, effectiveLimit(settings ? settings.connectionLimit : undefined, allowanceOf(s), fresh));
+    const setting = settings ? settings.connectionLimit : undefined;
+    limits.set(source, s.unlimited && !(Number(setting) >= 1) ? Infinity : effectiveLimit(setting, allowanceOf(s), fresh));
     return Math.min(...Array.from(limits.values()));
   }
   function accountFullError(a: Counts): PlayerError {
@@ -517,6 +520,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     if (sess !== s) return;
     s.account = accountOf(pc.account ?? req.ref.source);
     s.max = pc.maxConnections;
+    s.unlimited = !!pc.unlimited;
     s.limit = limitFor(s);
     s.canAdmit = !!pc.canAdmit && !!deps.data.admit && s.limit !== Infinity;
     // A full line shows "account full" instead of evicting another viewer (ARVIO #849/#867), and the streams the panel

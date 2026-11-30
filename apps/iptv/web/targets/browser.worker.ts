@@ -2,15 +2,18 @@
 // (sync clients). The Stalker root entry is native-only; its descriptor is listed so detection can answer
 // "needs the Android/iOS app" without an Xtream request (§3 step 4).
 // Only plugins DESIGN §1.4 gives to all three browser targets may be listed; a plugin for one target goes in that target's plugins.worker.ts.
+import { jellyfinSource } from '@tuo/source-jellyfin';
 import { m3uSource } from '@tuo/source-m3u';
 import { xtreamSource } from '@tuo/source-xtream';
 import { stalkerDescriptor } from '@tuo/source-stalker/descriptor';
 import type { SourceDescriptor, SourcePlugin } from '@tuo/source-core';
 
-const roots: Readonly<Record<string, SourcePlugin>> = { m3u: m3uSource as SourcePlugin, xtream: xtreamSource as SourcePlugin };
+const roots: Readonly<Record<string, SourcePlugin>> = {
+  m3u: m3uSource as SourcePlugin, xtream: xtreamSource as SourcePlugin, jellyfin: jellyfinSource as SourcePlugin,
+};
 
 /** Every descriptor of the build, including ones whose root entry is not in it. */
-export const descriptors: readonly SourceDescriptor[] = [roots.m3u!, roots.xtream!, stalkerDescriptor as SourceDescriptor];
+export const descriptors: readonly SourceDescriptor[] = [roots.m3u!, roots.xtream!, stalkerDescriptor as SourceDescriptor, roots.jellyfin!];
 /** Root entries this build contains (detectInput `inBuild`). */
 export const inBuild: ReadonlySet<string> = new Set(Object.keys(roots));
 
