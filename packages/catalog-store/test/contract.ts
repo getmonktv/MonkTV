@@ -1,4 +1,4 @@
-// Store contract suite, framework-agnostic: runs in vitest (./memory, ./idb over fake-indexeddb) and in the browser
+// Store contract suite, framework-agnostic: runs in vitest (./memory, ./idb over fake-indexeddb, ./sqlite) and in the browser
 // page (./idb over real IndexedDB in Chromium, Firefox, WebKit). Each case gets a fresh backend.
 import type { EpgProgram, LiveRow, MovieRow, RowView, SeriesRow } from '@tuo/source-core';
 import { createCatalogStore, readHotDirect, SNAPSHOT_FORMAT, type Backend, type Manifest } from '../src/index';

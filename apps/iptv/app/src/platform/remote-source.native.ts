@@ -11,5 +11,8 @@ export function startRemote(): void {
   // The on-screen keyboard has the remote while it is open.
   TVEventHandler.addListener((e: TVEvent) => { if (Keyboard.isVisible()) remote.release(); else remote.event(e); });
   BackHandler.addEventListener('hardwareBackPress', () => { remote.press('back'); return true; });
+  // Android closes the keyboard with Back but leaves the text field its focus: an arrow would then move that focus to
+  // another field, beside norigin's. dismiss() takes it away; KeyCatcher.native.tsx takes it back.
+  Keyboard.addListener('keyboardDidHide', () => Keyboard.dismiss());
   AppState.addEventListener('change', (s) => { if (s !== 'active') remote.release(); });
 }

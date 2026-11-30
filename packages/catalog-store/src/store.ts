@@ -21,7 +21,7 @@ import {
   type ManifestSection, type MetaId, type OpenReport, type SearchHit, type SearchOptions, type SearchResult,
   type StoreWarning, type TitleMatch, type TitleQuery,
 } from './types';
-import { KvUserState, type UserRecord } from './user';
+import { KvUserState, type PinCrypto, type UserRecord } from './user';
 
 export interface CatalogStoreOptions {
   deviceClass: DeviceClass;
@@ -30,6 +30,8 @@ export interface CatalogStoreOptions {
   exclude?(source: SourceId, kind: MediaKind, idx: number): boolean;
   /** Storage warnings after open: quota (caches evicted), memory-only (generation kept in memory), resync. */
   onWarning?(w: StoreWarning, source?: SourceId): void;
+  /** For the PIN, on a host without Web Crypto. */
+  pinCrypto?: PinCrypto;
 }
 
 export interface WriterOptions {
@@ -89,7 +91,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
   let lastEpg: SourceId | undefined;
   const details = new KvTtlCache<ItemKey, MovieDetail | SeriesDetail>(backend.kv, 'details', cacheCap, 7 * DAY, o.now);
   const meta = new KvTtlCache<MetaId, MetaRec>(backend.kv, 'meta', cacheCap, 7 * DAY, o.now);
-  const user = new KvUserState(backend.kv);
+  const user = new KvUserState(backend.kv, o.pinCrypto);
   const epCache = new Map<string, Record<string, unknown[][]>>();
 
   /** Removals so far per source, and its writes in progress: a write overtaken by a removal stops. */

@@ -11,7 +11,7 @@ import {
   type SourceRecord, type SyncSession, type UrlTemplate,
 } from '@tuo/source-core';
 import {
-  createCatalogStore, openBackendWithFallback, type Backend, type CatalogStoreExt, type EpgWindow, type SectionImpl,
+  createCatalogStore, openBackendWithFallback, type Backend, type CatalogStoreExt, type EpgWindow, type PinCrypto, type SectionImpl,
 } from '@tuo/catalog-store';
 import type { GunzipLike, IngestXmltvOptions, IngestXmltvResult } from '@tuo/epg-xmltv';
 import type { AccountStatus, SyncStatus } from '../contracts';
@@ -38,6 +38,8 @@ export interface HostDeps {
   fetch: FetchLike;
   loadEpgAddon(): Promise<EpgAddon>;
   thread: 'worker' | 'ui';
+  /** For the PIN, on a host without Web Crypto (React Native). */
+  pinCrypto?: PinCrypto;
   now?(): number;
   /** Router timing policy (tests shorten the 250 ms spacing). */
   routerPolicy?: Partial<RouterPolicy>;
@@ -694,7 +696,7 @@ export function createDataHost(deps: HostDeps): DataHost {
           ...(deps.routerPolicy ? { policy: deps.routerPolicy } : {}),
           ...(o.pageProtocol ? { pageProtocol: o.pageProtocol } : {}),
         });
-        store = createCatalogStore(backend, { deviceClass: target.deviceClass, now });
+        store = createCatalogStore(backend, { deviceClass: target.deviceClass, now, ...(deps.pinCrypto ? { pinCrypto: deps.pinCrypto } : {}) });
         store.user.on(() => { userN++; emit('user', userSnapshot()); });
         const [rep, rawSources, rawSync] = await Promise.all([store.open(), backend.kv.get(SOURCES_KEY), backend.kv.get(SYNC_KEY)]);
         const saved = rawSources as { list?: SourceRecord[]; active?: SourceId } | undefined;

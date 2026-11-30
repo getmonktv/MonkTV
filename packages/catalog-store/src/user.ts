@@ -2,7 +2,7 @@
 // written through a serial queue. USER_FORMAT migrations run on load. Writes made before the stored record is loaded wait
 // for it (in order), and are rejected when it cannot be read: a default record never replaces the stored one.
 //
-// PIN: salted SHA-256 via crypto.subtle when present. Without it (e.g. an insecure file:// origin on an old TV) a
+// PIN: salted SHA-256 (PinCrypto: the host's own, else Web Crypto). Without it (e.g. an insecure file:// origin on an old TV) a
 // documented WEAK fallback is used: 1,000 rounds of FNV-1a over salt + pin. The parental PIN is a UI lock against
 // children, not a security boundary: anyone with access to the device storage can clear it.
 import type { EpisodeKey, ItemKey, RemoteId, SourceId } from '@tuo/source-core';
@@ -62,30 +62,37 @@ export function isWatchedProgress(p: ProgressEntry | undefined): boolean {
   return p.pos >= 0.9 * p.dur || p.dur - p.pos < 120;
 }
 
-type Subtle = { digest(algo: string, data: Uint8Array): Promise<ArrayBuffer> };
-function subtle(): Subtle | undefined {
-  const c = (typeof self !== 'undefined' ? (self as unknown as { crypto?: { subtle?: Subtle } }).crypto
-    : typeof crypto !== 'undefined' ? (crypto as unknown as { subtle?: Subtle }) : undefined);
-  return (c as { subtle?: Subtle } | undefined)?.subtle;
-}
-const hex = (b: ArrayBuffer): string => Array.prototype.map.call(new Uint8Array(b), (x: number) => (x < 16 ? '0' : '') + x.toString(16)).join('');
+/** What the PIN needs; a host without Web Crypto passes its own (React Native: expo-crypto). */
+export interface PinCrypto { sha256(data: Uint8Array): Promise<ArrayBuffer>; randomBytes(n: number): Uint8Array }
 
-export async function hashPin(pin: string, salt: string, algo: 'sha256' | 'fnv-weak'): Promise<string> {
+interface WebCrypto { subtle?: { digest(algo: string, data: Uint8Array): Promise<ArrayBuffer> }; getRandomValues?(a: Uint8Array): Uint8Array }
+/** Web Crypto, when it is complete (secure contexts). */
+function webCrypto(): PinCrypto | undefined {
+  const c = (typeof self !== 'undefined' ? (self as unknown as { crypto?: WebCrypto }).crypto
+    : typeof crypto !== 'undefined' ? (crypto as unknown as WebCrypto) : undefined);
+  if (!c || !c.subtle || !c.getRandomValues) return undefined;
+  const { subtle } = c;
+  return { sha256: (d) => subtle.digest('SHA-256', d), randomBytes: (n) => c.getRandomValues!(new Uint8Array(n)) };
+}
+const hex = (b: ArrayBuffer | Uint8Array): string =>
+  Array.prototype.map.call(new Uint8Array(b as ArrayBuffer), (x: number) => (x < 16 ? '0' : '') + x.toString(16)).join('');
+
+export async function hashPin(pin: string, salt: string, algo: 'sha256' | 'fnv-weak', c: PinCrypto | undefined = webCrypto()): Promise<string> {
   if (algo === 'sha256') {
-    const s = subtle();
-    if (!s) throw new Error('crypto.subtle unavailable');
-    return hex(await s.digest('SHA-256', utf8Bytes(`${salt}:${pin}`)));
+    if (!c) throw new Error('no SHA-256 here');
+    return hex(await c.sha256(utf8Bytes(`${salt}:${pin}`)));
   }
   let h = FNV0;
   for (let i = 0; i < 1000; i++) h = hStr(h, `${salt}:${pin}:${i}`);
   return (h >>> 0).toString(16);
 }
 
-function newSalt(): string {
-  const c = (typeof crypto !== 'undefined' ? crypto : undefined) as { getRandomValues?(a: Uint8Array): Uint8Array } | undefined;
+function newSalt(c: PinCrypto | undefined): string {
+  if (c) return hex(c.randomBytes(16));
+  const w = (typeof crypto !== 'undefined' ? crypto : undefined) as WebCrypto | undefined;
   const a = new Uint8Array(16);
-  if (c?.getRandomValues) c.getRandomValues(a); else for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
-  return hex(a.buffer);
+  if (w?.getRandomValues) w.getRandomValues(a); else for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+  return hex(a);
 }
 
 export class KvUserState implements UserState {
@@ -98,7 +105,7 @@ export class KvUserState implements UserState {
   /** Writes made while loading, in order. */
   private early: { run(): void; reject(e: unknown): void }[] = [];
 
-  constructor(private readonly kv: Backend['kv']) {}
+  constructor(private readonly kv: Backend['kv'], private readonly crypto?: PinCrypto) {}
 
   async load(): Promise<void> {
     if (this.state === 'failed') this.state = 'loading';
@@ -186,17 +193,19 @@ export class KvUserState implements UserState {
   readonly pin = {
     isSet: (): boolean => !!this.rec.pin,
     set: async (pin: string): Promise<void> => {
-      const algo = subtle() ? 'sha256' as const : 'fnv-weak' as const;
-      const salt = newSalt();
-      const hash = await hashPin(pin, salt, algo);
+      const c = this.crypto ?? webCrypto();
+      const algo = c ? 'sha256' as const : 'fnv-weak' as const;
+      const salt = newSalt(c);
+      const hash = await hashPin(pin, salt, algo, c);
       return this.write(() => { this.rec.pin = { algo, salt, hash }; return this.save(); });
     },
     verify: async (pin: string): Promise<boolean> => {
       await this.write(() => Promise.resolve()); // before the stored record is loaded there is no PIN, and any PIN would pass
       const p = this.rec.pin;
       if (!p) return true;
-      if (p.algo === 'sha256' && !subtle()) return false;
-      return (await hashPin(pin, p.salt, p.algo)) === p.hash;
+      const c = this.crypto ?? webCrypto();
+      if (p.algo === 'sha256' && !c) return false;
+      return (await hashPin(pin, p.salt, p.algo, c)) === p.hash;
     },
     clear: (): Promise<void> => this.write(() => { delete this.rec.pin; return this.save(); }),
   };

@@ -1,7 +1,7 @@
 {
   "name": "@tuo/catalog-store",
   "version": "0.1.0",
-  "description": "Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EPG arrays, caches and user state, with ./memory and ./idb backends.",
+  "description": "Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EPG arrays, caches and user state, with ./memory, ./idb and ./sqlite backends.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -23,6 +23,10 @@
     "./idb": {
       "types": "./dist/idb.d.ts",
       "import": "./dist/idb.js"
+    },
+    "./sqlite": {
+      "types": "./dist/sqlite.d.ts",
+      "import": "./dist/sqlite.js"
     },
     "./package.json": "./package.json"
   },

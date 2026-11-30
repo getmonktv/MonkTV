@@ -1,7 +1,7 @@
 # @tuo/catalog-store
 
 Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EPG arrays, caches and user state, with
-`./memory` and `./idb` backends (DESIGN `pkg-design/w3/DESIGN.md` §2.2, §2.5, §2.7, §2.8).
+`./memory`, `./idb` and `./sqlite` backends (DESIGN `pkg-design/w3/DESIGN.md` §2.2, §2.5, §2.7, §2.8).
 
 ## Entry points
 
@@ -12,6 +12,39 @@ Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EP
 - `@tuo/catalog-store/idb`: `createIdbBackend({ name? })` over `idb@8.0.4`. DB `tuo-catalog` v1, stores `chunks`,
   `manifests`, `cache`, `user`, `secrets`. `putGeneration` is one readwrite transaction over `chunks` + `manifests`;
   `QuotaExceededError` becomes `StoreError('STORAGE_QUOTA')`.
+- `@tuo/catalog-store/sqlite` (React Native): `createSqliteBackend(db, { secrets })` over an opened expo-sqlite database, and
+  `createSecureStoreSecrets(SecureStore, options?)` over expo-secure-store. Both are passed in, so the entry has no Expo import:
+
+  ```ts
+  import * as SecureStore from 'expo-secure-store';
+  import { openDatabaseAsync } from 'expo-sqlite';
+  const backend = await createSqliteBackend(await openDatabaseAsync('tuo-catalog.db'), { secrets: createSecureStoreSecrets(SecureStore) });
+  ```
+
+## `./sqlite`
+
+- **The database file must be used by nothing else**, not even to read: expo-sqlite gives every opener of a file the same
+  connection, and overlapping reads of one connection share the first one's snapshot. It must support WAL (`:memory:` is
+  refused). `user_version` is the schema version; an unknown one is refused, not deleted.
+- **Transactions.** Queries started elsewhere on the connection join `withTransactionAsync`, so generation commits use
+  `withExclusiveTransactionAsync` (a connection of its own). As in IndexedDB, calls also keep their order: a write waits for
+  every earlier call, a read for the earlier writes. So our own writes never meet `database is locked`, and a read
+  always sees the last commit. Reads wait while a commit runs, kv reads included.
+- **kv** is JSON text plus one blob with the numbers of every `Uint32Array`. What is really stored, by the store and the app:
+  JSON values (caches, `user`, `epgd:*`, `epg:#`, `app:sync`), `undefined` fields (`app:sources` with no active source, details)
+  and `Uint32Array` (`epg:*`). Every number is kept (`NaN`, `-0`). Everything else (`Map`, `Set`, `Date`, other typed arrays,
+  buffers, classes, cycles, lists with holes) is refused with `STORAGE_FAILED`, as are keys with a NUL or a lone surrogate.
+  An object used twice in one value comes back as two.
+- **Full disk.** expo-sqlite has no error code for it, only SQLite's text: `Error code 13: …` from a statement, `database or
+  disk is full` from `COMMIT`. Both become `StoreError('STORAGE_QUOTA')`; other errors are passed on as they are.
+- **Secrets** never enter the database. SecureStore documents no size limit, but says that some iOS releases refused values
+  "above roughly 2048 bytes", so entries are ASCII and at most 2,000 bytes. A larger value is split: its parts go into the one
+  of two slots that is not in use, and one last write of a small head entry makes them the value. A crash leaves the whole old
+  or the whole new value. The head also counts the parts that may exist (SecureStore cannot list them), so the next write or
+  delete of that key removes what was left. A missing or wrong part is an error (`open()` then drops that source's snapshot and
+  it syncs again). Make one instance per app: it runs its calls one at a time. Cost (synthetic, 9,086 live rows):
+  1 entry for a shared login or token (about 50 characters), but 380,506 characters and 210 entries when every row has its own
+  token. Android's SecureStore rewrites its whole file on each write, so the second case must be timed on a device.
 
 ## How it works
 
@@ -77,10 +110,12 @@ Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EP
 | IDB write / read, WebKit | ≈ 4 / 4 ms | report |
 | Root entry, min+gz excl. deps | 13.9 kB | target 7 kB (report) |
 | `./idb` / `./memory`, min+gz excl. deps | 979 B / 666 B | ≤ 1.5 kB (report) |
+| `./sqlite`, min+gz excl. deps | 3.59 kB | report |
 
 ## Tests
 
-- `pnpm vitest run packages/catalog-store`: contract suite against `./memory` and `./idb` (fake-indexeddb), user-scale round
+- `pnpm vitest run packages/catalog-store`: contract suite against `./memory`, `./idb` (fake-indexeddb) and `./sqlite`
+  (`node:sqlite` behind `test/expo-sqlite-shim.ts`: real SQLite, but not expo-sqlite's native side), user-scale round
   trip with the w1 generator (`fixtures/iptv/gen.mjs`), widths, secrets scan of every chunk, unchanged refresh, caps, derive,
   search, export, TtlCache, user state, quota and fallback.
 - `pnpm exec playwright test -c packages/catalog-store/test/browser/playwright.config.ts`: the same contract suite on real
@@ -116,5 +151,5 @@ Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EP
 - Root entry size: 13.9 kB min+gz excluding deps against the 7 kB target (report-only budget). The packing, search, EPG,
   cache and user-state code all live in the root entry; splitting the writer/derive (worker-only) from the read path into a
   subpath is the obvious next step once the app's import graph is known.
-- `./sqlite` backend (phase 2).
+- `./sqlite` on real devices: the Node tests do not run expo-sqlite or expo-secure-store.
 - `TtlCache` LRU recency after a restart is approximate: touches on `get()` are persisted with the next write.
