@@ -32,7 +32,7 @@ final class MpvPlayerView: ExpoView {
   private var stopped = false
   private var status: Int?
   private var badCertificate = false
-  private var hidden = false
+  private var inBackground = false
   private var lastTime: CFTimeInterval = 0
   private var lastDuration: CFTimeInterval = 0
 
@@ -55,7 +55,7 @@ final class MpvPlayerView: ExpoView {
   /// that a background task gives.
   @objc private func wentToBackground() {
     guard started, !stopped else { return }
-    hidden = true
+    inBackground = true
     onState(["state": "hidden"])
     let app = UIApplication.shared
     var task = UIBackgroundTaskIdentifier.invalid
@@ -133,7 +133,7 @@ final class MpvPlayerView: ExpoView {
     case .httpError(let code): status = code
     case .certificateError: badCertificate = true
     case .ended(let error):
-      if error, stopping == nil, !stopped, !hidden {
+      if error, stopping == nil, !stopped, !inBackground {
         if let s = status { onFailure(["kind": "http", "status": s]) } else { onFailure(["kind": badCertificate ? "tls" : "media"]) }
       }
       onState(["state": "ended"])
