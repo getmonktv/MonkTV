@@ -1,4 +1,5 @@
-android/
-ios/
-.expo/
-dist/
+/android/
+/ios/
+/.expo/
+/dist/
+/modules/*/android/build/
