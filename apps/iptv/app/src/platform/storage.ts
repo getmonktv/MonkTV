@@ -26,6 +26,11 @@ export function createPrefs(prefix = 'tuo:'): PrefStore & KvSyncLike {
   };
 }
 
+/** The record of the last stream (player/controller.ts): localStorage is shared by the tabs of this origin. */
+export function streamLog(prefs: KvSyncLike): { get(): string | undefined; set(v: string): void; shared: boolean } {
+  return { get: () => prefs.get('stream') ?? undefined, set: (v) => prefs.set('stream', v), shared: true };
+}
+
 /** `?muted=1` (tests): the player starts muted. */
 export function wantsMuted(): boolean {
   try { return typeof location !== 'undefined' && /[?&]muted=1(&|$)/.test(location.search); } catch (_e) { return false; }

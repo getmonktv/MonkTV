@@ -44,15 +44,7 @@ function SourceSettings(p: { rec: SourceRecord }) {
         const id = `setting-${p.rec.id}-${f.key}`;
         if (f.kind === 'select' && f.options) {
           const opts = f.options;
-          const choice = <Choice key={f.key} testID={id} label={f.label} value={values[f.key] || opts[0] || ''} options={opts} display={(v) => (v === 'auto' ? s.auto : v === 'unlimited' ? s.connectionUnlimited : v)} onChange={(v) => set(f.key, v)} disabled={f.disabled} />;
-          if (f.key !== 'connectionLimit') return choice;
-          // This device's limit, with the provider allowance on its own line (Xtream reports max_connections).
-          return (
-            <View key={f.key}>
-              {choice}
-              <Para tone="dim" testID={`${id}-allowance`}>{allowanceLine(services.data.account(p.rec.id)?.info ?? backend.get<AccountView>(PREF.sourceAccount(p.rec.id)), s)}</Para>
-            </View>
-          );
+          return <Choice key={f.key} testID={id} label={f.label} value={values[f.key] || opts[0] || ''} options={opts} display={(v) => (v === 'auto' ? s.auto : v)} onChange={(v) => set(f.key, v)} />;
         }
         if (f.kind === 'toggle') {
           return <Toggle key={f.key} testID={id} label={f.label} value={values[f.key] === 'true'} onText={s.on} offText={s.off} onChange={(v) => set(f.key, String(v))} disabled={f.disabled} />;
@@ -62,6 +54,8 @@ function SourceSettings(p: { rec: SourceRecord }) {
             secret={f.secret} disabled={f.disabled} keyboard={f.kind === 'number' ? 'numeric' : f.kind === 'url' ? 'url' : 'default'} note={f.note} />
         );
       })}
+      <Para testID={`setting-${p.rec.id}-connections`}>{s.oneConnection}</Para>
+      <Para tone="dim" testID={`setting-${p.rec.id}-allowance`}>{allowanceLine(services.data.account(p.rec.id)?.info ?? backend.get<AccountView>(PREF.sourceAccount(p.rec.id)), s)}</Para>
       <Row>
         <Button testID={`setting-${p.rec.id}-save`} label={saved ? s.saved : s.save} onPress={() => { void save(); }} />
       </Row>

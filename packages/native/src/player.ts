@@ -415,20 +415,21 @@ class AndroidPlayer implements NativePlayer {
     this.emit('error', err);
   }
 
-  /** Ends the session: closes its view, then rejects a pending load() and reports the end (the web runtime's order). */
-  private async teardown(reason: SessionEndReason, err?: PlayerError): Promise<void> {
+  /** Ends the session and answers whether its close was confirmed: closes its view, then rejects a pending load() and reports the end (the web runtime's order). */
+  private async teardown(reason: SessionEndReason, err?: PlayerError): Promise<boolean> {
     const s = this.session;
-    if (!s) return;
+    if (!s) return true;
     // Already over: a natural end keeps its view until now, and a close in progress is waited for.
     if (s.ended) return this.host.close(s.view);
     s.ended = true;
     this.clearTimers(s);
     const { currentTime, duration } = this.getState();
-    await this.host.close(s.view);
+    const sure = await this.host.close(s.view);
     s.settle?.reject(err ?? this.error(s, 'ABORTED', { message: reason === 'replaced' ? 'Superseded by another load()' : `Player ${reason}` }));
     s.settle = undefined;
     if (err && reason === 'error' && this.store.isCurrent(s.token)) this.showError(err);
     this.emitSessionEnd(s, reason, currentTime, duration);
+    return sure;
   }
 
   private emitSessionEnd(s: Session, reason: SessionEndReason, position: number, duration: number): void {
@@ -476,10 +477,15 @@ class AndroidPlayer implements NativePlayer {
     try { s.view.handle?.seek(target); } catch (e) { this.log('warn', 'seek failed', e); }
   }
 
+  private confirmed = true;
+  /** After stop(): false when the native player did not confirm that it closed the stream in time. Its view is gone, but
+   *  the connection may still be open: whoever counts connections must wait longer, or ask the provider. */
+  closeConfirmed(): boolean { return this.confirmed; }
+
   async stop(): Promise<void> {
     // A load() that has not opened its view yet must not do it after this.
     const token = this.store.nextToken();
-    await this.teardown('stopped');
+    this.confirmed = await this.teardown('stopped');
     if (this.destroyed || !this.store.isCurrent(token)) return;
     this.store.set({ source: null, engine: null, currentTime: 0, duration: NaN, buffered: [], seekable: [] });
     this.setStatus('idle');

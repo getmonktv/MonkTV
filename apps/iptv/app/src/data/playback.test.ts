@@ -24,7 +24,7 @@ import { m3uSource } from '@tuo/source-m3u';
 import { m3uResolver } from '@tuo/source-m3u/resolver';
 import { migrateUser } from '@tuo/catalog-store';
 import { accountIdentity } from '@tuo/source-core';
-import { createPlaybackController, effectiveLimit, type ControllerDeps, type PlayerLike } from '../player/controller';
+import { createPlaybackController, type ControllerDeps, type PlayerLike } from '../player/controller';
 import type { SectionView } from '../contracts';
 
 class FakePlayer implements PlayerLike {

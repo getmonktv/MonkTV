@@ -49,6 +49,7 @@ export function errorMessage(e: PlayerError, t: PlayerStrings): string {
   if (p.reason === 'account-full') {
     return typeof p.max === 'number' ? fmt(t.accountFull, { active: String(p.active ?? p.max), max: String(p.max) }) : t['err_rate-limit'];
   }
+  if (p.reason === 'other-tab') return t.otherTab;
   if (p.reason === 'stream-limit') return t.streamLimit;
   const k = `err_${e.category}` as keyof PlayerStrings;
   return t[k] ?? t.err_unknown;
