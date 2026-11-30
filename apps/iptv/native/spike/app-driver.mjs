@@ -48,6 +48,8 @@ const event = (type, ms = 10_000) => new Promise((res) => {
   const l = (e) => { if (e.type === type) { listeners.delete(l); clearTimeout(t); res(e); } };
   const t = setTimeout(() => { listeners.delete(l); res(null); }, ms); listeners.add(l);
 });
+const memory = () => { try { const pid = execSync("pgrep -f 'Tuo.app/Tuo' | head -1").toString().trim(); return `${Math.round(Number(execSync(`ps -o rss= -p ${pid}`).toString()) / 1024)} MB`; } catch { return '?'; } };
+listeners.add((e) => { if (e.type === 'loop-error') console.log(`  error in the app: ${e.data}`); });
 const ask = async (c, ms = 60_000) => { const p = event(`done:${c.op}`, ms); cmd(c); return (await p)?.data; };
 const status = (want, ms = 20_000) => new Promise((res) => {
   const ok = (e) => e.type === 'state' && want.includes(e.data.status);
@@ -64,7 +66,9 @@ console.log('waiting for the app');
 if (!(await event('ready', 180_000))) { console.log('the app never came'); process.exit(2); }
 await wait(3000); shot('app-start');
 const PANEL = process.env.PANEL ?? 'maxcons=1;maxconn=1;scale=small';
-console.log('source added:', await ask({ op: 'add', text: `http://localhost:8096/x/${PANEL}/get.php?username=u1&password=p%40ss%2F1&type=m3u_plus&output=ts` }));
+const added = await ask({ op: 'add', text: `http://localhost:8096/x/${PANEL}/get.php?username=u1&password=p%40ss%2F1&type=m3u_plus&output=ts` });
+console.log('source added:', added, '| requests so far:', reqs.slice(0, 8).map((x) => `${x.status ?? 'none'} ${x.url.split('?')[0]}`).join(', ') || 'none');
+if (added !== 'added') { shot('app-add-failed'); process.exit(3); }
 for (let i = 0; i < 40; i++) { const s = await ask({ op: 'sections' }); if (Array.isArray(s) && s.every((n) => n > 0)) { console.log('live, films, series:', s.join(', ')); break; } await wait(1000); }
 await wait(4000); shot('app-library');
 

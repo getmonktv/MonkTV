@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Test only. spike/run.sh build|pods|test [test...]|all : the silent mpv test app (ENTRY=spike-app.tsx
 # DRIVER=app-driver.mjs: the real app) on the iPhone simulator, at low priority.
+# Signed for this Mac only (no account): without a signature iOS gives no Keychain, where the app keeps the credentials.
 # The simulator is always shut down at the end. Products stay out of /tmp, which a restart empties.
 set -u
 N=${0:a:h:h}; ROOT=${N:h:h:h:h:h:h}; OUT=$ROOT/ios-build; U=${SIM:-1ED870E0-1E14-4ED7-8D92-9BE92756280E}
@@ -11,7 +12,7 @@ build() {
   low 8 || return 3
   cd $N/ios || return 1
   if [ "${1:-}" = pods ]; then taskpolicy -c utility nice -n 15 pod install > $OUT/pods.log 2>&1 || { tail -20 $OUT/pods.log | cut -c1-200; return 1; }; fi
-  taskpolicy -c utility nice -n 15 xcodebuild -workspace Tuo.xcworkspace -scheme Tuo -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath $OUT/derived -jobs 3 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build > $OUT/xcode.log 2>&1
+  taskpolicy -c utility nice -n 15 xcodebuild -workspace Tuo.xcworkspace -scheme Tuo -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath $OUT/derived -jobs 3 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= COMPILER_INDEX_STORE_ENABLE=NO build > $OUT/xcode.log 2>&1
   local r=$?; echo "xcodebuild exit $r"
   grep -E "\*\* BUILD|error:|fatal error|Undefined symbol|duplicate symbol" $OUT/xcode.log | sed -E 's#/Users/[^ ]*/native/##' | cut -c1-240 | sort -u | head -15
   return $r
