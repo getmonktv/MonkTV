@@ -251,7 +251,7 @@ export function Screen({ nav }: ScreenProps): ReactElement {
       // "Popular in your library": not from the top rated list, which says nothing about what is popular.
       const inLibrary: HomeItem[] = [];
       if (found) {
-        for (const id of ['popular', 'trending', 'now', 'featured'] as const) {
+        for (const id of ['popular', 'trending', 'now', 'featured', 'today', 'imdb'] as const) {
           for (const c of lists.find((l) => l.id === id)?.cards ?? []) {
             if (inLibrary.length < ROW_LIMIT && sureOf(found.get(c.id)).length && !inLibrary.some((x) => x.id === c.id)) inLibrary.push(itemOf(c, false));
           }

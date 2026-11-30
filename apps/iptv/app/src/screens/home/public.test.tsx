@@ -288,8 +288,31 @@ describe('Home: public series', () => {
     expect(getByTestId('home-list-popular').textContent).toContain(s.inLibrary);
     expect(queryByTestId('home-series-popular-library')).toBeTruthy();
     expect(queryByTestId('home-list-top-skeleton')).toBeTruthy();
-    await answer('top', cards(400, 1));                                // late: its movies are matched too, the series are not asked again
-    expect(kinds().slice(2).map((k) => [k[0], k.length])).toEqual([['movie', 9]]);
+    await answer('top', cards(400, 1));                                // late: only its movie is asked for, and the others stay
+    expect(kinds().slice(2).map((k) => [k[0], k.length])).toEqual([['movie', 1]]);
+    expect(getByTestId('home-list-popular').textContent).toContain(s.inLibrary);
+  }, 15_000);
+
+  it('lists that arrive while titles are looked up: one more call for all of them, no title twice, every result shown', async () => {
+    const { h, answer, match, kinds, content } = withSeries();
+    content.ids = ['popular', 'trending', 'today', 'top'];
+    content.seriesIds = [];
+    const { getByTestId } = renderScreen(Screen, h);
+    await answer('popular', cards(100, 8));
+    const first = deferred<TitleMatch[][]>();
+    match.mockImplementationOnce(() => first.promise);
+    await settle(LIST_WAIT_MS + 50);                                   // the others are late: the 8 are asked for
+    await answer('trending', cards(104, 8));                           // 4 of them are being looked up
+    await answer('today', cards(200, 2));
+    await answer('top', cards(100, 8));
+    expect(kinds()).toHaveLength(1);
+    const qs = match.mock.calls[0]![0] as readonly TitleQuery[];
+    await act(async () => { first.resolve(await evenIsSure(qs as { tmdb?: number }[])); });
+    await settle();
+    expect(match.mock.calls.map((c) => (c[0] as readonly TitleQuery[]).map((q) => q.tmdb))).toEqual([
+      [100, 101, 102, 103, 104, 105, 106, 107], [108, 109, 110, 111, 200, 201]]);
+    const inLibrary = getByTestId('home-popular-library').textContent!;
+    for (const n of [100, 104, 108, 200]) expect(inLibrary).toContain(`Public movie ${n}`);
   }, 15_000);
 
   it('a series opens its title page as a series; there is nothing to play, and no provider request', async () => {

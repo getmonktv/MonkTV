@@ -55,8 +55,9 @@ export function usePublicLists(content: ContentService | undefined): PublicLists
 
 export type Matches = ReadonlyMap<MetaId, TitleMatch[]>;
 const NONE: Matches = new Map();
-/** Matches of all the cards of one kind: one call when its lists have answered (or LIST_WAIT_MS has passed), and again only
- *  when one of them, the library or the lock (useLockKey) changes. Undefined until there is an answer that may be shown. */
+/** Matches of all the cards of one kind: one call when its lists have answered (or LIST_WAIT_MS has passed). A list that
+ *  comes later adds only its new cards, one call at a time; all are asked again only when the library or the lock
+ *  (useLockKey) changes. Undefined until there is an answer that may be shown. */
 export function useListMatches(data: DataClient, { lists }: PublicLists, kind: Kind, lock: string): Matches | undefined {
   const rev = useLibraryRev(data);
   const mine = lists.filter((l) => l.kind === kind);
@@ -76,12 +77,28 @@ export function useListMatches(data: DataClient, { lists }: PublicLists, kind: K
   const cards = useMemo(() => (ready ? arrays.reduce<ContentCard[]>((all, c) => all.concat(c ?? []), []) : undefined), [arrays, ready]);
 
   const [answer, setAnswer] = useState<{ lock: string; matches: Matches } | undefined>();
+  /** What was found (or not: an empty array) for each card, for this library and this lock. */
+  const known = useRef<{ of: readonly unknown[]; found: Map<MetaId, TitleMatch[]>; turn: Promise<void> } | undefined>(undefined);
   useEffect(() => {
     if (!cards) return;
     if (!cards.length) { setAnswer({ lock, matches: NONE }); return; }
     let live = true;
-    matchCards(data, cards, lock === 'open').then((matches) => { if (live) setAnswer({ lock, matches }); },
-      () => { if (live) setAnswer((a) => (a && stillAllowed(a.lock, lock) ? a : { lock, matches: NONE })); });
+    const of = [data, rev, lock];
+    let k = known.current;
+    if (!k || k.of.some((x, i) => x !== of[i])) k = known.current = { of, found: new Map(), turn: Promise.resolve() };
+    const { found, turn } = k;
+    k.turn = turn.then(async () => {
+      if (!live) return;                                     // more cards came meanwhile: the next call has these too
+      const todo = cards.filter((c) => !found.has(c.id));
+      if (todo.length) {
+        const matches = await matchCards(data, todo, lock === 'open');
+        for (const c of todo) found.set(c.id, matches.get(c.id) ?? []);
+      }
+      if (!live) return;
+      const all = new Map<MetaId, TitleMatch[]>();
+      for (const c of cards) { const m = found.get(c.id); if (m && m.length) all.set(c.id, m); }
+      setAnswer({ lock, matches: all });
+    }).catch(() => { if (live) setAnswer((a) => (a && stillAllowed(a.lock, lock) ? a : { lock, matches: NONE })); });
     return () => { live = false; };
   }, [data, cards, rev, lock]);
   return answer && stillAllowed(answer.lock, lock) ? answer.matches : undefined;
