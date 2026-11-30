@@ -19,6 +19,10 @@
       "types": "./dist/surface.d.ts",
       "import": "./dist/surface.js"
     },
+    "./create-surface": {
+      "types": "./dist/create-surface.d.ts",
+      "import": "./dist/create-surface.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

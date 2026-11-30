@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayerSource } from '@tuo/player-core';
 import { caps } from '@tuo/player-core/caps/android';
+import { caps as iosCaps } from '@tuo/player-core/caps/ios';
+import { MPV } from '../src/runtime';
 import { evaluateNative } from '../src/can-play';
 import { mapMedia3Error } from '../src/map-media3';
 import { classifyNative, nativeHeaders, toNativeSource } from '../src/source';
@@ -114,7 +116,7 @@ describe('canPlay', () => {
   });
   it('says what it does not know', () => {
     expect(verdict({ url: 'http://h/play' })).toMatchObject({ verdict: 'maybe', unknowns: ['device-cell', 'container', 'codecs'] });
-    expect(evaluateNative({ url: 'http://h/x.mp4' }, undefined).reasons[0]!.message).toContain('No Android capability table');
+    expect(evaluateNative({ url: 'http://h/x.mp4' }, undefined).reasons[0]!.message).toContain('No capability table for Media3 on Android');
   });
   it('headers and a User-Agent are fine here; RTSP, DRM and another engine are not', () => {
     expect(verdict({ url: 'http://h/x.ts', live: true, userAgent: 'VLC', headers: { Referer: 'r' } }).verdict).toBe('maybe');
@@ -125,5 +127,27 @@ describe('canPlay', () => {
   it('a sidecar is degraded, not blocking', () => {
     const r = verdict({ url: 'http://h/x.mp4', subtitles: [{ url: 'http://h/a.ass', format: 'ass' }, { url: 'http://h/a.srt', format: 'srt' }] });
     expect([r.verdict, r.degraded.map((d) => [d.code, d.confidence])]).toEqual(['maybe', [['UNSUPPORTED_SUBTITLE_FORMAT', 'certain'], ['UNSUPPORTED_SUBTITLE_FORMAT', 'likely']]]);
+  });
+});
+
+describe('the iPhone runtime (mpv)', () => {
+  it('maps what the module reports, with the HTTP status the app decides on', () => {
+    const of = (e: object) => { const r = MPV.mapError(e); return [r.code, r.params?.httpStatus]; };
+    expect(of({ kind: 'http', status: 458, code: -13 })[1]).toBe(458);
+    expect(of({ kind: 'http', status: 403 })).toEqual(['NETWORK_FORBIDDEN', 403]);
+    expect([{ kind: 'tls', code: -13 }, { kind: 'stillOpen' }, { kind: 'source' }, { kind: 'player' }].map((e) => of(e)[0]))
+      .toEqual(['NETWORK_TLS', 'RESOURCE_CONSTRAINED', 'UNSUPPORTED_STREAMING_PROTOCOL', 'DECODER_INIT_FAILED']);
+    expect([-13, -16, -17, -18, undefined].map((code) => of({ kind: 'media', code })[0]))
+      .toEqual(['NETWORK_UNREACHABLE', 'SOURCE_NOT_MEDIA', 'UNSUPPORTED_CONTAINER', 'UNSUPPORTED_CODEC', 'NETWORK_UNREACHABLE']);
+    expect(of(undefined as never)[0]).toBe('NETWORK_UNREACHABLE');
+  });
+  it('answers from its own table: nothing that the module does not pass on', () => {
+    const ask = (url: string, o: object = {}) => evaluateNative({ url, ...o }, iosCaps, {}, MPV);
+    expect([ask('http://h/a.mkv').verdict, ask('http://h/a.mkv').engine]).toEqual(['maybe', 'mpv']);
+    expect(ask('http://h/a.mpd').verdict).toBe('no');
+    expect(ask('http://h/a.ism/manifest').verdict).toBe('no');
+    expect(ask('rtsp://h/a').verdict).toBe('no');
+    expect(ask('http://h/a.mkv', { subtitles: [{ url: 'http://h/s.srt', format: 'srt' }] }).degraded.map((r) => r.code)).toEqual(['UNSUPPORTED_SUBTITLE_FORMAT']);
+    expect(ask('http://h/a.ts', { live: true, codecs: 'avc1.64001f,mp4a.40.2' }).verdict).toBe('maybe');
   });
 });

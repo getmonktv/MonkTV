@@ -17,8 +17,8 @@ export function caps(platform: PlatformId, web: Partial<Capabilities['runtime'][
   };
 }
 
-const KINDS: Record<EngineId, SourceKind[]> = { 'html-video': ['progressive', 'hls'], hlsjs: ['hls'], shaka: ['dash', 'hls'], mpegts: ['mpegts-live', 'flv-live', 'progressive'], media3: [] };
-const RF: Record<EngineId, boolean> = { 'html-video': false, hlsjs: true, shaka: true, mpegts: false, media3: false };
+const KINDS: Record<EngineId, SourceKind[]> = { 'html-video': ['progressive', 'hls'], hlsjs: ['hls'], shaka: ['dash', 'hls'], mpegts: ['mpegts-live', 'flv-live', 'progressive'], media3: [], mpv: [] };
+const RF: Record<EngineId, boolean> = { 'html-video': false, hlsjs: true, shaka: true, mpegts: false, media3: false, mpv: false };
 
 export function fakeEngine(id: EngineId): EngineAdapter {
   return {

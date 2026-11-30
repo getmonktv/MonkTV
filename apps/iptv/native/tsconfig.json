@@ -9,7 +9,7 @@
     "types": ["node"],
     "typeRoots": ["../../../node_modules/@types"],
     "paths": {
-      "#stream-connections": ["./modules/stream-connections/index.ts"],
+      "#native-engine": ["./targets/engine.android.ts"],
       "expo": ["./node_modules/expo"],
       "#app-plugins/ui": ["./targets/plugins.ui.ts"],
       "#app-plugins/worker": ["./targets/plugins.worker.ts"],
@@ -17,6 +17,7 @@
       "expo/*": ["./node_modules/expo/*"],
       "expo-*": ["./node_modules/expo-*"],
       "@tuo/player-native": ["./node_modules/@tuo/player-native/dist/index"],
+      "@tuo/player-native/create-surface": ["./node_modules/@tuo/player-native/dist/create-surface"],
       "@tuo/player-native/surface": ["./node_modules/@tuo/player-native/dist/surface"],
       "react-native-safe-area-context": ["./node_modules/react-native-safe-area-context"],
       "react-native-svg": ["./node_modules/react-native-svg"],
@@ -24,6 +25,6 @@
     }
   },
   // 'react-native' is the app's own declaration (../app/src/contracts/react-native.d.ts) plus what only native files use.
-  "include": ["index.ts", "native.d.ts", "targets", "../app/src"],
+  "include": ["index.ts", "spike.tsx", "spike-app.tsx", "native.d.ts", "targets", "modules", "../app/src"],
   "exclude": ["../app/src/**/*.test.ts", "../app/src/**/*.test.tsx", "../app/src/**/testkit.tsx", "../app/src/testing", "../app/src/screens/start-play.testkit.tsx"]
 }

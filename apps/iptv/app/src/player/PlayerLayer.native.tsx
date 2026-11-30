@@ -4,7 +4,7 @@
 // rectangle the screen reported, in window coordinates) and full.
 import { useEffect, useState } from 'react';
 import { View, type ViewStyle } from 'react-native';
-import { NativeVideoSurface } from '@tuo/player-native/surface';
+import { NativeVideoSurface } from '#native-engine';
 import { SystemBars } from '../platform/SystemBars.native';
 import type { AppPlaybackController } from './controller';
 import { nativePlayer } from './create.native';

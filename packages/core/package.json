@@ -27,6 +27,10 @@
       "types": "./dist/caps/webos.d.ts",
       "import": "./dist/caps/webos.js"
     },
+    "./caps/ios": {
+      "types": "./dist/caps/ios.d.ts",
+      "import": "./dist/caps/ios.js"
+    },
     "./caps/android": {
       "types": "./dist/caps/android.d.ts",
       "import": "./dist/caps/android.js"

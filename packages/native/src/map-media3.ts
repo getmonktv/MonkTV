@@ -1,8 +1,9 @@
 import { codeForHttpStatus } from '@tuo/player-core';
 import type { PlaybackReasonCode, PlayerError } from '@tuo/player-core';
 
-/** The Android fields of react-native-video's onError payload (OnVideoErrorData.error). */
-export interface NativeError { errorString?: string; errorException?: string; errorStackTrace?: string; errorCode?: string }
+/** The Android fields of react-native-video's onError payload (OnVideoErrorData.error), and what the iPhone module says. */
+export interface NativeError { errorString?: string; errorException?: string; errorStackTrace?: string; errorCode?: string;
+  kind?: string; status?: number; code?: number }
 
 type Scope = PlayerError['scope'];
 type Rule = [code: PlaybackReasonCode, text: string, confidence?: 'certain' | 'likely', scope?: Scope];

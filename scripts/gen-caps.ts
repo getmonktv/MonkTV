@@ -1,4 +1,4 @@
-// Generates packages/core/src/caps/{base,web,tizen,webos,android}.ts from docs/capabilities/capabilities.json and
+// Generates packages/core/src/caps/{base,web,tizen,webos,android,ios}.ts from docs/capabilities/capabilities.json and
 // MATRIX-CON-LIBRERIE.md. Pure `as const` data, compact (no prose notes: the source tag/URL is kept).
 // Run: npm run gen:caps (Node >= 23 strips types). CI runs it and fails if the output differs (gen:caps:check).
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -249,6 +249,32 @@ const android = {
 };
 const ORDER_ANDROID = Object.fromEntries(['hls', 'dash', 'smooth', 'mpegts-live', 'flv-live', 'progressive'].map((k) => [k, ['media3']]));
 
+// ── iPhone: libmpv with FFmpeg (MPVKit 1.0.0, LGPL) ─────────────────────────
+const FF = 'https://ffmpeg.org/general.html#Supported-File-Formats_002c-Codecs-or-Features';
+const MPV = 'https://github.com/mpvkit/MPVKit/tree/1.0.0';
+const plays = curated('yes', FF), heavy = curated('device', FF, 'decoded in software where VideoToolbox does not: the phone must keep up');
+const notWired = curated('no', MPV, 'apps/iptv/native/modules/mpv-player does not pass it on yet');
+const ios = {
+  mpv: {
+    containers: {
+      mp4: plays, fmp4: plays, mov: plays, mkv: plays, webm: plays, mpegts: plays, avi: plays, flv: plays,
+      ogg: plays, wav: plays, 'aac-adts': plays, flac: plays, mp3: plays,
+    },
+    codecs: {
+      video: { h264: plays, 'h264-hi10p': heavy, hevc: plays, 'hevc-main10': plays, av1: heavy, vp9: heavy, mpeg2: heavy, vc1: heavy },
+      audio: { aac: plays, mp3: plays, opus: plays, flac: plays, mp2: plays, ac3: plays, eac3: plays, 'eac3-joc': heavy, dts: plays, truehd: plays },
+    },
+    streaming: { progressive: plays, hls: plays, 'll-hls': curated('device', FF), dash: notWired, 'll-dash': notWired, smooth: notWired, 'mpegts-live': plays, 'flv-live': plays },
+    subtitles: { sidecar: { vtt: notWired, srt: notWired, ttml: notWired, ass: notWired, ssa: notWired } },
+    drm: {},
+    network: {
+      customHeaders: plays, userAgent: plays, corsApplies: curated('no', MPV, 'no web page'),
+      mixedContentBlocked: curated('no', 'https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity', 'no web page; App Transport Security does not cover FFmpeg'),
+    },
+  },
+};
+const ORDER_IOS = Object.fromEntries(['hls', 'mpegts-live', 'flv-live', 'progressive'].map((k) => [k, ['mpv']]));
+
 // ── Policies (Q7) and engine order (Q8) ─────────────────────────────────────
 const MC = 'https://www.w3.org/TR/mixed-content/';
 const CR_UPGRADE = 'https://blog.chromium.org/2019/10/no-more-mixed-messages-about-https.html';
@@ -310,3 +336,5 @@ write('webos', table('webos', true, policies.tv('webos'), 'file', { webos: tvTab
 // No web page on Android, so nothing is ever mixed content there; the table shape still wants a policy.
 const noPage = { id: 'android-no-page', outcome: 'allowed', confidence: 'spec', source: 'https://developer.android.com/privacy-and-security/security-config' };
 write('android', table('android', false, { element: noPage, fetch: noPage }, 'any', { android }, ORDER_ANDROID));
+const noPageIos = { ...noPage, id: 'ios-no-page', source: MPV };
+write('ios', table('ios', false, { element: noPageIos, fetch: noPageIos }, 'any', { ios }, ORDER_IOS));

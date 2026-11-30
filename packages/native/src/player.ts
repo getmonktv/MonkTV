@@ -5,7 +5,7 @@ import type {
 } from '@tuo/player-core';
 import { evaluateNative } from './can-play';
 import { ViewHost, type NativeView, type ViewEvent, type StreamConnections } from './host';
-import { mapMedia3Error } from './map-media3';
+import { MEDIA3, type NativeRuntime } from './runtime';
 import { canAddSidecar, classifyNative, toNativeSource } from './source';
 import { seconds } from './time';
 import { mapTracks, type MappedTracks, type TrackLists } from './tracks';
@@ -25,6 +25,8 @@ export interface NativePlayerOptions {
   stallTimeoutMs?: number;
   /** How long closing a source waits for each answer of the native player (see ViewHost.close). Default 3000. */
   releaseTimeoutMs?: number;
+  /** Default: Media3 through react-native-video (Android). MPV for the iPhone module. */
+  runtime?: NativeRuntime;
   /** Cancels the requests of a closed source, so a close need not wait for the native player's events. */
   connections?: StreamConnections;
   /** Default 250. */
@@ -82,7 +84,10 @@ class AndroidPlayer implements NativePlayer {
   private session: Session | null = null;
   private destroyed: Promise<void> | undefined;
 
+  private readonly runtime: NativeRuntime;
+
   constructor(private options: NativePlayerOptions) {
+    this.runtime = options.runtime ?? MEDIA3;
     this.store = new Store(0); // progressUpdateInterval already spaces the events: a second limit would drop every early one
     this.store.set({ muted: !!options.muted });
     this.host = new ViewHost(options.releaseTimeoutMs ?? 3000, (m) => this.log('warn', m), options.connections);
@@ -110,7 +115,7 @@ class AndroidPlayer implements NativePlayer {
 
   /** Never makes a request, whatever `inspect` says. */
   async canPlay(source: PlayerSource, options: CanPlayOptions = {}): Promise<CanPlayResult> {
-    return evaluateNative(source, this.options.caps, options);
+    return evaluateNative(source, this.options.caps, options, this.runtime);
   }
 
   // ── load ──────────────────────────────────────────────────────────────────
@@ -155,7 +160,7 @@ class AndroidPlayer implements NativePlayer {
     session.startupTimer = setTimeout(() => {
       this.fail(session, 'STARTUP_TIMEOUT', { message: `Not ready within ${startupMs} ms of load()`, params: { timeoutMs: startupMs } });
     }, startupMs);
-    this.store.set({ engine: 'media3' });
+    this.store.set({ engine: this.runtime.engine });
     opts.signal?.addEventListener('abort', () => {
       if (!session.ended) void this.teardown('stopped', makeError('ABORTED', { message: 'Load aborted by signal', phase: 'startup', sourceId: source.id }));
     }, { once: true });
@@ -187,7 +192,7 @@ class AndroidPlayer implements NativePlayer {
       case 'video': s.lists = { ...s.lists, video: e.tracks }; this.publishTracks(s); break;
       case 'end': this.onEnd(s); break;
       case 'error': {
-        const { code, ...rest } = mapMedia3Error(e.error);
+        const { code, ...rest } = this.runtime.mapError(e.error);
         // After "behind the live window" the library prepares again by itself (REV:2067-2072) and no prop turns that
         // off: like every other error it closes the source, so nothing opens that the app has not asked for.
         this.fail(s, code, rest);
@@ -394,7 +399,7 @@ class AndroidPlayer implements NativePlayer {
   // ── errors and the end of a session ───────────────────────────────────────
   private error(s: Session, code: PlaybackReasonCode, partial: Partial<PlayerError>): PlayerError {
     return makeError(code, {
-      engine: 'media3', evidence: 'engine', ...partial, phase: s.everPlayed ? 'playback' : 'startup', everPlayed: s.everPlayed,
+      engine: this.runtime.engine, evidence: 'engine', ...partial, phase: s.everPlayed ? 'playback' : 'startup', everPlayed: s.everPlayed,
       position: this.getState().currentTime, ...(s.source.id ? { sourceId: s.source.id } : {}),
     });
   }

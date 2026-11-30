@@ -1,9 +1,10 @@
 #!/bin/zsh
-# Test only. spike/run.sh build|pods|test [test...]|all : the silent mpv test app on the iPhone simulator, at low priority.
+# Test only. spike/run.sh build|pods|test [test...]|all : the silent mpv test app (ENTRY=spike-app.tsx
+# DRIVER=app-driver.mjs: the real app) on the iPhone simulator, at low priority.
 # The simulator is always shut down at the end. Products stay out of /tmp, which a restart empties.
 set -u
 N=${0:a:h:h}; ROOT=${N:h:h:h:h:h:h}; OUT=$ROOT/ios-build; U=${SIM:-1ED870E0-1E14-4ED7-8D92-9BE92756280E}
-export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer LANG=en_US.UTF-8 CI=1 EXPO_NO_TELEMETRY=1 COCOAPODS_DISABLE_STATS=true METRO_MAX_WORKERS=2 ENTRY_FILE=spike.tsx REACT_NATIVE_NODE_MODULES_DIR=$N/node_modules
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer LANG=en_US.UTF-8 CI=1 EXPO_NO_TELEMETRY=1 COCOAPODS_DISABLE_STATS=true METRO_MAX_WORKERS=2 ENTRY_FILE=${ENTRY:-spike.tsx} EXPO_PUBLIC_TUO_MUTED=1 REACT_NATIVE_NODE_MODULES_DIR=$N/node_modules
 mkdir -p $OUT
 low() { for i in {1..90}; do l=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ $l -lt $1 ] && return 0; sleep 10; done; echo "the load stayed at $l: stopped"; return 1; }
 build() {
@@ -22,7 +23,7 @@ tests() {
   xcrun simctl install $U $OUT/derived/Build/Products/Release-iphonesimulator/Tuo.app || return 1
   low 20 || return 3
   echo "load at the start: $(sysctl -n vm.loadavg)"
-  cd $N && nice -n 10 node spike/driver.mjs "$@" > $OUT/tests.txt 2>&1 &
+  cd $N && nice -n 10 node spike/${DRIVER:-driver.mjs} "$@" > $OUT/tests.txt 2>&1 &
   local p=$!; sleep 2; xcrun simctl launch $U dev.tuo.iptv >/dev/null 2>&1 || echo "launch failed"
   wait $p; echo "driver exit $?"; xcrun simctl io $U screenshot $OUT/last.png >/dev/null 2>&1
   xcrun simctl terminate $U dev.tuo.iptv >/dev/null 2>&1

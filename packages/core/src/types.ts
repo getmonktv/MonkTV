@@ -5,7 +5,7 @@
 
 // ── Platforms and engines ────────────────────────────────────────────────────
 
-export type PlatformId = 'web-chromium' | 'web-safari' | 'web-firefox' | 'electron' | 'tizen' | 'webos' | 'android';
+export type PlatformId = 'web-chromium' | 'web-safari' | 'web-firefox' | 'electron' | 'tizen' | 'webos' | 'android' | 'ios';
 
 // ── Host types ───────────────────────────────────────────────────────────────
 // Core is compiled without the DOM lib (no DOM imports, no platform branches). These are the
@@ -27,8 +27,9 @@ export interface BlobLike {
 /** The host media element. On web it is an HTMLVideoElement; core never touches it. */
 export type MediaElementLike = object;
 
-/** Each id is one existing player; the package only adapts its API. 'media3' is Android only (@tuo/player-native). */
-export type EngineId = 'html-video' | 'hlsjs' | 'shaka' | 'mpegts' | 'media3';
+/** Each id is one existing player; the package only adapts its API. 'media3' (Android) and 'mpv' (iPhone) are in
+ *  @tuo/player-native. */
+export type EngineId = 'html-video' | 'hlsjs' | 'shaka' | 'mpegts' | 'media3' | 'mpv';
 
 /** 'smooth' (SmoothStreaming) is only recognised by @tuo/player-native: classifySource() never returns it unless `kind` says so. */
 export type SourceKind = 'hls' | 'dash' | 'smooth' | 'mpegts-live' | 'flv-live' | 'progressive';
@@ -351,7 +352,7 @@ export interface MixedContentPolicy {
 
 /** Generated caps table (scripts/gen-caps.ts): pure data, one per packaged target. */
 export interface CapsTable {
-  id: 'web' | 'tizen' | 'webos' | 'android';
+  id: 'web' | 'tizen' | 'webos' | 'android' | 'ios';
   /** Default engine order per source kind. Kinds left out follow the runtime rules of defaultEngineOrder(). */
   engineOrder: Partial<Record<SourceKind, readonly EngineId[]>>;
   /** How the app is served on this target, and the mixed-content policy for media fetched by the element vs by MSE engines (fetch/XHR). */

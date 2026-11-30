@@ -4,11 +4,13 @@ import QuartzCore
 
 enum MpvEvent {
   case loaded, playing
-  case ended(error: Bool)
+  /// `error` is mpv's code when it could not play the file.
+  case ended(error: Int?)
   case httpError(Int)
   case certificateError
   case time(Double), duration(Double), paused(Bool), buffering(Bool)
-  case tracks
+  /// mpv's track-list, as JSON.
+  case tracks(String)
 }
 
 /// One libmpv player for one source (its documented client API and stream_cb API). It outlives its view until mpv has gone.
@@ -21,7 +23,24 @@ final class MpvCore {
   private var over = false
   private var whenOver: [() -> Void] = []
 
-  /// `source` nil: mpv opens `url` itself (HLS).
+  /// Main thread only: the players whose file or request may still be open, also of views that are gone.
+  private static var alive: [MpvCore] = []
+  private static let closeMax: TimeInterval = 3
+
+  /// Closes every player there still is. False when one does not close in time: then nothing new may be opened.
+  static func closeAll(_ done: @escaping (Bool) -> Void) {
+    guard !alive.isEmpty else { return done(true) }
+    let all = DispatchGroup()
+    var answered = false
+    let answer = { (ok: Bool) in if !answered { answered = true; done(ok) } }
+    for core in alive { all.enter(); core.stop { all.leave() } }
+    all.notify(queue: .main) { answer(true) }
+    DispatchQueue.main.asyncAfter(deadline: .now() + closeMax) { answer(false) }
+  }
+
+  private func closed() { Self.alive.removeAll { $0 === self } }
+
+  /// Main thread. `source` nil: mpv opens `url` itself (HLS).
   init?(layer: CAMetalLayer, source: HttpSource?, options: [(String, String)], onEvent: @escaping (MpvEvent) -> Void) {
     guard let m = mpv_create() else { return nil }
     mpv = m
@@ -48,23 +67,19 @@ final class MpvCore {
       mpv_stream_cb_add_ro(m, "tuo", Unmanaged.passUnretained(s).toOpaque(), openSource)
     }
     for (name, format) in [("time-pos", MPV_FORMAT_DOUBLE), ("duration", MPV_FORMAT_DOUBLE), ("pause", MPV_FORMAT_FLAG),
-                           ("paused-for-cache", MPV_FORMAT_FLAG), ("track-list", MPV_FORMAT_NONE)] {
+                           ("paused-for-cache", MPV_FORMAT_FLAG), ("track-list", MPV_FORMAT_STRING)] {
       mpv_observe_property(m, 0, name, format)
     }
     mpv_set_wakeup_callback(m, { me in
       let core = Unmanaged<MpvCore>.fromOpaque(me!).takeUnretainedValue()
       core.queue.async { core.drain() }
     }, Unmanaged.passUnretained(self).toOpaque())
+    Self.alive.append(self)
   }
 
   func load(_ url: String) { command("loadfile", source == nil ? url : "tuo://source") }
   func seek(_ seconds: Double) { command("seek", String(seconds), "absolute") }
-  func set(_ name: String, _ value: String) { if let m = mpv { mpv_set_property_string(m, name, value) } }
-  func get(_ name: String) -> String? {
-    guard let m = mpv, let s = mpv_get_property_string(m, name) else { return nil }
-    defer { mpv_free(s) }
-    return String(cString: s)
-  }
+  func set(_ name: String, _ value: String) { command("set", name, value) } // asynchronous, as all that the main thread calls
 
   /// For HLS, as a list: a comma inside a value must not split it. Before load().
   func setHeaders(_ headers: [String: String]) {
@@ -95,7 +110,7 @@ final class MpvCore {
     both.enter()
     queue.async { if self.over { both.leave() } else { self.whenOver.append { both.leave() } } }
     if let s = source { both.enter(); s.whenClosed { both.leave() }; s.cancel() }
-    both.notify(queue: .main, execute: done)
+    both.notify(queue: .main) { self.closed(); done() }
     command("stop")
   }
 
@@ -106,8 +121,9 @@ final class MpvCore {
       guard let m = self.mpv else { return }
       mpv_set_wakeup_callback(m, nil, nil)
       self.mpv = nil
-      mpv_terminate_destroy(m)
+      mpv_terminate_destroy(m) // returns once its threads have ended, so its streams are closed
       self.finish()
+      DispatchQueue.main.async { self.closed() }
     }
   }
 
@@ -129,7 +145,7 @@ final class MpvCore {
   /// mpv returns its log messages only after the other events, so END_FILE can come before the error that explains it: the
   /// end is reported once everything that waits was read.
   private func drain() {
-    var ended: Bool?
+    var ended: MpvEvent?
     while let m = mpv, let e = mpv_wait_event(m, 0)?.pointee, e.event_id != MPV_EVENT_NONE {
       switch e.event_id {
       case MPV_EVENT_FILE_LOADED: onEvent(.loaded)
@@ -138,7 +154,7 @@ final class MpvCore {
         let end = e.data.assumingMemoryBound(to: mpv_event_end_file.self).pointee
         if end.reason == MPV_END_FILE_REASON_REDIRECT { break } // a playlist entry follows
         finish()
-        ended = end.reason == MPV_END_FILE_REASON_ERROR
+        ended = .ended(error: end.reason == MPV_END_FILE_REASON_ERROR ? Int(end.error) : nil)
       case MPV_EVENT_LOG_MESSAGE:
         let text = String(cString: e.data.assumingMemoryBound(to: mpv_event_log_message.self).pointee.text)
         if let r = text.range(of: "HTTP error "), let status = Int(text[r.upperBound...].prefix(3)) { onEvent(.httpError(status)) }
@@ -149,17 +165,18 @@ final class MpvCore {
       default: break
       }
     }
-    if let error = ended { onEvent(.ended(error: error)) }
+    if let e = ended { onEvent(e) }
   }
 
   private func changed(_ name: String, _ p: mpv_event_property) {
-    if name == "track-list" { onEvent(.tracks); return }
     guard let data = p.data else { return }
     switch (name, p.format) {
     case ("time-pos", MPV_FORMAT_DOUBLE): onEvent(.time(data.assumingMemoryBound(to: Double.self).pointee))
     case ("duration", MPV_FORMAT_DOUBLE): onEvent(.duration(data.assumingMemoryBound(to: Double.self).pointee))
     case ("pause", MPV_FORMAT_FLAG): onEvent(.paused(data.assumingMemoryBound(to: Int32.self).pointee != 0))
     case ("paused-for-cache", MPV_FORMAT_FLAG): onEvent(.buffering(data.assumingMemoryBound(to: Int32.self).pointee != 0))
+    case ("track-list", MPV_FORMAT_STRING):
+      if let s = data.assumingMemoryBound(to: UnsafeMutablePointer<CChar>?.self).pointee { onEvent(.tracks(String(cString: s))) }
     default: break
     }
   }

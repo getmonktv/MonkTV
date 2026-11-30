@@ -23,7 +23,8 @@ final class MpvPlayerView: ExpoView {
   let onTracks = EventDispatcher()
 
   var source: MpvSource?
-  var muted = false { didSet { core?.set("mute", muted ? "yes" : "no") } }
+  var paused = false { didSet { if paused != oldValue { core?.set("pause", paused ? "yes" : "no") } } }
+  var muted = false { didSet { if muted != oldValue { core?.set("mute", muted ? "yes" : "no") } } }
 
   private let metal = CAMetalLayer()
   private var core: MpvCore?
@@ -78,9 +79,17 @@ final class MpvPlayerView: ExpoView {
   func start() {
     guard !started, !stopped, let s = source else { return }
     started = true
+    // The last guard of the one-connection rule, whatever the app does: nothing opens before everything else is closed.
+    MpvCore.closeAll { [weak self] ok in
+      guard let self = self, !self.stopped, self.stopping == nil else { return }
+      if ok { self.open(s) } else { self.onFailure(["kind": "stillOpen"]) }
+    }
+  }
+
+  private func open(_ s: MpvSource) {
     let scheme = URL(string: s.uri)?.scheme?.lowercased()
     guard scheme == "http" || scheme == "https" else { return onFailure(["kind": "source"]) }
-    var options = [("mute", muted ? "yes" : "no")]
+    var options = [("mute", muted ? "yes" : "no"), ("pause", paused ? "yes" : "no"), ("sid", "no")]
     if s.start > 0, !s.live { options.append(("start", String(s.start))) }
     var input: HttpSource?
     if s.hls {
@@ -95,9 +104,10 @@ final class MpvPlayerView: ExpoView {
     core = c
     if s.hls { c.setHeaders(s.headers.filter { $0.key.lowercased() != "user-agent" }) }
     c.load(s.uri)
+    onState(["state": "started"])
   }
 
-  func setPaused(_ v: Bool) { core?.set("pause", v ? "yes" : "no") }
+  func setPaused(_ v: Bool) { paused = v }
   func seek(_ seconds: Double) { core?.seek(seconds) }
   func select(_ type: String, _ id: String) { if type == "aid" || type == "sid" { core?.set(type, id) } }
 
@@ -133,14 +143,15 @@ final class MpvPlayerView: ExpoView {
     case .httpError(let code): status = code
     case .certificateError: badCertificate = true
     case .ended(let error):
-      if error, stopping == nil, !stopped, !inBackground {
-        if let s = status { onFailure(["kind": "http", "status": s]) } else { onFailure(["kind": badCertificate ? "tls" : "media"]) }
-      }
-      onState(["state": "ended"])
+      // After stop() or in the background the end is not the source's.
+      if stopping != nil || stopped || inBackground { break }
+      if let code = error {
+        if let s = status { onFailure(["kind": "http", "status": s, "code": code]) } else { onFailure(["kind": badCertificate ? "tls" : "media", "code": code]) }
+      } else { onState(["state": "ended"]) }
     // At most 4 a second: the duration of a live channel changes with every frame.
     case .time(let t): if due(&lastTime) { onTime(["seconds": t]) }
     case .duration(let d): if due(&lastDuration) { onDuration(["seconds": d]) }
-    case .tracks: onTracks(["json": core?.get("track-list") ?? "[]"])
+    case .tracks(let json): onTracks(["json": json])
     }
   }
 }

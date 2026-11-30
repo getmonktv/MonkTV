@@ -3,6 +3,7 @@ import { caps as web } from '../src/caps/web';
 import { caps as tizen } from '../src/caps/tizen';
 import { caps as webos } from '../src/caps/webos';
 import { caps as android } from '../src/caps/android';
+import { caps as ios } from '../src/caps/ios';
 import { capabilitiesFromTable, mixedContentReport, nativeHlsFirst, selectEngine } from '../src/index';
 import type { CapsTable, RuntimeProbe } from '../src/types';
 import { ALL, caps } from './helpers';
@@ -27,7 +28,7 @@ function cells(t: CapsTable): Array<{ confidence?: string; source?: string }> {
 }
 
 describe('generated caps tables (P3)', () => {
-  it.each([web, tizen, webos, android])('%s: every cell has a confidence and a source', (t) => {
+  it.each([web, tizen, webos, android, ios])('%s: every cell has a confidence and a source', (t) => {
     const all = cells(t as CapsTable);
     expect(all.length).toBeGreaterThan(20);
     for (const c of all) {

@@ -7,6 +7,7 @@ public class MpvPlayerModule: Module {
     View(MpvPlayerView.self) {
       Events("onState", "onFailure", "onTime", "onDuration", "onTracks")
       Prop("source") { (v: MpvPlayerView, s: MpvSource) in if v.source == nil { v.source = s } }
+      Prop("paused", false) { (v: MpvPlayerView, p: Bool) in v.paused = p }
       Prop("muted", false) { (v: MpvPlayerView, m: Bool) in v.muted = m }
       OnViewDidUpdateProps { (v: MpvPlayerView) in v.start() }
 
