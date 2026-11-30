@@ -2,7 +2,7 @@
 // left. Re-renders only when its own selector flips (focused, playing, favourite), its guide entry changes, or the minute
 // ticks. Its height is fixed (look.ts sizes).
 import { memo, useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { RowFlag } from '../../contracts';
 import type { SectionView } from '../../contracts';
 import { useFocusable } from '../../focus';
@@ -14,6 +14,7 @@ import { look, minutesLeft, progressOf, sizes } from './look';
 import type { EpgBatcher, LiveStore } from './store';
 import type { LiveStrings } from './strings';
 import { useNowSec } from './ticker';
+import { Pressable } from '../../ui/Pressable';
 
 export interface RowContext {
   u: Ui; s: SectionView; list: ListData; mode: NumberingMode; groupNums?: Uint32Array;
@@ -44,7 +45,8 @@ function Channel({ pos, i, ctx }: { pos: number; i: number; ctx: RowContext }) {
   cellRenderProbe.current?.(pos);
   const { u, s, store, epg, t } = ctx;
   const st = look(u);
-  const focused = store((x) => x.focused === pos);
+  // Only one place has the focus: while it is in the categories, the list only remembers its row.
+  const focused = store((x) => x.pane === 'list' && x.focused === pos);
   const playing = store((x) => x.playing === i);
   const favorite = store((x) => x.favorites.has(i));
   const nn = store((x) => x.epg[i]);

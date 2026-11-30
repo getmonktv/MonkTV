@@ -1,12 +1,13 @@
 // Buttons of the player: round ones with an icon (HUD) and large pills (error screen). `focused` is the remote's focus,
 // which the screen owns; the mouse and touch press them directly.
 import { useState, type ReactElement } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { focusScale } from '../../ui/press';
 import { color, type Ui } from '../../ui/theme';
-import { Icon, type IconName } from './Icon.web';
+import { Icon, type IconName } from './Icon';
 import type { Action } from './state';
 import { iconSize, styles } from './styles';
+import { Pressable } from '../../ui/Pressable';
 
 export interface RoundAction extends Action {
   icon: IconName;

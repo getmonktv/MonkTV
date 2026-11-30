@@ -1,7 +1,7 @@
 // The group selector: the groups of Live's rail in a panel over the guide. Focus that rests on one applies it (the guide
 // behind changes, the focus stays here); OK or a click applies it at once and closes the panel.
 import { memo, useCallback, useEffect, useMemo, useRef, type ReactElement } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { setFocus } from '../../focus';
 import { usePress } from '../../ui/press';
@@ -9,6 +9,7 @@ import type { Ui } from '../../ui/theme';
 import type { RailEntry } from '../live/rail';
 import type { GuideStrings } from './strings';
 import { groupHeight, styles } from './styles';
+import { Pressable } from '../../ui/Pressable';
 
 export const groupKey = (id: string): string => `guide-rail-${id}`;
 

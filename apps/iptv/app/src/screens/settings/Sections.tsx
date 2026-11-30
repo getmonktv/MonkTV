@@ -10,7 +10,7 @@ import { findByNumber } from '../live/channels';
 import { useSyncStatus } from '../movies/hooks';
 import { categoryList } from './categories';
 import { Button, Choice, FocusGroup, Heading, Label, Panel, Para, Row, TextField, Toggle, useControls } from './controls';
-import { downloadText } from './download.web';
+import { downloadText } from '../../platform/download';
 import { formatTime } from './model';
 import { PIN_RE, pinGate } from './pin';
 import { PREF, knownSecrets, settingsBackendOf, type LoadedDiagnostics } from './prefs';

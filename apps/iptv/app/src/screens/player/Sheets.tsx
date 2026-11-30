@@ -1,7 +1,7 @@
 // Side sheets over the video: channels (left), last channels, the mini-guide, audio and subtitles (right). Only local
 // catalog and EPG data. While a sheet is open the screen hands it Up, Down and OK through `keys`.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import type { KeyAction, PlaybackController, PlaybackState, SectionView, SourceId } from '../../contracts';
 import { nowNextAt } from '../../data/epg-window';
@@ -11,6 +11,7 @@ import { fmtTime } from '../live/format';
 import { RoundButton } from './controls';
 import type { PlayerStrings } from './strings';
 import { optionHeight, styles } from './styles';
+import { Pressable } from '../../ui/Pressable';
 
 export type SheetKeys = RefObject<((a: KeyAction) => void) | null>;
 interface SheetProps { u: Ui; t: PlayerStrings; onClose(): void }

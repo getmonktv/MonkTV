@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useState, type ReactElement } from 'react
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { useServices } from '../services';
 import { SCRIM, SCRIM_STACKED, color, motion, ratingText, themed, useUi } from './theme';
+import { textShadow } from './css';
 
 const styles = themed((u) => StyleSheet.create({
   // Under the section menu too: the menu is a transparent bar over the artwork.
@@ -10,7 +11,7 @@ const styles = themed((u) => StyleSheet.create({
   layer: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   scrim: { backgroundImage: u.stacked ? SCRIM_STACKED : SCRIM },
   infoRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginBottom: u.stacked ? 10 : u.px(16) },
-  info: { ...u.type.meta, color: color.text, marginRight: u.px(16), textShadow: '0 2px 8px rgba(0,0,0,.9)' },
+  info: { ...u.type.meta, color: color.text, marginRight: u.px(16), ...textShadow(2, 8) },
   chip: { height: u.chip, justifyContent: 'center', paddingHorizontal: u.stacked ? 8 : u.px(14), borderRadius: u.radius.chip, marginRight: u.stacked ? 6 : u.px(10) },
   gold: { backgroundColor: color.gold },
   goldText: { ...u.type.label, color: '#000' },

@@ -1,0 +1,43 @@
+{
+  "name": "@tuo-app/iptv-native",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Expo app (Android phones, Android TV and Fire TV; iOS and tvOS later) around the shared screens of @tuo-app/iptv. Metro only: no Vite, react-native-web or web engines.",
+  "license": "MIT",
+  "main": "index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "prebuild:tv": "EXPO_TV=1 APP_TARGET=tv expo prebuild -p android --clean --no-install",
+    "prebuild:phone": "APP_TARGET=phone expo prebuild -p android --clean --no-install"
+  },
+  "dependencies": {
+    "@noriginmedia/norigin-spatial-navigation": "3.4.0",
+    "@tuo-app/iptv": "workspace:0.1.0",
+    "@tuo/catalog-store": "workspace:0.1.0",
+    "@tuo/epg-xmltv": "workspace:0.1.0",
+    "@tuo/meta-cinemeta": "workspace:0.1.0",
+    "@tuo/meta-tmdb": "workspace:0.1.0",
+    "@tuo/player-core": "workspace:0.1.0",
+    "@tuo/source-core": "workspace:0.1.0",
+    "@tuo/source-jellyfin": "workspace:0.1.0",
+    "@tuo/source-m3u": "workspace:0.1.0",
+    "@tuo/source-stalker": "workspace:0.1.0",
+    "@tuo/source-xtream": "workspace:0.1.0",
+    "@tuo/stremio-addon": "workspace:0.1.0",
+    "babel-preset-expo": "58.0.25",
+    "expo": "58.0.25",
+    "expo-build-properties": "58.0.12",
+    "expo-image": "58.0.18",
+    "expo-keep-awake": "58.0.4",
+    "expo-localization": "58.0.5",
+    "expo-secure-store": "58.0.3",
+    "expo-sqlite": "58.0.17",
+    "react": "19.3.0",
+    "react-native": "npm:react-native-tvos@0.88.1-0",
+    "react-native-svg": "15.16.0",
+    "react-native-video": "6.19.3"
+  },
+  "devDependencies": {
+    "@react-native-tvos/config-tv": "0.1.7"
+  }
+}

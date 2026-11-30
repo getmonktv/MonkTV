@@ -3,7 +3,7 @@
 // perf marks. The persistent player layer is rendered by App.tsx below this, outside the stack; the shell is transparent
 // so the video shows through the screens that leave room for it.
 import { Suspense, memo, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { AppServices, BuildTarget, MediaKind, ScreenId, ScreenProps, SyncStatus } from '../contracts';
 import { hiddenIn, useAccess } from '../data/access';
 import { stopHiddenOnLock } from '../data/relock';
@@ -24,6 +24,8 @@ import { color, themed, useUi } from '../ui/theme';
 import { ROUTES } from './routes';
 import type { ShellSettings } from './settings';
 import { MASKED_HOST, SHELL_STRINGS, type ShellStrings } from './strings';
+import { Pressable } from '../ui/Pressable';
+import { textShadow } from '../ui/css';
 
 /** Sections of the menu, in order (§5.3). Each one is a stack root: choosing it resets the stack. */
 export const SECTIONS: readonly ScreenId[] = ['home', 'live', 'guide', 'movies', 'series', 'search', 'settings'];
@@ -324,7 +326,7 @@ const styles = themed((u) => StyleSheet.create({
   itemTextFocused: { color: color.onFocus },
   source: { height: u.stacked ? 36 : u.px(60), justifyContent: 'center', marginLeft: u.px(16), borderRadius: 999, maxWidth: u.stacked ? 110 : u.px(340) },
   sourceSwitch: { backgroundColor: color.pill, paddingHorizontal: u.stacked ? 12 : u.px(26) },
-  sourceText: { ...u.type.meta, color: color.text2, textShadow: '0 1px 4px rgba(0,0,0,.9)' },
+  sourceText: { ...u.type.meta, color: color.text2, ...textShadow(1, 4) },
   clock: { color: color.text, fontSize: u.px(34), fontVariant: ['tabular-nums'], marginLeft: u.px(32) },
   thread: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   screen: { flex: 1, display: 'flex' },

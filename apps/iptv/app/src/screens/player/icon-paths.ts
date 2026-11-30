@@ -1,7 +1,5 @@
-// Line icons of the player buttons (24x24 grid), drawn with DOM svg. A native build replaces this file.
-import { memo, type ReactElement } from 'react';
-
-const PATHS = {
+// Line icons of the player buttons (24x24 grid), shared by Icon.tsx (DOM svg) and Icon.native.tsx (react-native-svg).
+export const PATHS = {
   back: 'M15 5l-7 7 7 7',
   close: 'M6 6l12 12M18 6L6 18',
   channels: 'M9 6h12M9 12h12M9 18h12M4 6h.5M4 12h.5M4 18h.5',
@@ -18,11 +16,3 @@ const PATHS = {
 } as const;
 export type IconName = keyof typeof PATHS;
 
-export const Icon = memo(function Icon(p: { name: IconName; size: number; color: string; filled?: boolean }): ReactElement {
-  return (
-    <svg width={p.size} height={p.size} viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill={p.filled ? p.color : 'none'}
-      stroke={p.color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ display: 'block', flexShrink: 0 }}>
-      <path d={PATHS[p.name]} />
-    </svg>
-  );
-});

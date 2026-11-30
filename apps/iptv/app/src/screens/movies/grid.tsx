@@ -2,7 +2,7 @@
 // The grid is a LegendList of rows of N posters with a fixed row size; `data` holds row start offsets into the index view
 // (a Uint32Array or an Array copy, LIST_PROBE.gridData). Cells read focus from the per-list zustand store.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { useStore } from 'zustand';
 import { useFocusable } from '../../focus';
@@ -16,6 +16,7 @@ import { displayName } from '../title/library';
 import { ALL, cellSize, countText, gridRows, gridView, LOCKED, posterUrl, RELOCK, type CellSize } from './model';
 import type { GridStore } from './store';
 import type { GridStrings } from './strings';
+import { Pressable } from '../../ui/Pressable';
 
 export type Verdict = 'yes' | 'no' | 'unknown';
 

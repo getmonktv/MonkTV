@@ -1,6 +1,6 @@
 // Builds AppServices for a web/TV target (DESIGN §5.18): DataClient over the data worker (or the in-thread fallback),
 // PlaybackController with the build's preset, key map, keep-awake, lessons, perf marks, and the content runtime.
-import { createLessonStore, type FetchLike } from '@tuo/source-core';
+import { createLessonStore } from '@tuo/source-core';
 import { createAddons } from '../addons';
 import { savedAddons } from '../addons/saved';
 import { createContent, metaBaseParam } from '../content';
@@ -8,11 +8,12 @@ import type { AppPluginsUi, AppServices, PerfMark } from '../contracts';
 import { isBlocked } from '../data/access';
 import { bootDataPort, createDataClient, type AppDataClient } from '../data/client';
 import { createPlaybackController, type AppPlaybackController } from '../player/controller';
-import { createWebPlayer } from '../player/web-player';
+import { createAppPlayer } from '../player/create';
 import { deviceLocale, perfMark } from '../platform/dom';
+import { appFetch } from '../platform/fetch';
 import { keepAwakeFor } from '../platform/keepAwake';
 import { keyMapFor } from '../platform/keys';
-import { createPrefs, pageProtocol, wantsMuted } from '../platform/storage';
+import { createPrefs, metaBase, pageProtocol, wantsMuted } from '../platform/storage';
 import { idbHotReader, spawnDataWorker, startInThreadHost } from '../platform/worker';
 import { PREF, type LoadedDiagnostics } from '../screens/settings/prefs';
 import { createSettingsBackend, type ShellSettings } from './settings';
@@ -25,7 +26,8 @@ export function createAppServices(plugins: AppPluginsUi): WebAppServices {
   const prefs = createPrefs();
   const boot = bootDataPort({ makeWorker: () => spawnDataWorker(), inThread: () => startInThreadHost() });
   const proto = pageProtocol();
-  const base = { boot, prefs, readHot: idbHotReader(), descriptors: plugins.sources, deviceClass: target.deviceClass };
+  const readHot = idbHotReader();
+  const base = { boot, prefs, descriptors: plugins.sources, deviceClass: target.deviceClass, ...(readHot ? { readHot } : {}) };
   const data = createDataClient(proto ? Object.assign(base, { pageProtocol: proto }) : base);
   const settings = createSettingsBackend(prefs, { read: (keys) => data.uiSecrets(keys), write: (k, v) => data.setUiSecret(k, v) });
   // The secrets store cannot list its keys: the plugins and the list of add-ons name them.
@@ -33,10 +35,9 @@ export function createAppServices(plugins: AppPluginsUi): WebAppServices {
     .concat(savedAddons(settings).map((a) => PREF.addonUrl(a.id)));
   const hydrated = settings.hydrate(secretKeys);
   const locale = localeOf(deviceLocale());
-  const testBase = metaBaseParam(typeof location !== 'undefined' ? location.search : '');
-  const fetchLike: FetchLike = (url, init) => fetch(url, init as RequestInit) as unknown as ReturnType<FetchLike>;
+  const testBase = metaBaseParam(metaBase());
   const { content, meta } = createContent({
-    entries: plugins.meta, settings, hydrated, deviceLocale: locale, target, fetch: fetchLike,
+    entries: plugins.meta, settings, hydrated, deviceLocale: locale, target, fetch: appFetch,
     ...(proto ? { pageProtocol: proto } : {}), ...(testBase ? { testBase } : {}),
   });
   const seen = new Set<PerfMark>();
@@ -47,7 +48,7 @@ export function createAppServices(plugins: AppPluginsUi): WebAppServices {
   };
   const muted = wantsMuted();
   const playback = createPlaybackController({
-    createPlayer: () => createWebPlayer({ muted }),
+    createPlayer: () => createAppPlayer({ muted }),
     resolvers: plugins.resolvers,
     target,
     data,
@@ -82,7 +83,7 @@ export function createAppServices(plugins: AppPluginsUi): WebAppServices {
   const chosen = settings.get<string>(PREF.locale);
   const services: WebAppServices = {
     data, playback, muted, settings, content, meta, target,
-    addons: createAddons({ services: () => services, settings, hydrated, fetch: fetchLike, ...(proto ? { pageProtocol: proto } : {}) }), keys: keyMapFor(target), marks,
+    addons: createAddons({ services: () => services, settings, hydrated, fetch: appFetch, ...(proto ? { pageProtocol: proto } : {}) }), keys: keyMapFor(target), marks,
     plugins: { sources: plugins.sources, meta: plugins.meta },
     // The worker's log is read when Diagnostics opens; `log()` is the last one read.
     diagnostics: { log: () => log, load: () => data.diagnostics().then((l) => (log = l)) },

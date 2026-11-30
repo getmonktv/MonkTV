@@ -6,7 +6,8 @@ import { StyleSheet, View } from 'react-native';
 import { color } from './ui/theme';
 import { ServicesContext } from './services';
 import { createNavStore, type NavStore } from './nav/store';
-import { PlayerLayer } from './player/PlayerLayer.web';
+import { PlayerLayer } from './player/PlayerLayer';
+import { KeyCatcher } from './platform/KeyCatcher';
 import { Shell } from './shell/Shell';
 import type { WebAppServices } from './shell/services';
 
@@ -15,6 +16,7 @@ export function App(p: { services: WebAppServices; nav?: NavStore }) {
   return (
     <ServicesContext.Provider value={p.services}>
       <View style={s.root}>
+        <KeyCatcher />
         <PlayerLayer playback={p.services.playback} muted={p.services.muted} />
         <View style={s.stack}>
           <Shell services={p.services} nav={nav} />

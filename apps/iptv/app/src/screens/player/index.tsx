@@ -12,7 +12,7 @@
 // hidden HUD leave it too. On the error screen Left/Right move between its buttons (focus starts on Retry) and past the
 // ends keep their meaning. The screen owns this focus, so no arrow depends on the layout. Mouse and touch press any button.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ADDONS, type PlaybackController, type PlaybackState, type PlayerError, type ScreenProps, type SourceId } from '../../contracts';
 import { isBlocked, useHidden } from '../../data/access';
 import { nowNextAt, type Programme } from '../../data/epg-window';
@@ -31,6 +31,7 @@ import { ChannelSheet, MiniGuide, TrackSheet, type SheetKeys } from './Sheets';
 import { neighbour, useHeldOk, usePlayback, usePosition, type Action } from './state';
 import { playerStrings, type PlayerStrings } from './strings';
 import { plateSize, styles } from './styles';
+import { Pressable } from '../../ui/Pressable';
 
 export const HUD_HIDE_MS = 5000;
 /** How long a seek's jump stays on screen; seeks closer than this add up. */

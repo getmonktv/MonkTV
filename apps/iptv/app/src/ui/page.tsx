@@ -7,6 +7,7 @@ import { useServices } from '../services';
 import { Backdrop, InfoLine } from './art';
 import { RevealContext, type Measurable } from './press';
 import { ART_GRADIENT, color, themed, useUi, type TypeStyle } from './theme';
+import { textShadow } from './css';
 
 export const pageStyles = themed((u) => StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
@@ -14,9 +15,9 @@ export const pageStyles = themed((u) => StyleSheet.create({
   columns: { flexDirection: u.stacked ? 'column' : 'row' },
   text: u.stacked ? {} : { flex: 1, minWidth: 0 },
   poster: { width: u.stacked ? 112 : u.px(300), height: u.stacked ? 168 : u.px(450), borderRadius: u.radius.card, marginRight: u.stacked ? 0 : u.px(64), marginBottom: u.stacked ? 16 : 0, backgroundColor: color.s2, backgroundImage: ART_GRADIENT },
-  title: { color: color.text, maxWidth: u.stacked ? '100%' : u.px(1150), marginBottom: u.stacked ? 10 : u.px(20), textShadow: '0 2px 8px rgba(0,0,0,.9)' },
+  title: { color: color.text, maxWidth: u.stacked ? '100%' : u.px(1150), marginBottom: u.stacked ? 10 : u.px(20), ...textShadow(2, 8) },
   logo: { height: u.stacked ? 76 : u.px(150), maxWidth: '100%', marginBottom: u.stacked ? 12 : u.px(24) },
-  overview: { ...u.type.bodyLg, color: color.text, maxWidth: u.stacked ? '100%' : u.px(920), marginBottom: u.stacked ? 10 : u.px(16), textShadow: '0 2px 8px rgba(0,0,0,.9)' },
+  overview: { ...u.type.bodyLg, color: color.text, maxWidth: u.stacked ? '100%' : u.px(920), marginBottom: u.stacked ? 10 : u.px(16), ...textShadow(2, 8) },
   credits: { ...u.type.meta, color: color.text2, maxWidth: u.stacked ? '100%' : u.px(920), marginBottom: u.stacked ? 14 : u.px(24) },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   h2: { ...u.type.h2, color: color.text, marginTop: u.stacked ? 12 : u.px(24), marginBottom: u.stacked ? 10 : u.px(16) },

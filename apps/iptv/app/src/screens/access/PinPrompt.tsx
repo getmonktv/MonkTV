@@ -2,7 +2,7 @@
 // The tries and the lockout are pinGate's: one counter for the whole app. Only a correct PIN unlocks.
 // Digits reach it through its own key listener, so a screen that also reads digits must ignore them while it is shown.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { unlock } from '../../data/access';
 import { FocusContext, setFocus, useFocusable } from '../../focus';
 import { useServices } from '../../services';
@@ -12,6 +12,7 @@ import { useScreenKeys } from '../live/keys';
 import { useUserTick } from '../movies/hooks';
 import { pinGate } from '../settings/pin';
 import { accessStrings } from './strings';
+import { Pressable } from '../../ui/Pressable';
 
 const KEYS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0] as const;
 

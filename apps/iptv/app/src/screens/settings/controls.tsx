@@ -4,13 +4,15 @@
 // suspended while it is open (norigin's documented `onArrowPress` returning false), so arrows move the caret.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { FocusContext, useFocusable } from '../../focus';
 import type { KeyAction } from '../../contracts';
 import { useServices } from '../../services';
 import { RevealContext, focusScale, usePress, type Measurable } from '../../ui/press';
 import { color, themed, useUi, type Ui } from '../../ui/theme';
+import { Pressable } from '../../ui/Pressable';
+import { noOutline } from '../../ui/css';
 
 /** TOKENS §2 `ok` (ui/theme.ts has no such token yet). */
 const OK = '#2FD27F';
@@ -58,7 +60,7 @@ export const controlStyles = themed((u) => {
     disabledText: { color: color.text3 },
     // ── text field ──
     field: { marginBottom: gap, width: '100%', maxWidth: u.stacked ? '100%' : u.px(1100) },
-    input: { ...u.type.title, fontWeight: '400', color: color.text, backgroundColor: color.s2, minHeight: u.button, width: '100%', minWidth: 0, borderRadius: u.radius.card, paddingVertical: u.stacked ? 8 : u.px(12), paddingHorizontal: u.stacked ? 14 : u.px(28), outlineStyle: 'none' },
+    input: { ...u.type.title, fontWeight: '400', color: color.text, backgroundColor: color.s2, minHeight: u.button, width: '100%', minWidth: 0, borderRadius: u.radius.card, paddingVertical: u.stacked ? 8 : u.px(12), paddingHorizontal: u.stacked ? 14 : u.px(28), ...noOutline },
     inputFocused: { boxShadow: u.ring },
     inputOpen: { boxShadow: u.ring, backgroundColor: color.s3 },
     note: { ...u.type.meta, color: color.text3, marginTop: gap * 0.5 },

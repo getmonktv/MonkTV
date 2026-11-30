@@ -2,6 +2,7 @@
 // re-renders only the position), and the OK key counted once while it is held.
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type RefObject } from 'react';
 import type { KeyMap, PlaybackController, PlaybackState } from '../../contracts';
+import { listenScreenKeys } from '../../platform/screenKeys';
 import type { KeyInfo } from '../live/keys';
 
 type PlainState = Omit<PlaybackState, 'currentTime' | 'duration'>;
@@ -38,22 +39,13 @@ export function usePosition(p: PlaybackController): { at: number; duration: numb
 
 /** Longer than the delay before a held key repeats. A release that never arrives blocks OK only for this long. */
 const HELD_MS = 1000;
-interface KeyupTarget {
-  addEventListener(t: 'keyup', cb: (e: { keyCode?: number; key?: string }) => void): void;
-  removeEventListener(t: 'keyup', cb: (e: { keyCode?: number; key?: string }) => void): void;
-}
-
 /** True for an OK that only repeats the one being held: by its repeat flag, and without one (not every remote sets it)
  *  while no release came since the last one. Call it once for every OK. */
 export function useHeldOk(host: RefObject<unknown>, keys: KeyMap): (k: KeyInfo) => boolean {
   const last = useRef(-Infinity);
-  useEffect(() => {
-    const doc = (host.current as { ownerDocument?: KeyupTarget } | null)?.ownerDocument;
-    if (!doc) return undefined;
-    const up = (e: { keyCode?: number; key?: string }): void => { if (keys.action(e) === 'ok') last.current = -Infinity; };
-    doc.addEventListener('keyup', up);
-    return () => doc.removeEventListener('keyup', up);
-  }, [host, keys]);
+  useEffect(() => listenScreenKeys(host.current, {
+    up: (e) => { if (keys.action(e) === 'ok') last.current = -Infinity; },
+  }), [host, keys]);
   return useCallback((k) => {
     const held = k.repeat || k.at - last.current < HELD_MS;
     last.current = k.at;

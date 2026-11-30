@@ -1,0 +1,23 @@
+// One Expo app, two Android variants (DESIGN §1.4): APP_TARGET=tv (Android TV, Google TV, Fire TV) and phone. `expo
+// prebuild` generates android/, which is not committed.
+const tv = process.env.APP_TARGET === 'tv';
+
+module.exports = {
+  name: 'Tuo',
+  slug: 'tuo-iptv',
+  version: '0.1.0',
+  orientation: tv ? 'landscape' : 'default',
+  userInterfaceStyle: 'dark',
+  backgroundColor: '#06070A',
+  android: { package: 'dev.tuo.iptv' },
+  extra: { target: tv ? 'android-tv' : 'android' },
+  plugins: [
+    ...(tv ? [['@react-native-tvos/config-tv', { isTV: true }]] : []),
+    // Most IPTV panels are http only: cleartext is what the native player is for (Android blocks it by default).
+    ['expo-build-properties', { android: { usesCleartextTraffic: true } }],
+    ['react-native-video', { androidExtensions: { useExoplayerRtsp: false, useExoplayerSmoothStreaming: true, useExoplayerDash: true, useExoplayerHls: true } }],
+    ['expo-secure-store', { configureAndroidBackup: true }],
+    'expo-sqlite',
+    'expo-localization',
+  ],
+};

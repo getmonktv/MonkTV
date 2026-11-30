@@ -2,7 +2,7 @@
 // first, ≤ 50 each; digits match channel numbers (DESIGN §5.3). Hidden rows are left out until the PIN. Movies and series of
 // the public catalogue come after them in their own groups: they open the title page.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { imageUrl } from '@tuo/meta-core';
 import { setFocus } from '../../focus';
@@ -19,6 +19,8 @@ import { playChannel, useLockKey } from '../title/library';
 import { DEBOUNCE_MS, DEBOUNCE_TV_MS, createSearchRunner, groupResults, type ResultItem } from './model';
 import { publicItems, usePublicSearch, type PublicItem } from './public';
 import { strings } from './strings';
+import { Pressable } from '../../ui/Pressable';
+import { noOutline } from '../../ui/css';
 
 const INPUT = 'search-input';
 type Item = ResultItem | PublicItem;
@@ -29,7 +31,7 @@ const styles = themed((u) => {
     ...StyleSheet.create({
       root: { flex: 1, backgroundColor: color.bg, paddingHorizontal: u.gutter, paddingTop: u.stacked ? 8 : u.px(16) },
       input: {
-        ...u.type.h2, fontWeight: '400', color: color.text, backgroundColor: color.s2, minHeight: u.button, borderRadius: 999, outlineStyle: 'none',
+        ...u.type.h2, fontWeight: '400', color: color.text, backgroundColor: color.s2, minHeight: u.button, borderRadius: 999, ...noOutline,
         paddingHorizontal: u.stacked ? 20 : u.px(40), marginBottom: u.stacked ? 8 : u.px(16), marginTop: u.px(8), maxWidth: u.stacked ? '100%' : u.px(1100),
       },
       inputFocused: { boxShadow: u.ring },

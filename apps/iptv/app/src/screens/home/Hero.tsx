@@ -8,6 +8,7 @@ import { titleType } from '../../ui/page';
 import { PillButton } from '../../ui/press';
 import { ART_GRADIENT, color, themed, useUi } from '../../ui/theme';
 import { strings } from './strings';
+import { textShadow } from '../../ui/css';
 
 export interface HeroInfo {
   title: string;
@@ -28,8 +29,8 @@ const styles = themed((u) => StyleSheet.create({
     : { height: u.px(500), paddingHorizontal: u.gutter, paddingBottom: u.px(20), justifyContent: 'flex-end' },
   overArt: { minHeight: 300, paddingTop: 110, justifyContent: 'flex-end' },
   text: { maxWidth: u.stacked ? '100%' : u.px(1060) },
-  title: { color: color.text, marginBottom: u.stacked ? 8 : u.px(16), textShadow: '0 2px 8px rgba(0,0,0,.9)' },
-  overview: { ...u.type.bodyLg, color: color.text, maxWidth: u.stacked ? '100%' : u.px(900), marginBottom: u.stacked ? 12 : u.px(20), textShadow: '0 2px 8px rgba(0,0,0,.9)' },
+  title: { color: color.text, marginBottom: u.stacked ? 8 : u.px(16), ...textShadow(2, 8) },
+  overview: { ...u.type.bodyLg, color: color.text, maxWidth: u.stacked ? '100%' : u.px(900), marginBottom: u.stacked ? 12 : u.px(20), ...textShadow(2, 8) },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', minHeight: u.button },
   poster: { position: 'absolute', right: u.gutter, bottom: u.px(24), width: u.px(290), height: u.px(435), borderRadius: u.radius.card, backgroundColor: color.s2, backgroundImage: ART_GRADIENT },
 }));

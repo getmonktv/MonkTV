@@ -27,7 +27,7 @@ export async function startInThreadHost(url = DATA_WORKER_URL): Promise<PortLike
 }
 
 /** UI-thread IDB reader for the start path (§5.8 step 2a); undefined when IDB is unavailable. */
-export function idbHotReader(): (source: SourceId, kind: MediaKind) => Promise<SectionImpl | undefined> {
+export function idbHotReader(): ((source: SourceId, kind: MediaKind) => Promise<SectionImpl | undefined>) | undefined {
   let backend: Promise<Backend | undefined> | undefined;
   return (source, kind) => {
     if (!backend) backend = typeof indexedDB === 'undefined' ? Promise.resolve(undefined) : createIdbBackend().catch(() => undefined);

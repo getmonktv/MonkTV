@@ -1,9 +1,10 @@
 // Focusable building blocks of design A: one press/focus hook for the remote, mouse and touch, and the pill button.
 import { createContext, memo, useCallback, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { doesFocusableExist, getCurrentFocusKey, setFocus, useFocusable } from '../focus';
 import { useServices } from '../services';
 import { color, motion, themed, useUi, type Ui } from './theme';
+import { Pressable } from './Pressable';
 
 /** A host node (React Native's measure API). */
 export interface Measurable { measureLayout(relativeTo: unknown, onSuccess: (x: number, y: number, width: number, height: number) => void, onFail?: () => void): void }

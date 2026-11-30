@@ -1,11 +1,12 @@
 // Cards and horizontal rows of design A. A row keeps its height from the first paint (skeletons, then cards), mounts cards
 // only near the viewport and shows images only around the visible cards, so a page stays under 80 cells and 60 images.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FocusContext, useFocusable } from '../focus';
 import { useServices } from '../services';
 import { focusScale, usePress } from './press';
 import { ART_GRADIENT, color, motion, ratingText, themed, useUi, type Ui } from './theme';
+import { Pressable } from './Pressable';
 
 export type CardShape = 'wide' | 'poster' | 'channel';
 

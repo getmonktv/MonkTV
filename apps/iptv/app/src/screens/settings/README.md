@@ -18,7 +18,7 @@ is imported.
 | `settings/categories.ts` | `categoryList`: the one rule for the order and the names of the categories (Groups, Movies, Series; Live and Guide can use it) |
 | `settings/pin.ts` | 5 wrong tries → 5 min lockout, kept per `UserState.pin` object |
 | `settings/prefs.ts` | `SettingsBackend` seam and its key names (`PREF`) |
-| `settings/download.web.ts` | Blob + `<a download>` export, called only when `Platform.OS === 'web'` |
+| `settings/download.ts` | Blob + `<a download>` export, called only when `Platform.OS === 'web'` |
 | `settings/strings.ts`, `onboarding/strings.ts` | `{it, en}` catalogs (same keys and placeholders, tested) |
 | `settings/testkit.tsx` | Test-only harness (real descriptors and meta entries, one `AddSourceResult` per §3 row) |
 
@@ -56,5 +56,5 @@ is imported.
   only that `screen-<id>` exists.
 - RNW's `TextInput` stops the propagation of every keydown, so while the IME is open neither norigin nor the shell's Back
   ladder sees keys; the field handles Back itself (blur) and Backspace edits.
-- `Sections.tsx` imports `./download.web` explicitly (not via platform extensions), so every bundler resolves the same file;
+- `Sections.tsx` imports `./download` explicitly (not via platform extensions), so every bundler resolves the same file;
   it only runs when `Platform.OS === 'web'`.

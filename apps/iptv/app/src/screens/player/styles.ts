@@ -2,6 +2,7 @@
 // never a boxed panel; the lists are side sheets. Nothing but the scale of the focused button animates (none on tv-low).
 import { StyleSheet } from 'react-native';
 import { color, themed, type Ui } from '../../ui/theme';
+import { noOutline, textShadow } from '../../ui/css';
 
 /** A round button (icon 34 of 80 px). */
 export const roundSize = (u: Ui): number => (u.stacked ? 48 : Math.max(44, u.px(80)));
@@ -10,7 +11,7 @@ export const iconSize = (u: Ui): number => (u.stacked ? 22 : Math.max(20, u.px(3
 export const optionHeight = (u: Ui): number => (u.stacked ? 52 : Math.max(44, u.px(80)));
 export const plateSize = (u: Ui): { width: number; height: number } => (u.stacked ? { width: 72, height: 40 } : { width: u.px(136), height: u.px(76) });
 
-const SHADOW = '0 1px 6px rgba(0,0,0,.9)';
+const SHADOW = textShadow(1, 6);
 
 export const styles = themed((u) => {
   const padX = u.gutter, padY = u.stacked ? 12 : u.px(54);
@@ -19,7 +20,7 @@ export const styles = themed((u) => {
   // An upright phone: seven buttons fit in one row, and the chips under the name may take two lines.
   const narrow = u.stacked && u.width < 480;
   return StyleSheet.create({
-    root: { flex: 1, backgroundColor: 'transparent', overflow: 'hidden', outlineStyle: 'none' },
+    root: { flex: 1, backgroundColor: 'transparent', overflow: 'hidden', ...noOutline },
     // ── HUD ──
     hud: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, flexDirection: 'column' },
     hudShade: {
@@ -32,22 +33,22 @@ export const styles = themed((u) => {
     back: { marginRight: u.stacked ? 10 : u.px(20) },
     plate: { marginRight: u.stacked ? 10 : u.px(20) },
     names: { flex: 1, minWidth: 0 },
-    name: { ...u.type.h2, color: color.text, textShadow: SHADOW },
+    name: { ...u.type.h2, color: color.text, ...SHADOW },
     chips: { flexDirection: 'row', flexWrap: 'wrap', marginTop: u.stacked ? 2 : u.px(8) },
     chip: {
       height: u.stacked ? 22 : u.chip, justifyContent: 'center', paddingHorizontal: u.stacked ? 8 : u.px(14), marginRight: u.stacked ? 6 : u.px(8),
       borderRadius: u.radius.chip, borderWidth: Math.max(1, u.px(2)), borderStyle: 'solid', borderColor: 'rgba(242,243,245,.55)',
     },
     chipText: { ...u.type.label, color: color.text },
-    clock: { color: color.text, fontSize: u.stacked ? 20 : Math.max(20, u.px(44)), fontVariant: ['tabular-nums'], marginLeft: 16, textShadow: SHADOW },
+    clock: { color: color.text, fontSize: u.stacked ? 20 : Math.max(20, u.px(44)), fontVariant: ['tabular-nums'], marginLeft: 16, ...SHADOW },
     middle: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: padX },
-    status: { ...u.type.h2, color: color.text, textAlign: 'center', textShadow: SHADOW },
+    status: { ...u.type.h2, color: color.text, textAlign: 'center', ...SHADOW },
     bottom: { paddingLeft: padX, paddingRight: padX, paddingBottom: u.stacked ? 4 : u.px(30) },
     line: { flexDirection: 'row', alignItems: 'center' },
     ends: { flexDirection: 'row', justifyContent: 'space-between', marginTop: u.stacked ? 4 : u.px(12) },
-    state: { ...u.type.meta, color: color.text, marginLeft: u.stacked ? 8 : u.px(14), textShadow: SHADOW },
+    state: { ...u.type.meta, color: color.text, marginLeft: u.stacked ? 8 : u.px(14), ...SHADOW },
     stateFirst: { marginLeft: 0 },
-    title: { ...(u.stacked ? u.type.h2 : u.type.h1), color: color.text, marginTop: u.stacked ? 4 : u.px(14), textShadow: SHADOW },
+    title: { ...(u.stacked ? u.type.h2 : u.type.h1), color: color.text, marginTop: u.stacked ? 4 : u.px(14), ...SHADOW },
     bar: { flex: 1, minWidth: 0, justifyContent: 'center', marginTop: u.stacked ? 6 : u.px(22), marginBottom: u.stacked ? 6 : u.px(22) },
     time: { ...u.type.meta, color: color.text, fontVariant: ['tabular-nums'] },
     timeLeft: { marginRight: u.stacked ? 10 : u.px(20) },
@@ -55,7 +56,7 @@ export const styles = themed((u) => {
     track: { height: Math.max(4, u.px(8)), borderRadius: 999, overflow: 'hidden', backgroundColor: 'rgba(242,243,245,.22)' },
     fill: { height: '100%', borderRadius: 999, backgroundColor: color.accent },
     knob: { position: 'absolute', width: u.stacked ? 12 : u.px(20), height: u.stacked ? 12 : u.px(20), marginLeft: u.stacked ? -6 : -u.px(10), borderRadius: 999, backgroundColor: color.text },
-    dim: { ...u.type.meta, color: color.text2, fontVariant: ['tabular-nums'], flexShrink: 1, textShadow: SHADOW },
+    dim: { ...u.type.meta, color: color.text2, fontVariant: ['tabular-nums'], flexShrink: 1, ...SHADOW },
     next: { marginLeft: 16, textAlign: 'right' },
     // ── Buttons ──
     row: { flexDirection: 'row', flexWrap: 'wrap', marginTop: u.stacked ? 8 : u.px(28) },
@@ -64,7 +65,7 @@ export const styles = themed((u) => {
     round: { width: round, height: round, borderRadius: round / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(242,243,245,.16)' },
     hover: { backgroundColor: color.pillHover },
     focused: { backgroundColor: color.focus },
-    label: { position: 'absolute', pointerEvents: 'none', left: '50%', top: round + (u.stacked ? 2 : u.px(14)), transform: [{ translateX: '-50%' }], whiteSpace: 'nowrap', ...u.type.meta, color: color.text, textShadow: SHADOW },
+    label: { position: 'absolute', pointerEvents: 'none', left: '50%', top: round + (u.stacked ? 2 : u.px(14)), transform: [{ translateX: '-50%' }], whiteSpace: 'nowrap', ...u.type.meta, color: color.text, ...SHADOW },
     hint: { color: color.text2, fontWeight: '400' },
     pill: {
       minHeight: u.button, justifyContent: 'center', paddingHorizontal: u.stacked ? 18 : u.px(34), paddingVertical: u.stacked ? 8 : u.px(12),

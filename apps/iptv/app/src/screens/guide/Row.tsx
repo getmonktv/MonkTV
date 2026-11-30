@@ -1,7 +1,7 @@
 // One channel of the Guide. The row is the only focusable part: the programme at the focused time is the white one, so Left,
 // Right and a window shift never unmount what has the focus. Cells are memoized: a key press draws two of them again.
 import { memo, useEffect, useState, type ReactElement } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { RowFlag, type SectionView } from '../../contracts';
 import { useFocusable } from '../../focus';
 import { LogoPlate, Progress } from '../../ui/live';
@@ -13,6 +13,7 @@ import { cellBox, separatorLabel, TV_WIDTH_SEC } from './grid';
 import { cellsOf, offersEarlier, rowWindow, type GuideStore, type RowFetcher } from './store';
 import type { GuideStrings } from './strings';
 import { logoSize, styles } from './styles';
+import { Pressable } from '../../ui/Pressable';
 
 export interface GuideCtx {
   s: SectionView; list: ListData; store: GuideStore; fetcher: RowFetcher; t: GuideStrings; u: Ui;

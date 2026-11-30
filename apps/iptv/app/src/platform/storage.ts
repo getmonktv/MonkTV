@@ -42,3 +42,8 @@ export function listProbeParam(): string | undefined {
 export function pageProtocol(): string | undefined {
   try { return typeof location !== 'undefined' ? location.protocol : undefined; } catch (_e) { return undefined; }
 }
+
+/** The page's query string: `?metaBase=` sends metadata requests to a local test server. */
+export function metaBase(): string {
+  try { return typeof location !== 'undefined' ? location.search : ''; } catch (_e) { return ''; }
+}

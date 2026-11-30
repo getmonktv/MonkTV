@@ -7,7 +7,7 @@
 // thing the provider is asked for, and only by pressing OK on the row that offers them. No stream is ever on screen here
 // (the shell stops a preview that leaves Live, Player stops its own), so there is no video box.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { RowFlag, type PlaybackController, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
 import { isBlocked, lockNow, useAccess, useHidden } from '../../data/access';
@@ -32,6 +32,7 @@ import { GuideRow, rowKey, type GuideCtx } from './Row';
 import { cellsOf, createGuideStore, createKeyRate, createRest, createRowFetcher, offersEarlier, programmesToWindow, rowWindow, XMLTV_BACK_SEC, type GuideStore } from './store';
 import { guideStrings, nearDay, timing, type GuideStrings } from './strings';
 import { bandLogo, headerHeight, rowHeight, styles } from './styles';
+import { Pressable } from '../../ui/Pressable';
 
 const clock = (): number => Math.floor(Date.now() / 1000);
 /** The group is shared with Live. */

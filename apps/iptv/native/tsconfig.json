@@ -1,0 +1,24 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    // As Metro resolves: x.native.ts before x.ts.
+    "moduleSuffixes": [".native", ""],
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    "typeRoots": ["../../../node_modules/@types"],
+    "paths": {
+      "#app-plugins/ui": ["./targets/plugins.ui.ts"],
+      "#app-plugins/worker": ["./targets/plugins.worker.ts"],
+      // Modules that only this app installs (metro.config.js: extraNodeModules).
+      "expo/*": ["./node_modules/expo/*"],
+      "expo-*": ["./node_modules/expo-*"],
+      "react-native-svg": ["./node_modules/react-native-svg"],
+      "react-native-video": ["./node_modules/react-native-video"]
+    }
+  },
+  // 'react-native' is the app's own declaration (../app/src/contracts/react-native.d.ts) plus what only native files use.
+  "include": ["index.ts", "native.d.ts", "targets", "../app/src"],
+  "exclude": ["../app/src/**/*.test.ts", "../app/src/**/*.test.tsx", "../app/src/**/testkit.tsx", "../app/src/testing", "../app/src/screens/start-play.testkit.tsx"]
+}

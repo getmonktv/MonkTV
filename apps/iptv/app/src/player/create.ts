@@ -5,7 +5,7 @@
 // be full. The player still does its one-hop engine fallback (native HLS → hls.js), always after tearing down.
 import type { PlayerLike } from './controller';
 
-export async function createWebPlayer(o: { muted: boolean }): Promise<PlayerLike> {
+export async function createAppPlayer(o: { muted: boolean }): Promise<PlayerLike> {
   const [web, preset] = await Promise.all([import('@tuo/player-web'), import('#tuo-preset')]);
   return web.createPlayer({ caps: preset.caps, engineOrder: preset.engineOrder, engines: preset.engines, muted: o.muted, autoplay: true, maxReconnects: 0 });
 }

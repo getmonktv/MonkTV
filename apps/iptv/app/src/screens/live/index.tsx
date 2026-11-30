@@ -5,7 +5,7 @@
 //   listData:  'array' | 'typed'                      (Array.from copy or the Uint32Array view itself; default LIST_PROBE.liveData)
 //   okPreviews: 1                                     ("OK previews first": the first OK plays in the preview pane)
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { RowFlag, type Rect, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
 import { useServices } from '../../services';
@@ -33,6 +33,7 @@ import {
   createEpgBatcher, createLiveStore, NUMBER_COMMIT_MS, NUMBER_MAX_DIGITS, type LiveStore,
 } from './store';
 import { liveStrings, type LiveStrings } from './strings';
+import { Pressable } from '../../ui/Pressable';
 
 export { liveStrings } from './strings';
 export { fmtTime } from './format';

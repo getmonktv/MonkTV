@@ -1,6 +1,6 @@
 // Lifecycle seam (DESIGN §5.12): visibilitychange + pagehide on web/Tizen/webOS, plus the webOS relaunch event
 // (`webOSRelaunch` on document). hidden → save progress, stop, release the lease, pause sync; shown → resume.
-export interface LifecycleHandlers { hidden(): void; shown(): void; relaunch?(params: unknown): void }
+import type { LifecycleHandlers } from './types';
 
 interface EvTarget { addEventListener(t: string, cb: (e: unknown) => void): void; removeEventListener(t: string, cb: (e: unknown) => void): void }
 interface DocLike extends EvTarget { readonly visibilityState?: string; readonly hidden?: boolean }
