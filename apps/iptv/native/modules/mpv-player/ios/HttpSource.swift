@@ -119,6 +119,8 @@ final class HttpSource {
     if live { av_dict_set(&options, "seekable", "0", 0) } // no Range header
     else if position > 0 { av_dict_set_int(&options, "offset", position, 0) }
     av_dict_set(&options, "rw_timeout", "15000000", 0) // microseconds
+    av_dict_set(&options, "tls_verify", "1", 0)
+    av_dict_set(&options, "ca_file", Certificates.file, 0)
     // A redirect never leads to a local file or another protocol.
     av_dict_set(&options, "protocol_whitelist", "http,https,tls,tcp,httpproxy", 0)
     var stop = AVIOInterruptCB(callback: { $0!.assumingMemoryBound(to: Int32.self).pointee }, opaque: cancelled)

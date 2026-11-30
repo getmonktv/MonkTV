@@ -6,6 +6,7 @@ enum MpvEvent {
   case loaded, playing
   case ended(error: Bool)
   case httpError(Int)
+  case certificateError
   case time(Double), duration(Double), paused(Bool), buffering(Bool)
   case tracks
 }
@@ -26,7 +27,7 @@ final class MpvCore {
     mpv = m
     self.source = source
     self.onEvent = onEvent
-    mpv_request_log_messages(m, "warn") // only to find the HTTP status: the text has URLs and is never passed on
+    mpv_request_log_messages(m, "warn") // only to find the HTTP status or a certificate that was refused: the text has URLs and is never passed on
     var wid = Int64(Int(bitPattern: Unmanaged.passUnretained(layer).toOpaque()))
     mpv_set_option(m, "wid", MPV_FORMAT_INT64, &wid)
     let fixed = [
@@ -36,7 +37,10 @@ final class MpvCore {
       ("network-timeout", "15"),
       // Reconnects belong to the app, and HLS never fetches two segments at once.
       ("stream-lavf-o", "reconnect=0"), ("demuxer-lavf-o", "http_multiple=0"),
-      ("access-references", "no"), ("autoload-files", "no"),
+      ("autoload-files", "no"),
+      // Off, mpv would not open what a playlist points to: only HLS needs it.
+      ("access-references", source == nil ? "yes" : "no"),
+      ("tls-verify", "yes"), ("tls-ca-file", Certificates.file),
     ]
     for (k, v) in fixed + options { mpv_set_option_string(m, k, v) }
     guard mpv_initialize(m) >= 0 else { mpv_terminate_destroy(m); mpv = nil; return nil }
@@ -135,6 +139,7 @@ final class MpvCore {
       case MPV_EVENT_LOG_MESSAGE:
         let text = String(cString: e.data.assumingMemoryBound(to: mpv_event_log_message.self).pointee.text)
         if let r = text.range(of: "HTTP error "), let status = Int(text[r.upperBound...].prefix(3)) { onEvent(.httpError(status)) }
+        else if text.range(of: "certificate", options: .caseInsensitive) != nil { onEvent(.certificateError) }
       case MPV_EVENT_PROPERTY_CHANGE:
         let p = e.data.assumingMemoryBound(to: mpv_event_property.self).pointee
         changed(String(cString: p.name), p)

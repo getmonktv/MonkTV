@@ -13,7 +13,7 @@ type On<T> = (e: { nativeEvent: T }) => void;
 export interface MpvProps extends ViewProps {
   ref?: Ref<MpvRef>; source: MpvSource; muted?: boolean;
   onState?: On<{ state: 'loaded' | 'playing' | 'paused' | 'resumed' | 'buffering' | 'buffered' | 'ended' }>;
-  onFailure?: On<{ kind: 'http' | 'media' | 'source' | 'player'; status?: number }>;
+  onFailure?: On<{ kind: 'http' | 'tls' | 'media' | 'source' | 'player'; status?: number }>;
   onTime?: On<{ seconds: number }>; onDuration?: On<{ seconds: number }>;
   /** mpv's `track-list`, as JSON. */
   onTracks?: On<{ json: string }>;

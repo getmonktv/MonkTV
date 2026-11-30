@@ -13,6 +13,7 @@ Pod::Spec.new do |s|
   s.dependency 'ExpoModulesCore'
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
   s.source_files = '**/*.swift'
+  s.resource_bundles = { 'MpvPlayerResources' => ['resources/*.pem'] }
   # React Native's own helper for Swift packages. 'MPVKit' is the LGPL build ('MPVKit-GPL' is the other one).
   spm_dependency(s, url: 'https://github.com/mpvkit/MPVKit.git', requirement: { kind: 'exactVersion', version: '1.0.0' }, products: ['MPVKit'])
   # React Native links the package to this pod only, and a static pod links nothing: the app itself links the parts of the

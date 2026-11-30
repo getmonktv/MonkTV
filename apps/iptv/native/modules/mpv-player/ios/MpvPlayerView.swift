@@ -31,6 +31,7 @@ final class MpvPlayerView: ExpoView {
   private var stopping: [(Bool) -> Void]?
   private var stopped = false
   private var status: Int?
+  private var badCertificate = false
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -103,9 +104,10 @@ final class MpvPlayerView: ExpoView {
     case .paused(let v): onState(["state": v ? "paused" : "resumed"])
     case .buffering(let v): onState(["state": v ? "buffering" : "buffered"])
     case .httpError(let code): status = code
+    case .certificateError: badCertificate = true
     case .ended(let error):
       if error, stopping == nil, !stopped {
-        if let s = status { onFailure(["kind": "http", "status": s]) } else { onFailure(["kind": "media"]) }
+        if let s = status { onFailure(["kind": "http", "status": s]) } else { onFailure(["kind": badCertificate ? "tls" : "media"]) }
       }
       onState(["state": "ended"])
     case .time(let t): onTime(["seconds": t])

@@ -12,7 +12,10 @@ function Spike() {
   const [src, setSrc] = useState<{ source: MpvSource; key: number } | null>(null);
   const ref = useRef<MpvRef>(null);
   useEffect(() => {
-    const app = AppState.addEventListener('change', (s) => say('app', s));
+    const app = AppState.addEventListener('change', (s) => {
+      say('app', s);
+      if (s === 'background') void ref.current?.stop().then((ok) => say('stopped-hidden', ok)); // as the app's controller does
+    });
     let on = true;
     const loop = async () => {
       say('ready');
