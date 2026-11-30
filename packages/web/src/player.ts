@@ -73,6 +73,12 @@ class WebPlayer implements Player {
   private destroyed = false;
   /** Settles once every engine destroyed so far has closed (its destroy() promise). */
   private closing: Promise<void> = Promise.resolve();
+  /** Engines whose destroy() has not settled yet. */
+  private closingCount = 0;
+  /** Token of the load() that is still in its preflight (it counts while it is the current one). */
+  private opening = -1;
+  /** Aborts of the canPlay() inspections in progress. */
+  private inspections = new Set<() => void>();
 
   constructor(private options: PlayerOptions) {
     if (!options || !Array.isArray(options.engines)) throw new TypeError('createPlayer: options.engines is required on web');
@@ -156,29 +162,46 @@ class WebPlayer implements Player {
   }
 
   // ── canPlay ───────────────────────────────────────────────────────────────
+  /** A stream is open, opening (from the first tick of load()) or still closing. After a natural end the engine is kept. */
+  private streamActive(): boolean {
+    const s = this.session;
+    return this.closingCount > 0 || this.store.isCurrent(this.opening) || !!s && (!s.ended || !!s.instance);
+  }
+
+  /** `inspect` makes a request only while no stream is active, and load() aborts it: the two never use two connections. */
   async canPlay(source: PlayerSource, options: CanPlayOptions = {}): Promise<CanPlayResult> {
     const forced = this.options.engine && this.options.engine !== 'auto' ? this.options.engine : undefined;
     const engines = this.options.engines.filter((e) => (!options.engines || options.engines.indexOf(e.id) >= 0) && (!forced || e.id === forced));
     let sniffSig;
     let inspectedCodecs: string | undefined;
-    const loadActive = !!this.session && !this.session.ended && this.store.getState().status === 'loading';
-    if (options.inspect === 'sniff' && !loadActive) {
-      const r = await sniff(source.url, { headers: source.headers, signal: options.signal as AbortSignal | undefined, timeoutMs: options.timeoutMs });
-      sniffSig = r.signature;
-    }
-    if (options.inspect === 'manifest' && !loadActive && !source.codecs) {
-      // Only a registered adapter reads the manifest, with the library it already imports.
-      const kind = classifySource(source).kind;
-      const inspector = engines.find((e) => e.inspect && e.kinds.indexOf(kind) >= 0 && e.isAvailable());
-      if (inspector) {
-        const info = await inspector.inspect!(source.url, kind, {
-          ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
-          ...(options.signal ? { signal: options.signal } : {}),
-          ...(source.headers ? { headers: source.headers } : {}),
-          ...(this.options.requestFilter ? { requestFilter: this.options.requestFilter } : {}),
-        }).catch(() => null);
-        inspectedCodecs = info?.codecs;
+    const inspect = this.streamActive() ? 'none' : options.inspect;
+    const ctrl = new AbortController();
+    const abort = () => ctrl.abort();
+    if (options.signal?.aborted) abort();
+    else options.signal?.addEventListener('abort', abort);
+    this.inspections.add(abort);
+    try {
+      if (inspect === 'sniff') {
+        const r = await sniff(source.url, { headers: source.headers, signal: ctrl.signal, timeoutMs: options.timeoutMs });
+        sniffSig = r.signature;
       }
+      if (inspect === 'manifest' && !source.codecs) {
+        // Only a registered adapter reads the manifest, with the library it already imports.
+        const kind = classifySource(source).kind;
+        const inspector = engines.find((e) => e.inspect && e.kinds.indexOf(kind) >= 0 && e.isAvailable());
+        if (inspector) {
+          const info = await inspector.inspect!(source.url, kind, {
+            ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+            signal: ctrl.signal,
+            ...(source.headers ? { headers: source.headers } : {}),
+            ...(this.options.requestFilter ? { requestFilter: this.options.requestFilter } : {}),
+          }).catch(() => null);
+          inspectedCodecs = info?.codecs;
+        }
+      }
+    } finally {
+      this.inspections.delete(abort);
+      options.signal?.removeEventListener('abort', abort);
     }
     const caps = await this.capabilitiesFor(source, engines, inspectedCodecs);
     const res = evaluate(source, caps, engines, {
@@ -208,7 +231,8 @@ class WebPlayer implements Player {
     const video = this.requireVideo();
     const keep = opts.keepSelection ? this.captureKeep() : undefined;
     // The newest call wins: the token is taken before the first await.
-    const token = this.store.nextToken();
+    const token = this.opening = this.store.nextToken();
+    this.inspections.forEach((abort) => abort());
     const superseded = () => makeError('ABORTED', { message: 'Superseded by another load()', phase: 'preflight', sourceId: source.id });
     await this.teardownSession('replaced');
     if (!this.store.isCurrent(token)) throw superseded();
@@ -226,6 +250,8 @@ class WebPlayer implements Player {
       preflight = await this.canPlay(source);
     } catch (e) {
       throw this.finalError(classifyError(e, { phase: 'preflight', sourceId: source.id }), token);
+    } finally {
+      if (this.opening === token) this.opening = -1;
     }
     if (!this.store.isCurrent(token) || abort.signal.aborted) throw superseded();
     if (preflight.verdict === 'no' || !preflight.engine) {
@@ -339,7 +365,7 @@ class WebPlayer implements Player {
     if (!current()) return; // a 'ready' listener ended the session: no play(), sidecar or timer for a closed engine
     if (this.store.getState().live) this.armStallTimer(session, video);
     for (const sub of session.source.subtitles ?? []) {
-      this.addSidecar(session, instance, sub).catch((w: PlayerError) => this.emit('warning', classifyError(w, { fatal: false })));
+      this.addSidecar(session, instance, sub).catch((w: PlayerError) => { if (current()) this.emit('warning', classifyError(w, { fatal: false })); });
     }
     if (this.options.autoplay !== false) {
       instance.play().catch((e: unknown) => {
@@ -529,8 +555,10 @@ class WebPlayer implements Player {
     if (inst) {
       const before = this.closing;
       // destroy() is called now, not after `before`: mpegts.js aborts its fetch synchronously.
+      this.closingCount++;
       this.closing = (async () => {
         try { await inst.destroy(); } catch (e) { this.log('warn', 'engine destroy failed', e); }
+        this.closingCount--;
         await before;
       })();
     }
@@ -623,18 +651,22 @@ class WebPlayer implements Player {
    * Sidecar routing: a registered SubtitleRenderer that handles the format and passes its feature check wins;
    * otherwise the engine's text path (WebVTT through <track>, any format through Shaka). Anything else is a
    * typed UNSUPPORTED_SUBTITLE_FORMAT: SRT/ASS have no text parser in v1 (Q2 gate: media-captions not adopted).
+   * One that is ready after its engine was replaced or closed is dropped (ABORTED).
    */
   private async addSidecar(session: Session, i: EngineInstance, sub: SubtitleInput): Promise<TextTrack> {
+    const gone = () => session.ended || session.instance !== i;
+    const aborted = () => makeError('ABORTED', { fatal: false, phase: 'playback', message: 'Session ended' });
     const renderer = (this.options.subtitleRenderers ?? []).find((r) => r.formats.indexOf(sub.format) >= 0 && r.isAvailable());
     if (renderer && this.video) {
       const r = await renderer.attach(this.video, sub, { signal: session.abort.signal });
-      if (this.session !== session || session.ended) { r.destroy(); throw makeError('ABORTED', { fatal: false, phase: 'playback', message: 'Session ended' }); }
+      if (gone()) { r.destroy(); throw aborted(); }
       session.rendered.push(r);
       this.store.set({ tracks: this.mergedTracks(i) });
       return r.track;
     }
     if (!i.addSubtitle) throw makeError('UNSUPPORTED_SUBTITLE_FORMAT', { fatal: false, phase: 'playback', message: `${session.engine.id} cannot add sidecar subtitles`, params: { format: sub.format } });
     const t = await i.addSubtitle(sub);
+    if (gone()) throw aborted();
     this.store.set({ tracks: this.mergedTracks(i) });
     return t;
   }

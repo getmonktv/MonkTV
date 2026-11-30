@@ -6,29 +6,30 @@
 // get_vod_info). Series without a provider detail take their episodes from the M3U (data.episodes, m3u-only mode).
 //
 // The item is of the `source` param (default: the active source, which never changes here). One that the parental rule
-// hides shows the PIN instead of its data, and the provider is not asked about it.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+// hides shows the PIN instead of its data, and the provider is not asked about it. An index means something in one list
+// only: when a refresh replaces the list, the item is found again by its ref (usePlace).
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { imageUrl } from '@tuo/meta-core';
 import { useServices } from '../../services';
 import { useHidden } from '../../data/access';
 import type {
-  DataClient, Episode, ItemRef, MetaView, MovieDetail, RowView, ScreenProps, Season, SeriesDetail, SourceId,
+  DataClient, Episode, ItemKey, ItemRef, MetaView, MovieDetail, RowView, ScreenProps, Season, SectionView, SeriesDetail, SourceId,
 } from '../../contracts';
 import { CinemaPage, pageStyles } from '../../ui/page';
 import { PillButton, focusIfLost } from '../../ui/press';
 import { color, themed, useUi, type Ui } from '../../ui/theme';
 import { PinPrompt } from '../access/PinPrompt';
-import { useSyncStatus, useUserTick, useVerdictRev } from '../movies/hooks';
+import { useUserTick, useVerdictRev } from '../movies/hooks';
 import { episodeKeyOf, itemKeyOf, shouldResume } from '../../data/item-key';
 import { fmt } from '../text';
 import { ResumeButtons } from '../title/actions';
 import { displayName, playItem, rowGuard, rowLabel, useLockKey, type Kind, type RowGuard } from '../title/library';
 import { playTarget, sortEpisodes } from './progress';
-import { versionLabel, versionsOf } from './versions';
+import { versionLabel } from './versions';
 import { strings, type DetailStrings } from './strings';
-import { useStartPlay } from '../start-play';
+import { useLeave } from '../start-play';
 
 type Verdict = 'yes' | 'no' | 'unknown';
 type Loc = NonNullable<RowView['loc']>;
@@ -46,7 +47,8 @@ export async function m3uEpisodes(data: DataClient, ref: ItemRef): Promise<{ epi
   });
   return { episodes, locs };
 }
-interface Version { idx: number; row: RowView; label: string }
+/** `guard`: the lists of its source are not on this thread. */
+interface Version { idx: number; row: RowView; label: string; guard?: RowGuard }
 type Start = (r: RowView, idx: number, e: Episode | undefined, fromStart: boolean) => Promise<void>;
 interface ShownVersion extends Version { verdict: Verdict }
 
@@ -64,22 +66,97 @@ const styles = themed((u) => StyleSheet.create({
 
 const noop = (): void => undefined;
 
+/** Where the item of a stack entry is: its index in `section`, the name it had there and, once its row was read, its ref.
+ *  Kept by the entry's params object, which stays the same while Player is on top. */
+interface Place { idx: number; section: SectionView | undefined; name?: string; ref?: ItemRef }
+const places = new WeakMap<object, Place>();
+const placeAt = (idx: number, section: SectionView | undefined, ref?: ItemRef): Place => ({
+  idx, section, ...(section && idx >= 0 && idx < section.count ? { name: section.name(idx) } : {}), ...(ref ? { ref } : {}),
+});
+
+/** The place now. `moving`: the list was replaced and the item is being looked up (`place` is still the one in the old
+ *  list); idx -1: it is gone. Local lookups only. */
+function usePlace(data: DataClient, source: SourceId | undefined, kind: Kind, params: ScreenProps['params']): { place: Place; moving: boolean; learn(r: RowView): boolean } {
+  const section = useSyncExternalStore(
+    useCallback((cb: () => void) => data.sync.on(cb), [data]),
+    () => (source ? data.section(source, kind) : undefined),
+  );
+  const [own] = useState<object>(() => ({}));
+  const entry = params ?? own;
+  const [, setMoved] = useState(0);
+  let place = places.get(entry) ?? placeAt(Number(params?.idx ?? -1), section);
+  if (!place.ref && place.section !== section) {
+    // Its row was never read: only a row with its name can be the same item.
+    const next = placeAt(place.idx, section);
+    place = place.name === undefined || next.name === place.name ? next : placeAt(-1, section);
+  }
+  places.set(entry, place);
+  // Without the lists on this thread a refresh goes unseen: the item is looked up when the screen opens again.
+  const [found, setFound] = useState(!place.ref || !!section);
+  const { ref } = place;
+  const moving = !!ref && (place.section !== section || !found);
+  useEffect(() => {
+    if (!moving || !ref) return;
+    let live = true;
+    void data.indexOf(ref).catch(() => -1).then((idx) => {
+      if (!live) return;
+      places.set(entry, placeAt(idx, section, ref));
+      setFound(true);
+      setMoved((n) => n + 1);
+    });
+    return () => { live = false; };
+  }, [data, entry, moving, ref, section]);
+  /** Whether `r`, read at the place's index, is the item: the worker may already have another list. */
+  const learn = useCallback((r: RowView): boolean => {
+    const p = places.get(entry);
+    if (!p) return false;
+    if (p.ref) return itemKeyOf(p.ref) === itemKeyOf(r.ref);
+    if (p.name !== undefined && p.name !== r.name) return false;
+    p.ref = r.ref;
+    return true;
+  }, [entry]);
+  return { place, moving, learn };
+}
+
+/** The film and its other versions: the worker's group, in its order; the film alone when that is not known. */
+async function readVersions(data: DataClient, section: SectionView | undefined, idx: number, film: RowView): Promise<Version[]> {
+  const { source } = film.ref;
+  const labelOf = (row: RowView, i: number): string => (section ? versionLabel(section, i) : rowLabel(row));
+  const alone = [{ idx, row: film, label: labelOf(film, idx) }];
+  try {
+    const group = await data.groupOf(source, 'movie', idx);
+    if (group.length < 2 || group.indexOf(idx) < 0) return alone;
+    const all = await Promise.all(group.map(async (i): Promise<Version> => {
+      const row = i === idx ? film : await data.row(source, 'movie', i);
+      const v = { idx: i, row, label: labelOf(row, i) };
+      if (section || i === idx) return v;
+      const guard = rowGuard(data, source, 'movie', i);
+      await guard.check(row);                             // its answer is guard.ok()
+      return { ...v, guard };
+    }));
+    // The worker already has another list: its event is on its way, and the versions are read again.
+    return section && all.some((v) => v.row.name !== section.name(v.idx)) ? alone : all;
+  } catch (_e) { return alone; }
+}
+
 export function Screen({ params, nav }: ScreenProps): ReactElement {
   const { data, target, locale } = useServices();
   const st = pageStyles(useUi(target.deviceClass));
   const s = strings[locale];
   const kind: Kind = params?.kind === 'series' ? 'series' : 'movie';
-  const idx = Number(params?.idx ?? -1);
   const source = typeof params?.source === 'string' ? params.source as SourceId : data.activeSource();
-  useSyncStatus(data);                                    // the lists may arrive
-  const section = source ? data.section(source, kind) : undefined;
+  const { place, moving, learn } = usePlace(data, source, kind, params);
+  const { idx, section } = place;
   const lock = useLockKey(data);
   const guard = useMemo(() => (source ? rowGuard(data, source, kind, idx) : undefined), [data, source, kind, idx]);
   // Lists that are not on this thread: the worker says whether the row is hidden, before anything of it is shown.
   const [checked, setChecked] = useState<{ guard: RowGuard; lock: string; missing?: boolean } | undefined>();
-  const missing = !source || (section ? !(idx >= 0 && idx < section.count) : false);
-  const open = !missing && !!guard && guard.ok();
-  const ask = !!guard && !open && !missing && !section;
+  const missing = !source || idx < 0 || (!!section && idx >= section.count);
+  // While the item moves, its old index says nothing about the new list: the page stays as it was, unless the lock changes.
+  const shown = useRef<string | undefined>(undefined);
+  const open = !missing && !!guard && (moving ? shown.current === lock : guard.ok());
+  useEffect(() => { if (!moving || !open) shown.current = open ? lock : undefined; }, [moving, open, lock]);
+  const ask = !!guard && !moving && !open && !missing && !section;
   useEffect(() => {
     if (!ask || !guard || !source) return;
     let live = true;
@@ -88,11 +165,13 @@ export function Screen({ params, nav }: ScreenProps): ReactElement {
     return () => { live = false; };
   }, [ask, guard, data, source, kind, idx, lock]);
   const answer = checked && checked.guard === guard && checked.lock === lock ? checked : undefined;
-  const locked = !open && !missing && (!ask || (!!answer && !answer.missing));
+  const locked = !open && !moving && !missing && (!ask || (!!answer && !answer.missing));
   useEffect(() => { if (locked) focusIfLost('detail-pin'); }, [locked]);
 
   // Its own component: locking drops everything it knows and the answers it waits for, and stops a play that is starting.
-  if (open && source && guard) return <DetailPage key={`${source}|${kind}|${idx}`} guard={guard} source={source} kind={kind} idx={idx} nav={nav} />;
+  if (open && source && guard) {
+    return <DetailPage key={`${source}|${kind}|${String(params?.idx)}`} guard={guard} source={source} kind={kind} section={section} idx={idx} learn={learn} nav={nav} />;
+  }
   return (
     <View testID="screen-detail" style={[st.root, st.body]}>
       <Text style={st.message} testID={locked ? 'detail-locked' : undefined}>{locked ? s.locked : missing || answer?.missing ? s.error : s.loading}</Text>
@@ -101,28 +180,32 @@ export function Screen({ params, nav }: ScreenProps): ReactElement {
   );
 }
 
-function DetailPage({ guard, source, kind, idx, nav }: { guard: RowGuard; source: SourceId; kind: Kind; idx: number; nav: ScreenProps['nav'] }): ReactElement {
+/** `idx` is the item's row in `section`; both change together. */
+function DetailPage({ guard, source, kind, section, idx, learn, nav }: {
+  guard: RowGuard; source: SourceId; kind: Kind; section: SectionView | undefined; idx: number; learn(r: RowView): boolean; nav: ScreenProps['nav'];
+}): ReactElement {
   const services = useServices();
   const { data, playback, target, locale } = services;
   const s = strings[locale];
   const u = useUi(target.deviceClass);
   const st = pageStyles(u), own = styles(u);
-  const section = data.section(source, kind);
-  const { blocked } = useHidden(data, source, section);
   useUserTick(data.user);
+  const lock = useLockKey(data);
 
   const [row, setRow] = useState<RowView | undefined>();
   const [detail, setDetail] = useState<MovieDetail | SeriesDetail | undefined>();
   const [failed, setFailed] = useState(false);
   const [meta, setMeta] = useState<MetaView | undefined>();
-  const [versions, setVersions] = useState<Version[]>([]);
-  const [selected, setSelected] = useState(idx);
+  /** Their indexes are rows of `of`. */
+  const [versions, setVersions] = useState<{ of: SectionView | undefined; list: readonly Version[] }>({ of: section, list: [] });
+  const [selected, setSelected] = useState<ItemKey | undefined>();
   const [season, setSeason] = useState<number | undefined>();
   const [locs, setLocs] = useState<Map<string, Loc> | undefined>();
   // Verdicts that land after open update the versions picker.
   const verdictRev = useVerdictRev(playback);
-  const shownVersions = useMemo(() => versions.filter((v) => !blocked?.[v.idx]).map((v) => ({ ...v, verdict: playback.canPlay(v.row) })),
-    [versions, blocked, playback, verdictRev]);
+  const { blocked } = useHidden(data, source, versions.of);
+  const shownVersions = useMemo(() => versions.list.filter((v) => (v.guard ? v.guard.ok() : !blocked?.[v.idx]))
+    .map((v) => ({ ...v, verdict: playback.canPlay(v.row) })), [versions, blocked, lock, playback, verdictRev]);
 
   useEffect(() => {
     let live = true;
@@ -130,13 +213,13 @@ function DetailPage({ guard, source, kind, idx, nav }: { guard: RowGuard; source
     (async () => {
       const r = await data.row(source, kind, idx);
       if (!going()) return;
+      if (!learn(r)) { setFailed(true); return; }        // read again when the list it belongs to arrives
+      setFailed(false);
       setRow(r);
       if (kind === 'movie') {
-        // Without the source's lists on this thread its other versions are not known.
-        const group = section ? versionsOf(section, idx) : [idx];
-        const rows = group.length > 1 ? await Promise.all(group.map((j) => (j === idx ? r : data.row(source, 'movie', j)))) : [r];
+        const list = await readVersions(data, section, idx, r);
         if (!going()) return;
-        setVersions(rows.map((vr, k) => ({ idx: group[k]!, row: vr, label: section ? versionLabel(section, group[k]!) : rowLabel(vr) })));
+        setVersions({ of: section, list });
       }
       // Optional: a missing or failing provider detail never hides Play.
       const d = await data.detail(r.ref).catch(() => undefined);
@@ -152,19 +235,21 @@ function DetailPage({ guard, source, kind, idx, nav }: { guard: RowGuard; source
       }
     })().catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [data, guard, source, section, kind, idx, services.meta]);
+  }, [data, guard, source, section, kind, idx, learn, services.meta]);
 
-  const startPlay = useStartPlay(playback);
-  const start = useCallback<Start>((r, i, episode, fromStart) => startPlay((press) => {
+  const leave = useLeave();
+  const start = useCallback<Start>((r, i, episode, fromStart) => {
+    // A refresh is on its way through this page: the index is of the old list.
+    if (data.section(source, kind) !== section || (kind === 'movie' && versions.of !== section)) return Promise.resolve();
     const loc = episode && locs ? locs.get(String(episode.rid)) : undefined;
-    return playItem(press, { data, playback }, nav, { row: r, idx: i, fromStart, ...(episode ? { episode } : {}), ...(loc ? { loc } : {}) });
-  }), [data, playback, nav, locs, startPlay]);
+    return playItem({ data, playback }, nav, leave, { row: r, idx: i, fromStart, ...(episode ? { episode } : {}), ...(loc ? { loc } : {}) });
+  }, [data, playback, nav, locs, leave, source, kind, section, versions]);
 
   // Play is there as soon as the row is; a series has its buttons once its episodes are known.
   const ready = !!row && (kind === 'movie' || !!(detail && 'episodes' in detail));
   useEffect(() => { if (ready) focusIfLost(PAGE, PAGE); }, [ready]);
 
-  if (failed || !row) {
+  if (!row) { // a later read that fails keeps what is shown
     return <View testID="screen-detail" style={[st.root, st.body]}><Text style={st.message}>{failed ? s.error : s.loading}</Text></View>;
   }
 
@@ -218,12 +303,13 @@ function VerdictLine({ s, v, focused, testID }: { s: DetailStrings; v: Verdict; 
 }
 
 function MovieActions({ s, versions, selected, onSelect, fallback, start }: {
-  s: DetailStrings; versions: readonly ShownVersion[]; selected: number; onSelect(idx: number): void; fallback: Pick<Version, 'idx' | 'row'>; start: Start;
+  s: DetailStrings; versions: readonly ShownVersion[]; selected: ItemKey | undefined; onSelect(key: ItemKey): void; fallback: Pick<Version, 'idx' | 'row'>; start: Start;
 }): ReactElement {
   const { data: { user }, target } = useServices();
   const st = pageStyles(useUi(target.deviceClass));
   // The selected version may have been hidden meanwhile.
-  const current = versions.find((v) => v.idx === selected) ?? fallback;
+  const chosen = selected ?? itemKeyOf(fallback.row.ref);
+  const current = versions.find((v) => itemKeyOf(v.row.ref) === chosen) ?? fallback;
   const key = itemKeyOf(current.row.ref);
   return (
     <View>
@@ -232,7 +318,7 @@ function MovieActions({ s, versions, selected, onSelect, fallback, start }: {
         <Text style={st.h2} accessibilityRole="header">{s.versions}</Text>
         <View style={st.row} testID="versions">
           {versions.map((v) => (
-            <PillButton key={v.idx} label={v.label} active={v.idx === current.idx} onPress={() => onSelect(v.idx)} testID={`version-${v.idx}`}>
+            <PillButton key={itemKeyOf(v.row.ref)} label={v.label} active={v.idx === current.idx} onPress={() => onSelect(itemKeyOf(v.row.ref))} testID={`version-${v.idx}`}>
               {(focused) => <VerdictLine s={s} v={v.verdict} focused={focused} testID={`version-verdict-${v.idx}`} />}
             </PillButton>
           ))}

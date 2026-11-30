@@ -14,7 +14,7 @@ import { useUi } from '../../ui/theme';
 import { PinPrompt } from '../access/PinPrompt';
 import { strings as detailStrings } from '../detail/strings';
 import { useUserTick, useVerdictRev } from '../movies/hooks';
-import { useStartPlay } from '../start-play';
+import { useLeave } from '../start-play';
 import { fmt } from '../text';
 import { ResumeButtons } from './actions';
 import { defaultVersion, detailParams, loadVersions, playItem, queryOf, stillAllowed, useLibraryRev, useLockKey, type Kind, type LibraryVersion } from './library';
@@ -82,10 +82,10 @@ function TitlePage({ id, series, content, nav }: { id: MetaId; series: boolean; 
   }, [data, card, kind, loaded, libraryRev, lock]);
 
   const [picked, setPicked] = useState<string | undefined>();
-  const startPlay = useStartPlay(playback);
+  const leave = useLeave();
   const start = useCallback((v: LibraryVersion, fromStart: boolean) => {
-    void startPlay((press) => playItem(press, { data, playback }, nav, { row: v.row, idx: v.match.idx, fromStart }));
-  }, [startPlay, data, playback, nav]);
+    void playItem({ data, playback }, nav, leave, { row: v.row, idx: v.match.idx, fromStart });
+  }, [data, playback, nav, leave]);
   const openLibrary = (v: LibraryVersion): void => nav.push('detail', detailParams(data, kind, v.row.ref.source, v.match.idx));
 
   const settled = library.state !== 'loading';

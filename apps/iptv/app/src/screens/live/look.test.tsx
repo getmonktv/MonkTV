@@ -14,7 +14,8 @@ import { harness, installLayout, renderWith, type Harness } from './testkit';
 
 const flush = async (ms = 0) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 beforeAll(() => installLayout());
-beforeEach(() => { vi.useFakeTimers(); });
+// A fixed time: with the real one, the minutes left change when the test crosses a minute.
+beforeEach(() => { vi.useFakeTimers({ now: new Date('2026-06-01T12:00:10Z') }); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
 const mount = async (h: Harness, params?: Record<string, string | number>) => {
   const r = renderWith(h, <Screen nav={h.nav} {...(params ? { params } : {})} />);

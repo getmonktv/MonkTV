@@ -1,9 +1,10 @@
 // FakePlaybackController: records every call and keeps a PlaybackState, no player, no media, no network (DESIGN §5.18).
 import { emptyTracks, makeError, type PlaybackReasonCode } from '@tuo/player-core';
-import type { PlaybackController, PlaybackState, Rect, RowView } from '../contracts';
+import type { PlaybackController, PlaybackState, PlayTarget, ReadTarget, Rect, RowView } from '../contracts';
+import { itemKeyOf } from '../data/item-key';
 
 export type FakePlaybackCall =
-  | { method: 'play'; args: [Parameters<PlaybackController['play']>[0]] }
+  | { method: 'play'; args: [PlayTarget] }
   | { method: 'zap'; args: [1 | -1] }
   | { method: 'stop'; args: [] }
   | { method: 'layout'; args: [PlaybackState['layout'], Rect | undefined] }
@@ -45,7 +46,32 @@ export class FakePlaybackController implements PlaybackController {
     for (const cb of this.subs) cb(this.st);
   }
 
-  play(req: Parameters<PlaybackController['play']>[0]): Promise<void> {
+  /** The real controller's rules for presses: the newest one wins, and `owner` answers for a stream nobody shows yet. */
+  private pending: object | undefined;
+  private owner: object | undefined;
+  async play(what: PlayTarget | ReadTarget, signal?: AbortSignal): Promise<boolean> {
+    if (signal?.aborted) return false;
+    const me = this.pending = {};
+    if (this.owner) this.owner = me;
+    const drop = (): void => { if (this.owner === me) void this.stop(); else if (this.pending === me) this.pending = undefined; };
+    signal?.addEventListener('abort', drop);
+    try {
+      const req = typeof what === 'function' ? await what(() => this.pending === me).catch(() => undefined) : what;
+      if (this.pending !== me) return false;
+      if (!req) { drop(); return false; }
+      this.pending = undefined;
+      this.owner = signal && me;
+      const { ref, status, catchup } = this.st;
+      const same = ref?.kind === 'live' && !catchup && !req.catchup && itemKeyOf(ref) === itemKeyOf(req.ref) && status !== 'idle' && status !== 'error' && status !== 'ended';
+      if (!same) await this.begin(req);
+      return !signal || this.owner === me;
+    } finally {
+      if (this.owner === me) this.owner = undefined;
+      signal?.removeEventListener('abort', drop);
+    }
+  }
+  /** Only plays that start are recorded. */
+  private begin(req: PlayTarget): Promise<void> {
     this.calls.push({ method: 'play', args: [req] });
     const live = req.ref.kind === 'live' && !req.catchup;
     this.setState({ status: 'loading', ref: req.ref, row: req.row, live, error: null, currentTime: 0,
@@ -61,9 +87,14 @@ export class FakePlaybackController implements PlaybackController {
     settle();
     return Promise.resolve();
   }
-  zap(delta: 1 | -1): void { this.calls.push({ method: 'zap', args: [delta] }); }
-  /** Only recorded: tests set the state that follows. */
-  retry(o?: { force?: boolean }): Promise<void> { this.calls.push({ method: 'retry', args: [o] }); return Promise.resolve(); }
+  /** Only recorded, as retry(): tests set the state that follows. */
+  zap(delta: 1 | -1): boolean {
+    this.calls.push({ method: 'zap', args: [delta] });
+    if (this.st.ref?.kind !== 'live' || (this.pending && this.owner === this.pending)) return false;
+    this.pending = undefined;
+    return true;
+  }
+  retry(o?: { force?: boolean }): Promise<void> { this.pending = undefined; this.calls.push({ method: 'retry', args: [o] }); return Promise.resolve(); }
   selectAudio(id: string): void {
     this.calls.push({ method: 'selectAudio', args: [id] });
     this.setState({ selection: { ...this.st.selection, audio: id } });
@@ -80,7 +111,9 @@ export class FakePlaybackController implements PlaybackController {
     this.calls.push({ method: 'seekBy', args: [seconds] });
     this.setState({ currentTime: Math.max(0, this.st.currentTime + seconds) });
   }
-  stop(): Promise<void> {
+  stop(o?: { keepPress?: boolean }): Promise<void> {
+    this.owner = undefined;
+    if (!o?.keepPress) this.pending = undefined;
     this.calls.push({ method: 'stop', args: [] });
     this.setState({ status: 'idle', layout: 'hidden', ref: undefined, error: null, currentTime: 0 });
     return Promise.resolve();

@@ -9,7 +9,7 @@
 import { cleanTitle, Ext, RowFlag } from '@tuo/source-core';
 import { blockedRows, lockedCategories } from '../data/access';
 import type {
-  AddSourceResult, Category, DataClient, EpgProgram, EpgWindow, EpisodeKey, Episode, GroupPrefs, ItemKey, ItemRef, MediaKind,
+  AccountStatus, AddSourceResult, Category, DataClient, EpgProgram, EpgWindow, EpisodeKey, Episode, GroupPrefs, ItemKey, ItemRef, MediaKind,
   MovieDetail, ProgressEntry, RowView, SearchHit, SearchOptions, SearchResult, SectionView, Season, SeriesDetail, SortKey,
   SourceDescriptor, SourceId, SourceInput, SourceRecord, SyncStatus, TitleMatch, TitleQuery, UserState,
 } from '../contracts';
@@ -368,11 +368,16 @@ export class FakeDataClient implements DataClient {
       ...(kind === 'movie' ? { containerExt: s.ext[i]! } : {}),
     };
   }
-  /** Index of a row by its ref (tests and detail()). */
-  indexOf(ref: ItemRef): number {
-    const b = this.built(ref.source, ref.kind);
-    return b.rid.indexOf(Number(ref.rid));
+  /** indexOf at once (tests). */
+  indexOfRef(ref: ItemRef): number { return this.built(ref.source, ref.kind).rid.indexOf(Number(ref.rid)); }
+  indexOf(ref: ItemRef): Promise<number> { return this.delay(this.indexOfRef(ref)); }
+  groupOf(source: SourceId, kind: MediaKind, idx: number): Promise<number[]> {
+    this.log('groupOf', [source, kind, idx]);
+    return this.delay(kind === 'movie' ? this.versionsOf(idx) : [idx]);
   }
+  /** Account answers of this session (tests set them). */
+  readonly accounts = new Map<SourceId, AccountStatus>();
+  account(source: SourceId): AccountStatus | undefined { return this.accounts.get(source); }
   /** Version group members of a movie row (same TMDB id), provider order. */
   versionsOf(i: number): number[] {
     const t = this.data.movie.tmdb![i]!;
@@ -414,7 +419,7 @@ export class FakeDataClient implements DataClient {
   row(source: SourceId, kind: MediaKind, i: number) { this.log('row', [source, kind, i]); return this.delay(this.rowView(source, kind, i)); }
   detail(ref: ItemRef): Promise<MovieDetail | SeriesDetail> {
     this.log('detail', [ref]);
-    const i = this.indexOf(ref);
+    const i = this.indexOfRef(ref);
     if (i < 0) return Promise.reject(new Error('FakeDataClient: unknown item'));
     const rnd = mulberry32(mix(i, ref.kind === 'movie' ? 11 : 13));
     const words = (n: number) => Array.from({ length: n }, () => WORDS[Math.floor(rnd() * WORDS.length)]).join(' ');
@@ -503,7 +508,7 @@ export class FakeDataClient implements DataClient {
     },
     archive: (ref: ItemRef): Promise<EpgProgram[]> => {
       this.log('epg.archive', [ref]);
-      const i = this.indexOf(ref);
+      const i = this.indexOfRef(ref);
       const days = this.data.live.archiveDays![i] ?? 0;
       if (i < 0 || !days) return this.delay([]);
       const now = Math.floor(this.now() / 1000);

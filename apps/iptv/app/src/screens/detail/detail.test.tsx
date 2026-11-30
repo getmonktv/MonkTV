@@ -8,7 +8,6 @@ import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { harness, renderScreen, settle } from '../movies/testkit';
 import { Screen } from './index';
 import { deferred } from '../title/testkit';
-import { versionsOf } from './versions';
 import { strings } from './strings';
 
 afterEach(() => { cleanup(); lockNow(); });
@@ -24,17 +23,25 @@ function movieWithVersions(h: ReturnType<typeof harness>): { idx: number; group:
 }
 
 describe('versions', () => {
-  it('reconstructs the fake catalog groups from reps/members', () => {
+  it('are the group of the worker, in its order, whatever the names and the categories', async () => {
     const h = harness();
-    const sec = h.data.section(FAKE_SOURCE_ID, 'movie')!;
-    const { idx, group } = movieWithVersions(h);
-    expect(new Set(versionsOf(sec, idx))).toEqual(new Set(group));
-    expect(versionsOf(sec, idx)[0]).toBe(idx);
-    // opened from a non-representative member, the representative still comes first
-    expect(versionsOf(sec, group[1]!)[0]).toBe(idx);
-    // a lone movie is its own group
-    const lone = Array.from({ length: sec.count }, (_, i) => i).find((i) => h.data.versionsOf(i).length === 1 && sec.reps(0).indexOf(i) >= 0)!;
-    expect(versionsOf(sec, lone)).toEqual([lone]);
+    h.data.groupOf = vi.fn(() => Promise.resolve([7, 3, 900]));
+    const { container } = renderScreen(Screen, h, { kind: 'movie', idx: 3 });
+    await settle();
+    const shown = Array.from(container.querySelectorAll('[data-testid^="version-"]')).map((e) => e.getAttribute('data-testid')!);
+    expect(shown.filter((id) => /^version-\d+$/.test(id))).toEqual(['version-7', 'version-3', 'version-900']);
+    expect(h.data.groupOf).toHaveBeenCalledWith(FAKE_SOURCE_ID, 'movie', 3);
+  });
+
+  it('without an answer about the group, the film alone can be played', async () => {
+    const h = harness();
+    h.data.groupOf = () => Promise.reject(new Error('worker'));
+    const { getByTestId, queryByTestId } = renderScreen(Screen, h, { kind: 'movie', idx: 3 });
+    await settle();
+    expect(queryByTestId('versions')).toBeNull();
+    fireEvent.click(getByTestId('movie-play'));
+    await settle();
+    expect(h.playback.callsOf('play').map((c) => c.args[0].ref.rid)).toEqual([50_003]);
   });
 
   it('shows a versions picker with each canPlay verdict and plays the picked version', async () => {
@@ -58,6 +65,106 @@ describe('versions', () => {
     expect(h.playback.callsOf('play')[0]!.args[0].ref.rid).toBe(50_000 + group[1]!);
     expect(h.playback.callsOf('play')[0]!.args[0]).not.toHaveProperty('idx');
     expect(h.pushes).toEqual([{ screen: 'player' }]);
+  });
+});
+
+describe('a refresh of the catalogue while Detail is open', () => {
+  const TITLE = (h: ReturnType<typeof harness>, rid: number): string => h.data.section(FAKE_SOURCE_ID, 'movie')!.name(rid - 50_000);
+  /** A new list without its first `n` films (n < 0: with that many new ones before): every index moves. */
+  function refresh(h: ReturnType<typeof harness>, n: number, gone?: number, found?: Promise<number>) {
+    const real = h.data.section(FAKE_SOURCE_ID, 'movie')!, row = h.data.row.bind(h.data);
+    const at = (i: number): number => (i + n + real.count) % real.count;
+    const next = { ...real, name: (i: number) => real.name(at(i)), icon: (i: number) => real.icon(at(i)), flags: real.flags.map((_f, i) => real.flags[at(i)]!) } as typeof real;
+    const section = h.data.section.bind(h.data);
+    h.data.section = (src, kind) => (kind === 'movie' ? next : section(src, kind));
+    h.data.row = (src, kind, i) => row(src, kind, kind === 'movie' ? at(i) : i);
+    h.data.indexOf = (ref) => found ?? Promise.resolve(Number(ref.rid) - 50_000 === gone ? -1 : (Number(ref.rid) - 50_000 - n + real.count) % real.count);
+    h.data.groupOf = (_s, _k, i) => Promise.resolve([i]);
+    return act(async () => { h.data.emitSync({ source: FAKE_SOURCE_ID, phase: 'idle' }); });
+  }
+
+  it('keeps the same film, its selected version and its focus, and plays it', async () => {
+    const h = harness();
+    const { idx, group } = movieWithVersions(h);
+    const { getByTestId, container } = renderScreen(Screen, h, { kind: 'movie', idx });
+    await settle();
+    const title = getByTestId('detail-title').textContent;
+    const page = getByTestId('screen-detail');
+    fireEvent.click(getByTestId(`version-${group[1]}`));
+    h.data.calls.length = 0;
+    await refresh(h, 5);
+    const moved = group.map((j) => (j - 5 + 1200) % 1200);
+    h.data.groupOf = () => Promise.resolve(moved);
+    await settle();
+    expect(getByTestId('detail-title').textContent).toBe(title);
+    expect(getByTestId('screen-detail')).toBe(page);       // not mounted again
+    expect(h.data.calls.filter((c) => c.method === 'detail').every((c) => (c.args[0] as { rid: number }).rid === 50_000 + idx)).toBe(true);
+    expect(container.textContent).toContain(title!);
+    fireEvent.click(getByTestId('movie-play'));
+    await settle();
+    expect([50_000 + idx, 50_000 + group[1]!]).toContain(h.playback.callsOf('play')[0]!.args[0].ref.rid);
+  });
+
+  it('a press before the new index is known plays nothing, and after it the same film', async () => {
+    const h = harness();
+    const { getByTestId } = renderScreen(Screen, h, { kind: 'movie', idx: 40 });
+    await settle();
+    const found = deferred<number>();
+    await refresh(h, 5, undefined, found.promise);
+    fireEvent.click(getByTestId('movie-play'));
+    await settle();
+    expect(h.playback.callsOf('play')).toEqual([]);
+    await act(async () => { found.resolve(35); });
+    await settle();
+    fireEvent.click(getByTestId('movie-play'));
+    await settle();
+    expect(h.playback.callsOf('play').map((c) => c.args[0].ref.rid)).toEqual([50_040]);
+  });
+
+  it('a film that is gone is not replaced by another one', async () => {
+    const h = harness();
+    const { getByTestId, queryByTestId } = renderScreen(Screen, h, { kind: 'movie', idx: 40 });
+    await settle();
+    await refresh(h, 5, 40);
+    await settle();
+    expect(queryByTestId('movie-play')).toBeNull();
+    expect(getByTestId('screen-detail').textContent).toBe(strings.en.error);
+  });
+
+  it('back from Player after a refresh: the same film (the stack entry keeps its params)', async () => {
+    const h = harness();
+    const params = { kind: 'movie', idx: 40 };
+    const first = renderScreen(Screen, h, params);
+    await settle();
+    const title = first.getByTestId('detail-title').textContent;
+    first.unmount();
+    await refresh(h, 5);
+    const again = renderScreen(Screen, h, params);
+    await settle();
+    expect(again.getByTestId('detail-title').textContent).toBe(title);
+    expect(TITLE(h, 50_035)).not.toBe(title);
+  });
+
+  it('a row of another list (the worker is ahead) is never shown', async () => {
+    const h = harness();
+    const row = h.data.row.bind(h.data);
+    h.data.row = (src, kind, i) => row(src, kind, i + 1);
+    const { queryByTestId } = renderScreen(Screen, h, { kind: 'movie', idx: 40 });
+    await settle();
+    expect(queryByTestId('movie-play')).toBeNull();
+    expect(h.data.calls.filter((c) => c.method === 'detail')).toEqual([]);
+  });
+
+  it('the film is locked in the new list: its page closes', async () => {
+    const h = harness();
+    const { queryByTestId, getByTestId } = renderScreen(Screen, h, { kind: 'movie', idx: 40 });
+    await settle();
+    const flags = h.data.section(FAKE_SOURCE_ID, 'movie')!.flags;
+    flags[40] = flags[40]! | RowFlag.adult;
+    await refresh(h, 5);
+    await settle();
+    expect(queryByTestId('movie-play')).toBeNull();
+    expect(getByTestId('detail-locked')).toBeTruthy();
   });
 });
 

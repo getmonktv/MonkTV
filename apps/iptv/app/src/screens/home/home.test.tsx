@@ -7,7 +7,7 @@ import { episodeKeyOf, itemKeyOf } from '../../data/item-key';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { harness, renderScreen, settle } from '../movies/testkit';
 import { ALL, gridView } from '../movies/model';
-import { continueWatching, indexLookup, ROW_LIMIT } from './model';
+import { continueWatching, ROW_LIMIT } from './model';
 import { Screen } from './index';
 import { strings } from './strings';
 
@@ -33,7 +33,7 @@ describe('Continue watching', () => {
   it('orders movies and next-up episodes by the most recent progress', async () => {
     const h = harness();
     const { s0, s1 } = await seed(h);
-    const items = await continueWatching(h.data, FAKE_SOURCE_ID, indexLookup(h.data)!);
+    const items = await continueWatching(h.data, FAKE_SOURCE_ID);
     expect(items.map((c) => `${c.kind}:${c.idx}`)).toEqual(['series:1', 'movie:5', 'series:0', 'movie:3']);
     expect(items[0]!.episode!.rid).toBe(s1.episodes[2]!.rid);
     expect(items[2]!.episode!.rid).toBe(s0.episodes[1]!.rid);
@@ -89,6 +89,45 @@ describe('Home rows', () => {
   });
 });
 
+describe('Home: a refresh of the catalogue moves the rows', () => {
+  /** Row i is now the old row i - 1; index lookups answer when the test opens them. */
+  function refresh(h: ReturnType<typeof harness>) {
+    const section = h.data.section.bind(h.data), indexOf = h.data.indexOf.bind(h.data);
+    const g = gate();
+    const next = new Map((['live', 'movie', 'series'] as const).map((kind) => {
+      const s = section(FAKE_SOURCE_ID, kind)!, old = (i: number) => (i - 1 + s.count) % s.count;
+      return [kind, { ...s, name: (i: number) => s.name(old(i)), icon: (i: number) => s.icon(old(i)) }] as const;
+    }));
+    h.data.section = (_s, kind) => next.get(kind);
+    h.data.indexOf = async (ref) => { await g.wait; return (await indexOf(ref)) + 1; };
+    return { found: g.open, go: () => act(async () => { h.data.emitSync({ source: FAKE_SOURCE_ID, phase: 'idle' }); }) };
+  }
+
+  it('a badge, a progress bar and a channel stay with their title; until it is found again its card opens nothing', async () => {
+    const h = harness();
+    await seed(h);
+    await h.data.user.setFavorite(`${FAKE_SOURCE_ID}|live|1003`, true);
+    const r = renderScreen(Screen, h);
+    await settle();
+    const film = r.getByTestId('continue-open-movie-5').textContent!, channel = r.getByTestId('fav-open-3').textContent!;
+    const details = h.data.calls.filter((c) => c.method === 'detail').length;
+    const x = refresh(h);
+    await x.go();
+    expect([r.getByTestId('continue-open-movie-5').textContent, r.getByTestId('fav-open-3').textContent]).toEqual([film, channel]);
+    fireEvent.click(r.getByTestId('continue-open-movie-5'));
+    fireEvent.click(r.getByTestId('fav-open-3'));
+    await settle();
+    expect([h.pushes, h.playback.callsOf('play')]).toEqual([[], []]);
+    x.found();
+    await settle();
+    expect([r.queryByTestId('continue-open-movie-5'), r.queryByTestId('fav-open-3')]).toEqual([null, null]);
+    expect([r.getByTestId('continue-open-movie-6').textContent, r.getByTestId('fav-open-4').textContent]).toEqual([film, channel]);
+    expect(h.data.calls.filter((c) => c.method === 'detail').length).toBe(details); // nothing asked to the provider
+    fireEvent.click(r.getByTestId('continue-open-movie-6'));
+    expect(h.pushes).toEqual([{ screen: 'detail', params: { kind: 'movie', idx: 6 } }]);
+  });
+});
+
 describe('Home: hidden items', () => {
   const lock = (h: ReturnType<typeof harness>, rows: readonly (readonly ['live' | 'movie' | 'series', number])[]) => {
     const locked = rows.flatMap(([kind, idx]) => {
@@ -137,7 +176,7 @@ describe('Home: hidden items', () => {
     const detail = h.data.detail.bind(h.data);
     const asked: unknown[] = [];
     h.data.detail = async (ref) => { asked.push(ref.rid); lockNow(); return detail(ref); };
-    await continueWatching(h.data, FAKE_SOURCE_ID, indexLookup(h.data)!);
+    await continueWatching(h.data, FAKE_SOURCE_ID);
     // Newest first: series 1 (shown unless it shares the locked category), then series 0 must not be asked.
     expect(asked).toEqual([90_001]);
   });

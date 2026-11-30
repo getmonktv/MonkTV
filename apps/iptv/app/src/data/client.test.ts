@@ -166,7 +166,7 @@ describe.each(Object.keys(PORTS))('user state over %s', (kind) => {
     expect(user.pin.isSet()).toBe(true);
     expect([await user.pin.verify('1234'), await user.pin.verify('0000')]).toEqual([true, false]);
     expect(sent.user).toBe(8);
-    expect(notified).toBeGreaterThanOrEqual(16);                           // each write: at once, and with its answer
+    expect(notified).toBe(15);                                             // each write: at once, and when the worker made the change
 
     const again = (await open()).user;                                     // what was really saved
     expect([again.favorites(), again.history(), again.progress(FILM)]).toEqual([[LIVE], [FILM], { pos: 10, dur: 1000, at: 5 }]);
@@ -187,6 +187,95 @@ describe.each(Object.keys(PORTS))('user state over %s', (kind) => {
     }
     expect((backend.kvMap.get('user') as { epg: unknown }).epg).toEqual({ src_a: {} });
   });
+});
+
+describe.each(Object.keys(PORTS))('the order of user writes and records over %s', (kind) => {
+  const A = 'src_a|live|1' as ItemKey, B = 'src_a|live|2' as ItemKey;
+  const tick = (ms = 10): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
+  async function open(b = createMemoryBackend()) {
+    const [ui, side] = PORTS[kind]!();
+    serveHost(side, () => Promise.resolve(b));
+    const rpc = createRpcClient(ui);
+    const data = createDataClient({ boot: Promise.resolve({ rpc, thread: 'ui' }), prefs: memPrefs() });
+    await data.ready;
+    return { b, rpc, user: data.user };
+  }
+
+  it('a write never shows the old value again, also while it is being saved', async () => {
+    const { b, user } = await open();
+    const set = b.kv.set;
+    b.kv.set = async (k, v) => { await tick(); return set(k, v); };
+    const seen: boolean[] = [];
+    user.on(() => { seen.push(user.isFavorite(A)); });
+    await user.setFavorite(A, true);
+    await tick();
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen).not.toContain(false);
+  });
+
+  it('two quick writes never undo each other', async () => {
+    const { b, user } = await open();
+    const set = b.kv.set;
+    b.kv.set = async (k, v) => { await tick(); return set(k, v); };
+    const seen: string[] = [];
+    const first = user.setFavorite(A, true);
+    const second = user.setFavorite(B, true);
+    const third = user.setFavorite(A, false);
+    user.on(() => { seen.push(user.favorites().join()); });
+    await Promise.all([first, second, third]);
+    await tick();
+    expect(Array.from(new Set(seen))).toEqual([B]);
+    expect((b.kvMap.get('user') as { favorites: string[] }).favorites).toEqual([B]);
+  });
+
+  it('a change the worker made is shown, and kept with the pending writes', async () => {
+    const { b, rpc, user } = await open();
+    const set = b.kv.set;
+    b.kv.set = async (k, v) => { await tick(); return set(k, v); };
+    const mine = user.setFavorite(A, true);
+    await rpc.call('user', { op: 'setFavorite', a: [B, true] });          // not through this client's user state
+    expect([user.isFavorite(A), user.isFavorite(B)]).toEqual([true, true]);
+    await mine;
+    await rpc.call('user', { op: 'setFavorite', a: [B, false] });
+    expect([user.isFavorite(A), user.isFavorite(B)]).toEqual([true, false]);
+  });
+
+  it('a write that cannot be saved stays shown, is refused, and is saved with the next one', async () => {
+    const { b, user } = await open();
+    await user.setGroups('src_a', { hidden: [], renamed: {}, locked: [] });
+    b.inject('kvSet', new Error('disk full'));
+    await expect(user.setGroups('src_a', { hidden: [], renamed: {}, locked: ['x'] })).rejects.toThrow('disk full');
+    expect(user.groups('src_a').locked).toEqual(['x']);
+    await user.setFavorite(A, true);
+    expect(user.groups('src_a').locked).toEqual(['x']);
+    expect((b.kvMap.get('user') as { groups: { src_a: { locked: string[] } } }).groups.src_a.locked).toEqual(['x']);
+  });
+});
+
+it('user records that arrive out of order: the older one is ignored; a pending write is made again on a newer one', async () => {
+  const [ui, side] = localPortPair();
+  const A = 'src_a|live|1' as ItemKey, B = 'src_a|live|2' as ItemKey;
+  const snap = (n: number, ...favorites: ItemKey[]) => ({ n, rec: Object.assign(migrateUser({}), { favorites }) });
+  let answer: ((v: ReturnType<typeof snap>) => void) | undefined;
+  const emit = serveRpc(side, {
+    init: () => ({ sources: [], warnings: [] }),
+    user: (op: { op: string }) => (op.op === 'get' ? snap(3, A) : new Promise((r) => { answer = r; })),
+  } as unknown as HostImpl);
+  const data = createDataClient({ boot: Promise.resolve({ rpc: createRpcClient(ui), thread: 'ui' }), prefs: memPrefs() });
+  await data.ready;
+  const tick = (): Promise<void> => new Promise((r) => { setTimeout(r, 1); });
+  emit('user', snap(2));
+  await tick();
+  expect(data.user.favorites()).toEqual([A]);
+  const write = data.user.setFavorite(B, true);
+  emit('user', snap(5, A));
+  await tick();
+  expect(data.user.favorites()).toEqual([A, B]);
+  emit('user', snap(7, B));
+  await tick();
+  answer!(snap(6, A, B));
+  await write;
+  expect(data.user.favorites()).toEqual([B]);
 });
 
 describe('user writes before the stored record is loaded', () => {
@@ -278,7 +367,7 @@ describe('user writes before the stored record is loaded', () => {
     const rpc = createRpcClient(ui);
     await expect(rpc.call('init', {})).rejects.toThrow('no manifests');
     const u = await rpc.call('user', { op: 'pushHistory', a: [SEEN] });
-    expect([u.favorites, u.history]).toEqual([[LIVE], [SEEN]]);
+    expect([u.rec.favorites, u.rec.history]).toEqual([[LIVE], [SEEN]]);
   });
 });
 
@@ -358,13 +447,46 @@ describe('hot sections', () => {
     source, kind, gen: 1, rev: 0, meta: { count: 0, widths: {}, chunks: {} }, prefixes: [], columns: {}, transfer: [],
   });
 
+  it('a hot event that comes during a load wins; nothing of a removed source is kept', async () => {
+    const [ui, side] = localPortPair();
+    let answer = (): void => undefined;
+    const emit = serveRpc(side, {
+      init: () => ({ sources: ['src_a', 'src_b'].map((id) => ({ id }) as SourceRecord), active: 'src_a', warnings: [] }),
+      user: () => ({ n: 0, rec: migrateUser({}) }),
+      hot: (source: string, k: MediaKind) => (k === 'live' ? new Promise((r) => { answer = () => r(hot(source, k)); }) : undefined),
+    } as unknown as HostImpl);
+    const data = createDataClient({ boot: Promise.resolve({ rpc: createRpcClient(ui), thread: 'ui' }), prefs: memPrefs() });
+    const tick = (): Promise<void> => new Promise((r) => { setTimeout(r, 1); });
+    await tick();
+    emit('hot', { ...hot('src_a', 'live'), gen: 9 });
+    await tick();
+    const newer = data.section('src_a', 'live');
+    answer();
+    await data.ready;
+    expect((newer as { gen?: number }).gen).toBe(9);
+    expect(data.section('src_a', 'live')).toBe(newer);
+
+    emit('account', { source: 'src_a', account: { info: { status: 'active' }, checkedAt: 1 } });
+    await tick();
+    expect(data.account('src_a')!.checkedAt).toBe(1);
+    emit('sources', { list: [{ id: 'src_b' } as SourceRecord], active: 'src_b' });
+    emit('hot', hot('src_a', 'live'));
+    emit('account', { source: 'src_a', account: { info: { status: 'active' }, checkedAt: 2 } });
+    emit('status', { source: 'src_a', phase: 'live' });
+    const told: (string | undefined)[] = [];
+    data.sync.on((s) => { told.push(s.source); });
+    await tick();
+    expect([data.section('src_a', 'live'), data.account('src_a')]).toEqual([undefined, undefined]);
+    expect(told).toEqual(['src_b']);
+  });
+
   it('startup and a source switch ask only for the missing kinds, one after the other', async () => {
     const [ui, side] = localPortPair();
     const log: string[] = [];
     let busy = false;
     const impl: Partial<HostImpl> = {
       init: () => { log.push('init'); return { sources: ['src_a', 'src_b'].map((id) => ({ id }) as SourceRecord), active: 'src_a', warnings: [] }; },
-      user: () => { log.push('user'); return migrateUser({}); },
+      user: () => { log.push('user'); return { n: 0, rec: migrateUser({}) }; },
       setActive: (id) => { log.push(`setActive ${id}`); },
       hot: (async (source: string, kind: MediaKind) => {
         log.push(`${busy ? 'too early: ' : ''}${source} ${kind}`);

@@ -7,8 +7,8 @@ import {
   type UserState,
 } from '@tuo/catalog-store';
 import type { EpisodeKey, EpisodeRow, ItemKey, ItemRef, MediaKind, RemoteId, SourceId, SourceRecord } from '@tuo/source-core';
-import type { DataClient, SectionView, SyncStatus } from '../contracts';
-import { createRpcClient, type AdmitAnswer, type EpgPrefs, type InitResult, type PlayCfg, type PortLike, type RpcClient, type UserOp } from './rpc';
+import type { AccountStatus, DataClient, SectionView, SyncStatus } from '../contracts';
+import { createRpcClient, type AdmitAnswer, type EpgPrefs, type InitResult, type PlayCfg, type PortLike, type RpcClient, type UserOp, type UserSnapshot } from './rpc';
 
 export const PING_TIMEOUT_MS = 3000;
 
@@ -61,8 +61,6 @@ export interface AppDataClient extends DataClient {
   playCfg(source: SourceId): Promise<PlayCfg>;
   /** Best-effort account availability before a cold tune (worker `admit`). */
   admit(source: SourceId): Promise<AdmitAnswer | undefined>;
-  /** Section index of a row by its ref, or -1 (worker lookup over the rid column; SectionView carries no rid, §5.18). */
-  indexOf(ref: ItemRef): Promise<number>;
   /** Episodes of a series in m3u-only / degraded mode (no provider detail). */
   episodes(ref: ItemRef): Promise<readonly EpisodeRow[]>;
   /** EPG URLs and offsets from Settings, forwarded to the data host. */
@@ -80,11 +78,15 @@ const PREF_SOURCES = 'tuo.sources';
 const PREF_ACTIVE = 'tuo.active';
 const PREF_GROUPS = 'tuo.groups';
 
-/** Mirror of the worker's user record: synchronous reads, writes forwarded (optimistic, then replaced by the answer). */
+/** Mirror of the worker's user record: synchronous reads. A write is shown at once and forwarded; until its answer comes it
+ *  is made again on every record the worker sends, so a record from before it never takes it back. */
 class RemoteUserState implements UserState {
   rec: UserRecord = migrateUser({});
   private fav = new Set<string>();
   private subs = new Set<() => void>();
+  /** The number of the worker's record shown, and the own changes that still wait for their answer, in order. */
+  private n = -1;
+  private pending: ((r: UserRecord) => void)[] = [];
   // The hot columns are read before the host sends the user record: the last groups are known from the start, so a
   // locked category is not shown meanwhile.
   constructor(private readonly rpc: Promise<RpcClient>, private readonly prefs: PrefStore) {
@@ -95,41 +97,57 @@ class RemoteUserState implements UserState {
     const v = JSON.stringify(this.rec.groups);
     if (v !== this.prefs.get(PREF_GROUPS)) this.prefs.set(PREF_GROUPS, v);
   }
-  apply(r: UserRecord): void { this.rec = r; this.saveGroups(); this.fav = new Set(r.favorites); this.subs.forEach((cb) => { try { cb(); } catch (_e) { /* listener */ } }); }
-  private send(op: UserOp): Promise<void> {
+  private show(): void {
+    this.fav = new Set(this.rec.favorites);
     this.subs.forEach((cb) => { try { cb(); } catch (_e) { /* listener */ } });
-    return this.rpc.then((c) => c.call('user', op)).then((r) => this.apply(r));
+  }
+  /** A record from the worker (an event or an answer); one that is not newer than the record shown changes nothing. */
+  receive(s: UserSnapshot): void {
+    if (s.n <= this.n) return;
+    this.n = s.n;
+    this.rec = s.rec;
+    for (const change of this.pending) change(this.rec);
+    this.saveGroups();
+    this.show();
+  }
+  /** `change` must give the same result when the record already has it. A change that could not be saved stays shown: the
+   *  worker keeps it in memory too, and saves it with the next one. */
+  private send(op: UserOp, change: (r: UserRecord) => void = () => undefined): Promise<void> {
+    change(this.rec);
+    this.pending.push(change);
+    this.show();
+    const answered = (): void => { this.pending = this.pending.filter((c) => c !== change); };
+    return this.rpc.then((c) => c.call('user', op)).then((r) => { answered(); this.receive(r); }, (e: unknown) => { answered(); throw e; });
   }
   favorites(): readonly ItemKey[] { return this.rec.favorites as ItemKey[]; }
   isFavorite(k: ItemKey): boolean { return this.fav.has(k); }
   setFavorite(k: ItemKey, on: boolean): Promise<void> {
-    if (on) { if (!this.fav.has(k)) { this.fav.add(k); this.rec.favorites = this.rec.favorites.concat([k]); } }
-    else { this.fav.delete(k); this.rec.favorites = this.rec.favorites.filter((x) => x !== k); }
-    return this.send({ op: 'setFavorite', a: [k, on] });
+    return this.send({ op: 'setFavorite', a: [k, on] }, (r) => {
+      if (!on) r.favorites = r.favorites.filter((x) => x !== k);
+      else if (r.favorites.indexOf(k) < 0) r.favorites = r.favorites.concat([k]);
+    });
   }
   history(): readonly ItemKey[] { return this.rec.history as ItemKey[]; }
   pushHistory(k: ItemKey): Promise<void> {
-    this.rec.history = [k as string].concat(this.rec.history.filter((x) => x !== k)).slice(0, 200);
-    return this.send({ op: 'pushHistory', a: [k] });
+    return this.send({ op: 'pushHistory', a: [k] }, (r) => { r.history = [k as string].concat(r.history.filter((x) => x !== k)).slice(0, 200); });
   }
   progress(k: ItemKey | EpisodeKey): ProgressEntry | undefined { return this.rec.progress[k]; }
   setProgress(k: ItemKey | EpisodeKey, p: ProgressEntry): Promise<void> {
-    this.rec.progress[k] = { pos: p.pos, dur: p.dur, at: p.at };
-    return this.send({ op: 'setProgress', a: [k, { pos: p.pos, dur: p.dur, at: p.at }] });
+    const copy = { pos: p.pos, dur: p.dur, at: p.at };
+    return this.send({ op: 'setProgress', a: [k, copy] }, (r) => { r.progress[k] = copy; });
   }
   isWatched(k: ItemKey | EpisodeKey): boolean {
     const m = this.rec.watched[k];
     return m !== undefined ? m === 1 : isWatchedProgress(this.rec.progress[k]);
   }
   setWatched(keys: readonly (ItemKey | EpisodeKey)[], watched: boolean): Promise<void> {
-    for (const k of keys) this.rec.watched[k] = watched ? 1 : 0;
-    return this.send({ op: 'setWatched', a: [keys.slice(), watched] });
+    const copy = keys.slice();
+    return this.send({ op: 'setWatched', a: [copy, watched] }, (r) => { for (const k of copy) r.watched[k] = watched ? 1 : 0; });
   }
   groups(source: SourceId): GroupPrefs { return this.rec.groups[source] ?? { hidden: [], renamed: {}, locked: [] }; }
   setGroups(source: SourceId, prefs: GroupPrefs): Promise<void> {
     const p = { hidden: prefs.hidden.slice(), renamed: Object.assign({}, prefs.renamed), locked: prefs.locked.slice(), ...(prefs.order ? { order: prefs.order.slice() } : {}) };
-    this.rec.groups[source] = p;
-    return this.send({ op: 'setGroups', a: [source, p] });
+    return this.send({ op: 'setGroups', a: [source, p] }, (r) => { r.groups[source] = p; });
   }
   epgMatch(source: SourceId, rid: RemoteId): string | undefined { return this.rec.epg[source]?.[String(rid)]; }
   setEpgMatch(source: SourceId, rid: RemoteId, epgId: string | undefined): Promise<void> {
@@ -159,6 +177,9 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
   let active: SourceId | undefined = o.prefs.get(PREF_ACTIVE) ?? records[0]?.id;
   const sections = new Map<string, SectionImpl>();
   const statusBy = new Map<SourceId, SyncStatus>();
+  const accounts = new Map<SourceId, AccountStatus>();
+  /** Sources removed in this session (an id is never used again): nothing that is still on its way for them is kept. */
+  const gone = new Set<SourceId>();
   const subs = new Set<(s: SyncStatus) => void>();
   let addonLoaded = false;
   let warnings: string[] = [];
@@ -182,6 +203,16 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     statusBy.set(s, st);
     return st;
   };
+  const forget = (id: SourceId): void => {
+    gone.add(id);
+    statusBy.delete(id);
+    accounts.delete(id);
+    for (const k of KINDS) sections.delete(key(id, k));
+  };
+  const setRecords = (list: SourceRecord[]): void => {
+    for (const r of records) if (!list.some((x) => x.id === r.id)) forget(r.id);
+    records = list;
+  };
   const saveRecords = (): void => {
     o.prefs.set(PREF_SOURCES, JSON.stringify(records));
     if (active !== undefined) o.prefs.set(PREF_ACTIVE, active);
@@ -192,7 +223,7 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     const src = active;
     const rh = o.readHot;
     void Promise.all(KINDS.map((k) => rh(src, k).then((s) => {
-      if (s && !sections.has(key(src, k))) { sections.set(key(src, k), s); notify(changed(src)); }
+      if (s && !gone.has(src) && !sections.has(key(src, k))) { sections.set(key(src, k), s); notify(changed(src)); }
     }, () => undefined)));
   }
 
@@ -201,34 +232,45 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     for (const k of KINDS) {
       if (sections.has(key(source, k))) continue;
       const x = await call('hot', source, k);
-      if (x) sections.set(key(source, k), sectionFromExport(x));
+      // A hot event may have come first: it is newer.
+      if (x && !gone.has(source) && !sections.has(key(source, k))) sections.set(key(source, k), sectionFromExport(x));
     }
   };
 
   const ready: Promise<InitResult> = o.boot.then(async (b) => {
     thread = b.thread;
     const rpc = b.rpc;
-    rpc.on('status', (s) => { if (s.source) statusBy.set(s.source, s); notify(s); });
+    rpc.on('status', (s) => {
+      if (s.source && gone.has(s.source)) return;
+      if (s.source) statusBy.set(s.source, s);
+      notify(s);
+    });
     rpc.on('sources', (x) => {
-      records = x.list; active = x.active; // the host sends an active id whenever the list is not empty
+      setRecords(x.list); active = x.active; // the host sends an active id whenever the list is not empty
       saveRecords(); notify(changed(active));
     });
     rpc.on('hot', (x: HotExport) => {
+      if (gone.has(x.source)) return;
       // Always a new object: the controller reads playCfg again when it changes.
       sections.set(key(x.source, x.kind), sectionFromExport(x));
       notify(changed(x.source));
     });
-    rpc.on('user', (u) => user.apply(u));
+    rpc.on('user', (s) => user.receive(s));
+    rpc.on('account', (x) => {
+      if (gone.has(x.source)) return;
+      if (x.account) accounts.set(x.source, x.account); else accounts.delete(x.source);
+      notify(statusOf(x.source)); // the same status object: only who shows accounts draws again
+    });
     rpc.on('epgAddon', () => { addonLoaded = true; });
     const initOpts: import('./rpc').InitOptions = {};
     if (o.pageProtocol) initOpts.pageProtocol = o.pageProtocol;
     if (o.deviceClass) initOpts.deviceClass = o.deviceClass;
     const init = await rpc.call('init', initOpts);
-    records = init.sources;
+    setRecords(init.sources);
     if (init.active !== undefined) active = init.active;
     warnings = init.warnings.slice();
     saveRecords();
-    user.apply(await rpc.call('user', { op: 'get' }));
+    user.receive(await rpc.call('user', { op: 'get' }));
     // Sections not read from IDB at start (memory backend, first run after a worker restart) come from the worker.
     if (active) await loadMissing(active);
     notify(changed(active));
@@ -254,11 +296,13 @@ export function createDataClient(o: DataClientOptions): AppDataClient {
     },
     async removeSource(id) {
       await call('removeSource', id);
-      for (const k of KINDS) sections.delete(key(id, k));
+      forget(id);
     },
     section: (source, kind): SectionView | undefined => sections.get(key(source, kind)),
     row: (source, kind, i) => call('row', source, kind, i),
     detail: (ref) => call('detail', ref),
+    groupOf: (source, kind, idx) => call('groupOf', source, kind, idx),
+    account: (source) => accounts.get(source),
     search: (q, opts) => call('search', q, opts),
     matchTitles: (qs, opts) => call('matchTitles', qs.slice(), opts ?? {}),
     epg: {

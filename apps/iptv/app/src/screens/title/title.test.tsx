@@ -429,25 +429,32 @@ describe('title page: the parental rule', () => {
 });
 
 describe('starting a hidden row', () => {
-  const press = (over: Partial<Parameters<typeof playItem>[0]> = {}) => ({ current: () => true, turn: async () => undefined, finish: () => undefined, play: async () => undefined, ...over });
+  const leave = new AbortController().signal;
+  const plays = (h: { playback: { callsOf(m: 'play'): unknown[] } }) => h.playback.callsOf('play').length;
 
   it('is refused at the press, after the row is read and after play(), which is then stopped', async () => {
     const h = harness();
     const row = await h.data.row(FAKE_SOURCE_ID, 'movie', 1);
-    const play = vi.fn(async () => undefined);
     await lockAll(h, 'movie');
-    await playItem(press({ play }), h.services, h.nav, { row, idx: 1 });
-    expect([play.mock.calls.length, h.data.user.history()]).toEqual([0, []]);
+    await playItem(h.services, h.nav, leave, { row, idx: 1 });
+    expect([plays(h), h.data.user.history()]).toEqual([0, []]);
     // Relocked while the stored position is reset.
     unlock();
     await h.data.user.setProgress(itemKeyOf(row.ref), { pos: 500, dur: 6000, at: 1 });
-    const started = playItem(press({ play }), h.services, h.nav, { row, idx: 1, fromStart: true });
-    lockNow();
-    await started;
-    expect(play).not.toHaveBeenCalled();
+    const setProgress = h.data.user.setProgress.bind(h.data.user);
+    h.data.user.setProgress = async (k, p) => { await setProgress(k, p); lockNow(); };
+    await playItem(h.services, h.nav, leave, { row, idx: 1, fromStart: true });
+    expect([plays(h), h.data.user.history()]).toEqual([0, []]);
     // Relocked while the stream opens.
     unlock();
-    await playItem(press({ play: async () => { lockNow(); } }), h.services, h.nav, { row, idx: 1 });
+    const open = deferred<void>();
+    h.playback.holdPlay = open.promise;
+    const started = playItem(h.services, h.nav, leave, { row, idx: 1 });
+    await settle();
+    expect(plays(h)).toBe(1);
+    lockNow();
+    open.resolve();
+    await started;
     expect([h.playback.callsOf('stop').length, h.pushes]).toEqual([1, []]);
   });
 
@@ -455,17 +462,16 @@ describe('starting a hidden row', () => {
     const h = harness();
     await lockAll(h, 'live');
     const rows = vi.spyOn(h.data, 'row');
-    const play = vi.fn(async () => undefined);
-    await playChannel(press({ play }), h.services, h.nav, FAKE_SOURCE_ID, 1);
+    await playChannel(h.services, h.nav, leave, FAKE_SOURCE_ID, 1);
     expect(rows).not.toHaveBeenCalled();
     unlock();
     const answer = deferred<RowView>();
     rows.mockImplementation(() => answer.promise);
-    const started = playChannel(press({ play }), h.services, h.nav, FAKE_SOURCE_ID, 1);
+    const started = playChannel(h.services, h.nav, leave, FAKE_SOURCE_ID, 1);
     lockNow();
     answer.resolve({ ref: { source: FAKE_SOURCE_ID, kind: 'live', rid: 1001 }, name: 'x', ext: 1 });
     await started;
-    expect(play).not.toHaveBeenCalled();
+    expect(plays(h)).toBe(0);
   });
 
   it('in a source whose lists are not loaded here, the worker decides and only for the groups it was asked with', async () => {

@@ -77,7 +77,7 @@ export async function runSync(cfg: M3uCfg, fetch: FetchLike, o: RunOptions = {})
   const kinds = o.kinds ?? ['live', 'movie', 'series'];
   const ctx = o.ctx ?? ctxFor(fetch);
   const sink = (k: MediaKind) => ({
-    categories(c: readonly Category[]) { rec.cats[k] = c.slice(); rec.catCalls[k]++; },
+    categories(c: readonly Category[]) { rec.cats[k] = (rec.cats[k] ?? []).concat(c); rec.catCalls[k]++; }, // each call appends
     rows(b: readonly any[], ex?: ReadonlyMap<RemoteId, PlayExtras>) {
       rec.batches[k].push(b.length);
       if (o.countOnly) { (rec.rows[k] as any).n = ((rec.rows[k] as any).n ?? 0) + b.length; return; }

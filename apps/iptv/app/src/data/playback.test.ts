@@ -112,6 +112,8 @@ function setup(o: {
   playCfg?: ControllerDeps['data']['playCfg']; gatePlayer?: Promise<void>; row?: (i: number) => RowView;
   /** Row RPC with its own timing (default: answers at once from `row`). */
   rowRpc?: (i: number) => Promise<RowView>;
+  /** Where a channel is after a refresh (default: where it was). */
+  indexOf?: ControllerDeps['data']['indexOf'];
   /** The storage write behind setProgress (default: done at once). */
   writeProgress?: () => Promise<void>;
   /** Added to (or replacing) the two real resolvers. */
@@ -154,6 +156,7 @@ function setup(o: {
     data: {
       section: o.section ?? (() => section),
       row: async (_s, _k, i) => (o.rowRpc ? o.rowRpc(i) : (o.row ?? rowOf)(i)),
+      indexOf: o.indexOf ?? (async (ref) => Number(ref.rid) - 100),
       // An M3U reports no allowance (worker playCfg: no account info), so only this device's limit applies.
       playCfg: o.playCfg ?? (async () => (o.plugin === 'm3u'
         ? { plugin: 'm3u', cfg: { url: 'https://m.example/list.m3u' }, account: 'm.example' }
@@ -576,7 +579,7 @@ describe('PlaybackController: provider connections', () => {
       data: {
         section: () => section, row: async (_s, _k, i) => rowOf(i),
         playCfg: async (src) => ({ plugin: 'xtream', cfg: src === 'src_b' ? cfgB : cfgA, account: id, maxConnections: 3 }),
-        user: { rec: migrateUser({}), progress: () => undefined, isWatched: () => false, setProgress: async () => undefined, pushHistory: async () => undefined } as never,
+        indexOf: async () => -1, user: { rec: migrateUser({}), progress: () => undefined, isWatched: () => false, setProgress: async () => undefined, pushHistory: async () => undefined } as never,
         setActivity: () => undefined,
       },
       sourceSettings: (src) => (src === 'src_b' ? { connectionLimit: '1' } : { connectionLimit: '3' }),
@@ -1283,7 +1286,7 @@ describe('PlaybackController: connection round 4', () => {
       const { c, player, guard } = setup({ maxConnections: 3, writeProgress: fails });
       await c.play({ ref: movie(1).ref, row: movie(1) });
       at(player, 30);
-      await expect(c.play({ ref: movie(2).ref, row: movie(2) })).resolves.toBeUndefined();
+      await expect(c.play({ ref: movie(2).ref, row: movie(2) })).resolves.toBe(true);
       expect(player.loads.map((x) => x.url.replace(/^.*\//, ''))).toEqual(['1.mp4', '2.mp4']);
       expect(guard.inUse).toBe(1);
     });
@@ -1715,6 +1718,7 @@ describe('PlaybackController: connection round 4', () => {
       const { c, player } = setup({ plugin: 'm3u', settings: { connectionLimit: 'unlimited' }, ...src.opts });
       await c.play({ ref: lists[0]!.row.ref, row: lists[0]!.row });
       src.refresh();
+      await c.stop();                                   // the channel that plays is not opened again
       await c.play({ ref: lists[1]!.row.ref, row: lists[1]!.row });
       await c.setHidden(true);
       await c.setHidden(false);
@@ -2146,7 +2150,7 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
       expect(at).toBeUndefined();                       // the old start waits there
       expect(player.loads.length).toBe(first);
       await vi.advanceTimersByTimeAsync(100);
-      void act(c, () => c.play(req(5)));
+      void act(c, async () => { await c.play(req(5)); });
       await vi.advanceTimersByTimeAsync(5_000);
       const done = point === 'createPlayer' && opens ? 0 : 1; // the newer play needs the player too
       const states: string[] = [];
@@ -2594,6 +2598,134 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
     expect([c.state().live, c.state().catchup]).toEqual([true, undefined]);
   });
 
+  describe('hide after an error: show keeps the error, and only the user plays again', () => {
+    const refused = () => makeError('NETWORK_FORBIDDEN', { params: { httpStatus: 458 } });
+    const unsupported = () => makeError('UNSUPPORTED_CONTAINER', {});
+    it.each<[string, (x: ReturnType<typeof setup>) => Promise<void>, number]>([
+      ['while the retry after a refusal waits 4 s', async (x) => { x.player.failNext = [refused()]; await play(x.c, 1); await vi.advanceTimersByTimeAsync(1_000); }, 1],
+      ['a final refusal', async (x) => { x.player.failNext = [refused(), refused()]; await play(x.c, 1); await vi.advanceTimersByTimeAsync(5_000); }, 2],
+      ['an account that was full', async (x) => { x.panel.others = 3; await play(x.c, 1); x.panel.others = 0; }, 0],
+      ['after Play anyway failed', async (x) => {
+        x.panel.others = 3;
+        await play(x.c, 1);
+        x.player.failNext = [refused()];
+        await x.c.retry({ force: true });
+        x.panel.others = 0;
+      }, 1],
+    ])('%s', async (_n, before, loads) => {
+      const x = setup({ maxConnections: 3 });
+      await before(x);
+      const error = x.c.state().error;
+      expect(x.c.state().status).toBe('error');
+      await x.c.setHidden(true);
+      const asks = x.panel.asks.length;
+      await vi.advanceTimersByTimeAsync(30_000);
+      await x.c.setHidden(false);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect([x.player.loads.length, x.panel.asks.length, x.guard.inUse, x.player.open]).toEqual([loads, asks, 0, false]);
+      expect(x.c.state()).toMatchObject({ status: 'error', error, ref: { rid: 101 } });
+      await x.c.retry();
+      expect([x.player.loads.length, x.panel.asks.length > asks, x.c.state().status]).toEqual([loads + 1, true, 'playing']);
+    });
+
+    it('the alternate format that still opens is closed, and never opens while hidden', async () => {
+      for (const at of ['admit', 'load'] as const) {
+        let asks = 0;
+        const x = setup({ maxConnections: 3, admit: async () => { if (at === 'admit' && asks++) await wait(500); return { active: 0, max: 3 }; } });
+        x.player.failNext = [unsupported()];
+        if (at === 'load') {
+          const load = x.player.load.bind(x.player);
+          x.player.load = async (src, o) => {
+            if (x.player.loads.length) { x.player.loads.push(src); x.player.open = true; await new Promise(() => undefined); }
+            await load(src, o);
+          };
+        }
+        void play(x.c, 1);
+        await vi.advanceTimersByTimeAsync(100);
+        const loads = x.player.loads.length;
+        expect([loads, x.c.state().status]).toEqual([at === 'load' ? 2 : 1, 'error']);
+        await x.c.setHidden(true);
+        expect([x.player.open, x.guard.inUse]).toEqual([false, 0]);
+        await vi.advanceTimersByTimeAsync(10_000);
+        await x.c.setHidden(false);
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect([x.player.loads.length, x.guard.inUse, x.c.state().status]).toEqual([loads, 0, 'error']);
+      }
+    });
+
+    it.each<[string, (c: C) => unknown, string[]]>([
+      ['Retry', (c) => c.retry(), ['101']],
+      ['Play anyway, as a checked play', (c) => c.retry({ force: true }), []],
+      ['a play', (c) => c.play({ ref: rowOf(5).ref, row: rowOf(5) }), ['105']],
+      ['CH+, which does nothing', (c) => { expect(c.zap(1)).toBe(false); }, []],
+      ['stop', (c) => c.stop(), []],
+    ])('pressed while hidden: %s', async (name, act, loads) => {
+      const x = setup({ maxConnections: 1 });
+      x.panel.others = 1;
+      await play(x.c, 1);
+      await x.c.setHidden(true);
+      await act(x.c);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect([x.player.loads, x.panel.asks.length]).toEqual([[], 1]);
+      if (!name.startsWith('Play anyway')) x.panel.others = 0;
+      await x.c.setHidden(false);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(x.player.loads.map(rid)).toEqual(loads);
+      expect(x.guard.inUse).toBe(loads.length);
+      expect(x.c.state().status).toBe(loads.length ? 'playing' : name === 'stop' ? 'idle' : 'error');
+    });
+
+    it.each([['a film', undefined], ['a recording', { start: 1, durationSec: 60 }]])('%s that ended stays ended: its stream is closed, seeks do nothing, Play starts it again', async (_n, catchup) => {
+      const x = setup({ maxConnections: 3 });
+      const row = catchup ? rowOf(1) : movie(1);
+      await x.c.play({ ref: row.ref, row, ...(catchup ? { catchup } : {}) });
+      x.player.emit('statusChange', { status: 'ended', previous: 'playing' });
+      await x.c.setHidden(true);
+      expect([x.player.open, x.guard.inUse]).toEqual([false, 0]);
+      await x.c.setHidden(false);
+      x.c.seekBy(10);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect([x.player.loads.length, x.c.state().status, x.c.state().saved]).toEqual([1, 'ended', undefined]);
+      x.c.togglePause();
+      await vi.advanceTimersByTimeAsync(0);
+      expect([x.player.loads.length, x.c.state().status, x.guard.inUse]).toEqual([2, 'playing', 1]);
+    });
+  });
+
+  it('a press that still reads at show runs instead of what hide saved, which runs when the press plays nothing', async () => {
+    for (const plays of [true, false]) {
+      const x = setup({ maxConnections: 3 });
+      await play(x.c, 1);
+      x.c.layout('full');
+      await vi.advanceTimersByTimeAsync(10_000);
+      const pressed = x.c.play(async () => { await wait(400); return plays ? { ref: rowOf(5).ref, row: rowOf(5), idx: 5 } : undefined; });
+      await x.c.setHidden(true);
+      expect(x.c.state().saved).toBe(true);
+      await x.c.setHidden(false);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(x.player.loads.map(rid)).toEqual(['101']);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect([x.player.loads.map(rid), await pressed]).toEqual([['101', plays ? '105' : '101'], plays]);
+      expect(x.c.state()).toMatchObject({ status: 'playing', layout: 'full', saved: undefined });
+    }
+  });
+
+  it('a reconnect, a limit retry and a first open wait while a newer press reads, and then pass the checks again', async () => {
+    for (const plays of [true, false]) {
+      const x = setup({ maxConnections: 3 });
+      await play(x.c, 1);
+      await vi.advanceTimersByTimeAsync(15_000);
+      x.player.emit('error', makeError('NETWORK_TIMEOUT', {}));
+      await vi.advanceTimersByTimeAsync(1_000);
+      const pressed = x.c.play(async () => { await wait(5_000); return plays ? { ref: rowOf(5).ref, row: rowOf(5), idx: 5 } : undefined; });
+      await vi.advanceTimersByTimeAsync(4_900);            // the reconnect was due after 2 s
+      expect([x.player.loads.length, x.guard.inUse]).toEqual([1, 0]);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect([x.player.loads.map(rid), x.guard.inUse, await pressed]).toEqual([['101', plays ? '105' : '101'], 1, plays]);
+      expect(x.panel.mineAtOpen.every((n) => n === 1)).toBe(true);
+    }
+  });
+
   describe('CH± starts from the channel that plays', () => {
     /** As Player calls it: no index. */
     const fromStart = (c: C) => c.play({ ref: rowOf(5).ref, row: rowOf(5), catchup: { start: Date.now() / 1000 - 3600, durationSec: 1800 } });
@@ -2658,7 +2790,7 @@ describe('PlaybackController: what the one-session rewrite keeps', () => {
     void c.play({ ref: row.ref, row });                 // its cfg is still on the way
     await vi.advanceTimersByTimeAsync(0);
     cur = { ...section };
-    void c.play({ ref: row.ref, row });
+    void c.retry();
     await vi.advanceTimersByTimeAsync(0);
     first!(cfg('old'));                                 // answers late, to a start that was replaced: not the row's cfg
     await vi.advanceTimersByTimeAsync(5_000);

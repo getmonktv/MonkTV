@@ -50,8 +50,8 @@ The tokenizer is own integration code (judges' ruling J1), tested against an own
   secret: 'xtream-pair', pair }`) are listed once, on the **first** `SyncReport` of the call. Panel junk extensions that `templateOf`
   refuses (`.null]`) get a template with the literal suffix, so no credential stays in a row. Other URLs → `{ k: 'url', url }`
   (relative entries resolved against the playlist URL). Known Xtream pairs inside a `catchup-source` are replaced by `{u}`/`{p}`.
-- **Sinks**: batches ≤ `min(1000, limits.batchRows)`, each awaited (backpressure). `categories()` is called with the full cumulative list
-  (a copy) before the first batch that references a new category; the last call is final. Kinds absent from the file leave their sink
+- **Sinks**: batches ≤ `min(1000, limits.batchRows)`, each awaited (backpressure). `categories()` appends: before a batch
+  that references new categories it is called with those only, so every category is sent once, in index order. Kinds absent from the file leave their sink
   untouched (their report says `rows: 0`). Episodes go to `sinks.episodes` (per series, ≤ batch size per call) only when that sink is
   given and `series` is among the kinds.
 - **Admission caps** (`limits.maxRows`, `limits.maxTotalRows`): rows beyond are not built; the report gets `partial: true` and

@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 // @ts-ignore -- plain ESM module without types
 import { generate } from '../gen.mjs';
+// @ts-ignore -- plain ESM module without types
+import { seriesInfo, vodInfo } from '../lib/xtream.mjs';
 
 const golden = JSON.parse(readFileSync(new URL('./golden.json', import.meta.url), 'utf8'));
 const text = (fx: any, path: string) => [...fx.files.find((f: any) => f.path === path).chunks()].join('');
@@ -227,6 +229,17 @@ describe('user scale', () => {
     expect(fx.tmdb('movie/' + fx.catalog.tmdbOfWork(9), { get: (k: string) => (k === 'api_key' ? 'tmdb-test-key' : null) }).status).toBe(404);
     const c = json(fx, 'meta/cinemeta/movie/tt1000000.json').meta;
     expect(c).toMatchObject({ imdb_id: 'tt1000000', moviedb_id: fx.catalog.tmdbOfWork(0) });
+  });
+});
+
+describe('details', () => {
+  it('every word of a title, genre or episode exists (no "undefined")', () => {
+    const fx = generate({ seed: 1, scale: 'small' });
+    const bad: string[] = [];
+    const check = (what: string, info: unknown): void => { if (/undefined/.test(JSON.stringify(info))) bad.push(what); };
+    for (const v of json(fx, 'player_api/get_vod_streams.json')) check(`vod ${v.stream_id}`, vodInfo(fx.catalog, v.stream_id));
+    for (const s of json(fx, 'player_api/get_series.json')) check(`series ${s.series_id}`, seriesInfo(fx.catalog, s.series_id));
+    expect(bad).toEqual([]);
   });
 });
 

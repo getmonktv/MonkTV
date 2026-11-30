@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHttpRouter } from '@tuo/source-core';
+import type { FetchLike, ResponseLike, RouterPolicy } from '@tuo/source-core';
 import { createPriorityDispatcher } from '../src/index';
 import type { DispatchLane } from '../src/index';
 
@@ -136,5 +138,54 @@ describe('createPriorityDispatcher 429', () => {
     expect(calls).toBe(1);
     await vi.advanceTimersByTimeAsync(1);
     expect((await p).status).toBe(200);
+  });
+});
+
+// The router blocks the host after a 429, so it decides the wait: a shorter one of the dispatcher would end in a retry
+// that the router refuses.
+describe('createPriorityDispatcher behind the HttpRouter', () => {
+  const URL_A = 'https://meta.example.test/a';
+  /** First answer 429 with this Retry-After, then 200. `at`: when each request reached the server, in ms. */
+  function run(retryAfter: string | undefined, policy: Partial<RouterPolicy> = {}) {
+    const t0 = Date.now();
+    const at: number[] = [];
+    const fetch: FetchLike = (url) => {
+      at.push(Date.now() - t0);
+      const status = at.length === 1 ? 429 : 200;
+      const r: ResponseLike = {
+        status, ok: status === 200, url, redirected: false, type: 'basic',
+        headers: { get: (n) => (n.toLowerCase() === 'retry-after' ? retryAfter ?? null : null) }, body: null,
+        text: async () => '{}', json: async () => ({}), arrayBuffer: async () => new TextEncoder().encode('{}').buffer as ArrayBuffer,
+      };
+      return Promise.resolve(r);
+    };
+    const http = createHttpRouter({ fetch, canSetForbiddenHeaders: false, corsApplies: true }, { policy });
+    const d = createPriorityDispatcher({ lanes: { immediate: 2, deferred: 1, background: 1 } });
+    return { at, d, result: d.run('immediate', () => http.for(URL_A).get(URL_A, { lane: 'foreground' })) };
+  }
+
+  it.each([['5', 30_000], [undefined, 60_000], ['45', 45_000], ['0', 30_000]])('default router, Retry-After %s: one retry, at %i ms, reaches the server', async (ra, ms) => {
+    const { at, d, result } = run(ra);
+    await vi.advanceTimersByTimeAsync(ms - 1);
+    expect(at).toEqual([0]);
+    expect(d.pausedUntil).toBe(Date.now() + 1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect((await result).status).toBe(200);
+    expect(at).toEqual([0, ms]);
+  });
+
+  it('a block longer than maxWaitMs: the 429 comes back at once, no retry', async () => {
+    const { at, d, result } = run('120');
+    expect(await Promise.race([result.then((r) => r.status), flush().then(flush).then(flush).then(flush).then(() => 'pending')])).toBe(429);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(at).toEqual([0]);
+    expect(d.pausedUntil).toBe(0);
+  });
+
+  it('a router with other limits: its wait is used', async () => {
+    const { at, result } = run('2', { retryAfterClampMs: [0, 900_000] });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect((await result).status).toBe(200);
+    expect(at).toEqual([0, 2000]);
   });
 });

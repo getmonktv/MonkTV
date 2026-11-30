@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildFromTemplate, Ext, TEMPLATE_PATTERNS } from '../src/index';
-import type { FetchLike, LiveRow, PlayResolver, SourceContext, SourcePlugin, SyncReport } from '../src/index';
+import type { CatalogSinks, FetchLike, LiveRow, PlayResolver, SourceContext, SourcePlugin, SyncReport } from '../src/index';
 import { runSourceConformance } from '../src/testing';
 import { fakeResponse } from './helpers';
 
@@ -110,10 +110,29 @@ describe('runSourceConformance', () => {
       mockStats: async () => ({ maxApiConcurrent: 3 }) });
     const checks = new Set(f.map((x) => x.check));
     // The 7 rules of DESIGN §2.3 (detect purity and resolve-without-network are reported separately) plus the mock's stats.
-    for (const c of ['probe-requests', 'batch-size', 'paused', 'abort', 'secret-leak', 'detect-pure', 'resolve-network', 'limits', 'mock-concurrency']) {
+    for (const c of ['probe-requests', 'batch-size', 'paused', 'abort', 'secret-leak', 'detect-pure', 'resolve-network', 'limits', 'categories', 'mock-concurrency']) {
       expect(checks, `missing ${c}: ${JSON.stringify(f)}`).toContain(c);
     }
     // Failure messages never echo a secret.
     expect(JSON.stringify(f)).not.toContain('p@ss/1');
+  }, 30_000);
+
+  it('flags a category list that is sent again, and a row that refers to a category not sent yet', async () => {
+    const withSync = (edit: (sink: NonNullable<CatalogSinks['live']>) => NonNullable<CatalogSinks['live']>): SourcePlugin<Cfg> => ({
+      ...good,
+      open: (cfg, ctx) => {
+        const s = good.open(cfg, ctx);
+        return { ...s, sync: (kinds, sinks, opts) => s.sync(kinds, { ...sinks, live: edit(sinks.live!) }, opts) };
+      },
+    });
+    const run = async (plugin: SourcePlugin<Cfg>) =>
+      (await runSourceConformance({ plugin, cfg: CFG, secrets: SECRETS, fetch })).filter((x) => x.check === 'categories').map((x) => x.message);
+    const all = [{ rid: '1', name: 'All', order: 0 }];
+    // Cumulative: the list comes again before each batch.
+    expect(await run(withSync((sink) => ({ ...sink, rows: (b, x) => { sink.categories(all); return sink.rows(b, x); } }))))
+      .toEqual(['live: a category was sent more than once (categories() appends)']);
+    // Late: the only category comes after the rows.
+    expect(await run(withSync((sink) => ({ ...sink, categories: () => undefined, checkpoint: (c) => { sink.categories(all); return sink.checkpoint(c); } }))))
+      .toEqual(['live: a row refers to a category not sent yet']);
   }, 30_000);
 });

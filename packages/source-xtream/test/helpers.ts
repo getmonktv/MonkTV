@@ -30,7 +30,7 @@ export interface Recorded { cats: Partial<Record<MediaKind, Category[]>>; rows: 
 export function recordingSinks(): { sinks: CatalogSinks; rec: Recorded } {
   const rec: Recorded = { cats: {}, rows: { live: [], movie: [], series: [] }, batches: [], checkpoints: [] };
   const sink = <K extends MediaKind>(k: K): CatalogSink<K> => ({
-    categories(c) { rec.cats[k] = c.slice(); },
+    categories(c) { rec.cats[k] = [...(rec.cats[k] ?? []), ...c]; }, // each call appends
     rows(b: readonly RowOf<K>[]) { rec.batches.push(b.length); for (const r of b) rec.rows[k].push(r); return Promise.resolve(); },
     checkpoint(c) { rec.checkpoints.push(c); return Promise.resolve(); },
   });

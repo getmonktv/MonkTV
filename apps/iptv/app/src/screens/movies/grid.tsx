@@ -98,7 +98,9 @@ export const PosterCell = memo(function PosterCell({ idx, pos, ctx }: { idx: num
   const onBlur = useCallback(() => ctx.store.leave(pos), [ctx, pos]);
   const onArrow = useCallback((dir: string) => !ctx.leave?.(dir, pos), [ctx, pos]);
   const onPress = useCallback(() => ctx.open(idx), [ctx, idx]);
-  const { ref } = useFocusable({ focusKey: `${ctx.prefix}-${pos}`, onEnterPress: onPress, onFocus: onRemote, onBlur, onArrowPress: onArrow });
+  const focusKey = `${ctx.prefix}-${pos}`;
+  const { ref } = useFocusable({ focusKey, onEnterPress: onPress, onFocus: onRemote, onBlur, onArrowPress: onArrow });
+  useEffect(() => { ctx.store.mounted(focusKey); }, [ctx.store, focusKey]); // after useFocusable's own effect
   const s = st(ctx.u);
   const { width, posterHeight } = ctx.cell;
   const uri = posterUrl(ctx.section.icon(idx), ctx.deviceClass, width);
@@ -128,28 +130,46 @@ export interface PosterGridProps {
   tv: boolean;
   /** Changes on every category/sort swap; with LIST_PROBE.swap = 'remount' it keys the list. */
   viewKey: string;
+  /** The title the user came back to: its position, the scroll offset from its row, and whether to focus it. Applied once
+   *  per object. */
+  start?: GridStart | undefined;
   testID?: string;
 }
+export interface GridStart { pos: number; top: number; focus: boolean }
 
-export function PosterGrid({ view, cols, ctx, tv, viewKey, testID }: PosterGridProps): ReactElement {
+export function PosterGrid({ view, cols, ctx, tv, viewKey, start, testID }: PosterGridProps): ReactElement {
   const rows = useMemo(() => gridRows(view.length, cols), [view, cols]);
   const listRef = useRef<LegendListRef>(null);
   const s = st(ctx.u);
   const rowH = ctx.cell.rowHeight;
   // Keep the focused row on screen: norigin moves focus, the list scrolls (one call per row change, not per key). The row
   // above stays mounted (the draw distance), so Up has a target.
+  const lastRow = useRef(-1);
   useEffect(() => {
-    let lastRow = -1;
-    const { reveal } = ctx.store;
+    lastRow.current = -1;
+    const { reveal, scroll } = ctx.store;
     const show = (pos: number): void => {
       const r = Math.floor(pos / cols);
-      if (r === lastRow) return;
-      lastRow = r;
+      if (r === lastRow.current) return;
+      lastRow.current = r;
       void listRef.current?.scrollToIndex({ index: r, animated: false, viewPosition: 0.3 });
     };
+    const offset = (): number => listRef.current?.getState().scroll ?? 0;
     reveal.current = show;
-    return () => { if (reveal.current === show) reveal.current = undefined; };
+    scroll.current = offset;
+    return () => {
+      if (reveal.current === show) reveal.current = undefined;
+      if (scroll.current === offset) scroll.current = undefined;
+    };
   }, [ctx.store, cols, viewKey]);
+  const offsetOf = (x: GridStart): number => Math.max(0, Math.floor(x.pos / cols) * rowH + x.top);
+  const [first] = useState(start);
+  useEffect(() => {
+    if (!start) return;
+    lastRow.current = Math.floor(start.pos / cols); // focusing it must not scroll again
+    if (start !== first) void listRef.current?.scrollToOffset({ offset: offsetOf(start), animated: false });
+    if (start.focus) ctx.store.want(`${ctx.prefix}-${start.pos}`);
+  }, [start]);
   const renderItem = useCallback(({ item }: { item: number }) => {
     const cells: ReactElement[] = [];
     for (let k = 0; k < cols && item + k < view.length; k++) {
@@ -171,6 +191,7 @@ export function PosterGrid({ view, cols, ctx, tv, viewKey, testID }: PosterGridP
         recycleItems={LIST_PROBE.recycle}
         // TV: one row above and below the viewport (decoded-image budget, §4.5).
         {...(tv ? { drawDistance: rowH } : {})}
+        {...(first ? { initialScrollOffset: offsetOf(first) } : {})}
         style={{ flex: 1 }}
       />
     </View>

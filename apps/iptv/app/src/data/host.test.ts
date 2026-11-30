@@ -736,7 +736,7 @@ describe('an M3U of Xtream entries whose list changes', () => {
     expect(await cfg()).toEqual(before);
   }, 20_000);
 
-  it('a session that a concurrent playCfg opened during the sync gets the new templates too', async () => {
+  it('a playCfg and a sync that open the source at once share one session, which gets the new templates', async () => {
     const first = await open(`#EXTM3U\n${tv('p1.example')}${film('p1.example')}`);
     const { x, id, backend } = first;
     const before = await first.cfg();
@@ -744,7 +744,7 @@ describe('an M3U of Xtream entries whose list changes', () => {
     const list = gate();
     const again = harness({ fault: () => undefined, backend, fetch: async () => { const t = x.list; await list.wait; return new Response(t, { status: 200 }) as never; } });
     await again.data.ready;
-    // playCfg and the sync both open a session: playCfg's arrives later and replaces the one the sync works with.
+    // Both need a session and the login is slow to read: the second one waits for the same session.
     const slow = gate();
     let held = false;
     const get = backend.secrets.get.bind(backend.secrets);
@@ -752,9 +752,10 @@ describe('an M3U of Xtream entries whose list changes', () => {
     const p = again.data.playCfg(id);
     await until(() => held);
     const run = again.data.sync.refresh(id);
-    await until(() => again.data.sync.status().phase === 'live');
+    await until(() => again.data.sync.status().phase === 'account');
     await new Promise((r) => setTimeout(r, 20));
     slow.open();
+    await until(() => again.data.sync.status().phase === 'live');
     const patterns = (pc: { cfg: Record<string, unknown> }) => (pc.cfg.templates as { id: number; pattern: string }[]).map((y) => `${y.id}:${y.pattern}`).join(' ');
     expect(patterns(await p)).toBe(before.patterns);
     list.open();
@@ -797,4 +798,477 @@ describe('an M3U of Xtream entries whose list changes', () => {
     expect(liveRows.length).toBeGreaterThan(0);            // the M3U run's rows
     expect(liveRows.every((n) => n > 0)).toBe(true);
   }, 60_000);
+});
+
+// ── a synthetic provider with gates ───────────────────────────────────────────────────────────────────────────────
+interface Hold { wait: Promise<void>; open(): void }
+const hold = (): Hold => { let open!: () => void; const wait = new Promise<void>((r) => { open = r; }); return { wait, open }; };
+const pause = (ms = 20): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
+const until = async (ok: () => boolean): Promise<void> => {
+  for (let n = 0; n < 400 && !ok(); n++) await pause(5);
+  expect(ok()).toBe(true);
+};
+const xmltvTime = (sec: number): string => `${new Date(sec * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 14)} +0000`;
+const XT = 'http://panel.example/get.php?username=U1&password=SECRET1&type=m3u_plus&output=ts';
+const PLAIN = 'http://lists.example/tv.m3u';
+
+/** A panel and an M3U list. A request whose label is in `gates` waits there; `asked` has the labels in order. */
+function provider() {
+  const p = {
+    gates: {} as Record<string, Hold | undefined>, asked: [] as string[], down: false, max: '2', active: '1', status: 'Active',
+    live: [{ num: 1, name: 'One', stream_id: 1, category_id: '1', epg_channel_id: 'one.tv' }, { num: 2, name: 'Two', stream_id: 2, category_id: '1' },
+      { num: 3, name: 'Three', stream_id: 3, category_id: '1', epg_channel_id: 'three.tv' }] as Record<string, unknown>[],
+    films: [{ num: 1, name: 'Film (2020)', stream_id: 9, category_id: '1', container_extension: 'mkv' }] as Record<string, unknown>[],
+    m3u: `#EXTM3U x-tvg-url="http://guide.example/epg.xml"\n#EXTINF:-1 tvg-id="one.tv" group-title="TV",One\nhttp://panel.example/live/U1/SECRET1/1.ts\n`,
+    guide: '<tv></tv>',
+  };
+  const fetchLike: FetchLike = async (url, init) => {
+    const u = new URL(url);
+    const action = u.searchParams.get('action');
+    const label = u.pathname === '/player_api.php' ? action ?? 'auth' : u.hostname === 'guide.example' || u.pathname === '/xmltv.php' ? 'guide' : 'list';
+    p.asked.push(label);
+    const body = label === 'auth' ? { user_info: { auth: 1, status: p.status, exp_date: '1893456000', max_connections: p.max, active_cons: p.active, username: 'U1', password: 'SECRET1' }, server_info: {} }
+      : label === 'get_live_streams' ? p.live : label === 'get_vod_streams' ? p.films
+      : label.endsWith('_categories') ? [{ category_id: '1', category_name: 'All', parent_id: 0 }] : [];
+    const text = label === 'guide' ? p.guide : label === 'list' ? p.m3u : JSON.stringify(body);
+    // Adding an M3U reads its list once: that is not the sync, so it never waits.
+    const g = label === 'list' && p.asked.filter((x) => x === 'list').length < 2 ? undefined : p.gates[label];
+    if (g) {
+      await new Promise<void>((resolve, reject) => {
+        void g.wait.then(resolve);
+        (init?.signal as AbortSignal | undefined)?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      });
+    }
+    if (p.down && u.pathname === '/player_api.php') throw new TypeError('failed to fetch');
+    return new Response(text, { status: 200 }) as never;
+  };
+  return Object.assign(p, { fetch: fetchLike });
+}
+/** Everything in the storage that names a source, or holds its password. */
+function leftOf(b: MemoryBackend, id: string): string[] {
+  const out: string[] = [];
+  for (const m of [b.chunks, b.manifestMap, b.secretMap, b.kvMap] as Map<string, unknown>[]) {
+    m.forEach((v, k) => {
+      const text = v instanceof ArrayBuffer ? '' : JSON.stringify(v) ?? '';
+      if (k.includes(id) || text.includes(id) || text.includes('SECRET1')) out.push(k);
+    });
+  }
+  return out;
+}
+async function added(h: ReturnType<typeof harness>, text: string): Promise<string> {
+  const res = await h.data.addSource({ text });
+  if (res.status !== 'added') throw new Error(res.status);
+  return res.record.id;
+}
+
+describe('a source removed while it is being synced', () => {
+  const CASES: [string, string, (p: ReturnType<typeof provider>, b: MemoryBackend) => { at(): boolean; open(): void }][] = [];
+  const atRequest = (label: string) => (p: ReturnType<typeof provider>) => {
+    const g = hold();
+    p.gates[label] = g;
+    return { at: () => p.asked.filter((x) => x === label).length >= (label === 'list' ? 2 : 1), open: () => { delete p.gates[label]; g.open(); } };
+  };
+  /** Holds the nth call of a backend write that matches. */
+  const atWrite = (what: 'putGeneration' | 'kv' | 'secrets', nth: number, match: (k: string) => boolean = () => true) =>
+    (_p: unknown, b: MemoryBackend) => {
+      const g = hold();
+      let n = 0;
+      const wrap = <A extends unknown[]>(f: (...a: A) => Promise<void>) => async (...a: A): Promise<void> => {
+        if (match(String(a[0])) && ++n === nth) await g.wait;
+        return f(...a);
+      };
+      if (what === 'putGeneration') b.putGeneration = wrap(b.putGeneration.bind(b)); else b[what].set = wrap(b[what].set as (...a: unknown[]) => Promise<void>) as never;
+      return { at: () => n >= nth, open: g.open };
+    };
+  for (const [name, text, list] of [['Xtream', XT, 'get_live_streams'], ['M3U', PLAIN, 'list']] as const) {
+    CASES.push(
+      [`${name}, downloading`, text, atRequest(list)],
+      [`${name}, committing`, text, atWrite('putGeneration', 1)],
+      [`${name}, deriving`, text, atWrite('putGeneration', 2)],
+      [`${name}, saving the sync time`, text, atWrite('kv', 1, (k) => k === 'app:sync')],
+      [`${name}, downloading the guide`, text, atRequest('guide')],
+      [`${name}, saving the guide`, text, atWrite('kv', 1, (k) => k.startsWith('epg:src_'))],
+    );
+  }
+  CASES.push(['M3U, saving the templates', PLAIN, atWrite('secrets', 1, (k) => k.endsWith(':templates'))]);
+
+  it.each(CASES)('%s: nothing comes back', async (_name, text, stop) => {
+    const p = provider();
+    const h = harness({ fault: () => undefined, fetch: p.fetch });
+    await h.data.ready;
+    const point = stop(p, h.backend);
+    const id = await added(h, text);
+    await until(point.at);
+    const run = h.data.sync.refresh(id).catch(() => undefined);      // and a queued run
+    const removed = h.data.removeSource(id);
+    await pause();
+    const events: string[] = [];
+    const rpc = await h.data.rpc();
+    rpc.on('hot', (e) => { events.push(`hot ${e.kind}`); });
+    rpc.on('status', (s) => { events.push(`status ${s.phase}`); });
+    point.open();
+    await removed;
+    const asked = p.asked.length;
+    await run;
+    await pause(60);
+    expect(leftOf(h.backend, id)).toEqual([]);
+    expect(events).toEqual([]);
+    expect(p.asked.length).toBe(asked);
+    expect((['live', 'movie', 'series'] as const).map((k) => h.data.section(id, k))).toEqual([undefined, undefined, undefined]);
+    expect(h.data.sources()).toEqual([]);
+    // The worker still works, with another id.
+    p.gates = {};
+    const next = settled(h.data);
+    const other = await added(h, text);
+    await next;
+    expect(other).not.toBe(id);
+    expect(h.data.section(other, 'live')!.count).toBeGreaterThan(0);
+  }, 20_000);
+
+  it('a source in degraded mode leaves nothing either (its M3U has its own login and templates)', async () => {
+    const p = provider();
+    p.live = [];                                           // an empty live list degrades it
+    const h = harness({ fault: () => undefined, fetch: p.fetch });
+    await h.data.ready;
+    const first = settled(h.data);
+    const id = await added(h, XT);
+    await first;
+    await h.data.sync.refresh(id);
+    expect(h.data.sources()[0]!.mode).toBe('degraded');
+    expect(leftOf(h.backend, id)).toContain(`source:${id}:degraded:templates`);
+    await h.data.removeSource(id);
+    expect(leftOf(h.backend, id)).toEqual([]);
+  }, 20_000);
+
+  it('a removal during a due re-probe never saves the login again', async () => {
+    const p = provider();
+    p.down = true;
+    const h = harness({ fault: () => undefined, fetch: p.fetch });
+    await h.data.ready;
+    const first = settled(h.data);
+    expect((await h.data.addSource({ text: XT })).status).toBe('kept-m3u');
+    await first;
+    const id = h.data.activeSource()!;
+    p.down = false;
+    h.advance(25 * 3600_000);
+    p.asked.length = 0;
+    const g = hold();
+    p.gates.auth = g;
+    const run = h.data.sync.refresh(id).catch(() => undefined);
+    await until(() => p.asked.includes('auth'));
+    await h.data.removeSource(id);
+    g.open();
+    await run;
+    await pause();
+    expect(leftOf(h.backend, id)).toEqual([]);
+    expect(p.asked).toEqual(['auth']);
+  }, 20_000);
+
+  it('at a start, the data of a source that is gone is removed, unless its login is still saved', async () => {
+    const p = provider();
+    const h = harness({ fault: () => undefined, fetch: p.fetch });
+    await h.data.ready;
+    const ids: string[] = [];
+    for (let n = 0; n < 3; n++) {
+      const done = settled(h.data);
+      ids.push(await added(h, PLAIN));
+      await done;
+    }
+    const [gone, kept, here] = ids as [string, string, string];
+    await h.data.sync.refresh(here);
+    const b = h.backend;
+    const saved = b.kvMap.get('app:sources') as { list: { id: string }[] };
+    b.kvMap.set('app:sources', { list: saved.list.filter((r) => r.id === here), active: here });
+    b.secretMap.delete(`source:${gone}`);               // what a removal deletes first; the rest was written back after it
+    expect(leftOf(b, gone)).toContain(`source:${gone}:templates`);
+    const keptBefore = Array.from(b.secretMap.keys()).filter((k) => k.includes(kept));
+    const next = harness({ fault: () => undefined, fetch: p.fetch, backend: b });
+    await next.data.ready;
+    const about = (id: string) => ([] as string[]).concat(...[b.chunks, b.manifestMap, b.secretMap, b.kvMap].map((m) => Array.from((m as Map<string, unknown>).keys()))).filter((k) => k.includes(id));
+    expect(about(gone)).toEqual([]);
+    expect(JSON.stringify([b.kvMap.get('app:sync'), b.kvMap.get('epg:#')])).not.toContain(gone);
+    expect(Array.from(b.secretMap.keys()).filter((k) => k.includes(kept))).toEqual(keptBefore);
+    expect(b.manifestMap.has(kept)).toBe(true);
+    expect(next.data.section(here, 'live')!.count).toBe(1);
+  }, 20_000);
+});
+
+describe('the re-probe of a source', () => {
+  /** A kept M3U whose re-probe is due and waits for its answer. */
+  async function kept(session: boolean) {
+    const p = provider();
+    p.down = true;
+    const h = harness({ fault: () => undefined, fetch: p.fetch });
+    await h.data.ready;
+    const first = settled(h.data);
+    await h.data.addSource({ text: XT });
+    await first;
+    const id = h.data.activeSource()!;
+    await h.data.sync.refresh(id);
+    const host = session ? h : harness({ fault: () => undefined, fetch: p.fetch, backend: h.backend });
+    host.advance(25 * 3600_000);
+    await host.data.ready;
+    p.down = false;
+    p.asked.length = 0;
+    const g = hold();
+    p.gates.auth = g;
+    return { p, h: host, id, open: () => { delete p.gates.auth; g.open(); }, secret: () => JSON.parse(host.backend.secretMap.get(`source:${id}`)!) as Record<string, unknown> };
+  }
+
+  it.each([true, false])('playCfg and detail use the session that is open meanwhile; one probe (session open before the refresh: %s)', async (session) => {
+    const k = await kept(session);
+    const run = k.h.data.sync.refresh(k.id);
+    await until(() => k.p.asked.includes('auth'));
+    const answered = await Promise.race([Promise.all([k.h.data.playCfg(k.id), k.h.data.playCfg(k.id)]), pause(200)]);
+    expect((answered as { plugin: string }[] | undefined)?.map((c) => c.plugin)).toEqual(['m3u', 'm3u']);
+    expect(k.p.asked).toEqual(['auth']);
+    expect(k.secret().user).toBeUndefined();              // the login changes only with the result
+    k.open();
+    await run;
+    expect((await k.h.data.playCfg(k.id)).plugin).toBe('xtream');
+    expect(k.secret()).toMatchObject({ user: 'U1', pass: 'SECRET1' });
+    expect(k.h.backend.secretMap.has(`source:${k.id}:upgrade`)).toBe(false);
+    expect(k.p.asked.filter((a) => a === 'auth').length).toBe(2);   // the probe, then the account step
+  }, 20_000);
+
+  it('a failed probe keeps the session and the login', async () => {
+    const k = await kept(true);
+    const before = k.h.backend.secretMap.get(`source:${k.id}`);
+    k.p.down = true;
+    const run = k.h.data.sync.refresh(k.id);
+    await until(() => k.p.asked.includes('auth'));
+    k.open();
+    await run;
+    expect((await k.h.data.playCfg(k.id)).plugin).toBe('m3u');
+    expect(k.h.backend.secretMap.get(`source:${k.id}`)).toBe(before);
+    expect(k.h.data.sources()[0]).toMatchObject({ plugin: 'm3u', upgrade: { plugin: 'xtream' } });
+  }, 20_000);
+
+  it('two callers with nothing open share one probe', async () => {
+    const k = await kept(false);
+    const both = Promise.all([k.h.data.playCfg(k.id), k.h.data.playCfg(k.id), k.h.data.epg.archive({ source: k.id, kind: 'live', rid: 1 })]);
+    await until(() => k.p.asked.includes('auth'));
+    await pause(50);
+    k.open();
+    const [a, b] = await both;
+    expect([a.plugin, b.plugin]).toEqual(['xtream', 'xtream']);
+    expect(k.p.asked.filter((x) => x === 'auth')).toEqual(['auth']);
+    expect(k.h.data.sources()[0]).toMatchObject({ plugin: 'xtream' });
+    expect(k.secret()).toMatchObject({ user: 'U1', pass: 'SECRET1' });
+  }, 20_000);
+
+  it('a login that cannot be saved with its record is put back', async () => {
+    const k = await kept(true);
+    const before = k.h.backend.secretMap.get(`source:${k.id}`);
+    const set = k.h.backend.kv.set;
+    let fail = true;
+    k.h.backend.kv.set = async (key, v) => { if (key === 'app:sources' && fail) { fail = false; throw new Error('full'); } return set(key, v); };
+    const run = k.h.data.sync.refresh(k.id);
+    await until(() => k.p.asked.includes('auth'));
+    k.open();
+    await run;
+    expect(k.h.backend.secretMap.get(`source:${k.id}`)).toBe(before);
+    expect(k.h.backend.secretMap.has(`source:${k.id}:upgrade`)).toBe(true);
+    expect((await k.h.data.playCfg(k.id)).plugin).toBe('m3u');
+    expect(k.h.data.sources()[0]).toMatchObject({ plugin: 'm3u' });
+  }, 20_000);
+});
+
+describe('hot sections and the cfg that goes with them (C4)', () => {
+  const KINDS = ['live', 'movie', 'series'] as const;
+  async function open(text: string) {
+    const p = provider();
+    const h = harness({ fault: () => undefined, fetch: p.fetch });
+    await h.data.ready;
+    const first = settled(h.data);
+    const id = await added(h, text);
+    await first;
+    await h.data.sync.refresh(id);
+    const hot: string[] = [];
+    (await h.data.rpc()).on('hot', (e) => { hot.push(e.kind); });
+    const sections = () => KINDS.map((k) => h.data.section(id, k));
+    const refresh = async (): Promise<string[]> => { hot.length = 0; await h.data.sync.refresh(id); await pause(); return hot.slice(); };
+    return { p, h, id, sections, refresh };
+  }
+
+  it.each([['Xtream', XT], ['M3U', PLAIN]])('%s: an unchanged refresh posts nothing, also after playCfg and admit', async (_n, text) => {
+    const x = await open(text);
+    await x.h.data.playCfg(x.id);
+    const before = x.sections();
+    expect(await x.refresh()).toEqual([]);
+    expect(x.sections()).toEqual(before);
+    x.sections().forEach((s, i) => expect(s).toBe(before[i]));
+    expect(await x.refresh()).toEqual([]);
+  }, 20_000);
+
+  it('only the kinds that changed are posted, once for the rows and once for the groups', async () => {
+    const x = await open(XT);
+    x.p.films = x.p.films.concat([{ num: 2, name: 'New (2021)', stream_id: 10, category_id: '1', container_extension: 'mkv' }]);
+    expect(await x.refresh()).toEqual(['movie', 'movie']);
+    x.p.live = x.p.live.slice(1);
+    expect(await x.refresh()).toEqual(['live', 'live']);
+  }, 20_000);
+
+  it('a section loaded at a start is not posted when nothing changed', async () => {
+    const x = await open(XT);
+    const next = harness({ fault: () => undefined, fetch: x.p.fetch, backend: x.h.backend });
+    await next.data.ready;
+    const hot: string[] = [];
+    (await next.data.rpc()).on('hot', (e) => { hot.push(e.kind); });
+    await next.data.sync.refresh(x.id);
+    await pause();
+    expect(hot).toEqual([]);
+    expect(next.data.section(x.id, 'live')!.count).toBe(3);
+  }, 20_000);
+
+  it('the same rows with other templates: a new section object, so the cfg is read again; then nothing more', async () => {
+    const x = await open(PLAIN);
+    const users = async (): Promise<string> => JSON.stringify((await x.h.data.playCfg(x.id)).cfg.templates);
+    expect(await users()).toContain('SECRET1');
+    const before = x.sections()[0]!;
+    x.p.m3u = x.p.m3u.replace('/live/U1/SECRET1/', '/live/U1/OTHER2/');
+    expect((await x.refresh()).length).toBeGreaterThan(0);
+    const after = x.sections()[0]!;
+    expect(after).not.toBe(before);
+    expect((after as { gen?: number }).gen).toBe((before as { gen?: number }).gen);   // really the same rows
+    expect(await users()).toContain('OTHER2');
+    expect(await x.refresh()).toEqual([]);
+  }, 20_000);
+
+  it('a cfg read before the templates changed and answered later is out of date too', async () => {
+    const x = await open(PLAIN);
+    x.p.m3u = x.p.m3u.replace('/live/U1/SECRET1/', '/live/U1/OTHER2/');
+    const g = hold();
+    x.p.gates.list = g;
+    const n = x.p.asked.length;
+    const run = x.h.data.sync.refresh(x.id);
+    await until(() => x.p.asked.slice(n).includes('list'));
+    const before = x.sections()[0]!;
+    const early = x.h.data.playCfg(x.id);                            // asked during the download: the old templates
+    expect(JSON.stringify((await early).cfg.templates)).toContain('SECRET1');
+    g.open();
+    delete x.p.gates.list;
+    await run;
+    await pause();
+    expect(x.sections()[0]).not.toBe(before);
+  }, 20_000);
+
+  it('another allowance (max_connections), or another session of the source, is a new object too', async () => {
+    const x = await open(XT);
+    expect((await x.h.data.playCfg(x.id)).maxConnections).toBe(2);
+    x.p.max = '1';
+    expect((await x.refresh()).length).toBe(1);
+    expect((await x.h.data.playCfg(x.id)).maxConnections).toBe(1);
+    // A check before a cold tune changes it: the next refresh tells the UI.
+    x.p.max = '4';
+    await x.h.data.admit(x.id);
+    expect((await x.refresh()).length).toBe(1);
+    expect((await x.h.data.playCfg(x.id)).maxConnections).toBe(4);
+    expect(await x.refresh()).toEqual([]);
+  }, 20_000);
+});
+
+describe('account(source)', () => {
+  it('the last public answer and its time, from add, refresh and admit; no request of its own; gone with the source', async () => {
+    const p = provider();
+    const h = harness({ fault: () => undefined, fetch: p.fetch });
+    await h.data.ready;
+    const first = settled(h.data);
+    const id = await added(h, XT);
+    const add = h.data.account(id)!;
+    expect(Object.keys(add.info).sort()).toEqual(['activeConnections', 'expiresAt', 'maxConnections', 'status']);
+    expect(add.info).toMatchObject({ status: 'active', maxConnections: 2, activeConnections: 1 });
+    expect(JSON.stringify(add)).not.toMatch(/U1|SECRET1/);
+    await first;
+    h.advance(60_000);
+    p.active = '0';
+    let told = 0;
+    h.data.sync.on(() => { told++; });
+    const status = h.data.sync.status();
+    await h.data.admit(id);
+    await pause();
+    expect(h.data.account(id)!.info.activeConnections).toBe(0);
+    expect(h.data.account(id)!.checkedAt - add.checkedAt).toBeGreaterThanOrEqual(60_000);
+    expect(told).toBe(1);
+    expect(h.data.sync.status()).toBe(status);             // the screens have nothing to draw again
+    p.status = 'Expired';
+    h.advance(60_000);
+    await h.data.sync.refresh(id);
+    expect(h.data.account(id)!.info.status).toBe('expired');
+    const n = p.asked.length;
+    h.data.account(id);
+    expect(p.asked.length).toBe(n);
+    // Another host (a restart) has no answer yet.
+    const next = harness({ fault: () => undefined, fetch: p.fetch, backend: h.backend });
+    await next.data.ready;
+    expect(next.data.account(id)).toBeUndefined();
+    await h.data.removeSource(id);
+    expect(h.data.account(id)).toBeUndefined();
+  }, 20_000);
+
+  it('an M3U whose entries move to another account has no answer until the new panel is asked', async () => {
+    const p = provider();
+    const h = harness({ fault: () => undefined, fetch: p.fetch });
+    await h.data.ready;
+    const first = settled(h.data);
+    const id = await added(h, PLAIN);
+    await first;
+    expect(h.data.account(id)).toBeUndefined();
+    await h.data.admit(id);
+    await pause();
+    expect(h.data.account(id)!.info.maxConnections).toBe(2);
+    p.m3u = p.m3u.replace('/live/U1/SECRET1/', '/live/U3/OTHER2/');
+    await h.data.sync.refresh(id);
+    await pause();
+    expect(h.data.account(id)).toBeUndefined();
+  }, 20_000);
+});
+
+describe('guide offsets', () => {
+  it('move the guide of their own channel, and before the time window is applied', async () => {
+    const p = provider();
+    const h = harness({ fault: () => undefined, fetch: p.fetch });
+    await h.data.ready;
+    const t = Math.floor(Date.now() / 1000);
+    const prog = (ch: string, start: number, title: string): string =>
+      `<programme channel="${ch}" start="${xmltvTime(start)}" stop="${xmltvTime(start + 3600)}"><title>${title}</title></programme>`;
+    // One ended 3 h ago in the file: with +3 h it is on now.
+    p.guide = `<tv>${prog('one.tv', t - 1800, 'one now')}${prog('three.tv', t - 1800 - 3 * 3600, 'three shifted')}${prog('three.tv', t - 1800, 'three now')}</tv>`;
+    const prefs = (channels: Record<string, number>, offsetMin = 0) => [{ source: id, urls: [], offsetMin, channels }];
+    const first = settled(h.data);
+    const id = await added(h, XT);
+    await first;
+    h.data.setEpgPrefs(prefs({}));
+    const titles = async (): Promise<(string | undefined)[]> => {
+      const out: (string | undefined)[] = [];
+      for (const i of [0, 2]) out.push((await h.data.epg.nowNext(id, [i])).title[0]);
+      return out;
+    };
+    expect(await titles()).toEqual(['one now', 'three now']);
+    // Row 2 (rid 3) is the second guide id: 'Two' has none. Its offset moves only its own guide.
+    const moved = settled(h.data);
+    h.data.setEpgPrefs(prefs({ '3': 180 }));
+    await moved;
+    expect(await titles()).toEqual(['one now', 'three shifted']);
+    // The source's offset is added to it.
+    const back = settled(h.data);
+    h.data.setEpgPrefs(prefs({ '3': 120 }, 60));
+    await back;
+    expect((await titles())[1]).toBe('three shifted');
+  }, 20_000);
+});
+
+describe('groupOf', () => {
+  it('answers the derived groups of the worker', async () => {
+    const p = provider();
+    p.films = ['Toy Story 2', 'Toy Story 3', 'Toy Story 2 (4K)'].map((name, i) => ({ num: i, name, stream_id: 20 + i, category_id: '1', container_extension: 'mkv' }));
+    const h = harness({ fault: () => undefined, fetch: p.fetch });
+    await h.data.ready;
+    const first = settled(h.data);
+    const id = await added(h, XT);
+    await first;
+    expect(await h.data.groupOf(id, 'movie', 2)).toEqual([0, 2]);
+    expect(await h.data.groupOf(id, 'movie', 1)).toEqual([1]);
+    expect(await h.data.groupOf('src_none', 'live', 4)).toEqual([4]);
+  }, 20_000);
 });

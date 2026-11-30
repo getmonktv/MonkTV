@@ -3,17 +3,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { allowedOf, isBlocked, lockNow, useAccess, useHidden } from '../../data/access';
-import { doesFocusableExist, setFocus } from '../../focus';
+import { doesFocusableExist, getCurrentFocusKey, setFocus } from '../../focus';
 import { useServices } from '../../services';
 import { PillButton } from '../../ui/press';
 import { color, themed, useUi } from '../../ui/theme';
 import { PinPrompt } from '../access/PinPrompt';
-import type { MediaKind, ScreenProps, SortKey } from '../../contracts';
+import type { MediaKind, ScreenProps, SectionView, SortKey } from '../../contracts';
 import { ALL, cellSize, columnsFor, countText, gridView, hotRow, isTv, LOCKED, RELOCK, sortsFor, validSort } from './model';
 import { useScreenKeys } from '../live/keys';
-import { createGridStore } from './store';
+import { createGridStore, gridPlaces, type GridPlace } from './store';
 import { useSyncStatus, useUserTick, useVerdictRev } from './hooks';
-import { CategoryRail, PosterGrid, SortBar, railEntries, railWidth, type CellContext } from './grid';
+import { CategoryRail, PosterGrid, SortBar, railEntries, railWidth, type CellContext, type GridStart } from './grid';
 import type { GridStrings } from './strings';
 
 /** Rail focus applies after this much focus rest (§5.3). */
@@ -43,6 +43,12 @@ export interface CatalogScreenProps extends ScreenProps {
   title: string;
 }
 
+/** The category of a saved place in this section; All when it is gone. */
+function catOf(section: SectionView, place: GridPlace): number {
+  if (typeof place.cat === 'number') return place.cat;
+  return Math.max(ALL, section.categories.findIndex((c) => c.rid === place.cat));
+}
+
 export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScreenProps): ReactElement {
   const services = useServices();
   const { data, playback, target, marks, keys, locale } = services;
@@ -61,10 +67,13 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
   const { locked, blocked } = rule;
   const unlocked = useAccess((a) => a.unlocked);
   const relock = unlocked && data.user.pin.isSet();
-  const initialCat = typeof params?.cat === 'number' ? params.cat : ALL;
-  const [chosen, setCat] = useState<number>(initialCat);
+  // Back from Detail: the category, sort, scroll and title of then. The place is used once.
+  const placeKey = `${source ?? ''}|${kind}`;
+  const [saved] = useState(() => (typeof params?.cat === 'number' ? undefined : gridPlaces.get(placeKey)));
+  useEffect(() => { gridPlaces.delete(placeKey); }, []);
+  const [chosen, setCat] = useState<number>(() => (typeof params?.cat === 'number' ? params.cat : saved && section ? catOf(section, saved) : ALL));
   const cat = locked.has(chosen) || (chosen === LOCKED && !blocked) ? ALL : chosen;
-  const [sort, setSort] = useState<SortKey>('provider');
+  const [sort, setSort] = useState<SortKey>(saved?.sort ?? 'provider');
   const effSort = section ? validSort(section, sort) : 'provider';
 
   const entries = useMemo(() => {
@@ -78,7 +87,32 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
   const cols = columnsFor(u.width - u.gutter * 2 - (u.stacked ? 0 : railWidth(u) + u.px(40)), cell);
   const tv = isTv(target);
 
+  const rowOf = useCallback((pos: number) => Math.floor(pos / cols) * cell.rowHeight, [cols, cell]);
+  /** The saved title's row in `section`, until the user goes on. */
+  const [back, setBack] = useState<{ section: SectionView; idx: number } | undefined>(saved && saved.section === section ? { section, idx: saved.idx } : undefined);
+  const pending = useRef(!!saved && !back);
+  useEffect(() => {
+    if (!pending.current || !saved || !section || !source) return;
+    if (!saved.ref) { pending.current = false; return; }
+    let live = true;
+    void data.indexOf(saved.ref).catch(() => -1).then((idx) => {
+      if (!live || !pending.current || data.section(source, kind) !== section) return;
+      pending.current = false;
+      if (idx >= 0) setBack({ section, idx });
+    });
+    return () => { live = false; };
+  }, [data, source, kind, section, saved]);
+  // Only a lost focus goes to the poster: one that is in the menu stays there. Read before norigin gives it to something.
+  const [lost] = useState(() => { const cur = getCurrentFocusKey(); return !cur || cur.indexOf('nav-') !== 0; });
+  const start = useMemo<GridStart | undefined>(() => {
+    const pos = back && saved && back.section === section ? view.indexOf(back.idx) : -1;
+    return pos < 0 || !saved ? undefined : { pos, top: saved.top, focus: lost };
+  }, [back]);
+  const goOn = useCallback(() => { pending.current = false; setBack(undefined); store.want(undefined); }, [store]);
+
   const catRef = useRef(cat);
+  const viewRef = useRef(view);
+  viewRef.current = view;
   const sortRef = useRef(effSort);
   sortRef.current = effSort;
   // A new verdict table makes a new context, so mounted cells re-read their badge once.
@@ -86,7 +120,19 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
   const ctx = useMemo<CellContext | undefined>(() => section && source ? {
     section, store, u, cell, deviceClass: target.deviceClass, strings, prefix: kind,
     canPlay: (i) => playback.canPlay(hotRow(source, kind, section, i)),
-    open: (i) => { if (!isBlocked(data, source, kind, i)) nav.push('detail', { kind, idx: i }); },
+    open: (i) => {
+      if (isBlocked(data, source, kind, i)) return;
+      const at = viewRef.current.indexOf(i), c = section.categories[catRef.current];
+      const place: GridPlace = {
+        cat: c ? c.rid : catRef.current, sort: sortRef.current, section, idx: i, top: at < 0 ? 0 : (store.scroll.current?.() ?? 0) - rowOf(at),
+      };
+      gridPlaces.set(placeKey, place);
+      // Its ref finds it again after a refresh. An answer about another list is not used.
+      void data.row(source, kind, i).then((r) => {
+        if (data.section(source, kind) === section && r.name === section.name(i)) place.ref = r.ref;
+      }, () => undefined);
+      nav.push('detail', { kind, idx: i });
+    },
     leave: (dir, pos) => {
       // By position, Up would reach the section menu (the sort control is at the right) and Left any category, also one
       // that is mounted but off screen.
@@ -96,7 +142,7 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
       void setFocus(key);
       return true;
     },
-  } : undefined, [data, section, source, store, u, cell, cols, target.deviceClass, strings, kind, playback, nav, verdictRev]);
+  } : undefined, [data, section, source, store, u, cell, cols, target.deviceClass, strings, kind, playback, nav, verdictRev, placeKey, rowOf]);
 
   // nav:category-painted from the passive effect of the commit that swapped the category: React runs it after the browser
   // painted that commit (§6: measured after the 200 ms rest).
@@ -106,8 +152,10 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
     catRef.current = id;
     pendingPaint.current = true;
     store.setState({ focused: -1 });
+    goOn();
     setCat(id);
-  }, [store]);
+  }, [store, goOn]);
+  const pickSort = useCallback((x: SortKey) => { goOn(); setSort(x); }, [goOn]);
   // `cat` fell back to All (above): the choice follows it, so the category does not come back by itself.
   useEffect(() => { if (cat !== chosen) { catRef.current = cat; setCat(cat); } }, [cat, chosen]);
   // The lock opened or closed: the focused position would mean another title. (`blocked` also changes with every sync.)
@@ -161,9 +209,9 @@ export function CatalogScreen({ kind, strings, title, nav, params }: CatalogScre
             <Text style={st.title} accessibilityRole="header" numberOfLines={1} testID={`${kind}-heading`}>{heading}</Text>
             <Text style={st.count} testID={`${kind}-count`}>{count}</Text>
           </View>
-          <SortBar sorts={sortsFor(section)} active={effSort} prefix={kind} u={u} strings={strings} onPick={setSort} />
+          <SortBar sorts={sortsFor(section)} active={effSort} prefix={kind} u={u} strings={strings} onPick={pickSort} />
         </View>
-        <PosterGrid view={view} cols={cols} ctx={ctx} tv={tv} viewKey={`${cat}:${effSort}`} testID={`${kind}-grid`} />
+        <PosterGrid view={view} cols={cols} ctx={ctx} tv={tv} viewKey={`${cat}:${effSort}`} start={start} testID={`${kind}-grid`} />
       </View>}
     </View>
   );

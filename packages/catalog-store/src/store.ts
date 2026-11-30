@@ -21,7 +21,7 @@ import {
   type ManifestSection, type MetaId, type OpenReport, type SearchHit, type SearchOptions, type SearchResult,
   type StoreWarning, type TitleMatch, type TitleQuery,
 } from './types';
-import { KvUserState } from './user';
+import { KvUserState, type UserRecord } from './user';
 
 export interface CatalogStoreOptions {
   deviceClass: DeviceClass;
@@ -52,7 +52,13 @@ export interface CatalogStoreExt<MetaRec extends object> extends CatalogStore<Me
   /** Movies of every source that match public titles, one list per query: the sure ones first, then provider order. The
    *  same rows as search are left out (adult, locked). `deep` also compares titles, not only TMDB ids. */
   matchTitles(qs: readonly TitleQuery[], o?: { deep?: boolean; unlocked?: boolean }): TitleMatch[][];
-  /** Removes a source: manifest, chunks, secret prefixes, EPG. */
+  /** Rows of the same derived group (movie versions, channel feeds): its first row, then provider order. `[idx]` when
+   *  there are none, or before derive. */
+  groupOf(source: SourceId, kind: MediaKind, idx: number): number[];
+  /** A copy of the user record as it is in memory, changes still being saved included. */
+  userRecord(): UserRecord;
+  /** Removes a source: manifest, chunks, secret prefixes, EPG. It waits for the writes in progress first; they, and every
+   *  writer made before, are rejected with StoreError 'REMOVED' and leave nothing behind. */
   removeSource(source: SourceId): Promise<void>;
   /** Warnings raised since open. */
   readonly warnings: readonly StoreWarning[];
@@ -85,6 +91,24 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
   const meta = new KvTtlCache<MetaId, MetaRec>(backend.kv, 'meta', cacheCap, 7 * DAY, o.now);
   const user = new KvUserState(backend.kv);
   const epCache = new Map<string, Record<string, unknown[][]>>();
+
+  /** Removals so far per source, and its writes in progress: a write overtaken by a removal stops. */
+  const removals = new Map<SourceId, number>();
+  const writing = new Map<SourceId, Set<Promise<unknown>>>();
+  const lifeOf = (source: SourceId): number => removals.get(source) ?? 0;
+  const checkLife = (source: SourceId, life: number): void => {
+    if (lifeOf(source) !== life) throw new StoreError('REMOVED', `source ${source} was removed`);
+  };
+  /** Runs a write that removeSource waits for. */
+  function tracked<T>(source: SourceId, write: () => Promise<T>): Promise<T> {
+    const set = writing.get(source) ?? new Set();
+    writing.set(source, set);
+    const p = write();
+    set.add(p);
+    const drop = (): void => { set.delete(p); };
+    p.then(drop, drop);
+    return p;
+  }
 
   const warn = (w: StoreWarning, s?: SourceId): void => {
     if (warnings.indexOf(w) < 0) warnings.push(w);
@@ -179,6 +203,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
   }
 
   function writer(source: SourceId, kinds: readonly MediaKind[], wo: WriterOptions = {}): StoreWriter {
+    const life = lifeOf(source);
     const prev = loaded.get(source);
     const pfx = new PrefixTable(prev?.prefixes ?? [], prev?.secretIds ?? []);
     const pairs: { u: string; p: string }[] = (wo.pairs ?? []).slice();
@@ -205,7 +230,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
       commit: async () => {
         if (done) throw new Error('writer already committed or aborted');
         done = true;
-        return commitWriter(source, kinds, b, pfx, pairs);
+        return tracked(source, () => commitWriter(source, life, kinds, b, pfx, pairs));
       },
     };
     if (b.live) sinks.live = sinkOf('live');
@@ -217,8 +242,9 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     return sinks;
   }
 
-  async function commitWriter(source: SourceId, kinds: readonly MediaKind[], b: Partial<Record<MediaKind, SectionBuilder>>,
-    pfx: PrefixTable, pairs: readonly { u: string; p: string }[]): Promise<SyncReport[]> {
+  async function commitWriter(source: SourceId, life: number, kinds: readonly MediaKind[],
+    b: Partial<Record<MediaKind, SectionBuilder>>, pfx: PrefixTable, pairs: readonly { u: string; p: string }[]): Promise<SyncReport[]> {
+    checkLife(source, life);
     const t0 = Date.now();
     const prev = loaded.get(source);
     const packs = kinds.map((k) => ({ k, sb: b[k]!, p: b[k]!.finish() }));
@@ -253,7 +279,11 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     table.forEach((p, i) => {
       if (p && (pfx.secret.has(i) || isSecretPrefix(p, pairs))) { secret[i] = p; table[i] = null; secretIds.push(i); }
     });
-    if (secretIds.length) await backend.secrets.set(secretTableKey(source), JSON.stringify(secret));
+    checkLife(source, life);
+    if (secretIds.length) {
+      await backend.secrets.set(secretTableKey(source), JSON.stringify(secret));
+      checkLife(source, life);
+    }
     const gen = (prev?.manifest.gen ?? 0) + 1;
     const m: Manifest = { format: SNAPSHOT_FORMAT, source, gen, rev: 0, builtAt: o.now(), sections: { ...(prev?.manifest.sections ?? {}) } };
     const chunks = new Map<string, ArrayBuffer>();
@@ -272,6 +302,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
       m.sections[k] = sec;
     }
     await putGen(source, m, chunks);
+    checkLife(source, life);
     // Swap: readers keep gen N until this point.
     const L: Loaded = { manifest: m, sections: { ...prev?.sections }, hay: { ...prev?.hay }, prefixes: pfx.list.slice(), secretIds };
     for (const { k, p } of fresh) {
@@ -284,7 +315,8 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     return reports.map((r) => ({ ...r, ms }));
   }
 
-  async function derive(source: SourceId): Promise<void> {
+  async function deriveSource(source: SourceId): Promise<void> {
+    const life = lifeOf(source);
     const L = loaded.get(source);
     if (!L) throw new Error(`no snapshot for source ${source}`);
     const m = L.manifest;
@@ -309,6 +341,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     }
     if (!chunks.size) return;
     await putGen(source, nm, chunks);
+    checkLife(source, life);
     L.manifest = nm;
     for (const k of KINDS) if (next[k]) L.sections[k] = next[k];
   }
@@ -325,6 +358,15 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     const loc = s.locatorSync(i); if (loc) v.loc = loc;
     const x = await s.extras(i); if (x) v.extras = x;
     return v;
+  }
+
+  function groupOf(source: SourceId, kind: MediaKind, idx: number): number[] {
+    const group = loaded.get(source)?.sections[kind]?.group;
+    const g = group && group[idx];
+    if (!group || g === undefined) return [idx];
+    const out: number[] = [];
+    for (let i = 0; i < group.length; i++) if (group[i] === g) out.push(i); // its first row names the group
+    return out;
   }
 
   async function search(q: string, so: SearchOptions): Promise<SearchResult> {
@@ -423,6 +465,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
 
   const epg: CatalogStoreExt<MetaRec>['epg'] = {
     writer(source: SourceId): EpgSink & { commit(): Promise<void>; abort(): void } {
+      const life = lifeOf(source);
       const eb = new EpgBuilder();
       let done = false;
       return {
@@ -432,13 +475,19 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
         commit: async () => {
           if (done) throw new Error('EPG writer closed');
           done = true;
+          checkLife(source, life);
           const { data, desc } = eb.finish();
           const write = async (): Promise<void> => {
             await backend.kv.set(epgKey(source), data);
+            checkLife(source, life);
             if (desc) await backend.kv.set(epgDescKey(source), desc); else await backend.kv.del(epgDescKey(source));
+            checkLife(source, life);
             await backend.kv.set(EPG_INDEX_KEY, { ...epgIndex, [source]: data.horizon });
           };
-          try { await withQuota(write, source); } catch (e) { if (!isQuotaError(e)) throw e; warn('memory-only', source); }
+          await tracked(source, async () => {
+            try { await withQuota(write, source); } catch (e) { if (!isQuotaError(e)) throw e; warn('memory-only', source); }
+          });
+          checkLife(source, life);
           epgIndex = { ...epgIndex, [source]: data.horizon };
           epgData.set(source, Promise.resolve(data));
           epgDescs.set(source, Promise.resolve(desc));
@@ -514,7 +563,11 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
   }
 
   async function removeSource(source: SourceId): Promise<void> {
+    removals.set(source, lifeOf(source) + 1);
     loaded.delete(source);
+    await Promise.all(Array.from(writing.get(source) ?? [], (p) => p.catch(() => undefined)));
+    overlay.forEach((_b, k) => { if (k.indexOf(`${source}:`) === 0) overlay.delete(k); });
+    epCache.clear();
     await backend.deleteSource(source);
     await backend.secrets.del(secretTableKey(source));
     await backend.kv.del(epgKey(source)); await backend.kv.del(epgDescKey(source));
@@ -523,14 +576,16 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     epgIndex = rest;
     await backend.kv.set(EPG_INDEX_KEY, epgIndex);
     epgData.delete(source); epgDescs.delete(source);
+    if (lastEpg === source) lastEpg = undefined;
   }
 
   return {
     open,
     snapshot: (source) => { const L = loaded.get(source); return L ? { manifest: L.manifest, ...L.sections } : undefined; },
     writer,
-    derive,
+    derive: (source) => tracked(source, () => deriveSource(source)),
     row,
+    groupOf,
     search,
     matchTitles,
     epg,
@@ -538,6 +593,7 @@ export function createCatalogStore<MetaRec extends object = object>(backend: Bac
     details,
     meta,
     user,
+    userRecord: () => user.record(),
     exportHot: (source, kind, only) => {
       const s = loaded.get(source)?.sections[kind];
       return s ? exportSection(source, s, only) : undefined;

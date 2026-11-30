@@ -14,7 +14,7 @@ import { usePress } from '../../ui/press';
 import { color, ratingText, themed, useUi } from '../../ui/theme';
 import { isTv } from '../movies/model';
 import { fmt } from '../text';
-import { useStartPlay } from '../start-play';
+import { useLeave } from '../start-play';
 import { playChannel, useLockKey } from '../title/library';
 import { DEBOUNCE_MS, DEBOUNCE_TV_MS, createSearchRunner, groupResults, type ResultItem } from './model';
 import { publicItems, usePublicSearch, type PublicItem } from './public';
@@ -124,13 +124,12 @@ export function Screen({ params, nav }: ScreenProps): ReactElement {
     return extra.length ? [...items, ...extra] : items;
   }, [items, found, result.q, source]);
 
-  const startPlay = useStartPlay(playback);
+  const leave = useLeave();
   const open = useCallback((kind: MediaKind, idx: number) => {
     if (kind === 'live') {
-      if (!source) return;
-      void startPlay((r) => playChannel(r, { data, playback }, nav, source, idx));
+      if (source) void playChannel({ data, playback }, nav, leave, source, idx);
     } else nav.push('detail', { kind, idx });
-  }, [data, playback, source, nav, startPlay]);
+  }, [data, playback, source, nav, leave]);
 
   const listRef = useRef<LegendListRef>(null);
   const renderItem = useCallback(({ item, index }: { item: Item; index: number }) => {

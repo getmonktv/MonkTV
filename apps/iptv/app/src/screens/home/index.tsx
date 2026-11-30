@@ -9,7 +9,7 @@ import { imageUrl } from '@tuo/meta-core';
 import { useServices } from '../../services';
 import { FocusContext, doesFocusableExist, getCurrentFocusKey, setFocus, useFocusable } from '../../focus';
 import { usePublicAccess } from '../../content/public';
-import type { ContentCard, ContentListId, MediaKind, ScreenProps, SectionView, SourceId, TitleMatch } from '../../contracts';
+import type { ContentCard, ContentListId, DataClient, ItemRef, MediaKind, ScreenProps, SectionView, SourceId, TitleMatch } from '../../contracts';
 import { allowedOf, useHidden } from '../../data/access';
 import { shouldResume } from '../../data/item-key';
 import { Backdrop } from '../../ui/art';
@@ -20,11 +20,11 @@ import { PinPrompt } from '../access/PinPrompt';
 import { ALL, gridView, hotRow, posterUrl } from '../movies/model';
 import { useSyncStatus, useUserTick, useVerdictRev } from '../movies/hooks';
 import { settingsBackendOf } from '../settings/prefs';
-import { useStartPlay } from '../start-play';
+import { useLeave } from '../start-play';
 import { fmt } from '../text';
 import { defaultVersion, displayName, loadVersions, playChannel, playItem, sureOf, useLockKey, type Kind } from '../title/library';
 import { Hero, type HeroInfo } from './Hero';
-import { ROW_LIMIT, continueWatching, favoriteChannels, indexLookup, type ContinueItem, type FavoriteChannel } from './model';
+import { ROW_LIMIT, continueWatching, favoriteChannels, type ContinueItem, type FavoriteChannel } from './model';
 import { MIN_POPULAR, useListMatches, usePublicLists } from './public';
 import { strings } from './strings';
 
@@ -33,6 +33,7 @@ export const DISCOVER_DISMISSED = 'home:discover-dismissed';
 const PAGE = 'home', ROWS = 'home-rows', PIN_BUTTON = 'home-public-pin';
 
 interface HomeItem extends CardItem { hero: HeroInfo; heroKey: string }
+const NONE: readonly HomeItem[] = [];
 interface HomeRow { id: string; title: string; shape: CardShape; items?: readonly HomeItem[]; testID: string; focusPrefix: string }
 /** A title and when it could be shown: for this source, this lock and these public rows (`seal`). Later it is shown only
  *  if a row still has it. */
@@ -53,6 +54,40 @@ const styles = themed((u) => StyleSheet.create({
 }));
 function discoverHeight(u: Ui): number { return u.stacked ? 150 : u.px(170); }
 
+/**
+ * What `read` finds (again when it changes), with the sections its indexes belong to. After a refresh the same items are
+ * looked up by key: local data only, while `read` may ask the provider for series. `current`: the indexes are of now.
+ */
+function useFound<T extends { ref: ItemRef; idx: number }>(data: DataClient, a: SectionView | undefined, b: SectionView | undefined,
+  read: (() => Promise<T[]>) | undefined): { items: readonly T[]; current: boolean } {
+  const [found, setFound] = useState<{ a?: SectionView | undefined; b?: SectionView | undefined; items: readonly T[] }>({ items: [] });
+  const now = useRef({ a, b });
+  now.current = { a, b };
+  useEffect(() => {
+    if (!read) return undefined;
+    let alive = true;
+    const of = now.current;
+    read().then((items) => { if (alive) setFound({ ...of, items }); }, () => undefined);
+    return () => { alive = false; };
+  }, [read]);
+  const current = found.a === a && found.b === b;
+  useEffect(() => {
+    if (current) return undefined;
+    let alive = true;
+    Promise.all(found.items.map(async (x) => ({ ...x, idx: await data.indexOf(x.ref) })))
+      .then((items) => { if (alive) setFound({ a, b, items: items.filter((x) => x.idx >= 0) }); }, () => undefined);
+    return () => { alive = false; };
+  }, [data, found, current, a, b]);
+  return { items: found.items, current };
+}
+
+/** The last value under the same key while there is no new one. */
+function useKept<T>(value: T | undefined, key: string): T | undefined {
+  const kept = useRef({ value, key });
+  if (value !== undefined || kept.current.key !== key) kept.current = { value, key };
+  return kept.current.value;
+}
+
 export function Screen({ nav }: ScreenProps): ReactElement {
   const services = useServices();
   const { data, playback, target, locale } = services;
@@ -69,7 +104,6 @@ export function Screen({ nav }: ScreenProps): ReactElement {
   const movies = source ? data.section(source, 'movie') : undefined;
   const series = source ? data.section(source, 'series') : undefined;
   const live = source ? data.section(source, 'live') : undefined;
-  const indexOf = useMemo(() => indexLookup(data), [data]);
   const lock = useLockKey(data);
   const hiddenMovies = useHidden(data, source, movies).blocked;
   const hiddenSeries = useHidden(data, source, series).blocked;
@@ -79,16 +113,10 @@ export function Screen({ nav }: ScreenProps): ReactElement {
   sealNow.current = seal;
 
   const [from] = useState(() => (leftFrom && leftFrom.source === source ? leftFrom : undefined));
-  const [cont, setCont] = useState<ContinueItem[]>([]);
-  const [favs, setFavs] = useState<FavoriteChannel[]>([]);
   const hasVod = !!movies && !!series, hasLive = !!live;
-  useEffect(() => {
-    if (!source || !indexOf) return;
-    let alive = true;
-    continueWatching(data, source, indexOf).then((c) => { if (alive) setCont(c); }, () => {});
-    favoriteChannels(data, source, indexOf).then((f) => { if (alive) setFavs(f); }, () => {});
-    return () => { alive = false; };
-  }, [data, source, indexOf, tick, lock, hasVod, hasLive]);
+  const readCont = useMemo(() => (source ? (): Promise<ContinueItem[]> => continueWatching(data, source) : undefined), [data, source, tick, lock, hasVod]);
+  const readFavs = useMemo(() => (source ? (): Promise<FavoriteChannel[]> => favoriteChannels(data, source) : undefined), [data, source, tick, lock, hasLive]);
+  const cont = useFound(data, movies, series, readCont), favs = useFound(data, live, undefined, readFavs);
 
   const discovery = usePublicLists(content);
   const movieMatches = useListMatches(data, discovery, 'movie', lock);
@@ -112,28 +140,28 @@ export function Screen({ nav }: ScreenProps): ReactElement {
   const openTitle = useCallback((c: ContentCard) => push('title', { id: c.id, ...(c.kind === 'series' ? { kind: c.kind } : {}) }), [push]);
 
   // ── Playing (explicit presses only) ────────────────────────────────────────
-  const startPlay = useStartPlay(playback);
+  const leave = useLeave();
   const playNav = useMemo(() => ({ ...nav, push }), [nav, push]);
   const openChannel = useCallback((from: SourceId, idx: number) => {
-    void startPlay((r) => playChannel(r, { data, playback }, playNav, from, idx));
-  }, [data, playback, startPlay, playNav]);
+    void playChannel({ data, playback }, playNav, leave, from, idx);
+  }, [data, playback, leave, playNav]);
   /** Plays the default version; when there is none (no supported format), opens the page where the user can choose. */
   const watch = useCallback((sure: readonly TitleMatch[], choose: () => void) => {
-    void startPlay(async (r) => {
-      const versions = await loadVersions(data, sure);
-      if (!r.current()) return;
-      const v = defaultVersion(versions, playback, data.user, data.activeSource());
-      if (v) await playItem(r, { data, playback }, playNav, { row: v.row, idx: v.match.idx });
-      else { r.finish(); choose(); }
+    void playItem({ data, playback }, playNav, leave, async (current) => {
+      const v = defaultVersion(await loadVersions(data, sure), playback, data.user, data.activeSource());
+      if (!v && current()) choose();
+      return v && { row: v.row, idx: v.match.idx };
     });
-  }, [data, playback, startPlay, playNav]);
+  }, [data, playback, leave, playNav]);
 
   // ── Rows ───────────────────────────────────────────────────────────────────
   const libraryItem = useCallback((from: SourceId, kind: 'movie' | 'series', idx: number, sec: SectionView): Omit<HomeItem, 'id'> => {
     const named = displayName(sec.name(idx));
     const card = publicOf.get(`${from}|${kind}|${idx}`);
     const icon = sec.icon(idx);
-    const open = (): void => openDetail(kind, idx);
+    // The index means this title only in its section.
+    const same = (): boolean => data.section(from, kind) === sec;
+    const open = (): void => { if (same()) openDetail(kind, idx); };
     const year = named.year ?? card?.year;
     return {
       title: named.title, open, heroKey: `${from}|${kind}|${idx}`,
@@ -143,16 +171,17 @@ export function Screen({ nav }: ScreenProps): ReactElement {
         ...(card?.rating ? { rating: card.rating } : {}), ...(card?.overview ? { overview: card.overview } : {}),
         ...(card?.backdrop ? { backdrop: imageUrl(card.backdrop, 'backdrop', dc) } : {}),
         ...(icon ? { poster: imageUrl(icon, 'poster-focused', dc) } : {}),
-        ...(kind === 'movie' ? { watch: { label: s.watch, run: () => watch([{ source: from, idx, sure: true }], open) } } : {}),
+        ...(kind === 'movie' ? { watch: { label: s.watch, run: () => { if (same()) watch([{ source: from, idx, sure: true }], open); } } } : {}),
       },
     };
-  }, [publicOf, openDetail, s, dc, watch]);
+  }, [data, publicOf, openDetail, s, dc, watch]);
 
-  const contItems = useMemo(() => {
+  // After a refresh the cards stay as they are until their new indexes are known; meanwhile they open nothing.
+  const contNow = useMemo(() => {
+    if (!cont.current) return undefined;
     const out: HomeItem[] = [];
-    for (const c of cont) {
+    for (const c of cont.items) {
       const sec = c.kind === 'movie' ? movies : series;
-      // A row index of an older generation may be past the end until the list is read again.
       if (!source || !sec || c.idx >= sec.count || (c.kind === 'movie' ? hiddenMovies : hiddenSeries)?.[c.idx]) continue;
       const base = libraryItem(source, c.kind, c.idx, sec);
       const card = publicOf.get(`${source}|${c.kind}|${c.idx}`);
@@ -172,20 +201,22 @@ export function Screen({ nav }: ScreenProps): ReactElement {
       });
     }
     return out;
-  }, [cont, movies, series, hiddenMovies, hiddenSeries, source, libraryItem, publicOf, s, u, dc]);
+  }, [cont.items, cont.current, movies, series, hiddenMovies, hiddenSeries, source, libraryItem, publicOf, s, u, dc]);
+  const contItems = useKept(contNow, `${source}|${lock}`) ?? NONE;
 
-  const favItems = useMemo(() => (source && live ? favs.filter((f) => f.idx < live.count && !hiddenLive?.[f.idx]).map((f): HomeItem => {
+  const favNow = useMemo(() => (!favs.current ? undefined : source && live ? favs.items.filter((f) => f.idx < live.count && !hiddenLive?.[f.idx]).map((f): HomeItem => {
     const title = live.name(f.idx), logo = live.icon(f.idx);
     const sub = f.now ? fmt(s.now, { t: f.now }) : s.noInfo;
     const sub2 = f.next ? fmt(s.next, { t: f.next }) : undefined;
-    const open = (): void => openChannel(source, f.idx);
+    const open = (): void => { if (data.section(source, 'live') === live) openChannel(source, f.idx); };
     return {
       id: String(f.idx), title, sub, open, testID: `fav-${f.idx}`, pressID: `fav-open-${f.idx}`,
       ...(sub2 ? { sub2 } : {}), ...(logo ? { image: logo } : {}),
       heroKey: `${source}|live|${f.idx}`,
       hero: { title, info: [sub], watch: { label: s.watch, run: open }, ...(sub2 ? { overview: sub2 } : {}) },
     };
-  }) : []), [favs, live, hiddenLive, source, openChannel, s]);
+  }) : []), [data, favs.items, favs.current, live, hiddenLive, source, openChannel, s]);
+  const favItems = useKept(favNow, `${source}|${lock}`) ?? NONE;
 
   const publicRows = useMemo(() => {
     const itemOf = (c: ContentCard, marked: boolean): HomeItem => {

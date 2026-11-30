@@ -7,7 +7,6 @@ import { RowFlag, type EpgWindow, type ItemRef, type SectionView } from '../../c
 import { lockNow } from '../../data/access';
 import { setFocus } from '../../focus';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
-import { createStarter } from '../start-play';
 import { playChannel } from '../title/library';
 import { Screen } from './index';
 import { useLiveSession } from './session';
@@ -129,7 +128,7 @@ function refresh(h: Harness, from = (i: number, n: number) => (i + 2) % n) {
   const row = h.data.row.bind(h.data), indexOf = h.data.indexOf.bind(h.data);
   h.data.section = (_src, kind) => (kind === 'live' ? next : undefined);
   h.data.row = (src, kind, i) => row(src, kind, at[i]!);
-  h.data.indexOf = (ref: ItemRef) => { const o = indexOf(ref); return o < 0 ? o : to[o]!; };
+  h.data.indexOf = async (ref: ItemRef) => { const o = await indexOf(ref); return o < 0 ? o : to[o]!; };
   return { old: s, next, to, go: async () => { await act(async () => { h.data.emitSync({ source: FAKE_SOURCE_ID, phase: 'idle' }); }); await flush(100); } };
 }
 
@@ -160,7 +159,7 @@ describe('Live: a catalogue refresh moves the rows', () => {
     r.unmount();
     const x = refresh(h);
     const indexOf = h.data.indexOf.bind(h.data);
-    h.data.indexOf = (ref) => (Number(ref.rid) === 1008 ? -1 : indexOf(ref));
+    h.data.indexOf = async (ref) => (Number(ref.rid) === 1008 ? -1 : indexOf(ref));
     await x.go();
     expect(useLiveSession.getState().recent).toEqual([x.to[9], x.to[5]]);
     await mount(h);
@@ -250,7 +249,7 @@ describe('Live: a catalogue refresh moves the rows', () => {
 
 describe('Live: a channel started from Home, Guide or Search', () => {
   const fromHome = async (h: Harness, idx: number) => {
-    await act(async () => { await createStarter(h.services.playback).start((p) => playChannel(p, h.services, h.nav, FAKE_SOURCE_ID, idx)); });
+    await act(async () => { await playChannel(h.services, h.nav, new AbortController().signal, FAKE_SOURCE_ID, idx); });
     await flush(50);
   };
 

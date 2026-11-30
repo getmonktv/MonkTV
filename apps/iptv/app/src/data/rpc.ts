@@ -6,7 +6,7 @@ import type {
   AddSourceResult, EpgProgram, EpisodeRow, ItemRef, MediaKind, MovieDetail, RemoteId, RowView, SeriesDetail, SourceId, SourceInput, SourceRecord,
 } from '@tuo/source-core';
 import type { EpgWindow, HotExport, SearchOptions, SearchResult, UserRecord, UserState } from '@tuo/catalog-store';
-import type { SyncStatus, TitleMatch, TitleQuery } from '../contracts';
+import type { AccountStatus, SyncStatus, TitleMatch, TitleQuery } from '../contracts';
 
 /** Structural message port: Worker, DedicatedWorkerGlobalScope, MessagePort or the local pair below. */
 export interface PortLike {
@@ -28,6 +28,8 @@ export interface InitResult {
 
 /** Account availability answered by `admit` (panel counts; best effort, they can lag). */
 export interface AdmitAnswer { active?: number; max?: number }
+/** The user record and the number of changes made before it: a record with a lower number is older. */
+export interface UserSnapshot { n: number; rec: UserRecord }
 /** What playing a source needs: the active mode's plugin and cfg (secrets and templates included), its account identity
  *  and allowance, and whether `admit` can ask the panel. */
 export interface PlayCfg { plugin: string; cfg: Record<string, unknown>; account?: string; maxConnections?: number; canAdmit?: boolean }
@@ -43,6 +45,7 @@ export interface HostApi {
   row(source: SourceId, kind: MediaKind, i: number): Promise<RowView>;
   /** Section indexes of rows by rid (-1 when absent); one rid → index map per section generation in the worker. */
   indexOf(source: SourceId, kind: MediaKind, rids: RemoteId[]): Promise<number[]>;
+  groupOf(source: SourceId, kind: MediaKind, idx: number): number[];
   detail(ref: ItemRef): Promise<MovieDetail | SeriesDetail>;
   /** Episodes of a series from the M3U (m3u-only / degraded mode, cold per-series chunks). */
   episodes(source: SourceId, series: RemoteId): Promise<EpisodeRow[]>;
@@ -62,7 +65,8 @@ export interface HostApi {
   /** Best-effort account check before a cold tune (Xtream user_info: active_cons / max_connections; shared by concurrent
    *  callers, never cached). undefined = no answer (go ahead). The caller sets its own limit (the UI: ADMIT_CAP_MS). */
   admit(source: SourceId): Promise<AdmitAnswer | undefined>;
-  user(op: UserOp): Promise<UserRecord>;
+  /** The answer to a write comes once it is saved. */
+  user(op: UserOp): Promise<UserSnapshot>;
   pinVerify(pin: string): Promise<boolean>;
   /** Saved values of the app's own secrets (e.g. a metadata key), kept in the secrets store under UI_SECRET_PREFIX. */
   uiSecrets(keys: string[]): Promise<Record<string, string>>;
@@ -92,9 +96,13 @@ export type UserOp = { op: 'get' } | { op: 'pinSet'; pin: string } | { op: 'pinC
 export interface HostEvents {
   status: SyncStatus;
   sources: { list: SourceRecord[]; active?: SourceId };
-  /** Hot columns after a commit or a derive pass (transferable copies, §2.2 ownership table). */
+  /** Hot columns after a commit or a derive pass (transferable copies, §2.2 ownership table): the sections that changed,
+   *  or one unchanged section when what playCfg answers changed (C4). */
   hot: HotExport;
-  user: UserRecord;
+  /** After every change, before it is saved. */
+  user: UserSnapshot;
+  /** A new account answer of a source; none = the last one is about another account. */
+  account: { source: SourceId; account?: AccountStatus };
   /** The EPG addon (epg-addon.js) was loaded with importScripts on the first EPG ingest. */
   epgAddon: { loaded: true };
 }

@@ -2,7 +2,7 @@
 // "Updating catalog" screen of the no-worker fallback, the exit prompt, key routing (Back ladder, CH±), lifecycle and
 // perf marks. The persistent player layer is rendered by App.tsx below this, outside the stack; the shell is transparent
 // so the video shows through the screens that leave room for it.
-import { Suspense, memo, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Suspense, memo, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { AppServices, BuildTarget, MediaKind, ScreenId, ScreenProps, SyncStatus } from '../contracts';
 import { hiddenIn, useAccess } from '../data/access';
@@ -139,7 +139,7 @@ export function Shell({ services, nav }: ShellProps) {
       }
       // Any other key dismisses the exit prompt.
       if (nav.getState().exitPrompt) nav.dismissExit();
-      if ((a === 'chUp' || a === 'chDown') && playback.state().ref?.kind === 'live') { e.preventDefault(); playback.zap(a === 'chUp' ? 1 : -1); }
+      if ((a === 'chUp' || a === 'chDown') && playback.zap(a === 'chUp' ? 1 : -1)) e.preventDefault();
     });
     const offLife = watchLifecycle({
       hidden: () => { data.setActivity({ hidden: true }); void playback.setHidden(true); },
@@ -161,10 +161,11 @@ export function Shell({ services, nav }: ShellProps) {
     if (stack[stack.length - 1]!.screen === 'player') nav.back();
   }), [data, playback, nav]);
 
-  // Leaving Live with a preview still playing (OK-previews mode): stop it, so no hidden stream holds a connection.
-  useEffect(() => {
+  // Only Live (its preview) and Player show the video. Coming from them to another screen stops what plays, and what waits
+  // for the app to be shown: in the same commit, so nothing opens behind that screen.
+  useLayoutEffect(() => {
     const p = playback.state();
-    if (p.layout === 'preview' && top.screen !== 'live' && top.screen !== 'player' && p.status !== 'idle') void playback.stop();
+    if (top.screen !== 'live' && top.screen !== 'player' && (p.ref || p.saved)) void playback.stop();
   }, [top.screen, playback]);
 
   const params = useMemo<ScreenProps['params'] | undefined>(() => {

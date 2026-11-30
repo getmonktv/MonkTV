@@ -79,11 +79,9 @@ interface Sidecar {
   id: string;
   /** The <track> element's own TextTrack: removed from video.textTracks together with the element. */
   track: globalThis.TextTrack;
-  element: HTMLTrackElement;
   /** Parsed cues with their original times; startTime/endTime are writable (HTML TextTrackCue), so the offset shifts them in place. */
   original: Array<{ cue: TextTrackCue; start: number; end: number }>;
   meta: TextTrack;
-  blobUrl?: string;
 }
 
 /**
@@ -96,7 +94,8 @@ export abstract class VideoInstanceBase implements EngineInstance {
   protected sidecars: Sidecar[] = [];
   protected offset = 0;
   protected destroyed = false;
-  private domListeners: Array<() => void> = [];
+  /** Run once by destroy(): the DOM listeners and the sidecars, also those still loading. */
+  private cleanups: Array<() => void> = [];
 
   constructor(protected ctx: EngineContext, protected engineName: string) {
     this.video = ctx.video as HTMLVideoElement; // core keeps the element opaque (no DOM lib)
@@ -115,7 +114,7 @@ export abstract class VideoInstanceBase implements EngineInstance {
 
   protected listen(target: EventTarget, type: string, fn: (e: Event) => void): void {
     target.addEventListener(type, fn);
-    this.domListeners.push(() => target.removeEventListener(type, fn));
+    this.cleanups.push(() => target.removeEventListener(type, fn));
   }
 
   protected fail(code: PlaybackReasonCode, partial: Partial<PlayerError>): void {
@@ -195,6 +194,8 @@ export abstract class VideoInstanceBase implements EngineInstance {
         scope: 'text',
       });
     }
+    const closed = () => this.ctx.makeError('ABORTED', { fatal: false });
+    if (this.destroyed) throw closed();
     let src: string;
     let blobUrl: string | undefined;
     if ('url' in sub) src = sub.url;
@@ -208,25 +209,37 @@ export abstract class VideoInstanceBase implements EngineInstance {
     if (sub.language) el.srclang = sub.language;
     if (sub.label) el.label = sub.label;
     this.video.appendChild(el);
-    el.track.mode = 'hidden'; // makes the browser fetch and parse it
+    // No addTextTrack() copy: a script-created track can never be removed from the media element.
+    const track = el.track;
+    track.mode = 'hidden'; // makes the browser fetch and parse it
     await new Promise<void>((resolve, reject) => {
+      const remove = () => {
+        track.mode = 'disabled';
+        el.remove(); // also removes its TextTrack from video.textTracks
+        if (blobUrl) URL.revokeObjectURL(blobUrl);
+        blobUrl = undefined;
+        resolve();
+      };
+      this.cleanups.push(remove);
       el.addEventListener('load', () => resolve(), { once: true });
-      el.addEventListener('error', () => reject(this.ctx.makeError('UNSUPPORTED_SUBTITLE_FORMAT', {
-        fatal: false, message: `${this.engineName}: the WebVTT sidecar failed to load or parse`, scope: 'text',
-      })), { once: true });
+      el.addEventListener('error', () => {
+        reject(this.ctx.makeError('UNSUPPORTED_SUBTITLE_FORMAT', {
+          fatal: false, message: `${this.engineName}: the WebVTT sidecar failed to load or parse`, scope: 'text',
+        }));
+        remove();
+      }, { once: true });
     });
+    if (this.destroyed) throw closed();
     const original: Sidecar['original'] = [];
-    const cues = el.track.cues;
+    const cues = track.cues;
     for (let i = 0; cues && i < cues.length; i++) {
       const c = cues[i]!;
       original.push({ cue: c, start: c.startTime, end: c.endTime });
     }
-    // No addTextTrack() copy: a script-created track can never be removed from the media element.
-    const track = el.track;
     track.mode = 'disabled';
     const id = `${SIDECAR_PREFIX}${this.sidecars.length}`;
     const meta: TextTrack = { id, origin: 'sidecar', format: 'vtt', supported: true, language: sub.language, label: sub.label, forced: sub.forced, default: sub.default };
-    const s: Sidecar = { id, track, element: el, original, meta, blobUrl };
+    const s: Sidecar = { id, track, original, meta };
     this.sidecars.push(s);
     this.fillCues(s);
     this.emitTracks();
@@ -252,13 +265,8 @@ export abstract class VideoInstanceBase implements EngineInstance {
   async destroy(): Promise<void> {
     if (this.destroyed) return;
     this.destroyed = true;
-    for (const off of this.domListeners) off();
-    this.domListeners = [];
-    for (const s of this.sidecars) {
-      s.track.mode = 'disabled';
-      s.element.remove(); // also removes its TextTrack from video.textTracks
-      if (s.blobUrl) URL.revokeObjectURL(s.blobUrl);
-    }
+    for (const off of this.cleanups) off();
+    this.cleanups = [];
     this.sidecars = [];
     try {
       await this.teardown();

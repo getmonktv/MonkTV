@@ -137,7 +137,8 @@ export function createIngest(sinks: CatalogSinks, limits: IngestLimits, baseUrl?
   function flush(k: MediaKind): void {
     const s = st[k];
     if (!s.batch.length) return;
-    if (s.catList.length > s.catsSent) { queue.push({ t: 'cats', kind: k, cats: s.catList.slice() }); s.catsSent = s.catList.length; }
+    // Only the categories not sent yet: categories() appends.
+    if (s.catList.length > s.catsSent) { queue.push({ t: 'cats', kind: k, cats: s.catList.slice(s.catsSent) }); s.catsSent = s.catList.length; }
     const op: SinkOp = { t: 'rows', kind: k, rows: s.batch };
     if (s.extras) op.extras = s.extras;
     queue.push(op);

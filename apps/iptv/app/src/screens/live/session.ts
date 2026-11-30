@@ -6,9 +6,9 @@
 // to the new section, or drops it: an old index never selects another channel. SectionView has no rid column (§5.18): a
 // key is learnt from the rows a screen resolves, or looked up (learnKeys). None of this asks the provider anything.
 import { create } from 'zustand';
-import type { DataClient, ItemKey, ItemRef, PlaybackController, RowView, SectionView, SourceId } from '../../contracts';
+import type { DataClient, ItemKey, ItemRef, PlaybackController, ReadTarget, RowView, SectionView, SourceId } from '../../contracts';
 import { RowFlag } from '../../contracts';
-import { hiddenIn, lockNow } from '../../data/access';
+import { hiddenIn, isBlocked, lockNow } from '../../data/access';
 import { itemKeyOf } from '../../data/item-key';
 import { liveKeyPrefix, moveRailId, railRows } from './rail';
 
@@ -74,6 +74,16 @@ export async function resolveRow(data: DataClient, source: SourceId, i: number):
   if (s && data.section(source, 'live') === s) remember(s, itemKeyOf(row.ref), i);
   return row;
 }
+
+/** Reads row `i` of `s` for playback.play(): nothing when the lock closed, or a refresh replaced `s` (its number may be
+ *  another channel now), before its row was read. `note` runs only for a press that is still the newest. */
+export const readChannel = (data: DataClient, source: SourceId, s: SectionView | undefined, i: number, note?: () => void): ReadTarget => async (current) => {
+  if (data.section(source, 'live') !== s) return undefined;
+  const row = await resolveRow(data, source, i);
+  if (!current() || data.section(source, 'live') !== s || isBlocked(data, source, 'live', i)) return undefined;
+  if (note) note();
+  return { ref: row.ref, row, idx: i };
+};
 
 /** Looks up the keys whose index in `s` is not known yet; true when there were any. With a rid lookup (the worker's
  *  rid → index map) each key is asked directly; without one, rows are scanned in chunks until every key is found. */

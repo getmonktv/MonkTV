@@ -3,10 +3,14 @@
 // itself comes from @tuo/player-web with the build's preset ('#tuo-preset'), created lazily on the first play so neither
 // the engines nor the preset sit in the initial UI chunk.
 // One Session object per play holds its request, phase and account facts for all its attempts (first, alternate format,
-// limit retry, reconnect). The object is the generation: play() and stop() replace `sess` before they await anything, and
-// work for `s` goes on after an await only while sess === s. run() starts a session, attempt() tries once to open its
-// stream, admitOpen() is the one gate, closeStream() the one close sequence, and onStatus() alone drives background sync
-// and keep-awake.
+// limit retry, reconnect). The object is the generation: begin() and stop() replace `sess` before they await anything, and
+// work for `s` goes on after an await only while sess === s. begin() starts a session, or keeps its request for show while
+// the app is hidden; attempt() tries once to open its stream, admitOpen() is the one gate, closeStream() the one close
+// sequence, and onStatus() alone drives background sync and keep-awake.
+// Which play action is the newest is decided here alone. `pending` is the newest press or CH± whose session has not
+// started: whatever is newer replaces it, so after each wait it goes on only while it is still `pending`. A stream opens
+// only when nothing is pending: else it waits, and then passes the checks again. `owner` is the press whose screen still
+// has to show the session (it passed a signal): an abort, or a newer press that plays nothing, stops that session.
 // Provider connections (ARVIO #849 / #866 / #867): one stream lease, taken on the account identity (host + user + pass,
 // from the saved cfg), never more than the per-source "Connection limit on this device"; the previous stream is aborted,
 // stopped and released before the next one is acquired (zap, version switch, reconnect, alternate format). Every open on
@@ -25,7 +29,7 @@ import {
   type PlayResolver, type RowView, type SourceId, type StreamLease,
 } from '@tuo/source-core';
 import type { UserState } from '@tuo/catalog-store';
-import type { EpisodeKey, ItemKey, PerfMark, PlaybackController, PlaybackState, Rect, SectionView } from '../contracts';
+import type { EpisodeKey, ItemKey, ItemRef, PerfMark, PlaybackController, PlaybackState, PlayTarget, Rect, SectionView } from '../contracts';
 import { episodeKeyOf, itemKeyOf, shouldResume } from '../data/item-key';
 import type { AdmitAnswer, PlayCfg } from '../data/rpc';
 import { perSection } from '../data/section-memo';
@@ -41,6 +45,8 @@ export interface ControllerDeps {
   data: {
     section(source: SourceId, kind: MediaKind): SectionView | undefined;
     row(source: SourceId, kind: MediaKind, i: number): Promise<RowView>;
+    /** Where the playing channel is after a refresh (no provider request), or -1. */
+    indexOf(ref: ItemRef): Promise<number>;
     playCfg(source: SourceId): Promise<PlayCfg>;
     /** Best-effort account availability (Xtream user_info; concurrent callers share one request); undefined = no answer.
      *  The worker has no limit of its own: ADMIT_CAP_MS bounds the wait. */
@@ -138,7 +144,12 @@ const defaultNetwork: NonNullable<ControllerDeps['network']> = {
   }),
 };
 
-type PlayArg = Parameters<PlaybackController['play']>[0];
+/** A request with the section its index belongs to: a refresh replaces the object, and its rows may have moved. */
+type Req = PlayTarget & { of?: SectionView | undefined };
+
+/** A press that reads its request, or a CH± (`steps` from the playing channel) whose key rests (timer) or that reads its
+ *  row. `done` is when it stops being the pending one. */
+interface Pending { steps?: number; timer?: ReturnType<typeof setTimeout>; done: Promise<void>; end(): void }
 
 /** What the playlists on one account share (DESIGN §2.4). */
 interface Account {
@@ -154,8 +165,9 @@ interface Account {
 /** One play and all its attempts. The object is the generation: work for `s` is current while sess === s. */
 interface Session {
   langApplied?: boolean;
-  /** With the row's index: where CH± starts. */
-  req: PlayArg;
+  req: Req;
+  /** Its stream was closed while the app was hidden, after an error or the end of a film: only the user starts it again. */
+  closed?: boolean;
   alternateTried: boolean;
   /** The one automatic retry after a limit answer is spent (Play anyway starts without it). */
   limitRetried: boolean;
@@ -231,13 +243,15 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   let lastZapAt = -Infinity;
   /** When the last tune opened a stream (load called): the zap burst window is measured from it. */
   let lastOpenAt = -Infinity;
-  /** A CH± press whose session has not started: the key still rests (timer), or its row is being read. */
-  let tune: { pos: number; timer?: ReturnType<typeof setTimeout> } | undefined;
+  let pending: Pending | undefined;
+  /** Also the pending press, when the session is one that an older press opened and nobody shows yet. */
+  let owner: Pending | undefined;
   let progressTimer: ReturnType<typeof setInterval> | undefined;
   /** The app is hidden: no play starts. Show runs the newest one (what hide stopped, or a play made since) and restores
-   *  the layout that hide replaced with 'hidden', unless a screen chose one meanwhile. */
+   *  the layout that hide replaced with 'hidden', unless a screen chose one meanwhile. What hide found in an error, or a
+   *  film that had ended, is not saved. */
   let hidden = false;
-  let resume: { req: PlayArg; layout?: PlaybackState['layout'] } | undefined;
+  let resume: { req: Req; layout?: PlaybackState['layout'] } | undefined;
   let layoutRect: Rect | undefined;
   let verdictsRev = 0;
   let warming = false;
@@ -270,8 +284,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
           const s = sess;
           // 'idle' is the controller's own stop (only stopInternal publishes it) and 'error' is always followed by the
           // error event, which decides (recovery, retry or the error screen): neither is shown as is, and nothing is
-          // without a session (a stop in progress).
-          if (!s || status === 'idle' || status === 'error') return;
+          // without a session (a stop in progress) or after its stream was closed.
+          if (!s || s.closed || status === 'idle' || status === 'error') return;
           const patch: Partial<PlaybackState> = { status: s.phase === 'recovering' && (status === 'loading' || status === 'ready') ? 'buffering' : status };
           if (status === 'playing') {
             if (st.error) patch.error = null;
@@ -379,7 +393,17 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     return budget - releasedWithin(s.account, lag).length;
   }
   function cancelWaits(): void { for (const c of Array.from(cancels)) c(); }
-  function cancelTune(): void { if (tune) clearTimeout(tune.timer); tune = undefined; }
+  function endPending(): void {
+    const p = pending;
+    pending = undefined;
+    if (p) { clearTimeout(p.timer); p.end(); }
+  }
+  function newPending(steps?: number): Pending {
+    endPending();
+    let end = (): void => undefined;
+    const done = new Promise<void>((r) => { end = r; });
+    return pending = { ...(steps === undefined ? {} : { steps }), done, end };
+  }
   /** Resolves `p`'s value, or `fallback` after `ms` or when cancelled (stop, a new play). */
   function bounded<T>(p: Promise<T> | undefined, ms: number, fallback: T): Promise<T> {
     return new Promise<T>((resolve) => {
@@ -503,7 +527,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const lease = await guard.acquire(s.account.id, 'main');
     if (sess !== s) { lease.release(); return; }
     const h: NonNullable<typeof holder> = holder = { s, lease, counted: true };
-    lease.onRevoke(() => { h.lease = undefined; if (sess === s) void stopInternal(); });
+    lease.onRevoke(() => { h.lease = undefined; if (sess === s) { owner = undefined; void stopInternal(); } });
     const { signal } = loadAbort = new AbortController();
     const preq: import('@tuo/source-core').PlayRequest = { ref: req.ref, row: req.row };
     if (req.episode) preq.episode = req.episode;
@@ -524,6 +548,15 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     const p = await ensurePlayer();
     if (sess !== s) return;
     s.onPlayed = resolver.played ? () => resolver.played!(preq, rctx) : undefined;
+    if (pending) {
+      // Something newer will replace this stream, reuse it or leave it: until then nothing opens. The lease goes back (no
+      // stream opened on it) and the checks, whose answer would be old, run again.
+      h.counted = false;
+      releaseLease();
+      while (pending && sess === s) await pending.done;
+      if (sess === s) await start(s, o);
+      return;
+    }
     const saved = !src.live ? deps.data.user.progress(s.key) : undefined;
     if (saved && shouldResume(saved, deps.data.user.isWatched(s.key)) && src.startPosition === undefined) src.startPosition = saved.pos;
     deps.marks('zap:load-called');
@@ -574,7 +607,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
 
   async function onError(e: PlayerError): Promise<void> {
     const s = sess;
-    if (!s) return;
+    if (!s || s.closed) return;
     const status = Number(e.params?.httpStatus) || 0;
     // "This account may not open another stream now": 458/509 are the panel's own "no" (no connection registered); a
     // 403/429, which the engines map to these codes, may come from the edge after the panel's 302 (registered there).
@@ -611,32 +644,63 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     try { await start(s, o); } catch (e) { if (sess === s) await onError(classifyError(e)); }
   }
 
-  /** Starts a new session. `force` = Play anyway (after the explicit warning): its first attempt skips the account check
-   *  and the released-session rule, and a refusal ends it with no automatic retry. Never part of the request, so every
-   *  later attempt checks again. Nothing is awaited before start() begins to close: the new session replaces the old one
-   *  and its work in one step. */
-  function run(req: PlayArg, force = false): Promise<void> {
+  /** The live channel that plays or opens, whatever asked for it: it is never opened again. */
+  function playsIt(req: Req): boolean {
+    const s = sess;
+    return !!s && req.ref.kind === 'live' && !req.catchup && !s.req.catchup && !req.alternate && s.key === itemKeyOf(req.ref)
+      && !hidden && st.status !== 'idle' && st.status !== 'error' && st.status !== 'ended';
+  }
+  /** The playing channel goes on, and is the one shown. */
+  function keep(s: Session): void {
+    endPending();
+    if (sess === s && st.row !== s.req.row) set({ row: s.req.row });
+  }
+
+  /** The newest request starts a new session, or waits for show. `force` = Play anyway (after the explicit warning): its
+   *  first attempt skips the account check and the released-session rule, and a refusal ends it with no automatic retry.
+   *  Never part of the request, so every later attempt checks again. Nothing is awaited before start() begins to close:
+   *  the new session replaces the old one and its work in one step. */
+  function begin(req: Req, force = false): Promise<void> {
+    endPending();
+    const layout = resume && resume.layout;
+    if (hidden) {
+      resume = { req, ...(layout ? { layout } : {}) };
+      // An error or an ended film that hide left is over. The row is already the new one, for Player and the lock.
+      if (sess) { sess = undefined; set({ ref: undefined, status: 'idle', error: null }); }
+      set({ row: req.row, saved: true });
+      return Promise.resolve();
+    }
+    resume = undefined;
     cancelWaits();
-    cancelTune();
     void saveProgress(); // the previous session's position, read now: the write never delays the close
     const item = itemKeyOf(req.ref), key = req.episode ? episodeKeyOf(req.ref, req.episode.rid) : item, live = req.ref.kind === 'live';
     // Watch from start comes without an index: it keeps the one of the channel it plays.
-    const idx = req.idx ?? (sess && sess.key === key ? sess.req.idx : undefined);
+    const { idx, of } = req.idx === undefined && sess && sess.key === key ? sess.req : req;
     const s: Session = sess = {
-      req: Object.assign({}, req, { idx }), key, phase: 'starting', alternateTried: false, limitRetried: force,
+      req: Object.assign({}, req, { idx, of }), key, phase: 'starting', alternateTried: false, limitRetried: force,
       account: accountOf(req.ref.source), limit: 1, canAdmit: false, // start() sets them before anything reads them
     };
-    set({ status: 'loading', ref: req.ref, row: req.row, key, error: null, waiting: undefined, currentTime: 0, live: live && !req.catchup,
-      catchup: req.catchup });
+    set({ status: 'loading', ref: req.ref, row: req.row, key, error: null, waiting: undefined, saved: undefined, currentTime: 0,
+      live: live && !req.catchup, catchup: req.catchup, ...(layout && st.layout === 'hidden' ? { layout } : {}) });
     if (live) void deps.data.user.pushHistory(item).catch(() => undefined);
     return attempt(s, { skip: force });
   }
 
-  async function stopInternal(): Promise<void> {
+  /** Show runs what hide saved, unless a press that is newer still reads its request. */
+  function resumeSaved(): Promise<void> {
+    return hidden || pending || !resume ? Promise.resolve() : begin(resume.req);
+  }
+
+  /** What every close of a session starts with. A press that still reads its request goes on. */
+  function endWork(): void {
     cancelWaits();
-    cancelTune();
+    if (pending && pending.steps !== undefined) endPending();
     clearInterval(progressTimer);
     void saveProgress(); // reads the position now: the write never delays the close
+  }
+
+  async function stopInternal(): Promise<void> {
+    endWork();
     sess = undefined;
     // With the session goes its ref: screens have nothing to step from or reuse. The layer is hidden at once too, but the
     // status (and with it background sync) changes only when the stream is closed. The row stays: Player shows it.
@@ -662,30 +726,36 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     return sec && defaultOrder(sec);
   }
 
-  function tuneTo(me: NonNullable<typeof tune>, list: ArrayLike<number>, delta: 1 | -1): void {
-    const s = sess;
-    if (!s) return;
-    const source = s.req.ref.source, sec = deps.data.section(source, 'live');
-    const blocked = (i: number): boolean => !!deps.blocked && deps.blocked(source, i);
-    // Separator rows and the rows behind the parental PIN never play (a list handed in by a screen may still carry them).
-    let p = me.pos, skipped = 0;
-    while (sec && skipped < list.length && (((sec.flags[list[p]!] ?? 0) & RowFlag.separator) || blocked(list[p]!))) {
-      p = (p + delta + list.length) % list.length;
-      skipped++;
+  /** Reads the row `steps` channels away from the playing one, and plays it. Separator rows and the rows behind the
+   *  parental PIN do not count and never play (a list handed in by a screen may still carry them). */
+  async function tune(me: Pending): Promise<void> {
+    const s = sess, steps = me.steps;
+    if (!s || !steps) { if (s) keep(s); return; }         // CH+ and CH-: back on the playing channel
+    const { source } = s.req.ref, section = (): SectionView | undefined => deps.data.section(source, 'live');
+    for (let sec = section(); sec && s.req.idx !== undefined && s.req.of !== sec; sec = section()) {
+      const idx = await deps.data.indexOf(s.req.ref).catch(() => -1);
+      if (pending !== me) return;
+      if (section() === sec) s.req = Object.assign({}, s.req, { idx, of: sec });
     }
-    /** Nothing to open: the playing channel goes on and is the one shown. */
-    const drop = (): void => { tune = undefined; if (sess === s) set({ row: s.req.row }); };
-    if (skipped === list.length) { drop(); return; }
+    const sec = section(), list = zapList(s);
+    if (!sec || !list || !list.length) { keep(s); return; }
+    const blocked = (i: number): boolean => !!deps.blocked && deps.blocked(source, i);
+    const n = list.length, delta = steps > 0 ? 1 : -1;
+    let p = posIn(list, s.req.idx);
+    if (p < 0) p = delta > 0 ? -1 : 0;
+    for (let left = Math.abs(steps), skipped = 0; left;) {
+      p = (p + delta + n) % n;
+      if (!((sec.flags[list[p]!] ?? 0) & RowFlag.separator) && !blocked(list[p]!)) { left--; skipped = 0; }
+      else if (++skipped === n) { keep(s); return; }      // nothing to open
+    }
     const idx = list[p]!;
-    me.pos = p;
-    deps.data.row(source, 'live', idx).then((row) => {
-      if (tune !== me) return;
-      if (blocked(idx)) drop(); else void run({ ref: row.ref, row, idx }); // the lock may close while the row is read
-    }, () => {
-      if (tune !== me) return;
-      if (blocked(idx)) drop(); else tune = undefined;
-    });
-    if (sec) set({ row: { ref: s.req.ref, name: sec.name(idx), ext: sec.ext[idx] ?? 0 } });
+    const read = deps.data.row(source, 'live', idx).catch(() => undefined);
+    set({ row: { ref: s.req.ref, name: sec.name(idx), ext: sec.ext[idx] ?? 0 } });
+    const row = await read;
+    if (pending !== me) return;
+    if (section() !== sec) { await tune(me); return; }    // a refresh: the row may be another channel
+    const req: Req | undefined = row && !blocked(idx) ? { ref: row.ref, row, idx, of: sec } : undefined; // the lock may close while it is read
+    if (!req || playsIt(req)) keep(s); else await begin(req);
   }
 
   /** Verdicts for every container, live or not (films and series share theirs), in one pass, then one change
@@ -701,34 +771,60 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   }
 
   const api: AppPlaybackController = {
-    play(req) {
-      if (hidden) { resume = Object.assign({}, resume, { req }); return Promise.resolve(); }
-      return run(req);
+    async play(what, signal) {
+      if (signal && signal.aborted) return false;
+      const me = newPending();
+      if (owner) owner = me;                              // it answers for the stream that nobody shows yet
+      /** This press plays nothing (any more). */
+      const drop = (): void => {
+        if (owner === me) void api.stop();
+        else if (pending === me) { endPending(); void resumeSaved(); }
+      };
+      if (signal) signal.addEventListener('abort', drop);
+      try {
+        const target = typeof what === 'function' ? await what(() => pending === me).catch(() => undefined) : what;
+        if (pending !== me) return false;
+        if (!target) { drop(); return false; }
+        const req: Req = Object.assign({}, target, { of: deps.data.section(target.ref.source, target.ref.kind) });
+        owner = signal && me;
+        if (sess && playsIt(req)) {
+          sess.req = Object.assign({}, sess.req, req.idx === undefined ? {} : { idx: req.idx, of: req.of });
+          keep(sess);
+        } else await begin(req);
+        return !signal || owner === me;
+      } finally {
+        if (owner === me) owner = undefined;
+        if (signal) signal.removeEventListener('abort', drop);
+      }
     },
     retry(o) {
       const s = sess;
       if (!s) return Promise.resolve();
       reconnects.delete(s.key); // Retry starts a fresh recovery budget
-      return run(s.req, !!(o && o.force));
+      return begin(s.req, !!(o && o.force));
     },
     zap(delta) {
       const s = sess;
-      if (!s || s.req.ref.kind !== 'live') return;
+      // An older press opened what nobody shows yet and the pending one replaces it: there is nothing to step from.
+      if (!s || hidden || s.req.ref.kind !== 'live' || (pending && owner === pending)) return false;
       const list = zapList(s);
-      if (!list || !list.length) return;
-      let pos = tune ? tune.pos : posIn(list, s.req.idx);
-      if (pos < 0) pos = delta > 0 ? -1 : 0;
+      if (!list || !list.length) return false;
       const t = Date.now();
       // Part of a burst: within 1.5 s of the previous press, within 4 s of the last tune that opened a stream, or a tune
       // still pending. A burst opens one stream, 500 ms after its last press; an isolated CH± tunes at once.
-      const burst = t - lastZapAt < ZAP_WINDOW_MS || t - lastOpenAt < ZAP_BURST_WINDOW_MS || (tune !== undefined && tune.timer !== undefined);
+      const burst = t - lastZapAt < ZAP_WINDOW_MS || t - lastOpenAt < ZAP_BURST_WINDOW_MS || !!(pending && pending.timer);
       lastZapAt = t;
-      cancelTune();
-      const me: NonNullable<typeof tune> = tune = { pos: (pos + delta + list.length) % list.length };
-      if (!burst) { tuneTo(me, list, delta); return; }
-      me.timer = setTimeout(() => { me.timer = undefined; tuneTo(me, list, delta); }, ZAP_DELAY_MS);
+      const me = newPending(((pending && pending.steps) || 0) + delta);
+      if (burst) me.timer = setTimeout(() => { delete me.timer; void tune(me); }, ZAP_DELAY_MS);
+      else void tune(me);
+      return true;
     },
-    stop() { resume = undefined; return stopInternal(); },
+    stop(o) {
+      resume = owner = undefined;
+      if (!(o && o.keepPress)) endPending();
+      if (st.saved) set({ saved: undefined });
+      return stopInternal();
+    },
     // Without a rect the previous preview/mini box is kept (Back from full screen to the preview pane).
     layout(mode, rect) { if (rect) layoutRect = rect; set({ layout: mode }); },
     rect: () => layoutRect,
@@ -747,11 +843,12 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     selectText(id) { if (player) player.selectTextTrack(id); },
     togglePause() {
       if (!player || !sess) return;
+      if (sess.closed) { if (st.status === 'ended') void begin(sess.req); return; }
       if (st.status === 'playing' || st.status === 'buffering') player.pause();
       else if (st.status === 'paused' || st.status === 'ready' || st.status === 'ended') void player.play().catch(() => undefined);
     },
     seekBy(seconds) {
-      if (!player || !sess || st.live) return;
+      if (!player || !sess || sess.closed || st.live) return;
       const { currentTime, duration } = player.getState();
       const max = Number.isFinite(duration) && duration > 0 ? duration - 1 : Infinity;
       void player.seek(Math.max(0, Math.min(max, currentTime + seconds))).catch(() => undefined);
@@ -760,17 +857,21 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     setZapList(source, order) { zapLists.set(source, order); },
     async setHidden(h) {
       hidden = h;
-      if (h) {
-        if (sess) {
-          resume = { req: sess.req, layout: st.layout };
-          await stopInternal();
-        }
-      } else if (resume) {
-        const { req, layout } = resume;
-        resume = undefined;
+      const s = sess;
+      if (!h) {
         cfgCache.clear(); // re-resolve (Stalker/tmp links need it)
-        if (layout && st.layout === 'hidden') set({ layout });
-        await run(req);
+        await resumeSaved();
+      } else if (s && (st.status === 'error' || (st.status === 'ended' && !st.live))) {
+        // Show brings back this error, or the ended film, and only the user plays it again. The new object ends the
+        // automatic retry or the alternate format that may be on its way.
+        endWork();
+        sess = Object.assign({}, s, { closed: true });
+        set({ row: s.req.row, waiting: undefined });
+        await closeStream();
+      } else if (s) {
+        resume = { req: s.req, layout: st.layout };
+        set({ saved: true });
+        await stopInternal();
       }
     },
     saveProgress,

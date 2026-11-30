@@ -12,7 +12,7 @@ import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { Screen as PlayerScreen } from '../player/index';
 import { PinPrompt } from '../access/PinPrompt';
 import { PREF } from '../settings/prefs';
-import { Screen, variantsOf } from './index';
+import { Screen } from './index';
 import { cellRenderProbe } from './ChannelRow';
 import { findByNumber, groupNumbers, initials, numbering } from './channels';
 import { buildRail, RUN_MIN, runPrefix, sectionStats, visibleRail } from './rail';
@@ -254,17 +254,17 @@ describe('Live: a play that is still starting', () => {
     expect(pushes(h)).toBe(0);
   });
 
-  it('leaving while the preview is measured stops it once and sets no layout', async () => {
+  it('leaving while the preview is measured sets no layout any more (the Shell stops the preview: start-play.limits)', async () => {
     const { h, r } = await mount(harness(), { okPreviews: 1 });
     await ok(3);
     for (let k = 0; k < 20; k++) await act(async () => { await Promise.resolve(); }); // no timer: the box is still measured
-    expect(h.playback.state().status).toBe('playing');
-    expect(h.playback.callsOf('layout')).toHaveLength(0);
+    expect(h.playback.state()).toMatchObject({ status: 'playing', layout: 'preview' }); // the stream has its picture at once
     r.unmount();
-    expect(h.playback.callsOf('stop')).toHaveLength(1);
+    await h.playback.stop();
+    const layouts = h.playback.callsOf('layout').length;
     await flush(50);
-    expect(h.playback.callsOf('stop')).toHaveLength(1);
-    expect(h.playback.callsOf('layout')).toHaveLength(0);
+    expect(h.playback.callsOf('layout')).toHaveLength(layouts);
+    expect(h.playback.state().layout).toBe('hidden');
   });
 
   it('a source change during play() stops it', async () => {
@@ -293,7 +293,7 @@ describe('Live: a play that is still starting', () => {
       expect(h.playback.callsOf('play').map((c) => c.args[0].ref.rid)).toEqual([1004]);
       expect(useLiveSession.getState().recent).toEqual([4]);
       expect(pushes(h)).toBe(params ? 0 : 1);
-      expect(h.playback.callsOf('layout')).toHaveLength(params ? 1 : 0);
+      expect(new Set(h.playback.callsOf('layout').map((c) => c.args[0]))).toEqual(new Set(params ? ['preview'] : [])); // set, then measured
       r.unmount();
       expect(h.playback.callsOf('stop')).toHaveLength(0);
     }
@@ -443,7 +443,7 @@ describe('Live: CH± while an OK still reads its row', () => {
     expect(useLiveSession.getState().recent).toEqual([next - 1000, 3]); // the channel CH± opened, never row 6
   });
 
-  it.each([['full screen', undefined], ['preview first', previews]])('%s: an older play that is still opening is shown on the zapped channel', async (_n, params) => {
+  it.each([['full screen', undefined], ['preview first', previews]])('%s: with an older play that is still opening there is nothing to step from: the OK plays', async (_n, params) => {
     const h = harness();
     const g = gate();
     const x = realPlayback(h, { active: 0, max: 5, hold: g.wait });
@@ -457,13 +457,13 @@ describe('Live: CH± while an OK still reads its row', () => {
     await flush(50);
     rows[0]!.open();
     await flush(5_000);
-    expect(x.loads).toEqual([1004]);
+    expect(x.loads).toEqual([1006]);
     expect(x.leases).toBe(1);
     expect(pushes(h)).toBe(params ? 0 : 1);
     expect(x.playback.state().layout).toBe(params ? 'preview' : 'hidden'); // Player sets 'full' when it opens
   });
 
-  it.each([['full screen', undefined], ['preview first', previews]])('%s: an older play that opened meanwhile is shown too', async (_n, params) => {
+  it.each([['full screen', undefined], ['preview first', previews]])('%s: the older play opens nothing while the OK reads its row, and CH± leaves the OK', async (_n, params) => {
     const h = harness();
     const g = gate();
     const x = realPlayback(h, { active: 0, max: 5, hold: g.wait });
@@ -473,14 +473,14 @@ describe('Live: CH± while an OK still reads its row', () => {
     const rows = holdRows(h);
     await ok(6);
     g.open();
-    await flush(5_000);                                   // 1003 plays, not shown: the OK on 6 is newer
-    expect(x.loads).toEqual([1003]);
+    await flush(5_000);                                   // the OK on 6 is newer than 1003
+    expect([x.loads, x.leases]).toEqual([[], 0]);
     expect(pushes(h)).toBe(0);
     expect(x.playback.state().layout).toBe('hidden');
     press('PageUp');
     rows[0]!.open();
     await flush(5_000);
-    expect(x.loads).toEqual([1003, 1004]);
+    expect(x.loads).toEqual([1006]);
     expect(pushes(h)).toBe(params ? 0 : 1);
     expect(x.playback.state().layout).toBe(params ? 'preview' : 'hidden');
     r.unmount();                                          // handed over: leaving stops nothing
@@ -488,17 +488,16 @@ describe('Live: CH± while an OK still reads its row', () => {
     expect(x.leases).toBe(1);
   });
 
-  it('an older play replaced while its preview is measured is shown too', async () => {
+  it('CH± from a preview that is still measured: the OK that reads its row opens nothing', async () => {
     const h = harness();
     const x = realPlayback(h, { active: 0, max: 5 });
     await mount(h, previews);
     await ok(3);
     for (let k = 0; k < 30; k++) await act(async () => { await Promise.resolve(); }); // no timer: the box is still measured
-    expect(x.playback.state()).toMatchObject({ status: 'playing', layout: 'hidden' });
+    expect(x.playback.state()).toMatchObject({ status: 'playing', layout: 'preview' });
     holdRows(h);
     await ok(6);
     await flush(5_000);
-    expect(x.playback.state().layout).toBe('hidden');
     press('PageUp');
     await flush(5_000);
     expect(x.loads).toEqual([1003, 1004]);
@@ -827,11 +826,11 @@ describe('Live: what rebuilds the rail and the list', () => {
     const s = h.data.section(FAKE_SOURCE_ID, 'live')!;
     await h.data.user.setFavorite(`${FAKE_SOURCE_ID}|live|7777`, true);
     useLiveSession.setState({ source: FAKE_SOURCE_ID, railId: 'fav' });
-    const lookup = vi.spyOn(h.data, 'indexOf').mockReturnValue(-1);
+    const lookup = vi.spyOn(h.data, 'indexOf').mockResolvedValue(-1);
     await mount(h);
     expect(lookup).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('live-row-0')).toBeNull();
-    lookup.mockReturnValue(5);
+    lookup.mockResolvedValue(5);
     const next = { ...s };
     h.data.section = () => next;
     await act(async () => { h.data.emitSync({ source: FAKE_SOURCE_ID, phase: 'idle' }); });
@@ -877,7 +876,7 @@ describe('Live model', () => {
   it('per-section data is built once and again for a new section object, even with the same rev', () => {
     const s = harness().data.section(FAKE_SOURCE_ID, 'live')!;
     const order = vi.spyOn(s, 'order');
-    const builders = [sectionStats, numbering, (x: typeof s) => variantsOf(x, 1)];
+    const builders = [sectionStats, numbering];
     for (const build of builders) {
       order.mockClear();
       const first = build(s);
@@ -891,7 +890,6 @@ describe('Live model', () => {
     const one = { ...s, count: 2, flags: Uint8Array.of(RowFlag.separator, RowFlag.archive), categories: [], order: () => Uint32Array.of(0, 1) };
     expect(sectionStats(one)).toEqual({ counts: new Uint32Array(0), archive: Uint32Array.of(1), channels: 1 });
     expect(Array.from(numbering(one).bySeq)).toEqual([0, 1]);
-    expect(variantsOf(one, 1)).toEqual([1]);
   });
 
   it('blockedRows follows the locks on the same section', () => {
@@ -1095,7 +1093,7 @@ describe('Live parental locks', () => {
     const [a, b] = [s.members(0)[1]!, s.members(0)[2]!], c = s.members(1)[1]!;
     const name = s.name.bind(s);
     vi.spyOn(s, 'name').mockImplementation((i) => (i === a ? 'Uno HD' : i === b ? 'Uno FHD' : i === c ? 'Uno 4K' : name(i)));
-    expect(variantsOf(s, a)).toEqual([a, b, c]);
+    h.data.groupOf = async () => [a, b, c];
     await mount(h);
     const feeds = () => screen.queryAllByTestId(/^live-feed-\d+$/).map((e) => e.textContent);
     await act(async () => { await setFocus('live-ch-1'); });
@@ -1112,6 +1110,23 @@ describe('Live parental locks', () => {
     act(lockNow);
     await flush(50);
     expect(feeds()).toEqual([]);
+  });
+
+  it('the feed picker stays closed when the lock closed, the focus moved or the rows changed while the group was read', async () => {
+    for (const act3 of [lockNow, () => setFocus('live-ch-2'), (h: Harness) => { const next = { ...h.data.section(FAKE_SOURCE_ID, 'live')! }; h.data.section = () => next; }]) {
+      const { h, s } = await lockedHarness();
+      unlock();
+      const a = s.members(0)[1]!, c = s.members(1)[1]!, g = gate();
+      h.data.groupOf = async () => { await g.wait; return [a, c]; };
+      const { r } = await mount(h);
+      await act(async () => { await setFocus('live-ch-1'); });
+      press('i');
+      await act(async () => { await act3(h); });
+      g.open();
+      await flush(50);
+      expect(screen.queryByTestId('live-feeds')).toBeNull();
+      r.unmount();
+    }
   });
 
   it('digits typed faster than renders count, extra ones are not tries, and a lockout shows in every prompt', async () => {

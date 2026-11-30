@@ -172,6 +172,40 @@ describe('Player screen', () => {
     expect(screen.getByTestId('player-hud').textContent).toContain(strings.en.loading);
   });
 
+  it('shows the connections of the last account answer, only when both numbers are known, and asks nothing', async () => {
+    const { h } = await open();
+    const line = () => screen.queryByTestId('player-connections')?.textContent;
+    const checkedAt = Date.now(), before = h.data.calls.length;
+    const answer = async (info: { activeConnections?: number; maxConnections?: number } | undefined) => {
+      await act(async () => {
+        if (info) h.data.accounts.set(FAKE_SOURCE_ID, { info, checkedAt }); else h.data.accounts.delete(FAKE_SOURCE_ID);
+        h.data.emitSync(h.data.sync.status());
+      });
+    };
+    expect(line()).toBeUndefined();
+    await answer({ maxConnections: 3 });
+    expect(line()).toBeUndefined();
+    await answer({ activeConnections: 1 });
+    expect(line()).toBeUndefined();
+    await answer({ activeConnections: 0, maxConnections: 3 });
+    expect(line()).toBe(`Connections 0 of 3 (last known, ${fmtTime(Math.floor(checkedAt / 1000))})`);
+    await answer(undefined);
+    expect(line()).toBeUndefined();
+    expect(h.data.calls.length).toBe(before);
+    expect(strings.it.connections).toContain('Connessioni {active} di {max}');
+  });
+
+  it('a film that ended offers Play', async () => {
+    const h: Harness = harness();
+    const row = { ref: { source: FAKE_SOURCE_ID, kind: 'movie' as const, rid: 1 }, name: 'A movie', ext: 3, containerExt: 3 };
+    await h.playback.play({ ref: row.ref, row });
+    renderWith(h, <Screen nav={h.nav} />);
+    await flush(10);
+    expect(screen.getByTestId('player-playpause').getAttribute('aria-label')).toBe(strings.en.pause);
+    await act(async () => { h.playback.setState({ status: 'ended' }); });
+    expect(screen.getByTestId('player-playpause').getAttribute('aria-label')).toBe(strings.en.play);
+  });
+
   it('shows typed error messages', async () => {
     const { h } = await open();
     await act(async () => { h.playback.setState({ status: 'error', error: makeError('NETWORK_CORS') }); });

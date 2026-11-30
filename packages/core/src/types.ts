@@ -465,7 +465,11 @@ export interface CanPlayResult {
 }
 
 export interface CanPlayOptions {
-  /** 'manifest' parses the manifest with the selected library; 'sniff' reads the first 4 KiB. Default 'none'. */
+  /**
+   * 'manifest' parses the manifest with the selected library; 'sniff' reads the first 4 KiB. Default 'none'.
+   * Both make a request, so they only run while this player has no stream (open, opening or still closing);
+   * otherwise the result is the one without inspection. A load() aborts an inspection in progress.
+   */
   inspect?: 'none' | 'manifest' | 'sniff';
   timeoutMs?: number;
   signal?: AbortSignalLike;

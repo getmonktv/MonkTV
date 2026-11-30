@@ -46,7 +46,7 @@ describe('SyncScheduler', () => {
     const fresh = steps({ horizon: () => Date.now() / 1000 + 3 * 86400, last: { lists: Date.now(), epg: Date.now() } });
     const s2 = new SyncScheduler(fresh, opts());
     fresh.live = async (id) => { fresh.calls.push(`live:${id}`); void s2.enqueue(id, 'epg'); return 'ok'; };
-    await s2.enqueue('src_a', 'lists');
+    await s2.enqueue('src_a', 'full');
     await vi.advanceTimersByTimeAsync(0);
     expect(fresh.calls.filter((c) => c.startsWith('epg:'))).toEqual(['epg:src_a']);
   });
@@ -109,10 +109,72 @@ describe('SyncScheduler', () => {
     st.phase = (id, p, e) => { phases.push(`${p}:${id}${e ? `:${(e as Error).message}` : ''}`); };
     st.vod = async (id) => { if (id === 'src_a') throw new Error('vod'); };
     const s = new SyncScheduler(st, opts());
-    await Promise.all([s.enqueue('src_a', 'full'), s.enqueue('src_b', 'lists')]);
+    await Promise.all([s.enqueue('src_a', 'full'), s.enqueue('src_b', 'full')]);
     await vi.advanceTimersByTimeAsync(0);
     const ok = ['account', 'live', 'derive', 'vod'];
     expect(phases).toEqual([...ok.map((p) => `${p}:src_a`), 'error:src_a:vod', ...[...ok, 'derive', 'idle'].map((p) => `${p}:src_b`)]);
+  });
+
+  it('a promise ends with the last queued work of its source, not when its run starts', async () => {
+    const st = steps({ last: { lists: Date.now(), epg: Date.now() }, horizon: () => Date.now() / 1000 + 86400 });
+    const log: string[] = [];
+    st.phase = (id, p) => { if (p === 'idle') log.push(`end ${id}`); };
+    st.live = async () => { await new Promise((r) => { setTimeout(r, 100); }); return 'ok'; };
+    const s = new SyncScheduler(st, opts());
+    const done = (id: string) => () => { log.push(`done ${id}`); };
+    const all = [s.enqueue('src_a', 'full').then(done('src_a')), s.enqueue('src_b', 'full').then(done('src_b'))];
+    await vi.advanceTimersByTimeAsync(300);
+    await Promise.all(all);
+    expect(log).toEqual(['end src_a', 'done src_a', 'end src_b', 'done src_b']);
+    // A request made just after the queue emptied still runs.
+    const next = s.enqueue('src_c', 'full').then(() => s.enqueue('src_d', 'full'));
+    await vi.advanceTimersByTimeAsync(300);
+    await next;
+    expect(log.slice(4)).toEqual(['end src_c', 'end src_d']);
+  });
+
+  it('a run queued by a step of the same source belongs to the same request', async () => {
+    const st = steps();
+    const s = new SyncScheduler(st, opts());
+    let first = true;
+    st.live = async (id) => { st.calls.push(`live:${id}`); if (!first) return 'ok'; first = false; void s.enqueue(id, 'full'); return 'stop'; };
+    await s.enqueue('src_a', 'full');
+    expect(st.calls).toEqual(['account:src_a', 'live:src_a', 'account:src_a', 'live:src_a', 'derive:src_a', 'vod:src_a', 'derive:src_a', 'epg:src_a']);
+  });
+
+  it('an automatic list refresh that waits and the user\'s refresh are one run', async () => {
+    const st = steps({ last: { lists: Date.now() - LIST_TTL_MS, epg: Date.now() }, horizon: () => Date.now() / 1000 + 86400 });
+    const s = new SyncScheduler(st, opts());
+    s.start(() => ['src_b']);
+    s.setActivity({ playing: true });
+    const a = s.enqueue('src_a', 'full');
+    await vi.advanceTimersByTimeAsync(2_000);          // the stale check queues src_b behind src_a
+    const b = s.enqueue('src_b', 'full');
+    s.setActivity({ playing: false });
+    await Promise.all([a, b]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(st.calls.filter((c) => c === 'live:src_b').length).toBe(1);
+  });
+
+  it('cancel drops what waits and ends the run before its next step, also while paused; its promises settle', async () => {
+    const st = steps();
+    const s = new SyncScheduler(st, opts());
+    let release!: () => void;
+    st.account = async (id) => { st.calls.push(`account:${id}`); await new Promise<void>((r) => { release = r; }); return 'ok'; };
+    const a = s.enqueue('src_a', 'full'), b = s.enqueue('src_b', 'full');
+    await vi.advanceTimersByTimeAsync(0);
+    s.cancel('src_a');
+    s.cancel('src_b');
+    await b;
+    release();
+    await a;
+    expect(st.calls).toEqual(['account:src_a']);
+    s.setActivity({ playing: true });
+    const c = s.enqueue('src_c', 'full');
+    await vi.advanceTimersByTimeAsync(0);
+    s.cancel('src_c');
+    await c;
+    expect(st.calls).toEqual(['account:src_a', 'paused:src_c']);
   });
 
   it('an inactive account stops the run before any list step', async () => {

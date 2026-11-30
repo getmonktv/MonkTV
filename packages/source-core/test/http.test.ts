@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { classifyFinalUrl, createAccountMeter, createConnectionGuard, createHttpRouter, isHttpError } from '../src/index';
 import type { HttpRouterOptions } from '../src/index';
-import { enc, scriptedFetch } from './helpers';
+import type { FetchLike, ResponseLike } from '../src/index';
+import { enc, fakeResponse, scriptedFetch } from './helpers';
 
 const H = 'http://panel.example.test';
 const timers = (): Pick<HttpRouterOptions, 'now' | 'setTimeout' | 'clearTimeout'> => ({
@@ -100,6 +101,22 @@ describe('HttpRouter lanes', () => {
   });
 });
 
+describe('POST', () => {
+  it.each([true, false])('a JSON body makes it a POST with its headers (CORS applies: %s); a GET has none where CORS applies', async (corsApplies) => {
+    const seen: unknown[] = [];
+    const fetch: FetchLike = (url, init) => { seen.push([url, init?.method, init?.body, init?.headers]); return Promise.resolve(fakeResponse({ body: '{}' })); };
+    const r = createHttpRouter({ fetch, canSetForbiddenHeaders: false, corsApplies }, timers());
+    const headers = { Authorization: 'Client="x"', 'content-type': 'text/plain' };
+    const all = r.for(H).get(`${H}/login`, { post: '{"a":1}', headers }).then(() => r.for(H).get(`${H}/list`, { headers }));
+    await tick(1000);
+    await all;
+    expect(seen).toEqual([
+      [`${H}/login`, 'POST', '{"a":1}', { Authorization: 'Client="x"', 'Content-Type': 'application/json' }],
+      [`${H}/list`, 'GET', undefined, corsApplies ? undefined : { Authorization: 'Client="x"' }],
+    ]);
+  });
+});
+
 describe('cooldowns', () => {
   it('401/403 → auth cooldown 300 s for the host', async () => {
     const fetch = scriptedFetch(() => 0, (u) => (u.endsWith('/denied') ? { status: 401 } : { body: '{}' }));
@@ -122,6 +139,19 @@ describe('cooldowns', () => {
     expect(await kindOf(r.for(H).get(`${H}/ok`, { lane: 'foreground' }))).toBe('cooldown');
     await tick(20);
     expect(await kindOf(r.for(H).get(`${H}/ok`, { lane: 'foreground' }))).toBe('ok');
+  });
+});
+
+describe('retryAt', () => {
+  it('a response that blocks the host says until when; other responses do not', async () => {
+    const fetch = scriptedFetch(() => 0, (u) => (u.endsWith('/busy') ? { status: 429, headers: { 'Retry-After': '5' } }
+      : u.endsWith('/missing') ? { status: 404 } : { body: '{}' }));
+    const r = createHttpRouter({ fetch, canSetForbiddenHeaders: false, corsApplies: false }, { ...timers(), policy: { minSpacingMs: 0 } });
+    expect((await r.for(H).get(`${H}/ok`)).retryAt).toBeUndefined();
+    expect((await r.for(H).get(`${H}/missing`)).retryAt).toBeUndefined();
+    const busy = await r.for(H).get(`${H}/busy`);
+    expect(busy.retryAt).toBe(Date.now() + 30_000);
+    expect(await r.for(H).get(`${H}/ok`).catch((e) => e.retryAt)).toBe(busy.retryAt);
   });
 });
 
@@ -270,5 +300,183 @@ describe('router + account meter', () => {
     expect(fetch.calls.length).toBe(0);
     holdBg(); a.release();
     expect(meter.api + meter.streams).toBe(0);
+  });
+});
+
+describe('background requests that waited for a meter slot', () => {
+  const setup = () => {
+    const meter = createAccountMeter(1);
+    const state = { paused: false };
+    const fetch = scriptedFetch(() => 0, (u) => (u.endsWith('/denied') ? { status: 401 } : { body: 'ok' }));
+    const r = createHttpRouter({ fetch, canSetForbiddenHeaders: false, corsApplies: false },
+      { ...timers(), policy: { minSpacingMs: 0 }, meterFor: () => meter, paused: () => state.paused });
+    const urls = (): string[] => fetch.calls.map((c) => c.url);
+    return { meter, state, r, urls };
+  };
+
+  it('a pause that starts during the wait holds it: no request, no slot kept, still first in its lane', async () => {
+    const { meter, state, r, urls } = setup();
+    const slot = await meter.acquireApi('foreground');
+    const first = r.for(H).get(`${H}/first`, { lane: 'background', as: 'text' });
+    const second = r.for(H).get(`${H}/second`, { lane: 'background', as: 'text' });
+    await tick(0);
+    state.paused = true; // playback starts
+    slot();
+    await tick(5000);
+    expect(urls()).toEqual([]);
+    expect(meter.api).toBe(0); // the account check can run
+    expect((await r.for(H).get(`${H}/account`, { lane: 'foreground', as: 'text' })).text).toBe('ok');
+    state.paused = false;
+    r.resume();
+    await Promise.all([tick(10), first, second]);
+    expect(urls()).toEqual([`${H}/account`, `${H}/first`, `${H}/second`]);
+    expect(meter.api).toBe(0);
+  });
+
+  it('aborted while held by the pause: leaves the lane and never starts', async () => {
+    const { meter, state, r, urls } = setup();
+    const slot = await meter.acquireApi('foreground');
+    const ac = new AbortController();
+    const first = kindOf(r.for(H).get(`${H}/first`, { lane: 'background', as: 'text', signal: ac.signal }));
+    const second = r.for(H).get(`${H}/second`, { lane: 'background', as: 'text' });
+    await tick(0);
+    state.paused = true;
+    slot();
+    await tick(10);
+    ac.abort();
+    expect(await first).toBe('aborted');
+    state.paused = false;
+    r.resume();
+    await Promise.all([tick(10), second]);
+    expect(urls()).toEqual([`${H}/second`]);
+    expect(meter.api).toBe(0);
+  });
+
+  it('a host cooldown that starts during the wait ends it without a request', async () => {
+    const { meter, r, urls } = setup();
+    const slot = await meter.acquireApi('foreground');
+    const bg = kindOf(r.for(H).get(`${H}/bg`, { lane: 'background', as: 'text' }));
+    const fg = r.for(H).get(`${H}/denied`, { lane: 'foreground' });
+    await tick(0);
+    slot();
+    expect((await fg).status).toBe(401);
+    await tick(10);
+    expect(await bg).toBe('cooldown');
+    expect(urls()).toEqual([`${H}/denied`]);
+    expect(meter.api).toBe(0);
+  });
+});
+
+describe('bodies that stall or have no stream', () => {
+  const never = (): Promise<never> => new Promise(() => undefined);
+  /** Answers with the chunks, then never again. */
+  const stalling = (n: number) => {
+    const s = { cancelled: 0, reads: 0 };
+    const body = { getReader: () => ({
+      read: () => (s.reads++ < n ? Promise.resolve({ done: false, value: enc('x') }) : never()),
+      cancel: () => { s.cancelled++; return Promise.resolve(); },
+    }) };
+    return { s, body };
+  };
+  const setup = (res: (url: string) => ResponseLike, policy: NonNullable<HttpRouterOptions['policy']> = {}) => {
+    const meter = createAccountMeter(1);
+    const signals: AbortSignal[] = [];
+    const fetch: FetchLike = (url, init) => {
+      signals.push(init!.signal as AbortSignal);
+      return Promise.resolve(url.endsWith('/account') ? fakeResponse({ body: 'ok' }, url) : res(url));
+    };
+    const r = createHttpRouter({ fetch, canSetForbiddenHeaders: false, corsApplies: false },
+      { ...timers(), policy: { minSpacingMs: 0, ...policy }, meterFor: () => meter });
+    return { meter, r, signals };
+  };
+
+  it('no data for bodyIdleMs: timeout, the body is cancelled and the account check gets the slot', async () => {
+    const { s, body } = stalling(1);
+    const { meter, r, signals } = setup((u) => ({ ...fakeResponse({}, u), body }));
+    const res = await r.for(H).get(`${H}/list`, { as: 'bytes', lane: 'background' });
+    await res.body!.read();
+    const account = r.for(H).get(`${H}/account`, { lane: 'foreground', as: 'text' });
+    const read = kindOf(res.body!.read());
+    await tick(29_999);
+    expect(meter.api).toBe(1);
+    await tick(1);
+    expect(await read).toBe('timeout');
+    expect(s.cancelled).toBeGreaterThan(0);
+    expect(signals[0]!.aborted).toBe(true);
+    expect((await account).text).toBe('ok');
+    expect(meter.api).toBe(0);
+  });
+
+  it('each chunk starts the time again, and a body that is not being read never times out', async () => {
+    let send: (v: Uint8Array) => void = () => undefined;
+    const body = { getReader: () => ({
+      read: () => new Promise<{ done: boolean; value: Uint8Array }>((res) => { send = (value) => res({ done: false, value }); }),
+      cancel: () => Promise.resolve(),
+    }) };
+    const { meter, r } = setup((u) => ({ ...fakeResponse({}, u), body }), { bodyIdleMs: 1000 });
+    const res = await r.for(H).get(`${H}/list`, { as: 'bytes', lane: 'background' });
+    for (let i = 0; i < 3; i++) {
+      const read = res.body!.read();
+      await tick(900);
+      send(enc('x'));
+      expect((await read).done).toBe(false);
+    }
+    await tick(600_000); // nobody reads
+    const read = res.body!.read();
+    send(enc('y'));
+    expect((await read).value).toEqual(enc('y'));
+    const last = kindOf(res.body!.read());
+    await tick(1000);
+    expect(await last).toBe('timeout');
+    expect(meter.api).toBe(0);
+  });
+
+  it('bodyIdleMs 0 turns it off', async () => {
+    const { body } = stalling(0);
+    const { meter, r } = setup((u) => ({ ...fakeResponse({}, u), body }), { bodyIdleMs: 0 });
+    const res = await r.for(H).get(`${H}/list`, { as: 'bytes', lane: 'background' });
+    const read = kindOf(res.body!.read());
+    await tick(3_600_000);
+    expect(meter.api).toBe(1);
+    await res.body!.cancel();
+    expect(meter.api).toBe(0);
+    void read;
+  });
+
+  const noStream = (u: string): ResponseLike => ({ ...fakeResponse({}, u), body: null, arrayBuffer: never });
+
+  it.each(['bytes', 'text', 'json'] as const)('without a stream (%s): abort and timeout settle the read and free the slot', async (as) => {
+    const { meter, r } = setup(noStream);
+    const get = (signal?: AbortSignal) => {
+      const p = r.for(H).get(`${H}/list`, { as, lane: 'background', timeoutMs: 20_000, ...(signal ? { signal } : {}) });
+      return kindOf(as === 'bytes' ? p.then((x) => x.body!.read()) : p);
+    };
+    const ac = new AbortController();
+    const aborted = get(ac.signal);
+    await tick(10);
+    expect(meter.api).toBe(1);
+    ac.abort();
+    expect(await Promise.race([aborted, tick(10).then(() => 'pending')])).toBe('aborted');
+    expect(meter.api).toBe(0);
+    const slow = get();
+    await tick(30_000);
+    expect(await Promise.race([slow, tick(10).then(() => 'pending')])).toBe('timeout');
+    expect(meter.api).toBe(0);
+  });
+
+  it('without a stream: the whole body, maxBytes, and a failed read is a typed error', async () => {
+    const { meter, r } = setup((u) => ({
+      ...fakeResponse({}, u), body: null,
+      arrayBuffer: () => (u.endsWith('/bad') ? Promise.reject(new Error('reset')) : Promise.resolve(enc('12345').buffer as ArrayBuffer)),
+    }));
+    const c = r.for(H);
+    expect((await c.get(`${H}/ok`, { as: 'text', maxBytes: 5 })).text).toBe('12345');
+    const body = (await c.get(`${H}/ok`, { as: 'bytes' })).body!;
+    expect((await body.read()).value).toEqual(enc('12345'));
+    expect((await body.read()).done).toBe(true);
+    expect(await kindOf(c.get(`${H}/ok`, { as: 'text', maxBytes: 4 }))).toBe('too-large');
+    expect(await kindOf(c.get(`${H}/bad`, { as: 'text' }))).toBe('network');
+    expect(await kindOf(c.get(`${H}/bad`, { as: 'bytes' }).then((x) => x.body!.read()))).toBe('network');
+    expect(meter.api).toBe(0);
   });
 });

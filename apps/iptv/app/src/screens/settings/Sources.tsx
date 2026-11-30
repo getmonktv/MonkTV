@@ -6,7 +6,7 @@ import type { SourceRecord, SyncStatus } from '../../contracts';
 import { useServices } from '../../services';
 import { AddSource } from './AddSource';
 import { Button, Choice, FocusGroup, Heading, Panel, Para, Row, TextField, Toggle } from './controls';
-import { accountLines, allowanceLine, formatDate, partialLines, settingsFields } from './model';
+import { accountLines, allowanceLine, formatDate, formatTime, partialLines, settingsFields } from './model';
 import type { AccountView } from './model';
 import { PREF, settingsBackendOf, sourceKeys } from './prefs';
 import { strings } from './strings';
@@ -50,7 +50,7 @@ function SourceSettings(p: { rec: SourceRecord }) {
           return (
             <View key={f.key}>
               {choice}
-              <Para tone="dim" testID={`${id}-allowance`}>{allowanceLine(backend.get<AccountView>(PREF.sourceAccount(p.rec.id)), s)}</Para>
+              <Para tone="dim" testID={`${id}-allowance`}>{allowanceLine(services.data.account(p.rec.id)?.info ?? backend.get<AccountView>(PREF.sourceAccount(p.rec.id)), s)}</Para>
             </View>
           );
         }
@@ -78,7 +78,11 @@ function SourceRow(p: { rec: SourceRecord; active: boolean; sync: SyncStatus | u
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState(false);
   const r = p.rec;
-  const account = backend.get<AccountView>(PREF.sourceAccount(r.id));
+  // This session's last answer; before it, the facts the add-source form saved, as old as the source.
+  const last = data.account(r.id);
+  const account: AccountView | undefined = last ? last.info : backend.get<AccountView>(PREF.sourceAccount(r.id));
+  const checked = last ? fmt(s.accountCheckedAt, { date: formatDate(last.checkedAt, locale), time: formatTime(last.checkedAt, locale) })
+    : account && r.addedAt ? fmt(s.accountChecked, { date: formatDate(r.addedAt, locale) }) : undefined;
   const remove = async () => {
     setConfirming(false);
     await data.removeSource(r.id); // the data layer wipes the credential record (source-core wipeSourceSecrets)
@@ -96,8 +100,7 @@ function SourceRow(p: { rec: SourceRecord; active: boolean; sync: SyncStatus | u
       <Para tone={r.mode === 'degraded' ? 'warn' : 'dim'} testID={`source-${r.id}-mode`}>{r.mode === 'degraded' ? s.modeDegraded : s.modePrimary}</Para>
       {r.upgrade ? <Para tone="dim">{fmt(s.upgradePending, { date: formatDate(r.upgrade.nextProbeAt, locale) })}</Para> : null}
       {accountLines(account, s, locale).map((l, i) => <Para key={i} testID={`source-${r.id}-account-${i}`}>{l}</Para>)}
-      {/* Saved by the add-source form only: these facts are as old as the source. */}
-      {account && r.addedAt ? <Para tone="dim" testID={`source-${r.id}-account-checked`}>{fmt(s.accountChecked, { date: formatDate(r.addedAt, locale) })}</Para> : null}
+      {checked ? <Para tone="dim" testID={`source-${r.id}-account-checked`}>{checked}</Para> : null}
       {partialLines(mine, s).map((l, i) => <Para key={`p${i}`} tone="warn">{l}</Para>)}
       {confirming ? (
         <View testID={`source-${r.id}-confirm`}>
@@ -127,7 +130,8 @@ export function SourcesSection() {
   const bump = () => setTick((t) => t + 1);
   const [adding, setAdding] = useState(false);
   const [sync, setSync] = useState<SyncStatus | undefined>(() => data.sync.status());
-  useEffect(() => data.sync.on((st) => setSync(st)), [data]);
+  // An account answer comes with the same status object: the tick draws it.
+  useEffect(() => data.sync.on((st) => { setSync(st); setTick((t) => t + 1); }), [data]);
   const records = data.sources();
   const active = data.activeSource();
   return (

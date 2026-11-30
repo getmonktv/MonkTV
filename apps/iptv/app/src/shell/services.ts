@@ -12,11 +12,11 @@ import { keepAwakeFor } from '../platform/keepAwake';
 import { keyMapFor } from '../platform/keys';
 import { createPrefs, pageProtocol, wantsMuted } from '../platform/storage';
 import { idbHotReader, spawnDataWorker, startInThreadHost } from '../platform/worker';
-import { PREF } from '../screens/settings/prefs';
+import { PREF, type LoadedDiagnostics } from '../screens/settings/prefs';
 import { createSettingsBackend, type ShellSettings } from './settings';
 import { localeOf } from './strings';
 
-export interface WebAppServices extends AppServices { data: AppDataClient; playback: AppPlaybackController; muted: boolean; settings: ShellSettings }
+export interface WebAppServices extends AppServices { diagnostics: LoadedDiagnostics; data: AppDataClient; playback: AppPlaybackController; muted: boolean; settings: ShellSettings }
 
 export function createAppServices(plugins: AppPluginsUi): WebAppServices {
   const target = plugins.target;
@@ -75,13 +75,12 @@ export function createAppServices(plugins: AppPluginsUi): WebAppServices {
   data.sync.on(() => { const n = data.sources().length; if (n !== knownSources) { knownSources = n; pushEpgPrefs(); } });
   settings.on((k) => { if (k === PREF.epgUrls || k.startsWith('epg:offset:') || /^source:.*:settings$/.test(k)) pushEpgPrefs(); });
   let log: readonly string[] = [];
-  const refreshLog = (): void => { void data.diagnostics().then((l) => { log = l; }, () => undefined); };
-  data.sync.on(() => refreshLog());
   const chosen = settings.get<string>(PREF.locale);
   return {
     data, playback, muted, settings, content, meta, target, keys: keyMapFor(target), marks,
     plugins: { sources: plugins.sources, meta: plugins.meta },
-    diagnostics: { log: () => log },
+    // The worker's log is read when Diagnostics opens; `log()` is the last one read.
+    diagnostics: { log: () => log, load: () => data.diagnostics().then((l) => (log = l)) },
     // The language picked in onboarding (`app:locale`) wins over the device locale.
     locale: chosen === 'it' || chosen === 'en' ? chosen : locale,
   };

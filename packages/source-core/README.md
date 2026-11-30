@@ -33,10 +33,16 @@ Status: **implemented** (w1-source-core). Contract types are transcribed from `p
 - **Lanes.** One client per `scheme://host[:port]`. Foreground and background lanes, one request in flight each, 250 ms between starts.
   The background lane waits while `paused()` is true (re-checked every 500 ms; `router.resume()` wakes it at once). 401/403 block the
   host for 300 s; 429/503/513 for `Retry-After` clamped to [30 s, 900 s] (60 s without the header). Requests during a cooldown reject
-  with `kind: 'cooldown'` and `retryAt`. Non-2xx responses resolve with their status and no body.
+  with `kind: 'cooldown'` and `retryAt`; the response that starts one has the same `retryAt` (callers that retry use it). Non-2xx
+  responses resolve with their status and no body. `paused()` and the cooldown are checked again when a request gets its meter slot: it
+  gives the slot back and stays first in its lane (pause), or is rejected (cooldown).
 - **`as: 'bytes'`** returns `body`, a counted `ByteReaderLike` (`bytesRead`). The lane stays occupied until the body ends, errors or
-  is cancelled, so callers must read to the end or `cancel()`. `timeoutMs` covers the response head in this mode; `maxBytes` and the
-  caller's signal bound the body. In `json` / `text` mode `timeoutMs` covers the whole body.
+  is cancelled, so callers must read to the end or `cancel()`. `timeoutMs` covers the response head in this mode; `maxBytes`, the
+  caller's signal and `bodyIdleMs` bound the body. In `json` / `text` mode `timeoutMs` covers the whole body.
+- **Stalled bodies.** When one body read gets no data for `policy.bodyIdleMs` (default 30 s, `0` = no limit), the body is cancelled, the
+  lane and the meter slot are free again and the read rejects with `kind: 'timeout'`. Each chunk starts the time again, and it only runs
+  during a `read()`, never while the caller is not reading. A response without a body stream arrives as one chunk, so there it bounds
+  the whole download: raise it on such a transport if downloads take longer. Abort and timeout end these reads too.
 - **Simple GETs.** `method: 'GET'`, `credentials: 'omit'`, never `Content-Type`; when `transport.corsApplies` no headers at all.
   Status 0 / opaque → `cors`; a fetch `TypeError` → `cors` where CORS applies, `network` on native; an `http:` request or final URL
   from an https page (`pageProtocol: 'https:'`) → `mixed-content`.
@@ -73,6 +79,7 @@ through a router over the given `fetch` (spacing 0, no router-side pause, so the
 | `detect-pure` | detect is synchronous, deterministic, and makes no request |
 | `resolve-network` | resolve makes no network call (ctx.http over a fetch that throws, plus the counted fetch) |
 | `limits` | with caps at half of what the plugin delivers: rows ≤ `maxRows`, `SyncReport.capped` set, batches ≤ `batchRows` |
+| `categories` | `categories()` appends: no category of a kind is sent twice, and a row only refers to categories already sent |
 | `mock-concurrency` | with `mockStats`: `maxApiConcurrent` ≤ 2 (one per lane) |
 
 The self-test (`test/conformance.test.ts`) has a conforming fake plugin (0 failures) and a deliberately bad one that breaks every rule;

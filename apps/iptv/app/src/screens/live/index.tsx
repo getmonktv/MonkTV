@@ -5,11 +5,9 @@
 //   listData:  'array' | 'typed'                      (Array.from copy or the Uint32Array view itself; default LIST_PROBE.liveData)
 //   okPreviews: 1                                     ("OK previews first": the first OK plays in the preview pane)
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { RowFlag, type Rect, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
-import { variantKey } from '@tuo/source-core';
-import { perSection } from '../../data/section-memo';
 import { useServices } from '../../services';
 import { LIST_PROBE } from '../../listProbe';
 import { FocusContext, getCurrentFocusKey, setFocus, useFocusable } from '../../focus';
@@ -27,9 +25,9 @@ import { PinPrompt } from '../access/PinPrompt';
 import { countText, look, sizes } from './look';
 import { buildRail, moveRailId, visibleRail, type RailEntry } from './rail';
 import { useSyncStatus, useUserTick } from '../movies/hooks';
-import { canZap, useStarter } from '../start-play';
+import { useLeave } from '../start-play';
 import {
-  followPlayback, indexOfKey, keyAt, learnKeys, notePlayed, placeIn, previousChannel, resolveRow, useLiveSession, type LivePlace,
+  followPlayback, indexOfKey, keyAt, learnKeys, notePlayed, placeIn, previousChannel, readChannel, useLiveSession, type LivePlace,
 } from './session';
 import {
   createEpgBatcher, createLiveStore, NUMBER_COMMIT_MS, NUMBER_MAX_DIGITS, type LiveStore,
@@ -190,43 +188,35 @@ function Live({ params, nav, u, source, section: s, version, t }: LiveProps) {
   // The preview box in viewport coordinates (the player layer is position:fixed), measured on the video area itself.
   const previewRect = useRef<Rect | undefined>(undefined);
   const previewBox = useRef<View>(null);
-  const measurePreview = useCallback(() => new Promise<Rect | undefined>((resolve) => {
+  const measurePreview = useCallback(() => {
     const v = previewBox.current as unknown as { measureInWindow?(cb: (x: number, y: number, w: number, h: number) => void): void } | null;
-    if (!v || typeof v.measureInWindow !== 'function') { resolve(undefined); return; }
-    v.measureInWindow((x, y, width, height) => {
-      const r = width > 0 && height > 0 ? { x, y, width, height } : undefined;
-      if (r) previewRect.current = r;
-      resolve(r);
+    v?.measureInWindow?.((x, y, width, height) => {
+      if (!(width > 0 && height > 0)) return;
+      previewRect.current = { x, y, width, height };
+      if (playback.state().layout === 'preview') playback.layout('preview', previewRect.current);
     });
-  }), []);
-  const starter = useStarter(playback);
-  const playIndex = useCallback((i: number, fromList: boolean) => (s.flags[i]! & RowFlag.separator || isBlocked(data, source, 'live', i) ? undefined : starter.start(async (r) => {
-    const row = await resolveRow(data, source, i);
-    if (!r.current() || isBlocked(data, source, 'live', i)) return; // the lock may close while the row is read
-    // A refresh during the read: the answer may be another channel, and the old index means nothing any more.
-    if (data.section(source, 'live') !== s) return;
-    const st = playback.state();
-    const playingThis = st.ref && st.ref.source === row.ref.source && String(st.ref.rid) === String(row.ref.rid) && st.status !== 'error' && st.status !== 'idle';
+  }, [playback]);
+  const leave = useLeave();
+  const playIndex = useCallback(async (i: number, fromList: boolean) => {
+    if (s.flags[i]! & RowFlag.separator || isBlocked(data, source, 'live', i)) return;
     const l = listRefState.current;
     const zapList: number[] = [];
     if (fromList) for (let p = 0; p < l.length; p++) { const x = l[p]!; if (!(s.flags[x]! & RowFlag.separator)) zapList.push(x); }
     // History is recorded by the PlaybackController for every live play.
-    notePlayed(source, i, fromList ? zapList : undefined);
-    if (opts.okPreviews && !(playingThis && st.layout === 'preview')) {
-      if (!playingThis) await r.play({ ref: row.ref, row, idx: i });
-      await r.turn();
-      if (!r.current()) return;
-      const box = await measurePreview();
-      await r.turn();
-      if (r.current()) playback.layout('preview', box ?? previewRect.current);
-      return;
-    }
-    if (!playingThis) await r.play({ ref: row.ref, row, idx: i });
-    await r.turn();
-    if (!r.current()) return;
-    r.finish();
-    nav.push('player', opts.okPreviews ? { idx: i, preview: 1 } : { idx: i });
-  })), [data, source, s, playback, opts.okPreviews, nav, starter]);
+    const read = readChannel(data, source, s, i, () => notePlayed(source, i, fromList ? zapList : undefined));
+    let full = !opts.okPreviews;
+    const show = await playback.play(async (current) => {
+      const req = await read(current);
+      // The second OK on the channel in the preview pane opens it full screen.
+      const { ref, status, layout } = playback.state();
+      if (req && ref && itemKeyOf(ref) === itemKeyOf(req.ref) && layout === 'preview' && status !== 'error' && status !== 'idle') full = true;
+      return req;
+    }, leave);
+    if (!show) return;
+    if (full) { nav.push('player', opts.okPreviews ? { idx: i, preview: 1 } : { idx: i }); return; }
+    playback.layout('preview', previewRect.current);
+    measurePreview();
+  }, [data, source, s, playback, opts.okPreviews, nav, leave, measurePreview]);
 
   /** A refresh moved the rows and the focused one is still looked up: no press means anything until then. */
   const moving = useRef(false);
@@ -332,25 +322,29 @@ function Live({ params, nav, u, source, section: s, version, t }: LiveProps) {
     if (i === undefined) { setNotFound(true); setTimeout(() => setNotFound(false), 1500); return; }
     void playIndex(i, false);
   }, [store, clearDigits, opts.numbering, s, playIndex, blocked]);
+  /** The timer looks the number up in the rows of its moment: a refresh may come after the digits. */
+  const commit = useRef(commitDigits);
+  commit.current = commitDigits;
   /** CH±: a newer action than the digits typed before it, when it can act. */
-  const zap = useCallback((d: 1 | -1) => {
-    if (canZap(playback)) clearDigits();
-    starter.zap(d);
-  }, [playback, clearDigits, starter]);
+  const zap = useCallback((d: 1 | -1) => { if (playback.zap(d)) clearDigits(); }, [playback, clearDigits]);
   useEffect(() => () => { if (digitTimer.current) clearTimeout(digitTimer.current); }, []);
 
   // ── feed picker ──
   const [feeds, setFeeds] = useState<readonly number[]>([]);
   const openFeeds = useCallback(() => {
-    const st = store.getState();
-    const i = listRefState.current[st.focused];
+    const i = listRefState.current[store.getState().focused];
     if (i === undefined) return false;
-    const v = variantsOf(s, i).filter((x) => !blocked || !blocked[x]);
-    if (v.length < 2) return false;
-    setFeeds(v);
-    store.setState({ overlay: 'feed' });
+    data.groupOf(source, 'live', i).then((group) => {
+      const st = store.getState();
+      // Nothing when the user moved on, left, or a refresh moved the rows; the lock is asked now for every feed.
+      if (!host.current || data.section(source, 'live') !== s || st.overlay !== 'none' || listRefState.current[st.focused] !== i) return;
+      const v = group.filter((x) => !isBlocked(data, source, 'live', x));
+      if (v.length < 2) return;
+      setFeeds(v);
+      store.setState({ overlay: 'feed' });
+    }, () => undefined);
     return true;
-  }, [store, s, blocked]);
+  }, [data, source, store, s]);
 
   // ── parental PIN (the 'locked' and 'relock' rail entries) ──
   const toAll = useCallback((focus: () => string) => {
@@ -378,7 +372,7 @@ function Live({ params, nav, u, source, section: s, version, t }: LiveProps) {
       if (st.digits.length >= NUMBER_MAX_DIGITS) return true;
       store.setState({ digits: st.digits + String(k.digit) });
       if (digitTimer.current) clearTimeout(digitTimer.current);
-      digitTimer.current = setTimeout(commitDigits, NUMBER_COMMIT_MS);
+      digitTimer.current = setTimeout(() => commit.current(), NUMBER_COMMIT_MS);
       return true;
     }
     switch (k.action) {
@@ -401,17 +395,13 @@ function Live({ params, nav, u, source, section: s, version, t }: LiveProps) {
   }, [store, source, playIndex, clearDigits, commitDigits, zap, openFeeds, nav, pinOpen, blocked]);
   useScreenKeys(host, keys, onKey);
 
-  const onPreviewLayout = useCallback((_e: LayoutChangeEvent) => {
-    void measurePreview().then((r) => { if (r && playback.state().layout === 'preview') playback.layout('preview', r); });
-  }, [measurePreview, playback]);
-
 
   const { ref: railRef, focusKey: railKey } = useFocusable({ focusKey: 'live-rail', saveLastFocusedChild: true, trackChildren: true });
   const { ref: listPaneRef, focusKey: listKey } = useFocusable({ focusKey: 'live-list', saveLastFocusedChild: true });
 
   const info = (
     <InfoPane u={u} source={source} s={s} list={list} mode={opts.numbering} {...(groupNums ? { groupNums } : {})} store={store} t={t}
-      previews={opts.okPreviews} box={previewBox} onBoxLayout={onPreviewLayout} />
+      previews={opts.okPreviews} box={previewBox} onBoxLayout={measurePreview} />
   );
   return (
     <View ref={host} testID="screen-live" style={st.root}>
@@ -460,25 +450,6 @@ function Live({ params, nav, u, source, section: s, version, t }: LiveProps) {
       <FeedPicker u={u} store={store} s={s} feeds={blocked ? feeds.filter((i) => !blocked[i]) : feeds} t={t} onPick={(i) => { store.setState({ overlay: 'none' }); void playIndex(i, false); }} />
     </View>
   );
-}
-
-const rowsByVariant = perSection((s) => {
-  const byKey = new Map<string, number[]>();
-  const order = s.order('provider');
-  for (let k = 0; k < order.length; k++) {
-    const x = order[k]!;
-    if (s.flags[x]! & RowFlag.separator) continue;
-    const key = variantKey(s.name(x));
-    if (!key) continue;
-    const a = byKey.get(key);
-    if (a) a.push(x); else byKey.set(key, [x]);
-  }
-  return byKey;
-});
-/** Rows sharing the focused row's live variant key (FHD/HEVC/RAW feeds of one channel), provider order. Built on demand. */
-export function variantsOf(s: SectionView, i: number): number[] {
-  const key = variantKey(s.name(i));
-  return key ? rowsByVariant(s).get(key) ?? [i] : [i];
 }
 
 const RailItem = memo(function RailItem({ u, entry, pos, store, t, locale, onRelock, onReveal }: {

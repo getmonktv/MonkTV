@@ -71,3 +71,6 @@ export function rememberSecrets(values: readonly string[]): void {
   for (const v of values) if (v && v.length >= 3) sessionSecrets.add(v);
 }
 export function knownSecrets(): string[] { return Array.from(sessionSecrets); }
+
+/** Diagnostics whose log lives in the worker: `load` reads it (already redacted there). */
+export interface LoadedDiagnostics { log(): readonly string[]; load(): Promise<readonly string[]> }

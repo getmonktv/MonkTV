@@ -557,7 +557,25 @@ importers:
         specifier: workspace:0.1.0
         version: link:../core
 
+  packages/source-jellyfin:
+    devDependencies:
+      '@tuo/player-core':
+        specifier: workspace:0.1.0
+        version: link:../core
+      '@tuo/source-core':
+        specifier: workspace:0.1.0
+        version: link:../source-core
+
   packages/source-m3u:
+    devDependencies:
+      '@tuo/player-core':
+        specifier: workspace:0.1.0
+        version: link:../core
+      '@tuo/source-core':
+        specifier: workspace:0.1.0
+        version: link:../source-core
+
+  packages/source-plex:
     devDependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0
@@ -573,6 +591,15 @@ importers:
         version: link:../source-core
 
   packages/source-xtream:
+    devDependencies:
+      '@tuo/player-core':
+        specifier: workspace:0.1.0
+        version: link:../core
+      '@tuo/source-core':
+        specifier: workspace:0.1.0
+        version: link:../source-core
+
+  packages/stremio-addon:
     devDependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0

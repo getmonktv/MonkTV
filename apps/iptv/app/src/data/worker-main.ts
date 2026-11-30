@@ -6,19 +6,18 @@
 import {
   addSource as coreAddSource, createAccountMeter, createHttpRouter, createRedactingLogger, hostKeyOf, ingestLimitsFor, isInactiveStatus,
   accountIdentity, loadActiveCfg, noteLiveSync, reprobeSourceRecord, resolveSourceRecord, wipeSourceSecrets,
-  type AbortSignalLike, type AccountInfo, type AccountMeter, type AddSourceResult, type AppPluginsWorker, type EpgProgram, type FetchLike,
+  type AccountInfo, type AccountMeter, type AddSourceResult, type AppPluginsWorker, type EpgProgram, type FetchLike,
   type ItemRef, type Logger, type MediaKind, type RouterPolicy, type RowView, type SourceDeps, type SourceDescriptor, type SourceId,
   type SourceRecord, type SyncSession, type UrlTemplate,
 } from '@tuo/source-core';
 import {
-  createCatalogStore, migrateUser, openBackendWithFallback, type Backend, type CatalogStoreExt, type EpgWindow, type SectionImpl,
-  type UserRecord,
+  createCatalogStore, openBackendWithFallback, type Backend, type CatalogStoreExt, type EpgWindow, type SectionImpl,
 } from '@tuo/catalog-store';
 import type { GunzipLike, IngestXmltvOptions, IngestXmltvResult } from '@tuo/epg-xmltv';
-import type { SyncStatus } from '../contracts';
-import type { HostImpl, PlayCfg, PortLike, UserOp } from './rpc';
+import type { AccountStatus, SyncStatus } from '../contracts';
+import type { HostImpl, PlayCfg, PortLike, UserOp, UserSnapshot } from './rpc';
 import { serveRpc } from './rpc';
-import { ShortEpgThrottle, SyncScheduler, type StepResult } from './scheduler';
+import { ShortEpgThrottle, SyncScheduler, type RunKind, type StepResult } from './scheduler';
 
 /** What epg-addon.js exposes (global `TuoEpgAddon`): epg-xmltv + its ./gunzip, loaded on the first EPG ingest. */
 export interface EpgAddon {
@@ -74,9 +73,6 @@ const LOG_MAX = 300;
 /** The first sync after an add reuses the add-time account answer (the probe's user_info) when it is this fresh. */
 export const PROBE_ACCOUNT_REUSE_MS = 30_000;
 
-/** The host never aborts a plugin call. */
-const NEVER: AbortSignalLike = { aborted: false, addEventListener() { /* never fires */ }, removeEventListener() { /* noop */ } };
-
 export interface DataHost {
   /** Attaches the host to a port. */
   serve(port: PortLike): void;
@@ -115,6 +111,25 @@ export function createDataHost(deps: HostDeps): DataHost {
   let syncInfo: Record<SourceId, { lists?: number; epg?: number }> = {};
   const status: Record<SourceId, SyncStatus> = {};
   const live = new Map<SourceId, Live>();
+  /** Removals in progress: from the first step the source counts as gone (`has`, `rec`). */
+  const removing = new Map<SourceId, Promise<void>>();
+  /** Aborted when the source is removed: ends every request of its plugins. */
+  const aborts = new Map<SourceId, AbortController>();
+  /** Sessions being opened, and re-probes in progress: one of each per source, shared by its callers. */
+  const opening = new Map<SourceId, Promise<Live>>();
+  const probing = new Map<SourceId, Promise<void>>();
+  /** The last work on each source's login (its secrets): one at a time (`locked`). */
+  const locks = new Map<SourceId, Promise<unknown>>();
+  /** The last account answer of this session, public facts only. */
+  const accounts = new Map<SourceId, AccountStatus>();
+  /** The sections the UI has: sent as a hot event, or loaded at the start. */
+  const posted = new WeakSet<object>();
+  /** Changes so far to what playCfg answers for a source, and that number when the UI first asked since its last hot
+   *  event: when they differ, the UI may hold an old cfg (C4). */
+  const cfgRev = new Map<SourceId, number>();
+  const cfgAsked = new Map<SourceId, number>();
+  /** Changes of the user record so far. */
+  let userN = 0;
   const meters = new Map<string, AccountMeter>();
   const throttle = new ShortEpgThrottle(now);
   const shortCache = new Map<string, EpgProgram[]>();
@@ -132,10 +147,14 @@ export function createDataHost(deps: HostDeps): DataHost {
   // Created in init() (it needs the page protocol for the mixed-content classification, §2.4).
   let router: ReturnType<typeof createHttpRouter> | undefined;
 
-  const sdeps = (): SourceDeps => ({
-    descriptors: deps.descriptors, loadPlugin: (id) => deps.plugins.loadSource(id), target, http: need(router),
-    secrets: secretsStore(), log, now, inBuild: deps.inBuild,
-  });
+  /** Without `source`: for adding one. */
+  const sdeps = (source?: SourceId): SourceDeps => {
+    const d: SourceDeps = {
+      descriptors: deps.descriptors, loadPlugin: (id) => deps.plugins.loadSource(id), target, http: need(router),
+      secrets: secretsStore(), log, now, inBuild: deps.inBuild,
+    };
+    return source === undefined ? d : Object.assign(d, { signal: signalOf(source) });
+  };
   function secretsStore(): SourceDeps['secrets'] {
     const b = need(backend);
     return {
@@ -159,54 +178,164 @@ export function createDataHost(deps: HostDeps): DataHost {
     if (v === undefined) throw Object.assign(new Error('data host not initialised'), { code: 'NOT_READY' });
     return v;
   }
+  const has = (id: SourceId): boolean => !removing.has(id) && records.some((x) => x.id === id);
+  /** Throws once the source is being removed: work that waited calls it (or `has`) before it writes or tells anything. */
   const rec = (id: SourceId): SourceRecord => {
-    const r = records.find((x) => x.id === id);
+    const r = removing.has(id) ? undefined : records.find((x) => x.id === id);
     if (!r) throw Object.assign(new Error('unknown source'), { code: 'UNKNOWN_SOURCE' });
     return r;
   };
+  function signalOf(source: SourceId): AbortSignal {
+    let a = aborts.get(source);
+    if (!a) {
+      a = new AbortController();
+      if (has(source)) aborts.set(source, a); else a.abort();
+    }
+    return a.signal;
+  }
+  let saving: Promise<unknown> = Promise.resolve();
+  /** One save at a time, with the value of its own turn: an older one never ends after a newer one. */
+  function save(key: string, value: () => unknown): Promise<void> {
+    const p = saving.then(() => need(backend).kv.set(key, value()));
+    saving = p.catch(() => undefined);
+    return p;
+  }
   async function saveRecords(): Promise<void> {
-    await need(backend).kv.set(SOURCES_KEY, { list: records, active });
+    await save(SOURCES_KEY, () => ({ list: records, active }));
     emit('sources', active === undefined ? { list: records.slice() } : { list: records.slice(), active });
   }
-  async function saveSync(): Promise<void> { await need(backend).kv.set(SYNC_KEY, syncInfo); }
+  const saveSync = (): Promise<void> => save(SYNC_KEY, () => Object.assign({}, syncInfo));
+  /** Work on a source's login, one at a time: nobody reads half of a change, and a removal comes after what has started. */
+  function locked<T>(source: SourceId, work: () => Promise<T>): Promise<T> {
+    const p = (locks.get(source) ?? Promise.resolve()).then(work);
+    locks.set(source, p.catch(() => undefined));
+    return p;
+  }
 
   function setStatus(source: SourceId, patch: Partial<SyncStatus>): void {
-    const next: SyncStatus = Object.assign({ phase: 'idle' as const }, status[source], patch, { source });
-    const r = records.find((x) => x.id === source);
-    if (r) next.mode = r.mode;
+    if (!has(source)) return;
+    const next: SyncStatus = Object.assign({ phase: 'idle' as const }, status[source], patch, { source, mode: rec(source).mode });
     status[source] = next;
     emit('status', next);
   }
+  const cfgRevOf = (source: SourceId): number => cfgRev.get(source) ?? 0;
+  const cfgChanged = (source: SourceId): void => { cfgRev.set(source, cfgRevOf(source) + 1); };
+  /** Tells the UI about an account answer: these four fields only. */
+  function tellAccount(source: SourceId, a: AccountInfo, checkedAt = now()): void {
+    const info: AccountInfo = {};
+    if (a.status !== undefined) info.status = a.status;
+    if (a.expiresAt !== undefined) info.expiresAt = a.expiresAt;
+    if (a.maxConnections !== undefined) info.maxConnections = a.maxConnections;
+    if (a.activeConnections !== undefined) info.activeConnections = a.activeConnections;
+    const last = accounts.get(source);
+    if (!has(source) || (last && last.checkedAt > checkedAt)) return;
+    const account = { info, checkedAt };
+    accounts.set(source, account);
+    emit('account', { source, account });
+  }
+  function setAccount(source: SourceId, l: Live, info: AccountInfo | undefined): void {
+    if (l.account?.maxConnections !== info?.maxConnections) cfgChanged(source);
+    l.account = info;
+  }
+  /** Queues a run of a source that still exists. */
+  const queueRun = (source: SourceId, kind: RunKind): Promise<void> => (has(source) ? scheduler.enqueue(source, kind) : Promise.resolve());
 
-  /** The session of the record's current mode. `recheck` (start of a sync run): re-resolve the record, so a due re-probe
-   *  (kept-M3U upgrade, or the primary of a degraded record, ≤ 1 per 24 h) runs before the account check. */
+  /** The open session, when it is of the record's plugin and mode. */
+  function current(source: SourceId): Live | undefined {
+    const r = rec(source), l = live.get(source);
+    const plugin = r.mode === 'degraded' && r.fallback ? r.fallback.plugin : r.plugin;
+    return l && l.active.mode === r.mode && l.active.plugin === plugin ? l : undefined;
+  }
+  /** The session of the record's current mode. One that is open is used at once, also during a re-probe. `recheck` (start
+   *  of a sync run) or nothing open: a due re-probe (kept-M3U upgrade, or the primary of a degraded record, ≤ 1 per 24 h)
+   *  comes first. */
   async function openSession(source: SourceId, recheck = false): Promise<Live> {
-    const cur = live.get(source);
-    const r0 = rec(source);
-    const d = sdeps();
-    const same = (x: Live): boolean => x.active.mode === r0.mode && x.active.plugin === (r0.mode === 'degraded' && r0.fallback ? r0.fallback.plugin : r0.plugin);
-    if (cur && same(cur) && !recheck) return cur;
-    let r = r0;
-    let a = await resolveSourceRecord(r, d);
-    if (cur && same(cur) && !a.reprobeDue) return cur;
-    if (cur) { cur.session.dispose(); live.delete(source); }
-    if (a.reprobeDue) {
-      const rp = await reprobeSourceRecord(r, d);
-      if (rp.record !== r) { replaceRecord(rp.record); await saveRecords(); r = rp.record; a = await resolveSourceRecord(r, d); }
+    const cur = current(source);
+    if (cur && !recheck) return cur;
+    if (!cur) {
+      const p = opening.get(source);
+      if (p && !recheck) return p;
+      if (recheck) await open(source); // the calls made during the re-probe have a session to use
     }
-    const cfg = (await loadActiveCfg(a, d)) as Record<string, unknown>;
-    const plugin = await deps.plugins.loadSource(a.plugin);
-    const ctx = { http: need(router), signal: NEVER, log, target, now };
-    const l: Live = { active: { plugin: a.plugin, mode: a.mode, secretsKey: a.secretsKey }, session: plugin.open(cfg, ctx), cfg };
-    const base = typeof cfg.base === 'string' ? cfg.base : typeof cfg.url === 'string' ? cfg.url : undefined;
-    if (base) {
-      l.host = hostKeyOf(base);
-      const meter = meters.get(l.host) ?? createAccountMeter();
-      meter.setMaxConnections(undefined);
-      meters.set(l.host, meter);
-    }
-    live.set(source, l);
-    return l;
+    try { await reprobe(source); } catch (e) { log.warn('re-probe failed', { code: errorCode(e) }); }
+    return current(source) ?? open(source);
+  }
+  function open(source: SourceId): Promise<Live> {
+    return shared(opening, source, async () => {
+      for (;;) {
+        const r = rec(source);
+        const { a, cfg } = await locked(source, async () => {
+          rec(source);
+          const d = sdeps(source);
+          const active = await resolveSourceRecord(r, d);
+          return { a: active, cfg: (await loadActiveCfg(active, d)) as Record<string, unknown> };
+        });
+        const plugin = await deps.plugins.loadSource(a.plugin);
+        if (rec(source) !== r) continue; // changed meanwhile
+        const ctx = { http: need(router), signal: signalOf(source), log, target, now };
+        const l: Live = { active: { plugin: a.plugin, mode: a.mode, secretsKey: a.secretsKey }, session: plugin.open(cfg, ctx), cfg };
+        const base = typeof cfg.base === 'string' ? cfg.base : typeof cfg.url === 'string' ? cfg.url : undefined;
+        if (base) {
+          l.host = hostKeyOf(base);
+          const meter = meters.get(l.host) ?? createAccountMeter();
+          meter.setMaxConnections(undefined);
+          meters.set(l.host, meter);
+        }
+        const old = live.get(source);
+        if (old) { old.session.dispose(); cfgChanged(source); }
+        live.set(source, l);
+        return l;
+      }
+    });
+  }
+  /** Re-probes the source when due. Its login and record change together, only when the record is still the one that was
+   *  probed; the login itself only with a result that replaces it. */
+  function reprobe(source: SourceId): Promise<void> {
+    return shared(probing, source, async () => {
+      const r = rec(source);
+      const d = sdeps(source);
+      const a = await locked(source, async () => { rec(source); return resolveSourceRecord(r, d); });
+      if (!a.reprobeDue) return;
+      const sets = new Map<string, string>();
+      const dels: string[] = [];
+      const secrets: SourceDeps['secrets'] = {
+        get: d.secrets.get,
+        set: (k, v) => { learnSecrets(v); sets.set(k, v); return Promise.resolve(); },
+        del: (k) => { dels.push(k); return Promise.resolve(); },
+      };
+      const rp = await reprobeSourceRecord(r, Object.assign({}, d, { secrets }));
+      if (rp.result && rp.result.ok && rp.result.account) tellAccount(source, rp.result.account);
+      if (rp.record === r) return;
+      await locked(source, async () => {
+        if (!has(source) || rec(source) !== r) return; // removed or changed meanwhile: this result is about the old one
+        const old = new Map<string, string | undefined>();
+        for (const k of Array.from(sets.keys())) old.set(k, await d.secrets.get(k));
+        let replaced = false;
+        try {
+          for (const [k, v] of Array.from(sets.entries())) await d.secrets.set(k, v);
+          if (!has(source) || rec(source) !== r) throw new Error('the source changed');
+          replaceRecord(rp.record);
+          replaced = true;
+          await saveRecords();
+        } catch (e) {
+          if (replaced && records.indexOf(rp.record) < 0) throw e; // a newer record, made from this one, needs the new login
+          if (replaced) replaceRecord(r);
+          for (const [k, v] of Array.from(old.entries())) await (v === undefined ? d.secrets.del(k) : d.secrets.set(k, v));
+          throw e;
+        }
+        for (const k of dels) await d.secrets.del(k);
+      });
+    });
+  }
+  /** One run of `work` per source at a time: its callers share it. */
+  function shared<T>(map: Map<SourceId, Promise<T>>, source: SourceId, work: () => Promise<T>): Promise<T> {
+    let p = map.get(source);
+    if (p) return p;
+    p = work();
+    map.set(source, p);
+    const drop = (): void => { if (map.get(source) === p) map.delete(source); };
+    p.then(drop, drop);
+    return p;
   }
   /** The M3U entries' templates with their pair (credential record), as playCfg hands them to the resolver. */
   function templatesOf(l: Live): Promise<unknown> {
@@ -221,14 +350,9 @@ export function createDataHost(deps: HostDeps): DataHost {
     }
     return l.templates;
   }
-  /** The open sessions on `l`'s catalog: `l`, and one a concurrent openSession may have put in its place. */
-  function sharing(source: SourceId, l: Live): Live[] {
-    const cur = live.get(source);
-    return cur && cur !== l && cur.active.secretsKey === l.active.secretsKey ? [l, cur] : [l];
-  }
   /** The session that answers user_info for the source: its own (Xtream), or for an M3U of Xtream entries the Xtream
    *  plugin opened on that panel (the documented player_api.php; ARVIO #866 resolveXtreamCredentials), else none. */
-  function accountSessionOf(l: Live): Promise<SyncSession | undefined> {
+  function accountSessionOf(source: SourceId, l: Live): Promise<SyncSession | undefined> {
     if (l.session.account) return Promise.resolve(l.session);
     if (l.active.plugin !== 'm3u' || !deps.inBuild.has('xtream')) return Promise.resolve(undefined);
     if (!l.panel) {
@@ -236,7 +360,7 @@ export function createDataHost(deps: HostDeps): DataHost {
         const x = xtreamOfTemplates(await templatesOf(l));
         if (!x) return undefined;
         const plugin = await deps.plugins.loadSource('xtream');
-        const s = plugin.open(x, { http: need(router), signal: NEVER, log, target, now });
+        const s = plugin.open(x, { http: need(router), signal: signalOf(source), log, target, now });
         return s.account ? s : undefined;
       })();
       // No templates yet (first sync still running): look again next time.
@@ -249,7 +373,7 @@ export function createDataHost(deps: HostDeps): DataHost {
   function accountOf(source: SourceId, l: Live, session: SyncSession = l.session): Promise<AccountInfo> {
     let p = accountReq.get(source);
     if (p) return p;
-    p = session.account!(NEVER);
+    p = session.account!(signalOf(source));
     accountReq.set(source, p);
     const drop = (): void => { if (accountReq.get(source) === p) accountReq.delete(source); };
     p.then(drop, drop);
@@ -259,11 +383,20 @@ export function createDataHost(deps: HostDeps): DataHost {
     records = records.map((x) => (x.id === next.id ? next : x));
   }
 
+  /** Posts the sections of `kinds` the UI does not have yet (a commit or a derive that changed nothing keeps the object).
+   *  The controller reads playCfg again when a section object is replaced (C4): when an answer it may hold is out of date,
+   *  one section is posted even if nothing changed. */
   function postHot(source: SourceId, kinds: readonly MediaKind[]): void {
-    const s = need(store);
-    for (const k of kinds) {
-      const x = s.exportHot(source, k);
-      if (x) emit('hot', x);
+    const snap = has(source) ? need(store).snapshot(source) : undefined;
+    if (!snap) return;
+    const asked = cfgAsked.get(source);
+    let send = kinds.filter((k) => snap[k] && !posted.has(snap[k]));
+    if (!send.length && asked !== undefined && asked !== cfgRevOf(source)) send = KINDS.filter((k) => snap[k]).slice(0, 1);
+    if (!send.length) return;
+    cfgAsked.delete(source); // an answer still on its way was asked for before these events: the UI takes it as old
+    for (const k of send) {
+      const x = need(store).exportHot(source, k);
+      if (x) { posted.add(snap[k]!); emit('hot', x); }
     }
   }
   function partialOf(source: SourceId): SyncStatus['partial'] | undefined {
@@ -285,12 +418,14 @@ export function createDataHost(deps: HostDeps): DataHost {
   /** Runs one sync of `kinds` into a store writer; credential pairs of templates go to the credential record. */
   async function syncKinds(source: SourceId, l: Live, kinds: readonly MediaKind[]): Promise<number> {
     const s = need(store);
+    const signal = signalOf(source);
     const pairs: { u: string; p: string }[] = [];
     if (typeof l.cfg.user === 'string' && typeof l.cfg.pass === 'string') pairs.push({ u: l.cfg.user, p: l.cfg.pass });
     const w = s.writer(source, kinds, { pairs });
     let reports;
     try {
-      reports = await l.session.sync(kinds, w, { signal: NEVER, paused: () => scheduler.paused(), limits: limitsFor(target) });
+      reports = await l.session.sync(kinds, w, { signal, paused: () => scheduler.paused(), limits: limitsFor(target) });
+      rec(source);
     } catch (e) { w.abort(); throw e; }
     const templates: UrlTemplate[] = [];
     for (const rp of reports) {
@@ -301,20 +436,25 @@ export function createDataHost(deps: HostDeps): DataHost {
     let old: unknown;
     if (templates.length) {
       // The old templates stay in memory until their rows are replaced (or for good when the commit fails).
-      for (const x of sharing(source, l)) await templatesOf(x);
       old = await templatesOf(l);
       w.templates(templates);
       // The pair moves to the credential record; the persisted template is stripped (§2.1 UrlTemplate).
-      await secretsStore().set(`${l.active.secretsKey}:templates`, JSON.stringify(templates));
+      await locked(source, async () => {
+        rec(source);
+        await secretsStore().set(`${l.active.secretsKey}:templates`, JSON.stringify(templates));
+      });
     }
     const committed = await w.commit();
     if (templates.length) {
       const a = xtreamOfTemplates(old), b = xtreamOfTemplates(templates);
       const moved = a && b ? a.base !== b.base || a.user !== b.user || a.pass !== b.pass : a !== b;
-      for (const x of sharing(source, l)) {
-        x.templates = Promise.resolve(templates);
-        // Another Xtream account: the old panel's session and answers do not apply any more.
-        if (moved && !x.session.account) { x.panel = undefined; x.account = undefined; }
+      if (JSON.stringify(old) !== JSON.stringify(templates)) cfgChanged(source); // the rows may well be the same
+      l.templates = Promise.resolve(templates);
+      // Another Xtream account: the old panel's session and answers do not apply any more.
+      if (moved && !l.session.account) {
+        l.panel = undefined;
+        setAccount(source, l, undefined);
+        if (accounts.delete(source)) emit('account', { source });
       }
       if (moved) { accountReq.delete(source); admitting.delete(source); }
     }
@@ -328,8 +468,11 @@ export function createDataHost(deps: HostDeps): DataHost {
       // Right after an add the probe has just answered user_info: reuse it instead of asking again (R6).
       const probed = probeAccount.get(source);
       probeAccount.delete(source);
-      const info = probed && now() - probed.at < PROBE_ACCOUNT_REUSE_MS ? probed.info : await accountOf(source, l);
-      l.account = info;
+      const reuse = probed && now() - probed.at < PROBE_ACCOUNT_REUSE_MS ? probed : undefined;
+      const info = reuse ? reuse.info : await accountOf(source, l);
+      rec(source);
+      if (!reuse) tellAccount(source, info);
+      setAccount(source, l, info);
       if (l.host) meters.get(l.host)?.setMaxConnections(info.maxConnections);
       if (isInactiveStatus(info.status)) {
         // Expired/banned/disabled: account screen, no list download (§2.7).
@@ -347,23 +490,20 @@ export function createDataHost(deps: HostDeps): DataHost {
       try {
         rows = await syncKinds(source, l, kinds);
       } catch (e) {
+        if (!has(source)) throw e;
         log.warn('live sync failed', { code: (e as { kind?: string }).kind ?? (e as Error).name });
-        const next = noteLiveSync(r, { kind: 'failed' }, now());
-        if (next !== r) { replaceRecord(next); await saveRecords(); }
-        // Switched to degraded: queue a fresh run in the new mode and end this one. Never await it here: this step
-        // runs inside SyncScheduler.run(), so awaiting the queued run would wait on ourselves (deadlock).
-        if (next.mode !== r.mode) { void scheduler.enqueue(source, 'full'); return 'stop'; }
+        if (await noteLive(r, { kind: 'failed' })) return 'stop';
         throw e;
       }
-      const next = noteLiveSync(r, { kind: 'ok', rows, accountOk: !!l.account || l.active.plugin === 'm3u' }, now());
-      if (next !== r) { replaceRecord(next); await saveRecords(); }
-      if (next.mode !== r.mode) { void scheduler.enqueue(source, 'full'); return 'stop'; }
+      if (await noteLive(r, { kind: 'ok', rows, accountOk: !!l.account || l.active.plugin === 'm3u' })) return 'stop';
+      rec(source);
       syncInfo[source] = Object.assign({}, syncInfo[source], { lists: now() });
       publish(source, kinds); // before any other write: the UI's rows and playCfg must change together
       await saveSync();
       return 'ok';
     },
     async derive(source) {
+      rec(source);
       await need(store).derive(source);
       postHot(source, KINDS);
     },
@@ -391,20 +531,25 @@ export function createDataHost(deps: HostDeps): DataHost {
       const t = Math.floor(now() / 1000);
       const days = target.deviceClass === 'tv' || target.deviceClass === 'tv-low' ? 3 : 7;
       const shift = epgShift(source, sec);
+      const signal = signalOf(source);
       let lastErr: unknown;
       for (const url of urls) {
+        rec(source);
         const w = need(store).epg.writer(source);
-        const sink = shift ? shiftedSink(w, shift) : w;
         try {
-          const res = await need(router).for(url).get(url, { as: 'bytes', lane: 'background', timeoutMs: 120_000 });
+          const res = await need(router).for(url).get(url, { as: 'bytes', lane: 'background', timeoutMs: 120_000, signal });
           if (!res.body) throw new Error('xmltv: empty body');
-          await a.ingestXmltv(res.body, sink, { owned, window: [t - 2 * 3600, t + days * 86400], gunzip: () => a.pickGunzip() });
+          await a.ingestXmltv(res.body, w, {
+            owned, window: [t - 2 * 3600, t + days * 86400], gunzip: () => a.pickGunzip(), ...(shift ? { shift } : {}),
+          });
+          rec(source);
           await w.commit();
           lastErr = undefined;
           break;
         } catch (e) { w.abort(); lastErr = e; log.warn('xmltv ingest failed', { code: (e as { kind?: string }).kind ?? (e as Error).name }); }
       }
       if (lastErr) throw lastErr;
+      rec(source);
       syncInfo[source] = Object.assign({}, syncInfo[source], { epg: now() });
       await saveSync();
     },
@@ -419,32 +564,32 @@ export function createDataHost(deps: HostDeps): DataHost {
     },
   }, { now, autoRefresh: !inThread });
 
-  /** Settings offsets (minutes): whole source plus per channel (rid → epg id of the row), as seconds per epg id. */
-  function epgShift(source: SourceId, sec: SectionImpl): { all: number; by: Map<string, number> } | undefined {
+  /** Notes a live sync on the record it ran with, unless that changed meanwhile. True when it switched the source's mode:
+   *  a fresh run in the new mode is queued, and this one ends. That run is never awaited: this is called inside
+   *  SyncScheduler.run(), which would wait for itself. */
+  async function noteLive(r: SourceRecord, outcome: Parameters<typeof noteLiveSync>[1]): Promise<boolean> {
+    if (!has(r.id) || rec(r.id) !== r) return false;
+    const next = noteLiveSync(r, outcome, now());
+    if (next === r) return false;
+    replaceRecord(next);
+    await saveRecords();
+    if (next.mode === r.mode) return false;
+    void queueRun(r.id, 'full');
+    return true;
+  }
+
+  /** Settings offsets: minutes per guide id (the whole source's plus its channel's). Channels with one id share it. */
+  function epgShift(source: SourceId, sec: SectionImpl): ((ch: string) => number) | undefined {
     const pref = epgPrefs.get(source);
     if (!pref) return undefined;
+    const all = Number(pref.offsetMin) || 0;
     const by = new Map<string, number>();
-    const rids = Object.keys(pref.channels);
-    if (rids.length && sec.epgIds) {
-      const want = new Map<string, number>();
-      for (const r of rids) { const m = Number(pref.channels[r]); if (m) want.set(r, m * 60); }
-      for (let i = 0; i < sec.count && want.size; i++) {
-        const off = want.get(String(sec.rid(i)));
-        const id = sec.epgIds[i];
-        if (off !== undefined && id) by.set(id.trim().toLowerCase(), off);
-      }
-    }
-    const all = (Number(pref.offsetMin) || 0) * 60;
-    return all || by.size ? { all, by } : undefined;
-  }
-  function shiftedSink<S extends import('@tuo/epg-xmltv').EpgSink>(w: S, shift: { all: number; by: Map<string, number> }): import('@tuo/epg-xmltv').EpgSink {
-    return {
-      channel: (id, names, icon) => w.channel(id, names, icon),
-      programmes: (batch) => w.programmes(batch.map((p) => {
-        const d = shift.all + (shift.by.get(p.ch) ?? 0);
-        return d ? Object.assign({}, p, { start: p.start + d, stop: p.stop + d }) : p;
-      })),
-    };
+    const rids = Object.keys(pref.channels).filter((r) => Number(pref.channels[r]));
+    indexesOf(source, 'live', rids).forEach((i, k) => {
+      const id = i >= 0 ? sec.epgId(i) : undefined;
+      if (id) by.set(id.trim().toLowerCase(), Number(pref.channels[rids[k]!]));
+    });
+    return all || by.size ? (ch) => all + (by.get(ch) ?? 0) : undefined;
   }
 
   /** rid → section index, one map per section object (a new generation is a new object). */
@@ -478,9 +623,49 @@ export function createDataHost(deps: HostDeps): DataHost {
     return addon;
   }
 
-  async function userRecord(): Promise<UserRecord> {
-    const raw = await need(backend).kv.get('user');
-    return migrateUser(raw);
+  const userSnapshot = (): UserSnapshot => ({ n: userN, rec: need(store).userRecord() });
+
+  async function removeSource(r: SourceRecord): Promise<void> {
+    const id = r.id;
+    scheduler.cancel(id);
+    aborts.get(id)?.abort();
+    aborts.delete(id);
+    live.get(id)?.session.dispose();
+    live.delete(id);
+    // The login goes first: at a start, data without one is what an interrupted removal left (cleanLeftovers).
+    await locked(id, () => wipeLogin(r.secretsKey));
+    await need(store).removeSource(id);
+    records = records.filter((x) => x.id !== id);
+    if (active === id) active = records[0]?.id;
+    delete syncInfo[id];
+    delete status[id];
+    for (const m of [opening, probing, accounts, accountReq, admitting, probeAccount, epgPrefs, cfgRev, cfgAsked] as Map<SourceId, unknown>[]) m.delete(id);
+    for (const m of [shortCache, archiveCache]) m.forEach((_v, k) => { if (k.indexOf(`${id}|`) === 0) m.delete(k); });
+    await saveSync();
+    await saveRecords();
+  }
+  async function wipeLogin(secretsKey: string): Promise<void> {
+    await wipeSourceSecrets({ secretsKey } as SourceRecord, sdeps());
+    for (const k of [secretsKey, `${secretsKey}:degraded`]) await need(backend).secrets.del(`${k}:templates`); // of each mode
+  }
+  /** Removes what earlier versions could write back after a removal. Only for a source that is not in the saved list
+   *  (read again: another tab may have just added it) and whose login is gone: a removal deletes the login, while a source
+   *  that only fell out of the list (two tabs saving it) still has it. */
+  async function cleanLeftovers(ids: readonly SourceId[]): Promise<void> {
+    const b = need(backend);
+    const saved = (await b.kv.get(SOURCES_KEY)) as { list?: SourceRecord[] } | undefined;
+    if (!saved || !Array.isArray(saved.list)) return; // no list to go by
+    const list = saved.list;
+    let n = 0;
+    for (const id of ids) {
+      const key = `source:${id}`; // source-core's secretsKey
+      if (records.concat(list).some((r) => r.id === id) || (await b.secrets.get(key)) !== undefined) continue;
+      await wipeLogin(key);
+      await need(store).removeSource(id);
+      delete syncInfo[id];
+      n++;
+    }
+    if (n) await saveSync();
   }
 
   /** The row of `ref`, or an empty one when it is not in the list. */
@@ -504,14 +689,21 @@ export function createDataHost(deps: HostDeps): DataHost {
           ...(o.pageProtocol ? { pageProtocol: o.pageProtocol } : {}),
         });
         store = createCatalogStore(backend, { deviceClass: target.deviceClass, now });
+        store.user.on(() => { userN++; emit('user', userSnapshot()); });
         const [rep, rawSources, rawSync] = await Promise.all([store.open(), backend.kv.get(SOURCES_KEY), backend.kv.get(SYNC_KEY)]);
         const saved = rawSources as { list?: SourceRecord[]; active?: SourceId } | undefined;
         records = saved && Array.isArray(saved.list) ? saved.list : [];
         active = saved?.active && records.some((r) => r.id === saved.active) ? saved.active : records[0]?.id;
         syncInfo = (rawSync as typeof syncInfo | undefined) ?? {};
+        const known = rep.sources.concat(rep.resync, Object.keys(syncInfo));
+        const gone = Array.from(new Set(known)).filter((id) => !records.some((r) => r.id === id));
+        if (gone.length) await cleanLeftovers(gone).catch((e: unknown) => { log.warn('leftovers not removed', { code: errorCode(e) }); });
+        for (const r of records) {
+          const snap = store.snapshot(r.id);
+          for (const k of KINDS) if (snap && snap[k]) posted.add(snap[k]);
+        }
         // A memory backend (IDB missing) or a discarded format has no snapshot: resync on start (§2.2).
-        for (const r of records) if (!store.snapshot(r.id) || rep.resync.indexOf(r.id) >= 0) { delete syncInfo[r.id]; void scheduler.enqueue(r.id, 'full'); }
-        store.user.on(() => { void userRecord().then((u) => emit('user', u)); });
+        for (const r of records) if (!store.snapshot(r.id) || rep.resync.indexOf(r.id) >= 0) { delete syncInfo[r.id]; void queueRun(r.id, 'full'); }
         scheduler.start(() => records.map((r) => r.id));
         const out: import('./rpc').InitResult = { sources: records.slice(), warnings: (opened.fellBack ? ['memory-only'] : []).concat(store.warnings) };
         if (active !== undefined) out.active = active;
@@ -525,8 +717,9 @@ export function createDataHost(deps: HostDeps): DataHost {
         records = records.filter((r) => r.id !== res.record.id).concat([res.record]);
         active = res.record.id;
         if (res.status === 'added' && res.account) probeAccount.set(res.record.id, { info: res.account, at: now() });
+        if ('account' in res && res.account) tellAccount(res.record.id, res.account);
         await saveRecords();
-        if (res.status !== 'account-inactive') void scheduler.enqueue(res.record.id, 'full');
+        if (res.status !== 'account-inactive') void queueRun(res.record.id, 'full');
         else setStatus(res.record.id, { phase: 'error', error: { code: 'ACCOUNT_INACTIVE', params: { status: res.account.status, expiresAt: res.account.expiresAt } } });
       }
       // Descriptors have functions, which postMessage cannot clone: send only the id, and the client puts its own
@@ -534,30 +727,24 @@ export function createDataHost(deps: HostDeps): DataHost {
       return 'detection' in res
         ? { ...res, detection: { ...res.detection, descriptor: { id: res.detection.descriptor.id } } } as unknown as AddSourceResult : res;
     },
-    async removeSource(id) {
-      const r = rec(id);
-      live.get(id)?.session.dispose();
-      live.delete(id);
-      await wipeSourceSecrets(r, sdeps());
-      await need(backend).secrets.del(`${r.secretsKey}:templates`);
-      await need(store).removeSource(id);
-      records = records.filter((x) => x.id !== id);
-      if (active === id) active = records[0]?.id;
-      delete syncInfo[id];
-      await saveSync();
-      await saveRecords();
+    removeSource(id) {
+      if (!removing.has(id)) rec(id);
+      const r = records.find((x) => x.id === id)!;
+      // shared() marks the source as being removed before removeSource() starts.
+      return shared(removing, id, () => Promise.resolve().then(() => removeSource(r)));
     },
     async setActive(id) { rec(id); active = id; await saveRecords(); },
     hot: (source, kind) => need(store).exportHot(source, kind),
     row: (source, kind, i) => need(store).row(source, kind, i),
     indexOf: (source, kind, rids) => indexesOf(source, kind, rids),
+    groupOf: (source, kind, idx) => need(store).groupOf(source, kind, idx),
     episodes: async (source, series) => (await need(store).episodes(source, series)).slice(),
     setEpgPrefs(list) {
       for (const p of list) {
         const prev = epgPrefs.get(p.source);
         epgPrefs.set(p.source, p);
         // A change after the first push re-ingests the guide with the new URLs/offsets.
-        if (prev && JSON.stringify(prev) !== JSON.stringify(p) && records.some((r) => r.id === p.source)) void scheduler.enqueue(p.source, 'epg');
+        if (prev && JSON.stringify(prev) !== JSON.stringify(p) && records.some((r) => r.id === p.source)) void queueRun(p.source, 'epg');
       }
     },
     async detail(ref) {
@@ -567,7 +754,8 @@ export function createDataHost(deps: HostDeps): DataHost {
       if (hit) return hit;
       const l = await openSession(ref.source);
       if (!l.session.detail) throw Object.assign(new Error('no detail for this source'), { code: 'NO_DETAIL' });
-      const d = await l.session.detail(ref, await rowOf(ref), NEVER);
+      const d = await l.session.detail(ref, await rowOf(ref), signalOf(ref.source));
+      rec(ref.source);
       await s.details.set(key, d);
       return d;
     },
@@ -592,7 +780,8 @@ export function createDataHost(deps: HostDeps): DataHost {
       if (hit) return hit;
       const l = await openSession(ref.source);
       if (!l.session.epg || !l.session.epg.archive) return [];
-      const out = await l.session.epg.archive(ref, await rowOf(ref), NEVER); // foreground lane inside the plugin
+      const out = await l.session.epg.archive(ref, await rowOf(ref), signalOf(ref.source)); // foreground lane inside the plugin
+      rec(ref.source);
       archiveCache.set(key, out);
       return out;
     },
@@ -602,6 +791,8 @@ export function createDataHost(deps: HostDeps): DataHost {
       if (router && !scheduler.paused()) router.resume();
     },
     async playCfg(source) {
+      rec(source);
+      if (!cfgAsked.has(source)) cfgAsked.set(source, cfgRevOf(source)); // before anything is read
       const l = await openSession(source);
       const cfg = Object.assign({}, l.cfg);
       const tpls = await templatesOf(l);
@@ -624,13 +815,14 @@ export function createDataHost(deps: HostDeps): DataHost {
       p = (async (): Promise<import('./rpc').AdmitAnswer | undefined> => {
         try {
           const l = await openSession(source);
-          const asked = accountSessionOf(l);
+          const asked = accountSessionOf(source, l);
           const panel = l.panel; // undefined when the source answers itself
           const session = await asked;
           if (!session || l.panel !== panel) return undefined;
           const info = await accountOf(source, l, session);
           if (l.panel !== panel) return undefined; // a refresh moved the list to another account meanwhile
-          l.account = Object.assign({}, l.account, info);
+          tellAccount(source, info);
+          setAccount(source, l, Object.assign({}, l.account, info));
           // The host meter is the source's own host: an M3U's list host need not be its entries' panel.
           const h = session === l.session ? l.host : undefined;
           if (h) meters.get(h)?.setMaxConnections(info.maxConnections);
@@ -650,12 +842,12 @@ export function createDataHost(deps: HostDeps): DataHost {
     async user(op: UserOp) {
       const u = need(store).user;
       switch (op.op) {
-        case 'get': break;
+        case 'get': await initDone; break; // the record is loaded with it
         case 'pinSet': await u.pin.set(op.pin); break;
         case 'pinClear': await u.pin.clear(); break;
         default: await (u[op.op] as (...a: unknown[]) => Promise<void>).apply(u, op.a);
       }
-      return userRecord();
+      return userSnapshot();
     },
     pinVerify: (pin) => need(store).user.pin.verify(pin),
     async uiSecrets(keys) {
@@ -698,7 +890,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       if (!throttle.take(key)) continue;
       try {
         const row = await s.row(source, 'live', i);
-        const p = await l.session.epg.shortEpg(row.ref, row, NEVER);
+        const p = await l.session.epg.shortEpg(row.ref, row, signalOf(source));
         if (!p.length) throw new Error('empty');
         shortCache.set(key, p);
         extra.set(j, p);

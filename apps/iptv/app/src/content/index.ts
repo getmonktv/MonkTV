@@ -37,7 +37,9 @@ export interface ContentOptions {
   testBase?: string;
 }
 
-export interface ContentRuntime { content: ContentService; meta: NonNullable<AppServices['meta']> }
+/** `close` ends the requests that run or wait; their answers are not used. The next call starts again. */
+export type ClosableContent = ContentService & { close(): void };
+export interface ContentRuntime { content: ClosableContent; meta: NonNullable<AppServices['meta']> }
 
 /**
  * `?metaBase=<url>` (tests): metadata requests go to `<url>/tmdb/3` and `<url>/cinemeta` (the local mock). Only a plain
@@ -91,6 +93,14 @@ export function createContent(o: ContentOptions): ContentRuntime {
     subs.forEach((cb) => { try { cb(); } catch (_e) { /* listener */ } });
   }
 
+  function close(): void {
+    const old = current;
+    if (!old?.session) return;
+    const { session, ...rest } = old;
+    current = rest;                                       // late answers are of `old`
+    session.then((s) => s.close(), () => undefined);
+  }
+
   function sessionOf(a: Active): Promise<Session> {
     if (!a.session) {
       const p = import('./session').then((m) => m.createSession({
@@ -142,6 +152,7 @@ export function createContent(o: ContentOptions): ContentRuntime {
       title: (id) => call((s) => s.title(id), () => undefined),
       attribution: () => current?.entry.descriptor.attribution,
       on(cb) { subs.add(cb); return () => { subs.delete(cb); }; },
+      close,
     },
     meta: { view: (ref, row, detail) => call((s) => s.view(ref, row, detail), () => undefined) },
   };

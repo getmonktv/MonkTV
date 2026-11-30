@@ -25,12 +25,14 @@
     "test:exports": "node tests/exports.mjs",
     "es-check": "bash scripts/es-check.sh",
     "lint:compat": "eslint packages/*/src",
+    "lint:app": "eslint apps/iptv/app/src",
     "fixtures:iptv": "node fixtures/iptv/gen.mjs",
     "iptv:mock": "node tests/iptv-mock/server.mjs",
     "smoke:live": "node tests/live-smoke/run.mjs",
     "iptv:build": "pnpm --filter @tuo-app/iptv-web build",
     "iptv:e2e": "playwright test -c apps/iptv/web/tests/e2e/playwright.config.ts --project=chromium --project=firefox --project=webkit --project=tv-file-access --project=tv-file-plain",
     "iptv:e2e:chromium": "playwright test -c apps/iptv/web/tests/e2e/playwright.config.ts --project=chromium --project=tv-file-access --project=tv-file-plain",
+    "iptv:e2e:connections": "CONN_STRICT=1 playwright test -c apps/iptv/web/tests/e2e/playwright.config.ts --project=connections",
     "iptv:perf": "playwright test -c apps/iptv/web/tests/e2e/playwright.config.ts --project=perf"
   },
   "devDependencies": {

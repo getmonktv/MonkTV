@@ -15,7 +15,7 @@ export function stopHiddenOnLock(data: Pick<DataClient, 'user' | 'section'> & { 
       const now = playing();
       if (isUnlocked() || !now || itemKeyOf(now) !== key) return;
       if (i >= 0 && data.section(ref.source, ref.kind) && !isBlocked(data, ref.source, ref.kind, i)) return;
-      void playback.stop();
+      void playback.stop({ keepPress: true });
       stopped();
     });
   });

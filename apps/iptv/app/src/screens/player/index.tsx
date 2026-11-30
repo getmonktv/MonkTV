@@ -22,8 +22,9 @@ import { LiveChip, LogoPlate } from '../../ui/live';
 import { useUi, type Ui } from '../../ui/theme';
 import { fmtTime } from '../live/format';
 import { useScreenKeys, type KeyInfo } from '../live/keys';
-import { indexOfRow, notePlayed, resolveRow, useLiveSession } from '../live/session';
+import { indexOfRow, notePlayed, readChannel, resolveRow, useLiveSession } from '../live/session';
 import { setClockSkew, useNowSec } from '../live/ticker';
+import { useLeave } from '../start-play';
 import { clockOf, fmt } from '../text';
 import { Bar, Chip, Pill, RoundButton, type RoundAction } from './controls';
 import { ChannelSheet, MiniGuide, TrackSheet, type SheetKeys } from './Sheets';
@@ -139,37 +140,33 @@ export function Screen({ params, nav }: ScreenProps) {
   // A clicked button keeps the browser's focus, and with it OK: the screen takes both back when a sheet opens or closes.
   useEffect(() => { host.current?.focus(); }, [overlay]);
 
-  /** The newest pick whose row is still read: Stop, Back, CH±, Retry, Play anyway and Watch from start cancel it.
-   *  Leaving Player itself never stops the stream (Back to the preview pane keeps it). */
-  const pick = useRef<object | undefined>(undefined);
-  useEffect(() => () => { pick.current = undefined; }, []);
-  /** Every play from Player is shown full screen: a close (a revoked lease) has hidden the layer. */
-  const play = useCallback((req: Parameters<PlaybackController['play']>[0]) => { playback.layout('full'); return playback.play(req); }, [playback]);
-  const zap = useCallback((d: 1 | -1) => { pick.current = undefined; setRowFocus(undefined); playback.zap(d); }, [playback]);
-  const playIndex = useCallback(async (i: number) => {
+  // Every play from Player is shown full screen: a close (a revoked lease) has hidden the layer.
+  const leave = useLeave();
+  const zap = useCallback((d: 1 | -1) => { setRowFocus(undefined); playback.zap(d); }, [playback]);
+  const playIndex = useCallback((i: number) => {
     if (!source || isBlocked(data, source, 'live', i)) return;
-    const mine = pick.current = {};
-    const row = await resolveRow(data, source, i);
-    if (pick.current !== mine || isBlocked(data, source, 'live', i)) return; // the lock may close while the row is read
-    notePlayed(source, i);
-    setOverlay('none');
-    setRowFocus(undefined);
-    await play({ ref: row.ref, row, idx: i });
-  }, [data, source, play]);
+    const read = readChannel(data, source, section, i, () => {
+      notePlayed(source, i);
+      setOverlay('none');
+      setRowFocus(undefined);
+      playback.layout('full');
+    });
+    // Leaving cancels a pick that is still read, never the stream (Back to the preview pane keeps it): no signal.
+    void playback.play((current) => read(() => current() && !leave.aborted));
+  }, [data, source, section, playback, leave]);
 
   const now = from === undefined && known?.now && known.now.stop > nowSec ? known.now : undefined;
   // A channel hidden by a relock goes on playing, but nothing new starts from it.
   const archive = !!st.row?.archiveDays && !(blocked && idx !== undefined && blocked[idx]);
   const watchFromStart = useCallback(() => {
     if (!st.row || !now) return false;
-    pick.current = undefined;
     setOverlay('none');
-    void play({ ref: st.row.ref, row: st.row, catchup: { start: now.start, durationSec: now.stop - now.start } });
+    playback.layout('full');
+    void playback.play({ ref: st.row.ref, row: st.row, catchup: { start: now.start, durationSec: now.stop - now.start } });
     return true;
-  }, [st.row, now, play]);
+  }, [st.row, now, playback]);
 
   const goBack = useCallback(() => {
-    pick.current = undefined;
     useLiveSession.setState({ returning: true });
     // Back to the preview pane (the controller keeps its last box), else nothing plays and the layer is hidden again.
     if (item?.kind === 'live' && !st.catchup && (params?.preview === 1 || params?.preview === '1')) playback.layout('preview');
@@ -196,9 +193,15 @@ export function Screen({ params, nav }: ScreenProps) {
     () => !!favKey && data.user.isFavorite(favKey),
   );
 
+  // ── connections: the panel's last answer, never asked for here ──
+  const account = useSyncExternalStore(useCallback((cb: () => void) => data.sync.on(cb), [data]), () => (source ? data.account(source) : undefined));
+  const inUse = account?.info.activeConnections, allowed = account?.info.maxConnections;
+  const connections = account && typeof inUse === 'number' && typeof allowed === 'number'
+    ? fmt(t.connections, { active: inUse, max: allowed, time: fmtTime(Math.floor(account.checkedAt / 1000)) }) : undefined;
+
   // ── error screen ──
   const failed = st.status === 'error' && st.error ? st.error : undefined;
-  const retry = (o?: { force?: boolean }): void => { pick.current = undefined; void playback.retry(o); };
+  const retry = (o?: { force?: boolean }): void => { void playback.retry(o); };
   // "Play anyway" (account full) needs a second, explicit step: the warning that it may disconnect another viewer.
   const [confirmForce, setConfirmForce] = useState(false);
   /** The button of the error screen the arrows moved to, else its first one. The HUD's timer leaves it alone. */
@@ -217,7 +220,8 @@ export function Screen({ params, nav }: ScreenProps) {
   // ── the HUD's buttons: only what works for this item ──
   const buttons: RoundAction[] = [];
   const add = (on: unknown, b: RoundAction): void => { if (on) buttons.push(b); };
-  add(vod, { id: 'player-playpause', icon: st.status === 'paused' ? 'play' : 'pause', label: st.status === 'paused' ? t.play : t.pause, press: togglePause });
+  const still = st.status === 'paused' || st.status === 'ended';
+  add(vod, { id: 'player-playpause', icon: still ? 'play' : 'pause', label: still ? t.play : t.pause, press: togglePause });
   add(vod, { id: 'player-rw', icon: 'rw', label: fmt(t.rw, { n: SEEK_SHORT_S }), press: () => seek(-SEEK_SHORT_S) });
   add(vod, { id: 'player-ff', icon: 'ff', label: fmt(t.ff, { n: SEEK_SHORT_S }), press: () => seek(SEEK_SHORT_S) });
   add(!vod && section && zapRows.length, { id: 'player-btn-channels', icon: 'channels', label: t.channels, press: () => open('channels') });
@@ -256,7 +260,7 @@ export function Screen({ params, nav }: ScreenProps) {
     if (vod && overlay === 'none') {
       switch (k.action) {
         case 'ok': case 'playPause': togglePause(); return true;
-        case 'play': if (st.status === 'paused') togglePause(); else showHud(); return true;
+        case 'play': if (still) togglePause(); else showHud(); return true;
         case 'pause': if (st.status === 'playing' || st.status === 'buffering') togglePause(); else showHud(); return true;
         case 'left': seek(-SEEK_SHORT_S); return true;
         case 'right': seek(SEEK_SHORT_S); return true;
@@ -348,6 +352,7 @@ export function Screen({ params, nav }: ScreenProps) {
                   {days ? <Chip u={u} label={days === 1 ? t.catchupDay : fmt(t.catchupDays, { n: days })} /> : null}
                 </View>
               ) : null}
+              {connections ? <Text testID="player-connections" style={look.dim} numberOfLines={1}>{connections}</Text> : null}
             </View>
             <Text testID="player-clock" style={look.clock}>{fmtTime(nowSec)}</Text>
           </View>

@@ -102,7 +102,8 @@ Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EP
 - The writer also has `capped(kind, { cap, seen })`: a source that applied an admission cap itself (`SyncReport.capped`)
   declares it before `commit()`, so the section is committed with `manifest.partial` (DESIGN §2.8).
 - `SearchOptions.includeAdult` added; `CatalogStoreOptions` gained `exclude` and `onWarning`; the store also exposes
-  `exportHot`, `removeSource`, `warnings`.
+  `exportHot`, `removeSource` (it waits for the source's writes in progress; they and older writers are rejected with
+  `StoreError('REMOVED')` and leave nothing), `groupOf` (rows of one derived group), `userRecord` (a copy), `warnings`.
 - `LiveRow.cats` etc. are read as indices into the categories array given to the sink.
 - `imdb` and `epgShiftMin` are part of the row hash but not stored as columns (no Section/RowView field carries them).
 - `order('name')` before gen x.1 returns provider order.

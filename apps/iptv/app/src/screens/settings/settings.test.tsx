@@ -10,6 +10,7 @@ import { init } from '../../focus';
 import { createSettingsBackend } from '../../shell/settings';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { Screen } from './index';
+import { formatDate, formatTime } from './model';
 import { diagnosticsLines } from './Sections';
 import { PREF, rememberSecrets } from './prefs';
 import { PIN_LOCKOUT_MS } from './pin';
@@ -48,6 +49,24 @@ describe('sources', () => {
     await h.backend.del(PREF.sourceAccount(FAKE_SOURCE_ID));
     open(h);
     expect(screen.queryByTestId(`source-${FAKE_SOURCE_ID}-account-checked`)).toBeNull();
+  });
+
+  it('shows the last account answer of the session with its time, as soon as it comes', async () => {
+    const h = harness();
+    const rec = { ...h.data.sources()[0]!, addedAt: Date.UTC(2026, 10, 3, 12) };
+    vi.spyOn(h.data, 'sources').mockReturnValue([rec]);
+    await h.backend.set(PREF.sourceAccount(FAKE_SOURCE_ID), { status: 'active', maxConnections: 3, activeConnections: 1 });
+    open(h);
+    const row = screen.getByTestId(`source-${FAKE_SOURCE_ID}`);
+    const at = new Date(2026, 10, 30, 14, 5).getTime();
+    h.data.accounts.set(FAKE_SOURCE_ID, { info: { status: 'expired', maxConnections: 2, activeConnections: 0 }, checkedAt: at });
+    expect(row.textContent).toContain('Connections: 1 of 3');
+    act(() => { h.data.emitSync(h.data.sync.status()); });    // the same status object, as the client sends it
+    expect(row.textContent).toContain('Connections: 0 of 2');
+    expect(row.textContent).toContain('Account: expired');
+    const checked = screen.getByTestId(`source-${FAKE_SOURCE_ID}-account-checked`).textContent!;
+    expect(checked).toBe(`Account details from ${formatDate(at, 'en')}, ${formatTime(at, 'en')}.`);
+    expect(h.data.calls.filter((c) => c.method !== 'row')).toEqual([]);   // nothing was asked
   });
 
   it('remove asks for confirmation, then removes and wipes the source keys', async () => {
@@ -458,6 +477,48 @@ describe('diagnostics', () => {
     expect(text).not.toContain(SECRET_PASS);
     expect(text).not.toContain(SECRET_USER);
     expect(screen.getByTestId('diag-export').textContent).toBe('Log exported');
+  });
+});
+
+describe('diagnostics of a worker', () => {
+  it('asks for the log once, when it opens; masks it here too; exports what is shown, inside the click', async () => {
+    rememberSecrets([SECRET_PASS]);
+    const h = harness();
+    let answer!: (l: readonly string[]) => void;
+    const load = vi.fn(() => new Promise<readonly string[]>((r) => { answer = r; }));
+    Object.assign(h.services.diagnostics, { load });
+    const created: Blob[] = [];
+    Object.assign(URL, { createObjectURL: (b: Blob) => { created.push(b); return 'blob:diag'; }, revokeObjectURL: vi.fn() });
+    const clicks = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    open(h, 'about');
+    act(() => { h.data.emitSync({ source: FAKE_SOURCE_ID, phase: 'live' }); });
+    expect(load).toHaveBeenCalledTimes(0);
+    cleanup();
+    open(h, 'diagnostics');
+    expect(load).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('diag-export'));       // nothing to export yet
+    expect(clicks).toHaveBeenCalledTimes(0);
+    await act(async () => { answer([`line with ${SECRET_PASS}`, 'second']); });
+    expect(screen.getByTestId('diag-log').textContent).toBe('line with ***\nsecond');
+    fireEvent.click(screen.getByTestId('diag-export'));
+    expect(clicks).toHaveBeenCalledTimes(1);                  // in the same step as the click
+    expect(await created[0]!.text()).toBe('line with ***\nsecond');
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('a late answer after closing changes nothing; a failed one leaves an empty log', async () => {
+    const h = harness();
+    let fail!: (e: Error) => void;
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    Object.assign(h.services.diagnostics, { load: () => new Promise((_r, j) => { fail = j; }) });
+    open(h, 'diagnostics');
+    await act(async () => { fail(new Error('worker')); });
+    expect(screen.getByTestId('diag-log').textContent).toBe('The log is empty.');
+    cleanup();
+    open(h, 'diagnostics');
+    cleanup();
+    await act(async () => { fail(new Error('late')); });
+    expect(error).not.toHaveBeenCalled();
   });
 });
 

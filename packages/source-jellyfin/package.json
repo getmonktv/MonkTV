@@ -1,0 +1,41 @@
+{
+  "name": "@tuo/source-jellyfin",
+  "version": "0.1.0",
+  "description": "Jellyfin library source plugin for @tuo/source-core: sign-in, paged films and series, details, direct-play resolver.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./descriptor": {
+      "types": "./dist/descriptor.d.ts",
+      "import": "./dist/descriptor.js"
+    },
+    "./resolver": {
+      "types": "./dist/resolver.d.ts",
+      "import": "./dist/resolver.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "@tuo/source-core": "workspace:^0.1.0",
+    "@tuo/player-core": "workspace:^0.1.0"
+  },
+  "devDependencies": {
+    "@tuo/source-core": "workspace:0.1.0",
+    "@tuo/player-core": "workspace:0.1.0"
+  }
+}

@@ -28,6 +28,11 @@ const RAIL_REST_MS = 200;
 const SEARCH_DEBOUNCE_WEB_MS = 60;
 /** Pause between D-pad presses while navigating (not measured). */
 const STEP_MS = 250;
+/** An isolated zap: CH± more than 4.5 s after the last open, past the controller's 4 s burst window (§5.11), so it tunes
+ *  at once. A surf zap comes inside that window and more than 1.5 s after the last press: it waits 500 ms by design. */
+const ZAP_ISOLATED_MS = 4600, ZAP_SURF_MS = 2000, ZAP_BURST_WINDOW_MS = 4000;
+/** Presses of Left before the Guide must have moved its window (it can open on the programme on air). */
+const GUIDE_LEFT_MAX = 12;
 const SECTIONS = ['home', 'live', 'guide', 'movies', 'series', 'search', 'settings'];
 const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
@@ -387,22 +392,31 @@ async function measureRate(page: Page, rate: number, row: Row): Promise<void> {
   await measureLiveList(page, row);
   await measureLiveRail(page, row);
 
-  // Zap: OK on the focused row opens the player; isolated CH+ presses (> 1.5 s apart, no debounce) → player.load and the
-  // first video frame of the new channel (mock TS fixtures, muted); Back → list focused.
+  // Zap: OK on the focused row opens the player; isolated CH+ presses (no wait by design) → player.load and the first
+  // video frame of the new channel (mock TS fixtures, muted). Then closer presses, whose load includes the 500 ms wait
+  // (report only, zapToLoad has the budget); Back → list focused.
   await pressUntil(page, 'ArrowRight', /^live-ch-\d+$/, 2);
   await page.waitForFunction(() => !!document.querySelector('[data-testid^="live-row-"][data-focus="1"]'), undefined, { timeout: 10_000 });
+  const opens = await markCount(page, 'zap:load-called');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('screen-player')).toBeVisible({ timeout: 60_000 });
-  await page.waitForTimeout(2000);
-  const zaps: number[] = [], frames: number[] = [];
+  await page.waitForFunction((c) => performance.getEntriesByName('zap:load-called').length > c, opens, { timeout: 60_000 });
+  const zaps: number[] = [], surfZaps: number[] = [], frames: number[] = [];
   const zapEvents: Row[] = [];
   let frameHow = 'rvfc';
-  for (let i = 0; i < 3; i++) {
+  /** CH+ `restMs` after the last open (later when the page is slow): key time, ms from that open to the key, ms from the key to the load. */
+  const zapAfter = async (restMs: number): Promise<{ t0: number; gap: number; load: number }> => {
+    const lastOpen = (await markTime(page, 'zap:load-called')) ?? 0;
+    await page.waitForFunction((t) => performance.now() >= t, lastOpen + restMs, { timeout: 30_000 });
     const c0 = await markCount(page, 'zap:load-called');
     await page.keyboard.press('PageUp');
     const t0 = await kdLast(page);
     await page.waitForFunction((c) => performance.getEntriesByName('zap:load-called').length > c, c0, { timeout: 30_000 });
-    zaps.push(((await markTime(page, 'zap:load-called')) ?? NaN) - t0);
+    return { t0, gap: t0 - lastOpen, load: ((await markTime(page, 'zap:load-called')) ?? NaN) - t0 };
+  };
+  for (let i = 0; i < 3; i++) {
+    const { t0, load } = await zapAfter(ZAP_ISOLATED_MS);
+    zaps.push(load);
     const ff = await page.waitForFunction((t) => {
       const w = window as unknown as { __vf: { t: number; at: number }[]; __vp: number[] };
       const f = w.__vf.find((e) => e.t >= t);
@@ -418,8 +432,14 @@ async function measureRate(page: Page, rate: number, row: Row): Promise<void> {
     else if (ev.playing !== null) { frames.push(ev.playing - t0); frameHow = 'playing'; }
     zapEvents.push({ loadstartMs: r1(ev.loadstart !== null ? ev.loadstart - t0 : null), firstFrameMs: r1(ff ? ff.at - t0 : null), playingMs: r1(ev.playing !== null ? ev.playing - t0 : null), src: ev.src });
   }
+  await zapAfter(ZAP_ISOLATED_MS); // not measured: the surf zaps start from a known open
+  for (let i = 0; i < 3; i++) {
+    const { gap, load } = await zapAfter(ZAP_SURF_MS);
+    if (gap < ZAP_BURST_WINDOW_MS) surfZaps.push(load); // a slow page can press too late: that zap is isolated
+  }
   row.zapToLoadMs = r1(median(zaps));
   row.zapToLoadMaxMs = r1(Math.max(...zaps));
+  row.zapSurfToLoadMs = r1(median(surfZaps));
   row.zapToFirstFrameMs = r1(frames.length === 3 ? Math.max(...frames) : null);
   row.zapFirstFrames = { ms: frames.map(r1), via: frameHow, events: zapEvents, playback: await page.evaluate(() => window.__tuo!.playback.state().status) };
   {
@@ -441,13 +461,24 @@ async function measureRate(page: Page, rate: number, row: Row): Promise<void> {
   // 31k grid (Movies "All", reps) and the VOD rail swap.
   await measureGrid(page, row);
 
-  // Guide: Left on the first programme of a row shifts the window by 30 min (§5.5) → epg:window-shifted.
+  // Guide: Left on the first programme of a row shifts the window by 30 min (§5.5) → epg:window-shifted. It can open on
+  // the programme on air: Left goes back to the first programme and the first shift is not measured.
   const guide = await openSectionByDpad(page, 'guide');
   const shifts: number[] = [];
-  const inGuide = guide && await page.waitForFunction(() => /^guide-\d+-0$/.test(window.__tuo!.focus.current()), undefined, { timeout: 15_000 }).then(() => true, () => false);
+  const inGuide = guide && await page.waitForFunction(() => /^guide-\d+-\d+$/.test(window.__tuo!.focus.current()), undefined, { timeout: 15_000 }).then(() => true, () => false);
   row.guideFocused = inGuide;
+  let shifted = false;
   if (inGuide) {
     await page.waitForTimeout(800);
+    for (let i = 0; i < GUIDE_LEFT_MAX && !shifted; i++) {
+      const c0 = await markCount(page, 'epg:window-shifted');
+      await page.keyboard.press('ArrowLeft');
+      shifted = await page.waitForFunction((c) => performance.getEntriesByName('epg:window-shifted').length > c, c0, { timeout: 3000 }).then(() => true, () => false);
+    }
+    await page.waitForTimeout(400);
+  }
+  row.guideShifted = shifted;
+  if (shifted) {
     for (let i = 0; i < 4; i++) {
       const c0 = await markCount(page, 'epg:window-shifted');
       await page.keyboard.press('ArrowLeft');

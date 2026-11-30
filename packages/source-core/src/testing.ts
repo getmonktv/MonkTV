@@ -12,7 +12,7 @@ import type {
 
 export type ConformanceCheck =
   | 'probe-requests' | 'batch-size' | 'paused' | 'abort' | 'secret-leak' | 'detect-pure' | 'resolve-network' | 'limits'
-  | 'mock-concurrency' | 'error';
+  | 'categories' | 'mock-concurrency' | 'error';
 
 export interface ConformanceFailure { check: ConformanceCheck | string; message: string }
 
@@ -43,21 +43,33 @@ interface Recorder {
   rows: { kind: MediaKind; batch: readonly unknown[] }[];
   episodes: EpisodeRow[][];
   cats: Category[][];
+  /** Breaks of the `categories` rule, without names or ids (they could hold a secret). */
+  catErrors: Set<string>;
   extras: unknown[];
   checkpoints: string[];
   onBatch?: () => void;
 }
 
 function recordingSinks(kinds: readonly MediaKind[], rec: Recorder): CatalogSinks {
-  const sink = <K extends MediaKind>(kind: K): CatalogSink<K> => ({
-    categories(cats) { rec.cats.push(cats.slice()); },
-    rows(batch: readonly RowOf<K>[], extras?: ReadonlyMap<RemoteId, PlayExtras>) {
-      rec.rows.push({ kind, batch: batch.slice() });
-      if (extras) extras.forEach((v) => rec.extras.push(v));
-      if (rec.onBatch) rec.onBatch();
-    },
-    checkpoint(c) { rec.checkpoints.push(c); return Promise.resolve(); },
-  });
+  const sink = <K extends MediaKind>(kind: K): CatalogSink<K> => {
+    const sent = new Set<string>();
+    return {
+      categories(cats) {
+        rec.cats.push(cats.slice());
+        for (const c of cats) {
+          if (sent.has(c.rid)) rec.catErrors.add(`${kind}: a category was sent more than once (categories() appends)`);
+          sent.add(c.rid);
+        }
+      },
+      rows(batch: readonly RowOf<K>[], extras?: ReadonlyMap<RemoteId, PlayExtras>) {
+        if (batch.some((r) => r.cats.some((c) => c >= sent.size))) rec.catErrors.add(`${kind}: a row refers to a category not sent yet`);
+        rec.rows.push({ kind, batch: batch.slice() });
+        if (extras) extras.forEach((v) => rec.extras.push(v));
+        if (rec.onBatch) rec.onBatch();
+      },
+      checkpoint(c) { rec.checkpoints.push(c); return Promise.resolve(); },
+    };
+  };
   const out: CatalogSinks = { episodes: { episodes(_s, b) { rec.episodes.push(b.slice()); } } };
   if (kinds.indexOf('live') >= 0) out.live = sink('live');
   if (kinds.indexOf('movie') >= 0) out.movie = sink('movie');
@@ -65,7 +77,7 @@ function recordingSinks(kinds: readonly MediaKind[], rec: Recorder): CatalogSink
   return out;
 }
 
-const newRecorder = (): Recorder => ({ rows: [], episodes: [], cats: [], extras: [], checkpoints: [] });
+const newRecorder = (): Recorder => ({ rows: [], episodes: [], cats: [], catErrors: new Set(), extras: [], checkpoints: [] });
 const sleep = (ms: number): Promise<void> => new Promise((r) => { hostSetTimeout(r, ms); });
 const nowMs = (): number => Date.now();
 
@@ -256,6 +268,7 @@ export async function runSourceConformance<Cfg extends object>(o: ConformanceOpt
     };
     leak('log', logged);
     for (const r of allRecorders) {
+      r.catErrors.forEach((m) => fail('categories', m));
       for (const b of r.rows) leak(`${b.kind} rows`, b.batch);
       leak('categories', r.cats);
       leak('extras', r.extras);

@@ -1,8 +1,9 @@
 // Priority dispatcher for metadata requests (DESIGN §4.4, after ARVIO TmdbPriorityDispatcher): independent lanes with
 // their own concurrency (a busy background lane never takes an immediate slot, spare slots are not lent out), an
-// optional global ceiling, and a shared pause when the service answers 429 with Retry-After (or the HttpRouter reports
-// a host cooldown). A rate-limited task is retried after the pause, at most `retries` times. Host timers are read at
-// call time (no DOM lib), so fake timers work in tests.
+// optional global ceiling, and a shared pause when the service answers 429 (or the HttpRouter reports a host cooldown).
+// The router blocks the host after a 429, so its `retryAt` is the wait; Retry-After is only read from results without
+// one. A rate-limited task is retried after the pause, at most `retries` times. Host timers are read at call time (no
+// DOM lib), so fake timers work in tests.
 import type { AbortSignalLike } from '@tuo/player-core';
 import type { DispatchLane } from './types';
 
@@ -15,7 +16,8 @@ export interface DispatcherOptions {
   max?: number;
   /** Retries of a rate-limited task (default 1). */
   retries?: number;
-  /** Retry-After without a value (default 10 s) and the clamp of a parsed value (default [1 s, 60 s]). */
+  /** For 429 results without the router's `retryAt` only: the wait without a Retry-After (default 10 s) and the clamp
+   *  of its value (default [1 s, 60 s]). */
   retryAfterDefaultMs?: number;
   retryAfterClampMs?: readonly [number, number];
   /** A pause longer than this is not waited for: the 429 result is returned (or the error rethrown). Default 60 s. */
@@ -38,10 +40,10 @@ function rateLimitWait(r: unknown, isError: boolean, now: number, o: { def: numb
   const x = r as { status?: unknown; headers?: unknown; name?: unknown; kind?: unknown; retryAt?: unknown };
   if (isError) {
     // source-core HttpError 'cooldown' (duck-typed: meta-core imports only `names` from source-core at runtime).
-    if (x.name === 'HttpError' && x.kind === 'cooldown' && typeof x.retryAt === 'number') return Math.max(0, x.retryAt - now);
-    return undefined;
+    return x.name === 'HttpError' && x.kind === 'cooldown' && typeof x.retryAt === 'number' ? Math.max(0, x.retryAt - now) : undefined;
   }
   if (x.status !== 429) return undefined;
+  if (typeof x.retryAt === 'number') return Math.max(0, x.retryAt - now);
   const h = typeof x.headers === 'function' ? (x.headers as (n: string) => string | null)('retry-after') : null;
   let ms = o.def;
   if (h) {

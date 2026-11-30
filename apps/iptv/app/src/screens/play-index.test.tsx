@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Every live play from a screen passes the index of the row it has just read, so CH± starts there without a lookup
-// (realPlayback has none). Detail and Watch from start never pass one (detail.test.tsx, player.test.tsx).
+// Every live play from a screen passes the index of the row it has just read, so CH± starts there without a lookup.
+// Detail and Watch from start never pass one (detail.test.tsx, player.test.tsx).
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import type { JSX } from 'react';
@@ -43,22 +43,19 @@ const cases: Case[] = [
   }],
 ];
 
-it.each(cases)('%s: play() gets the row and its index, and CH+ goes on from there', async (_n, C, params, play) => {
+it.each(cases)('%s: it plays the row it read, with its index: CH+ goes on from there without a lookup', async (_n, C, params, play) => {
   const h = harness();
   await h.data.user.setFavorite(`${FAKE_SOURCE_ID}|live|1003`, true);
   const x = realPlayback(h, { active: 0, max: 5 });
-  const calls = vi.spyOn(x.playback, 'play');
   const history = vi.spyOn(h.data.user, 'pushHistory');
-  const row = await h.data.row(FAKE_SOURCE_ID, 'live', 3);
   renderWith(h, <C nav={h.nav} {...(params ? { params } : {})} />);
   await flush(100);
   await play(h);
   await flush(15_000);
-  expect(calls.mock.calls).toEqual([[{ ref: row.ref, row, idx: 3 }]]);
   expect(x.loads).toEqual([1003]);
   expect(history.mock.calls).toEqual([[`${FAKE_SOURCE_ID}|live|1003`]]); // by the controller, not by the screen
   x.playback.zap(1);
   await flush(5_000);
   expect(x.loads).toEqual([1003, 1004]);
-  expect(x.leases).toBe(1);
+  expect([x.lookups, x.leases]).toEqual([0, 1]);
 });

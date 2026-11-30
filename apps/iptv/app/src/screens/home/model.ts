@@ -19,21 +19,12 @@ export interface ContinueItem {
   episode?: Episode;
 }
 
-/** rid → row index, -1 when absent. Not part of DataClient (§5.18): the app's DataClient answers it from the worker's rid
- *  map (async), FakeDataClient synchronously. */
-export type IndexOf = (ref: ItemRef) => number | Promise<number>;
-
-export function indexLookup(data: DataClient): IndexOf | undefined {
-  const f = (data as DataClient & { indexOf?: unknown }).indexOf;
-  return typeof f === 'function' ? (ref) => (f as IndexOf).call(data, ref) : undefined;
-}
-
 /**
  * Movies in progress (not watched) and, per series, the first unwatched episode after the most recent progress, newest
  * first. Candidates come from the history list; series details are fetched one at a time (provider etiquette, §2.4), and
  * never for a hidden series.
  */
-export async function continueWatching(data: DataClient, source: SourceId, indexOf: IndexOf, limit = ROW_LIMIT): Promise<ContinueItem[]> {
+export async function continueWatching(data: DataClient, source: SourceId, limit = ROW_LIMIT): Promise<ContinueItem[]> {
   const out: ContinueItem[] = [];
   const seen = new Set<string>();
   for (const key of data.user.history()) {
@@ -41,7 +32,7 @@ export async function continueWatching(data: DataClient, source: SourceId, index
     seen.add(key);
     const ref = refOfKey(key);
     if (!ref || ref.source !== source || ref.kind === 'live') continue;
-    const idx = await indexOf(ref);
+    const idx = await data.indexOf(ref);
     if (idx < 0 || !rowGuard(data, source, ref.kind, idx).ok()) continue;
     if (ref.kind === 'movie') {
       const p = data.user.progress(itemKeyOf(ref));
@@ -61,12 +52,12 @@ export async function continueWatching(data: DataClient, source: SourceId, index
 export interface FavoriteChannel { idx: number; ref: ItemRef; now?: string; next?: string }
 
 /** Favorite live channels of the source that are not hidden, with now/next titles (one nowNext call for the visible favorites). */
-export async function favoriteChannels(data: DataClient, source: SourceId, indexOf: IndexOf, limit = ROW_LIMIT): Promise<FavoriteChannel[]> {
+export async function favoriteChannels(data: DataClient, source: SourceId, limit = ROW_LIMIT): Promise<FavoriteChannel[]> {
   const favs: FavoriteChannel[] = [];
   for (const key of data.user.favorites()) {
     const ref = refOfKey(key);
     if (!ref || ref.source !== source || ref.kind !== 'live') continue;
-    const idx = await indexOf(ref);
+    const idx = await data.indexOf(ref);
     if (idx >= 0 && rowGuard(data, source, 'live', idx).ok()) favs.push({ idx, ref });
     if (favs.length >= limit) break;
   }

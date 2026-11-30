@@ -11,7 +11,7 @@ import { hiddenIn, isUnlocked, useAccess } from '../../data/access';
 import { episodeKeyOf, itemKeyOf, shouldResume } from '../../data/item-key';
 import { extLabel } from '../detail/versions';
 import { useSyncStatus, useUserTick } from '../movies/hooks';
-import type { StartRequest } from '../start-play';
+import { readChannel } from '../live/session';
 
 export type Kind = ContentCard['kind'];
 type Titled = Pick<Partial<ContentCard>, 'title' | 'originalTitle' | 'year' | 'tmdb' | 'kind'>;
@@ -154,39 +154,44 @@ export function detailParams(data: DataClient, kind: Kind, source: SourceId, idx
 
 export interface PlayServices { data: DataClient; playback: PlaybackController }
 
-/** The stream is open: shows the Player, or stops it when its row was hidden meanwhile. */
-function show(press: StartRequest, playback: PlaybackController, nav: Nav, guard: RowGuard, episode?: Episode): void {
-  if (!press.current()) return;
-  press.finish();
-  if (!guard.ok()) void playback.stop();
-  else if (episode) nav.push('player', { season: episode.season, ep: episode.ep });
-  else nav.push('player');
+/** The newest press opened its stream: shows the Player, or stops it when its row was hidden meanwhile. */
+function show({ playback }: PlayServices, nav: Nav, guard: RowGuard | undefined, params?: ScreenProps['params']): void {
+  if (!guard || !guard.ok()) void playback.stop();
+  else nav.push('player', params);
 }
 
-/** Starts a channel from an explicit press, then shows the Player. Never a hidden one. */
-export async function playChannel(press: StartRequest, { data, playback }: PlayServices, nav: Nav, source: SourceId, idx: number): Promise<void> {
-  const guard = rowGuard(data, source, 'live', idx);
+/** Starts a channel from an explicit press, then shows the Player. Never a hidden one. `leave`: the screen is left. */
+export async function playChannel(services: PlayServices, nav: Nav, leave: AbortSignal, source: SourceId, idx: number): Promise<void> {
+  const guard = rowGuard(services.data, source, 'live', idx), read = readChannel(services.data, source, services.data.section(source, 'live'), idx);
   if (!guard.ok()) return;
-  const row = await data.row(source, 'live', idx);
-  if (!press.current() || !guard.ok()) return;
-  await press.play({ ref: row.ref, row, idx });
-  show(press, playback, nav, guard);
+  if (await services.playback.play(async (current) => {
+    const req = await read(current);
+    return guard.ok() ? req : undefined;
+  }, leave)) show(services, nav, guard);
 }
 
 export interface PlayItem { row: RowView; /** The row's index in its section. */ idx: number; episode?: Episode; /** m3u-only episodes play from their own locator. */ loc?: RowView['loc']; fromStart?: boolean }
 
-/** Starts one movie or episode from an explicit press, then shows the Player. The row may belong to any source. Never a
- *  hidden one. */
-export async function playItem(press: StartRequest, { data, playback }: PlayServices, nav: Nav, { row: r, idx, episode, loc, fromStart }: PlayItem): Promise<void> {
-  const guard = rowGuard(data, r.ref.source, r.ref.kind, idx);
-  if (!await guard.check(r) || !press.current()) return;
-  const key = episode ? episodeKeyOf(r.ref, episode.rid) : itemKeyOf(r.ref);
-  const p = data.user.progress(key);
-  // PlayRequest carries no start offset (§5.18): "start over" resets the stored position the controller resumes from.
-  if (fromStart && p) await data.user.setProgress(key, { pos: 0, dur: p.dur, at: Date.now() });
-  if (!press.current() || !guard.ok()) return;
-  void data.user.pushHistory(itemKeyOf(r.ref));
-  const row = loc ? Object.assign({}, r, { loc, ext: episode?.ext ?? r.ext }) : r;
-  await press.play({ ref: r.ref, row, ...(episode ? { episode: { rid: episode.rid, ...(episode.ext !== undefined ? { ext: episode.ext } : {}) } } : {}) });
-  show(press, playback, nav, guard, episode);
+/** Starts one movie or episode (`what` may first have to find it) from an explicit press, then shows the Player. The row
+ *  may belong to any source. Never a hidden one. `leave`: the screen is left. */
+export async function playItem(services: PlayServices, nav: Nav, leave: AbortSignal,
+  what: PlayItem | ((current: () => boolean) => Promise<PlayItem | undefined>)): Promise<void> {
+  const { data, playback } = services;
+  const shown: { guard?: RowGuard; params?: ScreenProps['params'] } = {};
+  if (await playback.play(async (current) => {
+    const item = typeof what === 'function' ? await what(current) : what;
+    if (!item) return undefined;
+    const { row: r, idx, episode, loc, fromStart } = item;
+    const guard = shown.guard = rowGuard(data, r.ref.source, r.ref.kind, idx);
+    if (episode) shown.params = { season: episode.season, ep: episode.ep };
+    if (!await guard.check(r) || !current()) return undefined;
+    const key = episode ? episodeKeyOf(r.ref, episode.rid) : itemKeyOf(r.ref);
+    const p = data.user.progress(key);
+    // PlayRequest carries no start offset (§5.18): "start over" resets the stored position the controller resumes from.
+    if (fromStart && p) await data.user.setProgress(key, { pos: 0, dur: p.dur, at: Date.now() });
+    if (!current() || !guard.ok()) return undefined;
+    void data.user.pushHistory(itemKeyOf(r.ref));
+    const row = loc ? Object.assign({}, r, { loc, ext: episode?.ext ?? r.ext }) : r;
+    return { ref: r.ref, row, ...(episode ? { episode: { rid: episode.rid, ...(episode.ext !== undefined ? { ext: episode.ext } : {}) } } : {}) };
+  }, leave)) show(services, nav, shown.guard, shown.params);
 }

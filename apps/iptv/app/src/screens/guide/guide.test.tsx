@@ -406,6 +406,16 @@ describe('Guide programmes', () => {
     expect(h.marks.filter((m) => m === 'epg:window-shifted').length).toBeGreaterThan(0);
   });
 
+  it('opens on the programme on air, not on the one that has ended', async () => {
+    // 21:05, five minutes after a change of programme: the window opens at 20:00, on the one before.
+    vi.setSystemTime(NOW + 18 * 60_000);
+    const { asks } = await mount(true);
+    expect(asks[asks.length - 1]!.from).toBe(openingStart((NOW + 18 * 60_000) / 1000));
+    await asks[asks.length - 1]!.open();
+    expect(screen.getByTestId('guide-progress')).toBeTruthy();
+    expect(screen.getByTestId('guide-channel').textContent).toContain('min left');
+  });
+
   it('"Now" comes back to the opening window and to the programme on air', async () => {
     const { asks } = await mount(true);
     for (let k = 0; k < 4; k++) press('MediaFastForward');

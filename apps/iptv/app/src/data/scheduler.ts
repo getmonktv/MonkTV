@@ -34,15 +34,18 @@ export interface SchedulerOptions {
   autoRefresh: boolean;
 }
 
-export type RunKind = 'full' | 'lists' | 'epg';
+export type RunKind = 'full' | 'epg';
 
 export class SyncScheduler {
   private playing = false;
   private hidden = false;
   private queue: { source: SourceId; kind: RunKind }[] = [];
-  private running: Promise<void> | undefined;
-  /** The run in progress: its source, whether its EPG step started, and whether it must run that step (a joined 'epg'). */
-  private current: { source: SourceId; epgStarted: boolean; epg: boolean } | undefined;
+  private draining = false;
+  /** The run in progress: its source, whether its EPG step started, whether it must run that step (a joined 'epg'), and
+   *  whether its source was removed. */
+  private current: { source: SourceId; epgStarted: boolean; epg: boolean; cancelled: boolean } | undefined;
+  /** One promise per source with work: it resolves when none of it is queued or running any more. */
+  private ends = new Map<SourceId, { p: Promise<void>; done(): void }>();
   private waiters: (() => void)[] = [];
   private sources: () => readonly SourceId[] = () => [];
 
@@ -60,14 +63,31 @@ export class SyncScheduler {
     }
   }
 
-  /** Queues a run (deduped per source and kind); returns when that run finished. An 'epg' run asked for while a run of
+  /** Queues a run (deduped per source and kind); resolves when the source has no more work. An 'epg' run asked for while a run of
    *  the same source is in progress and has not reached its EPG step yet joins that run (which then ingests the guide
    *  with the settings of that moment): one XMLTV download in flight per source, not two back to back (R6). */
   enqueue(source: SourceId, kind: RunKind): Promise<void> {
     const cur = this.current;
-    if (kind === 'epg' && cur && cur.source === source && !cur.epgStarted) { cur.epg = true; return this.pump(); }
-    if (!this.queue.some((q) => q.source === source && (q.kind === kind || q.kind === 'full'))) this.queue.push({ source, kind });
-    return this.pump();
+    if (kind === 'epg' && cur && cur.source === source && !cur.epgStarted) cur.epg = true;
+    else if (!this.queue.some((q) => q.source === source && (q.kind === kind || q.kind === 'full'))) this.queue.push({ source, kind });
+    let end = this.ends.get(source);
+    if (!end) {
+      let done!: () => void;
+      const p = new Promise<void>((r) => { done = r; });
+      this.ends.set(source, end = { p, done });
+    }
+    void this.drain();
+    return end.p;
+  }
+
+  /** The source was removed: its queued runs are dropped, and a run in progress ends before its next step. */
+  cancel(source: SourceId): void {
+    this.queue = this.queue.filter((q) => q.source !== source);
+    if (this.current?.source === source) {
+      this.current.cancelled = true;
+      for (const w of this.waiters.splice(0)) w(); // only the run in progress waits in gate()
+    }
+    this.settle(source);
   }
 
   /** Starts the timers: stale check after first paint + idle, then the 30 min EPG timer. */
@@ -87,7 +107,7 @@ export class SyncScheduler {
       if (last.lists === undefined) continue; // never synced: the first run is started by addSource / open
       // A run of this source is in progress: it refreshes what is due itself (no second XMLTV download behind it).
       if (this.current && this.current.source === s) continue;
-      if (now - last.lists >= LIST_TTL_MS) { void this.enqueue(s, 'lists'); continue; }
+      if (now - last.lists >= LIST_TTL_MS) { void this.enqueue(s, 'full'); continue; }
       if (this.epgDue(s, now)) void this.enqueue(s, 'epg');
     }
   }
@@ -104,12 +124,23 @@ export class SyncScheduler {
     return l !== undefined && this.o.now() - l > STALE_OFFER_MS;
   }
 
-  private pump(): Promise<void> {
-    if (this.running) return this.running.then(() => (this.queue.length ? this.pump() : undefined));
-    const next = this.queue.shift();
-    if (!next) return Promise.resolve();
-    this.running = this.run(next.source, next.kind).finally(() => { this.running = undefined; });
-    return this.running.then(() => (this.queue.length ? this.pump() : undefined));
+  /** The one loop that empties the queue. `draining` is reset in the step that finds it empty, so a later request always
+   *  starts it again. */
+  private async drain(): Promise<void> {
+    if (this.draining) return;
+    this.draining = true;
+    for (let next = this.queue.shift(); next; next = this.queue.shift()) {
+      try { await this.run(next.source, next.kind); } catch (_e) { /* a phase() listener failed: the next run still starts */ }
+      this.settle(next.source);
+    }
+    this.draining = false;
+  }
+
+  private settle(source: SourceId): void {
+    const end = this.ends.get(source);
+    if (!end || this.current?.source === source || this.queue.some((q) => q.source === source)) return;
+    this.ends.delete(source);
+    end.done();
   }
 
   private async gate(source: SourceId): Promise<void> {
@@ -119,25 +150,26 @@ export class SyncScheduler {
   }
 
   private async run(source: SourceId, kind: RunKind): Promise<void> {
-    const cur = { source, epgStarted: false, epg: kind === 'epg' };
+    const cur = { source, epgStarted: false, epg: kind === 'epg', cancelled: false };
     this.current = cur;
     const step = async (p: 'account' | 'live' | 'derive' | 'vod' | 'epg'): Promise<StepResult | void> => {
-      await this.gate(source);
+      if (!cur.cancelled) await this.gate(source);
+      if (cur.cancelled) throw new Error('cancelled');
       if (p === 'epg') cur.epgStarted = true; // after the gate: an EPG request made during the wait still joins
       this.steps.phase(source, p);
       return this.steps[p](source);
     };
     try {
       if (kind !== 'epg') {
-        if (await step('account') === 'stop' || await step('live') === 'stop') { this.steps.phase(source, 'idle'); return; }
+        if (await step('account') === 'stop' || await step('live') === 'stop') { if (!cur.cancelled) this.steps.phase(source, 'idle'); return; }
         await step('derive');
         await step('vod');
         await step('derive');
       }
-      if (cur.epg || this.epgDue(source)) await step('epg');
-      this.steps.phase(source, 'idle');
+      if (cur.epg || (!cur.cancelled && this.epgDue(source))) await step('epg');
+      if (!cur.cancelled) this.steps.phase(source, 'idle');
     } catch (e) {
-      this.steps.phase(source, 'error', e);
+      if (!cur.cancelled) this.steps.phase(source, 'error', e);
     } finally {
       this.current = undefined;
     }

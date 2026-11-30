@@ -126,8 +126,11 @@ export class KvUserState implements UserState {
     return new Promise((resolve, reject) => { this.early.push({ run: () => { change().then(resolve, reject); }, reject }); });
   }
 
+  /** A copy. */
+  record(): UserRecord { return JSON.parse(JSON.stringify(this.rec)) as UserRecord; }
+
   private save(): Promise<void> {
-    const snap = JSON.parse(JSON.stringify(this.rec)) as UserRecord;
+    const snap = this.record();
     this.q = this.q.catch(() => undefined).then(() => this.kv.set('user', snap));
     this.subs.forEach((cb) => { try { cb(); } catch { /* listener errors are not ours */ } });
     return this.q;

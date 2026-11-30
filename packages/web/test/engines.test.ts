@@ -341,6 +341,69 @@ describe('mpegts.js', () => {
   });
 });
 
+describe('WebVTT sidecars on the shared video', () => {
+  class FakeTrack extends Target {
+    track = { mode: 'disabled', cues: [] };
+    constructor(private list: FakeTrack[]) { super(); }
+    remove() { const i = this.list.indexOf(this); if (i >= 0) this.list.splice(i, 1); }
+    fire(type: string) { this.dispatchEvent(new Event(type)); }
+  }
+  async function setup() {
+    const list: FakeTrack[] = [], revoked: string[] = [];
+    const video = Object.assign(new FakeVideo(), { appendChild: (el: FakeTrack) => { list.push(el); } });
+    vi.stubGlobal('document', { createElement: () => new FakeTrack(list) });
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: () => 'blob:1', revokeObjectURL: (u: string) => { revoked.push(u); } }));
+    const i = await htmlVideoEngine.create(ctxOf(video));
+    const selections: unknown[] = [];
+    i.on('state', (p) => { if (p.selection) selections.push(p.selection.text); });
+    const add = () => {
+      const r = { value: 'pending' };
+      i.addSubtitle!({ content: 'WEBVTT', format: 'vtt', default: true }).then((t) => { r.value = t.id; }, (e: PlayerError) => { r.value = e.code; });
+      return r;
+    };
+    return { i, list, revoked, selections, add };
+  }
+
+  it('destroy() while it loads removes the <track> at once, frees its blob and rejects; its load event changes nothing', async () => {
+    const { i, list, revoked, selections, add } = await setup();
+    const r = add();
+    const el = list[0]!;
+    await i.destroy();
+    expect([list.length, revoked]).toEqual([0, ['blob:1']]);
+    el.fire('load');
+    await tick();
+    expect([r.value, el.track.mode, selections, i.getTracks().text]).toEqual(['ABORTED', 'disabled', [], []]);
+  });
+
+  it('destroy() in the same tick as its load event, and addSubtitle() after destroy(): nothing stays', async () => {
+    const { i, list, revoked, selections, add } = await setup();
+    const r = add();
+    list[0]!.fire('load');
+    const destroyed = i.destroy();
+    await destroyed;
+    await tick();
+    expect([r.value, list.length, selections]).toEqual(['ABORTED', 0, []]);
+    const late = add();
+    await tick();
+    expect([late.value, list.length, revoked]).toEqual(['ABORTED', 0, ['blob:1']]);
+  });
+
+  it('a failed one is removed; a loaded one stays until destroy()', async () => {
+    const { i, list, revoked, selections, add } = await setup();
+    const bad = add();
+    list[0]!.fire('error');
+    await tick();
+    expect([bad.value, list.length, revoked]).toEqual(['UNSUPPORTED_SUBTITLE_FORMAT', 0, ['blob:1']]);
+    const good = add();
+    const el = list[0]!;
+    el.fire('load');
+    await tick();
+    expect([good.value, list.length, selections, el.track.mode]).toEqual(['sidecar:0', 1, ['sidecar:0'], 'showing']);
+    await i.destroy();
+    expect([list.length, el.track.mode, revoked]).toEqual([0, 'disabled', ['blob:1', 'blob:1']]);
+  });
+});
+
 describe('html-video', () => {
   /** A load() with its settled values, and the engine events, in order. */
   async function start(video: FakeVideo, url: string, startPosition?: number) {

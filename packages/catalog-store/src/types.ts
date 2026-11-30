@@ -139,7 +139,8 @@ export type StoreWarning = 'quota' | 'memory-only' | 'persist-denied' | 'resync'
 
 /** Typed storage errors. Backends map IndexedDB's QuotaExceededError to code 'STORAGE_QUOTA'. */
 export class StoreError extends Error {
-  readonly code: 'STORAGE_QUOTA' | 'STORAGE_FAILED' | 'NOT_LOADED';
+  /** REMOVED: the source was removed before this write ended; nothing of it is kept. */
+  readonly code: 'STORAGE_QUOTA' | 'STORAGE_FAILED' | 'NOT_LOADED' | 'REMOVED';
   constructor(code: StoreError['code'], message: string, readonly cause?: unknown) {
     super(message);
     this.name = 'StoreError';

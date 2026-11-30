@@ -29,8 +29,14 @@ export function isHttpError(e: unknown): e is HttpError {
   return !!e && typeof e === 'object' && (e as { name?: unknown }).name === 'HttpError' && typeof (e as { kind?: unknown }).kind === 'string';
 }
 
-export interface RouterPolicy { perLane: number; minSpacingMs: number; cooldownAuthMs: number; retryAfterClampMs: readonly [number, number]; retryAfterDefaultMs: number }
-export const DEFAULT_POLICY: RouterPolicy = { perLane: 1, minSpacingMs: 250, cooldownAuthMs: 300_000, retryAfterClampMs: [30_000, 900_000], retryAfterDefaultMs: 60_000 };
+export interface RouterPolicy {
+  perLane: number; minSpacingMs: number; cooldownAuthMs: number; retryAfterClampMs: readonly [number, number]; retryAfterDefaultMs: number;
+  /** Longest wait for one body read (default 30 s, 0: no limit). A body that sends nothing for this long is cancelled
+   *  ('timeout'), so it frees its lane and slot. Each chunk starts it again; a body that nobody reads is never cancelled. */
+  bodyIdleMs?: number;
+}
+export const DEFAULT_POLICY: RouterPolicy = { perLane: 1, minSpacingMs: 250, cooldownAuthMs: 300_000, retryAfterClampMs: [30_000, 900_000],
+  retryAfterDefaultMs: 60_000, bodyIdleMs: 30_000 };
 
 export interface HttpRouterOptions {
   policy?: Partial<RouterPolicy>;
@@ -92,7 +98,7 @@ export function createHttpRouter(transport: Transport, opts: HttpRouterOptions =
     function cooldownError(): HttpError {
       return new HttpError('cooldown', `host cooling down until ${new Date(blockedUntil).toISOString()}`, { retryAt: blockedUntil });
     }
-    function block(ms: number): void { blockedUntil = Math.max(blockedUntil, now() + ms); }
+    function block(ms: number): number { return (blockedUntil = Math.max(blockedUntil, now() + ms)); }
 
     function schedule(name: ApiLane, ms: number, pausePoll = false): void {
       const L = lanes[name];
@@ -119,7 +125,14 @@ export function createHttpRouter(transport: Transport, opts: HttpRouterOptions =
       L.busy = true;
       const meter = opts.meterFor ? opts.meterFor(hostKey) : undefined;
       const start = (releaseSlot: () => void): void => {
-        if (task.done) { releaseSlot(); L.busy = false; pump(name); return; }
+        // A wait for the slot can outlast the checks in pump(): an abort drops the task; after a pause or a cooldown
+        // that began meanwhile, it goes back to the head of its lane without the slot, and pump() checks it again.
+        const held = !task.done && (now() < blockedUntil || (name === 'background' && paused()));
+        if (task.done || held) {
+          if (held) L.queue.unshift(task);
+          releaseSlot(); L.busy = false; pump(name);
+          return;
+        }
         L.nextStart = now() + policy.minSpacingMs;
         let released = false;
         const release = (): void => {
@@ -161,15 +174,24 @@ export function createHttpRouter(transport: Transport, opts: HttpRouterOptions =
       let timer: unknown = setT(() => { timedOut = true; ac.abort(); }, timeoutMs);
       const clearTimer = (): void => { if (timer !== undefined) { clearT(timer); timer = undefined; } };
       const fail = (kind: HttpErrorKind, msg: string, extra?: { status?: number }): HttpError => new HttpError(kind, msg, extra);
+      const idleMs = policy.bodyIdleMs || 0;
+      /** The limit of one body read: `onIdle` gets the error. Returns what ends the wait. */
+      const waitData = (onIdle: (e: HttpError) => void): (() => void) => {
+        if (!(idleMs > 0 && idleMs < Infinity)) return () => undefined;
+        const h = setT(() => onIdle(fail('timeout', `no data for ${idleMs} ms`)), idleMs);
+        return () => clearT(h);
+      };
       const abortKind = (): HttpError | undefined =>
         callerAborted ? fail('aborted', 'request aborted') : timedOut ? fail('timeout', `request timed out after ${timeoutMs} ms`) : undefined;
 
-      const init: Parameters<Transport['fetch']>[1] = { method: 'GET', credentials: 'omit', signal: ac.signal };
-      if (o.headers && !transport.corsApplies) {
-        const h: Record<string, string> = {};
+      const init: NonNullable<Parameters<Transport['fetch']>[1]> = { method: 'GET', credentials: 'omit', signal: ac.signal };
+      // A GET stays a simple request where CORS applies (no headers, no preflight). A POST has a preflight anyway.
+      const h: Record<string, string> = {};
+      if (o.headers && (!transport.corsApplies || o.post !== undefined)) {
         for (const k of Object.keys(o.headers)) if (k.toLowerCase() !== 'content-type') h[k] = o.headers[k] as string;
-        if (Object.keys(h).length) init.headers = h;
       }
+      if (o.post !== undefined) { init.method = 'POST'; init.body = o.post; h['Content-Type'] = 'application/json'; }
+      if (Object.keys(h).length) init.headers = h;
       let res: ResponseLike;
       try {
         if (o.signal && o.signal.aborted) throw fail('aborted', 'request aborted');
@@ -193,12 +215,14 @@ export function createHttpRouter(transport: Transport, opts: HttpRouterOptions =
         clearTimer(); detachSignal(); cancelBody(res);
         throw fail('mixed-content', 'redirected to an http: URL from an https page');
       }
-      if (status === 401 || status === 403) block(policy.cooldownAuthMs);
-      else if (status === 429 || status === 503 || status === 513) block(retryAfterMs(res.headers.get('retry-after'), now(), policy));
+      let retryAt: number | undefined;
+      if (status === 401 || status === 403) retryAt = block(policy.cooldownAuthMs);
+      else if (status === 429 || status === 503 || status === 513) retryAt = block(retryAfterMs(res.headers.get('retry-after'), now(), policy));
       const cl = res.headers.get('content-length');
       const contentLength = cl !== null && /^\d+$/.test(cl.trim()) ? Number(cl) : undefined;
       const result: HttpResult = { status, finalUrl, redirected: !!res.redirected, headers: (n) => res.headers.get(n) };
       if (contentLength !== undefined) result.contentLength = contentLength;
+      if (retryAt !== undefined) result.retryAt = retryAt;
       if (status < 200 || status >= 300) { clearTimer(); detachSignal(); cancelBody(res); return result; }
       const maxBytes = o.maxBytes ?? Infinity;
       if (contentLength !== undefined && contentLength > maxBytes) {
@@ -207,13 +231,13 @@ export function createHttpRouter(transport: Transport, opts: HttpRouterOptions =
       }
       const as = o.as ?? 'json';
       if (as === 'bytes') {
-        // The timeout covers the response head; the body is bounded by maxBytes and the caller's signal.
+        // The timeout covers the response head; the body is bounded by maxBytes, bodyIdleMs and the caller's signal.
         clearTimer();
-        result.body = countedReader(res, maxBytes, () => { detachSignal(); releaseLane(); }, () => abortKind(), ac);
+        result.body = countedReader(res, maxBytes, () => { detachSignal(); releaseLane(); }, () => abortKind(), ac, waitData);
         return result;
       }
       try {
-        const bytes = await readAll(res, maxBytes, () => abortKind(), ac);
+        const bytes = await readAll(countedReader(res, maxBytes, () => undefined, () => abortKind(), ac, waitData));
         const text = decodeUtf8(bytes);
         if (as === 'text') result.text = text;
         else {
@@ -292,13 +316,7 @@ function raceAbort<T>(p: Promise<T>, why: () => HttpError | undefined, signal: A
   });
 }
 
-async function readAll(res: ResponseLike, maxBytes: number, why: () => HttpError | undefined, ac: AbortControllerLike): Promise<Uint8Array> {
-  if (!res.body) {
-    const buf = new Uint8Array(await res.arrayBuffer());
-    if (buf.length > maxBytes) throw new HttpError('too-large', `body exceeds maxBytes ${maxBytes}`);
-    return buf;
-  }
-  const reader = countedReader(res, maxBytes, () => undefined, why, ac);
+async function readAll(reader: ByteReaderLike): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
@@ -309,37 +327,41 @@ async function readAll(res: ResponseLike, maxBytes: number, why: () => HttpError
   return concatBytes(chunks, total);
 }
 
-/** A reader that counts bytes, enforces maxBytes, honours abort, and calls `onEnd` once (done, error or cancel). */
+/**
+ * A reader that counts bytes, enforces maxBytes, honours abort and the idle limit (`waitData`), and calls `onEnd` once
+ * (done, error or cancel). A response without a body stream is one chunk, under the same abort and limits.
+ */
 function countedReader(res: ResponseLike, maxBytes: number, onEnd: () => void, why: () => HttpError | undefined,
-  ac: AbortControllerLike): ByteReaderLike {
+  ac: AbortControllerLike, waitData: (onIdle: (e: HttpError) => void) => () => void): ByteReaderLike {
   let inner: ByteReaderLike | undefined;
-  let fallback: Uint8Array | undefined;
-  let bytesRead = 0, ended = false;
+  let bytesRead = 0, ended = false, whole = false;
+  let idle: HttpError | undefined;
+  const reason = (): HttpError | undefined => idle ?? why();
   const end = (): void => { if (!ended) { ended = true; onEnd(); } };
   // An abort while nobody reads still frees the lane.
   ac.signal.addEventListener('abort', () => { if (!ended) { end(); if (inner) inner.cancel().then(undefined, () => undefined); } }, { once: true });
-  const getInner = async (): Promise<ByteReaderLike | undefined> => {
-    if (inner || fallback) return inner;
-    if (res.body) inner = res.body.getReader();
-    else fallback = new Uint8Array(await res.arrayBuffer());
-    return inner;
+  const next = async (): Promise<ByteChunk> => {
+    if (res.body) return (inner || (inner = res.body.getReader())).read();
+    if (whole) return { done: true, value: undefined };
+    whole = true;
+    const value = new Uint8Array(await res.arrayBuffer());
+    return value.length ? { done: false, value } : { done: true, value: undefined };
   };
   return {
     get bytesRead() { return bytesRead; },
     async read(): Promise<ByteChunk> {
       if (ended) return { done: true, value: undefined };
-      const err = why();
+      const err = reason();
       if (err) { end(); throw err; }
       let r: ByteChunk;
+      const gotData = waitData((e) => { idle = e; ac.abort(); });
       try {
-        const rd = await getInner();
-        if (rd) r = await raceAbort(rd.read(), why, ac.signal);
-        else { const v = fallback as Uint8Array; fallback = new Uint8Array(0); r = v.length ? { done: false, value: v } : { done: true, value: undefined }; }
+        r = await raceAbort(next(), reason, ac.signal);
       } catch (e) {
         end();
         if (inner) inner.cancel().then(undefined, () => undefined);
-        throw why() ?? (isHttpError(e) ? e : new HttpError('network', 'body read failed'));
-      }
+        throw reason() ?? (isHttpError(e) ? e : new HttpError('network', 'body read failed'));
+      } finally { gotData(); }
       if (r.done) { end(); return r; }
       bytesRead += r.value ? r.value.length : 0;
       if (bytesRead > maxBytes) {
@@ -350,9 +372,9 @@ function countedReader(res: ResponseLike, maxBytes: number, onEnd: () => void, w
       }
       return r;
     },
-    async cancel(reason?: unknown): Promise<void> {
+    async cancel(cause?: unknown): Promise<void> {
       end();
-      if (inner) { try { await inner.cancel(reason); } catch (_e) { /* ignore */ } }
+      if (inner) { try { await inner.cancel(cause); } catch (_e) { /* ignore */ } }
       ac.abort();
     },
   };

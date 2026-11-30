@@ -4,7 +4,7 @@ TMDB v3 metadata provider for `@tuo/meta-core`, over plain GETs with the **user'
 
 - `api_key` is a query parameter and no header is ever set, so web/TV requests are simple GETs (no CORS preflight).
 - Every request goes through `MetaContext.http` (the app's source-core `HttpRouter`) behind a meta-core priority dispatcher
-  (immediate 2 / deferred 1 / background 1, 429 `Retry-After` honoured, one retry). `ctx.priority: 'background'` uses the
+  (immediate 2 / deferred 1 / background 1, one retry after a 429, when the router accepts requests again). `ctx.priority: 'background'` uses the
   router's background lane.
 - Failures (network, HTTP errors, 429 after the retry, no key) are non-fatal: `lookup` resolves `[]`, `fetch` resolves `{}`,
   both marked with `failedResult` so `linkMeta` never caches them.

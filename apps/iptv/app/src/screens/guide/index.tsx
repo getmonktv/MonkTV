@@ -21,11 +21,11 @@ import { entryIndexes, stepChannel, type ListData } from '../live/channels';
 import { fmtDay, fmtTime } from '../live/format';
 import { useScreenKeys, type KeyInfo } from '../live/keys';
 import { buildRail, type RailEntry } from '../live/rail';
-import { followSections, indexOfRow, notePlayed, resolveRow, useLiveSession } from '../live/session';
+import { followSections, indexOfRow, notePlayed, readChannel, resolveRow, useLiveSession } from '../live/session';
 import { liveStrings } from '../live/strings';
 import { useNowSec } from '../live/ticker';
 import { useUserTick } from '../movies/hooks';
-import { useStartPlay } from '../start-play';
+import { useLeave } from '../start-play';
 import { nowLine, openingStart, shiftStart, SNAP_SEC, TV_WIDTH_SEC } from './grid';
 import { groupKey, Groups } from './Groups';
 import { GuideRow, rowKey, type GuideCtx } from './Row';
@@ -70,8 +70,8 @@ function Guide({ nav, source, s, t, u }: ScreenProps & { source: SourceId; s: Se
   const [choosing, setChoosing] = useState(false);
 
   const store = useState<GuideStore>(() => {
-    const now = clock(), start = openingStart(now);
-    return createGuideStore(start, u.stacked ? now : start);
+    const now = clock();
+    return createGuideStore(openingStart(now), now);
   })[0];
   const start = store((x) => x.start);
   const latest = useRef({ s, list, choosing });
@@ -170,20 +170,13 @@ function Guide({ nav, source, s, t, u }: ScreenProps & { source: SourceId; s: Se
     note();
     return playback.on(note);
   }, [playback, source, store]);
-  const startPlay = useStartPlay(playback);
+  const leave = useLeave();
   /** False when the row may no longer be opened: the lock closed, or a refresh gave its number to another channel. */
   const same = useCallback((i: number) => data.section(source, 'live') === s && !isBlocked(data, source, 'live', i), [data, source, s]);
-  const play = useCallback((i: number) => {
-    void startPlay(async (r) => {
-      const row = await resolveRow(data, source, i);
-      if (!r.current() || !same(i)) return;               // asked again: the row was read meanwhile
-      notePlayed(source, i, (latest.current.list as number[]).filter((x) => !(s.flags[x]! & RowFlag.separator)));
-      await r.play({ ref: row.ref, row, idx: i });
-      if (!r.current()) return;
-      r.finish();
-      nav.push('player', { idx: i });
-    });
-  }, [data, source, s, nav, startPlay, same]);
+  const play = useCallback(async (i: number) => {
+    const note = (): void => notePlayed(source, i, (latest.current.list as number[]).filter((x) => !(s.flags[x]! & RowFlag.separator)));
+    if (await playback.play(readChannel(data, source, s, i, note), leave)) nav.push('player', { idx: i });
+  }, [data, playback, source, s, nav, leave]);
   /** The only request to the provider of this screen: one at a time, never by itself. */
   const loadEarlier = useCallback((i: number) => {
     if (store.getState().loading >= 0) return;
@@ -205,7 +198,7 @@ function Guide({ nav, source, s, t, u }: ScreenProps & { source: SourceId; s: Se
     if (i === undefined || s.flags[i]! & RowFlag.separator || !same(i)) return;
     const x = store.getState();
     if (offersEarlier(s, i, x.start, rowWindow(x, i, clock()), clock())) loadEarlier(i);
-    else play(i);
+    else void play(i);
   }, [s, store, play, loadEarlier, same]);
 
   // ── remote ──

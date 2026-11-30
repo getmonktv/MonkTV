@@ -96,7 +96,7 @@ export function vodInfo(cat, vodId) {
       kinopoisk_url: '', tmdb_id: row.tmdb === '0' ? '' : String(row.tmdb), name: row.title, o_name: row.title,
       cover_big: row.stream_icon, movie_image: row.stream_icon, releasedate: `${row.year}-05-1${h % 10}`, episode_run_time: '',
       youtube_trailer: row.trailer, director: people(h + 1, 1)[0], actors: people4, cast: people4, description: plot(h, 40), plot: plot(h, 40),
-      age: '', mpaa_rating: '', rating_count_kinopoisk: 0, country: 'English', genre: `${W.GENRES[h % 8]}, ${W.GENRES[(h >> 3) % 8]}`,
+      age: '', mpaa_rating: '', rating_count_kinopoisk: 0, country: 'English', genre: `${W.GENRES[h % 8]}, ${W.GENRES[(h >>> 3) % 8]}`,
       backdrop_path: [cat.icon(h + 3, 'backdrop')], duration_secs: secs, duration: hms(secs), bitrate: row.container_extension === 'mkv' && row.name.includes('4K') ? 19200 : 4400,
       rating: row.rating, runtime: String(Math.round(secs / 60)), status: 'Released',
     },
@@ -117,7 +117,7 @@ export function seriesInfo(cat, seriesId) {
     const { season, ep } = cat.episodeAt(s, e);
     const h = mix(cat.seed, SALT.episode, cat.series.epStart[s] + e);
     const r = rng(cat.seed, SALT.episode, cat.series.epStart[s] + e);
-    const epTitle = `${W.TITLE_W[h % W.TITLE_W.length]} ${W.TITLE_C[(h >> 4) % W.TITLE_C.length]}`;
+    const epTitle = `${W.TITLE_W[h % W.TITLE_W.length]} ${W.TITLE_C[(h >>> 4) % W.TITLE_C.length]}`;
     const title = s % 2 ? `${row.name} ${season}x${String(ep).padStart(2, '0')} ${epTitle}` : `${row.name.replace(/ \(.*\)$/, '')} (${year}) - S${String(season).padStart(2, '0')}E${String(ep).padStart(2, '0')} - ${epTitle}`;
     const secs = 1500 + (h % 2400);
     const rich = e % 10 === 0;

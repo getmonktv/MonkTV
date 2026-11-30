@@ -126,6 +126,8 @@ export interface SyncSession {
 export interface SyncOptions { signal: AbortSignalLike; cursor?: string; firstCategory?: string; paused(): boolean; limits: IngestLimits }
 export interface CatalogSinks { live?: CatalogSink<'live'>; movie?: CatalogSink<'movie'>; series?: CatalogSink<'series'>; episodes?: EpisodeSink }
 export interface CatalogSink<K extends MediaKind> {
+  /** Appends to the kind's category list. Each category is sent once, before the first batch that refers to it; `cats`
+   *  of a row are indices into all the lists of this kind joined in call order (= `Category.order`). */
   categories(cats: readonly Category[]): void;
   rows(batch: readonly RowOf<K>[], extras?: ReadonlyMap<RemoteId, PlayExtras>): void | Promise<void>; // await = backpressure
   checkpoint(cursor: string): Promise<void>;
@@ -169,14 +171,19 @@ export interface SourceRecord { id: SourceId; plugin: string; label: string; cfg
 
 // ── §2.4 Transport, request lanes, connection guard ─────────────────────────
 
-export interface FetchLike { (url: string, init?: { headers?: Record<string, string>; signal?: AbortSignalLike; credentials?: 'omit'; method?: 'GET' | 'HEAD' }): Promise<ResponseLike> }
+export interface FetchLike { (url: string, init?: { headers?: Record<string, string>; signal?: AbortSignalLike; credentials?: 'omit'; method?: 'GET' | 'HEAD' | 'POST'; body?: string }): Promise<ResponseLike> }
 export interface HttpRouter { for(url: string): HttpClient }   // one HttpClient (budget) per host, created lazily
 export interface HttpClient {
   get(url: string, o?: { as?: 'json' | 'text' | 'bytes'; headers?: Record<string, string>; signal?: AbortSignalLike;
-                         timeoutMs?: number; lane?: 'foreground' | 'background'; maxBytes?: number }): Promise<HttpResult>;
+                         timeoutMs?: number; lane?: 'foreground' | 'background'; maxBytes?: number;
+                         /** A JSON body: the request is a POST (sign-in calls of media servers). Same lanes and limits. */
+                         post?: string }): Promise<HttpResult>;
 }
 export interface HttpResult { status: number; finalUrl: string; redirected: boolean; contentLength?: number;
-  headers: (name: string) => string | null; json?: unknown; text?: string; body?: ByteReaderLike /* 'bytes': counted chunks */ }
+  headers: (name: string) => string | null; json?: unknown; text?: string; body?: ByteReaderLike /* 'bytes': counted chunks */;
+  /** Set by the HttpRouter when this response (401, 403, 429, 503, 513) blocked the host: epoch ms when it accepts
+   *  requests again. The router alone decides this wait; a retry that comes earlier is refused ('cooldown'). */
+  retryAt?: number }
 export interface Transport { fetch: FetchLike; canSetForbiddenHeaders: boolean; corsApplies: boolean }
 export interface BudgetPolicy { perLane: 1; minSpacingMs: 250; cooldownAuthMs: 300_000; retryAfterClampMs: [30_000, 900_000] }
 export interface ConnectionGuard {   // per account; maxConnections from AccountInfo (default 1 when unknown)

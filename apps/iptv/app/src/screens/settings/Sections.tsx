@@ -13,7 +13,7 @@ import { Button, Choice, FocusGroup, Heading, Label, Panel, Para, Row, TextField
 import { downloadText } from './download.web';
 import { formatTime } from './model';
 import { PIN_RE, pinGate } from './pin';
-import { PREF, knownSecrets, settingsBackendOf } from './prefs';
+import { PREF, knownSecrets, settingsBackendOf, type LoadedDiagnostics } from './prefs';
 import type { SettingsBackend } from './prefs';
 import { fieldLabel, strings } from './strings';
 import { fmt } from '../text';
@@ -421,7 +421,17 @@ export function DiagnosticsSection() {
   const { diagnostics, locale } = useServices();
   const s = strings[locale];
   const { u, st } = useControls();
-  const [lines] = useState(() => diagnosticsLines(diagnostics.log()));
+  // The log is in the worker: read once, when this opens. The export is what is shown: a download has to start inside the
+  // click, without waiting for an answer.
+  const load = (diagnostics as Partial<LoadedDiagnostics>).load;
+  const [log, setLog] = useState<readonly string[] | undefined>(() => (load ? undefined : diagnostics.log()));
+  useEffect(() => {
+    if (!load) return;
+    let live = true;
+    load().then((l) => { if (live) setLog(l); }, () => { if (live) setLog([]); });
+    return () => { live = false; };
+  }, [load]);
+  const lines = log && diagnosticsLines(log);
   const [exported, setExported] = useState(false);
   return (
     <FocusGroup testID="settings-diagnostics">
@@ -429,11 +439,11 @@ export function DiagnosticsSection() {
       {Platform.OS === 'web' ? (
         <Row>
           <Button testID="diag-export" label={exported ? s.diagExported : s.diagExport}
-            onPress={() => { setExported(downloadText('tuo-iptv-diagnostics.txt', diagnosticsLines(diagnostics.log()).join('\n'))); }} />
+            disabled={!lines} onPress={() => { if (lines) setExported(downloadText('tuo-iptv-diagnostics.txt', lines.join('\n'))); }} />
         </Row>
       ) : null}
       <ScrollView style={{ maxHeight: Math.round(u.height * 0.6) }} testID="diag-log">
-        {lines.length ? <Text style={st.mono} selectable>{lines.join('\n')}</Text> : <Para tone="dim">{s.diagEmpty}</Para>}
+        {!lines ? null : lines.length ? <Text style={st.mono} selectable>{lines.join('\n')}</Text> : <Para tone="dim">{s.diagEmpty}</Para>}
       </ScrollView>
     </FocusGroup>
   );

@@ -12,12 +12,13 @@ import { uiFor, type Ui } from '../../ui/theme';
 import { Screen } from './index';
 import { strings } from './strings';
 import { ALL, columnsFor, countText, gridRows, gridView, hotRow, posterUrl, sortsFor } from './model';
-import { createGridStore, HELD_REST_MS, type GridStore } from './store';
+import { createGridStore, gridPlaces, HELD_REST_MS, type GridStore } from './store';
 import { PosterCell, type CellContext } from './grid';
+import { PillButton } from '../../ui/press';
 import { cellSize } from './model';
 import { harness, installLayout, renderScreen, renderedPosters, settle } from './testkit';
 
-afterEach(() => { cleanup(); lockNow(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); lockNow(); vi.useRealTimers(); vi.restoreAllMocks(); gridPlaces.clear(); });
 
 const movieSection = (d: FakeDataClient) => d.section(FAKE_SOURCE_ID, 'movie')!;
 /** Version rows hidden by the store: members of a category that are not its representatives (the fake's `group`). */
@@ -32,6 +33,7 @@ function versionRows(d: FakeDataClient): Set<number> {
   for (let i = 0; i < sec.count; i++) for (const j of d.versionsOf(i).slice(1)) if (!out.has(j)) throw new Error(`version ${j} not hidden`);
   return out;
 }
+const MenuItem = ({ id = 'nav-movies' }: { id?: string }) => <PillButton focusKey={id} label="Movies" onPress={() => undefined} />;
 const byPos = (root: HTMLElement, pos: number) => root.querySelector(`[data-pos="${pos}"]`)?.getAttribute('data-testid');
 
 describe('model', () => {
@@ -138,6 +140,130 @@ describe('Movies screen', () => {
     fireEvent.keyDown(window, { key: 'ArrowUp', keyCode: 38 });
     await settle();
     expect(getCurrentFocusKey()).toBe('movie-sort-rating');
+  });
+
+  it('Left from the first column goes to the selected category, from another column to the poster before', async () => {
+    const h = harness();
+    const { getByTestId } = renderScreen(Screen, h);
+    await settle();
+    fireEvent.click(getByTestId('rail-3'));
+    await settle();
+    await act(async () => { await setFocus('movie-1'); });
+    fireEvent.keyDown(window, { key: 'ArrowLeft', keyCode: 37 });
+    await settle();
+    expect(getCurrentFocusKey()).not.toContain('rail');
+    await act(async () => { await setFocus('movie-0'); });
+    fireEvent.keyDown(window, { key: 'ArrowLeft', keyCode: 37 });
+    await settle();
+    expect(getCurrentFocusKey()).toBe('movie-rail-3');
+  });
+
+  describe('coming back from Detail', () => {
+    /** Opens the poster at `pos` of category 3 by rating, then leaves the screen as a push does. */
+    async function away(pos = 1) {
+      const h = harness();
+      const r = renderScreen(Screen, h);
+      await settle();
+      fireEvent.click(r.getByTestId('rail-3'));
+      await settle();
+      fireEvent.click(r.getByTestId('sort-rating'));
+      await settle();
+      await act(async () => { await setFocus(`movie-${pos}`); });
+      const id = byPos(r.container, pos)!;
+      fireEvent.click(r.getByTestId(id));
+      await settle();
+      expect(h.pushes.length).toBe(1);
+      r.unmount();
+      const detail = render(<ServicesContext.Provider value={h.services}><MenuItem id="detail-play" /></ServicesContext.Provider>);
+      await act(async () => { await setFocus('detail-play'); });
+      detail.unmount();
+      return { h, idx: Number(id.slice(7)), sec: movieSection(h.data) };
+    }
+    const ringed = (root: HTMLElement) => Array.from(root.querySelectorAll('[data-focus="1"]')).map((e) => e.getAttribute('data-testid'));
+
+    it('restores the category, the sort and the focused poster, once', async () => {
+      const { h, idx } = await away();
+      const r = renderScreen(Screen, h);
+      await settle(60);
+      expect(r.getByTestId('rail-3').getAttribute('data-active')).toBe('1');
+      expect(r.getByTestId('sort-rating').getAttribute('data-active')).toBe('1');
+      expect(ringed(r.container)).toEqual([`poster-${idx}`]);
+      expect(getCurrentFocusKey()).toBe('movie-1');
+      r.unmount();
+      const later = renderScreen(Screen, h);
+      await settle(60);
+      expect(later.getByTestId('rail--1').getAttribute('data-active')).toBe('1');
+    });
+
+    it('after a refresh: the same category and film, not the same numbers', async () => {
+      const { h, idx, sec } = await away();
+      const n = sec.count, to = (i: number): number => (i + 7) % n, from = (i: number): number => (i + n - 7) % n;
+      const map = (a: Uint32Array): Uint32Array => a.map(to);
+      const cats = sec.categories.slice().reverse(), old = (c: number): number => cats.length - 1 - c;
+      const next: SectionView = { ...sec, categories: cats, name: (i) => sec.name(from(i)), icon: (i) => sec.icon(from(i)),
+        flags: sec.flags.map((_f, i) => sec.flags[from(i)]!), ext: sec.ext.map((_e, i) => sec.ext[from(i)]!),
+        members: (c) => map(sec.members(old(c))), reps: (c) => map(sec.reps(old(c))),
+        order: (s, c) => map(c === undefined ? sec.order(s) : sec.order(s, old(c))) };
+      vi.spyOn(h.data, 'section').mockImplementation(() => next);
+      const lookup = vi.spyOn(h.data, 'indexOf').mockImplementation((ref) => Promise.resolve(to(Number(ref.rid) - 50_000)));
+      const r = renderScreen(Screen, h);
+      await settle(60);
+      expect(lookup).toHaveBeenCalledWith({ source: FAKE_SOURCE_ID, kind: 'movie', rid: 50_000 + idx });
+      expect(r.getByTestId(`rail-${old(3)}`).getAttribute('data-active')).toBe('1');
+      expect(ringed(r.container)).toEqual([`poster-${to(idx)}`]);
+    });
+
+    it('a film that is gone, or locked meanwhile, selects no other one', async () => {
+      const { h, sec } = await away();
+      const next = { ...sec };
+      vi.spyOn(h.data, 'section').mockImplementation(() => next);
+      vi.spyOn(h.data, 'indexOf').mockResolvedValue(-1);
+      const r = renderScreen(Screen, h);
+      await settle(60);
+      expect(r.getByTestId('rail-3').getAttribute('data-active')).toBe('1');
+      expect(ringed(r.container)).toEqual([]);
+      r.unmount();
+
+      const again = await away();
+      await again.h.data.user.setGroups(FAKE_SOURCE_ID, { hidden: [], renamed: {}, locked: [again.sec.categories[3]!.rid] });
+      const locked = renderScreen(Screen, again.h);
+      await settle(60);
+      expect(locked.getByTestId('rail--1').getAttribute('data-active')).toBe('1');
+      expect(ringed(locked.container)).toEqual([]);
+    });
+
+    it('never takes the focus from something that has it (the menu)', async () => {
+      const { h } = await away();
+      const r = render(<ServicesContext.Provider value={h.services}><MenuItem /></ServicesContext.Provider>);
+      await act(async () => { await setFocus('nav-movies'); });
+      const screen = renderScreen(Screen, h);
+      await settle(60);
+      expect(getCurrentFocusKey()).toBe('nav-movies');
+      expect(ringed(screen.container)).toEqual([]);
+      r.unmount();
+    });
+
+    it('scrolls back to where the row was, and focusing the poster scrolls no further', async () => {
+      const { h } = await away();
+      const key = `${FAKE_SOURCE_ID}|movie`;
+      const view = gridView(movieSection(h.data), 3, 'rating');
+      gridPlaces.set(key, { ...gridPlaces.get(key)!, idx: view[60]!, top: -100 });
+      // jsdom does not scroll.
+      const proto = HTMLElement.prototype as unknown as { scrollTo?: unknown };
+      const old = proto.scrollTo;
+      const tops: number[] = [];
+      proto.scrollTo = function (this: HTMLElement, o: { top?: number }) { this.scrollTop = o.top ?? 0; tops.push(this.scrollTop); this.dispatchEvent(new Event('scroll')); };
+      const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(100_000);
+      try {
+        const r = renderScreen(Screen, h);
+        await settle(150);
+        expect(ringed(r.container)).toEqual([`poster-${view[60]!}`]);
+        const { width, height: h2 } = Dimensions.get('window');
+        const u = uiFor(width, h2, 'desktop'), c = cellSize(u);
+        const cols = columnsFor(u.width - u.gutter * 2 - (u.stacked ? 0 : u.px(300) + u.px(40)), c);
+        expect(Array.from(new Set(tops))).toEqual([Math.floor(60 / cols) * c.rowHeight - 100]);
+      } finally { proto.scrollTo = old; height.mockRestore(); }
+    });
   });
 
   it('a phone chooses the category in a list that replaces the grid; Back closes it first', async () => {

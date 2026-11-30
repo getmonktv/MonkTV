@@ -42,7 +42,7 @@ interface FakeInstance {
 }
 interface FakeEngine extends EngineAdapter { open: Set<FakeInstance>; maxOpen: number; instances: FakeInstance[]; urls(): string[] }
 
-function fakeEngine(o: { id?: EngineAdapter['id']; createMs?: number; destroyMs?: number; load?: () => Promise<void>; tracks?: Tracks } = {}): FakeEngine {
+function fakeEngine(o: { id?: EngineAdapter['id']; createMs?: number; destroyMs?: number; load?: () => Promise<void>; tracks?: Tracks; subtitle?: (url: string) => Promise<void> } = {}): FakeEngine {
   const open = new Set<FakeInstance>();
   const engine: FakeEngine = {
     id: o.id ?? 'html-video', kinds: ['progressive', 'hls'], supportsRequestFilter: true, isAvailable: () => true,
@@ -69,11 +69,11 @@ function fakeEngine(o: { id?: EngineAdapter['id']; createMs?: number; destroyMs?
           open.delete(me);
         },
         play: async () => { me.plays++; },
-        addSubtitle: async () => { me.subtitles++; return { id: 's', origin: 'sidecar', format: 'vtt', supported: true }; },
+        addSubtitle: async () => { me.subtitles++; await o.subtitle?.(me.url); return { id: 's', origin: 'sidecar', format: 'vtt', supported: true }; },
         pause() {}, seek() {},
         setRate(v) { me.calls.push(`rate ${v}`); }, setVolume(v) { me.calls.push(`volume ${v}`); }, setMuted(v) { me.calls.push(`muted ${v}`); },
         selectAudio(id) { me.calls.push(`audio ${id}`); }, selectText(id) { me.calls.push(`text ${id}`); }, selectQuality() {},
-        getTracks: () => o.tracks ?? { video: [], audio: [], text: [] }, getStats: () => ({}),
+        getTracks: () => o.tracks ?? { video: [], audio: [], text: me.subtitles ? [{ id: me.url, origin: 'sidecar', format: 'vtt', supported: true }] : [] }, getStats: () => ({}),
       };
     },
   };
@@ -555,6 +555,142 @@ describe('the error of a pending load()', () => {
   });
 });
 
+describe('a sidecar that is ready after its video was replaced', () => {
+  const sub = { url: 'http://localhost/s.vtt', format: 'vtt' } as const;
+
+  for (const how of ['source.subtitles', 'addSubtitle()'] as const) for (const result of ['loads', 'fails'] as const) {
+    it(`${how}, ${result}: the new video keeps its tracks and gets no warning`, async () => {
+      const { player } = setup(fakeEngine({ subtitle: async () => { await sleep(100); if (result === 'fails') throw makeError('UNSUPPORTED_SUBTITLE_FORMAT', { fatal: false }); } }));
+      const warnings: string[] = [];
+      player.on('warning', (w) => warnings.push(w.code));
+      await loaded(player, src('a', how === 'addSubtitle()' ? {} : { subtitles: [sub] }));
+      const added = how === 'addSubtitle()' ? outcome(player.addSubtitle(sub)) : undefined;
+      await loaded(player, src('b'));
+      await run();
+      expect(player.getState().tracks.text).toEqual([]);
+      expect(warnings).toEqual([]);
+      if (added) expect(added.value).toBe(result === 'loads' ? 'ABORTED' : 'UNSUPPORTED_SUBTITLE_FORMAT');
+    });
+  }
+
+  it('the engine of the same video was replaced: its late sidecar, and that of a renderer, are dropped', async () => {
+    const engine = fakeEngine({ subtitle: () => sleep(5000) });
+    const destroy = vi.fn();
+    const { player } = setup(engine, { subtitleRenderers: [{
+      id: 'r', formats: ['ass'], isAvailable: () => true,
+      attach: async () => { await sleep(5000); return { track: { id: 'ass', origin: 'sidecar', format: 'ass', supported: true }, destroy }; },
+    } as never] });
+    await loaded(player, src('a', { refresh: async () => ({ url: 'http://localhost/fresh.mp4' }) }));
+    const added = [outcome(player.addSubtitle(sub)), outcome(player.addSubtitle({ url: 'http://localhost/s.ass', format: 'ass' }))];
+    engine.instances[0]!.fail(fatal('NETWORK_FORBIDDEN', 'network'));
+    await run(1000);
+    expect(engine.urls()).toEqual(['http://localhost/fresh.mp4']);
+    await run(5000);
+    expect(added.map((r) => r.value)).toEqual(['ABORTED', 'ABORTED']);
+    expect(player.getState().tracks.text).toEqual([]);
+    expect(destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('a sidecar of the current video is listed', async () => {
+    const { player } = setup(fakeEngine());
+    await loaded(player, src('a', { subtitles: [sub] }));
+    expect(player.getState().tracks.text.map((t) => t.id)).toEqual([src('a').url]);
+  });
+});
+
+describe('canPlay({ inspect }) never opens a request beside a stream', () => {
+  const page = { url: 'http://localhost/list.m3u8' };
+  let fetch: ReturnType<typeof vi.fn>;
+  beforeEach(() => { vi.stubGlobal('fetch', fetch = vi.fn(async () => new Response(new Uint8Array(4)))); });
+  function inspecting(o: Parameters<typeof fakeEngine>[0] = {}) {
+    const inspect = vi.fn(async (_u: string, _k: unknown, _o: { signal?: unknown }) => ({ codecs: 'avc1.640028' }));
+    const engine: FakeEngine = Object.assign(fakeEngine(o), { inspect });
+    const s = setup(engine);
+    /** Requests made by both kinds of inspection (each canPlay() still resolves). */
+    const requests = async (): Promise<number> => {
+      const before = fetch.mock.calls.length + inspect.mock.calls.length;
+      const all = [outcome(s.player.canPlay(page, { inspect: 'sniff' })), outcome(s.player.canPlay(page, { inspect: 'manifest' }))];
+      await run(1);
+      expect(all.map((r) => r.value)).toEqual(['ok', 'ok']);
+      return fetch.mock.calls.length + inspect.mock.calls.length - before;
+    };
+    return { ...s, engine, inspect, requests };
+  }
+
+  it.each(['ready', 'playing', 'paused', 'buffering', 'ended'])('%s: no request, the verdict without inspection', async (status) => {
+    const { player, video, requests, engine } = inspecting();
+    expect(await requests()).toBe(2); // idle
+    await loaded(player, src('a'));
+    if (status !== 'ready') video.fire({ playing: 'playing', paused: 'pause', buffering: 'waiting', ended: 'ended' }[status]!);
+    expect(player.getState().status).toBe(status);
+    expect(await requests()).toBe(0);
+    const [plain, sniffed, manifest] = await Promise.all([{}, { inspect: 'sniff' }, { inspect: 'manifest' }].map((o) => player.canPlay(page, o as CanPlayOptions)));
+    expect(sniffed).toEqual(plain);
+    expect(manifest).toEqual({ ...plain, unknowns: plain!.unknowns.concat('manifest') });
+    expect(engine.open.size).toBe(1);
+    void player.stop();
+    await run();
+    expect(await requests()).toBe(2);
+  });
+
+  it('while a load() starts (from its first tick), an engine closes or a reconnect waits: no request', async () => {
+    const { player, engine, video, requests } = inspecting({ destroyMs: 30, createMs: 5 });
+    const load = outcome(player.load(src('live', { live: true })));
+    expect(await requests()).toBe(0);
+    await run(50);
+    expect(load.value).toBe('ok');
+    video.frame();
+    engine.instances[0]!.fail(fatal('NETWORK_UNREACHABLE', 'network'));
+    await run(500);
+    expect([engine.open.size, player.getState().status]).toEqual([0, 'buffering']);
+    expect(await requests()).toBe(0);
+    await run(1000);
+    void player.stop();
+    expect(await requests()).toBe(0); // still closing
+    await run();
+    expect(await requests()).toBe(2);
+  });
+
+  it('a load() that failed, was aborted in its preflight or stopped: inspection works again', async () => {
+    const { player, requests } = inspecting();
+    const ac = new AbortController();
+    const aborted = outcome(player.load(src('a'), { signal: ac.signal }));
+    ac.abort();
+    await run();
+    expect(aborted.value).toBe('ABORTED');
+    expect(await requests()).toBe(2);
+    const stopped = outcome(player.load(src('b')));
+    void player.stop();
+    await run();
+    expect(stopped.value).toBe('ABORTED');
+    expect(await requests()).toBe(2);
+    const none = outcome(player.load({ url: 'http://localhost/c.mpd' })); // no engine plays it
+    await run();
+    expect([none.value === 'ok', player.getState().status]).toEqual([false, 'error']);
+    expect(await requests()).toBe(2);
+  });
+
+  it('a load() ends the inspections in progress first', async () => {
+    const { player, inspect, engine } = inspecting();
+    let sniffSignal: AbortSignal | undefined;
+    fetch.mockImplementation((_u: string, init: RequestInit) => new Promise((_r, reject) => {
+      sniffSignal = init.signal!;
+      sniffSignal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+    }));
+    let manifestSignal: AbortSignal | undefined;
+    inspect.mockImplementation((_u, _k, o) => new Promise((resolve) => {
+      manifestSignal = o.signal as AbortSignal;
+      manifestSignal.addEventListener('abort', () => resolve(null as never));
+    }));
+    const results = [outcome(player.canPlay(page, { inspect: 'sniff' })), outcome(player.canPlay(page, { inspect: 'manifest' }))];
+    await run(1);
+    const load = outcome(player.load(src('a')));
+    expect([sniffSignal?.aborted, manifestSignal?.aborted, engine.open.size]).toEqual([true, true, 0]);
+    await run(50);
+    expect([...results, load].map((r) => r.value)).toEqual(['ok', 'ok', 'ok']);
+  });
+});
+
 describe('canPlay', () => {
   /** A real format check, with an optional inspect() that finds codecs. */
   const real = (id: EngineAdapter['id'], kinds: EngineAdapter['kinds'], inspect?: EngineAdapter['inspect']): EngineAdapter => ({
@@ -599,12 +735,19 @@ describe('canPlay', () => {
     });
   }
 
-  it('inspect() gets only the options that are set', async () => {
+  it('inspect() gets only the options that are set, and a signal that follows the one of the caller', async () => {
     const source = { url: 'http://localhost/a.m3u8' };
     await createPlayer({ engines }).canPlay(source, { inspect: 'manifest' });
-    const headers = { 'X-A': '1' }, signal = new AbortController().signal, requestFilter = () => undefined;
-    await createPlayer({ engines, requestFilter }).canPlay({ ...source, headers }, { inspect: 'manifest', timeoutMs: 9, signal });
-    expect(inspected.mock.calls).toStrictEqual([[source.url, 'hls', {}], [source.url, 'hls', { timeoutMs: 9, signal, headers, requestFilter }]]);
+    const headers = { 'X-A': '1' }, ac = new AbortController(), requestFilter = () => undefined;
+    inspected.mockImplementationOnce(async (_u, _k, o) => {
+      expect(o.signal!.aborted).toBe(false);
+      ac.abort();
+      expect(o.signal!.aborted).toBe(true);
+      return { codecs: 'avc1.640028' };
+    });
+    await createPlayer({ engines, requestFilter }).canPlay({ ...source, headers }, { inspect: 'manifest', timeoutMs: 9, signal: ac.signal });
+    const signal = expect.any(AbortSignal);
+    expect(inspected.mock.calls).toStrictEqual([[source.url, 'hls', { signal }], [source.url, 'hls', { timeoutMs: 9, signal, headers, requestFilter }]]);
   });
 
   it('a player keeps the browser flags of its first check: EME added later (Shaka polyfills) changes nothing', async () => {

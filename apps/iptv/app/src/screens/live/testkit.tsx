@@ -63,8 +63,8 @@ export function harness(o: FakeDataOptions = {}): Harness {
 }
 
 /** Puts the real controller behind the screen: loads by rid, leases held (revoke() takes the newest), panel requests
- *  (they wait for `hold`). `hold` and `stopMs` are read at each use. CH± starts from the index the screen passed: there is
- *  no index lookup. */
+ *  (they wait for `hold`). `active`, `hold` and `stopMs` are read at each use. CH± starts from the index the screen
+ *  passed: `lookups` counts the index lookups, which only a refresh needs. */
 export function realPlayback(h: Harness, o: { active: number; max: number; hold?: Promise<void>; stopMs?: number }) {
   const on = new Map<string, (p: unknown) => void>();
   const status = (s: string) => on.get('statusChange')!({ status: s, previous: 'idle' });
@@ -75,12 +75,13 @@ export function realPlayback(h: Harness, o: { active: number; max: number; hold?
     stop: async () => { if (o.stopMs) await new Promise((r) => { setTimeout(r, o.stopMs); }); },
   } as unknown as PlayerLike;
   const row = h.data.row.bind(h.data);                    // the controller's own reads are never held
-  const x = { loads: [] as number[], asks: 0, leases: 0, revoke: (): void => undefined, playback: createPlaybackController({
+  const x = { loads: [] as number[], asks: 0, lookups: 0, leases: 0, revoke: (): void => undefined, playback: createPlaybackController({
     createPlayer: async () => player,
     resolvers: { fake: async () => ({ plugin: 'fake', resolve: async (q: { row: RowView }) => ({ url: `https://h.example/${q.row.ref.rid}.ts`, live: true }) }) as unknown as PlayResolver },
     target: h.services.target,
     data: {
       section: (s, k) => h.data.section(s, k), row, user: h.data.user, setActivity: () => undefined,
+      indexOf: async (ref) => { x.lookups++; return h.data.indexOf(ref); },
       playCfg: async () => ({ plugin: 'fake', cfg: {}, account: 'acc', maxConnections: o.max, canAdmit: true }),
       admit: async () => { x.asks++; await o.hold; return { active: o.active, max: o.max }; },
     },

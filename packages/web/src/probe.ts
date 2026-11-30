@@ -111,7 +111,7 @@ export interface SniffResult {
 
 /**
  * Reads the first 4 KiB (Range: bytes=0-4095) and cancels. A status-0 TypeError returns an unknown result.
- * Used only for inspect: 'sniff' or diagnostics, never while another load is active.
+ * Used only for inspect: 'sniff' or diagnostics. canPlay() never calls it while a stream is active.
  */
 export async function sniff(url: string, opts: { headers?: Record<string, string>; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<SniffResult> {
   if (opts.signal?.aborted) return { status: 0, finalUrl: url, signature: {} };

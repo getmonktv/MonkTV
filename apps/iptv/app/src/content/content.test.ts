@@ -186,6 +186,27 @@ describe('lists, searches and titles', () => {
     expect([sent, f.urls.length, content.card('tmdb:movie:900001')]).toEqual([1, 1, undefined]);
   });
 
+  it('close() ends what runs and what waits; a late answer is not used; the next call opens a new session', async () => {
+    const { content, f, changes } = setup({ prefs: TMDB_ON, saved: { [KEY]: GOOD } });
+    await tick();
+    const before = changes();
+    content.close();                                       // nothing open yet
+    const gate = deferred();
+    f.hold(gate.wait);
+    const all = [content.list('popular'), content.list('trending'), content.search('quartz'), content.list('top'), content.list('now'), content.search('b'), content.search('c')];
+    while (!f.urls.length) await tick();
+    content.close();
+    const lists = await Promise.all(all);
+    const sent = f.urls.length;
+    expect(lists.every((l) => l.length === 0 && isFailedResult(l))).toBe(true);
+    gate.open();
+    f.hold(undefined);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(f.urls.length).toBe(sent);
+    expect([content.provider(), changes()]).toEqual(['tmdb', before]);
+    expect((await content.list('popular')).length).toBeGreaterThan(0);
+  });
+
   it('a late good answer is ignored too (a provider that does not stop on abort)', async () => {
     const gate = deferred();
     let asked = 0;
