@@ -21,7 +21,7 @@ final class TapTests: XCTestCase {
   private func get(_ path: String) -> Data {
     var out = Data()
     let done = expectation(description: path)
-    URLSession.shared.dataTask(with: URL(string: base + path)!) { d, _, _ in out = d ?? Data(); done.fulfill() }.resume()
+    URLSession.shared.dataTask(with: URLRequest(url: URL(string: base + path)!, timeoutInterval: 95)) { d, _, _ in out = d ?? Data(); done.fulfill() }.resume()
     wait(for: [done], timeout: 100)
     return out
   }
