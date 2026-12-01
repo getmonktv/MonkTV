@@ -677,8 +677,7 @@ test('tv-low posters: tizen build from file:// requests w185 art, ≤ 60 mounted
 });
 
 test('big JSON: streaming parse of the user-scale VOD list vs JSON.parse (Node proxy)', async () => {
-  // @ts-ignore built dist of a workspace package (pnpm build)
-  const { createJsonItemStream } = await import('../../../../../packages/source-core/dist/json-stream.js');
+  const { createJsonItemStream } = await import('../../../../../packages/source-core/src/json-stream');
   const res = await fetch(`${env.mock()}/x/scale=user/player_api.php?username=u1&password=${encodeURIComponent('p@ss/1')}&action=get_vod_streams`);
   const buf = new Uint8Array(await res.arrayBuffer());
   const times = (f: () => void): number => { const a: number[] = []; for (let i = 0; i < 3; i++) { const t = performance.now(); f(); a.push(performance.now() - t); } return median(a); };

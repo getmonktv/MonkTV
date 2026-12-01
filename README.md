@@ -5,11 +5,11 @@ Universal media player for movies, series and live TV: one codebase, every devic
 Read [CLAUDE.md](CLAUDE.md) (rules), then [docs/handoff.md](docs/handoff.md) (current state and known traps).
 
 ```sh
-pnpm install && pnpm build   # rebuild after changes in packages/
+pnpm install
 pnpm fixtures                # test videos, needs ffmpeg
 pnpm iptv:build              # web, Tizen, webOS
 pnpm iptv:mock               # fake provider, port 4100
-pnpm check                   # build, lint, types, unit tests, web and TV bundles
+pnpm check                   # lint, types, unit tests, web and TV bundles
 pnpm iptv:e2e                # browsers (first: pnpm exec playwright install)
 pnpm iptv:e2e:connections    # one-connection rule, ~27 min
 ```

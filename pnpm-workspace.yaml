@@ -4,6 +4,5 @@ packages:
   - apps/iptv/*
 allowBuilds:
   esbuild: true
-  tsdown: false
   lfa-ponyfill: false
   core-js: false

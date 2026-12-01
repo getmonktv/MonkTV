@@ -1,41 +1,18 @@
 {
   "name": "@monktv/catalog-store",
-  "version": "0.1.0",
-  "private": true,
   "description": "Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EPG arrays, caches and user state, with ./memory, ./idb and ./sqlite backends.",
+  "private": true,
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
-    "./memory": {
-      "types": "./dist/memory.d.ts",
-      "import": "./dist/memory.js"
-    },
-    "./idb": {
-      "types": "./dist/idb.d.ts",
-      "import": "./dist/idb.js"
-    },
-    "./sqlite": {
-      "types": "./dist/sqlite.d.ts",
-      "import": "./dist/sqlite.js"
-    },
-    "./package.json": "./package.json"
-  },
-  "scripts": {
-    "build": "tsdown",
-    "typecheck": "tsc -p tsconfig.json"
+    ".": "./src/index.ts",
+    "./memory": "./src/memory.ts",
+    "./idb": "./src/idb.ts",
+    "./sqlite": "./src/sqlite.ts"
   },
   "dependencies": {
     "@leeoniya/ufuzzy": "1.0.19",
+    "@monktv/source-core": "workspace:*",
     "idb": "8.0.4"
-  },
-  "peerDependencies": {
-    "@monktv/source-core": "workspace:^0.1.0"
-  },
-  "devDependencies": {
-    "@monktv/source-core": "workspace:0.1.0"
   }
 }

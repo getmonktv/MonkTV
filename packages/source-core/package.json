@@ -1,36 +1,16 @@
 {
   "name": "@monktv/source-core",
-  "version": "0.1.0",
-  "private": true,
   "description": "Domain model and plugin contracts for @monktv IPTV sources: descriptors, sync sessions, play resolvers, HTTP lanes, connection guard, names, bounded JSON ingest. No DOM, no runtime deps on the root entry.",
+  "private": true,
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
-    "./json-stream": {
-      "types": "./dist/json-stream.d.ts",
-      "import": "./dist/json-stream.js"
-    },
-    "./testing": {
-      "types": "./dist/testing.d.ts",
-      "import": "./dist/testing.js"
-    },
-    "./package.json": "./package.json"
-  },
-  "scripts": {
-    "build": "tsdown",
-    "typecheck": "tsc -p tsconfig.json"
+    ".": "./src/index.ts",
+    "./json-stream": "./src/json-stream.ts",
+    "./testing": "./src/testing.ts"
   },
   "dependencies": {
+    "@monktv/player-core": "workspace:*",
     "@streamparser/json": "0.0.26"
-  },
-  "peerDependencies": {
-    "@monktv/player-core": "workspace:^0.1.0"
-  },
-  "devDependencies": {
-    "@monktv/player-core": "workspace:0.1.0"
   }
 }

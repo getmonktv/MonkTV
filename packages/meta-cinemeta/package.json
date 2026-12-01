@@ -1,31 +1,17 @@
 {
   "name": "@monktv/meta-cinemeta",
-  "version": "0.1.0",
-  "private": true,
   "description": "Keyless Cinemeta metadata provider (opt-in) for @monktv/meta-core.",
+  "private": true,
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
-    "./descriptor": {
-      "types": "./dist/descriptor.d.ts",
-      "import": "./dist/descriptor.js"
-    },
-    "./package.json": "./package.json"
+    ".": "./src/index.ts",
+    "./descriptor": "./src/descriptor.ts"
   },
-  "scripts": {
-    "build": "tsdown",
-    "typecheck": "tsc -p tsconfig.json"
-  },
-  "peerDependencies": {
-    "@monktv/meta-core": "workspace:^0.1.0",
-    "@monktv/source-core": "workspace:^0.1.0"
+  "dependencies": {
+    "@monktv/meta-core": "workspace:*"
   },
   "devDependencies": {
-    "@monktv/meta-core": "workspace:0.1.0",
-    "@monktv/source-core": "workspace:0.1.0"
+    "@monktv/source-core": "workspace:*"
   }
 }

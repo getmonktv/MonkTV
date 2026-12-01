@@ -1,35 +1,16 @@
 {
   "name": "@monktv/source-xtream",
-  "version": "0.1.0",
-  "private": true,
   "description": "Xtream Codes player_api.php source plugin for @monktv/source-core: client, normalizers, bounded ingest, play/catch-up resolver, get.php upgrade.",
+  "private": true,
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
-    "./descriptor": {
-      "types": "./dist/descriptor.d.ts",
-      "import": "./dist/descriptor.js"
-    },
-    "./resolver": {
-      "types": "./dist/resolver.d.ts",
-      "import": "./dist/resolver.js"
-    },
-    "./package.json": "./package.json"
+    ".": "./src/index.ts",
+    "./descriptor": "./src/descriptor.ts",
+    "./resolver": "./src/resolver.ts"
   },
-  "scripts": {
-    "build": "tsdown",
-    "typecheck": "tsc -p tsconfig.json"
-  },
-  "peerDependencies": {
-    "@monktv/source-core": "workspace:^0.1.0",
-    "@monktv/player-core": "workspace:^0.1.0"
-  },
-  "devDependencies": {
-    "@monktv/source-core": "workspace:0.1.0",
-    "@monktv/player-core": "workspace:0.1.0"
+  "dependencies": {
+    "@monktv/player-core": "workspace:*",
+    "@monktv/source-core": "workspace:*"
   }
 }

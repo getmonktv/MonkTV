@@ -1,33 +1,16 @@
 {
   "name": "@monktv/epg-xmltv",
-  "version": "0.1.0",
-  "private": true,
   "description": "Streaming XMLTV ingest with owned-channel filter, gzip sniff, caps, dedupe and an EPG channel-name matcher.",
+  "private": true,
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
-    "./gunzip": {
-      "types": "./dist/gunzip.d.ts",
-      "import": "./dist/gunzip.js"
-    },
-    "./package.json": "./package.json"
-  },
-  "scripts": {
-    "build": "tsdown",
-    "typecheck": "tsc -p tsconfig.json"
+    ".": "./src/index.ts",
+    "./gunzip": "./src/gunzip.ts"
   },
   "dependencies": {
-    "htmlparser2": "12.0.0",
-    "fflate": "0.8.3"
-  },
-  "peerDependencies": {
-    "@monktv/source-core": "workspace:^0.1.0"
-  },
-  "devDependencies": {
-    "@monktv/source-core": "workspace:0.1.0"
+    "@monktv/source-core": "workspace:*",
+    "fflate": "0.8.3",
+    "htmlparser2": "12.0.0"
   }
 }

@@ -17,7 +17,8 @@
 - **Player:** its logic is split between packages and the app. `player/controller.ts` does too much. One place, ideally the
   player package, must enforce the one-connection rule.
 - **Complexity:** `data/worker-main.ts` and `catalog-store` are large, and there are too many tools. Check what is still needed.
-- **Subtitles:** external SRT and ASS files are not supported, and Android and iPhone do not support external subtitles at all.
+- **Subtitles:** the app never passes external files to the player. On web it accepts only WebVTT. On Android it also accepts SRT and
+  TTML (untested). Styled ASS is missing.
 - **Platforms:** tvOS, desktop, VIDAA and Vega OS are missing.
 - **Web size:** initial JS is ~220 kB gzipped (TVs ~268 kB).
 - **App ids and saved data** still use the old name (`dev.tuo.*`, `tuo-*`). Settle them before release; changing them later loses user data.

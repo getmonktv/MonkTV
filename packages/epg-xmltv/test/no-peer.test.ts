@@ -1,5 +1,5 @@
 // The root entry never reaches fflate (DESIGN §1.3/§1.4); htmlparser2 is imported by src/sax.ts only (J2).
-// Follows relative imports from the entry, in src (always) and in dist (when built).
+// Follows relative imports from the entry.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,13 +35,5 @@ describe('import boundaries', () => {
     const src = readFileSync(resolve(pkg, 'src/gunzip.ts'), 'utf8');
     expect(src).toMatch(/import\('fflate'\)/);
     expect(src).not.toMatch(/^import [^'"]*['"]fflate['"]/m);
-  });
-
-  it.skipIf(!existsSync(resolve(pkg, 'dist/index.js')))('dist: index.js never references fflate; gunzip.js imports it lazily only', () => {
-    const files = reachable(resolve(pkg, 'dist/index.js'), '.js');
-    expect([...bare(files)].filter((s) => s.startsWith('fflate'))).toEqual([]);
-    const gz = readFileSync(resolve(pkg, 'dist/gunzip.js'), 'utf8');
-    expect(gz).toMatch(/import\(\s*["']fflate["']\s*\)/);
-    expect(gz).not.toMatch(/\bfrom\s*["']fflate["']/);
   });
 });

@@ -1,31 +1,16 @@
 {
   "name": "@monktv/player-native",
-  "version": "0.1.0",
-  "private": true,
   "description": "Android runtime of @monktv/player: createNativePlayer and one video surface on react-native-video 6 (Media3), used through its documented props and ref commands.",
+  "private": true,
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
-    "./surface": {
-      "types": "./dist/surface.d.ts",
-      "import": "./dist/surface.js"
-    },
-    "./create-surface": {
-      "types": "./dist/create-surface.d.ts",
-      "import": "./dist/create-surface.js"
-    },
-    "./package.json": "./package.json"
-  },
-  "scripts": {
-    "build": "tsdown",
-    "typecheck": "tsc -p tsconfig.json"
+    ".": "./src/index.ts",
+    "./surface": "./src/surface.ts",
+    "./create-surface": "./src/create-surface.ts"
   },
   "dependencies": {
-    "@monktv/player-core": "workspace:0.1.0"
+    "@monktv/player-core": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0",
@@ -35,9 +20,6 @@
   "devDependencies": {
     "react": "19.3.0",
     "react-native": "npm:react-native-tvos@0.88.1-0",
-    "react-native-video": "6.19.3"
-  },
-  "testedPeers": {
     "react-native-video": "6.19.3"
   }
 }

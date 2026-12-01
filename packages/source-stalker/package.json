@@ -1,33 +1,15 @@
 {
   "name": "@monktv/source-stalker",
-  "version": "0.1.0",
-  "private": true,
   "description": "Ministra/Stalker portal source plugin for @monktv/source-core (native builds): sign-in, bounded sync, series, short EPG, play links. ./descriptor is for every build.",
+  "private": true,
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
-    "./descriptor": {
-      "types": "./dist/descriptor.d.ts",
-      "import": "./dist/descriptor.js"
-    },
-    "./resolver": {
-      "types": "./dist/resolver.d.ts",
-      "import": "./dist/resolver.js"
-    },
-    "./package.json": "./package.json"
+    ".": "./src/index.ts",
+    "./descriptor": "./src/descriptor.ts",
+    "./resolver": "./src/resolver.ts"
   },
-  "scripts": {
-    "build": "tsdown",
-    "typecheck": "tsc -p tsconfig.json"
-  },
-  "peerDependencies": {
-    "@monktv/source-core": "workspace:^0.1.0"
-  },
-  "devDependencies": {
-    "@monktv/source-core": "workspace:0.1.0"
+  "dependencies": {
+    "@monktv/source-core": "workspace:*"
   }
 }

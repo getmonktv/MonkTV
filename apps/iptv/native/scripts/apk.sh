@@ -1,12 +1,11 @@
 #!/bin/zsh
 # The normal Android APK (phones, Android TV, Fire TV; both ABIs; sound on; debug signature, for tests): scripts/apk.sh <output.apk>
 set -eu
-N=${0:a:h:h}; W=${N:h:h:h}; ROOT=${N:h:h:h}; OUT=$ROOT/.build; TO=${1:?output .apk}
+N=${0:a:h:h}; ROOT=${N:h:h:h}; OUT=$ROOT/.build; TO=${1:?output .apk}
 for v in ${(k)parameters[(I)EXPO_PUBLIC_MONKTV_*]}; do unset $v; done # no test switch
 unset ENTRY_FILE 2>/dev/null || true
 export JAVA_HOME=/opt/homebrew/opt/openjdk@17 ANDROID_HOME=$HOME/Library/Android/sdk CI=1 NODE_ENV=production EXPO_NO_TELEMETRY=1 APP_TARGET=tv EXPO_TV=1 METRO_MAX_WORKERS=2 CMAKE_BUILD_PARALLEL_LEVEL=2
 mkdir -p $OUT
-cd $W && nice -n 15 pnpm build > $OUT/apk-packages.log 2>&1 || { tail -15 $OUT/apk-packages.log; exit 1; }
 cd $N && nice -n 15 pnpm run prebuild:tv > $OUT/apk-prebuild.log 2>&1 || { tail -15 $OUT/apk-prebuild.log; exit 1; }
 cd android && rm -rf app/build/generated/assets app/build/intermediates/assets/release
 taskpolicy -c utility nice -n 15 ./gradlew :app:assembleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a --max-workers=2 --no-daemon --console=plain > $OUT/apk-gradle.log 2>&1 \

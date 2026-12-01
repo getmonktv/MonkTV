@@ -1,39 +1,15 @@
 {
   "name": "@monktv/player-core",
-  "version": "0.1.0",
-  "private": true,
   "description": "Engine-agnostic core of @monktv/player: types, source classification, engine selection, canPlay evaluation, error taxonomy, generated capability tables. Zero runtime dependencies, no DOM.",
+  "private": true,
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
-    "./caps/web": {
-      "types": "./dist/caps/web.d.ts",
-      "import": "./dist/caps/web.js"
-    },
-    "./caps/tizen": {
-      "types": "./dist/caps/tizen.d.ts",
-      "import": "./dist/caps/tizen.js"
-    },
-    "./caps/webos": {
-      "types": "./dist/caps/webos.d.ts",
-      "import": "./dist/caps/webos.js"
-    },
-    "./caps/ios": {
-      "types": "./dist/caps/ios.d.ts",
-      "import": "./dist/caps/ios.js"
-    },
-    "./caps/android": {
-      "types": "./dist/caps/android.d.ts",
-      "import": "./dist/caps/android.js"
-    },
-    "./package.json": "./package.json"
-  },
-  "scripts": {
-    "build": "tsdown",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
+    ".": "./src/index.ts",
+    "./caps/web": "./src/caps/web.ts",
+    "./caps/tizen": "./src/caps/tizen.ts",
+    "./caps/webos": "./src/caps/webos.ts",
+    "./caps/ios": "./src/caps/ios.ts",
+    "./caps/android": "./src/caps/android.ts"
   }
 }

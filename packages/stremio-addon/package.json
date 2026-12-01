@@ -1,27 +1,14 @@
 {
   "name": "@monktv/stremio-addon",
-  "version": "0.1.0",
-  "private": true,
   "description": "Client of the Stremio add-on protocol: manifests, catalogues and direct http(s) streams of add-ons the user installs.",
+  "private": true,
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
-    "./package.json": "./package.json"
+    ".": "./src/index.ts"
   },
-  "scripts": {
-    "build": "tsdown",
-    "typecheck": "tsc -p tsconfig.json"
-  },
-  "peerDependencies": {
-    "@monktv/source-core": "workspace:^0.1.0",
-    "@monktv/player-core": "workspace:^0.1.0"
-  },
-  "devDependencies": {
-    "@monktv/source-core": "workspace:0.1.0",
-    "@monktv/player-core": "workspace:0.1.0"
+  "dependencies": {
+    "@monktv/player-core": "workspace:*",
+    "@monktv/source-core": "workspace:*"
   }
 }
