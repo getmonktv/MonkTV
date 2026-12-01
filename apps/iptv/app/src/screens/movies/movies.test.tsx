@@ -6,7 +6,6 @@ import { RowFlag, type SectionView } from '../../contracts';
 import { allowedOf, hiddenIn, lockNow } from '../../data/access';
 import { getCurrentFocusKey, setFocus } from '../../focus';
 import { FAKE_SOURCE_ID, FakeDataClient } from '../../testing/fake-data';
-import { LIST_PROBE } from '../../listProbe';
 import { ServicesContext } from '../../services';
 import { uiFor, type Ui } from '../../ui/theme';
 import { Screen } from './index';
@@ -63,11 +62,10 @@ describe('model', () => {
     expect(sortsFor({ rev: 1 })).toContain('name');
   });
 
-  it('builds rows of N as a Uint32Array or an Array', () => {
-    const t = gridRows(10, 4, true);
+  it('builds rows of N as a Uint32Array', () => {
+    const t = gridRows(10, 4);
     expect(t).toBeInstanceOf(Uint32Array);
     expect(Array.from(t)).toEqual([0, 4, 8]);
-    expect(gridRows(10, 4, false)).toEqual([0, 4, 8]);
   });
 
   it('sizes TMDB posters per device class and keeps other hosts', () => {
@@ -527,23 +525,6 @@ describe('Movies screen', () => {
     const first = gridView(movieSection(h.data), ALL, 'provider')[0]!;
     fireEvent.click(container.querySelector(`[data-testid="poster-${first}"]`)!);
     expect(h.pushes).toEqual([{ screen: 'detail', params: { kind: 'movie', idx: first } }]);
-  });
-
-  it('typed and Array data render the same grid', async () => {
-    const shots: (string | null | undefined)[][] = [];
-    const { gridData } = LIST_PROBE;
-    try {
-      for (const data of ['typed', 'array'] as const) {
-        LIST_PROBE.gridData = data;
-        expect(Array.isArray(gridRows(10, 4))).toBe(data === 'array');
-        const h = harness();
-        const { container } = renderScreen(Screen, h);
-        await settle();
-        shots.push([0, 1, 2, 3, 4].map((p) => byPos(container, p)));
-        cleanup();
-      }
-    } finally { LIST_PROBE.gridData = gridData; }
-    expect(shots[0]).toEqual(shots[1]);
   });
 });
 

@@ -1,8 +1,7 @@
-// Pure grid model shared by Movies, Series and Home (DESIGN §2.2, §4.5, §5.5): index views over the SectionView,
+// Pure grid model shared by Movies, Series and Home: index views over the SectionView,
 // rows of N posters, image URLs and cell sizes per device class. No React, no I/O.
 import { imageUrl } from '@monktv/meta-core';
 import type { BuildTarget, DeviceClass, MediaKind, RowView, SectionView, SortKey, SourceId } from '../../contracts';
-import { LIST_PROBE } from '../../listProbe';
 import type { Ui } from '../../ui/theme';
 
 /** Rail id of the synthetic "All" category (every representative of the section). */
@@ -71,12 +70,12 @@ export function gridView(section: SectionView, cat: number, sort: SortKey): Uint
 }
 
 /** LegendList data for a grid: one entry per row of `cols` posters, holding the row's start offset into the view. */
-export function gridRows(viewLength: number, cols: number, typed = LIST_PROBE.gridData === 'typed'): readonly number[] {
+export function gridRows(viewLength: number, cols: number): readonly number[] {
   const n = Math.ceil(viewLength / Math.max(1, cols));
   const rows = new Uint32Array(n);
   for (let r = 0; r < n; r++) rows[r] = r * cols;
-  // LegendList types `data` as an array; a Uint32Array behaves like one for indexing and length (w4 measures both).
-  return typed ? (rows as unknown as readonly number[]) : Array.from(rows);
+  // LegendList types `data` as an array; a Uint32Array behaves like one for indexing and length.
+  return rows as unknown as readonly number[];
 }
 
 export interface CellSize {

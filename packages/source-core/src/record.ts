@@ -1,4 +1,4 @@
-// SourceRecord orchestration (DESIGN §2.3, §3): the only place that knows about upgrades and fallbacks. No plugin
+// SourceRecord orchestration: the only place that knows about upgrades and fallbacks. No plugin
 // knows another: detect → best candidate → its single probe → a typed record. Secrets always go through deps.secrets.
 //
 // Credential-record layout (all values JSON):
@@ -92,7 +92,7 @@ function labelOf(input: SourceInput, d: SourceDescriptor): string {
   return l && l.trim() ? l.trim() : d.label;
 }
 
-/** detect → probe → record, per the DESIGN §3 probe-outcome table. Runs one probe (its request limit: capabilities.probeRequests). */
+/** detect → probe → record, per the probe-outcome table. Runs one probe (its request limit: capabilities.probeRequests). */
 export async function addSource(input: SourceInput, deps: SourceDeps): Promise<AddSourceResult> {
   const results = detectInput(input, deps.descriptors, deps.target, deps.inBuild ? { inBuild: deps.inBuild } : {});
   const best = results[0];

@@ -1,4 +1,4 @@
-// Screen-level remote keys (DESIGN §5.14) shared by the Live, Player and Guide screens.
+// Screen-level remote keys shared by the Live, Player and Guide screens.
 // norigin handles arrows/OK for focus; screens additionally need digits, CH±, Back, colour and info keys. They get every key
 // before norigin and the shell (platform/screenKeys.ts); a key they use goes no further.
 import { useEffect, useRef, type RefObject } from 'react';

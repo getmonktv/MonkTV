@@ -1,4 +1,4 @@
-// Samsung Tizen key map (DESIGN §5.14): Back 10009, CH± 427/428, digits 48-57, Info 457, Guide 458, colors 403-406,
+// Samsung Tizen key map: Back 10009, CH± 427/428, digits 48-57, Info 457, Guide 458, colors 403-406,
 // media 415/19/417/412/413 and MediaPlayPause 10252. Every non-arrow key is registered with
 // tizen.tvinputdevice.registerKey (the documented TV Input Device API; Jellyfin registers media keys the same way).
 // Codes are confirmed with tizen.tvinputdevice.getKey() at the device gate (§7.5).

@@ -1,4 +1,4 @@
-// @monktv/epg-xmltv/gunzip: streaming gunzip adapters (DESIGN §1.4, §2.5). fflate@0.8.3 is loaded lazily with import()
+// @monktv/epg-xmltv/gunzip: streaming gunzip adapters. fflate@0.8.3 is loaded lazily with import()
 // on the first read, so a build that only uses the native path never fetches it; the root entry never references it.
 // Both adapters pull: one compressed chunk is read only when the decompressed side runs dry (bounded memory).
 import type { ByteChunk } from '@monktv/source-core';

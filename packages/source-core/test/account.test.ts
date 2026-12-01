@@ -1,4 +1,4 @@
-// Provider account identity (DESIGN §2.4, ARVIO PR #866 point 3): from the saved cfg, grouping duplicate playlists and
+// Provider account identity (ARVIO PR #866 point 3): from the saved cfg, grouping duplicate playlists and
 // redirects, splitting different accounts on one panel, never carrying a secret in clear.
 import { describe, expect, it } from 'vitest';
 import { accountIdentity } from '../src/account';

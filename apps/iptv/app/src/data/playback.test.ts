@@ -1,6 +1,6 @@
 // PlaybackController with a FakePlayer and the REAL Xtream / M3U PlayResolvers (pure, no network) fed exactly what the data
 // host's playCfg answers ({ plugin, cfg, account, maxConnections, canAdmit }), and play() called the way screens call it
-// ({ ref, row, idx }; Watch from start has no idx). DESIGN §5.11, §2.4, §2.6, §5.12: zap debounce (isolated press tunes at once, a burst within
+// ({ ref, row, idx }; Watch from start has no idx).: zap debounce (isolated press tunes at once, a burst within
 // 1.5 s waits 500 ms after the last press), CH± from the playing channel through the list on screen (separators never
 // tuned), one main lease per account, onRevoke → stop, alternate format swap once, stream-limit retry after 4 s, progress
 // writes, layout reset on stop, track selection, canPlay verdict notification.
@@ -98,7 +98,7 @@ const xtreamPlayCfg = (max: number) => ({
 });
 
 /**
- * A panel that counts like the real one (A-real-after): this device's open stream, `others` viewers on other devices,
+ * A panel that counts like the real one: this device's open stream, `others` viewers on other devices,
  * and each stream this device closed for `lag` ms after the close (0 = released at once). `admit` answers from it.
  */
 function panelModel(player: FakePlayer, max: number) {

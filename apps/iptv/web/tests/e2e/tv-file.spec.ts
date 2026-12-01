@@ -1,4 +1,4 @@
-// TV builds from file:// (DESIGN §2.7, §7.3, device-gate check #1 rehearsed on desktop Chromium): dist/tizen and dist/webos
+// TV builds from file:// (device-gate check #1 rehearsed on desktop Chromium): dist/tizen and dist/webos
 // with --allow-file-access-from-files (packaged-origin proxy: the classic worker answers ping) and without (plain file://
 // blocks Worker: the in-thread fallback). Both load the EPG addon (importScripts in the worker, a classic script in the
 // fallback), play one channel (no resolver error, the HUD draws over the video), go Back to Live with the layer hidden,

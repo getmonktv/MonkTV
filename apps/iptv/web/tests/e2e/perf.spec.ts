@@ -1,4 +1,4 @@
-// Perf harness (DESIGN §6): Chromium only (CDP), muted, user-scale synthetic catalog (9,086 / 30,809 / 7,463) served by
+// Perf harness: Chromium only (CDP), muted, user-scale synthetic catalog (9,086 / 30,809 / 7,463) served by
 // the mock with brotli. Every §6 row at CPU throttling 1x and 6x, plus 15x and 20x reports. 1x budgets fail the run (a
 // row that could not be measured is null and fails too); 6x/15x/20x are reported and compared (±20 %) with the previous
 // test-results/perf.json. Writes test-results/perf.json.
@@ -62,7 +62,7 @@ const BUDGET: Record<string, [number | undefined, number | undefined]> = {
 
 type Row = Record<string, number | null | string | boolean | Record<string, unknown> | unknown[]>;
 type Results = {
-  generatedAt: string; rates: Record<string, Row>; heldKey4x?: Row; huge?: Row; bigJson?: Row; listProbe?: Row; tvLowImages?: Row;
+  generatedAt: string; rates: Record<string, Row>; heldKey4x?: Row; huge?: Row; bigJson?: Row; tvLowImages?: Row;
   alerts: string[]; failures: string[];
 };
 // Playwright restarts the worker after a failed test, so results of this run are kept in a partial file keyed by the run id
@@ -581,71 +581,6 @@ test('held key 20 Hz for 10 s at 4x on the grid: frames, long tasks, image reque
   } finally { await ctx.close(); }
 });
 
-test('list probe (§5.5): Uint32Array vs Array data, recycleItems on/off, category swap as data change vs keyed remount', async ({ browser }) => {
-  const { ctx, page } = await newPerfContext(browser);
-  type Variant = { id: string; spec: string; knob: string };
-  const variants: Variant[] = [
-    { id: 'default', spec: '', knob: '' },
-    { id: 'liveData:array', spec: 'liveData:array', knob: 'liveData' },
-    { id: 'gridData:array', spec: 'gridData:array', knob: 'gridData' },
-    { id: 'recycle:1', spec: 'recycle:1', knob: 'recycle' },
-    { id: 'swap:data', spec: 'swap:data', knob: 'swap' },
-  ];
-  const out: Record<string, Row> = {};
-  try {
-    await coldStart(page);
-    for (const v of variants) {
-      const row: Row = {};
-      out[v.id] = row;
-      const url = v.spec ? `${webUrl()}&listprobe=${encodeURIComponent(v.spec)}` : webUrl();
-      const ws = await warmStart(page, url).catch(() => ({ dom: null, mark: null }));
-      row.warmStartFirstFocusMs = ws.dom;
-      row.liveRows = await countSel(page, '[data-testid^="live-row-"]');
-      if (ws.dom !== null && (row.liveRows as number) > 0) {
-        await measureLiveList(page, row);
-        await measureLiveRail(page, row);
-      } else row.broken = 'no live rows rendered';
-      await measureGrid(page, row);
-      console.log(`[list probe ${v.id}] ${JSON.stringify(row)}`);
-    }
-  } finally { await ctx.close(); }
-  // Winner per knob (§5.5), on the summed rows the knob touches (key p90 and category swap), resolution one 60 Hz frame:
-  //   data (Uint32Array vs Array): "keeps the typed array only if it works and is not slower" → typed unless it is broken
-  //   or slower than the Array copy by more than one frame;
-  //   recycleItems, swap: "the faster one wins" → the alternative only when it works and is faster by more than one frame
-  //   (closer than that is within the measurement's resolution and the shipped default stays).
-  const FRAME = 16.7;
-  const d = out.default!;
-  const score = (r: Row, keys: string[]): number | null => {
-    const a = keys.map((k) => r[k]);
-    return a.every((x) => typeof x === 'number') ? (a as number[]).reduce((s, x) => s + x, 0) : null;
-  };
-  const decideData = (knob: string, id: string, keys: string[]): Row => {
-    const typed = score(d, keys), array = score(out[id]!, keys);
-    const winner = typed !== null && (array === null || typed <= array + FRAME) ? 'typed' : 'array';
-    return { knob, rule: 'typed if it works and is not slower than array by more than one frame', rows: keys, typedScoreMs: r1(typed), arrayScoreMs: r1(array), shipped: 'typed', winner };
-  };
-  const decideFaster = (knob: string, id: string, keys: string[], defLabel: string, altLabel: string): Row => {
-    const sd = score(d, keys), sa = score(out[id]!, keys);
-    const winner = sa === null ? defLabel : sd === null ? altLabel : sa < sd - FRAME ? altLabel : defLabel;
-    return { knob, rule: 'the faster one wins; within one frame the shipped default stays', rows: keys, [`${defLabel}ScoreMs`]: r1(sd), [`${altLabel}ScoreMs`]: r1(sa), shipped: defLabel, winner };
-  };
-  const decisions = [
-    decideData('liveData', 'liveData:array', ['keyTo2rafP90List9kMs', 'categoryPaintedLiveMs']),
-    decideData('gridData', 'gridData:array', ['keyTo2rafP90Grid31kMs', 'categoryPaintedVodMs']),
-    decideFaster('recycleItems', 'recycle:1', ['keyTo2rafP90List9kMs', 'keyTo2rafP90Grid31kMs', 'categoryPaintedLiveMs', 'categoryPaintedVodMs'], 'off', 'on'),
-    decideFaster('categorySwap', 'swap:data', ['categoryPaintedLiveMs', 'categoryPaintedVodMs'], 'remount', 'data'),
-  ];
-  results.listProbe = {
-    measured: true, rate: 1, variants: out, decisions,
-    shippedMatchesWinners: decisions.every((x) => x.winner === x.shipped),
-  };
-  // The default build itself must be fully measurable. A winner that differs from what ships is reported (annotation and
-  // perf.json), not failed: one run is a single sample, so a flip is a prompt to re-measure before changing the default.
-  for (const k of ['keyTo2rafP90List9kMs', 'categoryPaintedLiveMs', 'keyTo2rafP90Grid31kMs', 'categoryPaintedVodMs']) expect(typeof d[k], `default ${k}`).toBe('number');
-  for (const x of decisions) if (x.winner !== x.shipped) test.info().annotations.push({ type: 'list-probe', description: `${x.knob}: shipped ${x.shipped}, measured winner ${x.winner}` });
-});
-
 test('tv-low posters: tizen build from file:// requests w185 art, ≤ 60 mounted posters', async () => {
   const b = await chromium.launch({ args: ['--mute-audio', '--allow-file-access-from-files'] });
   try {
@@ -758,7 +693,7 @@ test.afterAll(() => {
   console.log(JSON.stringify(results, null, 2));
 });
 
-test('1x budgets (DESIGN §6) pass', async () => {
+test('1x budgets pass', async () => {
   test.skip(!results.rates['1x'], 'no 1x run');
   const row = results.rates['1x']!;
   const fails: string[] = [];

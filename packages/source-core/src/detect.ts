@@ -1,4 +1,4 @@
-// detectInput (DESIGN §2.3, §3): runs every descriptor's pure `detect`, sorted by score desc, then priority desc.
+// detectInput: runs every descriptor's pure `detect`, sorted by score desc, then priority desc.
 import type { BuildTarget, DetectResult, SourceDescriptor, SourceInput } from './types';
 
 export interface DetectOptions {

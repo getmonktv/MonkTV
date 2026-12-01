@@ -1,4 +1,4 @@
-// Worker seam (DESIGN §2.7, §5.8): the classic data worker, the in-thread fallback (the same data-worker.js bundle
+// Worker seam: the classic data worker, the in-thread fallback (the same data-worker.js bundle
 // loaded as a classic script on the UI thread, so the UI bundle never carries a sync client) and the UI-thread hot
 // read straight from IndexedDB at start.
 import { readHotDirect, type Backend, type SectionImpl } from '@monktv/catalog-store';

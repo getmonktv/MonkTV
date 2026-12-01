@@ -1,4 +1,4 @@
-// Route table (DESIGN §5.2, §6): Live is eager (the warm-start screen), every other screen is a lazy chunk.
+// Route table: Live is eager (the warm-start screen), every other screen is a lazy chunk.
 import { lazy, type ComponentType } from 'react';
 import type { ScreenId, ScreenProps } from '../contracts';
 import { Screen as Live } from '../screens/live';

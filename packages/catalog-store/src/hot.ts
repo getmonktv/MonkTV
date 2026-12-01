@@ -1,4 +1,4 @@
-// Shared snapshot loading plus the UI-thread paths (DESIGN §2.2 ownership table, §5.8 startup): readHotDirect reads
+// Shared snapshot loading plus the UI-thread paths: readHotDirect reads
 // the manifest and the hot columns straight from the backend; exportHot/sectionFromExport move hot columns from the
 // worker to the UI as transferable copies.
 import type { MediaKind, SourceId } from '@monktv/source-core';
@@ -71,7 +71,7 @@ export function sectionFromExport(x: HotExport, base?: SectionImpl): SectionImpl
 }
 
 /** Opens the primary backend (IDB); on failure (missing IDB, blocked, packaged-origin errors) falls back to `fallback`
- *  (normally ./memory: resync on every start plus a banner, DESIGN §2.2). */
+ *  (normally ./memory: resync on every start plus a banner). */
 export async function openBackendWithFallback(primary: () => Promise<Backend>, fallback: () => Backend | Promise<Backend>,
   o: { timeoutMs?: number } = {}): Promise<{ backend: Backend; fellBack: boolean; error?: unknown }> {
   try {

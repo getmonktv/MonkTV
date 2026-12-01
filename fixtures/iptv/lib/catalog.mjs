@@ -107,7 +107,7 @@ export function buildCatalog({ seed = 1, scale = 'small', adult = false, base = 
     const epgIdx = new Int32Array(N).fill(-1);
     const epgBase = new Int32Array(S.epgIds).fill(-1);
     epgRows.forEach((r, ord) => { const e = Math.floor((ord * S.epgIds) / epgRows.length); epgIdx[r] = e; });
-    // Non-separator ordinal → variant base (≈ 0.726 groups per channel, R-data §4).
+    // Non-separator ordinal → variant base (≈ 0.726 groups per channel).
     const ord = new Int32Array(N);
     for (let r = 0, k = 0; r < N; r++) ord[r] = isSep[r] ? -1 : k++;
     for (const r of epgRows) { const e = epgIdx[r]; if (epgBase[e] < 0) epgBase[e] = Math.floor(ord[r] * 0.726); }

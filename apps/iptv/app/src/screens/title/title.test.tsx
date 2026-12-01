@@ -350,7 +350,7 @@ const lockAll = (h: Harness, kind: 'movie' | 'series' | 'live') => h.data.user.s
 
 describe('title page: the parental rule', () => {
   it('while public content is locked it shows and asks nothing; the PIN opens it, and a relock closes it at once', async () => {
-    const { h, content, ask, container, getByTestId, queryByTestId } = await mount([sure(3)], {}, (x) => x.data.user.pin.set('1234'));
+    const { content, ask, container, getByTestId, queryByTestId } = await mount([sure(3)], {}, (x) => x.data.user.pin.set('1234'));
     expect(getByTestId('title-pin')).toBeTruthy();
     expect(container.textContent).not.toContain('The Film');
     expect([content.requests, ask.mock.calls]).toEqual([[], []]);

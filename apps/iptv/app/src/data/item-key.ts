@@ -1,4 +1,4 @@
-// ItemKey / EpisodeKey of user state (DESIGN §2.1) and the resume rule, shared by the screens, the controller and the worker.
+// ItemKey / EpisodeKey of user state and the resume rule, shared by the screens, the controller and the worker.
 import type { EpisodeKey, ItemKey, ItemRef, ProgressEntry } from '../contracts';
 
 type RemoteId = ItemRef['rid'];

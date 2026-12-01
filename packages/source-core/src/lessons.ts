@@ -1,4 +1,4 @@
-// LessonStore with TTL (DESIGN §2.3, §2.6): e.g. `nohls:{source}:{rid}` for 7 days, the working catch-up shape for
+// LessonStore with TTL: e.g. `nohls:{source}:{rid}` for 7 days, the working catch-up shape for
 // 30 days. Backed by any synchronous string KV (an in-memory map mirrored to IDB/SQLite by the app, or localStorage).
 import type { LessonStore } from './types';
 

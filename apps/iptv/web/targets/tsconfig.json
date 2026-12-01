@@ -1,4 +1,4 @@
-// Type-checks every target's plugin setup (each targets/<t>/plugins.*.ts `satisfies` check, DESIGN §5.2).
+// Type-checks every target's plugin setup (each targets/<t>/plugins.*.ts `satisfies` check,).
 {
   "extends": "../../../../tsconfig.base.json",
   "compilerOptions": { "jsx": "react-jsx" },

@@ -1,4 +1,4 @@
-// Leaving the app after Back on the exit prompt (DESIGN §5.3 Back ladder; Samsung and LG require Back at the root to
+// Leaving the app after Back on the exit prompt (Samsung and LG require Back at the root to
 // leave the app). Tizen: `tizen.application.getCurrentApplication().exit()` (Tizen Web Application API). webOS web
 // apps: `window.close()` closes the app. Web: a browser tab cannot be closed by the page it did not open, so nothing
 // happens (the prompt goes away).

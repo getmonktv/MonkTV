@@ -1,5 +1,5 @@
 // Xtream Codes player_api.php shapes: the bare auth response, categories, bulk lists (streamed),
-// get_vod_info and get_series_info. Field types mix strings and numbers as real panels do (R-data §3).
+// get_vod_info and get_series_info. Field types mix strings and numbers as real panels do.
 import { rng, mix, SALT, token } from './prng.mjs';
 import { plot, people } from './catalog.mjs';
 import { localString } from './time.mjs';

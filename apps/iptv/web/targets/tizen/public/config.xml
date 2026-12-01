@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Tizen web app manifest (DESIGN §5.16). Not signed here: packaging needs a Samsung author certificate and a distributor
+<!-- Tizen web app manifest. Not signed here: packaging needs a Samsung author certificate and a distributor
      certificate bound to the TV's DUID (Tizen Studio Certificate Manager); see apps/iptv/web/README.md. -->
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets" id="http://tuo.example/iptv" version="0.1.0" viewmodes="maximized">
   <tizen:application id="TuoIptv01.TuoIPTV" package="TuoIptv01" required_version="5.5"/>

@@ -1,4 +1,4 @@
-// Contract types of @monktv/catalog-store, transcribed from docs/design/iptv-app.md §2.2 and §2.5.
+// Contract types of @monktv/catalog-store.
 // Helper types named by DESIGN but not spelled out (TtlCache, UserState, SearchHit, SearchToken, OpenReport, SortKey,
 // SearchOptions) are small structural types at the end of this file.
 import type {
@@ -33,7 +33,7 @@ export interface Section {
 }
 export interface Manifest { format: typeof SNAPSHOT_FORMAT; source: SourceId; gen: number; rev: number /* x.1 = rev 1 */;
   builtAt: number; sections: Partial<Record<MediaKind, ManifestSection>> }
-/** One section of a manifest. `hash` (FNV-1a over row hashes + categories) is an addition to DESIGN §2.2: it lets an
+/** One section of a manifest. `hash` (FNV-1a over row hashes + categories) is an addition to: it lets an
  *  unchanged refresh skip the commit. */
 export interface ManifestSection { count: number; widths: Record<string, 'u16' | 'u32' | 'i32' | 'f64' | 'str'>;
   chunks: Record<string, string[]> /* column → chunk keys */; partial?: { cap: number; seen: number }; hash?: number }
@@ -41,7 +41,7 @@ export interface Snapshot { readonly manifest: Manifest; readonly live?: Section
 
 // ── §2.5 Store contract ─────────────────────────────────────────────────────
 
-/** Deviation from DESIGN §2.5: `MetaRec` is a type parameter (meta records are a meta-core type, see MetaId below). */
+/** `MetaRec` is a type parameter (meta records are a meta-core type, see MetaId below). */
 export interface CatalogStore<MetaRec extends object = object> {
   open(): Promise<OpenReport>;                              // manifests, GC of orphans, format checks
   snapshot(source: SourceId): Snapshot | undefined;
@@ -58,14 +58,14 @@ export interface CatalogStore<MetaRec extends object = object> {
          desc(ch: number, start: number, source?: SourceId): Promise<string | undefined> };
   episodes(source: SourceId, series: RemoteId): Promise<readonly EpisodeRow[]>;  // m3u-only mode
   details: TtlCache<ItemKey, MovieDetail | SeriesDetail>;   // 7 d
-  meta: TtlCache<MetaId, MetaRec>;                          // §4.4 (DESIGN: Partial<MetaRecord>); match cache: TtlCache<ItemKey, MetaMatch | null>
+  meta: TtlCache<MetaId, MetaRec>;                          // §4.4 (Partial<MetaRecord>); match cache: TtlCache<ItemKey, MetaMatch | null>
   user: UserState;                                          // favorites, history, progress (EpisodeKey), hidden/renamed groups, PIN hash, EPG matches
 }
 export interface SearchResult { hits: readonly SearchHit[]; token: SearchToken /* carries prior idxs per section */ }
 /** CSR layout: `ch[i]` is the i-th requested channel; its programmes are `[offsets[i], offsets[i+1])` of start/stop/title. */
 export interface EpgWindow { ch: Uint32Array; start: Uint32Array; stop: Uint32Array; title: readonly string[]; offsets: Uint32Array }
 export interface Backend {  // the only per-platform part: ./idb, ./sqlite, ./memory
-  /** Addition to DESIGN §2.5: which backend this is (OpenReport.backend, persist() request). */
+  /** which backend this is (OpenReport.backend, persist() request). */
   readonly kind: 'idb' | 'sqlite' | 'memory';
   getChunks(keys: readonly string[]): Promise<(ArrayBuffer | undefined)[]>;
   /** Atomic swap: writes `chunks`, replaces the source's manifest and deletes the chunks of the previous manifest that
@@ -74,9 +74,9 @@ export interface Backend {  // the only per-platform part: ./idb, ./sqlite, ./me
   putGeneration(source: SourceId, manifest: Manifest, chunks: ReadonlyMap<string, ArrayBuffer>): Promise<void>; // atomic swap
   /** Deletes chunks no manifest references (crash leftovers); returns how many. */
   deleteOrphans(): Promise<number>;
-  /** Addition to DESIGN §2.5: every stored manifest (open(), readHotDirect). */
+  /** every stored manifest (open(), readHotDirect). */
   manifests(): Promise<Manifest[]>;
-  /** Addition to DESIGN §2.5: removes a source's manifest and chunks (format discard, remove source). */
+  /** removes a source's manifest and chunks (format discard, remove source). */
   deleteSource(source: SourceId): Promise<void>;
   kv: { get(k: string): Promise<unknown>; set(k: string, v: unknown): Promise<void>; del(k: string): Promise<void> };
   secrets: { get(k: string): Promise<string | undefined>; set(k: string, v: string): Promise<void>; del(k: string): Promise<void> };
@@ -85,11 +85,11 @@ export interface Backend {  // the only per-platform part: ./idb, ./sqlite, ./me
 // ── Helper types (named by DESIGN, shapes chosen by w0-scaffold) ────────────
 
 /** Metadata id the `meta` cache is keyed by: a structural copy of @monktv/meta-core's MetaId. The store must not depend on
- *  the metadata layer (DESIGN §1.2), so the record type is CatalogStore's type parameter (the app binds
+ *  the metadata layer, so the record type is CatalogStore's type parameter (the app binds
  *  `Partial<MetaRecord>` from meta-core). */
 export type MetaId = `tmdb:movie:${number}` | `tmdb:tv:${number}` | `imdb:${string}`;
 
-/** Structural copy of @monktv/epg-xmltv's EpgSink (DESIGN §2.5): the store must not depend on a plugin package. */
+/** Structural copy of @monktv/epg-xmltv's EpgSink: the store must not depend on a plugin package. */
 export interface EpgSink { channel(id: string, names: readonly string[], icon?: string): void;
                            programmes(batch: readonly EpgProgram[]): void | Promise<void> }
 
@@ -105,7 +105,7 @@ export interface TtlCache<K extends string, V> {
 /** Sort orders of Section.order ('name' exists from gen x.1). */
 export type SortKey = 'provider' | 'name' | 'added' | 'rating';
 
-/** Options of CatalogStore.search (DESIGN §2.5 inline type, named). */
+/** Options of CatalogStore.search. */
 export interface SearchOptions { kinds: readonly MediaKind[]; limit: number; source?: SourceId; focus?: MediaKind; prev?: SearchToken;
   /** Adult rows are excluded unless true (locked categories are always excluded, see CatalogStoreOptions.exclude). */
   includeAdult?: boolean;
@@ -123,7 +123,7 @@ export interface TitleQuery { kind?: 'movie' | 'series' /* default movie */; tmd
 /** A library item of the query's kind. Not `sure` = only a possible match (the rules are in match.ts). */
 export interface TitleMatch { source: SourceId; idx: number; sure: boolean }
 
-/** Result of CatalogStore.open (versioning and recovery, DESIGN §2.2). */
+/** Result of CatalogStore.open (versioning and recovery). */
 export interface OpenReport {
   backend: 'idb' | 'sqlite' | 'memory';
   /** Sources with a usable snapshot. */
@@ -153,13 +153,13 @@ export function isQuotaError(e: unknown): boolean {
   return n === 'QuotaExceededError' || n === 'NS_ERROR_DOM_QUOTA_REACHED';
 }
 
-/** Watch progress (DESIGN §2.1): written every 10 s while playing and on pause/stop/background/zap. */
+/** Watch progress: written every 10 s while playing and on pause/stop/background/zap. */
 export interface ProgressEntry { pos: number; dur: number; at: number }
 /** Per-source group preferences (hide/rename/reorder, parental locks). */
 export interface GroupPrefs { hidden: readonly string[]; renamed: Readonly<Record<string, string>>; order?: readonly string[]; locked: readonly string[] }
 
 /** User state: favorites, history, progress, watched marks, group prefs, EPG matches, parental PIN. Reads are synchronous
- *  (held in memory after open), writes persist asynchronously. Keys are ItemKey / EpisodeKey (DESIGN §2.1). */
+ *  (held in memory after open), writes persist asynchronously. Keys are ItemKey / EpisodeKey. */
 export interface UserState {
   favorites(): readonly ItemKey[];
   isFavorite(k: ItemKey): boolean;
@@ -174,7 +174,7 @@ export interface UserState {
   groups(source: SourceId): GroupPrefs;
   setGroups(source: SourceId, prefs: GroupPrefs): Promise<void>;
   /** XMLTV channel id matched to a live channel (exact or accepted name match), keyed by the channel's rid so a match
-   *  survives refreshes that insert or remove channels and the M3U/Xtream fallback (same rids, DESIGN §2.1). */
+   *  survives refreshes that insert or remove channels and the M3U/Xtream fallback (same rids). */
   epgMatch(source: SourceId, rid: RemoteId): string | undefined;
   setEpgMatch(source: SourceId, rid: RemoteId, epgId: string | undefined): Promise<void>;
   pin: { isSet(): boolean; set(pin: string): Promise<void>; verify(pin: string): Promise<boolean>; clear(): Promise<void> };

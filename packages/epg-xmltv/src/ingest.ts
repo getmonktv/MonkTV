@@ -1,4 +1,4 @@
-// Streaming XMLTV ingest (DESIGN §2.5, §5.6): bytes → (gzip sniff → gunzip) → TextDecoder(stream) → SAX → owned
+// Streaming XMLTV ingest: bytes → (gzip sniff → gunzip) → TextDecoder(stream) → SAX → owned
 // filter while parsing → per-channel dedupe → sink batches of ≤ 1,000. Memory stays bounded: unowned programmes are
 // skipped without buffering their text, and owned ones are buffered per channel only until ~4k are pending.
 import type { ByteChunk, ByteReaderLike, EpgProgram } from '@monktv/source-core';

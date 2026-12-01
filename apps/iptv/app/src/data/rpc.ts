@@ -1,4 +1,4 @@
-// Typed postMessage protocol between the UI thread and the data worker (DESIGN §2.7). Only plain data and ArrayBuffers
+// Typed postMessage protocol between the UI thread and the data worker. Only plain data and ArrayBuffers
 // cross it: no functions, no class instances, no closures (play-URL refresh closures stay UI-side, §2.3). The same
 // protocol runs over a real Worker, over the in-thread fallback (a local port pair, §2.7 "No-worker fallback") and in
 // tests.

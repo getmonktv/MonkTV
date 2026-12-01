@@ -1,4 +1,4 @@
-// Settings → Sources (DESIGN §5.3 MUST): list with add/remove/refresh, active source, mode banner, account status,
+// Settings → Sources: list with add/remove/refresh, active source, mode banner, account status,
 // expiry, connections, "catalog too large" and per-source settings generated from the descriptor's `settings`.
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';

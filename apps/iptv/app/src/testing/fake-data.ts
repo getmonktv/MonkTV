@@ -1,4 +1,4 @@
-// FakeDataClient: a deterministic in-memory DataClient (DESIGN §5.18) for screen tests, no worker, no network.
+// FakeDataClient: a deterministic in-memory DataClient for screen tests, no worker, no network.
 // Seeded PRNG (mulberry32): the same seed always yields the same catalog.
 //   live   300 rows in 12 categories, 10 of them separator rows, provider numbering 1..n; EPG for 40 % of the channels
 //   movie  1,200 rows in 10 categories; 15 % (180) are versions that share the TMDB id of an earlier row (reps() hides them)

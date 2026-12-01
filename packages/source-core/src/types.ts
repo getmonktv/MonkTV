@@ -1,4 +1,4 @@
-// Contract types of @monktv/source-core, transcribed from docs/design/iptv-app.md §2.1, §2.3, §2.4 and §2.6 (PlayRequest).
+// Contract types of @monktv/source-core (PlayRequest).
 // Helper types that DESIGN names but does not spell out are small structural types at the end of this file
 // ("Helper types"); their owners may refine them and record the change under README "Deviations".
 // No DOM lib: every host type is structural.
@@ -58,9 +58,9 @@ export interface MovieDetail  { ref: ItemRef; plot?: string; cast?: string[]; di
                                 bitrateKbps?: number; containerExt?: number }
 export interface Season  { n: number; name?: string; cover?: string; airDate?: string; count: number }
 export interface Episode { rid: RemoteId; season: number; ep: number; title?: string; ext?: number;
-                           durationSec?: number; airDate?: string; still?: string; plot?: string }   // ~100 B each (R-data §8)
+                           durationSec?: number; airDate?: string; still?: string; plot?: string }   // ~100 B each
 export interface SeriesDetail { ref: ItemRef; plot?: string; cast?: string[]; genres?: string[]; backdrops?: string[];
-                                tmdb?: number; seasons: Season[]; episodes: Episode[] } // seasons derived from episode keys when seasons[] is empty (R-data §6)
+                                tmdb?: number; seasons: Season[]; episodes: Episode[] } // seasons derived from episode keys when seasons[] is empty
 export interface EpgProgram { ch: string /* normalized id: trim+lowercase */; start: number; stop: number /* UTC epoch s */;
                               title: string; desc?: string /* cold: stored apart, never in EpgWindow */ }
 
@@ -150,7 +150,7 @@ export interface PlayResolver<Cfg extends object = object> {
   readonly plugin: string;
   resolve(req: PlayRequest, ctx: ResolveContext<Cfg>): Promise<PlayerSource>;
   /** Called once when the source this request resolved to reached playback (first 'playing'): lessons that must only be
-   *  stored when the attempt worked (DESIGN §2.6 format swap) are written here, never in resolve(). */
+   *  stored when the attempt worked are written here, never in resolve(). */
   played?(req: PlayRequest, ctx: ResolveContext<Cfg>): void;
 }
 export interface ResolveContext<Cfg> { cfg: Cfg /* with secrets, UI side */; target: BuildTarget; lessons: LessonStore;
@@ -163,7 +163,7 @@ export interface RowView { ref: ItemRef; name: string; logo?: string; ext: numbe
 export interface LessonStore { get(k: string): string | undefined; set(k: string, v: string, ttlMs: number): void } // e.g. no-hls-variant, catch-up shape
 
 /** App wiring, one file per target and thread, each ending in `satisfies`.
- *  Deviation from DESIGN §2.3: `MetaProviderEntry` and `SubtitleProviderEntry` live in @monktv/meta-core, which depends on
+ *  `MetaProviderEntry` and `SubtitleProviderEntry` live in @monktv/meta-core, which depends on
  *  this package, so they are type parameters here; the app binds them (apps/iptv/app/src/contracts). */
 export interface AppPluginsUi<MetaEntry = unknown, SubtitleEntry = unknown> { target: BuildTarget; sources: readonly SourceDescriptor[];
   resolvers: Readonly<Record<string, () => Promise<PlayResolver>>>; meta: readonly MetaEntry[]; subtitles?: readonly SubtitleEntry[] }
@@ -174,7 +174,7 @@ export interface SourceRecord { id: SourceId; plugin: string; label: string; cfg
   fallback?: { plugin: string; inputKey: string /* credential record: the original get.php URL */ };
   upgrade?: { plugin: string; nextProbeAt: number };       // plain M3U that looked like Xtream but the probe failed: re-probe ≤ 1/24 h
   mode: 'primary' | 'degraded'; addedAt: number;
-  /** Runtime-fallback bookkeeping (source-core addition, README "Deviations"): consecutive primary live-sync failures,
+  /** Runtime-fallback bookkeeping (source-core addition): consecutive primary live-sync failures,
    *  when the record went degraded, and when the primary may be re-probed (≤ 1 per 24 h). */
   health?: { liveFailures: number; degradedAt?: number; nextProbeAt?: number } }
 
@@ -280,7 +280,7 @@ export interface SourceDeps {
   newId?(): SourceId;
 }
 
-/** Result of addSource, one variant per row of the DESIGN §3 probe-outcome table. */
+/** Result of addSource, one variant per row of the probe-outcome table. */
 export type AddSourceResult =
   /** Probe OK and account active. `upgraded` = a get.php/M3U input became a typed Xtream source. */
   | { status: 'added'; record: SourceRecord; detection: DetectResult; account?: AccountInfo; upgraded: boolean }
@@ -295,7 +295,7 @@ export type AddSourceResult =
   /** The probe failed and no fallback applies. */
   | { status: 'failed'; detection: DetectResult; reason: Extract<ProbeResult<object>, { ok: false }>['reason']; origin?: string /* with 'moved' */ }
   /** The probe never reached the provider: the host is in a local cooldown (after a 401/403 or 429/503; retry at
-   *  `retryAt`) or the caller aborted. Not a probe outcome of DESIGN §3: no record is created, nothing is scheduled. */
+   *  `retryAt`) or the caller aborted. Not a probe outcome: no record is created, nothing is scheduled. */
   | { status: 'retry-later'; detection: DetectResult; reason: 'cooldown' | 'aborted'; retryAt?: number }
   /** No descriptor recognised the input. */
   | { status: 'no-match' };

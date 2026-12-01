@@ -1,4 +1,4 @@
-// Shared key-map builder (DESIGN §5.14). Each target file lists its codes; `keyCode` wins over `key`.
+// Shared key-map builder. Each target file lists its codes; `keyCode` wins over `key`.
 import type { KeyAction, KeyMap } from '../contracts';
 
 export type KeyCodes = Readonly<Partial<Record<KeyAction, readonly (number | string)[]>>>;

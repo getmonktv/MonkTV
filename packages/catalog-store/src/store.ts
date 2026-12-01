@@ -1,4 +1,4 @@
-// createCatalogStore (DESIGN §2.2, §2.5, §2.7, §2.8): worker-side store over one Backend.
+// createCatalogStore: worker-side store over one Backend.
 import { INGEST_LIMITS, isSecretPrefix } from '@monktv/source-core';
 import type {
   CatalogSink, CatalogSinks, DeviceClass, EpgProgram, EpisodeRow, ItemKey, Locator, MediaKind, MovieDetail, PlayExtras, RemoteId,

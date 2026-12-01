@@ -1,4 +1,4 @@
-// Settings screen (DESIGN §5.3 "Settings / Sources"; look: design A). A list of sections, in groups; only the open section
+// Settings screen (look: design A). A list of sections, in groups; only the open section
 // is mounted, so the screen registers a bounded number of focusables on TV. `params.section` opens a given section (e.g.
 // from a banner).
 import { useState } from 'react';

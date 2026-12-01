@@ -1,7 +1,7 @@
-// Worker-side plugins shared by the web, tizen and webos builds (DESIGN §1.4, §5.2): the m3u and xtream root entries
+// Worker-side plugins shared by the web, tizen and webos builds: the m3u and xtream root entries
 // (sync clients). The Stalker root entry is native-only; its descriptor is listed so detection can answer
 // "needs the Android/iOS app" without an Xtream request (§3 step 4).
-// Only plugins DESIGN §1.4 gives to all three browser targets may be listed; a plugin for one target goes in that target's plugins.worker.ts.
+// Only plugins for all three browser targets may be listed; a plugin for one target goes in that target's plugins.worker.ts.
 import { jellyfinSource } from '@monktv/source-jellyfin';
 import { m3uSource } from '@monktv/source-m3u';
 import { xtreamSource } from '@monktv/source-xtream';

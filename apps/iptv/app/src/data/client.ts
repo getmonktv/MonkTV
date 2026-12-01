@@ -1,4 +1,4 @@
-// DataClient over the RPC port (DESIGN §2.7, §5.8, §5.18). UI thread only: hot columns arrive as transferable copies
+// DataClient over the RPC port. UI thread only: hot columns arrive as transferable copies
 // (or are read straight from IDB at start while the worker boots), everything else is a typed RPC call. The client
 // never imports the data host: in the no-worker fallback the host is the same data-worker.js bundle loaded as a
 // classic script on this thread (see platform/worker.ts), so the UI bundle carries no sync client.

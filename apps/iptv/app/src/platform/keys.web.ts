@@ -1,4 +1,4 @@
-// Web key map (DESIGN §5.14): Escape/Backspace = Back, PageUp/PageDown = CH±, i/g = Info/Guide, F1-F4 = color keys,
+// Web key map: Escape/Backspace = Back, PageUp/PageDown = CH±, i/g = Info/Guide, F1-F4 = color keys,
 // Space = play/pause.
 import type { KeyMap } from '../contracts';
 import { NAV_CODES, makeKeyMap, type KeyCodes } from './keys.common';

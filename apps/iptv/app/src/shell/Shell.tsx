@@ -1,4 +1,4 @@
-// App shell (DESIGN §5.3, §5.8, §5.10, §5.12): section menu, screen stack, banners, source switcher pill, the blocking
+// App shell: section menu, screen stack, banners, source switcher pill, the blocking
 // "Updating catalog" screen of the no-worker fallback, the exit prompt, key routing (Back ladder, CH±), lifecycle and
 // perf marks. The persistent player layer is rendered by App.tsx below this, outside the stack; the shell is transparent
 // so the video shows through the screens that leave room for it.

@@ -1,4 +1,4 @@
-// IPTV app e2e + perf (DESIGN §6, §7.3). Silence is mandatory: Chromium --mute-audio, Firefox media.volume_scale 0,
+// IPTV app e2e + perf. Silence is mandatory: Chromium --mute-audio, Firefox media.volume_scale 0,
 // WebKit has no mute flag, so every page is opened with ?muted=1 (the player starts muted) in every project.
 // Projects:
 //   chromium / firefox / webkit   functional specs against dist/web over http(s)

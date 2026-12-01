@@ -1,4 +1,4 @@
-// Shared name helpers (DESIGN §1.1 `names`, §4.2 step 3). Used at ingest (version/variant grouping, separator rows,
+// Shared name helpers. Used at ingest (version/variant grouping, separator rows,
 // EPG name matching) and by metadata matching. Port of the rules in ARVIO IptvTitleNormalizer (IR:207-336), extended
 // with the R-data §4 patterns. Only ES2017 regex features (no lookbehind, no \p{..}, no named groups).
 import type { CleanTitle } from './types';

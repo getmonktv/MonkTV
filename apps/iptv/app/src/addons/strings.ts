@@ -1,4 +1,4 @@
-// What add-ons say in the title page and in Settings (DESIGN §5.17). Both locales carry the same keys.
+// What add-ons say in the title page and in Settings. Both locales carry the same keys.
 import type { AddonFailure } from '../contracts';
 import { fmt } from '../lib/text';
 

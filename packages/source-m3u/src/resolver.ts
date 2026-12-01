@@ -1,4 +1,4 @@
-// @monktv/source-m3u/resolver: UI-thread PlayResolver, pure (no network per zap) (DESIGN §2.3, §2.6).
+// @monktv/source-m3u/resolver: UI-thread PlayResolver, pure (no network per zap).
 // Locator → URL: `tpl` locators use `cfg.templates` (pairs merged back from the credential record by the app),
 // `url` locators are used as stored. Extras become headers only where the transport may set them (native).
 import { Ext, buildFromTemplate, extName } from '@monktv/source-core';
@@ -32,7 +32,7 @@ export const m3uResolver: PlayResolver<M3uCfg> = {
     const { row, ref } = req;
     const loc = row.loc;
     // An Xtream template entry serves both formats: with one stream allowed on the account, live HLS becomes ts (a panel
-    // keeps counting an HLS session for seconds after stop, so a zap would hold two; DESIGN §2.4).
+    // keeps counting an HLS session for seconds after stop, so a zap would hold two).
     const live = ref.kind === 'live' && !req.catchup;
     const single = live && ctx.connectionLimit! <= 1 && ctx.target.liveFormats.indexOf('ts') >= 0;
     const tplExt = loc && loc.k === 'tpl' ? (single && loc.ext === Ext.m3u8 ? Ext.ts : loc.ext) : 0;

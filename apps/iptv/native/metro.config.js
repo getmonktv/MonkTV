@@ -4,7 +4,7 @@ const { getDefaultConfig } = require('expo/metro-config');
 // Expo's defaults already watch the pnpm workspace.
 const config = getDefaultConfig(__dirname);
 
-// The plugin registries of this build, as Vite aliases them on the web (DESIGN §5.2).
+// The plugin registries of this build, as Vite aliases them on the web.
 const ALIAS = {
   '#app-plugins/ui': path.join(__dirname, 'targets/plugins.ui.ts'),
   '#app-plugins/worker': path.join(__dirname, 'targets/plugins.worker.ts'),

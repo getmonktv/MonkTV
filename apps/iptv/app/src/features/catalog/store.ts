@@ -1,4 +1,4 @@
-// Per-list focus state (DESIGN §5.4) and the held-key detector (§4.5). One focused position per list lives here, so a
+// Per-list focus state and the held-key detector (§4.5). One focused position per list lives here, so a
 // key press re-renders the two cells whose `focused === pos` selector flips, never the list.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { doesFocusableExist, setFocus } from '../../focus';

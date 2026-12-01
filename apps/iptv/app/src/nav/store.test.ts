@@ -1,4 +1,4 @@
-// Back ladder of the app-owned stack (DESIGN §5.3): pop → section menu → exit prompt → platform exit.
+// Back ladder of the app-owned stack: pop → section menu → exit prompt → platform exit.
 import { describe, expect, it } from 'vitest';
 import { createNavStore } from './store';
 

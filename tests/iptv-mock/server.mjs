@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Local IPTV mock (DESIGN §7.2): node:http/https only, data from fixtures/iptv/gen.mjs (synthetic).
+// Local IPTV mock: node:http/https only, data from fixtures/iptv/gen.mjs (synthetic).
 // Toggles live in a path prefix like tests/server.mjs: /x/<k=v;k=v>/<route>  (URL-encoded or not).
 //   cors=off  auth=0  status=Expired|Banned|Disabled  ttfb=<ms>  get884  enc=gzip|br|none  maxconn=<N>
 //   rate=429;retry=<s>[;after=<N>]  empty=live[,movie,series]  bulk=512|truncate  ignorecat=1  drip=<kbps>
@@ -111,7 +111,7 @@ export async function startMock(o = {}) {
   };
 
   // HLS sessions. A panel counts an HLS viewer as one connection from the first playlist request until the client stops
-  // polling, not per playlist response (DESIGN §2.4, §10: server-side HLS sessions outlive player.stop). One session per
+  // polling, not per playlist response (server-side HLS sessions outlive player.stop). One session per
   // (route, credentials, stream id, client address); playlist and segment requests keep it alive; it ends after
   // `hlsidle` ms without a request (default 3 target durations = 6 s). Segment URLs carry the session id like token edges.
   const HLS_IDLE_MS = 6000;

@@ -1,4 +1,4 @@
-// @monktv/catalog-store/idb: IndexedDB Backend over idb@8.0.4 (DESIGN §2.2, §5.7). DB 'tuo-catalog' v1 with the stores
+// @monktv/catalog-store/idb: IndexedDB Backend over idb@8.0.4. DB 'tuo-catalog' v1 with the stores
 // chunks, manifests, cache, user, secrets. idb is imported only by this entry, never by the root. idb opens through
 // the global `indexedDB` (tests in Node load `fake-indexeddb/auto`, its documented setup).
 import { openDB, type IDBPDatabase } from 'idb';

@@ -1,5 +1,5 @@
 /// <reference types="node" />
-// DataClient (DESIGN §2.7): worker boot and fallback, user writes to a real data host over both kinds of
+// DataClient: worker boot and fallback, user writes to a real data host over both kinds of
 // port, storage warnings, and which hot sections it asks for.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessageChannel } from 'node:worker_threads';

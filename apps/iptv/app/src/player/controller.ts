@@ -1,4 +1,4 @@
-// PlaybackController (DESIGN §2.4, §2.6, §5.11, §5.12, §5.18): owns the single player layer, the stream lease, the zap
+// PlaybackController: owns the single player layer, the stream lease, the zap
 // debounce, the alternate-format swap, the stream-limit retry, live recovery after a drop and progress writes. The player
 // itself comes from @monktv/player-web with the build's preset ('#monktv-preset'), created lazily on the first play so neither
 // the engines nor the preset sit in the initial UI chunk.
@@ -103,7 +103,7 @@ type Req = PlayTarget & { of?: SectionView | undefined };
  *  row. `done` is when it stops being the pending one. */
 interface Pending { steps?: number; timer?: ReturnType<typeof setTimeout>; done: Promise<void>; end(): void }
 
-/** What the playlists on one account share (DESIGN §2.4). */
+/** What the playlists on one account share. */
 interface Account {
   id: string;
   /** When our last stream on it was closed. */

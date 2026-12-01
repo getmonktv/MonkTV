@@ -1,4 +1,4 @@
-// Normalizers for player_api.php JSON (DESIGN §2.1, R-data §3): Xtream mixes strings and numbers for the same field,
+// Normalizers for player_api.php JSON: Xtream mixes strings and numbers for the same field,
 // uses "0" / "" / null for "absent", carries junk container extensions and separator channels. Everything here is
 // defensive and allocation-light: one pass per row, no regex per field except the separator check on live names.
 import { RowFlag, decodeBase64Utf8, extFromString, isSeparatorName, serverOffsetMin } from '@monktv/source-core';
@@ -244,7 +244,7 @@ const b64 = (v: unknown): string => {
 
 /**
  * get_short_epg / get_simple_data_table → EpgProgram[]. Titles and descriptions are base64; times come only from
- * start_timestamp / stop_timestamp (the local strings are in server time, R-data §7). `archivedOnly` keeps has_archive=1.
+ * start_timestamp / stop_timestamp (the local strings are in server time). `archivedOnly` keeps has_archive=1.
  */
 export function programmesOf(j: unknown, ch: string, archivedOnly: boolean): EpgProgram[] {
   const l = obj(j).epg_listings;

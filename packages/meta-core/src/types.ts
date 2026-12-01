@@ -1,4 +1,4 @@
-// Contract types of @monktv/meta-core, transcribed from docs/design/iptv-app.md §4.3 and §2.3 (SubtitleProvider).
+// Contract types of @monktv/meta-core (SubtitleProvider).
 // `mergeMeta` is transcribed in src/index.ts. No DOM lib.
 import type { AbortSignalLike, SubtitleInput } from '@monktv/player-core';
 import type { CleanTitle, DeviceClass, HttpRouter, MovieDetail, SeriesDetail, SettingField } from '@monktv/source-core';
@@ -102,7 +102,7 @@ export type MetaIdSpace = 'tmdb' | 'imdb';
 /** One episode of a MetaRecord (season/episode numbers as the provider gives them). */
 export interface MetaEpisode { season: number; ep: number; title?: string; plot?: string; airDate?: string; still?: ImageRef }
 
-/** Request priority lanes of the metadata dispatcher (DESIGN §4.4, after ARVIO TmdbPriorityDispatcher). */
+/** Request priority lanes of the metadata dispatcher (after ARVIO TmdbPriorityDispatcher). */
 export type DispatchLane = 'immediate' | 'deferred' | 'background';
 
 /** Image slots of the §4.5 table. */

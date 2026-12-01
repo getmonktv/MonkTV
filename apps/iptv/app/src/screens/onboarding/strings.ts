@@ -1,4 +1,4 @@
-// UI strings of the Onboarding screen (DESIGN §5.17: {it, en}). The add-source form and its outcome messages come
+// UI strings of the Onboarding screen ({it, en}). The add-source form and its outcome messages come
 // from features/settings/strings.ts, shared with Settings.
 
 const en = {

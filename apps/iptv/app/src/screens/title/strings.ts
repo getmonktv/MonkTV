@@ -1,4 +1,4 @@
-// UI strings of the public title page (DESIGN §5.17). Both locales carry the same keys.
+// UI strings of the public title page. Both locales carry the same keys.
 export const strings = {
   it: {
     unavailable: 'Titolo non disponibile',

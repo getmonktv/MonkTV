@@ -1,4 +1,4 @@
-// The root entry never reaches fflate (DESIGN §1.3/§1.4); htmlparser2 is imported by src/sax.ts only (J2).
+// The root entry never reaches fflate; htmlparser2 is imported by src/sax.ts only (J2).
 // Follows relative imports from the entry.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';

@@ -1,4 +1,4 @@
-// Sync scheduler with fake timers (DESIGN §2.7, §5.6): pipeline order, pause while playing/hidden, 24 h list refresh,
+// Sync scheduler with fake timers: pipeline order, pause while playing/hidden, 24 h list refresh,
 // EPG horizon rule and the 30 min timer, no auto refresh in the fallback mode; an EPG request during a run of the same
 // source joins it (one XMLTV download in flight per source); short-EPG throttle.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

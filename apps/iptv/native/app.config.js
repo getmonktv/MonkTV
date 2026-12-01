@@ -1,4 +1,4 @@
-// One Expo app, two Android variants (DESIGN §1.4): APP_TARGET=tv (Android TV, Google TV, Fire TV) and phone. `expo
+// One Expo app, two Android variants: APP_TARGET=tv (Android TV, Google TV, Fire TV) and phone. `expo
 // prebuild` generates android/, which is not committed.
 const tv = process.env.APP_TARGET === 'tv';
 

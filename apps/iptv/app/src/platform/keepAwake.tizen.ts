@@ -1,4 +1,4 @@
-// Tizen keep-awake (DESIGN §5.13): Samsung Product API webapis.appcommon.setScreenSaver(SCREEN_SAVER_OFF / _ON).
+// Tizen keep-awake: Samsung Product API webapis.appcommon.setScreenSaver(SCREEN_SAVER_OFF / _ON).
 // Needs $WEBAPIS/webapis/webapis.js on the device; absent → no-op. Device-gate check (§7.5).
 import type { KeepAwake } from './keepAwake.web';
 

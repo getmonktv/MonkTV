@@ -1,4 +1,4 @@
-// @monktv/meta-tmdb: TMDB v3 MetaProvider over plain GETs with the user's key (DESIGN §4.1, §4.3, §4.4).
+// @monktv/meta-tmdb: TMDB v3 MetaProvider over plain GETs with the user's key.
 // No bundled key. `api_key` is a query parameter and no header is sent, so web/TV requests stay simple (no preflight).
 // Every request goes through MetaContext.http (the app's HttpRouter) behind a priority dispatcher (immediate 2 /
 // deferred 1 / background 1, one retry after a 429, when the router allows it). Failures are non-fatal: `[]` / `{}`

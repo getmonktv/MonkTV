@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Synthetic IPTV fixture generator (DESIGN §7.1). Deterministic for a given seed; nothing comes from a real
+// Synthetic IPTV fixture generator. Deterministic for a given seed; nothing comes from a real
 // provider. `generate({seed, scale})` returns lazy writers (each file is a generator of string chunks) plus
 // the route functions the mock server uses. CLI:
 //   node fixtures/iptv/gen.mjs --seed 1 --scale small|user|huge --out fixtures/iptv/out/<scale>

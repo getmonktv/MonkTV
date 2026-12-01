@@ -4,7 +4,7 @@
 /** A CH± within this long of the previous press is part of a burst (it waits for the key to rest). */
 export const ZAP_WINDOW_MS = 1500;
 /** A CH± within this long of the last tune that opened a stream is part of the same burst too, so a run of presses with a
- *  pause in it (A-real-after R1: three slow zaps, then three fast ones 3.5 s later) still costs one open per burst. */
+ *  pause in it (three slow zaps, then three fast ones 3.5 s later) still costs one open per burst. */
 export const ZAP_BURST_WINDOW_MS = 4000;
 /** A burst tunes once the key rested this long (OwnTV ZapTuneDelay). */
 export const ZAP_DELAY_MS = 500;

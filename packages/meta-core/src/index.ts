@@ -1,8 +1,8 @@
-// @monktv/meta-core root entry (DESIGN §4): metadata contract, match scoring, linking, merge policy, image sizing,
+// @monktv/meta-core root entry: metadata contract, match scoring, linking, merge policy, image sizing,
 // priority dispatcher, cache keys/TTLs and the SubtitleProvider contract. Imports only source-core `names` at runtime;
 // never a source or metadata plugin. No host globals are touched at import time.
 export * from './types';
-/** The shared title cleaner lives in source-core (needed at ingest); meta-core re-exports it (DESIGN §1.1). */
+/** The shared title cleaner lives in source-core (needed at ingest); meta-core re-exports it. */
 export { cleanTitle } from '@monktv/source-core';
 export { scoreMatch, pickMatch, MATCH_ACCEPT, MATCH_LEAD } from './score';
 export { linkMeta } from './link';

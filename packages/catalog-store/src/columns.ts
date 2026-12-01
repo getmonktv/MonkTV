@@ -1,4 +1,4 @@
-// Column catalog, chunking and typed views (DESIGN §2.2). Every column is one logical ArrayBuffer, stored as chunks:
+// Column catalog, chunking and typed views. Every column is one logical ArrayBuffer, stored as chunks:
 // numeric columns hold ≤ 64k elements per chunk (row-aligned columns therefore ≤ 64k rows), byte blobs and JSON
 // side tables ≤ 1 MiB per chunk. Chunk key: `<source>:<gen>.<rev>:<kind>:<column>:<n>`.
 import type { MediaKind, SourceId } from '@monktv/source-core';

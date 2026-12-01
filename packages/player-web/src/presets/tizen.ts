@@ -1,5 +1,5 @@
 // Preset for Samsung Tizen 2020+ (.wgt). Exactly { caps, engineOrder, engines }; engineOrder puts native HLS first (Q8).
-// Shaka is not included until the user decides on DASH/DRM for TV (GIUDICI-02 question 1, option A):
+// Shaka is not included until the user decides on DASH/DRM for TV:
 // an app that needs it uses the subset path (caps from @monktv/player-core/caps/tizen + the adapter subpaths it wants).
 // Peers to install: hls.js, mpegts.js.
 import { caps } from '@monktv/player-core/caps/tizen';

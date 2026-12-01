@@ -1,4 +1,4 @@
-// Contract types of @monktv/epg-xmltv, transcribed from docs/design/iptv-app.md §2.5 (EPG part). The function signature
+// Contract types of @monktv/epg-xmltv (EPG part). The function signature
 // `ingestXmltv` is in src/ingest.ts. Helper types named by DESIGN but not spelled out (GunzipLike, ChannelNameIndex)
 // are small structural types below.
 import type { ByteReaderLike, EpgProgram } from '@monktv/source-core';
@@ -7,7 +7,7 @@ export type { ByteReaderLike, EpgProgram };
 
 // ── §2.5 (SAX through src/sax.ts so the XML parser can be swapped for sax, J2) ──
 
-/** Ingest caps (R-iptvapps §2). DESIGN writes the defaults as literal types; here they are numbers so tests and
+/** Ingest caps. DESIGN writes the defaults as literal types; here they are numbers so tests and
  *  device classes can pass smaller caps. The defaults live in `XMLTV_LIMITS`. */
 export interface XmltvLimits {
   /** `<channel>` elements; above it the ingest stops (`capped`). */
@@ -33,7 +33,7 @@ export interface EpgSink {
 
 // ── Helper types (named by DESIGN, shapes chosen by w0-scaffold) ────────────
 
-/** Options of ingestXmltv (DESIGN §2.5 inline type, named, plus the §5.6 per-channel shift and the filler list). */
+/** Options of ingestXmltv. */
 export interface IngestXmltvOptions {
   /** Owned epg ids (normalized trim + lowercase; normalized again here). Other channels' programmes are skipped while parsing. */
   owned: ReadonlySet<string>;
@@ -49,7 +49,7 @@ export interface IngestXmltvOptions {
   /** Filler titles to drop (case-insensitive, trimmed). Default `DEFAULT_FILLERS`. */
   fillers?: readonly string[];
 }
-/** Result of ingestXmltv (DESIGN §2.5 inline type, named). `programmes` = delivered to the sink; `dropped` = owned
+/** Result of ingestXmltv. `programmes` = delivered to the sink; `dropped` = owned
  *  programmes that were not delivered (bad time, no title, outside the window, duplicate, overlap, filler, per-channel cap). */
 export interface IngestXmltvResult { channels: number; programmes: number; dropped: number; capped: boolean }
 

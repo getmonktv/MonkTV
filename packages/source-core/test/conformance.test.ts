@@ -109,7 +109,7 @@ describe('runSourceConformance', () => {
     const f = await runSourceConformance({ plugin: bad, resolver: badResolver, cfg: CFG, secrets: SECRETS, fetch, detectInputs: [{ text: 'fake://x' }],
       mockStats: async () => ({ maxApiConcurrent: 3 }) });
     const checks = new Set(f.map((x) => x.check));
-    // The 7 rules of DESIGN §2.3 (detect purity and resolve-without-network are reported separately) plus the mock's stats.
+    // The 7 rules of (detect purity and resolve-without-network are reported separately) plus the mock's stats.
     for (const c of ['probe-requests', 'batch-size', 'paused', 'abort', 'secret-leak', 'detect-pure', 'resolve-network', 'limits', 'categories', 'mock-concurrency']) {
       expect(checks, `missing ${c}: ${JSON.stringify(f)}`).toContain(c);
     }

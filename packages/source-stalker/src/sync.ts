@@ -1,5 +1,5 @@
 // List sync, one request at a time on the background lane.
-// - Live: get_all_channels in one answer (R-stalker §1.5: a page has 14 rows); pages only when it gives nothing.
+// - Live: get_all_channels in one answer (a page has 14 rows); pages only when it gives nothing.
 // - Films and series have no such call. Page 1 of every category comes first, then page 2 of each, up to a hard cap: the
 //   result is a bounded part of the catalogue, reported as partial and capped.
 // - A failed request rejects the sync: the app commits what a sync returns, so a list with holes would remove titles.

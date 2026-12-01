@@ -1,4 +1,4 @@
-// Budget (DESIGN §6): 14 MB-shaped gz XMLTV with the channel filter ingests in ≤ 500 ms in Node (reported; asserted
+// Budget: 14 MB-shaped gz XMLTV with the channel filter ingests in ≤ 500 ms in Node (reported; asserted
 // ≤ 1.5 s). Peak RSS / heap deltas are reported. The document is the synthetic user-scale XMLTV widened to 3 days.
 import { describe, expect, it } from 'vitest';
 import { buildNameIndex, ingestXmltv } from '../src/index';

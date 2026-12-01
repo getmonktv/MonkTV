@@ -1,6 +1,6 @@
 // Detail: provider detail (plot, cast, runtime, genres, backdrop), versions picker with canPlay verdicts, resume prompt,
 // Play; series → seasons → episodes with progress, watched marks, "mark season watched" and a next-episode button
-// (DESIGN §2.1, §4.1, §4.2, §5.3). Enrichment through services.meta (stretch) arrives after open and never blocks it.
+//. Enrichment through services.meta (stretch) arrives after open and never blocks it.
 // The provider detail is optional: title, versions, resume and Play render from the row as soon as it resolves; plot and
 // cast appear only when data.detail() answers (it never does for plain M3U sources, degraded Xtream sources or a failed
 // get_vod_info). Series without a provider detail take their episodes from the M3U (data.episodes, m3u-only mode).

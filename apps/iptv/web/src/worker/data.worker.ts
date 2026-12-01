@@ -1,4 +1,4 @@
-// Data worker entry (DESIGN §2.7). Built as a classic iife (vite.worker.config.ts) → data-worker.js, global
+// Data worker entry. Built as a classic iife (vite.worker.config.ts) → data-worker.js, global
 // `MonkTVDataWorker`. Two ways to run:
 // - as a dedicated worker (`new Worker('./data-worker.js')`): serves the RPC protocol on `self`;
 // - as a classic <script> on the UI thread (the no-worker fallback): `MonkTVDataWorker.startInThread()` returns the UI

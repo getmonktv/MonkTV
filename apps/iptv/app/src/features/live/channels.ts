@@ -1,5 +1,5 @@
-// Channel list views for a rail entry, numbering modes and number lookup (DESIGN §5.3 Live row, §5.5).
-// The list `data` is the SectionView index view itself; `listData` selects a Uint32Array or an Array.from copy (w4 measures both).
+// Channel list views for a rail entry, numbering modes and number lookup.
+// The list `data` is the SectionView index view itself.
 import { RowFlag } from '../../contracts';
 import type { ItemKey, SectionView } from '../../contracts';
 import { allowedOf } from '../../data/access';
@@ -8,7 +8,6 @@ import { indexOfKey } from './session';
 import { sectionStats, type RailEntry } from './rail';
 
 export type NumberingMode = 'provider' | 'group' | 'sequential';
-export type ListDataMode = 'array' | 'typed';
 export type ListData = readonly number[] | Uint32Array;
 
 /** Row indexes of a rail entry (separators kept: they render as headers); rows behind the parental PIN are left out. */
@@ -38,11 +37,6 @@ function rawIndexes(s: SectionView, e: RailEntry | undefined, keys?: { favorites
       return Uint32Array.from(idx);
     }
   }
-}
-
-/** The list `data` prop: the typed view itself or a plain array copy. */
-export function toListData(u: Uint32Array, mode: ListDataMode): ListData {
-  return mode === 'typed' ? u : Array.from(u);
 }
 
 /** Per-position numbers of a list in 'group' mode (separators get 0); O(list) once per list build. */

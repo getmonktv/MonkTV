@@ -1,4 +1,4 @@
-// Add-source flow shared by Onboarding and Settings (DESIGN §3, §5.3, §5.15): one tab per descriptor with fields
+// Add-source flow shared by Onboarding and Settings: one tab per descriptor with fields
 // generated from its `form`, a "paste a full link" field, a live detection preview (pure detectInput), submit →
 // data.addSource, and the §3 outcome with its actions (keep as M3U, try again, done).
 import { useEffect, useMemo, useRef, useState } from 'react';

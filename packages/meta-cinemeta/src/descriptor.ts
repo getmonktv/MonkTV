@@ -1,4 +1,4 @@
-// @monktv/meta-cinemeta/descriptor: the registry entry of the Cinemeta provider (DESIGN §4.1, §4.3). Pure and tiny: the client
+// @monktv/meta-cinemeta/descriptor: the registry entry of the Cinemeta provider. Pure and tiny: the client
 // loads only through `load()` (a dynamic import of the root entry), so the opt-in provider costs nothing until enabled.
 import type { MetaProviderDescriptor, MetaProviderEntry } from '@monktv/meta-core';
 

@@ -1,4 +1,4 @@
-// Per-channel dedupe/overlap pass (DESIGN §5.6, R-data §7): sort by start, drop exact duplicates, merge same-title
+// Per-channel dedupe/overlap pass: sort by start, drop exact duplicates, merge same-title
 // overlaps, keep-first for different-title overlaps, drop fillers.
 import type { EpgProgram } from '@monktv/source-core';
 

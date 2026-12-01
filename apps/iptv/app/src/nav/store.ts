@@ -1,4 +1,4 @@
-// App-owned navigation stack for web/TV (DESIGN §5.3): a zustand store plus the Back ladder. Back closes the IME first,
+// App-owned navigation stack for web/TV: a zustand store plus the Back ladder. Back closes the IME first,
 // then an overlay, then leaves a pane (screens handle these three before nav.back()), then pops the screen, and at the
 // root asks to exit.
 import { createStore } from 'zustand/vanilla';

@@ -1,4 +1,4 @@
-// Search controller (DESIGN §2.5, §5.3): debounce (150 ms on TV), prev-token reuse when the query extends the previous one,
+// Search controller: debounce (150 ms on TV), prev-token reuse when the query extends the previous one,
 // out-of-order responses dropped, results grouped Live / Movies / Series with the focused section first, ≤ 50 each.
 import { RowFlag, type DataClient, type MediaKind, type SearchHit, type SearchResult, type SearchToken, type SectionView, type SourceId } from '../../contracts';
 

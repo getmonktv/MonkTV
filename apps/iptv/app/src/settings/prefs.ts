@@ -1,6 +1,6 @@
 // Settings persistence seam. The §5.18 contracts give screens no prefs/secrets API, so Settings and Onboarding read an
 // optional `settings: SettingsBackend` extension from AppServices (the shell wires it to kv + the secrets store, §5.7)
-// and fall back to an in-memory backend for the session (README "Deviations"). Keys are listed in PREF so the shell and
+// and fall back to an in-memory backend for the session. Keys are listed in PREF so the shell and
 // the data layer can read them (per-source settings, EPG URLs and offsets, metadata toggles, player preferences).
 import type { AppServices, SourceId } from '../contracts';
 

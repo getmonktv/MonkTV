@@ -1,4 +1,4 @@
-// Stable remote ids (DESIGN §2.1): the same rule in Xtream and M3U mode so ItemKeys survive the fallback.
+// Stable remote ids: the same rule in Xtream and M3U mode so ItemKeys survive the fallback.
 import { parseXtreamStreamPath } from './input';
 import { stripCredentials } from './url';
 import type { RemoteId } from './types';

@@ -1,4 +1,4 @@
-// Strings of the parental lock, shared by every screen (DESIGN §5.17).
+// Strings of the parental lock, shared by every screen.
 export const accessStrings = {
   en: {
     locked: 'Locked',

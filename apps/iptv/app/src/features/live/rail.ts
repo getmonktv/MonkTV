@@ -1,4 +1,4 @@
-// Category rail model (DESIGN §5.3 Live row): Favorites, History, Catch-up (archive flag), All, then the provider groups in
+// Category rail model: Favorites, History, Catch-up (archive flag), All, then the provider groups in
 // provider order with channel counts. Editorial runs of > 20 consecutive categories sharing a prefix ("Saga: …") collapse
 // into one expandable entry. Pure functions over the SectionView; everything O(n) runs once per section.
 import { RowFlag } from '../../contracts';

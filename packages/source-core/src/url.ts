@@ -1,11 +1,11 @@
-// Credential handling for stored URLs (DESIGN §2 intro, §2.1 Locator/UrlTemplate). Credentials never enter a snapshot
+// Credential handling for stored URLs. Credentials never enter a snapshot
 // chunk: Xtream-shaped paths become a template whose u/p live in the credential record.
 import { parseQuery, parseUrl, parseXtreamStreamPath } from './input';
 import type { XtreamStreamPath } from './input';
 import { Ext } from './types';
 import type { Locator, UrlTemplate } from './types';
 
-/** Query parameters whose values are credentials (DESIGN §2: user|username|pass|password|token, plus common aliases). */
+/** Query parameters whose values are credentials (user|username|pass|password|token, plus common aliases). */
 export const SECRET_PARAM_RE = /^(user|username|uname|pass|password|pwd|token|auth|key|api_key|apikey|sig|signature|session|mac)$/i;
 
 export const TEMPLATE_PATTERNS = {

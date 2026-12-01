@@ -1,4 +1,4 @@
-// tv vs tv-low on the packaged TV builds (DESIGN §4.5, §5.9): `tv-low` = Tizen ≤ 2021 or webOS ≤ 6. Read once at start from
+// tv vs tv-low on the packaged TV builds: `tv-low` = Tizen ≤ 2021 or webOS ≤ 6. Read once at start from
 // the platform version API and kept in the build's BuildTarget; it only selects ingest limits, image sizes and the norigin
 // key throttle. When the version cannot be read (no platform API, e.g. inside the data worker, or webOS without the
 // webOSTV.js library) the answer is `tv-low`, the safe side for memory and decode budgets.

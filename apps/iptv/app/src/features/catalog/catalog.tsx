@@ -1,5 +1,5 @@
 // Categories, a header (category, count, sort) and the poster grid over reps(cat), shared by Movies and Series
-// (DESIGN §5.3; look: design A).
+// (look: design A).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { allowedOf, isBlocked, lockNow, useAccess, useHidden } from '../../data/access';

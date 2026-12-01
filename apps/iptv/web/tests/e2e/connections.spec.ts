@@ -1,4 +1,4 @@
-// Provider connection audit (DESIGN §2.4, §5.11, §5.12; ARVIO #849 / #866 / #867 review points). Muted Chromium against
+// Provider connection audit (ARVIO #849 / #866 / #867 review points). Muted Chromium against
 // the synthetic mock; the mock's stream timeline (/__stats `streams`: open/close per stream, HLS sessions with their last
 // request) is the oracle. Each account runs the same scenarios; every scenario records the provider requests, the
 // maximum number of concurrent stream connections and every overlap (a stream opened while another one was still open).

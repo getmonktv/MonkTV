@@ -1,4 +1,4 @@
-// Search (DESIGN §2.5): uFuzzy with intraMode 1 over the folded haystack (worker only). When the query extends the
+// Search: uFuzzy with intraMode 1 over the folded haystack (worker only). When the query extends the
 // previous one, `uf.filter(haystack, needle, prevIdxs)` narrows the previous matches (documented typeahead use). The
 // reuse is restricted to extensions that cannot widen uFuzzy's per-term error rules, so the results are identical to
 // a full search: the previous last term must be ≥ 5 chars and contain a non-digit (shorter terms get stricter rules,

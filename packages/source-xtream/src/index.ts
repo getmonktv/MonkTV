@@ -1,4 +1,4 @@
-// @monktv/source-xtream root entry: worker side (DESIGN §2.3, §2.8, §3). Thin player_api.php client: one-request probe,
+// @monktv/source-xtream root entry: worker side. Thin player_api.php client: one-request probe,
 // bounded list sync with per-category fallback, detail, short EPG, archive table and the xmltv.php URL.
 import { HttpError, clockSkewMs, isHttpError } from '@monktv/source-core';
 import type {
@@ -17,7 +17,7 @@ const FG_TIMEOUT_MS = 15_000;
 const enc = encodeURIComponent;
 const baseOf = (cfg: XtreamCfg): string => cfg.base.replace(/\/+$/, '');
 
-/** `{base}/player_api.php?username=…&password=…[&action=…]`, credentials always encodeURIComponent-ed (R-libs (b)). */
+/** `{base}/player_api.php?username=…&password=…[&action=…]`, credentials always encodeURIComponent-ed. */
 export function apiUrl(cfg: XtreamCfg, action: string, extra = ''): string {
   return `${baseOf(cfg)}/player_api.php?username=${enc(cfg.user)}&password=${enc(cfg.pass)}${action ? `&action=${action}` : ''}${extra}`;
 }
@@ -47,7 +47,7 @@ async function probe(cfg: XtreamCfg, ctx: SourceContext): Promise<ProbeResult<Xt
   if (!a) return { ok: false, reason: 'not-this-protocol' };
   if (a === 'rejected') return { ok: false, reason: 'auth-rejected' };
   // An expired/banned/disabled account is ok:true with account.status, so addSource keeps the record and the account
-  // screen can show exp_date (DESIGN §3); no list is downloaded for it (§2.7).
+  // screen can show exp_date; no list is downloaded for it (§2.7).
   const out: XtreamCfg = Object.assign({}, cfg);
   if (a.outputs) out.outputs = a.outputs;
   if (a.serverTz) out.serverTz = a.serverTz;
@@ -76,7 +76,7 @@ function open(cfg: XtreamCfg, ctx: SourceContext): SyncSession {
     },
     epg: {
       xmltvUrls: () => [cfg.epgUrl || xmltvUrl(cfg)],
-      // Never for rows without an epg id: the panel answers nothing useful (R-data §7).
+      // Never for rows without an epg id: the panel answers nothing useful.
       shortEpg: (ref, row, signal) => (row.epgId ? progs('get_short_epg', ref, row.epgId, signal, false) : Promise.resolve([])),
       archive: (ref, row, signal) => progs('get_simple_data_table', ref, row.epgId || String(ref.rid), signal, true),
     },

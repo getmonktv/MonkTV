@@ -1,4 +1,4 @@
-// Single-pass M3U ingest (DESIGN §2.7, §2.8): text pieces in, sink operations out. Synchronous and allocation-light:
+// Single-pass M3U ingest: text pieces in, sink operations out. Synchronous and allocation-light:
 // the driver (sync.ts) decodes bytes, feeds `text()`, then awaits the queued sink operations (backpressure).
 // One download feeds live, movie, series (derived from episodes) and the episode sink in the same pass.
 import {

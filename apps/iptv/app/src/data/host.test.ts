@@ -1,5 +1,5 @@
 /// <reference types="node" />
-// End-to-end data path against the local mock (DESIGN §2.3, §2.7, §3, §7.3): the in-thread DataClient (the no-worker
+// End-to-end data path against the local mock: the in-thread DataClient (the no-worker
 // fallback wiring: local port pair, blocking first sync, streaming JSON from the first byte) over the real data host,
 // real source plugins, real catalog store (./memory), real fetch.
 // - fallback identity: favorite in Xtream mode → bulk live list empty → degraded (M3U, same SourceId) → favorite

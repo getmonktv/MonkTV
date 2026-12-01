@@ -1,4 +1,4 @@
-// One minute ticker atom (DESIGN §5.5): a single timer updates "now"; only mounted (visible) rows subscribe.
+// One minute ticker atom: a single timer updates "now"; only mounted (visible) rows subscribe.
 // The timer runs only while at least one component subscribes.
 import { useEffect } from 'react';
 import { create } from 'zustand';

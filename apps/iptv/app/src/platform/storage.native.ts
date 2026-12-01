@@ -24,7 +24,6 @@ export function createPrefs(prefix = 'tuo:'): PrefStore & KvSyncLike {
 
 /** Test builds only (EXPO_PUBLIC_MONKTV_MUTED=1, inlined at build time): the player starts muted. */
 export function wantsMuted(): boolean { return process.env.EXPO_PUBLIC_MONKTV_MUTED === '1'; }
-export function listProbeParam(): string | undefined { return undefined; }
 export function pageProtocol(): string | undefined { return undefined; }
 /** Test builds only (EXPO_PUBLIC_MONKTV_META_BASE). */
 export function metaBase(): string {

@@ -1,4 +1,4 @@
-// Onboarding (DESIGN §5.3, §5.8 cold start, §5.15): language → add a source (descriptor forms, paste-a-link, live
+// Onboarding (§5.8 cold start, §5.15): language → add a source (descriptor forms, paste-a-link, live
 // detection preview, §3 outcome) → metadata (Cinemeta opt-in with its disclosure, U8: off until accepted; optional
 // TMDB key) → Live. The chosen language is stored under PREF.locale and passed to the next screen as `params.locale`.
 import { useState } from 'react';

@@ -1,4 +1,4 @@
-// The single persistent player layer (DESIGN §5.12) of the native builds: one surface, mounted once below the screen
+// The single persistent player layer of the native builds: one surface, mounted once below the screen
 // stack and never moved in the tree. Layout modes only change its box, as on the web (PlayerLayer.tsx): hidden (1x1 and
 // transparent: a view without a size may never be laid out, and then its source never starts), preview/mini (the
 // rectangle the screen reported, in window coordinates) and full.

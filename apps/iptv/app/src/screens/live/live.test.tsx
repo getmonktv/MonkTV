@@ -1068,7 +1068,7 @@ describe('Live parental locks', () => {
   });
 
   it('a press whose row is still read when the lock closes plays nothing', async () => {
-    const { h, row } = await lockedHarness();
+    const { h } = await lockedHarness();
     act(unlock);
     await mount(h);
     await act(async () => { screen.getByTestId('live-rail-cat:1').click(); });

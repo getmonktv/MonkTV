@@ -1,4 +1,4 @@
-// Data host: the worker side of the DataClient (DESIGN §2.7). Owns the catalog store (./idb, else ./memory), the
+// Data host: the worker side of the DataClient. Owns the catalog store (./idb, else ./memory), the
 // SourceRecord wiring (source-core addSource/resolveSourceRecord with backend.secrets), the sync scheduler, the
 // HttpRouter over fetch per BuildTarget and the lazily loaded EPG addon. UI-agnostic and Metro-safe: every host API
 // (fetch, IDB, importScripts) comes in through `HostDeps`, so the same module runs in the data worker, on the
@@ -823,7 +823,7 @@ export function createDataHost(deps: HostDeps): DataHost {
       if (id) out.account = id;
       if (l.account?.maxConnections !== undefined) out.maxConnections = l.account.maxConnections;
       if ((await deps.plugins.loadSource(l.active.plugin)).capabilities.streamLimit === 'none') out.unlimited = true;
-      // A Stalker portal is never asked before a play: every request there can count as a use (DESIGN §2.4).
+      // A Stalker portal is never asked before a play: every request there can count as a use.
       if ((l.session.account && l.active.plugin !== 'stalker') || (l.active.plugin === 'm3u' && deps.inBuild.has('xtream') && xtreamOfTemplates(tpls))) out.canAdmit = true;
       return out;
     },

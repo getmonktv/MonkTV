@@ -1,4 +1,4 @@
-// EPG grid model (DESIGN §5.5, §5.6 Guide row): a horizontal window snapped to 30 min (2 h wide on TV), programmes per row
+// EPG grid model (§5.6 Guide row): a horizontal window snapped to 30 min (2 h wide on TV), programmes per row
 // found by binary search over the EpgWindow arrays, the now-line at about 1/3 of the width. No nested horizontal scroller:
 // the window start moves instead. Pure functions.
 import type { EpgWindow } from '../../contracts';

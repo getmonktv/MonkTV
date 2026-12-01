@@ -1,4 +1,4 @@
-// @monktv/source-xtream/resolver: UI-thread PlayResolver, pure: no network per zap (DESIGN §2.3, §2.6).
+// @monktv/source-xtream/resolver: UI-thread PlayResolver, pure: no network per zap.
 // Play URLs are built from the credential record at play time (credentials path-encoded, ARVIO
 // IptvPlaybackUrlResolver.kt:18-33); scheme, port and sub-path of the typed base are kept.
 import type { PlayerSource, SourceMeta } from '@monktv/player-core';
@@ -13,7 +13,7 @@ const vodExt = (ext: number | undefined): string => (ext && extName(ext)) || 'mp
 /**
  * Live format: a stored lesson (`nohls:` / `nots:`, 7 d) > user preference > ts when this device may hold one stream on
  * the account (`ctx.connectionLimit` ≤ 1: a panel keeps counting an HLS session for seconds after the player stopped, so
- * a zap would hold two, DESIGN §2.4) > detection hint > target order. Only formats the target lists are chosen.
+ * a zap would hold two) > detection hint > target order. Only formats the target lists are chosen.
  * `cfg.outputs` (allowed_output_formats) is a tie-break used only when the target states no order, and never a gate:
  * panels misreport it. `alternate` swaps to the other format once; the lesson is stored by `played()` only when that
  * swap actually played (§2.6).

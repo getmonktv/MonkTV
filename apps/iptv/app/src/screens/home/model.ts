@@ -1,4 +1,4 @@
-// Home rows (DESIGN §2.1, §5.3): Continue watching, favorite channels, recently added. Pure over the DataClient seam.
+// Home rows: Continue watching, favorite channels, recently added. Pure over the DataClient seam.
 import type { DataClient, Episode, ItemRef, ProgressEntry, SeriesDetail, SourceId } from '../../contracts';
 import { nowNextAt } from '../../data/epg-window';
 import { itemKeyOf, refOfKey } from '../../data/item-key';

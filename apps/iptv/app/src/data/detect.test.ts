@@ -1,4 +1,4 @@
-// DESIGN §3 detection table across the real m3u / xtream / stalker descriptors, as the web/TV builds wire them
+// detection table across the real m3u / xtream / stalker descriptors, as the web/TV builds wire them
 // (stalker root not in the build → available:false with 'transport-unsupported' on web/TV).
 import { describe, expect, it } from 'vitest';
 import { detectInput, type BuildTarget, type SourceDescriptor } from '@monktv/source-core';
@@ -18,7 +18,7 @@ const order = (text: string, target = WEB, fields?: Record<string, string>) =>
   detectInput(fields ? { text, fields } : { text }, DESCRIPTORS, target, target.id === 'android' ? {} : { inBuild: IN_BUILD })
     .map((r) => `${r.descriptor.id}:${r.detection.score}:${r.available ? 'ok' : r.reason}`);
 
-describe('detect ordering (DESIGN §3, web/TV wiring)', () => {
+describe('detect ordering', () => {
   const rows: [string, string, string[]][] = [
     ['get.php with credentials → xtream 90 first, m3u fallback', `${B}/get.php?username=u1&password=pw&type=m3u_plus&output=ts`, ['xtream:90:ok', 'm3u:10:ok']],
     ['&amp; encoded get.php', `${B}/get.php?username=u1&amp;password=pw&amp;type=m3u_plus`, ['xtream:90:ok', 'm3u:10:ok']],

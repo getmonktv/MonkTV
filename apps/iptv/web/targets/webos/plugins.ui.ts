@@ -1,4 +1,4 @@
-// UI-thread plugin registry of the webos build ('#app-plugins/ui', DESIGN §1.4, §5.2).
+// UI-thread plugin registry of the webos build ('#app-plugins/ui').
 import { mdblistEntry } from '@monktv/meta-mdblist/descriptor';
 import type { AppPluginsUi } from '@monktv-app/iptv/src/contracts';
 import { browserPlugins } from '../browser.ui';

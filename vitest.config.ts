@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 export default defineConfig({
-  // Shared app code imports 'react-native'; on web/TV and in tests that is react-native-web (DESIGN §5.1).
+  // Shared app code imports 'react-native'; on web/TV and in tests that is react-native-web.
   resolve: { alias: { 'react-native': 'react-native-web' } },
   test: {
     include: [

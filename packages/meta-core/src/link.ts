@@ -1,4 +1,4 @@
-// linkMeta (DESIGN §4.2): provider TMDB id → provider IMDb id (TMDB /find through a 'tmdb'-space provider, or the
+// linkMeta: provider TMDB id → provider IMDb id (TMDB /find through a 'tmdb'-space provider, or the
 // imdb: id directly for an 'imdb'-space provider) → cleaned title + year search, providers in the given order.
 // Match cache: positive 30 d, negative 24 h; a pass in which any provider failed is never cached.
 import { isFailedResult, MATCH_NEGATIVE_TTL_MS, MATCH_TTL_MS, tmdbId } from './cache';

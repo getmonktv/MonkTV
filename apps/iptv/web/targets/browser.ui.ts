@@ -1,7 +1,7 @@
-// UI-thread plugins shared by the web, tizen and webos builds (DESIGN §1.4, §5.2): source descriptors (m3u, xtream and
+// UI-thread plugins shared by the web, tizen and webos builds: source descriptors (m3u, xtream and
 // the Stalker descriptor, which only explains that Stalker needs the Android/iOS app), the m3u and xtream PlayResolvers
 // (lazy chunks), and the metadata entries (their ./descriptor subpaths: the clients load lazily through `load()`). No source root entry here.
-// Only plugins DESIGN §1.4 gives to all three browser targets may be listed; a plugin for one target goes in that target's plugins.ui.ts.
+// Only plugins for all three browser targets may be listed; a plugin for one target goes in that target's plugins.ui.ts.
 import { jellyfinDescriptor } from '@monktv/source-jellyfin/descriptor';
 import { m3uDescriptor } from '@monktv/source-m3u/descriptor';
 import { xtreamDescriptor } from '@monktv/source-xtream/descriptor';

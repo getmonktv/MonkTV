@@ -4,7 +4,7 @@
 
 - `apps/iptv/app`: shared screens and logic (React Native, React Native Web)
 - `apps/iptv/web`: web, Tizen and webOS (Vite). `apps/iptv/native`: Android and iPhone (Expo)
-- `packages/`: `player-*`, `source-*` (Xtream, M3U, Stalker, Jellyfin), `stremio-addon`, `meta-*`, `catalog-store`, `epg-xmltv`
+- `packages/` (used as TypeScript source, no build step): `player-*`, `source-*` (Xtream, M3U, Stalker, Jellyfin), `stremio-addon`, `meta-*`, `catalog-store`, `epg-xmltv`
 - Engines: web and TV use `<video>`, hls.js and mpegts.js (web also Shaka). Android uses Media3 (react-native-video). iPhone uses
   libmpv (MPVKit).
 
@@ -20,16 +20,16 @@
 - **Subtitles:** the app never passes external files to the player. On web it accepts only WebVTT. On Android it also accepts SRT and
   TTML (untested). Styled ASS is missing.
 - **Platforms:** tvOS, desktop, VIDAA and Vega OS are missing.
-- **Web size:** initial JS is ~220 kB gzipped (TVs ~268 kB).
+- **Web size:** initial JS is ~228 kB gzipped (TVs ~252 kB).
 - **App ids and saved data** still use the old name (`dev.tuo.*`, `tuo-*`). Settle them before release; changing them later loses user data.
 - **Before release:** the APK uses a debug key, MPVKit is LGPL, TMDB's free API is non-commercial and needs
   attribution, and third-party license notices must be added.
-- Code comments may cite deleted docs (`DESIGN §…`, `R-*`, `A-*`): ignore and remove them.
+- Some comments still use section numbers (`§5.3`) from a deleted design doc: ignore and remove them.
 
 ## Not verified
 
-- **No native build has been made since the restructure and rename.** Start by building everything. The last full test run had one
-  failure; its fix was not rerun.
+- **No APK or IPA has been built since the restructure and rename**; only their JavaScript bundles were. Build both first.
+- The one-connection browser tests (`pnpm iptv:e2e:connections`) have not run since the rename.
 - No real TV, phone or tablet was tested. Android ran only on emulators, iPhone only on the simulator, TV builds only in Chromium.
 - Stalker and Jellyfin were tested only with mocks.
 - iOS refused an app signed with a free Apple team (`0xe8008018`, `0xe8008024`). Cause unknown.

@@ -1,4 +1,4 @@
-// UI strings of the Guide screen (DESIGN §5.17). `{n}` is a duration ("16 min", "1 h 17 min").
+// UI strings of the Guide screen. `{n}` is a duration ("16 min", "1 h 17 min").
 export const strings = {
   en: {
     noInfo: 'No guide for this channel',

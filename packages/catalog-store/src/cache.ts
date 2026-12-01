@@ -1,4 +1,4 @@
-// Persistent TTL cache with an LRU cap over Backend.kv (DESIGN §4.4). Entries live under `c:<ns>:<key>`; the LRU
+// Persistent TTL cache with an LRU cap over Backend.kv. Entries live under `c:<ns>:<key>`; the LRU
 // index (key → expiry, in recency order) under `c:<ns>:#`. Error responses are never cached by contract: Error
 // instances (and undefined) are refused by set().
 import type { Backend, TtlCache } from './types';

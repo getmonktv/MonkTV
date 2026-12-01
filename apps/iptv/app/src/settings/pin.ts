@@ -1,4 +1,4 @@
-// Parental PIN gate (DESIGN §5.3): 5 wrong tries → 5 min lockout. The PIN itself is held by UserState.pin (hashed by
+// Parental PIN gate: 5 wrong tries → 5 min lockout. The PIN itself is held by UserState.pin (hashed by
 // the store); this module only counts tries. The counter lives per UserState.pin object, so leaving and re-entering
 // Settings does not reset a lockout.
 import type { UserState } from '../contracts';

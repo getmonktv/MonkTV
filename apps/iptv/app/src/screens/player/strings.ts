@@ -1,4 +1,4 @@
-// UI strings of the Player screen (DESIGN §5.17). Error texts are keyed by the player-core ErrorCategory.
+// UI strings of the Player screen. Error texts are keyed by the player-core ErrorCategory.
 export const strings = {
   en: {
     channels: 'Channels',

@@ -1,4 +1,4 @@
-// Sync scheduler (DESIGN §2.7, §5.6): account check → live gen 1 → derive → movie/series → derive → EPG; lists refresh
+// Sync scheduler: account check → live gen 1 → derive → movie/series → derive → EPG; lists refresh
 // after 24 h when idle; never while playing or hidden; EPG refresh when the horizon is < now + 12 h or 12 h passed,
 // re-checked by a 30 min in-app timer (web TVs have no background tasks). Pure orchestration over injected steps and
 // the global timers, so it runs the same in the worker, in the in-thread fallback and under fake timers in tests.

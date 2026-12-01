@@ -1,4 +1,4 @@
-// @monktv/source-m3u root entry: worker side (DESIGN §2.3, §2.7, §2.8).
+// @monktv/source-m3u root entry: worker side.
 import { isHttpError } from '@monktv/source-core';
 import type { ProbeResult, SourceContext, SourcePlugin, SyncSession } from '@monktv/source-core';
 import { m3uDescriptor } from './descriptor';

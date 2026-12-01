@@ -1,4 +1,4 @@
-// mergeMeta (DESIGN §4.1, §4.3): per field, the first layer of `policy.order` that answers wins; `sources` records the
+// mergeMeta: per field, the first layer of `policy.order` that answers wins; `sources` records the
 // winner of each MetaField. 'provider' in the order is the provider detail; the other order entries name the records
 // positionally (records[i] belongs to the i-th non-'provider' entry; extra records follow under their MetaId space).
 // The provider plot wins over every record when `preferProviderPlotWhenLang` is set (see README).

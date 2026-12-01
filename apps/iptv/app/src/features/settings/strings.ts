@@ -1,4 +1,4 @@
-// UI strings of the Settings screen and of the add-source flow shared with Onboarding (DESIGN §5.17: {it, en}).
+// UI strings of the Settings screen and of the add-source flow shared with Onboarding ({it, en}).
 // Placeholders are `{name}` and are filled by `fmt`. Provider hosts are never interpolated: messages say "HOST" (§5.10).
 import { accessStrings } from '../access/strings';
 

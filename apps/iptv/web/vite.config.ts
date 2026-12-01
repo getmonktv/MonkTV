@@ -1,4 +1,4 @@
-// App build: `vite build --mode web|tizen|webos` → dist/<mode>/ (DESIGN §5.9, R-stack §5).
+// App build: `vite build --mode web|tizen|webos` → dist/<mode>/.
 // - web: ES modules for the browsers in the support statement.
 // - tizen/webos: @vitejs/plugin-legacy (chrome 68, renderModernChunks:false → classic SystemJS chunks + usage-based
 //   core-js polyfills) plus the crossorigin strip of the player TV fixtures (a file: page has origin "null", so a
@@ -12,7 +12,7 @@ import { WEB_DIR, outDirOf, targetFile, targetOf } from './vite.shared';
 
 // plugin-legacy's babel pass targets chrome 68, which parses object spread and optional catch binding, so those reach
 // the legacy chunks from dependencies (idb's object spread, the commonjs interop helper's `catch {}`). es-check es2017 is
-// the TV gate (DESIGN §7.3), so every legacy chunk gets one more syntax-lowering pass with Vite's documented
+// the TV gate, so every legacy chunk gets one more syntax-lowering pass with Vite's documented
 // transformWithEsbuild (target es2017; no polyfills, no minification change; source maps are chained by Rollup).
 const lowerLegacyChunksToEs2017 = (): Plugin => ({
   name: 'tv-lower-legacy-chunks-es2017',
@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => {
     publicDir: existsSync(pub) ? pub : false,
     resolve: {
       alias: [
-        // Shared app code imports 'react-native'; on web/TV that is react-native-web (DESIGN §5.1).
+        // Shared app code imports 'react-native'; on web/TV that is react-native-web.
         { find: /^react-native$/, replacement: 'react-native-web' },
         { find: /^#app-plugins\/ui$/, replacement: targetFile(t, 'plugins.ui.ts') },
         { find: /^#monktv-preset$/, replacement: `@monktv/player-web/presets/${t}` },

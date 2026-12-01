@@ -1,4 +1,4 @@
-// Lifecycle seam (DESIGN §5.12): visibilitychange + pagehide on web/Tizen/webOS, plus the webOS relaunch event
+// Lifecycle seam: visibilitychange + pagehide on web/Tizen/webOS, plus the webOS relaunch event
 // (`webOSRelaunch` on document). hidden → save progress, stop, release the lease, pause sync; shown → resume.
 import type { LifecycleHandlers } from './types';
 

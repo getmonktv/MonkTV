@@ -1,5 +1,5 @@
 /// <reference types="node" />
-// RPC round trip (DESIGN §2.7): requests/answers, typed errors, events, and ArrayBuffers moved through the transfer
+// RPC round trip: requests/answers, typed errors, events, and ArrayBuffers moved through the transfer
 // list — over the local port pair and over a real MessageChannel (structured clone, as with a Worker).
 import { describe, expect, it } from 'vitest';
 import { MessageChannel } from 'node:worker_threads';

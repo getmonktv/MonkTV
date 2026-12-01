@@ -14,7 +14,7 @@ export default [
     settings: { browsers: ['chrome >= 68', 'safari >= 15'], polyfills: [] },
     rules: { 'compat/compat': 'error' },
   },
-  // DESIGN §7.3: shared app code stays Metro-safe (React Native later) and never pulls a sync client into the UI thread.
+  //: shared app code stays Metro-safe (React Native later) and never pulls a sync client into the UI thread.
   {
     files: [`${APP}/**/*.ts`, `${APP}/**/*.tsx`],
     languageOptions: { parser: tsParser, ecmaVersion: 2022, sourceType: 'module', parserOptions: { ecmaFeatures: { jsx: true } } },

@@ -1,5 +1,5 @@
 // @monktv/source-stalker/descriptor: pure, ships in every build so web/TV can recognise a Stalker input and explain that it
-// needs the Android/iOS app (DESIGN §1.1, §3 step 4).
+// needs the Android/iOS app (§3 step 4).
 import { SOURCE_API_VERSION, parseQuery, prepareInput, withDefaultScheme } from '@monktv/source-core';
 import type { Detection, SourceDescriptor, SourceInput } from '@monktv/source-core';
 

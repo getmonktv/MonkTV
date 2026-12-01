@@ -1,4 +1,4 @@
-// Shell strings (DESIGN §5.17): Italian and English. Screens own their own screens/<id>/strings.ts.
+// Shell strings: Italian and English. Screens own their own screens/<id>/strings.ts.
 import type { ScreenId } from '../contracts';
 export interface ShellStrings {
   updating: string; updatingDetail: string; degraded: string; storageMemory: string; storageQuota: string;

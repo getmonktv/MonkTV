@@ -1,4 +1,4 @@
-// Time formatting with cached Intl.DateTimeFormat (DESIGN §2.5, §5.17), shared by Live, Player, Guide and the menu clock.
+// Time formatting with cached Intl.DateTimeFormat, shared by Live, Player, Guide and the menu clock.
 // Italian always uses the 24-hour clock; English follows the device.
 let tag: string | undefined;
 let timeFmt: Intl.DateTimeFormat | undefined;

@@ -1,4 +1,4 @@
-// Shared input preprocessing for source descriptors (DESIGN §3 steps 1-2). Pure string code: no URL/atob globals
+// Shared input preprocessing for source descriptors. Pure string code: no URL/atob globals
 // (not in the ES lib and not needed), so every build and every thread can import it.
 import type { SourceInput } from './types';
 
@@ -145,7 +145,7 @@ export interface PreparedInput {
   base64: boolean;
 }
 
-/** Step 1-2 of DESIGN §3, shared by every descriptor: trim, `&amp;` → `&`, legacy base64, triplet, prefixes, default scheme. */
+/** Step 1-2 of, shared by every descriptor: trim, `&amp;` → `&`, legacy base64, triplet, prefixes, default scheme. */
 export function prepareInput(input: SourceInput): PreparedInput {
   let text = (input.text ?? '').replace(/^﻿/, '').trim().replace(/&amp;/gi, '&');
   let base64 = false;
@@ -204,7 +204,7 @@ const ID_SEG = /^(\d{1,15})(?:\.([A-Za-z0-9\]]{1,8}))?$/;
 
 /**
  * Xtream-shaped stream URL → its parts: `{base}/live|movie|series/U/P/ID.ext` (IR:8806-8818) or the short live form
- * `{base}/U/P/ID[.ext]` (R-data §2). u/p are percent-decoded. Returns null for any other shape.
+ * `{base}/U/P/ID[.ext]`. u/p are percent-decoded. Returns null for any other shape.
  */
 export function parseXtreamStreamPath(url: string): XtreamStreamPath | null {
   const u = parseUrl(url);

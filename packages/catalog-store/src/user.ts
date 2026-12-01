@@ -1,4 +1,4 @@
-// User state (DESIGN §2.1 "Watch progress", §5.6 EPG matches, §5.7): one kv record `user`, held in memory after open,
+// User state: one kv record `user`, held in memory after open,
 // written through a serial queue. USER_FORMAT migrations run on load. Writes made before the stored record is loaded wait
 // for it (in order), and are rejected when it cannot be read: a default record never replaces the stored one.
 //

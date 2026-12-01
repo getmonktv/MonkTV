@@ -1,6 +1,6 @@
 // Test-only helpers for the Settings and Onboarding suites (imported by *.test.tsx only; never by a screen).
 // Builds AppServices around FakeDataClient with the REAL source descriptors and meta entries, and one AddSourceResult
-// per DESIGN §3 outcome, built from real detectInput results. All hosts are reserved .invalid/.example names.
+// per outcome, built from real detectInput results. All hosts are reserved .invalid/.example names.
 import { render } from '@testing-library/react';
 import type { RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
@@ -67,7 +67,7 @@ export function detected(text: string, target: BuildTarget = WEB): DetectResult 
 const rec = (id: string, plugin: string): SourceRecord => ({ id, plugin, label: 'Synthetic provider', cfg: {}, secretsKey: `source:${id}`, mode: 'primary', addedAt: 0 });
 const STALKER = `https://portal.example.invalid/get.php?username=00:1A:79:12:34:56&password=live.php?stream=1&extension=ts&type=m3u&stream=1&extension=ts`;
 
-/** One AddSourceResult per DESIGN §3 row (plus the source-core extras), with the outcome id outcomeView gives it. */
+/** One AddSourceResult per row (plus the source-core extras), with the outcome id outcomeView gives it. */
 export function outcomes(now: number): { id: string; result: AddSourceResult }[] {
   const x = detected(GET_PHP);
   const xs = x as DetectResult & { available: true };

@@ -1,4 +1,4 @@
-// Player screen (DESIGN §5.3 Player row, §5.11, §5.12, §5.14; look: design A): full-screen HUD over the persistent player
+// Player screen (look: design A): full-screen HUD over the persistent player
 // layer (owned by the PlaybackController; this screen only switches its layout), auto-hide, zap keys, Left = channel list,
 // Right = last channels, Guide = mini-guide, audio/subtitle pickers from PlaybackState.tracks, catch-up "watch from start"
 // for archive channels, typed error messages. Back closes an overlay, else marks `returning` so the screen it returns to

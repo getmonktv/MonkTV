@@ -1,4 +1,4 @@
-// Guide screen (DESIGN §5.3 Guide row, §5.5, §5.6): the programmes of the group selected in Live. The focused programme is
+// Guide screen: the programmes of the group selected in Live. The focused programme is
 // described in a band on top; below are the day, "Now" and the group, the time ruler and a vertical Legend List of channels.
 // The horizontal axis is a 2 h window snapped to 30 min, with the programmes of a row found by binary search in the
 // EpgWindow arrays (no nested horizontal scroller); Left and Right past its edge (and RW/FF) move it by 30 min. The

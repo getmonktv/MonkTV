@@ -1,4 +1,4 @@
-// Bounded JSON ingest (DESIGN §2.8). Below the per-DeviceClass cap the counted chunks are concatenated and
+// Bounded JSON ingest. Below the per-DeviceClass cap the counted chunks are concatenated and
 // JSON.parse'd; above it (Content-Length or running count) the buffered and the remaining chunks are fed to the
 // streaming parser from `@monktv/source-core/json-stream`, which the caller injects lazily (`loadStream`), so the root
 // entry never references @streamparser/json. Items are the elements of a top-level array (or values of an object).

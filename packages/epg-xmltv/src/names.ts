@@ -1,4 +1,4 @@
-// EPG channel-name matcher (DESIGN §5.6; thresholds from OwnTV EpgMatcher: auto ≥ 0.92, suggest ≥ 0.74).
+// EPG channel-name matcher (thresholds from OwnTV EpgMatcher: auto ≥ 0.92, suggest ≥ 0.74).
 // Names go through source-core `normalizeChannelName` (folds to ASCII, drops country prefixes, [..]/(..) tags and
 // quality tokens, keeps +1), then letter/digit runs are split ("Rai1" → "rai 1"), number words become digits
 // ("Rai Tre" → "rai 3") and a country tag at either end is dropped when a word remains.
@@ -59,7 +59,7 @@ function score(q: Prepared, c: Prepared): number {
   return (towards(q.words, c.words) + towards(c.words, q.words)) / 2;
 }
 
-/** Builds the EPG name matcher over the source's channel names (DESIGN §5.6). `match()` returns the lowest index among
+/** Builds the EPG name matcher over the source's channel names. `match()` returns the lowest index among
  *  equally good names, so a variant group answers with its first row. Separator rows are skipped. */
 export function buildNameIndex(names: (i: number) => string, count: number): ChannelNameIndex {
   const entries: Prepared[] = [];

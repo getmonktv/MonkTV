@@ -1,4 +1,4 @@
-// @monktv/epg-xmltv root entry (DESIGN §2.5, §5.6). The root never imports fflate (gzip lives in './gunzip');
+// @monktv/epg-xmltv root entry. The root never imports fflate (gzip lives in './gunzip');
 // the XML parser library is imported only by src/sax.ts (J2).
 export * from './types';
 export { ingestXmltv, XMLTV_LIMITS } from './ingest';

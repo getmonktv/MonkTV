@@ -22,7 +22,7 @@ const TABLE: Row[] = [
   ['Inception (2010)', undefined, 'Inception', 2014, 75],
   ['Inception', undefined, 'Inception', 2010, 100],
   ['Inception (2010)', undefined, 'Inception', undefined, 100],
-  // quality / version tags after the year (R-data §4)
+  // quality / version tags after the year
   ['Dune (2021) FHD', undefined, 'Dune', 2021, 120],
   ['Dune (2021) 4K', undefined, 'Dune', 2021, 120],
   ['Dune (2021) SUB ITA', undefined, 'Dune', 2021, 120],

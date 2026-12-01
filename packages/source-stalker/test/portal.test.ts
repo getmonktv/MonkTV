@@ -369,7 +369,7 @@ describe('the shared session', () => {
 describe('conformance', () => {
   it('passes the kit of source-core, with every identity value as a secret', async () => {
     const secrets = { login: 'stbuser', password: 'stbpass', sn: 'synthetic-sn', deviceId: 'typed-device', deviceId2: 'synthetic-dev2', signature: 'synthetic-sig' };
-    // Without the resolver: its create_link is a request by contract (DESIGN §2.6). resolver.test.ts covers it.
+    // Without the resolver: its create_link is a request by contract. resolver.test.ts covers it.
     const failures = await runSourceConformance({
       plugin: stalkerSource, cfg: cfgFor('login=1;device=1', undefined, secrets), secrets: [MAC, ...Object.values(secrets)],
       fetch: ((u: string, i: unknown) => fetch(u, i as RequestInit)) as unknown as FetchLike,

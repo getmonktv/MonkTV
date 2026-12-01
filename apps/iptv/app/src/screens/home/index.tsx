@@ -1,4 +1,4 @@
-// Home (DESIGN §2.1, §5.3, design A): a hero for the focused title, then Continue watching, favorite channels, what is
+// Home (design A): a hero for the focused title, then Continue watching, favorite channels, what is
 // popular and in the library, the public lists, and recently added movies and series. The library part never waits for
 // the public one, whose rows fill reserved space. Focus, hover and opening a title load images and metadata only: a
 // stream starts from Watch (a movie that is surely in the library) or from a channel the user opens. What the parental rule

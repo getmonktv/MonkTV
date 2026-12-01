@@ -1,5 +1,5 @@
 // SettingsBackend for web/TV (the seam Settings/Onboarding read from `services.settings`, settings/prefs.ts).
-// Public prefs are JSON values in the synchronous prefs store (localStorage with an in-memory fallback, DESIGN §5.7).
+// Public prefs are JSON values in the synchronous prefs store (localStorage with an in-memory fallback).
 // Secret values (e.g. a TMDB key) never go to localStorage or the logs: they are saved in the data worker's secrets store
 // (SecretStore below, an RPC) and mirrored in memory, so `has` stays synchronous. `hydrate` reads the saved ones at
 // startup; listeners are told when a secret is loaded or changes. A value set or deleted before that read answers is kept.

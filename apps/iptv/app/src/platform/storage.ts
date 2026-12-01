@@ -1,4 +1,4 @@
-// Storage helpers (DESIGN §5.7): tiny synchronous prefs in localStorage (try/catch: blocked or missing on some TV
+// Storage helpers: tiny synchronous prefs in localStorage (try/catch: blocked or missing on some TV
 // origins → in-memory), also used as the lesson-store kv. Credentials never go here.
 import type { KvSyncLike } from '@monktv/source-core';
 import type { PrefStore } from '../data/client';
@@ -29,14 +29,6 @@ export function createPrefs(prefix = 'tuo:'): PrefStore & KvSyncLike {
 /** `?muted=1` (tests): the player starts muted. */
 export function wantsMuted(): boolean {
   try { return typeof location !== 'undefined' && /[?&]muted=1(&|$)/.test(location.search); } catch (_e) { return false; }
-}
-
-/** `?listprobe=<spec>` (perf harness only, DESIGN §5.5): the list-probe variant to run, see listProbe.ts. */
-export function listProbeParam(): string | undefined {
-  try {
-    const m = typeof location !== 'undefined' ? /[?&]listprobe=([^&]*)/.exec(location.search) : null;
-    return m ? decodeURIComponent(m[1]!) : undefined;
-  } catch (_e) { return undefined; }
 }
 
 export function pageProtocol(): string | undefined {

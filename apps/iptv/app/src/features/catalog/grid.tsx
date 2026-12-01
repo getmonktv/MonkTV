@@ -1,13 +1,12 @@
-// Poster grid, category rail and header of Movies and Series (DESIGN §4.5, §5.3-§5.5; look: design A).
+// Poster grid, category rail and header of Movies and Series (look: design A).
 // The grid is a LegendList of rows of N posters with a fixed row size; `data` holds row start offsets into the index view
-// (a Uint32Array or an Array copy, LIST_PROBE.gridData). Cells read focus from the per-list zustand store.
+// (a Uint32Array). Cells read focus from the per-list zustand store.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { useStore } from 'zustand';
 import { useFocusable } from '../../focus';
 import type { DeviceClass, GroupPrefs, SectionView, SortKey } from '../../contracts';
-import { LIST_PROBE } from '../../listProbe';
 import { allowedCount, type Hidden } from '../../data/access';
 import { focusScale, usePress } from '../../ui/press';
 import { ART_GRADIENT, color, themed, type Ui } from '../../ui/theme';
@@ -129,7 +128,7 @@ export interface PosterGridProps {
   cols: number;
   ctx: CellContext;
   tv: boolean;
-  /** Changes on every category/sort swap; with LIST_PROBE.swap = 'remount' it keys the list. */
+  /** Changes on every category/sort swap; it keys the list. */
   viewKey: string;
   /** The title the user came back to: its position, the scroll offset from its row, and whether to focus it. Applied once
    *  per object. */
@@ -182,14 +181,14 @@ export function PosterGrid({ view, cols, ctx, tv, viewKey, start, testID }: Post
   return (
     <View style={{ flex: 1 }} testID={testID}>
       <LegendList
-        key={LIST_PROBE.swap === 'remount' ? viewKey : 'grid'}
+        key={viewKey}
         ref={listRef}
         data={rows}
         renderItem={renderItem}
         keyExtractor={rowKey}
         getFixedItemSize={() => rowH}
         estimatedItemSize={rowH}
-        recycleItems={LIST_PROBE.recycle}
+        recycleItems={false}
         // TV: one row above and below the viewport (decoded-image budget, §4.5).
         {...(tv ? { drawDistance: rowH } : {})}
         {...(first ? { initialScrollOffset: offsetOf(first) } : {})}

@@ -1,4 +1,4 @@
-// Player styles (design A, docs/design/ui-tokens.md): text and round buttons on two static gradients over the video,
+// Player styles (design A): text and round buttons on two static gradients over the video,
 // never a boxed panel; the lists are side sheets. Nothing but the scale of the focused button animates (none on tv-low).
 import { StyleSheet } from 'react-native';
 import { color, themed, type Ui } from '../../ui/theme';

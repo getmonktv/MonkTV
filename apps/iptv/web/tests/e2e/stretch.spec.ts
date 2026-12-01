@@ -1,4 +1,4 @@
-// STRETCH specs (DESIGN §7.3, §8): Guide, Series → episodes, Search, PIN lock. Each one is skipped when its screen is
+// STRETCH specs: Guide, Series → episodes, Search, PIN lock. Each one is skipped when its screen is
 // still a placeholder (no screen test id), so the MUST set never depends on stretch screens.
 import { expect, test, type Page } from '@playwright/test';
 import { env, getPhp, key, onboardSource, webUrl } from './helpers';

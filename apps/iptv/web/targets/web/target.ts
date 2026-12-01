@@ -1,4 +1,4 @@
-// BuildTarget of the web build: Web (browsers, https origin). A per-build constant (DESIGN §5.9), so liveFormats, canSetForbiddenHeaders
+// BuildTarget of the web build: Web (browsers, https origin). A per-build constant, so liveFormats, canSetForbiddenHeaders
 // and deviceClass are tree-shaken constants, not runtime sniffing.
 import type { BuildTarget } from '@monktv/source-core';
 

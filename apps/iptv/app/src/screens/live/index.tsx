@@ -1,22 +1,20 @@
-// Live TV screen (DESIGN §5.3 Live row, §5.4, §5.5, §5.11, §5.14): categories · channel list · info pane (design B layout,
+// Live TV screen: categories · channel list · info pane (design B layout,
 // design A colours; chips above the list on a small screen). OK = play, CH± = zap, number entry (≤ 6 digits, '0' = last channel), 'choose feed' picker for variant groups, Back ladder.
 // Options come from screen params (the shell maps user prefs to them):
 //   numbering: 'provider' | 'group' | 'sequential'   (default provider, or sequential when the source has no numbers)
-//   listData:  'array' | 'typed'                      (Array.from copy or the Uint32Array view itself; default LIST_PROBE.liveData)
 //   okPreviews: 1                                     ("OK previews first": the first OK plays in the preview pane)
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { RowFlag, type Rect, type ScreenProps, type SectionView, type SourceId } from '../../contracts';
 import { useServices } from '../../services';
-import { LIST_PROBE } from '../../listProbe';
 import { FocusContext, getCurrentFocusKey, setFocus, useFocusable } from '../../focus';
 import { useUi, type Ui } from '../../ui/theme';
 import { ChannelRow, type RowContext } from './ChannelRow';
 import { InfoPane } from './InfoPane';
 import {
-  entryIndexes, findByNumber, groupNumbers, stepChannel, toListData,
-  type ListData, type ListDataMode, type NumberingMode,
+  entryIndexes, findByNumber, groupNumbers, stepChannel,
+  type ListData, type NumberingMode,
 } from '../../features/live/channels';
 import { useScreenKeys, type KeyInfo } from '../../hooks/screen-keys';
 import { itemKeyOf } from '../../data/item-key';
@@ -35,20 +33,17 @@ import {
 import { liveStrings, type LiveStrings } from '../../features/live/strings';
 import { Pressable } from '../../ui/Pressable';
 
-export { liveStrings } from '../../features/live/strings';
-export { fmtTime } from '../../lib/time';
-
 const afterPaint = (cb: () => void) => {
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(cb, 0));
   else setTimeout(cb, 0);
 };
 
-export interface LiveOptions { numbering: NumberingMode; listData: ListDataMode; okPreviews: boolean }
-export function liveOptions(params: ScreenProps['params'], s: SectionView): LiveOptions {
+interface LiveOptions { numbering: NumberingMode; okPreviews: boolean }
+function liveOptions(params: ScreenProps['params'], s: SectionView): LiveOptions {
   const n = params?.numbering;
   const hasNum = !!s.num && s.num.some((x) => x > 0);
   const numbering: NumberingMode = n === 'group' || n === 'sequential' || n === 'provider' ? n : hasNum ? 'provider' : 'sequential';
-  return { numbering: numbering === 'provider' && !hasNum ? 'sequential' : numbering, listData: params?.listData === 'typed' || params?.listData === 'array' ? params.listData : LIST_PROBE.liveData,
+  return { numbering: numbering === 'provider' && !hasNum ? 'sequential' : numbering,
     okPreviews: params?.okPreviews === 1 || params?.okPreviews === '1' };
 }
 
@@ -169,7 +164,7 @@ function Live({ params, nav, u, source, section: s, version, t }: LiveProps) {
   const keysVersion = byKey ? version : 0, keysLearnt = byKey ? learnt : 0;
   const indexes = useMemo(() => entryIndexes(s, entry, { favorites, history }, blocked),
     [s, entry?.id, keysVersion, keysLearnt, blocked]);
-  const list: ListData = useMemo(() => toListData(indexes, opts.listData), [indexes, opts.listData]);
+  const list = indexes as ListData;
   const groupNums = useMemo(() => (opts.numbering === 'group' ? groupNumbers(s, list) : undefined), [opts.numbering, s, list]);
   const listRefState = useRef(list);
   listRefState.current = list;
@@ -440,8 +435,8 @@ function Live({ params, nav, u, source, section: s, version, t }: LiveProps) {
         <View ref={listPaneRef} style={st.list} accessibilityLabel={t.channelsLabel}>
           {pinOpen ? <PinPrompt onUnlocked={onUnlocked} /> : list.length === 0 ? <Text style={st.empty}>{t.noChannels}</Text> : (
             <LegendList
-              // Category swap as a keyed remount (default) or a data change (§5.5 list probe). Fixed sizes follow the scale.
-              key={`${LIST_PROBE.swap === 'remount' ? entry?.id : 'list'}:${size.row}`}
+              // A category swap remounts the list. Fixed sizes follow the scale.
+              key={`${entry?.id}:${size.row}`}
               ref={listRef}
               style={st.fill}
               // The channel to return to may be far down: it must be mounted to take the focus.
@@ -450,7 +445,7 @@ function Live({ params, nav, u, source, section: s, version, t }: LiveProps) {
               keyExtractor={(_, i) => String(i)}
               getFixedItemSize={(i: number) => (s.flags[i]! & RowFlag.separator ? size.header : size.row)}
               estimatedItemSize={size.row}
-              recycleItems={LIST_PROBE.recycle}
+              recycleItems={false}
               extraData={ctx}
               renderItem={({ index }) => <ChannelRow pos={index} ctx={ctx} />}
             />

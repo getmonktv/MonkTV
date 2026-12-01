@@ -1,5 +1,5 @@
 // Shared e2e helpers: open the app muted, drive onboarding through the real UI, read the mock's /__stats, press keys
-// with the DESIGN §5.14 codes. The `window.__monktv` debug handle is only read (worker, sync, playback state).
+// with the codes. The `window.__monktv` debug handle is only read (worker, sync, playback state).
 import { expect, type Page } from '@playwright/test';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
@@ -92,7 +92,7 @@ export const markCount = (page: Page, name: string): Promise<number> => page.eva
 export const lastMark = (page: Page, name: string): Promise<number | undefined> =>
   page.evaluate((n) => { const e = performance.getEntriesByName(n); return e.length ? e[e.length - 1]!.startTime : undefined; }, name);
 
-/** Web key (DESIGN §5.14 "Web" column) through Playwright's keyboard: keyCode and key are both set by the browser. */
+/** Web key through Playwright's keyboard: keyCode and key are both set by the browser. */
 export async function key(page: Page, k: string, times = 1, gapMs = 0): Promise<void> {
   for (let i = 0; i < times; i++) { await page.keyboard.press(k); if (gapMs) await page.waitForTimeout(gapMs); }
 }

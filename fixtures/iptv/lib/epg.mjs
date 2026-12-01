@@ -127,7 +127,7 @@ function fillerRows(now, n) {
   return rows;
 }
 
-/** get_short_epg: next 4 listings from `now` (the panel ignores `limit` above 4, R-data §7). */
+/** get_short_epg: next 4 listings from `now` (the panel ignores `limit` above 4). */
 export function shortEpg(cat, streamId, now, limit = 4) {
   const i = cat.ids.liveIndex(streamId);
   if (i < 0) return { epg_listings: [] };

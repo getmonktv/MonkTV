@@ -1,4 +1,4 @@
-// Watch-progress rules (DESIGN §2.1), pure: next episode, "continue watching" next-up.
+// Watch-progress rules, pure: next episode, "continue watching" next-up.
 import type { Episode, EpisodeKey, ItemRef, ProgressEntry, UserState } from '../../contracts';
 import { episodeKeyOf } from '../../data/item-key';
 

@@ -1,4 +1,4 @@
-// UI strings of the Home screen (DESIGN §5.17). Both locales carry the same keys. A public list never claims more than
+// UI strings of the Home screen. Both locales carry the same keys. A public list never claims more than
 // its provider does ("trending" is not "most watched"), and every title says movies or series.
 export const strings = {
   it: {

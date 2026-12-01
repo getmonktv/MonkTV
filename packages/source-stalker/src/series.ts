@@ -1,4 +1,4 @@
-// Seasons and episodes (R-stalker §1.7). Two shapes:
+// Seasons and episodes. Two shapes:
 //   a. season rows with the list of their episode numbers and one `cmd` → episode rid `s/<season id>/<number>`
 //   b. seasons → episodes → files, one level per request               → episode rid `e/<season id>/<episode id>`
 // An episode keeps no command (the contract has no place for one): the resolver reads it again at play time.

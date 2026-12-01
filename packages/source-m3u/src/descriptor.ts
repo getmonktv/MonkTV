@@ -1,4 +1,4 @@
-// @monktv/source-m3u/descriptor: pure, ≤ 1 kB gz, importable by every build (DESIGN §1.2, §2.3).
+// @monktv/source-m3u/descriptor: pure, ≤ 1 kB gz, importable by every build.
 import { SOURCE_API_VERSION, prepareInput } from '@monktv/source-core';
 import type { Detection, SourceDescriptor, SourceInput, UrlTemplate } from '@monktv/source-core';
 

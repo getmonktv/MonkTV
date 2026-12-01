@@ -1,4 +1,4 @@
-// Web keep-awake (DESIGN §5.13): Screen Wake Lock API, secure contexts only, feature-detected; released on pause/stop.
+// Web keep-awake: Screen Wake Lock API, secure contexts only, feature-detected; released on pause/stop.
 export interface KeepAwake { on(): void; off(): void }
 
 interface WakeLockSentinelLike { release(): Promise<void> }

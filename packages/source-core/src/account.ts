@@ -1,4 +1,4 @@
-// Provider account identity (DESIGN §2.4; ARVIO IptvProviderAccount.kt:8-48, PR #866 point 3). It comes from the saved
+// Provider account identity (ARVIO IptvProviderAccount.kt:8-48, PR #866 point 3). It comes from the saved
 // cfg, never from the URL that plays, so a 302 to a CDN edge never splits an account and duplicate playlists of one
 // account share one key: Xtream = host + user + pass, Stalker = host + portal path + MAC, M3U = host + path + query.
 // An M3U whose entries are Xtream stream URLs (a credential pair in its templates) is that Xtream account. The host is

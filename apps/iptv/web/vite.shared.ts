@@ -1,4 +1,4 @@
-// Shared pieces of the three Vite builds (app, data worker, EPG addon). DESIGN §2.7 "Worker build recipe", §5.9.
+// Shared pieces of the three Vite builds (app, data worker, EPG addon)., §5.9.
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
@@ -31,7 +31,7 @@ export const iifeBuild = (entry: string, name: string, file: string) =>
         outDir: outDirOf(t),
         emptyOutDir: false,
         sourcemap: true,
-        // chrome68 + es2017: es-check es2017 is the gate for both worker files (DESIGN §7.3).
+        // chrome68 + es2017: es-check es2017 is the gate for both worker files.
         target: ['es2017', 'chrome68'],
         minify: 'esbuild',
         lib: { entry: resolve(WEB_DIR, entry), formats: ['iife'], name, fileName: () => file },

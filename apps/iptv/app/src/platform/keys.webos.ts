@@ -1,4 +1,4 @@
-// LG webOS key map (DESIGN §5.14): Back 461, CH± 33/34, digits 48-57, Info 457, colors 403-406, media
+// LG webOS key map: Back 461, CH± 33/34, digits 48-57, Info 457, colors 403-406, media
 // 415/19/417/412/413. webOS delivers these to web apps without registration.
 import type { KeyMap } from '../contracts';
 import { NAV_CODES, makeKeyMap, type KeyCodes } from './keys.common';

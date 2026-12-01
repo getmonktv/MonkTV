@@ -1,4 +1,4 @@
-// Keep-awake seam of the running target (DESIGN §5.13).
+// Keep-awake seam of the running target.
 import type { BuildTarget } from '../contracts';
 import { createWebKeepAwake, type KeepAwake } from './keepAwake.web';
 import { createTizenKeepAwake } from './keepAwake.tizen';

@@ -1,5 +1,5 @@
 // Search: one field, data.search with the previous token, results grouped Live / Movies / Series with the focused section
-// first, ≤ 50 each; digits match channel numbers (DESIGN §5.3). Hidden rows are left out until the PIN. Movies and series of
+// first, ≤ 50 each; digits match channel numbers. Hidden rows are left out until the PIN. Movies and series of
 // the public catalogue come after them in their own groups: they open the title page.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Image, StyleSheet, Text, TextInput, View } from 'react-native';

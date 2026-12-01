@@ -1,4 +1,4 @@
-// Per-screen UI store of the Live screen (DESIGN §5.4, §5.7): one focused index per list, so a key press re-renders the two
+// Per-screen UI store of the Live screen: one focused index per list, so a key press re-renders the two
 // cells whose `focused === index` selector flips, never the list. Also: rail focus with the 200 ms rest debounce, the held-key
 // state that defers logos, number entry and the now/next cache filled for mounted (visible) rows only.
 import { create, type StoreApi, type UseBoundStore } from 'zustand';

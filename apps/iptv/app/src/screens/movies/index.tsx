@@ -1,4 +1,4 @@
-// Movies: category rail + poster grid over reps(cat) with provider/added/name/rating sorts (DESIGN §5.3, §4.5).
+// Movies: category rail + poster grid over reps(cat) with provider/added/name/rating sorts.
 import type { ReactElement } from 'react';
 import { useServices } from '../../services';
 import type { ScreenProps } from '../../contracts';

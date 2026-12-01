@@ -1,4 +1,4 @@
-// The single persistent player layer (DESIGN §5.12): one <video>, mounted once at the root outside the screen stack
+// The single persistent player layer: one <video>, mounted once at the root outside the screen stack
 // and never re-parented (the HTML spec pauses a media element removed from the document). Layout modes only change
 // its box: hidden (0×0, still in the document), preview/mini (the rectangle the screen reported, viewport coordinates),
 // full. Stacking: the layer is the first child of the app root and sits BELOW the screen stack (App.tsx gives the stack a

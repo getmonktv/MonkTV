@@ -1,4 +1,4 @@
-// EPG arrays per source (DESIGN §2.5, §5.6): programmes sorted by (channel, start) in CSR form; channel idx Uint32,
+// EPG arrays per source: programmes sorted by (channel, start) in CSR form; channel idx Uint32,
 // start/stop Uint32 (UTC epoch s), title idx into a string table. `desc` is stored apart (cold) and read on demand.
 import type { EpgProgram, SourceId } from '@monktv/source-core';
 import { Grow, Interner } from './bytes';

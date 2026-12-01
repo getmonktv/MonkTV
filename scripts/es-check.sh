@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ES=node_modules/.bin/es-check
-# IPTV app (DESIGN §7.3, R-stack §1.3): TV chunks and both worker files are classic scripts for Chromium 68 with the
+# IPTV app: TV chunks and both worker files are classic scripts for Chromium 68 with the
 # core-js polyfills that plugin-legacy (UI) or the explicit core-js imports (worker) provide; web chunks are ES modules.
 for t in tizen webos; do
   echo "== iptv app $t: ES2017 classic chunks + data-worker.js + epg-addon.js (core-js polyfillable APIs not counted)"

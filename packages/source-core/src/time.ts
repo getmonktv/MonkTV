@@ -1,4 +1,4 @@
-// Server-local time (DESIGN §2.6 "Time"): IANA zone via Intl.DateTimeFormat when the runtime accepts it (checked once
+// Server-local time: IANA zone via Intl.DateTimeFormat when the runtime accepts it (checked once
 // per zone with try/catch, the formatter cached per zone), else the fixed offset from timestamp_now vs time_now.
 
 export interface LocalParts { year: number; month: number; day: number; hour: number; minute: number; second: number }

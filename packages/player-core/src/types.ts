@@ -1,6 +1,5 @@
 /**
- * @monktv/player-core public types (phase 1: web-relevant subset of docs/design/player-api.draft.ts).
- * Native/Vega-only types stay in docs/design/player-api.draft.ts as a draft and are not exported here.
+ * @monktv/player-core public types.
  */
 
 // ── Platforms and engines ────────────────────────────────────────────────────

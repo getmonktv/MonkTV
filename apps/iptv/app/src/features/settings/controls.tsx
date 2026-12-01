@@ -1,4 +1,4 @@
-// Remote-friendly controls shared by Settings and Onboarding (DESIGN §5.4, §5.15), with the look of design A. Every control
+// Remote-friendly controls shared by Settings and Onboarding, with the look of design A. Every control
 // is a norigin focusable (ui/press.tsx); OK presses it, and the page it is on scrolls to it. TextField implements the TV
 // text-input rules: the IME opens on OK (not on focus), Back closes the IME before anything else, and spatial navigation is
 // suspended while it is open (norigin's documented `onArrowPress` returning false), so arrows move the caret.

@@ -1,4 +1,4 @@
-// One channel list cell (DESIGN §5.3, §5.4, §5.5): number, logo, name with its marks, the current programme with the time
+// One channel list cell: number, logo, name with its marks, the current programme with the time
 // left. Re-renders only when its own selector flips (focused, playing, favourite), its guide entry changes, or the minute
 // ticks. Its height is fixed (look.ts sizes).
 import { memo, useEffect, useState } from 'react';

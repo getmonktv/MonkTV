@@ -1,4 +1,4 @@
-// @monktv/meta-tmdb/descriptor: the registry entry of the TMDB provider (DESIGN §4.3). Pure and tiny: the client loads only
+// @monktv/meta-tmdb/descriptor: the registry entry of the TMDB provider. Pure and tiny: the client loads only
 // through `load()` (a dynamic import of the root entry), so a build that lists TMDB pays nothing until it is used.
 import type { MetaProviderDescriptor, MetaProviderEntry } from '@monktv/meta-core';
 

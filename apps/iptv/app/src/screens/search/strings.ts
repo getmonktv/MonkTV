@@ -1,4 +1,4 @@
-// UI strings of the Search screen (DESIGN §5.17). Both locales carry the same keys.
+// UI strings of the Search screen. Both locales carry the same keys.
 export const strings = {
   it: {
     placeholder: 'Cerca canali, film e serie',

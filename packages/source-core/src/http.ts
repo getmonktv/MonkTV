@@ -1,4 +1,4 @@
-// HttpRouter (DESIGN §2.4): one HttpClient per host with a foreground and a background lane (maxInFlight 1 each,
+// HttpRouter: one HttpClient per host with a foreground and a background lane (maxInFlight 1 each,
 // 250 ms spacing between starts), auth cooldown and Retry-After clamp (ARVIO IptvGuideRequestBudget.kt:11-52),
 // optional per-account AccountMeter for the combined streams + API ceiling. Simple GETs only: no Content-Type and,
 // where CORS applies, no headers at all, so no preflight. Timeouts use AbortController + setTimeout.
@@ -55,7 +55,7 @@ export interface HttpRouterOptions {
   timeoutMs?: number;
 }
 
-/** 'mixed-content' when an https page ends up on an http: URL (after redirects), else 'ok' (DESIGN §2.4). */
+/** 'mixed-content' when an https page ends up on an http: URL (after redirects), else 'ok'. */
 export function classifyFinalUrl(pageProtocol: string | undefined, finalUrl: string): 'mixed-content' | 'ok' {
   if (!pageProtocol || pageProtocol.replace(/:$/, '').toLowerCase() !== 'https') return 'ok';
   return /^http:/i.test(finalUrl) ? 'mixed-content' : 'ok';

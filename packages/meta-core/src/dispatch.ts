@@ -1,4 +1,4 @@
-// Priority dispatcher for metadata requests (DESIGN §4.4, after ARVIO TmdbPriorityDispatcher): independent lanes with
+// Priority dispatcher for metadata requests (after ARVIO TmdbPriorityDispatcher): independent lanes with
 // their own concurrency (a busy background lane never takes an immediate slot, spare slots are not lent out), an
 // optional global ceiling, and a shared pause when the service answers 429 (or the HttpRouter reports a host cooldown).
 // The router blocks the host after a 429, so its `retryAt` is the wait; Retry-After is only read from results without

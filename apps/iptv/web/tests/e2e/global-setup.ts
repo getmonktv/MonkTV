@@ -1,4 +1,4 @@
-// E2E/perf servers (DESIGN §7.2, §7.3): the IPTV mock (small scale by default; specs pick other scales per URL with
+// E2E/perf servers: the IPTV mock (small scale by default; specs pick other scales per URL with
 // the `/x/scale=user/` toggle) plus a static server for dist/ over http and https. Ephemeral ports, so parallel
 // checkouts never collide; URLs reach the workers through process.env. Builds web + tizen + webos when a dist is
 // missing (MONKTV_E2E_REBUILD=1 forces it).

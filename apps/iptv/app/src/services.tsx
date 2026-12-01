@@ -1,4 +1,4 @@
-// AppServices context (DESIGN §5.18). The shell provides it once at the root; screens read it with useServices().
+// AppServices context. The shell provides it once at the root; screens read it with useServices().
 import { createContext, useContext } from 'react';
 import type { AppServices } from './contracts';
 

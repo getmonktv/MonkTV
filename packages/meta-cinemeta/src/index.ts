@@ -1,4 +1,4 @@
-// @monktv/meta-cinemeta: keyless Cinemeta MetaProvider, opt-in (DESIGN §4.1, §4.3, §4.4, R-libs (d)). English only.
+// @monktv/meta-cinemeta: keyless Cinemeta MetaProvider, opt-in. English only.
 // Endpoints: /meta/{movie|series}/{imdb}.json, /catalog/{movie|series}/top/search={q}.json, and the manifest's "Popular" (top)
 // and "Featured" (imdbRating) catalogues, /catalog/{movie|series}/{id}.json. 2 requests in flight,
 // responses kept in memory for their Cache-Control max-age (10800 s on the real service), identical requests in flight

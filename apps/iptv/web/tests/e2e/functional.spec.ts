@@ -1,4 +1,4 @@
-// Functional e2e of dist/web (DESIGN §7.3) in Chromium, Firefox and WebKit, muted (?muted=1 + per-browser flags).
+// Functional e2e of dist/web in Chromium, Firefox and WebKit, muted (?muted=1 + per-browser flags).
 // Remote keys use the §5.14 web column: arrows, Enter, Escape (Back), PageUp/PageDown (CH±), digits.
 // The mock's /__stats is the oracle for provider etiquette (§2.4, §5.11).
 import { expect, test } from '@playwright/test';
@@ -76,7 +76,7 @@ test('redirect=http-edge from an https page → NETWORK_MIXED_CONTENT message', 
   expect(outcome).toMatch(/mixed|failed|kept/);
   if (test.info().project.name === 'webkit') {
     // WebKit reports a blocked https→http redirect as an opaque access-control failure (no final URL is observable),
-    // so source-core classifies it as cors. Known engine difference, reported to the merger (README "Deviations").
+    // so source-core classifies it as cors. Known engine difference, reported to the merger.
     test.info().annotations.push({ type: 'engine-difference', description: 'WebKit: mixed-content redirect surfaces as NETWORK_CORS' });
     await expect(page.getByTestId('add-source-result')).toContainText(/NETWORK_MIXED_CONTENT|NETWORK_CORS/);
   } else {

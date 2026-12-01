@@ -1,4 +1,4 @@
-// @monktv/source-xtream/descriptor: pure, ≤ 1 kB gz, importable by every build (DESIGN §1.2, §2.3, §3).
+// @monktv/source-xtream/descriptor: pure, ≤ 1 kB gz, importable by every build.
 // detect() implements §3 steps 1-3 and 5; step 4 (the Stalker shape) is claimed by @monktv/source-stalker/descriptor with a
 // higher score, so this descriptor never needs to know about it.
 import { SOURCE_API_VERSION, parseQuery, parseXtreamStreamPath, prepareInput, queryValue } from '@monktv/source-core';

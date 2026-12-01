@@ -1,4 +1,4 @@
-// UI strings of the Movies screen and the shared poster grid (DESIGN §5.17). Both locales carry the same keys.
+// UI strings of the Movies screen and the shared poster grid. Both locales carry the same keys.
 import { accessStrings } from '../access/strings';
 
 export const strings = {

@@ -1,6 +1,6 @@
 // Pure view-model of the add-source flow and the Settings rows (no React, no I/O), so every rule is unit-tested:
-// descriptor-driven form generation (DESIGN §2.3, §5.15), the live detection preview (pure detectInput), and the
-// message for every DESIGN §3 probe outcome. Provider hosts and credentials never appear in any string built here.
+// descriptor-driven form generation, the live detection preview (pure detectInput), and the
+// message for every probe outcome. Provider hosts and credentials never appear in any string built here.
 import { detectInput, prepareInput } from '@monktv/source-core';
 import type {
   AccountInfo, AddSourceResult, BuildTarget, DetectResult, SettingField, SourceDescriptor, SourceInput, SyncStatus,
@@ -128,7 +128,7 @@ function viaOf(input: SourceInput, plugin: string, s: SettingsStrings): string {
   return s.viaLink;
 }
 
-/** Live preview while the user types: pure, no network (DESIGN §2.3 `detect`). Undefined = nothing recognised yet. */
+/** Live preview while the user types: pure, no network. Undefined = nothing recognised yet. */
 export function detectPreview(input: SourceInput, descriptors: readonly SourceDescriptor[], target: BuildTarget, s: SettingsStrings): Preview | undefined {
   if (!(input.text && input.text.trim()) && !(input.fields && Object.keys(input.fields).length)) return undefined;
   const best = detectInput(input, descriptors, target)[0];
@@ -141,7 +141,7 @@ export function detectPreview(input: SourceInput, descriptors: readonly SourceDe
 // ── dates ─────────────────────────────────────────────────────────────────
 
 const dateFmts = new Map<string, Intl.DateTimeFormat>();
-/** One cached Intl.DateTimeFormat per locale and style (DESIGN §2.5: never one per call). */
+/** One cached Intl.DateTimeFormat per locale and style (never one per call). */
 function dtf(locale: string, style: 'date' | 'time'): Intl.DateTimeFormat {
   const k = `${locale}|${style}`;
   let f = dateFmts.get(k);
@@ -213,7 +213,7 @@ function reasonLines(r: FailReason, s: SettingsStrings, origin?: string): string
   }
 }
 
-/** The message and the actions for one AddSourceResult (DESIGN §3 table, §5.10 network messages). */
+/** The message and the actions for one AddSourceResult. */
 export function outcomeView(r: AddSourceResult, s: SettingsStrings, locale: string, now: number = Date.now()): OutcomeView {
   switch (r.status) {
     case 'added':
@@ -290,7 +290,7 @@ export function secretValuesOf(d: SourceDescriptor | undefined, values: Readonly
 }
 
 /**
- * Input that re-submits an auth-rejected get.php as a plain M3U (DESIGN §3 "keep it as M3U anyway"). The URL goes in
+ * Input that re-submits an auth-rejected get.php as a plain M3U. The URL goes in
  * `fields.url` only: the m3u descriptor reads that field, while the xtream and stalker descriptors detect from `text`,
  * so the resubmission cannot take the Xtream path again.
  */

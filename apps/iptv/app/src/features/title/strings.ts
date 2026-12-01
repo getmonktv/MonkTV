@@ -1,4 +1,4 @@
-// UI strings of the Detail screen (DESIGN §5.17). Both locales carry the same keys. `{x}` placeholders are filled by fmt().
+// UI strings of the Detail screen. Both locales carry the same keys. `{x}` placeholders are filled by fmt().
 export const strings = {
   it: {
     loading: 'Caricamento…',

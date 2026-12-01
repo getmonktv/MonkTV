@@ -1,4 +1,4 @@
-// Bounded list ingest (DESIGN §2.7, §2.8): per kind, sequentially, background lane, categories first. The bulk list is
+// Bounded list ingest: per kind, sequentially, background lane, categories first. The bulk list is
 // read as counted bytes through readJsonBounded (JSON.parse under the DeviceClass cap, streaming parser above it). When
 // the bulk request errors (5xx incl. 512, timeout) or truncates, every category is fetched with &category_id= one at a
 // time, keeping what the bulk delivered (dedupe by rid). Loop guard as OwnTV XtreamSyncer.kt:399-425.

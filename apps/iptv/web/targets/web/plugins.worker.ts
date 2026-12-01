@@ -1,4 +1,4 @@
-// Worker-side plugin registry of the web build ('#app-plugins/worker', DESIGN §1.4, §5.2).
+// Worker-side plugin registry of the web build ('#app-plugins/worker').
 import type { AppPluginsWorker } from '@monktv/source-core';
 import { loadSource } from '../browser.worker';
 import { target } from './target';

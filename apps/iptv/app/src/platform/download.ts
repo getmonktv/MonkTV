@@ -1,4 +1,4 @@
-// Web-only: saves text as a file through a Blob URL and an <a download> click (diagnostics export, DESIGN §5.3).
+// Web-only: saves text as a file through a Blob URL and an <a download> click (diagnostics export).
 // Settings calls it only when Platform.OS === 'web'; Metro builds never execute it.
 export function downloadText(fileName: string, text: string): boolean {
   if (typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return false;

@@ -1,4 +1,4 @@
-// UI strings of the Live screen (DESIGN §5.17). Both locales carry the same keys; the screen picks by services.locale.
+// UI strings of the Live screen. Both locales carry the same keys; the screen picks by services.locale.
 import { accessStrings } from '../access/strings';
 
 export const strings = {

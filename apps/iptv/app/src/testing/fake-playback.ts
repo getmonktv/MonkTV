@@ -1,4 +1,4 @@
-// FakePlaybackController: records every call and keeps a PlaybackState, no player, no media, no network (DESIGN §5.18).
+// FakePlaybackController: records every call and keeps a PlaybackState, no player, no media, no network.
 import { emptyTracks, makeError, type PlaybackReasonCode } from '@monktv/player-core';
 import type { PlaybackController, PlaybackState, PlayTarget, ReadTarget, Rect, RowView } from '../contracts';
 import { itemKeyOf } from '../data/item-key';

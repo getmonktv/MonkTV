@@ -1,5 +1,5 @@
 // Root component: the AppServices provider (ServicesContext from w0), the single persistent player layer outside the
-// stack (DESIGN §5.12) and, above it, the shell with the screen stack. The root carries the page background; the shell is
+// stack and, above it, the shell with the screen stack. The root carries the page background; the shell is
 // transparent, so the video shows wherever the top screen leaves its area transparent (Player, Live preview pane).
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';

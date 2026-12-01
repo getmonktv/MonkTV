@@ -33,7 +33,7 @@ export class StalkerError extends Error {
 export const isStalkerError = (e: unknown, code?: StalkerErrorCode): e is StalkerError =>
   !!e && (e as { name?: unknown }).name === 'StalkerError' && (!code || (e as StalkerError).code === code);
 
-/** The documented client headers (R-stalker §1.2: Kodi and ARVIO). Both can be replaced per source. */
+/** The documented client headers (Kodi and ARVIO). Both can be replaced per source. */
 export const USER_AGENT = 'Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG200 stbapp ver: 2 rev: 250 Safari/533.3';
 export const X_USER_AGENT = 'Model: MAG250; Link: WiFi';
 

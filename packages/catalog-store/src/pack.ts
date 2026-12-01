@@ -1,4 +1,4 @@
-// Packing of sink batches into columns (DESIGN §2.2, §2.7, §2.8). One SectionBuilder per kind; a PrefixTable per
+// Packing of sink batches into columns. One SectionBuilder per kind; a PrefixTable per
 // source shared by icons and URL locators (Uint16 ids, Uint32 above 65,535 entries).
 import { SECRET_PARAM_RE, parseQuery } from '@monktv/source-core';
 import type { Category, EpisodeRow, Locator, MediaKind, PlayExtras, RemoteId, RowOf } from '@monktv/source-core';
@@ -91,7 +91,7 @@ export function splitUrl(url: string, ref?: SecretRef): [string, string] {
 const SENSITIVE_KEY_RE = /auth|cookie|token|secret|pass|key|session|sig/i;
 
 /** Credential parts of a free-form string (catch-up source, header value, DRM property): userinfo, an Xtream-shaped
- *  `/live|movie|series|timeshift/U/P/` pair and credential-like query values (DESIGN §2: credentials never enter a chunk). */
+ *  `/live|movie|series|timeshift/U/P/` pair and credential-like query values (credentials never enter a chunk). */
 export function scrubText(s: string, ref: SecretRef): string {
   let out = s.replace(/^([a-z][a-z0-9+.-]*:\/\/)([^/?#@\s]+)@/i, (_m, a: string, ui: string) => `${a}${ref(ui)}@`);
   out = out.replace(/\/(live|movie|series|timeshift)\/([^/?#]+)\/([^/?#]+)\//gi, (m, k: string, u: string, p: string) =>
@@ -270,7 +270,7 @@ export class SectionBuilder {
     cols.set('flags', this.flags.done());
     cols.set('ext', this.ext.done());
     if (this.num.used) cols.set('num', this.num.done());
-    // CSR categories, provider order. Row cats are indices into the categories array (DESIGN §2.1 `cats`).
+    // CSR categories, provider order. Row cats are indices into the categories array.
     const C = this.cats.length;
     const off = new Uint32Array(C + 1);
     const rc = this.rowCats.a, ro = this.rowCatOff.a;

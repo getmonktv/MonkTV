@@ -624,7 +624,7 @@ describe('hot export, caches, user state, recovery', () => {
   });
 });
 
-describe('credentials outside the play URL (DESIGN §2: no secret in any chunk)', () => {
+describe('credentials outside the play URL (no secret in any chunk)', () => {
   const SECRETS = ['SECRETTOK', 'zzuser', 'zzpass', 'pw9', 'SECRETBEARER', 'SECRETCOOKIE', 'SECRETLIC', 'ICONTOK', 'EPTOK'];
   const extras: PlayExtras[] = [
     { catchup: { type: 'default', days: 3, source: 'http://cu.example.invalid/arch/{utc}.ts?token=SECRETTOK&x={duration}' } },

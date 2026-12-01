@@ -1,4 +1,4 @@
-// DOM helpers of the web/TV targets (DESIGN §5.8, §6): perf marks, the global keydown subscription, the React root
+// DOM helpers of the web/TV targets: perf marks, the global keydown subscription, the React root
 // element, the device locale, the debug handle and classic scripts. Shared code reaches the DOM only through this seam.
 // No imports: data-worker.js carries loadClassicScript.
 /** performance.mark where it exists (perf harness reads the marks, §6). */

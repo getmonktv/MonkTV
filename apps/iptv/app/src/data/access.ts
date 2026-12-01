@@ -1,4 +1,4 @@
-// The one parental rule (DESIGN §5.3). Until the PIN is entered, the categories locked in Settings, the adult ones and the
+// The one parental rule. Until the PIN is entered, the categories locked in Settings, the adult ones and the
 // rows flagged adult are hidden in every screen: lists, counts, rows, favourites, history, Continue watching, search,
 // matches, the guide, CH± and channel numbers. The PIN opens all of them for this session (memory only); lockNow() closes
 // them again. Without a PIN they stay hidden: Settings is where one is set.
