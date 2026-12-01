@@ -19,6 +19,8 @@ METRO_MAX_WORKERS=2 ./gradlew :app:assembleRelease -PreactNativeArchitectures=ar
   position), `EXPO_PUBLIC_TUO_META_BASE` (metadata from a local server). They are inlined at build time.
 - `modules/stream-connections` (Kotlin, linked by Expo) cancels the requests of a closed stream, through react-native-video's
   experimental plugin API. After an update check that `setSrc` and `buildMediaSource` still call it (DESIGN §2.4).
+- What a user sees on a phone: `scripts/apk.sh <out.apk>`, then `spike/android-ui.sh <out.apk>` (real touches on the normal app,
+  an emulator without sound). Look at the pictures in `ios-build/tap-android-*.png`. `spike/android.sh` only counts requests.
 - After updating react-native-video or Media3, count the requests of a refused stream and of a dropped one again.
 
 ## iPhone
