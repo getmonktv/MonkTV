@@ -1,13 +1,15 @@
 {
   "name": "@monktv/player-subs-ass",
   "version": "0.1.0",
+  "private": true,
   "description": "Optional ASS/SSA subtitle renderer for @monktv/player-web, built on JASSUB (libass WASM). Not referenced by the TV presets.",
-  "license": "MIT",
   "type": "module",
   "sideEffects": false,
-  "files": ["dist", "LICENSE", "THIRD_PARTY_NOTICES"],
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

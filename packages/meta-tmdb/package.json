@@ -1,15 +1,10 @@
 {
   "name": "@monktv/meta-tmdb",
   "version": "0.1.0",
+  "private": true,
   "description": "TMDB v3 metadata provider (user API key, plain GETs) for @monktv/meta-core.",
-  "license": "MIT",
   "type": "module",
   "sideEffects": false,
-  "files": [
-    "dist",
-    "LICENSE",
-    "THIRD_PARTY_NOTICES"
-  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

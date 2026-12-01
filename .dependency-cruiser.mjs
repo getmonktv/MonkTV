@@ -1,4 +1,4 @@
-// The layers of the shared app (docs/architecture.md). `pnpm lint:arch` fails when an import goes the wrong way.
+// The layers of the shared app. `pnpm lint` fails when an import goes the wrong way.
 const APP = '^apps/iptv/app/src';
 const TEST = '(\\.test\\.tsx?$|testkit\\.tsx?$|/testing/|/integration/)';
 const below = (name, from, to, comment) => ({

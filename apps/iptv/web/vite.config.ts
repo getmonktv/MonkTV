@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { defineConfig, transformWithEsbuild, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import legacy from '@vitejs/plugin-legacy';
-import { noCrossoriginOnLegacyTags } from '../../../scripts/lib/no-crossorigin';
+import { noCrossoriginOnLegacyTags } from './no-crossorigin';
 import { WEB_DIR, outDirOf, targetFile, targetOf } from './vite.shared';
 
 // plugin-legacy's babel pass targets chrome 68, which parses object spread and optional catch binding, so those reach
@@ -50,7 +50,7 @@ export default defineConfig(({ mode }) => {
       emptyOutDir: true,
       sourcemap: true,
       // Lazy chunks get a `chunk-` prefix, so the entry is the only `index-*.js` (`index-legacy-*.js` on TV) and the
-      // size-limit "initial UI JS" globs measure exactly the entry (screens are `screens/<id>/index.tsx` chunks).
+      // index-*.js is exactly the entry (screens are `screens/<id>/index.tsx` chunks).
       rollupOptions: { output: { chunkFileNames: 'assets/chunk-[name]-[hash].js' } },
       ...(tv ? {} : { target: ['chrome68', 'edge79', 'firefox78', 'safari15'] }),
     },

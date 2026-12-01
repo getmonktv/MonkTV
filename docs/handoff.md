@@ -20,7 +20,8 @@
 - **Platforms:** tvOS, desktop, VIDAA and Vega OS are missing.
 - **Web size:** initial JS is ~220 kB gzipped (TVs ~268 kB).
 - **App ids and saved data** still use the old name (`dev.tuo.*`, `tuo-*`). Settle them before release; changing them later loses user data.
-- **Before release:** the APK uses a debug key, MPVKit is LGPL, and TMDB's free API is non-commercial and needs attribution.
+- **Before release:** the APK uses a debug key, MPVKit is LGPL, TMDB's free API is non-commercial and needs
+  attribution, and third-party license notices must be added.
 - Code comments may cite deleted docs (`DESIGN §…`, `R-*`, `A-*`): ignore and remove them.
 
 ## Not verified

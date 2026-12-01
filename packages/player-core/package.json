@@ -1,15 +1,10 @@
 {
   "name": "@monktv/player-core",
   "version": "0.1.0",
+  "private": true,
   "description": "Engine-agnostic core of @monktv/player: types, source classification, engine selection, canPlay evaluation, error taxonomy, generated capability tables. Zero runtime dependencies, no DOM.",
-  "license": "MIT",
   "type": "module",
   "sideEffects": false,
-  "files": [
-    "dist",
-    "LICENSE",
-    "THIRD_PARTY_NOTICES"
-  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

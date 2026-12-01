@@ -12,7 +12,7 @@ import type { BuildTarget, PlayRequest, PlayResolver, ResolveContext } from '@mo
 import type { JellyfinCfg } from './descriptor';
 
 // Shared with the root entry. They live here, not in a module of their own: a chunk shared by both entries would be in
-// the UI bundle, where tests/preset-contents.mjs only allows descriptor.* and resolver.* files of a source package.
+// the UI bundle, where tests/build-contents.mjs only allows descriptor.* and resolver.* files of a source package.
 const CLIENT_VERSION = '0.1.0';
 export const enc = encodeURIComponent;
 export const baseOf = (cfg: JellyfinCfg): string => cfg.base.replace(/\/+$/, '');

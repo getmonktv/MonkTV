@@ -10,6 +10,5 @@ export default defineConfig({
       'tests/iptv-mock/test/**/*.test.ts',
     ],
     environment: 'node',
-    typecheck: { enabled: true, include: ['packages/*/test/**/*.test-d.ts'], tsconfig: './tsconfig.typetest.json' },
   },
 });

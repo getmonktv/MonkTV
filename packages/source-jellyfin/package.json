@@ -1,15 +1,10 @@
 {
   "name": "@monktv/source-jellyfin",
   "version": "0.1.0",
+  "private": true,
   "description": "Jellyfin library source plugin for @monktv/source-core: sign-in, paged films and series, details, direct-play resolver.",
-  "license": "MIT",
   "type": "module",
   "sideEffects": false,
-  "files": [
-    "dist",
-    "LICENSE",
-    "THIRD_PARTY_NOTICES"
-  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

@@ -6,24 +6,20 @@ playwright-report/
 *.log
 .DS_Store
 
-# generated: build products, test videos and certificates
+# generated
 /.build/
 /test-media/
 /test-streams/
-fixtures/certs/
+certs/
+.certs/
 fixtures/iptv/out/
+
+# private
+.env*
+*.local.*
+/*.m3u*
 *.apk
 *.ipa
-
-# never commit provider data, credentials or signing files
-.env
-.env.*
-.secrets/
-*.secret
-*.local.mjs
-live-data/
-/*.m3u
-/*.m3u8
 *.mobileprovision
 *.p12
 *.keystore

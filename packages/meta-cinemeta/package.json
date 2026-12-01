@@ -1,15 +1,10 @@
 {
   "name": "@monktv/meta-cinemeta",
   "version": "0.1.0",
+  "private": true,
   "description": "Keyless Cinemeta metadata provider (opt-in) for @monktv/meta-core.",
-  "license": "MIT",
   "type": "module",
   "sideEffects": false,
-  "files": [
-    "dist",
-    "LICENSE",
-    "THIRD_PARTY_NOTICES"
-  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

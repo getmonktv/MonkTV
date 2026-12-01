@@ -1,15 +1,10 @@
 {
   "name": "@monktv/stremio-addon",
   "version": "0.1.0",
+  "private": true,
   "description": "Client of the Stremio add-on protocol: manifests, catalogues and direct http(s) streams of add-ons the user installs.",
-  "license": "MIT",
   "type": "module",
   "sideEffects": false,
-  "files": [
-    "dist",
-    "LICENSE",
-    "THIRD_PARTY_NOTICES"
-  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

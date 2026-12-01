@@ -1,15 +1,10 @@
 {
   "name": "@monktv/player-web",
   "version": "0.1.0",
+  "private": true,
   "description": "Web runtime of @monktv/player: createPlayer for <video>, runtime probe, lazily loaded engine adapters (html-video, hls.js, Shaka, mpegts.js).",
-  "license": "MIT",
   "type": "module",
   "sideEffects": false,
-  "files": [
-    "dist",
-    "LICENSE",
-    "THIRD_PARTY_NOTICES"
-  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

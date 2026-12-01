@@ -9,7 +9,7 @@ pnpm install && pnpm build   # rebuild after changes in packages/
 pnpm fixtures                # test videos, needs ffmpeg
 pnpm iptv:build              # web, Tizen, webOS
 pnpm iptv:mock               # fake provider, port 4100
-pnpm check && pnpm typecheck && pnpm lint:app
+pnpm check                   # build, lint, types, unit tests, web and TV bundles
 pnpm iptv:e2e                # browsers (first: pnpm exec playwright install)
 pnpm iptv:e2e:connections    # one-connection rule, ~27 min
 ```

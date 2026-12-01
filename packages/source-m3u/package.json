@@ -1,15 +1,10 @@
 {
   "name": "@monktv/source-m3u",
   "version": "0.1.0",
+  "private": true,
   "description": "Streaming M3U / M3U_plus source plugin for @monktv/source-core.",
-  "license": "MIT",
   "type": "module",
   "sideEffects": false,
-  "files": [
-    "dist",
-    "LICENSE",
-    "THIRD_PARTY_NOTICES"
-  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
