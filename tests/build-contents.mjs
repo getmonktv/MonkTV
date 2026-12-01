@@ -20,10 +20,8 @@ const UI_DENY = [
   ['source-jellyfin root entry', ROOT_ENTRY('source-jellyfin')],
   ['htmlparser2', pnpmPkg('htmlparser2')], ['fflate', pnpmPkg('fflate')], ['@streamparser/json', pnpmPkg('@streamparser/json')],
   ['source-core ./json-stream', /packages\/source-core\/(dist|src)\/json-stream\./], ['epg-xmltv', /packages\/epg-xmltv\//],
-  // The app has no ASS support yet. DESIGN §1.4 allows web to load subs-ass lazily: the change that adds it must move both rules back to TV_DENY.
-  ['jassub', pnpmPkg('jassub')], ['subs-ass', /packages\/player-subs-ass\//],
 ];
-const TV_DENY = [['shaka-player', pnpmPkg('shaka-player')], ['features/pip|airplay', /packages\/player-web\/(dist|src)\/features\/(pip|airplay)/]];
+const TV_DENY = [['shaka-player', pnpmPkg('shaka-player')]];
 /** Add-ons stay on the UI thread: their URLs and streams never go to the worker. */
 const WORKER_DENY = [['stremio-addon', /packages\/stremio-addon\//], ['react', pnpmPkg('react')], ['react-dom', pnpmPkg('react-dom')], ['react-native-web', pnpmPkg('react-native-web')], ['@monktv/player-web', /packages\/player-web\/(dist|src)\//]];
 /** Only in the EPG addon, never in the data worker. */

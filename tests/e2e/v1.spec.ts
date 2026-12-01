@@ -27,7 +27,7 @@ test('SRT sidecar: typed non-fatal UNSUPPORTED_SUBTITLE_FORMAT (Q2 gate: media-c
   expect(await addSub(page, { content: SRT, format: 'srt', language: 'en' })).toEqual({ ok: false, code: 'UNSUPPORTED_SUBTITLE_FORMAT', fatal: false, format: 'srt' });
 });
 
-test('ASS without @monktv/player-subs-ass: typed error, playback continues (no text parser in v1)', async ({ page }) => {
+test('ASS without a renderer: typed error, playback continues (no text parser in v1)', async ({ page }) => {
   await ready(page);
   expect(await addSub(page, { content: ASS, format: 'ass', language: 'en' })).toEqual({ ok: false, code: 'UNSUPPORTED_SUBTITLE_FORMAT', fatal: false, format: 'ass' });
   expect(await page.evaluate(() => (window as any).__lab.player.getState().status)).not.toBe('error');
@@ -50,36 +50,6 @@ test('ASS renderer routing: an unavailable renderer (no OffscreenCanvas/WASM) de
     return { a, attached, b: b.id, listed: lab.player.getState().tracks.text.some((t: any) => t.id === 'ass:1') };
   }, ASS);
   expect(r).toEqual({ a: 'UNSUPPORTED_SUBTITLE_FORMAT', attached: 0, b: 'ass:1', listed: true });
-});
-
-test('features: fullscreen / PiP / Media Session / AirPlay are feature-detected (no UA sniffing)', async ({ page, browserName }) => {
-  await ready(page);
-  const r = await page.evaluate(() => {
-    const lab = (window as any).__lab;
-    const v = document.querySelector('video')!;
-    const f = lab.features;
-    const off = f.bindMediaSession(lab.player, { title: 'Lab' });
-    const meta = 'mediaSession' in navigator ? navigator.mediaSession.metadata?.title ?? null : null;
-    off();
-    return {
-      fs: f.fullscreenSupport(v), pip: f.pipSupport(v), ms: f.mediaSessionSupported(), air: f.airplaySupported(), meta,
-      // Independent ground truth from the same globals, so the test holds on any engine version.
-      truth: {
-        fs: typeof v.requestFullscreen === 'function' ? 'element' : typeof (v as any).webkitEnterFullscreen === 'function' ? 'webkit-video' : 'none',
-        pipStd: typeof (v as any).requestPictureInPicture === 'function',
-        pipWk: typeof (v as any).webkitSetPresentationMode === 'function',
-        ms: 'mediaSession' in navigator,
-        air: 'WebKitPlaybackTargetAvailabilityEvent' in window,
-      },
-    };
-  });
-  expect(r.fs).toBe(r.truth.fs);
-  expect(r.pip).toBe(r.truth.pipStd ? 'standard' : r.truth.pipWk ? 'webkit' : 'none');
-  expect(r.ms).toBe(r.truth.ms);
-  expect(r.air).toBe(r.truth.air);
-  if (r.ms) expect(r.meta).toBe('Lab');
-  if (browserName === 'chromium') expect({ fs: r.fs, pip: r.pip, ms: r.ms, air: r.air }).toEqual({ fs: 'element', pip: 'standard', ms: true, air: false });
-  if (browserName === 'firefox') expect({ fs: r.fs, air: r.air }).toEqual({ fs: 'element', air: false });
 });
 
 test('Q8 HLS engine order: native first only with ManagedMediaSource (or without any MSE), else hls.js', async ({ page, browserName }) => {

@@ -328,7 +328,6 @@ export const caps = {
 } as const satisfies CapsTable;
 
 export const engineOrder = caps.engineOrder;
-export default caps;
 `; };
 write('web', table('web', false, policies.web, 'https', out));
 write('tizen', table('tizen', true, policies.tv('tizen'), 'file', { tizen: tvTable('tizen') }));

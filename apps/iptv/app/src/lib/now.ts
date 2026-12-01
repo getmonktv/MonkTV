@@ -32,9 +32,3 @@ export function useNowSec(): number {
   }, []);
   return useNowStore((s) => s.nowSec);
 }
-
-/** Forces a tick now (tests, resume from background). */
-export function refreshNow(): void {
-  const skew = useNowStore.getState().skewMs;
-  useNowStore.setState({ nowSec: Math.floor((Date.now() + skew) / 1000) });
-}

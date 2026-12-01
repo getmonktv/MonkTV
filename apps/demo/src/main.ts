@@ -1,14 +1,10 @@
 // Q6 demo: the open web always uses presets/web (caps + engine order + adapters; libraries stay lazy).
 import { createPlayer } from '@monktv/player-web';
 import * as preset from '@monktv/player-web/presets/web';
-import { fullscreenSupport } from '@monktv/player-web/features/fullscreen';
-import { pipSupport } from '@monktv/player-web/features/pip';
-import { bindMediaSession, mediaSessionSupported } from '@monktv/player-web/features/media-session';
-import { airplaySupported, hlsjsAirplay } from '@monktv/player-web/features/airplay';
 import type { EngineAdapter, Player, PlayerEvents, PlayerOptions, PlayerSource } from '@monktv/player-web';
 
 const ALL: EngineAdapter[] = preset.engines;
-const BASE: Partial<PlayerOptions> = { caps: preset.caps, engineConfig: { hlsjsSetup: hlsjsAirplay } };
+const BASE: Partial<PlayerOptions> = { caps: preset.caps };
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const A = location.origin.startsWith('https') ? 'http://localhost:4000' : location.origin;
 const B = 'http://127.0.0.1:4001';
@@ -158,7 +154,6 @@ const lab = {
   },
   log,
   A, B, x,
-  features: { fullscreenSupport, pipSupport, mediaSessionSupported, airplaySupported, bindMediaSession },
 };
 (window as unknown as { __lab: typeof lab }).__lab = lab;
 init();

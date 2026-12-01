@@ -115,4 +115,3 @@ export const mpegtsEngine: EngineAdapter = {
     return new MpegtsInstance(ctx, (mod.default ?? mod) as MpegtsNs);
   },
 };
-export default mpegtsEngine;

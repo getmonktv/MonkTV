@@ -46,7 +46,7 @@ export const Backdrop = memo(function Backdrop({ uri, testID, onBroken }: {
   );
 });
 
-export function RatingChip({ value, testID }: { value: number; testID?: string }): ReactElement {
+function RatingChip({ value, testID }: { value: number; testID?: string }): ReactElement {
   const { locale, target } = useServices();
   const st = styles(useUi(target.deviceClass));
   return <View style={[st.chip, st.gold]} testID={testID}><Text style={st.goldText}>{`★ ${ratingText(value, locale)}`}</Text></View>;

@@ -601,7 +601,7 @@ export interface PlayerOptions {
    * Without it the player relies on runtime probes only. Nothing imports a caps table implicitly.
    */
   caps?: CapsTable;
-  /** Renderers for sidecar formats the engine cannot show (e.g. ASS via @monktv/player-subs-ass). */
+  /** Renderers for sidecar formats the engine cannot show. */
   subtitleRenderers?: SubtitleRenderer[];
   plugins?: PlayerPlugin[];
   /** Forces one registered engine (canPlay/load consider only that one). Default 'auto'. */

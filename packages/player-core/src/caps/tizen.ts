@@ -34,4 +34,3 @@ export const caps = {
 } as const satisfies CapsTable;
 
 export const engineOrder = caps.engineOrder;
-export default caps;

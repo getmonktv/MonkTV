@@ -26,7 +26,6 @@
   "dependencies": {
     "@legendapp/list": "3.7.2",
     "@noriginmedia/norigin-spatial-navigation": "3.4.0",
-    "@tanstack/react-query": "5.107.1",
     "@monktv/catalog-store": "workspace:0.1.0",
     "@monktv/epg-xmltv": "workspace:0.1.0",
     "@monktv/meta-cinemeta": "workspace:0.1.0",
@@ -34,7 +33,6 @@
     "@monktv/meta-core": "workspace:0.1.0",
     "@monktv/meta-tmdb": "workspace:0.1.0",
     "@monktv/player-core": "workspace:0.1.0",
-    "@monktv/player-subs-srt": "workspace:0.1.0",
     "@monktv/player-web": "workspace:0.1.0",
     "@monktv/source-core": "workspace:0.1.0",
     "@monktv/source-jellyfin": "workspace:0.1.0",

@@ -10,10 +10,6 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./probe": {
-      "types": "./dist/probe.d.ts",
-      "import": "./dist/probe.js"
-    },
     "./engines/html-video": {
       "types": "./dist/engines/html-video.d.ts",
       "import": "./dist/engines/html-video.js"
@@ -22,17 +18,9 @@
       "types": "./dist/engines/hlsjs.d.ts",
       "import": "./dist/engines/hlsjs.js"
     },
-    "./engines/hlsjs-light": {
-      "types": "./dist/engines/hlsjs-light.d.ts",
-      "import": "./dist/engines/hlsjs-light.js"
-    },
     "./engines/shaka": {
       "types": "./dist/engines/shaka.d.ts",
       "import": "./dist/engines/shaka.js"
-    },
-    "./engines/shaka-dash": {
-      "types": "./dist/engines/shaka-dash.d.ts",
-      "import": "./dist/engines/shaka-dash.js"
     },
     "./engines/mpegts": {
       "types": "./dist/engines/mpegts.d.ts",
@@ -49,22 +37,6 @@
     "./presets/webos": {
       "types": "./dist/presets/webos.d.ts",
       "import": "./dist/presets/webos.js"
-    },
-    "./features/fullscreen": {
-      "types": "./dist/features/fullscreen.d.ts",
-      "import": "./dist/features/fullscreen.js"
-    },
-    "./features/media-session": {
-      "types": "./dist/features/media-session.d.ts",
-      "import": "./dist/features/media-session.js"
-    },
-    "./features/pip": {
-      "types": "./dist/features/pip.d.ts",
-      "import": "./dist/features/pip.js"
-    },
-    "./features/airplay": {
-      "types": "./dist/features/airplay.d.ts",
-      "import": "./dist/features/airplay.js"
     },
     "./package.json": "./package.json"
   },
