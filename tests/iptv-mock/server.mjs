@@ -30,7 +30,7 @@ function findStreams() {
   if (process.env.TUO_TEST_STREAMS) return process.env.TUO_TEST_STREAMS;
   let d = WS;
   for (let k = 0; k < 8; k++) { const p = join(d, 'test-streams'); if (existsSync(join(p, 'ts_h264_aac.ts'))) return p; const up = dirname(d); if (up === d) break; d = up; }
-  return resolve(WS, '../../test-streams');
+  return resolve(WS, 'test-streams');
 }
 const STREAMS = findStreams();
 const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');

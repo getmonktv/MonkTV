@@ -2,7 +2,7 @@
 # Test only. spike/android.sh [build]: the real app (spike-app.tsx, muted) on the Android TV emulator, as app-driver.mjs tests
 # the iPhone one. Low priority; only emulator-5580 is used, without sound, and it is always shut down.
 set -u
-N=${0:a:h:h}; ROOT=${N:h:h:h:h:h:h}; OUT=$ROOT/ios-build; export ANDROID_HOME=$HOME/Library/Android/sdk ANDROID=emulator-5580
+N=${0:a:h:h}; ROOT=${N:h:h:h}; OUT=$ROOT/.build; export ANDROID_HOME=$HOME/Library/Android/sdk ANDROID=emulator-5580
 export JAVA_HOME=/opt/homebrew/opt/openjdk@17 CI=1 NODE_ENV=production EXPO_NO_TELEMETRY=1 APP_TARGET=tv EXPO_TV=1 METRO_MAX_WORKERS=2 CMAKE_BUILD_PARALLEL_LEVEL=2
 A=(adb -s $ANDROID); APK=$OUT/android-test.apk; mkdir -p $OUT
 low() { for i in {1..90}; do l=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ $l -lt $1 ] && return 0; sleep 10; done; echo "the load stayed at $l: stopped"; return 1; }

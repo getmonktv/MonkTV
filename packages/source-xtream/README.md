@@ -4,7 +4,7 @@ Xtream Codes `player_api.php` source plugin for `@tuo/source-core`: a thin clien
 per-category fallback, the play/catch-up resolver and the get.php → Xtream upgrade (detect + one-request probe; the
 record orchestration itself is `addSource` in source-core).
 
-Status: **implemented** (w2-source-xtream). Normative: `pkg-design/w3/DESIGN.md` §2.1-§2.4, §2.6-§2.8, §3, §5.6.
+Status: **implemented** (w2-source-xtream). Normative: `docs/design/iptv-app.md` §2.1-§2.4, §2.6-§2.8, §3, §5.6.
 
 ## Entry points
 

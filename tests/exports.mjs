@@ -27,7 +27,7 @@ export const MATRIX = [
 ];
 const PRESET_PEERS = { web: ['hls.js', 'mpegts.js', 'shaka-player'], tizen: ['hls.js', 'mpegts.js'], webos: ['hls.js', 'mpegts.js'] };
 
-const web = resolve(root, 'packages/web');
+const web = resolve(root, 'packages/player-web');
 const exp = JSON.parse(readFileSync(resolve(web, 'package.json'), 'utf8')).exports;
 const fakeCtx = { makeError: (code, partial = {}) => ({ code, ...partial }), options: {}, signal: { aborted: false, addEventListener() {}, removeEventListener() {} } };
 let failed = 0;
@@ -52,7 +52,7 @@ for (const [p, peers] of Object.entries(PRESET_PEERS)) {
   check(need.join() === peers.slice().sort().join(), `presets/${p} needs peers: ${need.join(', ')}`);
   check(mod.caps.id === p, `presets/${p} uses caps table '${mod.caps.id}'`);
 }
-const ass = await import(resolve(root, 'packages/subs-ass/dist/index.js'));
+const ass = await import(resolve(root, 'packages/player-subs-ass/dist/index.js'));
 check(typeof ass.assRenderer === 'function', '@tuo/player-subs-ass imports with jassub missing (jassub is loaded lazily)');
 
 // Every package with an exports map: each subpath's files exist, the module imports, and it exports something

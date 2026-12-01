@@ -15,7 +15,7 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const STREAMS = resolve(ROOT, '../../test-streams');
+const STREAMS = resolve(ROOT, 'test-streams');
 const DEMO = resolve(ROOT, 'apps/demo/dist');
 const PORT_A = Number(process.env.PORT_A ?? 4000);
 const PORT_B = Number(process.env.PORT_B ?? 4001);

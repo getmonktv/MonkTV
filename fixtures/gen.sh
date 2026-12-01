@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Generates test streams into player-lab/test-streams (gitignored). Requires ffmpeg (tested with Homebrew ffmpeg 8.x).
+# Generates test streams into test-streams/ (gitignored). Requires ffmpeg (tested with Homebrew ffmpeg 8.x).
 # Live HLS and live TS are produced at request time by tests/server.mjs from these files.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-OUT="${OUT:-$HERE/../../../test-streams}"
+OUT="${OUT:-$HERE/../test-streams}"
 mkdir -p "$OUT"
 cd "$OUT"
 FF="ffmpeg -hide_banner -loglevel error -y"

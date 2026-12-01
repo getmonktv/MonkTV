@@ -3,10 +3,10 @@
 # `ENTRY=index.ts spike/run.sh build` (silent, no test entry) on the iPhone simulator. FRESH=1 removes it first.
 # FILMS=<files, comma separated> (an MKV, an MP4 with its index at the end, a 4K film). The simulator is always shut down.
 set -u
-N=${0:a:h:h}; ROOT=${N:h:h:h:h:h:h}; OUT=$ROOT/ios-build; U=${SIM:-1ED870E0-1E14-4ED7-8D92-9BE92756280E}
+N=${0:a:h:h}; ROOT=${N:h:h:h}; OUT=$ROOT/.build; U=${SIM:-1ED870E0-1E14-4ED7-8D92-9BE92756280E}
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer LANG=en_US.UTF-8
-M=$ROOT/player-lab/test-media
-export FILMS=${FILMS:-$M/19_mkv_h264_ac3_10min.mkv,$OUT/films/tail.mp4,$M/36_mkv_h264_ac3_4k_50mbps.mkv}
+M=$ROOT/test-media
+export FILMS=${FILMS:-$M/19_mkv_h264_ac3_10min.mkv,$M/40_mp4_index_at_the_end.mp4,$M/36_mkv_h264_ac3_4k_50mbps.mkv}
 APP=$OUT/derived/Build/Products/Release-iphonesimulator/Tuo.app
 grep -q "localhost:8097" $APP/main.jsbundle && { echo "this is the test entry: build with ENTRY=index.ts"; exit 1; }
 for i in {1..60}; do [ $(sysctl -n vm.loadavg | awk '{print int($2)}') -lt 10 ] && break; sleep 10; done

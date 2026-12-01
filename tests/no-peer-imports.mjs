@@ -6,7 +6,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const pkgs = resolve(dirname(fileURLToPath(import.meta.url)), '../packages');
-const dist = resolve(pkgs, 'web/dist');
+const dist = resolve(pkgs, 'player-web/dist');
 const PEER = /(?:import\s*\(\s*|from\s*|import\s*)["'](hls\.js|shaka-player|mpegts\.js|media-captions|jassub|@tuo\/player-core\/caps\/[a-z]+)(?:\/[^"']*)?["']/;
 let failed = false;
 
@@ -51,12 +51,12 @@ const RULES = [
   ...['source-m3u', 'source-xtream', 'source-stalker', 'source-jellyfin'].map((d) => [d, 'descriptor.js', (s, dyn) =>
     dyn ? `descriptor has a dynamic import of '${s}'` : s !== pkgOf(s) || !CONTRACTS.includes(s) ? `descriptor references '${s}' (only ${CONTRACTS.join(', ')} roots allowed)` : null]),
   ...['index.js', 'resolver.js'].map((e) => ['source-stalker', e, (s) => (pkgOf(s) !== '@tuo/source-core' ? `references '${s}'` : null)]),
-  ['web', 'index.js', (s) => (pkgOf(s) === 'subsrt-ts' || /native/.test(s) ? `player-web root references '${s}'` : null)],
+  ['player-web', 'index.js', (s) => (pkgOf(s) === 'subsrt-ts' || /native/.test(s) ? `player-web root references '${s}'` : null)],
   // Each build has only its own runtime: no web engine in the native one, and React and react-native-video only in ./surface.
-  ['native', 'index.js', (s) => (s !== '@tuo/player-core' ? `player-native root references '${s}'` : null)],
-  ['native', 'surface.js', (s) => (!['react', 'react-native-video', '@tuo/player-core'].includes(s) ? `player-native surface references '${s}'` : null)],
-  ['web', 'probe.js', (s) => (pkgOf(s) === 'subsrt-ts' ? `player-web probe references '${s}'` : null)],
-  ['subs-srt', 'index.js', (s, dyn) => (pkgOf(s) === 'subsrt-ts' && !dyn ? `static import of '${s}' (must be a lazy import())` : null)],
+  ['player-native', 'index.js', (s) => (s !== '@tuo/player-core' ? `player-native root references '${s}'` : null)],
+  ['player-native', 'surface.js', (s) => (!['react', 'react-native-video', '@tuo/player-core'].includes(s) ? `player-native surface references '${s}'` : null)],
+  ['player-web', 'probe.js', (s) => (pkgOf(s) === 'subsrt-ts' ? `player-web probe references '${s}'` : null)],
+  ['player-subs-srt', 'index.js', (s, dyn) => (pkgOf(s) === 'subsrt-ts' && !dyn ? `static import of '${s}' (must be a lazy import())` : null)],
   // epg-xmltv: htmlparser2 is its root dependency (src/sax.ts); fflate only through ./gunzip, and only as a lazy import().
   ['epg-xmltv', 'index.js', (s) => (pkgOf(s) === 'fflate' ? `root references '${s}'` : null)],
   ['epg-xmltv', 'gunzip.js', (s, dyn) => (pkgOf(s) === 'fflate' && !dyn ? `static import of '${s}' (must be a lazy import())` : null)],

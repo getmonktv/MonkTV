@@ -2,7 +2,7 @@
 
 Deterministic, synthetic Xtream / M3U / XMLTV / Stalker / TMDB / Cinemeta data for tests and the local mock
 (`tests/iptv-mock/server.mjs`). Nothing here comes from a real provider: names are assembled from invented word
-lists (`lib/words.mjs`), and only the *patterns and counts* follow the provider profile in `pkg-design/w3/R-data.md`.
+lists (`lib/words.mjs`), and only the *patterns and counts* follow a profile measured once on a real provider.
 The only credentials are the synthetic `u1` / `p@ss/1` (and `stbuser`/`stbpass`, MAC `00:1A:79:12:34:56` for Stalker).
 
 ```sh

@@ -265,10 +265,10 @@ importers:
     dependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../../packages/core
+        version: link:../../packages/player-core
       '@tuo/player-web':
         specifier: workspace:0.1.0
-        version: link:../../packages/web
+        version: link:../../packages/player-web
       hls.js:
         specifier: 1.7.4
         version: 1.7.4
@@ -314,13 +314,13 @@ importers:
         version: link:../../../packages/meta-tmdb
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../../../packages/core
+        version: link:../../../packages/player-core
       '@tuo/player-subs-srt':
         specifier: workspace:0.1.0
-        version: link:../../../packages/subs-srt
+        version: link:../../../packages/player-subs-srt
       '@tuo/player-web':
         specifier: workspace:0.1.0
-        version: link:../../../packages/web
+        version: link:../../../packages/player-web
       '@tuo/source-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-core
@@ -377,10 +377,10 @@ importers:
         version: link:../../../packages/meta-tmdb
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../../../packages/core
+        version: link:../../../packages/player-core
       '@tuo/player-native':
         specifier: workspace:0.1.0
-        version: link:../../../packages/native
+        version: link:../../../packages/player-native
       '@tuo/source-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-core
@@ -474,10 +474,10 @@ importers:
         version: link:../../../packages/meta-tmdb
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../../../packages/core
+        version: link:../../../packages/player-core
       '@tuo/player-web':
         specifier: workspace:0.1.0
-        version: link:../../../packages/web
+        version: link:../../../packages/player-web
       '@tuo/source-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-core
@@ -526,10 +526,10 @@ importers:
     dependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../../../packages/core
+        version: link:../../../packages/player-core
       '@tuo/player-web':
         specifier: workspace:0.1.0
-        version: link:../../../packages/web
+        version: link:../../../packages/player-web
       hls.js:
         specifier: 1.7.4
         version: 1.7.4
@@ -551,10 +551,10 @@ importers:
     dependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../../../packages/core
+        version: link:../../../packages/player-core
       '@tuo/player-web':
         specifier: workspace:0.1.0
-        version: link:../../../packages/web
+        version: link:../../../packages/player-web
       hls.js:
         specifier: 1.7.4
         version: 1.7.4
@@ -573,10 +573,10 @@ importers:
     dependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../../../packages/core
+        version: link:../../../packages/player-core
       '@tuo/player-web':
         specifier: workspace:0.1.0
-        version: link:../../../packages/web
+        version: link:../../../packages/player-web
     devDependencies:
       vite:
         specifier: 7.3.8
@@ -586,10 +586,10 @@ importers:
     dependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../../../packages/core
+        version: link:../../../packages/player-core
       '@tuo/player-web':
         specifier: workspace:0.1.0
-        version: link:../../../packages/web
+        version: link:../../../packages/player-web
       hls.js:
         specifier: 1.7.4
         version: 1.7.4
@@ -620,7 +620,7 @@ importers:
         specifier: workspace:0.1.0
         version: link:../source-core
 
-  packages/core: {}
+  packages/player-core: {}
 
   packages/epg-xmltv:
     dependencies:
@@ -648,7 +648,7 @@ importers:
     devDependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../core
+        version: link:../player-core
       '@tuo/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core
@@ -671,11 +671,11 @@ importers:
         specifier: workspace:0.1.0
         version: link:../source-core
 
-  packages/native:
+  packages/player-native:
     dependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../core
+        version: link:../player-core
     devDependencies:
       react:
         specifier: 19.3.0
@@ -695,13 +695,13 @@ importers:
     devDependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../core
+        version: link:../player-core
 
   packages/source-jellyfin:
     devDependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../core
+        version: link:../player-core
       '@tuo/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core
@@ -710,7 +710,7 @@ importers:
     devDependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../core
+        version: link:../player-core
       '@tuo/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core
@@ -725,7 +725,7 @@ importers:
     devDependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../core
+        version: link:../player-core
       '@tuo/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core
@@ -734,21 +734,21 @@ importers:
     devDependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../core
+        version: link:../player-core
       '@tuo/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core
 
-  packages/subs-ass:
+  packages/player-subs-ass:
     dependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../core
+        version: link:../player-core
       jassub:
         specifier: 2.5.38
         version: 2.5.38
 
-  packages/subs-srt:
+  packages/player-subs-srt:
     dependencies:
       subsrt-ts:
         specifier: 2.1.3
@@ -756,13 +756,13 @@ importers:
     devDependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../core
+        version: link:../player-core
 
-  packages/web:
+  packages/player-web:
     dependencies:
       '@tuo/player-core':
         specifier: workspace:0.1.0
-        version: link:../core
+        version: link:../player-core
     devDependencies:
       hls.js:
         specifier: 1.7.4

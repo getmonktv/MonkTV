@@ -1,6 +1,6 @@
 # IPTV app e2e + perf (unit w4-e2e-perf)
 
-Playwright suite for `apps/iptv/web/dist/{web,tizen,webos}` (DESIGN `pkg-design/w3/DESIGN.md` §6, §7.3). Always silent:
+Playwright suite for `apps/iptv/web/dist/{web,tizen,webos}` (DESIGN `docs/design/iptv-app.md` §6, §7.3). Always silent:
 Chromium `--mute-audio`, Firefox `media.volume_scale = 0`, and every page is opened with `?muted=1` (the player starts
 muted; WebKit has no mute flag, so this is its only guard). System volume is never touched.
 

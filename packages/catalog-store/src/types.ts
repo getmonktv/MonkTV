@@ -1,4 +1,4 @@
-// Contract types of @tuo/catalog-store, transcribed from pkg-design/w3/DESIGN.md §2.2 and §2.5.
+// Contract types of @tuo/catalog-store, transcribed from docs/design/iptv-app.md §2.2 and §2.5.
 // Helper types named by DESIGN but not spelled out (TtlCache, UserState, SearchHit, SearchToken, OpenReport, SortKey,
 // SearchOptions) are small structural types at the end of this file.
 import type {

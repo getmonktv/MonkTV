@@ -1,4 +1,4 @@
-// Regenerates the synthetic SRT corpus in this folder: `node packages/subs-srt/test/corpus/gen.mjs`.
+// Regenerates the synthetic SRT corpus in this folder: `node packages/player-subs-srt/test/corpus/gen.mjs`.
 // Every file is written by us (no third-party test files). The files are committed so the exact bytes (BOMs, CR, CRLF,
 // UTF-16, windows-1252, trailing blanks) are visible to reviewers; this script documents how each one was made.
 // Expectations live in ../cases.ts.
@@ -22,7 +22,7 @@ Hello there
 General greeting
 `);
 
-// ── The R-srt cases (pkg-design/w3/R-srt.md, "Corpus results"), rewritten ────────────────────────────────────────
+// ── The R-srt cases (docs/research/srt.md, "Corpus results"), rewritten ────────────────────────────────────────
 out('lf-basic.srt', base);
 out('crlf.srt', crlf(base));
 out('utf8-bom.srt', '﻿' + base);

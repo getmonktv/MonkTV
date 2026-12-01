@@ -1,7 +1,7 @@
 #!/bin/zsh
 # An unsigned IPA of the iPhone app (to be signed before it is installed): scripts/ipa.sh <output.ipa>. Low priority.
 set -eu
-N=${0:a:h:h}; ROOT=${N:h:h:h:h:h:h}; OUT=$ROOT/ios-build; TO=${1:?output .ipa}
+N=${0:a:h:h}; ROOT=${N:h:h:h}; OUT=$ROOT/.build; TO=${1:?output .ipa}
 for v in ${(k)parameters[(I)EXPO_PUBLIC_TUO_*]}; do unset $v; done # no test switch
 unset ENTRY_FILE APP_TARGET EXPO_TV 2>/dev/null || true
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer LANG=en_US.UTF-8 CI=1 NODE_ENV=production EXPO_NO_TELEMETRY=1 COCOAPODS_DISABLE_STATS=true METRO_MAX_WORKERS=2 REACT_NATIVE_NODE_MODULES_DIR=$N/node_modules

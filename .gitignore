@@ -1,9 +1,30 @@
-node_modules
-dist
-test-results
-playwright-report
+node_modules/
+dist/
+test-results/
+playwright-report/
 *.tsbuildinfo
-fixtures/certs
-fixtures/apps/*/dist
+*.log
+.DS_Store
+
+# generated: build products, test videos and certificates
+/.build/
+/test-media/
+/test-streams/
+fixtures/certs/
 fixtures/iptv/out/
-test-results/live-smoke.json
+*.apk
+*.ipa
+
+# never commit provider data, credentials or signing files
+.env
+.env.*
+.secrets/
+*.secret
+*.local.mjs
+live-data/
+/*.m3u
+/*.m3u8
+*.mobileprovision
+*.p12
+*.keystore
+*.jks

@@ -2,7 +2,7 @@
 
 Domain model and plugin contracts for @tuo IPTV sources: descriptors, sync sessions, play resolvers, HTTP lanes, connection guard, names, bounded JSON ingest. No DOM, no runtime deps on the root entry.
 
-Status: **implemented** (w1-source-core). Contract types are transcribed from `pkg-design/w3/DESIGN.md` (§2.1-§2.6, §2.8, §3).
+Status: **implemented** (w1-source-core). Contract types are transcribed from `docs/design/iptv-app.md` (§2.1-§2.6, §2.8, §3).
 `@tuo/player-core` is a peer dependency: types plus `redactUrl` / `redactHeaders` at runtime.
 
 ## Entry points

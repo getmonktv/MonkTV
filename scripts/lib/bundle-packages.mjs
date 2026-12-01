@@ -14,8 +14,8 @@ export function walk(dir, ext) {
 }
 
 const NM = /node_modules\/((?:@[^/]+\/)?[^/]+)\/(.*)$/;
-const WS = /packages\/player\/packages\/(core|web|subs-ass)\/(.*)$/;
-const WS_NAME = { core: '@tuo/player-core', web: '@tuo/player-web', 'subs-ass': '@tuo/player-subs-ass' };
+const WS = /\/packages\/(player-core|player-web|player-subs-ass)\/(.*)$/;
+const WS_NAME = { 'player-core': '@tuo/player-core', 'player-web': '@tuo/player-web', 'player-subs-ass': '@tuo/player-subs-ass' };
 
 /** Returns Map<package, Set<file inside the package>> for every source in every *.map under distDir. */
 export function bundlePackages(distDir) {

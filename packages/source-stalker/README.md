@@ -11,7 +11,7 @@ TV can recognise a portal and say that it needs the Android/iOS app.
 | `./resolver` | `stalkerResolver`: one `create_link` per attempt |
 
 `.` and `./resolver` share one chunk on purpose: they use the same session, in memory. Protocol facts and their sources are in
-`pkg-design/w3/R-stalker.md`. Everything here was tested against `tests/iptv-mock` and in-memory portals. **It has not been tried
+`docs/research/stalker.md`. Everything here was tested against `tests/iptv-mock` and in-memory portals. **It has not been tried
 on a real portal**, and the tests say nothing about compatibility with one.
 
 ## Identity and secrets

@@ -21,7 +21,7 @@ const GREETING: Cue = [3000, 4000, 'General greeting'];
 const ok2 = (file: string, note?: string): Case => ({ file, note, cues: 2, first: HELLO, last: GREETING, expected: 2 });
 
 export const CASES: Case[] = [
-  // R-srt cases (pkg-design/w3/R-srt.md), rewritten.
+  // R-srt cases (docs/research/srt.md), rewritten.
   ok2('lf-basic.srt'),
   ok2('crlf.srt'),
   ok2('utf8-bom.srt', 'bytes: TextDecoder strips the BOM (subsrt-ts alone drops cue 1)'),

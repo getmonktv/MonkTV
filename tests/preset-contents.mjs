@@ -1,6 +1,6 @@
 // P5: every fixture bundle contains only what its target can use. Reads node_modules/<pkg>/ (and workspace
 // package files) from all sourcemap `sources` of fixtures/apps/<app>/dist and checks them against allow/deny
-// lists generated from the preset definitions (packages/web/src/presets/*.ts) and the caps tables. No bundler plugin.
+// lists generated from the preset definitions (packages/player-web/src/presets/*.ts) and the caps tables. No bundler plugin.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,13 +9,13 @@ import { bundlePackages, walk } from '../scripts/lib/bundle-packages.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PEER_OF = { 'html-video': null, hlsjs: 'hls.js', 'hlsjs-light': 'hls.js', shaka: 'shaka-player', 'shaka-dash': 'shaka-player', mpegts: 'mpegts.js' };
 const ALL_PEERS = ['hls.js', 'shaka-player', 'mpegts.js', 'media-captions', 'jassub'];
-const TABLES = readdirSync(resolve(root, 'packages/core/src/caps')).map((f) => f.replace(/\.ts$/, '')).filter((t) => t !== 'base');
+const TABLES = readdirSync(resolve(root, 'packages/player-core/src/caps')).map((f) => f.replace(/\.ts$/, '')).filter((t) => t !== 'base');
 // Build-tool runtime that @vitejs/plugin-legacy adds to TV builds (classic scripts + usage-based polyfills).
 const LEGACY_RUNTIME = ['core-js', 'systemjs', 'regenerator-runtime'];
 
 /** Engines a preset registers, read from its static adapter imports. */
 function presetEngines(target) {
-  const src = readFileSync(resolve(root, `packages/web/src/presets/${target}.ts`), 'utf8');
+  const src = readFileSync(resolve(root, `packages/player-web/src/presets/${target}.ts`), 'utf8');
   return [...src.matchAll(/from '\.\.\/engines\/([a-z-]+)'/g)].map((m) => m[1]);
 }
 
@@ -78,11 +78,11 @@ const UI_DENY = [
   ['htmlparser2', pnpmPkg('htmlparser2')], ['fflate', pnpmPkg('fflate')], ['@streamparser/json', pnpmPkg('@streamparser/json')],
   ['source-core ./json-stream', /packages\/source-core\/(dist|src)\/json-stream\./], ['epg-xmltv', /packages\/epg-xmltv\//],
   // The app has no ASS support yet. DESIGN §1.4 allows web to load subs-ass lazily: the change that adds it must move both rules back to TV_DENY.
-  ['jassub', pnpmPkg('jassub')], ['subs-ass', /packages\/subs-ass\//],
+  ['jassub', pnpmPkg('jassub')], ['subs-ass', /packages\/player-subs-ass\//],
 ];
-const TV_DENY = [['shaka-player', pnpmPkg('shaka-player')], ['features/pip|airplay', /packages\/web\/(dist|src)\/features\/(pip|airplay)/]];
+const TV_DENY = [['shaka-player', pnpmPkg('shaka-player')], ['features/pip|airplay', /packages\/player-web\/(dist|src)\/features\/(pip|airplay)/]];
 /** Add-ons stay on the UI thread: their URLs and streams never go to the worker. */
-const WORKER_DENY = [['stremio-addon', /packages\/stremio-addon\//], ['react', pnpmPkg('react')], ['react-dom', pnpmPkg('react-dom')], ['react-native-web', pnpmPkg('react-native-web')], ['@tuo/player-web', /packages\/web\/(dist|src)\//]];
+const WORKER_DENY = [['stremio-addon', /packages\/stremio-addon\//], ['react', pnpmPkg('react')], ['react-dom', pnpmPkg('react-dom')], ['react-native-web', pnpmPkg('react-native-web')], ['@tuo/player-web', /packages\/player-web\/(dist|src)\//]];
 /** Only in the EPG addon, never in the data worker. */
 const DATA_WORKER_DENY = [['htmlparser2', pnpmPkg('htmlparser2')], ['fflate', pnpmPkg('fflate')]];
 const sourcesOf = (file) => {

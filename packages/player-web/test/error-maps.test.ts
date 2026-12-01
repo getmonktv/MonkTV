@@ -8,7 +8,7 @@ import { mapHlsError, type HlsErrorLike } from '../src/engines/map-hlsjs';
 import { mapShakaError, type ShakaErrorLike } from '../src/engines/map-shaka';
 import { mapMpegtsError } from '../src/engines/map-mpegts';
 
-const fx = (n: string) => JSON.parse(readFileSync(resolve(__dirname, `../../core/errors/fixtures/${n}.json`), 'utf8')) as Array<{ name: string; payload: any; expect: Record<string, unknown> }>;
+const fx = (n: string) => JSON.parse(readFileSync(resolve(__dirname, `../../player-core/errors/fixtures/${n}.json`), 'utf8')) as Array<{ name: string; payload: any; expect: Record<string, unknown> }>;
 const crossOrigin = (u: string) => !u.startsWith('http://localhost:4000');
 
 function finish(m: { code: any; confidence: any; httpStatus?: number; retryAfterMs?: number }) {

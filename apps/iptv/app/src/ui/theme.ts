@@ -1,4 +1,4 @@
-// Design A "Cinematic" tokens (pkg-design/w4/ui-A/TOKENS.md): one colour ramp, white = focus and nothing else, and one scale.
+// Design A "Cinematic" tokens (docs/design/ui-tokens.md): one colour ramp, white = focus and nothing else, and one scale.
 // Token sizes are px on a 1920x1080 TV. Everything with a wide viewport (TV, desktop, tablet) scales them by the viewport
 // (0.667 at 1280x720); a small viewport ("stacked": phones) has its own table and scrolls as one page.
 import { useWindowDimensions } from 'react-native';

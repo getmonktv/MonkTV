@@ -1,5 +1,5 @@
 {
-  "name": "tuo-player-workspace",
+  "name": "tuo",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.23.0",
@@ -12,13 +12,14 @@
     "check:publish": "pnpm -r --filter './packages/*' exec publint && pnpm -r --filter './packages/*' exec attw --pack . --profile esm-only",
     "size": "size-limit",
     "fixtures": "bash fixtures/gen.sh",
+    "fixtures:media": "bash fixtures/media/gen.sh",
     "e2e": "playwright test -c tests/e2e/playwright.config.ts",
     "demo": "pnpm --filter demo dev",
     "demo:build": "pnpm --filter demo build",
     "check": "pnpm gen:caps:check && pnpm lint:compat && pnpm build && pnpm test && pnpm test:node-import && pnpm test:no-peer-imports && pnpm test:exports && pnpm check:publish && pnpm fixtures:build && pnpm iptv:build && pnpm test:preset-contents && pnpm es-check && pnpm size",
     "test:no-peer-imports": "node tests/no-peer-imports.mjs",
     "gen:caps": "node scripts/gen-caps.ts",
-    "gen:caps:check": "node scripts/gen-caps.ts && git diff --exit-code -- packages/core/src/caps",
+    "gen:caps:check": "node scripts/gen-caps.ts && git diff --exit-code -- packages/player-core/src/caps",
     "notices": "node scripts/notices.mjs",
     "fixtures:build": "pnpm -r --filter './fixtures/apps/*' run build && for a in web web-video-only tizen webos; do node scripts/notices.mjs --bundle fixtures/apps/$a/dist; done",
     "test:preset-contents": "node tests/preset-contents.mjs",
@@ -65,35 +66,35 @@
   "size-limit": [
     {
       "name": "core . (report)",
-      "path": "packages/core/dist/index.js",
+      "path": "packages/player-core/dist/index.js",
       "gzip": true
     },
     {
       "name": "caps table web",
-      "path": "packages/core/dist/caps/web.js",
+      "path": "packages/player-core/dist/caps/web.js",
       "limit": "6 kB",
       "gzip": true
     },
     {
       "name": "caps table tizen",
-      "path": "packages/core/dist/caps/tizen.js",
+      "path": "packages/player-core/dist/caps/tizen.js",
       "limit": "6 kB",
       "gzip": true
     },
     {
       "name": "caps table webos",
-      "path": "packages/core/dist/caps/webos.js",
+      "path": "packages/player-core/dist/caps/webos.js",
       "limit": "6 kB",
       "gzip": true
     },
     {
       "name": "caps table android (report)",
-      "path": "packages/core/dist/caps/android.js",
+      "path": "packages/player-core/dist/caps/android.js",
       "gzip": true
     },
     {
       "name": "native . createNativePlayer (report; excl. @tuo/player-core)",
-      "path": "packages/native/dist/index.js",
+      "path": "packages/player-native/dist/index.js",
       "gzip": true,
       "ignore": [
         "@tuo/player-core"
@@ -101,7 +102,7 @@
     },
     {
       "name": "native ./surface (report; excl. react, react-native-video)",
-      "path": "packages/native/dist/surface.js",
+      "path": "packages/player-native/dist/surface.js",
       "gzip": true,
       "ignore": [
         "@tuo/player-core",
@@ -111,7 +112,7 @@
     },
     {
       "name": "web . createPlayer + probe, no engines, no caps (report; the Q9 budget is the scenario entry)",
-      "path": "packages/web/dist/index.js",
+      "path": "packages/player-web/dist/index.js",
       "import": "{ createPlayer, probeCapabilities }",
       "gzip": true,
       "ignore": [
@@ -120,7 +121,7 @@
     },
     {
       "name": "engine html-video (excl. no lib)",
-      "path": "packages/web/dist/engines/html-video.js",
+      "path": "packages/player-web/dist/engines/html-video.js",
       "limit": "5 kB",
       "gzip": true,
       "ignore": [
@@ -129,7 +130,7 @@
     },
     {
       "name": "engine hlsjs (excl. hls.js)",
-      "path": "packages/web/dist/engines/hlsjs.js",
+      "path": "packages/player-web/dist/engines/hlsjs.js",
       "limit": "5 kB",
       "gzip": true,
       "ignore": [
@@ -139,7 +140,7 @@
     },
     {
       "name": "engine hlsjs-light (excl. hls.js)",
-      "path": "packages/web/dist/engines/hlsjs-light.js",
+      "path": "packages/player-web/dist/engines/hlsjs-light.js",
       "limit": "5 kB",
       "gzip": true,
       "ignore": [
@@ -149,7 +150,7 @@
     },
     {
       "name": "engine shaka (excl. shaka-player)",
-      "path": "packages/web/dist/engines/shaka.js",
+      "path": "packages/player-web/dist/engines/shaka.js",
       "limit": "5 kB",
       "gzip": true,
       "ignore": [
@@ -159,7 +160,7 @@
     },
     {
       "name": "engine shaka-dash (excl. shaka-player)",
-      "path": "packages/web/dist/engines/shaka-dash.js",
+      "path": "packages/player-web/dist/engines/shaka-dash.js",
       "limit": "5 kB",
       "gzip": true,
       "ignore": [
@@ -169,7 +170,7 @@
     },
     {
       "name": "engine mpegts (excl. mpegts.js)",
-      "path": "packages/web/dist/engines/mpegts.js",
+      "path": "packages/player-web/dist/engines/mpegts.js",
       "limit": "5 kB",
       "gzip": true,
       "ignore": [
@@ -633,7 +634,7 @@
     },
     {
       "name": "iptv @tuo/player-subs-srt . (frozen 2026-11-28: 877 B + 10 %; excl. @tuo/player-core, subsrt-ts)",
-      "path": "packages/subs-srt/dist/index.js",
+      "path": "packages/player-subs-srt/dist/index.js",
       "gzip": true,
       "ignore": [
         "@tuo/player-core",
@@ -643,7 +644,7 @@
     },
     {
       "name": "subs-srt lazy chunk incl. subsrt-ts",
-      "path": "packages/subs-srt/dist/index.js",
+      "path": "packages/player-subs-srt/dist/index.js",
       "limit": "6 kB",
       "gzip": true,
       "ignore": [

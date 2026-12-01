@@ -1,6 +1,6 @@
 /**
- * @tuo/player-core public types (phase 1: web-relevant subset of pkg-design/api.ts).
- * Native/Vega-only types stay in pkg-design/api.ts as a draft and are not exported here.
+ * @tuo/player-core public types (phase 1: web-relevant subset of docs/design/player-api.draft.ts).
+ * Native/Vega-only types stay in docs/design/player-api.draft.ts as a draft and are not exported here.
  */
 
 // ── Platforms and engines ────────────────────────────────────────────────────

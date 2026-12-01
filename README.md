@@ -27,7 +27,7 @@ const player = createPlayer({ caps: preset.caps, engineOrder: preset.engineOrder
 | `presets/webos` (LG webOS 5+, packaged .ipk) | `caps/webos` | html-video, hlsjs, mpegts | `hls.js mpegts.js` |
 
 There is no auto, Safari, Electron or VIDAA preset: Safari and Electron use `web`. Shaka is not in the TV presets until
-DASH/DRM on TV is decided (open question 1 in pkg-design/GIUDICI-02.md).
+DASH/DRM on TV is decided (open question 1 in docs/reviews/review-02.md).
 
 **Subset path** (escape hatch): import the caps table and only the adapters you need, without the preset module.
 
@@ -82,7 +82,7 @@ No UA sniffing. Chromecast is a future plugin.
 
 WebVTT sidecars through `<track>` on every engine; SRT/TTML/SSA through Shaka when Shaka plays the source. Otherwise an
 SRT or ASS sidecar rejects with a non-fatal `UNSUPPORTED_SUBTITLE_FORMAT` (media-captions failed the maintenance gate,
-see pkg-design/GATE-Q2-media-captions.md). Styled ASS: register `assRenderer({ workerUrl, wasmUrl })` from
+see docs/research/media-captions.md). Styled ASS: register `assRenderer({ workerUrl, wasmUrl })` from
 `@tuo/player-subs-ass` in `subtitleRenderers`; it activates only where OffscreenCanvas and WebAssembly exist.
 
 ## Scope

@@ -4,7 +4,7 @@
 # Signed for this Mac only (no account): without a signature iOS gives no Keychain, where the app keeps the credentials.
 # The simulator is always shut down at the end. Products stay out of /tmp, which a restart empties.
 set -u
-N=${0:a:h:h}; ROOT=${N:h:h:h:h:h:h}; OUT=$ROOT/ios-build; U=${SIM:-1ED870E0-1E14-4ED7-8D92-9BE92756280E}
+N=${0:a:h:h}; ROOT=${N:h:h:h}; OUT=$ROOT/.build; U=${SIM:-1ED870E0-1E14-4ED7-8D92-9BE92756280E}
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer LANG=en_US.UTF-8 CI=1 EXPO_NO_TELEMETRY=1 COCOAPODS_DISABLE_STATS=true METRO_MAX_WORKERS=2 ENTRY_FILE=${ENTRY:-spike.tsx} EXPO_PUBLIC_TUO_MUTED=1 REACT_NATIVE_NODE_MODULES_DIR=$N/node_modules
 mkdir -p $OUT
 low() { for i in {1..90}; do l=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ $l -lt $1 ] && return 0; sleep 10; done; echo "the load stayed at $l: stopped"; return 1; }

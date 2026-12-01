@@ -1,7 +1,7 @@
 // The synthetic catalog. `buildCatalog({seed, scale})` precomputes only compact structure (typed arrays:
 // category of each row, separator flags, epg index, version groups, multiplicities, episode prefix sums) and
 // exposes row(i) functions that build each wire object on demand. Nothing holds a full list of objects, so the
-// huge scale stays streamable. Counts follow pkg-design/w3/units/w1-fixtures-mock.md (patterns from R-data).
+// huge scale stays streamable. Counts follow a profile measured once on a real provider (no names, no addresses).
 import { rng, mix, SALT, token } from './prng.mjs';
 import * as W from './words.mjs';
 import { ANCHOR } from './time.mjs';

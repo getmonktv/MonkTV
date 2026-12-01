@@ -1,6 +1,6 @@
 # Android app
 
-Expo app (phones, Android TV, Fire TV) around the shared screens in `../app`. Design and limits: `DECISIONI.md`, "Android".
+Expo app (phones, Android TV, Fire TV) around the shared screens in `../app`. Design and limits: `docs/decisions.md`, "Android".
 
 Needs JDK 17 and the Android SDK (platform 37, build-tools 37.0.0, NDK 27.1.12297006, CMake 3.22.1).
 
@@ -20,7 +20,7 @@ METRO_MAX_WORKERS=2 ./gradlew :app:assembleRelease -PreactNativeArchitectures=ar
 - `modules/stream-connections` (Kotlin, linked by Expo) cancels the requests of a closed stream, through react-native-video's
   experimental plugin API. After an update check that `setSrc` and `buildMediaSource` still call it (DESIGN §2.4).
 - What a user sees on a phone: `scripts/apk.sh <out.apk>`, then `spike/android-ui.sh <out.apk>` (real touches on the normal app,
-  an emulator without sound). Look at the pictures in `ios-build/tap-android-*.png`. `spike/android.sh` only counts requests.
+  an emulator without sound). Look at the pictures in `.build/tap-android-*.png`. `spike/android.sh` only counts requests.
 - After updating react-native-video or Media3, count the requests of a refused stream and of a dropped one again.
 
 ## iPhone
@@ -39,6 +39,6 @@ present").
   the real app. `spike*.tsx` are never in the normal build.
   These drivers bypass the screens: they count requests and do not show what a user sees.
 - **What a user sees:** `ENTRY=index.ts spike/run.sh build`, then `spike/ui.sh` (real taps on the normal app, silent). Look at
-  the pictures in `ios-build/tap-*.png`: a running clock is no proof of a picture. Keep the Mac's lid open.
+  the pictures in `.build/tap-*.png`: a running clock is no proof of a picture. Keep the Mac's lid open.
   `LINK_FILE=<file> spike/ui.sh -only-testing:Tap/TapTests/testR0_RealFilm` uses a real account: nothing plays while the panel
   counts a connection, and at the end the app and its data are removed. Never commit its pictures.

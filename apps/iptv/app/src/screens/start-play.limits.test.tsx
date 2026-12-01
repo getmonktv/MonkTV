@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The newest action wins (real Shell, screens, nav and controller): the limits that round 4 of DECISIONI left open, and
+// The newest action wins (real Shell, screens, nav and controller): the limits that round 4 of docs/decisions.md left open, and
 // coming back to the app after an error or the end of a film. The controller's own tests are in data/playback.test.ts.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';

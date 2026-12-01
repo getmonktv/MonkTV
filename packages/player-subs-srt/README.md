@@ -105,7 +105,7 @@ subsrt-ts has a single maintainer. If it fails the gate, it can be replaced behi
 ## Tests
 
 `test/srt.test.ts` runs the corpus in `test/corpus/`. The files are synthetic and written by `test/corpus/gen.mjs`; the expectations
-are in `test/cases.ts`. The corpus has the 24 graded and 4 recorded cases from `pkg-design/w3/R-srt.md`, rewritten by us. It also has
+are in `test/cases.ts`. The corpus has the 24 graded and 4 recorded cases from `docs/research/srt.md`, rewritten by us. It also has
 these additions: trailing space, tab and NBSP on index and timing lines; CRLF with trailing spaces; CR-only line endings; UTF-8, UTF-16LE
 and UTF-16BE with a BOM; windows-1252; `-->` inside text; a leading space before the index; an empty file; a garbage-only file; and a
 partial file. Every case checks the cue count, the first and last cue (times and text), `expected` and the warnings. The output must

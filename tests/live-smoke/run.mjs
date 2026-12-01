@@ -22,7 +22,7 @@ const OUT = resolve(WS, 'test-results/live-smoke.json');
 const FILE = process.env.TUO_LIVE_M3U_FILE;
 if (!FILE) { console.log('live smoke: skipped (TUO_LIVE_M3U_FILE not set)'); process.exit(0); }
 
-const { redactUrl } = await import('../../packages/core/dist/index.js');
+const { redactUrl } = await import('../../packages/player-core/dist/index.js');
 const { detectInput, INGEST_LIMITS } = await import('../../packages/source-core/dist/index.js');
 const { xtreamDescriptor } = await import('../../packages/source-xtream/dist/descriptor.js');
 const { m3uDescriptor } = await import('../../packages/source-m3u/dist/descriptor.js');

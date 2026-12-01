@@ -1,4 +1,4 @@
-// Contract types of @tuo/source-core, transcribed from pkg-design/w3/DESIGN.md §2.1, §2.3, §2.4 and §2.6 (PlayRequest).
+// Contract types of @tuo/source-core, transcribed from docs/design/iptv-app.md §2.1, §2.3, §2.4 and §2.6 (PlayRequest).
 // Helper types that DESIGN names but does not spell out are small structural types at the end of this file
 // ("Helper types"); their owners may refine them and record the change under README "Deviations".
 // No DOM lib: every host type is structural.

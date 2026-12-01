@@ -79,7 +79,7 @@ A browser reports CORS errors and unreachable hosts in the same way, so `cors` m
 ## In the app
 
 `apps/iptv/app/src/addons` is the service (`index.ts` starts with the app, `runtime.ts` loads with the first use). The
-screens are `screens/title/addons.tsx` and `screens/settings/Addons.tsx`. The app's rules are in DECISIONI.md, "Add-on".
+screens are `screens/title/addons.tsx` and `screens/settings/Addons.tsx`. The app's rules are in docs/decisions.md, "Add-on".
 
 ## Sources
 

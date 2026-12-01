@@ -2,10 +2,10 @@
 # Test only. spike/android-ui.sh <normal .apk> [avd]: touches the normal app on an Android emulator (tuo_phone), as ui.sh does on
 # the iPhone one; on tuo_tv it uses the remote's keys after the set-up. The emulator has no sound, is always emulator-5580, and is always shut down. Its app data is cleared first.
 set -u
-N=${0:a:h:h}; ROOT=${N:h:h:h:h:h:h}; export OUT=$ROOT/ios-build ANDROID_HOME=$HOME/Library/Android/sdk
+N=${0:a:h:h}; ROOT=${N:h:h:h}; export OUT=$ROOT/.build ANDROID_HOME=$HOME/Library/Android/sdk
 APK=${1:?the .apk}; AVD=${2:-tuo_phone}; A=($ANDROID_HOME/platform-tools/adb -s emulator-5580)
-M=$ROOT/player-lab/test-media
-export FILMS=${FILMS:-$M/19_mkv_h264_ac3_10min.mkv,$OUT/films/tail.mp4}
+M=$ROOT/test-media
+export FILMS=${FILMS:-$M/19_mkv_h264_ac3_10min.mkv,$M/40_mp4_index_at_the_end.mp4}
 low() { for i in {1..60}; do [ $(sysctl -n vm.loadavg | awk '{print int($2)}') -lt $1 ] && return 0; sleep 10; done; echo "the load stayed high"; }
 [ -f $APK ] || { echo "no such file: $APK"; exit 1; }
 $A get-state >/dev/null 2>&1 && { echo "emulator-5580 is already running"; exit 1; }

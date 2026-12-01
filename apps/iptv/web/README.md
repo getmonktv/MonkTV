@@ -1,7 +1,7 @@
 # @tuo-app/iptv-web
 
 Vite build of the IPTV app (`apps/iptv/app`, react-native-web) for **web**, **Samsung Tizen** and **LG webOS**, plus the
-classic data worker and the EPG addon per target (DESIGN `pkg-design/w3/DESIGN.md` §2.7, §5.2, §5.9). Tizen and webOS are
+classic data worker and the EPG addon per target (DESIGN `docs/design/iptv-app.md` §2.7, §5.2, §5.9). Tizen and webOS are
 **best effort, not supported** until the device gate (§7.5) passes on real sets.
 
 ## Build

@@ -1,4 +1,4 @@
-// Contract types of @tuo/meta-core, transcribed from pkg-design/w3/DESIGN.md §4.3 and §2.3 (SubtitleProvider).
+// Contract types of @tuo/meta-core, transcribed from docs/design/iptv-app.md §4.3 and §2.3 (SubtitleProvider).
 // `mergeMeta` is transcribed in src/index.ts. No DOM lib.
 import type { AbortSignalLike, SubtitleInput } from '@tuo/player-core';
 import type { CleanTitle, DeviceClass, HttpRouter, MovieDetail, SeriesDetail, SettingField } from '@tuo/source-core';

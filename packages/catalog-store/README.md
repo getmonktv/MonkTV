@@ -1,7 +1,7 @@
 # @tuo/catalog-store
 
 Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EPG arrays, caches and user state, with
-`./memory`, `./idb` and `./sqlite` backends (DESIGN `pkg-design/w3/DESIGN.md` §2.2, §2.5, §2.7, §2.8).
+`./memory`, `./idb` and `./sqlite` backends (DESIGN `docs/design/iptv-app.md` §2.2, §2.5, §2.7, §2.8).
 
 ## Entry points
 
