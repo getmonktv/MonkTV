@@ -464,6 +464,73 @@ describe('PlaybackController', () => {
     expect(awake[awake.length - 1]).toBe('off');
   });
 
+  describe('seeks while the player is still on its way', () => {
+    /** A film at 100 s. As the real players: a seek changes the time only once it has landed, see `land`. */
+    async function film() {
+      const x = setup();
+      const row: RowView = { ref: { source: 'src_a', kind: 'movie', rid: 7 }, name: 'M', ext: 3, containerExt: 3 };
+      await x.c.play({ ref: row.ref, row });
+      const to: number[] = [];
+      x.player.seek = async (t) => { to.push(t); };
+      const tick = (currentTime: number): void => {
+        x.player.state = Object.assign({}, x.player.state, { currentTime, duration: 3600 });
+        x.player.emit('timeUpdate', { currentTime, duration: 3600 });
+      };
+      const land = (t: number): void => { tick(t); x.player.emit('seeked', { currentTime: t }); };
+      tick(100);
+      return { ...x, to, tick, land };
+    }
+
+    it('each press adds to where the film is going, both ways, and the end of the film is the limit', async () => {
+      const { c, to, tick } = await film();
+      for (let i = 0; i < 4; i++) { c.seekBy(10); await vi.advanceTimersByTimeAsync(250); tick(100 + i / 4); }
+      expect(to).toEqual([110, 120, 130, 140]);      // not 110 four times
+      c.seekBy(-30);
+      expect(to[4]).toBe(110);
+      c.seekBy(9999); c.seekBy(-10);
+      expect(to.slice(5)).toEqual([3599, 3589]);
+    });
+
+    it('on a slow panel a press long after the last one still adds to it; an older seek that lands changes nothing', async () => {
+      const { c, to, land } = await film();
+      c.seekBy(10); c.seekBy(10);
+      land(110);
+      await vi.advanceTimersByTimeAsync(1_000);
+      c.seekBy(10);
+      await vi.advanceTimersByTimeAsync(5_000);
+      c.seekBy(10);
+      expect(to).toEqual([110, 120, 130, 140]);
+    });
+
+    it('once there, a press starts from where the film is, also after a seek that landed beside its target', async () => {
+      const { c, to, tick, land } = await film();
+      c.seekBy(10);
+      land(110); tick(115);
+      c.seekBy(10);
+      expect(to).toEqual([110, 125]);
+      land(119);                                     // 6 s before its target
+      await vi.advanceTimersByTimeAsync(2_500);
+      tick(121);
+      c.seekBy(10);
+      expect(to[2]).toBe(131);
+      await vi.advanceTimersByTimeAsync(16_000);     // this one never reports that it landed
+      tick(150);
+      c.seekBy(10);
+      expect(to[3]).toBe(160);
+    });
+
+    it('the bar goes exactly where it is let go, and the next press starts there; a new film forgets it', async () => {
+      const { c, to, player } = await film();
+      c.seekBy(10); c.seekTo(2000); c.seekBy(-10);
+      expect(to).toEqual([110, 2000, 1990]);
+      const row: RowView = { ref: { source: 'src_a', kind: 'movie', rid: 8 }, name: 'N', ext: 3, containerExt: 3 };
+      await c.play({ ref: row.ref, row });
+      player.state = Object.assign({}, player.state, { currentTime: 5, duration: 3600 });
+      c.seekBy(10);
+      expect(to[3]).toBe(15);
+    });
+  });
+
   it('setHidden(true) stops and releases; setHidden(false) re-resolves, plays again and restores the layout', async () => {
     const { c, player, guard } = setup();
     await play(c, 4);

@@ -446,7 +446,7 @@ function Position({ u, t, playback, paused, onUse }: { u: Ui; t: PlayerStrings; 
     const to = Math.floor(v * duration);
     onUse();
     setTarget({ to, released: true });
-    playback.seekBy(to - playback.state().currentTime);
+    playback.seekTo(to);
   };
   return (
     <View testID="player-position" pointerEvents="box-none">

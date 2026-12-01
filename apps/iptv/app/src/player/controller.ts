@@ -136,6 +136,12 @@ interface Account {
   full?: boolean;
 }
 
+/** A seek has arrived this near its target; the bar in Player uses the same limits. */
+export const SEEK_NEAR_S = 3;
+/** Presses this close together are one jump (ARVIO uses 2.2 s as well). */
+const SEEK_CHAIN_MS = 2_200;
+export const SEEK_LOST_MS = 15_000;
+
 /** One play and all its attempts. The object is the generation: work for `s` is current while sess === s. */
 interface Session {
   langApplied?: boolean;
@@ -214,6 +220,11 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   let playerP: Promise<PlayerLike> | undefined;
   let surface: unknown;
   let sess: Session | undefined;
+  /** Where the film is going. Until a seek lands, the native players still report the old time, so a press that started
+   *  from it would lose the ones before. As ARVIO and Jellyfin do, each press adds to the target; here each seeks at once.
+   *  Forgotten once the film gets near it. For a seek that lands beside it: after SEEK_CHAIN_MS without a press once a
+   *  seek has landed, at the latest after SEEK_LOST_MS. */
+  let aim: { to: number; at: number; landed?: boolean } | undefined;
   let lastZapAt = -Infinity;
   /** When the last tune opened a stream (load called): the zap burst window is measured from it. */
   let lastOpenAt = -Infinity;
@@ -269,7 +280,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
           set(patch);
           if (status === 'paused' || status === 'ended') void saveProgress();
         });
-        p.on('timeUpdate', ({ currentTime, duration }) => set({ currentTime, duration }));
+        p.on('timeUpdate', ({ currentTime, duration }) => { arrive(currentTime); set({ currentTime, duration }); });
+        p.on('seeked', ({ currentTime }) => { if (aim) aim.landed = true; arrive(currentTime); });
         p.on('tracksChange', (tracks) => { set({ tracks }); applyLanguages(p, tracks); });
         p.on('selectionChange', (selection) => set({ selection }));
         p.on('error', (e) => { onError(e).catch((x: unknown) => { if (sess) fail(classifyError(x)); }); });
@@ -277,6 +289,17 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       }, (e: unknown) => { playerP = undefined; throw e; });
     }
     return playerP;
+  }
+
+  function arrive(at: number): void { if (aim && Math.abs(at - aim.to) <= SEEK_NEAR_S) aim = undefined; }
+  function seekFrom(to: (from: number) => number): void {
+    if (!player || !sess || sess.closed || st.live) return;
+    const { currentTime, duration } = player.getState();
+    const max = Number.isFinite(duration) && duration > 0 ? duration - 1 : Infinity;
+    const now = Date.now(), idle = aim ? now - aim.at : 0;
+    const from = aim && idle <= (aim.landed ? SEEK_CHAIN_MS : SEEK_LOST_MS) ? aim.to : currentTime;
+    aim = { to: Math.max(0, Math.min(max, to(from))), at: now };
+    void player.seek(aim.to).catch(() => undefined);
   }
 
   /** Default audio/subtitle language from the settings, once per session so a manual pick is never overridden. */
@@ -631,6 +654,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       payers: req.direct ? [] : [req.ref.source],
       account: accountOf(req.ref.source), canAdmit: false, // start() sets them before anything reads them
     };
+    aim = undefined;
     set({ status: 'loading', ref: req.ref, row: req.row, key, error: null, saved: undefined, currentTime: 0,
       live: live && !req.catchup, catchup: req.catchup, ...(layout && st.layout === 'hidden' ? { layout } : {}) });
     if (live) void deps.data.user.pushHistory(item).catch(() => undefined);
@@ -796,12 +820,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       if (st.status === 'playing' || st.status === 'buffering') player.pause();
       else if (st.status === 'paused' || st.status === 'ready' || st.status === 'ended') void player.play().catch(() => undefined);
     },
-    seekBy(seconds) {
-      if (!player || !sess || sess.closed || st.live) return;
-      const { currentTime, duration } = player.getState();
-      const max = Number.isFinite(duration) && duration > 0 ? duration - 1 : Infinity;
-      void player.seek(Math.max(0, Math.min(max, currentTime + seconds))).catch(() => undefined);
-    },
+    seekBy(seconds) { seekFrom((from) => from + seconds); },
+    seekTo(seconds) { seekFrom(() => seconds); },
     attachSurface(video) { surface = video; if (player) player.attach(video as never); },
     setZapList(source, order) { zapLists.set(source, order); },
     async setHidden(h) {

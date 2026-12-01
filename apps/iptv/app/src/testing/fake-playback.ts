@@ -11,6 +11,7 @@ export type FakePlaybackCall =
   | { method: 'canPlay'; args: [RowView] }
   | { method: 'togglePause'; args: [] }
   | { method: 'seekBy'; args: [number] }
+  | { method: 'seekTo'; args: [number] }
   | { method: 'retry'; args: [{ force?: boolean } | undefined] }
   | { method: 'selectAudio'; args: [string] }
   | { method: 'selectText'; args: [string | null] };
@@ -110,6 +111,10 @@ export class FakePlaybackController implements PlaybackController {
   seekBy(seconds: number): void {
     this.calls.push({ method: 'seekBy', args: [seconds] });
     this.setState({ currentTime: Math.max(0, this.st.currentTime + seconds) });
+  }
+  seekTo(seconds: number): void {
+    this.calls.push({ method: 'seekTo', args: [seconds] });
+    this.setState({ currentTime: seconds });
   }
   stop(o?: { keepPress?: boolean }): Promise<void> {
     this.owner = undefined;

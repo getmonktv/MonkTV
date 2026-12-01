@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Test only. spike/android-ui.sh <normal .apk> [avd]: touches the normal app on an Android emulator (tuo_phone), as ui.sh does on
-# the iPhone one. The emulator has no sound, is always emulator-5580, and is always shut down. Its app data is cleared first.
+# the iPhone one; on tuo_tv it uses the remote's keys after the set-up. The emulator has no sound, is always emulator-5580, and is always shut down. Its app data is cleared first.
 set -u
 N=${0:a:h:h}; ROOT=${N:h:h:h:h:h:h}; export OUT=$ROOT/ios-build ANDROID_HOME=$HOME/Library/Android/sdk
 APK=${1:?the .apk}; AVD=${2:-tuo_phone}; A=($ANDROID_HOME/platform-tools/adb -s emulator-5580)
@@ -19,6 +19,7 @@ $A install -r $APK | tail -1; $A shell pm clear dev.tuo.iptv >/dev/null
 $A reverse tcp:8096 tcp:8096 >/dev/null
 low 10; echo "load at the start: $(sysctl -n vm.loadavg)"; $A logcat -c
 $A shell am start -n dev.tuo.iptv/.MainActivity >/dev/null
+[ $AVD = tuo_tv ] && export TV=1
 caffeinate -i nice -n 10 node $N/spike/android-ui.mjs; R=$?
 echo "crashes: $($A logcat -d | grep -c 'FATAL EXCEPTION')"; $A logcat -d | grep -E "FATAL EXCEPTION" -A4 | head -8 | cut -c1-160
 exit $R

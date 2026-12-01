@@ -101,7 +101,8 @@ export interface PlaybackController {             // owns the single player laye
   /** Error screen: Retry and, with `force` (after the explicit warning), Play anyway: one attempt without the account check. */
   retry(o?: { force?: boolean }): Promise<void>;
   selectAudio(id: string): void; selectText(id: string | null): void;
-  togglePause(): void; seekBy(seconds: number): void }   // VOD and catch-up: pause ⇄ resume, relative seek
+  /** VOD and catch-up: pause ⇄ resume; seek from where the film is going (presses add up); seek to a position. */
+  togglePause(): void; seekBy(seconds: number): void; seekTo(seconds: number): void }
 export interface ScreenProps { params?: Record<string, string | number>; nav: Nav }
 export interface Nav { push(screen: ScreenId, params?: ScreenProps['params']): void; back(): boolean; replace(screen: ScreenId, params?: ScreenProps['params']): void }
 export type ScreenId = 'home' | 'live' | 'guide' | 'movies' | 'series' | 'detail' | 'title' | 'search' | 'settings' | 'onboarding' | 'player';

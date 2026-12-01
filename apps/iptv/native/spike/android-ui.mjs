@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs';
 const ADB = `${process.env.HOME}/Library/Android/sdk/platform-tools/adb`, OUT = process.env.OUT, base = 'http://localhost:8096';
 const adb = (...a) => execFileSync(ADB, ['-s', 'emulator-5580', ...a], { maxBuffer: 64e6, timeout: 60e3, stdio: ['ignore', 'pipe', 'ignore'] });
 const sh = (c) => adb('shell', c).toString();
+const TV = process.env.TV === '1'; // the set-up by touch (it only has to be done), then the remote's keys
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const log = (s) => console.log(`TAP ${s}`);
 let failed = 0;
@@ -27,7 +28,7 @@ async function see(id, ms = 15000) {
 const touch = (e) => sh(`input tap ${(e.x1 + e.x2) >> 1} ${(e.y1 + e.y2) >> 1}`);
 /** Scrolls down, as a finger does, until it is there: Android lists only what is on screen. */
 async function scrollTo(id) {
-  for (let i = 0; i < 6; i++) { const e = await see(id, 1500); if (e) return e; sh('input swipe 540 1700 540 900 400'); await wait(600); }
+  for (let i = 0; i < 6; i++) { const e = await see(id, 1500); if (e) return e; sh(TV ? 'input swipe 960 800 960 400 400' : 'input swipe 540 1700 540 900 400'); await wait(600); }
 }
 async function tap(id, ms) {
   const e = await see(id, ms) ?? await scrollTo(id);
@@ -98,13 +99,54 @@ async function film(n, name) {
   log(`${name}: most ${r.most}, open ${r.open}, ${r.reqs.map((q) => `${q.step} ${q.status} ${q.range ?? ''}`).join(' | ')}`);
   check(r.most === 1 && r.open === 0 && !r.reqs.some((q) => q.status === 458), `${name}: more than one request, or one left open`);
 }
+const key = (...k) => sh(`input keyevent ${k.join(' ')}`);
+const OK = 23, RIGHT = 22, BACK = 4, PLAY_PAUSE = 85, CH_UP = 166;
+async function bright(name, ms = 30000) {
+  const t0 = Date.now(); let l = 0;
+  while (Date.now() - t0 < ms && (l = lit()) < 0.9) await wait(200);
+  log(`${name}: picture ${l >= 0.9 ? 'seen' : 'NEVER SEEN (black)'} after ${((Date.now() - t0) / 1000).toFixed(1)} s, lit ${l.toFixed(2)}`);
+  check(l >= 0.9, `${name}: black`);
+}
+/** Pauses with the remote and reads the position; the film stays paused. */
+async function tvClock(name) {
+  key(PLAY_PAUSE); await wait(1500); shot(name);
+  return screen().map((e) => /([\d:]+ \/ [\d:]+)\s*$/.exec(e.text)?.[1]).find(Boolean) ?? 'none';
+}
+async function tvFilm() {
+  await get('/_film/0');
+  await tap('nav-movies', 40000); await tap('poster-0', 40000);
+  check(await see('movie-play', 15000), 'tv film: no Watch button'); shot('tv-0-detail');
+  key(OK); await wait(700); shot('tv-1-opened');
+  await bright('tv film'); await wait(7000); shot('tv-2-picture');
+  const a = await tvClock('tv-3-paused'); key(PLAY_PAUSE); await wait(1000);
+  for (let i = 0; i < 4; i++) { key(RIGHT); await wait(250); }
+  shot('tv-4-seeking'); await wait(7000); shot('tv-5-after-seek'); check(lit() >= 0.9, 'tv film: black after the seek');
+  const b = await tvClock('tv-6-paused'); log(`tv film: RIGHT four times: ${a} -> ${b}`);
+  check(secs(a)[0] >= 1 && secs(b)[0] >= secs(a)[0] + 40, 'tv film: a press was lost (four are 40 s)');
+  for (let i = 0; i < 3 && find(screen(), 'screen-player'); i++) { key(BACK); await wait(1500); }
+  check(!find(screen(), 'screen-player'), 'tv film: the player did not close'); shot('tv-7-back');
+  const r = JSON.parse(await get('/_report'));
+  log(`tv film: most ${r.most}, open ${r.open}, ${r.reqs.map((q) => `${q.step} ${q.status}`).join(' | ')}`);
+  check(r.most === 1 && r.open === 0 && !r.reqs.some((q) => q.status === 458), 'tv film: more than one request, or one left open');
+}
+async function tvLive() {
+  key(BACK); await wait(1500);
+  await tap('nav-live', 30000); await tap('live-row-2', 30000); await wait(5000); shot('tv-8-live-preview');
+  key(OK); await wait(4000); shot('tv-9-live'); check(lit() >= 0.9, 'tv live: black');
+  key(CH_UP); await wait(6000); shot('tv-10-channel-up'); check(lit() >= 0.9, 'tv live: black after CH+');
+  for (let i = 0; i < 3 && find(screen(), 'screen-player'); i++) { key(BACK); await wait(1500); }
+  shot('tv-11-live-back');
+}
+
 try {
   await firstRun();
+  if (TV) { await tvFilm(); await tvLive(); } else {
   await film(0, 'mkv'); sh('input keyevent 4'); await wait(1500);
   await film(1, 'mp4end'); sh('input keyevent 4'); await wait(1500);
   await tap('nav-live', 30000); await tap('live-row-2', 30000);
   await wait(7000); shot('live-1'); const live = lit(); log(`live: lit ${live.toFixed(2)}`); check(live >= 0.9, 'live: black');
   sh('input keyevent 4'); await wait(3000); shot('live-2-back'); check(!find(screen(), 'screen-player'), 'live: the player did not close');
+  }
 } catch (e) { failed++; log(`FAILED: ${e.message}`); try { shot('failed'); } catch { /* the emulator is gone */ } }
 log(failed ? `${failed} failed` : 'all passed');
 process.exit(failed ? 1 : 0);

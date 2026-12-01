@@ -267,7 +267,7 @@ describe('button row with the remote', () => {
     renderWith(h, <Screen nav={h.nav} />);
     await flush();
     const bar = screen.getByTestId('player-seekbar'), position = () => screen.getByTestId('player-position').textContent;
-    const seeks = () => h.playback.callsOf('seekBy').map((c) => c.args[0]);
+    const seeks = () => h.playback.callsOf('seekTo').map((c) => c.args[0]);
     const drag = async (type: 'mouseDown' | 'mouseMove' | 'mouseUp', x: number) => {
       fireEvent[type](bar, { clientX: x, button: 0, buttons: type === 'mouseUp' ? 0 : 1 });
       await flush(50);
@@ -280,10 +280,10 @@ describe('button row with the remote', () => {
     await flush(HUD_HIDE_MS - 1_000);                     // a long drag keeps the bar on screen
     expect(position()).toContain('45:00 / 1:30:00');
     expect(seeks()).toEqual([]);
-    const seek = h.playback.seekBy.bind(h.playback);
-    h.playback.seekBy = (n) => { seek(n); h.playback.setState({ currentTime: 65 }); }; // not there yet
+    const seek = h.playback.seekTo.bind(h.playback);
+    h.playback.seekTo = (n) => { seek(n); h.playback.setState({ currentTime: 65 }); }; // not there yet
     await drag('mouseUp', 400);
-    expect(seeks()).toEqual([2700 - 65]);
+    expect(seeks()).toEqual([2700]);
     expect(position()).toContain('45:00 / 1:30:00');
     await act(async () => { h.playback.setState({ currentTime: 2699 }); });
     await act(async () => { h.playback.setState({ currentTime: 2710 }); });
