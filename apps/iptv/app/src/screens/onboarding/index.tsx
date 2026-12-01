@@ -6,12 +6,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { MetaProviderEntry, ScreenProps } from '../../contracts';
 import { useServices } from '../../services';
 import { color, themed } from '../../ui/theme';
-import { AddSource } from '../settings/AddSource';
-import { Button, FocusGroup, Heading, Panel, Para, Row, ScrollPage, useControls } from '../settings/controls';
-import { PREF, settingsBackendOf } from '../settings/prefs';
-import { MetaProviderRow, metaSummary } from '../settings/Sections';
-import { strings as settingsStrings } from '../settings/strings';
-import { fmt } from '../text';
+import { AddSource } from '../../features/settings/AddSource';
+import { Button, FocusGroup, Heading, Panel, Para, Row, ScrollPage, useControls } from '../../features/settings/controls';
+import { PREF, settingsBackendOf } from '../../settings/prefs';
+import { MetaProviderRow, metaSummary } from '../../features/settings/MetaProvider';
+import { strings as settingsStrings } from '../../features/settings/strings';
+import { fmt } from '../../lib/text';
 import { strings } from './strings';
 
 type Step = 'language' | 'source' | 'meta';

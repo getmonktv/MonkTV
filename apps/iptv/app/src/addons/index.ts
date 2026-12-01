@@ -2,7 +2,7 @@
 // first use. Nothing here makes a request.
 import type { FetchLike } from '@tuo/source-core';
 import type { AddonRuntime, AddonService, AppServices } from '../contracts';
-import type { ShellSettings } from '../shell/settings';
+import type { ShellSettings } from '../settings/backend';
 import { savedAddons } from './saved';
 
 export interface AddonOptions {

@@ -2,8 +2,8 @@
 import type { ReactElement } from 'react';
 import { useServices } from '../../services';
 import type { ScreenProps } from '../../contracts';
-import { CatalogScreen } from './catalog';
-import { strings } from './strings';
+import { CatalogScreen } from '../../features/catalog/catalog';
+import { strings } from '../../features/catalog/strings';
 
 export function Screen(p: ScreenProps): ReactElement {
   const s = strings[useServices().locale];

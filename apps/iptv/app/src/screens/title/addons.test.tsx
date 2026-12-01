@@ -6,7 +6,7 @@ import { urlOf, withAddons, type AddonKit } from '../../addons/testkit';
 import { lockNow, unlock } from '../../data/access';
 import { getCurrentFocusKey, setFocus } from '../../focus';
 import { harness, renderScreen, settle, type Harness } from '../movies/testkit';
-import { PREF } from '../settings/prefs';
+import { PREF } from '../../settings/prefs';
 import { PAGE_ROWS } from './addons';
 import { Screen } from './index';
 import { strings } from './strings';

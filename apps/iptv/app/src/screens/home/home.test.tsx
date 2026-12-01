@@ -6,7 +6,7 @@ import { lockNow, unlock } from '../../data/access';
 import { episodeKeyOf, itemKeyOf } from '../../data/item-key';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { harness, renderScreen, settle } from '../movies/testkit';
-import { ALL, gridView } from '../movies/model';
+import { ALL, gridView } from '../../features/catalog/model';
 import { continueWatching, ROW_LIMIT } from './model';
 import { Screen } from './index';
 import { strings } from './strings';

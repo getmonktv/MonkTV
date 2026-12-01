@@ -4,13 +4,13 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import type { SourceRecord, SyncStatus } from '../../contracts';
 import { useServices } from '../../services';
-import { AddSource } from './AddSource';
-import { Button, Choice, FocusGroup, Heading, Panel, Para, Row, TextField, Toggle } from './controls';
-import { accountLines, allowanceLine, formatDate, formatTime, partialLines, settingsFields } from './model';
-import type { AccountView } from './model';
-import { PREF, settingsBackendOf, sourceKeys } from './prefs';
-import { strings } from './strings';
-import { fmt } from '../text';
+import { AddSource } from '../../features/settings/AddSource';
+import { Button, Choice, FocusGroup, Heading, Panel, Para, Row, TextField, Toggle } from '../../features/settings/controls';
+import { accountLines, allowanceLine, formatDate, formatTime, partialLines, settingsFields } from '../../features/settings/model';
+import type { AccountView } from '../../features/settings/model';
+import { PREF, settingsBackendOf, sourceKeys } from '../../settings/prefs';
+import { strings } from '../../features/settings/strings';
+import { fmt } from '../../lib/text';
 
 function SourceSettings(p: { rec: SourceRecord }) {
   const services = useServices();

@@ -9,7 +9,7 @@ import { ServicesContext } from '../../services';
 import { FakeDataClient, type FakeDataOptions } from '../../testing/fake-data';
 import { FakePlaybackController } from '../../testing/fake-playback';
 import { init } from '../../focus';
-import { resetLiveSession } from './session';
+import { resetLiveSession } from '../../features/live/session';
 
 let installed = false;
 /** Gives every HTMLElement an 800×600 box (getBoundingClientRect, clientWidth/Height). */

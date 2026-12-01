@@ -2,7 +2,7 @@
 // series lists never hold up the movies (or the other way round).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ContentCard, ContentListId, ContentService, DataClient, MetaId, TitleMatch } from '../../contracts';
-import { matchCards, stillAllowed, useLibraryRev, type Kind } from '../title/library';
+import { matchCards, stillAllowed, useLibraryRev, type Kind } from '../../features/library/library';
 
 /** The rows in order, of those that are offered: first ARVIO's nine (MediaRepository.kt:815-826), then the others. For
  *  series, "now" is what is on the air. */

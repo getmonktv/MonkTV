@@ -19,8 +19,8 @@ METRO_MAX_WORKERS=2 ./gradlew :app:assembleRelease -PreactNativeArchitectures=ar
   position), `EXPO_PUBLIC_TUO_META_BASE` (metadata from a local server). They are inlined at build time.
 - `modules/stream-connections` (Kotlin, linked by Expo) cancels the requests of a closed stream, through react-native-video's
   experimental plugin API. After an update check that `setSrc` and `buildMediaSource` still call it (DESIGN §2.4).
-- What a user sees on a phone: `scripts/apk.sh <out.apk>`, then `spike/android-ui.sh <out.apk>` (real touches on the normal app,
-  an emulator without sound). Look at the pictures in `.build/tap-android-*.png`. `spike/android.sh` only counts requests.
+- What a user sees on a phone: `scripts/apk.sh <out.apk>`, then `device-tests/android-ui.sh <out.apk>` (real touches on the normal app,
+  an emulator without sound). Look at the pictures in `.build/tap-android-*.png`. `device-tests/android.sh` only counts requests.
 - After updating react-native-video or Media3, count the requests of a refused stream and of a dropped one again.
 
 ## iPhone
@@ -33,12 +33,12 @@ present").
 - `pod install` needs `REACT_NATIVE_NODE_MODULES_DIR=<this folder>/node_modules` (react-native-svg looks for React Native by
   its folder name, and this app uses react-native-tvos).
 - MPVKit is LGPL and linked statically. Before anyone else gets the app: its notices and the LGPL's relinking terms.
-- After updating MPVKit: the list of parts in `MpvPlayer.podspec`, and every test of `spike/`.
+- After updating MPVKit: the list of parts in `MpvPlayer.podspec`, and every test of `device-tests/`.
 - `modules/mpv-player/scripts/cacert.mjs` writes the root certificates again.
-- Tests on the simulator (silent): `spike/run.sh all` (the module alone), and with `ENTRY=spike-app.tsx DRIVER=app-driver.mjs`
-  the real app. `spike*.tsx` are never in the normal build.
+- Tests on the simulator (silent): `device-tests/run.sh all` (the module alone), and with `ENTRY=entry.app-test.tsx DRIVER=app-driver.mjs`
+  the real app. `entry.*-test.tsx` are never in the normal build.
   These drivers bypass the screens: they count requests and do not show what a user sees.
-- **What a user sees:** `ENTRY=index.ts spike/run.sh build`, then `spike/ui.sh` (real taps on the normal app, silent). Look at
+- **What a user sees:** `ENTRY=index.ts device-tests/run.sh build`, then `device-tests/ui.sh` (real taps on the normal app, silent). Look at
   the pictures in `.build/tap-*.png`: a running clock is no proof of a picture. Keep the Mac's lid open.
-  `LINK_FILE=<file> spike/ui.sh -only-testing:Tap/TapTests/testR0_RealFilm` uses a real account: nothing plays while the panel
+  `LINK_FILE=<file> device-tests/ui.sh -only-testing:Tap/TapTests/testR0_RealFilm` uses a real account: nothing plays while the panel
   counts a connection, and at the end the app and its data are removed. Never commit its pictures.

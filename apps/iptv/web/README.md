@@ -102,7 +102,7 @@ has no lazy chunks), the source plugins and the core-js modules; splitting store
 - **Settings backend** (`services.settings`, read by Settings/Onboarding): public prefs are JSON values in localStorage
   (`tuo:set:<key>`, in-memory fallback). Secret values typed there (e.g. a TMDB key) are saved in the worker's IDB
   `secrets` store (`uiSecrets` / `setUiSecret` RPC), never in localStorage. What reads the other keys
-  (`app/src/screens/settings/prefs.ts`): per-source settings (format preference, User-Agent) are merged into the resolver
+  (`app/src/settings/prefs.ts`): per-source settings (format preference, User-Agent) are merged into the resolver
   cfg by the PlaybackController; EPG URLs, the per-source EPG URL override and the source/channel offsets go to the data
   host (`setEpgPrefs` RPC; XMLTV URLs are tried user first, then the provider's; a change re-ingests the guide);
   "OK previews first" becomes the Live screen's `okPreviews` param; the default audio/subtitle languages are applied once

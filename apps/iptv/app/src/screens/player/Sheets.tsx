@@ -7,7 +7,7 @@ import type { KeyAction, PlaybackController, PlaybackState, SectionView, SourceI
 import { nowNextAt } from '../../data/epg-window';
 import { useServices } from '../../services';
 import type { Ui } from '../../ui/theme';
-import { fmtTime } from '../live/format';
+import { fmtTime } from '../../lib/time';
 import { RoundButton } from './controls';
 import type { PlayerStrings } from './strings';
 import { optionHeight, styles } from './styles';

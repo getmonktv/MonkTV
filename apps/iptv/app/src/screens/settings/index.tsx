@@ -6,12 +6,18 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ScreenProps } from '../../contracts';
 import { useServices } from '../../services';
 import { color, themed } from '../../ui/theme';
-import { FocusGroup, ScrollPage, SectionTab, useControls } from './controls';
+import { FocusGroup, ScrollPage, SectionTab, useControls } from '../../features/settings/controls';
 import { AddonsSection } from './Addons';
-import { AboutSection, DiagnosticsSection, EpgSection, GroupsSection, MetaSection, ParentalSection, PlayerSection } from './Sections';
+import { AboutSection } from './sections/About';
+import { DiagnosticsSection } from './sections/Diagnostics';
+import { EpgSection } from './sections/Epg';
+import { GroupsSection } from './sections/Groups';
+import { MetaSection } from './sections/Meta';
+import { ParentalSection } from './sections/Parental';
+import { PlayerSection } from './sections/Player';
 import { SourcesSection } from './Sources';
-import { strings } from './strings';
-import type { SettingsStrings } from './strings';
+import { strings } from '../../features/settings/strings';
+import type { SettingsStrings } from '../../features/settings/strings';
 
 const MENU = [
   { title: 'navLibrary', sections: ['sources', 'addons', 'groups', 'epg', 'meta'] },

@@ -11,7 +11,7 @@ import {
 import { publicOpen } from '../content/public';
 import type { AddonFailure, AddonInfo, AddonRuntime, AddonVersions } from '../contracts';
 import { isUnlocked, useAccess } from '../data/access';
-import { PREF, rememberSecrets } from '../screens/settings/prefs';
+import { PREF, rememberSecrets } from '../settings/prefs';
 import type { AddonOptions } from './index';
 import { savedAddons } from './saved';
 

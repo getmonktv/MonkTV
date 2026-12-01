@@ -33,6 +33,12 @@ import type { EpisodeKey, ItemKey, ItemRef, PerfMark, PlaybackController, Playba
 import { episodeKeyOf, itemKeyOf, shouldResume } from '../data/item-key';
 import type { AdmitAnswer, PlayCfg, SourceAccounts } from '../data/rpc';
 import { perSection } from '../data/section-memo';
+import {
+  ZAP_WINDOW_MS, ZAP_BURST_WINDOW_MS, ZAP_DELAY_MS, STREAM_LIMIT_RETRY_MS, PROGRESS_EVERY_MS, ADMIT_CAP_MS,
+  COLD_START_MS, FULL_POLL_MS, FULL_WAIT_MS, RECONNECT_DELAYS_MS, RECONNECT_WINDOW_MS, OFFLINE_WAIT_MS,
+  EVICTION_POLL_MS, EVICTION_WAIT_MS, ALTERNATE_CODES, DROP_CODES,
+} from './limits';
+import { createSeekTarget } from './seek';
 
 /** The subset of the player the controller drives (FakePlayer in tests implements it). */
 export type PlayerLike = Pick<Player, 'attach' | 'load' | 'stop' | 'play' | 'pause' | 'seek' | 'getState' | 'on' | 'canPlay' | 'selectAudioTrack' | 'selectTextTrack'>;
@@ -77,36 +83,6 @@ export interface ControllerDeps {
   network?: { online(): boolean; waitOnline(): Promise<boolean> };
 }
 
-/** A CH± within this long of the previous press is part of a burst (it waits for the key to rest). */
-export const ZAP_WINDOW_MS = 1500;
-/** A CH± within this long of the last tune that opened a stream is part of the same burst too, so a run of presses with a
- *  pause in it (A-real-after R1: three slow zaps, then three fast ones 3.5 s later) still costs one open per burst. */
-export const ZAP_BURST_WINDOW_MS = 4000;
-/** A burst tunes once the key rested this long (OwnTV ZapTuneDelay). */
-export const ZAP_DELAY_MS = 500;
-export const STREAM_LIMIT_RETRY_MS = 4000;
-export const PROGRESS_EVERY_MS = 10_000;
-/** How long an open waits for the account check. The only limit of 2.5 s: the worker's request goes on, and a later
- *  check that starts meanwhile shares it. */
-export const ADMIT_CAP_MS = 2500;
-/** With no stream of ours on the account for this long, the panel's count says who else is watching (ARVIO). */
-export const COLD_START_MS = 30_000;
-/** A full account is asked again this often, for this long (ARVIO). */
-export const FULL_POLL_MS = 2000;
-export const FULL_WAIT_MS = 6000;
-/** Live recovery budget: 3 reconnects per channel in 5 minutes, after 2 s, 5 s and 10 s (ARVIO #867). */
-export const RECONNECT_DELAYS_MS: readonly number[] = [2000, 5000, 10_000];
-export const RECONNECT_WINDOW_MS = 300_000;
-/** Network gone: wait this long for it to come back, then reconnect without the eviction check (ARVIO #866). */
-export const OFFLINE_WAIT_MS = 30_000;
-/** Reset/EOF on a healthy network (looks like an eviction): ask the panel every 3 s for up to 15 s for a free slot. */
-export const EVICTION_POLL_MS = 3000;
-export const EVICTION_WAIT_MS = 15_000;
-const ALTERNATE_CODES = /^(UNSUPPORTED_|MANIFEST_PARSE|NETWORK_GONE)/;
-/** A live stream that already played and fails with one of these has dropped (the same URL worked a moment ago, so a
- *  status-0 failure reported as NETWORK_CORS is a connection failure, not CORS). */
-const DROP_CODES = /^(NETWORK_UNREACHABLE|NETWORK_TIMEOUT|NETWORK_OFFLINE|NETWORK_CORS|STALL_TIMEOUT|STARTUP_TIMEOUT|MANIFEST_PARSE)$/;
-
 /** A complete panel answer: the gate, the estimates and the eviction check only use those. */
 interface Counts { active: number; max: number }
 const isComplete = (a: AdmitAnswer | undefined): a is Counts =>
@@ -135,12 +111,6 @@ interface Account {
   /** The panel answered "full" to the last open: the next one asks again, whenever it comes. */
   full?: boolean;
 }
-
-/** A seek has arrived this near its target; the bar in Player uses the same limits. */
-export const SEEK_NEAR_S = 3;
-/** Presses this close together are one jump (ARVIO uses 2.2 s as well). */
-const SEEK_CHAIN_MS = 2_200;
-export const SEEK_LOST_MS = 15_000;
 
 /** One play and all its attempts. The object is the generation: work for `s` is current while sess === s. */
 interface Session {
@@ -220,11 +190,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
   let playerP: Promise<PlayerLike> | undefined;
   let surface: unknown;
   let sess: Session | undefined;
-  /** Where the film is going. Until a seek lands, the native players still report the old time, so a press that started
-   *  from it would lose the ones before. As ARVIO and Jellyfin do, each press adds to the target; here each seeks at once.
-   *  Forgotten once the film gets near it. For a seek that lands beside it: after SEEK_CHAIN_MS without a press once a
-   *  seek has landed, at the latest after SEEK_LOST_MS. */
-  let aim: { to: number; at: number; landed?: boolean } | undefined;
+  const aim = createSeekTarget();
   let lastZapAt = -Infinity;
   /** When the last tune opened a stream (load called): the zap burst window is measured from it. */
   let lastOpenAt = -Infinity;
@@ -280,8 +246,8 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
           set(patch);
           if (status === 'paused' || status === 'ended') void saveProgress();
         });
-        p.on('timeUpdate', ({ currentTime, duration }) => { arrive(currentTime); set({ currentTime, duration }); });
-        p.on('seeked', ({ currentTime }) => { if (aim) aim.landed = true; arrive(currentTime); });
+        p.on('timeUpdate', ({ currentTime, duration }) => { aim.at(currentTime); set({ currentTime, duration }); });
+        p.on('seeked', ({ currentTime }) => aim.at(currentTime, true));
         p.on('tracksChange', (tracks) => { set({ tracks }); applyLanguages(p, tracks); });
         p.on('selectionChange', (selection) => set({ selection }));
         p.on('error', (e) => { onError(e).catch((x: unknown) => { if (sess) fail(classifyError(x)); }); });
@@ -291,15 +257,13 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     return playerP;
   }
 
-  function arrive(at: number): void { if (aim && Math.abs(at - aim.to) <= SEEK_NEAR_S) aim = undefined; }
   function seekFrom(to: (from: number) => number): void {
     if (!player || !sess || sess.closed || st.live) return;
     const { currentTime, duration } = player.getState();
     const max = Number.isFinite(duration) && duration > 0 ? duration - 1 : Infinity;
-    const now = Date.now(), idle = aim ? now - aim.at : 0;
-    const from = aim && idle <= (aim.landed ? SEEK_CHAIN_MS : SEEK_LOST_MS) ? aim.to : currentTime;
-    aim = { to: Math.max(0, Math.min(max, to(from))), at: now };
-    void player.seek(aim.to).catch(() => undefined);
+    const target = Math.max(0, Math.min(max, to(aim.from(currentTime))));
+    aim.go(target);
+    void player.seek(target).catch(() => undefined);
   }
 
   /** Default audio/subtitle language from the settings, once per session so a manual pick is never overridden. */
@@ -654,7 +618,7 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
       payers: req.direct ? [] : [req.ref.source],
       account: accountOf(req.ref.source), canAdmit: false, // start() sets them before anything reads them
     };
-    aim = undefined;
+    aim.forget();
     set({ status: 'loading', ref: req.ref, row: req.row, key, error: null, saved: undefined, currentTime: 0,
       live: live && !req.catchup, catchup: req.catchup, ...(layout && st.layout === 'hidden' ? { layout } : {}) });
     if (live) void deps.data.user.pushHistory(item).catch(() => undefined);

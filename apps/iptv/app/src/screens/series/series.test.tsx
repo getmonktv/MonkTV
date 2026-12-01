@@ -4,8 +4,8 @@ import { act, cleanup, fireEvent } from '@testing-library/react';
 import { lockNow, unlock } from '../../data/access';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { harness, renderedPosters, renderScreen, settle } from '../movies/testkit';
-import { ALL, gridView } from '../movies/model';
-import { strings as movieStrings } from '../movies/strings';
+import { ALL, gridView } from '../../features/catalog/model';
+import { strings as movieStrings } from '../../features/catalog/strings';
 import { Screen } from './index';
 import { strings } from './strings';
 

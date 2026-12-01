@@ -9,7 +9,7 @@ import { uiFor } from '../../ui/theme';
 import { INFO_REST_MS } from './InfoPane';
 import { Screen } from './index';
 import { countText, look, minutesLeft, qualityOf, sizes } from './look';
-import { strings } from './strings';
+import { strings } from '../../features/live/strings';
 import { harness, installLayout, renderWith, type Harness } from './testkit';
 
 const flush = async (ms = 0) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };

@@ -1,6 +1,6 @@
 // Test-only: a ContentService the tests drive (no network). Never imported by screen code.
 import type { ContentCard, ContentListId, ContentService, MetaId, MetaRecord } from '../../contracts';
-import { displayName } from './library';
+import { displayName } from '../../features/library/library';
 import type { Harness } from '../movies/testkit';
 
 export interface Deferred<T> { promise: Promise<T>; resolve(v: T): void; reject(e: unknown): void }

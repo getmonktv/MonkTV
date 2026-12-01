@@ -7,10 +7,10 @@ import { RowFlag, type EpgWindow, type ItemRef, type SectionView } from '../../c
 import { lockNow } from '../../data/access';
 import { setFocus } from '../../focus';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
-import { playChannel } from '../title/library';
+import { playChannel } from '../../features/library/library';
 import { Screen } from './index';
-import { useLiveSession } from './session';
-import { strings } from './strings';
+import { useLiveSession } from '../../features/live/session';
+import { strings } from '../../features/live/strings';
 import { harness, installLayout, press, realPlayback, renderWith, type Harness } from './testkit';
 
 const flush = async (ms = 0) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };

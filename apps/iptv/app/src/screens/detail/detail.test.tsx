@@ -8,7 +8,7 @@ import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { harness, renderScreen, settle } from '../movies/testkit';
 import { Screen } from './index';
 import { deferred } from '../title/testkit';
-import { strings } from './strings';
+import { strings } from '../../features/title/strings';
 
 afterEach(() => { cleanup(); lockNow(); });
 

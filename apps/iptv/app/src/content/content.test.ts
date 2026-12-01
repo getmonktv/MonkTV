@@ -9,8 +9,8 @@ import { tmdbEntry } from '@tuo/meta-tmdb/descriptor';
 import type { BuildTarget, FetchLike, ItemRef, RowView } from '@tuo/source-core';
 // @ts-ignore untyped .mjs test helper (tests/iptv-mock)
 import { startMock } from '../../../../../tests/iptv-mock/server.mjs';
-import { PREF } from '../screens/settings/prefs';
-import { createSettingsBackend } from '../shell/settings';
+import { PREF } from '../settings/prefs';
+import { createSettingsBackend } from '../settings/backend';
 import { createContent, metaBaseParam, PROVIDER_LISTS } from './index';
 import { createSession, IDS_MAX } from './session';
 

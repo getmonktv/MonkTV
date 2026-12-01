@@ -11,14 +11,14 @@ import type { ContentCard, ContentService, MetaId, MetaRecord, ScreenProps } fro
 import { CinemaPage, pageStyles } from '../../ui/page';
 import { PillButton, focusIfLost } from '../../ui/press';
 import { useUi } from '../../ui/theme';
-import { PinPrompt } from '../access/PinPrompt';
-import { strings as detailStrings } from '../detail/strings';
-import { useUserTick, useVerdictRev } from '../movies/hooks';
-import { useLeave } from '../start-play';
-import { fmt } from '../text';
-import { ResumeButtons } from './actions';
+import { PinPrompt } from '../../features/access/PinPrompt';
+import { strings as detailStrings } from '../../features/title/strings';
+import { useUserTick, useVerdictRev } from '../../hooks/feeds';
+import { useLeave } from '../../hooks/leave';
+import { fmt } from '../../lib/text';
+import { ResumeButtons } from '../../features/title/actions';
 import { AddonSection, type AddonTitle } from './addons';
-import { defaultVersion, detailParams, loadVersions, playItem, queryOf, stillAllowed, useLibraryRev, useLockKey, type Kind, type LibraryVersion } from './library';
+import { defaultVersion, detailParams, loadVersions, playItem, queryOf, stillAllowed, useLibraryRev, useLockKey, type Kind, type LibraryVersion } from '../../features/library/library';
 import { strings } from './strings';
 
 const PAGE = 'title-page';

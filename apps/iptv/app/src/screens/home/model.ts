@@ -2,8 +2,8 @@
 import type { DataClient, Episode, ItemRef, ProgressEntry, SeriesDetail, SourceId } from '../../contracts';
 import { nowNextAt } from '../../data/epg-window';
 import { itemKeyOf, refOfKey } from '../../data/item-key';
-import { nextUp } from '../detail/progress';
-import { rowGuard } from '../title/library';
+import { nextUp } from '../../features/library/progress';
+import { rowGuard } from '../../features/library/library';
 
 /** Items per Home row; 3 poster rows × 12 stay under the 60-mounted-posters budget (§4.5). */
 export const ROW_LIMIT = 12;

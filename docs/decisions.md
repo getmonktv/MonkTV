@@ -614,10 +614,10 @@ The user asked for an IPA and for every device to work, then to see how the othe
     it with mpv's `dwidth`/`dheight`. mpv is not patched. It was tested together with the first fix: neither was isolated as the cause.
   - *The bar* (phones, web) was only drawn. It can be dragged now: one seek, where it is let go. The remote still uses its keys.
   - The module could lose the last duration (a limit of 4 events a second). It was never seen to happen; it is sent now.
-- **Touch tests** (`native/spike/ui.sh`, XCUITest, silent, pictures looked at). Mock panel behind a slow front (two waits of 600 ms,
+- **Touch tests** (`native/device-tests/ui.sh`, XCUITest, silent, pictures looked at). Mock panel behind a slow front (two waits of 600 ms,
   4 MB/s, one film request or 458), final code: Player after 1.0-1.5 s; first picture after 4.4 s (MKV), 5.0 s (MP4 with its index
   at the end; 7.4 s in an earlier run), 5.0 s (4K), 1.2 s (live). Drags to 60 % landed there; the picture also showed lying down. Film requests never overlapped. A real
-  account through a local relay (`spike/ui/real.mjs`), before the press code was simplified: two films (6.3 and 2.6 GB MP4) played after 7.4 and
+  account through a local relay (`device-tests/ui/real.mjs`), before the press code was simplified: two films (6.3 and 2.6 GB MP4) played after 7.4 and
   4.0 s, were dragged to 40 % and showed their picture both ways; never more than one request at once, none left open. On 2026-12-01
   (final code) the third film, a 2.5 GB MP4, also played: Player after 1.6 s, clock running after 5.2 s, dragged to 40 % (47:31 of
   1:58:16), picture seen upright, after the drag and lying down; two requests, none left open. The second came
@@ -694,7 +694,7 @@ taps with Back, a double tap (one stream) and a rotation while playing (the stre
 one open stream. The screens keep clear of the system bars, which are hidden over full-screen video. With one allowed
 connection the app picks TS, so HLS there needs the user's own format setting (not run). A phone has no CH± keys.
 
-**Touch tests of the normal APK on the phone emulator (2026-12-01)**, after the player fixes described under "iPhone": `spike/android-ui.sh`,
+**Touch tests of the normal APK on the phone emulator (2026-12-01)**, after the player fixes described under "iPhone": `device-tests/android-ui.sh`,
 real touches, no sound, pictures looked at, the slow mock panel of the iPhone tests (one film request, else 458). One full pass, upright only:
 
 - MKV and an MP4 with its index at the end: "Loading" with the player on screen 0.7 s after the touch (MKV; the MP4's first picture was
@@ -706,7 +706,7 @@ real touches, no sound, pictures looked at, the slow mock panel of the iPhone te
   own faults (it did not scroll to a button, could not read a playing screen, did not expect "In pausa" before the time).
 - Not tried: rotation, 4K, sound, a real phone and a real account with this APK.
 
-**The remote on the TV emulator (2026-12-01)**, `spike/android-ui.sh <apk> tuo_tv` (the set-up by touch, then keys; no sound; pictures
+**The remote on the TV emulator (2026-12-01)**, `device-tests/android-ui.sh <apk> tuo_tv` (the set-up by touch, then keys; no sound; pictures
 looked at). The first run found a bug that the request counts could not show: RIGHT four times said "+40 s", but the film moved
 29 s between the two readings, about 10 of which were normal playback. Each press started from the time the player reported, and
 that stays old until a seek lands. In a test, four presses from 100 s asked for 110, 110, 110.25 and 110.5. It was in the shared

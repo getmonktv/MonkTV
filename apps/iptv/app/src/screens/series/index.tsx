@@ -3,7 +3,7 @@
 import type { ReactElement } from 'react';
 import { useServices } from '../../services';
 import type { ScreenProps } from '../../contracts';
-import { CatalogScreen } from '../movies/catalog';
+import { CatalogScreen } from '../../features/catalog/catalog';
 import { strings } from './strings';
 
 export function Screen(p: ScreenProps): ReactElement {

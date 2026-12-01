@@ -1,6 +1,6 @@
 // The saved add-ons, as the settings hold them: public facts only. Small: it is part of the startup code.
 import type { AddonInfo } from '../contracts';
-import { PREF, type SettingsBackend } from '../screens/settings/prefs';
+import { PREF, type SettingsBackend } from '../settings/prefs';
 
 /** Entries of another shape are left out. */
 export function savedAddons(settings: Pick<SettingsBackend, 'get'>): readonly AddonInfo[] {

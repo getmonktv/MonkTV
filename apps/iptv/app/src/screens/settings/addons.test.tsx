@@ -7,8 +7,8 @@ import { lockNow, unlock } from '../../data/access';
 import type { BuildTarget } from '../../contracts';
 import { init } from '../../focus';
 import { AddonsSection } from './Addons';
-import { PREF } from './prefs';
-import { strings } from './strings';
+import { PREF } from '../../settings/prefs';
+import { strings } from '../../features/settings/strings';
 import { WEB, harness, renderWith } from './testkit';
 
 beforeAll(() => { init(); });

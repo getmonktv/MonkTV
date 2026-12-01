@@ -6,9 +6,9 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { init } from '../../focus';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { Screen } from './index';
-import { PREF } from '../settings/prefs';
-import { imeKey } from '../settings/controls';
-import { strings } from '../settings/strings';
+import { PREF } from '../../settings/prefs';
+import { imeKey } from '../../features/settings/controls';
+import { strings } from '../../features/settings/strings';
 import { GET_PHP, SECRET_PASS, SECRET_USER, harness, nav, outcomes, renderWith } from '../settings/testkit';
 import type { AddSourceResult, SourceInput } from '../../contracts';
 

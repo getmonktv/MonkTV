@@ -20,26 +20,23 @@ import { itemKeyOf } from '../../data/item-key';
 import { useServices } from '../../services';
 import { LiveChip, LogoPlate } from '../../ui/live';
 import { useUi, type Ui } from '../../ui/theme';
-import { fmtTime } from '../live/format';
-import { useScreenKeys, type KeyInfo } from '../live/keys';
-import { indexOfRow, notePlayed, readChannel, resolveRow, useLiveSession } from '../live/session';
-import { setClockSkew, useNowSec } from '../live/ticker';
-import { useLeave } from '../start-play';
-import { clockOf, fmt } from '../text';
+import { fmtTime } from '../../lib/time';
+import { useScreenKeys, type KeyInfo } from '../../hooks/screen-keys';
+import { indexOfRow, notePlayed, readChannel, resolveRow, useLiveSession } from '../../features/live/session';
+import { setClockSkew, useNowSec } from '../../lib/now';
+import { useLeave } from '../../hooks/leave';
+import { clockOf, fmt } from '../../lib/text';
 import { Bar, Chip, Pill, RoundButton, SeekBar, type RoundAction } from './controls';
 import { ChannelSheet, MiniGuide, TrackSheet, type SheetKeys } from './Sheets';
 import { neighbour, useHeldOk, usePlayback, usePosition, type Action } from './state';
 import { playerStrings, type PlayerStrings } from './strings';
 import { plateSize, styles } from './styles';
+import { SEEK_LOST_MS, SEEK_NEAR_S } from '../../player/limits';
 import { Pressable } from '../../ui/Pressable';
 
 export const HUD_HIDE_MS = 5000;
 /** How long a seek's jump stays on screen; seeks closer than this add up. */
 const SEEK_NOTE_MS = 1200;
-/** After a drag the bar stays at its target until the film is this near to it, or for this long when it never gets there. */
-const SEEK_NEAR_S = 3;
-const SEEK_WAIT_MS = 15_000;
-
 type Overlay = 'none' | 'channels' | 'recent' | 'guide' | 'audio' | 'text';
 
 export const SEEK_SHORT_S = 10;
@@ -431,13 +428,13 @@ function Position({ u, t, playback, paused, onUse }: { u: Ui; t: PlayerStrings; 
   const look = styles(u);
   const { at: played, duration } = usePosition(playback);
   const ends = Number.isFinite(duration) && duration > 0;
-  /** Where the finger is; once let go, where the film is going until it gets there. */
+  /** Where the finger is; once let go, where the film is going until it is near it, or for SEEK_LOST_MS. */
   const [target, setTarget] = useState<{ to: number; released?: boolean } | undefined>(undefined);
   const arrived = !!target?.released && Math.abs(played - target.to) <= SEEK_NEAR_S;
   useEffect(() => {
     if (!target?.released) return undefined;
     if (arrived) { setTarget(undefined); return undefined; }
-    const timer = setTimeout(() => setTarget(undefined), SEEK_WAIT_MS);
+    const timer = setTimeout(() => setTarget(undefined), SEEK_LOST_MS);
     return () => clearTimeout(timer);
   }, [target, arrived]);
   const at = target ? target.to : played;

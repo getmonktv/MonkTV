@@ -6,7 +6,7 @@ import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { setFocus } from '../../focus';
 import { usePress } from '../../ui/press';
 import type { Ui } from '../../ui/theme';
-import type { RailEntry } from '../live/rail';
+import type { RailEntry } from '../../features/live/rail';
 import type { GuideStrings } from './strings';
 import { groupHeight, styles } from './styles';
 import { Pressable } from '../../ui/Pressable';

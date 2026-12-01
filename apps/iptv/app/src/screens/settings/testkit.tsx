@@ -15,8 +15,8 @@ import { ServicesContext } from '../../services';
 import { FakeDataClient } from '../../testing/fake-data';
 import type { FakeDataOptions } from '../../testing/fake-data';
 import { FakePlaybackController } from '../../testing/fake-playback';
-import { createMemorySettingsBackend } from './prefs';
-import type { SettingsBackend } from './prefs';
+import { createMemorySettingsBackend } from '../../settings/prefs';
+import type { SettingsBackend } from '../../settings/prefs';
 
 export const WEB: BuildTarget = { id: 'web', liveFormats: ['m3u8', 'ts'], canSetForbiddenHeaders: false, corsApplies: true, deviceClass: 'desktop' };
 export const ANDROID: BuildTarget = { id: 'android', liveFormats: ['ts', 'm3u8'], canSetForbiddenHeaders: true, corsApplies: false, deviceClass: 'phone' };

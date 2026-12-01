@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import type { Category, SectionView } from '../contracts';
 import { RowFlag } from '../contracts';
-import { pinGate, PIN_MAX_TRIES } from '../screens/settings/pin';
+import { pinGate, PIN_MAX_TRIES } from '../settings/pin';
 import { FAKE_SOURCE_ID, FakeDataClient } from '../testing/fake-data';
 import { allowedCount, allowedOf, hiddenIn, isBlocked, isUnlocked, lockNow, unlock, useHidden } from './access';
 

@@ -17,8 +17,8 @@ import { sharedRouter } from '../platform/router';
 import { createStreamLock } from '../platform/streamLock';
 import { createPrefs, metaBase, pageProtocol, wantsMuted } from '../platform/storage';
 import { idbHotReader, spawnDataWorker, startInThreadHost } from '../platform/worker';
-import { PREF, type LoadedDiagnostics } from '../screens/settings/prefs';
-import { createSettingsBackend, type ShellSettings } from './settings';
+import { PREF, type LoadedDiagnostics } from '../settings/prefs';
+import { createSettingsBackend, type ShellSettings } from '../settings/backend';
 import { localeOf } from './strings';
 
 export interface WebAppServices extends AppServices { diagnostics: LoadedDiagnostics; data: AppDataClient; playback: AppPlaybackController; muted: boolean; settings: ShellSettings }

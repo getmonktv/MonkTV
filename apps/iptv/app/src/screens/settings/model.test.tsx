@@ -6,9 +6,9 @@ import { xtreamDescriptor } from '@tuo/source-xtream/descriptor';
 import { m3uDescriptor } from '@tuo/source-m3u/descriptor';
 import { stalkerDescriptor } from '@tuo/source-stalker/descriptor';
 import type { SourceDescriptor } from '../../contracts';
-import { detectPreview, formFields, formInput, keepAsM3uInput, outcomeView, partialLines, publicAccount, settingsFields, validateForm } from './model';
-import { PIN_LOCKOUT_MS, pinGate } from './pin';
-import { strings } from './strings';
+import { detectPreview, formFields, formInput, keepAsM3uInput, outcomeView, partialLines, publicAccount, settingsFields, validateForm } from '../../features/settings/model';
+import { PIN_LOCKOUT_MS, pinGate } from '../../settings/pin';
+import { strings } from '../../features/settings/strings';
 import { strings as onboardingStrings } from '../onboarding/strings';
 import { ANDROID, DESCRIPTORS, GET_PHP, SECRET_PASS, SECRET_USER, STALKER, WEB, outcomes } from './testkit';
 

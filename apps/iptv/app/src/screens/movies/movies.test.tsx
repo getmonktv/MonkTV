@@ -10,12 +10,12 @@ import { LIST_PROBE } from '../../listProbe';
 import { ServicesContext } from '../../services';
 import { uiFor, type Ui } from '../../ui/theme';
 import { Screen } from './index';
-import { strings } from './strings';
-import { ALL, columnsFor, countText, gridRows, gridView, hotRow, posterUrl, sortsFor } from './model';
-import { createGridStore, gridPlaces, HELD_REST_MS, type GridStore } from './store';
-import { PosterCell, type CellContext } from './grid';
+import { strings } from '../../features/catalog/strings';
+import { ALL, columnsFor, countText, gridRows, gridView, hotRow, posterUrl, sortsFor } from '../../features/catalog/model';
+import { createGridStore, gridPlaces, HELD_REST_MS, type GridStore } from '../../features/catalog/store';
+import { PosterCell, type CellContext } from '../../features/catalog/grid';
 import { PillButton } from '../../ui/press';
-import { cellSize } from './model';
+import { cellSize } from '../../features/catalog/model';
 import { harness, installLayout, renderScreen, renderedPosters, settle } from './testkit';
 
 afterEach(() => { cleanup(); lockNow(); vi.useRealTimers(); vi.restoreAllMocks(); gridPlaces.clear(); });

@@ -17,26 +17,26 @@ import { InfoPane } from './InfoPane';
 import {
   entryIndexes, findByNumber, groupNumbers, stepChannel, toListData,
   type ListData, type ListDataMode, type NumberingMode,
-} from './channels';
-import { useScreenKeys, type KeyInfo } from './keys';
+} from '../../features/live/channels';
+import { useScreenKeys, type KeyInfo } from '../../hooks/screen-keys';
 import { itemKeyOf } from '../../data/item-key';
 import { isBlocked, lockNow, useAccess, useHidden } from '../../data/access';
-import { PinPrompt } from '../access/PinPrompt';
+import { PinPrompt } from '../../features/access/PinPrompt';
 import { countText, look, sizes } from './look';
-import { buildRail, moveRailId, visibleRail, type RailEntry } from './rail';
-import { useSyncStatus, useUserTick } from '../movies/hooks';
-import { useLeave } from '../start-play';
+import { buildRail, moveRailId, visibleRail, type RailEntry } from '../../features/live/rail';
+import { useSyncStatus, useUserTick } from '../../hooks/feeds';
+import { useLeave } from '../../hooks/leave';
 import {
   followPlayback, indexOfKey, keyAt, learnKeys, notePlayed, placeIn, previousChannel, readChannel, useLiveSession, type LivePlace,
-} from './session';
+} from '../../features/live/session';
 import {
   createEpgBatcher, createLiveStore, NUMBER_COMMIT_MS, NUMBER_MAX_DIGITS, type LiveStore,
 } from './store';
-import { liveStrings, type LiveStrings } from './strings';
+import { liveStrings, type LiveStrings } from '../../features/live/strings';
 import { Pressable } from '../../ui/Pressable';
 
-export { liveStrings } from './strings';
-export { fmtTime } from './format';
+export { liveStrings } from '../../features/live/strings';
+export { fmtTime } from '../../lib/time';
 
 const afterPaint = (cb: () => void) => {
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(cb, 0));

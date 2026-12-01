@@ -5,7 +5,7 @@ import { RowFlag, type EpgWindow, type RowView, type SectionView } from '../../c
 import { lockNow, unlock } from '../../data/access';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { getCurrentFocusKey, setFocus } from '../../focus';
-import { useLiveSession } from '../live/session';
+import { useLiveSession } from '../../features/live/session';
 import { Screen as Live } from '../live';
 import { harness, installLayout, press, renderWith, type Harness } from '../live/testkit';
 import { ServicesContext } from '../../services';

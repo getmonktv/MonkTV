@@ -8,9 +8,9 @@
 // back as a failed result, which callers must not keep).
 import { failedResult, type ContentLists, type ListSourceEntry, type MetaProviderEntry } from '@tuo/meta-core';
 import type { FetchLike } from '@tuo/source-core';
-import type { AppServices, BuildTarget, ContentCard, ContentListId, ContentService, MetaId } from '../contracts';
-import { PREF } from '../screens/settings/prefs';
-import type { ShellSettings } from '../shell/settings';
+import type { AppServices, BuildTarget, ContentCard, ContentService, MetaId } from '../contracts';
+import { PREF } from '../settings/prefs';
+import type { ShellSettings } from '../settings/backend';
 import type { Session } from './session';
 
 type ProviderId = 'tmdb' | 'cinemeta';

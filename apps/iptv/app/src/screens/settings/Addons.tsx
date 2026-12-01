@@ -7,10 +7,10 @@ import { addonStrings, failureText } from '../../addons/strings';
 import type { AddonAdded, AddonInfo, AddonRuntime } from '../../contracts';
 import { openExternal } from '../../platform/dom';
 import { useServices } from '../../services';
-import { fmt } from '../text';
-import { Button, FocusGroup, Heading, Label, Panel, Para, Row, TextField, Toggle } from './controls';
-import { PREF, settingsBackendOf } from './prefs';
-import { strings } from './strings';
+import { fmt } from '../../lib/text';
+import { Button, FocusGroup, Heading, Label, Panel, Para, Row, TextField, Toggle } from '../../features/settings/controls';
+import { PREF, settingsBackendOf } from '../../settings/prefs';
+import { strings } from '../../features/settings/strings';
 
 /** `unlocked`: the PIN was entered in Settings (as for the names of locked groups). */
 export function AddonsSection(p: { unlocked: boolean }) {

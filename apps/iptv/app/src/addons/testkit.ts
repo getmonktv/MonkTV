@@ -2,8 +2,8 @@
 // https://<name>.example.org/S3cretConf/manifest.json. Every request is recorded; any other URL is an error.
 import type { FetchLike } from '@tuo/source-core';
 import type { AddonInfo, AppServices } from '../contracts';
-import { PREF } from '../screens/settings/prefs';
-import { createSettingsBackend, type ShellSettings } from '../shell/settings';
+import { PREF } from '../settings/prefs';
+import { createSettingsBackend, type ShellSettings } from '../settings/backend';
 import { createAddons } from './index';
 
 export interface FakeAddon { manifest?: object; streams?: object[]; /** The answer to a stream request waits for it. */ hold?: Promise<void>; status?: number; asked: string[] }

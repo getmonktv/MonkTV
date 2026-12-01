@@ -22,7 +22,7 @@ import { addViaOnboarding, env, fileUrl, finishOnboarding, getPhp, markCount, op
 const WS = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..');
 const OUT = resolve(WS, 'test-results/perf.json');
 const RATES = (process.env.TUO_PERF_RATES ?? '1,6,15,20').split(',').map(Number);
-/** Focus rest before a rail entry applies (screens/movies/catalog.tsx and screens/live/store.ts RAIL_REST_MS). */
+/** Focus rest before a rail entry applies (features/catalog/catalog.tsx and screens/live/store.ts RAIL_REST_MS). */
 const RAIL_REST_MS = 200;
 /** Non-TV search debounce (screens/search/model.ts DEBOUNCE_MS); the §6 search row excludes it. */
 const SEARCH_DEBOUNCE_WEB_MS = 60;

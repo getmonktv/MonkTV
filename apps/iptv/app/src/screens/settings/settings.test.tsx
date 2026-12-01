@@ -8,13 +8,13 @@ import { mdblistEntry } from '@tuo/meta-mdblist/descriptor';
 import { RowFlag } from '../../contracts';
 import { isUnlocked, lockNow, unlock } from '../../data/access';
 import { init } from '../../focus';
-import { createSettingsBackend } from '../../shell/settings';
+import { createSettingsBackend } from '../../settings/backend';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';
 import { Screen } from './index';
-import { formatDate, formatTime } from './model';
-import { diagnosticsLines } from './Sections';
-import { PREF, rememberSecrets } from './prefs';
-import { PIN_LOCKOUT_MS } from './pin';
+import { formatDate, formatTime } from '../../features/settings/model';
+import { diagnosticsLines } from './sections/Diagnostics';
+import { PREF, rememberSecrets } from '../../settings/prefs';
+import { PIN_LOCKOUT_MS } from '../../settings/pin';
 import { ANDROID, SECRET_PASS, SECRET_USER, harness, nav, renderWith } from './testkit';
 import type { Harness } from './testkit';
 

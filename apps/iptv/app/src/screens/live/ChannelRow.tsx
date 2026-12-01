@@ -8,12 +8,12 @@ import type { SectionView } from '../../contracts';
 import { useFocusable } from '../../focus';
 import { LogoPlate, Progress } from '../../ui/live';
 import type { Ui } from '../../ui/theme';
-import { channelNumber, type ListData, type NumberingMode } from './channels';
-import { fmtTime } from './format';
+import { channelNumber, type ListData, type NumberingMode } from '../../features/live/channels';
+import { fmtTime } from '../../lib/time';
 import { look, minutesLeft, progressOf, sizes } from './look';
 import type { EpgBatcher, LiveStore } from './store';
-import type { LiveStrings } from './strings';
-import { useNowSec } from './ticker';
+import type { LiveStrings } from '../../features/live/strings';
+import { useNowSec } from '../../lib/now';
 import { Pressable } from '../../ui/Pressable';
 
 export interface RowContext {

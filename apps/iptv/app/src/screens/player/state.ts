@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type RefObject } from 'react';
 import type { KeyMap, PlaybackController, PlaybackState } from '../../contracts';
 import { listenScreenKeys } from '../../platform/screenKeys';
-import type { KeyInfo } from '../live/keys';
+import type { KeyInfo } from '../../hooks/screen-keys';
 
 type PlainState = Omit<PlaybackState, 'currentTime' | 'duration'>;
 

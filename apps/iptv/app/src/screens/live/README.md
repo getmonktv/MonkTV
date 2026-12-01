@@ -35,8 +35,8 @@ react-native(-web), `@legendapp/list/react-native` 3.7.2 and zustand 5.1.0. `Row
   rebuild the list or emit it, except for the Favorites/History entries); `nav:back-focused` when the screen is focused
   again after the player set `useLiveSession.returning`.
 - Parental locks: the one rule of `data/access.ts`. Hidden rows are left out of the rail, every list and count, '0',
-  number entry and the feed picker. The "Locked" rail entry shows the shared `screens/access/PinPrompt.tsx`
-  (`screens/settings/pin.ts` gate: 5 wrong tries → 5 min lockout, one counter for the app); the unlock opens every screen
+  number entry and the feed picker. The "Locked" rail entry shows the shared `features/access/PinPrompt.tsx`
+  (`settings/pin.ts` gate: 5 wrong tries → 5 min lockout, one counter for the app); the unlock opens every screen
   until "Lock again" or the end of the session.
 - Live history is recorded by the PlaybackController (one write per play). The zap list (separators excluded) is stored in
   `useLiveSession.list`; the shell hands it to the controller, so CH± walks the list on screen.

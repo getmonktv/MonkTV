@@ -4,8 +4,8 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { AppServices, ContentService, DataClient } from '../contracts';
 import { isUnlocked, useAccess } from '../data/access';
-import { useUserTick } from '../screens/movies/hooks';
-import { PREF, settingsBackendOf, type SettingsBackend } from '../screens/settings/prefs';
+import { useUserTick } from '../hooks/feeds';
+import { PREF, settingsBackendOf, type SettingsBackend } from '../settings/prefs';
 import type { ClosableContent } from './index';
 
 /** Clients whose user data (the PIN too) is here. */

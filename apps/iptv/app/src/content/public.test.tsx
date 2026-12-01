@@ -4,7 +4,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { AppServices, ContentService } from '../contracts';
 import { lockNow, unlock } from '../data/access';
-import { PREF } from '../screens/settings/prefs';
+import { PREF } from '../settings/prefs';
 import { harness } from '../screens/settings/testkit';
 import { usePublicAccess } from './public';
 

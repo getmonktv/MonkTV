@@ -20,16 +20,16 @@ import type {
 import { CinemaPage, pageStyles } from '../../ui/page';
 import { PillButton, focusIfLost } from '../../ui/press';
 import { color, themed, useUi, type Ui } from '../../ui/theme';
-import { PinPrompt } from '../access/PinPrompt';
-import { useUserTick, useVerdictRev } from '../movies/hooks';
+import { PinPrompt } from '../../features/access/PinPrompt';
+import { useUserTick, useVerdictRev } from '../../hooks/feeds';
 import { episodeKeyOf, itemKeyOf, shouldResume } from '../../data/item-key';
-import { fmt } from '../text';
-import { ResumeButtons } from '../title/actions';
-import { displayName, playItem, rowGuard, rowLabel, useLockKey, type Kind, type RowGuard } from '../title/library';
-import { playTarget, sortEpisodes } from './progress';
-import { versionLabel } from './versions';
-import { strings, type DetailStrings } from './strings';
-import { useLeave } from '../start-play';
+import { fmt } from '../../lib/text';
+import { ResumeButtons } from '../../features/title/actions';
+import { displayName, playItem, rowGuard, rowLabel, useLockKey, type Kind, type RowGuard } from '../../features/library/library';
+import { playTarget, sortEpisodes } from '../../features/library/progress';
+import { versionLabel } from '../../features/library/versions';
+import { strings, type DetailStrings } from '../../features/title/strings';
+import { useLeave } from '../../hooks/leave';
 
 type Verdict = 'yes' | 'no' | 'unknown';
 type Loc = NonNullable<RowView['loc']>;

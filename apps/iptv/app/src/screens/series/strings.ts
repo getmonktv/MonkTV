@@ -1,5 +1,5 @@
 // UI strings of the Series screen (DESIGN §5.17): the Movies ones (the shared grid) with the words Series has of its own.
-import { strings as movieStrings } from '../movies/strings';
+import { strings as movieStrings } from '../../features/catalog/strings';
 
 export const strings = {
   it: {

@@ -16,11 +16,11 @@ import { useServices } from '../../services';
 import { pageStyles } from '../../ui/page';
 import { PillButton } from '../../ui/press';
 import { color, themed, useUi } from '../../ui/theme';
-import { strings as detailStrings } from '../detail/strings';
-import { PREF, settingsBackendOf, type SettingsBackend } from '../settings/prefs';
-import { useLeave } from '../start-play';
-import { clockOf, fmt } from '../text';
-import { directKey, playDirect, type Kind, type PlayDirect } from './library';
+import { strings as detailStrings } from '../../features/title/strings';
+import { PREF, settingsBackendOf, type SettingsBackend } from '../../settings/prefs';
+import { useLeave } from '../../hooks/leave';
+import { clockOf, fmt } from '../../lib/text';
+import { directKey, playDirect, type Kind, type PlayDirect } from '../../features/library/library';
 import { strings } from './strings';
 
 /** Version rows on the page at once (and the one with the focus). */

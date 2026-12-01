@@ -1,5 +1,5 @@
 // UI strings of the Onboarding screen (DESIGN §5.17: {it, en}). The add-source form and its outcome messages come
-// from screens/settings/strings.ts, shared with Settings.
+// from features/settings/strings.ts, shared with Settings.
 
 const en = {
   step: 'Step {n} of {total}',

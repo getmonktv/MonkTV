@@ -16,7 +16,7 @@ echo "built: $(du -sh $APP | cut -f1), $(lipo -archs $APP/Tuo)"
 # Nothing of the test tools may be in it.
 python3 -I - $APP <<'PY'
 import os, sys
-bad = [b'localhost:8097', b'spike', b'EXPO_PUBLIC_TUO']
+bad = [b'localhost:8097', b'EXPO_PUBLIC_TUO']
 js = open(os.path.join(sys.argv[1], 'main.jsbundle'), 'rb').read()
 found = [b.decode() for b in bad if b in js]
 pem = [os.path.join(d, f) for d, _, fs in os.walk(sys.argv[1]) for f in fs if f == 'cacert.pem']

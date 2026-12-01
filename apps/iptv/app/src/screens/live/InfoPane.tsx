@@ -9,13 +9,13 @@ import { programmesAt, type Programme } from '../../data/epg-window';
 import { useServices } from '../../services';
 import { LiveChip, LogoPlate, Progress } from '../../ui/live';
 import type { Ui } from '../../ui/theme';
-import { channelNumber, type ListData, type NumberingMode } from './channels';
-import { fmtTime } from './format';
+import { channelNumber, type ListData, type NumberingMode } from '../../features/live/channels';
+import { fmtTime } from '../../lib/time';
 import { look, minutesLeft, progressOf, qualityOf, sizes } from './look';
-import { resolveRow } from './session';
+import { resolveRow } from '../../features/live/session';
 import type { LiveStore } from './store';
-import type { LiveStrings } from './strings';
-import { useNowSec } from './ticker';
+import type { LiveStrings } from '../../features/live/strings';
+import { useNowSec } from '../../lib/now';
 
 /** Focus rests this long before the pane reads the row and the stored guide. */
 export const INFO_REST_MS = 300;

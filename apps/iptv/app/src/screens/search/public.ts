@@ -2,7 +2,7 @@
 // library matches and the series only after the movies, so nothing changes or moves under the focus once it is there.
 import { useEffect, useState } from 'react';
 import type { ContentCard, ContentService, DataClient, MetaId, TitleMatch } from '../../contracts';
-import { matchCards, stillAllowed, sureOf, type Kind } from '../title/library';
+import { matchCards, stillAllowed, sureOf, type Kind } from '../../features/library/library';
 
 export const PUBLIC_DEBOUNCE_MS = 600;
 export const PUBLIC_MIN_CHARS = 2;
