@@ -6,10 +6,33 @@
 //   export function Gradient(props: { colors: string[]; direction: 'up' | 'down' | 'left' | 'right'; style?: unknown }): ReactNode
 
 export type Key =
-  | 'up' | 'down' | 'left' | 'right' | 'ok' | 'back'
-  | 'play' | 'pause' | 'playpause' | 'stop' | 'ff' | 'rw'
-  | 'chup' | 'chdown' | 'info' | 'menu' | 'guide'
-  | '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
+  | 'up'
+  | 'down'
+  | 'left'
+  | 'right'
+  | 'ok'
+  | 'back'
+  | 'play'
+  | 'pause'
+  | 'playpause'
+  | 'stop'
+  | 'ff'
+  | 'rw'
+  | 'chup'
+  | 'chdown'
+  | 'info'
+  | 'menu'
+  | 'guide'
+  | '0'
+  | '1'
+  | '2'
+  | '3'
+  | '4'
+  | '5'
+  | '6'
+  | '7'
+  | '8'
+  | '9';
 
 export interface KeyEvent {
   key: Key;
@@ -49,6 +72,8 @@ export interface Platform {
   readonly secrets: SecretStore;
   /** Newest handler first, before the focus system. Returning true consumes the key. Returns an unsubscribe. */
   onKey(handler: (e: KeyEvent) => boolean | void): () => void;
+  /** Every key event, held repeats included, whoever takes it; a watcher cannot consume one. Returns an unsubscribe. */
+  watchKeys(watcher: (e: KeyEvent) => void): () => void;
   /** Whether the app is shown now. */
   readonly visible: boolean;
   /** false when the app is hidden or backgrounded, true when shown again. */

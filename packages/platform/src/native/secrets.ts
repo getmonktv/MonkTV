@@ -23,7 +23,11 @@ export const ENTRY_MAX = 2000;
 const HEAD_ROOM = 64;
 
 type Slot = 0 | 1;
-interface Head { max: [number, number]; text?: string; parts?: { slot: Slot; n: number; sum: number } }
+interface Head {
+  max: [number, number];
+  text?: string;
+  parts?: { slot: Slot; n: number; sum: number };
+}
 
 // 1|<max of slot 0>.<max of slot 1>, then =<text>, or :<slot>.<parts>.<checksum>, or nothing (being deleted).
 const HEAD_RE = /^1\|(\d+)\.(\d+)(?:=([^]*)|:([01])\.(\d+)\.(\d+))?$/;
@@ -53,7 +57,11 @@ const damaged = (): Error => new Error('a stored secret is incomplete or damaged
 /** JSON.parse puts the text in its error: that error never leaves here. */
 function fromText(text: string): string {
   let v: unknown;
-  try { v = JSON.parse(text); } catch (_e) { throw damaged(); }
+  try {
+    v = JSON.parse(text);
+  } catch (_e) {
+    throw damaged();
+  }
   if (typeof v !== 'string') throw damaged();
   return v;
 }
@@ -63,7 +71,10 @@ export function chunkedSecrets(store: SecureStoreLike): SecretStore {
   let last: Promise<unknown> = Promise.resolve();
   function inTurn<T>(run: () => Promise<T>): Promise<T> {
     const p = last.then(run);
-    last = p.then(() => undefined, () => undefined);
+    last = p.then(
+      () => undefined,
+      () => undefined,
+    );
     return p;
   }
   const headKey = (id: string): string => `monktv.h.${id}`;
@@ -81,56 +92,63 @@ export function chunkedSecrets(store: SecureStoreLike): SecretStore {
   }
 
   return {
-    get: (k) => inTurn(async () => {
-      const id = safeKey(k);
-      const raw = await readHead(id);
-      if (raw === null) return undefined;
-      const head = parseHead(raw);
-      if (!head) throw damaged();
-      if (head.text !== undefined) return fromText(head.text);
-      if (!head.parts) return undefined;
-      const { slot, n, sum } = head.parts;
-      let text = '';
-      for (let i = 0; i < n; i++) {
-        const part = await store.getItemAsync(partKey(id, slot, i));
-        if (part === null) throw damaged();
-        text += part;
-      }
-      if (sumOf(text) !== sum) throw damaged();
-      return fromText(text);
-    }),
-    set: (k, v) => inTurn(async () => {
-      const id = safeKey(k), text = toText(v);
-      let head: Head = parseHead(await readHead(id)) ?? { max: [0, 0] };
-      const max: [number, number] = [head.max[0], head.max[1]];
-      if (text.length <= ENTRY_MAX - HEAD_ROOM) {
-        head = { max, text };
-      } else {
-        const slot: Slot = head.parts && head.parts.slot === 0 ? 1 : 0;
-        const n = Math.ceil(text.length / ENTRY_MAX);
-        if (max[slot] < n) {
-          max[slot] = n;
-          await writeHead(id, { ...head, max });
+    get: (k) =>
+      inTurn(async () => {
+        const id = safeKey(k);
+        const raw = await readHead(id);
+        if (raw === null) return undefined;
+        const head = parseHead(raw);
+        if (!head) throw damaged();
+        if (head.text !== undefined) return fromText(head.text);
+        if (!head.parts) return undefined;
+        const { slot, n, sum } = head.parts;
+        let text = '';
+        for (let i = 0; i < n; i++) {
+          const part = await store.getItemAsync(partKey(id, slot, i));
+          if (part === null) throw damaged();
+          text += part;
         }
-        for (let i = 0; i < n; i++) await store.setItemAsync(partKey(id, slot, i), text.slice(i * ENTRY_MAX, (i + 1) * ENTRY_MAX));
-        head = { max, parts: { slot, n, sum: sumOf(text) } };
-      }
-      await writeHead(id, head);
-      // The value is stored: what cannot be deleted now stays in `max` for the next write or delete.
-      try {
-        const used = await sweep(id, head);
-        if (used[0] !== max[0] || used[1] !== max[1]) await writeHead(id, { ...head, max: used });
-      } catch (_e) { /* see above */ }
-    }),
-    del: (k) => inTurn(async () => {
-      const id = safeKey(k);
-      const head = parseHead(await readHead(id));
-      if (head && (head.max[0] || head.max[1])) {
-        const gone: Head = { max: head.max };
-        await writeHead(id, gone); // from here the value reads as deleted, whatever is left of its parts
-        await sweep(id, gone);
-      }
-      await store.deleteItemAsync(headKey(id));
-    }),
+        if (sumOf(text) !== sum) throw damaged();
+        return fromText(text);
+      }),
+    set: (k, v) =>
+      inTurn(async () => {
+        const id = safeKey(k),
+          text = toText(v);
+        let head: Head = parseHead(await readHead(id)) ?? { max: [0, 0] };
+        const max: [number, number] = [head.max[0], head.max[1]];
+        if (text.length <= ENTRY_MAX - HEAD_ROOM) {
+          head = { max, text };
+        } else {
+          const slot: Slot = head.parts && head.parts.slot === 0 ? 1 : 0;
+          const n = Math.ceil(text.length / ENTRY_MAX);
+          if (max[slot] < n) {
+            max[slot] = n;
+            await writeHead(id, { ...head, max });
+          }
+          for (let i = 0; i < n; i++)
+            await store.setItemAsync(partKey(id, slot, i), text.slice(i * ENTRY_MAX, (i + 1) * ENTRY_MAX));
+          head = { max, parts: { slot, n, sum: sumOf(text) } };
+        }
+        await writeHead(id, head);
+        // The value is stored: what cannot be deleted now stays in `max` for the next write or delete.
+        try {
+          const used = await sweep(id, head);
+          if (used[0] !== max[0] || used[1] !== max[1]) await writeHead(id, { ...head, max: used });
+        } catch (_e) {
+          /* see above */
+        }
+      }),
+    del: (k) =>
+      inTurn(async () => {
+        const id = safeKey(k);
+        const head = parseHead(await readHead(id));
+        if (head && (head.max[0] || head.max[1])) {
+          const gone: Head = { max: head.max };
+          await writeHead(id, gone); // from here the value reads as deleted, whatever is left of its parts
+          await sweep(id, gone);
+        }
+        await store.deleteItemAsync(headKey(id));
+      }),
   };
 }

@@ -75,7 +75,9 @@ export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav
     dismissExit() {
       if (store.getState().exitPrompt) store.setState({ exitPrompt: false });
     },
-    setRootBack(h: (() => boolean) | undefined) { rootBack = h; },
+    setRootBack(h: (() => boolean) | undefined) {
+      rootBack = h;
+    },
     top(): NavEntry {
       const s = store.getState().stack;
       return s[s.length - 1]!;

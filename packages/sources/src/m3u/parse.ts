@@ -9,6 +9,9 @@ import { formatOfExt, isSeparator } from '../core/match';
 import { fnv1a, parseXtreamPath, ridOf, seal, sealValue, urlHash } from '../core/url';
 import { pacer } from '../core/util';
 
+/** Group or channel names that say adult content. */
+export const ADULT_RE =
+  /(^|[^a-z0-9])(xxx|adults?(?!\s*swim)|adulti|erotic[ao]?s?|porn[oa]?|for adults|18\+|\+18)([^a-z0-9]|$)/i;
 const MAX_LINE = 65536;
 const SE_RE = /\bS(\d{1,3})\s*[._-]?\s*E(\d{1,4})\b|\b(\d{1,2})x(\d{2,3})\b/i;
 const YEAR_RE = /\(((?:19|20)\d\d)\)/;
@@ -40,8 +43,13 @@ function canClose(s: string, j: number): boolean {
 }
 
 /** Attributes (lowercased keys) and the display name after the first comma outside a value. */
-export function scanLine(s: string, start: number, skipDuration: boolean): { name: string; attrs: Record<string, string> } {
-  const n = s.length, attrs: Record<string, string> = {};
+export function scanLine(
+  s: string,
+  start: number,
+  skipDuration: boolean,
+): { name: string; attrs: Record<string, string> } {
+  const n = s.length,
+    attrs: Record<string, string> = {};
   let i = start;
   if (skipDuration) {
     while (i < n && isSpace(s.charCodeAt(i))) i++;
@@ -51,7 +59,10 @@ export function scanLine(s: string, start: number, skipDuration: boolean): { nam
     const c = s.charCodeAt(i);
     if (c === 44) return { name: s.slice(i + 1).trim(), attrs };
     const ke = isSpace(c) ? -1 : keyEnd(s, i);
-    if (ke < 0) { i++; continue; }
+    if (ke < 0) {
+      i++;
+      continue;
+    }
     const key = s.slice(i, ke - 1).toLowerCase();
     let v: string;
     const q = s.charAt(ke);
@@ -90,7 +101,9 @@ function resolveUrl(u: string, base: string): string {
   if (u.charAt(0) === '/') return `${m[1]}//${m[2]}${u}`;
   const out: string[] = [];
   for (const seg of `${(m[3] ?? '').replace(/[^/]*$/, '') || '/'}${u}`.split('/')) {
-    if (seg === '..') { if (out.length > 1) out.pop(); } else if (seg !== '.') out.push(seg);
+    if (seg === '..') {
+      if (out.length > 1) out.pop();
+    } else if (seg !== '.') out.push(seg);
   }
   return `${m[1]}//${m[2]}${out.join('/')}`;
 }
@@ -101,7 +114,12 @@ const intOf = (v: string | undefined): number | undefined => {
 };
 
 const SECRET_HEADER_RE = /auth|cookie|token|key/i;
-const CATCHUP_TYPE: Record<string, 'default' | 'append' | 'shift'> = { default: 'default', append: 'append', shift: 'shift', timeshift: 'shift' };
+const CATCHUP_TYPE: Record<string, 'default' | 'append' | 'shift'> = {
+  default: 'default',
+  append: 'append',
+  shift: 'shift',
+  timeshift: 'shift',
+};
 
 export interface Parsed {
   live: LiveRow[];
@@ -111,13 +129,19 @@ export interface Parsed {
   epg: string[];
 }
 
-export function createParser(playlistUrl: string, table: Map<string, number>): { text(piece: string): void; end(): Parsed } {
+export function createParser(
+  playlistUrl: string,
+  table: Map<string, number>,
+): { text(piece: string): void; end(): Parsed } {
   const out: Parsed = { live: [], movies: [], series: [], epg: [] };
   /** Rows waiting for their id: whether an id repeats is known only at the end. */
   const ids: Array<{ ns: string; rid: string; hash: string; set: (id: string) => void }> = [];
   const seriesByName = new Map<string, SeriesRow>();
-  let carry = '', skipping = false, started = false;
-  let inf: string | null = null, grp: string | undefined;
+  let carry = '',
+    skipping = false,
+    started = false;
+  let inf: string | null = null,
+    grp: string | undefined;
   let headers: Record<string, string> | undefined;
 
   const setHeader = (k: string, v: string): void => {
@@ -130,9 +154,13 @@ export function createParser(playlistUrl: string, table: Map<string, number>): {
   const sealKnown = (text: string): string => {
     const s = /^[a-z]+:\/\//i.test(text) ? seal(text, table) : text;
     const vals: string[] = [];
-    table.forEach((_i, v) => { if (v.length >= 3) vals.push(v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); });
+    table.forEach((_i, v) => {
+      if (v.length >= 3) vals.push(v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    });
     vals.sort((a, b) => b.length - a.length);
-    return s.replace(new RegExp(['\u0001\\d+\u0001'].concat(vals).join('|'), 'g'), (m) => (m.charAt(0) === '\u0001' ? m : sealValue(m, table)));
+    return s.replace(new RegExp(['\u0001\\d+\u0001'].concat(vals).join('|'), 'g'), (m) =>
+      m.charAt(0) === '\u0001' ? m : sealValue(m, table),
+    );
   };
 
   function entry(rawUrl: string): void {
@@ -146,7 +174,11 @@ export function createParser(playlistUrl: string, table: Map<string, number>): {
         const eq = part.indexOf('=');
         if (eq <= 0) continue;
         let v = part.slice(eq + 1);
-        try { v = decodeURIComponent(v); } catch (_e) { /* raw */ }
+        try {
+          v = decodeURIComponent(v);
+        } catch (_e) {
+          /* raw */
+        }
         setHeader(part.slice(0, eq).trim(), v.trim());
       }
     }
@@ -159,8 +191,8 @@ export function createParser(playlistUrl: string, table: Map<string, number>): {
     const ext = x ? x.ext : (/\.([a-z0-9]{2,4})$/i.exec(path) || [])[1];
     const http = /^https?:/i.test(url);
     const se = SE_RE.exec(name);
-    const kind = x && x.kind ? x.kind
-      : se ? 'series' : YEAR_RE.test(name) || (http && FILE_EXT_RE.test(path)) ? 'movie' : 'live';
+    const kind =
+      x && x.kind ? x.kind : se ? 'series' : YEAR_RE.test(name) || (http && FILE_EXT_RE.test(path)) ? 'movie' : 'live';
     const group = a['group-title'] || grp;
     const sealed = seal(url, table);
     const format: Format = !http ? 'other' : x && !x.ext && kind === 'live' ? 'ts' : formatOfExt(ext);
@@ -169,16 +201,23 @@ export function createParser(playlistUrl: string, table: Map<string, number>): {
     headers = undefined;
     const { rid, tvg } = ridOf(url, a['tvg-id']);
     const hash = tvg ? urlHash(url) : '';
-    const later = (ns: string, set: (id: string) => void): void => { ids.push({ ns, rid, hash, set }); };
+    const later = (ns: string, set: (id: string) => void): void => {
+      ids.push({ ns, rid, hash, set });
+    };
 
     if (kind === 'live') {
       if (isSeparator(name)) return;
       const row: LiveRow = { id: '', name, url: sealed, format };
-      later('live', (v) => { row.id = v; });
+      later('live', (v) => {
+        row.id = v;
+      });
       const num = intOf(a['tvg-chno']);
       if (num) row.number = num;
       if (a['tvg-logo']) row.logo = a['tvg-logo'];
       if (group) row.group = group;
+      // Playlists have no adult flag: a group or a channel named so is taken as one (conservative: names only).
+      if (ADULT_RE.test(group || '') || ADULT_RE.test(name) || /^(1|true|yes)$/i.test(a['tvg-adult'] || a.adult || ''))
+        row.adult = true;
       if (a['tvg-id'] && a['tvg-id'].trim()) row.epg = a['tvg-id'].trim().toLowerCase();
       const shift = parseFloat(a['tvg-shift'] || '');
       if (shift) row.shift = Math.round(shift * 60);
@@ -193,7 +232,9 @@ export function createParser(playlistUrl: string, table: Map<string, number>): {
       out.live.push(row);
     } else if (kind === 'movie') {
       const row: MovieRow = { key: '', name, format, url: sealed, ...titleFields(name) };
-      later('m', (v) => { row.key = `m:${v}${suffix}`; });
+      later('m', (v) => {
+        row.key = `m:${v}${suffix}`;
+      });
       if (extra) row.headers = extra;
       out.movies.push(row);
     } else {
@@ -206,10 +247,16 @@ export function createParser(playlistUrl: string, table: Map<string, number>): {
         out.series.push(s);
       }
       const ep: EpisodeRow = {
-        key: '', name, format, url: sealed,
-        season: se ? Number(se[1] ?? se[3]) : 0, episode: se ? Number(se[2] ?? se[4]) : 0,
+        key: '',
+        name,
+        format,
+        url: sealed,
+        season: se ? Number(se[1] ?? se[3]) : 0,
+        episode: se ? Number(se[2] ?? se[4]) : 0,
       };
-      later('e', (v) => { ep.key = `e:${v}${suffix}`; });
+      later('e', (v) => {
+        ep.key = `e:${v}${suffix}`;
+      });
       if (extra) ep.headers = extra;
       s.episodes!.push(ep);
     }
@@ -218,19 +265,35 @@ export function createParser(playlistUrl: string, table: Map<string, number>): {
   function line(l: string): void {
     const s = l.trim();
     if (!s) return;
-    if (s.charCodeAt(0) !== 35) { entry(s); grp = undefined; return; }
-    if (s.startsWith('#EXTINF:')) { inf = s; return; }
-    if (s.startsWith('#EXTGRP:')) { grp = s.slice(8).trim(); return; }
+    if (s.charCodeAt(0) !== 35) {
+      entry(s);
+      grp = undefined;
+      return;
+    }
+    if (s.startsWith('#EXTINF:')) {
+      inf = s;
+      return;
+    }
+    if (s.startsWith('#EXTGRP:')) {
+      grp = s.slice(8).trim();
+      return;
+    }
     if (s.startsWith('#EXTVLCOPT:')) {
       const m = /^http-(user-agent|referrer|referer|origin)=(.*)$/i.exec(s.slice(11).trim());
-      if (m) setHeader(m[1]!.toLowerCase() === 'user-agent' ? 'User-Agent' : m[1]!.toLowerCase() === 'origin' ? 'Origin' : 'Referer', m[2]!.trim());
+      if (m)
+        setHeader(
+          m[1]!.toLowerCase() === 'user-agent' ? 'User-Agent' : m[1]!.toLowerCase() === 'origin' ? 'Origin' : 'Referer',
+          m[2]!.trim(),
+        );
       return;
     }
     if (s.startsWith('#EXTHTTP:')) {
       try {
         const j = JSON.parse(s.slice(9)) as Record<string, unknown>;
         for (const k of Object.keys(j)) if (typeof j[k] === 'string') setHeader(k, j[k] as string);
-      } catch (_e) { /* not JSON */ }
+      } catch (_e) {
+        /* not JSON */
+      }
       return;
     }
     if (s.startsWith('#EXTM3U')) {
@@ -245,7 +308,10 @@ export function createParser(playlistUrl: string, table: Map<string, number>): {
   return {
     text(piece) {
       let s = piece;
-      if (!started && s) { started = true; if (s.charCodeAt(0) === 0xfeff) s = s.slice(1); }
+      if (!started && s) {
+        started = true;
+        if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
+      }
       BREAK.lastIndex = 0;
       let from = 0;
       for (let m = BREAK.exec(s); m; m = BREAK.exec(s)) {
@@ -260,7 +326,10 @@ export function createParser(playlistUrl: string, table: Map<string, number>): {
       if (from < s.length && !skipping) {
         carry += s.slice(from);
         // A line this long is junk (a base64 blob): drop it without holding it.
-        if (carry.length > MAX_LINE) { carry = ''; skipping = true; }
+        if (carry.length > MAX_LINE) {
+          carry = '';
+          skipping = true;
+        }
       }
     },
     end() {
@@ -268,7 +337,8 @@ export function createParser(playlistUrl: string, table: Map<string, number>): {
       carry = '';
       // A repeated tvg-id takes the URL's hash, whatever the order; what still repeats (the same stream listed twice)
       // takes #2, #3.
-      const count = new Map<string, number>(), seen = new Map<string, number>();
+      const count = new Map<string, number>(),
+        seen = new Map<string, number>();
       for (const r of ids) count.set(`${r.ns}|${r.rid}`, (count.get(`${r.ns}|${r.rid}`) ?? 0) + 1);
       for (const r of ids) {
         const rid = r.hash && count.get(`${r.ns}|${r.rid}`)! > 1 ? `${r.rid}#${r.hash}` : r.rid;
@@ -283,7 +353,12 @@ export function createParser(playlistUrl: string, table: Map<string, number>): {
 }
 
 /** Downloads and parses a playlist. `table` maps credential values to their references (seeded with earlier ones). */
-export async function fetchPlaylist(url: string, signal: AbortSignal, scope: string, table: Map<string, number>): Promise<Parsed> {
+export async function fetchPlaylist(
+  url: string,
+  signal: AbortSignal,
+  scope: string,
+  table: Map<string, number>,
+): Promise<Parsed> {
   const res = await get(url, { signal, scope, timeout: 30_000 });
   if (!res.ok) throw statusError(res.status);
   const parser = createParser(url, table);

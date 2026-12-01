@@ -8,18 +8,22 @@ import { listSource, titleFields } from '../core/library';
 import type { EpisodeRow, LiveRow, Lists, MovieRow, SeriesRow } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
-import { kvGet, kvSet, mayStillCount, memo, noteStreamBuilt, secretGet, secretSet } from '../core/store';
+import { forget, kvGet, kvSet, memo, secretGet, secretSet } from '../core/store';
 import { parseUrl } from '../core/url';
 import { isAbort, serverClock, timeshiftStart } from '../core/util';
 import type { ServerClock } from '../core/util';
 import { SourceError } from '../types';
-import type { Programme, Source, SourceEntry } from '../types';
+import type { Account, Programme, Source, SourceEntry } from '../types';
 
-interface Login { base: string; user: string; pass: string; m3u?: string; epg?: string }
+interface Login {
+  base: string;
+  user: string;
+  pass: string;
+  m3u?: string;
+  epg?: string;
+}
 type J = Record<string, unknown>;
 
-/** A panel keeps counting a closed stream for several seconds after it closed (17 s measured). */
-const STILL_COUNTED_MS = 30_000;
 const SERIES_CACHE_MS = 7 * 86_400_000;
 
 const enc = encodeURIComponent;
@@ -49,12 +53,24 @@ const api = (l: Login, action = '', extra = ''): string =>
 /** user_info of a bare player_api answer, or the SourceError it means. */
 function account(j: unknown): J {
   const ui = obj(j).user_info;
-  if (!ui || typeof ui !== 'object') throw new SourceError('not-a-source', 'This server did not answer as an Xtream Codes panel.');
+  if (!ui || typeof ui !== 'object')
+    throw new SourceError('not-a-source', 'This server did not answer as an Xtream Codes panel.');
   const u = obj(ui);
   if (num(u.auth) !== 1) throw new SourceError('auth', 'The provider rejected the username or password.');
-  if (/^(expired|banned|disabled|inactive)$/i.test(str(u.status) || '')) throw new SourceError('expired', 'The account has expired or is disabled.');
+  if (/^(expired|banned|disabled|inactive)$/i.test(str(u.status) || ''))
+    throw new SourceError('expired', 'The account has expired or is disabled.');
   return u;
 }
+
+/** What the row in Settings shows about the account. */
+const accountOf = (u: J): Account => {
+  const a: Account = {};
+  const exp = int(u.exp_date),
+    max = int(u.max_connections);
+  if (exp) a.expires = exp;
+  if (max) a.connections = max;
+  return a;
+};
 
 const clockOf = (j: unknown): ServerClock => {
   const si = obj(obj(j).server_info);
@@ -66,13 +82,14 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   if (claim.data.m3u) login.m3u = claim.data.m3u;
   if (claim.data.epg) login.epg = claim.data.epg;
   const j = await getJson(api(login), { signal, force: true, timeout: 15_000 });
-  account(j);
+  const ui = account(j);
   const u = parseUrl(login.base);
   return {
     name: u ? u.origin.slice(u.scheme.length + 3) : 'Xtream',
     async save(id) {
       await secretSet(id, login);
       await kvSet(id, 'clock', clockOf(j));
+      await kvSet(id, 'account', accountOf(ui));
     },
   };
 }
@@ -86,7 +103,9 @@ const liveRow: Norm<LiveRow> = (o, group) => {
   const name = String(o.name ?? '').trim();
   if (!sid || isSeparator(name)) return undefined;
   const r: LiveRow = { id: String(sid), name };
-  const n = int(o.num), logo = str(o.stream_icon), epg = str(o.epg_channel_id);
+  const n = int(o.num),
+    logo = str(o.stream_icon),
+    epg = str(o.epg_channel_id);
   if (n) r.number = n;
   if (logo) r.logo = logo;
   if (group) r.group = group;
@@ -99,7 +118,8 @@ const liveRow: Norm<LiveRow> = (o, group) => {
 const movieRow: Norm<MovieRow> = (o) => {
   const sid = int(o.stream_id);
   if (!sid) return undefined;
-  const name = String(o.name ?? '').trim(), ext = extOf(o.container_extension);
+  const name = String(o.name ?? '').trim(),
+    ext = extOf(o.container_extension);
   return { key: `m:${sid}.${ext}`, name, format: formatOfExt(ext), ...titleFields(name, yearOf(o.year), int(o.tmdb)) };
 };
 
@@ -107,7 +127,11 @@ const seriesRow: Norm<SeriesRow> = (o) => {
   const sid = int(o.series_id);
   if (!sid) return undefined;
   const name = String(o.name ?? '').trim();
-  const r: SeriesRow = { key: `s:${sid}`, name, ...titleFields(name, yearOf(o.year) || yearOf(o.releaseDate) || yearOf(o.release_date), int(o.tmdb)) };
+  const r: SeriesRow = {
+    key: `s:${sid}`,
+    name,
+    ...titleFields(name, yearOf(o.year) || yearOf(o.releaseDate) || yearOf(o.release_date), int(o.tmdb)),
+  };
   const stamp = str(o.last_modified);
   if (stamp) r.stamp = stamp;
   return r;
@@ -117,11 +141,20 @@ const seriesRow: Norm<SeriesRow> = (o) => {
  * One list (categories first, for group names). A bulk list that fails or breaks off (512, timeouts on huge panels) is
  * fetched again one category at a time; a panel that ignores category_id ends that early.
  */
-async function list<R extends { key?: string; id?: string }>(l: Login, actions: [string, string], norm: Norm<R>, o: GetOptions): Promise<R[]> {
+async function list<R extends { key?: string; id?: string }>(
+  l: Login,
+  actions: [string, string],
+  norm: Norm<R>,
+  o: GetOptions,
+): Promise<R[]> {
   const cats = new Map<string, string>();
   try {
     const c = await getJson(api(l, actions[0]), o);
-    if (Array.isArray(c)) for (const v of c) { const k = str(obj(v).category_id); if (k) cats.set(k, String(obj(v).category_name ?? '')); }
+    if (Array.isArray(c))
+      for (const v of c) {
+        const k = str(obj(v).category_id);
+        if (k) cats.set(k, String(obj(v).category_name ?? ''));
+      }
   } catch (e) {
     if (isAbort(e)) throw e;
   }
@@ -141,7 +174,9 @@ async function list<R extends { key?: string; id?: string }>(l: Login, actions: 
   if (!complete) {
     let fails = 0;
     for (const cid of Array.from(cats.keys())) {
-      let got = 0, foreign = 0, ok = false;
+      let got = 0,
+        foreign = 0,
+        ok = false;
       try {
         ok = await getJsonItems(api(l, actions[1], `&category_id=${enc(cid)}`), o, (v) => {
           got++;
@@ -178,7 +213,7 @@ export function open(entry: SourceEntry): Source {
     try {
       progress(0, 4);
       const j = await getJson(api(l), o);
-      account(j);
+      await kvSet(id, 'account', accountOf(account(j)));
       await kvSet(id, 'clock', clockOf(j));
       progress(1, 4);
       const live = await list(l, ['get_live_categories', 'get_live_streams'], liveRow, o);
@@ -189,7 +224,8 @@ export function open(entry: SourceEntry): Source {
       progress(4, 4);
       return { live, movies, series, epg };
     } catch (e) {
-      if (isAbort(e) || !l.m3u || (e instanceof SourceError && (e.reason === 'auth' || e.reason === 'expired'))) throw e;
+      if (isAbort(e) || !l.m3u || (e instanceof SourceError && (e.reason === 'auth' || e.reason === 'expired')))
+        throw e;
       // The API failed: the account's playlist carries the same stream ids, so channels and keys stay the same.
       const { fetchPlaylist } = await import('../m3u/parse');
       const p = await fetchPlaylist(l.m3u, signal, id, new Map());
@@ -201,9 +237,17 @@ export function open(entry: SourceEntry): Source {
       };
       progress(4, 4);
       return {
-        live: p.live.filter((r) => XT_ID.test(r.id)).map((r) => { const c = plain(r); delete c.catchup; return c; }),
+        live: p.live
+          .filter((r) => XT_ID.test(r.id))
+          .map((r) => {
+            const c = plain(r);
+            delete c.catchup;
+            return c;
+          }),
         movies: p.movies.filter((r) => XT_ID.test(r.key)).map(plain),
-        series: p.series.map((s) => Object.assign({}, s, { episodes: (s.episodes || []).filter((e) => XT_ID.test(e.key)).map(plain) })),
+        series: p.series.map((s) =>
+          Object.assign({}, s, { episodes: (s.episodes || []).filter((e) => XT_ID.test(e.key)).map(plain) }),
+        ),
         epg: l.epg ? epg : p.epg.length ? p.epg : epg,
       };
     }
@@ -213,7 +257,8 @@ export function open(entry: SourceEntry): Source {
     const sid = row.key.slice(2);
     return memo(id, `si:${sid}`, async () => {
       const cached = await kvGet<{ stamp?: string; at: number; eps: EpisodeRow[] }>(id, `si:${sid}`);
-      if (cached && cached.stamp === row.stamp && (row.stamp || Date.now() - cached.at < SERIES_CACHE_MS)) return cached.eps;
+      if (cached && cached.stamp === row.stamp && (row.stamp || Date.now() - cached.at < SERIES_CACHE_MS))
+        return cached.eps;
       const l = await login();
       const j = obj(await getJson(api(l, 'get_series_info', `&series_id=${enc(sid)}`), { signal, scope: id }));
       const eps: EpisodeRow[] = [];
@@ -222,10 +267,19 @@ export function open(entry: SourceEntry): Source {
         const g = groups[season];
         if (!Array.isArray(g)) continue;
         for (const v of g) {
-          const o = obj(v), eid = int(o.id), ext = extOf(o.container_extension);
+          const o = obj(v),
+            eid = int(o.id),
+            ext = extOf(o.container_extension);
           if (!eid) continue;
-          const s = int(o.season) || int(season) || 0, e = int(o.episode_num) || 0;
-          eps.push({ key: `e:${eid}.${ext}`, name: str(o.title) || `${row.name} S${s}E${e}`, format: formatOfExt(ext), season: s, episode: e });
+          const s = int(o.season) || int(season) || 0,
+            e = int(o.episode_num) || 0;
+          eps.push({
+            key: `e:${eid}.${ext}`,
+            name: str(o.title) || `${row.name} S${s}E${e}`,
+            format: formatOfExt(ext),
+            season: s,
+            episode: e,
+          });
         }
       }
       const value: { stamp?: string; at: number; eps: EpisodeRow[] } = { at: Date.now(), eps };
@@ -236,32 +290,28 @@ export function open(entry: SourceEntry): Source {
   }
 
   /**
-   * Reads the account from player_api (an API call, never a stream). The previous stream is already closed, but when
-   * this source built it and it stopped moments ago the panel may still count it: then one connection is taken as ours,
-   * only while the panel's own count agrees, that is no more connections than the others it counted when ours opened
-   * plus ours. A count above that means someone else started meanwhile: the account is full, the user is told.
-   * The trade-off left: if ours was released and exactly one other stream started within STILL_COUNTED_MS, the counts
-   * look the same and the open goes ahead; the panel still decides, and a refusal is shown, never retried.
+   * Reads the account from player_api (an API call, never a stream), after the previous stream was closed. A full
+   * account is refused, whoever holds the connection: a panel keeps counting a closed stream for several seconds (17 s
+   * measured), and nothing tells ours from someone else's, so the user is told and tries again.
    */
   async function admit(l: Login, signal: AbortSignal): Promise<void> {
-    const lingering = mayStillCount(id, STILL_COUNTED_MS);
     let ui: J;
     try {
       // The user pressed Play: an earlier refusal during a sync does not stop this one request.
       const j = await getJson(api(l), { signal, scope: id, force: true, timeout: 10_000 });
       ui = account(j);
       await kvSet(id, 'clock', clockOf(j));
+      await kvSet(id, 'account', accountOf(ui));
     } catch (e) {
-      if (e instanceof SourceError && (e.reason === 'auth' || e.reason === 'expired')) throw new StreamError('refused', e.message);
+      if (e instanceof SourceError && (e.reason === 'auth' || e.reason === 'expired'))
+        throw new StreamError('refused', e.message);
       throw e;
     }
-    const max = int(ui.max_connections), active = num(ui.active_cons) || 0;
-    const ours = lingering && othersAtOpen !== undefined && active >= 1 && active <= othersAtOpen + 1 ? 1 : 0;
-    if (max && active - ours >= max) throw new StreamError('refused', `The account is already using all its connections (${active} of ${max}).`);
-    othersAtOpen = active - ours;
+    const max = int(ui.max_connections),
+      active = num(ui.active_cons) || 0;
+    if (max && active >= max)
+      throw new StreamError('refused', `The account is already using all its connections (${active} of ${max}).`);
   }
-  /** The other connections the panel counted when this source's last stream was admitted. */
-  let othersAtOpen: number | undefined;
 
   async function stream(key: string, signal: AbortSignal, catchup?: Programme): Promise<Stream> {
     const m = /^(?:([me]):)?(\d+)(?:#\d+)?(?:\.([a-z0-9]{1,5}))?$/i.exec(key);
@@ -272,7 +322,11 @@ export function open(entry: SourceEntry): Source {
     let s: Stream;
     if (m[1]) {
       const ext = (m[3] || 'mp4').toLowerCase();
-      s = { url: `${l.base}/${m[1] === 'm' ? 'movie' : 'series'}/${path}/${m[2]}.${ext}`, format: formatOfExt(ext), live: false };
+      s = {
+        url: `${l.base}/${m[1] === 'm' ? 'movie' : 'series'}/${path}/${m[2]}.${ext}`,
+        format: formatOfExt(ext),
+        live: false,
+      };
     } else {
       // MPEG-TS where this device plays it: a panel keeps counting an HLS session for seconds after the player stops.
       const { support } = await import('@monktv/player');
@@ -280,16 +334,35 @@ export function open(entry: SourceEntry): Source {
       const ext = ts ? 'ts' : 'm3u8';
       if (catchup) {
         const clock = (await kvGet<ServerClock>(id, 'clock')) ?? { offsetMin: 0, skewMs: 0 };
-        if (catchup.start * 1000 > Date.now() + clock.skewMs) throw new StreamError('not-found', 'This programme has not started yet.');
+        if (catchup.start * 1000 > Date.now() + clock.skewMs)
+          throw new StreamError('not-found', 'This programme has not started yet.');
         const minutes = Math.max(1, Math.ceil((catchup.end - catchup.start) / 60));
-        s = { url: `${l.base}/timeshift/${path}/${minutes}/${timeshiftStart(catchup.start, clock)}/${m[2]}.${ext}`, format: ts ? 'ts' : 'hls', live: false };
+        s = {
+          url: `${l.base}/timeshift/${path}/${minutes}/${timeshiftStart(catchup.start, clock)}/${m[2]}.${ext}`,
+          format: ts ? 'ts' : 'hls',
+          live: false,
+        };
       } else {
         s = { url: `${l.base}/live/${path}/${m[2]}.${ext}`, format: ts ? 'ts' : 'hls', live: true };
       }
     }
-    await noteStreamBuilt(id);
     return s;
   }
 
-  return listSource(entry, { lists, stream, episodes });
+  async function setGuide(url: string): Promise<void> {
+    const l = Object.assign({}, await login());
+    if (url) l.epg = url;
+    else delete l.epg;
+    await secretSet(id, l);
+    forget(id, 'login');
+  }
+
+  return listSource(entry, {
+    lists,
+    stream,
+    episodes,
+    setGuide,
+    account: () => kvGet<Account>(id, 'account'),
+    limited: true,
+  });
 }

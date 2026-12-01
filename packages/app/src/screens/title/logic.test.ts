@@ -6,7 +6,14 @@ import type { UserEntry } from '../../state/user';
 import { queryOf } from '../../play/controller';
 import { minutesLeft, orderedSeasons, panelOf, targetOf } from './logic';
 
-const show: Title = { id: 'tmdb:tv:1399', type: 'series', name: 'Il trono di spade', originalName: 'Game of Thrones', tmdb: 1399, year: 2011 };
+const show: Title = {
+  id: 'tmdb:tv:1399',
+  type: 'series',
+  name: 'Il trono di spade',
+  originalName: 'Game of Thrones',
+  tmdb: 1399,
+  year: 2011,
+};
 const movie: Title = { id: 'tmdb:movie:603', type: 'movie', name: 'Matrix', tmdb: 603 };
 const seasons: Season[] = [
   { number: 0, name: 'Specials', episodeCount: 3 },
@@ -15,10 +22,12 @@ const seasons: Season[] = [
   { number: 3, name: 'Season 3', episodeCount: 0 },
 ];
 const entry = (key: string, more: Partial<UserEntry>): UserEntry => ({ key, at: 1, ...more });
-const resumeOf = (entries: Record<string, UserEntry>) => (k: string): number | undefined => {
-  const e = entries[k];
-  return e && !e.watched && e.position && e.position >= 30 ? e.position : undefined;
-};
+const resumeOf =
+  (entries: Record<string, UserEntry>) =>
+  (k: string): number | undefined => {
+    const e = entries[k];
+    return e && !e.watched && e.position && e.position >= 30 ? e.position : undefined;
+  };
 
 describe('title page logic', () => {
   it('orders seasons with the specials last and drops empty ones', () => {
@@ -30,8 +39,14 @@ describe('title page logic', () => {
   });
 
   it('continues the episode watched last, or plays the next one', () => {
-    const half = { [`${show.id}:1:3`]: entry(`${show.id}:1:3`, { at: 5, season: 1, episode: 3, position: 600, duration: 2400 }), [`${show.id}:1:2`]: entry(`${show.id}:1:2`, { at: 2, season: 1, episode: 2, watched: true }) };
-    expect(targetOf(show, orderedSeasons(seasons), half, resumeOf(half))).toEqual({ ep: { season: 1, episode: 3 }, resume: { position: 600, duration: 2400 } });
+    const half = {
+      [`${show.id}:1:3`]: entry(`${show.id}:1:3`, { at: 5, season: 1, episode: 3, position: 600, duration: 2400 }),
+      [`${show.id}:1:2`]: entry(`${show.id}:1:2`, { at: 2, season: 1, episode: 2, watched: true }),
+    };
+    expect(targetOf(show, orderedSeasons(seasons), half, resumeOf(half))).toEqual({
+      ep: { season: 1, episode: 3 },
+      resume: { position: 600, duration: 2400 },
+    });
     const done = { [`${show.id}:1:10`]: entry(`${show.id}:1:10`, { at: 9, season: 1, episode: 10, watched: true }) };
     expect(targetOf(show, orderedSeasons(seasons), done, resumeOf(done))).toEqual({ ep: { season: 2, episode: 1 } });
     const mid = { [`${show.id}:2:4`]: entry(`${show.id}:2:4`, { at: 9, season: 2, episode: 4, watched: true }) };
@@ -48,13 +63,34 @@ describe('title page logic', () => {
   });
 
   it('sends the same query as Play, with the episode', () => {
-    expect(queryOf(show, { season: 1, episode: 3 })).toEqual({ type: 'series', titles: ['Il trono di spade', 'Game of Thrones'], tmdb: 1399, year: 2011, season: 1, episode: 3 });
+    expect(queryOf(show, { season: 1, episode: 3 })).toEqual({
+      type: 'series',
+      titles: ['Il trono di spade', 'Game of Thrones'],
+      tmdb: 1399,
+      year: 2011,
+      season: 1,
+      episode: 3,
+    });
   });
 
   it('groups by source in order, pins the last used and puts unplayable ones last', () => {
-    const src = (id: string): Source => ({ entry: { id, kind: 'xtream', name: id, enabled: true } as SourceEntry, find: async () => [], stream: async () => { throw new Error('no'); } });
-    const a = src('a'), b = src('b'), c = src('c'), d = src('d');
-    const cand = (key: string, format: Candidate['format'] = 'hls'): Candidate => ({ key, label: key, sure: true, format });
+    const src = (id: string): Source => ({
+      entry: { id, kind: 'xtream', name: id, enabled: true } as SourceEntry,
+      find: async () => [],
+      stream: async () => {
+        throw new Error('no');
+      },
+    });
+    const a = src('a'),
+      b = src('b'),
+      c = src('c'),
+      d = src('d');
+    const cand = (key: string, format: Candidate['format'] = 'hls'): Candidate => ({
+      key,
+      label: key,
+      sure: true,
+      format,
+    });
     const results: Record<string, FindResult> = {
       a: { candidates: [cand('a1', 'mkv'), cand('a2'), cand('a3')] },
       c: { error: new SourceError('auth', 'x') },

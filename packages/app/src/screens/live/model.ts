@@ -35,12 +35,19 @@ export interface RailEntry {
   indent?: boolean;
 }
 
-export interface RailLabels { favourites: string; recent: string; all: string }
+export interface RailLabels {
+  favourites: string;
+  recent: string;
+  all: string;
+}
 
 export const liveKey = (sourceId: string, channelId: string): string => `live:${sourceId}:${channelId}`;
 
 /** Every row of every source, adult channels left out unless shown, numbered. */
-export function allRows(data: readonly SourceLive[], showAdult: boolean): { rows: LiveRow[]; bySource: Map<string, LiveRow[]>; byKey: Map<string, LiveRow> } {
+export function allRows(
+  data: readonly SourceLive[],
+  showAdult: boolean,
+): { rows: LiveRow[]; bySource: Map<string, LiveRow[]>; byKey: Map<string, LiveRow> } {
   const rows: LiveRow[] = [];
   const bySource = new Map<string, LiveRow[]>();
   const byKey = new Map<string, LiveRow>();
@@ -61,10 +68,17 @@ export function allRows(data: readonly SourceLive[], showAdult: boolean): { rows
 }
 
 /** Favourites and Recent (only when they have channels), then each source with its groups in the provider's order. */
-export function buildRail(data: readonly SourceLive[], all: ReturnType<typeof allRows>, favs: readonly string[], recent: readonly string[], l: RailLabels): RailEntry[] {
+export function buildRail(
+  data: readonly SourceLive[],
+  all: ReturnType<typeof allRows>,
+  favs: readonly string[],
+  recent: readonly string[],
+  l: RailLabels,
+): RailEntry[] {
   const out: RailEntry[] = [];
   const known = (keys: readonly string[]): number => keys.filter((k) => all.byKey.has(k)).length;
-  const nf = known(favs), nr = known(recent);
+  const nf = known(favs),
+    nr = known(recent);
   if (nf) out.push({ id: 'fav', kind: 'fav', label: l.favourites, count: nf });
   if (nr) out.push({ id: 'recent', kind: 'recent', label: l.recent, count: nr });
   const many = data.filter((d) => (all.bySource.get(d.source.entry.id) ?? []).length > 0).length > 1;
@@ -72,7 +86,13 @@ export function buildRail(data: readonly SourceLive[], all: ReturnType<typeof al
     const sid = d.source.entry.id;
     const rows = all.bySource.get(sid) ?? [];
     if (!rows.length) continue;
-    out.push({ id: `all:${sid}`, kind: 'all', label: many ? d.source.entry.name : l.all, count: rows.length, sourceId: sid });
+    out.push({
+      id: `all:${sid}`,
+      kind: 'all',
+      label: many ? d.source.entry.name : l.all,
+      count: rows.length,
+      sourceId: sid,
+    });
     const groups = new Map<string, number>();
     for (const r of rows) if (r.channel.group) groups.set(r.channel.group, (groups.get(r.channel.group) ?? 0) + 1);
     groups.forEach((count, group) => {
@@ -85,9 +105,15 @@ export function buildRail(data: readonly SourceLive[], all: ReturnType<typeof al
 }
 
 /** The rows a rail entry lists, in the order the user sees them (also the order CH± walks). */
-export function rowsFor(entry: RailEntry | undefined, all: ReturnType<typeof allRows>, favs: readonly string[], recent: readonly string[]): LiveRow[] {
+export function rowsFor(
+  entry: RailEntry | undefined,
+  all: ReturnType<typeof allRows>,
+  favs: readonly string[],
+  recent: readonly string[],
+): LiveRow[] {
   if (!entry) return [];
-  const pick = (keys: readonly string[]): LiveRow[] => keys.map((k) => all.byKey.get(k)).filter((r): r is LiveRow => !!r);
+  const pick = (keys: readonly string[]): LiveRow[] =>
+    keys.map((k) => all.byKey.get(k)).filter((r): r is LiveRow => !!r);
   if (entry.kind === 'fav') return pick(favs);
   if (entry.kind === 'recent') return pick(recent);
   const rows = all.bySource.get(entry.sourceId ?? '') ?? [];
@@ -95,7 +121,12 @@ export function rowsFor(entry: RailEntry | undefined, all: ReturnType<typeof all
 }
 
 /** The row with this number: in the list shown first, then in its source, then in any source. */
-export function findByNumber(n: number, shown: readonly LiveRow[], all: ReturnType<typeof allRows>, sourceId: string | undefined): LiveRow | undefined {
+export function findByNumber(
+  n: number,
+  shown: readonly LiveRow[],
+  all: ReturnType<typeof allRows>,
+  sourceId: string | undefined,
+): LiveRow | undefined {
   const hit = (rows: readonly LiveRow[] | undefined): LiveRow | undefined => rows?.find((r) => r.num === n);
   return hit(shown) ?? (sourceId ? hit(all.bySource.get(sourceId)) : undefined) ?? hit(all.rows);
 }
@@ -123,12 +154,16 @@ export function nowNextOf(guide: Guide | undefined, channelId: string, at: numbe
   if (!now && !next) return null;
   const out: { now?: Programme; next?: Programme } = {};
   // Between two programmes nowNext gives only the next one: it is shown as the one to come.
-  if (now) out.now = now; else if (next) out.now = next;
+  if (now) out.now = now;
+  else if (next) out.now = next;
   if (now && next) out.next = next;
   return out;
 }
 
-export function createEpgBatcher(guideOf: (sourceId: string) => Guide | undefined, clock: () => number = () => Math.floor(Date.now() / 1000)): EpgBatcher {
+export function createEpgBatcher(
+  guideOf: (sourceId: string) => Guide | undefined,
+  clock: () => number = () => Math.floor(Date.now() / 1000),
+): EpgBatcher {
   const store = createStore<{ epg: Readonly<Record<string, NowNext>> }>(() => ({ epg: {} }));
   const pending = new Map<string, LiveRow>();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -137,7 +172,9 @@ export function createEpgBatcher(guideOf: (sourceId: string) => Guide | undefine
     if (!pending.size) return;
     const at = clock();
     const epg: Record<string, NowNext> = { ...store.getState().epg };
-    pending.forEach((row, key) => { epg[key] = nowNextOf(guideOf(row.source.entry.id), row.channel.id, at); });
+    pending.forEach((row, key) => {
+      epg[key] = nowNextOf(guideOf(row.source.entry.id), row.channel.id, at);
+    });
     pending.clear();
     store.setState({ epg });
   };
@@ -148,11 +185,17 @@ export function createEpgBatcher(guideOf: (sourceId: string) => Guide | undefine
       if (timer !== undefined) clearTimeout(timer);
       timer = setTimeout(flush, EPG_BATCH_MS);
     },
-    reset() { store.setState({ epg: {} }); },
-    dispose() { if (timer !== undefined) clearTimeout(timer); pending.clear(); },
+    reset() {
+      store.setState({ epg: {} });
+    },
+    dispose() {
+      if (timer !== undefined) clearTimeout(timer);
+      pending.clear();
+    },
   };
 }
 
 /** 0..1 through a programme. */
-export const progressOf = (p: Programme, at: number): number => Math.max(0, Math.min(1, (at - p.start) / Math.max(1, p.end - p.start)));
+export const progressOf = (p: Programme, at: number): number =>
+  Math.max(0, Math.min(1, (at - p.start) / Math.max(1, p.end - p.start)));
 export const minutesLeft = (p: Programme, at: number): number => Math.max(1, Math.ceil((p.end - at) / 60));

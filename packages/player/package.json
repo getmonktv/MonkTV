@@ -13,6 +13,9 @@
     },
     "./types": "./src/types.ts"
   },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
   "dependencies": {
     "@monktv/platform": "workspace:0.1.0",
     "expo": "58.0.25",

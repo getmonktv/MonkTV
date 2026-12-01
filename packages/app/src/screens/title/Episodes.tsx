@@ -4,7 +4,22 @@ import { memo, useCallback, useEffect, useRef, type ReactElement, type RefObject
 import { ScrollView, View, type HostInstance, type ScrollViewInstance } from 'react-native';
 import type { Episode, Season } from '@monktv/catalog';
 import { formatDate, formatRuntime, useLang } from '../../i18n';
-import { Button, FocusGroup, Icon, IconButton, Img, Pressable, Progress, Ring, Text, color, lifted, motion, usePress, type Ui } from '../../ui';
+import {
+  Button,
+  FocusGroup,
+  Icon,
+  IconButton,
+  Img,
+  Pressable,
+  Progress,
+  Ring,
+  Text,
+  color,
+  lifted,
+  motion,
+  usePress,
+  type Ui,
+} from '../../ui';
 import type { EpisodeRef } from './logic';
 import { strings } from './strings';
 
@@ -16,7 +31,10 @@ export function episodeRowHeight(u: Ui): number {
 export const seasonKey = (i: number): string => `title-season-${i}`;
 export const episodeKey = (pos: number): string => `title-ep-${pos}`;
 
-export interface EpisodeMark { watched: boolean; progress?: number }
+export interface EpisodeMark {
+  watched: boolean;
+  progress?: number;
+}
 
 interface RowProps {
   ep: Episode;
@@ -30,70 +48,161 @@ interface RowProps {
   onFocusRow(pos: number): void;
 }
 
-const EpisodeRow = memo(function EpisodeRow({ ep, pos, mark, images, u, onPlay, onSources, onWatched, onFocusRow }: RowProps): ReactElement {
+const EpisodeRow = memo(function EpisodeRow({
+  ep,
+  pos,
+  mark,
+  images,
+  u,
+  onPlay,
+  onSources,
+  onWatched,
+  onFocusRow,
+}: RowProps): ReactElement {
   const lang = useLang();
   const t = strings[lang];
   const focus = useCallback(() => onFocusRow(pos), [onFocusRow, pos]);
   const { ref, focused, press } = usePress({ focusKey: episodeKey(pos), onPress: () => onPlay(pos), onFocus: focus });
   const still = u.stacked ? { width: 128, height: 72 } : { width: u.px(320), height: u.px(180) };
   const future = ep.airDate && new Date(ep.airDate).getTime() > Date.now();
-  const facts = [ep.runtime ? formatRuntime(ep.runtime) : '', future ? t.airs.replace('{date}', formatDate(ep.airDate!, lang)) : ''].filter(Boolean);
+  const facts = [
+    ep.runtime ? formatRuntime(ep.runtime) : '',
+    future ? t.airs.replace('{date}', formatDate(ep.airDate!, lang)) : '',
+  ].filter(Boolean);
   // No overview: the air date fills its place.
   const about = ep.overview || (ep.airDate && !future ? formatDate(ep.airDate, lang) : '');
   const pad = u.stacked ? 6 : u.px(10);
   const art = (
     <View style={[still, { borderRadius: u.radius.poster, backgroundColor: color.stone, overflow: 'hidden' }]}>
       <Img uri={ep.still} ready={images} width={still.width} height={still.height} />
-      {mark.progress
-        ? <View style={{ position: 'absolute', left: pad, right: pad, bottom: pad }}><Progress value={mark.progress} onArt /></View>
-        : null}
+      {mark.progress ? (
+        <View style={{ position: 'absolute', left: pad, right: pad, bottom: pad }}>
+          <Progress value={mark.progress} onArt />
+        </View>
+      ) : null}
     </View>
   );
   const name = (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <Text variant={u.stacked ? 'body' : 'heading'} tone="ash" style={{ marginRight: u.stacked ? 8 : u.px(16), fontWeight: '600' }}>{String(ep.episode)}</Text>
-      <Text variant={u.stacked ? 'body' : 'heading'} numberOfLines={u.stacked ? 2 : 1} style={{ flexShrink: 1, fontWeight: '600' }}>{ep.name}</Text>
-      {mark.watched
-        ? <View style={{ marginLeft: u.stacked ? 6 : u.px(12) }} testID={`title-ep-${pos}-done`} accessibilityLabel={t.watched}><Icon name="check" size={u.stacked ? 16 : u.px(26)} color={color.ash} /></View>
-        : null}
+      <Text
+        variant={u.stacked ? 'body' : 'heading'}
+        tone="ash"
+        style={{ marginRight: u.stacked ? 8 : u.px(16), fontWeight: '600' }}
+      >
+        {String(ep.episode)}
+      </Text>
+      <Text
+        variant={u.stacked ? 'body' : 'heading'}
+        numberOfLines={u.stacked ? 2 : 1}
+        style={{ flexShrink: 1, fontWeight: '600' }}
+      >
+        {ep.name}
+      </Text>
+      {mark.watched ? (
+        <View
+          style={{ marginLeft: u.stacked ? 6 : u.px(12) }}
+          testID={`title-ep-${pos}-done`}
+          accessibilityLabel={t.watched}
+        >
+          <Icon name="check" size={u.stacked ? 16 : u.px(26)} color={color.ash} />
+        </View>
+      ) : null}
     </View>
   );
-  const meta = facts.length
-    ? <View style={{ flexDirection: 'row', marginTop: u.stacked ? 2 : u.px(4) }}>
-        {facts.map((f) => <Text key={f} variant="caption" tone="ash" style={{ marginRight: u.stacked ? 12 : u.px(24) }}>{f}</Text>)}
-      </View>
-    : null;
+  const meta = facts.length ? (
+    <View style={{ flexDirection: 'row', marginTop: u.stacked ? 2 : u.px(4) }}>
+      {facts.map((f) => (
+        <Text key={f} variant="caption" tone="ash" style={{ marginRight: u.stacked ? 12 : u.px(24) }}>
+          {f}
+        </Text>
+      ))}
+    </View>
+  ) : null;
   const actions = (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: u.stacked ? 8 : u.px(24) }}>
-      <IconButton icon="sources" label={t.sources} hint focusKey={`${episodeKey(pos)}-src`} onPress={() => onSources(pos)} size={u.stacked ? 40 : u.button} testID={`title-ep-${pos}-sources`} />
+      <IconButton
+        icon="sources"
+        label={t.sources}
+        hint
+        focusKey={`${episodeKey(pos)}-src`}
+        onPress={() => onSources(pos)}
+        size={u.stacked ? 40 : u.button}
+        testID={`title-ep-${pos}-sources`}
+      />
       <View style={{ width: u.stacked ? 8 : u.px(16) }} />
-      <IconButton icon="check" label={mark.watched ? t.watched : t.markWatched} hint on={mark.watched} focusKey={`${episodeKey(pos)}-w`} onPress={() => onWatched(pos)} size={u.stacked ? 40 : u.button} testID={`title-ep-${pos}-watched`} />
+      <IconButton
+        icon="check"
+        label={mark.watched ? t.watched : t.markWatched}
+        hint
+        on={mark.watched}
+        focusKey={`${episodeKey(pos)}-w`}
+        onPress={() => onWatched(pos)}
+        size={u.stacked ? 40 : u.button}
+        testID={`title-ep-${pos}-watched`}
+      />
     </View>
   );
   if (u.stacked) {
     return (
       <View style={{ height: episodeRowHeight(u), paddingHorizontal: u.gutter }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Pressable ref={ref} onPress={press} accessibilityRole="button" accessibilityLabel={ep.name} testID={`title-ep-${pos}`}
-            style={[{ flex: 1, flexDirection: 'row', alignItems: 'center' }, lifted(u, focused)]}>
-            <View>{art}<Ring u={u} radius={u.radius.poster} on={focused} /></View>
-            <View style={{ flex: 1, marginLeft: 12 }}>{name}{meta}</View>
+          <Pressable
+            ref={ref}
+            onPress={press}
+            accessibilityRole="button"
+            accessibilityLabel={ep.name}
+            testID={`title-ep-${pos}`}
+            style={[{ flex: 1, flexDirection: 'row', alignItems: 'center' }, lifted(u, focused)]}
+          >
+            <View>
+              {art}
+              <Ring u={u} radius={u.radius.poster} on={focused} />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              {name}
+              {meta}
+            </View>
           </Pressable>
           {actions}
         </View>
-        {about ? <Text variant="caption" tone="ash" numberOfLines={2} style={{ marginTop: 6 }}>{about}</Text> : null}
+        {about ? (
+          <Text variant="caption" tone="ash" numberOfLines={2} style={{ marginTop: 6 }}>
+            {about}
+          </Text>
+        ) : null}
       </View>
     );
   }
   return (
-    <View style={{ height: episodeRowHeight(u), flexDirection: 'row', alignItems: 'flex-start', paddingLeft: u.gutter, paddingRight: u.gutter }}>
-      <Pressable ref={ref} onPress={press} accessibilityRole="button" accessibilityLabel={ep.name} testID={`title-ep-${pos}`}
-        style={[{ flex: 1, flexDirection: 'row' }, lifted(u, focused)]}>
-        <View>{art}<Ring u={u} radius={u.radius.poster} on={focused} /></View>
+    <View
+      style={{
+        height: episodeRowHeight(u),
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        paddingLeft: u.gutter,
+        paddingRight: u.gutter,
+      }}
+    >
+      <Pressable
+        ref={ref}
+        onPress={press}
+        accessibilityRole="button"
+        accessibilityLabel={ep.name}
+        testID={`title-ep-${pos}`}
+        style={[{ flex: 1, flexDirection: 'row' }, lifted(u, focused)]}
+      >
+        <View>
+          {art}
+          <Ring u={u} radius={u.radius.poster} on={focused} />
+        </View>
         <View style={{ flex: 1, marginLeft: u.px(32), paddingTop: u.px(8), maxWidth: u.px(1100) }}>
           {name}
           {meta}
-          {about ? <Text variant="body" tone={focused ? 'bone' : 'ash'} numberOfLines={3} style={{ marginTop: u.px(10) }}>{about}</Text> : null}
+          {about ? (
+            <Text variant="body" tone={focused ? 'bone' : 'ash'} numberOfLines={3} style={{ marginTop: u.px(10) }}>
+              {about}
+            </Text>
+          ) : null}
         </View>
       </Pressable>
       <View style={{ height: u.px(180), justifyContent: 'center' }}>{actions}</View>
@@ -132,28 +241,45 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
 
   // Seasons: the focus applies after a short rest (a held key does not load every season), OK applies at once.
   const rest = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => { if (rest.current !== undefined) clearTimeout(rest.current); }, []);
+  useEffect(
+    () => () => {
+      if (rest.current !== undefined) clearTimeout(rest.current);
+    },
+    [],
+  );
   const pills = useRef<ScrollViewInstance>(null);
   const pillBox = useRef<Array<{ x: number; w: number }>>([]);
   const pillView = useRef({ x: 0, w: 0 });
   /** Scrolls the season row only as far as needed to show pill `i` whole. */
   const showPill = (i: number): void => {
-    const b = pillBox.current[i], v = pillView.current;
+    const b = pillBox.current[i],
+      v = pillView.current;
     if (!b || !v.w) return;
-    const to = b.x - u.gutter < v.x ? b.x - u.gutter : b.x + b.w + u.gutter > v.x + v.w ? b.x + b.w + u.gutter - v.w : undefined;
+    const to =
+      b.x - u.gutter < v.x ? b.x - u.gutter : b.x + b.w + u.gutter > v.x + v.w ? b.x + b.w + u.gutter - v.w : undefined;
     if (to === undefined) return;
     v.x = Math.max(0, to);
     pills.current?.scrollTo({ x: v.x, animated: false });
   };
-  const pick = useCallback((i: number, now: boolean) => {
-    if (rest.current !== undefined) clearTimeout(rest.current);
-    rest.current = undefined;
-    const n = seasons[i]?.number;
-    if (n === undefined) return;
-    if (now) onSeason(n);
-    else rest.current = setTimeout(() => { rest.current = undefined; onSeason(n); }, motion.railRestMs);
-  }, [seasons, onSeason]);
-  const selectedAt = Math.max(0, seasons.findIndex((s) => s.number === season));
+  const pick = useCallback(
+    (i: number, now: boolean) => {
+      if (rest.current !== undefined) clearTimeout(rest.current);
+      rest.current = undefined;
+      const n = seasons[i]?.number;
+      if (n === undefined) return;
+      if (now) onSeason(n);
+      else
+        rest.current = setTimeout(() => {
+          rest.current = undefined;
+          onSeason(n);
+        }, motion.railRestMs);
+    },
+    [seasons, onSeason],
+  );
+  const selectedAt = Math.max(
+    0,
+    seasons.findIndex((s) => s.number === season),
+  );
 
   // Latest callbacks for memoized rows.
   const latest = useRef(p);
@@ -162,9 +288,18 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
     const e = latest.current.episodes?.[pos];
     return e ? { ref: { season: e.season, episode: e.episode }, name: e.name } : undefined;
   };
-  const onPlay = useCallback((pos: number) => { const x = refOf(pos); if (x) latest.current.onPlay(x.ref, x.name); }, []);
-  const onSources = useCallback((pos: number) => { const x = refOf(pos); if (x) latest.current.onSources(x.ref, x.name); }, []);
-  const onWatched = useCallback((pos: number) => { const x = refOf(pos); if (x) latest.current.onWatched(x.ref); }, []);
+  const onPlay = useCallback((pos: number) => {
+    const x = refOf(pos);
+    if (x) latest.current.onPlay(x.ref, x.name);
+  }, []);
+  const onSources = useCallback((pos: number) => {
+    const x = refOf(pos);
+    if (x) latest.current.onSources(x.ref, x.name);
+  }, []);
+  const onWatched = useCallback((pos: number) => {
+    const x = refOf(pos);
+    if (x) latest.current.onWatched(x.ref);
+  }, []);
   const onFocusRow = useCallback((pos: number) => latest.current.onFocusRow(pos), []);
 
   const count = episodes ? episodes.length : 0;
@@ -173,48 +308,96 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
   const still = u.stacked ? { width: 128, height: 72 } : { width: u.px(320), height: u.px(180) };
   return (
     <View testID="title-episodes">
-      {seasons.length
-        ? <FocusGroup focusKey="title-seasons" preferred={seasonKey(selectedAt)}>
-            <ScrollView ref={pills} horizontal showsHorizontalScrollIndicator={false} scrollEventThrottle={64}
-              onLayout={(e) => { pillView.current.w = e.nativeEvent.layout.width; }}
-              onScroll={(e) => { pillView.current.x = e.nativeEvent.contentOffset.x; }}
-              contentContainerStyle={{ paddingLeft: u.gutter, paddingRight: u.gutter, paddingVertical: u.stacked ? 8 : u.ring + u.ringGap + u.lift + u.px(4) }}>
-              {seasons.map((s, i) => (
-                <View key={s.number} style={{ marginRight: u.stacked ? 8 : u.px(16) }} onLayout={(e) => { pillBox.current[i] = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width }; }}>
-                  <Button label={s.name || t.season.replace('{n}', String(s.number))} selected={s.number === season} focusKey={seasonKey(i)}
-                    testID={`title-season-${s.number}`}
-                    onFocus={() => {
-                      showPill(i);
-                      pick(i, false);
-                    }}
-                    onPress={() => pick(i, true)} />
-                </View>
-              ))}
-            </ScrollView>
-          </FocusGroup>
-        : null}
+      {seasons.length ? (
+        <FocusGroup focusKey="title-seasons" preferred={seasonKey(selectedAt)}>
+          <ScrollView
+            ref={pills}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            scrollEventThrottle={64}
+            onLayout={(e) => {
+              pillView.current.w = e.nativeEvent.layout.width;
+            }}
+            onScroll={(e) => {
+              pillView.current.x = e.nativeEvent.contentOffset.x;
+            }}
+            contentContainerStyle={{
+              paddingLeft: u.gutter,
+              paddingRight: u.gutter,
+              paddingVertical: u.stacked ? 8 : u.ring + u.ringGap + u.lift + u.px(4),
+            }}
+          >
+            {seasons.map((s, i) => (
+              <View
+                key={s.number}
+                style={{ marginRight: u.stacked ? 8 : u.px(16) }}
+                onLayout={(e) => {
+                  pillBox.current[i] = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width };
+                }}
+              >
+                <Button
+                  label={s.name || t.season.replace('{n}', String(s.number))}
+                  selected={s.number === season}
+                  focusKey={seasonKey(i)}
+                  testID={`title-season-${s.number}`}
+                  onFocus={() => {
+                    showPill(i);
+                    pick(i, false);
+                  }}
+                  onPress={() => pick(i, true)}
+                />
+              </View>
+            ))}
+          </ScrollView>
+        </FocusGroup>
+      ) : null}
       <View style={{ height: u.stacked ? 8 : u.px(24) }} />
       <View ref={p.rowsRef} onLayout={p.onRowsLayout}>
-        {episodes === null
-          ? <View style={{ paddingHorizontal: u.gutter, paddingBottom: u.stacked ? 16 : u.px(32) }}>
-              <Text variant="body" tone="ash" style={{ marginBottom: u.stacked ? 12 : u.px(20) }}>{t.episodesFailed}</Text>
-              <FocusGroup style={{ flexDirection: 'row' }}><Button label={t.retry} focusKey="title-ep-retry" onPress={p.onRetry} testID="title-ep-retry" /></FocusGroup>
+        {episodes === null ? (
+          <View style={{ paddingHorizontal: u.gutter, paddingBottom: u.stacked ? 16 : u.px(32) }}>
+            <Text variant="body" tone="ash" style={{ marginBottom: u.stacked ? 12 : u.px(20) }}>
+              {t.episodesFailed}
+            </Text>
+            <FocusGroup style={{ flexDirection: 'row' }}>
+              <Button label={t.retry} focusKey="title-ep-retry" onPress={p.onRetry} testID="title-ep-retry" />
+            </FocusGroup>
+          </View>
+        ) : episodes === undefined ? (
+          Array.from({ length: skeletons }, (_, k) => (
+            <View key={k} style={{ height: rowH, flexDirection: 'row', paddingHorizontal: u.gutter }}>
+              <View style={[still, { borderRadius: u.radius.poster, backgroundColor: color.stone }]} />
+              <View
+                style={{
+                  marginLeft: u.stacked ? 12 : u.px(32),
+                  marginTop: u.stacked ? 4 : u.px(12),
+                  width: u.stacked ? 140 : u.px(420),
+                  height: u.stacked ? 16 : u.px(28),
+                  borderRadius: u.radius.poster,
+                  backgroundColor: color.stone,
+                }}
+              />
             </View>
-          : episodes === undefined
-            ? Array.from({ length: skeletons }, (_, k) => (
-                <View key={k} style={{ height: rowH, flexDirection: 'row', paddingHorizontal: u.gutter }}>
-                  <View style={[still, { borderRadius: u.radius.poster, backgroundColor: color.stone }]} />
-                  <View style={{ marginLeft: u.stacked ? 12 : u.px(32), marginTop: u.stacked ? 4 : u.px(12), width: u.stacked ? 140 : u.px(420), height: u.stacked ? 16 : u.px(28), borderRadius: u.radius.poster, backgroundColor: color.stone }} />
-                </View>
-              ))
-            : <FocusGroup focusKey="title-episode-list">
-                {/* Keyed by position: a row keeps the focus key it registered. */}
-                {shown.map((ep, pos) => (
-                  <EpisodeRow key={pos} ep={ep} pos={pos} mark={marks[pos] ?? NONE} images={pos >= imagesFrom && pos <= imagesTo} u={u}
-                    onPlay={onPlay} onSources={onSources} onWatched={onWatched} onFocusRow={onFocusRow} />
-                ))}
-                {count > shown.length ? <View style={{ height: (count - shown.length) * rowH }} /> : null}
-              </FocusGroup>}
+          ))
+        ) : (
+          <FocusGroup focusKey="title-episode-list">
+            {/* Keyed by position: a row keeps the focus key it registered. */}
+            {shown.map((ep, pos) => (
+              <EpisodeRow
+                key={pos}
+                ep={ep}
+                pos={pos}
+                mark={marks[pos] ?? NONE}
+                images={pos >= imagesFrom && pos <= imagesTo}
+                u={u}
+                onPlay={onPlay}
+                onSources={onSources}
+                onWatched={onWatched}
+                onFocusRow={onFocusRow}
+              />
+            ))}
+            {count > shown.length ? <View style={{ height: (count - shown.length) * rowH }} /> : null}
+          </FocusGroup>
+        )}
       </View>
     </View>
   );

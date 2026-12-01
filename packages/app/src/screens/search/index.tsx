@@ -14,12 +14,39 @@ import { cachedRows } from '../home/cache';
 import { channelKey, useCatalog, useSettings, useSources } from '../../state';
 import { startLive, useLiveData } from '../live/data';
 import {
-  Button, FocusGroup, Focusable, Icon, Img, Poster, PosterGrid, Row, ScrollPage, Text, TextField, color, createListFocus,
-  doesFocusableExist, getCurrentFocusKey, setFocus, themed, useUi, type CardItem, type GridCellArgs, type Size, type Ui,
+  Button,
+  FocusGroup,
+  Focusable,
+  Icon,
+  Img,
+  Poster,
+  PosterGrid,
+  Row,
+  ScrollPage,
+  Text,
+  TextField,
+  color,
+  createListFocus,
+  doesFocusableExist,
+  getCurrentFocusKey,
+  setFocus,
+  themed,
+  useUi,
+  type CardItem,
+  type GridCellArgs,
+  type Size,
+  type Ui,
 } from '../../ui';
 import { SCREEN_FOCUS, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import {
-  MIN_CATALOG, createRecent, createSearchRunner, indexChannels, matchChannels, type ChannelHit, type IndexedChannel, type Outcome,
+  MIN_CATALOG,
+  createRecent,
+  createSearchRunner,
+  indexChannels,
+  matchChannels,
+  type ChannelHit,
+  type IndexedChannel,
+  type Outcome,
 } from './model';
 import { strings } from './strings';
 
@@ -35,7 +62,10 @@ const recent = createRecent(platform.kv);
 /** The last answer, so Back from a title shows the same grid at once (and the saved focus finds its cell). */
 let lastResult: { catalog: Catalog; q: string; titles: Title[] } | undefined;
 
-interface Saved { q: string; focus?: string }
+interface Saved {
+  q: string;
+  focus?: string;
+}
 
 // ── Channels of the enabled sources: the same data Live and the Guide show (loaded once, current after each sync) ──
 
@@ -44,7 +74,9 @@ function useChannelIndex(active: boolean): { list: readonly IndexedChannel[] | u
   const none = !useSources((s) => s.entries.some((e) => e.enabled));
   const adult = useSettings((s) => s.showAdult);
   const data = useLiveData();
-  useEffect(() => { if (active && !none) startLive(); }, [active, none]);
+  useEffect(() => {
+    if (active && !none) startLive();
+  }, [active, none]);
   const list = useMemo(() => {
     if (!data.loaded) return undefined;
     let all: IndexedChannel[] = [];
@@ -60,11 +92,19 @@ function useTrending(catalog: Catalog, active: boolean): readonly Title[] {
   useEffect(() => {
     if (!active) return undefined;
     const known = fromHome(catalog);
-    if (known.length) { setTitles(known); return undefined; }
+    if (known.length) {
+      setTitles(known);
+      return undefined;
+    }
     const row = catalog.rows()[0];
     if (!row) return undefined;
     const ctl = new AbortController();
-    row.load(1, ctl.signal).then((x) => { if (!ctl.signal.aborted) setTitles(x.slice(0, TRENDING)); }, () => undefined);
+    row.load(1, ctl.signal).then(
+      (x) => {
+        if (!ctl.signal.aborted) setTitles(x.slice(0, TRENDING));
+      },
+      () => undefined,
+    );
     return () => ctl.abort();
   }, [catalog, active]);
   return titles;
@@ -72,7 +112,10 @@ function useTrending(catalog: Catalog, active: boolean): readonly Title[] {
 const TRENDING = 18;
 function fromHome(catalog: Catalog): readonly Title[] {
   const rows = cachedRows(catalog);
-  for (const r of catalog.rows()) { const d = rows[r.id]; if (d && d.titles.length) return d.titles.slice(0, TRENDING); }
+  for (const r of catalog.rows()) {
+    const d = rows[r.id];
+    if (d && d.titles.length) return d.titles.slice(0, TRENDING);
+  }
   return NONE;
 }
 
@@ -96,46 +139,115 @@ const styles = themed((u) => {
     head: { marginBottom: s ? 8 : u.px(16) },
     note: { marginTop: s ? 4 : u.px(8), marginBottom: s ? 12 : u.px(16) },
     line: {
-      flexDirection: 'row' as const, alignItems: 'center' as const, height: chH, paddingHorizontal: s ? 8 : u.px(16),
-      borderRadius: u.radius.panel, marginBottom: s ? 4 : u.px(8),
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      height: chH,
+      paddingHorizontal: s ? 8 : u.px(16),
+      borderRadius: u.radius.panel,
+      marginBottom: s ? 4 : u.px(8),
     },
     logo: {
-      width: Math.round(chH * 0.8 * 16 / 9), height: Math.round(chH * 0.8), borderRadius: u.radius.poster, backgroundColor: color.stone,
-      alignItems: 'center' as const, justifyContent: 'center' as const, overflow: 'hidden' as const, marginRight: s ? 12 : u.px(20),
+      width: Math.round((chH * 0.8 * 16) / 9),
+      height: Math.round(chH * 0.8),
+      borderRadius: u.radius.poster,
+      backgroundColor: color.stone,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+      overflow: 'hidden' as const,
+      marginRight: s ? 12 : u.px(20),
     },
-    recent: { flexDirection: 'row' as const, alignItems: 'center' as const, height: u.button, paddingHorizontal: s ? 8 : u.px(16), borderRadius: u.radius.panel, marginBottom: s ? 2 : u.px(6) },
+    recent: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      height: u.button,
+      paddingHorizontal: s ? 8 : u.px(16),
+      borderRadius: u.radius.panel,
+      marginBottom: s ? 2 : u.px(6),
+    },
   };
 });
 
 /** A poster in the grid with its name, year and kind under it. */
-const PosterCell = memo(function PosterCell({ title, focused, u, kind, size }: { title: Title; focused: boolean; u: Ui; kind: string; size: Size }): ReactElement {
+const PosterCell = memo(function PosterCell({
+  title,
+  focused,
+  u,
+  kind,
+  size,
+}: {
+  title: Title;
+  focused: boolean;
+  u: Ui;
+  kind: string;
+  size: Size;
+}): ReactElement {
   return (
     <Poster name={title.name} image={title.poster} width={size.width} height={size.height} focused={focused}>
-      <Text variant="caption" tone={focused ? 'bone' : 'ash'} numberOfLines={1} style={{ marginTop: u.stacked ? 6 : u.px(12) }}>{title.name}</Text>
+      <Text
+        variant="caption"
+        tone={focused ? 'bone' : 'ash'}
+        numberOfLines={1}
+        style={{ marginTop: u.stacked ? 6 : u.px(12) }}
+      >
+        {title.name}
+      </Text>
       <View style={{ flexDirection: 'row' }}>
-        {title.year ? <Text variant="caption" tone="ash" style={{ marginRight: u.stacked ? 8 : u.px(16) }}>{String(title.year)}</Text> : null}
-        <Text variant="caption" tone="ash">{kind}</Text>
+        {title.year ? (
+          <Text variant="caption" tone="ash" style={{ marginRight: u.stacked ? 8 : u.px(16) }}>
+            {String(title.year)}
+          </Text>
+        ) : null}
+        <Text variant="caption" tone="ash">
+          {kind}
+        </Text>
       </View>
     </Poster>
   );
 });
 
-const ChannelLine = memo(function ChannelLine({ hit, pos, onPress }: { hit: ChannelHit; pos: number; onPress(pos: number): void }): ReactElement {
+const ChannelLine = memo(function ChannelLine({
+  hit,
+  pos,
+  onPress,
+}: {
+  hit: ChannelHit;
+  pos: number;
+  onPress(pos: number): void;
+}): ReactElement {
   const u = useUi();
   const st = styles(u);
   const { channel } = hit;
   return (
-    <Focusable focusKey={`${CH}-${pos}`} ringRadius={u.radius.panel} style={st.line} label={channel.name} onPress={() => onPress(pos)} testID={`${CH}-${pos}`}>
+    <Focusable
+      focusKey={`${CH}-${pos}`}
+      ringRadius={u.radius.panel}
+      style={st.line}
+      label={channel.name}
+      onPress={() => onPress(pos)}
+      testID={`${CH}-${pos}`}
+    >
       <View style={st.logo}>
-        {channel.logo
-          ? <Img uri={channel.logo} width={st.logo.width * 0.8} height={st.logo.height * 0.8} fit="contain" />
-          : <Text variant="caption" tone="ash" numberOfLines={1}>{channel.number !== undefined ? String(channel.number) : ''}</Text>}
+        {channel.logo ? (
+          <Img uri={channel.logo} width={st.logo.width * 0.8} height={st.logo.height * 0.8} fit="contain" />
+        ) : (
+          <Text variant="caption" tone="ash" numberOfLines={1}>
+            {channel.number !== undefined ? String(channel.number) : ''}
+          </Text>
+        )}
       </View>
       <View style={{ flex: 1 }}>
-        <Text variant="body" numberOfLines={1}>{channel.name}</Text>
+        <Text variant="body" numberOfLines={1}>
+          {channel.name}
+        </Text>
         <View style={{ flexDirection: 'row' }}>
-          {channel.number !== undefined ? <Text variant="caption" tone="ash" style={{ marginRight: u.stacked ? 8 : u.px(16) }}>{String(channel.number)}</Text> : null}
-          <Text variant="caption" tone="ash" numberOfLines={1} style={{ flexShrink: 1 }}>{hit.source.entry.name}</Text>
+          {channel.number !== undefined ? (
+            <Text variant="caption" tone="ash" style={{ marginRight: u.stacked ? 8 : u.px(16) }}>
+              {String(channel.number)}
+            </Text>
+          ) : null}
+          <Text variant="caption" tone="ash" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {hit.source.entry.name}
+          </Text>
         </View>
       </View>
     </Focusable>
@@ -146,9 +258,20 @@ function RecentLine({ q, pos, onPress }: { q: string; pos: number; onPress(q: st
   const u = useUi();
   const st = styles(u);
   return (
-    <Focusable focusKey={`${RECENT}-${pos}`} ringRadius={u.radius.panel} style={st.recent} label={q} onPress={() => onPress(q)} testID={`${RECENT}-${pos}`}>
-      <View style={{ marginRight: u.stacked ? 12 : u.px(20) }}><Icon name="search" size={u.stacked ? 18 : u.px(28)} color={color.ash} /></View>
-      <Text variant="body" numberOfLines={1} style={{ flex: 1 }}>{q}</Text>
+    <Focusable
+      focusKey={`${RECENT}-${pos}`}
+      ringRadius={u.radius.panel}
+      style={st.recent}
+      label={q}
+      onPress={() => onPress(q)}
+      testID={`${RECENT}-${pos}`}
+    >
+      <View style={{ marginRight: u.stacked ? 12 : u.px(20) }}>
+        <Icon name="search" size={u.stacked ? 18 : u.px(28)} color={color.ash} />
+      </View>
+      <Text variant="body" numberOfLines={1} style={{ flex: 1 }}>
+        {q}
+      </Text>
     </Focusable>
   );
 }
@@ -156,9 +279,27 @@ function RecentLine({ q, pos, onPress }: { q: string; pos: number; onPress(q: st
 function Skeletons({ u, cols, inset, size }: { u: Ui; cols: number; inset: number; size: Size }): ReactElement {
   const cells: ReactElement[] = [];
   for (let k = 0; k < cols; k++) {
-    cells.push(<View key={k} style={{ width: size.width, height: size.height, marginRight: u.gap, borderRadius: u.radius.poster, backgroundColor: color.stone }} />);
+    cells.push(
+      <View
+        key={k}
+        style={{
+          width: size.width,
+          height: size.height,
+          marginRight: u.gap,
+          borderRadius: u.radius.poster,
+          backgroundColor: color.stone,
+        }}
+      />,
+    );
   }
-  return <View style={{ flexDirection: 'row', paddingLeft: inset, paddingTop: u.ring + u.ringGap + u.lift, overflow: 'hidden' }} testID="search-loading">{cells}</View>;
+  return (
+    <View
+      style={{ flexDirection: 'row', paddingLeft: inset, paddingTop: u.ring + u.ringGap + u.lift, overflow: 'hidden' }}
+      testID="search-loading"
+    >
+      {cells}
+    </View>
+  );
 }
 
 // ── Screen ──
@@ -170,7 +311,9 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const t = useStrings(strings);
   const catalog = useCatalog();
   const recents = useStore(recent, (s) => s.list);
-  useEffect(() => { void recent.load(); }, []);
+  useEffect(() => {
+    void recent.load();
+  }, []);
 
   // ── Query: `text` is the field, `query` what was searched (after the rest) ──
   const start = saved?.q ?? (typeof params.q === 'string' ? params.q : '');
@@ -179,21 +322,34 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   textNow.current = text;
   const [query, setQuery] = useState(() => start.trim());
   const [result, setResult] = useState<{ q: string; outcome: Outcome<Title[]> } | undefined>(() =>
-    (lastResult && lastResult.catalog === catalog && lastResult.q === start.trim() ? { q: lastResult.q, outcome: { value: lastResult.titles } } : undefined));
-  const runner = useMemo(() => createSearchRunner<Title[]>({
-    run: (q, signal) => (q.length < MIN_CATALOG ? Promise.resolve([]) : catalog.search(q, signal)),
-    onQuery: setQuery,
-    onResult: (q, outcome) => {
-      if ('value' in outcome) lastResult = { catalog, q, titles: outcome.value };
-      setResult({ q, outcome });
-    },
-  }), [catalog]);
+    lastResult && lastResult.catalog === catalog && lastResult.q === start.trim()
+      ? { q: lastResult.q, outcome: { value: lastResult.titles } }
+      : undefined,
+  );
+  const runner = useMemo(
+    () =>
+      createSearchRunner<Title[]>({
+        run: (q, signal) => (q.length < MIN_CATALOG ? Promise.resolve([]) : catalog.search(q, signal)),
+        onQuery: setQuery,
+        onResult: (q, outcome) => {
+          if ('value' in outcome) lastResult = { catalog, q, titles: outcome.value };
+          setResult({ q, outcome });
+        },
+      }),
+    [catalog],
+  );
   useEffect(() => {
     const q = textNow.current.trim();
     if (q && !(lastResult && lastResult.catalog === catalog && lastResult.q === q)) runner.now(q);
     return () => runner.dispose();
   }, [runner, catalog]);
-  const onChangeText = useCallback((v: string) => { setText(v); runner.input(v); }, [runner]);
+  const onChangeText = useCallback(
+    (v: string) => {
+      setText(v);
+      runner.input(v);
+    },
+    [runner],
+  );
   const onSubmit = useCallback(() => {
     const q = textNow.current.trim();
     if (!q) return;
@@ -209,7 +365,10 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const failed = current && !!result && 'failed' in result.outcome;
   const loading = query.length >= MIN_CATALOG && !current;
   const channels = useChannelIndex(query.length > 0);
-  const hits = useMemo(() => (channels.list && query ? matchChannels(channels.list, query) : []), [channels.list, query]);
+  const hits = useMemo(
+    () => (channels.list && query ? matchChannels(channels.list, query) : []),
+    [channels.list, query],
+  );
 
   // ── Focus ──
   const gridFocus = useMemo(() => createListFocus(GRID), []);
@@ -217,7 +376,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const backPos = back && back.indexOf(`${GRID}-`) === 0 ? Number(back.slice(GRID.length + 1)) : -1;
   // The side column's ScrollPage centres the focused line only once it knows its own height.
   const [laid, setLaid] = useState(u.stacked);
-  useInitialFocus(backPos >= 0 ? undefined : back ?? FIELD, laid);
+  useInitialFocus(backPos >= 0 ? undefined : (back ?? FIELD), laid);
   const restored = useRef(backPos < 0);
   useEffect(() => {
     if (restored.current || !titles.length) return;
@@ -232,7 +391,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       const n = Number(cur.slice(cur.lastIndexOf('-') + 1));
       if (cur.indexOf(`${GRID}-`) === 0 && titles.length) gridFocus.want(Math.min(n, titles.length - 1));
       else if (cur.indexOf(`${CH}-`) === 0 && hits.length) void setFocus(`${CH}-${Math.min(n, hits.length - 1)}`);
-      else if (cur.indexOf(`${RECENT}-`) === 0 && recents.length) void setFocus(`${RECENT}-${Math.min(n, recents.length - 1)}`);
+      else if (cur.indexOf(`${RECENT}-`) === 0 && recents.length)
+        void setFocus(`${RECENT}-${Math.min(n, recents.length - 1)}`);
       else void setFocus(FIELD);
     });
     return () => cancelAnimationFrame(raf);
@@ -253,60 +413,111 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   }, [save]);
   const latest = useRef({ query, hits });
   latest.current = { query, hits };
-  const openTitle = useCallback((title: Title) => {
-    recent.add(latest.current.query);
-    leave();
-    nav.push('title', { id: title.id });
-  }, [leave]);
-  const play = useCallback((pos: number) => {
-    const { query: q, hits: list } = latest.current;
-    const hit = list[pos];
-    if (!hit) return;
-    recent.add(q);
-    leave();
-    player.setZapList(list);
-    nav.push('player');
-    void player.playChannel(hit.source, hit.channel);
-  }, [leave]);
-  const pickRecent = useCallback((q: string) => {
-    jump.current = true;
-    setText(q);
-    runner.now(q);
-  }, [runner]);
+  const openTitle = useCallback(
+    (title: Title) => {
+      recent.add(latest.current.query);
+      leave();
+      nav.push('title', { id: title.id });
+    },
+    [leave],
+  );
+  const play = useCallback(
+    (pos: number) => {
+      const { query: q, hits: list } = latest.current;
+      const hit = list[pos];
+      if (!hit) return;
+      recent.add(q);
+      leave();
+      player.setZapList(list);
+      nav.push('player');
+      void player.playChannel(hit.source, hit.channel);
+    },
+    [leave],
+  );
+  const pickRecent = useCallback(
+    (q: string) => {
+      jump.current = true;
+      setText(q);
+      runner.now(q);
+    },
+    [runner],
+  );
   const onPressCell = useCallback((title: Title) => openTitle(title), [openTitle]);
-  const renderCell = useCallback(({ item, focused }: GridCellArgs<Title>) => (
-    <PosterCell title={item} focused={focused} u={u} size={st.cell} kind={item.type === 'series' ? t.series : t.movie} />
-  ), [u, st, t]);
-  const onExit = useCallback((dir: 'up' | 'down' | 'left' | 'right') => {
-    if (u.stacked) return false;
-    if (dir === 'left') void setFocus(SIDE);
-    else if (dir === 'up') void setFocus(FIELD);
-    // Right and Down at the edge: stay.
-    return true;
-  }, [u.stacked]);
+  const renderCell = useCallback(
+    ({ item, focused }: GridCellArgs<Title>) => (
+      <PosterCell
+        title={item}
+        focused={focused}
+        u={u}
+        size={st.cell}
+        kind={item.type === 'series' ? t.series : t.movie}
+      />
+    ),
+    [u, st, t],
+  );
+  const onExit = useCallback(
+    (dir: 'up' | 'down' | 'left' | 'right') => {
+      if (u.stacked) return false;
+      if (dir === 'left') void setFocus(SIDE);
+      else if (dir === 'up') void setFocus(FIELD);
+      // Right and Down at the edge: stay.
+      return true;
+    },
+    [u.stacked],
+  );
 
   // ── Layout ──
   const field = (
-    <TextField label={t.field} value={text} onChangeText={onChangeText} placeholder={t.placeholder} focusKey={FIELD} testID="search-input" onSubmit={onSubmit} />
+    <TextField
+      label={t.field}
+      value={text}
+      onChangeText={onChangeText}
+      placeholder={t.placeholder}
+      focusKey={FIELD}
+      testID="search-input"
+      onSubmit={onSubmit}
+    />
   );
-  const recentList = recents.length
-    ? <View testID="search-recent">
-        <Text variant="heading" accessibilityRole="header" style={st.head}>{t.recent}</Text>
-        {recents.map((q, i) => <RecentLine key={q} q={q} pos={i} onPress={pickRecent} />)}
-        <View style={{ flexDirection: 'row', marginTop: u.stacked ? 12 : u.px(24) }}>
-          <Button label={t.clearRecent} focusKey="search-clear" onPress={() => { recent.clear(); void setFocus(FIELD); }} testID="search-clear" />
-        </View>
+  const recentList = recents.length ? (
+    <View testID="search-recent">
+      <Text variant="heading" accessibilityRole="header" style={st.head}>
+        {t.recent}
+      </Text>
+      {recents.map((q, i) => (
+        <RecentLine key={q} q={q} pos={i} onPress={pickRecent} />
+      ))}
+      <View style={{ flexDirection: 'row', marginTop: u.stacked ? 12 : u.px(24) }}>
+        <Button
+          label={t.clearRecent}
+          focusKey="search-clear"
+          onPress={() => {
+            recent.clear();
+            void setFocus(FIELD);
+          }}
+          testID="search-clear"
+        />
       </View>
-    : null;
+    </View>
+  ) : null;
   const channelNote = !channels.list ? t.loadingChannels : !hits.length ? t.noChannels : undefined;
-  const playingKey = usePlay((s) => (s.playing && s.playing.kind === 'channel' && !s.playing.catchup ? s.playing.userKey : undefined));
-  const titleNote = query.length < MIN_CATALOG ? t.short
-    : failed ? t.failed
-      : current && !titles.length ? t.noResults.replace('{q}', query) : undefined;
+  const playingKey = usePlay((s) =>
+    s.playing && s.playing.kind === 'channel' && !s.playing.catchup ? s.playing.userKey : undefined,
+  );
+  const titleNote =
+    query.length < MIN_CATALOG
+      ? t.short
+      : failed
+        ? t.failed
+        : current && !titles.length
+          ? t.noResults.replace('{q}', query)
+          : undefined;
 
   if (u.stacked) {
     const chItems = hits.map((h, i): CardItem => ({
-      id: `${i}`, title: h.channel.name, logo: true, ...(channelKey(h.source.entry.id, h.channel.id) === playingKey ? { badge: t.live } : {}),
+      id: `${i}`,
+      title: h.channel.name,
+      logo: true,
+      ...(channelKey(h.source.entry.id, h.channel.id) === playingKey ? { badge: t.live } : {}),
       ...(h.channel.logo ? { image: h.channel.logo } : {}),
     }));
     const cols = st.cols;
@@ -314,26 +525,63 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     const header = (
       <View style={{ paddingTop: frame.top + st.top }}>
         <View style={pad}>{field}</View>
-        {!query
-          ? <View style={pad}>
-              {recentList}
-              {titles.length ? <Text variant="heading" accessibilityRole="header" style={[st.head, { marginTop: 16 }]}>{t.trending}</Text> : <Text variant="body" tone="ash">{t.hint}</Text>}
-            </View>
-          : <>
-              {hits.length
-                ? <Row id="search-channels" focusPrefix={CH} title={t.channels} shape="wide" items={chItems} mounted images inset={u.gutter}
-                    onFocusItem={noop} onPressItem={(_r, pos) => play(pos)} />
-                : null}
-              <Text variant="heading" accessibilityRole="header" style={[pad, { marginTop: u.stacked ? 8 : 0 }]}>{t.titles}</Text>
-              {titleNote ? <Text variant="body" tone="ash" style={[pad, st.note]} testID="search-note">{titleNote}</Text> : null}
-              {loading && !titles.length ? <Skeletons u={u} cols={cols} inset={st.inset} size={st.cell} /> : null}
-            </>}
+        {!query ? (
+          <View style={pad}>
+            {recentList}
+            {titles.length ? (
+              <Text variant="heading" accessibilityRole="header" style={[st.head, { marginTop: 16 }]}>
+                {t.trending}
+              </Text>
+            ) : (
+              <Text variant="body" tone="ash">
+                {t.hint}
+              </Text>
+            )}
+          </View>
+        ) : (
+          <>
+            {hits.length ? (
+              <Row
+                id="search-channels"
+                focusPrefix={CH}
+                title={t.channels}
+                shape="wide"
+                items={chItems}
+                mounted
+                images
+                inset={u.gutter}
+                onFocusItem={noop}
+                onPressItem={(_r, pos) => play(pos)}
+              />
+            ) : null}
+            <Text variant="heading" accessibilityRole="header" style={[pad, { marginTop: u.stacked ? 8 : 0 }]}>
+              {t.titles}
+            </Text>
+            {titleNote ? (
+              <Text variant="body" tone="ash" style={[pad, st.note]} testID="search-note">
+                {titleNote}
+              </Text>
+            ) : null}
+            {loading && !titles.length ? <Skeletons u={u} cols={cols} inset={st.inset} size={st.cell} /> : null}
+          </>
+        )}
       </View>
     );
     return (
       <View style={{ flex: 1, paddingBottom: frame.bottom }} testID="screen-search">
-        <PosterGrid items={titles} cols={cols} cellWidth={st.cell.width} rowHeight={st.gridRow} focus={gridFocus} inset={st.inset}
-          renderCell={renderCell} onPress={onPressCell} onExit={onExit} header={header} testID="search-grid" />
+        <PosterGrid
+          items={titles}
+          cols={cols}
+          cellWidth={st.cell.width}
+          rowHeight={st.gridRow}
+          focus={gridFocus}
+          inset={st.inset}
+          renderCell={renderCell}
+          onPress={onPressCell}
+          onExit={onExit}
+          header={header}
+          testID="search-grid"
+        />
       </View>
     );
   }
@@ -341,33 +589,79 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const areaW = u.width - frame.rail - st.side;
   const cols = Math.max(1, Math.floor((areaW - st.inset - u.gutter + u.gap) / (u.poster.width + u.gap)));
   return (
-    <View style={{ flex: 1, flexDirection: 'row', paddingTop: frame.top + st.top, paddingBottom: frame.bottom }} testID="screen-search">
+    <View
+      style={{ flex: 1, flexDirection: 'row', paddingTop: frame.top + st.top, paddingBottom: frame.bottom }}
+      testID="screen-search"
+    >
       <FocusGroup focusKey={SIDE} style={{ width: st.side }}>
-        <View style={{ flex: 1 }} onLayout={() => { if (!laid) setLaid(true); }}>
-          <ScrollPage contentStyle={{ paddingLeft: u.gutter, paddingRight: u.px(24), paddingTop: u.ring + u.ringGap + u.lift, paddingBottom: u.px(48) }}>
+        <View
+          style={{ flex: 1 }}
+          onLayout={() => {
+            if (!laid) setLaid(true);
+          }}
+        >
+          <ScrollPage
+            contentStyle={{
+              paddingLeft: u.gutter,
+              paddingRight: u.px(24),
+              paddingTop: u.ring + u.ringGap + u.lift,
+              paddingBottom: u.px(48),
+            }}
+          >
             {field}
-            {!query
-              ? recentList
-              // No source: no channels to search, nothing to say here (Settings is where sources are added).
-              : channels.none ? null : <View testID="search-channels">
-                  <Text variant="heading" accessibilityRole="header" style={st.head}>{t.channels}</Text>
-                  {channelNote ? <Text variant="body" tone="ash">{channelNote}</Text> : null}
-                  {hits.map((h, i) => <ChannelLine key={`${h.source.entry.id}:${h.channel.id}`} hit={h} pos={i} onPress={play} />)}
-                </View>}
+            {!query ? (
+              recentList
+            ) : // No source: no channels to search, nothing to say here (Settings is where sources are added).
+            channels.none ? null : (
+              <View testID="search-channels">
+                <Text variant="heading" accessibilityRole="header" style={st.head}>
+                  {t.channels}
+                </Text>
+                {channelNote ? (
+                  <Text variant="body" tone="ash">
+                    {channelNote}
+                  </Text>
+                ) : null}
+                {hits.map((h, i) => (
+                  <ChannelLine key={`${h.source.entry.id}:${h.channel.id}`} hit={h} pos={i} onPress={play} />
+                ))}
+              </View>
+            )}
           </ScrollPage>
         </View>
       </FocusGroup>
       <View style={{ flex: 1 }}>
         {/* Lines up with the field's label. */}
         <View style={{ paddingTop: u.ring + u.ringGap + u.lift, paddingLeft: st.inset }}>
-          <Text variant="heading" tone={query || titles.length ? 'bone' : 'ash'} accessibilityRole="header" style={st.head}>{query ? t.titles : titles.length ? t.trending : t.hint}</Text>
-          {query && titleNote ? <Text variant="body" tone="ash" testID="search-note">{titleNote}</Text> : null}
+          <Text
+            variant="heading"
+            tone={query || titles.length ? 'bone' : 'ash'}
+            accessibilityRole="header"
+            style={st.head}
+          >
+            {query ? t.titles : titles.length ? t.trending : t.hint}
+          </Text>
+          {query && titleNote ? (
+            <Text variant="body" tone="ash" testID="search-note">
+              {titleNote}
+            </Text>
+          ) : null}
         </View>
         {loading && !titles.length ? <Skeletons u={u} cols={cols} inset={st.inset} size={st.cell} /> : null}
-        {titles.length
-          ? <PosterGrid items={titles} cols={cols} cellWidth={u.poster.width} rowHeight={st.gridRow} focus={gridFocus} inset={st.inset}
-              renderCell={renderCell} onPress={onPressCell} onExit={onExit} testID="search-grid" />
-          : null}
+        {titles.length ? (
+          <PosterGrid
+            items={titles}
+            cols={cols}
+            cellWidth={u.poster.width}
+            rowHeight={st.gridRow}
+            focus={gridFocus}
+            inset={st.inset}
+            renderCell={renderCell}
+            onPress={onPressCell}
+            onExit={onExit}
+            testID="search-grid"
+          />
+        ) : null}
       </View>
     </View>
   );

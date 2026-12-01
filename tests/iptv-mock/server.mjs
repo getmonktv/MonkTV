@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Local IPTV mock: node:http/https only, data from fixtures/iptv/gen.mjs (synthetic).
-// Toggles live in a path prefix like tests/server.mjs: /x/<k=v;k=v>/<route>  (URL-encoded or not).
+// Toggles live in a path prefix: /x/<k=v;k=v>/<route>  (URL-encoded or not).
 //   cors=off  auth=0  status=Expired|Banned|Disabled  ttfb=<ms>  get884  enc=gzip|br|none  maxconn=<N>
 //   rate=429;retry=<s>[;after=<N>]  empty=live[,movie,series]  bulk=512|truncate  ignorecat=1  drip=<kbps>
 //   redirect=cross-host|http-edge  scale=small|user|huge  adult=1  outputs=empty|lying  maxcons=<N>  profile=0|1|2  hlsidle=<ms>
@@ -29,30 +29,77 @@ const CORPUS = resolve(WS, 'fixtures/iptv/corpus/m3u');
 function findStreams() {
   if (process.env.MONKTV_TEST_STREAMS) return process.env.MONKTV_TEST_STREAMS;
   let d = WS;
-  for (let k = 0; k < 8; k++) { const p = join(d, 'test-streams'); if (existsSync(join(p, 'ts_h264_aac.ts'))) return p; const up = dirname(d); if (up === d) break; d = up; }
+  for (let k = 0; k < 8; k++) {
+    const p = join(d, 'test-streams');
+    if (existsSync(join(p, 'ts_h264_aac.ts'))) return p;
+    const up = dirname(d);
+    if (up === d) break;
+    d = up;
+  }
   return resolve(WS, 'test-streams');
 }
 const STREAMS = findStreams();
-const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const PNG_1X1 = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
 const API_CLASSES = new Set(['player_api', 'get.php', 'xmltv.php', 'stalker']);
 const REQUEST_LOG_CAP = 20000;
 
 function parseToggles(seg) {
   const t = {};
   if (!seg || seg === '-') return t;
-  for (const kv of decodeURIComponent(seg).split(/[;&]/)) { if (!kv) continue; const i = kv.indexOf('='); if (i < 0) t[kv] = '1'; else t[kv.slice(0, i)] = kv.slice(i + 1); }
+  for (const kv of decodeURIComponent(seg).split(/[;&]/)) {
+    if (!kv) continue;
+    const i = kv.indexOf('=');
+    if (i < 0) t[kv] = '1';
+    else t[kv.slice(0, i)] = kv.slice(i + 1);
+  }
   return t;
 }
-const toggleSeg = (t) => Object.entries(t).map(([k, v]) => (v === '1' && k === 'get884' ? k : `${k}=${v}`)).join(';');
-const dec = (s) => { try { return decodeURIComponent(s); } catch { return null; } };
+const toggleSeg = (t) =>
+  Object.entries(t)
+    .map(([k, v]) => (v === '1' && k === 'get884' ? k : `${k}=${v}`))
+    .join(';');
+const dec = (s) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return null;
+  }
+};
 
 function newStats() {
-  return { maxApiConcurrent: 0, maxStreams: 0, maxStreamsPlusApi: 0, streamOpens: 0, stream458: 0, preflights: 0, nonSimple: 0,
-    apiByAction: {}, byClass: {}, requests: [], streams: [], apiInFlight: 0, streamsInFlight: 0, startedAt: Date.now() };
+  return {
+    maxApiConcurrent: 0,
+    maxStreams: 0,
+    maxStreamsPlusApi: 0,
+    streamOpens: 0,
+    stream458: 0,
+    preflights: 0,
+    nonSimple: 0,
+    apiByAction: {},
+    byClass: {},
+    requests: [],
+    streams: [],
+    apiInFlight: 0,
+    streamsInFlight: 0,
+    startedAt: Date.now(),
+  };
 }
 
 export async function startMock(o = {}) {
-  const cfg = { scale: 'small', port: 4100, port2: 4101, httpsPort: 4543, user: 'u1', pass: 'p@ss/1', seed: 1, host: 'localhost', ...o };
+  const cfg = {
+    scale: 'small',
+    port: 4100,
+    port2: 4101,
+    httpsPort: 4543,
+    user: 'u1',
+    pass: 'p@ss/1',
+    seed: 1,
+    host: 'localhost',
+    ...o,
+  };
   let stats = newStats();
   const fixtures = new Map();
   const bodyCache = new Map();
@@ -60,26 +107,33 @@ export async function startMock(o = {}) {
   const openStreams = new Set(); // every counted non-HLS stream response (for /__drop)
   let downUntil = 0; // /__drop?down=<ms>: stream sockets are destroyed on arrival until then (network outage)
   let ports = { http: cfg.port, http2: cfg.port2, https: cfg.httpsPort };
-  const anchorNow = () => (o.anchor ?? Math.floor(Date.now() / 3600000) * 3600);
+  const anchorNow = () => o.anchor ?? Math.floor(Date.now() / 3600000) * 3600;
 
   const fixtureFor = (scale, base) => {
     const key = `${scale}|${base}`;
     let fx = fixtures.get(key);
-    if (!fx) { fx = generate({ seed: cfg.seed, scale, base, anchor: anchorNow(), user: cfg.user, pass: cfg.pass }); fixtures.set(key, fx); }
+    if (!fx) {
+      fx = generate({ seed: cfg.seed, scale, base, anchor: anchorNow(), user: cfg.user, pass: cfg.pass });
+      fixtures.set(key, fx);
+    }
     return fx;
   };
 
   // ---------- accounting ----------
-  const log = (e) => { if (stats.requests.length < REQUEST_LOG_CAP) stats.requests.push({ t: Date.now() - stats.startedAt, ...e }); };
+  const log = (e) => {
+    if (stats.requests.length < REQUEST_LOG_CAP) stats.requests.push({ t: Date.now() - stats.startedAt, ...e });
+  };
   /** Counts one API request or stream as in flight; the returned function ends it (once, on the stats object it began on). */
   // Stream timeline (connection audits): one entry per counted stream {id, kind, port, t0 open, t1 close|null, last
   // request, reqs}; an HLS session's t1 is the panel-side end (last request + hlsidle).
   const slot = (cls, info) => {
-    const isApi = API_CLASSES.has(cls), isStream = cls === 'stream';
+    const isApi = API_CLASSES.has(cls),
+      isStream = cls === 'stream';
     if (isApi) stats.apiInFlight++;
     let tl;
     if (isStream) {
-      stats.streamsInFlight++; stats.streamOpens++;
+      stats.streamsInFlight++;
+      stats.streamOpens++;
       const t0 = Date.now() - stats.startedAt;
       tl = { id: stats.streams.length + 1, ...info, t0, t1: null, last: t0, reqs: info?.hls ? 0 : 1 };
       if (stats.streams.length < REQUEST_LOG_CAP) stats.streams.push(tl);
@@ -89,19 +143,44 @@ export async function startMock(o = {}) {
     stats.maxStreamsPlusApi = Math.max(stats.maxStreamsPlusApi, stats.apiInFlight + stats.streamsInFlight);
     const gen = stats;
     let done = false;
-    const end = () => { if (done) return; done = true; if (gen !== stats) return; if (isApi) stats.apiInFlight--; if (isStream) { stats.streamsInFlight--; tl.t1 = Date.now() - stats.startedAt; } };
-    if (tl) end.touch = () => { if (gen === stats) { tl.last = Date.now() - stats.startedAt; tl.reqs++; } };
+    const end = () => {
+      if (done) return;
+      done = true;
+      if (gen !== stats) return;
+      if (isApi) stats.apiInFlight--;
+      if (isStream) {
+        stats.streamsInFlight--;
+        tl.t1 = Date.now() - stats.startedAt;
+      }
+    };
+    if (tl)
+      end.touch = () => {
+        if (gen === stats) {
+          tl.last = Date.now() - stats.startedAt;
+          tl.reqs++;
+        }
+      };
     // Client side closed while the panel still counts the stream (tslag): `last` = the close, `closed` = true.
-    if (tl) end.closed = () => { if (gen === stats) { tl.last = Date.now() - stats.startedAt; tl.closed = true; } };
+    if (tl)
+      end.closed = () => {
+        if (gen === stats) {
+          tl.last = Date.now() - stats.startedAt;
+          tl.closed = true;
+        }
+      };
     return end;
   };
   /** `lag` (tslag): the panel keeps counting the stream (active_cons, maxconn) for that long after its socket closed. */
   const begin = (cls, res, info, lag = 0) => {
     const end = slot(cls, info);
-    if (cls === 'stream') { openStreams.add(res); res.on('close', () => openStreams.delete(res)); }
+    if (cls === 'stream') {
+      openStreams.add(res);
+      res.on('close', () => openStreams.delete(res));
+    }
     let fired = false;
     const fin = () => {
-      if (fired) return; fired = true;
+      if (fired) return;
+      fired = true;
       if (!(lag > 0)) return end();
       end.closed?.();
       setTimeout(end, lag).unref?.();
@@ -111,16 +190,28 @@ export async function startMock(o = {}) {
   };
 
   // HLS sessions. A panel counts an HLS viewer as one connection from the first playlist request until the client stops
-  // polling, not per playlist response (server-side HLS sessions outlive player.stop). One session per
+  // polling, not per playlist response (server-side HLS sessions outlive the player's stop). One session per
   // (route, credentials, stream id, client address); playlist and segment requests keep it alive; it ends after
   // `hlsidle` ms without a request (default 3 target durations = 6 s). Segment URLs carry the session id like token edges.
   const HLS_IDLE_MS = 6000;
   const hlsSessions = new Map(); // key -> { key, sid, end, timer, idleMs }
   const hlsBySid = new Map();
   let hlsSeq = 0;
-  function hlsEnd(s) { clearTimeout(s.timer); hlsSessions.delete(s.key); hlsBySid.delete(s.sid); s.end(); }
-  function hlsTouch(s) { s.end.touch?.(); clearTimeout(s.timer); s.timer = setTimeout(() => hlsEnd(s), s.idleMs); s.timer.unref?.(); }
-  function hlsEndAll() { for (const s of [...hlsSessions.values()]) hlsEnd(s); }
+  function hlsEnd(s) {
+    clearTimeout(s.timer);
+    hlsSessions.delete(s.key);
+    hlsBySid.delete(s.sid);
+    s.end();
+  }
+  function hlsTouch(s) {
+    s.end.touch?.();
+    clearTimeout(s.timer);
+    s.timer = setTimeout(() => hlsEnd(s), s.idleMs);
+    s.timer.unref?.();
+  }
+  function hlsEndAll() {
+    for (const s of [...hlsSessions.values()]) hlsEnd(s);
+  }
 
   // ---------- body sending: cache, encoding, truncate, drip ----------
   function negotiate(req, t) {
@@ -128,8 +219,16 @@ export async function startMock(o = {}) {
     const ae = String(req.headers['accept-encoding'] ?? '');
     return /\bbr\b/.test(ae) ? 'br' : /\bgzip\b/.test(ae) ? 'gzip' : null;
   }
-  const compressSync = (buf, enc) => (enc === 'br' ? zlib.brotliCompressSync(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: buf.length } }) : zlib.gzipSync(buf, { level: 5 }));
-  const compressStream = (enc) => (enc === 'br' ? zlib.createBrotliCompress({ params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 1 } }) : zlib.createGzip({ level: 1 }));
+  const compressSync = (buf, enc) =>
+    enc === 'br'
+      ? zlib.brotliCompressSync(buf, {
+          params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: buf.length },
+        })
+      : zlib.gzipSync(buf, { level: 5 });
+  const compressStream = (enc) =>
+    enc === 'br'
+      ? zlib.createBrotliCompress({ params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 1 } })
+      : zlib.createGzip({ level: 1 });
 
   function dripper(kbps) {
     const perTick = Math.max(64, Math.floor((kbps * 1000) / 8 / 20)); // 50 ms ticks
@@ -148,20 +247,41 @@ export async function startMock(o = {}) {
   }
   function truncator(max) {
     let n = 0;
-    return new Transform({ transform(chunk, _e, cb) { if (n >= max) return cb(); const take = chunk.subarray(0, max - n); n += take.length; cb(null, take); } });
+    return new Transform({
+      transform(chunk, _e, cb) {
+        if (n >= max) return cb();
+        const take = chunk.subarray(0, max - n);
+        n += take.length;
+        cb(null, take);
+      },
+    });
   }
 
   /** b: {status, type, json?|text?|buf?|chunks?, cacheKey?, truncate?} */
   async function send(req, res, t, b) {
     const enc = b.raw ? null : negotiate(req, t);
-    const headers = { 'Content-Type': b.type ?? 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(b.headers ?? {}) };
+    const headers = {
+      'Content-Type': b.type ?? 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...b.headers,
+    };
     if (enc) headers['Content-Encoding'] = enc;
-    if (b.head) { res.writeHead(b.status ?? 200, headers); return res.end(); }
-    let buf = b.buf ?? (b.json !== undefined ? Buffer.from(JSON.stringify(b.json)) : b.text !== undefined ? Buffer.from(b.text) : null);
+    if (b.head) {
+      res.writeHead(b.status ?? 200, headers);
+      return res.end();
+    }
+    let buf =
+      b.buf ??
+      (b.json !== undefined ? Buffer.from(JSON.stringify(b.json)) : b.text !== undefined ? Buffer.from(b.text) : null);
     const cacheable = !buf && b.cacheKey;
     if (cacheable) {
       buf = bodyCache.get(b.cacheKey);
-      if (!buf) { const parts = []; for (const c of b.chunks) parts.push(c); buf = Buffer.from(parts.join('')); bodyCache.set(b.cacheKey, buf); }
+      if (!buf) {
+        const parts = [];
+        for (const c of b.chunks) parts.push(c);
+        buf = Buffer.from(parts.join(''));
+        bodyCache.set(b.cacheKey, buf);
+      }
     }
     if (buf) {
       if (b.truncate) buf = buf.subarray(0, Math.floor(buf.length * 0.6));
@@ -171,13 +291,23 @@ export async function startMock(o = {}) {
         out = (ck && bodyCache.get(ck)) || compressSync(buf, enc);
         if (ck) bodyCache.set(ck, out);
       }
-      if (!t.drip) { headers['Content-Length'] = out.length; res.writeHead(b.status ?? 200, headers); return res.end(out); }
+      if (!t.drip) {
+        headers['Content-Length'] = out.length;
+        res.writeHead(b.status ?? 200, headers);
+        return res.end(out);
+      }
       res.writeHead(b.status ?? 200, headers);
       return pipeline(Readable.from([out]), dripper(Number(t.drip)), res).catch(() => {});
     }
     // Streamed (huge scale): never buffered.
     res.writeHead(b.status ?? 200, headers);
-    const stages = [Readable.from((function* () { for (const c of b.chunks) yield Buffer.from(c); })())];
+    const stages = [
+      Readable.from(
+        (function* () {
+          for (const c of b.chunks) yield Buffer.from(c);
+        })(),
+      ),
+    ];
     if (b.truncate) stages.push(truncator(4 * 1048576));
     if (enc) stages.push(compressStream(enc));
     if (t.drip) stages.push(dripper(Number(t.drip)));
@@ -186,14 +316,23 @@ export async function startMock(o = {}) {
 
   // ---------- media ----------
   const MEDIA = { ts: 'ts_h264_aac.ts', mp4: 'mp4_h264_aac.mp4', mkv: 'webm_vp9_opus.webm' };
-  const MIME = { ts: 'video/mp2t', mp4: 'video/mp4', mkv: 'video/x-matroska', avi: 'video/x-msvideo', m3u8: 'application/vnd.apple.mpegurl' };
+  const MIME = {
+    ts: 'video/mp2t',
+    mp4: 'video/mp4',
+    mkv: 'video/x-matroska',
+    avi: 'video/x-msvideo',
+    m3u8: 'application/vnd.apple.mpegurl',
+  };
   let tsBuf;
   const mediaPath = (f) => join(STREAMS, f);
 
   function serveFile(req, res, file, type, t = {}) {
     const body = (src) => (t.drip ? pipeline(src, dripper(Number(t.drip)), res) : pipeline(src, res)).catch(() => {});
     const p = mediaPath(file);
-    if (!existsSync(p)) { res.writeHead(503, { 'Content-Type': 'text/plain' }); return res.end('media missing: run pnpm fixtures'); }
+    if (!existsSync(p)) {
+      res.writeHead(503, { 'Content-Type': 'text/plain' });
+      return res.end('media missing: run pnpm fixtures');
+    }
     const size = statSync(p).size;
     const range = req.headers.range;
     const h = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
@@ -201,7 +340,10 @@ export async function startMock(o = {}) {
       const m = /bytes=(\d*)-(\d*)/.exec(range);
       const start = m && m[1] ? Number(m[1]) : 0;
       const end = m && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
-      if (start >= size) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
+      if (start >= size) {
+        res.writeHead(416, { 'Content-Range': `bytes */${size}` });
+        return res.end();
+      }
       res.writeHead(206, { ...h, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
       if (req.method === 'HEAD') return res.end();
       return body(createReadStream(p, { start, end }));
@@ -214,14 +356,24 @@ export async function startMock(o = {}) {
   /** Endless live MPEG-TS: the fixture file looped, chunked, burst 512 KiB then paced (drip kbps or 4 Mbps). */
   function liveTs(req, res, t) {
     const p = mediaPath(MEDIA.ts);
-    if (!existsSync(p)) { res.writeHead(503); return res.end('media missing: run pnpm fixtures'); }
+    if (!existsSync(p)) {
+      res.writeHead(503);
+      return res.end('media missing: run pnpm fixtures');
+    }
     tsBuf ??= readFileSync(p);
     res.writeHead(200, { 'Content-Type': 'video/mp2t', 'Cache-Control': 'no-store' });
     if (req.method === 'HEAD') return res.end();
     const perTick = Math.floor((Number(t.drip ?? 4000) * 1000) / 8 / 20);
-    let off = 0, burst = 512 * 1024, closed = false, timer;
+    let off = 0,
+      burst = 512 * 1024,
+      closed = false,
+      timer;
     liveConns.add(res);
-    const stop = () => { closed = true; clearTimeout(timer); liveConns.delete(res); };
+    const stop = () => {
+      closed = true;
+      clearTimeout(timer);
+      liveConns.delete(res);
+    };
     res.on('close', stop);
     const tick = () => {
       if (closed) return;
@@ -231,9 +383,14 @@ export async function startMock(o = {}) {
       while (n > 0 && ok) {
         const take = Math.min(n, tsBuf.length - off);
         ok = res.write(tsBuf.subarray(off, off + take));
-        off = (off + take) % tsBuf.length; n -= take;
+        off = (off + take) % tsBuf.length;
+        n -= take;
       }
-      if (!ok) res.once('drain', () => { timer = setTimeout(tick, 50); }); else timer = setTimeout(tick, 50);
+      if (!ok)
+        res.once('drain', () => {
+          timer = setTimeout(tick, 50);
+        });
+      else timer = setTimeout(tick, 50);
     };
     tick();
   }
@@ -241,8 +398,13 @@ export async function startMock(o = {}) {
   const LIVE_START = Date.now();
   function liveHls(res, prefix, sid) {
     const dir = mediaPath('hls_live_src');
-    if (!existsSync(dir)) { res.writeHead(503); return res.end('media missing: run pnpm fixtures'); }
-    const segs = readdirSync(dir).filter((f) => f.endsWith('.ts')).sort();
+    if (!existsSync(dir)) {
+      res.writeHead(503);
+      return res.end('media missing: run pnpm fixtures');
+    }
+    const segs = readdirSync(dir)
+      .filter((f) => f.endsWith('.ts'))
+      .sort();
     const now = Math.floor((Date.now() - LIVE_START) / 2000) + 6;
     const first = now - 6;
     let out = `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:${first}\n#EXT-X-DISCONTINUITY-SEQUENCE:${Math.floor(first / segs.length)}\n`;
@@ -257,13 +419,25 @@ export async function startMock(o = {}) {
   // ---------- request handler ----------
   function handler(kind) {
     return (req, res) => {
-      handle(kind, req, res).catch((e) => { if (!res.headersSent) { res.writeHead(500, { 'Content-Type': 'text/plain' }); res.end(String(e?.message ?? e)); } else res.destroy(); });
+      handle(kind, req, res).catch((e) => {
+        if (!res.headersSent) {
+          res.writeHead(500, { 'Content-Type': 'text/plain' });
+          res.end(String(e?.message ?? e));
+        } else res.destroy();
+      });
     };
   }
 
   async function handle(kind, req, res) {
     const url = new URL(req.url, 'http://x');
-    if (url.pathname === '/__stats') { res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(publicStats())); }
+    if (url.pathname === '/__stats') {
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'no-store',
+      });
+      return res.end(JSON.stringify(publicStats()));
+    }
     if (url.pathname === '/__drop') {
       // Drops every open stream connection (TS/progressive sockets destroyed, HLS sessions ended); `down=<ms>` also
       // destroys new stream sockets on arrival for that long. Logged as {cls:'drop'}.
@@ -272,39 +446,74 @@ export async function startMock(o = {}) {
       log({ cls: 'drop', action: String(openStreams.size + hlsSessions.size) });
       for (const r of [...openStreams]) r.destroy();
       hlsEndAll();
-      res.writeHead(200, { 'Access-Control-Allow-Origin': '*' }); return res.end('ok');
+      res.writeHead(200, { 'Access-Control-Allow-Origin': '*' });
+      return res.end('ok');
     }
-    if (url.pathname === '/__reset') { reset(); res.writeHead(200, { 'Access-Control-Allow-Origin': '*' }); return res.end('ok'); }
+    if (url.pathname === '/__reset') {
+      reset();
+      res.writeHead(200, { 'Access-Control-Allow-Origin': '*' });
+      return res.end('ok');
+    }
 
-    let path = url.pathname, t = {}, prefix = '';
+    let path = url.pathname,
+      t = {},
+      prefix = '';
     const mx = /^\/x\/([^/]+)(\/.*)$/.exec(path);
-    if (mx) { t = parseToggles(mx[1]); path = mx[2]; prefix = `/x/${mx[1]}`; }
+    if (mx) {
+      t = parseToggles(mx[1]);
+      path = mx[2];
+      prefix = `/x/${mx[1]}`;
+    }
     const proto = kind === 'https' ? 'https' : 'http';
-    const hostHeader = req.headers.host ?? `${cfg.host}:${kind === 'http2' ? ports.http2 : kind === 'https' ? ports.https : ports.http}`;
+    const hostHeader =
+      req.headers.host ?? `${cfg.host}:${kind === 'http2' ? ports.http2 : kind === 'https' ? ports.https : ports.http}`;
     const base = `${proto}://${hostHeader}`;
 
     if (req.method === 'OPTIONS') {
       stats.preflights++;
       log({ cls: 'preflight' });
-      const h = t.cors === 'off' ? {} : { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, HEAD', 'Access-Control-Allow-Headers': '*' };
-      res.writeHead(204, h); return res.end();
+      const h =
+        t.cors === 'off'
+          ? {}
+          : {
+              'Access-Control-Allow-Origin': '*',
+              'Access-Control-Allow-Methods': 'GET, HEAD',
+              'Access-Control-Allow-Headers': '*',
+            };
+      res.writeHead(204, h);
+      return res.end();
     }
     if (req.headers['content-type'] || Object.keys(req.headers).some((k) => k.startsWith('x-'))) stats.nonSimple++;
-    if (t.cors !== 'off') { res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Retry-After'); }
+    if (t.cors !== 'off') {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Retry-After');
+    }
 
     // Redirects (before any accounting of the target).
     if (t.redirect === 'cross-host' || t.redirect === 'http-edge') {
-      const rest = { ...t }; delete rest.redirect;
+      const rest = { ...t };
+      delete rest.redirect;
       const seg = toggleSeg(rest);
-      const target = t.redirect === 'cross-host' ? `http://127.0.0.1:${ports.http2}` : `http://${cfg.host}:${ports.http}`;
+      const target =
+        t.redirect === 'cross-host' ? `http://127.0.0.1:${ports.http2}` : `http://${cfg.host}:${ports.http}`;
       log({ cls: 'redirect', action: t.redirect });
       res.writeHead(302, { Location: `${target}${seg ? `/x/${encodeURIComponent(seg)}` : ''}${path}${url.search}` });
       return res.end();
     }
     // Account API requests are in flight from arrival (TTFB included); streams count from open().
     const apiPath = path.replace(/^\/panel(?=\/)/, '');
-    const preCls = apiPath === '/player_api.php' ? 'player_api' : apiPath === '/get.php' ? 'get.php' : apiPath === '/xmltv.php' ? 'xmltv.php'
-      : /^\/((stalker_portal|install)\/server\/load\.php|(stalker_portal\/)?portal\.php|server\/load\.php)$/.test(path) ? 'stalker' : null;
+    const preCls =
+      apiPath === '/player_api.php'
+        ? 'player_api'
+        : apiPath === '/get.php'
+          ? 'get.php'
+          : apiPath === '/xmltv.php'
+            ? 'xmltv.php'
+            : /^\/((stalker_portal|install)\/server\/load\.php|(stalker_portal\/)?portal\.php|server\/load\.php)$/.test(
+                  path,
+                )
+              ? 'stalker'
+              : null;
     if (preCls) begin(preCls, res);
     if (t.ttfb) await new Promise((r) => setTimeout(r, Number(t.ttfb)));
     if (res.destroyed) return;
@@ -322,81 +531,168 @@ export async function startMock(o = {}) {
       const n = (stats.byClass[`${cls}:seen`] = (stats.byClass[`${cls}:seen`] ?? 0) + 1);
       return n > Number(t.after ?? 0);
     };
-    const reply429 = () => send(req, res, t, { status: 429, type: 'text/plain', text: 'Too Many Requests', headers: { 'Retry-After': String(t.retry ?? 30) }, raw: true });
+    const reply429 = () =>
+      send(req, res, t, {
+        status: 429,
+        type: 'text/plain',
+        text: 'Too Many Requests',
+        headers: { 'Retry-After': String(t.retry ?? 30) },
+        raw: true,
+      });
     const ck = (s) => `${scale}|${base}|${t.adult ?? ''}|${t.ignorecat ?? ''}|${t.empty ?? ''}|${s}`;
 
     // ---------- Xtream API ----------
     if (apiPath === '/player_api.php') {
       const action = q.get('action') ?? '';
       const cls = 'player_api';
-      count(action || 'auth'); log({ cls, action: action || 'auth' });
+      count(action || 'auth');
+      log({ cls, action: action || 'auth' });
       if (rateLimited(cls)) return reply429();
       const ok = credsOk(q.get('username'), q.get('password'));
       if (!ok) return send(req, res, t, { json: { user_info: { auth: 0 } } });
-      const ctx = { user: cfg.user, pass: cfg.pass, status, outputs: t.outputs, maxConnections: t.maxcons ? Number(t.maxcons) : 3, activeCons: stats.streamsInFlight,
-        now: Math.floor(Date.now() / 1000), host: new URL(base).hostname, port: String(ports.http), httpsPort: String(ports.https), protocol: proto,
-        empty: t.empty, ignorecat: t.ignorecat === '1', adult: t.adult === '1' };
+      const ctx = {
+        user: cfg.user,
+        pass: cfg.pass,
+        status,
+        outputs: t.outputs,
+        maxConnections: t.maxcons ? Number(t.maxcons) : 3,
+        activeCons: stats.streamsInFlight,
+        now: Math.floor(Date.now() / 1000),
+        host: new URL(base).hostname,
+        port: String(ports.http),
+        httpsPort: String(ports.https),
+        protocol: proto,
+        empty: t.empty,
+        ignorecat: t.ignorecat === '1',
+        adult: t.adult === '1',
+      };
       if (!active && action) return send(req, res, t, { json: [] });
       const isBulk = /^get_(live_streams|vod_streams|series)$/.test(action) && !q.get('category_id');
-      if (isBulk && t.bulk === '512') return send(req, res, t, { status: 512, type: 'text/html', text: '<html><body>512 Server Error</body></html>' });
+      if (isBulk && t.bulk === '512')
+        return send(req, res, t, {
+          status: 512,
+          type: 'text/html',
+          text: '<html><body>512 Server Error</body></html>',
+        });
       const r = fx.playerApi(q, ctx);
       if (r.json !== undefined) return send(req, res, t, { json: r.json });
-      const key = ck(`api:${action}:${ctx.ignorecat ? '' : q.get('category_id') ?? ''}`);
-      return send(req, res, t, { chunks: r.chunks, cacheKey: huge ? null : key, truncate: isBulk && t.bulk === 'truncate' });
+      const key = ck(`api:${action}:${ctx.ignorecat ? '' : (q.get('category_id') ?? '')}`);
+      return send(req, res, t, {
+        chunks: r.chunks,
+        cacheKey: huge ? null : key,
+        truncate: isBulk && t.bulk === 'truncate',
+      });
     }
     if (apiPath === '/get.php') {
-      count('get.php'); log({ cls: 'get.php', action: 'get.php' });
+      count('get.php');
+      log({ cls: 'get.php', action: 'get.php' });
       if (rateLimited('get.php')) return reply429();
       if (t.get884) return send(req, res, t, { status: 884, type: 'text/plain', text: '' });
-      if (!credsOk(q.get('username'), q.get('password'))) return send(req, res, t, { status: 401, type: 'text/plain', text: 'Unauthorized' });
+      if (!credsOk(q.get('username'), q.get('password')))
+        return send(req, res, t, { status: 401, type: 'text/plain', text: 'Unauthorized' });
       if (!active) return send(req, res, t, { status: 403, type: 'text/plain', text: 'Account expired' });
       const output = q.get('output') === 'm3u8' || q.get('output') === 'hls' ? 'm3u8' : 'ts';
-      return send(req, res, t, { type: 'application/octet-stream', chunks: fx.m3u({ output, adult: t.adult === '1' }), cacheKey: huge ? null : ck(`get:${output}`) });
+      return send(req, res, t, {
+        type: 'application/octet-stream',
+        chunks: fx.m3u({ output, adult: t.adult === '1' }),
+        cacheKey: huge ? null : ck(`get:${output}`),
+      });
     }
     if (apiPath === '/xmltv.php') {
-      count('xmltv.php'); log({ cls: 'xmltv.php', action: 'xmltv.php' });
+      count('xmltv.php');
+      log({ cls: 'xmltv.php', action: 'xmltv.php' });
       if (rateLimited('xmltv.php')) return reply429();
-      if (!credsOk(q.get('username'), q.get('password'))) return send(req, res, t, { status: 401, type: 'text/plain', text: 'Unauthorized' });
+      if (!credsOk(q.get('username'), q.get('password')))
+        return send(req, res, t, { status: 401, type: 'text/plain', text: 'Unauthorized' });
       if (!active) return send(req, res, t, { status: 403, type: 'text/plain', text: 'Account expired' });
-      return send(req, res, t, { type: 'application/xml; charset=utf-8', chunks: fx.xmltv(), cacheKey: huge ? null : ck('xmltv') });
+      return send(req, res, t, {
+        type: 'application/xml; charset=utf-8',
+        chunks: fx.xmltv(),
+        cacheKey: huge ? null : ck('xmltv'),
+      });
     }
     if (preCls === 'stalker') {
       const action = `${q.get('type') ?? ''}.${q.get('action') ?? ''}`;
-      count(`stalker:${action}`); log({ cls: 'stalker', action });
+      count(`stalker:${action}`);
+      log({ cls: 'stalker', action });
       if (rateLimited('stalker')) return reply429();
       const x = stalkerExtra(req, res, t, path, url, q, action, fx, prefix || '-');
       if (x.done) return x.done(req, res, t);
-      const r = fx.stalker(q, { cookie: req.headers.cookie, authorization: x.authorization }, { profileStatus: x.profile });
+      const r = fx.stalker(
+        q,
+        { cookie: req.headers.cookie, authorization: x.authorization },
+        { profileStatus: x.profile },
+      );
       if (x.after) x.after(r);
-      return r.text !== undefined ? send(req, res, t, { type: 'text/html; charset=utf-8', text: r.text }) : send(req, res, t, { json: r.json, type: 'text/javascript; charset=utf-8' });
+      return r.text !== undefined
+        ? send(req, res, t, { type: 'text/html; charset=utf-8', text: r.text })
+        : send(req, res, t, { json: r.json, type: 'text/javascript; charset=utf-8' });
     }
     // hint=1: the address itself redirects to the install path (the only request that carries no identity).
-    if (path === '/' && t.hint) { log({ cls: 'stalker-hint', action: req.headers.cookie || req.headers['x-user-agent'] || req.headers.authorization ? 'identity' : 'clean' }); res.writeHead(302, { Location: `${prefix}/install/c/` }); return res.end(); }
+    if (path === '/' && t.hint) {
+      log({
+        cls: 'stalker-hint',
+        action: req.headers.cookie || req.headers['x-user-agent'] || req.headers.authorization ? 'identity' : 'clean',
+      });
+      res.writeHead(302, { Location: `${prefix}/install/c/` });
+      return res.end();
+    }
     if (path === '/c/' || path === '/stalker_portal/c/' || path === '/c' || path === '/stalker_portal/c') {
       log({ cls: 'portal' });
-      return send(req, res, t, { type: 'text/html; charset=utf-8', text: '<!doctype html><html><head><title>Portal</title><script src="version.js"></script></head><body>stb portal (synthetic)</body></html>' });
+      return send(req, res, t, {
+        type: 'text/html; charset=utf-8',
+        text: '<!doctype html><html><head><title>Portal</title><script src="version.js"></script></head><body>stb portal (synthetic)</body></html>',
+      });
     }
-    if (/^\/(stalker_portal\/)?c\/version\.js$/.test(path)) return send(req, res, t, { type: 'text/javascript', text: "var ver = '5.6.1';" });
+    if (/^\/(stalker_portal\/)?c\/version\.js$/.test(path))
+      return send(req, res, t, { type: 'text/javascript', text: "var ver = '5.6.1';" });
 
     // ---------- metadata and subtitles (separate "hosts" in reality: not counted against the account) ----------
     if (path.startsWith('/tmdb/3/')) {
-      log({ cls: 'tmdb', action: path.slice(8).split('/')[0] }); bump('tmdb');
-      if (rateLimited('tmdb')) return send(req, res, t, { status: 429, json: { status_code: 25, status_message: 'Your request count is over the allowed limit.' }, headers: { 'Retry-After': String(t.retry ?? 10) } });
+      log({ cls: 'tmdb', action: path.slice(8).split('/')[0] });
+      bump('tmdb');
+      if (rateLimited('tmdb'))
+        return send(req, res, t, {
+          status: 429,
+          json: { status_code: 25, status_message: 'Your request count is over the allowed limit.' },
+          headers: { 'Retry-After': String(t.retry ?? 10) },
+        });
       const r = fx.tmdb(path.slice(8), q);
       return send(req, res, t, { status: r.status, json: r.json });
     }
     if (path.startsWith('/cinemeta/')) {
-      log({ cls: 'cinemeta' }); bump('cinemeta');
+      log({ cls: 'cinemeta' });
+      bump('cinemeta');
       if (rateLimited('cinemeta')) return reply429();
       const r = fx.cinemeta(dec(path.slice(10)) ?? '');
       return send(req, res, t, { status: r.status, json: r.json, headers: { 'Cache-Control': 'max-age=10800' } });
     }
-    if (path.startsWith('/subs/')) { log({ cls: 'subs' }); bump('subs'); return subs(req, res, t, path.slice(6), q); }
-    if (path.startsWith('/logos/')) { bump('logo'); res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': PNG_1X1.length, 'Cache-Control': 'max-age=86400' }); return res.end(PNG_1X1); }
+    if (path.startsWith('/subs/')) {
+      log({ cls: 'subs' });
+      bump('subs');
+      return subs(req, res, t, path.slice(6), q);
+    }
+    if (path.startsWith('/logos/')) {
+      bump('logo');
+      res.writeHead(200, {
+        'Content-Type': 'image/png',
+        'Content-Length': PNG_1X1.length,
+        'Cache-Control': 'max-age=86400',
+      });
+      return res.end(PNG_1X1);
+    }
     if (path.startsWith('/lists/')) {
-      log({ cls: 'list', action: path.slice(7) }); bump('list');
+      log({ cls: 'list', action: path.slice(7) });
+      bump('list');
       // The account's catalog as a plain M3U (no get.php URL to upgrade from); entries keep the /x/ toggle prefix.
-      if (path === '/lists/catalog.m3u') { const output = q.get('output') === 'm3u8' ? 'm3u8' : 'ts'; return send(req, res, t, { type: 'audio/x-mpegurl', chunks: fixtureFor(scale, base + prefix).m3u({ output }), cacheKey: huge ? null : ck(`catalog:${output}:${prefix}`) }); }
+      if (path === '/lists/catalog.m3u') {
+        const output = q.get('output') === 'm3u8' ? 'm3u8' : 'ts';
+        return send(req, res, t, {
+          type: 'audio/x-mpegurl',
+          chunks: fixtureFor(scale, base + prefix).m3u({ output }),
+          cacheKey: huge ? null : ck(`catalog:${output}:${prefix}`),
+        });
+      }
       return list(req, res, t, path.slice(7), fx);
     }
 
@@ -404,64 +700,130 @@ export async function startMock(o = {}) {
     return stream(req, res, t, path, q, fx, cat, prefix);
   }
 
-  function count(action) { stats.apiByAction[action] = (stats.apiByAction[action] ?? 0) + 1; }
-  function bump(cls) { stats.byClass[cls] = (stats.byClass[cls] ?? 0) + 1; }
+  function count(action) {
+    stats.apiByAction[action] = (stats.apiByAction[action] ?? 0) + 1;
+  }
+  function bump(cls) {
+    stats.byClass[cls] = (stats.byClass[cls] ?? 0) + 1;
+  }
 
   function subs(req, res, t, rest, q) {
     if (rest === 'search') {
       const imdb = q.get('imdb') ?? '';
       if (!/^tt\d+$/.test(imdb)) return send(req, res, t, { json: [] });
       const langs = (q.get('langs') ?? 'it,en').split(',');
-      return send(req, res, t, { json: langs.flatMap((l) => [{ id: `${imdb}.${l}`, lang: l, format: 'vtt', label: `${l.toUpperCase()} (synthetic)` }, { id: `${imdb}.${l}`, lang: l, format: 'srt', label: `${l.toUpperCase()} SRT` }]) });
+      return send(req, res, t, {
+        json: langs.flatMap((l) => [
+          { id: `${imdb}.${l}`, lang: l, format: 'vtt', label: `${l.toUpperCase()} (synthetic)` },
+          { id: `${imdb}.${l}`, lang: l, format: 'srt', label: `${l.toUpperCase()} SRT` },
+        ]),
+      });
     }
     const m = /^(?:file\/)?([\w.-]+)\.(srt|vtt)$/.exec(rest);
     if (!m) return send(req, res, t, { status: 404, type: 'text/plain', text: 'not found' });
-    const cues = [[1, 4, 'Prima riga sintetica'], [5, 8, 'Seconda riga\ncon due righe'], [9, 12, `Fonte ${m[1]}`]];
+    const cues = [
+      [1, 4, 'Prima riga sintetica'],
+      [5, 8, 'Seconda riga\ncon due righe'],
+      [9, 12, `Fonte ${m[1]}`],
+    ];
     const ts = (s, sep) => `00:00:${String(s).padStart(2, '0')}${sep}000`;
-    const body = m[2] === 'vtt'
-      ? `WEBVTT\n\n${cues.map(([a, b, x]) => `${ts(a, '.')} --> ${ts(b, '.')}\n${x}`).join('\n\n')}\n`
-      : `${cues.map(([a, b, x], k) => `${k + 1}\n${ts(a, ',')} --> ${ts(b, ',')}\n${x}`).join('\n\n')}\n`;
-    return send(req, res, t, { type: m[2] === 'vtt' ? 'text/vtt; charset=utf-8' : 'application/x-subrip; charset=utf-8', text: body });
+    const body =
+      m[2] === 'vtt'
+        ? `WEBVTT\n\n${cues.map(([a, b, x]) => `${ts(a, '.')} --> ${ts(b, '.')}\n${x}`).join('\n\n')}\n`
+        : `${cues.map(([a, b, x], k) => `${k + 1}\n${ts(a, ',')} --> ${ts(b, ',')}\n${x}`).join('\n\n')}\n`;
+    return send(req, res, t, {
+      type: m[2] === 'vtt' ? 'text/vtt; charset=utf-8' : 'application/x-subrip; charset=utf-8',
+      text: body,
+    });
   }
 
   function list(req, res, t, name, fx) {
     if (name === 'plain.m3u') {
       const b = fx.base;
-      const body = ['#EXTM3U', `#EXTINF:-1 tvg-id="plain.one" tvg-logo="${b}/logos/a/plain1.png" group-title="Plain",Plain One`, `${b}/media/live.ts`,
-        `#EXTINF:-1 tvg-id="plain.hls" group-title="Plain",Plain HLS`, `${b}/media/hls/index.m3u8`,
-        `#EXTINF:-1 group-title="Plain Movies",Plain Movie (2020)`, `${b}/media/movie.mp4`, ''].join('\n');
+      const body = [
+        '#EXTM3U',
+        `#EXTINF:-1 tvg-id="plain.one" tvg-logo="${b}/logos/a/plain1.png" group-title="Plain",Plain One`,
+        `${b}/media/live.ts`,
+        `#EXTINF:-1 tvg-id="plain.hls" group-title="Plain",Plain HLS`,
+        `${b}/media/hls/index.m3u8`,
+        `#EXTINF:-1 group-title="Plain Movies",Plain Movie (2020)`,
+        `${b}/media/movie.mp4`,
+        '',
+      ].join('\n');
       return send(req, res, t, { type: 'audio/x-mpegurl', text: body });
     }
-    if (name === 'bom-crlf.m3u') return send(req, res, t, { type: 'audio/x-mpegurl', chunks: fx.m3u({ bomCrlf: true, header: 'tvg' }), cacheKey: fx.scale === 'huge' ? null : `${fx.scale}|${fx.base}|list:bom` });
+    if (name === 'bom-crlf.m3u')
+      return send(req, res, t, {
+        type: 'audio/x-mpegurl',
+        chunks: fx.m3u({ bomCrlf: true, header: 'tvg' }),
+        cacheKey: fx.scale === 'huge' ? null : `${fx.scale}|${fx.base}|list:bom`,
+      });
     const p = join(CORPUS, name);
-    if (/^[\w.-]+\.m3u8?$/.test(name) && existsSync(p)) return send(req, res, t, { type: 'audio/x-mpegurl', buf: readFileSync(p) });
+    if (/^[\w.-]+\.m3u8?$/.test(name) && existsSync(p))
+      return send(req, res, t, { type: 'audio/x-mpegurl', buf: readFileSync(p) });
     return send(req, res, t, { status: 404, type: 'text/plain', text: 'not found' });
   }
 
   function stream(req, res, t, path, q, fx, cat, prefix) {
-    if (Date.now() < downUntil && !path.startsWith('/logos/')) { log({ cls: 'stream', action: 'down', status: 0 }); return req.socket.destroy(); }
+    if (Date.now() < downUntil && !path.startsWith('/logos/')) {
+      log({ cls: 'stream', action: 'down', status: 0 });
+      return req.socket.destroy();
+    }
     const port = req.socket.localPort;
     const segs = path.split('/').slice(1).map(dec);
-    const okCreds = (u, p) => t.auth !== '0' && ((u === cfg.user && p === cfg.pass) || (u === 'stbuser' && p === 'stbpass'));
-    const deny = (code, msg) => { log({ cls: 'stream', action: 'denied', status: code }); res.writeHead(code, { 'Content-Type': 'text/plain' }); res.end(msg); };
+    const okCreds = (u, p) =>
+      t.auth !== '0' && ((u === cfg.user && p === cfg.pass) || (u === 'stbuser' && p === 'stbpass'));
+    const deny = (code, msg) => {
+      log({ cls: 'stream', action: 'denied', status: code });
+      res.writeHead(code, { 'Content-Type': 'text/plain' });
+      res.end(msg);
+    };
     const admit = (kindTag) => {
-      if (t.maxconn && stats.streamsInFlight >= Number(t.maxconn)) { stats.stream458++; log({ cls: 'stream', action: kindTag, status: 458 }); res.writeHead(458, { 'Content-Type': 'text/plain' }); res.end('Max connections reached'); return false; }
-      if (t.status && t.status !== 'Active') { deny(403, 'Account expired'); return false; }
+      if (t.maxconn && stats.streamsInFlight >= Number(t.maxconn)) {
+        stats.stream458++;
+        log({ cls: 'stream', action: kindTag, status: 458 });
+        res.writeHead(458, { 'Content-Type': 'text/plain' });
+        res.end('Max connections reached');
+        return false;
+      }
+      if (t.status && t.status !== 'Active') {
+        deny(403, 'Account expired');
+        return false;
+      }
       return true;
     };
     const open = (kindTag) => {
       if (!admit(kindTag)) return false;
-      begin('stream', res, { kind: kindTag, port, method: req.method, range: req.headers.range ?? null }, Number(t.tslag) || 0); log({ cls: 'stream', action: kindTag }); return true;
+      begin(
+        'stream',
+        res,
+        { kind: kindTag, port, method: req.method, range: req.headers.range ?? null },
+        Number(t.tslag) || 0,
+      );
+      log({ cls: 'stream', action: kindTag });
+      return true;
     };
     /** HLS playlist: joins the client's session for this stream, or opens a new one (maxconn/458 apply to new sessions only). */
     const openHls = (kindTag, streamKey) => {
       const key = `${kindTag}|${streamKey}|${req.socket.remoteAddress ?? ''}`;
       let s = hlsSessions.get(key);
-      if (s) { bump('playlist'); hlsTouch(s); return s.sid; }
+      if (s) {
+        bump('playlist');
+        hlsTouch(s);
+        return s.sid;
+      }
       if (!admit(kindTag)) return null;
       const idle = Number(t.hlsidle);
-      s = { key, sid: `s${(++hlsSeq).toString(36)}`, end: slot('stream', { kind: kindTag, port, hls: true }), timer: undefined, idleMs: idle > 0 ? idle : HLS_IDLE_MS };
-      hlsSessions.set(key, s); hlsBySid.set(s.sid, s); hlsTouch(s);
+      s = {
+        key,
+        sid: `s${(++hlsSeq).toString(36)}`,
+        end: slot('stream', { kind: kindTag, port, hls: true }),
+        timer: undefined,
+        idleMs: idle > 0 ? idle : HLS_IDLE_MS,
+      };
+      hlsSessions.set(key, s);
+      hlsBySid.set(s.sid, s);
+      hlsTouch(s);
       log({ cls: 'stream', action: kindTag });
       return s.sid;
     };
@@ -470,19 +832,28 @@ export async function startMock(o = {}) {
     if (segs[0] === 'hlsr' && segs.length === 3 && /^s[0-9a-z]+$/.test(segs[1]) && /^[\w.-]+\.ts$/.test(segs[2])) {
       const s = hlsBySid.get(segs[1]);
       if (s) hlsTouch(s);
-      bump('segment'); return serveFile(req, res, join('hls_live_src', segs[2]), MIME.ts);
+      bump('segment');
+      return serveFile(req, res, join('hls_live_src', segs[2]), MIME.ts);
     }
-    if (segs[0] === 'hlsr' && segs.length === 2 && /^[\w.-]+\.ts$/.test(segs[1])) { bump('segment'); return serveFile(req, res, join('hls_live_src', segs[1]), MIME.ts); }
+    if (segs[0] === 'hlsr' && segs.length === 2 && /^[\w.-]+\.ts$/.test(segs[1])) {
+      bump('segment');
+      return serveFile(req, res, join('hls_live_src', segs[1]), MIME.ts);
+    }
     if (segs[0] === 'media') {
       const name = segs.slice(1).join('/');
       if (name === 'live.ts') return open('media') && liveTs(req, res, t);
-      if (name === 'hls/index.m3u8') { const sid = openHls('media-hls', 'media'); return sid !== null && liveHls(res, prefix, sid); }
+      if (name === 'hls/index.m3u8') {
+        const sid = openHls('media-hls', 'media');
+        return sid !== null && liveHls(res, prefix, sid);
+      }
       if (name === 'movie.mp4') return open('media') && serveFile(req, res, MEDIA.mp4, MIME.mp4);
-      if (name === 'catchup.ts' || /^series\/|^\d+\.\w+$/.test(name)) return open('media') && serveFile(req, res, MEDIA.ts, MIME.ts);
+      if (name === 'catchup.ts' || /^series\/|^\d+\.\w+$/.test(name))
+        return open('media') && serveFile(req, res, MEDIA.ts, MIME.ts);
       return deny(404, 'not found');
     }
     if (segs[0] === 'play' && segs[1] === 'live.php') {
-      if (!q.get('mac') || decodeURIComponent(q.get('mac')).toUpperCase() !== STALKER_MAC) return deny(403, 'forbidden');
+      if (!q.get('mac') || decodeURIComponent(q.get('mac')).toUpperCase() !== STALKER_MAC)
+        return deny(403, 'forbidden');
       if (cat.ids.liveIndex(Number(q.get('stream'))) < 0) return deny(404, 'not found');
       return open('live') && liveTs(req, res, t);
     }
@@ -497,7 +868,8 @@ export async function startMock(o = {}) {
       if (!okCreds(s[1], s[2])) return deny(401, 'Unauthorized');
       const m = /^(\d+)(?:-\d+)?(?:\.([\w\]]+))?$/.exec(s[3]);
       if (!m) return deny(404, 'not found');
-      const id = Number(m[1]), ext = m[2] ?? (kindSeg === 'live' ? 'ts' : 'mp4');
+      const id = Number(m[1]),
+        ext = m[2] ?? (kindSeg === 'live' ? 'ts' : 'mp4');
       if (kindSeg === 'live') {
         if (cat.ids.liveIndex(id) < 0) return deny(404, 'not found');
         if (ext === 'm3u8') {
@@ -519,7 +891,8 @@ export async function startMock(o = {}) {
       if (!m || cat.ids.liveIndex(Number(m[1])) < 0) return deny(404, 'not found');
       return open('timeshift') && serveFile(req, res, MEDIA.ts, MIME.ts);
     }
-    if (s.length === 3 && /^\d+$/.test(s[2])) { // short /U/P/ID = live
+    if (s.length === 3 && /^\d+$/.test(s[2])) {
+      // short /U/P/ID = live
       if (!okCreds(s[0], s[1])) return deny(401, 'Unauthorized');
       if (cat.ids.liveIndex(Number(s[2])) < 0) return deny(404, 'not found');
       return open('live') && liveTs(req, res, t);
@@ -533,31 +906,77 @@ export async function startMock(o = {}) {
   // Per toggle prefix: the tokens given so far (`gen`), the calls made with the current one, and whether do_auth passed.
   const stalkerState = new Map();
   const STALKER_LINKS = {
-    quoted: (u) => `ffmpeg "${u}"`, ffrt: (u) => `ffrt3 ${u}`, auto: (u) => `auto ${u}`, plain: (u) => u, relative: (u) => `ffmpeg ${new URL(u).pathname}`,
-    file: () => 'ffmpeg file:///etc/hosts', rtmp: () => 'ffmpeg rtmp://h.example.test/x', args: (u) => `ffmpeg ${u} -i other`, local: () => 'ffmpeg http://localhost/ch/1_',
-    away: () => `ffmpeg http://cdn.example.test/play/live.php?mac=${STALKER_MAC}&stream=1`, cdn: () => 'ffmpeg http://cdn.example.test/live/1.ts?play_token=synthetic',
+    quoted: (u) => `ffmpeg "${u}"`,
+    ffrt: (u) => `ffrt3 ${u}`,
+    auto: (u) => `auto ${u}`,
+    plain: (u) => u,
+    relative: (u) => `ffmpeg ${new URL(u).pathname}`,
+    file: () => 'ffmpeg file:///etc/hosts',
+    rtmp: () => 'ffmpeg rtmp://h.example.test/x',
+    args: (u) => `ffmpeg ${u} -i other`,
+    local: () => 'ffmpeg http://localhost/ch/1_',
+    away: () => `ffmpeg http://cdn.example.test/play/live.php?mac=${STALKER_MAC}&stream=1`,
+    cdn: () => 'ffmpeg http://cdn.example.test/live/1.ts?play_token=synthetic',
   };
   /** `done`: answers the request itself. Otherwise the fixture answers, with this `authorization` and `profile`. */
   function stalkerExtra(req, res, t, path, url, q, action, fx, key) {
     const st = stalkerState.get(key) ?? { gen: 0, calls: 0, loggedIn: false };
     stalkerState.set(key, st);
     const answer = (js) => ({ done: (rq, rs, tt) => send(rq, rs, tt, { json: { js } }) });
-    const text = (body, status = 200) => ({ done: (rq, rs, tt) => send(rq, rs, tt, { status, type: 'text/html; charset=utf-8', text: body }) });
-    const go = (location) => ({ done: () => { res.writeHead(302, { Location: location }); res.end(); } });
+    const text = (body, status = 200) => ({
+      done: (rq, rs, tt) => send(rq, rs, tt, { status, type: 'text/html; charset=utf-8', text: body }),
+    });
+    const go = (location) => ({
+      done: () => {
+        res.writeHead(302, { Location: location });
+        res.end();
+      },
+    });
     const on = !t.on || t.on === action;
     const rest = (p) => `${key === '-' ? '' : key}${p}${url.search}`;
-    if (t.ep && path !== ({ load: '/server/load.php', portal: '/portal.php', stalker: '/stalker_portal/server/load.php', install: '/install/server/load.php' })[t.ep]) return text('not found', 404);
+    if (
+      t.ep &&
+      path !==
+        {
+          load: '/server/load.php',
+          portal: '/portal.php',
+          stalker: '/stalker_portal/server/load.php',
+          install: '/install/server/load.php',
+        }[t.ep]
+    )
+      return text('not found', 404);
     if (t.hop === 'loop') return go(rest(path));
     if (t.hop && path === '/server/load.php') return go(rest('/stalker_portal/server/load.php'));
     if (t.to2 && on) return go(`http://127.0.0.1:${ports.http2}${path}${url.search}`);
     if (t.code && on) return text('refused', Number(t.code));
-    if (t.body && on) return text({ html: '<html><body>{"not":"a portal"}</body></html>', empty: '', bad: '{"js":{"data":[', refused: 'Authorization failed.', nojs: '{"result":1}' }[t.body]);
-    if (t.macq && /\.(handshake|get_profile|do_auth|create_link)$/.test(action) && q.get('mac') !== STALKER_MAC) return text('');
+    if (t.body && on)
+      return text(
+        {
+          html: '<html><body>{"not":"a portal"}</body></html>',
+          empty: '',
+          bad: '{"js":{"data":[',
+          refused: 'Authorization failed.',
+          nojs: '{"result":1}',
+        }[t.body],
+      );
+    if (t.macq && /\.(handshake|get_profile|do_auth|create_link)$/.test(action) && q.get('mac') !== STALKER_MAC)
+      return text('');
     const rotates = t.expire !== undefined || t.cookie || t.rotate; // otherwise one token that never ends
     if (action === 'stb.handshake') {
-      st.gen++; st.calls = 0; st.loggedIn = false;
-      if (t.cookie) res.setHeader('Set-Cookie', [`PHPSESSID=s${st.gen}; expires=Wed, 21 Oct 2037 07:28:00 GMT; path=/`, 'mac=evil; path=/']);
-      return { authorization: undefined, after: (r) => { if (r.json && rotates) r.json.js.token += `-${st.gen}`; } };
+      st.gen++;
+      st.calls = 0;
+      st.loggedIn = false;
+      if (t.cookie)
+        res.setHeader('Set-Cookie', [
+          `PHPSESSID=s${st.gen}; expires=Wed, 21 Oct 2037 07:28:00 GMT; path=/`,
+          'mac=evil; path=/',
+        ]);
+      return {
+        authorization: undefined,
+        after: (r) => {
+          if (r.json && rotates) r.json.js.token += `-${st.gen}`;
+        },
+      };
     }
     // A rotating token ends with the next handshake, and after `expire` calls (get_profile and do_auth do not count).
     const m = /^(Bearer [A-Z0-9]+)-(\d+)$/.exec(req.headers.authorization ?? '');
@@ -565,13 +984,24 @@ export async function startMock(o = {}) {
     if (m) {
       const session = /^stb\./.test(action);
       if (!session) st.calls++;
-      authorization = Number(m[2]) !== st.gen || (t.expire !== undefined && !session && st.calls > Number(t.expire)) ? undefined : m[1];
+      authorization =
+        Number(m[2]) !== st.gen || (t.expire !== undefined && !session && st.calls > Number(t.expire))
+          ? undefined
+          : m[1];
     }
     if (t.cookie && !new RegExp(`PHPSESSID=s${st.gen}(;|$)`).test(req.headers.cookie ?? '')) authorization = undefined;
-    if (!fx.stalker(new URLSearchParams('type=stb&action=get_profile'), { cookie: req.headers.cookie, authorization }).json) return { authorization };
+    if (
+      !fx.stalker(new URLSearchParams('type=stb&action=get_profile'), { cookie: req.headers.cookie, authorization })
+        .json
+    )
+      return { authorization };
     if (action === 'stb.get_profile') {
-      if (t.device && q.get('device_id') !== 'typed-device') return answer({ status: 1, msg: 'Device conflict - device_id mismatch', block_msg: '' });
-      return { authorization, profile: t.login ? (st.loggedIn && q.get('auth_second_step') === '1' ? '0' : '2') : t.profile };
+      if (t.device && q.get('device_id') !== 'typed-device')
+        return answer({ status: 1, msg: 'Device conflict - device_id mismatch', block_msg: '' });
+      return {
+        authorization,
+        profile: t.login ? (st.loggedIn && q.get('auth_second_step') === '1' ? '0' : '2') : t.profile,
+      };
     }
     if (action === 'stb.do_auth') {
       st.loggedIn = q.get('login') === 'stbuser' && q.get('password') === 'stbpass';
@@ -580,32 +1010,95 @@ export async function startMock(o = {}) {
     if (t.noall && action === 'itv.get_all_channels') return answer(false);
     if (t.nosec && action === 'series.get_categories') return answer(false);
     if (/\.get_ordered_list$/.test(action) && !q.get('movie_id')) {
-      if (t.repeat) { q.set('p', '1'); return { authorization, after: (r) => { r.json.js.total_items = 9999; } }; }
-      if (t.total === 'none') return { authorization, after: (r) => { r.json.js = r.json.js.data; } };
+      if (t.repeat) {
+        q.set('p', '1');
+        return {
+          authorization,
+          after: (r) => {
+            r.json.js.total_items = 9999;
+          },
+        };
+      }
+      if (t.total === 'none')
+        return {
+          authorization,
+          after: (r) => {
+            r.json.js = r.json.js.data;
+          },
+        };
       // total=<n>: endless pages of synthetic rows.
-      if (t.total) return answer({ total_items: Number(t.total), max_page_items: 14, data: Array.from({ length: 14 }, (_, i) => ({ id: `${q.get('category') ?? ''}x${(Number(q.get('p')) - 1) * 14 + i}`, name: `Row ${i}`, cmd: '/media/1.mpg' })) });
+      if (t.total)
+        return answer({
+          total_items: Number(t.total),
+          max_page_items: 14,
+          data: Array.from({ length: 14 }, (_, i) => ({
+            id: `${q.get('category') ?? ''}x${(Number(q.get('p')) - 1) * 14 + i}`,
+            name: `Row ${i}`,
+            cmd: '/media/1.mpg',
+          })),
+        });
     }
     if (action === 'vod.get_ordered_list' && q.get('movie_id')) {
-      const movie = q.get('movie_id'), season = q.get('season_id'), ep = q.get('episode_id');
-      const data = !season || season === '0' ? [{ id: `${movie}-s0`, name: 'Specials' }, { id: `${movie}-s1`, name: 'Season 1', description: 'A synthetic show.' }]
-        : !ep || ep === '0' ? Array.from({ length: 16 }, (_, i) => ({ id: `${season}-e${i + 1}`, series_number: i + 1, series_name: `Part ${i + 1}` })).slice((Number(q.get('p')) - 1) * 14, Number(q.get('p')) * 14)
-          : [{ id: `file-${ep}`, name: 'HD', cmd: `/media/file_${ep.replace(/\W/g, '')}.mpg` }];
-      return answer({ total_items: season && season !== '0' && (!ep || ep === '0') ? 16 : data.length, max_page_items: 14, data });
+      const movie = q.get('movie_id'),
+        season = q.get('season_id'),
+        ep = q.get('episode_id');
+      const data =
+        !season || season === '0'
+          ? [
+              { id: `${movie}-s0`, name: 'Specials' },
+              { id: `${movie}-s1`, name: 'Season 1', description: 'A synthetic show.' },
+            ]
+          : !ep || ep === '0'
+            ? Array.from({ length: 16 }, (_, i) => ({
+                id: `${season}-e${i + 1}`,
+                series_number: i + 1,
+                series_name: `Part ${i + 1}`,
+              })).slice((Number(q.get('p')) - 1) * 14, Number(q.get('p')) * 14)
+            : [{ id: `file-${ep}`, name: 'HD', cmd: `/media/file_${ep.replace(/\W/g, '')}.mpg` }];
+      return answer({
+        total_items: season && season !== '0' && (!ep || ep === '0') ? 16 : data.length,
+        max_page_items: 14,
+        data,
+      });
     }
     const hour = Math.floor(Date.now() / 3600000) * 3600;
-    if (action === 'itv.get_short_epg') return answer([{ id: '1', name: 'Now', descr: 'On air', start_timestamp: hour, stop_timestamp: hour + 3600 },
-      { id: '2', name: 'Next', start_timestamp: String(hour + 3600), stop_timestamp: String(hour + 7200) }, { id: '3', name: 'No times', time: '2026-01-01 10:00:00' }]);
+    if (action === 'itv.get_short_epg')
+      return answer([
+        { id: '1', name: 'Now', descr: 'On air', start_timestamp: hour, stop_timestamp: hour + 3600 },
+        { id: '2', name: 'Next', start_timestamp: String(hour + 3600), stop_timestamp: String(hour + 7200) },
+        { id: '3', name: 'No times', time: '2026-01-01 10:00:00' },
+      ]);
     if (action === 'epg.get_simple_data_table') {
       // 24 one-hour programmes that end with the running hour, two pages.
-      const all = Array.from({ length: 24 }, (_, i) => ({ id: `${9000 + i}_${q.get('ch_id')}`, start_timestamp: hour - (23 - i) * 3600, stop_timestamp: hour - (22 - i) * 3600, mark_archive: 1 }));
-      return answer({ total_items: 24, max_page_items: 14, data: all.slice((Number(q.get('p')) - 1) * 14, Number(q.get('p')) * 14) });
+      const all = Array.from({ length: 24 }, (_, i) => ({
+        id: `${9000 + i}_${q.get('ch_id')}`,
+        start_timestamp: hour - (23 - i) * 3600,
+        stop_timestamp: hour - (22 - i) * 3600,
+        mark_archive: 1,
+      }));
+      return answer({
+        total_items: 24,
+        max_page_items: 14,
+        data: all.slice((Number(q.get('p')) - 1) * 14, Number(q.get('p')) * 14),
+      });
     }
     if (/\.create_link$/.test(action)) {
-      log({ cls: 'create_link', action: `${q.get('type')}|${q.get('series')}|${q.get('cmd').replace(STALKER_MAC, '{mac}')}` });
-      if (q.get('type') === 'tv_archive') return answer({ cmd: `ffmpeg http://${req.headers.host}/media/catchup.ts?play_token=synthetic`, error: '' });
+      log({
+        cls: 'create_link',
+        action: `${q.get('type')}|${q.get('series')}|${q.get('cmd').replace(STALKER_MAC, '{mac}')}`,
+      });
+      if (q.get('type') === 'tv_archive')
+        return answer({ cmd: `ffmpeg http://${req.headers.host}/media/catchup.ts?play_token=synthetic`, error: '' });
       if (t.link === 'none') return answer({ cmd: '', error: '' });
-      if (/^(nothing_to_play|link_fault|other)$/.test(t.link ?? '')) return answer({ cmd: '', error: t.link === 'other' ? `<b>portal text ${STALKER_MAC}</b>` : t.link });
-      if (t.link) return { authorization, after: (r) => { r.json.js.cmd = STALKER_LINKS[t.link](r.json.js.cmd.replace('ffmpeg ', '')); } };
+      if (/^(nothing_to_play|link_fault|other)$/.test(t.link ?? ''))
+        return answer({ cmd: '', error: t.link === 'other' ? `<b>portal text ${STALKER_MAC}</b>` : t.link });
+      if (t.link)
+        return {
+          authorization,
+          after: (r) => {
+            r.json.js.cmd = STALKER_LINKS[t.link](r.json.js.cmd.replace('ffmpeg ', ''));
+          },
+        };
     }
     return { authorization, profile: t.profile };
   }
@@ -613,22 +1106,46 @@ export async function startMock(o = {}) {
   function publicStats() {
     const { apiInFlight, streamsInFlight, startedAt, ...rest } = stats;
     const byClass = Object.fromEntries(Object.entries(rest.byClass).filter(([k]) => !k.endsWith(':seen')));
-    return { ...rest, byClass, inFlight: { api: apiInFlight, streams: streamsInFlight }, max: { api: rest.maxApiConcurrent, streams: rest.maxStreams, streamsPlusApi: rest.maxStreamsPlusApi } };
+    return {
+      ...rest,
+      byClass,
+      inFlight: { api: apiInFlight, streams: streamsInFlight },
+      max: { api: rest.maxApiConcurrent, streams: rest.maxStreams, streamsPlusApi: rest.maxStreamsPlusApi },
+    };
   }
   /** New counters; requests in flight at reset time keep decrementing the old object only. */
-  function reset() { hlsEndAll(); downUntil = 0; stats = newStats(); stalkerState.clear(); }
+  function reset() {
+    hlsEndAll();
+    downUntil = 0;
+    stats = newStats();
+    stalkerState.clear();
+  }
 
   // ---------- servers ----------
   const servers = [];
-  const listen = (srv, port) => new Promise((ok, ko) => { srv.once('error', ko); srv.listen(port, () => { srv.off('error', ko); ok(srv.address().port); }); });
-  const s1 = createServer(handler('http')); servers.push(s1);
+  const listen = (srv, port) =>
+    new Promise((ok, ko) => {
+      srv.once('error', ko);
+      srv.listen(port, () => {
+        srv.off('error', ko);
+        ok(srv.address().port);
+      });
+    });
+  const s1 = createServer(handler('http'));
+  servers.push(s1);
   ports.http = await listen(s1, cfg.port);
-  const s2 = createServer(handler('http2')); servers.push(s2);
+  const s2 = createServer(handler('http2'));
+  servers.push(s2);
   ports.http2 = await listen(s2, cfg.port2);
   let httpsUrl = null;
   if (cfg.httpsPort !== false) {
     const c = cert();
-    if (c) { const s3 = createHttps(c, handler('https')); servers.push(s3); ports.https = await listen(s3, cfg.httpsPort); httpsUrl = `https://${cfg.host}:${ports.https}`; }
+    if (c) {
+      const s3 = createHttps(c, handler('https'));
+      servers.push(s3);
+      ports.https = await listen(s3, cfg.httpsPort);
+      httpsUrl = `https://${cfg.host}:${ports.https}`;
+    }
   }
   for (const s of servers) s.keepAliveTimeout = 1000;
 
@@ -644,30 +1161,72 @@ export async function startMock(o = {}) {
     async close() {
       hlsEndAll();
       for (const r of liveConns) r.destroy();
-      await Promise.all(servers.map((s) => new Promise((ok) => { s.close(() => ok()); s.closeAllConnections?.(); })));
+      await Promise.all(
+        servers.map(
+          (s) =>
+            new Promise((ok) => {
+              s.close(() => ok());
+              s.closeAllConnections?.();
+            }),
+        ),
+      );
     },
   };
 }
 
 function cert() {
   const dir = join(HERE, '.certs');
-  const key = join(dir, 'key.pem'), crt = join(dir, 'cert.pem');
+  const key = join(dir, 'key.pem'),
+    crt = join(dir, 'cert.pem');
   try {
     if (!existsSync(key)) {
       mkdirSync(dir, { recursive: true });
-      execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', crt, '-days', '30', '-subj', '/CN=localhost'], { stdio: 'ignore' });
+      execFileSync(
+        'openssl',
+        [
+          'req',
+          '-x509',
+          '-newkey',
+          'rsa:2048',
+          '-nodes',
+          '-keyout',
+          key,
+          '-out',
+          crt,
+          '-days',
+          '30',
+          '-subj',
+          '/CN=localhost',
+        ],
+        { stdio: 'ignore' },
+      );
     }
     return { key: readFileSync(key), cert: readFileSync(crt) };
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 // ---------- CLI ----------
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const arg = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : d; };
-  const m = await startMock({ scale: arg('scale', 'small'), port: Number(arg('port', 4100)), port2: Number(arg('port2', 4101)), httpsPort: Number(arg('https-port', 4543)) });
-  console.log(`iptv-mock scale=${arg('scale', 'small')} ${m.url} ${m.url2} ${m.httpsUrl ?? '(no https)'} user=u1 pass=***`);
-  const shutdown = async () => { await m.close(); process.exit(0); };
+  const arg = (k, d) => {
+    const i = args.indexOf(`--${k}`);
+    return i >= 0 ? args[i + 1] : d;
+  };
+  const m = await startMock({
+    scale: arg('scale', 'small'),
+    port: Number(arg('port', 4100)),
+    port2: Number(arg('port2', 4101)),
+    httpsPort: Number(arg('https-port', 4543)),
+  });
+  console.log(
+    `iptv-mock scale=${arg('scale', 'small')} ${m.url} ${m.url2} ${m.httpsUrl ?? '(no https)'} user=u1 pass=***`,
+  );
+  const shutdown = async () => {
+    await m.close();
+    process.exit(0);
+  };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 }

@@ -19,7 +19,11 @@ const dom = domPlatform({
   keys: WEBOS_KEYS,
   keepAwake: () => undefined,
   exit() {
-    try { window.close(); } catch (_e) { /* not on a TV */ }
+    try {
+      window.close();
+    } catch (_e) {
+      /* not on a TV */
+    }
   },
   fullscreen: false,
   relaunchEvent: 'webOSRelaunch',

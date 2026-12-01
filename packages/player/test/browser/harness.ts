@@ -10,10 +10,27 @@ video.muted = true;
 engine.attach(video);
 
 const platform: PlatformEvents = {
-  get online() { return navigator.onLine; },
-  get visible() { return document.visibilityState !== 'hidden'; },
-  onVisibility(h) { const f = () => h(document.visibilityState !== 'hidden'); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); },
-  onNetwork(h) { const on = () => h(true), off = () => h(false); addEventListener('online', on); addEventListener('offline', off); return () => { removeEventListener('online', on); removeEventListener('offline', off); }; },
+  get online() {
+    return navigator.onLine;
+  },
+  get visible() {
+    return document.visibilityState !== 'hidden';
+  },
+  onVisibility(h) {
+    const f = () => h(document.visibilityState !== 'hidden');
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  },
+  onNetwork(h) {
+    const on = () => h(true),
+      off = () => h(false);
+    addEventListener('online', on);
+    addEventListener('offline', off);
+    return () => {
+      removeEventListener('online', on);
+      removeEventListener('offline', off);
+    };
+  },
 };
 const playback = createPlayback(engine, platform, createSlot(webChannel, idbHolder(indexedDB)));
 const results: Array<OpenResult | null> = [];

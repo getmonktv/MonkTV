@@ -13,8 +13,18 @@ const SEASONS: Dict<{ one: string; other: string }> = {
   it: { one: '{n} stagione', other: '{n} stagioni' },
 };
 
-export const Facts = memo(function Facts({ title, detail, center, genres = 3, testID }: {
-  title: Title; detail: TitleDetail | undefined; center?: boolean; genres?: number; testID?: string;
+export const Facts = memo(function Facts({
+  title,
+  detail,
+  center,
+  genres = 3,
+  testID,
+}: {
+  title: Title;
+  detail: TitleDetail | undefined;
+  center?: boolean;
+  genres?: number;
+  testID?: string;
 }): ReactElement {
   const u = useUi();
   const lang = useLang();
@@ -26,11 +36,33 @@ export const Facts = memo(function Facts({ title, detail, center, genres = 3, te
   const kinds = (detail?.genres ?? title.genres ?? []).slice(0, genres);
   const item = { marginRight: u.stacked ? 12 : u.px(24), marginBottom: u.stacked ? 4 : u.px(6) };
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: center ? 'center' : 'flex-start', marginBottom: u.stacked ? 12 : u.px(18) }} testID={testID}>
-      {title.rating ? <Text variant="caption" style={[item, { fontWeight: '700' }]}>{`★ ${formatNumber(title.rating, lang, 1)}`}</Text> : null}
-      {parts.map((p) => <Text key={p} variant="caption" style={item}>{p}</Text>)}
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        justifyContent: center ? 'center' : 'flex-start',
+        marginBottom: u.stacked ? 12 : u.px(18),
+      }}
+      testID={testID}
+    >
+      {title.rating ? (
+        <Text
+          variant="caption"
+          style={[item, { fontWeight: '700' }]}
+        >{`★ ${formatNumber(title.rating, lang, 1)}`}</Text>
+      ) : null}
+      {parts.map((p) => (
+        <Text key={p} variant="caption" style={item}>
+          {p}
+        </Text>
+      ))}
       {detail?.certification ? <Chip label={detail.certification} tone="outline" style={item} /> : null}
-      {kinds.map((g) => <Text key={g} variant="caption" tone="ash" style={item}>{g}</Text>)}
+      {kinds.map((g) => (
+        <Text key={g} variant="caption" tone="ash" style={item}>
+          {g}
+        </Text>
+      ))}
     </View>
   );
 });

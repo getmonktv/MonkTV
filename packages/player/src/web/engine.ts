@@ -4,18 +4,27 @@ import type HlsType from 'hls.js';
 import type { ErrorData, LoaderConfig, LoadPolicy } from 'hls.js';
 import { type Engine, type EngineEvent, httpError, notMedia } from '../gate';
 import { StreamError } from '../types';
-import type { Format, Stream, Support, Track } from '../types';
+import type { Format, Stream, Subtitle, Support, Track } from '../types';
 
 type Emit = (e: EngineEvent) => void;
-interface Running { stop(): void; seek(t: number): void; audio(id: string): void; text(id: string | null): void }
+interface Running {
+  stop(): void;
+  seek(t: number): void;
+  audio(id: string): void;
+  text(id: string | null): void;
+}
 
 const MP4_AVC = 'video/mp4; codecs="avc1.42E01E,mp4a.40.2"';
 const mse = (): { isTypeSupported(t: string): boolean } | undefined => {
   if (typeof window === 'undefined') return undefined;
-  const w = window as unknown as { MediaSource?: { isTypeSupported(t: string): boolean }; ManagedMediaSource?: { isTypeSupported(t: string): boolean } };
+  const w = window as unknown as {
+    MediaSource?: { isTypeSupported(t: string): boolean };
+    ManagedMediaSource?: { isTypeSupported(t: string): boolean };
+  };
   return w.MediaSource ?? w.ManagedMediaSource;
 };
-const canPlay = (type: string) => (typeof document === 'undefined' ? '' : document.createElement('video').canPlayType(type));
+const canPlay = (type: string) =>
+  typeof document === 'undefined' ? '' : document.createElement('video').canPlayType(type);
 /** WebKit's <video> (Safari, every iOS browser) sends overlapping range requests when it opens or seeks a file
  *  (measured), and it cannot be told not to: there a progressive file would take two connections. The vendor string
  *  names the engine, not the device. */
@@ -25,19 +34,27 @@ const overlapsRanges = () => typeof navigator !== 'undefined' && navigator.vendo
 export function support(format: Format): Support {
   const m = mse();
   switch (format) {
-    case 'hls': return m?.isTypeSupported(MP4_AVC) || canPlay('application/vnd.apple.mpegurl') ? 'yes' : 'no';
-    case 'ts': return m?.isTypeSupported(MP4_AVC) ? 'yes' : 'no';
-    case 'mp4': return canPlay('video/mp4') && !overlapsRanges() ? 'yes' : 'no';
-    case 'mkv': return canPlay('video/x-matroska') && !overlapsRanges() ? 'maybe' : 'no';
-    default: return typeof document === 'undefined' || overlapsRanges() ? 'no' : 'maybe';
+    case 'hls':
+      return m?.isTypeSupported(MP4_AVC) || canPlay('application/vnd.apple.mpegurl') ? 'yes' : 'no';
+    case 'ts':
+      return m?.isTypeSupported(MP4_AVC) ? 'yes' : 'no';
+    case 'mp4':
+      return canPlay('video/mp4') && !overlapsRanges() ? 'yes' : 'no';
+    case 'mkv':
+      return canPlay('video/x-matroska') && !overlapsRanges() ? 'maybe' : 'no';
+    // AVI, FLV, WMV and the like: no browser plays them, and <video> reports that only as a vague error after opening.
+    default:
+      return 'no';
   }
 }
 
 // ---------- hls.js: no retry of any load, no extra loads, no other rendition after a failure ----------
 // hls.js decides how to answer an error (retry, or switch to another rendition: a new request on the same account) in
 // its error controller, its first ERROR listener. Marked fatal there, the error only stops loading; we then destroy it.
-// Only stalls stay non-fatal: hls.js answers them by nudging the playhead, with no request.
-const KEPT = ['bufferStalledError', 'bufferNudgeOnStall', 'bufferSeekOverHole'];
+// Only errors hls.js answers with no request stay non-fatal: stalls (it nudges the playhead) and an append that did not
+// grow the buffer (alternate audio overlapping the video's range: with appendErrorMaxRetry 0 the fragment is marked a
+// gap at once instead of being loaded again).
+const KEPT = ['bufferStalledError', 'bufferNudgeOnStall', 'bufferSeekOverHole', 'bufferAppendNoProgress'];
 function strictErrors(Hls: typeof HlsType) {
   const Strict = class extends Hls.DefaultConfig.errorController {};
   const proto = Strict.prototype as unknown as { onError(e: string, d: ErrorData): void };
@@ -50,10 +67,16 @@ function strictErrors(Hls: typeof HlsType) {
 }
 const NO_RETRY = { maxNumRetry: 0, retryDelayMs: 0, maxRetryDelayMs: 0, shouldRetry: () => false };
 const policy = (ttfb: number, total: number): LoadPolicy => ({
-  default: { maxTimeToFirstByteMs: ttfb, maxLoadTimeMs: total, timeoutRetry: NO_RETRY, errorRetry: NO_RETRY } as LoaderConfig,
+  default: {
+    maxTimeToFirstByteMs: ttfb,
+    maxLoadTimeMs: total,
+    timeoutRetry: NO_RETRY,
+    errorRetry: NO_RETRY,
+  } as LoaderConfig,
 });
 const HLS_CONFIG = {
   testBandwidth: false,
+  appendErrorMaxRetry: 0,
   startFragPrefetch: false,
   fragLoadPolicy: policy(10000, 120000),
   keyLoadPolicy: policy(8000, 20000),
@@ -68,8 +91,15 @@ function hlsFailure(d: ErrorData): StreamError {
   const status = d.response?.code;
   const details = String(d.details);
   if (status && status >= 400) return httpError(status);
-  if (details === 'manifestParsingError' || details === 'fragParsingError') return new StreamError('refused', 'The answer is not an HLS stream');
-  if (d.type === 'networkError') return new StreamError('network', details.indexOf('TimeOut') >= 0 ? 'The server did not answer in time' : 'The connection failed or the playlist broke');
+  if (details === 'manifestParsingError' || details === 'fragParsingError')
+    return new StreamError('refused', 'The answer is not an HLS stream');
+  if (d.type === 'networkError')
+    return new StreamError(
+      'network',
+      details.indexOf('TimeOut') >= 0
+        ? 'The server did not answer in time'
+        : 'The connection failed or the playlist broke',
+    );
   return new StreamError('unsupported', 'This device cannot play the stream');
 }
 
@@ -78,8 +108,12 @@ function hlsFailure(d: ErrorData): StreamError {
 // next chunk arrives: the old stream stayed open during a zap. This one aborts synchronously, checks the status and the
 // first bytes, and never reports EARLY_EOF (mpegts.js reconnects on it by itself).
 interface LoaderBase {
-  _status: number; _needStash: boolean; destroy(): void; isWorking(): boolean;
-  onContentLengthKnown: ((n: number) => void) | null; onURLRedirect: ((u: string) => void) | null;
+  _status: number;
+  _needStash: boolean;
+  destroy(): void;
+  isWorking(): boolean;
+  onContentLengthKnown: ((n: number) => void) | null;
+  onURLRedirect: ((u: string) => void) | null;
   onDataArrival: ((chunk: ArrayBuffer, byteStart: number, received: number) => void) | null;
   onError: ((type: string, info: { code: number; msg: string }) => void) | null;
   onComplete: ((from: number, to: number) => void) | null;
@@ -92,46 +126,82 @@ interface MpegtsLib {
   LoggingControl: { applyConfig(cfg: { enableAll: boolean }): void };
   createPlayer(src: object, cfg: object): MpegtsPlayer;
 }
-interface MpegtsPlayer { attachMediaElement(v: HTMLMediaElement): void; detachMediaElement(): void; load(): void; unload(): void; destroy(): void; on(ev: string, cb: (...a: unknown[]) => void): void }
+interface MpegtsPlayer {
+  attachMediaElement(v: HTMLMediaElement): void;
+  detachMediaElement(): void;
+  load(): void;
+  unload(): void;
+  destroy(): void;
+  on(ev: string, cb: (...a: unknown[]) => void): void;
+}
 const NOT_MEDIA = 'not-media:';
 
 function abortingLoader(lib: MpegtsLib, format: Format) {
-  const S = lib.LoaderStatus, E = lib.LoaderErrors;
+  const S = lib.LoaderStatus,
+    E = lib.LoaderErrors;
   return class AbortingLoader extends lib.BaseLoader {
     private ac: AbortController | null = null;
-    constructor() { super('monktv-fetch-loader'); this._needStash = true; }
-    destroy() { this.abort(); super.destroy(); }
-    abort() { if (this.ac && !this.ac.signal.aborted) this.ac.abort(); }
+    constructor() {
+      super('monktv-fetch-loader');
+      this._needStash = true;
+    }
+    destroy() {
+      this.abort();
+      super.destroy();
+    }
+    abort() {
+      if (this.ac && !this.ac.signal.aborted) this.ac.abort();
+    }
     open(ds: { url: string }, range: { from: number }) {
       const ac = (this.ac = new AbortController());
-      const fail = (type: string, code: number, msg: string) => { if (ac.signal.aborted) return; this._status = S.kError; this.onError?.(type, { code, msg }); };
+      const fail = (type: string, code: number, msg: string) => {
+        if (ac.signal.aborted) return;
+        this._status = S.kError;
+        this.onError?.(type, { code, msg });
+      };
       // Closes at once, then reports: fail() reports nothing once aborted.
-      const refuse = (why: string | undefined) => { ac.abort(); this._status = S.kError; this.onError?.(E.EXCEPTION, { code: -2, msg: NOT_MEDIA + why }); };
+      const refuse = (why: string | undefined) => {
+        ac.abort();
+        this._status = S.kError;
+        this.onError?.(E.EXCEPTION, { code: -2, msg: NOT_MEDIA + why });
+      };
       this._status = S.kConnecting;
-      fetch(ds.url, { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: ac.signal }).then(async (res) => {
-        if (!res.ok || !res.body) { res.body?.cancel().catch(() => undefined); return fail(E.HTTP_STATUS_CODE_INVALID, res.status, 'HTTP status'); }
-        const reader = res.body.getReader();
-        let received = 0, checked = false;
-        for (;;) {
-          const r = await reader.read();
-          if (ac.signal.aborted) { reader.cancel().catch(() => undefined); return; }
-          if (r.done) {
-            if (!checked) return refuse(notMedia(format, null, new Uint8Array(0)));
-            this._status = S.kComplete;
-            return this.onComplete?.(range.from, range.from + received - 1);
+      fetch(ds.url, { mode: 'cors', credentials: 'omit', cache: 'no-store', signal: ac.signal })
+        .then(async (res) => {
+          if (!res.ok || !res.body) {
+            res.body?.cancel().catch(() => undefined);
+            return fail(E.HTTP_STATUS_CODE_INVALID, res.status, 'HTTP status');
           }
-          if (!checked) {
-            checked = true;
-            const bad = notMedia(format, res.headers.get('Content-Type'), r.value);
-            if (bad) { reader.cancel().catch(() => undefined); return refuse(bad); }
+          const reader = res.body.getReader();
+          let received = 0,
+            checked = false;
+          for (;;) {
+            const r = await reader.read();
+            if (ac.signal.aborted) {
+              reader.cancel().catch(() => undefined);
+              return;
+            }
+            if (r.done) {
+              if (!checked) return refuse(notMedia(format, null, new Uint8Array(0)));
+              this._status = S.kComplete;
+              return this.onComplete?.(range.from, range.from + received - 1);
+            }
+            if (!checked) {
+              checked = true;
+              const bad = notMedia(format, res.headers.get('Content-Type'), r.value);
+              if (bad) {
+                reader.cancel().catch(() => undefined);
+                return refuse(bad);
+              }
+            }
+            this._status = S.kBuffering;
+            const chunk = r.value.slice().buffer as ArrayBuffer;
+            const start = range.from + received;
+            received += chunk.byteLength;
+            this.onDataArrival?.(chunk, start, received);
           }
-          this._status = S.kBuffering;
-          const chunk = r.value.slice().buffer as ArrayBuffer;
-          const start = range.from + received;
-          received += chunk.byteLength;
-          this.onDataArrival?.(chunk, start, received);
-        }
-      }).catch(() => fail(E.EXCEPTION, -1, 'connection failed'));
+        })
+        .catch(() => fail(E.EXCEPTION, -1, 'connection failed'));
     }
   };
 }
@@ -139,9 +209,11 @@ function abortingLoader(lib: MpegtsLib, format: Format) {
 function mpegtsFailure(type: unknown, detail: unknown, info: unknown): StreamError {
   const i = (info ?? {}) as { code?: number; msg?: string };
   if (detail === 'HttpStatusCodeInvalid' && i.code) return httpError(i.code);
-  if (typeof i.msg === 'string' && i.msg.indexOf(NOT_MEDIA) === 0) return new StreamError('refused', i.msg.slice(NOT_MEDIA.length));
+  if (typeof i.msg === 'string' && i.msg.indexOf(NOT_MEDIA) === 0)
+    return new StreamError('refused', i.msg.slice(NOT_MEDIA.length));
   if (type === 'NetworkError') return new StreamError('network', 'The connection failed or was closed');
-  if (detail === 'FormatError' || detail === 'FormatUnsupported') return new StreamError('refused', 'The answer is not an MPEG-TS stream');
+  if (detail === 'FormatError' || detail === 'FormatUnsupported')
+    return new StreamError('refused', 'The answer is not an MPEG-TS stream');
   return new StreamError('unsupported', 'This device cannot decode the stream');
 }
 
@@ -151,10 +223,109 @@ function mpegtsFailure(type: unknown, detail: unknown, info: unknown): StreamErr
 // a network error. Only reading files through MSE with our own loader would avoid it.
 function videoFailure(v: HTMLVideoElement, loaded: boolean): StreamError {
   const code = v.error?.code;
-  if (code === 3 || (!loaded && /NO_SUPPORTED_STREAMS|codec/i.test(v.error?.message ?? ''))) return new StreamError('unsupported', 'This device cannot decode the file');
-  if (loaded || code === 2) return new StreamError('network', 'The connection failed or was closed (the browser does not tell whether the server refused it)');
+  if (code === 3 || (!loaded && /NO_SUPPORTED_STREAMS|codec/i.test(v.error?.message ?? '')))
+    return new StreamError('unsupported', 'This device cannot decode the file');
+  if (loaded || code === 2)
+    return new StreamError(
+      'network',
+      'The connection failed or was closed (the browser does not tell whether the server refused it)',
+    );
   // Before the first data Chromium reports 401/403/404/458, an unreachable server and a non-media answer alike.
-  return new StreamError('refused', 'The server refused the file, could not be reached, or did not send a playable video');
+  return new StreamError(
+    'refused',
+    'The server refused the file, could not be reached, or did not send a playable video',
+  );
+}
+
+// ---------- sidecar subtitles ----------
+// One <track> per file, without a source until it is selected: then the file is fetched once, turned into WebVTT and
+// given as a blob. They are removed with the stream. A subtitle file is not the media stream: no connection rule applies.
+const SUB_MAX = 5 * 1024 * 1024;
+
+/** SubRip (or WebVTT) text as WebVTT. */
+export function toVtt(text: string): string {
+  const t = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  if (/^WEBVTT/.test(t)) return t;
+  return `WEBVTT\n\n${t.replace(/(\d{1,2}:\d{2}:\d{2}),(\d{1,3})/g, '$1.$2').replace(/\{\\[^}]*\}/g, '')}`;
+}
+
+async function fetchSubtitle(sub: Subtitle, signal: AbortSignal): Promise<string> {
+  const res = await fetch(sub.url, {
+    mode: 'cors',
+    credentials: 'omit',
+    cache: 'no-store',
+    referrerPolicy: 'no-referrer',
+    signal,
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const buf = await res.arrayBuffer();
+  if (buf.byteLength > SUB_MAX) throw new Error('too large');
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+  } catch {
+    text = new TextDecoder('windows-1252').decode(buf);
+  }
+  return toVtt(text);
+}
+
+interface Sidecars {
+  list: Track[];
+  current: string | null;
+  owns(t: TextTrack): boolean;
+  select(id: string | null): boolean;
+  stop(): void;
+}
+
+function sidecars(v: HTMLVideoElement, subs: Subtitle[] = []): Sidecars {
+  const ac = new AbortController();
+  const urls: string[] = [];
+  const els = subs.map((s) => {
+    const el = document.createElement('track');
+    el.kind = 'subtitles';
+    el.label = s.label || s.language || '';
+    if (s.language) el.srclang = s.language;
+    v.appendChild(el);
+    el.track.mode = 'disabled';
+    return el;
+  });
+  const loads = new Map<number, Promise<void>>();
+  const me: Sidecars = {
+    list: subs.map((s, i): Track => ({ id: `x${i}`, label: s.label, ...(s.language ? { language: s.language } : {}) })),
+    current: null,
+    owns: (t) => els.some((e) => e.track === t),
+    select(id) {
+      const i = id && id.charAt(0) === 'x' ? Number(id.slice(1)) : -1;
+      me.current = els[i] ? id : null;
+      els.forEach((e, k) => {
+        if (k !== i) e.track.mode = 'disabled';
+      });
+      const el = els[i];
+      if (!el) return false;
+      let p = loads.get(i);
+      if (!p) {
+        p = fetchSubtitle(subs[i]!, ac.signal).then((text) => {
+          const u = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }));
+          urls.push(u);
+          el.src = u;
+        });
+        loads.set(i, p);
+      }
+      p.then(
+        () => {
+          if (me.current === id) el.track.mode = 'showing';
+        },
+        () => undefined,
+      );
+      return true;
+    },
+    stop() {
+      ac.abort();
+      els.forEach((e) => e.remove());
+      urls.forEach((u) => URL.revokeObjectURL(u));
+    },
+  };
+  return me;
 }
 
 export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null): void } {
@@ -164,33 +335,56 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
 
   const attach = (v: HTMLVideoElement | null) => {
     video = v;
-    if (v) { const m = mounted; mounted = []; m.forEach((f) => f()); }
+    if (v) {
+      const m = mounted;
+      mounted = [];
+      m.forEach((f) => f());
+    }
   };
 
   async function open(stream: Stream, signal: AbortSignal, emit: Emit): Promise<void> {
-    if (!video) await new Promise<void>((r) => { mounted.push(r); signal.addEventListener('abort', () => r()); });
+    if (!video)
+      await new Promise<void>((r) => {
+        mounted.push(r);
+        signal.addEventListener('abort', () => r());
+      });
     const v = video;
     if (signal.aborted || !v) throw new StreamError('network', 'Aborted');
-    if (stream.headers && Object.keys(stream.headers).length) throw new StreamError('unsupported', 'This stream needs request headers, which browsers cannot send');
-    if (typeof location !== 'undefined' && location.protocol === 'https:' && /^http:/i.test(stream.url)) throw new StreamError('unsupported', 'An https page cannot play an http stream');
+    if (stream.headers && Object.keys(stream.headers).length)
+      throw new StreamError('unsupported', 'This stream needs request headers, which browsers cannot send');
+    if (typeof location !== 'undefined' && location.protocol === 'https:' && /^http:/i.test(stream.url))
+      throw new StreamError('unsupported', 'An https page cannot play an http stream');
     const s = support(stream.format);
     if (s === 'no') throw new StreamError('unsupported', `This browser cannot play ${stream.format} streams`);
     const useMse = !!mse()?.isTypeSupported(MP4_AVC);
-    const lib: 'hls' | 'mpegts' | 'video' = stream.format === 'hls' && useMse ? 'hls' : stream.format === 'ts' ? 'mpegts' : 'video';
-    if (lib === 'mpegts' && stream.startAt) throw new StreamError('unsupported', 'This browser cannot start an MPEG-TS file at a position');
-    const mod = lib === 'hls' ? (await import('hls.js')).default : lib === 'mpegts' ? ((await import('mpegts.js')) as unknown as { default: MpegtsLib }).default : undefined;
+    const lib: 'hls' | 'mpegts' | 'video' =
+      stream.format === 'hls' && useMse ? 'hls' : stream.format === 'ts' ? 'mpegts' : 'video';
+    if (lib === 'mpegts' && stream.startAt)
+      throw new StreamError('unsupported', 'This browser cannot start an MPEG-TS file at a position');
+    const mod =
+      lib === 'hls'
+        ? (await import('hls.js')).default
+        : lib === 'mpegts'
+          ? ((await import('mpegts.js')) as unknown as { default: MpegtsLib }).default
+          : undefined;
     if (signal.aborted) throw new StreamError('network', 'Aborted');
 
     return new Promise<void>((resolve, reject) => {
-      let loaded = false, done = false;
+      let loaded = false,
+        done = false;
       const offs: Array<() => void> = [];
-      const on = (t: EventTarget, ev: string, f: () => void) => { t.addEventListener(ev, f); offs.push(() => t.removeEventListener(ev, f)); };
+      const on = (t: EventTarget, ev: string, f: () => void) => {
+        t.addEventListener(ev, f);
+        offs.push(() => t.removeEventListener(ev, f));
+      };
       let teardown = () => undefined as void;
+      const side = sidecars(v, stream.subtitles);
       const stop = () => {
         if (done) return;
         done = true;
         offs.forEach((f) => f());
         teardown(); // aborts the engine's requests synchronously
+        side.stop();
         v.removeAttribute('src');
         v.load();
       };
@@ -198,9 +392,15 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
         if (done) return;
         stop();
         if (!loaded) reject(e);
-        else emit({ type: 'failed', failure: { reason: e.reason, detail: e.detail, ...(e.status ? { status: e.status } : {}) } });
+        else
+          emit({
+            type: 'failed',
+            failure: { reason: e.reason, detail: e.detail, ...(e.status ? { status: e.status } : {}) },
+          });
       };
-      signal.addEventListener('abort', () => { if (!loaded) failed(new StreamError('network', 'Aborted')); });
+      signal.addEventListener('abort', () => {
+        if (!loaded) failed(new StreamError('network', 'Aborted'));
+      });
 
       const state = (patch: Extract<EngineEvent, { type: 'state' }>['patch']) => emit({ type: 'state', patch });
       on(v, 'loadedmetadata', () => {
@@ -211,31 +411,69 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
         resolve();
       });
       on(v, 'playing', () => state({ status: 'playing' }));
-      on(v, 'pause', () => { if (!v.ended) state({ status: 'paused' }); });
+      on(v, 'pause', () => {
+        if (!v.ended) state({ status: 'paused' });
+      });
       on(v, 'waiting', () => state({ status: 'buffering' }));
       on(v, 'timeupdate', () => state({ position: v.currentTime }));
-      on(v, 'durationchange', () => state({ duration: stream.live || lib === 'mpegts' || !isFinite(v.duration) ? 0 : v.duration }));
+      on(v, 'durationchange', () =>
+        state({ duration: stream.live || lib === 'mpegts' || !isFinite(v.duration) ? 0 : v.duration }),
+      );
       on(v, 'seeked', () => emit({ type: 'seeked' }));
-      on(v, 'ended', () => (stream.live ? failed(new StreamError('network', 'The live stream ended')) : state({ status: 'ended' })));
+      on(v, 'ended', () =>
+        stream.live ? failed(new StreamError('network', 'The live stream ended')) : state({ status: 'ended' }),
+      );
       on(v, 'error', () => failed(videoFailure(v, loaded)));
 
       if (lib === 'hls') {
         const Hls = mod as typeof HlsType;
         const hls = new Hls({ ...HLS_CONFIG, errorController: strictErrors(Hls), startPosition: stream.startAt ?? -1 });
-        teardown = () => { hls.destroy(); };
-        const tracks = () => state({
-          audio: hls.audioTracks.map((t, i): Track => ({ id: String(i), label: t.name || t.lang || `Audio ${i + 1}`, ...(t.lang ? { language: t.lang } : {}) })),
-          text: hls.subtitleTracks.map((t, i): Track => ({ id: String(i), label: t.name || t.lang || `Subtitles ${i + 1}`, ...(t.lang ? { language: t.lang } : {}) })),
-          audioId: String(hls.audioTrack),
-          textId: hls.subtitleTrack >= 0 && hls.subtitleDisplay ? String(hls.subtitleTrack) : null,
-        });
-        hls.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) failed(hlsFailure(d)); });
-        for (const ev of [Hls.Events.AUDIO_TRACKS_UPDATED, Hls.Events.SUBTITLE_TRACKS_UPDATED, Hls.Events.AUDIO_TRACK_SWITCHED, Hls.Events.SUBTITLE_TRACK_SWITCH]) hls.on(ev, tracks);
-        cur = {
-          stop, seek: (t) => { v.currentTime = t; },
-          audio: (id) => { hls.audioTrack = Number(id); },
-          text: (id) => { hls.subtitleDisplay = id !== null; hls.subtitleTrack = id === null ? -1 : Number(id); tracks(); },
+        teardown = () => {
+          hls.destroy();
         };
+        const tracks = () =>
+          state({
+            audio: hls.audioTracks.map((t, i): Track => ({
+              id: String(i),
+              label: t.name || t.lang || `Audio ${i + 1}`,
+              ...(t.lang ? { language: t.lang } : {}),
+            })),
+            text: hls.subtitleTracks
+              .map((t, i): Track => ({
+                id: String(i),
+                label: t.name || t.lang || `Subtitles ${i + 1}`,
+                ...(t.lang ? { language: t.lang } : {}),
+              }))
+              .concat(side.list),
+            audioId: String(hls.audioTrack),
+            textId: side.current ?? (hls.subtitleTrack >= 0 && hls.subtitleDisplay ? String(hls.subtitleTrack) : null),
+          });
+        hls.on(Hls.Events.ERROR, (_e, d) => {
+          if (d.fatal) failed(hlsFailure(d));
+        });
+        for (const ev of [
+          Hls.Events.AUDIO_TRACKS_UPDATED,
+          Hls.Events.SUBTITLE_TRACKS_UPDATED,
+          Hls.Events.AUDIO_TRACK_SWITCHED,
+          Hls.Events.SUBTITLE_TRACK_SWITCH,
+        ])
+          hls.on(ev, tracks);
+        cur = {
+          stop,
+          seek: (t) => {
+            v.currentTime = t;
+          },
+          audio: (id) => {
+            hls.audioTrack = Number(id);
+          },
+          text: (id) => {
+            const own = !side.select(id) && id !== null;
+            hls.subtitleDisplay = own;
+            hls.subtitleTrack = own ? Number(id) : -1;
+            tracks();
+          },
+        };
+        if (side.list.length) on(v, 'loadedmetadata', tracks);
         hls.loadSource(stream.url);
         hls.attachMedia(v);
       } else if (lib === 'mpegts') {
@@ -244,32 +482,101 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
         ts.LoggingControl.applyConfig({ enableAll: false });
         // isLive for every TS (live and catch-up): one request, no range or seek requests, no lazy-load reconnects. So a
         // TS file has no length and cannot seek (the gate sends no seek without a duration).
-        const p = ts.createPlayer({ type: 'mpegts', isLive: true, url: stream.url },
-          { enableWorker: false, lazyLoad: false, enableStashBuffer: !stream.live, liveSync: stream.live, customLoader: abortingLoader(ts, stream.format) });
-        teardown = () => { p.unload(); p.detachMediaElement(); p.destroy(); };
+        const p = ts.createPlayer(
+          { type: 'mpegts', isLive: true, url: stream.url },
+          {
+            enableWorker: false,
+            lazyLoad: false,
+            enableStashBuffer: !stream.live,
+            liveSync: stream.live,
+            customLoader: abortingLoader(ts, stream.format),
+          },
+        );
+        teardown = () => {
+          p.unload();
+          p.detachMediaElement();
+          p.destroy();
+        };
         p.on(ts.Events.ERROR, (type, detail, info) => failed(mpegtsFailure(type, detail, info)));
         // A live HTTP stream that completes has dropped.
-        p.on(ts.Events.LOADING_COMPLETE, () => { if (stream.live) failed(new StreamError('network', 'The live stream connection closed')); });
-        cur = { stop, seek: () => emit({ type: 'seeked' }), audio: () => undefined, text: () => undefined };
+        p.on(ts.Events.LOADING_COMPLETE, () => {
+          if (stream.live) failed(new StreamError('network', 'The live stream connection closed'));
+        });
+        const tracks = () => state({ text: side.list, textId: side.current });
+        cur = {
+          stop,
+          seek: () => emit({ type: 'seeked' }),
+          audio: () => undefined,
+          text: (id) => {
+            side.select(id);
+            tracks();
+          },
+        };
+        if (side.list.length) on(v, 'loadedmetadata', tracks);
         p.attachMediaElement(v);
         p.load();
       } else {
-        const vt = v as HTMLVideoElement & { audioTracks?: ArrayLike<{ id: string; label: string; language: string; enabled: boolean }> & EventTarget };
-        const tracks = () => {
-          const audio: Track[] = [], text: Track[] = [];
-          let audioId: string | undefined, textId: string | null = null;
-          const at = vt.audioTracks;
-          if (at) for (let i = 0; i < at.length; i++) { const t = at[i]!; audio.push({ id: String(i), label: t.label || t.language || `Audio ${i + 1}`, ...(t.language ? { language: t.language } : {}) }); if (t.enabled) audioId = String(i); }
-          for (let i = 0; i < v.textTracks.length; i++) { const t = v.textTracks[i]!; text.push({ id: String(i), label: t.label || t.language || `Subtitles ${i + 1}`, ...(t.language ? { language: t.language } : {}) }); if (t.mode === 'showing') textId = String(i); }
-          state({ audio, text, ...(audioId !== undefined ? { audioId } : {}), textId });
+        const vt = v as HTMLVideoElement & {
+          audioTracks?: ArrayLike<{ id: string; label: string; language: string; enabled: boolean }> & EventTarget;
         };
-        if (vt.audioTracks) { on(vt.audioTracks, 'addtrack', tracks); on(vt.audioTracks, 'change', tracks); }
+        const tracks = () => {
+          const audio: Track[] = [],
+            text: Track[] = [];
+          let audioId: string | undefined,
+            textId: string | null = null;
+          const at = vt.audioTracks;
+          if (at)
+            for (let i = 0; i < at.length; i++) {
+              const t = at[i]!;
+              audio.push({
+                id: String(i),
+                label: t.label || t.language || `Audio ${i + 1}`,
+                ...(t.language ? { language: t.language } : {}),
+              });
+              if (t.enabled) audioId = String(i);
+            }
+          for (let i = 0; i < v.textTracks.length; i++) {
+            const t = v.textTracks[i]!;
+            if (side.owns(t)) continue;
+            text.push({
+              id: String(i),
+              label: t.label || t.language || `Subtitles ${i + 1}`,
+              ...(t.language ? { language: t.language } : {}),
+            });
+            if (t.mode === 'showing') textId = String(i);
+          }
+          state({
+            audio,
+            text: text.concat(side.list),
+            ...(audioId !== undefined ? { audioId } : {}),
+            textId: side.current ?? textId,
+          });
+        };
+        if (vt.audioTracks) {
+          on(vt.audioTracks, 'addtrack', tracks);
+          on(vt.audioTracks, 'change', tracks);
+        }
         on(v.textTracks, 'addtrack', tracks);
         cur = {
-          stop, seek: (t) => { v.currentTime = t; },
-          audio: (id) => { const at = vt.audioTracks; if (at) for (let i = 0; i < at.length; i++) at[i]!.enabled = String(i) === id; tracks(); },
-          text: (id) => { for (let i = 0; i < v.textTracks.length; i++) v.textTracks[i]!.mode = String(i) === id ? 'showing' : 'disabled'; tracks(); },
+          stop,
+          seek: (t) => {
+            v.currentTime = t;
+          },
+          audio: (id) => {
+            const at = vt.audioTracks;
+            if (at) for (let i = 0; i < at.length; i++) at[i]!.enabled = String(i) === id;
+            tracks();
+          },
+          text: (id) => {
+            const sidecar = side.select(id);
+            for (let i = 0; i < v.textTracks.length; i++) {
+              const t = v.textTracks[i]!;
+              if (!side.owns(t)) t.mode = !sidecar && String(i) === id ? 'showing' : 'disabled';
+            }
+            tracks();
+          },
         };
+        on(v, 'loadedmetadata', tracks);
         v.src = stream.url; // starts loading: a load() after it would restart it with a second request
       }
     });
@@ -286,7 +593,9 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
     },
     seek: (t) => cur?.seek(t),
     pause: () => video?.pause(),
-    resume: () => { video?.play().catch(() => undefined); },
+    resume: () => {
+      video?.play().catch(() => undefined);
+    },
     selectAudio: (id) => cur?.audio(id),
     selectText: (id) => cur?.text(id),
   };

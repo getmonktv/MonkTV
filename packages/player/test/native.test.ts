@@ -9,7 +9,10 @@ import { failure as iosFailure } from '../src/native/video.ios';
 import { type Stream, StreamError } from '../src/types';
 
 vi.mock('expo', () => ({ requireNativeModule: () => ({}), requireNativeView: () => () => null }));
-vi.mock('react-native-video', () => ({ default: () => null, SelectedTrackType: { INDEX: 'index', DISABLED: 'disabled' } }));
+vi.mock('react-native-video', () => ({
+  default: () => null,
+  SelectedTrackType: { INDEX: 'index', DISABLED: 'disabled' },
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
 
@@ -28,16 +31,42 @@ function fakeVideo() {
       log.push(`mount ${name}`);
       let confirm = () => undefined as void;
       views.set(name, { onEvent: p.onEvent, confirm: () => confirm() });
-      p.handle({ seek: () => undefined, pause: () => undefined, resume: () => undefined, stop: () => {
-        log.push(`stop ${name}`);
-        return manual ? new Promise<boolean>((r) => { confirm = () => { log.push(`closed ${name}`); r(true); }; }) : Promise.resolve(true);
-      } });
-      return () => { log.push(`unmount ${name}`); };
+      p.handle({
+        seek: () => undefined,
+        pause: () => undefined,
+        resume: () => undefined,
+        stop: () => {
+          log.push(`stop ${name}`);
+          return manual
+            ? new Promise<boolean>((r) => {
+                confirm = () => {
+                  log.push(`closed ${name}`);
+                  r(true);
+                };
+              })
+            : Promise.resolve(true);
+        },
+      });
+      return () => {
+        log.push(`unmount ${name}`);
+      };
     }, []);
     return null;
   }
-  const video: NativeVideo = { Video, allow: () => log.push('allow'), closeAll: () => Promise.resolve(true), support: () => 'yes' };
-  return { video, log, views, manual: () => { manual = true; } };
+  const video: NativeVideo = {
+    Video,
+    allow: () => log.push('allow'),
+    closeAll: () => Promise.resolve(true),
+    support: () => 'yes',
+  };
+  return {
+    video,
+    log,
+    views,
+    manual: () => {
+      manual = true;
+    },
+  };
 }
 
 async function setup() {
@@ -69,11 +98,23 @@ describe('native engine', () => {
     const t = await setup();
     for (const n of [1, 2, 3]) {
       const r = t.playback.open(async () => ch(n));
-      await tick(); await tick();
+      await tick();
+      await tick();
       t.views.get(`${n}.ts`)?.onEvent({ type: 'ready', duration: 0, position: 0, audio: [], text: [] });
       expect(await r).toEqual({ ok: true });
     }
-    expect(t.log).toEqual(['allow', 'mount 1.ts', 'stop 1.ts', 'unmount 1.ts', 'allow', 'mount 2.ts', 'stop 2.ts', 'unmount 2.ts', 'allow', 'mount 3.ts']);
+    expect(t.log).toEqual([
+      'allow',
+      'mount 1.ts',
+      'stop 1.ts',
+      'unmount 1.ts',
+      'allow',
+      'mount 2.ts',
+      'stop 2.ts',
+      'unmount 2.ts',
+      'allow',
+      'mount 3.ts',
+    ]);
   });
 
   it('an error before ready ends the open with its reason; nothing retries', async () => {
@@ -118,14 +159,17 @@ describe('native failures', () => {
     errorCode: `2${code}`,
     errorStackTrace: `androidx.media3.exoplayer.ExoPlaybackException: Source error\n\tat a.b(X.java:1)\nCaused by: ${cause}\n\tat c.d(Y.java:2)`,
   });
-  const http = (n: number) => `androidx.media3.datasource.HttpDataSource$InvalidResponseCodeException: Response code: ${n}`;
+  const http = (n: number) =>
+    `androidx.media3.datasource.HttpDataSource$InvalidResponseCodeException: Response code: ${n}`;
 
   it('Android: reads the HTTP status of a refusal and never copies the texts', () => {
     expect(androidFailure(rnv(2004, http(458)))).toMatchObject({ reason: 'refused', status: 458 });
     expect(androidFailure(rnv(2004, http(404)))).toMatchObject({ reason: 'not-found', status: 404 });
     expect(androidFailure(rnv(2004))).toMatchObject({ reason: 'refused' });
     expect(androidFailure(rnv(3002))).toMatchObject({ reason: 'refused' });
-    expect(androidFailure(rnv(2001, 'java.net.ConnectException: http://user:secret@panel/live/1.ts'))).toMatchObject({ reason: 'network' });
+    expect(androidFailure(rnv(2001, 'java.net.ConnectException: http://user:secret@panel/live/1.ts'))).toMatchObject({
+      reason: 'network',
+    });
     expect(JSON.stringify(androidFailure(rnv(2001, 'http://user:secret@panel')))).not.toMatch(/secret/);
   });
 

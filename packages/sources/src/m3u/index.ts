@@ -6,13 +6,16 @@ import { listSource, rowByKey } from '../core/library';
 import type { LiveRow, Lists } from '../core/library';
 import { formatOfExt } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
-import { forget, memo, noteStreamBuilt, secretGet, secretSet } from '../core/store';
+import { forget, memo, secretGet, secretSet } from '../core/store';
 import { parseUrl, parseXtreamPath, unseal } from '../core/url';
 import { SourceError } from '../types';
 import type { Programme, Source, SourceEntry } from '../types';
 import { fetchPlaylist } from './parse';
 
-interface Saved { url: string; epg?: string }
+interface Saved {
+  url: string;
+  epg?: string;
+}
 
 const PROBE_BYTES = 65536;
 /** Tags of an HLS playlist: a single stream, which a sync would open again and again. */
@@ -23,8 +26,14 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   if (claim.data.epg) saved.epg = claim.data.epg;
   const res = await get(saved.url, { signal, force: true, timeout: 15_000 });
   if (!res.ok) throw statusError(res.status);
+  // A video after all (the user said it was a playlist): closed at its head, before any of the body is read.
+  if (/^(video\/|audio\/(?!(x-)?mpegurl))/i.test(res.header('content-type') || '')) {
+    res.body.cancel();
+    throw new SourceError('not-a-source', 'This link is a single video stream, not a list of channels.');
+  }
   const dec = new TextDecoder('utf-8');
-  let head = '', n = 0;
+  let head = '',
+    n = 0;
   try {
     // The header and the first entry are enough; never more than 64 KiB.
     while (n < PROBE_BYTES) {
@@ -38,7 +47,8 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   } finally {
     res.body.cancel();
   }
-  if (HLS_RE.test(head)) throw new SourceError('not-a-source', 'This link is a single video stream, not a list of channels.');
+  if (HLS_RE.test(head))
+    throw new SourceError('not-a-source', 'This link is a single video stream, not a list of channels.');
   if (!/^﻿?\s*#EXT(M3U|INF)/i.test(head)) throw new SourceError('not-a-source', 'This link is not an M3U playlist.');
   const u = parseUrl(saved.url);
   return { name: u ? u.host : 'Playlist', save: (id) => secretSet(id, saved) };
@@ -51,9 +61,21 @@ const pad = (n: number): string => (n < 10 ? `0${n}` : String(n));
 export function expandCatchup(src: string, start: number, duration: number, now: number): string {
   const d = new Date(start * 1000);
   const v: Record<string, string> = {
-    utc: String(start), start: String(start), timestamp: String(start), utcend: String(start + duration), end: String(start + duration),
-    lutc: String(now), now: String(now), duration: String(duration), offset: String(Math.max(0, now - start)),
-    Y: String(d.getUTCFullYear()), m: pad(d.getUTCMonth() + 1), d: pad(d.getUTCDate()), H: pad(d.getUTCHours()), M: pad(d.getUTCMinutes()), S: pad(d.getUTCSeconds()),
+    utc: String(start),
+    start: String(start),
+    timestamp: String(start),
+    utcend: String(start + duration),
+    end: String(start + duration),
+    lutc: String(now),
+    now: String(now),
+    duration: String(duration),
+    offset: String(Math.max(0, now - start)),
+    Y: String(d.getUTCFullYear()),
+    m: pad(d.getUTCMonth() + 1),
+    d: pad(d.getUTCDate()),
+    H: pad(d.getUTCHours()),
+    M: pad(d.getUTCMinutes()),
+    S: pad(d.getUTCSeconds()),
   };
   return src.replace(/\$?\{([A-Za-z]+)\}/g, (m0, k: string) => v[k] ?? m0);
 }
@@ -103,7 +125,10 @@ export function open(entry: SourceEntry): Source {
       const x = parseXtreamPath(url);
       if (x && x.kind === 'live' && x.ext === 'm3u8') {
         const { support } = await import('@monktv/player');
-        if (support('ts') === 'yes') { url = url.replace(/\.m3u8$/i, '.ts'); format = 'ts'; }
+        if (support('ts') === 'yes') {
+          url = url.replace(/\.m3u8$/i, '.ts');
+          format = 'ts';
+        }
       }
     }
     const s: Stream = { url, format, live: live && !catchup };
@@ -112,9 +137,16 @@ export function open(entry: SourceEntry): Source {
       for (const k of Object.keys(row.headers)) h[k] = unseal(row.headers[k]!, vals);
       s.headers = h;
     }
-    await noteStreamBuilt(id);
     return s;
   }
 
-  return listSource(entry, { lists, stream });
+  async function setGuide(url: string): Promise<void> {
+    const s = Object.assign({}, await saved());
+    if (url) s.epg = url;
+    else delete s.epg;
+    await secretSet(id, s);
+    forget(id, 'saved');
+  }
+
+  return listSource(entry, { lists, stream, setGuide, limited: true });
 }

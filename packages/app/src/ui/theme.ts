@@ -25,8 +25,6 @@ export const motion = {
   billboardRestMs: 420,
   /** Images get their source only after this much key rest. */
   imageRestMs: 120,
-  /** Presses closer than this count as a held key. */
-  heldMs: 125,
   /** A category rail applies the focused entry after this much rest. */
   railRestMs: 200,
   /** CH± presses become one open after this much rest. */
@@ -36,13 +34,24 @@ export const motion = {
 export type TypeName = 'display' | 'title' | 'heading' | 'body' | 'caption';
 type Spec = readonly [size: number, line: number, weight: TextStyle['fontWeight']];
 const WIDE: Record<TypeName, Spec> = {
-  display: [64, 1.1, '700'], title: [40, 1.15, '600'], heading: [28, 1.25, '600'], body: [22, 1.45, '400'], caption: [18, 1.35, '500'],
+  display: [64, 1.1, '700'],
+  title: [40, 1.15, '600'],
+  heading: [28, 1.25, '600'],
+  body: [22, 1.45, '400'],
+  caption: [18, 1.35, '500'],
 };
 const STACKED: Record<TypeName, Spec> = {
-  display: [30, 1.12, '700'], title: [22, 1.2, '600'], heading: [17, 1.3, '600'], body: [15, 1.45, '400'], caption: [13, 1.35, '500'],
+  display: [30, 1.12, '700'],
+  title: [22, 1.2, '600'],
+  heading: [17, 1.3, '600'],
+  body: [15, 1.45, '400'],
+  caption: [13, 1.35, '500'],
 };
 
-export interface Size { width: number; height: number }
+export interface Size {
+  width: number;
+  height: number;
+}
 
 export interface Ui {
   width: number;
@@ -87,13 +96,21 @@ function build(width: number, height: number, tv: boolean, low: boolean): Ui {
     const [size, line, fontWeight] = (stacked ? STACKED : WIDE)[name];
     const fontSize = stacked ? size : Math.max(12, px(size));
     type[name] = {
-      fontSize, lineHeight: Math.round(fontSize * line), fontWeight,
+      fontSize,
+      lineHeight: Math.round(fontSize * line),
+      fontWeight,
       ...(config.fontFamily ? { fontFamily: config.fontFamily } : {}),
       ...(name === 'display' ? { letterSpacing: -0.02 * fontSize } : {}),
     };
   }
   return {
-    width, height, stacked, tv, low, px, type,
+    width,
+    height,
+    stacked,
+    tv,
+    low,
+    px,
+    type,
     gutter: stacked ? 16 : px(64),
     rail: stacked ? 0 : px(112),
     railOpen: stacked ? 0 : px(360),
@@ -135,7 +152,10 @@ export function themed<T>(make: (u: Ui) => T): (u: Ui) => T {
   const cache = new WeakMap<Ui, T>();
   return (u) => {
     let v = cache.get(u);
-    if (!v) { v = make(u); cache.set(u, v); }
+    if (!v) {
+      v = make(u);
+      cache.set(u, v);
+    }
     return v;
   };
 }
@@ -143,7 +163,11 @@ export function themed<T>(make: (u: Ui) => T): (u: Ui) => T {
 /** A CSS transition where the renderer animates them and the device is fast; nothing elsewhere. */
 export function transition(u: Ui, property: string, ms: number = motion.fastMs): ViewStyle {
   if (u.low || !config.cssTransitions) return {};
-  return { transitionProperty: property, transitionDuration: `${ms}ms`, transitionTimingFunction: 'ease-out' } as ViewStyle;
+  return {
+    transitionProperty: property,
+    transitionDuration: `${ms}ms`,
+    transitionTimingFunction: 'ease-out',
+  } as ViewStyle;
 }
 
 /** The focused element rises; only `transform` changes. */

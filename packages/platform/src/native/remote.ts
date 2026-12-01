@@ -9,14 +9,40 @@ export const REPEAT_MS = 90;
 export const HELD_MAX_MS = 15_000;
 
 const NAMES: Readonly<Record<string, Key>> = {
-  up: 'up', down: 'down', left: 'left', right: 'right', select: 'ok', back: 'back',
-  playPause: 'playpause', play: 'play', pause: 'pause', stop: 'stop', fastForward: 'ff', rewind: 'rw',
-  channelUp: 'chup', channelDown: 'chdown', info: 'info', guide: 'guide', menu: 'menu',
-  0: '0', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '9',
+  up: 'up',
+  down: 'down',
+  left: 'left',
+  right: 'right',
+  select: 'ok',
+  back: 'back',
+  playPause: 'playpause',
+  play: 'play',
+  pause: 'pause',
+  stop: 'stop',
+  fastForward: 'ff',
+  rewind: 'rw',
+  channelUp: 'chup',
+  channelDown: 'chdown',
+  info: 'info',
+  guide: 'guide',
+  menu: 'menu',
+  0: '0',
+  1: '1',
+  2: '2',
+  3: '3',
+  4: '4',
+  5: '5',
+  6: '6',
+  7: '7',
+  8: '8',
+  9: '9',
 };
 const ARROW = /^(up|down|left|right)$/;
 
-export interface RawRemoteEvent { eventType: string; eventKeyAction?: number | undefined }
+export interface RawRemoteEvent {
+  eventType: string;
+  eventKeyAction?: number | undefined;
+}
 
 export function createRemote(send: (e: KeyEvent) => void) {
   let held: { key: Key; timer?: ReturnType<typeof setInterval>; end?: ReturnType<typeof setTimeout> } | undefined;
@@ -29,7 +55,11 @@ export function createRemote(send: (e: KeyEvent) => void) {
     if (h.end) clearTimeout(h.end);
     send({ key: h.key, type: 'up', repeat: false });
   };
-  const press = (key: Key): void => { release(); down(key, false); send({ key, type: 'up', repeat: false }); };
+  const press = (key: Key): void => {
+    release();
+    down(key, false);
+    send({ key, type: 'up', repeat: false });
+  };
   return {
     /** Nothing is held any more. */
     release,
@@ -41,7 +71,11 @@ export function createRemote(send: (e: KeyEvent) => void) {
       const key = NAMES[isLong ? eventType.charAt(4).toLowerCase() + eventType.slice(5) : eventType];
       if (!key) return;
       if (eventKeyAction === 0) {
-        if (held?.key !== key) { release(); held = { key }; down(key, false); }
+        if (held?.key !== key) {
+          release();
+          held = { key };
+          down(key, false);
+        }
         // The press above can have ended the hold.
         if (isLong && held?.key === key && !held.timer && ARROW.test(key)) {
           held.timer = setInterval(() => down(key, true), REPEAT_MS);

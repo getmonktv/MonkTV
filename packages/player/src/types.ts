@@ -8,6 +8,15 @@
  *  skipped without opening anything. */
 export type Format = 'hls' | 'ts' | 'mp4' | 'mkv' | 'other';
 
+/** A subtitle file next to the video (an add-on's). Fetched only once selected: it is not a stream. */
+export interface Subtitle {
+  url: string;
+  /** '' when the source gives none: the app names the language. */
+  label: string;
+  language?: string;
+  format: 'srt' | 'vtt';
+}
+
 export interface Stream {
   url: string;
   format: Format;
@@ -16,6 +25,8 @@ export interface Stream {
   headers?: Record<string, string>;
   /** Start position in seconds. */
   startAt?: number;
+  /** Listed with the video's own text tracks (web only for now; native builds list only the video's own). */
+  subtitles?: Subtitle[];
 }
 
 export type FailReason =

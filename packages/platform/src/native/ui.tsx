@@ -3,7 +3,16 @@
 // remote. Not norigin's React Native adapter: it never reports a key as released (pressedKeys only grows and every OK
 // after the first is refused), sends a held arrow once, and moves Android's own focus too, which presses a button twice.
 import { useEffect, useRef, type ReactNode } from 'react';
-import { AppState, BackHandler, Keyboard, Platform as RN, TVEventControl, TVEventHandler, TVFocusGuideView, View } from 'react-native';
+import {
+  AppState,
+  BackHandler,
+  Keyboard,
+  Platform as RN,
+  TVEventControl,
+  TVEventHandler,
+  TVFocusGuideView,
+  View,
+} from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { init } from '@noriginmedia/norigin-spatial-navigation';
@@ -50,15 +59,25 @@ export function startInput(): void {
     else remote.event(e);
   });
   // Back is always the app's: unconsumed, it leaves only when setBackLeaves says so.
-  BackHandler.addEventListener('hardwareBackPress', () => { remote.press('back'); return true; });
+  BackHandler.addEventListener('hardwareBackPress', () => {
+    remote.press('back');
+    return true;
+  });
   // Android closes the keyboard with Back but leaves the text field its focus: an arrow would then move that focus to
   // another field, beside norigin's. dismiss() takes it away; KeyCatcher takes it back.
   Keyboard.addListener('keyboardDidHide', () => Keyboard.dismiss());
-  AppState.addEventListener('change', (s) => { if (s !== 'active') remote.release(); });
+  AppState.addEventListener('change', (s) => {
+    if (s !== 'active') remote.release();
+  });
 }
 
-interface HostNode { measureInWindow(cb: (x: number, y: number, width: number, height: number) => void): void }
-interface Listeners { keyDown?: (key: NavKey, event: Event) => void; keyUp?: (key: NavKey) => void }
+interface HostNode {
+  measureInWindow(cb: (x: number, y: number, width: number, height: number) => void): void;
+}
+interface Listeners {
+  keyDown?: (key: NavKey, event: Event) => void;
+  keyUp?: (key: NavKey) => void;
+}
 
 class NativeLayoutAdapter {
   private off: (() => void) | undefined;
@@ -72,16 +91,22 @@ class NativeLayoutAdapter {
       else keyUp?.(k);
     };
     toFocus.add(l);
-    this.off = () => { toFocus.delete(l); };
+    this.off = () => {
+      toFocus.delete(l);
+    };
   };
-  removeEventListeners = (): void => { this.off?.(); this.off = undefined; };
-  measureLayout = ({ node }: { node: unknown }) => new Promise((resolve) => {
-    const n = node as HostNode | null;
-    const box = (x: number, y: number, width: number, height: number) =>
-      resolve({ x, y, left: x, top: y, width, height, right: x + width, bottom: y + height, node });
-    if (n && typeof n.measureInWindow === 'function') n.measureInWindow(box);
-    else box(0, 0, 0, 0);
-  });
+  removeEventListeners = (): void => {
+    this.off?.();
+    this.off = undefined;
+  };
+  measureLayout = ({ node }: { node: unknown }) =>
+    new Promise((resolve) => {
+      const n = node as HostNode | null;
+      const box = (x: number, y: number, width: number, height: number) =>
+        resolve({ x, y, left: x, top: y, width, height, right: x + width, bottom: y + height, node });
+      if (n && typeof n.measureInWindow === 'function') n.measureInWindow(box);
+      else box(0, 0, 0, 0);
+    });
   // The focus is drawn from norigin's state: there is no native focus to move.
   focusNode = (): void => undefined;
   blurNode = (): void => undefined;
@@ -95,13 +120,23 @@ const box = { position: 'absolute', left: 0, top: 0, width: 1, height: 1 } as co
 function KeyCatcher(): ReactNode {
   const view = useRef<{ requestTVFocus?(): void }>(null);
   useEffect(() => {
-    const sub = Keyboard.addListener('keyboardDidHide', () => { view.current?.requestTVFocus?.(); });
+    const sub = Keyboard.addListener('keyboardDidHide', () => {
+      view.current?.requestTVFocus?.();
+    });
     return () => sub.remove();
   }, []);
   if (!RN.isTV) return null;
   return (
     <TVFocusGuideView trapFocusUp trapFocusDown trapFocusLeft trapFocusRight style={box}>
-      <View ref={view as never} focusable hasTVPreferredFocus collapsable={false} accessible={false} importantForAccessibility="no" style={box} />
+      <View
+        ref={view as never}
+        focusable
+        hasTVPreferredFocus
+        collapsable={false}
+        accessible={false}
+        importantForAccessibility="no"
+        style={box}
+      />
     </TVFocusGuideView>
   );
 }
@@ -114,21 +149,51 @@ export function nativeRoot(lowEnd: boolean, onStart: () => void) {
       focusReady = true;
       startInput();
       onStart();
-      init({ ...(lowEnd ? { throttle: 100, throttleKeypresses: true } : {}), layoutAdapter: NativeLayoutAdapter as never });
+      init({
+        ...(lowEnd ? { throttle: 100, throttleKeypresses: true } : {}),
+        layoutAdapter: NativeLayoutAdapter as never,
+      });
     }
-    return <SafeAreaProvider style={{ flex: 1 }}>{props.children}<KeyCatcher /></SafeAreaProvider>;
+    return (
+      <SafeAreaProvider style={{ flex: 1 }}>
+        {props.children}
+        <KeyCatcher />
+      </SafeAreaProvider>
+    );
   };
 }
 
 const POINTS = {
-  down: [{ x: 0, y: 0 }, { x: 0, y: 1 }], up: [{ x: 0, y: 1 }, { x: 0, y: 0 }],
-  right: [{ x: 0, y: 0 }, { x: 1, y: 0 }], left: [{ x: 1, y: 0 }, { x: 0, y: 0 }],
+  down: [
+    { x: 0, y: 0 },
+    { x: 0, y: 1 },
+  ],
+  up: [
+    { x: 0, y: 1 },
+    { x: 0, y: 0 },
+  ],
+  right: [
+    { x: 0, y: 0 },
+    { x: 1, y: 0 },
+  ],
+  left: [
+    { x: 1, y: 0 },
+    { x: 0, y: 0 },
+  ],
 } as const;
 
-export function Gradient(props: { colors: string[]; direction: 'up' | 'down' | 'left' | 'right'; style?: unknown }): ReactNode {
+export function Gradient(props: {
+  colors: string[];
+  direction: 'up' | 'down' | 'left' | 'right';
+  style?: unknown;
+}): ReactNode {
   const [start, end] = POINTS[props.direction];
   const c = props.colors;
   // LinearGradient needs two colors at least.
-  const colors = (c.length > 1 ? c : [c[0] ?? 'transparent', c[0] ?? 'transparent']) as unknown as readonly [string, string, ...string[]];
+  const colors = (c.length > 1 ? c : [c[0] ?? 'transparent', c[0] ?? 'transparent']) as unknown as readonly [
+    string,
+    string,
+    ...string[],
+  ];
   return <LinearGradient colors={colors} start={start} end={end} pointerEvents="none" style={props.style as never} />;
 }

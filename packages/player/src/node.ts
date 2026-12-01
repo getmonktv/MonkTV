@@ -9,7 +9,11 @@ export * from './types';
 const none: Engine = {
   open: () => Promise.reject(new StreamError('unsupported', 'This environment cannot play video')),
   close: () => Promise.resolve(true),
-  seek: () => undefined, pause: () => undefined, resume: () => undefined, selectAudio: () => undefined, selectText: () => undefined,
+  seek: () => undefined,
+  pause: () => undefined,
+  resume: () => undefined,
+  selectAudio: () => undefined,
+  selectText: () => undefined,
 };
 
 export const playback: Playback = createPlayback(none, platform);

@@ -10,7 +10,18 @@ import { nav, type Params } from '../../nav';
 import { player } from '../../play';
 import { sources as sourcesStore, titleKey, useCatalog, user, useUser } from '../../state';
 import {
-  Button, FocusGroup, Img, RevealContext, Row, Text, color, getCurrentFocusKey, motion, type CardItem, type Measurable, type Ui,
+  Button,
+  FocusGroup,
+  Img,
+  RevealContext,
+  Row,
+  Text,
+  color,
+  getCurrentFocusKey,
+  motion,
+  type CardItem,
+  type Measurable,
+  type Ui,
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { Episodes, episodeRowHeight, type EpisodeMark } from './Episodes';
@@ -21,7 +32,11 @@ import { strings, type TitleStrings } from './strings';
 
 /** Restore state in this page's nav entry. `sources` (set by another screen, e.g. the player's "Other sources", with
  *  nav.save before nav.back) opens the sources panel once, for that episode when it names one. */
-export interface TitleSaved { focus?: string; season?: number; sources?: { season?: number; episode?: number } }
+export interface TitleSaved {
+  focus?: string;
+  season?: number;
+  sources?: { season?: number; episode?: number };
+}
 
 type SheetState = { kind: 'sources'; ep?: EpisodeRef; subtitle?: string } | { kind: 'add' } | undefined;
 
@@ -32,13 +47,20 @@ function cached<T>(catalog: Catalog, key: string): T | undefined {
 }
 function remember(catalog: Catalog, key: string, value: unknown): void {
   let m = answers.get(catalog);
-  if (!m) { m = new Map(); answers.set(catalog, m); }
+  if (!m) {
+    m = new Map();
+    answers.set(catalog, m);
+  }
   m.delete(key);
   m.set(key, value);
-  if (m.size > 60) { const oldest = m.keys().next(); if (!oldest.done) m.delete(oldest.value); }
+  if (m.size > 60) {
+    const oldest = m.keys().next();
+    if (!oldest.done) m.delete(oldest.value);
+  }
 }
 
-const code = (t: TitleStrings, ep: EpisodeRef): string => t.episodeCode.replace('{s}', String(ep.season)).replace('{e}', String(ep.episode));
+const code = (t: TitleStrings, ep: EpisodeRef): string =>
+  t.episodeCode.replace('{s}', String(ep.season)).replace('{e}', String(ep.episode));
 /** The position in a focus key such as 'title-ep-12' or 'title-similar-3'. */
 function posIn(focus: string | undefined, prefix: string): number | undefined {
   if (!focus || focus.indexOf(prefix) !== 0) return undefined;
@@ -56,19 +78,29 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
   const entries = useUser((s) => s.entries);
 
   // ── The title: a snapshot the user data kept is the first paint; the catalog's detail follows ──
-  const [detail, setDetail] = useState<TitleDetail | undefined>(() => (id ? cached<TitleDetail>(catalog, `t:${id}`) : undefined));
+  const [detail, setDetail] = useState<TitleDetail | undefined>(() =>
+    id ? cached<TitleDetail>(catalog, `t:${id}`) : undefined,
+  );
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!id) return undefined;
     const known = cached<TitleDetail>(catalog, `t:${id}`);
-    if (known) { setDetail(known); return undefined; }
+    if (known) {
+      setDetail(known);
+      return undefined;
+    }
     const ctl = new AbortController();
     setFailed(false);
-    catalog.title(id, ctl.signal).then((d) => {
-      remember(catalog, `t:${id}`, d);
-      if (!ctl.signal.aborted) setDetail(d);
-    }, () => { if (!ctl.signal.aborted) setFailed(true); });
+    catalog.title(id, ctl.signal).then(
+      (d) => {
+        remember(catalog, `t:${id}`, d);
+        if (!ctl.signal.aborted) setDetail(d);
+      },
+      () => {
+        if (!ctl.signal.aborted) setFailed(true);
+      },
+    );
     return () => ctl.abort();
   }, [catalog, id, tries]);
   const snapshot = useMemo((): Title | undefined => {
@@ -82,10 +114,17 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
 
   // ── What Play plays ──
   const seasons = useMemo(() => orderedSeasons(detail?.seasons), [detail]);
-  const target = useMemo(() => (base ? targetOf(base, seasons, entries, (k) => user.resumeAt(k)) : {}), [base, seasons, entries]);
+  const target = useMemo(
+    () => (base ? targetOf(base, seasons, entries, (k) => user.resumeAt(k)) : {}),
+    [base, seasons, entries],
+  );
   const [picked, setPicked] = useState<number | undefined>(saved?.season);
-  const season = picked !== undefined && seasons.some((s) => s.number === picked) ? picked
-    : target.ep && seasons.some((s) => s.number === target.ep!.season) ? target.ep.season : seasons[0]?.number;
+  const season =
+    picked !== undefined && seasons.some((s) => s.number === picked)
+      ? picked
+      : target.ep && seasons.some((s) => s.number === target.ep!.season)
+        ? target.ep.season
+        : seasons[0]?.number;
 
   // ── Episodes of the selected season ──
   const epKey = series && season !== undefined ? `e:${id}:${season}` : undefined;
@@ -94,19 +133,35 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
   useEffect(() => {
     if (!epKey || season === undefined) return undefined;
     const known = cached<Episode[]>(catalog, epKey);
-    if (known) { setEps({ key: epKey, list: known }); return undefined; }
+    if (known) {
+      setEps({ key: epKey, list: known });
+      return undefined;
+    }
     const ctl = new AbortController();
-    catalog.episodes(id, season, ctl.signal).then((list) => {
-      remember(catalog, epKey, list);
-      if (!ctl.signal.aborted) setEps({ key: epKey, list });
-    }, () => { if (!ctl.signal.aborted) setEps({ key: epKey, list: null }); });
+    catalog.episodes(id, season, ctl.signal).then(
+      (list) => {
+        remember(catalog, epKey, list);
+        if (!ctl.signal.aborted) setEps({ key: epKey, list });
+      },
+      () => {
+        if (!ctl.signal.aborted) setEps({ key: epKey, list: null });
+      },
+    );
     return () => ctl.abort();
   }, [catalog, id, epKey, season, epTries]);
   const episodes = eps && eps.key === epKey ? eps.list : undefined;
-  const marks = useMemo((): EpisodeMark[] => (episodes ?? []).map((e) => {
-    const x = entries[titleKey({ id }, e.season, e.episode)];
-    return x?.watched ? { watched: true } : x?.position && x.duration ? { watched: false, progress: x.position / x.duration } : { watched: false };
-  }), [episodes, entries, id]);
+  const marks = useMemo(
+    (): EpisodeMark[] =>
+      (episodes ?? []).map((e) => {
+        const x = entries[titleKey({ id }, e.season, e.episode)];
+        return x?.watched
+          ? { watched: true }
+          : x?.position && x.duration
+            ? { watched: false, progress: x.position / x.duration }
+            : { watched: false };
+      }),
+    [episodes, entries, id],
+  );
 
   // ── Windowing: episode rows mount up to a limit that only grows; stills and posters load where the page rests ──
   const rowH = episodeRowHeight(u);
@@ -120,27 +175,47 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
   const [win, setWin] = useState({ from: 0, to: -1, cast: false, similar: false });
   const restTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; if (restTimer.current !== undefined) clearTimeout(restTimer.current); }, []);
+  useEffect(
+    () => () => {
+      alive.current = false;
+      if (restTimer.current !== undefined) clearTimeout(restTimer.current);
+    },
+    [],
+  );
   /** Where a section is now, in page coordinates (layout events do not report moves). */
-  const yOf = (node: unknown): Promise<number | undefined> => new Promise((res) => {
-    const n = node as Measurable | null;
-    if (!n || !body.current) { res(undefined); return; }
-    n.measureLayout(body.current, (_x, y) => res(y), () => res(undefined));
-  });
+  const yOf = (node: unknown): Promise<number | undefined> =>
+    new Promise((res) => {
+      const n = node as Measurable | null;
+      if (!n || !body.current) {
+        res(undefined);
+        return;
+      }
+      n.measureLayout(
+        body.current,
+        (_x, y) => res(y),
+        () => res(undefined),
+      );
+    });
   const look = useCallback(() => {
     if (restTimer.current !== undefined) clearTimeout(restTimer.current);
     restTimer.current = setTimeout(() => {
       restTimer.current = undefined;
-      void Promise.all([yOf(rowsNode.current), yOf(castNode.current), yOf(simNode.current)]).then(([rows, cast, sim]) => {
-        if (!alive.current) return;
-        const y = scrollY.current, h = viewH.current, near = u.px(200);
-        const from = rows === undefined ? 0 : Math.max(0, Math.floor((y - rows) / rowH) - 1);
-        const to = rows === undefined ? -1 : Math.floor((y + h - rows) / rowH) + 1;
-        const seen = (top: number | undefined): boolean => top !== undefined && top < y + h + near;
-        if (to >= 0) setLimit((l) => Math.max(l, to + 6));
-        const next = { from, to, cast: seen(cast), similar: seen(sim) };
-        setWin((w) => (w.from === next.from && w.to === next.to && w.cast === next.cast && w.similar === next.similar ? w : next));
-      });
+      void Promise.all([yOf(rowsNode.current), yOf(castNode.current), yOf(simNode.current)]).then(
+        ([rows, cast, sim]) => {
+          if (!alive.current) return;
+          const y = scrollY.current,
+            h = viewH.current,
+            near = u.px(200);
+          const from = rows === undefined ? 0 : Math.max(0, Math.floor((y - rows) / rowH) - 1);
+          const to = rows === undefined ? -1 : Math.floor((y + h - rows) / rowH) + 1;
+          const seen = (top: number | undefined): boolean => top !== undefined && top < y + h + near;
+          if (to >= 0) setLimit((l) => Math.max(l, to + 6));
+          const next = { from, to, cast: seen(cast), similar: seen(sim) };
+          setWin((w) =>
+            w.from === next.from && w.to === next.to && w.cast === next.cast && w.similar === next.similar ? w : next,
+          );
+        },
+      );
     }, motion.imageRestMs);
   }, [rowH, u]);
 
@@ -148,11 +223,15 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
   const scroll = useRef<ScrollViewInstance>(null);
   const reveal = useCallback((node: Measurable) => {
     if (!body.current) return;
-    node.measureLayout(body.current, (_x, top, _w, h) => {
-      // The header stays whole while its buttons have the focus.
-      const y = top < viewH.current * 0.6 ? 0 : Math.max(0, top + h / 2 - viewH.current / 2);
-      scroll.current?.scrollTo({ y, animated: false });
-    }, () => undefined);
+    node.measureLayout(
+      body.current,
+      (_x, top, _w, h) => {
+        // The header stays whole while its buttons have the focus.
+        const y = top < viewH.current * 0.6 ? 0 : Math.max(0, top + h / 2 - viewH.current / 2);
+        scroll.current?.scrollTo({ y, animated: false });
+      },
+      () => undefined,
+    );
   }, []);
 
   // ── Leaving and coming back ──
@@ -176,26 +255,35 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
     setSheet({ kind: 'add' });
     return true;
   };
-  const play = useCallback((ep?: EpisodeRef) => {
-    const b = latest.current.base;
-    if (!b || noSource()) return;
-    leave();
-    nav.push('player');
-    void player.playTitle(b, ep);
-  }, [leave]);
-  const openSources = useCallback((ep?: EpisodeRef, name?: string) => {
-    if (noSource()) return;
-    opener.current = getCurrentFocusKey();
-    setSheet({ kind: 'sources', ...(ep ? { ep, subtitle: `${code(t, ep)}${name ? `  ${name}` : ''}` } : {}) });
-  }, [t]);
-  const pick = useCallback((source: Source, candidate: Candidate, ep?: EpisodeRef) => {
-    const b = latest.current.base;
-    if (!b) return;
-    setSheet(undefined);
-    leave();
-    nav.push('player');
-    void player.playCandidate(source, candidate, b, ep);
-  }, [leave]);
+  const play = useCallback(
+    (ep?: EpisodeRef, fromStart?: boolean) => {
+      const b = latest.current.base;
+      if (!b || noSource()) return;
+      leave();
+      nav.push('player');
+      void player.playTitle(b, ep, undefined, fromStart);
+    },
+    [leave],
+  );
+  const openSources = useCallback(
+    (ep?: EpisodeRef, name?: string) => {
+      if (noSource()) return;
+      opener.current = getCurrentFocusKey();
+      setSheet({ kind: 'sources', ...(ep ? { ep, subtitle: `${code(t, ep)}${name ? `  ${name}` : ''}` } : {}) });
+    },
+    [t],
+  );
+  const pick = useCallback(
+    (source: Source, candidate: Candidate, ep?: EpisodeRef) => {
+      const b = latest.current.base;
+      if (!b) return;
+      setSheet(undefined);
+      leave();
+      nav.push('player');
+      void player.playCandidate(source, candidate, b, ep);
+    },
+    [leave],
+  );
   const addSource = useCallback(() => {
     setSheet(undefined);
     leave();
@@ -208,14 +296,22 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
     const want = ask.current;
     if (!want || !base) return;
     ask.current = undefined;
-    const ep = want.season !== undefined && want.episode !== undefined ? { season: want.season, episode: want.episode } : series ? latest.current.target.ep : undefined;
+    const ep =
+      want.season !== undefined && want.episode !== undefined
+        ? { season: want.season, episode: want.episode }
+        : series
+          ? latest.current.target.ep
+          : undefined;
     openSources(ep);
   }, [base, series, openSources]);
 
   const onPlay = useCallback(() => play(latest.current.target.ep), [play]);
+  const onStartOver = useCallback(() => play(latest.current.target.ep, true), [play]);
   const onSources = useCallback(() => {
     const ep = latest.current.target.ep;
-    const name = ep ? latest.current.episodes?.find((e) => e.season === ep.season && e.episode === ep.episode)?.name : undefined;
+    const name = ep
+      ? latest.current.episodes?.find((e) => e.season === ep.season && e.episode === ep.episode)?.name
+      : undefined;
     openSources(ep, name);
   }, [openSources]);
   const watched = !series && !!entries[id]?.watched;
@@ -240,95 +336,242 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
   const onRetryEpisodes = useCallback(() => setEpTries((n) => n + 1), []);
 
   // ── More like this ──
-  const similar = useMemo((): CardItem[] => (detail?.similar ?? []).map((x) => (x.poster ? { id: x.id, title: x.name, image: x.poster } : { id: x.id, title: x.name })), [detail]);
-  const onPressSimilar = useCallback((_row: string, pos: number) => {
-    const next = latest.current.base && (latest.current.base as TitleDetail).similar?.[pos];
-    if (next) { leave(); nav.push('title', { id: next.id }); }
-  }, [leave]);
+  const similar = useMemo(
+    (): CardItem[] =>
+      (detail?.similar ?? []).map((x) =>
+        x.poster ? { id: x.id, title: x.name, image: x.poster } : { id: x.id, title: x.name },
+      ),
+    [detail],
+  );
+  const onPressSimilar = useCallback(
+    (_row: string, pos: number) => {
+      const next = latest.current.base && (latest.current.base as TitleDetail).similar?.[pos];
+      if (next) {
+        leave();
+        nav.push('title', { id: next.id });
+      }
+    },
+    [leave],
+  );
   const noop = useCallback(() => undefined, []);
 
   const resumeShown = useMemo(() => {
     const r = target.resume;
     const left = r ? minutesLeft(r.position, r.duration) : undefined;
-    return r && r.duration && left !== undefined ? { fraction: r.position / r.duration, text: t.left.replace('{t}', formatRuntime(left)) } : undefined;
+    return r && r.duration && left !== undefined
+      ? { fraction: r.position / r.duration, text: t.left.replace('{t}', formatRuntime(left)) }
+      : undefined;
   }, [target, t]);
 
   // ── Drawing ──
   if (!base) {
     return (
-      <View style={{ flex: 1, paddingLeft: u.gutter, paddingRight: u.gutter, paddingTop: frame.top + (u.stacked ? 24 : u.px(240)) }} testID="screen-title">
-        {!id || failed
-          ? <>
-              <Text variant="title" style={{ marginBottom: u.stacked ? 8 : u.px(16) }} testID="title-failed">{id ? t.loadFailed : t.missing}</Text>
-              {id ? <FocusGroup style={{ flexDirection: 'row', marginTop: u.stacked ? 12 : u.px(24) }}>
-                <Button label={t.retry} focusKey="title-retry" onPress={() => setTries((n) => n + 1)} testID="title-retry" />
-              </FocusGroup> : null}
-            </>
-          : <View testID="title-loading">
-              <View style={{ width: u.stacked ? 220 : u.px(640), height: u.stacked ? 28 : u.px(72), borderRadius: u.radius.poster, backgroundColor: color.stone, marginBottom: u.stacked ? 14 : u.px(28) }} />
-              <View style={{ width: u.stacked ? 160 : u.px(420), height: u.stacked ? 14 : u.px(24), borderRadius: u.radius.poster, backgroundColor: color.stone, marginBottom: u.stacked ? 24 : u.px(48) }} />
-              <View style={{ flexDirection: 'row' }}>
-                <View style={{ width: u.stacked ? 120 : u.px(200), height: u.button, borderRadius: u.radius.pill, backgroundColor: color.stone, marginRight: u.px(20) }} />
-                <View style={{ width: u.stacked ? 120 : u.px(200), height: u.button, borderRadius: u.radius.pill, backgroundColor: color.stone }} />
-              </View>
-            </View>}
+      <View
+        style={{
+          flex: 1,
+          paddingLeft: u.gutter,
+          paddingRight: u.gutter,
+          paddingTop: frame.top + (u.stacked ? 24 : u.px(240)),
+        }}
+        testID="screen-title"
+      >
+        {!id || failed ? (
+          <>
+            <Text variant="title" style={{ marginBottom: u.stacked ? 8 : u.px(16) }} testID="title-failed">
+              {id ? t.loadFailed : t.missing}
+            </Text>
+            {id ? (
+              <FocusGroup style={{ flexDirection: 'row', marginTop: u.stacked ? 12 : u.px(24) }}>
+                <Button
+                  label={t.retry}
+                  focusKey="title-retry"
+                  onPress={() => setTries((n) => n + 1)}
+                  testID="title-retry"
+                />
+              </FocusGroup>
+            ) : null}
+          </>
+        ) : (
+          <View testID="title-loading">
+            <View
+              style={{
+                width: u.stacked ? 220 : u.px(640),
+                height: u.stacked ? 28 : u.px(72),
+                borderRadius: u.radius.poster,
+                backgroundColor: color.stone,
+                marginBottom: u.stacked ? 14 : u.px(28),
+              }}
+            />
+            <View
+              style={{
+                width: u.stacked ? 160 : u.px(420),
+                height: u.stacked ? 14 : u.px(24),
+                borderRadius: u.radius.poster,
+                backgroundColor: color.stone,
+                marginBottom: u.stacked ? 24 : u.px(48),
+              }}
+            />
+            <View style={{ flexDirection: 'row' }}>
+              <View
+                style={{
+                  width: u.stacked ? 120 : u.px(200),
+                  height: u.button,
+                  borderRadius: u.radius.pill,
+                  backgroundColor: color.stone,
+                  marginRight: u.px(20),
+                }}
+              />
+              <View
+                style={{
+                  width: u.stacked ? 120 : u.px(200),
+                  height: u.button,
+                  borderRadius: u.radius.pill,
+                  backgroundColor: color.stone,
+                }}
+              />
+            </View>
+          </View>
+        )}
       </View>
     );
   }
 
   const resume = target.resume;
-  const playLabel = series && target.ep
-    ? (resume ? t.continueEpisode : t.playEpisode).replace('{ep}', code(t, target.ep))
-    : resume ? t.continue : t.play;
-  const cast = (detail?.cast ?? []).slice(0, u.stacked ? 15 : Math.max(1, Math.floor((u.width - frame.rail - u.gutter * 2) / (castWidth(u) + u.gap))));
+  const playLabel =
+    series && target.ep
+      ? (resume ? t.continueEpisode : t.playEpisode).replace('{ep}', code(t, target.ep))
+      : resume
+        ? t.continue
+        : t.play;
+  const cast = (detail?.cast ?? []).slice(
+    0,
+    u.stacked ? 15 : Math.max(1, Math.floor((u.width - frame.rail - u.gutter * 2) / (castWidth(u) + u.gap))),
+  );
   return (
     <View style={{ flex: 1 }} testID="screen-title">
-      <ScrollView ref={scroll} style={{ flex: 1 }} scrollEventThrottle={64} showsVerticalScrollIndicator={false}
-        onLayout={(e) => { viewH.current = e.nativeEvent.layout.height; look(); }}
-        onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; look(); }}>
+      <ScrollView
+        ref={scroll}
+        style={{ flex: 1 }}
+        scrollEventThrottle={64}
+        showsVerticalScrollIndicator={false}
+        onLayout={(e) => {
+          viewH.current = e.nativeEvent.layout.height;
+          look();
+        }}
+        onScroll={(e) => {
+          scrollY.current = e.nativeEvent.contentOffset.y;
+          look();
+        }}
+      >
         <RevealContext.Provider value={reveal}>
           <View ref={body} style={{ paddingBottom: frame.bottom + (u.stacked ? 32 : u.px(96)) }}>
-            {u.stacked ? null : <HeaderArt uri={detail?.backdrop ?? base.backdrop} u={u} width={u.width - frame.rail} />}
-            <Header title={base} detail={detail} frame={frame} playLabel={playLabel}
-              {...(resumeShown ? { resume: resumeShown } : {})}
-              {...(series ? {} : { watched, onWatched })} fav={fav} onPlay={onPlay} onSources={onSources} onFav={onFav} />
-            {failed && !detail
-              ? <View style={{ paddingHorizontal: u.gutter, marginBottom: u.stacked ? 16 : u.px(32) }}>
-                  <Text variant="body" tone="ash" style={{ marginBottom: u.stacked ? 10 : u.px(16) }}>{t.loadFailed}</Text>
-                  <FocusGroup style={{ flexDirection: 'row' }}><Button label={t.retry} focusKey="title-retry" onPress={() => setTries((n) => n + 1)} testID="title-retry" /></FocusGroup>
-                </View>
-              : null}
-            {series && season !== undefined
-              ? <View style={{ marginTop: u.stacked ? 20 : 0 }}>
-                  <Episodes u={u} seasons={seasons} season={season} onSeason={onSeason} episodes={episodes} marks={marks}
-                    mountLimit={limit} imagesFrom={win.from} imagesTo={win.to} onRetry={onRetryEpisodes}
-                    onPlay={onEpisodePlay} onSources={openSources} onWatched={onEpisodeWatched} onFocusRow={onFocusRow} rowsRef={rowsNode} onRowsLayout={look} />
-                </View>
-              : null}
-            {cast.length
-              ? <View ref={castNode} style={{ marginTop: u.stacked ? 16 : u.px(40) }} testID="title-cast" onLayout={look}>
-                  <Text variant="heading" accessibilityRole="header" style={{ paddingLeft: u.gutter, marginBottom: u.stacked ? 10 : u.px(20) }}>{t.cast}</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} scrollEnabled={u.stacked} contentContainerStyle={{ paddingLeft: u.gutter, paddingRight: u.gutter }}>
-                    {cast.map((c, i) => <Person key={`${i}${c.name}`} name={c.name} role={c.role} photo={c.photo} u={u} images={win.cast} />)}
-                  </ScrollView>
-                </View>
-              : null}
-            {similar.length
-              ? <View ref={simNode} style={{ marginTop: u.stacked ? 16 : u.px(40) }} onLayout={look}>
-                  <Row id="similar" focusPrefix="title-similar" title={t.similar} shape="poster" items={similar} inset={u.gutter}
-                    mounted images={win.similar} {...(posIn(saved?.focus, 'title-similar-') ? { minMount: posIn(saved?.focus, 'title-similar-') } : {})}
-                    onFocusItem={noop} onPressItem={onPressSimilar} />
-                </View>
-              : null}
+            {u.stacked ? null : (
+              <HeaderArt uri={detail?.backdrop ?? base.backdrop} u={u} width={u.width - frame.rail} />
+            )}
+            <Header
+              title={base}
+              detail={detail}
+              frame={frame}
+              playLabel={playLabel}
+              {...(resumeShown ? { resume: resumeShown, onStartOver } : {})}
+              {...(series ? {} : { watched, onWatched })}
+              fav={fav}
+              onPlay={onPlay}
+              onSources={onSources}
+              onFav={onFav}
+            />
+            {failed && !detail ? (
+              <View style={{ paddingHorizontal: u.gutter, marginBottom: u.stacked ? 16 : u.px(32) }}>
+                <Text variant="body" tone="ash" style={{ marginBottom: u.stacked ? 10 : u.px(16) }}>
+                  {t.loadFailed}
+                </Text>
+                <FocusGroup style={{ flexDirection: 'row' }}>
+                  <Button
+                    label={t.retry}
+                    focusKey="title-retry"
+                    onPress={() => setTries((n) => n + 1)}
+                    testID="title-retry"
+                  />
+                </FocusGroup>
+              </View>
+            ) : null}
+            {series && season !== undefined ? (
+              <View style={{ marginTop: u.stacked ? 20 : 0 }}>
+                <Episodes
+                  u={u}
+                  seasons={seasons}
+                  season={season}
+                  onSeason={onSeason}
+                  episodes={episodes}
+                  marks={marks}
+                  mountLimit={limit}
+                  imagesFrom={win.from}
+                  imagesTo={win.to}
+                  onRetry={onRetryEpisodes}
+                  onPlay={onEpisodePlay}
+                  onSources={openSources}
+                  onWatched={onEpisodeWatched}
+                  onFocusRow={onFocusRow}
+                  rowsRef={rowsNode}
+                  onRowsLayout={look}
+                />
+              </View>
+            ) : null}
+            {cast.length ? (
+              <View ref={castNode} style={{ marginTop: u.stacked ? 16 : u.px(40) }} testID="title-cast" onLayout={look}>
+                <Text
+                  variant="heading"
+                  accessibilityRole="header"
+                  style={{ paddingLeft: u.gutter, marginBottom: u.stacked ? 10 : u.px(20) }}
+                >
+                  {t.cast}
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  scrollEnabled={u.stacked}
+                  contentContainerStyle={{ paddingLeft: u.gutter, paddingRight: u.gutter }}
+                >
+                  {cast.map((c, i) => (
+                    <Person key={`${i}${c.name}`} name={c.name} role={c.role} photo={c.photo} u={u} images={win.cast} />
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
+            {similar.length ? (
+              <View ref={simNode} style={{ marginTop: u.stacked ? 16 : u.px(40) }} onLayout={look}>
+                <Row
+                  id="similar"
+                  focusPrefix="title-similar"
+                  title={t.similar}
+                  shape="poster"
+                  items={similar}
+                  inset={u.gutter}
+                  mounted
+                  images={win.similar}
+                  {...(posIn(saved?.focus, 'title-similar-')
+                    ? { minMount: posIn(saved?.focus, 'title-similar-') }
+                    : {})}
+                  onFocusItem={noop}
+                  onPressItem={onPressSimilar}
+                />
+              </View>
+            ) : null}
           </View>
         </RevealContext.Provider>
       </ScrollView>
-      {sheet?.kind === 'sources'
-        ? <SourcesSheet title={base} {...(sheet.ep ? { ep: sheet.ep } : {})} {...(sheet.subtitle ? { subtitle: sheet.subtitle } : {})}
-            onClose={closeSheet} onPick={pick} onAddSource={addSource} />
-        : sheet?.kind === 'add'
-          ? <AddSourceSheet onClose={closeSheet} onAddSource={addSource} />
-          : null}
+      {sheet?.kind === 'sources' ? (
+        <SourcesSheet
+          title={base}
+          {...(sheet.ep ? { ep: sheet.ep } : {})}
+          {...(sheet.subtitle ? { subtitle: sheet.subtitle } : {})}
+          onClose={closeSheet}
+          onPick={pick}
+          onAddSource={addSource}
+        />
+      ) : sheet?.kind === 'add' ? (
+        <AddSourceSheet onClose={closeSheet} onAddSource={addSource} />
+      ) : null}
     </View>
   );
 }
@@ -336,15 +579,42 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
 const castWidth = (u: Ui): number => (u.stacked ? 84 : u.px(150));
 
 /** One cast member: not focusable (there is no person page), so the remote skips the row. */
-function Person({ name, role, photo, u, images }: { name: string; role?: string; photo?: string; u: Ui; images: boolean }): ReactElement {
+function Person({
+  name,
+  role,
+  photo,
+  u,
+  images,
+}: {
+  name: string;
+  role?: string;
+  photo?: string;
+  u: Ui;
+  images: boolean;
+}): ReactElement {
   const w = castWidth(u);
   return (
     <View style={{ width: w, marginRight: u.gap }}>
-      <View style={{ width: w, height: w, borderRadius: u.radius.pill, overflow: 'hidden', backgroundColor: color.stone, marginBottom: u.stacked ? 6 : u.px(12) }}>
+      <View
+        style={{
+          width: w,
+          height: w,
+          borderRadius: u.radius.pill,
+          overflow: 'hidden',
+          backgroundColor: color.stone,
+          marginBottom: u.stacked ? 6 : u.px(12),
+        }}
+      >
         <Img uri={photo} ready={images} width={w} height={w} />
       </View>
-      <Text variant="caption" numberOfLines={2}>{name}</Text>
-      {role ? <Text variant="caption" tone="ash" numberOfLines={2}>{role}</Text> : null}
+      <Text variant="caption" numberOfLines={2}>
+        {name}
+      </Text>
+      {role ? (
+        <Text variant="caption" tone="ash" numberOfLines={2}>
+          {role}
+        </Text>
+      ) : null}
     </View>
   );
 }

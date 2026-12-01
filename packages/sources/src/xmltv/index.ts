@@ -8,7 +8,13 @@ import type { LiveRow } from '../core/library';
 import { abortError, isAbort, pacer } from '../core/util';
 import type { GuideData } from './guide';
 
-export interface Prog { start: number; stop: number; title: string; desc: string; i: number }
+export interface Prog {
+  start: number;
+  stop: number;
+  title: string;
+  desc: string;
+  i: number;
+}
 
 const LIMITS = { programmes: 500_000, perChannel: 1200, title: 300, desc: 1000, depth: 32 };
 const FILLERS = new Set(['epg non disponibile', 'no information', 'nessuna informazione', 'no programme information']);
@@ -17,7 +23,14 @@ const FILLERS = new Set(['epg non disponibile', 'no information', 'nessuna infor
 export function parseXmltvTime(s: string | undefined): number {
   const m = s ? /^\s*(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?(\d{2})?\s*(?:([+-])(\d{2}):?(\d{2}))?/.exec(s) : null;
   if (!m) return NaN;
-  const [y, mo, d, h, mi, se] = [m[1], m[2], m[3], m[4], m[5], m[6]].map((v) => Number(v || 0)) as [number, number, number, number, number, number];
+  const [y, mo, d, h, mi, se] = [m[1], m[2], m[3], m[4], m[5], m[6]].map((v) => Number(v || 0)) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
   if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 24 || mi > 59 || se > 60) return NaN;
   const off = m[7] ? (Number(m[8]) * 60 + Number(m[9])) * (m[7] === '-' ? -1 : 1) : 0;
   return Date.UTC(y, mo - 1, d, h, mi, se) / 1000 - off * 60;
@@ -33,23 +46,35 @@ async function gunzip(src: Body): Promise<Body> {
       (async () => {
         for (let c = await src.read(); c; c = await src.read()) await w.write(c as Uint8Array<ArrayBuffer>);
         await w.close();
-      })().then(undefined, (e) => { w.abort(e).then(undefined, () => undefined); });
+      })().then(undefined, (e) => {
+        w.abort(e).then(undefined, () => undefined);
+      });
       return {
         read: () => r.read().then((x) => (x.done ? undefined : x.value)),
-        cancel: () => { src.cancel(); r.cancel().then(undefined, () => undefined); },
+        cancel: () => {
+          src.cancel();
+          r.cancel().then(undefined, () => undefined);
+        },
       };
-    } catch (_e) { /* the engine has no gzip: fflate below */ }
+    } catch (_e) {
+      /* the engine has no gzip: fflate below */
+    }
   }
   const { Gunzip } = await import('fflate');
   const q: Uint8Array[] = [];
-  const g = new Gunzip((chunk) => { if (chunk.length) q.push(chunk); });
+  const g = new Gunzip((chunk) => {
+    if (chunk.length) q.push(chunk);
+  });
   let done = false;
   return {
     async read() {
       while (!q.length && !done) {
         const c = await src.read();
         if (c) g.push(c);
-        else { done = true; g.push(new Uint8Array(0), true); }
+        else {
+          done = true;
+          g.push(new Uint8Array(0), true);
+        }
       }
       return q.shift();
     },
@@ -76,12 +101,24 @@ export function trim(list: Prog[], now: number): Prog[] {
 async function peek(body: Body, min: number): Promise<{ head: Uint8Array; body: Body }> {
   const parts: Uint8Array[] = [];
   let n = 0;
-  for (let c: Uint8Array | undefined; n < min && (c = await body.read()); ) { parts.push(c); n += c.length; }
+  for (let c: Uint8Array | undefined; n < min && (c = await body.read());) {
+    parts.push(c);
+    n += c.length;
+  }
   const head = new Uint8Array(n);
   let off = 0;
-  for (const p of parts) { head.set(p, off); off += p.length; }
+  for (const p of parts) {
+    head.set(p, off);
+    off += p.length;
+  }
   let replayed = false;
-  return { head, body: { read: () => (replayed || !n ? body.read() : ((replayed = true), Promise.resolve(head))), cancel: () => body.cancel() } };
+  return {
+    head,
+    body: {
+      read: () => (replayed || !n ? body.read() : ((replayed = true), Promise.resolve(head))),
+      cancel: () => body.cancel(),
+    },
+  };
 }
 
 /** UTF-16 BOM or the XML declaration's encoding; UTF-8 otherwise. */
@@ -92,7 +129,11 @@ function decoderFor(b: Uint8Array): TextDecoder {
   for (let i = 0; i < b.length && i < 256; i++) head += String.fromCharCode(b[i]!);
   const m = /<\?xml[^>]*?encoding\s*=\s*["']([A-Za-z0-9._:-]+)["']/.exec(head);
   if (m && m[1] && !/^utf-?8$/i.test(m[1])) {
-    try { return new TextDecoder(m[1]); } catch (_e) { /* unknown label: UTF-8 */ }
+    try {
+      return new TextDecoder(m[1]);
+    } catch (_e) {
+      /* unknown label: UTF-8 */
+    }
   }
   return new TextDecoder('utf-8');
 }
@@ -101,57 +142,83 @@ function decoderFor(b: Uint8Array): TextDecoder {
  * Parses one XMLTV body into `into` (programmes per owned channel id, lowercased, not yet deduped). `owned` maps each
  * channel to the start of its window, which ends at `to`. Returns true when a cap stopped it.
  */
-export async function parseXmltv(raw: Body, owned: ReadonlyMap<string, number>, now: number, to: number, into: Map<string, Prog[]>, signal: AbortSignal): Promise<boolean> {
+export async function parseXmltv(
+  raw: Body,
+  owned: ReadonlyMap<string, number>,
+  now: number,
+  to: number,
+  into: Map<string, Prog[]>,
+  signal: AbortSignal,
+): Promise<boolean> {
   let { head, body } = await peek(raw, 2);
   if (head[0] === 0x1f && head[1] === 0x8b) body = await gunzip(body);
   ({ head, body } = await peek(body, 256));
   const dec = decoderFor(head);
-  let from = 0, total = 0, depth = 0, capped = false, stop = false, seq = 0;
+  let from = 0,
+    total = 0,
+    depth = 0,
+    capped = false,
+    stop = false,
+    seq = 0;
   /** 0 outside, 1 kept programme, 2 skipped programme. */
   let mode = 0;
-  let field: '' | 'title' | 'desc' = '', text = '';
-  let ch = '', start = 0, end = 0, title: string | undefined, desc: string | undefined;
+  let field: '' | 'title' | 'desc' = '',
+    text = '';
+  let ch = '',
+    start = 0,
+    end = 0,
+    title: string | undefined,
+    desc: string | undefined;
 
-  const parser = new Parser({
-    onopentag(name, a) {
-      if (stop) return;
-      if (++depth > LIMITS.depth) { stop = capped = true; return; }
-      if (mode === 0 && name === 'programme') {
-        ch = (a.channel || '').trim().toLowerCase();
-        const f = owned.get(ch);
-        start = parseXmltvTime(a.start);
-        end = a.stop ? parseXmltvTime(a.stop) : 0;
-        mode = f !== undefined && start === start && end === end && start < to ? 1 : 2;
-        from = f || 0;
-        title = desc = undefined;
-      } else if (mode === 1 && ((name === 'title' && title === undefined) || (name === 'desc' && desc === undefined))) {
-        field = name;
-        text = '';
-      }
-    },
-    ontext(t) {
-      if (field && text.length < LIMITS.desc) text += t;
-    },
-    onclosetag(name) {
-      if (stop) return;
-      depth--;
-      if (field && name === field) {
-        const v = text.trim();
-        if (field === 'title') title = v.slice(0, LIMITS.title);
-        else desc = v.slice(0, LIMITS.desc);
-        field = '';
-      } else if (name === 'programme' && mode) {
-        if (mode === 1 && title && (!end || end > from) && (!end || end > start)) {
-          let list = into.get(ch);
-          if (!list) into.set(ch, (list = []));
-          list.push({ start, stop: end, title, desc: desc || '', i: seq++ });
-          if (list.length >= 2 * LIMITS.perChannel) into.set(ch, trim(list, now));
-          if (++total >= LIMITS.programmes) stop = capped = true;
+  const parser = new Parser(
+    {
+      onopentag(name, a) {
+        if (stop) return;
+        if (++depth > LIMITS.depth) {
+          stop = capped = true;
+          return;
         }
-        mode = 0;
-      }
+        if (mode === 0 && name === 'programme') {
+          ch = (a.channel || '').trim().toLowerCase();
+          const f = owned.get(ch);
+          start = parseXmltvTime(a.start);
+          end = a.stop ? parseXmltvTime(a.stop) : 0;
+          mode = f !== undefined && start === start && end === end && start < to ? 1 : 2;
+          from = f || 0;
+          title = desc = undefined;
+        } else if (
+          mode === 1 &&
+          ((name === 'title' && title === undefined) || (name === 'desc' && desc === undefined))
+        ) {
+          field = name;
+          text = '';
+        }
+      },
+      ontext(t) {
+        if (field && text.length < LIMITS.desc) text += t;
+      },
+      onclosetag(name) {
+        if (stop) return;
+        depth--;
+        if (field && name === field) {
+          const v = text.trim();
+          if (field === 'title') title = v.slice(0, LIMITS.title);
+          else desc = v.slice(0, LIMITS.desc);
+          field = '';
+        } else if (name === 'programme' && mode) {
+          if (mode === 1 && title && (!end || end > from) && (!end || end > start)) {
+            let list = into.get(ch);
+            if (!list) into.set(ch, (list = []));
+            list.push({ start, stop: end, title, desc: desc || '', i: seq++ });
+            if (list.length >= 2 * LIMITS.perChannel) into.set(ch, trim(list, now));
+            if (++total >= LIMITS.programmes) stop = capped = true;
+          }
+          mode = 0;
+        }
+      },
     },
-  }, { xmlMode: true, decodeEntities: true });
+    { xmlMode: true, decodeEntities: true },
+  );
 
   const tick = pacer(signal);
   try {
@@ -190,7 +257,11 @@ export function dedupe(list: Prog[], from: number): Prog[] {
 }
 
 /** Downloads every URL in turn and builds the guide for `live`. Undefined when nothing usable arrived. */
-export async function ingestGuide(urls: string[], live: LiveRow[], o: { signal: AbortSignal; scope?: string; now?: number }): Promise<GuideData | undefined> {
+export async function ingestGuide(
+  urls: string[],
+  live: LiveRow[],
+  o: { signal: AbortSignal; scope?: string; now?: number },
+): Promise<GuideData | undefined> {
   const now = o.now ?? Math.floor(Date.now() / 1000);
   // Each guide channel from its own catch-up start (at most 7 days back), else 6 hours back.
   const owned = new Map<string, number>();
@@ -223,7 +294,12 @@ export async function ingestGuide(urls: string[], live: LiveRow[], o: { signal: 
       const kept = dedupe(trim(list, now), owned.get(r.epg)!);
       b = data.b.length;
       blockOf.set(r.epg, b);
-      data.b.push([kept.map((p) => p.start), kept.map((p) => p.stop), kept.map((p) => p.title), kept.map((p) => p.desc)]);
+      data.b.push([
+        kept.map((p) => p.start),
+        kept.map((p) => p.stop),
+        kept.map((p) => p.title),
+        kept.map((p) => p.desc),
+      ]);
       await tick();
     }
     data.ids.push(r.id);

@@ -16,8 +16,10 @@ export function mulberry32(a) {
 /** 32-bit finalizer (murmur3 fmix32) over seed, salt and index. */
 export function mix(seed, salt, i) {
   let h = (seed ^ Math.imul(salt, 0x9e3779b1) ^ Math.imul(i + 1, 0x85ebca6b)) >>> 0;
-  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b);
-  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
   h ^= h >>> 16;
   return h >>> 0;
 }
@@ -35,8 +37,19 @@ export function rng(seed, salt, i) {
 
 /** Salts per entity kind (any distinct constants). */
 export const SALT = {
-  liveCat: 11, live: 12, vodCat: 21, vod: 22, vodWork: 23, seriesCat: 31, series: 32, episode: 33,
-  epg: 41, prog: 42, stalker: 51, meta: 61, layout: 71,
+  liveCat: 11,
+  live: 12,
+  vodCat: 21,
+  vod: 22,
+  vodWork: 23,
+  seriesCat: 31,
+  series: 32,
+  episode: 33,
+  epg: 41,
+  prog: 42,
+  stalker: 51,
+  meta: 61,
+  layout: 71,
 };
 
 const B36 = '0123456789abcdefghijklmnopqrstuvwxyz';

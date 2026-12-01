@@ -4,7 +4,10 @@ import { StreamError } from './types';
 import type { Format, OpenResult, Playback, PlaybackState, PlayFailure, Preferences, Stream, Track } from './types';
 
 export type EngineEvent =
-  | { type: 'state'; patch: Partial<Pick<PlaybackState, 'status' | 'position' | 'duration' | 'audio' | 'text' | 'audioId' | 'textId'>> }
+  | {
+      type: 'state';
+      patch: Partial<Pick<PlaybackState, 'status' | 'position' | 'duration' | 'audio' | 'text' | 'audioId' | 'textId'>>;
+    }
   | { type: 'seeked' }
   /** Only after open() resolved: a drop, a decode error. */
   | { type: 'failed'; failure: PlayFailure };
@@ -40,14 +43,23 @@ const BUSY: PlayFailure = { reason: 'busy', detail: 'Another window of the app i
 const OFFLINE: PlayFailure = { reason: 'offline', detail: 'The device is offline' };
 
 export function toFailure(e: unknown): PlayFailure {
-  if (e instanceof StreamError) return e.status === undefined ? { reason: e.reason, detail: e.detail } : { reason: e.reason, detail: e.detail, status: e.status };
+  if (e instanceof StreamError)
+    return e.status === undefined
+      ? { reason: e.reason, detail: e.detail }
+      : { reason: e.reason, detail: e.detail, status: e.status };
   // Anything else may carry a URL in its message: never copied.
   return { reason: 'network', detail: 'The stream could not be opened' };
 }
 
 export function httpError(status: number): StreamError {
-  if (status === 404 || status === 410) return new StreamError('not-found', `HTTP ${status}: the stream does not exist`, status);
-  if (status >= 400 && status < 500) return new StreamError('refused', `HTTP ${status}: the server refused the stream (expired, forbidden or account full)`, status);
+  if (status === 404 || status === 410)
+    return new StreamError('not-found', `HTTP ${status}: the stream does not exist`, status);
+  if (status >= 400 && status < 500)
+    return new StreamError(
+      'refused',
+      `HTTP ${status}: the server refused the stream (expired, forbidden or account full)`,
+      status,
+    );
   if (status === 509) return new StreamError('refused', 'HTTP 509: the account is over its limit', status);
   return new StreamError('network', `HTTP ${status}: the server failed`, status);
 }
@@ -55,33 +67,73 @@ export function httpError(status: number): StreamError {
 /** Why a response is not media of `format` (an HTML page, a placeholder video, an empty answer), or undefined. */
 export function notMedia(format: Format, contentType: string | null, head?: Uint8Array): string | undefined {
   const ct = (contentType ?? '').split(';')[0]!.trim().toLowerCase();
-  if (/^(text\/html|application\/json|image\/)/.test(ct) || (ct.indexOf('text/') === 0 && format !== 'hls')) return `The server answered ${ct}, not a video`;
-  if (format === 'ts' && /^video\/(mp4|webm|x-matroska)$/.test(ct)) return 'The server answered with another video instead of the stream';
+  if (/^(text\/html|application\/json|image\/)/.test(ct) || (ct.indexOf('text/') === 0 && format !== 'hls'))
+    return `The server answered ${ct}, not a video`;
+  if (format === 'ts' && /^video\/(mp4|webm|x-matroska)$/.test(ct))
+    return 'The server answered with another video instead of the stream';
   if (!head) return undefined;
   if (head.length === 0) return 'The server answered with nothing';
   let i = 0;
   while (i < head.length && head[i]! <= 0x20) i++;
   if (head[i] === 0x3c || head[i] === 0x7b) return 'The server answered with a page, not a video'; // '<' or '{'
   if (format === 'ts' && head.length >= 188) {
-    for (let k = 0; k < 188; k++) if (head[k] === 0x47 && (head.length < k + 189 || head[k + 188] === 0x47)) return undefined;
+    for (let k = 0; k < 188; k++)
+      if (head[k] === 0x47 && (head.length < k + 189 || head[k + 188] === 0x47)) return undefined;
     return 'The answer is not an MPEG-TS stream';
   }
   return undefined;
 }
 
 // ISO 639-2 codes whose first two letters are not the ISO 639-1 code.
-const ALIAS: Record<string, string> = { ger: 'de', deu: 'de', spa: 'es', dut: 'nl', nld: 'nl', gre: 'el', ell: 'el', chi: 'zh', zho: 'zh', alb: 'sq', sqi: 'sq', rum: 'ro', ron: 'ro', per: 'fa', fas: 'fa', cze: 'cs', ces: 'cs', heb: 'he', jpn: 'ja', swe: 'sv', ukr: 'uk', srp: 'sr', slv: 'sl', slo: 'sk', slk: 'sk', dan: 'da', fin: 'fi', kor: 'ko', vie: 'vi' };
-const lang = (l: string | undefined) => { const p = (l ?? '').toLowerCase().split(/[-_]/)[0]!; return ALIAS[p] ?? p.slice(0, 2); };
+const ALIAS: Record<string, string> = {
+  ger: 'de',
+  deu: 'de',
+  spa: 'es',
+  dut: 'nl',
+  nld: 'nl',
+  gre: 'el',
+  ell: 'el',
+  chi: 'zh',
+  zho: 'zh',
+  alb: 'sq',
+  sqi: 'sq',
+  rum: 'ro',
+  ron: 'ro',
+  per: 'fa',
+  fas: 'fa',
+  cze: 'cs',
+  ces: 'cs',
+  heb: 'he',
+  jpn: 'ja',
+  swe: 'sv',
+  ukr: 'uk',
+  srp: 'sr',
+  slv: 'sl',
+  slo: 'sk',
+  slk: 'sk',
+  dan: 'da',
+  fin: 'fi',
+  kor: 'ko',
+  vie: 'vi',
+};
+const lang = (l: string | undefined) => {
+  const p = (l ?? '').toLowerCase().split(/[-_]/)[0]!;
+  return ALIAS[p] ?? p.slice(0, 2);
+};
 const pick = (tracks: Track[], langs: string[]) => {
-  for (const l of langs) { const t = tracks.find((x) => !!x.language && lang(x.language) === lang(l)); if (t) return t; }
+  for (const l of langs) {
+    const t = tracks.find((x) => !!x.language && lang(x.language) === lang(l));
+    if (t) return t;
+  }
   return undefined;
 };
 
 /** Settles with `p`, or rejects as soon as `signal` aborts: a superseded open never waits for a slow resolve. */
-const until = <T>(p: Promise<T>, signal: AbortSignal) => new Promise<T>((ok, ko) => {
-  signal.addEventListener('abort', () => ko(new StreamError('network', 'Aborted')));
-  p.then(ok, ko);
-});
+const until = <T>(p: Promise<T>, signal: AbortSignal) =>
+  new Promise<T>((ok, ko) => {
+    signal.addEventListener('abort', () => ko(new StreamError('network', 'Aborted')));
+    p.then(ok, ko);
+  });
 
 const blank = (): PlaybackState => ({ status: 'idle', position: 0, duration: 0, live: false, audio: [], text: [] });
 
@@ -113,8 +165,16 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   let seekTo: number | undefined;
 
   /** Releases the tab slot once the engine confirmed its close and nothing else is open or opening. */
-  const idle = (closed: boolean) => { if (closed && !pending && !active) slot?.release(); };
-  const closeEngine = () => (closing = closing.then(() => engine.close().catch(() => false)).then((ok) => { idle(ok); return ok; }));
+  const idle = (closed: boolean) => {
+    if (closed && !pending && !active) slot?.release();
+  };
+  const closeEngine = () =>
+    (closing = closing
+      .then(() => engine.close().catch(() => false))
+      .then((ok) => {
+        idle(ok);
+        return ok;
+      }));
   const supersede = () => {
     pending?.abort();
     pending = undefined;
@@ -149,7 +209,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     }
     if (!applied.text && state.text.length) {
       applied.text = true;
-      if (!manual.text) engine.selectText(prefs.text === 'off' ? null : pick(state.text, prefs.text)?.id ?? null);
+      if (!manual.text) engine.selectText(prefs.text === 'off' ? null : (pick(state.text, prefs.text)?.id ?? null));
     }
   };
 
@@ -191,9 +251,16 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
 
     const closed = await closeEngine();
     if (my !== gen) return stale(my);
-    if (!closed) return fail({ reason: 'network', detail: 'The previous stream did not confirm that it closed, so nothing was opened' }, false);
+    if (!closed)
+      return fail(
+        { reason: 'network', detail: 'The previous stream did not confirm that it closed, so nothing was opened' },
+        false,
+      );
     if (!shown()) {
-      await new Promise<void>((r) => { waiters.push(r); ac.signal.addEventListener('abort', () => r()); });
+      await new Promise<void>((r) => {
+        waiters.push(r);
+        ac.signal.addEventListener('abort', () => r());
+      });
       if (my !== gen) return stale(my);
     }
     if (slot) {
@@ -213,10 +280,13 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     set({ live: stream.live, ...(stream.startAt ? { position: stream.startAt } : {}) });
     try {
       // An engine may report a failure right after it resolved, before this continuation runs: it ends the open.
-      await until(new Promise<void>((ok, ko) => {
-        early = (f) => ko(new StreamError(f.reason, f.detail, f.status));
-        engine.open(stream, ac.signal, (e) => onEvent(my, e)).then(ok, ko);
-      }), ac.signal);
+      await until(
+        new Promise<void>((ok, ko) => {
+          early = (f) => ko(new StreamError(f.reason, f.detail, f.status));
+          engine.open(stream, ac.signal, (e) => onEvent(my, e)).then(ok, ko);
+        }),
+        ac.signal,
+      );
     } catch (e) {
       if (my !== gen) return stale(my);
       const ok = await closeEngine();
@@ -246,12 +316,19 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   platform.onNetwork((online) => {
     if (!online) {
       wentOffline = true;
-      if (dropped) { dropped = false; reopen = true; set({ failure: OFFLINE }); }
+      if (dropped) {
+        dropped = false;
+        reopen = true;
+        set({ failure: OFFLINE });
+      }
       return;
     }
     if (!wentOffline) return;
     wentOffline = false;
-    if (reopen && last) { reopen = false; void open(last); }
+    if (reopen && last) {
+      reopen = false;
+      void open(last);
+    }
   });
 
   slot?.onTaken(async () => {
@@ -265,8 +342,12 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   return {
     open,
     close,
-    pause: () => { if (active) engine.pause(); },
-    resume: () => { if (active) engine.resume(); },
+    pause: () => {
+      if (active) engine.pause();
+    },
+    resume: () => {
+      if (active) engine.resume();
+    },
     seek(seconds) {
       // Live or of unknown length: nothing to seek, and an engine would never confirm it.
       if (!active || state.live || !(state.duration > 0) || !(seconds >= 0)) return;
@@ -275,13 +356,25 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       set({ position: t });
       if (!seeking) runSeek();
     },
-    selectAudio(id) { if (!active) return; manual.audio = true; engine.selectAudio(id); },
-    selectText(id) { if (!active) return; manual.text = true; engine.selectText(id); },
-    setPreferences(p) { prefs = p; },
+    selectAudio(id) {
+      if (!active) return;
+      manual.audio = true;
+      engine.selectAudio(id);
+    },
+    selectText(id) {
+      if (!active) return;
+      manual.text = true;
+      engine.selectText(id);
+    },
+    setPreferences(p) {
+      prefs = p;
+    },
     state: () => state,
     subscribe(listener) {
       listeners.add(listener);
-      return () => { listeners.delete(listener); };
+      return () => {
+        listeners.delete(listener);
+      };
     },
   };
 }

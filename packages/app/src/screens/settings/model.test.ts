@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { SourceError } from '@monktv/sources';
-import { addErrorKey, addInput, audioChoice, audioPatch, syncDay, textChoice, textPatch, withCurrent } from './model';
+import {
+  accountLine,
+  addErrorKey,
+  addInput,
+  audioChoice,
+  audioPatch,
+  syncDay,
+  textChoice,
+  textPatch,
+  withCurrent,
+} from './model';
 
 describe('settings model', () => {
   it('maps addSource failures to messages', () => {
@@ -11,11 +21,28 @@ describe('settings model', () => {
   });
 
   it('sends only the fields the source asked for', () => {
-    const f = { url: '  http://h:1/  ', user: ' u ', pass: ' p ', mac: '' };
+    const f = { url: '  http://h:1/  ', user: ' u ', pass: ' p ', mac: '', epg: '' };
     expect(addInput({ ...f, url: ' ' }, [])).toBe('empty');
     expect(addInput(f, [])).toEqual({ url: 'http://h:1/' });
     expect(addInput(f, ['user', 'pass'])).toEqual({ url: 'http://h:1/', user: 'u', pass: ' p ' });
     expect(addInput(f, ['mac'])).toBe('missing');
+    expect(addInput({ ...f, epg: ' http://g/x.xml ' }, [], true)).toEqual({
+      url: 'http://h:1/',
+      epg: 'http://g/x.xml',
+      playlist: true,
+    });
+  });
+
+  it('shows the account end and the streams it allows', () => {
+    const now = Date.UTC(2026, 11, 1);
+    expect(accountLine(undefined, now)).toBeUndefined();
+    expect(accountLine({}, now)).toBeUndefined();
+    expect(accountLine({ expires: now / 1000 + 86400, connections: 1 }, now)).toEqual({
+      expires: now / 1000 + 86400,
+      expired: false,
+      connections: 1,
+    });
+    expect(accountLine({ expires: now / 1000 - 1 }, now)).toEqual({ expires: now / 1000 - 1, expired: true });
   });
 
   it('maps language choices to settings', () => {

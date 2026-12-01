@@ -31,7 +31,8 @@ export async function addSource(input: SourceInput, signal: AbortSignal, replace
     if (kind) claims.push(...kind.detect(input, url));
   }
   claims.sort((a, b) => b.score - a.score);
-  if (!claims.length) throw new SourceError('not-a-source', 'This is not a playlist, a panel or a server this app knows.');
+  if (!claims.length)
+    throw new SourceError('not-a-source', 'This is not a playlist, a panel or a server this app knows.');
   /** The error to report: the first one, unless it only said "not this kind" and a later one says more. */
   let failure: unknown;
   const notThis = (e: unknown): boolean => e instanceof SourceError && e.reason === 'not-a-source';
@@ -50,7 +51,11 @@ export async function addSource(input: SourceInput, signal: AbortSignal, replace
     } catch (e) {
       if (isAbort(e) || signal.aborted) throw abortError();
       if (failure === undefined || (notThis(failure) && !notThis(e))) failure = e;
-      if (e instanceof SourceError && (e.reason === 'auth' || e.reason === 'expired' || e.reason === 'blocked-here')) break;
+      if (
+        e instanceof SourceError &&
+        (e.reason === 'auth' || e.reason === 'expired' || e.reason === 'blocked-here' || e.reason === 'app-only')
+      )
+        break;
     }
   }
   throw failure instanceof SourceError ? failure : new SourceError('unreachable', 'The server could not be reached.');
@@ -71,26 +76,34 @@ export async function openSource(entry: SourceEntry): Promise<Source> {
  * Searches every source in parallel. `onResult` is called once per source: its candidates, its error, or 'unreachable'
  * after 8 s. After `signal` aborts no further result is reported.
  */
-export async function findAll(sources: Source[], query: TitleQuery, signal: AbortSignal,
-  onResult: FindListener): Promise<void> {
-  await Promise.all(sources.map(async (source) => {
-    const { controller, done } = childController(signal);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<never>((_r, reject) => {
-      timer = setTimeout(() => {
-        reject(new SourceError('unreachable', 'The source did not answer in time.'));
-        controller.abort();
-      }, FIND_TIMEOUT_MS);
-    });
-    let result: FindResult;
-    try {
-      result = { candidates: await Promise.race([source.find(query, controller.signal), late]) };
-    } catch (e) {
-      result = { error: e instanceof SourceError ? e : new SourceError('unreachable', 'The source could not search.') };
-    } finally {
-      clearTimeout(timer);
-      done();
-    }
-    if (!signal.aborted) onResult(source, result);
-  }));
+export async function findAll(
+  sources: Source[],
+  query: TitleQuery,
+  signal: AbortSignal,
+  onResult: FindListener,
+): Promise<void> {
+  await Promise.all(
+    sources.map(async (source) => {
+      const { controller, done } = childController(signal);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<never>((_r, reject) => {
+        timer = setTimeout(() => {
+          reject(new SourceError('unreachable', 'The source did not answer in time.'));
+          controller.abort();
+        }, FIND_TIMEOUT_MS);
+      });
+      let result: FindResult;
+      try {
+        result = { candidates: await Promise.race([source.find(query, controller.signal), late]) };
+      } catch (e) {
+        result = {
+          error: e instanceof SourceError ? e : new SourceError('unreachable', 'The source could not search.'),
+        };
+      } finally {
+        clearTimeout(timer);
+        done();
+      }
+      if (!signal.aborted) onResult(source, result);
+    }),
+  );
 }

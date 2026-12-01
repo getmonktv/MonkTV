@@ -16,6 +16,7 @@ export const platform = {
   kv: memoryKv(),
   secrets: memorySecrets(),
   onKey: keys.onKey,
+  watchKeys: keys.watchKeys,
   onVisibility: none,
   onNetwork: none,
   online: true,
@@ -29,6 +30,10 @@ export function Root(props: { children: ReactNode }): ReactNode {
   return props.children;
 }
 
-export function Gradient(_props: { colors: string[]; direction: 'up' | 'down' | 'left' | 'right'; style?: unknown }): ReactNode {
+export function Gradient(_props: {
+  colors: string[];
+  direction: 'up' | 'down' | 'left' | 'right';
+  style?: unknown;
+}): ReactNode {
   return null;
 }

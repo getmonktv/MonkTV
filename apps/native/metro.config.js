@@ -10,7 +10,11 @@ const { getDefaultConfig } = require('expo/metro-config');
 // environment (CI) wins. It is never logged.
 if (!process.env.EXPO_PUBLIC_TMDB_KEY) {
   let env = {};
-  try { env = parseEnv(fs.readFileSync(path.join(__dirname, '../../.env.local'), 'utf8')); } catch { /* no key: Cinemeta */ }
+  try {
+    env = parseEnv(fs.readFileSync(path.join(__dirname, '../../.env.local'), 'utf8'));
+  } catch {
+    /* no key: Cinemeta */
+  }
   const key = env.EXPO_PUBLIC_TMDB_KEY || env.MONKTV_TMDB_KEY;
   if (key) process.env.EXPO_PUBLIC_TMDB_KEY = key;
 }

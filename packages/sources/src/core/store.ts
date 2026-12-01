@@ -2,7 +2,6 @@
 // keys, so every name written is recorded in `src:<id>:keys` and removeSource can wipe them all. Also the in-memory
 // state shared by every Source object of the same id (caches, the running sync).
 import { platform } from '@monktv/platform';
-import type { PlaybackState } from '@monktv/player/types';
 import { unblock } from './http';
 import { abortError } from './util';
 
@@ -102,34 +101,4 @@ export function forget(id: string, key?: string): void {
   const c = state(id).cache;
   if (key === undefined) c.clear();
   else c.delete(key);
-}
-
-// The last stream built by any source, and when the player stopped using it (from the player's own state). A panel keeps
-// counting a closed stream for several seconds, so the source that built it must allow for it right after.
-let last: { id: string; used: boolean; endedAt?: number; counted: boolean } | undefined;
-let watching: Promise<boolean> | undefined;
-
-function onState(s: PlaybackState): void {
-  const l = last;
-  if (!l || l.endedAt !== undefined) return;
-  if (s.status === 'playing' || s.status === 'paused' || s.status === 'buffering') l.used = true;
-  else if (s.status !== 'opening' || l.used) {
-    l.endedAt = Date.now();
-    // Failed before it played: the server never counted it (a refusal, nothing answered).
-    if (s.status === 'failed' && !l.used) l.counted = false;
-  }
-}
-
-/** The last step of every stream(): from here the player owns that stream until its state says it stopped. */
-export async function noteStreamBuilt(id: string): Promise<void> {
-  if (!watching) {
-    watching = import('@monktv/player').then((p) => { p.playback.subscribe(onState); }).then(() => true, () => false);
-  }
-  last = (await watching) ? { id, used: false, counted: true } : undefined;
-}
-
-/** Whether the server may still count the previous stream, built by this source: in use until now or stopped less than
- *  `ms` ago. */
-export function mayStillCount(id: string, ms: number): boolean {
-  return !!last && last.id === id && last.counted && (last.endedAt === undefined || Date.now() - last.endedAt < ms);
 }

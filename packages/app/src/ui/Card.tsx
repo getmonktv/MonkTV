@@ -29,18 +29,33 @@ export interface CardItem {
 const styles = themed((u) => {
   const pad = u.stacked ? 8 : u.px(14);
   return {
-    art: { borderRadius: u.radius.poster, backgroundColor: color.stone, overflow: 'hidden' as const, alignItems: 'center' as const, justifyContent: 'center' as const },
+    art: {
+      borderRadius: u.radius.poster,
+      backgroundColor: color.stone,
+      overflow: 'hidden' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+    },
     fallback: { position: 'absolute' as const, left: pad, right: pad, textAlign: 'center' as const },
     track: { position: 'absolute' as const, left: pad, right: pad, bottom: pad },
     caption: { marginTop: u.stacked ? 6 : u.px(12) },
     live: { position: 'absolute' as const, top: pad, left: pad },
-    rank: { width: u.rank, alignItems: 'flex-end' as const, justifyContent: 'flex-end' as const, marginRight: -u.rank * 0.14 },
+    rank: {
+      width: u.rank,
+      alignItems: 'flex-end' as const,
+      justifyContent: 'flex-end' as const,
+      marginRight: -u.rank * 0.14,
+    },
   };
 });
 
 /** Width of one card (with its rank area) and the height of the whole cell (caption included). */
 export function cardSize(u: Ui, shape: CardShape): { width: number; height: number } {
-  if (shape === 'wide') return { width: u.wide.width, height: u.wide.height + (u.stacked ? 6 : u.px(12)) + (u.type.caption.lineHeight as number) * 2 };
+  if (shape === 'wide')
+    return {
+      width: u.wide.width,
+      height: u.wide.height + (u.stacked ? 6 : u.px(12)) + (u.type.caption.lineHeight as number) * 2,
+    };
   if (shape === 'top10') return { width: u.poster.width + u.rank * 0.86, height: u.poster.height };
   return u.poster;
 }
@@ -55,46 +70,98 @@ export interface CardProps {
   onFocusCard(pos: number): void;
   onPressCard(pos: number): void;
   onHoverCard?(pos: number): void;
-  onArrow?(direction: string, pos: number): boolean;
 }
 
-export const Card = memo(function Card({ item, shape, pos, focusKey, images, onFocusCard, onPressCard, onHoverCard, onArrow }: CardProps): ReactElement {
+export const Card = memo(function Card({
+  item,
+  shape,
+  pos,
+  focusKey,
+  images,
+  onFocusCard,
+  onPressCard,
+  onHoverCard,
+}: CardProps): ReactElement {
   const u = useUi();
   const st = styles(u);
   const onFocus = useCallback(() => onFocusCard(pos), [onFocusCard, pos]);
   const onPress = useCallback(() => onPressCard(pos), [onPressCard, pos]);
-  const arrow = useCallback((d: string) => (onArrow ? onArrow(d, pos) : true), [onArrow, pos]);
-  const { ref, focused, press } = usePress({ focusKey, onFocus, onPress, onArrow: arrow });
+  const { ref, focused, press } = usePress({ focusKey, onFocus, onPress });
   const size = shape === 'wide' ? u.wide : u.poster;
   const art = (
     <View style={[st.art, size]}>
-      {item.logo ? null : <Text variant="caption" tone="ash" numberOfLines={4} style={st.fallback}>{item.title}</Text>}
-      <Img uri={item.image} ready={images} fit={item.logo ? 'contain' : 'cover'}
-        width={item.logo ? size.width * 0.6 : size.width} height={item.logo ? size.height * 0.6 : size.height} />
-      {item.logo && !item.image ? <Text variant="heading" numberOfLines={2} style={st.fallback}>{item.title}</Text> : null}
+      {item.logo ? null : (
+        <Text variant="caption" tone="ash" numberOfLines={4} style={st.fallback}>
+          {item.title}
+        </Text>
+      )}
+      <Img
+        uri={item.image}
+        ready={images}
+        fit={item.logo ? 'contain' : 'cover'}
+        width={item.logo ? size.width * 0.6 : size.width}
+        height={item.logo ? size.height * 0.6 : size.height}
+      />
+      {item.logo && !item.image ? (
+        <Text variant="heading" numberOfLines={2} style={st.fallback}>
+          {item.title}
+        </Text>
+      ) : null}
       {item.badge ? <Chip label={item.badge} tone="ember" style={st.live} /> : null}
-      {item.progress ? <View style={st.track}><Progress value={item.progress} onArt /></View> : null}
+      {item.progress ? (
+        <View style={st.track}>
+          <Progress value={item.progress} onArt />
+        </View>
+      ) : null}
     </View>
   );
   return (
-    <Pressable ref={ref} onPress={press} onHoverIn={onHoverCard ? () => onHoverCard(pos) : undefined} accessibilityRole="button"
-      accessibilityLabel={item.title} testID={`card-${focusKey}`}
-      style={[{ width: cardSize(u, shape).width, marginRight: u.gap }, shape === 'top10' ? { flexDirection: 'row', alignItems: 'flex-end' } : null]}>
-      {shape === 'top10'
-        ? <View style={st.rank}><Text style={{ fontSize: u.poster.height * 0.5, lineHeight: u.poster.height * 0.5, fontWeight: '800', color: focused ? color.bone : veil(0.22), fontFamily: u.type.display.fontFamily, letterSpacing: -u.rank * 0.08 }}>{pos + 1}</Text></View>
-        : null}
+    <Pressable
+      ref={ref}
+      onPress={press}
+      onHoverIn={onHoverCard ? () => onHoverCard(pos) : undefined}
+      accessibilityRole="button"
+      accessibilityLabel={item.title}
+      testID={`card-${focusKey}`}
+      style={[
+        { width: cardSize(u, shape).width, marginRight: u.gap },
+        shape === 'top10' ? { flexDirection: 'row', alignItems: 'flex-end' } : null,
+      ]}
+    >
+      {shape === 'top10' ? (
+        <View style={st.rank}>
+          <Text
+            style={{
+              fontSize: u.poster.height * 0.5,
+              lineHeight: u.poster.height * 0.5,
+              fontWeight: '800',
+              color: focused ? color.bone : veil(0.22),
+              fontFamily: u.type.display.fontFamily,
+              letterSpacing: -u.rank * 0.08,
+            }}
+          >
+            {pos + 1}
+          </Text>
+        </View>
+      ) : null}
       <View style={lifted(u, focused)}>
         {/* The ring sits outside the art, which clips its image. */}
         <View style={size}>
           {art}
           <Ring u={u} radius={u.radius.poster} on={focused} />
         </View>
-        {shape === 'wide'
-          ? <View style={st.caption}>
-              <Text variant="caption" tone={focused ? 'bone' : 'ash'} numberOfLines={1}>{item.title}</Text>
-              {item.sub ? <Text variant="caption" tone="ash" numberOfLines={1}>{item.sub}</Text> : null}
-            </View>
-          : null}
+        {shape === 'wide' ? (
+          <View style={st.caption}>
+            <Text variant="caption" tone={focused ? 'bone' : 'ash'} numberOfLines={1}>
+              {item.title}
+            </Text>
+            {item.sub ? (
+              <Text variant="caption" tone="ash" numberOfLines={1}>
+                {item.sub}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );

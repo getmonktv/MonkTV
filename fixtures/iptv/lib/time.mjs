@@ -12,7 +12,10 @@ function lastSundayUtc(year, month) {
 }
 function dstRange(year) {
   let r = cache.get(year);
-  if (!r) { r = [lastSundayUtc(year, 2), lastSundayUtc(year, 9)]; cache.set(year, r); }
+  if (!r) {
+    r = [lastSundayUtc(year, 2), lastSundayUtc(year, 9)];
+    cache.set(year, r);
+  }
   return r;
 }
 
@@ -27,7 +30,15 @@ const p2 = (n) => (n < 10 ? '0' : '') + n;
 function parts(t) {
   const off = romeOffsetMin(t);
   const d = new Date((t + off * 60) * 1000);
-  return { off, Y: d.getUTCFullYear(), M: p2(d.getUTCMonth() + 1), D: p2(d.getUTCDate()), h: p2(d.getUTCHours()), m: p2(d.getUTCMinutes()), s: p2(d.getUTCSeconds()) };
+  return {
+    off,
+    Y: d.getUTCFullYear(),
+    M: p2(d.getUTCMonth() + 1),
+    D: p2(d.getUTCDate()),
+    h: p2(d.getUTCHours()),
+    m: p2(d.getUTCMinutes()),
+    s: p2(d.getUTCSeconds()),
+  };
 }
 
 /** XMLTV time 'YYYYMMDDhhmmss +0100' in Europe/Rome. */

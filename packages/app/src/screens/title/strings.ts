@@ -1,13 +1,17 @@
 import type { Dict } from '../../i18n';
 import type { SourceErrorReason } from '@monktv/sources';
 
-interface Plural { one: string; other: string }
+interface Plural {
+  one: string;
+  other: string;
+}
 
 export interface TitleStrings {
   play: string;
   /** {ep}: the episode code. */
   playEpisode: string;
   continue: string;
+  startOver: string;
   continueEpisode: string;
   /** {s} season, {e} episode. */
   episodeCode: string;
@@ -54,6 +58,7 @@ export const strings: Dict<TitleStrings> = {
     play: 'Play',
     playEpisode: 'Play {ep}',
     continue: 'Continue',
+    startOver: 'Start over',
     continueEpisode: 'Continue {ep}',
     episodeCode: 'S{s} E{e}',
     left: '{t} left',
@@ -91,6 +96,7 @@ export const strings: Dict<TitleStrings> = {
       unreachable: 'Did not answer. Try again later.',
       'not-a-source': 'This source does not work. Check it in Settings.',
       'blocked-here': 'This device cannot reach this source.',
+      'app-only': 'This source works only in the Android and iPhone apps.',
       'no-streams': 'This add-on has no videos.',
     },
   },
@@ -98,6 +104,7 @@ export const strings: Dict<TitleStrings> = {
     play: 'Riproduci',
     playEpisode: 'Riproduci {ep}',
     continue: 'Continua',
+    startOver: 'Dall’inizio',
     continueEpisode: 'Continua {ep}',
     episodeCode: 'S{s} E{e}',
     left: 'Mancano {t}',
@@ -135,6 +142,7 @@ export const strings: Dict<TitleStrings> = {
       unreachable: 'Non ha risposto. Riprova più tardi.',
       'not-a-source': 'Questa fonte non funziona. Controllala nelle Impostazioni.',
       'blocked-here': 'Questo dispositivo non raggiunge questa fonte.',
+      'app-only': 'Questa fonte funziona solo nelle app per Android e iPhone.',
       'no-streams': 'Questo add-on non ha video.',
     },
   },

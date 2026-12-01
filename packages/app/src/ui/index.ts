@@ -1,9 +1,35 @@
 // The app's UI kit. Screens import from here.
-export { color, scrim, veil, motion, uiFor, useUi, themed, transition, lifted, type Ui, type Size, type TypeName } from './theme';
-export { keyRest, notePress, startKeyRest, useResting, useShowFocus } from './keyRest';
 export {
-  FocusContext, FocusGroup, Focusable, Pressable, RevealContext, Ring, doesFocusableExist, focusIfLost, getCurrentFocusKey,
-  setFocus, useFocusable, usePress, type FocusableProps, type Measurable, type PressOptions,
+  color,
+  scrim,
+  veil,
+  motion,
+  uiFor,
+  useUi,
+  themed,
+  transition,
+  lifted,
+  type Ui,
+  type Size,
+  type TypeName,
+} from './theme';
+export { keyRest, startKeyRest, useShowFocus } from './keyRest';
+export {
+  FocusContext,
+  FocusGroup,
+  Focusable,
+  Pressable,
+  RevealContext,
+  Ring,
+  doesFocusableExist,
+  focusIfLost,
+  getCurrentFocusKey,
+  setFocus,
+  useFocusable,
+  usePress,
+  type FocusableProps,
+  type Measurable,
+  type PressOptions,
 } from './press';
 export { Text, type AppTextProps, type Tone } from './Text';
 export { Button, type ButtonProps } from './Button';

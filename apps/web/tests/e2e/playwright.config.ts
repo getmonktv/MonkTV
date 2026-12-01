@@ -2,7 +2,7 @@
 // Offline and silent: the IPTV mock (tests/iptv-mock, started by global-setup.ts on free ports) serves the panel, the
 // streams and TMDB / Cinemeta answers; every other request is answered locally or blocked (helpers.ts). The app runs
 // on the Vite dev server with the mock's TMDB key. Screenshots go to MONKTV_E2E_SHOTS (default test-results/e2e-shots).
-//   pnpm e2e:app
+//   pnpm e2e
 import { defineConfig } from '@playwright/test';
 import { chromium } from '@playwright/test';
 import { existsSync, readdirSync } from 'node:fs';
@@ -15,8 +15,15 @@ const PORT = Number(process.env.MONKTV_E2E_PORT || 5291);
 // The browser build this Playwright expects, or else the newest headless shell already installed (no download).
 function chromiumPath(): string | undefined {
   if (existsSync(chromium.executablePath())) return undefined;
-  const cache = process.env.PLAYWRIGHT_BROWSERS_PATH ?? join(homedir(), process.platform === 'darwin' ? 'Library/Caches/ms-playwright' : '.cache/ms-playwright');
-  const dirs = existsSync(cache) ? readdirSync(cache).filter((d) => d.indexOf('chromium_headless_shell-') === 0).sort().reverse() : [];
+  const cache =
+    process.env.PLAYWRIGHT_BROWSERS_PATH ??
+    join(homedir(), process.platform === 'darwin' ? 'Library/Caches/ms-playwright' : '.cache/ms-playwright');
+  const dirs = existsSync(cache)
+    ? readdirSync(cache)
+        .filter((d) => d.indexOf('chromium_headless_shell-') === 0)
+        .sort()
+        .reverse()
+    : [];
   for (const d of dirs) {
     const sub = readdirSync(join(cache, d)).find((x) => existsSync(join(cache, d, x, 'chrome-headless-shell')));
     if (sub) return join(cache, d, sub, 'chrome-headless-shell');
@@ -39,7 +46,10 @@ export default defineConfig({
     headless: true,
     locale: 'en-US',
     actionTimeout: 20_000,
-    launchOptions: { ...(executablePath ? { executablePath } : {}), args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] },
+    launchOptions: {
+      ...(executablePath ? { executablePath } : {}),
+      args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'],
+    },
   },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
   webServer: {

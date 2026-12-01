@@ -1,67 +1,79 @@
 # Handoff
 
-## Current code
+The rewrite is the only code: `apps/web`, `apps/native`, `packages/{app,player,platform,sources,catalog}`
+(see [architecture.md](architecture.md)). The old app, its packages and its tooling were deleted.
 
-- `apps/iptv/app`: shared screens and logic (React Native, React Native Web)
-- `apps/iptv/web`: web, Tizen and webOS (Vite). `apps/iptv/native`: Android and iPhone (Expo)
-- `packages/` (used as TypeScript source, no build step): `player-*`, `source-*` (Xtream, M3U, Stalker, Jellyfin), `stremio-addon`, `meta-*`, `catalog-store`, `epg-xmltv`
-- Engines: web and TV use `<video>`, hls.js and mpegts.js (web also Shaka). Android uses Media3 (react-native-video). iPhone uses
-  libmpv (MPVKit).
+## State per platform
 
-## To fix
+| Platform                      | Verified                                                                                                                                                                                                                                                                                                            | Not verified                                                                                                                                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web (Chromium)                | `pnpm e2e`: 19 user-like tests (keys at 1920×1080, taps at 390×844): Xtream, a playlist with a guide link, a Stremio add-on with subtitle files, Jellyfin, edit / update / failed update, start over, the parental PIN; video visible in the screenshots. `pnpm e2e:player`: max one stream in Chromium and WebKit. | Firefox (not installed here), Safari proper, real IPTV panels.                                                                                                                                      |
+| Tizen, webOS                  | Builds contain only their own target's code and pass ES2017 (`pnpm check`). `pnpm perf` (webOS build, Chrome/68 user agent, 9k channels): key → second frame p90 ≤ 31 ms at 1× and 6× CPU throttle, 85–125 ms at 20×; no image request while a key is held.                                                         | Never run on a TV, an emulator or Chromium 68 (the perf suite runs in current Chromium). `apps/web/scripts/wgt.sh` and `ipk.sh` were never run: no Tizen or webOS CLI here, no Samsung certificate. |
+| Android phone/TV, iPhone/iPad | `expo export` bundles both and they carry no web engines or DOM storage. Types of the native entries pass.                                                                                                                                                                                                          | No prebuild, Gradle or Xcode build since the rewrite. Never run on an emulator or a device. The native modules in `packages/player/native` are not compiled.                                        |
+| tvOS, desktop, VIDAA, Vega OS | —                                                                                                                                                                                                                                                                                                                   | Not started.                                                                                                                                                                                        |
 
-- **Sources:** no user order and no fallback to the next source. Library sources and Stremio add-ons use separate logic.
-- **Setup:** the app requires a source first, then opens Live instead of Home. TMDB needs the user's key and Cinemeta is opt-in.
-  Decide how to offer a full catalog without setup: a bundled key can be extracted.
-- **Content:** the Movies and Series screens still show the provider's catalog.
-- **Player:** its logic is split between packages and the app. `player/controller.ts` does too much. One place, ideally the
-  player package, must enforce the one-connection rule.
-- **Complexity:** `data/worker-main.ts` and `catalog-store` are large, and there are too many tools. Check what is still needed.
-- **Subtitles:** the app never passes external files to the player. On web it accepts only WebVTT. On Android it also accepts SRT and
-  TTML (untested). Styled ASS is missing.
-- **Platforms:** tvOS, desktop, VIDAA and Vega OS are missing.
-- **Web size:** initial JS is ~228 kB gzipped (TVs ~252 kB).
-- **App ids and saved data** still use the old name (`dev.tuo.*`, `tuo-*`). Settle them before release; changing them later loses user data.
-- **Before release:** the APK uses a debug key, MPVKit is LGPL, TMDB's free API is non-commercial and needs
-  attribution, and third-party license notices must be added.
-- Some comments still use section numbers (`§5.3`) from a deleted design doc: ignore and remove them.
+Also not done or not verified: MDBList (not implemented), Stalker and Jellyfin only against mocks, no real TMDB or
+Cinemeta request in tests (the IPTV mock answers them).
 
-## Not verified
+Open gaps (found by review, not fixed yet):
 
-- **No APK or IPA has been built since the restructure and rename**; only their JavaScript bundles were. Build both first.
-- The one-connection browser tests (`pnpm iptv:e2e:connections`) have not run since the rename.
-- No real TV, phone or tablet was tested. Android ran only on emulators, iPhone only on the simulator, TV builds only in Chromium.
-- Stalker and Jellyfin were tested only with mocks.
-- iOS refused an app signed with a free Apple team (`0xe8008018`, `0xe8008024`). Cause unknown.
-- The iPhone app crashed once in Apple's audio code (`AURemoteIO::Start`) just after the Mac woke from sleep. Cause unproven.
-- On Android, video can freeze while audio continues. react-native-video does not report rendered frames.
+- **Web progressive files reconnect by themselves.** `<video>` re-requests an MP4/MKV after a drop and hides the HTTP
+  status, so a refused reconnect reads as 'network'. The fix is a player-layer MSE loader of our own (one request,
+  aborted on close), e.g. fragmenting MP4 in the browser; MKV cannot go through MSE. Not started.
+- Subtitle files of add-ons show on the web only; the native engines list only the video's own tracks. Jellyfin
+  external subtitle files are not listed anywhere.
+- Channel groups cannot be hidden, renamed, reordered or locked one by one; no guide time offset.
+- Full-screen live TV has no number entry, channel list overlay or last-channel recall ('0').
+- Native low-end detection (Fire TV Stick) and the Android TV launcher banner; no diagnostics log.
+- iOS mpv opens every rendition of an HLS master with EXT-X-MEDIA (a probe); untested on a device.
+
+Seen with the old app and not rechecked: iOS refused an app signed with a free Apple team (`0xe8008018`,
+`0xe8008024`); the iPhone app crashed once in `AURemoteIO::Start` after the Mac woke; on Android, video froze while
+audio continued (react-native-video does not report rendered frames).
+
+## Open decisions for the owner
+
+- **App id** `tv.monk.app` (Android, iOS, webOS; Tizen `tvmonkapp0.MonkTV`) is a placeholder. Settle it before the
+  first release: changing it later loses user data.
+- **Bundled TMDB key**: it ships in every build and can be extracted. Accept it, proxy it (against the rules), or ask
+  users for a key and fall back to Cinemeta.
+- **TMDB terms**: the free API is non-commercial and needs attribution (Settings shows a text line; the logo rules
+  are not checked).
+- **MPVKit is LGPL** (iOS engine): check linking and notice duties. Third-party license notices are missing.
+- **Android signing**: `apps/native/scripts/apk.sh` signs with the debug key. A release key and its storage are needed.
 
 ## Traps
 
 **Connections**
+
 - Servers can count a closed stream for several seconds (up to 17 s measured). A cancelled Xtream `/live` request can count too.
 - Opening one MP4 or MKV can take 2–3 requests. They must never overlap.
 - A full account may return 403, 429 or 458, or kick another viewer. Do not retry it through another version or source on the same account.
-- mpegts.js 1.8.2 does not always abort its fetch; `player-web` uses its own loader.
-- Media3 retries by itself, and react-native-video may open a source that was already replaced. See `modules/stream-connections`.
-- FFmpeg (so mpv too) opens the new request **before** closing the old one when seeking. `modules/mpv-player` avoids this for
-  direct files, but mpv handles HLS itself. VLCKit and URLSession were tried and failed.
+- mpegts.js 1.8.2 does not always abort its fetch; `packages/player` uses its own loader.
+- Media3 retries by itself, and react-native-video may open a source that was already replaced. See
+  `packages/player/native/stream-connections`.
+- FFmpeg (so mpv too) opens the new request **before** closing the old one when seeking. `packages/player/native/mpv-player`
+  avoids this for direct files, but mpv handles HLS itself. VLCKit and URLSession were tried and failed.
 - iOS suspends JavaScript before it can react to backgrounding: close streams in native code.
-- Recheck all of this after every player update. Count requests on the server, including blocked ones: if a proxy blocks overlaps,
-  "max 1" proves nothing.
+- Recheck all of this after every player update. Count requests on the server, including blocked ones: if a proxy blocks
+  overlaps, "max 1" proves nothing.
 
 **Playback**
+
 - Native players report the old position until a seek lands. Add repeated presses to the target, not to the current position.
 - MPVKit reads the Metal layer size only once. A 1×1 layer gives sound on a black screen.
 - mpv logs contain URLs: never expose them. FFmpeg does not verify TLS certificates by default.
 - Media3's FFmpeg extension cannot be added through react-native-video: AC-3, DTS and TrueHD depend on the device.
 
 **Web and TV**
+
 - HTTPS pages cannot play HTTP streams. hls.js, mpegts.js and API calls need CORS. Browsers cannot set `User-Agent` or `Cookie`, so no Stalker.
 - TV builds target Chromium 68 and run from `file://`: classic scripts, no `crossorigin`, and workers may not start.
-- `player-core/caps-data` is research, not device tests. Its iPhone data does not describe mpv.
+- es-check covers syntax only. Web APIs missing on Chromium 68 (see architecture.md) must be feature-detected by hand:
+  eslint-plugin-compat runs under oxlint `jsPlugins` with the same results as ESLint, but it needs ESLint as a peer, so it was dropped.
 
 **Sources and catalogs**
+
 - Catalogs can be huge (measured: 9k channels, 30k movie rows, 75 MB M3U). Stream them and never block the UI. Row indexes change on refresh.
 - If an M3U link contains an Xtream login, use the Xtream API and keep M3U as fallback. Keep the scheme and port the user typed.
 - Almost every M3U row can contain credentials. A Stremio add-on's whole URL is secret.
@@ -71,5 +83,6 @@
 - MDBList's keyless JSON is undocumented and has no CORS. It returns TMDB ids, so cards still need TMDB.
 
 **Testing**
-- `device-tests/ui.sh` and `android-ui.sh` use the real UI. The other drivers skip it and only check playback and requests.
+
+- Run `pnpm fixtures` before the browser tests: without `test-streams/` the IPTV mock answers 503 for media.
 - If the Mac sleeps during a test, the result is invalid.

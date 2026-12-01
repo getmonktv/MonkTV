@@ -10,12 +10,21 @@ function fakeSeeker() {
     seek: (x) => seeks.push(x),
     onTarget: (x) => targets.push(x),
     now: () => t,
-    setTimer: (f, ms) => { due = { f, at: t + ms }; return due; },
-    clearTimer: (x) => { if (due === x) due = undefined; },
+    setTimer: (f, ms) => {
+      due = { f, at: t + ms };
+      return due;
+    },
+    clearTimer: (x) => {
+      if (due === x) due = undefined;
+    },
   });
   const advance = (ms: number): void => {
     t += ms;
-    if (due && due.at <= t) { const f = due.f; due = undefined; f(); }
+    if (due && due.at <= t) {
+      const f = due.f;
+      due = undefined;
+      f();
+    }
   };
   return { s, seeks, targets, advance };
 }
@@ -55,7 +64,10 @@ describe('seeker', () => {
     s.press(1, true, 0, 10000);
     expect(s.target()).toBe(20);
     // Held for 1.5 s: repeats every 50 ms keep the seek back; steps grow to 30 s.
-    for (let i = 0; i < 27; i++) { advance(50); s.press(1, true, 0, 10000); }
+    for (let i = 0; i < 27; i++) {
+      advance(50);
+      s.press(1, true, 0, 10000);
+    }
     const before = s.target()!;
     advance(STEP_MS);
     s.press(1, true, 0, 10000);

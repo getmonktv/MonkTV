@@ -45,8 +45,18 @@ export function createSearchRunner<T>(o: {
     const mine = new AbortController();
     ctl = mine;
     o.run(q, mine.signal).then(
-      (value) => { if (ctl === mine) { ctl = undefined; o.onResult(q, { value }); } },
-      () => { if (ctl === mine) { ctl = undefined; o.onResult(q, { failed: true }); } },
+      (value) => {
+        if (ctl === mine) {
+          ctl = undefined;
+          o.onResult(q, { value });
+        }
+      },
+      () => {
+        if (ctl === mine) {
+          ctl = undefined;
+          o.onResult(q, { failed: true });
+        }
+      },
     );
   };
   return {
@@ -55,14 +65,23 @@ export function createSearchRunner<T>(o: {
       // Same query (a space was typed): what runs keeps running.
       if (q === committed && timer === undefined) return;
       stop();
-      if (!q) { go(q); return; }
-      timer = setTimeout(() => { timer = undefined; go(q); }, o.delayMs ?? DEBOUNCE_MS);
+      if (!q) {
+        go(q);
+        return;
+      }
+      timer = setTimeout(() => {
+        timer = undefined;
+        go(q);
+      }, o.delayMs ?? DEBOUNCE_MS);
     },
     now(text) {
       stop();
       go(text.trim());
     },
-    dispose() { stop(); committed = undefined; },
+    dispose() {
+      stop();
+      committed = undefined;
+    },
   };
 }
 
@@ -75,8 +94,15 @@ export function fold(s: string): string {
   return x.replace(/[\s|:;,.!?'"`()[\]{}<>/\\_\-+*#@&=~^]+/g, ' ').trim();
 }
 
-export interface IndexedChannel { source: Source; channel: Channel; key: string }
-export interface ChannelHit { source: Source; channel: Channel }
+export interface IndexedChannel {
+  source: Source;
+  channel: Channel;
+  key: string;
+}
+export interface ChannelHit {
+  source: Source;
+  channel: Channel;
+}
 
 export function indexChannels(source: Source, list: readonly Channel[], adult: boolean): IndexedChannel[] {
   const out: IndexedChannel[] = [];
@@ -100,7 +126,11 @@ export function matchChannels(all: readonly IndexedChannel[], query: string, lim
     if (num !== undefined && c.channel.number === num) g = 0;
     else {
       let every = true;
-      for (const w of words) if (c.key.indexOf(w) < 0) { every = false; break; }
+      for (const w of words)
+        if (c.key.indexOf(w) < 0) {
+          every = false;
+          break;
+        }
       if (!every) continue;
       g = c.key.indexOf(` ${q}`) === 0 ? 1 : c.key.indexOf(` ${words[0]}`) >= 0 ? 2 : 3;
     }
@@ -132,11 +162,19 @@ export function createRecent(kv: Kv, key = 'app:search:recent'): RecentStore {
       if (!loading) {
         loading = (async () => {
           let list: unknown;
-          try { list = await kv.get<string[]>(key); } catch { /* storage blocked */ }
-          const saved = Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string').slice(0, RECENT_MAX) : [];
+          try {
+            list = await kv.get<string[]>(key);
+          } catch {
+            /* storage blocked */
+          }
+          const saved = Array.isArray(list)
+            ? list.filter((x): x is string => typeof x === 'string').slice(0, RECENT_MAX)
+            : [];
           // Searches made while loading come first.
           const now = store.getState().list;
-          const merged = now.concat(saved.filter((x) => !now.some((y) => y.toLowerCase() === x.toLowerCase()))).slice(0, RECENT_MAX);
+          const merged = now
+            .concat(saved.filter((x) => !now.some((y) => y.toLowerCase() === x.toLowerCase())))
+            .slice(0, RECENT_MAX);
           store.setState({ list: merged, loaded: true });
           if (now.length) void kv.set(key, merged).catch(() => undefined);
         })();
@@ -152,6 +190,8 @@ export function createRecent(kv: Kv, key = 'app:search:recent'): RecentStore {
     remove(query: string) {
       save(store.getState().list.filter((x) => x !== query));
     },
-    clear() { save([]); },
+    clear() {
+      save([]);
+    },
   });
 }

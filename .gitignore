@@ -8,10 +8,7 @@ playwright-report/
 
 # generated
 /.build/
-/test-media/
 /test-streams/
-certs/
-.certs/
 fixtures/iptv/out/
 
 # private

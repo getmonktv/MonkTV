@@ -15,7 +15,9 @@ module.exports = {
     // Placeholder id, to be confirmed by the owner before the first store release.
     package: 'tv.monk.app',
     // From Expo's template; the app uses none of them.
-    blockedPermissions: ['SYSTEM_ALERT_WINDOW', 'VIBRATE', 'READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE'].map((p) => `android.permission.${p}`),
+    blockedPermissions: ['SYSTEM_ALERT_WINDOW', 'VIBRATE', 'READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE'].map(
+      (p) => `android.permission.${p}`,
+    ),
   },
   ios: {
     bundleIdentifier: 'tv.monk.app',
@@ -35,7 +37,17 @@ module.exports = {
     // Cleartext: most IPTV panels are http only and Android blocks it by default.
     ['expo-build-properties', { android: { usesCleartextTraffic: true }, ios: { deploymentTarget: '16.4' } }],
     // Media3 is the Android engine; iOS uses mpv (react-native.config.js keeps the library out of the iOS build).
-    ['react-native-video', { androidExtensions: { useExoplayerRtsp: false, useExoplayerSmoothStreaming: true, useExoplayerDash: true, useExoplayerHls: true } }],
+    [
+      'react-native-video',
+      {
+        androidExtensions: {
+          useExoplayerRtsp: false,
+          useExoplayerSmoothStreaming: true,
+          useExoplayerDash: true,
+          useExoplayerHls: true,
+        },
+      },
+    ],
     // Secrets are device-bound: Android must not restore them on another install.
     ['expo-secure-store', { configureAndroidBackup: true }],
     // No white strip behind the navigation buttons; `light` = light buttons.

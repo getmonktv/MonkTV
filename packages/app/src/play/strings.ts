@@ -4,7 +4,9 @@ import type { PlayMessage } from './controller';
 
 export const playStrings: Dict<Record<PlayMessage, string>> = {
   en: {
-    refused: 'The provider refused the stream. If another device is watching on this account, stop it and try again.',
+    refused: 'The server refused this video, or did not send one that plays. Pick another source, or try again later.',
+    'refused-shared':
+      'The provider refused the stream: the account may be in use on another device, or still counts the last stream. Stop it there, or wait a few seconds, then try again.',
     busy: 'Another window of the app is still playing. Close it and try again.',
     offline: 'You are offline. Check the connection and try again.',
     network: 'The provider did not answer. Try again in a moment.',
@@ -14,13 +16,17 @@ export const playStrings: Dict<Record<PlayMessage, string>> = {
     'nothing-found': 'None of your sources has this title. Add another source or pick one on the title page.',
   },
   it: {
-    refused: 'Il provider ha rifiutato lo stream. Se un altro dispositivo sta guardando con questo account, fermalo e riprova.',
+    refused:
+      'Il server ha rifiutato questo video o non ne ha inviato uno riproducibile. Scegli un’altra fonte o riprova più tardi.',
+    'refused-shared':
+      'Il provider ha rifiutato lo stream: l’account potrebbe essere in uso su un altro dispositivo o contare ancora l’ultimo stream. Fermalo lì o attendi qualche secondo, poi riprova.',
     busy: 'Un’altra finestra dell’app sta ancora riproducendo. Chiudila e riprova.',
     offline: 'Sei offline. Controlla la connessione e riprova.',
     network: 'Il provider non ha risposto. Riprova tra poco.',
     'not-found': 'Il provider non ha più questo video. Scegli un’altra fonte nella pagina del titolo.',
     unsupported: 'Questo dispositivo non può riprodurre questo video. Scegli un’altra fonte nella pagina del titolo.',
     'no-sources': 'Aggiungi una fonte nelle Impostazioni per guardare.',
-    'nothing-found': 'Nessuna delle tue fonti ha questo titolo. Aggiungi un’altra fonte o scegline una nella pagina del titolo.',
+    'nothing-found':
+      'Nessuna delle tue fonti ha questo titolo. Aggiungi un’altra fonte o scegline una nella pagina del titolo.',
   },
 };

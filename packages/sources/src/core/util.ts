@@ -15,8 +15,14 @@ export function raceAbort<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
     const onAbort = (): void => reject(abortError());
     signal.addEventListener('abort', onAbort);
     p.then(
-      (v) => { signal.removeEventListener('abort', onAbort); resolve(v); },
-      (e) => { signal.removeEventListener('abort', onAbort); reject(e); },
+      (v) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(v);
+      },
+      (e) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(e);
+      },
     );
   });
 }
@@ -41,7 +47,9 @@ export function pacer(signal: AbortSignal): () => Promise<void> {
   return async () => {
     if (signal.aborted) throw abortError();
     if (Date.now() - since < SLICE_MS) return;
-    await new Promise<void>((r) => { setTimeout(r, 0); });
+    await new Promise<void>((r) => {
+      setTimeout(r, 0);
+    });
     since = Date.now();
     if (signal.aborted) throw abortError();
   };
@@ -59,7 +67,10 @@ export function serverClock(timeNow: unknown, timestampNow: unknown, tz: unknown
   const ts = Number(timestampNow);
   const clock: ServerClock = { offsetMin: 0, skewMs: ts > 0 ? ts * 1000 - deviceNowMs : 0 };
   if (typeof tz === 'string' && tz.trim()) clock.tz = tz.trim();
-  const m = typeof timeNow === 'string' ? /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(timeNow.trim()) : null;
+  const m =
+    typeof timeNow === 'string'
+      ? /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(timeNow.trim())
+      : null;
   if (m && ts > 0) {
     const localAsUtc = Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +(m[6] ?? 0)) / 1000;
     clock.offsetMin = Math.round((localAsUtc - ts) / 900) * 15;
@@ -73,7 +84,15 @@ function formatterFor(tz: string): Intl.DateTimeFormat | null {
   let f = formatters.get(tz);
   if (f !== undefined) return f;
   try {
-    f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    f = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      hour12: false,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
     if (typeof f.formatToParts !== 'function') f = null;
   } catch (_e) {
     f = null;
@@ -90,13 +109,21 @@ export function timeshiftStart(epochSec: number, clock: ServerClock): string {
   let y: number, mo: number, d: number, h: number, mi: number;
   if (f) {
     const p: Record<string, number> = {};
-    for (const part of f.formatToParts(new Date(epochSec * 1000))) if (part.type !== 'literal') p[part.type] = Number(part.value);
-    y = p.year ?? 0; mo = p.month ?? 0; d = p.day ?? 0; mi = p.minute ?? 0;
+    for (const part of f.formatToParts(new Date(epochSec * 1000)))
+      if (part.type !== 'literal') p[part.type] = Number(part.value);
+    y = p.year ?? 0;
+    mo = p.month ?? 0;
+    d = p.day ?? 0;
+    mi = p.minute ?? 0;
     // Engines without hourCycle render midnight as 24.
-    h = p.hour === 24 ? 0 : p.hour ?? 0;
+    h = p.hour === 24 ? 0 : (p.hour ?? 0);
   } else {
     const t = new Date((epochSec + clock.offsetMin * 60) * 1000);
-    y = t.getUTCFullYear(); mo = t.getUTCMonth() + 1; d = t.getUTCDate(); h = t.getUTCHours(); mi = t.getUTCMinutes();
+    y = t.getUTCFullYear();
+    mo = t.getUTCMonth() + 1;
+    d = t.getUTCDate();
+    h = t.getUTCHours();
+    mi = t.getUTCMinutes();
   }
   return `${y}-${pad(mo)}-${pad(d)}:${pad(h)}-${pad(mi)}`;
 }

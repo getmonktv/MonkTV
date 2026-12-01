@@ -3,7 +3,12 @@
 import { useEffect } from 'react';
 import { createStore } from 'zustand/vanilla';
 
-export interface VideoBox { left: number; top: number; width: number; height: number }
+export interface VideoBox {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
 
 export const videoBox = createStore<{ box?: VideoBox }>(() => ({}));
 
@@ -14,7 +19,9 @@ export function useVideoBox(box: VideoBox | undefined): void {
     if (!box) return undefined;
     const mine = box;
     videoBox.setState({ box: mine });
-    return () => { if (videoBox.getState().box === mine) videoBox.setState({ box: undefined }); };
+    return () => {
+      if (videoBox.getState().box === mine) videoBox.setState({ box: undefined });
+    };
     // The box by value: a new object with the same numbers changes nothing.
   }, [key]);
 }

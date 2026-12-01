@@ -1,7 +1,7 @@
 // A Source built on a local library: lists downloaded by sync() and kept in kv, matched locally by find(), with the
 // guide from XMLTV. Kinds that have lists (Xtream, M3U) only say how to download them and how to build a stream.
 import type { Format, Stream } from '@monktv/player/types';
-import type { Candidate, Channel, Guide, Programme, Source, SourceEntry, TitleQuery } from '../types';
+import type { Account, Candidate, Channel, Guide, Programme, Source, SourceEntry, TitleQuery } from '../types';
 import { comparable, matchRule, tagsOf, wanted } from './match';
 import type { Wanted } from './match';
 import { forget, kvGet, kvSet, memo, state } from './store';
@@ -68,11 +68,17 @@ export interface ListKind {
   stream(key: string, signal: AbortSignal, catchup?: Programme): Promise<Stream>;
   /** Episodes of a series whose row carries none. */
   episodes?(row: SeriesRow, signal: AbortSignal): Promise<EpisodeRow[]>;
+  setGuide?(url: string): Promise<void>;
+  account?(): Promise<Account | undefined>;
+  limited?: boolean;
 }
 
-export const loadLive = (id: string): Promise<LiveRow[] | undefined> => memo(id, 'live', () => kvGet<LiveRow[]>(id, 'live'));
-export const loadMovies = (id: string): Promise<MovieRow[] | undefined> => memo(id, 'movies', () => kvGet<MovieRow[]>(id, 'movies'));
-export const loadSeries = (id: string): Promise<SeriesRow[] | undefined> => memo(id, 'series', () => kvGet<SeriesRow[]>(id, 'series'));
+export const loadLive = (id: string): Promise<LiveRow[] | undefined> =>
+  memo(id, 'live', () => kvGet<LiveRow[]>(id, 'live'));
+export const loadMovies = (id: string): Promise<MovieRow[] | undefined> =>
+  memo(id, 'movies', () => kvGet<MovieRow[]>(id, 'movies'));
+export const loadSeries = (id: string): Promise<SeriesRow[] | undefined> =>
+  memo(id, 'series', () => kvGet<SeriesRow[]>(id, 'series'));
 
 /** Rows by key (episodes included), built once per sync. */
 export function rowByKey(id: string, key: string): Promise<LiveRow | VodRow | undefined> {
@@ -85,11 +91,23 @@ export function rowByKey(id: string, key: string): Promise<LiveRow | VodRow | un
   }).then((m) => m.get(key));
 }
 
-interface TitleIndex<R> { rows: R[]; byTmdb: Map<number, number[]>; byTitle: Map<string, number[]> }
+interface TitleIndex<R> {
+  rows: R[];
+  byTmdb: Map<number, number[]>;
+  byTitle: Map<string, number[]>;
+}
 
-async function indexOf<R extends { title: string; tmdb?: number }>(rows: R[], signal: AbortSignal): Promise<TitleIndex<R>> {
-  const byTmdb = new Map<number, number[]>(), byTitle = new Map<string, number[]>();
-  const add = <K>(m: Map<K, number[]>, k: K, i: number): void => { const l = m.get(k); if (l) l.push(i); else m.set(k, [i]); };
+async function indexOf<R extends { title: string; tmdb?: number }>(
+  rows: R[],
+  signal: AbortSignal,
+): Promise<TitleIndex<R>> {
+  const byTmdb = new Map<number, number[]>(),
+    byTitle = new Map<string, number[]>();
+  const add = <K>(m: Map<K, number[]>, k: K, i: number): void => {
+    const l = m.get(k);
+    if (l) l.push(i);
+    else m.set(k, [i]);
+  };
   const tick = pacer(signal);
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i]!;
@@ -101,7 +119,10 @@ async function indexOf<R extends { title: string; tmdb?: number }>(rows: R[], si
 }
 
 /** Rows that match the query, sure ones first, provider order kept. */
-function matches<R extends { title: string; tmdb?: number; year?: number }>(idx: TitleIndex<R>, w: Wanted): Array<{ row: R; sure: boolean }> {
+function matches<R extends { title: string; tmdb?: number; year?: number }>(
+  idx: TitleIndex<R>,
+  w: Wanted,
+): Array<{ row: R; sure: boolean }> {
   const seen = new Set<number>();
   const out: Array<{ row: R; sure: boolean; i: number }> = [];
   const check = (i: number): void => {
@@ -112,7 +133,9 @@ function matches<R extends { title: string; tmdb?: number; year?: number }>(idx:
     if (r) out.push({ row, sure: r === 'sure', i });
   };
   for (const i of idx.byTmdb.get(w.tmdb) ?? []) check(i);
-  w.titles.forEach((t) => { for (const i of idx.byTitle.get(t) ?? []) check(i); });
+  w.titles.forEach((t) => {
+    for (const i of idx.byTitle.get(t) ?? []) check(i);
+  });
   out.sort((a, b) => Number(b.sure) - Number(a.sure) || a.i - b.i);
   return out;
 }
@@ -136,7 +159,10 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     const v = await load();
     const running = state(id).sync;
     if (v !== undefined || !running) return v;
-    await raceAbort(running.then(undefined, () => undefined), signal);
+    await raceAbort(
+      running.then(undefined, () => undefined),
+      signal,
+    );
     return load();
   }
 
@@ -155,7 +181,8 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     const out: Candidate[] = [];
     for (const m of matches(idx, w).slice(0, MAX_SERIES)) {
       const eps = m.row.episodes ?? (kind.episodes ? await kind.episodes(m.row, signal) : []);
-      for (const e of eps) if (e.season === q.season && e.episode === q.episode) out.push(candidate(e, m.sure, m.row.key));
+      for (const e of eps)
+        if (e.season === q.season && e.episode === q.episode) out.push(candidate(e, m.sure, m.row.key));
     }
     return out;
   }
@@ -171,7 +198,10 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     signal = controller.signal;
     const run = (async () => {
       let steps = 1;
-      const lists = await kind.lists(signal, (d, t) => { steps = t + 1; report(d, steps); });
+      const lists = await kind.lists(signal, (d, t) => {
+        steps = t + 1;
+        report(d, steps);
+      });
       const write = async (name: string, value: unknown): Promise<void> => {
         if (st.gone || signal.aborted) throw abortError();
         await kvSet(id, name, value);
@@ -197,13 +227,16 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     st.sync = run;
     const clear = (): void => {
       done();
-      if (st.sync === run) { st.sync = undefined; st.stop = undefined; }
+      if (st.sync === run) {
+        st.sync = undefined;
+        st.stop = undefined;
+      }
     };
     run.then(clear, clear);
     return run;
   }
 
-  return {
+  const source: Source = {
     entry,
     find,
     stream: (key, signal, catchup) => kind.stream(key, signal, catchup),
@@ -225,10 +258,18 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     },
     sync,
   };
+  if (kind.limited) (source as { limited?: boolean }).limited = true;
+  if (kind.setGuide) source.setGuide = kind.setGuide;
+  if (kind.account) source.account = kind.account;
+  return source;
 }
 
 /** Name → the fields find() compares. */
-export function titleFields(name: string, year?: number, tmdb?: number): { title: string; year?: number; tmdb?: number } {
+export function titleFields(
+  name: string,
+  year?: number,
+  tmdb?: number,
+): { title: string; year?: number; tmdb?: number } {
   const c = comparable(name);
   const out: { title: string; year?: number; tmdb?: number } = { title: c.title };
   const y = year || c.year;

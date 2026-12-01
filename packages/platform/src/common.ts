@@ -5,10 +5,12 @@ type KeyHandler = (e: KeyEvent) => boolean | void;
 
 /** onKey handlers, newest first. `rest` gets what no handler consumed (the focus system, Back leaving the app).
  *  Whoever took a key's down gets its repeats and its up, and no one else: a handler added during a press never sees
- *  half of it, and the focus system always sees the release of what it saw pressed. */
+ *  half of it, and the focus system always sees the release of what it saw pressed. Watchers see every event first,
+ *  repeats included, and never take one. */
 export function keyHub(rest: (e: KeyEvent) => void) {
   type Entry = { h: KeyHandler };
   const handlers: Entry[] = [];
+  const watchers = new Set<(e: KeyEvent) => void>();
   /** The handler that took each held key's down, or null for `rest`. */
   const owner = new Map<Key, Entry | null>();
   return {
@@ -20,8 +22,17 @@ export function keyHub(rest: (e: KeyEvent) => void) {
         if (i >= 0) handlers.splice(i, 1);
       };
     },
+    watchKeys(w: (e: KeyEvent) => void): () => void {
+      // A wrapper per call: the same function may watch twice.
+      const entry = (e: KeyEvent): void => w(e);
+      watchers.add(entry);
+      return () => {
+        watchers.delete(entry);
+      };
+    },
     /** True when a handler consumed the key. */
     dispatch(e: KeyEvent): boolean {
+      watchers.forEach((w) => w(e));
       let to = owner.get(e.key);
       // A new press, or a repeat whose down was never seen.
       if (e.type === 'down' && (!e.repeat || to === undefined)) {
@@ -35,7 +46,10 @@ export function keyHub(rest: (e: KeyEvent) => void) {
       }
       if (e.type === 'up') owner.delete(e.key);
       // An up whose down was never seen goes to the focus system, which ignores a release it did not see pressed.
-      if (!to) { rest(e); return false; }
+      if (!to) {
+        rest(e);
+        return false;
+      }
       // The owner may be gone (its screen closed on the down): the rest of its press is still not anyone else's.
       if (handlers.indexOf(to) >= 0) to.h(e);
       return true;
@@ -52,7 +66,9 @@ export function signal<T>(initial: T) {
       // A wrapper per call: the same function may subscribe twice.
       const w = (v: T): void => cb(v);
       subs.add(w);
-      return () => { subs.delete(w); };
+      return () => {
+        subs.delete(w);
+      };
     },
     emit(v: T): void {
       if (v === s.value) return;
@@ -83,8 +99,12 @@ export function memoryKv(): Kv {
       const v = m.get(k);
       return decode<T>(v instanceof Uint8Array ? new Uint8Array(v) : v);
     },
-    set: async (k, v) => { m.set(k, encode(v)); },
-    del: async (k) => { m.delete(k); },
+    set: async (k, v) => {
+      m.set(k, encode(v));
+    },
+    del: async (k) => {
+      m.delete(k);
+    },
   };
 }
 
@@ -92,7 +112,11 @@ export function memorySecrets(): SecretStore {
   const m = new Map<string, string>();
   return {
     get: async (k) => m.get(k),
-    set: async (k, v) => { m.set(k, v); },
-    del: async (k) => { m.delete(k); },
+    set: async (k, v) => {
+      m.set(k, v);
+    },
+    del: async (k) => {
+      m.delete(k);
+    },
   };
 }

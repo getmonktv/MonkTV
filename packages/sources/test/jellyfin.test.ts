@@ -7,18 +7,22 @@ import type { Source } from '../src/index';
 import { start, PASSWORD, USER, movieId, seriesId, episodeId } from '../../../tests/jellyfin-mock/server.mjs';
 import { add, kvWrites, signal } from './helpers';
 
-interface JfMock { url: string; stats: { signIn: number; signInRejected: number; stream: number }; requests: string[]; transcodeUrls: string[]; close(): Promise<void> }
+interface JfMock {
+  url: string;
+  stats: { signIn: number; signInRejected: number; stream: number };
+  requests: string[];
+  transcodeUrls: string[];
+  close(): Promise<void>;
+}
 
 let jf: JfMock;
 const fetch0 = platform.fetch;
-const web = (on: boolean): void => { (platform as { webSecurity: boolean }).webSecurity = on; };
+const web = (on: boolean): void => {
+  (platform as { webSecurity: boolean }).webSecurity = on;
+};
 
 beforeAll(async () => {
   jf = await start();
-  // The mock has no /System/Info/Public: answer it as Jellyfin 10.10 does, without a token.
-  (platform as { fetch: typeof fetch }).fetch = (u, i) => (String(u) === `${jf.url}/System/Info/Public`
-    ? Promise.resolve(new Response(JSON.stringify({ Id: 'mockserver', ServerName: 'Mock JF', ProductName: 'Jellyfin Server', Version: '10.10.0' })))
-    : fetch0(u, i));
 });
 afterAll(async () => {
   (platform as { fetch: typeof fetch }).fetch = fetch0;
@@ -27,7 +31,11 @@ afterAll(async () => {
   await jf.close();
 });
 
-const reason = (p: Promise<unknown>): Promise<string> => p.then(() => 'ok', (e: SourceError) => e.reason);
+const reason = (p: Promise<unknown>): Promise<string> =>
+  p.then(
+    () => 'ok',
+    (e: SourceError) => e.reason,
+  );
 
 describe('adding', () => {
   it('a bare address asks for the login without any request', async () => {
@@ -39,7 +47,12 @@ describe('adding', () => {
     const e = await add({ url: `${jf.url}/web/index.html#!/home`, user: USER, pass: PASSWORD });
     expect(e).toMatchObject({ kind: 'jellyfin', name: 'Mock JF' });
     const saved = JSON.parse((await platform.secrets.get(`source:${e.id}`))!);
-    expect(saved).toEqual({ base: jf.url, token: expect.any(String), userId: expect.any(String), deviceId: expect.stringMatching(/^monktv-/) });
+    expect(saved).toEqual({
+      base: jf.url,
+      token: expect.any(String),
+      userId: expect.any(String),
+      deviceId: expect.stringMatching(/^monktv-/),
+    });
   });
 
   it('wrong password is auth; a server that is not Jellyfin never gets the login', async () => {
@@ -53,30 +66,46 @@ describe('adding', () => {
 
 describe('a signed-in server', () => {
   let src: Source;
-  beforeAll(async () => { src = await openSource(await add({ url: jf.url, user: USER, pass: PASSWORD })); });
+  beforeAll(async () => {
+    src = await openSource(await add({ url: jf.url, user: USER, pass: PASSWORD }));
+  });
 
   it('finds a film by provider id, and one without ids by exact title and year', async () => {
     const byId = await src.find({ type: 'movie', tmdb: 100012, titles: ['Some Other Title'], year: 1962 }, signal());
     expect(byId).toEqual([{ key: `${movieId(12)}.mp4`, label: 'Mock Film 12 (1962)', format: 'mp4', sure: true }]);
-    expect((await src.find({ type: 'movie', titles: ['Mock Film 3'], year: 1953 }, signal())).map((c) => [c.key, c.sure])).toEqual([[`${movieId(3)}.mkv`, true]]);
+    expect(
+      (await src.find({ type: 'movie', titles: ['Mock Film 3'], year: 1953 }, signal())).map((c) => [c.key, c.sure]),
+    ).toEqual([[`${movieId(3)}.mkv`, true]]);
     expect(await src.find({ type: 'movie', titles: ['Mock Film 13'], year: 1990 }, signal())).toEqual([]);
   });
 
   it('leaves out disc folders and virtual items', async () => {
     expect(await src.find({ type: 'movie', tmdb: 100007, titles: ['Mock Film 7'], year: 1957 }, signal())).toEqual([]);
     expect(await src.find({ type: 'movie', tmdb: 100011, titles: ['Mock Film 11'], year: 1961 }, signal())).toEqual([]);
-    expect(await src.find({ type: 'series', tmdb: 5003, titles: ['Mock Series 3'], season: 2, episode: 1 }, signal())).toEqual([]);
+    expect(
+      await src.find({ type: 'series', tmdb: 5003, titles: ['Mock Series 3'], season: 2, episode: 1 }, signal()),
+    ).toEqual([]);
   });
 
   it('finds an episode by season and number, grouped by series', async () => {
-    const c = await src.find({ type: 'series', tmdb: 5003, titles: ['Mock Series 3'], year: 2003, season: 1, episode: 2 }, signal());
-    expect(c).toEqual([{ key: `${episodeId(3, 2)}.mp4`, label: 'Mock Series 3 S1E2', format: 'mp4', group: seriesId(3), sure: true }]);
+    const c = await src.find(
+      { type: 'series', tmdb: 5003, titles: ['Mock Series 3'], year: 2003, season: 1, episode: 2 },
+      signal(),
+    );
+    expect(c).toEqual([
+      { key: `${episodeId(3, 2)}.mp4`, label: 'Mock Series 3 S1E2', format: 'mp4', group: seriesId(3), sure: true },
+    ]);
   });
 
   it('streams the original file: header on native, ApiKey on web', async () => {
     const id = movieId(12);
     const s = await src.stream(`${id}.mp4`, signal());
-    expect(s).toEqual({ url: `${jf.url}/Videos/${id}/stream?static=true&mediaSourceId=${id}`, format: 'mp4', live: false, headers: { Authorization: expect.stringMatching(/^MediaBrowser .*Token="/) } });
+    expect(s).toEqual({
+      url: `${jf.url}/Videos/${id}/stream?static=true&mediaSourceId=${id}`,
+      format: 'mp4',
+      live: false,
+      headers: { Authorization: expect.stringMatching(/^MediaBrowser .*Token="/) },
+    });
     expect(jf.stats.stream).toBe(0);
     const res = await fetch(s.url, { headers: s.headers });
     expect(res.status).toBe(200);

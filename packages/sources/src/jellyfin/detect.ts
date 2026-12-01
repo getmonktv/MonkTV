@@ -9,7 +9,15 @@ const WEB_RE = /\/web(\/(index\.html)?)?$/i;
 
 export function detectJellyfin(input: SourceInput, url: string): Claim[] {
   const u = parseUrl(url);
-  if (!u || (u.scheme !== 'http' && u.scheme !== 'https') || u.query || OTHER_RE.test(u.path) || isStreamLink(url) || (input.mac || '').trim()) return [];
+  if (
+    !u ||
+    (u.scheme !== 'http' && u.scheme !== 'https') ||
+    u.query ||
+    OTHER_RE.test(u.path) ||
+    isStreamLink(url) ||
+    (input.mac || '').trim()
+  )
+    return [];
   const path = u.path.replace(WEB_RE, '').replace(/\/+$/, '');
   const data: Record<string, string> = { base: u.origin + path };
   const user = (input.user || '').trim();

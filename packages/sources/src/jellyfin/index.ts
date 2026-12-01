@@ -14,7 +14,12 @@ import { parseUrl } from '../core/url';
 import { SourceError } from '../types';
 import type { Candidate, Source, SourceEntry, TitleQuery } from '../types';
 
-interface Saved { base: string; token: string; userId: string; deviceId: string }
+interface Saved {
+  base: string;
+  token: string;
+  userId: string;
+  deviceId: string;
+}
 type J = Record<string, unknown>;
 
 const VERSION = '0.1.0';
@@ -33,10 +38,11 @@ const authorization = (deviceId: string, token?: string): string =>
 const playable = (o: J): boolean =>
   o.VideoType !== 'Dvd' && o.VideoType !== 'BluRay' && o.LocationType !== 'Virtual' && o.IsPlaceHolder !== true;
 
-/** One container name; a comma list ("mov,mp4,m4a") does not say which. */
+/** One container name, or FFmpeg's ISO media family ("mov,mp4,m4a,3gp,3g2,mj2"), which players open as MP4. */
 const formatOf = (o: J): Format => {
-  const c = str(o.Container);
-  return c && c.indexOf(',') < 0 ? formatOfExt(c) : 'other';
+  const c = (str(o.Container) || '').toLowerCase();
+  if (c.indexOf(',') < 0) return formatOfExt(c);
+  return c.split(',').indexOf('mp4') >= 0 ? 'mp4' : 'other';
 };
 
 export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> {
@@ -46,18 +52,27 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
     // Anonymous: nothing of the user goes to a server that is not Jellyfin.
     info = obj(await getJson(`${base}/System/Info/Public`, { signal, force: true, timeout: 15_000 }));
   } catch (e) {
-    if (e instanceof SourceError && (e.reason === 'auth' || e.reason === 'not-a-source')) throw new SourceError('not-a-source', 'This is not a Jellyfin server.');
+    if (e instanceof SourceError && (e.reason === 'auth' || e.reason === 'not-a-source'))
+      throw new SourceError('not-a-source', 'This is not a Jellyfin server.');
     throw e;
   }
-  if (!str(info.Id) || (str(info.ProductName) && !/jellyfin/i.test(str(info.ProductName)!))) throw new SourceError('not-a-source', 'This is not a Jellyfin server.');
+  if (!str(info.Id) || (str(info.ProductName) && !/jellyfin/i.test(str(info.ProductName)!)))
+    throw new SourceError('not-a-source', 'This is not a Jellyfin server.');
   let rnd = '';
   while (rnd.length < 16) rnd += Math.floor(Math.random() * 36).toString(36);
   const deviceId = `monktv-${rnd}`;
-  const j = obj(await getJson(`${base}/Users/AuthenticateByName`, {
-    signal, force: true, timeout: 15_000, preflight: true,
-    headers: { Authorization: authorization(deviceId) }, body: JSON.stringify({ Username: claim.data.user, Pw: claim.data.pass || '' }),
-  }));
-  const token = str(j.AccessToken), userId = str(obj(j.User).Id);
+  const j = obj(
+    await getJson(`${base}/Users/AuthenticateByName`, {
+      signal,
+      force: true,
+      timeout: 15_000,
+      preflight: true,
+      headers: { Authorization: authorization(deviceId) },
+      body: JSON.stringify({ Username: claim.data.user, Pw: claim.data.pass || '' }),
+    }),
+  );
+  const token = str(j.AccessToken),
+    userId = str(obj(j.User).Id);
   if (!token || !userId) throw new SourceError('not-a-source', 'The server did not sign in as Jellyfin does.');
   const saved: Saved = { base, token, userId, deviceId };
   const u = parseUrl(base);
@@ -87,16 +102,27 @@ export function open(entry: SourceEntry): Source {
     const s = await saved();
     const views = await memo(id, 'views', async () => list(await api(`/UserViews?userId=${enc(s.userId)}`, signal)));
     const want = q.type === 'movie' ? 'movies' : 'tvshows';
-    const libs = views.filter((v) => { const t = (str(v.CollectionType) || '').toLowerCase(); return !t || t === want || t === 'mixed'; });
+    const libs = views.filter((v) => {
+      const t = (str(v.CollectionType) || '').toLowerCase();
+      return !t || t === want || t === 'mixed';
+    });
     const titles: string[] = [];
     for (const t of q.titles) if (t.trim() && titles.indexOf(t.trim()) < 0 && titles.length < 2) titles.push(t.trim());
     const found = new Map<string, J>();
     for (const lib of libs) {
       for (const t of titles) {
-        const items = list(await api(`/Items?userId=${enc(s.userId)}&ParentId=${enc(String(lib.Id))}&Recursive=true`
-          + `&IncludeItemTypes=${q.type === 'movie' ? 'Movie' : 'Series'}&searchTerm=${enc(t)}&Fields=ProviderIds,MediaSources`
-          + '&SortBy=DateCreated,SortName&SortOrder=Ascending&EnableUserData=false&EnableImages=false&Limit=100', signal));
-        for (const o of items) { const k = str(o.Id); if (k && !found.has(k)) found.set(k, o); }
+        const items = list(
+          await api(
+            `/Items?userId=${enc(s.userId)}&ParentId=${enc(String(lib.Id))}&Recursive=true` +
+              `&IncludeItemTypes=${q.type === 'movie' ? 'Movie' : 'Series'}&searchTerm=${enc(t)}&Fields=ProviderIds,MediaSources` +
+              '&SortBy=DateCreated,SortName&SortOrder=Ascending&EnableUserData=false&EnableImages=false&Limit=100',
+            signal,
+          ),
+        );
+        for (const o of items) {
+          const k = str(o.Id);
+          if (k && !found.has(k)) found.set(k, o);
+        }
       }
     }
     return Array.from(found.values());
@@ -104,8 +130,12 @@ export function open(entry: SourceEntry): Source {
 
   /** 'sure' on an equal provider id (unless the years are far apart), else the shared title rule. */
   function rule(q: TitleQuery, o: J): 'sure' | 'possible' | undefined {
-    const w = wanted(q), p = obj(o.ProviderIds), tmdb = Number(str(p.Tmdb)) || 0, year = num(o.ProductionYear);
-    if ((w.tmdb && tmdb === w.tmdb) || (q.imdb && str(p.Imdb) === q.imdb)) return w.year && year && Math.abs(w.year - year) > 1 ? 'possible' : 'sure';
+    const w = wanted(q),
+      p = obj(o.ProviderIds),
+      tmdb = Number(str(p.Tmdb)) || 0,
+      year = num(o.ProductionYear);
+    if ((w.tmdb && tmdb === w.tmdb) || (q.imdb && str(p.Imdb) === q.imdb))
+      return w.year && year && Math.abs(w.year - year) > 1 ? 'possible' : 'sure';
     return matchRule(w, { tmdb, title: comparable(str(o.Name) || '').title, year });
   }
 
@@ -135,12 +165,20 @@ export function open(entry: SourceEntry): Source {
         if (r && (q.type === 'series' || playable(o))) hits.push({ o, sure: r === 'sure' });
       }
       hits.sort((a, b) => Number(b.sure) - Number(a.sure));
-      if (q.type === 'movie') return hits.map((h) => candidate(h.o, `${str(h.o.Name)}${num(h.o.ProductionYear) ? ` (${num(h.o.ProductionYear)})` : ''}`, h.sure));
+      if (q.type === 'movie')
+        return hits.map((h) =>
+          candidate(h.o, `${str(h.o.Name)}${num(h.o.ProductionYear) ? ` (${num(h.o.ProductionYear)})` : ''}`, h.sure),
+        );
       const s = await saved();
       const out: Candidate[] = [];
       for (const h of hits.slice(0, MAX_SERIES)) {
         const sid = String(h.o.Id);
-        const eps = list(await api(`/Shows/${enc(sid)}/Episodes?userId=${enc(s.userId)}&season=${q.season}&Fields=MediaSources&EnableUserData=false&EnableImages=false`, signal));
+        const eps = list(
+          await api(
+            `/Shows/${enc(sid)}/Episodes?userId=${enc(s.userId)}&season=${q.season}&Fields=MediaSources&EnableUserData=false&EnableImages=false`,
+            signal,
+          ),
+        );
         for (const e of eps) {
           if (num(e.ParentIndexNumber) !== q.season || num(e.IndexNumber) !== q.episode || !playable(e)) continue;
           out.push(candidate(e, `${str(h.o.Name)} S${q.season}E${q.episode}`, h.sure, sid));
@@ -152,7 +190,11 @@ export function open(entry: SourceEntry): Source {
       const m = /^([A-Za-z0-9-]{1,64})\.(hls|ts|mp4|mkv|other)$/.exec(key);
       if (!m || catchup) throw new StreamError('not-found', 'This item is not on this server.');
       const s = await saved();
-      const out: Stream = { url: `${s.base}/Videos/${enc(m[1]!)}/stream?static=true&mediaSourceId=${enc(m[1]!)}`, format: m[2] as Format, live: false };
+      const out: Stream = {
+        url: `${s.base}/Videos/${enc(m[1]!)}/stream?static=true&mediaSourceId=${enc(m[1]!)}`,
+        format: m[2] as Format,
+        live: false,
+      };
       if (platform.webSecurity) out.url += `&ApiKey=${enc(s.token)}`;
       else out.headers = { Authorization: authorization(s.deviceId, s.token) };
       return out;

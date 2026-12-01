@@ -6,7 +6,11 @@ import { useStore } from 'zustand';
 import { color, themed, useUi } from './theme';
 import { Text } from './Text';
 
-export interface ToastItem { id: number; text: string; tone: 'info' | 'error' }
+export interface ToastItem {
+  id: number;
+  text: string;
+  tone: 'info' | 'error';
+}
 
 const store = createStore<{ items: ToastItem[] }>(() => ({ items: [] }));
 let seq = 0;
@@ -21,13 +25,31 @@ export function toast(text: string, tone: ToastItem['tone'] = 'info'): void {
 }
 
 const styles = themed((u) => ({
-  box: { position: 'absolute' as const, left: 0, right: 0, alignItems: 'center' as const, zIndex: 30, pointerEvents: 'none' as const },
-  toast: {
-    flexDirection: 'row' as const, alignItems: 'center' as const, maxWidth: u.stacked ? '92%' as const : u.px(1100),
-    marginTop: u.stacked ? 8 : u.px(12), paddingVertical: u.stacked ? 10 : u.px(18), paddingHorizontal: u.stacked ? 16 : u.px(32),
-    borderRadius: u.radius.pill, backgroundColor: color.stone,
+  box: {
+    position: 'absolute' as const,
+    left: 0,
+    right: 0,
+    alignItems: 'center' as const,
+    zIndex: 30,
+    pointerEvents: 'none' as const,
   },
-  dot: { width: u.stacked ? 8 : u.px(12), height: u.stacked ? 8 : u.px(12), borderRadius: 999, backgroundColor: color.ember, marginRight: u.stacked ? 10 : u.px(16) },
+  toast: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    maxWidth: u.stacked ? ('92%' as const) : u.px(1100),
+    marginTop: u.stacked ? 8 : u.px(12),
+    paddingVertical: u.stacked ? 10 : u.px(18),
+    paddingHorizontal: u.stacked ? 16 : u.px(32),
+    borderRadius: u.radius.pill,
+    backgroundColor: color.stone,
+  },
+  dot: {
+    width: u.stacked ? 8 : u.px(12),
+    height: u.stacked ? 8 : u.px(12),
+    borderRadius: 999,
+    backgroundColor: color.ember,
+    marginRight: u.stacked ? 10 : u.px(16),
+  },
 }));
 
 export const Toasts = memo(function Toasts({ bottom }: { bottom: number }): ReactElement | null {

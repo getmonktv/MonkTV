@@ -17,31 +17,71 @@ export interface ImgProps {
   testID?: string;
 }
 
-/** A cell mounted while a key is held waits for rest; once armed it keeps its image. Nothing renders without one, so the
- *  parent's own background and text show through. */
-export const Img = memo(function Img({ uri, width, height, ready = true, fit = 'cover', style, onLoad, testID }: ImgProps): ReactElement | null {
-  const [armed, setArmed] = useState(() => keyRest.getState().resting);
-  const hold = useStore(keyRest, (s) => !armed && !s.resting);
-  useEffect(() => { if (!armed && !hold) setArmed(true); }, [armed, hold]);
+/** A source (a new one, or one that just became `ready`) is given to the image only while the keys rest: a held key never
+ *  starts a request. Nothing renders without one, so the parent's own background and text show through. */
+export const Img = memo(function Img({
+  uri,
+  width,
+  height,
+  ready = true,
+  fit = 'cover',
+  style,
+  onLoad,
+  testID,
+}: ImgProps): ReactElement | null {
+  const want = ready ? uri : undefined;
+  const [shown, setShown] = useState(() => (keyRest.getState().resting ? want : undefined));
+  // Only an image that waits listens to the keys.
+  const go = useStore(keyRest, (s) => want !== shown && s.resting);
+  useEffect(() => {
+    if (go) setShown(want);
+  }, [go, want]);
   const [broken, setBroken] = useState<string | undefined>();
-  if (!armed || !ready || !uri || uri === broken) return null;
+  if (!shown || shown !== want || shown === broken) return null;
   return (
-    <RNImage source={{ uri, width, height }} resizeMode={fit} style={[{ width, height }, style]} testID={testID}
-      onError={() => setBroken(uri)} {...(onLoad ? { onLoad } : {})} />
+    <RNImage
+      source={{ uri: shown, width, height }}
+      resizeMode={fit}
+      style={[{ width, height }, style]}
+      testID={testID}
+      onError={() => setBroken(shown)}
+      {...(onLoad ? { onLoad } : {})}
+    />
   );
 });
 
 /** Full-bleed art behind a screen. The new image shows once it has loaded (a short fade, a cut on slow devices); the old
  *  one stays until then. */
-export const Backdrop = memo(function Backdrop({ uri, width, height }: { uri: string | undefined; width: number; height: number }): ReactElement {
+export const Backdrop = memo(function Backdrop({
+  uri,
+  width,
+  height,
+}: {
+  uri: string | undefined;
+  width: number;
+  height: number;
+}): ReactElement {
   const u = useUi();
   const [shown, setShown] = useState<string | undefined>();
   const layers = [shown, uri].filter((x, i, a): x is string => !!x && a.indexOf(x) === i);
   return (
     <View style={{ position: 'absolute', top: 0, right: 0, width, height, overflow: 'hidden', pointerEvents: 'none' }}>
       {layers.map((x) => (
-        <View key={x} style={[{ position: 'absolute', top: 0, left: 0, width, height, opacity: x === shown ? 1 : 0 }, transition(u, 'opacity', motion.fastMs * 2)]}>
-          <Img uri={x} width={width} height={height} onLoad={() => { if (x === uri) setShown(x); }} />
+        <View
+          key={x}
+          style={[
+            { position: 'absolute', top: 0, left: 0, width, height, opacity: x === shown ? 1 : 0 },
+            transition(u, 'opacity', motion.fastMs * 2),
+          ]}
+        >
+          <Img
+            uri={x}
+            width={width}
+            height={height}
+            onLoad={() => {
+              if (x === uri) setShown(x);
+            }}
+          />
         </View>
       ))}
     </View>

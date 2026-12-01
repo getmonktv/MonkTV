@@ -61,7 +61,11 @@ describe('browser storage', () => {
   });
 
   it('falls back to localStorage when IndexedDB is missing or fails to open', async () => {
-    g.indexedDB = { open: () => { throw new DOMException('blocked', 'SecurityError'); } };
+    g.indexedDB = {
+      open: () => {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    };
     const st = browserStorage('t2');
     await behavesAsKv(st.kv);
     await behavesAsSecrets(st.secrets);
@@ -75,9 +79,16 @@ describe('browser storage', () => {
     const real = Object.getOwnPropertyDescriptor(window, 'localStorage')!;
     beforeEach(() => {
       g.indexedDB = undefined;
-      Object.defineProperty(window, 'localStorage', { configurable: true, get: () => { throw new DOMException('denied', 'SecurityError'); } });
+      Object.defineProperty(window, 'localStorage', {
+        configurable: true,
+        get: () => {
+          throw new DOMException('denied', 'SecurityError');
+        },
+      });
     });
-    afterEach(() => { Object.defineProperty(window, 'localStorage', real); });
+    afterEach(() => {
+      Object.defineProperty(window, 'localStorage', real);
+    });
     it('keeps values in memory', async () => {
       expect(() => localStorage).toThrow();
       const st = browserStorage('t3');
@@ -99,7 +110,9 @@ function fakeSecureStore() {
       if (v.length > 2048) throw new Error('too large');
       m.set(k, v);
     },
-    deleteItemAsync: async (k) => { m.delete(k); },
+    deleteItemAsync: async (k) => {
+      m.delete(k);
+    },
   };
   return { m, ctl, store };
 }

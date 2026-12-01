@@ -8,8 +8,13 @@ import { Text } from './Text';
 
 const styles = themed((u) => ({
   pill: {
-    flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'center' as const, height: u.button,
-    paddingHorizontal: u.stacked ? 18 : u.px(32), borderRadius: u.radius.pill, backgroundColor: color.stone,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    height: u.button,
+    paddingHorizontal: u.stacked ? 18 : u.px(32),
+    borderRadius: u.radius.pill,
+    backgroundColor: color.stone,
   },
   icon: { marginRight: u.stacked ? 8 : u.px(14) },
 }));
@@ -25,7 +30,15 @@ export interface ButtonProps extends PressOptions {
   onHoverIn?(): void;
 }
 
-export const Button = memo(function Button({ label, icon, primary, selected, testID, onHoverIn, ...press }: ButtonProps): ReactElement {
+export const Button = memo(function Button({
+  label,
+  icon,
+  primary,
+  selected,
+  testID,
+  onHoverIn,
+  ...press
+}: ButtonProps): ReactElement {
   const u = useUi();
   const st = styles(u);
   const { ref, focused, press: onPress } = usePress(press);
@@ -33,11 +46,28 @@ export const Button = memo(function Button({ label, icon, primary, selected, tes
   const fg = primary || selected ? color.ink : color.bone;
   const size = Math.round((u.type.heading.fontSize as number) * 1.05);
   return (
-    <Pressable ref={ref} onPress={onPress} onHoverIn={onHoverIn} accessibilityRole="button" accessibilityLabel={label} testID={testID}
+    <Pressable
+      ref={ref}
+      onPress={onPress}
+      onHoverIn={onHoverIn}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={testID}
       aria-selected={selected}
-      style={[st.pill, primary ? { backgroundColor: color.saffron } : selected ? { backgroundColor: color.bone } : null, lifted(u, focused)]}>
-      {icon ? <View style={st.icon}><Icon name={icon} size={size} color={fg} /></View> : null}
-      <Text variant="heading" numberOfLines={1} style={{ color: fg }}>{label}</Text>
+      style={[
+        st.pill,
+        primary ? { backgroundColor: color.saffron } : selected ? { backgroundColor: color.bone } : null,
+        lifted(u, focused),
+      ]}
+    >
+      {icon ? (
+        <View style={st.icon}>
+          <Icon name={icon} size={size} color={fg} />
+        </View>
+      ) : null}
+      <Text variant="heading" numberOfLines={1} style={{ color: fg }}>
+        {label}
+      </Text>
       <Ring u={u} radius={u.radius.pill} on={focused} />
     </Pressable>
   );

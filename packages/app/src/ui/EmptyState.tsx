@@ -22,14 +22,30 @@ export function EmptyState({ title, body, action, children, style, testID }: Emp
   const u = useUi();
   return (
     <View style={[{ paddingHorizontal: u.gutter }, style]} testID={testID}>
-      <Text variant="title" accessibilityRole="header">{title}</Text>
-      {body ? <Text variant="body" tone="ash" style={{ marginTop: u.stacked ? 6 : u.px(12), maxWidth: u.stacked ? undefined : u.px(900) }}>{body}</Text> : null}
-      {action
-        ? <FocusGroup style={{ flexDirection: 'row', marginTop: u.stacked ? 20 : u.px(40) }}>
-            <Button primary label={action.label} focusKey={action.focusKey} onPress={action.onPress}
-              {...(action.icon ? { icon: action.icon } : {})} {...(action.testID ? { testID: action.testID } : {})} />
-          </FocusGroup>
-        : null}
+      <Text variant="title" accessibilityRole="header">
+        {title}
+      </Text>
+      {body ? (
+        <Text
+          variant="body"
+          tone="ash"
+          style={{ marginTop: u.stacked ? 6 : u.px(12), maxWidth: u.stacked ? undefined : u.px(900) }}
+        >
+          {body}
+        </Text>
+      ) : null}
+      {action ? (
+        <FocusGroup style={{ flexDirection: 'row', marginTop: u.stacked ? 20 : u.px(40) }}>
+          <Button
+            primary
+            label={action.label}
+            focusKey={action.focusKey}
+            onPress={action.onPress}
+            {...(action.icon ? { icon: action.icon } : {})}
+            {...(action.testID ? { testID: action.testID } : {})}
+          />
+        </FocusGroup>
+      ) : null}
       {children}
     </View>
   );

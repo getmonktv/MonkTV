@@ -29,7 +29,10 @@ export function createListFocus(prefix: string): ListFocus & { prefix: string } 
     reveal: { current: undefined as ((pos: number) => void) | undefined },
     want(pos: number) {
       wanted = pos;
-      if (doesFocusableExist(key(pos))) { wanted = -1; void setFocus(key(pos)); } else this.reveal.current?.(pos);
+      if (doesFocusableExist(key(pos))) {
+        wanted = -1;
+        void setFocus(key(pos));
+      } else this.reveal.current?.(pos);
     },
     mounted(pos: number) {
       if (wanted !== pos) return;
@@ -39,7 +42,11 @@ export function createListFocus(prefix: string): ListFocus & { prefix: string } 
   });
 }
 
-export interface GridCellArgs<T> { item: T; pos: number; focused: boolean }
+export interface GridCellArgs<T> {
+  item: T;
+  pos: number;
+  focused: boolean;
+}
 
 export interface PosterGridProps<T> {
   items: readonly T[];
@@ -63,12 +70,21 @@ export interface PosterGridProps<T> {
 }
 
 interface CellProps<T> {
-  pos: number; item: T; ctx: CellContext<T>;
+  pos: number;
+  item: T;
+  ctx: CellContext<T>;
 }
 interface CellContext<T> {
-  focus: ListFocus & { prefix: string }; cols: number; count: number; width: number; gap: number;
-  renderCell(args: GridCellArgs<T>): ReactNode; onPress(item: T, pos: number): void; onFocusItem?(item: T, pos: number): void;
-  onExit?(direction: 'up' | 'left' | 'down' | 'right', pos: number): boolean; nearEnd(pos: number): void;
+  focus: ListFocus & { prefix: string };
+  cols: number;
+  count: number;
+  width: number;
+  gap: number;
+  renderCell(args: GridCellArgs<T>): ReactNode;
+  onPress(item: T, pos: number): void;
+  onFocusItem?(item: T, pos: number): void;
+  onExit?(direction: 'up' | 'left' | 'down' | 'right', pos: number): boolean;
+  nearEnd(pos: number): void;
 }
 
 function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
@@ -80,26 +96,56 @@ function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
     ctx.onFocusItem?.(item, pos);
     ctx.nearEnd(pos);
   }, [ctx, pos, item]);
-  const onBlur = useCallback(() => { if (ctx.focus.getState().focused === pos) ctx.focus.setState({ focused: -1 }); }, [ctx, pos]);
-  const onArrowPress = useCallback((dir: string) => {
-    const col = pos % ctx.cols;
-    const edge = (dir === 'up' && pos < ctx.cols) || (dir === 'left' && col === 0)
-      || (dir === 'right' && (col === ctx.cols - 1 || pos === ctx.count - 1)) || (dir === 'down' && pos + ctx.cols >= ctx.count && Math.floor(pos / ctx.cols) === Math.floor((ctx.count - 1) / ctx.cols));
-    if (edge) return ctx.onExit ? !ctx.onExit(dir as 'up', pos) : true;
-    // Inside the grid the neighbour is known by position: no geometry search (norigin would measure every cell).
-    // Down into a shorter last row: the last cell.
-    const to = dir === 'left' ? pos - 1 : dir === 'right' ? pos + 1 : dir === 'up' ? pos - ctx.cols : dir === 'down' ? Math.min(pos + ctx.cols, ctx.count - 1) : -1;
-    if (to < 0 || to >= ctx.count) return true;
-    ctx.focus.want(to);
-    return false;
+  const onBlur = useCallback(() => {
+    if (ctx.focus.getState().focused === pos) ctx.focus.setState({ focused: -1 });
   }, [ctx, pos]);
-  const onEnterPress = useCallback((_p: object, d: { pressedKeys?: Record<string, number> }) => {
-    if ((d?.pressedKeys?.enter ?? 1) <= 1) ctx.onPress(item, pos);
-  }, [ctx, item, pos]);
+  const onArrowPress = useCallback(
+    (dir: string) => {
+      const col = pos % ctx.cols;
+      const edge =
+        (dir === 'up' && pos < ctx.cols) ||
+        (dir === 'left' && col === 0) ||
+        (dir === 'right' && (col === ctx.cols - 1 || pos === ctx.count - 1)) ||
+        (dir === 'down' &&
+          pos + ctx.cols >= ctx.count &&
+          Math.floor(pos / ctx.cols) === Math.floor((ctx.count - 1) / ctx.cols));
+      if (edge) return ctx.onExit ? !ctx.onExit(dir as 'up', pos) : true;
+      // Inside the grid the neighbour is known by position: no geometry search (norigin would measure every cell).
+      // Down into a shorter last row: the last cell.
+      const to =
+        dir === 'left'
+          ? pos - 1
+          : dir === 'right'
+            ? pos + 1
+            : dir === 'up'
+              ? pos - ctx.cols
+              : dir === 'down'
+                ? Math.min(pos + ctx.cols, ctx.count - 1)
+                : -1;
+      if (to < 0 || to >= ctx.count) return true;
+      ctx.focus.want(to);
+      return false;
+    },
+    [ctx, pos],
+  );
+  const onEnterPress = useCallback(
+    (_p: object, d: { pressedKeys?: Record<string, number> }) => {
+      if ((d?.pressedKeys?.enter ?? 1) <= 1) ctx.onPress(item, pos);
+    },
+    [ctx, item, pos],
+  );
   const { ref } = useFocusable({ focusKey: `${ctx.focus.prefix}-${pos}`, onFocus, onBlur, onArrowPress, onEnterPress });
-  useEffect(() => { ctx.focus.mounted(pos); }, [ctx.focus, pos]);
+  useEffect(() => {
+    ctx.focus.mounted(pos);
+  }, [ctx.focus, pos]);
   return (
-    <Pressable ref={ref} onPress={() => ctx.onPress(item, pos)} style={{ width: ctx.width, marginRight: ctx.gap }} accessibilityRole="button" testID={`${ctx.focus.prefix}-${pos}`}>
+    <Pressable
+      ref={ref}
+      onPress={() => ctx.onPress(item, pos)}
+      style={{ width: ctx.width, marginRight: ctx.gap }}
+      accessibilityRole="button"
+      testID={`${ctx.focus.prefix}-${pos}`}
+    >
       {ctx.renderCell({ item, pos, focused })}
     </Pressable>
   );
@@ -107,7 +153,20 @@ function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
 const Cell = memo(CellImpl) as typeof CellImpl;
 
 export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
-  const { items, cols, cellWidth, rowHeight, focus, renderCell, onPress, onFocusItem, onExit, onEndReached, header, testID } = p;
+  const {
+    items,
+    cols,
+    cellWidth,
+    rowHeight,
+    focus,
+    renderCell,
+    onPress,
+    onFocusItem,
+    onExit,
+    onEndReached,
+    header,
+    testID,
+  } = p;
   const u = useUi();
   const gap = p.gap ?? u.gap;
   const inset = p.inset ?? u.gutter;
@@ -129,32 +188,78 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
       else void list.current?.scrollToIndex({ index: r - 1, animated: false, viewPosition: 0 });
     };
     focus.reveal.current = show;
-    return () => { if (focus.reveal.current === show) focus.reveal.current = undefined; };
+    return () => {
+      if (focus.reveal.current === show) focus.reveal.current = undefined;
+    };
   }, [focus, cols]);
   const end = useRef(onEndReached);
   end.current = onEndReached;
   const askedAt = useRef(-1);
-  const nearEnd = useCallback((pos: number) => {
-    if (pos >= items.length - cols * 2 && askedAt.current !== items.length) { askedAt.current = items.length; end.current?.(); }
-  }, [items.length, cols]);
-  const ctx = useMemo<CellContext<T>>(() => ({
-    focus, cols, count: items.length, width: cellWidth, gap, renderCell, onPress, nearEnd,
-    ...(onFocusItem ? { onFocusItem } : {}), ...(onExit ? { onExit } : {}),
-  }), [focus, cols, items.length, cellWidth, gap, renderCell, onPress, onFocusItem, onExit, nearEnd]);
-  const renderItem = useCallback(({ item: start }: { item: number }) => {
-    const cells: ReactElement[] = [];
-    for (let k = 0; k < cols && start + k < items.length; k++) cells.push(<Cell key={k} pos={start + k} item={items[start + k]!} ctx={ctx} />);
-    return <View style={{ flexDirection: 'row', height: rowHeight, paddingLeft: inset, alignItems: 'flex-start', paddingTop: u.ring + u.ringGap + u.lift }}>{cells}</View>;
-  }, [cols, items, ctx, rowHeight, inset, u]);
+  const nearEnd = useCallback(
+    (pos: number) => {
+      if (pos >= items.length - cols * 2 && askedAt.current !== items.length) {
+        askedAt.current = items.length;
+        end.current?.();
+      }
+    },
+    [items.length, cols],
+  );
+  const ctx = useMemo<CellContext<T>>(
+    () => ({
+      focus,
+      cols,
+      count: items.length,
+      width: cellWidth,
+      gap,
+      renderCell,
+      onPress,
+      nearEnd,
+      ...(onFocusItem ? { onFocusItem } : {}),
+      ...(onExit ? { onExit } : {}),
+    }),
+    [focus, cols, items.length, cellWidth, gap, renderCell, onPress, onFocusItem, onExit, nearEnd],
+  );
+  const renderItem = useCallback(
+    ({ item: start }: { item: number }) => {
+      const cells: ReactElement[] = [];
+      for (let k = 0; k < cols && start + k < items.length; k++)
+        cells.push(<Cell key={k} pos={start + k} item={items[start + k]!} ctx={ctx} />);
+      return (
+        <View
+          style={{
+            flexDirection: 'row',
+            height: rowHeight,
+            paddingLeft: inset,
+            alignItems: 'flex-start',
+            paddingTop: u.ring + u.ringGap + u.lift,
+          }}
+        >
+          {cells}
+        </View>
+      );
+    },
+    [cols, items, ctx, rowHeight, inset, u],
+  );
   const fixed = useCallback(() => rowHeight, [rowHeight]);
   return (
     <View style={{ flex: 1 }} testID={testID}>
-      <LegendList ref={list} data={rows} renderItem={renderItem} keyExtractor={rowKey} getFixedItemSize={fixed}
-        estimatedItemSize={rowHeight} recycleItems={false} drawDistance={rowHeight} ListHeaderComponent={header}
+      <LegendList
+        ref={list}
+        data={rows}
+        renderItem={renderItem}
+        keyExtractor={rowKey}
+        getFixedItemSize={fixed}
+        estimatedItemSize={rowHeight}
+        recycleItems={false}
+        drawDistance={rowHeight}
+        ListHeaderComponent={header}
         // Rows are keyed by their first position, which does not change when a page arrives: without this a drawn row
         // keeps its old cells and its old idea of the end (a shorter last row would never fill, Down would stop there).
         extraData={ctx}
-        onEndReached={() => end.current?.()} onEndReachedThreshold={1} style={{ flex: 1 }} />
+        onEndReached={() => end.current?.()}
+        onEndReachedThreshold={1}
+        style={{ flex: 1 }}
+      />
     </View>
   );
 }

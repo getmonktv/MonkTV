@@ -1,4 +1,4 @@
-// Mock Jellyfin server: Node only, deterministic synthetic data, the few endpoints @monktv/source-jellyfin uses. It follows
+// Mock Jellyfin server: Node only, deterministic synthetic data, the few endpoints @monktv/sources uses for Jellyfin. It follows
 // the server source (v12.4): the token is read from `Authorization: MediaBrowser … Token="…"` or `?ApiKey=`, never from
 // `api_key`; a sign-in revokes the user's older tokens of the same DeviceId; image GETs need no token.
 //   import { start } from './server.mjs';  const jf = await start({ movies: 1200 });  …  await jf.close();
@@ -9,13 +9,15 @@ import { createReadStream, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
-export const USER = 'mock user', PASSWORD = 'p"ä,ss=1';
+export const USER = 'mock user',
+  PASSWORD = 'p"ä,ss=1';
 const USER_ID = '00000000000000000000000000000001';
 const DEFAULTS = {
   port: 0,
   /** Sub-path of the server ('/jellyfin'). */
   base: '',
-  movies: 120, series: 6,
+  movies: 120,
+  series: 6,
   /** Answers CORS headers and preflights. */
   cors: true,
   /** Delay of every API answer (ms). */
@@ -50,9 +52,19 @@ const iso = (n) => new Date(Date.UTC(2024, 0, 1) + n * 60_000).toISOString().rep
  *  8 a Blu-ray folder, 9 rated XXX, 10 no image, 11 a virtual item. Every 7th after 20 has two versions. */
 function movie(n) {
   const m = {
-    Id: movieId(n), Name: `Mock Film ${n}`, Type: 'Movie', MediaType: 'Video', VideoType: 'VideoFile', LocationType: 'FileSystem',
-    ProductionYear: 1950 + (n % 70), CommunityRating: 5 + (n % 5), DateCreated: iso(n), Container: n % 2 ? 'mkv' : 'mp4',
-    ProviderIds: { Tmdb: String(100000 + n), Imdb: `tt${1000000 + n}` }, ImageTags: { Primary: `tag${n}` }, OfficialRating: 'PG',
+    Id: movieId(n),
+    Name: `Mock Film ${n}`,
+    Type: 'Movie',
+    MediaType: 'Video',
+    VideoType: 'VideoFile',
+    LocationType: 'FileSystem',
+    ProductionYear: 1950 + (n % 70),
+    CommunityRating: 5 + (n % 5),
+    DateCreated: iso(n),
+    Container: n % 2 ? 'mkv' : 'mp4',
+    ProviderIds: { Tmdb: String(100000 + n), Imdb: `tt${1000000 + n}` },
+    ImageTags: { Primary: `tag${n}` },
+    OfficialRating: 'PG',
   };
   if (n === 3) m.ProviderIds = {};
   if (n === 4) m.Container = 'mov,mp4,m4a,3gp,3g2,mj2';
@@ -66,32 +78,69 @@ function movie(n) {
   return m;
 }
 const serie = (n) => ({
-  Id: seriesId(n), Name: `Mock Series ${n}`, Type: 'Series', LocationType: 'FileSystem', ProductionYear: 2000 + n, CommunityRating: 8.25,
-  DateCreated: iso(n), DateLastMediaAdded: iso(n + 1000), ProviderIds: n === 2 ? {} : { Tmdb: String(5000 + n), Imdb: `tt${7000 + n}` },
+  Id: seriesId(n),
+  Name: `Mock Series ${n}`,
+  Type: 'Series',
+  LocationType: 'FileSystem',
+  ProductionYear: 2000 + n,
+  CommunityRating: 8.25,
+  DateCreated: iso(n),
+  DateLastMediaAdded: iso(n + 1000),
+  ProviderIds: n === 2 ? {} : { Tmdb: String(5000 + n), Imdb: `tt${7000 + n}` },
   ImageTags: { Primary: `stag${n}` },
 });
 /** Season 0 (2 specials), season 1 (3, the last one missing), season 2 (a DVD folder, an mkv); series 1 has 450 in season 1. */
 function episodes(s) {
   const out = [];
-  const add = (season, ep, more = {}) => out.push({
-    Id: episodeId(s, out.length + 1), Name: `S${season}E${ep}`, Type: 'Episode', ParentIndexNumber: season, IndexNumber: ep,
-    VideoType: 'VideoFile', LocationType: 'FileSystem', Container: ep % 2 ? 'mkv' : 'mp4', RunTimeTicks: 25_200_000_000,
-    PremiereDate: '2020-02-03T00:00:00.0000000Z', Overview: `Plot ${season}.${ep}`, ImageTags: { Primary: `e${out.length}` }, ...more,
-  });
+  const add = (season, ep, more = {}) =>
+    out.push({
+      Id: episodeId(s, out.length + 1),
+      Name: `S${season}E${ep}`,
+      Type: 'Episode',
+      ParentIndexNumber: season,
+      IndexNumber: ep,
+      VideoType: 'VideoFile',
+      LocationType: 'FileSystem',
+      Container: ep % 2 ? 'mkv' : 'mp4',
+      RunTimeTicks: 25_200_000_000,
+      PremiereDate: '2020-02-03T00:00:00.0000000Z',
+      Overview: `Plot ${season}.${ep}`,
+      ImageTags: { Primary: `e${out.length}` },
+      ...more,
+    });
   const n = s === 1 ? 450 : 3;
   for (let i = 1; i <= n; i++) add(1, i, i === n && s !== 1 ? { LocationType: 'Virtual', Container: undefined } : {});
   add(2, 1, { VideoType: 'Dvd', Container: undefined });
   add(2, 2, { Container: 'avi' });
-  add(0, 1); add(0, 2);
+  add(0, 1);
+  add(0, 2);
   return out;
 }
 
 export async function start(options = {}) {
   const o = Object.assign({}, DEFAULTS, options);
-  const stats = { signIn: 0, signInRejected: 0, me: 0, views: 0, items: 0, item: 0, seasons: 0, episodes: 0, image: 0, stream: 0, preflight: 0,
-    unauthorized: 0, legacyToken: 0, unknown: 0, transcode: 0, apiConcurrent: 0, maxApiConcurrent: 0 };
+  const stats = {
+    signIn: 0,
+    signInRejected: 0,
+    me: 0,
+    views: 0,
+    items: 0,
+    item: 0,
+    seasons: 0,
+    episodes: 0,
+    image: 0,
+    stream: 0,
+    preflight: 0,
+    unauthorized: 0,
+    legacyToken: 0,
+    unknown: 0,
+    transcode: 0,
+    apiConcurrent: 0,
+    maxApiConcurrent: 0,
+  };
   /** Every request, without its query values; transcode URLs are listed on their own. */
-  const requests = [], transcodeUrls = [];
+  const requests = [],
+    transcodeUrls = [];
   const state = {
     movies: Array.from({ length: o.movies }, (_, i) => movie(i + 1)),
     series: Array.from({ length: o.series }, (_, i) => serie(i + 1)),
@@ -100,80 +149,159 @@ export async function start(options = {}) {
   let issued = 0;
   const pattern = Buffer.alloc(65_536, 'mock');
 
-  const parts = (h) => Object.fromEntries(Array.from((h ?? '').matchAll(/(\w+)="([^"]*)"/g), (m) => [m[1], decodeURIComponent(m[2])]));
+  const parts = (h) =>
+    Object.fromEntries(Array.from((h ?? '').matchAll(/(\w+)="([^"]*)"/g), (m) => [m[1], decodeURIComponent(m[2])]));
   const tokenOf = (req, q) => {
     if (q.has('api_key') || req.headers['x-emby-token'] || req.headers['x-mediabrowser-token']) stats.legacyToken++;
     const h = req.headers.authorization;
     return (h && /^MediaBrowser /i.test(h) && parts(h).Token) || q.get('ApiKey');
   };
   /** Only the untouched original file may be asked for. */
-  const transcodes = (path, q) => /\.(m3u8|mpd)$|\/(hls\d?|live|master|main)\b|PlaybackInfo|\/stream\.|\/universal/i.test(path)
-    || (/\/stream$/.test(path) && (q.get('static') !== 'true' || Array.from(q.keys()).some((k) => !['static', 'mediaSourceId', 'ApiKey'].includes(k))));
+  const transcodes = (path, q) =>
+    /\.(m3u8|mpd)$|\/(hls\d?|live|master|main)\b|PlaybackInfo|\/stream\.|\/universal/i.test(path) ||
+    (/\/stream$/.test(path) &&
+      (q.get('static') !== 'true' ||
+        Array.from(q.keys()).some((k) => !['static', 'mediaSourceId', 'ApiKey'].includes(k))));
 
   const server = createServer(async (req, res) => {
     const u = new URL(req.url, 'http://mock');
     const q = u.searchParams;
     const cors = o.cors ? { 'Access-Control-Allow-Origin': '*' } : {};
-    const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...cors }); res.end(body === undefined ? '' : JSON.stringify(body)); };
+    const json = (status, body) => {
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...cors });
+      res.end(body === undefined ? '' : JSON.stringify(body));
+    };
     if (u.pathname === '/__stats') return json(200, { ...stats, requests, transcodeUrls });
     requests.push(`${req.method} ${u.pathname}`);
     if (req.method === 'OPTIONS') {
       stats.preflight++;
       if (!o.cors) return json(405);
-      res.writeHead(204, { ...cors, 'Access-Control-Allow-Methods': req.headers['access-control-request-method'] ?? 'GET',
-        'Access-Control-Allow-Headers': req.headers['access-control-request-headers'] ?? '*' });
+      res.writeHead(204, {
+        ...cors,
+        'Access-Control-Allow-Methods': req.headers['access-control-request-method'] ?? 'GET',
+        'Access-Control-Allow-Headers': req.headers['access-control-request-headers'] ?? '*',
+      });
       return res.end();
     }
-    if (o.base && !u.pathname.startsWith(`${o.base}/`)) { stats.unknown++; return json(404); }
+    if (o.base && !u.pathname.startsWith(`${o.base}/`)) {
+      stats.unknown++;
+      return json(404);
+    }
     const path = u.pathname.slice(o.base.length);
-    if (transcodes(path, q)) { stats.transcode++; transcodeUrls.push(path); return json(400); }
+    if (transcodes(path, q)) {
+      stats.transcode++;
+      transcodeUrls.push(path);
+      return json(400);
+    }
 
     let m = /^\/Items\/([0-9a-f]+)\/Images\/(Primary|Backdrop)(\/\d+)?$/.exec(path);
     if (m) {
       stats.image++;
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', ...cors });
-      return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="3"><rect width="2" height="3" fill="#456"/></svg>');
+      return res.end(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="3"><rect width="2" height="3" fill="#456"/></svg>',
+      );
     }
     m = /^\/Videos\/([0-9a-f]+)\/stream$/.exec(path);
     if (m) {
       stats.stream++;
-      if (!tokens.has(tokenOf(req, q))) { stats.unauthorized++; return json(401); }
+      if (!tokens.has(tokenOf(req, q))) {
+        stats.unauthorized++;
+        return json(401);
+      }
       const size = o.file ? statSync(o.file).size : pattern.length;
       const r = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
-      const from = r ? Number(r[1]) : 0, to = r && r[2] ? Math.min(Number(r[2]), size - 1) : size - 1;
-      if (from >= size) { res.writeHead(416, { 'Content-Range': `bytes */${size}`, ...cors }); return res.end(); }
-      res.writeHead(r ? 206 : 200, { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Content-Length': to - from + 1,
-        ...(r ? { 'Content-Range': `bytes ${from}-${to}/${size}` } : {}), ...cors });
+      const from = r ? Number(r[1]) : 0,
+        to = r && r[2] ? Math.min(Number(r[2]), size - 1) : size - 1;
+      if (from >= size) {
+        res.writeHead(416, { 'Content-Range': `bytes */${size}`, ...cors });
+        return res.end();
+      }
+      res.writeHead(r ? 206 : 200, {
+        'Content-Type': 'video/mp4',
+        'Accept-Ranges': 'bytes',
+        'Content-Length': to - from + 1,
+        ...(r ? { 'Content-Range': `bytes ${from}-${to}/${size}` } : {}),
+        ...cors,
+      });
       if (req.method === 'HEAD') return res.end();
-      if (o.file) return createReadStream(o.file, { start: from, end: to }).on('error', () => res.destroy()).pipe(res);
+      if (o.file)
+        return createReadStream(o.file, { start: from, end: to })
+          .on('error', () => res.destroy())
+          .pipe(res);
       return res.end(pattern.subarray(from, to + 1));
     }
 
     stats.maxApiConcurrent = Math.max(stats.maxApiConcurrent, ++stats.apiConcurrent);
     let counted = true;
-    res.on('close', () => { if (counted) { counted = false; stats.apiConcurrent--; } });
-    if (o.delayMs) await new Promise((r) => { setTimeout(r, o.delayMs); });
+    res.on('close', () => {
+      if (counted) {
+        counted = false;
+        stats.apiConcurrent--;
+      }
+    });
+    if (o.delayMs)
+      await new Promise((r) => {
+        setTimeout(r, o.delayMs);
+      });
 
+    // Public, before any sign-in: what a client asks first (Jellyfin 10.10 answers it without a token).
+    if (path === '/System/Info/Public' && req.method === 'GET')
+      return json(200, {
+        Id: 'mockserver',
+        ServerName: 'Mock JF',
+        ProductName: 'Jellyfin Server',
+        Version: '10.10.0',
+        LocalAddress: '',
+      });
     if (path === '/Users/AuthenticateByName' && req.method === 'POST') {
       let body = '';
       for await (const c of req) body += c;
       const h = parts(req.headers.authorization);
-      if (!/^MediaBrowser /.test(req.headers.authorization ?? '') || !h.DeviceId || !h.Client || !h.Device || !h.Version) return json(400);
+      if (
+        !/^MediaBrowser /.test(req.headers.authorization ?? '') ||
+        !h.DeviceId ||
+        !h.Client ||
+        !h.Device ||
+        !h.Version
+      )
+        return json(400);
       const b = JSON.parse(body);
-      if (b.Username !== USER || !(b.Pw === PASSWORD || (o.emptyPassword && b.Pw === ''))) { stats.signInRejected++; return json(401); }
+      if (b.Username !== USER || !(b.Pw === PASSWORD || (o.emptyPassword && b.Pw === ''))) {
+        stats.signInRejected++;
+        return json(401);
+      }
       stats.signIn++;
       for (const [t, d] of Array.from(tokens)) if (d === h.DeviceId) tokens.delete(t);
       const token = createHash('md5').update(`mock token ${++issued}`).digest('hex');
       tokens.set(token, h.DeviceId);
       return json(200, { User: { Id: USER_ID, Name: USER }, AccessToken: token, ServerId: 'mockserver' });
     }
-    if (req.method !== 'GET') { stats.unknown++; return json(405); }
-    if (o.revoked || !tokens.has(tokenOf(req, q))) { stats.unauthorized++; return json(401); }
-    if (path === '/Users/Me') { stats.me++; return json(200, { Id: USER_ID, Name: USER }); }
+    if (req.method !== 'GET') {
+      stats.unknown++;
+      return json(405);
+    }
+    if (o.revoked || !tokens.has(tokenOf(req, q))) {
+      stats.unauthorized++;
+      return json(401);
+    }
+    if (path === '/Users/Me') {
+      stats.me++;
+      return json(200, { Id: USER_ID, Name: USER });
+    }
     if (path === '/UserViews') {
       stats.views++;
-      const items = [['1', 'Films', 'movies'], ['2', 'Shows', 'tvshows'], ['3', 'Music', 'music'], ['4', 'Mixed', undefined]]
-        .map(([n, Name, CollectionType]) => ({ Id: id('f', Number(n)), Name, ...(CollectionType ? { CollectionType } : {}), Type: 'CollectionFolder' }));
+      const items = [
+        ['1', 'Films', 'movies'],
+        ['2', 'Shows', 'tvshows'],
+        ['3', 'Music', 'music'],
+        ['4', 'Mixed', undefined],
+      ].map(([n, Name, CollectionType]) => ({
+        Id: id('f', Number(n)),
+        Name,
+        ...(CollectionType ? { CollectionType } : {}),
+        Type: 'CollectionFolder',
+      }));
       return json(200, { Items: items, TotalRecordCount: items.length, StartIndex: 0 });
     }
     const page = (all, kind) => {
@@ -189,12 +317,18 @@ export async function start(options = {}) {
     if (path === '/Items') {
       stats.items++;
       const type = q.get('IncludeItemTypes');
-      if (q.get('Recursive') !== 'true' || q.get('SortBy') !== 'DateCreated,SortName' || q.get('SortOrder') !== 'Ascending') return json(400);
+      if (
+        q.get('Recursive') !== 'true' ||
+        q.get('SortBy') !== 'DateCreated,SortName' ||
+        q.get('SortOrder') !== 'Ascending'
+      )
+        return json(400);
       const kind = type === 'Movie' ? 'movies' : type === 'Series' ? 'series' : undefined;
       if (!kind) return json(400);
       if (o.onPage) o.onPage(Number(q.get('StartIndex') ?? 0), kind, state);
       // Films and series are in their own libraries; the mixed library repeats film 1 and series 1.
-      const own = id('f', kind === 'movies' ? 1 : 2), mixed = id('f', 4);
+      const own = id('f', kind === 'movies' ? 1 : 2),
+        mixed = id('f', 4);
       const parent = q.get('ParentId');
       const all = o.empty ? [] : parent === own ? state[kind] : parent === mixed ? state[kind].slice(0, 1) : [];
       return page(all, kind);
@@ -205,18 +339,48 @@ export async function start(options = {}) {
       const film = state.movies.find((x) => x.Id === m[1]);
       const item = film ?? state.series.find((x) => x.Id === m[1]);
       if (!item) return json(404);
-      return json(200, { ...item, Overview: `Plot of ${item.Name}`, Genres: ['Drama', 'Comedy'], BackdropImageTags: ['bd0', 'bd1'],
-        People: [{ Name: 'Actor One', Type: 'Actor' }, { Name: 'Director One', Type: 'Director' }, { Name: 'Actor Two', Type: 'Actor' }],
-        ...(film ? { RunTimeTicks: 72_000_000_000, PremiereDate: '1999-05-06T00:00:00.0000000Z',
-          MediaSources: [{ Id: film.Id, Container: film.Container?.includes(',') ? 'mp4' : film.Container, Bitrate: 8_000_000, VideoType: film.VideoType },
-            { Id: id('d', 1), Container: 'avi', Bitrate: 1_000_000 }] } : {}) });
+      return json(200, {
+        ...item,
+        Overview: `Plot of ${item.Name}`,
+        Genres: ['Drama', 'Comedy'],
+        BackdropImageTags: ['bd0', 'bd1'],
+        People: [
+          { Name: 'Actor One', Type: 'Actor' },
+          { Name: 'Director One', Type: 'Director' },
+          { Name: 'Actor Two', Type: 'Actor' },
+        ],
+        ...(film
+          ? {
+              RunTimeTicks: 72_000_000_000,
+              PremiereDate: '1999-05-06T00:00:00.0000000Z',
+              MediaSources: [
+                {
+                  Id: film.Id,
+                  Container: film.Container?.includes(',') ? 'mp4' : film.Container,
+                  Bitrate: 8_000_000,
+                  VideoType: film.VideoType,
+                },
+                { Id: id('d', 1), Container: 'avi', Bitrate: 1_000_000 },
+              ],
+            }
+          : {}),
+      });
     }
     m = /^\/Shows\/([0-9a-f]+)\/(Seasons|Episodes)$/.exec(path);
     const index = m ? state.series.findIndex((x) => x.Id === m[1]) : -1;
     if (m && index >= 0) {
       if (m[2] === 'Seasons') {
         stats.seasons++;
-        const items = [[0, 'Specials'], [1, 'Season 1'], [2, 'Season 2']].map(([n, Name]) => ({ Id: id('e', index * 10 + n), Name, IndexNumber: n, ImageTags: { Primary: `season${n}` } }));
+        const items = [
+          [0, 'Specials'],
+          [1, 'Season 1'],
+          [2, 'Season 2'],
+        ].map(([n, Name]) => ({
+          Id: id('e', index * 10 + n),
+          Name,
+          IndexNumber: n,
+          ImageTags: { Primary: `season${n}` },
+        }));
         return json(200, { Items: items, TotalRecordCount: items.length, StartIndex: 0 });
       }
       stats.episodes++;
@@ -225,12 +389,26 @@ export async function start(options = {}) {
     stats.unknown++;
     return json(404);
   });
-  await new Promise((ok, bad) => { server.once('error', bad); server.listen(o.port, '127.0.0.1', ok); });
+  await new Promise((ok, bad) => {
+    server.once('error', bad);
+    server.listen(o.port, '127.0.0.1', ok);
+  });
   const url = `http://127.0.0.1:${server.address().port}${o.base}`;
-  return { url, options: o, stats, requests, transcodeUrls, state,
+  return {
+    url,
+    options: o,
+    stats,
+    requests,
+    transcodeUrls,
+    state,
     /** Forgets every token, like an administrator who signs all devices out. */
     revokeAll: () => tokens.clear(),
-    close: () => new Promise((ok) => { server.close(() => ok()); server.closeAllConnections(); }) };
+    close: () =>
+      new Promise((ok) => {
+        server.close(() => ok());
+        server.closeAllConnections();
+      }),
+  };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -5,7 +5,11 @@
 import { decode, encode, memoryKv, memorySecrets } from '../common';
 import type { Kv, SecretStore } from '../types';
 
-interface Raw { get(k: string): Promise<unknown>; set(k: string, v: unknown): Promise<void>; del(k: string): Promise<void> }
+interface Raw {
+  get(k: string): Promise<unknown>;
+  set(k: string, v: unknown): Promise<void>;
+  del(k: string): Promise<void>;
+}
 type StoreName = 'kv' | 'secrets';
 
 function openIdb(name: string): Promise<IDBDatabase | undefined> {
@@ -13,7 +17,8 @@ function openIdb(name: string): Promise<IDBDatabase | undefined> {
     try {
       const req = indexedDB.open(name, 1);
       req.onupgradeneeded = () => {
-        for (const s of ['kv', 'secrets']) if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s);
+        for (const s of ['kv', 'secrets'])
+          if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s);
       };
       req.onsuccess = () => {
         const db = req.result;
@@ -58,7 +63,8 @@ function usableLocalStorage(): Storage | undefined {
 // localStorage holds text: bytes go as base64 behind 'b', JSON behind 'j'.
 function toBase64(b: Uint8Array): string {
   let s = '';
-  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000) as unknown as number[]);
+  for (let i = 0; i < b.length; i += 0x8000)
+    s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000) as unknown as number[]);
   return btoa(s);
 }
 function fromBase64(t: string): Uint8Array {
@@ -75,22 +81,30 @@ function localStore(ls: Storage, prefix: string): Raw {
       if (t === null) return undefined;
       return t.charAt(0) === 'b' ? fromBase64(t.slice(1)) : t.slice(1);
     },
-    set: async (k, v) => { ls.setItem(prefix + k, v instanceof Uint8Array ? `b${toBase64(v)}` : `j${String(v)}`); },
-    del: async (k) => { ls.removeItem(prefix + k); },
+    set: async (k, v) => {
+      ls.setItem(prefix + k, v instanceof Uint8Array ? `b${toBase64(v)}` : `j${String(v)}`);
+    },
+    del: async (k) => {
+      ls.removeItem(prefix + k);
+    },
   };
 }
 
 /** The kv and secret stores of one database name, opened on first use. */
 export function browserStorage(name = 'monktv'): { kv: Kv; secrets: SecretStore } {
   let opened: Promise<{ kv: Raw; secrets: Raw } | undefined> | undefined;
-  const open = () => (opened = opened || (async () => {
-    const db = typeof indexedDB !== 'undefined' ? await openIdb(name) : undefined;
-    if (db) return { kv: idbStore(db, 'kv'), secrets: idbStore(db, 'secrets') };
-    const ls = usableLocalStorage();
-    if (ls) return { kv: localStore(ls, `${name}.kv.`), secrets: localStore(ls, `${name}.secret.`) };
-    return undefined;
-  })());
-  const memKv = memoryKv(), memSecrets = memorySecrets();
+  const open = () =>
+    (opened =
+      opened ||
+      (async () => {
+        const db = typeof indexedDB !== 'undefined' ? await openIdb(name) : undefined;
+        if (db) return { kv: idbStore(db, 'kv'), secrets: idbStore(db, 'secrets') };
+        const ls = usableLocalStorage();
+        if (ls) return { kv: localStore(ls, `${name}.kv.`), secrets: localStore(ls, `${name}.secret.`) };
+        return undefined;
+      })());
+  const memKv = memoryKv(),
+    memSecrets = memorySecrets();
   return {
     kv: {
       get: async <T>(k: string) => {

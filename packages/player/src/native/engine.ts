@@ -44,7 +44,11 @@ export interface NativeVideo {
 }
 
 /** Copied on every prop change; `box` keeps the native handle across the copies. */
-interface Current { key: number; props: Omit<VideoProps, 'fit' | 'style'>; box: { handle: VideoHandle | null } }
+interface Current {
+  key: number;
+  props: Omit<VideoProps, 'fit' | 'style'>;
+  box: { handle: VideoHandle | null };
+}
 
 export function createNativeEngine({ Video, allow, closeAll, support }: NativeVideo) {
   let cur: Current | null = null;
@@ -61,9 +65,14 @@ export function createNativeEngine({ Video, allow, closeAll, support }: NativeVi
 
   const engine: Engine = {
     async open(stream: Stream, signal: AbortSignal, emit: (e: EngineEvent) => void) {
-      if (!surfaces) await new Promise<void>((r) => { mounted.push(r); signal.addEventListener('abort', () => r()); });
+      if (!surfaces)
+        await new Promise<void>((r) => {
+          mounted.push(r);
+          signal.addEventListener('abort', () => r());
+        });
       if (signal.aborted) throw new StreamError('network', 'Aborted');
-      if (support(stream.format) === 'no') throw new StreamError('unsupported', `This device cannot play ${stream.format} streams`);
+      if (support(stream.format) === 'no')
+        throw new StreamError('unsupported', `This device cannot play ${stream.format} streams`);
       return new Promise<void>((resolve, reject) => {
         let ready = false;
         const state = (patch: Extract<EngineEvent, { type: 'state' }>['patch']) => emit({ type: 'state', patch });
@@ -71,29 +80,56 @@ export function createNativeEngine({ Video, allow, closeAll, support }: NativeVi
           key: ++keys,
           box: { handle: null },
           props: {
-            stream, paused: false, textId: null,
-            handle: (h) => { me.box.handle = h; },
+            stream,
+            paused: false,
+            textId: null,
+            handle: (h) => {
+              me.box.handle = h;
+            },
             onEvent(e) {
               if (cur?.key !== me.key) return; // a view that is being closed reports nothing more
               if (e.type === 'error') {
-                if (!ready) { ready = true; reject(e.error); return; }
-                emit({ type: 'failed', failure: { reason: e.error.reason, detail: e.error.detail, ...(e.error.status ? { status: e.error.status } : {}) } });
+                if (!ready) {
+                  ready = true;
+                  reject(e.error);
+                  return;
+                }
+                emit({
+                  type: 'failed',
+                  failure: {
+                    reason: e.error.reason,
+                    detail: e.error.detail,
+                    ...(e.error.status ? { status: e.error.status } : {}),
+                  },
+                });
               } else if (e.type === 'ready') {
                 if (ready) return;
                 ready = true;
                 state({ duration: stream.live ? 0 : e.duration, position: e.position, audio: e.audio, text: e.text });
                 resolve();
               } else if (e.type === 'ended') {
-                if (stream.live) emit({ type: 'failed', failure: { reason: 'network', detail: 'The live stream ended' } });
+                if (stream.live)
+                  emit({ type: 'failed', failure: { reason: 'network', detail: 'The live stream ended' } });
                 else state({ status: 'ended' });
               } else if (e.type === 'status') state({ status: e.status });
-              else if (e.type === 'time') state({ position: e.position, ...(e.duration && !stream.live ? { duration: e.duration } : {}) });
-              else if (e.type === 'tracks') state({ ...(e.audio ? { audio: e.audio } : {}), ...(e.text ? { text: e.text } : {}), ...(e.audioId !== undefined ? { audioId: e.audioId } : {}) });
+              else if (e.type === 'time')
+                state({ position: e.position, ...(e.duration && !stream.live ? { duration: e.duration } : {}) });
+              else if (e.type === 'tracks')
+                state({
+                  ...(e.audio ? { audio: e.audio } : {}),
+                  ...(e.text ? { text: e.text } : {}),
+                  ...(e.audioId !== undefined ? { audioId: e.audioId } : {}),
+                });
               else emit({ type: 'seeked' });
             },
           },
         };
-        signal.addEventListener('abort', () => { if (!ready) { ready = true; reject(new StreamError('network', 'Aborted')); } });
+        signal.addEventListener('abort', () => {
+          if (!ready) {
+            ready = true;
+            reject(new StreamError('network', 'Aborted'));
+          }
+        });
         allow();
         cur = me;
         notify();
@@ -103,12 +139,21 @@ export function createNativeEngine({ Video, allow, closeAll, support }: NativeVi
       const c = cur;
       // Confirmed by the native side (requests cancelled), not by React unmounting the view.
       const ok = await (c?.box.handle ? c.box.handle.stop() : closeAll()).catch(() => false);
-      if (c && cur?.key === c.key) { cur = null; notify(); }
+      if (c && cur?.key === c.key) {
+        cur = null;
+        notify();
+      }
       return ok;
     },
     seek: (t) => cur?.box.handle?.seek(t),
-    pause() { update({ paused: true }); cur?.box.handle?.pause(); },
-    resume() { update({ paused: false }); cur?.box.handle?.resume(); },
+    pause() {
+      update({ paused: true });
+      cur?.box.handle?.pause();
+    },
+    resume() {
+      update({ paused: false });
+      cur?.box.handle?.resume();
+    },
     selectAudio: (id) => update({ audioId: id }),
     selectText: (id) => update({ textId: id }),
   };
@@ -116,13 +161,24 @@ export function createNativeEngine({ Video, allow, closeAll, support }: NativeVi
   /** Mount exactly one, for the app's lifetime. */
   function VideoSurface({ style, fit }: VideoSurfaceProps) {
     const read = () => cur;
-    const view = useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, read, read);
+    const view = useSyncExternalStore(
+      (l) => {
+        listeners.add(l);
+        return () => {
+          listeners.delete(l);
+        };
+      },
+      read,
+      read,
+    );
     useLayoutEffect(() => {
       surfaces++;
       const m = mounted;
       mounted = [];
       m.forEach((f) => f());
-      return () => { surfaces--; };
+      return () => {
+        surfaces--;
+      };
     }, []);
     // The style goes to the native view itself: nothing is drawn while no source is open.
     return view && createElement(Video, { key: view.key, ...view.props, fit: fit ?? 'contain', style });

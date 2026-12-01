@@ -7,43 +7,124 @@ import * as W from './words.mjs';
 import { ANCHOR } from './time.mjs';
 
 export const SCALES = {
-  small: { live: 300, liveCats: 12, separators: 6, liveNullCat: 3, epgIds: 40, epgRows: 66, archive: 6,
-    vodRows: 1200, vodUnique: 975, vodCats: 20, series: 200, seriesCats: 8,
-    xmltvChannels: 150, xmltvWithProg: 20, apiEpgWithProg: 15, epgFrom: -1, epgTo: 1, bigIds: 0,
-    m3u: { live: Infinity, vod: Infinity }, seasons: [1, 3], eps: [3, 10], stalkerChannels: 60 },
-  user: { live: 9086, liveCats: 90, separators: 161, liveNullCat: 24, epgIds: 992, epgRows: 2019, archive: 76,
-    vodRows: 30809, vodUnique: 24985, vodCats: 328, series: 7463, seriesCats: 36,
-    xmltvChannels: 4448, xmltvWithProg: 435, apiEpgWithProg: 356, epgFrom: -1, epgTo: 1, bigIds: 0,
-    m3u: { live: Infinity, vod: Infinity }, seasons: [1, 3], eps: [3, 10], stalkerChannels: 200 },
-  huge: { live: 300000, liveCats: 600, separators: 2000, liveNullCat: 300, epgIds: 70000, epgRows: 90000, archive: 2500,
-    vodRows: 150000, vodUnique: 121000, vodCats: 800, series: 30000, seriesCats: 100,
-    xmltvChannels: 72000, xmltvWithProg: 1150, apiEpgWithProg: 1000, epgFrom: -1, epgTo: 6, bigIds: 2000,
-    // TV stress M3U (R-data shape): 9,086 live + 29,511 movies + every episode ≈ 273k entries, 86 % episodes.
-    m3u: { live: 9086, vod: 29511 }, seasons: [1, 2], eps: [3, 7], stalkerChannels: 500 },
+  small: {
+    live: 300,
+    liveCats: 12,
+    separators: 6,
+    liveNullCat: 3,
+    epgIds: 40,
+    epgRows: 66,
+    archive: 6,
+    vodRows: 1200,
+    vodUnique: 975,
+    vodCats: 20,
+    series: 200,
+    seriesCats: 8,
+    xmltvChannels: 150,
+    xmltvWithProg: 20,
+    apiEpgWithProg: 15,
+    epgFrom: -1,
+    epgTo: 1,
+    bigIds: 0,
+    m3u: { live: Infinity, vod: Infinity },
+    seasons: [1, 3],
+    eps: [3, 10],
+    stalkerChannels: 60,
+  },
+  user: {
+    live: 9086,
+    liveCats: 90,
+    separators: 161,
+    liveNullCat: 24,
+    epgIds: 992,
+    epgRows: 2019,
+    archive: 76,
+    vodRows: 30809,
+    vodUnique: 24985,
+    vodCats: 328,
+    series: 7463,
+    seriesCats: 36,
+    xmltvChannels: 4448,
+    xmltvWithProg: 435,
+    apiEpgWithProg: 356,
+    epgFrom: -1,
+    epgTo: 1,
+    bigIds: 0,
+    m3u: { live: Infinity, vod: Infinity },
+    seasons: [1, 3],
+    eps: [3, 10],
+    stalkerChannels: 200,
+  },
+  huge: {
+    live: 300000,
+    liveCats: 600,
+    separators: 2000,
+    liveNullCat: 300,
+    epgIds: 70000,
+    epgRows: 90000,
+    archive: 2500,
+    vodRows: 150000,
+    vodUnique: 121000,
+    vodCats: 800,
+    series: 30000,
+    seriesCats: 100,
+    xmltvChannels: 72000,
+    xmltvWithProg: 1150,
+    apiEpgWithProg: 1000,
+    epgFrom: -1,
+    epgTo: 6,
+    bigIds: 2000,
+    // TV stress M3U (measured shape): 9,086 live + 29,511 movies + every episode ≈ 273k entries, 86 % episodes.
+    m3u: { live: 9086, vod: 29511 },
+    seasons: [1, 2],
+    eps: [3, 7],
+    stalkerChannels: 500,
+  },
 };
 
-const LIVE_ID0 = 10001, VOD_ID0 = 1000001, EP_ID0 = 5000001, BIG = 2147483648;
+const LIVE_ID0 = 10001,
+  VOD_ID0 = 1000001,
+  EP_ID0 = 5000001,
+  BIG = 2147483648;
 
 function weightsToSizes(n, total, seed, salt, min) {
   const w = new Float64Array(n);
   let sum = 0;
-  for (let c = 0; c < n; c++) { const r = rng(seed, salt, c); w[c] = Math.exp(r.f() * 4.2); sum += w[c]; }
+  for (let c = 0; c < n; c++) {
+    const r = rng(seed, salt, c);
+    w[c] = Math.exp(r.f() * 4.2);
+    sum += w[c];
+  }
   const sizes = new Int32Array(n);
   let acc = 0;
-  for (let c = 0; c < n; c++) { sizes[c] = Math.max(min, Math.round((w[c] / sum) * total)); acc += sizes[c]; }
+  for (let c = 0; c < n; c++) {
+    sizes[c] = Math.max(min, Math.round((w[c] / sum) * total));
+    acc += sizes[c];
+  }
   // Fix rounding on the largest categories so the sum is exact.
   let c = 0;
   while (acc !== total) {
-    const idx = c % n; c++;
-    if (acc > total && sizes[idx] > min) { sizes[idx]--; acc--; } else if (acc < total) { sizes[idx]++; acc++; }
+    const idx = c % n;
+    c++;
+    if (acc > total && sizes[idx] > min) {
+      sizes[idx]--;
+      acc--;
+    } else if (acc < total) {
+      sizes[idx]++;
+      acc++;
+    }
   }
   return sizes;
 }
 
 function pickWeighted(r, items, weights) {
-  let sum = 0; for (const x of weights) sum += x;
+  let sum = 0;
+  for (const x of weights) sum += x;
   let v = r.f() * sum;
-  for (let k = 0; k < items.length; k++) { v -= weights[k]; if (v < 0) return items[k]; }
+  for (let k = 0; k < items.length; k++) {
+    v -= weights[k];
+    if (v < 0) return items[k];
+  }
   return items[items.length - 1];
 }
 
@@ -51,11 +132,15 @@ function pickWeighted(r, items, weights) {
 function sample(pool, count, seed, salt) {
   const keyed = pool.map((i) => [mix(seed, salt, i), i]);
   keyed.sort((a, b) => a[0] - b[0]);
-  return keyed.slice(0, count).map((x) => x[1]).sort((a, b) => a - b);
+  return keyed
+    .slice(0, count)
+    .map((x) => x[1])
+    .sort((a, b) => a - b);
 }
 
 function brandName(b) {
-  const a = W.BRAND_A.length, n = W.BRAND_B.length;
+  const a = W.BRAND_A.length,
+    n = W.BRAND_B.length;
   const base = `${W.BRAND_A[b % a]} ${W.BRAND_B[Math.floor(b / a) % n]}`;
   const k = Math.floor(b / (a * n));
   return k ? `${base} ${k + 1}` : base;
@@ -83,14 +168,22 @@ export function people(h, n) {
   return out;
 }
 
-export function buildCatalog({ seed = 1, scale = 'small', adult = false, base = 'http://localhost:4100', anchor = ANCHOR } = {}) {
+export function buildCatalog({
+  seed = 1,
+  scale = 'small',
+  adult = false,
+  base = 'http://localhost:4100',
+  anchor = ANCHOR,
+} = {}) {
   const S = SCALES[scale];
   if (!S) throw new Error(`unknown scale ${scale}`);
   const cat = { seed, scale, S, adult, base, anchor };
 
   // ---------- live ----------
   {
-    const N = S.live, C = S.liveCats, nonNull = N - S.liveNullCat;
+    const N = S.live,
+      C = S.liveCats,
+      nonNull = N - S.liveNullCat;
     const sizes = weightsToSizes(C, nonNull, seed, SALT.liveCat, 3);
     const catOf = new Int32Array(N).fill(-1);
     const isSep = new Uint8Array(N);
@@ -106,11 +199,17 @@ export function buildCatalog({ seed = 1, scale = 'small', adult = false, base = 
     const epgRows = sample(pool, S.epgRows, seed, SALT.epg);
     const epgIdx = new Int32Array(N).fill(-1);
     const epgBase = new Int32Array(S.epgIds).fill(-1);
-    epgRows.forEach((r, ord) => { const e = Math.floor((ord * S.epgIds) / epgRows.length); epgIdx[r] = e; });
+    epgRows.forEach((r, ord) => {
+      const e = Math.floor((ord * S.epgIds) / epgRows.length);
+      epgIdx[r] = e;
+    });
     // Non-separator ordinal → variant base (≈ 0.726 groups per channel).
     const ord = new Int32Array(N);
     for (let r = 0, k = 0; r < N; r++) ord[r] = isSep[r] ? -1 : k++;
-    for (const r of epgRows) { const e = epgIdx[r]; if (epgBase[e] < 0) epgBase[e] = Math.floor(ord[r] * 0.726); }
+    for (const r of epgRows) {
+      const e = epgIdx[r];
+      if (epgBase[e] < 0) epgBase[e] = Math.floor(ord[r] * 0.726);
+    }
     // Archive channels: among rows whose epg id has programmes.
     const archPool = epgRows.filter((r) => epgIdx[r] < S.apiEpgWithProg);
     const archRows = new Set(sample(archPool, Math.min(S.archive, archPool.length), seed, SALT.epg + 1));
@@ -121,7 +220,8 @@ export function buildCatalog({ seed = 1, scale = 'small', adult = false, base = 
       const flag = pickWeighted(r, flags, [128, 35, 21, 4, 1]);
       const word = W.LIVE_CAT_WORDS[c % W.LIVE_CAT_WORDS.length];
       const tier = Math.floor(c / W.LIVE_CAT_WORDS.length);
-      const suffix = tier === 0 ? '' : tier <= W.LIVE_CAT_FEEDS.length ? ` ${W.LIVE_CAT_FEEDS[tier - 1]}` : ` ${tier + 1}`;
+      const suffix =
+        tier === 0 ? '' : tier <= W.LIVE_CAT_FEEDS.length ? ` ${W.LIVE_CAT_FEEDS[tier - 1]}` : ` ${tier + 1}`;
       catNames.push(`${flag} ${word}${suffix}`);
     }
     if (adult) catNames.push(...W.ADULT_CAT_NAMES.slice(0, 2).map((n) => `${W.FLAGS.world} ${n}`));
@@ -131,16 +231,31 @@ export function buildCatalog({ seed = 1, scale = 'small', adult = false, base = 
 
   // ---------- vod ----------
   {
-    const N = S.vodUnique, R = S.vodRows, C = S.vodCats;
-    const work = new Uint32Array(N), tag = new Uint8Array(N), mult = new Uint8Array(N), prim = new Uint16Array(N), tm = new Uint8Array(N), ext = new Uint8Array(N);
-    let w = -1, prevTagged = false;
-    const tagged = 0.847, dup = 0.1265;
+    const N = S.vodUnique,
+      R = S.vodRows,
+      C = S.vodCats;
+    const work = new Uint32Array(N),
+      tag = new Uint8Array(N),
+      mult = new Uint8Array(N),
+      prim = new Uint16Array(N),
+      tm = new Uint8Array(N),
+      ext = new Uint8Array(N);
+    let w = -1,
+      prevTagged = false;
+    const tagged = 0.847,
+      dup = 0.1265;
     for (let j = 0; j < N; j++) {
       const r = rng(seed, SALT.vod, j);
       const hasT = r.chance(tagged);
-      if (hasT && prevTagged && r.chance(dup / (1 - dup)) && tag[j - 1] < 3) { work[j] = w; tag[j] = tag[j - 1] + 1; } else { work[j] = ++w; tag[j] = 0; }
+      if (hasT && prevTagged && r.chance(dup / (1 - dup)) && tag[j - 1] < 3) {
+        work[j] = w;
+        tag[j] = tag[j - 1] + 1;
+      } else {
+        work[j] = ++w;
+        tag[j] = 0;
+      }
       prevTagged = hasT;
-      tm[j] = hasT ? (r.chance(0.012) ? 2 : 1) : (r.chance(0.5) ? 0 : 3); // 0 '', 1 ok, 2 mis-tagged, 3 "0"
+      tm[j] = hasT ? (r.chance(0.012) ? 2 : 1) : r.chance(0.5) ? 0 : 3; // 0 '', 1 ok, 2 mis-tagged, 3 "0"
       mult[j] = 1;
       prim[j] = Math.floor(Math.pow(r.f(), 1.8) * C);
       const e = r.f();
@@ -150,7 +265,10 @@ export function buildCatalog({ seed = 1, scale = 'small', adult = false, base = 
     let extra = R - N;
     for (let k = 0; extra > 0; k++) {
       const j = mix(seed, SALT.vod + 5, k) % N;
-      if (mult[j] < 5) { mult[j]++; extra--; }
+      if (mult[j] < 5) {
+        mult[j]++;
+        extra--;
+      }
     }
     const rowStart = new Uint32Array(N + 1);
     for (let j = 0; j < N; j++) rowStart[j + 1] = rowStart[j] + mult[j];
@@ -161,18 +279,44 @@ export function buildCatalog({ seed = 1, scale = 'small', adult = false, base = 
       catNames.push(`${W.FLAGS.it} ${tier ? `Saga: ${W.TITLE_W[(c * 7) % W.TITLE_W.length]} ${tier}` : word}`);
     }
     if (adult) catNames.push(`${W.FLAGS.it} ${W.ADULT_CAT_NAMES[2]}`, `${W.FLAGS.it} ${W.ADULT_CAT_NAMES[3]}`);
-    cat.vod = { unique: N, rows: R, works: w + 1, work, tag, mult, prim, tm, ext, rowStart, catNames, adultRows: adult ? Math.max(4, Math.round(N * 0.002)) : 0 };
+    cat.vod = {
+      unique: N,
+      rows: R,
+      works: w + 1,
+      work,
+      tag,
+      mult,
+      prim,
+      tm,
+      ext,
+      rowStart,
+      catNames,
+      adultRows: adult ? Math.max(4, Math.round(N * 0.002)) : 0,
+    };
   }
 
   // ---------- series ----------
   {
     const N = S.series;
-    const epCount = new Uint32Array(N), seasons = new Uint8Array(N);
+    const epCount = new Uint32Array(N),
+      seasons = new Uint8Array(N);
     for (let s = 0; s < N; s++) {
       const r = rng(seed, SALT.series, s);
-      if (s === 0) { seasons[s] = 1; epCount[s] = 2; continue; }
-      if (s === 1) { seasons[s] = 20; epCount[s] = 1700; continue; }
-      if (s % 226 === 225) { seasons[s] = 1; epCount[s] = 0; continue; }
+      if (s === 0) {
+        seasons[s] = 1;
+        epCount[s] = 2;
+        continue;
+      }
+      if (s === 1) {
+        seasons[s] = 20;
+        epCount[s] = 1700;
+        continue;
+      }
+      if (s % 226 === 225) {
+        seasons[s] = 1;
+        epCount[s] = 0;
+        continue;
+      }
       seasons[s] = r.int(S.seasons[0], S.seasons[1]);
       epCount[s] = seasons[s] * r.int(S.eps[0], S.eps[1]);
     }
@@ -197,21 +341,34 @@ const JUNK = ['null]', 'p44', 'e76', 'jpg', 'null]'];
 
 function catalogApi(cat) {
   const { seed, S, base } = cat;
-  const L = cat.live, V = cat.vod, SR = cat.series;
+  const L = cat.live,
+    V = cat.vod,
+    SR = cat.series;
   const bigFrom = (n, big) => (big ? n - big : Infinity);
 
   const liveId = (i) => (i >= bigFrom(S.live, S.bigIds) ? BIG + i * 2 : LIVE_ID0 + i * 2);
   const vodId = (j) => (j >= bigFrom(V.unique, S.bigIds >> 2) ? BIG + 1000000 + j * 2 : VOD_ID0 + j * 2);
   const seriesId = (s) => 1 + s;
   const episodeId = (s, e) => EP_ID0 + SR.epStart[s] + e;
-  const liveIndex = (id) => { const i = id >= BIG ? (id - BIG) / 2 : (id - LIVE_ID0) / 2; return Number.isInteger(i) && i >= 0 && i < L.count && liveId(i) === id ? i : -1; };
-  const vodIndex = (id) => { const j = id >= BIG ? (id - BIG - 1000000) / 2 : (id - VOD_ID0) / 2; return Number.isInteger(j) && j >= 0 && j < V.unique + V.adultRows && vodId(j) === id ? j : -1; };
+  const liveIndex = (id) => {
+    const i = id >= BIG ? (id - BIG) / 2 : (id - LIVE_ID0) / 2;
+    return Number.isInteger(i) && i >= 0 && i < L.count && liveId(i) === id ? i : -1;
+  };
+  const vodIndex = (id) => {
+    const j = id >= BIG ? (id - BIG - 1000000) / 2 : (id - VOD_ID0) / 2;
+    return Number.isInteger(j) && j >= 0 && j < V.unique + V.adultRows && vodId(j) === id ? j : -1;
+  };
   const seriesIndex = (id) => (Number.isInteger(id) && id >= 1 && id <= SR.count ? id - 1 : -1);
   const episodeIndex = (id) => {
     const k = id - EP_ID0;
     if (!Number.isInteger(k) || k < 0 || k >= SR.episodes) return null;
-    let lo = 0, hi = SR.count - 1;
-    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (SR.epStart[mid] <= k) lo = mid; else hi = mid - 1; }
+    let lo = 0,
+      hi = SR.count - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (SR.epStart[mid] <= k) lo = mid;
+      else hi = mid - 1;
+    }
     return { s: lo, e: k - SR.epStart[lo] };
   };
 
@@ -238,14 +395,23 @@ function catalogApi(cat) {
     }
     let n = brandName(Math.floor(L.ord[i] * 0.726));
     let radio = false;
-    const q = pickWeighted(r, [...W.QUALITY.map((x) => x[0]), ''], [...W.QUALITY.map((x) => x[1]), 1 - W.QUALITY.reduce((a, x) => a + x[1], 0)]);
+    const q = pickWeighted(
+      r,
+      [...W.QUALITY.map((x) => x[0]), ''],
+      [...W.QUALITY.map((x) => x[1]), 1 - W.QUALITY.reduce((a, x) => a + x[1], 0)],
+    );
     if (q) n += ` ${q}`;
     if (r.chance(0.024)) n += ` +${r.int(1, 3)}`;
-    if (r.chance(0.057)) n += ' (D)'; else if (r.chance(0.007)) n += ' (F)';
+    if (r.chance(0.057)) n += ' (D)';
+    else if (r.chance(0.007)) n += ' (F)';
     const p = r.f();
     if (p < 0.223) n = `${pickWeighted(r, W.PREFIXES, W.PREFIX_W)} ${n}`;
     else if (p < 0.23) n = `IT| ${n}`;
-    else if (p < 0.282) { const f = r.pick(W.FEEDS); radio = f === '[DAB]'; n = `${f} ${n}`; }
+    else if (p < 0.282) {
+      const f = r.pick(W.FEEDS);
+      radio = f === '[DAB]';
+      n = `${f} ${n}`;
+    }
     if (r.chance(0.38)) n = n.toUpperCase();
     if (r.chance(0.014)) n = n.replace(' ', '  ');
     if (r.chance(0.007)) n += ' ';
@@ -255,10 +421,25 @@ function catalogApi(cat) {
   /** get_live_streams row i (wire shape, string/number mixes). */
   function liveRow(i) {
     const r = rng(seed, SALT.live, i + 1e7);
-    if (i >= S.live) { // adult fixture rows
+    if (i >= S.live) {
+      // adult fixture rows
       const c = L.catNames.length - 1 - (i % 2);
-      return { num: i + 1, name: `XXX Notte ${i - S.live + 1}`, stream_type: 'live', stream_id: liveId(i), stream_icon: '', epg_channel_id: null,
-        added: '1700000000', is_adult: 1, category_id: String(c + 1), category_ids: [c + 1], custom_sid: null, tv_archive: 0, direct_source: '', tv_archive_duration: 0 };
+      return {
+        num: i + 1,
+        name: `XXX Notte ${i - S.live + 1}`,
+        stream_type: 'live',
+        stream_id: liveId(i),
+        stream_icon: '',
+        epg_channel_id: null,
+        added: '1700000000',
+        is_adult: 1,
+        category_id: String(c + 1),
+        category_ids: [c + 1],
+        custom_sid: null,
+        tv_archive: 0,
+        direct_source: '',
+        tv_archive_duration: 0,
+      };
     }
     const { name, radio } = liveName(i);
     const c = L.catOf[i];
@@ -266,7 +447,8 @@ function catalogApi(cat) {
     const arch = L.archRows.has(i);
     const archDays = arch ? (i % 19 === 0 ? 7 : i % 13 === 0 ? 2 : 3) : 0;
     return {
-      num: i + 1, name,
+      num: i + 1,
+      name,
       stream_type: radio ? 'radio_streams' : r.chance(0.038) ? 'created_live' : 'live',
       stream_id: liveId(i),
       stream_icon: r.chance(0.06) ? '' : icon(mix(seed, SALT.live, i), 'logo'),
@@ -290,7 +472,9 @@ function catalogApi(cat) {
     const withYear = mix(seed, SALT.vodWork, w + 3) % 100 < 65;
     if (withYear) n += ` (${year})`;
     const t = V.tag[j];
-    if (t === 1) n += ' FHD'; else if (t === 2) n += ' 4K'; else if (t === 3) n += r.chance(0.97) ? ' SUB ITA' : ' SUB-ITA';
+    if (t === 1) n += ' FHD';
+    else if (t === 2) n += ' 4K';
+    else if (t === 3) n += r.chance(0.97) ? ' SUB ITA' : ' SUB-ITA';
     else if (r.chance(0.06)) n += ' FHD';
     if (r.chance(0.002)) n += ' 3D';
     if (r.chance(0.05)) n = `[K] ${n}`;
@@ -299,7 +483,8 @@ function catalogApi(cat) {
     return { name: n, title, year };
   }
   const vodTmdb = (j) => {
-    const t = V.tm[j], w = V.work[j];
+    const t = V.tm[j],
+      w = V.work[j];
     if (t === 0) return '';
     if (t === 3) return '0';
     const id = tmdbOfWork(t === 2 ? (w + 7919) % V.works : w);
@@ -319,23 +504,50 @@ function catalogApi(cat) {
   function vodRow(j, k) {
     if (j >= V.unique) {
       const c = V.catNames.length - 1 - (j % 2);
-      return { num: V.rows + (j - V.unique) + 1, name: `Notte Proibita ${j - V.unique + 1} (2020)`, title: `Notte Proibita ${j - V.unique + 1}`, year: '2020',
-        stream_type: 'movie', stream_id: vodId(j), stream_icon: '', rating: '', rating_5based: 0, added: '1700000000', is_adult: 1,
-        category_id: c + 1, category_ids: [c + 1], container_extension: 'mp4', custom_sid: '', direct_source: '', tmdb: '', trailer: '' };
+      return {
+        num: V.rows + (j - V.unique) + 1,
+        name: `Notte Proibita ${j - V.unique + 1} (2020)`,
+        title: `Notte Proibita ${j - V.unique + 1}`,
+        year: '2020',
+        stream_type: 'movie',
+        stream_id: vodId(j),
+        stream_icon: '',
+        rating: '',
+        rating_5based: 0,
+        added: '1700000000',
+        is_adult: 1,
+        category_id: c + 1,
+        category_ids: [c + 1],
+        container_extension: 'mp4',
+        custom_sid: '',
+        direct_source: '',
+        tmdb: '',
+        trailer: '',
+      };
     }
     const { name, title, year } = vodName(j);
     const r = rng(seed, SALT.vod, j + 9e6);
     const rating = r.chance(0.826) ? Math.round(r.f() * 100) / 10 : 0;
     const cats = vodCats(j);
     return {
-      num: V.rowStart[j] + k + 1, name, title, year: String(year),
-      stream_type: 'movie', stream_id: vodId(j),
+      num: V.rowStart[j] + k + 1,
+      name,
+      title,
+      year: String(year),
+      stream_type: 'movie',
+      stream_id: vodId(j),
       stream_icon: r.chance(0.001) ? '' : icon(mix(seed, SALT.vod, j), 'poster'),
-      rating: rating ? (j % 9 ? String(rating) : rating) : '', rating_5based: j % 2 ? Math.round(rating * 5) / 10 : String(Math.round(rating * 5) / 10),
+      rating: rating ? (j % 9 ? String(rating) : rating) : '',
+      rating_5based: j % 2 ? Math.round(rating * 5) / 10 : String(Math.round(rating * 5) / 10),
       added: String(1499000000 + (mix(seed, 5, j) % 296000000)),
-      is_adult: 0, category_id: cats[k] + 1, category_ids: cats.map((c) => c + 1),
-      container_extension: vodExt(j), custom_sid: r.chance(0.068) ? '0' : '', direct_source: '',
-      tmdb: vodTmdb(j), trailer: r.chance(0.325) ? token(mix(seed, 6, j), 11) : '',
+      is_adult: 0,
+      category_id: cats[k] + 1,
+      category_ids: cats.map((c) => c + 1),
+      container_extension: vodExt(j),
+      custom_sid: r.chance(0.068) ? '0' : '',
+      direct_source: '',
+      tmdb: vodTmdb(j),
+      trailer: r.chance(0.325) ? token(mix(seed, 6, j), 11) : '',
     };
   }
 
@@ -344,7 +556,8 @@ function catalogApi(cat) {
     const r = rng(seed, SALT.series, s + 3e6);
     let n = title;
     const y = r.f();
-    if (y < 0.33) n += ` (${year})`; else if (y < 0.403) n += ` (${year}-${Math.min(2026, year + r.int(1, 4))})`;
+    if (y < 0.33) n += ` (${year})`;
+    else if (y < 0.403) n += ` (${year}-${Math.min(2026, year + r.int(1, 4))})`;
     if (r.chance(0.033)) n += ' SUB ITA';
     return { name: n, title, year };
   }
@@ -361,21 +574,31 @@ function catalogApi(cat) {
     const rating = r.chance(0.732) ? Math.round(r.f() * 100) / 10 : 0;
     const date = `${year}-${String(1 + (h % 12)).padStart(2, '0')}-${String(1 + (h % 28)).padStart(2, '0')}`;
     return {
-      num: s + 1, name, series_id: seriesId(s), cover: icon(h, 'poster'),
-      plot: r.chance(0.753) ? plot(h, 30) : '', cast: r.chance(0.757) ? people(h, 4).join(', ') : '',
-      director: r.chance(0.398) ? people(h + 1, 1)[0] : '', genre: r.chance(0.968) ? `${r.pick(W.GENRES)}, ${r.pick(W.GENRES)}` : '',
-      releaseDate: r.chance(0.84) ? date : '', release_date: date,
+      num: s + 1,
+      name,
+      series_id: seriesId(s),
+      cover: icon(h, 'poster'),
+      plot: r.chance(0.753) ? plot(h, 30) : '',
+      cast: r.chance(0.757) ? people(h, 4).join(', ') : '',
+      director: r.chance(0.398) ? people(h + 1, 1)[0] : '',
+      genre: r.chance(0.968) ? `${r.pick(W.GENRES)}, ${r.pick(W.GENRES)}` : '',
+      releaseDate: r.chance(0.84) ? date : '',
+      release_date: date,
       last_modified: String(1600000000 + (h % 195000000)),
-      rating: rating ? String(rating) : '', rating_5based: s % 2 ? Math.round(rating * 5) / 10 : String(Math.round(rating * 5) / 10),
+      rating: rating ? String(rating) : '',
+      rating_5based: s % 2 ? Math.round(rating * 5) / 10 : String(Math.round(rating * 5) / 10),
       backdrop_path: r.chance(0.991) ? [icon(h + 3, 'backdrop')] : [],
-      youtube_trailer: r.chance(0.383) ? token(h + 4, 11) : '', episode_run_time: r.chance(0.56) ? String(r.int(20, 60)) : '',
-      category_id: c >= 0 ? String(c + 1) : null, category_ids: c >= 0 ? [c + 1] : [],
+      youtube_trailer: r.chance(0.383) ? token(h + 4, 11) : '',
+      episode_run_time: r.chance(0.56) ? String(r.int(20, 60)) : '',
+      category_id: c >= 0 ? String(c + 1) : null,
+      category_ids: c >= 0 ? [c + 1] : [],
       tmdb: seriesTmdb(s),
     };
   }
   /** Episode (season, ep) layout of series s: seasons of near-equal size. */
   function episodeAt(s, e) {
-    const n = SR.epCount[s], seasons = SR.seasons[s];
+    const n = SR.epCount[s],
+      seasons = SR.seasons[s];
     const per = Math.ceil(n / seasons);
     return { season: 1 + Math.floor(e / per), ep: 1 + (e % per) };
   }
@@ -386,18 +609,48 @@ function catalogApi(cat) {
   }
 
   const tmdbOfWork = (w) => 10000 + w * 3;
-  const workOfTmdb = (id) => { const w = (id - 10000) / 3; return Number.isInteger(w) && w >= 0 && w < V.works ? w : -1; };
+  const workOfTmdb = (id) => {
+    const w = (id - 10000) / 3;
+    return Number.isInteger(w) && w >= 0 && w < V.works ? w : -1;
+  };
   const tmdbOfSeries = (s) => 200000 + s * 3;
-  const seriesOfTmdb = (id) => { const s = (id - 200000) / 3; return Number.isInteger(s) && s >= 0 && s < SR.count ? s : -1; };
-  const firstStreamOfWork = (w) => { // works are assigned in increasing order; binary search
-    let lo = 0, hi = V.unique - 1;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (V.work[mid] < w) lo = mid + 1; else hi = mid; }
+  const seriesOfTmdb = (id) => {
+    const s = (id - 200000) / 3;
+    return Number.isInteger(s) && s >= 0 && s < SR.count ? s : -1;
+  };
+  const firstStreamOfWork = (w) => {
+    // works are assigned in increasing order; binary search
+    let lo = 0,
+      hi = V.unique - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (V.work[mid] < w) lo = mid + 1;
+      else hi = mid;
+    }
     return V.work[lo] === w ? lo : -1;
   };
 
   return {
     ids: { liveId, vodId, seriesId, episodeId, liveIndex, vodIndex, seriesIndex, episodeIndex },
-    epgId, epgName, icon, liveRow, liveName, vodRow, vodName, vodCats, vodExt, seriesRow, seriesName, episodeAt, episodeExt,
-    tmdbOfWork, workOfTmdb, tmdbOfSeries, seriesOfTmdb, firstStreamOfWork, titleOf: (w) => titleOf(seed, w), seriesTitleOf: (s) => titleOf(seed ^ 0x5eed, s),
+    epgId,
+    epgName,
+    icon,
+    liveRow,
+    liveName,
+    vodRow,
+    vodName,
+    vodCats,
+    vodExt,
+    seriesRow,
+    seriesName,
+    episodeAt,
+    episodeExt,
+    tmdbOfWork,
+    workOfTmdb,
+    tmdbOfSeries,
+    seriesOfTmdb,
+    firstStreamOfWork,
+    titleOf: (w) => titleOf(seed, w),
+    seriesTitleOf: (s) => titleOf(seed ^ 0x5eed, s),
   };
 }

@@ -1,0 +1,61 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "react"],
+  "categories": { "correctness": "error" },
+  "ignorePatterns": ["**/dist/**", "apps/native/android/**", "apps/native/ios/**"],
+  "rules": {
+    "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "caughtErrors": "none", "ignoreRestSiblings": true }],
+    "no-control-regex": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/prefer-string-starts-ends-with": "off",
+    "react/exhaustive-deps": "off",
+    "react/immutability": "off",
+    "react/preserve-manual-memoization": "off",
+    "react/purity": "off",
+    "react/refs": "off",
+    "react/set-state-in-effect": "off"
+  },
+  "overrides": [
+    {
+      "files": ["packages/app/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@monktv/*/*", "!@monktv/*/types"],
+                "message": "Import a package's root or its /types, never its internals or platform entries."
+              },
+              {
+                "regex": "(^|/)(platform|player|sources|catalog)/src(/|$)",
+                "message": "Import other packages by name, never by path."
+              },
+              {
+                "regex": "^(react-dom|react-native-web)(/|$)",
+                "message": "Import 'react-native': each shell maps it to its renderer."
+              },
+              {
+                "regex": "^(hls\\.js|mpegts\\.js|react-native-video|expo(-[^/]+)?)(/|$)",
+                "message": "Engines and device APIs live in @monktv/player and @monktv/platform."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/catalog/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              { "regex": "^@monktv/sources(/|$)|(^|/)sources/src(/|$)", "message": "Catalogs never know the sources." }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -3,16 +3,41 @@
 // in keys-<target>.ts, imported only by its entry, so a build carries no other target's keys.
 import type { Key } from '../types';
 
-export interface KeyMap { codes: Readonly<Record<number, Key>>; names: Readonly<Record<string, Key>> }
+export interface KeyMap {
+  codes: Readonly<Record<number, Key>>;
+  names: Readonly<Record<string, Key>>;
+}
 
 export const NAV_CODES: Record<number, Key> = { 37: 'left', 38: 'up', 39: 'right', 40: 'down', 13: 'ok' };
-export const NAV_NAMES: Record<string, Key> = { ArrowLeft: 'left', ArrowUp: 'up', ArrowRight: 'right', ArrowDown: 'down', Enter: 'ok' };
+export const NAV_NAMES: Record<string, Key> = {
+  ArrowLeft: 'left',
+  ArrowUp: 'up',
+  ArrowRight: 'right',
+  ArrowDown: 'down',
+  Enter: 'ok',
+};
 export const MEDIA_NAMES: Record<string, Key> = {
-  MediaPlayPause: 'playpause', MediaPlay: 'play', MediaPause: 'pause', MediaStop: 'stop',
-  MediaFastForward: 'ff', MediaRewind: 'rw', ChannelUp: 'chup', ChannelDown: 'chdown', PageUp: 'chup', PageDown: 'chdown',
+  MediaPlayPause: 'playpause',
+  MediaPlay: 'play',
+  MediaPause: 'pause',
+  MediaStop: 'stop',
+  MediaFastForward: 'ff',
+  MediaRewind: 'rw',
+  ChannelUp: 'chup',
+  ChannelDown: 'chdown',
+  PageUp: 'chup',
+  PageDown: 'chdown',
 };
 // The codes TV browsers use for media and guide keys.
-export const TV_CODES: Record<number, Key> = { 415: 'play', 19: 'pause', 413: 'stop', 417: 'ff', 412: 'rw', 457: 'info', 458: 'guide' };
+export const TV_CODES: Record<number, Key> = {
+  415: 'play',
+  19: 'pause',
+  413: 'stop',
+  417: 'ff',
+  412: 'rw',
+  457: 'info',
+  458: 'guide',
+};
 
 const DIGITS: Key[] = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 

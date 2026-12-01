@@ -30,11 +30,18 @@ export function parseUrl(s: string): UrlParts | null {
     authority = authority.slice(at + 1);
   }
   const pm = /^(\[[^\]]*\]|[^:]*)(?::(\d*))?$/.exec(authority);
-  const host = (pm ? pm[1] ?? '' : authority).toLowerCase();
+  const host = (pm ? (pm[1] ?? '') : authority).toLowerCase();
   const port = pm && pm[2] ? pm[2] : undefined;
   if (!host) return null;
   const scheme = (m[1] ?? '').toLowerCase();
-  const out: UrlParts = { scheme, host, path: m[3] ?? '', query: m[4] ?? '', hash: m[5] ?? '', origin: `${scheme}://${host}${port ? `:${port}` : ''}` };
+  const out: UrlParts = {
+    scheme,
+    host,
+    path: m[3] ?? '',
+    query: m[4] ?? '',
+    hash: m[5] ?? '',
+    origin: `${scheme}://${host}${port ? `:${port}` : ''}`,
+  };
   if (userinfo !== undefined) out.userinfo = userinfo;
   if (port) out.port = port;
   return out;
@@ -77,7 +84,9 @@ const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 function decodeBase64Url(value: string): string | null {
   const t = value.replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
   if (t.length < 12 || !/^[A-Za-z0-9+/]+$/.test(t) || t.length % 4 === 1) return null;
-  let buf = 0, bits = 0, enc = '';
+  let buf = 0,
+    bits = 0,
+    enc = '';
   for (let i = 0; i < t.length; i++) {
     buf = (buf << 6) | B64.indexOf(t.charAt(i));
     bits += 6;
@@ -129,7 +138,8 @@ export function parseXtreamPath(url: string): XtreamPath | null {
   const n = segs.length;
   if (n < 4) return null;
   const idm = ID_SEG.exec(segs[n - 1] ?? '');
-  const user = segs[n - 3] ?? '', pass = segs[n - 2] ?? '';
+  const user = segs[n - 3] ?? '',
+    pass = segs[n - 2] ?? '';
   if (!idm || !user || !pass) return null;
   const id = Number(idm[1]);
   const out: XtreamPath = { base: '', user: decode(user), pass: decode(pass), id };
@@ -148,7 +158,8 @@ export function parseXtreamPath(url: string): XtreamPath | null {
 
 // Paths that are a stream, never a list or a server: requesting one opens a connection on the account. HLS: media
 // playlist names, numeric ids and /live/ folders; other .m3u8 names are taken for lists.
-const STREAM_RE = /\/(hls|hlsr|timeshift|play|streaming)\/|\/(live|timeshift)\.php$|\.(ts|m4s|mp4|mkv|avi|mov|m4v|webm|flv|mpd|mp3|aac)$|\/(index|master|chunklist[^/]*|prog_index|mono|\d+)\.m3u8$|\/live\/.*\.m3u8$/i;
+const STREAM_RE =
+  /\/(hls|hlsr|timeshift|play|streaming)\/|\/(live|timeshift)\.php$|\.(ts|m4s|mp4|mkv|avi|mov|m4v|webm|flv|mpd|mp3|aac)$|\/(index|master|chunklist[^/]*|prog_index|mono|\d+)\.m3u8$|\/live\/.*\.m3u8$/i;
 
 /** A link to a stream (any Xtream stream path included). Detection never claims one for a kind that would request it. */
 export const isStreamLink = (url: string): boolean => {
@@ -157,7 +168,8 @@ export const isStreamLink = (url: string): boolean => {
 };
 
 /** Query parameters whose values are credentials. */
-export const SECRET_PARAM_RE = /^(user|username|uname|login|pass|password|pwd|token|auth|key|api_key|apikey|sig|signature|session|mac)$/i;
+export const SECRET_PARAM_RE =
+  /^(user|username|uname|login|pass|password|pwd|token|auth|key|api_key|apikey|sig|signature|session|mac)$/i;
 
 /** Removes userinfo, secret query parameters and the Xtream path pair. Deterministic: it feeds ids. */
 export function stripCredentials(url: string): string {
@@ -199,16 +211,23 @@ export function seal(url: string, table: Map<string, number>): string {
     segs[n - 2] = ref(segs[n - 2] ?? '');
     path = segs.join('/');
   }
-  const query = u.query.split('&').map((part) => {
-    const eq = part.indexOf('=');
-    return eq > 0 && eq < part.length - 1 && SECRET_PARAM_RE.test(decode(part.slice(0, eq))) ? part.slice(0, eq + 1) + ref(part.slice(eq + 1)) : part;
-  }).join('&');
+  const query = u.query
+    .split('&')
+    .map((part) => {
+      const eq = part.indexOf('=');
+      return eq > 0 && eq < part.length - 1 && SECRET_PARAM_RE.test(decode(part.slice(0, eq)))
+        ? part.slice(0, eq + 1) + ref(part.slice(eq + 1))
+        : part;
+    })
+    .join('&');
   const hasQuery = (url.split('#')[0] ?? '').indexOf('?') >= 0;
   return `${u.scheme}://${userinfo}${u.origin.slice(u.scheme.length + 3)}${path}${hasQuery ? `?${query}` : ''}${url.indexOf('#') >= 0 ? `#${u.hash}` : ''}`;
 }
 
 export function unseal(sealed: string, values: readonly string[]): string {
-  return sealed.indexOf(MARK) < 0 ? sealed : sealed.replace(/\u0001(\d+)\u0001/g, (_m, i: string) => values[Number(i)] ?? '');
+  return sealed.indexOf(MARK) < 0
+    ? sealed
+    : sealed.replace(/\u0001(\d+)\u0001/g, (_m, i: string) => values[Number(i)] ?? '');
 }
 
 /** Masks each secret (raw and percent-encoded) in a text. Use on any text that might reach a log or an error. */
@@ -220,7 +239,9 @@ export function maskSecrets(text: string, secrets: readonly (string | undefined)
     const enc = encodeURIComponent(s);
     if (enc !== s) out = out.split(enc).join('***');
   }
-  return out.replace(/([?&][^=&#\s]*=)[^&#\s]*/g, (m, k: string) => (SECRET_PARAM_RE.test(k.slice(1, -1)) ? `${k}***` : m));
+  return out.replace(/([?&][^=&#\s]*=)[^&#\s]*/g, (m, k: string) =>
+    SECRET_PARAM_RE.test(k.slice(1, -1)) ? `${k}***` : m,
+  );
 }
 
 /** FNV-1a 32-bit over UTF-8, so ids match across runtimes. */

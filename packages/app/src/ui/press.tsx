@@ -1,10 +1,15 @@
 // One press/focus model for the remote, the mouse and touch. The remote's focus belongs to norigin; Pressables never take
 // the system focus (focusable={false}), so one OK can never press a button twice. A held OK counts once.
-import { createContext, useCallback, useContext, useRef, type ReactElement, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, type ReactElement, type ReactNode } from 'react';
 import { Pressable as RNPressable, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import {
-  FocusContext, doesFocusableExist, getCurrentFocusKey, setFocus, useFocusable,
-  type KeyPressDetails, type UseFocusableConfig,
+  FocusContext,
+  doesFocusableExist,
+  getCurrentFocusKey,
+  setFocus,
+  useFocusable,
+  type KeyPressDetails,
+  type UseFocusableConfig,
 } from '@noriginmedia/norigin-spatial-navigation';
 import { useShowFocus } from './keyRest';
 import { color, lifted, useUi, type Ui } from './theme';
@@ -13,7 +18,11 @@ export { FocusContext, doesFocusableExist, getCurrentFocusKey, setFocus, useFocu
 
 /** A host node (React Native's measure API). */
 export interface Measurable {
-  measureLayout(relativeTo: unknown, onSuccess: (x: number, y: number, width: number, height: number) => void, onFail?: () => void): void;
+  measureLayout(
+    relativeTo: unknown,
+    onSuccess: (x: number, y: number, width: number, height: number) => void,
+    onFail?: () => void,
+  ): void;
 }
 /** A scrolling page that brings the node the remote focuses into view (ScrollPage provides it). */
 export const RevealContext = createContext<((node: Measurable) => void) | undefined>(undefined);
@@ -65,7 +74,13 @@ export function usePress(o: PressOptions) {
   }, [reveal]);
   const blur = useCallback(() => latest.current.onBlur?.(), []);
   const arrow = useCallback((dir: string) => (latest.current.onArrow ? latest.current.onArrow(dir) : true), []);
-  const cfg: UseFocusableConfig = { focusable: o.focusable !== false, onEnterPress: enter, onFocus: focus, onBlur: blur, onArrowPress: arrow };
+  const cfg: UseFocusableConfig = {
+    focusable: o.focusable !== false,
+    onEnterPress: enter,
+    onFocus: focus,
+    onBlur: blur,
+    onArrowPress: arrow,
+  };
   if (o.focusKey) cfg.focusKey = o.focusKey;
   const f = useFocusable(cfg);
   host.current = f.ref;
@@ -80,10 +95,19 @@ export function Ring({ u, radius, on = true }: { u: Ui; radius: number; on?: boo
   if (!on) return null;
   const out = u.ring + u.ringGap;
   return (
-    <View style={{
-      position: 'absolute', top: -out, left: -out, right: -out, bottom: -out, borderWidth: u.ring, borderColor: color.saffron,
-      borderRadius: radius + out, pointerEvents: 'none',
-    }} />
+    <View
+      style={{
+        position: 'absolute',
+        top: -out,
+        left: -out,
+        right: -out,
+        bottom: -out,
+        borderWidth: u.ring,
+        borderColor: color.saffron,
+        borderRadius: radius + out,
+        pointerEvents: 'none',
+      }}
+    />
   );
 }
 
@@ -97,33 +121,102 @@ export interface FocusableProps extends PressOptions {
   testID?: string;
   label?: string;
   role?: 'button' | 'tab' | 'link' | 'switch';
+  /** A switch's state, for assistive technology. */
+  checked?: boolean;
   onHoverIn?(): void;
 }
 
 /** A pressable, remote-focusable box with the focus signature: saffron ring and a slight lift. */
-export function Focusable({ children, style, ringRadius, lift = true, testID, label, role = 'button', onHoverIn, ...press }: FocusableProps): ReactElement {
+export function Focusable({
+  children,
+  style,
+  ringRadius,
+  lift = true,
+  testID,
+  label,
+  role = 'button',
+  checked,
+  onHoverIn,
+  ...press
+}: FocusableProps): ReactElement {
   const u = useUi();
   const { ref, focused, press: onPress } = usePress(press);
   return (
-    <Pressable ref={ref} onPress={onPress} onHoverIn={onHoverIn} accessibilityRole={role} accessibilityLabel={label} testID={testID}
-      style={[style, lift ? lifted(u, focused) : null]}>
+    <Pressable
+      ref={ref}
+      onPress={onPress}
+      onHoverIn={onHoverIn}
+      accessibilityRole={role}
+      accessibilityLabel={label}
+      testID={testID}
+      {...(checked !== undefined ? { 'aria-checked': checked } : {})}
+      style={[style, lift ? lifted(u, focused) : null]}
+    >
       {typeof children === 'function' ? children(focused) : children}
       {ringRadius !== undefined ? <Ring u={u} radius={ringRadius} on={focused} /> : null}
     </Pressable>
   );
 }
 
-/** A focus container: its children navigate inside it and the last focused child comes back. */
-export function FocusGroup({ children, focusKey, style, boundary, testID, preferred }: {
-  children: ReactNode; focusKey?: string; style?: StyleProp<ViewStyle>; boundary?: boolean; testID?: string; preferred?: string;
+/** Picks the child that an arrow goes to from `from` (a child's focus key), by order rather than by geometry: undefined
+ *  passes the arrow on to the parent. */
+export type NextChild = (direction: string, from: string) => string | undefined;
+
+/** norigin options for a container whose children navigate by `next` (the latest one): they are never measured. */
+export function useNextChild(
+  next: NextChild | undefined,
+): Pick<UseFocusableConfig, 'nextFocusResolver' | 'measureChildrenLayout'> {
+  const latest = useRef(next);
+  latest.current = next;
+  const on = !!next;
+  return useMemo(
+    () =>
+      on
+        ? {
+            measureChildrenLayout: false,
+            nextFocusResolver: (direction, from, siblings) => {
+              const key = latest.current?.(direction, from);
+              return (key !== undefined && siblings.find((c) => c.focusKey === key)) || null;
+            },
+          }
+        : {},
+    [on],
+  );
+}
+
+/** A focus container: its children navigate inside it and the last focused child comes back. `next` picks the child
+ *  an arrow goes to (no geometry search). */
+export function FocusGroup({
+  children,
+  focusKey,
+  style,
+  boundary,
+  testID,
+  preferred,
+  next,
+}: {
+  children: ReactNode;
+  focusKey?: string;
+  style?: StyleProp<ViewStyle>;
+  boundary?: boolean;
+  testID?: string;
+  preferred?: string;
+  next?: NextChild;
 }): ReactElement {
-  const cfg: UseFocusableConfig = { saveLastFocusedChild: true, trackChildren: false, isFocusBoundary: !!boundary };
+  const cfg: UseFocusableConfig = {
+    saveLastFocusedChild: true,
+    trackChildren: false,
+    isFocusBoundary: !!boundary,
+    ...useNextChild(next),
+  };
   if (focusKey) cfg.focusKey = focusKey;
   if (preferred) cfg.preferredChildFocusKey = preferred;
   const { ref, focusKey: key } = useFocusable(cfg);
   return (
     <FocusContext.Provider value={key}>
-      <View ref={ref} style={style} testID={testID}>{children}</View>
+      <View ref={ref} style={style} testID={testID}>
+        {children}
+      </View>
     </FocusContext.Provider>
   );
 }

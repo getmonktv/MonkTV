@@ -5,7 +5,10 @@ import type { Support } from '@monktv/player/types';
 import type { Candidate, FindResult, Source, SourceErrorReason } from '@monktv/sources';
 import type { LastUsed, UserEntry } from '../../state/user';
 
-export interface EpisodeRef { season: number; episode: number }
+export interface EpisodeRef {
+  season: number;
+  episode: number;
+}
 
 /** What the primary action plays. `resume` when it continues where the user stopped. */
 export interface Target {
@@ -16,15 +19,22 @@ export interface Target {
 /** Regular seasons in order, then the specials (season 0). Seasons without episodes are left out. */
 export function orderedSeasons(seasons: readonly Season[] | undefined): Season[] {
   const list = (seasons ?? []).filter((s) => s.episodeCount > 0);
-  return list.filter((s) => s.number > 0).sort((a, b) => a.number - b.number).concat(list.filter((s) => s.number === 0));
+  return list
+    .filter((s) => s.number > 0)
+    .sort((a, b) => a.number - b.number)
+    .concat(list.filter((s) => s.number === 0));
 }
 
 /**
  * Movie: resume where the user stopped. Series: the episode watched last, resumed when it is half done, else the one
  * after it; the first episode when nothing was watched. `resumeAt` is user.resumeAt (the same thresholds Play uses).
  */
-export function targetOf(title: Pick<Title, 'id' | 'type'>, seasons: readonly Season[], entries: Readonly<Record<string, UserEntry>>,
-  resumeAt: (key: string) => number | undefined): Target {
+export function targetOf(
+  title: Pick<Title, 'id' | 'type'>,
+  seasons: readonly Season[],
+  entries: Readonly<Record<string, UserEntry>>,
+  resumeAt: (key: string) => number | undefined,
+): Target {
   if (title.type === 'movie') {
     const at = resumeAt(title.id);
     const e = entries[title.id];
@@ -43,7 +53,8 @@ export function targetOf(title: Pick<Title, 'id' | 'type'>, seasons: readonly Se
   if (!latest) return { ep: first };
   const ep: EpisodeRef = { season: latest.season!, episode: latest.episode! };
   const at = resumeAt(latest.key);
-  if (at !== undefined) return { ep, resume: { position: at, ...(latest.duration ? { duration: latest.duration } : {}) } };
+  if (at !== undefined)
+    return { ep, resume: { position: at, ...(latest.duration ? { duration: latest.duration } : {}) } };
   if (!latest.watched) return { ep };
   const cur = seasons.find((s) => s.number === ep.season);
   if (cur && ep.episode < cur.episodeCount) return { ep: { season: ep.season, episode: ep.episode + 1 } };
@@ -59,7 +70,10 @@ export function minutesLeft(position: number, duration: number | undefined): num
   return Math.max(1, Math.round((duration - position) / 60));
 }
 
-export interface Shown { candidate: Candidate; support: Support }
+export interface Shown {
+  candidate: Candidate;
+  support: Support;
+}
 
 export interface Group {
   source: Source;
@@ -82,22 +96,29 @@ export interface Panel {
 }
 
 /** Results grouped by source in the user's order; the last used candidate is pinned on top and not repeated. */
-export function panelOf(list: readonly Source[], results: Readonly<Record<string, FindResult>>, last: LastUsed | undefined,
-  support: (c: Candidate) => Support): Panel {
+export function panelOf(
+  list: readonly Source[],
+  results: Readonly<Record<string, FindResult>>,
+  last: LastUsed | undefined,
+  support: (c: Candidate) => Support,
+): Panel {
   let pinned: Panel['pinned'];
-  let answered = 0, found = 0;
+  let answered = 0,
+    found = 0;
   const groups = list.map((source, index): Group => {
     const r = results[source.entry.id];
     if (!r) return { source, index, state: 'pending', items: [], total: 0 };
     answered++;
     if ('error' in r) return { source, index, state: 'error', error: r.error.reason, items: [], total: 0 };
-    const ranked = r.candidates.map((candidate, k) => ({ candidate, support: support(candidate), k }))
+    const ranked = r.candidates
+      .map((candidate, k) => ({ candidate, support: support(candidate), k }))
       // Chromium 68's sort is not stable: the index breaks ties.
       .sort((a, b) => (a.support === 'no' ? 1 : 0) - (b.support === 'no' ? 1 : 0) || a.k - b.k);
     const items: Shown[] = [];
     for (const x of ranked) {
       const shown = { candidate: x.candidate, support: x.support };
-      if (!pinned && last && last.sourceId === source.entry.id && last.key === x.candidate.key) pinned = { source, index, item: shown };
+      if (!pinned && last && last.sourceId === source.entry.id && last.key === x.candidate.key)
+        pinned = { source, index, item: shown };
       else items.push(shown);
     }
     found += r.candidates.length;

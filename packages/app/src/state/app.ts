@@ -12,11 +12,16 @@ import { createUser } from './user';
 
 export const settings = createSettings(platform.kv, (p) => playback.setPreferences(p), platform.locale);
 export const user = createUser(platform.kv);
-export const sources = createSources(platform.kv, { addSource, openSource, removeSource }, {
-  playback,
-  visible: () => platform.visible,
-  onVisibility: (h) => platform.onVisibility(h),
-});
+export const sources = createSources(
+  platform.kv,
+  { addSource, openSource, removeSource },
+  {
+    playback,
+    visible: () => platform.visible,
+    onVisibility: (h) => platform.onVisibility(h),
+    hideAdult: () => !settings.getState().showAdult,
+  },
+);
 
 function localeFor(language: 'auto' | 'en' | 'it'): string {
   if (language === 'auto') return platform.locale || 'en';
@@ -48,7 +53,9 @@ export function startApp(): Promise<void> {
   if (started) return started;
   started = (async () => {
     await Promise.all([settings.load(), user.load(), sources.load()]);
-    platform.onVisibility((v) => { if (!v) void user.flush(); });
+    platform.onVisibility((v) => {
+      if (!v) void user.flush();
+    });
     sources.startSync();
   })();
   return started;

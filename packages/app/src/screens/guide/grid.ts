@@ -26,17 +26,20 @@ export function nowLine(now: number, start: number): number | undefined {
 
 /** A programme's box in the window, as fractions of its width (clipped). */
 export function cellBox(p: Programme, start: number): { left: number; width: number } {
-  const l = Math.max(p.start, start), r = Math.min(p.end, start + WIDTH_SEC);
+  const l = Math.max(p.start, start),
+    r = Math.min(p.end, start + WIDTH_SEC);
   return { left: (l - start) / WIDTH_SEC, width: Math.max(0, r - l) / WIDTH_SEC };
 }
 
 /** Index of the programme on at `t` in a sorted list, else the nearest one after it, else the last; -1 when empty. */
 export function programmeAt(list: readonly Programme[], t: number): number {
   if (!list.length) return -1;
-  let lo = 0, hi = list.length;
+  let lo = 0,
+    hi = list.length;
   while (lo < hi) {
     const m = (lo + hi) >> 1;
-    if (list[m]!.end > t) hi = m; else lo = m + 1;
+    if (list[m]!.end > t) hi = m;
+    else lo = m + 1;
   }
   return Math.min(lo, list.length - 1);
 }
@@ -53,7 +56,10 @@ export function okAction(channel: Channel, p: Programme | undefined, now: number
 
 /** 'today' | 'tomorrow' | 'yesterday', or undefined for another day (local time). */
 export function nearDay(t: number, now: number): 'today' | 'tomorrow' | 'yesterday' | undefined {
-  const day = (x: number): number => { const d = new Date(x * 1000); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+  const day = (x: number): number => {
+    const d = new Date(x * 1000);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  };
   const diff = Math.round((day(t) - day(now)) / 86400000);
   return diff === 0 ? 'today' : diff === 1 ? 'tomorrow' : diff === -1 ? 'yesterday' : undefined;
 }

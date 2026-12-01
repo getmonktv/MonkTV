@@ -6,11 +6,21 @@ import type { FailReason, Format, OpenResult, Playback, PlaybackState, Stream, S
 import type { Candidate, Channel, FindListener, FindResult, Programme, Source, TitleQuery } from '@monktv/sources';
 import { channelKey, titleKey, type UserStore } from '../state/user';
 
-/** What the UI says when playing stops; strings in play/strings.ts. */
-export type PlayMessage = FailReason | 'no-sources' | 'nothing-found';
+/** What the UI says when playing stops; strings in play/strings.ts. 'refused-shared': refused by a source whose account
+ *  allows a fixed number of streams (Source.limited), so it may be in use elsewhere. */
+export type PlayMessage = FailReason | 'no-sources' | 'nothing-found' | 'refused-shared';
 
 export type Playing =
-  | { kind: 'title'; title: Title; season?: number; episode?: number; userKey: string; sourceId: string; sourceName: string; candidate: Candidate }
+  | {
+      kind: 'title';
+      title: Title;
+      season?: number;
+      episode?: number;
+      userKey: string;
+      sourceId: string;
+      sourceName: string;
+      candidate: Candidate;
+    }
   | { kind: 'channel'; channel: Channel; catchup?: Programme; userKey: string; sourceId: string; sourceName: string };
 
 export interface PlayState {
@@ -32,11 +42,18 @@ export interface PlayFailure {
   /** The title (and episode) the user asked for, also when no candidate was found: "Other sources" opens its page. */
   request?: TitleRequest;
 }
-export interface TitleRequest { title: Title; season?: number; episode?: number }
+export interface TitleRequest {
+  title: Title;
+  season?: number;
+  episode?: number;
+}
 
 export type PlayOutcome = { ok: true } | { ok: false; message: PlayMessage } | { ok: false; superseded: true };
 
-export interface EpisodeRef { season: number; episode: number }
+export interface EpisodeRef {
+  season: number;
+  episode: number;
+}
 
 export interface PlayDeps {
   playback: Pick<Playback, 'open' | 'close' | 'state' | 'subscribe'>;
@@ -53,10 +70,20 @@ export interface PlayDeps {
 }
 
 export interface PlayController extends StoreApi<PlayState> {
-  /** Plays a movie or an episode from the first source that has it. */
-  playTitle(title: Title | TitleDetail, episode?: Partial<EpisodeRef>, prefer?: { sourceId: string; group?: string }): Promise<PlayOutcome>;
+  /** Plays a movie or an episode from the first source that has it: from where the user stopped, or from the start. */
+  playTitle(
+    title: Title | TitleDetail,
+    episode?: Partial<EpisodeRef>,
+    prefer?: { sourceId: string; group?: string },
+    fromStart?: boolean,
+  ): Promise<PlayOutcome>;
   /** The candidate the user picked on the title page. */
-  playCandidate(source: Source, candidate: Candidate, title: Title, episode?: Partial<EpisodeRef>): Promise<PlayOutcome>;
+  playCandidate(
+    source: Source,
+    candidate: Candidate,
+    title: Title,
+    episode?: Partial<EpisodeRef>,
+  ): Promise<PlayOutcome>;
   playChannel(source: Source, channel: Channel, catchup?: Programme): Promise<PlayOutcome>;
   /** The channels CH± walks, in the order the user sees them. A title play clears it. */
   setZapList(list: ReadonlyArray<{ source: Source; channel: Channel }>): void;
@@ -72,10 +99,15 @@ export interface PlayController extends StoreApi<PlayState> {
 
 const IDLE: readonly PlaybackState['status'][] = ['idle', 'ended', 'failed'];
 
-interface Deferred<T> { promise: Promise<T>; resolve(v: T): void }
+interface Deferred<T> {
+  promise: Promise<T>;
+  resolve(v: T): void;
+}
 function deferred<T>(): Deferred<T> {
   let resolve!: (v: T) => void;
-  const promise = new Promise<T>((r) => { resolve = r; });
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
   return { promise, resolve };
 }
 
@@ -104,6 +136,11 @@ export function createPlayController(d: PlayDeps): PlayController {
   let zapTimer: ReturnType<typeof setTimeout> | undefined;
   /** The title asked for by the current request (none for a channel). */
   let request: TitleRequest | undefined;
+  /** Sources whose accounts allow a fixed number of streams, among those played from. */
+  const limited = new Set<string>();
+  const note = (s: Source): void => {
+    if (s.limited) limited.add(s.entry.id);
+  };
 
   const cancelZap = (): void => {
     if (zapTimer !== undefined) clearTimeout(zapTimer);
@@ -118,10 +155,21 @@ export function createPlayController(d: PlayDeps): PlayController {
     store.setState({ working: true, failure: undefined, zapping: undefined });
     return ++gen;
   };
-  const fail = (g: number, message: PlayMessage, detail?: string): PlayOutcome => {
+  const fail = (g: number, reason: PlayMessage, detail?: string): PlayOutcome => {
+    const item = store.getState().playing;
+    const message: PlayMessage = reason === 'refused' && item && limited.has(item.sourceId) ? 'refused-shared' : reason;
     if (g === gen) {
       const what = store.getState().playing;
-      store.setState({ working: false, playing: undefined, failure: { message, ...(detail ? { detail } : {}), ...(what ? { item: what } : {}), ...(request ? { request } : {}) } });
+      store.setState({
+        working: false,
+        playing: undefined,
+        failure: {
+          message,
+          ...(detail ? { detail } : {}),
+          ...(what ? { item: what } : {}),
+          ...(request ? { request } : {}),
+        },
+      });
     }
     return { ok: false, message };
   };
@@ -135,13 +183,23 @@ export function createPlayController(d: PlayDeps): PlayController {
   };
   const usable = (c: Candidate): boolean => c.sure && (!c.format || d.support(c.format) !== 'no');
 
-  async function playTitle(title: Title | TitleDetail, ep?: Partial<EpisodeRef>, prefer?: { sourceId: string; group?: string }): Promise<PlayOutcome> {
-    const g = begin({ title, ...(ep?.season !== undefined ? { season: ep.season } : {}), ...(ep?.episode !== undefined ? { episode: ep.episode } : {}) });
+  async function playTitle(
+    title: Title | TitleDetail,
+    ep?: Partial<EpisodeRef>,
+    prefer?: { sourceId: string; group?: string },
+    fromStart?: boolean,
+  ): Promise<PlayOutcome> {
+    const g = begin({
+      title,
+      ...(ep?.season !== undefined ? { season: ep.season } : {}),
+      ...(ep?.episode !== undefined ? { episode: ep.episode } : {}),
+    });
     zapList = [];
     let list = await d.sources();
     if (g !== gen) return superseded(g);
     if (!list.length) return fail(g, 'no-sources');
-    const season = ep?.season, episode = ep?.episode;
+    const season = ep?.season,
+      episode = ep?.episode;
     const userKey = titleKey(title, season, episode);
     const last = prefer ?? d.user.get(userKey)?.last ?? d.user.get(title.id)?.last;
     if (prefer) {
@@ -153,10 +211,13 @@ export function createPlayController(d: PlayDeps): PlayController {
     const ctl = new AbortController();
     walk = ctl;
     const aborted = new Promise<'aborted'>((res) => ctl.signal.addEventListener('abort', () => res('aborted')));
-    void d.findAll(list, queryOf(title, ep), ctl.signal, (s, r) => { results[list.indexOf(s)]?.resolve(r); })
+    void d
+      .findAll(list, queryOf(title, ep), ctl.signal, (s, r) => {
+        results[list.indexOf(s)]?.resolve(r);
+      })
       .catch(() => undefined)
       .then(() => results.forEach((x) => x.resolve(null)));
-    const startAt = d.user.resumeAt(userKey);
+    const startAt = fromStart ? undefined : d.user.resumeAt(userKey);
     let lastFailure: { reason: FailReason; detail: string } | undefined;
     try {
       for (let i = 0; i < list.length; i++) {
@@ -165,13 +226,27 @@ export function createPlayController(d: PlayDeps): PlayController {
         if (g !== gen || r === 'aborted') return superseded(g);
         if (!r || !('candidates' in r)) continue;
         const source = list[i]!;
+        note(source);
         let cands = r.candidates.filter(usable);
         if (last && last.sourceId === source.entry.id) {
-          const rank = (c: Candidate): number => ('key' in last && c.key === last.key ? 0 : last.group && c.group === last.group ? 1 : 2);
-          cands = cands.map((c, k) => ({ c, k })).sort((a, b) => rank(a.c) - rank(b.c) || a.k - b.k).map((x) => x.c);
+          const rank = (c: Candidate): number =>
+            'key' in last && c.key === last.key ? 0 : last.group && c.group === last.group ? 1 : 2;
+          cands = cands
+            .map((c, k) => ({ c, k }))
+            .sort((a, b) => rank(a.c) - rank(b.c) || a.k - b.k)
+            .map((x) => x.c);
         }
         for (const c of cands) {
-          const playing: Playing = { kind: 'title', title, userKey, sourceId: source.entry.id, sourceName: source.entry.name, candidate: c, ...(season !== undefined ? { season } : {}), ...(episode !== undefined ? { episode } : {}) };
+          const playing: Playing = {
+            kind: 'title',
+            title,
+            userKey,
+            sourceId: source.entry.id,
+            sourceName: source.entry.name,
+            candidate: c,
+            ...(season !== undefined ? { season } : {}),
+            ...(episode !== undefined ? { episode } : {}),
+          };
           store.setState({ playing });
           const res = await open(async (signal) => {
             const s = await source.stream(c.key, signal);
@@ -181,7 +256,11 @@ export function createPlayController(d: PlayDeps): PlayController {
           if (res.ok) {
             store.setState({ working: false });
             const lastUsed = { sourceId: source.entry.id, key: c.key, ...(c.group ? { group: c.group } : {}) };
-            d.user.setLastUsed(userKey, lastUsed, { title, ...(season !== undefined ? { season } : {}), ...(episode !== undefined ? { episode } : {}) });
+            d.user.setLastUsed(userKey, lastUsed, {
+              title,
+              ...(season !== undefined ? { season } : {}),
+              ...(episode !== undefined ? { episode } : {}),
+            });
             if (userKey !== title.id) d.user.setLastUsed(title.id, lastUsed, { title });
             return { ok: true };
           }
@@ -201,7 +280,12 @@ export function createPlayController(d: PlayDeps): PlayController {
     return lastFailure ? fail(g, lastFailure.reason, lastFailure.detail) : fail(g, 'nothing-found');
   }
 
-  async function single(g: number, playing: Playing, resolve: (signal: AbortSignal) => Promise<Stream>, after?: () => void): Promise<PlayOutcome> {
+  async function single(
+    g: number,
+    playing: Playing,
+    resolve: (signal: AbortSignal) => Promise<Stream>,
+    after?: () => void,
+  ): Promise<PlayOutcome> {
     store.setState({ playing });
     const res = await open(resolve);
     if (g !== gen) return superseded(g);
@@ -216,7 +300,15 @@ export function createPlayController(d: PlayDeps): PlayController {
 
   const playChannel = (source: Source, channel: Channel, catchup?: Programme): Promise<PlayOutcome> => {
     const g = begin();
-    const playing: Playing = { kind: 'channel', channel, userKey: channelKey(source.entry.id, channel.id), sourceId: source.entry.id, sourceName: source.entry.name, ...(catchup ? { catchup } : {}) };
+    note(source);
+    const playing: Playing = {
+      kind: 'channel',
+      channel,
+      userKey: channelKey(source.entry.id, channel.id),
+      sourceId: source.entry.id,
+      sourceName: source.entry.name,
+      ...(catchup ? { catchup } : {}),
+    };
     return single(g, playing, (signal) => source.stream(channel.id, signal, catchup));
   };
 
@@ -226,7 +318,10 @@ export function createPlayController(d: PlayDeps): PlayController {
     const p = store.getState().playing;
     const s = d.playback.state();
     if (!p || p.kind !== 'title' || s.live || !(s.position > 0)) return;
-    d.user.setProgress(p.userKey, s.position, s.duration, { title: p.title, ...(p.season !== undefined ? { season: p.season, episode: p.episode } : {}) });
+    d.user.setProgress(p.userKey, s.position, s.duration, {
+      title: p.title,
+      ...(p.season !== undefined ? { season: p.season, episode: p.episode } : {}),
+    });
   };
   d.playback.subscribe((s) => {
     const playingNow = s.status === 'playing' || s.status === 'paused' || s.status === 'buffering';
@@ -238,7 +333,11 @@ export function createPlayController(d: PlayDeps): PlayController {
     }
     if (s.status === 'ended') {
       const p = store.getState().playing;
-      if (p && p.kind === 'title') d.user.setWatched(p.userKey, true, { title: p.title, ...(p.season !== undefined ? { season: p.season, episode: p.episode } : {}) });
+      if (p && p.kind === 'title')
+        d.user.setWatched(p.userKey, true, {
+          title: p.title,
+          ...(p.season !== undefined ? { season: p.season, episode: p.episode } : {}),
+        });
     }
   });
 
@@ -261,29 +360,60 @@ export function createPlayController(d: PlayDeps): PlayController {
   return Object.assign(store, {
     playTitle,
     playCandidate(source: Source, candidate: Candidate, title: Title, ep?: Partial<EpisodeRef>) {
-      const season = ep?.season, episode = ep?.episode;
-      const g = begin({ title, ...(season !== undefined ? { season } : {}), ...(episode !== undefined ? { episode } : {}) });
+      const season = ep?.season,
+        episode = ep?.episode;
+      const g = begin({
+        title,
+        ...(season !== undefined ? { season } : {}),
+        ...(episode !== undefined ? { episode } : {}),
+      });
+      note(source);
       zapList = [];
       const userKey = titleKey(title, season, episode);
       const startAt = d.user.resumeAt(userKey);
-      const playing: Playing = { kind: 'title', title, userKey, sourceId: source.entry.id, sourceName: source.entry.name, candidate, ...(season !== undefined ? { season } : {}), ...(episode !== undefined ? { episode } : {}) };
-      return single(g, playing, async (signal) => {
-        const s = await source.stream(candidate.key, signal);
-        return startAt !== undefined && !s.live ? { ...s, startAt } : s;
-      }, () => {
-        const lastUsed = { sourceId: source.entry.id, key: candidate.key, ...(candidate.group ? { group: candidate.group } : {}) };
-        d.user.setLastUsed(userKey, lastUsed, { title, ...(season !== undefined ? { season } : {}), ...(episode !== undefined ? { episode } : {}) });
-      });
+      const playing: Playing = {
+        kind: 'title',
+        title,
+        userKey,
+        sourceId: source.entry.id,
+        sourceName: source.entry.name,
+        candidate,
+        ...(season !== undefined ? { season } : {}),
+        ...(episode !== undefined ? { episode } : {}),
+      };
+      return single(
+        g,
+        playing,
+        async (signal) => {
+          const s = await source.stream(candidate.key, signal);
+          return startAt !== undefined && !s.live ? { ...s, startAt } : s;
+        },
+        () => {
+          const lastUsed = {
+            sourceId: source.entry.id,
+            key: candidate.key,
+            ...(candidate.group ? { group: candidate.group } : {}),
+          };
+          d.user.setLastUsed(userKey, lastUsed, {
+            title,
+            ...(season !== undefined ? { season } : {}),
+            ...(episode !== undefined ? { episode } : {}),
+          });
+        },
+      );
     },
     playChannel,
-    setZapList(list: ReadonlyArray<{ source: Source; channel: Channel }>) { zapList = list; },
+    setZapList(list: ReadonlyArray<{ source: Source; channel: Channel }>) {
+      zapList = list;
+    },
     zap(by: 1 | -1) {
       const n = zapList.length;
       const st = store.getState();
       const p = st.playing ?? st.failure?.item;
       // Only from a live channel: never over a film, and never from a list another screen left behind.
       if (!n || !p || p.kind !== 'channel' || p.catchup) return false;
-      if (zapAt === undefined) zapAt = zapList.findIndex((z) => z.source.entry.id === p.sourceId && z.channel.id === p.channel.id);
+      if (zapAt === undefined)
+        zapAt = zapList.findIndex((z) => z.source.entry.id === p.sourceId && z.channel.id === p.channel.id);
       zapAt = ((zapAt < 0 ? (by > 0 ? -1 : 0) : zapAt) + by + n) % n;
       const target = zapList[zapAt]!;
       store.setState({ zapping: { channel: target.channel, sourceName: target.source.entry.name } });
@@ -302,7 +432,10 @@ export function createPlayController(d: PlayDeps): PlayController {
       const p = store.getState().playing;
       const next = await nextEpisode();
       if (!p || p.kind !== 'title' || !next) return { ok: false, message: 'nothing-found' } as PlayOutcome;
-      return playTitle(p.title, next, { sourceId: p.sourceId, ...(p.candidate.group ? { group: p.candidate.group } : {}) });
+      return playTitle(p.title, next, {
+        sourceId: p.sourceId,
+        ...(p.candidate.group ? { group: p.candidate.group } : {}),
+      });
     },
     async stop() {
       saveProgress();
@@ -313,6 +446,8 @@ export function createPlayController(d: PlayDeps): PlayController {
       store.setState({ working: false, playing: undefined, zapping: undefined, failure: undefined });
       await d.playback.close();
     },
-    clearFailure() { if (store.getState().failure) store.setState({ failure: undefined }); },
+    clearFailure() {
+      if (store.getState().failure) store.setState({ failure: undefined });
+    },
   });
 }

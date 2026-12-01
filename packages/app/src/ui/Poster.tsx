@@ -19,20 +19,60 @@ export interface PosterProps {
   children?: ReactNode;
 }
 
-export const Poster = memo(function Poster({ name, image, width, height, focused, rank, children }: PosterProps): ReactElement {
+export const Poster = memo(function Poster({
+  name,
+  image,
+  width,
+  height,
+  focused,
+  rank,
+  children,
+}: PosterProps): ReactElement {
   const u = useUi();
   const pad = u.stacked ? 6 : u.px(12);
   return (
     <View style={lifted(u, focused)} accessibilityLabel={name}>
       <View style={{ width, height }}>
-        <View style={{ width, height, borderRadius: u.radius.poster, backgroundColor: color.stone, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
-          <Text variant="caption" tone="ash" numberOfLines={4} style={{ position: 'absolute', left: pad, right: pad, textAlign: 'center' }}>{name}</Text>
+        <View
+          style={{
+            width,
+            height,
+            borderRadius: u.radius.poster,
+            backgroundColor: color.stone,
+            overflow: 'hidden',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text
+            variant="caption"
+            tone="ash"
+            numberOfLines={4}
+            style={{ position: 'absolute', left: pad, right: pad, textAlign: 'center' }}
+          >
+            {name}
+          </Text>
           <Img uri={image} width={width} height={height} />
-          {rank
-            ? <View style={{ position: 'absolute', top: pad, left: pad, minWidth: u.chip, height: u.chip, paddingHorizontal: pad * 0.7, borderRadius: u.radius.pill, backgroundColor: scrim(0.85), alignItems: 'center', justifyContent: 'center' }}>
-                <Text variant="caption" style={{ lineHeight: u.chip }}>{String(rank)}</Text>
-              </View>
-            : null}
+          {rank ? (
+            <View
+              style={{
+                position: 'absolute',
+                top: pad,
+                left: pad,
+                minWidth: u.chip,
+                height: u.chip,
+                paddingHorizontal: pad * 0.7,
+                borderRadius: u.radius.pill,
+                backgroundColor: scrim(0.85),
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text variant="caption" style={{ lineHeight: u.chip }}>
+                {String(rank)}
+              </Text>
+            </View>
+          ) : null}
         </View>
         <Ring u={u} radius={u.radius.poster} on={focused} />
       </View>

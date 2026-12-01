@@ -12,11 +12,6 @@
     "prebuild:tv": "EXPO_TV=1 expo prebuild -p android --clean --no-install",
     "prebuild:ios": "expo prebuild -p ios --clean --no-install"
   },
-  "expo": {
-    "autolinking": {
-      "nativeModulesDir": "../../packages/player/native"
-    }
-  },
   "dependencies": {
     "@monktv/app": "workspace:0.1.0",
     "expo": "58.0.25",
@@ -31,5 +26,10 @@
   },
   "devDependencies": {
     "@react-native-tvos/config-tv": "0.1.7"
+  },
+  "expo": {
+    "autolinking": {
+      "nativeModulesDir": "../../packages/player/native"
+    }
   }
 }

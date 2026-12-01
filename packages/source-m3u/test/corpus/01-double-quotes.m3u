@@ -1,5 +1,0 @@
-#EXTM3U
-#EXTINF:-1 tvg-id="dq.one" tvg-name="Double One" tvg-logo="http://img.example.test/dq1.png" group-title="Quoted",Double One
-http://cdn.example.test/live/dq1.m3u8
-#EXTINF:0 tvg-id="dq.two" group-title="Quoted",Double Two
-http://cdn.example.test/hls/dq2/index.m3u8

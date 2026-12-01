@@ -3,12 +3,24 @@ import type { Title } from '@monktv/catalog';
 import { channelKey, createUser, titleKey } from '../src/state/user';
 import { testKv } from './kv';
 
-const movie: Title = { id: 'tmdb:movie:603', type: 'movie', name: 'The Matrix', tmdb: 603, year: 1999, poster: 'p', overview: 'o' };
+const movie: Title = {
+  id: 'tmdb:movie:603',
+  type: 'movie',
+  name: 'The Matrix',
+  tmdb: 603,
+  year: 1999,
+  poster: 'p',
+  overview: 'o',
+};
 const series: Title = { id: 'tmdb:tv:1399', type: 'series', name: 'Game of Thrones', tmdb: 1399 };
 
 describe('user store', () => {
-  beforeEach(() => { vi.useFakeTimers(); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('keys titles, episodes and channels', () => {
     expect(titleKey(movie)).toBe('tmdb:movie:603');

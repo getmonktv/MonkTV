@@ -1,13 +1,39 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Channel, Guide, Programme, Source, SourceEntry } from '@monktv/sources';
-import { allRows, buildRail, createEpgBatcher, EPG_BATCH_MS, findByNumber, liveKey, nowNextOf, rowsFor, type SourceLive } from '../src/screens/live/model';
-import { cellBox, nearDay, nowLine, okAction, openingStart, programmeAt, shiftStart, SNAP_SEC, WIDTH_SEC } from '../src/screens/guide/grid';
+import {
+  allRows,
+  buildRail,
+  createEpgBatcher,
+  EPG_BATCH_MS,
+  findByNumber,
+  liveKey,
+  nowNextOf,
+  rowsFor,
+  type SourceLive,
+} from '../src/screens/live/model';
+import {
+  cellBox,
+  nearDay,
+  nowLine,
+  okAction,
+  openingStart,
+  programmeAt,
+  shiftStart,
+  SNAP_SEC,
+  WIDTH_SEC,
+} from '../src/screens/guide/grid';
 
 const labels = { favourites: 'Favourites', recent: 'Recent', all: 'All channels' };
 
 function source(id: string, name = `Source ${id}`): Source {
   const entry: SourceEntry = { id, kind: 'm3u', name, enabled: true };
-  return { entry, find: async () => [], stream: async () => { throw new Error('no streams in tests'); } };
+  return {
+    entry,
+    find: async () => [],
+    stream: async () => {
+      throw new Error('no streams in tests');
+    },
+  };
 }
 const ch = (id: string, more: Partial<Channel> = {}): Channel => ({ id, name: `Channel ${id}`, ...more });
 
@@ -21,15 +47,26 @@ function guideOf(map: Record<string, Programme[]>): Guide & { calls: number } {
       if (i < 0) return [undefined, undefined];
       return list[i]!.start <= at ? [list[i], list[i + 1]] : [undefined, list[i]];
     },
-    window(id: string, from: number, to: number) { return (map[id] ?? []).filter((p) => p.end > from && p.start < to); },
+    window(id: string, from: number, to: number) {
+      return (map[id] ?? []).filter((p) => p.end > from && p.start < to);
+    },
   };
   return g;
 }
 
 describe('live rail and rows', () => {
-  const a = source('a', 'Alpha'), b = source('b', 'Beta');
+  const a = source('a', 'Alpha'),
+    b = source('b', 'Beta');
   const data: SourceLive[] = [
-    { source: a, channels: [ch('1', { group: 'News', number: 101 }), ch('2', { group: 'Sport' }), ch('3', { group: 'Night', adult: true }), ch('4', { group: 'News' })] },
+    {
+      source: a,
+      channels: [
+        ch('1', { group: 'News', number: 101 }),
+        ch('2', { group: 'Sport' }),
+        ch('3', { group: 'Night', adult: true }),
+        ch('4', { group: 'News' }),
+      ],
+    },
     { source: b, channels: [ch('x', { group: 'Kids' })] },
   ];
 
@@ -48,9 +85,20 @@ describe('live rail and rows', () => {
     const all = allRows(one, false);
     const favs = [liveKey('a', '4'), liveKey('gone', '9')];
     const rail = buildRail(one, all, favs, [liveKey('a', '2')], labels);
-    expect(rail.slice(0, 3).map((e) => [e.id, e.label, e.count])).toEqual([['fav', 'Favourites', 1], ['recent', 'Recent', 1], ['all:a', 'All channels', 3]]);
+    expect(rail.slice(0, 3).map((e) => [e.id, e.label, e.count])).toEqual([
+      ['fav', 'Favourites', 1],
+      ['recent', 'Recent', 1],
+      ['all:a', 'All channels', 3],
+    ]);
     expect(rowsFor(rail[0], all, favs, []).map((r) => r.channel.id)).toEqual(['4']);
-    expect(rowsFor(rail.find((e) => e.id === 'g:a:News'), all, favs, []).map((r) => r.channel.id)).toEqual(['1', '4']);
+    expect(
+      rowsFor(
+        rail.find((e) => e.id === 'g:a:News'),
+        all,
+        favs,
+        [],
+      ).map((r) => r.channel.id),
+    ).toEqual(['1', '4']);
   });
 
   it('numbers channels by the provider, else by position, and finds them in the list shown first', () => {
@@ -71,15 +119,26 @@ describe('now and next', () => {
   it('reads the guide once for every row that mounted during the rest, and gives null without a guide', () => {
     vi.useFakeTimers();
     const s = source('a');
-    const guide = guideOf({ '1': [{ start: 0, end: 100, title: 'A' }, { start: 100, end: 200, title: 'B' }] });
-    const epg = createEpgBatcher((sid) => (sid === 'a' ? guide : undefined), () => 50);
+    const guide = guideOf({
+      '1': [
+        { start: 0, end: 100, title: 'A' },
+        { start: 100, end: 200, title: 'B' },
+      ],
+    });
+    const epg = createEpgBatcher(
+      (sid) => (sid === 'a' ? guide : undefined),
+      () => 50,
+    );
     const rows = allRows([{ source: s, channels: [ch('1'), ch('2')] }], false).rows;
     rows.forEach((r) => epg.want(r));
     rows.forEach((r) => epg.want(r));
     expect(epg.store.getState().epg).toEqual({});
     vi.advanceTimersByTime(EPG_BATCH_MS);
     expect(guide.calls).toBe(2);
-    expect(epg.store.getState().epg[rows[0]!.key]).toEqual({ now: { start: 0, end: 100, title: 'A' }, next: { start: 100, end: 200, title: 'B' } });
+    expect(epg.store.getState().epg[rows[0]!.key]).toEqual({
+      now: { start: 0, end: 100, title: 'A' },
+      next: { start: 100, end: 200, title: 'B' },
+    });
     expect(epg.store.getState().epg[rows[1]!.key]).toBeNull();
     epg.reset();
     expect(epg.store.getState().epg).toEqual({});
@@ -134,7 +193,9 @@ describe('guide grid', () => {
     expect(okAction(c, progs[2], now)).toEqual({ cannot: 'future' });
     expect(okAction(c, progs[0], now)).toEqual({ cannot: 'no-catchup' });
     expect(okAction(ch('2', { catchupDays: 1 }), progs[0], now)).toEqual({ play: 'catchup' });
-    expect(okAction(ch('2', { catchupDays: 1 }), { start: now - 2 * 86400, end: now - 2 * 86400 + 60, title: 'Old' }, now)).toEqual({ cannot: 'no-catchup' });
+    expect(
+      okAction(ch('2', { catchupDays: 1 }), { start: now - 2 * 86400, end: now - 2 * 86400 + 60, title: 'Old' }, now),
+    ).toEqual({ cannot: 'no-catchup' });
   });
 
   it('names the near days', () => {

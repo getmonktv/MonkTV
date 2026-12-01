@@ -1,7 +1,19 @@
 // The app as a user meets it: first run, a title without sources, adding a panel, playing a film and live channels,
 // the guide, search, and every section by remote keys (1920×1080) and by clicks on a phone (390×844).
 import { expect, test, type Page } from '@playwright/test';
-import { PASS, USER, addPanel, expectVideoPlays, focusedTestId, mock, openApp, press, resetStats, shot, stats } from './helpers';
+import {
+  PASS,
+  USER,
+  addPanel,
+  expectVideoPlays,
+  focusedTestId,
+  mock,
+  openApp,
+  press,
+  resetStats,
+  shot,
+  stats,
+} from './helpers';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
 
@@ -29,7 +41,9 @@ async function openSection(page: Page, id: (typeof SECTIONS)[number]): Promise<v
 
 /** The first title of the mock catalog's trending movies, as TMDB names it. */
 async function aMovieName(): Promise<string> {
-  const r = await (await fetch(`${mock()}/tmdb/3/trending/movie/week?api_key=tmdb-test-key&language=en-US`)).json() as { results: { title: string }[] };
+  const r = (await (
+    await fetch(`${mock()}/tmdb/3/trending/movie/week?api_key=tmdb-test-key&language=en-US`)
+  ).json()) as { results: { title: string }[] };
   return r.results[0]!.title;
 }
 
@@ -118,7 +132,8 @@ test('4. the title page lists the mock candidates; Play and a picked candidate b
   await expect(page.getByTestId('screen-player')).toBeVisible();
   await expectVideoPlays(page);
   // Info shows the controls when they are hidden.
-  if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1')) await press(page, 'i', 1, 400);
+  if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
+    await press(page, 'i', 1, 400);
   await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '1');
   await shot(page, '04-video-play');
   expect((await stats()).maxStreams).toBe(1);
@@ -183,7 +198,9 @@ test('7. Search finds a title and a channel', async ({ page }) => {
   await expectVideoPlays(page, 1);
 });
 
-test('8. every section by remote keys, Back restores the focus, Back at the root asks before leaving', async ({ page }) => {
+test('8. every section by remote keys, Back restores the focus, Back at the root asks before leaving', async ({
+  page,
+}) => {
   await openApp(page);
   await page.waitForTimeout(600);
   // Home: down into the rows, OK opens a title, Back comes back to the same card.
@@ -275,7 +292,9 @@ async function addPanelWith(page: Page, toggles: string): Promise<void> {
   await expect(page.getByTestId('src-0')).toContainText(/Updated/, { timeout: 60_000 });
 }
 
-test('10. a click leaves the remote in charge: arrows and OK work after it, no browser focus ring', async ({ page }) => {
+test('10. a click leaves the remote in charge: arrows and OK work after it, no browser focus ring', async ({
+  page,
+}) => {
   await openApp(page);
   await resetStats();
   await addPanel(page);
@@ -283,7 +302,9 @@ test('10. a click leaves the remote in charge: arrows and OK work after it, no b
   await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(800);
   // The clicked tab keeps no DOM focus: the browser draws nothing, and Enter goes to the row with the saffron ring.
-  expect(await page.evaluate(() => document.activeElement === document.body || document.activeElement === null)).toBe(true);
+  expect(await page.evaluate(() => document.activeElement === document.body || document.activeElement === null)).toBe(
+    true,
+  );
   await press(page, 'ArrowDown', 1, 300);
   await press(page, 'ArrowUp', 1, 300);
   expect(await focusedTestId(page)).toMatch(/^live-row-/);
@@ -293,7 +314,9 @@ test('10. a click leaves the remote in charge: arrows and OK work after it, no b
   await shot(page, '10-click-then-keys');
 });
 
-test('11. a full account: a refused CH+ is shown on Live, and CH+ then leaving opens nothing behind Home', async ({ page }) => {
+test('11. a full account: a refused CH+ is shown on Live, and CH+ then leaving opens nothing behind Home', async ({
+  page,
+}) => {
   await openApp(page);
   await resetStats();
   await addPanelWith(page, 'maxcons=1;maxconn=1;tslag=4000');
@@ -328,11 +351,12 @@ test('12. hidden closes the stream and nothing opens while hidden', async ({ pag
   await press(page, 'Enter', 1, 300);
   await expectVideoPlays(page, 1);
   await resetStats();
-  const setHidden = (hidden: boolean) => page.evaluate((h) => {
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }, hidden);
+  const setHidden = (hidden: boolean) =>
+    page.evaluate((h) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
   await setHidden(true);
   await expect.poll(async () => (await stats()).inFlight.streams, { timeout: 10_000 }).toBe(0);
   await press(page, 'PageUp', 1, 100);
@@ -373,7 +397,8 @@ test.describe('phone', () => {
     for (const id of ['movies', 'series', 'live', 'search'] as const) {
       await page.getByTestId(`menu-${id}`).click();
       await expect(page.getByTestId(`screen-${id === 'movies' || id === 'series' ? 'browse' : id}`)).toBeVisible();
-      if (id === 'live') await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible({ timeout: 30_000 });
+      if (id === 'live')
+        await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible({ timeout: 30_000 });
       if (id === 'movies') await expect(page.getByTestId('browse-cell-0')).toBeVisible();
       await page.waitForTimeout(700);
       await shot(page, `09-phone-${id}`);
@@ -395,7 +420,8 @@ test.describe('phone', () => {
     await expectVideoPlays(page, 1);
     await shot(page, '09-phone-live-player');
     // A tap shows the controls when they are hidden.
-    if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1')) await page.getByTestId('player-tap').click();
+    if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
+      await page.getByTestId('player-tap').click();
     await page.getByTestId('player-back').click();
     await expect(page.getByTestId('screen-live')).toBeVisible();
 

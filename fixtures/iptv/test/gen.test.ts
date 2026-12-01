@@ -53,11 +53,15 @@ describe('user scale', () => {
       const t0 = performance.now();
       const r = await fx.write(dir);
       const ms = performance.now() - t0;
-      console.log(`[report] user scale: ${r.files} files, ${(r.bytes / 1048576).toFixed(1)} MB in ${Math.round(ms)} ms`);
+      console.log(
+        `[report] user scale: ${r.files} files, ${(r.bytes / 1048576).toFixed(1)} MB in ${Math.round(ms)} ms`,
+      );
       expect(ms).toBeLessThan(10_000);
       const xml = gunzipSync(readFileSync(join(dir, 'xmltv/xmltv.xml.gz'))).toString('utf8');
       expect(xml).toBe(text(fx, 'xmltv/xmltv.xml'));
-    } finally { rmSync(dir, { recursive: true, force: true }); }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }, 30_000);
 
   it('live patterns: prefixes, feeds, quality, +1, flags, mixes', () => {
@@ -68,7 +72,11 @@ describe('user scale', () => {
     expect(share(/ (HD|FHD)( |$)/i)).toBeGreaterThan(0.2);
     expect(share(/ \+[123]( |$)/)).toBeGreaterThan(0.01);
     expect(names.some((n: string) => / HEVC| 4K| RAW/i.test(n))).toBe(true);
-    expect(json(fx, 'player_api/get_live_categories.json').every((c: any) => /^\p{Extended_Pictographic}|^[\u{1F1E6}-\u{1F1FF}]/u.test(c.category_name))).toBe(true);
+    expect(
+      json(fx, 'player_api/get_live_categories.json').every((c: any) =>
+        /^\p{Extended_Pictographic}|^[\u{1F1E6}-\u{1F1FF}]/u.test(c.category_name),
+      ),
+    ).toBe(true);
     expect(new Set(live.map((r: any) => typeof r.tv_archive_duration))).toEqual(new Set(['number', 'string']));
     expect(new Set(live.map((r: any) => typeof r.is_adult))).toEqual(new Set(['number', 'string']));
     expect(live.filter((r: any) => r.tv_archive === 1).length).toBe(76);
@@ -109,8 +117,13 @@ describe('user scale', () => {
     expect(s1700.seasons).toEqual([]);
     expect(json(fx, 'player_api/get_series_info/4.json').seasons.length).toBeGreaterThan(0);
     const pic = json(fx, 'player_api/get_series_info/6.json');
-    expect((Object.values(pic.episodes)[0] as any[])[0].info.video).toMatchObject({ codec_name: 'png', disposition: { attached_pic: 1 } });
-    const junk = Object.values(json(fx, 'player_api/get_series_info/3.json').episodes).flat().map((e: any) => e.container_extension);
+    expect((Object.values(pic.episodes)[0] as any[])[0].info.video).toMatchObject({
+      codec_name: 'png',
+      disposition: { attached_pic: 1 },
+    });
+    const junk = Object.values(json(fx, 'player_api/get_series_info/3.json').episodes)
+      .flat()
+      .map((e: any) => e.container_extension);
     expect(junk).toContain('null]');
     expect(junk).toContain('p44');
     const infos = fx.samples.vod.map((id: number) => json(fx, `player_api/get_vod_info/${id}.json`));
@@ -138,7 +151,12 @@ describe('user scale', () => {
 
   it('bare player_api: statuses, outputs normal/empty/lying, timezone, server time pair', () => {
     const a = json(fx, 'player_api/auth.json');
-    expect(a.user_info).toMatchObject({ auth: 1, status: 'Active', max_connections: '3', allowed_output_formats: ['m3u8', 'ts'] });
+    expect(a.user_info).toMatchObject({
+      auth: 1,
+      status: 'Active',
+      max_connections: '3',
+      allowed_output_formats: ['m3u8', 'ts'],
+    });
     expect(a.server_info).toMatchObject({ timezone: 'Europe/Rome' });
     expect(typeof a.server_info.timestamp_now).toBe('number');
     expect(a.server_info.time_now).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
@@ -156,7 +174,21 @@ describe('user scale', () => {
     expect(m).toMatch(/\/live\/u1\/p%40ss%2F1\/\d+\.ts\n/);
     expect(m).toMatch(/\/movie\/u1\/p%40ss%2F1\/\d+\.(mp4|mkv)\n/);
     expect(m).toMatch(/,.+ S\d\d E\d\d\n.*\/series\/u1\/p%40ss%2F1\/\d+\./);
-    for (const tok of ['tvg-shift=', 'tvg-rec=', 'timeshift=', 'tvg-chno=', 'catchup="xc"', 'catchup-days=', 'catchup-source=', '#EXTVLCOPT:', '#KODIPROP:', '|User-Agent=', 'udp://', 'rtmp://']) expect(m).toContain(tok);
+    for (const tok of [
+      'tvg-shift=',
+      'tvg-rec=',
+      'timeshift=',
+      'tvg-chno=',
+      'catchup="xc"',
+      'catchup-days=',
+      'catchup-source=',
+      '#EXTVLCOPT:',
+      '#KODIPROP:',
+      '|User-Agent=',
+      'udp://',
+      'rtmp://',
+    ])
+      expect(m).toContain(tok);
     expect((m.match(/#EXTINF/g) ?? []).length).toBe(fx.counts().m3u.entries);
     const ids = new Set(live.map((r: any) => String(r.stream_id)));
     const shortIds = [...m.matchAll(/\/u1\/p%40ss%2F1\/(\d+)\n/g)].map((x) => x[1]);
@@ -176,7 +208,10 @@ describe('user scale', () => {
     expect(x).toContain('&#232;');
     expect(x).toContain('<![CDATA[');
     expect(fx.counts().xmltv.exactDuplicates).toBeGreaterThan(1000);
-    const blocks = x.split('<programme ').slice(1).map((p) => p.slice(0, p.indexOf('</programme>')));
+    const blocks = x
+      .split('<programme ')
+      .slice(1)
+      .map((p) => p.slice(0, p.indexOf('</programme>')));
     expect(blocks.length - new Set(blocks).size).toBeGreaterThan(1000);
     const dst = text(fx, 'xmltv/xmltv-dst-oct.xml');
     expect(dst).toContain('+0200');
@@ -192,8 +227,14 @@ describe('user scale', () => {
     expect(p1.data.length).toBe(14);
     expect(p1.data.every((c: any) => c.cmd.startsWith('ffmpeg '))).toBe(true);
     expect(p1.data.some((c: any) => /play\/live\.php\?mac=.*play_token=/.test(c.cmd))).toBe(true);
-    expect(json(fx, 'stalker/itv-create_link-ch.json').js.cmd).toMatch(/^ffmpeg http:\/\/.+\/live\/stbuser\/stbpass\/\d+\.ts\?play_token=/);
-    expect(json(fx, 'stalker/vod-series-shape-a.json').js.data.every((m: any) => m.is_series === 1 && Array.isArray(m.series))).toBe(true);
+    expect(json(fx, 'stalker/itv-create_link-ch.json').js.cmd).toMatch(
+      /^ffmpeg http:\/\/.+\/live\/stbuser\/stbpass\/\d+\.ts\?play_token=/,
+    );
+    expect(
+      json(fx, 'stalker/vod-series-shape-a.json').js.data.every(
+        (m: any) => m.is_series === 1 && Array.isArray(m.series),
+      ),
+    ).toBe(true);
     expect(json(fx, 'stalker/series-shape-b-seasons.json').js.data[0]).toMatchObject({ is_season: 1 });
     expect(json(fx, 'stalker/series-shape-b-episodes.json').js.data[0]).toMatchObject({ is_episode: 1 });
     expect(text(fx, 'stalker/auth-failed.txt')).toBe('Authorization failed.');
@@ -224,9 +265,16 @@ describe('user scale', () => {
   it('TMDB and Cinemeta JSON for a subset of ids', () => {
     const w = fx.samples.works[0];
     const m = json(fx, `meta/tmdb/movie/${fx.catalog.tmdbOfWork(w)}.json`);
-    expect(m).toMatchObject({ id: fx.catalog.tmdbOfWork(w), credits: { cast: expect.any(Array) }, external_ids: { imdb_id: expect.stringMatching(/^tt\d{7}$/) } });
+    expect(m).toMatchObject({
+      id: fx.catalog.tmdbOfWork(w),
+      credits: { cast: expect.any(Array) },
+      external_ids: { imdb_id: expect.stringMatching(/^tt\d{7}$/) },
+    });
     expect(json(fx, 'meta/tmdb/search-movie.json').results.length).toBeGreaterThan(0);
-    expect(fx.tmdb('movie/' + fx.catalog.tmdbOfWork(9), { get: (k: string) => (k === 'api_key' ? 'tmdb-test-key' : null) }).status).toBe(404);
+    expect(
+      fx.tmdb('movie/' + fx.catalog.tmdbOfWork(9), { get: (k: string) => (k === 'api_key' ? 'tmdb-test-key' : null) })
+        .status,
+    ).toBe(404);
     const c = json(fx, 'meta/cinemeta/movie/tt1000000.json').meta;
     expect(c).toMatchObject({ imdb_id: 'tt1000000', moviedb_id: fx.catalog.tmdbOfWork(0) });
   });
@@ -236,9 +284,13 @@ describe('details', () => {
   it('every word of a title, genre or episode exists (no "undefined")', () => {
     const fx = generate({ seed: 1, scale: 'small' });
     const bad: string[] = [];
-    const check = (what: string, info: unknown): void => { if (/undefined/.test(JSON.stringify(info))) bad.push(what); };
-    for (const v of json(fx, 'player_api/get_vod_streams.json')) check(`vod ${v.stream_id}`, vodInfo(fx.catalog, v.stream_id));
-    for (const s of json(fx, 'player_api/get_series.json')) check(`series ${s.series_id}`, seriesInfo(fx.catalog, s.series_id));
+    const check = (what: string, info: unknown): void => {
+      if (/undefined/.test(JSON.stringify(info))) bad.push(what);
+    };
+    for (const v of json(fx, 'player_api/get_vod_streams.json'))
+      check(`vod ${v.stream_id}`, vodInfo(fx.catalog, v.stream_id));
+    for (const s of json(fx, 'player_api/get_series.json'))
+      check(`series ${s.series_id}`, seriesInfo(fx.catalog, s.series_id));
     expect(bad).toEqual([]);
   });
 });
@@ -257,17 +309,29 @@ describe('huge scale', () => {
   it('streams 10 MB of every huge list without retaining memory (RSS report)', () => {
     const fx = generate({ seed: 1, scale: 'huge' });
     (globalThis as any).gc?.();
-    const rss0 = process.memoryUsage().rss, heap0 = process.memoryUsage().heapUsed;
+    const rss0 = process.memoryUsage().rss,
+      heap0 = process.memoryUsage().heapUsed;
     const report: string[] = [];
-    for (const path of ['get.php/m3u_plus.m3u', 'xmltv/xmltv.xml', 'player_api/get_live_streams.json', 'player_api/get_vod_streams.json']) {
+    for (const path of [
+      'get.php/m3u_plus.m3u',
+      'xmltv/xmltv.xml',
+      'player_api/get_live_streams.json',
+      'player_api/get_vod_streams.json',
+    ]) {
       let n = 0;
       const t0 = performance.now();
-      for (const c of fx.files.find((f: any) => f.path === path).chunks()) { n += c.length; if (n >= 10 * 1048576) break; }
+      for (const c of fx.files.find((f: any) => f.path === path).chunks()) {
+        n += c.length;
+        if (n >= 10 * 1048576) break;
+      }
       expect(n).toBeGreaterThanOrEqual(10 * 1048576);
       report.push(`${path} 10 MB in ${Math.round(performance.now() - t0)} ms`);
     }
-    const rss = (process.memoryUsage().rss - rss0) / 1048576, heap = (process.memoryUsage().heapUsed - heap0) / 1048576;
-    console.log(`[report] huge streaming: ${report.join('; ')}; RSS delta ${rss.toFixed(1)} MB, heap delta ${heap.toFixed(1)} MB`);
+    const rss = (process.memoryUsage().rss - rss0) / 1048576,
+      heap = (process.memoryUsage().heapUsed - heap0) / 1048576;
+    console.log(
+      `[report] huge streaming: ${report.join('; ')}; RSS delta ${rss.toFixed(1)} MB, heap delta ${heap.toFixed(1)} MB`,
+    );
     expect(heap).toBeLessThan(64);
   }, 60_000);
 });

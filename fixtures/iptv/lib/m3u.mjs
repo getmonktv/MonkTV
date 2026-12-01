@@ -13,13 +13,20 @@ const enc = encodeURIComponent;
  */
 export function* m3u(cat, o = {}) {
   const base = o.base ?? cat.base;
-  const U = enc(o.user ?? 'u1'), P = enc(o.pass ?? 'p@ss/1');
+  const U = enc(o.user ?? 'u1'),
+    P = enc(o.pass ?? 'p@ss/1');
   const nl = o.bomCrlf ? '\r\n' : '\n';
   const lim = cat.S.m3u;
   // Query values stay raw ('@' and '/' are legal in a query and URLSearchParams decodes them exactly).
   const epg = `${base}/xmltv.php?username=${o.user ?? 'u1'}&password=${o.pass ?? 'p@ss/1'}`;
-  let buf = (o.bomCrlf ? '\uFEFF' : '') + (o.header === 'tvg' ? `#EXTM3U url-tvg="${epg}" x-tvg-url="${epg}"` : '#EXTM3U') + nl;
-  const flush = function* () { if (buf.length > 65536) { yield buf; buf = ''; } };
+  let buf =
+    (o.bomCrlf ? '\uFEFF' : '') + (o.header === 'tvg' ? `#EXTM3U url-tvg="${epg}" x-tvg-url="${epg}"` : '#EXTM3U') + nl;
+  const flush = function* () {
+    if (buf.length > 65536) {
+      yield buf;
+      buf = '';
+    }
+  };
 
   // Live (same order as the API list, i.e. `num`).
   const L = cat.live;
@@ -30,7 +37,10 @@ export function* m3u(cat, o = {}) {
     let attrs = `tvg-id="${q(row.epg_channel_id)}" tvg-name="${q(row.name)}" tvg-logo="${q(row.stream_icon)}" group-title="${q(g)}"`;
     if (row.tv_archive) attrs += ` catchup="xc" catchup-days="${row.tv_archive_duration}"`;
     const out = o.output ?? 'ts';
-    const url = mix(cat.seed, 77, i) % 5 === 0 ? `${base}/live/${U}/${P}/${row.stream_id}.${out}` : `${base}/${U}/${P}/${row.stream_id}`;
+    const url =
+      mix(cat.seed, 77, i) % 5 === 0
+        ? `${base}/live/${U}/${P}/${row.stream_id}.${out}`
+        : `${base}/${U}/${P}/${row.stream_id}`;
     buf += `#EXTINF:-1 ${attrs},${row.name}${nl}${url}${nl}`;
     yield* flush();
   }
@@ -58,37 +68,46 @@ export function* m3u(cat, o = {}) {
     }
   }
   // Attribute zoo (not in the API catalog; plain URLs on the mock's /media route).
-  buf += [
-    `#EXTINF:-1 tvg-id="zoo.shift" tvg-name="Zoo Shift" tvg-shift="-2" tvg-chno="901" group-title="Zoo",Zoo Shift`,
-    `${base}/media/live.ts`,
-    `#EXTINF:-1 tvg-id="zoo.rec" tvg-rec="3" timeshift="2" tvg-chno="902" group-title="Zoo",Zoo Rec`,
-    `${base}/media/live.ts`,
-    `#EXTINF:-1 tvg-id="zoo.catchup" catchup="default" catchup-days="5" catchup-source="${base}/media/catchup.ts?utc={utc}&lutc={lutc}" group-title="Zoo",Zoo Catchup`,
-    `${base}/media/live.ts`,
-    `#EXTINF:-1 tvg-id="zoo.append" catchup="append" catchup-days="1" catchup-source="?start={utc}&end={utcend}" group-title="Zoo",Zoo Append`,
-    `${base}/media/hls/index.m3u8`,
-    `#EXTINF:-1 tvg-id="zoo.vlc" group-title="Zoo",Zoo VLC Opts`,
-    '#EXTVLCOPT:http-user-agent=TuoFixture/1.0',
-    '#EXTVLCOPT:http-referrer=http://referrer.example.invalid/',
-    `${base}/media/live.ts`,
-    `#EXTINF:-1 tvg-id="zoo.kodi" group-title="Zoo",Zoo Kodi`,
-    '#KODIPROP:inputstream.adaptive.manifest_type=hls',
-    `${base}/media/hls/index.m3u8`,
-    `#EXTINF:-1 tvg-id="zoo.pipe" group-title="Zoo",Zoo Pipe Headers`,
-    `${base}/media/live.ts|User-Agent=TuoFixture%2F1.0&Referer=http://referrer.example.invalid/`,
-    `#EXTINF:-1 tvg-id="zoo.plain" tvg-logo="" group-title="Zoo",Zoo Plain MP4`,
-    `${base}/media/movie.mp4`,
-    `#EXTINF:-1 group-title="Zoo",Zoo UDP`,
-    'udp://@239.1.1.1:1234',
-    `#EXTINF:-1 group-title="Zoo",Zoo RTMP`,
-    'rtmp://rtmp.example.invalid/live/zoo',
-  ].join(nl) + nl;
+  buf +=
+    [
+      `#EXTINF:-1 tvg-id="zoo.shift" tvg-name="Zoo Shift" tvg-shift="-2" tvg-chno="901" group-title="Zoo",Zoo Shift`,
+      `${base}/media/live.ts`,
+      `#EXTINF:-1 tvg-id="zoo.rec" tvg-rec="3" timeshift="2" tvg-chno="902" group-title="Zoo",Zoo Rec`,
+      `${base}/media/live.ts`,
+      `#EXTINF:-1 tvg-id="zoo.catchup" catchup="default" catchup-days="5" catchup-source="${base}/media/catchup.ts?utc={utc}&lutc={lutc}" group-title="Zoo",Zoo Catchup`,
+      `${base}/media/live.ts`,
+      `#EXTINF:-1 tvg-id="zoo.append" catchup="append" catchup-days="1" catchup-source="?start={utc}&end={utcend}" group-title="Zoo",Zoo Append`,
+      `${base}/media/hls/index.m3u8`,
+      `#EXTINF:-1 tvg-id="zoo.vlc" group-title="Zoo",Zoo VLC Opts`,
+      '#EXTVLCOPT:http-user-agent=TuoFixture/1.0',
+      '#EXTVLCOPT:http-referrer=http://referrer.example.invalid/',
+      `${base}/media/live.ts`,
+      `#EXTINF:-1 tvg-id="zoo.kodi" group-title="Zoo",Zoo Kodi`,
+      '#KODIPROP:inputstream.adaptive.manifest_type=hls',
+      `${base}/media/hls/index.m3u8`,
+      `#EXTINF:-1 tvg-id="zoo.pipe" group-title="Zoo",Zoo Pipe Headers`,
+      `${base}/media/live.ts|User-Agent=TuoFixture%2F1.0&Referer=http://referrer.example.invalid/`,
+      `#EXTINF:-1 tvg-id="zoo.plain" tvg-logo="" group-title="Zoo",Zoo Plain MP4`,
+      `${base}/media/movie.mp4`,
+      `#EXTINF:-1 group-title="Zoo",Zoo UDP`,
+      'udp://@239.1.1.1:1234',
+      `#EXTINF:-1 group-title="Zoo",Zoo RTMP`,
+      'rtmp://rtmp.example.invalid/live/zoo',
+    ].join(nl) + nl;
   yield buf;
 }
 
 /** Entry counts of the m3u for a catalog (without rendering). */
 export function m3uCounts(cat) {
-  const live = Math.min(cat.live.count, cat.S.m3u.live), vod = Math.min(cat.vod.unique, cat.S.m3u.vod);
+  const live = Math.min(cat.live.count, cat.S.m3u.live),
+    vod = Math.min(cat.vod.unique, cat.S.m3u.vod);
   const episodes = cat.series.episodes;
-  return { live, vod, episodes, zoo: 10, entries: live + vod + episodes + 10, episodeShare: episodes / (live + vod + episodes + 10) };
+  return {
+    live,
+    vod,
+    episodes,
+    zoo: 10,
+    entries: live + vod + episodes + 10,
+    episodeShare: episodes / (live + vod + episodes + 10),
+  };
 }

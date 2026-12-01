@@ -1,6 +1,6 @@
 // Kinds of source. `detect` is pure and light (no request, no heavy import); everything else of a kind is loaded with
 // import() only when a source of that kind is added or opened.
-import type { Source, SourceEntry, SourceInput, SourceKind } from '../types';
+import type { Need, Source, SourceEntry, SourceInput, SourceKind } from '../types';
 import { detectJellyfin } from '../jellyfin/detect';
 import { detectM3u } from '../m3u/detect';
 import { detectStalker } from '../stalker/detect';
@@ -13,7 +13,7 @@ export interface Claim {
   /** Claims are tried from the highest score down. */
   score: number;
   /** Fields the user still has to type before this kind can be tried. */
-  needs?: Array<'user' | 'pass' | 'mac'>;
+  needs?: Need[];
   /** Kind-specific; holds credentials, so it is never logged. */
   data: Record<string, string>;
 }

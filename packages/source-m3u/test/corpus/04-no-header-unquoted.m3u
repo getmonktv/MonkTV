@@ -1,4 +1,0 @@
-#EXTINF:-1 tvg-id=uq.one tvg-chno=7 group-title=Plain Group,Unquoted One
-http://cdn.example.test/a/uq1.ts
-#EXTINF:-1 tvg-id=uq.two group-title=Plain,Unquoted Two
-http://cdn.example.test/a/uq2.ts

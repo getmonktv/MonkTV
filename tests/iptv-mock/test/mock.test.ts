@@ -5,33 +5,60 @@ import { request as httpRequest } from 'node:http';
 import { startMock } from '../server.mjs';
 
 let m: any;
-const U = 'u1', P = 'p@ss/1';
+const U = 'u1',
+  P = 'p@ss/1';
 const PE = encodeURIComponent(P);
-const api = (q = '', x = '') => `${m.url}${x ? `/x/${x}` : ''}/player_api.php?username=${U}&password=${PE}${q ? `&${q}` : ''}`;
+const api = (q = '', x = '') =>
+  `${m.url}${x ? `/x/${x}` : ''}/player_api.php?username=${U}&password=${PE}${q ? `&${q}` : ''}`;
 const j = async (u: string) => (await fetch(u)).json();
 const stats = async () => (await fetch(`${m.url}/__stats`)).json();
 
 /** Raw GET (no auto-decompression, no redirect following). */
-function raw(url: string, headers: Record<string, string> = {}): Promise<{ status: number; headers: any; body: Buffer }> {
+function raw(
+  url: string,
+  headers: Record<string, string> = {},
+): Promise<{ status: number; headers: any; body: Buffer }> {
   return new Promise((ok, ko) => {
-    const r = httpRequest(url, { headers }, (res) => { const parts: Buffer[] = []; res.on('data', (c) => parts.push(c)); res.on('end', () => ok({ status: res.statusCode!, headers: res.headers, body: Buffer.concat(parts) })); });
-    r.on('error', ko); r.end();
+    const r = httpRequest(url, { headers }, (res) => {
+      const parts: Buffer[] = [];
+      res.on('data', (c) => parts.push(c));
+      res.on('end', () => ok({ status: res.statusCode!, headers: res.headers, body: Buffer.concat(parts) }));
+    });
+    r.on('error', ko);
+    r.end();
   });
 }
 /** Open a stream, read `bytes`, keep it open until `release()` is called. */
 async function openStream(url: string, bytes = 1024) {
   const ac = new AbortController();
   const res = await fetch(url, { signal: ac.signal });
-  if (res.status !== 200) { ac.abort(); return { status: res.status, release: () => {} }; }
+  if (res.status !== 200) {
+    ac.abort();
+    return { status: res.status, release: () => {} };
+  }
   const rd = res.body!.getReader();
   let n = 0;
-  while (n < bytes) { const { value, done } = await rd.read(); if (done) break; n += value!.length; }
-  return { status: res.status, bytes: n, release: () => { ac.abort(); } };
+  while (n < bytes) {
+    const { value, done } = await rd.read();
+    if (done) break;
+    n += value!.length;
+  }
+  return {
+    status: res.status,
+    bytes: n,
+    release: () => {
+      ac.abort();
+    },
+  };
 }
 const settle = () => new Promise((r) => setTimeout(r, 60));
 
-beforeAll(async () => { m = await startMock({ scale: 'small', port: 0, port2: 0, httpsPort: 0 }); });
-afterAll(async () => { await m?.close(); });
+beforeAll(async () => {
+  m = await startMock({ scale: 'small', port: 0, port2: 0, httpsPort: 0 });
+});
+afterAll(async () => {
+  await m?.close();
+});
 beforeEach(() => m.reset());
 
 describe('routes', () => {
@@ -57,15 +84,27 @@ describe('routes', () => {
     const vc = await j(api('action=get_vod_streams&category_id=3'));
     expect(vc.every((r: any) => r.category_id === 3)).toBe(true);
     expect((await j(api('action=get_series'))).length).toBe(200);
-    expect((await j(api(`action=get_vod_info&vod_id=${vod[0].stream_id}`))).movie_data.stream_id).toBe(vod[0].stream_id);
+    expect((await j(api(`action=get_vod_info&vod_id=${vod[0].stream_id}`))).movie_data.stream_id).toBe(
+      vod[0].stream_id,
+    );
     const si = await j(api('action=get_series_info&series_id=2'));
     expect(Object.values(si.episodes).flat().length).toBe(1700);
     const ch = all.find((r: any) => r.epg_channel_id);
     expect((await j(api(`action=get_short_epg&stream_id=${ch.stream_id}&limit=10`))).epg_listings.length).toBe(4);
     const arch = all.find((r: any) => r.tv_archive === 1);
-    expect((await j(api(`action=get_simple_data_table&stream_id=${arch.stream_id}`))).epg_listings.length).toBeGreaterThan(100);
+    expect(
+      (await j(api(`action=get_simple_data_table&stream_id=${arch.stream_id}`))).epg_listings.length,
+    ).toBeGreaterThan(100);
     const s = await stats();
-    expect(s.apiByAction).toMatchObject({ auth: 4, get_live_categories: 1, get_live_streams: 2, get_vod_streams: 2, get_series_info: 1, get_short_epg: 1, get_simple_data_table: 1 });
+    expect(s.apiByAction).toMatchObject({
+      auth: 4,
+      get_live_categories: 1,
+      get_live_streams: 2,
+      get_vod_streams: 2,
+      get_series_info: 1,
+      get_short_epg: 1,
+      get_simple_data_table: 1,
+    });
   });
 
   it('get.php m3u_plus, xmltv.php, lists, sub-path panel', async () => {
@@ -76,7 +115,9 @@ describe('routes', () => {
     expect(body).toContain(`${m.url}/${U}/${PE}/`);
     expect((await fetch(`${m.url}/panel/get.php?username=${U}&password=${PE}&type=m3u_plus`)).status).toBe(200);
     expect((await fetch(`${m.url}/get.php?username=${U}&password=bad&type=m3u_plus`)).status).toBe(401);
-    expect((await fetch(`${m.url}/get.php?username=${U}&password=${PE}&type=m3u_plus&mac=00:1A:79:AA:BB:CC`)).status).toBe(200); // stray mac= is a normal get.php
+    expect(
+      (await fetch(`${m.url}/get.php?username=${U}&password=${PE}&type=m3u_plus&mac=00:1A:79:AA:BB:CC`)).status,
+    ).toBe(200); // stray mac= is a normal get.php
     const x = await (await fetch(`${m.url}/xmltv.php?username=${U}&password=${PE}`)).text();
     expect(x).toContain('<tv ');
     expect(x).toMatch(/ \+0[12]00"/);
@@ -111,10 +152,14 @@ describe('routes', () => {
     expect((await rr.arrayBuffer()).byteLength).toBe(1024);
     const si = await j(api('action=get_series_info&series_id=1'));
     const ep = (Object.values(si.episodes)[0] as any[])[0];
-    const er = await fetch(`${m.url}/series/${U}/${PE}/${ep.id}.${ep.container_extension}`, { headers: { Range: 'bytes=0-99' } });
+    const er = await fetch(`${m.url}/series/${U}/${PE}/${ep.id}.${ep.container_extension}`, {
+      headers: { Range: 'bytes=0-99' },
+    });
     expect(er.status).toBe(206);
     await er.arrayBuffer();
-    const ts = await fetch(`${m.url}/timeshift/${U}/${PE}/60/2026-11-28:12-00/${id}.ts`, { headers: { Range: 'bytes=0-187' } });
+    const ts = await fetch(`${m.url}/timeshift/${U}/${PE}/60/2026-11-28:12-00/${id}.ts`, {
+      headers: { Range: 'bytes=0-187' },
+    });
     expect(ts.status).toBe(206);
     await ts.arrayBuffer();
     expect((await fetch(`${m.url}/live/${U}/p@ss/1/${id}.ts`)).status).toBe(404); // unencoded '/' is a different path
@@ -135,10 +180,20 @@ describe('routes', () => {
     const hs = await (await fetch(`${L}?type=stb&action=handshake`, { headers: { cookie } })).json();
     const h = { cookie, authorization: `Bearer ${hs.js.token}` };
     expect((await (await fetch(`${L}?type=stb&action=get_profile`, { headers: h })).json()).js.status).toBe(0);
-    expect((await (await fetch(`${m.url}/x/profile=2${new URL(L).pathname}?type=stb&action=get_profile`, { headers: h })).json()).js.status).toBe(2);
+    expect(
+      (
+        await (
+          await fetch(`${m.url}/x/profile=2${new URL(L).pathname}?type=stb&action=get_profile`, { headers: h })
+        ).json()
+      ).js.status,
+    ).toBe(2);
     const p = (await (await fetch(`${L}?type=itv&action=get_ordered_list&genre=*&p=1`, { headers: h })).json()).js;
     expect(p.data.length).toBe(14);
-    const link = (await (await fetch(`${L}?type=itv&action=create_link&cmd=${encodeURIComponent(p.data[1].cmd)}`, { headers: h })).json()).js.cmd;
+    const link = (
+      await (
+        await fetch(`${L}?type=itv&action=create_link&cmd=${encodeURIComponent(p.data[1].cmd)}`, { headers: h })
+      ).json()
+    ).js.cmd;
     expect(link.startsWith('ffmpeg ')).toBe(true);
     const s = await openStream(link.slice(7), 512);
     expect(s.status).toBe(200);
@@ -147,7 +202,9 @@ describe('routes', () => {
     const s2 = await openStream(xui.cmd.slice(7), 512);
     expect(s2.status).toBe(200);
     s2.release();
-    expect(await (await fetch(`${L}?type=itv&action=get_genres`, { headers: { cookie } })).text()).toBe('Authorization failed.');
+    expect(await (await fetch(`${L}?type=itv&action=get_genres`, { headers: { cookie } })).text()).toBe(
+      'Authorization failed.',
+    );
     expect(await (await fetch(`${m.url}/c/`)).text()).toContain('portal');
     expect((await fetch(`${m.url}/portal.php?type=stb&action=handshake`, { headers: { cookie } })).status).toBe(200);
   });
@@ -156,7 +213,8 @@ describe('routes', () => {
     const j = async (u: string) => (await fetch(m.url + u)).json();
     const firsts = new Set<number>();
     for (const l of ['trending/movie/week', 'movie/now_playing', 'movie/popular', 'movie/top_rated']) {
-      const p1 = await j(`/tmdb/3/${l}?api_key=tmdb-test-key`), p2 = await j(`/tmdb/3/${l}?api_key=tmdb-test-key&page=2`);
+      const p1 = await j(`/tmdb/3/${l}?api_key=tmdb-test-key`),
+        p2 = await j(`/tmdb/3/${l}?api_key=tmdb-test-key&page=2`);
       firsts.add(p1.results[0].id);
       expect([p1.results.length, p2.results.length]).toEqual([21, 20]);
       expect(p1.results.filter((r: any) => r.id > 900000 && !r.adult).length).toBe(5);
@@ -166,13 +224,16 @@ describe('routes', () => {
     expect(firsts.size).toBe(4);
     expect((await fetch(`${m.url}/tmdb/3/trending/movie/week?api_key=nope`)).status).toBe(401);
     expect((await j('/tmdb/3/movie/900001?api_key=tmdb-test-key')).title).toBe('Quartz Meridian');
-    const top = (await j('/cinemeta/catalog/movie/top.json')).metas, best = (await j('/cinemeta/catalog/movie/imdbRating.json')).metas;
+    const top = (await j('/cinemeta/catalog/movie/top.json')).metas,
+      best = (await j('/cinemeta/catalog/movie/imdbRating.json')).metas;
     const more = (await j('/cinemeta/catalog/movie/top/skip=50.json')).metas;
     expect([top.length, best.length, more.length, top[0].id === best[0].id]).toEqual([50, 50, 50, false]);
     expect(top.filter((x: any) => x.moviedb_id > 900000).length).toBe(5);
     const seen = new Set(top.map((x: any) => x.id));
     expect(more.filter((x: any) => seen.has(x.id)).length).toBe(0);
-    expect((await j('/cinemeta/catalog/movie/top/search=quartz.json')).metas.map((x: any) => [x.id, x.moviedb_id])).toEqual([['tt9000001', undefined]]);
+    expect(
+      (await j('/cinemeta/catalog/movie/top/search=quartz.json')).metas.map((x: any) => [x.id, x.moviedb_id]),
+    ).toEqual([['tt9000001', undefined]]);
   });
 
   it('public series lists and partial search: library series, some the library does not have, one adult row', async () => {
@@ -180,7 +241,8 @@ describe('routes', () => {
     const key = 'api_key=tmdb-test-key';
     const firsts = new Set<number>();
     for (const l of ['trending/tv/week', 'tv/on_the_air', 'tv/popular', 'tv/top_rated']) {
-      const p1 = await j(`/tmdb/3/${l}?${key}`), p2 = await j(`/tmdb/3/${l}?${key}&page=2`);
+      const p1 = await j(`/tmdb/3/${l}?${key}`),
+        p2 = await j(`/tmdb/3/${l}?${key}&page=2`);
       firsts.add(p1.results[0].id);
       expect([p1.results.length, p2.results.length]).toEqual([21, 20]);
       expect(p1.results.filter((r: any) => r.id > 910000 && !r.adult).length).toBe(3);
@@ -190,44 +252,78 @@ describe('routes', () => {
     expect((await fetch(`${m.url}/tmdb/3/tv/now_playing?${key}`)).status).toBe(404); // no such list for series
     expect((await fetch(`${m.url}/tmdb/3/tv/popular?api_key=nope`)).status).toBe(401);
     const full = await j(`/tmdb/3/tv/910002?${key}&append_to_response=translations,alternative_titles`);
-    expect([full.name, full.number_of_seasons, full.translations.translations[1].data.name, full.alternative_titles.results[0].title])
-      .toEqual(['Quartz Harbour', 2, 'English Quartz Harbour', 'Otra Quartz Harbour']);
+    expect([
+      full.name,
+      full.number_of_seasons,
+      full.translations.translations[1].data.name,
+      full.alternative_titles.results[0].title,
+    ]).toEqual(['Quartz Harbour', 2, 'English Quartz Harbour', 'Otra Quartz Harbour']);
     expect((await j(`/tmdb/3/search/tv?${key}&query=quartz`)).results.map((r: any) => r.id)).toEqual([910002]);
     expect((await j(`/tmdb/3/search/tv?${key}&query=quartz&first_air_date_year=2022`)).results).toEqual([]);
-    const top = (await j('/cinemeta/catalog/series/top.json')).metas, best = (await j('/cinemeta/catalog/series/imdbRating.json')).metas;
-    expect([top.length, best.length, top[0].id === best[0].id, top.every((x: any) => x.type === 'series')]).toEqual([50, 50, false, true]);
-    expect((await j('/cinemeta/catalog/series/top/search=quartz.json')).metas.map((x: any) => [x.id, x.moviedb_id])).toEqual([['tt9100002', undefined]]);
+    const top = (await j('/cinemeta/catalog/series/top.json')).metas,
+      best = (await j('/cinemeta/catalog/series/imdbRating.json')).metas;
+    expect([top.length, best.length, top[0].id === best[0].id, top.every((x: any) => x.type === 'series')]).toEqual([
+      50,
+      50,
+      false,
+      true,
+    ]);
+    expect(
+      (await j('/cinemeta/catalog/series/top/search=quartz.json')).metas.map((x: any) => [x.id, x.moviedb_id]),
+    ).toEqual([['tt9100002', undefined]]);
   });
 
   it('tmdb, cinemeta, subs, logos', async () => {
     const fx = m.fixture();
     const tid = fx.catalog.tmdbOfWork(0);
-    const t = await fetch(`${m.url}/tmdb/3/movie/${tid}?api_key=tmdb-test-key&language=it-IT&append_to_response=credits,images,external_ids,videos`);
+    const t = await fetch(
+      `${m.url}/tmdb/3/movie/${tid}?api_key=tmdb-test-key&language=it-IT&append_to_response=credits,images,external_ids,videos`,
+    );
     expect(t.status).toBe(200);
     expect((await t.json()).external_ids.imdb_id).toBe('tt1000000');
     expect((await fetch(`${m.url}/tmdb/3/movie/${tid}?api_key=nope`)).status).toBe(401);
     expect((await fetch(`${m.url}/tmdb/3/movie/${fx.catalog.tmdbOfWork(9)}?api_key=tmdb-test-key`)).status).toBe(404);
     const t1 = fx.catalog.titleOf(1);
-    const sr = await j(`${m.url}/tmdb/3/search/movie?api_key=tmdb-test-key&query=${encodeURIComponent(t1.title)}&year=${t1.year}`);
+    const sr = await j(
+      `${m.url}/tmdb/3/search/movie?api_key=tmdb-test-key&query=${encodeURIComponent(t1.title)}&year=${t1.year}`,
+    );
     expect(sr.results.map((r: any) => r.id)).toContain(fx.catalog.tmdbOfWork(1));
     const title = fx.catalog.titleOf(0); // work 0 is a "year +1 on TMDB" case
-    const miss = await j(`${m.url}/tmdb/3/search/movie?api_key=tmdb-test-key&query=${encodeURIComponent(title.title)}&year=${title.year}`);
+    const miss = await j(
+      `${m.url}/tmdb/3/search/movie?api_key=tmdb-test-key&query=${encodeURIComponent(title.title)}&year=${title.year}`,
+    );
     expect(miss.results.map((r: any) => r.id)).not.toContain(tid);
-    const hit = await j(`${m.url}/tmdb/3/search/movie?api_key=tmdb-test-key&query=${encodeURIComponent(title.title)}&year=${title.year + 1}`);
+    const hit = await j(
+      `${m.url}/tmdb/3/search/movie?api_key=tmdb-test-key&query=${encodeURIComponent(title.title)}&year=${title.year + 1}`,
+    );
     expect(hit.results.map((r: any) => r.id)).toContain(tid);
     // A part of a title, only without a year; the appended titles.
     const part = t1.title.split(' ').slice(1).join(' ').toLowerCase();
-    expect((await j(`${m.url}/tmdb/3/search/movie?api_key=tmdb-test-key&query=${encodeURIComponent(part)}`)).results.map((r: any) => r.title.toLowerCase().includes(part))).toContain(true);
-    expect((await j(`${m.url}/tmdb/3/search/movie?api_key=tmdb-test-key&query=quartz`)).results.map((r: any) => r.id)).toEqual([900001]);
+    expect(
+      (await j(`${m.url}/tmdb/3/search/movie?api_key=tmdb-test-key&query=${encodeURIComponent(part)}`)).results.map(
+        (r: any) => r.title.toLowerCase().includes(part),
+      ),
+    ).toContain(true);
+    expect(
+      (await j(`${m.url}/tmdb/3/search/movie?api_key=tmdb-test-key&query=quartz`)).results.map((r: any) => r.id),
+    ).toEqual([900001]);
     expect((await j(`${m.url}/tmdb/3/search/movie?api_key=tmdb-test-key&query=quartz&year=2020`)).results).toEqual([]);
-    const full = await j(`${m.url}/tmdb/3/movie/${tid}?api_key=tmdb-test-key&append_to_response=translations,alternative_titles`);
-    expect(full.translations.translations.map((x: any) => x.data.title)).toEqual([full.title, `English ${full.title}`, '']);
+    const full = await j(
+      `${m.url}/tmdb/3/movie/${tid}?api_key=tmdb-test-key&append_to_response=translations,alternative_titles`,
+    );
+    expect(full.translations.translations.map((x: any) => x.data.title)).toEqual([
+      full.title,
+      `English ${full.title}`,
+      '',
+    ]);
     expect(full.alternative_titles.titles[0].title).toBe(`Otra ${full.title}`);
     const c = await fetch(`${m.url}/cinemeta/meta/movie/tt1000000.json`);
     expect(c.headers.get('cache-control')).toBe('max-age=10800');
     expect((await c.json()).meta.moviedb_id).toBe(tid);
     expect((await j(`${m.url}/cinemeta/meta/movie/tt1000003.json`)).meta).toEqual({});
-    expect((await j(`${m.url}/cinemeta/catalog/movie/top/search=${encodeURIComponent(title.title)}.json`)).metas.length).toBeGreaterThan(0);
+    expect(
+      (await j(`${m.url}/cinemeta/catalog/movie/top/search=${encodeURIComponent(title.title)}.json`)).metas.length,
+    ).toBeGreaterThan(0);
     expect(await (await fetch(`${m.url}/subs/tt1000000.it.vtt`)).text()).toMatch(/^WEBVTT\n/);
     expect(await (await fetch(`${m.url}/subs/tt1000000.it.srt`)).text()).toMatch(/^1\n00:00:01,000 --> /);
     expect((await fetch(`${m.url}/logos/a/x.png`)).headers.get('content-type')).toBe('image/png');
@@ -238,7 +334,13 @@ describe('routes', () => {
 
   it('https port serves the same routes', async () => {
     expect(m.httpsUrl).toMatch(/^https:\/\/localhost:\d+$/);
-    const body: string = await new Promise((ok, ko) => httpsGet(`${m.httpsUrl}/player_api.php?username=${U}&password=${PE}`, { rejectUnauthorized: false }, (res) => { let s = ''; res.on('data', (c) => (s += c)); res.on('end', () => ok(s)); }).on('error', ko));
+    const body: string = await new Promise((ok, ko) =>
+      httpsGet(`${m.httpsUrl}/player_api.php?username=${U}&password=${PE}`, { rejectUnauthorized: false }, (res) => {
+        let s = '';
+        res.on('data', (c) => (s += c));
+        res.on('end', () => ok(s));
+      }).on('error', ko),
+    );
     expect(JSON.parse(body).server_info.server_protocol).toBe('https');
   });
 });
@@ -257,7 +359,9 @@ describe('toggles', () => {
     expect(e.user_info.status).toBe('Expired');
     expect(Number(e.user_info.exp_date)).toBeLessThan(Date.now() / 1000);
     expect(await j(api('action=get_live_streams', 'status=Expired'))).toEqual([]);
-    expect((await fetch(`${m.url}/x/status=Banned/get.php?username=${U}&password=${PE}&type=m3u_plus`)).status).toBe(403);
+    expect((await fetch(`${m.url}/x/status=Banned/get.php?username=${U}&password=${PE}&type=m3u_plus`)).status).toBe(
+      403,
+    );
     expect((await fetch(`${m.url}/x/get884/get.php?username=${U}&password=${PE}&type=m3u_plus`)).status).toBe(884);
     expect(await j(api('action=get_live_streams', 'empty=live'))).toEqual([]);
     expect((await j(api('action=get_vod_streams', 'empty=live'))).length).toBe(1200);
@@ -272,7 +376,11 @@ describe('toggles', () => {
 
   it('enc=gzip|br|none and Accept-Encoding negotiation', async () => {
     const url = (x: string) => api('action=get_live_categories', x).replace(m.url, m.url);
-    for (const [x, want] of [['enc=gzip', 'gzip'], ['enc=br', 'br'], ['enc=none', undefined]] as const) {
+    for (const [x, want] of [
+      ['enc=gzip', 'gzip'],
+      ['enc=br', 'br'],
+      ['enc=none', undefined],
+    ] as const) {
       const r = await raw(url(x), { 'accept-encoding': 'gzip, br' });
       expect(r.headers['content-encoding']).toBe(want);
     }
@@ -287,10 +395,12 @@ describe('toggles', () => {
   it('maxconn=N answers HTTP 458 above N concurrent streams', async () => {
     const all = await j(api('action=get_live_streams'));
     const u = (k: number) => `${m.url}/x/maxconn=2/live/${U}/${PE}/${all[k].stream_id}.ts`;
-    const a = await openStream(u(1)), b = await openStream(u(2));
+    const a = await openStream(u(1)),
+      b = await openStream(u(2));
     const c = await fetch(u(3));
     expect([a.status, b.status, c.status]).toEqual([200, 200, 458]);
-    a.release(); b.release();
+    a.release();
+    b.release();
     await settle();
     const d = await openStream(u(4));
     expect(d.status).toBe(200);
@@ -308,10 +418,10 @@ describe('toggles', () => {
     expect(a.status).toBe(200);
     a.release();
     await settle();
-    expect((await stats()).inFlight.streams).toBe(1);   // the socket closed, the panel still counts it
+    expect((await stats()).inFlight.streams).toBe(1); // the socket closed, the panel still counts it
     expect((await j(api())).user_info.active_cons).toBe('1');
     const b = await fetch(u(2));
-    expect(b.status).toBe(458);                         // a zap inside the lag is refused by a strict panel
+    expect(b.status).toBe(458); // a zap inside the lag is refused by a strict panel
     await b.text();
     await new Promise((r) => setTimeout(r, 450));
     expect((await stats()).inFlight.streams).toBe(0);
@@ -356,8 +466,10 @@ describe('toggles', () => {
     expect(s.streamOpens).toBe(2);
     // Two concurrent sessions without a cap are both counted.
     m.reset();
-    const p1 = await fetch(u(3, 'hlsidle=300')), p2 = await fetch(u(4, 'hlsidle=300'));
-    await p1.text(); await p2.text();
+    const p1 = await fetch(u(3, 'hlsidle=300')),
+      p2 = await fetch(u(4, 'hlsidle=300'));
+    await p1.text();
+    await p2.text();
     s = await stats();
     expect(s.maxStreams).toBe(2);
     expect(s.inFlight.streams).toBe(2);
@@ -410,7 +522,12 @@ describe('toggles', () => {
     expect(f.redirected).toBe(true);
     expect(f.url.startsWith(m.url2)).toBe(true);
     expect((await f.json()).user_info.auth).toBe(1);
-    const loc: string = await new Promise((ok, ko) => httpsGet(`${m.httpsUrl}/x/redirect=http-edge/live/${U}/${PE}/10003.ts`, { rejectUnauthorized: false }, (res) => { res.resume(); ok(String(res.headers.location)); }).on('error', ko));
+    const loc: string = await new Promise((ok, ko) =>
+      httpsGet(`${m.httpsUrl}/x/redirect=http-edge/live/${U}/${PE}/10003.ts`, { rejectUnauthorized: false }, (res) => {
+        res.resume();
+        ok(String(res.headers.location));
+      }).on('error', ko),
+    );
     expect(loc).toBe(`${m.url}/live/${U}/${PE}/10003.ts`);
   });
 
@@ -426,8 +543,13 @@ describe('/__stats', () => {
     expect(s.maxApiConcurrent).toBe(4);
     m.reset();
     const all = await j(api('action=get_live_streams'));
-    const streams = await Promise.all([1, 2, 3].map((k) => openStream(`${m.url}/live/${U}/${PE}/${all[k].stream_id}.ts`)));
-    await Promise.all([fetch(api('', 'ttfb=100')).then((r) => r.json()), fetch(api('action=get_live_categories', 'ttfb=100')).then((r) => r.json())]);
+    const streams = await Promise.all(
+      [1, 2, 3].map((k) => openStream(`${m.url}/live/${U}/${PE}/${all[k].stream_id}.ts`)),
+    );
+    await Promise.all([
+      fetch(api('', 'ttfb=100')).then((r) => r.json()),
+      fetch(api('action=get_live_categories', 'ttfb=100')).then((r) => r.json()),
+    ]);
     s = await stats();
     expect(s.maxStreams).toBe(3);
     expect(s.maxStreamsPlusApi).toBe(5);
@@ -447,7 +569,8 @@ describe('/__stats', () => {
     await fetch(`${m.url}/x/redirect=cross-host/xmltv.php?username=${U}&password=${PE}`).then((r) => r.text());
     await settle();
     const s = JSON.stringify(await stats());
-    for (const secret of [P, PE, 'p@ss', 'wrong-pass', `"${U}"`, `/${U}/`, 'username', 'password', '00:1A:79']) expect(s).not.toContain(secret);
+    for (const secret of [P, PE, 'p@ss', 'wrong-pass', `"${U}"`, `/${U}/`, 'username', 'password', '00:1A:79'])
+      expect(s).not.toContain(secret);
   });
 });
 
@@ -465,7 +588,9 @@ describe('budget', () => {
     const t3 = performance.now();
     await (await fetch(api('action=get_vod_streams', 'scale=user;enc=br'))).arrayBuffer();
     const brWarm = performance.now() - t3;
-    console.log(`[report] user get_vod_streams ${(cold.byteLength / 1048576).toFixed(1)} MB: cold ${Math.round(coldMs)} ms, warm ${Math.round(warmMs)} ms; br cold ${Math.round(brMs)} ms, br warm ${Math.round(brWarm)} ms`);
+    console.log(
+      `[report] user get_vod_streams ${(cold.byteLength / 1048576).toFixed(1)} MB: cold ${Math.round(coldMs)} ms, warm ${Math.round(warmMs)} ms; br cold ${Math.round(brMs)} ms, br warm ${Math.round(brWarm)} ms`,
+    );
     expect(warm.byteLength).toBeGreaterThan(11 * 1048576);
     expect(br.byteLength).toBe(warm.byteLength);
     expect(coldMs).toBeLessThan(500);

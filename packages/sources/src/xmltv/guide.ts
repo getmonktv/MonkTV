@@ -34,7 +34,8 @@ export class CompactGuide implements Guide {
 
   /** Index of the first programme that ends after `t`. */
   private static after(ends: number[], t: number): number {
-    let lo = 0, hi = ends.length;
+    let lo = 0,
+      hi = ends.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
       if (ends[mid]! <= t) lo = mid + 1;
@@ -46,10 +47,12 @@ export class CompactGuide implements Guide {
   nowNext(channelId: string, at: number): [Programme | undefined, Programme | undefined] {
     const x = this.block(channelId);
     if (!x) return [undefined, undefined];
-    const t = at - x.shift, b = x.b;
+    const t = at - x.shift,
+      b = x.b;
     const i = CompactGuide.after(b[1], t);
     if (i >= b[0].length) return [undefined, undefined];
-    if (b[0][i]! <= t) return [this.programme(b, i, x.shift), i + 1 < b[0].length ? this.programme(b, i + 1, x.shift) : undefined];
+    if (b[0][i]! <= t)
+      return [this.programme(b, i, x.shift), i + 1 < b[0].length ? this.programme(b, i + 1, x.shift) : undefined];
     return [undefined, this.programme(b, i, x.shift)];
   }
 
@@ -58,7 +61,8 @@ export class CompactGuide implements Guide {
     if (!x) return [];
     const out: Programme[] = [];
     const b = x.b;
-    for (let i = CompactGuide.after(b[1], from - x.shift); i < b[0].length && b[0][i]! < to - x.shift; i++) out.push(this.programme(b, i, x.shift));
+    for (let i = CompactGuide.after(b[1], from - x.shift); i < b[0].length && b[0][i]! < to - x.shift; i++)
+      out.push(this.programme(b, i, x.shift));
     return out;
   }
 }

@@ -27,21 +27,34 @@ async function reload(): Promise<void> {
   const ctl = new AbortController();
   running = ctl;
   let list: Source[] = [];
-  try { list = await sources.enabled(); } catch { /* none */ }
+  try {
+    list = await sources.enabled();
+  } catch {
+    /* none */
+  }
   const live = list.filter((s) => !!s.channels);
-  const loaded = await Promise.all(live.map(async (source): Promise<SourceLive> => {
-    try { return { source, channels: await source.channels!(ctl.signal) }; } catch { return { source, channels: [] }; }
-  }));
+  const loaded = await Promise.all(
+    live.map(async (source): Promise<SourceLive> => {
+      try {
+        return { source, channels: await source.channels!(ctl.signal) };
+      } catch {
+        return { source, channels: [] };
+      }
+    }),
+  );
   if (g !== gen) return;
   const shown = loaded.filter((d) => d.channels.length > 0);
   liveData.setState({ sources: shown, loaded: true });
   // Guides come after: the lists show first.
   for (const d of shown) {
     if (!d.source.guide) continue;
-    d.source.guide(ctl.signal).then((guide) => {
-      if (g !== gen || !guide) return;
-      liveData.setState((s) => ({ sources: s.sources.map((x) => (x.source === d.source ? { ...x, guide } : x)) }));
-    }, () => undefined);
+    d.source.guide(ctl.signal).then(
+      (guide) => {
+        if (g !== gen || !guide) return;
+        liveData.setState((s) => ({ sources: s.sources.map((x) => (x.source === d.source ? { ...x, guide } : x)) }));
+      },
+      () => undefined,
+    );
   }
 }
 
@@ -61,9 +74,19 @@ export function startLive(): void {
     if (!p || p.kind !== 'channel' || s.working || s.failure) return;
     if (prev.playing === p && !prev.working) return;
     const c = p.channel;
-    user.setLastUsed(p.userKey, { sourceId: p.sourceId, key: c.id }, {
-      channel: { sourceId: p.sourceId, id: c.id, name: c.name, ...(c.logo ? { logo: c.logo } : {}), ...(c.number !== undefined ? { number: c.number } : {}) },
-    });
+    user.setLastUsed(
+      p.userKey,
+      { sourceId: p.sourceId, key: c.id },
+      {
+        channel: {
+          sourceId: p.sourceId,
+          id: c.id,
+          name: c.name,
+          ...(c.logo ? { logo: c.logo } : {}),
+          ...(c.number !== undefined ? { number: c.number } : {}),
+        },
+      },
+    );
   });
 }
 
@@ -74,7 +97,12 @@ export function useLiveData(): LiveData {
 const RECENT_MAX = 30;
 /** Channel keys that opened, newest first. */
 export function recentKeys(entries: Readonly<Record<string, UserEntry>>): string[] {
-  return Object.keys(entries).map((k) => entries[k]!).filter((e) => e.channel && e.last).sort((a, b) => b.at - a.at).slice(0, RECENT_MAX).map((e) => e.key);
+  return Object.keys(entries)
+    .map((k) => entries[k]!)
+    .filter((e) => e.channel && e.last)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, RECENT_MAX)
+    .map((e) => e.key);
 }
 /** Favourite channel keys in the order they were added. */
 export function favouriteKeys(): string[] {
@@ -95,7 +123,12 @@ export function useNow(): number {
       clock.setState({ now: Math.floor(Date.now() / 1000) });
       tick = setInterval(() => clock.setState({ now: Math.floor(Date.now() / 1000) }), 30000);
     }
-    return () => { if (--users === 0 && tick !== undefined) { clearInterval(tick); tick = undefined; } };
+    return () => {
+      if (--users === 0 && tick !== undefined) {
+        clearInterval(tick);
+        tick = undefined;
+      }
+    };
   }, []);
   return useStore(clock, (s) => s.now);
 }

@@ -24,12 +24,18 @@ export interface SourceInput {
   user?: string;
   pass?: string;
   mac?: string;
-  /** Optional XMLTV URL for an M3U. Stored as a secret. */
+  /** Optional XMLTV URL for a playlist or a panel, used instead of its own guide. Stored as a secret. */
   epg?: string;
+  /** The user's answer to `needs: ['playlist']`: true, the link is a playlist; false, it is something else. A link
+   *  that does not look like a list is never fetched before that answer (a video would open a stream). */
+  playlist?: boolean;
 }
 
+/** What a source may still need from the user before it can be checked. */
+export type Need = 'user' | 'pass' | 'mac' | 'playlist';
+
 /** Either a saved source, or what the user still has to type for this kind. */
-export type Added = { entry: SourceEntry } | { needs: Array<'user' | 'pass' | 'mac'> };
+export type Added = { entry: SourceEntry } | { needs: Need[] };
 
 export type SourceErrorReason =
   /** Wrong credentials. */
@@ -40,8 +46,10 @@ export type SourceErrorReason =
   | 'unreachable'
   /** The URL is not something we can use. */
   | 'not-a-source'
-  /** This build cannot talk to this server: CORS, mixed content or required headers on web. */
+  /** This build cannot talk to this server: CORS or mixed content on web. */
   | 'blocked-here'
+  /** This kind of source works only in the Android and iOS apps (Stalker portals need headers browsers cannot send). */
+  | 'app-only'
   /** A Stremio add-on without streams (catalog only). */
   | 'no-streams';
 
@@ -108,8 +116,18 @@ export interface Guide {
   window(channelId: string, from: number, to: number): Programme[];
 }
 
+/** The account behind a source, as its last sync or Play saw it. Holds no credential. */
+export interface Account {
+  /** Epoch seconds when the subscription ends. */
+  expires?: number;
+  /** Streams the account allows at once. */
+  connections?: number;
+}
+
 export interface Source {
   readonly entry: SourceEntry;
+  /** The account allows a fixed number of streams at once (IPTV): a refusal may mean it is in use elsewhere. */
+  readonly limited?: boolean;
   /** Candidates for a movie or an episode, best first. Waits for the first sync if it is still running. Opens no
    *  stream. */
   find(query: TitleQuery, signal: AbortSignal): Promise<Candidate[]>;
@@ -123,6 +141,12 @@ export interface Source {
   channels?(signal: AbortSignal): Promise<Channel[]>;
   /** The guide saved by the last sync. */
   guide?(signal: AbortSignal): Promise<Guide | undefined>;
+  /** Sets the XMLTV link used instead of the source's own guide ('' goes back to its own). Stored as a secret; the next
+   *  sync reads it. Only kinds that have a guide offer it. */
+  setGuide?(url: string): Promise<void>;
+  account?(): Promise<Account | undefined>;
+  /** Everything this source offers is for adults (a Stremio add-on that says so): hidden with adult content. */
+  adult?(): Promise<boolean>;
   /** Refreshes lists, the VOD match index and the guide. Never opens a stream. */
   sync?(signal: AbortSignal, progress?: (done: number, total?: number) => void): Promise<void>;
 }

@@ -10,7 +10,17 @@ import { rowTitle } from '../../i18n/rows';
 import { nav, type Params } from '../../nav';
 import { player, playStrings } from '../../play';
 import { sources, useCatalog, user, useUser, type UserEntry } from '../../state';
-import { FocusGroup, Row, Text, getCurrentFocusKey, motion, rowHeight, toast, type CardItem, type CardShape } from '../../ui';
+import {
+  FocusGroup,
+  Row,
+  Text,
+  getCurrentFocusKey,
+  motion,
+  rowHeight,
+  toast,
+  type CardItem,
+  type CardShape,
+} from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { Billboard, BillboardArt } from './Billboard';
 import { cachedRows, loadedRows, type RowData } from './cache';
@@ -19,7 +29,12 @@ import { strings } from './strings';
 const ROW_LIMIT = 20;
 const MAX_PAGES = 3;
 
-interface HomeSaved { focus?: string; row?: string; pos?: number; hero?: Title }
+interface HomeSaved {
+  focus?: string;
+  row?: string;
+  pos?: number;
+  hero?: Title;
+}
 
 interface Block {
   id: string;
@@ -32,7 +47,9 @@ interface Block {
 }
 
 const episodeLabel = (pattern: string, e: UserEntry): string | undefined =>
-  e.season !== undefined && e.episode !== undefined ? pattern.replace('{s}', String(e.season)).replace('{e}', String(e.episode)) : undefined;
+  e.season !== undefined && e.episode !== undefined
+    ? pattern.replace('{s}', String(e.season)).replace('{e}', String(e.episode))
+    : undefined;
 
 export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): ReactElement {
   const frame = useFrame();
@@ -51,61 +68,93 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   const data = state.catalog === catalog ? state.rows : cachedRows(catalog);
   const dataNow = useRef(data);
   dataNow.current = data;
-  const setData = useCallback((f: (d: Readonly<Record<string, RowData>>) => Readonly<Record<string, RowData>>) => {
-    setState((s) => {
-      const rows = f(s.catalog === catalog ? s.rows : cachedRows(catalog));
-      loadedRows.set(catalog, rows);
-      return { catalog, rows };
-    });
-  }, [catalog]);
+  const setData = useCallback(
+    (f: (d: Readonly<Record<string, RowData>>) => Readonly<Record<string, RowData>>) => {
+      setState((s) => {
+        const rows = f(s.catalog === catalog ? s.rows : cachedRows(catalog));
+        loadedRows.set(catalog, rows);
+        return { catalog, rows };
+      });
+    },
+    [catalog],
+  );
   const loading = useRef(new Map<string, AbortController>());
   useEffect(() => {
     const map = loading.current;
-    return () => { map.forEach((c) => c.abort()); map.clear(); };
+    return () => {
+      map.forEach((c) => c.abort());
+      map.clear();
+    };
   }, [catalog]);
-  const loadRow = useCallback((row: CatalogRow, more: boolean) => {
-    const cur = dataNow.current[row.id];
-    if (loading.current.has(row.id) || (cur && (!more || cur.done || cur.page >= MAX_PAGES))) return;
-    const page = cur ? cur.page + 1 : 1;
-    const ctl = new AbortController();
-    loading.current.set(row.id, ctl);
-    row.load(page, ctl.signal).then((titles) => {
-      if (ctl.signal.aborted) return;
-      loading.current.delete(row.id);
-      setData((d) => {
-        const old = d[row.id];
-        const ids = new Set(old ? old.titles.map((x) => x.id) : []);
-        const add = titles.filter((x) => !ids.has(x.id));
-        return { ...d, [row.id]: { titles: old ? old.titles.concat(add) : add, page, done: !add.length || row.style === 'top10' } };
-      });
-    }, () => {
-      if (ctl.signal.aborted) return;
-      loading.current.delete(row.id);
-      // A row that fails goes away; one that already has titles keeps them.
-      setData((d) => ({ ...d, [row.id]: { titles: d[row.id]?.titles ?? [], page, done: true, failed: !d[row.id]?.titles.length } }));
-    });
-  }, [setData]);
+  const loadRow = useCallback(
+    (row: CatalogRow, more: boolean) => {
+      const cur = dataNow.current[row.id];
+      if (loading.current.has(row.id) || (cur && (!more || cur.done || cur.page >= MAX_PAGES))) return;
+      const page = cur ? cur.page + 1 : 1;
+      const ctl = new AbortController();
+      loading.current.set(row.id, ctl);
+      row.load(page, ctl.signal).then(
+        (titles) => {
+          if (ctl.signal.aborted) return;
+          loading.current.delete(row.id);
+          setData((d) => {
+            const old = d[row.id];
+            const ids = new Set(old ? old.titles.map((x) => x.id) : []);
+            const add = titles.filter((x) => !ids.has(x.id));
+            return {
+              ...d,
+              [row.id]: {
+                titles: old ? old.titles.concat(add) : add,
+                page,
+                done: !add.length || row.style === 'top10',
+              },
+            };
+          });
+        },
+        () => {
+          if (ctl.signal.aborted) return;
+          loading.current.delete(row.id);
+          // A row that fails goes away; one that already has titles keeps them.
+          setData((d) => ({
+            ...d,
+            [row.id]: { titles: d[row.id]?.titles ?? [], page, done: true, failed: !d[row.id]?.titles.length },
+          }));
+        },
+      );
+    },
+    [setData],
+  );
 
   // ── Blocks ──
   const cards = useRef(new WeakMap<Title[], CardItem[]>());
-  const contItems = useMemo(() => cont.map((e): CardItem => {
-    const item: CardItem = { id: e.key, title: e.title!.name };
-    const image = e.title!.backdrop ?? e.title!.poster;
-    if (image) item.image = image;
-    const sub = episodeLabel(t.episode, e);
-    if (sub) item.sub = sub;
-    if (e.duration && e.position) item.progress = e.position / e.duration;
-    return item;
-  }), [cont, t]);
-  const favItems = useMemo(() => favs.map((e): CardItem => {
-    const item: CardItem = { id: e.key, title: e.channel!.name, logo: true, badge: t.live };
-    if (e.channel!.logo) item.image = e.channel!.logo;
-    return item;
-  }), [favs, t]);
+  const contItems = useMemo(
+    () =>
+      cont.map((e): CardItem => {
+        const item: CardItem = { id: e.key, title: e.title!.name };
+        const image = e.title!.backdrop ?? e.title!.poster;
+        if (image) item.image = image;
+        const sub = episodeLabel(t.episode, e);
+        if (sub) item.sub = sub;
+        if (e.duration && e.position) item.progress = e.position / e.duration;
+        return item;
+      }),
+    [cont, t],
+  );
+  const favItems = useMemo(
+    () =>
+      favs.map((e): CardItem => {
+        const item: CardItem = { id: e.key, title: e.channel!.name, logo: true, badge: t.live };
+        if (e.channel!.logo) item.image = e.channel!.logo;
+        return item;
+      }),
+    [favs, t],
+  );
   const blocks = useMemo(() => {
     const out: Block[] = [];
-    if (contItems.length) out.push({ id: 'continue', kind: 'continue', title: t.continueWatching, shape: 'wide', items: contItems });
-    if (favItems.length) out.push({ id: 'favs', kind: 'favs', title: t.favouriteChannels, shape: 'wide', items: favItems });
+    if (contItems.length)
+      out.push({ id: 'continue', kind: 'continue', title: t.continueWatching, shape: 'wide', items: contItems });
+    if (favItems.length)
+      out.push({ id: 'favs', kind: 'favs', title: t.favouriteChannels, shape: 'wide', items: favItems });
     for (const row of catRows) {
       if (out.length >= ROW_LIMIT) break;
       const d = data[row.id];
@@ -114,15 +163,29 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       if (d) {
         items = cards.current.get(d.titles);
         if (!items) {
-          items = d.titles.map((x) => (x.poster ? { id: x.id, title: x.name, image: x.poster } : { id: x.id, title: x.name }));
+          items = d.titles.map((x) =>
+            x.poster ? { id: x.id, title: x.name, image: x.poster } : { id: x.id, title: x.name },
+          );
           cards.current.set(d.titles, items);
         }
       }
-      out.push({ id: row.id, kind: 'catalog', row, title: rowTitle(row, lang), shape: row.style === 'top10' ? 'top10' : 'poster', items });
+      out.push({
+        id: row.id,
+        kind: 'catalog',
+        row,
+        title: rowTitle(row, lang),
+        shape: row.style === 'top10' ? 'top10' : 'poster',
+        items,
+      });
     }
     return out;
   }, [contItems, favItems, catRows, data, lang, t]);
-  const failed = catRows.length > 0 && catRows.every((r) => { const d = data[r.id]; return d && d.done && !d.titles.length; });
+  const failed =
+    catRows.length > 0 &&
+    catRows.every((r) => {
+      const d = data[r.id];
+      return d && d.done && !d.titles.length;
+    });
 
   // ── Windowing ──
   const ids = useMemo(() => blocks.map((b) => b.id), [blocks]);
@@ -138,7 +201,8 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   const [seen, setSeen] = useState({ from: 0, to: 0 });
   const look = useCallback(() => {
     const at = y.current - (u.stacked ? heroH.current : 0);
-    let from = 0, to = 0;
+    let from = 0,
+      to = 0;
     for (let i = 0; i < tops.length - 1; i++) {
       if (tops[i + 1]! <= at) from = i + 1;
       if (tops[i]! < at + viewH) to = i;
@@ -146,54 +210,80 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     setSeen((x) => (x.from === from && x.to === to ? x : { from, to }));
   }, [tops, viewH, u.stacked]);
   useLayoutEffect(look, [look]);
+  // The view once it has rested: images, and the rows just beyond it, follow it.
+  const [rested, setRested] = useState(seen);
+  useEffect(() => {
+    const tm = setTimeout(() => setRested(seen), motion.imageRestMs);
+    return () => clearTimeout(tm);
+  }, [seen]);
   const [focusedRow, setFocusedRow] = useState<string | undefined>(saved?.row);
   const focusedAt = focusedRow ? ids.indexOf(focusedRow) : -1;
+  // Mounted at once: the rows in view and the focused row's neighbours (Up and Down need a target). Around the rested
+  // view, the rows a step of the remote needs next, so that a step mounts nothing (a held key mounts at most one row):
+  // one below, two above (the remote keeps its row at the top of the view).
   const mounted = useMemo(() => {
     const out = new Set<number>();
     const ready = (i: number): boolean => !!blocks[i]?.items?.length;
     const around = (from: number, to: number): void => {
       for (let i = from - 1; i <= to + 1; i++) if (i >= 0 && i < blocks.length) out.add(i);
       // A row that still loads cannot take the focus: the next ready one is mounted too, so Up and Down have a target.
-      let up = from - 1, down = to + 1;
+      let up = from - 1,
+        down = to + 1;
       while (up > 0 && !ready(up)) up--;
       while (down < blocks.length - 1 && !ready(down)) down++;
       if (up >= 0) out.add(up);
       if (down < blocks.length) out.add(down);
     };
-    around(seen.from, seen.to);
+    for (let i = seen.from; i <= seen.to; i++) out.add(i);
+    around(rested.from - 1, rested.to);
     if (focusedAt >= 0) around(focusedAt, focusedAt);
     return out;
-  }, [blocks, seen, focusedAt]);
+  }, [blocks, seen, rested, focusedAt]);
+  const mountedNow = useRef(mounted);
+  mountedNow.current = mounted;
   useEffect(() => {
-    mounted.forEach((i) => { const b = blocks[i]; if (b && b.row && !b.items) loadRow(b.row, false); });
+    mounted.forEach((i) => {
+      const b = blocks[i];
+      if (b && b.row && !b.items) loadRow(b.row, false);
+    });
   }, [mounted, blocks, loadRow]);
-  // Images follow once the view has rested.
-  const [art, setArt] = useState(seen);
-  useEffect(() => {
-    const tm = setTimeout(() => setArt(seen), motion.imageRestMs);
-    return () => clearTimeout(tm);
-  }, [seen]);
 
   // The remote keeps its row at the top of the rows, also when a row above appears or goes; a wheel or a finger takes over.
-  const followed = useRef<{ row: string; at: number } | undefined>(saved?.row ? { row: saved.row, at: Date.now() } : undefined);
-  const follow = useCallback((row: string) => {
-    const i = ids.indexOf(row);
-    if (i < 0) return;
-    followed.current = { row, at: Date.now() };
-    scroll.current?.scrollTo({ y: tops[i]! + (u.stacked ? heroH.current : 0), animated: false });
-  }, [ids, tops, u.stacked]);
-  useLayoutEffect(() => { if (followed.current) follow(followed.current.row); }, [follow]);
-  const onScroll = useCallback((e: { nativeEvent: { contentOffset: { y: number } } }) => {
-    y.current = e.nativeEvent.contentOffset.y;
-    if (followed.current && Date.now() - followed.current.at > 300) followed.current = undefined;
-    look();
-  }, [look]);
+  const followed = useRef<{ row: string; at: number } | undefined>(
+    saved?.row ? { row: saved.row, at: Date.now() } : undefined,
+  );
+  const follow = useCallback(
+    (row: string) => {
+      const i = ids.indexOf(row);
+      if (i < 0) return;
+      followed.current = { row, at: Date.now() };
+      y.current = tops[i]! + (u.stacked ? heroH.current : 0);
+      scroll.current?.scrollTo({ y: y.current, animated: false });
+      // The rows in view change in this render, not in the one the scroll event would bring.
+      look();
+    },
+    [ids, tops, u.stacked, look],
+  );
+  useLayoutEffect(() => {
+    if (followed.current) follow(followed.current.row);
+  }, [follow]);
+  const onScroll = useCallback(
+    (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+      y.current = e.nativeEvent.contentOffset.y;
+      if (followed.current && Date.now() - followed.current.at > 300) followed.current = undefined;
+      look();
+    },
+    [look],
+  );
 
   // ── Billboard ──
   const [picked, setPicked] = useState<Title | undefined>(saved?.hero);
   const first = useMemo(() => {
     for (const b of blocks) {
-      if (b.kind === 'catalog' && b.row) { const d = data[b.row.id]; if (d && d.titles[0]) return d.titles[0]; }
+      if (b.kind === 'catalog' && b.row) {
+        const d = data[b.row.id];
+        if (d && d.titles[0]) return d.titles[0];
+      }
     }
     return cont[0]?.title;
   }, [blocks, data, cont]);
@@ -201,21 +291,39 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   const heroNow = useRef(hero);
   heroNow.current = hero;
   const restTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const hold = useCallback(() => { if (restTimer.current !== undefined) clearTimeout(restTimer.current); restTimer.current = undefined; }, []);
+  const hold = useCallback(() => {
+    if (restTimer.current !== undefined) clearTimeout(restTimer.current);
+    restTimer.current = undefined;
+  }, []);
   useEffect(() => hold, [hold]);
-  const rest = useCallback((title: Title) => {
-    hold();
-    restTimer.current = setTimeout(() => { restTimer.current = undefined; setPicked(title); }, motion.billboardRestMs);
-  }, [hold]);
+  const rest = useCallback(
+    (title: Title) => {
+      hold();
+      restTimer.current = setTimeout(() => {
+        restTimer.current = undefined;
+        setPicked(title);
+      }, motion.billboardRestMs);
+    },
+    [hold],
+  );
   const [detail, setDetail] = useState<TitleDetail | undefined>();
   const details = useRef(new Map<string, TitleDetail>());
   const heroId = hero?.id;
   useEffect(() => {
     if (!heroId) return undefined;
     const known = details.current.get(heroId);
-    if (known) { setDetail(known); return undefined; }
+    if (known) {
+      setDetail(known);
+      return undefined;
+    }
     const ctl = new AbortController();
-    catalog.title(heroId, ctl.signal).then((d) => { details.current.set(heroId, d); if (!ctl.signal.aborted) setDetail(d); }, () => undefined);
+    catalog.title(heroId, ctl.signal).then(
+      (d) => {
+        details.current.set(heroId, d);
+        if (!ctl.signal.aborted) setDetail(d);
+      },
+      () => undefined,
+    );
     return () => ctl.abort();
   }, [heroId, catalog]);
 
@@ -227,12 +335,18 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     const focus = getCurrentFocusKey();
     save({ ...(focus ? { focus } : {}), ...place.current, ...(heroNow.current ? { hero: heroNow.current } : {}) });
   }, [save]);
-  const startTitle = useCallback((title: Title, ep?: { season?: number; episode?: number }) => {
-    if (!sources.getState().entries.some((e) => e.enabled)) { toast(pt['no-sources']); return; }
-    leave();
-    nav.push('player');
-    void player.playTitle(title, ep);
-  }, [leave, pt]);
+  const startTitle = useCallback(
+    (title: Title, ep?: { season?: number; episode?: number }) => {
+      if (!sources.getState().entries.some((e) => e.enabled)) {
+        toast(pt['no-sources']);
+        return;
+      }
+      leave();
+      nav.push('player');
+      void player.playTitle(title, ep);
+    },
+    [leave, pt],
+  );
   const titleAt = (rowId: string, pos: number): Title | undefined => {
     const { blocks: bs, data: d, cont: c } = latest.current;
     const b = bs.find((x) => x.id === rowId);
@@ -244,50 +358,74 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   const followNow = useRef(follow);
   followNow.current = follow;
   const rowNow = useRef(focusedRow);
-  const onFocusItem = useCallback((rowId: string, pos: number) => {
-    place.current = { row: rowId, pos };
-    // Scroll once per row change.
-    if (rowNow.current !== rowId || !followed.current) {
-      rowNow.current = rowId;
-      setFocusedRow(rowId);
-      followNow.current(rowId);
-    }
-    const title = titleAt(rowId, pos);
-    if (title) rest(title);
-  }, [rest]);
-  const onHoverItem = useCallback((rowId: string, pos: number) => {
-    const title = titleAt(rowId, pos);
-    if (title) rest(title);
-  }, [rest]);
-  const onPressItem = useCallback((rowId: string, pos: number) => {
-    const { blocks: bs, cont: c, favs: f } = latest.current;
-    const b = bs.find((x) => x.id === rowId);
-    place.current = { row: rowId, pos };
-    if (!b) return;
-    if (b.kind === 'continue') {
-      const e = c[pos];
-      if (e?.title) startTitle(e.title, e.season !== undefined ? { season: e.season, episode: e.episode } : undefined);
-      return;
-    }
-    if (b.kind === 'favs') {
-      const ch = f[pos]?.channel;
-      if (!ch) return;
-      void sources.get(ch.sourceId).then((source) => {
-        if (!source) { toast(t.sourceGone); return; }
+  const onFocusItem = useCallback(
+    (rowId: string, pos: number) => {
+      place.current = { row: rowId, pos };
+      // Scroll once per row change.
+      if (rowNow.current !== rowId || !followed.current) {
+        rowNow.current = rowId;
+        setFocusedRow(rowId);
+        followNow.current(rowId);
+      }
+      const title = titleAt(rowId, pos);
+      if (title) rest(title);
+    },
+    [rest],
+  );
+  const onHoverItem = useCallback(
+    (rowId: string, pos: number) => {
+      const title = titleAt(rowId, pos);
+      if (title) rest(title);
+    },
+    [rest],
+  );
+  const onPressItem = useCallback(
+    (rowId: string, pos: number) => {
+      const { blocks: bs, cont: c, favs: f } = latest.current;
+      const b = bs.find((x) => x.id === rowId);
+      place.current = { row: rowId, pos };
+      if (!b) return;
+      if (b.kind === 'continue') {
+        const e = c[pos];
+        if (e?.title)
+          startTitle(e.title, e.season !== undefined ? { season: e.season, episode: e.episode } : undefined);
+        return;
+      }
+      if (b.kind === 'favs') {
+        const ch = f[pos]?.channel;
+        if (!ch) return;
+        void sources.get(ch.sourceId).then((source) => {
+          if (!source) {
+            toast(t.sourceGone);
+            return;
+          }
+          leave();
+          nav.push('player');
+          const channel: Channel = {
+            id: ch.id,
+            name: ch.name,
+            ...(ch.logo ? { logo: ch.logo } : {}),
+            ...(ch.number !== undefined ? { number: ch.number } : {}),
+          };
+          void player.playChannel(source, channel);
+        });
+        return;
+      }
+      const title = titleAt(rowId, pos);
+      if (title) {
         leave();
-        nav.push('player');
-        const channel: Channel = { id: ch.id, name: ch.name, ...(ch.logo ? { logo: ch.logo } : {}), ...(ch.number !== undefined ? { number: ch.number } : {}) };
-        void player.playChannel(source, channel);
-      });
-      return;
-    }
-    const title = titleAt(rowId, pos);
-    if (title) { leave(); nav.push('title', { id: title.id }); }
-  }, [leave, startTitle, t]);
-  const onEndReached = useCallback((rowId: string) => {
-    const b = latest.current.blocks.find((x) => x.id === rowId);
-    if (b?.row) loadRow(b.row, true);
-  }, [loadRow]);
+        nav.push('title', { id: title.id });
+      }
+    },
+    [leave, startTitle, t],
+  );
+  const onEndReached = useCallback(
+    (rowId: string) => {
+      const b = latest.current.blocks.find((x) => x.id === rowId);
+      if (b?.row) loadRow(b.row, true);
+    },
+    [loadRow],
+  );
 
   const resumeOf = hero ? cont.find((e) => e.title?.id === hero.id) : undefined;
   const onPlay = useCallback(() => {
@@ -295,39 +433,109 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     if (!h) return;
     const d = details.current.get(h.id);
     const e = latest.current.cont.find((x) => x.title?.id === h.id);
-    const ep = e && e.season !== undefined ? { season: e.season, episode: e.episode } : h.type === 'series' ? { season: 1, episode: 1 } : undefined;
+    const ep =
+      e && e.season !== undefined
+        ? { season: e.season, episode: e.episode }
+        : h.type === 'series'
+          ? { season: 1, episode: 1 }
+          : undefined;
     startTitle(d ?? h, ep);
   }, [startTitle]);
   const onInfo = useCallback(() => {
     const h = heroNow.current;
-    if (h) { leave(); nav.push('title', { id: h.id }); }
+    if (h) {
+      leave();
+      nav.push('title', { id: h.id });
+    }
   }, [leave]);
 
   // ── Focus: the saved card (Back), else Play ──
   useInitialFocus(saved?.focus ?? 'home-play', !!hero);
 
+  // Up and Down go to the next row that can take the focus, by order: no geometry search over the rows.
+  const nextRow = useCallback((dir: string, from: string) => {
+    if (dir !== 'up' && dir !== 'down') return undefined;
+    const step = dir === 'down' ? 1 : -1;
+    const { blocks: bs } = latest.current;
+    for (let i = bs.findIndex((b) => `row-${b.id}` === from) + step; i >= 0 && i < bs.length; i += step) {
+      if (mountedNow.current.has(i) && bs[i]!.items?.length) return `row-${bs[i]!.id}`;
+    }
+    return undefined;
+  }, []);
   const inset = u.gutter;
   const rows = (
     // Wide: room below the last row, so that it too can scroll to the top of the rows.
-    <FocusGroup focusKey="home-rows" style={{ paddingBottom: u.stacked ? frame.bottom + 24 : Math.max(u.px(48), viewH - (blocks.length ? rowHeight(u, blocks[blocks.length - 1]!.shape) : 0)) }}>
+    <FocusGroup
+      focusKey="home-rows"
+      next={nextRow}
+      style={{
+        paddingBottom: u.stacked
+          ? frame.bottom + 24
+          : Math.max(u.px(48), viewH - (blocks.length ? rowHeight(u, blocks[blocks.length - 1]!.shape) : 0)),
+      }}
+    >
       {blocks.map((b, i) => (
-        <Row key={b.id} id={b.id} focusPrefix={`home-${b.id}`} title={b.title} shape={b.shape} items={b.items} inset={inset}
-          mounted={mounted.has(i)} images={i >= art.from - 1 && i <= art.to + 1}
+        <Row
+          key={b.id}
+          id={b.id}
+          focusPrefix={`home-${b.id}`}
+          title={b.title}
+          shape={b.shape}
+          items={b.items}
+          inset={inset}
+          mounted={mounted.has(i)}
+          images={i >= rested.from - 1 && i <= rested.to + 1}
           {...(saved?.row === b.id && saved.pos ? { minMount: saved.pos } : {})}
-          onFocusItem={onFocusItem} onPressItem={onPressItem} onHoverItem={onHoverItem} onEndReached={onEndReached} />
+          onFocusItem={onFocusItem}
+          onPressItem={onPressItem}
+          onHoverItem={onHoverItem}
+          onEndReached={onEndReached}
+        />
       ))}
-      {failed ? <Text variant="body" tone="ash" style={{ paddingLeft: inset, paddingRight: u.gutter }}>{t.catalogFailed}</Text> : null}
+      {failed ? (
+        <Text variant="body" tone="ash" style={{ paddingLeft: inset, paddingRight: u.gutter }}>
+          {t.catalogFailed}
+        </Text>
+      ) : null}
     </FocusGroup>
   );
   const billboard = (
-    <Billboard title={hero} detail={detail} frame={frame} playLabel={resumeOf ? t.resume : t.play} onPlay={onPlay} onInfo={onInfo} onHold={hold} />
+    <Billboard
+      title={hero}
+      detail={detail}
+      frame={frame}
+      playLabel={resumeOf ? t.resume : t.play}
+      onPlay={onPlay}
+      onInfo={onInfo}
+      onHold={hold}
+    />
   );
   return (
     <View style={{ flex: 1 }} testID="screen-home">
-      {u.stacked ? null : <BillboardArt uri={(detail && hero && detail.id === hero.id ? detail.backdrop : undefined) ?? hero?.backdrop} u={u} />}
+      {u.stacked ? null : (
+        <BillboardArt
+          uri={(detail && hero && detail.id === hero.id ? detail.backdrop : undefined) ?? hero?.backdrop}
+          u={u}
+        />
+      )}
       {u.stacked ? null : billboard}
-      <ScrollView ref={scroll} style={{ flex: 1 }} scrollEventThrottle={64} onScroll={onScroll} showsVerticalScrollIndicator={false}>
-        {u.stacked ? <View onLayout={(e) => { heroH.current = e.nativeEvent.layout.height; look(); }}>{billboard}</View> : null}
+      <ScrollView
+        ref={scroll}
+        style={{ flex: 1 }}
+        scrollEventThrottle={64}
+        onScroll={onScroll}
+        showsVerticalScrollIndicator={false}
+      >
+        {u.stacked ? (
+          <View
+            onLayout={(e) => {
+              heroH.current = e.nativeEvent.layout.height;
+              look();
+            }}
+          >
+            {billboard}
+          </View>
+        ) : null}
         {rows}
       </ScrollView>
     </View>

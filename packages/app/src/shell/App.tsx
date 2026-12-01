@@ -2,7 +2,13 @@
 // (transparent only when it wants the video behind it) → the section menu → toasts and the exit prompt.
 import { Suspense, useCallback, useEffect, useLayoutEffect, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
-import { FocusContext, doesFocusableExist, getCurrentFocusKey, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
+import {
+  FocusContext,
+  doesFocusableExist,
+  getCurrentFocusKey,
+  setFocus,
+  useFocusable,
+} from '@noriginmedia/norigin-spatial-navigation';
 import { platform, Root } from '../platform';
 import { VideoSurface } from '@monktv/player';
 import { useStrings } from '../i18n';
@@ -53,7 +59,8 @@ function boot(): void {
         return true;
       }
     }
-    if ((e.key === 'chup' || e.key === 'chdown') && routes[nav.top().screen].video) return player.zap(e.key === 'chup' ? 1 : -1);
+    if ((e.key === 'chup' || e.key === 'chdown') && routes[nav.top().screen].video)
+      return player.zap(e.key === 'chup' ? 1 : -1);
     return false;
   });
 }
@@ -61,12 +68,15 @@ function boot(): void {
 export function App(): ReactElement {
   useState(boot);
   const [ready, setReady] = useState(false);
-  useEffect(() => { void startApp().then(() => setReady(true), () => setReady(true)); }, []);
+  useEffect(() => {
+    void startApp().then(
+      () => setReady(true),
+      () => setReady(true),
+    );
+  }, []);
   return (
     <Root>
-      <View style={{ flex: 1, backgroundColor: color.ink, overflow: 'hidden' }}>
-        {ready ? <Shell /> : null}
-      </View>
+      <View style={{ flex: 1, backgroundColor: color.ink, overflow: 'hidden' }}>{ready ? <Shell /> : null}</View>
     </Root>
   );
 }
@@ -125,7 +135,11 @@ function Shell(): ReactElement {
 function ScreenHost({ entry, route, left }: { entry: NavEntry; route: Route; left: number }): ReactElement {
   const { ref, focusKey } = useFocusable({ focusKey: SCREEN_FOCUS, saveLastFocusedChild: true, trackChildren: false });
   const save = useCallback((state: unknown) => nav.save(entry.key, state), [entry.key]);
-  const Screen = route.Screen as unknown as (p: { params: unknown; saved: unknown; save(s: unknown): void }) => ReactElement;
+  const Screen = route.Screen as unknown as (p: {
+    params: unknown;
+    saved: unknown;
+    save(s: unknown): void;
+  }) => ReactElement;
   return (
     <FocusContext.Provider value={focusKey}>
       <View ref={ref} style={[FILL, { left, backgroundColor: route.video ? 'transparent' : color.ink }]}>
@@ -141,8 +155,28 @@ function ExitPrompt({ bottom }: { bottom: number }): ReactElement {
   const u = useUi();
   const t = useStrings(shellStrings);
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: bottom + (u.stacked ? 16 : u.px(64)), alignItems: 'center', zIndex: 40, pointerEvents: 'none' }} testID="exit-prompt">
-      <View style={{ paddingVertical: u.stacked ? 12 : u.px(20), paddingHorizontal: u.stacked ? 20 : u.px(40), borderRadius: u.radius.pill, backgroundColor: color.stone, borderWidth: 1, borderColor: scrim(0.4) }}>
+    <View
+      style={{
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: bottom + (u.stacked ? 16 : u.px(64)),
+        alignItems: 'center',
+        zIndex: 40,
+        pointerEvents: 'none',
+      }}
+      testID="exit-prompt"
+    >
+      <View
+        style={{
+          paddingVertical: u.stacked ? 12 : u.px(20),
+          paddingHorizontal: u.stacked ? 20 : u.px(40),
+          borderRadius: u.radius.pill,
+          backgroundColor: color.stone,
+          borderWidth: 1,
+          borderColor: scrim(0.4),
+        }}
+      >
         <Text variant="heading">{t.exit}</Text>
       </View>
     </View>

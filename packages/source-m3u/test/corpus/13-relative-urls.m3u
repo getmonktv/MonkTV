@@ -1,7 +1,0 @@
-#EXTM3U
-#EXTINF:-1 tvg-id="rel.one" group-title="Rel",Relative One
-streams/rel1.ts
-#EXTINF:-1 tvg-id="rel.two" group-title="Rel",Relative Root
-/root/rel2.ts
-#EXTINF:-1 tvg-id="rel.three" group-title="Rel",Relative Up
-../up/rel3.ts

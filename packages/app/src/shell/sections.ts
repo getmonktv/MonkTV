@@ -5,7 +5,10 @@ import type { IconName } from '../ui/Icon';
 export type SectionId = 'home' | 'movies' | 'series' | 'live' | 'guide' | 'search' | 'settings';
 
 export interface Section {
-  id: SectionId; icon: IconName; screen: ScreenId; params?: Params;
+  id: SectionId;
+  icon: IconName;
+  screen: ScreenId;
+  params?: Params;
   /** Not a phone tab (six tabs fit a phone's width): on phones it opens from this tab's screen, which shows as active. */
   phoneTab?: SectionId;
 }

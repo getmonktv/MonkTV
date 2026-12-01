@@ -5,8 +5,24 @@ import type { TitleQuery } from '../types';
 
 // Letters NFD cannot decompose; then NFD and the combining marks are removed.
 const FOLD_MAP: Record<string, string> = {
-  'ß': 'ss', 'ẞ': 'SS', 'ı': 'i', 'İ': 'I', 'ø': 'o', 'Ø': 'O', 'æ': 'ae', 'Æ': 'AE', 'œ': 'oe', 'Œ': 'OE',
-  'đ': 'd', 'Đ': 'D', 'ð': 'd', 'Ð': 'D', 'ł': 'l', 'Ł': 'L', 'þ': 'th', 'Þ': 'TH',
+  ß: 'ss',
+  ẞ: 'SS',
+  ı: 'i',
+  İ: 'I',
+  ø: 'o',
+  Ø: 'O',
+  æ: 'ae',
+  Æ: 'AE',
+  œ: 'oe',
+  Œ: 'OE',
+  đ: 'd',
+  Đ: 'D',
+  ð: 'd',
+  Ð: 'D',
+  ł: 'l',
+  Ł: 'L',
+  þ: 'th',
+  Þ: 'TH',
 };
 const FOLD_RE = /[ßẞıİøØæÆœŒđĐðÐłŁþÞ]/g;
 const MARKS_RE = /[̀-ͯ]/g;
@@ -14,12 +30,21 @@ const MARKS_RE = /[̀-ͯ]/g;
 /** ß → ss, ø → o, é → e. Case and non-letters are kept. */
 export function foldAscii(s: string): string {
   if (/^[\x00-\x7f]*$/.test(s)) return s;
-  return s.replace(FOLD_RE, (c) => FOLD_MAP[c] ?? c).normalize('NFD').replace(MARKS_RE, '');
+  return s
+    .replace(FOLD_RE, (c) => FOLD_MAP[c] ?? c)
+    .normalize('NFD')
+    .replace(MARKS_RE, '');
 }
 
 /** Folded, lowercased, punctuation → space. Apostrophes vanish ("Ocean's" → "oceans"). */
 function squash(s: string): string {
-  return foldAscii(s).toLowerCase().replace(/['’`´]/g, '').replace(/[^a-z0-9+]+/g, ' ').replace(/\+(?![0-9])/g, ' ').replace(/\s+/g, ' ').trim();
+  return foldAscii(s)
+    .toLowerCase()
+    .replace(/['’`´]/g, '')
+    .replace(/[^a-z0-9+]+/g, ' ')
+    .replace(/\+(?![0-9])/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /** "|DE| Title", "|DE|HD| Title". */
@@ -27,7 +52,9 @@ const PIPE_TAGS_RE = /^\s*\|((?:[A-Za-z0-9]{1,6}\|)+)\s*/;
 /** "DE: Title", "GER - Title". Codes that are also English words or title starts (it, no, se, us) are left out. */
 const LANG_PREFIX_RE = new RegExp(
   '^(de|deu|ger|en|eng|fr|fra|fre|es|esp|spa|pt|por|nl|ned|dut|pl|pol|tr|tur|ar|ara|ru|rus|ro|ron|rom|ita|ell|gre|cz|cze|' +
-  'hu|hun|swe|nor|dan|fin|bg|bul|hr|hrv|srp|sk|slo|slv|ua|ukr|mk|mkd|vip|multi|dual)\\s*(?::|\\||\\s-)\\s*', 'i');
+    'hu|hun|swe|nor|dan|fin|bg|bul|hr|hrv|srp|sk|slo|slv|ua|ukr|mk|mkd|vip|multi|dual)\\s*(?::|\\||\\s-)\\s*',
+  'i',
+);
 /** With a pipe ("IT| Title") the ambiguous codes are safe. */
 const LANG_PIPE_RE = /^(it|us|uk|usa|no|se|ch|swiss|al|ca)\s*\|\s*/i;
 const BRACKET_RE = /\[([^\]]*)\]/g;
@@ -36,13 +63,28 @@ const YEAR_ONLY_RE = /^\s*((?:19|20)\d{2})(?:\s*[-–/]\s*(?:(?:19|20)\d{2})?)?\
 const EPISODE_RE = /\bS\d{1,2}\s*E\d{1,3}\b/gi;
 const RELEASE_RE = new RegExp(
   '(?:^|[\\s\\-_.|/])(sub[\\s\\-_]?ita|full[\\s\\-]?hd|hdr[\\s\\-]?plus|dual[\\s\\-]?audio|web[\\s\\-]?dl|2160p|1080p|720p|480p|' +
-  '4k|uhd|fhd|hdr10|hdr|hevc|h\\.?265|x265|x264|h\\.?264|remux|bluray|bdrip|webrip|proper|repack|multi[\\s\\-]?sub|multi|dubbed|' +
-  '3d|hd|sd|dovi|dv)(?=$|[\\s\\-_.|/)\\]])', 'gi');
+    '4k|uhd|fhd|hdr10|hdr|hevc|h\\.?265|x265|x264|h\\.?264|remux|bluray|bdrip|webrip|proper|repack|multi[\\s\\-]?sub|multi|dubbed|' +
+    '3d|hd|sd|dovi|dv)(?=$|[\\s\\-_.|/)\\]])',
+  'gi',
+);
 const CANON_TAG: Record<string, string> = {
-  subita: 'SUB ITA', fullhd: '1080p', fhd: '1080p', h265: 'HEVC', x265: 'HEVC', h264: 'H264', x264: 'H264', uhd: '4K',
-  '2160p': '4K', hdrplus: 'HDR10+', dualaudio: 'DUAL AUDIO', webdl: 'WEB-DL', multisub: 'MULTI SUB', dovi: 'DV',
+  subita: 'SUB ITA',
+  fullhd: '1080p',
+  fhd: '1080p',
+  h265: 'HEVC',
+  x265: 'HEVC',
+  h264: 'H264',
+  x264: 'H264',
+  uhd: '4K',
+  '2160p': '4K',
+  hdrplus: 'HDR10+',
+  dualaudio: 'DUAL AUDIO',
+  webdl: 'WEB-DL',
+  multisub: 'MULTI SUB',
+  dovi: 'DV',
 };
-const canonTag = (t: string): string => CANON_TAG[t.toLowerCase().replace(/[\s\-_.]/g, '')] ?? t.toUpperCase().replace(/[\s\-_]+/g, ' ');
+const canonTag = (t: string): string =>
+  CANON_TAG[t.toLowerCase().replace(/[\s\-_.]/g, '')] ?? t.toUpperCase().replace(/[\s\-_]+/g, ' ');
 
 export interface CleanTitle {
   title: string;
@@ -73,14 +115,18 @@ export function cleanTitle(raw: string): CleanTitle {
     s = s.slice(lp[0].length);
   }
   const group = (_m: string, inner: string): string => {
-    const y = YEAR_ONLY_RE.exec(inner), t = inner.trim();
+    const y = YEAR_ONLY_RE.exec(inner),
+      t = inner.trim();
     if (y) year = year ?? Number(y[1]);
     else if (t) tags.push(canonTag(t));
     return ' ';
   };
   s = s.replace(BRACKET_RE, group).replace(PAREN_RE, group).replace(EPISODE_RE, ' ');
   const beforeTags = s;
-  s = s.replace(RELEASE_RE, (_m, t: string) => { tags.push(canonTag(t)); return ' '; });
+  s = s.replace(RELEASE_RE, (_m, t: string) => {
+    tags.push(canonTag(t));
+    return ' ';
+  });
   // A name that is only tags ("Raw (2016)") keeps its text.
   const title = squash(s) || squash(beforeTags) || squash(raw);
   const out: CleanTitle = { title, tags };
@@ -101,7 +147,11 @@ export function comparable(raw: string): { title: string; year?: number } {
   return out;
 }
 
-export interface Wanted { tmdb: number; titles: Set<string>; year: number }
+export interface Wanted {
+  tmdb: number;
+  titles: Set<string>;
+  year: number;
+}
 
 export function wanted(q: TitleQuery): Wanted {
   const titles = new Set<string>();
@@ -119,7 +169,10 @@ export function wanted(q: TitleQuery): Wanted {
  * - different ids: never sure; possible when title and year are equal;
  * - an id missing on either side: an equal title is sure with the same year, possible when a year is missing or off by 1.
  */
-export function matchRule(q: Wanted, row: { tmdb: number; title: string; year: number }): 'sure' | 'possible' | undefined {
+export function matchRule(
+  q: Wanted,
+  row: { tmdb: number; title: string; year: number },
+): 'sure' | 'possible' | undefined {
   const bothIds = q.tmdb > 0 && row.tmdb > 0;
   const sameId = bothIds && q.tmdb === row.tmdb;
   const sameTitle = !!row.title && q.titles.has(row.title);
@@ -143,7 +196,15 @@ export function tagsOf(name: string): string[] {
 /** Container extension (Xtream container_extension, URL suffix) → player format. */
 export function formatOfExt(ext: string | undefined): Format {
   const e = (ext || '').toLowerCase();
-  return e === 'm3u8' ? 'hls' : e === 'ts' ? 'ts' : e === 'mp4' || e === 'm4v' || e === 'mov' ? 'mp4' : e === 'mkv' ? 'mkv' : 'other';
+  return e === 'm3u8'
+    ? 'hls'
+    : e === 'ts'
+      ? 'ts'
+      : e === 'mp4' || e === 'm4v' || e === 'mov'
+        ? 'mp4'
+        : e === 'mkv'
+          ? 'mkv'
+          : 'other';
 }
 
 const SEP = '\\-=_*#~•●▬━─═';

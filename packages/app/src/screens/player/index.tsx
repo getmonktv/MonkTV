@@ -17,7 +17,19 @@ import { platform, Gradient } from '../../platform';
 import { routes } from '../../shell/routes';
 import { useFrame, type ScreenProps } from '../../shell/screen';
 import { getCatalog, sources, useSettings } from '../../state';
-import { Backdrop, Button, Chip, FocusGroup, IconButton, Pressable, Progress, Text, color, notePress, scrim, toast } from '../../ui';
+import {
+  Backdrop,
+  Button,
+  Chip,
+  FocusGroup,
+  IconButton,
+  Pressable,
+  Progress,
+  Text,
+  color,
+  scrim,
+  toast,
+} from '../../ui';
 import { Position, TrackSheet, useHasTracks } from './Hud';
 import { actionsFor, createSeeker, nearEnd, type FailAction } from './model';
 import { strings, type PlayerStrings } from './strings';
@@ -34,7 +46,10 @@ const NEXT = 'player-next';
 function focusSoon(key: string): void {
   let n = 0;
   const tick = (): void => {
-    if (doesFocusableExist(key)) { void setFocus(key); return; }
+    if (doesFocusableExist(key)) {
+      void setFocus(key);
+      return;
+    }
     if (++n < 30) requestAnimationFrame(tick);
   };
   tick();
@@ -47,7 +62,10 @@ function useMinute(): number {
     let timer: ReturnType<typeof setTimeout>;
     const arm = (): void => {
       const ms = 60000 - (Date.now() % 60000) + 50;
-      timer = setTimeout(() => { setNow(Math.floor(Date.now() / 1000)); arm(); }, ms);
+      timer = setTimeout(() => {
+        setNow(Math.floor(Date.now() / 1000));
+        arm();
+      }, ms);
     };
     arm();
     return () => clearTimeout(timer);
@@ -70,7 +88,10 @@ function useProgramme(p: Playing | undefined, now: number): { now?: Programme; n
     const { sourceId } = channel;
     let g = guides.current.get(sourceId);
     if (!g) {
-      g = sources.get(sourceId).then((s) => (s && s.guide ? s.guide(ctl.signal) : undefined)).catch(() => undefined);
+      g = sources
+        .get(sourceId)
+        .then((s) => (s && s.guide ? s.guide(ctl.signal) : undefined))
+        .catch(() => undefined);
       guides.current.set(sourceId, g);
     }
     void g.then((guide) => {
@@ -126,14 +147,26 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     const p = player.getState().playing;
     if (!p || p.kind !== 'title' || p.season === undefined || p.episode === undefined) return undefined;
     let alive = true;
-    const key = p.userKey, season = p.season, episode = p.episode;
-    void player.nextEpisode().then((ep) => { if (alive) setNext({ key, ep }); });
+    const key = p.userKey,
+      season = p.season,
+      episode = p.episode;
+    void player.nextEpisode().then((ep) => {
+      if (alive) setNext({ key, ep });
+    });
     const ctl = new AbortController();
-    getCatalog().episodes(p.title.id, season, ctl.signal).then((eps) => {
-      const e = eps.find((x) => x.episode === episode);
-      if (alive && e && e.name) setEpName({ key, name: e.name });
-    }, () => undefined);
-    return () => { alive = false; ctl.abort(); };
+    getCatalog()
+      .episodes(p.title.id, season, ctl.signal)
+      .then(
+        (eps) => {
+          const e = eps.find((x) => x.episode === episode);
+          if (alive && e && e.name) setEpName({ key, name: e.name });
+        },
+        () => undefined,
+      );
+    return () => {
+      alive = false;
+      ctl.abort();
+    };
   }, [userKey]);
   const nextEp = next && shown && next.key === shown.userKey ? next.ep : undefined;
   const near = usePlayback((s) => !s.live && nearEnd(s.position, s.duration));
@@ -148,31 +181,49 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const arm = useCallback(() => {
     if (timer.current !== undefined) clearTimeout(timer.current);
-    timer.current = setTimeout(() => { timer.current = undefined; if (!stickyNow.current) setHud(false); }, HUD_MS);
+    timer.current = setTimeout(() => {
+      timer.current = undefined;
+      if (!stickyNow.current) setHud(false);
+    }, HUD_MS);
   }, []);
-  useEffect(() => () => { if (timer.current !== undefined) clearTimeout(timer.current); }, []);
-  useEffect(() => { if (sticky) setHud(true); else arm(); }, [sticky, arm]);
+  useEffect(
+    () => () => {
+      if (timer.current !== undefined) clearTimeout(timer.current);
+    },
+    [],
+  );
+  useEffect(() => {
+    if (sticky) setHud(true);
+    else arm();
+  }, [sticky, arm]);
   const defaultFocus = failure ? undefined : offerNext ? NEXT : seekable ? BAR : hasTracks ? TRACKS : undefined;
   const defaultNow = useRef(defaultFocus);
   defaultNow.current = defaultFocus;
   /** Shows the HUD for 4 s more; `focus`: also puts the remote on its usual control when it was hidden. */
-  const show = useCallback((focus = true) => {
-    setHud((was) => {
-      if (!was && focus && defaultNow.current) focusSoon(defaultNow.current);
-      return true;
-    });
-    arm();
-  }, [arm]);
+  const show = useCallback(
+    (focus = true) => {
+      setHud((was) => {
+        if (!was && focus && defaultNow.current) focusSoon(defaultNow.current);
+        return true;
+      });
+      arm();
+    },
+    [arm],
+  );
   // The usual control when it appears: the bar once the file is known, the next episode near the end. Never out of the sheet.
   const sheetNow = useRef(sheet);
   sheetNow.current = sheet;
-  useEffect(() => { if (defaultFocus && !sheetNow.current) focusSoon(defaultFocus); }, [defaultFocus]);
+  useEffect(() => {
+    if (defaultFocus && !sheetNow.current) focusSoon(defaultFocus);
+  }, [defaultFocus]);
 
   // ── Seeking ──
   const [target, setTarget] = useState<number | undefined>();
   const seeker = useMemo(() => createSeeker({ seek: (s) => playback.seek(s), onTarget: setTarget }), []);
   useEffect(() => () => seeker.cancel(), [seeker]);
-  useEffect(() => { seeker.cancel(); }, [userKey, seeker]);
+  useEffect(() => {
+    seeker.cancel();
+  }, [userKey, seeker]);
   const seekBy = (dir: 1 | -1, repeat: boolean): void => {
     const s = playback.state();
     seeker.press(dir, repeat, s.position, s.duration);
@@ -217,22 +268,42 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     return below && below.screen === 'title' && typeof below.params.id === 'string' ? below.params.id : undefined;
   })();
   const otherId = failedTitle?.id ?? titleBelow;
-  const actions: FailAction[] = failure ? actionsFor(failure.message, { other: !!otherId && (!!playFailure?.request || isTitle || !shown), retry: !!last.current }) : [];
+  const actions: FailAction[] = failure
+    ? actionsFor(failure.message, {
+        other: !!otherId && (!!playFailure?.request || isTitle || !shown),
+        retry: !!last.current,
+      })
+    : [];
   const retry = useCallback(() => {
     const p = last.current;
     if (!p) return;
     void sources.get(p.sourceId).then((source) => {
-      if (!source) { toast(t.sourceGone, 'error'); return; }
+      if (!source) {
+        toast(t.sourceGone, 'error');
+        return;
+      }
       if (p.kind === 'channel') void player.playChannel(source, p.channel, p.catchup);
-      else void player.playCandidate(source, p.candidate, p.title, p.season !== undefined ? { season: p.season, ...(p.episode !== undefined ? { episode: p.episode } : {}) } : undefined);
+      else
+        void player.playCandidate(
+          source,
+          p.candidate,
+          p.title,
+          p.season !== undefined
+            ? { season: p.season, ...(p.episode !== undefined ? { episode: p.episode } : {}) }
+            : undefined,
+        );
     });
   }, [t]);
   const other = useCallback(() => {
     if (!otherId) return;
     const p = player.getState().playing ?? last.current;
     const req = player.getState().failure?.request;
-    const ep = req && req.season !== undefined && req.episode !== undefined ? { season: req.season, episode: req.episode }
-      : p && p.kind === 'title' && p.season !== undefined && p.episode !== undefined ? { season: p.season, episode: p.episode } : {};
+    const ep =
+      req && req.season !== undefined && req.episode !== undefined
+        ? { season: req.season, episode: req.episode }
+        : p && p.kind === 'title' && p.season !== undefined && p.episode !== undefined
+          ? { season: p.season, episode: p.episode }
+          : {};
     player.clearFailure();
     void player.stop();
     // The title page opens its sources panel at once (for this episode): restore state in its nav entry.
@@ -258,8 +329,12 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     else leave();
   };
   const firstAction = failure ? `player-${actions[0]}` : undefined;
-  useEffect(() => { if (failure) setSheet(false); }, [!!failure]);
-  useEffect(() => { if (firstAction) focusSoon(firstAction); }, [firstAction, failure?.message]);
+  useEffect(() => {
+    if (failure) setSheet(false);
+  }, [!!failure]);
+  useEffect(() => {
+    if (firstAction) focusSoon(firstAction);
+  }, [firstAction, failure?.message]);
 
   // ── Keys (before norigin) ──
   const onKey = (e: KeyEvent): boolean => {
@@ -268,29 +343,55 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     if (sheet) return !live && (k === 'chup' || k === 'chdown');
     const seekKey = k === 'left' || k === 'right' || k === 'ff' || k === 'rw';
     if (e.type === 'up') {
-      if (seekKey && seeker.target() !== undefined) { seeker.release(); show(false); return true; }
+      if (seekKey && seeker.target() !== undefined) {
+        seeker.release();
+        show(false);
+        return true;
+      }
       return false;
     }
     if (k === 'back') {
       if (e.repeat) return true;
       // The HUD goes first; while opening or failed, Back leaves at once.
-      if (hud && !failure && !working) { setHud(false); return true; }
+      if (hud && !failure && !working) {
+        setHud(false);
+        return true;
+      }
       leave();
       return true;
     }
-    if (k === 'stop') { if (!e.repeat) leave(); return true; }
+    if (k === 'stop') {
+      if (!e.repeat) leave();
+      return true;
+    }
     const wasHidden = !hud;
-    if (k === 'info') { if (e.repeat) return true; if (hud && !sticky) setHud(false); else show(); return true; }
+    if (k === 'info') {
+      if (e.repeat) return true;
+      if (hud && !sticky) setHud(false);
+      else show();
+      return true;
+    }
     // Channels: Up/Down zap, also over the error screen; CH± goes to the shell, which zaps.
     if (live) {
-      if (k === 'up' || k === 'down') { player.zap(k === 'up' ? 1 : -1); show(false); return true; }
-      if (k === 'chup' || k === 'chdown') { show(false); return false; }
+      if (k === 'up' || k === 'down') {
+        player.zap(k === 'up' ? 1 : -1);
+        show(false);
+        return true;
+      }
+      if (k === 'chup' || k === 'chdown') {
+        show(false);
+        return false;
+      }
     } else if (k === 'chup' || k === 'chdown') {
       return true; // a film does not zap
     }
     if (failure) return false; // the error screen's buttons move with norigin
     if (seekable) {
-      if (k === 'ff' || k === 'rw') { seekBy(k === 'ff' ? 1 : -1, e.repeat); show(); return true; }
+      if (k === 'ff' || k === 'rw') {
+        seekBy(k === 'ff' ? 1 : -1, e.repeat);
+        show();
+        return true;
+      }
       if ((k === 'left' || k === 'right') && (wasHidden || getCurrentFocusKey() === BAR)) {
         seekBy(k === 'right' ? 1 : -1, e.repeat);
         show();
@@ -306,39 +407,53 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       }
     }
     // The hidden HUD: the first key shows it and does nothing else.
-    if (wasHidden) { show(); return true; }
+    if (wasHidden) {
+      show();
+      return true;
+    }
     show(false);
     return false;
   };
-  useKey((e) => {
-    const used = onKey(e);
-    // The key-rest watcher sees only the keys nobody took: these count as presses too (focus ring, held keys).
-    if (used && e.type === 'down') notePress(e.repeat);
-    return used;
-  });
+  useKey(onKey);
 
   // ── Phone and desktop: a tap on the picture shows or hides the HUD ──
   // The tap that shows the HUD only shows it: its controls take touches a moment later (else the same tap would land on
   // the play/pause button that has just appeared under the finger).
   const [touchable, setTouchable] = useState(true);
   const guard = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => { if (guard.current !== undefined) clearTimeout(guard.current); }, []);
+  useEffect(
+    () => () => {
+      if (guard.current !== undefined) clearTimeout(guard.current);
+    },
+    [],
+  );
   const tap = useCallback(() => {
-    if (hud && !stickyNow.current) { setHud(false); return; }
+    if (hud && !stickyNow.current) {
+      setHud(false);
+      return;
+    }
     if (!hud) {
       setTouchable(false);
       if (guard.current !== undefined) clearTimeout(guard.current);
-      guard.current = setTimeout(() => { guard.current = undefined; setTouchable(true); }, REVEAL_TAP_MS);
+      guard.current = setTimeout(() => {
+        guard.current = undefined;
+        setTouchable(true);
+      }, REVEAL_TAP_MS);
     }
     show(false);
   }, [hud, show]);
 
   // ── Device: awake while something plays, full screen while here ──
   const awake = working || status === 'playing' || status === 'buffering' || status === 'opening';
-  useEffect(() => { platform.keepAwake(awake); }, [awake]);
+  useEffect(() => {
+    platform.keepAwake(awake);
+  }, [awake]);
   useEffect(() => {
     platform.immersive(true);
-    return () => { platform.immersive(false); platform.keepAwake(false); };
+    return () => {
+      platform.immersive(false);
+      platform.keepAwake(false);
+    };
   }, []);
 
   // ── Look ──
@@ -348,11 +463,22 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const g = u.gutter;
   const top = frame.top + (u.stacked ? 12 : u.px(48));
   const bottom = frame.bottom + (u.stacked ? 16 : u.px(56));
-  const name = zapping ? zapping.channel.name : shown ? (shown.kind === 'title' ? shown.title.name : shown.channel.name) : '';
-  const number = zapping ? zapping.channel.number : shown && shown.kind === 'channel' ? shown.channel.number : undefined;
-  const sub = shown && shown.kind === 'title' && shown.season !== undefined && shown.episode !== undefined
-    ? `${t.episode.replace('{s}', String(shown.season)).replace('{e}', String(shown.episode))}${epName && epName.key === shown.userKey ? `   ${epName.name}` : ''}`
-    : undefined;
+  const name = zapping
+    ? zapping.channel.name
+    : shown
+      ? shown.kind === 'title'
+        ? shown.title.name
+        : shown.channel.name
+      : '';
+  const number = zapping
+    ? zapping.channel.number
+    : shown && shown.kind === 'channel'
+      ? shown.channel.number
+      : undefined;
+  const sub =
+    shown && shown.kind === 'title' && shown.season !== undefined && shown.episode !== undefined
+      ? `${t.episode.replace('{s}', String(shown.season)).replace('{e}', String(shown.episode))}${epName && epName.key === shown.userKey ? `   ${epName.name}` : ''}`
+      : undefined;
   const tags = shown && shown.kind === 'title' ? (shown.candidate.tags ?? []).slice(0, 4) : [];
   const busy = working || status === 'opening' || status === 'buffering';
   const backdrop = working && shown && shown.kind === 'title' ? shown.title.backdrop : undefined;
@@ -363,72 +489,192 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
 
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', paddingTop: top, paddingHorizontal: g }}>
-      {touch && !failure ? <View style={{ marginRight: u.stacked ? 12 : u.px(24) }}><IconButton overVideo icon="back" label={t.back} focusKey="player-back" onPress={leave} size={u.stacked ? 40 : u.px(64)} /></View> : null}
+      {touch && !failure ? (
+        <View style={{ marginRight: u.stacked ? 12 : u.px(24) }}>
+          <IconButton
+            overVideo
+            icon="back"
+            label={t.back}
+            focusKey="player-back"
+            onPress={leave}
+            size={u.stacked ? 40 : u.px(64)}
+          />
+        </View>
+      ) : null}
       <View style={{ flex: 1 }}>
-        <Text variant="title" numberOfLines={1} testID="player-name">{number !== undefined ? `${number}   ${name}` : name}</Text>
-        {sub ? <Text variant="body" tone="ash" numberOfLines={1} style={{ marginTop: u.stacked ? 2 : u.px(6) }}>{sub}</Text> : null}
-        {zapping ? <Text variant="body" tone="ash" numberOfLines={1} style={{ marginTop: u.stacked ? 2 : u.px(6) }}>{zapping.sourceName}</Text> : null}
+        <Text variant="title" numberOfLines={1} testID="player-name">
+          {number !== undefined ? `${number}   ${name}` : name}
+        </Text>
+        {sub ? (
+          <Text variant="body" tone="ash" numberOfLines={1} style={{ marginTop: u.stacked ? 2 : u.px(6) }}>
+            {sub}
+          </Text>
+        ) : null}
+        {zapping ? (
+          <Text variant="body" tone="ash" numberOfLines={1} style={{ marginTop: u.stacked ? 2 : u.px(6) }}>
+            {zapping.sourceName}
+          </Text>
+        ) : null}
         {tags.length && !failure ? (
           <View style={{ flexDirection: 'row', marginTop: u.stacked ? 8 : u.px(14) }}>
             {tags.map((x) => (
-              <Chip key={x} label={x} tone="outline" style={{ backgroundColor: scrim(0.5), marginRight: u.stacked ? 6 : u.px(10) }} />
+              <Chip
+                key={x}
+                label={x}
+                tone="outline"
+                style={{ backgroundColor: scrim(0.5), marginRight: u.stacked ? 6 : u.px(10) }}
+              />
             ))}
           </View>
         ) : null}
       </View>
-      {u.stacked ? null : <Text variant="heading" style={{ marginLeft: u.px(32) }}>{formatTime(now, lang)}</Text>}
+      {u.stacked ? null : (
+        <Text variant="heading" style={{ marginLeft: u.px(32) }}>
+          {formatTime(now, lang)}
+        </Text>
+      )}
     </View>
   );
 
   const programme = live ? (
-    <View testID="player-programme" style={{ marginBottom: u.stacked ? 16 : u.px(32), maxWidth: u.stacked ? undefined : u.px(1100) }}>
+    <View
+      testID="player-programme"
+      style={{ marginBottom: u.stacked ? 16 : u.px(32), maxWidth: u.stacked ? undefined : u.px(1100) }}
+    >
       <Chip label={t.live} tone="ember" />
-      {prog.now && !zapping
-        ? <Text variant={u.stacked ? 'heading' : 'title'} numberOfLines={1} style={{ marginTop: u.stacked ? 8 : u.px(16) }}>{prog.now.title}</Text>
-        : <Text variant="body" tone="ash" numberOfLines={1} style={{ marginTop: u.stacked ? 8 : u.px(16) }}>{prog.known && !zapping ? t.noGuide : ' '}</Text>}
+      {prog.now && !zapping ? (
+        <Text
+          variant={u.stacked ? 'heading' : 'title'}
+          numberOfLines={1}
+          style={{ marginTop: u.stacked ? 8 : u.px(16) }}
+        >
+          {prog.now.title}
+        </Text>
+      ) : (
+        <Text variant="body" tone="ash" numberOfLines={1} style={{ marginTop: u.stacked ? 8 : u.px(16) }}>
+          {prog.known && !zapping ? t.noGuide : ' '}
+        </Text>
+      )}
       {prog.now && !zapping ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 8 : u.px(14) }}>
-          <Text variant="caption" tone="ash">{formatTime(prog.now.start, lang)}</Text>
+          <Text variant="caption" tone="ash">
+            {formatTime(prog.now.start, lang)}
+          </Text>
           <View style={{ flex: 1, marginHorizontal: u.stacked ? 10 : u.px(20) }}>
             <Progress value={(now - prog.now.start) / Math.max(1, prog.now.end - prog.now.start)} />
           </View>
-          <Text variant="caption" tone="ash">{formatTime(prog.now.end, lang)}</Text>
+          <Text variant="caption" tone="ash">
+            {formatTime(prog.now.end, lang)}
+          </Text>
         </View>
       ) : null}
       {prog.next && !zapping ? (
         <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: u.stacked ? 6 : u.px(12) }}>
-          {`${t.nextAt.replace('{t}', formatTime(prog.next.start, lang))}   `}<Text variant="caption">{prog.next.title}</Text>
+          {`${t.nextAt.replace('{t}', formatTime(prog.next.start, lang))}   `}
+          <Text variant="caption">{prog.next.title}</Text>
         </Text>
       ) : null}
     </View>
   ) : shown && shown.kind === 'channel' && shown.catchup ? (
     <View style={{ marginBottom: u.stacked ? 12 : u.px(24) }}>
-      <Text variant={u.stacked ? 'heading' : 'title'} numberOfLines={1}>{shown.catchup.title}</Text>
-      <Text variant="caption" tone="ash" style={{ marginTop: u.stacked ? 4 : u.px(8) }}>{`${formatTime(shown.catchup.start, lang)}   ${formatTime(shown.catchup.end, lang)}`}</Text>
+      <Text variant={u.stacked ? 'heading' : 'title'} numberOfLines={1}>
+        {shown.catchup.title}
+      </Text>
+      <Text
+        variant="caption"
+        tone="ash"
+        style={{ marginTop: u.stacked ? 4 : u.px(8) }}
+      >{`${formatTime(shown.catchup.start, lang)}   ${formatTime(shown.catchup.end, lang)}`}</Text>
     </View>
   ) : null;
 
   const playPauseLabel = status === 'paused' ? t.play : t.pause;
   const gap = <View style={{ width: u.stacked ? 10 : u.px(20) }} />;
   const buttons = (
-    <FocusGroup focusKey="player-buttons" style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 12 : u.px(28) }}>
-      {seekable && !u.stacked ? <><Button icon={status === 'paused' ? 'play' : 'pause'} label={playPauseLabel} focusKey={PLAYPAUSE} testID={PLAYPAUSE} onPress={togglePause} />{gap}</> : null}
-      {hasTracks ? <><Button icon="tracks" label={t.tracks} focusKey={TRACKS} testID={TRACKS} onPress={() => { setSheet(true); }} />{gap}</> : null}
-      {offerNext ? <Button primary icon="next" label={t.next} focusKey={NEXT} testID={NEXT} onPress={() => { void player.playNext(); }} /> : null}
+    <FocusGroup
+      focusKey="player-buttons"
+      style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 12 : u.px(28) }}
+    >
+      {seekable && !u.stacked ? (
+        <>
+          <Button
+            icon={status === 'paused' ? 'play' : 'pause'}
+            label={playPauseLabel}
+            focusKey={PLAYPAUSE}
+            testID={PLAYPAUSE}
+            onPress={togglePause}
+          />
+          {gap}
+        </>
+      ) : null}
+      {hasTracks ? (
+        <>
+          <Button
+            icon="tracks"
+            label={t.tracks}
+            focusKey={TRACKS}
+            testID={TRACKS}
+            onPress={() => {
+              setSheet(true);
+            }}
+          />
+          {gap}
+        </>
+      ) : null}
+      {offerNext ? (
+        <Button
+          primary
+          icon="next"
+          label={t.next}
+          focusKey={NEXT}
+          testID={NEXT}
+          onPress={() => {
+            void player.playNext();
+          }}
+        />
+      ) : null}
     </FocusGroup>
   );
   const hasButtons = (seekable && !u.stacked) || hasTracks || offerNext;
 
   // Phones: the transport in the middle.
-  const transport = u.stacked && seekable && !failure && !working ? (
-    <View style={[fill, through, { alignItems: 'center', justifyContent: 'center', flexDirection: 'row' }]}>
-      <IconButton overVideo icon="rewind" label={t.rewind} focusKey="player-rewind" onPress={() => { seekBy(-1, false); show(false); }} size={52} />
-      <View style={{ width: 36 }} />
-      <IconButton overVideo icon={status === 'paused' ? 'play' : 'pause'} label={playPauseLabel} focusKey={PLAYPAUSE} onPress={togglePause} size={72} />
-      <View style={{ width: 36 }} />
-      <IconButton overVideo icon="forward" label={t.forward} focusKey="player-forward" onPress={() => { seekBy(1, false); show(false); }} size={52} />
-    </View>
-  ) : null;
+  const transport =
+    u.stacked && seekable && !failure && !working ? (
+      <View style={[fill, through, { alignItems: 'center', justifyContent: 'center', flexDirection: 'row' }]}>
+        <IconButton
+          overVideo
+          icon="rewind"
+          label={t.rewind}
+          focusKey="player-rewind"
+          onPress={() => {
+            seekBy(-1, false);
+            show(false);
+          }}
+          size={52}
+        />
+        <View style={{ width: 36 }} />
+        <IconButton
+          overVideo
+          icon={status === 'paused' ? 'play' : 'pause'}
+          label={playPauseLabel}
+          focusKey={PLAYPAUSE}
+          onPress={togglePause}
+          size={72}
+        />
+        <View style={{ width: 36 }} />
+        <IconButton
+          overVideo
+          icon="forward"
+          label={t.forward}
+          focusKey="player-forward"
+          onPress={() => {
+            seekBy(1, false);
+            show(false);
+          }}
+          size={52}
+        />
+      </View>
+    ) : null;
 
   const failText = failure ? failureText(t, failure.message, isTitle || !shown || !!playFailure?.request) : undefined;
 
@@ -444,27 +690,53 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       <Pressable style={fill} onPress={tap} accessibilityLabel={t.controls} testID="player-tap" />
       {busy && !failure ? (
         <View style={[fill, pe.none, { alignItems: 'center', justifyContent: 'center' }]}>
-          <ActivityIndicator color={color.bone} size={u.stacked ? 'large' : u.px(72) as never} />
-          {working ? <Text variant="body" tone="ash" style={{ marginTop: u.stacked ? 12 : u.px(24) }}>{t.opening}</Text> : null}
+          <ActivityIndicator color={color.bone} size={u.stacked ? 'large' : (u.px(72) as never)} />
+          {working ? (
+            <Text variant="body" tone="ash" style={{ marginTop: u.stacked ? 12 : u.px(24) }}>
+              {t.opening}
+            </Text>
+          ) : null}
         </View>
       ) : null}
       <View testID="player-hud" style={[fill, through, { opacity: visible ? 1 : 0 }]}>
         {failure ? null : (
           <View style={[fill, pe.none]}>
-            <Gradient colors={[scrim(0.85), scrim(0.85), scrim(0)]} direction="down" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: u.stacked ? 160 : u.px(320) }} />
-            <Gradient colors={[scrim(0.92), scrim(0.6), scrim(0)]} direction="up" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: u.stacked ? 260 : u.px(520) }} />
+            <Gradient
+              colors={[scrim(0.85), scrim(0.85), scrim(0)]}
+              direction="down"
+              style={{ position: 'absolute', left: 0, right: 0, top: 0, height: u.stacked ? 160 : u.px(320) }}
+            />
+            <Gradient
+              colors={[scrim(0.92), scrim(0.6), scrim(0)]}
+              direction="up"
+              style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: u.stacked ? 260 : u.px(520) }}
+            />
           </View>
         )}
         {header}
         {transport}
         {failure && failText ? (
-          <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: g, paddingBottom: bottom }} testID="player-error">
+          <View
+            style={{ flex: 1, justifyContent: 'center', paddingHorizontal: g, paddingBottom: bottom }}
+            testID="player-error"
+          >
             <View style={{ maxWidth: u.stacked ? undefined : u.px(1100) }}>
-              <Text variant="title" style={{ marginBottom: u.stacked ? 10 : u.px(20) }} accessibilityRole="header">{failText.title}</Text>
+              <Text variant="title" style={{ marginBottom: u.stacked ? 10 : u.px(20) }} accessibilityRole="header">
+                {failText.title}
+              </Text>
               {/* The player's detail is an English diagnostic: never shown. */}
-              <Text variant="body" tone="ash">{failText.body}</Text>
+              <Text variant="body" tone="ash">
+                {failText.body}
+              </Text>
             </View>
-            <FocusGroup focusKey="player-actions" style={{ flexDirection: u.stacked ? 'column' : 'row', alignItems: u.stacked ? 'stretch' : 'center', marginTop: u.stacked ? 24 : u.px(48) }}>
+            <FocusGroup
+              focusKey="player-actions"
+              style={{
+                flexDirection: u.stacked ? 'column' : 'row',
+                alignItems: u.stacked ? 'stretch' : 'center',
+                marginTop: u.stacked ? 24 : u.px(48),
+              }}
+            >
               {actions.map((a, i) => (
                 <View key={a} style={u.stacked ? { marginBottom: 10 } : { marginRight: u.px(20) }}>
                   <ActionButton t={t} action={a} primary={i === 0 && a !== 'back'} onPress={() => doAction(a)} />
@@ -475,19 +747,58 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         ) : (
           <View style={[through, { position: 'absolute', left: g, right: g, bottom }]}>
             {programme}
-            {seekable ? <Position focusKey={BAR} target={target} onPress={togglePause} onTouch={() => show(false)} onSeek={(s) => { seeker.cancel(); playback.seek(s); show(false); }} /> : null}
+            {seekable ? (
+              <Position
+                focusKey={BAR}
+                target={target}
+                onPress={togglePause}
+                onTouch={() => show(false)}
+                onSeek={(s) => {
+                  seeker.cancel();
+                  playback.seek(s);
+                  show(false);
+                }}
+              />
+            ) : null}
             {hasButtons ? buttons : null}
           </View>
         )}
       </View>
-      {sheet ? <TrackSheet onClose={() => { setSheet(false); show(false); }} onUse={() => show(false)} /> : null}
+      {sheet ? (
+        <TrackSheet
+          onClose={() => {
+            setSheet(false);
+            show(false);
+          }}
+          onUse={() => show(false)}
+        />
+      ) : null}
     </View>
   );
 }
 
-function ActionButton({ t, action, primary, onPress }: { t: PlayerStrings; action: FailAction; primary: boolean; onPress(): void }): ReactElement {
-  const label = action === 'retry' ? t.retry : action === 'other' ? t.other : action === 'settings' ? t.settings : t.back;
+function ActionButton({
+  t,
+  action,
+  primary,
+  onPress,
+}: {
+  t: PlayerStrings;
+  action: FailAction;
+  primary: boolean;
+  onPress(): void;
+}): ReactElement {
+  const label =
+    action === 'retry' ? t.retry : action === 'other' ? t.other : action === 'settings' ? t.settings : t.back;
   const icon = action === 'retry' ? 'play' : action === 'back' ? 'back' : undefined;
-  return <Button primary={primary} {...(icon ? { icon } : {})} label={label} focusKey={`player-${action}`} testID={`player-${action}`} onPress={onPress} />;
+  return (
+    <Button
+      primary={primary}
+      {...(icon ? { icon } : {})}
+      label={label}
+      focusKey={`player-${action}`}
+      testID={`player-${action}`}
+      onPress={onPress}
+    />
+  );
 }
-

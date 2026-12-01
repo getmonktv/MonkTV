@@ -13,7 +13,11 @@ export interface Route {
 }
 
 type Loader = () => Promise<{ default: ComponentType<ScreenProps<never, never>> }>;
-const route = (load: Loader, opts: { video?: boolean; menu?: boolean } = {}): Route => ({ Screen: lazy(load), load, ...opts });
+const route = (load: Loader, opts: { video?: boolean; menu?: boolean } = {}): Route => ({
+  Screen: lazy(load),
+  load,
+  ...opts,
+});
 
 export const routes: Readonly<Record<ScreenId, Route>> = {
   home: route(() => import('../screens/home')),

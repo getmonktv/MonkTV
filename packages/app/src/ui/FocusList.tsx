@@ -31,8 +31,12 @@ export interface FocusListProps<T> {
 }
 
 interface Ctx<T> {
-  focus: ListFocus & { prefix: string }; count: number; renderCell: FocusListProps<T>['renderCell'];
-  onPress(item: T, pos: number): void; onFocusItem?(item: T, pos: number): void; onExit?: FocusListProps<T>['onExit'];
+  focus: ListFocus & { prefix: string };
+  count: number;
+  renderCell: FocusListProps<T>['renderCell'];
+  onPress(item: T, pos: number): void;
+  onFocusItem?(item: T, pos: number): void;
+  onExit?: FocusListProps<T>['onExit'];
 }
 
 function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }): ReactElement {
@@ -43,22 +47,38 @@ function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }):
     ctx.focus.reveal.current?.(pos);
     ctx.onFocusItem?.(item, pos);
   }, [ctx, pos, item]);
-  const onBlur = useCallback(() => { if (ctx.focus.getState().focused === pos) ctx.focus.setState({ focused: -1 }); }, [ctx, pos]);
-  const onArrowPress = useCallback((dir: string) => {
-    const edge = dir === 'left' || dir === 'right' || (dir === 'up' && pos === 0) || (dir === 'down' && pos === ctx.count - 1);
-    if (edge) return ctx.onExit ? !ctx.onExit(dir as 'up', pos) : true;
-    // Up and Down go to the next position (it is mounted: the list draws around the focus).
-    void setFocus(`${ctx.focus.prefix}-${dir === 'up' ? pos - 1 : pos + 1}`);
-    return false;
+  const onBlur = useCallback(() => {
+    if (ctx.focus.getState().focused === pos) ctx.focus.setState({ focused: -1 });
   }, [ctx, pos]);
-  const onEnterPress = useCallback((_p: object, d: KeyPressDetails) => {
-    // A held OK repeats: only its first press counts.
-    if (((d?.pressedKeys as Record<string, number> | undefined)?.enter ?? 1) <= 1) ctx.onPress(item, pos);
-  }, [ctx, item, pos]);
+  const onArrowPress = useCallback(
+    (dir: string) => {
+      const edge =
+        dir === 'left' || dir === 'right' || (dir === 'up' && pos === 0) || (dir === 'down' && pos === ctx.count - 1);
+      if (edge) return ctx.onExit ? !ctx.onExit(dir as 'up', pos) : true;
+      // Up and Down go to the next position (it is mounted: the list draws around the focus).
+      void setFocus(`${ctx.focus.prefix}-${dir === 'up' ? pos - 1 : pos + 1}`);
+      return false;
+    },
+    [ctx, pos],
+  );
+  const onEnterPress = useCallback(
+    (_p: object, d: KeyPressDetails) => {
+      // A held OK repeats: only its first press counts.
+      if (((d?.pressedKeys as Record<string, number> | undefined)?.enter ?? 1) <= 1) ctx.onPress(item, pos);
+    },
+    [ctx, item, pos],
+  );
   const { ref } = useFocusable({ focusKey: `${ctx.focus.prefix}-${pos}`, onFocus, onBlur, onArrowPress, onEnterPress });
-  useEffect(() => { ctx.focus.mounted(pos); }, [ctx.focus, pos]);
+  useEffect(() => {
+    ctx.focus.mounted(pos);
+  }, [ctx.focus, pos]);
   return (
-    <Pressable ref={ref} onPress={() => ctx.onPress(item, pos)} accessibilityRole="button" testID={`${ctx.focus.prefix}-${pos}`}>
+    <Pressable
+      ref={ref}
+      onPress={() => ctx.onPress(item, pos)}
+      accessibilityRole="button"
+      testID={`${ctx.focus.prefix}-${pos}`}
+    >
       {ctx.renderCell({ item, pos, focused })}
     </Pressable>
   );
@@ -66,7 +86,19 @@ function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }):
 const Cell = memo(CellImpl) as typeof CellImpl;
 
 export function FocusList<T>(p: FocusListProps<T>): ReactElement {
-  const { items, itemHeight, focus, renderCell, renderAside, onPress, onFocusItem, onExit, initialIndex, inset = 0, testID } = p;
+  const {
+    items,
+    itemHeight,
+    focus,
+    renderCell,
+    renderAside,
+    onPress,
+    onFocusItem,
+    onExit,
+    initialIndex,
+    inset = 0,
+    testID,
+  } = p;
   const list = useRef<LegendListRef>(null);
   const last = useRef(-1);
   useEffect(() => {
@@ -77,23 +109,57 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
       void list.current?.scrollToIndex({ index: pos, animated: false, viewPosition: 0.4 });
     };
     focus.reveal.current = show;
-    return () => { if (focus.reveal.current === show) focus.reveal.current = undefined; };
+    return () => {
+      if (focus.reveal.current === show) focus.reveal.current = undefined;
+    };
   }, [focus]);
-  const ctx = useMemo<Ctx<T>>(() => ({ focus, count: items.length, renderCell, onPress, ...(onFocusItem ? { onFocusItem } : {}), ...(onExit ? { onExit } : {}) }),
-    [focus, items.length, renderCell, onPress, onFocusItem, onExit]);
-  const renderItem = useCallback(({ item, index }: { item: T; index: number }) => (
-    <View style={{ height: itemHeight, paddingLeft: inset, paddingRight: inset, flexDirection: 'row', alignItems: 'center' }}>
-      <View style={{ flex: 1 }}><Cell item={item} pos={index} ctx={ctx} /></View>
-      {renderAside ? renderAside(item, index) : null}
-    </View>
-  ), [ctx, itemHeight, inset, renderAside]);
+  const ctx = useMemo<Ctx<T>>(
+    () => ({
+      focus,
+      count: items.length,
+      renderCell,
+      onPress,
+      ...(onFocusItem ? { onFocusItem } : {}),
+      ...(onExit ? { onExit } : {}),
+    }),
+    [focus, items.length, renderCell, onPress, onFocusItem, onExit],
+  );
+  const renderItem = useCallback(
+    ({ item, index }: { item: T; index: number }) => (
+      <View
+        style={{
+          height: itemHeight,
+          paddingLeft: inset,
+          paddingRight: inset,
+          flexDirection: 'row',
+          alignItems: 'center',
+        }}
+      >
+        <View style={{ flex: 1 }}>
+          <Cell item={item} pos={index} ctx={ctx} />
+        </View>
+        {renderAside ? renderAside(item, index) : null}
+      </View>
+    ),
+    [ctx, itemHeight, inset, renderAside],
+  );
   const fixed = useCallback(() => itemHeight, [itemHeight]);
   const start = initialIndex && initialIndex > 0 && initialIndex < items.length ? initialIndex : 0;
   return (
     <View style={{ flex: 1 }} testID={testID}>
-      <LegendList ref={list} data={items} renderItem={renderItem} keyExtractor={posKey} getFixedItemSize={fixed} estimatedItemSize={itemHeight}
-        recycleItems={false} drawDistance={itemHeight * 2} extraData={items} style={{ flex: 1 }}
-        {...(start ? { initialScrollIndex: { index: start, viewPosition: 0.4 } } : {})} />
+      <LegendList
+        ref={list}
+        data={items}
+        renderItem={renderItem}
+        keyExtractor={posKey}
+        getFixedItemSize={fixed}
+        estimatedItemSize={itemHeight}
+        recycleItems={false}
+        drawDistance={itemHeight * 2}
+        extraData={items}
+        style={{ flex: 1 }}
+        {...(start ? { initialScrollIndex: { index: start, viewPosition: 0.4 } } : {})}
+      />
     </View>
   );
 }

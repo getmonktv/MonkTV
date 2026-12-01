@@ -8,6 +8,24 @@ export const TIZEN_KEYS: KeyMap = {
 
 /** tizen.tvinputdevice names to register; arrows, OK and Back need none. */
 export const TIZEN_REGISTER = [
-  'ChannelUp', 'ChannelDown', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'Info', 'Guide',
-  'MediaPlayPause', 'MediaPlay', 'MediaPause', 'MediaFastForward', 'MediaRewind', 'MediaStop',
+  'ChannelUp',
+  'ChannelDown',
+  '0',
+  '1',
+  '2',
+  '3',
+  '4',
+  '5',
+  '6',
+  '7',
+  '8',
+  '9',
+  'Info',
+  'Guide',
+  'MediaPlayPause',
+  'MediaPlay',
+  'MediaPause',
+  'MediaFastForward',
+  'MediaRewind',
+  'MediaStop',
 ];

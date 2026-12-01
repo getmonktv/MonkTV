@@ -1,9 +1,23 @@
 import type { Dict } from '../../i18n';
 
 export const strings: Dict<{
-  title: string; field: string; placeholder: string; recent: string; clearRecent: string; hint: string; channels: string;
-  titles: string; live: string; movie: string; series: string; noResults: string; noChannels: string; failed: string;
-  loadingChannels: string; short: string; trending: string;
+  title: string;
+  field: string;
+  placeholder: string;
+  recent: string;
+  clearRecent: string;
+  hint: string;
+  channels: string;
+  titles: string;
+  live: string;
+  movie: string;
+  series: string;
+  noResults: string;
+  noChannels: string;
+  failed: string;
+  loadingChannels: string;
+  short: string;
+  trending: string;
 }> = {
   en: {
     title: 'Search',

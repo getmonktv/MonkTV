@@ -12,14 +12,24 @@ import type { Mock } from './helpers';
 vi.mock('@monktv/player', () => ({ support: () => 'yes' }));
 
 let m: Mock;
-beforeAll(async () => { m = await startIptvMock(); });
+beforeAll(async () => {
+  m = await startIptvMock();
+});
 afterAll(async () => {
-  expect(kvWrites.filter((w) => w.toUpperCase().indexOf(STALKER_MAC) >= 0 || w.toUpperCase().indexOf(encodeURIComponent(STALKER_MAC)) >= 0)).toEqual([]);
+  expect(
+    kvWrites.filter(
+      (w) => w.toUpperCase().indexOf(STALKER_MAC) >= 0 || w.toUpperCase().indexOf(encodeURIComponent(STALKER_MAC)) >= 0,
+    ),
+  ).toEqual([]);
   await m.close();
 });
 beforeEach(() => m.reset());
 
-const reason = (p: Promise<unknown>): Promise<string> => p.then(() => 'ok', (e: SourceError | StreamError) => e.reason);
+const reason = (p: Promise<unknown>): Promise<string> =>
+  p.then(
+    () => 'ok',
+    (e: SourceError | StreamError) => e.reason,
+  );
 const calls = (action: string): number => m.stats().apiByAction[`stalker:${action}`] ?? 0;
 /** Channels whose command is already the stream (every third row of the fixture, no temporary-link flag). */
 const direct = (): Set<string> => {
@@ -27,7 +37,9 @@ const direct = (): Set<string> => {
   for (let i = 0; i < 60; i += 3) out.add(String(m.fixture().catalog.liveRow!(i).stream_id));
   return out;
 };
-const web = (on: boolean): void => { (platform as { webSecurity: boolean }).webSecurity = on; };
+const web = (on: boolean): void => {
+  (platform as { webSecurity: boolean }).webSecurity = on;
+};
 
 describe('adding', () => {
   it('a portal address asks for the MAC without any request', async () => {
@@ -38,7 +50,9 @@ describe('adding', () => {
   it('web builds refuse portals before any request', async () => {
     web(true);
     try {
-      expect(await reason(addSource({ url: `${m.url}/stalker_portal/c/`, mac: STALKER_MAC }, signal()))).toBe('blocked-here');
+      expect(await reason(addSource({ url: `${m.url}/stalker_portal/c/`, mac: STALKER_MAC }, signal()))).toBe(
+        'app-only',
+      );
     } finally {
       web(false);
     }
@@ -46,13 +60,17 @@ describe('adding', () => {
   });
 
   it('signs in with the typed MAC (also a bare address), and never asks for a link', async () => {
-    expect(await add({ url: `${m.url}/stalker_portal/c/`, mac: STALKER_MAC.replace(/:/g, '').toLowerCase() })).toMatchObject({ kind: 'stalker', name: m.url.slice(7) });
+    expect(
+      await add({ url: `${m.url}/stalker_portal/c/`, mac: STALKER_MAC.replace(/:/g, '').toLowerCase() }),
+    ).toMatchObject({ kind: 'stalker', name: m.url.slice(7) });
     expect(m.stats().apiByAction).toEqual({ 'stalker:stb.handshake': 1, 'stalker:stb.get_profile': 1 });
     expect((await add({ url: m.url, mac: STALKER_MAC })).kind).toBe('stalker');
   });
 
   it('a pasted portal stream link becomes the portal, without opening the stream', async () => {
-    expect((await add({ url: `${m.url}/play/live.php?mac=${STALKER_MAC}&stream=10001&extension=ts` })).kind).toBe('stalker');
+    expect((await add({ url: `${m.url}/play/live.php?mac=${STALKER_MAC}&stream=10001&extension=ts` })).kind).toBe(
+      'stalker',
+    );
     expect(m.stats().streamOpens).toBe(0);
     expect(m.stats().requests.every((r) => r.cls === 'stalker')).toBe(true);
   });
@@ -61,7 +79,9 @@ describe('adding', () => {
     expect(await reason(addSource({ url: `${m.url}/c/`, mac: '00:1A:79:00:00:01' }, signal()))).toBe('auth');
     expect(await reason(addSource({ url: `${m.url}/x/profile=1/c/`, mac: STALKER_MAC }, signal()))).toBe('expired');
     expect(await reason(addSource({ url: `${m.url}/x/login=1/c/`, mac: STALKER_MAC }, signal()))).toBe('auth');
-    expect((await add({ url: `${m.url}/x/login=1/c/`, mac: STALKER_MAC, user: 'stbuser', pass: 'stbpass' })).kind).toBe('stalker');
+    expect((await add({ url: `${m.url}/x/login=1/c/`, mac: STALKER_MAC, user: 'stbuser', pass: 'stbpass' })).kind).toBe(
+      'stalker',
+    );
   });
 });
 
@@ -78,7 +98,11 @@ describe('a synced portal', { timeout: 30_000 }, () => {
   it('lists channels with their genres', async () => {
     const ch = await src.channels!(signal());
     expect(ch.length).toBeGreaterThan(30);
-    expect(ch[0]).toMatchObject({ id: expect.stringMatching(/^\d+$/), name: expect.any(String), number: expect.any(Number) });
+    expect(ch[0]).toMatchObject({
+      id: expect.stringMatching(/^\d+$/),
+      name: expect.any(String),
+      number: expect.any(Number),
+    });
   });
 
   it('finds a film by tmdb id and a show by title', async () => {
@@ -86,7 +110,10 @@ describe('a synced portal', { timeout: 30_000 }, () => {
     let j = 0;
     while (!(Number(cat.vodRow!(j, 0).tmdb) > 0)) j++;
     const r = cat.vodRow!(j, 0);
-    const c = await src.find({ type: 'movie', tmdb: Number(r.tmdb), titles: [String(r.title)], year: Number(r.year) }, signal());
+    const c = await src.find(
+      { type: 'movie', tmdb: Number(r.tmdb), titles: [String(r.title)], year: Number(r.year) },
+      signal(),
+    );
     expect(c[0]).toMatchObject({ key: `m:${r.stream_id}`, sure: true });
     const show = cat.seriesName!(0) as unknown as { title: string };
     const e = await src.find({ type: 'series', titles: [show.title], season: 1, episode: 1 }, signal());
@@ -98,7 +125,12 @@ describe('a synced portal', { timeout: 30_000 }, () => {
   it('stream() asks for a new link every time and sends only the User-Agent', async () => {
     const temp = (await src.channels!(signal())).filter((c) => !direct().has(c.id))[0]!;
     const a = await src.stream(temp.id, signal());
-    expect(a).toEqual({ url: expect.stringMatching(new RegExp(`^${m.url}/live/stbuser/stbpass/${temp.id}\\.ts\\?play_token=`)), format: 'ts', live: true, headers: { 'User-Agent': expect.stringMatching(/MAG200/) } });
+    expect(a).toEqual({
+      url: expect.stringMatching(new RegExp(`^${m.url}/live/stbuser/stbpass/${temp.id}\\.ts\\?play_token=`)),
+      format: 'ts',
+      live: true,
+      headers: { 'User-Agent': expect.stringMatching(/MAG200/) },
+    });
     await src.stream(temp.id, signal());
     expect(calls('itv.create_link')).toBe(2);
     const film = await src.stream(`m:${m.fixture().catalog.vodRow!(0, 0).stream_id}`, signal());
@@ -135,8 +167,14 @@ describe('commands with a login in them', { timeout: 30_000 }, () => {
     (platform as { fetch: typeof fetch }).fetch = async (u, i) => {
       const res = await orig(u, i);
       if (!/action=get_all_channels/.test(String(u))) return res;
-      const j = await res.json() as { js: { data: Array<Record<string, unknown>> } };
-      Object.assign(j.js.data[0]!, { cmd: `ffmpeg ${link}`, use_http_tmp_link: 0, wowza_tmp_link: 0, flussonic_tmp_link: 0, nginx_secure_link: 0 });
+      const j = (await res.json()) as { js: { data: Array<Record<string, unknown>> } };
+      Object.assign(j.js.data[0]!, {
+        cmd: `ffmpeg ${link}`,
+        use_http_tmp_link: 0,
+        wowza_tmp_link: 0,
+        flussonic_tmp_link: 0,
+        nginx_secure_link: 0,
+      });
       return new Response(JSON.stringify(j), { status: 200, headers: { 'Content-Type': 'application/json' } });
     };
     let src: Source;

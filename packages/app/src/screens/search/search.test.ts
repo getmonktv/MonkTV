@@ -1,18 +1,33 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Channel, Source } from '@monktv/sources';
 import { testKv } from '../../../test/kv';
-import { DEBOUNCE_MS, createRecent, createSearchRunner, fold, indexChannels, matchChannels, type Outcome } from './model';
+import {
+  DEBOUNCE_MS,
+  createRecent,
+  createSearchRunner,
+  fold,
+  indexChannels,
+  matchChannels,
+  type Outcome,
+} from './model';
 
 describe('search runner', () => {
-  beforeEach(() => { vi.useFakeTimers(); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   function setup() {
     const calls: Array<{ q: string; signal: AbortSignal; resolve(v: string[]): void; reject(e: unknown): void }> = [];
     const queries: string[] = [];
     const results: Array<[string, Outcome<string[]>]> = [];
     const runner = createSearchRunner<string[]>({
-      run: (q, signal) => new Promise((resolve, reject) => { calls.push({ q, signal, resolve, reject }); }),
+      run: (q, signal) =>
+        new Promise((resolve, reject) => {
+          calls.push({ q, signal, resolve, reject });
+        }),
       onQuery: (q) => queries.push(q),
       onResult: (q, o) => results.push([q, o]),
     });
@@ -78,8 +93,15 @@ describe('search runner', () => {
 });
 
 describe('channel matching', () => {
-  const src = (id: string): Source => ({ entry: { id, kind: 'm3u', name: id, enabled: true }, find: async () => [], stream: async () => { throw new Error('no'); } });
-  const a = src('a'), b = src('b');
+  const src = (id: string): Source => ({
+    entry: { id, kind: 'm3u', name: id, enabled: true },
+    find: async () => [],
+    stream: async () => {
+      throw new Error('no');
+    },
+  });
+  const a = src('a'),
+    b = src('b');
   const ch = (id: string, name: string, more: Partial<Channel> = {}): Channel => ({ id, name, ...more });
 
   it('folds case, accents and punctuation', () => {
@@ -91,8 +113,11 @@ describe('channel matching', () => {
   });
 
   it('needs every word, ranks number, then prefix, then word start, keeping the source order', () => {
-    const all = indexChannels(a, [ch('1', 'IT: Rai 1 HD', { number: 1 }), ch('2', 'Rai Sport'), ch('3', 'Sport Italia'), ch('4', 'Grai 1')], false)
-      .concat(indexChannels(b, [ch('5', 'RAI 1'), ch('6', 'Canale 5')], false));
+    const all = indexChannels(
+      a,
+      [ch('1', 'IT: Rai 1 HD', { number: 1 }), ch('2', 'Rai Sport'), ch('3', 'Sport Italia'), ch('4', 'Grai 1')],
+      false,
+    ).concat(indexChannels(b, [ch('5', 'RAI 1'), ch('6', 'Canale 5')], false));
     expect(matchChannels(all, 'rai 1').map((h) => h.channel.id)).toEqual(['5', '1', '4']);
     expect(matchChannels(all, 'rai').map((h) => h.channel.id)).toEqual(['2', '5', '1', '4']);
     expect(matchChannels(all, '1').map((h) => h.channel.id)[0]).toBe('1');

@@ -2,7 +2,12 @@
 // from them while its field is empty.
 import type { Catalog, Title } from '@monktv/catalog';
 
-export interface RowData { titles: Title[]; page: number; done: boolean; failed?: boolean }
+export interface RowData {
+  titles: Title[];
+  page: number;
+  done: boolean;
+  failed?: boolean;
+}
 
 export const loadedRows = new WeakMap<Catalog, Readonly<Record<string, RowData>>>();
 

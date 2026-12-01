@@ -4,7 +4,14 @@
 // - tizen/webos: classic scripts for Chromium 68 (plugin-legacy with usage-based core-js polyfills), base './', no
 //   crossorigin attributes (a file: page has origin "null"), every chunk lowered to ES2017, no source maps.
 import { fileURLToPath } from 'node:url';
-import { defineConfig, defaultClientConditions, defaultServerConditions, loadEnv, transformWithEsbuild, type Plugin } from 'vite';
+import {
+  defineConfig,
+  defaultClientConditions,
+  defaultServerConditions,
+  loadEnv,
+  transformWithEsbuild,
+  type Plugin,
+} from 'vite';
 import react from '@vitejs/plugin-react';
 import legacy from '@vitejs/plugin-legacy';
 
@@ -32,7 +39,12 @@ const lowerToEs2017 = (): Plugin => ({
   async renderChunk(code, chunk) {
     if (!/-legacy[-.]/.test(chunk.fileName)) return null;
     // iife: the inlined helpers stay inside the chunk (classic scripts share one global scope).
-    const r = await transformWithEsbuild(code, chunk.fileName, { loader: 'js', target: 'es2017', format: 'iife', sourcemap: false });
+    const r = await transformWithEsbuild(code, chunk.fileName, {
+      loader: 'js',
+      target: 'es2017',
+      format: 'iife',
+      sourcemap: false,
+    });
     return { code: r.code, map: null };
   },
 });
@@ -47,7 +59,19 @@ const tizenWebapis = (): Plugin => ({
 });
 
 /** react-native-web packages ship `.web.js` files beside their native ones. */
-const EXTENSIONS = ['.web.tsx', '.web.ts', '.web.mjs', '.web.js', '.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'];
+const EXTENSIONS = [
+  '.web.tsx',
+  '.web.ts',
+  '.web.mjs',
+  '.web.js',
+  '.mjs',
+  '.js',
+  '.mts',
+  '.ts',
+  '.jsx',
+  '.tsx',
+  '.json',
+];
 
 export default defineConfig(({ mode }) => {
   const target = targetOf(mode);
@@ -66,7 +90,10 @@ export default defineConfig(({ mode }) => {
       alias: [
         { find: /^react-native$/, replacement: 'react-native-web' },
         // react-native-svg's web image helper: react-native-web keeps the asset registry.
-        { find: /^@react-native\/assets-registry\/registry$/, replacement: 'react-native-web/dist/modules/AssetRegistry' },
+        {
+          find: /^@react-native\/assets-registry\/registry$/,
+          replacement: 'react-native-web/dist/modules/AssetRegistry',
+        },
       ],
       extensions: EXTENSIONS,
       dedupe: ['react', 'react-dom', 'react-native-web'],

@@ -14,8 +14,17 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, '../../../../test-results/player-browser');
 const MEDIA = join(HERE, '../../../../test-streams');
 const PASS = encodeURIComponent('p@ss/1');
-interface Stats { maxStreams: number; stream458: number; streamOpens: number }
-interface Mock { url: string; stats(): Stats; reset(): void; close(): Promise<void> }
+interface Stats {
+  maxStreams: number;
+  stream458: number;
+  streamOpens: number;
+}
+interface Mock {
+  url: string;
+  stats(): Stats;
+  reset(): void;
+  close(): Promise<void>;
+}
 type Result = { ok: true } | { ok: false; superseded?: true; failure?: { reason: string; status?: number } } | null;
 
 let mock: Mock;
@@ -26,31 +35,64 @@ const webkit = () => test.info().project.name === 'webkit';
 
 test.beforeAll(async () => {
   mock = (await startMock({ port: 0, port2: 0, httpsPort: false })) as Mock;
-  const api = (a: string) => fetch(`${mock.url}/player_api.php?username=u1&password=${PASS}&action=${a}`).then((r) => r.json()) as Promise<Array<{ stream_id: number }>>;
+  const api = (a: string) =>
+    fetch(`${mock.url}/player_api.php?username=u1&password=${PASS}&action=${a}`).then((r) => r.json()) as Promise<
+      Array<{ stream_id: number }>
+    >;
   live = (await api('get_live_streams')).slice(0, 4).map((s) => s.stream_id);
   vod = (await api('get_vod_streams'))[0]!.stream_id;
   const out = await build({
-    configFile: false, logLevel: 'silent', root: HERE, define: { 'process.env.NODE_ENV': '"production"' },
-    build: { write: false, minify: false, lib: { entry: join(HERE, 'harness.ts'), formats: ['iife'], name: 'harness' }, rollupOptions: { output: { inlineDynamicImports: true } } },
+    configFile: false,
+    logLevel: 'silent',
+    root: HERE,
+    define: { 'process.env.NODE_ENV': '"production"' },
+    build: {
+      write: false,
+      minify: false,
+      lib: { entry: join(HERE, 'harness.ts'), formats: ['iife'], name: 'harness' },
+    },
   });
   bundle = ((Array.isArray(out) ? out[0] : out) as { output: Array<{ code?: string }> }).output[0]!.code!;
 });
-test.afterAll(async () => { await mock?.close(); });
+test.afterAll(async () => {
+  await mock?.close();
+});
 
 async function harness(page: Page) {
   // Served on the mock's own origin: a public page may not reach localhost (Private Network Access).
-  await page.route(`${mock.url}/__harness/**`, (route) => route.fulfill(route.request().url().endsWith('.js')
-    ? { contentType: 'text/javascript', body: bundle }
-    : { contentType: 'text/html', body: '<!doctype html><body style="margin:0;background:#000"><video style="width:640px;height:360px"></video><script src="/__harness/h.js"></script>' }));
+  await page.route(`${mock.url}/__harness/**`, (route) =>
+    route.fulfill(
+      route.request().url().endsWith('.js')
+        ? { contentType: 'text/javascript', body: bundle }
+        : {
+            contentType: 'text/html',
+            body: '<!doctype html><body style="margin:0;background:#000"><video style="width:640px;height:360px"></video><script src="/__harness/h.js"></script>',
+          },
+    ),
+  );
   await page.goto(`${mock.url}/__harness/`);
   await page.waitForFunction(() => 'H' in window);
 }
 
 const open = (page: Page, url: string, format: string, isLive: boolean) =>
-  page.evaluate(([u, f, l]) => { void (window as any).H.open(u, f, l); return (window as any).H.results.length - 1; }, [url, format, isLive] as const);
-const result = (page: Page, i: number) => page.waitForFunction((k) => (window as any).H.results[k], i).then((h) => h.jsonValue() as Promise<Result>);
+  page.evaluate(
+    ([u, f, l]) => {
+      void (window as any).H.open(u, f, l);
+      return (window as any).H.results.length - 1;
+    },
+    [url, format, isLive] as const,
+  );
+const result = (page: Page, i: number) =>
+  page.waitForFunction((k) => (window as any).H.results[k], i).then((h) => h.jsonValue() as Promise<Result>);
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms);
-const short = (r: Result) => (!r ? 'pending' : r.ok ? 'ok' : r.superseded ? 'superseded' : `${r.failure!.reason}${r.failure!.status ? ` ${r.failure!.status}` : ''}`);
+const short = (r: Result) =>
+  !r
+    ? 'pending'
+    : r.ok
+      ? 'ok'
+      : r.superseded
+        ? 'superseded'
+        : `${r.failure!.reason}${r.failure!.status ? ` ${r.failure!.status}` : ''}`;
 
 /** Every stream request the pages send, in the order the browser reported them. */
 function watch(...pages: Page[]) {
@@ -64,25 +106,41 @@ function watch(...pages: Page[]) {
       const sid = /\/hlsr\/(s[0-9a-z]+)\//.exec(req.url())?.[1];
       all.push({ req, key: sid ?? `#${all.length}`, t0: ++seq, t1: Infinity });
     });
-    const end = (req: Request) => { const r = all.find((x) => x.req === req); if (r && r.t1 === Infinity) r.t1 = ++seq; };
+    const end = (req: Request) => {
+      const r = all.find((x) => x.req === req);
+      if (r && r.t1 === Infinity) r.t1 = ++seq;
+    };
     page.on('requestfinished', end);
     page.on('requestfailed', end);
     page.on('response', (res) => {
       const r = all.find((x) => x.req === res.request());
       if (r) r.status = res.status();
-      if (/\.m3u8$/.test(new URL(res.url()).pathname) && res.ok()) sids.set(res.request(), res.text().then((t) => /\/hlsr\/(s[0-9a-z]+)\//.exec(t)?.[1], () => undefined));
+      if (/\.m3u8$/.test(new URL(res.url()).pathname) && res.ok())
+        sids.set(
+          res.request(),
+          res.text().then(
+            (t) => /\/hlsr\/(s[0-9a-z]+)\//.exec(t)?.[1],
+            () => undefined,
+          ),
+        );
     });
   }
   return {
     all,
     /** Pairs of requests of different streams that were open at once. */
     async overlaps() {
-      for (const r of all) { const sid = await sids.get(r.req); if (sid) r.key = sid; } // a playlist joins its session
+      for (const r of all) {
+        const sid = await sids.get(r.req);
+        if (sid) r.key = sid;
+      } // a playlist joins its session
       const out: string[] = [];
-      for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) {
-        const a = all[j]!, b = all[i]!;
-        if (a.key !== b.key && b.t0 < a.t1 && a.t0 < b.t1) out.push(`${new URL(a.req.url()).pathname.slice(-24)} / ${new URL(b.req.url()).pathname.slice(-24)}`);
-      }
+      for (let i = 0; i < all.length; i++)
+        for (let j = 0; j < i; j++) {
+          const a = all[j]!,
+            b = all[i]!;
+          if (a.key !== b.key && b.t0 < a.t1 && a.t0 < b.t1)
+            out.push(`${new URL(a.req.url()).pathname.slice(-24)} / ${new URL(b.req.url()).pathname.slice(-24)}`);
+        }
       return out;
     },
   };
@@ -90,7 +148,8 @@ function watch(...pages: Page[]) {
 
 async function scenario(page: Page, toggles: string, name: string) {
   const base = `${mock.url}/x/${encodeURIComponent(toggles)}`;
-  const channel = (k: number, hls: boolean) => `${base}/live/u1/${PASS}/${live[k % live.length]}.${hls ? 'm3u8' : 'ts'}`;
+  const channel = (k: number, hls: boolean) =>
+    `${base}/live/u1/${PASS}/${live[k % live.length]}.${hls ? 'm3u8' : 'ts'}`;
   await harness(page);
   mock.reset();
   const seen = watch(page);
@@ -105,7 +164,10 @@ async function scenario(page: Page, toggles: string, name: string) {
   }
   const zapLast = await result(page, last);
   await pause(page, 2500);
-  const zapPlayback = await page.evaluate(() => { const v = document.querySelector('video')!; return { t: v.currentTime, ready: v.readyState }; });
+  const zapPlayback = await page.evaluate(() => {
+    const v = document.querySelector('video')!;
+    return { t: v.currentTime, ready: v.readyState };
+  });
   await page.screenshot({ path: join(OUT, `${name}-${test.info().project.name}-zap.png`) });
   const zap458 = mock.stats().stream458;
 
@@ -115,7 +177,10 @@ async function scenario(page: Page, toggles: string, name: string) {
   const mp4Result = await result(page, mp4);
   const seeks: number[] = [];
   if (mp4Result?.ok) {
-    for (const t of [15, 3, 18, 8, 12, 1, 17, 5, 10]) { await page.evaluate((s) => (window as any).H.playback.seek(s), t); await pause(page, 350); }
+    for (const t of [15, 3, 18, 8, 12, 1, 17, 5, 10]) {
+      await page.evaluate((s) => (window as any).H.playback.seek(s), t);
+      await pause(page, 350);
+    }
     await pause(page, 2000);
     seeks.push(await page.evaluate(() => document.querySelector('video')!.currentTime));
     await page.screenshot({ path: join(OUT, `${name}-${test.info().project.name}-mp4.png`) });
@@ -126,9 +191,20 @@ async function scenario(page: Page, toggles: string, name: string) {
   const results = (await page.evaluate(() => (window as any).H.results)) as Result[];
   const stats = mock.stats();
   const report = {
-    toggles, maxStreams: stats.maxStreams, stream458: stats.stream458, zap458, mp4458: stats.stream458 - zap458, streamOpens: stats.streamOpens,
-    mp4Requests: seen.all.length - mp4Before, overlaps: await seen.overlaps(), zapLast, zapPlayback, mp4Result, positionAfterSeeks: seeks[0],
-    finalState: { status: finalState.status, failure: finalState.failure }, results: results.map(short),
+    toggles,
+    maxStreams: stats.maxStreams,
+    stream458: stats.stream458,
+    zap458,
+    mp4458: stats.stream458 - zap458,
+    streamOpens: stats.streamOpens,
+    mp4Requests: seen.all.length - mp4Before,
+    overlaps: await seen.overlaps(),
+    zapLast,
+    zapPlayback,
+    mp4Result,
+    positionAfterSeeks: seeks[0],
+    finalState: { status: finalState.status, failure: finalState.failure },
+    results: results.map(short),
   };
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, `${name}-${test.info().project.name}.json`), JSON.stringify(report, null, 1));
@@ -174,12 +250,34 @@ async function fakePanel(page: Page, refuse: (path: string) => boolean) {
   const variant = readFileSync(join(MEDIA, 'hls_live_src/index.m3u8'), 'utf8');
   await page.route(`${mock.url}/__fake/**`, (route: Route) => {
     const path = new URL(route.request().url()).pathname.replace('/__fake/', '');
-    const reply = (status: number, contentType: string, body: string | Buffer) => { log.push({ path, status }); return route.fulfill({ status, contentType, body, headers: { 'Access-Control-Allow-Origin': '*' } }); };
+    const reply = (status: number, contentType: string, body: string | Buffer) => {
+      log.push({ path, status });
+      return route.fulfill({ status, contentType, body, headers: { 'Access-Control-Allow-Origin': '*' } });
+    };
     if (refuse(path)) return reply(458, 'text/plain', 'Max connections reached');
-    if (path === 'master.m3u8') return reply(200, 'application/vnd.apple.mpegurl', ['#EXTM3U', ...[0, 1, 2].map((v) => `#EXT-X-STREAM-INF:BANDWIDTH=${(v + 1) * 800000},RESOLUTION=640x360\nv${v}/index.m3u8`), ''].join('\n'));
+    if (path === 'master.m3u8')
+      return reply(
+        200,
+        'application/vnd.apple.mpegurl',
+        [
+          '#EXTM3U',
+          ...[0, 1, 2].map(
+            (v) => `#EXT-X-STREAM-INF:BANDWIDTH=${(v + 1) * 800000},RESOLUTION=640x360\nv${v}/index.m3u8`,
+          ),
+          '',
+        ].join('\n'),
+      );
     if (/^v\d\/index\.m3u8$/.test(path)) return reply(200, 'application/vnd.apple.mpegurl', variant);
     const seg = /^v\d\/(s_\d{3}\.ts)$/.exec(path)?.[1];
     if (seg) return reply(200, 'video/mp2t', readFileSync(join(MEDIA, 'hls_live_src', seg)));
+    // A VOD master with alternate audio renditions (EXT-X-MEDIA), as the repo's test stream has it.
+    const alt = /^alt\/([\w.]+)$/.exec(path)?.[1];
+    if (alt)
+      return reply(
+        200,
+        alt.endsWith('.ts') ? 'video/mp2t' : 'application/vnd.apple.mpegurl',
+        readFileSync(join(MEDIA, 'hls_ts', alt)),
+      );
     if (path === 'placeholder.ts') return reply(200, 'video/mp4', readFileSync(join(MEDIA, 'mp4_h264_aac.mp4')));
     if (path === 'page.ts') return reply(200, 'text/html', '<html><body>Max connections</body></html>');
     return reply(404, 'text/plain', 'not found');
@@ -207,6 +305,23 @@ for (const [name, refuse] of [
   });
 }
 
+test('HLS with alternate audio renditions plays (an append without buffer growth is not fatal)', async ({ page }) => {
+  await harness(page);
+  await fakePanel(page, () => false);
+  const r = await result(page, await open(page, `${mock.url}/__fake/alt/master.m3u8`, 'hls', false));
+  expect(r).toEqual({ ok: true });
+  // Headless WebKit buffers this stream but its clock stays at 0.18 s, the single variant alone too (measured).
+  if (webkit())
+    await page.waitForFunction(() => document.querySelector('video')!.readyState >= 3, undefined, { timeout: 15_000 });
+  else
+    await page.waitForFunction(() => document.querySelector('video')!.currentTime > 3, undefined, { timeout: 15_000 });
+  const state = await page.evaluate(() => (window as any).H.playback.state());
+  expect(state.status).not.toBe('failed');
+  expect(state.audio.length).toBe(2);
+  await page.screenshot({ path: join(OUT, `hls-alt-audio-${test.info().project.name}.png`) });
+  await page.evaluate(() => (window as any).H.playback.close());
+});
+
 test('TS: an "already connected" placeholder video or a page is a refusal, not a hang', async ({ page }) => {
   await harness(page);
   await fakePanel(page, () => false);
@@ -227,7 +342,9 @@ test('two tabs that open at the same moment never stream at once', async ({ brow
   const [ia, ib] = await Promise.all([open(a, url, 'ts', true), open(b, url, 'ts', true)]);
   await Promise.all([result(a, ia), result(b, ib)]);
   await pause(a, 1500);
-  const states = await Promise.all([a, b].map((p) => p.evaluate(() => (window as any).H.playback.state().status as string)));
+  const states = await Promise.all(
+    [a, b].map((p) => p.evaluate(() => (window as any).H.playback.state().status as string)),
+  );
   await Promise.all([a, b].map((p) => p.evaluate(() => (window as any).H.playback.close())));
   await pause(a, 300);
   expect(mock.stats().stream458).toBe(0);

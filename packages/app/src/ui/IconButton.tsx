@@ -26,22 +26,60 @@ export interface IconButtonProps {
   hint?: boolean;
 }
 
-export const IconButton = memo(function IconButton({ icon, label, onPress, focusKey, testID, on, dim, primary, overVideo, turn, size, hint }: IconButtonProps): ReactElement {
+export const IconButton = memo(function IconButton({
+  icon,
+  label,
+  onPress,
+  focusKey,
+  testID,
+  on,
+  dim,
+  primary,
+  overVideo,
+  turn,
+  size,
+  hint,
+}: IconButtonProps): ReactElement {
   const u = useUi();
   const { ref, focused, press } = usePress({ onPress, ...(focusKey ? { focusKey } : {}) });
   const d = size ?? u.button;
   const bg = primary ? color.saffron : on ? color.bone : overVideo ? scrim(0.55) : color.stone;
   const fg = primary || on ? color.ink : color.bone;
   return (
-    <Pressable ref={ref} onPress={press} accessibilityRole="button" accessibilityLabel={label} aria-pressed={on} aria-disabled={dim}
-      testID={testID ?? focusKey} style={[{ width: d, height: d, borderRadius: d / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: bg, opacity: dim ? 0.4 : 1 }, lifted(u, focused)]}>
+    <Pressable
+      ref={ref}
+      onPress={press}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      aria-pressed={on}
+      aria-disabled={dim}
+      testID={testID ?? focusKey}
+      style={[
+        {
+          width: d,
+          height: d,
+          borderRadius: d / 2,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: bg,
+          opacity: dim ? 0.4 : 1,
+        },
+        lifted(u, focused),
+      ]}
+    >
       <View style={turn ? { transform: [{ rotate: `${turn}deg` }] } : null}>
         <Icon name={icon} size={Math.round(d * 0.46)} color={fg} />
       </View>
       <Ring u={u} radius={d / 2} on={focused} />
-      {hint && focused
-        ? <Text variant="caption" numberOfLines={1} style={{ position: 'absolute', top: d + u.px(12), right: 0, width: u.px(320), textAlign: 'right' }}>{label}</Text>
-        : null}
+      {hint && focused ? (
+        <Text
+          variant="caption"
+          numberOfLines={1}
+          style={{ position: 'absolute', top: d + u.px(12), right: 0, width: u.px(320), textAlign: 'right' }}
+        >
+          {label}
+        </Text>
+      ) : null}
     </Pressable>
   );
 });

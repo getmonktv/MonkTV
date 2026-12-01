@@ -1,0 +1,389 @@
+// Scrolling on a slow TV, measured like a user with a remote. For each CPU throttle rate:
+// - key → second frame: from the keydown to the frame after the first frame that shows the focus ring on its new owner
+//   (the ring as drawn, never document.activeElement), p50/p90 over 60 presses on Home (Down, then Right), the Movies
+//   grid and the Live list;
+// - mounted cells after each run;
+// - a key held at 20 Hz: no image request may start until 120 ms after the last key;
+// - warm start: navigation to the first focus ring and to the first card, then Down to the first focused card.
+// Budgets (p90) are soft at 1× (50 ms) and 6× (100 ms); 20× is reported only.
+import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { addPanel, offline, stats } from '../e2e/helpers';
+
+const RATES = (process.env.MONKTV_PERF_RATES || '1,6,20').split(',').map(Number);
+const BUDGET: Record<number, number> = { 1: 50, 6: 100 };
+const OUT = join(process.cwd(), 'test-results', 'perf');
+/** An LG webOS 5 TV: the build counts it as slow (lowEnd) and as a TV. */
+const UA68 =
+  'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/68.0.3440.106 Safari/537.36 WebAppManager';
+
+test.use({ viewport: { width: 1920, height: 1080 }, userAgent: UA68 });
+
+declare global {
+  interface Window {
+    __perf: {
+      owner: string | null;
+      ringAt: number;
+      presses: Press[];
+      keys: number[];
+      images: [number, string][];
+    };
+  }
+}
+interface Press {
+  key: string;
+  t0: number;
+  from: string | null;
+  to: string | null;
+  moved: boolean;
+  ms: number;
+}
+
+/** In the page before the app: who draws the ring, each key's timing, image requests. */
+function probe(): void {
+  const w = window;
+  w.__perf = { owner: null, ringAt: -1, presses: [], keys: [], images: [] };
+  const P = w.__perf;
+  // The ring: an absolute view with a saffron border (ui/press.tsx Ring). Its owner: the nearest test id above it.
+  const RING = 'div[style*="244, 166, 42"]';
+  const ownerNow = (): string | null => {
+    const all = document.querySelectorAll(RING);
+    for (let i = 0; i < all.length; i++) {
+      const s = all[i]!.getAttribute('style') || '';
+      if (s.indexOf('absolute') < 0 || s.indexOf('border') < 0) continue;
+      let e = all[i]!.parentElement;
+      while (e && !e.getAttribute('data-testid')) e = e.parentElement;
+      return e ? e.getAttribute('data-testid') : '?';
+    }
+    return null;
+  };
+  const hasRing = (n: Node): boolean =>
+    n.nodeType === 1 && ((n as Element).matches(RING) || !!(n as Element).querySelector(RING));
+  // Only a batch that adds or removes a ring can move it: the page is not searched on every mutation.
+  new MutationObserver((ms) => {
+    if (
+      !ms.some(
+        (m) => Array.prototype.some.call(m.addedNodes, hasRing) || Array.prototype.some.call(m.removedNodes, hasRing),
+      )
+    )
+      return;
+    const o = ownerNow();
+    if (o === P.owner) return;
+    P.owner = o;
+    if (o && P.ringAt < 0) P.ringAt = performance.now();
+  }).observe(document, { childList: true, subtree: true });
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      const before = P.owner;
+      const rec: Press = { key: e.key, t0: e.timeStamp, from: before, to: null, moved: false, ms: -1 };
+      P.presses.push(rec);
+      P.keys.push(performance.now());
+      let frame = 0,
+        seen = -1;
+      const step = (): void => {
+        frame++;
+        if (P.presses[P.presses.length - 1] !== rec) return;
+        if (seen < 0 && P.owner !== before) {
+          seen = frame;
+          rec.moved = true;
+          rec.to = P.owner;
+        } else if (seen > 0) {
+          rec.ms = performance.now() - rec.t0;
+          return;
+        }
+        if (frame < 600) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    },
+    true,
+  );
+  try {
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries())
+        if (/^https:\/\/(image\.tmdb\.org|images\.metahub\.space)\/|\/logos\//.test(e.name))
+          P.images.push([e.startTime, e.name]);
+    }).observe({ entryTypes: ['resource'] });
+  } catch (_e) {
+    /* no resource timing */
+  }
+}
+
+const q = (a: number[], f: number): number => {
+  const s = [...a].sort((x, y) => x - y);
+  return s.length ? +s[Math.min(s.length - 1, Math.ceil(f * s.length) - 1)]!.toFixed(1) : NaN;
+};
+const owner = (page: Page): Promise<string | null> => page.evaluate(() => window.__perf.owner);
+const settle = (page: Page, ms: number): Promise<void> => page.waitForTimeout(ms);
+
+/** The webOS remote's Back (key code 461). */
+const back = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    for (const type of ['keydown', 'keyup']) {
+      const e = new KeyboardEvent(type, { key: 'GoBack', bubbles: true, cancelable: true });
+      Object.defineProperty(e, 'keyCode', { get: () => 461 });
+      document.body.dispatchEvent(e);
+    }
+  });
+
+async function waitOwner(page: Page, re: RegExp, timeout = 60_000): Promise<void> {
+  await page.waitForFunction((src) => new RegExp(src).test(window.__perf.owner || ''), re.source, {
+    timeout,
+    polling: 50,
+  });
+}
+
+/** One press, then wait until the ring moved (or `ms` passed). Presses are 150 ms apart at least, like a person's: slow
+ *  devices drop presses closer than 100 ms (norigin's key throttle). */
+async function step(page: Page, key: string, ms = 10_000): Promise<boolean> {
+  await settle(page, 150);
+  const before = await owner(page);
+  await page.keyboard.press(key);
+  return page
+    .waitForFunction((b) => window.__perf.owner !== b, before, { timeout: ms, polling: 30 })
+    .then(
+      () => true,
+      () => false,
+    );
+}
+
+const SECTIONS = ['home', 'movies', 'series', 'live', 'guide', 'search', 'settings'];
+async function openSection(page: Page, id: string): Promise<void> {
+  for (let i = 0; i < 6 && !/^menu-/.test((await owner(page)) || ''); i++) {
+    await back(page);
+    await settle(page, 700);
+  }
+  const from = SECTIONS.indexOf(((await owner(page)) || 'menu-home').slice(5));
+  const to = SECTIONS.indexOf(id);
+  for (let i = 0; i < Math.abs(to - from); i++) {
+    await step(page, to > from ? 'ArrowDown' : 'ArrowUp');
+    await settle(page, 200);
+  }
+  expect(await owner(page)).toBe(`menu-${id}`);
+  await page.keyboard.press('Enter');
+}
+
+interface Run {
+  presses: number;
+  moved: number;
+  p50: number;
+  p90: number;
+  max: number;
+  slowest: string[];
+  nextKey: string;
+}
+/** 60 presses, each waited for and followed by `gap` ms (a user stepping through). `next` picks the key and bounces
+ *  at an edge (a press that did not move). */
+async function keyRun(
+  page: Page,
+  next: (i: number, prev: string | undefined, moved: boolean) => string,
+  n = 60,
+  gap = 250,
+): Promise<Run> {
+  await page.evaluate(() => {
+    window.__perf.presses = [];
+  });
+  let key: string | undefined,
+    moved = true;
+  for (let i = 0; i < n; i++) {
+    key = next(i, key, moved);
+    await page.keyboard.press(key);
+    await page.waitForFunction(
+      (k) => {
+        const r = window.__perf.presses[k];
+        return !!r && (r.ms >= 0 || performance.now() - r.t0 > 4000);
+      },
+      i,
+      { timeout: 30_000, polling: 20 },
+    );
+    moved = await page.evaluate((k) => window.__perf.presses[k]!.moved, i);
+    await settle(page, gap);
+  }
+  const all = await page.evaluate(() => window.__perf.presses);
+  const ms = all.filter((r) => r.moved && r.ms >= 0).map((r) => r.ms);
+  const slowest = all
+    .filter((r) => r.moved && r.ms >= 0)
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, 5)
+    .map((r) => `${Math.round(r.ms)} ms ${r.key.replace('Arrow', '')} ${r.from} → ${r.to}`);
+  return {
+    presses: n,
+    moved: ms.length,
+    p50: q(ms, 0.5),
+    p90: q(ms, 0.9),
+    max: q(ms, 1),
+    slowest,
+    nextKey: next(n, key, moved),
+  };
+}
+const bounce =
+  (a: string, b: string) =>
+  (_i: number, prev: string | undefined, moved: boolean): string =>
+    !prev ? a : moved ? prev : prev === a ? b : a;
+
+interface Held {
+  keys: number;
+  maxGapMs: number;
+  early: number;
+  after: number;
+  earlyAt: string[];
+}
+/** A key held at 20 Hz like a remote: repeats leave on a 20 Hz clock whatever the page is doing (a busy page finds them
+ *  queued), then one keyup and 1.5 s of rest. `early`: image requests that started before 120 ms passed since the last
+ *  key the page handled; `after`: those that started later. `maxGapMs`: the longest wait between two handled keys. */
+async function held(page: Page, key: string, n = 20): Promise<Held> {
+  await settle(page, 1500);
+  const from = await owner(page);
+  await page.evaluate(() => {
+    window.__perf.keys = [];
+    window.__perf.images = [];
+  });
+  const sent: Promise<void>[] = [];
+  for (let i = 0; i < n; i++) {
+    sent.push(page.keyboard.down(key));
+    await settle(page, 50);
+  }
+  await Promise.all(sent);
+  await page.keyboard.up(key);
+  await settle(page, 1500);
+  const r = await page.evaluate(() => ({ keys: window.__perf.keys, images: window.__perf.images }));
+  const first = r.keys[0] ?? 0,
+    last = r.keys[r.keys.length - 1] ?? 0;
+  const early = r.images.filter(([t]) => t >= first && t < last + 120);
+  // Each early request: how long after the key before it, and what.
+  const earlyAt = early.map(
+    ([t, url]) => `${Math.round(t - Math.max(...r.keys.filter((k) => k <= t)))} ms ${url.slice(-40)}`,
+  );
+  const maxGapMs = Math.round(Math.max(0, ...r.keys.slice(1).map((k, i) => k - r.keys[i]!)));
+  expect(await owner(page), `${key} held: the ring moved`).not.toBe(from);
+  return { keys: r.keys.length, maxGapMs, early: early.length, after: r.images.length - early.length, earlyAt };
+}
+
+const counts = (page: Page) =>
+  page.evaluate(() => ({
+    nodes: document.getElementsByTagName('*').length,
+    cards: document.querySelectorAll('[data-testid^="card-"]').length,
+    gridCells: document.querySelectorAll('[data-testid^="browse-cell-"]').length,
+    liveCells: document.querySelectorAll('[data-testid^="live-ch-"]').length,
+    imgs: document.querySelectorAll('img').length,
+  }));
+
+interface RateResult {
+  warm: { ringMs: number; cardMs: number; downToCardMs: number };
+  runs: Record<string, Run>;
+  held: Record<string, Held>;
+  cells: Record<string, Awaited<ReturnType<typeof counts>>>;
+}
+
+async function measure(page: Page, cdp: CDPSession, rate: number): Promise<RateResult> {
+  const r: RateResult = { warm: { ringMs: -1, cardMs: -1, downToCardMs: -1 }, runs: {}, held: {}, cells: {} };
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+  // ── Warm start: the source is synced, the build is cached ──
+  await page.reload();
+  await waitOwner(page, /^home-play$/, 180_000);
+  await page.waitForFunction(() => !!document.querySelector('[data-testid^="card-home-"]'), undefined, {
+    timeout: 180_000,
+    polling: 50,
+  });
+  const warm = await page.evaluate(() => ({ ring: window.__perf.ringAt, card: performance.now() }));
+  r.warm.ringMs = Math.round(warm.ring);
+  r.warm.cardMs = Math.round(Math.max(warm.ring, warm.card));
+  await settle(page, 1500);
+  await page.evaluate(() => {
+    window.__perf.presses = [];
+  });
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(() => (window.__perf.presses[0]?.ms ?? -1) >= 0, undefined, {
+    timeout: 30_000,
+    polling: 20,
+  });
+  r.warm.downToCardMs = Math.round(await page.evaluate(() => window.__perf.presses[0]!.ms));
+  expect(await owner(page)).toMatch(/^card-home-/);
+
+  // ── Home: Down through the rows, then Right along one ──
+  await settle(page, 1000);
+  r.runs.homeDown = await keyRun(page, bounce('ArrowDown', 'ArrowUp'));
+  r.cells.homeDown = await counts(page);
+  r.held.homeDown = await held(page, r.runs.homeDown.nextKey, 12);
+  // The trending row: long enough to go Right 60 times.
+  while (!/^card-home-trending-/.test((await owner(page)) || '')) if (!(await step(page, 'ArrowUp'))) break;
+  expect(await owner(page)).toMatch(/^card-home-trending-/);
+  await settle(page, 800);
+  r.runs.homeRight = await keyRun(page, bounce('ArrowRight', 'ArrowLeft'));
+  r.cells.homeRight = await counts(page);
+  r.held.homeRight = await held(page, r.runs.homeRight.nextKey);
+  await page.screenshot({ path: join(OUT, `home-${rate}x.png`) });
+
+  // ── Movies: the grid ──
+  await openSection(page, 'movies');
+  await waitOwner(page, /^browse-cell-\d+$/, 120_000);
+  await settle(page, 1500);
+  let gd = 'ArrowDown';
+  r.runs.grid = await keyRun(page, (i, prev, moved) => {
+    if (prev === gd && !moved) gd = gd === 'ArrowDown' ? 'ArrowUp' : 'ArrowDown';
+    return i % 4 === 1 ? 'ArrowRight' : i % 4 === 3 ? 'ArrowLeft' : gd;
+  });
+  r.cells.grid = await counts(page);
+  r.held.grid = await held(page, gd);
+  await page.screenshot({ path: join(OUT, `grid-${rate}x.png`) });
+
+  // ── Live: the channel list ──
+  await openSection(page, 'live');
+  await waitOwner(page, /^live-row-/, 120_000);
+  await settle(page, 1500);
+  r.runs.live = await keyRun(page, bounce('ArrowDown', 'ArrowUp'));
+  r.cells.live = await counts(page);
+  r.held.live = await held(page, r.runs.live.nextKey, 30);
+  await page.screenshot({ path: join(OUT, `live-${rate}x.png`) });
+  await openSection(page, 'home');
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  return r;
+}
+
+function table(all: Record<number, RateResult>): string {
+  const lines = ['rate  run        p50     p90     max   moved | held: keys early after | cards grid live nodes'];
+  for (const [rate, r] of Object.entries(all)) {
+    for (const k of Object.keys(r.runs)) {
+      const x = r.runs[k]!,
+        h = r.held[k],
+        c = r.cells[k]!;
+      lines.push(
+        `${rate.padStart(3)}x  ${k.padEnd(9)} ${String(x.p50).padStart(6)} ${String(x.p90).padStart(7)} ${String(x.max).padStart(7)} ${String(x.moved).padStart(5)}  | ` +
+          `${h ? `${String(h.keys).padStart(4)} ${String(h.early).padStart(5)} ${String(h.after).padStart(5)}` : '                '} | ` +
+          `${String(c.cards).padStart(5)} ${String(c.gridCells).padStart(4)} ${String(c.liveCells).padStart(4)} ${String(c.nodes).padStart(5)}`,
+      );
+    }
+    lines.push(
+      `${rate.padStart(3)}x  warm: first ring ${r.warm.ringMs} ms, first card ${r.warm.cardMs} ms, Down to a focused card ${r.warm.downToCardMs} ms`,
+    );
+  }
+  return lines.join('\n');
+}
+
+test('slow-TV scrolling', async ({ page }) => {
+  mkdirSync(OUT, { recursive: true });
+  await page.addInitScript(probe);
+  await offline(page);
+  await page.goto('/');
+  await waitOwner(page, /^home-play$/);
+  await addPanel(page);
+  const cdp = await page.context().newCDPSession(page);
+  const all: Record<number, RateResult> = {};
+  for (const rate of RATES) {
+    all[rate] = await measure(page, cdp, rate);
+    writeFileSync(join(OUT, 'results.json'), JSON.stringify(all, null, 1));
+  }
+  console.log(`\n${table(all)}\n`);
+  // Scrolling never opens a stream (no preload, no probe).
+  expect((await stats()).streamOpens).toBe(0);
+  for (const rate of RATES) {
+    const r = all[rate]!;
+    for (const [k, h] of Object.entries(r.held))
+      expect.soft(h.early, `${rate}x ${k}: images while the key is held`).toBe(0);
+    const budget = BUDGET[rate];
+    if (budget)
+      for (const [k, x] of Object.entries(r.runs))
+        expect.soft(x.p90, `${rate}x ${k}: p90 key → second frame`).toBeLessThanOrEqual(budget);
+  }
+});

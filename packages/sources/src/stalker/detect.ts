@@ -19,11 +19,19 @@ export function detectStalker(input: SourceInput, url: string): Claim[] {
   const q = parseQuery(u.query);
   const play = /^(.*)\/play\/live\.php$/i.exec(u.path);
   if (!play && !PORTAL_RE.test(u.path) && !(input.mac || '').trim()) return [];
-  const data: Record<string, string> = { portal: u.origin + (play ? play[1]! : u.path).replace(/\/+$/, ''), mac: normalizeMac(input.mac || queryValue(q, ['mac'])) };
+  const data: Record<string, string> = {
+    portal: u.origin + (play ? play[1]! : u.path).replace(/\/+$/, ''),
+    mac: normalizeMac(input.mac || queryValue(q, ['mac'])),
+  };
   // A typed login is for do_auth; serial and device ids only come from the address the user pasted.
   if (input.user) data.login = input.user.trim();
   if (input.pass) data.password = input.pass;
-  const extra: Array<[string, string]> = [['sn', 'sn'], ['deviceId', 'device_id'], ['deviceId2', 'device_id2'], ['signature', 'signature']];
+  const extra: Array<[string, string]> = [
+    ['sn', 'sn'],
+    ['deviceId', 'device_id'],
+    ['deviceId2', 'device_id2'],
+    ['signature', 'signature'],
+  ];
   for (const [k, name] of extra) {
     const v = queryValue(q, [name]);
     if (v) data[k] = v;

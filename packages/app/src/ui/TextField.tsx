@@ -11,7 +11,11 @@ const styles = themed((u) => ({
   field: { marginBottom: u.stacked ? 12 : u.px(24), width: '100%' as const },
   box: { borderRadius: u.radius.panel, backgroundColor: color.stone, minHeight: u.button },
   input: {
-    ...u.type.body, color: color.bone, minHeight: u.button, width: '100%' as const, borderRadius: u.radius.panel,
+    ...u.type.body,
+    color: color.bone,
+    minHeight: u.button,
+    width: '100%' as const,
+    borderRadius: u.radius.panel,
     paddingHorizontal: u.stacked ? 14 : u.px(24),
     // The ring is the focus; the browser draws none.
     ...({ outlineStyle: 'none' } as unknown as TextStyle),
@@ -44,7 +48,9 @@ export function TextField(p: TextFieldProps): ReactElement {
   const { ref, focused } = usePress({
     ...(p.focusKey ? { focusKey: p.focusKey } : {}),
     // OK opens the IME; while it is open OK is the IME's own "done".
-    onPress: () => { if (!openRef.current) input.current?.focus(); },
+    onPress: () => {
+      if (!openRef.current) input.current?.focus();
+    },
     onArrow: () => !openRef.current,
   });
   // Back closes the IME first: the newest key handler runs before the screen's and the shell's.
@@ -56,10 +62,15 @@ export function TextField(p: TextFieldProps): ReactElement {
       return true;
     });
   }, [open]);
-  const set = (v: boolean): void => { openRef.current = v; setOpen(v); };
+  const set = (v: boolean): void => {
+    openRef.current = v;
+    setOpen(v);
+  };
   return (
     <View ref={ref} style={st.field}>
-      <Text variant="caption" tone="ash" style={st.label}>{p.label}</Text>
+      <Text variant="caption" tone="ash" style={st.label}>
+        {p.label}
+      </Text>
       <View style={[st.box, open ? { backgroundColor: veil(0.1) } : null]}>
         <TextInput
           ref={input}
@@ -79,12 +90,22 @@ export function TextField(p: TextFieldProps): ReactElement {
           style={st.input}
           onFocus={() => set(true)}
           onBlur={() => set(false)}
-          onSubmitEditing={() => { input.current?.blur(); p.onSubmit?.(); }}
+          onSubmitEditing={() => {
+            input.current?.blur();
+            p.onSubmit?.();
+          }}
         />
         <Ring u={u} radius={u.radius.panel} on={focused || open} />
       </View>
-      {p.error ? <Text variant="caption" tone="ember" style={st.note}>{p.error}</Text>
-        : p.note ? <Text variant="caption" tone="ash" style={st.note}>{p.note}</Text> : null}
+      {p.error ? (
+        <Text variant="caption" tone="ember" style={st.note}>
+          {p.error}
+        </Text>
+      ) : p.note ? (
+        <Text variant="caption" tone="ash" style={st.note}>
+          {p.note}
+        </Text>
+      ) : null}
     </View>
   );
 }

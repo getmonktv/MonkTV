@@ -5,7 +5,12 @@ import type { Platform } from '../src/types';
 // Vitest loads this dependency outside Vite, where 'react-native' is not aliased to react-native-web.
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaProvider: (p: { children: unknown }) => p.children }));
 
-const press = (keyCode: number, key: string, type: 'keydown' | 'keyup' = 'keydown', target: EventTarget = document.body) =>
+const press = (
+  keyCode: number,
+  key: string,
+  type: 'keydown' | 'keyup' = 'keydown',
+  target: EventTarget = document.body,
+) =>
   target.dispatchEvent(new KeyboardEvent(type, { keyCode, key, bubbles: true, cancelable: true } as KeyboardEventInit));
 
 afterEach(() => {
@@ -14,14 +19,41 @@ afterEach(() => {
 });
 
 describe('web', () => {
+  it("maps the browser's Back to the app's Back, and leaves only while the app would", async () => {
+    const { platform } = await import('../src/web');
+    const log: string[] = [];
+    const off = platform.onKey((e) => {
+      log.push(`${e.key} ${e.type}`);
+      return e.key === 'back';
+    });
+    const depth = history.length;
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(log).toEqual(['back down', 'back up']);
+    expect(history.length).toBe(depth + 1); // armed again
+    const back = vi.spyOn(history, 'back');
+    platform.setBackLeaves(true);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(log.length).toBe(2);
+    expect(back).toHaveBeenCalledTimes(1);
+    back.mockRestore();
+    off();
+  });
+
   it('runs onKey handlers before a window listener (the focus system) and hides consumed keys from it', async () => {
     const { platform } = await import('../src/web');
     const log: string[] = [];
-    const focus = (e: KeyboardEvent): void => { log.push(`focus ${e.type} ${e.key}`); };
+    const focus = (e: KeyboardEvent): void => {
+      log.push(`focus ${e.type} ${e.key}`);
+    };
     window.addEventListener('keydown', focus);
     window.addEventListener('keyup', focus);
-    platform.onKey((e) => { log.push(`old ${e.key} ${e.type}`); });
-    const off = platform.onKey((e) => { log.push(`new ${e.key} ${e.type}`); return e.key === 'ok'; });
+    platform.onKey((e) => {
+      log.push(`old ${e.key} ${e.type}`);
+    });
+    const off = platform.onKey((e) => {
+      log.push(`new ${e.key} ${e.type}`);
+      return e.key === 'ok';
+    });
 
     expect(press(13, 'Enter')).toBe(false); // default prevented
     press(13, 'Enter', 'keyup');
@@ -44,7 +76,10 @@ describe('web', () => {
   it('leaves Backspace and characters to a text field', async () => {
     const { platform } = await import('../src/web');
     const keys: string[] = [];
-    const off = platform.onKey((e) => { keys.push(e.key); return true; });
+    const off = platform.onKey((e) => {
+      keys.push(e.key);
+      return true;
+    });
     const input = document.createElement('input');
     document.body.appendChild(input);
     press(8, 'Backspace', 'keydown', input);
@@ -57,8 +92,12 @@ describe('web', () => {
   });
 
   // Only webOS reads its relaunch event: a page that went hidden and comes back through it alone is shown again there.
-  it.each([['web', [false, true, false]], ['webos', [false, true, false, true]]] as const)(
-    '%s reports visibility once per change across visibilitychange, pagehide, pageshow and relaunch', async (target, expected) => {
+  it.each([
+    ['web', [false, true, false]],
+    ['webos', [false, true, false, true]],
+  ] as const)(
+    '%s reports visibility once per change across visibilitychange, pagehide, pageshow and relaunch',
+    async (target, expected) => {
       const { platform } = (await import(`../src/${target}.ts`)) as { platform: Platform };
       const seen: boolean[] = [];
       platform.onVisibility((v) => seen.push(v));
@@ -76,7 +115,8 @@ describe('web', () => {
       expect(seen).toEqual(expected);
       delete (document as { visibilityState?: unknown }).visibilityState;
       delete (document as { hidden?: unknown }).hidden;
-    });
+    },
+  );
 
   it('reports network changes', async () => {
     const { platform } = await import('../src/web');
@@ -95,7 +135,12 @@ describe('tizen', () => {
     const registered: string[] = [];
     const exit = vi.fn();
     (globalThis as { tizen?: unknown }).tizen = {
-      tvinputdevice: { registerKey: (k: string) => { if (k === 'Guide') throw new Error('unsupported'); registered.push(k); } },
+      tvinputdevice: {
+        registerKey: (k: string) => {
+          if (k === 'Guide') throw new Error('unsupported');
+          registered.push(k);
+        },
+      },
       application: { getCurrentApplication: () => ({ exit }) },
       systeminfo: { getCapability: () => version },
     };

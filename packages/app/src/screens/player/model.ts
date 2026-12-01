@@ -5,7 +5,11 @@
 // takes bigger steps the longer it is held, at most one step per STEP_MS whatever the key repeat rate.
 
 /** Seconds per press, then while held for 1.5 s and 4 s. */
-export const STEPS: readonly (readonly [heldMs: number, seconds: number])[] = [[0, 10], [1500, 30], [4000, 60]];
+export const STEPS: readonly (readonly [heldMs: number, seconds: number])[] = [
+  [0, 10],
+  [1500, 30],
+  [4000, 60],
+];
 /** A held key adds a step at most this often. */
 export const STEP_MS = 150;
 /** The seek goes out after this much rest without a press (remotes that never send a key release). */
@@ -77,7 +81,10 @@ export function createSeeker(d: SeekerDeps): Seeker {
     target: () => to,
     cancel() {
       stopTimer();
-      if (to !== undefined) { to = undefined; d.onTarget(undefined); }
+      if (to !== undefined) {
+        to = undefined;
+        d.onTarget(undefined);
+      }
     },
   };
 }
@@ -85,7 +92,9 @@ export function createSeeker(d: SeekerDeps): Seeker {
 /** "1:02:03" or "2:03". */
 export function clock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  const h = Math.floor(s / 3600),
+    m = Math.floor((s % 3600) / 60),
+    r = s % 60;
   const two = (x: number): string => (x < 10 ? `0${x}` : String(x));
   return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
 }
@@ -99,16 +108,40 @@ export type FailAction = 'retry' | 'other' | 'settings' | 'back';
  *  `other`: the title page can list other sources; `retry`: what failed is known, so it can be opened again. */
 export function actionsFor(message: string, can: { other: boolean; retry: boolean }): FailAction[] {
   const out: FailAction[] = [];
-  const retry = (): void => { if (can.retry) out.push('retry'); };
-  const other = (): void => { if (can.other) out.push('other'); };
+  const retry = (): void => {
+    if (can.retry) out.push('retry');
+  };
+  const other = (): void => {
+    if (can.other) out.push('other');
+  };
   switch (message) {
-    case 'refused': case 'network': retry(); other(); break;
-    case 'offline': case 'busy': retry(); break;
-    case 'unsupported': other(); break;
-    case 'not-found': if (can.other) other(); else retry(); break;
-    case 'no-sources': out.push('settings'); break;
-    case 'nothing-found': other(); out.push('settings'); break;
-    default: retry(); other();
+    case 'refused':
+    case 'refused-shared':
+    case 'network':
+      retry();
+      other();
+      break;
+    case 'offline':
+    case 'busy':
+      retry();
+      break;
+    case 'unsupported':
+      other();
+      break;
+    case 'not-found':
+      if (can.other) other();
+      else retry();
+      break;
+    case 'no-sources':
+      out.push('settings');
+      break;
+    case 'nothing-found':
+      other();
+      out.push('settings');
+      break;
+    default:
+      retry();
+      other();
   }
   out.push('back');
   return out;

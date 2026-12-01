@@ -48,8 +48,13 @@ describe('onKey order', () => {
   it('runs the newest handler first and stops at the one that consumes', () => {
     const log: string[] = [];
     const hub = keyHub((e) => log.push(`focus ${e.key} ${e.type}`));
-    hub.onKey((e) => { log.push(`old ${e.key}`); });
-    const off = hub.onKey((e) => { log.push(`new ${e.key}`); return e.key === 'ok' && e.type === 'down'; });
+    hub.onKey((e) => {
+      log.push(`old ${e.key}`);
+    });
+    const off = hub.onKey((e) => {
+      log.push(`new ${e.key}`);
+      return e.key === 'ok' && e.type === 'down';
+    });
     expect(hub.dispatch(ev('ok'))).toBe(true);
     expect(hub.dispatch(ev('ok', 'up'))).toBe(true);
     expect(log.splice(0)).toEqual(['new ok', 'new ok']);
@@ -63,7 +68,10 @@ describe('onKey order', () => {
   it('a press stays with whoever took its down, even when handlers come and go during it', () => {
     const log: string[] = [];
     const hub = keyHub((e) => log.push(`focus ${e.key} ${e.type}${e.repeat ? ' again' : ''}`));
-    const greedy = (name: string) => (e: KeyEvent) => { log.push(`${name} ${e.key} ${e.type}${e.repeat ? ' again' : ''}`); return true; };
+    const greedy = (name: string) => (e: KeyEvent) => {
+      log.push(`${name} ${e.key} ${e.type}${e.repeat ? ' again' : ''}`);
+      return true;
+    };
     // OK on a card opens a screen whose handler takes every OK: the release of this press is still the focus system's.
     hub.dispatch(ev('ok'));
     const offPlayer = hub.onKey(greedy('player'));
@@ -96,21 +104,57 @@ describe('onKey order', () => {
     expect(log.splice(0)).toEqual(['focus info up']);
   });
 
+  it('a watcher sees every event, repeats of a press others took included, and takes none', () => {
+    const log: string[] = [];
+    const hub = keyHub((e) => log.push(`focus ${e.key} ${e.type}${e.repeat ? ' again' : ''}`));
+    const off = hub.watchKeys((e) => {
+      log.push(`watch ${e.key} ${e.type}${e.repeat ? ' again' : ''}`);
+    });
+    hub.onKey((e) => e.key === 'ok');
+    hub.dispatch(ev('down'));
+    hub.dispatch({ key: 'down', type: 'down', repeat: true });
+    hub.dispatch(ev('down', 'up'));
+    expect(hub.dispatch(ev('ok'))).toBe(true);
+    expect(log.splice(0)).toEqual([
+      'watch down down',
+      'focus down down',
+      'watch down down again',
+      'focus down down again',
+      'watch down up',
+      'focus down up',
+      'watch ok down',
+    ]);
+    off();
+    hub.dispatch(ev('left'));
+    expect(log).toEqual(['focus left down']);
+  });
+
   it('a handler added while a key is dispatched does not get that key', () => {
     const log: string[] = [];
     const hub = keyHub(() => undefined);
-    hub.onKey(() => { log.push('a'); hub.onKey(() => { log.push('late'); }); });
+    hub.onKey(() => {
+      log.push('a');
+      hub.onKey(() => {
+        log.push('late');
+      });
+    });
     hub.dispatch(ev('ok'));
     expect(log).toEqual(['a']);
   });
 });
 
 describe('native remote', () => {
-  beforeEach(() => { vi.useFakeTimers(); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const setup = () => {
     const log: string[] = [];
-    const remote = createRemote((e) => { log.push(`${e.key} ${e.type}${e.repeat ? ' again' : ''}`); });
+    const remote = createRemote((e) => {
+      log.push(`${e.key} ${e.type}${e.repeat ? ' again' : ''}`);
+    });
     return { remote, log };
   };
 
@@ -182,7 +226,12 @@ describe('native remote', () => {
 
   it('a hold that its own press ended (the app left the screen) does not repeat', () => {
     let n = 0;
-    const remote = createRemote((e) => { if (e.type === 'down') { n++; remote.release(); } });
+    const remote = createRemote((e) => {
+      if (e.type === 'down') {
+        n++;
+        remote.release();
+      }
+    });
     remote.event({ eventType: 'longDown', eventKeyAction: 0 });
     vi.advanceTimersByTime(5000);
     expect(n).toBe(1);

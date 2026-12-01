@@ -9,6 +9,8 @@
     "build:web": "vite build --mode web",
     "build:tizen": "vite build --mode tizen",
     "build:webos": "vite build --mode webos",
+    "package:tizen": "bash scripts/wgt.sh",
+    "package:webos": "bash scripts/ipk.sh",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

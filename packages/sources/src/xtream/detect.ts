@@ -22,7 +22,12 @@ export function detectXtream(input: SourceInput, url: string): Claim[] {
   };
   const file = FILE_RE.exec(u.path);
   // An M3U link of a panel (get.php) keeps the playlist as fallback for when the API fails.
-  if (file) return claim(u.origin + file[1], 90, file[2]!.toLowerCase() === 'get' && queryValue(q, ['password', 'pass', 'pwd']) ? url : undefined);
+  if (file)
+    return claim(
+      u.origin + file[1],
+      90,
+      file[2]!.toLowerCase() === 'get' && queryValue(q, ['password', 'pass', 'pwd']) ? url : undefined,
+    );
   const x = parseXtreamPath(url);
   if (x && (x.kind || !x.ext || x.ext === 'ts' || x.ext === 'm3u8')) {
     const data: Record<string, string> = { base: x.base, user: x.user, pass: x.pass };

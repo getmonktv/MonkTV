@@ -9,6 +9,8 @@ export interface Settings {
   /** The user's own TMDB key; the bundled one when empty. */
   tmdbKey: string;
   showAdult: boolean;
+  /** Parental PIN (digits); '' for none. With one, adult content shows only after it was typed, until the app restarts. */
+  pin: string;
   autoplayNext: boolean;
   /** BCP 47, in order of preference. Empty: the device language. */
   audioLanguages: string[];
@@ -17,7 +19,13 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  language: 'auto', tmdbKey: '', showAdult: false, autoplayNext: true, audioLanguages: [], textLanguages: 'off',
+  language: 'auto',
+  tmdbKey: '',
+  showAdult: false,
+  pin: '',
+  autoplayNext: true,
+  audioLanguages: [],
+  textLanguages: 'off',
 };
 
 const KEY = 'app:settings';
@@ -37,13 +45,22 @@ export function createSettings(kv: Kv, onPreferences?: (p: Preferences) => void,
   const apply = (s: Settings): void => {
     const p = prefs(s);
     const k = JSON.stringify(p);
-    if (k !== last) { last = k; onPreferences?.(p); }
+    if (k !== last) {
+      last = k;
+      onPreferences?.(p);
+    }
   };
   return Object.assign(store, {
     async load() {
       let saved: Partial<Settings> | undefined;
-      try { saved = await kv.get<Partial<Settings>>(KEY); } catch { /* storage blocked: defaults */ }
-      store.setState({ ...DEFAULT_SETTINGS, ...(saved ?? {}), loaded: true });
+      try {
+        saved = await kv.get<Partial<Settings>>(KEY);
+      } catch {
+        /* storage blocked: defaults */
+      }
+      store.setState({ ...DEFAULT_SETTINGS, ...saved, loaded: true });
+      // Locked again at every start while a PIN is set.
+      if (store.getState().pin) store.setState({ showAdult: false });
       apply(store.getState());
     },
     update(patch: Partial<Settings>) {

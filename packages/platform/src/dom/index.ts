@@ -18,6 +18,9 @@ export interface DomTarget {
   fullscreen: boolean;
   /** A document event that also means "shown again" (webOS relaunching a running app). */
   relaunchEvent?: string;
+  /** The browser's Back (a phone's gesture or button) is the remote's Back: one history entry is kept in front, and
+   *  Back leaves the page only while the app would leave (the exit prompt shows). */
+  historyBack?: boolean;
 }
 
 const hasDom = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -25,7 +28,9 @@ const hasDom = typeof window !== 'undefined' && typeof document !== 'undefined';
 function typing(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
   if (!el || !el.tagName) return false;
-  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable === true;
+  return (
+    el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable === true
+  );
 }
 
 /** visibilitychange, pagehide/pageshow (bfcache) and the target's relaunch, as one deduped signal. */
@@ -40,13 +45,20 @@ function watchVisibility(set: (visible: boolean) => void, relaunchEvent?: string
 function setFullscreen(on: boolean): void {
   type FsDoc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?(): void };
   type FsEl = HTMLElement & { webkitRequestFullscreen?(): void };
-  const d = document as FsDoc, el = document.documentElement as FsEl;
+  const d = document as FsDoc,
+    el = document.documentElement as FsEl;
   try {
     const current = d.fullscreenElement || d.webkitFullscreenElement;
     // Older Chromium returns no promise: the result is ignored either way, a refusal is not an error here.
-    if (on && !current) void Promise.resolve(el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen?.()).catch(() => undefined);
-    if (!on && current) void Promise.resolve(d.exitFullscreen ? d.exitFullscreen() : d.webkitExitFullscreen?.()).catch(() => undefined);
-  } catch (_e) { /* not allowed here */ }
+    if (on && !current)
+      void Promise.resolve(el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen?.()).catch(
+        () => undefined,
+      );
+    if (!on && current)
+      void Promise.resolve(d.exitFullscreen ? d.exitFullscreen() : d.webkitExitFullscreen?.()).catch(() => undefined);
+  } catch (_e) {
+    /* not allowed here */
+  }
 }
 
 export function domPlatform(t: DomTarget) {
@@ -66,19 +78,41 @@ export function domPlatform(t: DomTarget) {
     online.value = navigator.onLine !== false;
     t.start?.();
     // Capture phase on window: before the focus system's listeners, which stop at a consumed key.
-    const onKeyEvent = (type: 'down' | 'up') => (ev: KeyboardEvent): void => {
-      const key = toKey(t.keys, ev, typing(ev.target));
-      if (!key) return;
-      if (keys.dispatch({ key, type, repeat: type === 'down' && ev.repeat })) {
-        ev.preventDefault();
-        ev.stopPropagation();
-      }
-    };
+    const onKeyEvent =
+      (type: 'down' | 'up') =>
+      (ev: KeyboardEvent): void => {
+        const key = toKey(t.keys, ev, typing(ev.target));
+        if (!key) return;
+        if (keys.dispatch({ key, type, repeat: type === 'down' && ev.repeat })) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+      };
     window.addEventListener('keydown', onKeyEvent('down'), true);
     window.addEventListener('keyup', onKeyEvent('up'), true);
     watchVisibility(visible.emit, t.relaunchEvent);
     window.addEventListener('online', () => online.emit(true));
     window.addEventListener('offline', () => online.emit(false));
+    if (t.historyBack && window.history && typeof window.history.pushState === 'function') {
+      const arm = (): void => {
+        try {
+          window.history.pushState({ monktv: 'back' }, '');
+        } catch (_e) {
+          /* not allowed here */
+        }
+      };
+      arm();
+      window.addEventListener('popstate', () => {
+        // The entry in front is gone: Back was pressed. Leaving goes one entry further; anything else is the app's Back.
+        if (backLeaves) {
+          window.history.back();
+          return;
+        }
+        keys.dispatch({ key: 'back', type: 'down', repeat: false });
+        keys.dispatch({ key: 'back', type: 'up', repeat: false });
+        arm();
+      });
+    }
   };
   const platform = {
     name: t.name,
@@ -88,14 +122,38 @@ export function domPlatform(t: DomTarget) {
     webSecurity: true,
     fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, init),
     ...browserStorage(),
-    onKey: (h: Parameters<Platform['onKey']>[0]) => { start(); return keys.onKey(h); },
-    onVisibility: (h: (v: boolean) => void) => { start(); return visible.on(h); },
-    onNetwork: (h: (v: boolean) => void) => { start(); return online.on(h); },
-    get online() { start(); return online.value; },
-    get visible() { start(); return visible.value; },
+    onKey: (h: Parameters<Platform['onKey']>[0]) => {
+      start();
+      return keys.onKey(h);
+    },
+    watchKeys: (w: Parameters<Platform['watchKeys']>[0]) => {
+      start();
+      return keys.watchKeys(w);
+    },
+    onVisibility: (h: (v: boolean) => void) => {
+      start();
+      return visible.on(h);
+    },
+    onNetwork: (h: (v: boolean) => void) => {
+      start();
+      return online.on(h);
+    },
+    get online() {
+      start();
+      return online.value;
+    },
+    get visible() {
+      start();
+      return visible.value;
+    },
     keepAwake: t.keepAwake,
-    immersive: (on: boolean) => { if (t.fullscreen && hasDom) setFullscreen(on); },
-    setBackLeaves: (on: boolean) => { start(); backLeaves = on; },
+    immersive: (on: boolean) => {
+      if (t.fullscreen && hasDom) setFullscreen(on);
+    },
+    setBackLeaves: (on: boolean) => {
+      start();
+      backLeaves = on;
+    },
   } satisfies Platform;
   return { platform, start };
 }
@@ -111,14 +169,23 @@ export function wakeLock(): (on: boolean) => void {
     const p: Promise<Sentinel | undefined> = nav.wakeLock.request('screen').catch(() => undefined);
     lock = p;
     void p.then((s) => {
-      if (!s) { if (lock === p) lock = undefined; return; }
-      (s as unknown as EventTarget).addEventListener?.('release', () => { if (lock === p) lock = undefined; take(); });
+      if (!s) {
+        if (lock === p) lock = undefined;
+        return;
+      }
+      (s as unknown as EventTarget).addEventListener?.('release', () => {
+        if (lock === p) lock = undefined;
+        take();
+      });
     });
   };
   if (hasDom) document.addEventListener('visibilitychange', take);
   return (on) => {
     want = on;
-    if (on) { take(); return; }
+    if (on) {
+      take();
+      return;
+    }
     const l = lock;
     lock = undefined;
     if (l) void l.then((s) => s?.release()).catch(() => undefined);

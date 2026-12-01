@@ -5,9 +5,19 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import type { Title } from '@monktv/catalog';
 
-export interface LastUsed { sourceId: string; key: string; group?: string }
+export interface LastUsed {
+  sourceId: string;
+  key: string;
+  group?: string;
+}
 
-export interface ChannelSnap { sourceId: string; id: string; name: string; logo?: string; number?: number }
+export interface ChannelSnap {
+  sourceId: string;
+  id: string;
+  name: string;
+  logo?: string;
+  number?: number;
+}
 
 export interface UserEntry {
   key: string;
@@ -64,10 +74,19 @@ export interface UserStore extends StoreApi<UserState> {
   get(key: string): UserEntry | undefined;
   /** Where to start: seconds, or undefined from the start. */
   resumeAt(key: string): number | undefined;
-  setProgress(key: string, position: number, duration: number, about: { title?: Title; season?: number; episode?: number }): void;
+  setProgress(
+    key: string,
+    position: number,
+    duration: number,
+    about: { title?: Title; season?: number; episode?: number },
+  ): void;
   setWatched(key: string, watched: boolean, about?: { title?: Title; season?: number; episode?: number }): void;
   toggleFavourite(key: string, about: { title?: Title; channel?: ChannelSnap }): boolean;
-  setLastUsed(key: string, last: LastUsed, about?: { title?: Title; season?: number; episode?: number; channel?: ChannelSnap }): void;
+  setLastUsed(
+    key: string,
+    last: LastUsed,
+    about?: { title?: Title; season?: number; episode?: number; channel?: ChannelSnap },
+  ): void;
   /** Titles with progress, newest first, one per series. */
   continueWatching(limit?: number): UserEntry[];
   favouriteChannels(): UserEntry[];
@@ -84,24 +103,36 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
   const KEY = 'app:user';
 
   const write = (): Promise<void> => {
-    if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
     const list = Object.keys(store.getState().entries).map((k) => store.getState().entries[k]!);
     return kv.set(KEY, list).catch(() => undefined);
   };
   const later = (): void => {
     if (timer !== undefined) clearTimeout(timer);
-    timer = setTimeout(() => { void write(); }, writeMs);
+    timer = setTimeout(() => {
+      void write();
+    }, writeMs);
   };
   /** Drops the oldest entries that are not favourites beyond the cap. */
   const trim = (entries: Record<string, UserEntry>): Record<string, UserEntry> => {
     const keys = Object.keys(entries);
     if (keys.length <= cap) return entries;
-    const drop = keys.filter((k) => !entries[k]!.fav).sort((a, b) => entries[a]!.at - entries[b]!.at).slice(0, keys.length - cap);
+    const drop = keys
+      .filter((k) => !entries[k]!.fav)
+      .sort((a, b) => entries[a]!.at - entries[b]!.at)
+      .slice(0, keys.length - cap);
     const out = { ...entries };
     for (const k of drop) delete out[k];
     return out;
   };
-  const change = (key: string, f: (e: UserEntry) => UserEntry | undefined, about?: { title?: Title; season?: number; episode?: number; channel?: ChannelSnap }): void => {
+  const change = (
+    key: string,
+    f: (e: UserEntry) => UserEntry | undefined,
+    about?: { title?: Title; season?: number; episode?: number; channel?: ChannelSnap },
+  ): void => {
     const entries = store.getState().entries;
     const base: UserEntry = entries[key] ? { ...entries[key]!, at: Date.now() } : { key, at: Date.now() };
     if (about?.title) base.title = snap(about.title);
@@ -110,7 +141,8 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
     if (about?.channel) base.channel = about.channel;
     const next = f(base);
     const all = { ...entries };
-    if (next) all[key] = next; else delete all[key];
+    if (next) all[key] = next;
+    else delete all[key];
     store.setState({ entries: trim(all) });
     later();
   };
@@ -118,7 +150,11 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
   return Object.assign(store, {
     async load() {
       let list: UserEntry[] | undefined;
-      try { list = await kv.get<UserEntry[]>(KEY); } catch { /* storage blocked */ }
+      try {
+        list = await kv.get<UserEntry[]>(KEY);
+      } catch {
+        /* storage blocked */
+      }
       const entries: Record<string, UserEntry> = {};
       for (const e of list ?? []) if (e && e.key) entries[e.key] = e;
       // What happened before loading finished wins.
@@ -131,32 +167,52 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
       if (e.duration && e.position / e.duration >= DONE) return undefined;
       return e.position;
     },
-    setProgress(key: string, position: number, duration: number, about: { title?: Title; season?: number; episode?: number }) {
-      change(key, (e) => {
-        if (duration > 0 && position / duration >= DONE) return { ...e, watched: true, position: undefined, duration } as UserEntry;
-        return { ...e, position, duration, watched: false };
-      }, about);
+    setProgress(
+      key: string,
+      position: number,
+      duration: number,
+      about: { title?: Title; season?: number; episode?: number },
+    ) {
+      change(
+        key,
+        (e) => {
+          if (duration > 0 && position / duration >= DONE)
+            return { ...e, watched: true, position: undefined, duration } as UserEntry;
+          return { ...e, position, duration, watched: false };
+        },
+        about,
+      );
     },
     setWatched(key: string, watched: boolean, about?: { title?: Title; season?: number; episode?: number }) {
-      change(key, (e) => {
-        const out = { ...e, watched };
-        delete out.position;
-        return out;
-      }, about);
+      change(
+        key,
+        (e) => {
+          const out = { ...e, watched };
+          delete out.position;
+          return out;
+        },
+        about,
+      );
     },
     toggleFavourite(key: string, about: { title?: Title; channel?: ChannelSnap }) {
       const on = !store.getState().entries[key]?.fav;
       change(key, (e) => ({ ...e, fav: on, favAt: on ? Date.now() : undefined }) as UserEntry, about);
       return on;
     },
-    setLastUsed(key: string, last: LastUsed, about?: { title?: Title; season?: number; episode?: number; channel?: ChannelSnap }) {
+    setLastUsed(
+      key: string,
+      last: LastUsed,
+      about?: { title?: Title; season?: number; episode?: number; channel?: ChannelSnap },
+    ) {
       change(key, (e) => ({ ...e, last }), about);
     },
     continueWatching(limit = 20) {
       const entries = store.getState().entries;
       const seen = new Set<string>();
       const out: UserEntry[] = [];
-      const list = Object.keys(entries).map((k) => entries[k]!).sort((a, b) => b.at - a.at);
+      const list = Object.keys(entries)
+        .map((k) => entries[k]!)
+        .sort((a, b) => b.at - a.at);
       for (const e of list) {
         if (!e.title || e.watched || !e.position || e.position < MIN_RESUME_S) continue;
         if (seen.has(e.title.id)) continue;
@@ -168,11 +224,17 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
     },
     favouriteChannels() {
       const entries = store.getState().entries;
-      return Object.keys(entries).map((k) => entries[k]!).filter((e) => e.fav && e.channel).sort((a, b) => (a.favAt ?? a.at) - (b.favAt ?? b.at));
+      return Object.keys(entries)
+        .map((k) => entries[k]!)
+        .filter((e) => e.fav && e.channel)
+        .sort((a, b) => (a.favAt ?? a.at) - (b.favAt ?? b.at));
     },
     favouriteTitles() {
       const entries = store.getState().entries;
-      return Object.keys(entries).map((k) => entries[k]!).filter((e) => e.fav && e.title && !e.channel).sort((a, b) => (b.favAt ?? b.at) - (a.favAt ?? a.at));
+      return Object.keys(entries)
+        .map((k) => entries[k]!)
+        .filter((e) => e.fav && e.title && !e.channel)
+        .sort((a, b) => (b.favAt ?? b.at) - (a.favAt ?? a.at));
     },
     flush: write,
   });

@@ -40,8 +40,16 @@ function retryAfterMs(v: string | null): number {
   return d >= 0 ? Math.max(0, d - Date.now()) : 1000;
 }
 
-interface Flight { promise: Promise<unknown>; ctl: AbortController; waiting: number }
-interface Waiter { signal: AbortSignal; go: () => void; stop: (e: unknown) => void }
+interface Flight {
+  promise: Promise<unknown>;
+  ctl: AbortController;
+  waiting: number;
+}
+interface Waiter {
+  signal: AbortSignal;
+  go: () => void;
+  stop: (e: unknown) => void;
+}
 
 /**
  * `secret` is appended to every URL (TMDB's api_key). Errors name the provider, the path and the status only, so
@@ -59,10 +67,18 @@ export function createGet(name: string, base: string, secret = '', concurrency =
   function pump(): void {
     while (queue.length && active < concurrency) {
       const w = queue[0] as Waiter;
-      if (w.signal.aborted) { queue.shift(); w.stop(abortError()); continue; }
+      if (w.signal.aborted) {
+        queue.shift();
+        w.stop(abortError());
+        continue;
+      }
       const wait = pausedUntil - Date.now();
       if (wait > 0) {
-        if (!timer) timer = setTimeout(() => { timer = undefined; pump(); }, wait);
+        if (!timer)
+          timer = setTimeout(() => {
+            timer = undefined;
+            pump();
+          }, wait);
         return;
       }
       queue.shift();
@@ -76,20 +92,38 @@ export function createGet(name: string, base: string, secret = '', concurrency =
     const where = `${name} ${(path.split('?')[0] as string).replace(/\/[^/]*=.*$/, '')}`;
     const url = base + path + (secret ? (path.indexOf('?') < 0 ? '?' : '&') + secret : '');
     for (let attempt = 0; ; attempt++) {
-      await new Promise<void>((go, stop) => { queue.push({ signal: ctl.signal, go, stop }); pump(); });
+      await new Promise<void>((go, stop) => {
+        queue.push({ signal: ctl.signal, go, stop });
+        pump();
+      });
       let timedOut = false;
-      const timeout = setTimeout(() => { timedOut = true; ctl.abort(); }, TIMEOUT_MS);
-      const failed = (what: string): Error => (timedOut ? fail(`${where}: timeout`) : ctl.signal.aborted ? abortError() : fail(`${where}: ${what}`));
+      const timeout = setTimeout(() => {
+        timedOut = true;
+        ctl.abort();
+      }, TIMEOUT_MS);
+      const failed = (what: string): Error =>
+        timedOut ? fail(`${where}: timeout`) : ctl.signal.aborted ? abortError() : fail(`${where}: ${what}`);
       try {
         let res: Response;
-        try { res = await platform.fetch(url, { signal: ctl.signal }); } catch (_e) { throw failed('network error'); }
+        try {
+          res = await platform.fetch(url, { signal: ctl.signal });
+        } catch (_e) {
+          throw failed('network error');
+        }
         if (!res.ok && res.body) res.body.cancel().catch(() => undefined);
         if (res.status === 429 && attempt === 0) {
           const ms = retryAfterMs(res.headers.get('retry-after'));
-          if (ms <= RETRY_AFTER_MAX_MS) { pausedUntil = Math.max(pausedUntil, Date.now() + ms); continue; }
+          if (ms <= RETRY_AFTER_MAX_MS) {
+            pausedUntil = Math.max(pausedUntil, Date.now() + ms);
+            continue;
+          }
         }
         if (!res.ok) throw fail(`${where}: HTTP ${res.status}`, res.status);
-        try { return await res.json(); } catch (_e) { throw failed('invalid response'); }
+        try {
+          return await res.json();
+        } catch (_e) {
+          throw failed('invalid response');
+        }
       } finally {
         clearTimeout(timeout);
         active--;
@@ -107,7 +141,9 @@ export function createGet(name: string, base: string, secret = '', concurrency =
     if (!f) {
       const ctl = new AbortController();
       const flight: Flight = { ctl, waiting: 0, promise: request(path, ctl) };
-      const done = (): void => { if (flights.get(path) === flight) flights.delete(path); };
+      const done = (): void => {
+        if (flights.get(path) === flight) flights.delete(path);
+      };
       flight.promise.then((json) => {
         cache.set(path, { until: Date.now() + TTL_MS, json });
         if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
@@ -126,7 +162,8 @@ export function createGet(name: string, base: string, secret = '', concurrency =
         settled = true;
         signal.removeEventListener('abort', onAbort);
         flight.waiting--;
-        if (ok) resolve(v as T); else reject(v);
+        if (ok) resolve(v as T);
+        else reject(v);
       };
       const onAbort = (): void => {
         finish(false, abortError());
@@ -136,7 +173,10 @@ export function createGet(name: string, base: string, secret = '', concurrency =
         pump();
       };
       signal.addEventListener('abort', onAbort);
-      flight.promise.then((v) => finish(true, v), (e) => finish(false, e));
+      flight.promise.then(
+        (v) => finish(true, v),
+        (e) => finish(false, e),
+      );
     });
   };
 }

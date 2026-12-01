@@ -36,12 +36,15 @@ export function useFrame(): Frame {
   const insets = useSafeAreaInsets();
   const top = useTop();
   const menu = routes[top.screen].menu !== false;
-  return useMemo(() => ({
-    u,
-    rail: menu && !u.stacked ? u.rail : 0,
-    top: insets.top,
-    bottom: (menu && u.stacked ? u.tabs : 0) + insets.bottom,
-  }), [u, menu, insets.top, insets.bottom]);
+  return useMemo(
+    () => ({
+      u,
+      rail: menu && !u.stacked ? u.rail : 0,
+      top: insets.top,
+      bottom: (menu && u.stacked ? u.tabs : 0) + insets.bottom,
+    }),
+    [u, menu, insets.top, insets.bottom],
+  );
 }
 
 /** Focuses `key` once it exists, unless the user moved the focus meanwhile (what had it when the screen opened, such as
@@ -55,7 +58,10 @@ export function useInitialFocus(key: string | undefined, ready = true): void {
     const tick = (): void => {
       const cur = getCurrentFocusKey();
       if (cur && cur !== before && cur !== SCREEN_FOCUS && doesFocusableExist(cur)) return;
-      if (doesFocusableExist(key)) { void setFocus(key); return; }
+      if (doesFocusableExist(key)) {
+        void setFocus(key);
+        return;
+      }
       if (++frames < 300) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
