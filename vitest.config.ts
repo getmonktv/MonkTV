@@ -4,7 +4,7 @@ export default defineConfig({
   resolve: { alias: { 'react-native': 'react-native-web' } },
   test: {
     include: [
-      'packages/*/test/**/*.test.ts',
+      'packages/*/test/**/*.test.{ts,tsx}',
       'apps/iptv/app/src/**/*.test.{ts,tsx}',
       'fixtures/iptv/test/**/*.test.ts',
       'tests/iptv-mock/test/**/*.test.ts',

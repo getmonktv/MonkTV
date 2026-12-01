@@ -49,6 +49,8 @@ export interface Platform {
   readonly secrets: SecretStore;
   /** Newest handler first, before the focus system. Returning true consumes the key. Returns an unsubscribe. */
   onKey(handler: (e: KeyEvent) => boolean | void): () => void;
+  /** Whether the app is shown now. */
+  readonly visible: boolean;
   /** false when the app is hidden or backgrounded, true when shown again. */
   onVisibility(handler: (visible: boolean) => void): () => void;
   /** true when the device comes back online, false when it goes offline. */

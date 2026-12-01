@@ -1,4 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["src", "test"]
+  "compilerOptions": { "jsx": "react-jsx" },
+  "include": ["src", "test"],
+  "exclude": ["src/native"]
 }

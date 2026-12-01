@@ -1,0 +1,191 @@
+import Foundation
+import Libavformat
+import Libavutil
+
+/// One progressive source, read with FFmpeg's HTTP client (the one mpv uses) through its public API. FFmpeg's own seek
+/// sends the new request while the old one is still open. Here the old one is closed first: avio_closep returns once its
+/// socket is closed. Nothing is read ahead of mpv, so a fast server waits. mpv's demuxer threads call it, one at a time.
+final class HttpSource {
+  private static let endOfFile: Int32 = -0x2046_4F45 // AVERROR_EOF, a macro that Swift does not import
+
+  private let url: String
+  private let headers: [String: String]
+  private let live: Bool
+  /// The format the app expects ("hls" for a playlist, "ts", "mp4", "mkv", "other").
+  private let format: String
+  /// The server answered with something that is not media of `format` (a page, a placeholder video).
+  private(set) var notMedia = false
+  /// The server answered with an HTTP error: its status, or 0 when FFmpeg does not tell it (a 4xx other than 400-404).
+  private(set) var httpStatus: Int?
+  /// No answer at all: DNS, a refused connection, a timeout.
+  private(set) var unreachable = false
+  /// Where the answer came from, after redirects.
+  private(set) var location: String?
+  private var io: UnsafeMutablePointer<AVIOContext>?
+  private var position: Int64 = 0
+  private var size: Int64 = -1
+  /// Read by FFmpeg while it connects or waits for data.
+  private let cancelled = UnsafeMutablePointer<Int32>.allocate(capacity: 1)
+
+  private let lock = NSLock()
+  private var opened = false
+  private var closed = false
+  private var waiting: [() -> Void] = []
+
+  init(url: String, headers: [String: String], live: Bool, format: String) {
+    self.url = url
+    self.headers = headers
+    self.live = live
+    self.format = format
+    cancelled.initialize(to: 0)
+  }
+
+  deinit { cancelled.deallocate() }
+
+  /// Ends a connect or a read that waits. Nothing can be opened after it. Never blocks.
+  func cancel() {
+    cancelled.pointee = 1
+    lock.lock()
+    if !opened { closed = true } // mpv has not opened it, and now cannot
+    lock.unlock()
+    settle()
+  }
+
+  /// Runs `done` once no request of this source is open (or can be).
+  func whenClosed(_ done: @escaping () -> Void) {
+    lock.lock()
+    waiting.append(done)
+    lock.unlock()
+    settle()
+  }
+
+  private func settle() {
+    lock.lock()
+    let all = closed ? waiting : []
+    if closed { waiting = [] }
+    lock.unlock()
+    all.forEach { $0() }
+  }
+
+  // MARK: mpv's stream callbacks
+
+  /// False when it was cancelled, was already opened once, or the server refuses it.
+  func open() -> Bool {
+    lock.lock()
+    let first = !opened && !closed && cancelled.pointee == 0
+    if first { opened = true }
+    lock.unlock()
+    guard first else { return false }
+    if connect() { return true }
+    close()
+    return false
+  }
+
+  func read(_ out: UnsafeMutablePointer<CChar>, _ most: UInt64) -> Int64 {
+    if cancelled.pointee != 0 { return -1 }
+    if size >= 0, position >= size { return 0 }
+    if io == nil, !connect() { return -1 }
+    let want = Int32(min(most, UInt64(Int32.max)))
+    let n = out.withMemoryRebound(to: UInt8.self, capacity: Int(want)) { avio_read_partial(io, $0, want) }
+    if n == 0 || n == Self.endOfFile { return 0 }
+    if n < 0 { return -1 }
+    position += Int64(n)
+    return Int64(n)
+  }
+
+  /// The next read opens the new request: several seeks in a row cost one.
+  func seek(_ to: Int64) -> Bool {
+    if live || to < 0 || cancelled.pointee != 0 { return false }
+    if to == position { return true }
+    disconnect()
+    position = to
+    return true
+  }
+
+  var length: Int64? { live || size < 0 ? nil : size }
+
+  /// The whole answer (a playlist), up to `limit` bytes; nil when it could not be read. Blocks: never on the main thread.
+  func readAll(limit: Int) -> Data? {
+    guard open() else { return nil }
+    defer { close() }
+    var data = Data()
+    var buffer = [CChar](repeating: 0, count: 65536)
+    while data.count <= limit {
+      let n = buffer.withUnsafeMutableBufferPointer { read($0.baseAddress!, UInt64($0.count)) }
+      if n < 0 { return nil }
+      if n == 0 { return data }
+      buffer.withUnsafeBytes { data.append(contentsOf: $0.prefix(Int(n))) }
+    }
+    return nil
+  }
+
+  func close() {
+    disconnect()
+    lock.lock()
+    closed = true
+    lock.unlock()
+    settle()
+  }
+
+  // MARK: the one request
+
+  /// An option the http protocol exports: "mime_type" (the Content-Type), "location". 1 = AV_OPT_SEARCH_CHILDREN.
+  private func option(_ name: String) -> String? {
+    var value: UnsafeMutablePointer<UInt8>?
+    guard let io = io, av_opt_get(UnsafeMutableRawPointer(io), name, 1, &value) >= 0, let v = value else { return nil }
+    defer { av_free(v) }
+    return String(cString: v)
+  }
+
+  /// Same rule as the app's (gate.ts notMedia): no page, JSON or image, no text but a playlist, and no other video in
+  /// place of a TS stream.
+  private func accepts(_ contentType: String) -> Bool {
+    let ct = contentType.lowercased().split(separator: ";").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+    if ct.hasPrefix("text/html") || ct.hasPrefix("application/json") || ct.hasPrefix("image/") { return false }
+    if ct.hasPrefix("text/") && format != "hls" { return false }
+    return !(format == "ts" && ["video/mp4", "video/webm", "video/x-matroska"].contains(ct))
+  }
+
+  /// FFmpeg's HTTP errors are FFERRTAG(0xF8, '4' or '5', digit or 'X', digit or 'X'). Returns the status (0 for a 4xx it
+  /// does not name, 500 for any 5xx), or nil for any other error.
+  private static func httpStatus(of error: Int32) -> Int? {
+    let v = UInt32(bitPattern: -error)
+    let bytes = [(v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF].map { UInt8($0) }
+    guard v & 0xFF == 0xF8, bytes[0] == 0x34 || bytes[0] == 0x35 else { return nil }
+    return Int(String(decoding: bytes, as: UTF8.self)) ?? (bytes[0] == 0x35 ? 500 : 0)
+  }
+
+  private func disconnect() { if io != nil { avio_closep(&io) } }
+
+  private func connect() -> Bool {
+    disconnect()
+    var options: OpaquePointer?
+    defer { av_dict_free(&options) }
+    var lines = ""
+    for (name, value) in headers {
+      let clean = { (s: String) in String(s.unicodeScalars.filter { $0 != "\r" && $0 != "\n" }) }
+      if name.lowercased() == "user-agent" { av_dict_set(&options, "user_agent", clean(value), 0) }
+      else { lines += "\(clean(name)): \(clean(value))\r\n" }
+    }
+    if !lines.isEmpty { av_dict_set(&options, "headers", lines, 0) }
+    if live { av_dict_set(&options, "seekable", "0", 0) } // no Range header
+    else if position > 0 { av_dict_set_int(&options, "offset", position, 0) }
+    av_dict_set(&options, "rw_timeout", "15000000", 0) // microseconds
+    av_dict_set(&options, "reconnect", "0", 0) // reconnects belong to the app
+    av_dict_set(&options, "tls_verify", "1", 0)
+    av_dict_set(&options, "ca_file", Certificates.file, 0)
+    // A redirect never leads to a local file or another protocol.
+    av_dict_set(&options, "protocol_whitelist", "http,https,tls,tcp,httpproxy", 0)
+    var stop = AVIOInterruptCB(callback: { $0!.assumingMemoryBound(to: Int32.self).pointee }, opaque: cancelled)
+    let result = avio_open2(&io, url, AVIO_FLAG_READ, &stop, &options)
+    guard result >= 0 else {
+      io = nil
+      if cancelled.pointee == 0 { httpStatus = Self.httpStatus(of: result); unreachable = httpStatus == nil }
+      return false
+    }
+    location = option("location")
+    if !accepts(option("mime_type") ?? "") { notMedia = true; disconnect(); return false }
+    if !live, size < 0 { size = avio_size(io) }
+    return true
+  }
+}

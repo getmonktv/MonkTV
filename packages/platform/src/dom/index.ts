@@ -1,0 +1,126 @@
+// The platform of the DOM targets (web, Tizen, webOS). They differ only in what `DomTarget` holds.
+import { keyHub, signal } from '../common';
+import type { Platform } from '../types';
+import { toKey, type KeyMap } from './keys';
+import { browserStorage } from './storage';
+
+export interface DomTarget {
+  name: string;
+  isTV: boolean;
+  lowEnd: boolean;
+  keys: KeyMap;
+  /** Called once, before the first key (Tizen registers its remote keys). */
+  start?(): void;
+  keepAwake(on: boolean): void;
+  /** Leaves the app; absent where a page cannot. */
+  exit?(): void;
+  /** Full screen is the system's on TVs. */
+  fullscreen: boolean;
+  /** A document event that also means "shown again" (webOS relaunching a running app). */
+  relaunchEvent?: string;
+}
+
+const hasDom = typeof window !== 'undefined' && typeof document !== 'undefined';
+
+function typing(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null;
+  if (!el || !el.tagName) return false;
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable === true;
+}
+
+/** visibilitychange, pagehide/pageshow (bfcache) and the target's relaunch, as one deduped signal. */
+function watchVisibility(set: (visible: boolean) => void, relaunchEvent?: string): void {
+  const shownNow = (): boolean => document.visibilityState !== 'hidden' && !document.hidden;
+  document.addEventListener('visibilitychange', () => set(shownNow()));
+  if (relaunchEvent) document.addEventListener(relaunchEvent, () => set(shownNow()));
+  window.addEventListener('pagehide', () => set(false));
+  window.addEventListener('pageshow', () => set(shownNow()));
+}
+
+function setFullscreen(on: boolean): void {
+  type FsDoc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?(): void };
+  type FsEl = HTMLElement & { webkitRequestFullscreen?(): void };
+  const d = document as FsDoc, el = document.documentElement as FsEl;
+  try {
+    const current = d.fullscreenElement || d.webkitFullscreenElement;
+    // Older Chromium returns no promise: the result is ignored either way, a refusal is not an error here.
+    if (on && !current) void Promise.resolve(el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen?.()).catch(() => undefined);
+    if (!on && current) void Promise.resolve(d.exitFullscreen ? d.exitFullscreen() : d.webkitExitFullscreen?.()).catch(() => undefined);
+  } catch (_e) { /* not allowed here */ }
+}
+
+export function domPlatform(t: DomTarget) {
+  let backLeaves = false;
+  const keys = keyHub((e) => {
+    if (e.key === 'back' && e.type === 'down' && !e.repeat && backLeaves && t.exit) t.exit();
+  });
+  // Read at start().
+  const visible = signal(true);
+  const online = signal(true);
+  let started = false;
+  /** Listeners go on at the first use, not at import. */
+  const start = (): void => {
+    if (started || !hasDom) return;
+    started = true;
+    visible.value = document.visibilityState !== 'hidden';
+    online.value = navigator.onLine !== false;
+    t.start?.();
+    // Capture phase on window: before the focus system's listeners, which stop at a consumed key.
+    const onKeyEvent = (type: 'down' | 'up') => (ev: KeyboardEvent): void => {
+      const key = toKey(t.keys, ev, typing(ev.target));
+      if (!key) return;
+      if (keys.dispatch({ key, type, repeat: type === 'down' && ev.repeat })) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+    };
+    window.addEventListener('keydown', onKeyEvent('down'), true);
+    window.addEventListener('keyup', onKeyEvent('up'), true);
+    watchVisibility(visible.emit, t.relaunchEvent);
+    window.addEventListener('online', () => online.emit(true));
+    window.addEventListener('offline', () => online.emit(false));
+  };
+  const platform = {
+    name: t.name,
+    isTV: t.isTV,
+    lowEnd: t.lowEnd,
+    locale: (hasDom && navigator.language) || 'en',
+    webSecurity: true,
+    fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, init),
+    ...browserStorage(),
+    onKey: (h: Parameters<Platform['onKey']>[0]) => { start(); return keys.onKey(h); },
+    onVisibility: (h: (v: boolean) => void) => { start(); return visible.on(h); },
+    onNetwork: (h: (v: boolean) => void) => { start(); return online.on(h); },
+    get online() { start(); return online.value; },
+    get visible() { start(); return visible.value; },
+    keepAwake: t.keepAwake,
+    immersive: (on: boolean) => { if (t.fullscreen && hasDom) setFullscreen(on); },
+    setBackLeaves: (on: boolean) => { start(); backLeaves = on; },
+  } satisfies Platform;
+  return { platform, start };
+}
+
+/** Screen Wake Lock where the browser has it (secure contexts only); the browser drops it when the page is hidden. */
+export function wakeLock(): (on: boolean) => void {
+  type Sentinel = { release(): Promise<void> };
+  const nav = (hasDom ? navigator : {}) as { wakeLock?: { request(type: 'screen'): Promise<Sentinel> } };
+  let want = false;
+  let lock: Promise<Sentinel | undefined> | undefined;
+  const take = (): void => {
+    if (!want || lock || !nav.wakeLock || document.visibilityState === 'hidden') return;
+    const p: Promise<Sentinel | undefined> = nav.wakeLock.request('screen').catch(() => undefined);
+    lock = p;
+    void p.then((s) => {
+      if (!s) { if (lock === p) lock = undefined; return; }
+      (s as unknown as EventTarget).addEventListener?.('release', () => { if (lock === p) lock = undefined; take(); });
+    });
+  };
+  if (hasDom) document.addEventListener('visibilitychange', take);
+  return (on) => {
+    want = on;
+    if (on) { take(); return; }
+    const l = lock;
+    lock = undefined;
+    if (l) void l.then((s) => s?.release()).catch(() => undefined);
+  };
+}

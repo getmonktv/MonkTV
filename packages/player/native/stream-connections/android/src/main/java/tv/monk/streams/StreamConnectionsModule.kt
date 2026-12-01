@@ -1,0 +1,46 @@
+package tv.monk.streams
+
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import com.brentvatne.react.ReactNativeVideoManager
+import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+
+@OptIn(UnstableApi::class)
+class StreamConnectionsModule : Module() {
+  private var connections: StreamConnections? = null
+
+  /** Not the queue that every Expo module shares: their work must not delay a channel change. */
+  private val waits = CoroutineScope(Dispatchers.IO)
+
+  override fun definition() = ModuleDefinition {
+    Name("StreamConnections")
+
+    OnCreate {
+      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      connections = StreamConnections(context.applicationContext).also { ReactNativeVideoManager.getInstance().registerPlugin(it) }
+    }
+
+    OnDestroy {
+      connections?.let {
+        it.close()
+        ReactNativeVideoManager.getInstance().unregisterPlugin(it)
+      }
+      connections = null
+      waits.cancel()
+    }
+
+    // The stream closes here when the app goes to the background: JavaScript may hear of it only when shown again.
+    OnActivityEntersBackground { connections?.close() }
+
+    // Both run at once, in the order JavaScript calls them.
+    Function("allow") { connections?.allow() }
+    Function("close") { connections?.close() }
+
+    AsyncFunction("closed") { connections?.awaitClosed() ?: true }.runOnQueue(waits)
+  }
+}

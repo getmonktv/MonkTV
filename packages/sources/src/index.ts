@@ -1,0 +1,96 @@
+// @monktv/sources: add, open and search sources. Kinds load lazily; the app never branches on a kind.
+import { kinds } from './core/registry';
+import type { Claim } from './core/registry';
+import { wipe } from './core/store';
+import { normalizeInputUrl } from './core/url';
+import { abortError, childController, isAbort } from './core/util';
+import { SourceError } from './types';
+import type { Added, FindListener, FindResult, Source, SourceEntry, SourceInput, TitleQuery } from './types';
+
+export * from './types';
+
+const FIND_TIMEOUT_MS = 8000;
+
+const newId = (): string => {
+  let s = 'src_';
+  while (s.length < 16) s += Math.floor(Math.random() * 36).toString(36);
+  return s;
+};
+
+/**
+ * Recognizes the input, then probes the most likely kinds in turn (API or playlist endpoints only, never a stream)
+ * until one works, or until a kind needs more input. Wrong credentials, an expired account or a blocked server end
+ * the search: another kind on the same server would only fail the same way. With `replaceId` the source keeps its id (and the user's state) and its old
+ * data is replaced once the new probe passed.
+ */
+export async function addSource(input: SourceInput, signal: AbortSignal, replaceId?: string): Promise<Added> {
+  const url = normalizeInputUrl(input.url);
+  const claims: Claim[] = [];
+  for (const k of Object.keys(kinds) as Array<keyof typeof kinds>) {
+    const kind = kinds[k];
+    if (kind) claims.push(...kind.detect(input, url));
+  }
+  claims.sort((a, b) => b.score - a.score);
+  if (!claims.length) throw new SourceError('not-a-source', 'This is not a playlist, a panel or a server this app knows.');
+  /** The error to report: the first one, unless it only said "not this kind" and a later one says more. */
+  let failure: unknown;
+  const notThis = (e: unknown): boolean => e instanceof SourceError && e.reason === 'not-a-source';
+  for (const c of claims) {
+    // A kind that still needs input is asked for it, unless a likelier kind already failed for another reason.
+    if (c.needs) {
+      if (failure === undefined || notThis(failure)) return { needs: c.needs };
+      continue;
+    }
+    try {
+      const probed = await (await kinds[c.kind]!.load()).probe(c, signal);
+      const id = replaceId ?? newId();
+      if (replaceId) await wipe(replaceId, true);
+      await probed.save(id);
+      return { entry: { id, kind: c.kind, name: probed.name, enabled: true } };
+    } catch (e) {
+      if (isAbort(e) || signal.aborted) throw abortError();
+      if (failure === undefined || (notThis(failure) && !notThis(e))) failure = e;
+      if (e instanceof SourceError && (e.reason === 'auth' || e.reason === 'expired' || e.reason === 'blocked-here')) break;
+    }
+  }
+  throw failure instanceof SourceError ? failure : new SourceError('unreachable', 'The server could not be reached.');
+}
+
+/** Stops its sync, then wipes the source's secrets and every value it stored. */
+export function removeSource(id: string): Promise<void> {
+  return wipe(id);
+}
+
+export async function openSource(entry: SourceEntry): Promise<Source> {
+  const kind = kinds[entry.kind];
+  if (!kind) throw new SourceError('not-a-source', 'This kind of source is not available in this build.');
+  return (await kind.load()).open(entry);
+}
+
+/**
+ * Searches every source in parallel. `onResult` is called once per source: its candidates, its error, or 'unreachable'
+ * after 8 s. After `signal` aborts no further result is reported.
+ */
+export async function findAll(sources: Source[], query: TitleQuery, signal: AbortSignal,
+  onResult: FindListener): Promise<void> {
+  await Promise.all(sources.map(async (source) => {
+    const { controller, done } = childController(signal);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_r, reject) => {
+      timer = setTimeout(() => {
+        reject(new SourceError('unreachable', 'The source did not answer in time.'));
+        controller.abort();
+      }, FIND_TIMEOUT_MS);
+    });
+    let result: FindResult;
+    try {
+      result = { candidates: await Promise.race([source.find(query, controller.signal), late]) };
+    } catch (e) {
+      result = { error: e instanceof SourceError ? e : new SourceError('unreachable', 'The source could not search.') };
+    } finally {
+      clearTimeout(timer);
+      done();
+    }
+    if (!signal.aborted) onResult(source, result);
+  }));
+}

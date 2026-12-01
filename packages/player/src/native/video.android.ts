@@ -1,0 +1,99 @@
+// Android: Media3 through react-native-video 6.19.3, with the StreamConnections module (native/stream-connections)
+// owning the network of every source: a closed source has none, and a source that opens late gets none.
+import { requireNativeModule } from 'expo';
+import { createElement, useLayoutEffect, useRef } from 'react';
+import RNVideo, { type ReactVideoProps, SelectedTrackType, type VideoRef } from 'react-native-video';
+import { httpError } from '../gate';
+import { type Format, StreamError, type Track } from '../types';
+import type { NativeVideo, VideoProps } from './engine';
+
+const native = requireNativeModule<{ allow(): void; close(): void; closed(): Promise<boolean> }>('StreamConnections');
+
+/**
+ * - minLoadRetryCount 0: only this prop says it (`source.minLoadRetryCount || minLoadRetryCount` makes a 0 there a 3).
+ * - disableDisconnectError: without it Media3's default policy retries the first failure at once. The module also
+ *   replaces the policy with one that never retries (NoRetry in StreamConnections.kt).
+ * - None of the library's UI, and the remote's focus stays in the app.
+ */
+const FIXED: ReactVideoProps = {
+  minLoadRetryCount: 0, disableDisconnectError: true, controls: false, controlsStyles: { hideLiveBadge: true }, focusable: false,
+  playInBackground: false, enterPictureInPictureOnLeave: false, showNotificationControls: false, progressUpdateInterval: 250,
+};
+// Always set: without it the library guesses the protocol from the URL's last segment. Also the format StreamConnections
+// checks the Content-Type against.
+const TYPE: Record<Format, string> = { hls: 'm3u8', ts: 'ts', mp4: 'mp4', mkv: 'mkv', other: 'other' };
+
+/** At least one header: the library reuses the previous source's headers for a source that has none. */
+function headers(h: Record<string, string> = {}): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const k of Object.keys(h)) out[k.toLowerCase() === 'user-agent' ? 'User-Agent' : k] = h[k]!; // looked up by this spelling
+  if (!Object.keys(out).some((k) => k.toLowerCase() === 'accept')) out.Accept = '*/*';
+  return out;
+}
+
+const tracks = (list: ReadonlyArray<{ index: number; title?: string; language?: string }> = []): Track[] =>
+  list.map((t) => ({ id: String(t.index), label: t.title || t.language || `Track ${t.index + 1}`, ...(t.language ? { language: t.language } : {}) }));
+
+/** Media3's PlaybackException code ('2' + code in the library's errorCode). The HTTP status is only in the stack trace
+ *  (InvalidResponseCodeException), whose text may hold the URL: only the number is read. */
+export function failure(e: { errorCode?: string; errorStackTrace?: string } | undefined): StreamError {
+  const code = Number(/^2(\d{4})$/.exec(String(e?.errorCode ?? ''))?.[1]);
+  const status = Number(/InvalidResponseCodeException: Response code: (\d{3})\b/.exec(e?.errorStackTrace ?? '')?.[1]);
+  if (code >= 2000 && code < 3000 && status) return httpError(status);
+  if (code === 2004) return new StreamError('refused', 'The server refused the stream (Media3 2004)');
+  if (code === 2003 || (code > 3000 && code < 3004)) return new StreamError('refused', `The answer is not a playable stream (Media3 ${code})`);
+  if (code === 2005) return new StreamError('not-found', 'The file does not exist');
+  if (code === 2007 || code === 3004 || (code > 4000 && code < 5000)) return new StreamError('unsupported', `This device cannot play the stream (Media3 ${code})`);
+  return new StreamError('network', `The connection failed (Media3 ${code || 'error'})`);
+}
+
+function Video(p: VideoProps) {
+  const ref = useRef<VideoRef>(null);
+  const started = useRef(false);
+  const s = p.stream;
+  const source = useRef({
+    uri: s.url, type: TYPE[s.format], headers: headers(s.headers),
+    ...(s.startAt && !s.live ? { startPosition: Math.round(s.startAt * 1000) } : {}),
+  }).current; // one view, one source: it never changes
+  useLayoutEffect(() => {
+    p.handle({
+      seek: (t) => ref.current?.seek(t),
+      pause: () => ref.current?.pause(),
+      resume: () => ref.current?.resume(),
+      // Clearing before onLoadStart does nothing; the module closes the network either way.
+      stop: () => { try { if (started.current) ref.current?.setSource(); } catch { /* detached */ } return closeAll(); },
+    });
+    return () => p.handle(null);
+  }, []);
+  const ev = p.onEvent;
+  return createElement(RNVideo, {
+    ...FIXED, ref, source, paused: p.paused, resizeMode: p.fit, style: p.style as ReactVideoProps['style'],
+    ...(p.audioId !== undefined ? { selectedAudioTrack: { type: SelectedTrackType.INDEX, value: Number(p.audioId) } } : {}),
+    selectedTextTrack: p.textId === null ? { type: SelectedTrackType.DISABLED } : { type: SelectedTrackType.INDEX, value: Number(p.textId) },
+    onLoadStart: () => { started.current = true; },
+    onLoad: (e) => ev({ type: 'ready', duration: e.duration || 0, position: e.currentTime || 0, audio: tracks(e.audioTracks), text: tracks(e.textTracks) }),
+    onPlaybackStateChanged: (e) => ev({ type: 'status', status: e.isPlaying ? 'playing' : 'paused' }),
+    onBuffer: (e) => { if (e.isBuffering) ev({ type: 'status', status: 'buffering' }); },
+    onProgress: (e) => ev({ type: 'time', position: e.currentTime, duration: e.seekableDuration }),
+    onSeek: () => ev({ type: 'seeked' }),
+    onAudioTracks: (e) => {
+      const sel = e.audioTracks.find((t) => t.selected);
+      ev({ type: 'tracks', audio: tracks(e.audioTracks), ...(sel ? { audioId: String(sel.index) } : {}) });
+    },
+    onTextTracks: (e) => ev({ type: 'tracks', text: tracks(e.textTracks) }),
+    onEnd: () => ev({ type: 'ended' }),
+    onError: (e) => ev({ type: 'error', error: failure(e.error) }),
+  });
+}
+
+async function closeAll(): Promise<boolean> {
+  native.close(); // synchronous: an allow() after it is never undone
+  return native.closed();
+}
+
+export const video: NativeVideo = {
+  Video,
+  allow: () => native.allow(),
+  closeAll,
+  support: (format) => (format === 'other' ? 'maybe' : 'yes'),
+};

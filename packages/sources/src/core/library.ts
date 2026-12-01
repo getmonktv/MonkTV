@@ -1,0 +1,238 @@
+// A Source built on a local library: lists downloaded by sync() and kept in kv, matched locally by find(), with the
+// guide from XMLTV. Kinds that have lists (Xtream, M3U) only say how to download them and how to build a stream.
+import type { Format, Stream } from '@monktv/player/types';
+import type { Candidate, Channel, Guide, Programme, Source, SourceEntry, TitleQuery } from '../types';
+import { comparable, matchRule, tagsOf, wanted } from './match';
+import type { Wanted } from './match';
+import { forget, kvGet, kvSet, memo, state } from './store';
+import { abortError, childController, isAbort, pacer, raceAbort } from './util';
+import { CompactGuide } from '../xmltv/guide';
+import type { GuideData } from '../xmltv/guide';
+
+/** A live channel as stored. `url` is sealed (see core/url seal). */
+export interface LiveRow extends Channel {
+  /** XMLTV channel id, lowercased. */
+  epg?: string;
+  /** Guide shift in minutes (tvg-shift). */
+  shift?: number;
+  url?: string;
+  headers?: Record<string, string>;
+  format?: Format;
+  catchup?: { type: 'default' | 'append' | 'shift'; source?: string };
+}
+
+/** A movie or an episode. `key` is the Candidate key. */
+export interface VodRow {
+  key: string;
+  name: string;
+  format: Format;
+  url?: string;
+  headers?: Record<string, string>;
+}
+
+export interface MovieRow extends VodRow {
+  /** comparable(name).title */
+  title: string;
+  year?: number;
+  tmdb?: number;
+}
+
+export interface EpisodeRow extends VodRow {
+  season: number;
+  episode: number;
+}
+
+export interface SeriesRow {
+  key: string;
+  name: string;
+  title: string;
+  year?: number;
+  tmdb?: number;
+  /** Changes when the provider changed the series (Xtream last_modified). */
+  stamp?: string;
+  /** Present when the list itself carries the episodes (M3U). */
+  episodes?: EpisodeRow[];
+}
+
+export interface Lists {
+  live: LiveRow[];
+  movies: MovieRow[];
+  series: SeriesRow[];
+  /** XMLTV URLs for the guide (may hold credentials: memory only). */
+  epg: string[];
+}
+
+export interface ListKind {
+  /** Downloads the lists. Reports progress over its own steps and yields often. */
+  lists(signal: AbortSignal, progress: (done: number, total: number) => void): Promise<Lists>;
+  stream(key: string, signal: AbortSignal, catchup?: Programme): Promise<Stream>;
+  /** Episodes of a series whose row carries none. */
+  episodes?(row: SeriesRow, signal: AbortSignal): Promise<EpisodeRow[]>;
+}
+
+export const loadLive = (id: string): Promise<LiveRow[] | undefined> => memo(id, 'live', () => kvGet<LiveRow[]>(id, 'live'));
+export const loadMovies = (id: string): Promise<MovieRow[] | undefined> => memo(id, 'movies', () => kvGet<MovieRow[]>(id, 'movies'));
+export const loadSeries = (id: string): Promise<SeriesRow[] | undefined> => memo(id, 'series', () => kvGet<SeriesRow[]>(id, 'series'));
+
+/** Rows by key (episodes included), built once per sync. */
+export function rowByKey(id: string, key: string): Promise<LiveRow | VodRow | undefined> {
+  return memo(id, 'keys', async () => {
+    const map = new Map<string, LiveRow | VodRow>();
+    for (const r of (await loadLive(id)) ?? []) map.set(r.id, r);
+    for (const r of (await loadMovies(id)) ?? []) map.set(r.key, r);
+    for (const s of (await loadSeries(id)) ?? []) for (const e of s.episodes ?? []) map.set(e.key, e);
+    return map;
+  }).then((m) => m.get(key));
+}
+
+interface TitleIndex<R> { rows: R[]; byTmdb: Map<number, number[]>; byTitle: Map<string, number[]> }
+
+async function indexOf<R extends { title: string; tmdb?: number }>(rows: R[], signal: AbortSignal): Promise<TitleIndex<R>> {
+  const byTmdb = new Map<number, number[]>(), byTitle = new Map<string, number[]>();
+  const add = <K>(m: Map<K, number[]>, k: K, i: number): void => { const l = m.get(k); if (l) l.push(i); else m.set(k, [i]); };
+  const tick = pacer(signal);
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i]!;
+    if (r.tmdb) add(byTmdb, r.tmdb, i);
+    if (r.title) add(byTitle, r.title, i);
+    if (!(i & 1023)) await tick();
+  }
+  return { rows, byTmdb, byTitle };
+}
+
+/** Rows that match the query, sure ones first, provider order kept. */
+function matches<R extends { title: string; tmdb?: number; year?: number }>(idx: TitleIndex<R>, w: Wanted): Array<{ row: R; sure: boolean }> {
+  const seen = new Set<number>();
+  const out: Array<{ row: R; sure: boolean; i: number }> = [];
+  const check = (i: number): void => {
+    if (seen.has(i)) return;
+    seen.add(i);
+    const row = idx.rows[i]!;
+    const r = matchRule(w, { tmdb: row.tmdb || 0, title: row.title, year: row.year || 0 });
+    if (r) out.push({ row, sure: r === 'sure', i });
+  };
+  for (const i of idx.byTmdb.get(w.tmdb) ?? []) check(i);
+  w.titles.forEach((t) => { for (const i of idx.byTitle.get(t) ?? []) check(i); });
+  out.sort((a, b) => Number(b.sure) - Number(a.sure) || a.i - b.i);
+  return out;
+}
+
+const candidate = (r: VodRow, sure: boolean, group?: string): Candidate => {
+  const c: Candidate = { key: r.key, label: r.name, format: r.format, sure };
+  const tags = tagsOf(r.name);
+  if (tags.length) c.tags = tags;
+  if (group) c.group = group;
+  return c;
+};
+
+/** Series looked at per episode query: a common title can match many provider series. */
+const MAX_SERIES = 6;
+
+export function listSource(entry: SourceEntry, kind: ListKind): Source {
+  const id = entry.id;
+
+  /** Waits for a sync that is still running when nothing was stored yet. */
+  async function ready<T>(load: () => Promise<T | undefined>, signal: AbortSignal): Promise<T | undefined> {
+    const v = await load();
+    const running = state(id).sync;
+    if (v !== undefined || !running) return v;
+    await raceAbort(running.then(undefined, () => undefined), signal);
+    return load();
+  }
+
+  async function find(q: TitleQuery, signal: AbortSignal): Promise<Candidate[]> {
+    const w = wanted(q);
+    if (q.type === 'movie') {
+      const rows = await ready(() => loadMovies(id), signal);
+      if (!rows) return [];
+      const idx = await memo(id, 'movieIndex', () => indexOf(rows, new AbortController().signal));
+      return matches(idx, w).map((m) => candidate(m.row, m.sure));
+    }
+    if (!q.season || !q.episode) return [];
+    const rows = await ready(() => loadSeries(id), signal);
+    if (!rows) return [];
+    const idx = await memo(id, 'seriesIndex', () => indexOf(rows, new AbortController().signal));
+    const out: Candidate[] = [];
+    for (const m of matches(idx, w).slice(0, MAX_SERIES)) {
+      const eps = m.row.episodes ?? (kind.episodes ? await kind.episodes(m.row, signal) : []);
+      for (const e of eps) if (e.season === q.season && e.episode === q.episode) out.push(candidate(e, m.sure, m.row.key));
+    }
+    return out;
+  }
+
+  async function sync(signal: AbortSignal, progress?: (done: number, total?: number) => void): Promise<void> {
+    const st = state(id);
+    if (st.sync) return raceAbort(st.sync, signal);
+    if (st.gone) throw abortError();
+    const report = progress || (() => undefined);
+    // removeSource aborts it too.
+    const { controller, done } = childController(signal);
+    st.stop = controller;
+    signal = controller.signal;
+    const run = (async () => {
+      let steps = 1;
+      const lists = await kind.lists(signal, (d, t) => { steps = t + 1; report(d, steps); });
+      const write = async (name: string, value: unknown): Promise<void> => {
+        if (st.gone || signal.aborted) throw abortError();
+        await kvSet(id, name, value);
+      };
+      await write('live', lists.live);
+      await write('movies', lists.movies);
+      await write('series', lists.series);
+      forget(id);
+      if (lists.epg.length) {
+        try {
+          const { ingestGuide } = await import('../xmltv');
+          const data = await ingestGuide(lists.epg, lists.live, { signal, scope: id });
+          if (data) await write('guide', data);
+          forget(id, 'guide');
+          forget(id, 'guideObject');
+        } catch (e) {
+          // The lists are saved; a broken guide keeps the previous one.
+          if (isAbort(e)) throw e;
+        }
+      }
+      report(steps, steps);
+    })();
+    st.sync = run;
+    const clear = (): void => {
+      done();
+      if (st.sync === run) { st.sync = undefined; st.stop = undefined; }
+    };
+    run.then(clear, clear);
+    return run;
+  }
+
+  return {
+    entry,
+    find,
+    stream: (key, signal, catchup) => kind.stream(key, signal, catchup),
+    async channels(signal) {
+      const rows = (await ready(() => loadLive(id), signal)) ?? [];
+      return rows.map((r) => {
+        const c: Channel = { id: r.id, name: r.name };
+        if (r.number) c.number = r.number;
+        if (r.logo) c.logo = r.logo;
+        if (r.group) c.group = r.group;
+        if (r.catchupDays) c.catchupDays = r.catchupDays;
+        if (r.adult) c.adult = true;
+        return c;
+      });
+    },
+    async guide(signal): Promise<Guide | undefined> {
+      const data = await ready(() => memo(id, 'guide', () => kvGet<GuideData>(id, 'guide')), signal);
+      return data ? memo(id, 'guideObject', async () => new CompactGuide(data)) : undefined;
+    },
+    sync,
+  };
+}
+
+/** Name → the fields find() compares. */
+export function titleFields(name: string, year?: number, tmdb?: number): { title: string; year?: number; tmdb?: number } {
+  const c = comparable(name);
+  const out: { title: string; year?: number; tmdb?: number } = { title: c.title };
+  const y = year || c.year;
+  if (y) out.year = y;
+  if (tmdb) out.tmdb = tmdb;
+  return out;
+}

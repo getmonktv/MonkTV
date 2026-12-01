@@ -1,0 +1,264 @@
+// Pure parts: URL credentials, ids, title matching, M3U and XMLTV parsing, the stored guide.
+import { describe, expect, it } from 'vitest';
+import { platform } from '@monktv/platform';
+import { gzipSync } from 'fflate';
+// @ts-ignore -- Node module; this package has no Node types
+import { readFileSync, readdirSync } from 'node:fs';
+import { cleanTitle, matchRule, tagsOf, wanted } from '../src/core/match';
+import { maskSecrets, normalizeInputUrl, parseXtreamPath, ridOf, seal, stripCredentials, unseal } from '../src/core/url';
+import { serverClock, timeshiftStart } from '../src/core/util';
+import { createParser, scanLine } from '../src/m3u/parse';
+import { detectJellyfin } from '../src/jellyfin/detect';
+import { detectM3u } from '../src/m3u/detect';
+import { detectXtream } from '../src/xtream/detect';
+import { CompactGuide } from '../src/xmltv/guide';
+import { dedupe, ingestGuide, parseXmltv, parseXmltvTime } from '../src/xmltv/index';
+import type { Prog } from '../src/xmltv/index';
+import { get } from '../src/core/http';
+import type { Body } from '../src/core/http';
+
+const CORPUS = new URL('../../../fixtures/iptv/corpus/', import.meta.url).pathname;
+const read = (p: string): Uint8Array => new Uint8Array(readFileSync(CORPUS + p));
+const bodyOf = (bytes: Uint8Array, size = 7): Body => {
+  let off = 0;
+  return { read: async () => (off < bytes.length ? bytes.subarray(off, (off += size)) : undefined), cancel: () => undefined };
+};
+const never = new AbortController().signal;
+
+describe('url', () => {
+  it('normalizes what users paste and keeps scheme and port', () => {
+    expect(normalizeInputUrl(' xtream://host.example:8080/ ')).toBe('http://host.example:8080/');
+    expect(normalizeInputUrl('https:/host.example/get.php?username=a&amp;password=b')).toBe('https://host.example/get.php?username=a&password=b');
+    expect(normalizeInputUrl('aHR0cDovL2hvc3QuZXhhbXBsZTo4MC9saXN0Lm0zdQ==')).toBe('http://host.example:80/list.m3u');
+    expect(normalizeInputUrl('host.example:25461')).toBe('http://host.example:25461');
+  });
+
+  it('parses Xtream stream paths, short form included', () => {
+    expect(parseXtreamPath('http://h:8080/sub/live/u%40x/p%2F1/123.ts')).toMatchObject({ kind: 'live', base: 'http://h:8080/sub', user: 'u@x', pass: 'p/1', id: 123, ext: 'ts' });
+    expect(parseXtreamPath('http://h/u1/p1/10003')).toMatchObject({ base: 'http://h', user: 'u1', pass: 'p1', id: 10003 });
+    expect(parseXtreamPath('http://h/timeshift/u/p/10/123.ts')).toBeNull();
+  });
+
+  it('strips, seals and masks credentials', () => {
+    expect(stripCredentials('http://h/live/u1/p1/5.ts?token=abc&x=1')).toBe('http://h/live/{u}/{p}/5.ts?x=1');
+    const table = new Map<string, number>();
+    const urls = ['http://a:b@h/live/u1/s3cret/5.ts', 'http://h/x.m3u8?token=t0k3n&q=1#f', 'http://h/plain.ts?'];
+    const sealed = urls.map((u) => seal(u, table));
+    for (const s of sealed) expect(s).not.toMatch(/s3cret|t0k3n|a:b/);
+    const vals = Array.from(table.keys());
+    expect(sealed.map((s) => unseal(s, vals))).toEqual(urls);
+    expect(maskSecrets('GET http://h/live/u1/p%40ss%2F1/5.ts?password=zz failed', ['p@ss/1'])).toBe('GET http://h/live/u1/***/5.ts?password=*** failed');
+  });
+
+  it('gives ids that survive the Xtream → M3U fallback', () => {
+    expect(ridOf('http://h/u/p/10003', 'x.it')).toEqual({ rid: '10003', tvg: false });
+    expect(ridOf('http://h/a.m3u8', 'x.it')).toEqual({ rid: 'x.it', tvg: true });
+    expect(ridOf('http://h/a.m3u8?token=1', undefined)).toEqual(ridOf('http://h/a.m3u8?token=2', undefined));
+  });
+});
+
+describe('detect', () => {
+  const both = (url: string, extra = {}) => {
+    const input = { url, ...extra };
+    const n = normalizeInputUrl(url);
+    return detectXtream(input, n).concat(detectM3u(input, n)).sort((a, b) => b.score - a.score);
+  };
+
+  it('a get.php link is Xtream with the playlist as fallback, then M3U', () => {
+    const c = both('http://h:8080/get.php?username=u&password=p&type=m3u_plus');
+    expect(c.map((x) => x.kind)).toEqual(['xtream', 'm3u']);
+    expect(c[0]!.data).toMatchObject({ base: 'http://h:8080', user: 'u', pass: 'p', m3u: 'http://h:8080/get.php?username=u&password=p&type=m3u_plus' });
+  });
+
+  it('a pasted stream link is Xtream only (never fetched as a playlist)', () => {
+    expect(both('http://h/live/u/p/1.ts').map((x) => x.kind)).toEqual(['xtream']);
+    expect(both('http://h/u/p/1').map((x) => x.kind)).toEqual(['xtream']);
+    expect(both('http://h/video/film.mp4')).toEqual([]);
+    const ts = both('http://h:8080/streaming/timeshift.php?username=u&password=p&stream=1&start=2026-01-01:10-00&duration=30');
+    expect(ts.map((x) => [x.kind, x.data.base])).toEqual([['xtream', 'http://h:8080']]);
+    for (const u of ['http://h/media/hls/index.m3u8', 'http://h/a/master.m3u8', 'http://h/live/news/playlist.m3u8', 'http://h/hlsr/x', 'http://h/ch/123.m3u8']) {
+      expect(both(u).filter((x) => x.kind === 'm3u'), u).toEqual([]);
+      expect(detectJellyfin({ url: u, user: 'u' }, u), u).toEqual([]);
+    }
+  });
+
+  it('a bare panel address asks for the login; with it, it is Xtream', () => {
+    expect(both('http://h:8080')[0]!.needs).toEqual(['user', 'pass']);
+    expect(both('http://h:8080', { user: 'u', pass: 'p' })[0]).toMatchObject({ kind: 'xtream', data: { base: 'http://h:8080' } });
+    expect(both('http://h/list.m3u8')[0]!.kind).toBe('m3u');
+  });
+});
+
+describe('match', () => {
+  it('cleans provider names', () => {
+    expect(cleanTitle('|IT| The Matrix (1999) [4K] HEVC')).toMatchObject({ title: 'the matrix', year: 1999, lang: 'IT' });
+    expect(cleanTitle('DE: Amélie FHD').title).toBe('amelie');
+    expect(tagsOf('IT| Dune Part Two (2024) 2160p HDR HEVC')).toEqual(['4K', 'HDR', 'HEVC', 'IT']);
+  });
+
+  it('is sure only with an id, or an exact title and year', () => {
+    const w = wanted({ type: 'movie', tmdb: 603, titles: ['The Matrix', 'Matrix'], year: 1999 });
+    expect(matchRule(w, { tmdb: 603, title: 'the matrix', year: 1999 })).toBe('sure');
+    expect(matchRule(w, { tmdb: 0, title: 'matrix', year: 1999 })).toBe('sure');
+    expect(matchRule(w, { tmdb: 0, title: 'matrix', year: 2000 })).toBe('possible');
+    expect(matchRule(w, { tmdb: 0, title: 'matrix', year: 2003 })).toBeUndefined();
+    expect(matchRule(w, { tmdb: 604, title: 'the matrix', year: 1999 })).toBe('possible');
+    expect(matchRule(wanted({ type: 'movie', titles: ['Rocky 2'] }), { tmdb: 0, title: 'rocky 3', year: 0 })).toBeUndefined();
+    expect(wanted({ type: 'movie', titles: ['Рокки 2'] }).titles.size).toBe(0);
+  });
+});
+
+describe('server clock', () => {
+  it('renders catch-up starts in the server zone, else its fixed offset', () => {
+    const t = Date.UTC(2026, 10, 28, 12, 30) / 1000;
+    expect(timeshiftStart(t, { tz: 'Europe/Rome', offsetMin: 0, skewMs: 0 })).toBe('2026-11-28:13-30');
+    expect(timeshiftStart(t, { tz: 'Not/AZone', offsetMin: 120, skewMs: 0 })).toBe('2026-11-28:14-30');
+    expect(serverClock('2026-11-28 13:30:05', t + 5, 'Europe/Rome', t * 1000)).toEqual({ tz: 'Europe/Rome', offsetMin: 60, skewMs: 5000 });
+  });
+});
+
+describe('m3u parser', () => {
+  const parse = (text: string, base = 'http://localhost:4100/lists/x.m3u') => {
+    const table = new Map<string, number>();
+    const p = createParser(base, table);
+    // Uneven pieces: lines split across chunks.
+    for (let i = 0; i < text.length; i += 13) p.text(text.slice(i, i + 13));
+    return { ...p.end(), vals: Array.from(table.keys()) };
+  };
+  const file = (n: string) => new TextDecoder().decode(read(`m3u/${n}`));
+
+  it('scans attributes the way providers write them', () => {
+    expect(scanLine('#EXTINF:-1 tvg-id="a"tvg-name="B, c" group-title=\'G\',Name, with comma', 8, true))
+      .toEqual({ name: 'Name, with comma', attrs: { 'tvg-id': 'a', 'tvg-name': 'B, c', 'group-title': 'G' } });
+    expect(scanLine('#EXTINF:-1 tvg-name="Canale "Quote" Uno" group-title="Q",X', 8, true).attrs['tvg-name']).toBe('Canale "Quote" Uno');
+  });
+
+  it('parses every corpus file without losing entries', () => {
+    for (const n of readdirSync(`${CORPUS}m3u`) as string[]) {
+      const p = parse(file(n));
+      expect(p.live.length + p.movies.length + p.series.length, n).toBeGreaterThan(0);
+    }
+  });
+
+  it('classifies Xtream shapes, keeps ids and seals the login', () => {
+    const p = parse(file('18-xtream-shapes.m3u'));
+    expect(p.live.map((r) => r.id)).toEqual(['10003', '10003#2', '10003#3', expect.stringMatching(/^h/), expect.stringMatching(/^h/)]);
+    expect(p.live[0]).toMatchObject({ epg: 'auroraUno.it'.toLowerCase(), format: 'ts' });
+    expect(p.movies[0]).toMatchObject({ key: 'm:1000001.mp4', format: 'mp4', title: 'movie form', year: 2020 });
+    expect(p.series[0]).toMatchObject({ name: 'Una Serie', episodes: [{ key: 'e:5000001.mkv', season: 1, episode: 1, format: 'mkv' }] });
+    expect(JSON.stringify(p.live.concat(p.movies as never))).not.toMatch(/p%40ss|p@ss/);
+    expect(unseal(p.live[0]!.url!, p.vals)).toBe('http://localhost:4100/u1/p%40ss%2F1/10003');
+    expect(p.live.find((r) => r.name === 'Relative URL')!.url).toBe('http://localhost:4100/lists/media/live.ts');
+  });
+
+  it('tells repeated tvg-ids apart by URL, whatever their order', () => {
+    const entries = ['#EXTINF:-1 tvg-id="rai1.it",Rai 1 SD\nhttp://h/sd.ts?token=a', '#EXTINF:-1 tvg-id="rai1.it",Rai 1 HD\nhttp://h/hd.ts?token=b',
+      '#EXTINF:-1 tvg-id="rai2.it",Rai 2\nhttp://h/r2.ts', '#EXTINF:-1 tvg-id="rai2.it",Rai 2\nhttp://h/r2.ts'];
+    const ids = (list: string[]) => {
+      const out: Record<string, string> = {};
+      for (const r of parse(`#EXTM3U\n${list.join('\n')}\n`).live) out[r.id] = r.name;
+      return out;
+    };
+    const a = ids(entries), b = ids([entries[1]!, entries[0]!, entries[2]!, entries[3]!]);
+    expect(a).toEqual(b);
+    expect(Object.keys(a).filter((k) => /^rai1\.it#h/.test(k)).length).toBe(2);
+    expect(Object.keys(a).filter((k) => /^rai2\.it#h\w+(#2)?$/.test(k)).length).toBe(2);
+  });
+
+  it('keeps headers, catch-up and the header guide URL', () => {
+    const pipe = parse(file('08-pipe-headers.m3u'));
+    expect(pipe.live[0]!.headers).toEqual({ 'User-Agent': 'TuoFixture/1.0', Referer: 'http://referrer.example.invalid/' });
+    const cu = parse(file('09-catchup.m3u'));
+    expect(cu.live.map((r) => r.catchup && r.catchup.type)).toEqual([undefined, 'default', 'append', 'shift']);
+    expect(cu.live[1]!.catchupDays).toBe(5);
+    expect(parse(file('10-header-url-tvg.m3u')).epg.length).toBeGreaterThan(0);
+  });
+});
+
+describe('xmltv', () => {
+  const run = async (name: string, owned: string[], gz = false) => {
+    const into = new Map<string, Prog[]>();
+    const bytes = read(`xmltv/${name}`);
+    await parseXmltv(bodyOf(gz ? gzipSync(bytes) : bytes, 64), new Map(owned.map((o): [string, number] => [o, 0])), 0, 2e9, into, never);
+    return into;
+  };
+
+  it('parses times with and without offsets', () => {
+    expect(parseXmltvTime('20261128120000 +0100')).toBe(Date.UTC(2026, 10, 28, 11) / 1000);
+    expect(parseXmltvTime('202611281400 -05:00')).toBe(Date.UTC(2026, 10, 28, 19) / 1000);
+    expect(parseXmltvTime('20261128130000')).toBe(Date.UTC(2026, 10, 28, 13) / 1000);
+    expect(parseXmltvTime('junk')).toBeNaN();
+  });
+
+  it('dedupes duplicates, same-title overlaps and fillers', async () => {
+    const list = (await run('duplicates-overlaps.xml', ['dup.it'])).get('dup.it')!;
+    expect(dedupe(list, 0).map((p) => p.title)).toEqual(['Notiziario', 'Quiz della Sera']);
+  });
+
+  it('decodes entities and CDATA, matches ids loosely, keeps a truncated file', async () => {
+    expect((await run('entities-cdata.xml', ['ent.it'])).get('ent.it')!.map((p) => p.title)).toEqual(['Gatti & Topi <Speciale> "Live" \'s', 'Caffè Insieme']);
+    const ml = (await run('multilang-doctype-bom.xml', ['ml.it'])).get('ml.it')!;
+    expect(ml.map((p) => p.title)).toEqual(['Titolo', 'Id con spazio e maiuscole']);
+    expect((await run('truncated.xml', ['tr.it'])).get('tr.it')!.map((p) => p.title)).toContain('Completo');
+    expect((await run('empty.xml', ['x'])).size).toBe(0);
+  });
+
+  it('gunzips with DecompressionStream, and with fflate where it is missing', async () => {
+    expect((await run('offsets-mixed.xml', ['off.it'], true)).get('off.it')!.length).toBe(5);
+    const g = globalThis as { DecompressionStream?: unknown };
+    const saved = g.DecompressionStream;
+    g.DecompressionStream = undefined;
+    try {
+      expect((await run('offsets-mixed.xml', ['off.it'], true)).get('off.it')!.length).toBe(5);
+    } finally {
+      g.DecompressionStream = saved;
+    }
+  });
+
+  it('keeps now and next on a catch-up channel with short programmes', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const fmt = (t: number) => `${new Date(t * 1000).toISOString().replace(/[-:T]/g, '').slice(0, 14)} +0000`;
+    let x = '<tv>';
+    for (let t = now - 7 * 86400; t < now + 86400; t += 900) x += `<programme channel="n.it" start="${fmt(t)}" stop="${fmt(t + 900)}"><title>N${t}</title></programme>`;
+    for (let t = now - 7 * 86400; t < now + 86400; t += 60) x += `<programme channel="m.it" start="${fmt(t)}" stop="${fmt(t + 60)}"><title>M${t}</title></programme>`;
+    const orig = platform.fetch;
+    (platform as { fetch: typeof fetch }).fetch = async () => new Response(`${x}</tv>`);
+    try {
+      const live = [{ id: '1', name: 'N', epg: 'n.it', catchupDays: 7 }, { id: '2', name: 'M', epg: 'm.it' }];
+      const g = new CompactGuide((await ingestGuide(['http://g.test/x.xml'], live, { signal: never, now }))!);
+      expect(g.nowNext('1', now)[0]).toBeDefined();
+      expect(g.window('1', now - 7 * 86400, now).length).toBeGreaterThan(600);
+      expect(g.nowNext('2', now)).toEqual([expect.objectContaining({ title: expect.any(String) }), expect.objectContaining({ title: expect.any(String) })]);
+      // No catch-up: nothing older than 6 hours.
+      expect(g.window('2', 0, now - 6 * 3600 - 60)).toEqual([]);
+    } finally {
+      (platform as { fetch: typeof fetch }).fetch = orig;
+    }
+  });
+
+  it('answers now/next and windows from the compact guide, with the channel shift', () => {
+    const g = new CompactGuide({ v: 1, ids: ['a', 'b'], blocks: [0, 0], shifts: [0, 3600], b: [[[100, 200, 400], [200, 300, 500], ['A', 'B', 'C'], ['', 'd', '']]] });
+    expect(g.nowNext('a', 150)).toEqual([{ start: 100, end: 200, title: 'A' }, { start: 200, end: 300, title: 'B', description: 'd' }]);
+    expect(g.nowNext('a', 350)).toEqual([undefined, { start: 400, end: 500, title: 'C' }]);
+    expect(g.nowNext('b', 3750)[0]).toMatchObject({ start: 3700, title: 'A' });
+    expect(g.window('a', 150, 401).map((p) => p.title)).toEqual(['A', 'B', 'C']);
+    expect(g.nowNext('zz', 1)).toEqual([undefined, undefined]);
+  });
+});
+
+describe('http', () => {
+  it('an abort after the head frees the host for the next request, even when nobody reads the body', async () => {
+    const orig = platform.fetch;
+    (platform as { fetch: typeof fetch }).fetch = async (u) => new Response(/other/.test(String(u)) ? 'ok' : new ReadableStream({ pull: () => new Promise(() => undefined) }));
+    try {
+      const ac = new AbortController();
+      await get('http://lane.test/big', { signal: ac.signal });
+      ac.abort();
+      const res = await get('http://lane.test/other', { signal: never });
+      expect(res.status).toBe(200);
+      res.body.cancel();
+    } finally {
+      (platform as { fetch: typeof fetch }).fetch = orig;
+    }
+  });
+});

@@ -1,0 +1,287 @@
+// The one platform-neutral implementation of the Playback rules (see types.ts). Engines only open, close and report.
+import type { Platform } from '@monktv/platform/types';
+import { StreamError } from './types';
+import type { Format, OpenResult, Playback, PlaybackState, PlayFailure, Preferences, Stream, Track } from './types';
+
+export type EngineEvent =
+  | { type: 'state'; patch: Partial<Pick<PlaybackState, 'status' | 'position' | 'duration' | 'audio' | 'text' | 'audioId' | 'textId'>> }
+  | { type: 'seeked' }
+  /** Only after open() resolved: a drop, a decode error. */
+  | { type: 'failed'; failure: PlayFailure };
+
+export interface Engine {
+  /** Resolves after the first media response matched `stream.format`; rejects (a StreamError) otherwise. After `signal`
+   *  aborts it opens nothing more. */
+  open(stream: Stream, signal: AbortSignal, emit: (e: EngineEvent) => void): Promise<void>;
+  /** Closes whatever is open or opening. Resolves true once the engine confirmed it, false if it could not. */
+  close(): Promise<boolean>;
+  seek(seconds: number): void;
+  pause(): void;
+  resume(): void;
+  selectAudio(id: string): void;
+  selectText(id: string | null): void;
+}
+
+/** The stream slot shared by the tabs and windows of this app on this device. */
+export interface Slot {
+  /** Asks the holder to close and waits for its confirmation. False when it never confirms. */
+  take(): Promise<boolean>;
+  /** Nothing is open or opening here: a new tab need not ask this one. */
+  release(): void;
+  /** Another tab took the slot: close, then resolve (that confirms it). */
+  onTaken(handler: () => Promise<void>): void;
+}
+
+/** What the gate needs from the platform. `visible` is read when an open starts (events do not repeat it). */
+export type PlatformEvents = Pick<Platform, 'onVisibility' | 'onNetwork' | 'online' | 'visible'>;
+
+const SUPERSEDED: OpenResult = { ok: false, superseded: true };
+const BUSY: PlayFailure = { reason: 'busy', detail: 'Another window of the app is playing and did not stop' };
+const OFFLINE: PlayFailure = { reason: 'offline', detail: 'The device is offline' };
+
+export function toFailure(e: unknown): PlayFailure {
+  if (e instanceof StreamError) return e.status === undefined ? { reason: e.reason, detail: e.detail } : { reason: e.reason, detail: e.detail, status: e.status };
+  // Anything else may carry a URL in its message: never copied.
+  return { reason: 'network', detail: 'The stream could not be opened' };
+}
+
+export function httpError(status: number): StreamError {
+  if (status === 404 || status === 410) return new StreamError('not-found', `HTTP ${status}: the stream does not exist`, status);
+  if (status >= 400 && status < 500) return new StreamError('refused', `HTTP ${status}: the server refused the stream (expired, forbidden or account full)`, status);
+  if (status === 509) return new StreamError('refused', 'HTTP 509: the account is over its limit', status);
+  return new StreamError('network', `HTTP ${status}: the server failed`, status);
+}
+
+/** Why a response is not media of `format` (an HTML page, a placeholder video, an empty answer), or undefined. */
+export function notMedia(format: Format, contentType: string | null, head?: Uint8Array): string | undefined {
+  const ct = (contentType ?? '').split(';')[0]!.trim().toLowerCase();
+  if (/^(text\/html|application\/json|image\/)/.test(ct) || (ct.indexOf('text/') === 0 && format !== 'hls')) return `The server answered ${ct}, not a video`;
+  if (format === 'ts' && /^video\/(mp4|webm|x-matroska)$/.test(ct)) return 'The server answered with another video instead of the stream';
+  if (!head) return undefined;
+  if (head.length === 0) return 'The server answered with nothing';
+  let i = 0;
+  while (i < head.length && head[i]! <= 0x20) i++;
+  if (head[i] === 0x3c || head[i] === 0x7b) return 'The server answered with a page, not a video'; // '<' or '{'
+  if (format === 'ts' && head.length >= 188) {
+    for (let k = 0; k < 188; k++) if (head[k] === 0x47 && (head.length < k + 189 || head[k + 188] === 0x47)) return undefined;
+    return 'The answer is not an MPEG-TS stream';
+  }
+  return undefined;
+}
+
+// ISO 639-2 codes whose first two letters are not the ISO 639-1 code.
+const ALIAS: Record<string, string> = { ger: 'de', deu: 'de', spa: 'es', dut: 'nl', nld: 'nl', gre: 'el', ell: 'el', chi: 'zh', zho: 'zh', alb: 'sq', sqi: 'sq', rum: 'ro', ron: 'ro', per: 'fa', fas: 'fa', cze: 'cs', ces: 'cs', heb: 'he', jpn: 'ja', swe: 'sv', ukr: 'uk', srp: 'sr', slv: 'sl', slo: 'sk', slk: 'sk', dan: 'da', fin: 'fi', kor: 'ko', vie: 'vi' };
+const lang = (l: string | undefined) => { const p = (l ?? '').toLowerCase().split(/[-_]/)[0]!; return ALIAS[p] ?? p.slice(0, 2); };
+const pick = (tracks: Track[], langs: string[]) => {
+  for (const l of langs) { const t = tracks.find((x) => !!x.language && lang(x.language) === lang(l)); if (t) return t; }
+  return undefined;
+};
+
+/** Settles with `p`, or rejects as soon as `signal` aborts: a superseded open never waits for a slow resolve. */
+const until = <T>(p: Promise<T>, signal: AbortSignal) => new Promise<T>((ok, ko) => {
+  signal.addEventListener('abort', () => ko(new StreamError('network', 'Aborted')));
+  p.then(ok, ko);
+});
+
+const blank = (): PlaybackState => ({ status: 'idle', position: 0, duration: 0, live: false, audio: [], text: [] });
+
+export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: Slot): Playback {
+  let state = blank();
+  const listeners = new Set<(s: PlaybackState) => void>();
+  const set = (patch: Partial<PlaybackState>, replace = false) => {
+    state = replace ? { ...blank(), ...patch } : { ...state, ...patch };
+    listeners.forEach((l) => l(state));
+  };
+
+  let gen = 0; // the newest call wins
+  let lostGen = -1; // that open lost the device to another tab
+  let pending: AbortController | undefined;
+  let closing = Promise.resolve(true);
+  let active = false; // the current open resolved and nothing ended it
+  let engineStatus: PlaybackState['status'] | undefined;
+  const shown = () => platform.visible;
+  let waiters: Array<() => void> = [];
+  let last: ((signal: AbortSignal) => Promise<Stream>) | undefined;
+  let reopen = false; // a live stream dropped while offline: reopen once when back online
+  let dropped = false; // a live stream dropped while online: an offline event right after it still counts
+  let wentOffline = false;
+  let early: ((failure: PlayFailure) => void) | undefined; // a failure between the engine's resolve and the gate's
+  let prefs: Preferences = { audio: [], text: [] };
+  let manual = { audio: false, text: false };
+  let applied = { audio: false, text: false };
+  let seeking = false;
+  let seekTo: number | undefined;
+
+  /** Releases the tab slot once the engine confirmed its close and nothing else is open or opening. */
+  const idle = (closed: boolean) => { if (closed && !pending && !active) slot?.release(); };
+  const closeEngine = () => (closing = closing.then(() => engine.close().catch(() => false)).then((ok) => { idle(ok); return ok; }));
+  const supersede = () => {
+    pending?.abort();
+    pending = undefined;
+    active = false;
+    early = undefined;
+    seeking = false;
+    seekTo = undefined;
+    reopen = dropped = false;
+    return ++gen;
+  };
+  const stale = (my: number): OpenResult => (lostGen === my ? { ok: false, failure: BUSY } : SUPERSEDED);
+  const fail = (failure: PlayFailure, closed = true): OpenResult => {
+    pending = undefined;
+    idle(closed);
+    set({ status: 'failed', failure });
+    return { ok: false, failure };
+  };
+
+  const runSeek = () => {
+    if (seekTo === undefined) return;
+    const t = seekTo;
+    seekTo = undefined;
+    seeking = true;
+    engine.seek(t);
+  };
+
+  const applyPreferences = () => {
+    if (!applied.audio && state.audio.length) {
+      applied.audio = true;
+      const a = manual.audio ? undefined : pick(state.audio, prefs.audio);
+      if (a && a.id !== state.audioId) engine.selectAudio(a.id);
+    }
+    if (!applied.text && state.text.length) {
+      applied.text = true;
+      if (!manual.text) engine.selectText(prefs.text === 'off' ? null : pick(state.text, prefs.text)?.id ?? null);
+    }
+  };
+
+  const onEvent = (my: number, e: EngineEvent) => {
+    if (my !== gen) return;
+    if (e.type === 'seeked') {
+      seeking = false;
+      runSeek();
+      return;
+    }
+    if (e.type === 'failed') {
+      if (!active) return early?.(e.failure);
+      active = false;
+      void closeEngine();
+      const offline = !platform.online;
+      reopen = offline && state.live;
+      dropped = !offline && state.live && e.failure.reason === 'network';
+      set({ status: 'failed', failure: offline ? OFFLINE : e.failure });
+      return;
+    }
+    const patch = { ...e.patch };
+    if (patch.status) {
+      engineStatus = patch.status;
+      if (!active) delete patch.status; // 'opening' until open() resolves
+    }
+    if (seeking || seekTo !== undefined) delete patch.position; // engines report the old position until a seek lands
+    set(patch);
+    if (patch.audio || patch.text) applyPreferences();
+  };
+
+  async function open(resolve: (signal: AbortSignal) => Promise<Stream>): Promise<OpenResult> {
+    const my = supersede();
+    const ac = (pending = new AbortController());
+    last = resolve;
+    manual = { audio: false, text: false };
+    applied = { audio: false, text: false };
+    engineStatus = undefined;
+    set({ status: 'opening' }, true);
+
+    const closed = await closeEngine();
+    if (my !== gen) return stale(my);
+    if (!closed) return fail({ reason: 'network', detail: 'The previous stream did not confirm that it closed, so nothing was opened' }, false);
+    if (!shown()) {
+      await new Promise<void>((r) => { waiters.push(r); ac.signal.addEventListener('abort', () => r()); });
+      if (my !== gen) return stale(my);
+    }
+    if (slot) {
+      const ok = await slot.take();
+      if (my !== gen) return stale(my);
+      if (!ok) return fail(BUSY);
+    }
+    if (!platform.online) return fail(OFFLINE);
+
+    let stream: Stream;
+    try {
+      stream = await until(resolve(ac.signal), ac.signal);
+    } catch (e) {
+      return my !== gen ? stale(my) : fail(toFailure(e));
+    }
+    if (my !== gen) return stale(my);
+    set({ live: stream.live, ...(stream.startAt ? { position: stream.startAt } : {}) });
+    try {
+      // An engine may report a failure right after it resolved, before this continuation runs: it ends the open.
+      await until(new Promise<void>((ok, ko) => {
+        early = (f) => ko(new StreamError(f.reason, f.detail, f.status));
+        engine.open(stream, ac.signal, (e) => onEvent(my, e)).then(ok, ko);
+      }), ac.signal);
+    } catch (e) {
+      if (my !== gen) return stale(my);
+      const ok = await closeEngine();
+      return my !== gen ? stale(my) : fail(toFailure(e), ok);
+    }
+    if (my !== gen) return stale(my);
+    pending = early = undefined;
+    active = true;
+    set({ status: engineStatus && engineStatus !== 'idle' && engineStatus !== 'opening' ? engineStatus : 'buffering' });
+    return { ok: true };
+  }
+
+  async function close(): Promise<void> {
+    supersede();
+    set({}, true);
+    await closeEngine();
+  }
+
+  platform.onVisibility((v) => {
+    if (v) {
+      const w = waiters;
+      waiters = [];
+      w.forEach((f) => f());
+    } else if (state.status !== 'idle' || pending) void close();
+  });
+
+  platform.onNetwork((online) => {
+    if (!online) {
+      wentOffline = true;
+      if (dropped) { dropped = false; reopen = true; set({ failure: OFFLINE }); }
+      return;
+    }
+    if (!wentOffline) return;
+    wentOffline = false;
+    if (reopen && last) { reopen = false; void open(last); }
+  });
+
+  slot?.onTaken(async () => {
+    const had = state.status !== 'idle' && state.status !== 'failed';
+    lostGen = gen;
+    supersede();
+    await closeEngine();
+    if (had) set({ status: 'failed', failure: BUSY });
+  });
+
+  return {
+    open,
+    close,
+    pause: () => { if (active) engine.pause(); },
+    resume: () => { if (active) engine.resume(); },
+    seek(seconds) {
+      // Live or of unknown length: nothing to seek, and an engine would never confirm it.
+      if (!active || state.live || !(state.duration > 0) || !(seconds >= 0)) return;
+      const t = Math.min(seconds, state.duration);
+      seekTo = t;
+      set({ position: t });
+      if (!seeking) runSeek();
+    },
+    selectAudio(id) { if (!active) return; manual.audio = true; engine.selectAudio(id); },
+    selectText(id) { if (!active) return; manual.text = true; engine.selectText(id); },
+    setPreferences(p) { prefs = p; },
+    state: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+  };
+}

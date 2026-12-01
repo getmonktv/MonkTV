@@ -1,0 +1,45 @@
+// Kinds of source. `detect` is pure and light (no request, no heavy import); everything else of a kind is loaded with
+// import() only when a source of that kind is added or opened.
+import type { Source, SourceEntry, SourceInput, SourceKind } from '../types';
+import { detectJellyfin } from '../jellyfin/detect';
+import { detectM3u } from '../m3u/detect';
+import { detectStalker } from '../stalker/detect';
+import { detectStremio } from '../stremio/detect';
+import { detectXtream } from '../xtream/detect';
+
+/** What a kind recognized in the input, without any request. */
+export interface Claim {
+  kind: SourceKind;
+  /** Claims are tried from the highest score down. */
+  score: number;
+  /** Fields the user still has to type before this kind can be tried. */
+  needs?: Array<'user' | 'pass' | 'mac'>;
+  /** Kind-specific; holds credentials, so it is never logged. */
+  data: Record<string, string>;
+}
+
+export interface Probed {
+  /** Display name (never a credential). */
+  name: string;
+  /** Stores what the source needs under `id`. Called only after the probe passed. */
+  save(id: string): Promise<void>;
+}
+
+export interface KindModule {
+  /** Checks the claim with API or playlist requests only (never a stream). Throws SourceError. */
+  probe(claim: Claim, signal: AbortSignal): Promise<Probed>;
+  open(entry: SourceEntry): Source;
+}
+
+export interface Kind {
+  detect(input: SourceInput, url: string): Claim[];
+  load(): Promise<KindModule>;
+}
+
+export const kinds: Record<SourceKind, Kind | undefined> = {
+  xtream: { detect: detectXtream, load: () => import('../xtream') },
+  m3u: { detect: detectM3u, load: () => import('../m3u') },
+  stalker: { detect: detectStalker, load: () => import('../stalker') },
+  jellyfin: { detect: detectJellyfin, load: () => import('../jellyfin') },
+  stremio: { detect: detectStremio, load: () => import('../stremio') },
+};

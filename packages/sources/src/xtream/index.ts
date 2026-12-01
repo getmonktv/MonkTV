@@ -1,0 +1,287 @@
+// Xtream Codes: player_api.php lists, get_series_info on demand, xmltv.php for the guide. Stream URLs are built from
+// the stored login, after a player_api check that the account is not full.
+import { StreamError } from '@monktv/player/types';
+import type { Stream } from '@monktv/player/types';
+import { getJson, getJsonItems } from '../core/http';
+import type { GetOptions } from '../core/http';
+import { listSource, titleFields } from '../core/library';
+import type { EpisodeRow, LiveRow, Lists, MovieRow, SeriesRow } from '../core/library';
+import { formatOfExt, isSeparator } from '../core/match';
+import type { Claim, Probed } from '../core/registry';
+import { kvGet, kvSet, mayStillCount, memo, noteStreamBuilt, secretGet, secretSet } from '../core/store';
+import { parseUrl } from '../core/url';
+import { isAbort, serverClock, timeshiftStart } from '../core/util';
+import type { ServerClock } from '../core/util';
+import { SourceError } from '../types';
+import type { Programme, Source, SourceEntry } from '../types';
+
+interface Login { base: string; user: string; pass: string; m3u?: string; epg?: string }
+type J = Record<string, unknown>;
+
+/** A panel keeps counting a closed stream for several seconds after it closed (17 s measured). */
+const STILL_COUNTED_MS = 30_000;
+const SERIES_CACHE_MS = 7 * 86_400_000;
+
+const enc = encodeURIComponent;
+const obj = (v: unknown): J => (v && typeof v === 'object' && !Array.isArray(v) ? (v as J) : {});
+/** Panels send "0", "", null for "absent". */
+const str = (v: unknown): string | undefined => {
+  const s = typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '';
+  return s && s !== '0' && s !== 'null' ? s : undefined;
+};
+const num = (v: unknown): number | undefined => {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN;
+  return n >= 0 && Number.isSafeInteger(n) ? n : undefined;
+};
+const int = (v: unknown): number | undefined => num(v) || undefined;
+const yearOf = (v: unknown): number | undefined => {
+  const n = int(typeof v === 'string' ? v.slice(0, 4) : v);
+  return n && n >= 1870 && n <= 2100 ? n : undefined;
+};
+const extOf = (v: unknown): string => {
+  const e = (str(v) || '').toLowerCase();
+  return /^[a-z0-9]{2,4}$/.test(e) ? e : 'mp4';
+};
+
+const api = (l: Login, action = '', extra = ''): string =>
+  `${l.base}/player_api.php?username=${enc(l.user)}&password=${enc(l.pass)}${action ? `&action=${action}` : ''}${extra}`;
+
+/** user_info of a bare player_api answer, or the SourceError it means. */
+function account(j: unknown): J {
+  const ui = obj(j).user_info;
+  if (!ui || typeof ui !== 'object') throw new SourceError('not-a-source', 'This server did not answer as an Xtream Codes panel.');
+  const u = obj(ui);
+  if (num(u.auth) !== 1) throw new SourceError('auth', 'The provider rejected the username or password.');
+  if (/^(expired|banned|disabled|inactive)$/i.test(str(u.status) || '')) throw new SourceError('expired', 'The account has expired or is disabled.');
+  return u;
+}
+
+const clockOf = (j: unknown): ServerClock => {
+  const si = obj(obj(j).server_info);
+  return serverClock(si.time_now, si.timestamp_now, si.timezone, Date.now());
+};
+
+export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> {
+  const login: Login = { base: claim.data.base!, user: claim.data.user!, pass: claim.data.pass! };
+  if (claim.data.m3u) login.m3u = claim.data.m3u;
+  if (claim.data.epg) login.epg = claim.data.epg;
+  const j = await getJson(api(login), { signal, force: true, timeout: 15_000 });
+  account(j);
+  const u = parseUrl(login.base);
+  return {
+    name: u ? u.origin.slice(u.scheme.length + 3) : 'Xtream',
+    async save(id) {
+      await secretSet(id, login);
+      await kvSet(id, 'clock', clockOf(j));
+    },
+  };
+}
+
+// ── list rows ──
+
+type Norm<R> = (o: J, group: string | undefined) => R | undefined;
+
+const liveRow: Norm<LiveRow> = (o, group) => {
+  const sid = int(o.stream_id);
+  const name = String(o.name ?? '').trim();
+  if (!sid || isSeparator(name)) return undefined;
+  const r: LiveRow = { id: String(sid), name };
+  const n = int(o.num), logo = str(o.stream_icon), epg = str(o.epg_channel_id);
+  if (n) r.number = n;
+  if (logo) r.logo = logo;
+  if (group) r.group = group;
+  if (epg) r.epg = epg.toLowerCase();
+  if (num(o.tv_archive) === 1 && int(o.tv_archive_duration)) r.catchupDays = int(o.tv_archive_duration);
+  if (num(o.is_adult) === 1) r.adult = true;
+  return r;
+};
+
+const movieRow: Norm<MovieRow> = (o) => {
+  const sid = int(o.stream_id);
+  if (!sid) return undefined;
+  const name = String(o.name ?? '').trim(), ext = extOf(o.container_extension);
+  return { key: `m:${sid}.${ext}`, name, format: formatOfExt(ext), ...titleFields(name, yearOf(o.year), int(o.tmdb)) };
+};
+
+const seriesRow: Norm<SeriesRow> = (o) => {
+  const sid = int(o.series_id);
+  if (!sid) return undefined;
+  const name = String(o.name ?? '').trim();
+  const r: SeriesRow = { key: `s:${sid}`, name, ...titleFields(name, yearOf(o.year) || yearOf(o.releaseDate) || yearOf(o.release_date), int(o.tmdb)) };
+  const stamp = str(o.last_modified);
+  if (stamp) r.stamp = stamp;
+  return r;
+};
+
+/**
+ * One list (categories first, for group names). A bulk list that fails or breaks off (512, timeouts on huge panels) is
+ * fetched again one category at a time; a panel that ignores category_id ends that early.
+ */
+async function list<R extends { key?: string; id?: string }>(l: Login, actions: [string, string], norm: Norm<R>, o: GetOptions): Promise<R[]> {
+  const cats = new Map<string, string>();
+  try {
+    const c = await getJson(api(l, actions[0]), o);
+    if (Array.isArray(c)) for (const v of c) { const k = str(obj(v).category_id); if (k) cats.set(k, String(obj(v).category_name ?? '')); }
+  } catch (e) {
+    if (isAbort(e)) throw e;
+  }
+  const rows = new Map<string, R>();
+  const add = (v: unknown, cat?: string): void => {
+    const x = obj(v);
+    const r = norm(x, cats.get(str(x.category_id) || cat || ''));
+    const k = r && (r.key || r.id);
+    if (r && k && !rows.has(k)) rows.set(k, r);
+  };
+  let complete = false;
+  try {
+    complete = await getJsonItems(api(l, actions[1]), o, (v) => add(v));
+  } catch (e) {
+    if (isAbort(e) || (e instanceof SourceError && e.reason === 'auth')) throw e;
+  }
+  if (!complete) {
+    let fails = 0;
+    for (const cid of Array.from(cats.keys())) {
+      let got = 0, foreign = 0, ok = false;
+      try {
+        ok = await getJsonItems(api(l, actions[1], `&category_id=${enc(cid)}`), o, (v) => {
+          got++;
+          const c = str(obj(v).category_id);
+          if (c && c !== cid) foreign++;
+          add(v, cid);
+        });
+      } catch (e) {
+        if (isAbort(e)) throw e;
+      }
+      if (got > 5 && foreign * 2 > got) break;
+      fails = ok ? 0 : fails + 1;
+      if (fails >= 3) break;
+    }
+    if (!rows.size) throw new SourceError('unreachable', 'The provider did not send its lists.');
+  }
+  return Array.from(rows.values());
+}
+
+const XT_ID = /^(?:[me]:)?\d+(?:#\d+)?(?:\.[a-z0-9]+)?$/i;
+
+export function open(entry: SourceEntry): Source {
+  const id = entry.id;
+  const login = async (): Promise<Login> => {
+    const l = await memo(id, 'login', () => secretGet<Login>(id));
+    if (!l) throw new SourceError('auth', 'This source has no login stored. Add it again.');
+    return l;
+  };
+
+  async function lists(signal: AbortSignal, progress: (d: number, t: number) => void): Promise<Lists> {
+    const l = await login();
+    const o: GetOptions = { signal, scope: id, timeout: 30_000 };
+    const epg = [l.epg || `${l.base}/xmltv.php?username=${enc(l.user)}&password=${enc(l.pass)}`];
+    try {
+      progress(0, 4);
+      const j = await getJson(api(l), o);
+      account(j);
+      await kvSet(id, 'clock', clockOf(j));
+      progress(1, 4);
+      const live = await list(l, ['get_live_categories', 'get_live_streams'], liveRow, o);
+      progress(2, 4);
+      const movies = await list(l, ['get_vod_categories', 'get_vod_streams'], movieRow, o);
+      progress(3, 4);
+      const series = await list(l, ['get_series_categories', 'get_series'], seriesRow, o);
+      progress(4, 4);
+      return { live, movies, series, epg };
+    } catch (e) {
+      if (isAbort(e) || !l.m3u || (e instanceof SourceError && (e.reason === 'auth' || e.reason === 'expired'))) throw e;
+      // The API failed: the account's playlist carries the same stream ids, so channels and keys stay the same.
+      const { fetchPlaylist } = await import('../m3u/parse');
+      const p = await fetchPlaylist(l.m3u, signal, id, new Map());
+      const plain = <R extends { url?: string; headers?: Record<string, string> }>(r: R): R => {
+        const c = Object.assign({}, r);
+        delete c.url;
+        delete c.headers;
+        return c;
+      };
+      progress(4, 4);
+      return {
+        live: p.live.filter((r) => XT_ID.test(r.id)).map((r) => { const c = plain(r); delete c.catchup; return c; }),
+        movies: p.movies.filter((r) => XT_ID.test(r.key)).map(plain),
+        series: p.series.map((s) => Object.assign({}, s, { episodes: (s.episodes || []).filter((e) => XT_ID.test(e.key)).map(plain) })),
+        epg: l.epg ? epg : p.epg.length ? p.epg : epg,
+      };
+    }
+  }
+
+  function episodes(row: SeriesRow, signal: AbortSignal): Promise<EpisodeRow[]> {
+    const sid = row.key.slice(2);
+    return memo(id, `si:${sid}`, async () => {
+      const cached = await kvGet<{ stamp?: string; at: number; eps: EpisodeRow[] }>(id, `si:${sid}`);
+      if (cached && cached.stamp === row.stamp && (row.stamp || Date.now() - cached.at < SERIES_CACHE_MS)) return cached.eps;
+      const l = await login();
+      const j = obj(await getJson(api(l, 'get_series_info', `&series_id=${enc(sid)}`), { signal, scope: id }));
+      const eps: EpisodeRow[] = [];
+      const groups = obj(j.episodes);
+      for (const season of Object.keys(groups)) {
+        const g = groups[season];
+        if (!Array.isArray(g)) continue;
+        for (const v of g) {
+          const o = obj(v), eid = int(o.id), ext = extOf(o.container_extension);
+          if (!eid) continue;
+          const s = int(o.season) || int(season) || 0, e = int(o.episode_num) || 0;
+          eps.push({ key: `e:${eid}.${ext}`, name: str(o.title) || `${row.name} S${s}E${e}`, format: formatOfExt(ext), season: s, episode: e });
+        }
+      }
+      const value: { stamp?: string; at: number; eps: EpisodeRow[] } = { at: Date.now(), eps };
+      if (row.stamp) value.stamp = row.stamp;
+      await kvSet(id, `si:${sid}`, value);
+      return eps;
+    });
+  }
+
+  /**
+   * Reads the account from player_api (an API call, never a stream). The previous stream is already closed, but when
+   * this source built it and it stopped moments ago the panel may still count it: then one connection is ours.
+   */
+  async function admit(l: Login, signal: AbortSignal): Promise<void> {
+    const ours = mayStillCount(id, STILL_COUNTED_MS) ? 1 : 0;
+    let ui: J;
+    try {
+      // The user pressed Play: an earlier refusal during a sync does not stop this one request.
+      const j = await getJson(api(l), { signal, scope: id, force: true, timeout: 10_000 });
+      ui = account(j);
+      await kvSet(id, 'clock', clockOf(j));
+    } catch (e) {
+      if (e instanceof SourceError && (e.reason === 'auth' || e.reason === 'expired')) throw new StreamError('refused', e.message);
+      throw e;
+    }
+    const max = int(ui.max_connections), active = num(ui.active_cons) || 0;
+    if (max && active - ours >= max) throw new StreamError('refused', `The account is already using all its connections (${active} of ${max}).`);
+  }
+
+  async function stream(key: string, signal: AbortSignal, catchup?: Programme): Promise<Stream> {
+    const m = /^(?:([me]):)?(\d+)(?:#\d+)?(?:\.([a-z0-9]{1,5}))?$/i.exec(key);
+    if (!m) throw new StreamError('not-found', 'This item is not in this source.');
+    const l = await login();
+    await admit(l, signal);
+    const path = `${enc(l.user)}/${enc(l.pass)}`;
+    let s: Stream;
+    if (m[1]) {
+      const ext = (m[3] || 'mp4').toLowerCase();
+      s = { url: `${l.base}/${m[1] === 'm' ? 'movie' : 'series'}/${path}/${m[2]}.${ext}`, format: formatOfExt(ext), live: false };
+    } else {
+      // MPEG-TS where this device plays it: a panel keeps counting an HLS session for seconds after the player stops.
+      const { support } = await import('@monktv/player');
+      const ts = support('ts') === 'yes';
+      const ext = ts ? 'ts' : 'm3u8';
+      if (catchup) {
+        const clock = (await kvGet<ServerClock>(id, 'clock')) ?? { offsetMin: 0, skewMs: 0 };
+        if (catchup.start * 1000 > Date.now() + clock.skewMs) throw new StreamError('not-found', 'This programme has not started yet.');
+        const minutes = Math.max(1, Math.ceil((catchup.end - catchup.start) / 60));
+        s = { url: `${l.base}/timeshift/${path}/${minutes}/${timeshiftStart(catchup.start, clock)}/${m[2]}.${ext}`, format: ts ? 'ts' : 'hls', live: false };
+      } else {
+        s = { url: `${l.base}/live/${path}/${m[2]}.${ext}`, format: ts ? 'ts' : 'hls', live: true };
+      }
+    }
+    await noteStreamBuilt(id);
+    return s;
+  }
+
+  return listSource(entry, { lists, stream, episodes });
+}

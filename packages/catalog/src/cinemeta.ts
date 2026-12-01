@@ -1,0 +1,137 @@
+// Cinemeta: Stremio's public catalog. No key, English only. Titles keep their IMDb id; moviedb_id fills `tmdb`.
+import { platform } from '@monktv/platform';
+import { createGet, fail, interleave } from './http';
+import type { Catalog, Episode, MediaType, Row, Season, Title, TitleDetail } from './types';
+
+export const CINEMETA_ATTRIBUTION = 'Data from Cinemeta, a free community service run for Stremio, in English only.';
+const API = 'https://v3-cinemeta.strem.io/';
+const PAGE = 50; // catalogs page with skip=50
+
+interface Video {
+  season?: number; episode?: number; number?: number; name?: string; title?: string;
+  overview?: string; description?: string; released?: string; firstAired?: string; thumbnail?: string;
+}
+interface Meta {
+  id?: string; imdb_id?: string; name?: string; year?: string | number; releaseInfo?: string; description?: string;
+  runtime?: string; genres?: string[]; genre?: string[]; cast?: string[]; imdbRating?: string | number; moviedb_id?: string | number;
+  poster?: string; background?: string; logo?: string; videos?: Video[];
+}
+interface Manifest { catalogs?: { type?: string; id?: string; genres?: string[]; extra?: { name?: string; options?: string[] }[] }[] }
+
+const isTitle = (t: Title | undefined): t is Title => !!t;
+const imdbOf = (id: string): string | undefined => (/^imdb:(tt\d+)$/.exec(id) || [])[1];
+const episodeOf = (v: Video): number | undefined => (typeof v.episode === 'number' ? v.episode : v.number);
+
+function minutes(s: string | undefined): number | undefined {
+  const h = /(\d+)\s*h/.exec(s || ''), m = /(\d+)\s*min/.exec(s || '');
+  return (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0) || undefined;
+}
+
+export function createCinemeta(): Catalog {
+  const get = createGet('Cinemeta', API);
+  const posterSize = platform.lowEnd ? 'small' : 'medium';
+  // IMDb id → type seen in a list, so title() asks for the right meta first.
+  const kinds = new Map<string, MediaType>();
+
+  function toTitle(m: Meta, type: MediaType): Title | undefined {
+    const imdb = m.imdb_id || m.id;
+    if (!imdb || !/^tt\d+$/.test(imdb) || !m.name) return undefined;
+    if (kinds.size > 2000) kinds.clear();
+    kinds.set(imdb, type);
+    const tmdb = Number(m.moviedb_id), year = /\d{4}/.exec(String(m.year || m.releaseInfo || '')), rating = parseFloat(String(m.imdbRating));
+    return {
+      id: `imdb:${imdb}`, type, imdb, tmdb: tmdb > 0 ? tmdb : undefined, name: m.name,
+      year: year ? Number(year[0]) : undefined,
+      poster: m.poster && m.poster.replace(/\/poster\/(small|medium|large)\//, `/poster/${posterSize}/`),
+      backdrop: m.background, overview: m.description || undefined, rating: rating > 0 ? rating : undefined, genres: m.genres || m.genre,
+    };
+  }
+
+  async function list(path: string, type: MediaType, signal: AbortSignal): Promise<Title[]> {
+    const r = await get<{ metas?: Meta[] }>(path, signal);
+    return (r.metas || []).map((m) => toTitle(m, type)).filter(isTitle);
+  }
+  const catalog = (type: MediaType, id: string, extra: string[], page: number): string => {
+    const parts = page > 1 ? extra.concat(`skip=${(page - 1) * PAGE}`) : extra;
+    return `catalog/${type}/${id}${parts.length ? `/${parts.join('&')}` : ''}.json`;
+  };
+  const row = (id: string, title: string, type: MediaType, cat: string, extra: string[] = []): Row =>
+    ({ id, title, load: (p, s) => list(catalog(type, cat, extra, p), type, s) });
+  const top10 = (id: string, title: string, type: MediaType): Row =>
+    ({ id, title, style: 'top10', load: async (p, s) => (p > 1 ? [] : (await list(catalog(type, 'top', [], 1), type, s)).slice(0, 10)) });
+  const screen = (type: MediaType, name: string): Row[] => {
+    const year = [`genre=${new Date().getFullYear()}`];
+    return [
+      row(`popular-${type}`, `Popular ${name}`, type, 'top'),
+      top10(`top10-${type}`, `Top 10 ${name}`, type),
+      row(`featured-${type}`, `Featured ${name}`, type, 'imdbRating'),
+      row(`new-${type}`, `New ${name}`, type, 'year', year),
+    ];
+  };
+
+  async function meta(type: MediaType, imdb: string, signal: AbortSignal): Promise<Meta | undefined> {
+    type R = { meta?: Meta | null };
+    const r = await get<R>(`meta/${type}/${imdb}.json`, signal)
+      .catch((e: { status?: number }): R | Promise<R> => (e.status === 404 ? {} : Promise.reject(e)));
+    return r.meta && r.meta.name ? r.meta : undefined;
+  }
+
+  async function title(id: string, signal: AbortSignal): Promise<TitleDetail> {
+    // A TMDB id cannot be looked up here without a name; callers keep the IMDb id for that.
+    const imdb = imdbOf(id);
+    // Series first when unsure: meta/series answers empty for a movie, but meta/movie answers a series with a bare
+    // movie meta (no videos), which would hide every episode.
+    const order: MediaType[] = kinds.get(imdb || '') === 'movie' ? ['movie', 'series'] : ['series', 'movie'];
+    for (const type of imdb ? order : []) {
+      const m = await meta(type, imdb as string, signal);
+      const t = m && toTitle(m, type);
+      if (!m || !t) continue;
+      const counts: Record<number, number> = {};
+      for (const v of m.videos || []) if (typeof v.season === 'number' && episodeOf(v) !== undefined) counts[v.season] = (counts[v.season] || 0) + 1;
+      const all = Object.keys(counts).map(Number).sort((a, b) => a - b);
+      const numbered = all.filter((n) => n > 0);
+      const seasons = (numbered.length ? numbered : all).map((n): Season => ({ number: n, name: n ? `Season ${n}` : 'Specials', episodeCount: counts[n] as number }));
+      return {
+        ...t, logo: m.logo, runtime: minutes(m.runtime),
+        cast: (m.cast || []).filter((n) => !!n).map((name) => ({ name })),
+        seasons: type === 'series' ? seasons : undefined,
+      };
+    }
+    throw fail(`Cinemeta: no title for ${id}`, 404);
+  }
+
+  return {
+    attribution: CINEMETA_ATTRIBUTION,
+    rows(type) {
+      if (type) return screen(type, type === 'movie' ? 'movies' : 'series');
+      const m = screen('movie', 'movies'), s = screen('series', 'series');
+      return [m[1], s[1], m[0], s[0], m[2], s[2], m[3], s[3]] as Row[];
+    },
+    async genreRows(type, signal) {
+      const r = await get<Manifest>('manifest.json', signal);
+      const c = (r.catalogs || []).find((x) => x.type === type && x.id === 'top');
+      const g = c && c.extra && c.extra.find((e) => e.name === 'genre');
+      return ((g && g.options) || (c && c.genres) || []).map((name) =>
+        row(`genre-${type}-${name}`, name, type, 'top', [`genre=${encodeURIComponent(name)}`]));
+    },
+    title,
+    async episodes(id, season, signal) {
+      const imdb = imdbOf(id);
+      const m = imdb ? await meta('series', imdb, signal) : undefined;
+      if (!m) throw fail(`Cinemeta: no series for ${id}`, 404);
+      return (m.videos || []).filter((v) => v.season === season && episodeOf(v) !== undefined)
+        .map((v): Episode => {
+          const date = v.released || v.firstAired;
+          return { season, episode: episodeOf(v) as number, name: v.name || v.title || '', overview: v.overview || v.description || undefined,
+            still: v.thumbnail, airDate: date ? date.slice(0, 10) : undefined };
+        })
+        .sort((a, b) => a.episode - b.episode);
+    },
+    async search(query, signal) {
+      const q = encodeURIComponent(query.trim());
+      if (!q) return [];
+      const [m, s] = await Promise.all([list(`catalog/movie/top/search=${q}.json`, 'movie', signal), list(`catalog/series/top/search=${q}.json`, 'series', signal)]);
+      return interleave(m, s);
+    },
+  };
+}

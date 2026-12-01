@@ -1,0 +1,282 @@
+// Xtream against the IPTV mock: add, sync, find, stream, the account check, fallbacks and refusals.
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { platform } from '@monktv/platform';
+import { StreamError } from '@monktv/player/types';
+import { addSource, openSource, removeSource, SourceError } from '../src/index';
+import type { Source } from '../src/index';
+import { add, leaked, P, PE, signal, startIptvMock, U } from './helpers';
+import type { Mock } from './helpers';
+
+/** The player's state, driven by the tests: what the sources learn about the stream they built. */
+const player = vi.hoisted(() => {
+  const fns: Array<(s: { status: string; failure?: { reason: string } }) => void> = [];
+  return { fns, emit: (status: string, failure?: { reason: string }) => fns.forEach((f) => f({ status, failure })) };
+});
+vi.mock('@monktv/player', () => ({
+  support: (f: string) => (f === 'ts' ? 'yes' : 'maybe'),
+  playback: { subscribe: (f: (typeof player.fns)[number]) => { player.fns.push(f); return () => undefined; } },
+}));
+
+let m: Mock;
+beforeAll(async () => { m = await startIptvMock(); });
+afterAll(async () => {
+  expect(leaked()).toEqual([]);
+  await m.close();
+});
+beforeEach(() => m.reset());
+
+const reason = (p: Promise<unknown>): Promise<string> => p.then(() => 'ok', (e: SourceError | StreamError) => e.reason);
+const streamRequests = (): number => m.stats().streamOpens;
+
+describe('addSource', () => {
+  it('server and login: one API request, no stream', async () => {
+    const e = await add({ url: m.url.replace('http://', ''), user: U, pass: P });
+    expect(e).toMatchObject({ kind: 'xtream', name: m.url.slice(7), enabled: true });
+    expect(m.stats().apiByAction).toEqual({ auth: 1 });
+    expect(streamRequests()).toBe(0);
+  });
+
+  it('a pasted stream link becomes Xtream without opening the stream', async () => {
+    expect((await add({ url: `${m.url}/live/${U}/${PE}/10001.ts` })).kind).toBe('xtream');
+    expect((await add({ url: `${m.url}/${U}/${PE}/10001` })).kind).toBe('xtream');
+    expect(streamRequests()).toBe(0);
+    expect(m.stats().requests.every((r) => r.cls === 'player_api')).toBe(true);
+  });
+
+  it('a bare address asks for the login without any request', async () => {
+    expect(await addSource({ url: m.url }, signal())).toEqual({ needs: ['user', 'pass'] });
+    expect(m.stats().requests).toEqual([]);
+  });
+
+  it('wrong login, expired account, rate limit', async () => {
+    expect(await reason(addSource({ url: `${m.url}/x/auth=0`, user: U, pass: P }, signal()))).toBe('auth');
+    expect(await reason(addSource({ url: `${m.url}/x/status=Expired`, user: U, pass: P }, signal()))).toBe('expired');
+    expect(await reason(addSource({ url: `${m.url}/x/rate=429`, user: U, pass: P }, signal()))).toBe('unreachable');
+    expect(await reason(addSource({ url: `${m.url}/lists/nothing`, user: U, pass: P }, signal()))).toBe('not-a-source');
+  });
+
+  it('follows a panel that redirects to another host', async () => {
+    expect((await add({ url: `${m.url}/x/redirect=cross-host`, user: U, pass: P })).kind).toBe('xtream');
+  });
+});
+
+describe('a synced panel', () => {
+  let src: Source;
+  beforeAll(async () => {
+    src = await openSource(await add({ url: m.url, user: U, pass: P }));
+    const steps: number[][] = [];
+    await src.sync!(signal(), (d, t) => steps.push([d, t!]));
+    expect(steps[steps.length - 1]).toEqual([5, 5]);
+  });
+
+  it('lists channels with stable numeric ids, without separators', async () => {
+    const ch = await src.channels!(signal());
+    const cat = m.fixture().catalog;
+    expect(ch.length).toBeGreaterThan(250);
+    for (const c of ch.slice(0, 20)) expect(c.id).toBe(String(cat.liveRow!(c.number! - 1).stream_id));
+    expect(ch.some((c) => /-{4,}/.test(c.name))).toBe(false);
+    expect(ch.some((c) => c.catchupDays! > 0)).toBe(true);
+  });
+
+  it('has a guide for channels with an epg id', async () => {
+    const g = (await src.guide!(signal()))!;
+    const now = Math.floor(Date.now() / 1000);
+    const ch = await src.channels!(signal());
+    const onAir = ch.filter((c) => g.nowNext(c.id, now)[0]);
+    expect(onAir.length).toBeGreaterThan(5);
+    const w = g.window(onAir[0]!.id, now - 3600, now + 3600);
+    for (let i = 1; i < w.length; i++) expect(w[i]!.start).toBeGreaterThanOrEqual(w[i - 1]!.end);
+  });
+
+  it('finds a movie by tmdb id, and by exact title and year', async () => {
+    const cat = m.fixture().catalog;
+    let byId: Record<string, unknown> | undefined, byName: Record<string, unknown> | undefined;
+    for (let j = 0; j < cat.vod.unique && (!byId || !byName); j++) {
+      const r = cat.vodRow!(j, 0);
+      if (!byId && Number(r.tmdb) > 0) byId = r;
+      if (!byName && !Number(r.tmdb) && /^[A-Za-z ]+$/.test(String(r.title))) byName = r;
+    }
+    const a = await src.find({ type: 'movie', tmdb: Number(byId!.tmdb), titles: [String(byId!.title)], year: Number(byId!.year) }, signal());
+    expect(a[0]).toMatchObject({ key: `m:${byId!.stream_id}.${byId!.container_extension}`, sure: true, label: byId!.name });
+    const b = await src.find({ type: 'movie', titles: [String(byName!.title)], year: Number(byName!.year) }, signal());
+    expect(b.map((c) => c.key)).toContain(`m:${byName!.stream_id}.${byName!.container_extension}`);
+    expect(await src.find({ type: 'movie', titles: ['No Such Film Anywhere'], year: 1990 }, signal())).toEqual([]);
+  });
+
+  it('finds an episode, reading get_series_info once per series', async () => {
+    const cat = m.fixture().catalog;
+    let s = 0;
+    while (!(Number(cat.seriesRow!(s).tmdb) > 0)) s++;
+    const row = cat.seriesRow!(s);
+    const q = { type: 'series' as const, tmdb: Number(row.tmdb), titles: [String(cat.seriesName!(s).title)], season: 1, episode: 1 };
+    const first = await src.find(q, signal());
+    expect(first[0]).toMatchObject({ key: expect.stringMatching(/^e:\d+\.\w+$/), group: `s:${row.series_id}`, sure: true });
+    await src.find(q, signal());
+    const again = await openSource(src.entry);
+    await again.find(q, signal());
+    expect(m.stats().apiByAction.get_series_info).toBe(1);
+  });
+
+  it('builds the stream after checking the account', async () => {
+    const id = (await src.channels!(signal()))[3]!.id;
+    const a = await src.stream(id, signal());
+    expect(a).toEqual({ url: `${m.url}/live/${U}/${PE}/${id}.ts`, format: 'ts', live: true });
+    expect(await src.stream('m:1000001.mkv', signal())).toEqual({ url: `${m.url}/movie/${U}/${PE}/1000001.mkv`, format: 'mkv', live: false });
+    expect(m.stats().apiByAction).toEqual({ auth: 2 });
+    expect(streamRequests()).toBe(0);
+  });
+
+  it('builds catch-up in server time and refuses programmes that have not started', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const s = await src.stream('10001', signal(), { start: now - 7200, end: now - 5400, title: 'x' });
+    expect(s.url).toMatch(new RegExp(`^${m.url}/timeshift/${U}/${PE.replace(/%/g, '%')}/30/\\d{4}-\\d\\d-\\d\\d:\\d\\d-\\d\\d/10001\\.ts$`));
+    expect(s.live).toBe(false);
+    const res = await fetch(s.url);
+    expect(res.status).toBe(200);
+    await res.body!.cancel();
+    expect(await reason(src.stream('10001', signal(), { start: now + 3600, end: now + 7200, title: 'x' }))).toBe('not-found');
+  });
+
+  it('removeSource wipes every value', async () => {
+    const tmp = await openSource(await add({ url: m.url, user: U, pass: P }));
+    await tmp.sync!(signal());
+    expect(await platform.kv.get(`src:${tmp.entry.id}:live`)).toBeDefined();
+    await removeSource(tmp.entry.id);
+    for (const k of ['live', 'movies', 'series', 'guide', 'clock', 'keys']) expect(await platform.kv.get(`src:${tmp.entry.id}:${k}`)).toBeUndefined();
+    expect(await platform.secrets.get(`source:${tmp.entry.id}`)).toBeUndefined();
+  });
+});
+
+describe('connections', () => {
+  /** Opens a built stream the way the player does, and holds it. */
+  const hold = async (url: string): Promise<AbortController> => {
+    const held = new AbortController();
+    const res = await fetch(url, { signal: held.signal });
+    await res.body!.getReader().read();
+    return held;
+  };
+  const later = (ms: number): void => {
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now + ms);
+  };
+
+  it('a zap after a long watch is not refused for our own stream the panel still counts', async () => {
+    const src = await openSource(await add({ url: `${m.url}/x/maxcons=1;tslag=8000`, user: U, pass: P }));
+    try {
+      const held = await hold((await src.stream('10001', signal())).url);
+      player.emit('playing');
+      later(60_000);
+      // Zap: the player closes the stream (confirmed), then asks for the next one.
+      player.emit('opening');
+      held.abort();
+      const b = await src.stream('10002', signal());
+      (await hold(b.url)).abort();
+      // Seek of a film: close plus reopen.
+      player.emit('playing');
+      player.emit('opening');
+      expect(await reason(src.stream('m:1000001.mkv', signal()))).toBe('ok');
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('checks fully when our stream was refused, or stopped long ago', async () => {
+    const src = await openSource(await add({ url: `${m.url}/x/maxcons=1`, user: U, pass: P }));
+    const other = new Array<AbortController>();
+    try {
+      // Built, then another device took the slot and the panel refused ours: it was never counted.
+      await src.stream('10001', signal());
+      other.push(await hold(`${m.url}/live/${U}/${PE}/10009.ts`));
+      player.emit('failed', { reason: 'refused' });
+      expect(await reason(src.stream('10001', signal()))).toBe('refused');
+      other.pop()!.abort();
+      // Played, then stopped a minute ago, and another device took the slot.
+      await src.stream('10001', signal());
+      player.emit('playing');
+      player.emit('idle');
+      other.push(await hold(`${m.url}/live/${U}/${PE}/10009.ts`));
+      later(60_000);
+      expect(await reason(src.stream('10002', signal()))).toBe('refused');
+    } finally {
+      other.forEach((c) => c.abort());
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('refuses with "account full" when the panel already counts every connection', async () => {
+    const src = await openSource(await add({ url: `${m.url}/x/maxcons=1`, user: U, pass: P }));
+    const held = new AbortController();
+    const res = await fetch(`${m.url}/live/${U}/${PE}/10001.ts`, { signal: held.signal });
+    await res.body!.getReader().read();
+    try {
+      const e = await src.stream('10002', signal()).then(() => undefined, (x: unknown) => x);
+      expect(e).toBeInstanceOf(StreamError);
+      expect(e).toMatchObject({ reason: 'refused', detail: expect.stringContaining('1 of 1') });
+    } finally {
+      held.abort();
+    }
+    expect(m.stats().streamOpens).toBe(1);
+  });
+});
+
+describe('fallbacks and refusals during sync', { timeout: 30_000 }, () => {
+  it('splits a bulk list the panel cannot send (512) into categories', async () => {
+    const src = await openSource(await add({ url: `${m.url}/x/bulk=512`, user: U, pass: P }));
+    await src.sync!(signal());
+    expect((await src.channels!(signal())).length).toBeGreaterThan(250);
+    expect(m.stats().apiByAction.get_live_streams).toBeGreaterThan(1);
+  });
+
+  it('uses the panel playlist when the API fails, with the same channel ids', async () => {
+    const xt = await openSource(await add({ url: m.url, user: U, pass: P }));
+    await xt.sync!(signal());
+    const viaApi = (await xt.channels!(signal())).map((c) => c.id);
+    const fb = await openSource(await add({ url: `${m.url}/get.php?username=${U}&password=${PE}&type=m3u_plus` }));
+    expect(fb.entry.kind).toBe('xtream');
+    const orig = platform.fetch;
+    (platform as { fetch: typeof fetch }).fetch = (u, i) => (/player_api/.test(String(u)) ? Promise.resolve(new Response('busy', { status: 500 })) : orig(u, i));
+    try {
+      await fb.sync!(signal());
+    } finally {
+      (platform as { fetch: typeof fetch }).fetch = orig;
+    }
+    const viaM3u = (await fb.channels!(signal())).map((c) => c.id);
+    expect(viaM3u.length).toBeGreaterThan(250);
+    expect(viaM3u.filter((id) => viaApi.indexOf(id) < 0)).toEqual([]);
+    const s = await fb.stream(viaM3u[0]!, signal());
+    expect(s.url).toBe(`${m.url}/live/${U}/${PE}/${viaM3u[0]}.ts`);
+  });
+
+  it('stops asking a host that rate-limits (Retry-After), without another request', async () => {
+    const src = await openSource(await add({ url: `${m.url}/x/rate=429;after=1;retry=120`, user: U, pass: P }));
+    expect(await reason(src.sync!(signal()))).toBe('unreachable');
+    const n = m.stats().requests.length;
+    expect(await reason(src.sync!(signal()))).toBe('unreachable');
+    expect(m.stats().requests.length).toBe(n);
+  });
+
+  it('a login refusal blocks the sync, not Play, and re-entering the login clears it', async () => {
+    const e = await add({ url: m.url, user: U, pass: P });
+    const src = await openSource(e);
+    const orig = platform.fetch;
+    (platform as { fetch: typeof fetch }).fetch = (u, i) => (/player_api/.test(String(u)) ? Promise.resolve(new Response('no', { status: 403 })) : orig(u, i));
+    try {
+      expect(await reason(src.sync!(signal()))).toBe('auth');
+    } finally {
+      (platform as { fetch: typeof fetch }).fetch = orig;
+    }
+    expect(await reason(src.sync!(signal()))).toBe('auth');
+    expect(await reason(src.stream('10001', signal()))).toBe('ok');
+    expect('entry' in (await addSource({ url: m.url, user: U, pass: P }, signal(), e.id))).toBe(true);
+    expect(await reason((await openSource(e)).sync!(signal()))).toBe('ok');
+  });
+
+  it('an expired account fails the sync and the account check', async () => {
+    const e = await add({ url: m.url, user: U, pass: P });
+    const src = await openSource(e);
+    // The same login on a panel that now reports the account expired.
+    await platform.secrets.set(`source:${e.id}`, JSON.stringify({ base: `${m.url}/x/status=Expired`, user: U, pass: P }));
+    expect(await reason(src.sync!(signal()))).toBe('expired');
+    expect(await reason(src.stream('10001', signal()))).toBe('refused');
+  });
+});

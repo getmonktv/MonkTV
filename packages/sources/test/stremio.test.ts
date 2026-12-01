@@ -1,0 +1,95 @@
+// Stremio add-ons against the add-on mock: add, find (cached per title), stream (asked again), and what is kept.
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { platform } from '@monktv/platform';
+import { StreamError } from '@monktv/player/types';
+import { addSource, openSource, SourceError } from '../src/index';
+import type { Source } from '../src/index';
+import { detectStremio } from '../src/stremio/detect';
+import { chips } from '../src/stremio/index';
+// @ts-ignore -- plain ESM module without types
+import { start } from '../../../tests/stremio-mock/server.mjs';
+import { add, kvWrites, signal } from './helpers';
+
+interface StremioMock { url: string; manifest(name: string, conf?: string): string; count(name: string, r?: string): number; stats(): { media: number }; reset(): void; close(): Promise<void> }
+
+let m: StremioMock;
+beforeAll(async () => { m = await start(); });
+afterAll(async () => {
+  expect(kvWrites.filter((w) => w.indexOf('s3cr3t-conf') >= 0)).toEqual([]);
+  expect(m.stats().media).toBe(0);
+  await m.close();
+});
+beforeEach(() => m.reset());
+
+const reason = (p: Promise<unknown>): Promise<string> => p.then(() => 'ok', (e: SourceError | StreamError) => e.reason);
+const film = { type: 'movie' as const, imdb: 'tt0133093', titles: ['The Matrix'], year: 1999 };
+
+describe('adding', () => {
+  it('recognizes manifest URLs and stremio:// links', () => {
+    expect(detectStremio({ url: '' }, 'stremio://addon.example/c0nf/manifest.json')).toEqual([{ kind: 'stremio', score: 100, data: { url: 'https://addon.example/c0nf/manifest.json' } }]);
+    expect(detectStremio({ url: '' }, 'http://addon.example/x.json')).toEqual([]);
+  });
+
+  it('saves an add-on with streams under its name, the URL only as a secret', async () => {
+    const e = await add({ url: m.manifest('simple', 's3cr3t-conf') });
+    expect(e).toMatchObject({ kind: 'stremio', name: 'Mock simple' });
+    expect(m.count('simple', 'manifest')).toBe(1);
+    expect(await platform.secrets.get(`source:${e.id}`)).toContain('s3cr3t-conf');
+  });
+
+  it('refuses catalog-only add-ons, add-ons to configure first, and other answers', async () => {
+    expect(await reason(addSource({ url: m.manifest('catalog') }, signal()))).toBe('no-streams');
+    expect(await reason(addSource({ url: m.manifest('config') }, signal()))).toBe('not-a-source');
+    expect(await reason(addSource({ url: m.manifest('invalid') }, signal()))).toBe('not-a-source');
+    expect(await reason(addSource({ url: `${m.url}/nothing/manifest.json` }, signal()))).toBe('not-a-source');
+  });
+});
+
+describe('a saved add-on', () => {
+  let src: Source;
+  beforeAll(async () => { src = await openSource(await add({ url: m.manifest('simple', 's3cr3t-conf') })); });
+
+  it('asks nothing without an imdb id, or for a type or prefix it does not answer', async () => {
+    expect(await src.find({ type: 'movie', tmdb: 603, titles: ['The Matrix'] }, signal())).toEqual([]);
+    expect(await src.find({ type: 'series', imdb: 'tt0944947', titles: ['x'] }, signal())).toEqual([]);
+    const pre = await openSource(await add({ url: m.manifest('prefixes') }));
+    expect(await pre.find(film, signal())).toEqual([]);
+    expect(m.count('simple') + m.count('prefixes')).toBe(0);
+  });
+
+  it('finds streams once per title, keyed by name and never by URL', async () => {
+    const c = await src.find(film, signal());
+    expect(c).toEqual([{ key: expect.stringMatching(/^movie\/tt0133093\/\w+$/), label: expect.stringMatching(/^Mock answer \d+$/), format: 'mp4', group: 'simple-360p', tags: ['1 MB'], sure: true }]);
+    expect(c[0]!.key).not.toMatch(/media|127\.0\.0\.1/);
+    expect(await src.find(film, signal())).toEqual(c);
+    expect(m.count('simple')).toBe(1);
+    const ep = await src.find({ type: 'series', imdb: 'tt0944947', titles: ['x'], season: 1, episode: 2 }, signal());
+    expect(ep[0]!.key).toMatch(/^series\/tt0944947:1:2\//);
+  });
+
+  it('stream() asks the add-on again for a fresh link of the same release', async () => {
+    const [c] = await src.find(film, signal());
+    expect(m.count('simple')).toBe(0);
+    const s = await src.stream(c!.key, signal());
+    expect(s).toEqual({ url: `${m.url}/media/mp4_h264_aac.mp4`, format: 'mp4', live: false });
+    expect(m.count('simple')).toBe(1);
+    expect(await reason(src.stream('movie/tt0133093/nope', signal()))).toBe('not-found');
+  });
+
+  it('keeps only http(s) streams, passes proxy headers, reads the format', async () => {
+    const kinds = await openSource(await add({ url: m.manifest('kinds') }));
+    const c = await kinds.find(film, signal());
+    expect(c.map((x) => [x.label, x.format])).toEqual([
+      [expect.stringMatching(/^Mock answer/), 'mp4'], ['Old title only', 'mkv'], ['Stream', 'mp4'], ['Stream', 'mp4'],
+    ]);
+    expect(await (await openSource(await add({ url: m.manifest('p2p') }))).find(film, signal())).toEqual([]);
+    const headers = await openSource(await add({ url: m.manifest('headers') }));
+    const h = await headers.find(film, signal());
+    expect(h.map((x) => x.format)).toEqual(['mp4', 'other']);
+    expect((await headers.stream(h[0]!.key, signal())).headers).toEqual({ Referer: 'https://www.example.org/', 'X-Mock': '1' });
+  });
+
+  it('reads display chips from names', () => {
+    expect(chips('Torrentio 4k HDR DV\nThe.Film.2160p.HEVC.DDP5.1.Atmos.ITA.ENG 💾 12,3 GB')).toEqual(['4K', 'DV', 'HDR', 'HEVC', 'ATMOS', 'ITA', 'ENG', '12.3 GB']);
+  });
+});

@@ -1,0 +1,132 @@
+// The native engine: one source per native view. A view never changes its source; the next one is mounted only after
+// the previous one confirmed natively that its requests are closed (video.android.ts / video.ios.ts).
+import { type ComponentType, createElement, useLayoutEffect, useSyncExternalStore } from 'react';
+import { type Engine, type EngineEvent } from '../gate';
+import { StreamError } from '../types';
+import type { Format, Stream, Support, Track, VideoSurfaceProps } from '../types';
+
+export type NativeEvent =
+  | { type: 'ready'; duration: number; position: number; audio: Track[]; text: Track[] }
+  | { type: 'status'; status: 'playing' | 'paused' | 'buffering' }
+  | { type: 'time'; position: number; duration?: number }
+  | { type: 'tracks'; audio?: Track[]; text?: Track[]; audioId?: string }
+  | { type: 'seeked' }
+  | { type: 'ended' }
+  | { type: 'error'; error: StreamError };
+
+export interface VideoHandle {
+  seek(seconds: number): void;
+  pause(): void;
+  resume(): void;
+  /** Ends the source natively. True once its requests are confirmed closed. */
+  stop(): Promise<boolean>;
+}
+
+export interface VideoProps {
+  stream: Stream;
+  paused: boolean;
+  audioId?: string;
+  textId: string | null;
+  fit: 'contain' | 'cover';
+  style: unknown;
+  handle(h: VideoHandle | null): void;
+  onEvent(e: NativeEvent): void;
+}
+
+/** What each platform file (video.android.ts, video.ios.ts) exports. */
+export interface NativeVideo {
+  Video: ComponentType<VideoProps>;
+  /** The next source may use the network. */
+  allow(): void;
+  /** Closes whatever source has the network, also one without a view. True once confirmed. */
+  closeAll(): Promise<boolean>;
+  support(format: Format): Support;
+}
+
+/** Copied on every prop change; `box` keeps the native handle across the copies. */
+interface Current { key: number; props: Omit<VideoProps, 'fit' | 'style'>; box: { handle: VideoHandle | null } }
+
+export function createNativeEngine({ Video, allow, closeAll, support }: NativeVideo) {
+  let cur: Current | null = null;
+  let keys = 0;
+  let surfaces = 0;
+  let mounted: Array<() => void> = [];
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((l) => l());
+  const update = (patch: Partial<Current['props']>) => {
+    if (!cur) return;
+    cur = { ...cur, props: { ...cur.props, ...patch } };
+    notify();
+  };
+
+  const engine: Engine = {
+    async open(stream: Stream, signal: AbortSignal, emit: (e: EngineEvent) => void) {
+      if (!surfaces) await new Promise<void>((r) => { mounted.push(r); signal.addEventListener('abort', () => r()); });
+      if (signal.aborted) throw new StreamError('network', 'Aborted');
+      if (support(stream.format) === 'no') throw new StreamError('unsupported', `This device cannot play ${stream.format} streams`);
+      return new Promise<void>((resolve, reject) => {
+        let ready = false;
+        const state = (patch: Extract<EngineEvent, { type: 'state' }>['patch']) => emit({ type: 'state', patch });
+        const me: Current = {
+          key: ++keys,
+          box: { handle: null },
+          props: {
+            stream, paused: false, textId: null,
+            handle: (h) => { me.box.handle = h; },
+            onEvent(e) {
+              if (cur?.key !== me.key) return; // a view that is being closed reports nothing more
+              if (e.type === 'error') {
+                if (!ready) { ready = true; reject(e.error); return; }
+                emit({ type: 'failed', failure: { reason: e.error.reason, detail: e.error.detail, ...(e.error.status ? { status: e.error.status } : {}) } });
+              } else if (e.type === 'ready') {
+                if (ready) return;
+                ready = true;
+                state({ duration: stream.live ? 0 : e.duration, position: e.position, audio: e.audio, text: e.text });
+                resolve();
+              } else if (e.type === 'ended') {
+                if (stream.live) emit({ type: 'failed', failure: { reason: 'network', detail: 'The live stream ended' } });
+                else state({ status: 'ended' });
+              } else if (e.type === 'status') state({ status: e.status });
+              else if (e.type === 'time') state({ position: e.position, ...(e.duration && !stream.live ? { duration: e.duration } : {}) });
+              else if (e.type === 'tracks') state({ ...(e.audio ? { audio: e.audio } : {}), ...(e.text ? { text: e.text } : {}), ...(e.audioId !== undefined ? { audioId: e.audioId } : {}) });
+              else emit({ type: 'seeked' });
+            },
+          },
+        };
+        signal.addEventListener('abort', () => { if (!ready) { ready = true; reject(new StreamError('network', 'Aborted')); } });
+        allow();
+        cur = me;
+        notify();
+      });
+    },
+    async close() {
+      const c = cur;
+      // Confirmed by the native side (requests cancelled), not by React unmounting the view.
+      const ok = await (c?.box.handle ? c.box.handle.stop() : closeAll()).catch(() => false);
+      if (c && cur?.key === c.key) { cur = null; notify(); }
+      return ok;
+    },
+    seek: (t) => cur?.box.handle?.seek(t),
+    pause() { update({ paused: true }); cur?.box.handle?.pause(); },
+    resume() { update({ paused: false }); cur?.box.handle?.resume(); },
+    selectAudio: (id) => update({ audioId: id }),
+    selectText: (id) => update({ textId: id }),
+  };
+
+  /** Mount exactly one, for the app's lifetime. */
+  function VideoSurface({ style, fit }: VideoSurfaceProps) {
+    const read = () => cur;
+    const view = useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, read, read);
+    useLayoutEffect(() => {
+      surfaces++;
+      const m = mounted;
+      mounted = [];
+      m.forEach((f) => f());
+      return () => { surfaces--; };
+    }, []);
+    // The style goes to the native view itself: nothing is drawn while no source is open.
+    return view && createElement(Video, { key: view.key, ...view.props, fit: fit ?? 'contain', style });
+  }
+
+  return { engine, VideoSurface };
+}

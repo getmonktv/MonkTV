@@ -1,0 +1,98 @@
+// Code every target shares: the key dispatcher, listener sets and the value encoding of kv stores.
+import type { Key, KeyEvent, Kv, SecretStore } from './types';
+
+type KeyHandler = (e: KeyEvent) => boolean | void;
+
+/** onKey handlers, newest first. `rest` gets what no handler consumed (the focus system, Back leaving the app).
+ *  Whoever took a key's down gets its repeats and its up, and no one else: a handler added during a press never sees
+ *  half of it, and the focus system always sees the release of what it saw pressed. */
+export function keyHub(rest: (e: KeyEvent) => void) {
+  type Entry = { h: KeyHandler };
+  const handlers: Entry[] = [];
+  /** The handler that took each held key's down, or null for `rest`. */
+  const owner = new Map<Key, Entry | null>();
+  return {
+    onKey(h: KeyHandler): () => void {
+      const entry = { h };
+      handlers.push(entry);
+      return () => {
+        const i = handlers.indexOf(entry);
+        if (i >= 0) handlers.splice(i, 1);
+      };
+    },
+    /** True when a handler consumed the key. */
+    dispatch(e: KeyEvent): boolean {
+      let to = owner.get(e.key);
+      // A new press, or a repeat whose down was never seen.
+      if (e.type === 'down' && (!e.repeat || to === undefined)) {
+        to = null;
+        // A copy: what a handler adds is not for this key.
+        const list = handlers.slice();
+        for (let i = list.length - 1; i >= 0 && !to; i--) if (list[i]!.h(e) === true) to = list[i]!;
+        owner.set(e.key, to);
+        if (!to) rest(e);
+        return !!to;
+      }
+      if (e.type === 'up') owner.delete(e.key);
+      // An up whose down was never seen goes to the focus system, which ignores a release it did not see pressed.
+      if (!to) { rest(e); return false; }
+      // The owner may be gone (its screen closed on the down): the rest of its press is still not anyone else's.
+      if (handlers.indexOf(to) >= 0) to.h(e);
+      return true;
+    },
+  };
+}
+
+/** A set of callbacks with an unsubscribe, and `emit` only when the value changes. */
+export function signal<T>(initial: T) {
+  const subs = new Set<(v: T) => void>();
+  const s = {
+    value: initial,
+    on(cb: (v: T) => void): () => void {
+      // A wrapper per call: the same function may subscribe twice.
+      const w = (v: T): void => cb(v);
+      subs.add(w);
+      return () => { subs.delete(w); };
+    },
+    emit(v: T): void {
+      if (v === s.value) return;
+      s.value = v;
+      subs.forEach((cb) => cb(v));
+    },
+  };
+  return s;
+}
+
+/** Stored form of a kv value: bytes as an exact copy (never the whole buffer of a view), the rest as JSON text. */
+export function encode(v: unknown): string | Uint8Array {
+  if (v instanceof Uint8Array) return new Uint8Array(v);
+  const text = JSON.stringify(v);
+  if (text === undefined) throw new TypeError('kv values must be JSON or a Uint8Array');
+  return text;
+}
+export function decode<T>(v: unknown): T | undefined {
+  if (v === undefined || v === null) return undefined;
+  return (typeof v === 'string' ? JSON.parse(v) : v) as T;
+}
+
+/** In memory only: tests, and browsers that block every storage. */
+export function memoryKv(): Kv {
+  const m = new Map<string, string | Uint8Array>();
+  return {
+    get: async <T>(k: string) => {
+      const v = m.get(k);
+      return decode<T>(v instanceof Uint8Array ? new Uint8Array(v) : v);
+    },
+    set: async (k, v) => { m.set(k, encode(v)); },
+    del: async (k) => { m.delete(k); },
+  };
+}
+
+export function memorySecrets(): SecretStore {
+  const m = new Map<string, string>();
+  return {
+    get: async (k) => m.get(k),
+    set: async (k, v) => { m.set(k, v); },
+    del: async (k) => { m.delete(k); },
+  };
+}

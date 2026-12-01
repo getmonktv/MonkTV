@@ -3,8 +3,8 @@
 //   addSource(input, signal, replaceId?): Promise<Added>      probes API/playlist endpoints only, saves the secrets
 //   removeSource(id): Promise<void>                           wipes the secrets and every stored blob of that source
 //   openSource(entry): Promise<Source>                        lazy-loads the kind's module
-//   findAll(sources, query, signal, onResult): Promise<void>  every source in parallel, onResult exactly once per source
-import type { Format, Stream } from '@monktv/player';
+//   findAll(sources, query, signal, onResult: FindListener): Promise<void>  all in parallel, onResult once per source
+import type { Format, Stream } from '@monktv/player/types';
 
 export type SourceKind = 'xtream' | 'm3u' | 'stalker' | 'jellyfin' | 'stremio';
 
@@ -127,3 +127,6 @@ export interface Source {
 }
 
 export type FindResult = { candidates: Candidate[] } | { error: SourceError };
+
+/** Called by findAll exactly once per source: candidates, an error, or a timeout ('unreachable'). */
+export type FindListener = (source: Source, result: FindResult) => void;

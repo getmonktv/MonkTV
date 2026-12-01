@@ -1,0 +1,246 @@
+// The only way this package talks to servers. Per host (scheme://host:port) one request at a time, held until its body
+// is read or cancelled, with a short spacing between starts: panels ban clients that burst. A 429/503 blocks the host
+// for its Retry-After (clamped), a 401/403 blocks it for 5 minutes, so a sync never hammers a server that said no.
+// GETs stay simple requests (no headers where browser rules apply), so CORS needs no preflight unless a kind asks.
+import { platform } from '@monktv/platform';
+import { SourceError } from '../types';
+import type { SourceErrorReason } from '../types';
+import { parseUrl } from './url';
+import { abortError, pacer, raceAbort } from './util';
+
+const SPACING_MS = 200;
+const HEAD_TIMEOUT_MS = 20_000;
+const BODY_IDLE_MS = 30_000;
+const AUTH_COOLDOWN_MS = 300_000;
+const RETRY_AFTER_MS: [number, number, number] = [30_000, 900_000, 60_000]; // min, max, default
+
+export interface GetOptions {
+  signal: AbortSignal;
+  /** Who is asking (a source id): a refusal blocks only this scope on that host. */
+  scope?: string;
+  /** User-initiated (adding a source, Play): ignore an earlier refusal. */
+  force?: boolean;
+  /** Time allowed for the response head, ms. */
+  timeout?: number;
+  /** Sent only where the platform allows request headers, unless `preflight`. */
+  headers?: Record<string, string>;
+  /** Send `headers` on web too: the server must allow them in a CORS preflight. */
+  preflight?: boolean;
+  /** POSTs this JSON text instead of a GET. */
+  body?: string;
+  /** The URL is a secret: no HTTP cache and no Referer. */
+  private?: boolean;
+  /** Do not follow redirects: the 3xx is the result (for requests whose identity must not reach another origin). */
+  redirect?: 'manual';
+}
+
+export interface Body {
+  /** Next chunk, or undefined at the end. Fails as 'unreachable' when nothing arrives for 30 s. */
+  read(): Promise<Uint8Array | undefined>;
+  cancel(): void;
+}
+
+export interface Res {
+  status: number;
+  ok: boolean;
+  /** Final URL after redirects. */
+  url: string;
+  header(name: string): string | null;
+  body: Body;
+}
+
+interface Lane { tail: Promise<void>; nextAt: number }
+const lanes = new Map<string, Lane>();
+const blocks = new Map<string, { until: number; reason: SourceErrorReason }>();
+
+const pageIsHttps = (): boolean => {
+  const loc = (globalThis as { location?: { protocol?: string } }).location;
+  return !!loc && loc.protocol === 'https:';
+};
+
+const wait = (ms: number, signal: AbortSignal): Promise<void> =>
+  ms <= 0 ? Promise.resolve() : raceAbort(new Promise<void>((r) => { setTimeout(r, ms); }), signal);
+
+function retryAfter(h: string | null): number {
+  let ms = RETRY_AFTER_MS[2];
+  if (h && /^\s*\d+\s*$/.test(h)) ms = Number(h) * 1000;
+  else if (h && !isNaN(Date.parse(h))) ms = Date.parse(h) - Date.now();
+  return Math.min(RETRY_AFTER_MS[1], Math.max(RETRY_AFTER_MS[0], ms));
+}
+
+/** The SourceError for an HTTP status that is not 2xx. */
+export function statusError(status: number): SourceError {
+  if (status === 401 || status === 403) return new SourceError('auth', `The server refused the login (HTTP ${status}).`);
+  if (status === 404 || status === 410) return new SourceError('not-a-source', `Nothing was found at this address (HTTP ${status}).`);
+  return new SourceError('unreachable', `The server answered HTTP ${status}.`);
+}
+
+export async function get(url: string, o: GetOptions): Promise<Res> {
+  const u = parseUrl(url);
+  if (!u || (u.scheme !== 'http' && u.scheme !== 'https')) throw new SourceError('not-a-source', 'This is not an http or https address.');
+  const web = platform.webSecurity;
+  if (web && u.scheme === 'http' && pageIsHttps()) throw new SourceError('blocked-here', 'An https page cannot reach an http:// server. Open the app over http://.');
+  const scopeKey = `${o.scope ?? ''}|${u.origin}`;
+  const block = blocks.get(scopeKey);
+  if (block && !o.force && Date.now() < block.until) {
+    const s = Math.ceil((block.until - Date.now()) / 1000);
+    throw new SourceError(block.reason, block.reason === 'auth' ? 'The server refused the login recently.' : `The server asked to wait. Try again in ${s} s.`);
+  }
+
+  let lane = lanes.get(u.origin);
+  if (!lane) lanes.set(u.origin, (lane = { tail: Promise.resolve(), nextAt: 0 }));
+  let release!: () => void;
+  const mine = new Promise<void>((r) => { release = r; });
+  const prev = lane.tail;
+  lane.tail = prev.then(() => mine);
+  let held = true;
+  const free = (): void => { if (held) { held = false; release(); } };
+
+  const ac = new AbortController();
+  // After the head, an abort also cancels the body: a caller that stops reading must not hold the lane.
+  let stop = (): void => ac.abort();
+  const onAbort = (): void => stop();
+  let timedOut = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let res: Response;
+  try {
+    await raceAbort(prev, o.signal);
+    // Capped: a device clock set back must not stall the host.
+    await wait(Math.min(SPACING_MS, lane.nextAt - Date.now()), o.signal);
+    lane.nextAt = Date.now() + SPACING_MS;
+    o.signal.addEventListener('abort', onAbort);
+    timer = setTimeout(() => { timedOut = true; ac.abort(); }, o.timeout ?? HEAD_TIMEOUT_MS);
+    const init: RequestInit = { method: o.body === undefined ? 'GET' : 'POST', credentials: 'omit', signal: ac.signal };
+    if (o.headers && (!web || o.preflight)) init.headers = o.headers;
+    if (o.body !== undefined) {
+      init.body = o.body;
+      init.headers = Object.assign({ 'Content-Type': 'application/json' }, init.headers);
+    }
+    if (o.private) { init.cache = 'no-store'; init.referrerPolicy = 'no-referrer'; }
+    if (o.redirect) init.redirect = o.redirect;
+    res = await platform.fetch(url, init);
+  } catch (e) {
+    free();
+    o.signal.removeEventListener('abort', onAbort);
+    if (o.signal.aborted) throw abortError();
+    if (timedOut) throw new SourceError('unreachable', 'The server did not answer in time.');
+    if (e instanceof SourceError) throw e;
+    // Browsers report CORS refusals and unreachable servers alike.
+    throw web
+      ? new SourceError('blocked-here', 'The server could not be reached, or it does not allow this app (CORS).')
+      : new SourceError('unreachable', 'The server could not be reached.');
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const status = res.status;
+  const end = (): void => { free(); o.signal.removeEventListener('abort', onAbort); };
+  const raw = res.body ? res.body.getReader() : undefined;
+  let gotWhole = false;
+  let ended = false;
+  const cancel = (): void => {
+    if (ended) return;
+    ended = true;
+    end();
+    if (raw) raw.cancel().then(undefined, () => undefined);
+    ac.abort();
+  };
+  stop = cancel;
+  const finalUrl = res.url || url;
+  if (web && /^http:/i.test(finalUrl) && pageIsHttps()) {
+    cancel();
+    throw new SourceError('blocked-here', 'The server redirects to http://, which an https page cannot reach.');
+  }
+  if (status === 401 || status === 403) blocks.set(scopeKey, { until: Date.now() + AUTH_COOLDOWN_MS, reason: 'auth' });
+  else if (status === 429 || status === 503) blocks.set(scopeKey, { until: Date.now() + retryAfter(res.headers.get('retry-after')), reason: 'unreachable' });
+
+  const body: Body = {
+    async read() {
+      if (ended) return undefined;
+      let idle: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const next = raw
+          ? raw.read().then((r) => (r.done ? undefined : r.value))
+          : gotWhole ? Promise.resolve(undefined) : ((gotWhole = true), res.arrayBuffer().then((b) => (b.byteLength ? new Uint8Array(b) : undefined)));
+        const stalled = new Promise<never>((_r, reject) => {
+          idle = setTimeout(() => reject(new SourceError('unreachable', 'The server stopped sending data.')), BODY_IDLE_MS);
+        });
+        const chunk = await raceAbort(Promise.race([next, stalled]), o.signal);
+        if (chunk === undefined) { ended = true; end(); }
+        return chunk;
+      } catch (e) {
+        cancel();
+        if (o.signal.aborted) throw abortError();
+        throw e instanceof SourceError ? e : new SourceError('unreachable', 'The connection broke while reading.');
+      } finally {
+        clearTimeout(idle);
+      }
+    },
+    cancel,
+  };
+  if (status < 200 || status >= 300) cancel();
+  return { status, ok: status >= 200 && status < 300, url: finalUrl, header: (n) => res.headers.get(n), body };
+}
+
+/** Forgets the refusals that blocked `scope` (its source was replaced or removed). */
+export function unblock(scope: string): void {
+  blocks.forEach((_b, k) => { if (k.slice(0, scope.length + 1) === `${scope}|`) blocks.delete(k); });
+}
+
+/** Reads a whole body; past `max` bytes it cancels and fails. */
+export async function readAll(body: Body, max = 32 * 1024 * 1024): Promise<Uint8Array> {
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  for (let c = await body.read(); c; c = await body.read()) {
+    parts.push(c);
+    n += c.length;
+    if (n > max) { body.cancel(); throw new SourceError('not-a-source', 'The answer is far larger than expected.'); }
+  }
+  const out = new Uint8Array(n);
+  let off = 0;
+  for (const p of parts) { out.set(p, off); off += p.length; }
+  return out;
+}
+
+/** GET → JSON. Non-2xx and non-JSON answers become SourceErrors. */
+export async function getJson(url: string, o: GetOptions): Promise<unknown> {
+  const res = await get(url, o);
+  if (!res.ok) throw statusError(res.status);
+  const text = new TextDecoder('utf-8').decode(await readAll(res.body));
+  try {
+    return JSON.parse(text);
+  } catch (_e) {
+    throw new SourceError('not-a-source', 'The server did not answer with JSON.');
+  }
+}
+
+/**
+ * GET of a top-level JSON array or object, streamed item by item (lists can be tens of MB). Yields between chunks.
+ * Returns false when the body broke off or is not valid JSON (the items seen so far were delivered).
+ */
+export async function getJsonItems(url: string, o: GetOptions, onItem: (item: unknown) => void): Promise<boolean> {
+  const res = await get(url, o);
+  if (!res.ok) throw statusError(res.status);
+  const { JSONParser } = await import('@streamparser/json');
+  const parser = new JSONParser({ paths: ['$.*'], keepStack: false });
+  parser.onValue = ({ value }) => onItem(value);
+  const tick = pacer(o.signal);
+  let any = false;
+  try {
+    for (let c = await res.body.read(); c; c = await res.body.read()) {
+      if (parser.isEnded) continue;
+      any = true;
+      parser.write(c);
+      await tick();
+    }
+  } catch (e) {
+    res.body.cancel();
+    if (e instanceof SourceError || o.signal.aborted) throw o.signal.aborted ? abortError() : e;
+    return false;
+  }
+  if (!any) return false;
+  if (!parser.isEnded) {
+    try { parser.end(); } catch (_e) { return false; }
+  }
+  return true;
+}
