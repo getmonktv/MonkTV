@@ -1,0 +1,17 @@
+{
+  "name": "@monktv/player",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "react-native": "./src/native/index.ts",
+      "default": "./src/web/index.ts"
+    },
+    "./types": "./src/types.ts"
+  },
+  "dependencies": {
+    "@monktv/platform": "workspace:0.1.0"
+  }
+}

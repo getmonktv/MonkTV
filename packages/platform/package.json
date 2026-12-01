@@ -1,0 +1,17 @@
+{
+  "name": "@monktv/platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "tizen": "./src/tizen.ts",
+      "webos": "./src/webos.ts",
+      "react-native": "./src/native/index.ts",
+      "web": "./src/web.ts",
+      "default": "./src/memory.ts"
+    },
+    "./types": "./src/types.ts"
+  }
+}

@@ -477,6 +477,12 @@ importers:
         specifier: 7.3.8
         version: 7.3.8(@types/node@24.19.4)(lightningcss@1.33.0)(terser@5.49.2)(yaml@2.9.1)
 
+  packages/catalog:
+    dependencies:
+      '@monktv/platform':
+        specifier: workspace:0.1.0
+        version: link:../platform
+
   packages/catalog-store:
     dependencies:
       '@leeoniya/ufuzzy':
@@ -539,6 +545,14 @@ importers:
       '@monktv/source-core':
         specifier: workspace:*
         version: link:../source-core
+
+  packages/platform: {}
+
+  packages/player:
+    dependencies:
+      '@monktv/platform':
+        specifier: workspace:0.1.0
+        version: link:../platform
 
   packages/player-core: {}
 
@@ -614,6 +628,15 @@ importers:
       '@monktv/source-core':
         specifier: workspace:*
         version: link:../source-core
+
+  packages/sources:
+    dependencies:
+      '@monktv/platform':
+        specifier: workspace:0.1.0
+        version: link:../platform
+      '@monktv/player':
+        specifier: workspace:0.1.0
+        version: link:../player
 
   packages/stremio-addon:
     dependencies:
