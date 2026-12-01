@@ -99,6 +99,18 @@ final class TapTests: XCTestCase {
       let to = seconds(clock()) ?? -1
       let last = clock().components(separatedBy: " / ").last ?? "", total = seconds(last) ?? 0
       XCTAssertTrue(total > 0 && abs(Double(to) - Double(total) * 0.6) < Double(total) * 0.1 + 12, "the bar did not move the film: \(clock())")
+      // Four quick touches on "forward 10 s" are 40 s: each one counts, also while the film is still on its way.
+      if total > 300 {
+        showControls(); let was = seconds(clock()) ?? -1
+        let ff = el("player-ff").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), t1 = Date()
+        for _ in 0..<4 { ff.tap() }
+        let quick = Date().timeIntervalSince(t1)
+        pause(8); let p3 = shot("\(name)-6b-after-forward"); showControls()
+        let now = seconds(clock()) ?? -1, went = Date().timeIntervalSince(t1)
+        log("\(name): forward 4 times in \(String(format: "%.1f s", quick)): \(was) s -> \(now) s, \(String(format: "%.1f s", went)) later, lit \(p3)")
+        XCTAssertTrue(was > 0 && now >= was + 40, "a touch on forward was lost")
+        XCTAssertGreaterThan(p3, 0.3, "black after forward")
+      }
     } else { log("\(name): no bar on screen"); XCTFail("no bar") }
 
     XCUIDevice.shared.orientation = .landscapeLeft; pause(7)
