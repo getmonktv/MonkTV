@@ -19,7 +19,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: pnpm }
-      - uses: FedericoCarboni/setup-ffmpeg@v3
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg && ffmpeg -version | head -1
       - run: pnpm install --frozen-lockfile
       # The tests of the mock servers play them too.
       - run: pnpm fixtures
@@ -37,7 +37,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: pnpm }
-      - uses: FedericoCarboni/setup-ffmpeg@v3
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg && ffmpeg -version | head -1
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       # The TV builds are opened from file:// by tests/e2e/tv-file.spec.ts.
@@ -56,7 +56,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: pnpm }
-      - uses: FedericoCarboni/setup-ffmpeg@v3
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg && ffmpeg -version | head -1
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm iptv:build
