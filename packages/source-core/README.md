@@ -1,16 +1,16 @@
-# @tuo/source-core
+# @monktv/source-core
 
-Domain model and plugin contracts for @tuo IPTV sources: descriptors, sync sessions, play resolvers, HTTP lanes, connection guard, names, bounded JSON ingest. No DOM, no runtime deps on the root entry.
+Domain model and plugin contracts for @monktv IPTV sources: descriptors, sync sessions, play resolvers, HTTP lanes, connection guard, names, bounded JSON ingest. No DOM, no runtime deps on the root entry.
 
 Status: **implemented** (w1-source-core). Contract types are transcribed from `docs/design/iptv-app.md` (§2.1-§2.6, §2.8, §3).
-`@tuo/player-core` is a peer dependency: types plus `redactUrl` / `redactHeaders` at runtime.
+`@monktv/player-core` is a peer dependency: types plus `redactUrl` / `redactHeaders` at runtime.
 
 ## Entry points
 
-- `@tuo/source-core`: types, and the helpers below. Every module is side-effect free, so a consumer pays only for what it imports.
-- `@tuo/source-core/json-stream`: `createJsonItemStream(onItem)`, a thin wrapper of `@streamparser/json@0.0.26`
+- `@monktv/source-core`: types, and the helpers below. Every module is side-effect free, so a consumer pays only for what it imports.
+- `@monktv/source-core/json-stream`: `createJsonItemStream(onItem)`, a thin wrapper of `@streamparser/json@0.0.26`
   (`new JSONParser({ paths: ['$.*'], keepStack: false })`, `onValue` / `write` / `end` / `isEnded`). Worker side only.
-- `@tuo/source-core/testing`: `runSourceConformance(o)`, the plugin conformance kit. Framework-agnostic: returns `ConformanceFailure[]`.
+- `@monktv/source-core/testing`: `runSourceConformance(o)`, the plugin conformance kit. Framework-agnostic: returns `ConformanceFailure[]`.
 
 ## Modules (root)
 
@@ -87,7 +87,7 @@ all checks above are reported for it.
 
 ## Budgets (measured, first build: report only)
 
-| Entry | Size (min + gzip, excl. @tuo/player-core, @streamparser/json) |
+| Entry | Size (min + gzip, excl. @monktv/player-core, @streamparser/json) |
 |---|---|
 | `.` whole root | 13.41 kB (size-limit) |
 | `./json-stream` | 433 B |
@@ -103,9 +103,9 @@ The whole root is over the 5 kB target (see Deviations). Ingest: 12.2 MB / 31k r
 
 ## Deviations
 
-- `AppPluginsUi` takes the meta/subtitle entry types as type parameters (`AppPluginsUi<MetaEntry, SubtitleEntry>`): `MetaProviderEntry` lives in `@tuo/meta-core`, which depends on this package. The app binds them in `apps/iptv/app/src/contracts`.
+- `AppPluginsUi` takes the meta/subtitle entry types as type parameters (`AppPluginsUi<MetaEntry, SubtitleEntry>`): `MetaProviderEntry` lives in `@monktv/meta-core`, which depends on this package. The app binds them in `apps/iptv/app/src/contracts`.
 - Helper types chosen by w0 (DESIGN names them without a shape): `DeviceClass`, `Logger` (= player-core `Logger`), `ByteChunk`/`ByteReaderLike`, `ResponseLike`, `IngestLimits`, `SecretStore`, `SourceDeps`, `AddSourceResult` (one variant per §3 outcome), `ActiveSource`, `CleanTitle`.
-- `readJsonBounded` does **not** `import('./json-stream')` itself: the caller injects `loadStream: () => import('@tuo/source-core/json-stream')`.
+- `readJsonBounded` does **not** `import('./json-stream')` itself: the caller injects `loadStream: () => import('@monktv/source-core/json-stream')`.
   A dynamic import in the root would put `@streamparser/json` into every UI-thread bundle that imports the root (descriptors do), which
   DESIGN §1.4 forbids and `tests/no-peer-imports.mjs` rejects. Without `loadStream`, a body above the cap rejects with
   `JsonBoundedError('no-stream-parser')`. JSON.parse failures below the cap are re-fed to the streaming parser to salvage the items

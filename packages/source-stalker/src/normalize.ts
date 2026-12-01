@@ -1,6 +1,6 @@
 // Portal rows → contract rows. Portals mix strings and numbers and leave fields out, so everything is optional here.
-import { RowFlag, isSeparatorName, parseUrl } from '@tuo/source-core';
-import type { Category, EpgProgram, LiveRow, MovieRow, RemoteId, SeriesRow } from '@tuo/source-core';
+import { RowFlag, isSeparatorName, parseUrl } from '@monktv/source-core';
+import type { Category, EpgProgram, LiveRow, MovieRow, RemoteId, SeriesRow } from '@monktv/source-core';
 import { hasIdentity, storeCmd } from './cmd';
 import type { StalkerCfg } from './descriptor';
 import type { J } from './portal';

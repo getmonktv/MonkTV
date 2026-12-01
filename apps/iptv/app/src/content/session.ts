@@ -2,10 +2,10 @@
 // provider with one key and one language. Its HttpRouter is its own, never the IPTV one (that has the provider's spacing
 // and cooldowns), and is new per session, so the block after a 401 does not outlive the key. Answers stay in memory,
 // bounded and with a TTL; callers share a request in flight; a failure is never kept.
-import { comparableTitle } from '@tuo/catalog-store';
-import { CINEMETA_MAX_AGE_MS, cleanTitle, failedResult, isFailedResult, linkMeta, mergeMeta } from '@tuo/meta-core';
-import { createHttpRouter, type FetchLike, type MovieDetail, type RowView, type SeriesDetail } from '@tuo/source-core';
-import type { ListSourceEntry, MetaContext, MetaMatch, MetaQuery } from '@tuo/meta-core';
+import { comparableTitle } from '@monktv/catalog-store';
+import { CINEMETA_MAX_AGE_MS, cleanTitle, failedResult, isFailedResult, linkMeta, mergeMeta } from '@monktv/meta-core';
+import { createHttpRouter, type FetchLike, type MovieDetail, type RowView, type SeriesDetail } from '@monktv/source-core';
+import type { ListSourceEntry, MetaContext, MetaMatch, MetaQuery } from '@monktv/meta-core';
 import type { BuildTarget, ContentCard, ContentListId, ItemRef, MetaId, MetaProviderEntry, MetaRecord, MetaView } from '../contracts';
 
 type Kind = ContentCard['kind'];

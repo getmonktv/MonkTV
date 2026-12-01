@@ -298,7 +298,7 @@ Live channel names get a separate classifier:
 
 ---
 
-## 6. Takeaways for @tuo app (recommendations, not copies)
+## 6. Takeaways for @monktv app (recommendations, not copies)
 
 1. **Store Xtream as a typed source, not as get.php.**
    - Accept the same inputs ARVIO accepts: full get.php, player_api.php or xmltv.php URL; host/user/pass triplet; `xtream://` prefix; params user/uname/pass/pwd; credentials in the path.
@@ -324,5 +324,5 @@ Live channel names get a separate classifier:
 8. **Keys and ratings.**
    - Don't ship a bundled TMDB key without a plan. Either the user supplies a key, Nuvio-style with an optional fallback, or a thin, cached proxy we control does. TMDB's terms allow client keys, but abuse and rotation are our problem.
    - For IMDb ratings, the realistic options are Cinemeta (unofficial and free), MDBList (user key) or OMDb. Each should be a metadata plugin.
-9. **Plugins per build.** Use Nuvio's flavor and source-set approach, translated to package entry points and per-target presets, the same way @tuo/player already does with presets: sources (xtream, m3u, stalker), metadata (tmdb, cinemeta, mdblist) and subtitles are separate packages, and each app build imports only its own. Nuvio's runtime-loaded JS plugins (QuickJS) are not needed and would conflict with store policies; Nuvio itself strips them from its Play Store and App Store builds.
+9. **Plugins per build.** Use Nuvio's flavor and source-set approach, translated to package entry points and per-target presets, the same way @monktv/player already does with presets: sources (xtream, m3u, stalker), metadata (tmdb, cinemeta, mdblist) and subtitles are separate packages, and each app build imports only its own. Nuvio's runtime-loaded JS plugins (QuickJS) are not needed and would conflict with store policies; Nuvio itself strips them from its Play Store and App Store builds.
 10. **Avoid ARVIO's code shape.** It spends 13k lines in a single repository class and 6k lines in a single composable. Its own notes say this blocks unit testing (`A/ui/screens/tv/live/LiveTvStartup.kt:3-8`). Keep the source plugins small and pure, and testable without a device.

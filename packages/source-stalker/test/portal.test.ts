@@ -3,8 +3,8 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import type { FetchLike } from '@tuo/source-core';
-import { runSourceConformance } from '@tuo/source-core/testing';
+import type { FetchLike } from '@monktv/source-core';
+import { runSourceConformance } from '@monktv/source-core/testing';
 // @ts-ignore -- plain ESM module without types
 import { startMock } from '../../../tests/iptv-mock/server.mjs';
 import type { StalkerCfg } from '../src/descriptor';

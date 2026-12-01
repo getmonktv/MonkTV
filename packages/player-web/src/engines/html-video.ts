@@ -1,5 +1,5 @@
-import { evaluateFormat } from '@tuo/player-core';
-import type { EngineAdapter, EngineContext, EngineInstance, EngineLoadOptions, AudioTrack, Tracks } from '@tuo/player-core';
+import { evaluateFormat } from '@monktv/player-core';
+import type { EngineAdapter, EngineContext, EngineInstance, EngineLoadOptions, AudioTrack, Tracks } from '@monktv/player-core';
 import { nativeTextTracks, VideoInstanceBase } from './common';
 
 interface AudioTrackLike { id: string; language: string; label: string; enabled: boolean; kind: string }

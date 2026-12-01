@@ -2,7 +2,7 @@
 // winner of each MetaField. 'provider' in the order is the provider detail; the other order entries name the records
 // positionally (records[i] belongs to the i-th non-'provider' entry; extra records follow under their MetaId space).
 // The provider plot wins over every record when `preferProviderPlotWhenLang` is set (see README).
-import type { MovieDetail, SeriesDetail } from '@tuo/source-core';
+import type { MovieDetail, SeriesDetail } from '@monktv/source-core';
 import { tmdbId } from './cache';
 import type { ImageRef, MergePolicy, MetaField, MetaId, MetaRecord, MetaView } from './types';
 

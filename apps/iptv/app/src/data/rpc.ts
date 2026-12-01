@@ -4,8 +4,8 @@
 // tests.
 import type {
   AddSourceResult, EpgProgram, EpisodeRow, ItemRef, MediaKind, MovieDetail, RemoteId, RowView, SeriesDetail, SourceId, SourceInput, SourceRecord,
-} from '@tuo/source-core';
-import type { EpgWindow, HotExport, SearchOptions, SearchResult, UserRecord, UserState } from '@tuo/catalog-store';
+} from '@monktv/source-core';
+import type { EpgWindow, HotExport, SearchOptions, SearchResult, UserRecord, UserState } from '@monktv/catalog-store';
 import type { AccountStatus, SyncStatus, TitleMatch, TitleQuery } from '../contracts';
 
 /** Structural message port: Worker, DedicatedWorkerGlobalScope, MessagePort or the local pair below. */
@@ -18,7 +18,7 @@ export interface InitOptions {
   /** Page protocol, so an https page classifies http: final URLs as mixed content (§2.4). */
   pageProtocol?: string;
   /** The UI thread's DeviceClass (tv vs tv-low is read from the platform API, which a worker does not have, §5.9). */
-  deviceClass?: import('@tuo/source-core').DeviceClass;
+  deviceClass?: import('@monktv/source-core').DeviceClass;
 }
 export interface InitResult {
   sources: SourceRecord[];

@@ -1,7 +1,7 @@
 // Lists, details and the short EPG against the local mock (synthetic data), and in-memory portals for single answers.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createAccountMeter, createHttpRouter, RowFlag } from '@tuo/source-core';
-import type { MediaKind, SeriesDetail } from '@tuo/source-core';
+import { createAccountMeter, createHttpRouter, RowFlag } from '@monktv/source-core';
+import type { MediaKind, SeriesDetail } from '@monktv/source-core';
 // @ts-ignore -- plain ESM module without types
 import { startMock } from '../../../tests/iptv-mock/server.mjs';
 import type { StalkerCfg } from '../src/descriptor';

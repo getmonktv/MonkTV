@@ -1,8 +1,8 @@
-import { Emitter, makeError, redact, resolveRecovery, Store, emptyTracks } from '@tuo/player-core';
+import { Emitter, makeError, redact, resolveRecovery, Store, emptyTracks } from '@monktv/player-core';
 import type {
   CanPlayOptions, CanPlayResult, CapsTable, LoadOptions, Logger, LogLevel, PlaybackReasonCode, Player, PlayerError, PlayerEvents, PlayerSource,
   PlayerState, PlayerStatus, SessionEndReason, TrackSelection, Unsubscribe,
-} from '@tuo/player-core';
+} from '@monktv/player-core';
 import { evaluateNative } from './can-play';
 import { ViewHost, type NativeView, type ViewEvent, type StreamConnections } from './host';
 import { MEDIA3, type NativeRuntime } from './runtime';
@@ -13,7 +13,7 @@ import { mapTracks, type MappedTracks, type TrackLists } from './tracks';
 const LEVELS: Record<LogLevel, number> = { silent: 0, error: 1, warn: 2, info: 3, debug: 4 };
 
 export interface NativePlayerOptions {
-  /** Static capabilities for canPlay() (@tuo/player-core/caps/android). Nothing imports a caps table implicitly. */
+  /** Static capabilities for canPlay() (@monktv/player-core/caps/android). Nothing imports a caps table implicitly. */
   caps?: CapsTable;
   /** From the first frame on: the native player is created muted. Default false. */
   muted?: boolean;
@@ -502,7 +502,7 @@ class AndroidPlayer implements NativePlayer {
   }
 }
 
-/** Creates the Android player. Mount one <NativeVideoSurface player={player}> (@tuo/player-native/surface) for it. */
+/** Creates the Android player. Mount one <NativeVideoSurface player={player}> (@monktv/player-native/surface) for it. */
 export function createNativePlayer(options: NativePlayerOptions = {}): NativePlayer {
   return new AndroidPlayer(options);
 }

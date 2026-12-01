@@ -1,7 +1,7 @@
 {
-  "name": "@tuo/source-jellyfin",
+  "name": "@monktv/source-jellyfin",
   "version": "0.1.0",
-  "description": "Jellyfin library source plugin for @tuo/source-core: sign-in, paged films and series, details, direct-play resolver.",
+  "description": "Jellyfin library source plugin for @monktv/source-core: sign-in, paged films and series, details, direct-play resolver.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -31,11 +31,11 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "peerDependencies": {
-    "@tuo/source-core": "workspace:^0.1.0",
-    "@tuo/player-core": "workspace:^0.1.0"
+    "@monktv/source-core": "workspace:^0.1.0",
+    "@monktv/player-core": "workspace:^0.1.0"
   },
   "devDependencies": {
-    "@tuo/source-core": "workspace:0.1.0",
-    "@tuo/player-core": "workspace:0.1.0"
+    "@monktv/source-core": "workspace:0.1.0",
+    "@monktv/player-core": "workspace:0.1.0"
   }
 }

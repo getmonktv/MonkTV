@@ -1,6 +1,6 @@
 // Removing a source while its data is being written, the groups of a section, and the user record as it is in memory.
 import { describe, expect, it } from 'vitest';
-import type { LiveRow, MovieRow } from '@tuo/source-core';
+import type { LiveRow, MovieRow } from '@monktv/source-core';
 import { createCatalogStore } from '../src/index';
 import { createMemoryBackend, type MemoryBackend } from '../src/memory';
 

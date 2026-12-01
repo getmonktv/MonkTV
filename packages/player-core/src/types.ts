@@ -1,5 +1,5 @@
 /**
- * @tuo/player-core public types (phase 1: web-relevant subset of docs/design/player-api.draft.ts).
+ * @monktv/player-core public types (phase 1: web-relevant subset of docs/design/player-api.draft.ts).
  * Native/Vega-only types stay in docs/design/player-api.draft.ts as a draft and are not exported here.
  */
 
@@ -10,7 +10,7 @@ export type PlatformId = 'web-chromium' | 'web-safari' | 'web-firefox' | 'electr
 // ── Host types ───────────────────────────────────────────────────────────────
 // Core is compiled without the DOM lib (no DOM imports, no platform branches). These are the
 // minimal structural shapes core needs; the real DOM objects (AbortSignal, Blob, HTMLVideoElement)
-// are assignable to them, and @tuo/player-web narrows them where it uses DOM APIs.
+// are assignable to them, and @monktv/player-web narrows them where it uses DOM APIs.
 
 /** Structural AbortSignal: a DOM AbortSignal is assignable. */
 export interface AbortSignalLike {
@@ -28,10 +28,10 @@ export interface BlobLike {
 export type MediaElementLike = object;
 
 /** Each id is one existing player; the package only adapts its API. 'media3' (Android) and 'mpv' (iPhone) are in
- *  @tuo/player-native. */
+ *  @monktv/player-native. */
 export type EngineId = 'html-video' | 'hlsjs' | 'shaka' | 'mpegts' | 'media3' | 'mpv';
 
-/** 'smooth' (SmoothStreaming) is only recognised by @tuo/player-native: classifySource() never returns it unless `kind` says so. */
+/** 'smooth' (SmoothStreaming) is only recognised by @monktv/player-native: classifySource() never returns it unless `kind` says so. */
 export type SourceKind = 'hls' | 'dash' | 'smooth' | 'mpegts-live' | 'flv-live' | 'progressive';
 
 export type ContainerId =
@@ -76,7 +76,7 @@ export type SubtitleInput = ({ url: string } | { content: string | BlobLike }) &
   encoding?: string;
 };
 
-/** Open for declaration merging by plugins: `declare module '@tuo/player-core' { interface SourceMeta { imdbId?: string } }`. */
+/** Open for declaration merging by plugins: `declare module '@monktv/player-core' { interface SourceMeta { imdbId?: string } }`. */
 export interface SourceMeta {}
 
 export interface SourceHints {
@@ -597,11 +597,11 @@ export interface PlayerOptions {
   /** Engines this app registered. Unregistered engines are never imported. Required on web. */
   engines: EngineAdapter[];
   /**
-   * Static capabilities of the packaged target (from a preset or @tuo/player-core/caps/<target>).
+   * Static capabilities of the packaged target (from a preset or @monktv/player-core/caps/<target>).
    * Without it the player relies on runtime probes only. Nothing imports a caps table implicitly.
    */
   caps?: CapsTable;
-  /** Renderers for sidecar formats the engine cannot show (e.g. ASS via @tuo/player-subs-ass). */
+  /** Renderers for sidecar formats the engine cannot show (e.g. ASS via @monktv/player-subs-ass). */
   subtitleRenderers?: SubtitleRenderer[];
   plugins?: PlayerPlugin[];
   /** Forces one registered engine (canPlay/load consider only that one). Default 'auto'. */

@@ -48,7 +48,7 @@ const event = (type, ms = 10_000) => new Promise((res) => {
   const l = (e) => { if (e.type === type) { listeners.delete(l); clearTimeout(t); res(e); } };
   const t = setTimeout(() => { listeners.delete(l); res(null); }, ms); listeners.add(l);
 });
-const memory = () => { if (process.env.ANDROID) return 'not measured'; try { const pid = execSync("pgrep -f 'Tuo.app/Tuo' | head -1").toString().trim(); return `${Math.round(Number(execSync(`ps -o rss= -p ${pid}`).toString()) / 1024)} MB`; } catch { return '?'; } };
+const memory = () => { if (process.env.ANDROID) return 'not measured'; try { const pid = execSync("pgrep -f 'MonkTV.app/MonkTV' | head -1").toString().trim(); return `${Math.round(Number(execSync(`ps -o rss= -p ${pid}`).toString()) / 1024)} MB`; } catch { return '?'; } };
 listeners.add((e) => { if (e.type === 'loop-error') console.log(`  error in the app: ${e.data}`); });
 const ask = async (c, ms = 60_000) => { const p = event(`done:${c.op}`, ms); cmd(c); return (await p)?.data; };
 const status = (want, ms = 20_000) => new Promise((res) => {

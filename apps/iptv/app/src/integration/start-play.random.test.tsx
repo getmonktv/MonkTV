@@ -8,7 +8,7 @@
 // --maxWorkers=2 start-play.random (RANDOM_LOG=1 prints the scripts).
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent } from '@testing-library/react';
-import { makeError } from '@tuo/player-core';
+import { makeError } from '@monktv/player-core';
 import { RowFlag } from '../contracts';
 import { isBlocked, lockNow, unlock } from '../data/access';
 import { getCurrentFocusKey, setFocus } from '../focus';

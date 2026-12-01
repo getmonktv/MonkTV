@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createHttpRouter } from '@tuo/source-core';
-import type { FetchLike, ResponseLike, RouterPolicy } from '@tuo/source-core';
+import { createHttpRouter } from '@monktv/source-core';
+import type { FetchLike, ResponseLike, RouterPolicy } from '@monktv/source-core';
 import { createPriorityDispatcher } from '../src/index';
 import type { DispatchLane } from '../src/index';
 

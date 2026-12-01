@@ -1,4 +1,4 @@
-@tuo/player-web is MIT licensed (see LICENSE). Third-party packages it depends on or loads as optional peers: hls.js, shaka-player, mpegts.js.
+@monktv/player-web is MIT licensed (see LICENSE). Third-party packages it depends on or loads as optional peers: hls.js, shaka-player, mpegts.js.
 
 ------------------------------------------------------------------------------
 hls.js@1.7.4  [optional peer]

@@ -1,11 +1,11 @@
 import {
   classifyError, classifySource, Emitter, evaluate, makeError, probeRequests, redact, resolveRecovery, Store,
-} from '@tuo/player-core';
+} from '@monktv/player-core';
 import type {
   CanPlayOptions, CanPlayResult, Capabilities, EngineAdapter, EngineContext, EngineInstance, LoadOptions, LogLevel,
   PlaybackReasonCode, PlaybackStats, Player, PlayerError, PlayerEvents, PlayerOptions, PlayerSource, PlayerState,
   PlayerStatus, SessionEndReason, SubtitleInput, TextTrack, TimeRange, Unsubscribe,
-} from '@tuo/player-core';
+} from '@monktv/player-core';
 import { probeCapabilities, sniff } from './probe';
 
 const LEVELS: Record<LogLevel, number> = { silent: 0, error: 1, warn: 2, info: 3, debug: 4 };

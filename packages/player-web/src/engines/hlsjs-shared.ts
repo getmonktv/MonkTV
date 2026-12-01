@@ -1,8 +1,8 @@
-import { evaluateFormat } from '@tuo/player-core';
+import { evaluateFormat } from '@monktv/player-core';
 import type {
   EngineAdapter, EngineContext, EngineInspectOptions, EngineInspectResult, EngineInstance, EngineLoadOptions,
   PlaybackStats, RequestFilter, RequestType, Tracks,
-} from '@tuo/player-core';
+} from '@monktv/player-core';
 import type HlsType from 'hls.js';
 import { importPeer, isCrossOrigin, mappedFields, VideoInstanceBase } from './common';
 import { mapHlsError, type HlsErrorLike } from './map-hlsjs';

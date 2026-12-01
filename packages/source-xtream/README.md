@@ -1,6 +1,6 @@
-# @tuo/source-xtream
+# @monktv/source-xtream
 
-Xtream Codes `player_api.php` source plugin for `@tuo/source-core`: a thin client, normalizers, bounded list ingest with a
+Xtream Codes `player_api.php` source plugin for `@monktv/source-core`: a thin client, normalizers, bounded list ingest with a
 per-category fallback, the play/catch-up resolver and the get.php → Xtream upgrade (detect + one-request probe; the
 record orchestration itself is `addSource` in source-core).
 
@@ -10,9 +10,9 @@ Status: **implemented** (w2-source-xtream). Normative: `docs/design/iptv-app.md`
 
 | Entry | Thread | What |
 |---|---|---|
-| `@tuo/source-xtream/descriptor` | every build | `xtreamDescriptor` (id `xtream`, priority 30), `XtreamCfg`. Pure `detect()`. |
-| `@tuo/source-xtream/resolver` | UI thread | `xtreamResolver` (`PlayResolver`), `liveFormat()`. Pure: no network. |
-| `@tuo/source-xtream` | worker / RN JS thread | `xtreamSource` (`SourcePlugin` = descriptor + `probe` + `open`), `apiUrl`, `xmltvUrl`. Lazily imports `@tuo/source-core/json-stream` for bodies above the parse cap. |
+| `@monktv/source-xtream/descriptor` | every build | `xtreamDescriptor` (id `xtream`, priority 30), `XtreamCfg`. Pure `detect()`. |
+| `@monktv/source-xtream/resolver` | UI thread | `xtreamResolver` (`PlayResolver`), `liveFormat()`. Pure: no network. |
+| `@monktv/source-xtream` | worker / RN JS thread | `xtreamSource` (`SourcePlugin` = descriptor + `probe` + `open`), `apiUrl`, `xmltvUrl`. Lazily imports `@monktv/source-core/json-stream` for bodies above the parse cap. |
 
 ## Descriptor
 
@@ -31,7 +31,7 @@ Status: **implemented** (w2-source-xtream). Normative: `docs/design/iptv-app.md`
 
   The base is scheme + authority + path prefix before the `.php` file, exactly as typed (sub-path, scheme and port kept).
   `output=m3u8|hls` → `formatHint: 'm3u8'`, `output=ts|mpegts` → `'ts'` (on the detection and in `cfg`). A Stalker get.php export
-  is also matched here (90), but `@tuo/source-stalker/descriptor` claims it with 95.
+  is also matched here (90), but `@monktv/source-stalker/descriptor` claims it with 95.
 
 ## Root (worker side)
 
@@ -81,7 +81,7 @@ Status: **implemented** (w2-source-xtream). Normative: `docs/design/iptv-app.md`
 
 ## Budgets (measured, report only)
 
-| Entry | Size (min + gzip, excl. @tuo/source-core, @tuo/player-core) | Target |
+| Entry | Size (min + gzip, excl. @monktv/source-core, @monktv/player-core) | Target |
 |---|---|---|
 | `./descriptor` | 871 B | ≤ 1 kB |
 | `./resolver` | 1.14 kB | ≤ 1.5 kB |

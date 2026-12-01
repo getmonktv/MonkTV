@@ -4,12 +4,12 @@
 import { render } from '@testing-library/react';
 import type { RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { detectInput } from '@tuo/source-core';
-import { xtreamDescriptor } from '@tuo/source-xtream/descriptor';
-import { m3uDescriptor } from '@tuo/source-m3u/descriptor';
-import { stalkerDescriptor } from '@tuo/source-stalker/descriptor';
-import { cinemetaEntry } from '@tuo/meta-cinemeta';
-import { tmdbEntry } from '@tuo/meta-tmdb';
+import { detectInput } from '@monktv/source-core';
+import { xtreamDescriptor } from '@monktv/source-xtream/descriptor';
+import { m3uDescriptor } from '@monktv/source-m3u/descriptor';
+import { stalkerDescriptor } from '@monktv/source-stalker/descriptor';
+import { cinemetaEntry } from '@monktv/meta-cinemeta';
+import { tmdbEntry } from '@monktv/meta-tmdb';
 import type { AddSourceResult, AppServices, BuildTarget, DetectResult, SourceDescriptor, SourceRecord } from '../../contracts';
 import { ServicesContext } from '../../services';
 import { FakeDataClient } from '../../testing/fake-data';

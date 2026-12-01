@@ -2,7 +2,7 @@
 // src/addon_transport/http_transport/http_transport.rs and src/constants.rs; stremio-web ShellOpenHandler.ts and
 // AddonDetailsModal.js. Every URL is synthetic.
 import { describe, expect, it } from 'vitest';
-import { redactForLog } from '@tuo/source-core';
+import { redactForLog } from '@monktv/source-core';
 import { configureUrl, installSecrets, parseInstallUrl, resourceUrl } from '../src/index';
 import type { AddonInstall } from '../src/index';
 

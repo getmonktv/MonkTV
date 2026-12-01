@@ -4,7 +4,7 @@
 // after save, parental PIN lockout with fake timers, groups, EPG offsets, diagnostics redaction and export.
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { mdblistEntry } from '@tuo/meta-mdblist/descriptor';
+import { mdblistEntry } from '@monktv/meta-mdblist/descriptor';
 import { RowFlag } from '../../contracts';
 import { isUnlocked, lockNow, unlock } from '../../data/access';
 import { init } from '../../focus';

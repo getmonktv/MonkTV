@@ -1,6 +1,6 @@
 // Bounded JSON ingest (DESIGN §2.8). Below the per-DeviceClass cap the counted chunks are concatenated and
 // JSON.parse'd; above it (Content-Length or running count) the buffered and the remaining chunks are fed to the
-// streaming parser from `@tuo/source-core/json-stream`, which the caller injects lazily (`loadStream`), so the root
+// streaming parser from `@monktv/source-core/json-stream`, which the caller injects lazily (`loadStream`), so the root
 // entry never references @streamparser/json. Items are the elements of a top-level array (or values of an object).
 import { concatBytes, decodeUtf8 } from './env';
 import type { AbortSignalLike, BuildTarget, ByteReaderLike, DeviceClass, IngestLimits } from './types';
@@ -33,7 +33,7 @@ export function ingestLimitsFor(target: Pick<BuildTarget, 'id' | 'deviceClass'>)
   return INGEST_LIMITS[target.deviceClass];
 }
 
-/** The shape of `@tuo/source-core/json-stream` that readJsonBounded needs. */
+/** The shape of `@monktv/source-core/json-stream` that readJsonBounded needs. */
 export interface JsonStreamModule {
   createJsonItemStream(onItem: (value: unknown) => void): { write(chunk: Uint8Array): void; end(): { truncated: boolean } };
 }
@@ -47,7 +47,7 @@ export interface ReadJsonBoundedOptions {
   hardMaxBytes: number;
   /** Called per item; a returned promise is awaited (backpressure). */
   onItem(value: unknown): void | Promise<void>;
-  /** Loads the streaming parser, e.g. `() => import('@tuo/source-core/json-stream')`. Needed only above the cap
+  /** Loads the streaming parser, e.g. `() => import('@monktv/source-core/json-stream')`. Needed only above the cap
    *  or to salvage a truncated body; when absent such bodies reject with JsonBoundedError('no-stream-parser'). */
   loadStream?: () => Promise<JsonStreamModule>;
   signal?: AbortSignalLike;

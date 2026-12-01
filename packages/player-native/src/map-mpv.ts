@@ -1,5 +1,5 @@
-import { codeForHttpStatus } from '@tuo/player-core';
-import type { PlayerError } from '@tuo/player-core';
+import { codeForHttpStatus } from '@monktv/player-core';
+import type { PlayerError } from '@monktv/player-core';
 import type { NativeError } from './map-media3';
 
 /** libmpv's mpv_error values that say what is wrong with a file (client.h). */

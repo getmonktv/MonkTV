@@ -3,7 +3,7 @@
 // was recorded before the w2 clean-up; a wanted format change bumps SNAPSHOT_FORMAT and records them again.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import type { EpisodeRow, LiveRow, MovieRow, PlayExtras, SeriesRow } from '@tuo/source-core';
+import type { EpisodeRow, LiveRow, MovieRow, PlayExtras, SeriesRow } from '@monktv/source-core';
 import { toBuf } from '../src/columns';
 import { createCatalogStore, readHotDirect, type Backend } from '../src/index';
 import { createMemoryBackend } from '../src/memory';

@@ -1,4 +1,4 @@
-# @tuo/player: motori, librerie, selezione, struttura del pacchetto
+# @monktv/player: motori, librerie, selezione, struttura del pacchetto
 
 Aggiornato al 27-11-2026, dopo la verifica delle librerie ([`../docs/capabilities/LIBRERIE.md`](../docs/capabilities/LIBRERIE.md)). Effetto sulle celle: [`../docs/capabilities/MATRIX-CON-LIBRERIE.md`](../docs/capabilities/MATRIX-CON-LIBRERIE.md). Tipi: `api.ts` in questa cartella.
 
@@ -148,7 +148,7 @@ I messaggi nominano il runtime e il pezzo mancante: "Firefox non ha un decoder A
 ## 5. Cosa sta dove
 
 ```
-@tuo/player
+@monktv/player
   src/core/                   TS condiviso, nessun import di piattaforma
     types.ts                  = api.ts
     store.ts                  store di PlayerState, subscribe/getState, timeUpdate limitato
@@ -190,7 +190,7 @@ Dipendenze:
 ## 6. Superficie React (uguale su RN e RN Web)
 
 ```tsx
-import { Player, usePlayer, usePlayerState, canPlay } from '@tuo/player';
+import { Player, usePlayer, usePlayerState, canPlay } from '@monktv/player';
 
 const player = usePlayer({ url, headers, drm, subtitles }, { autoplay: true, preferredAudioLanguages: ['it'] });
 const status = usePlayerState(player, s => s.status);

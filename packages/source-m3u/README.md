@@ -1,16 +1,16 @@
-# @tuo/source-m3u
+# @monktv/source-m3u
 
-Streaming M3U / M3U_plus source plugin for @tuo/source-core: one download, one pass, every kind.
+Streaming M3U / M3U_plus source plugin for @monktv/source-core: one download, one pass, every kind.
 
-Status: **implemented** (w2-source-m3u). Contract types come from `@tuo/source-core` (DESIGN §2.1, §2.3, §2.7, §2.8).
+Status: **implemented** (w2-source-m3u). Contract types come from `@monktv/source-core` (DESIGN §2.1, §2.3, §2.7, §2.8).
 The tokenizer is own integration code (judges' ruling J1), tested against an own edge corpus and every-byte-offset chunk splits.
 
 ## Entry points
 
-- `@tuo/source-m3u/descriptor`: `m3uDescriptor`, `M3uCfg`. Pure, imported by every build.
-- `@tuo/source-m3u`: `m3uSource` (`SourcePlugin`: descriptor + `probe` + `open`), worker side only. Also `looksLikeM3u`,
+- `@monktv/source-m3u/descriptor`: `m3uDescriptor`, `M3uCfg`. Pure, imported by every build.
+- `@monktv/source-m3u`: `m3uSource` (`SourcePlugin`: descriptor + `probe` + `open`), worker side only. Also `looksLikeM3u`,
   `MAX_LINE`, `PROBE_MAX_BYTES`.
-- `@tuo/source-m3u/resolver`: `m3uResolver` (`PlayResolver`, UI thread, never touches the network), `expandCatchup`.
+- `@monktv/source-m3u/resolver`: `m3uResolver` (`PlayResolver`, UI thread, never touches the network), `expandCatchup`.
 
 ## Descriptor
 

@@ -1,7 +1,7 @@
 {
-  "name": "@tuo/meta-core",
+  "name": "@monktv/meta-core",
   "version": "0.1.0",
-  "description": "Metadata provider contract, match scoring, merge policy, image sizing and SubtitleProvider contract for @tuo IPTV apps. No DOM.",
+  "description": "Metadata provider contract, match scoring, merge policy, image sizing and SubtitleProvider contract for @monktv IPTV apps. No DOM.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -23,11 +23,11 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "peerDependencies": {
-    "@tuo/source-core": "workspace:^0.1.0",
-    "@tuo/player-core": "workspace:^0.1.0"
+    "@monktv/source-core": "workspace:^0.1.0",
+    "@monktv/player-core": "workspace:^0.1.0"
   },
   "devDependencies": {
-    "@tuo/source-core": "workspace:0.1.0",
-    "@tuo/player-core": "workspace:0.1.0"
+    "@monktv/source-core": "workspace:0.1.0",
+    "@monktv/player-core": "workspace:0.1.0"
   }
 }

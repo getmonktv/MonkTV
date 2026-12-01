@@ -1,6 +1,6 @@
 // matchTitles: the match rule as a table, the rows it reads from a store, and its time on a 30k-row library.
 import { describe, expect, it } from 'vitest';
-import type { MovieRow, SourceId } from '@tuo/source-core';
+import type { MovieRow, SourceId } from '@monktv/source-core';
 import { createCatalogStore, type TitleQuery } from '../src/index';
 import { createMemoryBackend } from '../src/memory';
 import { comparableTitle, matchRule, MAX_MATCHES, wantedOf } from '../src/match';

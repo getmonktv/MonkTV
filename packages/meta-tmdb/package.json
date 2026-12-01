@@ -1,7 +1,7 @@
 {
-  "name": "@tuo/meta-tmdb",
+  "name": "@monktv/meta-tmdb",
   "version": "0.1.0",
-  "description": "TMDB v3 metadata provider (user API key, plain GETs) for @tuo/meta-core.",
+  "description": "TMDB v3 metadata provider (user API key, plain GETs) for @monktv/meta-core.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -27,11 +27,11 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "peerDependencies": {
-    "@tuo/meta-core": "workspace:^0.1.0",
-    "@tuo/source-core": "workspace:^0.1.0"
+    "@monktv/meta-core": "workspace:^0.1.0",
+    "@monktv/source-core": "workspace:^0.1.0"
   },
   "devDependencies": {
-    "@tuo/meta-core": "workspace:0.1.0",
-    "@tuo/source-core": "workspace:0.1.0"
+    "@monktv/meta-core": "workspace:0.1.0",
+    "@monktv/source-core": "workspace:0.1.0"
   }
 }

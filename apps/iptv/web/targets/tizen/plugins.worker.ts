@@ -1,5 +1,5 @@
 // Worker-side plugin registry of the tizen build ('#app-plugins/worker', DESIGN §1.4, §5.2).
-import type { AppPluginsWorker } from '@tuo/source-core';
+import type { AppPluginsWorker } from '@monktv/source-core';
 import { loadSource } from '../browser.worker';
 import { target } from './target';
 

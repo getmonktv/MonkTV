@@ -1,10 +1,10 @@
-# @tuo/stremio-addon
+# @monktv/stremio-addon
 
 A small client of the [Stremio add-on protocol](https://github.com/Stremio/stremio-addon-sdk/blob/master/docs/protocol.md),
 for add-ons that users install **themselves**, by URL. It knows, suggests and bundles none. On a title page it asks the
 installed add-ons for versions of that film or episode, and keeps the **direct http(s) streams** only. It has no torrent
 engine, proxy, debrid code or scraping, and it works around no browser limit. It has one entry, no dependencies (peers:
-`@tuo/source-core`, `@tuo/player-core`), no DOM use and nothing at import time.
+`@monktv/source-core`, `@monktv/player-core`), no DOM use and nothing at import time.
 
 ## Privacy (the app must do this)
 

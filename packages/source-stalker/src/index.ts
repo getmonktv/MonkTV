@@ -1,9 +1,9 @@
-// @tuo/source-stalker root entry: the Ministra/Stalker portal client, for native builds only (its headers are forbidden
+// @monktv/source-stalker root entry: the Ministra/Stalker portal client, for native builds only (its headers are forbidden
 // in a browser, and portals send no CORS headers).
-import { isHttpError } from '@tuo/source-core';
+import { isHttpError } from '@monktv/source-core';
 import type {
   AbortSignalLike, AccountInfo, ItemRef, MovieDetail, ProbeResult, RowView, SeriesDetail, SourceContext, SourcePlugin, SyncSession,
-} from '@tuo/source-core';
+} from '@monktv/source-core';
 import { stalkerDescriptor } from './descriptor';
 import type { StalkerCfg } from './descriptor';
 import { expiryOf, programmesOf } from './normalize';

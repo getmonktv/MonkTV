@@ -1,6 +1,6 @@
-# @tuo/source-stalker
+# @monktv/source-stalker
 
-Ministra/Stalker portal source plugin for `@tuo/source-core`. The client and the resolver are for **native builds only**: portals
+Ministra/Stalker portal source plugin for `@monktv/source-core`. The client and the resolver are for **native builds only**: portals
 need headers that browsers forbid (`Cookie`, `User-Agent`) and send no CORS headers. `./descriptor` is in every build, so web and
 TV can recognise a portal and say that it needs the Android/iOS app.
 
@@ -81,5 +81,5 @@ upper-cased. `cfg.mac` is `null` when it does not match `MAC_RE` (the form's `va
 
 ## Sizes
 
-`size-limit` (minified + gzip, without `@tuo/source-core`): `.` 10,139 B and `./resolver` 6,786 B (report only; both include the
+`size-limit` (minified + gzip, without `@monktv/source-core`): `.` 10,139 B and `./resolver` 6,786 B (report only; both include the
 shared chunk), `./descriptor` 1,070 B. The descriptor is over its frozen 916 B and the 1 kB target because of the eight optional fields.

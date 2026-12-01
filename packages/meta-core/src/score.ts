@@ -1,6 +1,6 @@
 // Match scoring (DESIGN §4.2 step 4): max(Jaro-Winkler, token Dice) of cleaned titles × 100, year +20 same / +8 ±1 /
 // −25 otherwise (ARVIO IptvRepository findMovieCandidatesIndexed), accept ≥ 65 and ≥ 8 points ahead of the runner-up.
-import { cleanTitle, jaroWinkler, tokenDice } from '@tuo/source-core';
+import { cleanTitle, jaroWinkler, tokenDice } from '@monktv/source-core';
 import type { MetaMatch, MetaQuery } from './types';
 
 export const MATCH_ACCEPT = 65;

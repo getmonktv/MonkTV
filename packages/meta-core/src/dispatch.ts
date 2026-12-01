@@ -4,7 +4,7 @@
 // The router blocks the host after a 429, so its `retryAt` is the wait; Retry-After is only read from results without
 // one. A rate-limited task is retried after the pause, at most `retries` times. Host timers are read at call time (no
 // DOM lib), so fake timers work in tests.
-import type { AbortSignalLike } from '@tuo/player-core';
+import type { AbortSignalLike } from '@monktv/player-core';
 import type { DispatchLane } from './types';
 
 declare const setTimeout: (fn: () => void, ms: number) => unknown;

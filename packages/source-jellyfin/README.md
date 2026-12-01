@@ -1,6 +1,6 @@
-# @tuo/source-jellyfin
+# @monktv/source-jellyfin
 
-Jellyfin library source plugin for `@tuo/source-core`: sign-in, paged films and series, details, direct-play resolver.
+Jellyfin library source plugin for `@monktv/source-core`: sign-in, paged films and series, details, direct-play resolver.
 Kinds: `movie`, `series` (no live, no EPG, no catch-up). **Original files only**: nothing is ever transcoded or remuxed.
 
 | Entry | Thread | What |
@@ -101,5 +101,5 @@ playable version would need `MediaSources`, with all its streams, or an extra re
 
 ## Sizes
 
-`size-limit` (minified + gzip, without `@tuo/source-core` and `@tuo/player-core`): `.` 4358 B, `./descriptor` 674 B,
+`size-limit` (minified + gzip, without `@monktv/source-core` and `@monktv/player-core`): `.` 4358 B, `./descriptor` 674 B,
 `./resolver` 814 B.

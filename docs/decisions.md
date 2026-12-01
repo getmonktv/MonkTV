@@ -9,7 +9,7 @@ Fonti: `docs/reviews/questions-01.md` (l'utente ha approvato tutte le proposte Q
 ## Requisito trasversale: ogni build contiene solo ciò che la piattaforma usa
 
 - Un preset per ogni target pacchettizzato: `packages/player-web/src/presets/{web,tizen,webos}.ts`. Ognuno esporta esattamente `{ caps, engineOrder, engines }`. Gli adapter sono importati staticamente; le librerie restano `import()` lazy dentro gli adapter.
-- Tabelle caps separate per target: `@tuo/player-core/caps/{web,tizen,webos}`. Il root `.` e `./probe` di `@tuo/player-web` non importano nessuna tabella e nessun peer. Lo verifica `tests/no-peer-imports.mjs`, che ora blocca anche `media-captions`, `jassub` e `@tuo/player-core/caps/*`.
+- Tabelle caps separate per target: `@monktv/player-core/caps/{web,tizen,webos}`. Il root `.` e `./probe` di `@monktv/player-web` non importano nessuna tabella e nessun peer. Lo verifica `tests/no-peer-imports.mjs`, che ora blocca anche `media-captions`, `jassub` e `@monktv/player-core/caps/*`.
 - Verifica sul bundle: `tests/preset-contents.mjs` legge i pacchetti da tutte le `sources` delle sourcemap delle fixture (`fixtures/apps/{web,web-video-only,tizen,webos}`) e le confronta con liste allow/deny generate dai preset e dalle tabelle caps. Non usa plugin del bundler.
 
 ## Q1: target supportati
@@ -40,15 +40,15 @@ Fonti: `docs/reviews/questions-01.md` (l'utente ha approvato tutte le proposte Q
 
 ## Q4: ASS opzionale
 
-- Pacchetto `@tuo/player-subs-ass` (`packages/player-subs-ass`) con `jassub@2.5.38` come dipendenza regolare, caricata con `import()`. Verifica fatta il 2026-11-27: release del 2026-11-16, circa 47.000 download a settimana, API controllata su Context7.
+- Pacchetto `@monktv/player-subs-ass` (`packages/player-subs-ass`) con `jassub@2.5.38` come dipendenza regolare, caricata con `import()`. Verifica fatta il 2026-11-27: release del 2026-11-16, circa 47.000 download a settimana, API controllata su Context7.
 - `assRenderer({ workerUrl, wasmUrl, modernWasmUrl })` usa le opzioni documentate di JASSUB. Worker e WASM restano file separati, non modificati e sostituibili, mai inline.
 - Si attiva solo se rileva OffscreenCanvas, WebAssembly e Worker (`assRendererAvailable`). Altrimenti il player passa al percorso testuale dell'engine e, senza parser (Q2), produce l'errore tipizzato.
 - Hook generico in core: `PlayerOptions.subtitleRenderers` / `SubtitleRenderer`.
-- I preset e le fixture TV non lo referenziano: `tests/preset-contents.mjs` mette in deny `jassub` e `@tuo/player-subs-ass` per tizen e webos.
+- I preset e le fixture TV non lo referenziano: `tests/preset-contents.mjs` mette in deny `jassub` e `@monktv/player-subs-ass` per tizen e webos.
 
 ## Q5: funzioni web
 
-- Subpath separati, tutti con feature-detect e senza UA sniffing: `@tuo/player-web/features/fullscreen` (requestFullscreen o webkitEnterFullscreen), `/media-session`, `/pip` (requestPictureInPicture o webkitSetPresentationMode), `/airplay` (WebKitPlaybackTargetAvailabilityEvent).
+- Subpath separati, tutti con feature-detect e senza UA sniffing: `@monktv/player-web/features/fullscreen` (requestFullscreen o webkitEnterFullscreen), `/media-session`, `/pip` (requestPictureInPicture o webkitSetPresentationMode), `/airplay` (WebKitPlaybackTargetAvailabilityEvent).
 - AirPlay con hls.js su ManagedMediaSource segue hls.js API.md: su MEDIA_ATTACHED aggiunge un `<source type="application/x-mpegURL">` e imposta `disableRemotePlayback = false`; dopo il rientro da MEDIA_DETACHED richiama `attachMedia()` e `startLoad()`. È implementato in `features/airplay.ts` (`hlsjsAirplay`) e si attiva con `engineConfig.hlsjsSetup`. Così resta fuori dall'adapter (budget 5 kB) e fuori dai preset.
 - I preset non importano mai features; le fixture TV mettono in deny `features/pip` e `features/airplay`. Chromecast arriverà come plugin.
 - Test e2e: "features: ... feature-detected" in `tests/e2e/v1.spec.ts`.
@@ -119,7 +119,7 @@ supported** until the device gate passes on real TVs (U5). Plan B stays Lightnin
 | live smoke without playback | run once (below) |
 
 **STRETCH:** epg-xmltv + EPG addon + Guide, meta-core/cinemeta/tmdb, Series → episodes, Search, PIN, the webos target and
-`@tuo/player-subs-srt` are merged, and their stretch e2e specs pass. The huge-fixture run passes on the tizen build under
+`@monktv/player-subs-srt` are merged, and their stretch e2e specs pass. The huge-fixture run passes on the tizen build under
 `--max-old-space-size=256`: the whole ingest finishes (sync idle after live, VOD and series, 6.8 s) without OOM, the tv-low caps
 apply to all three kinds (live 60,000 of 300,000, movie 80,000 of 121,000, series 20,000 of 30,000) and the three "catalog too
 large" banners are shown.
@@ -127,7 +127,7 @@ large" banners are shown.
 ### Measured (synthetic user scale: 9,086 live / 30,809 VOD rows, 24,985 after the per-category dedupe / 7,463 series)
 
 Method (fixed in the wave-4 review): screens are entered with the D-pad from the section menu, like a remote. Focus is read
-from norigin (`__tuo.focus.current()`) and from the cells' `data-focus="1"`, which renders with the focus style. Every one of
+from norigin (`__monktv.focus.current()`) and from the cells' `data-focus="1"`, which renders with the focus style. Every one of
 the 60 presses of a key run must move the focused cell, otherwise the row is null and fails the 1x gate. All four rates moved
 60/60 on both the list and the grid. The key value is the time to the frame after the first frame that shows the move, which
 equals keydown → 2×rAF when the move renders in the first frame. Warm start is the first painted frame with a focused live row,
@@ -521,7 +521,7 @@ and 7 (a worker that is already on the next catalog), also apply to the new look
 
 ### Add-on (2026-11-30)
 
-**Protocol.** `@tuo/stremio-addon` is a client of the documented Stremio add-on protocol, for add-ons that the user adds
+**Protocol.** `@monktv/stremio-addon` is a client of the documented Stremio add-on protocol, for add-ons that the user adds
 by URL. The app includes and suggests none. Only direct http(s) links are used; torrents, YouTube, web pages, Usenet,
 archives and other schemes are counted and never opened. A verdict comes from the data alone, with no request to the link.
 Headers that a page cannot set give "no", with their names; other headers give "maybe". Catalogue rows are not used yet.
@@ -558,7 +558,7 @@ the keys are only in memory, so nothing had to be migrated.
 Decided by the user: both TMDB and MDBList, MDBList without a key ("fai come arvio"). No judge reviewed this round.
 
 - **Where a row comes from.** A `ListSource` (meta-core) only says which TMDB ids are in a list; TMDB makes the cards (`byTmdb`,
-  12 per row at most, each id once, background lane). `@tuo/meta-mdblist` reads ARVIO's nine lists (`MediaRepository.kt:815-826`)
+  12 per row at most, each id once, background lane). `@monktv/meta-mdblist` reads ARVIO's nine lists (`MediaRepository.kt:815-826`)
   from the undocumented `mdblist.com/lists/{user}/{list}/json`. Its terms neither allow nor forbid this. No key, no query string,
   and the TMDB key is never in its context.
 - **Every build has ready-made rows.** Android, Tizen and webOS: 16 (MDBList's nine first, in ARVIO's order). Web: 13 from TMDB; MDBList's
@@ -593,7 +593,7 @@ The user asked for an IPA and for every device to work, then to see how the othe
   background task. On the simulator iOS took 6-9 s to send it, also with the Mac under load; the close came 1 ms after it.
 - **Errors.** mpv returns log messages after other events, so the end waits until all are read: HTTP status and certificate errors
   come from them. The texts have URLs and are never passed on. Certificates are checked against Mozilla's roots (FFmpeg checks none by default).
-- **Shared code.** `@tuo/player-native` has two runtimes (MEDIA3, MPV). `MpvVideo.tsx` gives mpv the part of react-native-video's interface
+- **Shared code.** `@monktv/player-native` has two runtimes (MEDIA3, MPV). `MpvVideo.tsx` gives mpv the part of react-native-video's interface
   that it uses. `#native-engine` picks one per build; react-native-video is not in the iPhone app, mpv not in the Android one.
 - **Measured on the simulator** (mock panel, silent). Wherever requests at once were counted, never more than one. The module alone: TS and HLS
   zaps, next request 4-16 ms after the close; 10 seeks in a 213 MB MKV in 11 requests; one request and the status for a 458; 30 seeks and 20 zaps
@@ -643,7 +643,7 @@ The user asked for an IPA and for every device to work, then to see how the othe
 - **U6** one stream per account by default, or all 3 used for preview.
 - **U7** phone pairing for TV onboarding through a cloud relay (a server), or native LAN only (recommended).
 - **U8** Cinemeta opt-in default (recommended: asked during onboarding, off until accepted).
-- New: may the live smoke run once with `TUO_LIVE_PLAY=1`? It opens 3 streams one at a time and needs 2 free slots. It would
+- New: may the live smoke run once with `MONKTV_LIVE_PLAY=1`? It opens 3 streams one at a time and needs 2 free slots. It would
   measure the redirect classes that decide whether the https web build works with this provider (§5.10).
 
 ## Android (2026-11-30)

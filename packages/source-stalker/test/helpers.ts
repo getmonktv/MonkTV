@@ -1,9 +1,9 @@
 // Test helpers: the real router of source-core over the local mock or an in-memory portal. Synthetic values only.
-import { createHttpRouter, createRedactingLogger, INGEST_LIMITS } from '@tuo/source-core';
+import { createHttpRouter, createRedactingLogger, INGEST_LIMITS } from '@monktv/source-core';
 import type {
   AbortSignalLike, BuildTarget, CatalogSink, CatalogSinks, Category, FetchLike, IngestLimits, LiveRow, Logger, MediaKind, MovieRow, PlayRequest,
   ResolveContext, RouterPolicy, RowOf, RowView, SeriesRow, SourceContext, SyncOptions,
-} from '@tuo/source-core';
+} from '@monktv/source-core';
 import type { StalkerCfg } from '../src/descriptor';
 import { stalkerSource } from '../src/index';
 import { stalkerResolver } from '../src/resolver';

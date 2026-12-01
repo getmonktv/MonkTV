@@ -1,4 +1,4 @@
-# @tuo/meta-mdblist
+# @monktv/meta-mdblist
 
 Public MDBList lists as TMDB ids, read without a key from `https://mdblist.com/lists/{user}/{list}/json`, as ARVIO does.
 A provider with `byTmdb` (TMDB) supplies the cards.

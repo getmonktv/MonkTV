@@ -64,7 +64,7 @@
 
 **Cosa ne deduciamo:** chi ha molto ASS (debrid, anime) usa libass in WASM, in lazy; chi fa solo IPTV no. Sulle TV il WASM pesa: Stremio ha scritto un renderer apposta.
 
-**Proposta dei giudici:** pacchetto opzionale `@tuo/player-subs-ass` con JASSUB. **Confermata**, con due aggiunte. Il pacchetto resta spento sui runtime TV finché non è provato su un dispositivo. Senza il pacchetto, l'ASS viene ridotto a testo semplice con lo stesso parser di Q2, come fanno ARVIO e Stremio.
+**Proposta dei giudici:** pacchetto opzionale `@monktv/player-subs-ass` con JASSUB. **Confermata**, con due aggiunte. Il pacchetto resta spento sui runtime TV finché non è provato su un dispositivo. Senza il pacchetto, l'ASS viene ridotto a testo semplice con lo stesso parser di Q2, come fanno ARVIO e Stremio.
 
 ## Q5. Integrazione con la piattaforma web
 

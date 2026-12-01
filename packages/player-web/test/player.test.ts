@@ -1,11 +1,11 @@
 // WebPlayer ordering with fake engines that count open streams and can close slowly: the newest call wins and a
 // superseded load, stop or error never touches the state of a newer one (ARVIO #849, close before open).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { evaluate, evaluateFormat, makeError, probeRequests } from '@tuo/player-core';
+import { evaluate, evaluateFormat, makeError, probeRequests } from '@monktv/player-core';
 import type {
   CanPlayOptions, EngineAdapter, EngineContext, EngineEvents, EngineInstance, Player, PlayerError, PlayerOptions, PlayerSource, SessionEndReason, Tracks,
-} from '@tuo/player-core';
-import { caps } from '@tuo/player-core/caps/web';
+} from '@monktv/player-core';
+import { caps } from '@monktv/player-core/caps/web';
 import { createPlayer } from '../src/player';
 import { probeCapabilities } from '../src/probe';
 

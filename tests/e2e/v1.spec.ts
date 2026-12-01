@@ -27,7 +27,7 @@ test('SRT sidecar: typed non-fatal UNSUPPORTED_SUBTITLE_FORMAT (Q2 gate: media-c
   expect(await addSub(page, { content: SRT, format: 'srt', language: 'en' })).toEqual({ ok: false, code: 'UNSUPPORTED_SUBTITLE_FORMAT', fatal: false, format: 'srt' });
 });
 
-test('ASS without @tuo/player-subs-ass: typed error, playback continues (no text parser in v1)', async ({ page }) => {
+test('ASS without @monktv/player-subs-ass: typed error, playback continues (no text parser in v1)', async ({ page }) => {
   await ready(page);
   expect(await addSub(page, { content: ASS, format: 'ass', language: 'en' })).toEqual({ ok: false, code: 'UNSUPPORTED_SUBTITLE_FORMAT', fatal: false, format: 'ass' });
   expect(await page.evaluate(() => (window as any).__lab.player.getState().status)).not.toBe('error');

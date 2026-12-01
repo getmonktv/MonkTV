@@ -1,5 +1,5 @@
-import { evaluateFormat } from '@tuo/player-core';
-import type { EngineAdapter, EngineContext, EngineInstance, EngineLoadOptions, PlaybackStats, Tracks } from '@tuo/player-core';
+import { evaluateFormat } from '@monktv/player-core';
+import type { EngineAdapter, EngineContext, EngineInstance, EngineLoadOptions, PlaybackStats, Tracks } from '@monktv/player-core';
 import { isCrossOrigin, mappedFields, VideoInstanceBase, importPeer } from './common';
 import { mapMpegtsError } from './map-mpegts';
 import { abortingFetchLoader, canUseAbortingLoader, type MpegtsLoaderNs } from './mpegts-loader';

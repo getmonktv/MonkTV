@@ -1,5 +1,5 @@
 // Cache keys, TTLs and LRU caps (DESIGN §4.4), plus the "failed, do not cache" marker plugins use for non-fatal errors.
-import type { DeviceClass } from '@tuo/source-core';
+import type { DeviceClass } from '@monktv/source-core';
 import type { MetaId } from './types';
 
 const H = 3_600_000;

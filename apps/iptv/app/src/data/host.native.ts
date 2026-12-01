@@ -1,7 +1,7 @@
 // The native data host's dependencies: storage, Expo's streaming fetch and the EPG code (a module here, not a script).
 import plugins, { descriptors, inBuild } from '#app-plugins/worker';
-import { createMemoryBackend } from '@tuo/catalog-store/memory';
-import { createSecureStoreSecrets, createSqliteBackend } from '@tuo/catalog-store/sqlite';
+import { createMemoryBackend } from '@monktv/catalog-store/memory';
+import { createSecureStoreSecrets, createSqliteBackend } from '@monktv/catalog-store/sqlite';
 import { CryptoDigestAlgorithm, digest, getRandomValues } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { openDatabaseAsync } from 'expo-sqlite';
@@ -23,7 +23,7 @@ export function startNativeHost(): PortLike {
     memoryBackend: () => createMemoryBackend(),
     fetch: appFetch,
     loadEpgAddon: async () => {
-      const [xmltv, gunzip] = await Promise.all([import('@tuo/epg-xmltv'), import('@tuo/epg-xmltv/gunzip')]);
+      const [xmltv, gunzip] = await Promise.all([import('@monktv/epg-xmltv'), import('@monktv/epg-xmltv/gunzip')]);
       return {
         ingestXmltv: xmltv.ingestXmltv,
         // A small compressed piece can be a large piece of XML: what comes out is sliced again.

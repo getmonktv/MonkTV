@@ -5,7 +5,7 @@
 // PIN: salted SHA-256 (PinCrypto: the host's own, else Web Crypto). Without it (e.g. an insecure file:// origin on an old TV) a
 // documented WEAK fallback is used: 1,000 rounds of FNV-1a over salt + pin. The parental PIN is a UI lock against
 // children, not a security boundary: anyone with access to the device storage can clear it.
-import type { EpisodeKey, ItemKey, RemoteId, SourceId } from '@tuo/source-core';
+import type { EpisodeKey, ItemKey, RemoteId, SourceId } from '@monktv/source-core';
 import { FNV0, hStr, utf8Bytes } from './bytes';
 import type { Backend, GroupPrefs, ProgressEntry, UserState } from './types';
 

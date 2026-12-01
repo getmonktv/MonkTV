@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { makeError } from '@tuo/player-core';
+import { makeError } from '@monktv/player-core';
 import { RowFlag, type RowView } from '../../contracts';
 import { lockNow, unlock } from '../../data/access';
 import { FAKE_SOURCE_ID } from '../../testing/fake-data';

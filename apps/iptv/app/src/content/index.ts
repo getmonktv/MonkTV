@@ -6,8 +6,8 @@
 // enabled, else none. Without one nothing is loaded and no request is made. When the provider, its key or the language
 // changes, everything known is dropped, the requests still running are ended, and a late answer is ignored (it comes
 // back as a failed result, which callers must not keep).
-import { failedResult, type ContentLists, type ListSourceEntry, type MetaProviderEntry } from '@tuo/meta-core';
-import type { FetchLike } from '@tuo/source-core';
+import { failedResult, type ContentLists, type ListSourceEntry, type MetaProviderEntry } from '@monktv/meta-core';
+import type { FetchLike } from '@monktv/source-core';
 import type { AppServices, BuildTarget, ContentCard, ContentService, MetaId } from '../contracts';
 import { PREF } from '../settings/prefs';
 import type { ShellSettings } from '../settings/backend';

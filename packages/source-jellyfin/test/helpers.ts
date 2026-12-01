@@ -1,9 +1,9 @@
 // Test helpers over tests/jellyfin-mock (no real server is ever contacted).
-import { INGEST_LIMITS, createHttpRouter, createRedactingLogger } from '@tuo/source-core';
+import { INGEST_LIMITS, createHttpRouter, createRedactingLogger } from '@monktv/source-core';
 import type {
   AbortSignalLike, BuildTarget, CatalogSink, CatalogSinks, Category, FetchLike, IngestLimits, Logger, MediaKind, MovieRow, RowOf, SeriesRow,
   SourceContext, SyncOptions,
-} from '@tuo/source-core';
+} from '@monktv/source-core';
 // @ts-ignore -- plain ESM module without types
 import { PASSWORD, USER } from '../../../tests/jellyfin-mock/server.mjs';
 import { jellyfinSource } from '../src/index';

@@ -1,4 +1,4 @@
-// @tuo/catalog-store root entry (DESIGN §2.2, §2.5). The root never imports idb or expo-sqlite; backends live in
+// @monktv/catalog-store root entry (DESIGN §2.2, §2.5). The root never imports idb or expo-sqlite; backends live in
 // ./memory, ./idb and ./sqlite.
 export * from './types';
 export { createCatalogStore } from './store';

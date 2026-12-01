@@ -1,6 +1,6 @@
 // Derive pass, gen x.1 (DESIGN §2.7, §4.2 step 5): cleanTitle, version / variant groups, per-category representatives,
 // the folded ASCII search haystack and the 'name' order (plain '<' on the folded key, never localeCompare).
-import { cleanTitle, foldAscii, titlesAgree, variantKey } from '@tuo/source-core';
+import { cleanTitle, foldAscii, titlesAgree, variantKey } from '@monktv/source-core';
 import type { ColValue } from './columns';
 import type { SectionImpl } from './section';
 import { eachRow, sortRows, type Breathe } from './slices';

@@ -21,7 +21,7 @@ test.afterEach(async ({ page }) => {
 test('get.php → Xtream upgrade message', async ({ page }) => {
   await openApp(page, webUrl());
   expect(await addViaOnboarding(page, getPhp(env.mock()))).toBe('outcome-upgraded');
-  const rec = await page.evaluate(() => window.__tuo!.data.sources()[0]);
+  const rec = await page.evaluate(() => window.__monktv!.data.sources()[0]);
   expect(rec?.plugin).toBe('xtream');
 });
 
@@ -34,7 +34,7 @@ test('probe failure → kept as M3U with the re-probe note', async ({ page }) =>
     const outcome = await addViaOnboarding(page, link);
     expect(outcome).toMatch(/^outcome-kept-m3u/);
     await expect(page.getByTestId('add-source-result')).toContainText(/again|re-?check|retry|tries|probe/i);
-    const rec = await page.evaluate(() => window.__tuo!.data.sources()[0]);
+    const rec = await page.evaluate(() => window.__monktv!.data.sources()[0]);
     expect(rec?.plugin).toBe('m3u');
     expect(rec?.upgrade).toBeTruthy();
     // Exactly one probe request (conformance rule) and no list request on the Xtream side.
@@ -100,7 +100,7 @@ test('Live: number entry, zap, rail debounce, Back; zapping 10x in 3 s opens <= 
 
   // Number entry: digits show the entry with a name preview; Enter commits and plays.
   const num = await page.evaluate(() => {
-    const d = window.__tuo!.data; const sec = d.section(d.activeSource()!, 'live') as unknown as { count: number; num?: Uint32Array; flags: Uint8Array };
+    const d = window.__monktv!.data; const sec = d.section(d.activeSource()!, 'live') as unknown as { count: number; num?: Uint32Array; flags: Uint8Array };
     for (let i = 0; i < sec.count; i++) if (!(sec.flags[i]! & 1) && sec.num && sec.num[i]! > 0) return sec.num[i]!;
     return 1;
   });
@@ -144,7 +144,7 @@ test('Movies grid → detail → versions', async ({ page }) => {
   await expect(page.locator('[data-testid^="poster-img-"], [data-testid^="poster-ph-"]').first()).toBeVisible();
   // Pick a representative with a non-representative member of the same title (versions, §7.1) at the smallest grid position.
   const pick = await page.evaluate(() => {
-    const d = window.__tuo!.data;
+    const d = window.__monktv!.data;
     const sec = d.section(d.activeSource()!, 'movie') as unknown as { categories: { name: string }[]; name(i: number): string; members(c: number): Uint32Array; reps(c: number): Uint32Array };
     let best: { cat: string; idx: number; pos: number } | undefined;
     for (let c = 0; c < sec.categories.length; c++) {
@@ -177,13 +177,13 @@ test('offline warm start from the snapshot (mock stopped)', async ({ page }) => 
   let closed = false;
   try {
     await onboardSource(page, webUrl(), getPhp(m.url));
-    const count = await page.evaluate(() => { const d = window.__tuo!.data; return d.section(d.activeSource()!, 'live')!.count; });
+    const count = await page.evaluate(() => { const d = window.__monktv!.data; return d.section(d.activeSource()!, 'live')!.count; });
     await m.close(); closed = true;
     await page.reload();
-    await page.waitForFunction(() => !!window.__tuo);
+    await page.waitForFunction(() => !!window.__monktv);
     await expect(page.getByTestId('screen-live')).toBeVisible({ timeout: 30_000 });
     await waitLiveRows(page);
-    expect(await page.evaluate(() => { const d = window.__tuo!.data; return d.section(d.activeSource()!, 'live')!.count; })).toBe(count);
+    expect(await page.evaluate(() => { const d = window.__monktv!.data; return d.section(d.activeSource()!, 'live')!.count; })).toBe(count);
     // app:first-focus fires once a live row holds the norigin focus (two frames after it), so it may follow the rows.
     await page.waitForFunction(() => performance.getEntriesByName('app:first-focus').length > 0, undefined, { timeout: 15_000 });
     expect(await lastMark(page, 'app:first-focus')).toBeDefined();
@@ -193,7 +193,7 @@ test('offline warm start from the snapshot (mock stopped)', async ({ page }) => 
 test('sync reaches idle with all kinds', async ({ page }) => {
   await onboardSource(page, webUrl(), getPhp(env.mock()));
   await waitIdle(page);
-  const counts = await page.evaluate(() => { const d = window.__tuo!.data; const s = d.activeSource()!; return ['live', 'movie', 'series'].map((k) => d.section(s, k)?.count ?? 0); });
+  const counts = await page.evaluate(() => { const d = window.__monktv!.data; const s = d.activeSource()!; return ['live', 'movie', 'series'].map((k) => d.section(s, k)?.count ?? 0); });
   for (const c of counts) expect(c).toBeGreaterThan(0);
 });
 

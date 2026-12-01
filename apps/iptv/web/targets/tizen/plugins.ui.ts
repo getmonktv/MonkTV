@@ -1,6 +1,6 @@
 // UI-thread plugin registry of the tizen build ('#app-plugins/ui', DESIGN §1.4, §5.2).
-import { mdblistEntry } from '@tuo/meta-mdblist/descriptor';
-import type { AppPluginsUi } from '@tuo-app/iptv/src/contracts';
+import { mdblistEntry } from '@monktv/meta-mdblist/descriptor';
+import type { AppPluginsUi } from '@monktv-app/iptv/src/contracts';
 import { browserPlugins } from '../browser.ui';
 import { target } from './target';
 

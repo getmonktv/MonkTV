@@ -1,4 +1,4 @@
-# @tuo-app/iptv-web
+# @monktv-app/iptv-web
 
 Vite build of the IPTV app (`apps/iptv/app`, react-native-web) for **web**, **Samsung Tizen** and **LG webOS**, plus the
 classic data worker and the EPG addon per target (DESIGN `docs/design/iptv-app.md` §2.7, §5.2, §5.9). Tizen and webOS are
@@ -7,8 +7,8 @@ classic data worker and the EPG addon per target (DESIGN `docs/design/iptv-app.m
 ## Build
 
 ```sh
-pnpm --filter @tuo-app/iptv-web build          # web, tizen, webos
-pnpm --filter @tuo-app/iptv-web build:tizen    # one target
+pnpm --filter @monktv-app/iptv-web build          # web, tizen, webos
+pnpm --filter @monktv-app/iptv-web build:tizen    # one target
 ```
 
 Each target writes `dist/<target>/`:
@@ -16,12 +16,12 @@ Each target writes `dist/<target>/`:
 | File | What | How |
 |---|---|---|
 | `index.html`, `assets/*` | the UI (RNW app, screens as lazy chunks, Live eager; player preset and engines lazy) | `vite build --mode <t>` (`vite.config.ts`) |
-| `data-worker.js` | classic iife, global `TuoDataWorker`: data host (store, sync, scheduler, source root entries) | `vite build -c vite.worker.config.ts --mode <t>` |
-| `epg-addon.js` | classic iife, global `TuoEpgAddon`: `@tuo/epg-xmltv` + `./gunzip` | `vite build -c vite.epg.config.ts --mode <t>` |
+| `data-worker.js` | classic iife, global `MonkTVDataWorker`: data host (store, sync, scheduler, source root entries) | `vite build -c vite.worker.config.ts --mode <t>` |
+| `epg-addon.js` | classic iife, global `MonkTVEpgAddon`: `@monktv/epg-xmltv` + `./gunzip` | `vite build -c vite.epg.config.ts --mode <t>` |
 | `config.xml` (tizen), `appinfo.json` (webos) | platform manifests from `targets/<t>/public/` | copied by Vite |
 
 - Aliases: `react-native` → `react-native-web`; `#app-plugins/ui` → `targets/<t>/plugins.ui.ts`; `#app-plugins/worker` →
-  `targets/<t>/plugins.worker.ts`; `#tuo-preset` → `@tuo/player-web/presets/<t>`.
+  `targets/<t>/plugins.worker.ts`; `#monktv-preset` → `@monktv/player-web/presets/<t>`.
 - web: `build.target ['chrome68','edge79','firefox78','safari15']`, ES modules.
 - tizen/webos: `@vitejs/plugin-legacy` `{ targets: ['chrome 68'], renderModernChunks: false }` (classic SystemJS chunks, usage-based
   core-js polyfills) plus the crossorigin strip of the player TV fixtures, so the app runs from `file://`.
@@ -34,7 +34,7 @@ Each target writes `dist/<target>/`:
 
 At runtime the UI creates `new Worker('./data-worker.js')` and expects `ping` within 3 s. If the constructor throws (desktop
 Chromium on plain `file://`, CSP) or the ping times out, the **same** `data-worker.js` is loaded as a classic `<script>` and runs on
-the UI thread (`TuoDataWorker.startInThread()`): streaming JSON from the first byte, a blocking "Updating catalog" screen during the
+the UI thread (`MonkTVDataWorker.startInThread()`): streaming JSON from the first byte, a blocking "Updating catalog" screen during the
 first sync, no automatic refresh. The UI bundle never contains a sync client. The worker loads `epg-addon.js` with
 `importScripts` on the first EPG ingest (fallback: a classic `<script>`).
 
@@ -49,7 +49,7 @@ pnpm size                   # report-only app budgets (the `iptv app` entries of
 ```
 
 The TV file test (`tests/e2e/tv-file.spec.ts`: Chromium, `--mute-audio`, `?muted=1`) builds each target whose dist is missing
-(`TUO_E2E_REBUILD=1` forces it), serves the mock at small scale, opens `dist/tizen/index.html` and `dist/webos/index.html`
+(`MONKTV_E2E_REBUILD=1` forces it), serves the mock at small scale, opens `dist/tizen/index.html` and `dist/webos/index.html`
 from `file://` with and without `--allow-file-access-from-files`, and asserts: worker ping (with access) or the in-thread
 fallback (without), onboarding first, add the mock `get.php` → `upgraded` → Live renders with rows, the EPG addon loaded,
 sync idle, one channel plays under the HUD, Back to Live, the section menu, warm start, no page errors.
@@ -68,9 +68,9 @@ sync idle, one channel plays under the HUD, Back to Live, the section menu, warm
 
 The earlier table (152.7 / 179.1 kB) was measured before the screens and the player controller were wired and is
 superseded. What the entry carries (minified, before gzip, from its source map): react-dom ≈ 205 kB, @legendapp/list
-≈ 166 kB, react-native-web ≈ 71 kB, norigin + lodash-es ≈ 52 kB, @tuo/player-core ≈ 25 kB (error table, track helpers),
+≈ 166 kB, react-native-web ≈ 71 kB, norigin + lodash-es ≈ 52 kB, @monktv/player-core ≈ 25 kB (error table, track helpers),
 then the eager Live screen, shell, controller and data client (≈ 45 kB together). The meta clients are no longer in it: the
-registries import `@tuo/meta-tmdb/descriptor` and `@tuo/meta-cinemeta/descriptor`, whose `load()` imports the client on
+registries import `@monktv/meta-tmdb/descriptor` and `@monktv/meta-cinemeta/descriptor`, whose `load()` imports the client on
 first use (§4.3). The overshoot is library weight on the warm-start path; it is handed to w4 as measured (candidates:
 per-target aliasing of the platform key/keep-awake files, a lighter list on the rail, player-core error-table split).
 
@@ -97,7 +97,7 @@ has no lazy chunks), the source plugins and the core-js modules; splitting store
   (`target: 'es2017'`, syntax only) on `*-legacy` chunks. Same reason: the worker and EPG builds use
   `target: ['es2017', 'chrome68']` instead of `'chrome68'`.
 - **Onboarding in the TV file test** is driven through the real onboarding UI (language, paste-a-link, §3 result, metadata
-  step, then Live); the `window.__tuo` debug handle is only read for worker, sync, playback and EPG-addon state. The shell sends a
+  step, then Live); the `window.__monktv` debug handle is only read for worker, sync, playback and EPG-addon state. The shell sends a
   device without sources to onboarding; onboarding leaves by itself, so the §3 result and the Cinemeta opt-in step are shown.
 - **Settings backend** (`services.settings`, read by Settings/Onboarding): public prefs are JSON values in localStorage
   (`tuo:set:<key>`, in-memory fallback). Secret values typed there (e.g. a TMDB key) are saved in the worker's IDB

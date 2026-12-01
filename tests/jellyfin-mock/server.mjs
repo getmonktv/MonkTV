@@ -1,4 +1,4 @@
-// Mock Jellyfin server: Node only, deterministic synthetic data, the few endpoints @tuo/source-jellyfin uses. It follows
+// Mock Jellyfin server: Node only, deterministic synthetic data, the few endpoints @monktv/source-jellyfin uses. It follows
 // the server source (v12.4): the token is read from `Authorization: MediaBrowser … Token="…"` or `?ApiKey=`, never from
 // `api_key`; a sign-in revokes the user's older tokens of the same DeviceId; image GETs need no token.
 //   import { start } from './server.mjs';  const jf = await start({ movies: 1200 });  …  await jf.close();

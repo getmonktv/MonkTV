@@ -1,8 +1,8 @@
 // Engine adapters on one shared <video> (fake libraries, no network): an instance that was destroyed or never loaded
 // must not touch the network, the video or a newer load.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { makeError } from '@tuo/player-core';
-import type { EngineAdapter, EngineContext, EngineInstance, PlaybackReasonCode, PlayerError } from '@tuo/player-core';
+import { makeError } from '@monktv/player-core';
+import type { EngineAdapter, EngineContext, EngineInstance, PlaybackReasonCode, PlayerError } from '@monktv/player-core';
 
 const log = vi.hoisted(() => [] as string[]);
 /** The library instance made last: `fire` runs the handler the engine registered for an event. */

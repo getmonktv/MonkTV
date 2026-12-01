@@ -1,5 +1,5 @@
-import { parseCodec, splitCodecs } from '@tuo/player-core';
-import type { CanPlayOptions, CanPlayResult, CanPlayUnknown, CapabilityCell, CapabilitySet, CapsTable, PlaybackReason, PlaybackReasonCode, PlayerSource } from '@tuo/player-core';
+import { parseCodec, splitCodecs } from '@monktv/player-core';
+import type { CanPlayOptions, CanPlayResult, CanPlayUnknown, CapabilityCell, CapabilitySet, CapsTable, PlaybackReason, PlaybackReasonCode, PlayerSource } from '@monktv/player-core';
 import { MEDIA3, type NativeRuntime } from './runtime';
 import { canAddSidecar, classifyNative } from './source';
 

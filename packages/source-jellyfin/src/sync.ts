@@ -3,8 +3,8 @@
 // - A failed request throws: the app commits whatever a sync returns, so a list with holes must never be returned.
 // - Order: DateCreated then SortName, ascending, so items added during a sync come last. When the total changes between
 //   pages (a removal moves the items after it one place up), the view is read once more and only new ids are emitted.
-import { HttpError } from '@tuo/source-core';
-import type { CatalogSink, CatalogSinks, Category, MediaKind, MovieRow, SeriesRow, SourceContext, SyncOptions, SyncReport } from '@tuo/source-core';
+import { HttpError } from '@monktv/source-core';
+import type { CatalogSink, CatalogSinks, Category, MediaKind, MovieRow, SeriesRow, SourceContext, SyncOptions, SyncReport } from '@monktv/source-core';
 import { getJson, itemsOf } from './api';
 import type { J } from './api';
 import type { JellyfinCfg } from './descriptor';

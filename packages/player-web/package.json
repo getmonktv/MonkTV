@@ -1,7 +1,7 @@
 {
-  "name": "@tuo/player-web",
+  "name": "@monktv/player-web",
   "version": "0.1.0",
-  "description": "Web runtime of @tuo/player: createPlayer for <video>, runtime probe, lazily loaded engine adapters (html-video, hls.js, Shaka, mpegts.js).",
+  "description": "Web runtime of @monktv/player: createPlayer for <video>, runtime probe, lazily loaded engine adapters (html-video, hls.js, Shaka, mpegts.js).",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -79,7 +79,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@tuo/player-core": "workspace:0.1.0"
+    "@monktv/player-core": "workspace:0.1.0"
   },
   "peerDependencies": {
     "hls.js": "^1.7.4",

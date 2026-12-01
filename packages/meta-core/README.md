@@ -1,12 +1,12 @@
-# @tuo/meta-core
+# @monktv/meta-core
 
 Metadata provider contract, match scoring, linking, merge policy, image sizing, priority dispatcher, cache keys/TTLs and
-the SubtitleProvider contract for @tuo IPTV apps (DESIGN §4, §2.3). No DOM, no runtime dependency besides the
-`@tuo/source-core` peer, from which it imports only the `names` helpers (`cleanTitle`, `jaroWinkler`, `tokenDice`).
+the SubtitleProvider contract for @monktv IPTV apps (DESIGN §4, §2.3). No DOM, no runtime dependency besides the
+`@monktv/source-core` peer, from which it imports only the `names` helpers (`cleanTitle`, `jaroWinkler`, `tokenDice`).
 
 ## Entry points
 
-- `@tuo/meta-core`
+- `@monktv/meta-core`
 
 ## API
 

@@ -1,10 +1,10 @@
 // Pure rules of the add-source flow and Settings: form generation from the real descriptors, the detection preview
 // table, every §3 outcome message, the PIN lockout (fake timers) and the string catalogs.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { detectInput } from '@tuo/source-core';
-import { xtreamDescriptor } from '@tuo/source-xtream/descriptor';
-import { m3uDescriptor } from '@tuo/source-m3u/descriptor';
-import { stalkerDescriptor } from '@tuo/source-stalker/descriptor';
+import { detectInput } from '@monktv/source-core';
+import { xtreamDescriptor } from '@monktv/source-xtream/descriptor';
+import { m3uDescriptor } from '@monktv/source-m3u/descriptor';
+import { stalkerDescriptor } from '@monktv/source-stalker/descriptor';
 import type { SourceDescriptor } from '../../contracts';
 import { detectPreview, formFields, formInput, keepAsM3uInput, outcomeView, partialLines, publicAccount, settingsFields, validateForm } from '../../features/settings/model';
 import { PIN_LOCKOUT_MS, pinGate } from '../../settings/pin';

@@ -1,4 +1,4 @@
-import { codeForHttpStatus, Emitter } from '@tuo/player-core';
+import { codeForHttpStatus, Emitter } from '@monktv/player-core';
 import type {
   EngineContext,
   EngineEvents,
@@ -11,7 +11,7 @@ import type {
   TextTrack,
   Tracks,
   Unsubscribe,
-} from '@tuo/player-core';
+} from '@monktv/player-core';
 import type { MappedError } from './map-hlsjs';
 
 /**

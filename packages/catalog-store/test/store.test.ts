@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanTitle, INGEST_LIMITS, titlesAgree, type EpisodeRow, type LiveRow, type MovieRow, type PlayExtras } from '@tuo/source-core';
+import { cleanTitle, INGEST_LIMITS, titlesAgree, type EpisodeRow, type LiveRow, type MovieRow, type PlayExtras } from '@monktv/source-core';
 // The w1 generator (synthetic catalog, user scale: 9,086 live / 24,985 VOD streams / 7,463 series).
 // @ts-ignore -- plain ESM module without types
 import { generate } from '../../../fixtures/iptv/gen.mjs';

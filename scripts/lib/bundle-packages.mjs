@@ -1,5 +1,5 @@
 // Lists the npm packages whose files ended up in a Vite build, from the sourcemaps' `sources` (no bundler plugin).
-// Workspace packages (@tuo/*) are matched by their path under packages/ as well.
+// Workspace packages (@monktv/*) are matched by their path under packages/ as well.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 
@@ -15,7 +15,7 @@ export function walk(dir, ext) {
 
 const NM = /node_modules\/((?:@[^/]+\/)?[^/]+)\/(.*)$/;
 const WS = /\/packages\/(player-core|player-web|player-subs-ass)\/(.*)$/;
-const WS_NAME = { 'player-core': '@tuo/player-core', 'player-web': '@tuo/player-web', 'player-subs-ass': '@tuo/player-subs-ass' };
+const WS_NAME = { 'player-core': '@monktv/player-core', 'player-web': '@monktv/player-web', 'player-subs-ass': '@monktv/player-subs-ass' };
 
 /** Returns Map<package, Set<file inside the package>> for every source in every *.map under distDir. */
 export function bundlePackages(distDir) {

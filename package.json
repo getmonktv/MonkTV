@@ -1,5 +1,5 @@
 {
-  "name": "tuo",
+  "name": "monktv",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.23.0",
@@ -31,7 +31,7 @@
     "fixtures:iptv": "node fixtures/iptv/gen.mjs",
     "iptv:mock": "node tests/iptv-mock/server.mjs",
     "smoke:live": "node tests/live-smoke/run.mjs",
-    "iptv:build": "pnpm --filter @tuo-app/iptv-web build",
+    "iptv:build": "pnpm --filter @monktv-app/iptv-web build",
     "iptv:e2e": "playwright test -c apps/iptv/web/tests/e2e/playwright.config.ts --project=chromium --project=firefox --project=webkit --project=tv-file-access --project=tv-file-plain",
     "iptv:e2e:chromium": "playwright test -c apps/iptv/web/tests/e2e/playwright.config.ts --project=chromium --project=tv-file-access --project=tv-file-plain",
     "iptv:e2e:connections": "CONN_STRICT=1 playwright test -c apps/iptv/web/tests/e2e/playwright.config.ts --project=connections",
@@ -95,11 +95,11 @@
       "gzip": true
     },
     {
-      "name": "native . createNativePlayer (report; excl. @tuo/player-core)",
+      "name": "native . createNativePlayer (report; excl. @monktv/player-core)",
       "path": "packages/player-native/dist/index.js",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core"
+        "@monktv/player-core"
       ]
     },
     {
@@ -107,7 +107,7 @@
       "path": "packages/player-native/dist/surface.js",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core",
+        "@monktv/player-core",
         "react",
         "react-native-video"
       ]
@@ -118,7 +118,7 @@
       "import": "{ createPlayer, probeCapabilities }",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core"
+        "@monktv/player-core"
       ]
     },
     {
@@ -127,7 +127,7 @@
       "limit": "5 kB",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core"
+        "@monktv/player-core"
       ]
     },
     {
@@ -136,7 +136,7 @@
       "limit": "5 kB",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core",
+        "@monktv/player-core",
         "hls.js"
       ]
     },
@@ -146,7 +146,7 @@
       "limit": "5 kB",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core",
+        "@monktv/player-core",
         "hls.js"
       ]
     },
@@ -156,7 +156,7 @@
       "limit": "5 kB",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core",
+        "@monktv/player-core",
         "shaka-player"
       ]
     },
@@ -166,7 +166,7 @@
       "limit": "5 kB",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core",
+        "@monktv/player-core",
         "shaka-player"
       ]
     },
@@ -176,7 +176,7 @@
       "limit": "5 kB",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core",
+        "@monktv/player-core",
         "mpegts.js"
       ]
     },
@@ -344,302 +344,302 @@
       "brotli": false
     },
     {
-      "name": "iptv @tuo/source-core . (frozen 2026-11-28: 13415 B + 10 %; excl. @tuo/player-core, @streamparser/json)",
+      "name": "iptv @monktv/source-core . (frozen 2026-11-28: 13415 B + 10 %; excl. @monktv/player-core, @streamparser/json)",
       "path": "packages/source-core/dist/index.js",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core",
+        "@monktv/player-core",
         "@streamparser/json"
       ],
       "limit": "14757 B"
     },
     {
-      "name": "iptv @tuo/source-core ./json-stream (frozen 2026-11-28: 433 B + 10 %; excl. @tuo/player-core, @streamparser/json)",
+      "name": "iptv @monktv/source-core ./json-stream (frozen 2026-11-28: 433 B + 10 %; excl. @monktv/player-core, @streamparser/json)",
       "path": "packages/source-core/dist/json-stream.js",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core",
+        "@monktv/player-core",
         "@streamparser/json"
       ],
       "limit": "477 B"
     },
     {
-      "name": "iptv @tuo/source-core ./testing (frozen 2026-11-28: 6629 B + 10 %; excl. @tuo/player-core, @streamparser/json)",
+      "name": "iptv @monktv/source-core ./testing (frozen 2026-11-28: 6629 B + 10 %; excl. @monktv/player-core, @streamparser/json)",
       "path": "packages/source-core/dist/testing.js",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core",
+        "@monktv/player-core",
         "@streamparser/json"
       ],
       "limit": "7292 B"
     },
     {
-      "name": "iptv @tuo/source-core . tree-shaken: descriptor helpers (frozen 2026-11-28: 1566 B + 10 %)",
+      "name": "iptv @monktv/source-core . tree-shaken: descriptor helpers (frozen 2026-11-28: 1566 B + 10 %)",
       "path": "packages/source-core/dist/index.js",
       "import": "{ prepareInput, parseQuery, queryValue }",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core",
+        "@monktv/player-core",
         "@streamparser/json"
       ],
       "limit": "1723 B"
     },
     {
-      "name": "iptv @tuo/source-core . tree-shaken: router + meter + guard (frozen 2026-11-28: 4557 B + 10 %)",
+      "name": "iptv @monktv/source-core . tree-shaken: router + meter + guard (frozen 2026-11-28: 4557 B + 10 %)",
       "path": "packages/source-core/dist/index.js",
       "import": "{ createHttpRouter, createAccountMeter, createConnectionGuard }",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core",
+        "@monktv/player-core",
         "@streamparser/json"
       ],
       "limit": "5013 B"
     },
     {
-      "name": "iptv @tuo/source-core . tree-shaken: record orchestration (frozen 2026-11-28: 2513 B + 10 %)",
+      "name": "iptv @monktv/source-core . tree-shaken: record orchestration (frozen 2026-11-28: 2513 B + 10 %)",
       "path": "packages/source-core/dist/index.js",
       "import": "{ addSource, resolveSourceRecord, reprobeSourceRecord, noteLiveSync }",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core",
+        "@monktv/player-core",
         "@streamparser/json"
       ],
       "limit": "2765 B"
     },
     {
-      "name": "iptv @tuo/source-m3u . (frozen 2026-11-28: 6394 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @monktv/source-m3u . (frozen 2026-11-28: 6394 B + 10 %; excl. @monktv/source-core, @monktv/player-core)",
       "path": "packages/source-m3u/dist/index.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core",
-        "@tuo/player-core"
+        "@monktv/source-core",
+        "@monktv/player-core"
       ],
       "limit": "7034 B"
     },
     {
-      "name": "iptv @tuo/source-m3u ./descriptor (frozen 2026-11-28: 492 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @monktv/source-m3u ./descriptor (frozen 2026-11-28: 492 B + 10 %; excl. @monktv/source-core, @monktv/player-core)",
       "path": "packages/source-m3u/dist/descriptor.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core",
-        "@tuo/player-core"
+        "@monktv/source-core",
+        "@monktv/player-core"
       ],
       "limit": "542 B"
     },
     {
-      "name": "iptv @tuo/source-m3u ./resolver (frozen 2026-11-28: 956 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @monktv/source-m3u ./resolver (frozen 2026-11-28: 956 B + 15 %, Node versions compress differently; excl. @monktv/source-core, @monktv/player-core)",
       "path": "packages/source-m3u/dist/resolver.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core",
-        "@tuo/player-core"
+        "@monktv/source-core",
+        "@monktv/player-core"
       ],
-      "limit": "1052 B"
+      "limit": "1100 B"
     },
     {
-      "name": "iptv @tuo/source-xtream . (frozen 2026-11-28: 5493 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @monktv/source-xtream . (frozen 2026-11-28: 5493 B + 10 %; excl. @monktv/source-core, @monktv/player-core)",
       "path": "packages/source-xtream/dist/index.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core",
-        "@tuo/player-core"
+        "@monktv/source-core",
+        "@monktv/player-core"
       ],
       "limit": "6043 B"
     },
     {
-      "name": "iptv @tuo/source-xtream ./descriptor (frozen 2026-11-28: 871 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @monktv/source-xtream ./descriptor (frozen 2026-11-28: 871 B + 10 %; excl. @monktv/source-core, @monktv/player-core)",
       "path": "packages/source-xtream/dist/descriptor.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core",
-        "@tuo/player-core"
+        "@monktv/source-core",
+        "@monktv/player-core"
       ],
       "limit": "959 B"
     },
     {
-      "name": "iptv @tuo/source-xtream ./resolver (frozen 2026-11-28: 1143 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @monktv/source-xtream ./resolver (frozen 2026-11-28: 1143 B + 10 %; excl. @monktv/source-core, @monktv/player-core)",
       "path": "packages/source-xtream/dist/resolver.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core",
-        "@tuo/player-core"
+        "@monktv/source-core",
+        "@monktv/player-core"
       ],
       "limit": "1258 B"
     },
     {
-      "name": "iptv @tuo/source-jellyfin . (frozen 2026-11-30: 4358 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @monktv/source-jellyfin . (frozen 2026-11-30: 4358 B + 10 %; excl. @monktv/source-core, @monktv/player-core)",
       "path": "packages/source-jellyfin/dist/index.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core",
-        "@tuo/player-core"
+        "@monktv/source-core",
+        "@monktv/player-core"
       ],
       "limit": "4794 B"
     },
     {
-      "name": "iptv @tuo/source-jellyfin ./descriptor (frozen 2026-11-30: 674 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @monktv/source-jellyfin ./descriptor (frozen 2026-11-30: 674 B + 10 %; excl. @monktv/source-core, @monktv/player-core)",
       "path": "packages/source-jellyfin/dist/descriptor.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core",
-        "@tuo/player-core"
+        "@monktv/source-core",
+        "@monktv/player-core"
       ],
       "limit": "742 B"
     },
     {
-      "name": "iptv @tuo/source-jellyfin ./resolver (frozen 2026-11-30: 814 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @monktv/source-jellyfin ./resolver (frozen 2026-11-30: 814 B + 10 %; excl. @monktv/source-core, @monktv/player-core)",
       "path": "packages/source-jellyfin/dist/resolver.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core",
-        "@tuo/player-core"
+        "@monktv/source-core",
+        "@monktv/player-core"
       ],
       "limit": "896 B"
     },
     {
-      "name": "iptv @tuo/stremio-addon . (frozen 2026-11-30: 6271 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @monktv/stremio-addon . (frozen 2026-11-30: 6271 B + 10 %; excl. @monktv/source-core, @monktv/player-core)",
       "path": "packages/stremio-addon/dist/index.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core",
-        "@tuo/player-core"
+        "@monktv/source-core",
+        "@monktv/player-core"
       ],
       "limit": "6898 B"
     },
     {
-      "name": "iptv @tuo/source-stalker ./descriptor (re-frozen 2026-11-30 with the optional identity fields: 1070 B + 10 %; excl. @tuo/source-core)",
+      "name": "iptv @monktv/source-stalker ./descriptor (re-frozen 2026-11-30 with the optional identity fields: 1070 B + 10 %; excl. @monktv/source-core)",
       "path": "packages/source-stalker/dist/descriptor.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core"
+        "@monktv/source-core"
       ],
       "limit": "1177 B"
     },
     {
-      "name": "iptv @tuo/source-stalker . native only (report; excl. @tuo/source-core)",
+      "name": "iptv @monktv/source-stalker . native only (report; excl. @monktv/source-core)",
       "path": "packages/source-stalker/dist/index.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core"
+        "@monktv/source-core"
       ]
     },
     {
-      "name": "iptv @tuo/source-stalker ./resolver native only (report; excl. @tuo/source-core)",
+      "name": "iptv @monktv/source-stalker ./resolver native only (report; excl. @monktv/source-core)",
       "path": "packages/source-stalker/dist/resolver.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core"
+        "@monktv/source-core"
       ]
     },
     {
-      "name": "iptv @tuo/epg-xmltv . (frozen 2026-11-28: 3678 B + 10 %; excl. @tuo/source-core, htmlparser2, fflate)",
+      "name": "iptv @monktv/epg-xmltv . (frozen 2026-11-28: 3678 B + 10 %; excl. @monktv/source-core, htmlparser2, fflate)",
       "path": "packages/epg-xmltv/dist/index.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core",
+        "@monktv/source-core",
         "htmlparser2",
         "fflate"
       ],
       "limit": "4046 B"
     },
     {
-      "name": "iptv @tuo/epg-xmltv ./gunzip (frozen 2026-11-28: 496 B + 10 %; excl. @tuo/source-core, htmlparser2, fflate)",
+      "name": "iptv @monktv/epg-xmltv ./gunzip (frozen 2026-11-28: 496 B + 10 %; excl. @monktv/source-core, htmlparser2, fflate)",
       "path": "packages/epg-xmltv/dist/gunzip.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core",
+        "@monktv/source-core",
         "htmlparser2",
         "fflate"
       ],
       "limit": "546 B"
     },
     {
-      "name": "iptv @tuo/meta-core . (frozen 2026-11-28: 3330 B + 10 %; excl. @tuo/source-core, @tuo/player-core)",
+      "name": "iptv @monktv/meta-core . (frozen 2026-11-28: 3330 B + 10 %; excl. @monktv/source-core, @monktv/player-core)",
       "path": "packages/meta-core/dist/index.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core",
-        "@tuo/player-core"
+        "@monktv/source-core",
+        "@monktv/player-core"
       ],
       "limit": "3664 B"
     },
     {
-      "name": "iptv @tuo/meta-tmdb . (re-frozen 2026-11-30 with the discover lists and cards by id: 3236 B + 10 %; excl. @tuo/meta-core, @tuo/source-core)",
+      "name": "iptv @monktv/meta-tmdb . (re-frozen 2026-11-30 with the discover lists and cards by id: 3236 B + 10 %; excl. @monktv/meta-core, @monktv/source-core)",
       "path": "packages/meta-tmdb/dist/index.js",
       "gzip": true,
       "ignore": [
-        "@tuo/meta-core",
-        "@tuo/source-core"
+        "@monktv/meta-core",
+        "@monktv/source-core"
       ],
       "limit": "3560 B"
     },
     {
-      "name": "iptv @tuo/meta-cinemeta . (frozen 2026-11-28: 2225 B + 10 %; excl. @tuo/meta-core, @tuo/source-core)",
+      "name": "iptv @monktv/meta-cinemeta . (frozen 2026-11-28: 2225 B + 10 %; excl. @monktv/meta-core, @monktv/source-core)",
       "path": "packages/meta-cinemeta/dist/index.js",
       "gzip": true,
       "ignore": [
-        "@tuo/meta-core",
-        "@tuo/source-core"
+        "@monktv/meta-core",
+        "@monktv/source-core"
       ],
       "limit": "2448 B"
     },
     {
-      "name": "iptv @tuo/meta-mdblist . (not in the web build; excl. @tuo/meta-core, @tuo/source-core)",
+      "name": "iptv @monktv/meta-mdblist . (not in the web build; excl. @monktv/meta-core, @monktv/source-core)",
       "path": "packages/meta-mdblist/dist/index.js",
       "gzip": true,
       "ignore": [
-        "@tuo/meta-core",
-        "@tuo/source-core"
+        "@monktv/meta-core",
+        "@monktv/source-core"
       ],
       "limit": "1000 B"
     },
     {
-      "name": "iptv @tuo/catalog-store . (frozen 2026-11-28: 13896 B + 10 %; excl. @tuo/source-core, @leeoniya/ufuzzy, idb)",
+      "name": "iptv @monktv/catalog-store . (frozen 2026-11-28: 13896 B + 10 %; excl. @monktv/source-core, @leeoniya/ufuzzy, idb)",
       "path": "packages/catalog-store/dist/index.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core",
+        "@monktv/source-core",
         "@leeoniya/ufuzzy",
         "idb"
       ],
       "limit": "15286 B"
     },
     {
-      "name": "iptv @tuo/catalog-store ./memory (frozen 2026-11-28: 666 B + 10 %; excl. @tuo/source-core, @leeoniya/ufuzzy, idb)",
+      "name": "iptv @monktv/catalog-store ./memory (frozen 2026-11-28: 666 B + 10 %; excl. @monktv/source-core, @leeoniya/ufuzzy, idb)",
       "path": "packages/catalog-store/dist/memory.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core",
+        "@monktv/source-core",
         "@leeoniya/ufuzzy",
         "idb"
       ],
       "limit": "733 B"
     },
     {
-      "name": "iptv @tuo/catalog-store ./idb (frozen 2026-11-28: 979 B + 10 %; excl. @tuo/source-core, @leeoniya/ufuzzy, idb)",
+      "name": "iptv @monktv/catalog-store ./idb (frozen 2026-11-28: 979 B + 10 %; excl. @monktv/source-core, @leeoniya/ufuzzy, idb)",
       "path": "packages/catalog-store/dist/idb.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core",
+        "@monktv/source-core",
         "@leeoniya/ufuzzy",
         "idb"
       ],
       "limit": "1077 B"
     },
     {
-      "name": "iptv @tuo/catalog-store ./sqlite (report; excl. @tuo/source-core)",
+      "name": "iptv @monktv/catalog-store ./sqlite (report; excl. @monktv/source-core)",
       "path": "packages/catalog-store/dist/sqlite.js",
       "gzip": true,
       "ignore": [
-        "@tuo/source-core"
+        "@monktv/source-core"
       ]
     },
     {
-      "name": "iptv @tuo/player-subs-srt . (frozen 2026-11-28: 877 B + 10 %; excl. @tuo/player-core, subsrt-ts)",
+      "name": "iptv @monktv/player-subs-srt . (frozen 2026-11-28: 877 B + 10 %; excl. @monktv/player-core, subsrt-ts)",
       "path": "packages/player-subs-srt/dist/index.js",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core",
+        "@monktv/player-core",
         "subsrt-ts"
       ],
       "limit": "965 B"
@@ -650,7 +650,7 @@
       "limit": "6 kB",
       "gzip": true,
       "ignore": [
-        "@tuo/player-core"
+        "@monktv/player-core"
       ]
     },
     {

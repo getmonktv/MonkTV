@@ -2,7 +2,7 @@
 
 `screens/settings` and `screens/onboarding` implement DESIGN §5.3 "Settings / Sources", the cold-start onboarding (§5.8),
 the TV text-input rules (§5.15) and the §3 probe-outcome messages. Both screens only use `useServices()` (src/contracts),
-`src/focus` (norigin), `react-native` and the pure helpers of `@tuo/source-core`. Nothing under `src/{data,player,platform}`
+`src/focus` (norigin), `react-native` and the pure helpers of `@monktv/source-core`. Nothing under `src/{data,player,platform}`
 is imported.
 
 ## Files

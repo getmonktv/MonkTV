@@ -1,20 +1,20 @@
-# @tuo/epg-xmltv
+# @monktv/epg-xmltv
 
 Streaming XMLTV ingest with owned-channel filter, gzip sniff, caps, dedupe and an EPG channel-name matcher
 (DESIGN §2.5, §5.6). Worker-side code: no DOM, no UI imports.
 
 ## Entry points
 
-- `@tuo/epg-xmltv`: `ingestXmltv`, `buildNameIndex`, `parseXmltvTime`, `XMLTV_LIMITS`, `DEFAULT_FILLERS`, contract types.
-  Imports `htmlparser2@12.0.0` (through `src/sax.ts` only, J2) and `@tuo/source-core` (peer). Never references fflate.
-- `@tuo/epg-xmltv/gunzip`: `fflateGunzip()`, `nativeGunzip()`, `pickGunzip()`. `fflate@0.8.3` is loaded with `import()`
+- `@monktv/epg-xmltv`: `ingestXmltv`, `buildNameIndex`, `parseXmltvTime`, `XMLTV_LIMITS`, `DEFAULT_FILLERS`, contract types.
+  Imports `htmlparser2@12.0.0` (through `src/sax.ts` only, J2) and `@monktv/source-core` (peer). Never references fflate.
+- `@monktv/epg-xmltv/gunzip`: `fflateGunzip()`, `nativeGunzip()`, `pickGunzip()`. `fflate@0.8.3` is loaded with `import()`
   on the first read, so a web build that has `DecompressionStream` never fetches it.
 
 ## Usage
 
 ```ts
-import { ingestXmltv, buildNameIndex } from '@tuo/epg-xmltv';
-import { pickGunzip } from '@tuo/epg-xmltv/gunzip';
+import { ingestXmltv, buildNameIndex } from '@monktv/epg-xmltv';
+import { pickGunzip } from '@monktv/epg-xmltv/gunzip';
 
 const res = await ingestXmltv(body /* ByteReaderLike, e.g. HttpClient 'bytes' body */, store.epg.writer(source), {
   owned: new Set(epgIdsOfLiveRows),            // trim + lowercase (normalized again inside)

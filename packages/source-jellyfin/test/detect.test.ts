@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { detectInput } from '@tuo/source-core';
-import type { SourceDescriptor, SourceInput } from '@tuo/source-core';
+import { detectInput } from '@monktv/source-core';
+import type { SourceDescriptor, SourceInput } from '@monktv/source-core';
 import { m3uDescriptor } from '../../source-m3u/src/descriptor';
 import { stalkerDescriptor } from '../../source-stalker/src/descriptor';
 import { xtreamDescriptor } from '../../source-xtream/src/descriptor';

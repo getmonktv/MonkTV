@@ -1,4 +1,4 @@
-@tuo/player-subs-ass is MIT licensed (see LICENSE). Third-party packages it depends on or loads as optional peers: jassub, abslink, lfa-ponyfill, rvfc-polyfill, throughput.
+@monktv/player-subs-ass is MIT licensed (see LICENSE). Third-party packages it depends on or loads as optional peers: jassub, abslink, lfa-ponyfill, rvfc-polyfill, throughput.
 
 ------------------------------------------------------------------------------
 jassub@2.5.38  [dependency]

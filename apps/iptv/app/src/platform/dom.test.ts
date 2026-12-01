@@ -4,10 +4,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { loadClassicScript } from './dom';
 import { startInThreadHost } from './worker';
 
-const g = globalThis as { TuoDataWorker?: unknown };
+const g = globalThis as { MonkTVDataWorker?: unknown };
 const tags = () => Array.from(document.head.querySelectorAll('script'));
 const answer = (event: 'load' | 'error') => { const t = tags(); t[t.length - 1]!.dispatchEvent(new Event(event)); };
-afterEach(() => { vi.unstubAllGlobals(); for (const t of tags()) t.remove(); delete g.TuoDataWorker; });
+afterEach(() => { vi.unstubAllGlobals(); for (const t of tags()) t.remove(); delete g.MonkTVDataWorker; });
 
 it('loadClassicScript adds a script tag; it resolves on load and rejects on error', async () => {
   const ok = loadClassicScript('./a.js');
@@ -27,10 +27,10 @@ it('startInThreadHost loads data-worker.js, tries again after a failed load and 
   await expect(failed).rejects.toThrow('failed to load ./data-worker.js');
   const empty = startInThreadHost();
   answer('load');
-  await expect(empty).rejects.toThrow('data-worker.js did not define TuoDataWorker');
+  await expect(empty).rejects.toThrow('data-worker.js did not define MonkTVDataWorker');
   const port = {};
   const ok = startInThreadHost();
-  g.TuoDataWorker = { startInThread: () => port };
+  g.MonkTVDataWorker = { startInThread: () => port };
   answer('load');
   expect(await ok).toBe(port);
   expect(await startInThreadHost()).toBe(port);

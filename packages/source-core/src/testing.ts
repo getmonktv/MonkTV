@@ -1,4 +1,4 @@
-// @tuo/source-core/testing: plugin conformance kit (DESIGN §2.3). Framework-agnostic: returns failures and never
+// @monktv/source-core/testing: plugin conformance kit (DESIGN §2.3). Framework-agnostic: returns failures and never
 // imports a test runner. Runs a SourcePlugin (+ optional PlayResolver) against the fetch you pass (usually the mock).
 import { hostClearTimeout, hostSetTimeout, newAbortController } from './env';
 import { createHttpRouter } from './http';

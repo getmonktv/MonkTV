@@ -1,7 +1,7 @@
 // User-scale synthetic XMLTV from fixtures/iptv/gen.mjs (4,448 channels, 435 with programmes, ±24 h), the generated
 // DST weeks, and chunk-boundary invariance. Everything is in memory; nothing comes from a real provider.
 import { describe, expect, it } from 'vitest';
-import type { EpgProgram } from '@tuo/source-core';
+import type { EpgProgram } from '@monktv/source-core';
 import { ingestXmltv } from '../src/index';
 import { fflateGunzip, nativeGunzip } from '../src/gunzip';
 import type { GunzipLike } from '../src/index';

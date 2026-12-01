@@ -1,6 +1,6 @@
 // Per-channel dedupe/overlap pass (DESIGN §5.6, R-data §7): sort by start, drop exact duplicates, merge same-title
 // overlaps, keep-first for different-title overlaps, drop fillers.
-import type { EpgProgram } from '@tuo/source-core';
+import type { EpgProgram } from '@monktv/source-core';
 
 export const DEFAULT_FILLERS: readonly string[] = ['EPG non disponibile', 'No information', 'Nessuna informazione'];
 

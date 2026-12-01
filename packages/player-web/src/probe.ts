@@ -1,5 +1,5 @@
-import { capabilitiesFromTable, detectSignature } from '@tuo/player-core';
-import type { Capabilities, CapsTable, DecoderProbe, KeySystem, PlatformId, ProbeApi, RuntimeProbe, SniffSignature } from '@tuo/player-core';
+import { capabilitiesFromTable, detectSignature } from '@monktv/player-core';
+import type { Capabilities, CapsTable, DecoderProbe, KeySystem, PlatformId, ProbeApi, RuntimeProbe, SniffSignature } from '@monktv/player-core';
 // Q9: no caps table is imported here. The table comes from the preset or the app (opts.caps).
 
 const cache = new Map<string, DecoderProbe>();
@@ -13,7 +13,7 @@ export function detectPlatform(ua: string): { platform: PlatformId; webEngine: R
 }
 
 export interface ProbeOptions {
-  /** Static table of the packaged target (preset or @tuo/player-core/caps/<target>). Runtime answers override it. */
+  /** Static table of the packaged target (preset or @monktv/player-core/caps/<target>). Runtime answers override it. */
   caps?: CapsTable;
   /** Probe keys, as produced by core probeRequests(): api + full MIME with codecs. */
   requests?: Array<{ api: ProbeApi; mime: string }>;

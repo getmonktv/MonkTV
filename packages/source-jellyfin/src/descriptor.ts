@@ -1,6 +1,6 @@
-// @tuo/source-jellyfin/descriptor: pure, ≤ 1 kB gz, importable by every build.
-import { SOURCE_API_VERSION, parseUrl, parseXtreamStreamPath, prepareInput, withDefaultScheme } from '@tuo/source-core';
-import type { Detection, SourceDescriptor, SourceInput } from '@tuo/source-core';
+// @monktv/source-jellyfin/descriptor: pure, ≤ 1 kB gz, importable by every build.
+import { SOURCE_API_VERSION, parseUrl, parseXtreamStreamPath, prepareInput, withDefaultScheme } from '@monktv/source-core';
+import type { Detection, SourceDescriptor, SourceInput } from '@monktv/source-core';
 
 /**
  * `detect()` fills `base`, `user` and `pass`. A successful `probe()` replaces `user` and `pass` with `token` and `userId`

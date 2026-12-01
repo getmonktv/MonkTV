@@ -75,7 +75,7 @@ No M3U library meets the bar of battle-tested, maintained and correct. The best 
 
 The peers all write their own parser for exactly these reasons. StreamVault streams lines (`streamvault/data/src/main/java/com/streamvault/data/parser/M3uParser.kt:76`), strips the BOM (`:281-282`), finds the first unquoted comma (`:427`, `:476`), handles quoted, unquoted and escaped values (`:498-560`) and splits pipe headers (`:590-604`). OwnTV handles the BOM, catchup, `#EXTVLCOPT`, `#EXTHTTP`, `#KODIPROP` and pipe headers in `owntv_core/core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt:30-31,95,112-127,146`.
 
-I recommend an own streaming tokenizer in `@tuo/source-m3u`, about 60-100 lines and under 1 kB gz. It should be tested against the edge corpus above plus samples from the peer test suites (`streamvault/data/src/test/.../M3uParserTest.kt`). A parser for a line format is integration code, not a patch or a workaround. This is still a deviation from "use a library", so **the judges should rule on it**.
+I recommend an own streaming tokenizer in `@monktv/source-m3u`, about 60-100 lines and under 1 kB gz. It should be tested against the edge corpus above plus samples from the peer test suites (`streamvault/data/src/test/.../M3uParserTest.kt`). A parser for a line format is integration code, not a patch or a workaround. This is still a deviation from "use a library", so **the judges should rule on it**.
 
 If own code is vetoed, use `m3u-parser-generator` with `customDataMapping` for `#EXTVLCOPT` and accept the comma-in-attr bug, which should be reported upstream. Since Xtream `get.php` URLs get upgraded to the API (b), the M3U parser only handles plain M3U sources.
 
@@ -99,7 +99,7 @@ Problems in `@iptv/xtream-api` (`node_modules/@iptv/xtream-api/dist/index.js`):
 
 Payload cost: `JSON.parse` of a synthetic 31k-item `get_vod_streams` (11.3 MB) takes a 19 ms median on desktop. The JSON arrays can't be streamed without a streaming JSON parser, and none is needed at this size.
 
-**Recommendation (b): own thin client** in `@tuo/source-xtream`, around 150 lines: `get_live_categories`, `get_live_streams`, `get_vod_categories`, `get_vod_streams`, `get_vod_info`, `get_series(_categories)`, `get_series_info`, `get_short_epg` and `xmltv.php`. It should encode credentials, send only simple GET requests, accept an injected `fetch` and `signal`, use one request at a time per provider (a queue that respects `user_info.max_connections`), and compute the timeshift URL with the server timezone. `@iptv/xtream-api` remains useful for reading response shapes, but it is not a dependency.
+**Recommendation (b): own thin client** in `@monktv/source-xtream`, around 150 lines: `get_live_categories`, `get_live_streams`, `get_vod_categories`, `get_vod_streams`, `get_vod_info`, `get_series(_categories)`, `get_series_info`, `get_short_epg` and `xmltv.php`. It should encode credentials, send only simple GET requests, accept an injected `fetch` and `signal`, use one request at a time per provider (a queue that respects `user_info.max_connections`), and compute the timeshift URL with the server timezone. `@iptv/xtream-api` remains useful for reading response shapes, but it is not a dependency.
 
 **Upgrading `get.php` to the API**: when the path ends in `/get.php` and the query has non-empty `username`, `password` and `type`, the base is the URL without `/get.php`. Probe `player_api.php?username=…&password=…` (no `action`), make one request, and check `user_info.auth == 1`. Evidence: `streamvault/domain/src/main/java/com/streamvault/domain/usecase/ValidateAndAddProvider.kt:600-612` (detection) and `:543-581`, which handles Stalker portals that publish an Xtream-shaped `get.php` with a MAC in the password field. If the probe fails, fall back to plain M3U.
 
@@ -187,7 +187,7 @@ Sizes and stats:
 | @lorenzopant/tmdb | 2.2.1 (2026-11-26) | **62/12mo** (churn) | 683 | MIT | 0 | 9,554 | ESM only | young (2025-06), type-safe |
 | tmdb-kit | 1.3.0 (2026-10-26) | 8 total since 2026-06 | 23 | MIT | 0 | n/a | ESM | too new |
 
-**Recommendation (d) for TMDB: plain `fetch`** in `@tuo/meta-tmdb`, using `import type { MovieDetails, TvShowDetails, … } from 'tmdb-ts'` for zero-runtime types. Endpoints:
+**Recommendation (d) for TMDB: plain `fetch`** in `@monktv/meta-tmdb`, using `import type { MovieDetails, TvShowDetails, … } from 'tmdb-ts'` for zero-runtime types. Endpoints:
 
 - `/find/{imdb_id}?external_source=imdb_id`
 - `/movie/{id}?append_to_response=credits,images,external_ids&language=it-IT&include_image_language=it,en,null`

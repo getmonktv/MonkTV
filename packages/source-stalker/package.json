@@ -1,7 +1,7 @@
 {
-  "name": "@tuo/source-stalker",
+  "name": "@monktv/source-stalker",
   "version": "0.1.0",
-  "description": "Ministra/Stalker portal source plugin for @tuo/source-core (native builds): sign-in, bounded sync, series, short EPG, play links. ./descriptor is for every build.",
+  "description": "Ministra/Stalker portal source plugin for @monktv/source-core (native builds): sign-in, bounded sync, series, short EPG, play links. ./descriptor is for every build.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -31,9 +31,9 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "peerDependencies": {
-    "@tuo/source-core": "workspace:^0.1.0"
+    "@monktv/source-core": "workspace:^0.1.0"
   },
   "devDependencies": {
-    "@tuo/source-core": "workspace:0.1.0"
+    "@monktv/source-core": "workspace:0.1.0"
   }
 }

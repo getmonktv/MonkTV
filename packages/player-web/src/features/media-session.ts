@@ -1,5 +1,5 @@
 // Q5 Media Session: metadata + transport actions, only when 'mediaSession' in navigator.
-import type { Player } from '@tuo/player-core';
+import type { Player } from '@monktv/player-core';
 
 export interface MediaSessionMeta { title?: string; artist?: string; album?: string; artwork?: Array<{ src: string; sizes?: string; type?: string }> }
 

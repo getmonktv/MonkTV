@@ -38,7 +38,7 @@ export default defineConfig(({ mode }) => {
         // Shared app code imports 'react-native'; on web/TV that is react-native-web (DESIGN §5.1).
         { find: /^react-native$/, replacement: 'react-native-web' },
         { find: /^#app-plugins\/ui$/, replacement: targetFile(t, 'plugins.ui.ts') },
-        { find: /^#tuo-preset$/, replacement: `@tuo/player-web/presets/${t}` },
+        { find: /^#monktv-preset$/, replacement: `@monktv/player-web/presets/${t}` },
       ],
     },
     plugins: [

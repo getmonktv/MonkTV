@@ -1,4 +1,4 @@
-import type { PlaybackReasonCode } from '@tuo/player-core';
+import type { PlaybackReasonCode } from '@monktv/player-core';
 import { networkCode, networkMessage, parseRetryAfter } from './common';
 import type { MappedError } from './map-hlsjs';
 

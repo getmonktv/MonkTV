@@ -1,4 +1,4 @@
-@tuo/source-core is MIT licensed (see LICENSE). Third-party packages it depends on or loads as optional peers: @streamparser/json.
+@monktv/source-core is MIT licensed (see LICENSE). Third-party packages it depends on or loads as optional peers: @streamparser/json.
 
 ------------------------------------------------------------------------------
 @streamparser/json@0.0.26  [dependency]

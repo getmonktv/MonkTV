@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // The add-on service with the real settings backend, router and protocol client, against tests/stremio-mock.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRedactingLogger, type FetchLike } from '@tuo/source-core';
+import { createRedactingLogger, type FetchLike } from '@monktv/source-core';
 // @ts-ignore untyped .mjs test helper
 import { start } from '../../../../../tests/stremio-mock/server.mjs';
 import type { AddonInfo, AddonRuntime, AppServices } from '../contracts';

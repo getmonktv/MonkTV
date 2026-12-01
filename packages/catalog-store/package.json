@@ -1,5 +1,5 @@
 {
-  "name": "@tuo/catalog-store",
+  "name": "@monktv/catalog-store",
   "version": "0.1.0",
   "description": "Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EPG arrays, caches and user state, with ./memory, ./idb and ./sqlite backends.",
   "license": "MIT",
@@ -39,9 +39,9 @@
     "idb": "8.0.4"
   },
   "peerDependencies": {
-    "@tuo/source-core": "workspace:^0.1.0"
+    "@monktv/source-core": "workspace:^0.1.0"
   },
   "devDependencies": {
-    "@tuo/source-core": "workspace:0.1.0"
+    "@monktv/source-core": "workspace:0.1.0"
   }
 }

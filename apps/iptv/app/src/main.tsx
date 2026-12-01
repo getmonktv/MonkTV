@@ -17,12 +17,12 @@ export function createRoot(): ComponentType {
   const services = createAppServices(plugins);
   initPlatform(services.target);
   // Test/diagnostics handle (the e2e and perf tests read worker/sync state and the norigin focus key through it).
-  exposeDebug('__tuo', { data: services.data, playback: services.playback, target: services.target, focus: { current: getCurrentFocusKey } });
+  exposeDebug('__monktv', { data: services.data, playback: services.playback, target: services.target, focus: { current: getCurrentFocusKey } });
   return () => <App services={services} />;
 }
 
 export function start(): void {
   const Root = createRoot();
-  AppRegistry.registerComponent('tuo', () => Root);
-  AppRegistry.runApplication('tuo', { rootTag: rootTag() });
+  AppRegistry.registerComponent('monktv', () => Root);
+  AppRegistry.runApplication('monktv', { rootTag: rootTag() });
 }

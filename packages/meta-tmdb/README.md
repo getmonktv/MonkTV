@@ -1,6 +1,6 @@
-# @tuo/meta-tmdb
+# @monktv/meta-tmdb
 
-TMDB v3 metadata provider for `@tuo/meta-core`, over plain GETs with the **user's** API key (no bundled key, DESIGN §4.1).
+TMDB v3 metadata provider for `@monktv/meta-core`, over plain GETs with the **user's** API key (no bundled key, DESIGN §4.1).
 
 - `api_key` is a query parameter and no header is ever set, so web/TV requests are simple GETs (no CORS preflight).
 - Every request goes through `MetaContext.http` (the app's source-core `HttpRouter`) behind a meta-core priority dispatcher
@@ -11,9 +11,9 @@ TMDB v3 metadata provider for `@tuo/meta-core`, over plain GETs with the **user'
 
 ## Entry points
 
-- `@tuo/meta-tmdb`: `createTmdb({ apiKey?, baseUrl = 'https://api.themoviedb.org/3', dispatcher?, timeoutMs? })`,
+- `@monktv/meta-tmdb`: `createTmdb({ apiKey?, baseUrl = 'https://api.themoviedb.org/3', dispatcher?, timeoutMs? })`,
   `tmdbEntry`, `tmdbDescriptor`, `TMDB_ATTRIBUTION`, `languageChain`, the `Tmdb*` wire types.
-- `@tuo/meta-tmdb/descriptor`: `tmdbEntry`, `tmdbDescriptor`, `TMDB_ATTRIBUTION` only (no client code). `tmdbEntry.load()`
+- `@monktv/meta-tmdb/descriptor`: `tmdbEntry`, `tmdbDescriptor`, `TMDB_ATTRIBUTION` only (no client code). `tmdbEntry.load()`
   imports the root entry on first use, so an app registry that imports this subpath carries no client bytes until a key is
   set and TMDB is used (DESIGN §4.3).
 

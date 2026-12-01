@@ -12,7 +12,7 @@ for (const pkg of readdirSync(resolve(root, 'packages')).sort()) {
   if (!json.exports) continue;
   for (const [sub, target] of Object.entries(json.exports)) {
     if (typeof target !== 'object') continue;
-    if (json.name === '@tuo/player-native' && sub === './surface') continue; // imports react-native-video: Metro only
+    if (json.name === '@monktv/player-native' && sub === './surface') continue; // imports react-native-video: Metro only
     const file = resolve(dir, target.import);
     try {
       await import(file);

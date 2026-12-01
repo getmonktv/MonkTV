@@ -6,7 +6,7 @@
 // SectionView is backed by typed arrays exactly as §5.18: names in a UTF-8 blob + Uint32 offsets, Uint8 flags/ext,
 // Uint32 num, CSR members/reps, precomputed Uint32 orders. Image URLs use the reserved .invalid TLD or the TMDB image
 // path shape; nothing is ever fetched.
-import { cleanTitle, Ext, RowFlag } from '@tuo/source-core';
+import { cleanTitle, Ext, RowFlag } from '@monktv/source-core';
 import { blockedRows, lockedCategories } from '../data/access';
 import type {
   AccountStatus, AddSourceResult, Category, DataClient, EpgProgram, EpgWindow, EpisodeKey, Episode, GroupPrefs, ItemKey, ItemRef, MediaKind,

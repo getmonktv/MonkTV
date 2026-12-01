@@ -1,4 +1,4 @@
-import type { PlaybackReasonCode } from '@tuo/player-core';
+import type { PlaybackReasonCode } from '@monktv/player-core';
 import { networkCode, networkMessage, parseRetryAfter } from './common';
 
 /** Subset of hls.js ErrorData we read (hls.js 1.7.4 docs/API.md "Errors"). */

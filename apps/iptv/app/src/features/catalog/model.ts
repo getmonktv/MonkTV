@@ -1,6 +1,6 @@
 // Pure grid model shared by Movies, Series and Home (DESIGN §2.2, §4.5, §5.5): index views over the SectionView,
 // rows of N posters, image URLs and cell sizes per device class. No React, no I/O.
-import { imageUrl } from '@tuo/meta-core';
+import { imageUrl } from '@monktv/meta-core';
 import type { BuildTarget, DeviceClass, MediaKind, RowView, SectionView, SortKey, SourceId } from '../../contracts';
 import { LIST_PROBE } from '../../listProbe';
 import type { Ui } from '../../ui/theme';

@@ -1,5 +1,5 @@
-// @tuo/source-core root entry: contract types plus the shared helpers. Zero runtime dependencies besides the
-// @tuo/player-core peer (redactUrl/redactHeaders); never touches host globals at import time. The streaming JSON
+// @monktv/source-core root entry: contract types plus the shared helpers. Zero runtime dependencies besides the
+// @monktv/player-core peer (redactUrl/redactHeaders); never touches host globals at import time. The streaming JSON
 // parser lives in './json-stream' and is never referenced from here.
 export * from './types';
 export { detectInput } from './detect';

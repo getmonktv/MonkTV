@@ -56,7 +56,7 @@ const fresh = async (n = 0) => { cmd({ op: 'unmount' }); await wait(1200); m.res
 const at = () => evs.filter((e) => e.type === 'time').at(-1)?.data;
 const fails = () => JSON.stringify(evs.filter((e) => e.type === 'failure').map((e) => ({ kind: e.data.kind, status: e.data.status })));
 const wire = (n = 12) => reqs.slice(-n).forEach((x) => console.log(`     ${x.a}-${x.b ?? 'OPEN'} ${x.how ?? ''} ${x.status ?? ''} ${x.url.slice(0, 50)}${x.range ? ` [${x.range}]` : ''}`));
-const memory = () => { try { const pid = execSync("pgrep -f 'Tuo.app/Tuo' | head -1").toString().trim(); return `${Math.round(Number(execSync(`ps -o rss= -p ${pid}`).toString()) / 1024)} MB`; } catch { return '?'; } };
+const memory = () => { try { const pid = execSync("pgrep -f 'MonkTV.app/MonkTV' | head -1").toString().trim(); return `${Math.round(Number(execSync(`ps -o rss= -p ${pid}`).toString()) / 1024)} MB`; } catch { return '?'; } };
 
 /** stop() → open the next one at once: what was still open on the wire when stop() answered. */
 async function zaps(label, url, n, gap, one) {

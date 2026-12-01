@@ -2,7 +2,7 @@
 // A row's command is kept without anything temporary or secret, as `<command>#tuo:<solution>:<0|1>` (1 = the URL is
 // played as it is). The solution prefix goes to the end because the store only recognises credentials in the path of a
 // stored value that starts with its scheme.
-import { parseUrl } from '@tuo/source-core';
+import { parseUrl } from '@monktv/source-core';
 import type { StalkerCfg } from './descriptor';
 import { StalkerError, sameOrigin } from './portal';
 

@@ -1,7 +1,7 @@
 {
-  "name": "@tuo/player-native",
+  "name": "@monktv/player-native",
   "version": "0.1.0",
-  "description": "Android runtime of @tuo/player: createNativePlayer and one video surface on react-native-video 6 (Media3), used through its documented props and ref commands.",
+  "description": "Android runtime of @monktv/player: createNativePlayer and one video surface on react-native-video 6 (Media3), used through its documented props and ref commands.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -30,7 +30,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@tuo/player-core": "workspace:0.1.0"
+    "@monktv/player-core": "workspace:0.1.0"
   },
   "peerDependencies": {
     "react": "^19.0.0",

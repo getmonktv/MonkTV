@@ -1,6 +1,6 @@
 // The install URL of an add-on: the URL of its manifest. Its path and query can hold the user's configuration (keys,
 // tokens), so THE WHOLE URL IS A SECRET: it belongs in the secret store. Everywhere else the app uses the id and the host.
-import { fnv1a32, parseUrl } from '@tuo/source-core';
+import { fnv1a32, parseUrl } from '@monktv/source-core';
 
 export type InstallUrlProblem =
   | 'invalid-url'

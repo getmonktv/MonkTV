@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { detectInput } from '@tuo/source-core';
-import type { BuildTarget, SourceDescriptor } from '@tuo/source-core';
+import { detectInput } from '@monktv/source-core';
+import type { BuildTarget, SourceDescriptor } from '@monktv/source-core';
 import { stalkerDescriptor, validateMac } from '../src/descriptor';
 
 const B = 'http://portal.example.test:8080';

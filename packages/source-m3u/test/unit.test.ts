@@ -1,7 +1,7 @@
 // rid rule table (§2.1), descriptor detect table (§2.3), scanner details and the resolver.
 import { describe, expect, it } from 'vitest';
-import { Ext, INGEST_LIMITS, createLessonStore, createMemoryKv, fnv1a32, ridFromSeriesName, stripCredentials } from '@tuo/source-core';
-import type { RowView } from '@tuo/source-core';
+import { Ext, INGEST_LIMITS, createLessonStore, createMemoryKv, fnv1a32, ridFromSeriesName, stripCredentials } from '@monktv/source-core';
+import type { RowView } from '@monktv/source-core';
 import { m3uDescriptor } from '../src/descriptor';
 import { resolveUrl } from '../src/ingest';
 import { m3uResolver, expandCatchup } from '../src/resolver';
@@ -175,7 +175,7 @@ describe('resolver', () => {
     const tpl = [{ id: 2, pattern: '{base}/live/{u}/{p}/{id}.{ext}', base: X, secret: 'xtream-pair', pair: { u: 'u1', p: 'p@ss/1' } }];
     const s = await m3uResolver.resolve({ ref, row }, ctx(tpl) as any);
     expect(s).toMatchObject({ id: 'src_aaaaaaaaaaaa|live|1201', url: `${X}/live/u1/${P}/1201.ts`, live: true, hints: { filename: '1201.ts' },
-      metadata: { title: 'A', artworkUrl: 'http://img.example.test/a.png' }, meta: { tuo: ref } });
+      metadata: { title: 'A', artworkUrl: 'http://img.example.test/a.png' }, meta: { monktv: ref } });
     await expect(m3uResolver.resolve({ ref, row }, ctx(undefined) as any)).rejects.toThrow(/locator/);
   });
   it('an extension-less Xtream short URL in a live row gets a ts hint (MPEG-TS engine, not <video> + Range), no request', async () => {

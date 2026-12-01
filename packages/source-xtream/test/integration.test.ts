@@ -1,8 +1,8 @@
 // Integration against the local mock (tests/iptv-mock/server.mjs). Synthetic data only; no provider is contacted.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createAccountMeter, createHttpRouter, createRedactingLogger } from '@tuo/source-core';
-import type { FetchLike, LiveRow, MediaKind, MovieRow, SourceContext } from '@tuo/source-core';
-import { runSourceConformance } from '@tuo/source-core/testing';
+import { createAccountMeter, createHttpRouter, createRedactingLogger } from '@monktv/source-core';
+import type { FetchLike, LiveRow, MediaKind, MovieRow, SourceContext } from '@monktv/source-core';
+import { runSourceConformance } from '@monktv/source-core/testing';
 // @ts-ignore -- plain ESM module without types
 import { startMock } from '../../../tests/iptv-mock/server.mjs';
 import { xtreamSource } from '../src/index';

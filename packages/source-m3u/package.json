@@ -1,7 +1,7 @@
 {
-  "name": "@tuo/source-m3u",
+  "name": "@monktv/source-m3u",
   "version": "0.1.0",
-  "description": "Streaming M3U / M3U_plus source plugin for @tuo/source-core.",
+  "description": "Streaming M3U / M3U_plus source plugin for @monktv/source-core.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -31,11 +31,11 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "peerDependencies": {
-    "@tuo/source-core": "workspace:^0.1.0",
-    "@tuo/player-core": "workspace:^0.1.0"
+    "@monktv/source-core": "workspace:^0.1.0",
+    "@monktv/player-core": "workspace:^0.1.0"
   },
   "devDependencies": {
-    "@tuo/source-core": "workspace:0.1.0",
-    "@tuo/player-core": "workspace:0.1.0"
+    "@monktv/source-core": "workspace:0.1.0",
+    "@monktv/player-core": "workspace:0.1.0"
   }
 }

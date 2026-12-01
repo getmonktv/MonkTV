@@ -7,7 +7,7 @@
 // (RAW/HEVC/FHD) normalize to their base name. Candidates come from a token map keyed by signature + the first three
 // letters of each word, so a query only scores names with the same numbers that share a word start ("nat geo" still
 // finds "national geographic", "discovery chanel" finds "discovery channel").
-import { isSeparatorName, jaroWinkler, normalizeChannelName } from '@tuo/source-core';
+import { isSeparatorName, jaroWinkler, normalizeChannelName } from '@monktv/source-core';
 import type { ChannelNameIndex, ChannelNameMatch } from './types';
 
 const AUTO = 0.92, SUGGEST = 0.74;

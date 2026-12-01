@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import type { ByteChunk, ByteReaderLike, EpgProgram } from '@tuo/source-core';
+import type { ByteChunk, ByteReaderLike, EpgProgram } from '@monktv/source-core';
 import type { ChannelNameMatch, EpgSink } from '../src/index';
 
 export const enc = new TextEncoder();

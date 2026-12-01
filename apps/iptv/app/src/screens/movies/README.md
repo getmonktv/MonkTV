@@ -2,7 +2,7 @@
 
 The five screens in `screens/{home,movies,series,detail,search}` code against `src/contracts` through `useServices()` and
 `src/focus`. They never import `player/` or `platform/`, and from `data/` only its small pure helpers.
-`@tuo/meta-core` is used for `imageUrl()` only, and `@tuo/source-core` for `cleanTitle`/`titlesAgree` (the helpers the store's derive pass uses).
+`@monktv/meta-core` is used for `imageUrl()` only, and `@monktv/source-core` for `cleanTitle`/`titlesAgree` (the helpers the store's derive pass uses).
 
 ## Layout
 

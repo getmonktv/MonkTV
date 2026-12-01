@@ -1,8 +1,8 @@
-// @tuo/player-subs-ass: optional ASS/SSA renderer (Q4) built on JASSUB, used unmodified through its documented
+// @monktv/player-subs-ass: optional ASS/SSA renderer (Q4) built on JASSUB, used unmodified through its documented
 // options. The worker and WASM files ship as separate, replaceable files: the app passes their URLs
 // (workerUrl / wasmUrl / modernWasmUrl), they are never inlined. JASSUB is LGPL-2.1-or-later: see THIRD_PARTY_NOTICES.
 // Not referenced by the tizen/webos presets: ASS on TV stays disabled until device-tested.
-import type { AbortSignalLike, MediaElementLike, SubtitleInput, SubtitleRenderer, TextTrack } from '@tuo/player-core';
+import type { AbortSignalLike, MediaElementLike, SubtitleInput, SubtitleRenderer, TextTrack } from '@monktv/player-core';
 
 export interface AssRendererOptions {
   /** URL of jassub/dist/worker/worker.js, served as a separate file (e.g. Vite: import workerUrl from 'jassub/dist/worker/worker.js?url'). */

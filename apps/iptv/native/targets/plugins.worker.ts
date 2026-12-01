@@ -1,9 +1,9 @@
 // Sync-side plugins of the native builds ('#app-plugins/worker'): they run on the JS thread.
-import { jellyfinSource } from '@tuo/source-jellyfin';
-import { m3uSource } from '@tuo/source-m3u';
-import { xtreamSource } from '@tuo/source-xtream';
-import { stalkerSource } from '@tuo/source-stalker';
-import type { AppPluginsWorker, SourceDescriptor, SourcePlugin } from '@tuo/source-core';
+import { jellyfinSource } from '@monktv/source-jellyfin';
+import { m3uSource } from '@monktv/source-m3u';
+import { xtreamSource } from '@monktv/source-xtream';
+import { stalkerSource } from '@monktv/source-stalker';
+import type { AppPluginsWorker, SourceDescriptor, SourcePlugin } from '@monktv/source-core';
 import { target } from './target';
 
 const roots: Readonly<Record<string, SourcePlugin>> = {

@@ -1,8 +1,8 @@
 // Stream objects (docs/api/responses/stream.md): only `url` with http(s) is kept, the rest is counted by reason. The
 // verdict and the player source come from this data alone: nothing here makes a request.
-import { classifyFinalUrl, parseUrl } from '@tuo/source-core';
-import { extensionOf } from '@tuo/player-core';
-import type { PlayerSource, SubtitleFormat, SubtitleInput } from '@tuo/player-core';
+import { classifyFinalUrl, parseUrl } from '@monktv/source-core';
+import { extensionOf } from '@monktv/player-core';
+import type { PlayerSource, SubtitleFormat, SubtitleInput } from '@monktv/player-core';
 import { count, field, httpUrl, isObject, strings, text } from './read';
 import type { Json } from './read';
 
@@ -129,7 +129,7 @@ export function parseStreams(json: unknown): StreamList | undefined {
 
 // ── Verdict and player source ───────────────────────────────────────────────
 
-/** A BuildTarget of @tuo/source-core fits. */
+/** A BuildTarget of @monktv/source-core fits. */
 export interface StreamTarget {
   canSetForbiddenHeaders: boolean;
   /** Protocol of the page ('https:'). Omitted where there is none. */
@@ -151,7 +151,7 @@ const FORBIDDEN = ['accept-charset', 'accept-encoding', 'access-control-request-
   'transfer-encoding', 'upgrade', 'via', 'user-agent'];
 /**
  * Whether a page cannot set this request header: https://fetch.spec.whatwg.org/#forbidden-request-header, plus
- * User-Agent, which left that list but which no engine of @tuo/player-web can send (PlayerSource.userAgent).
+ * User-Agent, which left that list but which no engine of @monktv/player-web can send (PlayerSource.userAgent).
  */
 export function isForbiddenHeader(name: string, value = ''): boolean {
   const n = name.toLowerCase();

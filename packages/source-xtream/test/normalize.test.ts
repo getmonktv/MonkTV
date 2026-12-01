@@ -1,8 +1,8 @@
 // Normalizers against the user-scale synthetic fixture (fixtures/iptv), and the Node ingest budget
 // (parse + normalize + emit of the user-scale catalog ≤ 1.5 s, DESIGN §6) over an in-memory transport.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createHttpRouter, createRedactingLogger, Ext, RowFlag } from '@tuo/source-core';
-import type { FetchLike, LiveRow, MovieRow, ResponseLike, SeriesRow, SourceContext } from '@tuo/source-core';
+import { createHttpRouter, createRedactingLogger, Ext, RowFlag } from '@monktv/source-core';
+import type { FetchLike, LiveRow, MovieRow, ResponseLike, SeriesRow, SourceContext } from '@monktv/source-core';
 // @ts-ignore -- plain ESM module without types
 import { generate } from '../../../fixtures/iptv/gen.mjs';
 import { xtreamSource } from '../src/index';

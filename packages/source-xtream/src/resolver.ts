@@ -1,9 +1,9 @@
-// @tuo/source-xtream/resolver: UI-thread PlayResolver, pure: no network per zap (DESIGN §2.3, §2.6).
+// @monktv/source-xtream/resolver: UI-thread PlayResolver, pure: no network per zap (DESIGN §2.3, §2.6).
 // Play URLs are built from the credential record at play time (credentials path-encoded, ARVIO
 // IptvPlaybackUrlResolver.kt:18-33); scheme, port and sub-path of the typed base are kept.
-import type { PlayerSource, SourceMeta } from '@tuo/player-core';
-import { LESSON_TTL, extName, formatTimeshiftStart, serverLocalParts } from '@tuo/source-core';
-import type { PlayRequest, PlayResolver, ResolveContext } from '@tuo/source-core';
+import type { PlayerSource, SourceMeta } from '@monktv/player-core';
+import { LESSON_TTL, extName, formatTimeshiftStart, serverLocalParts } from '@monktv/source-core';
+import type { PlayRequest, PlayResolver, ResolveContext } from '@monktv/source-core';
 import type { XtreamCfg } from './descriptor';
 
 type Fmt = 'm3u8' | 'ts';
@@ -89,7 +89,7 @@ function build(req: PlayRequest, ctx: ResolveContext<XtreamCfg>): PlayerSource {
   }
   const src: PlayerSource = {
     id, url, live, hints: { filename: file }, metadata: { title: row.name },
-    meta: { tuo: ref } as SourceMeta,
+    meta: { monktv: ref } as SourceMeta,
     // No `refresh`: Xtream URLs are static, so a refresh would hand the same URL back and the player would reopen it at
     // once after a 401/403/404 (an extra connection on a panel that just refused, ARVIO #866 point 1).
   };

@@ -1,10 +1,10 @@
 // Shared e2e helpers: open the app muted, drive onboarding through the real UI, read the mock's /__stats, press keys
-// with the DESIGN §5.14 codes. The `window.__tuo` debug handle is only read (worker, sync, playback state).
+// with the DESIGN §5.14 codes. The `window.__monktv` debug handle is only read (worker, sync, playback state).
 import { expect, type Page } from '@playwright/test';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
-export interface Tuo {
+export interface TestHook {
   data: {
     thread(): 'worker' | 'ui' | undefined; ready: Promise<unknown>; sources(): { id: string; plugin: string; upgrade?: unknown }[]; activeSource(): string | undefined;
     section(s: string, k: string): { count: number } | undefined;
@@ -15,14 +15,14 @@ export interface Tuo {
   /** norigin's current focus key (read-only). */
   focus: { current(): string };
 }
-declare global { interface Window { __tuo?: Tuo } }
+declare global { interface Window { __monktv?: TestHook } }
 
 export const env = {
-  mock: () => process.env.TUO_E2E_MOCK!,
-  mockHttps: () => process.env.TUO_E2E_MOCK_HTTPS!,
-  app: () => process.env.TUO_E2E_APP!,
-  appHttps: () => process.env.TUO_E2E_APP_HTTPS!,
-  dist: () => process.env.TUO_E2E_DIST!,
+  mock: () => process.env.MONKTV_E2E_MOCK!,
+  mockHttps: () => process.env.MONKTV_E2E_MOCK_HTTPS!,
+  app: () => process.env.MONKTV_E2E_APP!,
+  appHttps: () => process.env.MONKTV_E2E_APP_HTTPS!,
+  dist: () => process.env.MONKTV_E2E_DIST!,
 };
 
 /** Synthetic mock credentials (tests/iptv-mock defaults), never real ones. */
@@ -37,8 +37,8 @@ export function fileUrl(target: 'tizen' | 'webos'): string { return `${pathToFil
 
 export async function openApp(page: Page, url: string): Promise<void> {
   await page.goto(url);
-  await page.waitForFunction(() => !!window.__tuo);
-  await page.evaluate(() => window.__tuo!.data.ready);
+  await page.waitForFunction(() => !!window.__monktv);
+  await page.evaluate(() => window.__monktv!.data.ready);
 }
 
 /** Onboarding up to the §3 result; returns the outcome test id (`outcome-<id>`). `preview`: text the pre-submit detection must show. */
@@ -63,14 +63,14 @@ export async function finishOnboarding(page: Page): Promise<void> {
 
 export async function waitLiveRows(page: Page, timeout = 60_000): Promise<void> {
   await page.waitForFunction(() => {
-    const d = window.__tuo!.data; const s = d.activeSource();
+    const d = window.__monktv!.data; const s = d.activeSource();
     return !!s && (d.section(s, 'live')?.count ?? 0) > 0;
   }, undefined, { timeout });
   await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible({ timeout });
 }
 
 export async function waitIdle(page: Page, timeout = 120_000): Promise<void> {
-  await page.waitForFunction(() => window.__tuo!.data.sync.status().phase === 'idle', undefined, { timeout });
+  await page.waitForFunction(() => window.__monktv!.data.sync.status().phase === 'idle', undefined, { timeout });
 }
 
 /** Full cold start: onboarding with `link`, Live rows visible, sync idle. */

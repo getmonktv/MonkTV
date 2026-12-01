@@ -1,7 +1,7 @@
 // Shared snapshot loading plus the UI-thread paths (DESIGN §2.2 ownership table, §5.8 startup): readHotDirect reads
 // the manifest and the hot columns straight from the backend; exportHot/sectionFromExport move hot columns from the
 // worker to the UI as transferable copies.
-import type { MediaKind, SourceId } from '@tuo/source-core';
+import type { MediaKind, SourceId } from '@monktv/source-core';
 import { bufToJson } from './bytes';
 import { colType, colsOfTier, columnLoader, loadColumns, tierOf, toBuf, view, type ChunkReader, type ColValue, type Tier } from './columns';
 import { SectionImpl, type Cols } from './section';

@@ -3,7 +3,7 @@
 // what add-ons receive. Nothing plays by default. The rule of who may be asked and shown is in addons/runtime.ts.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { SkipReason, StreamIssue, StreamRequest } from '@tuo/stremio-addon';
+import type { SkipReason, StreamIssue, StreamRequest } from '@monktv/stremio-addon';
 import { savedAddons } from '../../addons/saved';
 import { addonStrings, failureText } from '../../addons/strings';
 import {

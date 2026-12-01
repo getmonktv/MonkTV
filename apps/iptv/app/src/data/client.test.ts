@@ -3,9 +3,9 @@
 // port, storage warnings, and which hot sections it asks for.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessageChannel } from 'node:worker_threads';
-import { createCatalogStore, migrateUser, sectionFromExport, SNAPSHOT_FORMAT, type HotExport } from '@tuo/catalog-store';
-import { createMemoryBackend, type MemoryBackend } from '@tuo/catalog-store/memory';
-import type { ItemKey, MediaKind, SourceRecord } from '@tuo/source-core';
+import { createCatalogStore, migrateUser, sectionFromExport, SNAPSHOT_FORMAT, type HotExport } from '@monktv/catalog-store';
+import { createMemoryBackend, type MemoryBackend } from '@monktv/catalog-store/memory';
+import type { ItemKey, MediaKind, SourceRecord } from '@monktv/source-core';
 import { bootDataPort, createDataClient, PING_TIMEOUT_MS } from './client';
 import { createRpcClient, localPortPair, serveRpc, type HostImpl, type PortLike } from './rpc';
 import { createDataHost } from './worker-main';

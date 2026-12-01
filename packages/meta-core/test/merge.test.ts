@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mergeMeta } from '../src/index';
 import type { MetaRecord } from '../src/index';
-import type { MovieDetail, SeriesDetail } from '@tuo/source-core';
+import type { MovieDetail, SeriesDetail } from '@monktv/source-core';
 
 const provider: MovieDetail = {
   ref: { source: 'src_x', kind: 'movie', rid: 7 }, plot: 'Trama italiana del fornitore.', cast: ['Attore Uno', 'Attore Due'],

@@ -4,7 +4,7 @@
 // a full search: the previous last term must be ≥ 5 chars and contain a non-digit (shorter terms get stricter rules,
 // digit-only terms match exactly), or the extension must start a new term.
 import uFuzzy from '@leeoniya/ufuzzy';
-import { foldAscii } from '@tuo/source-core';
+import { foldAscii } from '@monktv/source-core';
 
 export const MAX_PER_SECTION = 50;
 /** Above this many filtered matches the ranking pass (uf.info/sort) is skipped and provider order is kept. */

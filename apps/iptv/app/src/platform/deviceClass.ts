@@ -2,7 +2,7 @@
 // the platform version API and kept in the build's BuildTarget; it only selects ingest limits, image sizes and the norigin
 // key throttle. When the version cannot be read (no platform API, e.g. inside the data worker, or webOS without the
 // webOSTV.js library) the answer is `tv-low`, the safe side for memory and decode budgets.
-import type { DeviceClass } from '@tuo/source-core';
+import type { DeviceClass } from '@monktv/source-core';
 
 interface TizenLike { systeminfo?: { getCapability?(key: string): unknown } }
 

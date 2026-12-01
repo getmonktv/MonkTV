@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { makeError, resolveRecovery } from '@tuo/player-core';
+import { makeError, resolveRecovery } from '@monktv/player-core';
 import { isCrossOrigin, networkMessage } from '../src/engines/common';
 import { mapHlsError, type HlsErrorLike } from '../src/engines/map-hlsjs';
 import { mapShakaError, type ShakaErrorLike } from '../src/engines/map-shaka';

@@ -1,7 +1,7 @@
 // Our TMDB wire types must accept what tmdb-ts (2.3.0, devDependency, types only) says TMDB returns.
 import { describe, expectTypeOf, it } from 'vitest';
 import type { AlternativeTitles, Credits, ExternalIds, FindResult, Images, Movie, MovieDetails, Search, Translations, TrendingResults, TV, TvShowDetails, Videos } from 'tmdb-ts';
-import type { MetaProvider, MetaProviderEntry } from '@tuo/meta-core';
+import type { MetaProvider, MetaProviderEntry } from '@monktv/meta-core';
 import type {
   TmdbAltTitles, TmdbCredits, TmdbExternalIds, TmdbFindResult, TmdbImages, TmdbMovieDetails, TmdbMovieResult, TmdbSearch, TmdbTranslations, TmdbTvDetails, TmdbTvResult, TmdbVideos,
 } from '../src/index';

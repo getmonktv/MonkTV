@@ -3,11 +3,11 @@
 // One download feeds live, movie, series (derived from episodes) and the episode sink in the same pass.
 import {
   Ext, RowFlag, buildFromTemplate, extFromString, isSeparatorName, parseXtreamStreamPath, ridFromM3uEntry, ridFromSeriesName, templateOf,
-} from '@tuo/source-core';
+} from '@monktv/source-core';
 import type {
   CatalogSinks, Category, CatchupSpec, EpisodeRow, IngestLimits, LiveRow, Locator, MediaKind, MovieRow, PlayExtras, RemoteId,
   SeriesRow, SyncReport, UrlTemplate,
-} from '@tuo/source-core';
+} from '@monktv/source-core';
 import { headerPairs, scanLine, splitOpt, splitPipe } from './scan';
 import type { Attrs } from './scan';
 

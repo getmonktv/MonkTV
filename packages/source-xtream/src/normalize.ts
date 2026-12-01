@@ -1,10 +1,10 @@
 // Normalizers for player_api.php JSON (DESIGN §2.1, R-data §3): Xtream mixes strings and numbers for the same field,
 // uses "0" / "" / null for "absent", carries junk container extensions and separator channels. Everything here is
 // defensive and allocation-light: one pass per row, no regex per field except the separator check on live names.
-import { RowFlag, decodeBase64Utf8, extFromString, isSeparatorName, serverOffsetMin } from '@tuo/source-core';
+import { RowFlag, decodeBase64Utf8, extFromString, isSeparatorName, serverOffsetMin } from '@monktv/source-core';
 import type {
   AccountInfo, Category, EpgProgram, Episode, ItemRef, LiveRow, MovieDetail, MovieRow, RemoteId, Season, SeriesDetail, SeriesRow,
-} from '@tuo/source-core';
+} from '@monktv/source-core';
 
 export type J = Record<string, unknown>;
 /** category_id (string) → index into the Category[] handed to `sink.categories()`. */

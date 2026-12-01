@@ -97,7 +97,7 @@ Per ogni limite: come fanno loro, poi la nostra strada. Le strade sono di tre ti
 
 **Come fanno.** Nuvio usa un fork di MPVKit, Swiftfin usa MPVUI (libmpv, un solo maintainer, scartata), VLC usa VLCKit. Stremio passa dal server di streaming.
 
-**Strada per noi.** (a) VLCKit 3 (MobileVLCKit 3.7.5 / TVVLCKit 3.7.4) tramite expo-libvlc-player, come motore di ripiego. Serve la firma dell'utente (decisione 2) e un parere legale sulla LGPL. Stima 4-6 giorni per il cambio motore in `@tuo/player`.
+**Strada per noi.** (a) VLCKit 3 (MobileVLCKit 3.7.5 / TVVLCKit 3.7.4) tramite expo-libvlc-player, come motore di ripiego. Serve la firma dell'utente (decisione 2) e un parere legale sulla LGPL. Stima 4-6 giorni per il cambio motore in `@monktv/player`.
 
 ### L8 iOS/tvOS: http in chiaro
 
@@ -162,7 +162,7 @@ Per ogni limite: come fanno loro, poi la nostra strada. Le strade sono di tre ti
 
 **Come fanno.** ARVIO usa il Cast SDK su Android e, sul web, Remote Playback e il picker AirPlay di Safari. Swiftfin usa google-cast-ios-sdk 4.8.6 e AirPlay. Stremio transcodifica sempre col server prima del cast.
 
-**Strada per noi.** (a) Le librerie sono già scelte: react-native-google-cast (Android, iOS), Cast Web Sender, Remote Playback API, AirPlay con `allowsExternalPlayback`. Bisogna solo attivarle e collegarle a `@tuo/player`. 3-5 giorni. Limite onesto: senza transcodifica il Chromecast riceve solo formati che sa leggere.
+**Strada per noi.** (a) Le librerie sono già scelte: react-native-google-cast (Android, iOS), Cast Web Sender, Remote Playback API, AirPlay con `allowsExternalPlayback`. Bisogna solo attivarle e collegarle a `@monktv/player`. 3-5 giorni. Limite onesto: senza transcodifica il Chromecast riceve solo formati che sa leggere.
 
 ### L23e DVR live / timeshift / catch-up
 

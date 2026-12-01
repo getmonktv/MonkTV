@@ -53,7 +53,7 @@ for (const [p, peers] of Object.entries(PRESET_PEERS)) {
   check(mod.caps.id === p, `presets/${p} uses caps table '${mod.caps.id}'`);
 }
 const ass = await import(resolve(root, 'packages/player-subs-ass/dist/index.js'));
-check(typeof ass.assRenderer === 'function', '@tuo/player-subs-ass imports with jassub missing (jassub is loaded lazily)');
+check(typeof ass.assRenderer === 'function', '@monktv/player-subs-ass imports with jassub missing (jassub is loaded lazily)');
 
 // Every package with an exports map: each subpath's files exist, the module imports, and it exports something
 // (the player peers above stay blocked, so no entry may need one at import time).
@@ -68,7 +68,7 @@ for (const dir of readdirSync(resolve(root, 'packages')).sort()) {
     const js = resolve(root, 'packages', dir, target.import);
     const dts = resolve(root, 'packages', dir, target.types);
     if (!existsSync(js) || !existsSync(dts)) { check(false, `${label}: ${existsSync(js) ? '' : target.import + ' '}${existsSync(dts) ? '' : target.types} missing`); continue; }
-    if (label === '@tuo/player-native/surface') { check(true, `${label} exists (imports react-native-video: Metro only)`); continue; }
+    if (label === '@monktv/player-native/surface') { check(true, `${label} exists (imports react-native-video: Metro only)`); continue; }
     try {
       const mod = await import(js);
       check(Object.keys(mod).length > 0, `${label} imports and has exports (${Object.keys(mod).length})`);

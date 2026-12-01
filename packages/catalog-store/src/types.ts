@@ -1,10 +1,10 @@
-// Contract types of @tuo/catalog-store, transcribed from docs/design/iptv-app.md §2.2 and §2.5.
+// Contract types of @monktv/catalog-store, transcribed from docs/design/iptv-app.md §2.2 and §2.5.
 // Helper types named by DESIGN but not spelled out (TtlCache, UserState, SearchHit, SearchToken, OpenReport, SortKey,
 // SearchOptions) are small structural types at the end of this file.
 import type {
   Category, CatalogSinks, EpgProgram, EpisodeKey, EpisodeRow, ItemKey, Locator, MediaKind, MovieDetail, PlayExtras, RemoteId,
   RowView, SeriesDetail, SourceId, SyncReport,
-} from '@tuo/source-core';
+} from '@monktv/source-core';
 
 // ── §2.2 Columnar snapshot ─────────────────────────────────────────────────
 
@@ -84,12 +84,12 @@ export interface Backend {  // the only per-platform part: ./idb, ./sqlite, ./me
 
 // ── Helper types (named by DESIGN, shapes chosen by w0-scaffold) ────────────
 
-/** Metadata id the `meta` cache is keyed by: a structural copy of @tuo/meta-core's MetaId. The store must not depend on
+/** Metadata id the `meta` cache is keyed by: a structural copy of @monktv/meta-core's MetaId. The store must not depend on
  *  the metadata layer (DESIGN §1.2), so the record type is CatalogStore's type parameter (the app binds
  *  `Partial<MetaRecord>` from meta-core). */
 export type MetaId = `tmdb:movie:${number}` | `tmdb:tv:${number}` | `imdb:${string}`;
 
-/** Structural copy of @tuo/epg-xmltv's EpgSink (DESIGN §2.5): the store must not depend on a plugin package. */
+/** Structural copy of @monktv/epg-xmltv's EpgSink (DESIGN §2.5): the store must not depend on a plugin package. */
 export interface EpgSink { channel(id: string, names: readonly string[], icon?: string): void;
                            programmes(batch: readonly EpgProgram[]): void | Promise<void> }
 

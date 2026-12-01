@@ -1,4 +1,4 @@
-# R-srt: SRT (and text-subtitle) parser for @tuo/player
+# R-srt: SRT (and text-subtitle) parser for @monktv/player
 
 Date: 2026-11-28. Scope: replace media-captions, which failed the Q2 maintenance gate (`docs/research/media-captions.md`).
 Targets: web, TV web (Tizen 2020+ / webOS 5+, Chromium 68-69), and RN.
@@ -8,7 +8,7 @@ Node 26.13.1, esbuild (`--bundle --minify --format=esm --platform=browser --targ
 
 ## Verdict
 
-**Adopt `subsrt-ts@2.1.3` (exact pin) in a separate lazy plugin package (`@tuo/player-subs-srt`).** It is the only candidate that is both
+**Adopt `subsrt-ts@2.1.3` (exact pin) in a separate lazy plugin package (`@monktv/player-subs-srt`).** It is the only candidate that is both
 maintained and free of Node built-ins. Our integration code converts its parsed captions to WebVTT text, and that text goes through
 the **existing `<track>` + blob-URL path** unchanged. Use `ass-compiler` for an ASS-to-plain-text fallback, not subsrt-ts.
 `subtitle` is out because it imports Node `stream`. `srt-parser-2` and `@plussub/srt-vtt-parser` fail the same maintenance gate as media-captions.
@@ -106,6 +106,6 @@ those cues are dropped silently.
 - Skip the conversion when the engine is Shaka: it already takes SRT natively via `addTextTrackAsync` (packages/player-web/src/engines/shaka-shared.ts:35, 171-184).
 - RN: react-native-video `externalSubtitles` lets Android/Media3 parse SRT natively. **iOS/tvOS accept only WebVTT sidecars** (react-native-video v7 docs, `externalSubtitles`: "iOS supports WebVTT only").
   The same converter is reused on iOS, and the VTT has to be served as a file or URL (separate task).
-- Packaging: `@tuo/player-subs-srt` loads `subsrt-ts` with a lazy `import()` and uses the documented default import (5.2 kB gz, only when an SRT sidecar exists). Add it to `tests/no-peer-imports.mjs`
+- Packaging: `@monktv/player-subs-srt` loads `subsrt-ts` with a lazy `import()` and uses the documented default import (5.2 kB gz, only when an SRT sidecar exists). Add it to `tests/no-peer-imports.mjs`
   so it never reaches the root entries. The 1.0 kB deep import is tempting, but `dist/format/srt.js` is not a documented entry and the package has no `exports` map that promises it.
   The TV build polyfills `matchAll` through plugin-legacy/core-js (docs/decisions.md:16, 20), or we accept that the VTT parser is not used on that path.

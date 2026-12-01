@@ -1,6 +1,6 @@
 // Test only: the real add-on service over a fake fetch (jsdom's AbortSignal does not fit Node's fetch). Each add-on is
 // https://<name>.example.org/S3cretConf/manifest.json. Every request is recorded; any other URL is an error.
-import type { FetchLike } from '@tuo/source-core';
+import type { FetchLike } from '@monktv/source-core';
 import type { AddonInfo, AppServices } from '../contracts';
 import { PREF } from '../settings/prefs';
 import { createSettingsBackend, type ShellSettings } from '../settings/backend';

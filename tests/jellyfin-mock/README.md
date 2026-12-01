@@ -1,6 +1,6 @@
 # Mock Jellyfin server
 
-`server.mjs` is a Node-only mock (no dependencies) with deterministic synthetic data for `@tuo/source-jellyfin`.
+`server.mjs` is a Node-only mock (no dependencies) with deterministic synthetic data for `@monktv/source-jellyfin`.
 
 ```js
 import { start, USER, PASSWORD } from './server.mjs';

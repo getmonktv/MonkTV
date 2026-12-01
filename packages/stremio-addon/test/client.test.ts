@@ -3,8 +3,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 // @ts-ignore -- plain ESM module without types
 import { HASH, MANIFESTS, start } from '../../../tests/stremio-mock/server.mjs';
-import { createHttpRouter } from '@tuo/source-core';
-import type { FetchLike, HttpRouter, ResponseLike } from '@tuo/source-core';
+import { createHttpRouter } from '@monktv/source-core';
+import type { FetchLike, HttpRouter, ResponseLike } from '@monktv/source-core';
 import { catalogRequest, createAddonClient, parseInstallUrl, parseManifest, streamVerdict, toPlayerSource } from '../src/index';
 import type { AddonClientOptions, AddonInstall, AddonStreams, InstalledAddon, StreamRequest } from '../src/index';
 

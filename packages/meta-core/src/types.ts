@@ -1,7 +1,7 @@
-// Contract types of @tuo/meta-core, transcribed from docs/design/iptv-app.md §4.3 and §2.3 (SubtitleProvider).
+// Contract types of @monktv/meta-core, transcribed from docs/design/iptv-app.md §4.3 and §2.3 (SubtitleProvider).
 // `mergeMeta` is transcribed in src/index.ts. No DOM lib.
-import type { AbortSignalLike, SubtitleInput } from '@tuo/player-core';
-import type { CleanTitle, DeviceClass, HttpRouter, MovieDetail, SeriesDetail, SettingField } from '@tuo/source-core';
+import type { AbortSignalLike, SubtitleInput } from '@monktv/player-core';
+import type { CleanTitle, DeviceClass, HttpRouter, MovieDetail, SeriesDetail, SettingField } from '@monktv/source-core';
 
 export type { CleanTitle, DeviceClass };
 
@@ -76,7 +76,7 @@ export interface MetaProviderDescriptor { label: string; needsKey: boolean; sett
   optIn?: boolean;
   disclosure?: string }
 
-// ── §2.3 Subtitle providers (contract in @tuo/meta-core; first plugin later) ──
+// ── §2.3 Subtitle providers (contract in @monktv/meta-core; first plugin later) ──
 
 export interface SubtitleProvider { readonly id: string; readonly apiVersion: 1; readonly needsKey: boolean;
   readonly settings: readonly SettingField[]; readonly secrets: readonly string[];

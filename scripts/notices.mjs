@@ -12,7 +12,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const YEAR = 2026;
 const MIT = `MIT License
 
-Copyright (c) ${YEAR} @tuo/player authors
+Copyright (c) ${YEAR} @monktv/player authors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -105,7 +105,7 @@ function notices(entries, header) {
 const args = process.argv.slice(2);
 if (args[0] === '--bundle') {
   const dist = resolve(args[1]);
-  const pkgs = [...bundlePackages(dist).keys()].filter((n) => !n.startsWith('@tuo/')).sort();
+  const pkgs = [...bundlePackages(dist).keys()].filter((n) => !n.startsWith('@monktv/')).sort();
   const roots = bundlePackageRoots(dist);
   // Resolve from the real path in the sourcemap first: transitive deps of @vitejs/plugin-legacy (core-js, systemjs)
   // live only in the pnpm store, not in a top-level node_modules.
@@ -123,14 +123,14 @@ if (args[0] === '--bundle') {
     const entries = [];
     const seen = new Set();
     const walk = (name, from, kind) => {
-      if (name.startsWith('@tuo/') || seen.has(name)) return;
+      if (name.startsWith('@monktv/') || seen.has(name)) return;
       seen.add(name);
       const info = installed(name, from);
       entries.push({ name, kind, info });
       if (info) for (const dep of Object.keys(info.json.dependencies ?? {})) walk(dep, realpathSync(info.dir), `dependency of ${name}`);
     };
     for (const name of Object.keys(json.dependencies ?? {})) walk(name, dir, 'dependency');
-    for (const name of Object.keys(json.peerDependencies ?? {})) if (!name.startsWith('@tuo/')) entries.push({ name, kind: 'optional peer', info: installed(name, dir) });
+    for (const name of Object.keys(json.peerDependencies ?? {})) if (!name.startsWith('@monktv/')) entries.push({ name, kind: 'optional peer', info: installed(name, dir) });
     writeFileSync(join(dir, 'THIRD_PARTY_NOTICES'), notices(entries, `${json.name} is MIT licensed (see LICENSE). Third-party packages it depends on or loads as optional peers: ${entries.length ? entries.map((e) => e.name).join(', ') : 'none'}.`));
     console.log(`${json.name}: LICENSE + THIRD_PARTY_NOTICES (${entries.map((e) => `${e.name} ${e.info?.json.license}`).join(', ') || 'no third-party deps'})`);
   }

@@ -1,8 +1,8 @@
-// @tuo/source-jellyfin root entry: worker side. Sign-in, paged library sync and details.
-import { isHttpError, newSourceId } from '@tuo/source-core';
+// @monktv/source-jellyfin root entry: worker side. Sign-in, paged library sync and details.
+import { isHttpError, newSourceId } from '@monktv/source-core';
 import type {
   AbortSignalLike, HttpResult, ItemRef, MovieDetail, ProbeResult, RowView, SeriesDetail, SourceContext, SourcePlugin, SyncSession,
-} from '@tuo/source-core';
+} from '@monktv/source-core';
 import { FG_TIMEOUT_MS, getJson, itemsOf } from './api';
 import type { J } from './api';
 import { jellyfinDescriptor } from './descriptor';

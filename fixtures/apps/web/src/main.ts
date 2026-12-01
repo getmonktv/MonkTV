@@ -1,6 +1,6 @@
 // Fixture: the web packaged target imports only its preset (P5). CI inspects what the bundle contains.
-import { createPlayer } from '@tuo/player-web';
-import * as preset from '@tuo/player-web/presets/web';
+import { createPlayer } from '@monktv/player-web';
+import * as preset from '@monktv/player-web/presets/web';
 
 const player = createPlayer({ caps: preset.caps, engineOrder: preset.engineOrder, engines: preset.engines, muted: true });
 player.attach(document.getElementById('v') as HTMLVideoElement);

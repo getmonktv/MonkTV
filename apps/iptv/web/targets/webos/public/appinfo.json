@@ -1,10 +1,10 @@
 {
   "id": "com.tuo.iptv",
   "version": "0.1.0",
-  "vendor": "Tuo",
+  "vendor": "MonkTV",
   "type": "web",
   "main": "index.html",
-  "title": "Tuo IPTV",
+  "title": "MonkTV",
   "icon": "icon.png",
   "resolution": "1920x1080",
   "disableBackHistoryAPI": true,

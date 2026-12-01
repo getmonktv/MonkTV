@@ -1,10 +1,10 @@
 // DESIGN §3 detection table across the real m3u / xtream / stalker descriptors, as the web/TV builds wire them
 // (stalker root not in the build → available:false with 'transport-unsupported' on web/TV).
 import { describe, expect, it } from 'vitest';
-import { detectInput, type BuildTarget, type SourceDescriptor } from '@tuo/source-core';
-import { m3uDescriptor } from '@tuo/source-m3u/descriptor';
-import { xtreamDescriptor } from '@tuo/source-xtream/descriptor';
-import { stalkerDescriptor } from '@tuo/source-stalker/descriptor';
+import { detectInput, type BuildTarget, type SourceDescriptor } from '@monktv/source-core';
+import { m3uDescriptor } from '@monktv/source-m3u/descriptor';
+import { xtreamDescriptor } from '@monktv/source-xtream/descriptor';
+import { stalkerDescriptor } from '@monktv/source-stalker/descriptor';
 
 const WEB: BuildTarget = { id: 'web', liveFormats: ['m3u8', 'ts'], canSetForbiddenHeaders: false, corsApplies: true, deviceClass: 'desktop' };
 const TIZEN: BuildTarget = { id: 'tizen', liveFormats: ['m3u8', 'ts'], canSetForbiddenHeaders: false, corsApplies: true, deviceClass: 'tv' };

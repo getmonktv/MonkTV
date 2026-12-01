@@ -4,7 +4,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Image, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
-import { imageUrl } from '@tuo/meta-core';
+import { imageUrl } from '@monktv/meta-core';
 import { setFocus } from '../../focus';
 import { useServices } from '../../services';
 import { usePublicAccess } from '../../content/public';

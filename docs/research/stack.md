@@ -1,4 +1,4 @@
-# R-stack: app stack for the IPTV/media app on top of @tuo/player
+# R-stack: app stack for the IPTV/media app on top of @monktv/player
 
 2026-11-28. Versions come from `npm view <pkg> time` and are pinned to releases published on or before 2026-11-14 (at least 2 weeks old). Weekly downloads come from api.npmjs.org (week 2026-11-20..26). Library behaviour comes from Context7 or the official docs, and the probes in §2 were run on this Mac. Peer evidence is cited as `peers/<repo>/path:line`, under `/private/tmp/claude-501/-Users-orls--t3-scratch-2026-11-25-con-gpui-si-puo-fare-4209d13d/2b259a50-45de-4605-8c62-38e11f9520f3/scratchpad/peers`.
 
@@ -17,7 +17,7 @@
 | UI state | `zustand@5.1.0` | same |
 | Remote data (TMDB, metadata plugins) | `@tanstack/react-query@5.107.1` | same |
 | Storage | `expo-sqlite@58.0.17`, with blobs and `expo-sqlite/kv-store` | `idb-keyval@6.3.0` (IndexedDB blobs); `dexie@4.4.7` only if indexed queries become necessary |
-| Player | react-native-video path (engines.md §0, phase 2) | `@tuo/player-web` + `presets/{web,tizen,webos}` chosen at build time |
+| Player | react-native-video path (engines.md §0, phase 2) | `@monktv/player-web` + `presets/{web,tizen,webos}` chosen at build time |
 | Desktop | n/a | `electron@45.3.2` loading the `web` build. Packaging: `@electron-forge/cli@8.0.1` |
 | TV packaging | n/a | Tizen: `tizen package -t wgt` (Tizen Studio CLI, not on npm). webOS: `@webos-tools/cli@3.2.6` (`ares-package`) |
 
@@ -172,7 +172,7 @@ packages/player/
   packages/                      # existing: core, web, subs-ass (+ future player-native)
   packages/plugin-*/             # sources (m3u, xtream, stalker), metadata (tmdb...), subtitles: separate packages
   apps/iptv/
-    app/                         # @tuo-app/iptv: shared source, no bundler, no native deps
+    app/                         # @monktv-app/iptv: shared source, no bundler, no native deps
       package.json               # deps: zustand, @tanstack/react-query, @legendapp/list; peers: react, react-native
       src/
         screens/                 # home, live (ChannelList, EpgGrid), movies, series, detail, search, settings, player
@@ -181,7 +181,7 @@ packages/player/
         nav/                     # routes.ts (typed route model), useNav.native.ts (React Navigation) | useNav.web.ts (zustand stack + Back ladder; History API only in the `web` target)
         image/                   # Img.native.tsx (expo-image) | Img.web.tsx (<img>)
         storage/                 # kv.native.ts (expo-sqlite/kv-store) | kv.web.ts (localStorage); blobs.native.ts (expo-sqlite) | blobs.web.ts (idb-keyval)
-        player/                  # PlayerView.native.tsx (phase 2) | PlayerView.web.tsx (@tuo/player-web + '#tuo-preset')
+        player/                  # PlayerView.native.tsx (phase 2) | PlayerView.web.tsx (@monktv/player-web + '#monktv-preset')
         plugins/registry.ts      # imports '#app-plugins' (resolved per target)
       test/                      # vitest: nav stack, focus model, tmdb sizing, storage contract with fake stores
     native/                      # Expo app (Metro)
@@ -192,8 +192,8 @@ packages/player/
       targets/{phone,tv}/plugins.ts
       index.ts                   # registerRootComponent(Root)
     web/                         # Vite app
-      package.json               # react-dom, react-native-web, norigin, idb-keyval, @tuo/player-web (+ peers per preset), vite, plugins; electron + forge as devDeps
-      vite.config.ts             # --mode web|tizen|webos|vidaa|electron: alias react-native→react-native-web, '#tuo-preset', '#app-plugins';
+      package.json               # react-dom, react-native-web, norigin, idb-keyval, @monktv/player-web (+ peers per preset), vite, plugins; electron + forge as devDeps
+      vite.config.ts             # --mode web|tizen|webos|vidaa|electron: alias react-native→react-native-web, '#monktv-preset', '#app-plugins';
                                  # extensions ['.web.tsx','.web.ts',...]; legacy() only for tv modes; crossorigin strip; worker.format 'iife' for tv
       index.html                 # #root {display:flex} (§2.3)
       targets/

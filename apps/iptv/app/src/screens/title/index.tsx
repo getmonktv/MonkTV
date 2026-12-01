@@ -4,7 +4,7 @@
 // is never the default. While public content is locked the page is only the PIN.
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Text, View } from 'react-native';
-import { imageUrl } from '@tuo/meta-core';
+import { imageUrl } from '@monktv/meta-core';
 import { useServices } from '../../services';
 import { usePublicAccess } from '../../content/public';
 import type { ContentCard, ContentService, MetaId, MetaRecord, ScreenProps } from '../../contracts';

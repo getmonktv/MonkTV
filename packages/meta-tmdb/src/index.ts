@@ -1,13 +1,13 @@
-// @tuo/meta-tmdb: TMDB v3 MetaProvider over plain GETs with the user's key (DESIGN §4.1, §4.3, §4.4).
+// @monktv/meta-tmdb: TMDB v3 MetaProvider over plain GETs with the user's key (DESIGN §4.1, §4.3, §4.4).
 // No bundled key. `api_key` is a query parameter and no header is sent, so web/TV requests stay simple (no preflight).
 // Every request goes through MetaContext.http (the app's HttpRouter) behind a priority dispatcher (immediate 2 /
 // deferred 1 / background 1, one retry after a 429, when the router allows it). Failures are non-fatal: `[]` / `{}`
 // marked with failedResult.
 // The TMDB typings package is a root devDependency for type tests only and is never imported here.
-import { createPriorityDispatcher, failedResult, parseMetaId, scoreMatch, tmdbId } from '@tuo/meta-core';
+import { createPriorityDispatcher, failedResult, parseMetaId, scoreMatch, tmdbId } from '@monktv/meta-core';
 import type {
   ContentCard, ContentListId, ContentLists, ImageRef, MetaContent, MetaContext, MetaField, MetaId, MetaMatch, MetaProvider, MetaQuery, MetaRecord, PriorityDispatcher,
-} from '@tuo/meta-core';
+} from '@monktv/meta-core';
 import type { TmdbFindResult, TmdbImage, TmdbMovieDetails, TmdbMovieResult, TmdbSearch, TmdbTvDetails, TmdbTvResult } from './wire';
 
 export type * from './wire';

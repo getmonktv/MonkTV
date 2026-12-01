@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Episode, ItemRef, ProgressEntry } from '../../contracts';
-import { isWatchedProgress } from '@tuo/catalog-store';
+import { isWatchedProgress } from '@monktv/catalog-store';
 import { episodeKeyOf } from '../../data/item-key';
 import { fmt } from '../../lib/text';
 import { nextEpisode, nextUp, playTarget } from './progress';

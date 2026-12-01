@@ -1,7 +1,7 @@
 // BaseItemDto (PascalCase JSON) → rows and details. Image URLs never carry a token: the GET image routes of
 // ImageController have no [Authorize].
-import { Ext, RowFlag, extFromString } from '@tuo/source-core';
-import type { Episode, ItemRef, MovieDetail, MovieRow, Season, SeriesDetail, SeriesRow } from '@tuo/source-core';
+import { Ext, RowFlag, extFromString } from '@monktv/source-core';
+import type { Episode, ItemRef, MovieDetail, MovieRow, Season, SeriesDetail, SeriesRow } from '@monktv/source-core';
 import type { J } from './api';
 import { enc } from './resolver';
 

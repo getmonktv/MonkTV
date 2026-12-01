@@ -2,7 +2,7 @@
 // after 24 h when idle; never while playing or hidden; EPG refresh when the horizon is < now + 12 h or 12 h passed,
 // re-checked by a 30 min in-app timer (web TVs have no background tasks). Pure orchestration over injected steps and
 // the global timers, so it runs the same in the worker, in the in-thread fallback and under fake timers in tests.
-import type { SourceId } from '@tuo/source-core';
+import type { SourceId } from '@monktv/source-core';
 import type { SyncStatus } from '../contracts';
 
 export const LIST_TTL_MS = 24 * 3600_000;

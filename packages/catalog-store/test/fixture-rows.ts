@@ -1,8 +1,8 @@
 // Test adapter: the w1 synthetic catalog (fixtures/iptv) → normalized hot rows, the way a source plugin would emit
 // them (one row per VOD stream with all its categories, "0"/"" → undefined, separators flagged). Browser-safe: it only
 // takes the catalog object (Node tests get it from fixtures/iptv/gen.mjs, the browser page from lib/catalog.mjs).
-import { isSeparatorName, RowFlag } from '@tuo/source-core';
-import type { CatalogSinks, Category, LiveRow, Locator, MediaKind, MovieRow, SeriesRow } from '@tuo/source-core';
+import { isSeparatorName, RowFlag } from '@monktv/source-core';
+import type { CatalogSinks, Category, LiveRow, Locator, MediaKind, MovieRow, SeriesRow } from '@monktv/source-core';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Cat = any;

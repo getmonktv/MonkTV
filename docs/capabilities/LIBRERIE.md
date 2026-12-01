@@ -150,7 +150,7 @@ Tutte le versioni Media3 vanno allineate su un'unica versione. jellyfin-androidt
 
 ---
 
-## 4. Strato React Native (wrapper su cui costruisce `@tuo/player`)
+## 4. Strato React Native (wrapper su cui costruisce `@monktv/player`)
 
 Le due ricerche (iOS e React Native) davano verdetti opposti su react-native-video ed expo-video. La scelta per il pacchetto è **react-native-video 6.19.3 come wrapper principale, expo-video opzionale**. Motivo: il pacchetto deve servire Android, iOS e tvOS con un solo wrapper, e react-native-video copre più celle (sottotitoli esterni su Android, IMA, RTSP, DRM su entrambe le piattaforme). Le API delle tracce di expo-video non esistono su tvOS e expo-video non accetta sottotitoli esterni. Il ragionamento completo è in `engines.md`, sezione 0.
 

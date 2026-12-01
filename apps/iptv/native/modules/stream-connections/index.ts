@@ -1,6 +1,6 @@
 // The network requests of react-native-video's sources (Kotlin: android/). Android only.
 import { requireNativeModule } from 'expo';
-import type { StreamConnections } from '@tuo/player-native';
+import type { StreamConnections } from '@monktv/player-native';
 
 const native = requireNativeModule<{ allow(): void; close(): void; closed(): Promise<boolean> }>('StreamConnections');
 

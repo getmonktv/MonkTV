@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isWatchedProgress } from '@tuo/catalog-store';
+import { isWatchedProgress } from '@monktv/catalog-store';
 import type { ItemRef, ProgressEntry } from '../contracts';
 import { episodeKeyOf, itemKeyOf, refOfKey, shouldResume } from './item-key';
 

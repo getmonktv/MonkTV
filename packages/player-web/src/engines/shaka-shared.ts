@@ -1,8 +1,8 @@
-import { evaluateFormat } from '@tuo/player-core';
+import { evaluateFormat } from '@monktv/player-core';
 import type {
   EngineAdapter, EngineContext, EngineInstance, EngineLoadOptions, KeySystem, PlaybackStats, RequestType,
   SourceKind, SubtitleInput, TextTrack, Tracks,
-} from '@tuo/player-core';
+} from '@monktv/player-core';
 import { isCrossOrigin, mappedFields, VideoInstanceBase, importPeer } from './common';
 import { mapShakaError, type ShakaErrorLike } from './map-shaka';
 
@@ -200,7 +200,7 @@ export function makeShakaAdapter(kinds: SourceKind[], importer: () => Promise<un
     isAvailable: () => typeof window !== 'undefined' && ('MediaSource' in window || 'ManagedMediaSource' in window),
     evaluate: (source, kind, caps, container) =>
       kinds.indexOf(kind) < 0
-        ? { verdict: 'no', reasons: [{ code: 'UNSUPPORTED_STREAMING_PROTOCOL', message: `This Shaka build (${kinds.join('/')}) does not play ${kind}; register '@tuo/player-web/engines/shaka'`, engine: 'shaka', evidence: 'static', confidence: 'certain' }], degraded: [] }
+        ? { verdict: 'no', reasons: [{ code: 'UNSUPPORTED_STREAMING_PROTOCOL', message: `This Shaka build (${kinds.join('/')}) does not play ${kind}; register '@monktv/player-web/engines/shaka'`, engine: 'shaka', evidence: 'static', confidence: 'certain' }], degraded: [] }
         : evaluateFormat('shaka', source, kind, caps, { container }),
     supportsRequestFilter: true,
     async create(ctx: EngineContext): Promise<EngineInstance> {

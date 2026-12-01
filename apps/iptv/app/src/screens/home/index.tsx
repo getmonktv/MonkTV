@@ -5,7 +5,7 @@
 // hides is in no row and not in the hero; while public content is locked, one card offers the PIN instead of its rows.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import { imageUrl } from '@tuo/meta-core';
+import { imageUrl } from '@monktv/meta-core';
 import { useServices } from '../../services';
 import { FocusContext, doesFocusableExist, getCurrentFocusKey, setFocus, useFocusable } from '../../focus';
 import { usePublicAccess } from '../../content/public';

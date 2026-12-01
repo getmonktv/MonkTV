@@ -27,7 +27,7 @@ const CORPUS = resolve(WS, 'fixtures/iptv/corpus/m3u');
 
 /** test-streams lives at the repo root (gitignored); walk up so worktrees find the main checkout's copy. */
 function findStreams() {
-  if (process.env.TUO_TEST_STREAMS) return process.env.TUO_TEST_STREAMS;
+  if (process.env.MONKTV_TEST_STREAMS) return process.env.MONKTV_TEST_STREAMS;
   let d = WS;
   for (let k = 0; k < 8; k++) { const p = join(d, 'test-streams'); if (existsSync(join(p, 'ts_h264_aac.ts'))) return p; const up = dirname(d); if (up === d) break; d = up; }
   return resolve(WS, 'test-streams');

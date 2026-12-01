@@ -28,8 +28,8 @@ export default [
         patterns: [
           { regex: '^react-dom/', message: 'Shared app code renders through react-native(-web); react-dom belongs to apps/iptv/web.' },
           { regex: '^react-native-web(/|$)', message: "Import 'react-native' (aliased per target), never react-native-web or its internals." },
-          { regex: '^@tuo/source-(?!core(/|$))[^/]+$', message: 'Source plugin root entries are worker-side: use their /descriptor or /resolver subpath, or #app-plugins/*.' },
-          { regex: '^@tuo/source-(?!core(/|$))[^/]+/(?!(descriptor|resolver)$)', message: 'Only the /descriptor and /resolver subpaths of a source plugin may be imported by app code.' },
+          { regex: '^@monktv/source-(?!core(/|$))[^/]+$', message: 'Source plugin root entries are worker-side: use their /descriptor or /resolver subpath, or #app-plugins/*.' },
+          { regex: '^@monktv/source-(?!core(/|$))[^/]+/(?!(descriptor|resolver)$)', message: 'Only the /descriptor and /resolver subpaths of a source plugin may be imported by app code.' },
         ],
       }],
       'no-restricted-globals': ['error',

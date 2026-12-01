@@ -1,9 +1,9 @@
-// @tuo/source-m3u/resolver: UI-thread PlayResolver, pure (no network per zap) (DESIGN §2.3, §2.6).
+// @monktv/source-m3u/resolver: UI-thread PlayResolver, pure (no network per zap) (DESIGN §2.3, §2.6).
 // Locator → URL: `tpl` locators use `cfg.templates` (pairs merged back from the credential record by the app),
 // `url` locators are used as stored. Extras become headers only where the transport may set them (native).
-import { Ext, buildFromTemplate, extName } from '@tuo/source-core';
-import type { PlayerSource } from '@tuo/player-core';
-import type { PlayRequest, PlayResolver, ResolveContext, UrlTemplate } from '@tuo/source-core';
+import { Ext, buildFromTemplate, extName } from '@monktv/source-core';
+import type { PlayerSource } from '@monktv/player-core';
+import type { PlayRequest, PlayResolver, ResolveContext, UrlTemplate } from '@monktv/source-core';
 import type { M3uCfg } from './descriptor';
 
 const pad = (n: number): string => (n < 10 ? `0${n}` : String(n));
@@ -57,7 +57,7 @@ export const m3uResolver: PlayResolver<M3uCfg> = {
     }
     const src: PlayerSource = {
       id: `${ref.source}|${ref.kind}|${String(ref.rid)}`, url, live,
-      metadata: { title: row.name }, meta: { tuo: ref } as PlayerSource['meta'],
+      metadata: { title: row.name }, meta: { monktv: ref } as PlayerSource['meta'],
     };
     // An extension-less Xtream short URL (`{base}/{u}/{p}/{id}`) in a live row is the panel's MPEG-TS endpoint: without the
     // hint the player would classify it as progressive and <video> would request it with Range and fail. No probe request.

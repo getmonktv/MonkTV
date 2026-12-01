@@ -1,6 +1,6 @@
-// @tuo/meta-mdblist: the public lists ARVIO's Home starts with (MediaRepository.kt:815-826), read as it reads them:
+// @monktv/meta-mdblist: the public lists ARVIO's Home starts with (MediaRepository.kt:815-826), read as it reads them:
 // mdblist.com/lists/{user}/{list}/json, without a key. The answer has TMDB ids, no posters or plots. See the README.
-import type { ContentListId, ListSource } from '@tuo/meta-core';
+import type { ContentListId, ListSource } from '@monktv/meta-core';
 
 export const MDBLIST_BASE_URL = 'https://mdblist.com';
 const MAX_BYTES = 1024 * 1024;

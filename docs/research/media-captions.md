@@ -14,11 +14,11 @@ Regola (DOMANDE-01 Q2, GIUDICI-02 build spec 7): adottare media-captions per i s
 **Esito: NON SUPERATO.** Molto usata ma ferma da oltre due anni, e il tag `latest` punta ancora a una 0.0.x.
 
 Conseguenze applicate (build spec 7, ramo "fails"):
-- v1 resta solo WebVTT (`<track>`); niente subpath `@tuo/player-web/subs/srt`, nessun peer media-captions.
+- v1 resta solo WebVTT (`<track>`); niente subpath `@monktv/player-web/subs/srt`, nessun peer media-captions.
 - Un sidecar SRT o ASS senza parser fallisce con un errore tipizzato non fatale. Il codice è quello già esistente
   nella tassonomia, `UNSUPPORTED_SUBTITLE_FORMAT` (il build spec lo chiama 'SUBTITLE_FORMAT_UNSUPPORTED'; non ho
   rinominato il codice per non rompere l'API).
-- ASS senza @tuo/player-subs-ass non degrada a testo: non c'è un parser. Con subs-ass dove mancano OffscreenCanvas o WASM succede la stessa cosa.
+- ASS senza @monktv/player-subs-ass non degrada a testo: non c'è un parser. Con subs-ass dove mancano OffscreenCanvas o WASM succede la stessa cosa.
 - TTML, SRT e SSA restano possibili solo quando l'engine è Shaka (addTextTrackAsync).
 - tests/no-peer-imports.mjs blocca comunque `media-captions` e `jassub` negli entry base, così un'adozione futura non può finire nel root.
 

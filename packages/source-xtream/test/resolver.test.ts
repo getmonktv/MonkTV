@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createHttpRouter, createLessonStore, createMemoryKv, Ext } from '@tuo/source-core';
-import type { BuildTarget, LessonStore, PlayRequest, ResolveContext, RowView } from '@tuo/source-core';
+import { createHttpRouter, createLessonStore, createMemoryKv, Ext } from '@monktv/source-core';
+import type { BuildTarget, LessonStore, PlayRequest, ResolveContext, RowView } from '@monktv/source-core';
 import type { XtreamCfg } from '../src/descriptor';
 import { liveFormat, xtreamResolver } from '../src/resolver';
 import { NEVER, PASS, USER, WEB } from './helpers';
@@ -31,7 +31,7 @@ describe('xtream resolver', () => {
     const live = await xtreamResolver.resolve(req('live', 10001, {}, { logo: 'http://l/x.png' }), ctx);
     expect(live).toMatchObject({
       id: 'src_a|live|10001', url: `${B}/live/u1/${PE}/10001.m3u8`, live: true, hints: { filename: '10001.m3u8' },
-      metadata: { title: 'Name', artworkUrl: 'http://l/x.png' }, meta: { tuo: { source: 'src_a', kind: 'live', rid: 10001 } },
+      metadata: { title: 'Name', artworkUrl: 'http://l/x.png' }, meta: { monktv: { source: 'src_a', kind: 'live', rid: 10001 } },
     });
     // No refresh: it would only hand the same URL back, and the player would reopen it at once after a 401/403/404.
     expect(live.refresh).toBeUndefined();

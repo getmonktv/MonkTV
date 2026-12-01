@@ -2,7 +2,7 @@
 // jsdom has no layout: Legend List renders nothing at height 0, so tests give every element a fixed box.
 import { render, type RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { createLessonStore, createMemoryKv, type PlayResolver } from '@tuo/source-core';
+import { createLessonStore, createMemoryKv, type PlayResolver } from '@monktv/source-core';
 import type { AppServices, KeyAction, KeyMap, Nav, PerfMark, RowView, ScreenId } from '../../contracts';
 import { createPlaybackController, type PlayerLike } from '../../player/controller';
 import { ServicesContext } from '../../services';

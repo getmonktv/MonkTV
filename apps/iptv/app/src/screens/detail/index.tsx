@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
-import { imageUrl } from '@tuo/meta-core';
+import { imageUrl } from '@monktv/meta-core';
 import { useServices } from '../../services';
 import { useHidden } from '../../data/access';
 import type {

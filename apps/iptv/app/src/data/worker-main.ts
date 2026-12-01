@@ -9,19 +9,19 @@ import {
   type AccountInfo, type AccountMeter, type AddSourceResult, type AppPluginsWorker, type EpgProgram, type FetchLike,
   type ItemRef, type Logger, type MediaKind, type RouterPolicy, type RowView, type SourceDeps, type SourceDescriptor, type SourceId,
   type SourceRecord, type SyncSession, type UrlTemplate,
-} from '@tuo/source-core';
+} from '@monktv/source-core';
 import {
   createCatalogStore, openBackendWithFallback, type Backend, type CatalogStoreExt, type EpgWindow, type PinCrypto, type SectionImpl,
-} from '@tuo/catalog-store';
-import type { GunzipLike, IngestXmltvOptions, IngestXmltvResult } from '@tuo/epg-xmltv';
+} from '@monktv/catalog-store';
+import type { GunzipLike, IngestXmltvOptions, IngestXmltvResult } from '@monktv/epg-xmltv';
 import type { AccountStatus, SyncStatus } from '../contracts';
 import type { HostImpl, PlayCfg, PortLike, SourceAccounts, UserOp, UserSnapshot } from './rpc';
 import { serveRpc } from './rpc';
 import { ShortEpgThrottle, SyncScheduler, type RunKind, type StepResult } from './scheduler';
 
-/** What epg-addon.js exposes (global `TuoEpgAddon`): epg-xmltv + its ./gunzip, loaded on the first EPG ingest. */
+/** What epg-addon.js exposes (global `MonkTVEpgAddon`): epg-xmltv + its ./gunzip, loaded on the first EPG ingest. */
 export interface EpgAddon {
-  ingestXmltv(body: import('@tuo/source-core').ByteReaderLike, sink: Parameters<typeof import('@tuo/epg-xmltv').ingestXmltv>[1],
+  ingestXmltv(body: import('@monktv/source-core').ByteReaderLike, sink: Parameters<typeof import('@monktv/epg-xmltv').ingestXmltv>[1],
     o: IngestXmltvOptions): Promise<IngestXmltvResult>;
   pickGunzip(): Promise<GunzipLike>;
 }
@@ -42,7 +42,7 @@ export interface HostDeps {
    *  means no blocking screen, and automatic refreshes as in a worker. */
   breathe?(): Promise<void> | undefined;
   /** Gets the host's router once it exists: for resolvers on the same thread (React Native). */
-  shareRouter?(router: import('@tuo/source-core').HttpRouter): void;
+  shareRouter?(router: import('@monktv/source-core').HttpRouter): void;
   /** For the PIN, on a host without Web Crypto (React Native). */
   pinCrypto?: PinCrypto;
   now?(): number;
@@ -768,7 +768,7 @@ export function createDataHost(deps: HostDeps): DataHost {
     },
     async detail(ref) {
       const s = need(store);
-      const key = `${ref.source}|${ref.kind}|${String(ref.rid)}` as import('@tuo/source-core').ItemKey;
+      const key = `${ref.source}|${ref.kind}|${String(ref.rid)}` as import('@monktv/source-core').ItemKey;
       const hit = await s.details.get(key);
       if (hit) return hit;
       const l = await openSession(ref.source);

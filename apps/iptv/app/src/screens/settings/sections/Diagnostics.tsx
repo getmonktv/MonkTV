@@ -1,6 +1,6 @@
 // Settings > Diagnostics: the app log, without addresses or credentials.
 import { useEffect, useState } from 'react';
-import { redactForLog } from '@tuo/source-core';
+import { redactForLog } from '@monktv/source-core';
 import { Platform, ScrollView, Text } from 'react-native';
 import { Button, FocusGroup, Para, Row, useControls } from '../../../features/settings/controls';
 import { strings } from '../../../features/settings/strings';
@@ -38,7 +38,7 @@ export function DiagnosticsSection() {
       {Platform.OS === 'web' ? (
         <Row>
           <Button testID="diag-export" label={exported ? s.diagExported : s.diagExport}
-            disabled={!lines} onPress={() => { if (lines) setExported(downloadText('tuo-iptv-diagnostics.txt', lines.join('\n'))); }} />
+            disabled={!lines} onPress={() => { if (lines) setExported(downloadText('monktv-diagnostics.txt', lines.join('\n'))); }} />
         </Row>
       ) : null}
       <ScrollView style={{ maxHeight: Math.round(u.height * 0.6) }} testID="diag-log">

@@ -133,7 +133,7 @@ describe('lazy loading', () => {
 
   it('dist/index.js references subsrt-ts only through a dynamic import()', () => {
     const file = new URL('../dist/index.js', import.meta.url);
-    expect(existsSync(file), 'run `pnpm --filter @tuo/player-subs-srt build` first').toBe(true);
+    expect(existsSync(file), 'run `pnpm --filter @monktv/player-subs-srt build` first').toBe(true);
     const src = readFileSync(file, 'utf8');
     expect(src).not.toMatch(/from\s*["']subsrt-ts/);
     expect(src).not.toMatch(/\bimport\s*["']subsrt-ts/);

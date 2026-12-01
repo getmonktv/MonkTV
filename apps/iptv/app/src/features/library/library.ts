@@ -2,8 +2,8 @@
 // data.matchTitles, which version plays by default, what the parental rule lets through, and the one way a movie, an
 // episode or a channel starts.
 import { useRef } from 'react';
-import type { PlayerSource } from '@tuo/player-core';
-import { cleanTitle } from '@tuo/source-core';
+import type { PlayerSource } from '@monktv/player-core';
+import { cleanTitle } from '@monktv/source-core';
 import type {
   ContentCard, DataClient, Episode, EpisodeKey, ItemKey, ItemRef, MediaKind, MetaId, MetaRecord, Nav, PlaybackController, RowView, ScreenProps, SourceId,
   TitleMatch, TitleQuery,

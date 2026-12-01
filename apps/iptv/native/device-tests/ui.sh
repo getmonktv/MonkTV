@@ -7,7 +7,7 @@ N=${0:a:h:h}; ROOT=${N:h:h:h}; OUT=$ROOT/.build; U=${SIM:-1ED870E0-1E14-4ED7-8D9
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer LANG=en_US.UTF-8
 M=$ROOT/test-media
 export FILMS=${FILMS:-$M/19_mkv_h264_ac3_10min.mkv,$M/40_mp4_index_at_the_end.mp4,$M/36_mkv_h264_ac3_4k_50mbps.mkv}
-APP=$OUT/derived/Build/Products/Release-iphonesimulator/Tuo.app
+APP=$OUT/derived/Build/Products/Release-iphonesimulator/MonkTV.app
 grep -q "localhost:8097" $APP/main.jsbundle && { echo "this is the test entry: build with ENTRY=index.ts"; exit 1; }
 for i in {1..60}; do [ $(sysctl -n vm.loadavg | awk '{print int($2)}') -lt 10 ] && break; sleep 10; done
 mkdir -p $OUT/tap

@@ -1,5 +1,5 @@
-import { codeForHttpStatus } from '@tuo/player-core';
-import type { PlaybackReasonCode, PlayerError } from '@tuo/player-core';
+import { codeForHttpStatus } from '@monktv/player-core';
+import type { PlaybackReasonCode, PlayerError } from '@monktv/player-core';
 
 /** The Android fields of react-native-video's onError payload (OnVideoErrorData.error), and what the iPhone module says. */
 export interface NativeError { errorString?: string; errorException?: string; errorStackTrace?: string; errorCode?: string;

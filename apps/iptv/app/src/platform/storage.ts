@@ -1,6 +1,6 @@
 // Storage helpers (DESIGN §5.7): tiny synchronous prefs in localStorage (try/catch: blocked or missing on some TV
 // origins → in-memory), also used as the lesson-store kv. Credentials never go here.
-import type { KvSyncLike } from '@tuo/source-core';
+import type { KvSyncLike } from '@monktv/source-core';
 import type { PrefStore } from '../data/client';
 
 export function createPrefs(prefix = 'tuo:'): PrefStore & KvSyncLike {

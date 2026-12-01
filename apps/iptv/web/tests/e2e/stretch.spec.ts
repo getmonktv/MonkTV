@@ -35,7 +35,7 @@ test('stretch: Series → detail → episodes', async ({ page }) => {
 test('stretch: Search returns results', async ({ page }) => {
   await onboardSource(page, webUrl(), getPhp(env.mock()));
   test.skip(!(await openSection(page, 'search')), 'Search screen is a placeholder');
-  const name = await page.evaluate(() => { const d = window.__tuo!.data; const s = d.section(d.activeSource()!, 'movie') as unknown as { name(i: number): string }; return s.name(0); });
+  const name = await page.evaluate(() => { const d = window.__monktv!.data; const s = d.section(d.activeSource()!, 'movie') as unknown as { name(i: number): string }; return s.name(0); });
   const word = name.split(/\s+/).find((w) => w.length > 3) ?? name.slice(0, 4);
   await page.getByTestId('search-input').fill(word);
   await expect(page.locator('[data-testid^="hit-"]').first()).toBeVisible({ timeout: 15_000 });

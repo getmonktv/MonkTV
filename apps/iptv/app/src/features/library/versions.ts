@@ -1,5 +1,5 @@
 // Labels of the versions of a movie. Which rows are versions of one title is the worker's answer (DataClient.groupOf).
-import { cleanTitle } from '@tuo/source-core';
+import { cleanTitle } from '@monktv/source-core';
 import { Ext, type SectionView } from '../../contracts';
 
 const EXT_LABEL: Record<number, string> = { [Ext.ts]: 'TS', [Ext.m3u8]: 'HLS', [Ext.mp4]: 'MP4', [Ext.mkv]: 'MKV', [Ext.avi]: 'AVI' };

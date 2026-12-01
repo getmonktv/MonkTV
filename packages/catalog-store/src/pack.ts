@@ -1,7 +1,7 @@
 // Packing of sink batches into columns (DESIGN §2.2, §2.7, §2.8). One SectionBuilder per kind; a PrefixTable per
 // source shared by icons and URL locators (Uint16 ids, Uint32 above 65,535 entries).
-import { SECRET_PARAM_RE, parseQuery } from '@tuo/source-core';
-import type { Category, EpisodeRow, Locator, MediaKind, PlayExtras, RemoteId, RowOf } from '@tuo/source-core';
+import { SECRET_PARAM_RE, parseQuery } from '@monktv/source-core';
+import type { Category, EpisodeRow, Locator, MediaKind, PlayExtras, RemoteId, RowOf } from '@monktv/source-core';
 import { BlobBuilder, FNV0, Grow, hNum, hStr, Interner, jsonToBuf } from './bytes';
 import type { ColValue } from './columns';
 import type { ManifestSection } from './types';

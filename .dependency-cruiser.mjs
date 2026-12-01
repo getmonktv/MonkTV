@@ -19,7 +19,7 @@ export default {
       'Data, playback, services and shared UI never know the features, the screens or the shell.'),
     below('features-below-screens', 'features', '(screens|shell)', 'A feature never knows the screens that use it.'),
     below('screens-below-shell', 'screens', 'shell', 'The shell opens the screens, never the other way round.'),
-    { name: 'packages-know-no-app', comment: 'The packages work without the app.', severity: 'error', from: { path: '^packages/' }, to: { path: '(^apps/|@tuo-app/)' } },
+    { name: 'packages-know-no-app', comment: 'The packages work without the app.', severity: 'error', from: { path: '^packages/' }, to: { path: '(^apps/|@monktv-app/)' } },
     { name: 'no-tests-in-the-app', comment: 'Test helpers are never shipped.', severity: 'error',
       from: { path: `${APP}/`, pathNot: TEST }, to: { path: `${APP}.*${TEST}` } },
   ],

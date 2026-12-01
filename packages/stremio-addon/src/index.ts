@@ -1,4 +1,4 @@
-// @tuo/stremio-addon: a client of the documented Stremio add-on protocol (github.com/Stremio/stremio-addon-sdk/docs) for
+// @monktv/stremio-addon: a client of the documented Stremio add-on protocol (github.com/Stremio/stremio-addon-sdk/docs) for
 // add-ons that users install themselves by URL. It knows no add-on. It keeps only direct http(s) streams: no torrents,
 // no proxy, no scraping. Pure: no DOM and nothing at import time, so it runs on the UI thread or in a worker.
 export { configureUrl, installSecrets, parseInstallUrl, resourceUrl } from './install';

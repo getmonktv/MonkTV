@@ -1,5 +1,5 @@
 // Test only (ENTRY_FILE=entry.app-test.tsx): the real app, driven by device-tests/app-driver.mjs through its own data client and
-// playback controller. The simulator has no way to tap. No sound: the app is muted (EXPO_PUBLIC_TUO_MUTED=1).
+// playback controller. The simulator has no way to tap. No sound: the app is muted (EXPO_PUBLIC_MONKTV_MUTED=1).
 import './index';
 import type { DataClient, PlaybackController, ScreenId, SourceId } from '../app/src/contracts';
 
@@ -12,7 +12,7 @@ async function run(h: Hook, c: Cmd): Promise<unknown> {
   const source = h.data.activeSource();
   if (c.op === 'add') return (await h.data.addSource({ text: c.text! })).status;
   if (c.op === 'sections') return (['live', 'movie', 'series'] as const).map((k) => (source && h.data.section(source, k)?.count) ?? -1);
-  const nav = (globalThis as { __tuoNav?: { reset(s: ScreenId): void; push(s: ScreenId, p?: object): void; back(): boolean; getState(): { stack: { screen: string }[] } } }).__tuoNav!;
+  const nav = (globalThis as { __monktvNav?: { reset(s: ScreenId): void; push(s: ScreenId, p?: object): void; back(): boolean; getState(): { stack: { screen: string }[] } } }).__monktvNav!;
   if (c.op === 'open') { nav.reset(c.screen!); return true; }
   if (c.op === 'push') { nav.push(c.screen!, c.params); return true; }
   if (c.op === 'back') return nav.back();
@@ -28,7 +28,7 @@ async function run(h: Hook, c: Cmd): Promise<unknown> {
 }
 
 async function loop() {
-  const hook = () => (globalThis as { __tuo?: Hook }).__tuo;
+  const hook = () => (globalThis as { __monktv?: Hook }).__monktv;
   while (!hook()) await new Promise((r) => setTimeout(r, 300));
   const h = hook()!;
   let last = '';

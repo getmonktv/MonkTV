@@ -2,11 +2,11 @@
 // A Jellyfin library end to end: the real data host, plugin, resolver and store against the local mock server. It has no
 // channels, no EPG, no account check and no provider limit.
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { createMemoryBackend } from '@tuo/catalog-store/memory';
+import { createMemoryBackend } from '@monktv/catalog-store/memory';
 // eslint-disable-next-line no-restricted-imports
-import { jellyfinSource } from '@tuo/source-jellyfin';
-import { jellyfinResolver } from '@tuo/source-jellyfin/resolver';
-import type { BuildTarget, FetchLike, LessonStore, SourceDescriptor, SourcePlugin } from '@tuo/source-core';
+import { jellyfinSource } from '@monktv/source-jellyfin';
+import { jellyfinResolver } from '@monktv/source-jellyfin/resolver';
+import type { BuildTarget, FetchLike, LessonStore, SourceDescriptor, SourcePlugin } from '@monktv/source-core';
 // @ts-ignore untyped .mjs test helper
 import { PASSWORD, USER, start } from '../../../../../tests/jellyfin-mock/server.mjs';
 import { createDataClient } from './client';

@@ -1,7 +1,7 @@
 // The MDBList client with a stand-in for the HTTP router: what it asks, what it keeps of an answer, and its failures.
 import { describe, expect, it } from 'vitest';
-import type { ContentListId, MetaContext } from '@tuo/meta-core';
-import type { HttpResult, HttpRouter } from '@tuo/source-core';
+import type { ContentListId, MetaContext } from '@monktv/meta-core';
+import type { HttpResult, HttpRouter } from '@monktv/source-core';
 import { MDBLIST_LISTS } from '../src/descriptor';
 import { createMdblist } from '../src/index';
 

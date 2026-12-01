@@ -1,6 +1,6 @@
 // Settings > EPG: guide addresses and time offsets.
 import { useRef, useState } from 'react';
-import { redactForLog } from '@tuo/source-core';
+import { redactForLog } from '@monktv/source-core';
 import { View } from 'react-native';
 import type { SourceId } from '../../../contracts';
 import { hiddenIn, isBlocked } from '../../../data/access';

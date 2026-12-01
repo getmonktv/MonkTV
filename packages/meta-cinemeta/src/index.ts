@@ -1,12 +1,12 @@
-// @tuo/meta-cinemeta: keyless Cinemeta MetaProvider, opt-in (DESIGN §4.1, §4.3, §4.4, R-libs (d)). English only.
+// @monktv/meta-cinemeta: keyless Cinemeta MetaProvider, opt-in (DESIGN §4.1, §4.3, §4.4, R-libs (d)). English only.
 // Endpoints: /meta/{movie|series}/{imdb}.json, /catalog/{movie|series}/top/search={q}.json, and the manifest's "Popular" (top)
 // and "Featured" (imdbRating) catalogues, /catalog/{movie|series}/{id}.json. 2 requests in flight,
 // responses kept in memory for their Cache-Control max-age (10800 s on the real service), identical requests in flight
 // shared. Failures are non-fatal: `[]` / `{}` marked with failedResult so nothing caches them.
-import { createPriorityDispatcher, failedResult, parseMetaId, pickMatch, scoreMatch } from '@tuo/meta-core';
+import { createPriorityDispatcher, failedResult, parseMetaId, pickMatch, scoreMatch } from '@monktv/meta-core';
 import type {
   ContentCard, ContentListId, ImageRef, MetaContent, MetaContext, MetaEpisode, MetaField, MetaId, MetaMatch, MetaProvider, MetaQuery, MetaRecord, PriorityDispatcher,
-} from '@tuo/meta-core';
+} from '@monktv/meta-core';
 
 export const CINEMETA_BASE_URL = 'https://v3-cinemeta.strem.io';
 

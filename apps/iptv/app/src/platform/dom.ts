@@ -14,7 +14,7 @@ export function onKeyDown(cb: (e: { keyCode: number; key: string; preventDefault
   return () => window.removeEventListener('keydown', h);
 }
 
-/** Exposes a debug/test handle (`window.__tuo`); the e2e tests read worker, sync and EPG-addon state through it. */
+/** Exposes a debug/test handle (`window.__monktv`); the e2e tests read worker, sync and EPG-addon state through it. */
 export function exposeDebug(name: string, v: unknown): void {
   try { (globalThis as Record<string, unknown>)[name] = v; } catch (_e) { /* ignore */ }
 }

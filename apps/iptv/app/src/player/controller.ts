@@ -1,6 +1,6 @@
 // PlaybackController (DESIGN §2.4, §2.6, §5.11, §5.12, §5.18): owns the single player layer, the stream lease, the zap
 // debounce, the alternate-format swap, the stream-limit retry, live recovery after a drop and progress writes. The player
-// itself comes from @tuo/player-web with the build's preset ('#tuo-preset'), created lazily on the first play so neither
+// itself comes from @monktv/player-web with the build's preset ('#monktv-preset'), created lazily on the first play so neither
 // the engines nor the preset sit in the initial UI chunk.
 // One Session object per play holds its request, phase and account facts for all its attempts (first, alternate format,
 // limit retry, reconnect). The object is the generation: begin() and stop() replace `sess` before they await anything, and
@@ -23,12 +23,12 @@
 // A zap burst costs one open; a live drop gets a bounded recovery (3 per channel in 5 min at 2/5/10 s) that waits for the
 // network or, after a reset on a healthy network, for a free slot, instead of evicting another viewer. While the app is
 // hidden nothing opens.
-import { classifyError, emptyTracks, makeError, type Player, type PlayerError, type PlayerSource } from '@tuo/player-core';
+import { classifyError, emptyTracks, makeError, type Player, type PlayerError, type PlayerSource } from '@monktv/player-core';
 import {
   RowFlag, accountIdentity, createAccountMeter, createConnectionGuard, parseXtreamStreamPath, type BuildTarget, type ConnectionGuard, type LessonStore, type MediaKind,
   type PlayResolver, type RowView, type SourceId, type StreamLease,
-} from '@tuo/source-core';
-import type { UserState } from '@tuo/catalog-store';
+} from '@monktv/source-core';
+import type { UserState } from '@monktv/catalog-store';
 import type { EpisodeKey, ItemKey, ItemRef, PerfMark, PlaybackController, PlaybackState, PlayTarget, Rect, SectionView } from '../contracts';
 import { episodeKeyOf, itemKeyOf, shouldResume } from '../data/item-key';
 import type { AdmitAnswer, PlayCfg, SourceAccounts } from '../data/rpc';
@@ -72,7 +72,7 @@ export interface ControllerDeps {
   marks(m: PerfMark): void;
   keepAwake: { on(): void; off(): void };
   /** The data layer's router, where both run on one thread: resolve() may ask a portal for a link (Stalker). */
-  http?(): import('@tuo/source-core').HttpRouter | undefined;
+  http?(): import('@monktv/source-core').HttpRouter | undefined;
   /** The stream lock of this device's instances of the app (browser tabs): its release, or undefined while another one
    *  holds it. Only a lock that is taken can make it wait, for a bounded time. */
   exclusive?(): Promise<(() => void) | undefined>;
@@ -464,14 +464,14 @@ export function createPlaybackController(deps: ControllerDeps): AppPlaybackContr
     h.lease = lease;
     lease.onRevoke(() => { h.lease = undefined; if (sess === s) void stopInternal(); });
     const { signal } = loadAbort = new AbortController();
-    const preq: import('@tuo/source-core').PlayRequest = { ref: req.ref, row: req.row };
+    const preq: import('@monktv/source-core').PlayRequest = { ref: req.ref, row: req.row };
     if (req.episode) preq.episode = req.episode;
     if (req.catchup) preq.catchup = req.catchup;
     const alternate = o.alternate || req.alternate;
     if (alternate) preq.alternate = true;
     // One connection: the resolver picks ts (one request, and no session that a panel counts after the stop).
     const http = deps.http?.();
-    const rctx: import('@tuo/source-core').ResolveContext<Record<string, unknown>> = {
+    const rctx: import('@monktv/source-core').ResolveContext<Record<string, unknown>> = {
       ...(http ? { http } : {}),
       cfg: resolverCfg(req.ref.source, pc?.cfg ?? {}), target: deps.target, lessons: deps.lessons, signal, connectionLimit: s.unlimited ? Infinity : 1,
     };

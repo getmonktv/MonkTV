@@ -1,15 +1,15 @@
 # Opt-in live smoke (DESIGN §7.4)
 
 ```sh
-TUO_LIVE_M3U_FILE=/abs/path/to/file-with-one-get.php-url pnpm smoke:live
+MONKTV_LIVE_M3U_FILE=/abs/path/to/file-with-one-get.php-url pnpm smoke:live
 ```
 
-Node only, never in CI, skipped without `TUO_LIVE_M3U_FILE`. One global semaphore: one request at a time, at least
+Node only, never in CI, skipped without `MONKTV_LIVE_M3U_FILE`. One global semaphore: one request at a time, at least
 250 ms apart, 15 s timeout each. Sequence: `detectInput` → probe → 3 category lists → 3 stream lists → `get_vod_info` →
 `get_series_info` (a series of the smallest category) → `get_short_epg` → `get_simple_data_table` (an archive channel) →
-up to 20 logo GETs. `TUO_LIVE_XMLTV=1` adds one `xmltv.php` download (bytes only).
+up to 20 logo GETs. `MONKTV_LIVE_XMLTV=1` adds one `xmltv.php` download (bytes only).
 
-`TUO_LIVE_PLAY=1` opens one live, one movie and one timeshift URL with `redirect: 'manual'` and a 64 KiB range read (no
+`MONKTV_LIVE_PLAY=1` opens one live, one movie and one timeshift URL with `redirect: 'manual'` and a 64 KiB range read (no
 decoding, no audio device), only when the probe reports at least 2 free connection slots. **Run it only with the user's
 explicit approval**; the provider allows few connections, so never run the smoke next to anything else using that account.
 

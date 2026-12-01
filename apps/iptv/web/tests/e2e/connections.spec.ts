@@ -73,7 +73,7 @@ class Recorder {
     await page.evaluate(() => {
       const w = window as unknown as { __connPbOn?: boolean; __connPb(s: string): void };
       if (w.__connPbOn) return; w.__connPbOn = true;
-      const pb = window.__tuo!.playback as unknown as { on(cb: (s: { status: string; layout: string; error: { code: string } | null }) => void): void };
+      const pb = window.__monktv!.playback as unknown as { on(cb: (s: { status: string; layout: string; error: { code: string } | null }) => void): void };
       pb.on((s) => w.__connPb(`${s.status}/${s.layout}${s.error ? `/${s.error.code}` : ''}`));
     });
   }
@@ -122,7 +122,7 @@ class Recorder {
 }
 
 // ---------- UI drivers ----------
-const pbState = (page: Page) => page.evaluate(() => window.__tuo!.playback.state() as unknown as { status: string; layout: string; error: { code: string } | null; ref?: { kind: string } });
+const pbState = (page: Page) => page.evaluate(() => window.__monktv!.playback.state() as unknown as { status: string; layout: string; error: { code: string } | null; ref?: { kind: string } });
 async function waitPlaying(page: Page, timeout = 20_000): Promise<string> {
   const end = Date.now() + timeout;
   let s = await pbState(page);
@@ -156,7 +156,7 @@ async function clickRow(page: Page, id: string): Promise<void> {
 /** A movie representative with other versions of the same title (as functional.spec.ts). */
 async function pickVersioned(page: Page): Promise<{ cat: string; idx: number } | undefined> {
   return page.evaluate(() => {
-    const d = window.__tuo!.data;
+    const d = window.__monktv!.data;
     const sec = d.section(d.activeSource()!, 'movie') as unknown as { categories: { name: string }[]; name(i: number): string; members(c: number): Uint32Array; reps(c: number): Uint32Array } | undefined;
     if (!sec) return undefined;
     let best: { cat: string; idx: number; pos: number } | undefined;
@@ -282,7 +282,7 @@ async function runAccount(page: Page, ctx: BrowserContext, a: Account): Promise<
     await step('movie: resume prompt → resume', async (notes) => {
       if (!pick) { notes.push('no versioned movie'); return; }
       await page.evaluate(async (idx) => {
-        const d = window.__tuo!.data as unknown as { activeSource(): string; row(s: string, k: string, i: number): Promise<{ ref: { source: string; rid: unknown } }>; user: { setProgress(k: string, p: object): Promise<void> } };
+        const d = window.__monktv!.data as unknown as { activeSource(): string; row(s: string, k: string, i: number): Promise<{ ref: { source: string; rid: unknown } }>; user: { setProgress(k: string, p: object): Promise<void> } };
         const row = await d.row(d.activeSource(), 'movie', idx);
         await d.user.setProgress(`${row.ref.source}|movie|${String(row.ref.rid)}`, { pos: 12, dur: 20, at: Date.now() });
       }, pick.idx);
@@ -341,7 +341,7 @@ async function runAccount(page: Page, ctx: BrowserContext, a: Account): Promise<
 
     // 8. Background sync + EPG during playback.
     await step('sync refresh + guide during playback', async (notes) => {
-      const p = page.evaluate(() => { const d = window.__tuo!.data as unknown as { activeSource(): string; sync: { refresh(s: string): Promise<void> } }; return d.sync.refresh(d.activeSource()); });
+      const p = page.evaluate(() => { const d = window.__monktv!.data as unknown as { activeSource(): string; sync: { refresh(s: string): Promise<void> } }; return d.sync.refresh(d.activeSource()); });
       await page.keyboard.press('g');
       await Promise.race([p, page.waitForTimeout(25_000)]);
       await key(page, 'Escape'); // close the guide overlay
@@ -428,16 +428,16 @@ async function runAccount(page: Page, ctx: BrowserContext, a: Account): Promise<
     await step('duplicate playlist + redirect: add, browse, play A then B', async (notes) => {
       notes.push(`same link: ${await addSourceInSettings(page, link(m, a))}`);
       notes.push(`redirect: ${await addSourceInSettings(page, link(m, a, m.url, 'redirect=cross-host'))}`);
-      const ids = await page.evaluate(() => window.__tuo!.data.sources().map((s) => s.id));
+      const ids = await page.evaluate(() => window.__monktv!.data.sources().map((s) => s.id));
       notes.push(`${ids.length} sources`);
       await waitIdle(page).catch(() => notes.push('sync not idle'));
       const before = r.m.stats().streams.length;
       // browse each source without playing
-      for (const id of ids) { await page.evaluate((x) => (window.__tuo!.data as unknown as { setActiveSource(s: string): void }).setActiveSource(x), id); await gotoSection(page, 'live'); await waitLiveRows(page).catch(() => undefined); await page.waitForTimeout(800); }
+      for (const id of ids) { await page.evaluate((x) => (window.__monktv!.data as unknown as { setActiveSource(s: string): void }).setActiveSource(x), id); await gotoSection(page, 'live'); await waitLiveRows(page).catch(() => undefined); await page.waitForTimeout(800); }
       notes.push(`browse opened ${r.m.stats().streams.length - before}`);
       // play from the first source, then switch to the last one and play there right away
       for (const id of [ids[0]!, ids[ids.length - 1]!]) {
-        await page.evaluate((x) => (window.__tuo!.data as unknown as { setActiveSource(s: string): void }).setActiveSource(x), id);
+        await page.evaluate((x) => (window.__monktv!.data as unknown as { setActiveSource(s: string): void }).setActiveSource(x), id);
         await gotoSection(page, 'live'); await waitLiveRows(page);
         await playLiveRow(page, 1);
         await expect(page.getByTestId('screen-player')).toBeVisible({ timeout: 15_000 });

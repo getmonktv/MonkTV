@@ -1,4 +1,4 @@
-import type { EngineId, PlayerError } from '@tuo/player-core';
+import type { EngineId, PlayerError } from '@monktv/player-core';
 import { mapMedia3Error, type NativeError } from './map-media3';
 import { mapMpvError } from './map-mpv';
 

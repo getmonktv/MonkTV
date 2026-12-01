@@ -1,6 +1,6 @@
 // Long work on the thread that also answers the remote (native builds have no worker): it runs in slices, and between two
 // slices the thread handles keys, timers and renders. No react-native import: tested in Node.
-import type { ByteChunk, ByteReaderLike } from '@tuo/source-core';
+import type { ByteChunk, ByteReaderLike } from '@monktv/source-core';
 
 /** Below one frame at 60 Hz, with room for the app's own work. */
 export const SLICE_MS = 8;

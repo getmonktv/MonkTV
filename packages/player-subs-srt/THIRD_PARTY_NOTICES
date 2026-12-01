@@ -1,4 +1,4 @@
-@tuo/player-subs-srt is MIT licensed (see LICENSE). Third-party packages it depends on or loads as optional peers: subsrt-ts.
+@monktv/player-subs-srt is MIT licensed (see LICENSE). Third-party packages it depends on or loads as optional peers: subsrt-ts.
 
 ------------------------------------------------------------------------------
 subsrt-ts@2.1.3  [dependency]

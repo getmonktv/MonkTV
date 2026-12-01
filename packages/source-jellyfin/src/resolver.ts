@@ -1,4 +1,4 @@
-// @tuo/source-jellyfin/resolver: UI-thread PlayResolver, pure, no request. Original files only.
+// @monktv/source-jellyfin/resolver: UI-thread PlayResolver, pure, no request. Original files only.
 //
 // GET /Videos/{id}/stream?static=true&mediaSourceId={id} is documented as "the original file will be streamed statically
 // without any encoding". In VideosController.cs every static case sends the file, refuses with 400 or proxies a remote
@@ -6,9 +6,9 @@
 // no such URL is ever built. Nothing else is in the URL: no container, codec, bitrate, size or session parameter.
 // The media source id of a version is the id of that version's item (BaseItem.GetVersionInfo), so the item id always
 // plays the item's own file, the one whose VideoType and container the sync read.
-import { Ext, extName } from '@tuo/source-core';
-import type { PlayerSource, SourceMeta } from '@tuo/player-core';
-import type { BuildTarget, PlayRequest, PlayResolver, ResolveContext } from '@tuo/source-core';
+import { Ext, extName } from '@monktv/source-core';
+import type { PlayerSource, SourceMeta } from '@monktv/player-core';
+import type { BuildTarget, PlayRequest, PlayResolver, ResolveContext } from '@monktv/source-core';
 import type { JellyfinCfg } from './descriptor';
 
 // Shared with the root entry. They live here, not in a module of their own: a chunk shared by both entries would be in
@@ -19,7 +19,7 @@ export const baseOf = (cfg: JellyfinCfg): string => cfg.base.replace(/\/+$/, '')
 
 /** `MediaBrowser Client="…", Device="…", DeviceId="…", Version="…"[, Token="…"]`, each value URI-encoded. */
 export function authHeader(cfg: JellyfinCfg, target: Pick<BuildTarget, 'id'>, token?: string): string {
-  const v: [string, string][] = [['Client', 'Tuo'], ['Device', target.id], ['DeviceId', cfg.deviceId || ''], ['Version', CLIENT_VERSION]];
+  const v: [string, string][] = [['Client', 'MonkTV'], ['Device', target.id], ['DeviceId', cfg.deviceId || ''], ['Version', CLIENT_VERSION]];
   if (token) v.push(['Token', token]);
   return `MediaBrowser ${v.map(([k, x]) => `${k}="${enc(x)}"`).join(', ')}`;
 }
@@ -43,7 +43,7 @@ export const jellyfinResolver: PlayResolver<JellyfinCfg> = {
     let url = `${baseOf(cfg)}/Videos/${enc(rid)}/stream?static=true&mediaSourceId=${enc(rid)}`;
     const src: PlayerSource = {
       id: `${ref.source}|${ref.kind}|${ref.rid}${ref.kind === 'series' ? `|e|${rid}` : ''}`,
-      url, live: false, metadata: { title: row.name }, meta: { tuo: ref } as SourceMeta,
+      url, live: false, metadata: { title: row.name }, meta: { monktv: ref } as SourceMeta,
       // No `refresh`: the URL is static, so after a 401 the same address would be opened again.
     };
     // Native players can send the header; a browser's media element cannot.

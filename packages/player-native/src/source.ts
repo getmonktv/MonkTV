@@ -1,5 +1,5 @@
-import { classifySource } from '@tuo/player-core';
-import type { Classification, PlayerSource, SourceKind, SubtitleFormat, SubtitleInput } from '@tuo/player-core';
+import { classifySource } from '@monktv/player-core';
+import type { Classification, PlayerSource, SourceKind, SubtitleFormat, SubtitleInput } from '@monktv/player-core';
 import { seconds } from './time';
 
 /** The documented fields of react-native-video's `source` this package uses. */

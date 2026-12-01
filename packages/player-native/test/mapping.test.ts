@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { PlayerSource } from '@tuo/player-core';
-import { caps } from '@tuo/player-core/caps/android';
-import { caps as iosCaps } from '@tuo/player-core/caps/ios';
+import type { PlayerSource } from '@monktv/player-core';
+import { caps } from '@monktv/player-core/caps/android';
+import { caps as iosCaps } from '@monktv/player-core/caps/ios';
 import { MPV } from '../src/runtime';
 import { evaluateNative } from '../src/can-play';
 import { mapMedia3Error } from '../src/map-media3';

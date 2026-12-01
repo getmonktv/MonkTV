@@ -9,8 +9,8 @@ pnpm iptv:build                 # dist/web, dist/tizen, dist/webos (global-setup
 pnpm iptv:e2e                   # chromium + firefox + webkit functional, tizen/webos from file:// (2 Chromium projects)
 pnpm iptv:e2e:chromium          # what CI runs
 pnpm iptv:perf                  # Chromium perf at 1x/6x/15x/20x + held key + big JSON + huge → test-results/perf.json
-TUO_PERF_RATES=1,6 TUO_PERF_HUGE=0 pnpm iptv:perf   # subset
-TUO_E2E_REBUILD=1 pnpm iptv:e2e                     # force the dist rebuild
+MONKTV_PERF_RATES=1,6 MONKTV_PERF_HUGE=0 pnpm iptv:perf   # subset
+MONKTV_E2E_REBUILD=1 pnpm iptv:e2e                     # force the dist rebuild
 ```
 
 `global-setup.ts` starts the synthetic mock (`tests/iptv-mock`, ephemeral ports; scale per URL with `/x/scale=user/`) and a
@@ -41,18 +41,18 @@ Keys follow DESIGN §5.14 (web column): arrows, Enter, Escape = Back, PageUp/Pag
   measures the 9k list, the Live swap, the 31k grid and the VOD swap at 1x, and records the per-knob winner in
   `perf.json.listProbe`.
 - **Focus**: screens are entered with the D-pad from the section menu. Focus is read from norigin
-  (`__tuo.focus.current()`) and from the cells' `data-focus="1"` (rendered with the focus style), never from
+  (`__monktv.focus.current()`) and from the cells' `data-focus="1"` (rendered with the focus style), never from
   `document.activeElement` (norigin does not move DOM focus). A key run whose presses do not all move the focused cell
   records null, which fails the 1x gate.
 - **Images**: the synthetic catalog's art points at image.tmdb.org; perf pages route that host to a 1×1 PNG.
 - **CPU throttling covers the page target only**: the data worker runs unthrottled, so worker-side timings at 6x/15x/20x
   (ingest, EPG) are optimistic proxies.
 - **Big JSON** is measured in Node (the test runner) over the mock's user-scale `get_vod_streams` body: `JSON.parse` vs
-  `@tuo/source-core/json-stream` in 64 KiB chunks; the in-worker number needs worker marks the app does not post yet.
+  `@monktv/source-core/json-stream` in 64 KiB chunks; the in-worker number needs worker marks the app does not post yet.
 - **Huge run**: no OOM through the whole ingest (sync idle with movie and series sections, under
   `--max-old-space-size=256`) and the "catalog too large" banner are asserted; caps and counts go to `perf.json.huge`.
 
 ## Not yet
 
 - Worker marks for ingest/XMLTV (the numbers come from sync phase transitions observed on the UI thread).
-- `TUO_LIVE_PLAY=1` live smoke: implemented, not executed (needs explicit user approval).
+- `MONKTV_LIVE_PLAY=1` live smoke: implemented, not executed (needs explicit user approval).

@@ -1,6 +1,6 @@
 // Add-ons: the part that starts with the app. The protocol client and everything else is in ./runtime, loaded with the
 // first use. Nothing here makes a request.
-import type { FetchLike } from '@tuo/source-core';
+import type { FetchLike } from '@monktv/source-core';
 import type { AddonRuntime, AddonService, AppServices } from '../contracts';
 import type { ShellSettings } from '../settings/backend';
 import { savedAddons } from './saved';

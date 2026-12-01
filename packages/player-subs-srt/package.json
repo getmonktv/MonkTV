@@ -1,7 +1,7 @@
 {
-  "name": "@tuo/player-subs-srt",
+  "name": "@monktv/player-subs-srt",
   "version": "0.1.0",
-  "description": "Lazy SRT to WebVTT converter for @tuo/player (subsrt-ts loaded on demand).",
+  "description": "Lazy SRT to WebVTT converter for @monktv/player (subsrt-ts loaded on demand).",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -26,9 +26,9 @@
     "subsrt-ts": "2.1.3"
   },
   "peerDependencies": {
-    "@tuo/player-core": "workspace:^0.1.0"
+    "@monktv/player-core": "workspace:^0.1.0"
   },
   "devDependencies": {
-    "@tuo/player-core": "workspace:0.1.0"
+    "@monktv/player-core": "workspace:0.1.0"
   }
 }

@@ -1,4 +1,4 @@
-@tuo/catalog-store is MIT licensed (see LICENSE). Third-party packages it depends on or loads as optional peers: @leeoniya/ufuzzy, idb.
+@monktv/catalog-store is MIT licensed (see LICENSE). Third-party packages it depends on or loads as optional peers: @leeoniya/ufuzzy, idb.
 
 ------------------------------------------------------------------------------
 @leeoniya/ufuzzy@1.0.19  [dependency]

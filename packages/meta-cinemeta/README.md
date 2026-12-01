@@ -1,13 +1,13 @@
-# @tuo/meta-cinemeta
+# @monktv/meta-cinemeta
 
-Keyless Cinemeta metadata provider for `@tuo/meta-core` (DESIGN §4.1, R-libs (d)). **Opt-in**: Cinemeta is a free community
+Keyless Cinemeta metadata provider for `@monktv/meta-core` (DESIGN §4.1, R-libs (d)). **Opt-in**: Cinemeta is a free community
 service with no SLA, and using it sends the IMDb ids the user browses to it. English data only.
 
 ## Entry points
 
-- `@tuo/meta-cinemeta`: `createCinemeta({ baseUrl = 'https://v3-cinemeta.strem.io', dispatcher?, timeoutMs?, now?, cacheEntries? })`,
+- `@monktv/meta-cinemeta`: `createCinemeta({ baseUrl = 'https://v3-cinemeta.strem.io', dispatcher?, timeoutMs?, now?, cacheEntries? })`,
   `cinemetaEntry`, `cinemetaDescriptor`, `CINEMETA_DISCLOSURE`, the `Cinemeta*` wire types.
-- `@tuo/meta-cinemeta/descriptor`: `cinemetaEntry`, `cinemetaDescriptor`, `CINEMETA_DISCLOSURE` only (no client code).
+- `@monktv/meta-cinemeta/descriptor`: `cinemetaEntry`, `cinemetaDescriptor`, `CINEMETA_DISCLOSURE` only (no client code).
   `cinemetaEntry.load()` imports the root entry on first use, so an app registry that imports this subpath carries no
   client bytes until the opt-in provider is enabled (DESIGN §4.3).
 

@@ -8,18 +8,18 @@
 // - secrets never reach a snapshot chunk, the kv store or the diagnostics log;
 // - an M3U of Xtream entries (controllable backend and fetch): playCfg and admit always match the committed rows.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createMemoryBackend, type MemoryBackend } from '@tuo/catalog-store/memory';
-import { ingestXmltv } from '@tuo/epg-xmltv';
-import { pickGunzip } from '@tuo/epg-xmltv/gunzip';
+import { createMemoryBackend, type MemoryBackend } from '@monktv/catalog-store/memory';
+import { ingestXmltv } from '@monktv/epg-xmltv';
+import { pickGunzip } from '@monktv/epg-xmltv/gunzip';
 // Test wiring of the worker-side registry: tests are never bundled, so they may import source root entries directly
 // (the app itself only reaches them through '#app-plugins/worker').
 // eslint-disable-next-line no-restricted-imports
-import { m3uSource } from '@tuo/source-m3u';
+import { m3uSource } from '@monktv/source-m3u';
 // eslint-disable-next-line no-restricted-imports
-import { xtreamSource } from '@tuo/source-xtream';
-import { stalkerDescriptor } from '@tuo/source-stalker/descriptor';
-import { accountIdentity } from '@tuo/source-core';
-import type { AppPluginsWorker, BuildTarget, CatalogSinks, FetchLike, ItemKey, RowView, SourceDescriptor, SourcePlugin, SyncSession } from '@tuo/source-core';
+import { xtreamSource } from '@monktv/source-xtream';
+import { stalkerDescriptor } from '@monktv/source-stalker/descriptor';
+import { accountIdentity } from '@monktv/source-core';
+import type { AppPluginsWorker, BuildTarget, CatalogSinks, FetchLike, ItemKey, RowView, SourceDescriptor, SourcePlugin, SyncSession } from '@monktv/source-core';
 // @ts-ignore untyped .mjs test helper (tests/iptv-mock)
 import { startMock } from '../../../../../tests/iptv-mock/server.mjs';
 import { createDataClient, type AppDataClient } from './client';

@@ -1,8 +1,8 @@
-// @tuo/source-xtream/descriptor: pure, ≤ 1 kB gz, importable by every build (DESIGN §1.2, §2.3, §3).
-// detect() implements §3 steps 1-3 and 5; step 4 (the Stalker shape) is claimed by @tuo/source-stalker/descriptor with a
+// @monktv/source-xtream/descriptor: pure, ≤ 1 kB gz, importable by every build (DESIGN §1.2, §2.3, §3).
+// detect() implements §3 steps 1-3 and 5; step 4 (the Stalker shape) is claimed by @monktv/source-stalker/descriptor with a
 // higher score, so this descriptor never needs to know about it.
-import { SOURCE_API_VERSION, parseQuery, parseXtreamStreamPath, prepareInput, queryValue } from '@tuo/source-core';
-import type { Detection, SourceDescriptor, SourceInput } from '@tuo/source-core';
+import { SOURCE_API_VERSION, parseQuery, parseXtreamStreamPath, prepareInput, queryValue } from '@monktv/source-core';
+import type { Detection, SourceDescriptor, SourceInput } from '@monktv/source-core';
 
 /**
  * Xtream config. `user` and `pass` live in the credential record only (descriptor `secrets`). Scheme, port and sub-path

@@ -266,10 +266,10 @@ importers:
 
   apps/demo:
     dependencies:
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../../packages/player-core
-      '@tuo/player-web':
+      '@monktv/player-web':
         specifier: workspace:0.1.0
         version: link:../../packages/player-web
       hls.js:
@@ -297,49 +297,49 @@ importers:
       '@tanstack/react-query':
         specifier: 5.107.1
         version: 5.107.1(@types/react@19.3.0)(react@19.3.0)
-      '@tuo/catalog-store':
+      '@monktv/catalog-store':
         specifier: workspace:0.1.0
         version: link:../../../packages/catalog-store
-      '@tuo/epg-xmltv':
+      '@monktv/epg-xmltv':
         specifier: workspace:0.1.0
         version: link:../../../packages/epg-xmltv
-      '@tuo/meta-cinemeta':
+      '@monktv/meta-cinemeta':
         specifier: workspace:0.1.0
         version: link:../../../packages/meta-cinemeta
-      '@tuo/meta-core':
+      '@monktv/meta-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/meta-core
-      '@tuo/meta-mdblist':
+      '@monktv/meta-mdblist':
         specifier: workspace:0.1.0
         version: link:../../../packages/meta-mdblist
-      '@tuo/meta-tmdb':
+      '@monktv/meta-tmdb':
         specifier: workspace:0.1.0
         version: link:../../../packages/meta-tmdb
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/player-core
-      '@tuo/player-subs-srt':
+      '@monktv/player-subs-srt':
         specifier: workspace:0.1.0
         version: link:../../../packages/player-subs-srt
-      '@tuo/player-web':
+      '@monktv/player-web':
         specifier: workspace:0.1.0
         version: link:../../../packages/player-web
-      '@tuo/source-core':
+      '@monktv/source-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-core
-      '@tuo/source-jellyfin':
+      '@monktv/source-jellyfin':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-jellyfin
-      '@tuo/source-m3u':
+      '@monktv/source-m3u':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-m3u
-      '@tuo/source-stalker':
+      '@monktv/source-stalker':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-stalker
-      '@tuo/source-xtream':
+      '@monktv/source-xtream':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-xtream
-      '@tuo/stremio-addon':
+      '@monktv/stremio-addon':
         specifier: workspace:0.1.0
         version: link:../../../packages/stremio-addon
       react:
@@ -360,46 +360,46 @@ importers:
       '@noriginmedia/norigin-spatial-navigation':
         specifier: 3.4.0
         version: 3.4.0(react@19.3.0)
-      '@tuo-app/iptv':
+      '@monktv-app/iptv':
         specifier: workspace:0.1.0
         version: link:../app
-      '@tuo/catalog-store':
+      '@monktv/catalog-store':
         specifier: workspace:0.1.0
         version: link:../../../packages/catalog-store
-      '@tuo/epg-xmltv':
+      '@monktv/epg-xmltv':
         specifier: workspace:0.1.0
         version: link:../../../packages/epg-xmltv
-      '@tuo/meta-cinemeta':
+      '@monktv/meta-cinemeta':
         specifier: workspace:0.1.0
         version: link:../../../packages/meta-cinemeta
-      '@tuo/meta-mdblist':
+      '@monktv/meta-mdblist':
         specifier: workspace:0.1.0
         version: link:../../../packages/meta-mdblist
-      '@tuo/meta-tmdb':
+      '@monktv/meta-tmdb':
         specifier: workspace:0.1.0
         version: link:../../../packages/meta-tmdb
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/player-core
-      '@tuo/player-native':
+      '@monktv/player-native':
         specifier: workspace:0.1.0
         version: link:../../../packages/player-native
-      '@tuo/source-core':
+      '@monktv/source-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-core
-      '@tuo/source-jellyfin':
+      '@monktv/source-jellyfin':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-jellyfin
-      '@tuo/source-m3u':
+      '@monktv/source-m3u':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-m3u
-      '@tuo/source-stalker':
+      '@monktv/source-stalker':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-stalker
-      '@tuo/source-xtream':
+      '@monktv/source-xtream':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-xtream
-      '@tuo/stremio-addon':
+      '@monktv/stremio-addon':
         specifier: workspace:0.1.0
         version: link:../../../packages/stremio-addon
       babel-preset-expo:
@@ -457,43 +457,43 @@ importers:
 
   apps/iptv/web:
     dependencies:
-      '@tuo-app/iptv':
+      '@monktv-app/iptv':
         specifier: workspace:0.1.0
         version: link:../app
-      '@tuo/catalog-store':
+      '@monktv/catalog-store':
         specifier: workspace:0.1.0
         version: link:../../../packages/catalog-store
-      '@tuo/epg-xmltv':
+      '@monktv/epg-xmltv':
         specifier: workspace:0.1.0
         version: link:../../../packages/epg-xmltv
-      '@tuo/meta-cinemeta':
+      '@monktv/meta-cinemeta':
         specifier: workspace:0.1.0
         version: link:../../../packages/meta-cinemeta
-      '@tuo/meta-mdblist':
+      '@monktv/meta-mdblist':
         specifier: workspace:0.1.0
         version: link:../../../packages/meta-mdblist
-      '@tuo/meta-tmdb':
+      '@monktv/meta-tmdb':
         specifier: workspace:0.1.0
         version: link:../../../packages/meta-tmdb
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/player-core
-      '@tuo/player-web':
+      '@monktv/player-web':
         specifier: workspace:0.1.0
         version: link:../../../packages/player-web
-      '@tuo/source-core':
+      '@monktv/source-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-core
-      '@tuo/source-jellyfin':
+      '@monktv/source-jellyfin':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-jellyfin
-      '@tuo/source-m3u':
+      '@monktv/source-m3u':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-m3u
-      '@tuo/source-stalker':
+      '@monktv/source-stalker':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-stalker
-      '@tuo/source-xtream':
+      '@monktv/source-xtream':
         specifier: workspace:0.1.0
         version: link:../../../packages/source-xtream
       core-js:
@@ -527,10 +527,10 @@ importers:
 
   fixtures/apps/tizen:
     dependencies:
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/player-core
-      '@tuo/player-web':
+      '@monktv/player-web':
         specifier: workspace:0.1.0
         version: link:../../../packages/player-web
       hls.js:
@@ -552,10 +552,10 @@ importers:
 
   fixtures/apps/web:
     dependencies:
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/player-core
-      '@tuo/player-web':
+      '@monktv/player-web':
         specifier: workspace:0.1.0
         version: link:../../../packages/player-web
       hls.js:
@@ -574,10 +574,10 @@ importers:
 
   fixtures/apps/web-video-only:
     dependencies:
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/player-core
-      '@tuo/player-web':
+      '@monktv/player-web':
         specifier: workspace:0.1.0
         version: link:../../../packages/player-web
     devDependencies:
@@ -587,10 +587,10 @@ importers:
 
   fixtures/apps/webos:
     dependencies:
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../../../packages/player-core
-      '@tuo/player-web':
+      '@monktv/player-web':
         specifier: workspace:0.1.0
         version: link:../../../packages/player-web
       hls.js:
@@ -619,7 +619,7 @@ importers:
         specifier: 8.0.4
         version: 8.0.4
     devDependencies:
-      '@tuo/source-core':
+      '@monktv/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core
 
@@ -632,43 +632,43 @@ importers:
         specifier: 12.0.0
         version: 12.0.0
     devDependencies:
-      '@tuo/source-core':
+      '@monktv/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core
 
   packages/meta-cinemeta:
     devDependencies:
-      '@tuo/meta-core':
+      '@monktv/meta-core':
         specifier: workspace:0.1.0
         version: link:../meta-core
-      '@tuo/source-core':
+      '@monktv/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core
 
   packages/meta-core:
     devDependencies:
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../player-core
-      '@tuo/source-core':
+      '@monktv/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core
 
   packages/meta-mdblist:
     devDependencies:
-      '@tuo/meta-core':
+      '@monktv/meta-core':
         specifier: workspace:0.1.0
         version: link:../meta-core
-      '@tuo/source-core':
+      '@monktv/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core
 
   packages/meta-tmdb:
     devDependencies:
-      '@tuo/meta-core':
+      '@monktv/meta-core':
         specifier: workspace:0.1.0
         version: link:../meta-core
-      '@tuo/source-core':
+      '@monktv/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core
 
@@ -676,7 +676,7 @@ importers:
 
   packages/player-native:
     dependencies:
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../player-core
     devDependencies:
@@ -692,7 +692,7 @@ importers:
 
   packages/player-subs-ass:
     dependencies:
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../player-core
       jassub:
@@ -705,13 +705,13 @@ importers:
         specifier: 2.1.3
         version: 2.1.3
     devDependencies:
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../player-core
 
   packages/player-web:
     dependencies:
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../player-core
     devDependencies:
@@ -731,49 +731,49 @@ importers:
         specifier: 0.0.26
         version: 0.0.26
     devDependencies:
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../player-core
 
   packages/source-jellyfin:
     devDependencies:
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../player-core
-      '@tuo/source-core':
+      '@monktv/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core
 
   packages/source-m3u:
     devDependencies:
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../player-core
-      '@tuo/source-core':
+      '@monktv/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core
 
   packages/source-stalker:
     devDependencies:
-      '@tuo/source-core':
+      '@monktv/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core
 
   packages/source-xtream:
     devDependencies:
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../player-core
-      '@tuo/source-core':
+      '@monktv/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core
 
   packages/stremio-addon:
     devDependencies:
-      '@tuo/player-core':
+      '@monktv/player-core':
         specifier: workspace:0.1.0
         version: link:../player-core
-      '@tuo/source-core':
+      '@monktv/source-core':
         specifier: workspace:0.1.0
         version: link:../source-core
 

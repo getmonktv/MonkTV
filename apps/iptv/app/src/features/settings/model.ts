@@ -1,7 +1,7 @@
 // Pure view-model of the add-source flow and the Settings rows (no React, no I/O), so every rule is unit-tested:
 // descriptor-driven form generation (DESIGN §2.3, §5.15), the live detection preview (pure detectInput), and the
 // message for every DESIGN §3 probe outcome. Provider hosts and credentials never appear in any string built here.
-import { detectInput, prepareInput } from '@tuo/source-core';
+import { detectInput, prepareInput } from '@monktv/source-core';
 import type {
   AccountInfo, AddSourceResult, BuildTarget, DetectResult, SettingField, SourceDescriptor, SourceInput, SyncStatus,
 } from '../../contracts';

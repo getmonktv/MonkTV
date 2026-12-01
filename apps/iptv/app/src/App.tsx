@@ -15,7 +15,7 @@ import type { WebAppServices } from './shell/services';
 
 export function App(p: { services: WebAppServices; nav?: NavStore }) {
   const nav = useMemo(() => p.nav ?? createNavStore(p.services.data.sources().length ? 'live' : 'onboarding'), [p.nav, p.services]);
-  exposeDebug('__tuoNav', nav); // as __tuo (main.tsx): the test tools open screens with it
+  exposeDebug('__monktvNav', nav); // as __monktv (main.tsx): the test tools open screens with it
   return (
     <ServicesContext.Provider value={p.services}>
       <View style={s.root}>

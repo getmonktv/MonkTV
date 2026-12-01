@@ -21,15 +21,15 @@ function presetEngines(target) {
 
 function rules(app) {
   if (app === 'web-video-only') {
-    return { allow: ['@tuo/player-core', '@tuo/player-web'], deny: ALL_PEERS, denyFiles: [/presets\//, /features\//, ...TABLES.filter((t) => t !== 'web').map((t) => new RegExp(`caps/${t}\\.`))] };
+    return { allow: ['@monktv/player-core', '@monktv/player-web'], deny: ALL_PEERS, denyFiles: [/presets\//, /features\//, ...TABLES.filter((t) => t !== 'web').map((t) => new RegExp(`caps/${t}\\.`))] };
   }
   const engines = presetEngines(app);
   const peers = [...new Set(engines.map((e) => PEER_OF[e]).filter(Boolean))];
   const tv = app === 'tizen' || app === 'webos';
   return {
     engines,
-    allow: ['@tuo/player-core', '@tuo/player-web', ...peers, ...(tv ? LEGACY_RUNTIME : [])],
-    deny: ALL_PEERS.filter((p) => peers.indexOf(p) < 0).concat(tv ? ['shaka-player', 'jassub', '@tuo/player-subs-ass'] : []),
+    allow: ['@monktv/player-core', '@monktv/player-web', ...peers, ...(tv ? LEGACY_RUNTIME : [])],
+    deny: ALL_PEERS.filter((p) => peers.indexOf(p) < 0).concat(tv ? ['shaka-player', 'jassub', '@monktv/player-subs-ass'] : []),
     denyFiles: [
       ...TABLES.filter((t) => t !== app).map((t) => new RegExp(`caps/${t}\\.`)),
       ...['web', 'tizen', 'webos'].filter((t) => t !== app).map((t) => new RegExp(`presets/${t}\\.`)),
@@ -82,7 +82,7 @@ const UI_DENY = [
 ];
 const TV_DENY = [['shaka-player', pnpmPkg('shaka-player')], ['features/pip|airplay', /packages\/player-web\/(dist|src)\/features\/(pip|airplay)/]];
 /** Add-ons stay on the UI thread: their URLs and streams never go to the worker. */
-const WORKER_DENY = [['stremio-addon', /packages\/stremio-addon\//], ['react', pnpmPkg('react')], ['react-dom', pnpmPkg('react-dom')], ['react-native-web', pnpmPkg('react-native-web')], ['@tuo/player-web', /packages\/player-web\/(dist|src)\//]];
+const WORKER_DENY = [['stremio-addon', /packages\/stremio-addon\//], ['react', pnpmPkg('react')], ['react-dom', pnpmPkg('react-dom')], ['react-native-web', pnpmPkg('react-native-web')], ['@monktv/player-web', /packages\/player-web\/(dist|src)\//]];
 /** Only in the EPG addon, never in the data worker. */
 const DATA_WORKER_DENY = [['htmlparser2', pnpmPkg('htmlparser2')], ['fflate', pnpmPkg('fflate')]];
 const sourcesOf = (file) => {
@@ -92,7 +92,7 @@ const sourcesOf = (file) => {
 };
 for (const t of ['web', 'tizen', 'webos']) {
   const dir = resolve(APP_DIST, t);
-  if (!existsSync(dir)) { console.error(`FAIL iptv ${t}: no build (run pnpm --filter @tuo-app/iptv-web build)`); failed++; continue; }
+  if (!existsSync(dir)) { console.error(`FAIL iptv ${t}: no build (run pnpm --filter @monktv-app/iptv-web build)`); failed++; continue; }
   const tv = t !== 'web';
   const errs = [];
   const check = (thread, file, rulesList) => {

@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 /** test-streams lives at the repo root (gitignored): walk up, so worktrees find the main checkout's copy. */
 function findStreams() {
-  if (process.env.TUO_TEST_STREAMS) return process.env.TUO_TEST_STREAMS;
+  if (process.env.MONKTV_TEST_STREAMS) return process.env.MONKTV_TEST_STREAMS;
   for (let d = HERE; ; d = dirname(d)) {
     const p = join(d, 'test-streams');
     if (existsSync(join(p, 'mp4_h264_aac.mp4'))) return p;

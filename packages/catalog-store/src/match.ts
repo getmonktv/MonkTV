@@ -1,7 +1,7 @@
 // Library movies that match public titles. Exact title equality after the shared cleaner, never a similarity score:
 // "Rocky 2" must not match "Rocky 3". No index: one scan of the tmdb column for all the wanted ids and, for `deep`, one
 // scan of the folded haystack per query; only the rows those find are cleaned and compared.
-import { cleanTitle, foldAscii } from '@tuo/source-core';
+import { cleanTitle, foldAscii } from '@monktv/source-core';
 import type { SectionImpl } from './section';
 import type { TitleQuery } from './types';
 

@@ -2,11 +2,11 @@
 // Content runtime against the local mock's TMDB and Cinemeta: which provider is active, when requests are made, what is
 // kept and for how long, what a change of provider, key or language drops, and what a wrong id may show.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { cinemetaEntry } from '@tuo/meta-cinemeta/descriptor';
-import { CINEMETA_MAX_AGE_MS, isFailedResult } from '@tuo/meta-core';
-import { mdblistEntry } from '@tuo/meta-mdblist/descriptor';
-import { tmdbEntry } from '@tuo/meta-tmdb/descriptor';
-import type { BuildTarget, FetchLike, ItemRef, RowView } from '@tuo/source-core';
+import { cinemetaEntry } from '@monktv/meta-cinemeta/descriptor';
+import { CINEMETA_MAX_AGE_MS, isFailedResult } from '@monktv/meta-core';
+import { mdblistEntry } from '@monktv/meta-mdblist/descriptor';
+import { tmdbEntry } from '@monktv/meta-tmdb/descriptor';
+import type { BuildTarget, FetchLike, ItemRef, RowView } from '@monktv/source-core';
 // @ts-ignore untyped .mjs test helper (tests/iptv-mock)
 import { startMock } from '../../../../../tests/iptv-mock/server.mjs';
 import { PREF } from '../settings/prefs';

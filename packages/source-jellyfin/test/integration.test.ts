@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { Ext, HttpError, RowFlag, addSource, redactForLog } from '@tuo/source-core';
-import type { FetchLike, MovieDetail, SeriesDetail, SourceDescriptor, SourcePlugin } from '@tuo/source-core';
-import { runSourceConformance } from '@tuo/source-core/testing';
+import { Ext, HttpError, RowFlag, addSource, redactForLog } from '@monktv/source-core';
+import type { FetchLike, MovieDetail, SeriesDetail, SourceDescriptor, SourcePlugin } from '@monktv/source-core';
+import { runSourceConformance } from '@monktv/source-core/testing';
 // @ts-ignore -- plain ESM module without types
 import { PASSWORD, USER, episodeId, movieId, seriesId, start } from '../../../tests/jellyfin-mock/server.mjs';
 import { jellyfinSource } from '../src/index';
@@ -46,7 +46,7 @@ describe('sign-in', () => {
     const cfg = await signIn(jf.url, ctx);
     expect(ctx.calls).toHaveLength(1);
     expect(ctx.calls[0]).toMatchObject({ method: 'POST', url: `${jf.url}/Users/AuthenticateByName` });
-    expect(ctx.calls[0]!.headers.Authorization).toMatch(/^MediaBrowser Client="Tuo", Device="web", DeviceId="tuo-[0-9a-z]{12}", Version="0\.1\.0"$/);
+    expect(ctx.calls[0]!.headers.Authorization).toMatch(/^MediaBrowser Client="MonkTV", Device="web", DeviceId="tuo-[0-9a-z]{12}", Version="0\.1\.0"$/);
     expect(JSON.parse(ctx.calls[0]!.body!)).toEqual({ Username: USER, Pw: PASSWORD });
     expect(Object.keys(cfg).sort()).toEqual(['base', 'deviceId', 'token', 'userId']);
     expect(tokenIn(ctx.logged, cfg.token, cfg.userId, PASSWORD, USER)).toBe(false);

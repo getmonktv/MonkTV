@@ -1,7 +1,7 @@
 // Redacting logger (DESIGN §2.3 SourceContext.log): every argument goes through player-core redactUrl (sensitive query
 // values) and a literal '***' mask of every current secret value (raw and percent-encoded), so a password in a path
 // segment (Xtream /live/U/P/ID) never reaches the sink.
-import { redactHeaders, redactUrl } from '@tuo/player-core';
+import { redactHeaders, redactUrl } from '@monktv/player-core';
 import type { Logger } from './types';
 
 const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\/[^\s"'<>)]+/gi;

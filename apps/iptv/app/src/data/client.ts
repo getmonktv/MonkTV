@@ -5,8 +5,8 @@
 import {
   isWatchedProgress, migrateUser, sectionFromExport, type GroupPrefs, type HotExport, type ProgressEntry, type SectionImpl, type UserRecord,
   type UserState,
-} from '@tuo/catalog-store';
-import type { EpisodeKey, EpisodeRow, ItemKey, ItemRef, MediaKind, RemoteId, SourceId, SourceRecord } from '@tuo/source-core';
+} from '@monktv/catalog-store';
+import type { EpisodeKey, EpisodeRow, ItemKey, ItemRef, MediaKind, RemoteId, SourceId, SourceRecord } from '@monktv/source-core';
 import type { AccountStatus, DataClient, SectionView, SyncStatus } from '../contracts';
 import { createRpcClient, type AdmitAnswer, type EpgPrefs, type InitResult, type PlayCfg, type PortLike, type RpcClient, type SourceAccounts, type UserOp, type UserSnapshot } from './rpc';
 
@@ -47,9 +47,9 @@ export interface DataClientOptions {
   readHot?(source: SourceId, kind: MediaKind): Promise<SectionImpl | undefined>;
   pageProtocol?: string;
   /** UI-side descriptors: re-attached to AddSourceResult.detection (functions do not cross postMessage). */
-  descriptors?: readonly import('@tuo/source-core').SourceDescriptor[];
+  descriptors?: readonly import('@monktv/source-core').SourceDescriptor[];
   /** The UI thread's DeviceClass, sent with init (the worker cannot read the TV platform version). */
-  deviceClass?: import('@tuo/source-core').DeviceClass;
+  deviceClass?: import('@monktv/source-core').DeviceClass;
 }
 
 export interface AppDataClient extends DataClient {

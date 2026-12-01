@@ -1,4 +1,4 @@
-// Test builds only (EXPO_PUBLIC_TUO_LAG=1): logs every time the JS thread did not answer for 100 ms or more, i.e. how
+// Test builds only (EXPO_PUBLIC_MONKTV_LAG=1): logs every time the JS thread did not answer for 100 ms or more, i.e. how
 // long a key press would have waited, and the sync phase at that moment.
 export function logLag(phase: () => string): void {
   const STEP = 20;

@@ -1,6 +1,6 @@
 // Store contract suite, framework-agnostic: runs in vitest (./memory, ./idb over fake-indexeddb, ./sqlite) and in the browser
 // page (./idb over real IndexedDB in Chromium, Firefox, WebKit). Each case gets a fresh backend.
-import type { EpgProgram, LiveRow, MovieRow, RowView, SeriesRow } from '@tuo/source-core';
+import type { EpgProgram, LiveRow, MovieRow, RowView, SeriesRow } from '@monktv/source-core';
 import { createCatalogStore, readHotDirect, SNAPSHOT_FORMAT, type Backend, type Manifest } from '../src/index';
 import { feed, FIXTURE_PAIR, type FixtureRows } from './fixture-rows';
 

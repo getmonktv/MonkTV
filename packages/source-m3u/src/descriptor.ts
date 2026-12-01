@@ -1,6 +1,6 @@
-// @tuo/source-m3u/descriptor: pure, ≤ 1 kB gz, importable by every build (DESIGN §1.2, §2.3).
-import { SOURCE_API_VERSION, prepareInput } from '@tuo/source-core';
-import type { Detection, SourceDescriptor, SourceInput, UrlTemplate } from '@tuo/source-core';
+// @monktv/source-m3u/descriptor: pure, ≤ 1 kB gz, importable by every build (DESIGN §1.2, §2.3).
+import { SOURCE_API_VERSION, prepareInput } from '@monktv/source-core';
+import type { Detection, SourceDescriptor, SourceInput, UrlTemplate } from '@monktv/source-core';
 
 /** Config of an M3U source. `url` and `text` are secrets: get.php URLs and exported files embed credentials. */
 export interface M3uCfg {

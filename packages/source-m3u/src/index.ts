@@ -1,6 +1,6 @@
-// @tuo/source-m3u root entry: worker side (DESIGN §2.3, §2.7, §2.8).
-import { isHttpError } from '@tuo/source-core';
-import type { ProbeResult, SourceContext, SourcePlugin, SyncSession } from '@tuo/source-core';
+// @monktv/source-m3u root entry: worker side (DESIGN §2.3, §2.7, §2.8).
+import { isHttpError } from '@monktv/source-core';
+import type { ProbeResult, SourceContext, SourcePlugin, SyncSession } from '@monktv/source-core';
 import { m3uDescriptor } from './descriptor';
 import type { M3uCfg } from './descriptor';
 import { createSession, openPlaylist } from './sync';

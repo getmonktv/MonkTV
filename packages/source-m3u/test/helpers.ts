@@ -1,9 +1,9 @@
 // Test helpers: a byte-chunk fake transport, a context factory and recording sinks. No network.
-import { createHttpRouter, createRedactingLogger, INGEST_LIMITS } from '@tuo/source-core';
+import { createHttpRouter, createRedactingLogger, INGEST_LIMITS } from '@monktv/source-core';
 import type {
   AbortSignalLike, BuildTarget, ByteChunk, Category, EpisodeRow, FetchLike, IngestLimits, Logger, MediaKind, PlayExtras, RemoteId,
   ResponseLike, SourceContext, SyncReport,
-} from '@tuo/source-core';
+} from '@monktv/source-core';
 import { m3uSource } from '../src/index';
 import type { M3uCfg } from '../src/descriptor';
 

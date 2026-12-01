@@ -19,7 +19,7 @@ Downloaded copies are in `/private/tmp/claude-501/-Users-orls--t3-scratch-2026-1
 1. **Stalker cannot work from browser JavaScript.** It needs `Cookie: mac=…` and a MAG `User-Agent`. `Cookie` is a forbidden header everywhere, and Chromium silently drops a `User-Agent` set from fetch. Ministra also sends no CORS headers (`MW/server/load.php:6-9`, `MW/server/lib/ajaxbackend.class.php:29`). This rules out hosted web, RN Web in a browser, Tizen and webOS packaged web apps that use plain fetch, and the Electron/Tauri renderer. ARVIO Web does Stalker only through its own server proxy (`AW/lib/stalker.ts:5-9`, `AW/app/api/proxy/route.ts:35-43`). Under our rules this is a browser limitation: **document it, do not proxy it.**
 2. **Stalker works on RN native** (Android, Android TV, Fire TV, iOS, tvOS), with one non-obvious requirement: `fetch(..., { credentials: 'omit' })`. Otherwise RN's cookie jar overwrites or mangles our hand-set `Cookie: mac=` header (section 3.2).
 3. **webOS can get Stalker later** through a documented LG JS service (Node.js bundled with the app; webOS 5/6 ship Node v8.12.0). **Tizen cannot get it** for a normal developer: the web service app needs partner-level certification. Tizen/webOS Stalker should be "not supported", or a later webOS-only add-on.
-4. **There is no Stalker library on npm worth using** (section 2). We write the client ourselves as `@tuo/iptv-source-stalker`. The protocol is small: about 15 GET calls returning `{"js": …}`. The hard part is compatibility, and StreamVault (`SV/`) and OwnTV (`OC/`) are the references.
+4. **There is no Stalker library on npm worth using** (section 2). We write the client ourselves as `@monktv/iptv-source-stalker`. The protocol is small: about 15 GET calls returning `{"js": …}`. The hard part is compatibility, and StreamVault (`SV/`) and OwnTV (`OC/`) are the references.
 5. **Xtream, M3U and XMLTV need no special headers**, so they are CORS "simple" GETs. They work in a browser or TV web build only when the server sends `Access-Control-Allow-Origin` and, for an https page, serves https. The tested provider sends `access-control-allow-origin: *` on get.php, player_api.php and xmltv.php (`pkg-design/w3/R-data.md:22`). That is a property of this provider, not of IPTV in general, which is why ARVIO Web tries direct first and falls back to its proxy (`AW/lib/iptv.ts:831-836`).
 
 ---
@@ -156,7 +156,7 @@ Every peer converges on the same set:
 | registry search "stalker portal", "stalker iptv", "stalker mac portal", `keywords:stalker`, "ministra mag iptv" | only unrelated packages (React portals, S.T.A.L.K.E.R. game tools, nginx log parsers). Infomir's own `mag-app-*` packages are 2016 STB UI apps for the portal, not clients |
 | GitHub, non-npm | `kodi-pvr/pvr.stalker` (C/C++, GPL-2.0, active 2026-11): good protocol reference, not usable in JS. `Jitendraunatti/Stalker-Portal` (PHP, GPL-3.0): a server-side restreamer that also calls a third-party `workers.dev` URL with the full get_profile query (`config.php:415-416`). **Do not use it or copy from it.** |
 
-**Conclusion:** no maintained JS library exists. A small in-house client (`@tuo/iptv-source-stalker`) is integration code over documented fetch. It is not a hack, and the peers above serve as the spec and test oracle. For comparison, the Xtream/M3U/XMLTV side does have small MIT libraries:
+**Conclusion:** no maintained JS library exists. A small in-house client (`@monktv/iptv-source-stalker`) is integration code over documented fetch. It is not a hack, and the peers above serve as the spec and test oracle. For comparison, the Xtream/M3U/XMLTV side does have small MIT libraries:
 
 | Package | Version | Weekly downloads | Deps | Notes |
 |---|---|---|---|---|
@@ -220,7 +220,7 @@ Columns: **Stalker** = portal API with MAG headers. **Xtream** = `player_api.php
 
 ## 4. Recommendations for the app and plugin design
 
-1. **Package split:** `@tuo/iptv-source-stalker` is a separate plugin that depends on an injected `HttpTransport` with a capability flag `canSetForbiddenHeaders`.
+1. **Package split:** `@monktv/iptv-source-stalker` is a separate plugin that depends on an injected `HttpTransport` with a capability flag `canSetForbiddenHeaders`.
    - Builds whose transport cannot set them (web, Tizen, webOS-web) leave the plugin out and show "Stalker portals need the Android/iOS app" in the add-source UI. This is documented, not worked around.
    - The RN transport sets `credentials:'omit'` and handles cookies itself.
    - A webOS JS-service transport can be a later, optional add-on.

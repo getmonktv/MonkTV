@@ -1,10 +1,10 @@
-// @tuo/source-xtream root entry: worker side (DESIGN §2.3, §2.8, §3). Thin player_api.php client: one-request probe,
+// @monktv/source-xtream root entry: worker side (DESIGN §2.3, §2.8, §3). Thin player_api.php client: one-request probe,
 // bounded list sync with per-category fallback, detail, short EPG, archive table and the xmltv.php URL.
-import { HttpError, clockSkewMs, isHttpError } from '@tuo/source-core';
+import { HttpError, clockSkewMs, isHttpError } from '@monktv/source-core';
 import type {
   AbortSignalLike, AccountInfo, EpgProgram, ItemRef, MovieDetail, ProbeResult, RowView, SeriesDetail, SourceContext, SourcePlugin,
   SyncSession,
-} from '@tuo/source-core';
+} from '@monktv/source-core';
 import { xtreamDescriptor } from './descriptor';
 import type { XtreamCfg } from './descriptor';
 import { accountOf, movieDetail, programmesOf, seriesDetail } from './normalize';

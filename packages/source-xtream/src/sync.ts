@@ -5,11 +5,11 @@
 // Rows are emitted only once every request of the kind is done: a later category can still add a category to a row
 // (VOD lists carry one row per (stream, category)), and a sink packs rows when it receives them. All rows are held in
 // `rows` anyway (dedupe), bounded by the admission cap, so deferring the emit costs no extra memory.
-import { HttpError, readJsonBounded } from '@tuo/source-core';
+import { HttpError, readJsonBounded } from '@monktv/source-core';
 import type {
   AbortSignalLike, CatalogSink, CatalogSinks, Category, HttpResult, LiveRow, MediaKind, MovieRow, SeriesRow, SourceContext,
   SyncOptions, SyncReport,
-} from '@tuo/source-core';
+} from '@monktv/source-core';
 import { categoriesOf, catIdsOf, liveRow, movieRow, seriesRow } from './normalize';
 import type { CatIndex, J } from './normalize';
 
@@ -25,7 +25,7 @@ export const KINDS: Record<MediaKind, Kind> = {
 
 const LIST_TIMEOUT_MS = 30_000;
 const PAUSE_POLL_MS = 50;
-const loadStream = () => import('@tuo/source-core/json-stream');
+const loadStream = () => import('@monktv/source-core/json-stream');
 
 const aborted = (): HttpError => new HttpError('aborted', 'sync aborted');
 const isAbort = (e: unknown): boolean => !!e && (e as { kind?: unknown }).kind === 'aborted';

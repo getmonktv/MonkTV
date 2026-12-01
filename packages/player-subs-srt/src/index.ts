@@ -1,9 +1,9 @@
-// @tuo/player-subs-srt: SRT → WebVTT converter on subsrt-ts@2.1.3 (DESIGN §1.5, judges' verdict J3).
+// @monktv/player-subs-srt: SRT → WebVTT converter on subsrt-ts@2.1.3 (DESIGN §1.5, judges' verdict J3).
 // subsrt-ts is only ever loaded with a dynamic import() inside loadSrtConverter(), never statically, so the root
 // entry stays tiny and the 5 kB library is fetched only when an SRT sidecar actually exists.
 // Everything here is integration code around the documented default export (parse + build); the library is never patched.
-import { makeError } from '@tuo/player-core';
-import type { PlayerError, SubtitleInput } from '@tuo/player-core';
+import { makeError } from '@monktv/player-core';
+import type { PlayerError, SubtitleInput } from '@monktv/player-core';
 
 /** The documented default export of subsrt-ts (type only; erased at build time). */
 export type Subsrt = typeof import('subsrt-ts').default;

@@ -1,18 +1,18 @@
-# @tuo/catalog-store
+# @monktv/catalog-store
 
 Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EPG arrays, caches and user state, with
 `./memory`, `./idb` and `./sqlite` backends (DESIGN `docs/design/iptv-app.md` §2.2, §2.5, §2.7, §2.8).
 
 ## Entry points
 
-- `@tuo/catalog-store`: `createCatalogStore(backend, { deviceClass, now, exclude?, onWarning? })`, `readHotDirect`,
+- `@monktv/catalog-store`: `createCatalogStore(backend, { deviceClass, now, exclude?, onWarning? })`, `readHotDirect`,
   `sectionFromExport`, `openBackendWithFallback`, `KvTtlCache`, user-state helpers, contract types. Never imports `idb`.
-- `@tuo/catalog-store/memory`: `createMemoryBackend()` (Maps; fault injection: `inject(op, err, times)`, `plantOrphan`,
+- `@monktv/catalog-store/memory`: `createMemoryBackend()` (Maps; fault injection: `inject(op, err, times)`, `plantOrphan`,
   `plantManifest`, `stats`).
-- `@tuo/catalog-store/idb`: `createIdbBackend({ name? })` over `idb@8.0.4`. DB `tuo-catalog` v1, stores `chunks`,
+- `@monktv/catalog-store/idb`: `createIdbBackend({ name? })` over `idb@8.0.4`. DB `tuo-catalog` v1, stores `chunks`,
   `manifests`, `cache`, `user`, `secrets`. `putGeneration` is one readwrite transaction over `chunks` + `manifests`;
   `QuotaExceededError` becomes `StoreError('STORAGE_QUOTA')`.
-- `@tuo/catalog-store/sqlite` (React Native): `createSqliteBackend(db, { secrets })` over an opened expo-sqlite database, and
+- `@monktv/catalog-store/sqlite` (React Native): `createSqliteBackend(db, { secrets })` over an opened expo-sqlite database, and
   `createSecureStoreSecrets(SecureStore, options?)` over expo-secure-store. Both are passed in, so the entry has no Expo import:
 
   ```ts
@@ -125,7 +125,7 @@ Columnar catalog snapshot store (hot/warm/cold columns), derive pass, search, EP
 ## Deviations
 
 - `CatalogStore<MetaRec>`: the `meta` cache record type is a type parameter (DESIGN: `TtlCache<MetaId, Partial<MetaRecord>>`),
-  because meta records are a `@tuo/meta-core` type and the store must not depend on the metadata layer. `MetaId` and `EpgSink`
+  because meta records are a `@monktv/meta-core` type and the store must not depend on the metadata layer. `MetaId` and `EpgSink`
   are structural copies of the meta-core / epg-xmltv types.
 - `Backend` gained `kind`, `manifests()` and `deleteSource()` (open, readHotDirect, format discard, remove source), and
   `putGeneration` also deletes the previous generation's unreferenced chunks in the same transaction.

@@ -1,4 +1,4 @@
-# Tuo
+# MonkTV
 
 One media app for phones, TVs and the web, and the player it is built on. It shows public lists of films and series (TMDB,
 MDBList) and plays them from **your own sources**: Xtream Codes, M3U, Stalker, Jellyfin or Stremio add-ons. Live TV has a guide.

@@ -10,7 +10,7 @@ Giudici SRT (4): **Playback/sottotitoli**, **API/DX + bundle**, **IPTV/TV**, **S
 
 ## 1. Decisione SRT
 
-**Scelta: B, `subsrt-ts@2.1.3`** (versione esatta) in un pacchetto separato `@tuo/player-subs-srt`, caricato con `import()` lazy.
+**Scelta: B, `subsrt-ts@2.1.3`** (versione esatta) in un pacchetto separato `@monktv/player-subs-srt`, caricato con `import()` lazy.
 Converte SRT in WebVTT e il risultato passa dal percorso `<track>` che esiste già. È stata la scelta di tutti e quattro i giudici.
 
 | Opzione | Playback | API/DX | IPTV | Scettico | Media |
@@ -117,7 +117,7 @@ variante, spiegata sotto.
 15. **Stalker dentro get.php.** Uso la congiunzione di StreamVault, verificata alle righe 555-570: un `mac=` isolato non basta più a
     deviare un account Xtream.
 16. **Mixed content.** "Funziona ovunque" era stato verificato solo sulle API. Ora i redirect https→http sono classificati come
-    `NETWORK_MIXED_CONTENT`. Lo smoke test con `TUO_LIVE_PLAY=1` apre un live, un film e un timeshift solo se ci sono almeno 2 slot liberi.
+    `NETWORK_MIXED_CONTENT`. Lo smoke test con `MONKTV_LIVE_PLAY=1` apre un live, un film e un timeshift solo se ci sono almeno 2 slot liberi.
 17. **Completezza.** Aggiunti:
     - progressi per episodio (`EpisodeKey`, guardato ≥ 90 %, ripresa, prossimo episodio);
     - ciclo di vita (in background: stop, lease rilasciata, sync in pausa);

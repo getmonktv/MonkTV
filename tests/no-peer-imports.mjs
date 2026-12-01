@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const pkgs = resolve(dirname(fileURLToPath(import.meta.url)), '../packages');
 const dist = resolve(pkgs, 'player-web/dist');
-const PEER = /(?:import\s*\(\s*|from\s*|import\s*)["'](hls\.js|shaka-player|mpegts\.js|media-captions|jassub|@tuo\/player-core\/caps\/[a-z]+)(?:\/[^"']*)?["']/;
+const PEER = /(?:import\s*\(\s*|from\s*|import\s*)["'](hls\.js|shaka-player|mpegts\.js|media-captions|jassub|@monktv\/player-core\/caps\/[a-z]+)(?:\/[^"']*)?["']/;
 let failed = false;
 
 /** Every file reachable from `entry` through relative imports (static and dynamic). */
@@ -34,7 +34,7 @@ for (const entry of ['index.js', 'probe.js', 'engines/html-video.js']) {
 
 // Second table (DESIGN §1.2-§1.4): data-layer roots stay dependency-free, descriptors are pure, subsrt-ts stays lazy.
 const HEAVY = ['idb', 'fflate', 'htmlparser2', 'expo-sqlite', '@streamparser/json', 'subsrt-ts'];
-const CONTRACTS = ['@tuo/source-core', '@tuo/player-core'];
+const CONTRACTS = ['@monktv/source-core', '@monktv/player-core'];
 /** Bare specifiers referenced by a file: [specifier, isDynamic]. */
 function bare(src) {
   const out = [];
@@ -50,11 +50,11 @@ const RULES = [
   ['catalog-store', 'sqlite.js', (s) => (HEAVY.includes(pkgOf(s)) || pkgOf(s).startsWith('expo') ? `references '${s}'` : null)],
   ...['source-m3u', 'source-xtream', 'source-stalker', 'source-jellyfin'].map((d) => [d, 'descriptor.js', (s, dyn) =>
     dyn ? `descriptor has a dynamic import of '${s}'` : s !== pkgOf(s) || !CONTRACTS.includes(s) ? `descriptor references '${s}' (only ${CONTRACTS.join(', ')} roots allowed)` : null]),
-  ...['index.js', 'resolver.js'].map((e) => ['source-stalker', e, (s) => (pkgOf(s) !== '@tuo/source-core' ? `references '${s}'` : null)]),
+  ...['index.js', 'resolver.js'].map((e) => ['source-stalker', e, (s) => (pkgOf(s) !== '@monktv/source-core' ? `references '${s}'` : null)]),
   ['player-web', 'index.js', (s) => (pkgOf(s) === 'subsrt-ts' || /native/.test(s) ? `player-web root references '${s}'` : null)],
   // Each build has only its own runtime: no web engine in the native one, and React and react-native-video only in ./surface.
-  ['player-native', 'index.js', (s) => (s !== '@tuo/player-core' ? `player-native root references '${s}'` : null)],
-  ['player-native', 'surface.js', (s) => (!['react', 'react-native-video', '@tuo/player-core'].includes(s) ? `player-native surface references '${s}'` : null)],
+  ['player-native', 'index.js', (s) => (s !== '@monktv/player-core' ? `player-native root references '${s}'` : null)],
+  ['player-native', 'surface.js', (s) => (!['react', 'react-native-video', '@monktv/player-core'].includes(s) ? `player-native surface references '${s}'` : null)],
   ['player-web', 'probe.js', (s) => (pkgOf(s) === 'subsrt-ts' ? `player-web probe references '${s}'` : null)],
   ['player-subs-srt', 'index.js', (s, dyn) => (pkgOf(s) === 'subsrt-ts' && !dyn ? `static import of '${s}' (must be a lazy import())` : null)],
   // epg-xmltv: htmlparser2 is its root dependency (src/sax.ts); fflate only through ./gunzip, and only as a lazy import().

@@ -1,7 +1,7 @@
 // Requests to add-ons: the manifest, the streams of one opened title, catalogue pages. Every answer is bounded in size
 // and time. A failure is a typed reason, never a message: no URL reaches an error or a log.
-import { classifyFinalUrl, isHttpError } from '@tuo/source-core';
-import type { AbortSignalLike, HttpResult, HttpRouter } from '@tuo/source-core';
+import { classifyFinalUrl, isHttpError } from '@monktv/source-core';
+import type { AbortSignalLike, HttpResult, HttpRouter } from '@monktv/source-core';
 import { configureUrl, resourceUrl } from './install';
 import type { AddonInstall, Extra } from './install';
 import { parseManifest, streamId } from './manifest';

@@ -1,4 +1,4 @@
-# @tuo/source-plex
+# @monktv/source-plex
 
 **Not built. Decision of 2026-11-30: stop.** The three entries are empty (`export {}`), and there is no mock and no test.
 Don't register this package in an app.

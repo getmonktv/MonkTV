@@ -1,7 +1,7 @@
 // '#native-engine' of the iPhone build: mpv (modules/mpv-player). react-native-video is not in it (react-native.config.js).
-import { caps } from '@tuo/player-core/caps/ios';
-import { MPV, type NativePlayerOptions } from '@tuo/player-native';
-import { createSurface } from '@tuo/player-native/create-surface';
+import { caps } from '@monktv/player-core/caps/ios';
+import { MPV, type NativePlayerOptions } from '@monktv/player-native';
+import { createSurface } from '@monktv/player-native/create-surface';
 import { MpvVideo, mpvConnections } from '../modules/mpv-player/MpvVideo';
 
 // It has what createSurface() uses of react-native-video's component, not all of its props.

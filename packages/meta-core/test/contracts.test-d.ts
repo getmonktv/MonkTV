@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest';
-import type { SubtitleInput } from '@tuo/player-core';
-import type { CleanTitle, MovieDetail, SeriesDetail } from '@tuo/source-core';
+import type { SubtitleInput } from '@monktv/player-core';
+import type { CleanTitle, MovieDetail, SeriesDetail } from '@monktv/source-core';
 import type {
   ImageRef, MergePolicy, MetaContext, MetaField, MetaId, MetaMatch, MetaProvider, MetaProviderEntry, MetaQuery, MetaRecord, MetaView,
   PriorityDispatcher, SubtitleHit, SubtitleProvider,

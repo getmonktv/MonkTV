@@ -3,7 +3,7 @@
 // coming back to the app after an error or the end of a film. The controller's own tests are in data/playback.test.ts.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { makeError } from '@tuo/player-core';
+import { makeError } from '@monktv/player-core';
 import { lockNow, unlock } from '../data/access';
 import { FAKE_SOURCE_ID } from '../testing/fake-data';
 import { setFocus } from '../focus';

@@ -1,5 +1,5 @@
-// @tuo/catalog-store/memory: in-memory Backend (tests, the no-IDB fallback) with fault injection hooks.
-import type { SourceId } from '@tuo/source-core';
+// @monktv/catalog-store/memory: in-memory Backend (tests, the no-IDB fallback) with fault injection hooks.
+import type { SourceId } from '@monktv/source-core';
 import { manifestChunkKeys } from './manifest';
 import type { Backend, Manifest } from './types';
 

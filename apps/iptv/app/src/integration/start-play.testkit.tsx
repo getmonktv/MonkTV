@@ -1,8 +1,8 @@
 // The whole app in a test: the real Shell, screens, nav and PlaybackController over synthetic data, a panel that answers as
 // told, and a player that counts its open streams (one that is still closing is open). Not imported by app code.
 import { act, cleanup } from '@testing-library/react';
-import { makeError, type PlayerError, type PlayerSource, type PlayerState } from '@tuo/player-core';
-import { createLessonStore, createMemoryKv, type PlayResolver } from '@tuo/source-core';
+import { makeError, type PlayerError, type PlayerSource, type PlayerState } from '@monktv/player-core';
+import { createLessonStore, createMemoryKv, type PlayResolver } from '@monktv/source-core';
 import { vi } from 'vitest';
 import type { ItemRef, MediaKind, RowView, SectionView } from '../contracts';
 import { isBlocked } from '../data/access';

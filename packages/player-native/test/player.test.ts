@@ -4,8 +4,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement, StrictMode } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
-import type { Player, PlayerError, PlayerSource, SessionEndReason } from '@tuo/player-core';
-import { caps } from '@tuo/player-core/caps/android';
+import type { Player, PlayerError, PlayerSource, SessionEndReason } from '@monktv/player-core';
+import { caps } from '@monktv/player-core/caps/android';
 import { createSurface } from '../src/create-surface';
 import { ViewHost, type ViewProps } from '../src/host';
 import { createNativePlayer, type NativePlayerOptions } from '../src/player';

@@ -10,17 +10,17 @@
 // it. It is asked on a cold start (30 s), after a "full" answer and on a reconnect after a reset; only "full" delays.
 // Defects found by its independent review have their own block at the end.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { emptyTracks, makeError, type PlayerError, type PlayerEvents, type PlayerSource, type PlayerState } from '@tuo/player-core';
+import { emptyTracks, makeError, type PlayerError, type PlayerEvents, type PlayerSource, type PlayerState } from '@monktv/player-core';
 import {
   RowFlag, createAccountMeter, createConnectionGuard, createLessonStore, createMemoryKv, type PlayResolver, type RowView,
-} from '@tuo/source-core';
-import { xtreamResolver } from '@tuo/source-xtream/resolver';
+} from '@monktv/source-core';
+import { xtreamResolver } from '@monktv/source-xtream/resolver';
 // Tests are never bundled: the real M3U parser makes the template tables of two list versions.
 // eslint-disable-next-line no-restricted-imports
-import { m3uSource } from '@tuo/source-m3u';
-import { m3uResolver } from '@tuo/source-m3u/resolver';
-import { migrateUser } from '@tuo/catalog-store';
-import { accountIdentity } from '@tuo/source-core';
+import { m3uSource } from '@monktv/source-m3u';
+import { m3uResolver } from '@monktv/source-m3u/resolver';
+import { migrateUser } from '@monktv/catalog-store';
+import { accountIdentity } from '@monktv/source-core';
 import { createPlaybackController, type ControllerDeps, type PlayerLike } from '../player/controller';
 import type { SectionView } from '../contracts';
 import { createStreamLock } from '../platform/streamLock';

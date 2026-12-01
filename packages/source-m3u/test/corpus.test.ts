@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { Ext, RowFlag } from '@tuo/source-core';
+import { Ext, RowFlag } from '@monktv/source-core';
 import { m3uSource } from '../src/index';
 import { chunkFetch, ctxFor, enc, runSync } from './helpers';
 
@@ -70,7 +70,7 @@ describe('edge corpus', () => {
     const s = m3uSource.open({ text }, ctx);
     const got: any[] = [];
     await s.sync(['live'], { live: { categories() {}, rows(b) { got.push(...b); }, checkpoint: () => Promise.resolve() } },
-      { signal: ctx.signal, paused: () => false, limits: (await import('@tuo/source-core')).INGEST_LIMITS.desktop });
+      { signal: ctx.signal, paused: () => false, limits: (await import('@monktv/source-core')).INGEST_LIMITS.desktop });
     expect(got.map((x) => x.name)).toEqual(['BOM One']);
     expect(s.epg!.xmltvUrls()).toEqual([`${H}/epg/a.xml.gz`, `${H}/epg/b.xml`]);
     // An explicit epgUrl wins over the header.

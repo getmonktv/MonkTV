@@ -1,4 +1,4 @@
-@tuo/player-native is MIT licensed (see LICENSE). Third-party packages it depends on or loads as optional peers: react, react-native, react-native-video.
+@monktv/player-native is MIT licensed (see LICENSE). Third-party packages it depends on or loads as optional peers: react, react-native, react-native-video.
 
 ------------------------------------------------------------------------------
 react@19.3.0  [optional peer]

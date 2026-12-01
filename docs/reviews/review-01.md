@@ -1,4 +1,4 @@
-# Giudici, giro 1: decisioni D1-D8 del pacchetto @tuo/player
+# Giudici, giro 1: decisioni D1-D8 del pacchetto @monktv/player
 
 27-11-2026. Quattro giudici hanno valutato le decisioni D1-D8 su `api.ts` ed `engines.md`:
 
@@ -189,10 +189,10 @@ Altri tipi:
 Niente scoperta automatica dei peer. L'app registra i motori in modo esplicito:
 
 ```ts
-import { hlsjs } from '@tuo/player-web/engines/hlsjs';
-import { shakaDash } from '@tuo/player-web/engines/shaka-dash';
-import { mpegts } from '@tuo/player-web/engines/mpegts';
-import { htmlVideo } from '@tuo/player-web/engines/html-video';
+import { hlsjs } from '@monktv/player-web/engines/hlsjs';
+import { shakaDash } from '@monktv/player-web/engines/shaka-dash';
+import { mpegts } from '@monktv/player-web/engines/mpegts';
+import { htmlVideo } from '@monktv/player-web/engines/html-video';
 
 createPlayer({ engines: [htmlVideo(), hlsjs(), shakaDash(), mpegts()] });
 ```
@@ -212,7 +212,7 @@ Ripartizione delle librerie:
 
 - Shaka per l'HLS in chiaro solo con `engineOrder`: VIDAA, più avanti.
 - dash.js fuori dalla v1.
-- JASSUB in un pacchetto separato opzionale, `@tuo/player-subs-ass`, con la nota LGPL.
+- JASSUB in un pacchetto separato opzionale, `@monktv/player-subs-ass`, con la nota LGPL.
 - mpegts.js ha un solo maintainer: versione fissata e sotto osservazione. Non esistono alternative.
 
 ### D7. Struttura del pacchetto
@@ -220,10 +220,10 @@ Monorepo pnpm con questi pacchetti:
 
 | Pacchetto | Contenuto |
 |---|---|
-| `@tuo/player-core` | zero dipendenze: tipi, store, emitter, classify, select, evaluate, errori, contratti di motori e plugin; tabelle di capacità come sottopercorsi `/caps/<piattaforma>` |
-| `@tuo/player-web` | un sottopercorso per motore, più `./probe` |
-| `@tuo/player-react` | fase 2 |
-| `@tuo/player-native` | più avanti |
+| `@monktv/player-core` | zero dipendenze: tipi, store, emitter, classify, select, evaluate, errori, contratti di motori e plugin; tabelle di capacità come sottopercorsi `/caps/<piattaforma>` |
+| `@monktv/player-web` | un sottopercorso per motore, più `./probe` |
+| `@monktv/player-react` | fase 2 |
+| `@monktv/player-native` | più avanti |
 
 Regole:
 
@@ -304,7 +304,7 @@ Altri controlli:
 
    Proposta: (b) dopo la verifica, (c) nel frattempo.
 3. **Licenza del pacchetto.** MIT o Apache-2.0?
-4. **ASS sul web.** Lo spediamo come pacchetto opzionale `@tuo/player-subs-ass` (JASSUB, obblighi LGPL sul WASM), o lo lasciamo fuori per ora?
+4. **ASS sul web.** Lo spediamo come pacchetto opzionale `@monktv/player-subs-ass` (JASSUB, obblighi LGPL sul WASM), o lo lasciamo fuori per ora?
 5. **Ambito della v1 web.** Media Session, Picture-in-Picture, fullscreen e AirPlay/Remote Playback: dentro la v1 o dopo?
 6. **Demo.** Pagina Vite in TypeScript semplice adesso, che fa anche da banco prova sulle TV, con `player-react` e la demo React Native Web nella fase 2? Oppure `player-react` subito, con una demo React Native Web fin dal primo giorno, per trovare prima i problemi di parità?
 7. **App per le TV.** Ospitate su https o pacchettizzate (Tizen `.wgt`, webOS `.ipk`)? Decide se gli stream IPTV `http://` sono riproducibili. Va deciso prima degli adapter Tizen e webOS.

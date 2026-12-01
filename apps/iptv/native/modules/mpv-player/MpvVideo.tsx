@@ -1,6 +1,6 @@
-// The iPhone module behind the props, events and ref that @tuo/player-native uses of react-native-video (create-surface.ts
+// The iPhone module behind the props, events and ref that @monktv/player-native uses of react-native-video (create-surface.ts
 // and host.ts there), so the player, its tracks and its close order are the same code as on Android.
-import type { NativeError, StreamConnections } from '@tuo/player-native';
+import type { NativeError, StreamConnections } from '@monktv/player-native';
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
 import type { ViewProps } from 'react-native';
 import { MpvView, type MpvProps, type MpvRef } from './index';

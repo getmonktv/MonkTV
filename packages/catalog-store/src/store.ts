@@ -1,9 +1,9 @@
 // createCatalogStore (DESIGN §2.2, §2.5, §2.7, §2.8): worker-side store over one Backend.
-import { INGEST_LIMITS, isSecretPrefix } from '@tuo/source-core';
+import { INGEST_LIMITS, isSecretPrefix } from '@monktv/source-core';
 import type {
   CatalogSink, CatalogSinks, DeviceClass, EpgProgram, EpisodeRow, ItemKey, Locator, MediaKind, MovieDetail, PlayExtras, RemoteId,
   RowOf, RowView, SeriesDetail, SourceId, SyncReport, UrlTemplate,
-} from '@tuo/source-core';
+} from '@monktv/source-core';
 import { bufToJson, jsonToBuf } from './bytes';
 import { DAY, KvTtlCache } from './cache';
 import { colType, columnLoader, DERIVED_COLS, putChunks, splitColumn, toBuf } from './columns';

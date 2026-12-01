@@ -1,6 +1,6 @@
 // The play resolver with a real HttpClient of source-core in its context, against the local mock (synthetic data).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { LiveRow, MovieRow, SeriesDetail } from '@tuo/source-core';
+import type { LiveRow, MovieRow, SeriesDetail } from '@monktv/source-core';
 // @ts-ignore -- plain ESM module without types
 import { startMock } from '../../../tests/iptv-mock/server.mjs';
 import { hasIdentity, playableUrl, readCmd, splitCmd, storeCmd } from '../src/cmd';
@@ -28,7 +28,7 @@ describe('create_link', () => {
     expect(links()).toEqual(['itv|0|ffmpeg http://localhost/ch/10001_']);
     expect(ctx.actions()).toEqual(['stb.handshake', 'stb.get_profile', 'itv.create_link']);
     expect(ctx.calls[2]!.q.get('forced_storage')).toBe('undefined');
-    expect(src).toMatchObject({ id: 'src_test00000001|live|10001', live: true, metadata: { title: 'Live' }, meta: { tuo: LIVE.ref } });
+    expect(src).toMatchObject({ id: 'src_test00000001|live|10001', live: true, metadata: { title: 'Live' }, meta: { monktv: LIVE.ref } });
     expect(src.url).toMatch(/^http:\/\/[^/]+\/live\/stbuser\/stbpass\/10001\.ts\?play_token=/);
     expect(m.stats().streamOpens).toBe(0); // the link itself is never opened
   });

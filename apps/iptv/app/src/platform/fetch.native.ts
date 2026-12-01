@@ -2,7 +2,7 @@
 // parsed while it arrives and never held whole in memory. The body comes in small pieces with pauses (slices.ts):
 // everything that parses it runs on the thread that answers the remote.
 import { fetch as expoFetch } from 'expo/fetch';
-import type { ByteReaderLike, FetchLike, ResponseLike } from '@tuo/source-core';
+import type { ByteReaderLike, FetchLike, ResponseLike } from '@monktv/source-core';
 import { breathe } from './breathe.native';
 import { slicedReader } from './slices';
 

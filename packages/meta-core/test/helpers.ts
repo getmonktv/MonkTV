@@ -1,7 +1,7 @@
 // Test helpers: the source-core HttpRouter over Node's fetch, recording every request (method, headers) so tests can
 // assert simple GETs. Talks only to the local mock (tests/iptv-mock/server.mjs).
-import { createHttpRouter } from '@tuo/source-core';
-import type { FetchLike, HttpRouter, ResponseLike } from '@tuo/source-core';
+import { createHttpRouter } from '@monktv/source-core';
+import type { FetchLike, HttpRouter, ResponseLike } from '@monktv/source-core';
 import type { MetaContext } from '../src/index';
 
 export interface Recorded { url: string; method?: string; headers?: Record<string, string> }

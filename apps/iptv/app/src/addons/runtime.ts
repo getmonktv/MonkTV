@@ -3,11 +3,11 @@
 // settings. Requests start only from add() and from a search that was asked.
 // The parental rule is checked before each request, after each wait and whenever results are read: public content must be
 // open, and an adult add-on also needs the PIN (data/access.ts; also when no PIN is set). A relock ends every search.
-import { createHttpRouter, type FetchLike, type HttpRouter } from '@tuo/source-core';
+import { createHttpRouter, type FetchLike, type HttpRouter } from '@monktv/source-core';
 import {
   createAddonClient, installSecrets, parseInstallUrl, streamVerdict, toPlayerSource, type AddonInstall, type AddonManifestResult,
   type InstalledAddon, type StreamTarget,
-} from '@tuo/stremio-addon';
+} from '@monktv/stremio-addon';
 import { publicOpen } from '../content/public';
 import type { AddonFailure, AddonInfo, AddonRuntime, AddonVersions } from '../contracts';
 import { isUnlocked, useAccess } from '../data/access';

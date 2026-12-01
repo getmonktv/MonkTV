@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Opt-in live smoke test against a real provider (DESIGN §7.4). Node only, never in CI, skipped unless TUO_LIVE_M3U_FILE
+// Opt-in live smoke test against a real provider (DESIGN §7.4). Node only, never in CI, skipped unless MONKTV_LIVE_M3U_FILE
 // names a file holding one get.php URL. Etiquette: ONE global semaphore (one request at a time, >= 250 ms apart, 15 s
 // timeouts). Privacy: the URL is read into memory only; host, user and password are never printed, logged or written;
 // every URL shown goes through redactUrl and appears as HOST/***. The script ends by scanning its own output and
 // test-results/live-smoke.json for the credential substrings and fails if any is found.
 //
-//   TUO_LIVE_M3U_FILE=/abs/path pnpm smoke:live          sequence below, no stream is opened
-//   TUO_LIVE_XMLTV=1                                       adds one xmltv.php download (bytes counted, not parsed)
-//   TUO_LIVE_PLAY=1                                        ONLY with explicit user approval: one live, one movie and one
+//   MONKTV_LIVE_M3U_FILE=/abs/path pnpm smoke:live          sequence below, no stream is opened
+//   MONKTV_LIVE_XMLTV=1                                       adds one xmltv.php download (bytes counted, not parsed)
+//   MONKTV_LIVE_PLAY=1                                        ONLY with explicit user approval: one live, one movie and one
 //                                                          timeshift URL, redirect:'manual', 64 KiB range read each, no decoding,
 //                                                          no audio device; refused unless >= 2 connection slots are free
 //
@@ -19,8 +19,8 @@ import { fileURLToPath } from 'node:url';
 
 const WS = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = resolve(WS, 'test-results/live-smoke.json');
-const FILE = process.env.TUO_LIVE_M3U_FILE;
-if (!FILE) { console.log('live smoke: skipped (TUO_LIVE_M3U_FILE not set)'); process.exit(0); }
+const FILE = process.env.MONKTV_LIVE_M3U_FILE;
+if (!FILE) { console.log('live smoke: skipped (MONKTV_LIVE_M3U_FILE not set)'); process.exit(0); }
 
 const { redactUrl } = await import('../../packages/player-core/dist/index.js');
 const { detectInput, INGEST_LIMITS } = await import('../../packages/source-core/dist/index.js');
@@ -179,13 +179,13 @@ for (const u of logos) {
 }
 report.logos = { sampled: logos.length, ...logoHosts, medianBytes: sizes.sort((a, b) => a - b)[Math.floor(sizes.length / 2)] ?? null, maxBytes: Math.max(0, ...sizes), dims: [...new Set(dims)].slice(0, 10) };
 
-if (process.env.TUO_LIVE_XMLTV === '1') {
+if (process.env.MONKTV_LIVE_XMLTV === '1') {
   const r = await request(`${cfg.base}/xmltv.php?username=${encodeURIComponent(cfg.user)}&password=${encodeURIComponent(cfg.pass)}`, { what: 'xmltv.php', headers: { 'Accept-Encoding': 'gzip' } }, 'count');
   report.timings.xmltv = r.entry.ms; report.counts.xmltvBytes = r.entry.bytes;
 }
 
 // ---------- optional playback reachability (explicit approval only) ----------
-if (process.env.TUO_LIVE_PLAY === '1') {
+if (process.env.MONKTV_LIVE_PLAY === '1') {
   const max = report.account.maxConnections ?? 1, active = report.account.activeCons ?? 0;
   if (max - active < 2) say(`play: refused, ${max - active} free slot(s) (< 2)`);
   else {

@@ -1,7 +1,7 @@
-// Contract types of @tuo/epg-xmltv, transcribed from docs/design/iptv-app.md §2.5 (EPG part). The function signature
+// Contract types of @monktv/epg-xmltv, transcribed from docs/design/iptv-app.md §2.5 (EPG part). The function signature
 // `ingestXmltv` is in src/ingest.ts. Helper types named by DESIGN but not spelled out (GunzipLike, ChannelNameIndex)
 // are small structural types below.
-import type { ByteReaderLike, EpgProgram } from '@tuo/source-core';
+import type { ByteReaderLike, EpgProgram } from '@monktv/source-core';
 
 export type { ByteReaderLike, EpgProgram };
 

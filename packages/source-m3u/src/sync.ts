@@ -1,9 +1,9 @@
 // SyncSession of the M3U plugin: one GET, streamed through TextDecoder#decode(u8, {stream:true}) (Chrome 68: no
 // TextDecoderStream) into the single-pass ingest; sink operations are awaited between reads (backpressure).
-import { HttpError } from '@tuo/source-core';
+import { HttpError } from '@monktv/source-core';
 import type {
   AbortSignalLike, ByteReaderLike, CatalogSinks, HttpResult, MediaKind, SourceContext, SyncOptions, SyncReport, SyncSession,
-} from '@tuo/source-core';
+} from '@monktv/source-core';
 import type { M3uCfg } from './descriptor';
 import { createIngest } from './ingest';
 import type { Ingest, SinkOp } from './ingest';

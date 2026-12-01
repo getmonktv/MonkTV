@@ -16,7 +16,7 @@
  * The native/Vega parts below remain a draft and are not exported by any package.
  */
 /**
- * @tuo/player — common TypeScript API (types and interfaces only, no implementation).
+ * @monktv/player — common TypeScript API (types and interfaces only, no implementation).
  *
  * One Player interface on React Native (Android, Android TV, Fire OS, iOS, tvOS, Vega OS)
  * and on React Native Web / web runtimes (browsers, Tizen, webOS, VIDAA, Electron, Tauri).

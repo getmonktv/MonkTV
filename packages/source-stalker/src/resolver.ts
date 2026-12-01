@@ -1,11 +1,11 @@
-// @tuo/source-stalker/resolver: one create_link per attempt of the PlaybackController, asked right before the stream opens.
+// @monktv/source-stalker/resolver: one create_link per attempt of the PlaybackController, asked right before the stream opens.
 // The old stream is closed and the new lease is held by then (the controller's order). The answer is a temporary link:
 // it is returned, never kept, reused or logged. Each attempt asks for its own.
 // - No `refresh`: the player would call it by itself after a 401/403, outside the controller's checks.
 // - No portal header goes to the stream: the player follows redirects, which could take them to another origin. The
 //   stream gets the User-Agent only.
-import { extFromString, extName, parseQuery, parseUrl, serverLocalParts } from '@tuo/source-core';
-import type { PlayRequest, PlayResolver, ResolveContext } from '@tuo/source-core';
+import { extFromString, extName, parseQuery, parseUrl, serverLocalParts } from '@monktv/source-core';
+import type { PlayRequest, PlayResolver, ResolveContext } from '@monktv/source-core';
 import { playableUrl, readCmd } from './cmd';
 import type { StalkerCfg } from './descriptor';
 import { int, str } from './normalize';
@@ -69,7 +69,7 @@ async function resolve(req: PlayRequest, ctx: ResolveContext<StalkerCfg>): Promi
 
   const src: PlayerSource = {
     id: `${ref.source}|${ref.kind}|${ref.rid}${episode ? `|e|${episode.rid}` : ''}`,
-    url, live: ref.kind === 'live' && !catchup, userAgent: userAgentOf(cfg), metadata: { title: row.name }, meta: { tuo: ref } as PlayerSource['meta'],
+    url, live: ref.kind === 'live' && !catchup, userAgent: userAgentOf(cfg), metadata: { title: row.name }, meta: { monktv: ref } as PlayerSource['meta'],
   };
   // `…/play/live.php?…&extension=ts`: the path does not name the format.
   const ext = extName(extFromString(parseQuery(parseUrl(url)!.query).extension));

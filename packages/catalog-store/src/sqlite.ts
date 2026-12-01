@@ -1,7 +1,7 @@
-// @tuo/catalog-store/sqlite: Backend for React Native (DESIGN §2.2, §5.7) over expo-sqlite, with the semantics of ./idb.
+// @monktv/catalog-store/sqlite: Backend for React Native (DESIGN §2.2, §5.7) over expo-sqlite, with the semantics of ./idb.
 // The app opens the database and passes it in, so nothing here imports expo-* and the entry also loads in plain Node.
 // It needs a database file that nothing else opens: expo-sqlite gives every opener of a file the same connection.
-import type { SourceId } from '@tuo/source-core';
+import type { SourceId } from '@monktv/source-core';
 import { ownBuf } from './bytes';
 import { manifestChunkKeys } from './manifest';
 import { decodeValue, encodeValue } from './sqlite-value';

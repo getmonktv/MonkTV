@@ -1,7 +1,7 @@
 // Image sizes per device class (DESIGN §4.5). TMDB widths from its configuration: posters 92/154/185/342/500/780,
 // backdrops 300/780/1280; never 'original'. Provider art on image.tmdb.org is rewritten by swapping the size segment;
 // every other host is returned unchanged (no proxy, no resizing).
-import type { DeviceClass } from '@tuo/source-core';
+import type { DeviceClass } from '@monktv/source-core';
 import type { ImageRef, ImageSlot } from './types';
 
 export const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p/';

@@ -1,13 +1,13 @@
-# @tuo/player-subs-srt
+# @monktv/player-subs-srt
 
-SRT to WebVTT converter for @tuo/player. It is a thin layer over
+SRT to WebVTT converter for @monktv/player. It is a thin layer over
 [`subsrt-ts@2.1.3`](https://github.com/rakuzen25/subsrt-ts) (exact pin), which is loaded on demand with `import()` (DESIGN §1.5, judges' verdict J3).
 The WebVTT output goes through the player's existing `<track>` + blob-URL path unchanged, so offset, selection, removal and native
 rendering work the same as for any VTT sidecar.
 
 ## Entry points
 
-- `@tuo/player-subs-srt`: `srtToVtt`, `loadSrtConverter`, `srtConverter`, types `SrtToVttResult`, `SrtToVttOptions`, `SubtitleWarning`, `Subsrt`.
+- `@monktv/player-subs-srt`: `srtToVtt`, `loadSrtConverter`, `srtConverter`, types `SrtToVttResult`, `SrtToVttOptions`, `SubtitleWarning`, `Subsrt`.
 
 The root entry is about 0.9 kB gzip and does not import `subsrt-ts` statically. The lazy chunk, `subsrt-ts` included, is 5.5 kB gzip
 (hard limit 6 kB, size-limit entry "subs-srt lazy chunk incl. subsrt-ts").
@@ -18,7 +18,7 @@ The player has no converter hook yet (that is user decision U1), so the app conv
 This uses only the player's current public API:
 
 ```ts
-import { srtToVtt } from '@tuo/player-subs-srt';
+import { srtToVtt } from '@monktv/player-subs-srt';
 
 const bytes = new Uint8Array(await (await fetch(srtUrl)).arrayBuffer());
 const { vtt, warnings } = await srtToVtt(bytes, { encoding: sub.encoding }); // e.g. 'windows-1252'; a BOM always wins
@@ -47,7 +47,7 @@ not registered anywhere.
 
 ### Errors
 
-The promise rejects with a `PlayerError` from `@tuo/player-core` (`makeError`): `code: 'UNSUPPORTED_SUBTITLE_FORMAT'`, `fatal: false`,
+The promise rejects with a `PlayerError` from `@monktv/player-core` (`makeError`): `code: 'UNSUPPORTED_SUBTITLE_FORMAT'`, `fatal: false`,
 `scope: 'text'`, `params: { format: 'srt', reason }`, where `reason` is:
 
 - `'encoding'`: this runtime's `TextDecoder` does not know the label. The converter never falls back to producing mojibake.

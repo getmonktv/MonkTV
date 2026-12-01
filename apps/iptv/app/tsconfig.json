@@ -5,7 +5,7 @@
     "lib": ["ES2020", "DOM", "DOM.Iterable"]
   },
   // 'react-native' resolves to the ambient declarations in src/contracts/react-native.d.ts (react-native-web ships no
-  // types); bundlers alias the module to react-native-web. '#app-plugins/*' and '#tuo-preset' resolve through
+  // types); bundlers alias the module to react-native-web. '#app-plugins/*' and '#monktv-preset' resolve through
   // package.json "imports" to the .d.ts files in src/contracts.
   // *.native.ts(x) belong to the Metro build: ../native/tsconfig.json checks them together with the shared files.
   "include": ["src"],

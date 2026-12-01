@@ -21,7 +21,7 @@
 - **What to watch and where it plays from are separate.** Public lists give cards; the sources are searched for the title only
   when it is needed. A new kind of source is a new package on `source-core`, not a change to the screens.
 - **The packages never know the app.** `player-core` has no dependencies, no DOM and no platform branches.
-- **Each build lists its own parts.** `#app-plugins/*`, `#tuo-preset` (web, TV) and `#native-engine` (native) choose them in
+- **Each build lists its own parts.** `#app-plugins/*`, `#monktv-preset` (web, TV) and `#native-engine` (native) choose them in
   `apps/iptv/web/targets` and `apps/iptv/native/targets`. `pnpm test:preset-contents` fails when a web or TV build contains
   something that it must not.
 - **Platform differences are separate files**, next to each other: `x.ts`, `x.native.ts`, `x.tizen.ts`, `x.webos.ts`.
@@ -77,6 +77,10 @@ After an update of react-native-video, Media3 or MPVKit, count the requests agai
 
 ## Other rules
 
+- **Names.** The app is called MonkTV and the packages `@monktv/*`. The app ids (`dev.tuo.*`, and those of Tizen and webOS) and the
+  names of saved data (`tuo-catalog`, `tuo:`, `tuo.sources` and the like) keep the old name on purpose. With other ids, phones and
+  TVs would install it as a second app, without the user's lists; with other data names, an installed app would lose them. The ids
+  must be settled before the first public release.
 - **Existing libraries, used as documented.** No patches, no forks, no conversion, no server or proxy of our own. When a
   platform cannot do something, the app says so.
 - **Private data stays on the device.** Links and passwords are never in logs or errors. Secrets are write-only for the

@@ -2,7 +2,7 @@
 //   a. season rows with the list of their episode numbers and one `cmd` → episode rid `s/<season id>/<number>`
 //   b. seasons → episodes → files, one level per request               → episode rid `e/<season id>/<episode id>`
 // An episode keeps no command (the contract has no place for one): the resolver reads it again at play time.
-import type { Episode, ItemRef, RemoteId, Season, SeriesDetail } from '@tuo/source-core';
+import type { Episode, ItemRef, RemoteId, Season, SeriesDetail } from '@monktv/source-core';
 import { art, int, pageOf, str } from './normalize';
 import type { Ctx } from './normalize';
 import { StalkerError } from './portal';

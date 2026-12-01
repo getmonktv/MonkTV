@@ -1,6 +1,6 @@
 // Section reader over typed column views (DESIGN §2.2). Hot and warm columns are plain fields; rid is loaded with the
 // worker's snapshot; locators, extras, row hashes and episodes are read lazily through `lazy`.
-import type { Category, Locator, MediaKind, PlayExtras, RemoteId } from '@tuo/source-core';
+import type { Category, Locator, MediaKind, PlayExtras, RemoteId } from '@monktv/source-core';
 import { bufToJson, utf8Slice } from './bytes';
 import type { ColValue } from './columns';
 import { unref, unrefDeep } from './pack';

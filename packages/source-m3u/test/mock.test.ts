@@ -1,9 +1,9 @@
 // Integration against the local mock (tests/iptv-mock, synthetic data only): single pass, credential scan, identity
 // with the Xtream ids, conformance kit, user-scale timing and the huge TV-stress stream with tv-low caps.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createAccountMeter, createHttpRouter, INGEST_LIMITS } from '@tuo/source-core';
-import type { ByteChunk, FetchLike } from '@tuo/source-core';
-import { runSourceConformance } from '@tuo/source-core/testing';
+import { createAccountMeter, createHttpRouter, INGEST_LIMITS } from '@monktv/source-core';
+import type { ByteChunk, FetchLike } from '@monktv/source-core';
+import { runSourceConformance } from '@monktv/source-core/testing';
 // @ts-ignore -- plain ESM module without types
 import { startMock } from '../../../tests/iptv-mock/server.mjs';
 import { m3uSource } from '../src/index';

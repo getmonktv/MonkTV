@@ -4,11 +4,11 @@ import type {
   AccountInfo, AddSourceResult, AppPluginsUi as AppPluginsUiOf, AppPluginsWorker, BuildTarget, Category, DeviceClass, EpgProgram,
   EpisodeKey, ItemKey, ItemRef, MediaKind, MovieDetail, PlayRequest, RowView, SeriesDetail, SourceDescriptor, SourceId,
   SourceInput, SourceRecord,
-} from '@tuo/source-core';
-import type { EpgWindow, SearchOptions, SearchResult, SortKey, UserState } from '@tuo/catalog-store';
-import type { ContentCard, ContentListId, ListSourceEntry, MetaId, MetaProviderEntry, MetaRecord, MetaView, SubtitleProviderEntry } from '@tuo/meta-core';
-import type { AddonErrorReason, AddonStream, InstallUrlProblem, StreamList, StreamRequest, StreamVerdict } from '@tuo/stremio-addon';
-import type { PlayerError, PlayerSource, PlayerStatus, TrackSelection, Tracks } from '@tuo/player-core';
+} from '@monktv/source-core';
+import type { EpgWindow, SearchOptions, SearchResult, SortKey, UserState } from '@monktv/catalog-store';
+import type { ContentCard, ContentListId, ListSourceEntry, MetaId, MetaProviderEntry, MetaRecord, MetaView, SubtitleProviderEntry } from '@monktv/meta-core';
+import type { AddonErrorReason, AddonStream, InstallUrlProblem, StreamList, StreamRequest, StreamVerdict } from '@monktv/stremio-addon';
+import type { PlayerError, PlayerSource, PlayerStatus, TrackSelection, Tracks } from '@monktv/player-core';
 
 // Re-exports of the package types the seams use, so screens import from one place.
 export type {
@@ -18,9 +18,9 @@ export type {
   SeriesDetail, SortKey, SourceDescriptor, SourceId, SourceInput, SourceRecord, SubtitleProviderEntry, Tracks, TrackSelection,
   UserState,
 };
-export type { SearchHit, SearchToken, ProgressEntry, GroupPrefs } from '@tuo/catalog-store';
-export type { Episode, Season, MovieRow, LiveRow, SeriesRow, AccountInfo, SettingField, DetectResult } from '@tuo/source-core';
-export { RowFlag, Ext } from '@tuo/source-core';
+export type { SearchHit, SearchToken, ProgressEntry, GroupPrefs } from '@monktv/catalog-store';
+export type { Episode, Season, MovieRow, LiveRow, SeriesRow, AccountInfo, SettingField, DetectResult } from '@monktv/source-core';
+export { RowFlag, Ext } from '@monktv/source-core';
 
 /** UI-thread plugin registry of a target (`#app-plugins/ui`), bound to the meta-core entry types. */
 export type AppPluginsUi = AppPluginsUiOf<MetaProviderEntry, SubtitleProviderEntry> & {

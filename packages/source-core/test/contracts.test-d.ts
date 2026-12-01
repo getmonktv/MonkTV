@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, it } from 'vitest';
-import type { PlayerSource } from '@tuo/player-core';
+import type { PlayerSource } from '@monktv/player-core';
 import type {
   AccountMeter, ActiveSource, AddSourceResult, ByteReaderLike, CatalogSink, ConnectionGuard, DetectResult, EpisodeKey, HttpClient, HttpResult,
   IngestLimits, ItemKey, LessonStore, Locator, LiveRow, Logger, PlayResolver, ProbeResult, ReadJsonBoundedResult, RowOf, SourceDescriptor,

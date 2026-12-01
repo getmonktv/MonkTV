@@ -19,7 +19,7 @@ In questo consolidamento ho ricontrollato su Context7 i punti che decidono la sc
 
 Ho anche verificato nel repo i fatti citati dai giudici:
 
-- `packages/player-web/src/probe.ts:3` importa staticamente `WEB_CAPABILITIES` da `@tuo/player-core/caps/web`.
+- `packages/player-web/src/probe.ts:3` importa staticamente `WEB_CAPABILITIES` da `@monktv/player-core/caps/web`.
 - I due `package.json` dichiarano `"license": "UNLICENSED"`.
 - `tsdown.config.ts` di core e web, e `apps/demo/vite.config.ts`, hanno target `es2020`.
 - Il core esporta solo `./caps/web`.
@@ -70,13 +70,13 @@ Decisione:
 
 - Il core resta senza dipendenze e senza conoscenza delle piattaforme. Le piattaforme vivono solo nelle tabelle caps e nei preset.
 - Se manca un peer, `import()` fallisce. Quel rifiuto diventa l'errore tipizzato già previsto in `api.ts`, `ENGINE_NOT_INSTALLED`, con il nome del pacchetto mancante nei dettagli. Niente errori grezzi di risoluzione dei moduli.
-- **jassub** non è un peer di `@tuo/player-web`. È una dipendenza normale di `@tuo/player-subs-ass` (Q4), così il codice LGPL e il suo avviso stanno solo in quel pacchetto.
-- **media-captions** entra solo se supera la verifica di Q2. In quel caso è un peer opzionale di `@tuo/player-web` con il subpath `./subs/srt`, caricato con `import()` solo quando arriva un sidecar SRT o ASS. Se manca, l'errore è tipizzato.
+- **jassub** non è un peer di `@monktv/player-web`. È una dipendenza normale di `@monktv/player-subs-ass` (Q4), così il codice LGPL e il suo avviso stanno solo in quel pacchetto.
+- **media-captions** entra solo se supera la verifica di Q2. In quel caso è un peer opzionale di `@monktv/player-web` con il subpath `./subs/srt`, caricato con `import()` solo quando arriva un sidecar SRT o ASS. Se manca, l'errore è tipizzato.
 - `tests/no-peer-imports.mjs` copre anche media-captions e jassub, e verifica che `.` e `./probe` non citino nessun peer.
 - La licenza diventa MIT in tutti i `package.json` (Q3), con `THIRD_PARTY_NOTICES`.
 - Il README e un test sugli export riportano la matrice subpath → peer richiesto → codice d'errore.
 
-Cosa copre la garanzia, scritto nel README: il **bundle finale** e le **librerie di terze parti installate** contengono solo ciò che serve. Il tarball npm di `@tuo/player-web` contiene però tutti gli adapter, pochi kB che finiscono nel bundle solo se importati. Il requisito alla lettera ("ogni installazione") non si può soddisfare a livello di tarball senza un pacchetto per adapter, e non conviene.
+Cosa copre la garanzia, scritto nel README: il **bundle finale** e le **librerie di terze parti installate** contengono solo ciò che serve. Il tarball npm di `@monktv/player-web` contiene però tutti gli adapter, pochi kB che finiscono nel bundle solo se importati. Il requisito alla lettera ("ogni installazione") non si può soddisfare a livello di tarball senza un pacchetto per adapter, e non conviene.
 
 Disaccordo: dove mettere media-captions.
 
@@ -101,9 +101,9 @@ I quattro giudici convergono su questa forma:
   - Il preset `safari` sparisce. "Nativo prima" su Safari (Q8) è un dato di `engineOrder` dentro `caps/web`.
   - `electron` coincide con `web`.
   - `vidaa` resta fuori: non è tra i target approvati in Q1 e non ci sono dati verificati su dispositivo.
-- **Un preset contiene esattamente tre cose**: una tabella caps (P3), un `engineOrder` preso dalla tabella e una lista di adapter. Ogni preset è un piccolo modulo esposto come subpath, `@tuo/player-web/presets/<p>`.
+- **Un preset contiene esattamente tre cose**: una tabella caps (P3), un `engineOrder` preso dalla tabella e una lista di adapter. Ogni preset è un piccolo modulo esposto come subpath, `@monktv/player-web/presets/<p>`.
 - **Il preset importa staticamente solo gli adapter**, che pesano al massimo 5 kB l'uno. Gli adapter tengono `import()` della libreria. Il bundler genera chunk solo per le librerie che il preset può raggiungere.
-- **Sottoinsiemi**: un'app che vuole meno engine non importa il preset. Importa la tabella da `@tuo/player-core/caps/<p>` e solo gli adapter che usa. Questa è anche la via di fuga per aggiungere un engine senza fare il fork di un preset. Lo scenario di Q9 ("solo `<video>`") segue questa strada.
+- **Sottoinsiemi**: un'app che vuole meno engine non importa il preset. Importa la tabella da `@monktv/player-core/caps/<p>` e solo gli adapter che usa. Questa è anche la via di fuga per aggiungere un engine senza fare il fork di un preset. Lo scenario di Q9 ("solo `<video>`") segue questa strada.
 - **Build TV**: le app Tizen e webOS si caricano da un'origine `file://` o comunque di app. La ricetta documentata è `@vitejs/plugin-legacy` con `renderModernChunks: false` e target `chrome 68`. Produce chunk SystemJS caricati con script classici, mantiene il code splitting (le librerie restano lazy, quindi la RAM si spende solo per l'engine usato) e aggiunge i polyfill in base all'uso reale. Il README del plugin cita proprio il caso `file:`. Prima di dichiarare supportata una TV serve comunque uno smoke test sul dispositivo (domanda 2). I chunk ESM nativi su TV sono ammessi solo dopo un test sul dispositivo che li dimostri funzionanti, con l'esito registrato in `capabilities.json`.
 - Il preset `web` resta ESM con chunk lazy.
 - Il README spiega che un'app pacchettizzata fa un build per ogni target e che il web aperto usa sempre `web`. Un controllo in CI vieta di importare `presets/web` nei fixture `tizen` e `webos`.
@@ -130,7 +130,7 @@ Disaccordi:
 - Le tabelle sono dati puri (`as const`, nessun effetto collaterale) e compatti. Una base comune va in un modulo condiviso.
 - Ogni voce ha un campo `confidence`: `spec`, `probed` o `device-verified`. Il probe a runtime ha la precedenza su un dato statico.
 - Ogni tabella include l'`engineOrder` di default (Q8: nativo prima su tizen e webos) e i dati sull'origine e sul mixed content che servono a Q7 (origine pacchettizzata, policy applicata).
-- **Correzione per Q9**: né `probe.ts` né la root di `@tuo/player-web` importano più una tabella. `createPlayer` e il probe ricevono la tabella dal preset o dall'app.
+- **Correzione per Q9**: né `probe.ts` né la root di `@monktv/player-web` importano più una tabella. `createPlayer` e il probe ricevono la tabella dal preset o dall'app.
 - Il core esporta `./caps/web`, `./caps/tizen` e `./caps/webos`. Ognuno ha la sua voce size-limit, al massimo 6 kB gzip come l'attuale `caps/web`.
 
 ### P4. React Native (5,5, respinta come scritta, rinviata alla fase 2)
@@ -139,12 +139,12 @@ Metro non applica le estensioni di piattaforma ai subpath che corrispondono a `"
 
 Ora si fissano solo due invarianti:
 
-1. `@tuo/player-core` non importa nulla del DOM. Il suo tsconfig compila senza la lib `dom`.
+1. `@monktv/player-core` non importa nulla del DOM. Il suo tsconfig compila senza la lib `dom`.
 2. Nessun file contiene rami `Platform.OS` a runtime per scegliere codice web o nativo.
 
 Direzione per la fase 2, solo registrata:
 
-- Pacchetti separati: `@tuo/player-native` e `@tuo/player-engine-vlc` con il suo config plugin Expo. Installarlo equivale ad attivare il flag, come i moduli nativi presenti solo nel flavor `full` di Nuvio.
+- Pacchetti separati: `@monktv/player-native` e `@monktv/player-engine-vlc` con il suo config plugin Expo. Installarlo equivale ad attivare il flag, come i moduli nativi presenti solo nel flavor `full` di Nuvio.
 - Dove serve, condizioni di export `react-native` e `browser`.
 - `.ios.ts` e `.android.ts` vanno bene solo all'interno del pacchetto nativo.
 - Split per ABI, o AAB, per le build Android.

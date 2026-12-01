@@ -1,6 +1,6 @@
 // Native preferences: expo-sqlite's synchronous key-value store. Credentials never go here (expo-secure-store has them).
 import Storage from 'expo-sqlite/kv-store';
-import type { KvSyncLike } from '@tuo/source-core';
+import type { KvSyncLike } from '@monktv/source-core';
 import type { PrefStore } from '../data/client';
 
 export function createPrefs(prefix = 'tuo:'): PrefStore & KvSyncLike {
@@ -22,12 +22,12 @@ export function createPrefs(prefix = 'tuo:'): PrefStore & KvSyncLike {
   };
 }
 
-/** Test builds only (EXPO_PUBLIC_TUO_MUTED=1, inlined at build time): the player starts muted. */
-export function wantsMuted(): boolean { return process.env.EXPO_PUBLIC_TUO_MUTED === '1'; }
+/** Test builds only (EXPO_PUBLIC_MONKTV_MUTED=1, inlined at build time): the player starts muted. */
+export function wantsMuted(): boolean { return process.env.EXPO_PUBLIC_MONKTV_MUTED === '1'; }
 export function listProbeParam(): string | undefined { return undefined; }
 export function pageProtocol(): string | undefined { return undefined; }
-/** Test builds only (EXPO_PUBLIC_TUO_META_BASE). */
+/** Test builds only (EXPO_PUBLIC_MONKTV_META_BASE). */
 export function metaBase(): string {
-  const base = process.env.EXPO_PUBLIC_TUO_META_BASE;
+  const base = process.env.EXPO_PUBLIC_MONKTV_META_BASE;
   return base ? `?metaBase=${encodeURIComponent(base)}` : '';
 }

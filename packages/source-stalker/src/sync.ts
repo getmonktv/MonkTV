@@ -4,10 +4,10 @@
 //   result is a bounded part of the catalogue, reported as partial and capped.
 // - A failed request rejects the sync: the app commits what a sync returns, so a list with holes would remove titles.
 // - Nothing here asks for a play link.
-import { HttpError, readJsonBounded } from '@tuo/source-core';
+import { HttpError, readJsonBounded } from '@monktv/source-core';
 import type {
   CatalogSink, CatalogSinks, Category, LiveRow, MediaKind, MovieRow, SeriesRow, SourceContext, SyncOptions, SyncReport,
-} from '@tuo/source-core';
+} from '@monktv/source-core';
 import type { StalkerCfg } from './descriptor';
 import { categoriesOf, liveRow, movieRow, pageOf, seriesRow, str, flag } from './normalize';
 import type { Ctx } from './normalize';
@@ -18,7 +18,7 @@ import type { J, Params, Portal } from './portal';
 export const PAGE_CAPS = { live: 400, movie: 200, series: 200 } as const;
 const LIST_TIMEOUT_MS = 30_000;
 const PAUSE_POLL_MS = 50;
-const loadStream = () => import('@tuo/source-core/json-stream');
+const loadStream = () => import('@monktv/source-core/json-stream');
 const rest = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
 
 type Row = LiveRow | MovieRow | SeriesRow;

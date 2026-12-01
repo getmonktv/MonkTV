@@ -1,4 +1,4 @@
-# DESIGN: @tuo sources, metadata, catalog store and the IPTV app
+# DESIGN: @monktv sources, metadata, catalog store and the IPTV app
 
 Date: 2026-11-28. Lead-architect synthesis of `R-arvio.md`, `R-iptvapps.md`, `R-stalker.md`, `R-libs.md`, `R-stack.md`,
 `R-srt.md` and `R-data.md` (private, not in this repository), plus the player (`docs/player.md`, `docs/decisions.md`,
@@ -40,59 +40,59 @@ sets; plan B is Lightning 3 + Solid, which means a second UI codebase, so every 
 ## 1. Packages
 
 All new packages live in `packages/<dir>` (existing glob `packages/*`), version `0.1.0`, MIT.
-Names: player add-ons keep the `@tuo/player-*` prefix; the data layer uses `@tuo/source-*`, `@tuo/epg-*`,
-`@tuo/meta-*`, `@tuo/catalog-store`. The reports' working names `@tuo/iptv-source-*` are replaced by these.
+Names: player add-ons keep the `@monktv/player-*` prefix; the data layer uses `@monktv/source-*`, `@monktv/epg-*`,
+`@monktv/meta-*`, `@monktv/catalog-store`. The reports' working names `@monktv/iptv-source-*` are replaced by these.
 
 ### 1.1 Package list
 
 | Package (dir) | Purpose (one line) | Runtime deps | Targets | When |
 |---|---|---|---|---|
-| `@tuo/player-core` (core) | existing: player types, caps, errors, redaction | none | all | exists |
-| `@tuo/player-web` (web) | existing: `createPlayer` for `<video>`, engines, presets | lazy peers | web, Electron, Tizen, webOS, VIDAA | exists |
-| `@tuo/player-subs-ass` (subs-ass) | existing: JASSUB renderer | jassub | web, Electron | exists |
-| `@tuo/player-subs-srt` (subs-srt) | SRT → WebVTT converter (`srtToVtt`), lazy-loaded, output goes through the existing `<track>` path; ASS-as-text via `ass-compiler` is a separate later decision | `subsrt-ts@2.1.3` exact (lazy) | web non-Shaka engines, TV, iOS/tvOS | package **tonight** (standalone, no core change); wiring into the player waits for U1 (§1.5) |
-| `@tuo/source-core` (source-core) | domain model, plugin contracts (descriptor / SyncSession / PlayResolver / SubtitleProvider), `HttpClient` with per-host lanes + budget + connection guard, `names`, `detectInput`, `SourceRecord` orchestration, bounded JSON reader, row schema; `./testing` = plugin conformance kit | none (`@tuo/player-core` as **peerDependency**: types plus `redactUrl`/`redactHeaders`); `./json-stream` → `@streamparser/json@0.0.26` (lazy) | all | **tonight** |
-| `@tuo/source-m3u` (source-m3u) | streaming M3U/M3U_plus tokenizer (single pass, all kinds), `#EXTVLCOPT`/`#KODIPROP`/`url\|Header=`, `catchup*`, `tvg-shift`, `tvg-rec`, `timeshift`, `tvg-chno`, Xtream-shaped URL → numeric rid + credential-free template; `./descriptor` | source-core (peer) | all | **tonight** |
-| `@tuo/source-xtream` (source-xtream) | thin `player_api.php` client, normalizers, bounded list ingest with per-category fallback, play/catch-up resolver, get.php upgrade, `get_simple_data_table`; `./descriptor`, `./resolver` | source-core (peer) | all | **tonight** |
-| `@tuo/source-stalker` (source-stalker) | Ministra/Stalker portal client (handshake, get_profile, create_link, paging, EPG) | source-core (peer) | root: RN native only; `./descriptor`: all builds | package dir **tonight with `./descriptor` only** (detect + form, so web/TV can explain the limitation); client in phase 2 |
-| `@tuo/epg-xmltv` (epg-xmltv) | streaming XMLTV ingest with owned-channel filter, gzip sniff, caps, dedupe/overlap pass, EPG name matcher | source-core (peer), `htmlparser2@12.0.0` behind `src/sax.ts`; subpath `./gunzip` → `fflate@0.8.3` | all | **tonight** (package); Guide screen is stretch (§8) |
-| `@tuo/meta-core` (meta-core) | metadata provider contract, match scoring (title+year), merge policy, image sizing per device class, cache keys/TTLs, `SubtitleProvider` contract | source-core (peer; types + `names`) | all | **tonight** (package); UI enrichment is stretch |
-| `@tuo/meta-tmdb` (meta-tmdb) | TMDB v3 over plain fetch with the user's key (`api_key` param, no preflight) | meta-core (peer) | all | **tonight** (tested against the mock) |
-| `@tuo/meta-cinemeta` (meta-cinemeta) | keyless Cinemeta client: IMDb rating, cast, logo, episodes; English only; **opt-in** toggle with disclosure | meta-core (peer) | all | **tonight** |
-| `@tuo/catalog-store` (catalog-store) | columnar snapshot builder/reader (hot/cold columns, gen + format versions), sort orders, CSR categories, group representatives, uFuzzy search, EPG arrays, episode tables, detail/meta/user caches; subpaths `./idb`, `./sqlite`, `./memory` | source-core (peer), `@leeoniya/ufuzzy@1.0.19`; `./idb` → `idb@8.0.4`; `./sqlite` → peer `expo-sqlite` | all (backend per platform) | **tonight**: core + `./memory` + `./idb`; `./sqlite` later |
-| `@tuo/stremio-addon` (stremio-addon) | Stremio add-on protocol client, not a source: manifests, catalogues and direct http(s) streams of add-ons the user installs (docs/decisions.md, "Add-on") | source-core, player-core (peers) | all (CORS per add-on); UI thread only | done 2026-11-30 (catalogues not used yet) |
-| `@tuo/subs-opensubtitles` | `SubtitleProvider` plugin (REST, user key; requests `sub_format=webvtt`, id lookups before moviehash) | meta-core types | all | later |
-| `@tuo/debrid-*` (realdebrid, …) | debrid link resolvers for add-on streams | source-core | all | later |
-| `@tuo/meta-mdblist`, `@tuo/meta-trakt` | extra ratings (user key); scrobble/continue-watching sync | meta-core | all | later |
-| `@tuo/player-native` + `@tuo/player-react` | RN player (react-native-video/Media3/AVPlayer) and a shared `<PlayerView>` | player-core | native / all | later (phase 2, P4 in DECISIONI); until then the app owns a `PlayerView.{web,native}.tsx` seam |
+| `@monktv/player-core` (core) | existing: player types, caps, errors, redaction | none | all | exists |
+| `@monktv/player-web` (web) | existing: `createPlayer` for `<video>`, engines, presets | lazy peers | web, Electron, Tizen, webOS, VIDAA | exists |
+| `@monktv/player-subs-ass` (subs-ass) | existing: JASSUB renderer | jassub | web, Electron | exists |
+| `@monktv/player-subs-srt` (subs-srt) | SRT → WebVTT converter (`srtToVtt`), lazy-loaded, output goes through the existing `<track>` path; ASS-as-text via `ass-compiler` is a separate later decision | `subsrt-ts@2.1.3` exact (lazy) | web non-Shaka engines, TV, iOS/tvOS | package **tonight** (standalone, no core change); wiring into the player waits for U1 (§1.5) |
+| `@monktv/source-core` (source-core) | domain model, plugin contracts (descriptor / SyncSession / PlayResolver / SubtitleProvider), `HttpClient` with per-host lanes + budget + connection guard, `names`, `detectInput`, `SourceRecord` orchestration, bounded JSON reader, row schema; `./testing` = plugin conformance kit | none (`@monktv/player-core` as **peerDependency**: types plus `redactUrl`/`redactHeaders`); `./json-stream` → `@streamparser/json@0.0.26` (lazy) | all | **tonight** |
+| `@monktv/source-m3u` (source-m3u) | streaming M3U/M3U_plus tokenizer (single pass, all kinds), `#EXTVLCOPT`/`#KODIPROP`/`url\|Header=`, `catchup*`, `tvg-shift`, `tvg-rec`, `timeshift`, `tvg-chno`, Xtream-shaped URL → numeric rid + credential-free template; `./descriptor` | source-core (peer) | all | **tonight** |
+| `@monktv/source-xtream` (source-xtream) | thin `player_api.php` client, normalizers, bounded list ingest with per-category fallback, play/catch-up resolver, get.php upgrade, `get_simple_data_table`; `./descriptor`, `./resolver` | source-core (peer) | all | **tonight** |
+| `@monktv/source-stalker` (source-stalker) | Ministra/Stalker portal client (handshake, get_profile, create_link, paging, EPG) | source-core (peer) | root: RN native only; `./descriptor`: all builds | package dir **tonight with `./descriptor` only** (detect + form, so web/TV can explain the limitation); client in phase 2 |
+| `@monktv/epg-xmltv` (epg-xmltv) | streaming XMLTV ingest with owned-channel filter, gzip sniff, caps, dedupe/overlap pass, EPG name matcher | source-core (peer), `htmlparser2@12.0.0` behind `src/sax.ts`; subpath `./gunzip` → `fflate@0.8.3` | all | **tonight** (package); Guide screen is stretch (§8) |
+| `@monktv/meta-core` (meta-core) | metadata provider contract, match scoring (title+year), merge policy, image sizing per device class, cache keys/TTLs, `SubtitleProvider` contract | source-core (peer; types + `names`) | all | **tonight** (package); UI enrichment is stretch |
+| `@monktv/meta-tmdb` (meta-tmdb) | TMDB v3 over plain fetch with the user's key (`api_key` param, no preflight) | meta-core (peer) | all | **tonight** (tested against the mock) |
+| `@monktv/meta-cinemeta` (meta-cinemeta) | keyless Cinemeta client: IMDb rating, cast, logo, episodes; English only; **opt-in** toggle with disclosure | meta-core (peer) | all | **tonight** |
+| `@monktv/catalog-store` (catalog-store) | columnar snapshot builder/reader (hot/cold columns, gen + format versions), sort orders, CSR categories, group representatives, uFuzzy search, EPG arrays, episode tables, detail/meta/user caches; subpaths `./idb`, `./sqlite`, `./memory` | source-core (peer), `@leeoniya/ufuzzy@1.0.19`; `./idb` → `idb@8.0.4`; `./sqlite` → peer `expo-sqlite` | all (backend per platform) | **tonight**: core + `./memory` + `./idb`; `./sqlite` later |
+| `@monktv/stremio-addon` (stremio-addon) | Stremio add-on protocol client, not a source: manifests, catalogues and direct http(s) streams of add-ons the user installs (docs/decisions.md, "Add-on") | source-core, player-core (peers) | all (CORS per add-on); UI thread only | done 2026-11-30 (catalogues not used yet) |
+| `@monktv/subs-opensubtitles` | `SubtitleProvider` plugin (REST, user key; requests `sub_format=webvtt`, id lookups before moviehash) | meta-core types | all | later |
+| `@monktv/debrid-*` (realdebrid, …) | debrid link resolvers for add-on streams | source-core | all | later |
+| `@monktv/meta-mdblist`, `@monktv/meta-trakt` | extra ratings (user key); scrobble/continue-watching sync | meta-core | all | later |
+| `@monktv/player-native` + `@monktv/player-react` | RN player (react-native-video/Media3/AVPlayer) and a shared `<PlayerView>` | player-core | native / all | later (phase 2, P4 in DECISIONI); until then the app owns a `PlayerView.{web,native}.tsx` seam |
 | ui-kit | **not a package**: app-internal `ui/` until a second app exists | | | n/a |
 
 Why `names` sits in source-core and not meta-core: the same cleaner is needed **at ingest** (version grouping of VOD,
 live variant grouping, separator rows, EPG name matching) and by metadata matching. Putting it in meta-core would make every
 source depend on the metadata layer. meta-core imports it and adds the scoring; the user's "meta-core does cleaning" goal is
-kept at the API level (`@tuo/meta-core` re-exports `cleanTitle`).
+kept at the API level (`@monktv/meta-core` re-exports `cleanTitle`).
 
 ### 1.2 Dependency graph (runtime edges; `-.->` = type-only or lazy)
 
 ```
-@tuo/player-core <-.- @tuo/source-core (peer) <── @tuo/source-m3u      (./descriptor, root)
+@monktv/player-core <-.- @monktv/source-core (peer) <── @monktv/source-m3u      (./descriptor, root)
        ^               ^  ^  ^  ^ ^  -.-> @streamparser/json (./json-stream, lazy)
-       |               |  |  |  | └──── @tuo/source-xtream                (./descriptor, ./resolver, root)
-       |               |  |  |  └────── @tuo/source-stalker               (./descriptor everywhere; root native only, phase 2)
-@tuo/player-web        |  |  └───────── @tuo/epg-xmltv ── htmlparser2 (+ -.-> fflate via ./gunzip)
-       ^               |  └──────────── @tuo/catalog-store ── ufuzzy (+ ./idb -> idb, ./sqlite -.-> expo-sqlite)
-@tuo/player-subs-srt   └─────────────── @tuo/meta-core (peer) <── @tuo/meta-tmdb, @tuo/meta-cinemeta
+       |               |  |  |  | └──── @monktv/source-xtream                (./descriptor, ./resolver, root)
+       |               |  |  |  └────── @monktv/source-stalker               (./descriptor everywhere; root native only, phase 2)
+@monktv/player-web        |  |  └───────── @monktv/epg-xmltv ── htmlparser2 (+ -.-> fflate via ./gunzip)
+       ^               |  └──────────── @monktv/catalog-store ── ufuzzy (+ ./idb -> idb, ./sqlite -.-> expo-sqlite)
+@monktv/player-subs-srt   └─────────────── @monktv/meta-core (peer) <── @monktv/meta-tmdb, @monktv/meta-cinemeta
   -.-> subsrt-ts (lazy)
-apps/iptv/app ── UI thread: '#app-plugins/ui' (descriptors, resolvers, meta entries) + '#tuo-preset'
+apps/iptv/app ── UI thread: '#app-plugins/ui' (descriptors, resolvers, meta entries) + '#monktv-preset'
              └─ worker:    '#app-plugins/worker' (source root entries, store, epg addon via importScripts)
 ```
 
 Rules: no package imports another **plugin** at runtime (sources never import meta; meta never imports a source); **type-only
 imports of contract packages** (`source-core`, `meta-core`, `player-core`) are allowed; the app wires them. Contract packages are
-`peerDependencies` of every plugin (plus `devDependencies` for tests), so pnpm never installs two copies; `@tuo/player-core` is a
+`peerDependencies` of every plugin (plus `devDependencies` for tests), so pnpm never installs two copies; `@monktv/player-core` is a
 peer of `source-core` because its `.d.ts` reference `PlayerSource`.
-`@tuo/source-core` and `@tuo/meta-core` have zero runtime dependencies on their root entries and no DOM lib (host types are
-structural: `FetchLike`, `ByteReaderLike`, `AbortSignalLike`), exactly like `@tuo/player-core` (docs/decisions.md P1).
+`@monktv/source-core` and `@monktv/meta-core` have zero runtime dependencies on their root entries and no DOM lib (host types are
+structural: `FetchLike`, `ByteReaderLike`, `AbortSignalLike`), exactly like `@monktv/player-core` (docs/decisions.md P1).
 Each source plugin exposes `./descriptor` (pure: id, label, `detect`, input/settings schema, `secrets`, `needs`; ≤ 1 kB gz, no deps)
 which **every** build may import, `./resolver` (UI-thread `PlayResolver`) and the root entry (sync client, worker side), which only
 capable builds import.
@@ -127,7 +127,7 @@ Enforced by the sourcemap allow/deny test extended to app targets (§7.6).
 
 ### 1.5 SRT plugin (judges' verdict J3: option B, 4 of 4)
 
-`@tuo/player-subs-srt` exports `srtToVtt(input: string | Uint8Array, o?: { encoding?: string }): { vtt: string; cues: number;
+`@monktv/player-subs-srt` exports `srtToVtt(input: string | Uint8Array, o?: { encoding?: string }): { vtt: string; cues: number;
 expected: number; warnings: SubtitleWarning[] }` and `loadSrtConverter()` (the lazy `import('subsrt-ts')`). Steps, all integration code:
 1. Decode: UTF-8 BOM (EF BB BF) / UTF-16 BOM (FF FE, FE FF) sniff, else `new TextDecoder(o.encoding ?? 'utf-8')` (strips BOM);
    an unsupported label → typed `UNSUPPORTED_SUBTITLE_FORMAT` with `params.reason:'encoding'`, never mojibake.
@@ -160,8 +160,8 @@ credential record (`expo-secure-store` on native, the same IDB `secrets` store a
 ### 2.1 Identity, hot rows, cold details
 
 ```ts
-// @tuo/source-core
-import type { PlayerSource, AbortSignalLike, SubtitleInput } from '@tuo/player-core';   // peerDependency (types + redactUrl at runtime)
+// @monktv/source-core
+import type { PlayerSource, AbortSignalLike, SubtitleInput } from '@monktv/player-core';   // peerDependency (types + redactUrl at runtime)
 export const SOURCE_API_VERSION = 1 as const;
 
 export type MediaKind = 'live' | 'movie' | 'series';
@@ -234,7 +234,7 @@ episode after the most recent progress. Auto-next: 10 s countdown overlay at the
 ### 2.2 Columnar snapshot (catalog-store)
 
 ```ts
-// @tuo/catalog-store — one Snapshot per source; generations swap atomically after a full commit
+// @monktv/catalog-store — one Snapshot per source; generations swap atomically after a full commit
 export const SNAPSHOT_FORMAT = 1;      // bump = discard + resync; user state has its own USER_FORMAT with migrations
 export interface Section {
   readonly kind: MediaKind; readonly count: number; readonly categories: readonly Category[];
@@ -386,7 +386,7 @@ export function resolveSourceRecord(rec: SourceRecord, deps: SourceDeps): Promis
 The fallback keeps the **same SourceId**, and both plugins derive the same rids (§2.1), so favorites, history, progress, match cache
 and EPG mappings resolve in either mode. Test: favorite in Xtream mode → force fallback → favorite resolves → recover → still resolves.
 
-**Subtitle providers** (contract in `@tuo/meta-core`; first plugin later):
+**Subtitle providers** (contract in `@monktv/meta-core`; first plugin later):
 
 ```ts
 export interface SubtitleProvider { readonly id: string; readonly apiVersion: 1; readonly needsKey: boolean;
@@ -402,7 +402,7 @@ export interface SubtitleHit { id: string; lang: string; format: 'vtt' | 'srt' |
 Delivery: VTT goes into `PlayerSource.subtitles` / `addSidecar` as today; SRT through §1.5 on engines without native SRT; on iOS/tvOS
 (phase 2) as a VTT file URL.
 
-**Conformance kit** `@tuo/source-core/testing` (vitest-agnostic functions returning failures) runs any `SourcePlugin` + `PlayResolver`
+**Conformance kit** `@monktv/source-core/testing` (vitest-agnostic functions returning failures) runs any `SourcePlugin` + `PlayResolver`
 against the mock: probe ≤ `probeRequests` requests (default 1); batches ≤ 1,000 rows; no new request starts while `paused()`; abort honored within 100 ms; redacted
 log and snapshot chunks contain no secret value; `detect` and `resolve` (Xtream/M3U) make no network call; `sync` respects `limits`.
 Every plugin's test suite calls it.
@@ -487,14 +487,14 @@ export interface StreamLease { release(): void; onRevoke(cb: () => void): void }
 ### 2.5 EPG, metadata and store contracts (summary)
 
 ```ts
-// @tuo/epg-xmltv  (SAX through src/sax.ts so htmlparser2 can be swapped for sax, J2)
+// @monktv/epg-xmltv  (SAX through src/sax.ts so htmlparser2 can be swapped for sax, J2)
 export function ingestXmltv(body: ByteReaderLike, sink: EpgSink, o: { owned: ReadonlySet<string>; window: [number, number];
   gunzip?: () => Promise<GunzipLike>; nameIndex?: ChannelNameIndex; limits?: XmltvLimits }): Promise<{ channels: number; programmes: number; dropped: number; capped: boolean }>;
 export interface XmltvLimits { channels: 100_000; programmes: 2_000_000; fieldBytes: 65_536; depth: 32; perChannel: 400 } // R-iptvapps §2
 export interface EpgSink { channel(id: string, names: readonly string[], icon?: string): void;
                            programmes(batch: readonly EpgProgram[]): void | Promise<void> }
 
-// @tuo/catalog-store
+// @monktv/catalog-store
 export interface CatalogStore {
   open(): Promise<OpenReport>;                              // manifests, GC of orphans, format checks
   snapshot(source: SourceId): Snapshot | undefined;
@@ -536,7 +536,7 @@ export interface PlayRequest { ref: ItemRef; row: RowView; episode?: { rid: Remo
 
 `PlayResolver.resolve` (UI thread) returns the player's own `PlayerSource` (`packages/player-core/src/types.ts:94-116`):
 `{ id: ItemKey, url, live, hints: { filename: '<rid>.<ext>' }, metadata: { title, artworkUrl }, headers? (M3U extras, native builds only),
-no refresh (each controller attempt resolves again), meta: { tuo: ItemRef } }`. For Xtream and M3U it makes **no network call**
+no refresh (each controller attempt resolves again), meta: { monktv: ItemRef } }`. For Xtream and M3U it makes **no network call**
 (asserted by the conformance kit), so zap cost is a resolver call plus `player.load`.
 
 - Xtream live: `{base}/live/{u}/{p}/{id}.{ext}` with credentials path-encoded (ARVIO `A/data/repository/IptvPlaybackUrlResolver.kt:18-33`);
@@ -584,7 +584,7 @@ no refresh (each controller attempt resolves again), meta: { tuo: ItemRef } }`. 
 - **Worker build recipe** (the judge's probe: `worker.format:'iife'` with `import()` fails, Vite `config.js:26681-26691`; with
   `renderModernChunks:false` the `new URL()`/`?worker` file is not emitted; polyfills are not injected into workers). We build the worker
   as a **separate Vite library build**: `vite build -c vite.worker.config.ts` with `build.lib = { entry: 'src/worker/data.worker.ts',
-  formats: ['iife'], name: 'TuoDataWorker', fileName: () => 'data-worker.js' }`, `build.target: 'chrome68'`; Vite sets
+  formats: ['iife'], name: 'MonkTVDataWorker', fileName: () => 'data-worker.js' }`, `build.target: 'chrome68'`; Vite sets
   `inlineDynamicImports` for iife output itself (`vite/dist/node/chunks/config.js:33488` in 7.3.1). The worker entry starts with explicit
   `core-js/actual/*` imports for what it uses (`array/flat`, `global-this`, `object/from-entries`, `promise/all-settled`, `string/match-all`).
   The EPG addon (htmlparser2 + fflate + ingest) is a second iife library build, `epg-addon.js`, loaded with the classic-worker API
@@ -605,7 +605,7 @@ no refresh (each controller attempt resolves again), meta: { tuo: ItemRef } }`. 
   tv 48 MB, phone/tablet 48 MB, desktop/native-TV 96 MB. Below the cap the chunks are concatenated and `JSON.parse`d in the worker
   (12.1 MB / 31k rows: 21-29 ms desktop). If `Content-Length` or the running count exceeds the cap, the buffered and remaining chunks
   are fed to `@streamparser/json@0.0.26` (`new JSONParser({ paths: ['$.*'], keepStack: false })`, documented API; 181-218 ms for the
-  same file, bounded memory and sliceable; MIT, 0 deps, release 2026-08-21) through `@tuo/source-core/json-stream` (lazy). The bench is
+  same file, bounded memory and sliceable; MIT, 0 deps, release 2026-08-21) through `@monktv/source-core/json-stream` (lazy). The bench is
   re-run in the perf spec (§6).
 - **Per-category fallback** (Xtream): when the bulk request errors (5xx incl. non-standard 512, timeout) or truncates (parse error at
   EOF), fetch `get_*_streams&category_id=X` one at a time in the background lane without clearing what the bulk delivered (dedupe by rid);
@@ -625,9 +625,9 @@ no refresh (each controller attempt resolves again), meta: { tuo: ItemRef } }`. 
 
 ## 3. M3U → Xtream upgrade rule
 
-Implemented as `@tuo/source-xtream/descriptor` `detect()` + root `probe()`, orchestrated by `addSource()` in source-core, which runs
+Implemented as `@monktv/source-xtream/descriptor` `detect()` + root `probe()`, orchestrated by `addSource()` in source-core, which runs
 every descriptor's `detect` and orders candidates by `score`, then `priority` (§2.3). No plugin knows another: the Stalker shape is
-claimed by `@tuo/source-stalker/descriptor` with a higher score, and xtream simply loses.
+claimed by `@monktv/source-stalker/descriptor` with a higher score, and xtream simply loses.
 
 **Detection (pure, on save and on every load of a legacy config):**
 
@@ -642,7 +642,7 @@ claimed by `@tuo/source-stalker/descriptor` with a higher score, and xtream simp
    a `stream` + `extension` route is present (top level or nested in the password's query); or the path ends in `/play/live.php` with a
    stream route. Then the MAC (top-level `mac=`, nested, or in the route) must match the MAC pattern, else a validation error. A bare
    `mac=` on an otherwise normal get.php does **not** claim: it goes through the normal Xtream probe. A claim → native builds use
-   `@tuo/source-stalker`; web/TV get `available:false, reason:'transport-unsupported'` and the "needs the Android/iOS app" message.
+   `@monktv/source-stalker`; web/TV get `available:false, reason:'transport-unsupported'` and the "needs the Android/iOS app" message.
    No Xtream request is made for a Stalker claim.
 5. Base URL = scheme + authority + path prefix before the `.php` file (keeps sub-path panels, `IR:2171-2178`); scheme and port exactly as typed.
    `output=m3u8|hls` → hint m3u8, `output=ts|mpegts` → hint ts (StreamVault maps only ts/m3u8, `:639-643`; it drops the sub-path base,
@@ -696,7 +696,7 @@ TMDB's terms require attribution: the About screen and the detail screen show th
    folding (ß, ø, æ… then NFD), lowercase, collapse. TMDB `search/movie|tv?query=&year=` (ARVIO's TMDB-side search has no year check,
    `A/data/repository/MediaRepository.kt:2588-2635`; we add it). Keyless: Cinemeta `/catalog/{type}/top/search={q}.json`, then fetch the top candidate's meta
    and, when the provider gave a TMDB id, require `moviedb_id` to equal it.
-4. **Scoring** (`@tuo/meta-core` `scoreMatch`): token similarity of cleaned titles (max of Jaro-Winkler and token Dice, as OwnTV
+4. **Scoring** (`@monktv/meta-core` `scoreMatch`): token similarity of cleaned titles (max of Jaro-Winkler and token Dice, as OwnTV
    `OC/epg/EpgMatcher.kt`), year +20 same / +8 ±1 / −25 otherwise, accept ≥ 65 and ≥ 8 points ahead of the runner-up (ARVIO `IR:12918-12985`).
    Below threshold: no match; the item keeps provider data. Never drop an item (ARVIO does, R-arvio §2).
 5. **Versions:** movies are grouped only when the provider TMDB ids match **and** the cleaned titles agree (`titlesAgree` in source-core `names`, token Dice
@@ -708,7 +708,7 @@ TMDB's terms require attribution: the About screen and the detail screen show th
 ### 4.3 Contract
 
 ```ts
-// @tuo/meta-core
+// @monktv/meta-core
 export type MetaField = 'title' | 'plot' | 'cast' | 'images' | 'logo' | 'ratings.imdb' | 'ratings.tmdb' | 'trailer' | 'episodes' | 'genres';
 export type MetaId = `tmdb:movie:${number}` | `tmdb:tv:${number}` | `imdb:${string}`;
 export interface MetaQuery { kind: 'movie' | 'series'; ids: { tmdb?: number; imdb?: string }; title: CleanTitle; year?: number; lang: string }
@@ -793,7 +793,7 @@ generation swap; it is still a 1.35 kB wrapper.
   tests/iptv-mock/server.mjs     # mock Xtream/Stalker/M3U/XMLTV/TMDB/Cinemeta (§7.2)
   tests/live-smoke/              # opt-in live smoke (§7.4)
   apps/iptv/
-    app/                         # @tuo-app/iptv: shared screens/logic, no bundler, no native deps
+    app/                         # @monktv-app/iptv: shared screens/logic, no bundler, no native deps
       src/contracts/             # app-internal seams (§5.18), type-only
       src/testing/               # FakeDataClient + fake player for screen tests
       src/screens/{home,live,guide,movies,series,detail,search,settings,onboarding,player}/index.tsx   # each exports `Screen`
@@ -821,7 +821,7 @@ target has its own `tsconfig.json` so `tsc` checks every target's wiring. The UI
 | Movies / Series | category rail + poster grid over `reps(cat)`, sorts provider/added/name/rating; detail with resume, versions, cast; series → seasons → episodes (`detail()` on open) with per-episode progress, watched marks (≥ 90 %), "mark season watched", auto-next countdown (stretch) | snapshot + lazy detail + meta |
 | Search | one field, results grouped Live / Movies / Series, uFuzzy (`intraMode:1`, latinized), 150 ms debounce on TV, ≤ 50 per section, focused section first; digits also match channel numbers; adult/locked items excluded | `store.search` in the worker |
 | Settings / Sources | add source (remote-friendly fields, §5.15), detection and probe result, account status/expiry/connections, EPG sources and offsets (per source and per channel), metadata providers (Cinemeta opt-in, TMDB key), parental PIN (5 tries then 5 min lockout) and locked groups, hide/rename/reorder groups, player preferences, per-source UA (native), diagnostics with redacted log export | kv + secrets store; forms generated from descriptors' `form`/`settings` |
-| Player | full screen, HUD, zap (debounced), mini-guide, audio/subtitle pickers, catch-up "watch from start"; aspect/zoom modes and sleep timer are backlog | `@tuo/player-web` / native |
+| Player | full screen, HUD, zap (debounced), mini-guide, audio/subtitle pickers, catch-up "watch from start"; aspect/zoom modes and sleep timer are backlog | `@monktv/player-web` / native |
 
 Navigation: React Navigation on native; on web/TV an app-owned zustand stack with a Back ladder (Back closes the IME first, then overlay →
 leaves pane → pops screen → asks to exit; on tvOS Menu at the root exits, store guideline), History API only in the `web` target.
@@ -874,7 +874,7 @@ review list (stretch).
   for every field a descriptor lists in `secrets`, plus the fallback get.php URL and secret URL prefixes.
 - Web/TV: `idb` (stores `chunks`, `manifests`, `cache`, `user`, `secrets`); `localStorage` (try/catch) for tiny prefs. There is no secure
   storage on web/TV: credentials sit in IndexedDB, are wiped on "remove source", and this is documented (shared-TV risk, §10).
-- Logging always goes through `@tuo/player-core` `redactUrl`/`redactHeaders` (README "Privacy") plus the descriptors' `secrets`; source
+- Logging always goes through `@monktv/player-core` `redactUrl`/`redactHeaders` (README "Privacy") plus the descriptors' `secrets`; source
   configs are never logged. Backup/export of settings (secrets excluded) is backlog.
 
 ### 5.8 Startup path (warm, snapshot present)
@@ -894,7 +894,7 @@ Cold start (no snapshot): onboarding → add source → probe → live sync → 
 
 The build table in R-stack §5 applies, with the support status of the banner at the top (TV and VIDAA best effort until the device gate).
 The plugin set per target is §1.4 of this document, resolved by `#app-plugins/ui|worker` → `targets/<target>/plugins.{ui,worker}.ts`, and
-the player preset by `#tuo-preset`. `BuildTarget` (§2.3) is a constant per target, so `liveFormats`, `canSetForbiddenHeaders` and
+the player preset by `#monktv-preset`. `BuildTarget` (§2.3) is a constant per target, so `liveFormats`, `canSetForbiddenHeaders` and
 `deviceClass` are tree-shaken constants, not runtime sniffing (tv vs tv-low on Tizen/webOS is read once from the platform version API and
 cached; it only selects limits and image sizes). Tonight: `web` and `tizen`; `webos` if its acceptance passes; `vidaa` later.
 
@@ -1152,13 +1152,13 @@ from the player server (4100 http, 4101 second host for cross-host, 4543 https) 
 
 ### 7.4 Opt-in live smoke test
 
-`TUO_LIVE_M3U_FILE=/abs/path pnpm smoke:live` (Node, not a browser; skipped unless the variable is set; never in CI):
+`MONKTV_LIVE_M3U_FILE=/abs/path pnpm smoke:live` (Node, not a browser; skipped unless the variable is set; never in CI):
 - Reads the file (one get.php URL) in memory; never prints, logs or writes host, user or password; every URL in output goes through
   `redactUrl` and is shown as `HOST/***`.
 - One global semaphore: one request at a time, ≥ 250 ms apart, 15 s timeouts. Sequence: `detectInput` → probe (1) → 3 category lists
   → 3 stream lists → 1 `get_vod_info` → 1 `get_series_info` (smallest) → 1 `get_short_epg` → 1 `get_simple_data_table` (an archive
-  channel) → ≤ 20 logo HEAD/GETs sequentially for size and dimensions; `TUO_LIVE_XMLTV=1` adds `xmltv.php`.
-- `TUO_LIVE_PLAY=1` only: read `active_cons`/`max_connections` from the probe and **refuse unless ≥ 2 slots are free**; then, one at a time,
+  channel) → ≤ 20 logo HEAD/GETs sequentially for size and dimensions; `MONKTV_LIVE_XMLTV=1` adds `xmltv.php`.
+- `MONKTV_LIVE_PLAY=1` only: read `active_cons`/`max_connections` from the probe and **refuse unless ≥ 2 slots are free**; then, one at a time,
   open a live, a movie and a timeshift URL with `redirect:'manual'` and a 64 KiB range read (no decoding, no audio device), recording
   status, redirect scheme/host class (`https`/`http`/`ip`) and CORS headers; then read `active_cons` again around one API call (§2.4).
 - Output: counts, timings, fill rates, caps hit, snapshot size and the redirect classes only, to `test-results/live-smoke.json`
@@ -1186,7 +1186,7 @@ EPG package is merged), Movies grid (provider art only); targets `web` and `tize
 31k grid, category swap, zap → load; contents/es-check/size (report) for app and worker; live smoke without playback.
 
 **STRETCH tonight (separate units, merge if green):** epg-xmltv + EPG addon + Guide; meta-core/cinemeta/tmdb + detail enrichment;
-Series detail/episodes + progress UI; Search screen; `webos` target; `@tuo/player-subs-srt` package (standalone); huge-fixture perf run.
+Series detail/episodes + progress UI; Search screen; `webos` target; `@monktv/player-subs-srt` package (standalone); huge-fixture perf run.
 
 **NEXT:** `vidaa` target, auto-next, Match-EPG review UI, profiles/Kids, reminders, backup/export, multiview, trailer playback, aspect/zoom,
 sleep timer. **Phase 2:** native app (Expo prebuild, `./sqlite`, source-stalker client, player-native, LAN pairing, keep-awake native),

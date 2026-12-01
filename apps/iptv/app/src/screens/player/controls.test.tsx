@@ -2,7 +2,7 @@
 // Player controls: the buttons of the HUD and of the error screen with the remote, and what re-renders during playback.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { makeError } from '@tuo/player-core';
+import { makeError } from '@monktv/player-core';
 import { RowFlag, type RowView } from '../../contracts';
 import { lockNow } from '../../data/access';
 import { itemKeyOf } from '../../data/item-key';

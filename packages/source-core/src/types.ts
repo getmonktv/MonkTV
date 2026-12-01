@@ -1,8 +1,8 @@
-// Contract types of @tuo/source-core, transcribed from docs/design/iptv-app.md §2.1, §2.3, §2.4 and §2.6 (PlayRequest).
+// Contract types of @monktv/source-core, transcribed from docs/design/iptv-app.md §2.1, §2.3, §2.4 and §2.6 (PlayRequest).
 // Helper types that DESIGN names but does not spell out are small structural types at the end of this file
 // ("Helper types"); their owners may refine them and record the change under README "Deviations".
 // No DOM lib: every host type is structural.
-import type { PlayerSource, AbortSignalLike, Logger as PlayerLogger } from '@tuo/player-core';
+import type { PlayerSource, AbortSignalLike, Logger as PlayerLogger } from '@monktv/player-core';
 
 export type { AbortSignalLike };
 
@@ -163,7 +163,7 @@ export interface RowView { ref: ItemRef; name: string; logo?: string; ext: numbe
 export interface LessonStore { get(k: string): string | undefined; set(k: string, v: string, ttlMs: number): void } // e.g. no-hls-variant, catch-up shape
 
 /** App wiring, one file per target and thread, each ending in `satisfies`.
- *  Deviation from DESIGN §2.3: `MetaProviderEntry` and `SubtitleProviderEntry` live in @tuo/meta-core, which depends on
+ *  Deviation from DESIGN §2.3: `MetaProviderEntry` and `SubtitleProviderEntry` live in @monktv/meta-core, which depends on
  *  this package, so they are type parameters here; the app binds them (apps/iptv/app/src/contracts). */
 export interface AppPluginsUi<MetaEntry = unknown, SubtitleEntry = unknown> { target: BuildTarget; sources: readonly SourceDescriptor[];
   resolvers: Readonly<Record<string, () => Promise<PlayResolver>>>; meta: readonly MetaEntry[]; subtitles?: readonly SubtitleEntry[] }

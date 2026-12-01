@@ -6,8 +6,8 @@
 //   For the same reason a sign-in always takes the foreground lane.
 // - Concurrent callers share one sign-in. A dead token is renewed at most once per call and once per minute.
 // - No error or log line contains a URL, a header, portal text, a token or an identity value.
-import { HttpError, isHttpError, parseUrl } from '@tuo/source-core';
-import type { AbortSignalLike, HttpResult, HttpRouter } from '@tuo/source-core';
+import { HttpError, isHttpError, parseUrl } from '@monktv/source-core';
+import type { AbortSignalLike, HttpResult, HttpRouter } from '@monktv/source-core';
 import type { StalkerCfg } from './descriptor';
 
 export type J = Record<string, unknown>;

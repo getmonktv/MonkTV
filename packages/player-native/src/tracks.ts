@@ -1,4 +1,4 @@
-import type { AudioTrack, TextTrack, Tracks, VideoQuality } from '@tuo/player-core';
+import type { AudioTrack, TextTrack, Tracks, VideoQuality } from '@monktv/player-core';
 
 /** react-native-video's documented selectedAudioTrack / selectedTextTrack values. */
 export interface TrackChoice { type: 'disabled' | 'title' | 'language' | 'index'; value?: string | number }

@@ -16,7 +16,7 @@ bigger change, or one that touches playback, open a pull request so that someone
 | Before you push | |
 |---|---|
 | Always | `pnpm check` and, after it, `pnpm typecheck` and `pnpm lint:app` |
-| Screens, data, web or TV builds | `TUO_E2E_REBUILD=1 pnpm iptv:e2e` (about 3 minutes) |
+| Screens, data, web or TV builds | `MONKTV_E2E_REBUILD=1 pnpm iptv:e2e` (about 3 minutes) |
 | **Anything that opens or closes a stream** | `pnpm iptv:e2e:connections` (about 25 minutes; on GitHub: Actions → "Slow tests (manual)") |
 | Android or iPhone | The tests in `apps/iptv/native/device-tests`, with the pictures looked at |
 

@@ -1,6 +1,6 @@
-// @tuo/meta-tmdb/descriptor: the registry entry of the TMDB provider (DESIGN §4.3). Pure and tiny: the client loads only
+// @monktv/meta-tmdb/descriptor: the registry entry of the TMDB provider (DESIGN §4.3). Pure and tiny: the client loads only
 // through `load()` (a dynamic import of the root entry), so a build that lists TMDB pays nothing until it is used.
-import type { MetaProviderDescriptor, MetaProviderEntry } from '@tuo/meta-core';
+import type { MetaProviderDescriptor, MetaProviderEntry } from '@monktv/meta-core';
 
 /** Notice required by the TMDB terms; shown on About and on detail screens that display TMDB data. */
 export const TMDB_ATTRIBUTION = 'This product uses the TMDB API but is not endorsed or certified by TMDB.';

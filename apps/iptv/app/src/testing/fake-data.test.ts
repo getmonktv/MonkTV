@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RowFlag, type AddSourceResult } from '@tuo/source-core';
+import { RowFlag, type AddSourceResult } from '@monktv/source-core';
 import { FAKE_COUNTS, FAKE_SOURCE_ID, FakeDataClient } from './fake-data';
 import { FakePlaybackController } from './fake-playback';
 

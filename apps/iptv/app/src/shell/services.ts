@@ -1,6 +1,6 @@
 // Builds AppServices for a web/TV target (DESIGN §5.18): DataClient over the data worker (or the in-thread fallback),
 // PlaybackController with the build's preset, key map, keep-awake, lessons, perf marks, and the content runtime.
-import { createLessonStore } from '@tuo/source-core';
+import { createLessonStore } from '@monktv/source-core';
 import { createAddons } from '../addons';
 import { savedAddons } from '../addons/saved';
 import { createContent, metaBaseParam } from '../content';

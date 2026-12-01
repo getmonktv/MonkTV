@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Ext, createLessonStore, createMemoryKv } from '@tuo/source-core';
-import type { BuildTarget, PlayRequest } from '@tuo/source-core';
+import { Ext, createLessonStore, createMemoryKv } from '@monktv/source-core';
+import type { BuildTarget, PlayRequest } from '@monktv/source-core';
 import { jellyfinResolver } from '../src/resolver';
 import type { JellyfinCfg } from '../src/descriptor';
 import { ANDROID, NEVER, WEB } from './helpers';
@@ -26,7 +26,7 @@ describe('jellyfin resolver', () => {
   it('native: the token is in the header and not in the URL', async () => {
     const s = await jellyfinResolver.resolve(film('f1', Ext.mp4), ctx(CFG, ANDROID));
     expect(s.url).toBe('https://media.example.invalid/jelly fin/Videos/f1/stream?static=true&mediaSourceId=f1');
-    expect(s.headers).toEqual({ Authorization: 'MediaBrowser Client="Tuo", Device="android", DeviceId="tuo-abc", Version="0.1.0", Token="to%26k%3Den%2F1"' });
+    expect(s.headers).toEqual({ Authorization: 'MediaBrowser Client="MonkTV", Device="android", DeviceId="tuo-abc", Version="0.1.0", Token="to%26k%3Den%2F1"' });
   });
   it('an episode plays its own item', async () => {
     const ref = { source: 'src_a', kind: 'series' as const, rid: 's1' };

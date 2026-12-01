@@ -1,8 +1,8 @@
 // Test helpers: a SourceContext over the local mock (no provider is ever contacted) and recording sinks.
-import { createHttpRouter, createRedactingLogger, INGEST_LIMITS } from '@tuo/source-core';
+import { createHttpRouter, createRedactingLogger, INGEST_LIMITS } from '@monktv/source-core';
 import type {
   AbortSignalLike, BuildTarget, CatalogSink, CatalogSinks, Category, FetchLike, IngestLimits, Logger, MediaKind, RowOf, SourceContext,
-} from '@tuo/source-core';
+} from '@monktv/source-core';
 
 export const USER = 'u1', PASS = 'p@ss/1';          // the synthetic fixture credentials (fixtures/iptv/README.md)
 export const NEVER: AbortSignalLike = { aborted: false, addEventListener() { /* noop */ }, removeEventListener() { /* noop */ } };

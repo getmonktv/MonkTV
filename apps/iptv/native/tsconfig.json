@@ -16,9 +16,9 @@
       // Modules that only this app installs (metro.config.js: extraNodeModules).
       "expo/*": ["./node_modules/expo/*"],
       "expo-*": ["./node_modules/expo-*"],
-      "@tuo/player-native": ["./node_modules/@tuo/player-native/dist/index"],
-      "@tuo/player-native/create-surface": ["./node_modules/@tuo/player-native/dist/create-surface"],
-      "@tuo/player-native/surface": ["./node_modules/@tuo/player-native/dist/surface"],
+      "@monktv/player-native": ["./node_modules/@monktv/player-native/dist/index"],
+      "@monktv/player-native/create-surface": ["./node_modules/@monktv/player-native/dist/create-surface"],
+      "@monktv/player-native/surface": ["./node_modules/@monktv/player-native/dist/surface"],
       "react-native-safe-area-context": ["./node_modules/react-native-safe-area-context"],
       "react-native-svg": ["./node_modules/react-native-svg"],
       "react-native-video": ["./node_modules/react-native-video"]

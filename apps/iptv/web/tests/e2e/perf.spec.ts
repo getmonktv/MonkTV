@@ -9,7 +9,7 @@
 //               (`data-focus="1"`, rendered with the cell's focus style); the value is the time to the frame after the one
 //               that first shows the move, which equals 2×rAF when the move renders in the first frame
 //   focus     : screens are entered with the D-pad from the section menu, like a remote; focus is read from norigin
-//               (`__tuo.focus.current()`) and from the cells' `data-focus`, never from document.activeElement (norigin
+//               (`__monktv.focus.current()`) and from the cells' `data-focus`, never from document.activeElement (norigin
 //               does not move DOM focus) nor from norigin's own `data-focused`, which is set before React renders
 //   images    : provider art in the synthetic catalog points at image.tmdb.org; every perf page routes that host to a
 //               1×1 PNG, so no external request leaves the machine
@@ -21,7 +21,7 @@ import { addViaOnboarding, env, fileUrl, finishOnboarding, getPhp, markCount, op
 
 const WS = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..');
 const OUT = resolve(WS, 'test-results/perf.json');
-const RATES = (process.env.TUO_PERF_RATES ?? '1,6,15,20').split(',').map(Number);
+const RATES = (process.env.MONKTV_PERF_RATES ?? '1,6,15,20').split(',').map(Number);
 /** Focus rest before a rail entry applies (features/catalog/catalog.tsx and screens/live/store.ts RAIL_REST_MS). */
 const RAIL_REST_MS = 200;
 /** Non-TV search debounce (screens/search/model.ts DEBOUNCE_MS); the §6 search row excludes it. */
@@ -68,7 +68,7 @@ type Results = {
 // Playwright restarts the worker after a failed test, so results of this run are kept in a partial file keyed by the run id
 // (set once in global-setup) and merged; `previous` is the perf.json found when the run started.
 const PARTIAL = resolve(WS, 'test-results/perf.partial.json');
-const RUN = process.env.TUO_E2E_RUN ?? 'local';
+const RUN = process.env.MONKTV_E2E_RUN ?? 'local';
 const readJson = <T,>(f: string): T | undefined => { try { return JSON.parse(readFileSync(f, 'utf8')) as T; } catch { return undefined; } };
 const partial = readJson<{ run: string; results: Results; previous?: Results }>(PARTIAL);
 const sameRun = partial?.run === RUN;
@@ -204,7 +204,7 @@ function sampleWorkerHeap(wk: WorkerCdp | null, everyMs = 100): { stop(): Promis
 const markTime = (page: Page, n: string, which: 'first' | 'last' = 'last'): Promise<number | null> =>
   page.evaluate(([name, w]) => { const e = performance.getEntriesByName(name!); if (!e.length) return null; return (w === 'first' ? e[0]! : e[e.length - 1]!).startTime; }, [n, which] as const);
 const kdLast = (page: Page): Promise<number> => page.evaluate(() => { const a = (window as unknown as { __kd: number[] }).__kd; return a[a.length - 1] ?? NaN; });
-const focusKey = (page: Page): Promise<string> => page.evaluate(() => window.__tuo!.focus.current() ?? '');
+const focusKey = (page: Page): Promise<string> => page.evaluate(() => window.__monktv!.focus.current() ?? '');
 const focusedCell = (page: Page, prefix: string): Promise<string | null> =>
   page.evaluate((p) => document.querySelector(`[data-testid^="${p}"][data-focus="1"]`)?.getAttribute('data-testid') ?? null, prefix);
 const countSel = (page: Page, sel: string): Promise<number> => page.locator(sel).count();
@@ -219,7 +219,7 @@ async function pressUntil(page: Page, k: string, re: RegExp, max: number, settle
     if (re.test(cur)) return true;
     if (i === max) break;
     await page.keyboard.press(k);
-    await page.waitForFunction((c) => window.__tuo!.focus.current() !== c, cur, { timeout: 3000 }).catch(() => undefined);
+    await page.waitForFunction((c) => window.__monktv!.focus.current() !== c, cur, { timeout: 3000 }).catch(() => undefined);
     await page.waitForTimeout(settleMs);
   }
   return false;
@@ -355,7 +355,7 @@ async function measureRate(page: Page, rate: number, row: Row): Promise<void> {
   const sampler = sampleWorkerHeap(wk);
   await page.evaluate(() => {
     const w = window as unknown as { __ph: { phase: string; t: number }[] }; w.__ph = [];
-    window.__tuo!.data.sync.on((s) => { const l = w.__ph[w.__ph.length - 1]; if (!l || l.phase !== s.phase) w.__ph.push({ phase: s.phase, t: performance.now() }); });
+    window.__monktv!.data.sync.on((s) => { const l = w.__ph[w.__ph.length - 1]; if (!l || l.phase !== s.phase) w.__ph.push({ phase: s.phase, t: performance.now() }); });
   });
   const outcome = await addViaOnboarding(page, getPhp(env.mock(), 'scale=user'));
   expect(outcome).toBe('outcome-upgraded');
@@ -378,8 +378,8 @@ async function measureRate(page: Page, rate: number, row: Row): Promise<void> {
   const epgEnd = epgStart ? ph.find((p) => p.t > epgStart.t && p.phase !== 'epg') : undefined;
   row.epgIngestMs = r1(epgStart && epgEnd ? epgEnd.t - epgStart.t : null);
   row.syncPhases = ph.map((p) => p.phase).join('>');
-  row.counts = await page.evaluate(() => { const d = window.__tuo!.data; const s = d.activeSource()!; return { live: d.section(s, 'live')?.count ?? 0, movie: d.section(s, 'movie')?.count ?? 0, series: d.section(s, 'series')?.count ?? 0 }; });
-  row.thread = await page.evaluate(() => window.__tuo!.data.thread() ?? null);
+  row.counts = await page.evaluate(() => { const d = window.__monktv!.data; const s = d.activeSource()!; return { live: d.section(s, 'live')?.count ?? 0, movie: d.section(s, 'movie')?.count ?? 0, series: d.section(s, 'series')?.count ?? 0 }; });
+  row.thread = await page.evaluate(() => window.__monktv!.data.thread() ?? null);
   await wk?.detach();
 
   // Warm start: snapshot in IDB, reload → first focused live row painted (DOM probe); the app mark is recorded beside it.
@@ -441,7 +441,7 @@ async function measureRate(page: Page, rate: number, row: Row): Promise<void> {
   row.zapToLoadMaxMs = r1(Math.max(...zaps));
   row.zapSurfToLoadMs = r1(median(surfZaps));
   row.zapToFirstFrameMs = r1(frames.length === 3 ? Math.max(...frames) : null);
-  row.zapFirstFrames = { ms: frames.map(r1), via: frameHow, events: zapEvents, playback: await page.evaluate(() => window.__tuo!.playback.state().status) };
+  row.zapFirstFrames = { ms: frames.map(r1), via: frameHow, events: zapEvents, playback: await page.evaluate(() => window.__monktv!.playback.state().status) };
   {
     const c0 = await markCount(page, 'nav:back-focused');
     await page.keyboard.press('Escape');
@@ -465,7 +465,7 @@ async function measureRate(page: Page, rate: number, row: Row): Promise<void> {
   // the programme on air: Left goes back to the first programme and the first shift is not measured.
   const guide = await openSectionByDpad(page, 'guide');
   const shifts: number[] = [];
-  const inGuide = guide && await page.waitForFunction(() => /^guide-\d+-\d+$/.test(window.__tuo!.focus.current()), undefined, { timeout: 15_000 }).then(() => true, () => false);
+  const inGuide = guide && await page.waitForFunction(() => /^guide-\d+-\d+$/.test(window.__monktv!.focus.current()), undefined, { timeout: 15_000 }).then(() => true, () => false);
   row.guideFocused = inGuide;
   let shifted = false;
   if (inGuide) {
@@ -657,7 +657,7 @@ test('tv-low posters: tizen build from file:// requests w185 art, ≤ 60 mounted
     await finishOnboarding(page);
     await waitLiveRows(page);
     await waitIdle(page);
-    const deviceClass = await page.evaluate(() => window.__tuo!.target.deviceClass);
+    const deviceClass = await page.evaluate(() => window.__monktv!.target.deviceClass);
     await page.getByTestId('nav-movies').click();
     await expect(page.getByTestId('screen-movies')).toBeVisible();
     await expect(page.locator('[data-testid^="poster-img-"]').first()).toBeVisible({ timeout: 30_000 });
@@ -696,7 +696,7 @@ test('big JSON: streaming parse of the user-scale VOD list vs JSON.parse (Node p
 });
 
 test('huge fixture on the TV build (--max-old-space-size=256): no OOM through the whole ingest, caps message shown', async () => {
-  test.skip(process.env.TUO_PERF_HUGE === '0', 'TUO_PERF_HUGE=0');
+  test.skip(process.env.MONKTV_PERF_HUGE === '0', 'MONKTV_PERF_HUGE=0');
   test.setTimeout(1_800_000);
   const b = await chromium.launch({ args: ['--mute-audio', '--allow-file-access-from-files', '--js-flags=--max-old-space-size=256'] });
   const page = await b.newPage({ viewport: { width: 1280, height: 720 } });
@@ -713,21 +713,21 @@ test('huge fixture on the TV build (--max-old-space-size=256): no OOM through th
     await finishOnboarding(page);
     await waitLiveRows(page, 600_000);
     // Caps (§2.8): the "catalog too large for this device" banner once an admission cap is hit.
-    const capped = await page.waitForFunction(() => { const p = window.__tuo!.data.sync.status().partial; return !!p && Object.keys(p).length > 0; }, undefined, { timeout: 300_000 }).then(() => true, () => false);
+    const capped = await page.waitForFunction(() => { const p = window.__monktv!.data.sync.status().partial; return !!p && Object.keys(p).length > 0; }, undefined, { timeout: 300_000 }).then(() => true, () => false);
     const banner = capped && await page.locator('[data-testid^="banner-partial-"]').first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
     const bannerSeconds = r1((Date.now() - t0) / 1000);
     // The heaviest part (VOD + series) comes after the live cap: wait for the whole sync to finish (idle, or a typed error).
     const finished = await page.waitForFunction(() => {
-      const d = window.__tuo!.data; const s = d.activeSource(); const st = d.sync.status();
+      const d = window.__monktv!.data; const s = d.activeSource(); const st = d.sync.status();
       return st.phase === 'error' || (st.phase === 'idle' && !!s && !!d.section(s, 'movie') && !!d.section(s, 'series'));
     }, undefined, { timeout: 1_500_000, polling: 1000 }).then(() => true, () => false);
-    const st = await page.evaluate(() => window.__tuo!.data.sync.status()).catch(() => null);
-    const counts = await page.evaluate(() => { const d = window.__tuo!.data; const s = d.activeSource()!; return { live: d.section(s, 'live')?.count ?? 0, movie: d.section(s, 'movie')?.count ?? 0, series: d.section(s, 'series')?.count ?? 0 }; }).catch(() => null);
+    const st = await page.evaluate(() => window.__monktv!.data.sync.status()).catch(() => null);
+    const counts = await page.evaluate(() => { const d = window.__monktv!.data; const s = d.activeSource()!; return { live: d.section(s, 'live')?.count ?? 0, movie: d.section(s, 'movie')?.count ?? 0, series: d.section(s, 'series')?.count ?? 0 }; }).catch(() => null);
     const banners = await page.locator('[data-testid^="banner-partial-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid'))).catch(() => []);
     results.huge = {
       oom: crashed, capsHit: capped, capsMessageShown: banner, bannerSeconds, finished, syncStatus: st as unknown as Record<string, unknown>,
       caps: (st?.partial ?? {}) as Record<string, unknown>, counts: counts as unknown as Record<string, unknown>, banners,
-      thread: await page.evaluate(() => window.__tuo!.data.thread() ?? null).catch(() => null), seconds: r1((Date.now() - t0) / 1000), pageErrors: errors.length,
+      thread: await page.evaluate(() => window.__monktv!.data.thread() ?? null).catch(() => null), seconds: r1((Date.now() - t0) / 1000), pageErrors: errors.length,
     };
     expect(crashed, 'renderer crashed (OOM)').toBe(false);
     expect(finished, 'sync finished (idle with movie + series sections)').toBe(true);

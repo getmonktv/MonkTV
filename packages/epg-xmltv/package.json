@@ -1,5 +1,5 @@
 {
-  "name": "@tuo/epg-xmltv",
+  "name": "@monktv/epg-xmltv",
   "version": "0.1.0",
   "description": "Streaming XMLTV ingest with owned-channel filter, gzip sniff, caps, dedupe and an EPG channel-name matcher.",
   "license": "MIT",
@@ -31,9 +31,9 @@
     "fflate": "0.8.3"
   },
   "peerDependencies": {
-    "@tuo/source-core": "workspace:^0.1.0"
+    "@monktv/source-core": "workspace:^0.1.0"
   },
   "devDependencies": {
-    "@tuo/source-core": "workspace:0.1.0"
+    "@monktv/source-core": "workspace:0.1.0"
   }
 }

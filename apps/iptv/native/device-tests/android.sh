@@ -10,7 +10,7 @@ if [ "${1:-}" = build ]; then
   low 8 || exit 3
   cd $N && nice -n 15 pnpm run prebuild:tv > $OUT/android-prebuild.log 2>&1 || { tail -12 $OUT/android-prebuild.log; exit 1; }
   cd android && rm -rf app/build/generated/assets app/build/intermediates/assets/release
-  EXPO_PUBLIC_TUO_MUTED=1 ENTRY_FILE=entry.app-test.tsx taskpolicy -c utility nice -n 15 ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --max-workers=2 --no-daemon --console=plain > $OUT/gradle.log 2>&1
+  EXPO_PUBLIC_MONKTV_MUTED=1 ENTRY_FILE=entry.app-test.tsx taskpolicy -c utility nice -n 15 ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --max-workers=2 --no-daemon --console=plain > $OUT/gradle.log 2>&1
   r=$?; grep -E "^BUILD|^e: " $OUT/gradle.log; [ $r = 0 ] || { grep -A6 "What went wrong" $OUT/gradle.log; exit $r; }
   cp app/build/outputs/apk/release/app-release.apk $APK
 fi

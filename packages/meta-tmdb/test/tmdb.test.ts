@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-ignore -- plain ESM module without types
 import { startMock } from '../../../tests/iptv-mock/server.mjs';
-import { cleanTitle, isFailedResult, linkMeta, MATCH_NEGATIVE_TTL_MS, MATCH_TTL_MS } from '@tuo/meta-core';
-import type { MatchCacheLike, MetaMatch, MetaQuery } from '@tuo/meta-core';
-import type { HttpResult, HttpRouter } from '@tuo/source-core';
+import { cleanTitle, isFailedResult, linkMeta, MATCH_NEGATIVE_TTL_MS, MATCH_TTL_MS } from '@monktv/meta-core';
+import type { MatchCacheLike, MetaMatch, MetaQuery } from '@monktv/meta-core';
+import type { HttpResult, HttpRouter } from '@monktv/source-core';
 import { createTmdb, languageChain, TMDB_ATTRIBUTION, tmdbEntry } from '../src/index';
 import { metaCtx, recordingRouter } from '../../meta-core/test/helpers';
 

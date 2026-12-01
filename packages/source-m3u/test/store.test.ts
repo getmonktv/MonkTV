@@ -1,7 +1,7 @@
 // Ingest of more than one batch into the real catalogue store (the store is only used here, never changed).
 import { describe, expect, it } from 'vitest';
-import type { MediaKind, SyncSession } from '@tuo/source-core';
-import { INGEST_LIMITS } from '@tuo/source-core';
+import type { MediaKind, SyncSession } from '@monktv/source-core';
+import { INGEST_LIMITS } from '@monktv/source-core';
 import { createCatalogStore } from '../../catalog-store/src/index';
 import { createMemoryBackend } from '../../catalog-store/src/memory';
 import { m3uSource } from '../src/index';

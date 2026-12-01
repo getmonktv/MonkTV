@@ -3,8 +3,8 @@
 const tv = process.env.APP_TARGET === 'tv';
 
 module.exports = {
-  name: 'Tuo',
-  slug: 'tuo-iptv',
+  name: 'MonkTV',
+  slug: 'monktv',
   version: '0.1.0',
   orientation: tv ? 'landscape' : 'default',
   userInterfaceStyle: 'dark',

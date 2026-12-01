@@ -1,8 +1,8 @@
 // Requests of the Jellyfin client. The token goes in the Authorization header where one can be sent, and in the `ApiKey`
 // query parameter where CORS applies (a GET without headers needs no preflight). `api_key` and the X-Emby-* headers only
 // work while the server allows legacy authorization (AuthorizationContext.cs), so they are never used.
-import { HttpError } from '@tuo/source-core';
-import type { AbortSignalLike, SourceContext } from '@tuo/source-core';
+import { HttpError } from '@monktv/source-core';
+import type { AbortSignalLike, SourceContext } from '@monktv/source-core';
 import type { JellyfinCfg } from './descriptor';
 import { authHeader, baseOf, enc } from './resolver';
 

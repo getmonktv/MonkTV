@@ -1,7 +1,7 @@
 {
-  "name": "@tuo/source-xtream",
+  "name": "@monktv/source-xtream",
   "version": "0.1.0",
-  "description": "Xtream Codes player_api.php source plugin for @tuo/source-core: client, normalizers, bounded ingest, play/catch-up resolver, get.php upgrade.",
+  "description": "Xtream Codes player_api.php source plugin for @monktv/source-core: client, normalizers, bounded ingest, play/catch-up resolver, get.php upgrade.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -31,11 +31,11 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "peerDependencies": {
-    "@tuo/source-core": "workspace:^0.1.0",
-    "@tuo/player-core": "workspace:^0.1.0"
+    "@monktv/source-core": "workspace:^0.1.0",
+    "@monktv/player-core": "workspace:^0.1.0"
   },
   "devDependencies": {
-    "@tuo/source-core": "workspace:0.1.0",
-    "@tuo/player-core": "workspace:0.1.0"
+    "@monktv/source-core": "workspace:0.1.0",
+    "@monktv/player-core": "workspace:0.1.0"
   }
 }

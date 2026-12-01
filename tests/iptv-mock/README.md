@@ -41,7 +41,7 @@ curl -s localhost:4100/__stats
 
 Credentials are compared exactly after URL decoding (query via `URLSearchParams`, path segments via
 `decodeURIComponent`), so `p@ss/1` must be path-encoded as `p%40ss%2F1`. Stream URLs from Stalker `create_link` use
-`stbuser`/`stbpass`. Media comes from the repo-root `test-streams/` (found by walking up, or `TUO_TEST_STREAMS`);
+`stbuser`/`stbpass`. Media comes from the repo-root `test-streams/` (found by walking up, or `MONKTV_TEST_STREAMS`);
 when it is missing the stream routes answer 503 `media missing: run pnpm fixtures`.
 
 ## Toggles

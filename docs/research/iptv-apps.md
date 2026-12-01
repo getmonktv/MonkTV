@@ -1,7 +1,7 @@
 # R-iptvapps: how StreamVault, OwnTV, TiviMate (and Jellyfin) build an IPTV app
 
 Date: 2026-11-28. Scope: sources, EPG, storage/performance, Live/VOD UI. The goal is to work out what our
-RN + RN Web IPTV app (built on `@tuo/player`) should copy, and how to do it with JS libraries.
+RN + RN Web IPTV app (built on `@monktv/player`) should copy, and how to do it with JS libraries.
 No peer code was run. No network request was made to the tested provider.
 
 Path abbreviations (all read-only clones under `.../scratchpad/peers/`):
@@ -247,7 +247,7 @@ Both apps use **external-content FTS4 on the name only, with the `unicode61` tok
 | Lists | Paging 3 | `@shopify/flash-list@2.3.3` on native; virtualized lists on web/TV with a bounded window (OwnTV maxSize 300-400) |
 | EPG volume | filter to owned ids, window | Same: filter `<programme>` by the owned tvg-id set, window now−2 h…+N days (N=3 on TV, 7 on native), more past only for catch-up channels, normalized id index |
 | 3-connection limit | zap debounce, sync yields | Copy OwnTV's `zapTuneDelayMs`. Make the preview opt-in ("OK previews first"). Pause sync while playing. Read `user_info.max_connections` |
-| Plugins | StreamVault APK plugins | Source plugins `@tuo/iptv-source-{m3u,xtream,stalker}` and `@tuo/iptv-epg-xmltv`, emitting `onEntry`/`onProgramme` batches into a core `CatalogStore` interface (sqlite and dexie adapters) |
+| Plugins | StreamVault APK plugins | Source plugins `@monktv/iptv-source-{m3u,xtream,stalker}` and `@monktv/iptv-epg-xmltv`, emitting `onEntry`/`onProgramme` batches into a core `CatalogStore` interface (sqlite and dexie adapters) |
 
 ---
 
