@@ -61,7 +61,7 @@ final class TapTests: XCTestCase {
   /// The position that the player shows, as "m:ss / m:ss".
   private func clock() -> String {
     let t = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' / '")).firstMatch
-    return t.exists ? t.label : "none"
+    return (try? t.snapshot())?.label ?? "none" // one read: the controls can hide between "exists" and "label"
   }
   private func seconds(_ s: String) -> Int? {
     let text = s.components(separatedBy: " / ")[0].components(separatedBy: " ").last ?? ""
@@ -124,7 +124,9 @@ final class TapTests: XCTestCase {
     XCTAssertTrue(el("screen-player").waitForExistence(timeout: 40))
     log("real \(n): the player screen opened after \(since())"); shot("real\(n)-1-opened")
     while Date().timeIntervalSince(t0) < 60, (seconds(clock()) ?? 0) < 1, !el("player-error").exists { showControls(); pause(0.3) }
-    log("real \(n): \(el("player-error").exists ? "ERROR" : "playing") after \(since()), clock \(clock())")
+    showControls(); let at = clock(), runs = (seconds(at) ?? 0) >= 1
+    log("real \(n): \(el("player-error").exists ? "ERROR" : runs ? "playing" : "NOT SEEN PLAYING") after \(since()), clock \(at)")
+    if !runs { shot("real\(n)-not-playing"); XCTFail("the clock did not reach 1 s") }
     if el("player-error").exists { shot("real\(n)-error"); tap("player-back"); log("real \(n): \(String(data: get("/_report"), encoding: .utf8) ?? "")"); XCTFail("it did not play"); return }
     pause(8); log("real \(n): 8 s later lit \(shot("real\(n)-2-start"))"); showControls()
     let bar = el("player-seekbar"), before = clock()
