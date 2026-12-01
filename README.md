@@ -23,7 +23,7 @@ You need Node 24 and [pnpm](https://pnpm.io) (the version in `package.json`), an
 pnpm install
 pnpm build                  # the packages: everything else reads their dist/
 pnpm iptv:build             # the web, Tizen and webOS apps, in apps/iptv/web/dist
-pnpm fixtures               # small test videos, in test-streams/
+pnpm fixtures               # small test videos, in test-streams/ (once; the tests need them)
 pnpm check                  # what CI runs first
 ```
 

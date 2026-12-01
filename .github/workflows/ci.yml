@@ -19,7 +19,10 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: pnpm }
+      - uses: FedericoCarboni/setup-ffmpeg@v3
       - run: pnpm install --frozen-lockfile
+      # The tests of the mock servers play them too.
+      - run: pnpm fixtures
       - run: pnpm check
       # They need the built packages.
       - run: pnpm typecheck

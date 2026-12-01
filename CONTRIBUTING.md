@@ -20,8 +20,8 @@ bigger change, or one that touches playback, open a pull request so that someone
 | **Anything that opens or closes a stream** | `pnpm iptv:e2e:connections` (about 25 minutes; on GitHub: Actions → "Slow tests (manual)") |
 | Android or iPhone | The tests in `apps/iptv/native/device-tests`, with the pictures looked at |
 
-Run `pnpm build` after a change in `packages/`: the apps read its `dist/`. The browser tests need `pnpm fixtures` (ffmpeg) and
-`pnpm exec playwright install`. The iPhone and Android tests use bigger videos: `pnpm fixtures:media` (about 1 GB).
+Run `pnpm build` after a change in `packages/`: the apps read its `dist/`. All tests, also `pnpm check`, need the videos of
+`pnpm fixtures` (ffmpeg, once); the browser tests also need `pnpm exec playwright install`. The iPhone and Android tests use bigger videos: `pnpm fixtures:media` (about 1 GB).
 
 ## Tests
 
