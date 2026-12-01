@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keyHub } from '../src/common';
-import { TIZEN_KEYS, WEBOS_KEYS, WEB_KEYS, toKey } from '../src/dom/keys';
+import { toKey } from '../src/dom/keys';
+import { TIZEN_KEYS } from '../src/dom/keys-tizen';
+import { WEBOS_KEYS } from '../src/dom/keys-webos';
+import { WEB_KEYS } from '../src/dom/keys-web';
 import { createRemote, HELD_MAX_MS, REPEAT_MS } from '../src/native/remote';
 import type { KeyEvent } from '../src/types';
 

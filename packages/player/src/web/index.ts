@@ -22,7 +22,10 @@ const flat = (s: unknown, out: Record<string, unknown> = {}): Record<string, unk
   return out;
 };
 
+/** The style goes on a box and the video fills it: an absolutely placed <video> keeps its intrinsic size between
+ *  `left` and `right` (CSS sizes replaced elements that way), a box stretches. */
 export function VideoSurface({ style, fit }: VideoSurfaceProps) {
   const ref = useCallback((el: HTMLVideoElement | null) => engine.attach(el), []);
-  return createElement('video', { ref, playsInline: true, style: { display: 'block', backgroundColor: '#000', objectFit: fit ?? 'contain', ...flat(style) } });
+  const video = createElement('video', { ref, playsInline: true, style: { display: 'block', width: '100%', height: '100%', backgroundColor: 'transparent', objectFit: fit ?? 'contain' } });
+  return createElement('div', { style: { overflow: 'hidden', ...flat(style) } }, video);
 }

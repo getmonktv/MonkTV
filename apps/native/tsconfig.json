@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // The packages are typed against the DOM lib (fetch bodies, TextDecoder) and guard what an engine may lack.
+  "compilerOptions": { "jsx": "react-jsx", "customConditions": ["react-native"] },
+  "include": ["index.ts", "env.d.ts"]
+}

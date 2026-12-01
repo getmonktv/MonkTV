@@ -47,6 +47,23 @@ close and confirm before opening, newest call wins, refusals are never retried, 
 nothing probes or preloads, hidden means closed, a live drop reopens only after a real offline → online change.
 Xtream checks that the account is not full inside `stream()`, which runs after the old stream is closed.
 
+## App
+
+`packages/app/src`: `ui/` (tokens, Focusable, Button, IconButton, Chip, Card, Poster, Row, PosterGrid, FocusList, Line,
+TextField, Sheet, Toast, Facts, HeroArt, EmptyState), `nav/` (stack, Back ladder, `useBack`/`useKey`), `i18n/` (`useStrings({ en, it })`),
+`state/` (settings, sources, user), `play/` (the only caller of `playback.open`), `shell/` (root, menu, routes, screen
+contract, video box), `screens/<id>/` (one folder per screen). A piece two screens need lives in `ui/`.
+
+- A screen module default-exports `(props: ScreenProps) => ReactElement` (`shell/screen.ts`): `params`, `saved` and
+  `save(state)` (restore state lives in the nav entry). Only the top screen is mounted; its box starts after the rail.
+- Focus is norigin everywhere. Screen keys go through `platform.onKey` (newest first, before norigin); the shell's Back
+  ladder is the oldest handler: pop, then the menu, then the exit prompt.
+- Shells call `configure({ tmdbKey, fontFamily, cssTransitions })` before mounting `App`.
+- The one VideoSurface fills the screen under a screen with video; a screen can name a box for it instead
+  (`useVideoBox`, Live's preview).
+- `pnpm e2e:app`: user-like Playwright tests of the web build (keys at 1920×1080, taps at 390×844), offline against
+  `tests/iptv-mock` (panel, streams, TMDB and Cinemeta answers).
+
 ## Web targets
 
 Serve the web build over `http://` for IPTV: https pages block http panels and streams. On http:// and Chromium 68

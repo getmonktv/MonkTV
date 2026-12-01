@@ -1,0 +1,90 @@
+// Web shell: `vite build --mode web|tizen|webos` → dist/<mode>/. Platform code is chosen by export conditions
+// ([mode, ...defaults]); 'react-native' is react-native-web.
+// - web: ES modules for current browsers.
+// - tizen/webos: classic scripts for Chromium 68 (plugin-legacy with usage-based core-js polyfills), base './', no
+//   crossorigin attributes (a file: page has origin "null"), every chunk lowered to ES2017, no source maps.
+import { fileURLToPath } from 'node:url';
+import { defineConfig, defaultClientConditions, defaultServerConditions, loadEnv, transformWithEsbuild, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react';
+import legacy from '@vitejs/plugin-legacy';
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+type Target = 'web' | 'tizen' | 'webos';
+const targetOf = (mode: string): Target => (mode === 'tizen' || mode === 'webos' ? mode : 'web');
+
+/** plugin-legacy marks its two <script> tags `crossorigin`: a file: page (origin "null") then blocks them. */
+const noCrossorigin = (): Plugin => ({
+  name: 'monktv-no-crossorigin',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler: (html) => html.replace(/<script\b[^>]*>/g, (tag) => tag.replace(/\s+crossorigin(?:="[^"]*")?/, '')),
+  },
+});
+
+/** The legacy pass targets chrome 68, which parses object spread and `catch {}`; the TV gate is ES2017, so every
+ *  legacy chunk is lowered once more. esbuild, not oxc: oxc imports its helpers with require(), which a SystemJS chunk
+ *  does not have; esbuild inlines them. */
+const lowerToEs2017 = (): Plugin => ({
+  name: 'monktv-lower-es2017',
+  apply: 'build',
+  enforce: 'post',
+  async renderChunk(code, chunk) {
+    if (!/-legacy[-.]/.test(chunk.fileName)) return null;
+    // iife: the inlined helpers stay inside the chunk (classic scripts share one global scope).
+    const r = await transformWithEsbuild(code, chunk.fileName, { loader: 'js', target: 'es2017', format: 'iife', sourcemap: false });
+    return { code: r.code, map: null };
+  },
+});
+
+/** Tizen's TV APIs (screensaver control) come from the device. */
+const tizenWebapis = (): Plugin => ({
+  name: 'monktv-tizen-webapis',
+  transformIndexHtml: {
+    order: 'post',
+    handler: () => [{ tag: 'script', attrs: { src: '$WEBAPIS/webapis/webapis.js' }, injectTo: 'head-prepend' }],
+  },
+});
+
+/** react-native-web packages ship `.web.js` files beside their native ones. */
+const EXTENSIONS = ['.web.tsx', '.web.ts', '.web.mjs', '.web.js', '.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'];
+
+export default defineConfig(({ mode }) => {
+  const target = targetOf(mode);
+  const tv = target !== 'web';
+  const env = loadEnv(mode, ROOT, 'MONKTV_');
+  return {
+    base: './',
+    publicDir: tv ? `targets/${target}` : false,
+    envDir: false,
+    define: {
+      // The bundled TMDB key (repo-root .env.local). It ships in the build by design; it is never logged.
+      __MONKTV_TMDB_KEY__: JSON.stringify(env.MONKTV_TMDB_KEY || ''),
+    },
+    resolve: {
+      conditions: [target, ...defaultClientConditions],
+      alias: [
+        { find: /^react-native$/, replacement: 'react-native-web' },
+        // react-native-svg's web image helper: react-native-web keeps the asset registry.
+        { find: /^@react-native\/assets-registry\/registry$/, replacement: 'react-native-web/dist/modules/AssetRegistry' },
+      ],
+      extensions: EXTENSIONS,
+      dedupe: ['react', 'react-dom', 'react-native-web'],
+    },
+    ssr: { resolve: { conditions: [target, ...defaultServerConditions] } },
+    // react-native-svg's web code imports TurboModuleRegistry, which react-native-web does not have (it is unused there).
+    optimizeDeps: { rolldownOptions: { resolve: { extensions: EXTENSIONS }, shimMissingExports: true } },
+    plugins: [
+      react(),
+      ...(tv ? [legacy({ targets: ['chrome 68'], renderModernChunks: false }), noCrossorigin(), lowerToEs2017()] : []),
+      ...(target === 'tizen' ? [tizenWebapis()] : []),
+    ],
+    build: {
+      outDir: `dist/${target}`,
+      emptyOutDir: true,
+      sourcemap: !tv,
+      rolldownOptions: { shimMissingExports: true },
+      ...(tv ? {} : { target: ['chrome87', 'edge88', 'firefox78', 'safari15'] }),
+    },
+  };
+});

@@ -1,0 +1,122 @@
+// The player's rules that need no React: seeking with the remote, the error screen's actions, the end of a file.
+//
+// Seeking with the remote. Presses add to a target that only the screen shows; one seek goes to the player once the
+// keys rest or the key is let go, so a burst of presses costs one seek (a seek may be a close and a reopen). A held key
+// takes bigger steps the longer it is held, at most one step per STEP_MS whatever the key repeat rate.
+
+/** Seconds per press, then while held for 1.5 s and 4 s. */
+export const STEPS: readonly (readonly [heldMs: number, seconds: number])[] = [[0, 10], [1500, 30], [4000, 60]];
+/** A held key adds a step at most this often. */
+export const STEP_MS = 150;
+/** The seek goes out after this much rest without a press (remotes that never send a key release). */
+export const REST_MS = 600;
+
+export interface SeekerDeps {
+  seek(seconds: number): void;
+  /** The target changed (undefined: nothing pending). */
+  onTarget(target: number | undefined): void;
+  now?(): number;
+  setTimer?(f: () => void, ms: number): unknown;
+  clearTimer?(t: unknown): void;
+}
+
+export interface Seeker {
+  /** A press (or a repeat) towards `dir`, from `position` (seconds) in a file of `duration` seconds. */
+  press(dir: 1 | -1, repeat: boolean, position: number, duration: number): void;
+  /** The key was let go: seek now. */
+  release(): void;
+  /** Where a seek is going, if one waits. */
+  target(): number | undefined;
+  cancel(): void;
+}
+
+export function stepFor(heldMs: number): number {
+  let s = STEPS[0]![1];
+  for (const [ms, sec] of STEPS) if (heldMs >= ms) s = sec;
+  return s;
+}
+
+export function createSeeker(d: SeekerDeps): Seeker {
+  const now = d.now ?? (() => Date.now());
+  const setTimer = d.setTimer ?? ((f: () => void, ms: number) => setTimeout(f, ms));
+  const clearTimer = d.clearTimer ?? ((t: unknown) => clearTimeout(t as ReturnType<typeof setTimeout>));
+  let to: number | undefined;
+  let heldSince = 0;
+  let lastStep = -Infinity;
+  let timer: unknown;
+
+  const stopTimer = (): void => {
+    if (timer !== undefined) clearTimer(timer);
+    timer = undefined;
+  };
+  const commit = (): void => {
+    stopTimer();
+    if (to === undefined) return;
+    const t = to;
+    to = undefined;
+    d.seek(t);
+    d.onTarget(undefined);
+  };
+
+  return {
+    press(dir, repeat, position, duration) {
+      if (!(duration > 0)) return;
+      const t = now();
+      if (!repeat) heldSince = t;
+      else if (t - lastStep < STEP_MS) return;
+      lastStep = t;
+      const from = to ?? position;
+      const step = stepFor(repeat ? t - heldSince : 0);
+      // Never past the end: the last seconds stay reachable without ending the file by accident.
+      to = Math.max(0, Math.min(Math.max(0, duration - 1), Math.round(from + dir * step)));
+      d.onTarget(to);
+      stopTimer();
+      timer = setTimer(commit, REST_MS);
+    },
+    release: commit,
+    target: () => to,
+    cancel() {
+      stopTimer();
+      if (to !== undefined) { to = undefined; d.onTarget(undefined); }
+    },
+  };
+}
+
+/** "1:02:03" or "2:03". */
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  const two = (x: number): string => (x < 10 ? `0${x}` : String(x));
+  return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
+}
+
+// ── The error screen ──
+
+/** What the error screen offers. 'other': the title page, where every source found is listed. */
+export type FailAction = 'retry' | 'other' | 'settings' | 'back';
+
+/** The actions after a failure, the first one focused. Retry is only ever the user's own press: nothing retries alone.
+ *  `other`: the title page can list other sources; `retry`: what failed is known, so it can be opened again. */
+export function actionsFor(message: string, can: { other: boolean; retry: boolean }): FailAction[] {
+  const out: FailAction[] = [];
+  const retry = (): void => { if (can.retry) out.push('retry'); };
+  const other = (): void => { if (can.other) out.push('other'); };
+  switch (message) {
+    case 'refused': case 'network': retry(); other(); break;
+    case 'offline': case 'busy': retry(); break;
+    case 'unsupported': other(); break;
+    case 'not-found': if (can.other) other(); else retry(); break;
+    case 'no-sources': out.push('settings'); break;
+    case 'nothing-found': other(); out.push('settings'); break;
+    default: retry(); other();
+  }
+  out.push('back');
+  return out;
+}
+
+/** The next episode is offered this close to the end (seconds), or in the last 3 %. */
+export const NEAR_END_S = 45;
+
+export function nearEnd(position: number, duration: number): boolean {
+  return duration > 0 && (duration - position <= NEAR_END_S || position / duration >= 0.97);
+}

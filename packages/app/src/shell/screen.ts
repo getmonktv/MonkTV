@@ -1,0 +1,70 @@
+// The contract between the shell and a screen. A screen module (screens/<id>/index.tsx) default-exports a component
+// that takes ScreenProps. Only the top screen is mounted; what it needs to come back to (focus, scroll, a selection)
+// it saves in its own nav entry with `save` before it pushes another screen, and gets back as `saved`.
+import { useEffect, useMemo } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { setFocus, doesFocusableExist, getCurrentFocusKey } from '@noriginmedia/norigin-spatial-navigation';
+import { nav, useTop, type Params } from '../nav';
+import { useUi, type Ui } from '../ui/theme';
+import { routes } from './routes';
+
+export interface ScreenProps<P extends Params = Params, S = unknown> {
+  params: P;
+  /** What this screen saved before it was left, when Back returns to it. Undefined on a fresh visit. */
+  saved: S | undefined;
+  /** Saves restore state in this screen's nav entry. Call it right before nav.push. */
+  save(state: S): void;
+}
+
+/** Focus key of the container every screen is mounted in (it restores its last focused child). */
+export const SCREEN_FOCUS = 'screen';
+
+/** Where a screen's content may go: the section menu and the system bars take the rest. */
+export interface Frame {
+  u: Ui;
+  /** The collapsed section rail on the left (wide viewports with the menu). The screen's box already starts after it,
+   *  so that the remote can leave the screen to the left; art that should run under the rail starts at `-rail`. */
+  rail: number;
+  /** Status bar / notch. */
+  top: number;
+  /** Bottom tabs (phones with the menu) plus the home indicator. */
+  bottom: number;
+}
+
+export function useFrame(): Frame {
+  const u = useUi();
+  const insets = useSafeAreaInsets();
+  const top = useTop();
+  const menu = routes[top.screen].menu !== false;
+  return useMemo(() => ({
+    u,
+    rail: menu && !u.stacked ? u.rail : 0,
+    top: insets.top,
+    bottom: (menu && u.stacked ? u.tabs : 0) + insets.bottom,
+  }), [u, menu, insets.top, insets.bottom]);
+}
+
+/** Focuses `key` once it exists, unless the user moved the focus meanwhile (what had it when the screen opened, such as
+ *  the menu item that opened it, does not count). */
+export function useInitialFocus(key: string | undefined, ready = true): void {
+  useEffect(() => {
+    if (!key || !ready) return undefined;
+    const before = getCurrentFocusKey();
+    let frames = 0;
+    let raf = 0;
+    const tick = (): void => {
+      const cur = getCurrentFocusKey();
+      if (cur && cur !== before && cur !== SCREEN_FOCUS && doesFocusableExist(cur)) return;
+      if (doesFocusableExist(key)) { void setFocus(key); return; }
+      if (++frames < 300) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [key, ready]);
+}
+
+/** Pushes a screen after saving this one's restore state. */
+export function pushFrom<S>(save: (s: S) => void, state: S, ...to: Parameters<typeof nav.push>): void {
+  save(state);
+  nav.push(...to);
+}

@@ -1,0 +1,28 @@
+{
+  "name": "@monktv/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --mode web",
+    "build": "pnpm run build:web && pnpm run build:tizen && pnpm run build:webos",
+    "build:web": "vite build --mode web",
+    "build:tizen": "vite build --mode tizen",
+    "build:webos": "vite build --mode webos",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fontsource-variable/onest": "5.3.1",
+    "@monktv/app": "workspace:0.1.0",
+    "core-js": "3.51.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native-web": "0.21.4"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-legacy": "8.2.4",
+    "@vitejs/plugin-react": "5.2.0",
+    "terser": "5.49.2",
+    "vite": "8.4.0"
+  }
+}

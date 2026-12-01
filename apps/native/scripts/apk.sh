@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Release APK (debug signature, for tests): scripts/apk.sh <output.apk>
+# TV=1 (default) builds the TV variant, which also installs on phones; TV=0 the phone variant.
+# Needs ANDROID_HOME (Android SDK) and a JDK 17 (JAVA_HOME or on PATH). Optional: ABIS (default armeabi-v7a,arm64-v8a),
+# WORKERS (default 2), OUT (logs; default <repo>/.build).
+set -euo pipefail
+N=$(cd "$(dirname "$0")/.." && pwd); ROOT=$(cd "$N/../.." && pwd); TO=$(cd "$(dirname "${1:?output .apk}")" && pwd)/$(basename "$1")
+OUT=${OUT:-$ROOT/.build}; WORKERS=${WORKERS:-2}; ABIS=${ABIS:-armeabi-v7a,arm64-v8a}
+: "${ANDROID_HOME:?set ANDROID_HOME to the Android SDK}"
+for v in $(env | sed -n 's/^\(EXPO_PUBLIC_MONKTV_[A-Z0-9_]*\)=.*/\1/p'); do unset "$v"; done # no test switch
+export CI=1 NODE_ENV=production EXPO_NO_TELEMETRY=1 METRO_MAX_WORKERS=$WORKERS CMAKE_BUILD_PARALLEL_LEVEL=$WORKERS
+if [ "${TV:-1}" = 1 ]; then export EXPO_TV=1; else unset EXPO_TV; fi
+mkdir -p "$OUT"
+cd "$N" && nice -n 15 npx expo prebuild -p android --clean --no-install > "$OUT/apk-prebuild.log" 2>&1 || { tail -15 "$OUT/apk-prebuild.log"; exit 1; }
+cd android && nice -n 15 ./gradlew :app:assembleRelease -PreactNativeArchitectures="$ABIS" --max-workers="$WORKERS" --no-daemon --console=plain > "$OUT/apk-gradle.log" 2>&1 \
+  || { grep -E "^e: |What went wrong" -A5 "$OUT/apk-gradle.log" | head -20; exit 1; }
+APK=app/build/outputs/apk/release/app-release.apk
+# Only Android's engine: no web engines, mpv or test switches in it.
+python3 -I - "$APK" <<'PY'
+import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1]); js = z.read('assets/index.android.bundle'); names = z.namelist()
+bad = [b.decode() for b in (b'hls.js', b'mpegts', b'react-native-web', b'EXPO_PUBLIC_MONKTV') if b in js]
+mpv = any('libmpv' in n or 'cacert' in n for n in names)
+print('ABIs:', sorted({n.split('/')[1] for n in names if n.startswith('lib/')}), '| foreign code:', bad or 'none', '| mpv:', mpv)
+sys.exit(1 if bad or mpv else 0)
+PY
+cp "$APK" "$TO"; ls -lh "$TO" | awk '{print $5}'

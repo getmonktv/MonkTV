@@ -6,8 +6,10 @@ const APP = 'apps/iptv/app/src';
 
 export default [
   {
-    files: ['packages/*/src/**/*.ts'],
-    languageOptions: { parser: tsParser, ecmaVersion: 2022, sourceType: 'module' },
+    files: ['packages/*/src/**/*.ts', 'packages/*/src/**/*.tsx'],
+    // Native entries run on Hermes, not in a browser.
+    ignores: ['packages/*/src/native/**'],
+    languageOptions: { parser: tsParser, ecmaVersion: 2022, sourceType: 'module', parserOptions: { ecmaFeatures: { jsx: true } } },
     // Only compat/compat runs here; inline directives for rules not loaded in this config are ignored.
     linterOptions: { noInlineConfig: false, reportUnusedDisableDirectives: 'off' },
     plugins: { compat },

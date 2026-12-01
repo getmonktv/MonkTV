@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { init } from '@noriginmedia/norigin-spatial-navigation';
+import { GetBoundingClientRectAdapter, init } from '@noriginmedia/norigin-spatial-navigation';
 
 let focusReady = false;
 
@@ -12,8 +12,9 @@ export function domRoot(o: { lowEnd: boolean; start(): void }) {
     if (!focusReady) {
       focusReady = true;
       o.start();
-      // Fewer layout passes on slow TVs, as norigin's performance notes advise.
-      init(o.lowEnd ? { throttle: 100, throttleKeypresses: true } : {});
+      // Fewer layout passes on slow TVs, as norigin's performance notes advise. A measure is one getBoundingClientRect,
+      // not a walk up the offsetParent chain (norigin re-measures siblings on every press).
+      init({ layoutAdapter: GetBoundingClientRectAdapter, ...(o.lowEnd ? { throttle: 100, throttleKeypresses: true } : {}) });
     }
     return <SafeAreaProvider>{props.children}</SafeAreaProvider>;
   };

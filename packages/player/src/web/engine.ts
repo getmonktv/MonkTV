@@ -89,6 +89,7 @@ interface MpegtsLib {
   LoaderStatus: { kIdle: number; kConnecting: number; kBuffering: number; kError: number; kComplete: number };
   LoaderErrors: { EXCEPTION: string; HTTP_STATUS_CODE_INVALID: string };
   Events: { ERROR: string; LOADING_COMPLETE: string };
+  LoggingControl: { applyConfig(cfg: { enableAll: boolean }): void };
   createPlayer(src: object, cfg: object): MpegtsPlayer;
 }
 interface MpegtsPlayer { attachMediaElement(v: HTMLMediaElement): void; detachMediaElement(): void; load(): void; unload(): void; destroy(): void; on(ev: string, cb: (...a: unknown[]) => void): void }
@@ -239,6 +240,8 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
         hls.attachMedia(v);
       } else if (lib === 'mpegts') {
         const ts = mod as MpegtsLib;
+        // mpegts.js logs to the console by itself, stream URLs (credentials) included: errors reach us as events instead.
+        ts.LoggingControl.applyConfig({ enableAll: false });
         // isLive for every TS (live and catch-up): one request, no range or seek requests, no lazy-load reconnects. So a
         // TS file has no length and cannot seek (the gate sends no seek without a duration).
         const p = ts.createPlayer({ type: 'mpegts', isLive: true, url: stream.url },

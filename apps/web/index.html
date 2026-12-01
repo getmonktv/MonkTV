@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0D1414">
+<title>MonkTV</title>
+<!-- Ink before the first paint (no white flash on TVs). #root must be a flex container: without it Legend List mounts
+     every cell. -->
+<style>html,body{margin:0;height:100%;background:#0D1414;color:#EDE6DA;overflow:hidden}#root{display:flex;flex-direction:column;height:100%}
+[tabindex]:focus{outline:none}</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="./src/main.tsx"></script>
+</body>
+</html>

@@ -22,8 +22,10 @@ export const OUTSIDE_SERIES = ['Marmalade Station', 'Quartz Harbour', 'The Ninth
 const ADULT_ROW = { id: 900099, title: 'Adult Row', original_title: 'Adult Row', release_date: '2024-01-01', adult: true, vote_average: 5, vote_count: 10 };
 const ADULT_TV_ROW = { id: 910099, name: 'Adult Series Row', original_name: 'Adult Series Row', first_air_date: '2024-01-01', adult: true, vote_average: 5, vote_count: 10 };
 /** First work or series of each list, so the lists differ. */
-const TMDB_LISTS = { 'trending/movie/week': 0, 'movie/now_playing': 40, 'movie/popular': 80, 'movie/top_rated': 120 };
-const TMDB_TV_LISTS = { 'trending/tv/week': 0, 'tv/on_the_air': 30, 'tv/popular': 60, 'tv/top_rated': 90 };
+const TMDB_LISTS = { 'trending/movie/week': 0, 'movie/now_playing': 40, 'movie/popular': 80, 'movie/top_rated': 120, 'trending/movie/day': 10, 'movie/upcoming': 160 };
+const TMDB_TV_LISTS = { 'trending/tv/week': 0, 'tv/on_the_air': 30, 'tv/popular': 60, 'tv/top_rated': 90, 'trending/tv/day': 10, 'tv/airing_today': 45 };
+/** Genre ids (TMDB's movie ids) for W.GENRES, in order. Discover lists start at a different work per genre. */
+const GENRE_IDS = [18, 35, 28, 53, 12, 16, 878, 99];
 const CINEMETA_LISTS = { top: 0, imdbRating: 60 };
 
 /** `n` works (or series: `count` of them) from `from` that `known` accepts, with the `outsiders` as every 4th row of page 1. */
@@ -134,6 +136,30 @@ export function tmdb(cat, path, q) {
     const results = listed(cat.series.count, OUTSIDE_SERIES, TMDB_TV_LISTS[path], page, 20, (s) => s % 10 !== 9, (s) => seriesRow(cat, s), outsideTvRow);
     if (page === 1) results.push(ADULT_TV_ROW);
     return { status: 200, json: { page, results, total_pages: 5, total_results: 100 } };
+  }
+  // Mixed lists carry media_type, as on TMDB: movies and series interleaved.
+  if ((m = /^trending\/all\/(day|week)$/.exec(path))) {
+    const page = Math.max(1, Number(q.get('page')) || 1);
+    const mv = listed(cat.vod.works, OUTSIDE, 20, page, 10, (w) => w % 10 !== 9, (w) => workRow(cat, w), outsideRow).map((r) => ({ ...r, media_type: 'movie' }));
+    const tv = listed(cat.series.count, OUTSIDE_SERIES, 20, page, 10, (s) => s % 10 !== 9, (s) => seriesRow(cat, s), outsideTvRow).map((r) => ({ ...r, media_type: 'tv' }));
+    const results = [];
+    for (let k = 0; k < Math.max(mv.length, tv.length); k++) { if (mv[k]) results.push(mv[k]); if (tv[k]) results.push(tv[k]); }
+    return { status: 200, json: { page, results, total_pages: 5, total_results: 100 } };
+  }
+  if ((m = /^genre\/(movie|tv)\/list$/.exec(path))) return { status: 200, json: { genres: W.GENRES.map((name, k) => ({ id: GENRE_IDS[k], name })) } };
+  if ((m = /^discover\/(movie|tv)$/.exec(path))) {
+    const page = Math.max(1, Number(q.get('page')) || 1);
+    const g = Math.max(0, GENRE_IDS.indexOf(Number(q.get('with_genres'))));
+    const results = m[1] === 'movie'
+      ? listed(cat.vod.works, [], 7 * g, page, 20, (w) => w % 10 !== 9, (w) => workRow(cat, w), outsideRow)
+      : listed(cat.series.count, [], 3 * g, page, 20, (s) => s % 10 !== 9, (s) => seriesRow(cat, s), outsideTvRow);
+    return { status: 200, json: { page, results, total_pages: 3, total_results: 60 } };
+  }
+  if (path === 'search/multi') {
+    const mv = tmdb(cat, 'search/movie', q).json.results.map((r) => ({ ...r, media_type: 'movie' }));
+    const tv = tmdb(cat, 'search/tv', q).json.results.map((r) => ({ ...r, media_type: 'tv' }));
+    const results = mv.concat(tv).slice(0, 20);
+    return { status: 200, json: { page: 1, results, total_pages: 1, total_results: results.length } };
   }
   if ((m = /^tv\/(\d+)$/.exec(path))) { const o = OUTSIDE_SERIES.find((x) => x.tmdb === Number(m[1])); if (o) return { status: 200, json: outsideTvRecord(o, lng, app) }; }
   if ((m = /^movie\/(\d+)$/.exec(path))) { const o = OUTSIDE.find((x) => x.tmdb === Number(m[1])); if (o) return { status: 200, json: outsideRecord(o, lng, app) }; }

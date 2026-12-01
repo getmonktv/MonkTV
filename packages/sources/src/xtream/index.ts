@@ -237,10 +237,14 @@ export function open(entry: SourceEntry): Source {
 
   /**
    * Reads the account from player_api (an API call, never a stream). The previous stream is already closed, but when
-   * this source built it and it stopped moments ago the panel may still count it: then one connection is ours.
+   * this source built it and it stopped moments ago the panel may still count it: then one connection is taken as ours,
+   * only while the panel's own count agrees, that is no more connections than the others it counted when ours opened
+   * plus ours. A count above that means someone else started meanwhile: the account is full, the user is told.
+   * The trade-off left: if ours was released and exactly one other stream started within STILL_COUNTED_MS, the counts
+   * look the same and the open goes ahead; the panel still decides, and a refusal is shown, never retried.
    */
   async function admit(l: Login, signal: AbortSignal): Promise<void> {
-    const ours = mayStillCount(id, STILL_COUNTED_MS) ? 1 : 0;
+    const lingering = mayStillCount(id, STILL_COUNTED_MS);
     let ui: J;
     try {
       // The user pressed Play: an earlier refusal during a sync does not stop this one request.
@@ -252,8 +256,12 @@ export function open(entry: SourceEntry): Source {
       throw e;
     }
     const max = int(ui.max_connections), active = num(ui.active_cons) || 0;
+    const ours = lingering && othersAtOpen !== undefined && active >= 1 && active <= othersAtOpen + 1 ? 1 : 0;
     if (max && active - ours >= max) throw new StreamError('refused', `The account is already using all its connections (${active} of ${max}).`);
+    othersAtOpen = active - ours;
   }
+  /** The other connections the panel counted when this source's last stream was admitted. */
+  let othersAtOpen: number | undefined;
 
   async function stream(key: string, signal: AbortSignal, catchup?: Programme): Promise<Stream> {
     const m = /^(?:([me]):)?(\d+)(?:#\d+)?(?:\.([a-z0-9]{1,5}))?$/i.exec(key);

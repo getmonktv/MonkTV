@@ -76,7 +76,8 @@ export interface Candidate {
   format?: Format;
   /** Same release family for the next episode (Stremio bingeGroup, provider series id). */
   group?: string;
-  /** Matched by id, or by exact title and year. Only sure candidates are played automatically. */
+  /** Matched by id with an equal title (providers mis-tag ids), or by exact title and year. Only sure candidates are
+   *  played automatically. */
   sure: boolean;
 }
 

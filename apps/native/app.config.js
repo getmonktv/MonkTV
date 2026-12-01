@@ -1,0 +1,44 @@
+// One Expo app for phones, tablets and TVs. EXPO_TV=1 prebuilds the TV variant (Android TV, Google TV, Fire TV; tvOS
+// later) through @react-native-tvos/config-tv. `expo prebuild` generates android/ and ios/, which are not committed.
+const tv = process.env.EXPO_TV === '1';
+const INK = '#0D1414';
+
+module.exports = {
+  name: 'MonkTV',
+  slug: 'monktv',
+  version: '0.1.0',
+  orientation: 'default',
+  icon: './assets/icon.png',
+  userInterfaceStyle: 'dark',
+  backgroundColor: INK,
+  android: {
+    // Placeholder id, to be confirmed by the owner before the first store release.
+    package: 'tv.monk.app',
+    // From Expo's template; the app uses none of them.
+    blockedPermissions: ['SYSTEM_ALERT_WINDOW', 'VIBRATE', 'READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE'].map((p) => `android.permission.${p}`),
+  },
+  ios: {
+    bundleIdentifier: 'tv.monk.app',
+    supportsTablet: true,
+    infoPlist: {
+      // Most IPTV panels are http only.
+      NSAppTransportSecurity: { NSAllowsArbitraryLoads: true },
+      NSLocalNetworkUsageDescription: 'MonkTV reaches servers on your home network, such as Jellyfin.',
+      ITSAppUsesNonExemptEncryption: false,
+    },
+  },
+  plugins: [
+    ...(tv ? [['@react-native-tvos/config-tv', { isTV: true }]] : []),
+    ['expo-splash-screen', { backgroundColor: INK, image: './assets/icon.png', imageWidth: 120 }],
+    // The root view is ink too: no white flash between the splash and the first screen.
+    'expo-system-ui',
+    // Cleartext: most IPTV panels are http only and Android blocks it by default.
+    ['expo-build-properties', { android: { usesCleartextTraffic: true }, ios: { deploymentTarget: '16.4' } }],
+    // Media3 is the Android engine; iOS uses mpv (react-native.config.js keeps the library out of the iOS build).
+    ['react-native-video', { androidExtensions: { useExoplayerRtsp: false, useExoplayerSmoothStreaming: true, useExoplayerDash: true, useExoplayerHls: true } }],
+    // Secrets are device-bound: Android must not restore them on another install.
+    ['expo-secure-store', { configureAndroidBackup: true }],
+    // No white strip behind the navigation buttons; `light` = light buttons.
+    ['expo-navigation-bar', { enforceContrast: false, style: 'light' }],
+  ],
+};

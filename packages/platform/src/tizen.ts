@@ -1,7 +1,7 @@
 // Samsung Tizen TVs. Needs $WEBAPIS/webapis/webapis.js for the screensaver control.
 import type { Platform } from './types';
 import { domPlatform } from './dom';
-import { TIZEN_KEYS, TIZEN_REGISTER } from './dom/keys';
+import { TIZEN_KEYS, TIZEN_REGISTER } from './dom/keys-tizen';
 import { domRoot } from './dom/ui';
 
 interface TizenGlobal {

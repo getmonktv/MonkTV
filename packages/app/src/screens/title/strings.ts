@@ -1,0 +1,141 @@
+import type { Dict } from '../../i18n';
+import type { SourceErrorReason } from '@monktv/sources';
+
+interface Plural { one: string; other: string }
+
+export interface TitleStrings {
+  play: string;
+  /** {ep}: the episode code. */
+  playEpisode: string;
+  continue: string;
+  continueEpisode: string;
+  /** {s} season, {e} episode. */
+  episodeCode: string;
+  /** {t}: a duration. */
+  left: string;
+  sources: string;
+  markWatched: string;
+  watched: string;
+  addFavourite: string;
+  favourite: string;
+  /** {n}: the season number. */
+  season: string;
+  episodesFailed: string;
+  retry: string;
+  loadFailed: string;
+  missing: string;
+  cast: string;
+  similar: string;
+  /** {date} */
+  airs: string;
+  /** {ep}: the episode code and name. */
+  sourcesFor: string;
+  /** {done}, {total} */
+  searching: string;
+  searchingOne: string;
+  found: Plural;
+  notHere: string;
+  lastUsed: string;
+  possible: string;
+  /** {format}: MKV, TS... */
+  cannotPlay: string;
+  cannotPlayThis: string;
+  showMore: Plural;
+  none: string;
+  noneHint: string;
+  addSource: string;
+  addTitle: string;
+  addBody: string;
+  errors: Record<SourceErrorReason, string>;
+}
+
+export const strings: Dict<TitleStrings> = {
+  en: {
+    play: 'Play',
+    playEpisode: 'Play {ep}',
+    continue: 'Continue',
+    continueEpisode: 'Continue {ep}',
+    episodeCode: 'S{s} E{e}',
+    left: '{t} left',
+    sources: 'Sources',
+    markWatched: 'Mark as watched',
+    watched: 'Watched',
+    addFavourite: 'Add to favourites',
+    favourite: 'In favourites',
+    season: 'Season {n}',
+    episodesFailed: 'Could not load the episodes. Check the connection and try again.',
+    retry: 'Try again',
+    loadFailed: 'Could not load this title. Check the connection and try again.',
+    missing: 'This title is not available.',
+    cast: 'Cast',
+    similar: 'More like this',
+    airs: 'Coming {date}',
+    sourcesFor: 'For {ep}',
+    searching: 'Searching your sources: {done} of {total} done',
+    searchingOne: 'Searching',
+    found: { one: '{n} found', other: '{n} found' },
+    notHere: 'Not found here',
+    lastUsed: 'Last used',
+    possible: 'May be a different title',
+    cannotPlay: 'This device cannot play {format} files',
+    cannotPlayThis: 'This device cannot play this video',
+    showMore: { one: 'Show 1 more', other: 'Show {n} more' },
+    none: 'None of your sources has this title',
+    noneHint: 'Add another source, or check back later.',
+    addSource: 'Add a source',
+    addTitle: 'Add a source to watch',
+    addBody: 'Movies and series play from your own sources: an IPTV list, a media server or an add-on.',
+    errors: {
+      auth: 'Sign-in failed. Check this source in Settings.',
+      expired: 'The subscription has expired.',
+      unreachable: 'Did not answer. Try again later.',
+      'not-a-source': 'This source does not work. Check it in Settings.',
+      'blocked-here': 'This device cannot reach this source.',
+      'no-streams': 'This add-on has no videos.',
+    },
+  },
+  it: {
+    play: 'Riproduci',
+    playEpisode: 'Riproduci {ep}',
+    continue: 'Continua',
+    continueEpisode: 'Continua {ep}',
+    episodeCode: 'S{s} E{e}',
+    left: 'Mancano {t}',
+    sources: 'Fonti',
+    markWatched: 'Segna come visto',
+    watched: 'Visto',
+    addFavourite: 'Aggiungi ai preferiti',
+    favourite: 'Nei preferiti',
+    season: 'Stagione {n}',
+    episodesFailed: 'Impossibile caricare gli episodi. Controlla la connessione e riprova.',
+    retry: 'Riprova',
+    loadFailed: 'Impossibile caricare questo titolo. Controlla la connessione e riprova.',
+    missing: 'Questo titolo non è disponibile.',
+    cast: 'Cast',
+    similar: 'Altri titoli simili',
+    airs: 'Esce il {date}',
+    sourcesFor: 'Per {ep}',
+    searching: 'Ricerca nelle tue fonti: {done} di {total} completate',
+    searchingOne: 'Ricerca in corso',
+    found: { one: '{n} trovato', other: '{n} trovati' },
+    notHere: 'Non trovato qui',
+    lastUsed: 'Usato di recente',
+    possible: 'Potrebbe essere un altro titolo',
+    cannotPlay: 'Questo dispositivo non riproduce i file {format}',
+    cannotPlayThis: 'Questo dispositivo non può riprodurre questo video',
+    showMore: { one: 'Mostra 1 altro', other: 'Mostra altri {n}' },
+    none: 'Nessuna delle tue fonti ha questo titolo',
+    noneHint: 'Aggiungi un’altra fonte o riprova più tardi.',
+    addSource: 'Aggiungi una fonte',
+    addTitle: 'Aggiungi una fonte per guardare',
+    addBody: 'Film e serie si guardano dalle tue fonti: una lista IPTV, un media server o un add-on.',
+    errors: {
+      auth: 'Accesso non riuscito. Controlla questa fonte nelle Impostazioni.',
+      expired: 'L’abbonamento è scaduto.',
+      unreachable: 'Non ha risposto. Riprova più tardi.',
+      'not-a-source': 'Questa fonte non funziona. Controllala nelle Impostazioni.',
+      'blocked-here': 'Questo dispositivo non raggiunge questa fonte.',
+      'no-streams': 'Questo add-on non ha video.',
+    },
+  },
+};

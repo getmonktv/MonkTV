@@ -1,0 +1,12 @@
+{
+  "id": "tv.monk.app",
+  "version": "0.1.0",
+  "vendor": "MonkTV",
+  "type": "web",
+  "main": "index.html",
+  "title": "MonkTV",
+  "icon": "icon.png",
+  "resolution": "1920x1080",
+  "bgColor": "#0D1414",
+  "disableBackHistoryAPI": true
+}

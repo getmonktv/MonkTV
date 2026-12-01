@@ -1,0 +1,113 @@
+import type { Dict } from '../../i18n';
+import type { PlayMessage } from '../../play';
+
+interface Failure { title: string; body: string }
+
+export interface PlayerStrings {
+  play: string;
+  pause: string;
+  tracks: string;
+  audio: string;
+  subtitles: string;
+  off: string;
+  next: string;
+  back: string;
+  live: string;
+  episode: string;
+  opening: string;
+  paused: string;
+  nextAt: string;
+  noGuide: string;
+  sourceGone: string;
+  rewind: string;
+  forward: string;
+  track: string;
+  controls: string;
+  retry: string;
+  other: string;
+  settings: string;
+  failures: Record<PlayMessage, Failure>;
+  /** A channel cannot pick another source: these replace the title wording. */
+  channelFailures: Partial<Record<PlayMessage, Failure>>;
+}
+
+export const strings: Dict<PlayerStrings> = {
+  en: {
+    play: 'Play',
+    pause: 'Pause',
+    tracks: 'Audio and subtitles',
+    audio: 'Audio',
+    subtitles: 'Subtitles',
+    off: 'Off',
+    next: 'Next episode',
+    back: 'Back',
+    live: 'Live',
+    episode: 'S{s} E{e}',
+    opening: 'Opening',
+    paused: 'Paused',
+    nextAt: 'Next at {t}',
+    noGuide: 'No programme information',
+    sourceGone: 'This source was removed. Add it again in Settings.',
+    rewind: 'Back 10 seconds',
+    forward: 'Forward 10 seconds',
+    track: 'Track {n}',
+    controls: 'Show or hide the controls',
+    retry: 'Try again',
+    other: 'Other sources',
+    settings: 'Open settings',
+    failures: {
+      refused: { title: 'Your provider refused the stream', body: 'Someone else may be using your account. Stop it there, then try again.' },
+      busy: { title: 'The app is playing in another window', body: 'Close the other tab or window, then try again.' },
+      offline: { title: 'You are offline', body: 'Check the connection, then try again.' },
+      network: { title: 'Your provider did not answer', body: 'Try again in a moment, or pick another source.' },
+      'not-found': { title: 'This video is no longer available', body: 'Your provider removed it. Pick another source.' },
+      unsupported: { title: 'This device cannot play this format', body: 'Pick another source for this title.' },
+      'no-sources': { title: 'Add a source to watch', body: 'Sources are added in Settings.' },
+      'nothing-found': { title: 'None of your sources has this title', body: 'Pick a source on the title page, or add another source.' },
+    },
+    channelFailures: {
+      'not-found': { title: 'This channel is no longer available', body: 'Your provider removed it. Try again later, or pick another channel.' },
+      unsupported: { title: 'This device cannot play this format', body: 'Pick another channel.' },
+      network: { title: 'Your provider did not answer', body: 'Try again in a moment.' },
+    },
+  },
+  it: {
+    play: 'Riproduci',
+    pause: 'Pausa',
+    tracks: 'Audio e sottotitoli',
+    audio: 'Audio',
+    subtitles: 'Sottotitoli',
+    off: 'Disattivati',
+    next: 'Prossimo episodio',
+    back: 'Indietro',
+    live: 'Diretta',
+    episode: 'S{s} E{e}',
+    opening: 'Avvio in corso',
+    paused: 'In pausa',
+    nextAt: 'Dopo, alle {t}',
+    noGuide: 'Nessuna informazione sul programma',
+    sourceGone: 'Questa fonte è stata rimossa. Aggiungila di nuovo nelle Impostazioni.',
+    rewind: 'Indietro di 10 secondi',
+    forward: 'Avanti di 10 secondi',
+    track: 'Traccia {n}',
+    controls: 'Mostra o nascondi i controlli',
+    retry: 'Riprova',
+    other: 'Altre fonti',
+    settings: 'Apri le impostazioni',
+    failures: {
+      refused: { title: 'Il provider ha rifiutato lo stream', body: 'Qualcun altro potrebbe usare il tuo account. Fermalo lì, poi riprova.' },
+      busy: { title: 'L’app è in riproduzione in un’altra finestra', body: 'Chiudi l’altra scheda o finestra, poi riprova.' },
+      offline: { title: 'Sei offline', body: 'Controlla la connessione, poi riprova.' },
+      network: { title: 'Il provider non ha risposto', body: 'Riprova tra poco o scegli un’altra fonte.' },
+      'not-found': { title: 'Questo video non è più disponibile', body: 'Il provider lo ha rimosso. Scegli un’altra fonte.' },
+      unsupported: { title: 'Questo dispositivo non può riprodurre questo formato', body: 'Scegli un’altra fonte per questo titolo.' },
+      'no-sources': { title: 'Aggiungi una fonte per guardare', body: 'Le fonti si aggiungono nelle Impostazioni.' },
+      'nothing-found': { title: 'Nessuna delle tue fonti ha questo titolo', body: 'Scegli una fonte nella pagina del titolo o aggiungine un’altra.' },
+    },
+    channelFailures: {
+      'not-found': { title: 'Questo canale non è più disponibile', body: 'Il provider lo ha rimosso. Riprova più tardi o scegli un altro canale.' },
+      unsupported: { title: 'Questo dispositivo non può riprodurre questo formato', body: 'Scegli un altro canale.' },
+      network: { title: 'Il provider non ha risposto', body: 'Riprova tra poco.' },
+    },
+  },
+};

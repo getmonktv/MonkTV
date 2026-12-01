@@ -1,0 +1,161 @@
+// A virtualized grid: a LegendList of rows of N cells with fixed sizes. One focused position per list lives in a small
+// store, and each cell selects `focused === pos`, so a key press re-renders two cells, never the list.
+import { memo, useCallback, useEffect, useMemo, useRef, type ReactElement, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
+import { createStore, type StoreApi } from 'zustand/vanilla';
+import { useStore } from 'zustand';
+import { doesFocusableExist, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
+import { useShowFocus } from './keyRest';
+import { Pressable } from './press';
+import { useUi } from './theme';
+
+export interface ListFocus extends StoreApi<{ focused: number }> {
+  /** Set by the mounted list: brings a position into view. */
+  readonly reveal: { current: ((pos: number) => void) | undefined };
+  /** Focuses `pos` now, or as soon as its cell mounts. */
+  want(pos: number): void;
+  /** A cell mounted (called by cells). */
+  mounted(pos: number): void;
+}
+
+/** Per-list focus store. `prefix` makes the cells' focus keys: `<prefix>-<pos>`, stable by position. */
+export function createListFocus(prefix: string): ListFocus & { prefix: string } {
+  const store = createStore<{ focused: number }>(() => ({ focused: -1 }));
+  let wanted = -1;
+  const key = (pos: number): string => `${prefix}-${pos}`;
+  return Object.assign(store, {
+    prefix,
+    reveal: { current: undefined as ((pos: number) => void) | undefined },
+    want(pos: number) {
+      wanted = pos;
+      if (doesFocusableExist(key(pos))) { wanted = -1; void setFocus(key(pos)); } else this.reveal.current?.(pos);
+    },
+    mounted(pos: number) {
+      if (wanted !== pos) return;
+      wanted = -1;
+      void setFocus(key(pos));
+    },
+  });
+}
+
+export interface GridCellArgs<T> { item: T; pos: number; focused: boolean }
+
+export interface PosterGridProps<T> {
+  items: readonly T[];
+  cols: number;
+  cellWidth: number;
+  /** Fixed row height (cell plus spacing). */
+  rowHeight: number;
+  focus: ListFocus & { prefix: string };
+  renderCell(args: GridCellArgs<T>): ReactNode;
+  onPress(item: T, pos: number): void;
+  onFocusItem?(item: T, pos: number): void;
+  /** Leaving the grid: Up from the first row, Left from the first column. Return true when handled (focus moved). */
+  onExit?(direction: 'up' | 'left' | 'down' | 'right', pos: number): boolean;
+  /** Called when the focus or the scroll gets near the end (load the next page). */
+  onEndReached?(): void;
+  /** Horizontal padding of each row. */
+  inset?: number;
+  gap?: number;
+  header?: ReactElement;
+  testID?: string;
+}
+
+interface CellProps<T> {
+  pos: number; item: T; ctx: CellContext<T>;
+}
+interface CellContext<T> {
+  focus: ListFocus & { prefix: string }; cols: number; count: number; width: number; gap: number;
+  renderCell(args: GridCellArgs<T>): ReactNode; onPress(item: T, pos: number): void; onFocusItem?(item: T, pos: number): void;
+  onExit?(direction: 'up' | 'left' | 'down' | 'right', pos: number): boolean; nearEnd(pos: number): void;
+}
+
+function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
+  const show = useShowFocus();
+  const focused = useStore(ctx.focus, (s) => s.focused === pos) && show;
+  const onFocus = useCallback(() => {
+    ctx.focus.setState({ focused: pos });
+    ctx.focus.reveal.current?.(pos);
+    ctx.onFocusItem?.(item, pos);
+    ctx.nearEnd(pos);
+  }, [ctx, pos, item]);
+  const onBlur = useCallback(() => { if (ctx.focus.getState().focused === pos) ctx.focus.setState({ focused: -1 }); }, [ctx, pos]);
+  const onArrowPress = useCallback((dir: string) => {
+    const col = pos % ctx.cols;
+    const edge = (dir === 'up' && pos < ctx.cols) || (dir === 'left' && col === 0)
+      || (dir === 'right' && (col === ctx.cols - 1 || pos === ctx.count - 1)) || (dir === 'down' && pos + ctx.cols >= ctx.count && Math.floor(pos / ctx.cols) === Math.floor((ctx.count - 1) / ctx.cols));
+    if (edge) return ctx.onExit ? !ctx.onExit(dir as 'up', pos) : true;
+    // Inside the grid the neighbour is known by position: no geometry search (norigin would measure every cell).
+    // Down into a shorter last row: the last cell.
+    const to = dir === 'left' ? pos - 1 : dir === 'right' ? pos + 1 : dir === 'up' ? pos - ctx.cols : dir === 'down' ? Math.min(pos + ctx.cols, ctx.count - 1) : -1;
+    if (to < 0 || to >= ctx.count) return true;
+    ctx.focus.want(to);
+    return false;
+  }, [ctx, pos]);
+  const onEnterPress = useCallback((_p: object, d: { pressedKeys?: Record<string, number> }) => {
+    if ((d?.pressedKeys?.enter ?? 1) <= 1) ctx.onPress(item, pos);
+  }, [ctx, item, pos]);
+  const { ref } = useFocusable({ focusKey: `${ctx.focus.prefix}-${pos}`, onFocus, onBlur, onArrowPress, onEnterPress });
+  useEffect(() => { ctx.focus.mounted(pos); }, [ctx.focus, pos]);
+  return (
+    <Pressable ref={ref} onPress={() => ctx.onPress(item, pos)} style={{ width: ctx.width, marginRight: ctx.gap }} accessibilityRole="button" testID={`${ctx.focus.prefix}-${pos}`}>
+      {ctx.renderCell({ item, pos, focused })}
+    </Pressable>
+  );
+}
+const Cell = memo(CellImpl) as typeof CellImpl;
+
+export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
+  const { items, cols, cellWidth, rowHeight, focus, renderCell, onPress, onFocusItem, onExit, onEndReached, header, testID } = p;
+  const u = useUi();
+  const gap = p.gap ?? u.gap;
+  const inset = p.inset ?? u.gutter;
+  const list = useRef<LegendListRef>(null);
+  const rows = useMemo(() => {
+    const out: number[] = [];
+    for (let i = 0; i < items.length; i += cols) out.push(i);
+    return out;
+  }, [items.length, cols]);
+  // Scroll once per row change, without animation, by whole rows: the row above the focused one sits at the top, so the
+  // list's edge never slices a row (and the row above stays mounted, so Up has a target).
+  const lastRow = useRef(-1);
+  useEffect(() => {
+    const show = (pos: number): void => {
+      const r = Math.floor(pos / cols);
+      if (r === lastRow.current) return;
+      lastRow.current = r;
+      if (r <= 1) void list.current?.scrollToOffset({ offset: 0, animated: false });
+      else void list.current?.scrollToIndex({ index: r - 1, animated: false, viewPosition: 0 });
+    };
+    focus.reveal.current = show;
+    return () => { if (focus.reveal.current === show) focus.reveal.current = undefined; };
+  }, [focus, cols]);
+  const end = useRef(onEndReached);
+  end.current = onEndReached;
+  const askedAt = useRef(-1);
+  const nearEnd = useCallback((pos: number) => {
+    if (pos >= items.length - cols * 2 && askedAt.current !== items.length) { askedAt.current = items.length; end.current?.(); }
+  }, [items.length, cols]);
+  const ctx = useMemo<CellContext<T>>(() => ({
+    focus, cols, count: items.length, width: cellWidth, gap, renderCell, onPress, nearEnd,
+    ...(onFocusItem ? { onFocusItem } : {}), ...(onExit ? { onExit } : {}),
+  }), [focus, cols, items.length, cellWidth, gap, renderCell, onPress, onFocusItem, onExit, nearEnd]);
+  const renderItem = useCallback(({ item: start }: { item: number }) => {
+    const cells: ReactElement[] = [];
+    for (let k = 0; k < cols && start + k < items.length; k++) cells.push(<Cell key={k} pos={start + k} item={items[start + k]!} ctx={ctx} />);
+    return <View style={{ flexDirection: 'row', height: rowHeight, paddingLeft: inset, alignItems: 'flex-start', paddingTop: u.ring + u.ringGap + u.lift }}>{cells}</View>;
+  }, [cols, items, ctx, rowHeight, inset, u]);
+  const fixed = useCallback(() => rowHeight, [rowHeight]);
+  return (
+    <View style={{ flex: 1 }} testID={testID}>
+      <LegendList ref={list} data={rows} renderItem={renderItem} keyExtractor={rowKey} getFixedItemSize={fixed}
+        estimatedItemSize={rowHeight} recycleItems={false} drawDistance={rowHeight} ListHeaderComponent={header}
+        // Rows are keyed by their first position, which does not change when a page arrives: without this a drawn row
+        // keeps its old cells and its old idea of the end (a shorter last row would never fill, Down would stop there).
+        extraData={ctx}
+        onEndReached={() => end.current?.()} onEndReachedThreshold={1} style={{ flex: 1 }} />
+    </View>
+  );
+}
+const rowKey = (_row: number, index: number): string => String(index);

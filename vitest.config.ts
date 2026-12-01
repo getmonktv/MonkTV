@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     include: [
       'packages/*/test/**/*.test.{ts,tsx}',
+      'packages/*/src/**/*.test.{ts,tsx}',
       'apps/iptv/app/src/**/*.test.{ts,tsx}',
       'fixtures/iptv/test/**/*.test.ts',
       'tests/iptv-mock/test/**/*.test.ts',
