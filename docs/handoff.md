@@ -49,7 +49,12 @@ for TestFlight and releases. If `0xe8008018` or `0xe8008024` comes back, note wh
 **Connections**
 
 - Servers can count a closed stream for several seconds (up to 17 s measured). A cancelled Xtream `/live` request can count too.
-- Opening one MP4 or MKV can take 2–3 requests. They must never overlap.
+- Opening one MP4 or MKV can take 2–3 requests (index at the end: start, index, start again; a resume or a seek adds
+  one). They must never overlap.
+- XC_VM / Xtream Codes panels count a connection for **every redirect** they hand out (a film's URL answers 302 to a
+  streaming server with a token) and keep it counted ~10 s: a film whose requests all go through the panel URL shows 3
+  connections. Every later request of a film goes to the redirect target (`HttpSource`, `StreamConnections`; Chromium's
+  `<video>` does it by itself), with one fresh redirect if the target fails. Never for live streams.
 - A full account may return 403, 429 or 458, or kick another viewer. Do not retry it through another version or source on the same account.
 - mpegts.js 1.8.2 does not always abort its fetch; `packages/player` uses its own loader.
 - The browser's `<video>` re-requests a progressive file (MP4, MKV) by itself after a drop, sequentially, and hides
@@ -62,6 +67,10 @@ for TestFlight and releases. If `0xe8008018` or `0xe8008024` comes back, note wh
 - FFmpeg (so mpv too) opens the new request **before** closing the old one when seeking. `packages/player/native/mpv-player`
   avoids this for direct files, but mpv handles HLS itself. VLCKit and URLSession were tried and failed.
 - iOS suspends JavaScript before it can react to backgrounding: close streams in native code.
+- A trailer is one more video: it plays only while `playback.lend` holds, and `open` stops it first. YouTube refuses an
+  embed without a Referer (error 152/153): native WebViews load the page with `baseUrl https://<app id>`; `file://` TV
+  apps send none, so Tizen and webOS have no trailers. Nothing may be drawn over a YouTube player: not the Back button,
+  not a scrim.
 - Recheck all of this after every player update. Count requests on the server, including blocked ones: if a proxy blocks
   overlaps, "max 1" proves nothing.
 

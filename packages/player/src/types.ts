@@ -109,6 +109,14 @@ export interface Preferences {
  * - Engines never retry, reconnect or switch engine on their own. The exception is the browser's <video>, which
  *   re-requests a progressive file after a drop (sequentially, and it cannot be told not to); a refusal of that request
  *   reads as 'network'. No probing, no preloading.
+ * - A progressive (non-live) stream sends only its first request to the URL it was given; every later request of the
+ *   same playback (index, seek, resume) goes to the URL that request ended at after redirects: XC_VM / Xtream Codes
+ *   panels count a connection for every redirect they hand out. If that target fails (401, 403, 404, 410, 5xx, no
+ *   answer), the next request goes to the given URL once more for a fresh redirect: one chance per playback, never in
+ *   parallel. Live streams never reuse a redirect (it may carry a one-shot token). Authorization never goes to another
+ *   origin. Native: the HTTP layer does it (HttpSource on iOS, StreamConnections on Android). Chromium's <video> keeps
+ *   the redirect of its resource by itself (measured); there a failing target ends the playback as 'network'.
+ * - A trailer (YouTube's player) borrows the one video through lend(); it never plays beside a stream.
  * - A live drop (also 20 s of buffering) while the device stayed online ends as 'network'. Only after a real offline →
  *   online change does the player reopen once, through the same open() path (so `resolve` runs again).
  * - Hidden or backgrounded: the player closes the stream itself (natively where JS is suspended first) and becomes

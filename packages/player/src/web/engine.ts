@@ -549,6 +549,11 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
           },
         };
         on(v, 'loadedmetadata', tracks);
+        // How to read the one file the user opened, not a preload of anything else. Measured in Chromium: with the
+        // default 'metadata' an MKV/WebM whose index is at the end costs 3 requests to open (start, index, start
+        // again), with 'auto' 1; a later seek reads the index then. Every later request goes where the first one was
+        // redirected (Chromium keeps the redirect for the resource), so a panel that counts redirects sees one.
+        v.preload = 'auto';
         v.src = stream.url; // starts loading: a load() after it would restart it with a second request
       }
     });

@@ -33,6 +33,9 @@ export interface Slot {
   release(): void;
   /** Another tab took the slot: close, then resolve (that confirms it). */
   onTaken(handler: () => Promise<void>): void;
+  /** Takes the slot only if nobody holds it (a trailer never takes a stream from another tab). True when taken, or
+   *  when no holder can be stored (then a tab that takes the slot asks every tab, this one too). */
+  borrow(): Promise<boolean>;
 }
 
 /** What the gate needs from the platform. `visible` is read when an open starts (events do not repeat it). */
@@ -188,9 +191,16 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   let seeking = false;
   let seekTo: number | undefined;
 
-  /** Releases the tab slot once the engine confirmed its close and nothing else is open or opening. */
+  /** The trailer the video is lent to (lend): its stop, which resolves once it has ended. */
+  let guest: (() => Promise<void>) | undefined;
+  const endGuest = async (): Promise<void> => {
+    const g = guest;
+    guest = undefined;
+    if (g) await g().catch(() => undefined);
+  };
+  /** Releases the tab slot once the engine confirmed its close and nothing else is open, opening or lent. */
   const idle = (closed: boolean) => {
-    if (closed && !pending && !active) slot?.release();
+    if (closed && !pending && !active && !guest) slot?.release();
   };
   const closeEngine = () =>
     (closing = closing
@@ -274,6 +284,8 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     engineStatus = undefined;
     set({ status: 'opening' }, true);
 
+    await endGuest(); // a trailer stops, and confirms it, before anything else
+    if (my !== gen) return stale(my);
     const closed = await closeEngine();
     if (my !== gen) return stale(my);
     if (!closed)
@@ -335,7 +347,10 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       const w = waiters;
       waiters = [];
       w.forEach((f) => f());
-    } else if (state.status !== 'idle' || pending) void close();
+    } else {
+      if (guest) void endGuest().then(() => closing.then(idle));
+      if (state.status !== 'idle' || pending) void close();
+    }
   });
 
   platform.onNetwork((online) => {
@@ -360,13 +375,34 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     const had = state.status !== 'idle' && state.status !== 'failed';
     lostGen = gen;
     supersede();
+    await endGuest();
     await closeEngine();
     if (had) set({ status: 'failed', failure: BUSY });
   });
 
+  async function lend(stop: () => Promise<void>): Promise<(() => void) | undefined> {
+    const my = gen;
+    const busy = () => my !== gen || !!pending || active;
+    const closed = await closing; // a close in flight is confirmed first
+    if (busy() || !closed || !shown()) return undefined;
+    if (slot && !(await slot.borrow())) return undefined;
+    if (!busy()) await endGuest(); // a second trailer: the first one goes
+    if (busy()) {
+      idle(true); // an open owns the slot now; after a close nothing may hold it
+      return undefined;
+    }
+    guest = stop;
+    return () => {
+      if (guest !== stop) return;
+      guest = undefined;
+      idle(true);
+    };
+  }
+
   return {
     open,
     close,
+    lend,
     pause: () => {
       if (active) engine.pause();
     },
@@ -394,8 +430,6 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     setPreferences(p) {
       prefs = p;
     },
-    // No trailer engine yet: nothing is lent, so a trailer never plays.
-    lend: () => Promise.resolve(undefined),
     state: () => state,
     subscribe(listener) {
       listeners.add(listener);

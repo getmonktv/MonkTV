@@ -5,6 +5,8 @@ import Libavutil
 /// One progressive source, read with FFmpeg's HTTP client (the one mpv uses) through its public API. FFmpeg's own seek
 /// sends the new request while the old one is still open. Here the old one is closed first: avio_closep returns once its
 /// socket is closed. Nothing is read ahead of mpv, so a fast server waits. mpv's demuxer threads call it, one at a time.
+/// XC_VM / Xtream Codes panels count a connection for every redirect they hand out (a film's URL answers 302 to a
+/// streaming server with a token): a file's later requests (index, seeks, resume) go where its first one landed.
 final class HttpSource {
   private static let endOfFile: Int32 = -0x2046_4F45 // AVERROR_EOF, a macro that Swift does not import
 
@@ -21,6 +23,10 @@ final class HttpSource {
   private(set) var unreachable = false
   /// Where the answer came from, after redirects.
   private(set) var location: String?
+  /// Not live: where the first request was redirected to. Later requests go there, not through the panel again.
+  private var target: String?
+  /// The target failed once and the panel was asked again: one chance per source, never more.
+  private var refreshed = false
   private var io: UnsafeMutablePointer<AVIOContext>?
   private var position: Int64 = 0
   private var size: Int64 = -1
@@ -159,13 +165,16 @@ final class HttpSource {
 
   private func connect() -> Bool {
     disconnect()
+    let to = target ?? url
     var options: OpaquePointer?
     defer { av_dict_free(&options) }
     var lines = ""
+    // Credentials meant for the panel never travel to another origin (as FFmpeg's and OkHttp's redirects do).
+    let elsewhere = target.map { Self.origin(of: $0) != Self.origin(of: url) } ?? false
     for (name, value) in headers {
       let clean = { (s: String) in String(s.unicodeScalars.filter { $0 != "\r" && $0 != "\n" }) }
       if name.lowercased() == "user-agent" { av_dict_set(&options, "user_agent", clean(value), 0) }
-      else { lines += "\(clean(name)): \(clean(value))\r\n" }
+      else if !(elsewhere && name.lowercased() == "authorization") { lines += "\(clean(name)): \(clean(value))\r\n" }
     }
     if !lines.isEmpty { av_dict_set(&options, "headers", lines, 0) }
     if live { av_dict_set(&options, "seekable", "0", 0) } // no Range header
@@ -177,15 +186,33 @@ final class HttpSource {
     // A redirect never leads to a local file or another protocol.
     av_dict_set(&options, "protocol_whitelist", "http,https,tls,tcp,httpproxy", 0)
     var stop = AVIOInterruptCB(callback: { $0!.assumingMemoryBound(to: Int32.self).pointee }, opaque: cancelled)
-    let result = avio_open2(&io, url, AVIO_FLAG_READ, &stop, &options)
+    let result = avio_open2(&io, to, AVIO_FLAG_READ, &stop, &options)
     guard result >= 0 else {
       io = nil
-      if cancelled.pointee == 0 { httpStatus = Self.httpStatus(of: result); unreachable = httpStatus == nil }
+      guard cancelled.pointee == 0 else { return false }
+      let status = Self.httpStatus(of: result)
+      // The target's token may have run out: the panel gets one chance to hand out a fresh one.
+      if target != nil, !refreshed, status.map(Self.stale) ?? true {
+        target = nil
+        refreshed = true
+        return connect()
+      }
+      httpStatus = status
+      unreachable = status == nil
       return false
     }
     location = option("location")
+    if !live, target == nil, let l = location, l != url { target = l }
     if !accepts(option("mime_type") ?? "") { notMedia = true; disconnect(); return false }
     if !live, size < 0 { size = avio_size(io) }
     return true
+  }
+
+  /// A redirect target that no longer serves this file. 0 (a 4xx FFmpeg does not name) may be a limit: not stale.
+  private static func stale(_ status: Int) -> Bool { [401, 403, 404, 410].contains(status) || status >= 500 }
+
+  private static func origin(of url: String) -> String {
+    guard let u = URLComponents(string: url) else { return url }
+    return "\(u.scheme?.lowercased() ?? "")://\(u.host?.lowercased() ?? ""):\(u.port.map { String($0) } ?? "")"
   }
 }

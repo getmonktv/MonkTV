@@ -100,6 +100,7 @@ describe('gate', () => {
       },
       release: () => undefined,
       onTaken: () => undefined,
+      borrow: async () => true,
     });
     expect(await pb.open(resolveTo(live, log))).toEqual({ ok: true });
     expect(log).toEqual(['close', 'closed', 'take', 'resolve', 'open']);
@@ -510,6 +511,168 @@ describe('two tabs', () => {
     expect(done).toBe(true);
     expect(await r).toEqual({ ok: true });
   });
+});
+
+describe('lend (a trailer)', () => {
+  const guest = (log: string[], name = 'stop') =>
+    vi.fn(async () => {
+      log.push(name);
+      await tick();
+      log.push(`${name}ped`);
+    });
+
+  it('resolves undefined while opening or playing, and while a close is not confirmed yet', async () => {
+    const eng = fakeEngine([]);
+    let finish: (ok: boolean) => void = () => undefined;
+    const pb = createPlayback(eng, fakePlatform());
+    let opened: () => void = () => undefined;
+    eng.openResult = () => new Promise<void>((r) => (opened = r));
+    const opening = pb.open(resolveTo(vod));
+    await tick();
+    expect(await pb.lend(guest([]))).toBeUndefined(); // opening
+    opened();
+    await opening;
+    expect(await pb.lend(guest([]))).toBeUndefined(); // playing
+    eng.closeResult = () => new Promise<boolean>((r) => (finish = r));
+    const closing = pb.close();
+    let answered = false;
+    const lent = pb.lend(guest([])).then((x) => {
+      answered = true;
+      return x;
+    });
+    await tick();
+    expect(answered).toBe(false); // the close is not confirmed yet
+    finish(true);
+    await closing;
+    expect(await lent).toBeTypeOf('function'); // lent once the close was confirmed
+  });
+
+  it('a close that fails to confirm lends nothing', async () => {
+    const eng = fakeEngine([]);
+    const pb = createPlayback(eng, fakePlatform());
+    await pb.open(resolveTo(vod));
+    eng.closeResult = async () => false;
+    await pb.close();
+    expect(await pb.lend(guest([]))).toBeUndefined();
+  });
+
+  it('open stops the trailer and waits for it before the close, the slot and resolve', async () => {
+    const log: string[] = [];
+    const pb = createPlayback(fakeEngine(log), fakePlatform(), {
+      take: async () => {
+        log.push('take');
+        return true;
+      },
+      release: () => log.push('release'),
+      onTaken: () => undefined,
+      borrow: async () => {
+        log.push('borrow');
+        return true;
+      },
+    });
+    const stop = guest(log);
+    const back = await pb.lend(stop);
+    expect(back).toBeTypeOf('function');
+    expect(await pb.open(resolveTo(vod, log))).toEqual({ ok: true });
+    expect(log).toEqual(['borrow', 'stop', 'stopped', 'close', 'closed', 'take', 'resolve', 'open']);
+    back!(); // the trailer gives it back after it was stopped: nothing happens
+    expect(log.indexOf('release')).toBe(-1);
+  });
+
+  it('a second lend stops the first guest; giving back is idempotent and releases the slot only when idle', async () => {
+    const log: string[] = [];
+    const pb = createPlayback(fakeEngine(log), fakePlatform(), {
+      take: async () => true,
+      release: () => log.push('release'),
+      onTaken: () => undefined,
+      borrow: async () => true,
+    });
+    const first = await pb.lend(guest(log, 'a'));
+    const second = await pb.lend(guest(log, 'b'));
+    expect(log).toEqual(['a', 'aped']);
+    first!();
+    expect(log).toEqual(['a', 'aped']); // the first one is no guest any more
+    second!();
+    second!();
+    expect(log).toEqual(['a', 'aped', 'release']);
+  });
+
+  it('hidden: the guest is stopped and the slot released; close() leaves a guest alone', async () => {
+    const log: string[] = [];
+    const platform = fakePlatform();
+    const pb = createPlayback(fakeEngine(log), platform, {
+      take: async () => true,
+      release: () => log.push('release'),
+      onTaken: () => undefined,
+      borrow: async () => true,
+    });
+    const stop = guest(log);
+    await pb.lend(stop);
+    await pb.close();
+    expect(stop).not.toHaveBeenCalled();
+    log.length = 0;
+    platform.show(false);
+    await tick();
+    await tick();
+    expect(log).toEqual(['stop', 'stopped', 'release']);
+    expect(await pb.lend(guest([]))).toBeUndefined(); // nothing is lent while hidden
+  });
+
+  it('borrow fails while another tab holds a stream, and that tab is never asked', async () => {
+    const store: Holder = (() => {
+      let h: string | null = null;
+      return async (next, only) => {
+        const prev = h;
+        if (only === undefined || prev === only) h = next;
+        return prev;
+      };
+    })();
+    const posted: unknown[] = [];
+    const channel = (): Channel => ({ onmessage: null, postMessage: (m) => posted.push(m) });
+    const a = createPlayback(fakeEngine([]), fakePlatform(), createSlot(channel, store));
+    const b = createPlayback(fakeEngine([]), fakePlatform(), createSlot(channel, store));
+    expect(await a.open(resolveTo(live))).toEqual({ ok: true });
+    expect(await b.lend(guest([]))).toBeUndefined();
+    expect(posted).toEqual([]);
+  });
+
+  for (const kind of ['IndexedDB', 'localStorage fallback', 'no store'] as const)
+    it(`another tab's open stops our trailer before its resolve (${kind})`, async () => {
+      const all: Channel[] = [];
+      const channel = () => {
+        const ch: Channel = {
+          onmessage: null,
+          postMessage: (m) => {
+            for (const o of all) if (o !== ch) setTimeout(() => o.onmessage?.({ data: m }), 0);
+          },
+        };
+        all.push(ch);
+        return ch;
+      };
+      const memory: Holder = (() => {
+        let h: string | null = null;
+        return async (next, only) => {
+          const prev = h;
+          if (only === undefined || prev === only) h = next;
+          return prev;
+        };
+      })();
+      const broken: Holder = () => Promise.reject(new Error('unavailable'));
+      const store =
+        kind === 'IndexedDB'
+          ? idbHolder(new IDBFactory())
+          : kind === 'localStorage fallback'
+            ? fallbackHolder(broken, memory)
+            : broken;
+      const log: string[] = [];
+      const a = createPlayback(fakeEngine(log, 'A:'), fakePlatform(), createSlot(channel, store));
+      const b = createPlayback(fakeEngine(log, 'B:'), fakePlatform(), createSlot(channel, store));
+      expect(await a.lend(guest(log, 'A:trailer'))).toBeTypeOf('function');
+      expect(await b.open(resolveTo(live, log))).toEqual({ ok: true });
+      expect(log.indexOf('A:trailerped')).toBeGreaterThanOrEqual(0);
+      expect(log.indexOf('A:trailerped')).toBeLessThan(log.indexOf('resolve'));
+      expect(a.state().status).toBe('idle'); // nothing of A's played: no 'busy'
+    });
 });
 
 describe('a stalled stream', () => {

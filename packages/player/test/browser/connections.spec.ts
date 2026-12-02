@@ -99,7 +99,7 @@ function watch(...pages: Page[]) {
   let seq = 0;
   const all: Array<{ req: Request; key: string; t0: number; t1: number; status?: number }> = [];
   const sids = new Map<Request, Promise<string | undefined>>();
-  const stream = (u: string) => /\/(live|movie|series|hlsr|media)\/|\/__fake\//.test(new URL(u).pathname);
+  const stream = (u: string) => /\/(live|movie|series|hlsr|media|edge)\/|\/__fake\//.test(new URL(u).pathname);
   for (const page of pages) {
     page.on('request', (req) => {
       if (!stream(req.url())) return;
@@ -272,6 +272,149 @@ test('<video> asks again for a file after a drop, by itself: one request at a ti
   expect(state.failure).toMatchObject({ reason: 'network' });
   expect(await seen.overlaps()).toEqual([]);
   expect(mock.stats().maxStreams).toBe(1);
+});
+
+test('an XC_VM panel counts every redirect it hands out: a film opened and seeked costs one panel connection', async ({
+  page,
+}) => {
+  test.skip(webkit(), 'WebKit plays no progressive file: its <video> overlaps range requests');
+  await harness(page);
+  // The harness page is fulfilled by Playwright, so Chromium does not count it as local: the edge on the mock's second
+  // port is another origin on this machine (Local Network Access).
+  await page.context().grantPermissions(['local-network-access']);
+  const later: number[] = [];
+  for (const ext of ['mp4', 'mkv']) {
+    mock.reset();
+    const seen = watch(page);
+    // Read slowly, so every seek outside the buffer is a new range request; the panel counts a redirect for 10 s.
+    const toggles = encodeURIComponent('edge=1;tslag=10000;drip=300');
+    const r = await result(page, await open(page, `${mock.url}/x/${toggles}/movie/u1/${PASS}/${vod}.${ext}`, ext, false));
+    expect(r).toEqual({ ok: true });
+    for (const t of [15, 3, 18, 8, 12]) {
+      await page.evaluate((s) => (window as any).H.playback.seek(s), t);
+      await pause(page, 400);
+    }
+    await page.waitForFunction(() => document.querySelector('video')!.currentTime > 12);
+    await page.screenshot({ path: join(OUT, `edge-${ext}-${test.info().project.name}.png`) });
+    await page.evaluate(() => (window as any).H.playback.close());
+    const stats = mock.stats() as unknown as { streams: Array<{ kind: string }>; byClass: Record<string, number> };
+    const edge = seen.all.filter((x) => /\/edge\//.test(new URL(x.req.url()).pathname)).length;
+    expect(stats.streams.map((x) => x.kind)).toEqual(['movie-redirect']);
+    expect(seen.all.length).toBe(1 + edge); // one request to the panel, everything else to the edge
+    expect(edge).toBe(stats.byClass.edge);
+    expect(await seen.overlaps()).toEqual([]);
+    later.push(edge);
+  }
+  expect(Math.max(...later)).toBeGreaterThan(1); // there were later requests, and they skipped the panel
+});
+
+// ---------- trailers: YouTube's player (the mock's stand-in) borrows the one video ----------
+
+/** YouTube's API script answered by the mock's stand-in; nothing reaches YouTube. */
+async function youtube(page: Page, mode = 'ok') {
+  const body = await (await fetch(`${mock.url}/youtube/iframe_api`)).text();
+  await page.route('https://www.youtube.com/iframe_api', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body }),
+  );
+  await page.addInitScript((m) => ((window as any).__ytMode = m), mode);
+}
+const trailerStates = (page: Page) => page.evaluate(() => [...(window as any).H.trailerStates] as string[]);
+/** The mock's log: YouTube beacons and stream requests, in arrival order. */
+const order = () =>
+  (mock.stats() as unknown as { requests: Array<{ cls: string; action?: string }> }).requests
+    .filter((r) => r.cls === 'youtube' || r.cls === 'stream')
+    .map((r) => (r.cls === 'youtube' ? `yt:${r.action}` : `stream:${r.action}`));
+
+test('a trailer plays muted with nothing over it, and an open stops it before any stream request', async ({ page }) => {
+  const phone = webkit();
+  await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1920, height: 1080 });
+  await youtube(page);
+  await harness(page);
+  mock.reset();
+  const [w, h] = phone ? [390, 219] : [1085, 610];
+  await page.evaluate(([a, b]) => (window as any).H.trailer(['mkAAAAAAAAA', 'mkBBBBBBBBB'], a, b, true), [w, h]);
+  await page.waitForFunction(() => (window as any).H.trailerStates.indexOf('playing') >= 0);
+  // 25 points of the box: the player's iframe is the first thing at each one.
+  const hits = await page.evaluate(() => {
+    const r = document.querySelector('#trailer iframe')!.getBoundingClientRect();
+    const out: boolean[] = [];
+    for (let i = 0; i < 5; i++)
+      for (let j = 0; j < 5; j++)
+        out.push(
+          document.elementsFromPoint(r.left + ((i + 0.5) * r.width) / 5, r.top + ((j + 0.5) * r.height) / 5)[0]
+            ?.tagName === 'IFRAME',
+        );
+    return out;
+  });
+  expect(hits.filter(Boolean)).toHaveLength(25);
+  await page.waitForTimeout(500);
+  await page.locator('#trailer').screenshot({ path: join(OUT, `trailer-playing-${test.info().project.name}.png`) });
+  expect(order()).toEqual(['yt:mute', 'yt:play']);
+
+  // Play a stream: the trailer goes first, confirmed, then the stream is requested.
+  const i = await open(page, `${mock.url}/live/u1/${PASS}/${live[0]}.ts`, 'ts', true);
+  expect(await result(page, i)).toEqual({ ok: true });
+  expect(await trailerStates(page)).toEqual(['playing', 'stopped']);
+  await expect.poll(order).toEqual(['yt:mute', 'yt:play', 'yt:destroy', 'stream:live']);
+  expect(await page.locator('#trailer iframe').count()).toBe(0);
+
+  // While a stream plays nothing is lent: the trailer fails and loads nothing.
+  await page.evaluate(() => (window as any).H.trailer(['mkCCCCCCCCC'], 640, 360, true));
+  await page.waitForFunction(() => (window as any).H.trailerStates.length > 0);
+  expect(await trailerStates(page)).toEqual(['failed']);
+  await page.evaluate(() => (window as any).H.playback.close());
+  expect(order().filter((x) => x.indexOf('yt:') === 0)).toEqual(['yt:mute', 'yt:play', 'yt:destroy']);
+});
+
+test('trailers: a refused id plays the next; error 153 fails and the next trailer loads nothing', async ({ page }) => {
+  await youtube(page, 'error150-first');
+  await harness(page);
+  mock.reset();
+  await page.evaluate(() => (window as any).H.trailer(['mkAAAAAAAAA', 'mkBBBBBBBBB'], 640, 360, false));
+  await page.waitForFunction(() => (window as any).H.trailerStates.indexOf('playing') >= 0);
+  expect(order()).toEqual(['yt:unmute', 'yt:play']); // asked with sound: never muted
+  await page.evaluate(() => (window as any).H.untrailer());
+  await expect.poll(order).toEqual(['yt:unmute', 'yt:play', 'yt:destroy']);
+
+  await page.evaluate(() => ((window as any).__ytMode = 'error153'));
+  await page.evaluate(() => (window as any).H.trailer(['mkAAAAAAAAA'], 640, 360, true));
+  await page.waitForFunction(() => (window as any).H.trailerStates.length > 0);
+  expect(await trailerStates(page)).toEqual(['failed']);
+  mock.reset();
+  await page.evaluate(() => (window as any).H.trailer(['mkBBBBBBBBB'], 640, 360, true));
+  await page.waitForFunction(() => (window as any).H.trailerStates.length > 0);
+  expect(await trailerStates(page)).toEqual(['failed']);
+  await page.waitForTimeout(300);
+  expect(order()).toEqual([]); // no player was created
+});
+
+test('two tabs: a trailer never takes the video from a tab that plays; an open in another tab stops it first', async ({
+  browser,
+}) => {
+  const context = await browser.newContext();
+  const [a, b] = [await context.newPage(), await context.newPage()];
+  for (const p of [a, b]) {
+    await youtube(p);
+    await harness(p);
+  }
+  mock.reset();
+  const url = `${mock.url}/live/u1/${PASS}/${live[0]}.ts`;
+  expect(await result(a, await open(a, url, 'ts', true))).toEqual({ ok: true });
+  await b.evaluate(() => (window as any).H.trailer(['mkAAAAAAAAA'], 640, 360, true));
+  await b.waitForFunction(() => (window as any).H.trailerStates.length > 0);
+  expect(await trailerStates(b)).toEqual(['failed']);
+  expect(await a.evaluate(() => (window as any).H.playback.state().status)).not.toBe('failed');
+  await a.evaluate(() => (window as any).H.playback.close());
+  await pause(a, 300);
+
+  mock.reset();
+  await b.evaluate(() => (window as any).H.trailer(['mkAAAAAAAAA'], 640, 360, true));
+  await b.waitForFunction(() => (window as any).H.trailerStates.indexOf('playing') >= 0);
+  expect(await result(a, await open(a, url, 'ts', true))).toEqual({ ok: true });
+  expect(await trailerStates(b)).toEqual(['playing', 'stopped']);
+  await expect.poll(order).toEqual(['yt:mute', 'yt:play', 'yt:destroy', 'stream:live']);
+  await a.evaluate(() => (window as any).H.playback.close());
+  await context.close();
 });
 
 /** A panel served by the page itself: a master with 3 variants of the same segments; `refuse` answers 458. */

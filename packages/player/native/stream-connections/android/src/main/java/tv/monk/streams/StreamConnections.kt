@@ -25,7 +25,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import okhttp3.Call
 import okhttp3.EventListener
+import okhttp3.HttpUrl
 import okhttp3.Interceptor
+import okhttp3.Request
+import okhttp3.Response
 
 /** How long the close of the previous source may take. Only a safety bound: a close ends as soon as its sockets are closed. */
 private const val CLOSE_MAX_MS = 1_000L
@@ -43,6 +46,14 @@ private fun accepts(format: String?, contentType: String): Boolean {
   if (ct.startsWith("text/") && format != "m3u8") return false
   return !(format == "ts" && (ct == "video/mp4" || ct == "video/webm" || ct == "video/x-matroska"))
 }
+
+/** A redirect target that no longer serves the file (its token ran out). Other 4xx may be a limit: not stale. */
+private fun stale(code: Int) = code == 401 || code == 403 || code == 404 || code == 410 || code >= 500
+
+/** As OkHttp's own redirects do: credentials meant for the panel never travel to another origin. */
+private fun Request.redirectedTo(target: HttpUrl): Request = newBuilder().url(target).apply {
+  if (url.scheme != target.scheme || url.host != target.host || url.port != target.port) removeHeader("Authorization")
+}.build()
 
 /** Engines never retry: no load is retried, and nothing falls back to another rendition or host (another request). */
 @UnstableApi
@@ -66,11 +77,21 @@ private class NoRetryFactory(private val inner: MediaSource.Factory) : MediaSour
 /**
  * The network requests of one source of react-native-video. Once closed it has none, and can never have one again:
  * the library opens a source asynchronously, so one that was replaced meanwhile can still try (REV:722-797).
+ * `vod`: not live (see [proceed]).
  */
-private class StreamSession(private val previous: CountDownLatch?, closed: Boolean, val player: ExoPlayer?) {
+private class StreamSession(
+  private val previous: CountDownLatch?,
+  closed: Boolean,
+  val player: ExoPlayer?,
+  private val vod: Boolean
+) {
   private val lock = Any()
   private val calls = HashSet<Call>()
   private var isClosed = closed
+  /** Where each URL's first request landed after redirects. */
+  private val targets = HashMap<HttpUrl, HttpUrl>()
+  /** A target failed and the panel was asked again: one chance per source, never more. */
+  private var refreshed = false
 
   /** Open once every call of this session is cancelled. */
   val ended = CountDownLatch(1)
@@ -87,7 +108,47 @@ private class StreamSession(private val previous: CountDownLatch?, closed: Boole
       if (isClosed) throw IOException("This stream is closed")
       calls.add(call)
     }
-    chain.proceed(chain.request())
+    proceed(chain)
+  }
+
+  /**
+   * XC_VM / Xtream Codes panels count a connection for every redirect they hand out (a film's URL answers 302 to a
+   * streaming server with a token), so a film's later requests (index, seeks, resume) go where its first one landed.
+   * If that target fails, the panel gets one chance to hand out a fresh one. Live sources never: a live redirect may
+   * carry a one-shot token. An application interceptor may call proceed() again once the first answer is closed.
+   */
+  private fun proceed(chain: Interceptor.Chain): Response {
+    val request = chain.request()
+    if (!vod || request.method != "GET") return chain.proceed(request)
+    val target = synchronized(lock) { targets[request.url] }
+    if (target != null) {
+      val answer = try {
+        chain.proceed(request.redirectedTo(target))
+      } catch (e: IOException) {
+        if (chain.call().isCanceled() || !refresh(request.url)) throw e
+        null
+      }
+      if (answer != null) {
+        if (!stale(answer.code) || !refresh(request.url)) return answer
+        answer.close()
+      }
+    }
+    val response = chain.proceed(request)
+    val landed = response.request.url
+    if (response.isSuccessful && response.priorResponse != null && landed != request.url) {
+      synchronized(lock) { if (!isClosed) targets[request.url] = landed }
+    }
+    return response
+  }
+
+  /** Takes the one chance: the next request goes to the panel again. */
+  private fun refresh(url: HttpUrl): Boolean {
+    synchronized(lock) {
+      if (refreshed || isClosed) return false
+      refreshed = true
+      targets.remove(url)
+      return true
+    }
   }
 
   /** A call ends when its response body is closed. */
@@ -134,12 +195,17 @@ internal class StreamConnections(private val context: Context) : RNVExoplayerPlu
 
   /** Between allow() and close(). Without it a source gets no network access. */
   private var allowed = false
+  /** The allowed source is not live (StreamSession.proceed). */
+  private var vod = false
 
   /**
    * The newest source gets the network and closes the one before it. Not one source per call: the main thread may mount
    * a view that is already replaced only after this, followed by its replacement, which must not be the one refused.
    */
-  fun allow() = synchronized(lock) { allowed = true }
+  fun allow(live: Boolean) = synchronized(lock) {
+    allowed = true
+    vod = !live
+  }
 
   /** Closes the source that has network access and allows no other. Never blocks: see [awaitClosed]. */
   fun close() = synchronized(lock) {
@@ -155,10 +221,10 @@ internal class StreamConnections(private val context: Context) : RNVExoplayerPlu
 
   override fun overrideMediaDataSourceFactory(source: Source, mediaDataSourceFactory: DataSource.Factory): DataSource.Factory {
     val session = synchronized(lock) {
-      if (!allowed) return@synchronized StreamSession(null, closed = true, null)
+      if (!allowed) return@synchronized StreamSession(null, closed = true, null, vod = false)
       val before = current
       before?.close()
-      StreamSession(before?.ended, closed = false, latest).also { current = it }
+      StreamSession(before?.ended, closed = false, latest, vod).also { current = it }
     }
     // As DataSourceUtil.buildHttpDataSourceFactory does: the source's headers, and the library's user agent without one.
     // ExoPlayer adds its bandwidth meter to every data source itself.

@@ -45,7 +45,7 @@ class StreamConnectionsModule : Module() {
     OnActivityEntersBackground { connections?.close() }
 
     // Both run at once, in the order JavaScript calls them.
-    Function("allow") { connections?.allow() }
+    Function("allow") { live: Boolean -> connections?.allow(live) }
     Function("close") { connections?.close() }
 
     AsyncFunction("closed") { connections?.awaitClosed() ?: true }.runOnQueue(waits)

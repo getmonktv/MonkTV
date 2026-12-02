@@ -76,7 +76,7 @@ function fakeVideo() {
   }
   const video: NativeVideo = {
     Video,
-    allow: () => log.push('allow'),
+    allow: (live) => log.push(live ? 'allow' : 'allow vod'),
     closeAll: () => Promise.resolve(true),
     support: () => 'yes',
   };
@@ -113,6 +113,14 @@ describe('native engine', () => {
     await closing;
     await tick();
     expect(t.log.slice(-2)).toEqual(['closed 1.ts', 'unmount 1.ts']);
+  });
+
+  it('tells the native side whether the source is live (a film reuses its redirect, a channel never does)', async () => {
+    const t = await setup();
+    void t.playback.open(async () => ({ url: 'http://x/movie/1.mkv', format: 'mkv', live: false }));
+    await tick();
+    await tick();
+    expect(t.log[0]).toBe('allow vod');
   });
 
   it('zapping never has two views: the next mounts after the previous closed', async () => {

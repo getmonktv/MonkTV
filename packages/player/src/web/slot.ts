@@ -15,8 +15,9 @@ export interface Channel {
   postMessage(m: unknown): void;
   onmessage: ((e: { data: unknown }) => void) | null;
 }
-/** Atomic: sets the holder to `next` (null clears it) if it is `only` (or always without `only`); gives the previous one. */
-export type Holder = (next: string | null, only?: string) => Promise<string | null>;
+/** Atomic: sets the holder to `next` (null clears it) if it is `only` (null: if there is none; undefined: always);
+ *  gives the previous one. */
+export type Holder = (next: string | null, only?: string | null) => Promise<string | null>;
 
 const KEY = 'holder';
 /** Without an 'ack' in this time the holder is gone (crashed or closed while playing). Not a delay: only a dead holder
@@ -92,7 +93,7 @@ export function createSlot(channel: () => Channel | undefined, holder: Holder | 
   /** This tab took the slot and has not released it. */
   let holding = false;
   /** The previous holder; undefined when no holder could be read or stored (then every tab is asked). */
-  const swap = (next: string | null, only?: string): Promise<string | null | undefined> =>
+  const swap = (next: string | null, only?: string | null): Promise<string | null | undefined> =>
     holder ? holder(next, only).catch(() => undefined) : Promise.resolve(undefined);
   const post = (m: Msg) => ch?.postMessage(m);
   const listen = () => {
@@ -137,6 +138,15 @@ export function createSlot(channel: () => Channel | undefined, holder: Holder | 
         if (prev) void swap(prev, me); // the holder still plays: it stays the one to ask
       }
       return ok;
+    },
+    async borrow() {
+      listen(); // a tab that takes the slot next asks this one
+      const prev = await swap(me, null);
+      if (prev === undefined || prev === null || prev === me) {
+        holding = true;
+        return true;
+      }
+      return false;
     },
     release() {
       holding = false;

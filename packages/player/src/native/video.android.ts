@@ -7,7 +7,9 @@ import { httpError } from '../gate';
 import { type Format, StreamError, type Track } from '../types';
 import type { NativeVideo, VideoProps } from './engine';
 
-const native = requireNativeModule<{ allow(): void; close(): void; closed(): Promise<boolean> }>('StreamConnections');
+const native = requireNativeModule<{ allow(live: boolean): void; close(): void; closed(): Promise<boolean> }>(
+  'StreamConnections',
+);
 
 /**
  * - minLoadRetryCount 0: only this prop says it (`source.minLoadRetryCount || minLoadRetryCount` makes a 0 there a 3).
@@ -136,7 +138,7 @@ async function closeAll(): Promise<boolean> {
 
 export const video: NativeVideo = {
   Video,
-  allow: () => native.allow(),
+  allow: (live) => native.allow(live),
   closeAll,
   support: (format) => (format === 'other' ? 'maybe' : 'yes'),
 };

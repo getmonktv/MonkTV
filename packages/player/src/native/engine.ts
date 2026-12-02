@@ -36,8 +36,8 @@ export interface VideoProps {
 /** What each platform file (video.android.ts, video.ios.ts) exports. */
 export interface NativeVideo {
   Video: ComponentType<VideoProps>;
-  /** The next source may use the network. */
-  allow(): void;
+  /** The next source may use the network. `live`: its requests never go straight to where a redirect led (Android). */
+  allow(live: boolean): void;
   /** Closes whatever source has the network, also one without a view. True once confirmed. */
   closeAll(): Promise<boolean>;
   support(format: Format): Support;
@@ -130,7 +130,7 @@ export function createNativeEngine({ Video, allow, closeAll, support }: NativeVi
             reject(new StreamError('network', 'Aborted'));
           }
         });
-        allow();
+        allow(stream.live);
         cur = me;
         notify();
       });

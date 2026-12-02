@@ -7,9 +7,14 @@
 //   Stalker: ep, hop, hint, macq, cookie, login, device, rotate, expire, noall, nosec, repeat, total, link, with on=<type.action>: body, code, to2
 //   tslag=<ms> (a closed TS/progressive stream stays counted that long, like a real panel's release lag)
 //   tsstall=<ms> (a live TS stops sending after that long and keeps its socket open, like a stuck panel)
+//   edge=1 (an XC_VM-style panel: /movie/ and /series/ answer 302 to a token URL on the second port, /edge/<token>/…;
+//   each redirect issued counts as one stream with tslag, requests to the edge count nothing) edge401=<n> (a token
+//   expires after n requests to the edge: 401)
 // Routes: /get.php /player_api.php /xmltv.php (optionally under /panel), /live|movie|series|timeshift/U/P/…,
 // short /U/P/ID, /play/live.php, /streaming/timeshift.php, /hlsr/<seg>, /media/<file>, /stalker_portal/server/load.php,
-// /portal.php, /c/, /stalker_portal/c/, /lists/*.m3u, /tmdb/3/*, /cinemeta/*, /subs/*, /logos/*, /__stats, /__reset, /__drop[?down=<ms>].
+// /portal.php, /c/, /stalker_portal/c/, /lists/*.m3u, /tmdb/3/*, /cinemeta/*, /subs/*, /logos/*, /__stats, /__reset, /__drop[?down=<ms>],
+// /youtube/iframe_api (a stand-in for YouTube's IFrame API: window.__ytMode = ok | error150-first | error153 |
+// never-ready) and /youtube/log?e=… (its beacons, logged as {cls: 'youtube', action}).
 // startMock() → {url, url2, httpsUrl, stats(), reset(), close()}; CLI: node tests/iptv-mock/server.mjs --scale user
 import { createServer } from 'node:http';
 import { createServer as createHttps } from 'node:https';
@@ -107,6 +112,8 @@ export async function startMock(o = {}) {
   const liveConns = new Set();
   const openStreams = new Set(); // every counted non-HLS stream response (for /__drop)
   let downUntil = 0; // /__drop?down=<ms>: stream sockets are destroyed on arrival until then (network outage)
+  const edgeTokens = new Map(); // edge=1: token -> requests made with it
+  let edgeSeq = 0;
   let ports = { http: cfg.port, http2: cfg.port2, https: cfg.httpsPort };
   const anchorNow = () => o.anchor ?? Math.floor(Date.now() / 3600000) * 3600;
 
@@ -450,6 +457,15 @@ export async function startMock(o = {}) {
       hlsEndAll();
       res.writeHead(200, { 'Access-Control-Allow-Origin': '*' });
       return res.end('ok');
+    }
+    if (url.pathname === '/youtube/iframe_api') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' });
+      return res.end(youtubeStub(`http://${req.headers.host}`));
+    }
+    if (url.pathname === '/youtube/log') {
+      log({ cls: 'youtube', action: url.searchParams.get('e') ?? '', id: url.searchParams.get('id') ?? '' });
+      res.writeHead(204, { 'Access-Control-Allow-Origin': '*' });
+      return res.end();
     }
     if (url.pathname === '/__reset') {
       reset();
@@ -831,6 +847,20 @@ export async function startMock(o = {}) {
       return s.sid;
     };
     if (segs.some((s) => s === null)) return deny(400, 'bad path');
+    // The panel's streaming edge: a token URL that counts nothing (edge=1); edge401=<n>: the token expires.
+    if (segs[0] === 'edge' && segs.length === 4 && edgeTokens.has(segs[1])) {
+      const n = edgeTokens.get(segs[1]) + 1;
+      edgeTokens.set(segs[1], n);
+      bump('edge');
+      if (t.edge401 && n > Number(t.edge401)) {
+        log({ cls: 'edge', status: 401 });
+        res.writeHead(401, { 'Content-Type': 'text/plain' });
+        return res.end('Token expired');
+      }
+      log({ cls: 'edge', range: req.headers.range ?? null });
+      const ext = /\.(\w+)$/.exec(segs[3])?.[1] ?? 'mp4';
+      return serveFile(req, res, ext === 'mkv' ? MEDIA.mkv : MEDIA.mp4, MIME[ext] ?? 'application/octet-stream', t);
+    }
     // HLS segments of the live playlist (no credentials, like token edges).
     if (segs[0] === 'hlsr' && segs.length === 3 && /^s[0-9a-z]+$/.test(segs[1]) && /^[\w.-]+\.ts$/.test(segs[2])) {
       const s = hlsBySid.get(segs[1]);
@@ -884,6 +914,20 @@ export async function startMock(o = {}) {
       }
       if (kindSeg === 'movie' && cat.ids.vodIndex(id) < 0) return deny(404, 'not found');
       if (kindSeg === 'series' && !cat.ids.episodeIndex(id)) return deny(404, 'not found');
+      if (t.edge === '1') {
+        // XC_VM: the panel registers a connection for every redirect it hands out.
+        if (!open(`${kindSeg}-redirect`)) return;
+        const token = `k${(++edgeSeq).toString(36)}`;
+        edgeTokens.set(token, 0);
+        const rest = { ...t };
+        delete rest.edge;
+        delete rest.tslag;
+        const seg = toggleSeg(rest);
+        res.writeHead(302, {
+          Location: `http://${cfg.host}:${ports.http2}${seg ? `/x/${encodeURIComponent(seg)}` : ''}/edge/${token}/${kindSeg}/${id}.${ext}`,
+        });
+        return res.end();
+      }
       const file = ext === 'mkv' ? MEDIA.mkv : MEDIA.mp4;
       return open(kindSeg) && serveFile(req, res, file, MIME[ext] ?? 'application/octet-stream', t);
     }
@@ -1175,6 +1219,43 @@ export async function startMock(o = {}) {
       );
     },
   };
+}
+
+/** A stand-in for YouTube's IFrame Player API (the parts @monktv/player uses). Its player is an <iframe srcdoc> with a
+ *  moving picture and the video id; it acts like the real one per window.__ytMode and beacons play, mute, unmute and
+ *  destroy to `base`/youtube/log, so the mock's request log orders them against stream requests. */
+function youtubeStub(base) {
+  return `(function () {
+  var beacon = function (e, id) { new Image().src = ${JSON.stringify(base)} + '/youtube/log?e=' + e + '&id=' + id + '&n=' + Math.random(); };
+  function Player(el, o) {
+    var mode = window.__ytMode || 'ok', id = o.videoId, first = true, ev = o.events || {}, self = this, gone = false;
+    var f = document.createElement('iframe');
+    f.setAttribute('data-yt-stub', '1');
+    f.style.cssText = 'border:0;width:100%;height:100%;display:block';
+    var page = function (v) {
+      return '<body style="margin:0;background:#000;overflow:hidden"><div id="c" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:bold 28px sans-serif;color:#fff">YouTube ' + v + '</div><script>var h=0;setInterval(function(){h=(h+7)%360;document.getElementById("c").style.background="hsl("+h+",70%,35%)"},50)<\\/script></body>';
+    };
+    f.srcdoc = page(id);
+    el.parentNode.replaceChild(f, el);
+    var later = function (fn, ms) { setTimeout(function () { if (!gone) fn(); }, ms); };
+    beacon(o.playerVars && o.playerVars.mute ? 'mute' : 'unmute', id);
+    if (mode === 'error153') later(function () { ev.onError && ev.onError({ data: 153 }); }, 50);
+    else if (mode !== 'never-ready') later(function () { ev.onReady && ev.onReady({ target: self }); ev.onStateChange && ev.onStateChange({ data: 5 }); }, 50);
+    this.getIframe = function () { return f; };
+    this.playVideo = function () {
+      if (mode === 'error150-first' && first) { first = false; return later(function () { ev.onError && ev.onError({ data: 150 }); }, 30); }
+      beacon('play', id);
+      later(function () { ev.onStateChange && ev.onStateChange({ data: 1 }); }, 100);
+    };
+    this.cueVideoById = function (v) { id = v; first = false; f.srcdoc = page(v); later(function () { ev.onStateChange && ev.onStateChange({ data: 5 }); }, 50); };
+    this.mute = function () { beacon('mute', id); };
+    this.unMute = function () { beacon('unmute', id); };
+    this.destroy = function () { if (gone) return; gone = true; beacon('destroy', id); f.remove(); };
+  }
+  window.YT = { Player: Player };
+  setTimeout(function () { window.onYouTubeIframeAPIReady && window.onYouTubeIframeAPIReady(); }, 0);
+})();
+`;
 }
 
 function cert() {

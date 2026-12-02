@@ -434,6 +434,26 @@ describe('toggles', () => {
     expect(tl[0]!.t1! - tl[0]!.last).toBeGreaterThanOrEqual(350);
   });
 
+  it('edge=1: a film redirects to a token edge; each redirect counts, edge requests do not; edge401 expires a token', async () => {
+    const vod = (await j(api('action=get_vod_streams')))[0].stream_id;
+    const u = `${m.url}/x/edge=1;tslag=400;edge401=2/movie/${U}/${PE}/${vod}.mp4`;
+    const r = await raw(u);
+    expect(r.status).toBe(302);
+    const edge = r.headers.location as string;
+    expect(edge).toMatch(/\/edge\/k\w+\/movie\/\d+\.mp4$/);
+    expect(edge.indexOf(`${U}/`)).toBe(-1); // no credentials in the token URL
+    expect((await raw(edge, { Range: 'bytes=0-99' })).status).toBe(206);
+    expect((await raw(edge, { Range: 'bytes=100-199' })).status).toBe(206);
+    expect((await raw(edge, { Range: 'bytes=200-299' })).status).toBe(401); // the token ran out
+    const st = await stats();
+    expect(st.streams.map((x: { kind: string }) => x.kind)).toEqual(['movie-redirect']);
+    expect(st.inFlight.streams).toBe(1); // the redirect stays counted for the lag
+    expect(st.byClass.edge).toBe(3);
+    const fresh = await raw(u);
+    expect(fresh.headers.location).not.toBe(edge); // a fresh redirect, a new token
+    expect((await raw(fresh.headers.location, { Range: 'bytes=0-99' })).status).toBe(206);
+  });
+
   it('tsstall=ms: a live TS stops sending after that long and keeps its socket open', async () => {
     const all = await j(api('action=get_live_streams'));
     const ac = new AbortController();

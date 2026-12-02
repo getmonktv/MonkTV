@@ -72,7 +72,13 @@ and never retried. A live stream that buffers for 20 s ends as 'network'. The br
 progressive file by itself, sequentially; that is accepted. A refusal by a `Source.limited` source (IPTV) says the
 account may be in use; others say the server refused the file. Subtitle files (`Stream.subtitles`: add-ons,
 Jellyfin) are fetched by the app only when selected and are not streams: shown by the browser on the web, given to
-mpv as a local file on iOS, not yet on Android. "No transcoding or remuxing" means no server does it: hls.js and mpegts.js
+mpv as a local file on iOS, not yet on Android. A film sends only its first request to its URL: the later ones (index,
+seeks, resume) go where that request was redirected, because XC_VM / Xtream Codes panels count a connection for every
+redirect they hand out; a failing target gets one fresh redirect per playback; live streams never reuse one. A trailer
+(YouTube's embedded player, `Trailer`) borrows the device's one video with `playback.lend`; `open` stops it and waits for
+that first; another tab's open does the same through the slot. Trailers come from the catalog as YouTube ids
+(`TitleDetail.trailers`, app language then English) and play only in YouTube's player: muted after the title page rests
+2 s, in a box nothing covers; never on low-end devices or TVs. "No transcoding or remuxing" means no server does it: hls.js and mpegts.js
 repackage TS for MSE inside the browser, which is how a browser plays TS at all.
 
 ## App
