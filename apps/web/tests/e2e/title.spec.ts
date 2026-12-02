@@ -164,6 +164,8 @@ test.describe('phone', () => {
     await settle(page);
     const row = await rect(page, '[data-testid="title-ep-0"]');
     expect([row.x, row.y]).toEqual([still.x, still.y]);
+    // The rows in view get their stills (the page knows where they are from the sections' heights).
+    await expect.poll(() => page.locator('[data-testid="title-ep-0"] img').count()).toBe(1);
   });
 });
 
