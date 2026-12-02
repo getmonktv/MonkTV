@@ -2,7 +2,7 @@
 // header from the pressed card, a failed logo is asked once, and a first visit never shows a blank screen. Playwright
 // routes bypass the HTTP cache, so these check the app's own logic.
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { mock, openApp, shot } from './helpers';
+import { mock, openApp, shot, THEME } from './helpers';
 
 const CARD = 'card-home-trending-0';
 
@@ -100,14 +100,19 @@ test.describe('TV size', () => {
   });
 
   test('L-4 a logo that failed is asked once', async ({ page }) => {
-    const logos: string[] = [];
+    test.skip(THEME === 'light', 'Light draws no title logos (most are white)');
+    // Per page load: openApp reloads once to set MONKTV_E2E_THEME.
+    let load = 0;
+    page.on('domcontentloaded', () => load++);
+    const asked: Array<{ url: string; load: number }> = [];
     page.on('request', (r) => {
-      if (/^https:\/\/image\.tmdb\.org\/t\/p\/\w+\/.*\.png$/.test(r.url())) logos.push(r.url());
+      if (/^https:\/\/image\.tmdb\.org\/t\/p\/\w+\/.*\.png$/.test(r.url())) asked.push({ url: r.url(), load });
     });
+    const logos = (): string[] => asked.filter((a) => a.load === load).map((a) => a.url);
     await openApp(page);
     // The billboard asks for the hero's logo once its detail is there.
-    await expect.poll(() => logos.length).toBe(1);
-    const logo = logos[0];
+    await expect.poll(() => logos().length).toBe(1);
+    const logo = logos()[0];
     await page.getByTestId('home-info').click();
     await expect(page.getByTestId('title-name')).toBeVisible();
     await page.waitForTimeout(600);
@@ -119,7 +124,7 @@ test.describe('TV size', () => {
     await page.waitForTimeout(600);
     // The name stays in the logo's place.
     await expect(page.getByTestId('title-name')).toBeVisible();
-    expect(logos.filter((u) => u === logo)).toHaveLength(1);
+    expect(logos().filter((u) => u === logo)).toHaveLength(1);
   });
 
   test('L-5 a first visit draws the screen at once after the press: no wait, no blank frame', async ({ page }) => {

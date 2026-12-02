@@ -33,10 +33,11 @@ export async function shot(page: Page, name: string, rest = true): Promise<void>
   await page.screenshot({ path: join(SHOTS, `e2e-${name}${THEME ? `-${THEME}` : ''}.png`) });
 }
 
-/** Writes `patch` into the app's saved settings (kv 'app:settings' in IndexedDB, JSON text), then reloads. */
-export async function saveSettings(page: Page, patch: Record<string, unknown>): Promise<void> {
+/** Writes `patch` into the app's saved settings (kv 'app:settings' in IndexedDB, JSON text), deletes the kv keys
+ *  `drop`, then reloads. */
+export async function saveSettings(page: Page, patch: Record<string, unknown>, drop: string[] = []): Promise<void> {
   await page.evaluate(
-    (p) =>
+    ({ p, drop }) =>
       new Promise<void>((done, fail) => {
         const open = indexedDB.open('monktv');
         open.onerror = () => fail(open.error);
@@ -49,6 +50,7 @@ export async function saveSettings(page: Page, patch: Record<string, unknown>): 
             const old = get.result ? (JSON.parse(get.result as string) as object) : {};
             kv.put(JSON.stringify({ ...old, ...p }), 'app:settings');
           };
+          for (const k of drop) kv.delete(k);
           tx.oncomplete = () => {
             db.close();
             done();
@@ -56,7 +58,7 @@ export async function saveSettings(page: Page, patch: Record<string, unknown>): 
           tx.onerror = () => fail(tx.error);
         };
       }),
-    patch,
+    { p: patch, drop },
   );
   await page.reload();
 }
@@ -117,7 +119,8 @@ export async function openApp(page: Page, path = '/'): Promise<void> {
   await page.goto(path);
   await expect(page.getByTestId('home-play')).toBeVisible();
   if (THEME) {
-    await saveSettings(page, { theme: THEME });
+    // Still a first run after the reload: no hero history, so Home shows the catalogue's #1 as without a theme.
+    await saveSettings(page, { theme: THEME }, ['app:home:heroes']);
     await expect(page.getByTestId('home-play')).toBeVisible();
   }
   // The billboard takes the focus once its title is known; a remote user sees the screen before pressing.

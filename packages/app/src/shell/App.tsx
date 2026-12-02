@@ -18,7 +18,7 @@ import { Button } from '../ui/Button';
 import { startKeyRest } from '../ui/keyRest';
 import { LayerHost } from '../ui/Layer';
 import { Dialog } from '../ui/Sheet';
-import { color, dim, setTheme, theme, useUi } from '../ui/theme';
+import { color, dim, media, setTheme, theme, useUi } from '../ui/theme';
 import { Text } from '../ui/Text';
 import { Toasts } from '../ui/Toast';
 import { Menu } from './Menu';
@@ -148,8 +148,15 @@ function Shell(): ReactElement {
 
   return (
     <>
+      {/* On media's ink: the letterbox around a video stays dark in Light. */}
       <VideoSurface
-        style={route.video === 'full' ? FILL : route.video === 'box' && box ? { position: 'absolute', ...box } : HIDDEN}
+        style={
+          route.video === 'full'
+            ? { ...FILL, backgroundColor: media.ink }
+            : route.video === 'box' && box
+              ? { position: 'absolute', ...box, backgroundColor: media.ink }
+              : HIDDEN
+        }
         fit="contain"
       />
       <Fragment key={themeId}>

@@ -281,9 +281,9 @@ test.describe('phone', () => {
     const dots = page.getByTestId('home-dots');
     await expect(dots).toHaveAttribute('aria-label', /^Title 1 of [2-6]$/);
     const first = await name.textContent();
-    // The visit's hero is remembered (a themed run has started the app twice already).
+    // The visit's hero is remembered (openApp leaves a first run, themed or not).
     const before = (await getKv<string[]>(page, 'app:home:heroes'))!.length;
-    expect(before).toBe(process.env.MONKTV_E2E_THEME ? 2 : 1);
+    expect(before).toBe(1);
     // A swipe: the pager scrolls one page (scroll snapping on the web).
     await page.getByTestId('home-pager').evaluate((el) => (el.scrollLeft = el.clientWidth));
     await expect(dots).toHaveAttribute('aria-label', /^Title 2 of /);

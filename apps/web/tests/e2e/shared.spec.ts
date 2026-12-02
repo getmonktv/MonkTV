@@ -14,6 +14,7 @@ import {
   settle,
   shot,
   stats,
+  THEME,
 } from './helpers';
 
 const THEMES = ['blue', 'oled', 'light'] as const;
@@ -116,6 +117,7 @@ test.describe('TV', () => {
   test('T1. themes by remote: the whole app turns at once, the ring stays on the line, it is kept; no stream', async ({
     page,
   }) => {
+    test.skip(!!THEME && THEME !== 'blue', 'it starts from the default theme and walks the others itself');
     await openApp(page);
     await resetStats();
     await openSection(page, 'settings');

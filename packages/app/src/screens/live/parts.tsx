@@ -38,6 +38,7 @@ import {
   useLift,
   themed,
   toast,
+  usePalette,
   useUi,
   veil,
   type Tone,
@@ -1112,6 +1113,8 @@ export function NumberOverlay({
   top: number;
 }): ReactElement | null {
   const u = useUi();
+  // Over the player it is on media (dark in Light too), like its text.
+  const p = usePalette();
   const t = useStrings(strings);
   const digits = useStore(entry.store, (s) => s.digits);
   const missing = useStore(entry.store, (s) => s.missing);
@@ -1141,7 +1144,7 @@ export function NumberOverlay({
           paddingVertical: u.stacked ? 10 : u.px(20),
           paddingHorizontal: u.stacked ? 16 : u.px(32),
           borderRadius: u.radius.panel,
-          backgroundColor: color.stone,
+          backgroundColor: p.stone,
           zIndex: 20,
         },
         pe.none,
