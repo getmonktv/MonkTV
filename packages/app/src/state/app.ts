@@ -4,9 +4,9 @@ import { useStore } from 'zustand';
 import { platform } from '../platform';
 import { playback } from '@monktv/player';
 import { addSource, openSource, removeSource } from '@monktv/sources';
-import { createCatalog, type Catalog, type CatalogStore, type Title } from '@monktv/catalog';
+import { createCatalog, type Catalog, type CatalogStore, type Row, type Title } from '@monktv/catalog';
 import { config } from '../config';
-import { createSettings } from './settings';
+import { createSettings, orderNames } from './settings';
 import { createSources } from './sources';
 import { createUser } from './user';
 
@@ -63,6 +63,22 @@ export function useCatalog(): Catalog {
   return useMemo(() => getCatalog(), [tmdbKey, language]);
 }
 
+/** The last heroes Home showed, newest first (kv 'app:home:heroes'): the next visit picks another one. */
+const HEROES = 'app:home:heroes';
+const MAX_HEROES = 5;
+let heroes: string[] = [];
+export const recentHeroes = (): readonly string[] => heroes;
+/** When Home has picked a visit's hero (again on each Home mount: only a new one is written). */
+export function rememberHero(id: string): void {
+  if (heroes[0] === id) return;
+  heroes = [id].concat(heroes.filter((x) => x !== id)).slice(0, MAX_HEROES);
+  void platform.kv.set(HEROES, heroes).catch(() => undefined);
+}
+async function loadHeroes(): Promise<void> {
+  const v = await platform.kv.get<unknown>(HEROES).catch(() => undefined);
+  heroes = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, MAX_HEROES) : [];
+}
+
 let started: Promise<void> | undefined;
 /** Loads the stores (the catalog's first pages among them), starts Home's first requests and the sync schedule. Once
  *  per app. */
@@ -70,7 +86,7 @@ export function startApp(): Promise<void> {
   if (started) return started;
   started = (async () => {
     preread = platform.kv.get('catalog').catch(() => undefined);
-    await Promise.all([settings.load(), user.load(), sources.load()]);
+    await Promise.all([settings.load(), user.load(), sources.load(), loadHeroes()]);
     const catalog = getCatalog();
     await catalog.ready();
     warmHome(catalog);
@@ -82,19 +98,21 @@ export function startApp(): Promise<void> {
   return started;
 }
 
-/** Before the first frame: the first rows of Home the device does not have start now (Home's own requests join them
- *  in the catalog's in-flight map), the hero's detail starts, and the hero's art and the first row's posters are
- *  prefetched. Nothing here is awaited or cancelled; nothing here is a stream. */
+/** Before the first frame: the first catalog rows of Home in the user's order (their own rows among them) that the
+ *  device does not have start now (Home's own requests join them in the catalog's in-flight map), and the first row's
+ *  posters are prefetched. Nothing here is awaited or cancelled; nothing here is a stream. */
 function warmHome(catalog: Catalog): void {
-  const rows = catalog.rows().slice(0, 4);
+  const home = settings.getState().home;
+  const mine = new Map((home.custom ?? []).map((c) => [c.id, c]));
+  const builtIn = new Map(catalog.rows().map((r) => [r.id, r]));
+  const rows = orderNames([...builtIn.keys(), ...mine.keys()], home.order)
+    .map((id) => builtIn.get(id) ?? catalog.customRow(id, mine.get(id)!.def))
+    .filter((r): r is Row => !!r)
+    .slice(0, 4);
   const never = new AbortController().signal;
   for (const r of rows) if (!r.cached()) r.load(1, never).catch(() => undefined);
   const first = rows.map((r) => r.cached()).find((t) => !!t && t.length > 0);
-  if (!first) return;
-  const hero = first[0]!;
-  catalog.title(hero.id, never).catch(() => undefined);
-  const art = [hero.backdrop ?? hero.poster, ...first.slice(0, 8).map((t) => t.poster)];
-  platform.prefetchImages(art.filter((x): x is string => !!x));
+  if (first) platform.prefetchImages(first.slice(0, 8).flatMap((t) => (t.poster ? [t.poster] : [])));
 }
 
 const opened = new Map<string, Title>();

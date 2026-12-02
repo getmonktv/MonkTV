@@ -2,7 +2,8 @@
 // later) through @react-native-tvos/config-tv. `expo prebuild` generates android/ and ios/, which are not committed.
 const tv = process.env.EXPO_TV === '1';
 const INK = '#0A1326';
-// The logo's navy: the adaptive icon's background, behind adaptive-icon.png (the mark inside the safe zone).
+// The logo's navy: the adaptive icon's background, behind adaptive-icon.png (the mark inside the safe zone), and the
+// launch screen's, into which the splash art's feathered edges melt.
 const NAVY = '#182E5A';
 
 module.exports = {
@@ -37,8 +38,19 @@ module.exports = {
   plugins: [
     // The Android TV launcher banner (320×180). Fire TV ignores it: its store listing sets one.
     ...(tv ? [['@react-native-tvos/config-tv', { isTV: true, androidTVBanner: './assets/tv_banner.png' }]] : []),
-    ['expo-splash-screen', { backgroundColor: INK, image: './assets/icon.png', imageWidth: 120 }],
-    // The root view is ink too: no white flash between the splash and the first screen.
+    // The big logo, until the first screen is ready (platform.ready()). iOS: 260 pt wide, the logo about 213 pt.
+    // Android 12+ shows only the 192 dp circle of a 288 dp icon area: the logo, centred on its smallest enclosing
+    // circle, is about 159 dp there, the most it allows.
+    [
+      'expo-splash-screen',
+      {
+        backgroundColor: NAVY,
+        image: './assets/splash.png',
+        imageWidth: 260,
+        android: { image: './assets/splash-android.png', imageWidth: 196 },
+      },
+    ],
+    // The root view is ink: no white flash between the splash and the first screen (then the theme's own colour).
     'expo-system-ui',
     // Cleartext: most IPTV panels are http only and Android blocks it by default.
     ['expo-build-properties', { android: { usesCleartextTraffic: true }, ios: { deploymentTarget: '16.4' } }],

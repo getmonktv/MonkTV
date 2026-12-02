@@ -1,4 +1,7 @@
+import type { MediaType } from '@monktv/catalog';
 import type { Dict } from '../../i18n';
+
+type Sort = 'popular' | 'rated' | 'newest';
 
 export const strings: Dict<{
   play: string;
@@ -13,6 +16,8 @@ export const strings: Dict<{
   resumeEp: string;
   minLeft: string;
   heroPage: string;
+  /** A custom row's name when nothing narrows it. */
+  rowName: Record<MediaType, Record<Sort, string>>;
 }> = {
   en: {
     play: 'Play',
@@ -27,6 +32,10 @@ export const strings: Dict<{
     resumeEp: 'Resume · {ep}',
     minLeft: '{n} min left',
     heroPage: 'Title {n} of {total}',
+    rowName: {
+      movie: { popular: 'Most popular movies', rated: 'Best rated movies', newest: 'Newest movies' },
+      series: { popular: 'Most popular series', rated: 'Best rated series', newest: 'Newest series' },
+    },
   },
   it: {
     play: 'Riproduci',
@@ -41,5 +50,9 @@ export const strings: Dict<{
     resumeEp: 'Riprendi · {ep}',
     minLeft: 'ancora {n} min',
     heroPage: 'Titolo {n} di {total}',
+    rowName: {
+      movie: { popular: 'Film più popolari', rated: 'Film più votati', newest: 'Film più recenti' },
+      series: { popular: 'Serie più popolari', rated: 'Serie più votate', newest: 'Serie più recenti' },
+    },
   },
 };

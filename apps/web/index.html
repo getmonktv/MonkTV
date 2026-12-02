@@ -31,10 +31,31 @@
       [tabindex]:focus {
         outline: none;
       }
+      /* The launch screen, the logo's navy, until the first screen is ready (platform.ready() removes it). As big as on
+       phones; no CSS min(): Chromium 68 lacks it. */
+      #splash {
+        position: fixed;
+        left: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 50;
+        background: #182e5a;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #splash img {
+        width: 60vw;
+        max-width: 48vh;
+        height: auto;
+      }
     </style>
   </head>
   <body>
     <div id="root"></div>
+    <!-- After #root, so React never replaces it. -->
+    <div id="splash"><img src="./src/splash.webp" alt="MonkTV" /></div>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

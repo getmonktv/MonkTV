@@ -1,16 +1,20 @@
-// Home: the billboard (the focused title, after 420 ms of rest), Continue watching, favourite channels, then the
-// catalog's rows. Works with no source. Rows have fixed heights and are windowed by hand: only rows near the view or the
-// focus mount their cards, rows load when they first mount, and images wait for the view to rest.
+// Home: the hero (picked per visit from the Top 10 and trending rows; on TV it then follows the focused title after
+// 420 ms of rest; phones swipe through the visit's heroes), then the rows in the user's order: Continue watching,
+// favourite channels, the catalog's rows and the user's own. Works with no source. Rows have fixed heights and are
+// windowed by hand: only rows near the view or the focus mount their cards, rows load when they first mount, and images
+// wait for the view to rest.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
-import type { Row as CatalogRow, Title, TitleDetail } from '@monktv/catalog';
+import type { Catalog, Row as CatalogRow, Title, TitleDetail } from '@monktv/catalog';
 import type { Channel } from '@monktv/sources';
 import { useLang, useStrings } from '../../i18n';
+import { genreName } from '../../i18n/genres';
 import { rowTitle } from '../../i18n/rows';
 import { nav, type Params } from '../../nav';
 import { player, playStrings, type Zap } from '../../play';
 import { platform } from '../../platform';
-import { openTitle, sources, useCatalog, user, useUser, type UserEntry } from '../../state';
+import { openTitle, sources, useCatalog, user, useSettings, useUser, type UserEntry } from '../../state';
+import { recentHeroes, rememberHero } from '../../state/app';
 import {
   FocusGroup,
   Row,
@@ -26,10 +30,23 @@ import {
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { Billboard, BillboardArt } from './Billboard';
-import { cachedRows, loadedRows, mountedRows, type RowData } from './model';
+import {
+  OWN_ROWS,
+  cachedRows,
+  heroPages,
+  heroPool,
+  heroRows,
+  homeOrder,
+  loadedRows,
+  minutesLeft,
+  mountedRows,
+  pickHero,
+  visitHeroes,
+  type RowData,
+} from './model';
 import { strings } from './strings';
 
-const ROW_LIMIT = 20;
+const ROW_LIMIT = 30;
 const MAX_PAGES = 3;
 
 interface HomeSaved {
@@ -54,6 +71,24 @@ const episodeLabel = (pattern: string, e: UserEntry): string | undefined =>
     ? pattern.replace('{s}', String(e.season)).replace('{e}', String(e.episode))
     : undefined;
 
+/** The visit's heroes, picked once per catalog when the rows they come from have answered (or failed). */
+function visitOf(
+  catalog: Catalog,
+  from: readonly CatalogRow[],
+  data: Readonly<Record<string, RowData>>,
+): Title[] | undefined {
+  const known = visitHeroes.get(catalog);
+  if (known) return known;
+  if (!from.length || !from.every((r) => data[r.id] && (data[r.id]!.titles.length || data[r.id]!.done)))
+    return undefined;
+  const pool = heroPool(from.map((r) => data[r.id]!.titles));
+  const pick = pickHero(pool, recentHeroes());
+  if (!pick) return undefined;
+  const pages = heroPages(pool, pick);
+  visitHeroes.set(catalog, pages);
+  return pages;
+}
+
 export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): ReactElement {
   const frame = useFrame();
   const { u } = frame;
@@ -61,25 +96,41 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   const pt = useStrings(playStrings);
   const lang = useLang();
   const catalog = useCatalog();
+  const home = useSettings((s) => s.home);
   const entries = useUser((s) => s.entries);
   const cont = useMemo(() => user.continueWatching(), [entries]);
   const favs = useMemo(() => user.favouriteChannels(), [entries]);
-  const catRows = useMemo(() => catalog.rows(), [catalog]);
+
+  // ── Rows in the user's order ──
+  const builtIn = useMemo(() => new Map(catalog.rows().map((r) => [r.id, r])), [catalog]);
+  const custom = useMemo(() => {
+    const out = new Map<string, CatalogRow>();
+    for (const c of home.custom ?? []) {
+      const r = catalog.customRow(c.id, c.def);
+      if (r) out.set(c.id, r);
+    }
+    return out;
+  }, [catalog, home.custom]);
+  const extra = useMemo(() => [...custom.values()], [custom]);
+  const order = useMemo(
+    () => homeOrder([...OWN_ROWS, ...builtIn.keys()], home.custom ?? [], home.order),
+    [builtIn, home],
+  );
 
   // ── Catalog rows: loaded when first mounted, more pages near their end ──
-  const [state, setState] = useState(() => ({ catalog, rows: cachedRows(catalog) }));
-  const data = state.catalog === catalog ? state.rows : cachedRows(catalog);
+  const [state, setState] = useState(() => ({ catalog, rows: cachedRows(catalog, extra) }));
+  const data = state.catalog === catalog ? state.rows : cachedRows(catalog, extra);
   const dataNow = useRef(data);
   dataNow.current = data;
   const setData = useCallback(
     (f: (d: Readonly<Record<string, RowData>>) => Readonly<Record<string, RowData>>) => {
       setState((s) => {
-        const rows = f(s.catalog === catalog ? s.rows : cachedRows(catalog));
+        const rows = f(s.catalog === catalog ? s.rows : cachedRows(catalog, extra));
         loadedRows.set(catalog, rows);
         return { catalog, rows };
       });
     },
-    [catalog],
+    [catalog, extra],
   );
   const loading = useRef(new Map<string, AbortController>());
   useEffect(() => {
@@ -133,10 +184,15 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   const contItems = useMemo(
     () =>
       cont.map((e): CardItem => {
-        const item: CardItem = { id: e.key, title: e.title!.name };
-        const image = e.title!.backdrop ?? e.title!.poster;
+        const title = e.title!;
+        const item: CardItem = { id: e.key, title: title.name };
+        const image = title.backdrop ?? title.poster;
         if (image) item.image = image;
-        const sub = episodeLabel(t.episode, e);
+        if (title.logo) item.mark = title.logo;
+        const left = minutesLeft(e);
+        const sub = [episodeLabel(t.episode, e), left ? t.minLeft.replace('{n}', String(left)) : undefined]
+          .filter((x) => !!x)
+          .join(' · ');
         if (sub) item.sub = sub;
         if (e.duration && e.position) item.progress = e.position / e.duration;
         return item;
@@ -154,38 +210,52 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   );
   const blocks = useMemo(() => {
     const out: Block[] = [];
-    if (contItems.length)
-      out.push({ id: 'continue', kind: 'continue', title: t.continueWatching, shape: 'wide', items: contItems });
-    if (favItems.length)
-      out.push({ id: 'favs', kind: 'favs', title: t.favouriteChannels, shape: 'wide', items: favItems });
-    for (const row of catRows) {
+    for (const e of order) {
       if (out.length >= ROW_LIMIT) break;
+      if (e.id === 'continue') {
+        if (contItems.length)
+          out.push({ id: 'continue', kind: 'continue', title: t.continueWatching, shape: 'wide', items: contItems });
+        continue;
+      }
+      if (e.id === 'favs') {
+        if (favItems.length)
+          out.push({ id: 'favs', kind: 'favs', title: t.favouriteChannels, shape: 'wide', items: favItems });
+        continue;
+      }
+      const row = e.custom ? custom.get(e.id) : builtIn.get(e.id);
+      if (!row) continue;
       const d = data[row.id];
       if (d && d.done && !d.titles.length) continue;
+      const style = e.custom ? e.custom.style : row.style;
+      const shape: CardShape = style === 'top10' ? 'top10' : style === 'wide' ? 'wide' : 'poster';
       let items: CardItem[] | undefined;
       if (d) {
         items = cards.current.get(d.titles);
         if (!items) {
-          items = d.titles.map((x) =>
-            x.poster ? { id: x.id, title: x.name, image: x.poster } : { id: x.id, title: x.name },
-          );
+          items = d.titles.map((x): CardItem => {
+            const image = shape === 'wide' ? (x.backdrop ?? x.poster) : x.poster;
+            const item: CardItem = { id: x.id, title: x.name };
+            if (image) item.image = image;
+            if (shape === 'wide' && x.genres?.[0]) item.sub = genreName(x.genres[0], lang);
+            return item;
+          });
           cards.current.set(d.titles, items);
         }
       }
       out.push({
-        id: row.id,
+        id: e.id,
         kind: 'catalog',
         row,
-        title: rowTitle(row, lang),
-        shape: row.style === 'top10' ? 'top10' : 'poster',
+        title: e.custom ? e.custom.name : rowTitle(row, lang),
+        shape,
         items,
       });
     }
     return out;
-  }, [contItems, favItems, catRows, data, lang, t]);
+  }, [order, contItems, favItems, builtIn, custom, data, lang, t]);
   const failed =
-    catRows.length > 0 &&
-    catRows.every((r) => {
+    builtIn.size > 0 &&
+    [...builtIn.values()].every((r) => {
       const d = data[r.id];
       return d && d.done && !d.titles.length;
     });
@@ -225,8 +295,20 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   );
   const mountedNow = useRef(mounted);
   mountedNow.current = mounted;
+
+  // ── The hero: the visit's pick, from the Top 10 and trending rows once they have answered ──
+  const heroFrom = useMemo(
+    () => heroRows(order.flatMap((e) => (e.custom || !builtIn.has(e.id) ? [] : [builtIn.get(e.id)!]))),
+    [order, builtIn],
+  );
+  const pages = visitOf(catalog, heroFrom, data);
+  const pick = pages?.[0];
+  useEffect(() => {
+    if (pick) rememberHero(pick.id);
+  }, [pick]);
+
   // Rows load when they mount, and the next three below the rested view load their data ahead of their cards (from
-  // the device's store on a warm start).
+  // the device's store on a warm start); the hero's rows load wherever they are.
   useEffect(() => {
     const want = (i: number): void => {
       const b = blocks[i];
@@ -234,7 +316,8 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     };
     mounted.forEach(want);
     for (let i = rested.to + 1; i <= rested.to + 3; i++) want(i);
-  }, [mounted, rested, blocks, loadRow]);
+    if (!pages) for (const r of heroFrom) loadRow(r, false);
+  }, [mounted, rested, blocks, loadRow, pages, heroFrom]);
   // The first posters of the two rows below the image window (one row of four on a slow device), while the keys rest:
   // rows that arrive during a held key wait for it.
   const imagesTo = rested.to + (platform.isTV ? 1 : 2);
@@ -275,9 +358,14 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     [look],
   );
 
-  // ── Billboard ──
-  const [picked, setPicked] = useState<Title | undefined>(saved?.hero);
+  // ── Billboard: phones show the page swiped to; TV the focused title after a rest, else the pick ──
+  const [page, setPage] = useState(() =>
+    Math.max(0, pages && saved?.hero ? pages.findIndex((x) => x.id === saved.hero!.id) : 0),
+  );
+  const [picked, setPicked] = useState<Title | undefined>(u.stacked ? undefined : saved?.hero);
+  // No pick (the hero's rows have no art): the first title Home has.
   const first = useMemo(() => {
+    if (!heroFrom.every((r) => data[r.id])) return undefined;
     for (const b of blocks) {
       if (b.kind === 'catalog' && b.row) {
         const d = data[b.row.id];
@@ -285,8 +373,8 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       }
     }
     return cont[0]?.title;
-  }, [blocks, data, cont]);
-  const hero = picked ?? first;
+  }, [heroFrom, blocks, data, cont]);
+  const hero = (u.stacked ? pages?.[Math.min(page, pages.length - 1)] : (picked ?? pick)) ?? first;
   const heroNow = useRef(hero);
   heroNow.current = hero;
   const restTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -297,34 +385,35 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   useEffect(() => hold, [hold]);
   const rest = useCallback(
     (title: Title) => {
+      if (u.stacked) return;
       hold();
       restTimer.current = setTimeout(() => {
         restTimer.current = undefined;
         setPicked(title);
       }, motion.billboardRestMs);
     },
-    [hold],
+    [hold, u.stacked],
   );
+  // The hero's detail (logo, runtime); on phones the next page's too, so a swipe shows it at once.
   const [detail, setDetail] = useState<TitleDetail | undefined>();
   const details = useRef(new Map<string, TitleDetail>());
   const heroId = hero?.id;
+  const nextId = u.stacked ? pages?.[page + 1]?.id : undefined;
   useEffect(() => {
-    if (!heroId) return undefined;
-    const known = details.current.get(heroId);
-    if (known) {
-      setDetail(known);
-      return undefined;
-    }
+    if (heroId && details.current.has(heroId)) setDetail(details.current.get(heroId));
+    const want = [heroId, nextId].filter((id): id is string => !!id && !details.current.has(id));
+    if (!want.length) return undefined;
     const ctl = new AbortController();
-    catalog.title(heroId, ctl.signal).then(
-      (d) => {
-        details.current.set(heroId, d);
-        if (!ctl.signal.aborted) setDetail(d);
-      },
-      () => undefined,
-    );
+    for (const id of want)
+      catalog.title(id, ctl.signal).then(
+        (d) => {
+          details.current.set(id, d);
+          if (!ctl.signal.aborted && id === heroNow.current?.id) setDetail(d);
+        },
+        () => undefined,
+      );
     return () => ctl.abort();
-  }, [heroId, catalog]);
+  }, [heroId, nextId, catalog]);
 
   // ── Actions ──
   const latest = useRef({ blocks, data, cont, favs });
@@ -351,7 +440,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     const b = bs.find((x) => x.id === rowId);
     if (!b) return undefined;
     if (b.kind === 'continue') return c[pos]?.title;
-    if (b.kind === 'catalog') return d[rowId]?.titles[pos];
+    if (b.kind === 'catalog' && b.row) return d[b.row.id]?.titles[pos];
     return undefined;
   };
   const followNow = useRef(follow);
@@ -436,6 +525,8 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   );
 
   const resumeOf = hero ? cont.find((e) => e.title?.id === hero.id) : undefined;
+  const resumeEp = resumeOf ? episodeLabel(t.episode, resumeOf) : undefined;
+  const playLabel = resumeEp ? t.resumeEp.replace('{ep}', resumeEp) : resumeOf ? t.resume : t.play;
   const onPlay = useCallback(() => {
     const h = heroNow.current;
     if (!h) return;
@@ -471,12 +562,15 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     }
     return undefined;
   }, []);
+  // Wide screens: the row the remote is in (Row draws its heading bone, the others ash, on TVs).
+  const [inRows, setInRows] = useState(false);
   const inset = u.gutter;
   const rows = (
     // Wide: room below the last row, so that it too can scroll to the top of the rows.
     <FocusGroup
       focusKey="home-rows"
       next={nextRow}
+      {...(u.stacked ? {} : { onInside: setInRows })}
       style={{
         paddingBottom: u.stacked
           ? frame.bottom + 24
@@ -494,6 +588,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
           inset={inset}
           mounted={mounted.has(i)}
           images={i >= rested.from - 1 && i <= imagesTo}
+          {...(inRows ? { active: focusedRow === b.id } : {})}
           {...(saved?.row === b.id && saved.pos ? { minMount: saved.pos } : {})}
           onFocusItem={onFocusItem}
           onPressItem={onPressItem}
@@ -513,10 +608,11 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       title={hero}
       detail={detail}
       frame={frame}
-      playLabel={resumeOf ? t.resume : t.play}
+      playLabel={playLabel}
       onPlay={onPlay}
       onInfo={onInfo}
       onHold={hold}
+      {...(u.stacked && pages ? { pages, page, onPage: setPage } : {})}
     />
   );
   return (
