@@ -47,31 +47,44 @@ test('2. a title without sources asks to add one', async ({ page }) => {
   await expect(page.getByTestId('title-add-sheet')).toBeVisible();
   await expect(page.getByTestId('title-add-sheet')).toContainText('Add a source to watch');
   await shot(page, '02-title-no-source');
-  // Its button opens the add form, a page of its own: no menu, the focus on the link.
+  // Its button opens the kind chooser, a page of its own: no menu, the focus on the first kind.
   expect(await focusedTestId(page)).toBe('title-add-go');
   await press(page, 'Enter', 1, 600);
-  await expect(page.getByTestId('settings-form')).toBeVisible();
+  await expect(page.getByTestId('settings-chooser')).toBeVisible();
   await expect(page.getByTestId('menu-home')).toHaveCount(0);
+  await expect.poll(() => focusedTestId(page)).toBe('add-kind-xtream');
+  await shot(page, '02-add-chooser');
+  // OK opens that kind's form, with every field at once.
+  await press(page, 'Enter', 1, 600);
+  await expect(page.getByTestId('settings-form')).toBeVisible();
+  await expect(page.getByTestId('settings-form')).toContainText('Xtream panel');
+  await expect(page.getByTestId('add-user')).toBeVisible();
+  await expect(page.getByTestId('add-pass')).toBeVisible();
   await shot(page, '02-add-form');
-  // Not a TV: the keyboard is on the link at once. Back closes the keyboard, then one more leaves the form for the
-  // title.
+  // Not a TV: the keyboard is on the link at once. Back closes the keyboard, one more goes back to the chooser (on the
+  // same kind), one more to the title.
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe('add-url');
   await press(page, 'Escape', 1, 300);
   expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? null)).toBe(null);
   await expect(page.getByTestId('settings-form')).toBeVisible();
   await press(page, 'Escape', 1, 600);
   await expect(page.getByTestId('settings-form')).toHaveCount(0);
+  await expect(page.getByTestId('settings-chooser')).toBeVisible();
+  await expect.poll(() => focusedTestId(page)).toBe('add-kind-xtream');
+  await press(page, 'Escape', 1, 600);
+  await expect(page.getByTestId('settings-chooser')).toHaveCount(0);
   await expect(page.getByTestId('screen-title')).toBeVisible();
 });
 
-test('3. Settings: paste the panel link, the source is added and syncs', async ({ page }) => {
+test('3. Settings: the panel link as an M3U playlist, the source is added and syncs', async ({ page }) => {
   await openApp(page);
   await resetStats();
   await page.getByTestId('menu-settings').click();
   await expect(page.getByTestId('settings-sources')).toContainText('No sources yet');
   await page.getByTestId('settings-add').click();
-  await expect(page.getByTestId('settings-form')).toBeVisible();
+  await expect(page.getByTestId('settings-chooser')).toBeVisible();
   await addPanel(page, 'keys');
+  await expect(page.getByTestId('settings-chooser')).toHaveCount(0);
   await expect(page.getByTestId('src-0')).toContainText('Xtream');
   const s = await stats();
   expect(s.apiByAction.get_live_streams ?? 0).toBeGreaterThan(0);
@@ -423,13 +436,16 @@ test.describe('phone', () => {
     expect(go.y + go.height).toBeLessThanOrEqual(844);
     await shot(page, '09-phone-add-sheet');
     await page.getByTestId('title-add-go').click();
-    // The form is a page of its own, over the title: no tabs.
+    // The chooser and the form are pages of their own, over the title: no tabs.
+    await expect(page.getByTestId('settings-chooser')).toBeVisible();
+    await expect(page.getByTestId('menu-home')).toHaveCount(0);
+    await page.getByTestId('add-kind-link').click();
     await expect(page.getByTestId('settings-form')).toBeVisible();
     await expect(page.getByTestId('menu-home')).toHaveCount(0);
     await page.getByTestId('add-url').fill(panelLink());
     await shot(page, '09-phone-form');
     await page.getByTestId('add-go').click();
-    // Added: back on the title.
+    // Added: back on the title (the chooser went with the form).
     await expect(page.getByTestId('screen-title')).toBeVisible({ timeout: 30_000 });
     await waitSynced(page);
     await shot(page, '09-phone-settings');

@@ -29,17 +29,50 @@ describe('settings model', () => {
     expect(addErrorKey(undefined)).toBe('other');
   });
 
-  it('sends only the fields the source asked for', () => {
+  it('any link sends only the fields the source asked for', () => {
     const f = { url: '  http://h:1/  ', user: ' u ', pass: ' p ', mac: '', epg: '' };
-    expect(addInput({ ...f, url: ' ' }, [])).toBe('empty');
-    expect(addInput(f, [])).toEqual({ url: 'http://h:1/' });
-    expect(addInput(f, ['user', 'pass'])).toEqual({ url: 'http://h:1/', user: 'u', pass: ' p ' });
-    expect(addInput(f, ['mac'])).toBe('missing');
-    expect(addInput({ ...f, epg: ' http://g/x.xml ' }, [], true)).toEqual({
+    expect(addInput({ ...f, url: ' ' }, 'link', [])).toBe('empty');
+    expect(addInput(f, 'link', [])).toEqual({ url: 'http://h:1/' });
+    expect(addInput(f, 'link', ['user', 'pass'])).toEqual({ url: 'http://h:1/', user: 'u', pass: ' p ' });
+    expect(addInput(f, 'link', ['mac'])).toBe('missing');
+    expect(addInput({ ...f, epg: ' http://g/x.xml ' }, 'link', [], true)).toEqual({
       url: 'http://h:1/',
       epg: 'http://g/x.xml',
       playlist: true,
     });
+  });
+
+  it('a chosen kind sends itself and its filled fields; a playlist says it is one', () => {
+    const f = { url: ' http://h:1 ', user: ' u ', pass: 'p', mac: '', epg: ' http://g/x.xml ' };
+    expect(addInput(f, 'xtream', [])).toEqual({
+      url: 'http://h:1',
+      kind: 'xtream',
+      user: 'u',
+      pass: 'p',
+      epg: 'http://g/x.xml',
+    });
+    // An empty field the kind needs is left to the source (the link may carry it): it answers with `needs`.
+    expect(addInput({ ...f, user: '', pass: '' }, 'xtream', [])).toEqual({
+      url: 'http://h:1',
+      kind: 'xtream',
+      epg: 'http://g/x.xml',
+    });
+    expect(addInput(f, 'm3u', ['user'])).toEqual({
+      url: 'http://h:1',
+      kind: 'm3u',
+      playlist: true,
+      epg: 'http://g/x.xml',
+    });
+    // Optional fields only when filled; no guide link where the kind takes none.
+    expect(addInput({ ...f, pass: '' }, 'jellyfin', [])).toEqual({ url: 'http://h:1', kind: 'jellyfin', user: 'u' });
+    expect(addInput({ ...f, mac: '00:1A:79:00:00:01' }, 'stalker', [])).toEqual({
+      url: 'http://h:1',
+      kind: 'stalker',
+      mac: '00:1A:79:00:00:01',
+      user: 'u',
+      pass: 'p',
+    });
+    expect(addInput(f, 'stremio', [], false)).toEqual({ url: 'http://h:1', kind: 'stremio' });
   });
 
   it('shows the sign-in fields only for the link they were asked for', () => {
@@ -56,7 +89,7 @@ describe('settings model', () => {
     const asked = { url: 'http://h:1', needs: ['user', 'pass'] as const };
     const url = 'http://h:1/get.php?username=a&password=b';
     const f = { url, user: '', pass: '', mac: '', epg: '' };
-    expect(addInput(f, visibleNeeds(asked, url))).toEqual({ url });
+    expect(addInput(f, 'link', visibleNeeds(asked, url))).toEqual({ url });
   });
 
   it('says one state per source row, the first that applies', () => {

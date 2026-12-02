@@ -5,7 +5,16 @@ import { GUIDE_SHIFT, kvGet, kvSet, wipe } from './core/store';
 import { normalizeInputUrl, parseUrl, validHost } from './core/url';
 import { abortError, childController, isAbort } from './core/util';
 import { SourceError } from './types';
-import type { Added, FindListener, FindResult, Source, SourceEntry, SourceInput, TitleQuery } from './types';
+import type {
+  Added,
+  FindListener,
+  FindResult,
+  Source,
+  SourceEntry,
+  SourceInput,
+  SourceKind,
+  TitleQuery,
+} from './types';
 
 export * from './types';
 export { foldText } from './core/util';
@@ -20,8 +29,13 @@ const newId = (): string => {
   return s;
 };
 
+/** A claim of the kind the user chose. A playlist chosen as such may be a panel's own (get.php with its login): that
+ *  panel, with the playlist kept as its fallback. */
+const accepts = (k: SourceKind, c: Claim): boolean =>
+  c.kind === k || (k === 'm3u' && c.kind === 'xtream' && !!c.data.m3u);
+
 /**
- * Recognizes the input, then probes the most likely kinds in turn (API or playlist endpoints only, never a stream)
+ * Recognizes the input (only as the chosen `kind` when there is one), then probes the most likely kinds in turn (API or playlist endpoints only, never a stream)
  * until one works, or until a kind needs more input. Wrong credentials, an expired account or a blocked server end
  * the search: another kind on the same server would only fail the same way. With `replaceId` the source keeps its id (and the user's state) and its old
  * data is replaced once the new probe passed.
@@ -30,11 +44,13 @@ export async function addSource(input: SourceInput, signal: AbortSignal, replace
   const url = normalizeInputUrl(input.url);
   const u = parseUrl(url);
   if (!u || !validHost(u)) throw new SourceError('not-a-source', 'This is not a link.');
-  const claims: Claim[] = [];
+  let claims: Claim[] = [];
   for (const k of Object.keys(kinds) as Array<keyof typeof kinds>) {
     const kind = kinds[k];
     if (kind) claims.push(...kind.detect(input, url));
   }
+  const chosen = input.kind;
+  if (chosen) claims = claims.filter((c) => accepts(chosen, c));
   claims.sort((a, b) => b.score - a.score);
   if (!claims.length)
     throw new SourceError('not-a-source', 'This is not a playlist, a panel or a server this app knows.');

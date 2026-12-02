@@ -194,11 +194,12 @@ export async function openSources(page: Page): Promise<void> {
   await expect(page.getByTestId('settings-sources')).toBeVisible();
 }
 
-/** Settings → Sources → Add a source → the link (and a guide link) → Add, by clicks. Stops where the form asks for
- *  more. */
+/** Settings → Sources → Add a source → Paste any link → the link (and a guide link) → Add, by clicks. Stops where the
+ *  form asks for more. */
 export async function addSource(page: Page, url: string, guide?: string): Promise<void> {
   await openSources(page);
   await page.getByTestId('settings-add').click();
+  await page.getByTestId('add-kind-link').click();
   await page.getByTestId('add-url').fill(url);
   if (guide) {
     await page.getByTestId('add-guide').click();
@@ -222,12 +223,20 @@ export async function waitSynced(page: Page, pos = 0): Promise<void> {
   await openSources(page);
 }
 
-/** Adds the mock panel (with the mock's `toggles`) and waits for its first sync. Clicks (touch-like), or keys (remote)
- *  in an add form that is already open. Ends on Sources. */
+/** Adds the mock panel (with the mock's `toggles`) and waits for its first sync. Clicks (touch-like) through "Paste
+ *  any link", or keys (remote) in the kind chooser that is already open, through "M3U playlist" (the panel's get.php
+ *  link becomes the panel). Ends on Sources. */
 export async function addPanel(page: Page, by: 'click' | 'keys' = 'click', toggles?: string): Promise<void> {
   if (by === 'click') {
     await addSource(page, panelLink(toggles));
   } else {
+    // The focus starts on the first kind (shown once a key is used).
+    await expect(page.getByTestId('settings-chooser')).toBeVisible();
+    await page.waitForTimeout(300);
+    await press(page, 'ArrowDown');
+    await expect.poll(() => focusedTestId(page)).toBe('add-kind-m3u');
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('settings-form')).toBeVisible();
     await page.getByTestId('add-url').fill(panelLink(toggles));
     await press(page, 'ArrowDown');
     await press(page, 'Enter');

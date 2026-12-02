@@ -1,10 +1,12 @@
 // Overlays that hold the remote: a Sheet (bottom on phones, right side on wide screens) and a centered Dialog. Both
 // render in the layer (over the tabs and the video), are focus boundaries, take the focus when they open and give it
 // back to what had it when they close. They are modal: Back closes them, every other key stays with them (`pass` lets
-// some go on to the screen below). On touch a sheet has a close button. They enter with a short slide or zoom and a
-// fade (none on slow devices) and leave at once.
-import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
-import { View } from 'react-native';
+// some go on to the screen below). On touch a sheet has a close button; on a phone that has sheets of its own (iOS,
+// Android) it also has a grabber that drags it down to close, or closes it on a tap. They are drawn in the device's
+// shapes and material (iOS 26 glass), enter with a short slide or zoom and a fade (none on slow devices) and leave at
+// once.
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   FocusContext,
@@ -14,52 +16,34 @@ import {
   useFocusable,
 } from '@noriginmedia/norigin-spatial-navigation';
 import type { Key } from '@monktv/platform/types';
+import { animation, Surface } from '../platform';
 import { useStrings } from '../i18n';
 import { useKey } from '../nav/keys';
 import { shellStrings } from '../shell/strings';
 import { IconButton } from './IconButton';
 import { Portal } from './Layer';
-import { MotionView, useFrom } from './motion';
+import { MotionView, sheetEnd, useFrom } from './motion';
 import { Pressable } from './press';
-import { color, dim, motion, themed, useChrome, useUi, veil } from './theme';
+import { color, dim, motion, scrim, themed, useChrome, useUi, veil } from './theme';
 import { Text } from './Text';
 
 const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 
 const styles = themed((u) => ({
-  // Every panel has a hairline edge: an OLED sheet on an OLED page has none otherwise.
+  // Every solid panel has a hairline edge: an OLED sheet on an OLED page has none otherwise.
   side: {
-    position: 'absolute' as const,
-    top: 0,
-    right: 0,
-    bottom: 0,
-    width: u.px(720),
-    backgroundColor: color.ink,
+    flex: 1,
     borderLeftWidth: 1,
     borderLeftColor: veil(0.12),
     paddingHorizontal: u.px(56),
     paddingVertical: u.px(64),
   },
-  bottom: {
-    position: 'absolute' as const,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: color.ink,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    borderTopWidth: 1,
-    borderTopColor: veil(0.12),
-    padding: 20,
-  },
+  bottom: { flexShrink: 1, borderTopWidth: 1, borderTopColor: veil(0.12), padding: 20 },
   dialog: {
     alignSelf: 'center' as const,
     marginTop: 'auto' as const,
     marginBottom: 'auto' as const,
     width: u.stacked ? ('88%' as const) : u.px(860),
-    backgroundColor: color.stone,
-    borderRadius: u.radius.panel,
-    padding: u.stacked ? 20 : u.px(48),
   },
   title: { marginBottom: u.stacked ? 12 : u.px(24) },
   head: { flexDirection: 'row' as const, alignItems: 'center' as const, marginBottom: u.stacked ? 12 : u.px(24) },
@@ -110,7 +94,7 @@ function useOverlayFocus(p: OverlayProps) {
     }
     return p.pass && p.pass.indexOf(e.key) >= 0 ? false : 'focus';
   });
-  return { ref, focusKey };
+  return { ref, focusKey, close };
 }
 
 /** The overlay's frame over the screen, on a cover that fades in (the panel enters on its own). */
@@ -125,46 +109,117 @@ function Cover({ children, testID, center }: { children: ReactNode; testID?: str
   );
 }
 
+/** The scheme the glass takes: the app theme's, not the system's. */
+const scheme = (): 'dark' | 'light' => (color.dark ? 'dark' : 'light');
+
 function SheetBody(p: SheetProps): ReactElement {
   const u = useUi();
+  const c = useChrome();
   const st = styles(u);
   const enter = useFrom(u.stacked ? { y: 48, opacity: 0 } : { x: 48, opacity: 0 }, motion.enterMs);
   const insets = useSafeAreaInsets();
   const t = useStrings(shellStrings);
-  const { ref, focusKey } = useOverlayFocus(p);
+  const { ref, focusKey, close } = useOverlayFocus(p);
   const full = p.size === 'full';
+  // Only phones that have sheets of their own drag them (iOS, Android); elsewhere ✕ and the cover close it.
+  const drag = u.stacked && c.idiom !== 'plain';
+  // iOS 26: an auto-height sheet floats inside the screen, glass all round.
+  const float = u.stacked && !full && c.sheetInset > 0;
+  const [height, setHeight] = useState(0);
+  const pan = animation.usePan({ axis: 'y', size: height || u.height, decide: sheetEnd, done: () => close.current() });
+  const r = c.sheetRadius;
+  const maxHeight = u.height - insets.top - 24;
+  const frame = !u.stacked
+    ? { position: 'absolute' as const, top: 0, right: 0, bottom: 0, width: u.px(720) }
+    : float
+      ? {
+          position: 'absolute' as const,
+          left: c.sheetInset,
+          right: c.sheetInset,
+          bottom: Math.max(c.sheetInset, insets.bottom - 26),
+          maxHeight,
+        }
+      : {
+          position: 'absolute' as const,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          ...(full ? { top: insets.top } : { maxHeight }),
+        };
   const box = !u.stacked
-    ? st.side
-    : full
-      ? [st.bottom, { top: insets.top, paddingBottom: 20 + insets.bottom }]
-      : [st.bottom, { paddingBottom: 20 + insets.bottom, maxHeight: u.height - insets.top - 24 }];
+    ? [
+        st.side,
+        c.glass ? { borderLeftWidth: 0 } : null,
+        c.idiom === 'material' ? { borderTopLeftRadius: r, borderBottomLeftRadius: r } : null,
+      ]
+    : [
+        st.bottom,
+        full ? { flex: 1 } : null,
+        c.glass ? { borderTopWidth: 0 } : null,
+        float
+          ? { borderRadius: r }
+          : { borderTopLeftRadius: r, borderTopRightRadius: r, paddingBottom: 20 + insets.bottom },
+        drag ? { paddingTop: 0 } : null,
+      ];
+  const head = u.tv ? (
+    p.title ? (
+      <Text variant="title" style={st.title}>
+        {p.title}
+      </Text>
+    ) : null
+  ) : (
+    <View style={st.head}>
+      <Text variant="title" numberOfLines={1} style={{ flex: 1 }}>
+        {p.title ?? ''}
+      </Text>
+      <IconButton icon="close" label={t.close} onPress={p.onClose} testID="sheet-close" size={44} focusable={false} />
+    </View>
+  );
+  const g = c.grabber;
   return (
     <Cover {...(p.testID ? { testID: p.testID } : {})}>
       <Pressable style={{ flex: 1 }} onPress={p.onClose} accessibilityLabel={t.close} />
       <FocusContext.Provider value={focusKey}>
-        <MotionView ref={ref} style={[box, enter as object]} accessibilityRole="none">
-          {u.tv ? (
-            p.title ? (
-              <Text variant="title" style={st.title}>
-                {p.title}
-              </Text>
-            ) : null
-          ) : (
-            <View style={st.head}>
-              <Text variant="title" numberOfLines={1} style={{ flex: 1 }}>
-                {p.title ?? ''}
-              </Text>
-              <IconButton
-                icon="close"
-                label={t.close}
-                onPress={p.onClose}
-                testID="sheet-close"
-                size={44}
-                focusable={false}
-              />
-            </View>
-          )}
-          {p.children}
+        <MotionView
+          ref={ref}
+          style={[frame, enter as object]}
+          accessibilityRole="none"
+          {...(drag ? { onLayout: (e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height) } : {})}
+        >
+          {/* The view the finger moves (the panel above enters on its own). */}
+          <MotionView
+            style={[{ flexShrink: 1 }, full || !u.stacked ? { flex: 1 } : null, drag ? (pan.style as object) : null]}
+            {...(pan.busy ? { pointerEvents: 'none' as const } : {})}
+          >
+            <Surface fill={c.colors.sheet} scheme={scheme()} tint={scrim(0.3)} style={box}>
+              {drag ? (
+                // The grabber and the title row take the drag; the list below keeps its own scroll.
+                <View {...(pan.handlers as object)}>
+                  <Pressable
+                    onPress={p.onClose}
+                    accessibilityRole="button"
+                    accessibilityLabel={t.close}
+                    accessibilityHint={t.sheetHint}
+                    testID="sheet-grabber"
+                    style={{ height: g.top * 2 + g.height, alignItems: 'center', paddingTop: g.top }}
+                  >
+                    <View
+                      style={{
+                        width: g.width,
+                        height: g.height,
+                        borderRadius: g.height / 2,
+                        backgroundColor: veil(c.idiom === 'material' ? 0.4 : 0.3),
+                      }}
+                    />
+                  </Pressable>
+                  {head}
+                </View>
+              ) : (
+                head
+              )}
+              {p.children}
+            </Surface>
+          </MotionView>
         </MotionView>
       </FocusContext.Provider>
     </Cover>
@@ -173,6 +228,7 @@ function SheetBody(p: SheetProps): ReactElement {
 
 function DialogBody(p: OverlayProps): ReactElement {
   const u = useUi();
+  const c = useChrome();
   const st = styles(u);
   const insets = useSafeAreaInsets();
   const { ref, focusKey } = useOverlayFocus(p);
@@ -185,12 +241,22 @@ function DialogBody(p: OverlayProps): ReactElement {
     >
       <FocusContext.Provider value={focusKey}>
         <MotionView ref={ref} style={[st.dialog, enter as object]}>
-          {p.title ? (
-            <Text variant="title" style={st.title}>
-              {p.title}
-            </Text>
-          ) : null}
-          {p.children}
+          <Surface
+            fill={color.stone}
+            scheme={scheme()}
+            tint={scrim(0.3)}
+            style={{
+              borderRadius: c.dialogRadius,
+              padding: c.idiom === 'material' ? 24 : u.stacked ? 20 : u.px(48),
+            }}
+          >
+            {p.title ? (
+              <Text variant="title" style={st.title}>
+                {p.title}
+              </Text>
+            ) : null}
+            {p.children}
+          </Surface>
         </MotionView>
       </FocusContext.Provider>
     </Cover>

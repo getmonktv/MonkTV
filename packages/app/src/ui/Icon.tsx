@@ -45,7 +45,9 @@ export type IconName =
   | 'list'
   | 'trailer'
   | 'sound'
-  | 'sound-off';
+  | 'sound-off'
+  | 'link'
+  | 'addon';
 
 const HEART = 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z';
 const STAR = 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z';
@@ -277,6 +279,15 @@ function shapes(name: IconName, c: string): ReactElement {
           <Path d="M16 10l5 5M21 10l-5 5" />
         </>
       );
+    case 'link':
+      return (
+        <>
+          <Path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
+          <Path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+        </>
+      );
+    case 'addon':
+      return <Path d="M4 6h5a2 2 0 1 1 4 0h5v5a2 2 0 1 1 0 4v5H4z" />;
   }
 }
 

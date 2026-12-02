@@ -8,8 +8,12 @@ import { useStrings } from '../i18n';
 import { useNav } from '../nav';
 import { goBack } from '../shell/Stack';
 import { shellStrings } from '../shell/strings';
+import { Surface } from '../platform';
+import { Icon, type IconName } from './Icon';
 import { IconButton } from './IconButton';
-import { useChrome, useUi } from './theme';
+import { useLift } from './motion';
+import { MotionPressable, Ring, usePress } from './press';
+import { color, scrim, useChrome, useUi, type Chrome } from './theme';
 import { Text } from './Text';
 
 export interface HeaderProps {
@@ -25,8 +29,9 @@ export interface HeaderProps {
   testID?: string;
 }
 
-/** The page's way back on touch: the idiom's glyph (‹, or Android's arrow), or ✕ for a form. `overArt`: over artwork
- *  or video. Default: goBack(). */
+/** The page's way back on touch, as the device draws its own: a 44 pt glass circle with the chevron (iOS), a 48 dp
+ *  arrow with a ripple (Android), the app's round button elsewhere; ✕ for a form. `overArt`: over artwork or video.
+ *  Default: goBack(). */
 export function BackButton({
   close,
   overArt,
@@ -40,21 +45,80 @@ export function BackButton({
 }): ReactElement {
   const t = useStrings(shellStrings);
   const c = useChrome();
+  const icon = close ? 'close' : c.backIcon;
+  const label = close ? t.close : t.back;
+  const press = onPress ?? goBack;
+  if (c.idiom === 'plain')
+    return (
+      <IconButton
+        icon={icon}
+        label={label}
+        onPress={press}
+        focusKey={testID}
+        testID={testID}
+        size={44}
+        {...(overArt ? { overVideo: true } : {})}
+      />
+    );
+  return <IdiomBack c={c} icon={icon} label={label} onPress={press} testID={testID} overArt={!!overArt} />;
+}
+
+function IdiomBack({
+  c,
+  icon,
+  label,
+  onPress,
+  testID,
+  overArt,
+}: {
+  c: Chrome;
+  icon: IconName;
+  label: string;
+  onPress(): void;
+  testID: string;
+  overArt: boolean;
+}): ReactElement {
+  const u = useUi();
+  const { ref, focused, pressed, press, onPressIn, onPressOut } = usePress({ onPress, focusKey: testID });
+  const moved = useLift(u, focused, pressed);
+  const d = c.backSize;
+  const round = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0, borderRadius: d / 2 };
   return (
-    <IconButton
-      icon={close ? 'close' : c.backIcon}
-      label={close ? t.close : t.back}
-      onPress={onPress ?? goBack}
-      focusKey={testID}
+    <MotionPressable
+      ref={ref}
+      onPress={press}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      ripple="borderless"
+      accessibilityRole="button"
+      accessibilityLabel={label}
       testID={testID}
-      size={44}
-      {...(overArt ? { overVideo: true } : {})}
-    />
+      style={[{ width: d, height: d, alignItems: 'center', justifyContent: 'center' }, moved as object]}
+    >
+      {c.idiom === 'apple' ? (
+        <Surface
+          fill={c.colors.chrome}
+          interactive
+          scheme={color.dark ? 'dark' : 'light'}
+          {...(overArt ? { tint: scrim(0.25) } : {})}
+          style={round}
+        />
+      ) : overArt ? (
+        // Material: transparent, with a tonal disc over art so the arrow stays legible.
+        <View style={[round, { backgroundColor: c.colors.chrome, opacity: 0.7 }]} />
+      ) : null}
+      {/* A view of its own: it paints over the disc behind it on every renderer (a bare svg would not). */}
+      <View>
+        <Icon name={icon} size={c.idiom === 'apple' ? 18 : 24} color={color.bone} />
+      </View>
+      <Ring u={u} radius={d / 2} on={focused} />
+    </MotionPressable>
   );
 }
 
 export function Header({ title, subtitle, close, onBack, right, testID }: HeaderProps): ReactElement {
   const u = useUi();
+  const c = useChrome();
   const insets = useSafeAreaInsets();
   const deep = useNav((s) => s.stack.length > 1);
   const sub = subtitle ? (
@@ -77,7 +141,8 @@ export function Header({ title, subtitle, close, onBack, right, testID }: Header
         {right}
       </View>
     );
-  const height = u.stacked ? 56 : u.px(96);
+  // Material's small top app bar is 64 dp.
+  const height = u.stacked ? (c.idiom === 'material' ? 64 : 56) : u.px(96);
   return (
     <View
       style={{ flexDirection: 'row', alignItems: 'center', paddingTop: insets.top, height: height + insets.top }}

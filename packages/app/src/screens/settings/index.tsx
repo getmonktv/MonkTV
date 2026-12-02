@@ -30,20 +30,22 @@ import {
 } from '../../ui';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { Actions, ChoiceSheet, Page, Section, type ChoiceOption } from './controls';
-import { SourceForm } from './Form';
+import { KindPage, SourceForm } from './Form';
 import {
   MEDIA_LANGS,
   audioChoice,
   audioPatch,
+  isAddKind,
   sourcesFocus,
   textChoice,
   textPatch,
   withCurrent,
+  type AddKind,
   type MediaLang,
 } from './model';
 import { HomeRowsBody, RowForm, useHomeRows } from './HomeRows';
 import { GroupsPage, SourcePage, SourcesBody, useSourcesValue, type Go } from './Sources';
-import { strings, type AddKind, type CategoryId, type SettingsStrings } from './strings';
+import { strings, type CategoryId, type SettingsStrings } from './strings';
 
 const CATEGORIES: readonly CategoryId[] = ['sources', 'home', 'playback', 'languages', 'appearance', 'adult', 'about'];
 const ICONS: Record<CategoryId, IconName> = {
@@ -95,7 +97,15 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
       save({ ...(section ? { section } : {}), focus });
   const page = params.page;
   if (page === 'row') return <RowForm t={t} {...(params.id ? { id: params.id } : {})} />;
-  if (page === 'add') return <SourceForm />;
+  if (page === 'add')
+    return isAddKind(params.kind) ? (
+      <SourceForm kind={params.kind} />
+    ) : (
+      <KindPage
+        {...focusOf(saved)}
+        onPick={(kind, from) => pushFrom(save, { focus: from }, 'settings', { page: 'add', kind })}
+      />
+    );
   if (page === 'edit' && params.id) return <SourceForm id={params.id} />;
   if (page === 'source' && params.id) return <SourcePage id={params.id} go={go()} {...focusOf(saved)} />;
   if (page === 'groups' && params.id) return <GroupsPage id={params.id} />;

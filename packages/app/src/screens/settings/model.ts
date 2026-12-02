@@ -1,4 +1,5 @@
-// Settings logic without React: the add-source form (what to send, which sign-in fields to show, error keys), a source
+// Settings logic without React: the add-source form (each kind's fields, what to send, which sign-in fields to show,
+// error keys), a source
 // row's state, the guide time shift, the Sources value on the root, a source's channel groups and the language choices.
 import {
   foldText,
@@ -7,6 +8,7 @@ import {
   type SourceEntry,
   type SourceErrorReason,
   type SourceInput,
+  type SourceKind,
 } from '@monktv/sources';
 import { groupHidden, orderNames, type GroupPrefs, type Settings } from '../../state/settings';
 import { groupMatch } from '../live/model';
@@ -51,19 +53,66 @@ export function visibleNeeds(asked: Asked | undefined, url: string): readonly Ne
   return asked && asked.url === url.trim() ? asked.needs : [];
 }
 
-/** The input for addSource, or what is still missing. Only the fields shown (`needs`) are sent, so a field asked for
- *  another link never overrides what this link carries; `playlist` is the user's answer to "is this a playlist?". */
-export function addInput(f: AddForm, needs: readonly Need[], playlist?: boolean): SourceInput | AddErrorKey {
+/** A kind of source the Add page offers, or any link (detected). */
+export type AddKind = SourceKind | 'link';
+/** The chooser's order: the kinds, then any link apart (the fallback). */
+export const ADD_KINDS: readonly AddKind[] = ['xtream', 'm3u', 'stalker', 'jellyfin', 'stremio', 'link'];
+export const isAddKind = (v: unknown): v is AddKind => ADD_KINDS.indexOf(v as AddKind) >= 0;
+
+export interface KindForm {
+  /** What the link field is (its label). */
+  url: 'server' | 'playlist' | 'portal' | 'addon' | 'link';
+  /** Fields shown at once, in this order: these, then `optional` ("(optional)"). */
+  fields: readonly Need[];
+  optional?: readonly Need[];
+  /** It can take a guide link of the user's own. */
+  guide: boolean;
+  placeholder: string;
+}
+
+/** Each kind's form. 'link' is one field: the sign-in fields come only when the source asks for them. */
+export const KIND_FORM: Readonly<Record<AddKind, KindForm>> = {
+  xtream: { url: 'server', fields: ['user', 'pass'], guide: true, placeholder: 'http://example.com:8080' },
+  m3u: { url: 'playlist', fields: [], guide: true, placeholder: 'http://…/playlist.m3u' },
+  stalker: { url: 'portal', fields: ['mac'], optional: ['user', 'pass'], guide: false, placeholder: 'http://…/c/' },
+  jellyfin: {
+    url: 'server',
+    fields: ['user'],
+    optional: ['pass'],
+    guide: false,
+    placeholder: 'http://192.168.1.10:8096',
+  },
+  stremio: { url: 'addon', fields: [], guide: false, placeholder: 'https://…/manifest.json' },
+  link: { url: 'link', fields: [], guide: true, placeholder: 'http://' },
+};
+
+/** The input for addSource, or what is still missing. A chosen kind sends itself (a playlist says it is one) and those
+ *  of its fields that are filled: an empty one the source needs comes back as `needs` (the link may carry it, as a
+ *  panel's get.php does). Any link sends only the fields shown (`needs`), so a field asked for another link never
+ *  overrides what this link carries; `playlist` is the user's answer to "is this a playlist?". */
+export function addInput(
+  f: AddForm,
+  kind: AddKind,
+  needs: readonly Need[],
+  playlist?: boolean,
+): SourceInput | AddErrorKey {
   const url = f.url.trim();
   if (!url) return 'empty';
   const input: SourceInput = { url };
   const epg = f.epg.trim();
-  if (epg) input.epg = epg;
+  if (epg && KIND_FORM[kind].guide) input.epg = epg;
+  const value = (n: Need): string => (n === 'pass' ? f.pass : f[n].trim());
+  if (kind !== 'link') {
+    input.kind = kind;
+    if (kind === 'm3u') input.playlist = true;
+    const form = KIND_FORM[kind];
+    for (const n of form.fields.concat(form.optional ?? [])) if (value(n)) input[n] = value(n);
+    return input;
+  }
   if (playlist !== undefined) input.playlist = playlist;
   for (const n of needs) {
-    const v = n === 'pass' ? f.pass : f[n].trim();
-    if (!v) return 'missing';
-    input[n] = v;
+    if (!value(n)) return 'missing';
+    input[n] = value(n);
   }
   return input;
 }

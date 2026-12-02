@@ -62,6 +62,11 @@ export function Skel({
   return <View style={[{ width: w, height: h, borderRadius: r ?? 6, backgroundColor: color.stone }, style]} />;
 }
 
+/** A released drag of a sheet (dy in px, vy in px/ms): past a quarter of its height, or a flick down, closes it. */
+export function sheetEnd(dy: number, vy: number, height: number): boolean {
+  return dy > 0 && (dy > 0.25 * height || vy > 0.5);
+}
+
 /** How a screen enters: wide screens and video routes fade (nothing that norigin or the video box measures moves);
  *  phones slide 24 pt with a push, back from the left with a pop, and crossfade tabs. */
 export function enterOf(u: Ui, last: NavState['last'], video: boolean): { from: MotionValues; ms: number } {

@@ -1,5 +1,5 @@
 // Pure parts: URL credentials, ids, title matching, M3U and XMLTV parsing, the stored guide.
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { platform } from '@monktv/platform';
 import { gzipSync } from 'fflate';
 // @ts-ignore -- Node module; this package has no Node types
@@ -19,6 +19,7 @@ import { serverClock, timeshiftStart } from '../src/core/util';
 import { createParser, scanLine } from '../src/m3u/parse';
 import { detectJellyfin } from '../src/jellyfin/detect';
 import { detectM3u } from '../src/m3u/detect';
+import { detectStremio } from '../src/stremio/detect';
 import { detectXtream } from '../src/xtream/detect';
 import { CompactGuide } from '../src/xmltv/guide';
 import type { GuideData } from '../src/xmltv/guide';
@@ -29,6 +30,7 @@ import { dedupe, ingestGuide, parseXmltv, parseXmltvTime } from '../src/xmltv/in
 import type { Prog } from '../src/xmltv/index';
 import { get } from '../src/core/http';
 import type { Body } from '../src/core/http';
+import { PE, U, P, startIptvMock, type Mock } from './helpers';
 
 const signal = (): AbortSignal => new AbortController().signal;
 const CORPUS = new URL('../../../fixtures/iptv/corpus/', import.meta.url).pathname;
@@ -130,6 +132,77 @@ describe('adding', () => {
     } finally {
       (platform as { fetch: typeof fetch }).fetch = fetch0;
     }
+  });
+});
+
+describe('a chosen kind', () => {
+  let m: Mock;
+  beforeAll(async () => {
+    m = await startIptvMock();
+  });
+  afterAll(() => m.close());
+  /** The URLs asked while `run` runs. */
+  const asked = async (run: () => Promise<unknown>): Promise<string[]> => {
+    const fetch0 = platform.fetch;
+    const urls: string[] = [];
+    (platform as { fetch: typeof fetch }).fetch = (...a: Parameters<typeof fetch>) => {
+      urls.push(String(a[0]));
+      return fetch0(...a);
+    };
+    try {
+      await run().catch(() => undefined);
+    } finally {
+      (platform as { fetch: typeof fetch }).fetch = fetch0;
+    }
+    return urls;
+  };
+  const jellyfin = (urls: string[]): string[] => urls.filter((u) => /\/System\/Info/.test(u));
+
+  it('Xtream with a server and a login tries only Xtream (a guess would ask Jellyfin first)', async () => {
+    const input = { url: m.url, user: U, pass: P };
+    expect(jellyfin(await asked(() => addSource(input, signal())))).not.toEqual([]);
+    let kind = '';
+    const urls = await asked(async () => {
+      const r = await addSource({ ...input, kind: 'xtream' }, signal());
+      kind = 'entry' in r ? r.entry.kind : '';
+    });
+    expect(kind).toBe('xtream');
+    expect(jellyfin(urls)).toEqual([]);
+  });
+
+  it("a playlist that is a panel's own link becomes that panel; a stream link is refused before any request", async () => {
+    const link = `${m.url}/get.php?username=${U}&password=${PE}&type=m3u_plus`;
+    expect(await addSource({ url: link, kind: 'm3u', playlist: true }, signal())).toMatchObject({
+      entry: { kind: 'xtream' },
+    });
+    const stream = `${m.url}/live/${U}/${PE}/10001.ts`;
+    let reason = '';
+    const urls = await asked(() =>
+      addSource({ url: stream, kind: 'm3u', playlist: true }, signal()).catch((e: { reason: string }) => {
+        reason = e.reason;
+      }),
+    );
+    expect(reason).toBe('not-a-source');
+    expect(urls).toEqual([]);
+  });
+
+  it("a Stremio add-on's base link asks for its manifest; a manifest is no Jellyfin server", async () => {
+    expect(detectStremio({ url: '', kind: 'stremio' }, 'stremio://addon.example/c0nf/?x=1#f')).toEqual([
+      { kind: 'stremio', score: 100, data: { url: 'https://addon.example/c0nf/manifest.json?x=1' } },
+    ]);
+    expect(detectStremio({ url: '' }, 'https://addon.example/c0nf/')).toEqual([]);
+    const urls = await asked(() => addSource({ url: `${m.url}/addon/`, kind: 'stremio' }, signal()));
+    expect(urls).toEqual([`${m.url}/addon/manifest.json`]);
+    let reason = '';
+    const none = await asked(() =>
+      addSource({ url: `${m.url}/addon/manifest.json`, user: 'u', kind: 'jellyfin' }, signal()).catch(
+        (e: { reason: string }) => {
+          reason = e.reason;
+        },
+      ),
+    );
+    expect(reason).toBe('not-a-source');
+    expect(none).toEqual([]);
   });
 });
 

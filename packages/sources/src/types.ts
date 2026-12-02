@@ -29,6 +29,9 @@ export interface SourceInput {
   /** The user's answer to `needs: ['playlist']`: true, the link is a playlist; false, it is something else. A link
    *  that does not look like a list is never fetched before that answer (a video would open a stream). */
   playlist?: boolean;
+  /** The kind the user chose: only that kind is tried (a playlist link of a panel, get.php with its login, still
+   *  becomes that panel, as without a kind). Absent: every kind is detected. */
+  kind?: SourceKind;
 }
 
 /** What a source may still need from the user before it can be checked. */

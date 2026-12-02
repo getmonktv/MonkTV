@@ -51,14 +51,19 @@ const box = async (page: Page, id: string): Promise<Box> => (await page.getByTes
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('SET1. @phone the root lists five categories, no chips', async ({ page }) => {
+  test('SET1. @phone the root lists seven categories with their values, no chips', async ({ page }) => {
     await openApp(page);
     await page.getByTestId('menu-settings').click();
     await expect(page.getByTestId('settings-root')).toBeVisible();
-    for (const id of ['sources', 'playback', 'languages', 'adult', 'about'])
-      await expect(page.getByTestId(`settings-go-${id}`)).toBeVisible();
+    const ids = ['sources', 'home', 'playback', 'languages', 'appearance', 'adult', 'about'];
+    for (const id of ids) await expect(page.getByTestId(`settings-go-${id}`)).toBeVisible();
+    // In this order, top to bottom.
+    const ys = await Promise.all(ids.map(async (id) => (await box(page, `settings-go-${id}`)).y));
+    expect(ys).toEqual([...ys].sort((a, b) => a - b));
     await expect(page.locator('[data-testid^="settings-tab-"]')).toHaveCount(0);
     await expect(page.getByTestId('settings-go-sources')).toContainText('None');
+    await expect(page.getByTestId('settings-go-home')).toContainText(/\d+ rows/);
+    await expect(page.getByTestId('settings-go-appearance')).toContainText(/Blue|OLED black|Light/);
     await expect(page.getByTestId('settings-go-adult')).toContainText('Hidden');
     await expect(page.getByTestId('menu-settings')).toContainText('Settings');
     // Nothing runs off the side.
@@ -84,6 +89,7 @@ test.describe('phone', () => {
     await openApp(page);
     await openSources(page);
     await page.getByTestId('settings-add').click();
+    await page.getByTestId('add-kind-link').click();
     await expect(page.getByTestId('settings-form')).toBeVisible();
     // A page of its own: no tabs, a close button.
     await expect(page.getByTestId('menu-home')).toHaveCount(0);
@@ -245,7 +251,8 @@ test.describe('pages', () => {
     await expect.poll(async () => [...(after = await row()).keys()].join()).not.toBe([...before.keys()].join());
     await shot(page, 'SET7-guide-after');
     // Each programme now starts an hour after the time the guide gave it before.
-    const moved = [...after].filter(([at]) => before.has(at - 3600));
+    // A cell cut by the window's edge can be too narrow to show its title: only titled cells are compared.
+    const moved = [...after].filter(([at, title]) => title && before.get(at - 3600));
     expect(moved.length).toBeGreaterThan(0);
     for (const [at, title] of moved) expect(title, `${at}`).toBe(before.get(at - 3600));
   });
@@ -405,6 +412,8 @@ test.describe('TV', () => {
     await settingsByKeys(page);
     await expect(page.getByTestId('settings-root')).toBeVisible();
     await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
+    await expect(page.locator('[data-testid^="settings-tab-"]')).toHaveCount(7);
+    await shot(page, 'SET10-tv-root');
     // Sources, Home, Playback.
     await press(page, 'ArrowDown', 2, 400);
     expect(await focusedTestId(page)).toBe('settings-tab-playback');

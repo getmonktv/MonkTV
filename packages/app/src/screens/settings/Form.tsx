@@ -1,35 +1,106 @@
-// Add a source, or change the link and sign-in of one (`id`): a full-screen page without the menu. One field (paste a
-// link); the sign-in fields appear only while the link is the one the source asked them for; a link that does not
-// look like a playlist is asked about before anything is fetched. On a phone the main action sits on the keyboard
+// Add a source: first the kind (KindPage), then that kind's form (SourceForm), each a full-screen page without the
+// menu, so Back steps from the form to the chooser. A kind's form shows its fields at once and tries only that kind;
+// "Paste any link" is the one field of old: the sign-in fields appear only while the link is the one the source asked
+// them for, and a link that does not look like a playlist is asked about before anything is fetched. Changing a
+// source's link (`id`) goes straight to its kind's form. On a phone the main action sits on the keyboard
 // (KeyboardAvoidingView pads the page by the keyboard); elsewhere it follows the fields.
 import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { KeyboardAvoidingView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { platform } from '../../platform';
 import { useStrings } from '../../i18n';
 import { nav } from '../../nav';
 import { sources, useSources } from '../../state';
-import { Button, Header, ScrollPage, Text, TextField, color, setFocus, toast, veil } from '../../ui';
-import type { TextFieldHandle } from '../../ui';
+import { Button, Header, Line, ScrollPage, Text, TextField, color, setFocus, toast, veil } from '../../ui';
+import type { IconName, TextFieldHandle } from '../../ui';
 import { useFrame, useInitialFocus } from '../../shell/screen';
-import { Actions } from './controls';
+import { Actions, Page } from './controls';
 import { GonePage } from './Sources';
-import { addErrorKey, addInput, visibleNeeds, type AddErrorKey, type AddForm, type Asked, type Need } from './model';
+import {
+  ADD_KINDS,
+  KIND_FORM,
+  addErrorKey,
+  addInput,
+  visibleNeeds,
+  type AddErrorKey,
+  type AddForm,
+  type AddKind,
+  type Asked,
+  type Need,
+} from './model';
 import { strings } from './strings';
 
 const NEED_ORDER: readonly Need[] = ['user', 'pass', 'mac'];
 const EMPTY: AddForm = { url: '', user: '', pass: '', mac: '', epg: '' };
 type Field = 'url' | Need | 'epg';
+const KIND_ICON: Record<AddKind, IconName> = {
+  xtream: 'sources',
+  m3u: 'list',
+  stalker: 'live',
+  jellyfin: 'movies',
+  stremio: 'addon',
+  link: 'link',
+};
+/** Portals need headers a browser cannot send: web and TV builds offer them dimmed. */
+const PORTALS = !platform.webSecurity;
 
 const after = (f: () => void): void => {
   requestAnimationFrame(() => requestAnimationFrame(f));
 };
 
-export function SourceForm({ id }: { id?: string }): ReactElement {
+/** The settings entry of the chooser: what a form added from it leaves along with itself. */
+const isChooser = (e: { screen: string; params: Readonly<Record<string, unknown>> }): boolean =>
+  e.screen === 'settings' && e.params.page === 'add' && e.params.kind === undefined;
+
+/** "What do you want to add?": the five kinds, then any link apart. `focus`: the line to come back to. */
+export function KindPage({
+  focus,
+  onPick,
+}: {
+  focus?: string;
+  onPick(kind: AddKind, from: string): void;
+}): ReactElement {
+  const t = useStrings(strings);
+  const u = useFrame().u;
+  useInitialFocus(focus ?? 'add-kind-xtream');
+  return (
+    <Page header={{ title: t.addTitle, close: true }} narrow testID="settings-chooser">
+      <Text variant="body" tone="ash" style={{ marginBottom: u.stacked ? 12 : u.px(24) }}>
+        {t.chooseKind}
+      </Text>
+      {ADD_KINDS.map((k) => {
+        const off = k === 'stalker' && !PORTALS;
+        const key = `add-kind-${k}`;
+        // Why it is dimmed: on the right where there is room, else in place of the note.
+        const why = !off ? { chevron: true } : u.stacked ? { note: t.appOnly } : { value: t.appOnly };
+        return (
+          <View key={k} style={k === 'link' ? { marginTop: u.stacked ? 16 : u.px(32) } : null}>
+            <Line
+              icon={KIND_ICON[k]}
+              label={t.kindName[k]}
+              note={t.kindNote[k]}
+              {...why}
+              {...(off ? { dim: true } : {})}
+              focusKey={key}
+              testID={key}
+              onPress={() => (off ? toast(t.errors['app-only'], 'error') : onPick(k, key))}
+            />
+          </View>
+        );
+      })}
+    </Page>
+  );
+}
+
+/** A kind's form (`kind`), or the form that changes the link and sign-in of source `id` (its own kind's). */
+export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): ReactElement {
   const frame = useFrame();
   const u = frame.u;
   const insets = useSafeAreaInsets();
   const t = useStrings(strings);
   const entry = useSources((s) => (id === undefined ? undefined : s.entries.find((e) => e.id === id)));
+  const k: AddKind = entry?.kind ?? kind ?? 'link';
+  const spec = KIND_FORM[k];
   const [form, setForm] = useState<AddForm>(EMPTY);
   const [asked, setAsked] = useState<Asked | undefined>();
   /** The link the playlist question is about. */
@@ -37,6 +108,8 @@ export function SourceForm({ id }: { id?: string }): ReactElement {
   const [guides, setGuides] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AddErrorKey | undefined>();
+  /** A kind's field the source still needs ('missing' under it). */
+  const [lack, setLack] = useState<Need | undefined>();
   const ctl = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => ctl.current?.abort(), []);
   const refs: Record<Field, RefObject<TextFieldHandle | null>> = {
@@ -49,27 +122,31 @@ export function SourceForm({ id }: { id?: string }): ReactElement {
   useInitialFocus(id !== undefined && !entry ? 'gone-back' : 'add-url');
   if (id !== undefined && !entry) return <GonePage t={t} />;
 
+  const link = k === 'link';
+  const optional = spec.optional ?? [];
   const needs = visibleNeeds(asked, form.url);
+  const shown: readonly Need[] = link ? needs : spec.fields.concat(optional);
   const ask = askedPlaylist !== undefined && askedPlaylist === form.url.trim();
   const filled = (n: Need): boolean => (n === 'pass' ? !!form.pass : !!form[n].trim());
+  const missing = error !== 'missing' ? undefined : link ? needs.find((n) => !filled(n)) : lack;
   /** The remote's focus, and on touch the keyboard (`type`), on a field. */
   const focusField = (f: Field, type: boolean): void => {
     void setFocus(`add-${f}`);
     if (type && !u.tv) refs[f].current?.focus();
   };
   // Return goes down the fields in order; the last one submits.
-  const order: Field[] = ['url', ...needs, ...(guides ? (['epg'] as const) : [])];
+  const order: Field[] = ['url', ...shown, ...(guides ? (['epg'] as const) : [])];
   const nextOf = (f: Field): (() => void) | undefined => {
     const n = order[order.indexOf(f) + 1];
     return n ? () => focusField(n, true) : undefined;
   };
   const set =
-    (k: keyof AddForm) =>
+    (key: keyof AddForm) =>
     (v: string): void => {
-      setForm((f) => ({ ...f, [k]: v }));
+      setForm((f) => ({ ...f, [key]: v }));
       setError(undefined);
       // A new link drops the check of the old one.
-      if (k === 'url' && busy) {
+      if (key === 'url' && busy) {
         ctl.current?.abort();
         setBusy(false);
       }
@@ -78,10 +155,15 @@ export function SourceForm({ id }: { id?: string }): ReactElement {
     ctl.current?.abort();
     nav.back();
   };
+  /** Added: the form goes, and the chooser it came from with it. */
+  const done = (): void => {
+    nav.back();
+    if (isChooser(nav.top())) nav.back();
+  };
 
   const submit = (playlist?: boolean): void => {
     if (busy) return;
-    const input = addInput(form, needs, playlist);
+    const input = addInput(form, k, needs, playlist);
     if (typeof input === 'string') {
       setError(input);
       const empty = input === 'empty' ? 'url' : needs.find((n) => !filled(n));
@@ -97,6 +179,14 @@ export function SourceForm({ id }: { id?: string }): ReactElement {
         if (c.signal.aborted) return;
         setBusy(false);
         if ('needs' in r) {
+          if (!link) {
+            // Every field is on the page: the first one the source needs is marked.
+            const n = shown.find((x) => r.needs.indexOf(x) >= 0 && !filled(x));
+            setLack(n);
+            setError('missing');
+            focusField(n ?? 'url', true);
+            return;
+          }
           if (r.needs.indexOf('playlist') >= 0) {
             setAskedPlaylist(input.url);
             after(() => {
@@ -115,7 +205,7 @@ export function SourceForm({ id }: { id?: string }): ReactElement {
         setAskedPlaylist(undefined);
         const name = sources.getState().entries.find((e) => e.id === r.entry.id)?.name ?? r.entry.name;
         toast((entry ? t.saved : t.added).replace('{name}', name));
-        nav.back();
+        done();
       },
       (e: unknown) => {
         if (c.signal.aborted) return;
@@ -128,6 +218,14 @@ export function SourceForm({ id }: { id?: string }): ReactElement {
   };
 
   const labels: Record<Need, string> = { user: t.user, pass: t.pass, mac: t.mac };
+  const label = (n: Need): string => (optional.indexOf(n) >= 0 ? t.optional.replace('{label}', labels[n]) : labels[n]);
+  const urlLabel = { server: t.server, playlist: t.playlist, portal: t.portal, addon: t.addon, link: t.link }[spec.url];
+  const message =
+    error === 'not-a-source' && !link
+      ? t.errors.notKind[k]
+      : error && error !== 'empty' && (error !== 'missing' || !missing)
+        ? t.errors[error]
+        : undefined;
   const gap = u.stacked ? 12 : u.px(24);
   const go = (
     <Button
@@ -139,18 +237,19 @@ export function SourceForm({ id }: { id?: string }): ReactElement {
       onPress={() => submit()}
     />
   );
-  const guideAdd = guides ? null : (
-    <Button
-      icon="plus"
-      label={t.guideAdd}
-      focusKey="add-guide"
-      testID="add-guide"
-      onPress={() => {
-        setGuides(true);
-        after(() => focusField('epg', true));
-      }}
-    />
-  );
+  const guideAdd =
+    guides || !spec.guide ? null : (
+      <Button
+        icon="plus"
+        label={t.guideAdd}
+        focusKey="add-guide"
+        testID="add-guide"
+        onPress={() => {
+          setGuides(true);
+          after(() => focusField('epg', true));
+        }}
+      />
+    );
   const column = { paddingHorizontal: u.gutter, maxWidth: u.stacked ? undefined : u.px(1000) + 2 * u.gutter };
   return (
     <View style={{ flex: 1 }} testID="screen-settings">
@@ -162,40 +261,40 @@ export function SourceForm({ id }: { id?: string }): ReactElement {
         testID="settings-form"
       >
         <View style={column}>
-          <Header close title={entry ? t.editLink : t.addTitle} onBack={close} />
+          <Header close title={entry ? t.editLink : link ? t.addTitle : t.kindName[k]} onBack={close} />
         </View>
         <ScrollPage contentStyle={[column, { paddingTop: u.stacked ? 12 : u.px(24), paddingBottom: gap * 2 }]}>
           <TextField
             ref={refs.url}
-            label={t.link}
+            label={urlLabel}
             value={form.url}
             onChangeText={set('url')}
             keyboard="url"
-            placeholder="http://"
+            placeholder={spec.placeholder}
             autoFocus={!entry}
             returnKeyType={nextOf('url') ? 'next' : 'go'}
             {...(nextOf('url') ? { nextFocus: nextOf('url')! } : {})}
             focusKey="add-url"
             testID="add-url"
-            note={entry ? t.editNote : t.linkNote}
+            {...(entry ? { note: t.editNote } : link ? { note: t.linkNote } : {})}
             {...(error === 'empty' ? { error: t.errors.empty } : {})}
             onSubmit={() => submit()}
           />
-          {error && error !== 'empty' && error !== 'missing' ? (
+          {message ? (
             <Text variant="body" tone="ember" testID="add-error" style={{ marginBottom: gap }}>
-              {t.errors[error]}
+              {message}
             </Text>
           ) : null}
-          {needs.length ? (
+          {link && needs.length ? (
             <Text variant="caption" tone="ash" style={{ marginBottom: gap }}>
               {t.needsNote}
             </Text>
           ) : null}
-          {needs.map((n) => (
+          {shown.map((n) => (
             <TextField
               key={n}
               ref={refs[n]}
-              label={labels[n]}
+              label={label(n)}
               value={form[n]}
               onChangeText={set(n)}
               secret={n === 'pass'}
@@ -204,7 +303,7 @@ export function SourceForm({ id }: { id?: string }): ReactElement {
               focusKey={`add-${n}`}
               testID={`add-${n}`}
               {...(n === 'mac' ? { placeholder: '00:1A:79:00:00:00' } : {})}
-              {...(error === 'missing' && n === needs.find((x) => !filled(x)) ? { error: t.errors.missing } : {})}
+              {...(missing === n ? { error: t.errors.missing } : {})}
               onSubmit={() => submit()}
             />
           ))}

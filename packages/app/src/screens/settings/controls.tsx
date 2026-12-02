@@ -11,16 +11,22 @@ export function Page({
   header,
   children,
   list,
+  narrow,
   testID,
 }: {
   header: HeaderProps;
   children: ReactNode;
   list?: boolean;
+  /** A form's column (1000 instead of 1240 on wide screens). */
+  narrow?: boolean;
   testID: string;
 }): ReactElement {
   const frame = useFrame();
   const u = frame.u;
-  const column = { paddingHorizontal: u.gutter, maxWidth: u.stacked ? undefined : u.px(1240) + 2 * u.gutter };
+  const column = {
+    paddingHorizontal: u.gutter,
+    maxWidth: u.stacked ? undefined : u.px(narrow ? 1000 : 1240) + 2 * u.gutter,
+  };
   return (
     <View style={{ flex: 1 }} testID="screen-settings">
       <View style={{ flex: 1 }} testID={testID}>

@@ -288,6 +288,10 @@ export function themed<T>(make: (u: Ui) => T): (u: Ui) => T {
 
 /** How this device draws its chrome (native look, item 2): metrics only; colours are the theme's. */
 export interface Chrome {
+  /** The idiom drawn here (a TV is always plain). */
+  idiom: Look['idiom'];
+  /** iOS 26 Liquid Glass under the chrome. */
+  glass: boolean;
   /** Phones: 'float' = a glass capsule over the content (iOS 26), 'm3' = a Material 3 navigation bar, 'dock' = a
    *  pill and a search circle above the bottom edge. */
   tabs: 'float' | 'm3' | 'dock';
@@ -317,6 +321,8 @@ export function chromeFor(u: Ui, look: Look): Chrome {
   const material = idiom === 'material';
   const tabs = glass ? 'float' : material ? 'm3' : 'dock';
   return {
+    idiom,
+    glass,
     tabs,
     tabHeight: tabs === 'float' ? 62 : tabs === 'm3' ? 64 : u.tabs,
     tabBottom: (inset) => (tabs === 'float' ? (inset > 0 ? inset - 13 : 12) : 0),

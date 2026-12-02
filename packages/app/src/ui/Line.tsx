@@ -1,11 +1,11 @@
 // A full-width line on stone: an icon, a name (and a note), then a value, a switch, a check or a chevron (it opens a
 // page). Settings, choice lists and the player's audio and subtitle sheet use it. Also the on/off Switch it draws.
 import { memo, type ReactElement } from 'react';
-import { View } from 'react-native';
+import { Switch as RNSwitch, View } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { MotionView, useTo } from './motion';
 import { Focusable } from './press';
-import { color, themed, useUi, veil } from './theme';
+import { color, themed, useChrome, useUi, veil } from './theme';
 import { Text, type Tone } from './Text';
 
 export const lineStyles = themed((u) => {
@@ -44,13 +44,60 @@ export const lineStyles = themed((u) => {
   };
 });
 
-/** The on/off track. On is bone with an ink knob; off is a faint track with an ash knob. */
+/** The on/off switch the device draws: the system's own on iOS (UISwitch, glass on iOS 26), Material 3's geometry on
+ *  Android, the app's track elsewhere. Only a picture: the line around it is the control (role switch). */
 export function Switch({ on }: { on: boolean }): ReactElement {
+  const kind = useChrome().switch;
+  return kind === 'system' ? <SystemSwitch on={on} /> : kind === 'm3' ? <M3Switch on={on} /> : <PlainSwitch on={on} />;
+}
+
+/** Hidden from assistive technology: the line already says what it is and whether it is on. */
+const PICTURE = { 'aria-hidden': true, importantForAccessibility: 'no-hide-descendants' } as const;
+
+function SystemSwitch({ on }: { on: boolean }): ReactElement {
+  return (
+    <View style={{ flexShrink: 0, pointerEvents: 'none' }} testID="switch" {...PICTURE}>
+      <RNSwitch value={on} ios_backgroundColor={veil(0.16)} />
+    </View>
+  );
+}
+
+/** Material 3: a 52×32 track, outlined when off; the thumb grows from 16 to 24 dp as it moves (a transform). */
+function M3Switch({ on }: { on: boolean }): ReactElement {
+  const c = useChrome();
+  const thumb = useTo({ x: on ? 20 : 0, scale: on ? 1 : 16 / 24 });
+  return (
+    <View
+      style={{
+        width: 52,
+        height: 32,
+        borderRadius: 16,
+        borderWidth: 2,
+        borderColor: on ? color.bone : c.colors.outline,
+        backgroundColor: on ? color.bone : c.colors.chrome,
+        flexShrink: 0,
+      }}
+      testID="switch"
+      {...PICTURE}
+    >
+      <MotionView
+        style={[
+          { position: 'absolute', left: 2, top: 2, width: 24, height: 24, borderRadius: 12 },
+          { backgroundColor: on ? color.ink : c.colors.outline },
+          thumb as object,
+        ]}
+      />
+    </View>
+  );
+}
+
+/** The app's track: on is bone with an ink knob; off is a faint track with an ash knob. */
+function PlainSwitch({ on }: { on: boolean }): ReactElement {
   const u = useUi();
   const st = lineStyles(u);
   const knob = useTo({ x: on ? st.knobTravel : 0 });
   return (
-    <View style={[st.track, { backgroundColor: on ? color.bone : veil(0.16) }]}>
+    <View style={[st.track, { backgroundColor: on ? color.bone : veil(0.16) }]} testID="switch" {...PICTURE}>
       <MotionView
         style={[st.knob, { marginLeft: st.knobInset, backgroundColor: on ? color.ink : color.ash }, knob as object]}
       />

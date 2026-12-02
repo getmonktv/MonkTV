@@ -1,13 +1,11 @@
 import type { Dict } from '../../i18n';
 import type { SourceKind } from '@monktv/sources';
 import type { SyncFailure } from '../../state/sources';
-import type { AddErrorKey, MediaLang } from './model';
+import type { AddErrorKey, AddKind, MediaLang } from './model';
 
 export type CategoryId = 'sources' | 'home' | 'playback' | 'languages' | 'appearance' | 'adult' | 'about';
 /** Original languages a custom row can filter by (ISO 639-1). */
 export type RowLang = 'it' | 'en' | 'es' | 'fr' | 'de' | 'ja' | 'ko' | 'hi' | 'zh' | 'pt' | 'tr';
-/** A kind of source the Add page offers, or any link (detected). */
-export type AddKind = SourceKind | 'link';
 
 export interface SettingsStrings {
   title: string;

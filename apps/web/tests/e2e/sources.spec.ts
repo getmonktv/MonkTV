@@ -8,8 +8,10 @@ import {
   addPanel,
   addSource,
   expectVideoPlays,
+  focusedTestId,
   mock,
   openApp,
+  openSection,
   openSettings,
   openSourcePage,
   openSources,
@@ -322,4 +324,87 @@ test('S7. parental PIN: adult content needs the PIN to show', async ({ page }) =
   await page.getByTestId('settings-tab-adult').click();
   await expect(page.getByTestId('settings-adult')).toHaveAttribute('aria-checked', 'false');
   await shot(page, 'S7-parental');
+});
+
+test.describe('phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('A1. @phone add a source: the kind first, then its fields at once', async ({ page }) => {
+    await openApp(page);
+    await resetStats();
+    await openSources(page);
+    await page.getByTestId('settings-add').click();
+    await expect(page.getByTestId('settings-chooser')).toContainText('What do you want to add?');
+    for (const k of ['xtream', 'm3u', 'stalker', 'jellyfin', 'stremio', 'link'])
+      await expect(page.getByTestId(`add-kind-${k}`)).toBeVisible();
+    // The web cannot talk to portals: dimmed, and a press says why instead of opening a form.
+    await expect(page.getByTestId('add-kind-stalker')).toContainText('Android and iOS apps only');
+    await page.getByTestId('add-kind-stalker').click();
+    await expect(page.getByText(/^Portals \(Stalker\) work only/)).toBeVisible();
+    await expect(page.getByTestId('settings-form')).toHaveCount(0);
+    await shot(page, 'A1-chooser');
+    // Xtream: server, username and password at once. Left empty, the sign-in is marked before any request.
+    await page.getByTestId('add-kind-xtream').click();
+    await expect(page.getByTestId('settings-form')).toContainText('Server address');
+    await page.getByTestId('add-url').fill(mock());
+    await page.getByTestId('add-go').click();
+    await expect(page.getByTestId('settings-form')).toContainText('Fill in every field to sign in.');
+    expect((await stats()).apiByAction).toEqual({});
+    await page.getByTestId('add-user').fill(USER);
+    await page.getByTestId('add-pass').fill(PASS);
+    await shot(page, 'A1-xtream-form');
+    await page.getByTestId('add-go').click();
+    // Added: the form and the chooser go, Sources shows the one new row.
+    await expect(page.getByTestId('settings-sources')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('settings-chooser')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="src-"][data-testid$="-on"]')).toHaveCount(1);
+    await expect(page.getByTestId('src-0-status')).toContainText('Xtream', { timeout: 30_000 });
+    // An M3U playlist by its link.
+    await page.getByTestId('settings-add').click();
+    await page.getByTestId('add-kind-m3u').click();
+    await expect(page.getByTestId('settings-form')).toContainText('Playlist link');
+    await page.getByTestId('add-url').fill(`${mock()}/lists/catalog.m3u`);
+    await page.getByTestId('add-go').click();
+    await expect(page.getByTestId('src-1-status')).toContainText('M3U', { timeout: 30_000 });
+    // A Stremio add-on by its base link: its manifest is asked for.
+    await page.getByTestId('settings-add').click();
+    await page.getByTestId('add-kind-stremio').click();
+    await page.getByTestId('add-url').fill(`${stremio()}/subtitles`);
+    await page.getByTestId('add-go').click();
+    await expect(page.getByTestId('src-2-status')).toContainText('Stremio', { timeout: 30_000 });
+    await expect(page.locator('[data-testid^="src-"][data-testid$="-on"]')).toHaveCount(3);
+    expect((await stats()).streamOpens).toBe(0);
+  });
+});
+
+test('A2. TV keys: the chooser, Jellyfin, its sign-in by Return, added', async ({ page }) => {
+  await openApp(page);
+  await openSection(page, 'home');
+  await openSection(page, 'settings');
+  await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
+  await press(page, 'ArrowRight', 1, 300);
+  expect(await focusedTestId(page)).toBe('settings-add');
+  await press(page, 'Enter', 1, 600);
+  await expect(page.getByTestId('settings-chooser')).toBeVisible();
+  await expect.poll(() => focusedTestId(page)).toBe('add-kind-xtream');
+  await press(page, 'ArrowDown', 3, 250);
+  expect(await focusedTestId(page)).toBe('add-kind-jellyfin');
+  await shot(page, 'A2-tv-chooser');
+  await press(page, 'Enter', 1, 600);
+  await expect(page.getByTestId('settings-form')).toContainText('Jellyfin server');
+  await expect(page.getByTestId('settings-form')).toContainText('Password (optional)');
+  // Return walks the fields in order; on the last one it adds.
+  await expect(page.getByTestId('add-url')).toBeFocused();
+  await page.keyboard.type(jellyfin());
+  await press(page, 'Enter');
+  await expect(page.getByTestId('add-user')).toBeFocused();
+  await page.keyboard.type(JF_USER);
+  await press(page, 'Enter');
+  await expect(page.getByTestId('add-pass')).toBeFocused();
+  await page.keyboard.type(JF_PASS);
+  await shot(page, 'A2-tv-jellyfin-form');
+  await press(page, 'Enter');
+  await expect(page.getByTestId('src-0-status')).toContainText('Jellyfin', { timeout: 30_000 });
+  await expect(page.getByTestId('settings-chooser')).toHaveCount(0);
+  await expect.poll(() => focusedTestId(page)).toBe('settings-add');
 });
