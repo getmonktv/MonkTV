@@ -272,13 +272,17 @@ async function measure(page: Page, rate: number): Promise<Result> {
     r.liveSearch[text] = await typeSearch(page, text, true);
     await page.screenshot({ path: join(OUT, `live-search-${text}-${rate}x.png`) });
   }
-  // Back: the IME, then the rail; another entry closes the search.
+  // Back: the IME, then the rail; another entry closes the search. All channels, not Recent (there from the second
+  // rate on): the Guide opens in Live's category and must be measured over every channel.
   await back(page);
   await settle(page, 300);
   await back(page);
   await settle(page, 300);
-  await page.keyboard.press('ArrowDown');
-  await settle(page, 600);
+  for (let i = 0; i < 5 && !/^live-rail-all:/.test((await owner(page)) ?? ''); i++) {
+    await page.keyboard.press('ArrowDown');
+    await settle(page, 600);
+  }
+  expect(await owner(page)).toMatch(/^live-rail-all:/);
 
   // ── The Guide with a channel in the band's preview ──
   await openSection(page, 'guide');

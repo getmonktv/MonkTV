@@ -9,9 +9,11 @@ packages/app       Shared screens and state. React + React Native primitives (re
 packages/player    The only way to play. Owns the one-connection rule. Web and native engines behind one API.
 packages/sources   One Source interface: Xtream, M3U, Stalker, Jellyfin, Stremio add-ons. Credentials, indexes, XMLTV,
                    guide search (`Guide.search`), `foldText`, `channelLabel`.
-packages/catalog   Public catalogs: TMDB (bundled key, user override) or Cinemeta (no key).
+packages/catalog   Public catalogs: TMDB (bundled key, user override) or Cinemeta (no key). User rows: TMDB filters,
+                   TMDB lists, MDBList lists (native only: MDBList sends no CORS headers).
 packages/platform  Keys, lifecycle, network, keep-awake, storage (kv + secrets), fetch, locale, Picture and image
-                   prefetch. One entry per target.
+                   prefetch; the device's `look`, `Surface`, the animation kit (`animation`, `usePan`),
+                   `setAppearance`, `ready()`. One entry per target.
 ```
 
 Each package's `src/types.ts` is its contract. Packages are consumed as TypeScript source (no prebuild).
@@ -41,6 +43,12 @@ Only by **package export conditions**, never by runtime checks on the platform o
   `findAll` and shows every candidate grouped by source in user order. Play walks the sure, supported candidates in user
   order, one `playback.open` each: after `not-found` or `unsupported` try the next candidate, after `network` skip to the
   next source, stop on `refused`, `busy`, `in-use`, `offline` or superseded and tell the user.
+- **Home** shows its rows in the user's order (Settings › Home): built-in rows move but stay; the user's own rows
+  (TMDB filters, a TMDB or MDBList list, up to 20) are added, edited and removed. The first rows warm in that order
+  before the first frame. The hero is picked once per app start from the Top 10 and trending rows, never one of the
+  last 5 shown (kv `app:home:heroes`); phones swipe it as a pager of up to 6.
+- **Adding a source** starts with its kind (Xtream, M3U, Stalker, Jellyfin, Stremio, or any link):
+  `SourceInput.kind` limits detection to that kind; "any link" detects every kind.
 - **Titles that no catalog knows** (home videos, provider-only series) are not shown.
 - **User state** (progress, watched, favourites, last used `{sourceId, key, group}`) is owned by the app, keyed by
   title or episode (`tmdb:movie:603`, `tmdb:tv:1399:2:5`) or channel (`live:<source>:<channel>`), and keeps a small
@@ -57,8 +65,11 @@ Only by **package export conditions**, never by runtime checks on the platform o
   ↺) share one pending target and open once at rest. CH± walks the list the channel was opened from
   (`playChannel(…, { zap })`: Live's or the Guide's category, Search's results, Home's favourites); a channel opened
   without one walks nothing. Catch-up is a new open, not a seek.
-- **Search**: catalog titles, channels (ranked: number > exact > prefix > word > contains), categories, and
-  programmes from `Guide.search` (a lazy title index, now → +24 h, 2+ characters).
+- **Search** (the round button, "Search everything"): catalog titles, channels (ranked: number > exact > prefix >
+  word > contains), categories, and programmes from `Guide.search` (a lazy title index, now → +24 h, 2+ characters).
+  Scoped searches: Movies and Series search only their type (`search/movie`, `search/tv`) and end with "Search
+  everywhere"; Live's 🔍 finds channels of every category and the guide's programmes (on TV it is the first entry of
+  Live's rail). Typing and focus never open a stream.
 - **Sync** runs in-thread with streaming parsers that yield, on every platform, only while nothing plays.
 
 ## One connection
@@ -74,7 +85,9 @@ account may be in use; others say the server refused the file. Subtitle files (`
 Jellyfin) are fetched by the app only when selected and are not streams: shown by the browser on the web, given to
 mpv as a local file on iOS, not yet on Android. A film sends only its first request to its URL: the later ones (index,
 seeks, resume) go where that request was redirected, because XC_VM / Xtream Codes panels count a connection for every
-redirect they hand out; a failing target gets one fresh redirect per playback; live streams never reuse one. A trailer
+redirect they hand out; a failing target gets one fresh redirect per playback; live streams never reuse one (iOS
+`HttpSource`, Android `StreamConnections`; Chromium's `<video>` already reuses the target, and an expired target ends
+the film as 'network' there). A trailer
 (YouTube's embedded player, `Trailer`) borrows the device's one video with `playback.lend`; `open` stops it and waits for
 that first; another tab's open does the same through the slot. Trailers come from the catalog as YouTube ids
 (`TitleDetail.trailers`, app language then English) and play only in YouTube's player: muted after the title page rests
@@ -83,13 +96,31 @@ repackage TS for MSE inside the browser, which is how a browser plays TS at all.
 
 ## App
 
-`packages/app/src`: `ui/` (tokens, Focusable, Button, IconButton, Chip, Card, Poster, Row, PosterGrid, FocusList, Line,
-TextField, Sheet, Layer, Header, Segmented, Toast, Facts, HeroArt, EmptyState), `nav/` (stack, Back ladder, `useBack`/`useKey`), `i18n/` (`useStrings({ en, it })`),
+`packages/app/src`: `ui/` (theme and motion, Focusable, Button, IconButton, Chip, Card, Poster, Row, PosterGrid,
+FocusList, Line, TextField, Sheet, Layer, Header, Segmented, Toast, Facts, HeroArt, Logo, EmptyState), `nav/` (stack, Back ladder, `useBack`/`useKey`), `i18n/` (`useStrings({ en, it })`),
 `state/` (settings, sources, user), `play/` (the only caller of `playback.open`), `shell/` (root, menu, routes, screen
 contract, video box), `screens/<id>/` (one folder per screen). A piece two screens need lives in `ui/`.
 
-- A screen module default-exports `(props: ScreenProps) => ReactElement` (`shell/screen.ts`): `params`, `saved` and
-  `save(state)` (restore state lives in the nav entry). Only the top screen is mounted; its box starts after the rail.
+- A screen module default-exports `(props: ScreenProps) => ReactElement` (`shell/screen.ts`): `params`, `saved`,
+  `save(state)` (restore state lives in the nav entry) and `top`. Only the top screen is mounted, except on devices
+  with the iOS edge swipe (`look.edgeSwipe`): there the Stack keeps the page below inside `<Activity mode="hidden">`
+  (state kept, effects off) so it can follow the finger; `top` is false for it. A screen's box starts after the rail.
+- **Themes** (Blue, OLED, Light): the `color` palette is swapped in place and the app tree remounts once under a key
+  (stores, nav and player are module state; the video never moves). The `media` palette keeps video and artwork
+  surfaces dark in Light, where titles show as text instead of TMDB's white logos. `platform.setAppearance` makes the
+  system bars, keyboard and glass follow the theme.
+- **Motion**: one kit (`platform.animation`: CSS on the DOM, `Animated` with the native driver on native). Only
+  opacity and transform, 300 ms or less, enter-only (popping and closing are instant, nothing waits on an animation);
+  off on `lowEnd`, with Animations off in Settings, or reduced motion. Skeletons pulse in the content's final places.
+- **Chrome per device** (`look.idiom`): the phone bar is a floating glass capsule with a detached search circle on
+  iOS 26 (`float`), a Material 3 bar on Android (`m3`), the solid dock elsewhere; `BackButton`, sheets, dialogs and
+  switches follow the idiom. Native phones drag a sheet down by its grabber (`usePan`); the web and TVs keep ✕ and the
+  cover tap. Glass is drawn by `Surface`.
+- **Title page**: on touch a fixed bar holds Back above the page; the media box (16:9, from `heroBox`; top-right on
+  wide screens) holds the backdrop or the trailer and nothing is drawn over it. Images load by a window computed from
+  the sections' reported heights; `measureLayout` is used only by `reveal` (keys).
+- **Launch screen**: the logo on navy `#182E5A` (expo-splash-screen on native, `#splash` in `index.html` on the DOM);
+  `App` calls `platform.ready()` once the first screen is ready.
 - Focus is norigin everywhere. Screen keys go through `platform.onKey` (newest first, before norigin); the shell's Back
   ladder is the oldest handler: pop, then the menu, then the exit prompt. Overlays (`ui/Layer`: every Sheet and
   Dialog) cover the menu and the video and are modal: their key handler answers `'focus'`, so the screen below sees
@@ -102,12 +133,14 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   less the home indicator (`keyboardVerticalOffset={-insets.bottom}`): their bottom bars keep clear of it themselves.
   Only the full-screen player turns to landscape on phones; it keeps clear of the side insets (`Frame.left/right`).
   Touch targets on phones are 44 pt (`u.button`).
-- Shells call `configure({ tmdbKey, version, fontFamily, cssTransitions, fontsReady })` before mounting `App`.
+- Shells call `configure({ tmdbKey, version, fontFamily, fontsReady })` before mounting `App`.
 - The one VideoSurface fills the screen under a `'full'` route; a `'box'` route names a box for it (`useVideoBox`).
 - `pnpm e2e`: user-like Playwright tests of the web build in Chromium (keys at 1920×1080, taps at 390×844);
   `pnpm e2e:iphone` runs the `@phone` ones in WebKit as an iPhone 14 (touch). Offline against
   `tests/iptv-mock` (panel, playlists, streams, TMDB and Cinemeta answers), `tests/stremio-mock` and
   `tests/jellyfin-mock`: every kind of source added by hand and played (Stalker only in unit tests).
+  `MONKTV_E2E_THEME=blue|oled|light` runs any spec in that theme (shots carry its name); YouTube is a local stub
+  (`/youtube/iframe_api` of the IPTV mock, `trailer.spec.ts`), blocked everywhere else.
 - `pnpm perf`: the webOS build (Chrome/68 user agent: slow TV) at CPU throttle 1×, 6×, 20× against the mock at scale
   `user`: key → second frame p90 (budgets 50 ms at 1×, 100 ms at 6×), mounted cells, image requests during a held key,
   warm start, Live search typing and the Guide band; `loading.spec.ts`: cold and warm start, fling and title tap on a
