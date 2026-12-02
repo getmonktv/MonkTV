@@ -24,6 +24,8 @@ export interface IconButtonProps {
   size?: number;
   /** Shows the label under the button while it has the remote's focus. */
   hint?: boolean;
+  /** false: touch and mouse only, the remote never lands on it (a sheet's close button: Back closes it). */
+  focusable?: boolean;
 }
 
 export const IconButton = memo(function IconButton({
@@ -39,9 +41,14 @@ export const IconButton = memo(function IconButton({
   turn,
   size,
   hint,
+  focusable,
 }: IconButtonProps): ReactElement {
   const u = useUi();
-  const { ref, focused, press } = usePress({ onPress, ...(focusKey ? { focusKey } : {}) });
+  const { ref, focused, press } = usePress({
+    onPress,
+    ...(focusKey ? { focusKey } : {}),
+    ...(focusable === false ? { focusable } : {}),
+  });
   const d = size ?? u.button;
   const bg = primary ? color.saffron : on ? color.bone : overVideo ? scrim(0.55) : color.stone;
   const fg = primary || on ? color.ink : color.bone;

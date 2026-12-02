@@ -18,6 +18,8 @@ export interface SourcesState {
   syncing?: string;
   /** Why the last sync of a source failed (cleared by the next one that works). Not kept across starts. */
   failed: Readonly<Record<string, SyncFailure>>;
+  /** Bumped when a guide changes without a sync (its time shift): screens that show a guide read it again. */
+  guides: number;
 }
 
 export type SyncFailure = SourceErrorReason | 'other';
@@ -33,6 +35,8 @@ export interface SourcesStore extends StoreApi<SourcesState> {
   /** Syncs this source now, whenever it last synced, if nothing plays. False while something plays. */
   refresh(id: string): boolean;
   setEnabled(id: string, enabled: boolean): void;
+  /** Moves every programme of the source's guide by `minutes` (rounded to 30, at most 12 h either way). */
+  setGuideShift(id: string, minutes: number): Promise<void>;
   /** The opened Source of an entry (cached). */
   open(entry: SourceEntry): Promise<Source>;
   get(id: string): Promise<Source | undefined>;
@@ -56,6 +60,16 @@ export interface SyncEnv {
   onVisibility(h: (v: boolean) => void): () => void;
   /** Adult content is hidden: sources that are all adult (Source.adult) are left out of enabled(). */
   hideAdult?(): boolean;
+  /** A source was removed: what the user set for it elsewhere goes too. */
+  removed?(id: string): void;
+}
+
+/** `name`, or 'name 2', 'name 3'… when another source has it. */
+function uniqueName(name: string, entries: readonly SourceEntry[]): string {
+  const taken = new Set(entries.map((e) => e.name));
+  let n = name;
+  for (let i = 2; taken.has(n); i++) n = `${name} ${i}`;
+  return n;
 }
 
 const reasonOf = (e: unknown): SyncFailure => {
@@ -66,7 +80,7 @@ const reasonOf = (e: unknown): SyncFailure => {
 };
 
 export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesStore {
-  const store = createStore<SourcesState>(() => ({ entries: [], loaded: false, failed: {} }));
+  const store = createStore<SourcesState>(() => ({ entries: [], loaded: false, failed: {}, guides: 0 }));
   const opened = new Map<string, Promise<Source>>();
   const KEY = 'app:sources',
     SYNC_KEY = 'app:sync';
@@ -191,7 +205,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         save(
           i >= 0
             ? list.map((e) => (e.id === r.entry.id ? { ...r.entry, enabled: e.enabled, name: e.name } : e))
-            : list.concat([r.entry]),
+            : list.concat([{ ...r.entry, name: uniqueName(r.entry.name, list) }]),
         );
         // A new source syncs now, if nothing plays.
         void runSync();
@@ -203,6 +217,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       setFailed(id, undefined);
       save(store.getState().entries.filter((e) => e.id !== id));
       opened.delete(id);
+      env.removed?.(id);
       await api.removeSource(id);
     },
     move(id: string, by: -1 | 1) {
@@ -229,6 +244,13 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
     setEnabled(id: string, enabled: boolean) {
       save(store.getState().entries.map((e) => (e.id === id ? { ...e, enabled } : e)));
       if (enabled) void runSync();
+    },
+    async setGuideShift(id: string, minutes: number) {
+      const e = store.getState().entries.find((x) => x.id === id);
+      const s = e && (await open(e));
+      if (!s?.setGuideShift) return;
+      await s.setGuideShift(minutes);
+      store.setState({ guides: store.getState().guides + 1 });
     },
     open,
     async get(id: string) {

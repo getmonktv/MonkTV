@@ -129,6 +129,35 @@ describe('onKey order', () => {
     expect(log).toEqual(['focus left down']);
   });
 
+  it("a handler answering 'focus' skips older handlers and gives the press to the focus system", () => {
+    const log: string[] = [];
+    const hub = keyHub((e) => log.push(`focus ${e.key} ${e.type}${e.repeat ? ' again' : ''}`));
+    hub.onKey((e) => {
+      log.push(`screen ${e.key} ${e.type}${e.repeat ? ' again' : ''}`);
+      return true;
+    });
+    const offOverlay = hub.onKey((e) => {
+      log.push(`overlay ${e.key} ${e.type}${e.repeat ? ' again' : ''}`);
+      if (e.key === 'back') return true;
+      return e.key === 'chup' ? false : 'focus';
+    });
+    expect(hub.dispatch(ev('down'))).toBe(false);
+    expect(log.splice(0)).toEqual(['overlay down down', 'focus down down']);
+    // Its repeats and its release follow the focus system, whatever the handlers answer now.
+    expect(hub.dispatch({ key: 'down', type: 'down', repeat: true })).toBe(false);
+    expect(hub.dispatch(ev('down', 'up'))).toBe(false);
+    expect(log.splice(0)).toEqual(['focus down down again', 'focus down up']);
+    // false passes the key on to the older handler, true consumes it, as before.
+    expect(hub.dispatch(ev('chup'))).toBe(true);
+    expect(log.splice(0)).toEqual(['overlay chup down', 'screen chup down']);
+    expect(hub.dispatch(ev('back'))).toBe(true);
+    expect(hub.dispatch(ev('back', 'up'))).toBe(true);
+    expect(log.splice(0)).toEqual(['overlay back down', 'overlay back up']);
+    offOverlay();
+    expect(hub.dispatch(ev('down'))).toBe(true);
+    expect(log.splice(0)).toEqual(['screen down down']);
+  });
+
   it('a handler added while a key is dispatched does not get that key', () => {
     const log: string[] = [];
     const hub = keyHub(() => undefined);

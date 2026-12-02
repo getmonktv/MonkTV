@@ -50,6 +50,7 @@ function guideOf(map: Record<string, Programme[]>): Guide & { calls: number } {
     window(id: string, from: number, to: number) {
       return (map[id] ?? []).filter((p) => p.end > from && p.start < to);
     },
+    search: async () => [],
   };
   return g;
 }

@@ -231,7 +231,7 @@ export const strings: Dict<SettingsStrings> = {
     licensesBody: 'MonkTV is built with open source software. The full list comes in a later version.',
   },
   it: {
-    title: 'Impostazioni',
+    title: 'Opzioni',
     sections: {
       sources: 'Fonti',
       catalog: 'Catalogo',

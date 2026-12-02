@@ -28,10 +28,22 @@ export type IconName =
   | 'star-on'
   | 'refresh'
   | 'edit'
-  | 'restart';
+  | 'restart'
+  | 'close'
+  | 'chevron-down'
+  | 'chevron-left'
+  | 'chevron-right'
+  | 'chevron-up'
+  | 'expand'
+  | 'recall'
+  | 'eye'
+  | 'eye-off'
+  | 'lock'
+  | 'language';
 
 const HEART = 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z';
 const STAR = 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z';
+const EYE = 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z';
 
 function shapes(name: IconName, c: string): ReactElement {
   switch (name) {
@@ -170,6 +182,54 @@ function shapes(name: IconName, c: string): ReactElement {
           <Path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
           <Path d="M4.5 4v4.5H9" />
           <Path d="M10.5 9v6l4.5-3z" fill={c} />
+        </>
+      );
+    case 'close':
+      return <Path d="M6 6l12 12M18 6L6 18" />;
+    case 'chevron-down':
+      return <Path d="M6 9l6 6 6-6" />;
+    case 'chevron-left':
+      return <Path d="M15 6l-6 6 6 6" />;
+    case 'chevron-right':
+      return <Path d="M9 6l6 6-6 6" />;
+    case 'chevron-up':
+      return <Path d="M6 15l6-6 6 6" />;
+    case 'expand':
+      return <Path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />;
+    case 'recall':
+      return (
+        <>
+          <Path d="M9 14.5 4.5 10 9 5.5" />
+          <Path d="M4.5 10h10a5 5 0 0 1 0 10H11" />
+        </>
+      );
+    case 'eye':
+      return (
+        <>
+          <Path d={EYE} />
+          <Circle cx={12} cy={12} r={3} />
+        </>
+      );
+    case 'eye-off':
+      return (
+        <>
+          <Path d={EYE} />
+          <Circle cx={12} cy={12} r={3} />
+          <Path d="M4 4l16 16" />
+        </>
+      );
+    case 'lock':
+      return (
+        <>
+          <Rect x={4.5} y={10.5} width={15} height={10} rx={2} />
+          <Path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+        </>
+      );
+    case 'language':
+      return (
+        <>
+          <Circle cx={12} cy={12} r={9} />
+          <Path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
         </>
       );
   }

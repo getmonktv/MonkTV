@@ -70,8 +70,11 @@ export interface Platform {
   readonly fetch: typeof fetch;
   readonly kv: Kv;
   readonly secrets: SecretStore;
-  /** Newest handler first, before the focus system. Returning true consumes the key. Returns an unsubscribe. */
-  onKey(handler: (e: KeyEvent) => boolean | void): () => void;
+  /**
+   * Newest handler first, before the focus system. true consumes the key; 'focus' gives it to the focus system at once
+   * (no older handler sees it: an overlay holds the remote). Returns an unsubscribe.
+   */
+  onKey(handler: (e: KeyEvent) => boolean | 'focus' | void): () => void;
   /** Every key event, held repeats included, whoever takes it; a watcher cannot consume one. Returns an unsubscribe. */
   watchKeys(watcher: (e: KeyEvent) => void): () => void;
   /** Whether the app is shown now. */

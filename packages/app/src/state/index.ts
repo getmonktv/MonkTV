@@ -6,7 +6,7 @@ import type { SourcesState } from './sources';
 import type { UserState } from './user';
 
 export { settings, sources, user, getCatalog, useCatalog, startApp } from './app';
-export { DEFAULT_SETTINGS, type Settings } from './settings';
+export { DEFAULT_SETTINGS, groupHidden, moveGroup, orderGroups, type GroupPrefs, type Settings } from './settings';
 export { channelKey, titleKey, type ChannelSnap, type LastUsed, type UserEntry } from './user';
 export type { SourcesState } from './sources';
 

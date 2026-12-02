@@ -1,14 +1,15 @@
-// The app as a user meets it: first run, a title without sources, adding a panel, playing a film and live channels,
-// the guide, search, and every section by remote keys (1920×1080) and by clicks on a phone (390×844).
-import { expect, test, type Page } from '@playwright/test';
+// The app as a user meets it: first run, a title without sources, adding a panel, playing a film, every section by
+// remote keys (1920×1080) and by clicks on a phone (390×844), and an account whose streams are all in use. Live, the
+// Guide and Search have their own file (live.spec.ts).
+import { expect, test } from '@playwright/test';
 import {
-  PASS,
-  USER,
   addPanel,
+  backToMenu,
   expectVideoPlays,
   focusedTestId,
-  mock,
+  holdStream,
   openApp,
+  openSection,
   press,
   resetStats,
   shot,
@@ -16,36 +17,6 @@ import {
 } from './helpers';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
-
-/** Presses Back until the section menu has the focus (screens step back through their own panes first). */
-async function backToMenu(page: Page): Promise<void> {
-  for (let i = 0; i < 5; i++) {
-    const f = await focusedTestId(page);
-    if (f && f.indexOf('menu-') === 0) return;
-    await press(page, 'Escape', 1, 250);
-  }
-  expect(await focusedTestId(page)).toMatch(/^menu-/);
-}
-
-const SECTIONS = ['home', 'movies', 'series', 'live', 'guide', 'search', 'settings'] as const;
-
-/** From the menu, moves to `id` with Up/Down and opens it with OK. */
-async function openSection(page: Page, id: (typeof SECTIONS)[number]): Promise<void> {
-  await backToMenu(page);
-  const from = SECTIONS.indexOf(((await focusedTestId(page)) ?? 'menu-home').slice(5) as (typeof SECTIONS)[number]);
-  const to = SECTIONS.indexOf(id);
-  await press(page, to > from ? 'ArrowDown' : 'ArrowUp', Math.abs(to - from), 200);
-  expect(await focusedTestId(page)).toBe(`menu-${id}`);
-  await press(page, 'Enter', 1, 400);
-}
-
-/** The first title of the mock catalog's trending movies, as TMDB names it. */
-async function aMovieName(): Promise<string> {
-  const r = (await (
-    await fetch(`${mock()}/tmdb/3/trending/movie/week?api_key=tmdb-test-key&language=en-US`)
-  ).json()) as { results: { title: string }[] };
-  return r.results[0]!.title;
-}
 
 test('1. first run lands on Home with rows, no onboarding', async ({ page }) => {
   await openApp(page);
@@ -139,65 +110,6 @@ test('4. the title page lists the mock candidates; Play and a picked candidate b
   expect((await stats()).maxStreams).toBe(1);
 });
 
-test('5. Live: OK plays a channel; eight fast CH+ open one stream at a time', async ({ page }) => {
-  await openApp(page);
-  await resetStats();
-  await addPanel(page);
-  await openSection(page, 'live');
-  await expect(page.getByTestId('screen-live')).toBeVisible();
-  await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(600);
-  const focused = await focusedTestId(page);
-  expect(focused).toMatch(/^live-row-/);
-  await press(page, 'Enter', 1, 300);
-  await expectVideoPlays(page);
-  await expect(page.locator(`[data-testid="${focused}"]`)).toContainText('Live');
-  await shot(page, '05-live-playing');
-  // Zapping: eight presses 60 ms apart become one open after the keys rest.
-  const opens = (await stats()).streamOpens;
-  await press(page, 'PageUp', 8, 60);
-  await page.waitForTimeout(2500);
-  await expectVideoPlays(page, 1);
-  const s = await stats();
-  expect(s.maxStreams).toBe(1);
-  expect(s.streamOpens - opens).toBe(1);
-  await shot(page, '05-live-zapped');
-});
-
-test('6. Guide opens with channels and programmes', async ({ page }) => {
-  await openApp(page);
-  await addPanel(page);
-  await openSection(page, 'guide');
-  await expect(page.getByTestId('screen-guide')).toBeVisible();
-  await expect(page.getByTestId('guide-row-0')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId('guide-ruler')).toBeVisible();
-  await page.waitForTimeout(800);
-  await press(page, 'ArrowDown', 2);
-  await press(page, 'ArrowRight', 1, 600);
-  await shot(page, '06-guide');
-  expect((await stats()).inFlight.streams).toBe(0);
-});
-
-test('7. Search finds a title and a channel', async ({ page }) => {
-  const name = await aMovieName();
-  await openApp(page);
-  await addPanel(page);
-  await openSection(page, 'search');
-  await expect(page.getByTestId('screen-search')).toBeVisible();
-  await page.getByTestId('search-input').fill(name);
-  await expect(page.getByTestId('search-t-0')).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByTestId('search-grid')).toContainText(name);
-  await shot(page, '07-search-title');
-  await page.getByTestId('search-input').fill('Aurora');
-  await expect(page.getByTestId('search-ch-0')).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByTestId('search-ch-0')).toContainText('Aurora');
-  await shot(page, '07-search-channel');
-  // OK on the channel plays it.
-  await page.getByTestId('search-ch-0').click();
-  await expect(page.getByTestId('screen-player')).toBeVisible();
-  await expectVideoPlays(page, 1);
-});
-
 test('8. every section by remote keys, Back restores the focus, Back at the root asks before leaving', async ({
   page,
 }) => {
@@ -282,16 +194,6 @@ test('8. every section by remote keys, Back restores the focus, Back at the root
   await expect(page.getByTestId('exit-prompt')).toHaveCount(0);
 });
 
-/** Adds the mock panel with toggles (a full account, a slow release) by clicks. */
-async function addPanelWith(page: Page, toggles: string): Promise<void> {
-  const link = `${mock()}/x/${encodeURIComponent(toggles)}/get.php?username=${USER}&password=${encodeURIComponent(PASS)}&type=m3u_plus&output=ts`;
-  await page.getByTestId('menu-settings').click();
-  await page.getByTestId('settings-add').click();
-  await page.getByTestId('add-url').fill(link);
-  await page.getByTestId('add-go').click();
-  await expect(page.getByTestId('src-0')).toContainText(/Updated/, { timeout: 60_000 });
-}
-
 test('10. a click leaves the remote in charge: arrows and OK work after it, no browser focus ring', async ({
   page,
 }) => {
@@ -314,32 +216,151 @@ test('10. a click leaves the remote in charge: arrows and OK work after it, no b
   await shot(page, '10-click-then-keys');
 });
 
-test('11. a full account: a refused CH+ is shown on Live, and CH+ then leaving opens nothing behind Home', async ({
-  page,
-}) => {
+const FULL = 'maxcons=1;maxconn=1;tslag=4000';
+/** The calls to player_api without an action: the account checks (and the sync's first login). */
+const checks = async (): Promise<number> => (await stats()).apiByAction.auth ?? 0;
+
+test('11a-e, 11h. an account that looks full: the dialog asks, every answer is one open at most', async ({ page }) => {
   await openApp(page);
   await resetStats();
-  await addPanelWith(page, 'maxcons=1;maxconn=1;tslag=4000');
+  await addPanel(page, 'click', FULL);
   await page.getByTestId('menu-live').click();
   await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(800);
   await press(page, 'Enter', 1, 300);
   await expectVideoPlays(page, 1);
-  // The panel still counts the first stream: the next one is refused, and the user reads it where they look.
-  await press(page, 'PageUp', 1, 100);
-  await expect(page.getByTestId('live-failure')).toBeVisible({ timeout: 15_000 });
-  await shot(page, '11-live-refused');
-  expect((await stats()).maxStreams).toBe(1);
-  // Once the panel forgot it: CH+ and leave at once. The pending zap dies with the screen.
-  await page.waitForTimeout(5000);
+  expect((await stats()).streamOpens).toBe(1);
+
+  await test.step('11a: CH+ right after our own stream: the panel still counts it, the dialog asks', async () => {
+    await press(page, 'PageUp', 1, 100);
+    await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('inuse-dialog')).toContainText('1 of 1');
+    await expect(page.getByTestId('inuse-dialog')).toContainText('probably the one you just left');
+    await expect.poll(() => focusedTestId(page)).toBe('inuse-open');
+    expect((await stats()).streamOpens).toBe(1);
+    await shot(page, '11a-inuse-dialog');
+  });
+
+  await test.step('11b: Open anyway, the panel refuses: shown, never retried', async () => {
+    await press(page, 'Enter', 1, 300);
+    await expect(page.getByTestId('inuse-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('live-failure')).toContainText('may be in use', { timeout: 15_000 });
+    expect((await stats()).stream458).toBe(1);
+    const opens = (await stats()).streamOpens;
+    await page.waitForTimeout(5000);
+    const s = await stats();
+    expect(s.streamOpens).toBe(opens);
+    expect(s.stream458).toBe(1);
+  });
+
+  // Another device holds the only stream now, whatever the panel's lag.
+  const other = await holdStream();
+  await test.step('11c: Cancel (Back): nothing opens, Live says the account is in use', async () => {
+    const opens = (await stats()).streamOpens;
+    const before = await checks();
+    await press(page, 'PageUp', 1, 100);
+    await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
+    await press(page, 'Escape', 1, 300);
+    await expect(page.getByTestId('inuse-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('live-failure')).toContainText('Nothing was opened');
+    expect((await stats()).streamOpens).toBe(opens);
+    expect((await checks()) - before).toBe(1);
+  });
+
+  await test.step('11d: Retry once the account is free: it plays', async () => {
+    await press(page, 'PageUp', 1, 100);
+    await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
+    other.release();
+    // The test only: the panel forgets the other stream after its lag.
+    await page.waitForTimeout(4500);
+    await page.getByTestId('inuse-retry').click();
+    await expect(page.getByTestId('inuse-dialog')).toHaveCount(0);
+    await expectVideoPlays(page, 1);
+    expect((await stats()).maxStreams).toBe(1);
+  });
+
+  await test.step('11e: CH± through the dialog never zaps twice; the arrows stay inside it', async () => {
+    // Our own stream just closed: the panel counts it for 4 s more.
+    await press(page, 'PageUp', 1, 100);
+    await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
+    const opens = (await stats()).streamOpens;
+    await press(page, 'ArrowUp', 1, 200);
+    await press(page, 'ArrowDown', 1, 200);
+    expect(await focusedTestId(page)).toMatch(/^inuse-/);
+    await expect(page.getByTestId('inuse-dialog')).toBeVisible();
+    // CH+ answers for the dialog: it goes, and comes back for the next channel (still counted).
+    await press(page, 'PageUp', 1, 0);
+    await expect(page.getByTestId('inuse-dialog')).toHaveCount(0, { timeout: 2000 });
+    await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
+    expect((await stats()).streamOpens).toBe(opens);
+  });
+
+  await test.step('11h: hidden while asking opens nothing; then Back and leaving close everything', async () => {
+    const opens = (await stats()).streamOpens;
+    const setHidden = (hidden: boolean) =>
+      page.evaluate((h) => {
+        Object.defineProperty(document, 'visibilityState', {
+          configurable: true,
+          get: () => (h ? 'hidden' : 'visible'),
+        });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, hidden);
+    await setHidden(true);
+    await page.waitForTimeout(1000);
+    await setHidden(false);
+    await expect(page.getByTestId('inuse-dialog')).toBeVisible();
+    // The dialog covers the menu: a tap on a tab lands on the dialog's scrim while it asks.
+    const tab = (await page.getByTestId('menu-home').boundingBox())!;
+    expect(
+      await page.evaluate(
+        ([x, y]) => !!document.elementFromPoint(x!, y!)?.closest('[data-testid="inuse-dialog"]'),
+        [tab.x + tab.width / 2, tab.y + tab.height / 2],
+      ),
+    ).toBe(true);
+    await press(page, 'Escape', 1, 300);
+    await expect(page.getByTestId('inuse-dialog')).toHaveCount(0);
+    await page.getByTestId('menu-home').click();
+    await expect(page.getByTestId('screen-home')).toBeVisible();
+    await page.waitForTimeout(1500);
+    const s = await stats();
+    expect(s.streamOpens).toBe(opens);
+    expect(s.inFlight.streams).toBe(0);
+    expect(s.maxStreams).toBeLessThanOrEqual(1);
+  });
+});
+
+test('11g. a title on an account someone else uses: the dialog says so; Cancel shows the error with Try again', async ({
+  page,
+}) => {
+  await openApp(page);
+  await addPanel(page, 'click', FULL);
   await resetStats();
-  await press(page, 'PageUp', 1, 0);
-  await page.getByTestId('menu-home').click();
-  await page.waitForTimeout(3000);
-  await expect(page.getByTestId('screen-home')).toBeVisible();
-  const s = await stats();
-  expect(s.streamOpens).toBe(0);
-  expect(s.inFlight.streams).toBe(0);
+  const other = await holdStream();
+  try {
+    // By keys, like a remote: Home's Info, then Play.
+    await page.getByTestId('menu-home').click();
+    await expect(page.getByTestId('home-play')).toBeVisible();
+    await page.waitForTimeout(700);
+    await press(page, 'ArrowRight');
+    expect(await focusedTestId(page)).toBe('home-info');
+    await press(page, 'Enter', 1, 600);
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await expect.poll(() => focusedTestId(page)).toBe('title-play');
+    await press(page, 'Enter', 1, 300);
+    await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('inuse-dialog')).toContainText('someone may be watching on another device');
+    await expect.poll(() => focusedTestId(page)).toBe('inuse-retry');
+    expect((await stats()).streamOpens).toBe(1);
+    await shot(page, '11g-inuse-title');
+    await press(page, 'Escape', 1, 300);
+    await expect(page.getByTestId('inuse-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('screen-player')).toContainText('Your account is in use');
+    await expect.poll(() => focusedTestId(page)).toBe('player-retry');
+    expect((await stats()).streamOpens).toBe(1);
+  } finally {
+    other.release();
+  }
 });
 
 test('12. hidden closes the stream and nothing opens while hidden', async ({ page }) => {
@@ -370,7 +391,7 @@ test('12. hidden closes the stream and nothing opens while hidden', async ({ pag
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('9. every section by taps at 390×844, add a source, play', async ({ page }) => {
+  test('9. @phone every section by taps at 390×844, add a source, play', async ({ page }) => {
     await openApp(page);
     await expect(page.getByTestId('tabs')).toBeVisible();
     await page.waitForTimeout(800);
@@ -382,10 +403,16 @@ test.describe('phone', () => {
     await shot(page, '09-phone-title');
     await page.getByTestId('title-play').click();
     await expect(page.getByTestId('title-add-sheet')).toBeVisible();
-    // The sheet ends above the tabs.
-    const sheet = await page.getByTestId('title-add-go').boundingBox();
-    const tabs = await page.getByTestId('tabs').boundingBox();
-    expect(sheet!.y + sheet!.height).toBeLessThanOrEqual(tabs!.y);
+    // The sheet covers the tabs: a tap there lands on the sheet's scrim, not on a tab.
+    const tabs = (await page.getByTestId('tabs').boundingBox())!;
+    expect(
+      await page.evaluate(
+        ([x, y]) => !!document.elementFromPoint(x!, y!)?.closest('[data-testid="title-add-sheet"]'),
+        [tabs.x + tabs.width / 2, tabs.y + tabs.height / 2],
+      ),
+    ).toBe(true);
+    const go = (await page.getByTestId('title-add-go').boundingBox())!;
+    expect(go.y + go.height).toBeLessThanOrEqual(844);
     await shot(page, '09-phone-add-sheet');
     await page.getByTestId('title-add-go').click();
     await expect(page.getByTestId('settings-add-sheet')).toBeVisible();
@@ -394,36 +421,13 @@ test.describe('phone', () => {
     await addPanel(page, 'keys');
     await shot(page, '09-phone-settings');
 
-    for (const id of ['movies', 'series', 'live', 'search'] as const) {
+    for (const id of ['movies', 'series', 'search'] as const) {
       await page.getByTestId(`menu-${id}`).click();
-      await expect(page.getByTestId(`screen-${id === 'movies' || id === 'series' ? 'browse' : id}`)).toBeVisible();
-      if (id === 'live')
-        await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId(`screen-${id === 'search' ? id : 'browse'}`)).toBeVisible();
       if (id === 'movies') await expect(page.getByTestId('browse-cell-0')).toBeVisible();
       await page.waitForTimeout(700);
       await shot(page, `09-phone-${id}`);
     }
-
-    // Phones have six tabs: the Guide opens from Live, which stays the active tab.
-    await page.getByTestId('menu-live').click();
-    await page.getByTestId('live-guide').click();
-    await expect(page.getByTestId('screen-guide')).toBeVisible();
-    await expect(page.getByTestId('menu-live')).toHaveAttribute('aria-selected', 'true');
-    await page.waitForTimeout(700);
-    await shot(page, '09-phone-guide');
-    await expect(page.getByTestId('menu-guide')).toHaveCount(0);
-
-    // A channel plays full screen from a tap; Back returns to Live.
-    await page.getByTestId('menu-live').click();
-    await page.locator('[data-testid^="live-row-"]').first().click();
-    await expect(page.getByTestId('screen-player')).toBeVisible();
-    await expectVideoPlays(page, 1);
-    await shot(page, '09-phone-live-player');
-    // A tap shows the controls when they are hidden.
-    if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
-      await page.getByTestId('player-tap').click();
-    await page.getByTestId('player-back').click();
-    await expect(page.getByTestId('screen-live')).toBeVisible();
 
     // A film: the title's sources, a candidate, video.
     await page.getByTestId('menu-home').click();
@@ -432,9 +436,59 @@ test.describe('phone', () => {
     const candidate = page.locator('[data-testid^="title-src-0-"]').first();
     await expect(candidate).toBeVisible({ timeout: 30_000 });
     await shot(page, '09-phone-sources');
+    // WebKit's <video> takes two connections for a progressive file (engine.ts overlapsRanges): Safari on the web
+    // says so instead of playing the film. The native iPhone app plays it with mpv.
+    if (test.info().project.name === 'webkit-iphone') {
+      await expect(candidate).toContainText('This device cannot play MP4 files');
+      return;
+    }
     await candidate.click();
     await expectVideoPlays(page);
     await shot(page, '09-phone-video');
+    expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
+  });
+
+  test('11p. @phone a second channel within seconds: the dialog is over everything, its buttons fit', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addPanel(page, 'click', FULL);
+    await resetStats();
+    await page.getByTestId('menu-live').click();
+    const rows = page.locator('[data-testid^="live-row-"]');
+    await expect(rows.first()).toBeVisible({ timeout: 30_000 });
+    await rows.nth(0).click();
+    await expect(page.getByTestId('screen-player')).toBeVisible();
+    await expectVideoPlays(page, 1);
+    if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
+      await page.getByTestId('player-tap').click();
+    await page.getByTestId('player-back').click();
+    await expect(page.getByTestId('screen-live')).toBeVisible();
+    await rows.nth(1).click();
+    await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
+    const boxes = await Promise.all(
+      ['inuse-retry', 'inuse-open', 'inuse-cancel'].map(async (id) => (await page.getByTestId(id).boundingBox())!),
+    );
+    for (const b of boxes) {
+      expect(b.x).toBeGreaterThanOrEqual(0);
+      expect(b.y).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width).toBeLessThanOrEqual(390);
+      expect(b.y + b.height).toBeLessThanOrEqual(844);
+      expect(b.height).toBeGreaterThanOrEqual(44);
+    }
+    // Stacked, full width.
+    expect(boxes[1]!.y).toBeGreaterThan(boxes[0]!.y + boxes[0]!.height - 1);
+    expect(boxes[2]!.y).toBeGreaterThan(boxes[1]!.y + boxes[1]!.height - 1);
+    // Over the video: the centre of the screen belongs to the dialog's layer.
+    expect(
+      await page.evaluate(() => !!document.elementFromPoint(195, 60)?.closest('[data-testid="inuse-dialog"]')),
+    ).toBe(true);
+    expect((await stats()).streamOpens).toBe(1);
+    await shot(page, '11p-inuse-phone');
+    await page.getByTestId('inuse-open').click();
+    await expect(page.getByTestId('screen-player')).toContainText('Your provider refused the stream', {
+      timeout: 15_000,
+    });
     expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
   });
 });

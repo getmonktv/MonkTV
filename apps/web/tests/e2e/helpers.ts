@@ -7,9 +7,10 @@ export const mock = (): string => process.env.MONKTV_E2E_MOCK!;
 /** Synthetic mock credentials (tests/iptv-mock defaults), never real ones. */
 export const USER = 'u1',
   PASS = 'p@ss/1';
-/** The panel link a user pastes: get.php with the credentials in it. */
-export const panelLink = (): string =>
-  `${mock()}/get.php?username=${USER}&password=${encodeURIComponent(PASS)}&type=m3u_plus&output=ts`;
+/** The panel link a user pastes: get.php with the credentials in it. `toggles`: the mock's behaviour switches
+ *  (tests/iptv-mock, e.g. 'maxcons=1;tslag=4000'). */
+export const panelLink = (toggles?: string): string =>
+  `${mock()}${toggles ? `/x/${encodeURIComponent(toggles)}` : ''}/get.php?username=${USER}&password=${encodeURIComponent(PASS)}&type=m3u_plus&output=ts`;
 
 const SHOTS = process.env.MONKTV_E2E_SHOTS || join(process.cwd(), 'test-results', 'e2e-shots');
 mkdirSync(SHOTS, { recursive: true });
@@ -98,6 +99,8 @@ export async function focusedTestId(page: Page): Promise<string | null> {
 export interface MockStats {
   maxStreams: number;
   streamOpens: number;
+  /** Streams the panel refused because the account was full (maxconn). */
+  stream458: number;
   inFlight: { api: number; streams: number };
   apiByAction: Record<string, number>;
 }
@@ -125,19 +128,73 @@ export async function expectVideoPlays(page: Page, seconds = 1.5): Promise<void>
   expect(box.h).toBeGreaterThan(150);
 }
 
-/** Settings → Add a source → paste the panel link → Add. Clicks (touch-like) or keys (remote). */
-export async function addPanel(page: Page, by: 'click' | 'keys' = 'click'): Promise<void> {
+/** Settings, where the sources are. */
+export async function openSettings(page: Page): Promise<void> {
+  await page.getByTestId('menu-settings').click();
+  await expect(page.getByTestId('screen-settings')).toBeVisible();
+}
+
+/** Settings → Add a source → the link (and a guide link) → Add, by clicks. Stops where the form asks for more. */
+export async function addSource(page: Page, url: string, guide?: string): Promise<void> {
+  await openSettings(page);
+  await page.getByTestId('settings-add').click();
+  await page.getByTestId('add-url').fill(url);
+  if (guide) {
+    await page.getByTestId('add-guide').click();
+    await page.getByTestId('add-epg').fill(guide);
+  }
+  await page.getByTestId('add-go').click();
+}
+
+/** Adds the mock panel (with the mock's `toggles`) and waits for its first sync. Clicks (touch-like), or keys (remote)
+ *  in an add form that is already open. */
+export async function addPanel(page: Page, by: 'click' | 'keys' = 'click', toggles?: string): Promise<void> {
   if (by === 'click') {
-    await page.getByTestId('menu-settings').click();
-    await page.getByTestId('settings-add').click();
-    await page.getByTestId('add-url').fill(panelLink());
-    await page.getByTestId('add-go').click();
+    await addSource(page, panelLink(toggles));
   } else {
-    await page.getByTestId('add-url').fill(panelLink());
+    await page.getByTestId('add-url').fill(panelLink(toggles));
     await press(page, 'ArrowDown');
     await press(page, 'Enter');
   }
   await expect(page.getByTestId('src-0')).toBeVisible({ timeout: 30_000 });
   // The first sync: the row says when it last updated.
   await expect(page.getByTestId('src-0')).toContainText(/Updated|aggiornamento/, { timeout: 60_000 });
+}
+
+/** Another device watching on the same account: a stream of the mock held open until `release()`. */
+export async function holdStream(id = '10009'): Promise<{ release(): void }> {
+  const ctl = new AbortController();
+  const res = await fetch(`${mock()}/live/${USER}/${encodeURIComponent(PASS)}/${id}.ts`, { signal: ctl.signal });
+  await res.body!.getReader().read();
+  return { release: () => ctl.abort() };
+}
+
+/** Presses Back until the section menu has the focus (screens step back through their own panes first). */
+export async function backToMenu(page: Page): Promise<void> {
+  for (let i = 0; i < 5; i++) {
+    const f = await focusedTestId(page);
+    if (f && f.indexOf('menu-') === 0) return;
+    await press(page, 'Escape', 1, 250);
+  }
+  expect(await focusedTestId(page)).toMatch(/^menu-/);
+}
+
+export const SECTIONS = ['home', 'movies', 'series', 'live', 'guide', 'search', 'settings'] as const;
+
+/** From the menu, moves to `id` with Up/Down and opens it with OK. */
+export async function openSection(page: Page, id: (typeof SECTIONS)[number]): Promise<void> {
+  await backToMenu(page);
+  const from = SECTIONS.indexOf(((await focusedTestId(page)) ?? 'menu-home').slice(5) as (typeof SECTIONS)[number]);
+  const to = SECTIONS.indexOf(id);
+  await press(page, to > from ? 'ArrowDown' : 'ArrowUp', Math.abs(to - from), 200);
+  expect(await focusedTestId(page)).toBe(`menu-${id}`);
+  await press(page, 'Enter', 1, 400);
+}
+
+/** The first title of the mock catalog's trending movies, as TMDB names it. */
+export async function aMovieName(): Promise<string> {
+  const r = (await (
+    await fetch(`${mock()}/tmdb/3/trending/movie/week?api_key=tmdb-test-key&language=en-US`)
+  ).json()) as { results: { title: string }[] };
+  return r.results[0]!.title;
 }

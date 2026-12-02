@@ -1,14 +1,26 @@
 // The play controller: the only app code that calls playback.open. It walks the user's sources in order for a title,
-// opens one candidate at a time, coalesces CH± presses into one open, and saves progress while something plays.
+// opens one candidate at a time, asks the user before opening on an account that looks full, coalesces CH± and recall
+// presses into one open, and saves progress while something plays.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Catalog, Title, TitleDetail } from '@monktv/catalog';
+import { StreamError } from '@monktv/player/types';
 import type { FailReason, Format, OpenResult, Playback, PlaybackState, Stream, Support } from '@monktv/player/types';
-import type { Candidate, Channel, FindListener, FindResult, Programme, Source, TitleQuery } from '@monktv/sources';
+import type {
+  Candidate,
+  Channel,
+  FindListener,
+  FindResult,
+  InUse,
+  Programme,
+  Source,
+  TitleQuery,
+} from '@monktv/sources';
 import { channelKey, titleKey, type UserStore } from '../state/user';
 
 /** What the UI says when playing stops; strings in play/strings.ts. 'refused-shared': refused by a source whose account
- *  allows a fixed number of streams (Source.limited), so it may be in use elsewhere. */
-export type PlayMessage = FailReason | 'no-sources' | 'nothing-found' | 'refused-shared';
+ *  allows a fixed number of streams (Source.limited), so it may be in use elsewhere. 'in-use': the account looked full
+ *  before anything was opened, and the user chose Cancel. */
+export type PlayMessage = FailReason | 'no-sources' | 'nothing-found' | 'refused-shared' | 'in-use';
 
 export type Playing =
   | {
@@ -33,7 +45,22 @@ export interface PlayState {
   /** Why playing stopped, and what was playing (or opening) then: screens show it where that item is, and "Try again"
    *  opens it again. `detail` is the player's English diagnostic: for logs, never shown. */
   failure?: PlayFailure;
+  /** Waiting for the user's answer to `answer`. `working` stays true; nothing is open. */
+  ask?: InUseAsk;
+  /** The live channel that opened before the current one (recall, '0'). */
+  previous?: { channel: Channel; sourceName: string };
 }
+
+/** The account looked full before anything was opened: the UI asks, then calls `answer`. */
+export interface InUseAsk {
+  /** What would open (also `PlayState.playing` meanwhile). */
+  item: Playing;
+  active: number;
+  max: number;
+  /** A stream of this app from that source played less than 30 s ago: the count is probably that one. */
+  recent: boolean;
+}
+export type InUseAnswer = 'retry' | 'open' | 'cancel';
 
 export interface PlayFailure {
   message: PlayMessage;
@@ -65,8 +92,12 @@ export interface PlayDeps {
   /** Runs right before every open (stops a sync). */
   beforeOpen?(): void;
   catalog?(): Catalog;
+  /** Settings › Playback "Check the account first". Read at every open. Default: true. */
+  checkInUse?(): boolean;
   zapRestMs?: number;
   progressMs?: number;
+  /** Tests. */
+  now?(): number;
 }
 
 export interface PlayController extends StoreApi<PlayState> {
@@ -87,8 +118,17 @@ export interface PlayController extends StoreApi<PlayState> {
   playChannel(source: Source, channel: Channel, catchup?: Programme): Promise<PlayOutcome>;
   /** The channels CH± walks, in the order the user sees them. A title play clears it. */
   setZapList(list: ReadonlyArray<{ source: Source; channel: Channel }>): void;
-  /** CH+ (1) or CH− (−1), only while a live channel plays, opens or has just failed. False when there is nothing to zap. */
+  /** CH+ (1) or CH− (−1), only while a live channel plays, opens or has just failed. False when there is nothing to zap.
+   *  Opens once the keys rest; back where it started, nothing opens. */
   zap(by: 1 | -1): boolean;
+  /** The previous live channel (recall, '0'), opened once the keys rest like CH±; presses in a burst go back and forth.
+   *  False when no live channel plays, opens or failed, or there is no previous one. */
+  recall(): boolean;
+  /** The user's answer to `ask`. Ignored when nothing is asked. */
+  answer(a: InUseAnswer): void;
+  /** What the UI says for a failure the player reported by itself (a drop, the gate's reopen): 'refused' from a source
+   *  with a stream limit becomes 'refused-shared'. */
+  message(reason: FailReason): PlayMessage;
   /** The episode after the one playing, from the catalog. */
   nextEpisode(): Promise<EpisodeRef | undefined>;
   /** Plays the next episode, preferring the last source and release group. */
@@ -98,6 +138,12 @@ export interface PlayController extends StoreApi<PlayState> {
 }
 
 const IDLE: readonly PlaybackState['status'][] = ['idle', 'ended', 'failed'];
+/** Providers count a closed stream for up to 17 s (measured). Only the dialog's wording and focus use this: it is never
+ *  waited for. */
+const RECENT_MS = 30_000;
+
+type Zap = { source: Source; channel: Channel };
+const same = (a: Zap, b: Zap): boolean => a.source.entry.id === b.source.entry.id && a.channel.id === b.channel.id;
 
 interface Deferred<T> {
   promise: Promise<T>;
@@ -128,12 +174,20 @@ export function createPlayController(d: PlayDeps): PlayController {
   const store = createStore<PlayState>(() => ({ working: false }));
   const zapRestMs = d.zapRestMs ?? 350;
   const progressMs = d.progressMs ?? 10000;
+  const now = d.now ?? (() => Date.now());
   /** Bumped by every new request: an older walk stops at its next step. */
   let gen = 0;
   let walk: AbortController | undefined;
-  let zapList: ReadonlyArray<{ source: Source; channel: Channel }> = [];
+  let zapList: ReadonlyArray<Zap> = [];
+  /** Where CH± or recall points while the keys rest; `zapAt` caches its index in the zap list. */
+  let pending: Zap | undefined;
   let zapAt: number | undefined;
   let zapTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The live channel that opened last, and the one before it (a different one). */
+  let cur: Zap | undefined, prev: Zap | undefined;
+  /** The source of the stream that opened last, and when it last played (`recent`). */
+  let held: { sourceId: string; at: number } | undefined;
+  let asking: Deferred<InUseAnswer | 'superseded'> | undefined;
   /** The title asked for by the current request (none for a channel). */
   let request: TitleRequest | undefined;
   /** Sources whose accounts allow a fixed number of streams, among those played from. */
@@ -145,9 +199,31 @@ export function createPlayController(d: PlayDeps): PlayController {
   const cancelZap = (): void => {
     if (zapTimer !== undefined) clearTimeout(zapTimer);
     zapTimer = undefined;
-    zapAt = undefined;
+    pending = zapAt = undefined;
+  };
+  /** Ends the question: the user's answer, or 'superseded' (a new request, CH±, stop). */
+  const settle = (a: InUseAnswer | 'superseded'): void => {
+    const q = asking;
+    if (!q) return;
+    asking = undefined;
+    store.setState({ ask: undefined });
+    q.resolve(a);
+  };
+  function ask(item: Playing, u: InUse): Promise<InUseAnswer | 'superseded'> {
+    settle('superseded');
+    const q = (asking = deferred<InUseAnswer | 'superseded'>());
+    const recent = !!held && held.sourceId === item.sourceId && now() - held.at < RECENT_MS;
+    store.setState({ ask: { item, active: u.active, max: u.max, recent } });
+    return q.promise;
+  }
+  /** 'refused' from a source with a stream limit (IPTV) says the account may be in use. */
+  const messageOf = (reason: FailReason): PlayMessage => {
+    const st = store.getState();
+    const item = st.playing ?? st.failure?.item;
+    return reason === 'refused' && item && limited.has(item.sourceId) ? 'refused-shared' : reason;
   };
   const begin = (req?: TitleRequest): number => {
+    settle('superseded');
     request = req;
     walk?.abort();
     walk = undefined;
@@ -156,8 +232,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     return ++gen;
   };
   const fail = (g: number, reason: PlayMessage, detail?: string): PlayOutcome => {
-    const item = store.getState().playing;
-    const message: PlayMessage = reason === 'refused' && item && limited.has(item.sourceId) ? 'refused-shared' : reason;
+    const message: PlayMessage = reason === 'refused' ? messageOf(reason) : reason;
     if (g === gen) {
       const what = store.getState().playing;
       store.setState({
@@ -182,6 +257,50 @@ export function createPlayController(d: PlayDeps): PlayController {
     return d.playback.open(resolve);
   };
   const usable = (c: Candidate): boolean => c.sure && (!c.format || d.support(c.format) !== 'no');
+
+  type Checked = OpenResult | { ok: false; cancelled: true };
+  /**
+   * One open of `item` from `source`. With the check on, an account whose provider counts every stream in use is asked
+   * about first: nothing opens without the user's answer, and each answer is one new open. `unchecked`: the sources the
+   * user chose "Open anyway" for, in this request.
+   */
+  async function openChecked(
+    g: number,
+    source: Source,
+    item: Playing,
+    build: (signal: AbortSignal) => Promise<Stream>,
+    unchecked: Set<string>,
+  ): Promise<Checked> {
+    let check = !!source.inUse && (d.checkInUse?.() ?? true) && !unchecked.has(source.entry.id);
+    for (;;) {
+      // An object: TypeScript does not follow assignments made inside the closure.
+      const seen: { full?: InUse } = {};
+      store.setState({ playing: item });
+      const res = await open(async (signal) => {
+        if (check) {
+          const u = await source.inUse!(signal);
+          if (u && u.active >= u.max) {
+            seen.full = u;
+            throw new StreamError(
+              'refused',
+              `The provider counts ${u.active} of ${u.max} streams in use; nothing was opened`,
+            );
+          }
+        }
+        return build(signal);
+      });
+      if (res.ok) held = { sourceId: source.entry.id, at: now() };
+      if (g !== gen || !seen.full || res.ok || 'superseded' in res) return res;
+      const a = await ask(item, seen.full);
+      if (a === 'superseded') return { ok: false, superseded: true };
+      if (a === 'cancel') return { ok: false, cancelled: true };
+      if (a === 'open') {
+        unchecked.add(source.entry.id);
+        check = false;
+      }
+      // 'retry': again with the check on (one API call, pressed by the user).
+    }
+  }
 
   async function playTitle(
     title: Title | TitleDetail,
@@ -218,6 +337,7 @@ export function createPlayController(d: PlayDeps): PlayController {
       .catch(() => undefined)
       .then(() => results.forEach((x) => x.resolve(null)));
     const startAt = fromStart ? undefined : d.user.resumeAt(userKey);
+    const unchecked = new Set<string>();
     let lastFailure: { reason: FailReason; detail: string } | undefined;
     try {
       for (let i = 0; i < list.length; i++) {
@@ -247,11 +367,16 @@ export function createPlayController(d: PlayDeps): PlayController {
             ...(season !== undefined ? { season } : {}),
             ...(episode !== undefined ? { episode } : {}),
           };
-          store.setState({ playing });
-          const res = await open(async (signal) => {
-            const s = await source.stream(c.key, signal);
-            return startAt !== undefined && !s.live ? { ...s, startAt } : s;
-          });
+          const res = await openChecked(
+            g,
+            source,
+            playing,
+            async (signal) => {
+              const s = await source.stream(c.key, signal);
+              return startAt !== undefined && !s.live ? { ...s, startAt } : s;
+            },
+            unchecked,
+          );
           if (g !== gen) return superseded(g);
           if (res.ok) {
             store.setState({ working: false });
@@ -265,6 +390,7 @@ export function createPlayController(d: PlayDeps): PlayController {
             return { ok: true };
           }
           if ('superseded' in res) return superseded(g);
+          if ('cancelled' in res) return fail(g, 'in-use');
           lastFailure = res.failure;
           const reason = res.failure.reason;
           if (reason === 'not-found' || reason === 'unsupported') continue;
@@ -283,11 +409,11 @@ export function createPlayController(d: PlayDeps): PlayController {
   async function single(
     g: number,
     playing: Playing,
-    resolve: (signal: AbortSignal) => Promise<Stream>,
+    source: Source,
+    build: (signal: AbortSignal) => Promise<Stream>,
     after?: () => void,
   ): Promise<PlayOutcome> {
-    store.setState({ playing });
-    const res = await open(resolve);
+    const res = await openChecked(g, source, playing, build, new Set());
     if (g !== gen) return superseded(g);
     if (res.ok) {
       store.setState({ working: false });
@@ -295,8 +421,58 @@ export function createPlayController(d: PlayDeps): PlayController {
       return { ok: true };
     }
     if ('superseded' in res) return superseded(g);
+    if ('cancelled' in res) return fail(g, 'in-use');
     return fail(g, res.failure.reason, res.failure.detail);
   }
+
+  /** A live channel opened: it becomes the current one, and the one before it the previous. */
+  function moved(t: Zap): void {
+    if (cur && same(cur, t)) return;
+    prev = cur;
+    cur = t;
+    store.setState({ previous: prev ? { channel: prev.channel, sourceName: prev.source.entry.name } : undefined });
+  }
+
+  /** One open of `t` once the keys rest: a burst of presses costs one connection. Back where it started (CH+ CH−, 0 0):
+   *  nothing opens. */
+  function schedule(t: Zap): void {
+    if (asking) {
+      // The question was about the channel being left.
+      settle('superseded');
+      ++gen;
+    }
+    pending = t;
+    store.setState({ zapping: { channel: t.channel, sourceName: t.source.entry.name } });
+    if (zapTimer !== undefined) clearTimeout(zapTimer);
+    zapTimer = setTimeout(() => {
+      zapTimer = undefined;
+      const x = pending;
+      pending = zapAt = undefined;
+      if (!x) return;
+      const st = store.getState(),
+        p = st.playing;
+      if (
+        p &&
+        !st.working &&
+        !st.failure &&
+        p.kind === 'channel' &&
+        !p.catchup &&
+        p.sourceId === x.source.entry.id &&
+        p.channel.id === x.channel.id
+      ) {
+        store.setState({ zapping: undefined });
+        return;
+      }
+      void playChannel(x.source, x.channel);
+    }, zapRestMs);
+  }
+
+  /** The live channel that plays, opens or just failed; undefined over a film or catch-up. */
+  const liveItem = (): Extract<Playing, { kind: 'channel' }> | undefined => {
+    const st = store.getState();
+    const p = st.playing ?? st.failure?.item;
+    return p && p.kind === 'channel' && !p.catchup ? p : undefined;
+  };
 
   const playChannel = (source: Source, channel: Channel, catchup?: Programme): Promise<PlayOutcome> => {
     const g = begin();
@@ -309,7 +485,15 @@ export function createPlayController(d: PlayDeps): PlayController {
       sourceName: source.entry.name,
       ...(catchup ? { catchup } : {}),
     };
-    return single(g, playing, (signal) => source.stream(channel.id, signal, catchup));
+    return single(
+      g,
+      playing,
+      source,
+      (signal) => source.stream(channel.id, signal, catchup),
+      () => {
+        if (!catchup) moved({ source, channel });
+      },
+    );
   };
 
   // ── Progress ──
@@ -323,8 +507,12 @@ export function createPlayController(d: PlayDeps): PlayController {
       ...(p.season !== undefined ? { season: p.season, episode: p.episode } : {}),
     });
   };
+  let wasPlaying = false;
   d.playback.subscribe((s) => {
     const playingNow = s.status === 'playing' || s.status === 'paused' || s.status === 'buffering';
+    // The last stream that opened played until now (or until it stopped).
+    if (held && (playingNow || wasPlaying)) held.at = now();
+    wasPlaying = playingNow;
     if (playingNow && progressTimer === undefined) progressTimer = setInterval(saveProgress, progressMs);
     if (!playingNow && progressTimer !== undefined) {
       clearInterval(progressTimer);
@@ -384,6 +572,7 @@ export function createPlayController(d: PlayDeps): PlayController {
       return single(
         g,
         playing,
+        source,
         async (signal) => {
           const s = await source.stream(candidate.key, signal);
           return startAt !== undefined && !s.live ? { ...s, startAt } : s;
@@ -403,30 +592,33 @@ export function createPlayController(d: PlayDeps): PlayController {
       );
     },
     playChannel,
-    setZapList(list: ReadonlyArray<{ source: Source; channel: Channel }>) {
+    setZapList(list: ReadonlyArray<Zap>) {
       zapList = list;
     },
     zap(by: 1 | -1) {
       const n = zapList.length;
-      const st = store.getState();
-      const p = st.playing ?? st.failure?.item;
+      const p = liveItem();
       // Only from a live channel: never over a film, and never from a list another screen left behind.
-      if (!n || !p || p.kind !== 'channel' || p.catchup) return false;
+      if (!n || !p) return false;
+      const from = pending;
       if (zapAt === undefined)
-        zapAt = zapList.findIndex((z) => z.source.entry.id === p.sourceId && z.channel.id === p.channel.id);
+        zapAt = zapList.findIndex(
+          from ? (z) => same(z, from) : (z) => z.source.entry.id === p.sourceId && z.channel.id === p.channel.id,
+        );
       zapAt = ((zapAt < 0 ? (by > 0 ? -1 : 0) : zapAt) + by + n) % n;
-      const target = zapList[zapAt]!;
-      store.setState({ zapping: { channel: target.channel, sourceName: target.source.entry.name } });
-      if (zapTimer !== undefined) clearTimeout(zapTimer);
-      // One open after the keys rest: a burst of presses costs one connection.
-      zapTimer = setTimeout(() => {
-        zapTimer = undefined;
-        const t = zapList[zapAt ?? -1];
-        zapAt = undefined;
-        if (t) void playChannel(t.source, t.channel);
-      }, zapRestMs);
+      schedule(zapList[zapAt]!);
       return true;
     },
+    recall() {
+      if (!liveItem() || !prev || !cur) return false;
+      // A burst of presses goes back and forth; the pending target decides the direction.
+      const to = pending && same(pending, prev) ? cur : prev;
+      zapAt = undefined;
+      schedule(to);
+      return true;
+    },
+    answer: settle,
+    message: messageOf,
     nextEpisode,
     async playNext() {
       const p = store.getState().playing;
@@ -438,6 +630,7 @@ export function createPlayController(d: PlayDeps): PlayController {
       });
     },
     async stop() {
+      settle('superseded');
       saveProgress();
       ++gen;
       walk?.abort();

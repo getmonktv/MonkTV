@@ -1,6 +1,8 @@
-// The app root: platform Root → the one VideoSurface (full screen, under everything, never unmounted) → the top screen
-// (transparent only when it wants the video behind it) → the section menu → toasts and the exit prompt.
+// The app root: platform Root → the one VideoSurface (under everything, never unmounted) → the top screen (transparent
+// only when it wants the video behind it) → the section menu → the overlay layer (sheets, dialogs, the account-in-use
+// question) → toasts and the exit prompt.
 import { Suspense, useCallback, useEffect, useLayoutEffect, useState, type ReactElement } from 'react';
+import type { Key } from '@monktv/platform/types';
 import { View } from 'react-native';
 import {
   FocusContext,
@@ -13,14 +15,17 @@ import { platform, Root } from '../platform';
 import { VideoSurface } from '@monktv/player';
 import { useStrings } from '../i18n';
 import { nav, useNav, useTop, type NavEntry } from '../nav';
-import { player } from '../play';
+import { player, usePlay } from '../play';
 import { startApp } from '../state';
+import { Button } from '../ui/Button';
 import { startKeyRest } from '../ui/keyRest';
+import { LayerHost } from '../ui/Layer';
+import { Dialog } from '../ui/Sheet';
 import { color, scrim, useUi } from '../ui/theme';
 import { Text } from '../ui/Text';
 import { Toasts } from '../ui/Toast';
 import { Menu } from './Menu';
-import { routes, type Route } from './routes';
+import { menuOn, routes, type Route } from './routes';
 import { SCREEN_FOCUS, useFrame } from './screen';
 import { menuKey, sectionOf } from './sections';
 import { shellStrings } from './strings';
@@ -89,7 +94,7 @@ function Shell(): ReactElement {
   const active = sectionOf(top) ?? sectionOf(root);
   const exitPrompt = useNav((s) => s.exitPrompt);
   const frame = useFrame();
-  const menu = route.menu !== false;
+  const menu = menuOn(top);
   const box = useStore(videoBox, (s) => s.box);
 
   // Back at a section root moves the focus to the menu before the exit prompt.
@@ -121,12 +126,75 @@ function Shell(): ReactElement {
 
   return (
     <>
-      <VideoSurface style={route.video ? (box ? { position: 'absolute', ...box } : FILL) : HIDDEN} fit="contain" />
+      <VideoSurface
+        style={route.video === 'full' ? FILL : route.video === 'box' && box ? { position: 'absolute', ...box } : HIDDEN}
+        fit="contain"
+      />
       <ScreenHost entry={top} route={route} left={frame.rail} />
       {menu ? <Menu active={active} /> : null}
+      <LayerHost />
+      <InUseDialog />
       <Toasts bottom={frame.bottom} />
       {exitPrompt ? <ExitPrompt bottom={frame.bottom} /> : null}
     </>
+  );
+}
+
+const CH: readonly Key[] = ['chup', 'chdown'];
+
+/** The account looked full before anything was opened: Retry (one more check), Open anyway, or Cancel. Over every
+ *  screen and the video; CH± goes on to the zap. */
+function InUseDialog(): ReactElement | null {
+  const ask = usePlay((s) => s.ask);
+  const t = useStrings(shellStrings).inUse;
+  const u = useUi();
+  if (!ask) return null;
+  const name = ask.item.kind === 'channel' ? ask.item.channel.name : ask.item.title.name;
+  const body = (ask.recent ? t.recent : t.other)
+    .replace('{active}', String(ask.active))
+    .replace('{max}', String(ask.max));
+  const gap = u.stacked ? 12 : u.px(24);
+  return (
+    <Dialog
+      title={t.title}
+      focusKey="inuse-dialog"
+      initialFocus={ask.recent ? 'inuse-open' : 'inuse-retry'}
+      pass={CH}
+      onClose={() => player.answer('cancel')}
+      testID="inuse-dialog"
+    >
+      <Text variant="body" tone="ash">
+        {body}
+      </Text>
+      <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: gap }}>
+        {`${name} · ${ask.item.sourceName}`}
+      </Text>
+      <View style={u.stacked ? { marginTop: 20, gap } : { flexDirection: 'row', marginTop: u.px(40), gap }}>
+        <Button
+          primary={!ask.recent}
+          label={t.retry}
+          focusKey="inuse-retry"
+          testID="inuse-retry"
+          onPress={() => player.answer('retry')}
+        />
+        <Button
+          primary={ask.recent}
+          label={t.open}
+          focusKey="inuse-open"
+          testID="inuse-open"
+          onPress={() => player.answer('open')}
+        />
+        <Button
+          label={t.cancel}
+          focusKey="inuse-cancel"
+          testID="inuse-cancel"
+          onPress={() => player.answer('cancel')}
+        />
+      </View>
+      <Text variant="caption" tone="ash" style={{ marginTop: u.stacked ? 16 : u.px(32) }}>
+        {t.hint}
+      </Text>
+    </Dialog>
   );
 }
 

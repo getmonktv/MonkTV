@@ -1,4 +1,4 @@
-// Xtream against the IPTV mock: add, sync, find, stream, the account check, fallbacks and refusals.
+// Xtream against the IPTV mock: add, sync, find, stream, the account count, fallbacks and refusals.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { platform } from '@monktv/platform';
 import { StreamError } from '@monktv/player/types';
@@ -132,7 +132,7 @@ describe('a synced panel', () => {
     expect(m.stats().apiByAction.get_series_info).toBe(1);
   });
 
-  it('builds the stream after checking the account', async () => {
+  it('builds the stream without asking the panel anything', async () => {
     const id = (await src.channels!(signal()))[3]!.id;
     const a = await src.stream(id, signal());
     expect(a).toEqual({ url: `${m.url}/live/${U}/${PE}/${id}.ts`, format: 'ts', live: true });
@@ -141,7 +141,7 @@ describe('a synced panel', () => {
       format: 'mkv',
       live: false,
     });
-    expect(m.stats().apiByAction).toEqual({ auth: 2 });
+    expect(m.stats().apiByAction).toEqual({});
     expect(streamRequests()).toBe(0);
   });
 
@@ -179,45 +179,70 @@ describe('connections', () => {
     await res.body!.getReader().read();
     return held;
   };
-  it('refuses while the panel still counts our closed stream: nothing guesses whose connection it is', async () => {
+  const api = (): number => m.stats().apiByAction.auth ?? 0;
+
+  it('counts our closed stream while the panel still does; stream() asks nothing', async () => {
     const src = await openSource(await add({ url: `${m.url}/x/maxcons=1;tslag=8000`, user: U, pass: P }));
-    // Zap: the player closed the stream (confirmed), then asks for the next one. The panel still counts the old one.
+    // Zap: the player closed the stream (confirmed). The panel still counts it, and nothing tells whose it is.
     (await hold((await src.stream('10001', signal())).url)).abort();
-    const e = await src.stream('10002', signal()).then(
-      () => undefined,
-      (x: unknown) => x,
-    );
-    expect(e).toMatchObject({ reason: 'refused', detail: expect.stringContaining('1 of 1') });
+    expect(await src.inUse!(signal())).toEqual({ active: 1, max: 1 });
+    const calls = api();
+    expect((await src.stream('10002', signal())).url).toBe(`${m.url}/x/maxcons=1;tslag=8000/live/${U}/${PE}/10002.ts`);
+    expect(api()).toBe(calls);
     expect(m.stats().streamOpens).toBe(1);
   });
 
-  it('refuses when someone else holds the only connection, right after our stream stopped', async () => {
+  it('counts a connection someone else holds', async () => {
     const src = await openSource(await add({ url: `${m.url}/x/maxcons=1`, user: U, pass: P }));
-    (await hold((await src.stream('10001', signal())).url)).abort();
     const other = await hold(`${m.url}/live/${U}/${PE}/10009.ts`);
     try {
-      expect(await reason(src.stream('10002', signal()))).toBe('refused');
+      expect(await src.inUse!(signal())).toEqual({ active: 1, max: 1 });
     } finally {
       other.abort();
     }
   });
 
-  it('refuses with "account full" when the panel already counts every connection', async () => {
-    const src = await openSource(await add({ url: `${m.url}/x/maxcons=1`, user: U, pass: P }));
-    const held = new AbortController();
-    const res = await fetch(`${m.url}/live/${U}/${PE}/10001.ts`, { signal: held.signal });
-    await res.body!.getReader().read();
-    try {
-      const e = await src.stream('10002', signal()).then(
+  it('counts nothing once the panel let the closed stream go', async () => {
+    const src = await openSource(await add({ url: `${m.url}/x/maxcons=1;tslag=300`, user: U, pass: P }));
+    (await hold((await src.stream('10001', signal())).url)).abort();
+    // The test only: wait for the mock's lag to pass.
+    let u = await src.inUse!(signal());
+    for (let i = 0; i < 40 && u?.active; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      u = await src.inUse!(signal());
+    }
+    expect(u).toEqual({ active: 0, max: 1 });
+  });
+
+  it('a rejected or expired login is refused', async () => {
+    const e = await add({ url: m.url, user: U, pass: P });
+    const src = await openSource(e);
+    for (const base of [`${m.url}/x/auth=0`, `${m.url}/x/status=Expired`]) {
+      await platform.secrets.set(`source:${e.id}`, JSON.stringify({ base, user: U, pass: P }));
+      const err = await src.inUse!(signal()).then(
         () => undefined,
         (x: unknown) => x,
       );
-      expect(e).toBeInstanceOf(StreamError);
-      expect(e).toMatchObject({ reason: 'refused', detail: expect.stringContaining('1 of 1') });
-    } finally {
-      held.abort();
+      expect(err).toBeInstanceOf(StreamError);
+      expect(err).toMatchObject({ reason: 'refused' });
     }
-    expect(m.stats().streamOpens).toBe(1);
+  });
+
+  it('says nothing when the panel does not report a limit', async () => {
+    const src = await openSource(await add({ url: m.url, user: U, pass: P }));
+    const orig = platform.fetch;
+    (platform as { fetch: typeof fetch }).fetch = async (u, i) => {
+      const res = await orig(u, i);
+      if (!/player_api/.test(String(u))) return res;
+      const j = (await res.json()) as { user_info: Record<string, unknown> };
+      delete j.user_info.max_connections;
+      return new Response(JSON.stringify(j), { headers: { 'content-type': 'application/json' } });
+    };
+    try {
+      expect(await src.inUse!(signal())).toBeUndefined();
+    } finally {
+      (platform as { fetch: typeof fetch }).fetch = orig;
+    }
   });
 });
 
@@ -275,7 +300,7 @@ describe('fallbacks and refusals during sync', { timeout: 30_000 }, () => {
     expect(await reason((await openSource(e)).sync!(signal()))).toBe('ok');
   });
 
-  it('an expired account fails the sync and the account check', async () => {
+  it('an expired account fails the sync and the account check, not the stream', async () => {
     const e = await add({ url: m.url, user: U, pass: P });
     const src = await openSource(e);
     // The same login on a panel that now reports the account expired.
@@ -284,6 +309,6 @@ describe('fallbacks and refusals during sync', { timeout: 30_000 }, () => {
       JSON.stringify({ base: `${m.url}/x/status=Expired`, user: U, pass: P }),
     );
     expect(await reason(src.sync!(signal()))).toBe('expired');
-    expect(await reason(src.stream('10001', signal()))).toBe('refused');
+    expect(await reason(src.inUse!(signal()))).toBe('refused');
   });
 });

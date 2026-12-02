@@ -1,7 +1,7 @@
 // A Source built on a local library: lists downloaded by sync() and kept in kv, matched locally by find(), with the
 // guide from XMLTV. Kinds that have lists (Xtream, M3U) only say how to download them and how to build a stream.
 import type { Format, Stream } from '@monktv/player/types';
-import type { Account, Candidate, Channel, Guide, Programme, Source, SourceEntry, TitleQuery } from '../types';
+import type { Account, Candidate, Channel, Guide, InUse, Programme, Source, SourceEntry, TitleQuery } from '../types';
 import { comparable, matchRule, tagsOf, wanted } from './match';
 import type { Wanted } from './match';
 import { forget, kvGet, kvSet, memo, state } from './store';
@@ -70,6 +70,7 @@ export interface ListKind {
   episodes?(row: SeriesRow, signal: AbortSignal): Promise<EpisodeRow[]>;
   setGuide?(url: string): Promise<void>;
   account?(): Promise<Account | undefined>;
+  inUse?(signal: AbortSignal): Promise<InUse | undefined>;
   limited?: boolean;
 }
 
@@ -236,6 +237,9 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     return run;
   }
 
+  /** The user's guide shift in minutes (stored under the source, so removing it wipes it). */
+  const guideShift = async (): Promise<number> => (await kvGet<number>(id, 'guideShift')) ?? 0;
+
   const source: Source = {
     entry,
     find,
@@ -254,13 +258,21 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     },
     async guide(signal): Promise<Guide | undefined> {
       const data = await ready(() => memo(id, 'guide', () => kvGet<GuideData>(id, 'guide')), signal);
-      return data ? memo(id, 'guideObject', async () => new CompactGuide(data)) : undefined;
+      if (!data) return undefined;
+      return memo(id, 'guideObject', async () => new CompactGuide(data, (await guideShift()) * 60));
+    },
+    guideShift,
+    async setGuideShift(minutes) {
+      const m = Math.max(-720, Math.min(720, Math.round(minutes / 30) * 30));
+      await kvSet(id, 'guideShift', m);
+      forget(id, 'guideObject');
     },
     sync,
   };
   if (kind.limited) (source as { limited?: boolean }).limited = true;
   if (kind.setGuide) source.setGuide = kind.setGuide;
   if (kind.account) source.account = kind.account;
+  if (kind.inUse) source.inUse = kind.inUse;
   return source;
 }
 

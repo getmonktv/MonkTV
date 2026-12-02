@@ -2,7 +2,20 @@
 // a Stremio add-on with subtitle files, a Jellyfin server, editing and refreshing a source, a failed update, start
 // over, and the parental PIN. Clicks like a touch screen, at 1920×1080, against the mocks (global-setup.ts).
 import { expect, test, type Page } from '@playwright/test';
-import { PASS, USER, addPanel, expectVideoPlays, mock, openApp, press, resetStats, shot, stats } from './helpers';
+import {
+  PASS,
+  USER,
+  addPanel,
+  addSource,
+  expectVideoPlays,
+  mock,
+  openApp,
+  openSettings,
+  press,
+  resetStats,
+  shot,
+  stats,
+} from './helpers';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
 
@@ -11,18 +24,6 @@ const jellyfin = (): string => process.env.MONKTV_E2E_JELLYFIN!;
 /** The Jellyfin mock's synthetic account (tests/jellyfin-mock). */
 const JF_USER = 'mock user',
   JF_PASS = 'p"ä,ss=1';
-
-/** Settings → Add a source → the link (and a guide link) → Add, by clicks. Stops where the form asks for more. */
-async function openAdd(page: Page, url: string, guide?: string): Promise<void> {
-  await page.getByTestId('menu-settings').click();
-  await page.getByTestId('settings-add').click();
-  await page.getByTestId('add-url').fill(url);
-  if (guide) {
-    await page.getByTestId('add-guide').click();
-    await page.getByTestId('add-epg').fill(guide);
-  }
-  await page.getByTestId('add-go').click();
-}
 
 /** The billboard's title (first trending film) → Sources → the first candidate of the first source → the player. */
 async function playFromSources(page: Page): Promise<void> {
@@ -39,7 +40,7 @@ async function playFromSources(page: Page): Promise<void> {
 test('S1. a playlist by link, with a guide link: it syncs, the guide fills, a channel plays', async ({ page }) => {
   await openApp(page);
   await resetStats();
-  await openAdd(
+  await addSource(
     page,
     `${mock()}/lists/catalog.m3u`,
     `${mock()}/xmltv.php?username=${USER}&password=${encodeURIComponent(PASS)}`,
@@ -65,7 +66,7 @@ test('S1. a playlist by link, with a guide link: it syncs, the guide fills, a ch
 test('S2. a link that does not look like a list is asked about before anything is fetched', async ({ page }) => {
   await openApp(page);
   await resetStats();
-  await openAdd(page, `${mock()}/tv/one`);
+  await addSource(page, `${mock()}/tv/one`);
   await expect(page.getByTestId('add-playlist-ask')).toBeVisible();
   await shot(page, 'S2-playlist-question');
   const s = await stats();
@@ -132,7 +133,7 @@ test('S3. the panel row shows its account; edit renames it in place, Update now 
 
 test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the video', async ({ page }) => {
   await openApp(page);
-  await openAdd(page, `${stremio()}/subtitles/manifest.json`);
+  await addSource(page, `${stremio()}/subtitles/manifest.json`);
   await expect(page.getByTestId('src-0')).toContainText('Stremio add-on', { timeout: 30_000 });
   await playFromSources(page);
   await expectVideoPlays(page, 1);
@@ -220,7 +221,7 @@ test('S5. a Jellyfin server: sign in, find a film, play it', async ({ page }) =>
       },
     });
   });
-  await openAdd(page, jellyfin());
+  await addSource(page, jellyfin());
   await expect(page.getByTestId('add-user')).toBeVisible({ timeout: 20_000 });
   await page.getByTestId('add-user').fill(JF_USER);
   await page.getByTestId('add-pass').fill(JF_PASS);
@@ -289,7 +290,7 @@ test('S6. a title with saved progress offers Start over, which plays from the be
 
 test('S7. parental PIN: adult content needs the PIN to show', async ({ page }) => {
   await openApp(page);
-  await page.getByTestId('menu-settings').click();
+  await openSettings(page);
   await page.getByTestId('settings-tab-parental').click();
   await page.getByTestId('settings-pin').click();
   await page.getByTestId('pin-input').fill('2468');
@@ -308,7 +309,7 @@ test('S7. parental PIN: adult content needs the PIN to show', async ({ page }) =
   // Locked again after a restart.
   await page.reload();
   await expect(page.getByTestId('home-play')).toBeVisible();
-  await page.getByTestId('menu-settings').click();
+  await openSettings(page);
   await page.getByTestId('settings-tab-parental').click();
   await expect(page.getByTestId('settings-adult')).toHaveAttribute('aria-checked', 'false');
   await shot(page, 'S7-parental');

@@ -37,53 +37,94 @@ export function useStrings<T>(dict: Dict<T>): T {
 }
 
 const hasIntl = typeof Intl !== 'undefined';
+const formats = new Map<string, unknown>();
+
+/** One Intl object per key (locale and options): building one costs ~19 ms on a fast machine, far more on a TV.
+ *  Undefined without Intl or locale data. */
+function intl<T>(key: string, make: () => T): T | undefined {
+  if (!hasIntl) return undefined;
+  let f = formats.get(key) as T | undefined;
+  if (f === undefined) {
+    try {
+      f = make();
+    } catch {
+      return undefined;
+    }
+    formats.set(key, f);
+  }
+  return f;
+}
 
 export function formatNumber(n: number, lang: Lang, digits = 0): string {
-  try {
-    if (hasIntl)
-      return new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
-  } catch {
-    /* no locale data */
-  }
+  const f = intl(
+    `n|${lang}|${digits}`,
+    () => new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits }),
+  );
+  if (f) return f.format(n);
   const s = n.toFixed(digits);
   return lang === 'it' ? s.replace('.', ',') : s;
 }
 
 /** 'one' or 'other' (the forms English and Italian need). */
 export function plural(n: number, lang: Lang, forms: { one: string; other: string }): string {
-  let cat = n === 1 ? 'one' : 'other';
-  try {
-    if (hasIntl && Intl.PluralRules) cat = new Intl.PluralRules(lang).select(n) === 'one' ? 'one' : 'other';
-  } catch {
-    /* no locale data */
-  }
+  const rules = intl(`p|${lang}`, () => new Intl.PluralRules(lang));
+  const cat = rules ? (rules.select(n) === 'one' ? 'one' : 'other') : n === 1 ? 'one' : 'other';
   return (cat === 'one' ? forms.one : forms.other).replace('{n}', formatNumber(n, lang));
 }
 
+const two = (x: number): string => (x < 10 ? `0${x}` : String(x));
+
 export function formatTime(epochSeconds: number, lang: Lang): string {
   const d = new Date(epochSeconds * 1000);
-  try {
-    // 12-hour clocks drop the leading zero ("3:52 PM"); 24-hour clocks keep it ("15:52", "09:05").
-    if (hasIntl)
-      return new Intl.DateTimeFormat(
+  // 12-hour clocks drop the leading zero ("3:52 PM"); 24-hour clocks keep it ("15:52", "09:05").
+  const f = intl(
+    `t|${lang}`,
+    () =>
+      new Intl.DateTimeFormat(
         lang,
         lang === 'en' ? { hour: 'numeric', minute: '2-digit' } : { hour: '2-digit', minute: '2-digit', hour12: false },
-      ).format(d);
-  } catch {
-    /* no locale data */
-  }
-  const two = (x: number): string => (x < 10 ? `0${x}` : String(x));
-  return `${two(d.getHours())}:${two(d.getMinutes())}`;
+      ),
+  );
+  return f ? f.format(d) : `${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
+/** The parts of a date in our own order and spacing ("Wed 2 Dec", "1° aprile 2027"), whatever the locale's order. */
+function dateParts(d: Date, lang: Lang, key: string, opts: Intl.DateTimeFormatOptions, order: string[]): string {
+  const f = intl(`${key}|${lang}`, () => {
+    const x = new Intl.DateTimeFormat(lang, opts);
+    if (typeof x.formatToParts !== 'function') throw new Error('no formatToParts');
+    return x;
+  });
+  if (!f) return d.toDateString();
+  const p: Record<string, string> = {};
+  for (const x of f.formatToParts(d)) if (x.type !== 'literal') p[x.type] = x.value;
+  // Italian writes the first day of a month as an ordinal.
+  if (lang === 'it' && p.day === '1') p.day = '1°';
+  return order
+    .map((k) => p[k])
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** "1° aprile 2027" / "1 April 2027". */
 export function formatDate(iso: string | number, lang: Lang): string {
   const d = typeof iso === 'number' ? new Date(iso * 1000) : new Date(iso);
-  try {
-    if (hasIntl) return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
-  } catch {
-    /* no locale data */
-  }
-  return d.toDateString();
+  return dateParts(d, lang, 'd', { day: 'numeric', month: 'long', year: 'numeric' }, ['day', 'month', 'year']);
+}
+
+/** "21 ago 2027" / "21 Aug 2027". */
+export function formatShortDate(iso: string | number, lang: Lang): string {
+  const d = typeof iso === 'number' ? new Date(iso * 1000) : new Date(iso);
+  return dateParts(d, lang, 'sd', { day: 'numeric', month: 'short', year: 'numeric' }, ['day', 'month', 'year']);
+}
+
+/** A day: 'short' "mer 2 dic" / "Wed 2 Dec"; 'long' "mercoledì 2 dicembre" / "Wednesday 2 December". */
+export function formatDay(epochSeconds: number, lang: Lang, size: 'long' | 'short' = 'long'): string {
+  return dateParts(new Date(epochSeconds * 1000), lang, `w${size}`, { weekday: size, day: 'numeric', month: size }, [
+    'weekday',
+    'day',
+    'month',
+  ]);
 }
 
 /** "1 h 58 min" / "58 min". */

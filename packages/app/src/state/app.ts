@@ -20,6 +20,7 @@ export const sources = createSources(
     visible: () => platform.visible,
     onVisibility: (h) => platform.onVisibility(h),
     hideAdult: () => !settings.getState().showAdult,
+    removed: (id) => settings.forgetSource(id),
   },
 );
 

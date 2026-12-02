@@ -1,9 +1,10 @@
 // Code every target shares: the key dispatcher, listener sets and the value encoding of kv stores.
 import type { Key, KeyEvent, Kv, SecretStore } from './types';
 
-type KeyHandler = (e: KeyEvent) => boolean | void;
+type KeyHandler = (e: KeyEvent) => boolean | 'focus' | void;
 
-/** onKey handlers, newest first. `rest` gets what no handler consumed (the focus system, Back leaving the app).
+/** onKey handlers, newest first. `rest` gets what no handler consumed (the focus system, Back leaving the app). A
+ *  handler answering 'focus' sends the press to `rest` at once: older handlers never see it (a modal overlay).
  *  Whoever took a key's down gets its repeats and its up, and no one else: a handler added during a press never sees
  *  half of it, and the focus system always sees the release of what it saw pressed. Watchers see every event first,
  *  repeats included, and never take one. */
@@ -39,7 +40,11 @@ export function keyHub(rest: (e: KeyEvent) => void) {
         to = null;
         // A copy: what a handler adds is not for this key.
         const list = handlers.slice();
-        for (let i = list.length - 1; i >= 0 && !to; i--) if (list[i]!.h(e) === true) to = list[i]!;
+        for (let i = list.length - 1; i >= 0; i--) {
+          const r = list[i]!.h(e);
+          if (r === true) to = list[i]!;
+          if (r === true || r === 'focus') break;
+        }
         owner.set(e.key, to);
         if (!to) rest(e);
         return !!to;

@@ -137,10 +137,10 @@ export const strings: Dict<TitleStrings> = {
     addTitle: 'Aggiungi una fonte per guardare',
     addBody: 'Film e serie si guardano dalle tue fonti: una lista IPTV, un media server o un add-on.',
     errors: {
-      auth: 'Accesso non riuscito. Controlla questa fonte nelle Impostazioni.',
+      auth: 'Accesso non riuscito. Controlla questa fonte in Opzioni.',
       expired: 'L’abbonamento è scaduto.',
       unreachable: 'Non ha risposto. Riprova più tardi.',
-      'not-a-source': 'Questa fonte non funziona. Controllala nelle Impostazioni.',
+      'not-a-source': 'Questa fonte non funziona. Controllala in Opzioni.',
       'blocked-here': 'Questo dispositivo non raggiunge questa fonte.',
       'app-only': 'Questa fonte funziona solo nelle app per Android e iPhone.',
       'no-streams': 'Questo add-on non ha video.',

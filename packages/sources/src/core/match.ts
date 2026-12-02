@@ -1,7 +1,7 @@
 // Title matching between public catalog titles and provider names. Exact equality after one shared cleaner, never a
 // similarity score: "Rocky 2" must not match "Rocky 3". Only ES2017 regex features (Chromium 68).
 import type { Format } from '@monktv/player/types';
-import type { TitleQuery } from '../types';
+import type { Channel, TitleQuery } from '../types';
 
 // Letters NFD cannot decompose; then NFD and the combining marks are removed.
 const FOLD_MAP: Record<string, string> = {
@@ -217,4 +217,31 @@ const SEP_TRAIL_RE = new RegExp(`[${SEP}]{2,}[^A-Za-z0-9]*$`);
 export function isSeparator(name: string): boolean {
   const t = name.trim();
   return !!t && (SEP_ONLY_RE.test(t) || SEP_RUN_RE.test(t) || (SEP_LEAD_RE.test(t) && SEP_TRAIL_RE.test(t)));
+}
+
+// ── Channel names ──
+
+/** A channel name as shown: the provider's prefix apart, as a tag. */
+export interface ChannelLabel {
+  name: string;
+  /** 'IT', 'ITA', 'EX YU'. */
+  tag?: string;
+}
+
+/** "EX YU: x", "|IT| x", "IT| x", "IT: x", "ITA| x" (three letters only with a pipe: "SKY: x" is a name). */
+const CHANNEL_TAG_RE = /^\s*(?:(ex\s?yu)\s*[|:]|\|([a-z]{2})\||([a-z]{2})\s*[|:]|([a-z]{3})\s*\|)\s*(\S.*)$/i;
+const labels = new WeakMap<Channel, ChannelLabel>();
+
+/** The provider's prefix of a channel name, for display only: keys, order and search keep the raw name. Never changes
+ *  the case of the name. A Channel's label is computed once. */
+export function channelLabel(of: string | Channel): ChannelLabel {
+  if (typeof of !== 'string') {
+    let l = labels.get(of);
+    if (!l) labels.set(of, (l = channelLabel(of.name)));
+    return l;
+  }
+  const m = CHANNEL_TAG_RE.exec(of);
+  if (!m) return { name: of };
+  const tag = m[1] ? 'EX YU' : (m[2] || m[3] || m[4])!.toUpperCase();
+  return { name: m[5]!.trim(), tag };
 }

@@ -4,7 +4,7 @@ import { useStore } from 'zustand';
 import type { PlaybackState } from '@monktv/player/types';
 import { playback, support } from '@monktv/player';
 import { findAll } from '@monktv/sources';
-import { getCatalog, sources, user } from '../state/app';
+import { getCatalog, settings, sources, user } from '../state/app';
 import { createPlayController, type PlayState } from './controller';
 
 export * from './controller';
@@ -18,6 +18,7 @@ export const player = createPlayController({
   user,
   beforeOpen: () => sources.stopSync(),
   catalog: getCatalog,
+  checkInUse: () => settings.getState().checkInUse,
 });
 
 export function usePlay<T>(selector: (s: PlayState) => T): T {

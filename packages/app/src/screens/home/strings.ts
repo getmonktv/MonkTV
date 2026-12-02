@@ -31,6 +31,6 @@ export const strings: Dict<{
     live: 'Diretta',
     episode: 'S{s} E{e}',
     catalogFailed: 'Il catalogo non si è caricato. Controlla la connessione, poi riapri la Home.',
-    sourceGone: 'La fonte di questo canale è stata rimossa. Aggiungila di nuovo nelle Impostazioni.',
+    sourceGone: 'La fonte di questo canale è stata rimossa. Aggiungila di nuovo in Opzioni.',
   },
 };

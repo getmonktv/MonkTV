@@ -93,6 +93,9 @@ describe('error actions', () => {
   it('a refused stream offers an explicit retry and other sources', () => {
     expect(actionsFor('refused', { other: true, retry: true })).toEqual(['retry', 'other', 'back']);
   });
+  it('an account in use offers an explicit retry and other sources', () => {
+    expect(actionsFor('in-use', { other: true, retry: true })).toEqual(['retry', 'other', 'back']);
+  });
   it('an unsupported format only offers other sources', () => {
     expect(actionsFor('unsupported', { other: true, retry: true })).toEqual(['other', 'back']);
     expect(actionsFor('unsupported', { other: false, retry: true })).toEqual(['back']);

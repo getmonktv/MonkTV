@@ -242,8 +242,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     const below = stack[stack.length - 2];
     const p = player.getState().playing;
     const err = player.getState().failure;
-    // A channel goes on playing in the preview of a screen with video (Live); everything else stops.
-    const keep = !!below && routes[below.screen].video === true && !!p && p.kind === 'channel' && !p.catchup && !err;
+    // A channel goes on playing in the preview of a screen with video (Live, the Guide); everything else stops.
+    const keep = !!below && !!routes[below.screen].video && !!p && p.kind === 'channel' && !p.catchup && !err;
     player.clearFailure();
     if (!keep) void player.stop();
     if (stack.length > 1) nav.back();

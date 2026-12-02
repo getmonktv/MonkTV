@@ -1,7 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Title } from '@monktv/catalog';
+import { StreamError } from '@monktv/player/types';
 import type { FailReason, OpenResult, Playback, PlaybackState, Stream } from '@monktv/player/types';
-import type { Candidate, Channel, FindListener, FindResult, Source, SourceEntry, TitleQuery } from '@monktv/sources';
+import type {
+  Candidate,
+  Channel,
+  FindListener,
+  FindResult,
+  InUse,
+  Source,
+  SourceEntry,
+  TitleQuery,
+} from '@monktv/sources';
 import { createPlayController, type PlayDeps } from '../src/play/controller';
 import { createUser } from '../src/state/user';
 import { testKv } from './kv';
@@ -15,42 +25,71 @@ const cand = (key: string, more: Partial<Candidate> = {}): Candidate => ({
   ...more,
 });
 
-function source(id: string): Source & { streamed: string[] } {
+/** A source; with `counts`, an IPTV account whose `inUse()` answers them in turn (then the last one again). */
+function source(id: string, counts?: Array<InUse | undefined>): Source & { streamed: string[]; checks: number } {
   const entry: SourceEntry = { id, kind: 'xtream', name: `Source ${id}`, enabled: true };
   const streamed: string[] = [];
-  return {
+  const s: Source & { streamed: string[]; checks: number } = {
     entry,
     streamed,
+    checks: 0,
     find: async () => [],
     stream: async (key: string): Promise<Stream> => {
       streamed.push(`${id}/${key}`);
       return { url: `${id}/${key}`, format: 'hls', live: false };
     },
   };
+  if (counts) {
+    Object.assign(s, { limited: true });
+    s.inUse = async () => counts[Math.min(s.checks++, counts.length - 1)];
+  }
+  return s;
 }
+const FULL: InUse = { active: 1, max: 1 };
+const FREE: InUse = { active: 0, max: 1 };
 
-/** A playback that runs `resolve` like the real one and answers per stream url. */
-function fakePlayback(answers: Record<string, FailReason | 'superseded'> = {}) {
+/** A playback that runs `resolve` like the real gate: the newest call wins, the old stream is closed before the next
+ *  one opens, a throwing `resolve` ends the open with its StreamError reason (else 'network'). Answers per stream url.
+ *  `openMs`: how long an open takes. */
+function fakePlayback(answers: Record<string, FailReason | 'superseded'> = {}, openMs = 0) {
   const opened: Stream[] = [];
   const subs = new Set<(s: PlaybackState) => void>();
   let state: PlaybackState = { status: 'idle', position: 0, duration: 0, live: false, audio: [], text: [] };
+  let calls = 0;
   const pb: Pick<Playback, 'open' | 'close' | 'state' | 'subscribe'> & {
     opened: Stream[];
     emit(p: Partial<PlaybackState>): void;
     closes: number;
+    /** Streams held now, and at most. */
+    held: number;
+    maxHeld: number;
   } = {
     opened,
     closes: 0,
+    held: 0,
+    maxHeld: 0,
     async open(resolve): Promise<OpenResult> {
-      const stream = await resolve(new AbortController().signal);
+      const me = ++calls;
+      pb.held = 0;
+      if (openMs) await new Promise((r) => setTimeout(r, openMs));
+      if (me !== calls) return { ok: false, superseded: true };
+      let stream: Stream;
+      try {
+        stream = await resolve(new AbortController().signal);
+      } catch (e) {
+        return { ok: false, failure: { reason: e instanceof StreamError ? e.reason : 'network', detail: String(e) } };
+      }
+      if (me !== calls) return { ok: false, superseded: true };
       opened.push(stream);
       const a = answers[stream.url];
       if (a === 'superseded') return { ok: false, superseded: true };
       if (a) return { ok: false, failure: { reason: a, detail: a } };
+      pb.maxHeld = Math.max(pb.maxHeld, ++pb.held);
       return { ok: true };
     },
     async close() {
       pb.closes++;
+      pb.held = 0;
     },
     state: () => state,
     subscribe(l) {
@@ -292,14 +331,46 @@ describe('play controller: channels and progress', () => {
     await vi.advanceTimersByTimeAsync(100);
     ctl.zap(1);
     expect(ctl.getState().zapping?.channel.name).toBe('One');
+    // Back where it started: nothing opens, and the target goes away.
+    await vi.advanceTimersByTimeAsync(350);
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/1']);
+    expect(ctl.getState().zapping).toBeUndefined();
+    ctl.zap(1);
+    await vi.advanceTimersByTimeAsync(100);
+    ctl.zap(-1);
+    await vi.advanceTimersByTimeAsync(350);
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/1']);
+    ctl.zap(-1);
     await vi.advanceTimersByTimeAsync(349);
     expect(playback.opened).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(1);
-    expect(playback.opened.map((s) => s.url)).toEqual(['a/1', 'a/1']);
-    ctl.zap(-1);
-    await vi.advanceTimersByTimeAsync(350);
-    expect(playback.opened.map((s) => s.url)).toEqual(['a/1', 'a/1', 'a/3']);
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/1', 'a/3']);
     expect(ctl.getState().playing).toMatchObject({ kind: 'channel', channel: { id: '3' } });
+  });
+
+  it('taps in a burst: the newest wins and never two streams', async () => {
+    vi.useFakeTimers();
+    const a = source('a');
+    const playback = fakePlayback({}, 50);
+    const ctl = createPlayController({
+      playback,
+      support: () => 'yes',
+      sources: async () => [a],
+      findAll: async () => undefined,
+      user: createUser(testKv()),
+    });
+    const outcomes: Array<Promise<{ ok: boolean }>> = [];
+    for (const i of [0, 1, 2, 1]) {
+      outcomes.push(ctl.playChannel(a, channels[i]!));
+      await vi.advanceTimersByTimeAsync(20);
+    }
+    await vi.advanceTimersByTimeAsync(500);
+    const res = await Promise.all(outcomes);
+    expect(res.filter((r) => r.ok)).toHaveLength(1);
+    expect(res[3]).toEqual({ ok: true });
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/2']);
+    expect(playback.maxHeld).toBe(1);
+    expect(ctl.getState()).toMatchObject({ working: false, playing: { channel: { id: '2' } } });
   });
 
   it('does not zap without a list', () => {
@@ -389,5 +460,266 @@ describe('play controller: channels and progress', () => {
     expect(playback.closes).toBe(1);
     expect(user.get('tmdb:movie:603')?.position).toBe(321);
     expect(ctl.getState().playing).toBeUndefined();
+  });
+});
+
+describe('play controller: the account in use', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const channels: Channel[] = [
+    { id: '1', name: 'One' },
+    { id: '2', name: 'Two' },
+    { id: '3', name: 'Three' },
+  ];
+  /** A channel play that is now asking. */
+  const asking = async (counts: Array<InUse | undefined>, more: Partial<PlayDeps> = {}) => {
+    const a = source('a', counts);
+    const t = setup([a], {}, {}, more);
+    t.ctl.setZapList(channels.map((channel) => ({ source: a, channel })));
+    const done = t.ctl.playChannel(a, channels[0]!);
+    await vi.advanceTimersByTimeAsync(0);
+    return { ...t, a, done };
+  };
+
+  it('a full account asks first and opens nothing', async () => {
+    vi.useFakeTimers();
+    const { ctl, a, playback } = await asking([FULL]);
+    expect(ctl.getState().ask).toMatchObject({ active: 1, max: 1, recent: false, item: { channel: { id: '1' } } });
+    expect(a.streamed).toEqual([]);
+    expect(playback.opened).toEqual([]);
+    expect(ctl.getState().working).toBe(true);
+  });
+
+  it('Open anyway: one open without another check', async () => {
+    vi.useFakeTimers();
+    const { ctl, a, playback, done } = await asking([FULL]);
+    ctl.answer('open');
+    expect(await done).toEqual({ ok: true });
+    expect(a.checks).toBe(1);
+    expect(a.streamed).toEqual(['a/1']);
+    expect(playback.opened).toHaveLength(1);
+    expect(ctl.getState().ask).toBeUndefined();
+  });
+
+  it('Retry checks again: asks again with the new counts, then opens when free', async () => {
+    vi.useFakeTimers();
+    const { ctl, a, playback, done } = await asking([FULL, { active: 2, max: 2 }, FREE]);
+    ctl.answer('retry');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(a.checks).toBe(2);
+    expect(ctl.getState().ask).toMatchObject({ active: 2, max: 2 });
+    expect(playback.opened).toEqual([]);
+    ctl.answer('retry');
+    expect(await done).toEqual({ ok: true });
+    expect(a.checks).toBe(3);
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/1']);
+  });
+
+  it('Cancel ends as in-use, where the item is, with nothing opened', async () => {
+    vi.useFakeTimers();
+    const { ctl, playback, done } = await asking([FULL]);
+    ctl.answer('cancel');
+    expect(await done).toEqual({ ok: false, message: 'in-use' });
+    expect(ctl.getState()).toMatchObject({
+      working: false,
+      failure: { message: 'in-use', item: { channel: { id: '1' } } },
+    });
+    expect(ctl.getState().ask).toBeUndefined();
+    expect(playback.opened).toEqual([]);
+    // Answers after the question are ignored.
+    ctl.answer('open');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(playback.opened).toEqual([]);
+  });
+
+  it('with the check off, the account is never asked', async () => {
+    vi.useFakeTimers();
+    const { ctl, a, done } = await asking([FULL], { checkInUse: () => false });
+    expect(await done).toEqual({ ok: true });
+    expect(a.checks).toBe(0);
+    expect(ctl.getState().ask).toBeUndefined();
+  });
+
+  it('CH± while asking: the question goes at once, one open of the next channel after the rest', async () => {
+    vi.useFakeTimers();
+    const { ctl, a, playback, done } = await asking([FULL, FREE]);
+    expect(ctl.zap(1)).toBe(true);
+    expect(ctl.getState().ask).toBeUndefined();
+    expect(ctl.getState().working).toBe(true);
+    expect(await done).toEqual({ ok: false, superseded: true });
+    expect(ctl.getState().working).toBe(true);
+    await vi.advanceTimersByTimeAsync(350);
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/2']);
+    expect(a.checks).toBe(2);
+  });
+
+  it('stop while asking: the question goes and nothing opens', async () => {
+    vi.useFakeTimers();
+    const { ctl, playback, done } = await asking([FULL]);
+    await ctl.stop();
+    expect(ctl.getState().ask).toBeUndefined();
+    expect(await done).toEqual({ ok: false, superseded: true });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(playback.opened).toEqual([]);
+  });
+
+  it('a title: after Open anyway, the next candidate of that source opens without asking again', async () => {
+    vi.useFakeTimers();
+    const a = source('a', [FULL]);
+    const { ctl, playback, find } = setup(
+      [a],
+      { a: { candidates: [cand('a1'), cand('a2')] } },
+      { 'a/a1': 'not-found' },
+    );
+    const done = ctl.playTitle(movie);
+    await vi.advanceTimersByTimeAsync(0);
+    find.release('a');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctl.getState().ask).toBeDefined();
+    ctl.answer('open');
+    expect(await done).toEqual({ ok: true });
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/a1', 'a/a2']);
+    expect(a.checks).toBe(1);
+  });
+
+  it('recent: our own stream from that source played less than 30 s ago', async () => {
+    vi.useFakeTimers();
+    let t = 1_000_000;
+    const a = source('a', [FREE, FULL]),
+      b = source('b', [FULL]);
+    const { ctl, playback } = setup([a, b], {}, {}, { now: () => t });
+    await ctl.playChannel(a, channels[0]!);
+    playback.emit({ status: 'playing' });
+    t += 20_000;
+    playback.emit({ status: 'idle' });
+    t += 5_000;
+    void ctl.playChannel(a, channels[1]!);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctl.getState().ask?.recent).toBe(true);
+    void ctl.playChannel(b, channels[0]!);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctl.getState().ask?.recent).toBe(false);
+    t += 30_000;
+    void ctl.playChannel(a, channels[1]!);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctl.getState().ask?.recent).toBe(false);
+    await ctl.stop();
+  });
+
+  it('a refusal the player saw by itself says the account may be in use only for IPTV', async () => {
+    const iptv = source('a', [FREE]);
+    const t = setup([iptv], {});
+    await t.ctl.playChannel(iptv, channels[0]!);
+    expect(t.ctl.message('refused')).toBe('refused-shared');
+    expect(t.ctl.message('network')).toBe('network');
+    const plain = source('b');
+    const u = setup([plain], {});
+    await u.ctl.playChannel(plain, channels[0]!);
+    expect(u.ctl.message('refused')).toBe('refused');
+  });
+});
+
+describe('play controller: previous channel', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const channels: Channel[] = [
+    { id: '1', name: 'One' },
+    { id: '2', name: 'Two' },
+    { id: '3', name: 'Three' },
+  ];
+
+  it('recall opens the channel before, once, after the rest; then the previous is the one left', async () => {
+    vi.useFakeTimers();
+    const a = source('a');
+    const { ctl, playback } = setup([a], {});
+    await ctl.playChannel(a, channels[0]!);
+    expect(ctl.getState().previous).toBeUndefined();
+    await ctl.playChannel(a, channels[1]!);
+    expect(ctl.getState().previous).toMatchObject({ channel: { id: '1' }, sourceName: 'Source a' });
+    expect(ctl.recall()).toBe(true);
+    expect(ctl.getState().zapping?.channel.id).toBe('1');
+    await vi.advanceTimersByTimeAsync(349);
+    expect(playback.opened).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/1', 'a/2', 'a/1']);
+    expect(ctl.getState().previous?.channel.id).toBe('2');
+  });
+
+  it('recall twice inside the rest goes back where it was: nothing opens', async () => {
+    vi.useFakeTimers();
+    const a = source('a');
+    const { ctl, playback } = setup([a], {});
+    await ctl.playChannel(a, channels[0]!);
+    await ctl.playChannel(a, channels[1]!);
+    ctl.recall();
+    await vi.advanceTimersByTimeAsync(100);
+    ctl.recall();
+    expect(ctl.getState().zapping?.channel.id).toBe('2');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(playback.opened).toHaveLength(2);
+    expect(ctl.getState().zapping).toBeUndefined();
+  });
+
+  it('CH+ then CH− inside the rest: nothing opens', async () => {
+    vi.useFakeTimers();
+    const a = source('a');
+    const { ctl, playback } = setup([a], {});
+    ctl.setZapList(channels.map((channel) => ({ source: a, channel })));
+    await ctl.playChannel(a, channels[1]!);
+    ctl.zap(1);
+    ctl.zap(-1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(playback.opened).toHaveLength(1);
+    expect(ctl.getState().zapping).toBeUndefined();
+  });
+
+  it('no recall without a previous channel, over a film or over catch-up', async () => {
+    vi.useFakeTimers();
+    const a = source('a');
+    const { ctl, playback, find } = setup([a], { a: { candidates: [cand('m')] } });
+    expect(ctl.recall()).toBe(false);
+    await ctl.playChannel(a, channels[0]!);
+    expect(ctl.recall()).toBe(false);
+    await ctl.playChannel(a, channels[1]!);
+    const done = ctl.playTitle(movie);
+    await vi.advanceTimersByTimeAsync(0);
+    find.release('a');
+    await done;
+    expect(ctl.recall()).toBe(false);
+    await ctl.playChannel(a, channels[2]!, { start: 0, end: 60, title: 'p' });
+    expect(ctl.recall()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/1', 'a/2', 'a/m', 'a/3']);
+    // A film or catch-up does not change it: back on a live channel, recall works again.
+    await ctl.playChannel(a, channels[2]!);
+    expect(ctl.getState().previous?.channel.id).toBe('2');
+  });
+
+  it('a refused open does not change the previous channel', async () => {
+    vi.useFakeTimers();
+    const a = source('a');
+    const { ctl } = setup([a], {}, { 'a/3': 'refused' });
+    await ctl.playChannel(a, channels[0]!);
+    await ctl.playChannel(a, channels[1]!);
+    await ctl.playChannel(a, channels[2]!);
+    expect(ctl.getState().previous?.channel.id).toBe('1');
+  });
+
+  it('recall while asking: the question goes at once, one open after the rest', async () => {
+    vi.useFakeTimers();
+    const a = source('a', [FREE, FREE, FULL, FREE]);
+    const { ctl, playback } = setup([a], {});
+    await ctl.playChannel(a, channels[0]!);
+    await ctl.playChannel(a, channels[1]!);
+    void ctl.playChannel(a, channels[2]!);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctl.getState().ask).toBeDefined();
+    expect(ctl.recall()).toBe(true);
+    expect(ctl.getState().ask).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(350);
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/1', 'a/2', 'a/1']);
+    expect(a.checks).toBe(4);
   });
 });

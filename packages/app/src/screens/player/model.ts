@@ -117,6 +117,7 @@ export function actionsFor(message: string, can: { other: boolean; retry: boolea
   switch (message) {
     case 'refused':
     case 'refused-shared':
+    case 'in-use':
     case 'network':
       retry();
       other();

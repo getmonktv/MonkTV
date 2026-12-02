@@ -46,6 +46,8 @@ export function ScrollPage({
       ref={scroll}
       style={[fit ? { flexGrow: 0, flexShrink: 1, margin: -pad } : { flex: 1 }, style]}
       testID={testID}
+      // A tap on a button while the keyboard is open presses it, instead of only closing the keyboard.
+      keyboardShouldPersistTaps="handled"
       onLayout={(e) => {
         height.current = e.nativeEvent.layout.height;
       }}

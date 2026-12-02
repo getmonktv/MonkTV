@@ -20,11 +20,16 @@ import { detectJellyfin } from '../src/jellyfin/detect';
 import { detectM3u } from '../src/m3u/detect';
 import { detectXtream } from '../src/xtream/detect';
 import { CompactGuide } from '../src/xmltv/guide';
+import type { GuideData } from '../src/xmltv/guide';
+import { listSource } from '../src/core/library';
+import { kvSet } from '../src/core/store';
+import { removeSource } from '../src/index';
 import { dedupe, ingestGuide, parseXmltv, parseXmltvTime } from '../src/xmltv/index';
 import type { Prog } from '../src/xmltv/index';
 import { get } from '../src/core/http';
 import type { Body } from '../src/core/http';
 
+const signal = (): AbortSignal => new AbortController().signal;
 const CORPUS = new URL('../../../fixtures/iptv/corpus/', import.meta.url).pathname;
 const read = (p: string): Uint8Array => new Uint8Array(readFileSync(CORPUS + p));
 const bodyOf = (bytes: Uint8Array, size = 7): Body => {
@@ -377,6 +382,38 @@ describe('xmltv', () => {
     expect(g.nowNext('b', 3750)[0]).toMatchObject({ start: 3700, title: 'A' });
     expect(g.window('a', 150, 401).map((p) => p.title)).toEqual(['A', 'B', 'C']);
     expect(g.nowNext('zz', 1)).toEqual([undefined, undefined]);
+    // The user's shift adds to the channel's.
+    const x = new CompactGuide(g['data'], 3600);
+    expect(x.nowNext('a', 3750)[0]).toMatchObject({ start: 3700, end: 3800, title: 'A' });
+    expect(x.nowNext('b', 7350)[0]).toMatchObject({ start: 7300, title: 'A' });
+    expect(x.window('a', 3750, 4001).map((p) => p.start)).toEqual([3700, 3800, 4000]);
+  });
+
+  it("a source's guide shift: rounded and bounded, applied to the next guide, wiped with the source", async () => {
+    const id = 'src_shift_test';
+    const src = listSource(
+      { id, kind: 'm3u', name: 'x', enabled: true },
+      {
+        lists: () => Promise.reject(new Error('no sync here')),
+        stream: () => Promise.reject(new Error('no stream here')),
+      },
+    );
+    const data: GuideData = { v: 1, ids: ['a'], blocks: [0], shifts: [0], b: [[[1000], [2000], ['A'], ['']]] };
+    await kvSet(id, 'guide', data);
+    expect(await src.guideShift!()).toBe(0);
+    const before = (await src.guide!(signal()))!;
+    expect(before.nowNext('a', 1500)[0]?.start).toBe(1000);
+    await src.setGuideShift!(50);
+    expect(await src.guideShift!()).toBe(60);
+    const after = (await src.guide!(signal()))!;
+    expect(after).not.toBe(before);
+    expect(after.nowNext('a', 4700)[0]).toMatchObject({ start: 4600, end: 5600 });
+    await src.setGuideShift!(-5000);
+    expect(await src.guideShift!()).toBe(-720);
+    await src.setGuideShift!(15);
+    expect(await src.guideShift!()).toBe(30);
+    await removeSource(id);
+    expect(await platform.kv.get(`src:${id}:guideShift`)).toBeUndefined();
   });
 });
 

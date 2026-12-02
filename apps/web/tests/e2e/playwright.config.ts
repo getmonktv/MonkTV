@@ -1,10 +1,12 @@
-// User-like end-to-end tests of the web build: Chromium, keys like a remote at 1920×1080 and clicks at 390×844.
-// Offline and silent: the IPTV mock (tests/iptv-mock, started by global-setup.ts on free ports) serves the panel, the
-// streams and TMDB / Cinemeta answers; every other request is answered locally or blocked (helpers.ts). The app runs
-// on the Vite dev server with the mock's TMDB key. Screenshots go to MONKTV_E2E_SHOTS (default test-results/e2e-shots).
-//   pnpm e2e
-import { defineConfig } from '@playwright/test';
-import { chromium } from '@playwright/test';
+// User-like end-to-end tests of the web build: Chromium, keys like a remote at 1920×1080 and clicks at 390×844; the
+// phone tests (@phone in the title) also in WebKit as an iPhone 14 (390×844, touch). Offline and silent: the IPTV mock
+// (tests/iptv-mock, started by global-setup.ts on free ports) serves the panel, the streams and TMDB / Cinemeta answers;
+// every other request is answered locally or blocked (helpers.ts). The app runs on the Vite dev server with the mock's
+// TMDB key. Screenshots go to MONKTV_E2E_SHOTS (default test-results/e2e-shots).
+//   pnpm e2e           Chromium, every test
+//   pnpm e2e:iphone    WebKit iPhone, the @phone tests
+import { defineConfig, devices } from '@playwright/test';
+import { chromium, webkit } from '@playwright/test';
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -12,25 +14,34 @@ import { fileURLToPath } from 'node:url';
 
 const PORT = Number(process.env.MONKTV_E2E_PORT || 5291);
 
-// The browser build this Playwright expects, or else the newest headless shell already installed (no download).
-function chromiumPath(): string | undefined {
-  if (existsSync(chromium.executablePath())) return undefined;
-  const cache =
-    process.env.PLAYWRIGHT_BROWSERS_PATH ??
-    join(homedir(), process.platform === 'darwin' ? 'Library/Caches/ms-playwright' : '.cache/ms-playwright');
-  const dirs = existsSync(cache)
+const cache =
+  process.env.PLAYWRIGHT_BROWSERS_PATH ??
+  join(homedir(), process.platform === 'darwin' ? 'Library/Caches/ms-playwright' : '.cache/ms-playwright');
+/** The installed builds of a browser, newest first. */
+const installed = (prefix: string): string[] =>
+  existsSync(cache)
     ? readdirSync(cache)
-        .filter((d) => d.indexOf('chromium_headless_shell-') === 0)
+        .filter((d) => d.indexOf(prefix) === 0)
         .sort()
         .reverse()
     : [];
-  for (const d of dirs) {
+
+// The browser build this Playwright expects, or else the newest one already installed (no download).
+function chromiumPath(): string | undefined {
+  if (existsSync(chromium.executablePath())) return undefined;
+  for (const d of installed('chromium_headless_shell-')) {
     const sub = readdirSync(join(cache, d)).find((x) => existsSync(join(cache, d, x, 'chrome-headless-shell')));
     if (sub) return join(cache, d, sub, 'chrome-headless-shell');
   }
   return undefined;
 }
+function webkitPath(): string | undefined {
+  if (existsSync(webkit.executablePath())) return undefined;
+  const d = installed('webkit-').find((x) => existsSync(join(cache, x, 'pw_run.sh')));
+  return d ? join(cache, d, 'pw_run.sh') : undefined;
+}
 const executablePath = chromiumPath();
+const webkitExecutable = webkitPath();
 
 export default defineConfig({
   testDir: '.',
@@ -46,12 +57,32 @@ export default defineConfig({
     headless: true,
     locale: 'en-US',
     actionTimeout: 20_000,
-    launchOptions: {
-      ...(executablePath ? { executablePath } : {}),
-      args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'],
-    },
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        browserName: 'chromium',
+        launchOptions: {
+          ...(executablePath ? { executablePath } : {}),
+          args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'],
+        },
+      },
+    },
+    {
+      name: 'webkit-iphone',
+      grep: /@phone/,
+      use: {
+        ...devices['iPhone 14'],
+        browserName: 'webkit',
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 3,
+        isMobile: true,
+        hasTouch: true,
+        launchOptions: webkitExecutable ? { executablePath: webkitExecutable } : {},
+      },
+    },
+  ],
   webServer: {
     // --bypass-lock: another dev server of this project (a developer's) may run beside the tests.
     command: `pnpm exec vite --mode web --port ${PORT} --strictPort --bypass-lock`,

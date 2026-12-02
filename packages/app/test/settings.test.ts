@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import type { PlaybackState } from '@monktv/player/types';
+import type { Source, SourceEntry, SourceInput } from '@monktv/sources';
+import { createSettings, groupHidden, moveGroup, orderGroups } from '../src/state/settings';
+import { createSources } from '../src/state/sources';
+import { testKv } from './kv';
+
+describe('settings', () => {
+  it('a blob saved before checkInUse and groups loads them with their defaults', async () => {
+    const kv = testKv();
+    await kv.set('app:settings', { language: 'it', autoplayNext: false });
+    const s = createSettings(kv);
+    await s.load();
+    expect(s.getState()).toMatchObject({ language: 'it', autoplayNext: false, checkInUse: true, groups: {} });
+  });
+
+  it('orders groups: the user order first, then the provider order; names no longer sent are dropped', () => {
+    const names = ['News', 'Sport', 'Kids', 'Movies'];
+    expect(orderGroups(names, undefined)).toEqual(names);
+    expect(orderGroups(names, { order: ['Kids', 'Gone', 'News'] })).toEqual(['Kids', 'News', 'Sport', 'Movies']);
+    expect(orderGroups(names, { hidden: ['Kids'] })).toEqual(names);
+  });
+
+  it('moves a group to the top or one step, and stops at the edges', () => {
+    const o = ['A', 'B', 'C'];
+    expect(moveGroup(o, 'C', 'top')).toEqual(['C', 'A', 'B']);
+    expect(moveGroup(o, 'B', -1)).toEqual(['B', 'A', 'C']);
+    expect(moveGroup(o, 'B', 1)).toEqual(['A', 'C', 'B']);
+    expect(moveGroup(o, 'A', -1)).toEqual(o);
+    expect(moveGroup(o, 'C', 1)).toEqual(o);
+    expect(moveGroup(o, 'Z', 1)).toEqual(o);
+    expect(o).toEqual(['A', 'B', 'C']);
+  });
+
+  it('tells a hidden group; a channel with no group is never hidden', () => {
+    expect(groupHidden('Kids', { hidden: ['Kids'] })).toBe(true);
+    expect(groupHidden('News', { hidden: ['Kids'] })).toBe(false);
+    expect(groupHidden(undefined, { hidden: [''] })).toBe(false);
+    expect(groupHidden('Kids', undefined)).toBe(false);
+  });
+});
+
+describe('sources store', () => {
+  const idle: PlaybackState = { status: 'idle', position: 0, duration: 0, live: false, audio: [], text: [] };
+  const setup = () => {
+    const settings = createSettings(testKv());
+    let n = 0;
+    const removed: string[] = [];
+    const shifts: number[] = [];
+    const sources = createSources(
+      testKv(),
+      {
+        addSource: async (input: SourceInput, _signal, replaceId) => ({
+          entry: { id: replaceId ?? `s${++n}`, kind: 'm3u', name: input.url, enabled: true } as SourceEntry,
+        }),
+        removeSource: async (id) => {
+          removed.push(id);
+        },
+        openSource: async (entry) =>
+          ({
+            entry,
+            find: async () => [],
+            stream: async () => ({ url: '', format: 'hls', live: true }),
+            setGuideShift: async (m: number) => {
+              shifts.push(m);
+            },
+          }) as Source,
+      },
+      {
+        playback: { state: () => idle, subscribe: () => () => undefined },
+        visible: () => false,
+        onVisibility: () => () => undefined,
+        removed: (id) => settings.forgetSource(id),
+      },
+    );
+    return { settings, sources, removed, shifts };
+  };
+  const signal = new AbortController().signal;
+
+  it('gives a name that is taken a number', async () => {
+    const { sources } = setup();
+    await sources.add({ url: 'Home' }, signal);
+    await sources.add({ url: 'Home' }, signal);
+    await sources.add({ url: 'Home' }, signal);
+    await sources.add({ url: 'Other' }, signal);
+    expect(sources.getState().entries.map((e) => e.name)).toEqual(['Home', 'Home 2', 'Home 3', 'Other']);
+    // A replaced source keeps its name.
+    await sources.add({ url: 'Home' }, signal, 's1');
+    expect(sources.getState().entries.map((e) => e.name)).toEqual(['Home', 'Home 2', 'Home 3', 'Other']);
+  });
+
+  it("removing a source drops its group settings and nothing else's", async () => {
+    const { settings, sources, removed } = setup();
+    await sources.add({ url: 'A' }, signal);
+    await sources.add({ url: 'B' }, signal);
+    settings.update({ groups: { s1: { hidden: ['Kids'] }, s2: { order: ['News'] } } });
+    await sources.remove('s1');
+    expect(removed).toEqual(['s1']);
+    expect(settings.getState().groups).toEqual({ s2: { order: ['News'] } });
+  });
+
+  it('a guide shift goes to the source, and screens are told the guide changed', async () => {
+    const { sources, shifts } = setup();
+    await sources.add({ url: 'A' }, signal);
+    expect(sources.getState().guides).toBe(0);
+    await sources.setGuideShift('s1', 60);
+    expect(shifts).toEqual([60]);
+    expect(sources.getState().guides).toBe(1);
+    await sources.setGuideShift('missing', 60);
+    expect(sources.getState().guides).toBe(1);
+  });
+});

@@ -13,7 +13,7 @@ export {
   type Size,
   type TypeName,
 } from './theme';
-export { keyRest, startKeyRest, useShowFocus } from './keyRest';
+export { atRest, keyRest, startKeyRest, useShowFocus } from './keyRest';
 export {
   FocusContext,
   FocusGroup,
@@ -38,8 +38,11 @@ export { Img, Backdrop, type ImgProps } from './Image';
 export { Card, cardSize, type CardItem, type CardShape, type CardProps } from './Card';
 export { Row, rowHeight, type RowProps } from './Row';
 export { PosterGrid, createListFocus, type ListFocus, type PosterGridProps, type GridCellArgs } from './PosterGrid';
-export { TextField, type TextFieldProps } from './TextField';
+export { TextField, type TextFieldHandle, type TextFieldProps } from './TextField';
 export { Sheet, Dialog } from './Sheet';
+export { Portal, LayerHost } from './Layer';
+export { Header, type HeaderProps } from './Header';
+export { Segmented, type SegmentedOption } from './Segmented';
 export { Toasts, toast, type ToastItem } from './Toast';
 export { ScrollPage } from './ScrollPage';
 export { IconButton, type IconButtonProps } from './IconButton';

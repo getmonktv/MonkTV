@@ -1,4 +1,4 @@
-// Small shared helpers: abort, yielding to the UI, and the server's clock.
+// Small shared helpers: abort, yielding to the UI, search folding and the server's clock.
 
 export function abortError(): Error {
   const e = new Error('Aborted');
@@ -34,6 +34,18 @@ export function childController(parent: AbortSignal): { controller: AbortControl
   if (parent.aborted) controller.abort();
   else parent.addEventListener('abort', onAbort);
   return { controller, done: () => parent.removeEventListener('abort', onAbort) };
+}
+
+const MARKS_RE = /[\u0300-\u036f]/g;
+const PUNCT_RE =
+  /[\s|:;,.!?'"`()[\]{}<>/\\_\-+*#@&=~^\u00a1\u00ab\u00b7\u00bb\u00bf\u2010-\u2015\u2018-\u201f\u2022\u2026]+/g;
+
+/** Text as search compares it: lower case, no accents, punctuation as spaces, trimmed; every script is kept
+ *  ('IT| Telé-Giornale' → 'it tele giornale'). The query and what it is compared with must both go through it. */
+export function foldText(s: string): string {
+  let x = s.toLowerCase();
+  if (typeof x.normalize === 'function') x = x.normalize('NFD').replace(MARKS_RE, '');
+  return x.replace(PUNCT_RE, ' ').trim();
 }
 
 const SLICE_MS = 12;

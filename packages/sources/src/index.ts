@@ -8,6 +8,9 @@ import { SourceError } from './types';
 import type { Added, FindListener, FindResult, Source, SourceEntry, SourceInput, TitleQuery } from './types';
 
 export * from './types';
+export { foldText } from './core/util';
+export { channelLabel } from './core/match';
+export type { ChannelLabel } from './core/match';
 
 const FIND_TIMEOUT_MS = 8000;
 

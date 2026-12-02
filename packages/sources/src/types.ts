@@ -109,11 +109,35 @@ export interface Programme {
   description?: string;
 }
 
+/** A programme found by Guide.search. */
+export interface GuideHit {
+  /** This source's channels that air it (they share one guide block and shift), in list order. */
+  channelIds: string[];
+  programme: Programme;
+  /** 0 the title equals the text; 1 starts with it; 2 a word starts with each word of it; 3 contains every word. */
+  rank: 0 | 1 | 2 | 3;
+}
+
 export interface Guide {
   /** On air at `at` (epoch seconds), and the next one. */
   nowNext(channelId: string, at: number): [Programme | undefined, Programme | undefined];
   /** Programmes overlapping [from, to), in order. */
   window(channelId: string, from: number, to: number): Programme[];
+  /**
+   * Programmes overlapping [from, to) whose title has every word of `text` (foldText: no case, accents or punctuation;
+   * every script kept). Best rank first, then on air at `from`, then start; at most `limit`. Text under 2 folded
+   * characters: []. The first call after a sync builds a title index, yielding as it goes; at most 300 000 programmes
+   * are scanned per call (the rest is left out). Throws AbortError when `signal` aborts. Reads the stored guide only.
+   */
+  search(text: string, from: number, to: number, limit: number, signal: AbortSignal): Promise<GuideHit[]>;
+}
+
+/** What the provider counts on an account right now. */
+export interface InUse {
+  /** Streams it counts as open, one closed seconds ago included: nothing tells ours from someone else's. */
+  active: number;
+  /** Streams it allows at once. */
+  max: number;
 }
 
 /** The account behind a source, as its last sync or Play saw it. Holds no credential. */
@@ -133,10 +157,17 @@ export interface Source {
   find(query: TitleQuery, signal: AbortSignal): Promise<Candidate[]>;
   /**
    * Builds the stream for a candidate key or a channel id, now. Call it only inside the `resolve` given to
-   * `playback.open`, so the previous stream is already closed (Stalker creates its single-use link here; Xtream checks
-   * the account is not full here). Throws StreamError ('refused', 'not-found', ...). Opens no stream.
+   * `playback.open`, so the previous stream is already closed (Stalker creates its single-use link here). Asks nothing
+   * about the account. Throws StreamError ('refused', 'not-found', ...). Opens no stream.
    */
   stream(key: string, signal: AbortSignal, catchup?: Programme): Promise<Stream>;
+  /**
+   * How many streams the account has open, as the provider counts them: one API call, never a stream. Call it only
+   * inside `resolve`, before `stream()`, so this device's own stream is already closed (a provider may still count it
+   * for seconds). Undefined when the provider does not say. Throws StreamError 'refused' for a rejected or expired
+   * login; anything else ends the open as 'network'. Only kinds whose API reports it offer it (Xtream).
+   */
+  inUse?(signal: AbortSignal): Promise<InUse | undefined>;
   /** Live channels from the local index. */
   channels?(signal: AbortSignal): Promise<Channel[]>;
   /** The guide saved by the last sync. */
@@ -144,6 +175,12 @@ export interface Source {
   /** Sets the XMLTV link used instead of the source's own guide ('' goes back to its own). Stored as a secret; the next
    *  sync reads it. Only kinds that have a guide offer it. */
   setGuide?(url: string): Promise<void>;
+  /** Minutes added to every programme of this source's guide (a guide in the wrong time zone); 0 by default. Kinds
+   *  with a guide offer it. Catch-up uses the shifted times. */
+  guideShift?(): Promise<number>;
+  /** Saved at once, rounded to 30 minutes, at most 12 hours either way; `guide()` then returns the shifted guide. No
+   *  sync needed. */
+  setGuideShift?(minutes: number): Promise<void>;
   account?(): Promise<Account | undefined>;
   /** Everything this source offers is for adults (a Stremio add-on that says so): hidden with adult content. */
   adult?(): Promise<boolean>;

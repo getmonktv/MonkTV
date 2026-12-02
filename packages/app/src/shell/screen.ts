@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setFocus, doesFocusableExist, getCurrentFocusKey } from '@noriginmedia/norigin-spatial-navigation';
 import { nav, useTop, type Params } from '../nav';
 import { useUi, type Ui } from '../ui/theme';
-import { routes } from './routes';
+import { menuOn } from './routes';
 
 export interface ScreenProps<P extends Params = Params, S = unknown> {
   params: P;
@@ -35,7 +35,7 @@ export function useFrame(): Frame {
   const u = useUi();
   const insets = useSafeAreaInsets();
   const top = useTop();
-  const menu = routes[top.screen].menu !== false;
+  const menu = menuOn(top);
   return useMemo(
     () => ({
       u,

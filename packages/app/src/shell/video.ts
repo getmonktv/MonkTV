@@ -1,6 +1,7 @@
-// Where the one VideoSurface shows on a screen with video: the whole screen (the player), or a box the screen names
-// (Live's preview). Layout px from the app's top left. The surface never moves in the tree, only its style changes.
-import { useEffect } from 'react';
+// Where the one VideoSurface shows on a screen with video: the whole screen (a 'full' route: the player), or the box a
+// 'box' route names (Live's preview). Layout px from the app's top left. The surface never moves in the tree, only its
+// style changes.
+import { useLayoutEffect } from 'react';
 import { createStore } from 'zustand/vanilla';
 
 export interface VideoBox {
@@ -12,10 +13,11 @@ export interface VideoBox {
 
 export const videoBox = createStore<{ box?: VideoBox }>(() => ({}));
 
-/** While mounted, the video shows in `box` (undefined: full screen). */
+/** While mounted, the video of a 'box' route shows in `box` (undefined: hidden). A layout effect: the new box lands in
+ *  the same commit as the old one's cleanup, so the video never flashes full screen between two screens. */
 export function useVideoBox(box: VideoBox | undefined): void {
   const key = box ? `${box.left},${box.top},${box.width},${box.height}` : '';
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!box) return undefined;
     const mine = box;
     videoBox.setState({ box: mine });

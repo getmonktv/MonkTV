@@ -1,12 +1,28 @@
 import type { Dict } from '../i18n';
 import type { SectionId } from './sections';
 
-/** `tabs`: the short names under a phone's bottom tabs. */
+/** The account-in-use dialog: `recent` and `other` take {active} and {max}. */
+interface InUseStrings {
+  title: string;
+  recent: string;
+  other: string;
+  retry: string;
+  open: string;
+  cancel: string;
+  hint: string;
+}
+
+/** `tabs`: the short names under a phone's bottom tabs. `back` and `close`: the header buttons (a11y). */
 export const shellStrings: Dict<{
   sections: Record<SectionId, string>;
   tabs: Record<SectionId, string>;
   exit: string;
   loading: string;
+  back: string;
+  close: string;
+  showPassword: string;
+  hidePassword: string;
+  inUse: InUseStrings;
 }> = {
   en: {
     sections: {
@@ -29,6 +45,21 @@ export const shellStrings: Dict<{
     },
     exit: 'Press Back again to leave',
     loading: 'Loading',
+    back: 'Back',
+    close: 'Close',
+    showPassword: 'Show the password',
+    hidePassword: 'Hide the password',
+    inUse: {
+      title: 'Your account looks busy',
+      recent:
+        'Your provider counts {active} of {max} streams in use. It is probably the one you just left: providers keep counting a stream for a few seconds after it stops.',
+      other:
+        'Your provider counts {active} of {max} streams in use: someone may be watching on another device. Opening anyway may stop their stream, or the provider may refuse it.',
+      retry: 'Try again',
+      open: 'Open anyway',
+      cancel: 'Cancel',
+      hint: 'You can turn this check off in Settings › Playback.',
+    },
   },
   it: {
     sections: {
@@ -38,7 +69,7 @@ export const shellStrings: Dict<{
       live: 'TV in diretta',
       guide: 'Guida',
       search: 'Cerca',
-      settings: 'Impostazioni',
+      settings: 'Opzioni',
     },
     tabs: {
       home: 'Home',
@@ -51,5 +82,20 @@ export const shellStrings: Dict<{
     },
     exit: 'Premi di nuovo Indietro per uscire',
     loading: 'Caricamento',
+    back: 'Indietro',
+    close: 'Chiudi',
+    showPassword: 'Mostra la password',
+    hidePassword: 'Nascondi la password',
+    inUse: {
+      title: 'L’account sembra occupato',
+      recent:
+        'Il provider conta {active} stream su {max} in uso. Probabilmente è quello che hai appena lasciato: i provider lo contano ancora per qualche secondo dopo lo stop.',
+      other:
+        'Il provider conta {active} stream su {max} in uso: qualcuno potrebbe guardare su un altro dispositivo. Aprendo comunque potresti interrompere la sua visione, oppure il provider potrebbe rifiutare.',
+      retry: 'Riprova',
+      open: 'Apri comunque',
+      cancel: 'Annulla',
+      hint: 'Puoi disattivare questo controllo in Opzioni › Riproduzione.',
+    },
   },
 };

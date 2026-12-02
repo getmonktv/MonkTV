@@ -40,6 +40,21 @@ export function startKeyRest(): void {
   });
 }
 
+/** Runs `fn` now while the keys rest (always on touch and mouse: they never end the rest), else once at the next rest.
+ *  Returns a cancel. */
+export function atRest(fn: () => void): () => void {
+  if (keyRest.getState().resting) {
+    fn();
+    return () => undefined;
+  }
+  const off = keyRest.subscribe((s) => {
+    if (!s.resting) return;
+    off();
+    fn();
+  });
+  return off;
+}
+
 /** Whether to draw the focus: always on a TV, elsewhere once a key was used (touch and mouse never see a ring). */
 export function useShowFocus(): boolean {
   const keys = useStore(keyRest, (s) => s.keys);

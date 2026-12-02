@@ -1,5 +1,5 @@
 // Xtream Codes: player_api.php lists, get_series_info on demand, xmltv.php for the guide. Stream URLs are built from
-// the stored login, after a player_api check that the account is not full.
+// the stored login; `inUse()` reads the account's count of open streams (player_api, an API call).
 import { StreamError } from '@monktv/player/types';
 import type { Stream } from '@monktv/player/types';
 import { getJson, getJsonItems } from '../core/http';
@@ -13,7 +13,7 @@ import { parseUrl } from '../core/url';
 import { isAbort, serverClock, timeshiftStart } from '../core/util';
 import type { ServerClock } from '../core/util';
 import { SourceError } from '../types';
-import type { Account, Programme, Source, SourceEntry } from '../types';
+import type { Account, InUse, Programme, Source, SourceEntry } from '../types';
 
 interface Login {
   base: string;
@@ -289,12 +289,9 @@ export function open(entry: SourceEntry): Source {
     });
   }
 
-  /**
-   * Reads the account from player_api (an API call, never a stream), after the previous stream was closed. A full
-   * account is refused, whoever holds the connection: a panel keeps counting a closed stream for several seconds (17 s
-   * measured), and nothing tells ours from someone else's, so the user is told and tries again.
-   */
-  async function admit(l: Login, signal: AbortSignal): Promise<void> {
+  /** player_api's count of open streams (an API call, never a stream). Also refreshes the clock and the account row. */
+  async function inUse(signal: AbortSignal): Promise<InUse | undefined> {
+    const l = await login();
     let ui: J;
     try {
       // The user pressed Play: an earlier refusal during a sync does not stop this one request.
@@ -307,17 +304,14 @@ export function open(entry: SourceEntry): Source {
         throw new StreamError('refused', e.message);
       throw e;
     }
-    const max = int(ui.max_connections),
-      active = num(ui.active_cons) || 0;
-    if (max && active >= max)
-      throw new StreamError('refused', `The account is already using all its connections (${active} of ${max}).`);
+    const max = int(ui.max_connections);
+    return max ? { active: num(ui.active_cons) || 0, max } : undefined;
   }
 
   async function stream(key: string, signal: AbortSignal, catchup?: Programme): Promise<Stream> {
     const m = /^(?:([me]):)?(\d+)(?:#\d+)?(?:\.([a-z0-9]{1,5}))?$/i.exec(key);
     if (!m) throw new StreamError('not-found', 'This item is not in this source.');
     const l = await login();
-    await admit(l, signal);
     const path = `${enc(l.user)}/${enc(l.pass)}`;
     let s: Stream;
     if (m[1]) {
@@ -363,6 +357,7 @@ export function open(entry: SourceEntry): Source {
     episodes,
     setGuide,
     account: () => kvGet<Account>(id, 'account'),
+    inUse,
     limited: true,
   });
 }

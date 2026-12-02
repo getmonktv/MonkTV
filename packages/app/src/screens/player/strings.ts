@@ -29,6 +29,12 @@ export interface PlayerStrings {
   retry: string;
   other: string;
   settings: string;
+  /** The stream opened but sends nothing yet (after 3 s). */
+  waiting: string;
+  /** a11y of the touch zap buttons; `previous` takes {name}. */
+  chUp: string;
+  chDown: string;
+  previous: string;
   failures: Record<PlayMessage, Failure>;
   /** A channel cannot pick another source: these replace the title wording. */
   channelFailures: Partial<Record<PlayMessage, Failure>>;
@@ -58,6 +64,10 @@ export const strings: Dict<PlayerStrings> = {
     retry: 'Try again',
     other: 'Other sources',
     settings: 'Open settings',
+    waiting: 'Waiting for the stream…',
+    chUp: 'Next channel',
+    chDown: 'Previous channel',
+    previous: 'Back to {name}',
     failures: {
       refused: {
         title: 'The server refused this video',
@@ -79,6 +89,10 @@ export const strings: Dict<PlayerStrings> = {
       'nothing-found': {
         title: 'None of your sources has this title',
         body: 'Pick a source on the title page, or add another source.',
+      },
+      'in-use': {
+        title: 'Your account is in use',
+        body: 'Nothing was opened. Stop the stream on another device, or wait a few seconds, then try again.',
       },
     },
     channelFailures: {
@@ -105,14 +119,18 @@ export const strings: Dict<PlayerStrings> = {
     paused: 'In pausa',
     nextAt: 'Dopo, alle {t}',
     noGuide: 'Nessuna informazione sul programma',
-    sourceGone: 'Questa fonte è stata rimossa. Aggiungila di nuovo nelle Impostazioni.',
+    sourceGone: 'Questa fonte è stata rimossa. Aggiungila di nuovo in Opzioni.',
     rewind: 'Indietro di 10 secondi',
     forward: 'Avanti di 10 secondi',
     track: 'Traccia {n}',
     controls: 'Mostra o nascondi i controlli',
     retry: 'Riprova',
     other: 'Altre fonti',
-    settings: 'Apri le impostazioni',
+    settings: 'Apri le opzioni',
+    waiting: 'In attesa dello stream…',
+    chUp: 'Canale successivo',
+    chDown: 'Canale precedente',
+    previous: 'Torna a {name}',
     failures: {
       refused: {
         title: 'Il server ha rifiutato questo video',
@@ -136,10 +154,14 @@ export const strings: Dict<PlayerStrings> = {
         title: 'Questo dispositivo non può riprodurre questo formato',
         body: 'Scegli un’altra fonte per questo titolo.',
       },
-      'no-sources': { title: 'Aggiungi una fonte per guardare', body: 'Le fonti si aggiungono nelle Impostazioni.' },
+      'no-sources': { title: 'Aggiungi una fonte per guardare', body: 'Le fonti si aggiungono in Opzioni.' },
       'nothing-found': {
         title: 'Nessuna delle tue fonti ha questo titolo',
         body: 'Scegli una fonte nella pagina del titolo o aggiungine un’altra.',
+      },
+      'in-use': {
+        title: 'L’account è in uso',
+        body: 'Non è stato aperto nulla. Ferma lo stream sull’altro dispositivo o attendi qualche secondo, poi riprova.',
       },
     },
     channelFailures: {

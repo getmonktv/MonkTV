@@ -14,6 +14,8 @@ export const playStrings: Dict<Record<PlayMessage, string>> = {
     unsupported: 'This device cannot play this video. Pick another source on the title page.',
     'no-sources': 'Add a source in Settings to watch.',
     'nothing-found': 'None of your sources has this title. Add another source or pick one on the title page.',
+    'in-use':
+      'Nothing was opened: your account is using all its streams. Stop one on another device or wait a few seconds, then try again.',
   },
   it: {
     refused:
@@ -25,8 +27,10 @@ export const playStrings: Dict<Record<PlayMessage, string>> = {
     network: 'Il provider non ha risposto. Riprova tra poco.',
     'not-found': 'Il provider non ha più questo video. Scegli un’altra fonte nella pagina del titolo.',
     unsupported: 'Questo dispositivo non può riprodurre questo video. Scegli un’altra fonte nella pagina del titolo.',
-    'no-sources': 'Aggiungi una fonte nelle Impostazioni per guardare.',
+    'no-sources': 'Aggiungi una fonte in Opzioni per guardare.',
     'nothing-found':
       'Nessuna delle tue fonti ha questo titolo. Aggiungi un’altra fonte o scegline una nella pagina del titolo.',
+    'in-use':
+      'Non è stato aperto nulla: l’account usa già tutti i suoi stream. Fermane uno su un altro dispositivo o attendi qualche secondo, poi riprova.',
   },
 };
