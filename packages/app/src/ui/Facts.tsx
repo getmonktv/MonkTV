@@ -4,6 +4,7 @@ import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Title, TitleDetail } from '@monktv/catalog';
 import { formatNumber, formatRuntime, plural, useLang, type Dict } from '../i18n';
+import { genreName } from '../i18n/genres';
 import { Chip } from './Chip';
 import { Text } from './Text';
 import { useUi } from './theme';
@@ -33,7 +34,7 @@ export const Facts = memo(function Facts({
   if (detail?.runtime && title.type === 'movie') parts.push(formatRuntime(detail.runtime));
   const seasons = (detail?.seasons ?? []).filter((s) => s.number > 0 && s.episodeCount > 0).length;
   if (seasons) parts.push(plural(seasons, lang, SEASONS[lang]));
-  const kinds = (detail?.genres ?? title.genres ?? []).slice(0, genres);
+  const kinds = (detail?.genres ?? title.genres ?? []).slice(0, genres).map((g) => genreName(g, lang));
   const item = { marginRight: u.stacked ? 12 : u.px(24), marginBottom: u.stacked ? 4 : u.px(6) };
   return (
     <View

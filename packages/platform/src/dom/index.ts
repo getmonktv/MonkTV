@@ -1,7 +1,8 @@
 // The platform of the DOM targets (web, Tizen, webOS). They differ only in what `DomTarget` holds.
-import { keyHub, signal } from '../common';
-import type { Platform } from '../types';
+import { PLAIN, keyHub, signal } from '../common';
+import type { Appearance, Look, Platform } from '../types';
 import { toKey, type KeyMap } from './keys';
+import { createAnimation } from './motion';
 import { browserStorage } from './storage';
 import { prefetchImages } from './ui';
 
@@ -22,6 +23,8 @@ export interface DomTarget {
   /** The browser's Back (a phone's gesture or button) is the remote's Back: one history entry is kept in front, and
    *  Back leaves the page only while the app would leave (the exit prompt shows). */
   historyBack?: boolean;
+  /** Default: the app's own chrome. */
+  look?: Look;
 }
 
 const hasDom = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -62,8 +65,45 @@ function setFullscreen(on: boolean): void {
   }
 }
 
+/** A look for screenshots of the touch idioms in a desktop browser (`?look=` under the dev server only). */
+export function lookFromQuery(v: string | null): Look {
+  if (v === 'apple' || v === 'apple-glass')
+    return { idiom: 'apple', material: v === 'apple-glass' ? 'glass' : 'solid', edgeSwipe: true };
+  if (v === 'material') return { idiom: 'material', material: 'solid', edgeSwipe: false };
+  return PLAIN;
+}
+
+/** The browser's theme colour and the page behind the app follow the theme. */
+function setAppearance(a: Appearance): void {
+  if (!hasDom) return;
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (meta) meta.setAttribute('content', a.background);
+  const html = document.documentElement.style;
+  html.background = a.background;
+  html.colorScheme = a.dark ? 'dark' : 'light';
+}
+
+const SPLASH_FADE_MS = 200;
+
 export function domPlatform(t: DomTarget) {
   let backLeaves = false;
+  const animation = createAnimation(t.lowEnd);
+  /** The launch screen (#splash in index.html) goes: a fade when animations are on, else at once. */
+  const ready = (): void => {
+    const s = hasDom ? document.getElementById('splash') : null;
+    if (!s) return;
+    s.id = '';
+    if (!animation.on) {
+      s.remove();
+      return;
+    }
+    const done = (): void => s.remove();
+    s.style.transition = `opacity ${SPLASH_FADE_MS}ms ease-out`;
+    s.style.opacity = '0';
+    s.addEventListener('transitionend', done);
+    // A hidden tab runs no transition: the splash still goes.
+    setTimeout(done, SPLASH_FADE_MS + 100);
+  };
   const keys = keyHub((e) => {
     if (e.key === 'back' && e.type === 'down' && !e.repeat && backLeaves && t.exit) t.exit();
   });
@@ -119,6 +159,7 @@ export function domPlatform(t: DomTarget) {
     name: t.name,
     isTV: t.isTV,
     lowEnd: t.lowEnd,
+    look: t.look ?? PLAIN,
     locale: (hasDom && navigator.language) || 'en',
     webSecurity: true,
     listScroll: {},
@@ -157,8 +198,10 @@ export function domPlatform(t: DomTarget) {
       backLeaves = on;
     },
     prefetchImages,
+    setAppearance,
+    ready,
   } satisfies Platform;
-  return { platform, start };
+  return { platform, start, animation };
 }
 
 /** Screen Wake Lock where the browser has it (secure contexts only); the browser drops it when the page is hidden. */

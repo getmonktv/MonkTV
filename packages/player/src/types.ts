@@ -2,6 +2,9 @@
 //   export const playback: Playback                       one instance per app, engines load on the first open
 //   export const VideoSurface: ComponentType<VideoSurfaceProps>
 //   export function support(format: Format): Support
+//   export const Trailer: ComponentType<TrailerProps>       YouTube's embedded player in a box (see TrailerProps)
+//   export const trailers: boolean                          whether this device shows trailers at all: false on
+//                                                           low-end devices, on TVs and in Node. Static.
 // plus everything in this file.
 
 /** Container or protocol. Known before the URL exists (from the provider's data), so unplayable candidates are
@@ -127,6 +130,31 @@ export interface Playback {
   setPreferences(preferences: Preferences): void;
   state(): PlaybackState;
   subscribe(listener: (state: PlaybackState) => void): () => void;
+  /**
+   * Lends the device's one video to a trailer (YouTube's embedded player: not a stream of a source, but never played
+   * beside one). Resolves once nothing is open, opening or closing here and no other tab holds the slot; undefined
+   * when something does (then the trailer does not play). While lent: open() first calls `stop` and waits for it,
+   * then goes on as before; another tab's open does the same through the slot; a hidden app stops it. `stop` must end
+   * the trailer's playback and requests before it resolves. The returned function gives the video back (idempotent).
+   * close() leaves a trailer alone. A second lend stops the first guest.
+   */
+  lend(stop: () => Promise<void>): Promise<(() => void) | undefined>;
+}
+
+export type TrailerEnd = 'ended' | 'stopped' | 'failed';
+export interface TrailerProps {
+  /** YouTube ids, best first (TitleDetail.trailers). The next is tried when YouTube refuses one (100, 101, 150). */
+  ids: readonly string[];
+  /** The box, 16:9. Under 200×200 the trailer fails at once (YouTube's minimum). */
+  width: number;
+  height: number;
+  muted: boolean;
+  /** App language, BCP 47: YouTube's own labels (`hl`). */
+  language: string;
+  /** 'playing' once the picture moves (the art below may go). Then exactly one end: 'ended' (it finished),
+   *  'stopped' (a stream opened, the app was hidden, or unmounted), 'failed' (busy, refused, offline, too small,
+   *  timeout). The app unmounts it on any end. */
+  onState(state: 'playing' | TrailerEnd): void;
 }
 
 /** Static answer for this device. Never touches the network. */

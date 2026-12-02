@@ -230,6 +230,8 @@ test('S5. a Jellyfin server: sign in, find a film, play it', async ({ page }) =>
   });
   await addSource(page, jellyfin());
   await expect(page.getByTestId('add-user')).toBeVisible({ timeout: 20_000 });
+  // The form puts the keyboard on the first sign-in field by itself: type once it has.
+  await expect(page.getByTestId('add-user')).toBeFocused();
   await page.getByTestId('add-user').fill(JF_USER);
   await page.getByTestId('add-pass').fill(JF_PASS);
   await page.getByTestId('add-go').click();

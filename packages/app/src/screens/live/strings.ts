@@ -1,6 +1,14 @@
 import type { Dict } from '../../i18n';
 
 export interface LiveStrings {
+  /** The search field's placeholder and label: channels and the guide. */
+  searchLive: string;
+  /** The rail's search entry (TV). */
+  railSearch: string;
+  onNowBadge: string;
+  tomorrowAt: string;
+  noLiveMatch: string;
+  categoryA11y: string;
   title: string;
   favourites: string;
   recent: string;
@@ -119,6 +127,12 @@ export const strings: Dict<LiveStrings> = {
       now: 'Now',
       nowAt: 'now {time}',
     },
+    searchLive: 'Channels and programmes',
+    railSearch: 'Search',
+    onNowBadge: 'On now',
+    tomorrowAt: 'Tomorrow {time}',
+    noLiveMatch: 'No channel or programme matches “{q}”.',
+    categoryA11y: '{category}, {count}',
   },
   it: {
     title: 'TV in diretta',
@@ -178,5 +192,11 @@ export const strings: Dict<LiveStrings> = {
       now: 'Adesso',
       nowAt: 'ora {time}',
     },
+    searchLive: 'Canali e programmi',
+    railSearch: 'Cerca',
+    onNowBadge: 'In onda',
+    tomorrowAt: 'Domani {time}',
+    noLiveMatch: 'Nessun canale o programma corrisponde a «{q}».',
+    categoryA11y: '{category}, {count}',
   },
 };

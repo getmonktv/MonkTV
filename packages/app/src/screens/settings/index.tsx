@@ -2,11 +2,13 @@
 // and Android's Back step through them. Phones: the root is a list of categories, each pushed as a page. Wide screens
 // and TVs: the root is two panes, the categories on the left and the open one on the right (a focused category opens
 // after the remote rests on it, OK enters it, Back in it returns to its category); deeper pages are pushed. The add /
-// change-link form is a page of its own without the menu.
+// change-link form and the Home row form are pages of their own without the menu.
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { createCatalog } from '@monktv/catalog';
+import { trailers } from '@monktv/player';
+import { platform } from '../../platform';
 import { config } from '../../config';
 import { currentLocale, useStrings } from '../../i18n';
 import { useBack } from '../../nav';
@@ -39,31 +41,38 @@ import {
   withCurrent,
   type MediaLang,
 } from './model';
+import { HomeRowsBody, RowForm, useHomeRows } from './HomeRows';
 import { GroupsPage, SourcePage, SourcesBody, useSourcesValue, type Go } from './Sources';
-import { strings, type CategoryId, type SettingsStrings } from './strings';
+import { strings, type AddKind, type CategoryId, type SettingsStrings } from './strings';
 
-const CATEGORIES: readonly CategoryId[] = ['sources', 'playback', 'languages', 'adult', 'about'];
+const CATEGORIES: readonly CategoryId[] = ['sources', 'home', 'playback', 'languages', 'appearance', 'adult', 'about'];
 const ICONS: Record<CategoryId, IconName> = {
   sources: 'sources',
+  home: 'home',
   playback: 'play',
   languages: 'language',
+  appearance: 'appearance',
   adult: 'lock',
   about: 'info',
 };
 /** Where the remote starts on a category page. */
 const FIRST: Record<CategoryId, string> = {
   sources: 'settings-add',
+  home: 'settings-home-add',
   playback: 'settings-autoplay',
   languages: 'settings-lang-auto',
+  appearance: 'settings-theme-blue',
   adult: 'settings-adult',
   about: 'settings-tmdb',
 };
+const THEMES = ['blue', 'oled', 'light'] as const;
 const tabKey = (id: CategoryId): string => `settings-tab-${id}`;
 const PANE = 'settings-pane';
 const VERSION = config.version ?? '';
 
-type PageId = CategoryId | 'add' | 'edit' | 'source' | 'groups';
-type Params = { page?: PageId; id?: string };
+type PageId = CategoryId | 'add' | 'edit' | 'source' | 'groups' | 'row';
+/** `kind`: the kind of source the add page is for (absent: choose one). */
+type Params = { page?: PageId; id?: string; kind?: AddKind };
 /** What a page restores when Back returns to it: the open category (wide root) and the control the focus was on. */
 interface Saved {
   section?: CategoryId;
@@ -74,17 +83,24 @@ const isCategory = (p: string | undefined): p is CategoryId => CATEGORIES.indexO
 
 export default function Screen({ params, saved, save }: ScreenProps<Params, Saved>): ReactElement {
   const u = useUi();
+  const t = useStrings(strings);
   const go =
     (section?: CategoryId): Go =>
     (to, from) =>
       pushFrom(save, { ...(section ? { section } : {}), focus: from }, 'settings', to);
+  // Before a change that remounts the screen (a theme): where it is, so the focus comes back to the same line.
+  const keep =
+    (section?: CategoryId) =>
+    (focus: string): void =>
+      save({ ...(section ? { section } : {}), focus });
   const page = params.page;
+  if (page === 'row') return <RowForm t={t} {...(params.id ? { id: params.id } : {})} />;
   if (page === 'add') return <SourceForm />;
   if (page === 'edit' && params.id) return <SourceForm id={params.id} />;
   if (page === 'source' && params.id) return <SourcePage id={params.id} go={go()} {...focusOf(saved)} />;
   if (page === 'groups' && params.id) return <GroupsPage id={params.id} />;
-  if (isCategory(page)) return <CategoryPage id={page} go={go()} saved={saved} />;
-  return u.stacked ? <PhoneRoot go={go()} saved={saved} /> : <WideRoot go={go} saved={saved} />;
+  if (isCategory(page)) return <CategoryPage id={page} go={go()} keep={keep()} saved={saved} />;
+  return u.stacked ? <PhoneRoot go={go()} saved={saved} /> : <WideRoot go={go} keep={keep} saved={saved} />;
 }
 
 const focusOf = (saved: Saved | undefined): { focus?: string } => (saved?.focus ? { focus: saved.focus } : {});
@@ -104,11 +120,19 @@ function PhoneRoot({ go, saved }: { go: Go; saved: Saved | undefined }): ReactEl
   const src = useSourcesValue(t);
   const language = useSettings((s) => s.language);
   const adult = useSettings((s) => s.showAdult);
+  const themeId = useSettings((s) => s.theme);
+  const rows = useHomeRows();
+  const own = rows.filter((r) => r.custom).length;
   useInitialFocus(saved?.focus ?? 'settings-go-sources');
   const values: Record<CategoryId, { text: string; tone: 'ash' | 'ember' } | undefined> = {
     sources: src,
+    home: {
+      text: (own ? t.homeValueOwn : t.homeValue).replace('{n}', String(rows.length)).replace('{k}', String(own)),
+      tone: 'ash',
+    },
     playback: undefined,
     languages: { text: endonym(language) ?? t.deviceLanguage, tone: 'ash' },
+    appearance: { text: t.appearanceValue.replace('{theme}', t.themes[themeId] ?? t.themes.blue), tone: 'ash' },
     adult: { text: adult ? t.adultShown : t.adultHidden, tone: 'ash' },
     about: { text: VERSION, tone: 'ash' },
   };
@@ -141,7 +165,15 @@ function PhoneRoot({ go, saved }: { go: Go; saved: Saved | undefined }): ReactEl
   );
 }
 
-function WideRoot({ go, saved }: { go(section: CategoryId): Go; saved: Saved | undefined }): ReactElement {
+function WideRoot({
+  go,
+  keep,
+  saved,
+}: {
+  go(section: CategoryId): Go;
+  keep(section: CategoryId): (focus: string) => void;
+  saved: Saved | undefined;
+}): ReactElement {
   const frame = useFrame();
   const u = frame.u;
   const t = useStrings(strings);
@@ -215,7 +247,7 @@ function WideRoot({ go, saved }: { go(section: CategoryId): Go; saved: Saved | u
                   maxWidth: u.px(1240),
                 }}
               >
-                <CategoryBody id={section} t={t} go={go(section)} />
+                <CategoryBody id={section} t={t} go={go(section)} keep={keep(section)} />
               </ScrollPage>
             </View>
           </FocusContext.Provider>
@@ -289,24 +321,48 @@ function Tab({
 }
 
 /** A category pushed as a page (phones). */
-function CategoryPage({ id, go, saved }: { id: CategoryId; go: Go; saved: Saved | undefined }): ReactElement {
+function CategoryPage({
+  id,
+  go,
+  keep,
+  saved,
+}: {
+  id: CategoryId;
+  go: Go;
+  keep(focus: string): void;
+  saved: Saved | undefined;
+}): ReactElement {
   const t = useStrings(strings);
   useRestore(id, saved);
   return (
     <Page header={{ title: t.sections[id] }} testID={`settings-${id}-page`}>
-      <CategoryBody id={id} t={t} go={go} />
+      <CategoryBody id={id} t={t} go={go} keep={keep} />
     </Page>
   );
 }
 
-function CategoryBody({ id, t, go }: { id: CategoryId; t: SettingsStrings; go: Go }): ReactElement {
+function CategoryBody({
+  id,
+  t,
+  go,
+  keep,
+}: {
+  id: CategoryId;
+  t: SettingsStrings;
+  go: Go;
+  keep(focus: string): void;
+}): ReactElement {
   switch (id) {
     case 'sources':
       return <SourcesBody t={t} go={go} />;
+    case 'home':
+      return <HomeRowsBody t={t} go={go} />;
     case 'playback':
       return <PlaybackBody t={t} />;
     case 'languages':
       return <LanguagesBody t={t} />;
+    case 'appearance':
+      return <AppearanceBody t={t} keep={keep} />;
     case 'adult':
       return <AdultBody t={t} />;
     case 'about':
@@ -317,6 +373,7 @@ function CategoryBody({ id, t, go }: { id: CategoryId; t: SettingsStrings; go: G
 function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
   const autoplay = useSettings((s) => s.autoplayNext);
   const check = useSettings((s) => s.checkInUse);
+  const trailerOn = useSettings((s) => s.trailers);
   return (
     <View testID="settings-playback">
       <Line
@@ -335,6 +392,55 @@ function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
         testID="settings-check-in-use"
         onPress={() => settings.update({ checkInUse: !settings.getState().checkInUse })}
       />
+      {trailers ? (
+        <Line
+          label={t.trailers}
+          note={t.trailersNote}
+          checked={trailerOn}
+          focusKey="settings-trailers"
+          testID="settings-trailers"
+          onPress={() => settings.update({ trailers: !settings.getState().trailers })}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** The theme (the whole app turns at once; the focus stays on the chosen line) and the Animations switch (not on slow
+ *  devices, which have none). */
+function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): void }): ReactElement {
+  const id = useSettings((s) => s.theme);
+  const motionOn = useSettings((s) => s.motion);
+  return (
+    <View testID="settings-appearance">
+      <Section label={t.themeSection} />
+      {THEMES.map((v) => (
+        <Line
+          key={v}
+          label={t.themes[v]}
+          note={t.themeNotes[v]}
+          selected={id === v}
+          focusKey={`settings-theme-${v}`}
+          testID={`settings-theme-${v}`}
+          onPress={() => {
+            keep(`settings-theme-${v}`);
+            settings.update({ theme: v });
+          }}
+        />
+      ))}
+      {platform.lowEnd ? null : (
+        <>
+          <Section label={t.motionSection} />
+          <Line
+            label={t.animations}
+            note={t.animationsNote}
+            checked={motionOn}
+            focusKey="settings-motion"
+            testID="settings-motion"
+            onPress={() => settings.update({ motion: !settings.getState().motion })}
+          />
+        </>
+      )}
     </View>
   );
 }

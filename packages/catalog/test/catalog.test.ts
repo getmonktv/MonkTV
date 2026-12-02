@@ -1,17 +1,22 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-ignore -- plain ESM module without types
 import { startMock } from '../../../tests/iptv-mock/server.mjs';
-import { createCatalog, type Catalog, type CatalogStore } from '../src/index';
+import { createCatalog, parseListLink, type Catalog, type CatalogStore, type RowDef } from '../src/index';
+import { discoverQuery, pickTrailers } from '../src/tmdb';
 
 // platform.fetch goes to the mock; `local` answers the routes the mock does not have, `patch` edits a mock answer.
 const h = vi.hoisted(() => ({
   lowEnd: false,
+  webSecurity: false,
   fetch: (_u: string, _i?: RequestInit): Promise<Response> => Promise.reject(new Error('unset')),
 }));
 vi.mock('@monktv/platform', () => ({
   platform: {
     get lowEnd() {
       return h.lowEnd;
+    },
+    get webSecurity() {
+      return h.webSecurity;
     },
     fetch: (u: RequestInfo | URL, i?: RequestInit) => h.fetch(String(u), i),
   },
@@ -44,6 +49,7 @@ beforeEach(() => {
   local = {};
   patch = undefined;
   h.lowEnd = false;
+  h.webSecurity = false;
   h.fetch = async (u, i) => {
     urls.push(u);
     const p = pathOf(u);
@@ -218,9 +224,10 @@ describe('TMDB', () => {
     expect(d.seasons).toBeUndefined();
     const u = new URL(urls[urls.length - 1]!);
     expect(u.searchParams.get('append_to_response')).toBe(
-      'external_ids,credits,similar,images,translations,release_dates',
+      'external_ids,credits,similar,images,translations,videos,release_dates',
     );
     expect(u.searchParams.get('include_image_language')).toBe('it,en,null');
+    expect(u.searchParams.get('include_video_language')).toBe('it,en,null');
     urls = [];
     expect(await c.title('imdb:tt1000001', signal())).toEqual(d);
     expect(urls.map(pathOf)).toEqual(['find/tt1000001']); // details came from the cache
@@ -231,7 +238,10 @@ describe('TMDB', () => {
       p === 'tv/200003'
         ? {
             ...j,
-            seasons: [{ season_number: 0, name: 'Speciali', episode_count: 2 }, ...j.seasons],
+            seasons: [
+              { season_number: 0, name: 'Speciali', episode_count: 2 },
+              ...j.seasons.map((x: any) => (x.season_number === 2 ? { ...x, name: undefined } : x)),
+            ],
             content_ratings: { results: [{ iso_3166_1: 'US', rating: 'TV-14' }] },
           }
         : j;
@@ -241,9 +251,11 @@ describe('TMDB', () => {
     expect(d.certification).toBe('TV-14');
     expect(d.seasons!.length).toBe(20);
     expect(d.seasons![0]).toMatchObject({ number: 1, name: 'Season 1', episodeCount: 85 });
+    // The app names a season the provider did not name.
+    expect(d.seasons![1]).toMatchObject({ number: 2, name: '' });
     const eps = await c.episodes('tmdb:tv:200003', 1, signal());
     expect(eps.length).toBe(85);
-    expect(eps[0]).toMatchObject({ season: 1, episode: 1, name: 'Episode 1', runtime: 45 });
+    expect(eps[0]).toMatchObject({ season: 1, episode: 1, name: expect.stringMatching(/^Puntata 1 di /), runtime: 45 });
     expect(eps[0]!.still).toMatch(/^https:\/\/image\.tmdb\.org\/t\/p\/w300\//);
   });
 
@@ -405,7 +417,7 @@ describe('Cinemeta', () => {
       name: 'Lo Eco Harbor',
       year: 1989,
     });
-    expect(d.seasons![0]).toMatchObject({ number: 1, name: 'Season 1' });
+    expect(d.seasons![0]).toMatchObject({ number: 1, name: '' });
     expect(d.cast![0]).toEqual({ name: 'Clara Azzurri' });
     const eps = await c.episodes('imdb:tt5000000', 1, signal());
     expect(eps[0]).toMatchObject({ season: 1, episode: 1, name: 'Episode 1', airDate: '1989-09-02' });
@@ -442,6 +454,214 @@ describe('Cinemeta', () => {
       .search('my private query', signal())
       .catch((x) => x);
     expect(e.message).toBe('Cinemeta catalog/movie/top: HTTP 500');
+  });
+});
+
+describe('language (items 10, 11)', () => {
+  it('detail name and overview: the app language, else the original of a film in it, else English', async () => {
+    const noIt = (j: any) => ({
+      ...j,
+      overview: '',
+      translations: { translations: j.translations.translations.filter((x: any) => x.iso_639_1 !== 'it') },
+    });
+    patch = (p, j) => (p === 'movie/10003' ? { ...noIt(j), original_language: 'en' } : j);
+    let d = await tmdb().title('tmdb:movie:10003', signal());
+    expect(d.name).toBe('English La Ponte Infinito Ombra');
+    expect(d.overview).toMatch(/^EN /);
+    // TMDB's own answer stays as a name to match sources by.
+    expect(d.aka).toContain('La Ponte Infinito Ombra');
+    patch = (p, j) =>
+      p === 'movie/10003' ? { ...noIt(j), original_language: 'it', original_title: 'Il Ponte Originale' } : j;
+    d = await createCatalog({ tmdbKey: KEY, language: 'it-IT' }).title('tmdb:movie:10003', signal());
+    expect(d.name).toBe('Il Ponte Originale');
+    // An Italian overview wins over English.
+    patch = undefined;
+    d = await createCatalog({ tmdbKey: KEY, language: 'it-IT' }).title('tmdb:movie:10003', signal());
+    expect(d.overview).not.toMatch(/^EN /);
+  });
+
+  it('episodes: English fills only empty fields, with one more request per season at most', async () => {
+    const seasons = (): string[] => urls.filter((u) => /tv\/\d+\/season\//.test(u));
+    // Series 2 of the mock (tmdb 200006) has no Italian episodes: "Episodio N" and no overview.
+    const eps = await tmdb().episodes('tmdb:tv:200006', 1, signal());
+    expect(eps[0]!.name).toMatch(/^Episode 1 of /);
+    expect(eps[0]!.overview).toMatch(/^EN /);
+    expect(seasons().map((u) => new URL(u).searchParams.get('language'))).toEqual(['it-IT', 'en-US']);
+    // Translated: no second request. English: never one.
+    urls = [];
+    const it = await tmdb().episodes('tmdb:tv:200003', 1, signal());
+    expect(it[0]!.name).toMatch(/^Puntata 1 di /);
+    expect(seasons().length).toBe(1);
+    urls = [];
+    await createCatalog({ tmdbKey: KEY, language: 'en-US' }).episodes('tmdb:tv:200006', 1, signal());
+    expect(seasons().length).toBe(1);
+    // A failed fallback keeps the Italian season.
+    const via = h.fetch;
+    h.fetch = (u, i) => (u.indexOf('language=en-US') >= 0 ? Promise.resolve(json({}, 500)) : via(u, i));
+    const kept = await tmdb().episodes('tmdb:tv:200006', 1, signal());
+    expect(kept[0]!.name).toBe('Episodio 1');
+  });
+});
+
+describe('trailers (item 14)', () => {
+  it('pickTrailers: the app language, then English; Trailer before Teaser; official; newest; YouTube only; 3 at most', () => {
+    const v = (key: string, o: object) => ({ key, site: 'YouTube', type: 'Trailer', ...o });
+    const ids = pickTrailers(
+      [
+        v('enTeaser000', { type: 'Teaser', iso_639_1: 'en', official: true }),
+        v('vimeo000000', { site: 'Vimeo', iso_639_1: 'it' }),
+        v('bad', { iso_639_1: 'it' }),
+        v('clip0000000', { type: 'Clip', iso_639_1: 'it' }),
+        v('enOfficial0', { iso_639_1: 'en', official: true, published_at: '2024-01-01' }),
+        v('itTrailer00', { iso_639_1: 'it', official: false }),
+        v('enOld000000', { iso_639_1: 'en', official: true, published_at: '2000-01-01' }),
+        v('frTrailer00', { iso_639_1: 'fr', official: true }),
+      ],
+      'it',
+    );
+    expect(ids).toEqual(['itTrailer00', 'enOfficial0', 'enOld000000']);
+  });
+
+  it('TMDB: one detail request with videos; Cinemeta: trailerStreams; none without videos', async () => {
+    const d = await tmdb().title('tmdb:movie:10003', signal());
+    expect(d.trailers!.length).toBe(3);
+    expect(d.trailers!.every((k) => /^mk[\w-]{9}$/.test(k))).toBe(true);
+    const en = await createCatalog({ tmdbKey: KEY, language: 'en-US' }).title('tmdb:movie:10003', signal());
+    expect(new URL(urls[urls.length - 1]!).searchParams.get('include_video_language')).toBe('en,null');
+    expect(en.trailers![0]).toBe(d.trailers![1]); // the official English trailer first in English
+    patch = (p, j) => (p === 'movie/10006' ? { ...j, videos: { results: [] } } : j);
+    expect((await tmdb().title('tmdb:movie:10006', signal())).trailers).toBeUndefined();
+    const c = await cinemeta().title('imdb:tt1000001', signal());
+    expect(c.trailers!.length).toBe(2);
+  });
+});
+
+describe('custom rows and typed search (items 6, 8)', () => {
+  const disc = (o: Partial<Extract<RowDef, { kind: 'discover' }>>): Extract<RowDef, { kind: 'discover' }> => ({
+    kind: 'discover',
+    type: 'movie',
+    sort: 'popular',
+    ...o,
+  });
+  it('discoverQuery', () => {
+    const T = '2026-12-02';
+    expect(discoverQuery(disc({ genre: 35 }), T)).toBe('with_genres=35&sort_by=popularity.desc&vote_count.gte=20');
+    expect(discoverQuery(disc({ type: 'series', years: { from: 2020, to: 2029 } }), T)).toBe(
+      'first_air_date.gte=2020-01-01&first_air_date.lte=2029-12-31&sort_by=popularity.desc&vote_count.gte=20',
+    );
+    expect(discoverQuery(disc({ years: { to: 1979 }, language: 'ja' }), T)).toBe(
+      'with_original_language=ja&primary_release_date.lte=1979-12-31&sort_by=popularity.desc&vote_count.gte=20',
+    );
+    expect(discoverQuery(disc({ provider: { id: 8, region: 'IT' }, sort: 'rated' }), T)).toBe(
+      'with_watch_providers=8&watch_region=IT&sort_by=vote_average.desc&vote_count.gte=300',
+    );
+    expect(discoverQuery(disc({ type: 'series', sort: 'rated' }), T)).toBe(
+      'sort_by=vote_average.desc&vote_count.gte=150',
+    );
+    expect(discoverQuery(disc({ sort: 'newest' }), T)).toBe(
+      'primary_release_date.lte=2026-12-02&sort_by=primary_release_date.desc&vote_count.gte=5',
+    );
+    expect(discoverQuery(disc({ type: 'series', sort: 'newest' }), T)).toBe(
+      'first_air_date.lte=2026-12-02&sort_by=first_air_date.desc&vote_count.gte=5',
+    );
+  });
+
+  it('a discover row pages; a TMDB list maps both types and ends; its preview has its name; 404 rejects', async () => {
+    const c = tmdb();
+    const row = c.customRow('c-1', disc({ type: 'series', genre: 18, sort: 'rated' }))!;
+    await row.load(2, signal());
+    const u = new URL(urls.find((x) => x.includes('discover/tv'))!);
+    expect([u.searchParams.get('page'), u.searchParams.get('with_genres'), u.searchParams.get('sort_by')]).toEqual([
+      '2',
+      '18',
+      'vote_average.desc',
+    ]);
+    const list = c.customRow('c-2', { kind: 'tmdb-list', id: 7001 })!;
+    const p1 = await list.load(1, signal());
+    expect(p1.length).toBe(20);
+    expect(new Set(p1.map((t) => t.type))).toEqual(new Set(['movie', 'series']));
+    expect((await list.load(2, signal())).length).toBe(10);
+    expect(await list.load(3, signal())).toEqual([]);
+    const pv = await c.preview({ kind: 'tmdb-list', id: 7001 }, signal());
+    expect(pv.name).toBe('Mock list');
+    expect((await c.preview({ kind: 'tmdb-list', id: 9999 }, signal()).catch((e) => e)).status).toBe(404);
+    expect((await c.preview(disc({}), signal())).titles.length).toBeGreaterThan(0);
+  });
+
+  it('MDBList: paged refs filled from TMDB, failed ones dropped, a short page ends it; not where browser rules apply', async () => {
+    const MDB = 'https://mdblist.com/lists/';
+    const asked: string[] = [];
+    const via = h.fetch;
+    h.fetch = (u, i) => {
+      if (u.indexOf(MDB) !== 0) return via(u, i);
+      asked.push(u.slice(MDB.length));
+      const offset = Number(new URL(u).searchParams.get('offset'));
+      const refs =
+        offset === 0
+          ? Array.from({ length: 20 }, (_, k) =>
+              k === 3
+                ? { id: 999999999, mediatype: 'movie' }
+                : k % 2
+                  ? { id: 200003, mediatype: 'show' }
+                  : { id: 10003, mediatype: 'movie' },
+            )
+          : [{ id: 10006, mediatype: 'movie' }];
+      return Promise.resolve(json(refs));
+    };
+    const c = tmdb();
+    expect(c.supports('mdblist')).toBe(true);
+    const row = c.customRow('c-3', { kind: 'mdblist', path: 'u/s' })!;
+    const p1 = await row.load(1, signal());
+    expect(p1.length).toBe(19);
+    expect(p1[1]!.type).toBe('series');
+    expect((await row.load(2, signal())).map((t) => t.id)).toEqual(['tmdb:movie:10006']);
+    expect(await row.load(3, signal())).toEqual([]);
+    expect(asked).toEqual(['u/s/json?limit=20&offset=0', 'u/s/json?limit=20&offset=20']);
+    h.webSecurity = true;
+    const web = tmdb();
+    expect(web.supports('mdblist')).toBe(false);
+    expect(web.supports('tmdb-list')).toBe(true);
+    expect(web.customRow('c-3', { kind: 'mdblist', path: 'u/s' })).toBeUndefined();
+  });
+
+  it('parseListLink', () => {
+    expect(parseListLink('https://www.themoviedb.org/list/1-the-marvel-universe')).toEqual({
+      kind: 'tmdb-list',
+      id: 1,
+    });
+    expect(parseListLink('https://www.themoviedb.org/it/list/1')).toEqual({ kind: 'tmdb-list', id: 1 });
+    expect(parseListLink(' 1 ')).toEqual({ kind: 'tmdb-list', id: 1 });
+    expect(parseListLink('https://mdblist.com/lists/u/s')).toEqual({ kind: 'mdblist', path: 'u/s' });
+    expect(parseListLink('https://mdblist.com/lists/u/s/json?x=1')).toEqual({ kind: 'mdblist', path: 'u/s' });
+    for (const bad of ['https://mdblist.com/', 'abc', 'http://panel.example:8080/get.php?username=a&password=b'])
+      expect(parseListLink(bad)).toBeUndefined();
+  });
+
+  it('choices: genres, streaming services of the region (best known first), the region', async () => {
+    const c = tmdb();
+    expect(c.region).toBe('IT');
+    expect((await c.genres('movie', signal())).length).toBeGreaterThan(0);
+    const p = await c.providers('series', signal());
+    expect(p.map((x) => x.name)).toEqual(['Amazon Prime Video', 'Netflix', 'Disney Plus']);
+    expect(p[0]!.logo).toMatch(/\/w92\/prime\.jpg$/);
+    expect(new URL(urls[urls.length - 1]!).searchParams.get('watch_region')).toBe('IT');
+    const bare = createCatalog({ tmdbKey: KEY, language: 'it' });
+    expect(bare.region).toBeUndefined();
+    expect(await bare.providers('movie', signal())).toEqual([]);
+  });
+
+  it('typed search asks one type only; Cinemeta has no custom rows', async () => {
+    await tmdb().search('eco', signal(), 'movie');
+    expect(urls.map(pathOf).filter((p) => p.indexOf('search/') === 0)).toEqual(['search/movie']);
+    urls = [];
+    const c = cinemeta();
+    await c.search('eco', signal(), 'series');
+    expect(urls.map(pathOf)).toEqual(['catalog/series/top/search=eco.json']);
+    expect(c.customRow('c-1', disc({}))).toBeUndefined();
+    expect(c.supports('discover')).toBe(false);
+    expect(c.region).toBeUndefined();
+    expect(await c.providers('movie', signal())).toEqual([]);
+    expect((await c.preview(disc({}), signal()).catch((e) => e)).status).toBe(501);
   });
 });
 
@@ -589,6 +809,29 @@ describe('store', () => {
     expect(genres[0]!.cached()).toBeUndefined();
     await vi.advanceTimersByTimeAsync(2000);
     expect(store.saves).toBe(0);
+  });
+
+  it('a custom row keeps its first page under its own id, titles only, served after a restart', async () => {
+    const store = memory();
+    const def: RowDef = { kind: 'discover', type: 'movie', genre: 18, sort: 'popular' };
+    const row = kept(store).customRow('c-1', def)!;
+    expect(row.id).toBe('custom:c-1');
+    await row.load(1, signal());
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(Object.keys(store.value!.rows)).toEqual(['custom:c-1']);
+    const text = JSON.stringify(store.value);
+    expect(text).not.toContain(KEY);
+    expect(text).not.toContain('with_genres');
+    urls = [];
+    const again = kept(store);
+    await again.ready();
+    expect(
+      again
+        .customRow('c-1', def)!
+        .cached()!
+        .map((t) => t.name),
+    ).toEqual(['discover/movie 0', 'discover/movie 1', 'discover/movie 2']);
+    expect(urls).toEqual([]);
   });
 
   it('keeps titles only: never the key, a request or what the user typed', async () => {

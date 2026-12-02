@@ -25,7 +25,7 @@ export const strings: Dict<{
   trending: string;
 }> = {
   en: {
-    title: 'Search',
+    title: 'Search everything',
     placeholder: 'Movies, series, channels, programmes',
     recent: 'Recent searches',
     clearRecent: 'Clear recent searches',
@@ -49,7 +49,7 @@ export const strings: Dict<{
     trending: 'Trending now',
   },
   it: {
-    title: 'Cerca',
+    title: 'Cerca ovunque',
     placeholder: 'Film, serie, canali, programmi',
     recent: 'Ricerche recenti',
     clearRecent: 'Cancella le ricerche recenti',

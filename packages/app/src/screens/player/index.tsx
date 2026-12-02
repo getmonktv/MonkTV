@@ -28,10 +28,11 @@ import {
   Chip,
   FocusGroup,
   IconButton,
+  OnMedia,
   Pressable,
   Progress,
   Text,
-  color,
+  media,
   scrim,
   toast,
 } from '../../ui';
@@ -785,109 +786,118 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
 
   const failText = failure ? failureText(t, failure.message, isTitle || !shown || !!playFailure?.request) : undefined;
 
+  // Everything here is over video: the media palette, in every theme (sheets render in the layer, in the page's).
   return (
-    <View style={{ flex: 1 }} testID="screen-player">
-      {backdrop ? (
-        <View style={[fill, pe.none]}>
-          <Backdrop uri={backdrop} width={u.width} height={u.height} />
-          <View style={[fill, { backgroundColor: scrim(0.6) }]} />
-        </View>
-      ) : null}
-      {failure ? <View style={[fill, { backgroundColor: color.ink }]} /> : null}
-      <Pressable style={fill} onPress={tap} accessibilityLabel={t.controls} testID="player-tap" />
-      {busy && !failure ? (
-        <View style={[fill, pe.none, { alignItems: 'center', justifyContent: 'center' }]}>
-          <ActivityIndicator color={color.bone} size={u.stacked ? 'large' : (u.px(72) as never)} />
-          {working ? (
-            <Text variant="body" tone="ash" style={{ marginTop: u.stacked ? 12 : u.px(24) }}>
-              {t.opening}
-            </Text>
-          ) : waiting ? (
-            <Text variant="body" tone="ash" style={{ marginTop: u.stacked ? 12 : u.px(24) }} testID="player-waiting">
-              {t.waiting}
-            </Text>
-          ) : null}
-        </View>
-      ) : null}
-      <View testID="player-hud" style={[fill, through, { opacity: visible ? 1 : 0 }]}>
-        {failure ? null : (
+    <OnMedia.Provider value={true}>
+      <View style={{ flex: 1 }} testID="screen-player">
+        {backdrop ? (
           <View style={[fill, pe.none]}>
-            <Gradient
-              colors={[scrim(0.85), scrim(0.85), scrim(0)]}
-              direction="down"
-              style={{ position: 'absolute', left: 0, right: 0, top: 0, height: u.stacked ? 160 : u.px(320) }}
-            />
-            <Gradient
-              colors={[scrim(0.92), scrim(0.6), scrim(0)]}
-              direction="up"
-              style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: u.stacked ? 260 : u.px(520) }}
-            />
+            <Backdrop uri={backdrop} width={u.width} height={u.height} />
+            <View style={[fill, { backgroundColor: scrim(0.6) }]} />
           </View>
-        )}
-        {header}
-        {transport}
-        {zapButtons}
-        {failure && failText ? (
-          <View
-            style={{ flex: 1, justifyContent: 'center', paddingLeft: left, paddingRight: right, paddingBottom: bottom }}
-            testID="player-error"
-          >
-            <View style={{ maxWidth: u.stacked ? undefined : u.px(1100) }}>
-              <Text variant="title" style={{ marginBottom: u.stacked ? 10 : u.px(20) }} accessibilityRole="header">
-                {failText.title}
+        ) : null}
+        {failure ? <View style={[fill, { backgroundColor: media.ink }]} /> : null}
+        <Pressable style={fill} onPress={tap} accessibilityLabel={t.controls} testID="player-tap" />
+        {busy && !failure ? (
+          <View style={[fill, pe.none, { alignItems: 'center', justifyContent: 'center' }]}>
+            <ActivityIndicator color={media.bone} size={u.stacked ? 'large' : (u.px(72) as never)} />
+            {working ? (
+              <Text variant="body" tone="ash" style={{ marginTop: u.stacked ? 12 : u.px(24) }}>
+                {t.opening}
               </Text>
-              {/* The player's detail is an English diagnostic: never shown. */}
-              <Text variant="body" tone="ash">
-                {failText.body}
+            ) : waiting ? (
+              <Text variant="body" tone="ash" style={{ marginTop: u.stacked ? 12 : u.px(24) }} testID="player-waiting">
+                {t.waiting}
               </Text>
-            </View>
-            <FocusGroup
-              focusKey="player-actions"
-              style={{
-                flexDirection: u.stacked ? 'column' : 'row',
-                alignItems: u.stacked ? 'stretch' : 'center',
-                marginTop: u.stacked ? 24 : u.px(48),
-              }}
-            >
-              {actions.map((a, i) => (
-                <View key={a} style={u.stacked ? { marginBottom: 10 } : { marginRight: u.px(20) }}>
-                  <ActionButton t={t} action={a} primary={i === 0 && a !== 'back'} onPress={() => doAction(a)} />
-                </View>
-              ))}
-            </FocusGroup>
-          </View>
-        ) : (
-          <View style={[through, { position: 'absolute', left, right, bottom }]}>
-            {programme}
-            {seekable ? (
-              <Position
-                focusKey={BAR}
-                target={target}
-                onPress={togglePause}
-                onTouch={() => show(false)}
-                onSeek={(s) => {
-                  seeker.cancel();
-                  playback.seek(s);
-                  show(false);
-                }}
-              />
             ) : null}
-            {hasButtons ? buttons : null}
           </View>
-        )}
+        ) : null}
+        <View testID="player-hud" style={[fill, through, { opacity: visible ? 1 : 0 }]}>
+          {failure ? null : (
+            <View style={[fill, pe.none]}>
+              <Gradient
+                colors={[scrim(0.85), scrim(0.85), scrim(0)]}
+                direction="down"
+                style={{ position: 'absolute', left: 0, right: 0, top: 0, height: u.stacked ? 160 : u.px(320) }}
+              />
+              <Gradient
+                colors={[scrim(0.92), scrim(0.6), scrim(0)]}
+                direction="up"
+                style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: u.stacked ? 260 : u.px(520) }}
+              />
+            </View>
+          )}
+          {header}
+          {transport}
+          {zapButtons}
+          {failure && failText ? (
+            <View
+              style={{
+                flex: 1,
+                justifyContent: 'center',
+                paddingLeft: left,
+                paddingRight: right,
+                paddingBottom: bottom,
+              }}
+              testID="player-error"
+            >
+              <View style={{ maxWidth: u.stacked ? undefined : u.px(1100) }}>
+                <Text variant="title" style={{ marginBottom: u.stacked ? 10 : u.px(20) }} accessibilityRole="header">
+                  {failText.title}
+                </Text>
+                {/* The player's detail is an English diagnostic: never shown. */}
+                <Text variant="body" tone="ash">
+                  {failText.body}
+                </Text>
+              </View>
+              <FocusGroup
+                focusKey="player-actions"
+                style={{
+                  flexDirection: u.stacked ? 'column' : 'row',
+                  alignItems: u.stacked ? 'stretch' : 'center',
+                  marginTop: u.stacked ? 24 : u.px(48),
+                }}
+              >
+                {actions.map((a, i) => (
+                  <View key={a} style={u.stacked ? { marginBottom: 10 } : { marginRight: u.px(20) }}>
+                    <ActionButton t={t} action={a} primary={i === 0 && a !== 'back'} onPress={() => doAction(a)} />
+                  </View>
+                ))}
+              </FocusGroup>
+            </View>
+          ) : (
+            <View style={[through, { position: 'absolute', left, right, bottom }]}>
+              {programme}
+              {seekable ? (
+                <Position
+                  focusKey={BAR}
+                  target={target}
+                  onPress={togglePause}
+                  onTouch={() => show(false)}
+                  onSeek={(s) => {
+                    seeker.cancel();
+                    playback.seek(s);
+                    show(false);
+                  }}
+                />
+              ) : null}
+              {hasButtons ? buttons : null}
+            </View>
+          )}
+        </View>
+        <NumberOverlay entry={numbers} find={findNumber} top={top} />
+        {sheet ? (
+          <TrackSheet
+            onClose={() => {
+              setSheet(false);
+              show(false);
+            }}
+            onUse={() => show(false)}
+            pass={live ? CH : NO_KEYS}
+          />
+        ) : null}
       </View>
-      <NumberOverlay entry={numbers} find={findNumber} top={top} />
-      {sheet ? (
-        <TrackSheet
-          onClose={() => {
-            setSheet(false);
-            show(false);
-          }}
-          onUse={() => show(false)}
-          pass={live ? CH : NO_KEYS}
-        />
-      ) : null}
-    </View>
+    </OnMedia.Provider>
   );
 }
 

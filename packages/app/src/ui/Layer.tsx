@@ -35,6 +35,11 @@ export function Portal({ children }: { children: ReactNode }): null {
   return null;
 }
 
+/** Whether a sheet, a dialog or another overlay is open. */
+export function useLayerOpen(): boolean {
+  return useStore(layer, (s) => s.items.length > 0);
+}
+
 const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 30 } as const;
 const NO_HIT = { pointerEvents: 'box-none' } as const;
 

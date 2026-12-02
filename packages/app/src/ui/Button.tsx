@@ -1,10 +1,11 @@
 // Pill buttons. Accent fill only for the screen's main action, ember only for one that deletes; every other button is
-// stone.
+// stone (the media palette's over video).
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Icon, type IconName } from './Icon';
-import { Pressable, Ring, usePress, type PressOptions } from './press';
-import { color, lifted, themed, useUi } from './theme';
+import { useLift } from './motion';
+import { MotionPressable, Ring, usePress, type PressOptions } from './press';
+import { ON_EMBER, color, themed, usePalette, useUi } from './theme';
 import { Text } from './Text';
 
 const styles = themed((u) => ({
@@ -48,9 +49,13 @@ export const Button = memo(function Button({
 }: ButtonProps): ReactElement {
   const u = useUi();
   const st = styles(u);
+  const pal = usePalette();
   const {
     ref,
     focused,
+    pressed,
+    onPressIn,
+    onPressOut,
     press: onPress,
   } = usePress({
     ...press,
@@ -59,13 +64,17 @@ export const Button = memo(function Button({
     },
   });
   // Selected (a toggle that is on, the chosen filter) is bone with ink text: clearly apart from stone.
-  const fg = primary || selected ? color.ink : color.bone;
+  const fg = primary ? pal.onAccent : danger ? ON_EMBER : selected ? pal.ink : pal.bone;
+  const moved = useLift(u, focused, pressed);
   const size = Math.round((u.type.heading.fontSize as number) * 1.05);
   return (
-    <Pressable
+    <MotionPressable
       ref={ref}
       onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
       onHoverIn={onHoverIn}
+      ripple="bounded"
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={testID}
@@ -73,15 +82,16 @@ export const Button = memo(function Button({
       aria-disabled={disabled}
       style={[
         st.pill,
+        pal !== color ? { backgroundColor: pal.stone } : null,
         primary
-          ? { backgroundColor: color.accent }
+          ? { backgroundColor: pal.accent }
           : danger
-            ? { backgroundColor: color.ember }
+            ? { backgroundColor: pal.emberFill }
             : selected
-              ? { backgroundColor: color.bone }
+              ? { backgroundColor: pal.bone }
               : null,
+        moved as object,
         disabled ? { opacity: 0.5 } : null,
-        lifted(u, focused),
       ]}
     >
       {icon ? (
@@ -93,6 +103,6 @@ export const Button = memo(function Button({
         {label}
       </Text>
       <Ring u={u} radius={u.radius.pill} on={focused} />
-    </Pressable>
+    </MotionPressable>
   );
 });

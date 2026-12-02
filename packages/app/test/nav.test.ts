@@ -53,4 +53,17 @@ describe('nav stack', () => {
     nav.dismissExit();
     expect(nav.getState().exitPrompt).toBe(false);
   });
+
+  it('says how the top entry came to be on top (the way it enters)', () => {
+    const nav = createNav('home');
+    expect(nav.getState().last).toBe('reset');
+    nav.push('title', { id: 'x' });
+    expect(nav.getState().last).toBe('push');
+    nav.replace('title', { id: 'y' });
+    expect(nav.getState().last).toBe('replace');
+    nav.back();
+    expect(nav.getState().last).toBe('pop');
+    nav.reset('search');
+    expect(nav.getState().last).toBe('reset');
+  });
 });

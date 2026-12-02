@@ -10,13 +10,13 @@ import {
   Icon,
   IconButton,
   Img,
-  Pressable,
+  MotionPressable,
   Progress,
   Ring,
   Text,
   color,
-  lifted,
   motion,
+  useLift,
   usePress,
   type Ui,
 } from '../../ui';
@@ -62,7 +62,12 @@ const EpisodeRow = memo(function EpisodeRow({
   const lang = useLang();
   const t = strings[lang];
   const focus = useCallback(() => onFocusRow(pos), [onFocusRow, pos]);
-  const { ref, focused, press } = usePress({ focusKey: episodeKey(pos), onPress: () => onPlay(pos), onFocus: focus });
+  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({
+    focusKey: episodeKey(pos),
+    onPress: () => onPlay(pos),
+    onFocus: focus,
+  });
+  const moved = useLift(u, focused, pressed) as object;
   const still = u.stacked ? { width: 128, height: 72 } : { width: u.px(320), height: u.px(180) };
   const future = ep.airDate && new Date(ep.airDate).getTime() > Date.now();
   const facts = [
@@ -144,13 +149,15 @@ const EpisodeRow = memo(function EpisodeRow({
     return (
       <View style={{ height: episodeRowHeight(u), paddingHorizontal: u.gutter }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Pressable
+          <MotionPressable
             ref={ref}
             onPress={press}
+            onPressIn={onPressIn}
+            onPressOut={onPressOut}
             accessibilityRole="button"
             accessibilityLabel={ep.name}
             testID={`title-ep-${pos}`}
-            style={[{ flex: 1, flexDirection: 'row', alignItems: 'center' }, lifted(u, focused)]}
+            style={[{ flex: 1, flexDirection: 'row', alignItems: 'center' }, moved]}
           >
             <View>
               {art}
@@ -160,7 +167,7 @@ const EpisodeRow = memo(function EpisodeRow({
               {name}
               {meta}
             </View>
-          </Pressable>
+          </MotionPressable>
           {actions}
         </View>
         {about ? (
@@ -181,13 +188,15 @@ const EpisodeRow = memo(function EpisodeRow({
         paddingRight: u.gutter,
       }}
     >
-      <Pressable
+      <MotionPressable
         ref={ref}
         onPress={press}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
         accessibilityRole="button"
         accessibilityLabel={ep.name}
         testID={`title-ep-${pos}`}
-        style={[{ flex: 1, flexDirection: 'row' }, lifted(u, focused)]}
+        style={[{ flex: 1, flexDirection: 'row' }, moved]}
       >
         <View>
           {art}
@@ -202,7 +211,7 @@ const EpisodeRow = memo(function EpisodeRow({
             </Text>
           ) : null}
         </View>
-      </Pressable>
+      </MotionPressable>
       <View style={{ height: u.px(180), justifyContent: 'center' }}>{actions}</View>
     </View>
   );
@@ -334,7 +343,7 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
                 }}
               >
                 <Button
-                  label={s.name || t.season.replace('{n}', String(s.number))}
+                  label={s.name || (s.number === 0 ? t.specials : t.season.replace('{n}', String(s.number)))}
                   selected={s.number === season}
                   focusKey={seasonKey(i)}
                   testID={`title-season-${s.number}`}

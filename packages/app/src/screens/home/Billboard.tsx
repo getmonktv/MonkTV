@@ -11,11 +11,12 @@ import {
   HeroArt,
   Img,
   Logo,
+  MotionView,
   Text,
   color,
-  scrim,
-  transition,
+  fade,
   useFocusable,
+  useTo,
   useShowFocus,
   type Ui,
 } from '../../ui';
@@ -64,15 +65,13 @@ export const Billboard = memo(function Billboard({
   });
   const showFocus = useShowFocus();
   const away = !u.stacked && showFocus && !hasFocusedChild;
+  const dimmed = useTo({ opacity: away ? 0.5 : 1 });
   // The group's node exists from the first render (norigin measures it); the buttons come with the title.
   const buttons = (
     <FocusContext.Provider value={focusKey}>
-      <View
+      <MotionView
         ref={ref}
-        style={[
-          { flexDirection: 'row', justifyContent: u.stacked ? 'center' : 'flex-start', opacity: away ? 0.5 : 1 },
-          transition(u, 'opacity'),
-        ]}
+        style={[{ flexDirection: 'row', justifyContent: u.stacked ? 'center' : 'flex-start' }, dimmed as object]}
       >
         {title ? (
           <>
@@ -96,7 +95,7 @@ export const Billboard = memo(function Billboard({
             />
           </>
         ) : null}
-      </View>
+      </MotionView>
     </FocusContext.Provider>
   );
 
@@ -110,12 +109,12 @@ export const Billboard = memo(function Billboard({
           <Img uri={d?.backdrop ?? title?.backdrop ?? title?.poster} width={u.width} height={h} priority="high" />
         </View>
         <Gradient
-          colors={[scrim(1), scrim(0.75), scrim(0)]}
+          colors={[fade(1), fade(0.75), fade(0)]}
           direction="up"
           style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.55 }}
         />
         <Gradient
-          colors={[scrim(0.6), scrim(0)]}
+          colors={[fade(0.6), fade(0)]}
           direction="down"
           style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 90 }}
         />

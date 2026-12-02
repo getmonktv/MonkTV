@@ -21,6 +21,7 @@ import {
   FocusList,
   Icon,
   IconButton,
+  OnMedia,
   Pressable,
   Progress,
   Segmented,
@@ -31,9 +32,11 @@ import {
   createListFocus,
   doesFocusableExist,
   getCurrentFocusKey,
+  media,
   scrim,
   setFocus,
   toast,
+  veil,
   type GridCellArgs,
   type Ui,
 } from '../../ui';
@@ -644,7 +647,7 @@ function Everywhere({ q, focused, u, t }: { q: string; focused: boolean; u: Ui; 
         alignItems: 'center',
         paddingHorizontal: 12,
         borderRadius: sizes(u).radius,
-        backgroundColor: focused ? scrim(0.3) : 'transparent',
+        backgroundColor: focused ? veil(0.12) : 'transparent',
       }}
       testID="live-search-everywhere"
     >
@@ -735,7 +738,7 @@ function Pane({
             width: box.width,
             height: box.height,
             borderRadius: u.radius.poster,
-            backgroundColor: color.stone,
+            backgroundColor: media.stone,
             alignItems: 'center',
             justifyContent: 'center',
           }}
@@ -743,44 +746,47 @@ function Pane({
           <LogoPlate uri={row.channel.logo} name={row.channel.name} width={u.px(220)} height={u.px(132)} />
         </View>
       ) : null}
-      {video && preview.item && row && preview.playingKey !== row.key ? (
-        // The preview shows another channel than the one described below it: say which.
-        <View
-          style={{
-            position: 'absolute',
-            left: pvLeft + u.px(20),
-            top: pvTop + box.height - u.px(20) - u.chip,
-            height: u.chip,
-            paddingHorizontal: u.px(14),
-            borderRadius: u.radius.pill,
-            backgroundColor: scrim(0.8),
-            justifyContent: 'center',
-          }}
-          testID="live-preview-caption"
-        >
-          <Text
-            variant="caption"
-            numberOfLines={1}
-          >{`${playingRow ? playingRow.num : ''}   ${channelLabel(preview.item.channel).name}`}</Text>
-        </View>
-      ) : null}
-      {preview.waiting && shows ? (
-        <View
-          style={{
-            position: 'absolute',
-            left: pvLeft + u.px(20),
-            top: pvTop + u.px(20),
-            paddingHorizontal: u.px(14),
-            height: u.chip,
-            justifyContent: 'center',
-            borderRadius: u.radius.pill,
-            backgroundColor: scrim(0.8),
-          }}
-          testID="live-waiting"
-        >
-          <Text variant="caption">{t.waiting}</Text>
-        </View>
-      ) : null}
+      {/* Over the video: the media palette, in every theme. */}
+      <OnMedia.Provider value={true}>
+        {video && preview.item && row && preview.playingKey !== row.key ? (
+          // The preview shows another channel than the one described below it: say which.
+          <View
+            style={{
+              position: 'absolute',
+              left: pvLeft + u.px(20),
+              top: pvTop + box.height - u.px(20) - u.chip,
+              height: u.chip,
+              paddingHorizontal: u.px(14),
+              borderRadius: u.radius.pill,
+              backgroundColor: scrim(0.8),
+              justifyContent: 'center',
+            }}
+            testID="live-preview-caption"
+          >
+            <Text
+              variant="caption"
+              numberOfLines={1}
+            >{`${playingRow ? playingRow.num : ''}   ${channelLabel(preview.item.channel).name}`}</Text>
+          </View>
+        ) : null}
+        {preview.waiting && shows ? (
+          <View
+            style={{
+              position: 'absolute',
+              left: pvLeft + u.px(20),
+              top: pvTop + u.px(20),
+              paddingHorizontal: u.px(14),
+              height: u.chip,
+              justifyContent: 'center',
+              borderRadius: u.radius.pill,
+              backgroundColor: scrim(0.8),
+            }}
+            testID="live-waiting"
+          >
+            <Text variant="caption">{t.waiting}</Text>
+          </View>
+        ) : null}
+      </OnMedia.Provider>
       <Text variant="heading" tone="bone" style={{ position: 'absolute', top: top + u.px(48), right: u.gutter }}>
         {formatTime(now, lang)}
       </Text>

@@ -1,10 +1,10 @@
-// The wide backdrop behind Home's billboard and the title page's header: art on the right, ink scrims to the left and
-// below, so text on the left stays readable. Only scrims, no decorative gradients.
+// The wide backdrop behind Home's billboard: art on the right, fading into the page to the left and below, so text on
+// the left stays readable. Only fades, no decorative gradients.
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Gradient } from '../platform';
 import { Backdrop } from './Image';
-import { scrim } from './theme';
+import { fade } from './theme';
 
 export const HeroArt = memo(function HeroArt({
   uri,
@@ -20,12 +20,12 @@ export const HeroArt = memo(function HeroArt({
     <View style={{ position: 'absolute', top: 0, right: 0, width: w, height, pointerEvents: 'none' }}>
       <Backdrop uri={uri} width={w} height={height} />
       <Gradient
-        colors={[scrim(1), scrim(0.85), scrim(0.4), scrim(0)]}
+        colors={[fade(1), fade(0.85), fade(0.4), fade(0)]}
         direction="right"
         style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: w * 0.6 }}
       />
       <Gradient
-        colors={[scrim(1), scrim(0.75), scrim(0)]}
+        colors={[fade(1), fade(0.75), fade(0)]}
         direction="up"
         style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: height * 0.5 }}
       />

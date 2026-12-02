@@ -3,7 +3,7 @@
 // the guide only for mounted rows after a short rest.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { channelLabel, foldText, type Channel, type Guide, type Programme, type Source } from '@monktv/sources';
-import { groupHidden, orderGroups, type GroupPrefs } from '../../state/settings';
+import { groupHidden, orderNames, type GroupPrefs } from '../../state/settings';
 
 /** One source's channels and guide, as loaded for Live, the Guide and Search. */
 export interface SourceLive {
@@ -104,7 +104,7 @@ export function buildRail(
     });
     const counts = new Map<string, number>();
     for (const r of rows) if (r.channel.group) counts.set(r.channel.group, (counts.get(r.channel.group) ?? 0) + 1);
-    for (const group of orderGroups(Array.from(counts.keys()), groups[sid])) {
+    for (const group of orderNames(Array.from(counts.keys()), groups[sid]?.order)) {
       const e: RailEntry = {
         id: `g:${sid}:${group}`,
         kind: 'group',

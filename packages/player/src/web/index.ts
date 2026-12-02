@@ -1,7 +1,7 @@
 import { platform } from '@monktv/platform';
 import { createElement, useCallback } from 'react';
 import { createPlayback } from '../gate';
-import type { Playback, VideoSurfaceProps } from '../types';
+import type { Playback, TrailerProps, VideoSurfaceProps } from '../types';
 import { createWebEngine, support } from './engine';
 import { createSlot, fallbackHolder, idbHolder, storageHolder, webChannel } from './slot';
 
@@ -24,6 +24,11 @@ const slot = createSlot(
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => slot.release());
 
 export const playback: Playback = createPlayback(engine, platform, slot);
+
+/** Tizen and webOS show no trailers (TV apps run from file://, which YouTube refuses): no driver in their bundles. The
+ *  web entry (browser.ts) has its own. */
+export const Trailer = (_p: TrailerProps): null => null;
+export const trailers: boolean = false;
 
 /** React Native styles (objects, nested arrays, falsy entries) as one DOM style. */
 const flat = (s: unknown, out: Record<string, unknown> = {}): Record<string, unknown> => {

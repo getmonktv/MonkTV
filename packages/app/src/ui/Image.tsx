@@ -3,7 +3,7 @@
 import { memo, useEffect, useReducer, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useStore } from 'zustand';
-import { Picture, platform } from '../platform';
+import { Picture, animation } from '../platform';
 import { keyRest } from './keyRest';
 
 const FAILED_MS = 10 * 60_000; // as ARVIO: a failed URL (a logo that 404s, a dead logo host) waits 10 minutes
@@ -29,8 +29,10 @@ export interface ImgProps {
   ready?: boolean;
   fit?: 'cover' | 'contain';
   position?: 'center' | 'bottom left' | 'bottom center';
-  /** False: no fade (a logo replacing a name). Default: a fade unless the device is slow. */
+  /** False: no fade (a logo replacing a name). Default: a fade while animations are on. */
   fade?: boolean;
+  /** A new source dissolves in over the old one, which stays meanwhile (also while the new one waits for key rest). */
+  crossfade?: boolean;
   priority?: 'low' | 'normal' | 'high';
   onLoad?(): void;
 }
@@ -46,7 +48,7 @@ export const Img = memo(function Img(p: ImgProps): ReactElement | null {
     if (go) setShown(want);
   }, [go, want]);
   const [, failedNow] = useReducer((n: number) => n + 1, 0);
-  if (!shown || shown !== want) return null;
+  if (!shown || (shown !== want && !p.crossfade)) return null;
   return (
     <Picture
       uri={shown}
@@ -54,7 +56,8 @@ export const Img = memo(function Img(p: ImgProps): ReactElement | null {
       height={p.height}
       fit={p.fit ?? 'cover'}
       position={p.position ?? 'center'}
-      fade={p.fade !== false && !platform.lowEnd}
+      fade={p.fade !== false && animation.on}
+      {...(p.crossfade ? { crossfade: true } : {})}
       {...(p.priority ? { priority: p.priority } : {})}
       {...(p.onLoad ? { onLoad: p.onLoad } : {})}
       onError={() => {
@@ -65,8 +68,8 @@ export const Img = memo(function Img(p: ImgProps): ReactElement | null {
   );
 });
 
-/** Full-bleed art behind a screen. The newest image fades in over the last one that loaded, which stays until then
- *  (a cut on slow devices). */
+/** Full-bleed art behind a screen. A new image dissolves in over the last one shown, which stays until then (a cut
+ *  when animations are off). */
 export const Backdrop = memo(function Backdrop({
   uri,
   width,
@@ -76,23 +79,9 @@ export const Backdrop = memo(function Backdrop({
   width: number;
   height: number;
 }): ReactElement {
-  const [under, setUnder] = useState<string | undefined>();
-  const layers = [under, uri].filter((x, i, a): x is string => !!x && a.indexOf(x) === i);
   return (
     <View style={{ position: 'absolute', top: 0, right: 0, width, height, overflow: 'hidden', pointerEvents: 'none' }}>
-      {layers.map((x) => (
-        <View key={x} style={{ position: 'absolute', top: 0, left: 0, width, height }}>
-          <Img
-            uri={x}
-            width={width}
-            height={height}
-            priority="high"
-            onLoad={() => {
-              if (x === uri) setUnder(x);
-            }}
-          />
-        </View>
-      ))}
+      <Img uri={uri} width={width} height={height} priority="high" crossfade />
     </View>
   );
 });

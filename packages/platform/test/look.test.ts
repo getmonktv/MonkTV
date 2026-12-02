@@ -1,0 +1,61 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('react-native-safe-area-context', () => ({ SafeAreaProvider: (p: { children: unknown }) => p.children }));
+
+const PLAIN = { idiom: 'plain', material: 'solid', edgeSwipe: false };
+
+afterEach(() => {
+  vi.resetModules();
+  vi.unstubAllGlobals();
+});
+
+describe('look', () => {
+  it('is plain on the web, Tizen, webOS and in Node, and each entry has a Surface', async () => {
+    for (const load of [
+      () => import('../src/memory'),
+      () => import('../src/web'),
+      () => import('../src/tizen'),
+      () => import('../src/webos'),
+    ]) {
+      const m = await load();
+      expect(m.platform.look).toEqual(PLAIN);
+      expect(typeof m.Surface).toBe('function');
+      expect(typeof m.animation.useTo).toBe('function');
+    }
+  });
+
+  it('reads ?look= only under the dev server', async () => {
+    history.replaceState(null, '', '/?look=apple-glass');
+    expect((await import('../src/web')).platform.look).toEqual(PLAIN);
+    vi.resetModules();
+    vi.stubGlobal('__MONKTV_DEV_LOOK__', true);
+    expect((await import('../src/web')).platform.look).toEqual({ idiom: 'apple', material: 'glass', edgeSwipe: true });
+    history.replaceState(null, '', '/');
+  });
+
+  it('parses the dev looks', async () => {
+    const { lookFromQuery } = await import('../src/dom');
+    expect(lookFromQuery('material')).toEqual({ idiom: 'material', material: 'solid', edgeSwipe: false });
+    expect(lookFromQuery('apple')).toEqual({ idiom: 'apple', material: 'solid', edgeSwipe: true });
+    expect(lookFromQuery('apple-glass')).toEqual({ idiom: 'apple', material: 'glass', edgeSwipe: true });
+    expect(lookFromQuery('junk')).toEqual(PLAIN);
+    expect(lookFromQuery(null)).toEqual(PLAIN);
+  });
+});
+
+describe('appearance and the launch screen', () => {
+  it('sets the theme colour and the page, and removes #splash once', async () => {
+    document.head.innerHTML = '<meta name="theme-color" content="#0A1326">';
+    document.body.innerHTML = '<div id="splash"></div>';
+    const { platform } = await import('../src/tizen'); // no matchMedia: Chromium 68 is lowEnd anyway
+    platform.setAppearance({ dark: false, background: '#FFFFFF' });
+    expect(document.querySelector('meta[name=theme-color]')!.getAttribute('content')).toBe('#FFFFFF');
+    expect(document.documentElement.style.background).toBe('rgb(255, 255, 255)');
+    expect(document.documentElement.style.colorScheme).toBe('light');
+    platform.ready();
+    expect(document.getElementById('splash')).toBeNull();
+    expect(document.body.children.length).toBe(0);
+    platform.ready();
+  });
+});

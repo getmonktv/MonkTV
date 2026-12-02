@@ -1,7 +1,14 @@
 // Node and tests: nothing is saved, no keys arrive, always visible and online, no images.
 import type { ReactNode } from 'react';
-import { keyHub, memoryKv, memorySecrets } from './common';
-import type { GradientComponent, Platform, PictureComponent, RootComponent } from './types';
+import { PLAIN, keyHub, memoryKv, memorySecrets, stillKit } from './common';
+import type {
+  AnimationKit,
+  GradientComponent,
+  Platform,
+  PictureComponent,
+  RootComponent,
+  SurfaceComponent,
+} from './types';
 
 const keys = keyHub(() => undefined);
 const none = (): (() => void) => () => undefined;
@@ -10,6 +17,7 @@ export const platform = {
   name: 'memory',
   isTV: false,
   lowEnd: false,
+  look: PLAIN,
   locale: 'en-US',
   webSecurity: false,
   listScroll: {},
@@ -26,8 +34,12 @@ export const platform = {
   immersive: () => undefined,
   setBackLeaves: () => undefined,
   prefetchImages: () => undefined,
+  setAppearance: () => undefined,
+  ready: () => undefined,
 } satisfies Platform;
 
 export const Root: RootComponent = (props): ReactNode => props.children;
 export const Gradient: GradientComponent = () => null;
 export const Picture: PictureComponent = () => null;
+export const Surface: SurfaceComponent = (props): ReactNode => props.children;
+export const animation: AnimationKit = stillKit;

@@ -39,7 +39,13 @@ export type IconName =
   | 'eye'
   | 'eye-off'
   | 'lock'
-  | 'language';
+  | 'language'
+  | 'arrow-back'
+  | 'appearance'
+  | 'list'
+  | 'trailer'
+  | 'sound'
+  | 'sound-off';
 
 const HEART = 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z';
 const STAR = 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z';
@@ -232,6 +238,45 @@ function shapes(name: IconName, c: string): ReactElement {
           <Path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
         </>
       );
+    case 'arrow-back':
+      return <Path d="M20 12H4M10 6l-6 6 6 6" />;
+    case 'appearance':
+      return (
+        <>
+          <Circle cx={12} cy={12} r={9} />
+          <Path d="M12 3a9 9 0 0 1 0 18z" fill={c} />
+        </>
+      );
+    case 'list':
+      return (
+        <>
+          <Path d="M9 6h11M9 12h11M9 18h11" />
+          <Circle cx={4.5} cy={6} r={1} fill={c} />
+          <Circle cx={4.5} cy={12} r={1} fill={c} />
+          <Circle cx={4.5} cy={18} r={1} fill={c} />
+        </>
+      );
+    case 'trailer':
+      return (
+        <>
+          <Rect x={3} y={5} width={18} height={14} rx={2} />
+          <Path d="M10 9.5v5l4.5-2.5z" fill={c} />
+        </>
+      );
+    case 'sound':
+      return (
+        <>
+          <Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+          <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+        </>
+      );
+    case 'sound-off':
+      return (
+        <>
+          <Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+          <Path d="M16 10l5 5M21 10l-5 5" />
+        </>
+      );
   }
 }
 
@@ -246,6 +291,7 @@ export const Icon = memo(function Icon({
 }): ReactElement {
   return (
     <Svg
+      {...({ 'data-icon': name } as object)}
       width={size}
       height={size}
       viewBox="0 0 24 24"

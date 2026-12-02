@@ -17,6 +17,7 @@ import { player, playStrings } from '../../play';
 import {
   Button,
   Chip,
+  OnMedia,
   FocusGroup,
   Focusable,
   Icon,
@@ -948,7 +949,9 @@ const Band = memo(function Band({
         ) : null}
         {preview.waiting ? (
           <View style={[{ position: 'absolute', left: u.px(14), top: u.px(14) }, pe.none]}>
-            <Chip label={lt.waiting} style={{ backgroundColor: scrim(0.8) }} />
+            <OnMedia.Provider value={true}>
+              <Chip label={lt.waiting} style={{ backgroundColor: scrim(0.8) }} />
+            </OnMedia.Provider>
           </View>
         ) : null}
       </View>

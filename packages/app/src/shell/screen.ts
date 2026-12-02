@@ -1,12 +1,17 @@
 // The contract between the shell and a screen. A screen module (screens/<id>/index.tsx) default-exports a component
-// that takes ScreenProps. Only the top screen is mounted; what it needs to come back to (focus, scroll, a selection)
-// it saves in its own nav entry with `save` before it pushes another screen, and gets back as `saved`.
+// that takes ScreenProps. Only the top screen is mounted (edge-swipe devices also keep the one below, hidden, with its
+// effects off); what it needs to come back to (focus, scroll, a selection) it saves in its own nav entry with `save`
+// before it pushes another screen, and gets back as `saved`.
 import { useEffect, useMemo } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setFocus, doesFocusableExist, getCurrentFocusKey } from '@noriginmedia/norigin-spatial-navigation';
 import { nav, useTop, type Params } from '../nav';
-import { useUi, type Ui } from '../ui/theme';
+import { tabsBottom, useChrome, useUi, type Ui } from '../ui/theme';
 import { menuOn } from './routes';
+import { SCREEN_FOCUS } from './Stack';
+
+/** Focus key of the container every screen is mounted in. */
+export { SCREEN_FOCUS };
 
 export interface ScreenProps<P extends Params = Params, S = unknown> {
   params: P;
@@ -14,10 +19,10 @@ export interface ScreenProps<P extends Params = Params, S = unknown> {
   saved: S | undefined;
   /** Saves restore state in this screen's nav entry. Call it right before nav.push. */
   save(state: S): void;
+  /** The page is the top entry. False for the page an edge-swipe device keeps below (hidden, or peeking during a
+   *  swipe): it must start nothing (a trailer) while false. */
+  top: boolean;
 }
-
-/** Focus key of the container every screen is mounted in (it restores its last focused child). */
-export const SCREEN_FOCUS = 'screen';
 
 /** Where a screen's content may go: the section menu and the system bars take the rest. */
 export interface Frame {
@@ -27,7 +32,8 @@ export interface Frame {
   rail: number;
   /** Status bar / notch. */
   top: number;
-  /** Bottom tabs (phones with the menu) plus the home indicator. */
+  /** Bottom tabs (phones with the menu) plus the home indicator: where the content ends (a floating glass bar lets it
+   *  run under itself, and this is above the bar). */
   bottom: number;
   /** The sides a notch, the Dynamic Island or rounded corners take in landscape (the full-screen player); 0 otherwise. */
   left: number;
@@ -36,6 +42,7 @@ export interface Frame {
 
 export function useFrame(): Frame {
   const u = useUi();
+  const c = useChrome();
   const insets = useSafeAreaInsets();
   const top = useTop();
   const menu = menuOn(top);
@@ -44,11 +51,11 @@ export function useFrame(): Frame {
       u,
       rail: menu && !u.stacked ? u.rail : 0,
       top: insets.top,
-      bottom: (menu && u.stacked ? u.tabs : 0) + insets.bottom,
+      bottom: menu && u.stacked ? tabsBottom(c, insets.bottom) : insets.bottom,
       left: insets.left,
       right: insets.right,
     }),
-    [u, menu, insets.top, insets.bottom, insets.left, insets.right],
+    [u, c, menu, insets.top, insets.bottom, insets.left, insets.right],
   );
 }
 

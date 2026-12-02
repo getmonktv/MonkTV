@@ -394,6 +394,8 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     setPreferences(p) {
       prefs = p;
     },
+    // No trailer engine yet: nothing is lent, so a trailer never plays.
+    lend: () => Promise.resolve(undefined),
     state: () => state,
     subscribe(listener) {
       listeners.add(listener);

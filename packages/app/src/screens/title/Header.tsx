@@ -12,13 +12,13 @@ import {
   Icon,
   Img,
   Logo,
-  Pressable,
+  MotionPressable,
   Progress,
   Ring,
   Text,
   color,
-  lifted,
-  scrim,
+  fade,
+  useLift,
   usePress,
   type IconName,
   type Ui,
@@ -44,16 +44,19 @@ function Tile({
   u: Ui;
   testID: string;
 }): ReactElement {
-  const { ref, focused, press } = usePress({ focusKey, onPress });
+  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ focusKey, onPress });
+  const moved = useLift(u, focused, pressed);
   return (
-    <Pressable
+    <MotionPressable
       ref={ref}
       onPress={press}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
       accessibilityRole="button"
       accessibilityLabel={label}
       aria-pressed={on}
       testID={testID}
-      style={[{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: u.radius.poster }, lifted(u, focused)]}
+      style={[{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: u.radius.poster }, moved as object]}
     >
       <Icon name={icon} size={26} color={on ? color.bone : color.ash} />
       <Text
@@ -65,7 +68,7 @@ function Tile({
         {label}
       </Text>
       <Ring u={u} radius={u.radius.poster} on={focused} />
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -125,12 +128,12 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
         <View style={{ height: h, backgroundColor: color.stone }}>
           <Img uri={d?.backdrop ?? title.backdrop ?? title.poster} width={u.width} height={h} priority="high" />
           <Gradient
-            colors={[scrim(1), scrim(0)]}
+            colors={[fade(1), fade(0)]}
             direction="up"
             style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.45 }}
           />
           <Gradient
-            colors={[scrim(0.6), scrim(0)]}
+            colors={[fade(0.6), fade(0)]}
             direction="down"
             style={{ position: 'absolute', left: 0, right: 0, top: 0, height: frame.top + 48 }}
           />

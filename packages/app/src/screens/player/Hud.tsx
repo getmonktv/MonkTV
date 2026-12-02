@@ -6,7 +6,7 @@ import type { PlaybackState, Track } from '@monktv/player/types';
 import type { Key } from '@monktv/platform/types';
 import { useLang, useStrings } from '../../i18n';
 import { playback, usePlayback } from '../../play';
-import { Line, Ring, ScrollPage, Sheet, Text, color, themed, usePress, useUi, veil, type Ui } from '../../ui';
+import { Line, Ring, ScrollPage, Sheet, Text, media, themed, usePress, useUi, veil, type Ui } from '../../ui';
 import { clock } from './model';
 import { strings } from './strings';
 
@@ -16,16 +16,16 @@ const bars = themed((u: Ui) => ({
   track: {
     height: u.stacked ? 4 : Math.max(3, u.px(6)),
     borderRadius: 999,
-    backgroundColor: veil(0.25),
+    backgroundColor: veil(0.25, media),
     overflow: 'hidden' as const,
   },
-  fill: { position: 'absolute' as const, left: 0, top: 0, bottom: 0, backgroundColor: color.sky },
+  fill: { position: 'absolute' as const, left: 0, top: 0, bottom: 0, backgroundColor: media.sky },
   knob: {
     position: 'absolute' as const,
     width: u.stacked ? 14 : u.px(22),
     height: u.stacked ? 14 : u.px(22),
     borderRadius: 999,
-    backgroundColor: color.bone,
+    backgroundColor: media.bone,
   },
   hit: { height: u.stacked ? 32 : u.px(36), justifyContent: 'center' as const },
   times: {

@@ -14,8 +14,50 @@ export const panelLink = (toggles?: string): string =>
 
 const SHOTS = process.env.MONKTV_E2E_SHOTS || join(process.cwd(), 'test-results', 'e2e-shots');
 mkdirSync(SHOTS, { recursive: true });
+/** The theme a run draws in (MONKTV_E2E_THEME=blue|oled|light): openApp sets it, and shots carry it in their name. */
+export const THEME = process.env.MONKTV_E2E_THEME as 'blue' | 'oled' | 'light' | undefined;
+/** Once every animation that ends has ended (the skeleton pulse goes on): what a user sees when the screen rests. */
+export async function settle(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () =>
+      document
+        .getAnimations()
+        .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity),
+    undefined,
+    { timeout: 5000 },
+  );
+}
 export async function shot(page: Page, name: string): Promise<void> {
-  await page.screenshot({ path: join(SHOTS, `e2e-${name}.png`) });
+  await settle(page);
+  await page.screenshot({ path: join(SHOTS, `e2e-${name}${THEME ? `-${THEME}` : ''}.png`) });
+}
+
+/** Writes `patch` into the app's saved settings (kv 'app:settings' in IndexedDB, JSON text), then reloads. */
+export async function saveSettings(page: Page, patch: Record<string, unknown>): Promise<void> {
+  await page.evaluate(
+    (p) =>
+      new Promise<void>((done, fail) => {
+        const open = indexedDB.open('monktv');
+        open.onerror = () => fail(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction('kv', 'readwrite');
+          const kv = tx.objectStore('kv');
+          const get = kv.get('app:settings');
+          get.onsuccess = () => {
+            const old = get.result ? (JSON.parse(get.result as string) as object) : {};
+            kv.put(JSON.stringify({ ...old, ...p }), 'app:settings');
+          };
+          tx.oncomplete = () => {
+            db.close();
+            done();
+          };
+          tx.onerror = () => fail(tx.error);
+        };
+      }),
+    patch,
+  );
+  await page.reload();
 }
 
 const hue = (s: string): number => {
@@ -67,11 +109,16 @@ export async function offline(page: Page): Promise<void> {
   );
 }
 
-/** A first run: no saved state, Home with its rows. */
-export async function openApp(page: Page): Promise<void> {
+/** A first run: no saved state, Home with its rows (in MONKTV_E2E_THEME's theme when it is set). `path`: the page's URL
+ *  ('/?look=apple' draws a phone's chrome under the dev server). */
+export async function openApp(page: Page, path = '/'): Promise<void> {
   await offline(page);
-  await page.goto('/');
+  await page.goto(path);
   await expect(page.getByTestId('home-play')).toBeVisible();
+  if (THEME) {
+    await saveSettings(page, { theme: THEME });
+    await expect(page.getByTestId('home-play')).toBeVisible();
+  }
   // The billboard takes the focus once its title is known; a remote user sees the screen before pressing.
   await page.waitForTimeout(700);
 }
@@ -88,10 +135,12 @@ export async function press(page: Page, key: string, times = 1, gap = 160): Prom
  *  test id). What the user sees, not norigin's internal state. */
 export async function focusedTestId(page: Page): Promise<string | null> {
   return page.evaluate(() => {
-    // The ring is a child view with a accent border: its parent is the focused control.
+    // The ring is a child view with an accent border (the logo's orange; burnt orange in Light): its parent is the
+    // focused control.
+    const accents = ['rgb(247, 128, 42)', 'rgb(194, 65, 12)'];
     const all = Array.from(document.querySelectorAll<HTMLElement>('div'));
     const ring = all.find(
-      (d) => getComputedStyle(d).borderTopColor === 'rgb(247, 128, 42)' && getComputedStyle(d).position === 'absolute',
+      (d) => accents.indexOf(getComputedStyle(d).borderTopColor) >= 0 && getComputedStyle(d).position === 'absolute',
     );
     let el: HTMLElement | null = ring ? ring.parentElement : null;
     while (el && !el.getAttribute('data-testid')) el = el.parentElement;
@@ -204,7 +253,8 @@ export async function backToMenu(page: Page): Promise<void> {
   expect(await focusedTestId(page)).toMatch(/^menu-/);
 }
 
-export const SECTIONS = ['home', 'movies', 'series', 'live', 'guide', 'search', 'settings'] as const;
+/** The rail, top to bottom: Search (everything) apart at the top, Settings at the bottom. */
+export const SECTIONS = ['search', 'home', 'movies', 'series', 'live', 'guide', 'settings'] as const;
 
 /** From the menu, moves to `id` with Up/Down and opens it with OK. */
 export async function openSection(page: Page, id: (typeof SECTIONS)[number]): Promise<void> {

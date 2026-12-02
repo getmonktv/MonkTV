@@ -3,8 +3,9 @@
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Icon, type IconName } from './Icon';
+import { MotionView, useTo } from './motion';
 import { Focusable } from './press';
-import { color, themed, transition, useUi, veil } from './theme';
+import { color, themed, useUi, veil } from './theme';
 import { Text, type Tone } from './Text';
 
 export const lineStyles = themed((u) => {
@@ -47,18 +48,11 @@ export const lineStyles = themed((u) => {
 export function Switch({ on }: { on: boolean }): ReactElement {
   const u = useUi();
   const st = lineStyles(u);
+  const knob = useTo({ x: on ? st.knobTravel : 0 });
   return (
     <View style={[st.track, { backgroundColor: on ? color.bone : veil(0.16) }]}>
-      <View
-        style={[
-          st.knob,
-          {
-            marginLeft: st.knobInset,
-            backgroundColor: on ? color.ink : color.ash,
-            transform: [{ translateX: on ? st.knobTravel : 0 }],
-          },
-          transition(u, 'transform'),
-        ]}
+      <MotionView
+        style={[st.knob, { marginLeft: st.knobInset, backgroundColor: on ? color.ink : color.ash }, knob as object]}
       />
     </View>
   );
@@ -107,6 +101,7 @@ export const Line = memo(function Line({
     <Focusable
       onPress={onPress}
       ringRadius={u.radius.panel}
+      ripple="bounded"
       style={[st.line, dim ? { opacity: 0.5 } : null]}
       label={a11y}
       role={checked !== undefined ? 'switch' : 'button'}

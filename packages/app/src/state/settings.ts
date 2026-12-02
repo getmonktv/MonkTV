@@ -1,5 +1,6 @@
 // User settings, kept in kv 'app:settings'. Playback preferences go to the player whenever they change.
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { RowDef } from '@monktv/catalog';
 import type { Kv } from '@monktv/platform/types';
 import type { Preferences } from '@monktv/player/types';
 
@@ -21,7 +22,34 @@ export interface Settings {
   checkInUse: boolean;
   /** Each source's live groups as the user arranged them, by source id. */
   groups: Record<string, GroupPrefs>;
+  /** The app's colours. An unknown stored value draws Blue. */
+  theme: 'blue' | 'oled' | 'light';
+  /** Animations (fades, slides, the skeleton pulse). Slow devices have none whatever this says. */
+  motion: boolean;
+  /** Title pages play the trailer by themselves (muted), where the device shows trailers. */
+  trailers: boolean;
+  /** Home's rows as the user arranged them, and the rows of their own. */
+  home: HomePrefs;
 }
+
+/** A Home row the user made. */
+export interface CustomRow {
+  /** 'c-' + base36 time + 4 random characters; a new id on every edit (the kept first page is per id). */
+  id: string;
+  /** Shown on Home. */
+  name: string;
+  def: RowDef;
+  style: 'poster' | 'wide';
+}
+
+export interface HomePrefs {
+  /** Every row id as the user last arranged them; absent until the user moves or adds one. */
+  order?: string[];
+  custom?: CustomRow[];
+}
+
+/** Rows of the user's own, at most. */
+export const MAX_CUSTOM = 20;
 
 /** A source's live groups as the user arranged them, by the group name the provider sends (stable across syncs). */
 export interface GroupPrefs {
@@ -40,11 +68,15 @@ export const DEFAULT_SETTINGS: Settings = {
   textLanguages: 'off',
   checkInUse: true,
   groups: {},
+  theme: 'blue',
+  motion: true,
+  trailers: true,
+  home: {},
 };
 
-/** Names in the user's order, then the others in the provider's order; names no longer sent are ignored. */
-export function orderGroups(names: readonly string[], p: GroupPrefs | undefined): string[] {
-  const order = p?.order;
+/** Names in the user's order, then the others in their default order; names that no longer exist are ignored. Live
+ *  groups and Home rows share it. */
+export function orderNames(names: readonly string[], order: readonly string[] | undefined): string[] {
   if (!order?.length) return names.slice();
   const sent = new Set(names);
   const first = order.filter((n, i) => sent.has(n) && order.indexOf(n) === i);
@@ -57,7 +89,7 @@ export const groupHidden = (name: string | undefined, p: GroupPrefs | undefined)
   !!name && !!p?.hidden && p.hidden.indexOf(name) >= 0;
 
 /** The order after moving `name` to the top or one step, as the whole list to save (`order`: every name, as shown). */
-export function moveGroup(order: readonly string[], name: string, to: 'top' | 1 | -1): string[] {
+export function moveName(order: readonly string[], name: string, to: 'top' | 1 | -1): string[] {
   const out = order.slice();
   const i = out.indexOf(name);
   if (i < 0) return out;

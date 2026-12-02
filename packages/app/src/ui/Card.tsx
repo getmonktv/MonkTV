@@ -1,11 +1,13 @@
 // Cards: a 2:3 poster (optionally ranked) and a 16:9 wide card with a caption and progress. No shadows; radius 6.
 import { memo, useCallback, type ReactElement } from 'react';
 import { View } from 'react-native';
+import { Gradient } from '../platform';
 import { Chip } from './Chip';
 import { Img } from './Image';
+import { MotionView, useLift } from './motion';
 import { Progress } from './Progress';
 import { Pressable, Ring, usePress } from './press';
-import { color, lifted, themed, useUi, veil, type Ui } from './theme';
+import { color, media, scrim, themed, useUi, veil, type Ui } from './theme';
 import { Text } from './Text';
 
 export type CardShape = 'poster' | 'top10' | 'wide';
@@ -24,6 +26,9 @@ export interface CardItem {
   logo?: boolean;
   /** An ember pill on the art, e.g. the localized "Live". */
   badge?: string;
+  /** A wide card's title logo, drawn bottom-left over the art instead of the caption's title line. Not in Light: most
+   *  title logos are white. */
+  mark?: string;
 }
 
 const styles = themed((u) => {
@@ -40,6 +45,14 @@ const styles = themed((u) => {
     track: { position: 'absolute' as const, left: pad, right: pad, bottom: pad },
     caption: { marginTop: u.stacked ? 6 : u.px(12) },
     live: { position: 'absolute' as const, top: pad, left: pad },
+    mark: {
+      position: 'absolute' as const,
+      left: pad,
+      bottom: pad,
+      width: u.wide.width * 0.6,
+      height: u.wide.height * 0.4,
+    },
+    markScrim: { position: 'absolute' as const, left: 0, right: 0, bottom: 0, height: u.wide.height * 0.6 },
     rank: {
       width: u.rank,
       alignItems: 'flex-end' as const,
@@ -86,10 +99,13 @@ export const Card = memo(function Card({
   const st = styles(u);
   const onFocus = useCallback(() => onFocusCard(pos), [onFocusCard, pos]);
   const onPress = useCallback(() => onPressCard(pos), [onPressCard, pos]);
-  const { ref, focused, press } = usePress({ focusKey, onFocus, onPress });
+  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ focusKey, onFocus, onPress });
+  const moved = useLift(u, focused, pressed, true);
   const size = shape === 'wide' ? u.wide : u.poster;
+  const mark = shape === 'wide' && color.dark ? item.mark : undefined;
   const art = (
-    <View style={[st.art, size]}>
+    // A channel logo sits on the media palette's stone: logos are mostly white.
+    <View style={[st.art, size, item.logo ? { backgroundColor: media.stone } : null]}>
       {item.logo ? null : (
         <Text variant="caption" tone="ash" numberOfLines={4} style={st.fallback}>
           {item.title}
@@ -103,9 +119,24 @@ export const Card = memo(function Card({
         height={item.logo ? size.height * 0.6 : size.height}
       />
       {item.logo && !item.image ? (
-        <Text variant="heading" numberOfLines={2} style={st.fallback}>
+        <Text variant="heading" numberOfLines={2} style={[st.fallback, { color: media.bone }]}>
           {item.title}
         </Text>
+      ) : null}
+      {mark ? (
+        <>
+          <Gradient colors={[scrim(0.75), scrim(0)]} direction="up" style={st.markScrim} />
+          <View style={st.mark}>
+            <Img
+              uri={mark}
+              ready={images}
+              width={st.mark.width}
+              height={st.mark.height}
+              fit="contain"
+              position="bottom left"
+            />
+          </View>
+        </>
       ) : null}
       {item.badge ? <Chip label={item.badge} tone="ember" style={st.live} /> : null}
       {item.progress ? (
@@ -119,6 +150,9 @@ export const Card = memo(function Card({
     <Pressable
       ref={ref}
       onPress={press}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      ripple="bounded"
       onHoverIn={onHoverCard ? () => onHoverCard(pos) : undefined}
       accessibilityRole="button"
       accessibilityLabel={item.title}
@@ -144,7 +178,7 @@ export const Card = memo(function Card({
           </Text>
         </View>
       ) : null}
-      <View style={lifted(u, focused)}>
+      <MotionView style={moved as object}>
         {/* The ring sits outside the art, which clips its image. */}
         <View style={size}>
           {art}
@@ -152,9 +186,11 @@ export const Card = memo(function Card({
         </View>
         {shape === 'wide' ? (
           <View style={st.caption}>
-            <Text variant="caption" tone={focused ? 'bone' : 'ash'} numberOfLines={1}>
-              {item.title}
-            </Text>
+            {mark ? null : (
+              <Text variant="caption" tone={focused ? 'bone' : 'ash'} numberOfLines={1}>
+                {item.title}
+              </Text>
+            )}
             {item.sub ? (
               <Text variant="caption" tone="ash" numberOfLines={1}>
                 {item.sub}
@@ -162,7 +198,7 @@ export const Card = memo(function Card({
             ) : null}
           </View>
         ) : null}
-      </View>
+      </MotionView>
     </Pressable>
   );
 });

@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
 import { init } from '@noriginmedia/norigin-spatial-navigation';
 import { keyHub } from '../common';
@@ -25,6 +26,8 @@ import type {
   PictureComponent,
   PictureProps,
   RootComponent,
+  SurfaceComponent,
+  SurfaceProps,
 } from '../types';
 import { createRemote } from './remote';
 
@@ -204,6 +207,8 @@ export const Gradient: GradientComponent = function Gradient(props: GradientProp
 
 /** Only network loads fade: a disk or memory hit (a poster seen before, a prefetched one) shows at once. */
 const FADE = { duration: 150, effect: 'cross-dissolve', timing: 'ease-out', skipOnCacheHit: 'all' } as const;
+/** The hero: the old image dissolves into the new one, cached or not. */
+const CROSSFADE = { duration: 300, effect: 'cross-dissolve', timing: 'ease-out' } as const;
 
 /** expo-image: memory and disk cache (SDWebImage on iOS, Glide on Android). The stone box around it is the placeholder. */
 export const Picture: PictureComponent = memo(function Picture(p: PictureProps): ReactNode {
@@ -214,10 +219,11 @@ export const Picture: PictureComponent = memo(function Picture(p: PictureProps):
       contentFit={p.fit}
       contentPosition={p.position ?? 'center'}
       cachePolicy="memory-disk"
-      // Cards keep their slot when a row's items change: the old poster must not show while the new one loads.
-      recyclingKey={p.uri}
+      // Cards keep their slot when a row's items change: the old poster must not show while the new one loads. A
+      // crossfade keeps it on purpose, until the new one dissolves in.
+      {...(p.crossfade ? {} : { recyclingKey: p.uri })}
       priority={p.priority ?? 'normal'}
-      transition={p.fade ? FADE : null}
+      transition={p.fade ? (p.crossfade ? CROSSFADE : FADE) : null}
       {...(p.onLoad ? { onLoad: p.onLoad } : {})}
       {...(p.onError ? { onError: p.onError } : {})}
     />
@@ -233,3 +239,39 @@ export function prefetchImages(urls: readonly string[]): void {
   for (const u of fresh) asked.add(u);
   Image.prefetch(fresh, 'memory-disk').catch(() => undefined);
 }
+
+/** iOS 26 Liquid Glass (and an Xcode 26 build); computed once. Never on a TV. */
+export const glass = ((): boolean => {
+  try {
+    return !RN.isTV && RN.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+  } catch (_e) {
+    return false;
+  }
+})();
+
+/** The chrome's material: the system's glass where there is one (Reduce Transparency makes it frosted by itself), the
+ *  app's colour elsewhere. */
+export const Surface: SurfaceComponent = function Surface(p: SurfaceProps): ReactNode {
+  const common = {
+    ...(p.testID ? { testID: p.testID } : {}),
+    ...(p.pointerEvents ? { pointerEvents: p.pointerEvents } : {}),
+  };
+  if (glass)
+    return (
+      <GlassView
+        glassEffectStyle="regular"
+        colorScheme={p.scheme}
+        isInteractive={!!p.interactive}
+        {...(p.tint ? { tintColor: p.tint } : {})}
+        style={p.style as never}
+        {...common}
+      >
+        {p.children}
+      </GlassView>
+    );
+  return (
+    <View style={[p.style as never, { backgroundColor: p.fill }]} {...common}>
+      {p.children}
+    </View>
+  );
+};

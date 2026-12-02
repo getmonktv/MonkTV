@@ -3,7 +3,11 @@ import type { SourceKind } from '@monktv/sources';
 import type { SyncFailure } from '../../state/sources';
 import type { AddErrorKey, MediaLang } from './model';
 
-export type CategoryId = 'sources' | 'playback' | 'languages' | 'adult' | 'about';
+export type CategoryId = 'sources' | 'home' | 'playback' | 'languages' | 'appearance' | 'adult' | 'about';
+/** Original languages a custom row can filter by (ISO 639-1). */
+export type RowLang = 'it' | 'en' | 'es' | 'fr' | 'de' | 'ja' | 'ko' | 'hi' | 'zh' | 'pt' | 'tr';
+/** A kind of source the Add page offers, or any link (detected). */
+export type AddKind = SourceKind | 'link';
 
 export interface SettingsStrings {
   title: string;
@@ -88,7 +92,8 @@ export interface SettingsStrings {
   playlistNo: string;
   added: string;
   saved: string;
-  errors: Record<AddErrorKey, string>;
+  /** `notKind`: a chosen kind found nothing at the address. */
+  errors: Record<AddErrorKey, string> & { notKind: Record<SourceKind, string> };
   // Channel groups
   groupsFilter: string;
   channelsOne: string;
@@ -147,6 +152,75 @@ export interface SettingsStrings {
   keyRejected: string;
   keyUnchecked: string;
   credits: string;
+  // Appearance
+  appearanceValue: string;
+  themeSection: string;
+  themes: Record<'blue' | 'oled' | 'light', string>;
+  themeNotes: Record<'blue' | 'oled' | 'light', string>;
+  motionSection: string;
+  animations: string;
+  animationsNote: string;
+  // Playback: trailers
+  trailers: string;
+  trailersNote: string;
+  // Home rows
+  homeValue: string;
+  homeValueOwn: string;
+  rowsNote: string;
+  addRow: string;
+  builtIn: string;
+  yours: string;
+  editRow: string;
+  removeRow: string;
+  removeRowAsk: string;
+  resetOrder: string;
+  rowsNeedTmdb: string;
+  rowsMax: string;
+  newRow: string;
+  editRowTitle: string;
+  rowFilters: string;
+  rowLink: string;
+  rowType: string;
+  movies: string;
+  series: string;
+  genre: string;
+  years: string;
+  language: string;
+  service: string;
+  order: string;
+  any: string;
+  decade: string;
+  before1980: string;
+  sortPopular: string;
+  sortRated: string;
+  sortNewest: string;
+  cards: string;
+  posters: string;
+  wide: string;
+  rowName: string;
+  preview: string;
+  previewEmpty: string;
+  previewFailed: string;
+  listLink: string;
+  listNote: string;
+  listNoteWeb: string;
+  linkBad: string;
+  linkMdbHere: string;
+  linkGone: string;
+  check: string;
+  addRowGo: string;
+  rowAdded: string;
+  langNames: Record<RowLang, string>;
+  // Add a source: the kind first
+  chooseKind: string;
+  kindName: Record<AddKind, string>;
+  kindNote: Record<AddKind, string>;
+  appOnly: string;
+  server: string;
+  portal: string;
+  playlist: string;
+  addon: string;
+  optional: string;
 }
 
 export const strings: Dict<SettingsStrings> = {
@@ -154,8 +228,10 @@ export const strings: Dict<SettingsStrings> = {
     title: 'Settings',
     sections: {
       sources: 'Sources',
+      home: 'Home',
       playback: 'Playback',
       languages: 'Languages',
+      appearance: 'Appearance',
       adult: 'Adult content',
       about: 'About',
     },
@@ -264,6 +340,13 @@ export const strings: Dict<SettingsStrings> = {
         'Portals (Stalker) work only in the Android and iPhone apps: browsers and TVs cannot send what portals require.',
       'no-streams': 'This add-on only has catalogues, no streams.',
       other: 'Something went wrong. Try again.',
+      notKind: {
+        xtream: 'No Xtream panel answers at this address.',
+        m3u: 'This link is not a playlist.',
+        stalker: 'No portal answers at this address.',
+        jellyfin: 'No Jellyfin server answers at this address.',
+        stremio: 'This is not a Stremio add-on link.',
+      },
     },
     groupsFilter: 'Find a group',
     channelsOne: '1 channel',
@@ -318,13 +401,106 @@ export const strings: Dict<SettingsStrings> = {
     keyRejected: 'TMDB did not accept this key. Check it and try again.',
     keyUnchecked: 'TMDB did not answer. Check your connection and try again.',
     credits: 'Credits',
+    appearanceValue: '{theme}',
+    themeSection: 'Theme',
+    themes: { blue: 'Blue', oled: 'OLED black', light: 'Light' },
+    themeNotes: { blue: 'The default', oled: 'Pure black, for OLED screens', light: 'Light backgrounds' },
+    motionSection: 'Motion',
+    animations: 'Animations',
+    animationsNote: 'Turn them off if the TV is slow',
+    trailers: 'Trailers on title pages',
+    trailersNote: 'Plays the YouTube trailer without sound after a moment.',
+    homeValue: '{n} rows',
+    homeValueOwn: '{n} rows · {k} yours',
+    rowsNote: 'Rows show on Home in this order. Built-in rows can be moved but not removed.',
+    addRow: 'Add a row',
+    builtIn: 'Built-in',
+    yours: 'Yours',
+    editRow: 'Edit',
+    removeRow: 'Remove',
+    removeRowAsk: 'Remove “{name}” from Home?',
+    resetOrder: 'Reset the order',
+    rowsNeedTmdb: 'Custom rows need the TMDB catalogue.',
+    rowsMax: 'You can have up to 20 rows of your own.',
+    newRow: 'New row',
+    editRowTitle: 'Edit row',
+    rowFilters: 'Filters',
+    rowLink: 'A list link',
+    rowType: 'Type',
+    movies: 'Movies',
+    series: 'Series',
+    genre: 'Genre',
+    years: 'Years',
+    language: 'Original language',
+    service: 'Streaming service',
+    order: 'Order',
+    any: 'Any',
+    decade: '{d}s',
+    before1980: 'Before 1980',
+    sortPopular: 'Most popular',
+    sortRated: 'Best rated',
+    sortNewest: 'Newest',
+    cards: 'Cards',
+    posters: 'Posters',
+    wide: 'Wide',
+    rowName: 'Name',
+    preview: 'Preview',
+    previewEmpty: 'Nothing matches these choices.',
+    previewFailed: 'The preview did not load. Check the connection.',
+    listLink: 'List link',
+    listNote: 'A public TMDB list (themoviedb.org/list/…) or an MDBList list (mdblist.com/lists/…).',
+    listNoteWeb: 'A public TMDB list (themoviedb.org/list/…).',
+    linkBad: 'This is not a TMDB or MDBList list link.',
+    linkMdbHere: 'MDBList lists work in the Android and iOS apps: the site does not let browsers and TVs read them.',
+    linkGone: 'This list was not found, or it is private.',
+    check: 'Check',
+    addRowGo: 'Add row',
+    rowAdded: 'Row added: {name}',
+    langNames: {
+      it: 'Italian',
+      en: 'English',
+      es: 'Spanish',
+      fr: 'French',
+      de: 'German',
+      ja: 'Japanese',
+      ko: 'Korean',
+      hi: 'Hindi',
+      zh: 'Chinese',
+      pt: 'Portuguese',
+      tr: 'Turkish',
+    },
+    chooseKind: 'What do you want to add?',
+    kindName: {
+      xtream: 'Xtream panel',
+      m3u: 'M3U playlist',
+      stalker: 'Stalker portal',
+      jellyfin: 'Jellyfin server',
+      stremio: 'Stremio add-on',
+      link: 'Paste any link',
+    },
+    kindNote: {
+      xtream: 'Server address, username and password',
+      m3u: 'A link to a playlist (.m3u)',
+      stalker: 'Portal address and MAC address',
+      jellyfin: 'Your server and your Jellyfin account',
+      stremio: 'The add-on’s link (manifest.json)',
+      link: 'MonkTV works out what it is',
+    },
+    appOnly: 'Android and iOS apps only',
+    server: 'Server address',
+    portal: 'Portal address',
+    playlist: 'Playlist link',
+    addon: 'Add-on link',
+    optional: '{label} (optional)',
   },
   it: {
     title: 'Opzioni',
     sections: {
       sources: 'Fonti',
+      home: 'Home',
       playback: 'Riproduzione',
       languages: 'Lingue',
+      appearance: 'Aspetto',
       adult: 'Contenuti per adulti',
       about: 'Informazioni',
     },
@@ -434,6 +610,13 @@ export const strings: Dict<SettingsStrings> = {
         'I portali (Stalker) funzionano solo nelle app per Android e iPhone: browser e TV non possono inviare ciò che i portali richiedono.',
       'no-streams': 'Questo add-on ha solo cataloghi, nessuno stream.',
       other: 'Qualcosa è andato storto. Riprova.',
+      notKind: {
+        xtream: 'A questo indirizzo non risponde nessun pannello Xtream.',
+        m3u: 'Questo link non è una playlist.',
+        stalker: 'A questo indirizzo non risponde nessun portale.',
+        jellyfin: 'A questo indirizzo non risponde nessun server Jellyfin.',
+        stremio: 'Questo non è il link di un add-on Stremio.',
+      },
     },
     groupsFilter: 'Cerca un gruppo',
     channelsOne: '1 canale',
@@ -488,5 +671,97 @@ export const strings: Dict<SettingsStrings> = {
     keyRejected: 'TMDB non ha accettato questa chiave. Controllala e riprova.',
     keyUnchecked: 'TMDB non ha risposto. Controlla la connessione e riprova.',
     credits: 'Crediti',
+    appearanceValue: '{theme}',
+    themeSection: 'Tema',
+    themes: { blue: 'Blu', oled: 'Nero OLED', light: 'Chiaro' },
+    themeNotes: { blue: 'Predefinito', oled: 'Nero puro, per schermi OLED', light: 'Sfondi chiari' },
+    motionSection: 'Movimento',
+    animations: 'Animazioni',
+    animationsNote: 'Disattivale se la TV è lenta',
+    trailers: 'Trailer nelle schede dei titoli',
+    trailersNote: 'Riproduce il trailer da YouTube, senza audio, dopo un attimo.',
+    homeValue: '{n} righe',
+    homeValueOwn: '{n} righe · {k} tue',
+    rowsNote:
+      'Le righe appaiono nella Home in quest’ordine. Le righe predefinite si possono spostare ma non rimuovere.',
+    addRow: 'Aggiungi una riga',
+    builtIn: 'Predefinita',
+    yours: 'Tua',
+    editRow: 'Modifica',
+    removeRow: 'Rimuovi',
+    removeRowAsk: 'Rimuovere «{name}» dalla Home?',
+    resetOrder: 'Ripristina l’ordine',
+    rowsNeedTmdb: 'Le righe personalizzate richiedono il catalogo TMDB.',
+    rowsMax: 'Puoi avere fino a 20 righe tue.',
+    newRow: 'Nuova riga',
+    editRowTitle: 'Modifica riga',
+    rowFilters: 'Filtri',
+    rowLink: 'Link a una lista',
+    rowType: 'Tipo',
+    movies: 'Film',
+    series: 'Serie',
+    genre: 'Genere',
+    years: 'Anni',
+    language: 'Lingua originale',
+    service: 'Servizio di streaming',
+    order: 'Ordine',
+    any: 'Qualsiasi',
+    decade: 'Anni {d}',
+    before1980: 'Prima del 1980',
+    sortPopular: 'Più popolari',
+    sortRated: 'Più votati',
+    sortNewest: 'Più recenti',
+    cards: 'Schede',
+    posters: 'Locandine',
+    wide: 'Orizzontali',
+    rowName: 'Nome',
+    preview: 'Anteprima',
+    previewEmpty: 'Nessun titolo con queste scelte.',
+    previewFailed: 'L’anteprima non si è caricata. Controlla la connessione.',
+    listLink: 'Link della lista',
+    listNote: 'Una lista pubblica di TMDB (themoviedb.org/list/…) o una lista MDBList (mdblist.com/lists/…).',
+    listNoteWeb: 'Una lista pubblica di TMDB (themoviedb.org/list/…).',
+    linkBad: 'Questo non è il link di una lista TMDB o MDBList.',
+    linkMdbHere: 'Le liste MDBList funzionano nelle app Android e iOS: il sito non le fa leggere a browser e TV.',
+    linkGone: 'Lista non trovata, oppure è privata.',
+    check: 'Controlla',
+    addRowGo: 'Aggiungi riga',
+    rowAdded: 'Riga aggiunta: {name}',
+    langNames: {
+      it: 'italiano',
+      en: 'inglese',
+      es: 'spagnolo',
+      fr: 'francese',
+      de: 'tedesco',
+      ja: 'giapponese',
+      ko: 'coreano',
+      hi: 'hindi',
+      zh: 'cinese',
+      pt: 'portoghese',
+      tr: 'turco',
+    },
+    chooseKind: 'Cosa vuoi aggiungere?',
+    kindName: {
+      xtream: 'Pannello Xtream',
+      m3u: 'Playlist M3U',
+      stalker: 'Portale Stalker',
+      jellyfin: 'Server Jellyfin',
+      stremio: 'Add-on Stremio',
+      link: 'Incolla un link qualsiasi',
+    },
+    kindNote: {
+      xtream: 'Indirizzo del server, nome utente e password',
+      m3u: 'Un link a una playlist (.m3u)',
+      stalker: 'Indirizzo del portale e indirizzo MAC',
+      jellyfin: 'Il tuo server e il tuo account Jellyfin',
+      stremio: 'Il link dell’add-on (manifest.json)',
+      link: 'MonkTV capisce di cosa si tratta',
+    },
+    appOnly: 'Solo nelle app Android e iOS',
+    server: 'Indirizzo del server',
+    portal: 'Indirizzo del portale',
+    playlist: 'Link della playlist',
+    addon: 'Link dell’add-on',
+    optional: '{label} (facoltativo)',
   },
 };

@@ -1,8 +1,22 @@
 import { createCinemeta } from './cinemeta';
 import { createTmdb } from './tmdb';
-import type { Catalog, CatalogOptions, CatalogStore, Row, Title } from './types';
+import type { Catalog, CatalogOptions, CatalogStore, Row, RowDef, Title } from './types';
 
 export type * from './types';
+
+/** What a pasted link is, without a request: a TMDB list (themoviedb.org/list/123-slug, any locale prefix, or a bare
+ *  number) or an MDBList list (mdblist.com/lists/user/slug; '/json' and a query dropped). undefined: neither. */
+export function parseListLink(text: string): RowDef | undefined {
+  const s = text.trim();
+  if (/^\d+$/.test(s)) return Number(s) > 0 ? { kind: 'tmdb-list', id: Number(s) } : undefined;
+  const tmdb = /^(?:https?:\/\/)?(?:www\.)?themoviedb\.org\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?list\/(\d+)(?:[-/?#]|$)/i.exec(
+    s,
+  );
+  if (tmdb && Number(tmdb[1]) > 0) return { kind: 'tmdb-list', id: Number(tmdb[1]) };
+  const mdb = /^(?:https?:\/\/)?(?:www\.)?mdblist\.com\/lists\/([\w.-]+)\/([\w.-]+)(?:\/json)?\/?(?:[?#].*)?$/i.exec(s);
+  if (mdb) return { kind: 'mdblist', path: `${mdb[1]}/${mdb[2]}` };
+  return undefined;
+}
 
 export function createCatalog(options: CatalogOptions): Catalog {
   const inner = options.tmdbKey ? createTmdb(options.tmdbKey, options.language) : createCinemeta(options.language);
@@ -130,5 +144,15 @@ function kept(inner: Catalog, store: CatalogStore, id: string): Catalog {
     },
   });
 
-  return { ...inner, ready, rows: (type) => inner.rows(type).map(wrap) };
+  return {
+    ...inner,
+    ready,
+    rows: (type) => inner.rows(type).map(wrap),
+    // Kept under its own namespace, so a custom row never shares a page with a built-in one. Only titles are kept: no
+    // definition, URL or key.
+    customRow: (rowId, def) => {
+      const r = inner.customRow(rowId, def);
+      return r && wrap({ ...r, id: `custom:${rowId}` });
+    },
+  };
 }

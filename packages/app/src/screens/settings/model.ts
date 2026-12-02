@@ -8,7 +8,7 @@ import {
   type SourceErrorReason,
   type SourceInput,
 } from '@monktv/sources';
-import { groupHidden, orderGroups, type GroupPrefs, type Settings } from '../../state/settings';
+import { groupHidden, orderNames, type GroupPrefs, type Settings } from '../../state/settings';
 import { groupMatch } from '../live/model';
 
 export type AddErrorKey = SourceErrorReason | 'empty' | 'missing' | 'other';
@@ -161,7 +161,7 @@ export function groupRows(
 ): GroupRow[] {
   const count = new Map<string, number>();
   for (const c of channels) if (c.group && (showAdult || !c.adult)) count.set(c.group, (count.get(c.group) ?? 0) + 1);
-  return orderGroups(Array.from(count.keys()), p).map((name) => ({
+  return orderNames(Array.from(count.keys()), p?.order).map((name) => ({
     name,
     count: count.get(name) ?? 0,
     hidden: groupHidden(name, p),

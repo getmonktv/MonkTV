@@ -7,8 +7,6 @@ export interface AppConfig {
   tmdbKey?: string;
   /** Loaded font family; the system font when absent. */
   fontFamily?: string;
-  /** The renderer animates CSS transitions (react-native-web). */
-  cssTransitions?: boolean;
   /** Resolves when the shell's font can draw (or will not come); the first screen waits for it. */
   fontsReady?: Promise<unknown>;
 }

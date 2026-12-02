@@ -1,5 +1,5 @@
 // Android (phone, tablet, TV) and iOS/tvOS builds.
-import { AppState, Dimensions, Platform as RN, StatusBar } from 'react-native';
+import { AppState, Appearance as RNAppearance, Dimensions, Platform as RN, StatusBar } from 'react-native';
 import { fetch as expoFetch } from 'expo/fetch';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { getLocales } from 'expo-localization';
@@ -7,11 +7,19 @@ import * as NavigationBar from 'expo-navigation-bar';
 import { addNetworkStateListener, getNetworkStateAsync, type NetworkState } from 'expo-network';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SecureStore from 'expo-secure-store';
+import * as SplashScreen from 'expo-splash-screen';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
+import * as SystemUI from 'expo-system-ui';
 import { decode, encode, signal } from '../common';
-import type { Kv, Platform } from '../types';
+import type { Appearance, Kv, Look, Platform } from '../types';
+import { createAnimation } from './motion';
 import { chunkedSecrets } from './secrets';
-import { keys, nativeRoot, prefetchImages, setBackLeaves, startInput } from './ui';
+import { glass, keys, nativeRoot, prefetchImages, setBackLeaves, startInput } from './ui';
+
+// The launch screen stays until the first screen is ready (platform.ready()), then fades out (iOS: 250 ms). At module
+// load, as Expo advises: before anything renders.
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
+SplashScreen.setOptions({ duration: 250, fade: true });
 
 const noop = (): void => undefined;
 
@@ -59,10 +67,32 @@ const isPhone = (): boolean => {
 };
 const KEEP_AWAKE_TAG = 'monktv-playback';
 
+const look: Look = {
+  idiom: RN.isTV ? 'plain' : RN.OS === 'ios' ? 'apple' : 'material',
+  material: glass ? 'glass' : 'solid',
+  edgeSwipe: !RN.isTV && RN.OS === 'ios',
+};
+
+/** The theme last set: immersive(false) shows the bars again in it. Navy-ink until the app sets its theme. */
+let appearance: Appearance = { dark: true, background: '#0A1326' };
+function applyAppearance(a: Appearance): void {
+  // The window behind the app (rotation, the keyboard's edge): no flash of another colour.
+  SystemUI.setBackgroundColorAsync(a.background).catch(noop);
+  if (RN.isTV) return;
+  StatusBar.setBarStyle(a.dark ? 'light-content' : 'dark-content', true);
+  // Keyboards, alerts and glass follow the app's theme, not the system's.
+  if (RN.OS === 'ios') RNAppearance.setColorScheme(a.dark ? 'dark' : 'light');
+  // expo-navigation-bar 58: 'light' draws light buttons (for a dark page), 'dark' dark ones.
+  if (RN.OS === 'android') NavigationBar.NavigationBar.setStyle(a.dark ? 'light' : 'dark');
+}
+
+let launched = false;
+
 export const platform = {
   name: RN.isTV ? `${RN.OS}-tv` : RN.OS,
   isTV: RN.isTV,
   lowEnd: false,
+  look,
   locale: (() => {
     try {
       return getLocales()[0].languageTag || 'en';
@@ -108,6 +138,7 @@ export const platform = {
     if (RN.isTV) return;
     StatusBar.setHidden(on, 'fade');
     if (RN.OS === 'android') NavigationBar.setVisibilityAsync(on ? 'hidden' : 'visible').catch(noop);
+    if (!on) applyAppearance(appearance);
     // Phones are portrait except over full-screen video; tablets turn freely.
     (on || !isPhone()
       ? ScreenOrientation.unlockAsync()
@@ -116,8 +147,19 @@ export const platform = {
   },
   setBackLeaves,
   prefetchImages,
+  setAppearance(a: Appearance) {
+    appearance = a;
+    applyAppearance(a);
+  },
+  ready() {
+    if (launched) return;
+    launched = true;
+    SplashScreen.hide();
+  },
 } satisfies Platform;
+
+export const animation = createAnimation(platform.lowEnd);
 
 // Phones start in portrait with the system bars shown.
 export const Root = nativeRoot(platform.lowEnd, () => platform.immersive(false));
-export { Gradient, Picture } from './ui';
+export { Gradient, Picture, Surface } from './ui';

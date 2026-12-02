@@ -111,6 +111,7 @@ export function TextField(p: TextFieldProps): ReactElement {
           autoComplete="off"
           placeholder={p.placeholder}
           placeholderTextColor={color.ash}
+          keyboardAppearance={color.dark ? 'dark' : 'light'}
           keyboardType={p.keyboard === 'url' ? 'url' : p.keyboard === 'numeric' ? 'number-pad' : 'default'}
           // The focus engine never gives the input the system focus: the IME stays closed until OK.
           tabIndex={-1}

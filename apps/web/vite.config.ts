@@ -74,7 +74,7 @@ const EXTENSIONS = [
   '.json',
 ];
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const target = targetOf(mode);
   const tv = target !== 'web';
   const env = loadEnv(mode, ROOT, 'MONKTV_');
@@ -87,6 +87,8 @@ export default defineConfig(({ mode }) => {
       // The bundled TMDB key (repo-root .env.local). It ships in the build by design; it is never logged.
       __MONKTV_TMDB_KEY__: JSON.stringify(env.MONKTV_TMDB_KEY || ''),
       __MONKTV_VERSION__: JSON.stringify(pkg.version),
+      // `?look=apple|apple-glass|material` draws a phone's chrome under the dev server (e2e screenshots); never in a build.
+      __MONKTV_DEV_LOOK__: JSON.stringify(command === 'serve'),
     },
     resolve: {
       conditions: [target, ...defaultClientConditions],

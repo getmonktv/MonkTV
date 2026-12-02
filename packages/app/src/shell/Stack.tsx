@@ -1,0 +1,148 @@
+// The screen stack. Every device mounts the top screen; devices with the iOS edge swipe (`look.edgeSwipe`) also keep
+// the page below it, hidden inside an Activity (state kept, effects off: it registers no focus, key or video box), so
+// a swipe from the left edge shows the real page under the finger and Back returns to it at once, scrolled where it
+// was. The page below never opens anything: it only reads caches (one stream rule).
+import { Activity, Suspense, useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { View } from 'react-native';
+import type { Look } from '@monktv/platform/types';
+import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
+import { animation, platform } from '../platform';
+import { nav, useNav, type NavEntry } from '../nav';
+import { MotionView, enterOf, useFrom } from '../ui/motion';
+import { color, useUi } from '../ui/theme';
+import { menuOn, routes, type Route } from './routes';
+
+/** Focus key of the container every screen is mounted in (it restores its last focused child). */
+export const SCREEN_FOCUS = 'screen';
+
+const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
+const SHADOW = {
+  shadowColor: '#000',
+  shadowOpacity: 0.25,
+  shadowRadius: 12,
+  shadowOffset: { width: -4, height: 0 },
+} as const;
+/** The strip at the left edge that takes a swipe (iOS reserves the same width). */
+const EDGE = 20;
+
+/** What a released edge swipe does. dx in px, vx in px/ms (PanResponder), the page's width. */
+export function swipeEnd(dx: number, vx: number, width: number): 'pop' | 'stay' {
+  if (dx <= 0) return 'stay';
+  if (vx > 0.35) return 'pop';
+  return vx > -0.2 && dx > width * 0.4 ? 'pop' : 'stay';
+}
+
+/** The entries to mount, bottom first: the top one, and the one below it where an edge swipe can reveal it. Video
+ *  routes (the player, Live, the Guide) and pages without the menu (forms: a swipe could lose what was typed) are never
+ *  swiped away. */
+export function stackLayers(stack: readonly NavEntry[], look: Look): NavEntry[] {
+  const top = stack[stack.length - 1]!;
+  const below = stack[stack.length - 2];
+  const swipeable = !routes[top.screen].video && menuOn(top);
+  return look.edgeSwipe && below && swipeable ? [below, top] : [top];
+}
+
+let slideBack: (() => void) | undefined;
+/** Back on touch (a page's back button): on edge-swipe devices the same slide a swipe ends with, elsewhere nav.back(). */
+export function goBack(): void {
+  if (slideBack) slideBack();
+  else nav.back();
+}
+
+/** The screens' box starts after the section rail: norigin compares the boxes of focus containers, and a screen under
+ *  the rail would never let the remote leave it to the left. */
+export function Stack({ left }: { left: number }): ReactElement {
+  const { ref, focusKey } = useFocusable({ focusKey: SCREEN_FOCUS, saveLastFocusedChild: true, trackChildren: false });
+  const stack = useNav((s) => s.stack);
+  const u = useUi();
+  const layers = stackLayers(stack, platform.look);
+  const top = layers[layers.length - 1]!;
+  const [peek, setPeek] = useState(false);
+  const swiping = useRef<number | undefined>(undefined);
+  const pan = animation.usePan({
+    axis: 'x',
+    size: u.width - left,
+    decide: (d, v, w) => swipeEnd(d, v, w) === 'pop',
+    onStart: () => {
+      swiping.current = nav.top().key;
+      setPeek(true);
+    },
+    onCancel: () => {
+      swiping.current = undefined;
+      setPeek(false);
+    },
+    done: () => {
+      const k = swiping.current;
+      swiping.current = undefined;
+      setPeek(false);
+      // A Back key may have popped the page meanwhile.
+      if (k === undefined || nav.top().key === k) nav.back();
+    },
+  });
+  const swipe = layers.length > 1;
+  const slide = pan.slide;
+  useEffect(() => {
+    if (!swipe) return undefined;
+    slideBack = slide;
+    return () => {
+      if (slideBack === slide) slideBack = undefined;
+    };
+  }, [swipe, slide]);
+  return (
+    <FocusContext.Provider value={focusKey}>
+      <View ref={ref} style={[FILL, { left }]} {...(pan.busy ? { pointerEvents: 'none' as const } : {})}>
+        {layers.map((e) => {
+          const isTop = e === top;
+          const route = routes[e.screen];
+          return (
+            <Activity key={e.key} mode={isTop || peek ? 'visible' : 'hidden'}>
+              <MotionView
+                style={[
+                  FILL,
+                  { backgroundColor: route.video ? 'transparent' : color.ink },
+                  // Only while a swipe or its slide runs: afterwards every page rests where it is. The page that moves
+                  // casts a shadow on the one below (iOS).
+                  (swipe && (peek || pan.busy) ? (isTop ? pan.style : pan.below) : undefined) as object,
+                  isTop && peek ? SHADOW : undefined,
+                ]}
+              >
+                <Suspense fallback={null}>
+                  <ScreenSlot route={route} entry={e} top={isTop} />
+                </Suspense>
+                {!isTop && peek ? (
+                  <MotionView style={[FILL, { backgroundColor: '#000', pointerEvents: 'none' }, pan.shade as object]} />
+                ) : null}
+              </MotionView>
+            </Activity>
+          );
+        })}
+        {swipe && !pan.busy ? (
+          <View
+            style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: EDGE }}
+            {...(pan.handlers as object)}
+            testID="edge-swipe"
+          />
+        ) : null}
+      </View>
+    </FocusContext.Provider>
+  );
+}
+
+type AnyScreen = (p: { params: unknown; saved: unknown; save(s: unknown): void; top: boolean }) => ReactElement;
+/** The loaded module when there is one (React.lazy suspends once even for a loaded chunk: a blank frame), else the
+ *  lazy one. Chosen once per entry. The screen enters with the way it came on top (nav `last`); a page shown again
+ *  after it was kept below does not enter again. */
+function ScreenSlot({ route, entry, top }: { route: Route; entry: NavEntry; top: boolean }): ReactElement {
+  const u = useUi();
+  const [Screen] = useState(() => (route.loaded() ?? route.Screen) as unknown as AnyScreen);
+  const [enter] = useState(() => enterOf(u, nav.getState().last, !!route.video));
+  const fresh = useRef(true);
+  if (!top) fresh.current = false;
+  const style = useFrom(fresh.current ? enter.from : undefined, enter.ms);
+  const save = useCallback((state: unknown) => nav.save(entry.key, state), [entry.key]);
+  return (
+    <MotionView style={[{ flex: 1 }, style as object]}>
+      <Screen params={entry.params} saved={entry.state} save={save} top={top} />
+    </MotionView>
+  );
+}

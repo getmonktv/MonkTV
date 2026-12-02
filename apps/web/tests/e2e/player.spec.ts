@@ -107,6 +107,8 @@ test('a Jellyfin film: its subtitle file is listed, fetched only when picked, an
     });
   });
   await addSource(page, jellyfin);
+  // The form puts the keyboard on the first sign-in field by itself: type once it has.
+  await expect(page.getByTestId('add-user')).toBeFocused();
   await page.getByTestId('add-user').fill('mock user');
   await page.getByTestId('add-pass').fill('p"ä,ss=1');
   await page.getByTestId('add-go').click();

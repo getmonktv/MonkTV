@@ -91,4 +91,25 @@ describe('user store', () => {
     await again.load();
     expect(again.get(titleKey(movie))).toMatchObject({ position: 110, last: { sourceId: 's', key: 'k', group: 'g' } });
   });
+
+  it('snapshots keep the logo and follow the catalog (another language, new art) without changing a time', () => {
+    const user = createUser(testKv());
+    user.setProgress(titleKey(movie), 1200, 6000, { title: { ...movie, logo: 'l' } });
+    user.toggleFavourite(titleKey(series, 1, 2), { title: movie });
+    const at = user.get(titleKey(movie))!.at;
+    expect(user.get(titleKey(movie))!.title!.logo).toBe('l');
+    const before = user.getState().entries;
+    user.refreshTitle({ ...movie });
+    expect(user.getState().entries).toBe(before); // equal: nothing changes
+    user.refreshTitle({ ...movie, name: 'Matrix', overview: 'Trama', cast: [] } as Title);
+    expect(user.get(titleKey(movie))!.title).toMatchObject({
+      name: 'Matrix',
+      overview: 'Trama',
+      logo: 'l',
+      year: 1999,
+    });
+    expect(user.get(titleKey(series, 1, 2))!.title!.name).toBe('Matrix');
+    expect(user.get(titleKey(movie))!.at).toBe(at);
+    expect('cast' in user.get(titleKey(movie))!.title!).toBe(false);
+  });
 });

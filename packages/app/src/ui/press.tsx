@@ -1,6 +1,16 @@
 // One press/focus model for the remote, the mouse and touch. The remote's focus belongs to norigin; Pressables never take
 // the system focus (focusable={false}), so one OK can never press a button twice. A held OK counts once.
-import { createContext, useCallback, useContext, useMemo, useRef, type ReactElement, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { Pressable as RNPressable, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import {
   FocusContext,
@@ -11,8 +21,10 @@ import {
   type KeyPressDetails,
   type UseFocusableConfig,
 } from '@noriginmedia/norigin-spatial-navigation';
+import { animation, platform } from '../platform';
 import { useShowFocus } from './keyRest';
-import { color, lifted, useUi, type Ui } from './theme';
+import { useLift } from './motion';
+import { motion, usePalette, useUi, veil, type Ui } from './theme';
 
 export { FocusContext, doesFocusableExist, getCurrentFocusKey, setFocus, useFocusable };
 
@@ -40,11 +52,33 @@ const dropFocus = (e: { target?: unknown }): void => {
   if (el && typeof el.blur === 'function') el.blur();
 };
 
+/** Android phones draw the system's ripple under a finger (Material); presses by remote never do. */
+const RIPPLE = platform.look.idiom === 'material' && !platform.isTV;
+
+export interface AppPressableProps extends PressableProps {
+  ref?: unknown;
+  /** Where the device has one, the system's ripple: inside the box, or a circle around it (icons, tabs). */
+  ripple?: 'bounded' | 'borderless';
+}
+
 /** Never takes the system focus: remote focus is norigin's. Not a tab stop either (react-native-web gives a pressable
  *  tabindex 0 unless told otherwise). */
-export function Pressable(props: PressableProps & { ref?: unknown }): ReactElement {
-  return <RNPressable {...(props as PressableProps)} focusable={false} tabIndex={-1} onFocus={dropFocus} />;
+export function Pressable({ ripple, ...props }: AppPressableProps): ReactElement {
+  return (
+    <RNPressable
+      {...(props as PressableProps)}
+      {...(ripple && RIPPLE
+        ? { android_ripple: { color: veil(0.12), borderless: ripple === 'borderless', foreground: true } }
+        : {})}
+      focusable={false}
+      tabIndex={-1}
+      onFocus={dropFocus}
+    />
+  );
 }
+
+/** A Pressable that takes the kit's styles (the focus lift, the pressed scale). */
+export const MotionPressable = animation.animatable(Pressable);
 
 export interface PressOptions {
   onPress?(): void;
@@ -87,11 +121,39 @@ export function usePress(o: PressOptions) {
   /** A click or a tap. It does not move the remote's focus: that would scroll its target away from the pointer. */
   const press = useCallback(() => latest.current.onPress?.(), []);
   const show = useShowFocus();
-  return { ref: f.ref, focused: f.focused && show, focusKey: f.focusKey, focusSelf: f.focusSelf, press };
+  const { pressed, onPressIn, onPressOut } = usePressed();
+  return {
+    ref: f.ref,
+    focused: f.focused && show,
+    focusKey: f.focusKey,
+    focusSelf: f.focusSelf,
+    press,
+    pressed,
+    onPressIn,
+    onPressOut,
+  };
 }
 
-/** The accent ring around a focused element, `ringGap` outside it. */
+/** A touch held 80 ms shows "pressed" until it lifts; a fling or a quick tap never flashes it. Spread `onPressIn` and
+ *  `onPressOut` on the Pressable. */
+export function usePressed(): { pressed: boolean; onPressIn(): void; onPressOut(): void } {
+  const [pressed, setPressed] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const onPressIn = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setPressed(true), motion.pressDelayMs);
+  }, []);
+  const onPressOut = useCallback(() => {
+    clearTimeout(timer.current);
+    setPressed(false);
+  }, []);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return { pressed, onPressIn, onPressOut };
+}
+
+/** The accent ring around a focused element, `ringGap` outside it. It moves at once (never animated). */
 export function Ring({ u, radius, on = true }: { u: Ui; radius: number; on?: boolean }): ReactElement | null {
+  const accent = usePalette().accent;
   if (!on) return null;
   const out = u.ring + u.ringGap;
   return (
@@ -103,7 +165,7 @@ export function Ring({ u, radius, on = true }: { u: Ui; radius: number; on?: boo
         right: -out,
         bottom: -out,
         borderWidth: u.ring,
-        borderColor: color.accent,
+        borderColor: accent,
         borderRadius: radius + out,
         pointerEvents: 'none',
       }}
@@ -116,8 +178,9 @@ export interface FocusableProps extends PressOptions {
   style?: StyleProp<ViewStyle>;
   /** Corner radius the ring follows; no ring when undefined. */
   ringRadius?: number;
-  /** Rises when focused (default true). */
+  /** Rises when focused and presses in under a held touch (default true). */
   lift?: boolean;
+  ripple?: 'bounded' | 'borderless';
   testID?: string;
   label?: string;
   role?: 'button' | 'tab' | 'link' | 'switch';
@@ -137,24 +200,30 @@ export function Focusable({
   role = 'button',
   checked,
   onHoverIn,
+  ripple,
   ...press
 }: FocusableProps): ReactElement {
   const u = useUi();
-  const { ref, focused, press: onPress } = usePress(press);
+  const { ref, focused, pressed, press: onPress, onPressIn, onPressOut } = usePress(press);
+  const moved = useLift(u, lift && focused, lift && pressed) as ViewStyle;
   return (
-    <Pressable
+    <MotionPressable
       ref={ref}
       onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
       onHoverIn={onHoverIn}
       accessibilityRole={role}
       accessibilityLabel={label}
       testID={testID}
+      {...(ripple ? { ripple } : {})}
       {...(checked !== undefined ? { 'aria-checked': checked } : {})}
-      style={[style, lift ? lifted(u, focused) : null]}
+      // The lift first: a caller's opacity (a dimmed line) wins over the pressed one.
+      style={[moved, style]}
     >
       {typeof children === 'function' ? children(focused) : children}
       {ringRadius !== undefined ? <Ring u={u} radius={ringRadius} on={focused} /> : null}
-    </Pressable>
+    </MotionPressable>
   );
 }
 
@@ -194,6 +263,7 @@ export function FocusGroup({
   testID,
   preferred,
   next,
+  onInside,
 }: {
   children: ReactNode;
   focusKey?: string;
@@ -202,16 +272,23 @@ export function FocusGroup({
   testID?: string;
   preferred?: string;
   next?: NextChild;
+  /** Told when the remote's focus enters or leaves the group (norigin tracks its children only then). */
+  onInside?(inside: boolean): void;
 }): ReactElement {
   const cfg: UseFocusableConfig = {
     saveLastFocusedChild: true,
-    trackChildren: false,
+    trackChildren: !!onInside,
     isFocusBoundary: !!boundary,
     ...useNextChild(next),
   };
   if (focusKey) cfg.focusKey = focusKey;
   if (preferred) cfg.preferredChildFocusKey = preferred;
-  const { ref, focusKey: key } = useFocusable(cfg);
+  const { ref, focusKey: key, hasFocusedChild } = useFocusable(cfg);
+  const told = useRef(onInside);
+  told.current = onInside;
+  useEffect(() => {
+    told.current?.(hasFocusedChild);
+  }, [hasFocusedChild]);
   return (
     <FocusContext.Provider value={key}>
       <View ref={ref} style={style} testID={testID}>

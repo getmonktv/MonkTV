@@ -1,34 +1,30 @@
-// The app root: platform Root → the one VideoSurface (under everything, never unmounted) → the top screen (transparent
-// only when it wants the video behind it) → the section menu → the overlay layer (sheets, dialogs, the account-in-use
-// question) → toasts and the exit prompt.
-import { Suspense, useCallback, useEffect, useLayoutEffect, useState, type ReactElement } from 'react';
+// The app root: platform Root → the one VideoSurface (under everything, never unmounted) → the screen stack (transparent
+// only where a screen wants the video behind it) → the section menu → the overlay layer (sheets, dialogs, the
+// account-in-use question) → toasts and the exit prompt. Everything after the VideoSurface is themed: a theme change
+// remounts it once (the stores, the nav stack and the player are module state and stay); the video never moves.
+import { Fragment, useEffect, useLayoutEffect, useState, type ReactElement } from 'react';
 import type { Key } from '@monktv/platform/types';
 import { View } from 'react-native';
-import {
-  FocusContext,
-  doesFocusableExist,
-  getCurrentFocusKey,
-  setFocus,
-  useFocusable,
-} from '@noriginmedia/norigin-spatial-navigation';
-import { platform, Root } from '../platform';
+import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
+import { animation, platform, Root } from '../platform';
 import { VideoSurface } from '@monktv/player';
 import { channelLabel } from '@monktv/sources';
 import { useStrings } from '../i18n';
-import { nav, useNav, useTop, type NavEntry } from '../nav';
+import { nav, useNav, useTop } from '../nav';
 import { player, usePlay } from '../play';
 import { config } from '../config';
-import { startApp } from '../state';
+import { settings, startApp } from '../state';
 import { Button } from '../ui/Button';
 import { startKeyRest } from '../ui/keyRest';
 import { LayerHost } from '../ui/Layer';
 import { Dialog } from '../ui/Sheet';
-import { color, scrim, useUi } from '../ui/theme';
+import { color, dim, setTheme, theme, useUi } from '../ui/theme';
 import { Text } from '../ui/Text';
 import { Toasts } from '../ui/Toast';
 import { Menu } from './Menu';
-import { menuOn, preloadRoutes, routes, type Route } from './routes';
+import { menuOn, preloadRoutes, routes } from './routes';
 import { SCREEN_FOCUS, useFrame } from './screen';
+import { Stack } from './Stack';
 import { menuKey, sectionOf } from './sections';
 import { shellStrings } from './strings';
 import { videoBox } from './video';
@@ -72,12 +68,29 @@ function boot(): void {
   });
 }
 
+/** The user's theme and Animations switch, now and whenever they change. */
+function followSettings(): void {
+  const s = settings.getState();
+  setTheme(s.theme, true);
+  animation.setOff(!s.motion);
+  settings.subscribe((n, o) => {
+    if (n.theme !== o.theme) setTheme(n.theme);
+    if (n.motion !== o.motion) animation.setOff(!n.motion);
+  });
+}
+
 export function App(): ReactElement {
   useState(boot);
+  // The root's background follows the theme.
+  useStore(theme, (s) => s.id);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    // The first screen waits for the stores and for the font (web, TVs), so no text is drawn twice.
-    const done = (): void => setReady(true);
+    // The first screen waits for the stores and for the font (web, TVs), so no text is drawn twice, and draws in the
+    // user's theme from its first frame.
+    const done = (): void => {
+      followSettings();
+      setReady(true);
+    };
     void Promise.all([startApp(), config.fontsReady]).then(done, done);
   }, []);
   return (
@@ -97,8 +110,14 @@ function Shell(): ReactElement {
   const frame = useFrame();
   const menu = menuOn(top);
   const box = useStore(videoBox, (s) => s.box);
+  const themeId = useStore(theme, (s) => s.id);
   // After Home's first paint: the other screens load one per idle moment.
   useEffect(() => preloadRoutes(), []);
+  // The first screen is drawn: the launch screen goes.
+  useEffect(() => {
+    const r = requestAnimationFrame(() => platform.ready());
+    return () => cancelAnimationFrame(r);
+  }, []);
 
   // Back at a section root moves the focus to the menu before the exit prompt.
   useEffect(() => {
@@ -133,12 +152,14 @@ function Shell(): ReactElement {
         style={route.video === 'full' ? FILL : route.video === 'box' && box ? { position: 'absolute', ...box } : HIDDEN}
         fit="contain"
       />
-      <ScreenHost entry={top} route={route} left={frame.rail} />
-      {menu ? <Menu active={active} /> : null}
-      <LayerHost />
-      <InUseDialog />
-      <Toasts bottom={frame.bottom} />
-      {exitPrompt ? <ExitPrompt bottom={frame.bottom} /> : null}
+      <Fragment key={themeId}>
+        <Stack left={frame.rail} />
+        {menu ? <Menu active={active} /> : null}
+        <LayerHost />
+        <InUseDialog />
+        <Toasts bottom={frame.bottom} />
+        {exitPrompt ? <ExitPrompt bottom={frame.bottom} /> : null}
+      </Fragment>
     </>
   );
 }
@@ -207,30 +228,6 @@ function InUseDialog(): ReactElement | null {
   );
 }
 
-/** The screen's box starts after the section rail: norigin compares the boxes of focus containers, and a screen under
- *  the rail would never let the remote leave it to the left. */
-function ScreenHost({ entry, route, left }: { entry: NavEntry; route: Route; left: number }): ReactElement {
-  const { ref, focusKey } = useFocusable({ focusKey: SCREEN_FOCUS, saveLastFocusedChild: true, trackChildren: false });
-  const save = useCallback((state: unknown) => nav.save(entry.key, state), [entry.key]);
-  return (
-    <FocusContext.Provider value={focusKey}>
-      <View ref={ref} style={[FILL, { left, backgroundColor: route.video ? 'transparent' : color.ink }]}>
-        <Suspense fallback={null}>
-          <ScreenSlot key={entry.key} route={route} entry={entry} save={save} />
-        </Suspense>
-      </View>
-    </FocusContext.Provider>
-  );
-}
-
-type AnyScreen = (p: { params: unknown; saved: unknown; save(s: unknown): void }) => ReactElement;
-/** The loaded module when there is one (React.lazy suspends once even for a loaded chunk: a blank frame), else the
- *  lazy one. Chosen once per entry. */
-function ScreenSlot({ route, entry, save }: { route: Route; entry: NavEntry; save(s: unknown): void }): ReactElement {
-  const [Screen] = useState(() => (route.loaded() ?? route.Screen) as unknown as AnyScreen);
-  return <Screen params={entry.params} saved={entry.state} save={save} />;
-}
-
 function ExitPrompt({ bottom }: { bottom: number }): ReactElement {
   const u = useUi();
   const t = useStrings(shellStrings);
@@ -254,7 +251,7 @@ function ExitPrompt({ bottom }: { bottom: number }): ReactElement {
           borderRadius: u.radius.pill,
           backgroundColor: color.stone,
           borderWidth: 1,
-          borderColor: scrim(0.4),
+          borderColor: dim(0.4),
         }}
       >
         <Text variant="heading">{t.exit}</Text>

@@ -47,7 +47,10 @@ export const routes: Readonly<Record<ScreenId, Route>> = {
   guide: route(() => import('../screens/guide'), { video: 'box' }),
   search: route(() => import('../screens/search')),
   player: route(() => import('../screens/player'), { video: 'full', menu: false }),
-  settings: route(() => import('../screens/settings'), { menu: (p) => p.page !== 'add' && p.page !== 'edit' }),
+  // Forms have the whole screen: a source's (add, edit) and a Home row's.
+  settings: route(() => import('../screens/settings'), {
+    menu: (p) => p.page !== 'add' && p.page !== 'edit' && p.page !== 'row',
+  }),
 };
 
 /** Whether the section menu shows over this entry. */

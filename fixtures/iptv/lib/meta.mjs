@@ -269,7 +269,7 @@ function addAppends(rec, append, h, imdb) {
           iso_3166_1: 'US',
           name: 'English',
           english_name: 'English',
-          data: { title: `English ${rec.title}`, overview: '', tagline: '', homepage: '', runtime: 0 },
+          data: { title: `English ${rec.title}`, overview: `EN ${plot(h, 30)}`, tagline: '', homepage: '', runtime: 0 },
         },
         {
           iso_639_1: 'fr',
@@ -298,18 +298,75 @@ function addAppends(rec, append, h, imdb) {
           iso_3166_1: 'US',
           name: 'English',
           english_name: 'English',
-          data: { name: `English ${rec.name}`, overview: '', tagline: '', homepage: '' },
+          data: { name: `English ${rec.name}`, overview: `EN ${plot(h, 30)}`, tagline: '', homepage: '' },
         },
       ],
     };
   if (set.has('alternative_titles') && rec.name)
     rec.alternative_titles = { results: [{ iso_3166_1: 'ES', title: `Otra ${rec.name}`, type: '' }] };
-  if (set.has('videos'))
-    rec.videos = {
-      results:
-        h % 3 ? [{ key: token(h + 40, 11), site: 'YouTube', type: 'Trailer', iso_639_1: 'it', name: 'Trailer' }] : [],
-    };
+  if (set.has('videos')) rec.videos = { results: videosOf(h) };
 }
+
+/** YouTube ids that look real and are not ('mk' + 9 characters). */
+const ytId = (h, k) => `mk${token(h + 40 + k, 9)}`;
+/** Three YouTube videos (an Italian trailer, an official English one, an English teaser) and a Vimeo one that must be
+ *  ignored; every 7th title has none. */
+function videosOf(h) {
+  if (h % 7 === 0) return [];
+  return [
+    {
+      key: ytId(h, 0),
+      site: 'YouTube',
+      type: 'Trailer',
+      official: false,
+      iso_639_1: 'it',
+      published_at: '2024-01-02T00:00:00.000Z',
+    },
+    {
+      key: ytId(h, 1),
+      site: 'YouTube',
+      type: 'Trailer',
+      official: true,
+      iso_639_1: 'en',
+      published_at: '2024-01-01T00:00:00.000Z',
+    },
+    {
+      key: ytId(h, 2),
+      site: 'YouTube',
+      type: 'Teaser',
+      official: true,
+      iso_639_1: 'en',
+      published_at: '2023-12-01T00:00:00.000Z',
+    },
+    {
+      key: '123456789',
+      site: 'Vimeo',
+      type: 'Trailer',
+      official: true,
+      iso_639_1: 'en',
+      published_at: '2024-02-01T00:00:00.000Z',
+    },
+  ];
+}
+/** Cinemeta's trailers: the same English YouTube ids. */
+const trailerStreams = (h) =>
+  videosOf(h)
+    .filter((v) => v.site === 'YouTube' && v.iso_639_1 === 'en')
+    .map((v) => ({ ytId: v.key, title: 'Trailer' }));
+
+/** Streaming services of a region, as TMDB lists them (best known there first by display_priorities). */
+const PROVIDERS = [
+  { provider_id: 8, provider_name: 'Netflix', logo_path: '/netflix.jpg', display_priorities: { IT: 2, US: 1 } },
+  {
+    provider_id: 119,
+    provider_name: 'Amazon Prime Video',
+    logo_path: '/prime.jpg',
+    display_priorities: { IT: 1, US: 3 },
+  },
+  { provider_id: 337, provider_name: 'Disney Plus', logo_path: '/disney.jpg', display_priorities: { IT: 3, US: 2 } },
+];
+/** The one public list the mock knows: 30 titles over 2 pages. */
+const LIST_ID = 7001;
 
 /** TMDB v3 route: path after '/3/', query. Returns {status, json}. */
 export function tmdb(cat, path, q) {
@@ -399,6 +456,20 @@ export function tmdb(cat, path, q) {
   }
   if ((m = /^genre\/(movie|tv)\/list$/.exec(path)))
     return { status: 200, json: { genres: W.GENRES.map((name, k) => ({ id: GENRE_IDS[k], name })) } };
+  if ((m = /^watch\/providers\/(movie|tv)$/.exec(path))) return { status: 200, json: { results: PROVIDERS } };
+  if ((m = /^list\/(\d+)$/.exec(path))) {
+    if (Number(m[1]) !== LIST_ID) return nf;
+    const page = Math.max(1, Number(q.get('page')) || 1);
+    const items = [];
+    for (let k = (page - 1) * 20; k < Math.min(30, page * 20); k++)
+      items.push(
+        k % 2 ? { ...seriesRow(cat, k * 3), media_type: 'tv' } : { ...workRow(cat, k * 5), media_type: 'movie' },
+      );
+    return {
+      status: 200,
+      json: { id: LIST_ID, name: 'Mock list', page, items, total_pages: 2, total_results: 30, item_count: 30 },
+    };
+  }
   if ((m = /^discover\/(movie|tv)$/.exec(path))) {
     const page = Math.max(1, Number(q.get('page')) || 1);
     const g = Math.max(0, GENRE_IDS.indexOf(Number(q.get('with_genres'))));
@@ -452,15 +523,25 @@ export function tmdb(cat, path, q) {
     const s = cat.seriesOfTmdb(Number(m[1])),
       n = Number(m[2]);
     if (s < 0 || s % 10 === 9 || n < 1 || n > cat.series.seasons[s]) return nf;
+    // English for en; Italian otherwise, except every 8th series, which TMDB has not translated: its episodes come
+    // with a placeholder name ("Episodio 3") and no overview.
+    const en = lang(lng) === 'en',
+      untranslated = s % 8 === 2,
+      t = cat.seriesTitleOf(s);
     const eps = [];
     for (let e = 0; e < cat.series.epCount[s]; e++) {
       const a = cat.episodeAt(s, e);
+      const h = mix(cat.seed, SALT.meta, e + s * 4096 + 7);
       if (a.season === n)
         eps.push({
           episode_number: a.ep,
           season_number: n,
-          name: `Episode ${a.ep}`,
-          overview: '',
+          name: en
+            ? `Episode ${a.ep} of ${t.title}`
+            : untranslated
+              ? `Episodio ${a.ep}`
+              : `Puntata ${a.ep} di ${t.title}`,
+          overview: en ? `EN ${plot(h, 20)}` : untranslated ? '' : plot(h, 20),
           still_path: img(mix(cat.seed, SALT.meta, e + s * 4096)),
           runtime: 45,
         });
@@ -604,6 +685,7 @@ export function cinemeta(cat, path) {
             logo: `https://images.metahub.space/logo/medium/${m[2]}/img`,
             description: `EN ${plot(h, 25)}`,
             runtime: `${80 + (h % 70)} min`,
+            trailerStreams: trailerStreams(h),
           },
         },
       };
@@ -641,6 +723,7 @@ export function cinemeta(cat, path) {
           moviedb_id: cat.tmdbOfSeries(s),
           logo: `https://images.metahub.space/logo/medium/${m[2]}/img`,
           poster: `https://images.metahub.space/poster/medium/${m[2]}/img`,
+          trailerStreams: trailerStreams(h),
           videos,
         },
       },

@@ -1,18 +1,22 @@
-// A horizontal row with a fixed height from the first paint (skeletons, then cards). It mounts cards only up to a limit
-// that only grows, shows images only around the visible cards, and scrolls without animation once per focus move.
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+// A horizontal row with a fixed height from the first paint (a pulsing skeleton, then cards that fade in). It mounts
+// cards only up to a limit that only grows, shows images only around the visible cards, and scrolls without animation
+// once per focus move.
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { platform } from '../platform';
 import { Card, cardSize, type CardItem, type CardShape } from './Card';
 import { atRest } from './keyRest';
+import { MotionView, Pulse, Skel, useFrom } from './motion';
 import { useNextChild } from './press';
-import { color, themed, useUi, type Ui } from './theme';
+import { motion, themed, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
 const headH = (u: Ui): number => (u.type.heading.lineHeight as number) + (u.stacked ? 6 : u.px(10));
-/** Room for the ring and the lift: a horizontal scroll view clips its content. */
-const railPad = (u: Ui): number => (u.stacked ? 8 : u.ring + u.ringGap + u.lift + u.px(4));
+/** Room for the ring, the lift and (wide screens that animate) the 4 % growth: a horizontal scroll view clips its
+ *  content. */
+const railPad = (u: Ui): number =>
+  u.stacked ? 8 : u.ring + u.ringGap + u.lift + u.px(4) + (u.low ? 0 : Math.ceil(u.poster.height * 0.02));
 /** Fixed height of a row, with or without its cards. */
 export const rowHeight = (u: Ui, shape: CardShape): number =>
   headH(u) + railPad(u) * 2 + cardSize(u, shape).height + (u.stacked ? 10 : u.px(16));
@@ -21,7 +25,63 @@ const styles = themed((u) => ({
   head: { height: headH(u), justifyContent: 'flex-end' as const },
   rail: { paddingTop: railPad(u), paddingBottom: railPad(u) },
   skeleton: { flexDirection: 'row' as const, overflow: 'hidden' as const },
+  skelCaption: { marginTop: u.stacked ? 6 : u.px(12) },
 }));
+
+/** The cards, rising and fading in where the skeleton was. */
+function Rise({ u, children }: { u: Ui; children: ReactNode }): ReactElement {
+  const enter = useFrom({ opacity: 0, y: u.stacked ? 8 : u.px(12) }, motion.enterMs);
+  return <MotionView style={enter as object}>{children}</MotionView>;
+}
+
+/** Stone boxes where the cards will be, the same size and place. */
+function Skeleton({
+  u,
+  id,
+  shape,
+  count,
+  inset,
+}: {
+  u: Ui;
+  id: string;
+  shape: CardShape;
+  count: number;
+  inset: number;
+}) {
+  const st = styles(u);
+  const card = cardSize(u, shape);
+  const art = shape === 'wide' ? u.wide : u.poster;
+  const bar = u.type.caption.fontSize as number;
+  return (
+    <Pulse style={[st.rail, st.skeleton, { paddingLeft: inset }]} testID={`skeleton-row-${id}`}>
+      {Array.from({ length: count }, (_, k) => (
+        <View
+          key={k}
+          style={{
+            width: card.width,
+            marginRight: u.gap,
+            flexShrink: 0,
+            flexDirection: shape === 'top10' ? 'row' : 'column',
+          }}
+        >
+          {shape === 'top10' ? <View style={{ width: card.width - art.width }} /> : null}
+          <Skel w={art.width} h={art.height} r={u.radius.poster} />
+          {shape === 'wide' ? (
+            <>
+              <Skel w={u.stacked ? 160 : u.px(300)} h={bar} r={bar / 2} style={st.skelCaption} />
+              <Skel
+                w={u.stacked ? 96 : u.px(180)}
+                h={bar}
+                r={bar / 2}
+                style={{ marginTop: u.stacked ? 6 : u.px(10) }}
+              />
+            </>
+          ) : null}
+        </View>
+      ))}
+    </Pulse>
+  );
+}
 
 export interface RowProps {
   /** Stable id: the row's focus key is `row-<id>`, its cards' are `<focusPrefix>-<pos>`. */
@@ -44,6 +104,8 @@ export interface RowProps {
   onHoverItem?(rowId: string, pos: number): void;
   /** Called when the focus is a few cards from the end. */
   onEndReached?(rowId: string): void;
+  /** The row the remote is in (TV): its heading is bone, the others ash. Phones are always bone. */
+  active?: boolean;
 }
 
 export const Row = memo(function Row(p: RowProps): ReactElement {
@@ -128,61 +190,59 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
     preferredChildFocusKey: `${focusPrefix}-0`,
     ...useNextChild(next),
   });
-  const skeletons = useMemo(() => Array.from({ length: Math.min(visible, 10) }, (_, k) => k), [visible]);
+  // Cards that replace a skeleton fade in; a row that had its cards at once (kept pages) shows them at once.
+  const [skeletal] = useState(!items);
   const shown = ready ? items.slice(0, limit) : [];
-  const artH = shape === 'wide' ? u.wide.height : u.poster.height;
+  const cards = ready ? (
+    <ScrollView
+      ref={scroll}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      scrollEventThrottle={64}
+      contentContainerStyle={[st.rail, { paddingLeft: inset, paddingRight: inset }]}
+      onScroll={(e) => {
+        const pos = Math.max(0, Math.floor(e.nativeEvent.contentOffset.x / step));
+        if (pos !== first) at(pos);
+      }}
+    >
+      {/* Keyed by position: a cell keeps the focus key it registered. */}
+      {shown.map((item, pos) => (
+        <Card
+          key={pos}
+          item={item}
+          shape={shape}
+          pos={pos}
+          focusKey={`${focusPrefix}-${pos}`}
+          images={images && pos >= first - 1 && pos <= first + visible + 2}
+          onFocusCard={onFocusCard}
+          onPressCard={onPressCard}
+          {...(onHoverCard ? { onHoverCard } : {})}
+        />
+      ))}
+      {items.length > shown.length ? <View style={{ width: (items.length - shown.length) * step }} /> : null}
+    </ScrollView>
+  ) : null;
   return (
     <FocusContext.Provider value={focusKey}>
       <View ref={ref} style={{ height: rowHeight(u, shape) }} testID={`row-${id}`}>
         <View style={[st.head, { paddingLeft: inset }]}>
-          <Text variant="heading" numberOfLines={1} accessibilityRole="header">
+          <Text
+            variant="heading"
+            numberOfLines={1}
+            accessibilityRole="header"
+            tone={u.tv && p.active === false ? 'ash' : 'bone'}
+          >
             {title}
           </Text>
         </View>
-        {ready ? (
-          <ScrollView
-            ref={scroll}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            scrollEventThrottle={64}
-            contentContainerStyle={[st.rail, { paddingLeft: inset, paddingRight: inset }]}
-            onScroll={(e) => {
-              const pos = Math.max(0, Math.floor(e.nativeEvent.contentOffset.x / step));
-              if (pos !== first) at(pos);
-            }}
-          >
-            {/* Keyed by position: a cell keeps the focus key it registered. */}
-            {shown.map((item, pos) => (
-              <Card
-                key={pos}
-                item={item}
-                shape={shape}
-                pos={pos}
-                focusKey={`${focusPrefix}-${pos}`}
-                images={images && pos >= first - 1 && pos <= first + visible + 2}
-                onFocusCard={onFocusCard}
-                onPressCard={onPressCard}
-                {...(onHoverCard ? { onHoverCard } : {})}
-              />
-            ))}
-            {items.length > shown.length ? <View style={{ width: (items.length - shown.length) * step }} /> : null}
-          </ScrollView>
+        {cards ? (
+          skeletal ? (
+            <Rise u={u}>{cards}</Rise>
+          ) : (
+            cards
+          )
         ) : mounted && !items ? (
-          <View style={[st.rail, st.skeleton, { paddingLeft: inset }]}>
-            {skeletons.map((k) => (
-              <View
-                key={k}
-                style={{
-                  width: card.width,
-                  height: artH,
-                  marginRight: u.gap,
-                  borderRadius: u.radius.poster,
-                  backgroundColor: color.stone,
-                  flexShrink: 0,
-                }}
-              />
-            ))}
-          </View>
+          <Skeleton u={u} id={id} shape={shape} count={Math.min(visible, 10)} inset={inset} />
         ) : null}
       </View>
     </FocusContext.Provider>

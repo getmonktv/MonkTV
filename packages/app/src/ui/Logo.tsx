@@ -1,9 +1,11 @@
-// A title's logo in a slot of fixed size: the name (children) shows until the logo has loaded, then the logo, drawn
-// 'contain' at the slot's bottom edge. The slot never changes size, whether the logo loads, fails or is absent; a logo
-// that fails leaves the name.
+// A title's logo in a slot of fixed size: the name (children) shows until the logo has loaded, then the logo fades in,
+// drawn 'contain' at the slot's bottom edge. The slot never changes size, whether the logo loads, fails or is absent; a
+// logo that fails leaves the name. In Light the name always shows: most title logos are white.
 import { memo, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Img } from './Image';
+import { MotionView, useFrom } from './motion';
+import { color, motion } from './theme';
 
 export const Logo = memo(function Logo(p: {
   uri: string | undefined;
@@ -15,8 +17,9 @@ export const Logo = memo(function Logo(p: {
   center?: boolean;
   children: ReactNode;
 }): ReactElement {
+  const uri = color.dark ? p.uri : undefined;
   const [shown, setShown] = useState<string | undefined>();
-  const on = !!p.uri && shown === p.uri;
+  const on = !!uri && shown === uri;
   return (
     <View
       style={{
@@ -27,27 +30,47 @@ export const Logo = memo(function Logo(p: {
       }}
     >
       {on ? null : p.children}
-      {p.uri ? (
-        <View
-          style={{
-            position: 'absolute',
-            bottom: 0,
-            left: p.center ? (p.width - p.logoWidth) / 2 : 0,
-            width: p.logoWidth,
-            height: p.height,
-          }}
-        >
-          <Img
-            uri={p.uri}
-            width={p.logoWidth}
-            height={p.height}
-            fit="contain"
-            fade={false}
-            position={p.center ? 'bottom center' : 'bottom left'}
-            onLoad={() => setShown(p.uri)}
-          />
-        </View>
-      ) : null}
+      {uri ? <LogoArt key={uri} uri={uri} on={on} slot={p} onLoad={() => setShown(uri)} /> : null}
     </View>
   );
 });
+
+/** The logo, invisible until it loaded, then faded in once. */
+function LogoArt({
+  uri,
+  on,
+  slot,
+  onLoad,
+}: {
+  uri: string;
+  on: boolean;
+  slot: { width: number; height: number; logoWidth: number; center?: boolean };
+  onLoad(): void;
+}): ReactElement {
+  const enter = useFrom(on ? { opacity: 0 } : undefined, motion.fadeMs);
+  return (
+    <MotionView
+      style={[
+        {
+          position: 'absolute',
+          bottom: 0,
+          left: slot.center ? (slot.width - slot.logoWidth) / 2 : 0,
+          width: slot.logoWidth,
+          height: slot.height,
+          opacity: on ? 1 : 0,
+        },
+        enter as object,
+      ]}
+    >
+      <Img
+        uri={uri}
+        width={slot.logoWidth}
+        height={slot.height}
+        fit="contain"
+        fade={false}
+        position={slot.center ? 'bottom center' : 'bottom left'}
+        onLoad={onLoad}
+      />
+    </MotionView>
+  );
+}

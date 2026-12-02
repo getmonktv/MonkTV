@@ -13,6 +13,7 @@ import {
   panelLink,
   press,
   resetStats,
+  settle,
   shot,
   stats,
   waitSynced,
@@ -172,8 +173,8 @@ test('8. every section by remote keys, Back restores the focus, Back at the root
   await openSection(page, 'settings');
   await expect(page.getByTestId('screen-settings')).toBeVisible();
   await page.waitForTimeout(400);
-  // Tabs: Down moves through the categories, Right enters the pane.
-  await press(page, 'ArrowDown', 2, 400);
+  // Tabs: Down moves through the categories (Sources, Home, Playback, Languages…), Right enters the pane.
+  await press(page, 'ArrowDown', 3, 400);
   await expect(page.getByTestId('settings-languages')).toBeVisible();
   expect(await focusedTestId(page)).toBe('settings-tab-languages');
   await press(page, 'ArrowRight', 1, 300);
@@ -409,6 +410,7 @@ test.describe('phone', () => {
     await shot(page, '09-phone-title');
     await page.getByTestId('title-play').click();
     await expect(page.getByTestId('title-add-sheet')).toBeVisible();
+    await settle(page);
     // The sheet covers the tabs: a tap there lands on the sheet's scrim, not on a tab.
     const tabs = (await page.getByTestId('tabs').boundingBox())!;
     expect(
@@ -475,6 +477,7 @@ test.describe('phone', () => {
     await expect(page.getByTestId('screen-player')).toHaveCount(0);
     await rows.nth(1).click();
     await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
+    await settle(page);
     const boxes = await Promise.all(
       ['inuse-retry', 'inuse-open', 'inuse-cancel'].map(async (id) => (await page.getByTestId(id).boundingBox())!),
     );

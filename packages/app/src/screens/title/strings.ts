@@ -7,6 +7,12 @@ interface Plural {
 }
 
 export interface TitleStrings {
+  /** Season 0 when the provider names none. */
+  specials: string;
+  trailer: string;
+  soundOn: string;
+  soundOff: string;
+  trailerFailed: string;
   play: string;
   /** {ep}: the episode code. */
   playEpisode: string;
@@ -99,6 +105,11 @@ export const strings: Dict<TitleStrings> = {
       'app-only': 'This source works only in the Android and iPhone apps.',
       'no-streams': 'This add-on has no videos.',
     },
+    specials: 'Specials',
+    trailer: 'Trailer',
+    soundOn: 'Sound on',
+    soundOff: 'Sound off',
+    trailerFailed: "This trailer can't play here.",
   },
   it: {
     play: 'Riproduci',
@@ -145,5 +156,10 @@ export const strings: Dict<TitleStrings> = {
       'app-only': 'Questa fonte funziona solo nelle app per Android e iPhone.',
       'no-streams': 'Questo add-on non ha video.',
     },
+    specials: 'Speciali',
+    trailer: 'Trailer',
+    soundOn: 'Attiva audio',
+    soundOff: 'Disattiva audio',
+    trailerFailed: 'Questo trailer non si può riprodurre qui.',
   },
 };

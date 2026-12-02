@@ -17,6 +17,8 @@ module.exports = {
     adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: NAVY },
     // Placeholder id, to be confirmed by the owner before the first store release.
     package: 'tv.monk.app',
+    // Phones take the system Back gesture's OnBackInvoked path (Android 16 enforces it); TVs keep their remote's Back.
+    predictiveBackGestureEnabled: !tv,
     // From Expo's template; the app uses none of them.
     blockedPermissions: ['SYSTEM_ALERT_WINDOW', 'VIBRATE', 'READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE'].map(
       (p) => `android.permission.${p}`,

@@ -72,4 +72,5 @@ const dom = domPlatform({
 
 export const platform = dom.platform satisfies Platform;
 export const Root = domRoot({ lowEnd: low, start: dom.start });
-export { Gradient, Picture } from './dom/ui';
+export const animation = dom.animation;
+export { Gradient, Picture, Surface } from './dom/ui';

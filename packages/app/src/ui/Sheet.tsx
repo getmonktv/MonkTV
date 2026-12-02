@@ -1,7 +1,8 @@
 // Overlays that hold the remote: a Sheet (bottom on phones, right side on wide screens) and a centered Dialog. Both
 // render in the layer (over the tabs and the video), are focus boundaries, take the focus when they open and give it
 // back to what had it when they close. They are modal: Back closes them, every other key stays with them (`pass` lets
-// some go on to the screen below). On touch a sheet has a close button.
+// some go on to the screen below). On touch a sheet has a close button. They enter with a short slide or zoom and a
+// fade (none on slow devices) and leave at once.
 import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,19 +19,15 @@ import { useKey } from '../nav/keys';
 import { shellStrings } from '../shell/strings';
 import { IconButton } from './IconButton';
 import { Portal } from './Layer';
+import { MotionView, useFrom } from './motion';
 import { Pressable } from './press';
-import { color, scrim, themed, useUi } from './theme';
+import { color, dim, motion, themed, useChrome, useUi, veil } from './theme';
 import { Text } from './Text';
 
+const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
+
 const styles = themed((u) => ({
-  cover: {
-    position: 'absolute' as const,
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: scrim(0.72),
-  },
+  // Every panel has a hairline edge: an OLED sheet on an OLED page has none otherwise.
   side: {
     position: 'absolute' as const,
     top: 0,
@@ -38,6 +35,8 @@ const styles = themed((u) => ({
     bottom: 0,
     width: u.px(720),
     backgroundColor: color.ink,
+    borderLeftWidth: 1,
+    borderLeftColor: veil(0.12),
     paddingHorizontal: u.px(56),
     paddingVertical: u.px(64),
   },
@@ -49,6 +48,8 @@ const styles = themed((u) => ({
     backgroundColor: color.ink,
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
+    borderTopWidth: 1,
+    borderTopColor: veil(0.12),
     padding: 20,
   },
   dialog: {
@@ -112,9 +113,22 @@ function useOverlayFocus(p: OverlayProps) {
   return { ref, focusKey };
 }
 
+/** The overlay's frame over the screen, on a cover that fades in (the panel enters on its own). */
+function Cover({ children, testID, center }: { children: ReactNode; testID?: string; center?: object }): ReactElement {
+  const c = useChrome();
+  const enter = useFrom({ opacity: 0 }, motion.fadeMs);
+  return (
+    <View style={[FILL, center]} testID={testID}>
+      <MotionView style={[FILL, { backgroundColor: dim(c.cover), pointerEvents: 'none' }, enter as object]} />
+      {children}
+    </View>
+  );
+}
+
 function SheetBody(p: SheetProps): ReactElement {
   const u = useUi();
   const st = styles(u);
+  const enter = useFrom(u.stacked ? { y: 48, opacity: 0 } : { x: 48, opacity: 0 }, motion.enterMs);
   const insets = useSafeAreaInsets();
   const t = useStrings(shellStrings);
   const { ref, focusKey } = useOverlayFocus(p);
@@ -125,10 +139,10 @@ function SheetBody(p: SheetProps): ReactElement {
       ? [st.bottom, { top: insets.top, paddingBottom: 20 + insets.bottom }]
       : [st.bottom, { paddingBottom: 20 + insets.bottom, maxHeight: u.height - insets.top - 24 }];
   return (
-    <View style={st.cover} testID={p.testID}>
+    <Cover {...(p.testID ? { testID: p.testID } : {})}>
       <Pressable style={{ flex: 1 }} onPress={p.onClose} accessibilityLabel={t.close} />
       <FocusContext.Provider value={focusKey}>
-        <View ref={ref} style={box} accessibilityRole="none">
+        <MotionView ref={ref} style={[box, enter as object]} accessibilityRole="none">
           {u.tv ? (
             p.title ? (
               <Text variant="title" style={st.title}>
@@ -151,9 +165,9 @@ function SheetBody(p: SheetProps): ReactElement {
             </View>
           )}
           {p.children}
-        </View>
+        </MotionView>
       </FocusContext.Provider>
-    </View>
+    </Cover>
   );
 }
 
@@ -162,23 +176,24 @@ function DialogBody(p: OverlayProps): ReactElement {
   const st = styles(u);
   const insets = useSafeAreaInsets();
   const { ref, focusKey } = useOverlayFocus(p);
+  const enter = useFrom({ scale: 0.96, opacity: 0 }, 200);
   return (
     // Centred in the safe area: clear of the notch, the home indicator and (the layer's padding) the keyboard.
-    <View
-      style={[st.cover, { justifyContent: 'center', paddingTop: insets.top, paddingBottom: insets.bottom }]}
-      testID={p.testID}
+    <Cover
+      center={{ justifyContent: 'center', paddingTop: insets.top, paddingBottom: insets.bottom }}
+      {...(p.testID ? { testID: p.testID } : {})}
     >
       <FocusContext.Provider value={focusKey}>
-        <View ref={ref} style={st.dialog}>
+        <MotionView ref={ref} style={[st.dialog, enter as object]}>
           {p.title ? (
             <Text variant="title" style={st.title}>
               {p.title}
             </Text>
           ) : null}
           {p.children}
-        </View>
+        </MotionView>
       </FocusContext.Provider>
-    </View>
+    </Cover>
   );
 }
 

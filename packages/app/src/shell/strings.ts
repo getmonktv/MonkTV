@@ -12,7 +12,9 @@ interface InUseStrings {
   hint: string;
 }
 
-/** `tabs`: the short names under a phone's bottom tabs. `back` and `close`: the header buttons (a11y). */
+/** `tabs`: the short names under a phone's bottom tabs. `back` and `close`: the header buttons (a11y).
+ *  `searchEverything`: the global Search (the phone bar's round button, the rail's label). `sheetHint`: a sheet's
+ *  grabber (a11y hint). */
 export const shellStrings: Dict<{
   sections: Record<SectionId, string>;
   tabs: Record<SectionId, string>;
@@ -20,6 +22,8 @@ export const shellStrings: Dict<{
   loading: string;
   back: string;
   close: string;
+  searchEverything: string;
+  sheetHint: string;
   showPassword: string;
   hidePassword: string;
   inUse: InUseStrings;
@@ -31,7 +35,7 @@ export const shellStrings: Dict<{
       series: 'Series',
       live: 'Live TV',
       guide: 'Guide',
-      search: 'Search',
+      search: 'Search everything',
       settings: 'Settings',
     },
     tabs: {
@@ -40,13 +44,15 @@ export const shellStrings: Dict<{
       series: 'Series',
       live: 'Live',
       guide: 'Guide',
-      search: 'Search',
+      search: 'Search everything',
       settings: 'Settings',
     },
     exit: 'Press Back again to leave',
     loading: 'Loading',
     back: 'Back',
     close: 'Close',
+    searchEverything: 'Search everything',
+    sheetHint: 'Swipe down to close',
     showPassword: 'Show the password',
     hidePassword: 'Hide the password',
     inUse: {
@@ -68,7 +74,7 @@ export const shellStrings: Dict<{
       series: 'Serie',
       live: 'TV in diretta',
       guide: 'Guida',
-      search: 'Cerca',
+      search: 'Cerca ovunque',
       settings: 'Opzioni',
     },
     tabs: {
@@ -77,13 +83,15 @@ export const shellStrings: Dict<{
       series: 'Serie',
       live: 'Diretta',
       guide: 'Guida',
-      search: 'Cerca',
+      search: 'Cerca ovunque',
       settings: 'Opzioni',
     },
     exit: 'Premi di nuovo Indietro per uscire',
     loading: 'Caricamento',
     back: 'Indietro',
     close: 'Chiudi',
+    searchEverything: 'Cerca ovunque',
+    sheetHint: 'Scorri verso il basso per chiudere',
     showPassword: 'Mostra la password',
     hidePassword: 'Nascondi la password',
     inUse: {

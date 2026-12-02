@@ -1,6 +1,8 @@
 // This build's platform (chosen by package export conditions), typed by its contract.
-import { platform as current } from '@monktv/platform';
-import type { Platform } from '@monktv/platform/types';
+import { animation as currentAnimation, platform as current } from '@monktv/platform';
+import type { AnimationKit, Platform } from '@monktv/platform/types';
 
 export const platform: Platform = current;
-export { Root, Gradient, Picture } from '@monktv/platform';
+/** The one animation kit: CSS on the web and TVs, Animated on native, nothing in Node. */
+export const animation: AnimationKit = currentAnimation;
+export { Root, Gradient, Picture, Surface } from '@monktv/platform';

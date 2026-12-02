@@ -2,8 +2,9 @@
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Icon, type IconName } from './Icon';
-import { Pressable, Ring, usePress } from './press';
-import { color, lifted, scrim, useUi } from './theme';
+import { useLift } from './motion';
+import { MotionPressable, Ring, usePress } from './press';
+import { scrim, usePalette, useUi } from './theme';
 import { Text } from './Text';
 
 export interface IconButtonProps {
@@ -44,18 +45,23 @@ export const IconButton = memo(function IconButton({
   focusable,
 }: IconButtonProps): ReactElement {
   const u = useUi();
-  const { ref, focused, press } = usePress({
+  const p = usePalette();
+  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({
     onPress,
     ...(focusKey ? { focusKey } : {}),
     ...(focusable === false ? { focusable } : {}),
   });
   const d = size ?? u.button;
-  const bg = primary ? color.accent : on ? color.bone : overVideo ? scrim(0.55) : color.stone;
-  const fg = primary || on ? color.ink : color.bone;
+  const bg = primary ? p.accent : on ? p.bone : overVideo ? scrim(0.55, p) : p.stone;
+  const fg = primary ? p.onAccent : on ? p.ink : p.bone;
+  const moved = useLift(u, focused, pressed);
   return (
-    <Pressable
+    <MotionPressable
       ref={ref}
       onPress={press}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      ripple="borderless"
       accessibilityRole="button"
       accessibilityLabel={label}
       aria-pressed={on}
@@ -69,9 +75,10 @@ export const IconButton = memo(function IconButton({
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: bg,
-          opacity: dim ? 0.4 : 1,
         },
-        lifted(u, focused),
+        // Dimmed stays dimmed under a press.
+        moved as object,
+        dim ? { opacity: 0.4 } : null,
       ]}
     >
       <View style={turn ? { transform: [{ rotate: `${turn}deg` }] } : null}>
@@ -87,6 +94,6 @@ export const IconButton = memo(function IconButton({
           {label}
         </Text>
       ) : null}
-    </Pressable>
+    </MotionPressable>
   );
 });

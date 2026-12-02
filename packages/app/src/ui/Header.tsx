@@ -5,10 +5,11 @@ import type { ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStrings } from '../i18n';
-import { nav, useNav } from '../nav';
+import { useNav } from '../nav';
+import { goBack } from '../shell/Stack';
 import { shellStrings } from '../shell/strings';
 import { IconButton } from './IconButton';
-import { useUi } from './theme';
+import { useChrome, useUi } from './theme';
 import { Text } from './Text';
 
 export interface HeaderProps {
@@ -17,21 +18,44 @@ export interface HeaderProps {
   subtitle?: string;
   /** ✕ instead of ‹. */
   close?: boolean;
-  /** Default: nav.back(). */
+  /** Default: goBack() (the same slide as the edge swipe where the device has one). */
   onBack?(): void;
   /** One small action on the right. */
   right?: ReactNode;
   testID?: string;
 }
 
-const back = (): void => {
-  nav.back();
-};
+/** The page's way back on touch: the idiom's glyph (‹, or Android's arrow), or ✕ for a form. `overArt`: over artwork
+ *  or video. Default: goBack(). */
+export function BackButton({
+  close,
+  overArt,
+  onPress,
+  testID = 'header-back',
+}: {
+  close?: boolean;
+  overArt?: boolean;
+  onPress?(): void;
+  testID?: string;
+}): ReactElement {
+  const t = useStrings(shellStrings);
+  const c = useChrome();
+  return (
+    <IconButton
+      icon={close ? 'close' : c.backIcon}
+      label={close ? t.close : t.back}
+      onPress={onPress ?? goBack}
+      focusKey={testID}
+      testID={testID}
+      size={44}
+      {...(overArt ? { overVideo: true } : {})}
+    />
+  );
+}
 
 export function Header({ title, subtitle, close, onBack, right, testID }: HeaderProps): ReactElement {
   const u = useUi();
   const insets = useSafeAreaInsets();
-  const t = useStrings(shellStrings);
   const deep = useNav((s) => s.stack.length > 1);
   const sub = subtitle ? (
     <Text variant="caption" tone="ash" numberOfLines={1}>
@@ -61,13 +85,7 @@ export function Header({ title, subtitle, close, onBack, right, testID }: Header
     >
       {deep || onBack ? (
         <View style={{ marginRight: u.stacked ? 8 : u.px(16) }}>
-          <IconButton
-            icon={close ? 'close' : 'back'}
-            label={close ? t.close : t.back}
-            onPress={onBack ?? back}
-            focusKey="header-back"
-            size={44}
-          />
+          <BackButton {...(close ? { close } : {})} {...(onBack ? { onPress: onBack } : {})} />
         </View>
       ) : null}
       <View style={{ flex: 1 }}>

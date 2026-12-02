@@ -4,7 +4,9 @@
 //   export const Root: RootComponent           wraps the app: safe area, Android key delivery, focus engine setup.
 //   export const Gradient: GradientComponent
 //   export const Picture: PictureComponent      a remote image of a fixed size, cached by the device.
-import type { ReactNode } from 'react';
+//   export const Surface: SurfaceComponent      the material floating chrome is drawn on (glass where the device has it).
+//   export const animation: AnimationKit        the one animation kit (CSS on DOM, Animated on native, off in Node).
+import type { ComponentType, ReactNode } from 'react';
 
 export type RootComponent = (props: { children: ReactNode }) => ReactNode;
 
@@ -27,10 +29,109 @@ export interface PictureProps {
   fade: boolean;
   /** A hint for the loader's queue. Default 'normal'. */
   priority?: 'low' | 'normal' | 'high';
+  /** A new `uri` replaces the old image only once it has loaded: over 300 ms when `fade`, else at once (a cut). */
+  crossfade?: boolean;
   onLoad?(): void;
   onError?(): void;
 }
 export type PictureComponent = (props: PictureProps) => ReactNode;
+
+/** How this device draws the app's chrome (the tab bar, headers, sheets, dialogs, switches). Data, not a platform name:
+ *  the app picks metrics from it and never branches on an OS. */
+export interface Look {
+  /** Shapes and controls of the system's own apps: 'apple' (iPhone, iPad), 'material' (Material 3: Android phones and
+   *  tablets), 'plain' (TVs and the web: the app's own). */
+  readonly idiom: 'apple' | 'material' | 'plain';
+  /** Floating chrome is the system's glass (iOS 26 Liquid Glass) or the app's solid colours. */
+  readonly material: 'glass' | 'solid';
+  /** A pushed page follows a swipe from the left edge back to the page below (iOS). */
+  readonly edgeSwipe: boolean;
+}
+
+export interface SurfaceProps {
+  /** The app's colour for this surface: drawn as is where the material is 'solid'. */
+  fill: string;
+  /** Over glass: a tint that keeps text legible on busy art. Ignored when solid. */
+  tint?: string;
+  /** Glass that reacts to touch (iOS 26 interactive glass): buttons. */
+  interactive?: boolean;
+  /** The app theme's appearance, so the glass matches it rather than the system's. */
+  scheme: 'dark' | 'light';
+  /** Size, position and corner radius (`borderRadius*`; the glass follows it). */
+  style?: unknown;
+  children?: ReactNode;
+  testID?: string;
+  pointerEvents?: 'auto' | 'none' | 'box-none';
+}
+export type SurfaceComponent = (props: SurfaceProps) => ReactNode;
+
+/** The app's theme, as the system draws around it. */
+export interface Appearance {
+  /** Dark page: light status-bar icons, the native dark scheme. */
+  dark: boolean;
+  /** The page colour: the window behind the app, the browser's theme colour. */
+  background: string;
+}
+
+/** What `useTo` eases to and `useFrom` starts from. Only opacity and transform ever animate. */
+export interface MotionValues {
+  opacity?: number;
+  x?: number;
+  y?: number;
+  scale?: number;
+}
+
+export interface PanOptions {
+  /** 'x': the iOS edge swipe (the page follows the finger to the right); 'y': a sheet dragged down. */
+  axis: 'x' | 'y';
+  /** Size of the moving view on that axis (page width, sheet height). */
+  size: number;
+  /** On release: true slides out and then calls `done`; false settles back. d in px, v in px/ms. */
+  decide(d: number, v: number, size: number): boolean;
+  /** The finger took the drag (show the page below now). */
+  onStart?(): void;
+  /** It settled back (hide the page below again). */
+  onCancel?(): void;
+  done(): void;
+}
+
+export interface Pan {
+  /** Spread on the handle: the 20 pt edge strip, or the sheet's grabber + title row. DOM and memory: {}. */
+  readonly handlers: object;
+  /** On the moving view (an `animatable` View): translate on the axis. Undefined when inert. */
+  readonly style: unknown;
+  /** x only: on the page below, parallax -0.3·size → 0; `shade`: a black overlay 0.25 → 0. Undefined when inert. */
+  readonly below: unknown;
+  readonly shade: unknown;
+  /** True while sliding or settling: the caller sets pointerEvents 'none'. */
+  readonly busy: boolean;
+  /** Slides out with no finger (the Back button on edge-swipe devices), then `done`. Inert or off: `done` at once. */
+  slide(): void;
+}
+
+/**
+ * The one animation kit. Only opacity and transform animate, every transition is 300 ms or less, and nothing waits
+ * for an animation (enter-only: closing, popping and unmounting are instant).
+ */
+export interface AnimationKit {
+  /** False on slow devices (lowEnd) or when the user turned animations off. */
+  readonly on: boolean;
+  /** The system asks for reduced motion: movement snaps, opacity still fades, no pulse. */
+  readonly reduced: boolean;
+  /** The user's switch (Settings › Appearance › Animations). lowEnd stays off whatever it says. */
+  setOff(off: boolean): void;
+  /** The component, able to take the styles below (native: Animated.createAnimatedComponent; DOM: itself). */
+  animatable<P extends object>(c: ComponentType<P>): ComponentType<P>;
+  /** Hook: a style that eases to `to` whenever a value changes (≤ 300 ms). Off: the values at once. */
+  useTo(to: MotionValues, ms: number): unknown;
+  /** Hook: a style that plays once at mount from `from` to rest (opacity 1, no offset, scale 1). Key the element to
+   *  play it again; a hidden page shown again does not replay it. Undefined `from` or off: no style. */
+  useFrom(from: MotionValues | undefined, ms: number, delay?: number): unknown;
+  /** Hook: the skeleton pulse for one container. Off or reduced: no style. */
+  usePulse(): unknown;
+  /** Hook: a view the finger drags on one axis (native touch only; inert on DOM and in Node). */
+  usePan(o: PanOptions): Pan;
+}
 
 export type Key =
   | 'up'
@@ -89,6 +190,8 @@ export interface Platform {
   readonly isTV: boolean;
   /** Slow device: smaller images, no animations, key throttling. */
   readonly lowEnd: boolean;
+  /** How this device draws chrome: data, never an OS name. */
+  readonly look: Look;
   /** BCP 47 of the device, e.g. 'it-IT'. */
   readonly locale: string;
   /** Browser rules apply: CORS, mixed content, no User-Agent/Cookie/Referer headers. */
@@ -124,4 +227,10 @@ export interface Platform {
    *  deduped, never throws. Catalog art and channel logos only: never a stream. The app calls it only while the keys
    *  rest (a held key must start no request). */
   prefetchImages(urls: readonly string[]): void;
+  /** System bars, the native colour scheme (keyboards, alerts, glass) and the window background follow the app's
+   *  theme. Re-applied after immersive(false). */
+  setAppearance(a: Appearance): void;
+  /** The first screen is ready: the launch screen goes (native: it fades out; DOM: #splash fades 200 ms when
+   *  animations are on, else is removed). Idempotent. */
+  ready(): void;
 }

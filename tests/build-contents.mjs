@@ -21,13 +21,28 @@ const MARK = {
   ],
   web: [['Wake Lock', /wakeLock/]],
 };
-// Native-only modules (platform's Picture is expo-image on native, an <img> elsewhere).
-const NATIVE_MARK = [['expo-image', /ExpoImage/]];
+// Native-only modules (platform's Picture is expo-image on native, an <img> elsewhere; the launch screen is the
+// system's), the native animation kit (CSS runs the web and TVs), Liquid Glass (iOS) and the WebView (trailers on
+// phones).
+const NATIVE_MARK = [
+  ['expo-image', /ExpoImage/],
+  ['expo-splash-screen', /ExpoSplashScreen/],
+];
+const NATIVE_ONLY = [
+  ...NATIVE_MARK,
+  ['Animated (native kit)', /createAnimatedComponent|useNativeDriver/],
+  ['expo-glass-effect', /ExpoGlassEffect/],
+  ['react-native-webview', /RNCWebView|ReactNativeWebView/],
+];
+// Only the web build may play YouTube trailers: TV apps run from file://, which YouTube refuses.
+const YOUTUBE = ['YouTube driver', /iframe_api|youtube-nocookie/];
 const DENY = {
-  web: [...MARK.tizen, ...MARK.webos, ...NATIVE_MARK],
-  tizen: [...MARK.webos, ...MARK.web, ...NATIVE_MARK],
-  webos: [...MARK.tizen, ...MARK.web, ...NATIVE_MARK],
+  web: [...MARK.tizen, ...MARK.webos, ...NATIVE_ONLY],
+  tizen: [...MARK.webos, ...MARK.web, ...NATIVE_ONLY, YOUTUBE],
+  webos: [...MARK.tizen, ...MARK.web, ...NATIVE_ONLY, YOUTUBE],
 };
+// Liquid Glass is an Apple module: in the iOS bundle, never needed on Android.
+const GLASS = ['expo-glass-effect', /ExpoGlassEffect/];
 for (const t of ['web', 'tizen', 'webos']) {
   const dir = resolve(WEB_DIST, t, 'assets');
   if (!existsSync(dir)) {
@@ -55,7 +70,8 @@ const NATIVE_DIST = resolve(root, 'apps/native/dist/_expo/static/js');
 const NATIVE_DENY = [
   ['hls.js', /hls\.js/],
   ['mpegts.js', /mpegts/],
-  ['react-native-web', /react-native-web/],
+  // Not react-native-webview (apps/native's package.json is in the bundle for its version).
+  ['react-native-web', /react-native-web(?!view)/],
   ['indexedDB', /indexedDB/],
   ['localStorage', /localStorage/],
   ...MARK.tizen,
@@ -71,10 +87,12 @@ if (existsSync(NATIVE_DIST)) {
       for (const [label, re] of NATIVE_DENY) if (re.test(code)) errs.push(`${f}: ${label}`);
     }
     for (const [label, re] of NATIVE_MARK) if (!re.test(all)) errs.push(`own marker missing: ${label}`);
+    if (os === 'ios' && !GLASS[1].test(all)) errs.push(`own marker missing: ${GLASS[0]}`);
+    if (os === 'android' && GLASS[1].test(all)) errs.push(`${GLASS[0]} in the Android bundle`);
     if (errs.length) {
       failed++;
       console.error(`FAIL native ${os}:\n  ${errs.join('\n  ')}`);
-    } else console.log(`ok   native ${os}: expo-image, no web engines or DOM storage`);
+    } else console.log(`ok   native ${os}: expo-image, the splash screen, no web engines or DOM storage`);
   }
 } else console.log('skip native: no export (pnpm native:export)');
 

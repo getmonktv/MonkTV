@@ -18,6 +18,8 @@ import {
   Icon,
   IconButton,
   Img,
+  MotionView,
+  OnMedia,
   Pressable,
   Progress,
   Ring,
@@ -26,8 +28,9 @@ import {
   TextField,
   color,
   createListFocus,
-  lifted,
+  media,
   scrim,
+  useLift,
   themed,
   toast,
   useUi,
@@ -90,7 +93,8 @@ export const LogoPlate = memo(function LogoPlate({
         width,
         height,
         borderRadius: u.radius.poster,
-        backgroundColor: color.stone,
+        // Channel logos are mostly white: their plate is always dark.
+        backgroundColor: media.stone,
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
@@ -101,9 +105,13 @@ export const LogoPlate = memo(function LogoPlate({
         <View style={MONO}>
           <Text
             variant="caption"
-            tone="ash"
             numberOfLines={1}
-            style={{ fontWeight: '700', fontSize: Math.round(height * 0.36), lineHeight: Math.round(height * 0.5) }}
+            style={{
+              color: media.ash,
+              fontWeight: '700',
+              fontSize: Math.round(height * 0.36),
+              lineHeight: Math.round(height * 0.5),
+            }}
           >
             {monogram(name)}
           </Text>
@@ -286,8 +294,9 @@ export const ChannelCell = memo(function ChannelCell({
   useEffect(() => {
     if (ends && ends <= now) epg.want(row);
   }, [epg, row, ends, now]);
+  const moved = useLift(u, focused, false) as object;
   return (
-    <View
+    <MotionView
       style={[
         {
           height: sz.row,
@@ -297,7 +306,7 @@ export const ChannelCell = memo(function ChannelCell({
           borderRadius: sz.radius,
           backgroundColor: focused ? veil(0.1) : selected ? color.stone : 'transparent',
         },
-        lifted(u, focused),
+        moved,
       ]}
       testID={`live-row-${pos}`}
     >
@@ -334,7 +343,7 @@ export const ChannelCell = memo(function ChannelCell({
       </View>
       {fav && !u.stacked ? <Star size={u.px(26)} on /> : null}
       <Ring u={u} radius={sz.radius} on={focused} />
-    </View>
+    </MotionView>
   );
 });
 
@@ -353,8 +362,9 @@ export const RailCell = memo(function RailCell({
   const selected = useStore(chosen, (s) => s.id === entry.id);
   const sz = sizes(u);
   const lang = useLang();
+  const moved = useLift(u, focused, false) as object;
   return (
-    <View
+    <MotionView
       style={[
         {
           height: sz.railRow,
@@ -365,7 +375,7 @@ export const RailCell = memo(function RailCell({
           borderRadius: sz.radius,
           backgroundColor: focused ? veil(0.1) : selected ? veil(0.05) : 'transparent',
         },
-        lifted(u, focused),
+        moved,
       ]}
       testID={`live-rail-${entry.id}`}
       aria-selected={selected}
@@ -395,7 +405,7 @@ export const RailCell = memo(function RailCell({
         {formatNumber(entry.count, lang)}
       </Text>
       <Ring u={u} radius={sz.radius} on={focused} />
-    </View>
+    </MotionView>
   );
 });
 
@@ -691,132 +701,153 @@ export function MiniPlayer({
   const plate = !plays || preview.stopped !== undefined;
   const again = (): void => replay(item, (m) => toast(pt[m], 'error'));
   const btn = 44;
+  // Over video (or its plate): the media palette, in every theme.
   return (
-    <View style={{ height: h, backgroundColor: plate ? color.stone : 'transparent' }} testID={testID}>
-      {plate ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
-          {preview.stopped !== undefined ? (
-            <>
-              <Text variant="body" tone="ember" numberOfLines={3} style={{ textAlign: 'center' }} testID="live-failure">
-                {pt[preview.stopped]}
-              </Text>
-              <View style={{ flexDirection: 'row', marginTop: 14 }}>
-                <View style={{ marginRight: 16 }}>
-                  <IconButton icon="play" label={t.tryAgain} onPress={again} testID={`${testID}-retry`} />
-                </View>
-                <IconButton icon="close" label={t.stop} onPress={() => void player.stop()} testID={`${testID}-stop`} />
-              </View>
-            </>
-          ) : (
-            <>
-              <LogoPlate uri={item.channel.logo} name={item.channel.name} width={112} height={68} />
-              {preview.closed ? (
-                <Pressable
-                  onPress={again}
-                  accessibilityRole="button"
-                  style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}
-                  testID={`${testID}-resume`}
+    <OnMedia.Provider value={true}>
+      <View style={{ height: h, backgroundColor: plate ? media.stone : 'transparent' }} testID={testID}>
+        {plate ? (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
+            {preview.stopped !== undefined ? (
+              <>
+                <Text
+                  variant="body"
+                  tone="ember"
+                  numberOfLines={3}
+                  style={{ textAlign: 'center' }}
+                  testID="live-failure"
                 >
-                  <Icon name="play" size={20} color={color.bone} />
-                  <Text variant="body" style={{ marginLeft: 8 }}>
-                    {t.resume}
-                  </Text>
-                </Pressable>
-              ) : (
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
-                  <ActivityIndicator color={color.bone} />
-                  <Text variant="caption" tone="ash" style={{ marginLeft: 10 }}>
-                    {t.opening.replace('{name}', channelLabel(item.channel).name)}
-                  </Text>
-                </View>
-              )}
-            </>
-          )}
-        </View>
-      ) : (
-        <Pressable
-          style={{ position: 'absolute', left: (u.width - w) / 2, top: 0, width: w, height: h }}
-          onPress={() => (shown ? onFull() : touch())}
-          accessibilityRole="button"
-          accessibilityLabel={t.full}
-          testID={`${testID}-video`}
-        />
-      )}
-      {preview.waiting && plays ? (
-        <View
-          style={{
-            position: 'absolute',
-            top: 10,
-            alignSelf: 'center',
-            paddingHorizontal: 12,
-            paddingVertical: 4,
-            borderRadius: u.radius.pill,
-            backgroundColor: scrim(0.7),
-          }}
-          testID={`${testID}-waiting`}
-        >
-          <Text variant="caption">{t.waiting}</Text>
-        </View>
-      ) : null}
-      {preview.stopped === undefined && (shown || plate) ? (
-        <View style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, pe.boxNone]}>
-          {plate ? null : (
-            <Gradient
-              colors={[scrim(0), scrim(0.85)]}
-              direction="down"
-              style={{ position: 'absolute', left: 0, right: 0, top: -24, bottom: 0 }}
-            />
-          )}
-          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 8 }}>
-            <View style={{ flex: 1, marginRight: 8 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Chip label={t.live} tone="ember" style={{ marginRight: 8 }} />
-                {num !== undefined ? (
-                  <Text variant="body" tone="ash" style={{ marginRight: 6 }}>
-                    {String(num)}
-                  </Text>
-                ) : null}
-                <ChannelName name={item.channel.name} bold />
-              </View>
-              {onAir ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-                  <Text variant="caption" numberOfLines={1} style={{ flexShrink: 1, marginRight: 8 }}>
-                    {onAir.title}
-                  </Text>
-                  <View style={{ width: 56 }}>
-                    <Progress value={progressOf(onAir, now)} height={2} />
+                  {pt[preview.stopped]}
+                </Text>
+                <View style={{ flexDirection: 'row', marginTop: 14 }}>
+                  <View style={{ marginRight: 16 }}>
+                    <IconButton icon="play" label={t.tryAgain} onPress={again} testID={`${testID}-retry`} />
                   </View>
+                  <IconButton
+                    icon="close"
+                    label={t.stop}
+                    onPress={() => void player.stop()}
+                    testID={`${testID}-stop`}
+                  />
                 </View>
-              ) : null}
-            </View>
-            <IconButton
-              overVideo
-              icon={fav ? 'star-on' : 'star'}
-              on={fav}
-              label={fav ? t.removeFavourite : t.addFavourite}
-              size={btn}
-              onPress={() => {
-                touch();
-                const r = byKey.get(item.userKey);
-                if (r) toggleFavourite(r);
-              }}
-              testID={`${testID}-fav`}
-            />
-            <View style={{ width: 8 }} />
-            <IconButton overVideo icon="expand" label={t.full} size={btn} onPress={onFull} testID={`${testID}-full`} />
-            <View style={{ width: 8 }} />
-            <IconButton
-              overVideo
-              icon="close"
-              label={t.stop}
-              size={btn}
-              onPress={() => void player.stop()}
-              testID={`${testID}-stop`}
-            />
+              </>
+            ) : (
+              <>
+                <LogoPlate uri={item.channel.logo} name={item.channel.name} width={112} height={68} />
+                {preview.closed ? (
+                  <Pressable
+                    onPress={again}
+                    accessibilityRole="button"
+                    style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}
+                    testID={`${testID}-resume`}
+                  >
+                    <Icon name="play" size={20} color={media.bone} />
+                    <Text variant="body" style={{ marginLeft: 8 }}>
+                      {t.resume}
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
+                    <ActivityIndicator color={media.bone} />
+                    <Text variant="caption" tone="ash" style={{ marginLeft: 10 }}>
+                      {t.opening.replace('{name}', channelLabel(item.channel).name)}
+                    </Text>
+                  </View>
+                )}
+              </>
+            )}
           </View>
-        </View>
-      ) : null}
-    </View>
+        ) : (
+          <Pressable
+            style={{ position: 'absolute', left: (u.width - w) / 2, top: 0, width: w, height: h }}
+            onPress={() => (shown ? onFull() : touch())}
+            accessibilityRole="button"
+            accessibilityLabel={t.full}
+            testID={`${testID}-video`}
+          />
+        )}
+        {preview.waiting && plays ? (
+          <View
+            style={{
+              position: 'absolute',
+              top: 10,
+              alignSelf: 'center',
+              paddingHorizontal: 12,
+              paddingVertical: 4,
+              borderRadius: u.radius.pill,
+              backgroundColor: scrim(0.7),
+            }}
+            testID={`${testID}-waiting`}
+          >
+            <Text variant="caption">{t.waiting}</Text>
+          </View>
+        ) : null}
+        {preview.stopped === undefined && (shown || plate) ? (
+          <View style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, pe.boxNone]}>
+            {plate ? null : (
+              <Gradient
+                colors={[scrim(0), scrim(0.85)]}
+                direction="down"
+                style={{ position: 'absolute', left: 0, right: 0, top: -24, bottom: 0 }}
+              />
+            )}
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 8 }}>
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Chip label={t.live} tone="ember" style={{ marginRight: 8 }} />
+                  {num !== undefined ? (
+                    <Text variant="body" tone="ash" style={{ marginRight: 6 }}>
+                      {String(num)}
+                    </Text>
+                  ) : null}
+                  <ChannelName name={item.channel.name} bold />
+                </View>
+                {onAir ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+                    <Text variant="caption" numberOfLines={1} style={{ flexShrink: 1, marginRight: 8 }}>
+                      {onAir.title}
+                    </Text>
+                    <View style={{ width: 56 }}>
+                      <Progress value={progressOf(onAir, now)} height={2} />
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+              <IconButton
+                overVideo
+                icon={fav ? 'star-on' : 'star'}
+                on={fav}
+                label={fav ? t.removeFavourite : t.addFavourite}
+                size={btn}
+                onPress={() => {
+                  touch();
+                  const r = byKey.get(item.userKey);
+                  if (r) toggleFavourite(r);
+                }}
+                testID={`${testID}-fav`}
+              />
+              <View style={{ width: 8 }} />
+              <IconButton
+                overVideo
+                icon="expand"
+                label={t.full}
+                size={btn}
+                onPress={onFull}
+                testID={`${testID}-full`}
+              />
+              <View style={{ width: 8 }} />
+              <IconButton
+                overVideo
+                icon="close"
+                label={t.stop}
+                size={btn}
+                onPress={() => void player.stop()}
+                testID={`${testID}-stop`}
+              />
+            </View>
+          </View>
+        ) : null}
+      </View>
+    </OnMedia.Provider>
   );
 }
 

@@ -131,7 +131,8 @@ const back = (page: Page): Promise<void> =>
       document.body.dispatchEvent(e);
     }
   });
-const SECTIONS = ['home', 'movies', 'series', 'live', 'guide', 'search', 'settings'];
+/** The rail, top to bottom. */
+const SECTIONS = ['search', 'home', 'movies', 'series', 'live', 'guide', 'settings'];
 async function openSection(page: Page, id: string): Promise<void> {
   for (let i = 0; i < 6 && !/^menu-/.test((await owner(page)) || ''); i++) {
     await back(page);

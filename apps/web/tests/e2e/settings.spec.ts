@@ -18,6 +18,7 @@ import {
   panelLink,
   press,
   resetStats,
+  settle,
   shot,
   stats,
   waitSynced,
@@ -368,8 +369,10 @@ test.describe('pages', () => {
     await page.getByTestId('settings-go-languages').click();
     await page.getByTestId('settings-audio').click();
     await expect(page.getByTestId('settings-choice')).toBeVisible();
+    await settle(page);
     const tab = await box(page, 'menu-home');
-    const at: [number, number] = [tab.x + tab.width / 2, tab.y + tab.height / 2];
+    // The tab's lowest point: under the sheet's last line, on its bottom padding.
+    const at: [number, number] = [tab.x + tab.width / 2, tab.y + tab.height - 2];
     expect(
       await page.evaluate(
         ([x, y]) => !!document.elementFromPoint(x!, y!)?.closest('[data-testid="settings-choice"]'),
@@ -402,7 +405,8 @@ test.describe('TV', () => {
     await settingsByKeys(page);
     await expect(page.getByTestId('settings-root')).toBeVisible();
     await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
-    await press(page, 'ArrowDown', 1, 400);
+    // Sources, Home, Playback.
+    await press(page, 'ArrowDown', 2, 400);
     expect(await focusedTestId(page)).toBe('settings-tab-playback');
     await expect(page.getByTestId('settings-playback')).toBeVisible();
     await press(page, 'ArrowRight', 1, 300);
@@ -414,7 +418,7 @@ test.describe('TV', () => {
     await shot(page, 'SET10-tv-playback');
     await press(page, 'Escape', 1, 300);
     expect(await focusedTestId(page)).toBe('settings-tab-playback');
-    await press(page, 'ArrowUp', 1, 400);
+    await press(page, 'ArrowUp', 2, 400);
     await expect(page.getByTestId('settings-sources')).toBeVisible();
     await press(page, 'ArrowRight', 1, 300);
     expect(await focusedTestId(page)).toBe('settings-add');

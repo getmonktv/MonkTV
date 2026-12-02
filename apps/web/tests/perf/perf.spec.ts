@@ -6,7 +6,11 @@
 // - a key held at 20 Hz: no image request may start until 120 ms after the last key;
 // - warm start: navigation to the first focus ring and to the first card (no TMDB list request before it: hard), then
 //   Down to the first focused card.
+// - a theme switch by keys (Blue → Light → Blue): from OK to the ring drawn again, and on which line (soft 500 ms at 6×);
+// - the slow TV animates nothing: no animation while a key is held on Home.
 // Budgets (p90) are soft at 1× (50 ms) and 6× (100 ms); 20× is reported only.
+// MONKTV_PERF_UA=modern runs the same suite as a current webOS TV (Chrome/120: not lowEnd, animations on), with the
+// same budgets; its results go to results-modern.json.
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
@@ -21,8 +25,13 @@ const OUT = join(process.cwd(), 'test-results', 'perf');
 /** An LG webOS 5 TV: the build counts it as slow (lowEnd) and as a TV. */
 const UA68 =
   'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/68.0.3440.106 Safari/537.36 WebAppManager';
+/** A current webOS TV: not lowEnd, so it animates. */
+const UA120 =
+  'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.6099.270 Safari/537.36 WebAppManager';
+const MODERN = process.env.MONKTV_PERF_UA === 'modern';
+const THEME_SWITCH_MS: Record<number, number> = { 6: 500 };
 
-test.use({ viewport: { width: 1920, height: 1080 }, userAgent: UA68 });
+test.use({ viewport: { width: 1920, height: 1080 }, userAgent: MODERN ? UA120 : UA68 });
 
 declare global {
   interface Window {
@@ -36,6 +45,8 @@ declare global {
       lists: number[];
       /** When the first Home card showed. */
       cardAt: number;
+      /** The most animations running at once since `animations` was reset. */
+      animations: number;
     };
   }
 }
@@ -48,10 +59,19 @@ interface Press {
   ms: number;
 }
 
+/** The focus ring (ui/press.tsx Ring): a view bordered in the accent (the logo's orange; burnt orange in Light). */
+const RING_SELECTOR = 'div[style*="247, 128, 42"], div[style*="194, 65, 12"]';
+
 /** In the page before the app: who draws the ring, each key's timing, image requests. */
 function probe(): void {
   const w = window;
-  w.__perf = { owner: null, ringAt: -1, presses: [], keys: [], images: [], lists: [], cardAt: -1 };
+  w.__perf = { owner: null, ringAt: -1, presses: [], keys: [], images: [], lists: [], cardAt: -1, animations: 0 };
+  const watch = (): void => {
+    const n = typeof document.getAnimations === 'function' ? document.getAnimations().length : 0;
+    if (n > w.__perf.animations) w.__perf.animations = n;
+    requestAnimationFrame(watch);
+  };
+  requestAnimationFrame(watch);
   const P = w.__perf;
   const realFetch = w.fetch.bind(w);
   w.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
@@ -66,7 +86,8 @@ function probe(): void {
   };
   requestAnimationFrame(card);
   // The ring: an absolute view with a accent border (ui/press.tsx Ring). Its owner: the nearest test id above it.
-  const RING = 'div[style*="247, 128, 42"]';
+  // RING_SELECTOR, written out: this function runs in the page.
+  const RING = 'div[style*="247, 128, 42"], div[style*="194, 65, 12"]';
   const ownerNow = (): string | null => {
     const all = document.querySelectorAll(RING);
     for (let i = 0; i < all.length; i++) {
@@ -168,7 +189,8 @@ async function step(page: Page, key: string, ms = 10_000): Promise<boolean> {
     );
 }
 
-const SECTIONS = ['home', 'movies', 'series', 'live', 'guide', 'search', 'settings'];
+/** The rail, top to bottom. */
+const SECTIONS = ['search', 'home', 'movies', 'series', 'live', 'guide', 'settings'];
 async function openSection(page: Page, id: string): Promise<void> {
   for (let i = 0; i < 6 && !/^menu-/.test((await owner(page)) || ''); i++) {
     await back(page);
@@ -288,6 +310,66 @@ const counts = (page: Page) =>
     imgs: document.querySelectorAll('img').length,
   }));
 
+/** Settings › Appearance › a theme by keys: ms from OK until the page is in that theme and the ring is drawn again on
+ *  a theme line (the themed screens remount once), and the line it is on. */
+async function themeSwitch(page: Page): Promise<ThemeSwitch[]> {
+  await openSection(page, 'settings');
+  await waitOwner(page, /^settings-tab-/, 60_000);
+  await settle(page, 600);
+  // Sources, Home, Playback, Languages, Appearance.
+  for (let i = 0; i < 4; i++) await step(page, 'ArrowDown');
+  expect(await owner(page)).toBe('settings-tab-appearance');
+  // The pane follows the tab after the rail rest (200 ms).
+  await settle(page, 600);
+  await step(page, 'ArrowRight');
+  await waitOwner(page, /^settings-theme-blue$/);
+  await step(page, 'ArrowDown');
+  await step(page, 'ArrowDown');
+  const out: ThemeSwitch[] = [];
+  for (const [line, bg] of [
+    ['settings-theme-light', 'rgb(255, 255, 255)'],
+    ['settings-theme-blue', 'rgb(10, 19, 38)'],
+  ] as const) {
+    if (line === 'settings-theme-blue') while ((await owner(page)) !== line && (await step(page, 'ArrowUp')));
+    // A slow TV drops a key within 100 ms of the last one (norigin's throttle): OK comes after a rest.
+    await settle(page, 800);
+    expect(await owner(page)).toBe(line);
+    // Armed before the key: the key's time and the ring as drawn before it. Done once the page is in the theme and a
+    // ring is drawn by the remounted screen (a new node).
+    await page.evaluate((ring) => {
+      const w = window as unknown as { __theme: { t0: number; at: number; old: Element | null } };
+      w.__theme = { t0: -1, at: performance.now(), old: document.querySelector(ring) };
+      window.addEventListener('keydown', (e) => (w.__theme.t0 = e.timeStamp), { capture: true, once: true });
+    }, RING_SELECTOR);
+    await page.keyboard.press('Enter');
+    const r = await page.evaluate(
+      ([color, ring]) =>
+        new Promise<{ ms: number; ring: string | null }>((ok, fail) => {
+          const th = (window as unknown as { __theme: { t0: number; at: number; old: Element | null } }).__theme;
+          const tick = (): void => {
+            const bgNow = getComputedStyle(document.documentElement).backgroundColor;
+            const node = document.querySelector(ring);
+            if (th.t0 >= 0 && bgNow === color && node && node !== th.old)
+              ok({ ms: performance.now() - th.t0, ring: window.__perf.owner });
+            else if (performance.now() - th.at > 10_000)
+              fail(new Error(`theme switch: the page is ${bgNow}, the ring on ${window.__perf.owner}`));
+            else requestAnimationFrame(tick);
+          };
+          tick();
+        }),
+      [bg, RING_SELECTOR] as const,
+    );
+    out.push({ ms: Math.round(r.ms), line, ring: r.ring });
+  }
+  return out;
+}
+interface ThemeSwitch {
+  ms: number;
+  /** The line OK was pressed on, and where the ring came back. */
+  line: string;
+  ring: string | null;
+}
+
 interface RateResult {
   /** The host's 1-minute load average when this rate ended, and its cores: timings from a busy host are not the app's. */
   host: { load: number; cores: number };
@@ -295,6 +377,10 @@ interface RateResult {
   runs: Record<string, Run>;
   held: Record<string, Held>;
   cells: Record<string, Awaited<ReturnType<typeof counts>>>;
+  /** Blue → Light, Light → Blue. */
+  theme: ThemeSwitch[];
+  /** The most animations at once during a held key on Home. */
+  animations: number;
 }
 
 async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<RateResult, 'host'>> {
@@ -303,6 +389,8 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
     runs: {},
     held: {},
     cells: {},
+    theme: [],
+    animations: -1,
   };
   await cdp.send('Emulation.setCPUThrottlingRate', { rate });
   // ── Warm start: the source is synced, the build is cached ──
@@ -344,7 +432,11 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
   await settle(page, 800);
   r.runs.homeRight = await keyRun(page, bounce('ArrowRight', 'ArrowLeft'));
   r.cells.homeRight = await counts(page);
+  await page.evaluate(() => {
+    window.__perf.animations = 0;
+  });
   r.held.homeRight = await held(page, r.runs.homeRight.nextKey);
+  r.animations = await page.evaluate(() => window.__perf.animations);
   await page.screenshot({ path: join(OUT, `home-${rate}x.png`) });
 
   // ── Movies: the grid ──
@@ -368,6 +460,7 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
   r.cells.live = await counts(page);
   r.held.live = await held(page, r.runs.live.nextKey, 30);
   await page.screenshot({ path: join(OUT, `live-${rate}x.png`) });
+  r.theme = await themeSwitch(page);
   await openSection(page, 'home');
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   return r;
@@ -387,6 +480,7 @@ function table(all: Record<number, RateResult>): string {
       );
     }
     lines.push(
+      `${rate.padStart(3)}x  theme: ${r.theme.map((x) => `${x.ms} ms (OK on ${x.line.slice(15)}, ring back on ${(x.ring || '-').slice(15)})`).join(', ')}; animations during a held key ${r.animations}`,
       `${rate.padStart(3)}x  warm: first ring ${r.warm.ringMs} ms, first card ${r.warm.cardMs} ms (${r.warm.apiBeforeCard} list requests before it), Down to a focused card ${r.warm.downToCardMs} ms`,
       `${rate.padStart(3)}x  host load ${r.host.load.toFixed(1)} on ${r.host.cores} cores`,
     );
@@ -407,7 +501,7 @@ test('slow-TV scrolling', async ({ page }) => {
   const all: Record<number, RateResult> = {};
   for (const rate of RATES) {
     all[rate] = { ...(await measure(page, cdp, rate)), host: { load: loadavg()[0]!, cores: cpus().length } };
-    writeFileSync(join(OUT, 'results.json'), JSON.stringify(all, null, 1));
+    writeFileSync(join(OUT, MODERN ? 'results-modern.json' : 'results.json'), JSON.stringify(all, null, 1));
   }
   console.log(`\n${table(all)}\n`);
   // Scrolling never opens a stream (no preload, no probe).
@@ -415,6 +509,12 @@ test('slow-TV scrolling', async ({ page }) => {
   for (const rate of RATES) {
     const r = all[rate]!;
     expect(r.warm.apiBeforeCard, `${rate}x warm start: list requests before the first card`).toBe(0);
+    // A slow TV animates nothing (lowEnd): the DOM is today's.
+    if (!MODERN) expect(r.animations, `${rate}x: animations on a slow TV`).toBe(0);
+    // The ring comes back on the line OK was pressed on (Settings saves it before the theme remounts the screen).
+    for (const t of r.theme) expect.soft(t.ring, `${rate}x theme switch: the ring`).toBe(t.line);
+    const themeMs = THEME_SWITCH_MS[rate];
+    if (themeMs) for (const t of r.theme) expect.soft(t.ms, `${rate}x theme switch`).toBeLessThanOrEqual(themeMs);
     const card = WARM_CARD[rate];
     if (card) expect.soft(r.warm.cardMs, `${rate}x warm start: first card`).toBeLessThanOrEqual(card);
     for (const [k, h] of Object.entries(r.held))

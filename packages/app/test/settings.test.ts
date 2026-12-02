@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlaybackState } from '@monktv/player/types';
 import type { Source, SourceEntry, SourceInput } from '@monktv/sources';
-import { createSettings, groupHidden, moveGroup, orderGroups } from '../src/state/settings';
+import { createSettings, groupHidden, moveName, orderNames } from '../src/state/settings';
 import { createSources } from '../src/state/sources';
 import { testKv } from './kv';
 
@@ -14,21 +14,34 @@ describe('settings', () => {
     expect(s.getState()).toMatchObject({ language: 'it', autoplayNext: false, checkInUse: true, groups: {} });
   });
 
+  it('theme, animations, trailers and Home rows: defaults for an old value, saved and loaded again', async () => {
+    const kv = testKv();
+    await kv.set('app:settings', { language: 'it' });
+    const s = createSettings(kv);
+    await s.load();
+    expect(s.getState()).toMatchObject({ theme: 'blue', motion: true, trailers: true, home: {} });
+    const home = { order: ['top10-movie', 'continue'], custom: [] };
+    s.update({ theme: 'light', motion: false, trailers: false, home });
+    const again = createSettings(kv);
+    await again.load();
+    expect(again.getState()).toMatchObject({ theme: 'light', motion: false, trailers: false, home });
+  });
+
   it('orders groups: the user order first, then the provider order; names no longer sent are dropped', () => {
     const names = ['News', 'Sport', 'Kids', 'Movies'];
-    expect(orderGroups(names, undefined)).toEqual(names);
-    expect(orderGroups(names, { order: ['Kids', 'Gone', 'News'] })).toEqual(['Kids', 'News', 'Sport', 'Movies']);
-    expect(orderGroups(names, { hidden: ['Kids'] })).toEqual(names);
+    expect(orderNames(names, undefined)).toEqual(names);
+    expect(orderNames(names, ['Kids', 'Gone', 'News'])).toEqual(['Kids', 'News', 'Sport', 'Movies']);
+    expect(orderNames(names, [])).toEqual(names);
   });
 
   it('moves a group to the top or one step, and stops at the edges', () => {
     const o = ['A', 'B', 'C'];
-    expect(moveGroup(o, 'C', 'top')).toEqual(['C', 'A', 'B']);
-    expect(moveGroup(o, 'B', -1)).toEqual(['B', 'A', 'C']);
-    expect(moveGroup(o, 'B', 1)).toEqual(['A', 'C', 'B']);
-    expect(moveGroup(o, 'A', -1)).toEqual(o);
-    expect(moveGroup(o, 'C', 1)).toEqual(o);
-    expect(moveGroup(o, 'Z', 1)).toEqual(o);
+    expect(moveName(o, 'C', 'top')).toEqual(['C', 'A', 'B']);
+    expect(moveName(o, 'B', -1)).toEqual(['B', 'A', 'C']);
+    expect(moveName(o, 'B', 1)).toEqual(['A', 'C', 'B']);
+    expect(moveName(o, 'A', -1)).toEqual(o);
+    expect(moveName(o, 'C', 1)).toEqual(o);
+    expect(moveName(o, 'Z', 1)).toEqual(o);
     expect(o).toEqual(['A', 'B', 'C']);
   });
 

@@ -40,12 +40,15 @@ interface Meta {
   background?: string;
   logo?: string;
   videos?: Video[];
+  trailerStreams?: { ytId?: string; title?: string }[];
 }
 interface Manifest {
   catalogs?: { type?: string; id?: string; genres?: string[]; extra?: { name?: string; options?: string[] }[] }[];
 }
 
 const isTitle = (t: Title | undefined): t is Title => !!t;
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+const TRAILERS_MAX = 3;
 const imdbOf = (id: string): string | undefined => (/^imdb:(tt\d+)$/.exec(id) || [])[1];
 const episodeOf = (v: Video): number | undefined => (typeof v.episode === 'number' ? v.episode : v.number);
 
@@ -140,9 +143,14 @@ export function createCinemeta(language: string): Catalog {
         .map(Number)
         .sort((a, b) => a - b);
       const numbered = all.filter((n) => n > 0);
+      // English YouTube trailers, as Cinemeta lists them.
+      const trailers = (m.trailerStreams || [])
+        .map((x) => x.ytId || '')
+        .filter((k, i, a) => YT_ID.test(k) && a.indexOf(k) === i)
+        .slice(0, TRAILERS_MAX);
       const seasons = (numbered.length ? numbered : all).map((n): Season => ({
         number: n,
-        name: n ? `Season ${n}` : 'Specials',
+        name: '',
         episodeCount: counts[n] as number,
       }));
       return {
@@ -151,6 +159,7 @@ export function createCinemeta(language: string): Catalog {
         runtime: minutes(m.runtime),
         cast: (m.cast || []).filter((n) => !!n).map((name) => ({ name })),
         seasons: type === 'series' ? seasons : undefined,
+        ...(trailers.length ? { trailers } : {}),
       };
     }
     throw fail(`Cinemeta: no title for ${id}`, 404);
@@ -193,14 +202,20 @@ export function createCinemeta(language: string): Catalog {
         })
         .sort((a, b) => a.episode - b.episode);
     },
-    async search(query, signal) {
+    async search(query, signal, type) {
       const q = encodeURIComponent(query.trim());
       if (!q) return [];
-      const [m, s] = await Promise.all([
-        list(`catalog/movie/top/search=${q}.json`, 'movie', signal),
-        list(`catalog/series/top/search=${q}.json`, 'series', signal),
-      ]);
+      const one = (t: MediaType): Promise<Title[]> => list(`catalog/${t}/top/search=${q}.json`, t, signal);
+      if (type) return one(type);
+      const [m, s] = await Promise.all([one('movie'), one('series')]);
       return interleave(m, s);
     },
+    // Cinemeta has no discover or list endpoints: no custom rows.
+    customRow: () => undefined,
+    supports: () => false,
+    preview: () => Promise.reject(fail('Cinemeta: no custom rows', 501)),
+    genres: () => Promise.resolve([]),
+    providers: () => Promise.resolve([]),
+    region: undefined,
   };
 }

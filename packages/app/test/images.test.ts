@@ -7,6 +7,7 @@ import type { PictureProps } from '@monktv/platform/types';
 const drawn = vi.hoisted(() => [] as string[]);
 vi.mock('../src/platform', () => ({
   platform: { lowEnd: false, watchKeys: () => () => undefined },
+  animation: { on: false },
   Picture: (p: PictureProps) => {
     useEffect(() => {
       drawn.push(p.uri);

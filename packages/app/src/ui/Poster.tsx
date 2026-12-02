@@ -4,8 +4,9 @@
 import { memo, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Img } from './Image';
+import { MotionView, useLift } from './motion';
 import { Ring } from './press';
-import { color, lifted, scrim, useUi } from './theme';
+import { OnMedia, color, scrim, useUi } from './theme';
 import { Text } from './Text';
 
 /** A title's poster: what a grid of titles prefetches (PosterGrid's `imageOf`). */
@@ -33,8 +34,9 @@ export const Poster = memo(function Poster({
 }: PosterProps): ReactElement {
   const u = useUi();
   const pad = u.stacked ? 6 : u.px(12);
+  const moved = useLift(u, focused, false);
   return (
-    <View style={lifted(u, focused)} accessibilityLabel={name}>
+    <MotionView style={moved as object} accessibilityLabel={name}>
       <View style={{ width, height }}>
         <View
           style={{
@@ -57,29 +59,31 @@ export const Poster = memo(function Poster({
           </Text>
           <Img uri={image} width={width} height={height} />
           {rank ? (
-            <View
-              style={{
-                position: 'absolute',
-                top: pad,
-                left: pad,
-                minWidth: u.chip,
-                height: u.chip,
-                paddingHorizontal: pad * 0.7,
-                borderRadius: u.radius.pill,
-                backgroundColor: scrim(0.85),
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text variant="caption" style={{ lineHeight: u.chip }}>
-                {String(rank)}
-              </Text>
-            </View>
+            <OnMedia.Provider value={true}>
+              <View
+                style={{
+                  position: 'absolute',
+                  top: pad,
+                  left: pad,
+                  minWidth: u.chip,
+                  height: u.chip,
+                  paddingHorizontal: pad * 0.7,
+                  borderRadius: u.radius.pill,
+                  backgroundColor: scrim(0.85),
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text variant="caption" style={{ lineHeight: u.chip }}>
+                  {String(rank)}
+                </Text>
+              </View>
+            </OnMedia.Provider>
           ) : null}
         </View>
         <Ring u={u} radius={u.radius.poster} on={focused} />
       </View>
       {children}
-    </View>
+    </MotionView>
   );
 });

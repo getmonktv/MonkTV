@@ -8,7 +8,7 @@ import { formatDate, formatShortDate, formatTime, plural, useLang, useStrings, t
 import { nav } from '../../nav';
 import { platform } from '../../platform';
 import { settings, sources, useSettings, useSources } from '../../state';
-import { moveGroup, type GroupPrefs } from '../../state/settings';
+import { moveName, type GroupPrefs } from '../../state/settings';
 import {
   Button,
   Dialog,
@@ -705,7 +705,7 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
   // The sheet closes, and the focus follows the group to its new place.
   const move = (g: GroupRow, to: 'top' | 1 | -1): void => {
     setOpen(undefined);
-    const order = moveGroup(
+    const order = moveName(
       groups.rows.map((r) => r.name),
       g.name,
       to,

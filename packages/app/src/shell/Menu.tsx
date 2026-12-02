@@ -1,5 +1,6 @@
-// The section menu. Wide screens: a slim rail of icons on the left that opens with labels while it has the focus.
-// Phones: bottom tabs.
+// The section menu. Wide screens: a slim rail of icons on the left that opens with labels while it has the focus:
+// Search (everything) at the top, the main sections in the middle, Settings at the bottom. Phones: a bar of five tabs
+// and, apart from it, the round button that searches everything.
 import { memo, useCallback, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,10 +9,11 @@ import { Gradient } from '../platform';
 import { useStrings } from '../i18n';
 import { nav } from '../nav';
 import { Icon } from '../ui/Icon';
+import { MotionView, useFrom } from '../ui/motion';
 import { Pressable, Ring, usePress } from '../ui/press';
-import { color, scrim, useUi, veil } from '../ui/theme';
+import { DOCK_EDGE, color, dim, fade, motion, useChrome, useUi, veil, type Ui } from '../ui/theme';
 import { Text } from '../ui/Text';
-import { SECTIONS, menuKey, type Section, type SectionId } from './sections';
+import { PHONE_TABS, SEARCH, SECTIONS, menuKey, type Section, type SectionId } from './sections';
 import { shellStrings } from './strings';
 
 /** react-native-web applies pointerEvents from created styles. */
@@ -43,39 +45,28 @@ function Rail({ active }: { active: SectionId | undefined }): ReactElement {
     ...(active ? { preferredChildFocusKey: menuKey(active) } : {}),
   });
   const itemH = u.px(76);
-  const fade = u.px(240);
+  const fadeW = u.px(240);
+  const item = (sec: Section): ReactElement => (
+    <RailItem
+      key={sec.id}
+      section={sec}
+      label={sec.place === 'search' ? t.searchEverything : t.sections[sec.id]}
+      active={sec.id === active}
+      open={open}
+      height={itemH}
+    />
+  );
   return (
     <FocusContext.Provider value={focusKey}>
-      {/* Open: the screen steps back, and the labels sit on solid ink, never on the screen's text. */}
-      {open ? (
-        <View
-          style={[
-            pe.none,
-            { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: scrim(0.7), zIndex: 9 },
-          ]}
-        />
-      ) : null}
+      {/* Open: the screen steps back, and the labels sit on the page colour, never on the screen's text. */}
+      {open ? <RailCover u={u} fade={fadeW} /> : null}
       <View
         style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: open ? u.railOpen : u.rail, zIndex: 10 }}
         testID="menu"
       >
-        {open ? (
-          <>
-            <View
-              style={[
-                pe.none,
-                { position: 'absolute', left: 0, top: 0, bottom: 0, width: u.railOpen, backgroundColor: scrim(0.96) },
-              ]}
-            />
-            <Gradient
-              colors={[scrim(0.96), scrim(0)]}
-              direction="right"
-              style={{ position: 'absolute', left: u.railOpen, top: 0, bottom: 0, width: fade }}
-            />
-          </>
-        ) : (
+        {open ? null : (
           <Gradient
-            colors={[scrim(0.9), scrim(0.5), scrim(0)]}
+            colors={[fade(0.9), fade(0.5), fade(0)]}
             direction="right"
             style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: u.rail * 1.5 }}
           />
@@ -90,20 +81,15 @@ function Rail({ active }: { active: SectionId | undefined }): ReactElement {
             top: 0,
             bottom: 0,
             width: u.rail,
-            justifyContent: 'center',
             paddingLeft: u.px(18),
+            paddingTop: u.px(72),
+            paddingBottom: u.px(64),
           }}
         >
-          {SECTIONS.map((s) => (
-            <RailItem
-              key={s.id}
-              section={s}
-              label={t.sections[s.id]}
-              active={s.id === active}
-              open={open}
-              height={itemH}
-            />
-          ))}
+          {/* Three groups in one focus box: Up and Down walk them in SECTIONS order. */}
+          {SECTIONS.filter((x) => x.place === 'search').map(item)}
+          <View style={{ flex: 1, justifyContent: 'center' }}>{SECTIONS.filter((x) => !x.place).map(item)}</View>
+          {SECTIONS.filter((x) => x.place === 'end').map(item)}
         </View>
       </View>
     </FocusContext.Provider>
@@ -148,15 +134,7 @@ const RailItem = memo(function RailItem({
       }}
     >
       <Icon name={section.icon} size={icon} color={tint} />
-      {open ? (
-        <Text
-          variant="heading"
-          numberOfLines={1}
-          style={{ color: tint, marginLeft: u.px(24), fontWeight: active ? '700' : '500' }}
-        >
-          {label}
-        </Text>
-      ) : null}
+      {open ? <RailLabel u={u} label={label} tint={tint} active={active} /> : null}
       {active && !open ? (
         <View
           style={{
@@ -175,12 +153,50 @@ const RailItem = memo(function RailItem({
   );
 });
 
-const TABS = SECTIONS.filter((s) => !s.phoneTab);
+/** The open rail: the screen dims and the labels' column fills with the page colour, fading in. */
+function RailCover({ u, fade: w }: { u: Ui; fade: number }): ReactElement {
+  const enter = useFrom({ opacity: 0 }, motion.fastMs);
+  return (
+    <MotionView
+      style={[pe.none, { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 9 }, enter as object]}
+    >
+      <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: dim(0.7) }} />
+      <View
+        style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: u.railOpen, backgroundColor: fade(0.96) }}
+      />
+      <Gradient
+        colors={[fade(0.96), fade(0)]}
+        direction="right"
+        style={{ position: 'absolute', left: u.railOpen, top: 0, bottom: 0, width: w }}
+      />
+    </MotionView>
+  );
+}
 
+function RailLabel({ u, label, tint, active }: { u: Ui; label: string; tint: string; active: boolean }): ReactElement {
+  const enter = useFrom({ opacity: 0 }, motion.fastMs);
+  return (
+    <MotionView style={enter as object}>
+      <Text
+        variant="heading"
+        numberOfLines={1}
+        style={{ color: tint, marginLeft: u.px(24), fontWeight: active ? '700' : '500' }}
+      >
+        {label}
+      </Text>
+    </MotionView>
+  );
+}
+
+/** The phone bar ('dock'): a pill of five tabs and, 12 pt apart, the round button that searches everything, above the
+ *  home indicator. The float (iOS 26 glass) and m3 (Android) bars draw the same items. */
 function Tabs({ active }: { active: SectionId | undefined }): ReactElement {
   const u = useUi();
+  const c = useChrome();
   const t = useStrings(shellStrings);
   const insets = useSafeAreaInsets();
+  const tab = SECTIONS.find((x) => x.id === active)?.phoneTab ?? active;
+  const h = c.tabHeight;
   return (
     <View
       style={{
@@ -188,45 +204,75 @@ function Tabs({ active }: { active: SectionId | undefined }): ReactElement {
         left: 0,
         right: 0,
         bottom: 0,
-        height: u.tabs + insets.bottom,
-        paddingBottom: insets.bottom,
         flexDirection: 'row',
-        backgroundColor: scrim(0.97),
-        borderTopWidth: 1,
-        borderTopColor: veil(0.08),
+        paddingHorizontal: 16,
+        paddingBottom: insets.bottom || DOCK_EDGE,
+        backgroundColor: fade(0.97),
         zIndex: 10,
       }}
       testID="tabs"
     >
-      {TABS.map((s) => {
-        const on = s.id === (SECTIONS.find((x) => x.id === active)?.phoneTab ?? active);
-        return (
-          <Pressable
-            key={s.id}
-            onPress={() => go(s)}
-            accessibilityRole="tab"
-            accessibilityLabel={t.sections[s.id]}
-            aria-selected={on}
-            testID={menuKey(s.id)}
-            style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Icon name={s.icon} size={22} color={on ? color.bone : color.ash} />
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 12,
-                lineHeight: 15,
-                marginTop: 3,
-                color: on ? color.bone : color.ash,
-                fontFamily: u.type.caption.fontFamily,
-                fontWeight: on ? '700' : '500',
-              }}
+      <View
+        style={{
+          flex: 1,
+          height: h,
+          flexDirection: 'row',
+          borderRadius: h / 2,
+          backgroundColor: c.colors.chrome,
+          marginRight: 12,
+        }}
+      >
+        {PHONE_TABS.map((s) => {
+          const on = s.id === tab;
+          return (
+            <Pressable
+              key={s.id}
+              onPress={() => go(s)}
+              accessibilityRole="tab"
+              accessibilityLabel={t.sections[s.id]}
+              aria-selected={on}
+              testID={menuKey(s.id)}
+              ripple="borderless"
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
             >
-              {t.tabs[s.id]}
-            </Text>
-          </Pressable>
-        );
-      })}
+              <Icon name={s.icon} size={22} color={on ? color.bone : color.ash} />
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontSize: 11,
+                  lineHeight: 14,
+                  marginTop: 3,
+                  color: on ? color.bone : color.ash,
+                  fontFamily: u.type.caption.fontFamily,
+                  fontWeight: on ? '700' : '500',
+                }}
+              >
+                {t.tabs[s.id]}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Pressable
+        onPress={() => go(SEARCH)}
+        accessibilityRole="tab"
+        accessibilityLabel={t.searchEverything}
+        aria-selected={tab === SEARCH.id}
+        testID={menuKey(SEARCH.id)}
+        ripple="borderless"
+        style={{
+          width: h,
+          height: h,
+          borderRadius: h / 2,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: c.colors.chrome,
+          borderWidth: 2,
+          borderColor: tab === SEARCH.id ? color.bone : 'transparent',
+        }}
+      >
+        <Icon name={SEARCH.icon} size={24} color={color.bone} />
+      </Pressable>
     </View>
   );
 }

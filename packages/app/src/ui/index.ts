@@ -1,24 +1,39 @@
 // The app's UI kit. Screens import from here.
 export {
   color,
+  media,
   scrim,
+  fade,
+  dim,
   veil,
+  OnMedia,
+  usePalette,
+  theme,
+  setTheme,
+  PALETTES,
+  ON_EMBER,
   motion,
   uiFor,
   useUi,
   themed,
-  transition,
-  lifted,
+  chromeFor,
+  useChrome,
+  type Chrome,
+  type Palette,
+  type ThemeId,
   type Ui,
   type Size,
   type TypeName,
 } from './theme';
+export { MotionView, useTo, useFrom, useLift, Pulse, Skel, enterOf } from './motion';
 export { atRest, keyRest, startKeyRest, useShowFocus } from './keyRest';
 export {
   FocusContext,
   FocusGroup,
   Focusable,
+  MotionPressable,
   Pressable,
+  usePressed,
   RevealContext,
   Ring,
   doesFocusableExist,
@@ -40,8 +55,8 @@ export { Row, rowHeight, type RowProps } from './Row';
 export { PosterGrid, createListFocus, type ListFocus, type PosterGridProps, type GridCellArgs } from './PosterGrid';
 export { TextField, type TextFieldHandle, type TextFieldProps } from './TextField';
 export { Sheet, Dialog } from './Sheet';
-export { Portal, LayerHost } from './Layer';
-export { Header, type HeaderProps } from './Header';
+export { Portal, LayerHost, useLayerOpen } from './Layer';
+export { Header, BackButton, type HeaderProps } from './Header';
 export { Segmented, type SegmentedOption } from './Segmented';
 export { Toasts, toast, type ToastItem } from './Toast';
 export { ScrollPage } from './ScrollPage';

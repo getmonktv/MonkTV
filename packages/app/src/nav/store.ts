@@ -19,6 +19,8 @@ export interface NavState {
   stack: readonly NavEntry[];
   /** After Back at the root: the shell shows "Press Back again to leave". */
   exitPrompt: boolean;
+  /** How the top entry came to be on top: the way it enters. */
+  last: 'push' | 'pop' | 'replace' | 'reset';
 }
 
 export type BackResult = 'popped' | 'menu' | 'prompt' | 'leave';
@@ -43,17 +45,21 @@ const NONE: Params = Object.freeze({});
 export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav {
   let seq = 0;
   const entry = (s: ScreenId, p?: Params): NavEntry => ({ screen: s, params: p ?? NONE, key: ++seq });
-  const store = createStore<NavState>(() => ({ stack: [entry(screen, params)], exitPrompt: false }));
+  const store = createStore<NavState>(() => ({ stack: [entry(screen, params)], exitPrompt: false, last: 'reset' }));
   let rootBack: (() => boolean) | undefined;
   return Object.assign(store, {
     push(s: ScreenId, p?: Params) {
-      store.setState((st) => ({ stack: st.stack.concat([entry(s, p)]), exitPrompt: false }));
+      store.setState((st) => ({ stack: st.stack.concat([entry(s, p)]), exitPrompt: false, last: 'push' }));
     },
     replace(s: ScreenId, p?: Params) {
-      store.setState((st) => ({ stack: st.stack.slice(0, -1).concat([entry(s, p)]), exitPrompt: false }));
+      store.setState((st) => ({
+        stack: st.stack.slice(0, -1).concat([entry(s, p)]),
+        exitPrompt: false,
+        last: 'replace',
+      }));
     },
     reset(s: ScreenId, p?: Params) {
-      store.setState({ stack: [entry(s, p)], exitPrompt: false });
+      store.setState({ stack: [entry(s, p)], exitPrompt: false, last: 'reset' });
     },
     back(): BackResult {
       const st = store.getState();
@@ -62,7 +68,7 @@ export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav
         return 'leave';
       }
       if (st.stack.length > 1) {
-        store.setState({ stack: st.stack.slice(0, -1) });
+        store.setState({ stack: st.stack.slice(0, -1), last: 'pop' });
         return 'popped';
       }
       if (rootBack && rootBack()) return 'menu';

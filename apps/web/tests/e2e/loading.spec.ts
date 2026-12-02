@@ -202,8 +202,9 @@ test.describe('phone', () => {
     await page.getByTestId('card-home-trending-1').tap();
     await expect(page.getByTestId('title-name')).toHaveText(card.title ?? card.name ?? '', { timeout: 500 });
     expect(images).toContain(backdrop);
-    const before = await page.getByTestId('title-facts').boundingBox();
+    // Once the page has slid in (≤ 220 ms).
     await shot(page, 'loading-title-first-frame');
+    const before = await page.getByTestId('title-facts').boundingBox();
     // The detail arrives: the name keeps its slot, nothing below it moves.
     await page.waitForTimeout(3500);
     expect(await page.getByTestId('title-facts').boundingBox()).toEqual(before);

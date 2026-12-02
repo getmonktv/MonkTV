@@ -1,5 +1,35 @@
 // Code every target shares: the key dispatcher, listener sets and the value encoding of kv stores.
-import type { Key, KeyEvent, Kv, SecretStore } from './types';
+import type { AnimationKit, Key, KeyEvent, Kv, Look, MotionValues, Pan, PanOptions, SecretStore } from './types';
+
+/** TVs, the web and Node: the app's own chrome. */
+export const PLAIN: Look = { idiom: 'plain', material: 'solid', edgeSwipe: false };
+
+/** `to` as a resting style. Transforms always list translateX, translateY and scale, so a transition interpolates them
+ *  instead of a matrix. */
+export function restStyle(to: MotionValues): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (to.opacity !== undefined) out.opacity = to.opacity;
+  if (to.x !== undefined || to.y !== undefined || to.scale !== undefined)
+    out.transform = [{ translateX: to.x ?? 0 }, { translateY: to.y ?? 0 }, { scale: to.scale ?? 1 }];
+  return out;
+}
+
+/** No finger drags anything here: a slide ends at once. */
+export function inertPan(o: PanOptions): Pan {
+  return { handlers: {}, style: undefined, below: undefined, shade: undefined, busy: false, slide: () => o.done() };
+}
+
+/** Nothing animates (Node and tests). */
+export const stillKit: AnimationKit = {
+  on: false,
+  reduced: false,
+  setOff: () => undefined,
+  animatable: (c) => c,
+  useTo: (to) => restStyle(to),
+  useFrom: () => undefined,
+  usePulse: () => undefined,
+  usePan: inertPan,
+};
 
 type KeyHandler = (e: KeyEvent) => boolean | 'focus' | void;
 

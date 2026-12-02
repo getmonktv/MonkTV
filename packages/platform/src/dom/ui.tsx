@@ -1,9 +1,17 @@
-// Root, Gradient and Picture of the DOM targets (react-native-web; Picture is a plain react-dom <img>).
-import { memo, type ReactNode } from 'react';
+// Root, Gradient, Picture and Surface of the DOM targets (react-native-web; Picture is a plain react-dom <img>).
+import { memo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GetBoundingClientRectAdapter, init } from '@noriginmedia/norigin-spatial-navigation';
-import type { GradientComponent, GradientProps, PictureComponent, PictureProps, RootComponent } from '../types';
+import type {
+  GradientComponent,
+  GradientProps,
+  PictureComponent,
+  PictureProps,
+  RootComponent,
+  SurfaceComponent,
+  SurfaceProps,
+} from '../types';
 
 let focusReady = false;
 
@@ -44,6 +52,7 @@ const remember = (u: string): void => {
 const POSITION = { center: '50% 50%', 'bottom left': 'left bottom', 'bottom center': 'center bottom' } as const;
 const PRIORITY = { low: 'low', normal: 'auto', high: 'high' } as const;
 const FADE = 'opacity 150ms ease-out';
+const CROSSFADE_MS = 300;
 
 /** An image the browser already decoded at mount (same page) shows at once, without the fade. */
 function reveal(img: HTMLImageElement | null): void {
@@ -53,9 +62,25 @@ function reveal(img: HTMLImageElement | null): void {
   }
 }
 
+/** The <img> of a Picture, placed like every react-native-web view. */
+const imgStyle = (p: PictureProps) =>
+  ({
+    // Positioned like every react-native-web view, so it stacks in tree order over an earlier absolute sibling
+    // (the name on a card's stone).
+    position: 'relative',
+    display: 'block',
+    flexShrink: 0,
+    width: p.width,
+    height: p.height,
+    objectFit: p.fit,
+    objectPosition: POSITION[p.position ?? 'center'],
+    pointerEvents: 'none',
+  }) as const;
+
 /** One <img> with async decode, faded in only when this page has not loaded the URL yet. No crossorigin: TV builds run
  *  from file://, and the prefetch below must share the cache entry. */
 export const Picture: PictureComponent = memo(function Picture(p: PictureProps): ReactNode {
+  if (p.crossfade) return <Crossfade {...p} />;
   const hidden = p.fade && !loaded.has(p.uri);
   return (
     <img
@@ -75,22 +100,60 @@ export const Picture: PictureComponent = memo(function Picture(p: PictureProps):
         p.onLoad?.();
       }}
       onError={p.onError}
-      style={{
-        // Positioned like every react-native-web view, so it stacks in tree order over an earlier absolute sibling
-        // (the name on a card's stone).
-        position: 'relative',
-        display: 'block',
-        flexShrink: 0,
-        width: p.width,
-        height: p.height,
-        objectFit: p.fit,
-        objectPosition: POSITION[p.position ?? 'center'],
-        pointerEvents: 'none',
-        ...(hidden ? { opacity: 0, transition: FADE } : null),
-      }}
+      style={{ ...imgStyle(p), ...(hidden ? { opacity: 0, transition: FADE } : null) }}
     />
   );
 });
+
+/** The last image that was fully shown stays under a new one until the new one has loaded and faded in (or at once
+ *  without `fade`). Two images at most. */
+function Crossfade(p: PictureProps): ReactNode {
+  const [base, setBase] = useState<string | undefined>(() => (loaded.has(p.uri) ? p.uri : undefined));
+  const fresh = base !== p.uri;
+  const shown = (): void => setBase(p.uri);
+  return (
+    <div style={{ position: 'relative', width: p.width, height: p.height, flexShrink: 0, pointerEvents: 'none' }}>
+      {base && fresh ? (
+        <img key={base} src={base} alt="" draggable={false} style={{ ...imgStyle(p), position: 'absolute' }} />
+      ) : null}
+      <img
+        key={p.uri}
+        src={p.uri}
+        alt=""
+        draggable={false}
+        decoding="async"
+        fetchPriority={PRIORITY[p.priority ?? 'normal']}
+        width={p.width}
+        height={p.height}
+        onLoad={(e) => {
+          remember(p.uri);
+          p.onLoad?.();
+          if (!fresh) return;
+          const img = e.currentTarget;
+          if (p.fade) img.style.transition = `opacity ${CROSSFADE_MS}ms cubic-bezier(0.2, 0, 0, 1)`;
+          img.style.opacity = '1';
+          if (!p.fade) shown();
+        }}
+        onTransitionEnd={shown}
+        onError={p.onError}
+        style={{ ...imgStyle(p), position: 'absolute', ...(fresh ? { opacity: 0 } : null) }}
+      />
+    </div>
+  );
+}
+
+/** The chrome's material: always the app's solid colour here (the dev looks draw glass solid). */
+export const Surface: SurfaceComponent = function Surface(p: SurfaceProps): ReactNode {
+  return (
+    <View
+      style={[p.style as never, { backgroundColor: p.fill }]}
+      {...(p.testID ? { testID: p.testID } : {})}
+      {...(p.pointerEvents ? { pointerEvents: p.pointerEvents } : {})}
+    >
+      {p.children}
+    </View>
+  );
+};
 
 const asked = new Set<string>();
 /** Plain Image objects: the browser shares their response (memory and HTTP cache) with a later <img> of the same URL.

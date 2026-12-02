@@ -3,7 +3,8 @@ import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
-import { color, themed, useUi } from './theme';
+import { MotionView, useFrom } from './motion';
+import { color, themed, useUi, veil, type Ui } from './theme';
 import { Text } from './Text';
 
 export interface ToastItem {
@@ -42,6 +43,8 @@ const styles = themed((u) => ({
     paddingHorizontal: u.stacked ? 16 : u.px(32),
     borderRadius: u.radius.pill,
     backgroundColor: color.stone,
+    borderWidth: 1,
+    borderColor: veil(0.12),
   },
   dot: {
     width: u.stacked ? 8 : u.px(12),
@@ -60,11 +63,20 @@ export const Toasts = memo(function Toasts({ bottom }: { bottom: number }): Reac
   return (
     <View style={[st.box, { bottom: bottom + (u.stacked ? 12 : u.px(48)) }]} accessibilityLiveRegion="polite">
       {items.map((t) => (
-        <View key={t.id} style={st.toast}>
-          {t.tone === 'error' ? <View style={st.dot} /> : null}
-          <Text variant="body">{t.text}</Text>
-        </View>
+        <Toast key={t.id} item={t} u={u} />
       ))}
     </View>
   );
 });
+
+/** One message: it rises 12 pt and fades in. */
+function Toast({ item, u }: { item: ToastItem; u: Ui }): ReactElement {
+  const st = styles(u);
+  const enter = useFrom({ y: 12, opacity: 0 }, 200);
+  return (
+    <MotionView style={[st.toast, enter as object]}>
+      {item.tone === 'error' ? <View style={st.dot} /> : null}
+      <Text variant="body">{item.text}</Text>
+    </MotionView>
+  );
+}

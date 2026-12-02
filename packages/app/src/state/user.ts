@@ -66,8 +66,12 @@ function snap(t: Title): Title {
   if (t.overview) out.overview = t.overview;
   if (t.rating) out.rating = t.rating;
   if (t.genres) out.genres = t.genres.slice(0, 3);
+  if (t.logo) out.logo = t.logo;
   return out;
 }
+
+/** The snapshot fields the catalog may give again in another language or with newer art. */
+const FRESH = ['name', 'overview', 'poster', 'backdrop', 'genres', 'logo'] as const;
 
 export interface UserStore extends StoreApi<UserState> {
   load(): Promise<void>;
@@ -91,6 +95,9 @@ export interface UserStore extends StoreApi<UserState> {
   continueWatching(limit?: number): UserEntry[];
   favouriteChannels(): UserEntry[];
   favouriteTitles(): UserEntry[];
+  /** The catalog's newest answer for a title (another language, new art): every snapshot of it follows. Changes no
+   *  time; nothing when they are equal. */
+  refreshTitle(t: Title): void;
   /** Writes now (the app is hidden). */
   flush(): Promise<void>;
 }
@@ -235,6 +242,23 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
         .map((k) => entries[k]!)
         .filter((e) => e.fav && e.title && !e.channel)
         .sort((a, b) => (b.favAt ?? b.at) - (a.favAt ?? a.at));
+    },
+    refreshTitle(t: Title) {
+      const fresh = snap(t);
+      const entries = store.getState().entries;
+      let next: Record<string, UserEntry> | undefined;
+      for (const k of Object.keys(entries)) {
+        const e = entries[k]!;
+        if (!e.title || e.title.id !== t.id) continue;
+        const title: Title = { ...e.title };
+        for (const f of FRESH) if (fresh[f] !== undefined) (title as unknown as Record<string, unknown>)[f] = fresh[f];
+        if (JSON.stringify(title) === JSON.stringify(e.title)) continue;
+        next = next ?? { ...entries };
+        next[k] = { ...e, title };
+      }
+      if (!next) return;
+      store.setState({ entries: next });
+      later();
     },
     flush: write,
   });
