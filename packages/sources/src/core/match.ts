@@ -61,6 +61,8 @@ const BRACKET_RE = /\[([^\]]*)\]/g;
 const PAREN_RE = /\(([^)]*)\)/g;
 const YEAR_ONLY_RE = /^\s*((?:19|20)\d{2})(?:\s*[-–/]\s*(?:(?:19|20)\d{2})?)?\s*$/;
 const EPISODE_RE = /\bS\d{1,2}\s*E\d{1,3}\b/gi;
+/** "Verity - 2026": a year after a final dash, when no group gave one. */
+const DASH_YEAR_RE = /\s[-–]\s*((?:19|20)\d{2})\s*$/;
 const RELEASE_RE = new RegExp(
   '(?:^|[\\s\\-_.|/])(sub[\\s\\-_]?ita|full[\\s\\-]?hd|hdr[\\s\\-]?plus|dual[\\s\\-]?audio|web[\\s\\-]?dl|2160p|1080p|720p|480p|' +
     '4k|uhd|fhd|hdr10|hdr|hevc|h\\.?265|x265|x264|h\\.?264|remux|bluray|bdrip|webrip|proper|repack|multi[\\s\\-]?sub|multi|dubbed|' +
@@ -95,7 +97,8 @@ export interface CleanTitle {
   lang?: string;
 }
 
-/** Strips language prefixes, [..]/(..) groups (keeping a year), release tags and SxxEyy; folds and lowercases. */
+/** Strips language prefixes, [..]/(..) groups (keeping a year), release tags, SxxEyy and a final " - 2026" (kept as the
+ *  year); folds and lowercases. */
 export function cleanTitle(raw: string): CleanTitle {
   const tags: string[] = [];
   let lang: string | undefined, year: number | undefined;
@@ -127,6 +130,11 @@ export function cleanTitle(raw: string): CleanTitle {
     tags.push(canonTag(t));
     return ' ';
   });
+  const dash = year === undefined ? DASH_YEAR_RE.exec(s) : null;
+  if (dash && Number(dash[1]) <= new Date().getFullYear() + 1) {
+    year = Number(dash[1]);
+    s = s.slice(0, dash.index);
+  }
   // A name that is only tags ("Raw (2016)") keeps its text.
   const title = squash(s) || squash(beforeTags) || squash(raw);
   const out: CleanTitle = { title, tags };
@@ -165,7 +173,8 @@ export function wanted(q: TitleQuery): Wanted {
 /**
  * One provider row against a query (0 = unknown id or year):
  * - years more than 1 apart: never sure; equal ids are then only possible (providers mis-tag both);
- * - equal ids: sure with an equal title, else possible;
+ * - equal ids: sure with an equal title or an equal year (the panel's id and the year in its name are two signals that
+ *   agree), else possible;
  * - different ids: never sure; possible when title and year are equal;
  * - an id missing on either side: an equal title is sure with the same year, possible when a year is missing or off by 1.
  */
@@ -178,7 +187,7 @@ export function matchRule(
   const sameTitle = !!row.title && q.titles.has(row.title);
   const gap = q.year && row.year ? Math.abs(q.year - row.year) : undefined;
   if (gap !== undefined && gap > 1) return sameId ? 'possible' : undefined;
-  if (sameId) return sameTitle ? 'sure' : 'possible';
+  if (sameId) return sameTitle || gap === 0 ? 'sure' : 'possible';
   if (!sameTitle) return undefined;
   if (bothIds) return gap === 0 ? 'possible' : undefined;
   return gap === 0 ? 'sure' : 'possible';

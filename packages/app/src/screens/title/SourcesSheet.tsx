@@ -133,7 +133,8 @@ function GroupView({
         <Text variant="heading" numberOfLines={1} style={{ marginRight: u.stacked ? 10 : u.px(16), flexShrink: 1 }}>
           {g.source.entry.name}
         </Text>
-        <Text variant="caption" tone={g.state === 'error' ? 'ember' : 'ash'}>
+        {/* A list still loading is no error. */}
+        <Text variant="caption" tone={g.state === 'error' && g.error !== 'not-ready' ? 'ember' : 'ash'}>
           {status}
         </Text>
       </View>
@@ -179,6 +180,8 @@ export function SourcesSheet({ title, ep, subtitle, onClose, onPick, onAddSource
   const [list, setList] = useState<Source[] | undefined>();
   const [results, setResults] = useState<Readonly<Record<string, FindResult>>>({});
   const [open, setOpen] = useState<Readonly<Record<number, boolean>>>({});
+  /** Bumped when a sync ends while a source had no lists yet: the search runs again. */
+  const [round, setRound] = useState(0);
   const season = ep?.season,
     episode = ep?.episode;
   useEffect(() => {
@@ -195,14 +198,20 @@ export function SourcesSheet({ title, ep, subtitle, onClose, onPick, onAddSource
       })
       .catch(() => undefined);
     return () => ctl.abort();
-  }, [title, season, episode]);
+  }, [title, season, episode, round]);
 
   const key = titleKey(title, season, episode);
   const last = user.get(key)?.last ?? user.get(title.id)?.last;
   const panel = useMemo(() => panelOf(list ?? [], results, last, supportOfCandidate), [list, results, last]);
   const total = list ? list.length : 0;
   const pending = !list || panel.answered < total;
-  const empty = !!list && !pending && panel.found === 0;
+  const empty = !!list && !pending && panel.found === 0 && panel.failed === 0;
+  useEffect(() => {
+    if (!panel.waiting) return undefined;
+    return sourcesStore.subscribe((s, p) => {
+      if (p.syncing && !s.syncing) setRound((n) => n + 1);
+    });
+  }, [panel.waiting]);
   const pick = useCallback((s: Source, c: Candidate) => onPick(s, c, ep), [onPick, ep]);
 
   // The focus waits inside the sheet until there is something to focus, then goes to the first item.

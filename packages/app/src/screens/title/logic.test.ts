@@ -115,6 +115,21 @@ describe('title page logic', () => {
     expect(p.groups[0]!.total).toBe(3);
     expect(p.answered).toBe(3);
     expect(p.found).toBe(3);
+    expect(p.failed).toBe(1);
+    expect(p.waiting).toBe(false);
+    // One source failed, one has no lists yet, one found nothing: never "none of your sources has this title".
+    const q = panelOf(
+      [b, c, d],
+      { b: { error: new SourceError('not-ready', 'x') }, c: results.c!, d: { candidates: [] } },
+      undefined,
+      () => 'yes',
+    );
+    expect(q).toMatchObject({ answered: 3, found: 0, failed: 2, waiting: true });
+    expect(q.groups.map((g) => [g.state, g.error])).toEqual([
+      ['error', 'not-ready'],
+      ['error', 'auth'],
+      ['done', undefined],
+    ]);
   });
 });
 

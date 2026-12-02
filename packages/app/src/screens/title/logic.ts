@@ -164,6 +164,10 @@ export interface Panel {
   groups: Group[];
   answered: number;
   found: number;
+  /** Sources that answered with an error: they did not search, so the title is never "not found" because of them. */
+  failed: number;
+  /** A source has not downloaded its lists yet ('not-ready'). */
+  waiting: boolean;
 }
 
 /** Results grouped by source in the user's order; the last used candidate is pinned on top and not repeated. */
@@ -175,12 +179,18 @@ export function panelOf(
 ): Panel {
   let pinned: Panel['pinned'];
   let answered = 0,
-    found = 0;
+    found = 0,
+    failed = 0,
+    waiting = false;
   const groups = list.map((source, index): Group => {
     const r = results[source.entry.id];
     if (!r) return { source, index, state: 'pending', items: [], total: 0 };
     answered++;
-    if ('error' in r) return { source, index, state: 'error', error: r.error.reason, items: [], total: 0 };
+    if ('error' in r) {
+      failed++;
+      if (r.error.reason === 'not-ready') waiting = true;
+      return { source, index, state: 'error', error: r.error.reason, items: [], total: 0 };
+    }
     const ranked = r.candidates
       .map((candidate, k) => ({ candidate, support: support(candidate), k }))
       // Chromium 68's sort is not stable: the index breaks ties.
@@ -195,5 +205,5 @@ export function panelOf(
     found += r.candidates.length;
     return { source, index, state: 'done', items, total: r.candidates.length };
   });
-  return { ...(pinned ? { pinned } : {}), groups, answered, found };
+  return { ...(pinned ? { pinned } : {}), groups, answered, found, failed, waiting };
 }

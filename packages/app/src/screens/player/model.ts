@@ -127,6 +127,9 @@ export function actionsFor(message: string, can: { other: boolean; retry: boolea
       retry();
       break;
     case 'unsupported':
+    case 'unsure':
+    case 'not-ready':
+    case 'not-searched':
       other();
       break;
     case 'not-found':

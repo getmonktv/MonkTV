@@ -1,6 +1,7 @@
 // A Source built on a local library: lists downloaded by sync() and kept in kv, matched locally by find(), with the
 // guide from XMLTV. Kinds that have lists (Xtream, M3U) only say how to download them and how to build a stream.
 import type { Format, Stream } from '@monktv/player/types';
+import { SourceError } from '../types';
 import type { Account, Candidate, Channel, Guide, InUse, Programme, Source, SourceEntry, TitleQuery } from '../types';
 import { comparable, matchRule, tagsOf, wanted } from './match';
 import type { Wanted } from './match';
@@ -167,17 +168,23 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     return load();
   }
 
+  /** The stored lists, or 'not-ready' at once: waiting for a first sync would end as a timeout, an empty answer as
+   *  "not found". */
+  async function stored<T>(load: () => Promise<T | undefined>): Promise<T> {
+    const v = await load();
+    if (v === undefined) throw new SourceError('not-ready', 'The lists of this source are not downloaded yet.');
+    return v;
+  }
+
   async function find(q: TitleQuery, signal: AbortSignal): Promise<Candidate[]> {
     const w = wanted(q);
     if (q.type === 'movie') {
-      const rows = await ready(() => loadMovies(id), signal);
-      if (!rows) return [];
+      const rows = await stored(() => loadMovies(id));
       const idx = await memo(id, 'movieIndex', () => indexOf(rows, new AbortController().signal));
       return matches(idx, w).map((m) => candidate(m.row, m.sure));
     }
     if (!q.season || !q.episode) return [];
-    const rows = await ready(() => loadSeries(id), signal);
-    if (!rows) return [];
+    const rows = await stored(() => loadSeries(id));
     const idx = await memo(id, 'seriesIndex', () => indexOf(rows, new AbortController().signal));
     const out: Candidate[] = [];
     for (const m of matches(idx, w).slice(0, MAX_SERIES)) {

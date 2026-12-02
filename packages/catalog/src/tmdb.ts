@@ -316,8 +316,10 @@ export function createTmdb(key: string, language: string): Catalog {
       overview: t.overview || my.overview || enData.overview || undefined,
       imdb: (d.external_ids && d.external_ids.imdb_id) || d.imdb_id || undefined,
       logo: logo ? img(logo.file_path, size.logo) : undefined,
-      // TMDB's own answer too: it may be the name a provider uses, which matching sources needs.
-      aka: [enName, orig, t.name].filter((x, i, a): x is string => !!x && x !== name && a.indexOf(x) === i),
+      // Every name TMDB sent: a provider names titles in its own language, whatever the app's (sources match by name).
+      aka: [enName, orig, t.name]
+        .concat(tr.map((x) => x.data && (x.data.title || x.data.name)))
+        .filter((x, i, a): x is string => !!x && x !== name && a.indexOf(x) === i),
       runtime:
         d.runtime ||
         (d.episode_run_time || [])[0] ||

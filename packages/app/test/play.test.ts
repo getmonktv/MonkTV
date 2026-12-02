@@ -12,6 +12,7 @@ import type {
   SourceEntry,
   TitleQuery,
 } from '@monktv/sources';
+import { SourceError } from '@monktv/sources';
 import { createPlayController, type PlayDeps } from '../src/play/controller';
 import { createUser } from '../src/state/user';
 import { testKv } from './kv';
@@ -252,12 +253,33 @@ describe('play controller: title walk', () => {
 
   it('says what is missing: no sources, or no source has the title', async () => {
     expect(await setup([], {}).ctl.playTitle(movie)).toEqual({ ok: false, message: 'no-sources' });
-    const a = source('a');
-    const { ctl, find } = setup([a], { a: { candidates: [cand('x', { sure: false })] } });
+    const a = source('a'),
+      b = source('b');
+    const { ctl, find, playback } = setup([a, b], { a: { candidates: [] }, b: { candidates: [] } });
     const done = ctl.playTitle(movie);
     await tick();
     find.release('a');
+    find.release('b');
     expect(await done).toEqual({ ok: false, message: 'nothing-found' });
+    expect(playback.opened).toHaveLength(0);
+  });
+
+  it.each<[string, FindResult]>([
+    ['unsure', { candidates: [cand('x', { sure: false })] }],
+    ['unsupported', { candidates: [cand('x', { format: 'mkv' })] }],
+    ['not-ready', { error: new SourceError('not-ready', 'x') }],
+    ['not-searched', { error: new SourceError('unreachable', 'x') }],
+  ])('never says nothing-found when a source answered %s', async (message, answer) => {
+    const a = source('a'),
+      b = source('b');
+    const { ctl, find, playback } = setup([a, b], { a: answer, b: { candidates: [] } });
+    const done = ctl.playTitle(movie);
+    await tick();
+    find.release('a');
+    find.release('b');
+    expect(await done).toEqual({ ok: false, message });
+    // An uncertain match is never played by itself.
+    expect(playback.opened).toHaveLength(0);
   });
 
   it('asks for the episode, resumes where the user stopped and remembers the source', async () => {

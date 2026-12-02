@@ -54,7 +54,10 @@ export type SourceErrorReason =
   /** This kind of source works only in the Android and iOS apps (Stalker portals need headers browsers cannot send). */
   | 'app-only'
   /** A Stremio add-on without streams (catalog only). */
-  | 'no-streams';
+  | 'no-streams'
+  /** find() only: the source's lists are not downloaded yet (its first sync is running, was stopped or failed). Never
+   *  "not found": nothing was searched. */
+  | 'not-ready';
 
 export class SourceError extends Error {
   readonly reason: SourceErrorReason;
@@ -87,8 +90,8 @@ export interface Candidate {
   format?: Format;
   /** Same release family for the next episode (Stremio bingeGroup, provider series id). */
   group?: string;
-  /** Matched by id with an equal title (providers mis-tag ids), or by exact title and year. Only sure candidates are
-   *  played automatically. */
+  /** Matched by id with an equal title or an equal year (providers mis-tag ids), or by exact title and year. Only sure
+   *  candidates are played automatically. */
   sure: boolean;
 }
 
@@ -155,8 +158,8 @@ export interface Source {
   readonly entry: SourceEntry;
   /** The account allows a fixed number of streams at once (IPTV): a refusal may mean it is in use elsewhere. */
   readonly limited?: boolean;
-  /** Candidates for a movie or an episode, best first. Waits for the first sync if it is still running. Opens no
-   *  stream. */
+  /** Candidates for a movie or an episode, best first. Opens no stream. Throws SourceError 'not-ready' at once while a
+   *  source that keeps lists has none stored yet. */
   find(query: TitleQuery, signal: AbortSignal): Promise<Candidate[]>;
   /**
    * Builds the stream for a candidate key or a channel id, now. Call it only inside the `resolve` given to

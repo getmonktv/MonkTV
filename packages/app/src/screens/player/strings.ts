@@ -90,6 +90,18 @@ export const strings: Dict<PlayerStrings> = {
         title: 'None of your sources has this title',
         body: 'Pick a source on the title page, or add another source.',
       },
+      unsure: {
+        title: 'This may be a different title',
+        body: 'Your sources have something close, but not surely this. Pick it on the title page if it is.',
+      },
+      'not-ready': {
+        title: 'Your source is still loading',
+        body: 'Its list of movies and series has not loaded yet. Try again in a moment.',
+      },
+      'not-searched': {
+        title: 'Your sources could not be searched',
+        body: 'The title page shows why. Try again in a moment.',
+      },
       'in-use': {
         title: 'Your account is in use',
         body: 'Nothing was opened. Stop the stream on another device, or wait a few seconds, then try again.',
@@ -158,6 +170,18 @@ export const strings: Dict<PlayerStrings> = {
       'nothing-found': {
         title: 'Nessuna delle tue fonti ha questo titolo',
         body: 'Scegli una fonte nella pagina del titolo o aggiungine un’altra.',
+      },
+      unsure: {
+        title: 'Potrebbe essere un altro titolo',
+        body: 'Le tue fonti hanno qualcosa di simile, ma non per forza questo. Sceglilo nella pagina del titolo se è lui.',
+      },
+      'not-ready': {
+        title: 'La fonte sta ancora caricando',
+        body: 'Il suo elenco di film e serie non è ancora caricato. Riprova tra poco.',
+      },
+      'not-searched': {
+        title: 'Non è stato possibile cercare nelle tue fonti',
+        body: 'La pagina del titolo mostra perché. Riprova tra poco.',
       },
       'in-use': {
         title: 'L’account è in uso',

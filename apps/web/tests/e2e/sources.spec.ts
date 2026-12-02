@@ -326,6 +326,43 @@ test('S7. parental PIN: adult content needs the PIN to show', async ({ page }) =
   await shot(page, 'S7-parental');
 });
 
+test('S8. before its first sync a panel is never "not found": the title page says it is loading, then finds', async ({
+  page,
+}) => {
+  await openApp(page);
+  await resetStats();
+  // The panel's film list arrives only when the test lets it.
+  let release!: () => void;
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route(/action=get_vod_streams/, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await addSource(page, panelLink());
+  await expect(page.getByTestId('settings-form')).toHaveCount(0, { timeout: 30_000 });
+  await page.getByTestId('menu-home').click();
+  await page.getByTestId('home-info').click();
+  await expect(page.getByTestId('screen-title')).toBeVisible();
+  // Play: nothing to open yet, and the player says why.
+  await page.getByTestId('title-play').click();
+  await expect(page.getByTestId('player-error')).toContainText('Your source is still loading');
+  await shot(page, 'S8-play-not-ready');
+  await page.getByTestId('player-other').click();
+  await expect(page.getByTestId('title-sources-sheet')).toBeVisible();
+  await expect(page.getByTestId('title-src-group-0')).toContainText('Its list has not loaded yet');
+  await expect(page.getByTestId('title-src-empty')).toHaveCount(0);
+  await shot(page, 'S8-sources-not-ready');
+  // The sync ends: the open sheet searches again by itself.
+  release();
+  const candidate = page.locator('[data-testid^="title-src-0-"]').first();
+  await expect(candidate).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('title-src-group-0')).toContainText('found');
+  await shot(page, 'S8-sources-after-sync');
+  expect((await stats()).streamOpens).toBe(0);
+});
+
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

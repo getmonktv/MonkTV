@@ -19,8 +19,18 @@ import { channelKey, titleKey, type UserStore } from '../state/user';
 
 /** What the UI says when playing stops; strings in play/strings.ts. 'refused-shared': refused by a source whose account
  *  allows a fixed number of streams (Source.limited), so it may be in use elsewhere. 'in-use': the account looked full
- *  before anything was opened, and the user chose Cancel. */
-export type PlayMessage = FailReason | 'no-sources' | 'nothing-found' | 'refused-shared' | 'in-use';
+ *  before anything was opened, and the user chose Cancel. When a title walk opened nothing: 'unsure', only candidates
+ *  that may be another title; 'not-ready', a source has not downloaded its lists yet; 'not-searched', a source could not
+ *  search; 'nothing-found', every source searched and found nothing. */
+export type PlayMessage =
+  | FailReason
+  | 'no-sources'
+  | 'nothing-found'
+  | 'unsure'
+  | 'not-ready'
+  | 'not-searched'
+  | 'refused-shared'
+  | 'in-use';
 
 export type Playing =
   | {
@@ -345,14 +355,27 @@ export function createPlayController(d: PlayDeps): PlayController {
     const startAt = fromStart ? undefined : d.user.resumeAt(userKey);
     const unchecked = new Set<string>();
     let lastFailure: { reason: FailReason; detail: string } | undefined;
+    /** Why nothing opened when no open failed: never "nothing found" for a source that did not search, or found
+     *  something it did not play by itself. */
+    let unsure = false,
+      unplayable = false,
+      notReady = false,
+      notSearched = false;
     try {
       for (let i = 0; i < list.length; i++) {
         // Source #i is tried only after its own answer, whatever the others answered meanwhile.
         const r = await Promise.race([results[i]!.promise, aborted]);
         if (g !== gen || r === 'aborted') return superseded(g);
-        if (!r || !('candidates' in r)) continue;
+        if (!r || !('candidates' in r)) {
+          if (r && r.error.reason === 'not-ready') notReady = true;
+          else notSearched = true;
+          continue;
+        }
         const source = list[i]!;
         note(source);
+        for (const c of r.candidates)
+          if (!c.sure) unsure = true;
+          else if (!usable(c)) unplayable = true;
         let cands = r.candidates.filter(usable);
         if (last && last.sourceId === source.entry.id) {
           const rank = (c: Candidate): number =>
@@ -409,7 +432,19 @@ export function createPlayController(d: PlayDeps): PlayController {
       ctl.abort();
       if (walk === ctl) walk = undefined;
     }
-    return lastFailure ? fail(g, lastFailure.reason, lastFailure.detail) : fail(g, 'nothing-found');
+    if (lastFailure) return fail(g, lastFailure.reason, lastFailure.detail);
+    return fail(
+      g,
+      unsure
+        ? 'unsure'
+        : unplayable
+          ? 'unsupported'
+          : notReady
+            ? 'not-ready'
+            : notSearched
+              ? 'not-searched'
+              : 'nothing-found',
+    );
   }
 
   async function single(

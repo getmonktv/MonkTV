@@ -168,12 +168,23 @@ describe('a synced playlist', () => {
 });
 
 describe('a first sync', () => {
-  it('find waits for it instead of answering empty', async () => {
+  it('find says not-ready at once until the lists are stored, never "nothing found"', async () => {
     const src = await openSource(await add({ url: `${m.url}/lists/18-xtream-shapes.m3u` }));
+    const q = { type: 'movie' as const, titles: ['Movie Form'], year: 2020 };
+    const ep = { type: 'series' as const, titles: ['Movie Form'], season: 1, episode: 1 };
+    const notReady = (p: Promise<unknown>) =>
+      p.then(
+        () => 'ok',
+        (e: SourceError) => e.reason,
+      );
+    m.reset();
+    expect(await notReady(src.find(q, signal()))).toBe('not-ready');
+    expect(await notReady(src.find(ep, signal()))).toBe('not-ready');
+    expect(m.stats().requests).toEqual([]);
     const sync = src.sync!(signal());
-    const found = await src.find({ type: 'movie', titles: ['Movie Form'], year: 2020 }, signal());
-    expect(found).toMatchObject([{ key: 'm:1000001.mp4', sure: true, format: 'mp4' }]);
+    expect(await notReady(src.find(q, signal()))).toBe('not-ready');
     await sync;
+    expect(await src.find(q, signal())).toMatchObject([{ key: 'm:1000001.mp4', sure: true, format: 'mp4' }]);
   });
 });
 

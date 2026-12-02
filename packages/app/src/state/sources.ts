@@ -22,7 +22,8 @@ export interface SourcesState {
   guides: number;
 }
 
-export type SyncFailure = SourceErrorReason | 'other';
+/** 'not-ready' is find()'s only. */
+export type SyncFailure = Exclude<SourceErrorReason, 'not-ready'> | 'other';
 
 export interface SourcesStore extends StoreApi<SourcesState> {
   load(): Promise<void>;
@@ -75,7 +76,7 @@ function uniqueName(name: string, entries: readonly SourceEntry[]): string {
 const reasonOf = (e: unknown): SyncFailure => {
   const r = e && typeof e === 'object' ? (e as { reason?: unknown }).reason : undefined;
   return typeof r === 'string' && /^(auth|expired|unreachable|not-a-source|blocked-here|app-only|no-streams)$/.test(r)
-    ? (r as SourceErrorReason)
+    ? (r as SyncFailure)
     : 'other';
 };
 

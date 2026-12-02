@@ -480,6 +480,28 @@ describe('language (items 10, 11)', () => {
     expect(d.overview).not.toMatch(/^EN /);
   });
 
+  it('aka: every title TMDB sent, so sources named in another language match (item 15)', async () => {
+    patch = (p, j) =>
+      p === 'movie/10003'
+        ? {
+            ...j,
+            translations: {
+              translations: j.translations.translations.concat([
+                { iso_639_1: 'de', iso_3166_1: 'DE', data: { title: 'Die Brücke' } },
+                { iso_639_1: 'it', iso_3166_1: 'CH', data: { title: 'La Ponte Infinito Ombra' } },
+              ]),
+            },
+          }
+        : j;
+    const en = await createCatalog({ tmdbKey: KEY, language: 'en-US' }).title('tmdb:movie:10003', signal());
+    expect(en.name).toBe('English La Ponte Infinito Ombra');
+    expect(en.aka).toContain('La Ponte Infinito Ombra');
+    expect(en.aka).toContain('Die Brücke');
+    expect(en.aka).not.toContain(en.name);
+    expect(new Set(en.aka).size).toBe(en.aka!.length);
+    expect(en.aka!.every((x) => !!x)).toBe(true);
+  });
+
   it('episodes: English fills only empty fields, with one more request per season at most', async () => {
     const seasons = (): string[] => urls.filter((u) => /tv\/\d+\/season\//.test(u));
     // Series 2 of the mock (tmdb 200006) has no Italian episodes: "Episodio N" and no overview.

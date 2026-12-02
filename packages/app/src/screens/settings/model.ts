@@ -13,7 +13,7 @@ import {
 import { groupHidden, orderNames, type GroupPrefs, type Settings } from '../../state/settings';
 import { groupMatch } from '../live/model';
 
-export type AddErrorKey = SourceErrorReason | 'empty' | 'missing' | 'other';
+export type AddErrorKey = Exclude<SourceErrorReason, 'not-ready'> | 'empty' | 'missing' | 'other';
 /** Sign-in fields; 'playlist' is a question, not a field. */
 export type Need = 'user' | 'pass' | 'mac';
 

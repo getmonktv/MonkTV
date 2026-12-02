@@ -4,6 +4,7 @@ import { platform } from '@monktv/platform';
 import { gzipSync } from 'fflate';
 // @ts-ignore -- Node module; this package has no Node types
 import { readFileSync, readdirSync } from 'node:fs';
+import { titleFields } from '../src/core/library';
 import { cleanTitle, matchRule, tagsOf, wanted } from '../src/core/match';
 import {
   brand,
@@ -281,6 +282,62 @@ describe('match', () => {
       matchRule(wanted({ type: 'movie', titles: ['Rocky 2'] }), { tmdb: 0, title: 'rocky 3', year: 0 }),
     ).toBeUndefined();
     expect(wanted({ type: 'movie', titles: ['Рокки 2'] }).titles.size).toBe(0);
+  });
+
+  // Rows shaped like a real Italian panel's get_vod_streams (no `year` key; the year only in the name; tmdb a string,
+  // '' or an int), against the queries the title page builds with TMDB it-IT or Cinemeta (English titles only).
+  describe('an Italian panel', () => {
+    const rule = (q: Parameters<typeof wanted>[0], name: string, tmdb?: string | number) => {
+      const f = titleFields(name, undefined, Number(tmdb) || undefined);
+      return matchRule(wanted(q), { tmdb: f.tmdb || 0, title: f.title, year: f.year || 0 });
+    };
+    const f4 = { type: 'movie' as const, tmdb: 617126, year: 2025 };
+
+    it('the same id and the same year are sure, whatever the title', () => {
+      const it = { ...f4, titles: ['I Fantastici 4 - Gli inizi', 'The Fantastic 4: First Steps'] };
+      expect(rule(it, 'I Fantastici Quattro - Gli inizi (2025) FHD', '617126')).toBe('sure');
+      expect(rule(it, 'I Fantastici Quattro - Gli inizi (2026) FHD', '617126')).toBe('possible');
+      expect(rule(it, 'I Fantastici Quattro - Gli inizi', '617126')).toBe('possible');
+      expect(rule(it, 'I Fantastici Quattro - Gli inizi (2025) FHD', '999')).toBeUndefined();
+      // Cinemeta: English titles only, the id from moviedb_id.
+      const cm = { ...f4, titles: ['The Fantastic 4: First Steps'] };
+      expect(rule(cm, 'I Fantastici Quattro - Gli inizi (2025) FHD', 617126)).toBe('sure');
+      expect(
+        rule(
+          { type: 'movie', tmdb: 128, titles: ['Princess Mononoke'], year: 1997 },
+          'Principessa Mononoke (1997)',
+          '128',
+        ),
+      ).toBe('sure');
+      expect(
+        rule(
+          { type: 'movie', tmdb: 597, titles: ['Titanic'], year: 1997 },
+          'Titanic - Extended Edition (1997) FHD',
+          597,
+        ),
+      ).toBe('sure');
+    });
+
+    it('stays possible without the year, and without any id', () => {
+      expect(rule({ type: 'movie', tmdb: 8587, titles: ['The Lion King'], year: 1994 }, 'Il Re Leone - ', '8587')).toBe(
+        'possible',
+      );
+      expect(rule({ type: 'movie', tmdb: 807, titles: ['Seven', 'Se7en'], year: 1995 }, 'Seven', '')).toBe('possible');
+      // A duplicate TMDB id a year off: an accepted miss.
+      expect(
+        rule({ type: 'series', tmdb: 2490, titles: ['The IT Crowd'], year: 2006 }, 'The IT Crowd (2007)', '43207'),
+      ).toBeUndefined();
+    });
+
+    it('reads a year after a final dash', () => {
+      expect(cleanTitle('Verity - 2026')).toMatchObject({ title: 'verity', year: 2026 });
+      expect(cleanTitle('Verity - 2026 FHD')).toMatchObject({ title: 'verity', year: 2026 });
+      expect(cleanTitle('Hunger Games - ')).toMatchObject({ title: 'hunger games' });
+      expect(cleanTitle('Hunger Games - ').year).toBeUndefined();
+      expect(cleanTitle('Blade Runner 2049 (2017)')).toMatchObject({ title: 'blade runner 2049', year: 2017 });
+      expect(cleanTitle('Space Odyssey - 2999').year).toBeUndefined();
+      expect(rule({ type: 'movie', tmdb: 1, titles: ['Verity'], year: 2026 }, 'Verity - 2026', '')).toBe('sure');
+    });
   });
 });
 

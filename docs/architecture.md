@@ -42,7 +42,12 @@ Only by **package export conditions**, never by runtime checks on the platform o
   `#PLAYLIST:`, Jellyfin `ServerName`), else the brand of its host, never the host. The title page calls
   `findAll` and shows every candidate grouped by source in user order. Play walks the sure, supported candidates in user
   order, one `playback.open` each: after `not-found` or `unsupported` try the next candidate, after `network` skip to the
-  next source, stop on `refused`, `busy`, `in-use`, `offline` or superseded and tell the user.
+  next source, stop on `refused`, `busy`, `in-use`, `offline` or superseded and tell the user. When nothing opened it
+  never says "not found" for a source that could not search (`not-ready` before its first sync, an error, a timeout)
+  or that found only uncertain or unplayable candidates: it says which, and the title page lists them. A candidate is
+  sure with the same TMDB id and the same title or year, or with no id, the same title and year; titles come from
+  every TMDB translation, so a panel named in Italian matches an English app; on Cinemeta its `moviedb_id` and the
+  year do.
 - **Home** shows its rows in the user's order (Settings › Home): built-in rows move but stay; the user's own rows
   (TMDB filters, a TMDB or MDBList list, up to 20) are added, edited and removed. The first rows warm in that order
   before the first frame. The hero is picked once per app start from the Top 10 and trending rows, never one of the

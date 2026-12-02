@@ -51,7 +51,7 @@ export interface Person {
 
 /** Both `tmdb` and `imdb` are filled whenever the provider knows them. */
 export interface TitleDetail extends Title {
-  /** Other known titles (e.g. English), used to match sources by name. */
+  /** Other known titles, used to match sources by name: English, the original, then every translation TMDB has. */
   aka?: string[];
   /** Minutes. */
   runtime?: number;
