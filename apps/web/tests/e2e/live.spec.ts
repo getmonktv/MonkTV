@@ -1,7 +1,6 @@
 // Live, the Guide, Search and the live player as a user meets them: by taps on a phone (390×844, @phone: also WebKit as
 // an iPhone) and by remote keys at 1920×1080. Every test that plays ends with at most one stream at the mock.
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
-import { join } from 'node:path';
 import {
   PASS,
   USER,
@@ -16,12 +15,9 @@ import {
   resetStats,
   shot,
   stats,
-  THEME,
 } from './helpers';
 
 const nowSec = (): number => Math.floor(Date.now() / 1000);
-/** Where helpers.ts puts its shots (for one taken without settling). */
-const SHOTS = process.env.MONKTV_E2E_SHOTS || join(process.cwd(), 'test-results', 'e2e-shots');
 const oneStream = async (): Promise<void> => expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
 /** Catch-up streams the mock opened. */
 const timeshifts = async (): Promise<number> =>
@@ -831,7 +827,7 @@ test.describe('loading', () => {
         );
       if (seen) {
         // The shot as it is: settling would wait for the slowed page.
-        await page.screenshot({ path: join(SHOTS, `e2e-${name}${THEME ? `-${THEME}` : ''}.png`) });
+        await shot(page, name, false);
         await slow(page, 1);
         await expect(page.getByTestId(section === 'live' ? 'live-row-0' : 'guide-row-0')).toBeVisible({
           timeout: 30_000,

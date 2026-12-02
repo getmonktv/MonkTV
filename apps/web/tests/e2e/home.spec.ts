@@ -416,8 +416,6 @@ test.describe('launch screen', () => {
       // As big as the phones' launch logo: 60 % of the width, at most 48 % of the height; centred.
       expect(Math.round(box.width)).toBe(Math.round(Math.min(w * 0.6, h * 0.48)));
       expect(Math.abs(box.x + box.width / 2 - w / 2)).toBeLessThan(2);
-      await page.screenshot({
-        path: `${process.env.MONKTV_E2E_SHOTS || 'test-results/e2e-shots'}/e2e-S2-splash-${w}.png`,
-      });
+      await shot(page, `S2-splash-${w}`, false);
     });
 });

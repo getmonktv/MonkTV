@@ -96,7 +96,10 @@ export function Segmented<T extends string>({
                 >
                   <Pill on={on} radius={u.radius.pill} />
                   {o.icon && icons ? (
-                    <Icon name={o.icon} size={u.stacked ? 22 : u.px(32)} color={on ? color.ink : color.bone} />
+                    // A View, not the bare icon: on the DOM the absolute pill paints over unpositioned content.
+                    <View>
+                      <Icon name={o.icon} size={u.stacked ? 22 : u.px(32)} color={on ? color.ink : color.bone} />
+                    </View>
                   ) : (
                     <Text
                       variant="caption"

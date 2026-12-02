@@ -13,8 +13,17 @@ import { rowTitle } from '../../i18n/rows';
 import { nav, type Params } from '../../nav';
 import { player, playStrings, type Zap } from '../../play';
 import { platform } from '../../platform';
-import { openTitle, sources, useCatalog, user, useSettings, useUser, type UserEntry } from '../../state';
-import { recentHeroes, rememberHero } from '../../state/app';
+import {
+  openTitle,
+  recentHeroes,
+  rememberHero,
+  sources,
+  useCatalog,
+  user,
+  useSettings,
+  useUser,
+  type UserEntry,
+} from '../../state';
 import {
   FocusGroup,
   Row,

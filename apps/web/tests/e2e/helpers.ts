@@ -27,8 +27,9 @@ export async function settle(page: Page): Promise<void> {
     { timeout: 5000 },
   );
 }
-export async function shot(page: Page, name: string): Promise<void> {
-  await settle(page);
+/** A screenshot named after the test (and the theme). `rest: false` takes it as it is, e.g. a skeleton or a splash. */
+export async function shot(page: Page, name: string, rest = true): Promise<void> {
+  if (rest) await settle(page);
   await page.screenshot({ path: join(SHOTS, `e2e-${name}${THEME ? `-${THEME}` : ''}.png`) });
 }
 

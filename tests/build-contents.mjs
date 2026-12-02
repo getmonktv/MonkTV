@@ -19,27 +19,30 @@ const MARK = {
     ['webOS relaunch', /webOSRelaunch/],
     ['webOS Back key', /GoBack|[{,]461:/],
   ],
-  web: [['Wake Lock', /wakeLock/]],
+  // Only the web build plays YouTube trailers: TV apps run from file://, which YouTube refuses.
+  web: [
+    ['Wake Lock', /wakeLock/],
+    ['YouTube driver', /iframe_api|youtube-nocookie/],
+  ],
 };
 // Native-only modules (platform's Picture is expo-image on native, an <img> elsewhere; the launch screen is the
-// system's), the native animation kit (CSS runs the web and TVs), Liquid Glass (iOS) and the WebView (trailers on
-// phones).
+// system's; the WebView plays trailers on phones), the native animation kit (CSS runs the web and TVs) and Liquid
+// Glass (iOS).
 const NATIVE_MARK = [
   ['expo-image', /ExpoImage/],
   ['expo-splash-screen', /ExpoSplashScreen/],
+  ['react-native-webview', /RNCWebView/],
 ];
 const NATIVE_ONLY = [
   ...NATIVE_MARK,
   ['Animated (native kit)', /createAnimatedComponent|useNativeDriver/],
   ['expo-glass-effect', /ExpoGlassEffect/],
-  ['react-native-webview', /RNCWebView|ReactNativeWebView/],
+  ['react-native-webview', /ReactNativeWebView/],
 ];
-// Only the web build may play YouTube trailers: TV apps run from file://, which YouTube refuses.
-const YOUTUBE = ['YouTube driver', /iframe_api|youtube-nocookie/];
 const DENY = {
   web: [...MARK.tizen, ...MARK.webos, ...NATIVE_ONLY],
-  tizen: [...MARK.webos, ...MARK.web, ...NATIVE_ONLY, YOUTUBE],
-  webos: [...MARK.tizen, ...MARK.web, ...NATIVE_ONLY, YOUTUBE],
+  tizen: [...MARK.webos, ...MARK.web, ...NATIVE_ONLY],
+  webos: [...MARK.tizen, ...MARK.web, ...NATIVE_ONLY],
 };
 // Liquid Glass is an Apple module: in the iOS bundle, never needed on Android.
 const GLASS = ['expo-glass-effect', /ExpoGlassEffect/];
@@ -92,7 +95,7 @@ if (existsSync(NATIVE_DIST)) {
     if (errs.length) {
       failed++;
       console.error(`FAIL native ${os}:\n  ${errs.join('\n  ')}`);
-    } else console.log(`ok   native ${os}: expo-image, the splash screen, no web engines or DOM storage`);
+    } else console.log(`ok   native ${os}: expo-image, the splash screen, the WebView, no web engines or DOM storage`);
   }
 } else console.log('skip native: no export (pnpm native:export)');
 

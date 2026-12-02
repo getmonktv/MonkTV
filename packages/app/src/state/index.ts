@@ -5,7 +5,18 @@ import type { Settings } from './settings';
 import type { SourcesState } from './sources';
 import type { UserState } from './user';
 
-export { settings, sources, user, getCatalog, useCatalog, startApp, openTitle, openedTitle } from './app';
+export {
+  settings,
+  sources,
+  user,
+  getCatalog,
+  useCatalog,
+  startApp,
+  openTitle,
+  openedTitle,
+  recentHeroes,
+  rememberHero,
+} from './app';
 export {
   DEFAULT_SETTINGS,
   MAX_CUSTOM,

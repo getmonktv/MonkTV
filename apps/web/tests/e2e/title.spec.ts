@@ -96,7 +96,8 @@ test.describe('phone', () => {
     await expect.poll(() => page.locator('[data-testid="title-cast"] img').count()).toBeGreaterThan(3);
     await expect(page.getByTestId('title-cast-initials-0')).toHaveText('KR');
     await expect(page.getByTestId('title-cast-initials-0').locator('xpath=..').locator('img')).toHaveCount(0);
-    await expect(page.getByTestId('title-trailer')).toHaveCount(0); // no trailer engine in this build yet
+    // The web build has the trailer engine, and the mock's titles have trailers.
+    await expect(page.getByTestId('title-trailer')).toBeVisible();
     await shot(page, '10p-title-top');
 
     const before = await scroller(page);
@@ -192,7 +193,7 @@ test.describe('TV', () => {
     // Not Play: it has the focus, which lifts it.
     expect((await rect(page, '[data-testid="title-sources"]')).y).toBeGreaterThanOrEqual(box.y + box.h + 24);
     expect(await covered(page)).toBe(0);
-    await expect(page.getByTestId('title-trailer')).toHaveCount(0); // no trailer engine in this build yet
+    await expect(page.getByTestId('title-trailer')).toBeVisible();
     await shot(page, '10t-title-tv');
   });
 

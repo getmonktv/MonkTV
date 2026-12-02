@@ -1,5 +1,5 @@
 // Cards: a 2:3 poster (optionally ranked) and a 16:9 wide card with a caption and progress. No shadows; radius 6.
-import { memo, useCallback, type ReactElement } from 'react';
+import { memo, useCallback, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Gradient } from '../platform';
 import { Chip } from './Chip';
@@ -103,6 +103,9 @@ export const Card = memo(function Card({
   const moved = useLift(u, focused, pressed, true);
   const size = shape === 'wide' ? u.wide : u.poster;
   const mark = shape === 'wide' && color.dark ? item.mark : undefined;
+  // The caption keeps the title until the logo has painted: a logo that fails or is slow leaves the name, as in Logo.
+  const [marked, setMarked] = useState<string | undefined>();
+  const markOn = !!mark && marked === mark;
   const art = (
     // A channel logo sits on the media palette's stone: logos are mostly white.
     <View style={[st.art, size, item.logo ? { backgroundColor: media.stone } : null]}>
@@ -134,6 +137,7 @@ export const Card = memo(function Card({
               height={st.mark.height}
               fit="contain"
               position="bottom left"
+              onLoad={() => setMarked(mark)}
             />
           </View>
         </>
@@ -186,7 +190,7 @@ export const Card = memo(function Card({
         </View>
         {shape === 'wide' ? (
           <View style={st.caption}>
-            {mark ? null : (
+            {markOn ? null : (
               <Text variant="caption" tone={focused ? 'bone' : 'ash'} numberOfLines={1}>
                 {item.title}
               </Text>

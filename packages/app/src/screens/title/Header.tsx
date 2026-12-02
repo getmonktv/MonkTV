@@ -57,11 +57,13 @@ function Tile({
       style={[{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: u.radius.poster }, moved as object]}
     >
       <Icon name={icon} size={26} color={on ? color.bone : color.ash} />
+      {/* Two lines always: the row keeps its height whichever actions the detail brings (Trailer) and however their
+          labels wrap, so nothing below it moves when the detail arrives. */}
       <Text
         variant="caption"
         tone={on ? 'bone' : 'ash'}
         numberOfLines={2}
-        style={{ marginTop: 6, textAlign: 'center' }}
+        style={{ marginTop: 6, textAlign: 'center', minHeight: (u.type.caption.lineHeight as number) * 2 }}
       >
         {label}
       </Text>
