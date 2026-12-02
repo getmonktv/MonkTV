@@ -10,10 +10,12 @@ import {
   holdStream,
   openApp,
   openSection,
+  panelLink,
   press,
   resetStats,
   shot,
   stats,
+  waitSynced,
 } from './helpers';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
@@ -44,18 +46,20 @@ test('2. a title without sources asks to add one', async ({ page }) => {
   await expect(page.getByTestId('title-add-sheet')).toBeVisible();
   await expect(page.getByTestId('title-add-sheet')).toContainText('Add a source to watch');
   await shot(page, '02-title-no-source');
-  // Its button leads to Settings with the add form open.
+  // Its button opens the add form, a page of its own: no menu, the focus on the link.
   expect(await focusedTestId(page)).toBe('title-add-go');
   await press(page, 'Enter', 1, 600);
-  await expect(page.getByTestId('screen-settings')).toBeVisible();
-  await expect(page.getByTestId('settings-add-sheet')).toBeVisible();
-  // Back closes the form (the focus goes to Add a source), then steps out of the pane, then returns to the title.
-  await press(page, 'Escape', 1, 400);
-  await expect(page.getByTestId('settings-add-sheet')).toHaveCount(0);
-  await expect.poll(() => focusedTestId(page)).toBe('settings-add');
-  await press(page, 'Escape', 1, 400);
-  expect(await focusedTestId(page)).toBe('settings-tab-sources');
+  await expect(page.getByTestId('settings-form')).toBeVisible();
+  await expect(page.getByTestId('menu-home')).toHaveCount(0);
+  await shot(page, '02-add-form');
+  // Not a TV: the keyboard is on the link at once. Back closes the keyboard, then one more leaves the form for the
+  // title.
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe('add-url');
+  await press(page, 'Escape', 1, 300);
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? null)).toBe(null);
+  await expect(page.getByTestId('settings-form')).toBeVisible();
   await press(page, 'Escape', 1, 600);
+  await expect(page.getByTestId('settings-form')).toHaveCount(0);
   await expect(page.getByTestId('screen-title')).toBeVisible();
 });
 
@@ -63,9 +67,9 @@ test('3. Settings: paste the panel link, the source is added and syncs', async (
   await openApp(page);
   await resetStats();
   await page.getByTestId('menu-settings').click();
-  await expect(page.getByTestId('settings-sources')).toContainText('Add a source to watch');
+  await expect(page.getByTestId('settings-sources')).toContainText('No sources yet');
   await page.getByTestId('settings-add').click();
-  await expect(page.getByTestId('settings-add-sheet')).toBeVisible();
+  await expect(page.getByTestId('settings-form')).toBeVisible();
   await addPanel(page, 'keys');
   await expect(page.getByTestId('src-0')).toContainText('Xtream');
   const s = await stats();
@@ -168,11 +172,13 @@ test('8. every section by remote keys, Back restores the focus, Back at the root
   await openSection(page, 'settings');
   await expect(page.getByTestId('screen-settings')).toBeVisible();
   await page.waitForTimeout(400);
-  // Tabs: Down moves through the sections, Right enters the pane.
+  // Tabs: Down moves through the categories, Right enters the pane.
   await press(page, 'ArrowDown', 2, 400);
-  await expect(page.getByTestId('settings-playback')).toBeVisible();
-  expect(await focusedTestId(page)).toBe('settings-tab-playback');
+  await expect(page.getByTestId('settings-languages')).toBeVisible();
+  expect(await focusedTestId(page)).toBe('settings-tab-languages');
   await press(page, 'ArrowRight', 1, 300);
+  expect(await focusedTestId(page)).toBe('settings-lang-auto');
+  await press(page, 'ArrowDown', 3, 250);
   expect(await focusedTestId(page)).toBe('settings-audio');
   await press(page, 'Enter', 1, 400);
   await expect(page.getByTestId('settings-choice')).toBeVisible();
@@ -181,7 +187,7 @@ test('8. every section by remote keys, Back restores the focus, Back at the root
   await expect(page.getByTestId('settings-choice')).toHaveCount(0);
   expect(await focusedTestId(page)).toBe('settings-audio');
   await press(page, 'Escape', 1, 300);
-  expect(await focusedTestId(page)).toBe('settings-tab-playback');
+  expect(await focusedTestId(page)).toBe('settings-tab-languages');
 
   await openSection(page, 'home');
   await expect(page.getByTestId('screen-home')).toBeVisible();
@@ -415,10 +421,15 @@ test.describe('phone', () => {
     expect(go.y + go.height).toBeLessThanOrEqual(844);
     await shot(page, '09-phone-add-sheet');
     await page.getByTestId('title-add-go').click();
-    await expect(page.getByTestId('settings-add-sheet')).toBeVisible();
-    // Settings pushed over the title: its tab is the active one.
-    await expect(page.getByTestId('menu-settings')).toHaveAttribute('aria-selected', 'true');
-    await addPanel(page, 'keys');
+    // The form is a page of its own, over the title: no tabs.
+    await expect(page.getByTestId('settings-form')).toBeVisible();
+    await expect(page.getByTestId('menu-home')).toHaveCount(0);
+    await page.getByTestId('add-url').fill(panelLink());
+    await shot(page, '09-phone-form');
+    await page.getByTestId('add-go').click();
+    // Added: back on the title.
+    await expect(page.getByTestId('screen-title')).toBeVisible({ timeout: 30_000 });
+    await waitSynced(page);
     await shot(page, '09-phone-settings');
 
     for (const id of ['movies', 'series', 'search'] as const) {

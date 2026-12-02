@@ -1,113 +1,158 @@
-// The Sources pane: one ordered list (IPTV, servers and Stremio add-ons alike), and the add / edit / remove overlays.
-// Rows are keyed and focus-keyed by position, so moving a source keeps the focus on the same control of the row it went to.
-import { memo, useEffect, useRef, useState, type ReactElement } from 'react';
+// Sources: the ordered list (one row per source: its body opens the source's page, its switch turns it on or off), the
+// page of one source (state, name, link, guide, groups, order, remove) with its dialogs, and the page of its channel
+// groups (hide and order). Rows are keyed and focus-keyed by position; a page names its source by id.
+import { memo, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
-import type { Account, SourceEntry } from '@monktv/sources';
-import { formatDate, formatTime, useLang } from '../../i18n';
+import type { Account, Channel, Source, SourceEntry } from '@monktv/sources';
+import { formatDate, formatShortDate, formatTime, plural, useLang, useStrings, type Lang } from '../../i18n';
+import { nav } from '../../nav';
 import { platform } from '../../platform';
-import { sources, useSources } from '../../state';
-import type { SyncFailure } from '../../state/sources';
+import { settings, sources, useSettings, useSources } from '../../state';
+import { moveGroup, type GroupPrefs } from '../../state/settings';
 import {
   Button,
-  Chip,
   Dialog,
-  IconButton,
-  ScrollPage,
+  EmptyState,
+  FocusList,
+  Focusable,
+  Icon,
+  Line,
+  Pressable,
+  Ring,
   Sheet,
+  Switch,
   Text,
   TextField,
-  focusIfLost,
-  setFocus,
+  color,
+  createListFocus,
+  lineStyles,
   toast,
   useUi,
   veil,
 } from '../../ui';
-import { Actions, PaneHead, SwitchButton, styles } from './controls';
-import { accountLine, addErrorKey, addInput, syncDay, type AddErrorKey, type AddForm, type Need } from './model';
-import type { SettingsStrings } from './strings';
+import { shellStrings } from '../../shell/strings';
+import { useInitialFocus } from '../../shell/screen';
+import { Actions, ChoiceSheet, Page, Section } from './controls';
+import {
+  ADD_KEY,
+  SHIFT_STEPS,
+  accountLine,
+  filterGroups,
+  groupRows,
+  rowState,
+  shiftLabel,
+  sourcesValue,
+  syncDay,
+  toggleHidden,
+  type GroupRow,
+} from './model';
+import { strings, type SettingsStrings } from './strings';
 
-/** When each source last synced (the sources store keeps it in kv). Read again after every sync. */
-function useLastSync(syncing: string | undefined): Readonly<Record<string, number>> {
-  const [last, setLast] = useState<Readonly<Record<string, number>>>({});
+/** Opens another settings page; `from` is the control the focus comes back to. */
+export type Go = (to: { page: string; id?: string }, from: string) => void;
+
+const after = (f: () => void): void => {
+  requestAnimationFrame(() => requestAnimationFrame(f));
+};
+
+/** The opened Source of an entry. */
+function useSource(entry: SourceEntry | undefined): Source | undefined {
+  const [source, setSource] = useState<Source | undefined>();
   useEffect(() => {
-    if (syncing) return undefined;
+    if (!entry) return undefined;
     let live = true;
-    platform.kv.get<Record<string, number>>('app:sync').then(
-      (v) => {
-        if (live) setLast(v ?? {});
+    sources.open(entry).then(
+      (s) => {
+        if (live) setSource(s);
       },
       () => undefined,
     );
     return () => {
       live = false;
     };
-  }, [syncing]);
-  return last;
+  }, [entry]);
+  return source;
 }
 
-/** What the source knows about its account (end date, streams allowed), read again after every sync. */
-function useAccount(entry: SourceEntry, syncing: boolean): Account | undefined {
-  const [account, setAccount] = useState<Account | undefined>();
+/** What each source knows about its account (end date, streams allowed), read again after every sync. */
+function useAccounts(entries: readonly SourceEntry[]): Readonly<Record<string, Account | undefined>> {
+  const syncing = useSources((s) => s.syncing);
+  const [accounts, setAccounts] = useState<Readonly<Record<string, Account | undefined>>>({});
   useEffect(() => {
     if (syncing) return undefined;
     let live = true;
-    sources
-      .open(entry)
-      .then((s) => s.account?.())
-      .then(
-        (a) => {
-          if (live) setAccount(a);
-        },
-        () => undefined,
-      );
+    void Promise.all(
+      entries.map((e) =>
+        sources
+          .open(e)
+          .then((s) => s.account?.())
+          .then(
+            (a) => [e.id, a] as const,
+            () => [e.id, undefined] as const,
+          ),
+      ),
+    ).then((list) => {
+      if (!live) return;
+      const out: Record<string, Account | undefined> = {};
+      for (const [id, a] of list) out[id] = a;
+      setAccounts(out);
+    });
     return () => {
       live = false;
     };
-  }, [entry, syncing]);
-  return account;
+  }, [entries, syncing]);
+  return accounts;
 }
 
-const after = (f: () => void): void => {
-  requestAnimationFrame(() => requestAnimationFrame(f));
-};
+/** The root's Sources value: "None", the count, or "{n} to check" in ember. */
+export function useSourcesValue(t: SettingsStrings): { text: string; tone: 'ash' | 'ember' } {
+  const entries = useSources((s) => s.entries);
+  const failed = useSources((s) => s.failed);
+  const v = sourcesValue(entries, failed, useAccounts(entries), Date.now());
+  if (!v.count) return { text: t.sourcesNone, tone: 'ash' };
+  if (v.check) return { text: t.sourcesCheck.replace('{n}', String(v.check)), tone: 'ember' };
+  return { text: String(v.count), tone: 'ash' };
+}
 
-export const ADD_KEY = 'settings-add';
+// ── The list ──
 
-export function SourcesPane({
-  t,
-  onAdd,
-  onEdit,
-  onRemove,
-}: {
-  t: SettingsStrings;
-  onAdd(): void;
-  onEdit(pos: number): void;
-  onRemove(pos: number): void;
-}): ReactElement {
+export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactElement {
+  const u = useUi();
   const entries = useSources((s) => s.entries);
   const syncing = useSources((s) => s.syncing);
   const failed = useSources((s) => s.failed);
-  const last = useLastSync(syncing);
+  const accounts = useAccounts(entries);
+  const add = (): void => go({ page: 'add' }, ADD_KEY);
+  if (!entries.length)
+    return (
+      <EmptyState
+        title={t.emptyTitle}
+        body={t.emptyBody}
+        action={{ label: t.add, icon: 'plus', focusKey: ADD_KEY, testID: ADD_KEY, onPress: add }}
+        style={{ paddingHorizontal: 0 }}
+        testID="settings-sources"
+      />
+    );
   return (
     <View testID="settings-sources">
-      <PaneHead body={entries.length ? t.sourcesBody : t.noSources} />
+      <Line icon="plus" label={t.add} focusKey={ADD_KEY} testID={ADD_KEY} onPress={add} />
+      {entries.length > 1 ? (
+        <Text variant="caption" tone="ash" style={{ marginTop: u.stacked ? 12 : u.px(24), marginBottom: 8 }}>
+          {t.orderNote}
+        </Text>
+      ) : null}
       {entries.map((e, i) => (
         <SourceRow
           key={i}
           pos={i}
           entry={e}
-          count={entries.length}
           t={t}
           syncing={syncing === e.id}
-          failed={failed[e.id]}
-          last={last[e.id]}
-          onEdit={onEdit}
-          onRemove={onRemove}
+          failed={!!failed[e.id]}
+          account={accounts[e.id]}
+          go={go}
         />
       ))}
-      <Actions top={entries.length > 0}>
-        <Button primary icon="plus" label={t.add} focusKey={ADD_KEY} testID={ADD_KEY} onPress={onAdd} />
-      </Actions>
     </View>
   );
 }
@@ -115,481 +160,739 @@ export function SourcesPane({
 const SourceRow = memo(function SourceRow({
   pos,
   entry,
-  count,
   t,
   syncing,
   failed,
-  last,
-  onEdit,
-  onRemove,
+  account,
+  go,
 }: {
   pos: number;
   entry: SourceEntry;
-  count: number;
   t: SettingsStrings;
   syncing: boolean;
-  failed: SyncFailure | undefined;
-  last: number | undefined;
-  onEdit(pos: number): void;
-  onRemove(pos: number): void;
+  failed: boolean;
+  account: Account | undefined;
+  go: Go;
 }): ReactElement {
   const u = useUi();
-  const st = styles(u);
+  const st = lineStyles(u);
   const lang = useLang();
-  const account = accountLine(useAccount(entry, syncing), Date.now());
-  const status = !entry.enabled
-    ? t.off
-    : syncing
-      ? t.syncing
-      : failed
-        ? t.syncFailed.replace('{why}', t.syncErrors[failed])
-        : last
-          ? syncDay(last, Date.now()) === 'today'
-            ? t.syncedToday.replace('{time}', formatTime(last / 1000, lang))
-            : t.synced.replace('{date}', formatDate(last / 1000, lang))
-          : '';
-  const accountText = account
-    ? [
-        account.expires
-          ? (account.expired ? t.expired : t.expires).replace('{date}', formatDate(account.expires, lang))
-          : '',
-        account.connections
-          ? (account.connections === 1 ? t.connection : t.connections).replace('{n}', String(account.connections))
-          : '',
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : '';
-  const move = (by: -1 | 1, key: 'up' | 'down'): void => {
-    const to = pos + by;
-    if (to < 0 || to >= count) return;
-    sources.move(entry.id, by);
-    // The focus follows the source to its new place.
-    after(() => {
-      void setFocus(`src-${to}-${key}`);
-    });
+  const state = rowState(entry, { syncing, failed, account }, Date.now());
+  const what: Record<typeof state.key, string> = {
+    off: '',
+    none: '',
+    syncing: t.rowSyncing,
+    failed: t.rowFailed,
+    expired: t.rowExpired,
+    expires: state.date ? t.rowExpires.replace('{date}', formatShortDate(state.date, lang)) : '',
   };
-  const refresh = (): void => {
-    if (!entry.enabled) return;
-    if (!sources.refresh(entry.id)) toast(t.refreshPlaying);
-  };
-  const gap = { marginLeft: st.gap };
-  const controls = (
+  const kind = t.kindsShort[entry.kind] ?? entry.kind;
+  const subtitle = what[state.key] ? `${kind} · ${what[state.key]}` : kind;
+  const pad = u.stacked ? 16 : u.px(32);
+  return (
     <View
       style={{
         flexDirection: 'row',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        marginTop: u.stacked ? st.gap : 0,
-        alignSelf: u.stacked ? 'flex-end' : 'auto',
+        alignItems: 'stretch',
+        minHeight: u.stacked ? 64 : u.px(104),
+        marginBottom: st.line.marginBottom,
+        borderRadius: u.radius.panel,
+        backgroundColor: color.stone,
       }}
     >
-      <SwitchButton
-        on={entry.enabled}
-        state={entry.enabled ? t.on : t.off}
-        label={`${entry.name}: ${entry.enabled ? t.on : t.off}`}
+      <Focusable
+        focusKey={`src-${pos}`}
+        testID={`src-${pos}`}
+        label={`${entry.name}, ${subtitle}`}
+        ringRadius={u.radius.panel}
+        style={{ flex: 1, minWidth: 0, justifyContent: 'center', paddingLeft: pad, paddingRight: st.gap }}
+        onPress={() => go({ page: 'source', id: entry.id }, `src-${pos}`)}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Text
+            variant="body"
+            tone={entry.enabled ? 'bone' : 'ash'}
+            numberOfLines={1}
+            style={{ fontWeight: '600', flexShrink: 1 }}
+          >
+            {entry.name}
+          </Text>
+          <Icon name="chevron-right" size={st.chevron} color={color.ash} />
+        </View>
+        <Text
+          variant="caption"
+          tone={state.tone}
+          numberOfLines={1}
+          style={{ marginTop: u.stacked ? 2 : u.px(4) }}
+          testID={`src-${pos}-status`}
+        >
+          {subtitle}
+        </Text>
+      </Focusable>
+      <Focusable
         focusKey={`src-${pos}-on`}
         testID={`src-${pos}-on`}
+        role="switch"
+        checked={entry.enabled}
+        label={t.useLabel.replace('{name}', entry.name)}
+        lift={false}
+        style={{ alignSelf: 'center', minWidth: 44, minHeight: 44, justifyContent: 'center', marginRight: pad }}
         onPress={() => sources.setEnabled(entry.id, !entry.enabled)}
-      />
-      <View style={gap}>
-        <IconButton
-          icon="refresh"
-          label={t.refresh}
-          dim={!entry.enabled || syncing}
-          focusKey={`src-${pos}-refresh`}
-          testID={`src-${pos}-refresh`}
-          onPress={refresh}
-        />
-      </View>
-      <View style={gap}>
-        <IconButton
-          icon="edit"
-          label={t.edit}
-          focusKey={`src-${pos}-edit`}
-          testID={`src-${pos}-edit`}
-          onPress={() => onEdit(pos)}
-        />
-      </View>
-      <View style={gap}>
-        <IconButton
-          icon="back"
-          turn={90}
-          label={t.moveUp}
-          dim={pos === 0}
-          focusKey={`src-${pos}-up`}
-          testID={`src-${pos}-up`}
-          onPress={() => move(-1, 'up')}
-        />
-      </View>
-      <View style={gap}>
-        <IconButton
-          icon="back"
-          turn={-90}
-          label={t.moveDown}
-          dim={pos === count - 1}
-          focusKey={`src-${pos}-down`}
-          testID={`src-${pos}-down`}
-          onPress={() => move(1, 'down')}
-        />
-      </View>
-      <View style={gap}>
-        <Button
-          label={t.remove}
-          focusKey={`src-${pos}-remove`}
-          testID={`src-${pos}-remove`}
-          onPress={() => onRemove(pos)}
-        />
-      </View>
-    </View>
-  );
-  return (
-    <View
-      style={[
-        st.plainRow,
-        u.stacked ? { flexDirection: 'column', alignItems: 'stretch' } : null,
-        pos === count - 1 ? { borderBottomWidth: 1, borderBottomColor: veil(0.08) } : null,
-      ]}
-      testID={`src-${pos}`}
-    >
-      <View style={st.lineText}>
-        <Text
-          variant={u.stacked ? 'body' : 'heading'}
-          tone={entry.enabled ? 'bone' : 'ash'}
-          numberOfLines={1}
-          style={u.stacked ? { fontWeight: '600' } : null}
-        >
-          {entry.name}
-        </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 6 : u.px(10) }}>
-          <Chip label={t.kinds[entry.kind] ?? entry.kind} style={{ marginRight: st.gap }} />
-          {status ? (
-            <Text
-              variant="caption"
-              tone={failed && entry.enabled && !syncing ? 'ember' : 'ash'}
-              numberOfLines={2}
-              style={{ flexShrink: 1 }}
-              testID={`src-${pos}-status`}
-            >
-              {status}
-            </Text>
-          ) : null}
-        </View>
-        {accountText ? (
-          <Text
-            variant="caption"
-            tone={account?.expired ? 'ember' : 'ash'}
-            numberOfLines={1}
-            style={{ marginTop: u.stacked ? 4 : u.px(6) }}
-            testID={`src-${pos}-account`}
-          >
-            {accountText}
-          </Text>
-        ) : null}
-      </View>
-      {controls}
+      >
+        {(focused) => (
+          <View>
+            <Switch on={entry.enabled} />
+            <Ring u={u} radius={u.radius.pill} on={focused} />
+          </View>
+        )}
+      </Focusable>
     </View>
   );
 });
 
-/** Asks before removing; the focus then goes to the row that took its place, or to Add. */
-export function RemoveDialog({
-  t,
-  pos,
-  onClose,
-}: {
-  t: SettingsStrings;
-  pos: number;
-  onClose(): void;
-}): ReactElement | null {
-  const entry = useSources((s) => s.entries[pos]);
-  const entryNow = useRef(entry);
-  if (entry) entryNow.current = entry;
-  const e = entryNow.current;
-  if (!e) return null;
-  const confirm = (): void => {
-    const left = sources.getState().entries.length - 1;
-    void sources.remove(e.id).catch(() => undefined);
-    toast(t.removed.replace('{name}', e.name));
-    onClose();
-    after(() => focusIfLost(left > 0 ? `src-${Math.min(pos, left - 1)}-remove` : ADD_KEY, 'screen'));
-  };
-  return (
-    <Dialog
-      title={t.removeTitle.replace('{name}', e.name)}
-      focusKey="settings-remove"
-      onClose={onClose}
-      testID="settings-remove"
-    >
-      <Text variant="body" tone="ash">
-        {t.removeBody}
-      </Text>
-      <Actions top>
-        <Button label={t.cancel} focusKey="remove-cancel" testID="remove-cancel" onPress={onClose} />
-        {/* The dialog's one action; the focus starts on Cancel. */}
-        <Button primary label={t.remove} focusKey="remove-confirm" testID="remove-confirm" onPress={confirm} />
-      </Actions>
-    </Dialog>
-  );
-}
+// ── One source ──
 
-const NEED_ORDER: readonly Need[] = ['user', 'pass', 'mac'];
-
-/**
- * Adds a source (one field: paste a link), or edits the one at `edit`: its name, its guide link, or a new link and
- * sign-in, which replaces it in place so favourites and history stay. The sign-in fields appear only when the source
- * asks for them; a link that does not look like a playlist is asked about before anything is fetched.
- */
-export function AddSheet({
-  t,
-  edit,
-  onClose,
-}: {
-  t: SettingsStrings;
-  edit?: number;
-  onClose(): void;
-}): ReactElement | null {
-  const u = useUi();
-  const gap = styles(u).gap;
-  const entry = useSources((s) => (edit === undefined ? undefined : s.entries[edit]));
-  const [form, setForm] = useState<AddForm>({ url: '', user: '', pass: '', mac: '', epg: '' });
-  const [name, setName] = useState(entry?.name ?? '');
-  const [needs, setNeeds] = useState<readonly Need[]>([]);
-  const [ask, setAsk] = useState(false);
-  // Adding: the guide field opens from its own button, so the form stays one field. Editing: shown where the kind has one.
-  const [guides, setGuides] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<AddErrorKey | undefined>();
-  const ctl = useRef<AbortController | undefined>(undefined);
-  useEffect(() => () => ctl.current?.abort(), []);
-  // Only sources that read a guide offer the field when editing.
+/** When each source last synced (the sources store keeps it in kv). Read again after every sync. */
+function useLastSync(id: string, syncing: boolean): number | undefined {
+  const [last, setLast] = useState<number | undefined>();
   useEffect(() => {
-    if (!entry) return undefined;
+    if (syncing) return undefined;
     let live = true;
-    sources.open(entry).then(
-      (s) => {
-        if (live) setGuides(!!s.setGuide);
+    platform.kv.get<Record<string, number>>('app:sync').then(
+      (v) => {
+        if (live) setLast(v?.[id]);
       },
       () => undefined,
     );
     return () => {
       live = false;
     };
-  }, [entry?.id]);
-  if (edit !== undefined && !entry) return null;
-  const set =
-    (k: keyof AddForm) =>
-    (v: string): void => {
-      setForm((f) => ({ ...f, [k]: v }));
-      setError(undefined);
-      if (k === 'url') setAsk(false);
-    };
+  }, [id, syncing]);
+  return last;
+}
 
-  const done = (text: string): void => {
-    toast(text);
-    onClose();
-  };
-  const saveEdit = async (e: SourceEntry, signal: AbortSignal): Promise<void> => {
-    const epg = form.epg.trim();
-    if (epg) {
-      const s = await sources.open(e);
-      if (signal.aborted) return;
-      await s.setGuide?.(epg);
-      sources.refresh(e.id);
-    }
-    if (name.trim() && name.trim() !== e.name) sources.rename(e.id, name);
-    done(t.saved.replace('{name}', name.trim() || e.name));
-  };
-
-  const submit = (playlist?: boolean): void => {
-    if (busy) return;
-    const c = new AbortController();
-    if (entry && !form.url.trim()) {
-      ctl.current = c;
-      setBusy(true);
-      saveEdit(entry, c.signal).then(
-        () => setBusy(false),
-        (e: unknown) => {
-          if (!c.signal.aborted) {
-            setBusy(false);
-            setError(addErrorKey(e));
-          }
-        },
-      );
-      return;
-    }
-    const input = addInput(form, needs, playlist);
-    if (typeof input === 'string') {
-      setError(input);
-      const empty = input === 'empty' ? 'url' : needs.find((n) => !form[n].trim());
-      if (empty) void setFocus(`add-${empty}`);
-      return;
-    }
-    ctl.current = c;
-    setBusy(true);
-    setError(undefined);
-    sources.add(input, c.signal, entry?.id).then(
-      (r) => {
-        if (c.signal.aborted) return;
-        setBusy(false);
-        if ('needs' in r) {
-          if (r.needs.indexOf('playlist') >= 0) {
-            setAsk(true);
-            after(() => {
-              void setFocus('add-playlist-yes');
-            });
-            return;
-          }
-          const all = NEED_ORDER.filter((n) => r.needs.indexOf(n) >= 0 || needs.indexOf(n) >= 0);
-          setNeeds(all);
-          const first = all.find((n) => !form[n].trim()) ?? all[0];
-          if (first)
-            after(() => {
-              void setFocus(`add-${first}`);
-            });
-          return;
-        }
-        setAsk(false);
-        if (entry) {
-          if (name.trim() && name.trim() !== entry.name) sources.rename(entry.id, name);
-          done(t.saved.replace('{name}', name.trim() || entry.name));
-        } else done(t.added.replace('{name}', r.entry.name));
+/** The source's guide time shift in minutes, and a setter for what the user just picked. */
+function useGuideShift(source: Source | undefined): [number, (m: number) => void] {
+  const [shift, setShift] = useState(0);
+  useEffect(() => {
+    let live = true;
+    source?.guideShift?.().then(
+      (m) => {
+        if (live) setShift(m);
       },
-      (e: unknown) => {
-        if (c.signal.aborted) return;
-        setBusy(false);
-        setAsk(false);
-        setError(addErrorKey(e));
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [source]);
+  return [shift, setShift];
+}
+
+type Loaded = { state: 'loading' | 'error' | 'ready'; channels: Channel[] };
+
+/** A source's channels from its local index: read again after each of its syncs, and on `retry`. */
+function useChannels(source: Source | undefined, syncing: boolean): Loaded & { retry(): void } {
+  const [st, setSt] = useState<Loaded>({ state: 'loading', channels: [] });
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    if (!source?.channels || syncing) return undefined;
+    const c = new AbortController();
+    source.channels(c.signal).then(
+      (channels) => {
+        if (!c.signal.aborted) setSt({ state: 'ready', channels });
+      },
+      () => {
+        if (!c.signal.aborted) setSt({ state: 'error', channels: [] });
       },
     );
-  };
-  const cancel = (): void => {
-    ctl.current?.abort();
-    onClose();
-  };
+    return () => c.abort();
+  }, [source, syncing, tries]);
+  const retry = useCallback(() => setTries((n) => n + 1), []);
+  return { ...st, retry };
+}
 
-  const labels: Record<Need, string> = { user: t.user, pass: t.pass, mac: t.mac };
-  const last = needs.length ? undefined : () => submit();
+type SourceOverlay = 'rename' | 'guide' | 'shift' | 'remove' | undefined;
+
+export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: string }): ReactElement {
+  const u = useUi();
+  const t = useStrings(strings);
+  const lang = useLang();
+  const entries = useSources((s) => s.entries);
+  const pos = entries.findIndex((e) => e.id === id);
+  const entry = entries[pos];
+  const syncing = useSources((s) => s.syncing === id);
+  const failed = useSources((s) => s.failed[id]);
+  const source = useSource(entry);
+  const last = useLastSync(id, syncing);
+  const one = useMemo(() => (entry ? [entry] : NO_ENTRIES), [entry]);
+  const account = accountLine(useAccounts(one)[id], Date.now());
+  const [shift, setShift] = useGuideShift(source);
+  const groups = useGroupRows(source, id, syncing);
+  const [overlay, setOverlay] = useState<SourceOverlay>();
+  useInitialFocus(entry ? (focus ?? 'src-use') : 'gone-back');
+  if (!entry) return <GonePage t={t} />;
+
+  const sync = !entry.enabled
+    ? { text: t.useOff, tone: 'ash' as const }
+    : syncing
+      ? { text: t.syncing, tone: 'ash' as const }
+      : failed
+        ? { text: t.syncFailed.replace('{why}', t.syncErrors[failed]), tone: 'ember' as const }
+        : last
+          ? {
+              text:
+                syncDay(last, Date.now()) === 'today'
+                  ? t.syncedToday.replace('{time}', formatTime(last / 1000, lang))
+                  : t.synced.replace('{date}', formatDate(last / 1000, lang)),
+              tone: 'bone' as const,
+            }
+          : undefined;
+  const refresh = (): void => {
+    if (!entry.enabled || syncing) return;
+    if (!sources.refresh(id)) toast(t.refreshPlaying);
+  };
+  const hidden = groups.rows.filter((g) => g.hidden).length;
+  const groupsValue =
+    groups.state === 'ready'
+      ? plural(groups.rows.length, lang, { one: t.groupsOne, other: t.groupsOther }) +
+        (hidden ? t.groupsHidden.replace('{h}', String(hidden)) : '')
+      : undefined;
+  const gap = u.stacked ? 4 : u.px(8);
+  const close = (): void => setOverlay(undefined);
   return (
-    <Sheet
-      title={entry ? t.editTitle.replace('{name}', entry.name) : t.addTitle}
-      focusKey="settings-add-sheet"
-      onClose={cancel}
-      testID="settings-add-sheet"
-    >
-      <ScrollPage fit>
-        {entry ? (
-          <TextField
-            label={t.name}
-            value={name}
-            onChangeText={(v) => {
-              setName(v);
-              setError(undefined);
-            }}
-            focusKey="add-name"
-            testID="add-name"
-          />
-        ) : null}
-        <TextField
-          label={entry ? t.newLink : t.link}
-          value={form.url}
-          onChangeText={set('url')}
-          keyboard="url"
-          placeholder="http://"
-          focusKey="add-url"
-          testID="add-url"
-          note={entry ? t.newLinkNote : t.linkNote}
-          {...(error === 'empty' ? { error: t.errors.empty } : {})}
-          onSubmit={guides ? undefined : last}
-        />
-        {guides ? (
-          <TextField
-            label={t.guide}
-            value={form.epg}
-            onChangeText={set('epg')}
-            keyboard="url"
-            placeholder="http://"
-            focusKey="add-epg"
-            testID="add-epg"
-            note={entry ? t.guideEditNote : t.guideNote}
-            onSubmit={last}
-          />
-        ) : null}
-        {needs.length ? (
-          <Text variant="caption" tone="ash" style={{ marginBottom: gap }}>
-            {t.needsNote}
+    <Page header={{ title: entry.name }} testID="src-page">
+      <View style={{ marginBottom: u.stacked ? 16 : u.px(32) }}>
+        <Text variant="caption" tone="ash" testID="src-page-kind">
+          {t.kinds[entry.kind] ?? entry.kind}
+        </Text>
+        {sync ? (
+          <Text variant="body" tone={sync.tone} style={{ marginTop: gap }} testID="src-page-sync">
+            {sync.text}
           </Text>
         ) : null}
-        {needs.map((n, i) => (
-          <TextField
-            key={n}
-            label={labels[n]}
-            value={form[n]}
-            onChangeText={set(n)}
-            secret={n === 'pass'}
-            focusKey={`add-${n}`}
-            testID={`add-${n}`}
-            {...(n === 'mac' ? { placeholder: '00:1A:79:00:00:00' } : {})}
-            onSubmit={i === needs.length - 1 ? () => submit() : undefined}
-          />
-        ))}
-        {error && error !== 'empty' ? (
-          <Text variant="body" tone="ember" testID="add-error" style={{ marginBottom: gap }}>
-            {t.errors[error]}
-          </Text>
-        ) : null}
-        {busy ? (
-          <Text variant="body" tone="ash" style={{ marginBottom: gap }}>
-            {t.checking}
-          </Text>
-        ) : null}
-        {ask ? (
-          <View testID="add-playlist-ask">
-            <Text variant="body" style={{ marginBottom: gap }}>
-              {t.playlistAsk}
-            </Text>
-            <Actions>
-              <Button
-                primary
-                label={t.playlistYes}
-                focusKey="add-playlist-yes"
-                testID="add-playlist-yes"
-                onPress={() => submit(true)}
-              />
-              <Button
-                label={t.playlistNo}
-                focusKey="add-playlist-no"
-                testID="add-playlist-no"
-                onPress={() => submit(false)}
-              />
-            </Actions>
-          </View>
-        ) : (
-          <Actions>
-            <Button
-              primary
-              label={entry ? t.save : t.addGo}
-              focusKey="add-go"
-              testID="add-go"
-              onPress={() => submit()}
-            />
-            <Button label={t.cancel} focusKey="add-cancel" testID="add-cancel" onPress={cancel} />
-            {!entry && !guides ? (
-              <Button
-                label={t.guideAdd}
-                focusKey="add-guide"
-                testID="add-guide"
-                onPress={() => {
-                  setGuides(true);
-                  after(() => {
-                    void setFocus('add-epg');
-                  });
-                }}
-              />
+        {account ? (
+          <View testID="src-page-account">
+            {account.expires ? (
+              <Text variant="body" tone={account.expired ? 'ember' : 'bone'} style={{ marginTop: gap }}>
+                {(account.expired ? t.expired : t.expires).replace('{date}', formatDate(account.expires, lang))}
+              </Text>
             ) : null}
-          </Actions>
-        )}
-      </ScrollPage>
-    </Sheet>
+            {account.connections ? (
+              <Text variant="body" style={{ marginTop: gap }}>
+                {(account.connections === 1 ? t.connection : t.connections).replace('{n}', String(account.connections))}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+      <Line
+        label={t.use}
+        checked={entry.enabled}
+        focusKey="src-use"
+        testID="src-use"
+        onPress={() => sources.setEnabled(id, !entry.enabled)}
+      />
+      <Line
+        label={t.refresh}
+        dim={!entry.enabled || syncing}
+        focusKey="src-refresh"
+        testID="src-refresh"
+        onPress={refresh}
+      />
+      <Line
+        label={t.name}
+        value={entry.name}
+        chevron
+        focusKey="src-rename"
+        testID="src-rename"
+        onPress={() => setOverlay('rename')}
+      />
+      <Line
+        label={t.editLink}
+        chevron
+        focusKey="src-edit"
+        testID="src-edit"
+        onPress={() => go({ page: 'edit', id }, 'src-edit')}
+      />
+      {source && (source.guide || source.setGuide) ? <Section label={t.guideSection} /> : null}
+      {source?.setGuide ? (
+        <Line label={t.guideLink} chevron focusKey="src-guide" testID="src-guide" onPress={() => setOverlay('guide')} />
+      ) : null}
+      {source?.setGuideShift ? (
+        <Line
+          label={t.shift}
+          note={t.shiftNote}
+          value={shiftLabel(shift, t.shiftNone)}
+          chevron
+          focusKey="src-shift"
+          testID="src-shift"
+          onPress={() => setOverlay('shift')}
+        />
+      ) : null}
+      {source?.channels ? (
+        <>
+          <Section label={t.channelsSection} />
+          <Line
+            label={t.groups}
+            {...(groupsValue ? { value: groupsValue } : {})}
+            chevron
+            focusKey="src-groups"
+            testID="src-groups"
+            onPress={() => go({ page: 'groups', id }, 'src-groups')}
+          />
+        </>
+      ) : null}
+      {entries.length > 1 ? (
+        <>
+          <Section
+            label={t.orderSection.replace('{i}', String(pos + 1)).replace('{n}', String(entries.length))}
+            testID="src-order"
+          />
+          <Line
+            label={t.moveUp}
+            dim={pos === 0}
+            focusKey="src-up"
+            testID="src-up"
+            onPress={() => sources.move(id, -1)}
+          />
+          <Line
+            label={t.moveDown}
+            dim={pos === entries.length - 1}
+            focusKey="src-down"
+            testID="src-down"
+            onPress={() => sources.move(id, 1)}
+          />
+        </>
+      ) : null}
+      <View style={{ marginTop: u.stacked ? 24 : u.px(48), alignItems: u.stacked ? 'stretch' : 'flex-start' }}>
+        <Button
+          danger
+          label={t.removeSource}
+          focusKey="src-remove"
+          testID="src-remove"
+          onPress={() => setOverlay('remove')}
+        />
+      </View>
+      {overlay === 'rename' ? <RenameDialog t={t} entry={entry} onClose={close} /> : null}
+      {overlay === 'guide' && source ? <GuideDialog t={t} source={source} onClose={close} /> : null}
+      {overlay === 'shift' ? (
+        <ChoiceSheet
+          title={t.shift}
+          options={SHIFT_STEPS.map((m) => ({ value: String(m), label: shiftLabel(m, t.shiftNone) }))}
+          value={String(shift)}
+          onPick={(v) => {
+            setShift(Number(v));
+            void sources.setGuideShift(id, Number(v)).catch(() => undefined);
+          }}
+          onClose={close}
+        />
+      ) : null}
+      {overlay === 'remove' ? <RemoveDialog t={t} entry={entry} onClose={close} /> : null}
+    </Page>
   );
 }
+
+const NO_ENTRIES: readonly SourceEntry[] = [];
+
+/** The source of this page was removed meanwhile. */
+export function GonePage({ t }: { t: SettingsStrings }): ReactElement {
+  const shell = useStrings(shellStrings);
+  return (
+    <Page header={{ title: t.sections.sources }} testID="src-page">
+      <EmptyState
+        title={t.gone}
+        action={{ label: shell.back, focusKey: 'gone-back', testID: 'gone-back', onPress: () => nav.back() }}
+        style={{ paddingHorizontal: 0 }}
+      />
+    </Page>
+  );
+}
+
+function RenameDialog({
+  t,
+  entry,
+  onClose,
+}: {
+  t: SettingsStrings;
+  entry: SourceEntry;
+  onClose(): void;
+}): ReactElement {
+  const [name, setName] = useState(entry.name);
+  const save = (): void => {
+    sources.rename(entry.id, name);
+    onClose();
+  };
+  return (
+    <Dialog title={t.renameTitle} focusKey="rename-dialog" onClose={onClose} testID="rename-dialog">
+      <TextField
+        label={t.name}
+        value={name}
+        onChangeText={setName}
+        autoFocus
+        returnKeyType="done"
+        focusKey="rename-input"
+        testID="rename-input"
+        onSubmit={save}
+      />
+      <Actions>
+        <Button label={t.cancel} focusKey="rename-cancel" testID="rename-cancel" onPress={onClose} />
+        <Button primary label={t.save} focusKey="rename-save" testID="rename-save" onPress={save} />
+      </Actions>
+    </Dialog>
+  );
+}
+
+/** The source's guide link (a secret: never read back). Saving it, or going back to the source's own, syncs again. */
+function GuideDialog({ t, source, onClose }: { t: SettingsStrings; source: Source; onClose(): void }): ReactElement {
+  const u = useUi();
+  const [url, setUrl] = useState('');
+  const [bad, setBad] = useState(false);
+  const apply = (link: string): void => {
+    onClose();
+    const id = source.entry.id;
+    source.setGuide?.(link).then(
+      () => {
+        if (!sources.refresh(id)) toast(t.refreshPlaying);
+      },
+      () => undefined,
+    );
+  };
+  const save = (): void => {
+    const link = url.trim();
+    if (!/^https?:\/\/\S+$/i.test(link)) {
+      setBad(true);
+      return;
+    }
+    apply(link);
+  };
+  return (
+    <Dialog title={t.guideDialog} focusKey="guide-dialog" onClose={onClose} testID="guide-dialog">
+      <TextField
+        label={t.guideLink}
+        value={url}
+        onChangeText={(v) => {
+          setUrl(v);
+          setBad(false);
+        }}
+        keyboard="url"
+        placeholder="http://"
+        autoFocus
+        returnKeyType="go"
+        focusKey="guide-input"
+        testID="guide-input"
+        note={t.guideDialogNote}
+        {...(bad ? { error: t.guideBad } : {})}
+        onSubmit={save}
+      />
+      <Actions stack={u.stacked}>
+        <Button primary label={t.save} focusKey="guide-save" testID="guide-save" onPress={save} />
+        <Button label={t.guideReset} focusKey="guide-reset" testID="guide-reset" onPress={() => apply('')} />
+        <Button label={t.cancel} focusKey="guide-cancel" testID="guide-cancel" onPress={onClose} />
+      </Actions>
+    </Dialog>
+  );
+}
+
+/** Asks before removing; the Sources page then gives the focus to the row that took its place, or to Add. */
+function RemoveDialog({
+  t,
+  entry,
+  onClose,
+}: {
+  t: SettingsStrings;
+  entry: SourceEntry;
+  onClose(): void;
+}): ReactElement {
+  const confirm = (): void => {
+    onClose();
+    nav.back();
+    void sources.remove(entry.id).catch(() => undefined);
+    toast(t.removed.replace('{name}', entry.name));
+  };
+  return (
+    <Dialog
+      title={t.removeTitle.replace('{name}', entry.name)}
+      focusKey="remove-dialog"
+      initialFocus="remove-cancel"
+      onClose={onClose}
+      testID="remove-dialog"
+    >
+      <Text variant="body" tone="ash">
+        {t.removeBody}
+      </Text>
+      <Actions top>
+        <Button label={t.cancel} focusKey="remove-cancel" testID="remove-cancel" onPress={onClose} />
+        <Button danger label={t.removeGo} focusKey="remove-confirm" testID="remove-confirm" onPress={confirm} />
+      </Actions>
+    </Dialog>
+  );
+}
+
+// ── Channel groups ──
+
+/** A source's groups as the user arranged them (none for a source without channels). */
+function useGroupRows(
+  source: Source | undefined,
+  id: string,
+  syncing: boolean,
+): { state: Loaded['state']; rows: GroupRow[]; retry(): void } {
+  const data = useChannels(source, syncing);
+  const prefs = useSettings((s) => s.groups[id]);
+  const adult = useSettings((s) => s.showAdult);
+  const rows = useMemo(() => groupRows(data.channels, prefs, adult), [data.channels, prefs, adult]);
+  return { state: source && !source.channels ? 'ready' : data.state, rows, retry: data.retry };
+}
+
+const savePrefs = (id: string, p: GroupPrefs): void =>
+  settings.update({ groups: { ...settings.getState().groups, [id]: p } });
+
+export function GroupsPage({ id }: { id: string }): ReactElement {
+  const u = useUi();
+  const t = useStrings(strings);
+  const lang = useLang();
+  const entry = useSources((s) => s.entries.find((e) => e.id === id));
+  const syncing = useSources((s) => s.syncing === id);
+  const source = useSource(entry);
+  const prefs = useSettings((s) => s.groups[id]);
+  const groups = useGroupRows(source, id, syncing);
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState<GroupRow | undefined>();
+  const openGroup = useCallback((g: GroupRow) => setOpen(g), []);
+  const [reset, setReset] = useState(false);
+  const focus = useMemo(() => createListFocus('grp'), []);
+  const shown = useMemo(() => filterGroups(groups.rows, q), [groups.rows, q]);
+  const filter = groups.rows.length > 12;
+  useInitialFocus(entry ? (filter ? 'groups-filter' : 'grp-0') : 'gone-back', groups.state === 'ready');
+  const itemHeight = u.stacked ? 64 : u.px(104);
+  const rowGap = u.stacked ? 8 : u.px(12);
+  const pad = u.stacked ? 16 : u.px(32);
+
+  const toggle = useCallback(
+    (g: GroupRow) => savePrefs(id, toggleHidden(settings.getState().groups[id], g.name)),
+    [id],
+  );
+  const renderCell = useCallback(
+    ({ item, focused }: { item: GroupRow; focused: boolean }) => (
+      <GroupCell item={item} focused={focused} t={t} lang={lang} pad={pad} height={itemHeight - rowGap} />
+    ),
+    [t, lang, pad, itemHeight, rowGap],
+  );
+  // Touch: the switch the cell draws is pressed here, over it, beside the cell's own pressable. A TV hides and shows a
+  // group in its sheet.
+  const renderAside = useCallback(
+    (item: GroupRow, pos: number) =>
+      u.tv ? null : (
+        <Pressable
+          onPress={() => toggle(item)}
+          accessibilityRole="switch"
+          accessibilityLabel={item.name}
+          aria-checked={!item.hidden}
+          testID={`grp-${pos}-on`}
+          style={{
+            position: 'absolute',
+            right: u.gutter,
+            top: 0,
+            bottom: rowGap,
+            width: lineStyles(u).switchW + 2 * pad,
+          }}
+        />
+      ),
+    [u, pad, rowGap, toggle],
+  );
+  if (!entry) return <GonePage t={t} />;
+
+  // The sheet closes, and the focus follows the group to its new place.
+  const move = (g: GroupRow, to: 'top' | 1 | -1): void => {
+    setOpen(undefined);
+    const order = moveGroup(
+      groups.rows.map((r) => r.name),
+      g.name,
+      to,
+    );
+    savePrefs(id, { ...prefs, order });
+    const at = order.indexOf(g.name);
+    after(() => focus.want(at));
+  };
+  const customised = !!prefs && !!((prefs.order && prefs.order.length) || (prefs.hidden && prefs.hidden.length));
+  const line = (text: string): ReactElement => (
+    <Text variant="body" tone="ash" style={{ paddingHorizontal: u.gutter }} testID="groups-state">
+      {text}
+    </Text>
+  );
+  let body: ReactElement;
+  if (groups.state === 'loading')
+    body = (
+      <View style={{ paddingHorizontal: u.gutter }}>
+        {[0, 1, 2].map((i) => (
+          <View
+            key={i}
+            style={{
+              height: itemHeight - rowGap,
+              marginBottom: rowGap,
+              borderRadius: u.radius.panel,
+              backgroundColor: veil(0.06),
+            }}
+          />
+        ))}
+      </View>
+    );
+  else if (groups.state === 'error')
+    body = (
+      <View>
+        {line(t.groupsError)}
+        <View style={{ paddingHorizontal: u.gutter, marginTop: u.stacked ? 16 : u.px(32), flexDirection: 'row' }}>
+          <Button
+            label={t.refresh}
+            focusKey="groups-refresh"
+            testID="groups-refresh"
+            onPress={() => {
+              if (!sources.refresh(id)) toast(t.refreshPlaying);
+              groups.retry();
+            }}
+          />
+        </View>
+      </View>
+    );
+  else if (!groups.rows.length) body = line(t.groupsEmpty);
+  else if (!shown.length) body = line(t.groupsNone.replace('{q}', q.trim()));
+  else
+    body = (
+      <FocusList
+        items={shown}
+        itemHeight={itemHeight}
+        focus={focus}
+        renderCell={renderCell}
+        renderAside={renderAside}
+        onPress={openGroup}
+        inset={u.gutter}
+        testID="groups-list"
+      />
+    );
+  return (
+    <Page
+      header={{
+        title: t.groups,
+        subtitle: entry.name,
+        ...(customised
+          ? {
+              right: (
+                <Button
+                  label={t.resetAll}
+                  focusKey="groups-reset"
+                  testID="groups-reset"
+                  onPress={() => setReset(true)}
+                />
+              ),
+            }
+          : {}),
+      }}
+      list
+      testID="groups-page"
+    >
+      {filter ? (
+        <View style={{ paddingHorizontal: u.gutter, paddingTop: u.stacked ? 4 : u.px(8) }}>
+          <TextField
+            label={t.groupsFilter}
+            value={q}
+            onChangeText={setQ}
+            returnKeyType="done"
+            focusKey="groups-filter"
+            testID="groups-filter"
+          />
+        </View>
+      ) : null}
+      {body}
+      {open ? (
+        <Sheet title={open.name} focusKey="grp-sheet" onClose={() => setOpen(undefined)} testID="grp-sheet">
+          {q.trim() ? null : (
+            <>
+              <Line label={t.moveTop} focusKey="grp-top" testID="grp-top" onPress={() => move(open, 'top')} />
+              <Line label={t.moveUp} focusKey="grp-up" testID="grp-up" onPress={() => move(open, -1)} />
+              <Line label={t.moveDown} focusKey="grp-down" testID="grp-down" onPress={() => move(open, 1)} />
+            </>
+          )}
+          <Line
+            label={open.hidden ? t.show : t.hide}
+            focusKey="grp-hide"
+            testID="grp-hide"
+            onPress={() => {
+              setOpen(undefined);
+              toggle(open);
+            }}
+          />
+        </Sheet>
+      ) : null}
+      {reset ? (
+        <Dialog
+          title={t.resetAllTitle.replace('{name}', entry.name)}
+          focusKey="groups-reset-dialog"
+          initialFocus="groups-reset-cancel"
+          onClose={() => setReset(false)}
+          testID="groups-reset-dialog"
+        >
+          <Text variant="body" tone="ash">
+            {t.resetAllBody}
+          </Text>
+          <Actions top>
+            <Button label={t.cancel} focusKey="groups-reset-cancel" onPress={() => setReset(false)} />
+            <Button
+              primary
+              label={t.resetAll}
+              focusKey="groups-reset-confirm"
+              testID="groups-reset-confirm"
+              onPress={() => {
+                setReset(false);
+                settings.forgetSource(id);
+              }}
+            />
+          </Actions>
+        </Dialog>
+      ) : null}
+    </Page>
+  );
+}
+
+const GroupCell = memo(function GroupCell({
+  item,
+  focused,
+  t,
+  lang,
+  pad,
+  height,
+}: {
+  item: GroupRow;
+  focused: boolean;
+  t: SettingsStrings;
+  lang: Lang;
+  pad: number;
+  height: number;
+}): ReactElement {
+  const u = useUi();
+  const count = plural(item.count, lang, { one: t.channelsOne, other: t.channelsOther });
+  return (
+    <View
+      style={{
+        height,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: pad,
+        borderRadius: u.radius.panel,
+        backgroundColor: color.stone,
+      }}
+    >
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text variant="body" tone={item.hidden ? 'ash' : 'bone'} numberOfLines={1} style={{ fontWeight: '500' }}>
+          {item.name}
+        </Text>
+        <Text variant="caption" tone="ash" numberOfLines={1}>
+          {item.hidden ? `${count} · ${t.tagHidden}` : count}
+        </Text>
+      </View>
+      <View style={{ marginLeft: lineStyles(u).gap }}>
+        <Switch on={!item.hidden} />
+      </View>
+      <Ring u={u} radius={u.radius.panel} on={focused} />
+    </View>
+  );
+});

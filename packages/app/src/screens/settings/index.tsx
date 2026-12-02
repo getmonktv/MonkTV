@@ -1,14 +1,16 @@
-// Settings: section tabs on the left and their pane on the right (phones: chips on top, the pane below). The remote
-// moves between tabs and the pane; a focused tab opens its pane after 200 ms of rest, OK enters it, Back in the pane
-// returns to its tab before the shell's ladder. Overlays (add a source, remove, a choice) sit above both.
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { ScrollView, View } from 'react-native';
+// Settings. Every page is an entry of this screen (`params.page`, and `id` for a source), so Back, the browser's Back
+// and Android's Back step through them. Phones: the root is a list of categories, each pushed as a page. Wide screens
+// and TVs: the root is two panes, the categories on the left and the open one on the right (a focused category opens
+// after the remote rests on it, OK enters it, Back in it returns to its category); deeper pages are pushed. The add /
+// change-link form is a page of its own without the menu.
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { View } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { createCatalog } from '@monktv/catalog';
 import { config, type AppConfig } from '../../config';
 import { currentLocale, useStrings } from '../../i18n';
 import { useBack } from '../../nav';
-import { settings, useCatalog, useSettings, type Settings as SettingsState } from '../../state';
+import { settings, useCatalog, useSettings, useSources, type Settings as SettingsState } from '../../state';
 import {
   Button,
   Dialog,
@@ -17,48 +19,137 @@ import {
   ScrollPage,
   Text,
   TextField,
-  color,
-  focusIfLost,
   motion,
   setFocus,
   toast,
   useUi,
   veil,
+  type IconName,
 } from '../../ui';
-import { SCREEN_FOCUS, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
-import { Actions, ChoiceSheet, PaneHead, type ChoiceOption } from './controls';
-import { MEDIA_LANGS, audioChoice, audioPatch, textChoice, textPatch, withCurrent, type MediaLang } from './model';
-import { ADD_KEY, AddSheet, RemoveDialog, SourcesPane } from './Sources';
-import { strings, type SettingsStrings } from './strings';
+import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
+import { Actions, ChoiceSheet, Page, Section, type ChoiceOption } from './controls';
+import { SourceForm } from './Form';
+import {
+  MEDIA_LANGS,
+  audioChoice,
+  audioPatch,
+  sourcesFocus,
+  textChoice,
+  textPatch,
+  withCurrent,
+  type MediaLang,
+} from './model';
+import { GroupsPage, SourcePage, SourcesBody, useSourcesValue, type Go } from './Sources';
+import { strings, type CategoryId, type SettingsStrings } from './strings';
 
-type SectionId = keyof SettingsStrings['sections'];
-const SECTIONS: readonly SectionId[] = ['sources', 'catalog', 'playback', 'language', 'parental', 'about'];
-const tabKey = (id: SectionId): string => `settings-${id}`;
+const CATEGORIES: readonly CategoryId[] = ['sources', 'playback', 'languages', 'adult', 'about'];
+const ICONS: Record<CategoryId, IconName> = {
+  sources: 'sources',
+  playback: 'play',
+  languages: 'language',
+  adult: 'lock',
+  about: 'info',
+};
+/** Where the remote starts on a category page. */
+const FIRST: Record<CategoryId, string> = {
+  sources: 'settings-add',
+  playback: 'settings-autoplay',
+  languages: 'settings-lang-auto',
+  adult: 'settings-adult',
+  about: 'settings-tmdb',
+};
+const tabKey = (id: CategoryId): string => `settings-tab-${id}`;
 const PANE = 'settings-pane';
+const VERSION = (config as AppConfig & { version?: string }).version ?? '0.1.0';
 
-type Overlay =
-  | { kind: 'add' }
-  | { kind: 'edit'; pos: number }
-  | { kind: 'remove'; pos: number }
-  | { kind: 'licenses' }
-  | { kind: 'pin'; title: string; check?: string; onDone(pin: string): void }
-  | { kind: 'choice'; title: string; options: ChoiceOption[]; value: string; onPick(v: string): void };
+type PageId = CategoryId | 'add' | 'edit' | 'source' | 'groups';
+type Params = { page?: PageId; id?: string };
+/** What a page restores when Back returns to it: the open category (wide root) and the control the focus was on. */
+interface Saved {
+  section?: CategoryId;
+  focus?: string;
+}
 
-export default function Screen({ params }: ScreenProps): ReactElement {
+const isCategory = (p: string | undefined): p is CategoryId => CATEGORIES.indexOf(p as CategoryId) >= 0;
+
+export default function Screen({ params, saved, save }: ScreenProps<Params, Saved>): ReactElement {
+  const u = useUi();
+  const go =
+    (section?: CategoryId): Go =>
+    (to, from) =>
+      pushFrom(save, { ...(section ? { section } : {}), focus: from }, 'settings', to);
+  const page = params.page;
+  if (page === 'add') return <SourceForm />;
+  if (page === 'edit' && params.id) return <SourceForm id={params.id} />;
+  if (page === 'source' && params.id) return <SourcePage id={params.id} go={go()} {...focusOf(saved)} />;
+  if (page === 'groups' && params.id) return <GroupsPage id={params.id} />;
+  if (isCategory(page)) return <CategoryPage id={page} go={go()} saved={saved} />;
+  return u.stacked ? <PhoneRoot go={go()} saved={saved} /> : <WideRoot go={go} saved={saved} />;
+}
+
+const focusOf = (saved: Saved | undefined): { focus?: string } => (saved?.focus ? { focus: saved.focus } : {});
+
+/** The focus to restore on a category: the saved control, else the category's first. */
+function useRestore(id: CategoryId, saved: Saved | undefined, ready = true): string {
+  const count = useSources((s) => s.entries.length);
+  const key = id === 'sources' ? sourcesFocus(saved?.focus, count) : (saved?.focus ?? FIRST[id]);
+  useInitialFocus(key, ready);
+  return key;
+}
+
+function PhoneRoot({ go, saved }: { go: Go; saved: Saved | undefined }): ReactElement {
   const frame = useFrame();
-  const { u } = frame;
+  const u = frame.u;
   const t = useStrings(strings);
-  const [section, setSection] = useState<SectionId>('sources');
-  // { pane: 'sources' } (the title page's "Add a source"): the add form is open on arrival.
-  const [overlay, setOverlay] = useState<Overlay | undefined>(() =>
-    params.pane === 'sources' ? { kind: 'add' } : undefined,
+  const src = useSourcesValue(t);
+  const language = useSettings((s) => s.language);
+  const adult = useSettings((s) => s.showAdult);
+  useInitialFocus(saved?.focus ?? 'settings-go-sources');
+  const values: Record<CategoryId, { text: string; tone: 'ash' | 'ember' } | undefined> = {
+    sources: src,
+    playback: undefined,
+    languages: { text: endonym(language) ?? t.deviceLanguage, tone: 'ash' },
+    adult: { text: adult ? t.adultShown : t.adultHidden, tone: 'ash' },
+    about: { text: VERSION, tone: 'ash' },
+  };
+  return (
+    <View style={{ flex: 1 }} testID="screen-settings">
+      <ScrollPage
+        contentStyle={{ paddingHorizontal: u.gutter, paddingTop: frame.top + 16, paddingBottom: frame.bottom + 24 }}
+        testID="settings-root"
+      >
+        <Text variant="title" accessibilityRole="header" style={{ marginBottom: 20 }}>
+          {t.title}
+        </Text>
+        {CATEGORIES.map((id) => {
+          const v = values[id];
+          return (
+            <Line
+              key={id}
+              icon={ICONS[id]}
+              label={t.sections[id]}
+              {...(v ? { value: v.text, valueTone: v.tone } : {})}
+              chevron
+              focusKey={`settings-go-${id}`}
+              testID={`settings-go-${id}`}
+              onPress={() => go({ page: id }, `settings-go-${id}`)}
+            />
+          );
+        })}
+      </ScrollPage>
+    </View>
   );
-  // An overlay that closes gives the focus back to what opened it; when that is gone (the form opened on arrival), to
-  // the pane's main action.
-  const close = useCallback(() => {
-    setOverlay(undefined);
-    requestAnimationFrame(() => requestAnimationFrame(() => focusIfLost(ADD_KEY, SCREEN_FOCUS)));
-  }, []);
+}
+
+function WideRoot({ go, saved }: { go(section: CategoryId): Go; saved: Saved | undefined }): ReactElement {
+  const frame = useFrame();
+  const u = frame.u;
+  const t = useStrings(strings);
+  const [section, setSection] = useState<CategoryId>(saved?.section ?? 'sources');
+  const count = useSources((s) => s.entries.length);
+  useInitialFocus(
+    saved?.focus ? (section === 'sources' ? sourcesFocus(saved.focus, count) : saved.focus) : tabKey(section),
+  );
 
   // A focused tab opens its pane once the remote rests on it.
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -67,23 +158,22 @@ export default function Screen({ params }: ScreenProps): ReactElement {
     timer.current = undefined;
   };
   useEffect(() => hold, []);
-  const onTabFocus = (id: SectionId): void => {
+  const onTabFocus = (id: CategoryId): void => {
     hold();
     timer.current = setTimeout(() => {
       timer.current = undefined;
       setSection(id);
     }, motion.railRestMs);
   };
-  const onTabPress = (id: SectionId): void => {
+  const onTabPress = (id: CategoryId): void => {
     hold();
     setSection(id);
-    // OK enters the pane (it mounts with the section). A tap only switches.
-    if (!u.stacked)
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          void setFocus(PANE);
-        }),
-      );
+    // OK enters the pane (it mounts with the section).
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        void setFocus(PANE);
+      }),
+    );
   };
 
   const pane = useFocusable({ focusKey: PANE, trackChildren: true, saveLastFocusedChild: false });
@@ -92,111 +182,51 @@ export default function Screen({ params }: ScreenProps): ReactElement {
     if (!pane.hasFocusedChild) return false;
     void setFocus(tabKey(section));
     return true;
-  }, !u.stacked && !overlay);
-
-  useInitialFocus(params.pane === 'sources' ? undefined : tabKey('sources'));
-
-  const content = <Pane id={section} t={t} open={setOverlay} />;
-  const tabs = SECTIONS.map((id) => (
-    <Tab key={id} id={id} label={t.sections[id]} selected={id === section} onFocus={onTabFocus} onPress={onTabPress} />
-  ));
+  });
 
   return (
-    <View style={{ flex: 1 }} testID="screen-settings">
-      {u.stacked ? (
-        <View style={{ flex: 1, paddingTop: frame.top + 16 }}>
-          <Text variant="title" style={{ paddingHorizontal: u.gutter, marginBottom: 12 }}>
-            {t.title}
-          </Text>
-          <View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: u.gutter, paddingBottom: 12 }}
-            >
-              {tabs}
-            </ScrollView>
-          </View>
+    <View style={{ flex: 1, paddingTop: frame.top + u.px(72) }} testID="screen-settings">
+      <View style={{ flex: 1 }} testID="settings-root">
+        <Text variant="title" accessibilityRole="header" style={{ paddingLeft: u.gutter, marginBottom: u.px(40) }}>
+          {t.title}
+        </Text>
+        <View style={{ flex: 1, flexDirection: 'row' }}>
+          <TabColumn section={section}>
+            {CATEGORIES.map((id) => (
+              <Tab
+                key={id}
+                id={id}
+                label={t.sections[id]}
+                selected={id === section}
+                onFocus={onTabFocus}
+                onPress={onTabPress}
+              />
+            ))}
+          </TabColumn>
           <FocusContext.Provider value={pane.focusKey}>
             <View ref={pane.ref} style={{ flex: 1 }}>
               <ScrollPage
                 key={section}
-                contentStyle={{ paddingHorizontal: u.gutter, paddingTop: 8, paddingBottom: frame.bottom + 24 }}
+                contentStyle={{
+                  paddingLeft: u.px(56),
+                  paddingRight: u.gutter,
+                  paddingTop: u.px(8),
+                  paddingBottom: u.px(120),
+                  maxWidth: u.px(1240),
+                }}
               >
-                {content}
+                <CategoryBody id={section} t={t} go={go(section)} />
               </ScrollPage>
             </View>
           </FocusContext.Provider>
         </View>
-      ) : (
-        <View style={{ flex: 1, paddingTop: frame.top + u.px(72) }}>
-          <Text variant="title" style={{ paddingLeft: u.gutter, marginBottom: u.px(40) }}>
-            {t.title}
-          </Text>
-          <View style={{ flex: 1, flexDirection: 'row' }}>
-            <TabColumn section={section}>{tabs}</TabColumn>
-            <FocusContext.Provider value={pane.focusKey}>
-              <View ref={pane.ref} style={{ flex: 1 }}>
-                <ScrollPage
-                  key={section}
-                  contentStyle={{
-                    paddingLeft: u.px(56),
-                    paddingRight: u.gutter,
-                    paddingTop: u.px(8),
-                    paddingBottom: u.px(120),
-                    maxWidth: u.px(1240),
-                  }}
-                >
-                  {content}
-                </ScrollPage>
-              </View>
-            </FocusContext.Provider>
-          </View>
-        </View>
-      )}
-      {overlay?.kind === 'add' ? <AddSheet t={t} onClose={close} /> : null}
-      {overlay?.kind === 'edit' ? <AddSheet t={t} edit={overlay.pos} onClose={close} /> : null}
-      {overlay?.kind === 'remove' ? <RemoveDialog t={t} pos={overlay.pos} onClose={close} /> : null}
-      {overlay?.kind === 'choice' ? (
-        <ChoiceSheet
-          title={overlay.title}
-          options={overlay.options}
-          value={overlay.value}
-          onPick={overlay.onPick}
-          onClose={close}
-        />
-      ) : null}
-      {overlay?.kind === 'pin' ? (
-        <PinDialog
-          key={overlay.title}
-          t={t}
-          title={overlay.title}
-          check={overlay.check}
-          onDone={overlay.onDone}
-          onClose={close}
-        />
-      ) : null}
-      {overlay?.kind === 'licenses' ? (
-        <Dialog
-          title={t.licenses}
-          focusKey="settings-licenses-dialog"
-          onClose={close}
-          testID="settings-licenses-dialog"
-        >
-          <Text variant="body" tone="ash">
-            {t.licensesBody}
-          </Text>
-          <Actions top>
-            <Button label={t.close} focusKey="licenses-close" onPress={close} />
-          </Actions>
-        </Dialog>
-      ) : null}
+      </View>
     </View>
   );
 }
 
 /** The tab column remembers its last tab, and enters on the open one. */
-function TabColumn({ section, children }: { section: SectionId; children: ReactElement[] }): ReactElement {
+function TabColumn({ section, children }: { section: CategoryId; children: ReactElement[] }): ReactElement {
   const u = useUi();
   const { ref, focusKey } = useFocusable({
     focusKey: 'settings-tabs',
@@ -220,46 +250,35 @@ function Tab({
   onFocus,
   onPress,
 }: {
-  id: SectionId;
+  id: CategoryId;
   label: string;
   selected: boolean;
-  onFocus(id: SectionId): void;
-  onPress(id: SectionId): void;
+  onFocus(id: CategoryId): void;
+  onPress(id: CategoryId): void;
 }): ReactElement {
   const u = useUi();
-  const st = u.stacked
-    ? {
-        height: 40,
-        paddingHorizontal: 16,
-        marginRight: 8,
-        borderRadius: u.radius.pill,
-        justifyContent: 'center' as const,
-        backgroundColor: selected ? color.bone : color.stone,
-      }
-    : {
-        height: u.px(72),
-        paddingHorizontal: u.px(28),
-        marginBottom: u.px(8),
-        borderRadius: u.radius.pill,
-        justifyContent: 'center' as const,
-        backgroundColor: selected ? veil(0.1) : 'transparent',
-      };
-  const tone = u.stacked ? (selected ? 'ink' : 'bone') : selected ? 'bone' : 'ash';
   return (
     <Focusable
       focusKey={tabKey(id)}
-      testID={`settings-tab-${id}`}
+      testID={tabKey(id)}
       role="tab"
       label={label}
       ringRadius={u.radius.pill}
       lift={false}
-      style={st}
+      style={{
+        height: u.px(72),
+        paddingHorizontal: u.px(28),
+        marginBottom: u.px(8),
+        borderRadius: u.radius.pill,
+        justifyContent: 'center',
+        backgroundColor: selected ? veil(0.1) : 'transparent',
+      }}
       onFocus={() => onFocus(id)}
       onPress={() => onPress(id)}
     >
       <Text
-        variant={u.stacked ? 'caption' : 'heading'}
-        tone={tone}
+        variant="heading"
+        tone={selected ? 'bone' : 'ash'}
         numberOfLines={1}
         style={{ fontWeight: selected ? '700' : '500' }}
       >
@@ -269,154 +288,37 @@ function Tab({
   );
 }
 
-function Pane({ id, t, open }: { id: SectionId; t: SettingsStrings; open(o: Overlay): void }): ReactElement {
-  switch (id) {
-    case 'sources':
-      return (
-        <SourcesPane
-          t={t}
-          onAdd={() => open({ kind: 'add' })}
-          onEdit={(pos) => open({ kind: 'edit', pos })}
-          onRemove={(pos) => open({ kind: 'remove', pos })}
-        />
-      );
-    case 'catalog':
-      return <CatalogPane t={t} />;
-    case 'playback':
-      return <PlaybackPane t={t} open={open} />;
-    case 'language':
-      return <LanguagePane t={t} />;
-    case 'parental':
-      return <ParentalPane t={t} open={open} />;
-    case 'about':
-      return <AboutPane t={t} open={open} />;
-  }
-}
-
-function CatalogPane({ t }: { t: SettingsStrings }): ReactElement {
-  const u = useUi();
-  const catalog = useCatalog();
-  const saved = useSettings((s) => s.tmdbKey);
-  const [draft, setDraft] = useState(saved);
-  const [error, setError] = useState<string | undefined>();
-  const [busy, setBusy] = useState(false);
-  const ctl = useRef<AbortController | undefined>(undefined);
-  useEffect(() => () => ctl.current?.abort(), []);
-  // A key is checked with one catalog request before it replaces the one in use.
-  const submit = (): void => {
-    const key = draft.trim();
-    if (busy || key === saved) return;
-    if (!key) {
-      settings.update({ tmdbKey: '' });
-      toast(t.keyCleared);
-      return;
-    }
-    const c = new AbortController();
-    ctl.current = c;
-    setBusy(true);
-    setError(undefined);
-    const row = createCatalog({ tmdbKey: key, language: currentLocale() }).rows()[0];
-    (row ? row.load(1, c.signal) : Promise.resolve([])).then(
-      () => {
-        if (c.signal.aborted) return;
-        setBusy(false);
-        settings.update({ tmdbKey: key });
-        toast(t.keySaved);
-      },
-      (e: { status?: number }) => {
-        if (c.signal.aborted) return;
-        setBusy(false);
-        setError(e && (e.status === 401 || e.status === 403) ? t.keyRejected : t.keyUnchecked);
-      },
-    );
-  };
-  const clear = (): void => {
-    ctl.current?.abort();
-    setBusy(false);
-    setDraft('');
-    setError(undefined);
-    settings.update({ tmdbKey: '' });
-    toast(t.keyCleared);
-  };
+/** A category pushed as a page (phones). */
+function CategoryPage({ id, go, saved }: { id: CategoryId; go: Go; saved: Saved | undefined }): ReactElement {
+  const t = useStrings(strings);
+  useRestore(id, saved);
   return (
-    <View testID="settings-catalog">
-      <PaneHead body={t.catalogBody} />
-      <TextField
-        label={t.tmdbKey}
-        value={draft}
-        onChangeText={(v) => {
-          setDraft(v);
-          setError(undefined);
-        }}
-        focusKey="settings-tmdb"
-        testID="settings-tmdb"
-        note={config.tmdbKey ? t.tmdbKeyNote : t.tmdbKeyNoteNoBundled}
-        {...(error ? { error } : {})}
-        onSubmit={submit}
-      />
-      <Actions>
-        <Button
-          primary
-          label={busy ? `${t.save}…` : t.save}
-          focusKey="settings-tmdb-save"
-          testID="settings-tmdb-save"
-          onPress={submit}
-        />
-        {saved ? (
-          <Button label={t.clearKey} focusKey="settings-tmdb-clear" testID="settings-tmdb-clear" onPress={clear} />
-        ) : null}
-      </Actions>
-      {/* The catalogue's credit: plain text, not a setting. */}
-      <Text variant="caption" tone="ash" style={{ marginTop: u.stacked ? 24 : u.px(48) }} testID="settings-attribution">
-        {catalog.attribution}
-      </Text>
-    </View>
+    <Page header={{ title: t.sections[id] }} testID={`settings-${id}-page`}>
+      <CategoryBody id={id} t={t} go={go} />
+    </Page>
   );
 }
 
-function PlaybackPane({ t, open }: { t: SettingsStrings; open(o: Overlay): void }): ReactElement {
-  const audio = useSettings(audioChoice);
-  const text = useSettings(textChoice);
+function CategoryBody({ id, t, go }: { id: CategoryId; t: SettingsStrings; go: Go }): ReactElement {
+  switch (id) {
+    case 'sources':
+      return <SourcesBody t={t} go={go} />;
+    case 'playback':
+      return <PlaybackBody t={t} />;
+    case 'languages':
+      return <LanguagesBody t={t} />;
+    case 'adult':
+      return <AdultBody t={t} />;
+    case 'about':
+      return <AboutBody t={t} />;
+  }
+}
+
+function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
   const autoplay = useSettings((s) => s.autoplayNext);
-  const name = (v: string): string => (v ? (t.langs[v as MediaLang] ?? v) : t.deviceLanguage);
-  const audioOptions = withCurrent([''].concat(MEDIA_LANGS), audio).map((v) => ({ value: v, label: name(v) }));
-  const textOptions = withCurrent(['off'].concat(MEDIA_LANGS), text).map((v) => ({
-    value: v,
-    label: v === 'off' ? t.off : name(v),
-  }));
+  const check = useSettings((s) => s.checkInUse);
   return (
     <View testID="settings-playback">
-      <PaneHead body={t.playbackBody} />
-      <Line
-        label={t.audio}
-        value={name(audio)}
-        focusKey="settings-audio"
-        testID="settings-audio"
-        onPress={() =>
-          open({
-            kind: 'choice',
-            title: t.audio,
-            options: audioOptions,
-            value: audio,
-            onPick: (v) => settings.update(audioPatch(v)),
-          })
-        }
-      />
-      <Line
-        label={t.subtitles}
-        value={text === 'off' ? t.off : name(text)}
-        focusKey="settings-subtitles"
-        testID="settings-subtitles"
-        onPress={() =>
-          open({
-            kind: 'choice',
-            title: t.subtitles,
-            options: textOptions,
-            value: text,
-            onPick: (v) => settings.update(textPatch(v)),
-          })
-        }
-      />
       <Line
         label={t.autoplay}
         note={t.autoplayNote}
@@ -424,6 +326,14 @@ function PlaybackPane({ t, open }: { t: SettingsStrings; open(o: Overlay): void 
         focusKey="settings-autoplay"
         testID="settings-autoplay"
         onPress={() => settings.update({ autoplayNext: !settings.getState().autoplayNext })}
+      />
+      <Line
+        label={t.checkInUse}
+        note={t.checkInUseNote}
+        checked={check}
+        focusKey="settings-check-in-use"
+        testID="settings-check-in-use"
+        onPress={() => settings.update({ checkInUse: !settings.getState().checkInUse })}
       />
     </View>
   );
@@ -434,12 +344,20 @@ const APP_LANGS: ReadonlyArray<{ value: SettingsState['language']; endonym?: str
   { value: 'en', endonym: 'English' },
   { value: 'it', endonym: 'Italiano' },
 ];
+const endonym = (l: SettingsState['language']): string | undefined => APP_LANGS.find((x) => x.value === l)?.endonym;
 
-function LanguagePane({ t }: { t: SettingsStrings }): ReactElement {
+type Choice = { title: string; options: ChoiceOption[]; value: string; onPick(v: string): void };
+
+function LanguagesBody({ t }: { t: SettingsStrings }): ReactElement {
   const language = useSettings((s) => s.language);
+  const audio = useSettings(audioChoice);
+  const text = useSettings(textChoice);
+  const [choice, setChoice] = useState<Choice | undefined>();
+  const name = (v: string): string => (v ? (t.langs[v as MediaLang] ?? v) : t.deviceLanguage);
+  const textName = (v: string): string => (v === 'off' ? t.subtitlesOff : name(v));
   return (
-    <View testID="settings-language">
-      <PaneHead body={t.languageBody} />
+    <View testID="settings-languages">
+      <Section label={t.appLanguage} />
       {APP_LANGS.map((l) => (
         <Line
           key={l.value}
@@ -450,61 +368,84 @@ function LanguagePane({ t }: { t: SettingsStrings }): ReactElement {
           onPress={() => settings.update({ language: l.value })}
         />
       ))}
+      <Section label={t.videoSection} />
+      <Line
+        label={t.audio}
+        value={name(audio)}
+        chevron
+        focusKey="settings-audio"
+        testID="settings-audio"
+        onPress={() =>
+          setChoice({
+            title: t.audio,
+            options: withCurrent([''].concat(MEDIA_LANGS), audio).map((v) => ({ value: v, label: name(v) })),
+            value: audio,
+            onPick: (v) => settings.update(audioPatch(v)),
+          })
+        }
+      />
+      <Line
+        label={t.subtitles}
+        value={textName(text)}
+        chevron
+        focusKey="settings-subtitles"
+        testID="settings-subtitles"
+        onPress={() =>
+          setChoice({
+            title: t.subtitles,
+            options: withCurrent(['off'].concat(MEDIA_LANGS), text).map((v) => ({ value: v, label: textName(v) })),
+            value: text,
+            onPick: (v) => settings.update(textPatch(v)),
+          })
+        }
+      />
+      {choice ? (
+        <ChoiceSheet
+          title={choice.title}
+          options={choice.options}
+          value={choice.value}
+          onPick={choice.onPick}
+          onClose={() => setChoice(undefined)}
+        />
+      ) : null}
     </View>
   );
 }
 
-function ParentalPane({ t, open }: { t: SettingsStrings; open(o: Overlay): void }): ReactElement {
+type PinAsk = { title: string; check?: string; onDone(pin: string): void };
+
+function AdultBody({ t }: { t: SettingsStrings }): ReactElement {
   const adult = useSettings((s) => s.showAdult);
   const pin = useSettings((s) => s.pin);
-  const focusBack = (key: string): void => {
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        void setFocus(key);
-      }),
-    );
-  };
+  const [ask, setAsk] = useState<PinAsk | undefined>();
   // Showing adult content needs the PIN; hiding it never does.
   const toggle = (): void => {
     if (adult || !pin) {
       settings.update({ showAdult: !adult });
       return;
     }
-    open({
-      kind: 'pin',
-      title: t.pinEnter,
-      check: pin,
-      onDone: () => {
-        settings.update({ showAdult: true });
-        focusBack('settings-adult');
-      },
-    });
+    setAsk({ title: t.pinEnter, check: pin, onDone: () => settings.update({ showAdult: true }) });
   };
   const setPin = (): void =>
-    open({
-      kind: 'pin',
+    setAsk({
       title: t.pinNew,
       onDone: (p) => {
         settings.update({ pin: p, showAdult: false });
         toast(t.pinSaved);
-        focusBack('settings-pin');
       },
     });
-  const change = (): void => open({ kind: 'pin', title: t.pinEnter, check: pin, onDone: () => setPin() });
+  const change = (): void => setAsk({ title: t.pinEnter, check: pin, onDone: setPin });
   const remove = (): void =>
-    open({
-      kind: 'pin',
+    setAsk({
       title: t.pinEnter,
       check: pin,
       onDone: () => {
         settings.update({ pin: '' });
         toast(t.pinRemoved);
-        focusBack('settings-pin');
       },
     });
   return (
-    <View testID="settings-parental">
-      <PaneHead body={t.parentalBody} />
+    <View testID="settings-adult-page">
       <Line
         label={t.showAdult}
         note={pin ? t.showAdultNotePin : t.showAdultNote}
@@ -515,7 +456,7 @@ function ParentalPane({ t, open }: { t: SettingsStrings; open(o: Overlay): void 
       />
       <Line
         label={pin ? t.pinChange : t.pinSet}
-        note={pin ? undefined : t.pinNote}
+        {...(pin ? {} : { note: t.pinNote })}
         focusKey="settings-pin"
         testID="settings-pin"
         onPress={pin ? change : setPin}
@@ -523,37 +464,33 @@ function ParentalPane({ t, open }: { t: SettingsStrings; open(o: Overlay): void 
       {pin ? (
         <Line label={t.pinRemove} focusKey="settings-pin-remove" testID="settings-pin-remove" onPress={remove} />
       ) : null}
+      {ask ? (
+        <PinDialog
+          key={ask.title + String(ask.check === undefined)}
+          t={t}
+          ask={ask}
+          onClose={() => setAsk(undefined)}
+        />
+      ) : null}
     </View>
   );
 }
 
 /** Asks for a PIN: the current one (`check`), or a new one (4 to 8 digits). */
-function PinDialog({
-  t,
-  title,
-  check,
-  onDone,
-  onClose,
-}: {
-  t: SettingsStrings;
-  title: string;
-  check?: string;
-  onDone(pin: string): void;
-  onClose(): void;
-}): ReactElement {
+function PinDialog({ t, ask, onClose }: { t: SettingsStrings; ask: PinAsk; onClose(): void }): ReactElement {
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | undefined>();
   const submit = (): void => {
     const v = value.trim();
-    if (check !== undefined ? v !== check : !/^\d{4,8}$/.test(v)) {
-      setError(check !== undefined ? t.pinWrong : t.pinShape);
+    if (ask.check !== undefined ? v !== ask.check : !/^\d{4,8}$/.test(v)) {
+      setError(ask.check !== undefined ? t.pinWrong : t.pinShape);
       return;
     }
     onClose();
-    onDone(v);
+    ask.onDone(v);
   };
   return (
-    <Dialog title={title} focusKey="settings-pin-dialog" onClose={onClose} testID="settings-pin-dialog">
+    <Dialog title={ask.title} focusKey="settings-pin-dialog" onClose={onClose} testID="settings-pin-dialog">
       <TextField
         label={t.pin}
         value={value}
@@ -563,34 +500,120 @@ function PinDialog({
         }}
         secret
         keyboard="numeric"
+        autoFocus
+        returnKeyType="done"
         focusKey="pin-input"
         testID="pin-input"
         {...(error ? { error } : {})}
         onSubmit={submit}
       />
       <Actions>
-        <Button primary label={t.pinOk} focusKey="pin-ok" testID="pin-ok" onPress={submit} />
         <Button label={t.cancel} focusKey="pin-cancel" testID="pin-cancel" onPress={onClose} />
+        <Button primary label={t.pinOk} focusKey="pin-ok" testID="pin-ok" onPress={submit} />
       </Actions>
     </Dialog>
   );
 }
 
-function AboutPane({ t, open }: { t: SettingsStrings; open(o: Overlay): void }): ReactElement {
+function AboutBody({ t }: { t: SettingsStrings }): ReactElement {
   const u = useUi();
-  const version = (config as AppConfig & { version?: string }).version ?? '0.1.0';
+  const catalog = useCatalog();
+  const own = useSettings((s) => s.tmdbKey);
+  const [open, setOpen] = useState(false);
+  const value = own ? t.tmdbOwn : config.tmdbKey ? t.tmdbBuiltIn : t.tmdbNone;
   return (
     <View testID="settings-about">
-      <PaneHead title="MonkTV" body={t.version.replace('{v}', version)} />
-      <Text variant="body" style={{ marginBottom: u.stacked ? 20 : u.px(40) }}>
+      <Text variant="heading" style={{ marginBottom: u.stacked ? 4 : u.px(8) }}>
+        {`MonkTV · ${t.version.replace('{v}', VERSION)}`}
+      </Text>
+      <Text variant="body" tone="ash">
         {t.privacy}
       </Text>
+      <Section label={t.catalogSection} />
       <Line
-        label={t.licenses}
-        focusKey="settings-licenses"
-        testID="settings-licenses"
-        onPress={() => open({ kind: 'licenses' })}
+        label={t.tmdbKey}
+        value={value}
+        chevron
+        focusKey="settings-tmdb"
+        testID="settings-tmdb"
+        onPress={() => setOpen(true)}
       />
+      <Section label={t.credits} />
+      <Text variant="body" tone="ash" testID="settings-attribution">
+        {catalog.attribution}
+      </Text>
+      {open ? <TmdbDialog t={t} onClose={() => setOpen(false)} /> : null}
     </View>
+  );
+}
+
+/** The user's own TMDB key: checked with one catalog request before it replaces the one in use. */
+function TmdbDialog({ t, onClose }: { t: SettingsStrings; onClose(): void }): ReactElement {
+  const saved = useSettings((s) => s.tmdbKey);
+  const [draft, setDraft] = useState(saved);
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const ctl = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => ctl.current?.abort(), []);
+  const drop = (): void => {
+    settings.update({ tmdbKey: '' });
+    if (config.tmdbKey) toast(t.keyCleared);
+    onClose();
+  };
+  const submit = (): void => {
+    const key = draft.trim();
+    if (busy) return;
+    if (key === saved) {
+      onClose();
+      return;
+    }
+    if (!key) {
+      drop();
+      return;
+    }
+    const c = new AbortController();
+    ctl.current = c;
+    setBusy(true);
+    setError(undefined);
+    const row = createCatalog({ tmdbKey: key, language: currentLocale() }).rows()[0];
+    (row ? row.load(1, c.signal) : Promise.resolve([])).then(
+      () => {
+        if (c.signal.aborted) return;
+        settings.update({ tmdbKey: key });
+        toast(t.keySaved);
+        onClose();
+      },
+      (e: { status?: number }) => {
+        if (c.signal.aborted) return;
+        setBusy(false);
+        setError(e && (e.status === 401 || e.status === 403) ? t.keyRejected : t.keyUnchecked);
+      },
+    );
+  };
+  return (
+    <Dialog title={t.tmdbKey} focusKey="tmdb-dialog" onClose={onClose} testID="tmdb-dialog">
+      <TextField
+        label={t.tmdbKey}
+        value={draft}
+        onChangeText={(v) => {
+          setDraft(v);
+          setError(undefined);
+        }}
+        autoFocus
+        returnKeyType="done"
+        focusKey="tmdb-input"
+        testID="tmdb-input"
+        note={config.tmdbKey ? t.tmdbNote : t.tmdbNoteNoBundled}
+        {...(error ? { error } : {})}
+        onSubmit={submit}
+      />
+      <Actions>
+        <Button primary label={t.save} disabled={busy} focusKey="tmdb-save" testID="tmdb-save" onPress={submit} />
+        {saved && config.tmdbKey ? (
+          <Button label={t.clearKey} focusKey="tmdb-clear" testID="tmdb-clear" onPress={drop} />
+        ) : null}
+        <Button label={t.cancel} focusKey="tmdb-cancel" testID="tmdb-cancel" onPress={onClose} />
+      </Actions>
+    </Dialog>
   );
 }

@@ -1,6 +1,14 @@
-// Settings logic without React: error keys for the add-source form, the language choices and the sync line.
-import type { Account, SourceErrorReason, SourceInput } from '@monktv/sources';
-import type { Settings } from '../../state/settings';
+// Settings logic without React: the add-source form (what to send, which sign-in fields to show, error keys), a source
+// row's state, the guide time shift, the Sources value on the root, a source's channel groups and the language choices.
+import {
+  foldText,
+  type Account,
+  type Channel,
+  type SourceEntry,
+  type SourceErrorReason,
+  type SourceInput,
+} from '@monktv/sources';
+import { groupHidden, orderGroups, type GroupPrefs, type Settings } from '../../state/settings';
 
 export type AddErrorKey = SourceErrorReason | 'empty' | 'missing' | 'other';
 /** Sign-in fields; 'playlist' is a question, not a field. */
@@ -31,8 +39,19 @@ export interface AddForm {
   epg: string;
 }
 
-/** The input for addSource, or what is still missing. Only the fields the source asked for are sent; `playlist` is the
- *  user's answer to "is this a playlist?". */
+/** What the source asked for, and for which link (trimmed). */
+export interface Asked {
+  url: string;
+  needs: readonly Need[];
+}
+
+/** The sign-in fields to show: only while the link is the one they were asked for. */
+export function visibleNeeds(asked: Asked | undefined, url: string): readonly Need[] {
+  return asked && asked.url === url.trim() ? asked.needs : [];
+}
+
+/** The input for addSource, or what is still missing. Only the fields shown (`needs`) are sent, so a field asked for
+ *  another link never overrides what this link carries; `playlist` is the user's answer to "is this a playlist?". */
 export function addInput(f: AddForm, needs: readonly Need[], playlist?: boolean): SourceInput | AddErrorKey {
   const url = f.url.trim();
   if (!url) return 'empty';
@@ -48,25 +67,24 @@ export function addInput(f: AddForm, needs: readonly Need[], playlist?: boolean)
   return input;
 }
 
-/** Languages offered for audio and subtitles (BCP 47 primary tags). */
-export const MEDIA_LANGS = ['en', 'it', 'es', 'fr', 'de', 'pt'] as const;
-export type MediaLang = (typeof MEDIA_LANGS)[number];
+/** What a source row says after its kind, the first that applies. */
+export type RowKey = 'off' | 'syncing' | 'failed' | 'expired' | 'expires' | 'none';
 
-/** '' is the device language. */
-export const audioChoice = (s: Pick<Settings, 'audioLanguages'>): string => s.audioLanguages[0] ?? '';
-export const audioPatch = (v: string): Pick<Settings, 'audioLanguages'> => ({ audioLanguages: v ? [v] : [] });
-
-/** 'off' or a language. */
-export const textChoice = (s: Pick<Settings, 'textLanguages'>): string =>
-  s.textLanguages === 'off' ? 'off' : (s.textLanguages[0] ?? 'off');
-export const textPatch = (v: string): Pick<Settings, 'textLanguages'> => ({ textLanguages: v === 'off' ? 'off' : [v] });
-
-/** A choice list that also shows a saved value we do not offer (set elsewhere). */
-export function withCurrent(options: readonly string[], current: string): string[] {
-  return options.indexOf(current) >= 0 ? options.slice() : options.concat([current]);
+export function rowState(
+  entry: Pick<SourceEntry, 'enabled'>,
+  s: { syncing: boolean; failed: boolean; account: Account | undefined },
+  now: number,
+): { key: RowKey; date?: number; tone: 'ash' | 'ember' } {
+  if (!entry.enabled) return { key: 'off', tone: 'ash' };
+  if (s.syncing) return { key: 'syncing', tone: 'ash' };
+  if (s.failed) return { key: 'failed', tone: 'ember' };
+  const end = s.account?.expires;
+  if (end && end * 1000 < now) return { key: 'expired', date: end, tone: 'ember' };
+  if (end) return { key: 'expires', date: end, tone: 'ash' };
+  return { key: 'none', tone: 'ash' };
 }
 
-/** The account line of a source row: its end date, when it has passed, and the streams it allows. */
+/** The account lines of a source page: its end date, whether it has passed, and the streams it allows. */
 export function accountLine(
   a: Account | undefined,
   now: number,
@@ -86,4 +104,96 @@ export function syncDay(at: number, now: number): 'today' | 'before' {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
     ? 'today'
     : 'before';
+}
+
+/** The guide time shifts offered, in minutes: −12 h to +12 h in steps of 30 minutes. */
+export const SHIFT_STEPS: readonly number[] = Array.from({ length: 49 }, (_, i) => (i - 24) * 30);
+
+/** "+1 h 30 min", "-30 min", "+2 h"; `none` for 0. */
+export function shiftLabel(minutes: number, none: string): string {
+  if (!minutes) return none;
+  const m = Math.abs(minutes);
+  const h = Math.floor(m / 60),
+    r = m % 60;
+  return `${minutes < 0 ? '-' : '+'}${[h ? `${h} h` : '', r ? `${r} min` : ''].filter(Boolean).join(' ')}`;
+}
+
+/** Focus key and test id of "Add a source". */
+export const ADD_KEY = 'settings-add';
+
+/** The focus to give back on the Sources page: a row that is gone (removed) gives way to the last one, then to Add. */
+export function sourcesFocus(focus: string | undefined, count: number): string {
+  const m = focus ? /^src-(\d+)/.exec(focus) : null;
+  if (!focus || !m) return focus ?? ADD_KEY;
+  return Number(m[1]) < count ? focus : count ? `src-${count - 1}` : ADD_KEY;
+}
+
+/** The Sources value on the root: how many sources, and how many enabled ones need a look (their last sync failed, or
+ *  their account has expired). */
+export function sourcesValue(
+  entries: readonly Pick<SourceEntry, 'id' | 'enabled'>[],
+  failed: Readonly<Record<string, unknown>>,
+  accounts: Readonly<Record<string, Account | undefined>>,
+  now: number,
+): { count: number; check: number } {
+  let check = 0;
+  for (const e of entries) {
+    const end = accounts[e.id]?.expires;
+    if (e.enabled && (failed[e.id] || (end && end * 1000 < now))) check++;
+  }
+  return { count: entries.length, check };
+}
+
+export interface GroupRow {
+  name: string;
+  /** Its channels. */
+  count: number;
+  hidden: boolean;
+}
+
+/** A source's channel groups in the user's order (then the provider's), with their channel counts. Channels without a
+ *  group belong to none; adult ones count only while adult content shows. */
+export function groupRows(
+  channels: readonly Pick<Channel, 'group' | 'adult'>[],
+  p: GroupPrefs | undefined,
+  showAdult: boolean,
+): GroupRow[] {
+  const count = new Map<string, number>();
+  for (const c of channels) if (c.group && (showAdult || !c.adult)) count.set(c.group, (count.get(c.group) ?? 0) + 1);
+  return orderGroups(Array.from(count.keys()), p).map((name) => ({
+    name,
+    count: count.get(name) ?? 0,
+    hidden: groupHidden(name, p),
+  }));
+}
+
+/** The groups whose name contains `q` (no case, accents or punctuation), in the same order. */
+export function filterGroups(rows: readonly GroupRow[], q: string): readonly GroupRow[] {
+  const f = foldText(q);
+  return f ? rows.filter((r) => foldText(r.name).indexOf(f) >= 0) : rows;
+}
+
+/** The prefs after showing or hiding `name`. */
+export function toggleHidden(p: GroupPrefs | undefined, name: string): GroupPrefs {
+  const hidden = p?.hidden ?? [];
+  const next = hidden.indexOf(name) >= 0 ? hidden.filter((n) => n !== name) : hidden.concat([name]);
+  return { ...p, hidden: next };
+}
+
+/** Languages offered for audio and subtitles (BCP 47 primary tags). */
+export const MEDIA_LANGS = ['en', 'it', 'es', 'fr', 'de', 'pt'] as const;
+export type MediaLang = (typeof MEDIA_LANGS)[number];
+
+/** '' is the device language. */
+export const audioChoice = (s: Pick<Settings, 'audioLanguages'>): string => s.audioLanguages[0] ?? '';
+export const audioPatch = (v: string): Pick<Settings, 'audioLanguages'> => ({ audioLanguages: v ? [v] : [] });
+
+/** 'off' or a language. */
+export const textChoice = (s: Pick<Settings, 'textLanguages'>): string =>
+  s.textLanguages === 'off' ? 'off' : (s.textLanguages[0] ?? 'off');
+export const textPatch = (v: string): Pick<Settings, 'textLanguages'> => ({ textLanguages: v === 'off' ? 'off' : [v] });
+
+/** A choice list that also shows a saved value we do not offer (set elsewhere). */
+export function withCurrent(options: readonly string[], current: string): string[] {
+  return options.indexOf(current) >= 0 ? options.slice() : options.concat([current]);
 }

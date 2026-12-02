@@ -11,10 +11,14 @@ import {
   mock,
   openApp,
   openSettings,
+  openSourcePage,
+  openSources,
+  panelLink,
   press,
   resetStats,
   shot,
   stats,
+  waitSynced,
 } from './helpers';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
@@ -45,8 +49,8 @@ test('S1. a playlist by link, with a guide link: it syncs, the guide fills, a ch
     `${mock()}/lists/catalog.m3u`,
     `${mock()}/xmltv.php?username=${USER}&password=${encodeURIComponent(PASS)}`,
   );
-  await expect(page.getByTestId('src-0')).toContainText('Playlist', { timeout: 30_000 });
-  await expect(page.getByTestId('src-0-status')).toContainText(/Updated/, { timeout: 60_000 });
+  await expect(page.getByTestId('src-0-status')).toContainText('M3U', { timeout: 30_000 });
+  await waitSynced(page);
   expect((await stats()).apiByAction['xmltv.php'] ?? 0).toBeGreaterThan(0);
   await shot(page, 'S1-playlist-settings');
   await page.getByTestId('menu-guide').click();
@@ -74,48 +78,46 @@ test('S2. a link that does not look like a list is asked about before anything i
   expect(JSON.stringify(s)).not.toContain('/tv/one');
 });
 
-test('S3. the panel row shows its account; edit renames it in place, Update now syncs again, a failed update says why', async ({
+/** The id of the source at `pos`, as the app saved it. */
+const sourceId = (page: Page, pos = 0): Promise<string> =>
+  page.evaluate(
+    (i) =>
+      new Promise<string>((ok) => {
+        const r = indexedDB.open('monktv');
+        r.onsuccess = () => {
+          const g = r.result.transaction('kv').objectStore('kv').get('app:sources');
+          g.onsuccess = () => ok(JSON.parse(g.result as string)[i].id);
+        };
+      }),
+    pos,
+  );
+
+test('S3. the panel page shows its account; a new link replaces it in place, Update now syncs again, a failed update says why', async ({
   page,
 }) => {
   await openApp(page);
   await addPanel(page);
-  await expect(page.getByTestId('src-0-account')).toContainText(/Expires .* · 3 streams at a time/);
-  // Edit: a name of the user's own; the source keeps its id (and so its favourites and history).
-  const id = await page.evaluate(
-    () =>
-      new Promise<string>((ok) => {
-        const r = indexedDB.open('monktv');
-        r.onsuccess = () => {
-          const g = r.result.transaction('kv').objectStore('kv').get('app:sources');
-          g.onsuccess = () => ok(JSON.parse(g.result as string)[0].id);
-        };
-      }),
-  );
-  await page.getByTestId('src-0-edit').click();
-  await expect(page.getByTestId('settings-add-sheet')).toContainText('Guide link');
-  await page.getByTestId('add-name').fill('Living room panel');
-  await shot(page, 'S3-edit-sheet');
+  await openSourcePage(page);
+  await expect(page.getByTestId('src-page-account')).toContainText(/Expires on .*3 streams at a time/);
+  const id = await sourceId(page);
+  // Change link or sign-in: the source keeps its id (and so its favourites, history and groups) and its name.
+  await page.getByTestId('src-edit').click();
+  await expect(page.getByTestId('settings-form')).toContainText('Change link or sign-in');
+  await page.getByTestId('add-url').fill(panelLink());
+  await shot(page, 'S3-change-link');
   await page.getByTestId('add-go').click();
-  await expect(page.getByTestId('src-0')).toContainText('Living room panel');
-  const idAfter = await page.evaluate(
-    () =>
-      new Promise<string>((ok) => {
-        const r = indexedDB.open('monktv');
-        r.onsuccess = () => {
-          const g = r.result.transaction('kv').objectStore('kv').get('app:sources');
-          g.onsuccess = () => ok(JSON.parse(g.result as string)[0].id);
-        };
-      }),
-  );
-  expect(idAfter).toBe(id);
+  await expect(page.getByTestId('src-page')).toBeVisible();
+  expect(await sourceId(page)).toBe(id);
+  // A replaced source syncs at once.
+  await expect(page.getByTestId('src-page-sync')).toContainText(/Updated today/, { timeout: 60_000 });
   // Update now: the lists are fetched again at once.
   await resetStats();
-  await page.getByTestId('src-0-refresh').click();
+  await page.getByTestId('src-refresh').click();
   await expect
     .poll(async () => (await stats()).apiByAction.get_live_streams ?? 0, { timeout: 30_000 })
     .toBeGreaterThan(0);
-  await expect(page.getByTestId('src-0-status')).toContainText(/Updated today/, { timeout: 60_000 });
-  // The panel now refuses the login: the row says so instead of keeping the old date.
+  await expect(page.getByTestId('src-page-sync')).toContainText(/Updated today/, { timeout: 60_000 });
+  // The panel now refuses the login: the page says so instead of keeping the old date, and the list marks the row.
   await page.route(/\/player_api\.php/, (r) =>
     r.fulfill({
       status: 200,
@@ -124,17 +126,19 @@ test('S3. the panel row shows its account; edit renames it in place, Update now 
       body: JSON.stringify({ user_info: { auth: 0 } }),
     }),
   );
-  await page.getByTestId('src-0-refresh').click();
-  await expect(page.getByTestId('src-0-status')).toContainText('Update failed: the sign-in was not accepted', {
+  await page.getByTestId('src-refresh').click();
+  await expect(page.getByTestId('src-page-sync')).toContainText('Update failed: the sign-in was not accepted', {
     timeout: 30_000,
   });
   await shot(page, 'S3-update-failed');
+  await openSources(page);
+  await expect(page.getByTestId('src-0-status')).toContainText('Update failed');
 });
 
 test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the video', async ({ page }) => {
   await openApp(page);
   await addSource(page, `${stremio()}/subtitles/manifest.json`);
-  await expect(page.getByTestId('src-0')).toContainText('Stremio add-on', { timeout: 30_000 });
+  await expect(page.getByTestId('src-0-status')).toContainText('Stremio', { timeout: 30_000 });
   await playFromSources(page);
   await expectVideoPlays(page, 1);
   if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
@@ -226,7 +230,7 @@ test('S5. a Jellyfin server: sign in, find a film, play it', async ({ page }) =>
   await page.getByTestId('add-user').fill(JF_USER);
   await page.getByTestId('add-pass').fill(JF_PASS);
   await page.getByTestId('add-go').click();
-  await expect(page.getByTestId('src-0')).toContainText('Jellyfin server', { timeout: 30_000 });
+  await expect(page.getByTestId('src-0-status')).toContainText('Jellyfin', { timeout: 30_000 });
   await page.getByTestId('menu-search').click();
   await page.getByTestId('search-input').fill('Mock Film');
   await page.getByTestId('search-grid').getByText('Mock Film 2', { exact: true }).first().click();
@@ -291,7 +295,7 @@ test('S6. a title with saved progress offers Start over, which plays from the be
 test('S7. parental PIN: adult content needs the PIN to show', async ({ page }) => {
   await openApp(page);
   await openSettings(page);
-  await page.getByTestId('settings-tab-parental').click();
+  await page.getByTestId('settings-tab-adult').click();
   await page.getByTestId('settings-pin').click();
   await page.getByTestId('pin-input').fill('2468');
   await page.getByTestId('pin-ok').click();
@@ -310,7 +314,7 @@ test('S7. parental PIN: adult content needs the PIN to show', async ({ page }) =
   await page.reload();
   await expect(page.getByTestId('home-play')).toBeVisible();
   await openSettings(page);
-  await page.getByTestId('settings-tab-parental').click();
+  await page.getByTestId('settings-tab-adult').click();
   await expect(page.getByTestId('settings-adult')).toHaveAttribute('aria-checked', 'false');
   await shot(page, 'S7-parental');
 });

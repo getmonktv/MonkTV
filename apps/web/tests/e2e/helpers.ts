@@ -128,15 +128,24 @@ export async function expectVideoPlays(page: Page, seconds = 1.5): Promise<void>
   expect(box.h).toBeGreaterThan(150);
 }
 
-/** Settings, where the sources are. */
+/** Settings (its root), where the sources are. */
 export async function openSettings(page: Page): Promise<void> {
   await page.getByTestId('menu-settings').click();
-  await expect(page.getByTestId('screen-settings')).toBeVisible();
+  await expect(page.getByTestId('settings-root')).toBeVisible();
 }
 
-/** Settings → Add a source → the link (and a guide link) → Add, by clicks. Stops where the form asks for more. */
-export async function addSource(page: Page, url: string, guide?: string): Promise<void> {
+/** Settings → Sources: a phone's root lists the categories, a wide root shows Sources in its pane. */
+export async function openSources(page: Page): Promise<void> {
   await openSettings(page);
+  const go = page.getByTestId('settings-go-sources');
+  if (await go.count()) await go.click();
+  await expect(page.getByTestId('settings-sources')).toBeVisible();
+}
+
+/** Settings → Sources → Add a source → the link (and a guide link) → Add, by clicks. Stops where the form asks for
+ *  more. */
+export async function addSource(page: Page, url: string, guide?: string): Promise<void> {
+  await openSources(page);
   await page.getByTestId('settings-add').click();
   await page.getByTestId('add-url').fill(url);
   if (guide) {
@@ -146,8 +155,23 @@ export async function addSource(page: Page, url: string, guide?: string): Promis
   await page.getByTestId('add-go').click();
 }
 
+/** The page of the source at `pos` in the Sources list. */
+export async function openSourcePage(page: Page, pos = 0): Promise<void> {
+  await page.getByTestId(`src-${pos}`).click();
+  await expect(page.getByTestId('src-page')).toBeVisible();
+}
+
+/** Waits for the first sync of the source at `pos` (its page says when it updated), from Sources and back to it. */
+export async function waitSynced(page: Page, pos = 0): Promise<void> {
+  await expect(page.getByTestId('settings-form')).toHaveCount(0, { timeout: 30_000 });
+  await openSources(page);
+  await openSourcePage(page, pos);
+  await expect(page.getByTestId('src-page-sync')).toContainText(/Updated|Aggiornata/, { timeout: 60_000 });
+  await openSources(page);
+}
+
 /** Adds the mock panel (with the mock's `toggles`) and waits for its first sync. Clicks (touch-like), or keys (remote)
- *  in an add form that is already open. */
+ *  in an add form that is already open. Ends on Sources. */
 export async function addPanel(page: Page, by: 'click' | 'keys' = 'click', toggles?: string): Promise<void> {
   if (by === 'click') {
     await addSource(page, panelLink(toggles));
@@ -156,9 +180,7 @@ export async function addPanel(page: Page, by: 'click' | 'keys' = 'click', toggl
     await press(page, 'ArrowDown');
     await press(page, 'Enter');
   }
-  await expect(page.getByTestId('src-0')).toBeVisible({ timeout: 30_000 });
-  // The first sync: the row says when it last updated.
-  await expect(page.getByTestId('src-0')).toContainText(/Updated|aggiornamento/, { timeout: 60_000 });
+  await waitSynced(page);
 }
 
 /** Another device watching on the same account: a stream of the mock held open until `release()`. */

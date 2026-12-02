@@ -1,4 +1,5 @@
-// Pill buttons. Saffron fill only for the screen's main action; every other button is stone.
+// Pill buttons. Saffron fill only for the screen's main action, ember only for one that deletes; every other button is
+// stone.
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Icon, type IconName } from './Icon';
@@ -24,8 +25,12 @@ export interface ButtonProps extends PressOptions {
   icon?: IconName;
   /** The main action of the screen: saffron. At most one per screen. */
   primary?: boolean;
+  /** Deletes something (Remove the source): ember with bone text. */
+  danger?: boolean;
   /** Selected state of a toggle-like button (a season, a filter). */
   selected?: boolean;
+  /** Does nothing now (a check that is running): faded, still focusable. */
+  disabled?: boolean;
   testID?: string;
   onHoverIn?(): void;
 }
@@ -34,14 +39,25 @@ export const Button = memo(function Button({
   label,
   icon,
   primary,
+  danger,
   selected,
+  disabled,
   testID,
   onHoverIn,
   ...press
 }: ButtonProps): ReactElement {
   const u = useUi();
   const st = styles(u);
-  const { ref, focused, press: onPress } = usePress(press);
+  const {
+    ref,
+    focused,
+    press: onPress,
+  } = usePress({
+    ...press,
+    onPress: () => {
+      if (!disabled) press.onPress?.();
+    },
+  });
   // Selected (a toggle that is on, the chosen filter) is bone with ink text: clearly apart from stone.
   const fg = primary || selected ? color.ink : color.bone;
   const size = Math.round((u.type.heading.fontSize as number) * 1.05);
@@ -54,9 +70,17 @@ export const Button = memo(function Button({
       accessibilityLabel={label}
       testID={testID}
       aria-selected={selected}
+      aria-disabled={disabled}
       style={[
         st.pill,
-        primary ? { backgroundColor: color.saffron } : selected ? { backgroundColor: color.bone } : null,
+        primary
+          ? { backgroundColor: color.saffron }
+          : danger
+            ? { backgroundColor: color.ember }
+            : selected
+              ? { backgroundColor: color.bone }
+              : null,
+        disabled ? { opacity: 0.5 } : null,
         lifted(u, focused),
       ]}
     >

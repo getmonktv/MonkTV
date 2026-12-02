@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { SourceError } from '@monktv/sources';
 import {
+  SHIFT_STEPS,
   accountLine,
   addErrorKey,
   addInput,
   audioChoice,
   audioPatch,
+  filterGroups,
+  groupRows,
+  rowState,
+  shiftLabel,
+  sourcesFocus,
+  sourcesValue,
   syncDay,
   textChoice,
   textPatch,
+  toggleHidden,
+  visibleNeeds,
   withCurrent,
 } from './model';
 
@@ -31,6 +40,114 @@ describe('settings model', () => {
       epg: 'http://g/x.xml',
       playlist: true,
     });
+  });
+
+  it('shows the sign-in fields only for the link they were asked for', () => {
+    const asked = { url: 'http://h:1', needs: ['user', 'pass'] as const };
+    expect(visibleNeeds(undefined, 'http://h:1')).toEqual([]);
+    expect(visibleNeeds(asked, 'http://h:1')).toEqual(['user', 'pass']);
+    expect(visibleNeeds(asked, '  http://h:1 ')).toEqual(['user', 'pass']);
+    // Another link hides them; the same link again shows them again.
+    expect(visibleNeeds(asked, 'http://h:1/get.php?username=a&password=b')).toEqual([]);
+    expect(visibleNeeds(asked, 'http://h:1')).toEqual(['user', 'pass']);
+  });
+
+  it('never sends a sign-in field asked for another link', () => {
+    const asked = { url: 'http://h:1', needs: ['user', 'pass'] as const };
+    const url = 'http://h:1/get.php?username=a&password=b';
+    const f = { url, user: '', pass: '', mac: '', epg: '' };
+    expect(addInput(f, visibleNeeds(asked, url))).toEqual({ url });
+  });
+
+  it('says one state per source row, the first that applies', () => {
+    const now = Date.UTC(2026, 11, 1);
+    const later = now / 1000 + 86400,
+      past = now / 1000 - 1;
+    const all = { syncing: true, failed: true, account: { expires: past } };
+    expect(rowState({ enabled: false }, all, now)).toEqual({ key: 'off', tone: 'ash' });
+    expect(rowState({ enabled: true }, all, now)).toEqual({ key: 'syncing', tone: 'ash' });
+    expect(rowState({ enabled: true }, { ...all, syncing: false }, now)).toEqual({ key: 'failed', tone: 'ember' });
+    expect(rowState({ enabled: true }, { ...all, syncing: false, failed: false }, now)).toEqual({
+      key: 'expired',
+      date: past,
+      tone: 'ember',
+    });
+    expect(rowState({ enabled: true }, { syncing: false, failed: false, account: { expires: later } }, now)).toEqual({
+      key: 'expires',
+      date: later,
+      tone: 'ash',
+    });
+    expect(rowState({ enabled: true }, { syncing: false, failed: false, account: undefined }, now)).toEqual({
+      key: 'none',
+      tone: 'ash',
+    });
+  });
+
+  it('labels the guide time shift', () => {
+    expect(shiftLabel(0, 'Nessuno')).toBe('Nessuno');
+    expect(shiftLabel(30, 'None')).toBe('+30 min');
+    expect(shiftLabel(-30, 'None')).toBe('-30 min');
+    expect(shiftLabel(60, 'None')).toBe('+1 h');
+    expect(shiftLabel(90, 'None')).toBe('+1 h 30 min');
+    expect(shiftLabel(-720, 'None')).toBe('-12 h');
+    expect(SHIFT_STEPS.length).toBe(49);
+    expect(SHIFT_STEPS[0]).toBe(-720);
+    expect(SHIFT_STEPS[24]).toBe(0);
+    expect(SHIFT_STEPS[48]).toBe(720);
+  });
+
+  it('counts the sources and the ones to check', () => {
+    const now = Date.UTC(2026, 11, 1);
+    const a = { id: 'a', enabled: true },
+      b = { id: 'b', enabled: true },
+      c = { id: 'c', enabled: false };
+    expect(sourcesValue([], {}, {}, now)).toEqual({ count: 0, check: 0 });
+    expect(sourcesValue([a, b, c], {}, { a: { expires: now / 1000 + 60 } }, now)).toEqual({ count: 3, check: 0 });
+    // A failed sync and an expired account need a look; a source that is off does not.
+    expect(sourcesValue([a, b, c], { a: 'auth', c: 'auth' }, { b: { expires: now / 1000 - 60 } }, now)).toEqual({
+      count: 3,
+      check: 2,
+    });
+  });
+
+  it('gives the focus back to a row that still exists', () => {
+    expect(sourcesFocus(undefined, 2)).toBe('settings-add');
+    expect(sourcesFocus('src-1', 2)).toBe('src-1');
+    expect(sourcesFocus('src-1-on', 2)).toBe('src-1-on');
+    expect(sourcesFocus('src-2', 2)).toBe('src-1');
+    expect(sourcesFocus('src-0', 0)).toBe('settings-add');
+    expect(sourcesFocus('settings-add', 0)).toBe('settings-add');
+  });
+
+  it('lists a source’s groups in the user’s order, with their counts', () => {
+    const ch = [
+      { group: 'News' },
+      { group: 'Sport' },
+      { group: 'News' },
+      {},
+      { group: 'Adult', adult: true },
+      { group: 'Kids' },
+    ];
+    expect(groupRows(ch, undefined, false)).toEqual([
+      { name: 'News', count: 2, hidden: false },
+      { name: 'Sport', count: 1, hidden: false },
+      { name: 'Kids', count: 1, hidden: false },
+    ]);
+    expect(groupRows(ch, { order: ['Kids', 'Gone'], hidden: ['Sport'] }, true).map((g) => [g.name, g.hidden])).toEqual([
+      ['Kids', false],
+      ['News', false],
+      ['Sport', true],
+      ['Adult', false],
+    ]);
+  });
+
+  it('filters groups by folded text and toggles one', () => {
+    const rows = ['🌍 Sport', 'IT | SPORT HD', 'Notizie', 'Città'].map((name) => ({ name, count: 1, hidden: false }));
+    expect(filterGroups(rows, 'spo').map((r) => r.name)).toEqual(['🌍 Sport', 'IT | SPORT HD']);
+    expect(filterGroups(rows, 'citta').map((r) => r.name)).toEqual(['Città']);
+    expect(filterGroups(rows, '  ')).toBe(rows);
+    expect(toggleHidden(undefined, 'Sport')).toEqual({ hidden: ['Sport'] });
+    expect(toggleHidden({ order: ['A'], hidden: ['Sport', 'B'] }, 'Sport')).toEqual({ order: ['A'], hidden: ['B'] });
   });
 
   it('shows the account end and the streams it allows', () => {

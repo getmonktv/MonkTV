@@ -1,11 +1,11 @@
-// A full-width line on stone: a name (and a note), then a value, a switch or a check. Settings, choice lists and the
-// player's audio and subtitle sheet use it. Also the on/off Switch it draws.
+// A full-width line on stone: an icon, a name (and a note), then a value, a switch, a check or a chevron (it opens a
+// page). Settings, choice lists and the player's audio and subtitle sheet use it. Also the on/off Switch it draws.
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { Focusable } from './press';
 import { color, themed, transition, useUi, veil } from './theme';
-import { Text } from './Text';
+import { Text, type Tone } from './Text';
 
 export const lineStyles = themed((u) => {
   const gap = u.stacked ? 10 : u.px(16);
@@ -38,6 +38,8 @@ export const lineStyles = themed((u) => {
     knobTravel: switchW - knob - (switchH - knob),
     knobInset: (switchH - knob) / 2,
     check: { width: u.stacked ? 22 : u.px(32), marginLeft: gap },
+    icon: u.stacked ? 22 : u.px(36),
+    chevron: u.stacked ? 18 : u.px(28),
   };
 });
 
@@ -65,8 +67,16 @@ export function Switch({ on }: { on: boolean }): ReactElement {
 export interface LineProps {
   label: string;
   note?: string;
+  /** Before the label. */
+  icon?: IconName;
   /** Shown on the right (a choice). */
   value?: string;
+  /** The value's colour (ember: something to check). Default ash. */
+  valueTone?: Tone;
+  /** It opens a page or a dialog: a chevron on the right. */
+  chevron?: boolean;
+  /** Nothing happens now (an update that is running): faded, still focusable. */
+  dim?: boolean;
   /** A switch on the right. */
   checked?: boolean;
   /** A check mark on the right (an option of a list). */
@@ -79,7 +89,11 @@ export interface LineProps {
 export const Line = memo(function Line({
   label,
   note,
+  icon,
   value,
+  valueTone = 'ash',
+  chevron,
+  dim,
   checked,
   selected,
   onPress,
@@ -93,13 +107,18 @@ export const Line = memo(function Line({
     <Focusable
       onPress={onPress}
       ringRadius={u.radius.panel}
-      style={st.line}
+      style={[st.line, dim ? { opacity: 0.5 } : null]}
       label={a11y}
       role={checked !== undefined ? 'switch' : 'button'}
       {...(checked !== undefined ? { checked } : {})}
       {...(focusKey ? { focusKey } : {})}
       {...(testID ? { testID } : {})}
     >
+      {icon ? (
+        <View style={{ marginRight: st.gap + (u.stacked ? 2 : u.px(4)) }}>
+          <Icon name={icon} size={st.icon} color={color.bone} />
+        </View>
+      ) : null}
       <View style={st.lineText}>
         <Text variant="body" numberOfLines={2} style={{ fontWeight: '500' }}>
           {label}
@@ -111,9 +130,14 @@ export const Line = memo(function Line({
         ) : null}
       </View>
       {value !== undefined ? (
-        <Text variant="body" tone="ash" numberOfLines={1} style={st.value}>
+        <Text variant="body" tone={valueTone} numberOfLines={1} style={st.value}>
           {value}
         </Text>
+      ) : null}
+      {chevron ? (
+        <View style={{ marginLeft: st.gap / 2, marginRight: u.stacked ? -4 : -u.px(6) }}>
+          <Icon name="chevron-right" size={st.chevron} color={color.ash} />
+        </View>
       ) : null}
       {checked !== undefined ? <Switch on={checked} /> : null}
       {selected !== undefined ? (
