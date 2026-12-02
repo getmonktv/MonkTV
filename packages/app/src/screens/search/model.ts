@@ -1,7 +1,9 @@
-// Search logic without UI: the debounced, abortable catalog query, channel matching and the recent searches.
+// Search logic without UI: the debounced, abortable queries (catalog, guide), programme search across the sources and
+// the recent searches. Channels and categories are matched by the Live model (the same ranking as Live's filter).
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
-import type { Channel, Source } from '@monktv/sources';
+import { channelLabel, foldText, type Programme } from '@monktv/sources';
+import { liveKey, type allRows, type LiveRow, type SourceLive } from '../live/model';
 
 export const DEBOUNCE_MS = 300;
 /** Shorter queries do not reach the catalog (one letter matches everything). Channels match from one character. */
@@ -85,59 +87,72 @@ export function createSearchRunner<T>(o: {
   };
 }
 
-// ── Channels ──
+// ── Programmes ──
 
-/** Lower case, no accents, punctuation as spaces: 'IT| Rai 1 HD' → 'it rai 1 hd'. Keeps every script. */
-export function fold(s: string): string {
-  let x = s.toLowerCase();
-  if (typeof x.normalize === 'function') x = x.normalize('NFD').replace(/[̀-ͯ]/g, '');
-  return x.replace(/[\s|:;,.!?'"`()[\]{}<>/\\_\-+*#@&=~^]+/g, ' ').trim();
+/** Programme search needs this many characters (and not only digits: those are channel numbers). */
+export const PROGRAMME_MIN = 2;
+/** How far ahead programmes are searched: the Schedule covers the other days. */
+export const PROGRAMME_AHEAD = 24 * 3600;
+/** At most this many programmes on now, and as many later. */
+export const PROGRAMME_LIST = 40;
+
+/** Whether `query` searches the guide. */
+export const programmeQuery = (query: string): boolean => {
+  const q = foldText(query);
+  return q.replace(/ /g, '').length >= PROGRAMME_MIN && !/^[\d ]+$/.test(q);
+};
+
+export interface ProgrammeResult {
+  /** The first visible channel that airs it. */
+  row: LiveRow;
+  programme: Programme;
+  /** How many other visible channels air the same block. */
+  also: number;
+  rank: number;
+  onAir: boolean;
 }
 
-export interface IndexedChannel {
-  source: Source;
-  channel: Channel;
-  key: string;
-}
-export interface ChannelHit {
-  source: Source;
-  channel: Channel;
-}
-
-export function indexChannels(source: Source, list: readonly Channel[], adult: boolean): IndexedChannel[] {
-  const out: IndexedChannel[] = [];
-  for (const channel of list) if (adult || !channel.adult) out.push({ source, channel, key: ` ${fold(channel.name)}` });
-  return out;
-}
-
-/**
- * Channels whose name has every word of the query (anywhere), best first: the channel number, then names that start
- * with the query, then a word that starts with it, then the rest. The user's source order and the list order are kept
- * inside each group.
- */
-export function matchChannels(all: readonly IndexedChannel[], query: string, limit = CHANNEL_LIMIT): ChannelHit[] {
-  const q = fold(query);
-  if (!q) return [];
-  const words = q.split(' ');
-  const num = /^\d+$/.test(q) ? Number(q) : undefined;
-  const groups: ChannelHit[][] = [[], [], [], []];
-  for (const c of all) {
-    let g: number;
-    if (num !== undefined && c.channel.number === num) g = 0;
-    else {
-      let every = true;
-      for (const w of words)
-        if (c.key.indexOf(w) < 0) {
-          every = false;
-          break;
-        }
-      if (!every) continue;
-      g = c.key.indexOf(` ${q}`) === 0 ? 1 : c.key.indexOf(` ${words[0]}`) >= 0 ? 2 : 3;
+/** Every source's guide.search in parallel, [now, now + 24 h). Each hit maps to the first visible row of its channels
+ *  (`all.byKey`: adult and hidden-group rows are absent); `also` counts the other visible ones. The same programme on
+ *  the same channel in two sources shows once. Best rank first, then on air, then start; split at now. */
+export async function searchProgrammes(
+  data: readonly SourceLive[],
+  all: ReturnType<typeof allRows>,
+  query: string,
+  now: number,
+  signal: AbortSignal,
+): Promise<{ onNow: ProgrammeResult[]; later: ProgrammeResult[] }> {
+  if (!programmeQuery(query)) return { onNow: [], later: [] };
+  const per = await Promise.all(
+    data.map(async (d) =>
+      d.guide
+        ? { d, hits: await d.guide.search(query, now, now + PROGRAMME_AHEAD, PROGRAMME_LIST * 3, signal) }
+        : { d, hits: [] },
+    ),
+  );
+  const seen = new Set<string>();
+  const out: ProgrammeResult[] = [];
+  for (const { d, hits } of per) {
+    for (const h of hits) {
+      const rows: LiveRow[] = [];
+      for (const id of h.channelIds) {
+        const r = all.byKey.get(liveKey(d.source.entry.id, id));
+        if (r) rows.push(r);
+      }
+      const row = rows[0];
+      if (!row) continue;
+      const p = h.programme;
+      const key = `${p.start}|${foldText(p.title)}|${foldText(channelLabel(row.channel).name)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ row, programme: p, also: rows.length - 1, rank: h.rank, onAir: p.start <= now && p.end > now });
     }
-    const bucket = groups[g]!;
-    if (bucket.length < limit) bucket.push({ source: c.source, channel: c.channel });
   }
-  return groups[0]!.concat(groups[1]!, groups[2]!, groups[3]!).slice(0, limit);
+  out.sort((a, b) => a.rank - b.rank || (a.onAir ? 0 : 1) - (b.onAir ? 0 : 1) || a.programme.start - b.programme.start);
+  return {
+    onNow: out.filter((x) => x.onAir).slice(0, PROGRAMME_LIST),
+    later: out.filter((x) => x.programme.start > now).slice(0, PROGRAMME_LIST),
+  };
 }
 
 // ── Recent searches ──

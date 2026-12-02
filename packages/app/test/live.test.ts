@@ -3,24 +3,31 @@ import type { Channel, Guide, Programme, Source, SourceEntry } from '@monktv/sou
 import {
   allRows,
   buildRail,
+  commonTag,
   createEpgBatcher,
+  createNumberEntry,
   EPG_BATCH_MS,
   findByNumber,
   liveKey,
+  matchChannels,
+  matchGroups,
+  monogram,
   nowNextOf,
   rowsFor,
+  type RailEntry,
   type SourceLive,
 } from '../src/screens/live/model';
 import {
+  SNAP_SEC,
   cellBox,
+  days,
   nearDay,
   nowLine,
   okAction,
   openingStart,
   programmeAt,
   shiftStart,
-  SNAP_SEC,
-  WIDTH_SEC,
+  windowSec,
 } from '../src/screens/guide/grid';
 
 const labels = { favourites: 'Favourites', recent: 'Recent', all: 'All channels' };
@@ -81,6 +88,31 @@ describe('live rail and rows', () => {
     expect(shown.map((e) => e.id)).toContain('g:a:Night');
   });
 
+  it('leaves the hidden groups out everywhere, and the other channels keep their numbers', () => {
+    const groups = { a: { hidden: ['News'] } };
+    const all = allRows(data, false, groups);
+    expect(all.rows.map((r) => r.channel.id)).toEqual(['2', 'x']);
+    expect(all.rows.map((r) => r.num)).toEqual([2, 1]);
+    expect(all.byKey.has(liveKey('a', '1'))).toBe(false);
+    // A number of a hidden channel reaches nothing.
+    expect(findByNumber(101, [], all, 'a')).toBeUndefined();
+    const rail = buildRail(data, all, [liveKey('a', '1')], [], labels, groups);
+    expect(rail.map((e) => e.id)).toEqual(['all:a', 'g:a:Sport', 'all:b', 'g:b:Kids']);
+    expect(rail[0]!.count).toBe(1);
+  });
+
+  it('orders the groups as the user did, then the others as the provider sends them', () => {
+    const groups = { a: { order: ['Sport', 'Gone'] } };
+    const all = allRows(data, true, groups);
+    const rail = buildRail(data, all, [], [], labels, groups);
+    expect(rail.filter((e) => e.sourceId === 'a').map((e) => e.id)).toEqual([
+      'all:a',
+      'g:a:Sport',
+      'g:a:News',
+      'g:a:Night',
+    ]);
+  });
+
   it('puts Favourites and Recent first, only with channels it still has, and one source reads "All channels"', () => {
     const one = data.slice(0, 1);
     const all = allRows(one, false);
@@ -114,10 +146,115 @@ describe('live rail and rows', () => {
   });
 });
 
+describe('names and matching', () => {
+  const s = source('a');
+  const rowsOf = (chs: Channel[]) => allRows([{ source: s, channels: chs }], true).rows;
+
+  it('shows a provider tag only when the rows do not all have it', () => {
+    expect(commonTag(rowsOf([ch('1', { name: 'IT| Uno' }), ch('2', { name: 'IT: Due' })]))).toBe('IT');
+    expect(commonTag(rowsOf([ch('1', { name: 'IT| Uno' }), ch('2', { name: 'Due' })]))).toBeUndefined();
+    expect(commonTag(rowsOf([ch('1', { name: 'IT| Uno' }), ch('2', { name: 'US: Due' })]))).toBeUndefined();
+    expect(commonTag([])).toBeUndefined();
+  });
+
+  it('makes a monogram of the name without its tag', () => {
+    expect(monogram('IT| AURORA UNO')).toBe('AU');
+    expect(monogram('Borea')).toBe('B');
+    expect(monogram('[DAB] tramonto uno')).toBe('DT');
+    expect(monogram('Первый канал')).toBe('ПК');
+  });
+
+  it('ranks channels: number, name, start, word starts, contains; list order inside a rank', () => {
+    const rows = rowsOf([
+      ch('a', { name: '12 Gradi' }),
+      ch('b', { name: 'Aurora Uno HD' }),
+      ch('c', { name: 'Aurora Uno' }),
+      ch('d', { name: 'IT| AURORA UNO' }),
+      ch('e', { name: 'Sport Aurora' }),
+      ch('f', { name: 'Channel', number: 12 }),
+      ch('g', { name: 'Laurora Uno' }),
+    ]);
+    const ids = (q: string, limit?: number) => matchChannels(rows, q, limit).map((m) => m.row.channel.id);
+    expect(ids('12')).toEqual(['f', 'a']);
+    expect(matchChannels(rows, '12')[0]!.rank).toBe(0);
+    // Both "Aurora Uno" rows (one with a provider tag) are exact, before the HD one.
+    expect(ids('aurora uno')).toEqual(['c', 'd', 'b', 'g']);
+    expect(matchChannels(rows, 'aurora uno').map((m) => m.rank)).toEqual([1, 1, 2, 4]);
+    expect(ids('aurora')).toEqual(['b', 'c', 'd', 'e', 'g']);
+    expect(ids('Àurora')).toEqual(ids('aurora'));
+    expect(ids('uno aur')).toEqual(['b', 'c', 'd', 'g']);
+    expect(ids('aurora', 2)).toEqual(['b', 'c']);
+    expect(ids('')).toEqual([]);
+    expect(ids('zzz')).toEqual([]);
+    // Scope: only the rows given.
+    expect(matchChannels(rows.slice(0, 2), 'aurora').map((m) => m.row.channel.id)).toEqual(['b']);
+  });
+
+  it('filters categories: the start before the rest; pinned entries only when they match', () => {
+    const e = (id: string, label: string, kind: RailEntry['kind'] = 'group'): RailEntry => ({
+      id,
+      kind,
+      label,
+      count: 1,
+    });
+    const entries = [
+      e('fav', 'Favourites', 'fav'),
+      e('all', 'All channels', 'all'),
+      e('1', 'IT | SPORT'),
+      e('2', '🌍 Sport'),
+      e('3', '🇮🇹 Calcio Sport'),
+      e('4', 'News'),
+    ];
+    expect(matchGroups(entries, 'sport').map((x) => x.id)).toEqual(['2', '1', '3']);
+    expect(matchGroups(entries, 'fav').map((x) => x.id)).toEqual(['fav']);
+    expect(matchGroups(entries, 'zzz')).toEqual([]);
+    expect(matchGroups(entries, ' ')).toHaveLength(entries.length);
+  });
+});
+
+describe('number entry', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('commits the digits on OK or after the rest; "0" alone recalls; a missing number shows a moment', () => {
+    vi.useFakeTimers();
+    const opened: number[] = [];
+    let recalls = 0;
+    const n = createNumberEntry({ commit: (x) => (opened.push(x), x !== 99), recall: () => recalls++ });
+    n.digit('0');
+    expect(recalls).toBe(1);
+    expect(n.store.getState().digits).toBe('');
+    n.digit('1');
+    n.digit('2');
+    expect(n.store.getState().digits).toBe('12');
+    expect(n.ok()).toBe(true);
+    expect(opened).toEqual([12]);
+    expect(n.ok()).toBe(false);
+    n.digit('1');
+    n.digit('0');
+    vi.advanceTimersByTime(1999);
+    expect(opened).toEqual([12]);
+    vi.advanceTimersByTime(1);
+    expect(opened).toEqual([12, 10]);
+    n.digit('9');
+    n.digit('9');
+    n.ok();
+    expect(n.store.getState().missing).toBe('99');
+    vi.advanceTimersByTime(1500);
+    expect(n.store.getState().missing).toBeUndefined();
+    n.digit('5');
+    expect(n.clear()).toBe(true);
+    expect(n.clear()).toBe(false);
+    vi.advanceTimersByTime(5000);
+    expect(opened).toEqual([12, 10, 99]);
+    expect(recalls).toBe(1);
+    n.dispose();
+  });
+});
+
 describe('now and next', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('reads the guide once for every row that mounted during the rest, and gives null without a guide', () => {
+  it('reads the guide once for every row mounted during the rest; loading while the guide loads; null without', () => {
     vi.useFakeTimers();
     const s = source('a');
     const guide = guideOf({
@@ -126,8 +263,9 @@ describe('now and next', () => {
         { start: 100, end: 200, title: 'B' },
       ],
     });
+    let g: Guide | null | undefined = undefined;
     const epg = createEpgBatcher(
-      (sid) => (sid === 'a' ? guide : undefined),
+      () => g,
       () => 50,
     );
     const rows = allRows([{ source: s, channels: [ch('1'), ch('2')] }], false).rows;
@@ -135,21 +273,37 @@ describe('now and next', () => {
     rows.forEach((r) => epg.want(r));
     expect(epg.store.getState().epg).toEqual({});
     vi.advanceTimersByTime(EPG_BATCH_MS);
+    expect(epg.store.getState().epg[rows[0]!.key]).toBe('loading');
+    // The guide arrives: the old values stay until the batch replaces them.
+    g = guide;
+    epg.refresh();
+    expect(epg.store.getState().epg[rows[0]!.key]).toBe('loading');
+    vi.advanceTimersByTime(EPG_BATCH_MS);
     expect(guide.calls).toBe(2);
     expect(epg.store.getState().epg[rows[0]!.key]).toEqual({
       now: { start: 0, end: 100, title: 'A' },
       next: { start: 100, end: 200, title: 'B' },
     });
     expect(epg.store.getState().epg[rows[1]!.key]).toBeNull();
-    epg.reset();
-    expect(epg.store.getState().epg).toEqual({});
+    // The same programmes keep their object (no new render); an unmounted row is not read again.
+    const before = epg.store.getState().epg;
+    epg.drop(rows[1]!.key);
+    epg.refresh();
+    vi.advanceTimersByTime(EPG_BATCH_MS);
+    expect(guide.calls).toBe(3);
+    expect(epg.store.getState().epg).toBe(before);
+    g = null;
+    epg.refresh();
+    vi.advanceTimersByTime(EPG_BATCH_MS);
+    expect(epg.store.getState().epg[rows[0]!.key]).toBeNull();
     epg.dispose();
   });
 
   it('between two programmes shows the one to come', () => {
     const guide = guideOf({ '1': [{ start: 100, end: 200, title: 'Later' }] });
     expect(nowNextOf(guide, '1', 50)).toEqual({ now: { start: 100, end: 200, title: 'Later' } });
-    expect(nowNextOf(undefined, '1', 50)).toBeNull();
+    expect(nowNextOf(null, '1', 50)).toBeNull();
+    expect(nowNextOf(undefined, '1', 50)).toBe('loading');
   });
 });
 
@@ -160,19 +314,37 @@ describe('guide grid', () => {
     { start: now - 1800, end: now + 600, title: 'On' },
     { start: now + 600, end: now + 4200, title: 'Next' },
   ];
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
 
-  it('opens a 2 h window on a 30 min step with now in its first half', () => {
-    const start = openingStart(now + 600);
-    expect(start % SNAP_SEC).toBe(0);
-    const f = nowLine(now + 600, start)!;
-    expect(f).toBeGreaterThan(0.2);
-    expect(f).toBeLessThan(0.6);
-    expect(nowLine(now + WIDTH_SEC * 2, start)).toBeUndefined();
+  it('is 90 min wide on phones and 2 h elsewhere, and opens with now 10 to 40 min in', () => {
+    expect(windowSec(true)).toBe(5400);
+    expect(windowSec(false)).toBe(7200);
+    for (let m = 0; m < 60; m++) {
+      const t = now + m * 60 + 17;
+      const start = openingStart(t);
+      expect(start % SNAP_SEC).toBe(0);
+      const into = (t - start) / 60;
+      expect(into).toBeGreaterThanOrEqual(10);
+      expect(into).toBeLessThan(40);
+    }
+  });
+
+  it('places the now line and the cells in a 90 min window', () => {
+    const win = windowSec(true);
+    expect(nowLine(now + 1800, now, win)).toBeCloseTo(1 / 3);
+    expect(nowLine(now + win + 1, now, win)).toBeUndefined();
+    expect(nowLine(now - 1, now, win)).toBeUndefined();
+    expect(cellBox(progs[1]!, now, win)).toEqual({ left: 0, width: 600 / win });
+    expect(cellBox(progs[2]!, now, win)).toEqual({ left: 600 / win, width: 3600 / win });
+    expect(cellBox(progs[2]!, now + 1800, win)).toEqual({ left: 0, width: 2400 / win });
   });
 
   it('moves the window 30 min at a time and keeps it within a week of now', () => {
-    expect(shiftStart(now, 1, now)).toBe(now + SNAP_SEC);
-    expect(shiftStart(now, -1000, now)).toBe(now - 7 * 86400);
+    expect(shiftStart(now, 1, now, 7200)).toBe(now + SNAP_SEC);
+    expect(shiftStart(now, -1000, now, 7200)).toBe(now - 7 * 86400);
+    expect(shiftStart(now, 1000, now, 7200)).toBe(now + 7 * 86400 - 7200);
   });
 
   it('finds the programme at a time by binary search, else the next, else the last', () => {
@@ -183,20 +355,16 @@ describe('guide grid', () => {
     expect(programmeAt([], now)).toBe(-1);
   });
 
-  it('clips cells to the window', () => {
-    expect(cellBox(progs[1]!, now)).toEqual({ left: 0, width: 600 / WIDTH_SEC });
-  });
-
-  it('plays live on air, catch-up for a kept past programme, and nothing else', () => {
+  it('plays live on air, catch-up for a kept past programme, and shows the schedule for the rest', () => {
     const c = ch('1');
     expect(okAction(c, progs[1], now)).toEqual({ play: 'live' });
     expect(okAction(c, undefined, now)).toEqual({ play: 'live' });
-    expect(okAction(c, progs[2], now)).toEqual({ cannot: 'future' });
-    expect(okAction(c, progs[0], now)).toEqual({ cannot: 'no-catchup' });
+    expect(okAction(c, progs[2], now)).toEqual({ info: true });
+    expect(okAction(c, progs[0], now)).toEqual({ info: true });
     expect(okAction(ch('2', { catchupDays: 1 }), progs[0], now)).toEqual({ play: 'catchup' });
     expect(
       okAction(ch('2', { catchupDays: 1 }), { start: now - 2 * 86400, end: now - 2 * 86400 + 60, title: 'Old' }, now),
-    ).toEqual({ cannot: 'no-catchup' });
+    ).toEqual({ info: true });
   });
 
   it('names the near days', () => {
@@ -204,5 +372,23 @@ describe('guide grid', () => {
     expect(nearDay(now + 86400, now)).toBe('tomorrow');
     expect(nearDay(now - 86400, now)).toBe('yesterday');
     expect(nearDay(now + 3 * 86400, now)).toBeUndefined();
+  });
+
+  it('gives local midnights across a daylight-saving change (dst-oct, dst-mar)', () => {
+    vi.stubEnv('TZ', 'Europe/Rome');
+    for (const [anchor, short] of [
+      [Date.UTC(2026, 9, 25, 1) / 1000, 25],
+      [Date.UTC(2027, 2, 28, 1) / 1000, 23],
+    ] as const) {
+      const d = days(anchor, 1, 1);
+      expect(d).toHaveLength(3);
+      for (const x of d) {
+        const t = new Date(x * 1000);
+        expect([t.getHours(), t.getMinutes()]).toEqual([0, 0]);
+      }
+      expect((d[2]! - d[1]!) / 3600).toBe(short);
+      expect((d[1]! - d[0]!) / 3600).toBe(24);
+      expect(nearDay(d[2]!, anchor)).toBe('tomorrow');
+    }
   });
 });

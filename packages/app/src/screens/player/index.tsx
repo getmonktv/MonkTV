@@ -1,22 +1,27 @@
 // The player: a HUD over the one VideoSurface (the shell mounts it; this screen is transparent). Titles show their
 // position and seek with Left/Right (presses add up and go out as one seek once the keys rest; a held key takes bigger
-// steps); channels show their programme and zap with Up/Down and CH±, never seek. The HUD hides after 4 s without a key,
-// except while paused, opening, failed, near the next episode or with the sheet open.
+// steps); channels show their programme and zap with Up/Down and CH± (on touch ⌃ ⌄, and ↺ for the previous channel),
+// never seek; digits pick a channel by number and '0' alone the previous one. The HUD hides after 4 s without a key,
+// except while paused, opening, waiting for the stream, failed, near the next episode or with the sheet open.
 // Keys come here before norigin: the hidden HUD takes every key (the first one shows it), the bar keeps Left/Right for
-// seeking, and the buttons move with norigin. Back: the sheet (it handles Back itself), then the HUD, then the screen:
-// the stream stops, unless a channel goes back to a screen that shows video (Live keeps it in its preview).
+// seeking, and the buttons move with norigin. The tracks sheet is modal (CH± goes through it over a channel). Back:
+// typed digits, then the HUD, then the screen: the stream stops, unless a channel goes back to a screen that shows video
+// (Live and the Guide keep it in their preview).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import type { Guide, Programme } from '@monktv/sources';
 import { formatTime, useLang, useStrings } from '../../i18n';
-import type { KeyEvent } from '@monktv/platform/types';
+import type { Key, KeyEvent } from '@monktv/platform/types';
 import { nav, useKey, type Params } from '../../nav';
 import { player, usePlay, usePlayback, playback, type EpisodeRef, type Playing } from '../../play';
 import { platform, Gradient } from '../../platform';
 import { routes } from '../../shell/routes';
 import { useFrame, type ScreenProps } from '../../shell/screen';
 import { getCatalog, sources, useSettings } from '../../state';
+import { liveNow, startLive } from '../live/data';
+import { createNumberEntry, findByNumber } from '../live/model';
+import { ChannelName, NumberOverlay } from '../live/parts';
 import {
   Backdrop,
   Button,
@@ -35,6 +40,8 @@ import { actionsFor, createSeeker, nearEnd, type FailAction } from './model';
 import { strings, type PlayerStrings } from './strings';
 
 const HUD_MS = 4000;
+/** Buffering this long shows "Waiting for the stream…". */
+const WAIT_MS = 3000;
 /** After a tap shows the HUD, its controls ignore touches this long. */
 const REVEAL_TAP_MS = 350;
 const BAR = 'player-bar';
@@ -134,10 +141,28 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const status = usePlayback((s) => s.status);
   const seekable = usePlayback((s) => !s.live && s.duration > 0);
   const dropped = usePlayback((s) => (s.status === 'failed' ? s.failure : undefined));
-  const failure = playFailure ?? (!working && playing && dropped ? { message: dropped.reason as string } : undefined);
+  const failure =
+    playFailure ?? (!working && playing && dropped ? { message: player.message(dropped.reason) as string } : undefined);
   const hasTracks = useHasTracks();
   const isTitle = shown?.kind === 'title';
   const live = !!shown && shown.kind === 'channel' && !shown.catchup;
+  const previous = usePlay((s) => s.previous);
+  // Number entry needs the channels.
+  useEffect(() => {
+    if (live) startLive();
+  }, [live]);
+
+  // ── Waiting: buffering for more than 3 s says so ──
+  const buffering = status === 'buffering' && !working;
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    if (!buffering) {
+      setWaiting(false);
+      return undefined;
+    }
+    const timer = setTimeout(() => setWaiting(true), WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [buffering]);
 
   // ── The next episode ──
   const [next, setNext] = useState<{ key: string; ep: EpisodeRef | undefined } | undefined>();
@@ -175,7 +200,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // ── HUD ──
   const [hud, setHud] = useState(true);
   const [sheet, setSheet] = useState(false);
-  const sticky = working || !!failure || sheet || status === 'paused' || status === 'opening' || offerNext;
+  const sticky = working || waiting || !!failure || sheet || status === 'paused' || status === 'opening' || offerNext;
   const stickyNow = useRef(sticky);
   stickyNow.current = sticky;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -336,11 +361,34 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     if (firstAction) focusSoon(firstAction);
   }, [firstAction, failure?.message]);
 
+  // ── Number entry (live): digits, then OK or 2 s of rest; '0' alone recalls the previous channel ──
+  const findNumber = useCallback((n: number) => {
+    const p = player.getState().playing ?? player.getState().failure?.item;
+    const { all, shown: list } = liveNow();
+    return findByNumber(n, list, all, p?.sourceId);
+  }, []);
+  const numbers = useMemo(
+    () =>
+      createNumberEntry({
+        commit: (n) => {
+          const p = player.getState().playing ?? player.getState().failure?.item;
+          const { all, shown: list } = liveNow();
+          const row = findByNumber(n, list, all, p?.sourceId);
+          if (!row) return false;
+          const zap = list.indexOf(row) >= 0 ? list : (all.bySource.get(row.source.entry.id) ?? [row]);
+          player.setZapList(zap.map((r) => ({ source: r.source, channel: r.channel })));
+          void player.playChannel(row.source, row.channel);
+          return true;
+        },
+        recall: () => player.recall(),
+      }),
+    [],
+  );
+  useEffect(() => () => numbers.dispose(), [numbers]);
+
   // ── Keys (before norigin) ──
   const onKey = (e: KeyEvent): boolean => {
     const k = e.key;
-    // The sheet moves with norigin; a film never zaps, even under it.
-    if (sheet) return !live && (k === 'chup' || k === 'chdown');
     const seekKey = k === 'left' || k === 'right' || k === 'ff' || k === 'rw';
     if (e.type === 'up') {
       if (seekKey && seeker.target() !== undefined) {
@@ -352,8 +400,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     }
     if (k === 'back') {
       if (e.repeat) return true;
-      // The HUD goes first; while opening or failed, Back leaves at once.
-      if (hud && !failure && !working) {
+      if (numbers.clear()) return true;
+      // The HUD goes first; while opening, waiting or failed, Back leaves at once.
+      if (hud && !failure && !working && !waiting) {
         setHud(false);
         return true;
       }
@@ -371,8 +420,16 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       else show();
       return true;
     }
-    // Channels: Up/Down zap, also over the error screen; CH± goes to the shell, which zaps.
+    // Channels: digits pick one by number, Up/Down zap, also over the error screen; CH± goes to the shell, which zaps.
     if (live) {
+      if (k.length === 1 && k >= '0' && k <= '9') {
+        if (!e.repeat) numbers.digit(k);
+        return true;
+      }
+      if (k === 'ok' && numbers.store.getState().digits) {
+        if (!e.repeat) numbers.ok();
+        return true;
+      }
       if (k === 'up' || k === 'down') {
         player.zap(k === 'up' ? 1 : -1);
         show(false);
@@ -502,9 +559,20 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         </View>
       ) : null}
       <View style={{ flex: 1 }}>
-        <Text variant="title" numberOfLines={1} testID="player-name">
-          {number !== undefined ? `${number}   ${name}` : name}
-        </Text>
+        {shown && shown.kind === 'channel' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center' }} testID="player-name">
+            {number !== undefined ? (
+              <Text variant="title" style={{ marginRight: u.stacked ? 10 : u.px(24) }}>
+                {String(number)}
+              </Text>
+            ) : null}
+            <ChannelName name={name} variant="title" />
+          </View>
+        ) : (
+          <Text variant="title" numberOfLines={1} testID="player-name">
+            {name}
+          </Text>
+        )}
         {sub ? (
           <Text variant="body" tone="ash" numberOfLines={1} style={{ marginTop: u.stacked ? 2 : u.px(6) }}>
             {sub}
@@ -676,6 +744,60 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       </View>
     ) : null;
 
+  // Touch, live: ⌃ ⌄ zap and ↺ goes back to the previous channel (each opens once the presses rest).
+  const zapButtons =
+    touch && live && !failure ? (
+      <View
+        style={[
+          {
+            position: 'absolute',
+            right: g,
+            top: 0,
+            bottom: 0,
+            justifyContent: 'center',
+            gap: u.stacked ? 14 : u.px(24),
+          },
+          through,
+        ]}
+      >
+        <IconButton
+          overVideo
+          icon="chevron-up"
+          label={t.chUp}
+          size={52}
+          onPress={() => {
+            player.zap(1);
+            show(false);
+          }}
+          testID="player-ch-up"
+        />
+        {previous ? (
+          <IconButton
+            overVideo
+            icon="recall"
+            label={t.previous.replace('{name}', previous.channel.name)}
+            size={52}
+            onPress={() => {
+              player.recall();
+              show(false);
+            }}
+            testID="player-previous"
+          />
+        ) : null}
+        <IconButton
+          overVideo
+          icon="chevron-down"
+          label={t.chDown}
+          size={52}
+          onPress={() => {
+            player.zap(-1);
+            show(false);
+          }}
+          testID="player-ch-down"
+        />
+      </View>
+    ) : null;
+
   const failText = failure ? failureText(t, failure.message, isTitle || !shown || !!playFailure?.request) : undefined;
 
   return (
@@ -694,6 +816,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           {working ? (
             <Text variant="body" tone="ash" style={{ marginTop: u.stacked ? 12 : u.px(24) }}>
               {t.opening}
+            </Text>
+          ) : waiting ? (
+            <Text variant="body" tone="ash" style={{ marginTop: u.stacked ? 12 : u.px(24) }} testID="player-waiting">
+              {t.waiting}
             </Text>
           ) : null}
         </View>
@@ -715,6 +841,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         )}
         {header}
         {transport}
+        {zapButtons}
         {failure && failText ? (
           <View
             style={{ flex: 1, justifyContent: 'center', paddingHorizontal: g, paddingBottom: bottom }}
@@ -764,6 +891,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           </View>
         )}
       </View>
+      <NumberOverlay entry={numbers} find={findNumber} top={top} />
       {sheet ? (
         <TrackSheet
           onClose={() => {
@@ -771,11 +899,15 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             show(false);
           }}
           onUse={() => show(false)}
+          pass={live ? CH : NO_KEYS}
         />
       ) : null}
     </View>
   );
 }
+
+const CH: readonly Key[] = ['chup', 'chdown'];
+const NO_KEYS: readonly Key[] = [];
 
 function ActionButton({
   t,

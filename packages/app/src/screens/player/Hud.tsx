@@ -3,6 +3,7 @@
 import { memo, useRef, type ReactElement, type ReactNode } from 'react';
 import { View, type GestureResponderEvent, type HostInstance } from 'react-native';
 import type { PlaybackState, Track } from '@monktv/player/types';
+import type { Key } from '@monktv/platform/types';
 import { useLang, useStrings } from '../../i18n';
 import { playback, usePlayback } from '../../play';
 import { Line, Ring, ScrollPage, Sheet, Text, color, themed, usePress, useUi, veil, type Ui } from '../../ui';
@@ -168,7 +169,16 @@ function languageName(code: string | undefined, lang: string): string | undefine
   return code;
 }
 
-export function TrackSheet({ onClose, onUse }: { onClose(): void; onUse(): void }): ReactElement {
+/** The audio and subtitle tracks. `pass`: keys that go on to the player under it (CH± over a channel). */
+export function TrackSheet({
+  onClose,
+  onUse,
+  pass,
+}: {
+  onClose(): void;
+  onUse(): void;
+  pass: readonly Key[];
+}): ReactElement {
   const u = useUi();
   const t = useStrings(strings);
   const lang = useLang();
@@ -186,7 +196,7 @@ export function TrackSheet({ onClose, onUse }: { onClose(): void; onUse(): void 
   );
   const audioSel = s.audioId ?? s.audio[0]?.id;
   return (
-    <Sheet title={t.tracks} focusKey="player-tracks-sheet" onClose={onClose} testID="player-tracks-sheet">
+    <Sheet title={t.tracks} focusKey="player-tracks-sheet" onClose={onClose} pass={pass} testID="player-tracks-sheet">
       <View style={u.stacked ? { height: Math.round(u.height * 0.5) } : { flex: 1 }}>
         <ScrollPage fit>
           {s.audio.length > 1 ? heading(t.audio, true) : null}

@@ -1,13 +1,16 @@
-// Live data shared by Live and the Guide: the channels and guides of the enabled sources (loaded once, again after a
-// sync or a change of sources), the Recent list (channels that opened, newest first), the rail entry the user chose last
-// (Live and the Guide show the same one) and a clock that ticks every 30 s.
-import { useEffect } from 'react';
+// Live data shared by Live, the Guide, Search and the player: the channels and guides of the enabled sources (loaded
+// once, again after a sync, a change of sources or of a guide's time shift), the rows and the rail as the user arranged
+// them, the Recent list (channels that opened, newest first), the rail entry the user chose last (Live and the Guide show
+// the same one) and a clock that ticks every 30 s.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { Source } from '@monktv/sources';
+import { useStrings } from '../../i18n';
 import { player } from '../../play';
-import { sources, user, type UserEntry } from '../../state';
-import type { SourceLive } from './model';
+import { settings, sources, user, useSettings, useUser, type UserEntry } from '../../state';
+import { allRows, buildRail, rowsFor, type LiveRow, type RailEntry, type SourceLive } from './model';
+import { strings } from './strings';
 
 export interface LiveData {
   sources: readonly SourceLive[];
@@ -43,17 +46,26 @@ async function reload(): Promise<void> {
     }),
   );
   if (g !== gen) return;
-  const shown = loaded.filter((d) => d.channels.length > 0);
+  // Guides come after: the lists show first. A source without one has null at once; one that showed a guide keeps
+  // showing it until the new one replaces it (a sync never blanks the programmes on screen).
+  const before = new Map(liveData.getState().sources.map((d) => [d.source.entry.id, d.guide]));
+  const shown = loaded
+    .filter((d) => d.channels.length > 0)
+    .map((d): SourceLive => {
+      if (!d.source.guide) return { ...d, guide: null };
+      const old = before.get(d.source.entry.id);
+      return old ? { ...d, guide: old } : d;
+    });
   liveData.setState({ sources: shown, loaded: true });
-  // Guides come after: the lists show first.
   for (const d of shown) {
-    if (!d.source.guide) continue;
-    d.source.guide(ctl.signal).then(
-      (guide) => {
-        if (g !== gen || !guide) return;
-        liveData.setState((s) => ({ sources: s.sources.map((x) => (x.source === d.source ? { ...x, guide } : x)) }));
-      },
-      () => undefined,
+    if (d.guide === null) continue;
+    const set = (guide: SourceLive['guide']): void => {
+      if (g !== gen) return;
+      liveData.setState((s) => ({ sources: s.sources.map((x) => (x.source === d.source ? { ...x, guide } : x)) }));
+    };
+    d.source.guide!(ctl.signal).then(
+      (guide) => set(guide ?? null),
+      () => set(null),
     );
   }
 }
@@ -65,8 +77,9 @@ export function startLive(): void {
   started = true;
   void reload();
   sources.subscribe((s, prev) => {
-    // A source was added, removed, moved or switched; or a sync finished (new lists and guide).
-    if (s.entries !== prev.entries || (prev.syncing && prev.syncing !== s.syncing)) void reload();
+    // A source was added, removed, moved or switched; a sync finished (new lists and guide); a guide moved in time.
+    if (s.entries !== prev.entries || (prev.syncing && prev.syncing !== s.syncing) || s.guides !== prev.guides)
+      void reload();
   });
   // Recent: a channel that opened (from Live, the Guide, Home or CH±).
   player.subscribe((s, prev) => {
@@ -109,8 +122,81 @@ export function favouriteKeys(): string[] {
   return user.favouriteChannels().map((e) => e.key);
 }
 
-/** The rail entry chosen last in Live or the Guide (this session). */
+/** The rail entry chosen last in Live or the Guide (this session), also by a category found in Search. */
 export const liveChoice = createStore<{ railId?: string }>(() => ({}));
+
+/** Stable identity for a list of keys that did not change. */
+function useKeys(keys: string[]): string[] {
+  const ref = useRef(keys);
+  if (ref.current.join('\n') !== keys.join('\n')) ref.current = keys;
+  return ref.current;
+}
+
+export interface LiveModel {
+  data: LiveData;
+  all: ReturnType<typeof allRows>;
+  rail: RailEntry[];
+  favs: string[];
+  recent: string[];
+  /** The rail entry shown: the one chosen (saved, or last this session), else Favourites, else the first source. */
+  entry: RailEntry | undefined;
+  /** Its rows. */
+  rows: LiveRow[];
+  choose(id: string): void;
+}
+
+/** The rows and the rail as the user arranged them (adult content, hidden and ordered groups), and the entry shown. */
+export function useLive(savedRail?: string): LiveModel {
+  const t = useStrings(strings);
+  const data = useLiveData();
+  const showAdult = useSettings((s) => s.showAdult);
+  const groups = useSettings((s) => s.groups);
+  const entries = useUser((s) => s.entries);
+  const favs = useKeys(useMemo(() => favouriteKeys(), [entries]));
+  const recent = useKeys(useMemo(() => recentKeys(entries), [entries]));
+  const all = useMemo(() => allRows(data.sources, showAdult, groups), [data.sources, showAdult, groups]);
+  const rail = useMemo(
+    () =>
+      buildRail(
+        data.sources,
+        all,
+        favs,
+        recent,
+        { favourites: t.favourites, recent: t.recent, all: t.allChannels },
+        groups,
+      ),
+    [data.sources, all, favs, recent, t, groups],
+  );
+  const [chosen, choose] = useState<string | undefined>(() => savedRail ?? liveChoice.getState().railId);
+  // The entry shown stays when the rail changes (a first favourite does not switch the list under the user).
+  const entry =
+    rail.find((e) => e.id === chosen) ??
+    rail.find((e) => e.id === liveChoice.getState().railId) ??
+    rail.find((e) => e.kind === 'fav') ??
+    rail.find((e) => e.kind === 'all');
+  const railId = entry?.id;
+  useEffect(() => {
+    if (railId) liveChoice.setState({ railId });
+  }, [railId]);
+  const rows = useMemo(() => rowsFor(entry, all, favs, recent), [entry, all, favs, recent]);
+  return { data, all, rail, favs, recent, entry, rows, choose };
+}
+
+/** Outside React (the player's number entry), with the rules of useLive: every row, and the rows of the entry chosen
+ *  last (the list CH± walks). */
+export function liveNow(): { all: ReturnType<typeof allRows>; shown: LiveRow[] } {
+  const s = settings.getState();
+  const all = allRows(liveData.getState().sources, s.showAdult, s.groups);
+  const id = liveChoice.getState().railId ?? '';
+  const [kind, sourceId, ...group] = id.split(':');
+  const entry: RailEntry | undefined =
+    kind === 'fav' || kind === 'recent'
+      ? { id, kind, label: '', count: 0 }
+      : kind === 'all' || kind === 'g'
+        ? { id, kind: kind === 'g' ? 'group' : 'all', label: '', count: 0, sourceId: sourceId!, group: group.join(':') }
+        : undefined;
+  return { all, shown: rowsFor(entry, all, favouriteKeys(), recentKeys(user.getState().entries)) };
+}
 
 // ── Clock ──
 const clock = createStore<{ now: number }>(() => ({ now: Math.floor(Date.now() / 1000) }));

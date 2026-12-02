@@ -1,15 +1,17 @@
-// Live TV, pure parts: the rail (Favourites, Recent, then each source and its groups), the rows of a rail entry, channel
-// numbers, number entry, and the now/next batcher that reads the guide only for mounted rows after a short rest.
+// Live TV, pure parts: the rail (Favourites, Recent, then each source and its groups in the user's order), the rows of
+// a rail entry, channel numbers and number entry, channel and category matching, and the now/next batcher that reads
+// the guide only for mounted rows after a short rest.
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { Channel, Guide, Programme, Source } from '@monktv/sources';
+import { channelLabel, foldText, type Channel, type Guide, type Programme, type Source } from '@monktv/sources';
+import { groupHidden, orderGroups, type GroupPrefs } from '../../state/settings';
 
-/** One source's channels and guide, as loaded for Live and the Guide. */
+/** One source's channels and guide, as loaded for Live, the Guide and Search. */
 export interface SourceLive {
   source: Source;
-  /** In the provider's order, adult channels included. */
+  /** In the provider's order, adult channels and hidden groups included. */
   channels: readonly Channel[];
-  /** Undefined while it loads or when the source has none. */
-  guide?: Guide;
+  /** Undefined while it loads; null when the source has none or it failed. */
+  guide?: Guide | null;
 }
 
 /** A channel row: what to play and what to show. `key` is the user-state key (`live:<source>:<channel>`). */
@@ -17,7 +19,7 @@ export interface LiveRow {
   key: string;
   source: Source;
   channel: Channel;
-  /** The provider's number, else the position in the source's list (1-based). */
+  /** The provider's number, else the position in the source's whole list (1-based). */
   num: number;
 }
 
@@ -41,22 +43,28 @@ export interface RailLabels {
   all: string;
 }
 
+type Groups = Readonly<Record<string, GroupPrefs>>;
+const NO_GROUPS: Groups = {};
+
 export const liveKey = (sourceId: string, channelId: string): string => `live:${sourceId}:${channelId}`;
 
-/** Every row of every source, adult channels left out unless shown, numbered. */
+/** Every row of every source, numbered; adult channels unless shown and the groups the user hid are left out. Numbers
+ *  stay the provider's, so a number always reaches the same channel and never a hidden one. */
 export function allRows(
   data: readonly SourceLive[],
   showAdult: boolean,
+  groups: Groups = NO_GROUPS,
 ): { rows: LiveRow[]; bySource: Map<string, LiveRow[]>; byKey: Map<string, LiveRow> } {
   const rows: LiveRow[] = [];
   const bySource = new Map<string, LiveRow[]>();
   const byKey = new Map<string, LiveRow>();
   for (const d of data) {
     const sid = d.source.entry.id;
+    const prefs = groups[sid];
     const mine: LiveRow[] = [];
     for (let i = 0; i < d.channels.length; i++) {
       const channel = d.channels[i]!;
-      if (channel.adult && !showAdult) continue;
+      if ((channel.adult && !showAdult) || groupHidden(channel.group, prefs)) continue;
       const row: LiveRow = { key: liveKey(sid, channel.id), source: d.source, channel, num: channel.number ?? i + 1 };
       mine.push(row);
       rows.push(row);
@@ -67,13 +75,14 @@ export function allRows(
   return { rows, bySource, byKey };
 }
 
-/** Favourites and Recent (only when they have channels), then each source with its groups in the provider's order. */
+/** Favourites and Recent (only when they have channels), then each source with its groups in the user's order. */
 export function buildRail(
   data: readonly SourceLive[],
   all: ReturnType<typeof allRows>,
   favs: readonly string[],
   recent: readonly string[],
   l: RailLabels,
+  groups: Groups = NO_GROUPS,
 ): RailEntry[] {
   const out: RailEntry[] = [];
   const known = (keys: readonly string[]): number => keys.filter((k) => all.byKey.has(k)).length;
@@ -93,13 +102,20 @@ export function buildRail(
       count: rows.length,
       sourceId: sid,
     });
-    const groups = new Map<string, number>();
-    for (const r of rows) if (r.channel.group) groups.set(r.channel.group, (groups.get(r.channel.group) ?? 0) + 1);
-    groups.forEach((count, group) => {
-      const e: RailEntry = { id: `g:${sid}:${group}`, kind: 'group', label: group, count, sourceId: sid, group };
+    const counts = new Map<string, number>();
+    for (const r of rows) if (r.channel.group) counts.set(r.channel.group, (counts.get(r.channel.group) ?? 0) + 1);
+    for (const group of orderGroups(Array.from(counts.keys()), groups[sid])) {
+      const e: RailEntry = {
+        id: `g:${sid}:${group}`,
+        kind: 'group',
+        label: group,
+        count: counts.get(group)!,
+        sourceId: sid,
+        group,
+      };
       if (many) e.indent = true;
       out.push(e);
-    });
+    }
   }
   return out;
 }
@@ -131,10 +147,177 @@ export function findByNumber(
   return hit(shown) ?? (sourceId ? hit(all.bySource.get(sourceId)) : undefined) ?? hit(all.rows);
 }
 
+// ── Names ──
+
+/** The provider tag every row has ("IT" on an all-Italian list): then no row shows it. */
+export function commonTag(rows: readonly LiveRow[]): string | undefined {
+  const tag = rows.length ? channelLabel(rows[0]!.channel).tag : undefined;
+  if (!tag) return undefined;
+  for (const r of rows) if (channelLabel(r.channel).tag !== tag) return undefined;
+  return tag;
+}
+
+const lettered = (c: string): boolean => c.toLowerCase() !== c.toUpperCase() || (c >= '0' && c <= '9');
+
+/** What a logo plate shows without a logo: the first letters of the first two words of the name ("AU"). */
+export function monogram(name: string): string {
+  let out = '';
+  for (const w of channelLabel(name).name.split(/\s+/)) {
+    for (const c of w)
+      if (lettered(c)) {
+        out += c.toUpperCase();
+        break;
+      }
+    if (out.length === 2) break;
+  }
+  return out;
+}
+
+// ── Matching ──
+
+/** Folded name and label name of a channel, with a leading space (a word starts after a space). Cached per channel. */
+const keys = new WeakMap<Channel, { name: string; label: string }>();
+function keysOf(c: Channel): { name: string; label: string } {
+  let k = keys.get(c);
+  if (!k) keys.set(c, (k = { name: ` ${foldText(c.name)}`, label: ` ${foldText(channelLabel(c).name)}` }));
+  return k;
+}
+
+/** How well a row matches `q` (folded): 0 its number, 1 its name, 2 its name starts with it, 3 each word starts a word
+ *  of the name, 4 the name has each word; -1 no match. The raw name and the name without the provider tag both count. */
+export function rankChannel(row: LiveRow, q: string, num?: number): number {
+  if (num !== undefined && row.num === num) return 0;
+  const k = keysOf(row.channel);
+  const sq = ` ${q}`;
+  if (k.name === sq || k.label === sq) return 1;
+  if (k.name.indexOf(sq) === 0 || k.label.indexOf(sq) === 0) return 2;
+  const words = q.split(' ');
+  let starts = true;
+  for (const w of words) {
+    if (k.name.indexOf(w) < 0) return -1;
+    if (starts && k.name.indexOf(` ${w}`) < 0) starts = false;
+  }
+  return starts ? 3 : 4;
+}
+
+export interface ChannelMatch {
+  row: LiveRow;
+  rank: number;
+}
+
+/** The rows that match `query`, best first, in list order inside a rank. */
+export function matchChannels(rows: readonly LiveRow[], query: string, limit = rows.length): ChannelMatch[] {
+  const q = foldText(query);
+  if (!q || limit <= 0) return [];
+  const num = /^\d+$/.test(q) ? Number(q) : undefined;
+  const buckets: ChannelMatch[][] = [[], [], [], [], []];
+  for (const row of rows) {
+    const rank = rankChannel(row, q, num);
+    if (rank < 0) continue;
+    const b = buckets[rank]!;
+    if (b.length < limit) b.push({ row, rank });
+  }
+  return buckets[0]!.concat(buckets[1]!, buckets[2]!, buckets[3]!, buckets[4]!).slice(0, limit);
+}
+
+/** A word of flags, emoji or symbols ("🇮🇹", "★"): a label's decoration, not its start. */
+function symbolWord(w: string): boolean {
+  for (let i = 0; i < w.length; i++) {
+    const c = w.charCodeAt(i);
+    if (!((c >= 0xd800 && c <= 0xdfff) || (c >= 0x2000 && c <= 0x2bff) || c === 0xfe0f)) return false;
+  }
+  return true;
+}
+
+/** The rail entries whose name has every word of `query`: those that start with it first. Favourites, Recent and the
+ *  sources' entries stay only when they match too. */
+export function matchGroups(entries: readonly RailEntry[], query: string): RailEntry[] {
+  const q = foldText(query);
+  if (!q) return entries.slice();
+  const words = q.split(' ');
+  const first: RailEntry[] = [],
+    then: RailEntry[] = [];
+  for (const e of entries) {
+    const parts = foldText(e.label).split(' ');
+    while (parts.length && symbolWord(parts[0]!)) parts.shift();
+    const key = parts.join(' ');
+    if (!words.every((w) => key.indexOf(w) >= 0)) continue;
+    (key.indexOf(q) === 0 ? first : then).push(e);
+  }
+  return first.concat(then);
+}
+
+// ── Number entry ──
+
+export interface NumberEntry {
+  /** What was typed, and a number no channel has (shown for a moment). */
+  readonly store: StoreApi<{ digits: string; missing?: string }>;
+  /** A digit key. '0' with nothing typed recalls the previous channel. */
+  digit(d: string): void;
+  /** OK: commits what was typed; false when nothing was. */
+  ok(): boolean;
+  /** Back: forgets what was typed; false when nothing was. */
+  clear(): boolean;
+  dispose(): void;
+}
+
+const NUMBER_MAX = 5;
+const MISSING_MS = 1500;
+
+/** Digits, then OK or `restMs` of rest, open a channel by number (`commit` says whether a channel has it). */
+export function createNumberEntry(o: { commit(n: number): boolean; recall(): void; restMs?: number }): NumberEntry {
+  const store = createStore<{ digits: string; missing?: string }>(() => ({ digits: '' }));
+  let rest: ReturnType<typeof setTimeout> | undefined;
+  let shown: ReturnType<typeof setTimeout> | undefined;
+  const stop = (): void => {
+    if (rest !== undefined) clearTimeout(rest);
+    rest = undefined;
+  };
+  const commit = (): boolean => {
+    const d = store.getState().digits;
+    stop();
+    if (!d) return false;
+    store.setState({ digits: '' });
+    if (o.commit(Number(d))) return true;
+    store.setState({ missing: d });
+    if (shown !== undefined) clearTimeout(shown);
+    shown = setTimeout(() => {
+      shown = undefined;
+      store.setState({ missing: undefined });
+    }, MISSING_MS);
+    return true;
+  };
+  return {
+    store,
+    digit(d) {
+      const typed = store.getState().digits;
+      if (!typed && d === '0') {
+        o.recall();
+        return;
+      }
+      if (typed.length < NUMBER_MAX) store.setState({ digits: typed + d, missing: undefined });
+      stop();
+      rest = setTimeout(commit, o.restMs ?? 2000);
+    },
+    ok: commit,
+    clear() {
+      if (!store.getState().digits) return false;
+      stop();
+      store.setState({ digits: '' });
+      return true;
+    },
+    dispose() {
+      stop();
+      if (shown !== undefined) clearTimeout(shown);
+    },
+  };
+}
+
 // ── Now and next ──
 
-/** What a row shows: the programme on air (or the first one to come) and the next; null when the guide has nothing. */
-export type NowNext = { now?: Programme; next?: Programme } | null;
+/** What a row shows: 'loading' while its guide loads; null when the guide has nothing; else the programme on air (or
+ *  the first one to come) and the next. */
+export type NowNext = 'loading' | null | { now?: Programme; next?: Programme };
 
 /** Mounted rows ask for their now/next; after this much rest one update answers all of them. */
 export const EPG_BATCH_MS = 60;
@@ -143,12 +326,15 @@ export interface EpgBatcher {
   readonly store: StoreApi<{ epg: Readonly<Record<string, NowNext>> }>;
   /** A mounted row wants its entry (again, when its programme ended). */
   want(row: LiveRow): void;
-  /** The guides changed (one loaded): every row asks again. */
-  reset(): void;
+  /** A guide arrived: every mounted row is read again; what they show stays until the new values replace it. */
+  refresh(): void;
+  /** The row unmounted. */
+  drop(key: string): void;
   dispose(): void;
 }
 
-export function nowNextOf(guide: Guide | undefined, channelId: string, at: number): NowNext {
+export function nowNextOf(guide: Guide | null | undefined, channelId: string, at: number): NowNext {
+  if (guide === undefined) return 'loading';
   if (!guide) return null;
   const [now, next] = guide.nowNext(channelId, at);
   if (!now && !next) return null;
@@ -160,36 +346,60 @@ export function nowNextOf(guide: Guide | undefined, channelId: string, at: numbe
   return out;
 }
 
+const sameProg = (a: Programme | undefined, b: Programme | undefined): boolean =>
+  a === b || (!!a && !!b && a.start === b.start && a.end === b.end && a.title === b.title);
+const sameNN = (a: NowNext | undefined, b: NowNext): boolean =>
+  a === b ||
+  (!!a && typeof a === 'object' && !!b && typeof b === 'object' && sameProg(a.now, b.now) && sameProg(a.next, b.next));
+
 export function createEpgBatcher(
-  guideOf: (sourceId: string) => Guide | undefined,
+  guideOf: (sourceId: string) => Guide | null | undefined,
   clock: () => number = () => Math.floor(Date.now() / 1000),
 ): EpgBatcher {
   const store = createStore<{ epg: Readonly<Record<string, NowNext>> }>(() => ({ epg: {} }));
-  const pending = new Map<string, LiveRow>();
+  /** The mounted rows. */
+  const rows = new Map<string, LiveRow>();
+  const pending = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const flush = (): void => {
     timer = undefined;
-    if (!pending.size) return;
     const at = clock();
-    const epg: Record<string, NowNext> = { ...store.getState().epg };
-    pending.forEach((row, key) => {
-      epg[key] = nowNextOf(guideOf(row.source.entry.id), row.channel.id, at);
+    const old = store.getState().epg;
+    let epg: Record<string, NowNext> | undefined;
+    pending.forEach((key) => {
+      const row = rows.get(key);
+      if (!row) return;
+      const v = nowNextOf(guideOf(row.source.entry.id), row.channel.id, at);
+      // The same programmes keep their object: the row does not render again.
+      if (key in old && sameNN(old[key], v)) return;
+      (epg ??= { ...old })[key] = v;
     });
     pending.clear();
-    store.setState({ epg });
+    if (epg) store.setState({ epg });
+  };
+  const later = (): void => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = setTimeout(flush, EPG_BATCH_MS);
   };
   return {
     store,
     want(row) {
-      pending.set(row.key, row);
-      if (timer !== undefined) clearTimeout(timer);
-      timer = setTimeout(flush, EPG_BATCH_MS);
+      rows.set(row.key, row);
+      pending.add(row.key);
+      later();
     },
-    reset() {
-      store.setState({ epg: {} });
+    refresh() {
+      if (!rows.size) return;
+      rows.forEach((_r, key) => pending.add(key));
+      later();
+    },
+    drop(key) {
+      rows.delete(key);
+      pending.delete(key);
     },
     dispose() {
       if (timer !== undefined) clearTimeout(timer);
+      rows.clear();
       pending.clear();
     },
   };

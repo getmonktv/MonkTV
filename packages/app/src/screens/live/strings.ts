@@ -11,19 +11,53 @@ export interface LiveStrings {
   addSource: string;
   loading: string;
   emptyGroup: string;
+  syncFailedEmpty: string;
+  allHidden: string;
   noGuide: string;
+  noGuideShort: string;
+  guideLoading: string;
   upNext: string;
   minLeft: string;
   watch: string;
-  fullScreen: string;
+  full: string;
+  stop: string;
+  resume: string;
+  tryAgain: string;
+  waiting: string;
   addFavourite: string;
   removeFavourite: string;
   opening: string;
   noNumber: string;
-  group: string;
-  groups: string;
   live: string;
-  guide: string;
+  viewChannels: string;
+  viewGuide: string;
+  search: string;
+  closeSearch: string;
+  searchIn: string;
+  everywhere: string;
+  noChannelMatch: string;
+  lastChannel: string;
+  categories: string;
+  filterCategories: string;
+  noCategoryMatch: string;
+  manageGroups: string;
+  programmes: string;
+  today: string;
+  tomorrow: string;
+  yesterday: string;
+  schedule: {
+    onNow: string;
+    ended: string;
+    startsAt: string;
+    left: string;
+    watch: string;
+    watchLive: string;
+    catchup: string;
+    noCatchup: string;
+    dayEmpty: string;
+    now: string;
+    nowAt: string;
+  };
 }
 
 export const strings: Dict<LiveStrings> = {
@@ -38,19 +72,53 @@ export const strings: Dict<LiveStrings> = {
     addSource: 'Add a source',
     loading: 'Loading channels',
     emptyGroup: 'No channels here.',
+    syncFailedEmpty: 'No channels: the last update of {source} failed.',
+    allHidden: 'Every group of {source} is hidden.',
     noGuide: 'No guide for this channel',
+    noGuideShort: 'No guide',
+    guideLoading: 'Loading the guide',
     upNext: 'Up next at {time}',
     minLeft: '{n} min left',
     watch: 'Watch',
-    fullScreen: 'Full screen',
+    full: 'Full screen',
+    stop: 'Stop',
+    resume: 'Play again',
+    tryAgain: 'Try again',
+    waiting: 'Waiting for the stream…',
     addFavourite: 'Add to favourites',
     removeFavourite: 'Remove from favourites',
     opening: 'Starting {name}',
     noNumber: 'No channel {n}',
-    group: 'Group',
-    groups: 'Groups',
     live: 'Live',
-    guide: 'Guide',
+    viewChannels: 'Channels',
+    viewGuide: 'Guide',
+    search: 'Find a channel',
+    closeSearch: 'Close the search',
+    searchIn: 'Search in {category}',
+    everywhere: 'Search everywhere for “{q}”',
+    noChannelMatch: 'No channel in {category} matches “{q}”.',
+    lastChannel: 'Last channel',
+    categories: 'Categories',
+    filterCategories: 'Filter categories',
+    noCategoryMatch: 'No category matches “{q}”.',
+    manageGroups: 'Hide or reorder groups',
+    programmes: 'Schedule',
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+    yesterday: 'Yesterday',
+    schedule: {
+      onNow: 'On now',
+      ended: 'Ended',
+      startsAt: 'Starts at {time}',
+      left: '{n} min left',
+      watch: 'Watch',
+      watchLive: 'Watch live',
+      catchup: 'Watch again',
+      noCatchup: 'This channel does not keep past programmes.',
+      dayEmpty: 'Nothing listed for this day.',
+      now: 'Now',
+      nowAt: 'now {time}',
+    },
   },
   it: {
     title: 'TV in diretta',
@@ -63,18 +131,52 @@ export const strings: Dict<LiveStrings> = {
     addSource: 'Aggiungi una fonte',
     loading: 'Caricamento dei canali',
     emptyGroup: 'Nessun canale qui.',
+    syncFailedEmpty: 'Nessun canale: l’ultimo aggiornamento di {source} non è riuscito.',
+    allHidden: 'Tutti i gruppi di {source} sono nascosti.',
     noGuide: 'Nessuna guida per questo canale',
+    noGuideShort: 'Nessuna guida',
+    guideLoading: 'Guida in caricamento',
     upNext: 'Dopo, alle {time}',
     minLeft: 'Mancano {n} min',
     watch: 'Guarda',
-    fullScreen: 'Schermo intero',
+    full: 'Schermo intero',
+    stop: 'Interrompi',
+    resume: 'Riprendi',
+    tryAgain: 'Riprova',
+    waiting: 'In attesa dello stream…',
     addFavourite: 'Aggiungi ai preferiti',
     removeFavourite: 'Togli dai preferiti',
     opening: 'Avvio di {name}',
     noNumber: 'Nessun canale {n}',
-    group: 'Gruppo',
-    groups: 'Gruppi',
     live: 'Diretta',
-    guide: 'Guida',
+    viewChannels: 'Canali',
+    viewGuide: 'Guida',
+    search: 'Cerca un canale',
+    closeSearch: 'Chiudi la ricerca',
+    searchIn: 'Cerca in {category}',
+    everywhere: 'Cerca «{q}» ovunque',
+    noChannelMatch: 'Nessun canale in {category} corrisponde a «{q}».',
+    lastChannel: 'Ultimo canale',
+    categories: 'Categorie',
+    filterCategories: 'Filtra le categorie',
+    noCategoryMatch: 'Nessuna categoria corrisponde a «{q}».',
+    manageGroups: 'Nascondi o riordina i gruppi',
+    programmes: 'Programmi',
+    today: 'Oggi',
+    tomorrow: 'Domani',
+    yesterday: 'Ieri',
+    schedule: {
+      onNow: 'In onda',
+      ended: 'Finito',
+      startsAt: 'Inizia alle {time}',
+      left: 'mancano {n} min',
+      watch: 'Guarda',
+      watchLive: 'Guarda in diretta',
+      catchup: 'Rivedi',
+      noCatchup: 'Questo canale non conserva i programmi passati.',
+      dayEmpty: 'Nessun programma in guida per questo giorno.',
+      now: 'Adesso',
+      nowAt: 'ora {time}',
+    },
   },
 };

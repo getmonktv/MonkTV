@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Channel, Source } from '@monktv/sources';
+import type { Channel, Guide, GuideHit, Programme, Source } from '@monktv/sources';
 import { testKv } from '../../../test/kv';
+import { allRows, type SourceLive } from '../live/model';
 import {
   DEBOUNCE_MS,
+  PROGRAMME_AHEAD,
   createRecent,
   createSearchRunner,
-  fold,
-  indexChannels,
-  matchChannels,
+  programmeQuery,
+  searchProgrammes,
   type Outcome,
 } from './model';
 
@@ -92,9 +93,10 @@ describe('search runner', () => {
   });
 });
 
-describe('channel matching', () => {
+describe('programme search', () => {
+  const now = 1_800_000_000;
   const src = (id: string): Source => ({
-    entry: { id, kind: 'm3u', name: id, enabled: true },
+    entry: { id, kind: 'xtream', name: id, enabled: true },
     find: async () => [],
     stream: async () => {
       throw new Error('no');
@@ -102,34 +104,81 @@ describe('channel matching', () => {
   });
   const a = src('a'),
     b = src('b');
-  const ch = (id: string, name: string, more: Partial<Channel> = {}): Channel => ({ id, name, ...more });
+  const ch = (id: string, more: Partial<Channel> = {}): Channel => ({ id, name: `Channel ${id}`, ...more });
+  const p = (start: number, title: string): Programme => ({ start, end: start + 1800, title });
+  /** A guide that answers `hits` and remembers the queries. */
+  const guide = (hits: GuideHit[], asked: string[] = []): Guide => ({
+    nowNext: () => [undefined, undefined],
+    window: () => [],
+    search: async (text, from, to) => {
+      asked.push(`${text}|${from}|${to}`);
+      return hits;
+    },
+  });
+  const quiz = p(now - 600, 'Quiz della Sera');
+  const later = p(now + 3600, 'Quiz della Notte');
 
-  it('folds case, accents and punctuation', () => {
-    expect(fold('IT| Rai 1 HD')).toBe('it rai 1 hd');
-    expect(fold('Télé-Québec')).toBe('tele quebec');
-    // Other scripts stay (marks go on both sides of the match).
-    expect(fold('ПЕРВЫЙ  Канал')).toBe(fold('первый канал'));
-    expect(fold('Первый канал')).toMatch(/^перв.+ канал$/);
+  it('maps each hit to the first visible channel, counts the others, skips adult and hidden rows', async () => {
+    const asked: string[] = [];
+    const data: SourceLive[] = [
+      {
+        source: a,
+        channels: [ch('1', { adult: true }), ch('2', { group: 'Hidden' }), ch('3'), ch('4')],
+        guide: guide(
+          [
+            { channelIds: ['1', '2', '3', '4'], programme: quiz, rank: 1 },
+            { channelIds: ['1'], programme: p(now - 300, 'Quiz per adulti'), rank: 1 },
+            { channelIds: ['4'], programme: later, rank: 1 },
+          ],
+          asked,
+        ),
+      },
+    ];
+    const all = allRows(data, false, { a: { hidden: ['Hidden'] } });
+    const r = await searchProgrammes(data, all, 'quiz', now, new AbortController().signal);
+    expect(asked).toEqual([`quiz|${now}|${now + PROGRAMME_AHEAD}`]);
+    expect(r.onNow.map((x) => [x.row.channel.id, x.also, x.onAir])).toEqual([['3', 1, true]]);
+    expect(r.later.map((x) => [x.row.channel.id, x.programme.title, x.onAir])).toEqual([
+      ['4', 'Quiz della Notte', false],
+    ]);
   });
 
-  it('needs every word, ranks number, then prefix, then word start, keeping the source order', () => {
-    const all = indexChannels(
-      a,
-      [ch('1', 'IT: Rai 1 HD', { number: 1 }), ch('2', 'Rai Sport'), ch('3', 'Sport Italia'), ch('4', 'Grai 1')],
-      false,
-    ).concat(indexChannels(b, [ch('5', 'RAI 1'), ch('6', 'Canale 5')], false));
-    expect(matchChannels(all, 'rai 1').map((h) => h.channel.id)).toEqual(['5', '1', '4']);
-    expect(matchChannels(all, 'rai').map((h) => h.channel.id)).toEqual(['2', '5', '1', '4']);
-    expect(matchChannels(all, '1').map((h) => h.channel.id)[0]).toBe('1');
-    expect(matchChannels(all, 'sport')[0]!.source).toBe(a);
-    expect(matchChannels(all, '')).toEqual([]);
-    expect(matchChannels(all, 'rai', 2)).toHaveLength(2);
+  it('shows a programme once across sources, best rank first, on air before later', async () => {
+    const data: SourceLive[] = [
+      {
+        source: a,
+        channels: [ch('1', { name: 'IT| Aurora' })],
+        guide: guide([{ channelIds: ['1'], programme: quiz, rank: 2 }]),
+      },
+      {
+        source: b,
+        channels: [ch('9', { name: 'Aurora' }), ch('8', { name: 'Borea' })],
+        guide: guide([
+          { channelIds: ['9'], programme: quiz, rank: 2 },
+          { channelIds: ['8'], programme: p(now - 900, 'Quiz'), rank: 0 },
+        ]),
+      },
+      { source: src('c'), channels: [ch('7')], guide: null },
+    ];
+    const r = await searchProgrammes(data, allRows(data, false), 'quiz', now, new AbortController().signal);
+    expect(r.onNow.map((x) => [x.row.source.entry.id, x.row.channel.id, x.rank])).toEqual([
+      ['b', '8', 0],
+      ['a', '1', 2],
+    ]);
   });
 
-  it('leaves adult channels out unless they are allowed', () => {
-    const list = [ch('1', 'Night', { adult: true }), ch('2', 'Night news')];
-    expect(indexChannels(a, list, false).map((c) => c.channel.id)).toEqual(['2']);
-    expect(indexChannels(a, list, true)).toHaveLength(2);
+  it('needs two characters, and a query of digits is a channel number', async () => {
+    const asked: string[] = [];
+    const data: SourceLive[] = [{ source: a, channels: [ch('1')], guide: guide([], asked) }];
+    const all = allRows(data, false);
+    const signal = new AbortController().signal;
+    expect(await searchProgrammes(data, all, 'q', now, signal)).toEqual({ onNow: [], later: [] });
+    expect(await searchProgrammes(data, all, '12', now, signal)).toEqual({ onNow: [], later: [] });
+    expect(asked).toEqual([]);
+    await searchProgrammes(data, all, 'tg', now, signal);
+    expect(asked).toHaveLength(1);
+    expect(programmeQuery('T G')).toBe(true);
+    expect(programmeQuery(' 1 2 ')).toBe(false);
   });
 });
 

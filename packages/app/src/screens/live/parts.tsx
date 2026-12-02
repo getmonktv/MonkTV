@@ -1,35 +1,58 @@
-// Live pieces shared with the Guide: logo plate, the channel cell, the rail cell and the group sheet.
-import { memo, useCallback, useEffect, useMemo, type ReactElement } from 'react';
-import { View } from 'react-native';
+// Live pieces shared with the Guide, Search and the player: the logo plate, the channel name with its provider tag, the
+// channel cell, the rail cell, the category sheet, the preview (its state, and the phone's box at the top of the
+// screen), the last-channel card and the number overlay.
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { ActivityIndicator, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import { channelLabel } from '@monktv/sources';
 import { formatNumber, formatTime, useLang, useStrings } from '../../i18n';
-import { usePlay } from '../../play';
-import { useUser } from '../../state';
+import { nav } from '../../nav';
+import { player, playStrings, usePlay, usePlayback, type PlayMessage, type Playing } from '../../play';
+import { platform, Gradient } from '../../platform';
+import { sources, user, useUser } from '../../state';
 import {
   Chip,
   EmptyState,
   FocusList,
   Icon,
+  IconButton,
   Img,
   Pressable,
   Progress,
   Ring,
   Sheet,
   Text,
+  TextField,
   color,
   createListFocus,
   lifted,
+  scrim,
   themed,
+  toast,
   useUi,
   veil,
+  type Tone,
   type Ui,
 } from '../../ui';
-import { nav } from '../../nav';
 import { useFrame, useInitialFocus } from '../../shell/screen';
-import { useNow } from './data';
-import { progressOf, type EpgBatcher, type LiveRow, type RailEntry } from './model';
-import { strings } from './strings';
+import { useVideoBox, type VideoBox } from '../../shell/video';
+import { useLiveData, useNow } from './data';
+import {
+  matchGroups,
+  monogram,
+  nowNextOf,
+  progressOf,
+  type EpgBatcher,
+  type LiveRow,
+  type NowNext,
+  type NumberEntry,
+  type RailEntry,
+} from './model';
+import { strings, type LiveStrings } from './strings';
+
+/** Created styles: react-native-web applies pointerEvents only from StyleSheet.create, not from inline styles. */
+export const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, boxNone: { pointerEvents: 'box-none' } });
 
 /** Space PosterGrid leaves above each cell for the ring and the lift. */
 export const cellPad = (u: Ui): number => u.ring + u.ringGap + u.lift;
@@ -38,15 +61,15 @@ export const sizes = themed((u) => ({
   rail: u.px(340),
   list: u.px(740),
   /** Channel cell height (without cellPad). */
-  row: u.stacked ? 64 : u.px(100),
+  row: u.stacked ? 72 : u.px(100),
   railRow: u.stacked ? 52 : u.px(60),
   logo: u.stacked ? { width: 64, height: 40 } : { width: u.px(120), height: u.px(72) },
-  num: u.stacked ? 0 : u.px(76),
+  num: u.stacked ? 28 : u.px(76),
   radius: u.stacked ? 8 : u.px(10),
-  pad: u.stacked ? 12 : u.px(20),
+  pad: u.stacked ? 8 : u.px(20),
 }));
 
-/** A channel logo on stone, or its name when there is none (or until the keys rest). */
+/** A channel logo on stone, or its monogram when there is none (or until it loads). */
 export const LogoPlate = memo(function LogoPlate({
   uri,
   name,
@@ -72,8 +95,13 @@ export const LogoPlate = memo(function LogoPlate({
       }}
     >
       {uri ? null : (
-        <Text variant="caption" tone="ash" numberOfLines={2} style={{ textAlign: 'center', paddingHorizontal: 4 }}>
-          {name}
+        <Text
+          variant="caption"
+          tone="ash"
+          numberOfLines={1}
+          style={{ fontWeight: '700', fontSize: Math.round(height * 0.36), lineHeight: Math.round(height * 0.5) }}
+        >
+          {monogram(name)}
         </Text>
       )}
       <Img uri={uri} width={Math.round(width * 0.8)} height={Math.round(height * 0.8)} fit="contain" />
@@ -81,9 +109,63 @@ export const LogoPlate = memo(function LogoPlate({
   );
 });
 
+/** A channel's name without the provider prefix ("IT| AURORA UNO" → AURORA UNO), and the prefix as a small badge
+ *  unless every row has it (`tag` false). */
+export const ChannelName = memo(function ChannelName({
+  name,
+  tag = true,
+  variant = 'body',
+  tone = 'bone',
+  bold,
+  style,
+}: {
+  name: string;
+  tag?: boolean;
+  variant?: 'title' | 'heading' | 'body' | 'caption';
+  tone?: Tone;
+  bold?: boolean;
+  style?: StyleProp<TextStyle>;
+}): ReactElement {
+  const u = useUi();
+  const l = channelLabel(name);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+      <Text
+        variant={variant}
+        tone={tone}
+        numberOfLines={1}
+        style={[{ flexShrink: 1 }, bold ? { fontWeight: '600' } : null, style]}
+      >
+        {l.name}
+      </Text>
+      {tag && l.tag ? <Chip label={l.tag} tone="outline" style={{ marginLeft: u.stacked ? 6 : u.px(12) }} /> : null}
+    </View>
+  );
+});
+
+/** Channels | Guide, at the top of both on phones. */
+export const views = (t: LiveStrings) =>
+  [
+    { id: 'live', label: t.viewChannels, testID: 'live-view-live' },
+    { id: 'guide', label: t.viewGuide, testID: 'live-view-guide' },
+  ] as const;
+
 /** A favourite's star: filled in bone when on. */
 export function Star({ size, on }: { size: number; on: boolean }): ReactElement {
   return <Icon name={on ? 'star-on' : 'star'} size={size} color={on ? color.bone : color.ash} />;
+}
+
+export function toggleFavourite(row: LiveRow): void {
+  const c = row.channel;
+  user.toggleFavourite(row.key, {
+    channel: {
+      sourceId: row.source.entry.id,
+      id: c.id,
+      name: c.name,
+      ...(c.logo ? { logo: c.logo } : {}),
+      ...(c.number !== undefined ? { number: c.number } : {}),
+    },
+  });
 }
 
 /** The user key of the channel that plays (or opens) live, not catch-up. */
@@ -93,26 +175,85 @@ export function usePlayingKey(): string | undefined {
   );
 }
 
+/** A grey bar where a line of text will come: the guide is still loading. */
+export function LineBar({ width }: { width: number | `${number}%` }): ReactElement {
+  const u = useUi();
+  return (
+    <View
+      style={{
+        width,
+        height: u.stacked ? 10 : u.px(16),
+        marginVertical: u.stacked ? 3 : u.px(5),
+        borderRadius: 4,
+        backgroundColor: color.stone,
+      }}
+    />
+  );
+}
+
+/** The programme line of a channel: on air (title, progress, then the next), to come, no guide, or loading. */
+function EpgLines({ nn, now }: { nn: NowNext | undefined; now: number }): ReactElement {
+  const u = useUi();
+  const lang = useLang();
+  const t = useStrings(strings);
+  if (nn === undefined || nn === 'loading') return <LineBar width="60%" />;
+  const p = nn && nn.now && nn.now.end > now ? nn.now : undefined;
+  if (!p)
+    return (
+      <Text variant="caption" tone="ash" numberOfLines={1} style={{ opacity: 0.6 }}>
+        {t.noGuideShort}
+      </Text>
+    );
+  const onAir = p.start <= now;
+  const next = onAir ? nn && nn.next : undefined;
+  return (
+    <>
+      <Text variant="caption" numberOfLines={1}>
+        {onAir ? p.title : `${formatTime(p.start, lang)}  ${p.title}`}
+      </Text>
+      {onAir ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 3 : u.px(4) }}>
+          <View style={{ width: u.stacked ? 64 : u.px(160) }}>
+            <Progress value={progressOf(p, now)} height={u.stacked ? 2 : Math.max(2, u.px(4))} />
+          </View>
+          {next ? (
+            <Text
+              variant="caption"
+              tone="ash"
+              numberOfLines={1}
+              style={{ flex: 1, marginLeft: u.stacked ? 8 : u.px(14) }}
+            >{`${formatTime(next.start, lang)} ${next.title}`}</Text>
+          ) : null}
+        </View>
+      ) : null}
+    </>
+  );
+}
+
 export interface ChannelCellProps {
   row: LiveRow;
   pos: number;
   focused: boolean;
   epg: EpgBatcher;
-  /** Live: the row the pane describes keeps a stone fill while the focus is in the pane. */
-  described: StoreApi<{ zone: string; pane: number }>;
+  /** Live on wide screens: the row the pane describes keeps a stone fill while the focus is in the pane. */
+  described?: StoreApi<{ zone: string; pane: number }>;
+  /** Show the provider tag (false when every row has the same one). */
+  tag: boolean;
 }
 
-/** One channel: number, logo, name, the programme on air with its progress. Fixed height. */
+const never = createStore<{ zone: string; pane: number }>(() => ({ zone: '', pane: -1 }));
+
+/** One channel: number, logo, name, the programme on air with its progress and the next one. Fixed height. */
 export const ChannelCell = memo(function ChannelCell({
   row,
   pos,
   focused,
   epg,
-  described,
+  described = never,
+  tag,
 }: ChannelCellProps): ReactElement {
   const u = useUi();
   const sz = sizes(u);
-  const lang = useLang();
   const t = useStrings(strings);
   const playing = usePlay(
     (s) => !!s.playing && s.playing.kind === 'channel' && !s.playing.catchup && s.playing.userKey === row.key,
@@ -121,17 +262,16 @@ export const ChannelCell = memo(function ChannelCell({
   const nn = useStore(epg.store, (s) => s.epg[row.key]);
   const now = useNow();
   const selected = useStore(described, (s) => s.zone === 'pane' && s.pane === pos);
+  // Mounted: read (again) in the next batch; unmounted: forgotten by refresh.
   useEffect(() => {
-    if (nn === undefined) epg.want(row);
-  }, [epg, row, nn]);
+    epg.want(row);
+    return () => epg.drop(row.key);
+  }, [epg, row]);
   // The programme ended: ask again (one batch for every row whose programme ended).
+  const ends = nn && nn !== 'loading' && nn.now ? nn.now.end : 0;
   useEffect(() => {
-    if (nn && nn.now && nn.now.end <= now) epg.want(row);
-  }, [epg, row, nn, now]);
-  const p = nn && nn.now && nn.now.end > now ? nn.now : undefined;
-  const onAir = p && p.start <= now ? p : undefined;
-  // No guide: the line stays empty (the pane says it once, for the channel the user looks at).
-  const line = onAir ? onAir.title : p ? `${formatTime(p.start, lang)}  ${p.title}` : '';
+    if (ends && ends <= now) epg.want(row);
+  }, [epg, row, ends, now]);
   return (
     <View
       style={[
@@ -145,59 +285,42 @@ export const ChannelCell = memo(function ChannelCell({
         },
         lifted(u, focused),
       ]}
-      testID={`live-row-${row.key}`}
+      testID={`live-row-${pos}`}
     >
-      {sz.num ? (
-        <Text variant="heading" tone={playing ? 'bone' : 'ash'} numberOfLines={1} style={{ width: sz.num }}>
-          {String(row.num)}
-        </Text>
+      {playing ? (
+        <View
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: sz.row * 0.2,
+            bottom: sz.row * 0.2,
+            width: Math.max(3, u.px(4)),
+            borderRadius: 4,
+            backgroundColor: color.bone,
+          }}
+        />
       ) : null}
+      <Text
+        variant={u.stacked ? 'caption' : 'heading'}
+        tone={playing ? 'bone' : 'ash'}
+        numberOfLines={1}
+        style={{ width: sz.num, textAlign: u.stacked ? 'center' : 'left' }}
+      >
+        {String(row.num)}
+      </Text>
       <LogoPlate uri={row.channel.logo} name={row.channel.name} {...sz.logo} />
-      <View style={{ flex: 1, marginLeft: sz.pad, marginRight: u.stacked ? 8 : u.px(12) }}>
-        <Text variant={u.stacked ? 'body' : 'heading'} numberOfLines={1} style={{ fontWeight: '600' }}>
-          {row.channel.name}
-        </Text>
-        <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: u.stacked ? 2 : u.px(4) }}>
-          {line}
-        </Text>
-        {onAir ? (
-          <View style={{ marginTop: u.stacked ? 6 : u.px(8), width: '70%' }}>
-            <Progress value={progressOf(onAir, now)} height={u.stacked ? 2 : Math.max(2, u.px(4))} />
-          </View>
-        ) : null}
-      </View>
-      {playing ? <Chip label={t.live} tone="ember" /> : null}
-      {fav && !u.stacked ? (
-        <View style={{ marginLeft: u.px(14) }}>
-          <Star size={u.px(26)} on />
+      <View style={{ flex: 1, marginLeft: u.stacked ? 12 : sz.pad, marginRight: u.stacked ? 4 : u.px(12) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <ChannelName name={row.channel.name} tag={tag} variant={u.stacked ? 'body' : 'heading'} bold />
+          {playing ? <Chip label={t.live} tone="ember" style={{ marginLeft: u.stacked ? 6 : u.px(12) }} /> : null}
         </View>
-      ) : null}
+        <View style={{ marginTop: u.stacked ? 2 : u.px(2) }} testID={`live-epg-${pos}`}>
+          <EpgLines nn={nn} now={now} />
+        </View>
+      </View>
+      {fav && !u.stacked ? <Star size={u.px(26)} on /> : null}
       <Ring u={u} radius={sz.radius} on={focused} />
     </View>
-  );
-});
-
-/** The favourite toggle beside a channel on touch screens. */
-export const StarButton = memo(function StarButton({
-  row,
-  onStar,
-}: {
-  row: LiveRow;
-  onStar(row: LiveRow): void;
-}): ReactElement {
-  const t = useStrings(strings);
-  const fav = useUser((s) => !!s.entries[row.key]?.fav);
-  return (
-    <Pressable
-      onPress={() => onStar(row)}
-      accessibilityRole="button"
-      accessibilityLabel={fav ? t.removeFavourite : t.addFavourite}
-      hitSlop={8}
-      style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-      testID={`live-star-${row.key}`}
-    >
-      <Star size={22} on={fav} />
-    </Pressable>
   );
 });
 
@@ -223,7 +346,7 @@ export const RailCell = memo(function RailCell({
           height: sz.railRow,
           flexDirection: 'row',
           alignItems: 'center',
-          paddingLeft: sz.pad + (entry.indent ? u.px(24) : 0),
+          paddingLeft: sz.pad + (entry.indent ? (u.stacked ? 16 : u.px(24)) : 0),
           paddingRight: sz.pad,
           borderRadius: sz.radius,
           backgroundColor: focused ? veil(0.1) : selected ? veil(0.05) : 'transparent',
@@ -263,23 +386,26 @@ export const RailCell = memo(function RailCell({
 });
 
 const stay = (): boolean => true;
+const FILTER_FROM = 12;
 
-/** The rail entries in a sheet (phones, and the Guide's group button). The chosen one has the focus when it opens. */
+/** The rail entries in a sheet (phones, and the Guide's category button): full height on phones with a filter at the
+ *  top when the list is long, and a way to hide or reorder the groups. The chosen one has the focus when it opens. */
 export function GroupSheet({
   entries,
   selected,
-  title,
   onPick,
   onClose,
 }: {
   entries: readonly RailEntry[];
   selected: string | undefined;
-  title: string;
   onPick(e: RailEntry): void;
   onClose(): void;
 }): ReactElement {
   const u = useUi();
   const sz = sizes(u);
+  const t = useStrings(strings);
+  const [q, setQ] = useState('');
+  const shown = useMemo(() => matchGroups(entries, q), [entries, q]);
   const focus = useMemo(() => createListFocus('group'), []);
   const chosen = useMemo(() => createStore<{ id?: string }>(() => ({ id: selected })), [selected]);
   const rowH = sz.railRow + cellPad(u);
@@ -299,20 +425,68 @@ export function GroupSheet({
     [chosen],
   );
   const onPress = useCallback((e: RailEntry) => onPick(e), [onPick]);
+  const sid = entries.find((e) => e.id === selected)?.sourceId ?? entries.find((e) => e.sourceId)?.sourceId;
+  const gap = u.stacked ? 12 : u.px(24);
   return (
-    <Sheet title={title} focusKey="group-sheet" onClose={onClose} testID="group-sheet">
-      <View style={u.stacked ? { height: Math.min(entries.length * rowH, u.height * 0.6) } : { flex: 1 }}>
-        <FocusList
-          items={entries}
-          itemHeight={rowH}
-          focus={focus}
-          renderCell={renderCell}
-          onPress={onPress}
-          onExit={stay}
-          testID="group-list"
-          initialIndex={at}
+    <Sheet title={t.categories} focusKey="group-sheet" onClose={onClose} testID="group-sheet" size="full">
+      {entries.length > FILTER_FROM ? (
+        <TextField
+          label={t.filterCategories}
+          value={q}
+          onChangeText={setQ}
+          placeholder={t.filterCategories}
+          focusKey="group-filter"
+          testID="group-filter"
         />
-      </View>
+      ) : null}
+      {shown.length ? (
+        <View style={{ flex: 1, marginHorizontal: u.stacked ? -8 : 0 }}>
+          <FocusList
+            key={q ? 'q' : 'all'}
+            items={shown}
+            itemHeight={rowH}
+            focus={focus}
+            renderCell={renderCell}
+            onPress={onPress}
+            onExit={stay}
+            testID="group-list"
+            {...(q ? {} : { initialIndex: at })}
+          />
+        </View>
+      ) : (
+        <View style={{ flex: 1 }}>
+          <Text variant="body" tone="ash" testID="group-none">
+            {t.noCategoryMatch.replace('{q}', q.trim())}
+          </Text>
+          <Pressable
+            onPress={() => {
+              onClose();
+              nav.reset('search', { q: q.trim() });
+            }}
+            accessibilityRole="link"
+            style={{ paddingVertical: gap }}
+            testID="group-everywhere"
+          >
+            <Text variant="body">{`↗ ${t.everywhere.replace('{q}', q.trim())}`}</Text>
+          </Pressable>
+        </View>
+      )}
+      {sid ? (
+        <Pressable
+          onPress={() => {
+            onClose();
+            nav.push('settings', { page: 'groups', id: sid });
+          }}
+          accessibilityRole="button"
+          style={{ flexDirection: 'row', alignItems: 'center', paddingTop: gap }}
+          testID="group-manage"
+        >
+          <Icon name="settings" size={u.stacked ? 18 : u.px(28)} color={color.ash} />
+          <Text variant="body" tone="ash" style={{ marginLeft: u.stacked ? 10 : u.px(16) }}>
+            {t.manageGroups}
+          </Text>
+        </Pressable>
+      ) : null}
     </Sheet>
   );
 }
@@ -354,7 +528,7 @@ export function EmptyLive({
             icon: 'plus',
             focusKey: 'live-add',
             testID: 'live-add',
-            onPress: () => nav.push('settings'),
+            onPress: () => nav.push('settings', { page: 'sources' }),
           }}
         />
       </View>
@@ -381,6 +555,368 @@ export function EmptyLive({
           ))}
         </View>
       </EmptyState>
+    </View>
+  );
+}
+
+// ── The preview ──
+
+const WAIT_MS = 3000;
+
+export interface Preview {
+  /** The live channel in the preview: what plays or opens, else what just failed. */
+  item?: Extract<Playing, { kind: 'channel' }>;
+  /** Its user key. */
+  playingKey?: string;
+  /** The video shows in the box (it opens or plays). */
+  video: boolean;
+  /** Opening (or the account question is asked). */
+  working: boolean;
+  /** It buffers for more than 3 s. */
+  waiting: boolean;
+  /** Why it stopped: the controller's failure, or a drop while it played. */
+  stopped?: PlayMessage;
+  /** The system closed it (hidden, background): it opens again only on a tap. */
+  closed: boolean;
+}
+
+/** The state of the live preview, the video in `box` while it shows, and the screen kept awake meanwhile. */
+export function usePreview(box: VideoBox | undefined): Preview {
+  const playing = usePlay((s) => s.playing);
+  const working = usePlay((s) => s.working);
+  const failure = usePlay((s) => s.failure);
+  const status = usePlayback((s) => s.status);
+  const dropped = usePlayback((s) => (s.status === 'failed' ? s.failure?.reason : undefined));
+  const p = playing ?? failure?.item;
+  const item = p && p.kind === 'channel' && !p.catchup ? p : undefined;
+  const live = !!playing && playing === item;
+  const broken = live && !working && !!dropped;
+  const closed = live && !working && !failure && status === 'idle';
+  const video = live && !failure && !broken && !closed;
+  const stopped =
+    failure && failure.item === item && item ? failure.message : broken ? player.message(dropped!) : undefined;
+  const buffering = video && !working && status === 'buffering';
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    if (!buffering) {
+      setWaiting(false);
+      return undefined;
+    }
+    const timer = setTimeout(() => setWaiting(true), WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [buffering]);
+  useVideoBox(video ? box : undefined);
+  const awake = video && (working || status === 'playing' || status === 'buffering' || status === 'opening');
+  useEffect(() => {
+    if (!awake) return undefined;
+    platform.keepAwake(true);
+    return () => platform.keepAwake(false);
+  }, [awake]);
+  return {
+    ...(item ? { item, playingKey: item.userKey } : {}),
+    video,
+    working: working && !!item,
+    waiting,
+    ...(stopped ? { stopped } : {}),
+    closed,
+  };
+}
+
+/** Opens the preview's channel again (Try again, Play again). */
+export function replay(item: Extract<Playing, { kind: 'channel' }>, onFail?: (m: PlayMessage) => void): void {
+  void sources.get(item.sourceId).then((source) => {
+    if (!source) return;
+    void player.playChannel(source, item.channel).then((out) => {
+      if (!out.ok && 'message' in out) onFail?.(out.message);
+    });
+  });
+}
+
+/** The preview's height on a phone: 16:9 of the width, at most 45% of the screen. */
+export const miniHeight = (u: Ui): number => Math.round(Math.min((u.width * 9) / 16, u.height * 0.45));
+
+const HIDE_MS = 4000;
+
+/** The phone's preview at the top of Live and the Guide: the video (or why it stopped) with its channel, its programme
+ *  and Favourite, Full screen and Stop. A tap on the video goes full screen; the controls fade after 4 s, and a tap
+ *  brings them back. */
+export function MiniPlayer({
+  preview,
+  byKey,
+  onFull,
+  testID,
+}: {
+  preview: Preview;
+  byKey: ReadonlyMap<string, LiveRow>;
+  onFull(): void;
+  testID: string;
+}): ReactElement | null {
+  const u = useUi();
+  const t = useStrings(strings);
+  const pt = useStrings(playStrings);
+  const data = useLiveData();
+  const now = useNow();
+  const item = preview.item;
+  const fav = useUser((s) => (item ? !!s.entries[item.userKey]?.fav : false));
+  const [shown, setShown] = useState(true);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const touch = useCallback(() => {
+    setShown(true);
+    if (timer.current !== undefined) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setShown(false), HIDE_MS);
+  }, []);
+  const plays = preview.video && !preview.working;
+  useEffect(() => {
+    if (plays) touch();
+    else {
+      if (timer.current !== undefined) clearTimeout(timer.current);
+      setShown(true);
+    }
+    return () => {
+      if (timer.current !== undefined) clearTimeout(timer.current);
+    };
+  }, [plays, touch]);
+  if (!item) return null;
+  const h = miniHeight(u);
+  const w = Math.round(Math.min(u.width, (h * 16) / 9));
+  const row = byKey.get(item.userKey);
+  const num = row ? row.num : item.channel.number;
+  const guide = data.sources.find((d) => d.source.entry.id === item.sourceId)?.guide;
+  const nn = nowNextOf(guide, item.channel.id, now);
+  const onAir = nn && nn !== 'loading' && nn.now && nn.now.start <= now && nn.now.end > now ? nn.now : undefined;
+  const plate = !plays || preview.stopped !== undefined;
+  const again = (): void => replay(item, (m) => toast(pt[m], 'error'));
+  const btn = 40;
+  return (
+    <View style={{ height: h, backgroundColor: plate ? color.stone : 'transparent' }} testID={testID}>
+      {plate ? (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}>
+          {preview.stopped !== undefined ? (
+            <>
+              <Text variant="body" tone="ember" numberOfLines={3} style={{ textAlign: 'center' }} testID="live-failure">
+                {pt[preview.stopped]}
+              </Text>
+              <View style={{ flexDirection: 'row', marginTop: 14, gap: 16 }}>
+                <IconButton icon="play" label={t.tryAgain} onPress={again} testID={`${testID}-retry`} />
+                <IconButton icon="close" label={t.stop} onPress={() => void player.stop()} testID={`${testID}-stop`} />
+              </View>
+            </>
+          ) : (
+            <>
+              <LogoPlate uri={item.channel.logo} name={item.channel.name} width={112} height={68} />
+              {preview.closed ? (
+                <Pressable
+                  onPress={again}
+                  accessibilityRole="button"
+                  style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}
+                  testID={`${testID}-resume`}
+                >
+                  <Icon name="play" size={20} color={color.bone} />
+                  <Text variant="body" style={{ marginLeft: 8 }}>
+                    {t.resume}
+                  </Text>
+                </Pressable>
+              ) : (
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
+                  <ActivityIndicator color={color.bone} />
+                  <Text variant="caption" tone="ash" style={{ marginLeft: 10 }}>
+                    {t.opening.replace('{name}', channelLabel(item.channel).name)}
+                  </Text>
+                </View>
+              )}
+            </>
+          )}
+        </View>
+      ) : (
+        <Pressable
+          style={{ position: 'absolute', left: (u.width - w) / 2, top: 0, width: w, height: h }}
+          onPress={() => (shown ? onFull() : touch())}
+          accessibilityRole="button"
+          accessibilityLabel={t.full}
+          testID={`${testID}-video`}
+        />
+      )}
+      {preview.waiting && plays ? (
+        <View
+          style={{
+            position: 'absolute',
+            top: 10,
+            alignSelf: 'center',
+            paddingHorizontal: 12,
+            paddingVertical: 4,
+            borderRadius: u.radius.pill,
+            backgroundColor: scrim(0.7),
+          }}
+          testID={`${testID}-waiting`}
+        >
+          <Text variant="caption">{t.waiting}</Text>
+        </View>
+      ) : null}
+      {preview.stopped === undefined && (shown || plate) ? (
+        <View style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, pe.boxNone]}>
+          {plate ? null : (
+            <Gradient
+              colors={[scrim(0), scrim(0.85)]}
+              direction="down"
+              style={{ position: 'absolute', left: 0, right: 0, top: -24, bottom: 0 }}
+            />
+          )}
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 8 }}>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Chip label={t.live} tone="ember" style={{ marginRight: 8 }} />
+                {num !== undefined ? (
+                  <Text variant="body" tone="ash" style={{ marginRight: 6 }}>
+                    {String(num)}
+                  </Text>
+                ) : null}
+                <ChannelName name={item.channel.name} bold />
+              </View>
+              {onAir ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+                  <Text variant="caption" numberOfLines={1} style={{ flexShrink: 1, marginRight: 8 }}>
+                    {onAir.title}
+                  </Text>
+                  <View style={{ width: 56 }}>
+                    <Progress value={progressOf(onAir, now)} height={2} />
+                  </View>
+                </View>
+              ) : null}
+            </View>
+            <IconButton
+              overVideo
+              icon={fav ? 'star-on' : 'star'}
+              on={fav}
+              label={fav ? t.removeFavourite : t.addFavourite}
+              size={btn}
+              onPress={() => {
+                touch();
+                const r = byKey.get(item.userKey);
+                if (r) toggleFavourite(r);
+              }}
+              testID={`${testID}-fav`}
+            />
+            <View style={{ width: 8 }} />
+            <IconButton overVideo icon="expand" label={t.full} size={btn} onPress={onFull} testID={`${testID}-full`} />
+            <View style={{ width: 8 }} />
+            <IconButton
+              overVideo
+              icon="close"
+              label={t.stop}
+              size={btn}
+              onPress={() => void player.stop()}
+              testID={`${testID}-stop`}
+            />
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** The video box of the phone preview, in app coordinates. */
+export function useMiniBox(on: boolean): VideoBox | undefined {
+  const { u, top } = useFrame();
+  if (!on) return undefined;
+  const height = miniHeight(u);
+  const width = Math.round(Math.min(u.width, (height * 16) / 9));
+  return { left: Math.round((u.width - width) / 2), top, width, height };
+}
+
+/** The last channel watched, one tap away, while nothing plays. Nothing opens before the tap. */
+export function ResumeCard({ row, onPress }: { row: LiveRow; onPress(row: LiveRow): void }): ReactElement {
+  const u = useUi();
+  const t = useStrings(strings);
+  return (
+    <Pressable
+      onPress={() => onPress(row)}
+      accessibilityRole="button"
+      accessibilityLabel={`${t.lastChannel}: ${row.channel.name}`}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        height: 72,
+        marginHorizontal: 16,
+        marginBottom: 8,
+        paddingHorizontal: 12,
+        borderRadius: u.radius.panel,
+        backgroundColor: color.stone,
+      }}
+      testID="live-resume"
+    >
+      <LogoPlate uri={row.channel.logo} name={row.channel.name} width={64} height={40} />
+      <View style={{ flex: 1, marginLeft: 12 }}>
+        <Text variant="caption" tone="ash" style={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
+          {`↺ ${t.lastChannel}`}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Text variant="body" tone="ash" style={{ marginRight: 6 }}>
+            {String(row.num)}
+          </Text>
+          <ChannelName name={row.channel.name} bold />
+        </View>
+      </View>
+      <Icon name="play" size={22} color={color.bone} />
+    </Pressable>
+  );
+}
+
+/** Typed digits and the channel they match, a number no channel has, or the channel CH± is about to open. */
+export function NumberOverlay({
+  entry,
+  find,
+  top,
+}: {
+  entry: NumberEntry;
+  find(n: number): LiveRow | undefined;
+  top: number;
+}): ReactElement | null {
+  const u = useUi();
+  const t = useStrings(strings);
+  const digits = useStore(entry.store, (s) => s.digits);
+  const missing = useStore(entry.store, (s) => s.missing);
+  const zapping = usePlay((s) => s.zapping);
+  let big = '',
+    name = '';
+  if (digits) {
+    big = digits;
+    const row = find(Number(digits));
+    name = row ? channelLabel(row.channel).name : '';
+  } else if (missing) {
+    big = missing;
+    name = t.noNumber.replace('{n}', missing);
+  } else if (zapping) {
+    big = zapping.channel.number !== undefined ? String(zapping.channel.number) : '';
+    name = channelLabel(zapping.channel).name;
+  } else return null;
+  return (
+    <View
+      style={[
+        {
+          position: 'absolute',
+          top,
+          right: u.stacked ? 16 : u.gutter,
+          minWidth: u.stacked ? 120 : u.px(260),
+          alignItems: 'flex-end',
+          paddingVertical: u.stacked ? 10 : u.px(20),
+          paddingHorizontal: u.stacked ? 16 : u.px(32),
+          borderRadius: u.radius.panel,
+          backgroundColor: color.stone,
+          zIndex: 20,
+        },
+        pe.none,
+      ]}
+      testID="live-number"
+    >
+      {big ? <Text variant="display">{big}</Text> : null}
+      <Text
+        variant="body"
+        tone={missing && !digits ? 'ember' : 'ash'}
+        numberOfLines={1}
+        style={{ maxWidth: u.stacked ? 220 : u.px(520) }}
+      >
+        {name}
+      </Text>
     </View>
   );
 }

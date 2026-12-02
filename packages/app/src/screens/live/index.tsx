@@ -1,29 +1,36 @@
-// Live TV. Wide: the rail (Favourites, Recent, each source and its groups), the channel list, and an info pane with a
-// 16:9 preview at its top where the video shows (the one VideoSurface sits behind this transparent screen; the screen
-// names the preview's box and paints ink around it). A stream opens only when the user presses OK on a channel, never on focus. OK on the channel that plays opens
-// the player; CH± zaps through the play controller (the shell routes them); digits pick a channel by number.
-// Phones: a group button and the list; a tap plays full screen.
+// Live TV. A tap or OK on a channel plays it in the preview; on the playing one (or the preview, or ⤢) it goes full
+// screen with the same stream, and Back comes back to the preview. Focus, scrolling, sheets and typing never open a
+// stream. CH± zaps through the play controller (the shell routes them); digits pick a channel by number, '0' the
+// previous one; Info shows the channel's schedule.
+// Wide: the rail (Favourites, Recent, each source and its groups), the channel list, and a pane with the preview at its
+// top (the one VideoSurface sits behind this transparent screen in the box the screen names; ink around it).
+// Phones: the preview at the top while a channel plays, Channels | Guide, a category pill, a filter of the list shown,
+// the last channel while nothing plays, and the list with ⓘ for each channel's schedule.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { Guide, Programme } from '@monktv/sources';
 import { formatTime, plural, useLang, useStrings } from '../../i18n';
-import type { Guide } from '@monktv/sources';
 import { nav, useBack, useKey, type Params } from '../../nav';
-import { player, playStrings, usePlay, usePlayback } from '../../play';
-import { user, useSettings, useUser } from '../../state';
+import { player, playStrings, usePlay } from '../../play';
+import { useSources, useUser } from '../../state';
 import {
   Button,
   FocusGroup,
   FocusList,
+  Icon,
   IconButton,
+  Pressable,
   Progress,
+  Segmented,
   Text,
+  TextField,
+  atRest,
   color,
   createListFocus,
   doesFocusableExist,
   getCurrentFocusKey,
-  motion,
   scrim,
   setFocus,
   toast,
@@ -31,21 +38,38 @@ import {
   type Ui,
 } from '../../ui';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
-import { useVideoBox } from '../../shell/video';
-import { favouriteKeys, liveChoice, recentKeys, startLive, useLiveData, useNow } from './data';
+import { startLive, useLive, useNow } from './data';
 import {
-  allRows,
-  buildRail,
+  commonTag,
   createEpgBatcher,
+  createNumberEntry,
   findByNumber,
+  matchChannels,
   minutesLeft,
   nowNextOf,
   progressOf,
-  rowsFor,
   type LiveRow,
   type RailEntry,
 } from './model';
-import { ChannelCell, EmptyLive, GroupSheet, LogoPlate, RailCell, StarButton, cellPad, sizes } from './parts';
+import {
+  ChannelCell,
+  ChannelName,
+  EmptyLive,
+  GroupSheet,
+  LogoPlate,
+  MiniPlayer,
+  NumberOverlay,
+  RailCell,
+  ResumeCard,
+  cellPad,
+  sizes,
+  toggleFavourite,
+  useMiniBox,
+  usePreview,
+  views,
+  type Preview,
+} from './parts';
+import { Schedule } from './Schedule';
 import { strings, type LiveStrings } from './strings';
 
 interface LiveSaved {
@@ -55,9 +79,6 @@ interface LiveSaved {
 }
 type Zone = 'rail' | 'list' | 'pane';
 
-const NUMBER_COMMIT_MS = 2000;
-const NUMBER_MAX = 5;
-
 type UiStore = StoreApi<UiState>;
 
 interface UiState {
@@ -66,17 +87,11 @@ interface UiState {
   /** The position the pane describes: `cur` once the keys rest, so a key press re-renders two cells, not the pane. */
   pane: number;
   zone: Zone;
-  digits: string;
-  /** No channel has the typed number. */
-  missing?: string;
 }
 
-/** Stable identity for a list of keys that did not change. */
-function useKeys(keys: string[]): string[] {
-  const ref = useRef(keys);
-  if (ref.current.join('\n') !== keys.join('\n')) ref.current = keys;
-  return ref.current;
-}
+/** The last line of a filtered list: the same text in Search. */
+type Item = LiveRow | { everywhere: string };
+const isRow = (x: Item): x is LiveRow => 'key' in x;
 
 export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): ReactElement {
   useState(startLive);
@@ -85,70 +100,58 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
   const t = useStrings(strings);
   const pt = useStrings(playStrings);
   const lang = useLang();
-  const data = useLiveData();
-  const showAdult = useSettings((s) => s.showAdult);
-  const entries = useUser((s) => s.entries);
-  const favs = useKeys(useMemo(() => favouriteKeys(), [entries]));
-  const recent = useKeys(useMemo(() => recentKeys(entries), [entries]));
-  const all = useMemo(() => allRows(data.sources, showAdult), [data.sources, showAdult]);
-  const rail = useMemo(
-    () =>
-      buildRail(data.sources, all, favs, recent, { favourites: t.favourites, recent: t.recent, all: t.allChannels }),
-    [data.sources, all, favs, recent, t],
-  );
-
-  // ── The rail entry: what the user chose (saved, or last this session), else Favourites, else the first source ──
-  const [chosen, setChosen] = useState<string | undefined>(() => saved?.rail ?? liveChoice.getState().railId);
-  const entry =
-    rail.find((e) => e.id === chosen) ?? rail.find((e) => e.kind === 'fav') ?? rail.find((e) => e.kind === 'all');
+  const { data, all, rail, entry, rows, recent, choose } = useLive(saved?.rail);
   const railId = entry?.id;
-  useEffect(() => {
-    if (railId) liveChoice.setState({ railId });
-  }, [railId]);
-  const rows = useMemo(() => rowsFor(entry, all, favs, recent), [entry, all, favs, recent]);
+  const sz = sizes(u);
+
+  // ── Phones: the filter of the list shown (undefined: closed) ──
+  const [filter, setFilter] = useState<string | undefined>(undefined);
+  const matched = useMemo(
+    () => (filter !== undefined && filter.trim() ? matchChannels(rows, filter).map((m) => m.row) : undefined),
+    [rows, filter],
+  );
+  const shownRows = matched ?? rows;
+  const items: readonly Item[] = useMemo(
+    () => (matched ? (matched as Item[]).concat([{ everywhere: filter!.trim() }]) : rows),
+    [matched, rows, filter],
+  );
+  const tag = useMemo(() => !commonTag(rows), [rows]);
 
   // ── Per-screen state: one focused position per list (two cells re-render per key press) ──
   const ui = useState(() =>
-    createStore<UiState>(() => ({
-      cur: saved?.pos ?? 0,
-      pane: saved?.pos ?? 0,
-      zone: saved?.zone ?? 'list',
-      digits: '',
-    })),
+    createStore<UiState>(() => ({ cur: saved?.pos ?? 0, pane: saved?.pos ?? 0, zone: saved?.zone ?? 'list' })),
   )[0];
-  // The pane follows the focus after a rest, in a commit of its own.
+  // The pane follows the focus once the keys rest, in a commit of its own (at once on touch).
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancel = (): void => undefined;
     const off = ui.subscribe((st, prev) => {
       if (st.cur === prev.cur) return;
-      if (timer !== undefined) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = undefined;
+      cancel();
+      cancel = atRest(() => {
         if (ui.getState().pane !== ui.getState().cur) ui.setState({ pane: ui.getState().cur });
-      }, motion.imageRestMs);
+      });
     });
     return () => {
       off();
-      if (timer !== undefined) clearTimeout(timer);
+      cancel();
     };
   }, [ui]);
   const listFocus = useMemo(() => createListFocus('live-ch'), []);
   const railFocus = useMemo(() => createListFocus('live-rail'), []);
-  const guides = useRef(new Map<string, Guide>());
+  const guides = useRef(new Map<string, Guide | null | undefined>());
   guides.current.clear();
-  for (const d of data.sources) if (d.guide) guides.current.set(d.source.entry.id, d.guide);
+  for (const d of data.sources) guides.current.set(d.source.entry.id, d.guide);
   const epg = useMemo(() => createEpgBatcher((sid) => guides.current.get(sid)), []);
   useEffect(() => () => epg.dispose(), [epg]);
-  const guideCount = data.sources.filter((d) => d.guide).length;
-  // A guide arrived: every mounted row asks again.
+  // A guide arrived (or the lists changed): every mounted row reads it again, keeping its line until then.
   useEffect(() => {
-    epg.reset();
-  }, [epg, guideCount]);
+    epg.refresh();
+  }, [epg, data.sources]);
 
-  const latest = useRef({ rows, rail, all, entry });
-  latest.current = { rows, rail, all, entry };
+  const latest = useRef({ rows: shownRows, rail, all, entry, items });
+  latest.current = { rows: shownRows, rail, all, entry, items };
 
-  // ── Rail: the focused entry applies after 200 ms of rest; OK applies it now and moves to the list ──
+  // ── Rail: the focused entry applies once it rests; OK applies it now and moves to the list ──
   const restTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(
     () => () => {
@@ -164,21 +167,21 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
         ui.setState({ cur: 0 });
         listFocus.setState({ focused: -1 });
       }
-      setChosen(id);
+      choose(id);
     },
-    [ui, listFocus],
+    [ui, listFocus, choose],
   );
   const onRailFocus = useCallback(
     (e: RailEntry) => {
       ui.setState({ zone: 'rail' });
       if (restTimer.current !== undefined) clearTimeout(restTimer.current);
-      restTimer.current = setTimeout(() => apply(e.id), motion.railRestMs);
+      restTimer.current = setTimeout(() => apply(e.id), 200);
     },
     [ui, apply],
   );
   const focusList = useCallback(
     (pos?: number) => {
-      const n = latest.current.rows.length;
+      const n = latest.current.items.length;
       if (!n) return false;
       listFocus.want(Math.min(n - 1, Math.max(0, pos ?? ui.getState().cur)));
       return true;
@@ -211,36 +214,44 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
     leave();
     nav.push('player');
   }, [leave]);
+  /** Plays `row` here (the preview), or goes full screen when it plays already. One open; the newest tap wins. */
   const play = useCallback(
-    (row: LiveRow, list: readonly LiveRow[]) => {
+    (row: LiveRow, list: readonly LiveRow[], catchup?: Programme) => {
       const s = player.getState();
       const p = s.playing;
-      if (p && p.kind === 'channel' && !p.catchup && p.userKey === row.key && !s.failure) {
+      if (!catchup && p && p.kind === 'channel' && !p.catchup && p.userKey === row.key && !s.failure) {
         toFull();
         return;
       }
       player.setZapList(list.map((r) => ({ source: r.source, channel: r.channel })));
-      if (u.stacked) toFull();
-      void player.playChannel(row.source, row.channel).then((out) => {
+      if (catchup) toFull();
+      void player.playChannel(row.source, row.channel, catchup).then((out) => {
         if (!out.ok && 'message' in out && nav.top().screen === 'live') toast(pt[out.message], 'error');
       });
     },
-    [toFull, u.stacked, pt],
+    [toFull, pt],
   );
-  const onPressRow = useCallback((row: LiveRow) => play(row, latest.current.rows), [play]);
+  const onPressItem = useCallback(
+    (item: Item) => {
+      if (isRow(item)) play(item, latest.current.rows);
+      else nav.reset('search', { q: item.everywhere });
+    },
+    [play],
+  );
   const onFocusRow = useCallback(
-    (_row: LiveRow, pos: number) => {
+    (_item: Item, pos: number) => {
       ui.setState({ cur: pos, zone: 'list' });
     },
     [ui],
   );
   const onListExit = useCallback(
     (dir: string) => {
-      if (dir === 'left' && !u.stacked) {
+      if (u.stacked) return false;
+      if (dir === 'left') {
         focusRail();
         return true;
       }
-      if (dir === 'right' && !u.stacked && doesFocusableExist('live-watch')) {
+      if (dir === 'right' && doesFocusableExist('live-watch')) {
         void setFocus('live-watch');
         return true;
       }
@@ -248,27 +259,8 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
     },
     [focusRail, u.stacked],
   );
-  const toggleFav = useCallback((row: LiveRow) => {
-    const c = row.channel;
-    user.toggleFavourite(row.key, {
-      channel: {
-        sourceId: row.source.entry.id,
-        id: c.id,
-        name: c.name,
-        ...(c.logo ? { logo: c.logo } : {}),
-        ...(c.number !== undefined ? { number: c.number } : {}),
-      },
-    });
-  }, []);
 
-  // A phone shows no video here (the player is full screen): coming back from it stops the stream.
-  useEffect(() => {
-    if (!u.stacked) return;
-    const p = player.getState();
-    if (p.playing || p.working) void player.stop();
-  }, []);
-
-  // CH± (or a number) opened another channel of this list: the list follows it.
+  // CH± (or a number, or recall) opened another channel of this list: the list follows it.
   useEffect(
     () =>
       player.subscribe((st, prev) => {
@@ -280,53 +272,57 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
     [ui, focusList],
   );
 
-  // ── Number entry: digits, then OK or 2 s of rest ──
+  // ── Schedule: Info on a row, ⓘ, the pane's Schedule button ──
+  const [schedule, setSchedule] = useState<LiveRow | undefined>(undefined);
+  const onWatch = useCallback(
+    (row: LiveRow, catchup?: Programme) => {
+      setSchedule(undefined);
+      play(row, latest.current.rows.indexOf(row) >= 0 ? latest.current.rows : [row], catchup);
+    },
+    [play],
+  );
+
+  // ── Number entry: digits, then OK or 2 s of rest; '0' alone recalls the previous channel ──
   const findNumber = useCallback((n: number) => {
     const { rows: shown, all: a, entry: e } = latest.current;
     return findByNumber(n, shown, a, e?.sourceId ?? shown[0]?.source.entry.id);
   }, []);
-  const digitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const clearDigits = useCallback(() => {
-    if (digitTimer.current !== undefined) clearTimeout(digitTimer.current);
-    digitTimer.current = undefined;
-    ui.setState({ digits: '' });
-  }, [ui]);
-  useEffect(() => clearDigits, [clearDigits]);
-  const commitDigits = useCallback(() => {
-    const d = ui.getState().digits;
-    clearDigits();
-    if (!d) return;
-    const { rows: shown, all: a } = latest.current;
-    const row = findNumber(Number(d));
-    if (!row) {
-      ui.setState({ missing: d });
-      setTimeout(() => {
-        if (ui.getState().missing === d) ui.setState({ missing: undefined });
-      }, 1500);
-      return;
-    }
-    const inList = shown.indexOf(row);
-    if (inList >= 0) {
-      ui.setState({ cur: inList });
-      focusList(inList);
-    }
-    play(row, inList >= 0 ? shown : (a.bySource.get(row.source.entry.id) ?? [row]));
-  }, [ui, clearDigits, focusList, play, findNumber]);
-  const commit = useRef(commitDigits);
-  commit.current = commitDigits;
+  const numbers = useMemo(
+    () =>
+      createNumberEntry({
+        commit: (n) => {
+          const row = findNumber(n);
+          if (!row) return false;
+          const { rows: shown, all: a } = latest.current;
+          const inList = shown.indexOf(row);
+          if (inList >= 0) {
+            ui.setState({ cur: inList });
+            focusList(inList);
+          }
+          play(row, inList >= 0 ? shown : (a.bySource.get(row.source.entry.id) ?? [row]));
+          return true;
+        },
+        recall: () => player.recall(),
+      }),
+    [findNumber, ui, focusList, play],
+  );
+  useEffect(() => () => numbers.dispose(), [numbers]);
   useKey((e) => {
     if (e.type !== 'down') return false;
-    const s = ui.getState();
     if (e.key.length === 1 && e.key >= '0' && e.key <= '9') {
-      if (!latest.current.all.rows.length) return false;
-      if (!s.digits && e.key === '0') return true;
-      if (s.digits.length < NUMBER_MAX) ui.setState({ digits: s.digits + e.key, missing: undefined });
-      if (digitTimer.current !== undefined) clearTimeout(digitTimer.current);
-      digitTimer.current = setTimeout(() => commit.current(), NUMBER_COMMIT_MS);
+      if (!latest.current.all.rows.length || filter !== undefined) return false;
+      if (!e.repeat) numbers.digit(e.key);
       return true;
     }
-    if (e.key === 'ok' && s.digits) {
-      if (!e.repeat) commitDigits();
+    if (e.key === 'ok' && numbers.store.getState().digits) {
+      if (!e.repeat) numbers.ok();
+      return true;
+    }
+    if (e.key === 'info' && !e.repeat) {
+      const s = ui.getState();
+      const row = s.zone === 'rail' ? undefined : latest.current.rows[s.zone === 'pane' ? s.pane : s.cur];
+      if (!row) return false;
+      setSchedule(row);
       return true;
     }
     if (e.key === 'guide' && !e.repeat) {
@@ -337,11 +333,11 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
     return false;
   });
 
-  // ── Back: digits, an opening stream, the pane, the list, then the shell (menu, exit) ──
+  // ── Back: digits, the filter, an opening stream, the preview (phones), the pane, the list, then the shell ──
   useBack(() => {
-    const s = ui.getState();
-    if (s.digits) {
-      clearDigits();
+    if (numbers.clear()) return true;
+    if (filter !== undefined) {
+      setFilter(undefined);
       return true;
     }
     const p = player.getState();
@@ -349,7 +345,14 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
       void player.stop();
       return true;
     }
-    if (u.stacked) return false;
+    const s = ui.getState();
+    if (u.stacked) {
+      if (p.playing || p.failure) {
+        void player.stop();
+        return true;
+      }
+      return false;
+    }
     if (s.zone === 'pane') return focusList();
     if (s.zone === 'list' && latest.current.rail.length) {
       focusRail();
@@ -373,7 +376,8 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
       if (p && p.kind === 'channel' && latest.current.rows.some((r) => r.key === p.userKey)) {
         player.setZapList(latest.current.rows.map((r) => ({ source: r.source, channel: r.channel })));
       }
-      if (saved?.zone === 'rail' && !u.stacked) {
+      if (u.stacked) return;
+      if (saved?.zone === 'rail') {
         focusRail();
         return;
       }
@@ -394,8 +398,13 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
     [apply],
   );
 
+  // ── The preview: at the top on phones, in the pane on wide screens ──
+  const miniBox = useMiniBox(u.stacked);
+  const paneLeft = frame.rail + sz.rail + sz.list;
+  const pane = paneBox(u, frame.top, paneLeft);
+  const preview = usePreview(u.stacked ? miniBox : pane.box);
+
   // ── Render ──
-  const sz = sizes(u);
   const chosenStore = useState(() => createStore<{ id?: string }>(() => ({ id: railId })))[0];
   useEffect(() => {
     chosenStore.setState({ id: railId });
@@ -405,20 +414,44 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
     [chosenStore],
   );
   const renderRow = useCallback(
-    ({ item, pos, focused }: GridCellArgs<LiveRow>) => (
-      <ChannelCell row={item} pos={pos} focused={focused} epg={epg} described={ui} />
-    ),
-    [epg, ui],
+    ({ item, pos, focused }: GridCellArgs<Item>) =>
+      isRow(item) ? (
+        <ChannelCell row={item} pos={pos} focused={focused} epg={epg} described={ui} tag={tag} />
+      ) : (
+        <Everywhere q={item.everywhere} focused={focused} u={u} t={t} />
+      ),
+    [epg, ui, tag, u, t],
   );
-  const renderStar = useCallback((row: LiveRow) => <StarButton row={row} onStar={toggleFav} />, [toggleFav]);
+  const renderInfo = useCallback(
+    (item: Item, pos: number) =>
+      isRow(item) ? (
+        <IconButton
+          icon="info"
+          label={t.programmes}
+          size={44}
+          focusable={false}
+          onPress={() => setSchedule(item)}
+          testID={`live-info-${pos}`}
+        />
+      ) : null,
+    [t],
+  );
+  const failedSource = useSources((s) => s.entries.find((e) => e.enabled && s.failed[e.id])?.name);
 
   if (!data.loaded || !rail.length) {
+    const hidden = data.sources.find((d) => d.channels.length && !all.bySource.get(d.source.entry.id)?.length);
     return (
       <EmptyLive
         loading={!data.loaded}
         title={t.title}
         emptyTitle={t.emptyTitle}
-        emptyBody={t.emptyBody}
+        emptyBody={
+          hidden
+            ? t.allHidden.replace('{source}', hidden.source.entry.name)
+            : failedSource
+              ? t.syncFailedEmpty.replace('{source}', failedSource)
+              : t.emptyBody
+        }
         addSource={t.addSource}
         loadingText={t.loading}
         testID="screen-live"
@@ -430,20 +463,23 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
     const playingAt = p && p.kind === 'channel' ? rows.findIndex((r) => r.key === p.userKey) : -1;
     firstPos.current = { rail: railId, pos: Math.min(rows.length - 1, saved?.pos ?? Math.max(0, playingAt)) };
   }
-  const list = rows.length ? (
+  const label = entry?.label ?? t.title;
+  const list = items.length ? (
     <FocusList
-      key={railId}
-      items={rows}
+      key={`${railId}|${matched ? 'q' : ''}`}
+      items={items}
       itemHeight={sz.row + cellPad(u)}
       focus={listFocus}
-      inset={u.stacked ? 16 : u.px(24)}
+      inset={u.stacked ? 8 : u.px(24)}
       renderCell={renderRow}
-      onPress={onPressRow}
+      onPress={onPressItem}
       onFocusItem={onFocusRow}
       onExit={onListExit}
       testID="live-list"
-      {...(u.stacked ? { renderAside: renderStar } : {})}
-      {...(firstPos.current && firstPos.current.rail === railId ? { initialIndex: firstPos.current.pos } : {})}
+      {...(u.stacked ? { renderAside: renderInfo } : {})}
+      {...(!matched && firstPos.current && firstPos.current.rail === railId
+        ? { initialIndex: firstPos.current.pos }
+        : {})}
     />
   ) : (
     <Text variant="body" tone="ash" style={{ paddingHorizontal: u.stacked ? 16 : u.px(44), paddingTop: u.px(24) }}>
@@ -451,61 +487,89 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
     </Text>
   );
   const count = plural(rows.length, lang, t.channels);
+  const scheduleSheet = schedule ? (
+    <Schedule
+      row={schedule}
+      guide={guides.current.get(schedule.source.entry.id)}
+      playing={preview.playingKey === schedule.key && preview.video}
+      onWatch={onWatch}
+      onClose={() => setSchedule(undefined)}
+    />
+  ) : null;
 
   if (u.stacked) {
+    const resume = !preview.item && filter === undefined && recent[0] ? all.byKey.get(recent[0]) : undefined;
     return (
-      <View
-        style={{ flex: 1, backgroundColor: color.ink, paddingTop: frame.top, paddingBottom: frame.bottom }}
-        testID="screen-live"
-      >
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            paddingHorizontal: 16,
-            paddingTop: 16,
-            paddingBottom: 8,
-          }}
-        >
-          <View style={{ flex: 1 }}>
-            <Text variant="title" accessibilityRole="header">
-              {t.title}
-            </Text>
-            <Text variant="caption" tone="ash">
-              {count}
-            </Text>
-          </View>
-          <Button
-            label={entry?.label ?? t.group}
-            focusKey="live-group"
-            onPress={() => setSheet(true)}
-            testID="live-group"
-          />
-          {/* Phones have no Guide tab: it opens from here. */}
-          <View style={{ marginLeft: 8 }}>
+      <View style={{ flex: 1 }} testID="screen-live">
+        <View style={{ height: frame.top, backgroundColor: color.ink }} />
+        <MiniPlayer preview={preview} byKey={all.byKey} onFull={toFull} testID="live-preview" />
+        <View style={{ flex: 1, backgroundColor: color.ink, paddingBottom: frame.bottom }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 }}>
+            <View style={{ width: 220 }}>
+              <Segmented
+                options={views(t)}
+                value="live"
+                onChange={() => {
+                  leave();
+                  nav.reset('guide');
+                }}
+              />
+            </View>
+            <View style={{ flex: 1 }} />
             <IconButton
-              icon="guide"
-              label={t.guide}
-              focusKey="live-guide"
-              testID="live-guide"
-              onPress={() => {
-                leave();
-                nav.push('guide');
-              }}
+              icon={filter === undefined ? 'search' : 'close'}
+              label={filter === undefined ? t.search : t.closeSearch}
+              onPress={() => setFilter(filter === undefined ? '' : undefined)}
+              testID="live-search"
             />
           </View>
+          {filter !== undefined ? (
+            <View style={{ paddingHorizontal: 16 }}>
+              <TextField
+                label={t.searchIn.replace('{category}', label)}
+                value={filter}
+                onChangeText={setFilter}
+                placeholder={t.searchIn.replace('{category}', label)}
+                autoFocus
+                returnKeyType="done"
+                focusKey="live-filter"
+                testID="live-filter"
+              />
+              {matched && !matched.length ? (
+                <Text variant="body" tone="ash" style={{ marginBottom: 8 }} testID="live-no-match">
+                  {t.noChannelMatch.replace('{category}', label).replace('{q}', filter.trim())}
+                </Text>
+              ) : null}
+            </View>
+          ) : rail.length > 1 ? (
+            <Pressable
+              onPress={() => setSheet(true)}
+              accessibilityRole="button"
+              accessibilityLabel={t.categories}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                height: 48,
+                marginHorizontal: 16,
+                marginBottom: 8,
+                paddingHorizontal: 16,
+                borderRadius: u.radius.panel,
+                backgroundColor: color.stone,
+              }}
+              testID="live-groups"
+            >
+              <Text variant="body" numberOfLines={1} style={{ flex: 1, fontWeight: '600' }}>
+                {`${label} · ${rows.length}`}
+              </Text>
+              <Icon name="chevron-down" size={20} color={color.ash} />
+            </Pressable>
+          ) : null}
+          {resume ? <ResumeCard row={resume} onPress={(r) => play(r, rows.indexOf(r) >= 0 ? rows : [r])} /> : null}
+          <View style={{ flex: 1 }}>{list}</View>
         </View>
-        <View style={{ flex: 1 }}>{list}</View>
-        <Overlay ui={ui} t={t} u={u} find={findNumber} />
-        {sheet ? (
-          <GroupSheet
-            entries={rail}
-            selected={railId}
-            title={t.groups}
-            onPick={onPick}
-            onClose={() => setSheet(false)}
-          />
-        ) : null}
+        <NumberOverlay entry={numbers} find={findNumber} top={frame.top + 8} />
+        {sheet ? <GroupSheet entries={rail} selected={railId} onPick={onPick} onClose={() => setSheet(false)} /> : null}
+        {scheduleSheet}
       </View>
     );
   }
@@ -532,7 +596,7 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
         <FocusGroup focusKey="live-list" style={{ width: sz.list, paddingTop: frame.top + u.px(48) }}>
           <View style={{ paddingHorizontal: u.px(44), paddingBottom: u.px(12) }}>
             <Text variant="title" numberOfLines={1} accessibilityRole="header">
-              {entry?.label ?? t.title}
+              {label}
             </Text>
             <Text variant="caption" tone="ash">
               {count}
@@ -548,12 +612,46 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
         u={u}
         guides={guides.current}
         top={frame.top}
-        left={frame.rail + sz.rail + sz.list}
-        onWatch={onPressRow}
-        onFav={toggleFav}
+        box={pane.box}
+        side={pane.side}
+        preview={preview}
+        onWatch={(row) => play(row, latest.current.rows)}
+        onFav={toggleFavourite}
+        onSchedule={setSchedule}
         onBackToList={focusList}
       />
-      <Overlay ui={ui} t={t} u={u} find={findNumber} />
+      <NumberOverlay entry={numbers} find={findNumber} top={frame.top + u.px(48)} />
+      {scheduleSheet}
+    </View>
+  );
+}
+
+/** The pane's 16:9 preview under the clock, in app coordinates; `side` is its left margin inside the pane. */
+function paneBox(u: Ui, top: number, left: number) {
+  const side = u.px(56);
+  const width = u.width - left - side - u.gutter;
+  const height = Math.round((width * 9) / 16);
+  return { side, box: { left: left + side, top: top + u.px(112), width, height } };
+}
+
+/** "Search everywhere for …": the last line of a filtered list. */
+function Everywhere({ q, focused, u, t }: { q: string; focused: boolean; u: Ui; t: LiveStrings }): ReactElement {
+  return (
+    <View
+      style={{
+        height: sizes(u).row,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 12,
+        borderRadius: sizes(u).radius,
+        backgroundColor: focused ? scrim(0.3) : 'transparent',
+      }}
+      testID="live-search-everywhere"
+    >
+      <Icon name="search" size={20} color={color.ash} />
+      <Text variant="body" numberOfLines={1} style={{ marginLeft: 12, flex: 1 }}>
+        {t.everywhere.replace('{q}', q)}
+      </Text>
     </View>
   );
 }
@@ -566,34 +664,36 @@ function Pane({
   u,
   guides,
   top,
-  left,
+  box,
+  side,
+  preview,
   onWatch,
   onFav,
+  onSchedule,
   onBackToList,
 }: {
   ui: UiStore;
   rows: readonly LiveRow[];
   t: LiveStrings;
   u: Ui;
-  guides: ReadonlyMap<string, Guide>;
+  guides: ReadonlyMap<string, Guide | null | undefined>;
   top: number;
-  /** Where the pane starts, from the app's left edge (the preview box is in app coordinates). */
-  left: number;
+  box: { left: number; top: number; width: number; height: number };
+  side: number;
+  preview: Preview;
   onWatch(row: LiveRow): void;
   onFav(row: LiveRow): void;
+  onSchedule(row: LiveRow): void;
   onBackToList(pos?: number): boolean;
 }): ReactElement {
   const lang = useLang();
   const pt = useStrings(playStrings);
   const at = useStore(ui, (s) => s.pane);
   const zone = useStore(ui, (s) => s.zone);
-  const playing = usePlay((s) => s.playing);
-  const working = usePlay((s) => s.working);
-  const failure = usePlay((s) => s.failure);
-  // The stream broke while playing (the account's slot taken by another window, a network drop).
-  const dropped = usePlayback((s) => (s.status === 'failed' ? s.failure?.reason : undefined));
+  const playingKey = usePlay((s) =>
+    s.playing && s.playing.kind === 'channel' && !s.playing.catchup ? s.playing.userKey : undefined,
+  );
   const now = useNow();
-  const playingKey = playing && playing.kind === 'channel' ? playing.userKey : undefined;
   // Once per list or channel, not per key press.
   const playingRow = useMemo(
     () => (playingKey ? rows.find((r) => r.key === playingKey) : undefined),
@@ -602,48 +702,38 @@ function Pane({
   // The focus moves a key press ahead of `at` (see UiState.pane): the pane never re-renders with it.
   const row = zone === 'rail' && playingRow ? playingRow : rows[at];
   const fav = useUser((s) => (row ? !!s.entries[row.key]?.fav : false));
-  const onAirKey = playing && playing.kind === 'channel' ? playing.userKey : undefined;
-  const broken = !working && !!playing && !!dropped;
-  const video = !!playing && (working || !failure) && !broken;
-  // Why the described channel stopped, if it did: what the controller kept, or what broke while it played.
-  const stopped = !row
-    ? undefined
-    : failure && failure.item && failure.item.userKey === row.key
-      ? failure.message
-      : broken && playingKey === row.key
-        ? dropped
-        : undefined;
+  const { video } = preview;
+  const shows = !!row && preview.playingKey === row.key;
+  // Why the described channel stopped, if it did.
+  const stopped = shows ? preview.stopped : undefined;
   const nn = row ? nowNextOf(guides.get(row.source.entry.id), row.channel.id, now) : null;
-  const p = nn && nn.now && nn.now.end > now ? nn.now : undefined;
+  const known = nn && nn !== 'loading' ? nn : undefined;
+  const p = known && known.now && known.now.end > now ? known.now : undefined;
   const onAir = p && p.start <= now ? p : undefined;
-  const next = onAir ? nn?.next : p;
-  const isPlaying = !!row && onAirKey === row.key && !(playing && playing.kind === 'channel' && playing.catchup);
+  const next = onAir ? known?.next : p;
+  const isPlaying = shows && video;
   const gap = u.px(16);
-  // Left from Watch goes back to the list; Up and Down stay.
+  // Left from Watch goes back to the list; Up and Down stay; Right from the last button stays.
   const watchArrow = useCallback((dir: string) => (dir === 'left' ? !onBackToList() : dir === 'right'), [onBackToList]);
-  const favArrow = useCallback((dir: string) => dir === 'left', []);
-  // The preview: 16:9 under the clock. Ink everywhere else; the hole shows the video, or the channel's logo on stone.
-  const side = u.px(56),
-    paneW = u.width - left;
-  const pvW = paneW - side - u.gutter,
-    pvH = Math.round((pvW * 9) / 16),
-    pvTop = top + u.px(112);
-  useVideoBox(video ? { left: left + side, top: pvTop, width: pvW, height: pvH } : undefined);
+  const lastArrow = useCallback((dir: string) => dir === 'left', []);
+  const pvTop = box.top;
+  const pvLeft = side;
   const ink = { position: 'absolute' as const, backgroundColor: color.ink };
+  const onPane = (): void => ui.setState({ zone: 'pane' });
   return (
     <View style={{ flex: 1 }} testID="live-pane">
       <View style={[ink, { left: 0, right: 0, top: 0, height: pvTop }]} />
-      <View style={[ink, { left: 0, width: side, top: pvTop, height: pvH }]} />
-      <View style={[ink, { right: 0, width: u.gutter, top: pvTop, height: pvH }]} />
-      <View style={[ink, { left: 0, right: 0, top: pvTop + pvH, bottom: 0 }]} />
-      {!video && row ? (
+      <View style={[ink, { left: 0, width: side, top: pvTop, height: box.height }]} />
+      <View style={[ink, { right: 0, width: u.gutter, top: pvTop, height: box.height }]} />
+      <View style={[ink, { left: 0, right: 0, top: pvTop + box.height, bottom: 0 }]} />
+      {(!video || preview.working) && row ? (
         <View
           style={{
             position: 'absolute',
-            left: side,
+            left: pvLeft,
             top: pvTop,
-            width: pvW,
-            height: pvH,
+            width: box.width,
+            height: box.height,
             borderRadius: u.radius.poster,
             backgroundColor: color.stone,
             alignItems: 'center',
@@ -653,13 +743,13 @@ function Pane({
           <LogoPlate uri={row.channel.logo} name={row.channel.name} width={u.px(220)} height={u.px(132)} />
         </View>
       ) : null}
-      {video && playingRow && row && playingRow.key !== row.key ? (
+      {video && preview.item && row && preview.playingKey !== row.key ? (
         // The preview shows another channel than the one described below it: say which.
         <View
           style={{
             position: 'absolute',
-            left: side + u.px(20),
-            top: pvTop + pvH - u.px(20) - u.chip,
+            left: pvLeft + u.px(20),
+            top: pvTop + box.height - u.px(20) - u.chip,
             height: u.chip,
             paddingHorizontal: u.px(14),
             borderRadius: u.radius.pill,
@@ -668,21 +758,39 @@ function Pane({
           }}
           testID="live-preview-caption"
         >
-          <Text variant="caption" numberOfLines={1}>{`${playingRow.num}   ${playingRow.channel.name}`}</Text>
+          <Text
+            variant="caption"
+            numberOfLines={1}
+          >{`${playingRow ? playingRow.num : ''}   ${preview.item.channel.name}`}</Text>
+        </View>
+      ) : null}
+      {preview.waiting && shows ? (
+        <View
+          style={{
+            position: 'absolute',
+            left: pvLeft + u.px(20),
+            top: pvTop + u.px(20),
+            paddingHorizontal: u.px(14),
+            height: u.chip,
+            justifyContent: 'center',
+            borderRadius: u.radius.pill,
+            backgroundColor: scrim(0.8),
+          }}
+          testID="live-waiting"
+        >
+          <Text variant="caption">{t.waiting}</Text>
         </View>
       ) : null}
       <Text variant="heading" tone="bone" style={{ position: 'absolute', top: top + u.px(48), right: u.gutter }}>
         {formatTime(now, lang)}
       </Text>
       {row ? (
-        <View style={{ position: 'absolute', left: side, right: u.gutter, top: pvTop + pvH + u.px(28) }}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+        <View style={{ position: 'absolute', left: side, right: u.gutter, top: pvTop + box.height + u.px(28) }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text variant="heading" tone="ash" style={{ marginRight: gap }}>
               {String(row.num)}
             </Text>
-            <Text variant="heading" numberOfLines={1} style={{ flex: 1 }}>
-              {row.channel.name}
-            </Text>
+            <ChannelName name={row.channel.name} variant="heading" />
           </View>
           {p ? (
             <>
@@ -710,7 +818,7 @@ function Pane({
             </>
           ) : (
             <Text variant="body" tone="ash" style={{ marginTop: u.px(8) }}>
-              {nn === null ? t.noGuide : ''}
+              {nn === null ? t.noGuide : nn === 'loading' ? t.guideLoading : ''}
             </Text>
           )}
           {next && next !== p ? (
@@ -723,7 +831,7 @@ function Pane({
               </Text>
             </View>
           ) : null}
-          {isPlaying && working ? (
+          {shows && preview.working ? (
             <Text variant="body" tone="ash" style={{ marginTop: u.px(18) }}>
               {t.opening.replace('{name}', row.channel.name)}
             </Text>
@@ -733,87 +841,47 @@ function Pane({
               {pt[stopped]}
             </Text>
           ) : null}
-          <FocusGroup focusKey="live-pane-actions" style={{ flexDirection: 'row', marginTop: u.px(28) }}>
+          <FocusGroup
+            focusKey="live-pane-actions"
+            boundary
+            style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.px(28) }}
+          >
             <Button
               primary
-              icon="play"
-              label={isPlaying ? t.fullScreen : t.watch}
+              icon={isPlaying ? 'expand' : 'play'}
+              label={isPlaying ? t.full : t.watch}
               focusKey="live-watch"
               testID="live-watch"
               onPress={() => onWatch(row)}
-              onFocus={() => ui.setState({ zone: 'pane' })}
+              onFocus={onPane}
               onArrow={watchArrow}
             />
             <View style={{ width: gap }} />
-            <Button
+            <IconButton
               icon={fav ? 'star-on' : 'star'}
+              on={fav}
               label={fav ? t.removeFavourite : t.addFavourite}
               focusKey="live-fav"
               testID="live-fav"
-              onPress={() => onFav(row)}
-              onFocus={() => ui.setState({ zone: 'pane' })}
-              onArrow={favArrow}
+              onPress={() => {
+                onPane();
+                onFav(row);
+              }}
+              hint
+            />
+            <View style={{ width: gap }} />
+            <Button
+              icon="info"
+              label={t.programmes}
+              focusKey="live-programmes"
+              testID="live-programmes"
+              onPress={() => onSchedule(row)}
+              onFocus={onPane}
+              onArrow={lastArrow}
             />
           </FocusGroup>
         </View>
       ) : null}
-    </View>
-  );
-}
-
-/** Typed digits and the channel they match, or the channel CH± is about to open. */
-function Overlay({
-  ui,
-  t,
-  u,
-  find,
-}: {
-  ui: UiStore;
-  t: LiveStrings;
-  u: Ui;
-  find(n: number): LiveRow | undefined;
-}): ReactElement | null {
-  const digits = useStore(ui, (s) => s.digits);
-  const missing = useStore(ui, (s) => s.missing);
-  const zapping = usePlay((s) => s.zapping);
-  let big = '',
-    name = '';
-  if (digits) {
-    big = digits;
-    const row = find(Number(digits));
-    name = row ? row.channel.name : '';
-  } else if (missing) {
-    big = missing;
-    name = t.noNumber.replace('{n}', missing);
-  } else if (zapping) {
-    big = zapping.channel.number !== undefined ? String(zapping.channel.number) : '';
-    name = zapping.channel.name;
-  } else return null;
-  return (
-    <View
-      style={{
-        position: 'absolute',
-        top: u.stacked ? 72 : u.px(48),
-        right: u.stacked ? 16 : u.gutter,
-        minWidth: u.stacked ? 120 : u.px(260),
-        alignItems: 'flex-end',
-        paddingVertical: u.stacked ? 10 : u.px(20),
-        paddingHorizontal: u.stacked ? 16 : u.px(32),
-        borderRadius: u.radius.panel,
-        backgroundColor: color.stone,
-        zIndex: 20,
-      }}
-      testID="live-number"
-    >
-      {big ? <Text variant="display">{big}</Text> : null}
-      <Text
-        variant="body"
-        tone={missing && !digits ? 'ember' : 'ash'}
-        numberOfLines={1}
-        style={{ maxWidth: u.stacked ? 220 : u.px(520) }}
-      >
-        {name}
-      </Text>
     </View>
   );
 }

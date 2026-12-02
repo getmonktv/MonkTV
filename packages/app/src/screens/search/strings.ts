@@ -2,59 +2,74 @@ import type { Dict } from '../../i18n';
 
 export const strings: Dict<{
   title: string;
-  field: string;
   placeholder: string;
   recent: string;
   clearRecent: string;
   hint: string;
   channels: string;
+  categories: string;
+  onNow: string;
+  later: string;
+  until: string;
+  also: string;
+  showAll: string;
+  nowLine: string;
+  searchingGuide: string;
   titles: string;
-  live: string;
   movie: string;
   series: string;
+  channelCount: { one: string; other: string };
   noResults: string;
-  noChannels: string;
-  failed: string;
-  loadingChannels: string;
-  short: string;
+  catalogDown: string;
+  retry: string;
   trending: string;
 }> = {
   en: {
     title: 'Search',
-    field: 'Search',
-    placeholder: 'Movies, series, channels',
+    placeholder: 'Movies, series, channels, programmes',
     recent: 'Recent searches',
     clearRecent: 'Clear recent searches',
-    hint: 'Find movies, series and live channels.',
-    channels: 'Live channels',
+    hint: 'Find movies, series, channels and programmes.',
+    channels: 'Channels',
+    categories: 'Categories',
+    onNow: 'On now',
+    later: 'Later',
+    until: 'until {time}',
+    also: '+{n}',
+    showAll: 'Show all ({n})',
+    nowLine: 'Now: {title}',
+    searchingGuide: 'Searching the guide…',
     titles: 'Movies and series',
-    live: 'Live',
     movie: 'Movie',
     series: 'Series',
-    noResults: 'Nothing found for “{q}”. Check the spelling or try another title.',
-    noChannels: 'No channel matches.',
-    failed: 'Search is not working right now. Check the connection and try again.',
-    loadingChannels: 'Loading channels',
+    channelCount: { one: '{n} channel', other: '{n} channels' },
+    noResults: 'No results for “{q}”.',
+    catalogDown: 'Movies and series are not available now.',
+    retry: 'Try again',
     trending: 'Trending now',
-    short: 'Type one more letter to search movies and series.',
   },
   it: {
     title: 'Cerca',
-    field: 'Cerca',
-    placeholder: 'Film, serie, canali',
+    placeholder: 'Film, serie, canali, programmi',
     recent: 'Ricerche recenti',
     clearRecent: 'Cancella le ricerche recenti',
-    hint: 'Trova film, serie e canali in diretta.',
-    channels: 'Canali in diretta',
+    hint: 'Trova film, serie, canali e programmi.',
+    channels: 'Canali',
+    categories: 'Categorie',
+    onNow: 'In onda ora',
+    later: 'Più tardi',
+    until: 'fino alle {time}',
+    also: '+{n}',
+    showAll: 'Mostra tutti ({n})',
+    nowLine: 'Ora: {title}',
+    searchingGuide: 'Ricerca nella guida…',
     titles: 'Film e serie',
-    live: 'Diretta',
     movie: 'Film',
     series: 'Serie',
-    noResults: 'Nessun risultato per “{q}”. Controlla come è scritto o prova un altro titolo.',
-    noChannels: 'Nessun canale corrisponde.',
-    failed: 'La ricerca non funziona in questo momento. Controlla la connessione e riprova.',
-    loadingChannels: 'Caricamento dei canali',
+    channelCount: { one: '{n} canale', other: '{n} canali' },
+    noResults: 'Nessun risultato per «{q}».',
+    catalogDown: 'Film e serie non disponibili ora.',
+    retry: 'Riprova',
     trending: 'Di tendenza',
-    short: 'Scrivi un’altra lettera per cercare film e serie.',
   },
 };
