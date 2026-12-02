@@ -154,7 +154,13 @@ export function SourceForm({ id }: { id?: string }): ReactElement {
   const column = { paddingHorizontal: u.gutter, maxWidth: u.stacked ? undefined : u.px(1000) + 2 * u.gutter };
   return (
     <View style={{ flex: 1 }} testID="screen-settings">
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} testID="settings-form">
+      {/* The bar below keeps clear of the home indicator, which the keyboard covers too: the padding leaves it out. */}
+      <KeyboardAvoidingView
+        behavior="padding"
+        keyboardVerticalOffset={-insets.bottom}
+        style={{ flex: 1 }}
+        testID="settings-form"
+      >
         <View style={column}>
           <Header close title={entry ? t.editLink : t.addTitle} onBack={close} />
         </View>

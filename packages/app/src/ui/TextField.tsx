@@ -142,7 +142,7 @@ export function TextField(p: TextFieldProps): ReactElement {
             {...(p.testID ? { testID: `${p.testID}-eye` } : {})}
             {...(p.focusKey ? { focusKey: `${p.focusKey}-eye` } : {})}
             on={shown}
-            size={u.stacked ? 36 : u.px(52)}
+            size={u.stacked ? u.button : u.px(52)}
           />
         ) : null}
         <Ring u={u} radius={u.radius.panel} on={focused || open} />

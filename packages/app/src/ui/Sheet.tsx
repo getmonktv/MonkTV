@@ -160,9 +160,14 @@ function SheetBody(p: SheetProps): ReactElement {
 function DialogBody(p: OverlayProps): ReactElement {
   const u = useUi();
   const st = styles(u);
+  const insets = useSafeAreaInsets();
   const { ref, focusKey } = useOverlayFocus(p);
   return (
-    <View style={[st.cover, { justifyContent: 'center' }]} testID={p.testID}>
+    // Centred in the safe area: clear of the notch, the home indicator and (the layer's padding) the keyboard.
+    <View
+      style={[st.cover, { justifyContent: 'center', paddingTop: insets.top, paddingBottom: insets.bottom }]}
+      testID={p.testID}
+    >
       <FocusContext.Provider value={focusKey}>
         <View ref={ref} style={st.dialog}>
           {p.title ? (

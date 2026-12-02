@@ -126,7 +126,6 @@ const EpisodeRow = memo(function EpisodeRow({
         hint
         focusKey={`${episodeKey(pos)}-src`}
         onPress={() => onSources(pos)}
-        size={u.stacked ? 40 : u.button}
         testID={`title-ep-${pos}-sources`}
       />
       <View style={{ width: u.stacked ? 8 : u.px(16) }} />
@@ -137,7 +136,6 @@ const EpisodeRow = memo(function EpisodeRow({
         on={mark.watched}
         focusKey={`${episodeKey(pos)}-w`}
         onPress={() => onWatched(pos)}
-        size={u.stacked ? 40 : u.button}
         testID={`title-ep-${pos}-watched`}
       />
     </View>

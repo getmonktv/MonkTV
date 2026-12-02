@@ -9,6 +9,7 @@ import {
   type SourceInput,
 } from '@monktv/sources';
 import { groupHidden, orderGroups, type GroupPrefs, type Settings } from '../../state/settings';
+import { groupMatch } from '../live/model';
 
 export type AddErrorKey = SourceErrorReason | 'empty' | 'missing' | 'other';
 /** Sign-in fields; 'playlist' is a question, not a field. */
@@ -167,10 +168,11 @@ export function groupRows(
   }));
 }
 
-/** The groups whose name contains `q` (no case, accents or punctuation), in the same order. */
+/** The groups that match `q` as Live's category filter does (every word, no case, accents or punctuation), in the
+ *  user's order. */
 export function filterGroups(rows: readonly GroupRow[], q: string): readonly GroupRow[] {
   const f = foldText(q);
-  return f ? rows.filter((r) => foldText(r.name).indexOf(f) >= 0) : rows;
+  return f ? rows.filter((r) => groupMatch(r.name, f) >= 0) : rows;
 }
 
 /** The prefs after showing or hiding `name`. */

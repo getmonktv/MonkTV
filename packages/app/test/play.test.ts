@@ -322,8 +322,7 @@ describe('play controller: channels and progress', () => {
     vi.useFakeTimers();
     const a = source('a');
     const { ctl, playback } = setup([a], {});
-    ctl.setZapList(channels.map((channel) => ({ source: a, channel })));
-    await ctl.playChannel(a, channels[0]!);
+    await ctl.playChannel(a, channels[0]!, { zap: channels.map((channel) => ({ source: a, channel })) });
     expect(playback.opened.map((s) => s.url)).toEqual(['a/1']);
     expect(ctl.zap(1)).toBe(true);
     await vi.advanceTimersByTimeAsync(100);
@@ -395,12 +394,25 @@ describe('play controller: channels and progress', () => {
     expect(playback.opened.map((s) => s.url)).toEqual(['a/m', 'a/1']);
   });
 
+  it('a channel opened without a list never walks the list another screen left behind; Try again keeps it', async () => {
+    vi.useFakeTimers();
+    const a = source('a');
+    const { ctl, playback } = setup([a], {});
+    await ctl.playChannel(a, channels[0]!, { zap: channels.slice(0, 2).map((channel) => ({ source: a, channel })) });
+    await ctl.playChannel(a, channels[0]!);
+    expect(ctl.zap(1)).toBe(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(ctl.getState().playing).toMatchObject({ channel: { id: '2' } });
+    await ctl.playChannel(a, channels[2]!);
+    expect(ctl.zap(1)).toBe(false);
+    expect(playback.opened.map((s) => s.url)).toEqual(['a/1', 'a/1', 'a/2', 'a/3']);
+  });
+
   it('keeps what failed: the channel a refused zap opened, and the title asked for', async () => {
     vi.useFakeTimers();
     const a = source('a');
     const { ctl } = setup([a], {}, { 'a/2': 'refused' });
-    ctl.setZapList(channels.map((channel) => ({ source: a, channel })));
-    await ctl.playChannel(a, channels[0]!);
+    await ctl.playChannel(a, channels[0]!, { zap: channels.map((channel) => ({ source: a, channel })) });
     ctl.zap(1);
     await vi.advanceTimersByTimeAsync(400);
     expect(ctl.getState()).toMatchObject({
@@ -476,8 +488,7 @@ describe('play controller: the account in use', () => {
   const asking = async (counts: Array<InUse | undefined>, more: Partial<PlayDeps> = {}) => {
     const a = source('a', counts);
     const t = setup([a], {}, {}, more);
-    t.ctl.setZapList(channels.map((channel) => ({ source: a, channel })));
-    const done = t.ctl.playChannel(a, channels[0]!);
+    const done = t.ctl.playChannel(a, channels[0]!, { zap: channels.map((channel) => ({ source: a, channel })) });
     await vi.advanceTimersByTimeAsync(0);
     return { ...t, a, done };
   };
@@ -666,8 +677,7 @@ describe('play controller: previous channel', () => {
     vi.useFakeTimers();
     const a = source('a');
     const { ctl, playback } = setup([a], {});
-    ctl.setZapList(channels.map((channel) => ({ source: a, channel })));
-    await ctl.playChannel(a, channels[1]!);
+    await ctl.playChannel(a, channels[1]!, { zap: channels.map((channel) => ({ source: a, channel })) });
     ctl.zap(1);
     ctl.zap(-1);
     await vi.advanceTimersByTimeAsync(1000);
@@ -688,7 +698,7 @@ describe('play controller: previous channel', () => {
     find.release('a');
     await done;
     expect(ctl.recall()).toBe(false);
-    await ctl.playChannel(a, channels[2]!, { start: 0, end: 60, title: 'p' });
+    await ctl.playChannel(a, channels[2]!, { catchup: { start: 0, end: 60, title: 'p' } });
     expect(ctl.recall()).toBe(false);
     await vi.advanceTimersByTimeAsync(1000);
     expect(playback.opened.map((s) => s.url)).toEqual(['a/1', 'a/2', 'a/m', 'a/3']);

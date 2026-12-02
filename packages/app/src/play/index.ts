@@ -1,5 +1,5 @@
 // The app's play controller, wired to this build's player and sources. Screens call it; nothing else opens a stream.
-import { useCallback, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 import type { PlaybackState } from '@monktv/player/types';
 import { playback, support } from '@monktv/player';
@@ -44,4 +44,19 @@ export function usePlayback<T>(select: (s: PlaybackState) => T, same: (a: T, b: 
     return v;
   }, []);
   return useSyncExternalStore(subscribe, get, get);
+}
+
+const WAIT_MS = 3000;
+/** True once `buffering` has lasted 3 s: the player and the preview then say they wait for the stream. */
+export function useWaiting(buffering: boolean): boolean {
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    if (!buffering) {
+      setWaiting(false);
+      return undefined;
+    }
+    const timer = setTimeout(() => setWaiting(true), WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [buffering]);
+  return waiting;
 }

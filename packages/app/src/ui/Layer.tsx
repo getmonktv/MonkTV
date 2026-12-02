@@ -3,6 +3,7 @@
 // bottom by the keyboard (KeyboardAvoidingView), so a dialog re-centres above it and a bottom sheet sits on it.
 import { Fragment, useLayoutEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { KeyboardAvoidingView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
 import { LayerContext } from '../nav/keys';
 import { createStore } from 'zustand/vanilla';
@@ -37,13 +38,15 @@ export function Portal({ children }: { children: ReactNode }): null {
 const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 30 } as const;
 const NO_HIT = { pointerEvents: 'box-none' } as const;
 
-/** Once, in the shell, after the menu: nothing while no overlay is open. Its frame starts at y = 0, so the keyboard's
- *  overlap needs no offset. */
+/** Once, in the shell, after the menu: nothing while no overlay is open. Its frame fills the screen, and every overlay
+ *  keeps clear of the home indicator itself (insets.bottom). The keyboard covers that strip too, so the padding is the
+ *  keyboard less the strip: a sheet's button sits on the keyboard, not 34 pt above it. */
 export function LayerHost(): ReactElement | null {
   const items = useStore(layer, (s) => s.items);
+  const insets = useSafeAreaInsets();
   if (!items.length) return null;
   return (
-    <KeyboardAvoidingView behavior="padding" style={[FILL, NO_HIT]}>
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} style={[FILL, NO_HIT]}>
       {/* In flow, so the keyboard padding shrinks it; the overlays fill it. */}
       <View style={[{ flex: 1 }, NO_HIT]}>
         <LayerContext.Provider value={true}>

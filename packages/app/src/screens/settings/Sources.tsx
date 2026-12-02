@@ -536,8 +536,8 @@ function RenameDialog({
         onSubmit={save}
       />
       <Actions>
-        <Button label={t.cancel} focusKey="rename-cancel" testID="rename-cancel" onPress={onClose} />
         <Button primary label={t.save} focusKey="rename-save" testID="rename-save" onPress={save} />
+        <Button label={t.cancel} focusKey="rename-cancel" testID="rename-cancel" onPress={onClose} />
       </Actions>
     </Dialog>
   );
@@ -622,8 +622,8 @@ function RemoveDialog({
         {t.removeBody}
       </Text>
       <Actions top>
-        <Button label={t.cancel} focusKey="remove-cancel" testID="remove-cancel" onPress={onClose} />
         <Button danger label={t.removeGo} focusKey="remove-confirm" testID="remove-confirm" onPress={confirm} />
+        <Button label={t.cancel} focusKey="remove-cancel" testID="remove-cancel" onPress={onClose} />
       </Actions>
     </Dialog>
   );
@@ -835,7 +835,6 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
             {t.resetAllBody}
           </Text>
           <Actions top>
-            <Button label={t.cancel} focusKey="groups-reset-cancel" onPress={() => setReset(false)} />
             <Button
               primary
               label={t.resetAll}
@@ -846,6 +845,7 @@ export function GroupsPage({ id }: { id: string }): ReactElement {
                 settings.forgetSource(id);
               }}
             />
+            <Button label={t.cancel} focusKey="groups-reset-cancel" onPress={() => setReset(false)} />
           </Actions>
         </Dialog>
       ) : null}

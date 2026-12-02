@@ -8,7 +8,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { channelLabel } from '@monktv/sources';
 import { formatNumber, formatTime, useLang, useStrings } from '../../i18n';
 import { nav } from '../../nav';
-import { player, playStrings, usePlay, usePlayback, type PlayMessage, type Playing } from '../../play';
+import { player, playStrings, usePlay, usePlayback, useWaiting, type PlayMessage, type Playing } from '../../play';
 import { platform, Gradient } from '../../platform';
 import { sources, user, useUser } from '../../state';
 import {
@@ -69,7 +69,7 @@ export const sizes = themed((u) => ({
   pad: u.stacked ? 8 : u.px(20),
 }));
 
-/** A channel logo on stone, or its monogram when there is none (or until it loads). */
+/** A channel logo on stone, or its monogram when there is none, until it loads, or when it failed. */
 export const LogoPlate = memo(function LogoPlate({
   uri,
   name,
@@ -82,6 +82,8 @@ export const LogoPlate = memo(function LogoPlate({
   height: number;
 }): ReactElement {
   const u = useUi();
+  const [loaded, setLoaded] = useState<string | undefined>();
+  const onLoad = useCallback(() => setLoaded(uri), [uri]);
   return (
     <View
       style={{
@@ -94,20 +96,32 @@ export const LogoPlate = memo(function LogoPlate({
         overflow: 'hidden',
       }}
     >
-      {uri ? null : (
-        <Text
-          variant="caption"
-          tone="ash"
-          numberOfLines={1}
-          style={{ fontWeight: '700', fontSize: Math.round(height * 0.36), lineHeight: Math.round(height * 0.5) }}
-        >
-          {monogram(name)}
-        </Text>
+      {uri && loaded === uri ? null : (
+        // Under the logo (a transparent one would show it through, so it goes once the logo is in).
+        <View style={MONO}>
+          <Text
+            variant="caption"
+            tone="ash"
+            numberOfLines={1}
+            style={{ fontWeight: '700', fontSize: Math.round(height * 0.36), lineHeight: Math.round(height * 0.5) }}
+          >
+            {monogram(name)}
+          </Text>
+        </View>
       )}
-      <Img uri={uri} width={Math.round(width * 0.8)} height={Math.round(height * 0.8)} fit="contain" />
+      <Img uri={uri} width={Math.round(width * 0.8)} height={Math.round(height * 0.8)} fit="contain" onLoad={onLoad} />
     </View>
   );
 });
+const MONO = {
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  alignItems: 'center',
+  justifyContent: 'center',
+} as const;
 
 /** A channel's name without the provider prefix ("IT| AURORA UNO" → AURORA UNO), and the prefix as a small badge
  *  unless every row has it (`tag` false). */
@@ -479,7 +493,7 @@ export function GroupSheet({
             nav.push('settings', { page: 'groups', id: sid });
           }}
           accessibilityRole="button"
-          style={{ flexDirection: 'row', alignItems: 'center', paddingTop: gap }}
+          style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 0 : gap, minHeight: u.button }}
           testID="group-manage"
         >
           <Icon name="settings" size={u.stacked ? 18 : u.px(28)} color={color.ash} />
@@ -562,8 +576,6 @@ export function EmptyLive({
 
 // ── The preview ──
 
-const WAIT_MS = 3000;
-
 export interface Preview {
   /** The live channel in the preview: what plays or opens, else what just failed. */
   item?: Extract<Playing, { kind: 'channel' }>;
@@ -596,16 +608,7 @@ export function usePreview(box: VideoBox | undefined): Preview {
   const video = live && !failure && !broken && !closed;
   const stopped =
     failure && failure.item === item && item ? failure.message : broken ? player.message(dropped!) : undefined;
-  const buffering = video && !working && status === 'buffering';
-  const [waiting, setWaiting] = useState(false);
-  useEffect(() => {
-    if (!buffering) {
-      setWaiting(false);
-      return undefined;
-    }
-    const timer = setTimeout(() => setWaiting(true), WAIT_MS);
-    return () => clearTimeout(timer);
-  }, [buffering]);
+  const waiting = useWaiting(video && !working && status === 'buffering');
   useVideoBox(video ? box : undefined);
   const awake = video && (working || status === 'playing' || status === 'buffering' || status === 'opening');
   useEffect(() => {
@@ -624,7 +627,7 @@ export function usePreview(box: VideoBox | undefined): Preview {
 }
 
 /** Opens the preview's channel again (Try again, Play again). */
-export function replay(item: Extract<Playing, { kind: 'channel' }>, onFail?: (m: PlayMessage) => void): void {
+function replay(item: Extract<Playing, { kind: 'channel' }>, onFail?: (m: PlayMessage) => void): void {
   void sources.get(item.sourceId).then((source) => {
     if (!source) return;
     void player.playChannel(source, item.channel).then((out) => {
@@ -634,7 +637,7 @@ export function replay(item: Extract<Playing, { kind: 'channel' }>, onFail?: (m:
 }
 
 /** The preview's height on a phone: 16:9 of the width, at most 45% of the screen. */
-export const miniHeight = (u: Ui): number => Math.round(Math.min((u.width * 9) / 16, u.height * 0.45));
+const miniHeight = (u: Ui): number => Math.round(Math.min((u.width * 9) / 16, u.height * 0.45));
 
 const HIDE_MS = 4000;
 
@@ -687,7 +690,7 @@ export function MiniPlayer({
   const onAir = nn && nn !== 'loading' && nn.now && nn.now.start <= now && nn.now.end > now ? nn.now : undefined;
   const plate = !plays || preview.stopped !== undefined;
   const again = (): void => replay(item, (m) => toast(pt[m], 'error'));
-  const btn = 40;
+  const btn = 44;
   return (
     <View style={{ height: h, backgroundColor: plate ? color.stone : 'transparent' }} testID={testID}>
       {plate ? (
@@ -697,8 +700,10 @@ export function MiniPlayer({
               <Text variant="body" tone="ember" numberOfLines={3} style={{ textAlign: 'center' }} testID="live-failure">
                 {pt[preview.stopped]}
               </Text>
-              <View style={{ flexDirection: 'row', marginTop: 14, gap: 16 }}>
-                <IconButton icon="play" label={t.tryAgain} onPress={again} testID={`${testID}-retry`} />
+              <View style={{ flexDirection: 'row', marginTop: 14 }}>
+                <View style={{ marginRight: 16 }}>
+                  <IconButton icon="play" label={t.tryAgain} onPress={again} testID={`${testID}-retry`} />
+                </View>
                 <IconButton icon="close" label={t.stop} onPress={() => void player.stop()} testID={`${testID}-stop`} />
               </View>
             </>

@@ -25,7 +25,7 @@ export function cachedRows(catalog: Catalog): Readonly<Record<string, RowData>> 
   return out;
 }
 
-export interface Span {
+interface Span {
   from: number;
   to: number;
 }

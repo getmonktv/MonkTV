@@ -115,9 +115,15 @@ export interface PlayController extends StoreApi<PlayState> {
     title: Title,
     episode?: Partial<EpisodeRef>,
   ): Promise<PlayOutcome>;
-  playChannel(source: Source, channel: Channel, catchup?: Programme): Promise<PlayOutcome>;
-  /** The channels CH± walks, in the order the user sees them. A title play clears it. */
-  setZapList(list: ReadonlyArray<{ source: Source; channel: Channel }>): void;
+  /** Opens a channel (or a past programme of it). `zap`: the channels CH± walks from it, in the order the user sees
+   *  them. Without it CH± walks nothing, unless the channel is the one that plays or just failed (Try again). */
+  playChannel(
+    source: Source,
+    channel: Channel,
+    opt?: { zap?: ReadonlyArray<Zap>; catchup?: Programme },
+  ): Promise<PlayOutcome>;
+  /** A screen that lists the channel that plays now: CH± walks its list, in the order the user sees it. */
+  setZapList(list: ReadonlyArray<Zap>): void;
   /** CH+ (1) or CH− (−1), only while a live channel plays, opens or has just failed. False when there is nothing to zap.
    *  Opens once the keys rest; back where it started, nothing opens. */
   zap(by: 1 | -1): boolean;
@@ -142,7 +148,7 @@ const IDLE: readonly PlaybackState['status'][] = ['idle', 'ended', 'failed'];
  *  waited for. */
 const RECENT_MS = 30_000;
 
-type Zap = { source: Source; channel: Channel };
+export type Zap = { source: Source; channel: Channel };
 const same = (a: Zap, b: Zap): boolean => a.source.entry.id === b.source.entry.id && a.channel.id === b.channel.id;
 
 interface Deferred<T> {
@@ -463,7 +469,7 @@ export function createPlayController(d: PlayDeps): PlayController {
         store.setState({ zapping: undefined });
         return;
       }
-      void playChannel(x.source, x.channel);
+      void openChannel(x.source, x.channel);
     }, zapRestMs);
   }
 
@@ -474,7 +480,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     return p && p.kind === 'channel' && !p.catchup ? p : undefined;
   };
 
-  const playChannel = (source: Source, channel: Channel, catchup?: Programme): Promise<PlayOutcome> => {
+  const openChannel = (source: Source, channel: Channel, catchup?: Programme): Promise<PlayOutcome> => {
     const g = begin();
     note(source);
     const playing: Playing = {
@@ -591,7 +597,14 @@ export function createPlayController(d: PlayDeps): PlayController {
         },
       );
     },
-    playChannel,
+    playChannel(source: Source, channel: Channel, opt: { zap?: ReadonlyArray<Zap>; catchup?: Programme } = {}) {
+      const st = store.getState();
+      const p = st.playing ?? st.failure?.item;
+      // A new channel never walks a list another screen left behind; Try again keeps the one it had.
+      const again = !!p && p.kind === 'channel' && p.sourceId === source.entry.id && p.channel.id === channel.id;
+      if (opt.zap || !again) zapList = opt.zap ?? [];
+      return openChannel(source, channel, opt.catchup);
+    },
     setZapList(list: ReadonlyArray<Zap>) {
       zapList = list;
     },

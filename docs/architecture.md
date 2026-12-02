@@ -54,7 +54,9 @@ Only by **package export conditions**, never by runtime checks on the platform o
   reuses the stream. Routes declare `video: 'full' | 'box'`; a box route shows no video until it names a box. One
   Schedule sheet serves Live, the Guide and Search. Groups can be hidden and ordered per source (`Settings.groups`);
   hidden channels are left out everywhere. Taps open directly (the gate keeps the newest); CH±, ⌃⌄ and recall (`0`,
-  ↺) share one pending target and open once at rest. Catch-up is a new open, not a seek.
+  ↺) share one pending target and open once at rest. CH± walks the list the channel was opened from
+  (`playChannel(…, { zap })`: Live's or the Guide's category, Search's results, Home's favourites); a channel opened
+  without one walks nothing. Catch-up is a new open, not a seek.
 - **Search**: catalog titles, channels (ranked: number > exact > prefix > word > contains), categories, and
   programmes from `Guide.search` (a lazy title index, now → +24 h, 2+ characters).
 - **Sync** runs in-thread with streaming parsers that yield, on every platform, only while nothing plays.
@@ -90,7 +92,10 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   key and repeat) is 120 ms without a key. Images draw through `platform`'s `Picture` (expo-image on native, a plain
   `<img>` on web and TV) and `platform.prefetchImages`; an image gets a new source only at key rest, and failed URLs
   are remembered for 10 min. Home mounts the rows beyond the view at rest for keys, at once on touch.
-- Forms are full-screen pages (`Route.menu` per entry). `KeyboardAvoidingView` (padding) wraps the form and the layer.
+- Forms are full-screen pages (`Route.menu` per entry). `KeyboardAvoidingView` (padding) wraps the form and the layer,
+  less the home indicator (`keyboardVerticalOffset={-insets.bottom}`): their bottom bars keep clear of it themselves.
+  Only the full-screen player turns to landscape on phones; it keeps clear of the side insets (`Frame.left/right`).
+  Touch targets on phones are 44 pt (`u.button`).
 - Shells call `configure({ tmdbKey, version, fontFamily, cssTransitions, fontsReady })` before mounting `App`.
 - The one VideoSurface fills the screen under a `'full'` route; a `'box'` route names a box for it (`useVideoBox`).
 - `pnpm e2e`: user-like Playwright tests of the web build in Chromium (keys at 1920×1080, taps at 390×844);
@@ -117,5 +122,6 @@ Node 26 LTS, pnpm, Vite 8, Vitest, TypeScript, oxlint, oxfmt. Measured on this r
 Bun (1.5 does not exist; `bun --bun vitest` changed a test result) and Vite+ (pins older Vite/Rolldown/oxlint, broke the
 build-contents check, wrote an invalid lint config).
 Lint: oxlint, correctness rules plus import boundaries (`.oxlintrc.json`): `packages/app` imports only package roots and
-`/types`, no engines or renderers; `packages/catalog` never imports `@monktv/sources`. Format: oxfmt (`.oxfmtrc.json`).
-The Chromium 68 gate is es-check on the TV builds.
+`/types`, no engines or renderers; `packages/catalog` never imports `@monktv/sources`; no flex `gap` in a `style`
+(`scripts/oxlint-monktv.js`: Chromium 68 lacks it). Format: oxfmt (`.oxfmtrc.json`).
+The Chromium 68 gate is es-check on the TV builds (syntax) and that lint rule (layout).

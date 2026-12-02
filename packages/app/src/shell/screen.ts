@@ -29,6 +29,9 @@ export interface Frame {
   top: number;
   /** Bottom tabs (phones with the menu) plus the home indicator. */
   bottom: number;
+  /** The sides a notch, the Dynamic Island or rounded corners take in landscape (the full-screen player); 0 otherwise. */
+  left: number;
+  right: number;
 }
 
 export function useFrame(): Frame {
@@ -42,8 +45,10 @@ export function useFrame(): Frame {
       rail: menu && !u.stacked ? u.rail : 0,
       top: insets.top,
       bottom: (menu && u.stacked ? u.tabs : 0) + insets.bottom,
+      left: insets.left,
+      right: insets.right,
     }),
-    [u, menu, insets.top, insets.bottom],
+    [u, menu, insets.top, insets.bottom, insets.left, insets.right],
   );
 }
 

@@ -9,6 +9,7 @@
 // Budgets (p90) are soft at 1× (50 ms) and 6× (100 ms); 20× is reported only.
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { addPanel, offline, resetStats, stats } from '../e2e/helpers';
 
@@ -250,7 +251,8 @@ interface Held {
 }
 /** A key held at 20 Hz like a remote: repeats leave on a 20 Hz clock whatever the page is doing (a busy page finds them
  *  queued), then one keyup and 1.5 s of rest. `early`: image requests that started before 120 ms passed since the last
- *  key the page handled; `after`: those that started later. `maxGapMs`: the longest wait between two handled keys. */
+ *  key the page handled; `after`: those that started later. `maxGapMs`: the longest wait between two handled keys (on a
+ *  busy host the driver's clock can stall: images after such a pause are the app resting, as it should, not early). */
 async function held(page: Page, key: string, n = 20): Promise<Held> {
   await settle(page, 1500);
   const from = await owner(page);
@@ -267,13 +269,11 @@ async function held(page: Page, key: string, n = 20): Promise<Held> {
   await page.keyboard.up(key);
   await settle(page, 1500);
   const r = await page.evaluate(() => ({ keys: window.__perf.keys, images: window.__perf.images }));
-  const first = r.keys[0] ?? 0,
-    last = r.keys[r.keys.length - 1] ?? 0;
-  const early = r.images.filter(([t]) => t >= first && t < last + 120);
+  /** How long after the last key the page handled before `t` (Infinity before the first key). */
+  const since = (t: number): number => t - Math.max(...r.keys.filter((k) => k <= t));
+  const early = r.images.filter(([t]) => since(t) < 120);
   // Each early request: how long after the key before it, and what.
-  const earlyAt = early.map(
-    ([t, url]) => `${Math.round(t - Math.max(...r.keys.filter((k) => k <= t)))} ms ${url.slice(-40)}`,
-  );
+  const earlyAt = early.map(([t, url]) => `${Math.round(since(t))} ms ${url.slice(-40)}`);
   const maxGapMs = Math.round(Math.max(0, ...r.keys.slice(1).map((k, i) => k - r.keys[i]!)));
   expect(await owner(page), `${key} held: the ring moved`).not.toBe(from);
   return { keys: r.keys.length, maxGapMs, early: early.length, after: r.images.length - early.length, earlyAt };
@@ -289,14 +289,16 @@ const counts = (page: Page) =>
   }));
 
 interface RateResult {
+  /** The host's 1-minute load average when this rate ended, and its cores: timings from a busy host are not the app's. */
+  host: { load: number; cores: number };
   warm: { ringMs: number; cardMs: number; downToCardMs: number; apiBeforeCard: number };
   runs: Record<string, Run>;
   held: Record<string, Held>;
   cells: Record<string, Awaited<ReturnType<typeof counts>>>;
 }
 
-async function measure(page: Page, cdp: CDPSession, rate: number): Promise<RateResult> {
-  const r: RateResult = {
+async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<RateResult, 'host'>> {
+  const r: Omit<RateResult, 'host'> = {
     warm: { ringMs: -1, cardMs: -1, downToCardMs: -1, apiBeforeCard: -1 },
     runs: {},
     held: {},
@@ -386,6 +388,7 @@ function table(all: Record<number, RateResult>): string {
     }
     lines.push(
       `${rate.padStart(3)}x  warm: first ring ${r.warm.ringMs} ms, first card ${r.warm.cardMs} ms (${r.warm.apiBeforeCard} list requests before it), Down to a focused card ${r.warm.downToCardMs} ms`,
+      `${rate.padStart(3)}x  host load ${r.host.load.toFixed(1)} on ${r.host.cores} cores`,
     );
   }
   return lines.join('\n');
@@ -403,7 +406,7 @@ test('slow-TV scrolling', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page);
   const all: Record<number, RateResult> = {};
   for (const rate of RATES) {
-    all[rate] = await measure(page, cdp, rate);
+    all[rate] = { ...(await measure(page, cdp, rate)), host: { load: loadavg()[0]!, cores: cpus().length } };
     writeFileSync(join(OUT, 'results.json'), JSON.stringify(all, null, 1));
   }
   console.log(`\n${table(all)}\n`);

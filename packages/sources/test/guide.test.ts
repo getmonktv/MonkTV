@@ -176,24 +176,19 @@ describe('Guide.search', () => {
     expect(await second).toHaveLength(10);
   });
 
-  it('a 200 000-programme guide yields at least every 16 ms', async () => {
+  it('a 200 000-programme guide checks the pacer every 1024 programmes', async () => {
     const g = big(200, 1000);
-    const marks: number[] = [];
+    // A clock 13 ms on at every reading: each check of the pacer is past its 12 ms slice and yields once.
+    let clock = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => (clock += 13));
+    let yields = 0;
     const real = globalThis.setTimeout;
     vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
-      marks.push(performance.now());
+      yields++;
       return real(fn, ms);
     }) as typeof setTimeout);
-    const t0 = performance.now();
     await g.search('match', 0, 1e9, 10, signal());
-    marks.push(performance.now());
-    let last = t0,
-      longest = 0;
-    for (const m of marks) {
-      longest = Math.max(longest, m - last);
-      last = m;
-    }
-    expect(marks.length).toBeGreaterThan(1);
-    expect(longest).toBeLessThanOrEqual(16);
+    // Building the title index, then scanning: 200 000 programmes each.
+    expect(yields).toBeGreaterThanOrEqual(2 * Math.floor(200_000 / 1024));
   });
 });

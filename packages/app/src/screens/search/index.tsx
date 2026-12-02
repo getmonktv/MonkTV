@@ -35,6 +35,7 @@ import {
   Focusable,
   Icon,
   Poster,
+  posterOf,
   PosterGrid,
   Progress,
   ScrollPage,
@@ -157,8 +158,6 @@ const styles = themed((u) => {
   };
 });
 
-/** The art a grid cell shows (the grid prefetches the next rows' at rest). */
-const posterOf = (t: Title): string | undefined => t.poster;
 /** A poster in the grid with its name, year and kind under it. */
 const PosterCell = memo(function PosterCell({
   title,
@@ -567,9 +566,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     (row: LiveRow, list: readonly LiveRow[], catchup?: Programme) => {
       recent.add(latest.current.query);
       leave();
-      player.setZapList(list.map((r) => ({ source: r.source, channel: r.channel })));
       nav.push('player');
-      void player.playChannel(row.source, row.channel, catchup).then((out) => {
+      void player.playChannel(row.source, row.channel, { zap: list, catchup }).then((out) => {
         if (!out.ok && 'message' in out && nav.top().screen === 'search') toast(pt[out.message], 'error');
       });
     },

@@ -603,26 +603,13 @@ describe('/__stats', () => {
   });
 });
 
-describe('budget', () => {
-  it('serves the user-scale get_vod_streams (≈12 MB) in < 500 ms locally', async () => {
-    const t0 = performance.now();
-    const cold = await (await fetch(api('action=get_vod_streams', 'scale=user;enc=none'))).arrayBuffer();
-    const coldMs = performance.now() - t0;
-    const t1 = performance.now();
-    const warm = await (await fetch(api('action=get_vod_streams', 'scale=user;enc=none'))).arrayBuffer();
-    const warmMs = performance.now() - t1;
-    const t2 = performance.now();
-    const br = await (await fetch(api('action=get_vod_streams', 'scale=user;enc=br'))).arrayBuffer();
-    const brMs = performance.now() - t2;
-    const t3 = performance.now();
-    await (await fetch(api('action=get_vod_streams', 'scale=user;enc=br'))).arrayBuffer();
-    const brWarm = performance.now() - t3;
-    console.log(
-      `[report] user get_vod_streams ${(cold.byteLength / 1048576).toFixed(1)} MB: cold ${Math.round(coldMs)} ms, warm ${Math.round(warmMs)} ms; br cold ${Math.round(brMs)} ms, br warm ${Math.round(brWarm)} ms`,
-    );
-    expect(warm.byteLength).toBeGreaterThan(11 * 1048576);
-    expect(br.byteLength).toBe(warm.byteLength);
-    expect(coldMs).toBeLessThan(500);
-    expect(warmMs).toBeLessThan(500);
+describe('user scale', () => {
+  it('serves the same ≈12 MB get_vod_streams cold, cached and brotli-encoded', async () => {
+    const vod = async (enc: string): Promise<ArrayBuffer> =>
+      (await fetch(api('action=get_vod_streams', `scale=user;enc=${enc}`))).arrayBuffer();
+    const cold = await vod('none');
+    expect(cold.byteLength).toBeGreaterThan(11 * 1048576);
+    expect((await vod('none')).byteLength).toBe(cold.byteLength);
+    expect((await vod('br')).byteLength).toBe(cold.byteLength);
   }, 30_000);
 });

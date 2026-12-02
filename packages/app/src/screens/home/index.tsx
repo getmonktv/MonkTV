@@ -8,7 +8,7 @@ import type { Channel } from '@monktv/sources';
 import { useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { nav, type Params } from '../../nav';
-import { player, playStrings } from '../../play';
+import { player, playStrings, type Zap } from '../../play';
 import { platform } from '../../platform';
 import { openTitle, sources, useCatalog, user, useUser, type UserEntry } from '../../state';
 import {
@@ -391,22 +391,30 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
         return;
       }
       if (b.kind === 'favs') {
-        const ch = f[pos]?.channel;
-        if (!ch) return;
-        void sources.get(ch.sourceId).then((source) => {
-          if (!source) {
+        if (!f[pos]?.channel) return;
+        // CH± walks this row, in its order; channels of a source that is gone are left out.
+        void Promise.all(
+          f.map(async (e): Promise<Zap | undefined> => {
+            const ch = e.channel!;
+            const source = await sources.get(ch.sourceId);
+            if (!source) return undefined;
+            const channel: Channel = {
+              id: ch.id,
+              name: ch.name,
+              ...(ch.logo ? { logo: ch.logo } : {}),
+              ...(ch.number !== undefined ? { number: ch.number } : {}),
+            };
+            return { source, channel };
+          }),
+        ).then((row) => {
+          const it = row[pos];
+          if (!it) {
             toast(t.sourceGone);
             return;
           }
           leave();
           nav.push('player');
-          const channel: Channel = {
-            id: ch.id,
-            name: ch.name,
-            ...(ch.logo ? { logo: ch.logo } : {}),
-            ...(ch.number !== undefined ? { number: ch.number } : {}),
-          };
-          void player.playChannel(source, channel);
+          void player.playChannel(it.source, it.channel, { zap: row.filter((z): z is Zap => !!z) });
         });
         return;
       }

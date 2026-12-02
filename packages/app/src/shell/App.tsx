@@ -13,6 +13,7 @@ import {
 } from '@noriginmedia/norigin-spatial-navigation';
 import { platform, Root } from '../platform';
 import { VideoSurface } from '@monktv/player';
+import { channelLabel } from '@monktv/sources';
 import { useStrings } from '../i18n';
 import { nav, useNav, useTop, type NavEntry } from '../nav';
 import { player, usePlay } from '../play';
@@ -151,11 +152,13 @@ function InUseDialog(): ReactElement | null {
   const t = useStrings(shellStrings).inUse;
   const u = useUi();
   if (!ask) return null;
-  const name = ask.item.kind === 'channel' ? ask.item.channel.name : ask.item.title.name;
+  const name = ask.item.kind === 'channel' ? channelLabel(ask.item.channel).name : ask.item.title.name;
   const body = (ask.recent ? t.recent : t.other)
     .replace('{active}', String(ask.active))
     .replace('{max}', String(ask.max));
   const gap = u.stacked ? 12 : u.px(24);
+  // Margins, not flex gap: Chromium 68 (the TVs) lacks it.
+  const step = u.stacked ? { marginBottom: gap } : { marginRight: gap };
   return (
     <Dialog
       title={t.title}
@@ -171,21 +174,25 @@ function InUseDialog(): ReactElement | null {
       <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: gap }}>
         {`${name} · ${ask.item.sourceName}`}
       </Text>
-      <View style={u.stacked ? { marginTop: 20, gap } : { flexDirection: 'row', marginTop: u.px(40), gap }}>
-        <Button
-          primary={!ask.recent}
-          label={t.retry}
-          focusKey="inuse-retry"
-          testID="inuse-retry"
-          onPress={() => player.answer('retry')}
-        />
-        <Button
-          primary={ask.recent}
-          label={t.open}
-          focusKey="inuse-open"
-          testID="inuse-open"
-          onPress={() => player.answer('open')}
-        />
+      <View style={u.stacked ? { marginTop: 20 } : { flexDirection: 'row', marginTop: u.px(40) }}>
+        <View style={step}>
+          <Button
+            primary={!ask.recent}
+            label={t.retry}
+            focusKey="inuse-retry"
+            testID="inuse-retry"
+            onPress={() => player.answer('retry')}
+          />
+        </View>
+        <View style={step}>
+          <Button
+            primary={ask.recent}
+            label={t.open}
+            focusKey="inuse-open"
+            testID="inuse-open"
+            onPress={() => player.answer('open')}
+          />
+        </View>
         <Button
           label={t.cancel}
           focusKey="inuse-cancel"

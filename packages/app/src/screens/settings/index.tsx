@@ -508,8 +508,8 @@ function PinDialog({ t, ask, onClose }: { t: SettingsStrings; ask: PinAsk; onClo
         onSubmit={submit}
       />
       <Actions>
-        <Button label={t.cancel} focusKey="pin-cancel" testID="pin-cancel" onPress={onClose} />
         <Button primary label={t.pinOk} focusKey="pin-ok" testID="pin-ok" onPress={submit} />
+        <Button label={t.cancel} focusKey="pin-cancel" testID="pin-cancel" onPress={onClose} />
       </Actions>
     </Dialog>
   );

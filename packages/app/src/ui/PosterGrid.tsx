@@ -292,6 +292,8 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
         onEndReached={() => end.current?.()}
         onEndReachedThreshold={1}
         style={{ flex: 1 }}
+        // A tap on a card or on the header (Search's results on a phone) while the keyboard is open presses it.
+        {...platform.listScroll}
       />
     </View>
   );

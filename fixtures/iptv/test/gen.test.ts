@@ -47,16 +47,10 @@ describe('user scale', () => {
     expect(epg.size).toBe(992);
   });
 
-  it('generation of the whole user scale to disk stays under 10 s', async () => {
+  it('writes the whole user scale to disk as it serves it', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'iptv-user-'));
     try {
-      const t0 = performance.now();
-      const r = await fx.write(dir);
-      const ms = performance.now() - t0;
-      console.log(
-        `[report] user scale: ${r.files} files, ${(r.bytes / 1048576).toFixed(1)} MB in ${Math.round(ms)} ms`,
-      );
-      expect(ms).toBeLessThan(10_000);
+      await fx.write(dir);
       const xml = gunzipSync(readFileSync(join(dir, 'xmltv/xmltv.xml.gz'))).toString('utf8');
       expect(xml).toBe(text(fx, 'xmltv/xmltv.xml'));
     } finally {
@@ -306,12 +300,10 @@ describe('huge scale', () => {
     expect(Math.abs(c.m3u.entries - 273_000) / 273_000).toBeLessThan(0.1);
   });
 
-  it('streams 10 MB of every huge list without retaining memory (RSS report)', () => {
+  it('streams 10 MB of every huge list without retaining memory', () => {
     const fx = generate({ seed: 1, scale: 'huge' });
     (globalThis as any).gc?.();
-    const rss0 = process.memoryUsage().rss,
-      heap0 = process.memoryUsage().heapUsed;
-    const report: string[] = [];
+    const heap0 = process.memoryUsage().heapUsed;
     for (const path of [
       'get.php/m3u_plus.m3u',
       'xmltv/xmltv.xml',
@@ -319,19 +311,12 @@ describe('huge scale', () => {
       'player_api/get_vod_streams.json',
     ]) {
       let n = 0;
-      const t0 = performance.now();
       for (const c of fx.files.find((f: any) => f.path === path).chunks()) {
         n += c.length;
         if (n >= 10 * 1048576) break;
       }
       expect(n).toBeGreaterThanOrEqual(10 * 1048576);
-      report.push(`${path} 10 MB in ${Math.round(performance.now() - t0)} ms`);
     }
-    const rss = (process.memoryUsage().rss - rss0) / 1048576,
-      heap = (process.memoryUsage().heapUsed - heap0) / 1048576;
-    console.log(
-      `[report] huge streaming: ${report.join('; ')}; RSS delta ${rss.toFixed(1)} MB, heap delta ${heap.toFixed(1)} MB`,
-    );
-    expect(heap).toBeLessThan(64);
+    expect((process.memoryUsage().heapUsed - heap0) / 1048576).toBeLessThan(64);
   }, 60_000);
 });

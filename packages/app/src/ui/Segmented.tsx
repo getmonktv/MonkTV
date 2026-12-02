@@ -1,5 +1,5 @@
 // A choice between a few views (Channels | Guide): a pill track on stone, the chosen option bone with ink text. Each
-// option is a Focusable, so touch, the mouse and the remote pick it the same way.
+// option is a Focusable as tall as the track (44 pt on touch), so touch, the mouse and the remote pick it the same way.
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import { FocusGroup, Focusable } from './press';
@@ -24,7 +24,7 @@ export function Segmented<T extends string>({
   focusKey?: string;
 }): ReactElement {
   const u = useUi();
-  const h = u.stacked ? 36 : u.px(56);
+  const h = u.stacked ? u.button : u.px(56);
   const pad = u.stacked ? 3 : u.px(4);
   return (
     <FocusGroup {...(focusKey ? { focusKey } : {})}>
@@ -32,7 +32,7 @@ export function Segmented<T extends string>({
         style={{
           flexDirection: 'row',
           height: h,
-          padding: pad,
+          paddingHorizontal: pad,
           borderRadius: u.radius.pill,
           backgroundColor: color.stone,
         }}
@@ -53,22 +53,26 @@ export function Segmented<T extends string>({
               ringRadius={u.radius.pill}
               lift={false}
               {...(o.testID ? { testID: o.testID } : {})}
-              style={{
-                flex: 1,
-                alignItems: 'center',
-                justifyContent: 'center',
-                paddingHorizontal: u.stacked ? 14 : u.px(28),
-                borderRadius: u.radius.pill,
-                backgroundColor: on ? color.bone : 'transparent',
-              }}
+              style={{ flex: 1, paddingVertical: pad, borderRadius: u.radius.pill }}
             >
-              <Text
-                variant="caption"
-                numberOfLines={1}
-                style={{ color: on ? color.ink : color.bone, fontWeight: '600' }}
+              <View
+                style={{
+                  flex: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingHorizontal: u.stacked ? 14 : u.px(28),
+                  borderRadius: u.radius.pill,
+                  backgroundColor: on ? color.bone : 'transparent',
+                }}
               >
-                {o.label}
-              </Text>
+                <Text
+                  variant="caption"
+                  numberOfLines={1}
+                  style={{ color: on ? color.ink : color.bone, fontWeight: '600' }}
+                >
+                  {o.label}
+                </Text>
+              </View>
             </Focusable>
           );
         })}

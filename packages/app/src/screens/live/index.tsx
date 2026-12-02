@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { View } from 'react-native';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { Guide, Programme } from '@monktv/sources';
+import { channelLabel, type Guide, type Programme } from '@monktv/sources';
 import { formatTime, plural, useLang, useStrings } from '../../i18n';
 import { nav, useBack, useKey, type Params } from '../../nav';
 import { player, playStrings, usePlay } from '../../play';
@@ -223,9 +223,8 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
         toFull();
         return;
       }
-      player.setZapList(list.map((r) => ({ source: r.source, channel: r.channel })));
       if (catchup) toFull();
-      void player.playChannel(row.source, row.channel, catchup).then((out) => {
+      void player.playChannel(row.source, row.channel, { zap: list, catchup }).then((out) => {
         if (!out.ok && 'message' in out && nav.top().screen === 'live') toast(pt[out.message], 'error');
       });
     },
@@ -374,7 +373,7 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
       // A channel that plays from elsewhere (Home): CH± walks this list.
       const p = player.getState().playing;
       if (p && p.kind === 'channel' && latest.current.rows.some((r) => r.key === p.userKey)) {
-        player.setZapList(latest.current.rows.map((r) => ({ source: r.source, channel: r.channel })));
+        player.setZapList(latest.current.rows);
       }
       if (u.stacked) return;
       if (saved?.zone === 'rail') {
@@ -762,7 +761,7 @@ function Pane({
           <Text
             variant="caption"
             numberOfLines={1}
-          >{`${playingRow ? playingRow.num : ''}   ${preview.item.channel.name}`}</Text>
+          >{`${playingRow ? playingRow.num : ''}   ${channelLabel(preview.item.channel).name}`}</Text>
         </View>
       ) : null}
       {preview.waiting && shows ? (
@@ -834,7 +833,7 @@ function Pane({
           ) : null}
           {shows && preview.working ? (
             <Text variant="body" tone="ash" style={{ marginTop: u.px(18) }}>
-              {t.opening.replace('{name}', row.channel.name)}
+              {t.opening.replace('{name}', channelLabel(row.channel).name)}
             </Text>
           ) : null}
           {stopped ? (

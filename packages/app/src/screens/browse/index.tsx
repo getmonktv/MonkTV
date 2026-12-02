@@ -12,6 +12,7 @@ import {
   Button,
   FocusGroup,
   Poster,
+  posterOf,
   PosterGrid,
   Pressable,
   Ring,
@@ -60,7 +61,6 @@ function fromCache(r: CatalogRow): ListData | undefined {
   const titles = r.cached();
   return titles ? { titles, page: 1, done: r.style === 'top10' } : undefined;
 }
-const posterOf = (t: Title): string | undefined => t.poster;
 
 const layout = themed((u) => {
   const railW = u.stacked ? 0 : u.px(320);

@@ -50,7 +50,7 @@ export { Chip, type ChipTone } from './Chip';
 export { Progress } from './Progress';
 export { Logo } from './Logo';
 export { Facts } from './Facts';
-export { Poster, type PosterProps } from './Poster';
+export { Poster, posterOf, type PosterProps } from './Poster';
 export { HeroArt } from './HeroArt';
 export { FocusList, type FocusListProps } from './FocusList';
 export { Line, Switch, lineStyles, type LineProps } from './Line';

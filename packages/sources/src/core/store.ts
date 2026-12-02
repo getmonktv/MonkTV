@@ -6,6 +6,8 @@ import { unblock } from './http';
 import { abortError } from './util';
 
 const MANIFEST = 'keys';
+/** The user's guide shift of a source (minutes), stored under it: a new link for the source keeps it. */
+export const GUIDE_SHIFT = 'guideShift';
 const kvKey = (id: string, name: string): string => `src:${id}:${name}`;
 const secretKey = (id: string, name: string): string => (name ? `source:${id}:${name}` : `source:${id}`);
 

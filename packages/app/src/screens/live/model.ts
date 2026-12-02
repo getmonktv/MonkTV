@@ -185,7 +185,7 @@ function keysOf(c: Channel): { name: string; label: string } {
 
 /** How well a row matches `q` (folded): 0 its number, 1 its name, 2 its name starts with it, 3 each word starts a word
  *  of the name, 4 the name has each word; -1 no match. The raw name and the name without the provider tag both count. */
-export function rankChannel(row: LiveRow, q: string, num?: number): number {
+function rankChannel(row: LiveRow, q: string, num?: number): number {
   if (num !== undefined && row.num === num) return 0;
   const k = keysOf(row.channel);
   const sq = ` ${q}`;
@@ -200,7 +200,7 @@ export function rankChannel(row: LiveRow, q: string, num?: number): number {
   return starts ? 3 : 4;
 }
 
-export interface ChannelMatch {
+interface ChannelMatch {
   row: LiveRow;
   rank: number;
 }
@@ -229,20 +229,26 @@ function symbolWord(w: string): boolean {
   return true;
 }
 
+/** How a category's name matches a folded query: 0 it starts with it, 1 it has every word, -1 no match. Leading flags,
+ *  emoji or symbols are not its start. The one rule of every category filter (Live, Search, Settings). */
+export function groupMatch(name: string, q: string): -1 | 0 | 1 {
+  const parts = foldText(name).split(' ');
+  while (parts.length && symbolWord(parts[0]!)) parts.shift();
+  const key = parts.join(' ');
+  if (!q.split(' ').every((w) => key.indexOf(w) >= 0)) return -1;
+  return key.indexOf(q) === 0 ? 0 : 1;
+}
+
 /** The rail entries whose name has every word of `query`: those that start with it first. Favourites, Recent and the
  *  sources' entries stay only when they match too. */
 export function matchGroups(entries: readonly RailEntry[], query: string): RailEntry[] {
   const q = foldText(query);
   if (!q) return entries.slice();
-  const words = q.split(' ');
   const first: RailEntry[] = [],
     then: RailEntry[] = [];
   for (const e of entries) {
-    const parts = foldText(e.label).split(' ');
-    while (parts.length && symbolWord(parts[0]!)) parts.shift();
-    const key = parts.join(' ');
-    if (!words.every((w) => key.indexOf(w) >= 0)) continue;
-    (key.indexOf(q) === 0 ? first : then).push(e);
+    const m = groupMatch(e.label, q);
+    if (m >= 0) (m ? then : first).push(e);
   }
   return first.concat(then);
 }

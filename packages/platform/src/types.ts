@@ -94,8 +94,9 @@ export interface Platform {
   /** Browser rules apply: CORS, mixed content, no User-Agent/Cookie/Referer headers. */
   readonly webSecurity: boolean;
   /** Extra props for a virtual list's scroll view (LegendList): on a native ScrollView a tap on a row with the keyboard
-   *  open presses it instead of only closing the keyboard. Empty where the list is DOM (a tap always presses). */
-  readonly listScroll: { readonly keyboardShouldPersistTaps?: 'handled' };
+   *  open presses it instead of only closing the keyboard, and a drag closes the keyboard (the rows under it come into
+   *  reach). Empty where the list is DOM (a tap always presses). */
+  readonly listScroll: { readonly keyboardShouldPersistTaps?: 'handled'; readonly keyboardDismissMode?: 'on-drag' };
   /** Bound and abortable, with a streaming body (`response.body.getReader()`). */
   readonly fetch: typeof fetch;
   readonly kv: Kv;

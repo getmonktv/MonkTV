@@ -152,7 +152,8 @@ export function Schedule({ row, guide, at, playing, onWatch, onClose }: Schedule
       focusKey="schedule"
       onClose={onClose}
       testID="schedule"
-      {...(sel >= 0 ? { initialFocus: `schedule-p-${sel}` } : {})}
+      // No programme (no guide, or not loaded yet): Watch, so OK plays the channel.
+      initialFocus={sel >= 0 ? `schedule-p-${sel}` : 'schedule-action'}
     >
       <View style={height ? { height } : { flex: 1 }}>
         <FocusGroup
@@ -190,7 +191,7 @@ export function Schedule({ row, guide, at, playing, onWatch, onClose }: Schedule
                   lift={false}
                   onPress={() => showDay(d)}
                   style={{
-                    height: u.stacked ? 34 : u.px(52),
+                    height: u.stacked ? u.button : u.px(52),
                     justifyContent: 'center',
                     paddingHorizontal: u.stacked ? 14 : u.px(24),
                     marginRight: u.stacked ? 8 : u.px(12),
@@ -251,7 +252,7 @@ export function Schedule({ row, guide, at, playing, onWatch, onClose }: Schedule
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    height: u.stacked ? 36 : u.px(52),
+                    height: u.stacked ? u.button : u.px(52),
                     paddingHorizontal: u.stacked ? 16 : u.px(28),
                     borderRadius: u.radius.pill,
                     backgroundColor: color.bone,

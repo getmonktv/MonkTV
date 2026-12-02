@@ -8,6 +8,9 @@ import { Ring } from './press';
 import { color, lifted, scrim, useUi } from './theme';
 import { Text } from './Text';
 
+/** A title's poster: what a grid of titles prefetches (PosterGrid's `imageOf`). */
+export const posterOf = (t: { poster?: string }): string | undefined => t.poster;
+
 export interface PosterProps {
   name: string;
   image: string | undefined;

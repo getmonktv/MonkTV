@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "react"],
+  "jsPlugins": ["./scripts/oxlint-monktv.js"],
   "categories": { "correctness": "error" },
   "ignorePatterns": ["**/dist/**", "apps/native/android/**", "apps/native/ios/**"],
   "rules": {
@@ -19,6 +20,7 @@
     {
       "files": ["packages/app/src/**"],
       "rules": {
+        "monktv/no-flex-gap": "error",
         "no-restricted-imports": [
           "error",
           {

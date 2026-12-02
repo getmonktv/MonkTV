@@ -10,11 +10,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
-import type { Guide, Programme } from '@monktv/sources';
+import { channelLabel, type Guide, type Programme } from '@monktv/sources';
 import { formatTime, useLang, useStrings } from '../../i18n';
 import type { Key, KeyEvent } from '@monktv/platform/types';
 import { nav, useKey, type Params } from '../../nav';
-import { player, usePlay, usePlayback, playback, type EpisodeRef, type Playing } from '../../play';
+import { player, usePlay, usePlayback, useWaiting, playback, type EpisodeRef, type Playing } from '../../play';
 import { platform, Gradient } from '../../platform';
 import { routes } from '../../shell/routes';
 import { useFrame, type ScreenProps } from '../../shell/screen';
@@ -40,8 +40,6 @@ import { actionsFor, createSeeker, nearEnd, type FailAction } from './model';
 import { strings, type PlayerStrings } from './strings';
 
 const HUD_MS = 4000;
-/** Buffering this long shows "Waiting for the stream…". */
-const WAIT_MS = 3000;
 /** After a tap shows the HUD, its controls ignore touches this long. */
 const REVEAL_TAP_MS = 350;
 const BAR = 'player-bar';
@@ -153,16 +151,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   }, [live]);
 
   // ── Waiting: buffering for more than 3 s says so ──
-  const buffering = status === 'buffering' && !working;
-  const [waiting, setWaiting] = useState(false);
-  useEffect(() => {
-    if (!buffering) {
-      setWaiting(false);
-      return undefined;
-    }
-    const timer = setTimeout(() => setWaiting(true), WAIT_MS);
-    return () => clearTimeout(timer);
-  }, [buffering]);
+  const waiting = useWaiting(status === 'buffering' && !working);
 
   // ── The next episode ──
   const [next, setNext] = useState<{ key: string; ep: EpisodeRef | undefined } | undefined>();
@@ -307,7 +296,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         toast(t.sourceGone, 'error');
         return;
       }
-      if (p.kind === 'channel') void player.playChannel(source, p.channel, p.catchup);
+      if (p.kind === 'channel') void player.playChannel(source, p.channel, { catchup: p.catchup });
       else
         void player.playCandidate(
           source,
@@ -376,8 +365,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           const row = findByNumber(n, list, all, p?.sourceId);
           if (!row) return false;
           const zap = list.indexOf(row) >= 0 ? list : (all.bySource.get(row.source.entry.id) ?? [row]);
-          player.setZapList(zap.map((r) => ({ source: r.source, channel: r.channel })));
-          void player.playChannel(row.source, row.channel);
+          void player.playChannel(row.source, row.channel, { zap });
           return true;
         },
         recall: () => player.recall(),
@@ -518,6 +506,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const prog = useProgramme(shown, now);
   const touch = !u.tv;
   const g = u.gutter;
+  // Landscape on a phone: nothing under the notch, the Dynamic Island or the rounded corners.
+  const left = Math.max(g, frame.left),
+    right = Math.max(g, frame.right);
   const top = frame.top + (u.stacked ? 12 : u.px(48));
   const bottom = frame.bottom + (u.stacked ? 16 : u.px(56));
   const name = zapping
@@ -545,17 +536,18 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const through = visible && (touchable || !!failure) ? pe.boxNone : pe.none;
 
   const header = (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', paddingTop: top, paddingHorizontal: g }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        paddingTop: top,
+        paddingLeft: left,
+        paddingRight: right,
+      }}
+    >
       {touch && !failure ? (
         <View style={{ marginRight: u.stacked ? 12 : u.px(24) }}>
-          <IconButton
-            overVideo
-            icon="back"
-            label={t.back}
-            focusKey="player-back"
-            onPress={leave}
-            size={u.stacked ? 40 : u.px(64)}
-          />
+          <IconButton overVideo icon="back" label={t.back} focusKey="player-back" onPress={leave} size={u.button} />
         </View>
       ) : null}
       <View style={{ flex: 1 }}>
@@ -745,44 +737,37 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     ) : null;
 
   // Touch, live: ⌃ ⌄ zap and ↺ goes back to the previous channel (each opens once the presses rest).
+  const zapStep = { marginBottom: u.stacked ? 14 : u.px(24) };
   const zapButtons =
     touch && live && !failure ? (
-      <View
-        style={[
-          {
-            position: 'absolute',
-            right: g,
-            top: 0,
-            bottom: 0,
-            justifyContent: 'center',
-            gap: u.stacked ? 14 : u.px(24),
-          },
-          through,
-        ]}
-      >
-        <IconButton
-          overVideo
-          icon="chevron-up"
-          label={t.chUp}
-          size={52}
-          onPress={() => {
-            player.zap(1);
-            show(false);
-          }}
-          testID="player-ch-up"
-        />
-        {previous ? (
+      <View style={[{ position: 'absolute', right, top: 0, bottom: 0, justifyContent: 'center' }, through]}>
+        <View style={zapStep}>
           <IconButton
             overVideo
-            icon="recall"
-            label={t.previous.replace('{name}', previous.channel.name)}
+            icon="chevron-up"
+            label={t.chUp}
             size={52}
             onPress={() => {
-              player.recall();
+              player.zap(1);
               show(false);
             }}
-            testID="player-previous"
+            testID="player-ch-up"
           />
+        </View>
+        {previous ? (
+          <View style={zapStep}>
+            <IconButton
+              overVideo
+              icon="recall"
+              label={t.previous.replace('{name}', channelLabel(previous.channel).name)}
+              size={52}
+              onPress={() => {
+                player.recall();
+                show(false);
+              }}
+              testID="player-previous"
+            />
+          </View>
         ) : null}
         <IconButton
           overVideo
@@ -844,7 +829,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         {zapButtons}
         {failure && failText ? (
           <View
-            style={{ flex: 1, justifyContent: 'center', paddingHorizontal: g, paddingBottom: bottom }}
+            style={{ flex: 1, justifyContent: 'center', paddingLeft: left, paddingRight: right, paddingBottom: bottom }}
             testID="player-error"
           >
             <View style={{ maxWidth: u.stacked ? undefined : u.px(1100) }}>
@@ -872,7 +857,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             </FocusGroup>
           </View>
         ) : (
-          <View style={[through, { position: 'absolute', left: g, right: g, bottom }]}>
+          <View style={[through, { position: 'absolute', left, right, bottom }]}>
             {programme}
             {seekable ? (
               <Position

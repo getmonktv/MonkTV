@@ -90,11 +90,11 @@ export function createSearchRunner<T>(o: {
 // ── Programmes ──
 
 /** Programme search needs this many characters (and not only digits: those are channel numbers). */
-export const PROGRAMME_MIN = 2;
+const PROGRAMME_MIN = 2;
 /** How far ahead programmes are searched: the Schedule covers the other days. */
 export const PROGRAMME_AHEAD = 24 * 3600;
 /** At most this many programmes on now, and as many later. */
-export const PROGRAMME_LIST = 40;
+const PROGRAMME_LIST = 40;
 
 /** Whether `query` searches the guide. */
 export const programmeQuery = (query: string): boolean => {

@@ -85,6 +85,12 @@ async function showHud(page: Page): Promise<void> {
   await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '1');
 }
 
+/** The phone preview's controls, shown: they fade 4 s after the stream plays, and a tap on the video brings them back. */
+async function showPreviewControls(page: Page): Promise<void> {
+  if (!(await page.getByTestId('live-preview-stop').isVisible())) await page.getByTestId('live-preview-video').click();
+  await expect(page.getByTestId('live-preview-stop')).toBeVisible();
+}
+
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -149,6 +155,7 @@ test.describe('phone', () => {
     await page.getByTestId('sheet-close').click();
     await expect(page.getByTestId('group-sheet')).toHaveCount(0);
     expect(await videoBox(page)).toEqual(before);
+    await showPreviewControls(page);
     await page.getByTestId('live-preview-stop').click();
     await expect(page.getByTestId('live-preview')).toHaveCount(0);
     await expect.poll(async () => (await stats()).inFlight.streams).toBe(0);

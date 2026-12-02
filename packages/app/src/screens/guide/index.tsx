@@ -231,10 +231,8 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
       }
       if (here) return;
       const shown = latest.current.rows;
-      player.setZapList(
-        (shown.indexOf(row) >= 0 ? shown : [row]).map((r) => ({ source: r.source, channel: r.channel })),
-      );
-      void player.playChannel(row.source, row.channel, catchup).then((out) => {
+      const zap = shown.indexOf(row) >= 0 ? shown : [row];
+      void player.playChannel(row.source, row.channel, { zap, catchup }).then((out) => {
         if (!out.ok && 'message' in out && nav.top().screen === 'guide') toast(pt[out.message], 'error');
       });
     },
@@ -294,7 +292,7 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
     const raf = requestAnimationFrame(() => {
       const p = player.getState().playing;
       if (p && p.kind === 'channel' && latest.current.rows.some((r) => r.key === p.userKey))
-        player.setZapList(latest.current.rows.map((r) => ({ source: r.source, channel: r.channel })));
+        player.setZapList(latest.current.rows);
       if (u.stacked) return;
       const cur = getCurrentFocusKey();
       if (cur && cur !== before && cur !== SCREEN_FOCUS && doesFocusableExist(cur)) return;
@@ -505,7 +503,7 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
                   flexDirection: 'row',
                   alignItems: 'center',
                   maxWidth: 170,
-                  height: 36,
+                  height: u.button,
                   paddingHorizontal: 12,
                   borderRadius: u.radius.pill,
                   backgroundColor: color.stone,
@@ -520,13 +518,7 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
             ) : null}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 6 }}>
-            <IconButton
-              icon="chevron-left"
-              label={t.hourEarlier}
-              size={40}
-              onPress={() => shift(-2)}
-              testID="guide-earlier"
-            />
+            <IconButton icon="chevron-left" label={t.hourEarlier} onPress={() => shift(-2)} testID="guide-earlier" />
             <Pressable
               onPress={() => setSheet('time')}
               accessibilityRole="button"
@@ -537,19 +529,13 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
               {timeLabel}
               <Icon name="chevron-down" size={16} color={color.ash} />
             </Pressable>
-            <IconButton
-              icon="chevron-right"
-              label={t.hourLater}
-              size={40}
-              onPress={() => shift(2)}
-              testID="guide-later"
-            />
+            <IconButton icon="chevron-right" label={t.hourLater} onPress={() => shift(2)} testID="guide-later" />
             <View style={{ width: 8 }} />
             <Pressable
               onPress={toNow}
               accessibilityRole="button"
               style={{
-                height: 36,
+                height: u.button,
                 paddingHorizontal: 12,
                 borderRadius: u.radius.pill,
                 backgroundColor: color.stone,
@@ -718,6 +704,7 @@ const GuideRow = memo(function GuideRow({ row, pos, ctx }: { row: LiveRow; pos: 
           p={p}
           start={start}
           win={win}
+          width={ctx.area.width}
           on={on && j === at}
           when={p.end <= now ? 'past' : p.start <= now ? 'now' : 'next'}
           keep={kept(row.channel, p, now)}
@@ -799,11 +786,13 @@ const cellStyle = themed((u) => ({
   borderRightColor: color.ink,
 }));
 
-/** One programme: past ones dim (↺ when kept), the one on air with an ember bar. */
+/** One programme: past ones dim (↺ when kept), the one on air with an ember bar. A sliver too narrow for a word shows
+ *  no title (never a letter per line). */
 const Cell = memo(function Cell({
   p,
   start,
   win,
+  width,
   on,
   when,
   keep,
@@ -813,6 +802,8 @@ const Cell = memo(function Cell({
   p: Programme;
   start: number;
   win: number;
+  /** The window's width in points. */
+  width: number;
   on: boolean;
   when: 'past' | 'now' | 'next';
   keep: boolean;
@@ -822,6 +813,8 @@ const Cell = memo(function Cell({
   const u = useUi();
   const box = cellBox(p, start, win);
   const timed = box.width >= (u.stacked ? 0.3 : 0.1);
+  const px = box.width * width;
+  const lines = px < (u.stacked ? 40 : u.px(80)) ? 0 : u.stacked && px >= 80 ? 2 : 1;
   const past = when === 'past';
   return (
     <View
@@ -849,14 +842,16 @@ const Cell = memo(function Cell({
           }}
         />
       ) : null}
-      <Text
-        variant={u.stacked ? 'caption' : 'body'}
-        tone={past && !on ? 'ash' : 'bone'}
-        numberOfLines={u.stacked ? 2 : 1}
-        style={{ fontWeight: on || when === 'now' ? '700' : '500' }}
-      >
-        {p.title}
-      </Text>
+      {lines ? (
+        <Text
+          variant={u.stacked ? 'caption' : 'body'}
+          tone={past && !on ? 'ash' : 'bone'}
+          numberOfLines={lines}
+          style={{ fontWeight: on || when === 'now' ? '700' : '500' }}
+        >
+          {p.title}
+        </Text>
+      ) : null}
       {timed ? (
         <Text variant="caption" tone="ash" numberOfLines={1}>
           {`${keep ? '↺ ' : ''}${formatTime(p.start, lang)}${u.stacked ? '' : ` – ${formatTime(p.end, lang)}`}`}
@@ -1187,7 +1182,7 @@ function TimeSheet({
       </View>
       {list.map(({ k, day }) => (
         <View key={day} style={{ flexDirection: 'row', marginBottom: gap * 1.5 }}>
-          <Text variant="body" style={{ width: u.stacked ? 88 : u.px(160), paddingTop: u.stacked ? 8 : u.px(12) }}>
+          <Text variant="body" style={{ width: u.stacked ? 88 : u.px(160), paddingTop: u.stacked ? 12 : u.px(12) }}>
             {dayLabel(day, now, lt, lang)}
           </Text>
           <FocusGroup style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap' }}>
@@ -1201,7 +1196,7 @@ function TimeSheet({
                 lift={false}
                 onPress={() => onPick(atHour(day, h))}
                 style={{
-                  height: u.stacked ? 36 : u.px(52),
+                  height: u.stacked ? u.button : u.px(52),
                   minWidth: u.stacked ? 64 : u.px(110),
                   alignItems: 'center',
                   justifyContent: 'center',

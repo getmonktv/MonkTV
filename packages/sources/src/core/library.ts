@@ -4,7 +4,7 @@ import type { Format, Stream } from '@monktv/player/types';
 import type { Account, Candidate, Channel, Guide, InUse, Programme, Source, SourceEntry, TitleQuery } from '../types';
 import { comparable, matchRule, tagsOf, wanted } from './match';
 import type { Wanted } from './match';
-import { forget, kvGet, kvSet, memo, state } from './store';
+import { forget, GUIDE_SHIFT, kvGet, kvSet, memo, state } from './store';
 import { abortError, childController, isAbort, pacer, raceAbort } from './util';
 import { CompactGuide } from '../xmltv/guide';
 import type { GuideData } from '../xmltv/guide';
@@ -238,7 +238,7 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
   }
 
   /** The user's guide shift in minutes (stored under the source, so removing it wipes it). */
-  const guideShift = async (): Promise<number> => (await kvGet<number>(id, 'guideShift')) ?? 0;
+  const guideShift = async (): Promise<number> => (await kvGet<number>(id, GUIDE_SHIFT)) ?? 0;
 
   const source: Source = {
     entry,
@@ -264,7 +264,7 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     guideShift,
     async setGuideShift(minutes) {
       const m = Math.max(-720, Math.min(720, Math.round(minutes / 30) * 30));
-      await kvSet(id, 'guideShift', m);
+      await kvSet(id, GUIDE_SHIFT, m);
       forget(id, 'guideObject');
     },
     sync,
