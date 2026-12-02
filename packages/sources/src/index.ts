@@ -1,7 +1,7 @@
 // @monktv/sources: add, open and search sources. Kinds load lazily; the app never branches on a kind.
 import { kinds } from './core/registry';
 import type { Claim } from './core/registry';
-import { wipe } from './core/store';
+import { kvGet, kvSet, wipe } from './core/store';
 import { normalizeInputUrl, parseUrl, validHost } from './core/url';
 import { abortError, childController, isAbort } from './core/util';
 import { SourceError } from './types';
@@ -50,8 +50,11 @@ export async function addSource(input: SourceInput, signal: AbortSignal, replace
     try {
       const probed = await (await kinds[c.kind]!.load()).probe(c, signal);
       const id = replaceId ?? newId();
+      // A new link replaces the data, not the user's choices: the guide shift stays.
+      const shift = replaceId ? await kvGet<number>(replaceId, 'guideShift') : undefined;
       if (replaceId) await wipe(replaceId, true);
       await probed.save(id);
+      if (shift) await kvSet(id, 'guideShift', shift);
       return { entry: { id, kind: c.kind, name: probed.name, enabled: true } };
     } catch (e) {
       if (isAbort(e) || signal.aborted) throw abortError();

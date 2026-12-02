@@ -71,6 +71,7 @@ export const platform = {
     }
   })(),
   webSecurity: false,
+  listScroll: { keyboardShouldPersistTaps: 'handled' },
   // Unlike React Native's own, expo's fetch streams the response body.
   fetch: expoFetch as unknown as typeof fetch,
   kv,

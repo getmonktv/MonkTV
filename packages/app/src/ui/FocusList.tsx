@@ -8,6 +8,7 @@ import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { useStore } from 'zustand';
 import { setFocus, useFocusable, type KeyPressDetails } from '@noriginmedia/norigin-spatial-navigation';
 import { useShowFocus } from './keyRest';
+import { platform } from '../platform';
 import { Pressable } from './press';
 import type { ListFocus } from './PosterGrid';
 
@@ -158,6 +159,8 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
         drawDistance={itemHeight * 2}
         extraData={items}
         style={{ flex: 1 }}
+        // A tap on a row while a filter's keyboard is open presses it, instead of only closing the keyboard.
+        {...platform.listScroll}
         {...(start ? { initialScrollIndex: { index: start, viewPosition: 0.4 } } : {})}
       />
     </View>

@@ -14,6 +14,7 @@ import {
 } from 'vite';
 import react from '@vitejs/plugin-react';
 import legacy from '@vitejs/plugin-legacy';
+import pkg from './package.json' with { type: 'json' };
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 type Target = 'web' | 'tizen' | 'webos';
@@ -84,6 +85,7 @@ export default defineConfig(({ mode }) => {
     define: {
       // The bundled TMDB key (repo-root .env.local). It ships in the build by design; it is never logged.
       __MONKTV_TMDB_KEY__: JSON.stringify(env.MONKTV_TMDB_KEY || ''),
+      __MONKTV_VERSION__: JSON.stringify(pkg.version),
     },
     resolve: {
       conditions: [target, ...defaultClientConditions],

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { createCatalog } from '@monktv/catalog';
-import { config, type AppConfig } from '../../config';
+import { config } from '../../config';
 import { currentLocale, useStrings } from '../../i18n';
 import { useBack } from '../../nav';
 import { settings, useCatalog, useSettings, useSources, type Settings as SettingsState } from '../../state';
@@ -60,7 +60,7 @@ const FIRST: Record<CategoryId, string> = {
 };
 const tabKey = (id: CategoryId): string => `settings-tab-${id}`;
 const PANE = 'settings-pane';
-const VERSION = (config as AppConfig & { version?: string }).version ?? '0.1.0';
+const VERSION = config.version ?? '';
 
 type PageId = CategoryId | 'add' | 'edit' | 'source' | 'groups';
 type Params = { page?: PageId; id?: string };

@@ -12,6 +12,7 @@ export const platform = {
   lowEnd: false,
   locale: 'en-US',
   webSecurity: false,
+  listScroll: {},
   fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, init),
   kv: memoryKv(),
   secrets: memorySecrets(),

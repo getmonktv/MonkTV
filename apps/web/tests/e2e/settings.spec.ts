@@ -37,6 +37,13 @@ const saved = <T>(page: Page, key: string): Promise<T> =>
     key,
   );
 
+/** The Guide on a phone: Diretta, then its Guida view. */
+async function openPhoneGuide(page: Page): Promise<void> {
+  await page.getByTestId('menu-live').click();
+  await page.getByTestId('live-view-guide').click();
+  await expect(page.getByTestId('screen-guide')).toBeVisible();
+}
+
 type Box = { x: number; y: number; width: number; height: number };
 const box = async (page: Page, id: string): Promise<Box> => (await page.getByTestId(id).boundingBox())!;
 
@@ -207,6 +214,96 @@ test.describe('pages', () => {
     await expect(page.getByTestId('settings-sources')).toBeVisible();
     await expect(page.locator('[data-testid^="src-"][data-testid$="-on"]')).toHaveCount(1);
     expect((await saved<{ id: string }[]>(page, 'app:sources')).map((e) => e.id)).toEqual([before[0]]);
+  });
+
+  test('SET7. @phone the guide time: +1 h moves every programme of the guide one hour later', async ({ page }) => {
+    await openApp(page);
+    await addPanel(page);
+    /** The first guide row's programmes (Diretta › Guida): start (s) → title. */
+    const row = async (): Promise<Map<number, string>> => {
+      await openPhoneGuide(page);
+      await expect(page.locator('[data-testid^="guide-cell-0-"]').first()).toBeVisible({ timeout: 30_000 });
+      const cells = await page
+        .locator('[data-testid^="guide-cell-0-"]')
+        .evaluateAll((els) =>
+          els.map((e) => [
+            Number(e.getAttribute('data-testid')!.split('-').pop()),
+            (e as HTMLElement).innerText.split('\n')[0]!,
+          ]),
+        );
+      return new Map(cells as [number, string][]);
+    };
+    const before = await row();
+    await shot(page, 'SET7-guide-before');
+    await openSources(page);
+    await openSourcePage(page);
+    await page.getByTestId('src-shift').click();
+    await page.getByTestId('choice-60').click();
+    await expect(page.getByTestId('src-shift')).toContainText('+1 h');
+    let after = await row();
+    await expect.poll(async () => [...(after = await row()).keys()].join()).not.toBe([...before.keys()].join());
+    await shot(page, 'SET7-guide-after');
+    // Each programme now starts an hour after the time the guide gave it before.
+    const moved = [...after].filter(([at]) => before.has(at - 3600));
+    expect(moved.length).toBeGreaterThan(0);
+    for (const [at, title] of moved) expect(title, `${at}`).toBe(before.get(at - 3600));
+  });
+
+  test('SET8b. @phone hidden and moved groups apply in Live, the Guide and Search, also after a restart', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addPanel(page);
+    await openSourcePage(page);
+    await page.getByTestId('src-groups').click();
+    await expect(page.getByTestId('groups-page')).toBeVisible();
+    const names = await page
+      .locator('[data-testid^="grp-"]')
+      .evaluateAll((els) =>
+        els
+          .filter((e) => /^grp-\d+$/.test(e.getAttribute('data-testid')!))
+          .map((e) => (e as HTMLElement).innerText.split('\n')[0]!),
+      );
+    const sport = names.findIndex((n) => /Sport$/.test(n));
+    expect(sport).toBeGreaterThanOrEqual(0);
+    const last = names.length - 1;
+    // Hide Sport; move the last group to the top.
+    await page.getByTestId(`grp-${sport}-on`).click();
+    await page.getByTestId(`grp-${last}`).click();
+    await page.getByTestId('grp-top').click();
+    await expect(page.getByTestId('grp-0')).toContainText(names[last]!);
+
+    /** The groups a category picker lists, in its order. */
+    const picker = async (opener: string): Promise<string[]> => {
+      await page.getByTestId(opener).click();
+      await expect(page.getByTestId('group-sheet')).toBeVisible();
+      const list = page.locator('[data-testid^="live-rail-g:"]');
+      await expect(list.first()).toBeVisible();
+      const out = await list.evaluateAll((els) => els.map((e) => (e as HTMLElement).innerText.split('\n')[0]!));
+      await page.getByTestId('sheet-close').click();
+      await expect(page.getByTestId('group-sheet')).toHaveCount(0);
+      return out;
+    };
+    const check = async (): Promise<void> => {
+      await page.getByTestId('menu-live').click();
+      await expect(page.getByTestId('live-row-0')).toBeVisible({ timeout: 30_000 });
+      const live = await picker('live-groups');
+      expect(live[0]).toBe(names[last]);
+      expect(live).not.toContain(names[sport]);
+      await openPhoneGuide(page);
+      const guide = await picker('guide-groups');
+      expect(guide[0]).toBe(names[last]);
+      expect(guide).not.toContain(names[sport]);
+      await page.getByTestId('menu-search').click();
+      // Sport's category and channels (found by "Sport" while it shows) are gone; the catalog has no such title.
+      await page.getByTestId('search-input').fill('Sport');
+      await expect(page.getByTestId('search-note')).toHaveText('No results for “Sport”.', { timeout: 20_000 });
+    };
+    await check();
+    await shot(page, 'SET8b-search-hidden');
+    await page.reload();
+    await expect(page.getByTestId('home-play')).toBeVisible();
+    await check();
   });
 
   test('SET8. @phone channel groups: hide, move to the top, filter, reset', async ({ page }) => {

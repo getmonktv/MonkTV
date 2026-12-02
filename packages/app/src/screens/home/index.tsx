@@ -26,7 +26,7 @@ import {
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { Billboard, BillboardArt } from './Billboard';
-import { cachedRows, loadedRows, mountedRows, type RowData } from './cache';
+import { cachedRows, loadedRows, mountedRows, type RowData } from './model';
 import { strings } from './strings';
 
 const ROW_LIMIT = 20;

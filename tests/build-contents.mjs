@@ -21,10 +21,12 @@ const MARK = {
   ],
   web: [['Wake Lock', /wakeLock/]],
 };
+// Native-only modules (platform's Picture is expo-image on native, an <img> elsewhere).
+const NATIVE_MARK = [['expo-image', /ExpoImage/]];
 const DENY = {
-  web: [...MARK.tizen, ...MARK.webos],
-  tizen: [...MARK.webos, ...MARK.web],
-  webos: [...MARK.tizen, ...MARK.web],
+  web: [...MARK.tizen, ...MARK.webos, ...NATIVE_MARK],
+  tizen: [...MARK.webos, ...MARK.web, ...NATIVE_MARK],
+  webos: [...MARK.tizen, ...MARK.web, ...NATIVE_MARK],
 };
 for (const t of ['web', 'tizen', 'webos']) {
   const dir = resolve(WEB_DIST, t, 'assets');
@@ -62,14 +64,17 @@ const NATIVE_DENY = [
 if (existsSync(NATIVE_DIST)) {
   for (const os of readdirSync(NATIVE_DIST)) {
     const errs = [];
+    let all = '';
     for (const f of readdirSync(resolve(NATIVE_DIST, os)).filter((x) => x.endsWith('.hbc') || x.endsWith('.js'))) {
       const code = readFileSync(resolve(NATIVE_DIST, os, f)).toString('latin1');
+      all += code;
       for (const [label, re] of NATIVE_DENY) if (re.test(code)) errs.push(`${f}: ${label}`);
     }
+    for (const [label, re] of NATIVE_MARK) if (!re.test(all)) errs.push(`own marker missing: ${label}`);
     if (errs.length) {
       failed++;
       console.error(`FAIL native ${os}:\n  ${errs.join('\n  ')}`);
-    } else console.log(`ok   native ${os}: no web engines or DOM storage`);
+    } else console.log(`ok   native ${os}: expo-image, no web engines or DOM storage`);
   }
 } else console.log('skip native: no export (pnpm native:export)');
 

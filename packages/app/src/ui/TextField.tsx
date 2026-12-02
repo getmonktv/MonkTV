@@ -37,6 +37,8 @@ const styles = themed((u) => ({
 
 export interface TextFieldProps {
   label: string;
+  /** The label goes to screen readers only (a search field, whose placeholder says what it is). */
+  hideLabel?: boolean;
   value: string;
   onChangeText(v: string): void;
   placeholder?: string;
@@ -91,9 +93,11 @@ export function TextField(p: TextFieldProps): ReactElement {
   };
   return (
     <View ref={ref} style={st.field}>
-      <Text variant="caption" tone="ash" style={st.label}>
-        {p.label}
-      </Text>
+      {p.hideLabel ? null : (
+        <Text variant="caption" tone="ash" style={st.label}>
+          {p.label}
+        </Text>
+      )}
       <View style={[st.box, open ? { backgroundColor: veil(0.1) } : null]}>
         <TextInput
           ref={input}

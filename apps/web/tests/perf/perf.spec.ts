@@ -10,7 +10,7 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { addPanel, offline, stats } from '../e2e/helpers';
+import { addPanel, offline, resetStats, stats } from '../e2e/helpers';
 
 const RATES = (process.env.MONKTV_PERF_RATES || '1,6,20').split(',').map(Number);
 const BUDGET: Record<number, number> = { 1: 50, 6: 100 };
@@ -398,6 +398,8 @@ test('slow-TV scrolling', async ({ page }) => {
   await page.goto('/');
   await waitOwner(page, /^home-play$/);
   await addPanel(page);
+  // The mock is shared with the other perf files (Live plays in its Guide band): count from here.
+  await resetStats();
   const cdp = await page.context().newCDPSession(page);
   const all: Record<number, RateResult> = {};
   for (const rate of RATES) {

@@ -5,39 +5,41 @@ The rewrite is the only code: `apps/web`, `apps/native`, `packages/{app,player,p
 
 ## State per platform
 
-| Platform                      | Verified                                                                                                                                                                                                                                                                                                            | Not verified                                                                                                                                                                                        |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web (Chromium)                | `pnpm e2e`: 19 user-like tests (keys at 1920×1080, taps at 390×844): Xtream, a playlist with a guide link, a Stremio add-on with subtitle files, Jellyfin, edit / update / failed update, start over, the parental PIN; video visible in the screenshots. `pnpm e2e:player`: max one stream in Chromium and WebKit. | Firefox (not installed here), Safari proper, real IPTV panels.                                                                                                                                      |
-| Tizen, webOS                  | Builds contain only their own target's code and pass ES2017 (`pnpm check`). `pnpm perf` (webOS build, Chrome/68 user agent, 9k channels): key → second frame p90 ≤ 31 ms at 1× and 6× CPU throttle, 85–125 ms at 20×; no image request while a key is held.                                                         | Never run on a TV, an emulator or Chromium 68 (the perf suite runs in current Chromium). `apps/web/scripts/wgt.sh` and `ipk.sh` were never run: no Tizen or webOS CLI here, no Samsung certificate. |
-| Android phone/TV, iPhone/iPad | `expo export` bundles both and they carry no web engines or DOM storage. Types of the native entries pass.                                                                                                                                                                                                          | No prebuild, Gradle or Xcode build since the rewrite. Never run on an emulator or a device. The native modules in `packages/player/native` are not compiled.                                        |
-| tvOS, desktop, VIDAA, Vega OS | —                                                                                                                                                                                                                                                                                                                   | Not started.                                                                                                                                                                                        |
+| Platform                      | Verified                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Not verified                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web (Chromium, WebKit)        | `pnpm e2e`: 55 user-like tests in Chromium (keys at 1920×1080, taps at 390×844): every source kind but Stalker added by hand and played, Settings, Live with its preview, the Guide, Search, the account dialog, loading, a stalled channel, Jellyfin subtitles; video visible in the screenshots. `pnpm e2e:iphone`: the 25 `@phone` tests in WebKit as an iPhone 14 (touch, a simulated keyboard). `pnpm e2e:player`: max one stream in Chromium and WebKit. | Firefox (not installed here), Safari proper, real IPTV panels.                                                                                                                                                                                                                                                                                                                            |
+| Tizen, webOS                  | Builds contain only their own target's code and pass ES2017 (`pnpm check`). `pnpm perf` (webOS build, Chrome/68 user agent, 9k channels): key → second frame p90 ≤ 32 ms at 1×, ≤ 55 ms at 6×; the Guide with a playing band ≤ 32 / 52 ms; Search typing: longest task ≤ 78 ms at 6×; no image request while a key is held; a warm start shows its first card in 373 ms at 1× and 599 ms at 6×, with no list request before it.                                | Never run on a TV, an emulator or Chromium 68 (the perf suite runs in current Chromium). `apps/web/scripts/wgt.sh` and `ipk.sh` were never run: no Tizen or webOS CLI here, no Samsung certificate.                                                                                                                                                                                       |
+| Android phone/TV, iPhone/iPad | `expo export` bundles both: expo-image in, no web engines or DOM storage. Types of the native entries pass. The owner builds and runs the native app on his iPhone (Dec 2026).                                                                                                                                                                                                                                                                                 | Not verified until he runs the checklist: the Swift changes of Dec 2026 (subtitle files, call/Siri interruption, single HLS variant), expo-image (needs `prebuild`), the phone preview box under mpv, the keyboard avoidance. The Kotlin change (Media3 logs off in release) and the Android TV banner were not built. No Gradle build since the rewrite; never run on an Android device. |
+| tvOS, desktop, VIDAA, Vega OS | —                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Not started.                                                                                                                                                                                                                                                                                                                                                                              |
 
 Also not done or not verified: MDBList (not implemented), Stalker and Jellyfin only against mocks, no real TMDB or
 Cinemeta request in tests (the IPTV mock answers them).
 
-Open gaps (found by review, not fixed yet):
+Open gaps (not fixed yet):
 
-- **Web progressive files reconnect by themselves.** `<video>` re-requests an MP4/MKV after a drop and hides the HTTP
-  status, so a refused reconnect reads as 'network'. The fix is a player-layer MSE loader of our own (one request,
-  aborted on close), e.g. fragmenting MP4 in the browser; MKV cannot go through MSE. Not started.
-- Subtitle files of add-ons show on the web only; the native engines list only the video's own tracks. Jellyfin
-  external subtitle files are not listed anywhere.
-- Channel groups cannot be hidden, renamed, reordered or locked one by one; no guide time offset.
-- Full-screen live TV has no number entry, channel list overlay or last-channel recall ('0').
-- Native low-end detection (Fire TV Stick) and the Android TV launcher banner; no diagnostics log.
-- iOS mpv opens every rendition of an HLS master with EXT-X-MEDIA (a probe); untested on a device.
+- Subtitle files of add-ons and Jellyfin: shown on the web; on iOS given to mpv (not verified on a device); not on
+  Android yet (needs a device).
+- Channel groups can be hidden and ordered, not renamed or locked.
+- iOS refuses an HLS master whose audio is a separate playlist (EXT-X-MEDIA) as unsupported; mpv `audio-files` was
+  not tried.
+- Native low-end detection (Fire TV Stick: needs a device to set the threshold); no diagnostics log.
+- Android: video froze while audio went on (old app, needs a device).
 
-Seen with the old app and not rechecked: iOS refused an app signed with a free Apple team (`0xe8008018`,
-`0xe8008024`); the iPhone app crashed once in `AURemoteIO::Start` after the Mac woke; on Android, video froze while
-audio continued (react-native-video does not report rendered frames).
+Seen with the old app and not rechecked: the iPhone app crashed once in `AURemoteIO::Start` after the Mac woke.
+
+**Installing on an iPhone with a free Apple account:** in Xcode › Signing & Capabilities pick the Personal Team (change
+the bundle id locally if `tv.monk.app` is taken); turn on Developer Mode on the phone and, after the first install,
+trust the developer (Settings › General › VPN & Device Management); the profile expires after 7 days, so build again.
+MPVKit is linked statically, so an embedded framework signed by another identity is not a cause. Use the paid team
+for TestFlight and releases. If `0xe8008018` or `0xe8008024` comes back, note which one and at which step.
+`expo-image` is a native module: run `pnpm --filter @monktv/native prebuild:ios` (or `prebuild:android`,
+`prebuild:tv`) before the next Xcode or Gradle build.
 
 ## Open decisions for the owner
 
 - **App id** `tv.monk.app` (Android, iOS, webOS; Tizen `tvmonkapp0.MonkTV`) is a placeholder. Settle it before the
   first release: changing it later loses user data.
-- **Bundled TMDB key**: it ships in every build and can be extracted. Accept it, proxy it (against the rules), or ask
-  users for a key and fall back to Cinemeta.
-- **TMDB terms**: the free API is non-commercial and needs attribution (Settings shows a text line; the logo rules
+- **TMDB terms** (the bundled key stays, with the user's own as an option, as in ARVIO and Nuvio): the free API is non-commercial and needs attribution (Settings shows a text line; the logo rules
   are not checked).
 - **MPVKit is LGPL** (iOS engine): check linking and notice duties. Third-party license notices are missing.
 - **Android signing**: `apps/native/scripts/apk.sh` signs with the debug key. A release key and its storage are needed.
@@ -50,6 +52,11 @@ audio continued (react-native-video does not report rendered frames).
 - Opening one MP4 or MKV can take 2–3 requests. They must never overlap.
 - A full account may return 403, 429 or 458, or kick another viewer. Do not retry it through another version or source on the same account.
 - mpegts.js 1.8.2 does not always abort its fetch; `packages/player` uses its own loader.
+- The browser's `<video>` re-requests a progressive file (MP4, MKV) by itself after a drop, sequentially, and hides
+  the HTTP status: a refused reconnect reads as 'network'. Accepted; an MSE loader of our own was rejected (a small
+  player, and MKV cannot go through MSE).
+- hls.js: `strictErrors` overrides a private method. Recheck it after every hls.js update (a unit test fails if it
+  disappears).
 - Media3 retries by itself, and react-native-video may open a source that was already replaced. See
   `packages/player/native/stream-connections`.
 - FFmpeg (so mpv too) opens the new request **before** closing the old one when seeking. `packages/player/native/mpv-player`
@@ -62,6 +69,8 @@ audio continued (react-native-video does not report rendered frames).
 
 - Native players report the old position until a seek lands. Add repeated presses to the target, not to the current position.
 - MPVKit reads the Metal layer size only once. A 1×1 layer gives sound on a black screen.
+- mpv `sub-add` needs a loaded file.
+- Media3 logs nothing in release builds (`StreamConnectionsModule`); never pass react-native-video's `debug` prop.
 - mpv logs contain URLs: never expose them. FFmpeg does not verify TLS certificates by default.
 - Media3's FFmpeg extension cannot be added through react-native-video: AC-3, DTS and TrueHD depend on the device.
 
@@ -69,6 +78,8 @@ audio continued (react-native-video does not report rendered frames).
 
 - HTTPS pages cannot play HTTP streams. hls.js, mpegts.js and API calls need CORS. Browsers cannot set `User-Agent` or `Cookie`, so no Stalker.
 - TV builds target Chromium 68 and run from `file://`: classic scripts, no `crossorigin`, and workers may not start.
+- iOS Safari (web build): the add form's footer can sit under the keyboard, and Return submits.
+- Fire TV ignores the Android TV launcher banner (`assets/tv_banner.png`); its store listing sets one.
 - es-check covers syntax only. Web APIs missing on Chromium 68 (see architecture.md) must be feature-detected by hand:
   eslint-plugin-compat runs under oxlint `jsPlugins` with the same results as ESLint, but it needs ESLint as a peer, so it was dropped.
 

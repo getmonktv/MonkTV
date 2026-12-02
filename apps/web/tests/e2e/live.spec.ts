@@ -322,17 +322,24 @@ test.describe('phone', () => {
 
     await test.step('L10: a future programme and the channel column show the schedule; one on air plays here', async () => {
       const now = nowSec();
-      const cells = page.locator('[data-testid^="guide-cell-0-"]');
+      const cells = page.locator('[data-testid^="guide-cell-"]');
       await expect(cells.first()).toBeVisible();
-      const ids = await cells.evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!));
-      const future = ids.find((id) => Number(id.split('-')[3]) > now)!;
-      const onAir = ids.filter((id) => Number(id.split('-')[3]) <= now).pop()!;
-      await page.getByTestId(future).click();
+      // guide-cell-<row>-<start>.
+      const ids = (): Promise<string[]> => cells.evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!));
+      const starts = (id: string): number => Number(id.split('-')[3]);
+      const onAir = (await ids()).filter((id) => id.split('-')[2] === '0' && starts(id) <= now).pop()!;
+      // Long programmes can fill the whole window: › moves it 30 min later until a programme starts in it.
+      let future: string | undefined;
+      for (let i = 0; !(future = (await ids()).find((id) => starts(id) > now)) && i < 6; i++)
+        await page.getByTestId('guide-later').click();
+      expect(future).toBeTruthy();
+      await page.getByTestId(future!).click();
       await expect(page.getByTestId('schedule')).toBeVisible();
       await expect(page.getByTestId('schedule-action')).toContainText('Watch live');
       await expect(page.getByTestId('schedule-panel')).toContainText('Starts at');
       await shot(page, 'L10-future');
       await page.getByTestId('sheet-close').click();
+      await page.getByTestId('guide-now').click();
       await page.getByTestId('guide-channel-0').click();
       await expect(page.getByTestId('schedule-panel')).toContainText('On now');
       await page.getByTestId('sheet-close').click();
@@ -604,9 +611,11 @@ test.describe('TV', () => {
     await page.waitForTimeout(400);
     const after = await page.getByTestId('guide-time').innerText();
     expect(after).not.toBe(label);
+    /** The window's start in minutes of the day, from "13:30–15:30" or "1:30 PM–3:30 PM". */
     const mins = (s: string): number => {
-      const m = /(\d\d):(\d\d)/.exec(s)!;
-      return +m[1]! * 60 + +m[2]!;
+      const m = /(\d{1,2}):(\d\d)(?:\s*([AP]M))?/.exec(s)!;
+      const h = (+m[1]! % (m[3] ? 12 : 24)) + (m[3] === 'PM' ? 12 : 0);
+      return h * 60 + +m[2]!;
     };
     expect((mins(after) - mins(label) + 1440) % 1440).toBe(30);
     await shot(page, 'L17-guide');

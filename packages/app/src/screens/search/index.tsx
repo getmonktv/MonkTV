@@ -13,8 +13,8 @@ import { platform } from '../../platform';
 import { formatTime, plural, useLang, useStrings, type Lang } from '../../i18n';
 import { nav, type Params } from '../../nav';
 import { player, playStrings } from '../../play';
-import { cachedRows } from '../home/cache';
-import { useCatalog, useSources } from '../../state';
+import { cachedRows } from '../home/model';
+import { openTitle, useCatalog, useSources } from '../../state';
 import { liveChoice, nowSec, startLive, useLive, useNow } from '../live/data';
 import {
   matchChannels,
@@ -157,6 +157,8 @@ const styles = themed((u) => {
   };
 });
 
+/** The art a grid cell shows (the grid prefetches the next rows' at rest). */
+const posterOf = (t: Title): string | undefined => t.poster;
 /** A poster in the grid with its name, year and kind under it. */
 const PosterCell = memo(function PosterCell({
   title,
@@ -551,10 +553,11 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   }, [save]);
   const latest = useRef({ query, channels });
   latest.current = { query, channels };
-  const openTitle = useCallback(
+  const showTitle = useCallback(
     (title: Title) => {
       recent.add(latest.current.query);
       leave();
+      openTitle(title);
       nav.push('title', { id: title.id });
     },
     [leave],
@@ -595,7 +598,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     },
     [runner, progRunner],
   );
-  const onPressCell = useCallback((title: Title) => openTitle(title), [openTitle]);
+  const onPressCell = useCallback((title: Title) => showTitle(title), [showTitle]);
   const renderCell = useCallback(
     ({ item, focused }: GridCellArgs<Title>) => (
       <PosterCell
@@ -623,6 +626,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const field = (
     <TextField
       label={t.title}
+      hideLabel
       value={text}
       onChangeText={onChangeText}
       placeholder={t.placeholder}
@@ -834,6 +838,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
           focus={gridFocus}
           inset={st.inset}
           renderCell={renderCell}
+          imageOf={posterOf}
           onPress={onPressCell}
           onExit={onExit}
           header={header}
@@ -872,7 +877,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         </View>
       </FocusGroup>
       <View style={{ flex: 1 }}>
-        {/* Lines up with the field's label. */}
+        {/* Lines up with the field. */}
         <View style={{ paddingTop: u.ring + u.ringGap + u.lift, paddingLeft: st.inset }}>
           {titleHead ? (
             <Text
@@ -901,6 +906,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
             focus={gridFocus}
             inset={st.inset}
             renderCell={renderCell}
+            imageOf={posterOf}
             onPress={onPressCell}
             onExit={onExit}
             testID="search-grid"

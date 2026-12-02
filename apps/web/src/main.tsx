@@ -11,5 +11,11 @@ const fontsReady = fonts
       () => undefined,
     )
   : undefined;
-configure({ tmdbKey: __MONKTV_TMDB_KEY__, fontFamily: 'Onest Variable', cssTransitions: true, fontsReady });
+configure({
+  tmdbKey: __MONKTV_TMDB_KEY__,
+  version: __MONKTV_VERSION__,
+  fontFamily: 'Onest Variable',
+  cssTransitions: true,
+  fontsReady,
+});
 createRoot(document.getElementById('root')!).render(<App />);

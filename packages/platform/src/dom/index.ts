@@ -121,6 +121,7 @@ export function domPlatform(t: DomTarget) {
     lowEnd: t.lowEnd,
     locale: (hasDom && navigator.language) || 'en',
     webSecurity: true,
+    listScroll: {},
     fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, init),
     ...browserStorage(),
     onKey: (h: Parameters<Platform['onKey']>[0]) => {

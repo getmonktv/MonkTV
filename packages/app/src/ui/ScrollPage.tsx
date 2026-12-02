@@ -31,8 +31,13 @@ export function ScrollPage({
   const scroll = useRef<ScrollViewInstance>(null);
   const body = useRef<HostInstance>(null);
   const height = useRef(0);
+  /** A control focused before the page knew its height (the first focus of a page): revealed on the first layout. */
+  const pending = useRef<Measurable | undefined>(undefined);
   const reveal = useCallback((node: Measurable) => {
-    if (!body.current) return;
+    if (!height.current || !body.current) {
+      pending.current = node;
+      return;
+    }
     node.measureLayout(
       body.current,
       (_x, top, _w, h) => {
@@ -50,6 +55,9 @@ export function ScrollPage({
       keyboardShouldPersistTaps="handled"
       onLayout={(e) => {
         height.current = e.nativeEvent.layout.height;
+        const node = pending.current;
+        pending.current = undefined;
+        if (node) reveal(node);
       }}
     >
       <RevealContext.Provider value={reveal}>

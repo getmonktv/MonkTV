@@ -6,7 +6,7 @@ const INK = '#0D1414';
 module.exports = {
   name: 'MonkTV',
   slug: 'monktv',
-  version: '0.1.0',
+  version: require('./package.json').version,
   orientation: 'default',
   icon: './assets/icon.png',
   userInterfaceStyle: 'dark',

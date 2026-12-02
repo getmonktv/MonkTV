@@ -7,9 +7,11 @@ apps/web           Vite shell: web, Tizen, webOS (VIDAA later).
 apps/native        Expo shell: Android phone/tablet/TV, iPhone/iPad (tvOS later).
 packages/app       Shared screens and state. React + React Native primitives (react-native-web on web/TV).
 packages/player    The only way to play. Owns the one-connection rule. Web and native engines behind one API.
-packages/sources   One Source interface: Xtream, M3U, Stalker, Jellyfin, Stremio add-ons. Credentials, indexes, XMLTV.
+packages/sources   One Source interface: Xtream, M3U, Stalker, Jellyfin, Stremio add-ons. Credentials, indexes, XMLTV,
+                   guide search (`Guide.search`), `foldText`, `channelLabel`.
 packages/catalog   Public catalogs: TMDB (bundled key, user override) or Cinemeta (no key).
-packages/platform  Keys, lifecycle, network, keep-awake, storage (kv + secrets), fetch, locale. One entry per target.
+packages/platform  Keys, lifecycle, network, keep-awake, storage (kv + secrets), fetch, locale, Picture and image
+                   prefetch. One entry per target.
 ```
 
 Each package's `src/types.ts` is its contract. Packages are consumed as TypeScript source (no prebuild).
@@ -26,15 +28,19 @@ Only by **package export conditions**, never by runtime checks on the platform o
 
 ## Flow
 
-- **Content** comes from `catalog`. Home is the first screen and works with no source. There is no onboarding.
+- **Content** comes from `catalog`. Home is the first screen and works with no source. There is no onboarding. The
+  catalog keeps each list's first page on the device (one kv value, titles only, never a key or a request): shown at
+  once for 3 days, refreshed in the background after 6 h, shown offline for 30 days.
 - **Sources** are one ordered list (`SourceEntry[]` in kv); the app never sees a credential. Adding never fetches a
   link that may be a stream: one that does not look like a list is asked about first (`needs: ['playlist']`). A
   source is edited in place (`addSource(…, replaceId)`, same id, so user state stays), renamed by the app, synced
   again on demand, and its row shows why its last sync failed and its account (`Source.account()`: end date, streams
-  allowed). Playlists and panels take a guide link of the user's (`SourceInput.epg`, `Source.setGuide`). The title page calls
+  allowed). Playlists and panels take a guide link of the user's (`SourceInput.epg`, `Source.setGuide`) and a guide
+  time shift (`Source.setGuideShift`, kept when the link changes). A new source is named after the provider (M3U
+  `#PLAYLIST:`, Jellyfin `ServerName`), else the brand of its host, never the host. The title page calls
   `findAll` and shows every candidate grouped by source in user order. Play walks the sure, supported candidates in user
   order, one `playback.open` each: after `not-found` or `unsupported` try the next candidate, after `network` skip to the
-  next source, stop on `refused`, `busy`, `offline` or superseded and tell the user.
+  next source, stop on `refused`, `busy`, `in-use`, `offline` or superseded and tell the user.
 - **Titles that no catalog knows** (home videos, provider-only series) are not shown.
 - **User state** (progress, watched, favourites, last used `{sourceId, key, group}`) is owned by the app, keyed by
   title or episode (`tmdb:movie:603`, `tmdb:tv:1399:2:5`) or channel (`live:<source>:<channel>`), and keeps a small
@@ -43,8 +49,14 @@ Only by **package export conditions**, never by runtime checks on the platform o
 - **Adult content** is hidden unless the user shows it (behind an optional PIN, locked again at every start): Xtream
   and Stalker flags, playlist groups or channels named so (`m3u/parse.ts` ADULT_RE), and Stremio add-ons whose
   manifest says so (`Source.adult()`, left out of `sources.enabled()`).
-- **Live**: channels from every enabled source that has them; the guide from `source.guide()`. CH± presses are coalesced
-  by the app into one open after the key rests. Catch-up is a new open, not a seek.
+- **Live**: channels from every enabled source that has them; the guide from `source.guide()`. Phones and TVs play a
+  channel in a preview (phones: the top of Live and of the Guide; TV: the Live pane and the Guide band); full screen
+  reuses the stream. Routes declare `video: 'full' | 'box'`; a box route shows no video until it names a box. One
+  Schedule sheet serves Live, the Guide and Search. Groups can be hidden and ordered per source (`Settings.groups`);
+  hidden channels are left out everywhere. Taps open directly (the gate keeps the newest); CH±, ⌃⌄ and recall (`0`,
+  ↺) share one pending target and open once at rest. Catch-up is a new open, not a seek.
+- **Search**: catalog titles, channels (ranked: number > exact > prefix > word > contains), categories, and
+  programmes from `Guide.search` (a lazy title index, now → +24 h, 2+ characters).
 - **Sync** runs in-thread with streaming parsers that yield, on every platform, only while nothing plays.
 
 ## One connection
@@ -52,36 +64,43 @@ Only by **package export conditions**, never by runtime checks on the platform o
 `playback.open(resolve)` is the only way to open a stream. Its rules are in `packages/player/src/types.ts`. In short:
 close and confirm before opening, newest call wins, refusals are never retried, engines never retry by themselves,
 nothing probes or preloads, hidden means closed, a live drop reopens only after a real offline → online change.
-Xtream checks that the account is not full inside `stream()`, which runs after the old stream is closed: a full
-account is refused whoever holds the connection (a panel counts a closed stream for seconds, and nothing tells ours
-from someone else's), and the user is told. A refusal by a `Source.limited` source (IPTV) says the account may be in
-use; others say the server refused the file. Subtitle files of a stream (`Stream.subtitles`, Stremio) are fetched
-only when selected and are not streams. "No transcoding or remuxing" means no server does it: hls.js and mpegts.js
+Xtream's `inUse()` (an API call) runs inside `resolve`, after the close. With _Check the account first_ on (the
+default), a full count asks the user: Retry, Open anyway or Cancel. Off, the panel decides. A panel refusal is shown
+and never retried. A live stream that buffers for 20 s ends as 'network'. The browser's `<video>` reconnects a
+progressive file by itself, sequentially; that is accepted. A refusal by a `Source.limited` source (IPTV) says the
+account may be in use; others say the server refused the file. Subtitle files (`Stream.subtitles`: add-ons,
+Jellyfin) are fetched by the app only when selected and are not streams: shown by the browser on the web, given to
+mpv as a local file on iOS, not yet on Android. "No transcoding or remuxing" means no server does it: hls.js and mpegts.js
 repackage TS for MSE inside the browser, which is how a browser plays TS at all.
 
 ## App
 
 `packages/app/src`: `ui/` (tokens, Focusable, Button, IconButton, Chip, Card, Poster, Row, PosterGrid, FocusList, Line,
-TextField, Sheet, Toast, Facts, HeroArt, EmptyState), `nav/` (stack, Back ladder, `useBack`/`useKey`), `i18n/` (`useStrings({ en, it })`),
+TextField, Sheet, Layer, Header, Segmented, Toast, Facts, HeroArt, EmptyState), `nav/` (stack, Back ladder, `useBack`/`useKey`), `i18n/` (`useStrings({ en, it })`),
 `state/` (settings, sources, user), `play/` (the only caller of `playback.open`), `shell/` (root, menu, routes, screen
 contract, video box), `screens/<id>/` (one folder per screen). A piece two screens need lives in `ui/`.
 
 - A screen module default-exports `(props: ScreenProps) => ReactElement` (`shell/screen.ts`): `params`, `saved` and
   `save(state)` (restore state lives in the nav entry). Only the top screen is mounted; its box starts after the rail.
 - Focus is norigin everywhere. Screen keys go through `platform.onKey` (newest first, before norigin); the shell's Back
-  ladder is the oldest handler: pop, then the menu, then the exit prompt. Lists and rows move by position (norigin
+  ladder is the oldest handler: pop, then the menu, then the exit prompt. Overlays (`ui/Layer`: every Sheet and
+  Dialog) cover the menu and the video and are modal: their key handler answers `'focus'`, so the screen below sees
+  no key (`pass` lets CH± through the account dialog). Lists and rows move by position (norigin
   `nextFocusResolver`, no geometry search). Key rest (`ui/keyRest.ts`, fed by `platform.watchKeys`, which sees every
-  key and repeat) is 120 ms without a key; an image gets a new source only at rest, and Home mounts the rows beyond
-  the view only once it rests.
-- Shells call `configure({ tmdbKey, fontFamily, cssTransitions })` before mounting `App`.
-- The one VideoSurface fills the screen under a screen with video; a screen can name a box for it instead
-  (`useVideoBox`, Live's preview).
-- `pnpm e2e`: user-like Playwright tests of the web build (keys at 1920×1080, taps at 390×844), offline against
+  key and repeat) is 120 ms without a key. Images draw through `platform`'s `Picture` (expo-image on native, a plain
+  `<img>` on web and TV) and `platform.prefetchImages`; an image gets a new source only at key rest, and failed URLs
+  are remembered for 10 min. Home mounts the rows beyond the view at rest for keys, at once on touch.
+- Forms are full-screen pages (`Route.menu` per entry). `KeyboardAvoidingView` (padding) wraps the form and the layer.
+- Shells call `configure({ tmdbKey, version, fontFamily, cssTransitions, fontsReady })` before mounting `App`.
+- The one VideoSurface fills the screen under a `'full'` route; a `'box'` route names a box for it (`useVideoBox`).
+- `pnpm e2e`: user-like Playwright tests of the web build in Chromium (keys at 1920×1080, taps at 390×844);
+  `pnpm e2e:iphone` runs the `@phone` ones in WebKit as an iPhone 14 (touch). Offline against
   `tests/iptv-mock` (panel, playlists, streams, TMDB and Cinemeta answers), `tests/stremio-mock` and
   `tests/jellyfin-mock`: every kind of source added by hand and played (Stalker only in unit tests).
 - `pnpm perf`: the webOS build (Chrome/68 user agent: slow TV) at CPU throttle 1×, 6×, 20× against the mock at scale
   `user`: key → second frame p90 (budgets 50 ms at 1×, 100 ms at 6×), mounted cells, image requests during a held key,
-  warm start. Not part of `pnpm e2e` or `pnpm check`.
+  warm start, Live search typing and the Guide band; `loading.spec.ts`: cold and warm start, fling and title tap on a
+  phone, behind a local HTTPS front with the HTTP cache on. Not part of `pnpm e2e` or `pnpm check`.
 
 ## Web targets
 

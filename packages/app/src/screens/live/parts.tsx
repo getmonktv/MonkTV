@@ -432,6 +432,7 @@ export function GroupSheet({
       {entries.length > FILTER_FROM ? (
         <TextField
           label={t.filterCategories}
+          hideLabel
           value={q}
           onChangeText={setQ}
           placeholder={t.filterCategories}
@@ -528,7 +529,7 @@ export function EmptyLive({
             icon: 'plus',
             focusKey: 'live-add',
             testID: 'live-add',
-            onPress: () => nav.push('settings', { page: 'sources' }),
+            onPress: () => nav.push('settings', { page: 'add' }),
           }}
         />
       </View>

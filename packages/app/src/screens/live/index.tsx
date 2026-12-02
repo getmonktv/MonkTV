@@ -527,6 +527,7 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
             <View style={{ paddingHorizontal: 16 }}>
               <TextField
                 label={t.searchIn.replace('{category}', label)}
+                hideLabel
                 value={filter}
                 onChangeText={setFilter}
                 placeholder={t.searchIn.replace('{category}', label)}

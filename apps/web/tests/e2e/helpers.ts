@@ -1,5 +1,5 @@
 // What the tests share: the app opened offline, a remote's keys, the mock's counters and screenshots.
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -32,21 +32,24 @@ const art = (url: string): string => {
   );
 };
 
+/** Answers a catalog request from the mock. The app may cancel it meanwhile (it left the screen): then nobody waits
+ *  for the answer, and a failed fetch reaches the app as a failed request. */
+async function forward(r: Route, url: string): Promise<void> {
+  try {
+    await r.fulfill({ response: await r.fetch({ url }) });
+  } catch {
+    await r.abort().catch(() => undefined);
+  }
+}
 /** No real network: TMDB and Cinemeta go to the mock, images are drawn locally (logos fail, so names show), anything
  *  else off this machine is refused. */
 export async function offline(page: Page): Promise<void> {
   const ctx = page.context();
-  await ctx.route(/^https:\/\/api\.themoviedb\.org\/3\//, async (r) =>
-    r.fulfill({
-      response: await r.fetch({ url: r.request().url().replace('https://api.themoviedb.org/3/', `${mock()}/tmdb/3/`) }),
-    }),
+  await ctx.route(/^https:\/\/api\.themoviedb\.org\/3\//, (r) =>
+    forward(r, r.request().url().replace('https://api.themoviedb.org/3/', `${mock()}/tmdb/3/`)),
   );
-  await ctx.route(/^https:\/\/v3-cinemeta\.strem\.io\//, async (r) =>
-    r.fulfill({
-      response: await r.fetch({
-        url: r.request().url().replace('https://v3-cinemeta.strem.io/', `${mock()}/cinemeta/`),
-      }),
-    }),
+  await ctx.route(/^https:\/\/v3-cinemeta\.strem\.io\//, (r) =>
+    forward(r, r.request().url().replace('https://v3-cinemeta.strem.io/', `${mock()}/cinemeta/`)),
   );
   await ctx.route(/^https:\/\/(image\.tmdb\.org|images\.metahub\.space)\//, (r) => {
     const url = r.request().url();

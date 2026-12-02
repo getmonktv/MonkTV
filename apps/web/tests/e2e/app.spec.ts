@@ -468,13 +468,11 @@ test.describe('phone', () => {
     await page.getByTestId('menu-live').click();
     const rows = page.locator('[data-testid^="live-row-"]');
     await expect(rows.first()).toBeVisible({ timeout: 30_000 });
+    // A tap plays in the preview at the top of Live, not full screen.
     await rows.nth(0).click();
-    await expect(page.getByTestId('screen-player')).toBeVisible();
+    await expect(page.getByTestId('live-preview')).toBeVisible();
     await expectVideoPlays(page, 1);
-    if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
-      await page.getByTestId('player-tap').click();
-    await page.getByTestId('player-back').click();
-    await expect(page.getByTestId('screen-live')).toBeVisible();
+    await expect(page.getByTestId('screen-player')).toHaveCount(0);
     await rows.nth(1).click();
     await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
     const boxes = await Promise.all(
@@ -490,16 +488,24 @@ test.describe('phone', () => {
     // Stacked, full width.
     expect(boxes[1]!.y).toBeGreaterThan(boxes[0]!.y + boxes[0]!.height - 1);
     expect(boxes[2]!.y).toBeGreaterThan(boxes[1]!.y + boxes[1]!.height - 1);
-    // Over the video: the centre of the screen belongs to the dialog's layer.
-    expect(
-      await page.evaluate(() => !!document.elementFromPoint(195, 60)?.closest('[data-testid="inuse-dialog"]')),
-    ).toBe(true);
+    // Over the video and the tabs: the preview's and the Home tab's points belong to the dialog's layer.
+    const video = (await page.getByTestId('live-preview').boundingBox())!;
+    const tab = (await page.getByTestId('menu-home').boundingBox())!;
+    for (const [x, y] of [
+      [video.x + video.width / 2, video.y + video.height / 2],
+      [tab.x + tab.width / 2, tab.y + tab.height / 2],
+    ])
+      expect(
+        await page.evaluate(
+          ([x, y]) => !!document.elementFromPoint(x!, y!)?.closest('[data-testid="inuse-dialog"]'),
+          [x, y],
+        ),
+      ).toBe(true);
     expect((await stats()).streamOpens).toBe(1);
     await shot(page, '11p-inuse-phone');
     await page.getByTestId('inuse-open').click();
-    await expect(page.getByTestId('screen-player')).toContainText('Your provider refused the stream', {
-      timeout: 15_000,
-    });
+    await expect(page.getByTestId('live-failure')).toContainText('may be in use', { timeout: 15_000 });
+    await expect(page.getByTestId('screen-player')).toHaveCount(0);
     expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
   });
 });

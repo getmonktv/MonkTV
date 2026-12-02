@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Catalog, Row, Title } from '@monktv/catalog';
-import { WALK, cachedRows, loadedRows, mountedRows } from './cache';
+import { WALK, cachedRows, loadedRows, mountedRows } from './model';
 
 const t = (n: number): Title => ({ id: `tmdb:movie:${n}`, type: 'movie', name: `Movie ${n}` });
 const sorted = (s: Set<number>): number[] => [...s].sort((a, b) => a - b);

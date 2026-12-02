@@ -22,8 +22,9 @@ test('a live channel that stops sending ends after 20 s as "no answer", with Try
 }) => {
   await openApp(page);
   await resetStats();
-  // The panel sends 3 s of the channel, then nothing, and keeps the connection open.
-  await addPanel(page, 'click', 'tsstall=3000');
+  // The panel sends for 3 s, then nothing, and keeps the connection open. At about the stream's own rate (1 Mbps, the
+  // fixture is 0.9): with the mock's default 4 Mbps those 3 s would hold ~18 s of picture.
+  await addPanel(page, 'click', 'tsstall=3000;drip=1000');
   await openSection(page, 'search');
   await page.getByTestId('search-input').fill('Aurora');
   await page.getByTestId('search-ch-0').click();
@@ -44,6 +45,9 @@ test('a live channel that stops sending ends after 20 s as "no answer", with Try
     .toBe(0);
   await expect(page.getByTestId('player-error')).toHaveCount(0);
   expect((await stats()).inFlight.streams).toBe(1);
+  // 3 s into the wait the user is told why the picture stands still.
+  await expect(page.getByTestId('player-waiting')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('player-waiting')).toHaveText('Waiting for the stream…');
   await shot(page, 'player-waiting');
 
   // 20 s without a picture: the stream is closed and the user is told, with Try again ready for OK.

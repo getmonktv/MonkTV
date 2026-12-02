@@ -38,6 +38,18 @@ describe('addSource', () => {
     expect((await add({ url: `${m.url}/lists/catalog.m3u` })).name).toBe('Playlist');
   });
 
+  it("a new link for a source keeps its id and the user's guide shift", async () => {
+    const a = await add({ url: `${m.url}/lists/plain.m3u` });
+    await (
+      await openSource(a)
+    ).setGuideShift!(90);
+    const r = await addSource({ url: `${m.url}/lists/catalog.m3u` }, signal(), a.id);
+    expect('entry' in r && r.entry.id).toBe(a.id);
+    expect(await (await openSource(a)).guideShift!()).toBe(90);
+    await removeSource(a.id);
+    expect(await platform.kv.get(`src:${a.id}:guideShift`)).toBeUndefined();
+  });
+
   it('rejects a missing list, and stream links without any request', async () => {
     expect(await reason(addSource({ url: `${m.url}/lists/missing.m3u` }, signal()))).toBe('not-a-source');
     m.reset();

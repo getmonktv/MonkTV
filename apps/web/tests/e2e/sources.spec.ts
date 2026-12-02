@@ -56,9 +56,12 @@ test('S1. a playlist by link, with a guide link: it syncs, the guide fills, a ch
   await page.getByTestId('menu-guide').click();
   await expect(page.getByTestId('guide-row-0')).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1000);
-  // Most rows show programmes (a few channels of the fixture have no guide id).
+  // The guide filled: the channels the mock's guide lists programmes for show them (most fixture channels have none,
+  // and say "No guide"). The first one, Aurora Uno, is listed.
   const rows = await page.locator('[data-testid^="guide-row-"]').allInnerTexts();
-  expect(rows.filter((r) => !/No guide for this channel/.test(r)).length).toBeGreaterThan(rows.length / 2);
+  expect(rows.filter((r) => !/No guide/.test(r)).length).toBeGreaterThan(1);
+  await expect(page.locator('[data-testid^="guide-cell-0-"]').first()).toBeVisible();
+  await expect(page.getByTestId('guide-row-0')).not.toContainText('No guide');
   await shot(page, 'S1-playlist-guide');
   await page.getByTestId('menu-live').click();
   await page.locator('[data-testid^="live-row-"]').first().click();
