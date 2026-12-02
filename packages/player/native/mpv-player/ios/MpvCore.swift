@@ -93,6 +93,11 @@ final class MpvCore {
   func seek(_ seconds: Double) { command("seek", String(seconds), "absolute", reply: Self.seekReply) }
   func set(_ name: String, _ value: String) { command("set", name, value) } // asynchronous, as all that the main thread calls
 
+  /// A subtitle file on this device, added and selected (mpv's sub-add). Needs a loaded file.
+  func addSubtitle(_ path: String, _ title: String, _ lang: String) {
+    if lang.isEmpty { command("sub-add", path, "select", title) } else { command("sub-add", path, "select", title, lang) }
+  }
+
   /// For HLS, as a list: a comma inside a value must not split it. Before load().
   func setHeaders(_ headers: [String: String]) {
     guard let m = mpv, !headers.isEmpty else { return }

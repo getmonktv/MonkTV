@@ -7,7 +7,7 @@ import type { LiveRow, Lists } from '../core/library';
 import { formatOfExt } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
 import { forget, memo, secretGet, secretSet } from '../core/store';
-import { parseUrl, parseXtreamPath, unseal } from '../core/url';
+import { brand, parseUrl, parseXtreamPath, unseal } from '../core/url';
 import { SourceError } from '../types';
 import type { Programme, Source, SourceEntry } from '../types';
 import { fetchPlaylist } from './parse';
@@ -50,8 +50,10 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   if (HLS_RE.test(head))
     throw new SourceError('not-a-source', 'This link is a single video stream, not a list of channels.');
   if (!/^﻿?\s*#EXT(M3U|INF)/i.test(head)) throw new SourceError('not-a-source', 'This link is not an M3U playlist.');
+  // The playlist's own name, else its host's brand: never the host, which sits next to the credentials.
+  const own = /^#PLAYLIST:[ \t]*([^\r\n]*?)[ \t]*$/im.exec(head)?.[1]?.slice(0, 60).trim();
   const u = parseUrl(saved.url);
-  return { name: u ? u.host : 'Playlist', save: (id) => secretSet(id, saved) };
+  return { name: own || (u && brand(u.host)) || 'Playlist', save: (id) => secretSet(id, saved) };
 }
 
 const pad = (n: number): string => (n < 10 ? `0${n}` : String(n));

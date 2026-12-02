@@ -12,7 +12,7 @@ import { formatOfExt, isSeparator } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
 import { kvGet, kvSet, memo, secretGet, secretSet, state } from '../core/store';
 import type { State } from '../core/store';
-import { parseQuery, parseUrl, seal, unseal } from '../core/url';
+import { brand, parseQuery, parseUrl, seal, unseal } from '../core/url';
 import { isAbort, raceAbort } from '../core/util';
 import { SourceError } from '../types';
 import type { Programme, Source, SourceEntry } from '../types';
@@ -437,7 +437,7 @@ function playable(raw: string, l: Login, endpoint: string): string {
   if (!u || placeholder(url, endpoint))
     throw new StreamError('refused', 'The portal did not answer with a playable link.');
   if (u.origin !== origin && hasIdentity(url, l))
-    throw new StreamError('refused', `The portal's link would send the account to ${u.origin}.`);
+    throw new StreamError('refused', 'The portal’s link points to another server.');
   return url;
 }
 
@@ -455,7 +455,7 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   if (s.macInQuery) l.macInQuery = true;
   const u = parseUrl(l.portal);
   return {
-    name: u ? u.origin.slice(u.scheme.length + 3) : 'Portal',
+    name: (u && brand(u.host)) || 'Portal',
     async save(id) {
       await secretSet(id, l);
       // The first sync goes on with this token.

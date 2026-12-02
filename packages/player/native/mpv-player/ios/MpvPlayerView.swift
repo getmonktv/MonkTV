@@ -1,3 +1,4 @@
+import AVFoundation
 import ExpoModulesCore
 import Libmpv
 import QuartzCore
@@ -66,6 +67,10 @@ final class MpvPlayerView: ExpoView {
   private var lastDuration: CFTimeInterval = 0
   private var duration: Double?
   private var sentDuration: Double?
+  /// Subtitle files the app fetched (an add-on's, a server's): a folder of this view, removed with it.
+  private var subtitles: URL?
+  /// The playback paused for an interruption, to go on when it ends (if iOS says so).
+  private var resumeAfterInterruption = false
 
   required init(appContext: AppContext? = nil) {
     let screen = UIScreen.main, size = screen.nativeBounds.size, scale = screen.nativeScale
@@ -80,12 +85,16 @@ final class MpvPlayerView: ExpoView {
     metal.drawableSize = CGSize(width: (canvas.width * scale).rounded(), height: (canvas.height * scale).rounded())
     layer.addSublayer(metal)
     NotificationCenter.default.addObserver(self, selector: #selector(wentToBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(audioInterrupted(_:)),
+                                           name: AVAudioSession.interruptionNotification,
+                                           object: AVAudioSession.sharedInstance())
   }
 
   deinit {
     NotificationCenter.default.removeObserver(self)
     playlist?.cancel()
     core?.destroy()
+    if let d = subtitles { try? FileManager.default.removeItem(at: d) }
   }
 
   /// iOS suspends the app before JavaScript hears of it, and the stream would stay open: it is closed here, in the time
@@ -99,6 +108,26 @@ final class MpvPlayerView: ExpoView {
     let end = { if task != .invalid { app.endBackgroundTask(task); task = .invalid } }
     task = app.beginBackgroundTask(withName: "close the stream", expirationHandler: end)
     stop { _ in end() }
+  }
+
+  /// A call, Siri or an alarm takes the audio: iOS stops mpv's audio unit without mpv knowing, and starting it while
+  /// interrupted fails. So mpv pauses; when it ends the session is made active again, and playback goes on only if iOS
+  /// says so and nobody paused it meanwhile.
+  @objc private func audioInterrupted(_ n: Notification) {
+    guard started, !stopped, let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+          let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+    switch type {
+    case .began:
+      resumeAfterInterruption = !paused
+      setPaused(true)
+    case .ended:
+      let options = (n.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt).map(AVAudioSession.InterruptionOptions.init(rawValue:)) ?? []
+      try? AVAudioSession.sharedInstance().setActive(true)
+      if resumeAfterInterruption, options.contains(.shouldResume) { setPaused(false) }
+      resumeAfterInterruption = false
+    @unknown default:
+      break
+    }
   }
 
   override func layoutSubviews() {
@@ -147,29 +176,54 @@ final class MpvPlayerView: ExpoView {
           return self.onFailure(["kind": "notMedia"])
         }
         let base = p.location ?? s.uri
-        self.play(s, Self.variant(text, base: base) ?? base)
+        switch Self.pick(text, base: base) {
+        case .media: self.play(s, base)
+        case .variant(let url): self.play(s, url)
+        case .separateAudio: self.onFailure(["kind": "separateAudio"])
+        }
       }
     }
   }
 
-  /// The variant of a master playlist with the highest bandwidth; nil for a media playlist, or for a master with
-  /// separate audio or subtitle playlists (only FFmpeg's demuxer joins them, so it gets the master).
-  private static func variant(_ text: String, base: String) -> String? {
-    var best: (bandwidth: Int, uri: String)?
-    var pending: Int?
+  /// What mpv gets for an HLS playlist.
+  private enum Pick: Equatable { case media, variant(String), separateAudio }
+
+  /// An attribute of a playlist tag, without its quotes.
+  private static func attr(_ line: String, _ name: String) -> String? {
+    guard let r = line.range(of: "[:,]\(name)=(\"[^\"]*\"|[^,]*)", options: .regularExpression) else { return nil }
+    let v = line[r].dropFirst(name.count + 2) // the separator, the name and "="
+    return v.hasPrefix("\"") ? String(v.dropFirst().dropLast()) : String(v)
+  }
+
+  /// A media playlist as it is. A master: its variant with the highest bandwidth, alone (subtitle renditions and other
+  /// languages are left out: FFmpeg's demuxer would read every rendition and the first segment of each, a probe). A
+  /// variant whose sound is a playlist of its own cannot be given alone: refused.
+  private static func pick(_ text: String, base: String) -> Pick {
+    var best: (bandwidth: Int, uri: String, audio: String?)?
+    var pending: (bandwidth: Int, audio: String?)?
+    var separate: [String: Bool] = [:] // AUDIO group → the rendition that plays (DEFAULT=YES, else the first) has a URI
+    var hasDefault = Set<String>()
     for raw in text.components(separatedBy: .newlines) {
       let line = raw.trimmingCharacters(in: .whitespaces)
-      if line.hasPrefix("#EXT-X-MEDIA:"), line.contains("URI=") { return nil }
-      if line.hasPrefix("#EXT-X-STREAM-INF:") {
-        let bw = line.range(of: "[:,]BANDWIDTH=[0-9]+", options: .regularExpression).map { line[$0].split(separator: "=")[1] }
-        pending = bw.flatMap { Int($0) } ?? 0
-      } else if let b = pending, !line.isEmpty, !line.hasPrefix("#") {
-        if best == nil || b > best!.bandwidth { best = (b, line) }
+      if line.hasPrefix("#EXT-X-MEDIA:") {
+        guard attr(line, "TYPE") == "AUDIO", let g = attr(line, "GROUP-ID") else { continue }
+        if attr(line, "DEFAULT") == "YES", !hasDefault.contains(g) {
+          hasDefault.insert(g)
+          separate[g] = attr(line, "URI") != nil
+        } else if separate[g] == nil {
+          separate[g] = attr(line, "URI") != nil
+        }
+      } else if line.hasPrefix("#EXT-X-STREAM-INF:") {
+        pending = (attr(line, "BANDWIDTH").flatMap { Int($0) } ?? 0, attr(line, "AUDIO"))
+      } else if let p = pending, !line.isEmpty, !line.hasPrefix("#") {
+        if best == nil || p.bandwidth > best!.bandwidth { best = (p.bandwidth, line, p.audio) }
         pending = nil
       }
     }
-    guard let uri = best?.uri else { return nil }
-    return URL(string: uri, relativeTo: URL(string: base))?.absoluteString
+    guard let b = best else { return .media }
+    if let g = b.audio, separate[g] == true { return .separateAudio }
+    guard let url = URL(string: b.uri, relativeTo: URL(string: base))?.absoluteString else { return .media }
+    return .variant(url)
   }
 
   private func play(_ s: MpvSource, _ url: String) {
@@ -206,6 +260,20 @@ final class MpvPlayerView: ExpoView {
   func setPaused(_ v: Bool) { paused = v }
   func seek(_ seconds: Double) { core?.seek(seconds) }
   func select(_ type: String, _ id: String) { if type == "aid" || type == "sid" { core?.set(type, id) } }
+
+  /// Writes a WebVTT text that JavaScript fetched and gives it to mpv, which reads the local file (no request) and
+  /// selects it. `name` (x0, x1…) names the file: mpv's track-list shows it as external-filename.
+  func addSubtitle(_ text: String, _ name: String, _ title: String, _ lang: String) throws {
+    guard let c = core, !stopped, stopping == nil,
+          name.range(of: "^x[0-9]{1,3}$", options: .regularExpression) != nil else { return }
+    let dir = subtitles ?? FileManager.default.temporaryDirectory
+      .appendingPathComponent("subtitles-\(UUID().uuidString)", isDirectory: true)
+    subtitles = dir
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let file = dir.appendingPathComponent("\(name).vtt")
+    try text.write(to: file, atomically: true, encoding: .utf8)
+    c.addSubtitle(file.path, title, lang)
+  }
 
   /// True once mpv has ended the file and its requests are closed; false when that takes over 3 s (then nothing else may
   /// be opened). Every caller gets the same answer.

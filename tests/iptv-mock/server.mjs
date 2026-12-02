@@ -6,6 +6,7 @@
 //   redirect=cross-host|http-edge  scale=small|user|huge  adult=1  outputs=empty|lying  maxcons=<N>  profile=0|1|2  hlsidle=<ms>
 //   Stalker: ep, hop, hint, macq, cookie, login, device, rotate, expire, noall, nosec, repeat, total, link, with on=<type.action>: body, code, to2
 //   tslag=<ms> (a closed TS/progressive stream stays counted that long, like a real panel's release lag)
+//   tsstall=<ms> (a live TS stops sending after that long and keeps its socket open, like a stuck panel)
 // Routes: /get.php /player_api.php /xmltv.php (optionally under /panel), /live|movie|series|timeshift/U/P/…,
 // short /U/P/ID, /play/live.php, /streaming/timeshift.php, /hlsr/<seg>, /media/<file>, /stalker_portal/server/load.php,
 // /portal.php, /c/, /stalker_portal/c/, /lists/*.m3u, /tmdb/3/*, /cinemeta/*, /subs/*, /logos/*, /__stats, /__reset, /__drop[?down=<ms>].
@@ -364,6 +365,7 @@ export async function startMock(o = {}) {
     res.writeHead(200, { 'Content-Type': 'video/mp2t', 'Cache-Control': 'no-store' });
     if (req.method === 'HEAD') return res.end();
     const perTick = Math.floor((Number(t.drip ?? 4000) * 1000) / 8 / 20);
+    const stallAt = t.tsstall ? Date.now() + Number(t.tsstall) : Infinity;
     let off = 0,
       burst = 512 * 1024,
       closed = false,
@@ -376,7 +378,7 @@ export async function startMock(o = {}) {
     };
     res.on('close', stop);
     const tick = () => {
-      if (closed) return;
+      if (closed || Date.now() > stallAt) return; // stalled: nothing more is sent, the socket stays open
       let n = burst || perTick;
       burst = 0;
       let ok = true;
@@ -742,6 +744,7 @@ export async function startMock(o = {}) {
       const b = fx.base;
       const body = [
         '#EXTM3U',
+        '#PLAYLIST:Mock Plain TV',
         `#EXTINF:-1 tvg-id="plain.one" tvg-logo="${b}/logos/a/plain1.png" group-title="Plain",Plain One`,
         `${b}/media/live.ts`,
         `#EXTINF:-1 tvg-id="plain.hls" group-title="Plain",Plain HLS`,

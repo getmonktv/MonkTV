@@ -3,6 +3,7 @@
 import { requireNativeView } from 'expo';
 import { type ComponentType, createElement, type Ref, useEffect, useLayoutEffect, useRef } from 'react';
 import { httpError } from '../gate';
+import { fetchSubtitle, sidecarTracks } from '../subtitles';
 import { StreamError, type Track } from '../types';
 import type { NativeVideo, VideoProps } from './engine';
 
@@ -10,6 +11,8 @@ interface MpvRef {
   setPaused(p: boolean): Promise<void>;
   seek(s: number): Promise<void>;
   select(type: 'aid' | 'sid', id: string): Promise<void>;
+  /** Writes the WebVTT text to a file of the view and adds it to mpv, selected. `name` (x0, x1…) names the file. */
+  addSubtitle(text: string, name: string, title: string, lang: string): Promise<void>;
   stop(): Promise<boolean>;
 }
 type On<T> = (e: { nativeEvent: T }) => void;
@@ -31,10 +34,16 @@ interface MpvTrack {
   title?: string;
   lang?: string;
   selected?: boolean;
+  /** A file added with sub-add, and its path (mpv's track-list/N/external-filename). */
+  external?: boolean;
+  'external-filename'?: string;
 }
+/** The subtitle files MpvPlayerView writes: x0.vtt, x1.vtt… */
+const OWN = /\/(x\d{1,3})\.vtt$/;
 
 /** `kind` from MpvPlayerView: http (with the status when the log gave it), notMedia, media (not of a known format),
- *  player or source (cannot play it), stillOpen, tls, network (no answer: DNS, refused connection, timeout). */
+ *  player or source (cannot play it), separateAudio (an HLS variant whose sound is a playlist of its own), stillOpen,
+ *  tls, network (no answer: DNS, refused connection, timeout). */
 export function failure(kind: string, status?: number): StreamError {
   if (kind === 'http' && status) return httpError(status);
   if (kind === 'http') return new StreamError('refused', 'The server refused the stream');
@@ -43,6 +52,11 @@ export function failure(kind: string, status?: number): StreamError {
     return new StreamError('network', 'The previous stream did not close, so this one was not opened');
   if (kind === 'source' || kind === 'player')
     return new StreamError('unsupported', 'This device cannot play the stream');
+  if (kind === 'separateAudio')
+    return new StreamError(
+      'unsupported',
+      'The stream keeps its sound in a separate playlist, which this device cannot join',
+    );
   return new StreamError(
     'network',
     kind === 'tls' ? 'The secure connection failed' : 'The server could not be reached',
@@ -67,12 +81,40 @@ function Video(p: VideoProps) {
     at: 0,
     duration: 0,
     audio: [] as Track[],
-    text: [] as Track[],
+    text: sidecarTracks(s.subtitles),
     audioId: undefined as string | undefined,
   }).current;
   const call = (f: (r: MpvRef) => Promise<unknown>) => {
     const r = ref.current;
     if (r) f(r).catch(() => undefined);
+  };
+  const subs = s.subtitles ?? [];
+  const side = useRef({
+    ids: new Map<string, string>(), // x1 → mpv's track id, once the track-list shows the file
+    loads: new Map<string, Promise<string>>(), // fetched once, also when picked again later
+    added: new Set<string>(),
+    ac: new AbortController(),
+  }).current;
+  useEffect(() => () => side.ac.abort(), []);
+  const want = useRef(p.textId);
+  want.current = p.textId;
+  /** The text track the user wants: mpv's own, or a file next to the video (fetched here once, added to mpv once). */
+  const showText = (id: string | null): void => {
+    if (!id || id.charAt(0) !== 'x') return call((r) => r.select('sid', id ?? 'no'));
+    const known = side.ids.get(id);
+    if (known) return call((r) => r.select('sid', known));
+    const sub = subs[Number(id.slice(1))];
+    if (!sub || side.added.has(id)) return; // added: mpv selects it itself
+    let load = side.loads.get(id);
+    if (!load) side.loads.set(id, (load = fetchSubtitle(sub, side.ac.signal)));
+    load.then(
+      (text) => {
+        if (want.current !== id || side.added.has(id)) return;
+        side.added.add(id);
+        call((r) => r.addSubtitle(text, id, sub.label || sub.language || id, sub.language ?? ''));
+      },
+      () => undefined, // as on the web: the choice stays, without text
+    );
   };
   // Every seek is answered, also one mpv refused: the gate sends the next seek only after it.
   const seeked = () => {
@@ -99,7 +141,7 @@ function Video(p: VideoProps) {
     if (p.audioId !== undefined) call((r) => r.select('aid', p.audioId!));
   }, [p.audioId]);
   useEffect(() => {
-    if (now.loaded) call((r) => r.select('sid', p.textId ?? 'no'));
+    if (now.loaded) showText(p.textId);
   }, [p.textId]);
   const ev = p.onEvent;
   const status = () => ev({ type: 'status', status: now.paused ? 'paused' : 'playing' });
@@ -114,7 +156,7 @@ function Video(p: VideoProps) {
         if (!now.loaded) {
           now.loaded = true;
           ev({ type: 'ready', duration: now.duration, position: now.at, audio: now.audio, text: now.text });
-          if (p.textId !== null) call((r) => r.select('sid', p.textId!));
+          if (p.textId !== null) showText(p.textId); // sub-add needs a loaded file
         } else seeked();
         status();
       } else if (state === 'paused' || state === 'resumed') {
@@ -137,16 +179,19 @@ function Video(p: VideoProps) {
     },
     onTracks: ({ nativeEvent: { json } }) => {
       const all = JSON.parse(json) as MpvTrack[];
+      const own = (t: MpvTrack) => t.type === 'sub' && !!t.external && OWN.test(t['external-filename'] ?? '');
       const of = (type: string): Track[] =>
         all
-          .filter((t) => t.type === type)
+          .filter((t) => t.type === type && !own(t))
           .map((t) => ({
             id: String(t.id),
             label: t.title || t.lang || `Track ${t.id}`,
             ...(t.lang ? { language: t.lang } : {}),
           }));
+      for (const t of all) if (own(t)) side.ids.set(OWN.exec(t['external-filename']!)![1]!, String(t.id));
       now.audio = of('audio');
-      now.text = of('sub');
+      // A file added here stays listed once, under its own id (x0…), not again under mpv's.
+      now.text = of('sub').concat(sidecarTracks(subs));
       const sel = all.find((t) => t.type === 'audio' && t.selected);
       if (now.loaded)
         ev({ type: 'tracks', audio: now.audio, text: now.text, ...(sel ? { audioId: String(sel.id) } : {}) });

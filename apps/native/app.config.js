@@ -30,7 +30,8 @@ module.exports = {
     },
   },
   plugins: [
-    ...(tv ? [['@react-native-tvos/config-tv', { isTV: true }]] : []),
+    // The Android TV launcher banner (320×180). Fire TV ignores it: its store listing sets one.
+    ...(tv ? [['@react-native-tvos/config-tv', { isTV: true, androidTVBanner: './assets/tv_banner.png' }]] : []),
     ['expo-splash-screen', { backgroundColor: INK, image: './assets/icon.png', imageWidth: 120 }],
     // The root view is ink too: no white flash between the splash and the first screen.
     'expo-system-ui',

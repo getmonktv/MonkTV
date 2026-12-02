@@ -1,6 +1,8 @@
 package tv.monk.streams
 
+import android.content.pm.ApplicationInfo
 import androidx.annotation.OptIn
+import androidx.media3.common.util.Log as Media3Log
 import androidx.media3.common.util.UnstableApi
 import com.brentvatne.react.ReactNativeVideoManager
 import expo.modules.kotlin.exception.Exceptions
@@ -22,6 +24,11 @@ class StreamConnectionsModule : Module() {
 
     OnCreate {
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      // Media3 logs errors with their causes, and a cause can name the server (an unreachable host). Release builds log
+      // nothing from it; react-native-video's own log stays at its default level (warnings, none with URLs).
+      if ((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
+        Media3Log.setLogLevel(Media3Log.LOG_LEVEL_OFF)
+      }
       connections = StreamConnections(context.applicationContext).also { ReactNativeVideoManager.getInstance().registerPlugin(it) }
     }
 

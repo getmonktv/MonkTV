@@ -29,7 +29,8 @@ const streamRequests = (): number => m.stats().streamOpens;
 describe('addSource', () => {
   it('server and login: one API request, no stream', async () => {
     const e = await add({ url: m.url.replace('http://', ''), user: U, pass: P });
-    expect(e).toMatchObject({ kind: 'xtream', name: m.url.slice(7), enabled: true });
+    // Named by the host's brand, and localhost has none: never the host and port, which sit next to the login.
+    expect(e).toMatchObject({ kind: 'xtream', name: 'Xtream', enabled: true });
     expect(m.stats().apiByAction).toEqual({ auth: 1 });
     expect(streamRequests()).toBe(0);
   });

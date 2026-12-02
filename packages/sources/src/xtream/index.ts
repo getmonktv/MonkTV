@@ -9,7 +9,7 @@ import type { EpisodeRow, LiveRow, Lists, MovieRow, SeriesRow } from '../core/li
 import { formatOfExt, isSeparator } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
 import { forget, kvGet, kvSet, memo, secretGet, secretSet } from '../core/store';
-import { parseUrl } from '../core/url';
+import { brand, parseUrl } from '../core/url';
 import { isAbort, serverClock, timeshiftStart } from '../core/util';
 import type { ServerClock } from '../core/util';
 import { SourceError } from '../types';
@@ -85,7 +85,8 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   const ui = account(j);
   const u = parseUrl(login.base);
   return {
-    name: u ? u.origin.slice(u.scheme.length + 3) : 'Xtream',
+    // player_api names no provider (user_info.message is free text, often an advert).
+    name: (u && brand(u.host)) || 'Xtream',
     async save(id) {
       await secretSet(id, login);
       await kvSet(id, 'clock', clockOf(j));

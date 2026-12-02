@@ -3,6 +3,7 @@
 import type HlsType from 'hls.js';
 import type { ErrorData, LoaderConfig, LoadPolicy } from 'hls.js';
 import { type Engine, type EngineEvent, httpError, notMedia } from '../gate';
+import { fetchSubtitle, sidecarTracks } from '../subtitles';
 import { StreamError } from '../types';
 import type { Format, Stream, Subtitle, Support, Track } from '../types';
 
@@ -220,7 +221,7 @@ function mpegtsFailure(type: unknown, detail: unknown, info: unknown): StreamErr
 // ---------- <video> ----------
 // <video> hides the HTTP status. It also reconnects by itself after a drop (measured in Chromium and WebKit, ~300 ms
 // later, with a range request from where it stopped) and cannot be told not to: a refusal of that reconnect arrives as
-// a network error. Only reading files through MSE with our own loader would avoid it.
+// a network error. An MSE loader of our own was rejected (docs/handoff.md).
 function videoFailure(v: HTMLVideoElement, loaded: boolean): StreamError {
   const code = v.error?.code;
   if (code === 3 || (!loaded && /NO_SUPPORTED_STREAMS|codec/i.test(v.error?.message ?? '')))
@@ -239,36 +240,7 @@ function videoFailure(v: HTMLVideoElement, loaded: boolean): StreamError {
 
 // ---------- sidecar subtitles ----------
 // One <track> per file, without a source until it is selected: then the file is fetched once, turned into WebVTT and
-// given as a blob. They are removed with the stream. A subtitle file is not the media stream: no connection rule applies.
-const SUB_MAX = 5 * 1024 * 1024;
-
-/** SubRip (or WebVTT) text as WebVTT. */
-export function toVtt(text: string): string {
-  const t = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  if (/^WEBVTT/.test(t)) return t;
-  return `WEBVTT\n\n${t.replace(/(\d{1,2}:\d{2}:\d{2}),(\d{1,3})/g, '$1.$2').replace(/\{\\[^}]*\}/g, '')}`;
-}
-
-async function fetchSubtitle(sub: Subtitle, signal: AbortSignal): Promise<string> {
-  const res = await fetch(sub.url, {
-    mode: 'cors',
-    credentials: 'omit',
-    cache: 'no-store',
-    referrerPolicy: 'no-referrer',
-    signal,
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const buf = await res.arrayBuffer();
-  if (buf.byteLength > SUB_MAX) throw new Error('too large');
-  let text: string;
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
-  } catch {
-    text = new TextDecoder('windows-1252').decode(buf);
-  }
-  return toVtt(text);
-}
-
+// given as a blob. They are removed with the stream.
 interface Sidecars {
   list: Track[];
   current: string | null;
@@ -291,7 +263,7 @@ function sidecars(v: HTMLVideoElement, subs: Subtitle[] = []): Sidecars {
   });
   const loads = new Map<number, Promise<void>>();
   const me: Sidecars = {
-    list: subs.map((s, i): Track => ({ id: `x${i}`, label: s.label, ...(s.language ? { language: s.language } : {}) })),
+    list: sidecarTracks(subs),
     current: null,
     owns: (t) => els.some((e) => e.track === t),
     select(id) {

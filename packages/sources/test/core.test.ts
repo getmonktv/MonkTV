@@ -6,6 +6,7 @@ import { gzipSync } from 'fflate';
 import { readFileSync, readdirSync } from 'node:fs';
 import { cleanTitle, matchRule, tagsOf, wanted } from '../src/core/match';
 import {
+  brand,
   maskSecrets,
   normalizeInputUrl,
   parseXtreamPath,
@@ -23,7 +24,7 @@ import { CompactGuide } from '../src/xmltv/guide';
 import type { GuideData } from '../src/xmltv/guide';
 import { listSource } from '../src/core/library';
 import { kvSet } from '../src/core/store';
-import { removeSource } from '../src/index';
+import { addSource, removeSource } from '../src/index';
 import { dedupe, ingestGuide, parseXmltv, parseXmltvTime } from '../src/xmltv/index';
 import type { Prog } from '../src/xmltv/index';
 import { get } from '../src/core/http';
@@ -82,10 +83,53 @@ describe('url', () => {
     );
   });
 
+  it("names a host by its owner's registered name, never by the host itself", () => {
+    const table: Array<[string, string | undefined]> = [
+      ['res.example.co.uk', 'Example'],
+      ['res.example.co.ro', 'Example'],
+      ['tv.provider.com.br', 'Provider'],
+      ['line.my-tv.com', 'My tv'],
+      ['my_tv.net:8080', 'My tv'],
+      ['Panel.Example.IT', 'Example'],
+      ['192.168.1.20', undefined],
+      ['[2001:db8::1]', undefined],
+      ['2001:db8::1', undefined],
+      ['localhost', undefined],
+      ['localhost:4100', undefined],
+      ['123.tv', undefined],
+      ['x.com', undefined],
+      ['nas', undefined],
+    ];
+    for (const [host, name] of table) expect(brand(host), host).toBe(name);
+  });
+
   it('gives ids that survive the Xtream → M3U fallback', () => {
     expect(ridOf('http://h/u/p/10003', 'x.it')).toEqual({ rid: '10003', tvg: false });
     expect(ridOf('http://h/a.m3u8', 'x.it')).toEqual({ rid: 'x.it', tvg: true });
     expect(ridOf('http://h/a.m3u8?token=1', undefined)).toEqual(ridOf('http://h/a.m3u8?token=2', undefined));
+  });
+});
+
+describe('adding', () => {
+  it('text that is no link is refused before any request; a bare server name with a port is tried', async () => {
+    const fetch0 = platform.fetch;
+    let fetches = 0;
+    (platform as { fetch: typeof fetch }).fetch = (...a: Parameters<typeof fetch>) => {
+      fetches++;
+      return fetch0(...a);
+    };
+    try {
+      for (const url of ['not a link', 'hello', 'http://bad_host/x.m3u', 'http://exa mple.com/get.php'])
+        await expect(addSource({ url }, signal()), url).rejects.toMatchObject({ reason: 'not-a-source' });
+      expect(fetches).toBe(0);
+      // A panel or a server on the home network: asked for its login, not refused.
+      expect(await addSource({ url: 'nas:8096' }, signal())).toMatchObject({ needs: expect.arrayContaining(['user']) });
+      expect(await addSource({ url: 'http://localhost' }, signal())).toMatchObject({ needs: expect.any(Array) });
+      expect(await addSource({ url: 'http://[::1]:8080' }, signal())).toMatchObject({ needs: expect.any(Array) });
+      expect(fetches).toBe(0);
+    } finally {
+      (platform as { fetch: typeof fetch }).fetch = fetch0;
+    }
   });
 });
 

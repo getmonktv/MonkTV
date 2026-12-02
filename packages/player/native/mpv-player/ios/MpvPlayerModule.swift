@@ -14,6 +14,9 @@ public class MpvPlayerModule: Module {
       AsyncFunction("setPaused") { (v: MpvPlayerView, paused: Bool) in v.setPaused(paused) }
       AsyncFunction("seek") { (v: MpvPlayerView, seconds: Double) in v.seek(seconds) }
       AsyncFunction("select") { (v: MpvPlayerView, type: String, id: String) in v.select(type, id) }
+      AsyncFunction("addSubtitle") { (v: MpvPlayerView, text: String, name: String, title: String, lang: String) in
+        try v.addSubtitle(text, name, title, lang)
+      }
       AsyncFunction("stop") { (v: MpvPlayerView, promise: Promise) in v.stop { promise.resolve($0) } }
     }
   }

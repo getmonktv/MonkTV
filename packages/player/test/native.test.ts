@@ -5,10 +5,31 @@ import { describe, expect, it, vi } from 'vitest';
 import { createPlayback } from '../src/gate';
 import { createNativeEngine, type NativeEvent, type NativeVideo, type VideoProps } from '../src/native/engine';
 import { failure as androidFailure } from '../src/native/video.android';
-import { failure as iosFailure } from '../src/native/video.ios';
+import { failure as iosFailure, video as ios } from '../src/native/video.ios';
 import { type Stream, StreamError } from '../src/types';
 
-vi.mock('expo', () => ({ requireNativeModule: () => ({}), requireNativeView: () => () => null }));
+/** The iOS native view: its last props, and its ref methods as mocks. */
+const mpv = vi.hoisted(() => ({
+  props: undefined as
+    | undefined
+    | { onState(e: { nativeEvent: { state: string } }): void; onTracks(e: { nativeEvent: { json: string } }): void },
+  ref: {
+    setPaused: vi.fn(async () => undefined),
+    seek: vi.fn(async () => undefined),
+    select: vi.fn(async () => undefined),
+    addSubtitle: vi.fn(async () => undefined),
+    stop: vi.fn(async () => true),
+  },
+}));
+vi.mock('expo', async () => {
+  const { forwardRef, useImperativeHandle } = await import('react');
+  const MpvView = forwardRef((props: NonNullable<typeof mpv.props>, ref) => {
+    mpv.props = props;
+    useImperativeHandle(ref, () => mpv.ref);
+    return null;
+  });
+  return { requireNativeModule: () => ({}), requireNativeView: () => MpvView };
+});
 vi.mock('react-native-video', () => ({
   default: () => null,
   SelectedTrackType: { INDEX: 'index', DISABLED: 'disabled' },
@@ -151,6 +172,76 @@ describe('native engine', () => {
   });
 });
 
+describe('iOS subtitle files', () => {
+  const SRT = '1\n00:00:00,000 --> 00:00:02,000\nCiao\n';
+  const film: Stream = {
+    url: 'http://x/movie/1.mp4',
+    format: 'mp4',
+    live: false,
+    subtitles: [
+      { url: 'http://subs/missing.srt', label: 'English', language: 'en', format: 'srt' },
+      { url: 'http://subs/it.srt', label: 'Italiano', language: 'it', format: 'srt' },
+    ],
+  };
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) await tick();
+  };
+
+  it('lists them, fetches one only when picked, adds it to mpv once and selects it by its mpv id after', async () => {
+    const fetches: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        fetches.push(url);
+        return /it\.srt$/.test(url) ? new Response(SRT) : new Response('', { status: 404 });
+      }),
+    );
+    try {
+      const { engine, VideoSurface } = createNativeEngine(ios);
+      createRoot(document.createElement('div')).render(createElement(VideoSurface));
+      await tick();
+      const pb = createPlayback(engine, platform);
+      const r = pb.open(async () => film);
+      await settle();
+      mpv.props!.onState({ nativeEvent: { state: 'playing' } });
+      expect(await r).toEqual({ ok: true });
+      expect(pb.state().text.map((t) => t.id)).toEqual(['x0', 'x1']);
+      expect(fetches).toEqual([]);
+
+      pb.selectText('x1');
+      await settle();
+      expect(fetches).toEqual(['http://subs/it.srt']);
+      expect(mpv.ref.addSubtitle.mock.calls).toEqual([[`WEBVTT\n\n${SRT.replace(/,/g, '.')}`, 'x1', 'Italiano', 'it']]);
+
+      // mpv lists the file it read: shown once, under x1, and known by mpv's id from now on.
+      mpv.props!.onTracks({
+        nativeEvent: {
+          json: JSON.stringify([
+            { id: 1, type: 'audio', selected: true },
+            { id: 3, type: 'sub', title: 'Embedded', lang: 'fr' },
+            { id: 7, type: 'sub', title: 'Italiano', external: true, 'external-filename': '/tmp/subtitles-1/x1.vtt' },
+          ]),
+        },
+      });
+      expect(pb.state().text.map((t) => t.id)).toEqual(['3', 'x0', 'x1']);
+
+      pb.selectText('x0'); // a 404: no text, nothing thrown, the choice stays
+      await settle();
+      expect(fetches).toEqual(['http://subs/it.srt', 'http://subs/missing.srt']);
+      pb.selectText('x1');
+      await settle();
+      expect(mpv.ref.select).toHaveBeenLastCalledWith('sid', '7');
+      expect(mpv.ref.addSubtitle).toHaveBeenCalledTimes(1);
+      expect(fetches.length).toBe(2);
+      pb.selectText('3');
+      await settle();
+      expect(mpv.ref.select).toHaveBeenLastCalledWith('sid', '3');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('native failures', () => {
   // The shape react-native-video 6.19.3 sends (VideoEventEmitter.kt): the status is only in the stack trace.
   const rnv = (code: number, cause = '') => ({
@@ -178,5 +269,7 @@ describe('native failures', () => {
     expect(iosFailure('http', 458)).toMatchObject({ reason: 'refused', status: 458 });
     expect(iosFailure('http')).toMatchObject({ reason: 'refused' });
     expect(iosFailure('player')).toMatchObject({ reason: 'unsupported' });
+    // An HLS variant whose sound is a playlist of its own: refused before mpv reads anything (no probe).
+    expect(iosFailure('separateAudio')).toMatchObject({ reason: 'unsupported', detail: /separate playlist/ });
   });
 });

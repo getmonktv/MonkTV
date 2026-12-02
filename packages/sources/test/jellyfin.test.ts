@@ -9,7 +9,7 @@ import { add, kvWrites, signal } from './helpers';
 
 interface JfMock {
   url: string;
-  stats: { signIn: number; signInRejected: number; stream: number };
+  stats: { signIn: number; signInRejected: number; stream: number; item: number; subtitle: number };
   requests: string[];
   transcodeUrls: string[];
   close(): Promise<void>;
@@ -99,13 +99,17 @@ describe('a signed-in server', () => {
 
   it('streams the original file: header on native, ApiKey on web', async () => {
     const id = movieId(12);
+    const items = jf.stats.item;
     const s = await src.stream(`${id}.mp4`, signal());
     expect(s).toEqual({
       url: `${jf.url}/Videos/${id}/stream?static=true&mediaSourceId=${id}`,
       format: 'mp4',
       live: false,
       headers: { Authorization: expect.stringMatching(/^MediaBrowser .*Token="/) },
+      subtitles: expect.any(Array),
     });
+    // One API call for the item; the stream itself is not opened.
+    expect(jf.stats.item).toBe(items + 1);
     expect(jf.stats.stream).toBe(0);
     const res = await fetch(s.url, { headers: s.headers });
     expect(res.status).toBe(200);
@@ -118,5 +122,36 @@ describe('a signed-in server', () => {
     } finally {
       web(false);
     }
+  });
+
+  it('lists the external text subtitle files of the first media source, not the embedded ones', async () => {
+    const id = movieId(12);
+    const s = await src.stream(`${id}.mp4`, signal());
+    const token = /Token="([^"]+)"/.exec(s.headers!.Authorization!)![1]!;
+    expect(s.subtitles).toEqual([
+      {
+        url: `${jf.url}/Videos/${id}/${id}/Subtitles/2/0/Stream.srt?ApiKey=${token}`,
+        label: 'Italiano',
+        format: 'srt',
+        language: 'ita',
+      },
+    ]);
+    // Fetched only when the user picks it (the player does that): here by hand, to check the answer.
+    expect(jf.stats.subtitle).toBe(0);
+    const res = await fetch(s.subtitles![0]!.url);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toMatch(/^1\n00:00:00,000 --> 00:01:00,000\nSottotitolo di prova\n/);
+  });
+
+  it("asks for the item's first media source, whose id may differ from the item's", async () => {
+    const id = movieId(14);
+    const msid = `d${'0'.repeat(30)}e`;
+    const s = await src.stream(`${id}.mp4`, signal());
+    expect(s.url).toBe(`${jf.url}/Videos/${id}/stream?static=true&mediaSourceId=${msid}`);
+    expect(s.subtitles![0]!.url).toContain(`/Videos/${id}/${msid}/Subtitles/2/0/Stream.srt?`);
+  });
+
+  it('an item the server no longer has is not-found, not a network failure', async () => {
+    await expect(src.stream(`${movieId(999)}.mp4`, signal())).rejects.toMatchObject({ reason: 'not-found' });
   });
 });

@@ -434,6 +434,35 @@ describe('toggles', () => {
     expect(tl[0]!.t1! - tl[0]!.last).toBeGreaterThanOrEqual(350);
   });
 
+  it('tsstall=ms: a live TS stops sending after that long and keeps its socket open', async () => {
+    const all = await j(api('action=get_live_streams'));
+    const ac = new AbortController();
+    const res = await fetch(`${m.url}/x/tsstall=300/live/${U}/${PE}/${all[1].stream_id}.ts`, { signal: ac.signal });
+    expect(res.status).toBe(200);
+    const rd = res.body!.getReader();
+    let bytes = 0,
+      last = performance.now();
+    const read = async (): Promise<void> => {
+      for (;;) {
+        const { value, done } = await rd.read();
+        if (done) return;
+        bytes += value!.length;
+        last = performance.now();
+      }
+    };
+    void read().catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 900));
+    const sent = bytes;
+    expect(sent).toBeGreaterThan(512 * 1024); // the burst, then 300 ms of pacing
+    expect(performance.now() - last).toBeGreaterThan(400); // nothing since the stall
+    expect((await stats()).inFlight.streams).toBe(1); // the socket is still open
+    await new Promise((r) => setTimeout(r, 300));
+    expect(bytes).toBe(sent);
+    ac.abort();
+    await settle();
+    expect((await stats()).inFlight.streams).toBe(0);
+  });
+
   it('live HLS counts one stream per session: playlist reloads and segments keep it open, maxconn applies to new sessions', async () => {
     const all = await j(api('action=get_live_streams'));
     const u = (k: number, x = 'maxconn=1;hlsidle=300') => `${m.url}/x/${x}/live/${U}/${PE}/${all[k].stream_id}.m3u8`;

@@ -244,6 +244,36 @@ test('with a panel release lag (tslag): refusals are reported, never retried, ne
   expect(r.mp4458).toBeLessThanOrEqual(webkit() ? 0 : 1);
 });
 
+test('<video> asks again for a file after a drop, by itself: one request at a time, and a refusal ends as network', async ({
+  page,
+}) => {
+  test.skip(webkit(), 'WebKit plays no progressive file: its <video> overlaps range requests');
+  await harness(page);
+  mock.reset();
+  const seen = watch(page);
+  // Read slowly, so the file is still loading when the panel drops it; the panel counts a closed stream for 1.5 s.
+  const toggles = encodeURIComponent('maxconn=1;tslag=1500;drip=300');
+  const r = await result(page, await open(page, `${mock.url}/x/${toggles}/movie/u1/${PASS}/${vod}.mp4`, 'mp4', false));
+  expect(r).toEqual({ ok: true });
+  await page.waitForFunction(() => document.querySelector('video')!.currentTime > 0.5);
+  const before = seen.all.length;
+  await fetch(`${mock.url}/__drop`);
+  await page.waitForFunction(() => (window as any).H.playback.state().status === 'failed', undefined, {
+    timeout: 15_000,
+  });
+  const state = await page.evaluate(() => (window as any).H.playback.state());
+  await pause(page, 3000); // anything the browser would still send
+  const after = seen.all.slice(before).map((x) => x.status);
+  await page.evaluate(() => (window as any).H.playback.close());
+  // The browser asked again once (not something the app can stop), after the old request ended; the panel still
+  // counted the dropped stream and refused it; the player ended there and asked nothing more.
+  expect(after).toEqual([458]);
+  expect(mock.stats().stream458).toBe(1);
+  expect(state.failure).toMatchObject({ reason: 'network' });
+  expect(await seen.overlaps()).toEqual([]);
+  expect(mock.stats().maxStreams).toBe(1);
+});
+
 /** A panel served by the page itself: a master with 3 variants of the same segments; `refuse` answers 458. */
 async function fakePanel(page: Page, refuse: (path: string) => boolean) {
   const log: Array<{ path: string; status: number }> = [];

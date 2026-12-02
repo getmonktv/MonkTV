@@ -8,7 +8,8 @@
  *  skipped without opening anything. */
 export type Format = 'hls' | 'ts' | 'mp4' | 'mkv' | 'other';
 
-/** A subtitle file next to the video (an add-on's). Fetched only once selected: it is not a stream. */
+/** A subtitle file next to the video (an add-on's, a Jellyfin server's). Fetched only once selected: it is not a
+ *  stream. */
 export interface Subtitle {
   url: string;
   /** '' when the source gives none: the app names the language. */
@@ -25,7 +26,7 @@ export interface Stream {
   headers?: Record<string, string>;
   /** Start position in seconds. */
   startAt?: number;
-  /** Listed with the video's own text tracks (web only for now; native builds list only the video's own). */
+  /** Listed with the video's own text tracks (web and iOS; Android lists only the video's own). */
   subtitles?: Subtitle[];
 }
 
@@ -102,9 +103,11 @@ export interface Preferences {
  *   confirmed close, take the device slot, call `resolve`, open. The newest call wins; an older one resolves
  *   `{ ok: false, superseded: true }` and never opens. close() also supersedes a pending open.
  * - `{ ok: true }` only after the first media response matched `format`. Otherwise 'refused'.
- * - Engines never retry, reconnect or switch engine on their own. No probing, no preloading.
- * - A live drop while the device stayed online ends as 'network'. Only after a real offline → online change does the
- *   player reopen once, through the same open() path (so `resolve` runs again).
+ * - Engines never retry, reconnect or switch engine on their own. The exception is the browser's <video>, which
+ *   re-requests a progressive file after a drop (sequentially, and it cannot be told not to); a refusal of that request
+ *   reads as 'network'. No probing, no preloading.
+ * - A live drop (also 20 s of buffering) while the device stayed online ends as 'network'. Only after a real offline →
+ *   online change does the player reopen once, through the same open() path (so `resolve` runs again).
  * - Hidden or backgrounded: the player closes the stream itself (natively where JS is suspended first) and becomes
  *   'idle'. An open while hidden waits until visible.
  * - Seeks are coalesced (only the newest target is kept). Where an engine's own seek would overlap requests, a seek is

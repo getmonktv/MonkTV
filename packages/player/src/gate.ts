@@ -137,11 +137,16 @@ const until = <T>(p: Promise<T>, signal: AbortSignal) =>
 
 const blank = (): PlaybackState => ({ status: 'idle', position: 0, duration: 0, live: false, audio: [], text: [] });
 
+/** A live stream that buffers this long while shown has stopped: it ends as 'network', not retried. No engine catches
+ *  data that arrives without playing, or a server that keeps the socket open and sends nothing. */
+const STALL_MS = 20_000;
+
 export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: Slot): Playback {
   let state = blank();
   const listeners = new Set<(s: PlaybackState) => void>();
   const set = (patch: Partial<PlaybackState>, replace = false) => {
     state = replace ? { ...blank(), ...patch } : { ...state, ...patch };
+    watch();
     listeners.forEach((l) => l(state));
   };
 
@@ -150,6 +155,25 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   let pending: AbortController | undefined;
   let closing = Promise.resolve(true);
   let active = false; // the current open resolved and nothing ended it
+  let stall: ReturnType<typeof setTimeout> | undefined;
+  const unstall = () => {
+    if (stall !== undefined) clearTimeout(stall);
+    stall = undefined;
+  };
+  /** Armed while an open live stream buffers, disarmed by anything else. */
+  const watch = () => {
+    if (!(active && state.live && state.status === 'buffering')) return unstall();
+    if (stall !== undefined) return;
+    const my = gen;
+    stall = setTimeout(() => {
+      stall = undefined;
+      if (my === gen && active && state.status === 'buffering')
+        onEvent(my, {
+          type: 'failed',
+          failure: { reason: 'network', detail: 'The live stream stopped: 20 s without a picture' },
+        });
+    }, STALL_MS);
+  };
   let engineStatus: PlaybackState['status'] | undefined;
   const shown = () => platform.visible;
   let waiters: Array<() => void> = [];
@@ -179,6 +203,7 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     pending?.abort();
     pending = undefined;
     active = false;
+    unstall();
     early = undefined;
     seeking = false;
     seekTo = undefined;

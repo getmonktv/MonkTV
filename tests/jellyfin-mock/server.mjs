@@ -49,7 +49,8 @@ export const episodeId = (s, n) => id('c', s * 1000 + n);
 const iso = (n) => new Date(Date.UTC(2024, 0, 1) + n * 60_000).toISOString().replace('Z', '0000Z');
 
 /** Film n. Fixed oddities: 3 no provider ids, 4 a comma-list container, 5 an unknown one, 6 none, 7 a DVD folder,
- *  8 a Blu-ray folder, 9 rated XXX, 10 no image, 11 a virtual item. Every 7th after 20 has two versions. */
+ *  8 a Blu-ray folder, 9 rated XXX, 10 no image, 11 a virtual item, 14 a media source whose id is not the item's.
+ *  Every 7th after 20 has two versions. */
 function movie(n) {
   const m = {
     Id: movieId(n),
@@ -130,6 +131,7 @@ export async function start(options = {}) {
     episodes: 0,
     image: 0,
     stream: 0,
+    subtitle: 0,
     preflight: 0,
     unauthorized: 0,
     legacyToken: 0,
@@ -156,9 +158,10 @@ export async function start(options = {}) {
     const h = req.headers.authorization;
     return (h && /^MediaBrowser /i.test(h) && parts(h).Token) || q.get('ApiKey');
   };
-  /** Only the untouched original file may be asked for. */
+  /** Only the untouched original file may be asked for (a subtitle file is not the video). */
   const transcodes = (path, q) =>
-    /\.(m3u8|mpd)$|\/(hls\d?|live|master|main)\b|PlaybackInfo|\/stream\.|\/universal/i.test(path) ||
+    (!/\/Subtitles\//.test(path) &&
+      /\.(m3u8|mpd)$|\/(hls\d?|live|master|main)\b|PlaybackInfo|\/stream\.|\/universal/i.test(path)) ||
     (/\/stream$/.test(path) &&
       (q.get('static') !== 'true' ||
         Array.from(q.keys()).some((k) => !['static', 'mediaSourceId', 'ApiKey'].includes(k))));
@@ -230,6 +233,31 @@ export async function start(options = {}) {
           .on('error', () => res.destroy())
           .pipe(res);
       return res.end(pattern.subarray(from, to + 1));
+    }
+    // The external subtitle file every film has (MediaStreams index 2), as SubRip or as WebVTT.
+    m = /^\/Videos\/([0-9a-f]+)\/([0-9a-f]+)\/Subtitles\/(\d+)\/0\/Stream\.(srt|vtt)$/.exec(path);
+    if (m) {
+      stats.subtitle++;
+      if (!tokens.has(tokenOf(req, q))) {
+        stats.unauthorized++;
+        return json(401);
+      }
+      if (m[3] !== '2') return json(404);
+      const cues = [
+        ['00:00:00', '00:01:00', 'Sottotitolo di prova'],
+        ['00:01:00', '00:02:00', 'Secondo sottotitolo'],
+      ];
+      const srt = m[4] === 'srt';
+      res.writeHead(200, { 'Content-Type': srt ? 'application/x-subrip' : 'text/vtt; charset=utf-8', ...cors });
+      return res.end(
+        (srt ? '' : 'WEBVTT\n\n') +
+          cues
+            .map(
+              ([a, b, text], i) =>
+                `${srt ? `${i + 1}\n` : ''}${a}${srt ? ',' : '.'}000 --> ${b}${srt ? ',' : '.'}000\n${text}\n`,
+            )
+            .join('\n'),
+      );
     }
 
     stats.maxApiConcurrent = Math.max(stats.maxApiConcurrent, ++stats.apiConcurrent);
@@ -355,10 +383,33 @@ export async function start(options = {}) {
               PremiereDate: '1999-05-06T00:00:00.0000000Z',
               MediaSources: [
                 {
-                  Id: film.Id,
+                  Id: film.Id === movieId(14) ? id('d', 14) : film.Id,
                   Container: film.Container?.includes(',') ? 'mp4' : film.Container,
                   Bitrate: 8_000_000,
                   VideoType: film.VideoType,
+                  MediaStreams: [
+                    { Type: 'Video', Index: 0, Codec: 'h264', Height: 1080 },
+                    { Type: 'Audio', Index: 1, Codec: 'aac', Language: 'eng' },
+                    {
+                      Type: 'Subtitle',
+                      Index: 2,
+                      IsExternal: true,
+                      IsTextSubtitleStream: true,
+                      Codec: 'srt',
+                      Language: 'ita',
+                      DisplayTitle: 'Italiano',
+                    },
+                    // Inside the file: the player lists it itself, never as a file of the server.
+                    {
+                      Type: 'Subtitle',
+                      Index: 3,
+                      IsExternal: false,
+                      IsTextSubtitleStream: true,
+                      Codec: 'subrip',
+                      Language: 'eng',
+                      DisplayTitle: 'English',
+                    },
+                  ],
                 },
                 { Id: id('d', 1), Container: 'avi', Bitrate: 1_000_000 },
               ],

@@ -32,6 +32,12 @@ describe('addSource', () => {
     expect(m.stats().requests.map((r) => r.cls)).toEqual(['list']);
   });
 
+  it("is named by the playlist's #PLAYLIST line, else by its host's brand, never by the host", async () => {
+    expect((await add({ url: `${m.url}/lists/plain.m3u` })).name).toBe('Mock Plain TV');
+    // localhost has no brand.
+    expect((await add({ url: `${m.url}/lists/catalog.m3u` })).name).toBe('Playlist');
+  });
+
   it('rejects a missing list, and stream links without any request', async () => {
     expect(await reason(addSource({ url: `${m.url}/lists/missing.m3u` }, signal()))).toBe('not-a-source');
     m.reset();

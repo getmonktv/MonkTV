@@ -512,6 +512,85 @@ describe('two tabs', () => {
   });
 });
 
+describe('a stalled stream', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const setup = async (s: Stream) => {
+    vi.useFakeTimers();
+    const log: string[] = [];
+    const eng = fakeEngine(log);
+    const p = fakePlatform();
+    const pb = createPlayback(eng, p);
+    const resolve = resolveTo(s);
+    expect(await pb.open(resolve)).toEqual({ ok: true });
+    eng.emit({ type: 'state', patch: { status: 'playing' } });
+    eng.emit({ type: 'state', patch: { status: 'buffering' } });
+    log.length = 0;
+    return { eng, p, pb, log, resolve };
+  };
+
+  it('live: 20 s of buffering ends as network, closed once and not reopened', async () => {
+    const t = await setup(live);
+    await vi.advanceTimersByTimeAsync(19_999);
+    expect(t.pb.state().status).toBe('buffering');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.pb.state()).toMatchObject({ status: 'failed', failure: { reason: 'network' } });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(t.log).toEqual(['close', 'closed']);
+    expect(t.resolve).toHaveBeenCalledTimes(1);
+  });
+
+  it('live: playing again at 19 s disarms it; the next stall counts from its own start', async () => {
+    const t = await setup(live);
+    await vi.advanceTimersByTimeAsync(19_000);
+    t.eng.emit({ type: 'state', patch: { status: 'playing' } });
+    await vi.advanceTimersByTimeAsync(5_000);
+    t.eng.emit({ type: 'state', patch: { status: 'buffering' } });
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(t.pb.state().status).toBe('buffering');
+    t.eng.emit({ type: 'state', patch: { position: 3 } }); // other patches do not restart it
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(t.pb.state()).toMatchObject({ status: 'failed', failure: { reason: 'network' } });
+    expect(t.log).toEqual(['close', 'closed']);
+  });
+
+  it('VOD: a slow film keeps buffering', async () => {
+    const t = await setup(vod);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(t.pb.state().status).toBe('buffering');
+    expect(t.log).toEqual([]);
+  });
+
+  it('hidden while buffering: idle, no failure', async () => {
+    const t = await setup(live);
+    await vi.advanceTimersByTimeAsync(10_000);
+    t.p.show(false);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(t.pb.state().status).toBe('idle');
+    expect(t.pb.state().failure).toBeUndefined();
+  });
+
+  it('a new open while buffering starts from nothing', async () => {
+    const t = await setup(live);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(await t.pb.open(resolveTo(live))).toEqual({ ok: true }); // buffering again, newly armed
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(t.pb.state().status).toBe('buffering');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(t.pb.state()).toMatchObject({ status: 'failed', failure: { reason: 'network' } });
+  });
+});
+
+describe('hls.js', () => {
+  it('still has the error controller seam strictErrors overrides (recheck after every update)', async () => {
+    const Hls = (await import('hls.js')).default;
+    expect(typeof (Hls.DefaultConfig.errorController.prototype as unknown as { onError?: unknown }).onError).toBe(
+      'function',
+    );
+  });
+});
+
 describe('notMedia', () => {
   const ts = new Uint8Array(400);
   ts[0] = 0x47;

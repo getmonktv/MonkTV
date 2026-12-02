@@ -2,7 +2,7 @@
 import { kinds } from './core/registry';
 import type { Claim } from './core/registry';
 import { wipe } from './core/store';
-import { normalizeInputUrl } from './core/url';
+import { normalizeInputUrl, parseUrl, validHost } from './core/url';
 import { abortError, childController, isAbort } from './core/util';
 import { SourceError } from './types';
 import type { Added, FindListener, FindResult, Source, SourceEntry, SourceInput, TitleQuery } from './types';
@@ -28,6 +28,8 @@ const newId = (): string => {
  */
 export async function addSource(input: SourceInput, signal: AbortSignal, replaceId?: string): Promise<Added> {
   const url = normalizeInputUrl(input.url);
+  const u = parseUrl(url);
+  if (!u || !validHost(u)) throw new SourceError('not-a-source', 'This is not a link.');
   const claims: Claim[] = [];
   for (const k of Object.keys(kinds) as Array<keyof typeof kinds>) {
     const kind = kinds[k];

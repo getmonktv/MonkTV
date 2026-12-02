@@ -62,7 +62,7 @@ describe('adding', () => {
   it('signs in with the typed MAC (also a bare address), and never asks for a link', async () => {
     expect(
       await add({ url: `${m.url}/stalker_portal/c/`, mac: STALKER_MAC.replace(/:/g, '').toLowerCase() }),
-    ).toMatchObject({ kind: 'stalker', name: m.url.slice(7) });
+    ).toMatchObject({ kind: 'stalker', name: 'Portal' }); // localhost has no brand; never the host and port
     expect(m.stats().apiByAction).toEqual({ 'stalker:stb.handshake': 1, 'stalker:stb.get_profile': 1 });
     expect((await add({ url: m.url, mac: STALKER_MAC })).kind).toBe('stalker');
   });
@@ -198,5 +198,15 @@ describe('link refusals', { timeout: 30_000 }, () => {
     m.reset();
     expect(await reason(src.stream(ch.id, signal()))).toBe('refused');
     expect(calls('itv.create_link')).toBe(1);
+  });
+
+  it('a link that would take the MAC to another server is refused without naming that server', async () => {
+    const src = await openSource(await add({ url: `${m.url}/x/link=away/c/`, mac: STALKER_MAC }));
+    await src.sync!(signal());
+    const ch = (await src.channels!(signal())).filter((c) => !direct().has(c.id))[0]!;
+    const e = (await src.stream(ch.id, signal()).catch((x: unknown) => x)) as StreamError;
+    expect(e).toMatchObject({ reason: 'refused' });
+    expect(e.detail).toMatch(/another server/);
+    expect(e.detail).not.toMatch(/example|http|:\/\/|\d+\.\d+/);
   });
 });

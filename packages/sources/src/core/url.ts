@@ -47,6 +47,32 @@ export function parseUrl(s: string): UrlParts | null {
   return out;
 }
 
+/** A host a source can be on: a bracketed IPv6, or labels of letters, digits and hyphens joined by dots; a single label
+ *  only with a port, or as localhost ("not a link" is no host). */
+export const validHost = (u: UrlParts): boolean =>
+  /^\[[0-9a-f:.]+\]$/.test(u.host) ||
+  (/^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(u.host) && (u.host.indexOf('.') > 0 || !!u.port || u.host === 'localhost'));
+
+/** Second-level labels under a country code: `example.co.uk` is Example's. */
+const SLD = ['co', 'com', 'net', 'org', 'gov', 'edu', 'ac', 'ne', 'or'];
+
+/** The name a host's owner registered, for a source's default name: `res.example.co.uk` → "Example", `line.my-tv.com` →
+ *  "My tv". Undefined for an IP address, localhost, or a label that names nothing (one letter, digits only). */
+export function brand(host: string): string | undefined {
+  const h = host.trim().toLowerCase();
+  if (h.charAt(0) === '[' || h.split(':').length > 2) return undefined; // IPv6
+  const name = h.split(':')[0]!;
+  if (name === 'localhost' || /^\d+(\.\d+){3}$/.test(name)) return undefined;
+  const labels = name.split('.');
+  const n = labels.length;
+  labels.pop(); // the top-level domain
+  if (n >= 3 && SLD.indexOf(labels[labels.length - 1]!) >= 0) labels.pop();
+  const label = labels.pop();
+  if (!label || label.length < 2 || /^\d+$/.test(label)) return undefined;
+  const words = label.replace(/[-_]+/g, ' ').trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : undefined;
+}
+
 const decode = (s: string): string => {
   try {
     return decodeURIComponent(s.replace(/\+/g, ' '));

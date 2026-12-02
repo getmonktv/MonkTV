@@ -3,14 +3,14 @@
 // file only (static=true): DVD and Blu-ray folders are left out because the server starts ffmpeg for them anyway. No
 // live TV: the server's tuner would hold a second upstream connection.
 import { StreamError } from '@monktv/player/types';
-import type { Format, Stream } from '@monktv/player/types';
+import type { Format, Stream, Subtitle } from '@monktv/player/types';
 import { platform } from '@monktv/platform';
 import { getJson } from '../core/http';
 import type { GetOptions } from '../core/http';
 import { comparable, formatOfExt, matchRule, wanted } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
 import { memo, secretGet, secretSet } from '../core/store';
-import { parseUrl } from '../core/url';
+import { brand, parseUrl } from '../core/url';
 import { SourceError } from '../types';
 import type { Candidate, Source, SourceEntry, TitleQuery } from '../types';
 
@@ -45,6 +45,27 @@ const formatOf = (o: J): Format => {
   return c.split(',').indexOf('mp4') >= 0 ? 'mp4' : 'other';
 };
 
+/** The external text subtitle files of a media source. Embedded ones are left out: the engines list them already, and
+ *  extracting them starts ffmpeg on the server. The URL carries the token (a subtitle request has no headers): it is a
+ *  secret like an add-on's URL, fetched with credentials omitted and never logged. */
+function subtitlesOf(s: Saved, item: string, msid: string, source: J): Subtitle[] {
+  const out: Subtitle[] = [];
+  for (const x of (Array.isArray(source.MediaStreams) ? source.MediaStreams : []).map(obj)) {
+    if (x.Type !== 'Subtitle' || x.IsExternal !== true || x.IsTextSubtitleStream !== true) continue;
+    const codec = (str(x.Codec) || '').toLowerCase();
+    // SubRip as it is; anything else (vtt, ass, ssa) as WebVTT, converted by the server.
+    const format: Subtitle['format'] = codec === 'srt' || codec === 'subrip' ? 'srt' : 'vtt';
+    const language = str(x.Language);
+    out.push({
+      url: `${s.base}/Videos/${enc(item)}/${enc(msid)}/Subtitles/${num(x.Index)}/0/Stream.${format}?ApiKey=${enc(s.token)}`,
+      label: str(x.DisplayTitle) || str(x.Title) || '',
+      format,
+      ...(language ? { language } : {}),
+    });
+  }
+  return out;
+}
+
 export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> {
   const base = claim.data.base!;
   let info: J;
@@ -76,7 +97,7 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   if (!token || !userId) throw new SourceError('not-a-source', 'The server did not sign in as Jellyfin does.');
   const saved: Saved = { base, token, userId, deviceId };
   const u = parseUrl(base);
-  return { name: str(info.ServerName) || (u ? u.host : 'Jellyfin'), save: (id) => secretSet(id, saved) };
+  return { name: str(info.ServerName) || (u && brand(u.host)) || 'Jellyfin', save: (id) => secretSet(id, saved) };
 }
 
 export function open(entry: SourceEntry): Source {
@@ -186,17 +207,32 @@ export function open(entry: SourceEntry): Source {
       }
       return out;
     },
-    async stream(key, _signal, catchup) {
+    /** One API call (the item, not a stream) for its first media source and that source's subtitle files. */
+    async stream(key, signal, catchup) {
       const m = /^([A-Za-z0-9-]{1,64})\.(hls|ts|mp4|mkv|other)$/.exec(key);
       if (!m || catchup) throw new StreamError('not-found', 'This item is not on this server.');
       const s = await saved();
+      const item = m[1]!;
+      let info: J;
+      try {
+        info = obj(await api(`/Items/${enc(item)}?userId=${enc(s.userId)}&Fields=MediaSources`, signal));
+      } catch (e) {
+        if (e instanceof SourceError && e.reason === 'auth') throw new StreamError('refused', e.message);
+        if (e instanceof SourceError && e.reason === 'not-a-source')
+          throw new StreamError('not-found', 'This item is no longer on this server.');
+        throw e;
+      }
+      const first = Array.isArray(info.MediaSources) ? obj(info.MediaSources[0]) : {};
+      const msid = str(first.Id) || item;
       const out: Stream = {
-        url: `${s.base}/Videos/${enc(m[1]!)}/stream?static=true&mediaSourceId=${enc(m[1]!)}`,
+        url: `${s.base}/Videos/${enc(item)}/stream?static=true&mediaSourceId=${enc(msid)}`,
         format: m[2] as Format,
         live: false,
       };
       if (platform.webSecurity) out.url += `&ApiKey=${enc(s.token)}`;
       else out.headers = { Authorization: authorization(s.deviceId, s.token) };
+      const subs = subtitlesOf(s, item, msid, first);
+      if (subs.length) out.subtitles = subs;
       return out;
     },
   };
