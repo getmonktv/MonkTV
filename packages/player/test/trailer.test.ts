@@ -53,7 +53,12 @@ describe('trailer runner', () => {
     const log: string[] = [];
     const states: string[] = [];
     const pb = fakePlayback(log);
-    runTrailer({ ids, width: 300, height: 169, muted: true, onState: (s) => states.push(s) }, fakeDriver(log).make, pb, shown());
+    runTrailer(
+      { ids, width: 300, height: 169, muted: true, onState: (s) => states.push(s) },
+      fakeDriver(log).make,
+      pb,
+      shown(),
+    );
     await flush();
     expect(states).toEqual(['failed']);
     expect(pb.lend).not.toHaveBeenCalled();
@@ -64,7 +69,12 @@ describe('trailer runner', () => {
     const { runTrailer } = await load();
     const log: string[] = [];
     const states: string[] = [];
-    runTrailer({ ids, ...box, muted: true, onState: (s) => states.push(s) }, fakeDriver(log).make, fakePlayback(log, false), shown());
+    runTrailer(
+      { ids, ...box, muted: true, onState: (s) => states.push(s) },
+      fakeDriver(log).make,
+      fakePlayback(log, false),
+      shown(),
+    );
     await flush();
     expect(states).toEqual(['failed']);
     expect(log).toEqual([]);
@@ -93,7 +103,12 @@ describe('trailer runner', () => {
     const { runTrailer } = await load();
     const log: string[] = [];
     const states: string[] = [];
-    runTrailer({ ids, ...box, muted: true, onState: (s) => states.push(s) }, fakeDriver(log).make, fakePlayback(log), shown());
+    runTrailer(
+      { ids, ...box, muted: true, onState: (s) => states.push(s) },
+      fakeDriver(log).make,
+      fakePlayback(log),
+      shown(),
+    );
     await flush();
     await vi.advanceTimersByTimeAsync(14_999);
     expect(states).toEqual([]);
@@ -157,7 +172,12 @@ describe('trailer runner', () => {
     const log: string[] = [];
     const states: string[] = [];
     const vis = shown();
-    runTrailer({ ids, ...box, muted: true, onState: (s) => states.push(s) }, fakeDriver(log).make, fakePlayback(log), vis);
+    runTrailer(
+      { ids, ...box, muted: true, onState: (s) => states.push(s) },
+      fakeDriver(log).make,
+      fakePlayback(log),
+      vis,
+    );
     await flush();
     vis.hide();
     await flush();
@@ -170,7 +190,12 @@ describe('trailer runner', () => {
     const states: string[] = [];
     let answer: (v: () => void) => void = () => undefined;
     const pb = { lend: () => new Promise<(() => void) | undefined>((r) => (answer = r)) };
-    const run = runTrailer({ ids, ...box, muted: true, onState: (s) => states.push(s) }, fakeDriver(log).make, pb, shown());
+    const run = runTrailer(
+      { ids, ...box, muted: true, onState: (s) => states.push(s) },
+      fakeDriver(log).make,
+      pb,
+      shown(),
+    );
     run.stop();
     answer(() => log.push('given back'));
     await flush();
@@ -181,7 +206,12 @@ describe('trailer runner', () => {
   it('mute follows the prop once loaded', async () => {
     const { runTrailer } = await load();
     const log: string[] = [];
-    const run = runTrailer({ ids, ...box, muted: true, onState: () => undefined }, fakeDriver(log).make, fakePlayback(log), shown());
+    const run = runTrailer(
+      { ids, ...box, muted: true, onState: () => undefined },
+      fakeDriver(log).make,
+      fakePlayback(log),
+      shown(),
+    );
     run.mute(false); // before the load: the player is created with sound
     await flush();
     run.mute(true);

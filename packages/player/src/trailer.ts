@@ -116,4 +116,3 @@ export function runTrailer(
     stop: () => void end(undefined),
   };
 }
-

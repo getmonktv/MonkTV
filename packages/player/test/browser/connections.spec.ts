@@ -288,7 +288,10 @@ test('an XC_VM panel counts every redirect it hands out: a film opened and seeke
     const seen = watch(page);
     // Read slowly, so every seek outside the buffer is a new range request; the panel counts a redirect for 10 s.
     const toggles = encodeURIComponent('edge=1;tslag=10000;drip=300');
-    const r = await result(page, await open(page, `${mock.url}/x/${toggles}/movie/u1/${PASS}/${vod}.${ext}`, ext, false));
+    const r = await result(
+      page,
+      await open(page, `${mock.url}/x/${toggles}/movie/u1/${PASS}/${vod}.${ext}`, ext, false),
+    );
     expect(r).toEqual({ ok: true });
     for (const t of [15, 3, 18, 8, 12]) {
       await page.evaluate((s) => (window as any).H.playback.seek(s), t);

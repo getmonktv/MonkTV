@@ -172,7 +172,16 @@ export function createTrailer(
     useEffect(() => run.current?.mute(p.muted), [p.muted]);
     return createElement('div', {
       ref: box,
-      style: { width: p.width, height: p.height, opacity: 0, overflow: 'hidden', backgroundColor: '#000' },
+      // Positioned, so it paints over the art under it even when that art is absolutely placed (CSS paints positioned
+      // boxes over static ones whatever their order).
+      style: {
+        position: 'relative',
+        width: p.width,
+        height: p.height,
+        opacity: 0,
+        overflow: 'hidden',
+        backgroundColor: '#000',
+      },
     });
   };
 }

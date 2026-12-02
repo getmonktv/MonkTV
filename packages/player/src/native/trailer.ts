@@ -87,7 +87,9 @@ export default function Trailer(p: TrailerProps) {
   useEffect(() => {
     let mounted = true;
     const cmd = (c: string, a?: string) =>
-      web.current?.injectJavaScript(`cmd(${JSON.stringify(c)}${a === undefined ? '' : `, ${JSON.stringify(a)}`});true;`);
+      web.current?.injectJavaScript(
+        `cmd(${JSON.stringify(c)}${a === undefined ? '' : `, ${JSON.stringify(a)}`});true;`,
+      );
     const unmount = () =>
       new Promise<void>((done) => {
         if (!mounted) return done(); // the component goes, and the WebView with it, in this commit
