@@ -1,29 +1,27 @@
-// The cinematic header: backdrop, logo or name, facts, overview, Play and the secondary actions. It only shows.
+// The header's text and actions: logo or name, facts, overview, Play and the secondary actions, under the media box on
+// a phone and beside it on a wide screen (logic.ts heroBox). The page draws the box over the place kept for it here.
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
-import { Gradient } from '../../platform';
 import type { Title, TitleDetail } from '@monktv/catalog';
 import { useLang } from '../../i18n';
 import {
   Button,
   Facts,
   FocusGroup,
-  HeroArt,
   Icon,
-  Img,
   Logo,
   MotionPressable,
   Progress,
   Ring,
   Text,
   color,
-  fade,
   useLift,
   usePress,
   type IconName,
   type Ui,
 } from '../../ui';
 import type { Frame } from '../../shell/screen';
+import type { HeroBox } from './logic';
 import { strings } from './strings';
 
 /** A phone's secondary action: an icon over a short label. */
@@ -72,31 +70,44 @@ function Tile({
   );
 }
 
+/** The Trailer action: idle, or a trailer playing muted or with sound. */
+export type TrailerAction = 'idle' | 'muted' | 'sound';
+const TRAILER_ICON: Record<TrailerAction, IconName> = { idle: 'trailer', muted: 'sound', sound: 'sound-off' };
+
 export interface HeaderProps {
   title: Title;
   detail: TitleDetail | undefined;
   frame: Frame;
+  /** The media box: the header keeps its place free. */
+  box: HeroBox;
   playLabel: string;
   /** 0..1 and "12 min left", when Play continues. */
   resume?: { fraction: number; text: string };
   /** Movies only: series mark their episodes. */
   watched?: boolean;
   fav: boolean;
+  /** With `onTrailer`: the title has a trailer this device can play. */
+  trailer?: TrailerAction;
   onPlay(): void;
   /** With `resume`: plays from the start instead. */
   onStartOver?(): void;
   onSources(): void;
   onWatched?(): void;
   onFav(): void;
+  onTrailer?(): void;
+  /** The remote's focus entered or left the actions. */
+  onActions?(inside: boolean): void;
 }
 
 export const Header = memo(function Header(p: HeaderProps): ReactElement {
-  const { title, detail, frame, playLabel, resume, watched, fav } = p;
+  const { title, detail, frame, box, playLabel, resume, watched, fav, trailer } = p;
   const u = frame.u;
   const t = strings[useLang()];
   const d = detail && detail.id === title.id ? detail : undefined;
   const logo = d?.logo;
   const overview = d?.overview || title.overview;
+  const trailerLabel = trailer === 'muted' ? t.soundOn : trailer === 'sound' ? t.soundOff : t.trailer;
+  const actions = p.onActions ? { onInside: p.onActions } : {};
   const name = (
     <Text
       variant={u.stacked ? 'title' : 'display'}
@@ -122,121 +133,113 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
   ) : null;
 
   if (u.stacked) {
-    const h = Math.round((u.width * 9) / 16) + frame.top;
     return (
-      <View testID="title-header">
-        <View style={{ height: h, backgroundColor: color.stone }}>
-          <Img uri={d?.backdrop ?? title.backdrop ?? title.poster} width={u.width} height={h} priority="high" />
-          <Gradient
-            colors={[fade(1), fade(0)]}
-            direction="up"
-            style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.45 }}
-          />
-          <Gradient
-            colors={[fade(0.6), fade(0)]}
-            direction="down"
-            style={{ position: 'absolute', left: 0, right: 0, top: 0, height: frame.top + 48 }}
-          />
+      <View style={{ paddingTop: box.height + 12, paddingHorizontal: u.gutter }} testID="title-header">
+        <View style={{ marginBottom: 10 }}>
+          <Logo uri={logo} width={box.column} height={84} logoWidth={u.width * 0.66}>
+            {name}
+          </Logo>
         </View>
-        <View style={{ paddingHorizontal: u.gutter, marginTop: -24 }}>
-          <View style={{ marginBottom: 10 }}>
-            <Logo uri={logo} width={u.width - 2 * u.gutter} height={84} logoWidth={u.width * 0.66}>
-              {name}
-            </Logo>
-          </View>
-          <Facts title={d ?? title} detail={d} testID="title-facts" />
-          <FocusGroup focusKey="title-actions">
-            <Button
-              primary
-              icon="play"
-              label={playLabel}
-              focusKey="title-play"
-              onPress={p.onPlay}
-              testID="title-play"
+        <Facts title={d ?? title} detail={d} testID="title-facts" />
+        <FocusGroup focusKey="title-actions" {...actions}>
+          <Button primary icon="play" label={playLabel} focusKey="title-play" onPress={p.onPlay} testID="title-play" />
+          {p.onStartOver ? (
+            <>
+              <View style={{ height: 10 }} />
+              <Button
+                icon="restart"
+                label={t.startOver}
+                focusKey="title-restart"
+                onPress={p.onStartOver}
+                testID="title-restart"
+              />
+            </>
+          ) : null}
+          <View style={{ height: 12 }} />
+          {resumeLine}
+          {overview ? (
+            <Text variant="body" style={{ marginBottom: 16 }} testID="title-overview">
+              {overview}
+            </Text>
+          ) : null}
+          <View style={{ flexDirection: 'row', marginHorizontal: -8 }}>
+            <Tile
+              icon="sources"
+              label={t.sources}
+              focusKey="title-sources"
+              onPress={p.onSources}
+              u={u}
+              testID="title-sources"
             />
-            {p.onStartOver ? (
-              <>
-                <View style={{ height: 10 }} />
-                <Button
-                  icon="restart"
-                  label={t.startOver}
-                  focusKey="title-restart"
-                  onPress={p.onStartOver}
-                  testID="title-restart"
-                />
-              </>
-            ) : null}
-            <View style={{ height: 12 }} />
-            {resumeLine}
-            {overview ? (
-              <Text variant="body" style={{ marginBottom: 16 }} testID="title-overview">
-                {overview}
-              </Text>
-            ) : null}
-            <View style={{ flexDirection: 'row', marginHorizontal: -8 }}>
+            {p.onWatched ? (
               <Tile
-                icon="sources"
-                label={t.sources}
-                focusKey="title-sources"
-                onPress={p.onSources}
+                icon="check"
+                label={watched ? t.watched : t.markWatched}
+                on={watched}
+                focusKey="title-watched"
+                onPress={p.onWatched}
                 u={u}
-                testID="title-sources"
+                testID="title-watched"
               />
-              {p.onWatched ? (
-                <Tile
-                  icon="check"
-                  label={watched ? t.watched : t.markWatched}
-                  on={watched}
-                  focusKey="title-watched"
-                  onPress={p.onWatched}
-                  u={u}
-                  testID="title-watched"
-                />
-              ) : null}
+            ) : null}
+            <Tile
+              icon={fav ? 'heart-on' : 'heart'}
+              label={fav ? t.favourite : t.addFavourite}
+              on={fav}
+              focusKey="title-fav"
+              onPress={p.onFav}
+              u={u}
+              testID="title-fav"
+            />
+            {trailer && p.onTrailer ? (
               <Tile
-                icon={fav ? 'heart-on' : 'heart'}
-                label={fav ? t.favourite : t.addFavourite}
-                on={fav}
-                focusKey="title-fav"
-                onPress={p.onFav}
+                icon={TRAILER_ICON[trailer]}
+                label={trailerLabel}
+                on={trailer !== 'idle'}
+                focusKey="title-trailer"
+                onPress={p.onTrailer}
                 u={u}
-                testID="title-fav"
+                testID="title-trailer"
               />
-            </View>
-          </FocusGroup>
-        </View>
+            ) : null}
+          </View>
+        </FocusGroup>
       </View>
     );
   }
 
+  // Wide: the text on the left of the box, ending at its bottom; the actions under it.
   const gap = <View style={{ width: u.px(20) }} />;
   return (
-    <View
-      style={{
-        minHeight: u.px(820) - frame.top,
-        paddingTop: frame.top + u.px(150),
-        paddingLeft: u.gutter,
-        paddingRight: u.gutter,
-        paddingBottom: u.px(40),
-        justifyContent: 'flex-end',
-      }}
-      testID="title-header"
-    >
-      <View style={{ marginBottom: u.px(24) }}>
-        <Logo uri={logo} width={u.px(900)} height={u.px(200)} logoWidth={u.px(640)}>
-          {name}
-        </Logo>
+    <View style={{ paddingLeft: u.gutter, paddingRight: u.gutter, paddingBottom: u.px(40) }} testID="title-header">
+      <View
+        style={{
+          width: box.column,
+          minHeight: box.top + box.height,
+          paddingTop: frame.top + u.px(48),
+          justifyContent: 'flex-end',
+        }}
+      >
+        <View style={{ marginBottom: u.px(24) }}>
+          <Logo uri={logo} width={box.column} height={u.px(200)} logoWidth={Math.min(box.column, u.px(640))}>
+            {name}
+          </Logo>
+        </View>
+        <Facts title={d ?? title} detail={d} testID="title-facts" />
+        <View style={{ minHeight: (u.type.body.lineHeight as number) * 4 }}>
+          {overview ? (
+            <Text variant="body" numberOfLines={4} testID="title-overview">
+              {overview}
+            </Text>
+          ) : null}
+        </View>
+        {resume ? <View style={{ marginTop: u.px(20) }}>{resumeLine}</View> : null}
       </View>
-      <Facts title={d ?? title} detail={d} testID="title-facts" />
-      <View style={{ minHeight: (u.type.body.lineHeight as number) * 4, maxWidth: u.px(960), marginBottom: u.px(32) }}>
-        {overview ? (
-          <Text variant="body" numberOfLines={4} testID="title-overview">
-            {overview}
-          </Text>
-        ) : null}
-      </View>
-      {resumeLine}
-      <FocusGroup focusKey="title-actions" style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+      <FocusGroup
+        focusKey="title-actions"
+        style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: u.px(24) }}
+        {...actions}
+      >
         <Button primary icon="play" label={playLabel} focusKey="title-play" onPress={p.onPlay} testID="title-play" />
         {p.onStartOver ? (
           <>
@@ -280,20 +283,20 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
           onPress={p.onFav}
           testID="title-fav"
         />
+        {trailer && p.onTrailer ? (
+          <>
+            {gap}
+            <Button
+              icon={TRAILER_ICON[trailer]}
+              selected={trailer !== 'idle'}
+              label={trailerLabel}
+              focusKey="title-trailer"
+              onPress={p.onTrailer}
+              testID="title-trailer"
+            />
+          </>
+        ) : null}
       </FocusGroup>
     </View>
   );
-});
-
-/** The wide backdrop. Scrolls with the page. */
-export const HeaderArt = memo(function HeaderArt({
-  uri,
-  u,
-  width,
-}: {
-  uri: string | undefined;
-  u: Ui;
-  width: number;
-}): ReactElement {
-  return <HeroArt uri={uri} width={width} height={u.px(900)} />;
 });

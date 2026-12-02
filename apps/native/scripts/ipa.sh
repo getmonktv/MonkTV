@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Unsigned IPA of the iPhone/iPad app (sign it before installing): scripts/ipa.sh <output.ipa>
-# Needs Xcode (xcode-select, or DEVELOPER_DIR) and CocoaPods. Optional: WORKERS (default 3), OUT (logs and derived
-# data; default <repo>/.build).
+# Needs Xcode (xcode-select, or DEVELOPER_DIR) and CocoaPods, and the TMDB key (MONKTV_TMDB_KEY in <repo>/.env.local;
+# NO_TMDB=1 builds without it, on Cinemeta). Optional: WORKERS (default 3), OUT (logs and derived data; default
+# <repo>/.build).
 set -euo pipefail
 N=$(cd "$(dirname "$0")/.." && pwd); ROOT=$(cd "$N/../.." && pwd); TO=$(cd "$(dirname "${1:?output .ipa}")" && pwd)/$(basename "$1")
 OUT=${OUT:-$ROOT/.build}; WORKERS=${WORKERS:-3}
+node "$N/scripts/tmdb-key.js" || [ "${NO_TMDB:-}" = 1 ] || { echo "No TMDB key: put MONKTV_TMDB_KEY in $ROOT/.env.local, or set NO_TMDB=1 to build on Cinemeta."; exit 1; }
 for v in $(env | sed -n 's/^\(EXPO_PUBLIC_MONKTV_[A-Z0-9_]*\)=.*/\1/p'); do unset "$v"; done # no test switch
 unset EXPO_TV
 export LANG=en_US.UTF-8 CI=1 NODE_ENV=production EXPO_NO_TELEMETRY=1 COCOAPODS_DISABLE_STATS=true METRO_MAX_WORKERS=$WORKERS
@@ -27,6 +29,7 @@ video = any('RCTVideo' in d for d, _, _ in walk)
 print('foreign code:', bad or 'none', '| root certificates:', pem, '| react-native-video:', video)
 sys.exit(1 if bad or not pem or video else 0)
 PY
+node "$N/scripts/tmdb-key.js" "$APP/main.jsbundle" || [ "${NO_TMDB:-}" = 1 ] || exit 1
 rm -rf "$OUT/ipa-app" && mkdir -p "$OUT/ipa-app/Payload" && cp -R "$APP" "$OUT/ipa-app/Payload/"
 (cd "$OUT/ipa-app" && zip -qry new.ipa Payload) && mv "$OUT/ipa-app/new.ipa" "$TO"
 ls -lh "$TO" | awk '{print $5}'; /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist" | sed 's/^/iOS at least /'

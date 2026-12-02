@@ -4,7 +4,18 @@ import type { Candidate, FindResult, Source, SourceEntry } from '@monktv/sources
 import { SourceError } from '@monktv/sources';
 import type { UserEntry } from '../../state/user';
 import { queryOf } from '../../play/controller';
-import { minutesLeft, orderedSeasons, panelOf, targetOf } from './logic';
+import type { Frame } from '../../shell/screen';
+import { uiFor, type Ui } from '../../ui/theme';
+import {
+  autoplayAllowed,
+  heroBox,
+  initials,
+  minutesLeft,
+  orderedSeasons,
+  panelOf,
+  targetOf,
+  trailerMayRun,
+} from './logic';
 
 const show: Title = {
   id: 'tmdb:tv:1399',
@@ -104,5 +115,73 @@ describe('title page logic', () => {
     expect(p.groups[0]!.total).toBe(3);
     expect(p.answered).toBe(3);
     expect(p.found).toBe(3);
+  });
+});
+
+describe('media box and trailers', () => {
+  const frameOf = (u: Ui, top = 0): Frame => ({ u, rail: u.stacked ? 0 : u.rail, top, bottom: 0, left: 0, right: 0 });
+
+  it('puts a 16:9 box of at least 200×200 under the bar on phones and top-right on wide screens', () => {
+    const phone = uiFor(390, 844, false, false);
+    expect(heroBox(phone, frameOf(phone, 47))).toEqual({ left: 0, top: 47 + 44, width: 390, height: 219, column: 358 });
+    const tv = uiFor(1920, 1080, true, false);
+    expect(heroBox(tv, frameOf(tv))).toEqual({ left: 723, top: 0, width: 1085, height: 610, column: 611 });
+    for (const [w, h, isTV] of [
+      [1280, 720, true],
+      [1024, 768, false],
+      [1920, 1080, false],
+    ] as const) {
+      const u = uiFor(w, h, isTV, false);
+      const b = heroBox(u, frameOf(u));
+      expect(b.width).toBeGreaterThanOrEqual(200);
+      expect(b.height).toBeGreaterThanOrEqual(200);
+      expect(Math.abs(b.width / b.height - 16 / 9)).toBeLessThan(0.01);
+      expect(b.column).toBeGreaterThan(0);
+      expect(b.left + b.width).toBe(w - u.rail);
+    }
+  });
+
+  it('starts a trailer by itself only when every condition holds', () => {
+    const ok = {
+      top: true,
+      overlay: false,
+      inView: true,
+      busy: false,
+      device: true,
+      setting: true,
+      ids: 2,
+      played: false,
+      motion: true,
+      reduced: false,
+    };
+    expect(autoplayAllowed(ok)).toBe(true);
+    const off: Partial<typeof ok>[] = [
+      { top: false },
+      { overlay: true },
+      { inView: false },
+      { busy: true },
+      { device: false },
+      { setting: false },
+      { ids: 0 },
+      { played: true },
+      { motion: false },
+      { reduced: true },
+    ];
+    for (const x of off) expect(autoplayAllowed({ ...ok, ...x }), JSON.stringify(x)).toBe(false);
+  });
+
+  it('keeps a trailer the user started only while the page shows it and nothing plays', () => {
+    const ok = { top: true, overlay: false, inView: true, busy: false };
+    expect(trailerMayRun(ok)).toBe(true);
+    for (const x of [{ top: false }, { overlay: true }, { inView: false }, { busy: true }])
+      expect(trailerMayRun({ ...ok, ...x })).toBe(false);
+  });
+
+  it('draws initials for a person without a photo', () => {
+    expect(initials('Keanu Reeves')).toBe('KR');
+    expect(initials('Carrie-Anne Moss')).toBe('CM');
+    expect(initials('  Zendaya ')).toBe('Z');
+    expect(initials('Laurence  J.  Fishburne')).toBe('LF');
+    expect(initials('')).toBe('');
   });
 });

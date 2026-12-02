@@ -1,9 +1,80 @@
-// What the title page decides without drawing: the episode Play points at, the time left, and the sources panel's
-// groups. Pure, so it is tested without a renderer.
+// What the title page decides without drawing: the media box, when a trailer may play, the episode Play points at,
+// the time left, and the sources panel's groups. Pure, so it is tested without a renderer.
 import type { Season, Title } from '@monktv/catalog';
 import type { Support } from '@monktv/player/types';
 import type { Candidate, FindResult, Source, SourceErrorReason } from '@monktv/sources';
+import type { Frame } from '../../shell/screen';
 import type { LastUsed, UserEntry } from '../../state/user';
+import type { Ui } from '../../ui';
+
+/** The touch bar above the page (Back), outside the scroll view: nothing is ever drawn over the media box. */
+export const BAR = 44;
+/** The page rests this long before a trailer starts by itself. */
+export const REST_MS = 2000;
+
+/** The 16:9 media box (backdrop, trailer) on screen when the page is not scrolled. Phones: full width under the bar.
+ *  Wide screens: 60 % of the screen's box, top-right and flush; `column` is the text's width on its left. */
+export interface HeroBox {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  column: number;
+}
+export function heroBox(u: Ui, frame: Frame): HeroBox {
+  if (u.stacked) {
+    return {
+      left: 0,
+      top: frame.top + BAR,
+      width: u.width,
+      height: Math.round((u.width * 9) / 16),
+      column: u.width - 2 * u.gutter,
+    };
+  }
+  const width = Math.round((u.width - frame.rail) * 0.6);
+  const left = u.width - frame.rail - width;
+  return { left, top: 0, width, height: Math.round((width * 9) / 16), column: left - u.gutter - u.px(48) };
+}
+
+/** What a trailer needs to go on, whoever started it. */
+export interface TrailerGate {
+  /** The page is the top entry (not the page an edge-swipe device keeps below). */
+  top: boolean;
+  /** A sheet or dialog is open. */
+  overlay: boolean;
+  /** At least half the box is inside the scroll view, and on keys the focus is in the actions. */
+  inView: boolean;
+  /** Something plays, opens or zaps. */
+  busy: boolean;
+}
+export function trailerMayRun(g: TrailerGate): boolean {
+  return g.top && !g.overlay && g.inView && !g.busy;
+}
+
+/** What it also needs to start by itself (after REST_MS). */
+export interface AutoplayGate extends TrailerGate {
+  /** The device shows trailers (the player's `trailers`). */
+  device: boolean;
+  /** Settings › Playback › Trailers. */
+  setting: boolean;
+  /** YouTube ids the title has. */
+  ids: number;
+  /** One already started for this title in this run. */
+  played: boolean;
+  /** Animations are on and the system does not ask for reduced motion. */
+  motion: boolean;
+  reduced: boolean;
+}
+export function autoplayAllowed(g: AutoplayGate): boolean {
+  return trailerMayRun(g) && g.device && g.setting && g.ids > 0 && !g.played && g.motion && !g.reduced;
+}
+
+/** A person's initials for the cast circle: the first letters of the first and last names. */
+export function initials(name: string): string {
+  const w = name.trim().split(/\s+/).filter(Boolean);
+  if (!w.length) return '';
+  return (w[0]!.charAt(0) + (w.length > 1 ? w[w.length - 1]!.charAt(0) : '')).toUpperCase();
+}
 
 export interface EpisodeRef {
   season: number;

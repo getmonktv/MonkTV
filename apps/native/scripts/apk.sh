@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Release APK (debug signature, for tests): scripts/apk.sh <output.apk>
 # TV=1 (default) builds the TV variant, which also installs on phones; TV=0 the phone variant.
-# Needs ANDROID_HOME (Android SDK) and a JDK 17 (JAVA_HOME or on PATH). Optional: ABIS (default armeabi-v7a,arm64-v8a),
+# Needs ANDROID_HOME (Android SDK), a JDK 17 (JAVA_HOME or on PATH) and the TMDB key (MONKTV_TMDB_KEY in
+# <repo>/.env.local; NO_TMDB=1 builds without it, on Cinemeta). Optional: ABIS (default armeabi-v7a,arm64-v8a),
 # WORKERS (default 2), OUT (logs; default <repo>/.build).
 set -euo pipefail
 N=$(cd "$(dirname "$0")/.." && pwd); ROOT=$(cd "$N/../.." && pwd); TO=$(cd "$(dirname "${1:?output .apk}")" && pwd)/$(basename "$1")
 OUT=${OUT:-$ROOT/.build}; WORKERS=${WORKERS:-2}; ABIS=${ABIS:-armeabi-v7a,arm64-v8a}
 : "${ANDROID_HOME:?set ANDROID_HOME to the Android SDK}"
+node "$N/scripts/tmdb-key.js" || [ "${NO_TMDB:-}" = 1 ] || { echo "No TMDB key: put MONKTV_TMDB_KEY in $ROOT/.env.local, or set NO_TMDB=1 to build on Cinemeta."; exit 1; }
 for v in $(env | sed -n 's/^\(EXPO_PUBLIC_MONKTV_[A-Z0-9_]*\)=.*/\1/p'); do unset "$v"; done # no test switch
 export CI=1 NODE_ENV=production EXPO_NO_TELEMETRY=1 METRO_MAX_WORKERS=$WORKERS CMAKE_BUILD_PARALLEL_LEVEL=$WORKERS
 if [ "${TV:-1}" = 1 ]; then export EXPO_TV=1; else unset EXPO_TV; fi
@@ -24,4 +26,5 @@ mpv = any('libmpv' in n or 'cacert' in n for n in names)
 print('ABIs:', sorted({n.split('/')[1] for n in names if n.startswith('lib/')}), '| foreign code:', bad or 'none', '| mpv:', mpv)
 sys.exit(1 if bad or mpv else 0)
 PY
+unzip -p "$APK" assets/index.android.bundle | node "$N/scripts/tmdb-key.js" - || [ "${NO_TMDB:-}" = 1 ] || exit 1
 cp "$APK" "$TO"; ls -lh "$TO" | awk '{print $5}'

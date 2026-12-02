@@ -1,35 +1,66 @@
 // The title page (params.id: a catalog id such as 'tmdb:movie:603'). What the title is comes from the catalog; what can
 // play it from the user's sources, asked only when the user opens Sources (Play asks through the play controller).
-// One page that scrolls: header, seasons and episodes, cast, more like this. Episode rows are fixed-height and windowed.
+// One page that scrolls: the media box (backdrop, or the trailer), the header, seasons and episodes, cast, more like
+// this. Nothing is ever drawn over the box: on touch, Back sits in a bar above the page. Episode rows are fixed-height
+// and windowed.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { ScrollView, View, type HostInstance, type ScrollViewInstance } from 'react-native';
+import { ScrollView, View, type HostInstance, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 import type { Catalog, Episode, Title, TitleDetail } from '@monktv/catalog';
+import { Trailer, trailers, type TrailerEnd } from '@monktv/player';
 import type { Candidate, Source } from '@monktv/sources';
-import { formatRuntime, useLang, useStrings } from '../../i18n';
+import { formatRuntime, useLang } from '../../i18n';
 import { nav, type Params } from '../../nav';
-import { player } from '../../play';
-import { openTitle, openedTitle, sources as sourcesStore, titleKey, useCatalog, user, useUser } from '../../state';
+import { animation, platform } from '../../platform';
+import { player, usePlay } from '../../play';
 import {
+  openTitle,
+  openedTitle,
+  sources as sourcesStore,
+  titleKey,
+  useCatalog,
+  useSettings,
+  user,
+  useUser,
+} from '../../state';
+import {
+  BackButton,
+  Backdrop,
   Button,
   FocusGroup,
-  IconButton,
   Img,
+  Pulse,
   RevealContext,
   Row,
+  Skel,
   Text,
-  color,
   atRest,
+  color,
   getCurrentFocusKey,
+  media,
+  toast,
+  useLayerOpen,
+  useShowFocus,
   type CardItem,
   type Measurable,
   type Ui,
 } from '../../ui';
-import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
-import { Episodes, episodeRowHeight, type EpisodeMark } from './Episodes';
-import { Header, HeaderArt } from './Header';
-import { minutesLeft, orderedSeasons, targetOf, type EpisodeRef } from './logic';
+import { useFrame, useInitialFocus, type Frame, type ScreenProps } from '../../shell/screen';
+import { Appear, Episodes, episodeRowHeight, seasonBarHeight, type EpisodeMark } from './Episodes';
+import { Header, type TrailerAction } from './Header';
+import {
+  BAR,
+  REST_MS,
+  autoplayAllowed,
+  heroBox,
+  initials,
+  minutesLeft,
+  orderedSeasons,
+  targetOf,
+  trailerMayRun,
+  type EpisodeRef,
+  type HeroBox,
+} from './logic';
 import { AddSourceSheet, SourcesSheet } from './SourcesSheet';
-import { shellStrings } from '../../shell/strings';
 import { strings, type TitleStrings } from './strings';
 
 /** Restore state in this page's nav entry. `sources` (set by another screen, e.g. the player's "Other sources", with
@@ -41,6 +72,8 @@ export interface TitleSaved {
 }
 
 type SheetState = { kind: 'sources'; ep?: EpisodeRef; subtitle?: string } | { kind: 'add' } | undefined;
+/** A trailer on the page: muted, and whether the user started it (then a failure is told). */
+type Run = { muted: boolean; user: boolean };
 
 // ── Answers kept per catalog, so Back to a title (from the player or another title) shows it at once ──
 const answers = new WeakMap<Catalog, Map<string, unknown>>();
@@ -60,6 +93,8 @@ function remember(catalog: Catalog, key: string, value: unknown): void {
     if (!oldest.done) m.delete(oldest.value);
   }
 }
+/** Titles whose trailer started in this run: it does not start by itself again (Back from the player). */
+const played = new Set<string>();
 
 const code = (t: TitleStrings, ep: EpisodeRef): string =>
   t.episodeCode.replace('{s}', String(ep.season)).replace('{e}', String(ep.episode));
@@ -70,15 +105,22 @@ function posIn(focus: string | undefined, prefix: string): number | undefined {
   return n >= 0 ? n : undefined;
 }
 
-export default function TitleScreen({ params, saved, save }: ScreenProps<Params, TitleSaved>): ReactElement {
+/** The page's sections, top to bottom. Each reports its height (its gap above included), so where one starts is the
+ *  sum of those above it: no native measure on touch. */
+type Section = 'header' | 'retry' | 'episodes' | 'cast' | 'similar';
+const SECTIONS: readonly Section[] = ['header', 'retry', 'episodes', 'cast', 'similar'];
+const gapAbove = (u: Ui, s: Section): number =>
+  s === 'episodes' ? (u.stacked ? 20 : 0) : s === 'cast' || s === 'similar' ? (u.stacked ? 16 : u.px(40)) : 0;
+
+export default function TitleScreen({ params, saved, save, top }: ScreenProps<Params, TitleSaved>): ReactElement {
   const frame = useFrame();
   const { u } = frame;
   const lang = useLang();
   const t = strings[lang];
-  const shell = useStrings(shellStrings);
   const catalog = useCatalog();
   const id = typeof params.id === 'string' ? params.id : '';
   const entries = useUser((s) => s.entries);
+  const box = heroBox(u, frame);
 
   // ── The title: a snapshot the user data kept is the first paint; the catalog's detail follows ──
   const [detail, setDetail] = useState<TitleDetail | undefined>(() =>
@@ -106,6 +148,10 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
     );
     return () => ctl.abort();
   }, [catalog, id, tries]);
+  // Saved snapshots (Continue watching, favourites) follow the catalog: its language, its art.
+  useEffect(() => {
+    if (detail) user.refreshTitle(detail);
+  }, [detail]);
   const snapshot = useMemo((): Title | undefined => {
     if (entries[id]?.title) return entries[id]!.title;
     for (const k of Object.keys(entries)) if (entries[k]!.title?.id === id) return entries[k]!.title;
@@ -173,62 +219,54 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
   const scrollY = useRef(0);
   const viewH = useRef(u.height);
   const body = useRef<HostInstance>(null);
-  const rowsNode = useRef<HostInstance>(null);
-  const castNode = useRef<HostInstance>(null);
-  const simNode = useRef<HostInstance>(null);
   const [win, setWin] = useState({ from: 0, to: -1, cast: false, similar: false });
-  const pending = useRef(false);
+  /** At least half the media box is inside the scroll view. */
+  const [boxSeen, setBoxSeen] = useState(true);
+  const heights = useRef<Partial<Record<Section, number>>>({});
+  const shown = useRef<Section[]>([]);
+  const seasonCount = useRef(0);
+  const castWaited = useRef(false);
   const later = useRef<() => void>(() => undefined);
-  const alive = useRef(true);
-  useEffect(
-    () => () => {
-      alive.current = false;
-      later.current();
-    },
-    [],
-  );
-  /** Where a section is now, in page coordinates (layout events do not report moves). */
-  const yOf = (node: unknown): Promise<number | undefined> =>
-    new Promise((res) => {
-      const n = node as Measurable | null;
-      if (!n || !body.current) {
-        res(undefined);
-        return;
-      }
-      n.measureLayout(
-        body.current,
-        (_x, y) => res(y),
-        () => res(undefined),
-      );
-    });
+  useEffect(() => () => later.current(), []);
   const measure = useCallback(() => {
-    void Promise.all([yOf(rowsNode.current), yOf(castNode.current), yOf(simNode.current)]).then(([rows, cast, sim]) => {
-      if (!alive.current) return;
-      const y = scrollY.current,
-        h = viewH.current,
-        near = u.px(200);
-      const from = rows === undefined ? 0 : Math.max(0, Math.floor((y - rows) / rowH) - 1);
-      const to = rows === undefined ? -1 : Math.floor((y + h - rows) / rowH) + 1;
-      const seen = (top: number | undefined): boolean => top !== undefined && top < y + h + near;
-      if (to >= 0) setLimit((l) => Math.max(l, to + 6));
-      const next = { from, to, cast: seen(cast), similar: seen(sim) };
-      setWin((w) =>
-        w.from === next.from && w.to === next.to && w.cast === next.cast && w.similar === next.similar ? w : next,
-      );
-    });
-  }, [rowH, u]);
-  // At most once a frame, while the keys rest: on touch the photos and posters load while the page still moves; on a
-  // TV after the key rest.
-  const look = useCallback(() => {
-    if (pending.current) return;
-    pending.current = true;
-    later.current = atRest(() =>
-      requestAnimationFrame(() => {
-        pending.current = false;
-        measure();
-      }),
+    const at = (s: Section): number | undefined => {
+      let y = 0;
+      for (const x of shown.current) {
+        if (x === s) return y;
+        y += heights.current[x] ?? 0;
+      }
+      return undefined;
+    };
+    const y = scrollY.current,
+      h = viewH.current,
+      near = u.px(200);
+    const ep = at('episodes');
+    const rows = ep === undefined ? undefined : ep + gapAbove(u, 'episodes') + seasonBarHeight(u, seasonCount.current);
+    const from = rows === undefined ? 0 : Math.max(0, Math.floor((y - rows) / rowH) - 1);
+    const to = rows === undefined ? -1 : Math.floor((y + h - rows) / rowH) + 1;
+    const seen = (top: number | undefined): boolean => top !== undefined && top < y + h + near;
+    if (to >= 0) setLimit((l) => Math.max(l, to + 6));
+    const next = { from, to, cast: seen(at('cast')), similar: seen(at('similar')) };
+    setWin((w) =>
+      w.from === next.from && w.to === next.to && w.cast === next.cast && w.similar === next.similar ? w : next,
     );
+    setBoxSeen(y <= box.height / 2);
+  }, [rowH, u, box.height]);
+  // While the keys rest: at once on touch (photos and posters load while the page still moves), after the key rest on
+  // a remote.
+  const look = useCallback(() => {
+    later.current();
+    later.current = atRest(measure);
   }, [measure]);
+  const onLayout = useMemo(() => {
+    const of = {} as Record<Section, (e: LayoutChangeEvent) => void>;
+    for (const s of SECTIONS)
+      of[s] = (e) => {
+        heights.current[s] = e.nativeEvent.layout.height;
+        look();
+      };
+    return of;
+  }, [look]);
 
   // ── The page: scrolls to what the remote focuses ──
   const scroll = useRef<ScrollViewInstance>(null);
@@ -245,11 +283,80 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
     );
   }, []);
 
+  // ── The trailer: one video at a time (the player lends it the device's video only while nothing else plays) ──
+  const [run, setRun] = useState<Run>();
+  const runNow = useRef(run);
+  runNow.current = run;
+  const [inside, setInside] = useState(false);
+  const overlay = useLayerOpen();
+  const busy = usePlay((s) => !!(s.working || s.playing || s.zapping));
+  const autoOn = useSettings((s) => s.trailers);
+  const keys = useShowFocus();
+  const ids = (trailers && detail?.id === id && detail.trailers) || undefined;
+  const gate = { top, overlay, inView: boxSeen && (!keys || inside), busy };
+  const may = trailerMayRun(gate);
+  const auto = autoplayAllowed({
+    ...gate,
+    device: trailers,
+    setting: autoOn,
+    ids: ids?.length ?? 0,
+    played: played.has(id),
+    motion: animation.on,
+    reduced: animation.reduced,
+  });
+  useEffect(() => {
+    if (!may) setRun(undefined);
+  }, [may]);
+  // Starts by itself once the page has rested REST_MS (a key starts the count again).
+  useEffect(() => {
+    if (!auto || run) return undefined;
+    const go = (): void => {
+      played.add(id);
+      setRun({ muted: true, user: false });
+    };
+    let timer = setTimeout(go, REST_MS);
+    const off = platform.watchKeys(() => {
+      clearTimeout(timer);
+      timer = setTimeout(go, REST_MS);
+    });
+    return () => {
+      clearTimeout(timer);
+      off();
+    };
+  }, [auto, run, id]);
+  const onTrailerState = useCallback(
+    (s: 'playing' | TrailerEnd) => {
+      if (s === 'playing') return;
+      if (s === 'failed' && runNow.current?.user) toast(t.trailerFailed);
+      setRun(undefined);
+    },
+    [t],
+  );
+  const mayNow = useRef(may);
+  mayNow.current = may;
+  const onTrailer = useCallback(() => {
+    const r = runNow.current;
+    if (r) setRun({ ...r, muted: !r.muted });
+    else if (!mayNow.current) toast(t.trailerFailed);
+    else {
+      played.add(id);
+      setRun({ muted: false, user: true });
+    }
+  }, [id, t]);
+  const trailerAction: TrailerAction | undefined = ids?.length
+    ? run
+      ? run.muted
+        ? 'muted'
+        : 'sound'
+      : 'idle'
+    : undefined;
+
   // ── Leaving and coming back ──
   const seasonNow = useRef(season);
   seasonNow.current = season;
   const opener = useRef<string | undefined>(undefined);
   const leave = useCallback(() => {
+    setRun(undefined);
     const cur = getCurrentFocusKey();
     const focus = cur && cur.indexOf('title-src') !== 0 && cur.indexOf('title-add') !== 0 ? cur : opener.current;
     save({ ...(focus ? { focus } : {}), ...(seasonNow.current !== undefined ? { season: seasonNow.current } : {}) });
@@ -278,6 +385,7 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
   );
   const openSources = useCallback(
     (ep?: EpisodeRef, name?: string) => {
+      setRun(undefined);
       if (noSource()) return;
       opener.current = getCurrentFocusKey();
       setSheet({ kind: 'sources', ...(ep ? { ep, subtitle: `${code(t, ep)}${name ? `  ${name}` : ''}` } : {}) });
@@ -376,41 +484,39 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
   }, [target, t]);
 
   // ── Drawing ──
-  // Touch screens have no Back key on iOS: a floating button over the art, out of the remote's way.
-  const back = u.tv ? null : (
-    <View style={{ position: 'absolute', top: frame.top + 4, left: 12 }}>
-      <IconButton
-        icon="back"
-        label={shell.back}
-        onPress={() => nav.back()}
-        focusable={false}
-        overVideo
-        size={44}
-        testID="header-back"
-      />
+  // Touch screens have no Back key on iOS. Phones: a solid bar above the page; wide touch screens: the button on the
+  // left of the text, never over the media box. A TV has the remote's Back.
+  const bar = u.stacked ? (
+    <View
+      style={{
+        height: frame.top + BAR,
+        paddingTop: frame.top,
+        paddingLeft: 12,
+        justifyContent: 'center',
+        backgroundColor: color.ink,
+      }}
+      testID="title-bar"
+    >
+      <BackButton />
     </View>
-  );
+  ) : null;
+  const back =
+    u.tv || u.stacked ? null : (
+      <View style={{ position: 'absolute', top: frame.top + 4, left: 12 }}>
+        <BackButton />
+      </View>
+    );
 
   if (!base) {
-    const bar = (width: number, height: number, below: number, pill = false): ReactElement => (
-      <View
-        style={{
-          width,
-          height,
-          borderRadius: pill ? u.radius.pill : u.radius.poster,
-          backgroundColor: color.stone,
-          marginBottom: below,
-        }}
-      />
-    );
     return (
       <View style={{ flex: 1 }} testID="screen-title">
+        {bar}
         {!id || failed ? (
           <View
             style={{
               paddingLeft: u.gutter,
               paddingRight: u.gutter,
-              paddingTop: frame.top + (u.stacked ? 64 : u.px(240)),
+              paddingTop: u.stacked ? 20 : frame.top + u.px(240),
             }}
           >
             <Text variant="title" style={{ marginBottom: u.stacked ? 8 : u.px(16) }} testID="title-failed">
@@ -427,27 +533,8 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
               </FocusGroup>
             ) : null}
           </View>
-        ) : u.stacked ? (
-          // A title opened without its card (restored, linked): the header's own geometry, so nothing moves.
-          <View testID="title-loading">
-            <View style={{ height: Math.round((u.width * 9) / 16) + frame.top, backgroundColor: color.stone }} />
-            <View style={{ marginTop: -24, paddingHorizontal: u.gutter }}>
-              <View style={{ height: 84, justifyContent: 'flex-end', marginBottom: 10 }}>{bar(220, 28, 0)}</View>
-              {bar(160, 14, 24)}
-              {bar(u.width - 2 * u.gutter, u.button, 10, true)}
-              {bar(u.width - 2 * u.gutter, u.button, 0, true)}
-            </View>
-          </View>
         ) : (
-          <View testID="title-loading" style={{ paddingLeft: u.gutter, paddingTop: frame.top + u.px(240) }}>
-            {bar(u.px(640), u.px(72), u.px(28))}
-            {bar(u.px(420), u.px(24), u.px(48))}
-            <View style={{ flexDirection: 'row' }}>
-              {bar(u.px(200), u.button, 0, true)}
-              <View style={{ width: u.px(20) }} />
-              {bar(u.px(200), u.button, 0, true)}
-            </View>
-          </View>
+          <HeaderSkeleton frame={frame} box={box} />
         )}
         {back}
       </View>
@@ -465,8 +552,31 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
     0,
     u.stacked ? 15 : Math.max(1, Math.floor((u.width - frame.rail - u.gutter * 2) / (castWidth(u) + u.gap))),
   );
+  const castLoading = !detail && !failed;
+  // A cast that replaced its skeleton fades in.
+  if (castLoading) castWaited.current = true;
+  const sections = SECTIONS.filter((s) =>
+    s === 'retry'
+      ? failed && !detail
+      : s === 'episodes'
+        ? series && season !== undefined
+        : s === 'cast'
+          ? cast.length > 0 || castLoading
+          : s === 'similar'
+            ? similar.length > 0
+            : true,
+  );
+  shown.current = sections;
+  seasonCount.current = seasons.length;
+  const section = (s: Section, node: ReactElement, testID?: string): ReactElement | null =>
+    sections.indexOf(s) < 0 ? null : (
+      <View key={s} onLayout={onLayout[s]} style={{ paddingTop: gapAbove(u, s) }} {...(testID ? { testID } : {})}>
+        {node}
+      </View>
+    );
   return (
     <View style={{ flex: 1 }} testID="screen-title">
+      {bar}
       <ScrollView
         ref={scroll}
         style={{ flex: 1 }}
@@ -483,22 +593,46 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
       >
         <RevealContext.Provider value={reveal}>
           <View ref={body} style={{ paddingBottom: frame.bottom + (u.stacked ? 32 : u.px(96)) }}>
-            {u.stacked ? null : (
-              <HeaderArt uri={detail?.backdrop ?? base.backdrop} u={u} width={u.width - frame.rail} />
+            {section(
+              'header',
+              <>
+                <Header
+                  title={base}
+                  detail={detail}
+                  frame={frame}
+                  box={box}
+                  playLabel={playLabel}
+                  {...(resumeShown ? { resume: resumeShown, onStartOver } : {})}
+                  {...(series ? {} : { watched, onWatched })}
+                  fav={fav}
+                  {...(trailerAction ? { trailer: trailerAction, onTrailer } : {})}
+                  onPlay={onPlay}
+                  onSources={onSources}
+                  onFav={onFav}
+                  onActions={setInside}
+                />
+                {/* After the header, so nothing of it lies over the box. */}
+                <View style={boxStyle(u, box)} testID="title-box">
+                  <Backdrop
+                    uri={detail?.backdrop ?? base.backdrop ?? base.poster}
+                    width={box.width}
+                    height={box.height}
+                  />
+                  {run && top && ids ? (
+                    <Trailer
+                      ids={ids}
+                      width={box.width}
+                      height={box.height}
+                      muted={run.muted}
+                      language={lang}
+                      onState={onTrailerState}
+                    />
+                  ) : null}
+                </View>
+              </>,
             )}
-            <Header
-              title={base}
-              detail={detail}
-              frame={frame}
-              playLabel={playLabel}
-              {...(resumeShown ? { resume: resumeShown, onStartOver } : {})}
-              {...(series ? {} : { watched, onWatched })}
-              fav={fav}
-              onPlay={onPlay}
-              onSources={onSources}
-              onFav={onFav}
-            />
-            {failed && !detail ? (
+            {section(
+              'retry',
               <View style={{ paddingHorizontal: u.gutter, marginBottom: u.stacked ? 16 : u.px(32) }}>
                 <Text variant="body" tone="ash" style={{ marginBottom: u.stacked ? 10 : u.px(16) }}>
                   {t.loadFailed}
@@ -511,70 +645,50 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
                     testID="title-retry"
                   />
                 </FocusGroup>
-              </View>
-            ) : null}
-            {series && season !== undefined ? (
-              <View style={{ marginTop: u.stacked ? 20 : 0 }}>
-                <Episodes
-                  u={u}
-                  seasons={seasons}
-                  season={season}
-                  onSeason={onSeason}
-                  episodes={episodes}
-                  marks={marks}
-                  mountLimit={limit}
-                  imagesFrom={win.from}
-                  imagesTo={win.to}
-                  onRetry={onRetryEpisodes}
-                  onPlay={onEpisodePlay}
-                  onSources={openSources}
-                  onWatched={onEpisodeWatched}
-                  onFocusRow={onFocusRow}
-                  rowsRef={rowsNode}
-                  onRowsLayout={look}
-                />
-              </View>
-            ) : null}
-            {cast.length ? (
-              <View ref={castNode} style={{ marginTop: u.stacked ? 16 : u.px(40) }} testID="title-cast" onLayout={look}>
-                <Text
-                  variant="heading"
-                  accessibilityRole="header"
-                  style={{ paddingLeft: u.gutter, marginBottom: u.stacked ? 10 : u.px(20) }}
-                >
-                  {t.cast}
-                </Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  scrollEnabled={u.stacked}
-                  contentContainerStyle={{ paddingLeft: u.gutter, paddingRight: u.gutter }}
-                >
-                  {cast.map((c, i) => (
-                    <Person key={`${i}${c.name}`} name={c.name} role={c.role} photo={c.photo} u={u} images={win.cast} />
-                  ))}
-                </ScrollView>
-              </View>
-            ) : null}
-            {similar.length ? (
-              <View ref={simNode} style={{ marginTop: u.stacked ? 16 : u.px(40) }} onLayout={look}>
-                <Row
-                  id="similar"
-                  focusPrefix="title-similar"
-                  title={t.similar}
-                  shape="poster"
-                  items={similar}
-                  inset={u.gutter}
-                  mounted
-                  images={win.similar}
-                  {...(posIn(saved?.focus, 'title-similar-')
-                    ? { minMount: posIn(saved?.focus, 'title-similar-') }
-                    : {})}
-                  onFocusItem={noop}
-                  onPressItem={onPressSimilar}
-                />
-              </View>
-            ) : null}
+              </View>,
+            )}
+            {season !== undefined
+              ? section(
+                  'episodes',
+                  <Episodes
+                    u={u}
+                    seasons={seasons}
+                    season={season}
+                    onSeason={onSeason}
+                    episodes={episodes}
+                    marks={marks}
+                    mountLimit={limit}
+                    imagesFrom={win.from}
+                    imagesTo={win.to}
+                    onRetry={onRetryEpisodes}
+                    onPlay={onEpisodePlay}
+                    onSources={openSources}
+                    onWatched={onEpisodeWatched}
+                    onFocusRow={onFocusRow}
+                  />,
+                )
+              : null}
+            {section(
+              'cast',
+              <Cast u={u} t={t} cast={cast} loading={castLoading} waited={castWaited.current} images={win.cast} />,
+              castLoading ? undefined : 'title-cast',
+            )}
+            {section(
+              'similar',
+              <Row
+                id="similar"
+                focusPrefix="title-similar"
+                title={t.similar}
+                shape="poster"
+                items={similar}
+                inset={u.gutter}
+                mounted
+                images={win.similar}
+                {...(posIn(saved?.focus, 'title-similar-') ? { minMount: posIn(saved?.focus, 'title-similar-') } : {})}
+                onFocusItem={noop}
+                onPressItem={onPressSimilar}
+              />,
+            )}
           </View>
         </RevealContext.Provider>
       </ScrollView>
@@ -595,45 +709,154 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
   );
 }
 
+/** The media box inside the page: at its top on a phone (the bar is above the scroll view), top-right on wide screens.
+ *  Media stay dark in every theme. */
+const boxStyle = (u: Ui, box: HeroBox) =>
+  ({
+    position: 'absolute',
+    left: box.left,
+    top: u.stacked ? 0 : box.top,
+    width: box.width,
+    height: box.height,
+    overflow: 'hidden',
+    backgroundColor: media.stone,
+  }) as const;
+
+/** A title opened without its card (restored, linked): the page's own geometry, pulsing, so nothing moves. */
+function HeaderSkeleton({ frame, box }: { frame: Frame; box: HeroBox }): ReactElement {
+  const { u } = frame;
+  const pill = (w: number): ReactElement => <Skel w={w} h={u.button} r={u.radius.pill} />;
+  if (u.stacked)
+    return (
+      <Pulse testID="title-loading">
+        <Skel w={box.width} h={box.height} r={0} />
+        <View style={{ paddingTop: 12, paddingHorizontal: u.gutter }}>
+          <View style={{ height: 84, justifyContent: 'flex-end', marginBottom: 10 }}>
+            <Skel w={220} h={28} />
+          </View>
+          <View style={{ height: 22, justifyContent: 'center', marginBottom: 12 }}>
+            <Skel w={160} h={14} />
+          </View>
+          {pill(box.column)}
+          <View style={{ height: 10 }} />
+          {pill(box.column)}
+        </View>
+      </Pulse>
+    );
+  return (
+    <Pulse testID="title-loading" style={{ paddingLeft: u.gutter }}>
+      <Skel w={box.width} h={box.height} r={0} style={{ position: 'absolute', left: box.left, top: box.top }} />
+      <View
+        style={{
+          width: box.column,
+          minHeight: box.top + box.height,
+          paddingTop: frame.top + u.px(48),
+          justifyContent: 'flex-end',
+        }}
+      >
+        <View style={{ height: u.px(200), justifyContent: 'flex-end', marginBottom: u.px(24) }}>
+          <Skel w={Math.min(box.column, u.px(640))} h={u.px(72)} />
+        </View>
+        <Skel w={Math.min(box.column, u.px(420))} h={u.px(24)} style={{ marginBottom: u.px(24) }} />
+        <View style={{ height: (u.type.body.lineHeight as number) * 4 }} />
+      </View>
+      <View style={{ flexDirection: 'row', marginTop: u.px(24) }}>
+        {pill(u.px(200))}
+        <View style={{ width: u.px(20) }} />
+        {pill(u.px(200))}
+      </View>
+    </Pulse>
+  );
+}
+
 const castWidth = (u: Ui): number => (u.stacked ? 84 : u.px(150));
 
-/** One cast member: not focusable (there is no person page), so the remote skips the row. */
-function Person({
-  name,
-  role,
-  photo,
+/** The cast row; while the detail loads, circles and name bars in the same places. Not focusable (there is no person
+ *  page), so the remote skips it. */
+function Cast({
   u,
+  t,
+  cast,
+  loading,
+  waited,
   images,
 }: {
-  name: string;
-  role?: string;
-  photo?: string;
   u: Ui;
+  t: TitleStrings;
+  cast: NonNullable<TitleDetail['cast']>;
+  loading: boolean;
+  waited: boolean;
   images: boolean;
 }): ReactElement {
   const w = castWidth(u);
+  const circle = { width: w, height: w, borderRadius: u.radius.pill, marginBottom: u.stacked ? 6 : u.px(12) };
+  const line = u.type.caption.lineHeight as number;
   return (
-    <View style={{ width: w, marginRight: u.gap }}>
-      <View
-        style={{
-          width: w,
-          height: w,
-          borderRadius: u.radius.pill,
-          overflow: 'hidden',
-          backgroundColor: color.stone,
-          marginBottom: u.stacked ? 6 : u.px(12),
-        }}
+    <>
+      <Text
+        variant="heading"
+        accessibilityRole="header"
+        style={{ paddingLeft: u.gutter, marginBottom: u.stacked ? 10 : u.px(20) }}
       >
-        <Img uri={photo} ready={images} width={w} height={w} />
-      </View>
-      <Text variant="caption" numberOfLines={2}>
-        {name}
+        {t.cast}
       </Text>
-      {role ? (
-        <Text variant="caption" tone="ash" numberOfLines={2}>
-          {role}
-        </Text>
-      ) : null}
-    </View>
+      {loading ? (
+        <Pulse testID="title-cast-loading" style={{ flexDirection: 'row', paddingLeft: u.gutter, overflow: 'hidden' }}>
+          {Array.from({ length: u.stacked ? 5 : 9 }, (_, k) => (
+            <View key={k} style={{ width: w, marginRight: u.gap }}>
+              <Skel w={w} h={w} r={u.radius.pill} style={{ marginBottom: circle.marginBottom }} />
+              <View style={{ height: line, justifyContent: 'center' }}>
+                <Skel w={w} h={u.stacked ? 12 : u.px(18)} />
+              </View>
+              <View style={{ height: line, justifyContent: 'center' }}>
+                <Skel w={Math.round(w * 0.6)} h={u.stacked ? 12 : u.px(18)} />
+              </View>
+            </View>
+          ))}
+        </Pulse>
+      ) : (
+        <Appear after={waited}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            scrollEnabled={u.stacked}
+            contentContainerStyle={{ paddingLeft: u.gutter, paddingRight: u.gutter }}
+          >
+            {cast.map((c, i) => (
+              <View key={`${i}${c.name}`} style={{ width: w, marginRight: u.gap }}>
+                {/* The initials stay under the photo until it paints, and are all there is without one. */}
+                <View style={[circle, { overflow: 'hidden', backgroundColor: color.stone }]}>
+                  <View
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      top: 0,
+                      right: 0,
+                      bottom: 0,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                    testID={`title-cast-initials-${i}`}
+                  >
+                    <Text variant="heading" tone="ash">
+                      {initials(c.name)}
+                    </Text>
+                  </View>
+                  <Img uri={c.photo} ready={images} width={w} height={w} />
+                </View>
+                <Text variant="caption" numberOfLines={2}>
+                  {c.name}
+                </Text>
+                {c.role ? (
+                  <Text variant="caption" tone="ash" numberOfLines={2}>
+                    {c.role}
+                  </Text>
+                ) : null}
+              </View>
+            ))}
+          </ScrollView>
+        </Appear>
+      )}
+    </>
   );
 }

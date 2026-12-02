@@ -1,7 +1,7 @@
 // Seasons and episodes. Seasons are pills that apply after the focus rests; episodes are rows of one fixed height,
 // mounted up to a limit that only grows (spacer below), with stills only inside the window the page reports.
-import { memo, useCallback, useEffect, useRef, type ReactElement, type RefObject } from 'react';
-import { ScrollView, View, type HostInstance, type ScrollViewInstance } from 'react-native';
+import { memo, useCallback, useEffect, useRef, type ReactElement, type ReactNode } from 'react';
+import { ScrollView, View, type ScrollViewInstance, type ViewStyle } from 'react-native';
 import type { Episode, Season } from '@monktv/catalog';
 import { formatDate, formatRuntime, useLang } from '../../i18n';
 import {
@@ -11,11 +11,15 @@ import {
   IconButton,
   Img,
   MotionPressable,
+  MotionView,
   Progress,
+  Pulse,
   Ring,
+  Skel,
   Text,
   color,
   motion,
+  useFrom,
   useLift,
   usePress,
   type Ui,
@@ -26,6 +30,19 @@ import { strings } from './strings';
 /** Fixed height of one episode row (spacing included). */
 export function episodeRowHeight(u: Ui): number {
   return u.stacked ? 72 + 6 + (u.type.caption.lineHeight as number) * 2 + 18 : u.px(180) + u.px(28);
+}
+
+/** From the top of Episodes to its first row: the season pills (when there are seasons) and the space under them. */
+export function seasonBarHeight(u: Ui, seasons: number): number {
+  const pills = seasons ? 2 * (u.stacked ? 8 : u.ring + u.ringGap + u.lift + u.px(4)) + u.button : 0;
+  return pills + (u.stacked ? 8 : u.px(24));
+}
+
+/** Content that replaced its skeleton fades in once (180 ms); content that was there at once does not. */
+export function Appear({ after, children }: { after: boolean; children: ReactNode }): ReactElement {
+  return (
+    <MotionView style={useFrom(after ? { opacity: 0 } : undefined, motion.fadeMs) as ViewStyle}>{children}</MotionView>
+  );
 }
 
 export const seasonKey = (i: number): string => `title-season-${i}`;
@@ -236,9 +253,6 @@ export interface EpisodesProps {
   onSources(ep: EpisodeRef, name: string): void;
   onWatched(ep: EpisodeRef): void;
   onFocusRow(pos: number): void;
-  /** The rows' container, which the parent measures for its window. */
-  rowsRef: RefObject<HostInstance | null>;
-  onRowsLayout(): void;
 }
 
 export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
@@ -309,6 +323,9 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
   }, []);
   const onFocusRow = useCallback((pos: number) => latest.current.onFocusRow(pos), []);
 
+  // A list that arrives after its skeleton fades in.
+  const waited = useRef(false);
+  if (episodes === undefined) waited.current = true;
   const count = episodes ? episodes.length : 0;
   const shown = episodes ? episodes.slice(0, mountLimit) : [];
   const skeletons = Math.min(6, seasons.find((s) => s.number === season)?.episodeCount ?? 4);
@@ -359,7 +376,7 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
         </FocusGroup>
       ) : null}
       <View style={{ height: u.stacked ? 8 : u.px(24) }} />
-      <View ref={p.rowsRef} onLayout={p.onRowsLayout}>
+      <View>
         {episodes === null ? (
           <View style={{ paddingHorizontal: u.gutter, paddingBottom: u.stacked ? 16 : u.px(32) }}>
             <Text variant="body" tone="ash" style={{ marginBottom: u.stacked ? 12 : u.px(20) }}>
@@ -370,40 +387,40 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
             </FocusGroup>
           </View>
         ) : episodes === undefined ? (
-          Array.from({ length: skeletons }, (_, k) => (
-            <View key={k} style={{ height: rowH, flexDirection: 'row', paddingHorizontal: u.gutter }}>
-              <View style={[still, { borderRadius: u.radius.poster, backgroundColor: color.stone }]} />
-              <View
-                style={{
-                  marginLeft: u.stacked ? 12 : u.px(32),
-                  marginTop: u.stacked ? 4 : u.px(12),
-                  width: u.stacked ? 140 : u.px(420),
-                  height: u.stacked ? 16 : u.px(28),
-                  borderRadius: u.radius.poster,
-                  backgroundColor: color.stone,
-                }}
-              />
-            </View>
-          ))
-        ) : (
-          <FocusGroup focusKey="title-episode-list">
-            {/* Keyed by position: a row keeps the focus key it registered. */}
-            {shown.map((ep, pos) => (
-              <EpisodeRow
-                key={pos}
-                ep={ep}
-                pos={pos}
-                mark={marks[pos] ?? NONE}
-                images={pos >= imagesFrom && pos <= imagesTo}
-                u={u}
-                onPlay={onPlay}
-                onSources={onSources}
-                onWatched={onWatched}
-                onFocusRow={onFocusRow}
-              />
+          <Pulse testID="title-ep-loading">
+            {Array.from({ length: skeletons }, (_, k) => (
+              <View key={k} style={{ height: rowH, flexDirection: 'row', paddingHorizontal: u.gutter }}>
+                <Skel w={still.width} h={still.height} r={u.radius.poster} />
+                <Skel
+                  w={u.stacked ? 140 : u.px(420)}
+                  h={u.stacked ? 16 : u.px(28)}
+                  r={u.radius.poster}
+                  style={{ marginLeft: u.stacked ? 12 : u.px(32), marginTop: u.stacked ? 4 : u.px(12) }}
+                />
+              </View>
             ))}
-            {count > shown.length ? <View style={{ height: (count - shown.length) * rowH }} /> : null}
-          </FocusGroup>
+          </Pulse>
+        ) : (
+          <Appear after={waited.current}>
+            <FocusGroup focusKey="title-episode-list">
+              {/* Keyed by position: a row keeps the focus key it registered. */}
+              {shown.map((ep, pos) => (
+                <EpisodeRow
+                  key={pos}
+                  ep={ep}
+                  pos={pos}
+                  mark={marks[pos] ?? NONE}
+                  images={pos >= imagesFrom && pos <= imagesTo}
+                  u={u}
+                  onPlay={onPlay}
+                  onSources={onSources}
+                  onWatched={onWatched}
+                  onFocusRow={onFocusRow}
+                />
+              ))}
+              {count > shown.length ? <View style={{ height: (count - shown.length) * rowH }} /> : null}
+            </FocusGroup>
+          </Appear>
         )}
       </View>
     </View>

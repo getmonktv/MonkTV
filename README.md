@@ -17,4 +17,6 @@ pnpm e2e              # user-like browser tests against the IPTV mock (first: pn
 
 Also: `pnpm e2e:player` (one-connection tests of the web engines), `pnpm perf` (slow-TV scrolling, takes minutes),
 `pnpm mock` (IPTV mock server), `pnpm native:export` (Android and iOS bundles), `pnpm format`. Android APK and iOS IPA: `apps/native/scripts/`.
-A bundled TMDB key goes in `.env.local` as `MONKTV_TMDB_KEY` (never committed); without it the app uses Cinemeta.
+A bundled TMDB key goes in `.env.local` as `MONKTV_TMDB_KEY` (never committed); without it the app uses Cinemeta
+(English only, no cast photos). Native builds read the same file on the Mac that bundles: copy it there before
+`prebuild:ios` or Xcode. Without it Metro warns, and `ipa.sh`/`apk.sh` stop unless `NO_TMDB=1`.
