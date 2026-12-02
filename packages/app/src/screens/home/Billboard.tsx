@@ -1,5 +1,5 @@
 // The billboard: the focused title over its backdrop, with Play and More info. It only shows; the screen decides what.
-import { memo, useState, type ReactElement } from 'react';
+import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Gradient } from '../../platform';
 import type { Title, TitleDetail } from '@monktv/catalog';
@@ -45,8 +45,7 @@ export const Billboard = memo(function Billboard({
   const u = frame.u;
   const t = strings[useLang()];
   const d = detail && title && detail.id === title.id ? detail : undefined;
-  const [badLogo, setBadLogo] = useState<string | undefined>();
-  const logo = d?.logo && d.logo !== badLogo ? d.logo : undefined;
+  const logo = d?.logo;
   const name = title ? (
     <Text
       variant={u.stacked ? 'title' : 'display'}
@@ -108,7 +107,7 @@ export const Billboard = memo(function Billboard({
         <View
           style={{ position: 'absolute', left: 0, top: 0, width: u.width, height: h, backgroundColor: color.stone }}
         >
-          <Img uri={d?.backdrop ?? title?.backdrop ?? title?.poster} width={u.width} height={h} />
+          <Img uri={d?.backdrop ?? title?.backdrop ?? title?.poster} width={u.width} height={h} priority="high" />
         </View>
         <Gradient
           colors={[scrim(1), scrim(0.75), scrim(0)]}
@@ -121,13 +120,11 @@ export const Billboard = memo(function Billboard({
           style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 90 }}
         />
         <View style={{ position: 'absolute', left: u.gutter, right: u.gutter, bottom: 12, alignItems: 'center' }}>
-          {logo ? (
-            <View style={{ marginBottom: 10 }}>
-              <Logo uri={logo} maxW={u.width * 0.7} maxH={90} center onFail={() => setBadLogo(logo)} />
-            </View>
-          ) : (
-            <View style={{ marginBottom: 8 }}>{name}</View>
-          )}
+          <View style={{ marginBottom: 10 }}>
+            <Logo uri={logo} width={u.width - 2 * u.gutter} height={90} logoWidth={u.width * 0.7} center>
+              {name}
+            </Logo>
+          </View>
           {title ? <Facts title={d ?? title} detail={d} center genres={2} /> : null}
           {buttons}
         </View>
@@ -147,8 +144,10 @@ export const Billboard = memo(function Billboard({
       }}
       testID="home-billboard"
     >
-      <View style={{ height: u.px(180), justifyContent: 'flex-end', marginBottom: u.px(20), maxWidth: u.px(900) }}>
-        {logo ? <Logo uri={logo} maxW={u.px(620)} maxH={u.px(180)} onFail={() => setBadLogo(logo)} /> : name}
+      <View style={{ marginBottom: u.px(20) }}>
+        <Logo uri={logo} width={u.px(900)} height={u.px(180)} logoWidth={u.px(620)}>
+          {name}
+        </Logo>
       </View>
       {title ? <Facts title={d ?? title} detail={d} genres={2} /> : null}
       <View style={{ height: textH, maxWidth: u.px(900), marginBottom: u.px(28) }}>

@@ -17,4 +17,4 @@ const dom = domPlatform({
 
 export const platform = dom.platform satisfies Platform;
 export const Root = domRoot({ lowEnd: false, start: dom.start });
-export { Gradient } from './dom/ui';
+export { Gradient, Picture } from './dom/ui';

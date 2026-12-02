@@ -3,4 +3,4 @@ import { platform as current } from '@monktv/platform';
 import type { Platform } from '@monktv/platform/types';
 
 export const platform: Platform = current;
-export { Root, Gradient } from '@monktv/platform';
+export { Root, Gradient, Picture } from '@monktv/platform';

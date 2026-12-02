@@ -7,6 +7,8 @@ export interface AppConfig {
   fontFamily?: string;
   /** The renderer animates CSS transitions (react-native-web). */
   cssTransitions?: boolean;
+  /** Resolves when the shell's font can draw (or will not come); the first screen waits for it. */
+  fontsReady?: Promise<unknown>;
 }
 
 export const config: AppConfig = {};

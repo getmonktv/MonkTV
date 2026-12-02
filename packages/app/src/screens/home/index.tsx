@@ -9,10 +9,13 @@ import { useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { nav, type Params } from '../../nav';
 import { player, playStrings } from '../../play';
-import { sources, useCatalog, user, useUser, type UserEntry } from '../../state';
+import { platform } from '../../platform';
+import { openTitle, sources, useCatalog, user, useUser, type UserEntry } from '../../state';
 import {
   FocusGroup,
   Row,
+  atRest,
+  cardSize,
   Text,
   getCurrentFocusKey,
   motion,
@@ -23,7 +26,7 @@ import {
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { Billboard, BillboardArt } from './Billboard';
-import { cachedRows, loadedRows, type RowData } from './cache';
+import { cachedRows, loadedRows, mountedRows, type RowData } from './cache';
 import { strings } from './strings';
 
 const ROW_LIMIT = 20;
@@ -210,43 +213,39 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     setSeen((x) => (x.from === from && x.to === to ? x : { from, to }));
   }, [tops, viewH, u.stacked]);
   useLayoutEffect(look, [look]);
-  // The view once it has rested: images, and the rows just beyond it, follow it.
+  // The view once it has rested: images, and the rows just beyond it, follow it. Keys: 120 ms after the last key (a
+  // held key mounts and loads nothing). Touch: at once, before the paint (one render per row crossed, not per event).
   const [rested, setRested] = useState(seen);
-  useEffect(() => {
-    const tm = setTimeout(() => setRested(seen), motion.imageRestMs);
-    return () => clearTimeout(tm);
-  }, [seen]);
+  useLayoutEffect(() => atRest(() => setRested((r) => (r.from === seen.from && r.to === seen.to ? r : seen))), [seen]);
   const [focusedRow, setFocusedRow] = useState<string | undefined>(saved?.row);
   const focusedAt = focusedRow ? ids.indexOf(focusedRow) : -1;
-  // Mounted at once: the rows in view and the focused row's neighbours (Up and Down need a target). Around the rested
-  // view, the rows a step of the remote needs next, so that a step mounts nothing (a held key mounts at most one row):
-  // one below, two above (the remote keeps its row at the top of the view).
-  const mounted = useMemo(() => {
-    const out = new Set<number>();
-    const ready = (i: number): boolean => !!blocks[i]?.items?.length;
-    const around = (from: number, to: number): void => {
-      for (let i = from - 1; i <= to + 1; i++) if (i >= 0 && i < blocks.length) out.add(i);
-      // A row that still loads cannot take the focus: the next ready one is mounted too, so Up and Down have a target.
-      let up = from - 1,
-        down = to + 1;
-      while (up > 0 && !ready(up)) up--;
-      while (down < blocks.length - 1 && !ready(down)) down++;
-      if (up >= 0) out.add(up);
-      if (down < blocks.length) out.add(down);
-    };
-    for (let i = seen.from; i <= seen.to; i++) out.add(i);
-    around(rested.from - 1, rested.to);
-    if (focusedAt >= 0) around(focusedAt, focusedAt);
-    return out;
-  }, [blocks, seen, rested, focusedAt]);
+  const mounted = useMemo(
+    () => mountedRows((i) => !!blocks[i]?.items?.length, blocks.length, seen, rested, focusedAt, !platform.isTV),
+    [blocks, seen, rested, focusedAt],
+  );
   const mountedNow = useRef(mounted);
   mountedNow.current = mounted;
+  // Rows load when they mount, and the next three below the rested view load their data ahead of their cards (from
+  // the device's store on a warm start).
   useEffect(() => {
-    mounted.forEach((i) => {
+    const want = (i: number): void => {
       const b = blocks[i];
       if (b && b.row && !b.items) loadRow(b.row, false);
-    });
-  }, [mounted, blocks, loadRow]);
+    };
+    mounted.forEach(want);
+    for (let i = rested.to + 1; i <= rested.to + 3; i++) want(i);
+  }, [mounted, rested, blocks, loadRow]);
+  // The first posters of the two rows below the image window (one row of four on a slow device), while the keys rest:
+  // rows that arrive during a held key wait for it.
+  const imagesTo = rested.to + (platform.isTV ? 1 : 2);
+  useEffect(() => {
+    const per = platform.lowEnd ? 4 : Math.ceil(u.width / cardSize(u, 'poster').width) + 1;
+    const urls: string[] = [];
+    const last = Math.min(blocks.length - 1, imagesTo + (platform.lowEnd ? 1 : 2));
+    for (let i = imagesTo + 1; i <= last; i++)
+      for (const c of (blocks[i]!.items ?? []).slice(0, per)) if (c.image) urls.push(c.image);
+    return urls.length ? atRest(() => platform.prefetchImages(urls)) : undefined;
+  }, [imagesTo, blocks, u]);
 
   // The remote keeps its row at the top of the rows, also when a row above appears or goes; a wheel or a finger takes over.
   const followed = useRef<{ row: string; at: number } | undefined>(
@@ -414,6 +413,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       const title = titleAt(rowId, pos);
       if (title) {
         leave();
+        openTitle(title);
         nav.push('title', { id: title.id });
       }
     },
@@ -445,6 +445,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     const h = heroNow.current;
     if (h) {
       leave();
+      openTitle(h);
       nav.push('title', { id: h.id });
     }
   }, [leave]);
@@ -484,7 +485,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
           items={b.items}
           inset={inset}
           mounted={mounted.has(i)}
-          images={i >= rested.from - 1 && i <= rested.to + 1}
+          images={i >= rested.from - 1 && i <= imagesTo}
           {...(saved?.row === b.id && saved.pos ? { minMount: saved.pos } : {})}
           onFocusItem={onFocusItem}
           onPressItem={onPressItem}

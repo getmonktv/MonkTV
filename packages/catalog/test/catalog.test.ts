@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-ignore -- plain ESM module without types
 import { startMock } from '../../../tests/iptv-mock/server.mjs';
-import { createCatalog } from '../src/index';
+import { createCatalog, type Catalog, type CatalogStore } from '../src/index';
 
 // platform.fetch goes to the mock; `local` answers the routes the mock does not have, `patch` edits a mock answer.
 const h = vi.hoisted(() => ({
@@ -65,7 +65,11 @@ const cinemeta = () => createCatalog({ language: 'it-IT' });
 describe('TMDB', () => {
   it('Home, Movies and Series rows', () => {
     const c = tmdb();
-    expect(c.attribution).toContain('TMDB');
+    // The terms' notice, in the catalog's language.
+    expect(c.attribution).toBe("Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB.");
+    expect(createCatalog({ tmdbKey: KEY, language: 'en-GB' }).attribution).toBe(
+      'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+    );
     expect(c.rows().map((r) => `${r.id}${r.style === 'top10' ? '*' : ''}`)).toEqual([
       'trending',
       'top10-movie*',
@@ -149,6 +153,8 @@ describe('TMDB', () => {
       ],
     };
     const c = tmdb();
+    // The first page asks for the genre lists beside its own request.
+    expect((await c.rows()[0]!.load(1, signal())).map((t) => t.id)).toEqual(['tmdb:movie:1', 'tmdb:tv:3']);
     const top = await c
       .rows()
       .find((r) => r.id === 'top10-movie')!
@@ -156,7 +162,6 @@ describe('TMDB', () => {
     expect(top.length).toBe(10);
     expect(top[0]).toMatchObject({ genres: ['Azione', 'Dramma'], poster: 'https://image.tmdb.org/t/p/w185/p.jpg' });
     expect(await c.rows()[1]!.load(2, signal())).toEqual([]);
-    expect((await c.rows()[0]!.load(1, signal())).map((t) => t.id)).toEqual(['tmdb:movie:1', 'tmdb:tv:3']);
   });
 
   it('genreRows: one discover row per genre', async () => {
@@ -301,7 +306,12 @@ describe('TMDB', () => {
     const c = tmdb();
     const rows = c.rows().concat(c.rows('movie'), c.rows('series'));
     for (let g = 1; g <= 40; g++)
-      rows.push({ id: `g${g}`, title: '', load: (p, s) => c.rows('movie')[2]!.load(p + g, s) });
+      rows.push({
+        id: `g${g}`,
+        title: '',
+        load: (p, s) => c.rows('movie')[2]!.load(p + g, s),
+        cached: () => undefined,
+      });
     let done = 0;
     for (const r of rows) r.load(1, signal()).then(() => done++);
     await vi.advanceTimersByTimeAsync(0);
@@ -351,7 +361,8 @@ describe('Cinemeta', () => {
   it('rows: IMDb ids, TMDB ids from moviedb_id, medium posters, skip paging; follows redirects', async () => {
     prefix = `/x/${encodeURIComponent('redirect=cross-host')}`;
     const c = cinemeta();
-    expect(c.attribution).toContain('Cinemeta');
+    expect(c.attribution).toMatch(/^Dati da Cinemeta/);
+    expect(createCatalog({ language: 'en' }).attribution).toMatch(/^Data from Cinemeta/);
     expect(c.rows().map((r) => r.id)).toEqual([
       'top10-movie',
       'top10-series',
@@ -431,5 +442,250 @@ describe('Cinemeta', () => {
       .search('my private query', signal())
       .catch((x) => x);
     expect(e.message).toBe('Cinemeta catalog/movie/top: HTTP 500');
+  });
+});
+
+describe('store', () => {
+  interface Saved {
+    v: number;
+    id: string;
+    rows: Record<string, { at: number; titles: { name: string }[] }>;
+  }
+  const memory = (value?: unknown) => {
+    const s = {
+      value: value as Saved | undefined,
+      saves: 0,
+      load: async () => s.value,
+      // The kv encodes it once.
+      save(v: unknown) {
+        s.value = JSON.parse(JSON.stringify(v));
+        s.saves++;
+      },
+    };
+    return s;
+  };
+  const page = (p: string, n = 3) => ({
+    results: Array.from({ length: n }, (_, k) => ({
+      id: k + 1,
+      media_type: 'movie',
+      title: `${p} ${k}`,
+      genre_ids: [18],
+    })),
+    total_pages: 5,
+  });
+  const normal = (p: string): unknown =>
+    p.indexOf('genre/') === 0 ? { genres: [{ id: 18, name: 'Dramma' }] } : page(p);
+  let answer: (path: string) => unknown;
+  let viaMock: typeof h.fetch;
+  const answering = async (u: string): Promise<Response> => {
+    urls.push(u);
+    const a = await answer(pathOf(u));
+    return a instanceof Response ? a : json(a);
+  };
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    answer = normal;
+    viaMock = h.fetch;
+    h.fetch = answering;
+  });
+  const kept = (store: CatalogStore, language = 'it-IT') => createCatalog({ tmdbKey: KEY, language, store });
+  const home = (c: Catalog) => c.rows().slice(0, 4);
+  const asked = (path: string): number => urls.filter((u) => pathOf(u) === path).length;
+  const genreAsks = (): number => urls.filter((u) => pathOf(u).indexOf('genre/') === 0).length;
+  /** A first run: Home's first rows loaded and saved. */
+  async function seed(store: CatalogStore): Promise<void> {
+    const c = kept(store);
+    await Promise.all(home(c).map((r) => r.load(1, signal())));
+    await vi.advanceTimersByTimeAsync(1000);
+    urls = [];
+  }
+  const names = ['trending/all/day 0', 'trending/all/day 1', 'trending/all/day 2'];
+
+  it('first run: the first pages are kept, a burst of rows in one save after 1 s', async () => {
+    const store = memory();
+    const c = kept(store);
+    await c.ready();
+    expect(c.rows()[0]!.cached()).toBeUndefined();
+    await Promise.all(home(c).map((r) => r.load(1, signal())));
+    await vi.advanceTimersByTimeAsync(999);
+    expect(store.saves).toBe(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(store.saves).toBe(1);
+    expect(store.value).toMatchObject({ v: 1, id: 'tmdb|it-IT' });
+    expect(Object.keys(store.value!.rows).sort()).toEqual(['popular-movie', 'top10-movie', 'top10-series', 'trending']);
+    expect(store.value!.rows.trending!.titles.map((t) => t.name)).toEqual(names);
+  });
+
+  it('younger than 6 h: answered from the store once it was read, with no request', async () => {
+    const store = memory();
+    await seed(store);
+    vi.setSystemTime(Date.now() + 5 * 3600_000);
+    const c = kept(store);
+    const row = c.rows()[0]!;
+    expect(row.cached()).toBeUndefined(); // not read yet
+    await c.ready();
+    const titles = row.cached()!;
+    expect(titles.map((t) => t.name)).toEqual(names);
+    expect(await row.load(1, signal())).toEqual(titles);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(urls).toEqual([]);
+  });
+
+  it('6 h to 3 days: shown at once, refreshed once in the background for the next start', async () => {
+    const store = memory();
+    await seed(store);
+    vi.setSystemTime(Date.now() + 7 * 3600_000);
+    let release!: (v: unknown) => void;
+    answer = (p) => (p === 'trending/all/day' ? new Promise((r) => (release = r)) : normal(p));
+    const c = kept(store);
+    const row = c.rows()[0]!;
+    // Resolves although the network holds its answer.
+    expect((await row.load(1, signal())).map((t) => t.name)).toEqual(names);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked('trending/all/day')).toBe(1);
+    expect(row.cached()![0]!.name).toBe('trending/all/day 0');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked('trending/all/day')).toBe(1);
+    release(page('fresh'));
+    await vi.advanceTimersByTimeAsync(1000);
+    const next = kept(store);
+    await next.ready();
+    expect(next.rows()[0]!.cached()![0]!.name).toBe('fresh 0');
+    expect(asked('trending/all/day')).toBe(1);
+  });
+
+  it('3 to 30 days: asked again, shown only when the network fails (not when cancelled); older: dropped', async () => {
+    const store = memory();
+    await seed(store);
+    const t0 = Date.now();
+    vi.setSystemTime(t0 + 4 * 86400_000);
+    h.fetch = () => Promise.reject(new TypeError('offline'));
+    const off = kept(store);
+    await off.ready();
+    expect(off.rows()[0]!.cached()).toBeUndefined();
+    expect((await off.rows()[0]!.load(1, signal())).map((t) => t.name)).toEqual(names);
+    const ctl = new AbortController();
+    ctl.abort();
+    await expect(off.rows()[0]!.load(1, ctl.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    h.fetch = answering;
+    answer = (p) => (p === 'trending/all/day' ? page('new') : normal(p));
+    expect((await kept(store).rows()[0]!.load(1, signal()))[0]!.name).toBe('new 0');
+    expect(asked('trending/all/day')).toBe(1);
+    vi.setSystemTime(t0 + 31 * 86400_000);
+    h.fetch = () => Promise.reject(new TypeError('offline'));
+    await expect(kept(store).rows()[0]!.load(1, signal())).rejects.toMatchObject({ name: 'CatalogError' });
+  });
+
+  it('pages after the first, search, details, episodes and genre rows are never kept', async () => {
+    const store = memory();
+    answer = (p) => (p === 'movie/1' ? { id: 1, title: 'A' } : p === 'tv/2/season/1' ? { episodes: [] } : normal(p));
+    const c = kept(store);
+    await c.rows()[0]!.load(2, signal());
+    await c.search('quartz', signal());
+    await c.title('tmdb:movie:1', signal());
+    await c.episodes('tmdb:tv:2', 1, signal());
+    const genres = await c.genreRows('movie', signal());
+    await genres[0]!.load(1, signal());
+    expect(genres[0]!.cached()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(store.saves).toBe(0);
+  });
+
+  it('keeps titles only: never the key, a request or what the user typed', async () => {
+    vi.useRealTimers();
+    h.fetch = viaMock;
+    const tmdbStore = memory();
+    const c = kept(tmdbStore);
+    await Promise.all(c.rows().map((r) => r.load(1, signal())));
+    const found = await c.search('quartz', signal());
+    await c.title(found[0]!.id, signal());
+    const cine = memory();
+    const m = createCatalog({ language: 'it-IT', store: cine });
+    await Promise.allSettled(m.rows().map((r) => r.load(1, signal())));
+    await m.search('quartz', signal());
+    await new Promise((r) => setTimeout(r, 1100));
+    const text = JSON.stringify(tmdbStore.value);
+    expect(Object.keys(tmdbStore.value!.rows).length).toBe(c.rows().length);
+    for (const bad of [KEY, 'api_key', 'search', '?', 'quartz']) expect(text).not.toContain(bad);
+    const ctext = JSON.stringify(cine.value);
+    expect(Object.keys(cine.value!.rows).length).toBeGreaterThan(4);
+    for (const bad of ['search=', 'quartz']) expect(ctext).not.toContain(bad);
+  });
+
+  it('the saved value stays under 512 KB: the least recently used rows go first', async () => {
+    const store = memory();
+    answer = (p) =>
+      p.indexOf('genre/') === 0
+        ? { genres: [] }
+        : {
+            results: Array.from({ length: 20 }, (_, k) => ({
+              id: k + 1,
+              title: `${p} ${k}`,
+              overview: 'x'.repeat(8000),
+            })),
+          };
+    const c = kept(store);
+    for (const r of c.rows().slice(0, 5)) await r.load(1, signal());
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(JSON.stringify(store.value).length).toBeLessThanOrEqual(512 * 1024);
+    expect(Object.keys(store.value!.rows)).toEqual(['top10-movie', 'top10-series', 'popular-movie', 'popular-series']);
+  });
+
+  it('a value of another language, provider or format is ignored and overwritten', async () => {
+    const titles = [{ id: 'tmdb:movie:9', type: 'movie', name: 'Old' }];
+    for (const old of [
+      { v: 1, id: 'tmdb|en-US', rows: { trending: { at: Date.now(), titles } } },
+      { v: 2, id: 'tmdb|it-IT', rows: { trending: { at: Date.now(), titles } } },
+    ]) {
+      const store = memory(old);
+      const c = kept(store);
+      await c.ready();
+      expect(c.rows()[0]!.cached()).toBeUndefined();
+      expect((await c.rows()[0]!.load(1, signal()))[0]!.name).toBe('trending/all/day 0');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(store.value).toMatchObject({ v: 1, id: 'tmdb|it-IT' });
+      expect(Object.keys(store.value!.rows)).toEqual(['trending']);
+    }
+  });
+
+  it('a store that cannot be read means no cache; empty answers and errors are never kept', async () => {
+    let saves = 0;
+    const c = kept({
+      load: () => Promise.reject(new Error('disk')),
+      save: () => {
+        saves++;
+      },
+    });
+    await expect(c.ready()).resolves.toBeUndefined();
+    answer = (p) => (p === 'trending/all/day' ? { results: [] } : p === 'movie/popular' ? json({}, 500) : normal(p));
+    expect(await c.rows()[0]!.load(1, signal())).toEqual([]);
+    await expect(c.rows()[3]!.load(1, signal())).rejects.toMatchObject({ status: 500 });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(saves).toBe(0);
+    expect(c.rows()[0]!.cached()).toBeUndefined();
+  });
+
+  it('genre names never hold a page; a failed list is asked again by the next page', async () => {
+    let release!: (v: unknown) => void;
+    const held = new Promise((r) => (release = r));
+    answer = (p) => (p.indexOf('genre/') === 0 ? held : normal(p));
+    const c = createCatalog({ tmdbKey: KEY, language: 'it-IT' });
+    expect((await c.rows('movie')[2]!.load(1, signal()))[0]!.genres).toEqual([]);
+    release({ genres: [{ id: 18, name: 'Dramma' }] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect((await c.rows('movie')[2]!.load(2, signal()))[0]!.genres).toEqual(['Dramma']);
+    expect(genreAsks()).toBe(2);
+
+    urls = [];
+    answer = (p) => (p.indexOf('genre/') === 0 ? json({}, 500) : normal(p));
+    const d = createCatalog({ tmdbKey: KEY, language: 'it-IT' });
+    expect((await d.rows('movie')[2]!.load(1, signal()))[0]!.genres).toEqual([]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(genreAsks()).toBe(2);
+    answer = normal;
+    await d.rows('movie')[2]!.load(2, signal());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(genreAsks()).toBe(4);
+    expect((await d.rows('movie')[2]!.load(3, signal()))[0]!.genres).toEqual(['Dramma']);
   });
 });

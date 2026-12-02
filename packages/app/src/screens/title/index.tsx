@@ -5,20 +5,21 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { ScrollView, View, type HostInstance, type ScrollViewInstance } from 'react-native';
 import type { Catalog, Episode, Title, TitleDetail } from '@monktv/catalog';
 import type { Candidate, Source } from '@monktv/sources';
-import { formatRuntime, useLang } from '../../i18n';
+import { formatRuntime, useLang, useStrings } from '../../i18n';
 import { nav, type Params } from '../../nav';
 import { player } from '../../play';
-import { sources as sourcesStore, titleKey, useCatalog, user, useUser } from '../../state';
+import { openTitle, openedTitle, sources as sourcesStore, titleKey, useCatalog, user, useUser } from '../../state';
 import {
   Button,
   FocusGroup,
+  IconButton,
   Img,
   RevealContext,
   Row,
   Text,
   color,
+  atRest,
   getCurrentFocusKey,
-  motion,
   type CardItem,
   type Measurable,
   type Ui,
@@ -28,6 +29,7 @@ import { Episodes, episodeRowHeight, type EpisodeMark } from './Episodes';
 import { Header, HeaderArt } from './Header';
 import { minutesLeft, orderedSeasons, targetOf, type EpisodeRef } from './logic';
 import { AddSourceSheet, SourcesSheet } from './SourcesSheet';
+import { shellStrings } from '../../shell/strings';
 import { strings, type TitleStrings } from './strings';
 
 /** Restore state in this page's nav entry. `sources` (set by another screen, e.g. the player's "Other sources", with
@@ -73,6 +75,7 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
   const { u } = frame;
   const lang = useLang();
   const t = strings[lang];
+  const shell = useStrings(shellStrings);
   const catalog = useCatalog();
   const id = typeof params.id === 'string' ? params.id : '';
   const entries = useUser((s) => s.entries);
@@ -106,7 +109,8 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
   const snapshot = useMemo((): Title | undefined => {
     if (entries[id]?.title) return entries[id]!.title;
     for (const k of Object.keys(entries)) if (entries[k]!.title?.id === id) return entries[k]!.title;
-    return undefined;
+    // The card the user pressed: name, facts, overview and art from the first frame.
+    return openedTitle(id);
     // Only the first paint needs it: not recomputed when the user data changes.
   }, [id]);
   const base: Title | TitleDetail | undefined = detail ?? snapshot;
@@ -173,12 +177,13 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
   const castNode = useRef<HostInstance>(null);
   const simNode = useRef<HostInstance>(null);
   const [win, setWin] = useState({ from: 0, to: -1, cast: false, similar: false });
-  const restTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pending = useRef(false);
+  const later = useRef<() => void>(() => undefined);
   const alive = useRef(true);
   useEffect(
     () => () => {
       alive.current = false;
-      if (restTimer.current !== undefined) clearTimeout(restTimer.current);
+      later.current();
     },
     [],
   );
@@ -196,28 +201,34 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
         () => res(undefined),
       );
     });
-  const look = useCallback(() => {
-    if (restTimer.current !== undefined) clearTimeout(restTimer.current);
-    restTimer.current = setTimeout(() => {
-      restTimer.current = undefined;
-      void Promise.all([yOf(rowsNode.current), yOf(castNode.current), yOf(simNode.current)]).then(
-        ([rows, cast, sim]) => {
-          if (!alive.current) return;
-          const y = scrollY.current,
-            h = viewH.current,
-            near = u.px(200);
-          const from = rows === undefined ? 0 : Math.max(0, Math.floor((y - rows) / rowH) - 1);
-          const to = rows === undefined ? -1 : Math.floor((y + h - rows) / rowH) + 1;
-          const seen = (top: number | undefined): boolean => top !== undefined && top < y + h + near;
-          if (to >= 0) setLimit((l) => Math.max(l, to + 6));
-          const next = { from, to, cast: seen(cast), similar: seen(sim) };
-          setWin((w) =>
-            w.from === next.from && w.to === next.to && w.cast === next.cast && w.similar === next.similar ? w : next,
-          );
-        },
+  const measure = useCallback(() => {
+    void Promise.all([yOf(rowsNode.current), yOf(castNode.current), yOf(simNode.current)]).then(([rows, cast, sim]) => {
+      if (!alive.current) return;
+      const y = scrollY.current,
+        h = viewH.current,
+        near = u.px(200);
+      const from = rows === undefined ? 0 : Math.max(0, Math.floor((y - rows) / rowH) - 1);
+      const to = rows === undefined ? -1 : Math.floor((y + h - rows) / rowH) + 1;
+      const seen = (top: number | undefined): boolean => top !== undefined && top < y + h + near;
+      if (to >= 0) setLimit((l) => Math.max(l, to + 6));
+      const next = { from, to, cast: seen(cast), similar: seen(sim) };
+      setWin((w) =>
+        w.from === next.from && w.to === next.to && w.cast === next.cast && w.similar === next.similar ? w : next,
       );
-    }, motion.imageRestMs);
+    });
   }, [rowH, u]);
+  // At most once a frame, while the keys rest: on touch the photos and posters load while the page still moves; on a
+  // TV after the key rest.
+  const look = useCallback(() => {
+    if (pending.current) return;
+    pending.current = true;
+    later.current = atRest(() =>
+      requestAnimationFrame(() => {
+        pending.current = false;
+        measure();
+      }),
+    );
+  }, [measure]);
 
   // ── The page: scrolls to what the remote focuses ──
   const scroll = useRef<ScrollViewInstance>(null);
@@ -287,7 +298,7 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
   const addSource = useCallback(() => {
     setSheet(undefined);
     leave();
-    nav.push('settings', { pane: 'sources' });
+    nav.push('settings', { page: 'add' });
   }, [leave]);
   const closeSheet = useCallback(() => setSheet(undefined), []);
   // Asked to show the sources (back from a failed play): once, when the title is known.
@@ -348,6 +359,7 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
       const next = latest.current.base && (latest.current.base as TitleDetail).similar?.[pos];
       if (next) {
         leave();
+        openTitle(next);
         nav.push('title', { id: next.id });
       }
     },
@@ -364,19 +376,43 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
   }, [target, t]);
 
   // ── Drawing ──
+  // Touch screens have no Back key on iOS: a floating button over the art, out of the remote's way.
+  const back = u.tv ? null : (
+    <View style={{ position: 'absolute', top: frame.top + 4, left: 12 }}>
+      <IconButton
+        icon="back"
+        label={shell.back}
+        onPress={() => nav.back()}
+        focusable={false}
+        overVideo
+        size={44}
+        testID="header-back"
+      />
+    </View>
+  );
+
   if (!base) {
-    return (
+    const bar = (width: number, height: number, below: number, pill = false): ReactElement => (
       <View
         style={{
-          flex: 1,
-          paddingLeft: u.gutter,
-          paddingRight: u.gutter,
-          paddingTop: frame.top + (u.stacked ? 24 : u.px(240)),
+          width,
+          height,
+          borderRadius: pill ? u.radius.pill : u.radius.poster,
+          backgroundColor: color.stone,
+          marginBottom: below,
         }}
-        testID="screen-title"
-      >
+      />
+    );
+    return (
+      <View style={{ flex: 1 }} testID="screen-title">
         {!id || failed ? (
-          <>
+          <View
+            style={{
+              paddingLeft: u.gutter,
+              paddingRight: u.gutter,
+              paddingTop: frame.top + (u.stacked ? 64 : u.px(240)),
+            }}
+          >
             <Text variant="title" style={{ marginBottom: u.stacked ? 8 : u.px(16) }} testID="title-failed">
               {id ? t.loadFailed : t.missing}
             </Text>
@@ -390,48 +426,30 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
                 />
               </FocusGroup>
             ) : null}
-          </>
-        ) : (
+          </View>
+        ) : u.stacked ? (
+          // A title opened without its card (restored, linked): the header's own geometry, so nothing moves.
           <View testID="title-loading">
-            <View
-              style={{
-                width: u.stacked ? 220 : u.px(640),
-                height: u.stacked ? 28 : u.px(72),
-                borderRadius: u.radius.poster,
-                backgroundColor: color.stone,
-                marginBottom: u.stacked ? 14 : u.px(28),
-              }}
-            />
-            <View
-              style={{
-                width: u.stacked ? 160 : u.px(420),
-                height: u.stacked ? 14 : u.px(24),
-                borderRadius: u.radius.poster,
-                backgroundColor: color.stone,
-                marginBottom: u.stacked ? 24 : u.px(48),
-              }}
-            />
+            <View style={{ height: Math.round((u.width * 9) / 16) + frame.top, backgroundColor: color.stone }} />
+            <View style={{ marginTop: -24, paddingHorizontal: u.gutter }}>
+              <View style={{ height: 84, justifyContent: 'flex-end', marginBottom: 10 }}>{bar(220, 28, 0)}</View>
+              {bar(160, 14, 24)}
+              {bar(u.width - 2 * u.gutter, u.button, 10, true)}
+              {bar(u.width - 2 * u.gutter, u.button, 0, true)}
+            </View>
+          </View>
+        ) : (
+          <View testID="title-loading" style={{ paddingLeft: u.gutter, paddingTop: frame.top + u.px(240) }}>
+            {bar(u.px(640), u.px(72), u.px(28))}
+            {bar(u.px(420), u.px(24), u.px(48))}
             <View style={{ flexDirection: 'row' }}>
-              <View
-                style={{
-                  width: u.stacked ? 120 : u.px(200),
-                  height: u.button,
-                  borderRadius: u.radius.pill,
-                  backgroundColor: color.stone,
-                  marginRight: u.px(20),
-                }}
-              />
-              <View
-                style={{
-                  width: u.stacked ? 120 : u.px(200),
-                  height: u.button,
-                  borderRadius: u.radius.pill,
-                  backgroundColor: color.stone,
-                }}
-              />
+              {bar(u.px(200), u.button, 0, true)}
+              <View style={{ width: u.px(20) }} />
+              {bar(u.px(200), u.button, 0, true)}
             </View>
           </View>
         )}
+        {back}
       </View>
     );
   }
@@ -560,6 +578,7 @@ export default function TitleScreen({ params, saved, save }: ScreenProps<Params,
           </View>
         </RevealContext.Provider>
       </ScrollView>
+      {back}
       {sheet?.kind === 'sources' ? (
         <SourcesSheet
           title={base}

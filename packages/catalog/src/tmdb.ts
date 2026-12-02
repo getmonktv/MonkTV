@@ -1,10 +1,14 @@
 // TMDB v3. The key travels as the api_key query parameter, never a header, so web and TV requests stay simple
 // (no CORS preflight).
 import { platform } from '@monktv/platform';
-import { createGet, fail, interleave } from './http';
+import { createGet, fail, interleave, notKept } from './http';
 import type { Catalog, Episode, MediaType, Row, Season, Title, TitleDetail } from './types';
 
-export const TMDB_ATTRIBUTION = 'This product uses the TMDB API but is not endorsed or certified by TMDB.';
+/** TMDB's terms ask for this notice; in Italian for Italian, else in English. */
+const ATTRIBUTION = {
+  en: 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+  it: "Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB.",
+};
 const API = 'https://api.themoviedb.org/3/';
 const IMG = 'https://image.tmdb.org/t/p/';
 const MAX_PAGE = 500; // TMDB answers 400 above it
@@ -120,19 +124,28 @@ export function createTmdb(key: string, language: string): Catalog {
     };
   }
 
-  /** Movie and TV genre names by id (TMDB shares the ids); rows still load without them. */
-  function genreNames(signal: AbortSignal): Promise<Record<number, string>> {
-    type G = { id: number; name?: string };
-    const one = (k: Kind) =>
-      get<{ genres?: G[] }>(`genre/${k}/list?${lp}`, signal).then(
-        (r) => r.genres || [],
-        (): G[] => [],
-      );
-    return Promise.all([one('movie'), one('tv')]).then(([a, b]) => {
-      const out: Record<number, string> = {};
-      for (const g of a.concat(b)) if (g.name) out[g.id] = g.name;
-      return out;
-    });
+  /** Movie and TV genre names by id (TMDB shares the ids), once known. A page asks for both lists beside its own
+   *  request, once, in the background: a page never waits for them, and titles mapped before they arrive have no genre
+   *  names (the title page's detail has its own). A failed list is asked again by the next page. */
+  type G = { id: number; name?: string };
+  let genres: Record<number, string> | undefined;
+  let asking = false;
+  function askGenres(): void {
+    if (genres || asking) return;
+    asking = true;
+    // A public list for everyone: never cancelled with a screen.
+    const signal = new AbortController().signal;
+    const one = (k: Kind) => get<{ genres?: G[] }>(`genre/${k}/list?${lp}`, signal).then((r) => r.genres || []);
+    Promise.all([one('movie'), one('tv')]).then(
+      ([a, b]) => {
+        const out: Record<number, string> = {};
+        for (const g of a.concat(b)) if (g.name) out[g.id] = g.name;
+        genres = out;
+      },
+      () => {
+        asking = false;
+      },
+    );
   }
 
   async function page(
@@ -143,21 +156,24 @@ export function createTmdb(key: string, language: string): Catalog {
     type?: MediaType,
   ): Promise<Title[]> {
     if (p > MAX_PAGE) return [];
-    const [r, genres] = await Promise.all([get<Page>(`${path}?${lp}&page=${p}${params}`, signal), genreNames(signal)]);
+    askGenres();
+    const r = await get<Page>(`${path}?${lp}&page=${p}${params}`, signal);
     if (r.total_pages !== undefined && p > r.total_pages) return [];
-    return (r.results || []).map((x) => toTitle(x, type, genres)).filter(isTitle);
+    return (r.results || []).map((x) => toTitle(x, type, genres || {})).filter(isTitle);
   }
 
   const row = (id: string, title: string, path: string, type?: MediaType, params = ''): Row => ({
     id,
     title,
     load: (p, s) => page(path, params, p, s, type),
+    cached: notKept,
   });
   const top10 = (id: string, title: string, type: MediaType): Row => ({
     id,
     title,
     style: 'top10',
     load: async (p, s) => (p > 1 ? [] : (await page(`trending/${kindOf(type)}/day`, '', 1, s, type)).slice(0, 10)),
+    cached: notKept,
   });
 
   async function resolve(id: string, signal: AbortSignal): Promise<[Kind, number]> {
@@ -230,7 +246,8 @@ export function createTmdb(key: string, language: string): Catalog {
   }
 
   return {
-    attribution: TMDB_ATTRIBUTION,
+    attribution: lang === 'it' ? ATTRIBUTION.it : ATTRIBUTION.en,
+    ready: () => Promise.resolve(),
     rows(type) {
       if (type === 'movie')
         return [
@@ -266,6 +283,7 @@ export function createTmdb(key: string, language: string): Catalog {
             ]);
             return interleave(m, tv);
           },
+          cached: notKept,
         },
         row('now-playing', 'Now playing', 'movie/now_playing', 'movie', region),
         row('on-the-air', 'On the air', 'tv/on_the_air', 'series'),
@@ -305,11 +323,9 @@ export function createTmdb(key: string, language: string): Catalog {
     async search(query, signal) {
       const q = query.trim();
       if (!q) return [];
-      const [r, genres] = await Promise.all([
-        get<Page>(`search/multi?query=${encodeURIComponent(q)}&include_adult=false&${lp}&page=1`, signal),
-        genreNames(signal),
-      ]);
-      return (r.results || []).map((x) => toTitle(x, undefined, genres)).filter(isTitle);
+      askGenres();
+      const r = await get<Page>(`search/multi?query=${encodeURIComponent(q)}&include_adult=false&${lp}&page=1`, signal);
+      return (r.results || []).map((x) => toTitle(x, undefined, genres || {})).filter(isTitle);
     },
   };
 }

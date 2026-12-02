@@ -16,6 +16,7 @@ import { VideoSurface } from '@monktv/player';
 import { useStrings } from '../i18n';
 import { nav, useNav, useTop, type NavEntry } from '../nav';
 import { player, usePlay } from '../play';
+import { config } from '../config';
 import { startApp } from '../state';
 import { Button } from '../ui/Button';
 import { startKeyRest } from '../ui/keyRest';
@@ -25,7 +26,7 @@ import { color, scrim, useUi } from '../ui/theme';
 import { Text } from '../ui/Text';
 import { Toasts } from '../ui/Toast';
 import { Menu } from './Menu';
-import { menuOn, routes, type Route } from './routes';
+import { menuOn, preloadRoutes, routes, type Route } from './routes';
 import { SCREEN_FOCUS, useFrame } from './screen';
 import { menuKey, sectionOf } from './sections';
 import { shellStrings } from './strings';
@@ -74,10 +75,9 @@ export function App(): ReactElement {
   useState(boot);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    void startApp().then(
-      () => setReady(true),
-      () => setReady(true),
-    );
+    // The first screen waits for the stores and for the font (web, TVs), so no text is drawn twice.
+    const done = (): void => setReady(true);
+    void Promise.all([startApp(), config.fontsReady]).then(done, done);
   }, []);
   return (
     <Root>
@@ -96,6 +96,8 @@ function Shell(): ReactElement {
   const frame = useFrame();
   const menu = menuOn(top);
   const box = useStore(videoBox, (s) => s.box);
+  // After Home's first paint: the other screens load one per idle moment.
+  useEffect(() => preloadRoutes(), []);
 
   // Back at a section root moves the focus to the menu before the exit prompt.
   useEffect(() => {
@@ -203,20 +205,23 @@ function InUseDialog(): ReactElement | null {
 function ScreenHost({ entry, route, left }: { entry: NavEntry; route: Route; left: number }): ReactElement {
   const { ref, focusKey } = useFocusable({ focusKey: SCREEN_FOCUS, saveLastFocusedChild: true, trackChildren: false });
   const save = useCallback((state: unknown) => nav.save(entry.key, state), [entry.key]);
-  const Screen = route.Screen as unknown as (p: {
-    params: unknown;
-    saved: unknown;
-    save(s: unknown): void;
-  }) => ReactElement;
   return (
     <FocusContext.Provider value={focusKey}>
       <View ref={ref} style={[FILL, { left, backgroundColor: route.video ? 'transparent' : color.ink }]}>
         <Suspense fallback={null}>
-          <Screen key={entry.key} params={entry.params} saved={entry.state} save={save} />
+          <ScreenSlot key={entry.key} route={route} entry={entry} save={save} />
         </Suspense>
       </View>
     </FocusContext.Provider>
   );
+}
+
+type AnyScreen = (p: { params: unknown; saved: unknown; save(s: unknown): void }) => ReactElement;
+/** The loaded module when there is one (React.lazy suspends once even for a loaded chunk: a blank frame), else the
+ *  lazy one. Chosen once per entry. */
+function ScreenSlot({ route, entry, save }: { route: Route; entry: NavEntry; save(s: unknown): void }): ReactElement {
+  const [Screen] = useState(() => (route.loaded() ?? route.Screen) as unknown as AnyScreen);
+  return <Screen params={entry.params} saved={entry.state} save={save} />;
 }
 
 function ExitPrompt({ bottom }: { bottom: number }): ReactElement {

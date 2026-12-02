@@ -7,7 +7,7 @@ import type { Catalog, MediaType, Row as CatalogRow, Title } from '@monktv/catal
 import { useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { useBack, type Params } from '../../nav';
-import { useCatalog } from '../../state';
+import { openTitle, useCatalog } from '../../state';
 import {
   Button,
   FocusGroup,
@@ -55,6 +55,12 @@ function cacheOf(catalog: Catalog): Map<string, ListData> {
   }
   return m;
 }
+/** A list's first page as the device keeps it: Movies and Series open with posters on a warm start. */
+function fromCache(r: CatalogRow): ListData | undefined {
+  const titles = r.cached();
+  return titles ? { titles, page: 1, done: r.style === 'top10' } : undefined;
+}
+const posterOf = (t: Title): string | undefined => t.poster;
 
 const layout = themed((u) => {
   const railW = u.stacked ? 0 : u.px(320);
@@ -112,7 +118,7 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
     lists: new Map(cacheOf(catalog)),
   }));
   const known = data.catalog === catalog ? data.lists : cacheOf(catalog);
-  const list = row ? known.get(row.id) : undefined;
+  const list = row ? (known.get(row.id) ?? fromCache(row)) : undefined;
   const knownNow = useRef(known);
   knownNow.current = known;
   const loading = useRef(new Map<string, AbortController>());
@@ -139,7 +145,7 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
   );
   const load = useCallback(
     (r: CatalogRow, more: boolean) => {
-      const cur = knownNow.current.get(r.id);
+      const cur = knownNow.current.get(r.id) ?? fromCache(r);
       if (loading.current.has(r.id) || (cur && (!more || cur.done))) return;
       const page = cur ? cur.page + 1 : 1;
       const ctl = new AbortController();
@@ -148,12 +154,12 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
         (titles) => {
           if (ctl.signal.aborted) return;
           loading.current.delete(r.id);
-          put(r.id, addPage(knownNow.current.get(r.id), titles, page, r.style === 'top10'));
+          put(r.id, addPage(knownNow.current.get(r.id) ?? fromCache(r), titles, page, r.style === 'top10'));
         },
         () => {
           if (ctl.signal.aborted) return;
           loading.current.delete(r.id);
-          put(r.id, failPage(knownNow.current.get(r.id), page));
+          put(r.id, failPage(knownNow.current.get(r.id) ?? fromCache(r), page));
         },
       );
     },
@@ -208,7 +214,7 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
       hold();
       const r = entries[i];
       if (!r) return;
-      if (r.id === rowNow.current?.id && knownNow.current.get(r.id)?.titles.length) {
+      if (r.id === rowNow.current?.id && (knownNow.current.get(r.id) ?? fromCache(r))?.titles.length) {
         void setFocus(GRID);
         return;
       }
@@ -257,6 +263,7 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
     (x: Title, pos: number) => {
       const r = rowNow.current;
       if (!r) return;
+      openTitle(x);
       pushFrom(save, { row: r.id, pos }, 'title', { id: x.id });
     },
     [save],
@@ -428,6 +435,7 @@ function GridArea(p: GridAreaProps): ReactElement {
         onPress={p.onPress}
         onExit={p.onExit}
         onEndReached={p.onEndReached}
+        imageOf={posterOf}
         inset={inset}
         testID="browse-grid"
       />

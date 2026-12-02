@@ -66,11 +66,16 @@ export interface Row {
   style?: 'poster' | 'top10';
   /** Pages start at 1. An empty array means the end. */
   load(page: number, signal: AbortSignal): Promise<Title[]>;
+  /** The first page as this device last saw it (memory or the store, once `ready`), without a request; undefined
+   *  when there is none or it is too old to show. Reading an old page starts its refresh in the background. */
+  cached(): Title[] | undefined;
 }
 
 export interface Catalog {
-  /** Attribution required by the provider's terms, shown in Settings. */
+  /** Attribution required by the provider's terms, in the catalog's language, shown in Settings. */
   readonly attribution: string;
+  /** Resolves once the store was read (at once without a store). Rows answer `cached()` from then on. Never rejects. */
+  ready(): Promise<void>;
   /** Rows for Home (no type) or for the Movies / Series screens. Synchronous: rows load lazily. */
   rows(type?: MediaType): Row[];
   /** One row per genre. */
@@ -81,8 +86,18 @@ export interface Catalog {
   search(query: string, signal: AbortSignal): Promise<Title[]>;
 }
 
+/** Where the catalog keeps the first pages it loaded, between runs. One value; the catalog owns its format. */
+export interface CatalogStore {
+  /** The value last saved, or undefined. */
+  load(): Promise<unknown>;
+  /** Replaces the value. Fire and forget. */
+  save(value: unknown): void;
+}
+
 export interface CatalogOptions {
   tmdbKey?: string;
   /** BCP 47, e.g. 'it-IT'. */
   language: string;
+  /** Keeps first pages between runs. Absent: memory only (tests, a build without storage). */
+  store?: CatalogStore;
 }

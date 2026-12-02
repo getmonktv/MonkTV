@@ -3,5 +3,13 @@ import '@fontsource-variable/onest';
 import { createRoot } from 'react-dom/client';
 import { App, configure } from '@monktv/app';
 
-configure({ tmdbKey: __MONKTV_TMDB_KEY__, fontFamily: 'Onest Variable', cssTransitions: true });
+// The first screen waits for the font (no text drawn twice), never more than 1 s. A font that cannot load (an old TV
+// without variable fonts) resolves at once with no face.
+const fonts = (document as { fonts?: { load(font: string, text?: string): Promise<unknown> } }).fonts;
+const fontsReady = fonts
+  ? Promise.race([fonts.load('400 1em "Onest Variable"', 'Aa'), new Promise((r) => setTimeout(r, 1000))]).catch(
+      () => undefined,
+    )
+  : undefined;
+configure({ tmdbKey: __MONKTV_TMDB_KEY__, fontFamily: 'Onest Variable', cssTransitions: true, fontsReady });
 createRoot(document.getElementById('root')!).render(<App />);

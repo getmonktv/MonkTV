@@ -23,6 +23,9 @@ function abortError(): Error {
   return e;
 }
 
+/** `Row.cached` of a provider's row: only the store wrapper (index.ts) keeps pages. */
+export const notKept = (): undefined => undefined;
+
 /** [a1, b1, a2, b2, …] */
 export function interleave<T>(a: T[], b: T[]): T[] {
   const out: T[] = [];
@@ -56,7 +59,7 @@ interface Waiter {
  * neither the secret nor what the user typed ever reaches a message. At most `concurrency` requests run, and a 429
  * pauses everything for its Retry-After, then the request is tried once more.
  */
-export function createGet(name: string, base: string, secret = '', concurrency = 4): Get {
+export function createGet(name: string, base: string, secret = '', concurrency = 6): Get {
   const cache = new Map<string, { until: number; json: unknown }>();
   const flights = new Map<string, Flight>();
   const queue: Waiter[] = [];

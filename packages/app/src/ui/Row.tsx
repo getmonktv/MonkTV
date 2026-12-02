@@ -3,9 +3,11 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
+import { platform } from '../platform';
 import { Card, cardSize, type CardItem, type CardShape } from './Card';
+import { atRest } from './keyRest';
 import { useNextChild } from './press';
-import { color, motion, themed, useUi, type Ui } from './theme';
+import { color, themed, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
 const headH = (u: Ui): number => (u.type.heading.lineHeight as number) + (u.stacked ? 6 : u.px(10));
@@ -67,22 +69,15 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
   const scroll = useRef<ScrollViewInstance>(null);
   const [first, setFirst] = useState(0);
   const [limit, setLimit] = useState(() => Math.max(visible + 3, (p.minMount ?? 0) + 3));
-  const rest = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const later = useRef<() => void>(() => undefined);
   const lastPos = useRef(-1);
-  useEffect(
-    () => () => {
-      if (rest.current !== undefined) clearTimeout(rest.current);
-    },
-    [],
-  );
+  useEffect(() => () => later.current(), []);
+  // Touch: the image window follows the swipe at once. Keys: at the next rest, so a held Right re-renders no card.
   const at = useCallback(
     (pos: number) => {
       setLimit((l) => Math.max(l, pos + visible + 3));
-      if (rest.current !== undefined) clearTimeout(rest.current);
-      rest.current = setTimeout(() => {
-        rest.current = undefined;
-        setFirst(pos);
-      }, motion.imageRestMs);
+      later.current();
+      later.current = atRest(() => setFirst(pos));
     },
     [visible],
   );
@@ -105,6 +100,18 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
     [id, onHoverItem],
   );
   const ready = mounted && !!items && items.length > 0;
+  // The next screenful's art (the same URLs its cards ask for) while the keys rest: `first` moves only at rest, and
+  // items that arrive during a held key wait for it.
+  useEffect(() => {
+    if (!images || !ready) return undefined;
+    const from = first + visible + 3;
+    const n = platform.lowEnd ? Math.min(visible, 4) : visible;
+    const urls = items
+      .slice(from, from + n)
+      .map((x) => x.image)
+      .filter((x): x is string => !!x);
+    return urls.length ? atRest(() => platform.prefetchImages(urls)) : undefined;
+  }, [images, ready, first, items, visible]);
   // Left and Right go to the neighbour by position (it is mounted: the limit runs ahead of the focus), never by a
   // geometry search over every card; Up and Down leave the row. A row entered for the first time starts at its first card.
   const next = useCallback(
@@ -152,7 +159,7 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
                 shape={shape}
                 pos={pos}
                 focusKey={`${focusPrefix}-${pos}`}
-                images={images && pos >= first - 1 && pos <= first + visible + 1}
+                images={images && pos >= first - 1 && pos <= first + visible + 2}
                 onFocusCard={onFocusCard}
                 onPressCard={onPressCard}
                 {...(onHoverCard ? { onHoverCard } : {})}

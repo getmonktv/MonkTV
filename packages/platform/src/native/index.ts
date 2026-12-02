@@ -11,7 +11,7 @@ import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import { decode, encode, signal } from '../common';
 import type { Kv, Platform } from '../types';
 import { chunkedSecrets } from './secrets';
-import { keys, nativeRoot, setBackLeaves, startInput } from './ui';
+import { keys, nativeRoot, prefetchImages, setBackLeaves, startInput } from './ui';
 
 const noop = (): void => undefined;
 
@@ -114,8 +114,9 @@ export const platform = {
     ).catch(noop);
   },
   setBackLeaves,
+  prefetchImages,
 } satisfies Platform;
 
 // Phones start in portrait with the system bars shown.
 export const Root = nativeRoot(platform.lowEnd, () => platform.immersive(false));
-export { Gradient } from './ui';
+export { Gradient, Picture } from './ui';

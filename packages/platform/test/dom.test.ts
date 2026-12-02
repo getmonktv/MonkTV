@@ -175,6 +175,91 @@ describe('tizen', () => {
   });
 });
 
+describe('Picture and prefetchImages', () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  type Props = import('../src/types').PictureProps;
+  async function mount() {
+    const { createElement } = await import('react');
+    const { act } = await import('react');
+    const { createRoot } = await import('react-dom/client');
+    const { Picture, platform } = await import('../src/web');
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    const show = (p: Props) =>
+      act(() => {
+        root.render(createElement(Picture, p));
+      });
+    const img = (): HTMLImageElement => {
+      const all = host.querySelectorAll('img');
+      expect(all.length).toBe(1);
+      return all[0]!;
+    };
+    return { show, img, platform, done: () => act(() => root.unmount()) };
+  }
+  const props = (uri: string, more: Partial<Props> = {}): Props => ({
+    uri,
+    width: 120,
+    height: 180,
+    fit: 'cover',
+    fade: true,
+    ...more,
+  });
+
+  it('one <img> with async decode, its size and fit; fades in a new URL once it loads; a loaded URL shows at once', async () => {
+    const { show, img, done } = await mount();
+    const onLoad = vi.fn();
+    await show(props('https://image.tmdb.org/a.jpg', { onLoad, priority: 'high', position: 'bottom left' }));
+    const a = img();
+    expect(a.getAttribute('decoding')).toBe('async');
+    expect(a.getAttribute('fetchpriority')).toBe('high');
+    expect(a.getAttribute('alt')).toBe('');
+    expect([a.getAttribute('width'), a.getAttribute('height')]).toEqual(['120', '180']);
+    expect(a.style.objectFit).toBe('cover');
+    expect(a.style.objectPosition).toBe('left bottom');
+    expect(a.style.opacity).toBe('0');
+    a.dispatchEvent(new Event('load'));
+    expect(a.style.opacity).toBe('1');
+    expect(onLoad).toHaveBeenCalledTimes(1);
+    // A new URL is a new element.
+    await show(props('https://image.tmdb.org/b.jpg'));
+    expect(img()).not.toBe(a);
+    expect(img().getAttribute('fetchpriority')).toBe('auto');
+    // Back to the loaded one: no fade.
+    await show(props('https://image.tmdb.org/a.jpg'));
+    expect(img().style.opacity).toBe('');
+    // No fade asked: none.
+    await show(props('https://image.tmdb.org/c.jpg', { fade: false }));
+    expect(img().style.opacity).toBe('');
+    await done();
+  });
+
+  it('prefetchImages: one Image per new URL; a prefetched URL then shows without a fade', async () => {
+    const { show, img, platform, done } = await mount();
+    const made: HTMLImageElement[] = [];
+    const Real = window.Image;
+    const spy = vi.spyOn(window, 'Image').mockImplementation(function (this: unknown) {
+      const i = new Real();
+      made.push(i);
+      return i;
+    } as never);
+    platform.prefetchImages(['https://image.tmdb.org/p1.jpg', 'https://image.tmdb.org/p2.jpg', '']);
+    platform.prefetchImages(['https://image.tmdb.org/p1.jpg']);
+    expect(made.map((i) => i.src)).toEqual(['https://image.tmdb.org/p1.jpg', 'https://image.tmdb.org/p2.jpg']);
+    expect(made[0]!.getAttribute('fetchpriority')).toBe('low');
+    made[0]!.dispatchEvent(new Event('load'));
+    // Loaded: never asked again, and drawn without a fade.
+    platform.prefetchImages(['https://image.tmdb.org/p1.jpg']);
+    expect(made.length).toBe(2);
+    await show(props('https://image.tmdb.org/p1.jpg'));
+    expect(img().style.opacity).toBe('');
+    await show(props('https://image.tmdb.org/p2.jpg'));
+    expect(img().style.opacity).toBe('0');
+    spy.mockRestore();
+    await done();
+  });
+});
+
 it('memory platform: in-memory stores, no keys, always visible and online', async () => {
   const { platform } = await import('../src/memory');
   await platform.kv.set('a', { x: 1 });

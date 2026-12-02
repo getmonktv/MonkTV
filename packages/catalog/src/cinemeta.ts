@@ -1,9 +1,13 @@
 // Cinemeta: Stremio's public catalog. No key, English only. Titles keep their IMDb id; moviedb_id fills `tmdb`.
 import { platform } from '@monktv/platform';
-import { createGet, fail, interleave } from './http';
+import { createGet, fail, interleave, notKept } from './http';
 import type { Catalog, Episode, MediaType, Row, Season, Title, TitleDetail } from './types';
 
-export const CINEMETA_ATTRIBUTION = 'Data from Cinemeta, a free community service run for Stremio, in English only.';
+/** The credit for Stremio's service: in Italian for Italian, else in English. */
+const ATTRIBUTION = {
+  en: 'Data from Cinemeta, a free community service run for Stremio, in English only.',
+  it: 'Dati da Cinemeta, un servizio gratuito della comunità di Stremio, solo in inglese.',
+};
 const API = 'https://v3-cinemeta.strem.io/';
 const PAGE = 50; // catalogs page with skip=50
 
@@ -51,7 +55,7 @@ function minutes(s: string | undefined): number | undefined {
   return (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0) || undefined;
 }
 
-export function createCinemeta(): Catalog {
+export function createCinemeta(language: string): Catalog {
   const get = createGet('Cinemeta', API);
   const posterSize = platform.lowEnd ? 'small' : 'medium';
   // IMDb id → type seen in a list, so title() asks for the right meta first.
@@ -92,12 +96,14 @@ export function createCinemeta(): Catalog {
     id,
     title,
     load: (p, s) => list(catalog(type, cat, extra, p), type, s),
+    cached: notKept,
   });
   const top10 = (id: string, title: string, type: MediaType): Row => ({
     id,
     title,
     style: 'top10',
     load: async (p, s) => (p > 1 ? [] : (await list(catalog(type, 'top', [], 1), type, s)).slice(0, 10)),
+    cached: notKept,
   });
   const screen = (type: MediaType, name: string): Row[] => {
     const year = [`genre=${new Date().getFullYear()}`];
@@ -151,7 +157,8 @@ export function createCinemeta(): Catalog {
   }
 
   return {
-    attribution: CINEMETA_ATTRIBUTION,
+    attribution: /^it([-_]|$)/i.test(language) ? ATTRIBUTION.it : ATTRIBUTION.en,
+    ready: () => Promise.resolve(),
     rows(type) {
       if (type) return screen(type, type === 'movie' ? 'movies' : 'series');
       const m = screen('movie', 'movies'),

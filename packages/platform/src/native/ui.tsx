@@ -1,8 +1,8 @@
-// Remote input, Root and Gradient of the native builds.
+// Remote input, Root, Gradient and Picture of the native builds.
 // Keys go to the onKey handlers first; only what none consumed reaches norigin, through a layout adapter fed by the
 // remote. Not norigin's React Native adapter: it never reports a key as released (pressedKeys only grows and every OK
 // after the first is refused), sends a held arrow once, and moves Android's own focus too, which presses a button twice.
-import { useEffect, useRef, type ReactNode } from 'react';
+import { memo, useEffect, useRef, type ReactNode } from 'react';
 import {
   AppState,
   BackHandler,
@@ -14,10 +14,18 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { init } from '@noriginmedia/norigin-spatial-navigation';
 import { keyHub } from '../common';
-import type { KeyEvent } from '../types';
+import type {
+  GradientComponent,
+  GradientProps,
+  KeyEvent,
+  PictureComponent,
+  PictureProps,
+  RootComponent,
+} from '../types';
 import { createRemote } from './remote';
 
 type NavKey = 'left' | 'right' | 'up' | 'down' | 'enter';
@@ -142,7 +150,7 @@ function KeyCatcher(): ReactNode {
 }
 
 let focusReady = false;
-export function nativeRoot(lowEnd: boolean, onStart: () => void) {
+export function nativeRoot(lowEnd: boolean, onStart: () => void): RootComponent {
   return function Root(props: { children: ReactNode }): ReactNode {
     // During the first render: children register focusables in their effects, which run before ours.
     if (!focusReady) {
@@ -182,11 +190,7 @@ const POINTS = {
   ],
 } as const;
 
-export function Gradient(props: {
-  colors: string[];
-  direction: 'up' | 'down' | 'left' | 'right';
-  style?: unknown;
-}): ReactNode {
+export const Gradient: GradientComponent = function Gradient(props: GradientProps): ReactNode {
   const [start, end] = POINTS[props.direction];
   const c = props.colors;
   // LinearGradient needs two colors at least.
@@ -196,4 +200,36 @@ export function Gradient(props: {
     ...string[],
   ];
   return <LinearGradient colors={colors} start={start} end={end} pointerEvents="none" style={props.style as never} />;
+};
+
+/** Only network loads fade: a disk or memory hit (a poster seen before, a prefetched one) shows at once. */
+const FADE = { duration: 150, effect: 'cross-dissolve', timing: 'ease-out', skipOnCacheHit: 'all' } as const;
+
+/** expo-image: memory and disk cache (SDWebImage on iOS, Glide on Android). The stone box around it is the placeholder. */
+export const Picture: PictureComponent = memo(function Picture(p: PictureProps): ReactNode {
+  return (
+    <Image
+      source={p.uri}
+      style={{ width: p.width, height: p.height }}
+      contentFit={p.fit}
+      contentPosition={p.position ?? 'center'}
+      cachePolicy="memory-disk"
+      // Cards keep their slot when a row's items change: the old poster must not show while the new one loads.
+      recyclingKey={p.uri}
+      priority={p.priority ?? 'normal'}
+      transition={p.fade ? FADE : null}
+      {...(p.onLoad ? { onLoad: p.onLoad } : {})}
+      {...(p.onError ? { onError: p.onError } : {})}
+    />
+  );
+});
+
+const asked = new Set<string>();
+/** Into expo-image's memory and disk cache, the same key (the URL) a Picture reads. */
+export function prefetchImages(urls: readonly string[]): void {
+  const fresh = urls.filter((u) => !!u && !asked.has(u));
+  if (!fresh.length) return;
+  if (asked.size > 1000) asked.clear();
+  for (const u of fresh) asked.add(u);
+  Image.prefetch(fresh, 'memory-disk').catch(() => undefined);
 }

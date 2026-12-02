@@ -6,7 +6,8 @@ import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { doesFocusableExist, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
-import { useShowFocus } from './keyRest';
+import { platform } from '../platform';
+import { atRest, useShowFocus } from './keyRest';
 import { Pressable } from './press';
 import { useUi } from './theme';
 
@@ -62,6 +63,8 @@ export interface PosterGridProps<T> {
   onExit?(direction: 'up' | 'left' | 'down' | 'right', pos: number): boolean;
   /** Called when the focus or the scroll gets near the end (load the next page). */
   onEndReached?(): void;
+  /** The image a cell shows: when the focus moves to another row, the row after the drawn one is prefetched at rest. */
+  imageOf?(item: T): string | undefined;
   /** Horizontal padding of each row. */
   inset?: number;
   gap?: number;
@@ -85,6 +88,7 @@ interface CellContext<T> {
   onFocusItem?(item: T, pos: number): void;
   onExit?(direction: 'up' | 'left' | 'down' | 'right', pos: number): boolean;
   nearEnd(pos: number): void;
+  ahead(pos: number): void;
 }
 
 function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
@@ -95,6 +99,7 @@ function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
     ctx.focus.reveal.current?.(pos);
     ctx.onFocusItem?.(item, pos);
     ctx.nearEnd(pos);
+    ctx.ahead(pos);
   }, [ctx, pos, item]);
   const onBlur = useCallback(() => {
     if (ctx.focus.getState().focused === pos) ctx.focus.setState({ focused: -1 });
@@ -204,6 +209,32 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
     },
     [items.length, cols],
   );
+  // The row after the drawn one (the list draws one row ahead on a TV), once the focus rests in a new row.
+  const imageOf = useRef(p.imageOf);
+  imageOf.current = p.imageOf;
+  const itemsNow = useRef(items);
+  itemsNow.current = items;
+  const aheadRow = useRef(-1);
+  const later = useRef<() => void>(() => undefined);
+  useEffect(() => () => later.current(), []);
+  const ahead = useCallback(
+    (pos: number) => {
+      const of = imageOf.current;
+      const r = Math.floor(pos / cols) + 2;
+      if (!of || r === aheadRow.current) return;
+      aheadRow.current = r;
+      later.current();
+      later.current = atRest(() =>
+        platform.prefetchImages(
+          itemsNow.current
+            .slice(r * cols, (r + 1) * cols)
+            .map(of)
+            .filter((x): x is string => !!x),
+        ),
+      );
+    },
+    [cols],
+  );
   const ctx = useMemo<CellContext<T>>(
     () => ({
       focus,
@@ -214,10 +245,11 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
       renderCell,
       onPress,
       nearEnd,
+      ahead,
       ...(onFocusItem ? { onFocusItem } : {}),
       ...(onExit ? { onExit } : {}),
     }),
-    [focus, cols, items.length, cellWidth, gap, renderCell, onPress, onFocusItem, onExit, nearEnd],
+    [focus, cols, items.length, cellWidth, gap, renderCell, onPress, onFocusItem, onExit, nearEnd, ahead],
   );
   const renderItem = useCallback(
     ({ item: start }: { item: number }) => {
@@ -251,7 +283,8 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
         getFixedItemSize={fixed}
         estimatedItemSize={rowHeight}
         recycleItems={false}
-        drawDistance={rowHeight}
+        // Touch: three rows ahead mount during a fling and start their images; a TV draws one (cells mounted per step).
+        drawDistance={platform.isTV ? rowHeight : rowHeight * 3}
         ListHeaderComponent={header}
         // Rows are keyed by their first position, which does not change when a page arrives: without this a drawn row
         // keeps its old cells and its old idea of the end (a shorter last row would never fill, Down would stop there).

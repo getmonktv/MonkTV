@@ -4,7 +4,8 @@
 //   grid and the Live list;
 // - mounted cells after each run;
 // - a key held at 20 Hz: no image request may start until 120 ms after the last key;
-// - warm start: navigation to the first focus ring and to the first card, then Down to the first focused card.
+// - warm start: navigation to the first focus ring and to the first card (no TMDB list request before it: hard), then
+//   Down to the first focused card.
 // Budgets (p90) are soft at 1× (50 ms) and 6× (100 ms); 20× is reported only.
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -13,6 +14,8 @@ import { addPanel, offline, stats } from '../e2e/helpers';
 
 const RATES = (process.env.MONKTV_PERF_RATES || '1,6,20').split(',').map(Number);
 const BUDGET: Record<number, number> = { 1: 50, 6: 100 };
+/** Warm start, navigation to the first card (ms), soft. */
+const WARM_CARD: Record<number, number> = { 1: 450, 6: 750 };
 const OUT = join(process.cwd(), 'test-results', 'perf');
 /** An LG webOS 5 TV: the build counts it as slow (lowEnd) and as a TV. */
 const UA68 =
@@ -28,6 +31,10 @@ declare global {
       presses: Press[];
       keys: number[];
       images: [number, string][];
+      /** When each TMDB list request started (Home, Movies, Series rows). */
+      lists: number[];
+      /** When the first Home card showed. */
+      cardAt: number;
     };
   }
 }
@@ -43,8 +50,20 @@ interface Press {
 /** In the page before the app: who draws the ring, each key's timing, image requests. */
 function probe(): void {
   const w = window;
-  w.__perf = { owner: null, ringAt: -1, presses: [], keys: [], images: [] };
+  w.__perf = { owner: null, ringAt: -1, presses: [], keys: [], images: [], lists: [], cardAt: -1 };
   const P = w.__perf;
+  const realFetch = w.fetch.bind(w);
+  w.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (/^https:\/\/api\.themoviedb\.org\/3\/(trending|movie\/[a-z_]+|tv\/[a-z_]+)\?/.test(url))
+      P.lists.push(performance.now());
+    return realFetch(input, init);
+  };
+  const card = (): void => {
+    if (document.querySelector('[data-testid^="card-home-"]')) P.cardAt = performance.now();
+    else requestAnimationFrame(card);
+  };
+  requestAnimationFrame(card);
   // The ring: an absolute view with a saffron border (ui/press.tsx Ring). Its owner: the nearest test id above it.
   const RING = 'div[style*="244, 166, 42"]';
   const ownerNow = (): string | null => {
@@ -270,14 +289,19 @@ const counts = (page: Page) =>
   }));
 
 interface RateResult {
-  warm: { ringMs: number; cardMs: number; downToCardMs: number };
+  warm: { ringMs: number; cardMs: number; downToCardMs: number; apiBeforeCard: number };
   runs: Record<string, Run>;
   held: Record<string, Held>;
   cells: Record<string, Awaited<ReturnType<typeof counts>>>;
 }
 
 async function measure(page: Page, cdp: CDPSession, rate: number): Promise<RateResult> {
-  const r: RateResult = { warm: { ringMs: -1, cardMs: -1, downToCardMs: -1 }, runs: {}, held: {}, cells: {} };
+  const r: RateResult = {
+    warm: { ringMs: -1, cardMs: -1, downToCardMs: -1, apiBeforeCard: -1 },
+    runs: {},
+    held: {},
+    cells: {},
+  };
   await cdp.send('Emulation.setCPUThrottlingRate', { rate });
   // ── Warm start: the source is synced, the build is cached ──
   await page.reload();
@@ -286,9 +310,15 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<RateR
     timeout: 180_000,
     polling: 50,
   });
-  const warm = await page.evaluate(() => ({ ring: window.__perf.ringAt, card: performance.now() }));
+  const warm = await page.evaluate(() => ({
+    ring: window.__perf.ringAt,
+    card: window.__perf.cardAt,
+    lists: window.__perf.lists,
+  }));
   r.warm.ringMs = Math.round(warm.ring);
   r.warm.cardMs = Math.round(Math.max(warm.ring, warm.card));
+  // The catalog keeps the first pages on the device: no list request before the first card.
+  r.warm.apiBeforeCard = warm.lists.filter((t) => t <= warm.card).length;
   await settle(page, 1500);
   await page.evaluate(() => {
     window.__perf.presses = [];
@@ -342,7 +372,7 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<RateR
 }
 
 function table(all: Record<number, RateResult>): string {
-  const lines = ['rate  run        p50     p90     max   moved | held: keys early after | cards grid live nodes'];
+  const lines = ['rate  run        p50     p90     max   moved | held: keys early after | cards grid live nodes imgs'];
   for (const [rate, r] of Object.entries(all)) {
     for (const k of Object.keys(r.runs)) {
       const x = r.runs[k]!,
@@ -351,11 +381,11 @@ function table(all: Record<number, RateResult>): string {
       lines.push(
         `${rate.padStart(3)}x  ${k.padEnd(9)} ${String(x.p50).padStart(6)} ${String(x.p90).padStart(7)} ${String(x.max).padStart(7)} ${String(x.moved).padStart(5)}  | ` +
           `${h ? `${String(h.keys).padStart(4)} ${String(h.early).padStart(5)} ${String(h.after).padStart(5)}` : '                '} | ` +
-          `${String(c.cards).padStart(5)} ${String(c.gridCells).padStart(4)} ${String(c.liveCells).padStart(4)} ${String(c.nodes).padStart(5)}`,
+          `${String(c.cards).padStart(5)} ${String(c.gridCells).padStart(4)} ${String(c.liveCells).padStart(4)} ${String(c.nodes).padStart(5)} ${String(c.imgs).padStart(4)}`,
       );
     }
     lines.push(
-      `${rate.padStart(3)}x  warm: first ring ${r.warm.ringMs} ms, first card ${r.warm.cardMs} ms, Down to a focused card ${r.warm.downToCardMs} ms`,
+      `${rate.padStart(3)}x  warm: first ring ${r.warm.ringMs} ms, first card ${r.warm.cardMs} ms (${r.warm.apiBeforeCard} list requests before it), Down to a focused card ${r.warm.downToCardMs} ms`,
     );
   }
   return lines.join('\n');
@@ -379,6 +409,9 @@ test('slow-TV scrolling', async ({ page }) => {
   expect((await stats()).streamOpens).toBe(0);
   for (const rate of RATES) {
     const r = all[rate]!;
+    expect(r.warm.apiBeforeCard, `${rate}x warm start: list requests before the first card`).toBe(0);
+    const card = WARM_CARD[rate];
+    if (card) expect.soft(r.warm.cardMs, `${rate}x warm start: first card`).toBeLessThanOrEqual(card);
     for (const [k, h] of Object.entries(r.held))
       expect.soft(h.early, `${rate}x ${k}: images while the key is held`).toBe(0);
     const budget = BUDGET[rate];

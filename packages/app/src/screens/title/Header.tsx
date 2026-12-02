@@ -1,5 +1,5 @@
 // The cinematic header: backdrop, logo or name, facts, overview, Play and the secondary actions. It only shows.
-import { memo, useState, type ReactElement } from 'react';
+import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Gradient } from '../../platform';
 import type { Title, TitleDetail } from '@monktv/catalog';
@@ -92,8 +92,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
   const u = frame.u;
   const t = strings[useLang()];
   const d = detail && detail.id === title.id ? detail : undefined;
-  const [badLogo, setBadLogo] = useState<string | undefined>();
-  const logo = d?.logo && d.logo !== badLogo ? d.logo : undefined;
+  const logo = d?.logo;
   const overview = d?.overview || title.overview;
   const name = (
     <Text
@@ -124,7 +123,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
     return (
       <View testID="title-header">
         <View style={{ height: h, backgroundColor: color.stone }}>
-          <Img uri={d?.backdrop ?? title.backdrop ?? title.poster} width={u.width} height={h} />
+          <Img uri={d?.backdrop ?? title.backdrop ?? title.poster} width={u.width} height={h} priority="high" />
           <Gradient
             colors={[scrim(1), scrim(0)]}
             direction="up"
@@ -138,7 +137,9 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
         </View>
         <View style={{ paddingHorizontal: u.gutter, marginTop: -24 }}>
           <View style={{ marginBottom: 10 }}>
-            {logo ? <Logo uri={logo} maxW={u.width * 0.66} maxH={84} onFail={() => setBadLogo(logo)} /> : name}
+            <Logo uri={logo} width={u.width - 2 * u.gutter} height={84} logoWidth={u.width * 0.66}>
+              {name}
+            </Logo>
           </View>
           <Facts title={d ?? title} detail={d} testID="title-facts" />
           <FocusGroup focusKey="title-actions">
@@ -218,8 +219,10 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
       }}
       testID="title-header"
     >
-      <View style={{ minHeight: u.px(120), justifyContent: 'flex-end', marginBottom: u.px(24), maxWidth: u.px(1000) }}>
-        {logo ? <Logo uri={logo} maxW={u.px(640)} maxH={u.px(200)} onFail={() => setBadLogo(logo)} /> : name}
+      <View style={{ marginBottom: u.px(24) }}>
+        <Logo uri={logo} width={u.px(900)} height={u.px(200)} logoWidth={u.px(640)}>
+          {name}
+        </Logo>
       </View>
       <Facts title={d ?? title} detail={d} testID="title-facts" />
       <View style={{ minHeight: (u.type.body.lineHeight as number) * 4, maxWidth: u.px(960), marginBottom: u.px(32) }}>

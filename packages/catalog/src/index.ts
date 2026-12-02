@@ -1,9 +1,134 @@
 import { createCinemeta } from './cinemeta';
 import { createTmdb } from './tmdb';
-import type { Catalog, CatalogOptions } from './types';
+import type { Catalog, CatalogOptions, CatalogStore, Row, Title } from './types';
 
 export type * from './types';
 
 export function createCatalog(options: CatalogOptions): Catalog {
-  return options.tmdbKey ? createTmdb(options.tmdbKey, options.language) : createCinemeta();
+  const inner = options.tmdbKey ? createTmdb(options.tmdbKey, options.language) : createCinemeta(options.language);
+  // TMDB answers depend on the language; Cinemeta is English only. The key itself is never part of it.
+  const id = options.tmdbKey ? `tmdb|${options.language}` : 'cinemeta';
+  return options.store ? kept(inner, options.store, id) : inner;
+}
+
+const FRESH_MS = 6 * 3600_000; // younger: no request at all
+const SHOW_MS = 3 * 86400_000; // younger: shown at once, refreshed in the background
+const RESCUE_MS = 30 * 86400_000; // younger: still shown when the network fails
+const MAX_TEXT = 512 * 1024; // JSON length of the saved value; the least recently used rows go first
+const SAVE_AFTER_MS = 1000; // a burst of rows is one write
+
+interface Kept {
+  at: number;
+  titles: Title[];
+}
+interface Saved {
+  v: 1;
+  id: string;
+  rows: Record<string, Kept>;
+}
+
+const aborted = (e: unknown): boolean => !!e && (e as Error).name === 'AbortError';
+
+/**
+ * Stale-while-revalidate first pages, kept by row id: mapped titles only (catalog ids, names, overviews, public image
+ * URLs), so neither a key, a request path nor anything typed is ever stored. A page younger than 3 days shows at once
+ * (and refreshes in the background after 6 hours, for the next start: nothing moves under the user now); an older one
+ * is asked for again and still shown, up to 30 days, when the network fails. Pages > 1, genre rows, details and search
+ * are never kept.
+ */
+function kept(inner: Catalog, store: CatalogStore, id: string): Catalog {
+  // Last-use order: the first entry goes first when the value grows too big.
+  const rows = new Map<string, Kept>();
+  const use = (key: string, e: Kept): void => {
+    rows.delete(key);
+    rows.set(key, e);
+  };
+  let read: Promise<void> | undefined;
+  const ready = (): Promise<void> =>
+    (read =
+      read ||
+      Promise.resolve()
+        .then(() => store.load())
+        .then(
+          (v) => {
+            // Another language or provider, or another format: ignored, and overwritten by the next save.
+            const s = v as Saved | undefined;
+            if (!s || s.v !== 1 || s.id !== id || !s.rows || typeof s.rows !== 'object') return;
+            const now = Date.now();
+            for (const k of Object.keys(s.rows)) {
+              const e = s.rows[k];
+              if (e && Array.isArray(e.titles) && now - e.at < RESCUE_MS && !rows.has(k)) rows.set(k, e);
+            }
+          },
+          () => undefined,
+        ));
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const save = (): void => {
+    if (timer !== undefined) return;
+    timer = setTimeout(() => {
+      timer = undefined;
+      const value: Saved = { v: 1, id, rows: {} };
+      rows.forEach((e, k) => {
+        value.rows[k] = e;
+      });
+      while (rows.size && JSON.stringify(value).length > MAX_TEXT) {
+        const oldest = rows.keys().next().value as string;
+        rows.delete(oldest);
+        delete value.rows[oldest];
+      }
+      store.save(value);
+    }, SAVE_AFTER_MS);
+  };
+  const keep = (key: string, titles: Title[]): void => {
+    if (!titles.length) return;
+    use(key, { at: Date.now(), titles });
+    save();
+  };
+
+  // One refresh per row at a time, never cancelled with a screen.
+  const refreshing = new Set<string>();
+  const refresh = (row: Row): void => {
+    if (refreshing.has(row.id)) return;
+    refreshing.add(row.id);
+    row
+      .load(1, new AbortController().signal)
+      .then(
+        (titles) => keep(row.id, titles),
+        () => undefined,
+      )
+      .then(() => refreshing.delete(row.id));
+  };
+
+  const wrap = (row: Row): Row => ({
+    ...row,
+    cached() {
+      const e = rows.get(row.id);
+      const age = e ? Date.now() - e.at : Infinity;
+      if (!e || age >= SHOW_MS) return undefined;
+      if (age >= FRESH_MS) refresh(row);
+      return e.titles;
+    },
+    async load(page, signal) {
+      if (page > 1) return row.load(page, signal);
+      await ready();
+      const e = rows.get(row.id);
+      const age = e ? Date.now() - e.at : Infinity;
+      if (e && age < SHOW_MS) {
+        use(row.id, e);
+        if (age >= FRESH_MS) refresh(row);
+        return e.titles;
+      }
+      try {
+        const titles = await row.load(1, signal);
+        keep(row.id, titles);
+        return titles;
+      } catch (err) {
+        if (e && age < RESCUE_MS && !aborted(err)) return e.titles;
+        throw err;
+      }
+    },
+  });
+
+  return { ...inner, ready, rows: (type) => inner.rows(type).map(wrap) };
 }

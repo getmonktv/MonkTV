@@ -1,7 +1,7 @@
-// Node and tests: nothing is saved, no keys arrive, always visible and online.
+// Node and tests: nothing is saved, no keys arrive, always visible and online, no images.
 import type { ReactNode } from 'react';
 import { keyHub, memoryKv, memorySecrets } from './common';
-import type { Platform } from './types';
+import type { GradientComponent, Platform, PictureComponent, RootComponent } from './types';
 
 const keys = keyHub(() => undefined);
 const none = (): (() => void) => () => undefined;
@@ -24,16 +24,9 @@ export const platform = {
   keepAwake: () => undefined,
   immersive: () => undefined,
   setBackLeaves: () => undefined,
+  prefetchImages: () => undefined,
 } satisfies Platform;
 
-export function Root(props: { children: ReactNode }): ReactNode {
-  return props.children;
-}
-
-export function Gradient(_props: {
-  colors: string[];
-  direction: 'up' | 'down' | 'left' | 'right';
-  style?: unknown;
-}): ReactNode {
-  return null;
-}
+export const Root: RootComponent = (props): ReactNode => props.children;
+export const Gradient: GradientComponent = () => null;
+export const Picture: PictureComponent = () => null;

@@ -1,9 +1,36 @@
 // Public contract of @monktv/platform. Each target implements it in its own entry, selected by package export
 // conditions, so a build contains only its own target. Every entry exports:
-//   export const platform: Platform      (ends with `satisfies Platform`)
-//   export function Root(props: { children: ReactNode }): ReactNode
-//     wraps the app: safe area, Android key delivery (a focused catcher view), focus engine setup.
-//   export function Gradient(props: { colors: string[]; direction: 'up' | 'down' | 'left' | 'right'; style?: unknown }): ReactNode
+//   export const platform: Platform            (ends with `satisfies Platform`)
+//   export const Root: RootComponent           wraps the app: safe area, Android key delivery, focus engine setup.
+//   export const Gradient: GradientComponent
+//   export const Picture: PictureComponent      a remote image of a fixed size, cached by the device.
+import type { ReactNode } from 'react';
+
+export type RootComponent = (props: { children: ReactNode }) => ReactNode;
+
+export interface GradientProps {
+  colors: string[];
+  direction: 'up' | 'down' | 'left' | 'right';
+  style?: unknown;
+}
+export type GradientComponent = (props: GradientProps) => ReactNode;
+
+export interface PictureProps {
+  /** http(s) URL of catalog art or a channel logo. Never a stream. */
+  uri: string;
+  width: number;
+  height: number;
+  fit: 'cover' | 'contain';
+  /** Where a 'contain' image sits in its box. Default 'center'. */
+  position?: 'center' | 'bottom left' | 'bottom center';
+  /** Fade in when the image came from the network; a cached image shows at once. False: show it as it decodes. */
+  fade: boolean;
+  /** A hint for the loader's queue. Default 'normal'. */
+  priority?: 'low' | 'normal' | 'high';
+  onLoad?(): void;
+  onError?(): void;
+}
+export type PictureComponent = (props: PictureProps) => ReactNode;
 
 export type Key =
   | 'up'
@@ -89,4 +116,8 @@ export interface Platform {
   immersive(on: boolean): void;
   /** On the root screen an unconsumed Back leaves the app the platform's way (no-op where apps cannot quit). */
   setBackLeaves(on: boolean): void;
+  /** Loads images into this device's image cache, so a Picture of the same URL shows at once. Fire and forget,
+   *  deduped, never throws. Catalog art and channel logos only: never a stream. The app calls it only while the keys
+   *  rest (a held key must start no request). */
+  prefetchImages(urls: readonly string[]): void;
 }

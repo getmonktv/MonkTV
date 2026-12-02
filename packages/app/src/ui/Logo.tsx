@@ -1,44 +1,53 @@
-// A title's logo. It keeps its aspect, so its size is known only once it loaded: nothing shows until then. If it fails
-// the caller shows the name instead.
-import { memo, useEffect, useState, type ReactElement } from 'react';
-import { Image, View } from 'react-native';
+// A title's logo in a slot of fixed size: the name (children) shows until the logo has loaded, then the logo, drawn
+// 'contain' at the slot's bottom edge. The slot never changes size, whether the logo loads, fails or is absent; a logo
+// that fails leaves the name.
+import { memo, useState, type ReactElement, type ReactNode } from 'react';
+import { View } from 'react-native';
 import { Img } from './Image';
 
-export const Logo = memo(function Logo({
-  uri,
-  maxW,
-  maxH,
-  center,
-  onFail,
-}: {
-  uri: string;
-  maxW: number;
-  maxH: number;
+export const Logo = memo(function Logo(p: {
+  uri: string | undefined;
+  /** The slot. */
+  width: number;
+  height: number;
+  /** The logo's box inside the slot, at its bottom edge. */
+  logoWidth: number;
   center?: boolean;
-  onFail(): void;
-}): ReactElement | null {
-  const [ar, setAr] = useState<number | undefined>();
-  useEffect(() => {
-    let alive = true;
-    setAr(undefined);
-    Image.getSize(
-      uri,
-      (w, h) => {
-        if (alive && w > 0 && h > 0) setAr(w / h);
-      },
-      () => {
-        if (alive) onFail();
-      },
-    );
-    return () => {
-      alive = false;
-    };
-  }, [uri]);
-  if (!ar) return null;
-  const w = Math.min(maxW, maxH * ar);
+  children: ReactNode;
+}): ReactElement {
+  const [shown, setShown] = useState<string | undefined>();
+  const on = !!p.uri && shown === p.uri;
   return (
-    <View style={{ alignSelf: center ? 'center' : 'flex-start' }}>
-      <Img uri={uri} width={w} height={w / ar} fit="contain" />
+    <View
+      style={{
+        width: p.width,
+        height: p.height,
+        justifyContent: 'flex-end',
+        alignItems: p.center ? 'center' : 'flex-start',
+      }}
+    >
+      {on ? null : p.children}
+      {p.uri ? (
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            left: p.center ? (p.width - p.logoWidth) / 2 : 0,
+            width: p.logoWidth,
+            height: p.height,
+          }}
+        >
+          <Img
+            uri={p.uri}
+            width={p.logoWidth}
+            height={p.height}
+            fit="contain"
+            fade={false}
+            position={p.center ? 'bottom center' : 'bottom left'}
+            onLoad={() => setShown(p.uri)}
+          />
+        </View>
+      ) : null}
     </View>
   );
 });

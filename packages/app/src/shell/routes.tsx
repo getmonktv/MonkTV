@@ -1,11 +1,17 @@
 // Screen ids → lazy screen modules (screens/<id>/index.tsx, default export) and how the shell frames them.
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import type { NavEntry, Params, ScreenId } from '../nav';
+import { atRest } from '../ui/keyRest';
 import type { ScreenProps } from './screen';
 
+type ScreenModule = ComponentType<ScreenProps<never, never>>;
+
 export interface Route {
-  Screen: LazyExoticComponent<ComponentType<ScreenProps<never, never>>>;
+  Screen: LazyExoticComponent<ScreenModule>;
+  /** Loads the module once (later calls share the promise; a failed load is tried again). */
   load(): Promise<unknown>;
+  /** The loaded screen, once `load` resolved. */
+  loaded(): ScreenModule | undefined;
   /** What plays keeps playing on this screen, and the video shows: 'full' behind it (its background is transparent),
    *  'box' only in the box the screen names (useVideoBox), hidden until it names one. */
   video?: 'full' | 'box';
@@ -13,12 +19,25 @@ export interface Route {
   menu?: boolean | ((params: Params) => boolean);
 }
 
-type Loader = () => Promise<{ default: ComponentType<ScreenProps<never, never>> }>;
-const route = (load: Loader, opts: Pick<Route, 'video' | 'menu'> = {}): Route => ({
-  Screen: lazy(load),
-  load,
-  ...opts,
-});
+type Loader = () => Promise<{ default: ScreenModule }>;
+const route = (load: Loader, opts: Pick<Route, 'video' | 'menu'> = {}): Route => {
+  let mod: ScreenModule | undefined;
+  let p: Promise<{ default: ScreenModule }> | undefined;
+  const once = (): Promise<{ default: ScreenModule }> =>
+    (p =
+      p ||
+      load().then(
+        (m) => {
+          mod = m.default;
+          return m;
+        },
+        (e: unknown) => {
+          p = undefined;
+          throw e;
+        },
+      ));
+  return { Screen: lazy(once), load: once, loaded: () => mod, ...opts };
+};
 
 export const routes: Readonly<Record<ScreenId, Route>> = {
   home: route(() => import('../screens/home')),
@@ -36,3 +55,25 @@ export const menuOn = (e: NavEntry): boolean => {
   const m = routes[e.screen].menu;
   return typeof m === 'function' ? m(e.params) : m !== false;
 };
+
+const PRELOAD: readonly ScreenId[] = ['title', 'live', 'guide', 'browse', 'search', 'settings', 'player'];
+// Safari has no requestIdleCallback.
+const idle = (f: () => void): void => {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(f, { timeout: 2000 });
+  else setTimeout(f, 50);
+};
+/** Every other screen, one per idle moment and only while the keys rest, so a first visit draws at once. On native the
+ *  modules are in the bundle and this only evaluates them; on the web it fetches their chunks. A chunk that fails stops
+ *  the chain: opening that screen loads it again. */
+export function preloadRoutes(at = 0): void {
+  const id = PRELOAD[at];
+  if (!id) return;
+  idle(() =>
+    atRest(() => {
+      routes[id].load().then(
+        () => preloadRoutes(at + 1),
+        () => undefined,
+      );
+    }),
+  );
+}

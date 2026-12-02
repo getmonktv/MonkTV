@@ -3,6 +3,7 @@ import { keyHub, signal } from '../common';
 import type { Platform } from '../types';
 import { toKey, type KeyMap } from './keys';
 import { browserStorage } from './storage';
+import { prefetchImages } from './ui';
 
 export interface DomTarget {
   name: string;
@@ -154,6 +155,7 @@ export function domPlatform(t: DomTarget) {
       start();
       backLeaves = on;
     },
+    prefetchImages,
   } satisfies Platform;
   return { platform, start };
 }
