@@ -1,4 +1,4 @@
-// Pill buttons. Saffron fill only for the screen's main action, ember only for one that deletes; every other button is
+// Pill buttons. Accent fill only for the screen's main action, ember only for one that deletes; every other button is
 // stone.
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
@@ -23,7 +23,7 @@ const styles = themed((u) => ({
 export interface ButtonProps extends PressOptions {
   label: string;
   icon?: IconName;
-  /** The main action of the screen: saffron. At most one per screen. */
+  /** The main action of the screen: accent. At most one per screen. */
   primary?: boolean;
   /** Deletes something (Remove the source): ember with bone text. */
   danger?: boolean;
@@ -74,7 +74,7 @@ export const Button = memo(function Button({
       style={[
         st.pill,
         primary
-          ? { backgroundColor: color.saffron }
+          ? { backgroundColor: color.accent }
           : danger
             ? { backgroundColor: color.ember }
             : selected

@@ -1,7 +1,7 @@
 // One Expo app for phones, tablets and TVs. EXPO_TV=1 prebuilds the TV variant (Android TV, Google TV, Fire TV; tvOS
 // later) through @react-native-tvos/config-tv. `expo prebuild` generates android/ and ios/, which are not committed.
 const tv = process.env.EXPO_TV === '1';
-const INK = '#0D1414';
+const INK = '#0A1326';
 // The logo's navy: the adaptive icon's background, behind adaptive-icon.png (the mark inside the safe zone).
 const NAVY = '#182E5A';
 

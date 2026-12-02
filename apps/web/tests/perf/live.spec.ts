@@ -47,7 +47,7 @@ function probe(): void {
     epg: { frames: 0, empty: 0, bars: 0, rows: 0, on: false },
   };
   window.__live = P;
-  const RING = 'div[style*="244, 166, 42"]';
+  const RING = 'div[style*="247, 128, 42"]';
   const ownerNow = (): string | null => {
     const all = document.querySelectorAll(RING);
     for (let i = 0; i < all.length; i++) {

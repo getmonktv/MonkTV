@@ -65,8 +65,8 @@ function probe(): void {
     else requestAnimationFrame(card);
   };
   requestAnimationFrame(card);
-  // The ring: an absolute view with a saffron border (ui/press.tsx Ring). Its owner: the nearest test id above it.
-  const RING = 'div[style*="244, 166, 42"]';
+  // The ring: an absolute view with a accent border (ui/press.tsx Ring). Its owner: the nearest test id above it.
+  const RING = 'div[style*="247, 128, 42"]';
   const ownerNow = (): string | null => {
     const all = document.querySelectorAll(RING);
     for (let i = 0; i < all.length; i++) {

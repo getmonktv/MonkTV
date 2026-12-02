@@ -90,7 +90,7 @@ export function usePress(o: PressOptions) {
   return { ref: f.ref, focused: f.focused && show, focusKey: f.focusKey, focusSelf: f.focusSelf, press };
 }
 
-/** The saffron ring around a focused element, `ringGap` outside it. */
+/** The accent ring around a focused element, `ringGap` outside it. */
 export function Ring({ u, radius, on = true }: { u: Ui; radius: number; on?: boolean }): ReactElement | null {
   if (!on) return null;
   const out = u.ring + u.ringGap;
@@ -103,7 +103,7 @@ export function Ring({ u, radius, on = true }: { u: Ui; radius: number; on?: boo
         right: -out,
         bottom: -out,
         borderWidth: u.ring,
-        borderColor: color.saffron,
+        borderColor: color.accent,
         borderRadius: radius + out,
         pointerEvents: 'none',
       }}
@@ -126,7 +126,7 @@ export interface FocusableProps extends PressOptions {
   onHoverIn?(): void;
 }
 
-/** A pressable, remote-focusable box with the focus signature: saffron ring and a slight lift. */
+/** A pressable, remote-focusable box with the focus signature: accent ring and a slight lift. */
 export function Focusable({
   children,
   style,

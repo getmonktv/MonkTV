@@ -4,20 +4,22 @@ import { useWindowDimensions, type TextStyle, type ViewStyle } from 'react-nativ
 import { platform } from '../platform';
 import { config } from '../config';
 
-/** Saffron is only the focus ring and the primary action. */
+/** The logo's colours. `accent` (its orange) is only the focus ring and the primary action; `sky` (its blue) only fills
+ *  progress. */
 export const color = {
-  ink: '#0D1414',
-  stone: '#1A2222',
-  saffron: '#F4A62A',
-  bone: '#EDE6DA',
-  ash: '#9AA3A0',
-  ember: '#E5533D',
+  ink: '#0A1326',
+  stone: '#15223D',
+  accent: '#F7802A',
+  sky: '#6CBDE9',
+  bone: '#EEF2F8',
+  ash: '#97A6C0',
+  ember: '#E5484D',
 } as const;
 
 /** Ink at `alpha`: every scrim. */
-export const scrim = (alpha: number): string => `rgba(13,20,20,${alpha})`;
+export const scrim = (alpha: number): string => `rgba(10,19,38,${alpha})`;
 /** Bone at `alpha`: hairlines and hover fills on stone. */
-export const veil = (alpha: number): string => `rgba(237,230,218,${alpha})`;
+export const veil = (alpha: number): string => `rgba(238,242,248,${alpha})`;
 
 export const motion = {
   fastMs: 140,

@@ -209,7 +209,7 @@ test('10. a click leaves the remote in charge: arrows and OK work after it, no b
   await page.getByTestId('menu-live').click();
   await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(800);
-  // The clicked tab keeps no DOM focus: the browser draws nothing, and Enter goes to the row with the saffron ring.
+  // The clicked tab keeps no DOM focus: the browser draws nothing, and Enter goes to the row with the accent ring.
   expect(await page.evaluate(() => document.activeElement === document.body || document.activeElement === null)).toBe(
     true,
   );

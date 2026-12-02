@@ -21,7 +21,7 @@ export const Progress = memo(function Progress({
           height: h,
           width: `${Math.round(Math.max(0, Math.min(1, value)) * 1000) / 10}%`,
           borderRadius: h,
-          backgroundColor: color.bone,
+          backgroundColor: color.sky,
         }}
       />
     </View>

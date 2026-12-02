@@ -1,4 +1,4 @@
-// A round button with one icon: stone, bone when `on`, saffron when `primary`, a dark scrim over video (`overVideo`).
+// A round button with one icon: stone, bone when `on`, accent when `primary`, a dark scrim over video (`overVideo`).
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Icon, type IconName } from './Icon';
@@ -50,7 +50,7 @@ export const IconButton = memo(function IconButton({
     ...(focusable === false ? { focusable } : {}),
   });
   const d = size ?? u.button;
-  const bg = primary ? color.saffron : on ? color.bone : overVideo ? scrim(0.55) : color.stone;
+  const bg = primary ? color.accent : on ? color.bone : overVideo ? scrim(0.55) : color.stone;
   const fg = primary || on ? color.ink : color.bone;
   return (
     <Pressable

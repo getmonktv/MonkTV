@@ -84,14 +84,14 @@ export async function press(page: Page, key: string, times = 1, gap = 160): Prom
   }
 }
 
-/** The test id of what shows the focus: the saffron ring is drawn inside the focused control (the nearest node with a
+/** The test id of what shows the focus: the accent ring is drawn inside the focused control (the nearest node with a
  *  test id). What the user sees, not norigin's internal state. */
 export async function focusedTestId(page: Page): Promise<string | null> {
   return page.evaluate(() => {
-    // The ring is a child view with a saffron border: its parent is the focused control.
+    // The ring is a child view with a accent border: its parent is the focused control.
     const all = Array.from(document.querySelectorAll<HTMLElement>('div'));
     const ring = all.find(
-      (d) => getComputedStyle(d).borderTopColor === 'rgb(244, 166, 42)' && getComputedStyle(d).position === 'absolute',
+      (d) => getComputedStyle(d).borderTopColor === 'rgb(247, 128, 42)' && getComputedStyle(d).position === 'absolute',
     );
     let el: HTMLElement | null = ring ? ring.parentElement : null;
     while (el && !el.getAttribute('data-testid')) el = el.parentElement;
