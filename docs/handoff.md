@@ -79,6 +79,8 @@ for TestFlight and releases. If `0xe8008018` or `0xe8008024` comes back, note wh
 - HTTPS pages cannot play HTTP streams. hls.js, mpegts.js and API calls need CORS. Browsers cannot set `User-Agent` or `Cookie`, so no Stalker.
 - TV builds target Chromium 68 and run from `file://`: classic scripts, no `crossorigin`, and workers may not start.
 - iOS Safari (web build): the add form's footer can sit under the keyboard, and Return submits.
+- Icons (`apps/native/assets`, `apps/web/targets/*`) are cut from the owner's 1408×768 logo picture (Dec 2026): the mark is
+  about 340 px wide there, so a vector or larger master would give sharper 1024 px icons.
 - Fire TV ignores the Android TV launcher banner (`assets/tv_banner.png`); its store listing sets one.
 - es-check covers syntax only. Web APIs missing on Chromium 68 (see architecture.md) must be feature-detected by hand:
   eslint-plugin-compat runs under oxlint `jsPlugins` with the same results as ESLint, but it needs ESLint as a peer, so it was dropped.

@@ -2,6 +2,8 @@
 // later) through @react-native-tvos/config-tv. `expo prebuild` generates android/ and ios/, which are not committed.
 const tv = process.env.EXPO_TV === '1';
 const INK = '#0D1414';
+// The logo's navy: the adaptive icon's background, behind adaptive-icon.png (the mark inside the safe zone).
+const NAVY = '#182E5A';
 
 module.exports = {
   name: 'MonkTV',
@@ -12,6 +14,7 @@ module.exports = {
   userInterfaceStyle: 'dark',
   backgroundColor: INK,
   android: {
+    adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: NAVY },
     // Placeholder id, to be confirmed by the owner before the first store release.
     package: 'tv.monk.app',
     // From Expo's template; the app uses none of them.

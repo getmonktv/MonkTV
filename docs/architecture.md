@@ -112,7 +112,7 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
 Serve the web build over `http://` for IPTV: https pages block http panels and streams. On http:// and Chromium 68
 there are no Web Locks, Wake Lock, `crypto.subtle`, `crypto.randomUUID`, `AbortSignal.any` or `AbortSignal.timeout`.
 TV builds run from `file://` (classic scripts, no `crossorigin`). Tizen must load `$WEBAPIS/webapis/webapis.js`.
-On the web the browser's Back is the app's Back (one history entry kept in front); it leaves only from the exit prompt.
+`apps/web/targets/<target>/` is each build's public folder (TV manifests, `icon.png`). On the web the browser's Back is the app's Back (one history entry kept in front); it leaves only from the exit prompt.
 Packages: `pnpm --filter @monktv/web package:tizen <out.wgt>` (Tizen CLI and a Samsung certificate profile) and
 `package:webos <out.ipk>` (`ares-package`).
 

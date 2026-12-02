@@ -80,7 +80,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, ROOT, 'MONKTV_');
   return {
     base: './',
-    publicDir: tv ? `targets/${target}` : false,
+    // Each target's own files: TV manifests and every target's icon.png.
+    publicDir: `targets/${target}`,
     envDir: false,
     define: {
       // The bundled TMDB key (repo-root .env.local). It ships in the build by design; it is never logged.
