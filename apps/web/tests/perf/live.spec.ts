@@ -6,7 +6,9 @@
 //   at 1×, 100 ms at 6×);
 // - search: "tg", then "quiz", typed one key at a time through the remote's IME path: the longest task (≤ 100 ms at 6×)
 //   and how long after the last key the programmes are painted (≤ 2 s at 6×; reported at 20×). The first query builds
-//   the guide's title index (bench.mjs on a desktop: 27 ms to build, 2.5 ms a query).
+//   the guide's title index (bench.mjs on a desktop: 27 ms to build, 2.5 ms a query);
+// - liveSearch: the same two words in Live's own search (the rail's Search entry: every channel and the guide), with
+//   the same budgets.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -154,6 +156,7 @@ interface Result {
   liveRefresh: { frames: number; empty: number; barFrames: number; rows: number };
   guide: { presses: number; p50: number; p90: number; max: number };
   search: Record<string, { paintMs: number; longestTask: number }>;
+  liveSearch: Record<string, { paintMs: number; longestTask: number }>;
 }
 
 /** 60 Down/Up presses on the Guide, each waited for: key → second frame. */
@@ -180,10 +183,10 @@ async function guideRun(page: Page): Promise<Result['guide']> {
   return { presses: ms.length, p50: q(ms, 0.5), p90: q(ms, 0.9), max: q(ms, 1) };
 }
 
-/** Types `text` in Search's open IME one key at a time (after clearing what is there); how long the programmes take
- *  after the last key. */
-async function typeSearch(page: Page, text: string): Promise<{ paintMs: number; longestTask: number }> {
-  for (let n = await page.getByTestId('search-input').inputValue(); n.length; n = n.slice(1)) {
+/** Types `text` in an open IME one key at a time (after clearing what is there); how long the programmes take after
+ *  the last key: Search's field and its sections, or Live's field and its list (`live`). */
+async function typeSearch(page: Page, text: string, live = false): Promise<{ paintMs: number; longestTask: number }> {
+  for (let n = await page.getByTestId(live ? 'live-q' : 'search-input').inputValue(); n.length; n = n.slice(1)) {
     await page.keyboard.press('Backspace');
     await settle(page, 150);
   }
@@ -197,17 +200,20 @@ async function typeSearch(page: Page, text: string): Promise<{ paintMs: number; 
     await settle(page, 150);
   }
   const last = await page.evaluate(() => window.__live.keys[window.__live.keys.length - 1]!);
-  // Painted: the guide answered (lines, or its section left out), not "Searching the guide…", after the debounce.
+  // Painted: the guide answered (lines, or its section left out), not "Searching the guide…", after the debounce. In
+  // Live: a programme found, or "nothing matches".
   const painted = await page.waitForFunction(
-    (since) =>
+    ([since, inLive]) =>
       performance.now() - since > 350 &&
-      !document.querySelector('[data-testid="search-onnow"]')?.textContent?.includes('Searching') &&
-      !!document.querySelector(
-        '[data-testid="search-now-0"], [data-testid="search-later-0"], [data-testid="search-channels"], [data-testid="search-note"]',
-      )
+      (inLive
+        ? !!document.querySelector('[data-testid^="live-hit-"], [data-testid="live-no-match"]')
+        : !document.querySelector('[data-testid="search-onnow"]')?.textContent?.includes('Searching') &&
+          !!document.querySelector(
+            '[data-testid="search-now-0"], [data-testid="search-later-0"], [data-testid="search-channels"], [data-testid="search-note"]',
+          ))
         ? performance.now()
         : 0,
-    last,
+    [last, live] as const,
     { timeout: 60_000, polling: 'raf' },
   );
   const at = (await painted.jsonValue()) as number;
@@ -223,6 +229,7 @@ async function measure(page: Page, rate: number): Promise<Result> {
     liveRefresh: { frames: 0, empty: 0, barFrames: 0, rows: 0 },
     guide: { presses: 0, p50: NaN, p90: NaN, max: NaN },
     search: {},
+    liveSearch: {},
   };
   // ── Live right after a start: its guide arrives while the rows are mounted ──
   await page.reload();
@@ -248,6 +255,30 @@ async function measure(page: Page, rate: number): Promise<Result> {
   });
   r.liveRefresh = { frames: epg.frames, empty: epg.empty, barFrames: epg.bars, rows: epg.rows };
   await page.screenshot({ path: join(OUT, `live-refresh-${rate}x.png`) });
+
+  // ── Live's search: Left to the rail, Up to its Search entry, OK to the field, OK opens the IME ──
+  await page.keyboard.press('ArrowLeft');
+  await waitOwner(page, /^live-rail-/);
+  for (let i = 0; i < 40 && (await owner(page)) !== 'live-rail-search'; i++) {
+    await page.keyboard.press('ArrowUp');
+    await settle(page, 150);
+  }
+  expect(await owner(page)).toBe('live-rail-search');
+  await page.keyboard.press('Enter');
+  await settle(page, 600);
+  await page.keyboard.press('Enter');
+  await settle(page, 300);
+  for (const text of ['tg', 'quiz']) {
+    r.liveSearch[text] = await typeSearch(page, text, true);
+    await page.screenshot({ path: join(OUT, `live-search-${text}-${rate}x.png`) });
+  }
+  // Back: the IME, then the rail; another entry closes the search.
+  await back(page);
+  await settle(page, 300);
+  await back(page);
+  await settle(page, 300);
+  await page.keyboard.press('ArrowDown');
+  await settle(page, 600);
 
   // ── The Guide with a channel in the band's preview ──
   await openSection(page, 'guide');
@@ -292,12 +323,13 @@ test('slow-TV Live, Guide and Search', async ({ page }) => {
     writeFileSync(join(OUT, 'live-results.json'), JSON.stringify(all, null, 1));
   }
   const lines = [
-    'rate  guide p50/p90/max      | search tg: paint task | quiz: paint task | liveRefresh empty/barFrames/rows',
+    'rate  guide p50/p90/max      | search tg: paint task | quiz: paint task | live tg | live quiz | liveRefresh empty/barFrames/rows',
   ];
   for (const [rate, r] of Object.entries(all))
     lines.push(
       `${rate.padStart(3)}x  ${r.guide.p50}/${r.guide.p90}/${r.guide.max} ms (${r.guide.presses}) | ` +
         `${r.search.tg!.paintMs} ms ${r.search.tg!.longestTask} ms | ${r.search.quiz!.paintMs} ms ${r.search.quiz!.longestTask} ms | ` +
+        `${r.liveSearch.tg!.paintMs} ms ${r.liveSearch.tg!.longestTask} ms | ${r.liveSearch.quiz!.paintMs} ms ${r.liveSearch.quiz!.longestTask} ms | ` +
         `${r.liveRefresh.empty}/${r.liveRefresh.barFrames}/${r.liveRefresh.rows}`,
     );
   console.log(`\n${lines.join('\n')}\n`);
@@ -309,9 +341,14 @@ test('slow-TV Live, Guide and Search', async ({ page }) => {
     const b = BUDGET[rate];
     if (!b) continue;
     expect.soft(r.guide.p90, `${rate}x guide: p90 key → second frame`).toBeLessThanOrEqual(b.key);
-    for (const [text, s] of Object.entries(r.search)) {
-      expect.soft(s.longestTask, `${rate}x search "${text}": longest task`).toBeLessThanOrEqual(b.task);
-      expect.soft(s.paintMs, `${rate}x search "${text}": programmes painted`).toBeLessThanOrEqual(b.paint);
+    for (const [where, runs] of [
+      ['search', r.search],
+      ['live search', r.liveSearch],
+    ] as const) {
+      for (const [text, s] of Object.entries(runs)) {
+        expect.soft(s.longestTask, `${rate}x ${where} "${text}": longest task`).toBeLessThanOrEqual(b.task);
+        expect.soft(s.paintMs, `${rate}x ${where} "${text}": programmes painted`).toBeLessThanOrEqual(b.paint);
+      }
     }
   }
 });

@@ -2,8 +2,9 @@
 // programmes of their guides on now and in the next 24 h, categories, then titles from the catalog as a poster grid.
 // OK or a tap on a channel or a programme on now plays it full screen (Search has no preview); a programme to come shows
 // its channel's schedule; a category opens Live with it; a title opens its page. Typing waits 300 ms of rest; a new
-// query aborts the previous ones. An empty field shows the recent searches and what is trending. Wide screens: the field
-// and the live sections in a column on the left, the grid on the right. Phones: one page that scrolls.
+// query aborts the previous ones. An empty field shows the recent searches and what is trending. Wide screens: the
+// heading ("Search everything": Movies, Series and Live search only their own), the field and the live sections in a
+// column on the left, the grid on the right. Phones: one page that scrolls.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useStore } from 'zustand';
@@ -25,7 +26,7 @@ import {
   type RailEntry,
   type SourceLive,
 } from '../live/model';
-import { ChannelName, LineBar, LogoPlate } from '../live/parts';
+import { ChannelName, FadeIn, LineBar, LogoPlate } from '../live/parts';
 import { Schedule } from '../live/Schedule';
 import { strings as liveStrings, type LiveStrings } from '../live/strings';
 import { nearDay } from '../guide/grid';
@@ -38,7 +39,9 @@ import {
   posterOf,
   PosterGrid,
   Progress,
+  Pulse,
   ScrollPage,
+  Skel,
   Text,
   TextField,
   color,
@@ -347,29 +350,19 @@ function RecentLine({ q, pos, onPress }: { q: string; pos: number; onPress(q: st
   );
 }
 
+/** One row of posters pulsing in the grid's places while the catalog answers. */
 function Skeletons({ u, cols, inset, size }: { u: Ui; cols: number; inset: number; size: Size }): ReactElement {
   const cells: ReactElement[] = [];
   for (let k = 0; k < cols; k++) {
-    cells.push(
-      <View
-        key={k}
-        style={{
-          width: size.width,
-          height: size.height,
-          marginRight: u.gap,
-          borderRadius: u.radius.poster,
-          backgroundColor: color.stone,
-        }}
-      />,
-    );
+    cells.push(<Skel key={k} w={size.width} h={size.height} r={u.radius.poster} style={{ marginRight: u.gap }} />);
   }
   return (
-    <View
+    <Pulse
       style={{ flexDirection: 'row', paddingLeft: inset, paddingTop: u.ring + u.ringGap + u.lift, overflow: 'hidden' }}
       testID="search-loading"
     >
       {cells}
-    </View>
+    </Pulse>
   );
 }
 
@@ -474,6 +467,9 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const titles: readonly Title[] = !query ? trending : query.length >= MIN_CATALOG && shown ? shown : NONE;
   const failed = current && !!result && 'failed' in result.outcome;
   const loading = query.length >= MIN_CATALOG && !current;
+  // The grid that replaces the skeleton fades in; one shown again (Back) is there at once.
+  const skeleton = useRef(false);
+  if (loading) skeleton.current = true;
   const channels = useMemo(
     () => (query && live.data.loaded ? matchChannels(live.all.rows, query, CHANNEL_LIMIT) : []),
     [live.data.loaded, live.all, query],
@@ -621,6 +617,17 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   );
 
   // ── Layout ──
+  const heading = (
+    <Text
+      variant="title"
+      numberOfLines={1}
+      accessibilityRole="header"
+      style={{ marginBottom: u.stacked ? 12 : u.px(24) }}
+      testID="search-title"
+    >
+      {t.title}
+    </Text>
+  );
   const field = (
     <TextField
       label={t.title}
@@ -798,7 +805,10 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     const pad = { paddingHorizontal: u.gutter };
     const header = (
       <View style={{ paddingTop: frame.top + st.top }}>
-        <View style={pad}>{field}</View>
+        <View style={pad}>
+          {heading}
+          {field}
+        </View>
         {!query ? (
           <View style={pad}>
             {recentList}
@@ -869,13 +879,14 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
               paddingBottom: u.px(48),
             }}
           >
+            {heading}
             {field}
             {!query ? recentList : sections}
           </ScrollPage>
         </View>
       </FocusGroup>
       <View style={{ flex: 1 }}>
-        {/* Lines up with the field. */}
+        {/* Lines up with the heading. */}
         <View style={{ paddingTop: u.ring + u.ringGap + u.lift, paddingLeft: st.inset }}>
           {titleHead ? (
             <Text
@@ -896,19 +907,21 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         </View>
         {loading && !titles.length ? <Skeletons u={u} cols={cols} inset={st.inset} size={st.cell} /> : null}
         {titles.length ? (
-          <PosterGrid
-            items={titles}
-            cols={cols}
-            cellWidth={u.poster.width}
-            rowHeight={st.gridRow}
-            focus={gridFocus}
-            inset={st.inset}
-            renderCell={renderCell}
-            imageOf={posterOf}
-            onPress={onPressCell}
-            onExit={onExit}
-            testID="search-grid"
-          />
+          <FadeIn on={skeleton.current}>
+            <PosterGrid
+              items={titles}
+              cols={cols}
+              cellWidth={u.poster.width}
+              rowHeight={st.gridRow}
+              focus={gridFocus}
+              inset={st.inset}
+              renderCell={renderCell}
+              imageOf={posterOf}
+              onPress={onPressCell}
+              onExit={onExit}
+              testID="search-grid"
+            />
+          </FadeIn>
         ) : null}
       </View>
       {scheduleSheet}

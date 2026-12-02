@@ -1,22 +1,31 @@
 // Movies and Series (params.type): the catalog's lists and genres on the left (chips on phones) and a poster grid of the
 // chosen one, loaded a page at a time. The remote applies a list after 200 ms of rest; OK or Right applies it at once
 // and goes to the grid. Back returns to the same list and poster; Back in the grid goes to the lists first.
+// The section is the search's scope: 🔍 in the header (phones) or the "Search movies" entry above the lists (wide)
+// opens a field that searches only this type; its results end with "Search … everywhere", and an empty field shows
+// the last chosen list. Back from a title shows the same results.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Catalog, MediaType, Row as CatalogRow, Title } from '@monktv/catalog';
 import { useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
-import { useBack, type Params } from '../../nav';
+import { nav, useBack, type Params } from '../../nav';
 import { openTitle, useCatalog } from '../../state';
 import {
   Button,
   FocusGroup,
+  Focusable,
+  Icon,
+  IconButton,
   Poster,
   posterOf,
   PosterGrid,
   Pressable,
+  Pulse,
   Ring,
+  Skel,
   Text,
+  TextField,
   color,
   createListFocus,
   doesFocusableExist,
@@ -32,16 +41,23 @@ import {
 } from '../../ui';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
+import { FadeIn } from '../live/parts';
+import { MIN_CATALOG, createSearchRunner, type Outcome } from '../search/model';
+import { strings as searchStrings } from '../search/strings';
 import { addPage, failPage, gridFit, type ListData } from './model';
 import { strings } from './strings';
 
 interface BrowseSaved {
   row: string;
   pos: number;
+  /** The search's text while it was open. */
+  q?: string;
 }
 
 const GRID = 'browse-grid';
 const CELL = 'browse-cell';
+const FIELD = 'browse-q';
+const SEARCH_ENTRY = 'browse-search';
 const railKey = (i: number): string => `browse-list-${i}`;
 const cellKey = (pos: number): string => `${CELL}-${pos}`;
 
@@ -61,6 +77,12 @@ function fromCache(r: CatalogRow): ListData | undefined {
   const titles = r.cached();
   return titles ? { titles, page: 1, done: r.style === 'top10' } : undefined;
 }
+/** The last scoped search's answer: Back from a title shows the same results at once. */
+let lastSearch: { catalog: Catalog; type: MediaType; q: string; titles: Title[] } | undefined;
+const kept = (catalog: Catalog, type: MediaType, q: string): Title[] | undefined =>
+  lastSearch && lastSearch.catalog === catalog && lastSearch.type === type && lastSearch.q === q
+    ? lastSearch.titles
+    : undefined;
 
 const layout = themed((u) => {
   const railW = u.stacked ? 0 : u.px(320);
@@ -68,7 +90,7 @@ const layout = themed((u) => {
   const top = u.stacked ? 12 : u.px(56);
   const head = u.stacked ? (u.type.title.lineHeight as number) + 8 : (u.type.title.lineHeight as number) + u.px(16);
   const entry = u.stacked ? 0 : u.px(60);
-  return { railW, between, top, head, entry, split: u.px(28) };
+  return { railW, between, top, head, entry, split: u.px(28), bar: 52 };
 });
 
 export default function Browse({ params, saved, save }: ScreenProps<Params, BrowseSaved>): ReactElement {
@@ -77,6 +99,7 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
   const { u } = frame;
   const L = layout(u);
   const t = useStrings(strings);
+  const st = useStrings(searchStrings);
   const shell = useStrings(shellStrings);
   const lang = useLang();
   const catalog = useCatalog();
@@ -168,18 +191,72 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
   useEffect(() => {
     if (row && !list) load(row, false);
   }, [row, list, load]);
+
+  // ── Search in this section: the field's text (undefined: closed), the query after the rest, the answer ──
+  const [text, setText] = useState<string | undefined>(saved?.q);
+  const searching = text !== undefined;
+  const textNow = useRef(text);
+  textNow.current = text;
+  const [query, setQuery] = useState(() => (saved?.q ?? '').trim());
+  const [found, setFound] = useState<{ q: string; outcome: Outcome<Title[]> } | undefined>(() => {
+    const titles = kept(catalog, type, (saved?.q ?? '').trim());
+    return titles ? { q: (saved?.q ?? '').trim(), outcome: { value: titles } } : undefined;
+  });
+  const runner = useMemo(
+    () =>
+      createSearchRunner<Title[]>({
+        run: (q, signal) => (q.length < MIN_CATALOG ? Promise.resolve([]) : catalog.search(q, signal, type)),
+        onQuery: setQuery,
+        onResult: (q, outcome) => {
+          if ('value' in outcome) lastSearch = { catalog, type, q, titles: outcome.value };
+          setFound({ q, outcome });
+        },
+      }),
+    [catalog, type],
+  );
+  useEffect(() => {
+    const q = textNow.current?.trim();
+    if (q && !kept(catalog, type, q)) runner.now(q);
+    return () => runner.dispose();
+  }, [runner, catalog, type]);
+  const onChangeText = useCallback(
+    (v: string) => {
+      setText(v);
+      runner.input(v);
+    },
+    [runner],
+  );
+  // Two characters or more search; less shows the last chosen list.
+  const asked = searching && query.length >= MIN_CATALOG;
+  const answer = asked && found && found.q === query ? found.outcome : undefined;
+
   const onEndReached = useCallback(() => {
-    if (row) load(row, true);
-  }, [row, load]);
+    if (row && !asked) load(row, true);
+  }, [row, asked, load]);
 
   // ── Choosing a list ──
   const rowNow = useRef(row);
   rowNow.current = row;
   const focus = useMemo(() => createListFocus(CELL), []);
+  // The keyboard opens with a field the user just opened, not with one shown again (Back from a title).
+  const [typing, setTyping] = useState(false);
+  const openSearch = useCallback(() => {
+    if (textNow.current !== undefined) return;
+    focus.setState({ focused: -1 });
+    setTyping(true);
+    setText('');
+  }, [focus]);
+  const closeSearch = useCallback(() => {
+    if (textNow.current === undefined) return;
+    focus.setState({ focused: -1 });
+    setText(undefined);
+    runner.now('');
+  }, [focus, runner]);
   const apply = useCallback(
     (i: number) => {
       const r = entries[i];
       if (!r) return;
+      closeSearch();
       // The same list again: one that failed loads again.
       if (r.id === rowNow.current?.id) {
         if (knownNow.current.get(r.id)?.failed) put(r.id, undefined);
@@ -188,7 +265,7 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
       focus.setState({ focused: -1 });
       setChosen(r.id);
     },
-    [entries, focus, put],
+    [entries, focus, put, closeSearch],
   );
   const rest = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hold = useCallback(() => {
@@ -214,7 +291,11 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
       hold();
       const r = entries[i];
       if (!r) return;
-      if (r.id === rowNow.current?.id && (knownNow.current.get(r.id) ?? fromCache(r))?.titles.length) {
+      if (
+        r.id === rowNow.current?.id &&
+        textNow.current === undefined &&
+        (knownNow.current.get(r.id) ?? fromCache(r))?.titles.length
+      ) {
         void setFocus(GRID);
         return;
       }
@@ -232,11 +313,25 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
     },
     [u.stacked, hold, apply, enter],
   );
+  // The search entry (wide): it opens the field once it rests; OK or Right opens it now and focuses the field.
+  const onFocusSearch = useCallback(() => {
+    hold();
+    rest.current = setTimeout(() => {
+      rest.current = undefined;
+      openSearch();
+    }, motion.railRestMs);
+  }, [hold, openSearch]);
+  const onEnterSearch = useCallback(() => {
+    hold();
+    openSearch();
+    requestAnimationFrame(() => void setFocus(FIELD));
+  }, [hold, openSearch]);
 
   // ── Grid ──
   const area = u.stacked ? u.width - u.gutter * 2 : u.width - frame.rail - u.gutter - L.railW - L.between - u.gutter;
   const { cols, cell } = useMemo(() => gridFit(area, u.stacked ? u.poster.width : u.px(180), u.gap), [area, u, u.gap]);
-  const items = list?.titles;
+  const items = asked ? (answer && 'value' in answer ? answer.value : answer ? [] : undefined) : list?.titles;
+  const failed = asked ? !!answer && 'failed' in answer : !!list?.failed;
   useEffect(() => {
     if (!toGrid || toGrid.row !== row?.id || !items) return;
     setToGrid(undefined);
@@ -245,7 +340,7 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
   const posterH = Math.round(cell * 1.5);
   const pad = u.ring + u.ringGap + u.lift;
   const gridRowH = pad + posterH + (u.stacked ? u.gap : u.px(28));
-  const ranked = row?.style === 'top10';
+  const ranked = !asked && row?.style === 'top10';
   const renderCell = useCallback(
     ({ item, pos, focused }: GridCellArgs<Title>) => (
       <Poster
@@ -264,14 +359,26 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
       const r = rowNow.current;
       if (!r) return;
       openTitle(x);
-      pushFrom(save, { row: r.id, pos }, 'title', { id: x.id });
+      const q = textNow.current;
+      pushFrom(save, { row: r.id, pos, ...(q !== undefined ? { q } : {}) }, 'title', { id: x.id });
     },
     [save],
   );
   const onExit = useCallback(
     (dir: 'up' | 'down' | 'left' | 'right') => {
-      // Left goes to the chosen list (by position it could be any of them), Up on a phone to its chip.
-      if ((!u.stacked && dir === 'left') || (u.stacked && dir === 'up')) {
+      const open = textNow.current !== undefined;
+      // Up from the results (wide) goes to the field.
+      if (!u.stacked && dir === 'up' && open) {
+        void setFocus(FIELD);
+        return true;
+      }
+      // Left goes to the search entry or the chosen list (by position it could be any of them), Up on a phone to the
+      // chosen chip.
+      if ((!u.stacked && dir === 'left') || (u.stacked && dir === 'up' && !open)) {
+        if (open && !u.stacked) {
+          void setFocus(SEARCH_ENTRY);
+          return true;
+        }
         const at = entries.findIndex((r) => r.id === rowNow.current?.id);
         if (at >= 0 && doesFocusableExist(railKey(at))) void setFocus(railKey(at));
         return true;
@@ -282,33 +389,53 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
     [u.stacked, entries],
   );
 
-  // Back in the grid: the lists first, then the shell (menu, exit prompt). Phones have no remote focus to move.
+  // Back: phones clear the field, then close it. Wide: the field goes to the search entry, the grid to the field or
+  // the chosen list; then the shell (menu, exit prompt).
   useBack(() => {
+    const q = textNow.current;
+    if (u.stacked) {
+      if (q === undefined) return false;
+      if (q.trim()) {
+        setText('');
+        runner.now('');
+      } else closeSearch();
+      return true;
+    }
     const cur = getCurrentFocusKey();
-    if (u.stacked || !cur || cur.indexOf(`${CELL}-`) !== 0 || active < 0 || !doesFocusableExist(railKey(active)))
-      return false;
+    if (cur === FIELD) {
+      void setFocus(SEARCH_ENTRY);
+      return true;
+    }
+    if (!cur || cur.indexOf(`${CELL}-`) !== 0) return false;
+    if (q !== undefined) {
+      void setFocus(FIELD);
+      return true;
+    }
+    if (active < 0 || !doesFocusableExist(railKey(active))) return false;
     void setFocus(railKey(active));
     return true;
   });
 
-  // ── Focus on arrival: the saved poster (Back), else the first poster, else the chosen list ──
+  // ── Focus on arrival: the saved poster (Back), else the first poster, else the chosen list (or the field) ──
   const arrived = useRef(false);
   const [first, setFirst] = useState<string | undefined>();
   useEffect(() => {
     if (arrived.current || !items || !row) return;
     arrived.current = true;
-    if (saved && saved.row === row.id && items.length) focus.want(Math.min(saved.pos, items.length - 1));
-    else setFirst(items.length ? cellKey(0) : railKey(active));
-  }, [items, row, saved, focus, active]);
+    const back = saved && (saved.q !== undefined || saved.row === row.id);
+    if (back && items.length) focus.want(Math.min(saved.pos, items.length - 1));
+    else setFirst(items.length ? cellKey(0) : searching ? FIELD : railKey(active));
+  }, [items, row, saved, focus, active, searching]);
   useInitialFocus(first, !!first);
 
   const title = type === 'movie' ? shell.sections.movies : shell.sections.series;
+  const searchLabel = type === 'movie' ? t.searchMovies : t.searchSeries;
+  const q = (text ?? '').trim();
   const grid = (
     <GridArea
-      key={row?.id ?? ''}
+      key={asked ? `q:${query}` : (row?.id ?? '')}
       u={u}
       items={items}
-      failed={!!list?.failed}
       cols={cols}
       cell={cell}
       posterH={posterH}
@@ -319,17 +446,75 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
       onPress={onPress}
       onExit={onExit}
       onEndReached={onEndReached}
-      emptyText={t.empty}
-      failedText={t.failed}
+      emptyText={
+        asked
+          ? failed
+            ? st.catalogDown
+            : (type === 'movie' ? t.noMovies : t.noSeries).replace('{q}', query)
+          : failed
+            ? t.failed
+            : t.empty
+      }
     />
   );
+  const field = searching ? (
+    <TextField
+      label={searchLabel}
+      hideLabel
+      value={text}
+      onChangeText={onChangeText}
+      placeholder={searchLabel}
+      autoFocus={u.stacked && typing}
+      returnKeyType="done"
+      focusKey={FIELD}
+      testID={FIELD}
+    />
+  ) : null;
+  const everywhere =
+    searching && q ? (
+      <Focusable
+        focusKey="browse-everywhere"
+        testID="browse-everywhere"
+        role="link"
+        ringRadius={u.radius.panel}
+        onPress={() => nav.reset('search', { q })}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          minHeight: u.button,
+          marginHorizontal: u.stacked ? u.gutter : L.between,
+          marginBottom: u.stacked ? 4 : u.px(12),
+          paddingHorizontal: u.stacked ? 8 : u.px(16),
+          borderRadius: u.radius.panel,
+        }}
+      >
+        <Icon name="search" size={u.stacked ? 18 : u.px(28)} color={color.ash} />
+        <Text variant="body" numberOfLines={1} style={{ flex: 1, marginHorizontal: u.stacked ? 10 : u.px(16) }}>
+          {t.everywhere.replace('{q}', q)}
+        </Text>
+        <Icon name="chevron-right" size={u.stacked ? 18 : u.px(28)} color={color.ash} />
+      </Focusable>
+    ) : null;
   if (u.stacked) {
     return (
       <View style={{ flex: 1, paddingTop: frame.top + L.top, paddingBottom: frame.bottom }} testID="screen-browse">
-        <Text variant="title" accessibilityRole="header" style={{ paddingHorizontal: u.gutter }}>
-          {title}
-        </Text>
-        <Chips names={names} active={active} label={t.lists} onPress={onPressEntry} />
+        <View style={{ height: L.bar, flexDirection: 'row', alignItems: 'center', paddingHorizontal: u.gutter }}>
+          {searching ? (
+            <>
+              {/* The field's own bottom margin hangs below the line. */}
+              <View style={{ flex: 1, height: u.button, marginRight: 8 }}>{field}</View>
+              <IconButton icon="close" label={t.closeSearch} onPress={closeSearch} testID="browse-close" />
+            </>
+          ) : (
+            <>
+              <Text variant="title" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>
+                {title}
+              </Text>
+              <IconButton icon="search" label={searchLabel} onPress={openSearch} testID="browse-search" />
+            </>
+          )}
+        </View>
+        {searching ? everywhere : <Chips names={names} active={active} label={t.lists} onPress={onPressEntry} />}
         {grid}
       </View>
     );
@@ -342,10 +527,11 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
             {title}
           </Text>
         </View>
+        <SearchEntry label={searchLabel} active={searching} onFocus={onFocusSearch} onEnter={onEnterSearch} />
         <Lists
           names={names}
           split={lists.length}
-          active={active}
+          active={searching ? -1 : active}
           label={t.lists}
           onFocusEntry={onFocusEntry}
           onPressEntry={onPressEntry}
@@ -353,7 +539,15 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
         />
       </View>
       {/* No heading of its own: the lists mark the one shown. */}
-      <View style={{ flex: 1 }}>{grid}</View>
+      <View style={{ flex: 1 }}>
+        {searching ? (
+          <View style={{ paddingLeft: L.between, paddingRight: u.gutter, paddingTop: u.ring + u.ringGap }}>
+            {field}
+          </View>
+        ) : null}
+        {everywhere}
+        {grid}
+      </View>
     </View>
   );
 }
@@ -363,7 +557,6 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
 interface GridAreaProps {
   u: Ui;
   items: readonly Title[] | undefined;
-  failed: boolean;
   cols: number;
   cell: number;
   posterH: number;
@@ -374,33 +567,32 @@ interface GridAreaProps {
   onPress(x: Title, pos: number): void;
   onExit(dir: 'up' | 'down' | 'left' | 'right', pos: number): boolean;
   onEndReached(): void;
+  /** Why there is nothing: an empty list, one that failed, a search with no match. */
   emptyText: string;
-  failedText: string;
 }
 
 function GridArea(p: GridAreaProps): ReactElement {
   const { u, items, cols, cell, posterH, rowH, inset } = p;
+  // The grid that replaces the skeleton fades in; a list known at once shows at once.
+  const skeleton = useRef(false);
   if (!items) {
-    // Two rows of stone in the grid's own places.
+    skeleton.current = true;
+    // Two rows of posters pulsing in the grid's own places.
     const cells: ReactElement[] = [];
     for (let k = 0; k < cols * 2; k++) {
       cells.push(
-        <View
+        <Skel
           key={k}
-          style={{
-            width: cell,
-            height: posterH,
-            marginRight: u.gap,
-            marginBottom: rowH - posterH,
-            borderRadius: u.radius.poster,
-            backgroundColor: color.stone,
-          }}
+          w={cell}
+          h={posterH}
+          r={u.radius.poster}
+          style={{ marginRight: u.gap, marginBottom: rowH - posterH }}
         />,
       );
     }
     return (
-      <View style={{ flex: 1, overflow: 'hidden' }} testID="browse-loading">
-        <View
+      <View style={{ flex: 1, overflow: 'hidden' }}>
+        <Pulse
           style={{
             flexDirection: 'row',
             flexWrap: 'wrap',
@@ -408,9 +600,10 @@ function GridArea(p: GridAreaProps): ReactElement {
             paddingTop: u.ring + u.ringGap + u.lift,
             width: inset + cols * (cell + u.gap),
           }}
+          testID="browse-loading"
         >
           {cells}
-        </View>
+        </Pulse>
       </View>
     );
   }
@@ -418,32 +611,95 @@ function GridArea(p: GridAreaProps): ReactElement {
     return (
       <View style={{ flex: 1, paddingLeft: inset, paddingRight: u.gutter, paddingTop: u.stacked ? 8 : u.px(8) }}>
         <Text variant="body" tone="ash" testID="browse-empty">
-          {p.failed ? p.failedText : p.emptyText}
+          {p.emptyText}
         </Text>
       </View>
     );
   }
   return (
     <FocusGroup focusKey={GRID} style={{ flex: 1 }}>
-      <PosterGrid
-        items={items}
-        cols={cols}
-        cellWidth={cell}
-        rowHeight={rowH}
-        focus={p.focus}
-        renderCell={p.renderCell}
-        onPress={p.onPress}
-        onExit={p.onExit}
-        onEndReached={p.onEndReached}
-        imageOf={posterOf}
-        inset={inset}
-        testID="browse-grid"
-      />
+      <FadeIn on={skeleton.current}>
+        <PosterGrid
+          items={items}
+          cols={cols}
+          cellWidth={cell}
+          rowHeight={rowH}
+          focus={p.focus}
+          renderCell={p.renderCell}
+          onPress={p.onPress}
+          onExit={p.onExit}
+          onEndReached={p.onEndReached}
+          imageOf={posterOf}
+          inset={inset}
+          testID="browse-grid"
+        />
+      </FadeIn>
     </FocusGroup>
   );
 }
 
-// ── Wide: the lists, then the genres ──
+// ── Wide: "Search movies", then the lists, then the genres ──
+
+/** The entry that opens the search of this section: chosen (a bar beside it) while the field is open. */
+function SearchEntry({
+  label,
+  active,
+  onFocus,
+  onEnter,
+}: {
+  label: string;
+  active: boolean;
+  onFocus(): void;
+  onEnter(): void;
+}): ReactElement {
+  const u = useUi();
+  const L = layout(u);
+  const onArrow = useCallback(
+    (d: string) => {
+      if (d !== 'right') return true;
+      onEnter();
+      return false;
+    },
+    [onEnter],
+  );
+  const { ref, focused, press } = usePress({ focusKey: SEARCH_ENTRY, onFocus, onPress: onEnter, onArrow });
+  const ring = u.ring + u.ringGap;
+  return (
+    <View style={{ paddingTop: ring, paddingRight: u.px(24), marginBottom: L.split }}>
+      <Pressable
+        ref={ref}
+        onPress={press}
+        accessibilityRole="tab"
+        accessibilityLabel={label}
+        aria-selected={active}
+        testID={SEARCH_ENTRY}
+        style={{
+          height: L.entry - u.px(8),
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingLeft: u.px(20),
+          paddingRight: u.px(12),
+          borderRadius: u.radius.pill,
+          backgroundColor: focused ? veil(0.12) : active ? veil(0.06) : 'transparent',
+        }}
+      >
+        <Icon name="search" size={u.px(28)} color={focused || active ? color.bone : color.ash} />
+        <Text
+          variant="body"
+          numberOfLines={1}
+          style={{
+            marginLeft: u.px(14),
+            color: focused || active ? color.bone : color.ash,
+            fontWeight: active ? '700' : '400',
+          }}
+        >
+          {label}
+        </Text>
+        <Ring u={u} radius={u.radius.pill} on={focused} />
+      </Pressable>
+    </View>
+  );
+}
 
 interface ListsProps {
   names: readonly string[];

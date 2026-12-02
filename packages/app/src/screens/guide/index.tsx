@@ -24,9 +24,10 @@ import {
   IconButton,
   Pressable,
   Progress,
+  Pulse,
   Ring,
-  Segmented,
   Sheet,
+  Skel,
   Text,
   color,
   doesFocusableExist,
@@ -41,20 +42,22 @@ import {
 } from '../../ui';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
 import type { VideoBox } from '../../shell/video';
-import { startLive, useLive, useNow, nowSec } from '../live/data';
+import { liveSearch, startLive, useLive, useNow, nowSec } from '../live/data';
 import { minutesLeft, progressOf, type LiveRow, type RailEntry } from '../live/model';
 import {
+  BAR_H,
   ChannelName,
   EmptyLive,
+  FadeIn,
   GroupSheet,
-  LineBar,
+  LiveBar,
   LogoPlate,
   MiniPlayer,
+  fill,
   pe,
   usePlayingKey,
   usePreview,
   useMiniBox,
-  views,
   type Preview,
 } from '../live/parts';
 import { Schedule } from '../live/Schedule';
@@ -361,19 +364,15 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
     [ctx],
   );
   const fixed = useCallback(() => sz.row + sz.gap, [sz]);
+  // The rows replace their skeleton with a fade; rows that were there already (Back) show at once.
+  const skeleton = useRef(false);
 
-  if (!data.loaded || !rail.length) {
-    return (
-      <EmptyLive
-        loading={!data.loaded}
-        title={t.title}
-        emptyTitle={t.emptyTitle}
-        emptyBody={t.emptyBody}
-        addSource={t.addSource}
-        loadingText={t.loading}
-        testID="screen-guide"
-      />
-    );
+  if (!data.loaded) {
+    skeleton.current = true;
+    return <GuideSkeleton store={store} lt={lt} lang={lang} />;
+  }
+  if (!rail.length) {
+    return <EmptyLive title={t.emptyTitle} body={t.emptyBody} addSource={t.addSource} testID="screen-guide" />;
   }
 
   const noGuide = data.sources.length > 0 && data.sources.every((d) => d.guide === null);
@@ -428,7 +427,7 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
     <>
       <Ruler store={store} lt={lt} lang={lang} />
       <View style={{ flex: 1 }} testID="guide-rows">
-        {body}
+        <FadeIn on={skeleton.current}>{body}</FadeIn>
         <NowLine store={store} />
       </View>
     </>
@@ -483,41 +482,23 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
         <View style={{ height: frame.top, backgroundColor: color.ink }} />
         <MiniPlayer preview={preview} byKey={all.byKey} onFull={full} testID="guide-preview" />
         <View style={{ flex: 1, backgroundColor: color.ink, paddingBottom: frame.bottom }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 }}>
-            <View style={{ width: 180 }}>
-              <Segmented
-                options={views(lt)}
-                value="guide"
-                onChange={() => {
-                  leave();
-                  nav.reset('live');
-                }}
-              />
-            </View>
-            <View style={{ flex: 1 }} />
-            {rail.length > 1 ? (
-              <Pressable
-                onPress={() => setSheet('groups')}
-                accessibilityRole="button"
-                accessibilityLabel={lt.categories}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  maxWidth: 170,
-                  height: u.button,
-                  paddingHorizontal: 12,
-                  borderRadius: u.radius.pill,
-                  backgroundColor: color.stone,
-                }}
-                testID="guide-groups"
-              >
-                <Text variant="caption" numberOfLines={1} style={{ flexShrink: 1, fontWeight: '600' }}>
-                  {`${label} · ${rows.length}`}
-                </Text>
-                <Icon name="chevron-down" size={16} color={color.ash} />
-              </Pressable>
-            ) : null}
-          </View>
+          <LiveBar
+            view="guide"
+            onView={() => {
+              leave();
+              nav.reset('live');
+            }}
+            category={rail.length > 1 ? label : undefined}
+            count={rows.length}
+            onCategories={() => setSheet('groups')}
+            onSearch={() => {
+              // Live's search covers every channel and the guide; the preview keeps playing (both are box routes).
+              leave();
+              liveSearch.setState({ open: true });
+              nav.reset('live');
+            }}
+            prefix="guide"
+          />
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 6 }}>
             <IconButton icon="chevron-left" label={t.hourEarlier} onPress={() => shift(-2)} testID="guide-earlier" />
             <Pressable
@@ -602,6 +583,66 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
         {grid}
       </View>
       {sheets}
+    </View>
+  );
+}
+
+/** The Guide while the channels load (the first sync): the header and the rows pulsing in their final places (the
+ *  channel column, then three programmes of the window); the ruler is real. */
+function GuideSkeleton({ store, lt, lang }: { store: GridStore; lt: LiveStrings; lang: Lang }): ReactElement {
+  const { u, top, bottom } = useFrame();
+  const sz = sizes(u);
+  const rowH = sz.row + sz.gap;
+  const blocks = [0.38, 0.27, 0.35];
+  const row = (k: number): ReactElement => (
+    <View key={k} style={{ height: sz.row, marginBottom: sz.gap, flexDirection: 'row' }}>
+      <View
+        style={
+          u.stacked
+            ? { width: sz.name, alignItems: 'center', justifyContent: 'center' }
+            : { width: sz.name, flexDirection: 'row', alignItems: 'center', paddingLeft: u.gutter + u.px(64) }
+        }
+      >
+        <Skel w={sz.logo.width} h={sz.logo.height} r={u.radius.poster} />
+        {u.stacked ? null : (
+          <View style={{ flex: 1, marginLeft: u.px(14), marginRight: u.px(16) }}>
+            <Skel w={u.px(220)} h={u.px(22)} r={4} style={{ maxWidth: '100%' }} />
+          </View>
+        )}
+      </View>
+      <View style={{ flex: 1, flexDirection: 'row', marginRight: sz.right }}>
+        {blocks.map((f, i) => (
+          <View key={i} style={{ flex: f, paddingRight: sz.gap }}>
+            <Skel w="100%" h={sz.row} r={sz.radius} />
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+  // Wide: the band's preview and the tools line keep their places above the grid.
+  const above = u.stacked ? BAR_H + u.button + 6 : sz.preview.top * 2 + sz.preview.height + u.button + u.px(20);
+  return (
+    <View style={{ flex: 1, backgroundColor: color.ink, paddingTop: top, paddingBottom: bottom }} testID="screen-guide">
+      <Pulse style={{ height: above, overflow: 'hidden' }}>
+        {u.stacked ? (
+          <View style={{ height: BAR_H, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 }}>
+            <Skel w={110} h={u.button} r={u.radius.pill} />
+            <Skel w={0} h={u.button} r={u.radius.pill} style={{ flex: 1, marginHorizontal: 8 }} />
+            <Skel w={u.button} h={u.button} r={u.button / 2} />
+          </View>
+        ) : (
+          <Skel
+            w={sz.preview.width}
+            h={sz.preview.height}
+            r={u.radius.poster}
+            style={{ marginTop: sz.preview.top, marginLeft: u.gutter }}
+          />
+        )}
+      </Pulse>
+      <Ruler store={store} lt={lt} lang={lang} />
+      <Pulse style={{ flex: 1, overflow: 'hidden' }} testID="guide-loading">
+        {fill(u.height - top - bottom - above - sz.ruler, rowH).map(row)}
+      </Pulse>
     </View>
   );
 }
@@ -766,7 +807,9 @@ const GuideRow = memo(function GuideRow({ row, pos, ctx }: { row: LiveRow; pos: 
                 {lt.noGuideShort}
               </Text>
             ) : (
-              <LineBar width="40%" />
+              <Pulse style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+                <Skel w="100%" h={sz.row} r={sz.radius} />
+              </Pulse>
             )}
             <Ring u={u} radius={sz.radius} on={on} />
           </View>

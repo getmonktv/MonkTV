@@ -1,6 +1,7 @@
 // Live, the Guide, Search and the live player as a user meets them: by taps on a phone (390×844, @phone: also WebKit as
 // an iPhone) and by remote keys at 1920×1080. Every test that plays ends with at most one stream at the mock.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { join } from 'node:path';
 import {
   PASS,
   USER,
@@ -15,9 +16,12 @@ import {
   resetStats,
   shot,
   stats,
+  THEME,
 } from './helpers';
 
 const nowSec = (): number => Math.floor(Date.now() / 1000);
+/** Where helpers.ts puts its shots (for one taken without settling). */
+const SHOTS = process.env.MONKTV_E2E_SHOTS || join(process.cwd(), 'test-results', 'e2e-shots');
 const oneStream = async (): Promise<void> => expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
 /** Catch-up streams the mock opened. */
 const timeshifts = async (): Promise<number> =>
@@ -25,21 +29,47 @@ const timeshifts = async (): Promise<number> =>
     (await (await fetch(`${mock()}/__stats`)).json()) as { requests: Array<{ cls: string; action: string }> }
   ).requests.filter((r) => r.cls === 'stream' && r.action === 'timeshift').length;
 
-/** A programme title of the mock's guide that is on air now on a channel of the list (from its XMLTV). */
-async function anEpgTitle(): Promise<string> {
+/** Programme titles of the mock's guide on a channel of the list (from its XMLTV): the one on air now, and one that
+ *  starts later today or tomorrow and is not on air anywhere now. */
+async function epgTitles(): Promise<{ onAir: string; later: string }> {
   const xml = await (await fetch(`${mock()}/xmltv.php?username=${USER}&password=${encodeURIComponent(PASS)}`)).text();
   const at = (s: string): number =>
     Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), +s.slice(8, 10), +s.slice(10, 12), +s.slice(12, 14)) /
       1000 -
     (s[15] === '-' ? -1 : 1) * (+s.slice(16, 18) * 3600 + +s.slice(18, 20) * 60);
   const now = nowSec();
+  const all = Array.from(
+    xml.matchAll(
+      /<programme start="([^"]+)" stop="([^"]+)" channel="([^"]+)"[^>]*>\s*<title[^>]*>([^<&]{6,})<\/title>/g,
+    ),
+  ).map((m) => ({ start: at(m[1]!), end: at(m[2]!), channel: m[3]!, title: m[4]!.trim() }));
+  const airing = new Set(all.filter((p) => p.start <= now && p.end > now).map((p) => p.title));
   // Aurora Uno: listed with its guide.
-  for (const m of xml.matchAll(
-    /<programme start="([^"]+)" stop="([^"]+)" channel="AuroraUno\.it"[^>]*>\s*<title[^>]*>([^<&]{6,})<\/title>/g,
-  )) {
-    if (at(m[1]!) <= now && at(m[2]!) > now) return m[3]!.trim();
+  const aurora = all.filter((p) => p.channel === 'AuroraUno.it');
+  const onAir = aurora.find((p) => p.start <= now && p.end > now)?.title;
+  const later = aurora.find((p) => p.start > now + 600 && p.start < now + 20 * 3600 && !airing.has(p.title))?.title;
+  if (!onAir || !later) throw new Error('no programme on air, or none later, in the mock guide');
+  return { onAir, later };
+}
+const anEpgTitle = async (): Promise<string> => (await epgTitles()).onAir;
+
+/** The search's list item whose text matches `has` (and not `not`), scrolled into the list's view. */
+async function liveHit(page: Page, has: RegExp, not?: RegExp) {
+  // The guide's answer joins the channels after the rest.
+  await expect(page.locator('[data-testid^="live-hit-"]').first()).toBeVisible({ timeout: 20_000 });
+  for (let i = 0; i < 30; i++) {
+    let hit = page.locator('[data-testid^="live-hit-"]', { hasText: has });
+    if (not) hit = hit.filter({ hasNotText: not });
+    if (await hit.count()) return hit.first();
+    // Further down the list (a swipe; the list mounts only what is near the view).
+    await page.getByTestId('live-list').evaluate((el) => {
+      const all = [el, ...Array.from(el.querySelectorAll<HTMLElement>('*'))];
+      const sc = all.find((x) => x.scrollHeight > x.clientHeight + 1 && getComputedStyle(x).overflowY !== 'visible');
+      if (sc) sc.scrollTop += 300;
+    });
+    await page.waitForTimeout(150);
   }
-  throw new Error('no programme on air in the mock guide');
+  throw new Error(`no search item with ${has}`);
 }
 
 /** The Live screen with the mock panel's channels. */
@@ -162,35 +192,126 @@ test.describe('phone', () => {
     await oneStream();
   });
 
-  test.describe('with the keyboard up', () => {
-    test.use({ viewport: { width: 390, height: 544 } });
+  test("L5′. @phone one header line with the icon switch; 🔍 finds channels and the guide's programmes everywhere", async ({
+    page,
+  }) => {
+    const { onAir, later } = await epgTitles();
+    await openApp(page);
+    await addPanel(page);
+    await resetStats();
+    await openLive(page);
 
-    test('L5. @phone the filter stays at the top; it ranks, finds numbers, and searches everywhere', async ({
-      page,
-    }) => {
-      await openApp(page);
-      await addPanel(page);
-      await resetStats();
-      await openLive(page);
+    await test.step('the header: Channels | Guide as icons, the category pill, 🔍, on one line', async () => {
+      const view = page.getByTestId('live-view-guide');
+      await expect(view).toHaveAttribute('aria-label', 'Guide');
+      expect((await view.innerText()).trim()).toBe('');
+      await expect(page.getByTestId('live-view-live')).toHaveAttribute('aria-label', 'Channels');
+      const pill = page.getByTestId('live-groups');
+      await expect(pill).toHaveAttribute('aria-label', /^.+, \d+ channels$/);
+      expect(await pill.innerText()).not.toMatch(/\d+$/);
+      const mid = async (id: string): Promise<number> => {
+        const r = (await page.getByTestId(id).boundingBox())!;
+        return r.y + r.height / 2;
+      };
+      const y = await mid('live-view-live');
+      for (const id of ['live-view-guide', 'live-groups', 'live-search'])
+        expect(Math.abs((await mid(id)) - y)).toBeLessThan(2);
+      const list = (await page.getByTestId('live-list').boundingBox())!;
+      expect(list.y - (await page.getByTestId('live-view-live').boundingBox())!.y).toBeLessThan(80);
+      await shot(page, 'L5-live-header');
+    });
+
+    await test.step('channels of every category, by name and by number', async () => {
       await page.getByTestId('live-search').click();
       const field = page.getByTestId('live-filter');
       await expect(field).toBeVisible();
+      await expect(field).toBeFocused();
+      await expect(field).toHaveAttribute('placeholder', 'Channels and programmes');
+      const box = (await field.boundingBox())!;
+      expect(box.y).toBeLessThan(120);
+      await field.fill('aurora');
+      await expect(page.getByTestId('live-row-0')).toContainText('Aurora Uno');
+      await field.fill('3');
+      await expect(page.getByTestId('live-row-0')).toContainText(/^3/);
+    });
+
+    await test.step('a programme on now: its channel and "On now"; a tap plays it in the preview', async () => {
+      const field = page.getByTestId('live-filter');
+      await field.fill(onAir);
+      const hit = await liveHit(page, new RegExp(onAir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+      await expect(hit).toContainText('On now');
+      await expect(hit).toContainText(/Aurora Uno/i);
+      await shot(page, 'L5-live-search');
+      expect((await stats()).streamOpens).toBe(0);
+      await hit.click();
+      await expect(page.getByTestId('live-preview')).toBeVisible();
+      await expectVideoPlays(page, 1);
+      const s = await stats();
+      expect(s.streamOpens).toBe(1);
+      expect(s.maxStreams).toBe(1);
+      // The search stays open under the preview.
+      await expect(page.getByTestId('live-filter')).toHaveValue(onAir);
+      await shot(page, 'L5-live-search-plays');
+    });
+
+    await test.step("a programme later: its channel's schedule at it, nothing opens", async () => {
+      await page.getByTestId('live-filter').fill(later);
+      const hit = await liveHit(page, new RegExp(later.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), /On now/);
+      await expect(hit).toContainText(/ · (Tomorrow )?(\d\d:\d\d|\d\d?:\d\d [AP]M)/);
+      await hit.click();
+      await expect(page.getByTestId('schedule')).toBeVisible();
+      await expect(page.getByTestId('schedule-panel')).toContainText(later);
+      await shot(page, 'L5-live-search-later');
+      await page.getByTestId('sheet-close').click();
+      expect((await stats()).streamOpens).toBe(1);
+    });
+
+    await test.step('nothing: said; "Search everywhere" opens Search with the text', async () => {
+      await page.getByTestId('live-filter').fill('zzzq');
+      await expect(page.getByTestId('live-no-match')).toHaveText('No channel or programme matches “zzzq”.');
+      await page.getByTestId('live-search-everywhere').click();
+      await expect(page.getByTestId('screen-search')).toBeVisible();
+      await expect(page.getByTestId('search-input')).toHaveValue('zzzq');
+    });
+
+    await test.step("the Guide's 🔍 opens Live's search; the preview keeps playing", async () => {
+      await page.getByTestId('menu-live').click();
+      await expect(page.getByTestId('screen-live')).toBeVisible();
+      await page.getByTestId('live-row-0').click();
+      await expectVideoPlays(page, 1);
+      const opens = (await stats()).streamOpens;
+      await page.getByTestId('live-view-guide').click();
+      await expect(page.getByTestId('guide-row-0')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId('guide-groups')).toBeVisible();
+      await page.getByTestId('guide-search').click();
+      await expect(page.getByTestId('screen-live')).toBeVisible();
+      await expect(page.getByTestId('live-filter')).toBeVisible();
+      await expect(page.getByTestId('live-preview')).toBeVisible();
+      await expectVideoPlays(page, 1);
+      expect((await stats()).streamOpens).toBe(opens);
+      // Back closes the search; the list shows the category again.
+      await page.getByTestId('live-search').click();
+      await expect(page.getByTestId('live-filter')).toHaveCount(0);
+      await expect(page.getByTestId('live-groups')).toBeVisible();
+    });
+    await oneStream();
+  });
+
+  test.describe('with the keyboard up', () => {
+    test.use({ viewport: { width: 390, height: 544 } });
+
+    test('L5b. @phone the search field stays at the top over the keyboard', async ({ page }) => {
+      await openApp(page);
+      await addPanel(page);
+      await openLive(page);
+      await page.getByTestId('live-search').click();
+      const field = page.getByTestId('live-filter');
       await field.fill('aurora');
       const box = (await field.boundingBox())!;
       expect(box.y).toBeLessThan(200);
       expect(box.y + box.height).toBeLessThan(544 - 10);
-      await expect(page.getByTestId('live-row-0')).toContainText(/aurora/i);
       await expect(page.getByTestId('live-row-0')).toContainText('Aurora Uno');
       await shot(page, 'L5-filter');
-      await field.fill('3');
-      await expect(page.getByTestId('live-row-0')).toContainText(/^3/);
-      await field.fill('zzzq');
-      await expect(page.getByTestId('live-no-match')).toContainText('zzzq');
-      expect((await stats()).streamOpens).toBe(0);
-      await page.getByTestId('live-search-everywhere').click();
-      await expect(page.getByTestId('screen-search')).toBeVisible();
-      await expect(page.getByTestId('search-input')).toHaveValue('zzzq');
-      expect((await stats()).streamOpens).toBe(0);
     });
 
     test('L6. @phone the category picker covers the tabs and filters its list', async ({ page }) => {
@@ -211,7 +332,8 @@ test.describe('phone', () => {
       await shot(page, 'L6-categories');
       await page.getByTestId('group-list').getByText('Sport').first().click();
       await expect(page.getByTestId('group-sheet')).toHaveCount(0);
-      await expect(page.getByTestId('live-groups')).toContainText(/Sport · \d+/);
+      await expect(page.getByTestId('live-groups')).toHaveText(/^\S* ?Sport$/);
+      await expect(page.getByTestId('live-groups')).toHaveAttribute('aria-label', /Sport, \d+ channels$/);
       await page.getByTestId('live-groups').click();
       await page.getByTestId('group-filter').fill('zzz');
       await expect(page.getByTestId('group-none')).toContainText('No category matches');
@@ -629,6 +751,110 @@ test.describe('TV', () => {
     await page.getByTestId('guide-time').click();
     await expect(page.getByTestId('time-sheet')).toBeVisible();
     await shot(page, 'L17-goto');
+    expect((await stats()).inFlight.streams).toBe(0);
+  });
+
+  test('L14b. Live rail › Search › a programme on now › OK plays it in the pane; the Guide has no Search', async ({
+    page,
+  }) => {
+    const { onAir } = await epgTitles();
+    await openApp(page);
+    await addPanel(page);
+    await resetStats();
+    await openSection(page, 'live');
+    await expect(page.getByTestId('live-row-0')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(600);
+    // The rail's first entry: Search, with no count.
+    await press(page, 'ArrowLeft', 1, 300);
+    expect(await focusedTestId(page)).toMatch(/^live-rail-/);
+    for (let i = 0; i < 20 && (await focusedTestId(page)) !== 'live-rail-search'; i++) await press(page, 'ArrowUp');
+    expect(await focusedTestId(page)).toBe('live-rail-search');
+    await expect(page.getByTestId('live-rail-search')).toHaveText('Search');
+    // OK: the field, in the list column; OK again opens the IME.
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('live-q')).toHaveAttribute('placeholder', 'Channels and programmes');
+    await press(page, 'Enter', 1, 200);
+    await expect(page.getByTestId('live-q')).toBeFocused();
+    await page.keyboard.type(onAir, { delay: 30 });
+    await press(page, 'Escape', 1, 300);
+    await expect(page.locator('[data-testid^="live-hit-"]').first()).toBeVisible({ timeout: 20_000 });
+    expect((await stats()).streamOpens).toBe(0);
+    // Down to the first programme on now.
+    for (let i = 0; i < 40 && !/^live-hit-/.test((await focusedTestId(page)) ?? ''); i++)
+      await press(page, 'ArrowDown');
+    const hit = (await focusedTestId(page))!;
+    expect(hit).toMatch(/^live-hit-/);
+    await expect(page.getByTestId(hit)).toContainText('On now');
+    // The pane describes the programme's channel.
+    await expect(page.getByTestId('live-pane')).toContainText(onAir);
+    await press(page, 'Enter', 1, 300);
+    await expectVideoPlays(page, 1);
+    const s = await stats();
+    expect(s.streamOpens).toBe(1);
+    expect(s.maxStreams).toBe(1);
+    await shot(page, 'L14-tv-live-search');
+    // Back: the list, then the rail; the search keeps its text while it is chosen.
+    await press(page, 'Escape', 1, 300);
+    expect(await focusedTestId(page)).toBe('live-rail-search');
+    await expect(page.getByTestId('live-q')).toHaveValue(onAir);
+    // The Guide's categories never list Search.
+    await openSection(page, 'guide');
+    await expect(page.getByTestId('guide-row-0')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('guide-groups').click();
+    await expect(page.getByTestId('group-sheet')).toBeVisible();
+    await expect(page.getByTestId('live-rail-search')).toHaveCount(0);
+    await press(page, 'Escape', 1, 300);
+    await oneStream();
+  });
+});
+
+test.describe('loading', () => {
+  /** Slows the page's CPU (Chromium), so the first read of the channels shows its skeleton long enough to see. */
+  const sessions = new WeakMap<Page, Promise<CDPSession>>();
+  async function slow(page: Page, rate: number): Promise<void> {
+    if (!sessions.has(page)) sessions.set(page, page.context().newCDPSession(page));
+    await (await sessions.get(page)!).send('Emulation.setCPUThrottlingRate', { rate });
+  }
+  /** Opens `section` by a tap on the menu after a fresh start, slowed, until its skeleton shows (the first read of the
+   *  channels may beat the first frame: then once more), and takes the shot while it pulses. */
+  async function skeletonShot(page: Page, section: 'live' | 'guide', name: string): Promise<void> {
+    for (let i = 0; i < 4; i++) {
+      await page.reload();
+      await expect(page.getByTestId('home-play')).toBeVisible();
+      await slow(page, 60);
+      await page.getByTestId(`menu-${section}`).click({ noWaitAfter: true });
+      const seen = await expect(page.getByTestId(`${section}-loading`))
+        .toBeVisible({ timeout: 4000 })
+        .then(
+          () => true,
+          () => false,
+        );
+      if (seen) {
+        // The shot as it is: settling would wait for the slowed page.
+        await page.screenshot({ path: join(SHOTS, `e2e-${name}${THEME ? `-${THEME}` : ''}.png`) });
+        await slow(page, 1);
+        await expect(page.getByTestId(section === 'live' ? 'live-row-0' : 'guide-row-0')).toBeVisible({
+          timeout: 30_000,
+        });
+        return;
+      }
+      await slow(page, 1);
+    }
+    throw new Error(`${section}: the skeleton never showed`);
+  }
+
+  test('L18. skeletons while the channels load: Live (phone and TV) and the Guide (TV) in their final places', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'CPU throttling is a Chromium feature');
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await openApp(page);
+    await addPanel(page);
+    await skeletonShot(page, 'live', 'L18-live-skeleton-tv');
+    await skeletonShot(page, 'guide', 'L18-guide-skeleton-tv');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await skeletonShot(page, 'live', 'L18-live-skeleton-phone');
     expect((await stats()).inFlight.streams).toBe(0);
   });
 });

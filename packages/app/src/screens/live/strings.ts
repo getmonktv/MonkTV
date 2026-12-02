@@ -41,9 +41,7 @@ export interface LiveStrings {
   viewGuide: string;
   search: string;
   closeSearch: string;
-  searchIn: string;
   everywhere: string;
-  noChannelMatch: string;
   lastChannel: string;
   categories: string;
   filterCategories: string;
@@ -100,11 +98,9 @@ export const strings: Dict<LiveStrings> = {
     live: 'Live',
     viewChannels: 'Channels',
     viewGuide: 'Guide',
-    search: 'Find a channel',
+    search: 'Search channels and programmes',
     closeSearch: 'Close the search',
-    searchIn: 'Search in {category}',
     everywhere: 'Search everywhere for “{q}”',
-    noChannelMatch: 'No channel in {category} matches “{q}”.',
     lastChannel: 'Last channel',
     categories: 'Categories',
     filterCategories: 'Filter categories',
@@ -165,11 +161,9 @@ export const strings: Dict<LiveStrings> = {
     live: 'Diretta',
     viewChannels: 'Canali',
     viewGuide: 'Guida',
-    search: 'Cerca un canale',
+    search: 'Cerca canali e programmi',
     closeSearch: 'Chiudi la ricerca',
-    searchIn: 'Cerca in {category}',
     everywhere: 'Cerca «{q}» ovunque',
-    noChannelMatch: 'Nessun canale in {category} corrisponde a «{q}».',
     lastChannel: 'Ultimo canale',
     categories: 'Categorie',
     filterCategories: 'Filtra le categorie',

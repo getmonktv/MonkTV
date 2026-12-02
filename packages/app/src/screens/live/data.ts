@@ -124,6 +124,8 @@ export function favouriteKeys(): string[] {
 
 /** The rail entry chosen last in Live or the Guide (this session), also by a category found in Search. */
 export const liveChoice = createStore<{ railId?: string }>(() => ({}));
+/** Live opens with its search open (the Guide's 🔍 on phones): Live reads it once and sets it back. */
+export const liveSearch = createStore<{ open: boolean }>(() => ({ open: false }));
 
 /** Stable identity for a list of keys that did not change. */
 function useKeys(keys: string[]): string[] {

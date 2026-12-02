@@ -1,12 +1,12 @@
 // Live pieces shared with the Guide, Search and the player: the logo plate, the channel name with its provider tag, the
 // channel cell, the rail cell, the category sheet, the preview (its state, and the phone's box at the top of the
 // screen), the last-channel card and the number overlay.
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { channelLabel } from '@monktv/sources';
-import { formatNumber, formatTime, useLang, useStrings } from '../../i18n';
+import { formatNumber, formatTime, plural, useLang, useStrings, type Lang } from '../../i18n';
 import { nav } from '../../nav';
 import { player, playStrings, usePlay, usePlayback, useWaiting, type PlayMessage, type Playing } from '../../play';
 import { platform, Gradient } from '../../platform';
@@ -22,14 +22,19 @@ import {
   OnMedia,
   Pressable,
   Progress,
+  Pulse,
   Ring,
+  Segmented,
   Sheet,
+  Skel,
   Text,
   TextField,
   color,
   createListFocus,
   media,
+  motion,
   scrim,
+  useFrom,
   useLift,
   themed,
   toast,
@@ -52,6 +57,7 @@ import {
   type NumberEntry,
   type RailEntry,
 } from './model';
+import type { ProgrammeResult } from '../search/model';
 import { strings, type LiveStrings } from './strings';
 
 /** Created styles: react-native-web applies pointerEvents only from StyleSheet.create, not from inline styles. */
@@ -165,12 +171,142 @@ export const ChannelName = memo(function ChannelName({
   );
 });
 
-/** Channels | Guide, at the top of both on phones. */
+/** Channels | Guide, at the top of both on phones: icons, the names are what assistive technology reads. */
 export const views = (t: LiveStrings) =>
   [
-    { id: 'live', label: t.viewChannels, testID: 'live-view-live' },
-    { id: 'guide', label: t.viewGuide, testID: 'live-view-guide' },
+    { id: 'live', label: t.viewChannels, icon: 'list', testID: 'live-view-live' },
+    { id: 'guide', label: t.viewGuide, icon: 'guide', testID: 'live-view-guide' },
   ] as const;
+
+/** The one header line of Live and the Guide on phones (52 pt): Channels | Guide, the category pill (its name; a
+ *  screen reader also hears the count) and 🔍, which searches channels and the guide in Live. */
+export function LiveBar({
+  view,
+  onView,
+  category,
+  count,
+  onCategories,
+  onSearch,
+  prefix,
+}: {
+  view: 'live' | 'guide';
+  onView(): void;
+  /** The category shown; undefined when there is only one (no pill). */
+  category: string | undefined;
+  count: number;
+  onCategories(): void;
+  onSearch(): void;
+  /** Test ids: `<prefix>-groups`, `<prefix>-search`. */
+  prefix: string;
+}): ReactElement {
+  const u = useUi();
+  const t = useStrings(strings);
+  const lang = useLang();
+  return (
+    <View style={{ height: BAR_H, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 }}>
+      <View>
+        <Segmented options={views(t)} value={view} onChange={onView} />
+      </View>
+      {category !== undefined ? (
+        <Pressable
+          onPress={onCategories}
+          accessibilityRole="button"
+          accessibilityLabel={t.categoryA11y
+            .replace('{category}', category)
+            .replace('{count}', plural(count, lang, t.channels))}
+          style={{
+            flex: 1,
+            flexDirection: 'row',
+            alignItems: 'center',
+            height: u.button,
+            marginHorizontal: 8,
+            paddingHorizontal: 14,
+            borderRadius: u.radius.pill,
+            backgroundColor: color.stone,
+          }}
+          testID={`${prefix}-groups`}
+        >
+          <Text variant="body" numberOfLines={1} style={{ flex: 1, fontWeight: '600' }}>
+            {category}
+          </Text>
+          <Icon name="chevron-down" size={18} color={color.ash} />
+        </Pressable>
+      ) : (
+        <View style={{ flex: 1 }} />
+      )}
+      <IconButton icon="search" label={t.search} onPress={onSearch} testID={`${prefix}-search`} />
+    </View>
+  );
+}
+/** The phone header line's height. */
+export const BAR_H = 52;
+
+/** "21:00" today, "Tomorrow 00:30" past midnight (the guide is searched 24 h ahead). */
+export function laterAt(start: number, now: number, t: LiveStrings, lang: Lang): string {
+  const day = (s: number): string => new Date(s * 1000).toDateString();
+  const time = formatTime(start, lang);
+  return day(start) === day(now) ? time : t.tomorrowAt.replace('{time}', time);
+}
+
+/** A programme found in the guide, as a Live row: its channel's logo, the title, then the channel and "On now" with
+ *  its progress, or when it starts. */
+export const HitCell = memo(function HitCell({
+  hit,
+  pos,
+  focused,
+}: {
+  hit: ProgrammeResult;
+  pos: number;
+  focused: boolean;
+}): ReactElement {
+  const u = useUi();
+  const sz = sizes(u);
+  const t = useStrings(strings);
+  const lang = useLang();
+  const now = useNow();
+  const p = hit.programme;
+  const onAir = p.start <= now && p.end > now;
+  const channel = channelLabel(hit.row.channel).name;
+  const moved = useLift(u, focused, false) as object;
+  return (
+    <MotionView
+      style={[
+        {
+          height: sz.row,
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingHorizontal: sz.pad,
+          borderRadius: sz.radius,
+          backgroundColor: focused ? veil(0.1) : 'transparent',
+        },
+        moved,
+      ]}
+      testID={`live-hit-${pos}`}
+    >
+      <View style={{ width: sz.num }} />
+      <LogoPlate uri={hit.row.channel.logo} name={hit.row.channel.name} {...sz.logo} />
+      <View style={{ flex: 1, marginLeft: u.stacked ? 12 : sz.pad, marginRight: u.stacked ? 4 : u.px(12) }}>
+        <Text variant={u.stacked ? 'body' : 'heading'} numberOfLines={1} style={{ fontWeight: '700' }}>
+          {p.title}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 2 : u.px(4) }}>
+          <Text variant="caption" tone="ash" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {onAir ? channel : `${channel} · ${laterAt(p.start, now, t, lang)}`}
+          </Text>
+          {onAir ? (
+            <>
+              <Chip label={t.onNowBadge} tone="ember" style={{ marginLeft: u.stacked ? 6 : u.px(12) }} />
+              <View style={{ width: u.stacked ? 48 : u.px(120), marginLeft: u.stacked ? 8 : u.px(14) }}>
+                <Progress value={progressOf(p, now)} height={u.stacked ? 2 : Math.max(2, u.px(4))} />
+              </View>
+            </>
+          ) : null}
+        </View>
+      </View>
+      <Ring u={u} radius={sz.radius} on={focused} />
+    </MotionView>
+  );
+});
 
 /** A favourite's star: filled in bone when on. */
 export function Star({ size, on }: { size: number; on: boolean }): ReactElement {
@@ -393,6 +529,11 @@ export const RailCell = memo(function RailCell({
           }}
         />
       ) : null}
+      {entry.kind === 'search' ? (
+        <View style={{ marginRight: u.stacked ? 10 : u.px(16) }}>
+          <Icon name="search" size={u.stacked ? 18 : u.px(28)} color={selected || focused ? color.bone : color.ash} />
+        </View>
+      ) : null}
       <Text
         variant="body"
         tone={selected || focused ? 'bone' : 'ash'}
@@ -401,9 +542,11 @@ export const RailCell = memo(function RailCell({
       >
         {entry.label}
       </Text>
-      <Text variant="caption" tone="ash" style={{ marginLeft: u.px(12) }}>
-        {formatNumber(entry.count, lang)}
-      </Text>
+      {entry.kind === 'search' ? null : (
+        <Text variant="caption" tone="ash" style={{ marginLeft: u.px(12) }}>
+          {formatNumber(entry.count, lang)}
+        </Text>
+      )}
       <Ring u={u} radius={sz.radius} on={focused} />
     </MotionView>
   );
@@ -516,70 +659,130 @@ export function GroupSheet({
   );
 }
 
-/** No channels yet: loading (the first sync), or what to do. */
+/** No channels: what to do. */
 export function EmptyLive({
-  loading,
   title,
-  emptyTitle,
-  emptyBody,
+  body,
   addSource,
-  loadingText,
   testID,
 }: {
-  loading: boolean;
   title: string;
-  emptyTitle: string;
-  emptyBody: string;
+  body: string;
   addSource: string;
-  loadingText: string;
   testID: string;
 }): ReactElement {
   const { u, top, bottom } = useFrame();
-  useInitialFocus(loading ? undefined : 'live-add');
-  const box = {
-    flex: 1,
-    backgroundColor: color.ink,
-    paddingTop: top + (u.stacked ? 16 : u.px(56)),
-    paddingBottom: bottom,
-  };
-  if (!loading) {
+  useInitialFocus('live-add');
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: color.ink,
+        paddingTop: top + (u.stacked ? 16 : u.px(56)),
+        paddingBottom: bottom,
+      }}
+      testID={testID}
+    >
+      <EmptyState
+        title={title}
+        body={body}
+        action={{
+          label: addSource,
+          icon: 'plus',
+          focusKey: 'live-add',
+          testID: 'live-add',
+          onPress: () => nav.push('settings', { page: 'add' }),
+        }}
+      />
+    </View>
+  );
+}
+
+/** Content that replaces a skeleton fades in (once, when it mounts); content that was there already shows at once. */
+export function FadeIn({ on, children }: { on: boolean; children: ReactNode }): ReactElement {
+  const enter = useFrom(on ? { opacity: 0 } : undefined, motion.fadeMs);
+  return <MotionView style={[{ flex: 1 }, enter as object]}>{children}</MotionView>;
+}
+
+/** As many skeleton lines as fill `height`. */
+export const fill = (height: number, line: number): number[] =>
+  Array.from({ length: Math.max(1, Math.ceil(height / line)) }, (_x, k) => k);
+
+/** One channel row while the channels load: number, logo plate, name and programme line, in a row's places. */
+function SkelRow({ u }: { u: Ui }): ReactElement {
+  const sz = sizes(u);
+  return (
+    <View style={{ height: sz.row + cellPad(u), justifyContent: 'center' }}>
+      <View style={{ height: sz.row, flexDirection: 'row', alignItems: 'center', paddingHorizontal: sz.pad }}>
+        <View style={{ width: sz.num, alignItems: u.stacked ? 'center' : 'flex-start' }}>
+          <Skel w={u.stacked ? 20 : u.px(52)} h={u.stacked ? 16 : u.px(28)} r={4} />
+        </View>
+        <Skel w={sz.logo.width} h={sz.logo.height} r={u.radius.poster} />
+        <View style={{ flex: 1, marginLeft: u.stacked ? 12 : sz.pad }}>
+          <Skel w={u.stacked ? '50%' : '40%'} h={u.stacked ? 16 : u.px(24)} r={4} />
+          <Skel
+            w={u.stacked ? '35%' : '30%'}
+            h={u.stacked ? 12 : u.px(18)}
+            r={4}
+            style={{ marginTop: u.stacked ? 6 : u.px(10) }}
+          />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** Live while its channels load (the first sync): the header, the rows (and on wide screens the rail) pulsing in their
+ *  final places; the title is real text. */
+export function LiveSkeleton({ testID }: { testID: string }): ReactElement {
+  const { u, top, bottom } = useFrame();
+  const t = useStrings(strings);
+  const sz = sizes(u);
+  const rowH = sz.row + cellPad(u);
+  if (u.stacked) {
     return (
-      <View style={box} testID={testID}>
-        <EmptyState
-          title={emptyTitle}
-          body={emptyBody}
-          action={{
-            label: addSource,
-            icon: 'plus',
-            focusKey: 'live-add',
-            testID: 'live-add',
-            onPress: () => nav.push('settings', { page: 'add' }),
-          }}
-        />
+      <View style={{ flex: 1, backgroundColor: color.ink, paddingTop: top, paddingBottom: bottom }} testID={testID}>
+        <Pulse style={{ flex: 1, overflow: 'hidden' }} testID="live-loading">
+          <View style={{ height: BAR_H, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 }}>
+            <Skel w={110} h={u.button} r={u.radius.pill} />
+            <Skel w={0} h={u.button} r={u.radius.pill} style={{ flex: 1, marginHorizontal: 8 }} />
+            <Skel w={u.button} h={u.button} r={u.button / 2} />
+          </View>
+          <View style={{ paddingHorizontal: 8 }}>
+            {fill(u.height - top - bottom - BAR_H, rowH).map((k) => (
+              <SkelRow key={k} u={u} />
+            ))}
+          </View>
+        </Pulse>
       </View>
     );
   }
+  const head = top + u.px(48);
+  const railRowH = sz.railRow + cellPad(u);
   return (
-    <View style={box} testID={testID}>
-      <EmptyState title={title} body={loadingText}>
-        <View
-          style={{ marginTop: u.stacked ? 20 : u.px(40), width: u.stacked ? undefined : u.px(740) }}
-          testID="live-loading"
-        >
-          {[0, 1, 2, 3, 4].map((k) => (
-            <View
-              key={k}
-              style={{
-                height: u.stacked ? 56 : u.px(88),
-                borderRadius: sizes(u).radius,
-                backgroundColor: color.stone,
-                marginBottom: u.stacked ? 10 : u.px(16),
-                opacity: 1 - k * 0.16,
-              }}
-            />
-          ))}
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: color.ink }} testID={testID}>
+      <Pulse style={{ width: sz.rail, paddingTop: head, paddingHorizontal: u.px(12), overflow: 'hidden' }}>
+        {fill(railRowH * 8, railRowH).map((k) => (
+          <View key={k} style={{ height: railRowH, justifyContent: 'center', paddingHorizontal: sz.pad }}>
+            <Skel w="60%" h={u.px(20)} r={4} />
+          </View>
+        ))}
+      </Pulse>
+      <View style={{ width: sz.list, paddingTop: head }}>
+        <View style={{ paddingHorizontal: u.px(44), paddingBottom: u.px(12) }}>
+          <Text variant="title" numberOfLines={1} accessibilityRole="header">
+            {t.title}
+          </Text>
+          <Text variant="caption" tone="ash">
+            {t.loading}
+          </Text>
         </View>
-      </EmptyState>
+        <Pulse style={{ flex: 1, paddingHorizontal: u.px(24), overflow: 'hidden' }} testID="live-loading">
+          {fill(u.height - head, rowH).map((k) => (
+            <SkelRow key={k} u={u} />
+          ))}
+        </Pulse>
+      </View>
     </View>
   );
 }

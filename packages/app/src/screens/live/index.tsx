@@ -2,10 +2,13 @@
 // screen with the same stream, and Back comes back to the preview. Focus, scrolling, sheets and typing never open a
 // stream. CH± zaps through the play controller (the shell routes them); digits pick a channel by number, '0' the
 // previous one; Info shows the channel's schedule.
-// Wide: the rail (Favourites, Recent, each source and its groups), the channel list, and a pane with the preview at its
-// top (the one VideoSurface sits behind this transparent screen in the box the screen names; ink around it).
-// Phones: the preview at the top while a channel plays, Channels | Guide, a category pill, a filter of the list shown,
-// the last channel while nothing plays, and the list with ⓘ for each channel's schedule.
+// Wide: the rail (Search, Favourites, Recent, each source and its groups), the channel list, and a pane with the
+// preview at its top (the one VideoSurface sits behind this transparent screen in the box the screen names; ink around
+// it). Phones: the preview at the top while a channel plays, one header line (Channels | Guide as icons, the category
+// pill, 🔍), the last channel while nothing plays, and the list with ⓘ for each channel's schedule.
+// Search (🔍 on phones, the rail's first entry on wide screens) finds channels of every category and programmes of the
+// guide: channels, then programmes on now (a press plays them here), then later ones (a press opens their channel's
+// schedule at them), then "Search everywhere".
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useStore } from 'zustand';
@@ -22,9 +25,7 @@ import {
   Icon,
   IconButton,
   OnMedia,
-  Pressable,
   Progress,
-  Segmented,
   Text,
   TextField,
   atRest,
@@ -33,6 +34,7 @@ import {
   doesFocusableExist,
   getCurrentFocusKey,
   media,
+  motion,
   scrim,
   setFocus,
   toast,
@@ -41,24 +43,36 @@ import {
   type Ui,
 } from '../../ui';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
-import { startLive, useLive, useNow } from './data';
+import { createSearchRunner, programmeQuery, searchProgrammes } from '../search/model';
+import { liveSearch, nowSec, startLive, useLive, useNow } from './data';
 import {
+  LIVE_CHANNELS,
   commonTag,
   createEpgBatcher,
   createNumberEntry,
   findByNumber,
+  isRow,
+  liveSearchItems,
   matchChannels,
   minutesLeft,
   nowNextOf,
   progressOf,
+  rowOf,
+  type ChannelMatch,
+  type LiveItem,
   type LiveRow,
   type RailEntry,
 } from './model';
 import {
+  BAR_H,
   ChannelCell,
   ChannelName,
   EmptyLive,
+  FadeIn,
   GroupSheet,
+  HitCell,
+  LiveBar,
+  LiveSkeleton,
   LogoPlate,
   MiniPlayer,
   NumberOverlay,
@@ -69,7 +83,6 @@ import {
   toggleFavourite,
   useMiniBox,
   usePreview,
-  views,
   type Preview,
 } from './parts';
 import { Schedule } from './Schedule';
@@ -79,6 +92,8 @@ interface LiveSaved {
   rail?: string;
   pos?: number;
   zone?: Zone;
+  /** The search's text while it was open. */
+  q?: string;
 }
 type Zone = 'rail' | 'list' | 'pane';
 
@@ -92,9 +107,13 @@ interface UiState {
   zone: Zone;
 }
 
-/** The last line of a filtered list: the same text in Search. */
-type Item = LiveRow | { everywhere: string };
-const isRow = (x: Item): x is LiveRow => 'key' in x;
+type Programmes = Awaited<ReturnType<typeof searchProgrammes>>;
+const NO_PROGS: Programmes = { onNow: [], later: [] };
+const NO_MATCH: readonly ChannelMatch[] = [];
+const NO_ITEMS: readonly LiveItem[] = [];
+/** The rail's search entry (wide screens): Live's own, never stored as the rail choice the Guide reads. */
+const SEARCH = 'search';
+const FIELD = 'live-q';
 
 export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): ReactElement {
   useState(startLive);
@@ -103,22 +122,69 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
   const t = useStrings(strings);
   const pt = useStrings(playStrings);
   const lang = useLang();
-  const { data, all, rail, entry, rows, recent, choose } = useLive(saved?.rail);
+  const { data, all, rail, entry, rows, recent, choose } = useLive(saved?.rail === SEARCH ? undefined : saved?.rail);
   const railId = entry?.id;
   const sz = sizes(u);
 
-  // ── Phones: the filter of the list shown (undefined: closed) ──
-  const [filter, setFilter] = useState<string | undefined>(undefined);
-  const matched = useMemo(
-    () => (filter !== undefined && filter.trim() ? matchChannels(rows, filter).map((m) => m.row) : undefined),
-    [rows, filter],
+  // ── Search: the field's text (undefined: closed), the query after the rest, the guide's answer ──
+  const [text, setText] = useState<string | undefined>(() =>
+    saved?.q !== undefined || saved?.rail === SEARCH ? (saved?.q ?? '') : liveSearch.getState().open ? '' : undefined,
   );
-  const shownRows = matched ?? rows;
-  const items: readonly Item[] = useMemo(
-    () => (matched ? (matched as Item[]).concat([{ everywhere: filter!.trim() }]) : rows),
-    [matched, rows, filter],
+  // The keyboard opens with a field the user just opened (here or by the Guide's 🔍), not with one shown again.
+  const [typing, setTyping] = useState(() => saved?.q === undefined && text !== undefined);
+  useEffect(() => {
+    if (liveSearch.getState().open) liveSearch.setState({ open: false });
+  }, []);
+  const searching = text !== undefined;
+  const textNow = useRef(text);
+  textNow.current = text;
+  const [query, setQuery] = useState(() => (text ?? '').trim());
+  const [progs, setProgs] = useState<{ q: string; v: Programmes } | undefined>(undefined);
+  const source = useRef({ data, all });
+  source.current = { data, all };
+  const runner = useMemo(
+    () =>
+      createSearchRunner<Programmes>({
+        run: (q, signal) =>
+          programmeQuery(q)
+            ? searchProgrammes(source.current.data.sources, source.current.all, q, nowSec(), signal)
+            : Promise.resolve(NO_PROGS),
+        onQuery: setQuery,
+        onResult: (q, out) => setProgs({ q, v: 'value' in out ? out.value : NO_PROGS }),
+      }),
+    [],
   );
-  const tag = useMemo(() => !commonTag(rows), [rows]);
+  useEffect(() => () => runner.dispose(), [runner]);
+  // A guide arrived or the channels changed (and the screen came back with a search): searched again.
+  const guides = data.sources.map((d) => (d.guide === undefined ? 'u' : d.guide ? 'g' : 'n')).join('');
+  useEffect(() => {
+    const q = textNow.current?.trim();
+    if (q) runner.now(q);
+  }, [guides, all, runner]);
+  const onChangeText = useCallback(
+    (v: string) => {
+      setText(v);
+      runner.input(v);
+    },
+    [runner],
+  );
+  const asked = searching && !!query;
+  const channelHits = useMemo(
+    () => (asked ? matchChannels(all.rows, query, LIVE_CHANNELS) : NO_MATCH),
+    [asked, all.rows, query],
+  );
+  const guideAsked = asked && programmeQuery(query) && data.sources.some((d) => d.guide !== null);
+  const found = guideAsked && progs && progs.q === query ? progs.v : undefined;
+  const items: readonly LiveItem[] = useMemo(
+    () => (asked ? liveSearchItems(channelHits, found, query) : searching && !u.stacked ? NO_ITEMS : rows),
+    [asked, channelHits, found, query, searching, u.stacked, rows],
+  );
+  /** The channels the list shows: what CH± walks after a press on one of them. */
+  const shownRows = useMemo(() => (asked ? channelHits.map((m) => m.row) : rows), [asked, channelHits, rows]);
+  const onNowRows = useMemo(() => (found ? found.onNow.map((h) => h.row) : []), [found]);
+  const noMatch =
+    asked && !channelHits.length && (!guideAsked || (!!found && !found.onNow.length && !found.later.length));
+  const tag = useMemo(() => !commonTag(shownRows), [shownRows]);
 
   // ── Per-screen state: one focused position per list (two cells re-render per key press) ──
   const ui = useState(() =>
@@ -141,20 +207,46 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
   }, [ui]);
   const listFocus = useMemo(() => createListFocus('live-ch'), []);
   const railFocus = useMemo(() => createListFocus('live-rail'), []);
-  const guides = useRef(new Map<string, Guide | null | undefined>());
-  guides.current.clear();
-  for (const d of data.sources) guides.current.set(d.source.entry.id, d.guide);
-  const epg = useMemo(() => createEpgBatcher((sid) => guides.current.get(sid)), []);
+  const guideMap = useRef(new Map<string, Guide | null | undefined>());
+  guideMap.current.clear();
+  for (const d of data.sources) guideMap.current.set(d.source.entry.id, d.guide);
+  const epg = useMemo(() => createEpgBatcher((sid) => guideMap.current.get(sid)), []);
   useEffect(() => () => epg.dispose(), [epg]);
   // A guide arrived (or the lists changed): every mounted row reads it again, keeping its line until then.
   useEffect(() => {
     epg.refresh();
   }, [epg, data.sources]);
 
-  const latest = useRef({ rows: shownRows, rail, all, entry, items });
-  latest.current = { rows: shownRows, rail, all, entry, items };
+  // ── Rail (wide): Search, then the entries of useLive ──
+  const railItems = useMemo(
+    () =>
+      u.stacked ? rail : [{ id: SEARCH, kind: 'search', label: t.railSearch, count: 0 } as RailEntry].concat(rail),
+    [u.stacked, rail, t],
+  );
+  const chosenId = searching && !u.stacked ? SEARCH : railId;
 
-  // ── Rail: the focused entry applies once it rests; OK applies it now and moves to the list ──
+  const latest = useRef({ rows: shownRows, rail: railItems, all, entry, items, onNowRows, chosenId, shown: false });
+  // `shown`: the rail and the list are on screen (there are channels).
+  latest.current = { rows: shownRows, rail: railItems, all, entry, items, onNowRows, chosenId, shown: rail.length > 0 };
+
+  const reset = useCallback(() => {
+    ui.setState({ cur: 0 });
+    listFocus.setState({ focused: -1 });
+  }, [ui, listFocus]);
+  const openSearch = useCallback(() => {
+    if (textNow.current !== undefined) return;
+    reset();
+    setTyping(true);
+    setText('');
+  }, [reset]);
+  const closeSearch = useCallback(() => {
+    if (textNow.current === undefined) return;
+    reset();
+    setText(undefined);
+    runner.now('');
+  }, [reset, runner]);
+
+  // ── Rail: the focused entry applies once it rests; OK applies it now and moves to the list (or the field) ──
   const restTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(
     () => () => {
@@ -166,19 +258,21 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
     (id: string) => {
       if (restTimer.current !== undefined) clearTimeout(restTimer.current);
       restTimer.current = undefined;
-      if (latest.current.entry?.id !== id) {
-        ui.setState({ cur: 0 });
-        listFocus.setState({ focused: -1 });
+      if (id === SEARCH) {
+        openSearch();
+        return;
       }
+      if (textNow.current !== undefined) closeSearch();
+      else if (latest.current.entry?.id !== id) reset();
       choose(id);
     },
-    [ui, listFocus, choose],
+    [openSearch, closeSearch, reset, choose],
   );
   const onRailFocus = useCallback(
     (e: RailEntry) => {
       ui.setState({ zone: 'rail' });
       if (restTimer.current !== undefined) clearTimeout(restTimer.current);
-      restTimer.current = setTimeout(() => apply(e.id), 200);
+      restTimer.current = setTimeout(() => apply(e.id), motion.railRestMs);
     },
     [ui, apply],
   );
@@ -192,27 +286,42 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
     [listFocus, ui],
   );
   const focusRail = useCallback(() => {
-    const at = latest.current.rail.findIndex((e) => e.id === latest.current.entry?.id);
+    const at = latest.current.rail.findIndex((e) => e.id === latest.current.chosenId);
     railFocus.want(Math.max(0, at));
   }, [railFocus]);
   const onRailPress = useCallback(
     (e: RailEntry) => {
-      const same = e.id === latest.current.entry?.id;
+      const same = e.id === latest.current.chosenId;
       apply(e.id);
-      // After the new list mounted.
+      // After the new list (or the field) mounted.
       requestAnimationFrame(() => {
-        focusList(same ? undefined : 0);
+        if (e.id === SEARCH) void setFocus(FIELD);
+        else focusList(same ? undefined : 0);
       });
     },
     [apply, focusList],
   );
-  const onRailExit = useCallback((dir: string) => (dir === 'right' ? focusList() : false), [focusList]);
+  const onRailExit = useCallback(
+    (dir: string) => {
+      if (dir !== 'right') return false;
+      if (latest.current.chosenId !== SEARCH) return focusList();
+      void setFocus(FIELD);
+      return true;
+    },
+    [focusList],
+  );
 
   // ── Play ──
   const leave = useCallback(() => {
     const s = ui.getState();
-    save({ ...(railId ? { rail: railId } : {}), pos: s.cur, zone: s.zone === 'rail' ? 'rail' : 'list' });
-  }, [save, ui, railId]);
+    const q = textNow.current;
+    save({
+      ...(latest.current.chosenId ? { rail: latest.current.chosenId } : {}),
+      pos: s.cur,
+      zone: s.zone === 'rail' ? 'rail' : 'list',
+      ...(q !== undefined ? { q } : {}),
+    });
+  }, [save, ui]);
   const toFull = useCallback(() => {
     leave();
     nav.push('player');
@@ -233,15 +342,34 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
     },
     [toFull, pt],
   );
+  /** The list CH± walks after `row` opened: the channels shown, else the programmes on now, else the row alone. */
+  const listFor = useCallback((row: LiveRow): readonly LiveRow[] => {
+    const { rows: shown, onNowRows: onNow } = latest.current;
+    return shown.indexOf(row) >= 0 ? shown : onNow.indexOf(row) >= 0 ? onNow : [row];
+  }, []);
+
+  // ── Schedule: Info on a row, ⓘ, the pane's Schedule button, a programme found for later ──
+  const [schedule, setSchedule] = useState<{ row: LiveRow; at?: number } | undefined>(undefined);
+  const onWatch = useCallback(
+    (row: LiveRow, catchup?: Programme) => {
+      setSchedule(undefined);
+      play(row, listFor(row), catchup);
+    },
+    [play, listFor],
+  );
   const onPressItem = useCallback(
-    (item: Item) => {
+    (item: LiveItem) => {
       if (isRow(item)) play(item, latest.current.rows);
-      else nav.reset('search', { q: item.everywhere });
+      else if ('hit' in item) {
+        const p = item.hit.programme;
+        if (p.start <= nowSec()) play(item.hit.row, latest.current.onNowRows);
+        else setSchedule({ row: item.hit.row, at: p.start });
+      } else nav.reset('search', { q: item.everywhere });
     },
     [play],
   );
   const onFocusRow = useCallback(
-    (_item: Item, pos: number) => {
+    (_item: LiveItem, pos: number) => {
       ui.setState({ cur: pos, zone: 'list' });
     },
     [ui],
@@ -268,20 +396,10 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
       player.subscribe((st, prev) => {
         const p = st.playing;
         if (!p || p.kind !== 'channel' || p === prev.playing || ui.getState().zone !== 'list') return;
-        const at = latest.current.rows.findIndex((r) => r.key === p.userKey);
+        const at = latest.current.items.findIndex((x) => rowOf(x)?.key === p.userKey);
         if (at >= 0 && at !== ui.getState().cur) focusList(at);
       }),
     [ui, focusList],
-  );
-
-  // ── Schedule: Info on a row, ⓘ, the pane's Schedule button ──
-  const [schedule, setSchedule] = useState<LiveRow | undefined>(undefined);
-  const onWatch = useCallback(
-    (row: LiveRow, catchup?: Programme) => {
-      setSchedule(undefined);
-      play(row, latest.current.rows.indexOf(row) >= 0 ? latest.current.rows : [row], catchup);
-    },
-    [play],
   );
 
   // ── Number entry: digits, then OK or 2 s of rest; '0' alone recalls the previous channel ──
@@ -295,13 +413,13 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
         commit: (n) => {
           const row = findNumber(n);
           if (!row) return false;
-          const { rows: shown, all: a } = latest.current;
-          const inList = shown.indexOf(row);
+          const { rows: shown, all: a, items: listed } = latest.current;
+          const inList = listed.indexOf(row);
           if (inList >= 0) {
             ui.setState({ cur: inList });
             focusList(inList);
           }
-          play(row, inList >= 0 ? shown : (a.bySource.get(row.source.entry.id) ?? [row]));
+          play(row, shown.indexOf(row) >= 0 ? shown : (a.bySource.get(row.source.entry.id) ?? [row]));
           return true;
         },
         recall: () => player.recall(),
@@ -312,7 +430,8 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
   useKey((e) => {
     if (e.type !== 'down') return false;
     if (e.key.length === 1 && e.key >= '0' && e.key <= '9') {
-      if (!latest.current.all.rows.length || filter !== undefined) return false;
+      // While the search is open digits are text.
+      if (!latest.current.all.rows.length || textNow.current !== undefined) return false;
       if (!e.repeat) numbers.digit(e.key);
       return true;
     }
@@ -322,9 +441,9 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
     }
     if (e.key === 'info' && !e.repeat) {
       const s = ui.getState();
-      const row = s.zone === 'rail' ? undefined : latest.current.rows[s.zone === 'pane' ? s.pane : s.cur];
+      const row = s.zone === 'rail' ? undefined : rowOf(latest.current.items[s.zone === 'pane' ? s.pane : s.cur]);
       if (!row) return false;
-      setSchedule(row);
+      setSchedule({ row });
       return true;
     }
     if (e.key === 'guide' && !e.repeat) {
@@ -335,11 +454,12 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
     return false;
   });
 
-  // ── Back: digits, the filter, an opening stream, the preview (phones), the pane, the list, then the shell ──
+  // ── Back: digits, the search (phones), an opening stream, the preview (phones), the field, the pane, the list,
+  //    then the shell ──
   useBack(() => {
     if (numbers.clear()) return true;
-    if (filter !== undefined) {
-      setFilter(undefined);
+    if (u.stacked && textNow.current !== undefined) {
+      closeSearch();
       return true;
     }
     const p = player.getState();
@@ -355,8 +475,12 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
       }
       return false;
     }
+    if (getCurrentFocusKey() === FIELD) {
+      focusRail();
+      return true;
+    }
     if (s.zone === 'pane') return focusList();
-    if (s.zone === 'list' && latest.current.rail.length) {
+    if (s.zone === 'list' && latest.current.shown) {
       focusRail();
       return true;
     }
@@ -383,6 +507,10 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
         focusRail();
         return;
       }
+      if (latest.current.chosenId === SEARCH && !latest.current.items.length) {
+        void setFocus(FIELD);
+        return;
+      }
       const pos = firstPos.current?.pos ?? 0;
       ui.setState({ cur: pos });
       focusList(pos);
@@ -407,47 +535,53 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
   const preview = usePreview(u.stacked ? miniBox : pane.box);
 
   // ── Render ──
-  const chosenStore = useState(() => createStore<{ id?: string }>(() => ({ id: railId })))[0];
+  const chosenStore = useState(() => createStore<{ id?: string }>(() => ({ id: chosenId })))[0];
   useEffect(() => {
-    chosenStore.setState({ id: railId });
-  }, [chosenStore, railId]);
+    chosenStore.setState({ id: chosenId });
+  }, [chosenStore, chosenId]);
   const renderRail = useCallback(
     ({ item, focused }: GridCellArgs<RailEntry>) => <RailCell entry={item} focused={focused} chosen={chosenStore} />,
     [chosenStore],
   );
   const renderRow = useCallback(
-    ({ item, pos, focused }: GridCellArgs<Item>) =>
+    ({ item, pos, focused }: GridCellArgs<LiveItem>) =>
       isRow(item) ? (
         <ChannelCell row={item} pos={pos} focused={focused} epg={epg} described={ui} tag={tag} />
+      ) : 'hit' in item ? (
+        <HitCell hit={item.hit} pos={pos} focused={focused} />
       ) : (
         <Everywhere q={item.everywhere} focused={focused} u={u} t={t} />
       ),
     [epg, ui, tag, u, t],
   );
   const renderInfo = useCallback(
-    (item: Item, pos: number) =>
+    (item: LiveItem, pos: number) =>
       isRow(item) ? (
         <IconButton
           icon="info"
           label={t.programmes}
           size={44}
           focusable={false}
-          onPress={() => setSchedule(item)}
+          onPress={() => setSchedule({ row: item })}
           testID={`live-info-${pos}`}
         />
       ) : null,
     [t],
   );
   const failedSource = useSources((s) => s.entries.find((e) => e.enabled && s.failed[e.id])?.name);
+  // The list replaces its skeleton with a fade; a list that was there already (Back) shows at once.
+  const skeleton = useRef(false);
 
-  if (!data.loaded || !rail.length) {
+  if (!data.loaded) {
+    skeleton.current = true;
+    return <LiveSkeleton testID="screen-live" />;
+  }
+  if (!rail.length) {
     const hidden = data.sources.find((d) => d.channels.length && !all.bySource.get(d.source.entry.id)?.length);
     return (
       <EmptyLive
-        loading={!data.loaded}
-        title={t.title}
-        emptyTitle={t.emptyTitle}
-        emptyBody={
+        title={t.emptyTitle}
+        body={
           hidden
             ? t.allHidden.replace('{source}', hidden.source.entry.name)
             : failedSource
@@ -455,7 +589,6 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
               : t.emptyBody
         }
         addSource={t.addSource}
-        loadingText={t.loading}
         testID="screen-live"
       />
     );
@@ -468,7 +601,7 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
   const label = entry?.label ?? t.title;
   const list = items.length ? (
     <FocusList
-      key={`${railId}|${matched ? 'q' : ''}`}
+      key={`${railId}|${asked ? 'q' : ''}`}
       items={items}
       itemHeight={sz.row + cellPad(u)}
       focus={listFocus}
@@ -479,96 +612,80 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
       onExit={onListExit}
       testID="live-list"
       {...(u.stacked ? { renderAside: renderInfo } : {})}
-      {...(!matched && firstPos.current && firstPos.current.rail === railId
+      {...(!searching && firstPos.current && firstPos.current.rail === railId
         ? { initialIndex: firstPos.current.pos }
         : {})}
     />
-  ) : (
+  ) : searching ? null : (
     <Text variant="body" tone="ash" style={{ paddingHorizontal: u.stacked ? 16 : u.px(44), paddingTop: u.px(24) }}>
       {t.emptyGroup}
     </Text>
   );
-  const count = plural(rows.length, lang, t.channels);
+  const shown = <FadeIn on={skeleton.current}>{list}</FadeIn>;
+  const field = searching ? (
+    <TextField
+      label={t.searchLive}
+      hideLabel
+      value={text}
+      onChangeText={onChangeText}
+      placeholder={t.searchLive}
+      autoFocus={u.stacked && typing}
+      returnKeyType="done"
+      focusKey={u.stacked ? 'live-filter' : FIELD}
+      testID={u.stacked ? 'live-filter' : FIELD}
+    />
+  ) : null;
+  const none = noMatch ? (
+    <Text
+      variant="body"
+      tone="ash"
+      style={u.stacked ? { paddingHorizontal: 16, marginBottom: 8 } : undefined}
+      testID="live-no-match"
+    >
+      {t.noLiveMatch.replace('{q}', query)}
+    </Text>
+  ) : null;
   const scheduleSheet = schedule ? (
     <Schedule
-      row={schedule}
-      guide={guides.current.get(schedule.source.entry.id)}
-      playing={preview.playingKey === schedule.key && preview.video}
+      row={schedule.row}
+      guide={guideMap.current.get(schedule.row.source.entry.id)}
+      {...(schedule.at !== undefined ? { at: schedule.at } : {})}
+      playing={preview.playingKey === schedule.row.key && preview.video}
       onWatch={onWatch}
       onClose={() => setSchedule(undefined)}
     />
   ) : null;
 
   if (u.stacked) {
-    const resume = !preview.item && filter === undefined && recent[0] ? all.byKey.get(recent[0]) : undefined;
+    const resume = !preview.item && !searching && recent[0] ? all.byKey.get(recent[0]) : undefined;
     return (
       <View style={{ flex: 1 }} testID="screen-live">
         <View style={{ height: frame.top, backgroundColor: color.ink }} />
         <MiniPlayer preview={preview} byKey={all.byKey} onFull={toFull} testID="live-preview" />
         <View style={{ flex: 1, backgroundColor: color.ink, paddingBottom: frame.bottom }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 }}>
-            <View style={{ width: 220 }}>
-              <Segmented
-                options={views(t)}
-                value="live"
-                onChange={() => {
-                  leave();
-                  nav.reset('guide');
-                }}
-              />
+          {searching ? (
+            <View style={{ height: BAR_H, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 }}>
+              {/* The field's own bottom margin hangs below the line. */}
+              <View style={{ flex: 1, height: u.button, marginRight: 8 }}>{field}</View>
+              <IconButton icon="close" label={t.closeSearch} onPress={closeSearch} testID="live-search" />
             </View>
-            <View style={{ flex: 1 }} />
-            <IconButton
-              icon={filter === undefined ? 'search' : 'close'}
-              label={filter === undefined ? t.search : t.closeSearch}
-              onPress={() => setFilter(filter === undefined ? '' : undefined)}
-              testID="live-search"
-            />
-          </View>
-          {filter !== undefined ? (
-            <View style={{ paddingHorizontal: 16 }}>
-              <TextField
-                label={t.searchIn.replace('{category}', label)}
-                hideLabel
-                value={filter}
-                onChangeText={setFilter}
-                placeholder={t.searchIn.replace('{category}', label)}
-                autoFocus
-                returnKeyType="done"
-                focusKey="live-filter"
-                testID="live-filter"
-              />
-              {matched && !matched.length ? (
-                <Text variant="body" tone="ash" style={{ marginBottom: 8 }} testID="live-no-match">
-                  {t.noChannelMatch.replace('{category}', label).replace('{q}', filter.trim())}
-                </Text>
-              ) : null}
-            </View>
-          ) : rail.length > 1 ? (
-            <Pressable
-              onPress={() => setSheet(true)}
-              accessibilityRole="button"
-              accessibilityLabel={t.categories}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                height: 48,
-                marginHorizontal: 16,
-                marginBottom: 8,
-                paddingHorizontal: 16,
-                borderRadius: u.radius.panel,
-                backgroundColor: color.stone,
+          ) : (
+            <LiveBar
+              view="live"
+              onView={() => {
+                leave();
+                nav.reset('guide');
               }}
-              testID="live-groups"
-            >
-              <Text variant="body" numberOfLines={1} style={{ flex: 1, fontWeight: '600' }}>
-                {`${label} · ${rows.length}`}
-              </Text>
-              <Icon name="chevron-down" size={20} color={color.ash} />
-            </Pressable>
-          ) : null}
+              category={rail.length > 1 ? label : undefined}
+              count={rows.length}
+              onCategories={() => setSheet(true)}
+              onSearch={openSearch}
+              prefix="live"
+            />
+          )}
+          {none}
           {resume ? <ResumeCard row={resume} onPress={(r) => play(r, rows.indexOf(r) >= 0 ? rows : [r])} /> : null}
-          <View style={{ flex: 1 }}>{list}</View>
+          <View style={{ flex: 1 }}>{shown}</View>
         </View>
         <NumberOverlay entry={numbers} find={findNumber} top={frame.top + 8} />
         {sheet ? <GroupSheet entries={rail} selected={railId} onPick={onPick} onClose={() => setSheet(false)} /> : null}
@@ -577,6 +694,7 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
     );
   }
 
+  const count = plural(rows.length, lang, t.channels);
   return (
     <View style={{ flex: 1, flexDirection: 'row' }} testID="screen-live">
       <View style={{ width: sz.rail + sz.list, flexDirection: 'row', backgroundColor: color.ink }}>
@@ -586,7 +704,7 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
           testID="live-rail"
         >
           <FocusList
-            items={rail}
+            items={railItems}
             itemHeight={sz.railRow + cellPad(u)}
             focus={railFocus}
             inset={u.px(12)}
@@ -598,29 +716,38 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
         </FocusGroup>
         <FocusGroup focusKey="live-list" style={{ width: sz.list, paddingTop: frame.top + u.px(48) }}>
           <View style={{ paddingHorizontal: u.px(44), paddingBottom: u.px(12) }}>
-            <Text variant="title" numberOfLines={1} accessibilityRole="header">
-              {label}
-            </Text>
-            <Text variant="caption" tone="ash">
-              {count}
-            </Text>
+            {searching ? (
+              <>
+                {field}
+                {none}
+              </>
+            ) : (
+              <>
+                <Text variant="title" numberOfLines={1} accessibilityRole="header">
+                  {label}
+                </Text>
+                <Text variant="caption" tone="ash">
+                  {count}
+                </Text>
+              </>
+            )}
           </View>
-          <View style={{ flex: 1 }}>{list}</View>
+          <View style={{ flex: 1 }}>{shown}</View>
         </FocusGroup>
       </View>
       <Pane
         ui={ui}
-        rows={rows}
+        items={items}
         t={t}
         u={u}
-        guides={guides.current}
+        guides={guideMap.current}
         top={frame.top}
         box={pane.box}
         side={pane.side}
         preview={preview}
-        onWatch={(row) => play(row, latest.current.rows)}
+        onWatch={(row) => play(row, listFor(row))}
         onFav={toggleFavourite}
-        onSchedule={setSchedule}
+        onSchedule={(row) => setSchedule({ row })}
         onBackToList={focusList}
       />
       <NumberOverlay entry={numbers} find={findNumber} top={frame.top + u.px(48)} />
@@ -637,7 +764,7 @@ function paneBox(u: Ui, top: number, left: number) {
   return { side, box: { left: left + side, top: top + u.px(112), width, height } };
 }
 
-/** "Search everywhere for …": the last line of a filtered list. */
+/** "Search everywhere for …": the last line of the search's list. */
 function Everywhere({ q, focused, u, t }: { q: string; focused: boolean; u: Ui; t: LiveStrings }): ReactElement {
   return (
     <View
@@ -645,14 +772,14 @@ function Everywhere({ q, focused, u, t }: { q: string; focused: boolean; u: Ui; 
         height: sizes(u).row,
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 12,
+        paddingHorizontal: u.stacked ? 12 : sizes(u).pad,
         borderRadius: sizes(u).radius,
         backgroundColor: focused ? veil(0.12) : 'transparent',
       }}
       testID="live-search-everywhere"
     >
-      <Icon name="search" size={20} color={color.ash} />
-      <Text variant="body" numberOfLines={1} style={{ marginLeft: 12, flex: 1 }}>
+      <Icon name="search" size={u.stacked ? 20 : u.px(28)} color={color.ash} />
+      <Text variant="body" numberOfLines={1} style={{ marginLeft: u.stacked ? 12 : u.px(16), flex: 1 }}>
         {t.everywhere.replace('{q}', q)}
       </Text>
     </View>
@@ -662,7 +789,7 @@ function Everywhere({ q, focused, u, t }: { q: string; focused: boolean; u: Ui; 
 /** The channel the pane describes: the focused row, or the one that plays while the focus is in the rail. */
 function Pane({
   ui,
-  rows,
+  items,
   t,
   u,
   guides,
@@ -676,7 +803,7 @@ function Pane({
   onBackToList,
 }: {
   ui: UiStore;
-  rows: readonly LiveRow[];
+  items: readonly LiveItem[];
   t: LiveStrings;
   u: Ui;
   guides: ReadonlyMap<string, Guide | null | undefined>;
@@ -699,11 +826,12 @@ function Pane({
   const now = useNow();
   // Once per list or channel, not per key press.
   const playingRow = useMemo(
-    () => (playingKey ? rows.find((r) => r.key === playingKey) : undefined),
-    [rows, playingKey],
+    () => (playingKey ? items.map(rowOf).find((r) => r?.key === playingKey) : undefined),
+    [items, playingKey],
   );
-  // The focus moves a key press ahead of `at` (see UiState.pane): the pane never re-renders with it.
-  const row = zone === 'rail' && playingRow ? playingRow : rows[at];
+  // The focus moves a key press ahead of `at` (see UiState.pane): the pane never re-renders with it. A programme found
+  // by the search describes its channel.
+  const row = zone === 'rail' && playingRow ? playingRow : rowOf(items[at]);
   const fav = useUser((s) => (row ? !!s.entries[row.key]?.fav : false));
   const { video } = preview;
   const shows = !!row && preview.playingKey === row.key;

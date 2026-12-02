@@ -8,11 +8,15 @@ import {
   createNumberEntry,
   EPG_BATCH_MS,
   findByNumber,
+  isRow,
+  LIVE_CHANNELS,
   liveKey,
+  liveSearchItems,
   matchChannels,
   matchGroups,
   monogram,
   nowNextOf,
+  rowOf,
   rowsFor,
   type RailEntry,
   type SourceLive,
@@ -29,6 +33,7 @@ import {
   shiftStart,
   windowSec,
 } from '../src/screens/guide/grid';
+import type { ProgrammeResult } from '../src/screens/search/model';
 
 const labels = { favourites: 'Favourites', recent: 'Recent', all: 'All channels' };
 
@@ -209,6 +214,39 @@ describe('names and matching', () => {
     expect(matchGroups(entries, 'fav').map((x) => x.id)).toEqual(['fav']);
     expect(matchGroups(entries, 'zzz')).toEqual([]);
     expect(matchGroups(entries, ' ')).toHaveLength(entries.length);
+  });
+
+  it("lists Live's search: channels, programmes on now, later ones, then everywhere; each capped", () => {
+    const rows = rowsOf(Array.from({ length: 60 }, (_x, i) => ch(String(i), { name: `Aurora ${i}` })));
+    const hit = (i: number, start: number): ProgrammeResult => ({
+      row: rows[i]!,
+      programme: { start, end: start + 1800, title: `Show ${i}` },
+      also: 0,
+      rank: 0,
+      onAir: start <= 1000,
+    });
+    const items = liveSearchItems(
+      matchChannels(rows.slice(0, 2), 'aurora'),
+      { onNow: [hit(3, 900)], later: [hit(4, 2000)] },
+      ' aur ',
+    );
+    expect(items.map((x) => (isRow(x) ? x.channel.id : 'hit' in x ? `hit:${x.hit.row.channel.id}` : x))).toEqual([
+      '0',
+      '1',
+      'hit:3',
+      'hit:4',
+      { everywhere: 'aur' },
+    ]);
+    expect(items.map((x) => rowOf(x)?.channel.id)).toEqual(['0', '1', '3', '4', undefined]);
+    // The guide still searching: the channels at once, then "everywhere".
+    expect(liveSearchItems(matchChannels(rows, 'aurora 1', 5), undefined, 'aurora 1')).toHaveLength(6);
+    // Caps: LIVE_CHANNELS channels, 40 programmes on now and 40 later.
+    const many = Array.from({ length: 50 }, (_x, i) => hit(i, 900));
+    const capped = liveSearchItems(matchChannels(rows, 'aurora'), { onNow: many, later: many }, 'aurora');
+    expect(capped.filter(isRow)).toHaveLength(LIVE_CHANNELS);
+    expect(capped.filter((x) => 'hit' in x)).toHaveLength(80);
+    // Nothing typed: nothing to list.
+    expect(liveSearchItems([], undefined, ' ')).toEqual([]);
   });
 });
 
