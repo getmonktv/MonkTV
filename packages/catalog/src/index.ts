@@ -1,21 +1,43 @@
 import { createCinemeta } from './cinemeta';
 import { createTmdb } from './tmdb';
-import type { Catalog, CatalogOptions, CatalogStore, Row, RowDef, Title } from './types';
+import type { Catalog, CatalogOptions, CatalogStore, ListLink, MediaType, Row, Title, TmdbPage } from './types';
 
 export type * from './types';
 
-/** What a pasted link is, without a request: a TMDB list (themoviedb.org/list/123-slug, any locale prefix, or a bare
- *  number) or an MDBList list (mdblist.com/lists/user/slug; '/json' and a query dropped). undefined: neither. */
-export function parseListLink(text: string): RowDef | undefined {
+const TMDB_PAGE =
+  /^(?:https?:\/\/)?(?:[\w-]+\.)*themoviedb\.org\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(list|collection|company|network|person|keyword|genre)\/(\d+)(?:-[^/?#]*)?(?:\/(movie|tv))?\/?(?:[?#].*)?$/i;
+const MDB_LIST = /^(?:https?:\/\/)?(?:www\.)?mdblist\.com\/lists\/([\w.-]+)\/([\w.-]+)(?:\/json)?\/?(?:[?#].*)?$/i;
+const SITES: [RegExp, Extract<ListLink, { site: string }>['site']][] = [
+  [/(^|\.)themoviedb\.org$/, 'TMDB'],
+  [/(^|\.)mdblist\.com$/, 'MDBList'],
+  [/(^|\.)trakt\.tv$/, 'Trakt'],
+  [/(^|\.)simkl\.com$/, 'Simkl'],
+  [/(^|\.)imdb\.com$/, 'IMDb'],
+  [/(^|\.)(letterboxd\.com|boxd\.it)$/, 'Letterboxd'],
+];
+
+/** What a pasted link is, without a request: a TMDB page (themoviedb.org/[lang/]<list|collection|company|network|
+ *  person|keyword|genre>/<id>[-slug][/movie|tv], or a bare number: a TMDB list), an MDBList list
+ *  (mdblist.com/lists/user/slug; '/json' and a query dropped), or the list site of a link it cannot use. undefined:
+ *  not a list site's link. */
+export function parseListLink(text: string): ListLink | undefined {
   const s = text.trim();
-  if (/^\d+$/.test(s)) return Number(s) > 0 ? { kind: 'tmdb-list', id: Number(s) } : undefined;
-  const tmdb = /^(?:https?:\/\/)?(?:www\.)?themoviedb\.org\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?list\/(\d+)(?:[-/?#]|$)/i.exec(
-    s,
-  );
-  if (tmdb && Number(tmdb[1]) > 0) return { kind: 'tmdb-list', id: Number(tmdb[1]) };
-  const mdb = /^(?:https?:\/\/)?(?:www\.)?mdblist\.com\/lists\/([\w.-]+)\/([\w.-]+)(?:\/json)?\/?(?:[?#].*)?$/i.exec(s);
-  if (mdb) return { kind: 'mdblist', path: `${mdb[1]}/${mdb[2]}` };
-  return undefined;
+  if (/^\d+$/.test(s)) return Number(s) > 0 ? { def: { kind: 'tmdb', of: 'list', id: Number(s) } } : undefined;
+  const t = TMDB_PAGE.exec(s);
+  if (t && Number(t[2]) > 0) {
+    const of = (t[1] as string).toLowerCase() as TmdbPage;
+    const media = (t[3] || '').toLowerCase();
+    // Only these pages are split by type on TMDB's site; a list keeps its own mix, a network airs series, a collection
+    // is a saga of films.
+    const typed = of === 'company' || of === 'keyword' || of === 'genre' || of === 'person';
+    const type: MediaType | undefined = !media || !typed ? undefined : media === 'tv' ? 'series' : 'movie';
+    return { def: { kind: 'tmdb', of, id: Number(t[2]), ...(type ? { type } : {}) } };
+  }
+  const m = MDB_LIST.exec(s);
+  if (m) return { def: { kind: 'mdblist', path: `${m[1]}/${m[2]}` } };
+  const host = /^(?:https?:\/\/)?([\w-]+(?:\.[\w-]+)+)(?:[:/?#]|$)/i.exec(s);
+  const site = host ? SITES.find(([re]) => re.test((host[1] as string).toLowerCase())) : undefined;
+  return site ? { site: site[1] } : undefined;
 }
 
 export function createCatalog(options: CatalogOptions): Catalog {

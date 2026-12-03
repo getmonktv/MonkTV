@@ -15,7 +15,7 @@ import { playerApi, authResponse, categories, streams, vodInfo, seriesInfo } fro
 import { m3u, m3uCounts } from './lib/m3u.mjs';
 import { xmltv, xmltvCounts, channelTable, shortEpg, simpleDataTable } from './lib/epg.mjs';
 import { stalkerApi, stalkerToken, STALKER_MAC, AUTH_FAILED } from './lib/stalker.mjs';
-import { tmdb, cinemeta, TMDB_KEY, imdbMovie, imdbSeries } from './lib/meta.mjs';
+import { tmdb, cinemeta, mdblist, TMDB_KEY, imdbMovie, imdbSeries } from './lib/meta.mjs';
 import { ANCHOR } from './lib/time.mjs';
 
 export { SCALES, ANCHOR, STALKER_MAC, TMDB_KEY, AUTH_FAILED };
@@ -190,6 +190,7 @@ export function generate(o = {}) {
     stalker: (q, h, so = {}) => stalkerApi(cat, q, h, { base, ...so }),
     tmdb: (path, q) => tmdb(cat, path, q),
     cinemeta: (path) => cinemeta(cat, path),
+    mdblist: (path, q) => mdblist(cat, path, q),
     counts: () => counts(cat),
     /** sha256 over sorted (path, sha256(file)) pairs of every non-gzip file (gzip bytes depend on the zlib build). */
     digest() {

@@ -204,8 +204,9 @@ export interface SettingsStrings {
   listNoteWeb: string;
   linkBad: string;
   linkMdbHere: string;
+  linkNotList: string;
+  linkSite: string;
   linkGone: string;
-  check: string;
   addRowGo: string;
   rowAdded: string;
   langNames: Record<RowLang, string>;
@@ -418,12 +419,12 @@ export const strings: Dict<SettingsStrings> = {
     removeRow: 'Remove',
     removeRowAsk: 'Remove “{name}” from Home?',
     resetOrder: 'Reset the order',
-    rowsNeedTmdb: 'Custom rows need the TMDB catalogue.',
+    rowsNeedTmdb: 'Rows of your own come from TMDB, and this version of the app has no TMDB key.',
     rowsMax: 'You can have up to {n} rows of your own.',
     newRow: 'New row',
     editRowTitle: 'Edit row',
     rowFilters: 'Filters',
-    rowLink: 'A list link',
+    rowLink: 'Paste a link',
     rowType: 'Type',
     movies: 'Movies',
     series: 'Series',
@@ -445,13 +446,17 @@ export const strings: Dict<SettingsStrings> = {
     preview: 'Preview',
     previewEmpty: 'Nothing matches these choices.',
     previewFailed: 'The preview did not load. Check the connection.',
-    listLink: 'List link',
-    listNote: 'A public TMDB list (themoviedb.org/list/…) or an MDBList list (mdblist.com/lists/…).',
-    listNoteWeb: 'A public TMDB list (themoviedb.org/list/…).',
-    linkBad: 'This is not a TMDB or MDBList list link.',
-    linkMdbHere: 'MDBList lists work in the Android and iOS apps: the site does not let browsers and TVs read them.',
-    linkGone: 'This list was not found, or it is private.',
-    check: 'Check',
+    listLink: 'Link',
+    listNote:
+      'A TMDB list, collection, person, studio, network, keyword or genre (themoviedb.org/…), or an MDBList list (mdblist.com/lists/…).',
+    listNoteWeb:
+      'A TMDB list, collection, person, studio, network, keyword or genre (themoviedb.org/…). MDBList lists work in the Android, Android TV, iPhone and iPad apps.',
+    linkBad: 'This is not a TMDB or MDBList link.',
+    linkMdbHere:
+      'MDBList lists work in the Android, Android TV, iPhone and iPad apps: mdblist.com does not let browsers or Samsung and LG TVs read them.',
+    linkNotList: 'This {site} page is not a list.',
+    linkSite: 'MonkTV cannot read {site} lists. Paste a TMDB or MDBList link instead.',
+    linkGone: 'Nothing was found at this link, or the list is private.',
     addRowGo: 'Add row',
     rowAdded: 'Row added: {name}',
     langNames: {
@@ -689,12 +694,12 @@ export const strings: Dict<SettingsStrings> = {
     removeRow: 'Rimuovi',
     removeRowAsk: 'Rimuovere «{name}» dalla Home?',
     resetOrder: 'Ripristina l’ordine',
-    rowsNeedTmdb: 'Le righe personalizzate richiedono il catalogo TMDB.',
+    rowsNeedTmdb: 'Le righe personalizzate vengono da TMDB, e questa versione dell’app non ha una chiave TMDB.',
     rowsMax: 'Puoi avere fino a {n} righe tue.',
     newRow: 'Nuova riga',
     editRowTitle: 'Modifica riga',
     rowFilters: 'Filtri',
-    rowLink: 'Link a una lista',
+    rowLink: 'Incolla un link',
     rowType: 'Tipo',
     movies: 'Film',
     series: 'Serie',
@@ -716,13 +721,17 @@ export const strings: Dict<SettingsStrings> = {
     preview: 'Anteprima',
     previewEmpty: 'Nessun titolo con queste scelte.',
     previewFailed: 'L’anteprima non si è caricata. Controlla la connessione.',
-    listLink: 'Link della lista',
-    listNote: 'Una lista pubblica di TMDB (themoviedb.org/list/…) o una lista MDBList (mdblist.com/lists/…).',
-    listNoteWeb: 'Una lista pubblica di TMDB (themoviedb.org/list/…).',
-    linkBad: 'Questo non è il link di una lista TMDB o MDBList.',
-    linkMdbHere: 'Le liste MDBList funzionano nelle app Android e iOS: il sito non le fa leggere a browser e TV.',
-    linkGone: 'Lista non trovata, oppure è privata.',
-    check: 'Controlla',
+    listLink: 'Link',
+    listNote:
+      'Una lista, collezione, persona, casa di produzione, rete, parola chiave o genere di TMDB (themoviedb.org/…), o una lista MDBList (mdblist.com/lists/…).',
+    listNoteWeb:
+      'Una lista, collezione, persona, casa di produzione, rete, parola chiave o genere di TMDB (themoviedb.org/…). Le liste MDBList funzionano nelle app Android, Android TV, iPhone e iPad.',
+    linkBad: 'Questo non è un link di TMDB o MDBList.',
+    linkMdbHere:
+      'Le liste MDBList funzionano nelle app Android, Android TV, iPhone e iPad: mdblist.com non le fa leggere ai browser né ai TV Samsung e LG.',
+    linkNotList: 'Questa pagina di {site} non è una lista.',
+    linkSite: 'MonkTV non può leggere le liste di {site}. Incolla invece un link di TMDB o MDBList.',
+    linkGone: 'Non c’è niente a questo link, oppure la lista è privata.',
     addRowGo: 'Aggiungi riga',
     rowAdded: 'Riga aggiunta: {name}',
     langNames: {

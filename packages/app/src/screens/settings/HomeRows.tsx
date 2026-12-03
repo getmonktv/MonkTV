@@ -1,10 +1,19 @@
 // Settings › Home: Home's rows in the user's order (built-in ones can be moved, the user's own can also be edited and
-// removed), and the page that makes a row: TMDB filters or a public list link, checked by a preview that must show a
-// title before the row is saved. Previews and choices are catalog (metadata) requests, never a stream.
+// removed), and the page that makes a row: TMDB filters, or a pasted link whose kind comes from the link itself (a TMDB
+// page or an MDBList list, read with the app's own TMDB key: never a key of the user's), checked by a preview that must
+// show a title before the row is saved. Previews and choices are catalog (metadata) requests, never a stream.
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { KeyboardAvoidingView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { parseListLink, type MediaType, type Option, type RowDef, type Title } from '@monktv/catalog';
+import {
+  parseListLink,
+  type Catalog,
+  type ListLink,
+  type MediaType,
+  type Option,
+  type RowDef,
+  type Title,
+} from '@monktv/catalog';
 import { useLang } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { nav } from '../../nav';
@@ -233,11 +242,25 @@ type Choice = 'genre' | 'years' | 'language' | 'service' | 'order';
 
 const yearsKey = (y: Years | undefined): string => (y ? `${y.from ?? ''}-${y.to ?? ''}` : ANY);
 const linkOf = (def: RowDef): string =>
-  def.kind === 'tmdb-list'
-    ? `https://www.themoviedb.org/list/${def.id}`
+  def.kind === 'tmdb'
+    ? `https://www.themoviedb.org/${def.of}/${def.id}${def.type ? (def.type === 'movie' ? '/movie' : '/tv') : ''}`
     : def.kind === 'mdblist'
       ? `https://mdblist.com/lists/${def.path}`
       : '';
+/** Why a pasted link makes no row here, or undefined when it does (or nothing was pasted). */
+function linkProblem(
+  text: string,
+  link: ListLink | undefined,
+  t: SettingsStrings,
+  supports: Catalog['supports'],
+): string | undefined {
+  if (!text.trim()) return undefined;
+  if (!link) return t.linkBad;
+  if ('def' in link) return supports(link.def.kind) ? undefined : t.linkMdbHere;
+  // A page of a site it reads that is not a list, or a site it cannot read.
+  const why = link.site === 'TMDB' || link.site === 'MDBList' ? t.linkNotList : t.linkSite;
+  return why.replace(/\{site\}/g, link.site);
+}
 
 function discoverDef(f: Filters, region: string | undefined): RowDef {
   return {
@@ -338,31 +361,29 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
       c.abort();
     };
   };
-  // Filters: a preview once they rest. A checked link (an edited list row): at once.
+  // Filters: a preview once they rest. A read link: at once.
   useEffect(() => {
     if (!def) return undefined;
     return ask(def, key, kind === 'discover' ? PREVIEW_REST_MS : 0);
     // `def` is `key`'s value.
   }, [key, kind, catalog]);
 
-  const check = (): void => {
-    const d = parseListLink(link);
-    setLinkError(undefined);
-    if (!d || d.kind === 'discover') {
-      setChecked(undefined);
-      setLinkError(t.linkBad);
-      return;
-    }
-    if (!catalog.supports(d.kind)) {
-      setChecked(undefined);
-      setLinkError(t.linkMdbHere);
-      return;
-    }
+  // A link is read once it rests (at once on Return): its kind comes from the link itself.
+  const read = (): void => {
+    const parsed = parseListLink(link);
+    const problem = linkProblem(link, parsed, t, catalog.supports);
+    const d = !problem && parsed && 'def' in parsed ? parsed.def : undefined;
+    setLinkError(problem);
     // The same list again: its preview stays (or is asked again after a failure).
-    if (checked && JSON.stringify(checked) === JSON.stringify(d) && preview?.state === 'failed')
+    if (d && checked && JSON.stringify(checked) === JSON.stringify(d) && preview?.state === 'failed')
       ask(d, JSON.stringify(d), 0);
     setChecked(d);
   };
+  useEffect(() => {
+    if (kind !== 'link') return undefined;
+    const timer = setTimeout(read, PREVIEW_REST_MS);
+    return () => clearTimeout(timer);
+  }, [link, kind, catalog]);
 
   const shown = preview && preview.key === key ? preview : undefined;
   const ready = shown && shown.state === 'ready' && shown.titles.length > 0;
@@ -510,28 +531,23 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
               {line('order', t.order, sortName(t, filters.sort))}
             </>
           ) : (
-            <>
-              <TextField
-                label={t.listLink}
-                value={link}
-                onChangeText={(v) => {
-                  setLink(v);
-                  setLinkError(undefined);
-                  setChecked(undefined);
-                }}
-                keyboard="url"
-                placeholder="https://www.themoviedb.org/list/…"
-                returnKeyType="go"
-                focusKey="row-link"
-                testID="row-link"
-                note={catalog.supports('mdblist') ? t.listNote : t.listNoteWeb}
-                {...(linkError ? { error: linkError } : {})}
-                onSubmit={check}
-              />
-              <Actions>
-                <Button label={t.check} focusKey="row-check" testID="row-check" onPress={check} />
-              </Actions>
-            </>
+            <TextField
+              label={t.listLink}
+              value={link}
+              onChangeText={(v) => {
+                setLink(v);
+                setLinkError(undefined);
+                setChecked(undefined);
+              }}
+              keyboard="url"
+              placeholder="https://www.themoviedb.org/…"
+              returnKeyType="go"
+              focusKey="row-link"
+              testID="row-link"
+              note={catalog.supports('mdblist') ? t.listNote : t.listNoteWeb}
+              {...(linkError ? { error: linkError } : {})}
+              onSubmit={read}
+            />
           )}
           {show ? (
             <>

@@ -12,8 +12,9 @@ The rewrite is the only code: `apps/web`, `apps/native`, `packages/{app,player,p
 | Android phone/TV, iPhone/iPad | `expo export` bundles both: expo-image, the splash screen and the WebView in, Liquid Glass in iOS only, no web engines or DOM storage. Types of the native entries pass; `HttpSource.swift` parses with `swiftc -parse`. The owner builds and runs the native app on his iPhone (Dec 2026).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Not verified until he runs the checklist below: everything of phase 6 on a device (see the list under the table), the Swift changes of Dec 2026 (subtitle files, call/Siri interruption, single HLS variant), expo-image (needs `prebuild`), the phone preview box under mpv, the keyboard avoidance. The Kotlin changes (redirect reuse, Media3 logs off in release) and the Android TV banner were not built. No Gradle build since the rewrite; never run on an Android device. |
 | tvOS, desktop, VIDAA, Vega OS | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Not started.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
-Also not done or not verified: MDBList rows (native only; only the web refusal is tested), Stalker and Jellyfin only
-against mocks, no real TMDB, Cinemeta, MDBList or YouTube request in tests (the IPTV mock answers them).
+Also not done or not verified: MDBList rows on a device (native only; the loader runs against the mock's
+`/mdblist/`, the web refusal in e2e), Stalker and Jellyfin only against mocks, no real TMDB, Cinemeta, MDBList or
+YouTube request in tests (the IPTV mock answers them).
 
 **Not verified on any device (phase 6, Dec 2026):** Liquid Glass (tab bar, Back, sheets), the iOS edge swipe and the
 page kept below it (React `Activity` on Fabric), the sheet drag and grabber, the Android ripple, the M3 bar, the iOS
@@ -85,8 +86,10 @@ Nothing here counts as verified until he runs it. Live and film checks need his 
 7. Settings: iOS switches. Aspetto › Chiaro: white app, dark status bar, light keyboard in Search; OLED: black.
    iOS Settings › Accessibility › Display & Text Size › Reduce Transparency: frosted, still legible. Accessibility ›
    Motion › Reduce Motion: no slides, no autoplaying trailer, fades stay.
-8. Settings › Home: move a row; add a Filters row; add an MDBList link (e.g.
-   `https://mdblist.com/lists/linaspurinis/top-watched-movies-of-the-week`): it shows on Home after a restart.
+8. Settings › Home: move a row; add a Filters row; Incolla un link: paste a TMDB collection, person or studio link
+   (e.g. `https://www.themoviedb.org/collection/10-star-wars-collection`) and an MDBList link (e.g.
+   `https://mdblist.com/lists/linaspurinis/top-watched-movies-of-the-week`): each shows its posters and TMDB's name
+   with no key asked, and shows on Home after a restart.
 9. Movies 🔍 finds only movies. Add a source › Xtream panel: server, user and password on one page.
 10. A film with a trailer: after 2 s it plays muted in the box under the bar; Sound on works; Play → the trailer is
     gone before the film starts; backgrounding the app leaves no sound.

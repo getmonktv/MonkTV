@@ -17,8 +17,19 @@ const PROVIDERS_MAX = 30;
 const TRAILERS_MAX = 3;
 const MAX_PAGE = 500; // TMDB answers 400 above it
 const CAST_MAX = 20;
+const SLICE = 20; // titles per page of a TMDB page that comes in one answer (a collection, a person)
+/** The discover filter of a TMDB page that has no list of its own. */
+const DISCOVER = {
+  company: 'with_companies',
+  network: 'with_networks',
+  keyword: 'with_keywords',
+  genre: 'with_genres',
+} as const;
+/** TMDB's Talk and News genres: a person's appearances, not their work. */
+const APPEARANCES = [10767, 10763];
 
 type Kind = 'movie' | 'tv';
+type TmdbDef = Extract<RowDef, { kind: 'tmdb' }>;
 type Path = string | null | undefined;
 
 interface Item {
@@ -36,6 +47,7 @@ interface Item {
   overview?: string;
   vote_average?: number;
   vote_count?: number;
+  popularity?: number;
   genre_ids?: number[];
   genres?: { id: number; name?: string }[];
 }
@@ -91,6 +103,14 @@ interface List {
   name?: string;
   items?: Item[];
   total_pages?: number;
+}
+interface Collection {
+  name?: string;
+  parts?: Item[];
+}
+interface PersonDetail {
+  name?: string;
+  combined_credits?: { cast?: Item[]; crew?: Item[] };
 }
 interface Providers {
   results?: {
@@ -340,12 +360,60 @@ export function createTmdb(key: string, language: string): Catalog {
     };
   }
 
-  /** A list by its pages: titles mapped with the genre names known so far. */
-  async function listPage(id: number, p: number, signal: AbortSignal): Promise<{ name?: string; titles: Title[] }> {
+  /** One page of titles of a TMDB page, mapped with the genre names known so far: a list by its own pages; a
+   *  collection (in release order) and a person's credits (most popular first, without talk shows and news, where
+   *  they only appear) from one cached answer, 20 at a time; the others as discover pages, most popular first, both
+   *  types interleaved unless the link named one. */
+  async function tmdbPage(def: TmdbDef, p: number, signal: AbortSignal): Promise<Title[]> {
     askGenres();
-    const r = await get<List>(`list/${id}?${lp}&page=${p}`, signal);
-    if (r.total_pages !== undefined && p > r.total_pages) return { name: r.name, titles: [] };
-    return { name: r.name, titles: (r.items || []).map((x) => toTitle(x, undefined, genres || {})).filter(isTitle) };
+    const map = (items: Item[] | undefined, type?: MediaType): Title[] =>
+      (items || []).map((x) => toTitle(x, type, genres || {})).filter(isTitle);
+    const slice = (all: Title[]): Title[] => all.slice((p - 1) * SLICE, p * SLICE);
+    if (def.of === 'list') {
+      const r = await get<List>(`list/${def.id}?${lp}&page=${p}`, signal);
+      return r.total_pages !== undefined && p > r.total_pages ? [] : map(r.items);
+    }
+    if (def.of === 'collection') {
+      const r = await get<Collection>(`collection/${def.id}?${lp}`, signal);
+      const date = (x: Item): string => x.release_date || '9999';
+      return slice(
+        map(
+          (r.parts || []).slice().sort((a, b) => date(a).localeCompare(date(b))),
+          'movie',
+        ),
+      );
+    }
+    if (def.of === 'person') {
+      const r = await get<PersonDetail>(`person/${def.id}?${lp}&append_to_response=combined_credits`, signal);
+      const c = r.combined_credits || {};
+      const works = (c.cast || [])
+        .concat(c.crew || [])
+        .filter((x) => !(x.genre_ids || []).some((g) => APPEARANCES.indexOf(g) >= 0))
+        .sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+      // Someone who wrote and directed a film is credited twice.
+      const titles = map(works).filter((t) => !def.type || t.type === def.type);
+      return slice(titles.filter((t, i) => titles.findIndex((x) => x.id === t.id) === i));
+    }
+    const types: MediaType[] = def.of === 'network' ? ['series'] : def.type ? [def.type] : ['movie', 'series'];
+    const params = `&include_adult=false&sort_by=popularity.desc&${DISCOVER[def.of]}=${def.id}`;
+    const pages = await Promise.all(types.map((t) => page(`discover/${kindOf(t)}`, params, p, signal, t)));
+    return pages.length > 1 ? interleave(pages[0] as Title[], pages[1] as Title[]) : (pages[0] as Title[]);
+  }
+
+  /** A TMDB page's own name, in the catalog's language where TMDB has it (one more request for a company, a network
+   *  or a keyword; the others share the first page's answer or the genre lists). Rejects when there is no such page. */
+  async function tmdbName(def: TmdbDef, signal: AbortSignal): Promise<string | undefined> {
+    if (def.of === 'list') return (await get<List>(`list/${def.id}?${lp}&page=1`, signal)).name;
+    if (def.of === 'collection') return (await get<Collection>(`collection/${def.id}?${lp}`, signal)).name;
+    if (def.of === 'person')
+      return (await get<PersonDetail>(`person/${def.id}?${lp}&append_to_response=combined_credits`, signal)).name;
+    if (def.of !== 'genre') return (await get<{ name?: string }>(`${def.of}/${def.id}?${lp}`, signal)).name;
+    for (const k of def.type ? [kindOf(def.type)] : (['movie', 'tv'] as Kind[])) {
+      const r = await get<{ genres?: { id: number; name?: string }[] }>(`genre/${k}/list?${lp}`, signal);
+      const g = (r.genres || []).find((x) => x.id === def.id && x.name);
+      if (g) return g.name;
+    }
+    throw fail(`TMDB: no genre ${def.id}`, 404);
   }
 
   /** One page of an MDBList list: its TMDB ids filled in from TMDB (cached; a few at a time), the ones that fail
@@ -376,8 +444,7 @@ export function createTmdb(key: string, language: string): Catalog {
         def.type,
         `&include_adult=false&${discoverQuery(def, today())}`,
       );
-    if (def.kind === 'tmdb-list')
-      return { id, title: '', load: async (p, s) => (await listPage(def.id, p, s)).titles, cached: notKept };
+    if (def.kind === 'tmdb') return { id, title: '', load: (p, s) => tmdbPage(def, p, s), cached: notKept };
     if (!supports('mdblist')) return undefined;
     // A short page is the last: the pages after it are empty without a request.
     let last = Infinity;
@@ -497,7 +564,10 @@ export function createTmdb(key: string, language: string): Catalog {
     customRow,
     supports,
     async preview(def, signal) {
-      if (def.kind === 'tmdb-list') return listPage(def.id, 1, signal);
+      if (def.kind === 'tmdb') {
+        const [name, titles] = await Promise.all([tmdbName(def, signal), tmdbPage(def, 1, signal)]);
+        return { ...(name ? { name } : {}), titles };
+      }
       if (def.kind === 'mdblist') {
         if (!supports('mdblist')) throw fail('MDBList: not readable here', 501);
         return { titles: (await mdbPage(def.path, 1, signal)).titles };

@@ -101,6 +101,18 @@ export function moveName(order: readonly string[], name: string, to: 'top' | 1 |
 
 const KEY = 'app:settings';
 
+/** Rows saved before a row could show any TMDB page: `{ kind: 'tmdb-list', id }` is a TMDB list. */
+function upgradeHome(home: HomePrefs): HomePrefs {
+  if (!home.custom) return home;
+  return {
+    ...home,
+    custom: home.custom.map((c) => {
+      const old = c.def as RowDef | { kind: 'tmdb-list'; id: number };
+      return old.kind === 'tmdb-list' ? { ...c, def: { kind: 'tmdb', of: 'list', id: old.id } } : c;
+    }),
+  };
+}
+
 export interface SettingsStore extends StoreApi<Settings & { loaded: boolean }> {
   load(): Promise<void>;
   update(patch: Partial<Settings>): void;
@@ -137,7 +149,12 @@ export function createSettings(kv: Kv, onPreferences?: (p: Preferences) => void,
       } catch {
         /* storage blocked: defaults */
       }
-      store.setState({ ...DEFAULT_SETTINGS, ...saved, loaded: true });
+      store.setState({
+        ...DEFAULT_SETTINGS,
+        ...saved,
+        ...(saved && saved.home ? { home: upgradeHome(saved.home) } : {}),
+        loaded: true,
+      });
       // Locked again at every start while a PIN is set.
       if (store.getState().pin) store.setState({ showAdult: false });
       apply(store.getState());

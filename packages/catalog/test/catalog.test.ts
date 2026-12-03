@@ -1,7 +1,15 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-ignore -- plain ESM module without types
 import { startMock } from '../../../tests/iptv-mock/server.mjs';
-import { createCatalog, parseListLink, type Catalog, type CatalogStore, type RowDef } from '../src/index';
+import {
+  createCatalog,
+  parseListLink,
+  type Catalog,
+  type CatalogStore,
+  type MediaType,
+  type RowDef,
+  type TmdbPage,
+} from '../src/index';
 import { discoverQuery, pickTrailers } from '../src/tmdb';
 
 // platform.fetch goes to the mock; `local` answers the routes the mock does not have, `patch` edits a mock answer.
@@ -25,6 +33,7 @@ vi.mock('@monktv/platform', () => ({
 const KEY = 'tmdb-test-key';
 const TMDB = 'https://api.themoviedb.org/3/';
 const CINE = 'https://v3-cinemeta.strem.io/';
+const MDB = 'https://mdblist.com/';
 let m: { url: string; close(): Promise<void>; reset(): void };
 let urls: string[];
 let prefix: string;
@@ -33,7 +42,7 @@ let patch: ((path: string, json: any) => any) | undefined;
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
-const pathOf = (u: string): string => u.replace(TMDB, '').replace(CINE, '').split('?')[0] as string;
+const pathOf = (u: string): string => u.replace(TMDB, '').replace(CINE, '').replace(MDB, '').split('?')[0] as string;
 const signal = (): AbortSignal => new AbortController().signal;
 
 beforeAll(async () => {
@@ -55,7 +64,10 @@ beforeEach(() => {
     const p = pathOf(u);
     if (p in local) return json(local[p]);
     const res = await fetch(
-      u.replace(TMDB, `${m.url}${prefix}/tmdb/3/`).replace(CINE, `${m.url}${prefix}/cinemeta/`),
+      u
+        .replace(TMDB, `${m.url}${prefix}/tmdb/3/`)
+        .replace(CINE, `${m.url}${prefix}/cinemeta/`)
+        .replace(MDB, `${m.url}${prefix}/mdblist/`),
       i,
     );
     return patch && res.ok ? json(patch(p, await res.json())) : res;
@@ -565,6 +577,13 @@ describe('custom rows and typed search (items 6, 8)', () => {
     sort: 'popular',
     ...o,
   });
+  const notGenres = (p: string): boolean => p.indexOf('genre/') !== 0;
+  const page = (of: TmdbPage, id: number, type?: MediaType): Extract<RowDef, { kind: 'tmdb' }> => ({
+    kind: 'tmdb',
+    of,
+    id,
+    ...(type ? { type } : {}),
+  });
   it('discoverQuery', () => {
     const T = '2026-12-02';
     expect(discoverQuery(disc({ genre: 35 }), T)).toBe('with_genres=35&sort_by=popularity.desc&vote_count.gte=20');
@@ -598,65 +617,146 @@ describe('custom rows and typed search (items 6, 8)', () => {
       '18',
       'vote_average.desc',
     ]);
-    const list = c.customRow('c-2', { kind: 'tmdb-list', id: 7001 })!;
+    const list = c.customRow('c-2', page('list', 7001))!;
     const p1 = await list.load(1, signal());
     expect(p1.length).toBe(20);
     expect(new Set(p1.map((t) => t.type))).toEqual(new Set(['movie', 'series']));
     expect((await list.load(2, signal())).length).toBe(10);
     expect(await list.load(3, signal())).toEqual([]);
-    const pv = await c.preview({ kind: 'tmdb-list', id: 7001 }, signal());
+    urls = [];
+    const pv = await createCatalog({ tmdbKey: KEY, language: 'it-IT' }).preview(page('list', 7001), signal());
     expect(pv.name).toBe('Mock list');
-    expect((await c.preview({ kind: 'tmdb-list', id: 9999 }, signal()).catch((e) => e)).status).toBe(404);
+    // The name comes with the first page: one request (beside the genre names), with the app's key.
+    expect(urls.map(pathOf).filter(notGenres)).toEqual(['list/7001']);
+    expect(new URL(urls[0]!).searchParams.get('api_key')).toBe(KEY);
+    expect((await c.preview(page('list', 9999), signal()).catch((e) => e)).status).toBe(404);
     expect((await c.preview(disc({}), signal())).titles.length).toBeGreaterThan(0);
   });
 
-  it('MDBList: paged refs filled from TMDB, failed ones dropped, a short page ends it; not where browser rules apply', async () => {
-    const MDB = 'https://mdblist.com/lists/';
-    const asked: string[] = [];
-    const via = h.fetch;
-    h.fetch = (u, i) => {
-      if (u.indexOf(MDB) !== 0) return via(u, i);
-      asked.push(u.slice(MDB.length));
-      const offset = Number(new URL(u).searchParams.get('offset'));
-      const refs =
-        offset === 0
-          ? Array.from({ length: 20 }, (_, k) =>
-              k === 3
-                ? { id: 999999999, mediatype: 'movie' }
-                : k % 2
-                  ? { id: 200003, mediatype: 'show' }
-                  : { id: 10003, mediatype: 'movie' },
-            )
-          : [{ id: 10006, mediatype: 'movie' }];
-      return Promise.resolve(json(refs));
-    };
+  it('TMDB pages: a collection in release order, a person by popularity, the others as discover; named by TMDB', async () => {
+    const c = tmdb();
+    const saga = c.customRow('c-1', page('collection', 7101))!;
+    const films = await saga.load(1, signal());
+    expect(films.map((t) => [t.type, t.year])).toEqual([2000, 2010, 2020, 2030, 2040].map((y) => ['movie', y]));
+    expect(await saga.load(2, signal())).toEqual([]);
+    urls = [];
+    expect((await tmdb().preview(page('collection', 7101), signal())).name).toBe('Mock saga');
+    expect(urls.map(pathOf).filter(notGenres)).toEqual(['collection/7101']);
+
+    // A person: cast and crew once each, without the talk show they appear in; 20 a page, from one request.
+    urls = [];
+    const person = c.customRow('c-2', page('person', 7201))!;
+    const w1 = await person.load(1, signal());
+    const w2 = await person.load(2, signal());
+    const all = w1.concat(w2);
+    expect([w1.length, w2.length]).toEqual([20, 4]);
+    expect(new Set(all.map((t) => t.id)).size).toBe(24);
+    expect(all.some((t) => t.name === 'Late Night Mock')).toBe(false);
+    expect(await person.load(3, signal())).toEqual([]);
+    expect(urls.map(pathOf).filter((x) => x === 'person/7201').length).toBe(1);
+    expect(new URL(urls.find((x) => pathOf(x) === 'person/7201')!).searchParams.get('append_to_response')).toBe(
+      'combined_credits',
+    );
+    const series = await c.customRow('c-3', page('person', 7201, 'series'))!.load(1, signal());
+    expect([series.length, [...new Set(series.map((t) => t.type))]]).toEqual([6, ['series']]);
+    expect((await c.preview(page('person', 7201), signal())).name).toBe('Mock Person');
+
+    // A company: films and series interleaved, most popular first; one type when the link names it.
+    urls = [];
+    const studio = await c.preview(page('company', 7301), signal());
+    expect(studio.name).toBe('Mock Studios');
+    expect(studio.titles.slice(0, 2).map((t) => t.type)).toEqual(['movie', 'series']);
+    const asked = urls.filter((x) => pathOf(x).indexOf('discover/') === 0).map((x) => new URL(x));
+    expect(
+      asked.map((x) => [pathOf(x.href), x.searchParams.get('with_companies'), x.searchParams.get('sort_by')]),
+    ).toEqual([
+      ['discover/movie', '7301', 'popularity.desc'],
+      ['discover/tv', '7301', 'popularity.desc'],
+    ]);
+    urls = [];
+    await c.customRow('c-4', page('company', 7301, 'movie'))!.load(2, signal());
+    expect(urls.map(pathOf)).toEqual(['discover/movie']);
+
+    // A network airs series; a keyword; a genre named from the genre list, in the catalog's language.
+    urls = [];
+    const net = await c.preview(page('network', 7401), signal());
+    expect([net.name, [...new Set(net.titles.map((t) => t.type))]]).toEqual(['Mock Network', ['series']]);
+    const discovered = urls.filter((x) => pathOf(x).indexOf('discover/') === 0);
+    expect(discovered.map((x) => [pathOf(x), new URL(x).searchParams.get('with_networks')])).toEqual([
+      ['discover/tv', '7401'],
+    ]);
+    expect((await c.preview(page('keyword', 7501, 'movie'), signal())).name).toBe('mock keyword');
+    const comedy = (await c.genres('movie', signal())).find((g) => g.id === 35)!;
+    urls = [];
+    const genre = await c.preview(page('genre', 35, 'movie'), signal());
+    expect([genre.name, genre.titles.length > 0]).toEqual([comedy.name, true]);
+    expect(new URL(urls.find((x) => pathOf(x) === 'discover/movie')!).searchParams.get('with_genres')).toBe('35');
+
+    // No such page.
+    for (const missing of [page('company', 1), page('person', 2), page('collection', 3), page('genre', 999999)])
+      expect((await c.preview(missing, signal()).catch((e) => e)).status).toBe(404);
+  });
+
+  it('MDBList: keyless public JSON, paged, filled from TMDB (failed ones dropped); a short page ends it; not where browser rules apply', async () => {
     const c = tmdb();
     expect(c.supports('mdblist')).toBe(true);
-    const row = c.customRow('c-3', { kind: 'mdblist', path: 'u/s' })!;
+    const row = c.customRow('c-3', { kind: 'mdblist', path: 'mock/top-mock-titles' })!;
     const p1 = await row.load(1, signal());
-    expect(p1.length).toBe(19);
-    expect(p1[1]!.type).toBe('series');
-    expect((await row.load(2, signal())).map((t) => t.id)).toEqual(['tmdb:movie:10006']);
+    expect(p1.length).toBe(18);
+    expect(p1.slice(0, 2).map((t) => t.type)).toEqual(['movie', 'series']);
+    expect((await row.load(2, signal())).length).toBe(4);
     expect(await row.load(3, signal())).toEqual([]);
-    expect(asked).toEqual(['u/s/json?limit=20&offset=0', 'u/s/json?limit=20&offset=20']);
+    expect(urls.filter((x) => x.indexOf(MDB) === 0).map((x) => x.slice(MDB.length))).toEqual([
+      'lists/mock/top-mock-titles/json?limit=20&offset=0',
+      'lists/mock/top-mock-titles/json?limit=20&offset=20',
+    ]);
+    expect((await c.preview({ kind: 'mdblist', path: 'mock/top-mock-titles' }, signal())).titles.length).toBe(18);
+    expect((await c.preview({ kind: 'mdblist', path: 'mock/nope' }, signal()).catch((e) => e)).status).toBe(404);
     h.webSecurity = true;
     const web = tmdb();
     expect(web.supports('mdblist')).toBe(false);
-    expect(web.supports('tmdb-list')).toBe(true);
-    expect(web.customRow('c-3', { kind: 'mdblist', path: 'u/s' })).toBeUndefined();
+    expect(web.supports('tmdb')).toBe(true);
+    expect(web.customRow('c-3', { kind: 'mdblist', path: 'mock/top-mock-titles' })).toBeUndefined();
+    const refused = await web.preview({ kind: 'mdblist', path: 'mock/top-mock-titles' }, signal()).catch((e) => e);
+    expect(refused.status).toBe(501);
   });
 
-  it('parseListLink', () => {
-    expect(parseListLink('https://www.themoviedb.org/list/1-the-marvel-universe')).toEqual({
-      kind: 'tmdb-list',
-      id: 1,
-    });
-    expect(parseListLink('https://www.themoviedb.org/it/list/1')).toEqual({ kind: 'tmdb-list', id: 1 });
-    expect(parseListLink(' 1 ')).toEqual({ kind: 'tmdb-list', id: 1 });
-    expect(parseListLink('https://mdblist.com/lists/u/s')).toEqual({ kind: 'mdblist', path: 'u/s' });
-    expect(parseListLink('https://mdblist.com/lists/u/s/json?x=1')).toEqual({ kind: 'mdblist', path: 'u/s' });
-    for (const bad of ['https://mdblist.com/', 'abc', 'http://panel.example:8080/get.php?username=a&password=b'])
-      expect(parseListLink(bad)).toBeUndefined();
+  it('parseListLink: every TMDB page, a language, a slug, a type; MDBList; the sites it cannot read; the rest', () => {
+    const at = (of: TmdbPage, id: number, type?: MediaType) => ({ def: page(of, id, type) });
+    const cases: [string, unknown][] = [
+      ['https://www.themoviedb.org/list/1-the-marvel-universe', at('list', 1)],
+      ['https://www.themoviedb.org/it/list/1', at('list', 1)],
+      ['themoviedb.org/en-US/list/8236?language=it', at('list', 8236)],
+      ['https://www.themoviedb.org/list/8236/movie', at('list', 8236)],
+      [' 1 ', at('list', 1)],
+      ['https://www.themoviedb.org/collection/10-star-wars-collection', at('collection', 10)],
+      ['https://www.themoviedb.org/collection/10-star-wars-collection/tv', at('collection', 10)],
+      ['https://www.themoviedb.org/company/420-marvel-studios/movie', at('company', 420, 'movie')],
+      ['https://www.themoviedb.org/company/420', at('company', 420)],
+      ['https://www.themoviedb.org/network/213-netflix/tv', at('network', 213)],
+      ['https://www.themoviedb.org/it-IT/person/287-brad-pitt', at('person', 287)],
+      ['http://themoviedb.org/person/287-brad-pitt/tv/', at('person', 287, 'series')],
+      ['https://www.themoviedb.org/keyword/9715-superhero/movie#top', at('keyword', 9715, 'movie')],
+      ['https://WWW.TheMovieDB.org/genre/35-comedy/tv', at('genre', 35, 'series')],
+      ['https://mdblist.com/lists/u/s', { def: { kind: 'mdblist', path: 'u/s' } }],
+      ['mdblist.com/lists/u/s/json?x=1', { def: { kind: 'mdblist', path: 'u/s' } }],
+      ['https://www.themoviedb.org/movie/603-the-matrix', { site: 'TMDB' }],
+      ['https://www.themoviedb.org/list/abc', { site: 'TMDB' }],
+      ['https://www.themoviedb.org/list/0', { site: 'TMDB' }],
+      ['https://mdblist.com/', { site: 'MDBList' }],
+      ['https://trakt.tv/users/u/lists/l', { site: 'Trakt' }],
+      ['https://app.trakt.tv/lists/123', { site: 'Trakt' }],
+      ['https://simkl.com/lists/12', { site: 'Simkl' }],
+      ['https://m.imdb.com/list/ls000000001/', { site: 'IMDb' }],
+      ['https://letterboxd.com/u/list/l/', { site: 'Letterboxd' }],
+      ['https://boxd.it/abc', { site: 'Letterboxd' }],
+      ['abc', undefined],
+      ['0', undefined],
+      ['', undefined],
+      ['https://notthemoviedb.org/list/1', undefined],
+      ['http://panel.example:8080/get.php?username=a&password=b', undefined],
+    ];
+    for (const [text, want] of cases) expect([text, parseListLink(text)]).toEqual([text, want]);
   });
 
   it('choices: genres, streaming services of the region (best known first), the region', async () => {

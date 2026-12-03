@@ -93,11 +93,12 @@ export interface Catalog {
   /** A row the user made. undefined: this provider cannot make it (Cinemeta: none; MDBList where browser rules
    *  apply). Synchronous; loads lazily, a page at a time; its first page is kept like the built-in rows, under `id`. */
   customRow(id: string, def: RowDef): Row | undefined;
-  /** Whether rows of this kind work in this build: false for every kind on Cinemeta; 'mdblist' false where
-   *  `platform.webSecurity` (MDBList sends no CORS headers). */
+  /** Whether rows of this kind work in this build: false for every kind on Cinemeta (TMDB pages and MDBList lists
+   *  are TMDB titles); 'mdblist' false where `platform.webSecurity` (MDBList sends no CORS headers). */
   supports(kind: RowDef['kind']): boolean;
-  /** The row form's check and preview: the list's own name (TMDB list) and its first page. Throws CatalogError
-   *  (404: no such list, or a private one). A metadata request: never a stream. */
+  /** The row form's check and preview: the page's own name in the catalog's language (a TMDB page: the list, the
+   *  collection, the person, the company…) and its first page. Throws CatalogError (404: no such page, or a private
+   *  list). Metadata requests with the catalog's own key: never a stream, never a key of the user's. */
   preview(def: RowDef, signal: AbortSignal): Promise<{ name?: string; titles: Title[] }>;
   /** The row form's choices, localized: genres of a type. [] when the provider has none. */
   genres(type: MediaType, signal: AbortSignal): Promise<Option[]>;
@@ -123,12 +124,31 @@ export type RowDef =
       provider?: { id: number; region: string };
       sort: 'popular' | 'rated' | 'newest';
     }
-  | { kind: 'tmdb-list'; id: number }
+  | {
+      kind: 'tmdb';
+      /** Which TMDB page: themoviedb.org/<of>/<id>. */
+      of: TmdbPage;
+      id: number;
+      /** A company's, keyword's, genre's or person's /movie or /tv: only that type. Absent: both (a list: its own
+       *  mix; a network: series; a collection: films). */
+      type?: MediaType;
+    }
   | {
       kind: 'mdblist';
       /** 'user/slug' as in mdblist.com/lists/user/slug */
       path: string;
     };
+
+/** TMDB pages a row can show: a user's list, a collection (a saga), a person's films and series, and what a company
+ *  made, a network aired, a keyword or a genre has (most popular first). */
+export type TmdbPage = 'list' | 'collection' | 'company' | 'network' | 'person' | 'keyword' | 'genre';
+
+/** What a pasted link is (`parseListLink`): a row this app can make, or the list site it comes from when it cannot
+ *  (TMDB or MDBList: a page that is not a list; Trakt needs an app id this app does not have, Simkl a login, IMDb
+ *  and Letterboxd have no public API). */
+export type ListLink =
+  | { def: Exclude<RowDef, { kind: 'discover' }> }
+  | { site: 'TMDB' | 'MDBList' | 'Trakt' | 'Simkl' | 'IMDb' | 'Letterboxd' };
 
 /** A choice of the row form (a genre, a streaming service). */
 export interface Option {

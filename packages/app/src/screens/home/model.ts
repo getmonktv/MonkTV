@@ -197,13 +197,13 @@ export function yearsLabel(y: Years, lang: Lang): string {
 }
 
 /** The name a new row gets until the user types one: its choices joined (service · genre · years · language), else
- *  "Most popular series"; a list's own name, or an MDBList slug in sentence case. */
+ *  "Most popular series"; a TMDB page's own name, or an MDBList slug in sentence case. */
 export function defaultRowName(
   def: RowDef,
   names: { genre?: string; provider?: string; list?: string },
   lang: Lang,
 ): string {
-  if (def.kind === 'tmdb-list') return names.list || String(def.id);
+  if (def.kind === 'tmdb') return names.list || String(def.id);
   if (def.kind === 'mdblist') {
     if (names.list) return names.list;
     const slug = (def.path.split('/')[1] || def.path).replace(/[-_]+/g, ' ').trim();

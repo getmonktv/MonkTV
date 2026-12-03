@@ -1,8 +1,8 @@
-// Home as a user meets it: rows in the user's order (moved, reset), rows of their own (TMDB filters, a TMDB list link,
-// an MDBList link refused on the web), the hero picked per visit (a phone swipes through the visit's heroes; a restart
-// picks another), the TV heading of the focused row, Continue watching with the title logo and the minutes left, a
-// title taken off Continue watching (a held finger, a held OK), the billboard's skeleton, and the launch screen.
-// Offline against the mocks.
+// Home as a user meets it: rows in the user's order (moved, reset), rows of their own (TMDB filters, pasted TMDB links:
+// a list, a person, a collection, a studio; an MDBList link refused on the web), the hero picked per visit (a phone
+// swipes through the visit's heroes; a restart picks another), the TV heading of the focused row, Continue watching with
+// the title logo and the minutes left, a title taken off Continue watching (a held finger, a held OK), the billboard's
+// skeleton, and the launch screen. Offline against the mocks.
 import { expect, test, type Page } from '@playwright/test';
 import { focusedTestId, mock, openApp, openSection, press, shot } from './helpers';
 
@@ -281,7 +281,7 @@ test.describe('phone', () => {
     expect((await homeRows(page)).filter((r) => r.indexOf('c-') === 0)).toEqual([]);
   });
 
-  test('H3. @phone a list link: a TMDB list is checked and added; MDBList is for the apps; a missing list', async ({
+  test('H3. @phone a pasted link: its kind from the link, no key asked; a TMDB list is added; MDBList is for the apps', async ({
     page,
   }) => {
     await openApp(page);
@@ -289,20 +289,28 @@ test.describe('phone', () => {
     await page.getByTestId('settings-home-add').click();
     await page.getByTestId('row-kind-link').click();
     const link = page.getByTestId('row-link');
+    const form = page.getByTestId('settings-row-form');
     await expect(link).toBeVisible();
+    await expect(form).toContainText('MDBList lists work in the Android, Android TV, iPhone and iPad apps.');
     await expect(page.getByTestId('row-go')).toHaveCSS('opacity', '0.5');
+    // Read once the text rests: no button to press.
     await link.fill('https://mdblist.com/lists/someone/top-watched-movies');
-    await page.getByTestId('row-check').click();
-    await expect(page.getByTestId('settings-row-form')).toContainText('MDBList lists work in the Android and iOS apps');
+    await expect(form).toContainText('mdblist.com does not let browsers or Samsung and LG TVs read them');
+    await shot(page, 'H3-link-mdblist-web');
     await link.fill('not a list');
-    await page.getByTestId('row-check').click();
-    await expect(page.getByTestId('settings-row-form')).toContainText('This is not a TMDB or MDBList list link.');
+    await expect(form).toContainText('This is not a TMDB or MDBList link.');
+    await link.fill('https://trakt.tv/users/someone/lists/favourites');
+    await expect(form).toContainText('MonkTV cannot read Trakt lists. Paste a TMDB or MDBList link instead.');
+    await link.fill('https://www.themoviedb.org/movie/603-the-matrix');
+    await expect(form).toContainText('This TMDB page is not a list.');
     await link.fill('https://www.themoviedb.org/list/9999');
-    await page.getByTestId('row-check').click();
-    await expect(page.getByTestId('row-preview-failed')).toContainText('This list was not found, or it is private.');
+    await expect(page.getByTestId('row-preview-failed')).toContainText(
+      'Nothing was found at this link, or the list is private.',
+    );
     await expect(page.getByTestId('row-go')).toHaveCSS('opacity', '0.5');
-    await link.fill('https://www.themoviedb.org/list/7001-mock');
-    await page.getByTestId('row-check').click();
+    // Return reads it at once.
+    await link.fill('https://www.themoviedb.org/it/list/7001-mock');
+    await link.press('Enter');
     await expect(page.getByTestId('row-preview')).toBeVisible();
     await expect(page.getByTestId('row-name')).toHaveValue('Mock list');
     await page.getByTestId('row-style-wide').click();
@@ -316,6 +324,37 @@ test.describe('phone', () => {
     await expect(page.getByTestId(`card-home-${id}-0`)).toBeVisible();
     const box = (await page.getByTestId(`card-home-${id}-0`).boundingBox())!;
     expect(box.width).toBeGreaterThan(200);
+  });
+
+  test('H3b. @phone a TMDB person, collection or studio link makes a row named by TMDB, shown on Home', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await openHomeRows(page);
+    for (const [url, name] of [
+      ['https://www.themoviedb.org/it/person/7201-mock-person', 'Mock Person'],
+      ['themoviedb.org/collection/7101-mock-saga', 'Mock saga'],
+      ['https://www.themoviedb.org/company/7301-mock-studios/movie', 'Mock Studios'],
+    ]) {
+      await page.getByTestId('settings-home-add').click();
+      await page.getByTestId('row-kind-link').click();
+      await page.getByTestId('row-link').fill(url!);
+      await expect(page.getByTestId('row-preview')).toBeVisible();
+      await expect(page.getByTestId('row-name')).toHaveValue(name!);
+      if (name === 'Mock Person') await shot(page, 'H3b-person-link');
+      await page.getByTestId('row-go').click();
+      await expect(rowLine(page, name!)).toBeVisible();
+    }
+    await page.getByTestId('menu-home').click();
+    await expect(page.getByText('Row added: Mock Studios')).toHaveCount(0, { timeout: 10_000 });
+    const ids = (await homeRows(page)).filter((r) => r.indexOf('c-') === 0);
+    expect(ids.length).toBe(3);
+    // A new row goes first among the rows: the last one added is at the top.
+    for (const [k, name] of ['Mock Studios', 'Mock saga', 'Mock Person'].entries()) {
+      await expect(page.getByTestId(`row-${ids[k]}`)).toContainText(name);
+      await expect(page.getByTestId(`card-home-${ids[k]}-0`)).toBeVisible();
+    }
+    await shot(page, 'H3b-home');
   });
 
   test('H4. @phone the hero: a swipe turns the page and its dot, Play follows it, a restart picks another', async ({
@@ -542,6 +581,21 @@ test.describe('TV size', () => {
     await press(page, 'ArrowDown', 1, 250);
     expect(await focusedTestId(page)).toBe('row-genre');
     await shot(page, 'H7-tv-row-form');
+    // A link typed with the remote's keyboard (OK opens the field, Return reads it), then the controls below it.
+    await press(page, 'ArrowUp', 2, 250);
+    expect(await focusedTestId(page)).toBe('row-kind-discover');
+    await press(page, 'ArrowRight', 1, 250);
+    await press(page, 'Enter', 1, 400);
+    await press(page, 'ArrowDown', 1, 250);
+    await press(page, 'Enter', 1, 300);
+    await expect(page.getByTestId('row-link')).toBeFocused();
+    await page.keyboard.type('themoviedb.org/collection/7101');
+    await press(page, 'Enter', 1, 300);
+    await expect(page.getByTestId('row-preview')).toBeVisible();
+    await expect(page.getByTestId('row-name')).toHaveValue('Mock saga');
+    await press(page, 'ArrowDown', 1, 250);
+    expect(await focusedTestId(page)).toMatch(/^row-style-/);
+    await shot(page, 'H7-tv-row-link');
     await press(page, 'Escape', 1, 600);
     await expect(page.getByTestId('settings-row-form')).toHaveCount(0);
     await expect(page.getByTestId('settings-home')).toBeVisible();

@@ -367,6 +367,51 @@ const PROVIDERS = [
 ];
 /** The one public list the mock knows: 30 titles over 2 pages. */
 const LIST_ID = 7001;
+/** The other TMDB pages the mock knows (a row from a link): a collection, a person, a company, a network, a keyword. */
+const PAGE_IDS = { collection: 7101, person: 7201, company: 7301, network: 7401, keyword: 7501 };
+const PAGE_NAMES = {
+  collection: 'Mock saga',
+  person: 'Mock Person',
+  company: 'Mock Studios',
+  network: 'Mock Network',
+  keyword: 'mock keyword',
+};
+
+/** A person's combined credits: 24 films and series (cast, then crew repeating 2 of them), and a talk show they
+ *  appear in, the most popular of all. */
+function credits(cat) {
+  const cast = [];
+  for (let k = 0; k < 18; k++)
+    cast.push(
+      k % 3 === 2
+        ? { ...seriesRow(cat, k * 2), media_type: 'tv', character: 'Lead' }
+        : { ...workRow(cat, k * 11 + 3), media_type: 'movie', character: 'Lead' },
+    );
+  cast.push({ ...tvRow(990001, 'Late Night Mock', 2020, 7), genre_ids: [10767], popularity: 999, media_type: 'tv' });
+  const crew = [cast[0], cast[1]].concat(
+    Array.from({ length: 6 }, (_, k) => ({ ...workRow(cat, k * 13 + 250), media_type: 'movie', job: 'Director' })),
+  );
+  return { cast, crew };
+}
+
+/** MDBList's public '<list>/json' (path after '/mdblist/'): refs with TMDB ids, paged by limit and offset. The one list
+ *  it knows, lists/mock/top-mock-titles, has 25 films and series; every 7th ref is an id TMDB does not have. */
+export function mdblist(cat, path, q) {
+  if (!/^lists\/mock\/top-mock-titles\/json$/.test(path))
+    return { status: 404, text: '<!DOCTYPE html><title>Page Not Found</title>' };
+  const refs = [];
+  for (let k = 0; k < 25; k++)
+    refs.push(
+      k % 7 === 6
+        ? { id: 999990 + k, rank: k + 1, title: `Gone ${k}`, mediatype: 'movie' }
+        : k % 2
+          ? { id: cat.tmdbOfSeries(k * 2), rank: k + 1, title: cat.seriesTitleOf(k * 2).title, mediatype: 'show' }
+          : { id: cat.tmdbOfWork(k * 5 + 1), rank: k + 1, title: cat.titleOf(k * 5 + 1).title, mediatype: 'movie' },
+    );
+  const offset = Math.max(0, Number(q.get('offset')) || 0);
+  const limit = Number(q.get('limit')) || refs.length;
+  return { status: 200, json: refs.slice(offset, offset + limit) };
+}
 
 /** TMDB v3 route: path after '/3/', query. Returns {status, json}. */
 export function tmdb(cat, path, q) {
@@ -470,9 +515,21 @@ export function tmdb(cat, path, q) {
       json: { id: LIST_ID, name: 'Mock list', page, items, total_pages: 2, total_results: 30, item_count: 30 },
     };
   }
+  if ((m = /^(collection|person|company|network|keyword)\/(\d+)$/.exec(path))) {
+    if (Number(m[2]) !== PAGE_IDS[m[1]]) return nf;
+    const json = { id: Number(m[2]), name: PAGE_NAMES[m[1]] };
+    // A saga's films, not in release order.
+    if (m[1] === 'collection')
+      json.parts = [40, 10, 30, 20, 0].map((w) => ({ ...workRow(cat, w), release_date: `${2000 + w}-05-01` }));
+    if (m[1] === 'person' && (app || '').split(',').indexOf('combined_credits') >= 0)
+      json.combined_credits = credits(cat);
+    return { status: 200, json };
+  }
   if ((m = /^discover\/(movie|tv)$/.exec(path))) {
     const page = Math.max(1, Number(q.get('page')) || 1);
-    const g = Math.max(0, GENRE_IDS.indexOf(Number(q.get('with_genres'))));
+    // A company, a network or a keyword starts its titles elsewhere; so does each genre.
+    const by = Number(q.get('with_companies') || q.get('with_networks') || q.get('with_keywords') || 0);
+    const g = by ? 9 + (by % 7) : Math.max(0, GENRE_IDS.indexOf(Number(q.get('with_genres'))));
     const results =
       m[1] === 'movie'
         ? listed(

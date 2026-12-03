@@ -10,7 +10,8 @@ packages/player    The only way to play. Owns the one-connection rule. Web and n
 packages/sources   One Source interface: Xtream, M3U, Stalker, Jellyfin, Stremio add-ons. Credentials, indexes, XMLTV,
                    guide search (`Guide.search`), `foldText`, `channelLabel`.
 packages/catalog   Public catalogs: TMDB (bundled key, user override) or Cinemeta (no key). User rows: TMDB filters,
-                   TMDB lists, MDBList lists (native only: MDBList sends no CORS headers).
+                   a pasted link (`parseListLink`): TMDB pages (list, collection, person, company, network, keyword,
+                   genre) with the app's key, MDBList lists by their keyless public JSON (native only: no CORS).
 packages/platform  Keys, lifecycle, network, keep-awake, storage (kv + secrets), fetch, locale, Picture and image
                    prefetch; the device's `look`, `Surface`, the animation kit (`animation`, `usePan`),
                    `setAppearance`, `ready()`. One entry per target.
@@ -49,12 +50,14 @@ Only by **package export conditions**, never by runtime checks on the platform o
   every TMDB translation, so a panel named in Italian matches an English app; on Cinemeta its `moviedb_id` and the
   year do.
 - **Home** shows its rows in the user's order (Settings › Home): built-in rows move but stay; the user's own rows
-  (TMDB filters, a TMDB or MDBList list, up to 20) are added, edited and removed. The first rows warm in that order
-  before the first frame. The hero is picked once per app start from the Top 10 and trending rows, never one of the
-  last 5 shown (kv `app:home:heroes`); phones swipe it as a pager of up to 6. A Continue watching card held 500 ms
-  (touch, or OK on a remote: a control with a long press presses on OK's release) offers "Remove from Continue
-  watching": the title leaves the row and keeps its progress; on a remote the focus goes to the card that took its
-  place.
+  (TMDB filters or a pasted link, up to 20) are added, edited and removed. A link is read when it rests, its kind
+  from the link itself (no type to pick, no key to ask the user for); its preview, named by TMDB, must show titles
+  before Add. Trakt, Simkl, IMDb and Letterboxd links are refused with a reason; without TMDB there are no own rows.
+  The first rows warm in that order before the first frame. The hero is picked once per app start from the Top 10 and
+  trending rows, never one of the last 5 shown (kv `app:home:heroes`); phones swipe it as a pager of up to 6. A
+  Continue watching card held 500 ms (touch, or OK on a remote: a control with a long press presses on OK's release)
+  offers "Remove from Continue watching": the title leaves the row and keeps its progress; on a remote the focus goes
+  to the card that took its place.
 - **Adding a source** starts with its kind (Xtream, M3U, Stalker, Jellyfin, Stremio, or any link):
   `SourceInput.kind` limits detection to that kind; "any link" detects every kind.
 - **Titles that no catalog knows** (home videos, provider-only series) are not shown.

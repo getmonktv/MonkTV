@@ -27,6 +27,19 @@ describe('settings', () => {
     expect(again.getState()).toMatchObject({ theme: 'light', motion: false, trailers: false, home });
   });
 
+  it('a TMDB list row saved before rows could show any TMDB page loads as a TMDB list', async () => {
+    const kv = testKv();
+    const list = { id: 'c-1', name: 'Mine', style: 'poster', def: { kind: 'tmdb-list', id: 7001 } };
+    const mdb = { id: 'c-2', name: 'Top', style: 'wide', def: { kind: 'mdblist', path: 'u/s' } };
+    await kv.set('app:settings', { home: { order: ['c-2', 'c-1'], custom: [list, mdb] } });
+    const s = createSettings(kv);
+    await s.load();
+    expect(s.getState().home).toEqual({
+      order: ['c-2', 'c-1'],
+      custom: [{ ...list, def: { kind: 'tmdb', of: 'list', id: 7001 } }, mdb],
+    });
+  });
+
   it('orders groups: the user order first, then the provider order; names no longer sent are dropped', () => {
     const names = ['News', 'Sport', 'Kids', 'Movies'];
     expect(orderNames(names, undefined)).toEqual(names);

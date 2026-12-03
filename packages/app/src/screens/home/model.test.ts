@@ -160,7 +160,7 @@ describe('texts', () => {
     const bare: RowDef = { kind: 'discover', type: 'series', sort: 'popular' };
     expect(defaultRowName(bare, {}, 'en')).toBe('Most popular series');
     expect(defaultRowName({ ...bare, type: 'movie', sort: 'newest' }, {}, 'it')).toBe('Film più recenti');
-    expect(defaultRowName({ kind: 'tmdb-list', id: 7001 }, { list: 'Mock list' }, 'en')).toBe('Mock list');
+    expect(defaultRowName({ kind: 'tmdb', of: 'list', id: 7001 }, { list: 'Mock list' }, 'en')).toBe('Mock list');
     expect(defaultRowName({ kind: 'mdblist', path: 'u/top-watched-movies' }, {}, 'it')).toBe('Top watched movies');
   });
 });

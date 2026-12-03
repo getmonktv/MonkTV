@@ -12,7 +12,7 @@
 //   expires after n requests to the edge: 401)
 // Routes: /get.php /player_api.php /xmltv.php (optionally under /panel), /live|movie|series|timeshift/U/P/…,
 // short /U/P/ID, /play/live.php, /streaming/timeshift.php, /hlsr/<seg>, /media/<file>, /stalker_portal/server/load.php,
-// /portal.php, /c/, /stalker_portal/c/, /lists/*.m3u, /tmdb/3/*, /cinemeta/*, /subs/*, /logos/*, /__stats, /__reset, /__drop[?down=<ms>],
+// /portal.php, /c/, /stalker_portal/c/, /lists/*.m3u, /tmdb/3/*, /mdblist/lists/*/json, /cinemeta/*, /subs/*, /logos/*, /__stats, /__reset, /__drop[?down=<ms>],
 // /youtube/iframe_api (a stand-in for YouTube's IFrame API: window.__ytMode = ok | error150-first | error153 |
 // never-ready) and /youtube/log?e=… (its beacons, logged as {cls: 'youtube', action}).
 // startMock() → {url, url2, httpsUrl, stats(), reset(), close()}; CLI: node tests/iptv-mock/server.mjs --scale user
@@ -677,6 +677,15 @@ export async function startMock(o = {}) {
         });
       const r = fx.tmdb(path.slice(8), q);
       return send(req, res, t, { status: r.status, json: r.json });
+    }
+    if (path.startsWith('/mdblist/')) {
+      log({ cls: 'mdblist' });
+      bump('mdblist');
+      // Like mdblist.com: no CORS header, so a browser cannot read it.
+      res.removeHeader('Access-Control-Allow-Origin');
+      res.removeHeader('Access-Control-Expose-Headers');
+      const r = fx.mdblist(path.slice(9), q);
+      return send(req, res, t, r.json ? { json: r.json } : { status: r.status, type: 'text/html', text: r.text });
     }
     if (path.startsWith('/cinemeta/')) {
       log({ cls: 'cinemeta' });
