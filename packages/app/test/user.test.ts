@@ -61,6 +61,29 @@ describe('user store', () => {
     expect(list[1]!.title!.genres).toEqual(['a', 'b', 'c']);
   });
 
+  it('a title taken off Continue watching stays off after a restart, keeps its progress and comes back when played', async () => {
+    const kv = testKv();
+    const user = createUser(kv, { writeMs: 10 });
+    vi.setSystemTime(1000);
+    user.setProgress(titleKey(series, 1, 1), 300, 3000, { title: series, season: 1, episode: 1 });
+    vi.setSystemTime(2000);
+    user.setProgress(titleKey(movie), 600, 6000, { title: movie });
+    vi.setSystemTime(3000);
+    user.setProgress(titleKey(series, 1, 2), 400, 3000, { title: series, season: 1, episode: 2 });
+    user.dismiss(series.id);
+    // Every episode goes: an older one does not take the newest one's place.
+    expect(user.continueWatching().map((e) => e.key)).toEqual([titleKey(movie)]);
+    expect(user.resumeAt(titleKey(series, 1, 2))).toBe(400);
+    expect(user.get(titleKey(series, 1, 2))!.watched).toBeFalsy();
+    await vi.advanceTimersByTimeAsync(10);
+    const again = createUser(kv);
+    await again.load();
+    expect(again.continueWatching().map((e) => e.key)).toEqual([titleKey(movie)]);
+    vi.setSystemTime(4000);
+    again.setProgress(titleKey(series, 1, 2), 450, 3000, { title: series, season: 1, episode: 2 });
+    expect(again.continueWatching().map((e) => e.key)).toEqual([titleKey(series, 1, 2), titleKey(movie)]);
+  });
+
   it('keeps channel favourites in the order they were added', () => {
     const user = createUser(testKv());
     vi.setSystemTime(1000);

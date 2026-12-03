@@ -101,6 +101,8 @@ export interface RowProps {
   minMount?: number;
   onFocusItem(rowId: string, pos: number): void;
   onPressItem(rowId: string, pos: number): void;
+  /** A held touch or OK on a card: its actions. Without it OK presses at once. */
+  onLongPressItem?(rowId: string, pos: number): void;
   onHoverItem?(rowId: string, pos: number): void;
   /** Called when the focus is a few cards from the end. */
   onEndReached?(rowId: string): void;
@@ -120,6 +122,7 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
     inset,
     onFocusItem,
     onPressItem,
+    onLongPressItem,
     onHoverItem,
     onEndReached,
   } = p;
@@ -157,6 +160,10 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
     [at, id, onFocusItem, onEndReached, step, count, visible],
   );
   const onPressCard = useCallback((pos: number) => onPressItem(id, pos), [id, onPressItem]);
+  const onLongPressCard = useMemo(
+    () => (onLongPressItem ? (pos: number) => onLongPressItem(id, pos) : undefined),
+    [id, onLongPressItem],
+  );
   const onHoverCard = useMemo(
     () => (onHoverItem ? (pos: number) => onHoverItem(id, pos) : undefined),
     [id, onHoverItem],
@@ -217,6 +224,7 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
           images={images && pos >= first - 1 && pos <= first + visible + 2}
           onFocusCard={onFocusCard}
           onPressCard={onPressCard}
+          {...(onLongPressCard ? { onLongPressCard } : {})}
           {...(onHoverCard ? { onHoverCard } : {})}
         />
       ))}

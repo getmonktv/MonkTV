@@ -1,7 +1,8 @@
 // Home as a user meets it: rows in the user's order (moved, reset), rows of their own (TMDB filters, a TMDB list link,
 // an MDBList link refused on the web), the hero picked per visit (a phone swipes through the visit's heroes; a restart
-// picks another), the TV heading of the focused row, Continue watching with the title logo and the minutes left, the
-// billboard's skeleton, and the launch screen. Offline against the mocks.
+// picks another), the TV heading of the focused row, Continue watching with the title logo and the minutes left, a
+// title taken off Continue watching (a held finger, a held OK), the billboard's skeleton, and the launch screen.
+// Offline against the mocks.
 import { expect, test, type Page } from '@playwright/test';
 import { focusedTestId, mock, openApp, openSection, press, shot } from './helpers';
 
@@ -112,6 +113,50 @@ async function seedContinue(page: Page): Promise<string> {
   ]);
   return s.name;
 }
+/** Continue watching with two titles: the series of seedContinue (newest, first) and a film after it. */
+async function seedTwo(page: Page): Promise<{ series: string; film: string }> {
+  const r = (await (
+    await fetch(`${mock()}/tmdb/3/movie/popular?api_key=tmdb-test-key&language=en-US&page=1`)
+  ).json()) as {
+    results: { id: number; title: string; backdrop_path?: string }[];
+  };
+  const m = r.results.find((x) => x.backdrop_path)!;
+  const series = await seedContinue(page);
+  const [episode] = (await getKv<object[]>(page, 'app:user'))!;
+  await putKv(page, 'app:user', [
+    episode,
+    {
+      key: `tmdb:movie:${m.id}`,
+      at: Date.now() - 60_000,
+      title: {
+        id: `tmdb:movie:${m.id}`,
+        type: 'movie',
+        tmdb: m.id,
+        name: m.title,
+        backdrop: `https://image.tmdb.org/t/p/w780${m.backdrop_path}`,
+      },
+      position: 1200,
+      duration: 6000,
+    },
+  ]);
+  return { series, film: m.title };
+}
+/** A finger held on an element for `ms` (the touches are dispatched: Playwright only taps). */
+async function holdTouch(page: Page, testId: string, ms = 800): Promise<void> {
+  const el = page.getByTestId(testId);
+  const box = (await el.boundingBox())!;
+  const t = { identifier: 1, clientX: box.x + box.width / 2, clientY: box.y + box.height / 3 };
+  await el.dispatchEvent('touchstart', { touches: [t], targetTouches: [t], changedTouches: [t] });
+  await page.waitForTimeout(ms);
+  await el.dispatchEvent('touchend', { touches: [], targetTouches: [], changedTouches: [t] });
+}
+/** OK held like a remote's: down, `ms`, up. */
+async function holdOk(page: Page, ms = 800): Promise<void> {
+  await page.keyboard.down('Enter');
+  await page.waitForTimeout(ms);
+  await page.keyboard.up('Enter');
+}
+
 /** The seeded logo draws (the other logos of the offline catalog fail, so names show). */
 async function logoArt(page: Page): Promise<void> {
   await page.context().route('https://image.tmdb.org/t/p/w500/seeded-logo.png', (r) =>
@@ -304,6 +349,44 @@ test.describe('phone', () => {
     await expect.poll(async () => (await getKv<string[]>(page, 'app:home:heroes'))?.length).toBe(before + 1);
   });
 
+  test('H8. @phone a finger held on a Continue watching card removes the title from the row, after a restart too', async ({
+    page,
+  }) => {
+    await openApp(page);
+    let name = '';
+    await restartWith(page, async () => (name = await seedContinue(page)));
+    const card = page.getByTestId('card-home-continue-0');
+    await card.scrollIntoViewIfNeeded();
+    await holdTouch(page, 'card-home-continue-0');
+    const sheet = page.getByTestId('home-actions');
+    await expect(sheet).toContainText(name);
+    await expect(page.getByTestId('home-dismiss')).toHaveText('Remove from Continue watching');
+    // A held finger opens no title.
+    await expect(page.getByTestId('screen-home')).toBeVisible();
+    await shot(page, 'H8-phone-actions');
+    // Closed: the title stays.
+    await page.getByTestId('sheet-close').click();
+    await expect(sheet).toHaveCount(0);
+    await expect(card).toBeVisible();
+    await holdTouch(page, 'card-home-continue-0');
+    await page.getByTestId('home-dismiss').click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByTestId('row-continue')).toHaveCount(0);
+    await shot(page, 'H8-phone-removed');
+    // Kept: the progress (the title page still resumes), not watched. User data is written 1.5 s after a change.
+    await page.waitForTimeout(2000);
+    await restartWith(page, async () => {
+      const [e] = (await getKv<Array<{ position?: number; watched?: boolean; dismissed?: boolean }>>(
+        page,
+        'app:user',
+      ))!;
+      expect(e).toMatchObject({ position: 600, dismissed: true });
+      expect(e!.watched).toBeFalsy();
+    });
+    await expect(page.getByTestId('card-home-trending-0')).toBeVisible();
+    await expect(page.getByTestId('row-continue')).toHaveCount(0);
+  });
+
   test('H6. @phone the billboard has a skeleton before its first hero', async ({ page }) => {
     await coldHome(page);
     await expect(page.locator('[data-testid="skeleton-row-trending"]')).toBeVisible();
@@ -371,6 +454,53 @@ test.describe('TV size', () => {
     await expect(page.getByTestId('home-hero-name')).toHaveText(name);
     await page.waitForTimeout(600);
     await shot(page, 'H5-tv-home');
+  });
+
+  test('H9. TV keys: OK held on a Continue watching card removes the title; the focus goes to its neighbour', async ({
+    page,
+  }) => {
+    await openApp(page);
+    let names = { series: '', film: '' };
+    await restartWith(page, async () => (names = await seedTwo(page)));
+    const row = page.getByTestId('row-continue');
+    await expect(row).toContainText(names.series);
+    await expect(row).toContainText(names.film);
+    await press(page, 'ArrowDown', 1, 400);
+    expect(await focusedTestId(page)).toBe('card-home-continue-0');
+    // A short OK still plays (here: no source yet).
+    await press(page, 'Enter');
+    await expect(page.getByText('Add a source in Settings to watch.')).toBeVisible();
+    await expect(page.getByTestId('home-actions')).toHaveCount(0);
+    // Held: the actions, with the focus on Remove. Back closes them and keeps the title.
+    await holdOk(page);
+    const sheet = page.getByTestId('home-actions');
+    await expect(sheet).toContainText(names.series);
+    expect(await focusedTestId(page)).toBe('home-dismiss');
+    await shot(page, 'H9-tv-actions');
+    await press(page, 'Escape');
+    await expect(sheet).toHaveCount(0);
+    expect(await focusedTestId(page)).toBe('card-home-continue-0');
+    await expect(row).toContainText(names.series);
+    // Removed: the film takes its place and the focus.
+    await holdOk(page);
+    await expect(page.getByTestId('home-dismiss')).toBeVisible();
+    await press(page, 'Enter');
+    await expect(sheet).toHaveCount(0);
+    await expect(row).not.toContainText(names.series);
+    await expect(row).toContainText(names.film);
+    expect(await focusedTestId(page)).toBe('card-home-continue-0');
+    await page.waitForTimeout(600);
+    await shot(page, 'H9-tv-removed');
+    // The last one: the row goes, the focus moves to the row below.
+    await holdOk(page);
+    await press(page, 'Enter');
+    await expect(row).toHaveCount(0);
+    await expect.poll(() => focusedTestId(page)).toMatch(/^card-home-(?!continue)[\w-]+-0$/);
+    // User data is written 1.5 s after a change.
+    await page.waitForTimeout(2000);
+    await restartWith(page, async () => undefined);
+    await expect(page.getByTestId('card-home-trending-0')).toBeVisible();
+    await expect(page.getByTestId('row-continue')).toHaveCount(0);
   });
 
   test('H6. the billboard has a skeleton before its first hero at 1920', async ({ page }) => {

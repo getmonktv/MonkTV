@@ -1,5 +1,5 @@
 // Cards: a 2:3 poster (optionally ranked) and a 16:9 wide card with a caption and progress. No shadows; radius 6.
-import { memo, useCallback, useState, type ReactElement } from 'react';
+import { memo, useCallback, useMemo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Gradient } from '../platform';
 import { Chip } from './Chip';
@@ -7,7 +7,7 @@ import { Img } from './Image';
 import { MotionView, useLift } from './motion';
 import { Progress } from './Progress';
 import { Pressable, Ring, usePress } from './press';
-import { color, media, scrim, themed, useUi, veil, type Ui } from './theme';
+import { color, media, motion, scrim, themed, useUi, veil, type Ui } from './theme';
 import { Text } from './Text';
 
 export type CardShape = 'poster' | 'top10' | 'wide';
@@ -82,6 +82,8 @@ export interface CardProps {
   images: boolean;
   onFocusCard(pos: number): void;
   onPressCard(pos: number): void;
+  /** A held touch or OK: the card's actions. */
+  onLongPressCard?(pos: number): void;
   onHoverCard?(pos: number): void;
 }
 
@@ -93,13 +95,20 @@ export const Card = memo(function Card({
   images,
   onFocusCard,
   onPressCard,
+  onLongPressCard,
   onHoverCard,
 }: CardProps): ReactElement {
   const u = useUi();
   const st = styles(u);
   const onFocus = useCallback(() => onFocusCard(pos), [onFocusCard, pos]);
   const onPress = useCallback(() => onPressCard(pos), [onPressCard, pos]);
-  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ focusKey, onFocus, onPress });
+  const onLongPress = useMemo(() => (onLongPressCard ? () => onLongPressCard(pos) : undefined), [onLongPressCard, pos]);
+  const { ref, focused, pressed, onPressIn, onPressOut, press, longPress } = usePress({
+    focusKey,
+    onFocus,
+    onPress,
+    ...(onLongPress ? { onLongPress } : {}),
+  });
   const moved = useLift(u, focused, pressed, true);
   const size = shape === 'wide' ? u.wide : u.poster;
   const mark = shape === 'wide' && color.dark ? item.mark : undefined;
@@ -154,6 +163,7 @@ export const Card = memo(function Card({
     <Pressable
       ref={ref}
       onPress={press}
+      {...(longPress ? { onLongPress: longPress, delayLongPress: motion.longPressMs } : {})}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       ripple="bounded"

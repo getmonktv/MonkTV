@@ -33,6 +33,8 @@ export interface UserEntry {
   duration?: number;
   watched?: boolean;
   fav?: boolean;
+  /** Taken off Continue watching by the user, until the title plays again. The progress stays. */
+  dismissed?: boolean;
   /** When it became a favourite: the order of the favourites row. */
   favAt?: number;
   last?: LastUsed;
@@ -98,8 +100,11 @@ export interface UserStore extends StoreApi<UserState> {
     last: LastUsed,
     about?: { title?: Title; season?: number; episode?: number; channel?: ChannelSnap },
   ): void;
-  /** Titles with progress, newest first, one per series. */
+  /** Titles with progress, newest first, one per series, less the ones the user took off. */
   continueWatching(limit?: number): UserEntry[];
+  /** Takes a title (every episode of a series) off Continue watching until it plays again. Its progress stays, so the
+   *  title page still resumes; nothing becomes watched. */
+  dismiss(titleId: string): void;
   favouriteChannels(): UserEntry[];
   favouriteTitles(): UserEntry[];
   /** The catalog's newest answer for a title (another language, new art): every snapshot of it follows. Changes no
@@ -190,9 +195,11 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
       change(
         key,
         (e) => {
+          // Playing brings a dismissed title back.
+          const { dismissed: _, ...rest } = e;
           if (duration > 0 && position / duration >= DONE)
-            return { ...e, watched: true, position: undefined, duration } as UserEntry;
-          return { ...e, position, duration, watched: false };
+            return { ...rest, watched: true, position: undefined, duration } as UserEntry;
+          return { ...rest, position, duration, watched: false };
         },
         about,
       );
@@ -228,13 +235,27 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
         .map((k) => entries[k]!)
         .sort((a, b) => b.at - a.at);
       for (const e of list) {
-        if (!e.title || e.watched || !e.position || e.position < MIN_RESUME_S) continue;
+        if (!e.title || e.watched || e.dismissed || !e.position || e.position < MIN_RESUME_S) continue;
         if (seen.has(e.title.id)) continue;
         seen.add(e.title.id);
         out.push(e);
         if (out.length >= limit) break;
       }
       return out;
+    },
+    dismiss(titleId: string) {
+      const entries = store.getState().entries;
+      const next = { ...entries };
+      let changed = false;
+      for (const k of Object.keys(entries)) {
+        const e = entries[k]!;
+        if (e.title?.id !== titleId || !e.position || e.dismissed) continue;
+        next[k] = { ...e, dismissed: true };
+        changed = true;
+      }
+      if (!changed) return;
+      store.setState({ entries: next });
+      later();
     },
     favouriteChannels() {
       const entries = store.getState().entries;

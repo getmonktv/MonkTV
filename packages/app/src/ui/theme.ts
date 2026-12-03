@@ -149,6 +149,8 @@ export const motion = {
   pulseMs: 1000,
   /** A touch shows "pressed" only when held this long: a fling never flashes it. */
   pressDelayMs: 80,
+  /** A touch or an OK held this long is a long press (a card's actions). */
+  longPressMs: 500,
   /** The billboard follows the focused title after this much rest. */
   billboardRestMs: 420,
   /** Images get their source only after this much key rest. */

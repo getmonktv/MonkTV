@@ -8,6 +8,7 @@ export const strings: Dict<{
   resume: string;
   moreInfo: string;
   continueWatching: string;
+  removeContinue: string;
   favouriteChannels: string;
   live: string;
   episode: string;
@@ -24,6 +25,7 @@ export const strings: Dict<{
     resume: 'Resume',
     moreInfo: 'More info',
     continueWatching: 'Continue watching',
+    removeContinue: 'Remove from Continue watching',
     favouriteChannels: 'Favourite channels',
     live: 'Live',
     episode: 'S{s} E{e}',
@@ -42,6 +44,7 @@ export const strings: Dict<{
     resume: 'Riprendi',
     moreInfo: 'Altre info',
     continueWatching: 'Continua a guardare',
+    removeContinue: 'Rimuovi da Continua a guardare',
     favouriteChannels: 'Canali preferiti',
     live: 'Diretta',
     episode: 'S{s} E{e}',

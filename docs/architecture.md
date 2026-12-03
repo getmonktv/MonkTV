@@ -51,11 +51,15 @@ Only by **package export conditions**, never by runtime checks on the platform o
 - **Home** shows its rows in the user's order (Settings › Home): built-in rows move but stay; the user's own rows
   (TMDB filters, a TMDB or MDBList list, up to 20) are added, edited and removed. The first rows warm in that order
   before the first frame. The hero is picked once per app start from the Top 10 and trending rows, never one of the
-  last 5 shown (kv `app:home:heroes`); phones swipe it as a pager of up to 6.
+  last 5 shown (kv `app:home:heroes`); phones swipe it as a pager of up to 6. A Continue watching card held 500 ms
+  (touch, or OK on a remote: a control with a long press presses on OK's release) offers "Remove from Continue
+  watching": the title leaves the row and keeps its progress; on a remote the focus goes to the card that took its
+  place.
 - **Adding a source** starts with its kind (Xtream, M3U, Stalker, Jellyfin, Stremio, or any link):
   `SourceInput.kind` limits detection to that kind; "any link" detects every kind.
 - **Titles that no catalog knows** (home videos, provider-only series) are not shown.
-- **User state** (progress, watched, favourites, last used `{sourceId, key, group}`) is owned by the app, keyed by
+- **User state** (progress, watched, favourites, last used `{sourceId, key, group}`, taken off Continue watching until
+  played again) is owned by the app, keyed by
   title or episode (`tmdb:movie:603`, `tmdb:tv:1399:2:5`) or channel (`live:<source>:<channel>`), and keeps a small
   title snapshot so Home renders without catalog requests.
 - **Next episode**: catalog seasons and episodes, then `findAll` for the next one, preferring the last source and group.

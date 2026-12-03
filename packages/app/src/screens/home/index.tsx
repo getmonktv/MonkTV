@@ -1,8 +1,8 @@
 // Home: the hero (picked per visit from the Top 10 and trending rows; on TV it then follows the focused title after
 // 420 ms of rest; phones swipe through the visit's heroes), then the rows in the user's order: Continue watching,
-// favourite channels, the catalog's rows and the user's own. Works with no source. Rows have fixed heights and are
-// windowed by hand: only rows near the view or the focus mount their cards, rows load when they first mount, and images
-// wait for the view to rest.
+// favourite channels, the catalog's rows and the user's own; a held Continue watching card (touch or OK) offers to take
+// its title off the row. Works with no source. Rows have fixed heights and are windowed by hand: only rows near the
+// view or the focus mount their cards, rows load when they first mount, and images wait for the view to rest.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Catalog, Row as CatalogRow, Title, TitleDetail } from '@monktv/catalog';
@@ -27,13 +27,17 @@ import {
 } from '../../state';
 import {
   FocusGroup,
+  Line,
   Row,
+  Sheet,
   atRest,
   cardSize,
+  doesFocusableExist,
   Text,
   getCurrentFocusKey,
   motion,
   rowHeight,
+  setFocus,
   toast,
   type CardItem,
   type CardShape,
@@ -525,6 +529,36 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     },
     [leave, startTitle, t],
   );
+  // A held Continue watching card offers to take its title off the row. The remote's focus then goes to the card
+  // that takes its place, else the one before it, else the row below (or above), else Play.
+  const [actions, setActions] = useState<{ entry: UserEntry; pos: number; remote: boolean } | undefined>();
+  const onLongPressItem = useCallback((rowId: string, pos: number) => {
+    const entry = latest.current.cont[pos];
+    if (rowId !== 'continue' || !entry?.title) return;
+    setActions({ entry, pos, remote: getCurrentFocusKey() === `home-continue-${pos}` });
+  }, []);
+  const refocus = useRef<{ pos: number; at: number } | undefined>(undefined);
+  const dismiss = useCallback(() => {
+    if (!actions) return;
+    setActions(undefined);
+    if (actions.remote) refocus.current = { pos: actions.pos, at: ids.indexOf('continue') };
+    user.dismiss(actions.entry.title!.id);
+  }, [actions, ids]);
+  useEffect(() => {
+    const r = refocus.current;
+    if (!r) return;
+    refocus.current = undefined;
+    let to = 'home-play';
+    if (contItems.length) to = `home-continue-${Math.min(r.pos, contItems.length - 1)}`;
+    else {
+      // The rows below moved up by one: the nearest row that can take the focus, below before above.
+      const far = (k: number): number => (k >= r.at ? k - r.at : r.at - k - 0.5);
+      const near = blocks.map((_, i) => i).sort((a, b) => far(a) - far(b));
+      const i = near.find((k) => mounted.has(k) && !!blocks[k]!.items?.length);
+      if (i !== undefined) to = `row-${blocks[i]!.id}`;
+    }
+    if (doesFocusableExist(to)) void setFocus(to);
+  }, [contItems, blocks, mounted]);
   const onEndReached = useCallback(
     (rowId: string) => {
       const b = latest.current.blocks.find((x) => x.id === rowId);
@@ -601,6 +635,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
           {...(saved?.row === b.id && saved.pos ? { minMount: saved.pos } : {})}
           onFocusItem={onFocusItem}
           onPressItem={onPressItem}
+          {...(b.kind === 'continue' ? { onLongPressItem } : {})}
           onHoverItem={onHoverItem}
           onEndReached={onEndReached}
         />
@@ -652,6 +687,16 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
         ) : null}
         {rows}
       </ScrollView>
+      {actions ? (
+        <Sheet
+          title={actions.entry.title!.name}
+          focusKey="home-actions"
+          onClose={() => setActions(undefined)}
+          testID="home-actions"
+        >
+          <Line icon="close" label={t.removeContinue} focusKey="home-dismiss" testID="home-dismiss" onPress={dismiss} />
+        </Sheet>
+      ) : null}
     </View>
   );
 }
