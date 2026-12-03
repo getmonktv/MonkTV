@@ -45,7 +45,7 @@ test('2. a title without sources asks to add one', async ({ page }) => {
   expect(await focusedTestId(page)).toBe('title-play');
   await press(page, 'Enter', 1, 600);
   await expect(page.getByTestId('title-add-sheet')).toBeVisible();
-  await expect(page.getByTestId('title-add-sheet')).toContainText('Add a source to watch');
+  await expect(page.getByTestId('title-add-sheet')).toContainText('No sources yet');
   await shot(page, '02-title-no-source');
   // Its button opens the kind chooser, a page of its own: no menu, the focus on the first kind.
   expect(await focusedTestId(page)).toBe('title-add-go');

@@ -11,6 +11,7 @@ import { sources as sourcesStore, user, titleKey } from '../../state';
 import {
   Button,
   Chip,
+  EmptyState,
   FocusGroup,
   Focusable,
   ScrollPage,
@@ -321,25 +322,25 @@ export function SourcesSheet({ title, ep, subtitle, onClose, onPick, onAddSource
   );
 }
 
-/** No source yet: what to do, and the way to Settings. */
+/** No source yet: what to do, and the way to Settings (the sheet's own state, drawn like an empty screen). */
 export function AddSourceSheet({ onClose, onAddSource }: { onClose(): void; onAddSource(): void }): ReactElement {
   const u = useUi();
   const t = strings[useLang()];
   return (
-    <Sheet title={t.addTitle} focusKey="title-add" onClose={onClose} testID="title-add-sheet">
-      <Text variant="body" tone="ash" style={{ marginBottom: u.stacked ? 20 : u.px(40) }}>
-        {t.addBody}
-      </Text>
-      <FocusGroup style={{ flexDirection: 'row' }}>
-        <Button
-          primary
-          icon="plus"
-          label={t.addSource}
-          focusKey="title-add-go"
-          onPress={onAddSource}
-          testID="title-add-go"
-        />
-      </FocusGroup>
+    <Sheet focusKey="title-add" onClose={onClose} testID="title-add-sheet">
+      <EmptyState
+        icon="sources"
+        title={t.addTitle}
+        body={t.addBody}
+        action={{
+          label: t.addSource,
+          icon: 'plus',
+          focusKey: 'title-add-go',
+          testID: 'title-add-go',
+          onPress: onAddSource,
+        }}
+        style={{ flex: 0, paddingHorizontal: 0, paddingBottom: u.stacked ? 8 : u.px(16) }}
+      />
     </Sheet>
   );
 }

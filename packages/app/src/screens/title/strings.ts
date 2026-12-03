@@ -94,7 +94,7 @@ export const strings: Dict<TitleStrings> = {
     none: 'None of your sources has this title',
     noneHint: 'Add another source, or check back later.',
     addSource: 'Add a source',
-    addTitle: 'Add a source to watch',
+    addTitle: 'No sources yet',
     addBody: 'Movies and series play from your own sources: an IPTV list, a media server or an add-on.',
     errors: {
       auth: 'Sign-in failed. Check this source in Settings.',
@@ -146,7 +146,7 @@ export const strings: Dict<TitleStrings> = {
     none: 'Nessuna delle tue fonti ha questo titolo',
     noneHint: 'Aggiungi un’altra fonte o riprova più tardi.',
     addSource: 'Aggiungi una fonte',
-    addTitle: 'Aggiungi una fonte per guardare',
+    addTitle: 'Ancora nessuna fonte',
     addBody: 'Film e serie si guardano dalle tue fonti: una lista IPTV, un media server o un add-on.',
     errors: {
       auth: 'Accesso non riuscito. Controlla questa fonte in Opzioni.',
