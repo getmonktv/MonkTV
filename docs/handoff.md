@@ -91,6 +91,9 @@ trust the developer (Settings › General › VPN & Device Management); the prof
 MPVKit is linked statically, so an embedded framework signed by another identity is not a cause. Use the paid team
 for TestFlight and releases. If `0xe8008018` or `0xe8008024` comes back, note which one and at which step.
 
+**Simulator builds:** leave signing on (no `CODE_SIGNING_ALLOWED=NO`), so Xcode embeds the simulated entitlements.
+Without them the keychain refuses the app and saving any source fails ("Something went wrong") after the server answered.
+
 ## Owner's device checklist (phase 6)
 
 Nothing here counts as verified until he runs it. Live and film checks need his permission and 0 active connections.

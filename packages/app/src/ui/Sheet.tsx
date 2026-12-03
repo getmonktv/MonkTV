@@ -3,8 +3,8 @@
 // back to what had it when they close. They are modal: Back closes them, every other key stays with them (`pass` lets
 // some go on to the screen below). On touch a sheet has a close button; on a phone that has sheets of its own (iOS,
 // Android) it also has a grabber that drags it down to close, or closes it on a tap. They are drawn in the device's
-// shapes and material (iOS 26 glass), enter with a short slide or zoom and a fade (none on slow devices) and leave at
-// once.
+// shapes and material (iOS 26 glass), enter with a short slide or zoom over a cover that fades (none on slow devices)
+// and leave at once.
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -117,7 +117,9 @@ function SheetBody(p: SheetProps): ReactElement {
   const u = useUi();
   const c = useChrome();
   const st = styles(u);
-  const enter = useFrom(u.stacked ? { y: 48, opacity: 0 } : { x: 48, opacity: 0 }, motion.enterMs);
+  // No fade on the panel: UIKit never draws a glass effect laid out inside a transparent view, so a sheet that faded in
+  // from 0 stayed clear glass on iOS 26 and the list showed through its text. The cover under it fades.
+  const enter = useFrom(u.stacked ? { y: 48 } : { x: 48 }, motion.enterMs);
   const insets = useSafeAreaInsets();
   const t = useStrings(shellStrings);
   const { ref, focusKey, close } = useOverlayFocus(p);
@@ -233,7 +235,8 @@ function DialogBody(p: OverlayProps): ReactElement {
   const st = styles(u);
   const insets = useSafeAreaInsets();
   const { ref, focusKey } = useOverlayFocus(p);
-  const enter = useFrom({ scale: 0.96, opacity: 0 }, 200);
+  // Zoom only, as the sheet: a glass panel must never start transparent.
+  const enter = useFrom({ scale: 0.96 }, 200);
   return (
     // Centred in the safe area: clear of the notch, the home indicator and (the layer's padding) the keyboard.
     <Cover

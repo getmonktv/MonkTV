@@ -1,4 +1,4 @@
-// findAll fan-out and the browser rules, with fake sources and a fake fetch (no network).
+// findAll fan-out, the browser rules and adding, with fake sources and a fake fetch (no network).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { platform } from '@monktv/platform';
 import { addSource, findAll, openSource, SourceError } from '../src/index';
@@ -102,5 +102,33 @@ describe('browser rules', () => {
     await expect(openSource({ id: 'x', kind: 'iptv' as SourceKind, name: 'x', enabled: true })).rejects.toMatchObject({
       reason: 'not-a-source',
     });
+  });
+});
+
+describe('addSource', () => {
+  const p = platform as { fetch: typeof fetch; secrets: { set: (k: string, v: string) => Promise<void> } };
+  const saved = { fetch: p.fetch, set: p.secrets.set };
+  afterEach(() => {
+    p.fetch = saved.fetch;
+    p.secrets.set = saved.set;
+  });
+
+  it('a device that cannot save the source says so: never "the server did not answer"', async () => {
+    // An iOS build without keychain entitlements (an unsigned simulator app): the playlist answers, the save fails.
+    const calls: string[] = [];
+    p.fetch = (u) => {
+      calls.push(String(u));
+      return Promise.resolve(new Response('#EXTM3U\n#EXTINF:-1,One\nhttp://h.example/1.ts\n'));
+    };
+    const keychain = new Error(
+      "Calling the 'setValueWithKeyAsync' function has failed\n→ Caused by: A required entitlement isn't present.",
+    );
+    p.secrets.set = () => Promise.reject(keychain);
+    const e = await addSource({ url: 'http://h.example/list.m3u', kind: 'm3u' }, new AbortController().signal).catch(
+      (x: unknown) => x,
+    );
+    expect(e).toBe(keychain);
+    expect(e).not.toBeInstanceOf(SourceError);
+    expect(calls).toEqual(['http://h.example/list.m3u']);
   });
 });

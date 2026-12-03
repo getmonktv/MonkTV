@@ -1,6 +1,6 @@
 // @monktv/sources: add, open and search sources. Kinds load lazily; the app never branches on a kind.
 import { kinds } from './core/registry';
-import type { Claim } from './core/registry';
+import type { Claim, Probed } from './core/registry';
 import { GUIDE_SHIFT, kvGet, kvSet, wipe } from './core/store';
 import { normalizeInputUrl, parseUrl, validHost } from './core/url';
 import { abortError, childController, isAbort } from './core/util';
@@ -63,15 +63,9 @@ export async function addSource(input: SourceInput, signal: AbortSignal, replace
       if (failure === undefined || notThis(failure)) return { needs: c.needs };
       continue;
     }
+    let probed: Probed;
     try {
-      const probed = await (await kinds[c.kind]!.load()).probe(c, signal);
-      const id = replaceId ?? newId();
-      // A new link replaces the data, not the user's choices: the guide shift stays.
-      const shift = replaceId ? await kvGet<number>(replaceId, GUIDE_SHIFT) : undefined;
-      if (replaceId) await wipe(replaceId, true);
-      await probed.save(id);
-      if (shift) await kvSet(id, GUIDE_SHIFT, shift);
-      return { entry: { id, kind: c.kind, name: probed.name, enabled: true } };
+      probed = await (await kinds[c.kind]!.load()).probe(c, signal);
     } catch (e) {
       if (isAbort(e) || signal.aborted) throw abortError();
       if (failure === undefined || (notThis(failure) && !notThis(e))) failure = e;
@@ -80,9 +74,20 @@ export async function addSource(input: SourceInput, signal: AbortSignal, replace
         (e.reason === 'auth' || e.reason === 'expired' || e.reason === 'blocked-here' || e.reason === 'app-only')
       )
         break;
+      continue;
     }
+    // The server answered. Saving is the device's part: its failure (a keychain that refuses) is not the server's and
+    // no other kind would fare better, so it is thrown as it is.
+    const id = replaceId ?? newId();
+    // A new link replaces the data, not the user's choices: the guide shift stays.
+    const shift = replaceId ? await kvGet<number>(replaceId, GUIDE_SHIFT) : undefined;
+    if (replaceId) await wipe(replaceId, true);
+    await probed.save(id);
+    if (shift) await kvSet(id, GUIDE_SHIFT, shift);
+    return { entry: { id, kind: c.kind, name: probed.name, enabled: true } };
   }
-  throw failure instanceof SourceError ? failure : new SourceError('unreachable', 'The server could not be reached.');
+  // Only what the server said is a SourceError: anything else failed on this device and keeps its own error.
+  throw failure;
 }
 
 /** Stops its sync, then wipes the source's secrets and every value it stored. */
