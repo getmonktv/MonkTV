@@ -10,17 +10,18 @@ const load = async () => {
   return import('../src/trailer');
 };
 
-function fakeDriver(log: string[]) {
+/** `name` prefixes its log lines (the direct driver and YouTube's player in one log). */
+function fakeDriver(log: string[], name = '') {
   let on: (e: DriverEvent) => void = () => undefined;
   const d: Driver = {
-    load: (id, muted) => log.push(`load ${id}${muted ? ' muted' : ''}`),
-    reveal: () => log.push('reveal'),
-    play: () => log.push('play'),
-    next: (id) => log.push(`next ${id}`),
-    mute: (m) => log.push(m ? 'mute' : 'unmute'),
+    load: (id, muted) => log.push(`${name}load ${id}${muted ? ' muted' : ''}`),
+    reveal: () => log.push(`${name}reveal`),
+    play: () => log.push(`${name}play`),
+    next: (id) => log.push(`${name}next ${id}`),
+    mute: (m) => log.push(`${name}${m ? 'mute' : 'unmute'}`),
     destroy: async () => {
       await Promise.resolve();
-      log.push('destroyed');
+      log.push(`${name}destroyed`);
     },
   };
   return { make: (cb: (e: DriverEvent) => void) => ((on = cb), d), emit: (e: DriverEvent) => on(e) };
@@ -216,5 +217,140 @@ describe('trailer runner', () => {
     await flush();
     run.mute(true);
     expect(log).toEqual(['load aaaaaaaaaaa', 'mute']);
+  });
+});
+
+describe('trailer runner with a direct driver first (phones)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const start = async (opts: { ok?: boolean } = {}) => {
+    const { runTrailer } = await load();
+    const log: string[] = [];
+    const states: string[] = [];
+    const direct = fakeDriver(log, 'direct ');
+    const embed = fakeDriver(log, 'embed ');
+    const pb = fakePlayback(log, opts.ok ?? true);
+    const run = runTrailer(
+      { ids, ...box, muted: true, onState: (s) => states.push(s) },
+      embed.make,
+      pb,
+      shown(),
+      direct.make,
+    );
+    await flush();
+    return { runTrailer, log, states, direct, embed, pb, run };
+  };
+
+  it('plays in the direct driver; YouTube player is never made', async () => {
+    const { log, states, direct } = await start();
+    direct.emit({ type: 'ready' });
+    await vi.advanceTimersByTimeAsync(20);
+    direct.emit({ type: 'playing' });
+    expect(log).toEqual(['direct load aaaaaaaaaaa muted', 'direct reveal', 'direct play']);
+    expect(states).toEqual(['playing']);
+  });
+
+  it('fails before playing: the direct player goes first, then YouTube player takes the same id', async () => {
+    const { log, states, direct, embed } = await start();
+    direct.emit({ type: 'error', code: -1 });
+    direct.emit({ type: 'ready' }); // late events of the old player are ignored
+    await flush();
+    expect(log).toEqual(['direct load aaaaaaaaaaa muted', 'direct destroyed', 'embed load aaaaaaaaaaa muted']);
+    embed.emit({ type: 'ready' });
+    await vi.advanceTimersByTimeAsync(20);
+    embed.emit({ type: 'playing' });
+    expect(states).toEqual(['playing']);
+    await vi.advanceTimersByTimeAsync(14_999); // the ready limit started again for YouTube's player
+    embed.emit({ type: 'ended' });
+    await flush();
+    expect(states).toEqual(['playing', 'ended']);
+    expect(log.slice(-2)).toEqual(['embed destroyed', 'given back']);
+  });
+
+  it('no ready within 15 s falls back; the embed then has its own 15 s', async () => {
+    const { log, states } = await start();
+    await vi.advanceTimersByTimeAsync(15_000);
+    await flush();
+    expect(log).toEqual(['direct load aaaaaaaaaaa muted', 'direct destroyed', 'embed load aaaaaaaaaaa muted']);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await flush();
+    expect(states).toEqual(['failed']);
+    expect(log.slice(-2)).toEqual(['embed destroyed', 'given back']);
+  });
+
+  it('a removed id moves to the next id in the direct driver, not to YouTube player', async () => {
+    const { log, direct } = await start();
+    direct.emit({ type: 'error', code: 100 });
+    await flush();
+    expect(log).toEqual(['direct load aaaaaaaaaaa muted', 'direct next bbbbbbbbbbb']);
+  });
+
+  it('the last id removed: failed, YouTube player is not tried', async () => {
+    const { log, states, direct } = await start();
+    direct.emit({ type: 'error', code: 100 });
+    direct.emit({ type: 'error', code: 150 });
+    await flush();
+    expect(states).toEqual(['failed']);
+    expect(log.filter((x) => x.indexOf('embed') === 0)).toEqual([]);
+  });
+
+  it('an error after playing ends it: no fallback', async () => {
+    const { log, states, direct } = await start();
+    direct.emit({ type: 'ready' });
+    direct.emit({ type: 'playing' });
+    direct.emit({ type: 'error', code: -1 });
+    await flush();
+    expect(states).toEqual(['playing', 'failed']);
+    expect(log.filter((x) => x.indexOf('embed') === 0)).toEqual([]);
+  });
+
+  it('a stream opening during the fallback: the old player goes, YouTube player never loads', async () => {
+    const { log, states, direct, pb } = await start();
+    direct.emit({ type: 'error', code: -1 }); // destroy in flight
+    await pb.stop();
+    log.push('stop resolved');
+    await flush();
+    expect(log).toEqual(['direct load aaaaaaaaaaa muted', 'direct destroyed', 'given back', 'stop resolved']);
+    expect(states).toEqual(['stopped']);
+  });
+
+  it('mute during the fallback reaches YouTube player', async () => {
+    const { log, direct, run } = await start();
+    direct.emit({ type: 'error', code: -1 });
+    run.mute(false);
+    await flush();
+    expect(log.slice(-1)).toEqual(['embed load aaaaaaaaaaa']);
+  });
+
+  it('where YouTube player was refused (153), the direct driver still plays, without a fallback', async () => {
+    const first = await start();
+    first.direct.emit({ type: 'error', code: -1 });
+    await flush();
+    first.embed.emit({ type: 'error', code: 153 });
+    await flush();
+    // Same module: the device is now known to refuse YouTube's player.
+    const log: string[] = [];
+    const states: string[] = [];
+    const direct = fakeDriver(log, 'direct ');
+    first.runTrailer(
+      { ids, ...box, muted: true, onState: (s) => states.push(s) },
+      fakeDriver(log, 'embed ').make,
+      fakePlayback(log),
+      shown(),
+      direct.make,
+    );
+    await flush();
+    expect(log).toEqual(['direct load aaaaaaaaaaa muted']);
+    direct.emit({ type: 'error', code: -1 });
+    await flush();
+    expect(states).toEqual(['failed']);
+    expect(log).toEqual(['direct load aaaaaaaaaaa muted', 'direct destroyed', 'given back']);
+  });
+
+  it('nothing lent: failed, nothing loaded', async () => {
+    const { log, states } = await start({ ok: false });
+    expect(states).toEqual(['failed']);
+    expect(log).toEqual([]);
   });
 });

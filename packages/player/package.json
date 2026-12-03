@@ -20,6 +20,7 @@
     "@monktv/platform": "workspace:0.1.0",
     "expo": "58.0.25",
     "expo-application": "58.1.2",
+    "expo-video": "58.0.14",
     "hls.js": "1.7.4",
     "mpegts.js": "1.8.2",
     "react": "19.3.0",

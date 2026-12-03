@@ -17,9 +17,15 @@ else
       '`export NO_TMDB=1` to apps/native/ios/.xcode.env.local.',
   );
 
+// Store builds: MONKTV_TRAILER_EMBED=1 plays trailers only in YouTube's embedded player, with no stream extraction in
+// the bundle (packages/player/src/native/index.ts, docs/handoff.md).
+const embed = process.env.MONKTV_TRAILER_EMBED === '1';
+if (embed) process.env.EXPO_PUBLIC_TRAILER_EMBED = '1';
+
 const config = getDefaultConfig(__dirname);
-// The key is inlined when a file is transformed: a cache made without it (or with it) must not be reused.
-config.cacheVersion = `${config.cacheVersion}:${key ? 'tmdb-key' : 'no-tmdb-key'}`;
+// The key and the switch are inlined when a file is transformed: a cache made without them (or with them) must not
+// be reused.
+config.cacheVersion = `${config.cacheVersion}:${key ? 'tmdb-key' : 'no-tmdb-key'}:${embed ? 'embed' : 'direct'}`;
 // Fewer parallel transforms on a small or hot machine.
 if (process.env.METRO_MAX_WORKERS) config.maxWorkers = Number(process.env.METRO_MAX_WORKERS);
 module.exports = config;

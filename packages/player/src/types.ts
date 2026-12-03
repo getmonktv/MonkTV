@@ -2,7 +2,9 @@
 //   export const playback: Playback                       one instance per app, engines load on the first open
 //   export const VideoSurface: ComponentType<VideoSurfaceProps>
 //   export function support(format: Format): Support
-//   export const Trailer: ComponentType<TrailerProps>       YouTube's embedded player in a box (see TrailerProps)
+//   export const Trailer: ComponentType<TrailerProps>       a YouTube trailer in a box (see TrailerProps): YouTube's
+//                                                           embedded player; on phones first its stream in the
+//                                                           device's player (not in store builds)
 //   export const trailers: boolean                          whether this device shows trailers at all: false on
 //                                                           low-end devices, on TVs and in Node. Static.
 // plus everything in this file.
@@ -119,7 +121,7 @@ export interface Preferences {
  *   reports a 410 like any 4xx it does not name (not stale there: the film ends). Chromium's <video> keeps the
  *   redirect of its resource by itself (measured in headless Chromium only, not on Tizen or webOS); there a failing
  *   target ends the playback as 'network'.
- * - A trailer (YouTube's player) borrows the one video through lend(); it never plays beside a stream.
+ * - A trailer borrows the one video through lend(); it never plays beside a stream.
  * - A live drop (also 20 s of buffering) while the device stayed online ends as 'network'. Only after a real offline →
  *   online change does the player reopen once, through the same open() path (so `resolve` runs again).
  * - Hidden or backgrounded: the player closes the stream itself (natively where JS is suspended first) and becomes
@@ -142,9 +144,9 @@ export interface Playback {
   state(): PlaybackState;
   subscribe(listener: (state: PlaybackState) => void): () => void;
   /**
-   * Lends the device's one video to a trailer (YouTube's embedded player: not a stream of a source, but never played
-   * beside one). Resolves once nothing is open, opening or closing here and no other tab holds the slot; undefined
-   * when something does (then the trailer does not play). While lent: open() first calls `stop` and waits for it,
+   * Lends the device's one video to a trailer (YouTube's player or its stream: not a stream of a source, but never
+   * played beside one). Resolves once nothing is open, opening or closing here and no other tab holds the slot;
+   * undefined when something does (then the trailer does not play). While lent: open() first calls `stop` and waits for it,
    * then goes on as before; another tab's open does the same through the slot; a hidden app stops it. `stop` must end
    * the trailer's playback and requests before it resolves. The returned function gives the video back (idempotent).
    * close() leaves a trailer alone. A second lend stops the first guest.
@@ -154,7 +156,8 @@ export interface Playback {
 
 export type TrailerEnd = 'ended' | 'stopped' | 'failed';
 export interface TrailerProps {
-  /** YouTube ids, best first (TitleDetail.trailers). The next is tried when YouTube refuses one (100, 101, 150). */
+  /** YouTube ids, best first (TitleDetail.trailers). The next is tried when one is removed or blocked (YouTube's 100,
+   *  101, 150). */
   ids: readonly string[];
   /** The box, 16:9. Under 200×200 the trailer fails at once (YouTube's minimum). */
   width: number;

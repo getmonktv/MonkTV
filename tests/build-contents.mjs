@@ -26,12 +26,14 @@ const MARK = {
   ],
 };
 // Native-only modules (platform's Picture is expo-image on native, an <img> elsewhere; the launch screen is the
-// system's; the WebView plays trailers on phones), the native animation kit (CSS runs the web and TVs) and Liquid
-// Glass (iOS).
+// system's; phones play trailers in expo-video from an extracted stream, else in a WebView), the native animation kit
+// (CSS runs the web and TVs) and Liquid Glass (iOS).
 const NATIVE_MARK = [
   ['expo-image', /ExpoImage/],
   ['expo-splash-screen', /ExpoSplashScreen/],
   ['react-native-webview', /RNCWebView/],
+  ['expo-video', /ExpoVideo/],
+  ['trailer extraction', /youtubei\/v1\/player/],
 ];
 const NATIVE_ONLY = [
   ...NATIVE_MARK,
@@ -95,7 +97,10 @@ if (existsSync(NATIVE_DIST)) {
     if (errs.length) {
       failed++;
       console.error(`FAIL native ${os}:\n  ${errs.join('\n  ')}`);
-    } else console.log(`ok   native ${os}: expo-image, the splash screen, the WebView, no web engines or DOM storage`);
+    } else
+      console.log(
+        `ok   native ${os}: expo-image, the splash screen, the WebView, expo-video, no web engines or DOM storage`,
+      );
   }
 } else console.log('skip native: no export (pnpm native:export)');
 

@@ -1,14 +1,16 @@
 // Phones and tablets: YouTube's official IFrame Player API in an OS WebView (WKWebView, android.webkit.WebView), on a
-// page of our own loaded with baseUrl https://<app id>: that is the Referer YouTube asks of embedding apps. Loaded only
-// through the lazy import in index.ts (react-native-webview's module is looked up when this file is evaluated, and
-// the TV builds do not link it).
+// page of our own loaded with baseUrl https://<app id>: that is the Referer YouTube asks of embedding apps. With a
+// `direct` driver (direct.ts) the trailer plays in the device's player first, and here only when that fails. Loaded
+// only through the lazy import in index.ts (react-native-webview's module is looked up when this file is evaluated,
+// and the TV builds do not link it).
 import { animation, platform } from '@monktv/platform';
 import * as Application from 'expo-application';
-import { createElement, useEffect, useRef, useState } from 'react';
+import { createElement, type ReactElement, useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
-import { type Driver, type DriverEvent, type Run, runTrailer } from '../trailer';
+import { type Driver, type DriverEvent, type MakeDriver, type Run, runTrailer } from '../trailer';
 import type { TrailerProps } from '../types';
+import type { DirectDriver } from './direct';
 import { playback } from './index';
 
 const ORIGIN = `https://${(Application.applicationId ?? 'tv.monk.app').toLowerCase()}`;
@@ -65,8 +67,10 @@ function onYouTubeIframeAPIReady() {
 </script><script src="https://www.youtube.com/iframe_api"></script></body></html>`;
 }
 
-export default function Trailer(p: TrailerProps) {
+/** `direct`: absent in store builds (index.ts). */
+export default function Trailer(p: TrailerProps & { direct: DirectDriver | undefined }) {
   const [html, setHtml] = useState<string | null>(null);
+  const [video, setVideo] = useState<ReactElement | null>(null);
   const [shown, setShown] = useState(false);
   /** Bumped when the WebView is asked to go: the effect after that commit confirms it is gone. */
   const [cleared, setCleared] = useState(0);
@@ -97,11 +101,13 @@ export default function Trailer(p: TrailerProps) {
         live.current = false;
         setShown(false);
         setHtml(null);
+        setVideo(null);
         setCleared((n) => n + 1);
       });
+    const reveal = () => setShown(true);
     const driver: Driver = {
       load: (id, muted) => setHtml(page(id, muted, p.language)),
-      reveal: () => setShown(true),
+      reveal,
       play: () => cmd('play'),
       next: (id) => cmd('next', id),
       mute: (m) => cmd(m ? 'mute' : 'unmute'),
@@ -118,6 +124,20 @@ export default function Trailer(p: TrailerProps) {
         await unmount();
       },
     };
+    const { direct } = p;
+    const own: MakeDriver | undefined =
+      direct &&
+      ((cb) => {
+        const d = direct(cb, setVideo);
+        return {
+          ...d,
+          reveal,
+          async destroy() {
+            await d.destroy();
+            await unmount();
+          },
+        };
+      });
     const r = runTrailer(
       { ...p, onState: (s) => props.current.onState(s) },
       (cb) => {
@@ -126,6 +146,7 @@ export default function Trailer(p: TrailerProps) {
       },
       playback,
       platform,
+      own,
     );
     run.current = r;
     return () => {
@@ -160,6 +181,7 @@ export default function Trailer(p: TrailerProps) {
       style: [{ width: p.width, height: p.height }, fade as object],
       pointerEvents: shown ? 'auto' : 'none',
     },
+    video,
     html &&
       createElement(WebView, {
         ref: web,

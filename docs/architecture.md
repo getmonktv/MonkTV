@@ -102,11 +102,15 @@ redirect they hand out; a failing target gets one fresh redirect per playback; l
 Chromium only, not on Tizen or webOS, and an expired target ends the film as 'network' there). Authorization never
 goes to the target on Android; on iOS FFmpeg follows the first request's redirect with every header, and a 410 from
 the target ends the film (FFmpeg does not name it). A trailer
-(YouTube's embedded player, `Trailer`) borrows the device's one video with `playback.lend`; `open` stops it and waits for
+(`Trailer`) borrows the device's one video with `playback.lend`; `open` stops it and waits for
 that first; another tab's open does the same through the slot. It plays only while no other tab holds the slot (a
 holder that does not answer within 1 s is gone), and never where no holder can be stored. Trailers come from the catalog as YouTube ids
-(`TitleDetail.trailers`, app language then English) and play only in YouTube's player: muted after the title page rests
-2 s, in a box nothing covers; never on low-end devices or TVs. "No transcoding or remuxing" means no server does it: hls.js and mpegts.js
+(`TitleDetail.trailers`, app language then English): muted after the title page rests 2 s, in a box nothing covers;
+never on low-end devices or TVs. The web plays them in YouTube's embedded player. Phones and tablets first ask
+InnerTube's player API for the stream (`native/youtube.ts`: the iOS app's HLS, else the Quest app's MP4; one request
+at a time, never a probe) and play it in expo-video with no YouTube marks; when that fails before playing, the same id
+goes to YouTube's player in a WebView. This breaks YouTube's terms (the owner's choice); store builds leave it out
+(`MONKTV_TRAILER_EMBED=1`). "No transcoding or remuxing" means no server does it: hls.js and mpegts.js
 repackage TS for MSE inside the browser, which is how a browser plays TS at all.
 
 ## App

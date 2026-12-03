@@ -215,7 +215,8 @@ test.describe('TV', () => {
     page,
   }) => {
     await openApp(page);
-    await saveSettings(page, { trailers: false });
+    // No hero history: the reload shows the catalogue's #1 again (a random other one may have no trailer).
+    await saveSettings(page, { trailers: false }, ['app:home:heroes']);
     await expect(page.getByTestId('home-play')).toBeVisible();
     await page.waitForTimeout(700);
     await youtubeStub(page);

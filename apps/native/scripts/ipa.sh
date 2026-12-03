@@ -2,7 +2,7 @@
 # Unsigned IPA of the iPhone/iPad app (sign it before installing): scripts/ipa.sh <output.ipa>
 # Needs Xcode (xcode-select, or DEVELOPER_DIR) and CocoaPods, and the TMDB key (MONKTV_TMDB_KEY in <repo>/.env.local;
 # NO_TMDB=1 builds without it, on Cinemeta). Optional: WORKERS (default 3), OUT (logs and derived data; default
-# <repo>/.build).
+# <repo>/.build), MONKTV_TRAILER_EMBED=1 (store builds: YouTube's player only).
 set -euo pipefail
 N=$(cd "$(dirname "$0")/.." && pwd); ROOT=$(cd "$N/../.." && pwd); TO=$(cd "$(dirname "${1:?output .ipa}")" && pwd)/$(basename "$1")
 OUT=${OUT:-$ROOT/.build}; WORKERS=${WORKERS:-3}
@@ -18,7 +18,8 @@ nice -n 15 xcodebuild -workspace MonkTV.xcworkspace -scheme MonkTV -configuratio
   || { grep -E "error:|Undefined symbol|duplicate symbol" "$OUT/ipa-xcode.log" | cut -c1-220 | sort -u | head; exit 1; }
 APP=$OUT/derived/Build/Products/Release-iphoneos/MonkTV.app
 echo "built: $(du -sh "$APP" | cut -f1), $(lipo -archs "$APP/MonkTV")"
-# Only the iOS engine (mpv, with its root certificates): no react-native-video, web engines or test switches.
+# Only the iOS engine (mpv, with its root certificates): no react-native-video, web engines or test switches; no
+# trailer extraction with MONKTV_TRAILER_EMBED=1.
 python3 -I - "$APP" <<'PY'
 import os, sys
 js = open(os.path.join(sys.argv[1], 'main.jsbundle'), 'rb').read()
@@ -26,8 +27,10 @@ bad = [b.decode() for b in (b'hls.js', b'mpegts', b'react-native-web', b'EXPO_PU
 walk = list(os.walk(sys.argv[1]))
 pem = sum(f == 'cacert.pem' for _, _, fs in walk for f in fs)
 video = any('RCTVideo' in d for d, _, _ in walk)
-print('foreign code:', bad or 'none', '| root certificates:', pem, '| react-native-video:', video)
-sys.exit(1 if bad or not pem or video else 0)
+direct = b'youtubei/v1/player' in js
+print('foreign code:', bad or 'none', '| root certificates:', pem, '| react-native-video:', video,
+      '| trailers:', 'extracted' if direct else 'YouTube player only')
+sys.exit(1 if bad or not pem or video or (direct and os.environ.get('MONKTV_TRAILER_EMBED') == '1') else 0)
 PY
 node "$N/scripts/tmdb-key.js" "$APP/main.jsbundle" || [ "${NO_TMDB:-}" = 1 ] || exit 1
 rm -rf "$OUT/ipa-app" && mkdir -p "$OUT/ipa-app/Payload" && cp -R "$APP" "$OUT/ipa-app/Payload/"

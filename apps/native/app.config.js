@@ -1,10 +1,30 @@
 // One Expo app for phones, tablets and TVs. EXPO_TV=1 prebuilds the TV variant (Android TV, Google TV, Fire TV; tvOS
 // later) through @react-native-tvos/config-tv. `expo prebuild` generates android/ and ios/, which are not committed.
+const { withGradleProperties, withSettingsGradle } = require('expo/config-plugins');
 const tv = process.env.EXPO_TV === '1';
 const INK = '#0A1326';
 // The logo's navy: the adaptive icon's background, behind adaptive-icon.png (the mark inside the safe zone), and the
 // launch screen's, into which the splash art's feathered edges melt.
 const NAVY = '#182E5A';
+
+// expo-video plays trailers on phones (packages/player/src/native/direct.ts) with Media3 1.9.1, as its build.gradle
+// pins it, and Gradle would run react-native-video and StreamConnections, made for 1.8.0, on that one too: phones
+// build them for 1.9.1 (both read RNVideo_media3Version). TVs show no trailers: their build links no expo-video (an
+// Expo module: react-native.config.js cannot leave it out) and keeps 1.8.0.
+function withTrailerVideo(config) {
+  if (!tv)
+    return withGradleProperties(config, (c) => {
+      c.modResults = c.modResults.filter((p) => p.type !== 'property' || p.key !== 'RNVideo_media3Version');
+      c.modResults.push({ type: 'property', key: 'RNVideo_media3Version', value: '1.9.1' });
+      return c;
+    });
+  return withSettingsGradle(config, (c) => {
+    const at = 'expoAutolinking.useExpoModules()';
+    if (!c.modResults.contents.includes(at)) throw new Error(`settings.gradle has no ${at}`);
+    c.modResults.contents = c.modResults.contents.replace(at, `expoAutolinking.exclude = ['expo-video']\n${at}`);
+    return c;
+  });
+}
 
 module.exports = {
   name: 'MonkTV',
@@ -70,5 +90,6 @@ module.exports = {
     ['expo-secure-store', { configureAndroidBackup: true }],
     // No white strip behind the navigation buttons; `light` = light buttons.
     ['expo-navigation-bar', { enforceContrast: false, style: 'light' }],
+    withTrailerVideo,
   ],
 };
