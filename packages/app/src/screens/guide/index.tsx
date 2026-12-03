@@ -372,7 +372,9 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
     return <GuideSkeleton store={store} lt={lt} lang={lang} />;
   }
   if (!rail.length) {
-    return <EmptyLive title={t.emptyTitle} body={t.emptyBody} addSource={t.addSource} testID="screen-guide" />;
+    return (
+      <EmptyLive icon="guide" title={t.emptyTitle} body={t.emptyBody} addSource={t.addSource} testID="screen-guide" />
+    );
   }
 
   const noGuide = data.sources.length > 0 && data.sources.every((d) => d.guide === null);

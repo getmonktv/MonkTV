@@ -580,6 +580,7 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
     const hidden = data.sources.find((d) => d.channels.length && !all.bySource.get(d.source.entry.id)?.length);
     return (
       <EmptyLive
+        icon="live"
         title={t.emptyTitle}
         body={
           hidden

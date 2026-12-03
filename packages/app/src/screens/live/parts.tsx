@@ -662,11 +662,13 @@ export function GroupSheet({
 
 /** No channels: what to do. */
 export function EmptyLive({
+  icon,
   title,
   body,
   addSource,
   testID,
 }: {
+  icon: 'live' | 'guide';
   title: string;
   body: string;
   addSource: string;
@@ -685,6 +687,7 @@ export function EmptyLive({
       testID={testID}
     >
       <EmptyState
+        icon={icon}
         title={title}
         body={body}
         action={{

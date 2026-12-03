@@ -24,7 +24,7 @@ import { IconButton } from './IconButton';
 import { Portal } from './Layer';
 import { MotionView, sheetEnd, useFrom } from './motion';
 import { Pressable } from './press';
-import { color, dim, motion, scheme, scrim, themed, useChrome, useUi, veil } from './theme';
+import { color, dim, fade, motion, scheme, themed, useChrome, useUi, veil } from './theme';
 import { Text } from './Text';
 
 const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
@@ -97,6 +97,10 @@ function useOverlayFocus(p: OverlayProps) {
   return { ref, focusKey, close };
 }
 
+/** Sheets and dialogs hold text and lists, not navigation: the glass keeps its edge and depth but is tinted almost
+ *  solid with the page colour, so what is under it never shows through the text (Apple's guide: legibility first). */
+const PANEL_TINT = 0.9;
+
 /** The overlay's frame over the screen, on a cover that fades in (the panel enters on its own). */
 function Cover({ children, testID, center }: { children: ReactNode; testID?: string; center?: object }): ReactElement {
   const c = useChrome();
@@ -166,7 +170,7 @@ function SheetBody(p: SheetProps): ReactElement {
     ) : null
   ) : (
     <View style={st.head}>
-      <Text variant="title" numberOfLines={1} style={{ flex: 1 }}>
+      <Text variant="title" numberOfLines={2} style={{ flex: 1 }}>
         {p.title ?? ''}
       </Text>
       <IconButton icon="close" label={t.close} onPress={p.onClose} testID="sheet-close" size={44} focusable={false} />
@@ -188,7 +192,7 @@ function SheetBody(p: SheetProps): ReactElement {
             style={[{ flexShrink: 1 }, full || !u.stacked ? { flex: 1 } : null, drag ? (pan.style as object) : null]}
             {...(pan.busy ? { pointerEvents: 'none' as const } : {})}
           >
-            <Surface fill={c.colors.sheet} scheme={scheme()} tint={scrim(0.3)} style={box}>
+            <Surface fill={c.colors.sheet} scheme={scheme()} tint={fade(PANEL_TINT)} style={box}>
               {drag ? (
                 // The grabber and the title row take the drag; the list below keeps its own scroll.
                 <View {...(pan.handlers as object)}>
@@ -241,7 +245,7 @@ function DialogBody(p: OverlayProps): ReactElement {
           <Surface
             fill={color.stone}
             scheme={scheme()}
-            tint={scrim(0.3)}
+            tint={fade(PANEL_TINT)}
             style={{
               borderRadius: c.dialogRadius,
               padding: c.idiom === 'material' ? 24 : u.stacked ? 20 : u.px(48),
