@@ -4,8 +4,8 @@
 import type { Platform } from '@monktv/platform/types';
 import type { Playback, TrailerEnd, TrailerProps } from './types';
 
-/** What a driver reports. `error` carries YouTube's code (2, 5, 100, 101, 150, 152, 153); the direct driver uses 100
- *  and 150 for the same cases, and -1 for anything else. */
+/** What a driver reports. `error` carries YouTube's code (2, 5, 100, 101, 150, 152, 153); the direct driver only -1
+ *  (no stream, or its player failed). */
 export type DriverEvent = { type: 'ready' } | { type: 'playing' } | { type: 'ended' } | { type: 'error'; code: number };
 
 /** One player. Nothing touches the network before `load`. */
@@ -45,8 +45,8 @@ export interface Run {
 
 /**
  * `embed` is YouTube's player. `direct`, where given, plays first; when it fails before playing (no stream, the
- * player's error, a limit), the old player is destroyed and the same id goes to `embed`. A removed or blocked id
- * (100, 101, 150) moves to the next id in the same driver.
+ * player's error, a limit), the old player is destroyed and the same id goes to `embed`, whose own codes then say
+ * whether the video is gone. A removed or blocked id (100, 101, 150) moves to the next id in the same driver.
  */
 export function runTrailer(
   p: Pick<TrailerProps, 'ids' | 'width' | 'height' | 'muted'> & { onState(s: 'playing' | TrailerEnd): void },
@@ -101,11 +101,11 @@ export function runTrailer(
 
   function fail(code: number): void {
     if (over || !driver) return;
-    if (NEXT.indexOf(code) >= 0 && at + 1 < p.ids.length) {
+    if (fallback && !playing) void toEmbed(driver);
+    else if (NEXT.indexOf(code) >= 0 && at + 1 < p.ids.length) {
       driver.next(p.ids[++at]!);
       arm(READY_MS);
-    } else if (fallback && !playing && NEXT.indexOf(code) < 0) void toEmbed(driver);
-    else {
+    } else {
       if (REFUSED.indexOf(code) >= 0) refusedHere = true;
       void end('failed');
     }

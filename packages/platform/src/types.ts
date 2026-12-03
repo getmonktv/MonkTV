@@ -47,7 +47,8 @@ export interface Look {
   readonly material: 'glass' | 'solid';
   /** A pushed page follows a swipe from the left edge back to the page below (iOS). */
   readonly edgeSwipe: boolean;
-  /** The system draws the sections' tab bar (`Tabs`: iPhone): the app draws no menu of its own. */
+  /** The system draws the sections' tab bar (`Tabs`: iPhone on iOS 26.1+, where it sets Search apart): the app draws
+   *  no menu of its own. */
   readonly systemTabs: boolean;
 }
 
@@ -58,7 +59,7 @@ export interface Tab {
   label: string;
   /** SF Symbol name (the system's bar on iOS). */
   symbol: string;
-  /** The system's search tab: set apart at the bar's end (iOS 26). */
+  /** The system's search tab: set apart at the bar's end (iOS 26.1+). */
   search?: boolean;
   testID: string;
 }
@@ -76,7 +77,7 @@ export interface TabsProps {
   /** The app theme's appearance, so the bar matches it rather than the system's. */
   scheme: 'dark' | 'light';
 }
-/** Where `look.systemTabs`: the system's tab bar (iOS: UITabBarController, Liquid Glass on iOS 26, content scrolling
+/** Where `look.systemTabs`: the system's tab bar (iOS: UITabBarController in Liquid Glass, content scrolling
  *  under it). The tabs already opened stay mounted but hidden (React Activity: no effects, so no focus, key or video
  *  box), so each keeps its pages. Everywhere else: only the selected tab's content, and the app draws its own menu.
  *  The backgrounds are transparent: the video under the app shows through. */

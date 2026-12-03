@@ -1,7 +1,8 @@
-// The sections of the menu, in the rail's focus order (top to bottom). Each one is a stack of its own (nav): choosing
-// it shows that stack as it was left. Search is set apart: it searches everything, while Movies, Series and Live search
-// their own content.
+// The sections of the menu, in the rail's focus order (top to bottom). Each one is a stack of its own (nav): the
+// system's tab bar shows it as it was left, the app's menus start it again. Search is set apart: it searches
+// everything, while Movies, Series and Live search their own content.
 import { nav, stackKey, type NavState, type Params, type ScreenId } from '../nav';
+import { platform } from '../platform';
 import type { IconName } from '../ui/Icon';
 
 export type SectionId = 'home' | 'movies' | 'series' | 'live' | 'guide' | 'search' | 'settings';
@@ -49,9 +50,13 @@ export function shownIn(tab: SectionId, recent: NavState['recent']): Section {
   return SECTIONS.find((s) => s.id === tab)!;
 }
 
-/** The rail's item: that section, as it was left (the one shown: back to its root). */
-export const openSection = (s: Section): void => nav.select(s.screen, s.params);
-/** A phone tab: the section it shows, as it was left (the one shown: back to its root). */
-export const openTab = (tab: SectionId): void => openSection(shownIn(tab, nav.getState().recent));
+/** A menu's item. On the system's tab bar each tab keeps its pages, as the system's own apps do: the section as it was
+ *  left (the one shown: back to its root). The app's own menus (the rail, the dock, the M3 bar) open it at its root, as
+ *  a TV's rail does. */
+export const openSection = (s: Section): void =>
+  platform.look.systemTabs ? nav.select(s.screen, s.params) : nav.reset(s.screen, s.params);
+/** A phone tab: on the system's bar the section of it seen last (Live or the Guide), elsewhere its own. */
+export const openTab = (tab: SectionId): void =>
+  openSection(platform.look.systemTabs ? shownIn(tab, nav.getState().recent) : SECTIONS.find((s) => s.id === tab)!);
 
 export const menuKey = (id: SectionId): string => `menu-${id}`;

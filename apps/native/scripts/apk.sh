@@ -17,16 +17,19 @@ cd "$N" && nice -n 15 npx expo prebuild -p android --clean --no-install > "$OUT/
 cd android && nice -n 15 ./gradlew :app:assembleRelease -PreactNativeArchitectures="$ABIS" --max-workers="$WORKERS" --no-daemon --console=plain > "$OUT/apk-gradle.log" 2>&1 \
   || { grep -E "^e: |What went wrong" -A5 "$OUT/apk-gradle.log" | head -20; exit 1; }
 APK=app/build/outputs/apk/release/app-release.apk
-# Only Android's engine: no web engines, mpv or test switches in it; no trailer extraction with MONKTV_TRAILER_EMBED=1.
+# Only Android's engine: no web engines, mpv, expo-video or test switches in it; no trailer extraction with
+# MONKTV_TRAILER_EMBED=1; no trailers at all in the TV build.
 python3 -I - "$APK" <<'PY'
 import os, sys, zipfile
 z = zipfile.ZipFile(sys.argv[1]); js = z.read('assets/index.android.bundle'); names = z.namelist()
-bad = [b.decode() for b in (b'hls.js', b'mpegts', b'react-native-web', b'EXPO_PUBLIC_MONKTV') if b in js]
+bad = [b.decode() for b in (b'hls.js', b'mpegts', b'react-native-web', b'ExpoVideo', b'EXPO_PUBLIC_MONKTV') if b in js]
 mpv = any('libmpv' in n or 'cacert' in n for n in names)
 direct = b'youtubei/v1/player' in js
+trailers = 'extracted' if direct else 'YouTube player only' if b'RNCWebView' in js else 'none'
 print('ABIs:', sorted({n.split('/')[1] for n in names if n.startswith('lib/')}), '| foreign code:', bad or 'none', '| mpv:', mpv,
-      '| trailers:', 'extracted' if direct else 'YouTube player only')
-sys.exit(1 if bad or mpv or (direct and os.environ.get('MONKTV_TRAILER_EMBED') == '1') else 0)
+      '| trailers:', trailers)
+wrong = (direct and os.environ.get('MONKTV_TRAILER_EMBED') == '1') or ((trailers == 'none') != (os.environ.get('EXPO_TV') == '1'))
+sys.exit(1 if bad or mpv or wrong else 0)
 PY
 unzip -p "$APK" assets/index.android.bundle | node "$N/scripts/tmdb-key.js" - || [ "${NO_TMDB:-}" = 1 ] || exit 1
 cp "$APK" "$TO"; ls -lh "$TO" | awk '{print $5}'

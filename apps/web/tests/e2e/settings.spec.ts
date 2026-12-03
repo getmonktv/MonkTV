@@ -400,8 +400,7 @@ test.describe('pages', () => {
 test.describe('TV', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  /** Settings by the remote, from another section: it comes back as it was left, with the focus on the source that
-   *  addPanel last opened. */
+  /** Settings by the remote, from another section: OK on the menu opens it with the focus on its first category. */
   const settingsByKeys = async (page: Page): Promise<void> => {
     await openSection(page, 'home');
     await openSection(page, 'settings');
@@ -412,9 +411,7 @@ test.describe('TV', () => {
     await addPanel(page);
     await settingsByKeys(page);
     await expect(page.getByTestId('settings-root')).toBeVisible();
-    await expect.poll(() => focusedTestId(page)).toBe('src-0');
-    await press(page, 'ArrowLeft', 1, 300);
-    expect(await focusedTestId(page)).toBe('settings-tab-sources');
+    await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
     await expect(page.locator('[data-testid^="settings-tab-"]')).toHaveCount(7);
     await shot(page, 'SET10-tv-root');
     // Sources, Home, Playback.
@@ -450,7 +447,10 @@ test.describe('TV', () => {
     await openApp(page);
     await addPanel(page);
     await settingsByKeys(page);
-    await expect.poll(() => focusedTestId(page)).toBe('src-0');
+    await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
+    await press(page, 'ArrowRight', 1, 300);
+    await press(page, 'ArrowDown', 1, 300);
+    expect(await focusedTestId(page)).toBe('src-0');
     await press(page, 'Enter', 1, 600);
     await expect.poll(() => focusedTestId(page)).toBe('src-use');
     for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'src-shift'; i++) await press(page, 'ArrowDown', 1, 250);

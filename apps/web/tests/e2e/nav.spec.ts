@@ -1,9 +1,20 @@
 // Navigation as a user meets it: the phone bar (five tabs and the round search apart, drawn per device: the dock on the
-// web, Material 3 under ?look=material; an iPhone's is the system's own and cannot be drawn here), each section keeping
-// its pages, the TV rail (Search on top, Settings at the bottom), global Search ("Search everything") and the search
+// web, Material 3 under ?look=material; an iPhone's is the system's own and cannot be drawn here), each section opening
+// at its root, the TV rail (Search on top, Settings at the bottom), global Search ("Search everything") and the search
 // scoped to Movies or Series, by taps on a phone and by keys on a TV. Mocks only; nothing here opens a stream.
 import { expect, test, type Page } from '@playwright/test';
-import { backToMenu, focusedTestId, mock, openApp, openSection, press, SECTIONS, settle, shot } from './helpers';
+import {
+  addPanel,
+  backToMenu,
+  focusedTestId,
+  mock,
+  openApp,
+  openSection,
+  press,
+  SECTIONS,
+  settle,
+  shot,
+} from './helpers';
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } as const;
 const TABS = ['home', 'movies', 'series', 'live', 'settings'] as const;
@@ -135,9 +146,7 @@ test.describe('phone', () => {
     await expect(page.getByTestId('browse-list-0')).toBeVisible();
   });
 
-  test('N4. @phone each tab keeps its pages: a title opened from Home is still there after Movies; Home again goes home', async ({
-    page,
-  }) => {
+  test('N4. @phone a tab opens its section at its root; Back stays inside the section', async ({ page }) => {
     await openApp(page);
     await page.getByTestId('card-home-trending-0').click();
     await expect(page.getByTestId('screen-title')).toBeVisible();
@@ -145,14 +154,11 @@ test.describe('phone', () => {
     await expect(page.getByTestId('screen-browse')).toBeVisible();
     await expect(page.getByTestId('menu-movies')).toHaveAttribute('aria-selected', 'true');
     await page.getByTestId('menu-home').click();
-    await expect(page.getByTestId('screen-title')).toBeVisible();
-    await expect(page.getByTestId('menu-home')).toHaveAttribute('aria-selected', 'true');
-    await shot(page, 'N4-home-tab-kept');
-    // The tab shown, again: its root.
-    await page.getByTestId('menu-home').click();
     await expect(page.getByTestId('screen-home')).toBeVisible();
     await expect(page.getByTestId('screen-title')).toHaveCount(0);
-    // Back stays inside the section: from Movies' title, Back is Movies, never Home.
+    await expect(page.getByTestId('menu-home')).toHaveAttribute('aria-selected', 'true');
+    await shot(page, 'N4-home-root');
+    // From Movies' title, Back is Movies, never Home.
     await page.getByTestId('menu-movies').click();
     await page.locator('[data-testid^="browse-cell-"]').first().click();
     await expect(page.getByTestId('screen-title')).toBeVisible();
@@ -285,5 +291,22 @@ test.describe('TV', () => {
     // A list entry closes the search and shows its list.
     await press(page, 'ArrowDown', 1, 600);
     await expect(page.getByTestId('browse-q')).toHaveCount(0);
+  });
+
+  test('N7. Live › the Guide key: the Guide opens as its own section and the rail marks it', async ({ page }) => {
+    await openApp(page);
+    await addPanel(page);
+    await openSection(page, 'live');
+    await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(600);
+    await press(page, 'g', 1, 600);
+    await expect(page.getByTestId('screen-guide')).toBeVisible();
+    await expect(page.getByTestId('screen-live')).toHaveCount(0);
+    await expect(page.getByTestId('menu-guide')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('menu-live')).toHaveAttribute('aria-selected', 'false');
+    await shot(page, 'N7-tv-guide-key');
+    // Back at the Guide's root goes to the rail, on the Guide.
+    await backToMenu(page);
+    expect(await focusedTestId(page)).toBe('menu-guide');
   });
 });

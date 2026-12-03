@@ -4,3 +4,9 @@ packages:
 allowBuilds:
   esbuild: true
   core-js: false
+# @react-native-tvos/config-tv requires debug without declaring it (build/utils/log.js): without this it loads only
+# through pnpm's hidden hoist.
+packageExtensions:
+  '@react-native-tvos/config-tv@0.1.7':
+    dependencies:
+      debug: 4.4.3

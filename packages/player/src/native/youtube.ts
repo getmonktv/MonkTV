@@ -5,13 +5,13 @@
 // This breaks YouTube's terms of service. The owner chose it for the builds he installs himself (Dec 2026); store
 // builds leave this file out (MONKTV_TRAILER_EMBED=1, docs/handoff.md) and play YouTube's embedded player.
 // One request at a time, a client after a failed one; the stream is never probed: the player's own first request is
-// its only test.
+// its only test. Any answer without a stream is about that client (an app version YouTube retired, a bot check, a
+// video restricted on that app), not a verdict on the video: the next client is asked, and when none has a stream
+// YouTube's own player decides (trailer.ts).
 
-export type Answer = { url: string; hls: boolean } | { error: number };
+export type Answer = { url: string; hls: boolean } | { error: typeof OTHER };
 
-/** YouTube's player codes for the same cases: removed or private (the next id may play), not playable here. */
-export const GONE = 100;
-export const BLOCKED = 150;
+/** No stream (the only error: YouTube's player then gives the video's own codes). */
 export const OTHER = -1;
 
 interface Client {
@@ -68,10 +68,7 @@ interface PlayerAnswer {
 /** One client's answer: the HLS master, else the best muxed MP4 up to 1080p with a plain URL (not a cipher). */
 export function pick(json: unknown): Answer {
   const a = (json ?? {}) as PlayerAnswer;
-  const status = a.playabilityStatus?.status;
-  if (status === 'ERROR') return { error: GONE };
-  if (status === 'UNPLAYABLE') return { error: BLOCKED };
-  if (status !== 'OK') return { error: OTHER }; // LOGIN_REQUIRED (age, bot check), or no answer: another client may
+  if (a.playabilityStatus?.status !== 'OK') return { error: OTHER }; // ERROR, UNPLAYABLE, LOGIN_REQUIRED, no answer
   const s = a.streamingData;
   if (s?.hlsManifestUrl) return { url: s.hlsManifestUrl, hls: true };
   let best: Format | undefined;
@@ -90,31 +87,40 @@ export function forget(id: string): void {
   kept.delete(id);
 }
 
-/** The stream of YouTube video `id`, asking each client in turn. Never throws. */
-export async function resolve(id: string, fetch: typeof globalThis.fetch, now = Date.now()): Promise<Answer> {
+/** The stream of YouTube video `id`, asking each client in turn. Never throws. Once `signal` aborts, the request in
+ *  flight is cancelled, no other is made, and nothing is kept (neither the answer nor a 429's pause). */
+export async function resolve(
+  id: string,
+  fetch: typeof globalThis.fetch,
+  signal: AbortSignal,
+  now = Date.now(),
+): Promise<Answer> {
   const k = kept.get(id);
   if (k && now - k.at < KEEP_MS) return k.answer;
   if (now < pausedUntil) return { error: OTHER };
   for (const c of CLIENTS) {
-    const got = await ask(c, id, fetch);
+    if (signal.aborted) break;
+    const got = await ask(c, id, fetch, signal);
+    if (signal.aborted) break;
+    if (got === 429) {
+      pause = Math.min(pause ? pause * 2 : PAUSE_MS, PAUSE_MAX);
+      pausedUntil = now + pause;
+      break;
+    }
     if ('url' in got) {
       pause = 0;
       kept.set(id, { answer: got, at: now });
       return got;
     }
-    if (got.error === 429) {
-      pause = Math.min(pause ? pause * 2 : PAUSE_MS, PAUSE_MAX);
-      pausedUntil = now + pause;
-      return { error: OTHER };
-    }
-    if (got.error !== OTHER) return got; // about the video, not the client
   }
   return { error: OTHER };
 }
 
-async function ask(c: Client, id: string, fetch: typeof globalThis.fetch): Promise<Answer> {
+async function ask(c: Client, id: string, fetch: typeof globalThis.fetch, signal: AbortSignal): Promise<Answer | 429> {
   const abort = new AbortController();
   const t = setTimeout(() => abort.abort(), REQUEST_MS);
+  const cancel = () => abort.abort();
+  signal.addEventListener('abort', cancel);
   try {
     const r = await fetch(API, {
       method: 'POST',
@@ -133,12 +139,13 @@ async function ask(c: Client, id: string, fetch: typeof globalThis.fetch): Promi
       }),
       signal: abort.signal,
     });
-    if (r.status === 429) return { error: 429 };
+    if (r.status === 429) return 429;
     if (!r.ok) return { error: OTHER };
     return pick(await r.json());
   } catch {
     return { error: OTHER };
   } finally {
     clearTimeout(t);
+    signal.removeEventListener('abort', cancel);
   }
 }

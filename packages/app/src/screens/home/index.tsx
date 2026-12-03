@@ -694,7 +694,13 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
           onClose={() => setActions(undefined)}
           testID="home-actions"
         >
-          <Line icon="close" label={t.removeContinue} focusKey="home-dismiss" testID="home-dismiss" onPress={dismiss} />
+          <Line
+            icon="eye-off"
+            label={t.removeContinue}
+            focusKey="home-dismiss"
+            testID="home-dismiss"
+            onPress={dismiss}
+          />
         </Sheet>
       ) : null}
     </View>

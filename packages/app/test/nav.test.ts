@@ -58,6 +58,19 @@ describe('nav stack', () => {
     expect(nav.getState().section).toBe('search');
   });
 
+  it('never keeps the player on a section that is left: the page it was opened from comes back', () => {
+    const nav = createNav('home');
+    nav.push('title', { id: 'a' });
+    nav.push('player');
+    // A player error's "Open settings".
+    nav.reset('settings');
+    nav.select('home');
+    expect(nav.getState().stack.map((e) => e.screen)).toEqual(['home', 'title']);
+    nav.push('player');
+    nav.select('search');
+    expect(nav.getState().stacks.home!.map((e) => e.screen)).toEqual(['home', 'title']);
+  });
+
   it('saves restore state in the entry of any section', () => {
     const nav = createNav('home');
     const home = nav.top().key;

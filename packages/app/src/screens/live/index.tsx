@@ -448,7 +448,7 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
     }
     if (e.key === 'guide' && !e.repeat) {
       leave();
-      nav.push('guide');
+      nav.reset('guide');
       return true;
     }
     return false;

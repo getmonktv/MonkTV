@@ -26,17 +26,20 @@ const MARK = {
   ],
 };
 // Native-only modules (platform's Picture is expo-image on native, an <img> elsewhere; the launch screen is the
-// system's; phones play trailers in expo-video from an extracted stream, else in a WebView), the native animation kit
-// (CSS runs the web and TVs), Liquid Glass and the system's tab bar (iOS).
+// system's; phones play trailers from an extracted stream, else in a WebView), the native animation kit (CSS runs the
+// web and TVs), Liquid Glass and the system's tab bar (iOS).
 const NATIVE_MARK = [
   ['expo-image', /ExpoImage/],
   ['expo-splash-screen', /ExpoSplashScreen/],
+];
+const TRAILERS = [
   ['react-native-webview', /RNCWebView/],
-  ['expo-video', /ExpoVideo/],
   ['trailer extraction', /youtubei\/v1\/player/],
 ];
 const NATIVE_ONLY = [
   ...NATIVE_MARK,
+  ...TRAILERS,
+  ['expo-video', /ExpoVideo/],
   ['Animated (native kit)', /createAnimatedComponent|useNativeDriver/],
   ['expo-glass-effect', /ExpoGlassEffect/],
   ['react-native-webview', /ReactNativeWebView/],
@@ -47,9 +50,11 @@ const DENY = {
   tizen: [...MARK.webos, ...MARK.web, ...NATIVE_ONLY],
   webos: [...MARK.tizen, ...MARK.web, ...NATIVE_ONLY],
 };
-// Liquid Glass and the system's tab bar (react-native-screens' UITabBarController) are Apple's: in the iOS bundle,
-// never on Android (react-native.config.js links react-native-screens on iOS only).
+// Liquid Glass, the system's tab bar (react-native-screens' UITabBarController) and the trailer's AVPlayer (expo-video)
+// are Apple's: in the iOS bundle, never on Android (react-native.config.js links react-native-screens on iOS only,
+// app.config.js leaves expo-video out of Android: its trailers play in react-native-video).
 const APPLE = [
+  ['expo-video', /ExpoVideo/],
   ['expo-glass-effect', /ExpoGlassEffect/],
   ['react-native-screens tab bar', /RNSTabsHostIOS/],
   ['react-native-screens', /RNSTabsHost|RNSModule/],
@@ -76,8 +81,10 @@ for (const t of ['web', 'tizen', 'webos']) {
   } else console.log(`ok   app ${t}: ${files.length} chunks, no other target's code`);
 }
 
-// The native bundles (apps/native: pnpm native:export): no web engines, no DOM storage, no TV web APIs.
-const NATIVE_DIST = resolve(root, 'apps/native/dist/_expo/static/js');
+// The native bundles (apps/native: pnpm native:export): no web engines, no DOM storage, no TV web APIs. Phones and
+// tablets carry trailers; the TV build (dist/tv) none, since it links neither the WebView nor a trailer player and
+// installs on phones too.
+const NATIVE_DIST = resolve(root, 'apps/native/dist');
 const NATIVE_DENY = [
   ['hls.js', /hls\.js/],
   ['mpegts.js', /mpegts/],
@@ -88,28 +95,33 @@ const NATIVE_DENY = [
   ...MARK.tizen,
   ...MARK.webos,
 ];
-if (existsSync(NATIVE_DIST)) {
-  for (const os of readdirSync(NATIVE_DIST)) {
+const BUNDLES = [
+  ['android', '_expo/static/js/android'],
+  ['ios', '_expo/static/js/ios'],
+  ['tv', 'tv/_expo/static/js/android'],
+];
+if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
+  for (const [name, dir] of BUNDLES) {
+    const at = resolve(NATIVE_DIST, dir);
+    if (!existsSync(at)) {
+      failed++;
+      console.error(`FAIL native ${name}: no export (pnpm native:export)`);
+      continue;
+    }
+    const own = [...NATIVE_MARK, ...(name === 'tv' ? [] : TRAILERS), ...(name === 'ios' ? APPLE : [])];
+    const deny = [...NATIVE_DENY, ...(name === 'ios' ? [] : APPLE), ...(name === 'tv' ? TRAILERS : [])];
     const errs = [];
     let all = '';
-    for (const f of readdirSync(resolve(NATIVE_DIST, os)).filter((x) => x.endsWith('.hbc') || x.endsWith('.js'))) {
-      const code = readFileSync(resolve(NATIVE_DIST, os, f)).toString('latin1');
+    for (const f of readdirSync(at).filter((x) => x.endsWith('.hbc') || x.endsWith('.js'))) {
+      const code = readFileSync(resolve(at, f)).toString('latin1');
       all += code;
-      for (const [label, re] of NATIVE_DENY) if (re.test(code)) errs.push(`${f}: ${label}`);
+      for (const [label, re] of deny) if (re.test(code)) errs.push(`${f}: ${label}`);
     }
-    for (const [label, re] of NATIVE_MARK) if (!re.test(all)) errs.push(`own marker missing: ${label}`);
-    for (const [label, re] of APPLE) {
-      if (os === 'ios' && !re.test(all)) errs.push(`own marker missing: ${label}`);
-      if (os === 'android' && re.test(all)) errs.push(`${label} in the Android bundle`);
-    }
+    for (const [label, re] of own) if (!re.test(all)) errs.push(`own marker missing: ${label}`);
     if (errs.length) {
       failed++;
-      console.error(`FAIL native ${os}:\n  ${errs.join('\n  ')}`);
-    } else
-      console.log(
-        `ok   native ${os}: expo-image, the splash screen, the WebView, expo-video, ` +
-          `${os === 'ios' ? 'glass and the system tab bar' : 'no Apple modules'}, no web engines or DOM storage`,
-      );
+      console.error(`FAIL native ${name}:\n  ${errs.join('\n  ')}`);
+    } else console.log(`ok   native ${name}: ${own.map(([label]) => label).join(', ')}; no web engines or DOM storage`);
   }
 } else console.log('skip native: no export (pnpm native:export)');
 

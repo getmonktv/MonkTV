@@ -9,20 +9,20 @@ The rewrite is the only code: `apps/web`, `apps/native`, `packages/{app,player,p
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Web (Chromium, WebKit)        | `pnpm e2e`: user-like tests in Chromium (keys at 1920×1080, taps at 390×844): every source kind but Stalker added by hand (through the kind chooser) and played, Settings, Home rows (pasted TMDB links: list, person, collection, studio) and the hero, removing from Continue watching (a held finger, a held OK), Live with its preview and search, the Guide, scoped and global search, the title page, trailers (YouTube stub), the account dialog, loading, a stalled channel, Jellyfin subtitles; video visible in the screenshots. `pnpm e2e:iphone`: the `@phone` tests in WebKit as an iPhone 14 (touch, a simulated keyboard). Both also run in Blue, OLED and Light (`MONKTV_E2E_THEME`). `pnpm e2e:player`: max one stream in Chromium and WebKit, a trailer included; a film behind an XC_VM-style redirect costs one panel connection, and an expired target ends it without asking the panel again. | Firefox (not installed here), Safari proper, real IPTV panels.                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Tizen, webOS                  | Builds contain only their own target's code (no YouTube driver, no WebView, no `Animated`) and pass ES2017 (`pnpm check`). `pnpm perf` (webOS build, Chrome/68 user agent, 9k channels; 3 Dec 2026 at 1× and 6×, host load 4.3–5.7 on 8 cores; 20× last measured 2 Dec: ≤ 164 ms, no budget): key → second frame p90 ≤ 34 ms; the Guide with a playing band 30 / 34 ms; Search typing: longest task ≤ 65 ms at 6× (Live's search included); no image request within 120 ms of a held key, no animation during a held key; a theme change 8 ms at 1×, 51 ms at 6×; a warm start shows its first card in 378 ms at 1× and 710 ms at 6×, with no list request before it; a phone cold start paints in 713 ms. The modern user agent (`MONKTV_PERF_UA=modern`: animations on) stays within the same budgets. Timings vary with the host's load (`results.json` records it).                                             | Never run on a TV, an emulator or Chromium 68 (the perf suite runs in current Chromium). `apps/web/scripts/wgt.sh` and `ipk.sh` were never run: no Tizen or webOS CLI here, no Samsung certificate.                                                                                                                                                                                                                                                                                |
-| Android phone/TV, iPhone/iPad | `expo export` bundles both: expo-image, the splash screen, the WebView and expo-video in, Liquid Glass and the system tab bar in iOS only, no web engines or DOM storage; with `MONKTV_TRAILER_EMBED=1` neither the trailer extraction nor expo-video. Types of the native entries pass; `HttpSource.swift` parses with `swiftc -parse`. The owner builds and runs the native app on his iPhone (Dec 2026).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Not verified until he runs the checklist below: everything of phase 6 on a device (see the list under the table), the Swift changes of Dec 2026 (subtitle files, call/Siri interruption, single HLS variant), expo-image (needs `prebuild`), the phone preview box under mpv, the keyboard avoidance. The Kotlin changes (redirect reuse, Media3 logs off in release) and the Android TV banner were not built. No Gradle build since the rewrite; never run on an Android device. |
+| Android phone/TV, iPhone/iPad | `expo export` bundles both, and the Android TV bundle: expo-image and the splash screen in all; the WebView and the trailer extraction in phones' only; Liquid Glass, the system tab bar and expo-video in iOS only; no web engines or DOM storage; with `MONKTV_TRAILER_EMBED=1` neither the trailer extraction nor expo-video. Types of the native entries pass; `HttpSource.swift` parses with `swiftc -parse`. The owner builds and runs the native app on his iPhone (Dec 2026).                                                                                                                                                                                                                                                                                                                                                                                                                               | Not verified until he runs the checklist below: everything of phase 6 on a device (see the list under the table), the Swift changes of Dec 2026 (subtitle files, call/Siri interruption, single HLS variant), expo-image (needs `prebuild`), the phone preview box under mpv, the keyboard avoidance. The Kotlin changes (redirect reuse, Media3 logs off in release) and the Android TV banner were not built. No Gradle build since the rewrite; never run on an Android device. |
 | tvOS, desktop, VIDAA, Vega OS | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Not started.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 Also not done or not verified: MDBList rows on a device (native only; the loader runs against the mock's
 `/mdblist/`, the web refusal in e2e), Stalker and Jellyfin only against mocks, no real TMDB, Cinemeta, MDBList or
 YouTube request in tests (the IPTV mock answers them).
 
-**Not verified on any device (phase 6, Dec 2026):** Liquid Glass (the system tab bar of react-native-screens, Back,
-sheets), each tab kept in a hidden `Activity`, the iOS edge swipe and the page kept below it (React `Activity` on
+**Not verified on any device (phase 6, Dec 2026):** Liquid Glass (the system tab bar of react-native-screens on iOS
+26.1+, the app's dock before it, Back, sheets), each tab kept in a hidden `Activity`, the iOS edge swipe and the page kept below it (React `Activity` on
 Fabric), the sheet drag and grabber, the Android ripple, the M3 bar, the iOS and Material switches, Android
 predictive back, native animations, `setAppearance` (status and navigation bars, keyboard, glass per theme), the iOS,
 Android and webOS launch screens, the phone hero swipe, the long press on Continue watching (touch and Android TV's
-OK), Xcode's bundle step stopping without the TMDB key, MDBList rows, pasting a link on an iPhone keyboard or a TV
-IME, trailers (expo-video from an extracted stream,
+OK), a Release build in Xcode stopping without the TMDB key, MDBList rows, pasting a link on an iPhone keyboard or a TV
+IME, trailers (an extracted stream in expo-video on iOS and in react-native-video on Android,
 the WebView fallback: autoplay, Referer), and the redirect reuse of films in `HttpSource.swift` and
 `StreamConnections.kt` (the Swift parses with `swiftc -parse` and its helpers ran under swiftc; no Kotlin compiler
 here, read line by line).
@@ -39,30 +39,35 @@ changes (`interleaved_read=0`, subtitles by `sid`) were not applied: not proven 
 requests go to the edge, which the panel does not count. Not verified until the checklist below.
 
 **TMDB key in native builds:** the key reaches a native bundle only from the repo-root `.env.local` of the Mac that
-bundles. Without it Metro stops: `expo start`, `ipa.sh`, `apk.sh`, and Xcode's "Bundle React Native code and images"
-step, which fails with `MonkTV: no TMDB key. Put MONKTV_TMDB_KEY=<key> in <repo>/.env.local …`. **When Xcode stops
-there:** copy `.env.local` (one line, `MONKTV_TMDB_KEY=<key>`) to the repo root on that Mac and build again; a key
-from the shell does not reach an Xcode started from the Dock. To build on Cinemeta on purpose (English only, no cast
-photos, no similar titles), set `NO_TMDB=1`: in the shell for `expo` and the scripts, and for Xcode as
-`export NO_TMDB=1` in `apps/native/ios/.xcode.env.local` (a `prebuild --clean` removes it). `NO_TMDB=1` bundles no
+bundles. Without it Metro stops with `MonkTV: no TMDB key. Put MONKTV_TMDB_KEY=<key> in <repo>/.env.local …`:
+`expo start`, `ipa.sh`, `apk.sh`, and the "Bundle React Native code and images" step of a **Release** build in Xcode
+(Archive). A Debug run in Xcode (the Run button) bundles nothing (the template skips Debug): the app loads from
+`expo start`, which is where it stops; a Metro already running from before, started with the key, would serve that
+bundle, so quit it first. **When it stops:** copy `.env.local` (one line, `MONKTV_TMDB_KEY=<key>`) to the repo root on
+that Mac and start again; a key from the shell does not reach an Xcode started from the Dock. To build on Cinemeta on
+purpose (English only, no cast photos, no similar titles), set `NO_TMDB=1`: in the shell for `expo` and the scripts,
+and for a Release build in Xcode as `export NO_TMDB=1` in `apps/native/ios/.xcode.env.local` (a `prebuild --clean`
+removes it). `NO_TMDB=1` bundles no
 key even when there is one; `pnpm native:export` (a contents check) always uses it. After a build the scripts print
 only `TMDB key: bundled | missing`, never the key.
 
 **Before the next Xcode or Gradle build:** copy `.env.local`, then `pnpm install` and
 `pnpm --filter @monktv/native prebuild:ios` (or `prebuild:android`, `prebuild:tv`): new native modules
-expo-glass-effect, react-native-webview, expo-application (and expo-image since Dec 2026; expo-video, and
-react-native-screens on iOS only, since 3 Dec 2026).
+expo-glass-effect, react-native-webview, expo-application (and expo-image since Dec 2026; expo-video and
+react-native-screens, both on iOS only, since 3 Dec 2026).
 
 **Trailers without YouTube's marks (Dec 2026, owner's decision):** phones and tablets take the trailer's stream from
-InnerTube's player API (`packages/player/src/native/youtube.ts`, as ARVIO's and Nuvio's previews do) and play it in
-expo-video; if that fails before playing, YouTube's embedded player (WebView) takes over. **This breaks YouTube's
+InnerTube's player API (`packages/player/src/native/youtube.ts`, as ARVIO's and Nuvio's previews do: the iOS app,
+then the Quest app, one request at a time, cancelled when the trailer stops) and play it in the device's player
+(expo-video's AVPlayer on iOS; on Android react-native-video, the streams' own Media3, through StreamConnections); if
+no app gives a stream or it fails before playing, YouTube's embedded player (WebView) takes the same id. **This breaks YouTube's
 terms of service, and stores may reject it.** Store builds must set `MONKTV_TRAILER_EMBED=1` (in the environment of `ipa.sh`,
 `apk.sh` or `expo start`; for Xcode, `export MONKTV_TRAILER_EMBED=1` in `apps/native/ios/.xcode.env.local`): the bundle then has neither the extraction nor expo-video
 (`ipa.sh` and `apk.sh` print `trailers: extracted | YouTube player only` and fail on a mismatch); expo-video stays
-linked, unused. The client versions in `youtube.ts` go stale: when trailers fall back to the embed everywhere, update
-them from ARVIO or yt-dlp. On Android phones, expo-video brings Media3 1.9.1, so react-native-video and StreamConnections
-(made for 1.8.0) are built against 1.9.1 there (`RNVideo_media3Version`, app.config.js); TV builds link no expo-video
-and keep 1.8.0.
+linked on iOS, unused. The client versions in `youtube.ts` go stale: when trailers fall back to the embed everywhere,
+update them from ARVIO or yt-dlp. Android links no expo-video (app.config.js), so Media3 stays at react-native-video's
+1.8.0. TV builds (`EXPO_TV=1`, also the TV APK installed on a phone) carry no trailer code at all (`apk.sh` prints
+`trailers: none` and fails otherwise).
 
 Open gaps (not fixed yet):
 
@@ -97,16 +102,20 @@ or at launch.
 
 **iPhone (iOS 26):**
 
-0. **Xcode stops without the TMDB key:** move `.env.local` away and build: the "Bundle React Native code and images"
-   step fails with `MonkTV: no TMDB key. Put MONKTV_TMDB_KEY=<key> in …/.env.local …`. Put it back: the build passes.
-   (`export NO_TMDB=1` in `apps/native/ios/.xcode.env.local` builds on Cinemeta on purpose; remove it afterwards.)
+0. **No build without the TMDB key:** quit any Metro that is running, move `.env.local` away. Debug (Xcode's Run):
+   the build passes, since it bundles nothing, and `pnpm --filter @monktv/native start` stops with `MonkTV: no TMDB
+   key. Put MONKTV_TMDB_KEY=<key> in …/.env.local …`. Release (Product › Archive, or `ipa.sh`): the "Bundle React
+   Native code and images" step fails with the same message. Put it back: both pass. (`export NO_TMDB=1` in
+   `apps/native/ios/.xcode.env.local` builds a Release on Cinemeta on purpose; remove it afterwards.)
 1. Opzioni › Informazioni: the TMDB key reads "Inclusa" (not "Nessuna (Cinemeta)"); a title page shows the Italian
    overview, cast photos and "Altri titoli simili", and scrolls to the end.
 2. Launch: the whole logo, big, on navy, no square tile; it fades into Home with no black frame.
-3. The tab bar is the system's (iOS 26: Liquid Glass, 5 tabs and the search button apart at its end; iOS 26.1+ for
-   the search tab's place). It shrinks while Home, Movies or Series scroll down and comes back on scrolling up;
-   posters show through it. Each tab keeps its pages: open a film from Home, tap Movies, tap Home: the film is still
-   there; tap Home again: Home. Live and the Guide: the preview's video shows inside the tab. The bar hides in the
+3. **iOS 26.1 or later:** the tab bar is the system's: Liquid Glass, 5 tabs and the search button apart at its end,
+   **no "More" tab** (if one shows, report it: Search would then leave the bar). It shrinks while Home, Movies or
+   Series scroll down and comes back on scrolling up; posters show through it. Each tab keeps its pages: open a film
+   from Home, tap Movies, tap Home: the film is still there; tap Home again: Home. In Xcode's console (Debug), no
+   `[RNScreens] … is supported for iOS >=` warning. **Before iOS 26.1** (26.0, or an older iPhone) the app draws its
+   own bar instead (the web's dock: a pill of 5 tabs and the search circle), and a tab opens its section at its root. Live and the Guide: the preview's video shows inside the tab. The bar hides in the
    full-screen player (also in landscape) and in the add-source form. Light and OLED: the bar follows the theme. A
    toast sits above the bar. The edge swipe still goes back inside a tab. Settings is reachable.
 4. Home: swipe the hero; the dots follow; Play/Resume. A cold start shows pulsing rows. Hold a Continua a guardare
@@ -130,14 +139,17 @@ or at launch.
     controls** (the extracted stream in expo-video); Sound on works; Play → the trailer is gone before the film
     starts; backgrounding the app leaves no sound; music from another app keeps playing while the trailer is muted.
     In flight mode, then online again, a trailer still comes (the YouTube player when the stream cannot be had).
+    Leave a title page right after it opens and open another within 5 s: one trailer, no sound from the first.
 11. **Connections:** open The Mosquito Bowl, seek twice, watch the panel: it must show **1**. Live: a channel in the
     preview, then Search and back by swipe; Live 🔍 a programme airing now plays in the preview: always 1.
 
-**Android phone (if built):** the Gradle build passes with Media3 1.9.1 (react-native-video, StreamConnections); a
-trailer plays with no YouTube marks; the M3 bar with its pill and ripple, ← in headers, sheets with a handle and 28 dp
+**Android phone (if built):** the Gradle build passes and links no expo-video (`settings.gradle` has
+`expoAutolinking.exclude = ['expo-video']`); a trailer plays with no YouTube marks in react-native-video (fades in its
+box, muted, no sound after backgrounding), and Play → a film then opens with **1** panel connection; the M3 bar with its pill and ripple, ← in headers, sheets with a handle and 28 dp
 corners, the back gesture (predictive) goes back, the launch logo fits the circle, light bar icons on Blue/OLED.
 
-**Android TV:** focus lifts smoothly when holding Right; if it stutters, Aspetto › Animazioni off. No trailers. Hold
+**Android TV:** focus lifts smoothly when holding Right; if it stutters, Aspetto › Animazioni off. No trailers. The TV
+APK installed on a phone: a title page opens with no trailer and no crash. Live › Guide key: the rail marks the Guide. Hold
 OK on a Continua a guardare card: the remove sheet opens, not the title page; a short OK opens the title; after
 removing, the focus is on the card that took its place.
 

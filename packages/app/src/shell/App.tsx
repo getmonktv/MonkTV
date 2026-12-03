@@ -109,7 +109,9 @@ function Shell(): ReactElement {
   const top = useTop();
   const route = routes[top.screen];
   const section = sectionAt(useNav((s) => s.section));
-  const active = section?.id;
+  // The system's bar marks the tab whose stack shows; the app's menu marks the section the top screen starts when it
+  // starts one (Settings opened from a title page), else the one shown.
+  const active = (platform.look.systemTabs ? section : (sectionAt(stackKey(top.screen, top.params)) ?? section))?.id;
   const stacks = useNav((s) => s.stacks);
   const recent = useNav((s) => s.recent);
   const exitPrompt = useNav((s) => s.exitPrompt);

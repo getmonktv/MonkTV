@@ -1,13 +1,11 @@
-// Phones and tablets: the trailer without YouTube's player or its marks. youtube.ts finds the stream, expo-video plays
-// it (AVPlayer on iOS, Media3 on Android). Loaded only through native/index.ts, never in store builds
-// (EXPO_PUBLIC_TRAILER_EMBED) nor evaluated on TVs, whose builds do not link expo-video.
-// expo-video confirms no release: the player is paused at once and released, and the component removes its view
-// before the runner gives the video back.
+// Phones and tablets: the trailer without YouTube's player or its marks. youtube.ts finds the stream, the device's own
+// player plays it (clip.ios.ts: AVPlayer through expo-video; clip.android.ts: Media3 through react-native-video). Loaded
+// only through native/index.ts, never in store builds (EXPO_PUBLIC_TRAILER_EMBED) nor in TV builds (EXPO_PUBLIC_TV).
 import { platform } from '@monktv/platform';
-import { createVideoPlayer, type VideoPlayer, VideoView } from 'expo-video';
-import { createElement, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import type { Driver, DriverEvent } from '../trailer';
-import { forget, OTHER, resolve } from './youtube';
+import { clip, type Clip } from './clip';
+import { forget, resolve } from './youtube';
 
 /** A driver without `reveal` (the component's box fades in). `show` puts the player's view in the box, or none. */
 export type DirectDriver = (
@@ -16,57 +14,42 @@ export type DirectDriver = (
 ) => Omit<Driver, 'reveal'>;
 
 export const directDriver: DirectDriver = (on, show) => {
-  let player: VideoPlayer | undefined;
-  let subs: Array<{ remove(): void }> = [];
+  let cur: Clip | undefined;
+  /** The stream request of the newest load. */
+  let ask: AbortController | undefined;
+  let asking: Promise<unknown> = Promise.resolve();
+  /** Everything dropped so far, gone. */
+  let gone: Promise<unknown> = Promise.resolve();
+  /** Bumped by every load and by destroy: an older load stops at its next step. */
   let gen = 0;
   let quiet = true;
-  const drop = () => {
-    gen++;
-    subs.forEach((s) => s.remove());
-    subs = [];
-    player?.pause();
-    player?.release();
-    player = undefined;
-    show(null);
+  /** Cancels the request and closes the player; resolves once both are gone (and those dropped before). */
+  const drop = (): Promise<unknown> => {
+    ask?.abort();
+    ask = undefined;
+    const c = cur;
+    cur = undefined;
+    gone = Promise.all([gone, asking, c?.close()]);
+    return gone;
   };
   async function load(id: string): Promise<void> {
-    drop();
-    const me = gen;
-    const got = await resolve(id, platform.fetch);
+    const me = ++gen;
+    await drop(); // one player and one request at a time
+    if (me !== gen) return;
+    const ctl = new AbortController();
+    ask = ctl;
+    const got = await (asking = resolve(id, platform.fetch, ctl.signal));
     if (me !== gen) return; // destroyed or moved on meanwhile
     if ('error' in got) return on({ type: 'error', code: got.error });
-    const p = createVideoPlayer({ uri: got.url, contentType: got.hls ? 'hls' : 'progressive' });
-    p.muted = quiet;
-    p.allowsExternalPlayback = false;
-    player = p;
-    let cued = false;
-    subs = [
-      p.addListener('statusChange', ({ status }) => {
-        // Ready again after a stall is not a new cue.
-        if (status === 'readyToPlay' && !cued) {
-          cued = true;
-          on({ type: 'ready' });
-        } else if (status === 'error') {
-          forget(id);
-          on({ type: 'error', code: OTHER });
-        }
-      }),
-      p.addListener('playingChange', ({ isPlaying }) => {
-        if (isPlaying) on({ type: 'playing' });
-      }),
-      p.addListener('playToEnd', () => on({ type: 'ended' })),
-    ];
-    show(
-      createElement(VideoView, {
-        player: p,
-        style: { flex: 1, backgroundColor: '#000' },
-        nativeControls: false,
-        contentFit: 'contain',
-        allowsPictureInPicture: false,
-        allowsVideoFrameAnalysis: false,
-        // A TextureView takes the box's fade and clipping on Android; a SurfaceView ignores them.
-        surfaceType: 'textureView',
-      }),
+    cur = clip(
+      got,
+      quiet,
+      (e) => {
+        if (me !== gen) return;
+        if (e.type === 'error') forget(id);
+        on(e);
+      },
+      show,
     );
   }
   return {
@@ -74,12 +57,15 @@ export const directDriver: DirectDriver = (on, show) => {
       quiet = muted;
       void load(id);
     },
-    play: () => player?.play(),
+    play: () => cur?.play(),
     next: (id) => void load(id),
     mute(m) {
       quiet = m;
-      if (player) player.muted = m;
+      cur?.mute(m);
     },
-    destroy: async () => drop(),
+    async destroy() {
+      gen++;
+      await drop();
+    },
   };
 };

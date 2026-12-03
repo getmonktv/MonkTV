@@ -279,20 +279,16 @@ describe('trailer runner with a direct driver first (phones)', () => {
     expect(log.slice(-2)).toEqual(['embed destroyed', 'given back']);
   });
 
-  it('a removed id moves to the next id in the direct driver, not to YouTube player', async () => {
-    const { log, direct } = await start();
+  it('whatever the direct driver reports, YouTube player takes the same id and its own codes move on', async () => {
+    const { log, states, direct, embed } = await start();
     direct.emit({ type: 'error', code: 100 });
     await flush();
-    expect(log).toEqual(['direct load aaaaaaaaaaa muted', 'direct next bbbbbbbbbbb']);
-  });
-
-  it('the last id removed: failed, YouTube player is not tried', async () => {
-    const { log, states, direct } = await start();
-    direct.emit({ type: 'error', code: 100 });
-    direct.emit({ type: 'error', code: 150 });
+    expect(log).toEqual(['direct load aaaaaaaaaaa muted', 'direct destroyed', 'embed load aaaaaaaaaaa muted']);
+    embed.emit({ type: 'error', code: 100 });
+    expect(log.slice(-1)).toEqual(['embed next bbbbbbbbbbb']);
+    embed.emit({ type: 'error', code: 150 });
     await flush();
     expect(states).toEqual(['failed']);
-    expect(log.filter((x) => x.indexOf('embed') === 0)).toEqual([]);
   });
 
   it('an error after playing ends it: no fallback', async () => {

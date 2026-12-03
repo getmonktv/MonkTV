@@ -458,9 +458,7 @@ test.describe('phone', () => {
       await shot(page, `09-phone-${id}`);
     }
 
-    // Home kept its page (the title); Home again is Home. A film: the title's sources, a candidate, video.
-    await page.getByTestId('menu-home').click();
-    await expect(page.getByTestId('screen-title')).toBeVisible();
+    // A film: the title's sources, a candidate, video.
     await page.getByTestId('menu-home').click();
     await page.getByTestId('home-info').click();
     await page.getByTestId('title-sources').click();

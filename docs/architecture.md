@@ -106,10 +106,12 @@ the target ends the film (FFmpeg does not name it). A trailer
 that first; another tab's open does the same through the slot. It plays only while no other tab holds the slot (a
 holder that does not answer within 1 s is gone), and never where no holder can be stored. Trailers come from the catalog as YouTube ids
 (`TitleDetail.trailers`, app language then English): muted after the title page rests 2 s, in a box nothing covers;
-never on low-end devices or TVs. The web plays them in YouTube's embedded player. Phones and tablets first ask
-InnerTube's player API for the stream (`native/youtube.ts`: the iOS app's HLS, else the Quest app's MP4; one request
-at a time, never a probe) and play it in expo-video with no YouTube marks; when that fails before playing, the same id
-goes to YouTube's player in a WebView. This breaks YouTube's terms (the owner's choice); store builds leave it out
+never on low-end devices or TVs, and not in TV builds (`EXPO_TV=1`, which also install on phones). The web plays them
+in YouTube's embedded player. Phones and tablets first ask InnerTube's player API for the stream (`native/youtube.ts`:
+the iOS app's HLS, else the Quest app's MP4; one request at a time, never a probe, cancelled when the trailer stops)
+and play it with no YouTube marks in the device's player (`native/clip.*.ts`: expo-video on iOS; on Android
+react-native-video, whose requests go through StreamConnections like a stream's); when that fails before playing, the
+same id goes to YouTube's player in a WebView, whose own codes decide whether to try the next id. This breaks YouTube's terms (the owner's choice); store builds leave it out
 (`MONKTV_TRAILER_EMBED=1`). "No transcoding or remuxing" means no server does it: hls.js and mpegts.js
 repackage TS for MSE inside the browser, which is how a browser plays TS at all.
 
@@ -121,9 +123,12 @@ FocusList, Line, TextField, Sheet, Layer, Header, Segmented, Toast, Facts, HeroA
 contract, video box), `screens/<id>/` (one folder per screen). A piece two screens need lives in `ui/`.
 
 - **Sections** (`shell/sections.ts`): nav keeps one stack per section (`NavState.stacks`, keyed by the root screen and
-  its `type`). Choosing a section shows its stack as it was left (`nav.select`); choosing the one shown goes back to
-  its root; `nav.reset` starts a section again from a screen (a search with its text, Live in a category). Back walks
-  the shown stack only. A phone tab shows the section of it seen last (Live's tab: Live or the Guide).
+  its `type`). On the system's tab bar (iPhone) a tab shows its stack as it was left (`nav.select`), choosing the one
+  shown goes back to its root, and a tab shows the section of it seen last (Live's tab: Live or the Guide). The app's
+  own menus (rail, dock, M3 bar) start a section at its root (`nav.reset`), as TV rails do, and mark the section the
+  top screen starts (Settings opened from a title page). `nav.reset` also starts a section from a screen (a search
+  with its text, Live in a category, the Guide key). Back walks the shown stack only. A section that is left never
+  keeps the player on top.
 - A screen module default-exports `(props: ScreenProps) => ReactElement` (`shell/screen.ts`): `params`, `saved`,
   `save(state)` (restore state lives in the nav entry) and `top`. Only the top screen is mounted, except on devices
   with the iOS edge swipe (`look.edgeSwipe`): there the Stack keeps the page below inside `<Activity mode="hidden">`
@@ -163,8 +168,9 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   Only the full-screen player turns to landscape on phones; it keeps clear of the side insets (`Frame.left/right`).
   Touch targets on phones are 44 pt (`u.button`).
 - Shells call `configure({ tmdbKey, version, fontFamily, fontsReady })` before mounting `App`. The native key comes
-  from the repo's `.env.local` (`apps/native/scripts/tmdb-key.js`): Metro stops without one (`expo start`, Xcode's and
-  Gradle's bundle step) unless `NO_TMDB=1` asks for Cinemeta on purpose.
+  from the repo's `.env.local` (`apps/native/scripts/tmdb-key.js`): Metro stops without one (`expo start`, the bundle
+  step of Release builds in Xcode and Gradle; a Debug run in Xcode bundles nothing) unless `NO_TMDB=1` asks for
+  Cinemeta on purpose.
 - The one VideoSurface fills the screen under a `'full'` route; a `'box'` route names a box for it (`useVideoBox`).
 - `pnpm e2e`: user-like Playwright tests of the web build in Chromium (keys at 1920×1080, taps at 390×844);
   `pnpm e2e:iphone` runs the `@phone` ones in WebKit as an iPhone 14 (touch). Offline against

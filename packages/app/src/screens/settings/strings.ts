@@ -419,7 +419,7 @@ export const strings: Dict<SettingsStrings> = {
     removeRow: 'Remove',
     removeRowAsk: 'Remove “{name}” from Home?',
     resetOrder: 'Reset the order',
-    rowsNeedTmdb: 'Rows of your own come from TMDB, and this version of the app has no TMDB key.',
+    rowsNeedTmdb: 'Rows of your own come from TMDB: add your own TMDB key in About › Personal TMDB key.',
     rowsMax: 'You can have up to {n} rows of your own.',
     newRow: 'New row',
     editRowTitle: 'Edit row',
@@ -694,7 +694,8 @@ export const strings: Dict<SettingsStrings> = {
     removeRow: 'Rimuovi',
     removeRowAsk: 'Rimuovere «{name}» dalla Home?',
     resetOrder: 'Ripristina l’ordine',
-    rowsNeedTmdb: 'Le righe personalizzate vengono da TMDB, e questa versione dell’app non ha una chiave TMDB.',
+    rowsNeedTmdb:
+      'Le righe personalizzate vengono da TMDB: aggiungi la tua chiave in Informazioni › Chiave TMDB personale.',
     rowsMax: 'Puoi avere fino a {n} righe tue.',
     newRow: 'Nuova riga',
     editRowTitle: 'Modifica riga',

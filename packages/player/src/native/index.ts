@@ -13,22 +13,26 @@ export const support = video.support;
 // No tab slot: one app instance per device.
 export const playback: Playback = createPlayback(engine, platform);
 
-/** Inlined by Metro: '1' in store builds (MONKTV_TRAILER_EMBED=1, apps/native/metro.config.js). */
-declare const process: { env: { EXPO_PUBLIC_TRAILER_EMBED?: string } };
-
+/** Inlined by Metro (apps/native/metro.config.js): TRAILER_EMBED '1' in store builds (MONKTV_TRAILER_EMBED=1), TV
+ *  '1' in TV builds (EXPO_TV=1). */
+declare const process: { env: { EXPO_PUBLIC_TRAILER_EMBED?: string; EXPO_PUBLIC_TV?: string } };
 /** Phones and tablets: the trailer in the device's player (direct.ts), else a WebView with YouTube's player. Store
- *  builds have only the WebView: the production bundle drops the import below, so they carry no extraction. Evaluated
- *  on the first render only (it looks up native modules the TV builds do not link), and TVs never render it. */
-const NativeTrailer = lazy(async () => {
-  const [{ default: WebViewTrailer }, direct] = await Promise.all([
-    import('./trailer'),
-    process.env.EXPO_PUBLIC_TRAILER_EMBED === '1' ? undefined : import('./direct'),
-  ]);
-  const driver = direct?.directDriver;
-  return { default: (p: TrailerProps) => createElement(WebViewTrailer, { ...p, direct: driver }) };
-});
+ *  builds have only the WebView, TV builds neither (they link no WebView and no trailer player, and install on phones
+ *  too, where `isTV` is false): the production bundle drops the imports below. Evaluated on the first render only (it
+ *  looks up native modules). */
+const NativeTrailer =
+  process.env.EXPO_PUBLIC_TV === '1'
+    ? undefined
+    : lazy(async () => {
+        const [{ default: WebViewTrailer }, direct] = await Promise.all([
+          import('./trailer'),
+          process.env.EXPO_PUBLIC_TRAILER_EMBED === '1' ? undefined : import('./direct'),
+        ]);
+        const driver = direct?.directDriver;
+        return { default: (p: TrailerProps) => createElement(WebViewTrailer, { ...p, direct: driver }) };
+      });
 export function Trailer(p: TrailerProps) {
-  return createElement(Suspense, { fallback: null }, createElement(NativeTrailer, p));
+  return NativeTrailer ? createElement(Suspense, { fallback: null }, createElement(NativeTrailer, p)) : null;
 }
-/** Off on TVs in v1: a WebView can take the remote's focus from the app. */
-export const trailers: boolean = !platform.isTV && !platform.lowEnd;
+/** Off on TVs in v1 (a WebView can take the remote's focus from the app), and in TV builds. */
+export const trailers: boolean = !!NativeTrailer && !platform.isTV && !platform.lowEnd;

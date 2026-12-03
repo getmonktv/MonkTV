@@ -73,6 +73,8 @@ function fakeFetch(answers: Array<{ status?: number; json?: unknown } | 'throw' 
   });
   return { fetch: fetch as unknown as typeof globalThis.fetch, calls, overlapped: () => overlapped };
 }
+/** A signal nobody aborts. */
+const live = () => new AbortController().signal;
 const body = (c: { init: RequestInit }) => JSON.parse(String(c.init.body)) as Record<string, any>;
 const header = (c: { init: RequestInit }, k: string) => (c.init.headers as Record<string, string>)[k];
 
@@ -85,10 +87,10 @@ describe('pick', () => {
     const { pick } = await load();
     expect(pick(VR_OK)).toEqual({ url: MP4, hls: false });
   });
-  it('the video gone or blocked: YouTube player codes; anything else: -1', async () => {
-    const { pick, GONE, BLOCKED, OTHER } = await load();
-    expect(pick(status('ERROR', 'Video unavailable'))).toEqual({ error: GONE });
-    expect(pick(status('UNPLAYABLE'))).toEqual({ error: BLOCKED });
+  it('no stream, whatever the status: -1 (about that app, not a verdict on the video)', async () => {
+    const { pick, OTHER } = await load();
+    expect(pick(status('ERROR', 'Video unavailable'))).toEqual({ error: OTHER });
+    expect(pick(status('UNPLAYABLE', 'The following content is not available on this app.'))).toEqual({ error: OTHER });
     expect(pick(status('LOGIN_REQUIRED', 'Sign in to confirm you’re not a bot'))).toEqual({ error: OTHER });
     expect(pick({ playabilityStatus: { status: 'OK' }, streamingData: { adaptiveFormats: [] } })).toEqual({
       error: OTHER,
@@ -105,7 +107,7 @@ describe('resolve', () => {
   it('asks the iOS app first: one POST to the player API, nothing else', async () => {
     const { resolve } = await load();
     const f = fakeFetch([{ json: IOS_OK }]);
-    expect(await resolve('aaaaaaaaaaa', f.fetch, 0)).toEqual({ url: HLS, hls: true });
+    expect(await resolve('aaaaaaaaaaa', f.fetch, live(), 0)).toEqual({ url: HLS, hls: true });
     expect(f.calls).toHaveLength(1);
     const c = f.calls[0]!;
     expect(c.url).toBe('https://www.youtube.com/youtubei/v1/player?prettyPrint=false');
@@ -117,7 +119,7 @@ describe('resolve', () => {
   it('no stream from the iOS app: the Quest app next, after the first answered', async () => {
     const { resolve } = await load();
     const f = fakeFetch([{ json: status('LOGIN_REQUIRED') }, { json: VR_OK }]);
-    expect(await resolve('aaaaaaaaaaa', f.fetch, 0)).toEqual({ url: MP4, hls: false });
+    expect(await resolve('aaaaaaaaaaa', f.fetch, live(), 0)).toEqual({ url: MP4, hls: false });
     expect(f.calls.map((c) => body(c).context.client.clientName)).toEqual(['IOS', 'ANDROID_VR']);
     expect(f.overlapped()).toBe(false);
   });
@@ -125,46 +127,150 @@ describe('resolve', () => {
   it('an HTTP error, a network error or a silent server: the next client', async () => {
     const { resolve, OTHER } = await load();
     const f = fakeFetch([{ status: 500 }, 'throw']);
-    expect(await resolve('aaaaaaaaaaa', f.fetch, 0)).toEqual({ error: OTHER });
+    expect(await resolve('aaaaaaaaaaa', f.fetch, live(), 0)).toEqual({ error: OTHER });
     const g = fakeFetch(['hang', { json: VR_OK }]);
-    const got = resolve('bbbbbbbbbbb', g.fetch, 0);
+    const got = resolve('bbbbbbbbbbb', g.fetch, live(), 0);
     await vi.advanceTimersByTimeAsync(5000);
     expect(await got).toEqual({ url: MP4, hls: false });
     expect(g.calls).toHaveLength(2);
     expect(g.overlapped()).toBe(false);
   });
 
-  it('a removed video: no other client is asked', async () => {
-    const { resolve, GONE } = await load();
-    const f = fakeFetch([{ json: status('ERROR') }]);
-    expect(await resolve('aaaaaaaaaaa', f.fetch, 0)).toEqual({ error: GONE });
+  it('UNPLAYABLE or ERROR from the iOS app: the Quest app is still asked', async () => {
+    const { resolve } = await load();
+    const f = fakeFetch([{ json: status('UNPLAYABLE') }, { json: VR_OK }]);
+    expect(await resolve('aaaaaaaaaaa', f.fetch, live(), 0)).toEqual({ url: MP4, hls: false });
+    const g = fakeFetch([{ json: status('ERROR') }, { json: VR_OK }]);
+    expect(await resolve('bbbbbbbbbbb', g.fetch, live(), 0)).toEqual({ url: MP4, hls: false });
+    expect(g.calls.map((c) => body(c).context.client.clientName)).toEqual(['IOS', 'ANDROID_VR']);
+  });
+
+  it('aborted: the request in flight is cancelled, no other client is asked, nothing is kept', async () => {
+    const { resolve, OTHER } = await load();
+    const f = fakeFetch(['hang', { json: VR_OK }, { json: IOS_OK }]);
+    const ctl = new AbortController();
+    const got = resolve('aaaaaaaaaaa', f.fetch, ctl.signal, 0);
+    await vi.advanceTimersByTimeAsync(100);
+    ctl.abort();
+    expect(await got).toEqual({ error: OTHER });
     expect(f.calls).toHaveLength(1);
+    expect(f.calls[0]!.init.signal!.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(f.calls).toHaveLength(1);
+    // Nothing was kept: the next resolve asks again.
+    await resolve('aaaaaaaaaaa', f.fetch, live(), 0);
+    expect(f.calls).toHaveLength(2);
+  });
+
+  it('aborted while a 429 comes back: no pause', async () => {
+    const { resolve } = await load();
+    const ctl = new AbortController();
+    const f = fakeFetch([{ status: 429 }, { json: IOS_OK }]);
+    const got = resolve('aaaaaaaaaaa', f.fetch, ctl.signal, 0);
+    ctl.abort();
+    await got;
+    expect(await resolve('aaaaaaaaaaa', f.fetch, live(), 1)).toEqual({ url: HLS, hls: true });
   });
 
   it('kept 5 minutes, dropped when the player fails on it', async () => {
     const { resolve, forget } = await load();
     const f = fakeFetch([{ json: IOS_OK }, { json: IOS_OK }, { json: IOS_OK }]);
-    await resolve('aaaaaaaaaaa', f.fetch, 0);
-    await resolve('aaaaaaaaaaa', f.fetch, 299_999);
+    await resolve('aaaaaaaaaaa', f.fetch, live(), 0);
+    await resolve('aaaaaaaaaaa', f.fetch, live(), 299_999);
     expect(f.calls).toHaveLength(1);
-    await resolve('aaaaaaaaaaa', f.fetch, 300_000);
+    await resolve('aaaaaaaaaaa', f.fetch, live(), 300_000);
     expect(f.calls).toHaveLength(2);
     forget('aaaaaaaaaaa');
-    await resolve('aaaaaaaaaaa', f.fetch, 300_001);
+    await resolve('aaaaaaaaaaa', f.fetch, live(), 300_001);
     expect(f.calls).toHaveLength(3);
   });
 
   it('429: nothing asked for 1 min, then 2 min after another', async () => {
     const { resolve, OTHER } = await load();
     const f = fakeFetch([{ status: 429 }, { status: 429 }, { json: IOS_OK }]);
-    expect(await resolve('aaaaaaaaaaa', f.fetch, 0)).toEqual({ error: OTHER });
+    expect(await resolve('aaaaaaaaaaa', f.fetch, live(), 0)).toEqual({ error: OTHER });
     expect(f.calls).toHaveLength(1); // not the next client either
-    expect(await resolve('aaaaaaaaaaa', f.fetch, 59_999)).toEqual({ error: OTHER });
+    expect(await resolve('aaaaaaaaaaa', f.fetch, live(), 59_999)).toEqual({ error: OTHER });
     expect(f.calls).toHaveLength(1);
-    await resolve('aaaaaaaaaaa', f.fetch, 60_000);
+    await resolve('aaaaaaaaaaa', f.fetch, live(), 60_000);
     expect(f.calls).toHaveLength(2);
-    expect(await resolve('aaaaaaaaaaa', f.fetch, 60_000 + 119_999)).toEqual({ error: OTHER });
+    expect(await resolve('aaaaaaaaaaa', f.fetch, live(), 60_000 + 119_999)).toEqual({ error: OTHER });
     expect(f.calls).toHaveLength(2);
-    expect(await resolve('aaaaaaaaaaa', f.fetch, 180_000)).toEqual({ url: HLS, hls: true });
+    expect(await resolve('aaaaaaaaaaa', f.fetch, live(), 180_000)).toEqual({ url: HLS, hls: true });
+  });
+});
+
+const fetchFor = vi.hoisted(() => ({ fetch: undefined as unknown as typeof globalThis.fetch }));
+const clips = vi.hoisted(() => [] as Array<{ url: string; closed: boolean; done(): void }>);
+vi.mock('@monktv/platform', () => ({ platform: { fetch: (...a: Parameters<typeof fetch>) => fetchFor.fetch(...a) } }));
+vi.mock('../src/native/clip', () => ({
+  clip: (src: { url: string }) => {
+    let done = () => undefined as void;
+    const c = { url: src.url, closed: false, done: () => done() };
+    clips.push(c);
+    return {
+      play: () => undefined,
+      mute: () => undefined,
+      close: () =>
+        new Promise<void>((ok) => {
+          done = ok;
+          c.closed = true;
+        }),
+    };
+  },
+}));
+
+describe('direct driver (native/direct.ts)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    clips.length = 0;
+  });
+  afterEach(() => vi.useRealTimers());
+  const driver = async () => {
+    vi.resetModules();
+    const { directDriver } = await import('../src/native/direct');
+    const events: string[] = [];
+    return {
+      d: directDriver(
+        (e) => events.push(e.type),
+        () => undefined,
+      ),
+      events,
+    };
+  };
+
+  it('destroy cancels the stream request and resolves once it is gone; nothing is asked after', async () => {
+    const f = fakeFetch(['hang', { json: VR_OK }]);
+    fetchFor.fetch = f.fetch;
+    const { d, events } = await driver();
+    d.load('aaaaaaaaaaa', true);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(f.calls).toHaveLength(1);
+    let destroyed = false;
+    const going = d.destroy().then(() => (destroyed = true));
+    expect(f.calls[0]!.init.signal!.aborted).toBe(true);
+    await going;
+    expect(destroyed).toBe(true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(f.calls).toHaveLength(1);
+    expect(clips).toHaveLength(0);
+    expect(events).toEqual([]);
+  });
+
+  it('the next id: the old player is closed and its close confirmed before the next request', async () => {
+    const f = fakeFetch([{ json: IOS_OK }, { json: VR_OK }]);
+    fetchFor.fetch = f.fetch;
+    const { d } = await driver();
+    d.load('aaaaaaaaaaa', true);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(clips.map((c) => c.url)).toEqual([HLS]);
+    d.next('bbbbbbbbbbb');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(clips[0]!.closed).toBe(true);
+    expect(f.calls).toHaveLength(1); // still closing
+    clips[0]!.done();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(f.calls).toHaveLength(2);
+    expect(clips.map((c) => c.url)).toEqual([HLS, MP4]);
   });
 });

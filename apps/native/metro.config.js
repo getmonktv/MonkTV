@@ -4,8 +4,9 @@ const { getDefaultConfig } = require('expo/metro-config');
 const { ENV_FILE, tmdbKey } = require('./scripts/tmdb-key');
 
 // The bundled TMDB key (scripts/tmdb-key.js). Metro workers inherit process.env, and babel-preset-expo inlines
-// EXPO_PUBLIC_* into the bundle. It is never logged. Without one Metro stops (`expo start`, Xcode's and Gradle's bundle
-// step), unless NO_TMDB=1 asks for a build on Cinemeta.
+// EXPO_PUBLIC_* into the bundle. It is never logged. Without one Metro stops, unless NO_TMDB=1 asks for a build on
+// Cinemeta: `expo start` (what a Debug run in Xcode loads the app from: Xcode's bundle step skips Debug builds) and the
+// bundle step of Release builds (Xcode's Archive, ipa.sh, Gradle's assembleRelease, apk.sh).
 const key = tmdbKey();
 const CINEMETA = 'Cinemeta: English only, no cast photos, no similar titles';
 if (key) process.env.EXPO_PUBLIC_TMDB_KEY = key;
@@ -13,19 +14,23 @@ else if (process.env.NO_TMDB === '1') console.warn(`MonkTV: NO_TMDB=1, this buil
 else
   throw new Error(
     `MonkTV: no TMDB key. Put MONKTV_TMDB_KEY=<key> in ${ENV_FILE} and build again. To build without it on ` +
-      `purpose (${CINEMETA}), set NO_TMDB=1: in the shell for expo, ipa.sh and apk.sh; for Xcode, add ` +
-      '`export NO_TMDB=1` to apps/native/ios/.xcode.env.local.',
+      `purpose (${CINEMETA}), set NO_TMDB=1: in the shell for expo, ipa.sh and apk.sh; for a Release build in Xcode, ` +
+      'add `export NO_TMDB=1` to apps/native/ios/.xcode.env.local.',
   );
 
 // Store builds: MONKTV_TRAILER_EMBED=1 plays trailers only in YouTube's embedded player, with no stream extraction in
 // the bundle (packages/player/src/native/index.ts, docs/handoff.md).
 const embed = process.env.MONKTV_TRAILER_EMBED === '1';
 if (embed) process.env.EXPO_PUBLIC_TRAILER_EMBED = '1';
+// TV builds (EXPO_TV=1) link neither the WebView nor the trailer player, and install on phones too: the bundle knows it
+// is a TV build, not only the device (packages/player/src/native/index.ts).
+const tv = process.env.EXPO_TV === '1';
+if (tv) process.env.EXPO_PUBLIC_TV = '1';
 
 const config = getDefaultConfig(__dirname);
-// The key and the switch are inlined when a file is transformed: a cache made without them (or with them) must not
+// The key and the switches are inlined when a file is transformed: a cache made without them (or with them) must not
 // be reused.
-config.cacheVersion = `${config.cacheVersion}:${key ? 'tmdb-key' : 'no-tmdb-key'}:${embed ? 'embed' : 'direct'}`;
+config.cacheVersion = `${config.cacheVersion}:${key ? 'tmdb-key' : 'no-tmdb-key'}:${embed ? 'embed' : 'direct'}:${tv ? 'tv' : 'phone'}`;
 // Fewer parallel transforms on a small or hot machine.
 if (process.env.METRO_MAX_WORKERS) config.maxWorkers = Number(process.env.METRO_MAX_WORKERS);
 module.exports = config;

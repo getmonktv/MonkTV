@@ -1,20 +1,23 @@
-// iPhone's tab bar: react-native-screens' Tabs, a UITabBarController (Liquid Glass on iOS 26, the classic bar before).
-// Only tabs.ios.tsx loads it. The bar minimizes while the content scrolls down; Search is the system's search tab,
-// apart at the bar's end (iOS 26.1+; on 27 as the prominent tab). Every background is clear, so the one VideoSurface
-// under the app shows through (Live, the Guide, the player). Each tab gets its own safe area: its bottom includes the
-// bar, so content ends above it and scrolls under it. Opened tabs stay mounted inside a hidden Activity (no effects: no
-// focus, key or video box), so each keeps its pages and only the shown one can open anything.
+// iPhone's tab bar on iOS 26.1+ (tabs.ios.tsx loads it only there): react-native-screens' Tabs, a UITabBarController
+// in Liquid Glass. The bar minimizes while the content scrolls down; Search is the system's search tab (UISearchTab),
+// apart at the bar's end (on iOS 27 as the prominent tab: the library warns about that key on earlier versions). Every
+// background is clear, so the one VideoSurface under the app shows through (Live, the Guide, the player). Each tab gets
+// its own safe area: its bottom includes the bar, so content ends above it and scrolls under it. Opened tabs stay
+// mounted inside a hidden Activity (no effects: no focus, key or video box), so each keeps its pages and only the shown
+// one can open anything.
 import { Activity, useCallback, useState, type ReactNode } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Tabs as Native, type TabSelectedEvent } from 'react-native-screens';
 import type { TabsProps } from '../types';
+import { iosAtLeast } from './ui';
 
 const CLEAR = { backgroundColor: 'transparent' } as const;
 const FILL = { flex: 1 } as const;
 /** A tap on the shown tab goes to its root through onSelect, as everywhere else; the system adds nothing (its scroll
  *  to top would pick the first scroll view it finds: a row, or the hero). */
 const EFFECTS = { repeatedTabSelection: { popToRoot: false, scrollToTop: false } } as const;
+const PROMINENT = iosAtLeast(27);
 
 export default function SystemTabs(p: TabsProps): ReactNode {
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set([p.selected]));
@@ -38,7 +41,10 @@ export default function SystemTabs(p: TabsProps): ReactNode {
       tabBarHidden={p.hidden}
       colorScheme={p.scheme}
       nativeContainerStyle={CLEAR}
-      ios={{ tabBarMinimizeBehavior: 'onScrollDown', ...(search ? { prominentScreenKey: search.id } : {}) }}
+      ios={{
+        tabBarMinimizeBehavior: 'onScrollDown',
+        ...(search && PROMINENT ? { prominentScreenKey: search.id } : {}),
+      }}
     >
       {p.tabs.map((t) => (
         <Native.Screen

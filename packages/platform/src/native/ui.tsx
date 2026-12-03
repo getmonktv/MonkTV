@@ -47,6 +47,13 @@ export const keys = keyHub((e) => {
 });
 const remote = createRemote(keys.dispatch);
 
+/** iOS `major.minor` or later (`Platform.Version` is the system's version text there, '26.1'); false elsewhere. */
+export function iosAtLeast(major: number, minor = 0): boolean {
+  if (RN.OS !== 'ios') return false;
+  const [a = 0, b = 0] = String(RN.Version).split('.').map(Number);
+  return a > major || (a === major && b >= minor);
+}
+
 /** A phone (not a tablet, not a TV): the screen's short side is under 600 pt. */
 export function isPhone(): boolean {
   const { width, height } = Dimensions.get('screen');

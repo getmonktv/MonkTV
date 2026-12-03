@@ -69,16 +69,21 @@ export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav
   /** The shown section's stack becomes `stack`. */
   const setStack = (stack: readonly NavEntry[], last: NavState['last']): void =>
     store.setState((st) => ({ stack, stacks: { ...st.stacks, [st.section]: stack }, exitPrompt: false, last }));
-  /** `section` shows with `stack`. */
+  /** `section` shows with `stack`. The section left keeps its pages but not the player on top: nothing plays there any
+   *  more (a player error's "Open settings"), and going back to it shows the page the player was opened from. */
   const show = (section: string, stack: readonly NavEntry[]): void =>
-    store.setState((st) => ({
-      section,
-      stack,
-      stacks: { ...st.stacks, [section]: stack },
-      recent: [section].concat(st.recent.filter((x) => x !== section)),
-      exitPrompt: false,
-      last: 'reset',
-    }));
+    store.setState((st) => {
+      const left = st.stacks[st.section]!;
+      const kept = left.length > 1 && left[left.length - 1]!.screen === 'player' ? left.slice(0, -1) : left;
+      return {
+        section,
+        stack,
+        stacks: { ...st.stacks, [st.section]: kept, [section]: stack },
+        recent: [section].concat(st.recent.filter((x) => x !== section)),
+        exitPrompt: false,
+        last: 'reset',
+      };
+    });
   let rootBack: (() => boolean) | undefined;
   return Object.assign(store, {
     push(s: ScreenId, p?: Params) {

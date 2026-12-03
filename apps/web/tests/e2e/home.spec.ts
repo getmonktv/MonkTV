@@ -171,10 +171,7 @@ async function logoArt(page: Page): Promise<void> {
 /** Settings › Home (a phone: its page; a TV: the pane). */
 async function openHomeRows(page: Page): Promise<void> {
   await page.getByTestId('menu-settings').click();
-  // Settings comes back as it was left: Home rows may show already.
-  const rows = page.getByTestId('settings-home');
-  await expect(page.getByTestId('settings-root').or(rows).first()).toBeVisible();
-  if (await rows.isVisible()) return;
+  await expect(page.getByTestId('settings-root')).toBeVisible();
   const go = page.getByTestId('settings-go-home');
   if (await go.count()) await go.click();
   else await page.getByTestId('settings-tab-home').click();
