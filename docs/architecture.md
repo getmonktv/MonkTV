@@ -162,7 +162,9 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   less the home indicator (`keyboardVerticalOffset={-insets.bottom}`): their bottom bars keep clear of it themselves.
   Only the full-screen player turns to landscape on phones; it keeps clear of the side insets (`Frame.left/right`).
   Touch targets on phones are 44 pt (`u.button`).
-- Shells call `configure({ tmdbKey, version, fontFamily, fontsReady })` before mounting `App`.
+- Shells call `configure({ tmdbKey, version, fontFamily, fontsReady })` before mounting `App`. The native key comes
+  from the repo's `.env.local` (`apps/native/scripts/tmdb-key.js`): Metro stops without one (`expo start`, Xcode's and
+  Gradle's bundle step) unless `NO_TMDB=1` asks for Cinemeta on purpose.
 - The one VideoSurface fills the screen under a `'full'` route; a `'box'` route names a box for it (`useVideoBox`).
 - `pnpm e2e`: user-like Playwright tests of the web build in Chromium (keys at 1920×1080, taps at 390×844);
   `pnpm e2e:iphone` runs the `@phone` ones in WebKit as an iPhone 14 (touch). Offline against

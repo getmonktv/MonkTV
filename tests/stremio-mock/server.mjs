@@ -6,20 +6,10 @@
 // requests: it must stay 0 until Play. The other stream URLs are example.org and are never to be opened.
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { STREAMS } from '../test-streams.mjs';
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-/** test-streams lives at the repo root (gitignored): walk up, so worktrees find the main checkout's copy. */
-function findStreams() {
-  if (process.env.MONKTV_TEST_STREAMS) return process.env.MONKTV_TEST_STREAMS;
-  for (let d = HERE; ; d = dirname(d)) {
-    const p = join(d, 'test-streams');
-    if (existsSync(join(p, 'mp4_h264_aac.mp4'))) return p;
-    if (dirname(d) === d) return undefined;
-  }
-}
-const STREAMS = findStreams();
 const TYPES = {
   mp4: 'video/mp4',
   webm: 'video/webm',

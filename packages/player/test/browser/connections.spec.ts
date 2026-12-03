@@ -9,10 +9,12 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 // @ts-expect-error plain JS mock without types
 import { startMock } from '../../../../tests/iptv-mock/server.mjs';
+// @ts-expect-error plain JS helper without types
+import { STREAMS } from '../../../../tests/test-streams.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, '../../../../test-results/player-browser');
-const MEDIA = join(HERE, '../../../../test-streams');
+const MEDIA: string = STREAMS ?? join(HERE, '../../../../test-streams');
 const PASS = encodeURIComponent('p@ss/1');
 interface Stats {
   maxStreams: number;

@@ -20,6 +20,14 @@ echo "hls ts segments for the live window"
 rm -rf hls_live_src && mkdir -p hls_live_src
 $FF -i mp4_h264_aac.mp4 -c copy -f hls -hls_time 2 -hls_playlist_type vod -hls_segment_filename 'hls_live_src/s_%03d.ts' hls_live_src/index.m3u8
 
+echo "hls ts VOD with two audio renditions (EXT-X-MEDIA: English, Italiano)"
+rm -rf hls_ts && mkdir -p hls_ts
+$FF -f lavfi -i "$SRC_V" -f lavfi -i "$TONE" -f lavfi -i "sine=frequency=660:sample_rate=48000:duration=$DUR" \
+  -map 0:v -map 1:a -map 2:a $X264 -c:a aac -ac 1 -b:a 64k \
+  -f hls -hls_time 2 -hls_playlist_type vod -hls_segment_filename 'hls_ts/%v_%03d.ts' -master_pl_name master.m3u8 \
+  -var_stream_map 'v:0,agroup:aud a:0,agroup:aud,language:eng,name:English,default:yes a:1,agroup:aud,language:ita,name:Italiano' \
+  'hls_ts/%v.m3u8'
+
 echo "subtitles"
 cat > subs.vtt <<'VTT'
 WEBVTT

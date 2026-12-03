@@ -26,25 +26,13 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { generate, STALKER_MAC } from '../../fixtures/iptv/gen.mjs';
+import { STREAMS as FOUND_STREAMS } from '../test-streams.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WS = resolve(HERE, '../..');
 const CORPUS = resolve(WS, 'fixtures/iptv/corpus/m3u');
 
-/** test-streams lives at the repo root (gitignored); walk up so worktrees find the main checkout's copy. */
-function findStreams() {
-  if (process.env.MONKTV_TEST_STREAMS) return process.env.MONKTV_TEST_STREAMS;
-  let d = WS;
-  for (let k = 0; k < 8; k++) {
-    const p = join(d, 'test-streams');
-    if (existsSync(join(p, 'ts_h264_aac.ts'))) return p;
-    const up = dirname(d);
-    if (up === d) break;
-    d = up;
-  }
-  return resolve(WS, 'test-streams');
-}
-const STREAMS = findStreams();
+const STREAMS = FOUND_STREAMS ?? resolve(WS, 'test-streams');
 const PNG_1X1 = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',
