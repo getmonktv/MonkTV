@@ -1,4 +1,5 @@
 // Navigation: the stack, its hooks and the screen keys.
+import { createContext, useContext } from 'react';
 import { useStore } from 'zustand';
 import { nav, type NavEntry, type NavState } from './store';
 
@@ -22,4 +23,11 @@ export function useNav<T>(selector: (s: NavState) => T): T {
 /** The entry on top of the stack. */
 export function useTop(): NavEntry {
   return useStore(nav, (s) => s.stack[s.stack.length - 1]!);
+}
+
+/** Set by the stack that draws a screen: whether its entry sits above the root of its own stack. A hidden tab's pages
+ *  keep their answer when another section's stack changes (the shown stack's length would not). */
+export const PushedContext = createContext(false);
+export function usePushed(): boolean {
+  return useContext(PushedContext);
 }

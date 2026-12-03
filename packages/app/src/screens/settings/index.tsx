@@ -12,7 +12,7 @@ import { trailers } from '@monktv/player';
 import { platform } from '../../platform';
 import { config } from '../../config';
 import { currentLocale, useStrings } from '../../i18n';
-import { useBack, useNav } from '../../nav';
+import { useBack, usePushed } from '../../nav';
 import { settings, useCatalog, useSettings, useSources, type Settings as SettingsState } from '../../state';
 import {
   Button,
@@ -134,7 +134,7 @@ function PhoneRoot({ go, saved }: { go: Go; saved: Saved | undefined }): ReactEl
   const themeId = useSettings((s) => s.theme);
   const rows = useHomeRows();
   const own = rows.filter((r) => r.custom).length;
-  const deep = useNav((s) => s.stack.length > 1);
+  const deep = usePushed();
   useInitialFocus(saved?.focus ?? 'settings-go-sources');
   const values: Record<CategoryId, { text: string; tone: 'ash' | 'ember' } | undefined> = {
     sources: src,

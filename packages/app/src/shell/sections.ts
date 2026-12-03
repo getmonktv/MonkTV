@@ -29,7 +29,7 @@ export const SECTIONS: readonly Section[] = [
   { id: 'series', icon: 'series', symbol: 'tv.fill', screen: 'browse', params: { type: 'series' } },
   { id: 'live', icon: 'live', symbol: 'dot.radiowaves.left.and.right', screen: 'live' },
   { id: 'guide', icon: 'guide', symbol: 'list.bullet.rectangle', screen: 'guide', phoneTab: 'live' },
-  { id: 'settings', icon: 'gear', symbol: 'gearshape.fill', screen: 'settings', place: 'end' },
+  { id: 'settings', icon: 'settings', symbol: 'gearshape.fill', screen: 'settings', place: 'end' },
 ];
 
 const TABS = SECTIONS.filter((s) => !s.phoneTab && s.place !== 'search');

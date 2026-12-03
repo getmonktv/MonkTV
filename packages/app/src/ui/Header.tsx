@@ -1,11 +1,11 @@
 // A screen's header. On touch a back button (‹, or ✕ for a form, which is a task to finish or leave) sits before the
-// title whenever there is somewhere to go back to; a TV has no button (the remote has Back). It starts at the top of the
-// screen and keeps clear of the status bar itself.
+// title whenever its page sits above the root of its own stack (usePushed); a TV has no button (the remote has Back). It
+// starts at the top of the screen and keeps clear of the status bar itself.
 import type { ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStrings } from '../i18n';
-import { useNav } from '../nav';
+import { usePushed } from '../nav';
 import { goBack } from '../shell/Stack';
 import { shellStrings } from '../shell/strings';
 import { Surface } from '../platform';
@@ -124,7 +124,7 @@ export function Header({ title, subtitle, close, onBack, right, testID }: Header
   const u = useUi();
   const c = useChrome();
   const insets = useSafeAreaInsets();
-  const deep = useNav((s) => s.stack.length > 1);
+  const deep = usePushed();
   const sub = subtitle ? (
     <Text variant="caption" tone="ash" numberOfLines={1}>
       {subtitle}

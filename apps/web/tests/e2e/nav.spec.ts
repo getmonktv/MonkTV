@@ -154,6 +154,39 @@ test.describe('phone', () => {
     expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
   });
 
+  test('N10. @phone iPhone: Add a source and Manage groups open Settings in their own section; Back returns', async ({
+    page,
+  }) => {
+    await openApp(page, '/?look=apple-glass');
+    // The title page's "Add a source": the chooser over the title, Back to the title, Home still marked.
+    await page.getByTestId('card-home-trending-1').click();
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await page.getByTestId('title-play').click();
+    await page.getByTestId('title-add-go').click();
+    await expect(page.getByTestId('settings-chooser')).toBeVisible();
+    await page.getByTestId('settings-chooser').getByTestId('header-back').click();
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await expect(page.getByTestId('menu-home')).toHaveAttribute('aria-selected', 'true');
+    // Live without channels: its Add opens the chooser, Back returns to Live.
+    await page.getByTestId('menu-live').click();
+    await page.getByTestId('live-add').click();
+    await expect(page.getByTestId('settings-chooser')).toBeVisible();
+    await page.getByTestId('settings-chooser').getByTestId('header-back').click();
+    await expect(page.getByTestId('live-add')).toBeVisible();
+    await expect(page.getByTestId('menu-live')).toHaveAttribute('aria-selected', 'true');
+    // With a panel: the category picker's Manage groups is a page of Live, Back returns to Live.
+    await addPanel(page);
+    await page.getByTestId('menu-live').click();
+    await page.getByTestId('live-groups').click();
+    await page.getByTestId('group-manage').click();
+    await expect(page.getByTestId('groups-page')).toBeVisible();
+    await expect(page.getByTestId('menu-live')).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId('groups-page').getByTestId('header-back').click();
+    await expect(page.getByTestId('screen-live')).toBeVisible();
+    await expect(page.getByTestId('menu-live')).toHaveAttribute('aria-selected', 'true');
+    expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
+  });
+
   test.describe('Italian', () => {
     test.use({ locale: 'it-IT' });
     test('N8-it. @phone iPhone: the gear reads "Opzioni"', async ({ page }) => {

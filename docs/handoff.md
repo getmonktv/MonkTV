@@ -111,11 +111,12 @@ podspec cannot find React Native under pnpm and `pod install` stops with "Invali
 1. Opzioni › Informazioni: the TMDB key reads "Inclusa" (not "Nessuna (Cinemeta)"); a title page shows the Italian
    overview, cast photos and "Altri titoli simili", and scrolls to the end.
 2. Launch: the whole logo, big, on navy, no square tile; it fades into Home with no black frame.
-3. **iOS 26.1 or later:** the tab bar is the system's: Liquid Glass, 4 tabs (Home, Film, Serie, Live) and the search
+3. **iOS 26.1 or later:** the tab bar is the system's: Liquid Glass, 4 tabs (Home, Film, Serie, Diretta) and the search
    button apart at its end, **no "More" tab**. Settings is the gear at the top right of Home: it opens Opzioni as a
-   page of Home with ‹, and ‹ returns to Home; the gear reads well on Blu, OLED and Chiaro. It shrinks while Home, Movies or
-   Series scroll down and comes back on scrolling up; posters show through it. Each tab keeps its pages: open a film
-   from Home, tap Movies, tap Home: the film is still there; tap Home again: Home. In Xcode's console (Debug), no
+   page of Home with ‹, and ‹ returns to Home; the gear reads well on Blu, OLED and Chiaro. Open Opzioni from the gear,
+   scroll it a little, tap Film, tap Home: Opzioni is still there with ‹, scrolled where it was. The bar shrinks while
+   Home, Film or Serie scroll down and comes back on scrolling up; posters show through it. Each tab keeps its pages:
+   open a film from Home, tap Film, tap Home: the film is still there; tap Home again: Home. In Xcode's console (Debug), no
    `[RNScreens] … is supported for iOS >=` warning. **Before iOS 26.1** (26.0, or an older iPhone) the app draws its
    own bar instead (the web's dock: a pill of the same 4 tabs, the search circle, the gear on Home), and a tab opens its section at its root. Live and the Guide: the preview's video shows inside the tab. The bar hides in the
    full-screen player (also in landscape) and in the add-source form. Light and OLED: the bar follows the theme. A

@@ -17,7 +17,7 @@ import { View } from 'react-native';
 import type { Look } from '@monktv/platform/types';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform } from '../platform';
-import { nav, type NavEntry } from '../nav';
+import { nav, PushedContext, type NavEntry } from '../nav';
 import { MotionView, enterOf, useFrom } from '../ui/motion';
 import { color, useUi } from '../ui/theme';
 import { menuOn, routes, type Route } from './routes';
@@ -131,9 +131,11 @@ export function Stack({
                   isTop && peek ? SHADOW : undefined,
                 ]}
               >
-                <Suspense fallback={null}>
-                  <ScreenSlot route={route} entry={e} top={isTop && shown} />
-                </Suspense>
+                <PushedContext.Provider value={e.key !== stack[0]!.key}>
+                  <Suspense fallback={null}>
+                    <ScreenSlot route={route} entry={e} top={isTop && shown} />
+                  </Suspense>
+                </PushedContext.Provider>
                 {!isTop && peek ? (
                   <MotionView style={[FILL, { backgroundColor: '#000', pointerEvents: 'none' }, pan.shade as object]} />
                 ) : null}
