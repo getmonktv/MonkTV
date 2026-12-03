@@ -30,6 +30,18 @@ describe('chrome', () => {
     expect(solid).toMatchObject({ tabs: 'dock', sheetRadius: 16, switch: 'system', backSize: 44 });
   });
 
+  it("an iPhone's bar holds four sections and Search, Settings being Home's gear; every other bar keeps Settings", () => {
+    expect(chromeFor(phone, look('apple', 'glass', true)).gear).toBe(true);
+    // Before iOS 26.1 (the dock), and the web under ?look=apple: the same iPhone.
+    expect(chromeFor(phone, look('apple', 'glass')).gear).toBe(true);
+    expect(chromeFor(phone, look('apple')).gear).toBe(true);
+    // iPad (its rail), Android, TVs, the plain web.
+    expect(chromeFor(uiFor(1180, 820, false, false), look('apple', 'glass')).gear).toBe(false);
+    expect(chromeFor(phone, look('material')).gear).toBe(false);
+    expect(chromeFor(tv, look('apple', 'glass')).gear).toBe(false);
+    expect(chromeFor(phone, look('plain')).gear).toBe(false);
+  });
+
   it('Material 3 on Android phones', () => {
     const c = chromeFor(phone, look('material'));
     expect(c).toMatchObject({ tabs: 'm3', backIcon: 'arrow-back', backSize: 48, sheetRadius: 28 });

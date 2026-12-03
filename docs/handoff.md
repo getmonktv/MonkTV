@@ -98,7 +98,8 @@ Nothing here counts as verified until he runs it. Live and film checks need his 
 **Before building (every Mac that builds):** pull `main`, copy `.env.local` to the repo root, `pnpm install`, then
 `pnpm --filter @monktv/native prebuild:ios` (`prebuild:android`, `prebuild:tv`): it adds the new native modules
 (expo-video; react-native-screens, pod RNScreens, on iOS only). Without the prebuild the app crashes on the title page
-or at launch.
+or at launch. The prebuilt Podfile sets `REACT_NATIVE_NODE_MODULES_DIR` (app.config.js): without it react-native-svg's
+podspec cannot find React Native under pnpm and `pod install` stops with "Invalid RNSVG.podspec".
 
 **iPhone (iOS 26):**
 
@@ -110,14 +111,16 @@ or at launch.
 1. Opzioni › Informazioni: the TMDB key reads "Inclusa" (not "Nessuna (Cinemeta)"); a title page shows the Italian
    overview, cast photos and "Altri titoli simili", and scrolls to the end.
 2. Launch: the whole logo, big, on navy, no square tile; it fades into Home with no black frame.
-3. **iOS 26.1 or later:** the tab bar is the system's: Liquid Glass, 5 tabs and the search button apart at its end,
-   **no "More" tab** (if one shows, report it: Search would then leave the bar). It shrinks while Home, Movies or
+3. **iOS 26.1 or later:** the tab bar is the system's: Liquid Glass, 4 tabs (Home, Film, Serie, Live) and the search
+   button apart at its end, **no "More" tab**. Settings is the gear at the top right of Home: it opens Opzioni as a
+   page of Home with ‹, and ‹ returns to Home; the gear reads well on Blu, OLED and Chiaro. It shrinks while Home, Movies or
    Series scroll down and comes back on scrolling up; posters show through it. Each tab keeps its pages: open a film
    from Home, tap Movies, tap Home: the film is still there; tap Home again: Home. In Xcode's console (Debug), no
    `[RNScreens] … is supported for iOS >=` warning. **Before iOS 26.1** (26.0, or an older iPhone) the app draws its
-   own bar instead (the web's dock: a pill of 5 tabs and the search circle), and a tab opens its section at its root. Live and the Guide: the preview's video shows inside the tab. The bar hides in the
+   own bar instead (the web's dock: a pill of the same 4 tabs, the search circle, the gear on Home), and a tab opens its section at its root. Live and the Guide: the preview's video shows inside the tab. The bar hides in the
    full-screen player (also in landscape) and in the add-source form. Light and OLED: the bar follows the theme. A
-   toast sits above the bar. The edge swipe still goes back inside a tab. Settings is reachable.
+   toast sits above the bar. The edge swipe still goes back inside a tab. A film no source has: Apri le opzioni shows
+   Opzioni in that tab, ‹ returns to the title.
 4. Home: swipe the hero; the dots follow; Play/Resume. A cold start shows pulsing rows. Hold a Continua a guardare
    card for half a second: a sheet offers "Rimuovi da Continua a guardare"; the card leaves the row (for a series,
    no older episode takes its place) and stays gone after a restart; its title page still offers Riprendi; playing

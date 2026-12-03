@@ -1,5 +1,6 @@
 // Navigation as a user meets it: the phone bar (five tabs and the round search apart, drawn per device: the dock on the
-// web, Material 3 under ?look=material; an iPhone's is the system's own and cannot be drawn here), each section opening
+// web, Material 3 under ?look=material; an iPhone's holds four, Settings being Home's gear, and is the system's own on
+// iOS 26.1+, which cannot be drawn here: ?look=apple-glass draws the dock iPhones use before it), each section opening
 // at its root, the TV rail (Search on top, Settings at the bottom), global Search ("Search everything") and the search
 // scoped to Movies or Series, by taps on a phone and by keys on a TV. Mocks only; nothing here opens a stream.
 import { expect, test, type Page } from '@playwright/test';
@@ -14,6 +15,7 @@ import {
   SECTIONS,
   settle,
   shot,
+  stats,
 } from './helpers';
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } as const;
@@ -85,6 +87,81 @@ test.describe('phone', () => {
     await expect(page.getByTestId('search-title')).toHaveText('Search everything');
     await expect(page.getByTestId('menu-search')).toHaveAttribute('aria-selected', 'true');
     await shot(page, 'N1-phone-search');
+  });
+
+  test('N8. @phone iPhone: four sections and Search; the gear on Home opens Settings in Home, Back returns', async ({
+    page,
+  }) => {
+    await openApp(page, '/?look=apple-glass');
+    const ids = ['home', 'movies', 'series', 'live', 'search'];
+    await expect(page.getByTestId('tabs').getByRole('tab')).toHaveCount(ids.length);
+    for (const id of ids) await expect(page.getByTestId(`menu-${id}`)).toBeVisible();
+    await expect(page.getByTestId('menu-settings')).toHaveCount(0);
+    // The gear: top right, on the hero, named for assistive technology.
+    const gear = page.getByTestId('home-settings');
+    await expect(gear).toHaveAttribute('aria-label', 'Settings');
+    const g = await box(page, 'home-settings');
+    const hero = await box(page, 'home-billboard');
+    expect([Math.round(g.width), Math.round(g.height)]).toEqual([44, 44]);
+    expect(g.x + g.width).toBeLessThanOrEqual(390 - 15);
+    expect(g.x).toBeGreaterThan(390 / 2);
+    expect(g.y).toBeGreaterThanOrEqual(hero.y);
+    expect(g.y + g.height).toBeLessThan(hero.y + 80);
+    await shot(page, 'N8-iphone-home-gear');
+    await gear.click();
+    await expect(page.getByTestId('settings-root')).toBeVisible();
+    // A page of Home: the bar stays, Home stays marked, Back is there.
+    await expect(page.getByTestId('menu-home')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('header-back')).toBeVisible();
+    await shot(page, 'N8-iphone-settings');
+    await page.getByTestId('settings-go-playback').click();
+    await expect(page.getByTestId('settings-playback')).toBeVisible();
+    // Settings stays below (an edge-swipe device keeps the page under the top one): the top page's Back.
+    await page.getByTestId('settings-playback-page').getByTestId('header-back').click();
+    await expect(page.getByTestId('settings-root')).toBeVisible();
+    await page.getByTestId('header-back').click();
+    await expect(page.getByTestId('screen-home')).toBeVisible();
+    await expect(page.getByTestId('settings-root')).toHaveCount(0);
+    await expect(gear).toBeVisible();
+    // Movies has no gear; Home's tab from Settings goes back to Home.
+    await gear.click();
+    await page.getByTestId('menu-movies').click();
+    await expect(page.getByTestId('screen-browse')).toBeVisible();
+    await expect(page.getByTestId('home-settings')).toHaveCount(0);
+    await page.getByTestId('menu-home').click();
+    await expect(page.getByTestId('screen-home')).toBeVisible();
+  });
+
+  test("N9. @phone iPhone: a player error's Open settings shows Settings in the player's place, Back returns", async ({
+    page,
+  }) => {
+    await openApp(page, '/?look=apple-glass');
+    await addPanel(page);
+    // A title no source has (one of the mock's public titles outside every library): the player offers Settings.
+    await page.getByTestId('menu-search').click();
+    await page.getByTestId('search-input').fill('Quartz Meridian');
+    await page.getByTestId('search-grid').getByText('Quartz Meridian').first().click();
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await page.getByTestId('title-play').click();
+    await expect(page.getByTestId('player-settings')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('player-settings').click();
+    await expect(page.getByTestId('settings-root')).toBeVisible();
+    // A page of the section it was opened in.
+    await expect(page.getByTestId('menu-search')).toHaveAttribute('aria-selected', 'true');
+    await shot(page, 'N9-iphone-player-settings');
+    await page.getByTestId('settings-root').getByTestId('header-back').click();
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
+  });
+
+  test.describe('Italian', () => {
+    test.use({ locale: 'it-IT' });
+    test('N8-it. @phone iPhone: the gear reads "Opzioni"', async ({ page }) => {
+      await openApp(page, '/?look=apple-glass');
+      await expect(page.getByTestId('home-settings')).toHaveAttribute('aria-label', 'Opzioni');
+      await page.getByTestId('home-settings').click();
+      await expect(page.getByTestId('settings-root')).toContainText('Opzioni');
+    });
   });
 
   test('N2. @phone Movies 🔍 searches movies only, and "Search … everywhere" opens global Search with the text', async ({

@@ -2,7 +2,8 @@
 // 420 ms of rest; phones swipe through the visit's heroes), then the rows in the user's order: Continue watching,
 // favourite channels, the catalog's rows and the user's own; a held Continue watching card (touch or OK) offers to take
 // its title off the row. Works with no source. Rows have fixed heights and are windowed by hand: only rows near the
-// view or the focus mount their cards, rows load when they first mount, and images wait for the view to rest.
+// view or the focus mount their cards, rows load when they first mount, and images wait for the view to rest. On an
+// iPhone a gear on the hero's top right opens Settings, pushed in Home (its bar holds four sections and Search).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Catalog, Row as CatalogRow, Title, TitleDetail } from '@monktv/catalog';
@@ -26,6 +27,7 @@ import {
   type UserEntry,
 } from '../../state';
 import {
+  ChromeButton,
   FocusGroup,
   Line,
   Row,
@@ -41,8 +43,10 @@ import {
   toast,
   type CardItem,
   type CardShape,
+  useChrome,
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
+import { shellStrings } from '../../shell/strings';
 import { Billboard, BillboardArt } from './Billboard';
 import {
   OWN_ROWS,
@@ -105,8 +109,10 @@ function visitOf(
 export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): ReactElement {
   const frame = useFrame();
   const { u } = frame;
+  const c = useChrome();
   const t = useStrings(strings);
   const pt = useStrings(playStrings);
+  const shell = useStrings(shellStrings);
   const lang = useLang();
   const catalog = useCatalog();
   const home = useSettings((s) => s.home);
@@ -583,6 +589,10 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
           : undefined;
     startTitle(d ?? h, ep);
   }, [startTitle]);
+  const onSettings = useCallback(() => {
+    leave();
+    nav.push('settings');
+  }, [leave]);
   const onInfo = useCallback(() => {
     const h = heroNow.current;
     if (h) {
@@ -683,6 +693,19 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
             }}
           >
             {billboard}
+            {c.gear ? (
+              <View style={{ position: 'absolute', top: frame.top + 6, right: u.gutter }}>
+                <ChromeButton
+                  c={c}
+                  icon="gear"
+                  label={shell.sections.settings}
+                  onPress={onSettings}
+                  testID="home-settings"
+                  overArt
+                  glyph={22}
+                />
+              </View>
+            ) : null}
           </View>
         ) : null}
         {rows}

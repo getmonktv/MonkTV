@@ -299,6 +299,10 @@ export interface Chrome {
   /** Phones: 'system' = the system's own tab bar (iPhone; Liquid Glass on iOS 26), inside the safe area it gives the
    *  screens; 'm3' = a Material 3 navigation bar; 'dock' = a pill and a search circle above the bottom edge. */
   tabs: 'system' | 'm3' | 'dock';
+  /** An iPhone (its system bar, or the dock where the system cannot set Search apart): the bar holds four sections and
+   *  Search, as Apple's own apps do (a compact UITabBarController shows five items, the search tab included, and puts
+   *  the rest under "More"), and Settings is a gear at the top right of Home, pushed in the section shown. */
+  gear: boolean;
   /** The app's bar (m3, dock); 0 where the system draws it. */
   tabHeight: number;
   backIcon: IconName;
@@ -325,6 +329,7 @@ export function chromeFor(u: Ui, look: Look): Chrome {
     idiom,
     glass,
     tabs,
+    gear: tabs === 'system' || (idiom === 'apple' && u.stacked),
     tabHeight: tabs === 'system' ? 0 : tabs === 'm3' ? 64 : u.tabs,
     backIcon: material ? 'arrow-back' : 'back',
     backSize: idiom === 'apple' ? 44 : material ? 48 : u.button,

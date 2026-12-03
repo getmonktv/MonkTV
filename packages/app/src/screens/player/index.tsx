@@ -35,6 +35,7 @@ import {
   media,
   scrim,
   toast,
+  useChrome,
 } from '../../ui';
 import { Position, TrackSheet, useHasTracks } from './Hud';
 import { actionsFor, createSeeker, nearEnd, type FailAction } from './model';
@@ -122,6 +123,7 @@ function failureText(t: PlayerStrings, message: string, title: boolean): { title
 
 export default function Player(_props: ScreenProps<Params, undefined>): ReactElement {
   const frame = useFrame();
+  const { gear } = useChrome();
   const { u } = frame;
   const t = useStrings(strings);
   const lang = useLang();
@@ -332,11 +334,13 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       nav.save(nav.top().key, { sources: ep });
     }
   }, [otherId, titleBelow]);
+  // Settings' section, or on an iPhone (Settings is a page of each tab there) Settings in the player's place.
   const settingsAction = useCallback(() => {
     player.clearFailure();
     void player.stop();
-    nav.reset('settings');
-  }, []);
+    if (gear) nav.replace('settings');
+    else nav.reset('settings');
+  }, [gear]);
   const doAction = (a: FailAction): void => {
     if (a === 'retry') retry();
     else if (a === 'other') other();

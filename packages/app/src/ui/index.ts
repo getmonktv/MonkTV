@@ -57,7 +57,7 @@ export { PosterGrid, createListFocus, type ListFocus, type PosterGridProps, type
 export { TextField, type TextFieldHandle, type TextFieldProps } from './TextField';
 export { Sheet, Dialog } from './Sheet';
 export { Portal, LayerHost, useLayerOpen } from './Layer';
-export { Header, BackButton, type HeaderProps } from './Header';
+export { Header, BackButton, ChromeButton, type HeaderProps } from './Header';
 export { Segmented, type SegmentedOption } from './Segmented';
 export { Toasts, toast, type ToastItem } from './Toast';
 export { ScrollPage } from './ScrollPage';

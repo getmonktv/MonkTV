@@ -1,5 +1,6 @@
 // Settings. Every page is an entry of this screen (`params.page`, and `id` for a source), so Back, the browser's Back
-// and Android's Back step through them. Phones: the root is a list of categories, each pushed as a page. Wide screens
+// and Android's Back step through them. Phones: the root is a list of categories, each pushed as a page (an iPhone
+// pushes the root itself in the section shown, from Home's gear: then it has Back). Wide screens
 // and TVs: the root is two panes, the categories on the left and the open one on the right (a focused category opens
 // after the remote rests on it, OK enters it, Back in it returns to its category); deeper pages are pushed. The add /
 // change-link form and the Home row form are pages of their own without the menu.
@@ -11,7 +12,7 @@ import { trailers } from '@monktv/player';
 import { platform } from '../../platform';
 import { config } from '../../config';
 import { currentLocale, useStrings } from '../../i18n';
-import { useBack } from '../../nav';
+import { useBack, useNav } from '../../nav';
 import { settings, useCatalog, useSettings, useSources, type Settings as SettingsState } from '../../state';
 import {
   Button,
@@ -133,6 +134,7 @@ function PhoneRoot({ go, saved }: { go: Go; saved: Saved | undefined }): ReactEl
   const themeId = useSettings((s) => s.theme);
   const rows = useHomeRows();
   const own = rows.filter((r) => r.custom).length;
+  const deep = useNav((s) => s.stack.length > 1);
   useInitialFocus(saved?.focus ?? 'settings-go-sources');
   const values: Record<CategoryId, { text: string; tone: 'ash' | 'ember' } | undefined> = {
     sources: src,
@@ -146,6 +148,28 @@ function PhoneRoot({ go, saved }: { go: Go; saved: Saved | undefined }): ReactEl
     adult: { text: adult ? t.adultShown : t.adultHidden, tone: 'ash' },
     about: { text: VERSION, tone: 'ash' },
   };
+  const lines = CATEGORIES.map((id) => {
+    const v = values[id];
+    return (
+      <Line
+        key={id}
+        icon={ICONS[id]}
+        label={t.sections[id]}
+        {...(v ? { value: v.text, valueTone: v.tone } : {})}
+        chevron
+        focusKey={`settings-go-${id}`}
+        testID={`settings-go-${id}`}
+        onPress={() => go({ page: id }, `settings-go-${id}`)}
+      />
+    );
+  });
+  // Pushed in a section (an iPhone's: Home's gear, a player error's Open settings): a page with Back.
+  if (deep)
+    return (
+      <Page header={{ title: t.title }} testID="settings-root">
+        {lines}
+      </Page>
+    );
   return (
     <View style={{ flex: 1 }} testID="screen-settings">
       <ScrollPage
@@ -155,21 +179,7 @@ function PhoneRoot({ go, saved }: { go: Go; saved: Saved | undefined }): ReactEl
         <Text variant="title" accessibilityRole="header" style={{ marginBottom: 20 }}>
           {t.title}
         </Text>
-        {CATEGORIES.map((id) => {
-          const v = values[id];
-          return (
-            <Line
-              key={id}
-              icon={ICONS[id]}
-              label={t.sections[id]}
-              {...(v ? { value: v.text, valueTone: v.tone } : {})}
-              chevron
-              focusKey={`settings-go-${id}`}
-              testID={`settings-go-${id}`}
-              onPress={() => go({ page: id }, `settings-go-${id}`)}
-            />
-          );
-        })}
+        {lines}
       </ScrollPage>
     </View>
   );

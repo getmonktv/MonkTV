@@ -20,14 +20,14 @@ import { Button } from '../ui/Button';
 import { startKeyRest } from '../ui/keyRest';
 import { LayerHost } from '../ui/Layer';
 import { Dialog } from '../ui/Sheet';
-import { color, dim, media, scheme, setTheme, theme, useUi } from '../ui/theme';
+import { color, dim, media, scheme, setTheme, theme, useChrome, useUi } from '../ui/theme';
 import { Text } from '../ui/Text';
 import { Toasts } from '../ui/Toast';
 import { Menu } from './Menu';
 import { menuOn, preloadRoutes, routes } from './routes';
 import { SCREEN_FOCUS, shownFrame, useFrame } from './screen';
 import { Stack } from './Stack';
-import { PHONE_TABS, SEARCH, menuKey, openTab, sectionAt, shownIn, tabOf, type SectionId } from './sections';
+import { SEARCH, menuKey, openTab, phoneTabs, sectionAt, shownIn, tabOf, type SectionId } from './sections';
 import { shellStrings } from './strings';
 import { videoBox } from './video';
 import { useStore } from 'zustand';
@@ -102,16 +102,16 @@ export function App(): ReactElement {
   );
 }
 
-const PHONE_SECTIONS = PHONE_TABS.concat([SEARCH]);
 const onTab = (id: string): void => openTab(id as SectionId);
 
 function Shell(): ReactElement {
   const top = useTop();
   const route = routes[top.screen];
   const section = sectionAt(useNav((s) => s.section));
-  // The system's bar marks the tab whose stack shows; the app's menu marks the section the top screen starts when it
-  // starts one (Settings opened from a title page), else the one shown.
-  const active = (platform.look.systemTabs ? section : (sectionAt(stackKey(top.screen, top.params)) ?? section))?.id;
+  const { gear } = useChrome();
+  // An iPhone's bar marks the tab whose stack shows (Settings is a page of it); the app's other menus mark the section
+  // the top screen starts when it starts one (Settings opened from a title page), else the one shown.
+  const active = (gear ? section : (sectionAt(stackKey(top.screen, top.params)) ?? section))?.id;
   const stacks = useNav((s) => s.stacks);
   const recent = useNav((s) => s.recent);
   const exitPrompt = useNav((s) => s.exitPrompt);
@@ -123,15 +123,17 @@ function Shell(): ReactElement {
   const t = useStrings(shellStrings);
   const tabs = useMemo(
     () =>
-      PHONE_SECTIONS.map((s) => ({
-        id: s.id,
-        title: t.tabs[s.id],
-        label: s === SEARCH ? t.searchEverything : t.sections[s.id],
-        symbol: s.symbol,
-        search: s === SEARCH,
-        testID: menuKey(s.id),
-      })),
-    [t],
+      phoneTabs(gear)
+        .concat([SEARCH])
+        .map((s) => ({
+          id: s.id,
+          title: t.tabs[s.id],
+          label: s === SEARCH ? t.searchEverything : t.sections[s.id],
+          symbol: s.symbol,
+          search: s === SEARCH,
+          testID: menuKey(s.id),
+        })),
+    [t, gear],
   );
   const selected = section ? tabOf(section) : 'home';
   /** A tab's content: the stack of the section it shows (a tab is drawn once it was shown, so its stack exists). */

@@ -2,7 +2,7 @@
 // button, the switch, sheets (with a grabber that closes them where the system has its own sheets) and dialogs. Real
 // glass, the ripple and the drag itself only show on devices; here the shapes and sizes are checked and looked at.
 import { expect, test, type Page } from '@playwright/test';
-import { openApp, settle, shot } from './helpers';
+import { openApp, openSettings, settle, shot } from './helpers';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -15,14 +15,14 @@ const box = async (page: Page, sel: string): Promise<Box> => {
 
 /** Settings › Playback, a pushed page with a header and switches. */
 async function playback(page: Page): Promise<void> {
-  await page.getByTestId('menu-settings').click();
+  await openSettings(page);
   await page.getByTestId('settings-go-playback').click();
   await expect(page.getByTestId('settings-playback')).toBeVisible();
 }
 
 /** Settings › Languages › Audio: a sheet. */
 async function sheet(page: Page): Promise<void> {
-  await page.getByTestId('menu-settings').click();
+  await openSettings(page);
   await page.getByTestId('settings-go-languages').click();
   await page.getByTestId('settings-audio').click();
   await expect(page.getByTestId('settings-choice')).toBeVisible();
@@ -31,7 +31,7 @@ async function sheet(page: Page): Promise<void> {
 
 /** Settings › Adult content › Set a PIN: a dialog. */
 async function dialog(page: Page): Promise<void> {
-  await page.getByTestId('menu-settings').click();
+  await openSettings(page);
   await page.getByTestId('settings-go-adult').click();
   await page.getByTestId('settings-pin').click();
   await expect(page.getByTestId('settings-pin-dialog')).toBeVisible();
@@ -74,14 +74,16 @@ test('NL2. @phone iOS 26: the chevron in a 44 pt circle, the system switch, a fl
 }) => {
   await openApp(page, '/?look=apple-glass');
   await playback(page);
-  await expect(page.locator('[data-testid="header-back"] [data-icon="back"]')).toHaveCount(1);
-  const back = await box(page, '[data-testid="header-back"]');
+  // Settings is a page of Home here (the gear), kept below with its own Back: this page's is the one on top.
+  const BACK = '[data-testid="settings-playback-page"] [data-testid="header-back"]';
+  await expect(page.locator(`${BACK} [data-icon="back"]`)).toHaveCount(1);
+  const back = await box(page, BACK);
   expect([back.width, back.height]).toEqual([44, 44]);
   // The system's own switch (react-native-web's here), hidden from assistive technology: the line says it all.
   await expect(page.locator(SWITCH)).toHaveAttribute('aria-hidden', 'true');
   await expect(page.locator(`${SWITCH} input[type="checkbox"]`)).toHaveCount(1);
   await shot(page, 'NL2-apple-playback');
-  await page.getByTestId('header-back').click();
+  await page.locator(BACK).click();
   await sheet(page);
   // It floats 8 pt inside the screen, all corners round.
   const panel = await box(page, '[data-testid="settings-choice"] [data-testid="sheet-grabber"]');
@@ -91,7 +93,7 @@ test('NL2. @phone iOS 26: the chevron in a 44 pt circle, the system switch, a fl
   await shot(page, 'NL2-apple-sheet');
   await page.getByTestId('sheet-grabber').click();
   await expect(page.getByTestId('settings-choice')).toHaveCount(0);
-  await page.getByTestId('header-back').click();
+  await page.locator('[data-testid="settings-languages-page"] [data-testid="header-back"]').click();
   await dialog(page);
   await shot(page, 'NL2-apple-dialog');
 });

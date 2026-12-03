@@ -126,7 +126,10 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   its `type`). On the system's tab bar (iPhone) a tab shows its stack as it was left (`nav.select`), choosing the one
   shown goes back to its root, and a tab shows the section of it seen last (Live's tab: Live or the Guide). The app's
   own menus (rail, dock, M3 bar) start a section at its root (`nav.reset`), as TV rails do, and mark the section the
-  top screen starts (Settings opened from a title page). `nav.reset` also starts a section from a screen (a search
+  top screen starts (Settings opened from a title page). An iPhone's bar (the system's, or the dock before iOS 26.1;
+  `Chrome.gear`) holds Home, Movies, Series, Live and Search, as Apple Music and TV do: a compact UITabBarController
+  shows five items, the search tab included, and puts the rest under "More". Settings is then a gear at the top right
+  of Home's hero, pushed in the section shown with Back (a player error's "Open settings" replaces the player). `nav.reset` also starts a section from a screen (a search
   with its text, Live in a category, the Guide key). Back walks the shown stack only. A section that is left never
   keeps the player on top.
 - A screen module default-exports `(props: ScreenProps) => ReactElement` (`shell/screen.ts`): `params`, `saved`,

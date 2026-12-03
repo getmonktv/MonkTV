@@ -184,9 +184,14 @@ export async function expectVideoPlays(page: Page, seconds = 1.5): Promise<void>
   expect(box.h).toBeGreaterThan(150);
 }
 
-/** Settings (its root), where the sources are. */
+/** Settings (its root), where the sources are: by its tab, or on an iPhone (no Settings tab) by Home's gear. */
 export async function openSettings(page: Page): Promise<void> {
-  await page.getByTestId('menu-settings').click();
+  const tab = page.getByTestId('menu-settings');
+  if (await tab.count()) await tab.click();
+  else {
+    await page.getByTestId('menu-home').click();
+    await page.getByTestId('home-settings').click();
+  }
   await expect(page.getByTestId('settings-root')).toBeVisible();
 }
 

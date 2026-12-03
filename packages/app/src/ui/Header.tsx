@@ -60,16 +60,19 @@ export function BackButton({
         {...(overArt ? { overVideo: true } : {})}
       />
     );
-  return <IdiomBack c={c} icon={icon} label={label} onPress={press} testID={testID} overArt={!!overArt} />;
+  return <ChromeButton c={c} icon={icon} label={label} onPress={press} testID={testID} overArt={!!overArt} />;
 }
 
-function IdiomBack({
+/** A round button of the device's chrome (apple or material idiom), the size of its back button: a glass circle on
+ *  iOS, a tonal disc over art on Android. `glyph`: the icon's size (default the back chevron's). */
+export function ChromeButton({
   c,
   icon,
   label,
   onPress,
   testID,
   overArt,
+  glyph,
 }: {
   c: Chrome;
   icon: IconName;
@@ -77,6 +80,7 @@ function IdiomBack({
   onPress(): void;
   testID: string;
   overArt: boolean;
+  glyph?: number;
 }): ReactElement {
   const u = useUi();
   const { ref, focused, pressed, press, onPressIn, onPressOut } = usePress({ onPress, focusKey: testID });
@@ -109,7 +113,7 @@ function IdiomBack({
       ) : null}
       {/* A view of its own: it paints over the disc behind it on every renderer (a bare svg would not). */}
       <View>
-        <Icon name={icon} size={c.idiom === 'apple' ? 18 : 24} color={color.bone} />
+        <Icon name={icon} size={glyph ?? (c.idiom === 'apple' ? 18 : 24)} color={color.bone} />
       </View>
       <Ring u={u} radius={d / 2} on={focused} />
     </MotionPressable>

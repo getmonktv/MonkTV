@@ -17,7 +17,8 @@ export interface Section {
   /** Not a phone tab: on phones it opens from this tab's screen, and that tab shows it. */
   phoneTab?: SectionId;
   /** Where the menu draws it. 'search': set apart (rail: at the top; phone bar: the round button at the end, the
-   *  system's search tab on iOS). 'end': the rail's bottom (on phones, a normal tab). Default: the main group. */
+   *  system's search tab on iOS). 'end': the rail's bottom (on phones a normal tab, but an iPhone's bar leaves it out:
+   *  `Chrome.gear`). Default: the main group. */
   place?: 'search' | 'end';
 }
 
@@ -28,11 +29,14 @@ export const SECTIONS: readonly Section[] = [
   { id: 'series', icon: 'series', symbol: 'tv.fill', screen: 'browse', params: { type: 'series' } },
   { id: 'live', icon: 'live', symbol: 'dot.radiowaves.left.and.right', screen: 'live' },
   { id: 'guide', icon: 'guide', symbol: 'list.bullet.rectangle', screen: 'guide', phoneTab: 'live' },
-  { id: 'settings', icon: 'settings', symbol: 'gearshape.fill', screen: 'settings', place: 'end' },
+  { id: 'settings', icon: 'gear', symbol: 'gearshape.fill', screen: 'settings', place: 'end' },
 ];
 
-/** A phone's tabs, in order; Search is the round button after them. */
-export const PHONE_TABS: readonly Section[] = SECTIONS.filter((s) => !s.phoneTab && s.place !== 'search');
+const TABS = SECTIONS.filter((s) => !s.phoneTab && s.place !== 'search');
+const NO_END = TABS.filter((s) => s.place !== 'end');
+/** A phone's tabs, in order; Search is the round button after them. An iPhone's (`gear`) leave Settings to Home's
+ *  gear: four sections and Search, as Apple's own apps. */
+export const phoneTabs = (gear: boolean): readonly Section[] => (gear ? NO_END : TABS);
 /** The phone bar's search button. */
 export const SEARCH: Section = SECTIONS.find((s) => s.place === 'search')!;
 

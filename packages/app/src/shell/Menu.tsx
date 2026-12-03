@@ -1,7 +1,7 @@
 // The section menu the app draws (an iPhone's is the system's: platform `Tabs`). Wide screens: a slim rail of icons on
 // the left that opens with labels while it has the focus: Search (everything) at the top, the main sections in the
 // middle, Settings at the bottom. Phones: a bar of five tabs and, apart from it, the round button that searches
-// everything (Material 3 on Android, the dock elsewhere).
+// everything (Material 3 on Android, the dock elsewhere); an iPhone's dock has four, Settings being Home's gear.
 import { memo, useCallback, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,12 +14,12 @@ import { Pressable, Ring, usePress } from '../ui/press';
 import { DOCK_EDGE, color, dim, fade, motion, useChrome, useUi, veil, type Chrome, type Ui } from '../ui/theme';
 import { Text } from '../ui/Text';
 import {
-  PHONE_TABS,
   SEARCH,
   SECTIONS,
   menuKey,
   openSection,
   openTab,
+  phoneTabs,
   tabOf,
   type Section,
   type SectionId,
@@ -191,11 +191,12 @@ function RailLabel({ u, label, tint, active }: { u: Ui; label: string; tint: str
   );
 }
 
-/** The phone bar, drawn the device's way (`useChrome().tabs`) with the same five tabs and the round button that
- *  searches everything:
+/** The phone bar, drawn the device's way (`useChrome().tabs`) with the same tabs (five; four on an iPhone) and the
+ *  round button that searches everything:
  *  - 'm3' (Android): a Material 3 navigation bar across the bottom, with a pill behind the chosen icon and a tonal
  *    search circle at its end;
- *  - 'dock' (the web): a pill and a circle 12 pt apart above the home indicator, on the page colour. */
+ *  - 'dock' (the web, iPhones before iOS 26.1): a pill and a circle 12 pt apart above the home indicator, on the
+ *    page colour. */
 function Tabs({ active }: { active: SectionId | undefined }): ReactElement {
   const c = useChrome();
   const insets = useSafeAreaInsets();
@@ -300,7 +301,7 @@ function M3Tabs({ c, tab, inset }: { c: Chrome; tab: SectionId | undefined; inse
       }}
       testID="tabs"
     >
-      {PHONE_TABS.map((s) => {
+      {phoneTabs(c.gear).map((s) => {
         const on = s.id === tab;
         return (
           <TabButton
@@ -333,7 +334,8 @@ function M3Tabs({ c, tab, inset }: { c: Chrome; tab: SectionId | undefined; inse
   );
 }
 
-/** The web: a pill of five tabs and the search circle, on the page colour above the home indicator. */
+/** The web and iPhones before iOS 26.1: a pill of the tabs and the search circle, on the page colour above the home
+ *  indicator. */
 function DockTabs({ c, tab, inset }: { c: Chrome; tab: SectionId | undefined; inset: number }): ReactElement {
   const h = c.tabHeight;
   return (
@@ -361,7 +363,7 @@ function DockTabs({ c, tab, inset }: { c: Chrome; tab: SectionId | undefined; in
           marginRight: 12,
         }}
       >
-        {PHONE_TABS.map((s) => {
+        {phoneTabs(c.gear).map((s) => {
           const on = s.id === tab;
           return (
             <TabButton key={s.id} s={s} on={on} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
