@@ -28,6 +28,7 @@ import {
   lineStyles,
   toast,
   useUi,
+  type Ui,
   veil,
 } from '../../ui';
 import { shellStrings } from '../../shell/strings';
@@ -122,10 +123,11 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
   if (!entries.length)
     return (
       <EmptyState
+        icon="sources"
         title={t.emptyTitle}
         body={t.emptyBody}
         action={{ label: t.add, icon: 'plus', focusKey: ADD_KEY, testID: ADD_KEY, onPress: add }}
-        style={{ paddingHorizontal: 0 }}
+        style={pageEmpty(u)}
         testID="settings-sources"
       />
     );
@@ -491,15 +493,21 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
 
 const NO_ENTRIES: readonly SourceEntry[] = [];
 
+/** An empty state inside a scrolling Settings page: centred across, a little below the header (a scroll view has no
+ *  height to centre in). */
+const pageEmpty = (u: Ui) => ({ flex: 0, paddingHorizontal: 0, paddingTop: u.stacked ? 40 : u.px(80) });
+
 /** The source of this page was removed meanwhile. */
 export function GonePage({ t }: { t: SettingsStrings }): ReactElement {
+  const u = useUi();
   const shell = useStrings(shellStrings);
   return (
     <Page header={{ title: t.sections.sources }} testID="src-page">
       <EmptyState
+        icon="sources"
         title={t.gone}
         action={{ label: shell.back, focusKey: 'gone-back', testID: 'gone-back', onPress: () => nav.back() }}
-        style={{ paddingHorizontal: 0 }}
+        style={pageEmpty(u)}
       />
     </Page>
   );
