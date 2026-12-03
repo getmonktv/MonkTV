@@ -22,7 +22,7 @@ describe('look', () => {
       expect(m.platform.look).toEqual(PLAIN);
       expect(typeof m.Surface).toBe('function');
       // No system tab bar: only the tab shown is drawn.
-      const tabs = { tabs: [], selected: 'b', hidden: false, scheme: 'dark' } as const;
+      const tabs = { tabs: [], selected: 'b', hidden: false, scheme: 'dark', tint: '#6CBDE9' } as const;
       expect(m.Tabs({ ...tabs, onSelect: () => undefined, render: (id: string) => id })).toBe('b');
       expect(typeof m.animation.useTo).toBe('function');
     }

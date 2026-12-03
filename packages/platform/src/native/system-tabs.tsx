@@ -42,6 +42,7 @@ export default function SystemTabs(p: TabsProps): ReactNode {
       colorScheme={p.scheme}
       nativeContainerStyle={CLEAR}
       ios={{
+        tabBarTintColor: p.tint,
         tabBarMinimizeBehavior: 'onScrollDown',
         ...(search && PROMINENT ? { prominentScreenKey: search.id } : {}),
       }}

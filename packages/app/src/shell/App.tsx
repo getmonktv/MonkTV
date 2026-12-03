@@ -191,7 +191,15 @@ function Shell(): ReactElement {
         fit="contain"
       />
       <Fragment key={themeId}>
-        <Tabs tabs={tabs} selected={selected} onSelect={onTab} render={render} hidden={!menu} scheme={scheme()} />
+        <Tabs
+          tabs={tabs}
+          selected={selected}
+          onSelect={onTab}
+          render={render}
+          hidden={!menu}
+          scheme={scheme()}
+          tint={color.sky}
+        />
         {menu && !platform.look.systemTabs ? <Menu active={active} /> : null}
         <LayerHost />
         <InUseDialog />

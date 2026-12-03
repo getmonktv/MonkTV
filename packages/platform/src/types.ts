@@ -76,6 +76,8 @@ export interface TabsProps {
   hidden: boolean;
   /** The app theme's appearance, so the bar matches it rather than the system's. */
   scheme: 'dark' | 'light';
+  /** The selected tab's colour, from the app theme (the system's blue otherwise). */
+  tint: string;
 }
 /** Where `look.systemTabs`: the system's tab bar (iOS: UITabBarController in Liquid Glass, content scrolling
  *  under it). The tabs already opened stay mounted but hidden (React Activity: no effects, so no focus, key or video
