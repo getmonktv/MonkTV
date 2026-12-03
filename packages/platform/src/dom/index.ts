@@ -68,8 +68,8 @@ function setFullscreen(on: boolean): void {
 /** A look for screenshots of the touch idioms in a desktop browser (`?look=` under the dev server only). */
 export function lookFromQuery(v: string | null): Look {
   if (v === 'apple' || v === 'apple-glass')
-    return { idiom: 'apple', material: v === 'apple-glass' ? 'glass' : 'solid', edgeSwipe: true };
-  if (v === 'material') return { idiom: 'material', material: 'solid', edgeSwipe: false };
+    return { idiom: 'apple', material: v === 'apple-glass' ? 'glass' : 'solid', edgeSwipe: true, systemTabs: false };
+  if (v === 'material') return { idiom: 'material', material: 'solid', edgeSwipe: false, systemTabs: false };
   return PLAIN;
 }
 

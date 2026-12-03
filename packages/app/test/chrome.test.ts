@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { Look } from '@monktv/platform/types';
 import { chromeFor, tabsBottom, uiFor } from '../src/ui/theme';
 
-const look = (idiom: Look['idiom'], material: Look['material'] = 'solid'): Look => ({
+const look = (idiom: Look['idiom'], material: Look['material'] = 'solid', systemTabs = false): Look => ({
   idiom,
   material,
   edgeSwipe: idiom === 'apple',
+  systemTabs,
 });
 const phone = uiFor(390, 844, false, false);
 const tv = uiFor(1920, 1080, true, false);
@@ -16,12 +17,15 @@ describe('chrome', () => {
     expect(chromeFor(tv, look('material')).switch).toBe('plain');
   });
 
-  it('the floating glass bar only with glass; it floats over the home indicator', () => {
-    const c = chromeFor(phone, look('apple', 'glass'));
-    expect(c).toMatchObject({ tabs: 'float', tabHeight: 62, sheetRadius: 34, sheetInset: 8, dialogRadius: 28 });
-    expect(c.tabBottom(34)).toBe(21);
-    expect(c.tabBottom(0)).toBe(12);
-    expect(tabsBottom(c, 34)).toBe(21 + 62 + 8);
+  it("the system's tab bar where it draws one: content ends where its safe area does", () => {
+    const c = chromeFor(phone, look('apple', 'glass', true));
+    expect(c).toMatchObject({ tabs: 'system', tabHeight: 0, sheetRadius: 34, sheetInset: 8, dialogRadius: 28 });
+    // The tab's safe area holds the bar (and the home indicator).
+    expect(tabsBottom(c, 83)).toBe(83);
+    expect(chromeFor(phone, look('apple', 'solid', true)).tabs).toBe('system');
+    expect(chromeFor(tv, look('apple', 'glass', true)).tabs).toBe('dock');
+    // Glass without the system's bar (the web's preview of the look): the dock.
+    expect(chromeFor(phone, look('apple', 'glass'))).toMatchObject({ tabs: 'dock', sheetRadius: 34 });
     const solid = chromeFor(phone, look('apple'));
     expect(solid).toMatchObject({ tabs: 'dock', sheetRadius: 16, switch: 'system', backSize: 44 });
   });

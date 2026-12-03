@@ -9,19 +9,21 @@ The rewrite is the only code: `apps/web`, `apps/native`, `packages/{app,player,p
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Web (Chromium, WebKit)        | `pnpm e2e`: user-like tests in Chromium (keys at 1920×1080, taps at 390×844): every source kind but Stalker added by hand (through the kind chooser) and played, Settings, Home rows and the hero, Live with its preview and search, the Guide, scoped and global search, the title page, trailers (YouTube stub), the account dialog, loading, a stalled channel, Jellyfin subtitles; video visible in the screenshots. `pnpm e2e:iphone`: the `@phone` tests in WebKit as an iPhone 14 (touch, a simulated keyboard). Both also run in Blue, OLED and Light (`MONKTV_E2E_THEME`). `pnpm e2e:player`: max one stream in Chromium and WebKit, a trailer included; a film behind an XC_VM-style redirect costs one panel connection, and an expired target ends it without asking the panel again.          | Firefox (not installed here), Safari proper, real IPTV panels.                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | Tizen, webOS                  | Builds contain only their own target's code (no YouTube driver, no WebView, no `Animated`) and pass ES2017 (`pnpm check`). `pnpm perf` (webOS build, Chrome/68 user agent, 9k channels; 2 Dec 2026, host load 3.6–6.4 on 8 cores): key → second frame p90 ≤ 33 ms at 1× and 6× (≤ 164 ms at 20×, no budget); the Guide with a playing band 30 / 33 ms; Search typing: longest task 0 ms at 6×, Live's search 71 ms; no image request within 120 ms of a held key, no animation during a held key; a theme change 8 ms at 1×, 45 ms at 6×; a warm start shows its first card in 375 ms at 1× and 628 ms at 6×, with no list request before it. The modern user agent (`MONKTV_PERF_UA=modern`: animations on) stays within the same budgets. Timings vary with the host's load (`results.json` records it). | Never run on a TV, an emulator or Chromium 68 (the perf suite runs in current Chromium). `apps/web/scripts/wgt.sh` and `ipk.sh` were never run: no Tizen or webOS CLI here, no Samsung certificate.                                                                                                                                                                                                                                                                                |
-| Android phone/TV, iPhone/iPad | `expo export` bundles both: expo-image, the splash screen, the WebView and expo-video in, Liquid Glass in iOS only, no web engines or DOM storage; with `MONKTV_TRAILER_EMBED=1` neither the trailer extraction nor expo-video. Types of the native entries pass; `HttpSource.swift` parses with `swiftc -parse`. The owner builds and runs the native app on his iPhone (Dec 2026).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Not verified until he runs the checklist below: everything of phase 6 on a device (see the list under the table), the Swift changes of Dec 2026 (subtitle files, call/Siri interruption, single HLS variant), expo-image (needs `prebuild`), the phone preview box under mpv, the keyboard avoidance. The Kotlin changes (redirect reuse, Media3 logs off in release) and the Android TV banner were not built. No Gradle build since the rewrite; never run on an Android device. |
+| Android phone/TV, iPhone/iPad | `expo export` bundles both: expo-image, the splash screen, the WebView and expo-video in, Liquid Glass and the system tab bar in iOS only, no web engines or DOM storage; with `MONKTV_TRAILER_EMBED=1` neither the trailer extraction nor expo-video. Types of the native entries pass; `HttpSource.swift` parses with `swiftc -parse`. The owner builds and runs the native app on his iPhone (Dec 2026). | Not verified until he runs the checklist below: everything of phase 6 on a device (see the list under the table), the Swift changes of Dec 2026 (subtitle files, call/Siri interruption, single HLS variant), expo-image (needs `prebuild`), the phone preview box under mpv, the keyboard avoidance. The Kotlin changes (redirect reuse, Media3 logs off in release) and the Android TV banner were not built. No Gradle build since the rewrite; never run on an Android device. |
 | tvOS, desktop, VIDAA, Vega OS | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Not started.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 Also not done or not verified: MDBList rows on a device (native only; the loader runs against the mock's
 `/mdblist/`, the web refusal in e2e), Stalker and Jellyfin only against mocks, no real TMDB, Cinemeta, MDBList or
 YouTube request in tests (the IPTV mock answers them).
 
-**Not verified on any device (phase 6, Dec 2026):** Liquid Glass (tab bar, Back, sheets), the iOS edge swipe and the
-page kept below it (React `Activity` on Fabric), the sheet drag and grabber, the Android ripple, the M3 bar, the iOS
-and Material switches, Android predictive back, native animations, `setAppearance` (status and navigation bars,
-keyboard, glass per theme), the iOS, Android and webOS launch screens, the phone hero swipe, MDBList rows, trailers
-(expo-video from an extracted stream, the WebView fallback: autoplay, Referer), and the redirect reuse of films in `HttpSource.swift` and `StreamConnections.kt` (the
-Swift parses with `swiftc -parse` and its helpers ran under swiftc; no Kotlin compiler here, read line by line).
+**Not verified on any device (phase 6, Dec 2026):** Liquid Glass (the system tab bar of react-native-screens, Back,
+sheets), each tab kept in a hidden `Activity`, the iOS edge swipe and the page kept below it (React `Activity` on
+Fabric), the sheet drag and grabber, the Android ripple, the M3 bar, the iOS and Material switches, Android
+predictive back, native animations, `setAppearance` (status and navigation bars, keyboard, glass per theme), the iOS,
+Android and webOS launch screens, the phone hero swipe, MDBList rows, trailers (expo-video from an extracted stream,
+the WebView fallback: autoplay, Referer), and the redirect reuse of films in `HttpSource.swift` and
+`StreamConnections.kt` (the Swift parses with `swiftc -parse` and its helpers ran under swiftc; no Kotlin compiler
+here, read line by line).
 
 **Three connections when opening a film** (reported 2 Dec on his Xtream panel: 3 for ~12 s, then 2, then 1): XC_VM /
 Xtream Codes panels count a connection for every redirect they hand out, and every request of a film (start, index,
@@ -46,7 +48,8 @@ only `TMDB key: bundled | missing`, never the key.
 
 **Before the next Xcode or Gradle build:** copy `.env.local`, then `pnpm install` and
 `pnpm --filter @monktv/native prebuild:ios` (or `prebuild:android`, `prebuild:tv`): new native modules
-expo-glass-effect, react-native-webview, expo-application (and expo-image, expo-video since Dec 2026).
+expo-glass-effect, react-native-webview, expo-application (and expo-image since Dec 2026; expo-video, and
+react-native-screens on iOS only, since 3 Dec 2026).
 
 **Trailers without YouTube's marks (Dec 2026, owner's decision):** phones and tablets take the trailer's stream from
 InnerTube's player API (`packages/player/src/native/youtube.ts`, as ARVIO's and Nuvio's previews do) and play it in
@@ -61,6 +64,10 @@ and keep 1.8.0.
 
 Open gaps (not fixed yet):
 
+- iOS native navigation: the system tab bar is native, the page stack is still ours (`Stack.tsx`, `Header.tsx`). The
+  next step is react-native-screens' native stack inside each tab (glass navigation bar and Back, large titles, the
+  system back swipe, `formSheet` sheets), the system segmented control (`@expo/ui` Picker) for Channels | Guide, and
+  the iPad's own tab bar or sidebar in place of the rail.
 - Subtitle files of add-ons and Jellyfin: shown on the web; on iOS given to mpv (not verified on a device); not on
   Android yet (needs a device).
 - Channel groups can be hidden and ordered, not renamed or locked.
@@ -86,8 +93,12 @@ Nothing here counts as verified until he runs it. Live and film checks need his 
 1. Opzioni › Informazioni: the TMDB key reads "Inclusa" (not "Nessuna (Cinemeta)"); a title page shows the Italian
    overview, cast photos and "Altri titoli simili", and scrolls to the end.
 2. Launch: the whole logo, big, on navy, no square tile; it fades into Home with no black frame.
-3. The tab bar is a floating glass capsule (5 tabs, the selected one in a pill) with a round search button apart;
-   posters show through it while scrolling. Settings is reachable.
+3. The tab bar is the system's (iOS 26: Liquid Glass, 5 tabs and the search button apart at its end; iOS 26.1+ for
+   the search tab's place). It shrinks while Home, Movies or Series scroll down and comes back on scrolling up;
+   posters show through it. Each tab keeps its pages: open a film from Home, tap Movies, tap Home: the film is still
+   there; tap Home again: Home. Live and the Guide: the preview's video shows inside the tab. The bar hides in the
+   full-screen player (also in landscape) and in the add-source form. Light and OLED: the bar follows the theme. A
+   toast sits above the bar. The edge swipe still goes back inside a tab. Settings is reachable.
 4. Home: swipe the hero; the dots follow; Play/Resume. A cold start shows pulsing rows.
 5. Open a film, drag slowly from the left edge: the page follows the finger and Home shows underneath; released past
    40 % it goes back at the same scroll position, earlier it snaps back, a short flick goes back; afterwards the page

@@ -6,6 +6,7 @@ import { memo, useEffect, useRef, type ReactNode } from 'react';
 import {
   AppState,
   BackHandler,
+  Dimensions,
   Keyboard,
   Platform as RN,
   TVEventControl,
@@ -45,6 +46,12 @@ export const keys = keyHub((e) => {
   toFocus.forEach((l) => l(e));
 });
 const remote = createRemote(keys.dispatch);
+
+/** A phone (not a tablet, not a TV): the screen's short side is under 600 pt. */
+export function isPhone(): boolean {
+  const { width, height } = Dimensions.get('screen');
+  return !RN.isTV && Math.min(width, height) < 600;
+}
 
 /** tvOS decides whether Menu leaves before the press reaches JavaScript, so there no handler can consume Back while
  *  this is on: the app must turn it off while anything on the root screen wants Back. */

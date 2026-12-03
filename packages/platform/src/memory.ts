@@ -43,3 +43,4 @@ export const Gradient: GradientComponent = () => null;
 export const Picture: PictureComponent = () => null;
 export const Surface: SurfaceComponent = (props): ReactNode => props.children;
 export const animation: AnimationKit = stillKit;
+export { SelectedTab as Tabs } from './common';

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native-safe-area-context', () => ({ SafeAreaProvider: (p: { children: unknown }) => p.children }));
 
-const PLAIN = { idiom: 'plain', material: 'solid', edgeSwipe: false };
+const PLAIN = { idiom: 'plain', material: 'solid', edgeSwipe: false, systemTabs: false };
 
 afterEach(() => {
   vi.resetModules();
@@ -21,6 +21,9 @@ describe('look', () => {
       const m = await load();
       expect(m.platform.look).toEqual(PLAIN);
       expect(typeof m.Surface).toBe('function');
+      // No system tab bar: only the tab shown is drawn.
+      const tabs = { tabs: [], selected: 'b', hidden: false, scheme: 'dark' } as const;
+      expect(m.Tabs({ ...tabs, onSelect: () => undefined, render: (id: string) => id })).toBe('b');
       expect(typeof m.animation.useTo).toBe('function');
     }
   });
@@ -30,15 +33,22 @@ describe('look', () => {
     expect((await import('../src/web')).platform.look).toEqual(PLAIN);
     vi.resetModules();
     vi.stubGlobal('__MONKTV_DEV_LOOK__', true);
-    expect((await import('../src/web')).platform.look).toEqual({ idiom: 'apple', material: 'glass', edgeSwipe: true });
+    expect((await import('../src/web')).platform.look).toEqual({
+      idiom: 'apple',
+      material: 'glass',
+      edgeSwipe: true,
+      systemTabs: false,
+    });
     history.replaceState(null, '', '/');
   });
 
   it('parses the dev looks', async () => {
     const { lookFromQuery } = await import('../src/dom');
-    expect(lookFromQuery('material')).toEqual({ idiom: 'material', material: 'solid', edgeSwipe: false });
-    expect(lookFromQuery('apple')).toEqual({ idiom: 'apple', material: 'solid', edgeSwipe: true });
-    expect(lookFromQuery('apple-glass')).toEqual({ idiom: 'apple', material: 'glass', edgeSwipe: true });
+    // A browser cannot draw the system's tab bar: the app draws its own there.
+    const bar = { systemTabs: false };
+    expect(lookFromQuery('material')).toEqual({ idiom: 'material', material: 'solid', edgeSwipe: false, ...bar });
+    expect(lookFromQuery('apple')).toEqual({ idiom: 'apple', material: 'solid', edgeSwipe: true, ...bar });
+    expect(lookFromQuery('apple-glass')).toEqual({ idiom: 'apple', material: 'glass', edgeSwipe: true, ...bar });
     expect(lookFromQuery('junk')).toEqual(PLAIN);
     expect(lookFromQuery(null)).toEqual(PLAIN);
   });

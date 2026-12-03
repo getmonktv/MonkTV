@@ -184,8 +184,10 @@ export async function expectVideoPlays(page: Page, seconds = 1.5): Promise<void>
   expect(box.h).toBeGreaterThan(150);
 }
 
-/** Settings (its root), where the sources are. */
+/** Settings (its root), where the sources are. Settings comes back as it was left; the section shown, chosen again,
+ *  goes back to its root. */
 export async function openSettings(page: Page): Promise<void> {
+  await page.getByTestId('menu-settings').click();
   await page.getByTestId('menu-settings').click();
   await expect(page.getByTestId('settings-root')).toBeVisible();
 }

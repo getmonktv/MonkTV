@@ -1,0 +1,68 @@
+// iPhone's tab bar: react-native-screens' Tabs, a UITabBarController (Liquid Glass on iOS 26, the classic bar before).
+// Only tabs.ios.tsx loads it. The bar minimizes while the content scrolls down; Search is the system's search tab,
+// apart at the bar's end (iOS 26.1+; on 27 as the prominent tab). Every background is clear, so the one VideoSurface
+// under the app shows through (Live, the Guide, the player). Each tab gets its own safe area: its bottom includes the
+// bar, so content ends above it and scrolls under it. Opened tabs stay mounted inside a hidden Activity (no effects: no
+// focus, key or video box), so each keeps its pages and only the shown one can open anything.
+import { Activity, useCallback, useState, type ReactNode } from 'react';
+import type { NativeSyntheticEvent } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Tabs as Native, type TabSelectedEvent } from 'react-native-screens';
+import type { TabsProps } from '../types';
+
+const CLEAR = { backgroundColor: 'transparent' } as const;
+const FILL = { flex: 1 } as const;
+/** A tap on the shown tab goes to its root through onSelect, as everywhere else; the system adds nothing (its scroll
+ *  to top would pick the first scroll view it finds: a row, or the hero). */
+const EFFECTS = { repeatedTabSelection: { popToRoot: false, scrollToTop: false } } as const;
+
+export default function SystemTabs(p: TabsProps): ReactNode {
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set([p.selected]));
+  if (!opened.has(p.selected)) setOpened(new Set(opened).add(p.selected));
+  // The last state the bar confirmed: a request built on it is never taken for a stale one.
+  const [base, setBase] = useState(0);
+  const { onSelect } = p;
+  const onTabSelected = useCallback(
+    (e: NativeSyntheticEvent<TabSelectedEvent>) => {
+      const { selectedScreenKey, provenance, actionOrigin } = e.nativeEvent;
+      setBase(provenance);
+      if (actionOrigin !== 'programmatic-js') onSelect(selectedScreenKey);
+    },
+    [onSelect],
+  );
+  const search = p.tabs.find((t) => t.search);
+  return (
+    <Native.Host
+      navStateRequest={{ selectedScreenKey: p.selected, baseProvenance: base }}
+      onTabSelected={onTabSelected}
+      tabBarHidden={p.hidden}
+      colorScheme={p.scheme}
+      nativeContainerStyle={CLEAR}
+      ios={{ tabBarMinimizeBehavior: 'onScrollDown', ...(search ? { prominentScreenKey: search.id } : {}) }}
+    >
+      {p.tabs.map((t) => (
+        <Native.Screen
+          key={t.id}
+          screenKey={t.id}
+          title={t.title}
+          style={CLEAR}
+          tabBarItemTestID={t.testID}
+          tabBarItemAccessibilityLabel={t.label}
+          specialEffects={EFFECTS}
+          ios={{
+            icon: { type: 'sfSymbol', name: t.symbol },
+            // The app keeps clear of the bars itself (React Native's 'never'); UIKit's 'automatic' would add them twice.
+            overrideScrollViewContentInsetAdjustmentBehavior: false,
+            ...(t.search ? { role: 'search' as const } : {}),
+          }}
+        >
+          {opened.has(t.id) ? (
+            <SafeAreaProvider style={FILL}>
+              <Activity mode={t.id === p.selected ? 'visible' : 'hidden'}>{p.render(t.id)}</Activity>
+            </SafeAreaProvider>
+          ) : null}
+        </Native.Screen>
+      ))}
+    </Native.Host>
+  );
+}

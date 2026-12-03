@@ -18,6 +18,56 @@ describe('nav stack', () => {
     expect(nav.top()).toMatchObject({ screen: 'browse', params: { type: 'movie' } });
   });
 
+  it('keeps one stack per section: a section comes back as it was left, Back stays inside it', () => {
+    const nav = createNav('home');
+    nav.push('title', { id: 'a' });
+    nav.select('browse', { type: 'movie' });
+    expect(nav.getState().section).toBe('browse:movie');
+    nav.push('title', { id: 'b' });
+    // Series is another section of the same screen.
+    nav.select('browse', { type: 'series' });
+    expect(nav.getState().stack.map((e) => e.screen)).toEqual(['browse']);
+    nav.select('home');
+    expect(nav.top()).toMatchObject({ screen: 'title', params: { id: 'a' } });
+    expect(nav.getState().last).toBe('reset');
+    expect(nav.back()).toBe('popped');
+    expect(nav.top().screen).toBe('home');
+    // Back at a section's root does not go to another section.
+    expect(nav.back()).toBe('prompt');
+    nav.select('browse', { type: 'movie' });
+    expect(nav.top()).toMatchObject({ screen: 'title', params: { id: 'b' } });
+    expect(nav.getState().recent).toEqual(['browse:movie', 'home', 'browse:series']);
+    expect(nav.getState().stacks['browse:movie']).toBe(nav.getState().stack);
+  });
+
+  it('choosing the section shown goes back to its root; reset starts a section again', () => {
+    const nav = createNav('home');
+    const root = nav.top().key;
+    nav.push('title', { id: 'a' });
+    nav.push('title', { id: 'b' });
+    nav.select('home');
+    expect(nav.getState().stack.map((e) => e.key)).toEqual([root]);
+    nav.select('home');
+    expect(nav.getState().stack.map((e) => e.key)).toEqual([root]);
+    nav.select('search');
+    nav.push('title', { id: 'c' });
+    nav.select('home');
+    // A search with its text: the section starts again from it.
+    nav.reset('search', { q: 'x' });
+    expect(nav.getState().stack).toEqual([expect.objectContaining({ screen: 'search', params: { q: 'x' } })]);
+    expect(nav.getState().section).toBe('search');
+  });
+
+  it('saves restore state in the entry of any section', () => {
+    const nav = createNav('home');
+    const home = nav.top().key;
+    nav.select('live');
+    nav.save(home, { pos: 3 });
+    expect(nav.getState().stack[0]!.screen).toBe('live');
+    nav.select('home');
+    expect(nav.top().state).toEqual({ pos: 3 });
+  });
+
   it('keeps restore state in the entry and gives it back after Back', () => {
     const nav = createNav('home');
     const home = nav.top().key;

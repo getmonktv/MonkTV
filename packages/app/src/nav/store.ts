@@ -1,6 +1,7 @@
-// The app's own navigation stack (zustand) and the Back ladder. Screens handle their overlay and pane on Back first
-// (useBack); what they leave reaches back(): pop the screen, then at the root focus the section menu, then the exit prompt,
-// then the platform leaves (where an app can).
+// The app's own navigation (zustand): one stack per section, as a system tab bar keeps them, and the Back ladder.
+// Choosing a section shows its stack as it was left; Back walks the shown stack only. Screens handle their overlay and
+// pane on Back first (useBack); what they leave reaches back(): pop the screen, then at the root focus the section
+// menu, then the exit prompt, then the platform leaves (where an app can).
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 export type ScreenId = 'home' | 'browse' | 'title' | 'live' | 'guide' | 'search' | 'player' | 'settings';
@@ -16,6 +17,13 @@ export interface NavEntry {
 }
 
 export interface NavState {
+  /** The section shown: the key of the stack it started from (`stackKey`). */
+  section: string;
+  /** Every section visited since the app started, bottom of each stack first. */
+  stacks: Readonly<Record<string, readonly NavEntry[]>>;
+  /** The sections visited, the one shown first. */
+  recent: readonly string[];
+  /** The shown section's stack (`stacks[section]`). */
   stack: readonly NavEntry[];
   /** After Back at the root: the shell shows "Press Back again to leave". */
   exitPrompt: boolean;
@@ -28,9 +36,13 @@ export type BackResult = 'popped' | 'menu' | 'prompt' | 'leave';
 export interface Nav extends StoreApi<NavState> {
   push(screen: ScreenId, params?: Params): void;
   replace(screen: ScreenId, params?: Params): void;
-  /** A section: a new stack with this screen at its root. */
+  /** The section this screen starts shows, as it was left (a first visit starts from this screen). Choosing the section
+   *  already shown goes back to its root. */
+  select(screen: ScreenId, params?: Params): void;
+  /** The section this screen starts shows, starting again from this screen (a search with its text, Live in a
+   *  category): what it had is dropped. */
   reset(screen: ScreenId, params?: Params): void;
-  /** One step of the Back ladder. 'leave': Back on the exit prompt, the platform may leave. */
+  /** One step of the Back ladder in the shown section. 'leave': Back on the exit prompt, the platform may leave. */
   back(): BackResult;
   /** Saves the restore state of the entry `key` (call before pushing from it). */
   save(key: number, state: unknown): void;
@@ -40,26 +52,56 @@ export interface Nav extends StoreApi<NavState> {
   top(): NavEntry;
 }
 
+/** The section a stack root starts: its screen, and its `type` where one screen serves two (Movies, Series). */
+export const stackKey = (screen: ScreenId, params?: Params): string =>
+  params?.type !== undefined ? `${screen}:${String(params.type)}` : screen;
+
 const NONE: Params = Object.freeze({});
 
 export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav {
   let seq = 0;
   const entry = (s: ScreenId, p?: Params): NavEntry => ({ screen: s, params: p ?? NONE, key: ++seq });
-  const store = createStore<NavState>(() => ({ stack: [entry(screen, params)], exitPrompt: false, last: 'reset' }));
+  const first = stackKey(screen, params);
+  const store = createStore<NavState>(() => {
+    const stack = [entry(screen, params)];
+    return { section: first, stacks: { [first]: stack }, recent: [first], stack, exitPrompt: false, last: 'reset' };
+  });
+  /** The shown section's stack becomes `stack`. */
+  const setStack = (stack: readonly NavEntry[], last: NavState['last']): void =>
+    store.setState((st) => ({ stack, stacks: { ...st.stacks, [st.section]: stack }, exitPrompt: false, last }));
+  /** `section` shows with `stack`. */
+  const show = (section: string, stack: readonly NavEntry[]): void =>
+    store.setState((st) => ({
+      section,
+      stack,
+      stacks: { ...st.stacks, [section]: stack },
+      recent: [section].concat(st.recent.filter((x) => x !== section)),
+      exitPrompt: false,
+      last: 'reset',
+    }));
   let rootBack: (() => boolean) | undefined;
   return Object.assign(store, {
     push(s: ScreenId, p?: Params) {
-      store.setState((st) => ({ stack: st.stack.concat([entry(s, p)]), exitPrompt: false, last: 'push' }));
+      setStack(store.getState().stack.concat([entry(s, p)]), 'push');
     },
     replace(s: ScreenId, p?: Params) {
-      store.setState((st) => ({
-        stack: st.stack.slice(0, -1).concat([entry(s, p)]),
-        exitPrompt: false,
-        last: 'replace',
-      }));
+      setStack(
+        store
+          .getState()
+          .stack.slice(0, -1)
+          .concat([entry(s, p)]),
+        'replace',
+      );
+    },
+    select(s: ScreenId, p?: Params) {
+      const st = store.getState();
+      const k = stackKey(s, p);
+      const had = st.stacks[k];
+      if (k !== st.section) show(k, had ?? [entry(s, p)]);
+      else if (st.stack.length > 1) setStack(st.stack.slice(0, 1), 'pop');
     },
     reset(s: ScreenId, p?: Params) {
-      store.setState({ stack: [entry(s, p)], exitPrompt: false, last: 'reset' });
+      show(stackKey(s, p), [entry(s, p)]);
     },
     back(): BackResult {
       const st = store.getState();
@@ -68,7 +110,7 @@ export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav
         return 'leave';
       }
       if (st.stack.length > 1) {
-        store.setState({ stack: st.stack.slice(0, -1), last: 'pop' });
+        setStack(st.stack.slice(0, -1), 'pop');
         return 'popped';
       }
       if (rootBack && rootBack()) return 'menu';
@@ -76,7 +118,13 @@ export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav
       return 'prompt';
     },
     save(key: number, state: unknown) {
-      store.setState((st) => ({ stack: st.stack.map((e) => (e.key === key ? { ...e, state } : e)) }));
+      const st = store.getState();
+      for (const [k, stack] of Object.entries(st.stacks)) {
+        if (!stack.some((e) => e.key === key)) continue;
+        const next = stack.map((e) => (e.key === key ? { ...e, state } : e));
+        store.setState({ stacks: { ...st.stacks, [k]: next }, ...(k === st.section ? { stack: next } : {}) });
+        return;
+      }
     },
     dismissExit() {
       if (store.getState().exitPrompt) store.setState({ exitPrompt: false });

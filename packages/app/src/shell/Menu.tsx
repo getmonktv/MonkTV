@@ -1,31 +1,33 @@
-// The section menu. Wide screens: a slim rail of icons on the left that opens with labels while it has the focus:
-// Search (everything) at the top, the main sections in the middle, Settings at the bottom. Phones: a bar of five tabs
-// and, apart from it, the round button that searches everything, drawn as the device draws its own (glass on iOS 26,
-// Material 3 on Android).
+// The section menu the app draws (an iPhone's is the system's: platform `Tabs`). Wide screens: a slim rail of icons on
+// the left that opens with labels while it has the focus: Search (everything) at the top, the main sections in the
+// middle, Settings at the bottom. Phones: a bar of five tabs and, apart from it, the round button that searches
+// everything (Material 3 on Android, the dock elsewhere).
 import { memo, useCallback, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
-import { Gradient, Surface } from '../platform';
+import { Gradient } from '../platform';
 import { useStrings } from '../i18n';
-import { nav } from '../nav';
 import { Icon } from '../ui/Icon';
 import { MotionView, useFrom } from '../ui/motion';
 import { Pressable, Ring, usePress } from '../ui/press';
-import { DOCK_EDGE, color, dim, fade, motion, scheme, useChrome, useUi, veil, type Chrome, type Ui } from '../ui/theme';
+import { DOCK_EDGE, color, dim, fade, motion, useChrome, useUi, veil, type Chrome, type Ui } from '../ui/theme';
 import { Text } from '../ui/Text';
-import { PHONE_TABS, SEARCH, SECTIONS, menuKey, type Section, type SectionId } from './sections';
+import {
+  PHONE_TABS,
+  SEARCH,
+  SECTIONS,
+  menuKey,
+  openSection,
+  openTab,
+  tabOf,
+  type Section,
+  type SectionId,
+} from './sections';
 import { shellStrings } from './strings';
 
 /** react-native-web applies pointerEvents from created styles. */
 const pe = StyleSheet.create({ none: { pointerEvents: 'none' } });
-
-function go(s: Section): void {
-  const { stack } = nav.getState();
-  const root = stack[0]!;
-  if (stack.length === 1 && root.screen === s.screen && (root.params.type ?? '') === (s.params?.type ?? '')) return;
-  nav.reset(s.screen, s.params);
-}
 
 export function Menu({ active }: { active: SectionId | undefined }): ReactElement {
   const u = useUi();
@@ -111,7 +113,7 @@ const RailItem = memo(function RailItem({
   height: number;
 }): ReactElement {
   const u = useUi();
-  const onPress = useCallback(() => go(section), [section]);
+  const onPress = useCallback(() => openSection(section), [section]);
   const { ref, focused, press } = usePress({ focusKey: menuKey(section.id), onPress });
   const tint = focused || active ? color.bone : color.ash;
   const icon = u.px(34);
@@ -191,15 +193,14 @@ function RailLabel({ u, label, tint, active }: { u: Ui; label: string; tint: str
 
 /** The phone bar, drawn the device's way (`useChrome().tabs`) with the same five tabs and the round button that
  *  searches everything:
- *  - 'float' (iOS 26): a glass capsule floating over the content above the home indicator, and a detached glass circle;
  *  - 'm3' (Android): a Material 3 navigation bar across the bottom, with a pill behind the chosen icon and a tonal
  *    search circle at its end;
- *  - 'dock' (older iOS, the web): a pill and a circle 12 pt apart above the home indicator, on the page colour. */
+ *  - 'dock' (the web): a pill and a circle 12 pt apart above the home indicator, on the page colour. */
 function Tabs({ active }: { active: SectionId | undefined }): ReactElement {
   const c = useChrome();
   const insets = useSafeAreaInsets();
-  const tab = SECTIONS.find((x) => x.id === active)?.phoneTab ?? active;
-  if (c.tabs === 'float') return <FloatTabs c={c} tab={tab} bottom={c.tabBottom(insets.bottom)} />;
+  const section = SECTIONS.find((x) => x.id === active);
+  const tab = section ? tabOf(section) : undefined;
   if (c.tabs === 'm3') return <M3Tabs c={c} tab={tab} inset={insets.bottom} />;
   return <DockTabs c={c} tab={tab} inset={insets.bottom} />;
 }
@@ -219,7 +220,7 @@ function TabButton({
   const t = useStrings(shellStrings);
   return (
     <Pressable
-      onPress={() => go(s)}
+      onPress={() => openTab(s.id)}
       accessibilityRole="tab"
       accessibilityLabel={t.sections[s.id]}
       aria-selected={on}
@@ -232,17 +233,7 @@ function TabButton({
   );
 }
 
-function TabLabel({
-  s,
-  on,
-  size,
-  weight,
-}: {
-  s: Section;
-  on: boolean;
-  size: number;
-  weight: '500' | '600';
-}): ReactElement {
+function TabLabel({ s, on, size }: { s: Section; on: boolean; size: number }): ReactElement {
   const u = useUi();
   const t = useStrings(shellStrings);
   return (
@@ -253,7 +244,7 @@ function TabLabel({
         lineHeight: Math.round(size * 1.3),
         color: on ? color.bone : color.ash,
         fontFamily: u.type.caption.fontFamily,
-        fontWeight: on ? '700' : weight,
+        fontWeight: on ? '700' : '500',
       }}
     >
       {t.tabs[s.id]}
@@ -266,7 +257,7 @@ function SearchButton({ on, size, style }: { on: boolean; size: number; style?: 
   const t = useStrings(shellStrings);
   return (
     <Pressable
-      onPress={() => go(SEARCH)}
+      onPress={() => openTab(SEARCH.id)}
       accessibilityRole="tab"
       accessibilityLabel={t.searchEverything}
       aria-selected={on}
@@ -287,65 +278,6 @@ function SearchButton({ on, size, style }: { on: boolean; size: number; style?: 
     >
       <Icon name={SEARCH.icon} size={24} color={color.bone} />
     </Pressable>
-  );
-}
-
-/** iOS 26: the content scrolls under the glass; the capsule ends 8 pt before the detached search circle. */
-function FloatTabs({ c, tab, bottom }: { c: Chrome; tab: SectionId | undefined; bottom: number }): ReactElement {
-  const h = c.tabHeight;
-  return (
-    <>
-      <Surface
-        fill={c.colors.chrome}
-        scheme={scheme()}
-        style={{
-          position: 'absolute',
-          left: 16,
-          right: 16 + h + 8,
-          bottom,
-          height: h,
-          borderRadius: h / 2,
-          flexDirection: 'row',
-          paddingHorizontal: 2,
-          zIndex: 10,
-        }}
-        testID="tabs"
-      >
-        {PHONE_TABS.map((s) => {
-          const on = s.id === tab;
-          return (
-            <TabButton key={s.id} s={s} on={on} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              {on ? (
-                <View
-                  style={{
-                    position: 'absolute',
-                    left: 0,
-                    right: 0,
-                    top: 4,
-                    bottom: 4,
-                    borderRadius: h / 2 - 4,
-                    backgroundColor: veil(0.14),
-                  }}
-                  testID="tabs-indicator"
-                />
-              ) : null}
-              <Icon name={s.icon} size={24} color={on ? color.bone : color.ash} />
-              <View style={{ marginTop: 2 }}>
-                <TabLabel s={s} on={on} size={10} weight="600" />
-              </View>
-            </TabButton>
-          );
-        })}
-      </Surface>
-      <Surface
-        fill={c.colors.chrome}
-        scheme={scheme()}
-        interactive
-        style={{ position: 'absolute', right: 16, bottom, width: h, height: h, borderRadius: h / 2, zIndex: 10 }}
-      >
-        <SearchButton on={tab === SEARCH.id} size={h} />
-      </Surface>
-    </>
   );
 }
 
@@ -391,7 +323,7 @@ function M3Tabs({ c, tab, inset }: { c: Chrome; tab: SectionId | undefined; inse
               <Icon name={s.icon} size={24} color={on ? color.bone : color.ash} />
             </View>
             <View style={{ marginTop: 4 }}>
-              <TabLabel s={s} on={on} size={12} weight="500" />
+              <TabLabel s={s} on={on} size={12} />
             </View>
           </TabButton>
         );
@@ -401,7 +333,7 @@ function M3Tabs({ c, tab, inset }: { c: Chrome; tab: SectionId | undefined; inse
   );
 }
 
-/** Older iOS and the web: a pill of five tabs and the search circle, on the page colour above the home indicator. */
+/** The web: a pill of five tabs and the search circle, on the page colour above the home indicator. */
 function DockTabs({ c, tab, inset }: { c: Chrome; tab: SectionId | undefined; inset: number }): ReactElement {
   const h = c.tabHeight;
   return (
@@ -435,7 +367,7 @@ function DockTabs({ c, tab, inset }: { c: Chrome; tab: SectionId | undefined; in
             <TabButton key={s.id} s={s} on={on} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name={s.icon} size={22} color={on ? color.bone : color.ash} />
               <View style={{ marginTop: 3 }}>
-                <TabLabel s={s} on={on} size={11} weight="500" />
+                <TabLabel s={s} on={on} size={11} />
               </View>
             </TabButton>
           );

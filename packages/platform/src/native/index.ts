@@ -1,5 +1,5 @@
 // Android (phone, tablet, TV) and iOS/tvOS builds.
-import { AppState, Appearance as RNAppearance, Dimensions, Platform as RN, StatusBar } from 'react-native';
+import { AppState, Appearance as RNAppearance, Platform as RN, StatusBar } from 'react-native';
 import { fetch as expoFetch } from 'expo/fetch';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { getLocales } from 'expo-localization';
@@ -14,7 +14,8 @@ import { decode, encode, signal } from '../common';
 import type { Appearance, Kv, Look, Platform } from '../types';
 import { createAnimation } from './motion';
 import { chunkedSecrets } from './secrets';
-import { glass, keys, nativeRoot, prefetchImages, setBackLeaves, startInput } from './ui';
+import { systemTabs } from './tabs';
+import { glass, isPhone, keys, nativeRoot, prefetchImages, setBackLeaves, startInput } from './ui';
 
 // The launch screen stays until the first screen is ready (platform.ready()), then fades out (iOS: 250 ms). At module
 // load, as Expo advises: before anything renders.
@@ -61,16 +62,13 @@ function watch(): void {
   });
 }
 
-const isPhone = (): boolean => {
-  const { width, height } = Dimensions.get('screen');
-  return !RN.isTV && Math.min(width, height) < 600;
-};
 const KEEP_AWAKE_TAG = 'monktv-playback';
 
 const look: Look = {
   idiom: RN.isTV ? 'plain' : RN.OS === 'ios' ? 'apple' : 'material',
   material: glass ? 'glass' : 'solid',
   edgeSwipe: !RN.isTV && RN.OS === 'ios',
+  systemTabs,
 };
 
 /** The theme last set: immersive(false) shows the bars again in it. Navy-ink until the app sets its theme. */
@@ -163,3 +161,4 @@ export const animation = createAnimation(platform.lowEnd);
 // Phones start in portrait with the system bars shown.
 export const Root = nativeRoot(platform.lowEnd, () => platform.immersive(false));
 export { Gradient, Picture, Surface } from './ui';
+export { Tabs } from './tabs';

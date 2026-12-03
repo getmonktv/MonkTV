@@ -1,16 +1,18 @@
-// The app root: platform Root → the one VideoSurface (under everything, never unmounted) → the screen stack (transparent
-// only where a screen wants the video behind it) → the section menu → the overlay layer (sheets, dialogs, the
-// account-in-use question) → toasts and the exit prompt. Everything after the VideoSurface is themed: a theme change
-// remounts it once (the stores, the nav stack and the player are module state and stay); the video never moves.
-import { Fragment, useEffect, useLayoutEffect, useState, type ReactElement } from 'react';
+// The app root: platform Root → the one VideoSurface (under everything, never unmounted) → the sections in the platform's
+// `Tabs` (the system's tab bar on an iPhone, else only the section shown), each a screen stack (transparent only where
+// a screen wants the video behind it) → the app's own section menu where the system draws none → the overlay layer
+// (sheets, dialogs, the account-in-use question) → toasts and the exit prompt. Everything after the VideoSurface is
+// themed: a theme change remounts it once (the stores, the nav stacks and the player are module state and stay); the
+// video never moves.
+import { Fragment, useEffect, useLayoutEffect, useMemo, useState, type ReactElement } from 'react';
 import type { Key } from '@monktv/platform/types';
 import { View } from 'react-native';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
-import { animation, platform, Root } from '../platform';
+import { animation, platform, Root, Tabs } from '../platform';
 import { VideoSurface } from '@monktv/player';
 import { channelLabel } from '@monktv/sources';
 import { useStrings } from '../i18n';
-import { nav, useNav, useTop } from '../nav';
+import { nav, stackKey, useNav, useTop } from '../nav';
 import { player, usePlay } from '../play';
 import { config } from '../config';
 import { settings, startApp } from '../state';
@@ -18,14 +20,14 @@ import { Button } from '../ui/Button';
 import { startKeyRest } from '../ui/keyRest';
 import { LayerHost } from '../ui/Layer';
 import { Dialog } from '../ui/Sheet';
-import { color, dim, media, setTheme, theme, useUi } from '../ui/theme';
+import { color, dim, media, scheme, setTheme, theme, useUi } from '../ui/theme';
 import { Text } from '../ui/Text';
 import { Toasts } from '../ui/Toast';
 import { Menu } from './Menu';
 import { menuOn, preloadRoutes, routes } from './routes';
-import { SCREEN_FOCUS, useFrame } from './screen';
+import { SCREEN_FOCUS, shownFrame, useFrame } from './screen';
 import { Stack } from './Stack';
-import { menuKey, sectionOf } from './sections';
+import { PHONE_TABS, SEARCH, menuKey, openTab, sectionAt, shownIn, tabOf, type SectionId } from './sections';
 import { shellStrings } from './strings';
 import { videoBox } from './video';
 import { useStore } from 'zustand';
@@ -100,17 +102,42 @@ export function App(): ReactElement {
   );
 }
 
+const PHONE_SECTIONS = PHONE_TABS.concat([SEARCH]);
+const onTab = (id: string): void => openTab(id as SectionId);
+
 function Shell(): ReactElement {
   const top = useTop();
   const route = routes[top.screen];
-  // The section on top (Settings opened from a title is Settings), else the section the stack started from.
-  const root = useNav((s) => s.stack[0]!);
-  const active = sectionOf(top) ?? sectionOf(root);
+  const section = sectionAt(useNav((s) => s.section));
+  const active = section?.id;
+  const stacks = useNav((s) => s.stacks);
+  const recent = useNav((s) => s.recent);
   const exitPrompt = useNav((s) => s.exitPrompt);
   const frame = useFrame();
+  const bottom = useStore(shownFrame, (s) => s.bottom);
   const menu = menuOn(top);
   const box = useStore(videoBox, (s) => s.box);
   const themeId = useStore(theme, (s) => s.id);
+  const t = useStrings(shellStrings);
+  const tabs = useMemo(
+    () =>
+      PHONE_SECTIONS.map((s) => ({
+        id: s.id,
+        title: t.tabs[s.id],
+        label: s === SEARCH ? t.searchEverything : t.sections[s.id],
+        symbol: s.symbol,
+        search: s === SEARCH,
+        testID: menuKey(s.id),
+      })),
+    [t],
+  );
+  const selected = section ? tabOf(section) : 'home';
+  /** A tab's content: the stack of the section it shows (a tab is drawn once it was shown, so its stack exists). */
+  const render = (tab: string): ReactElement => {
+    const s = shownIn(tab as SectionId, recent);
+    const key = stackKey(s.screen, s.params);
+    return <Stack key={key} stack={stacks[key]!} left={frame.rail} shown={tab === selected} />;
+  };
   // After Home's first paint: the other screens load one per idle moment.
   useEffect(() => preloadRoutes(), []);
   // The first screen is drawn: the launch screen goes.
@@ -160,12 +187,12 @@ function Shell(): ReactElement {
         fit="contain"
       />
       <Fragment key={themeId}>
-        <Stack left={frame.rail} />
-        {menu ? <Menu active={active} /> : null}
+        <Tabs tabs={tabs} selected={selected} onSelect={onTab} render={render} hidden={!menu} scheme={scheme()} />
+        {menu && !platform.look.systemTabs ? <Menu active={active} /> : null}
         <LayerHost />
         <InUseDialog />
-        <Toasts bottom={frame.bottom} />
-        {exitPrompt ? <ExitPrompt bottom={frame.bottom} /> : null}
+        <Toasts bottom={bottom} />
+        {exitPrompt ? <ExitPrompt bottom={bottom} /> : null}
       </Fragment>
     </>
   );

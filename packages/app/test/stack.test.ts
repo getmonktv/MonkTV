@@ -1,10 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Look } from '@monktv/platform/types';
 import { createNav } from '../src/nav/store';
 import { stackLayers, swipeEnd } from '../src/shell/Stack';
 
-const APPLE: Look = { idiom: 'apple', material: 'glass', edgeSwipe: true };
-const PLAIN: Look = { idiom: 'plain', material: 'solid', edgeSwipe: false };
+// The Stack reads the safe area (its frame); Node has no native module behind it.
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+const APPLE: Look = { idiom: 'apple', material: 'glass', edgeSwipe: true, systemTabs: true };
+const PLAIN: Look = { idiom: 'plain', material: 'solid', edgeSwipe: false, systemTabs: false };
 
 describe('edge swipe', () => {
   it('swipeEnd: past 40 % or a flick goes back; a short drag, a flick back or no drag stays', () => {

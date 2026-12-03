@@ -1,8 +1,22 @@
 // Code every target shares: the key dispatcher, listener sets and the value encoding of kv stores.
-import type { AnimationKit, Key, KeyEvent, Kv, Look, MotionValues, Pan, PanOptions, SecretStore } from './types';
+import type {
+  AnimationKit,
+  Key,
+  KeyEvent,
+  Kv,
+  Look,
+  MotionValues,
+  Pan,
+  PanOptions,
+  SecretStore,
+  TabsComponent,
+} from './types';
 
 /** TVs, the web and Node: the app's own chrome. */
-export const PLAIN: Look = { idiom: 'plain', material: 'solid', edgeSwipe: false };
+export const PLAIN: Look = { idiom: 'plain', material: 'solid', edgeSwipe: false, systemTabs: false };
+
+/** No system tab bar: the selected tab's content only (the app draws its menu). */
+export const SelectedTab: TabsComponent = (p) => p.render(p.selected);
 
 /** `to` as a resting style. Transforms always list translateX, translateY and scale, so a transition interpolates them
  *  instead of a matrix. */

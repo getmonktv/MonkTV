@@ -5,13 +5,13 @@
 import { useEffect, useMemo } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setFocus, doesFocusableExist, getCurrentFocusKey } from '@noriginmedia/norigin-spatial-navigation';
+import { createStore } from 'zustand/vanilla';
 import { nav, useTop, type Params } from '../nav';
 import { tabsBottom, useChrome, useUi, type Ui } from '../ui/theme';
 import { menuOn } from './routes';
-import { SCREEN_FOCUS } from './Stack';
 
-/** Focus key of the container every screen is mounted in. */
-export { SCREEN_FOCUS };
+/** Focus key of the container every screen is mounted in (it restores its last focused child). */
+export const SCREEN_FOCUS = 'screen';
 
 export interface ScreenProps<P extends Params = Params, S = unknown> {
   params: P;
@@ -19,8 +19,8 @@ export interface ScreenProps<P extends Params = Params, S = unknown> {
   saved: S | undefined;
   /** Saves restore state in this screen's nav entry. Call it right before nav.push. */
   save(state: S): void;
-  /** The page is the top entry. False for the page an edge-swipe device keeps below (hidden, or peeking during a
-   *  swipe): it must start nothing (a trailer) while false. */
+  /** The page is the top entry of the section shown. False for the page an edge-swipe device keeps below (hidden, or
+   *  peeking during a swipe) and for the pages of a tab kept hidden: it must start nothing (a trailer) while false. */
   top: boolean;
 }
 
@@ -32,8 +32,8 @@ export interface Frame {
   rail: number;
   /** Status bar / notch. */
   top: number;
-  /** Bottom tabs (phones with the menu) plus the home indicator: where the content ends (a floating glass bar lets it
-   *  run under itself, and this is above the bar). */
+  /** Bottom tabs (phones with the menu) plus the home indicator: where the content ends (the system's glass bar lets
+   *  it run under itself, and this is above the bar). Inside a system tab bar the safe area already holds the bar. */
   bottom: number;
   /** The sides a notch, the Dynamic Island or rounded corners take in landscape (the full-screen player); 0 otherwise. */
   left: number;
@@ -58,6 +58,10 @@ export function useFrame(): Frame {
     [u, c, menu, insets.top, insets.bottom, insets.left, insets.right],
   );
 }
+
+/** Where the section shown ends at the bottom (its `Frame.bottom`, published by its Stack from inside its tab): the
+ *  shell's toasts and prompt sit above it, clear of a system tab bar the shell cannot measure from outside. */
+export const shownFrame = createStore<{ bottom: number }>(() => ({ bottom: 0 }));
 
 /** Focuses `key` once it exists, unless the user moved the focus meanwhile (what had it when the screen opened, such as
  *  the menu item that opened it, does not count). */

@@ -5,6 +5,7 @@
 //   export const Gradient: GradientComponent
 //   export const Picture: PictureComponent      a remote image of a fixed size, cached by the device.
 //   export const Surface: SurfaceComponent      the material floating chrome is drawn on (glass where the device has it).
+//   export const Tabs: TabsComponent            the app's sections, in the system's own tab bar where it has one.
 //   export const animation: AnimationKit        the one animation kit (CSS on DOM, Animated on native, off in Node).
 import type { ComponentType, ReactNode } from 'react';
 
@@ -46,7 +47,40 @@ export interface Look {
   readonly material: 'glass' | 'solid';
   /** A pushed page follows a swipe from the left edge back to the page below (iOS). */
   readonly edgeSwipe: boolean;
+  /** The system draws the sections' tab bar (`Tabs`: iPhone): the app draws no menu of its own. */
+  readonly systemTabs: boolean;
 }
+
+export interface Tab {
+  id: string;
+  /** Its short name under the icon; what assistive technology reads is `label`. */
+  title: string;
+  label: string;
+  /** SF Symbol name (the system's bar on iOS). */
+  symbol: string;
+  /** The system's search tab: set apart at the bar's end (iOS 26). */
+  search?: boolean;
+  testID: string;
+}
+
+export interface TabsProps {
+  tabs: readonly Tab[];
+  /** The tab shown. */
+  selected: string;
+  /** The user picked a tab (the one shown too: a page deep in it goes back to its root). */
+  onSelect(id: string): void;
+  /** The content of a tab. Each tab gets the device's own safe area (its bottom includes the system's bar). */
+  render(id: string): ReactNode;
+  /** No bar (the full-screen player, forms). */
+  hidden: boolean;
+  /** The app theme's appearance, so the bar matches it rather than the system's. */
+  scheme: 'dark' | 'light';
+}
+/** Where `look.systemTabs`: the system's tab bar (iOS: UITabBarController, Liquid Glass on iOS 26, content scrolling
+ *  under it). The tabs already opened stay mounted but hidden (React Activity: no effects, so no focus, key or video
+ *  box), so each keeps its pages. Everywhere else: only the selected tab's content, and the app draws its own menu.
+ *  The backgrounds are transparent: the video under the app shows through. */
+export type TabsComponent = (props: TabsProps) => ReactNode;
 
 export interface SurfaceProps {
   /** The app's colour for this surface: drawn as is where the material is 'solid'. */

@@ -27,7 +27,7 @@ const MARK = {
 };
 // Native-only modules (platform's Picture is expo-image on native, an <img> elsewhere; the launch screen is the
 // system's; phones play trailers in expo-video from an extracted stream, else in a WebView), the native animation kit
-// (CSS runs the web and TVs) and Liquid Glass (iOS).
+// (CSS runs the web and TVs), Liquid Glass and the system's tab bar (iOS).
 const NATIVE_MARK = [
   ['expo-image', /ExpoImage/],
   ['expo-splash-screen', /ExpoSplashScreen/],
@@ -40,14 +40,20 @@ const NATIVE_ONLY = [
   ['Animated (native kit)', /createAnimatedComponent|useNativeDriver/],
   ['expo-glass-effect', /ExpoGlassEffect/],
   ['react-native-webview', /ReactNativeWebView/],
+  ['react-native-screens', /RNSTabsHost|RNSModule/],
 ];
 const DENY = {
   web: [...MARK.tizen, ...MARK.webos, ...NATIVE_ONLY],
   tizen: [...MARK.webos, ...MARK.web, ...NATIVE_ONLY],
   webos: [...MARK.tizen, ...MARK.web, ...NATIVE_ONLY],
 };
-// Liquid Glass is an Apple module: in the iOS bundle, never needed on Android.
-const GLASS = ['expo-glass-effect', /ExpoGlassEffect/];
+// Liquid Glass and the system's tab bar (react-native-screens' UITabBarController) are Apple's: in the iOS bundle,
+// never on Android (react-native.config.js links react-native-screens on iOS only).
+const APPLE = [
+  ['expo-glass-effect', /ExpoGlassEffect/],
+  ['react-native-screens tab bar', /RNSTabsHostIOS/],
+  ['react-native-screens', /RNSTabsHost|RNSModule/],
+];
 for (const t of ['web', 'tizen', 'webos']) {
   const dir = resolve(WEB_DIST, t, 'assets');
   if (!existsSync(dir)) {
@@ -92,14 +98,17 @@ if (existsSync(NATIVE_DIST)) {
       for (const [label, re] of NATIVE_DENY) if (re.test(code)) errs.push(`${f}: ${label}`);
     }
     for (const [label, re] of NATIVE_MARK) if (!re.test(all)) errs.push(`own marker missing: ${label}`);
-    if (os === 'ios' && !GLASS[1].test(all)) errs.push(`own marker missing: ${GLASS[0]}`);
-    if (os === 'android' && GLASS[1].test(all)) errs.push(`${GLASS[0]} in the Android bundle`);
+    for (const [label, re] of APPLE) {
+      if (os === 'ios' && !re.test(all)) errs.push(`own marker missing: ${label}`);
+      if (os === 'android' && re.test(all)) errs.push(`${label} in the Android bundle`);
+    }
     if (errs.length) {
       failed++;
       console.error(`FAIL native ${os}:\n  ${errs.join('\n  ')}`);
     } else
       console.log(
-        `ok   native ${os}: expo-image, the splash screen, the WebView, expo-video, no web engines or DOM storage`,
+        `ok   native ${os}: expo-image, the splash screen, the WebView, expo-video, ` +
+          `${os === 'ios' ? 'glass and the system tab bar' : 'no Apple modules'}, no web engines or DOM storage`,
       );
   }
 } else console.log('skip native: no export (pnpm native:export)');

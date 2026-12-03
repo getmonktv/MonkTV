@@ -1,19 +1,27 @@
-// The screen stack. Every device mounts the top screen; devices with the iOS edge swipe (`look.edgeSwipe`) also keep
-// the page below it, hidden inside an Activity (state kept, effects off: it registers no focus, key or video box), so
-// a swipe from the left edge shows the real page under the finger and Back returns to it at once, scrolled where it
-// was. The page below never opens anything: it only reads caches (one stream rule).
-import { Activity, Suspense, useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+// A section's screen stack (nav keeps one per section; the shell draws the one shown, or, under a system tab bar,
+// each tab opened so far). Every device mounts the top screen; devices with the iOS edge swipe (`look.edgeSwipe`)
+// also keep the page below it, hidden inside an Activity (state kept, effects off: it registers no focus, key or
+// video box), so a swipe from the left edge shows the real page under the finger and Back returns to it at once,
+// scrolled where it was. The page below never opens anything: it only reads caches (one stream rule).
+import {
+  Activity,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 import { View } from 'react-native';
 import type { Look } from '@monktv/platform/types';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform } from '../platform';
-import { nav, useNav, type NavEntry } from '../nav';
+import { nav, type NavEntry } from '../nav';
 import { MotionView, enterOf, useFrom } from '../ui/motion';
 import { color, useUi } from '../ui/theme';
 import { menuOn, routes, type Route } from './routes';
-
-/** Focus key of the container every screen is mounted in (it restores its last focused child). */
-export const SCREEN_FOCUS = 'screen';
+import { SCREEN_FOCUS, shownFrame, useFrame } from './screen';
 
 const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
 const SHADOW = {
@@ -50,11 +58,22 @@ export function goBack(): void {
 }
 
 /** The screens' box starts after the section rail: norigin compares the boxes of focus containers, and a screen under
- *  the rail would never let the remote leave it to the left. */
-export function Stack({ left }: { left: number }): ReactElement {
+ *  the rail would never let the remote leave it to the left. Only the stack shown runs effects (a hidden tab's is
+ *  inside an Activity): it alone registers the screen's focus box and says where its content ends. */
+export function Stack({
+  stack,
+  left,
+  shown,
+}: {
+  stack: readonly NavEntry[];
+  left: number;
+  /** The section shown (false: a hidden tab's, kept for when it comes back). */
+  shown: boolean;
+}): ReactElement {
   const { ref, focusKey } = useFocusable({ focusKey: SCREEN_FOCUS, saveLastFocusedChild: true, trackChildren: false });
-  const stack = useNav((s) => s.stack);
   const u = useUi();
+  const bottom = useFrame().bottom;
+  useLayoutEffect(() => shownFrame.setState({ bottom }), [bottom]);
   const layers = stackLayers(stack, platform.look);
   const top = layers[layers.length - 1]!;
   const [peek, setPeek] = useState(false);
@@ -113,7 +132,7 @@ export function Stack({ left }: { left: number }): ReactElement {
                 ]}
               >
                 <Suspense fallback={null}>
-                  <ScreenSlot route={route} entry={e} top={isTop} />
+                  <ScreenSlot route={route} entry={e} top={isTop && shown} />
                 </Suspense>
                 {!isTop && peek ? (
                   <MotionView style={[FILL, { backgroundColor: '#000', pointerEvents: 'none' }, pan.shade as object]} />

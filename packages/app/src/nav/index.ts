@@ -5,6 +5,7 @@ import { nav, type NavEntry, type NavState } from './store';
 export {
   nav,
   createNav,
+  stackKey,
   type Nav,
   type NavEntry,
   type NavState,

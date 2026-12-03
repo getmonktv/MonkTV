@@ -1,7 +1,7 @@
 // Navigation as a user meets it: the phone bar (five tabs and the round search apart, drawn per device: the dock on the
-// web, iOS 26's floating glass under ?look=apple-glass, Material 3 under ?look=material), the TV rail (Search on top,
-// Settings at the bottom), global Search ("Search everything") and the search scoped to Movies or Series, by taps on a
-// phone and by keys on a TV. Mocks only; nothing here opens a stream.
+// web, Material 3 under ?look=material; an iPhone's is the system's own and cannot be drawn here), each section keeping
+// its pages, the TV rail (Search on top, Settings at the bottom), global Search ("Search everything") and the search
+// scoped to Movies or Series, by taps on a phone and by keys on a TV. Mocks only; nothing here opens a stream.
 import { expect, test, type Page } from '@playwright/test';
 import { backToMenu, focusedTestId, mock, openApp, openSection, press, SECTIONS, settle, shot } from './helpers';
 
@@ -135,25 +135,29 @@ test.describe('phone', () => {
     await expect(page.getByTestId('browse-list-0')).toBeVisible();
   });
 
-  test('N4. @phone iOS 26 look: a floating glass capsule 16 pt from the sides and the detached search circle', async ({
+  test('N4. @phone each tab keeps its pages: a title opened from Home is still there after Movies; Home again goes home', async ({
     page,
   }) => {
-    await openApp(page, '/?look=apple-glass');
-    const bar = await box(page, 'tabs');
-    expect(Math.round(bar.height)).toBe(62);
-    expect(Math.round(bar.x)).toBe(16);
-    // No home indicator in a browser: 12 pt above the bottom edge.
-    expect(Math.round(844 - (bar.y + bar.height))).toBe(12);
-    const circle = await box(page, 'menu-search');
-    expect(Math.round(circle.width)).toBe(62);
-    expect(Math.round(390 - (circle.x + circle.width))).toBe(16);
-    expect(Math.round(circle.x - (bar.x + bar.width))).toBe(8);
-    // The chosen tab carries the pill.
-    await expect(page.getByTestId('menu-home').getByTestId('tabs-indicator')).toBeVisible();
-    await expect(page.getByTestId('tabs-indicator')).toHaveCount(1);
-    await shot(page, 'look-apple-home');
-    await page.getByTestId('menu-live').click();
-    await expect(page.getByTestId('menu-live').getByTestId('tabs-indicator')).toBeVisible();
+    await openApp(page);
+    await page.getByTestId('card-home-trending-0').click();
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await page.getByTestId('menu-movies').click();
+    await expect(page.getByTestId('screen-browse')).toBeVisible();
+    await expect(page.getByTestId('menu-movies')).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId('menu-home').click();
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await expect(page.getByTestId('menu-home')).toHaveAttribute('aria-selected', 'true');
+    await shot(page, 'N4-home-tab-kept');
+    // The tab shown, again: its root.
+    await page.getByTestId('menu-home').click();
+    await expect(page.getByTestId('screen-home')).toBeVisible();
+    await expect(page.getByTestId('screen-title')).toHaveCount(0);
+    // Back stays inside the section: from Movies' title, Back is Movies, never Home.
+    await page.getByTestId('menu-movies').click();
+    await page.locator('[data-testid^="browse-cell-"]').first().click();
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await page.goBack();
+    await expect(page.getByTestId('screen-browse')).toBeVisible();
   });
 
   test('N5. @phone Material 3 look: a 64 dp bar with the pill behind the chosen icon and a tonal search circle', async ({

@@ -13,7 +13,7 @@ packages/catalog   Public catalogs: TMDB (bundled key, user override) or Cinemet
                    a pasted link (`parseListLink`): TMDB pages (list, collection, person, company, network, keyword,
                    genre) with the app's key, MDBList lists by their keyless public JSON (native only: no CORS).
 packages/platform  Keys, lifecycle, network, keep-awake, storage (kv + secrets), fetch, locale, Picture and image
-                   prefetch; the device's `look`, `Surface`, the animation kit (`animation`, `usePan`),
+                   prefetch; the device's `look`, `Surface`, `Tabs`, the animation kit (`animation`, `usePan`),
                    `setAppearance`, `ready()`. One entry per target.
 ```
 
@@ -116,10 +116,14 @@ repackage TS for MSE inside the browser, which is how a browser plays TS at all.
 ## App
 
 `packages/app/src`: `ui/` (theme and motion, Focusable, Button, IconButton, Chip, Card, Poster, Row, PosterGrid,
-FocusList, Line, TextField, Sheet, Layer, Header, Segmented, Toast, Facts, HeroArt, Logo, EmptyState), `nav/` (stack, Back ladder, `useBack`/`useKey`), `i18n/` (`useStrings({ en, it })`),
+FocusList, Line, TextField, Sheet, Layer, Header, Segmented, Toast, Facts, HeroArt, Logo, EmptyState), `nav/` (a stack per section, Back ladder, `useBack`/`useKey`), `i18n/` (`useStrings({ en, it })`),
 `state/` (settings, sources, user), `play/` (the only caller of `playback.open`), `shell/` (root, menu, routes, screen
 contract, video box), `screens/<id>/` (one folder per screen). A piece two screens need lives in `ui/`.
 
+- **Sections** (`shell/sections.ts`): nav keeps one stack per section (`NavState.stacks`, keyed by the root screen and
+  its `type`). Choosing a section shows its stack as it was left (`nav.select`); choosing the one shown goes back to
+  its root; `nav.reset` starts a section again from a screen (a search with its text, Live in a category). Back walks
+  the shown stack only. A phone tab shows the section of it seen last (Live's tab: Live or the Guide).
 - A screen module default-exports `(props: ScreenProps) => ReactElement` (`shell/screen.ts`): `params`, `saved`,
   `save(state)` (restore state lives in the nav entry) and `top`. Only the top screen is mounted, except on devices
   with the iOS edge swipe (`look.edgeSwipe`): there the Stack keeps the page below inside `<Activity mode="hidden">`
@@ -132,10 +136,15 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   opacity and transform, 300 ms or less, enter-only (popping and closing are instant, nothing waits on an animation);
   off on `lowEnd` and with Animations off in Settings; reduced motion keeps fades of 200 ms or less, with no movement
   and no pulse. Skeletons pulse in the content's final places.
-- **Chrome per device** (`look.idiom`): the phone bar is a floating glass capsule with a detached search circle on
-  iOS 26 (`float`), a Material 3 bar on Android (`m3`), the solid dock elsewhere; `BackButton`, sheets, dialogs and
-  switches follow the idiom. Native phones drag a sheet down by its grabber (`usePan`); the web and TVs keep ✕ and the
-  cover tap. Glass is drawn by `Surface`.
+- **Chrome per device** (`look.idiom`): on an iPhone (`look.systemTabs`) the system draws the tab bar: platform
+  `Tabs` is react-native-screens' `Tabs.Host` (a UITabBarController; Liquid Glass on iOS 26, minimized while the
+  content scrolls down, Search as the system's search tab; the classic bar before iOS 26). Each tab gets its own safe
+  area (its bottom holds the bar), the tabs opened stay mounted inside a hidden `Activity` and keep their stacks, and
+  every background is clear so the VideoSurface shows through; the bar hides with the menu (the player, forms).
+  Elsewhere `Tabs` mounts only the section shown and the app draws its menu: a Material 3 bar on Android (`m3`), the
+  dock on the web (`dock`, also under `?look=apple-glass`: a browser has no system bar), the rail on wide screens and
+  TVs. iPad keeps the rail. `BackButton`, sheets, dialogs and switches follow the idiom. Native phones drag a sheet
+  down by its grabber (`usePan`); the web and TVs keep ✕ and the cover tap. Glass is drawn by `Surface`.
 - **Title page**: on touch a fixed bar holds Back above the page; the media box (16:9, from `heroBox`; top-right on
   wide screens) holds the backdrop or the trailer and nothing is drawn over it. Images load by a window computed from
   the sections' reported heights; `measureLayout` is used only by `reveal` (keys).

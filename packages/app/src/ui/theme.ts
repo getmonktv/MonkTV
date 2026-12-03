@@ -296,12 +296,11 @@ export interface Chrome {
   idiom: Look['idiom'];
   /** iOS 26 Liquid Glass under the chrome. */
   glass: boolean;
-  /** Phones: 'float' = a glass capsule over the content (iOS 26), 'm3' = a Material 3 navigation bar, 'dock' = a
-   *  pill and a search circle above the bottom edge. */
-  tabs: 'float' | 'm3' | 'dock';
+  /** Phones: 'system' = the system's own tab bar (iPhone; Liquid Glass on iOS 26), inside the safe area it gives the
+   *  screens; 'm3' = a Material 3 navigation bar; 'dock' = a pill and a search circle above the bottom edge. */
+  tabs: 'system' | 'm3' | 'dock';
+  /** The app's bar (m3, dock); 0 where the system draws it. */
   tabHeight: number;
-  /** The bar's distance from the bottom edge: float floats over the home indicator; m3 and dock pad it themselves. */
-  tabBottom(insetBottom: number): number;
   backIcon: IconName;
   backSize: number;
   sheetRadius: number;
@@ -321,13 +320,12 @@ export function chromeFor(u: Ui, look: Look): Chrome {
   const idiom = u.tv ? 'plain' : look.idiom;
   const glass = idiom === 'apple' && look.material === 'glass';
   const material = idiom === 'material';
-  const tabs = glass ? 'float' : material ? 'm3' : 'dock';
+  const tabs = look.systemTabs && !u.tv ? 'system' : material ? 'm3' : 'dock';
   return {
     idiom,
     glass,
     tabs,
-    tabHeight: tabs === 'float' ? 62 : tabs === 'm3' ? 64 : u.tabs,
-    tabBottom: (inset) => (tabs === 'float' ? (inset > 0 ? inset - 13 : 12) : 0),
+    tabHeight: tabs === 'system' ? 0 : tabs === 'm3' ? 64 : u.tabs,
     backIcon: material ? 'arrow-back' : 'back',
     backSize: idiom === 'apple' ? 44 : material ? 48 : u.button,
     sheetRadius: glass ? 34 : material ? 28 : 16,
@@ -342,9 +340,9 @@ export function chromeFor(u: Ui, look: Look): Chrome {
 
 /** The dock bar's distance from a bottom edge with no home indicator. */
 export const DOCK_EDGE = 8;
-/** Where content ends above a phone's tab bar: float floats over the home indicator; m3 and dock pad it. */
+/** Where content ends above a phone's tab bar: the system's bar is in the safe area it gives; m3 and dock pad it. */
 export function tabsBottom(c: Chrome, insetBottom: number): number {
-  if (c.tabs === 'float') return c.tabBottom(insetBottom) + c.tabHeight + 8;
+  if (c.tabs === 'system') return insetBottom;
   return c.tabHeight + (c.tabs === 'dock' ? insetBottom || DOCK_EDGE : insetBottom);
 }
 
