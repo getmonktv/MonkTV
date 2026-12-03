@@ -91,10 +91,13 @@ Jellyfin) are fetched by the app only when selected and are not streams: shown b
 mpv as a local file on iOS, not yet on Android. A film sends only its first request to its URL: the later ones (index,
 seeks, resume) go where that request was redirected, because XC_VM / Xtream Codes panels count a connection for every
 redirect they hand out; a failing target gets one fresh redirect per playback; live streams never reuse one (iOS
-`HttpSource`, Android `StreamConnections`; Chromium's `<video>` already reuses the target, and an expired target ends
-the film as 'network' there). A trailer
+`HttpSource`, Android `StreamConnections`; Chromium's `<video>` already reuses the target, measured in headless
+Chromium only, not on Tizen or webOS, and an expired target ends the film as 'network' there). Authorization never
+goes to the target on Android; on iOS FFmpeg follows the first request's redirect with every header, and a 410 from
+the target ends the film (FFmpeg does not name it). A trailer
 (YouTube's embedded player, `Trailer`) borrows the device's one video with `playback.lend`; `open` stops it and waits for
-that first; another tab's open does the same through the slot. Trailers come from the catalog as YouTube ids
+that first; another tab's open does the same through the slot. It plays only while no other tab holds the slot (a
+holder that does not answer within 1 s is gone), and never where no holder can be stored. Trailers come from the catalog as YouTube ids
 (`TitleDetail.trailers`, app language then English) and play only in YouTube's player: muted after the title page rests
 2 s, in a box nothing covers; never on low-end devices or TVs. "No transcoding or remuxing" means no server does it: hls.js and mpegts.js
 repackage TS for MSE inside the browser, which is how a browser plays TS at all.
@@ -116,7 +119,8 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   system bars, keyboard and glass follow the theme.
 - **Motion**: one kit (`platform.animation`: CSS on the DOM, `Animated` with the native driver on native). Only
   opacity and transform, 300 ms or less, enter-only (popping and closing are instant, nothing waits on an animation);
-  off on `lowEnd`, with Animations off in Settings, or reduced motion. Skeletons pulse in the content's final places.
+  off on `lowEnd` and with Animations off in Settings; reduced motion keeps fades of 200 ms or less, with no movement
+  and no pulse. Skeletons pulse in the content's final places.
 - **Chrome per device** (`look.idiom`): the phone bar is a floating glass capsule with a detached search circle on
   iOS 26 (`float`), a Material 3 bar on Android (`m3`), the solid dock elsewhere; `BackButton`, sheets, dialogs and
   switches follow the idiom. Native phones drag a sheet down by its grabber (`usePan`); the web and TVs keep ✕ and the

@@ -17,7 +17,8 @@ final class HttpSource {
   private let format: String
   /// The server answered with something that is not media of `format` (a page, a placeholder video).
   private(set) var notMedia = false
-  /// The server answered with an HTTP error: its status, or 0 when FFmpeg does not tell it (a 4xx other than 400-404).
+  /// The server answered with an HTTP error: its status, or 0 when FFmpeg does not tell it (a 4xx other than 400-404
+  /// and 429, 410 included).
   private(set) var httpStatus: Int?
   /// No answer at all: DNS, a refused connection, a timeout.
   private(set) var unreachable = false
@@ -169,7 +170,9 @@ final class HttpSource {
     var options: OpaquePointer?
     defer { av_dict_free(&options) }
     var lines = ""
-    // Credentials meant for the panel never travel to another origin (as FFmpeg's and OkHttp's redirects do).
+    // Credentials meant for the panel never go to the target's origin on the later requests. The first request's own
+    // redirects are FFmpeg's, which sends every header there too: its public API cannot stop at a redirect and say
+    // where it led, and asking the panel first would cost one more connection.
     let elsewhere = target.map { Self.origin(of: $0) != Self.origin(of: url) } ?? false
     for (name, value) in headers {
       let clean = { (s: String) in String(s.unicodeScalars.filter { $0 != "\r" && $0 != "\n" }) }
@@ -208,8 +211,9 @@ final class HttpSource {
     return true
   }
 
-  /// A redirect target that no longer serves this file. 0 (a 4xx FFmpeg does not name) may be a limit: not stale.
-  private static func stale(_ status: Int) -> Bool { [401, 403, 404, 410].contains(status) || status >= 500 }
+  /// A redirect target that no longer serves this file. 0 (a 4xx FFmpeg does not name, 410 among them) may be a limit:
+  /// not stale, so a 410 ends the film here.
+  private static func stale(_ status: Int) -> Bool { [401, 403, 404].contains(status) || status >= 500 }
 
   private static func origin(of url: String) -> String {
     guard let u = URLComponents(string: url) else { return url }

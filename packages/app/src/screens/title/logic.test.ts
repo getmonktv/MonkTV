@@ -6,16 +6,7 @@ import type { UserEntry } from '../../state/user';
 import { queryOf } from '../../play/controller';
 import type { Frame } from '../../shell/screen';
 import { uiFor, type Ui } from '../../ui/theme';
-import {
-  autoplayAllowed,
-  heroBox,
-  initials,
-  minutesLeft,
-  orderedSeasons,
-  panelOf,
-  targetOf,
-  trailerMayRun,
-} from './logic';
+import { autoplayAllowed, heroBox, initials, orderedSeasons, panelOf, targetOf, trailerMayRun } from './logic';
 
 const show: Title = {
   id: 'tmdb:tv:1399',
@@ -68,9 +59,6 @@ describe('title page logic', () => {
     const e = { [movie.id]: entry(movie.id, { position: 1800, duration: 8160 }) };
     expect(targetOf(movie, [], e, resumeOf(e))).toEqual({ resume: { position: 1800, duration: 8160 } });
     expect(targetOf(movie, [], {}, () => undefined)).toEqual({});
-    expect(minutesLeft(1800, 8160)).toBe(106);
-    expect(minutesLeft(8150, 8160)).toBe(1);
-    expect(minutesLeft(10, undefined)).toBeUndefined();
   });
 
   it('sends the same query as Play, with the episode', () => {

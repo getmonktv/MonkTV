@@ -31,13 +31,9 @@ import {
 import { useFrame, useInitialFocus } from '../../shell/screen';
 import { strings as homeStrings } from '../home/strings';
 import { OWN_ROWS, defaultRowName, homeOrder, orderWith, yearChoices, yearsLabel, type Years } from '../home/model';
-import { Actions, ChoiceSheet, Section, type ChoiceOption } from './controls';
+import { Actions, ChoiceSheet, Section, after, type ChoiceOption } from './controls';
 import type { Go } from './Sources';
 import type { RowLang, SettingsStrings } from './strings';
-
-const after = (f: () => void): void => {
-  requestAnimationFrame(() => requestAnimationFrame(f));
-};
 
 interface HomeRow {
   id: string;
@@ -108,7 +104,12 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
       <Line
         icon="plus"
         label={t.addRow}
-        {...(can ? {} : { note: catalog.supports('discover') ? t.rowsMax : t.rowsNeedTmdb, dim: true })}
+        {...(can
+          ? {}
+          : {
+              note: catalog.supports('discover') ? t.rowsMax.replace('{n}', String(MAX_CUSTOM)) : t.rowsNeedTmdb,
+              dim: true,
+            })}
         chevron
         focusKey="settings-home-add"
         testID="settings-home-add"

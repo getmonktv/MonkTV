@@ -135,12 +135,6 @@ export function targetOf(
   return cur ? { ep: first } : { ep: { season: ep.season, episode: ep.episode + 1 } };
 }
 
-/** Whole minutes left, at least 1. Undefined without a duration. */
-export function minutesLeft(position: number, duration: number | undefined): number | undefined {
-  if (!duration || duration <= position) return undefined;
-  return Math.max(1, Math.round((duration - position) / 60));
-}
-
 export interface Shown {
   candidate: Candidate;
   support: Support;

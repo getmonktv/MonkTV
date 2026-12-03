@@ -151,6 +151,8 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
       latest.current = o;
       const [busy, setBusy] = useState(false);
       const v = useRef(new Animated.Value(0)).current;
+      /** Where the touch started (screen x), for `edge`. */
+      const startX = useRef(0);
       const run = useRef<{ settle(out: boolean, d: number): void } | null>(null);
       if (!run.current) {
         const end = (out: boolean): void => {
@@ -170,28 +172,38 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
               end(out);
               return;
             }
+            setBusy(true);
             const ms = out ? Math.min(MAX_MS, 120 + 180 * (1 - Math.min(1, d / size))) : SETTLE_MS;
             Animated.timing(v, { toValue: to, duration: ms, easing: OUT, useNativeDriver: true }).start(() => end(out));
           },
         };
       }
-      const responder = useMemo(
-        () =>
-          PanResponder.create({
-            onStartShouldSetPanResponder: () => false,
-            onMoveShouldSetPanResponder: (_e, g) =>
-              latest.current.axis === 'x' ? g.dx > 6 && g.dx > 2 * Math.abs(g.dy) : g.dy > 6 && g.dy > Math.abs(g.dx),
-            onPanResponderGrant: () => {
-              v.setValue(0);
-              setBusy(true);
-              latest.current.onStart?.();
-            },
-            onPanResponderMove: (_e, g) => v.setValue(Math.max(0, latest.current.axis === 'x' ? g.dx : g.dy)),
-            onPanResponderRelease: (_e, g) => release(g),
-            onPanResponderTerminate: (_e, g) => release(g),
-          }),
-        [],
-      );
+      const responder = useMemo(() => {
+        const drags = (g: { dx: number; dy: number }) =>
+          latest.current.axis === 'x' ? g.dx > 6 && g.dx > 2 * Math.abs(g.dy) : g.dy > 6 && g.dy > Math.abs(g.dx);
+        return PanResponder.create({
+          onStartShouldSetPanResponder: () => false,
+          // Never claims a touch's start, so the views under the finger keep their taps.
+          onStartShouldSetPanResponderCapture: (e) => {
+            startX.current = e.nativeEvent.pageX;
+            return false;
+          },
+          onMoveShouldSetPanResponder: (_e, g) => latest.current.edge === undefined && drags(g),
+          // An edge drag is claimed before the views under the finger (a list would scroll it away); any other
+          // touch, and a drag that goes another way, stays theirs.
+          onMoveShouldSetPanResponderCapture: (_e, g) => {
+            const edge = latest.current.edge;
+            return edge !== undefined && startX.current < edge && drags(g);
+          },
+          onPanResponderGrant: () => {
+            v.setValue(0);
+            latest.current.onStart?.();
+          },
+          onPanResponderMove: (_e, g) => v.setValue(Math.max(0, latest.current.axis === 'x' ? g.dx : g.dy)),
+          onPanResponderRelease: (_e, g) => release(g),
+          onPanResponderTerminate: (_e, g) => release(g),
+        });
+      }, []);
       function release(g: { dx: number; dy: number; vx: number; vy: number }): void {
         const cur = latest.current;
         const d = cur.axis === 'x' ? g.dx : g.dy;

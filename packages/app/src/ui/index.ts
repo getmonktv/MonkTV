@@ -6,6 +6,7 @@ export {
   fade,
   dim,
   veil,
+  scheme,
   OnMedia,
   usePalette,
   theme,

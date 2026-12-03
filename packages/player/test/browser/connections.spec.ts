@@ -297,18 +297,66 @@ test('an XC_VM panel counts every redirect it hands out: a film opened and seeke
       await page.evaluate((s) => (window as any).H.playback.seek(s), t);
       await pause(page, 400);
     }
-    await page.waitForFunction(() => document.querySelector('video')!.currentTime > 12);
+    // The last seek (12 s) landed and a frame of it was presented: the screenshot shows that picture, not frame 0.
+    // currentTime alone proves nothing: it reads the target while the seek still waits for data.
+    const shown = await page.evaluate(
+      () =>
+        new Promise<number>((ok) => {
+          const v = document.querySelector('video')!;
+          const next = () =>
+            v.requestVideoFrameCallback((_, m) =>
+              !v.seeking && m.mediaTime >= 12 && m.mediaTime < 14 ? ok(m.mediaTime) : next(),
+            );
+          next();
+        }),
+    );
+    expect(shown).toBeGreaterThanOrEqual(12);
     await page.screenshot({ path: join(OUT, `edge-${ext}-${test.info().project.name}.png`) });
     await page.evaluate(() => (window as any).H.playback.close());
     const stats = mock.stats() as unknown as { streams: Array<{ kind: string }>; byClass: Record<string, number> };
-    const edge = seen.all.filter((x) => /\/edge\//.test(new URL(x.req.url()).pathname)).length;
+    const edge = seen.all.filter((x) => /\/edge\//.test(new URL(x.req.url()).pathname));
     expect(stats.streams.map((x) => x.kind)).toEqual(['movie-redirect']);
-    expect(seen.all.length).toBe(1 + edge); // one request to the panel, everything else to the edge
-    expect(edge).toBe(stats.byClass.edge);
+    expect(seen.all.length).toBe(1 + edge.length); // one request to the panel, everything else to the edge
+    // The browser may cancel a request before it reaches the mock: the mock saw every answered one, and no more than
+    // the browser sent.
+    expect(stats.byClass.edge).toBeGreaterThanOrEqual(edge.filter((x) => x.status !== undefined).length);
+    expect(stats.byClass.edge).toBeLessThanOrEqual(edge.length);
     expect(await seen.overlaps()).toEqual([]);
-    later.push(edge);
+    later.push(stats.byClass.edge ?? 0);
   }
   expect(Math.max(...later)).toBeGreaterThan(1); // there were later requests, and they skipped the panel
+});
+
+test('an XC_VM redirect target that expires ends the film as network: the panel is not asked again', async ({
+  page,
+}) => {
+  test.skip(webkit(), 'WebKit plays no progressive file: its <video> overlaps range requests');
+  await harness(page);
+  await page.context().grantPermissions(['local-network-access']);
+  mock.reset();
+  const seen = watch(page);
+  // The token expires after two requests to the edge: the open's (the file's index is at its start) and a far seek's.
+  // A seek back outside the buffer is the third: refused.
+  const toggles = encodeURIComponent('edge=1;edge401=2;tslag=10000;drip=300');
+  const r = await result(page, await open(page, `${mock.url}/x/${toggles}/movie/u1/${PASS}/${vod}.mp4`, 'mp4', false));
+  expect(r).toEqual({ ok: true });
+  await page.evaluate(() => (window as any).H.playback.seek(18));
+  await page.waitForFunction(() => document.querySelector('video')!.currentTime > 18.1);
+  await page.evaluate(() => (window as any).H.playback.seek(10));
+  await page.waitForFunction(() => (window as any).H.playback.state().status === 'failed', undefined, {
+    timeout: 30_000,
+  });
+  const state = await page.evaluate(() => (window as any).H.playback.state());
+  await pause(page, 2000); // anything the browser would still send
+  await page.evaluate(() => (window as any).H.playback.close());
+  const stats = mock.stats() as unknown as { streams: Array<{ kind: string }>; byClass: Record<string, number> };
+  expect(state.failure).toMatchObject({ reason: 'network' });
+  expect(stats.streams.map((x) => x.kind)).toEqual(['movie-redirect']); // one panel connection, never a second
+  expect(
+    seen.all.map((x) => (/\/edge\//.test(new URL(x.req.url()).pathname) ? x.status : `panel ${x.status}`)),
+  ).toEqual(['panel 302', 206, 206, 401]);
+  expect(stats.byClass.edge).toBe(3);
+  expect(await seen.overlaps()).toEqual([]);
 });
 
 // ---------- trailers: YouTube's player (the mock's stand-in) borrows the one video ----------

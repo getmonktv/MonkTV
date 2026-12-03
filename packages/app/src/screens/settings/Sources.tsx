@@ -32,7 +32,7 @@ import {
 } from '../../ui';
 import { shellStrings } from '../../shell/strings';
 import { useInitialFocus } from '../../shell/screen';
-import { Actions, ChoiceSheet, Page, Section } from './controls';
+import { Actions, ChoiceSheet, Page, Section, after } from './controls';
 import {
   ADD_KEY,
   SHIFT_STEPS,
@@ -50,10 +50,6 @@ import { strings, type SettingsStrings } from './strings';
 
 /** Opens another settings page; `from` is the control the focus comes back to. */
 export type Go = (to: { page: string; id?: string }, from: string) => void;
-
-const after = (f: () => void): void => {
-  requestAnimationFrame(() => requestAnimationFrame(f));
-};
 
 /** The opened Source of an entry. */
 function useSource(entry: SourceEntry | undefined): Source | undefined {

@@ -8,7 +8,7 @@ import { Surface } from '../platform';
 import { Icon, type IconName } from './Icon';
 import { MotionView, useTo } from './motion';
 import { FocusGroup, Focusable } from './press';
-import { color, useUi } from './theme';
+import { color, scheme, useUi } from './theme';
 import { Text } from './Text';
 
 export interface SegmentedOption<T extends string> {
@@ -58,7 +58,7 @@ export function Segmented<T extends string>({
     <FocusGroup {...(focusKey ? { focusKey } : {})}>
       <Surface
         fill={color.stone}
-        scheme={color.dark ? 'dark' : 'light'}
+        scheme={scheme()}
         style={[
           { flexDirection: 'row', height: h, paddingHorizontal: pad, borderRadius: u.radius.pill },
           icons ? { alignSelf: 'flex-start' } : null,

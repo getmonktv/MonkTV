@@ -109,6 +109,8 @@ export const fade = (a: number): string => `rgba(${color.pageRgb},${a})`;
 export const dim = (a: number): string => `rgba(${color.scrimRgb},${a * color.dimK})`;
 /** Bone at `a`: hairlines and focus fills. */
 export const veil = (a: number, p: Palette = color): string => `rgba(${p.lineRgb},${a})`;
+/** The theme's appearance as the system draws it: glass, keyboards. */
+export const scheme = (): 'dark' | 'light' => (color.dark ? 'dark' : 'light');
 
 /** Inside it, the kit's primitives (Text, Button, IconButton, Chip, Progress, the ring) draw with `media`. */
 export const OnMedia = createContext(false);
@@ -308,10 +310,8 @@ export interface Chrome {
   /** Alpha of the cover behind sheets and dialogs. */
   cover: number;
   switch: 'system' | 'm3' | 'plain';
-  /** Android's native ripple on presses. */
-  ripple: boolean;
-  /** Chrome colours, from the theme: bars, sheets, the selected tab's indicator, the ripple, outlines. */
-  colors: { chrome: string; sheet: string; indicator: string; ripple: string; outline: string };
+  /** Chrome colours, from the theme: bars, sheets, the selected tab's indicator, outlines. (The ripple: press.tsx.) */
+  colors: { chrome: string; sheet: string; indicator: string; outline: string };
 }
 
 /** The chrome of `look` at this Ui. A TV is always plain. */
@@ -334,8 +334,7 @@ export function chromeFor(u: Ui, look: Look): Chrome {
     dialogRadius: glass || material ? 28 : u.radius.panel,
     cover: glass ? 0.35 : material ? 0.32 : 0.72,
     switch: idiom === 'apple' ? 'system' : material ? 'm3' : 'plain',
-    ripple: material,
-    colors: { chrome: color.stone, sheet: color.ink, indicator: veil(0.16), ripple: veil(0.12), outline: color.ash },
+    colors: { chrome: color.stone, sheet: color.ink, indicator: veil(0.16), outline: color.ash },
   };
 }
 

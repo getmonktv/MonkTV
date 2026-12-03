@@ -54,6 +54,13 @@ export function channelKey(sourceId: string, channelId: string): string {
   return `live:${sourceId}:${channelId}`;
 }
 
+/** Whole minutes left of a started title, at least 1 (Home and the title page say the same). Undefined without a
+ *  position or a duration. */
+export function minutesLeft(position: number | undefined, duration: number | undefined): number | undefined {
+  if (position === undefined || !duration || duration <= position) return undefined;
+  return Math.max(1, Math.round((duration - position) / 60));
+}
+
 /** Only what Home and the title page need from a title. */
 function snap(t: Title): Title {
   const out: Title = { id: t.id, type: t.type, name: t.name };

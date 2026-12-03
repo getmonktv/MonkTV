@@ -5,6 +5,11 @@ import { View } from 'react-native';
 import { Header, Line, ScrollPage, Sheet, Text, lineStyles, setFocus, useUi, type HeaderProps } from '../../ui';
 import { useFrame } from '../../shell/screen';
 
+/** Runs `f` once the change just made has rendered (two frames): its focus target is mounted by then. */
+export const after = (f: () => void): void => {
+  requestAnimationFrame(() => requestAnimationFrame(f));
+};
+
 /** A pushed settings page: the header (Back on touch), then its column. `list`: the children scroll themselves (a long
  *  virtualized list) and fill the rest. */
 export function Page({

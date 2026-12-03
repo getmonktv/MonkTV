@@ -113,9 +113,12 @@ export interface Preferences {
  *   same playback (index, seek, resume) goes to the URL that request ended at after redirects: XC_VM / Xtream Codes
  *   panels count a connection for every redirect they hand out. If that target fails (401, 403, 404, 410, 5xx, no
  *   answer), the next request goes to the given URL once more for a fresh redirect: one chance per playback, never in
- *   parallel. Live streams never reuse a redirect (it may carry a one-shot token). Authorization never goes to another
- *   origin. Native: the HTTP layer does it (HttpSource on iOS, StreamConnections on Android). Chromium's <video> keeps
- *   the redirect of its resource by itself (measured); there a failing target ends the playback as 'network'.
+ *   parallel. Live streams never reuse a redirect (it may carry a one-shot token). Native: the HTTP layer does it
+ *   (HttpSource on iOS, StreamConnections on Android). Android never sends Authorization to another origin; iOS drops
+ *   it on the requests to the target, but FFmpeg follows the first request's redirect itself, with every header, and
+ *   reports a 410 like any 4xx it does not name (not stale there: the film ends). Chromium's <video> keeps the
+ *   redirect of its resource by itself (measured in headless Chromium only, not on Tizen or webOS); there a failing
+ *   target ends the playback as 'network'.
  * - A trailer (YouTube's player) borrows the one video through lend(); it never plays beside a stream.
  * - A live drop (also 20 s of buffering) while the device stayed online ends as 'network'. Only after a real offline →
  *   online change does the player reopen once, through the same open() path (so `resolve` runs again).

@@ -489,14 +489,13 @@ test.describe('phone', () => {
     await page.getByTestId('live-info-0').click();
     await expect(page.getByTestId('schedule')).toBeVisible();
     await page.getByRole('tab', { name: 'Yesterday' }).click();
-    // Yesterday opens at its last programme; a tap picks another one. The mock's guide reaches 24 h back, so late in
-    // the evening yesterday holds a single programme: a tap on the chosen one would play it.
-    await expect(page.getByTestId('schedule-action')).toContainText('Watch again');
+    // Yesterday opens at its last programme: just after midnight that one is still on air (Watch); late in the evening
+    // it is the only one (the mock's guide reaches 24 h back) and has ended. So an earlier one, which has ended, is
+    // picked whenever there is one (a tap on the chosen one would play it).
     const programmes = page.locator('[data-testid^="schedule-p-"]');
-    if ((await programmes.count()) > 1) {
-      await programmes.first().click();
-      await expect(page.getByTestId('schedule-action')).toContainText('Watch again');
-    }
+    await expect(programmes.first()).toBeVisible();
+    if ((await programmes.count()) > 1) await programmes.first().click();
+    await expect(page.getByTestId('schedule-action')).toContainText('Watch again');
     await shot(page, 'L11-catchup');
     const before = await timeshifts();
     await page.getByTestId('schedule-action').click();

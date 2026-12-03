@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Title } from '@monktv/catalog';
-import { channelKey, createUser, titleKey } from '../src/state/user';
+import { channelKey, createUser, minutesLeft, titleKey } from '../src/state/user';
 import { testKv } from './kv';
 
 const movie: Title = {
@@ -26,6 +26,14 @@ describe('user store', () => {
     expect(titleKey(movie)).toBe('tmdb:movie:603');
     expect(titleKey(series, 2, 5)).toBe('tmdb:tv:1399:2:5');
     expect(channelKey('src_a', '42')).toBe('live:src_a:42');
+  });
+
+  it('minutes left: whole, at least 1, the same for Home and the title page', () => {
+    expect(minutesLeft(1800, 8160)).toBe(106);
+    expect(minutesLeft(560, 600)).toBe(1); // a short episode 40 s from its end
+    expect(minutesLeft(600, 600)).toBeUndefined();
+    expect(minutesLeft(10, undefined)).toBeUndefined();
+    expect(minutesLeft(undefined, 600)).toBeUndefined();
   });
 
   it('resumes only between 30 s and 95 %, and marks the end as watched', () => {

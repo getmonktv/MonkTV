@@ -12,7 +12,7 @@ import { nav } from '../nav';
 import { Icon } from '../ui/Icon';
 import { MotionView, useFrom } from '../ui/motion';
 import { Pressable, Ring, usePress } from '../ui/press';
-import { DOCK_EDGE, color, dim, fade, motion, useChrome, useUi, veil, type Chrome, type Ui } from '../ui/theme';
+import { DOCK_EDGE, color, dim, fade, motion, scheme, useChrome, useUi, veil, type Chrome, type Ui } from '../ui/theme';
 import { Text } from '../ui/Text';
 import { PHONE_TABS, SEARCH, SECTIONS, menuKey, type Section, type SectionId } from './sections';
 import { shellStrings } from './strings';
@@ -289,8 +289,6 @@ function SearchButton({ on, size, style }: { on: boolean; size: number; style?: 
     </Pressable>
   );
 }
-
-const scheme = (): 'dark' | 'light' => (color.dark ? 'dark' : 'light');
 
 /** iOS 26: the content scrolls under the glass; the capsule ends 8 pt before the detached search circle. */
 function FloatTabs({ c, tab, bottom }: { c: Chrome; tab: SectionId | undefined; bottom: number }): ReactElement {

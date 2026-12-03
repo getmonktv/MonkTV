@@ -1,15 +1,14 @@
 // The app's motion, on the platform's kit: only opacity and transform, every transition 300 ms or less, enter-only
 // (closing, popping and unmounting are instant). Off on slow devices and when the user turns animations off.
 import type { ReactElement, ReactNode } from 'react';
-import { Pressable as RNPressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import type { MotionValues } from '@monktv/platform/types';
 import type { NavState } from '../nav';
 import { animation } from '../platform';
 import { color, motion, type Ui } from './theme';
 
-/** A View and a Pressable that take the kit's styles. */
+/** A View that takes the kit's styles (the Pressable is in press.tsx). */
 export const MotionView = animation.animatable(View);
-export const MotionPressable = animation.animatable(RNPressable);
 
 /** A style that eases to `to` whenever a value changes. */
 export const useTo = (to: MotionValues, ms: number = motion.fastMs): unknown => animation.useTo(to, ms);

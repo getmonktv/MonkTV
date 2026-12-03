@@ -9,7 +9,7 @@ import { useStrings } from '../i18n';
 import { shellStrings } from '../shell/strings';
 import { IconButton } from './IconButton';
 import { RevealContext, Ring, usePress, type Measurable } from './press';
-import { color, themed, useUi, veil } from './theme';
+import { color, scheme, themed, useUi, veil } from './theme';
 import { Text } from './Text';
 
 const styles = themed((u) => ({
@@ -111,7 +111,7 @@ export function TextField(p: TextFieldProps): ReactElement {
           autoComplete="off"
           placeholder={p.placeholder}
           placeholderTextColor={color.ash}
-          keyboardAppearance={color.dark ? 'dark' : 'light'}
+          keyboardAppearance={scheme()}
           keyboardType={p.keyboard === 'url' ? 'url' : p.keyboard === 'numeric' ? 'number-pad' : 'default'}
           // The focus engine never gives the input the system focus: the IME stays closed until OK.
           tabIndex={-1}

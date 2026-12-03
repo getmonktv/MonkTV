@@ -4,9 +4,11 @@ import type { Slot } from '../gate';
 // transactions on one store run one at a time across tabs, so two tabs that open together are ordered and the second
 // asks the first. The holder answers at once ('ack'), then again once its stream is closed ('done'). Where IndexedDB
 // fails (private windows, some firmwares) the holder lives in localStorage; where no holder can be stored at all, the
-// request goes to every tab ('*') and the one that holds a stream answers.
+// request goes to every tab ('*') and the one that holds a stream answers. A trailer only borrows a free slot: it asks
+// the stored holder whether it is still there ('ping', answered with 'ack' while it holds), and plays nothing where no
+// holder can be stored.
 interface Msg {
-  type: 'take' | 'ack' | 'done';
+  type: 'take' | 'ping' | 'ack' | 'done';
   from: string;
   to: string;
   n: number;
@@ -103,7 +105,9 @@ export function createSlot(channel: () => Channel | undefined, holder: Holder | 
       ch.onmessage = (e) => {
         const m = e.data as Msg | null;
         if (!m || (m.to !== me && !(m.to === '*' && holding && m.from !== me))) return;
-        if (m.type === 'take') {
+        if (m.type === 'ping') {
+          if (holding) post({ type: 'ack', from: me, to: m.from, n: m.n });
+        } else if (m.type === 'take') {
           holding = false;
           post({ type: 'ack', from: me, to: m.from, n: m.n });
           void onTaken().then(() => post({ type: 'done', from: me, to: m.from, n: m.n }));
@@ -111,6 +115,21 @@ export function createSlot(channel: () => Channel | undefined, holder: Holder | 
       };
     return ch;
   };
+  /** True when `id` answers within ACK_MS: it is alive and holds the slot. */
+  const alive = (id: string) =>
+    new Promise<boolean>((resolve) => {
+      const k = ++n;
+      const timer = setTimeout(() => {
+        waits.delete(k);
+        resolve(false);
+      }, ACK_MS);
+      waits.set(k, () => {
+        clearTimeout(timer);
+        waits.delete(k);
+        resolve(true);
+      });
+      post({ type: 'ping', from: me, to: id, n: k });
+    });
 
   return {
     async take() {
@@ -140,13 +159,14 @@ export function createSlot(channel: () => Channel | undefined, holder: Holder | 
       return ok;
     },
     async borrow() {
-      listen(); // a tab that takes the slot next asks this one
+      const c = listen(); // a tab that takes the slot next asks this one
       const prev = await swap(me, null);
-      if (prev === undefined || prev === null || prev === me) {
-        holding = true;
-        return true;
-      }
-      return false;
+      // No holder can be stored: nothing tells whether another tab plays, so no trailer.
+      if (prev === undefined) return false;
+      // A holder that does not answer is gone (a reload, a crash, a discarded tab): it is replaced, if still stored.
+      if (prev !== null && prev !== me && (!c || (await alive(prev)) || (await swap(me, prev)) !== prev)) return false;
+      holding = true;
+      return true;
     },
     release() {
       holding = false;

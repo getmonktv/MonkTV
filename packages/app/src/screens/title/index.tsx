@@ -13,6 +13,7 @@ import { nav, type Params } from '../../nav';
 import { animation, platform } from '../../platform';
 import { player, usePlay } from '../../play';
 import {
+  minutesLeft,
   openTitle,
   openedTitle,
   sources as sourcesStore,
@@ -53,7 +54,6 @@ import {
   autoplayAllowed,
   heroBox,
   initials,
-  minutesLeft,
   orderedSeasons,
   targetOf,
   trailerMayRun,

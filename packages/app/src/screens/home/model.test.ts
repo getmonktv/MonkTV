@@ -11,7 +11,6 @@ import {
   heroRows,
   homeOrder,
   loadedRows,
-  minutesLeft,
   mountedRows,
   orderWith,
   pickHero,
@@ -128,12 +127,6 @@ describe('texts', () => {
     const cut = shortOverview(long, 50);
     expect(cut.length).toBeLessThanOrEqual(50);
     expect(cut.endsWith('word…')).toBe(true);
-  });
-  it('minutesLeft', () => {
-    expect(minutesLeft({ position: 600, duration: 2000 })).toBe(23);
-    expect(minutesLeft({ position: 1990, duration: 2000 })).toBeUndefined();
-    expect(minutesLeft({ position: 10 })).toBeUndefined();
-    expect(minutesLeft({ duration: 600 })).toBeUndefined();
   });
   it('the year choices and their names', () => {
     const y = yearChoices(2026);

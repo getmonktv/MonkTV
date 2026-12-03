@@ -14,6 +14,7 @@ import { nav, type Params } from '../../nav';
 import { player, playStrings, type Zap } from '../../play';
 import { platform } from '../../platform';
 import {
+  minutesLeft,
   openTitle,
   recentHeroes,
   rememberHero,
@@ -47,7 +48,6 @@ import {
   heroRows,
   homeOrder,
   loadedRows,
-  minutesLeft,
   mountedRows,
   pickHero,
   visitHeroes,
@@ -198,7 +198,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
         const image = title.backdrop ?? title.poster;
         if (image) item.image = image;
         if (title.logo) item.mark = title.logo;
-        const left = minutesLeft(e);
+        const left = minutesLeft(e.position, e.duration);
         const sub = [episodeLabel(t.episode, e), left ? t.minLeft.replace('{n}', String(left)) : undefined]
           .filter((x) => !!x)
           .join(' · ');

@@ -33,8 +33,8 @@ export interface Slot {
   release(): void;
   /** Another tab took the slot: close, then resolve (that confirms it). */
   onTaken(handler: () => Promise<void>): void;
-  /** Takes the slot only if nobody holds it (a trailer never takes a stream from another tab). True when taken, or
-   *  when no holder can be stored (then a tab that takes the slot asks every tab, this one too). */
+  /** Takes the slot only if nobody holds it (a trailer never takes a stream from another tab). A stored holder that
+   *  does not answer is gone and is replaced. False when no holder can be stored: nothing tells who plays. */
   borrow(): Promise<boolean>;
 }
 
@@ -193,14 +193,22 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
 
   /** The trailer the video is lent to (lend): its stop, which resolves once it has ended. */
   let guest: (() => Promise<void>) | undefined;
-  const endGuest = async (): Promise<void> => {
+  /** The guest's stop in flight: every caller waits for the same one, so nothing opens while a trailer still plays. */
+  let ending: Promise<void> | undefined;
+  const endGuest = (): Promise<void> => {
     const g = guest;
     guest = undefined;
-    if (g) await g().catch(() => undefined);
+    if (g) {
+      const p: Promise<void> = Promise.all([ending, g().catch(() => undefined)]).then(() => {
+        if (ending === p) ending = undefined;
+      });
+      ending = p;
+    }
+    return ending ?? Promise.resolve();
   };
-  /** Releases the tab slot once the engine confirmed its close and nothing else is open, opening or lent. */
+  /** Releases the tab slot once the engine confirmed its close and nothing else is open, opening, lent or stopping. */
   const idle = (closed: boolean) => {
-    if (closed && !pending && !active && !guest) slot?.release();
+    if (closed && !pending && !active && !guest && !ending) slot?.release();
   };
   const closeEngine = () =>
     (closing = closing

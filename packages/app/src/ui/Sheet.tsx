@@ -24,7 +24,7 @@ import { IconButton } from './IconButton';
 import { Portal } from './Layer';
 import { MotionView, sheetEnd, useFrom } from './motion';
 import { Pressable } from './press';
-import { color, dim, motion, scrim, themed, useChrome, useUi, veil } from './theme';
+import { color, dim, motion, scheme, scrim, themed, useChrome, useUi, veil } from './theme';
 import { Text } from './Text';
 
 const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
@@ -108,9 +108,6 @@ function Cover({ children, testID, center }: { children: ReactNode; testID?: str
     </View>
   );
 }
-
-/** The scheme the glass takes: the app theme's, not the system's. */
-const scheme = (): 'dark' | 'light' => (color.dark ? 'dark' : 'light');
 
 function SheetBody(p: SheetProps): ReactElement {
   const u = useUi();

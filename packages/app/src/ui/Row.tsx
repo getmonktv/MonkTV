@@ -28,9 +28,9 @@ const styles = themed((u) => ({
   skelCaption: { marginTop: u.stacked ? 6 : u.px(12) },
 }));
 
-/** The cards, rising and fading in where the skeleton was. */
-function Rise({ u, children }: { u: Ui; children: ReactNode }): ReactElement {
-  const enter = useFrom({ opacity: 0, y: u.stacked ? 8 : u.px(12) }, motion.enterMs);
+/** The cards; with `on`, rising and fading in where the skeleton was. */
+function Rise({ u, on, children }: { u: Ui; on: boolean; children: ReactNode }): ReactElement {
+  const enter = useFrom(on ? { opacity: 0, y: u.stacked ? 8 : u.px(12) } : undefined, motion.enterMs);
   return <MotionView style={enter as object}>{children}</MotionView>;
 }
 
@@ -190,7 +190,8 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
     preferredChildFocusKey: `${focusPrefix}-0`,
     ...useNextChild(next),
   });
-  // Cards that replace a skeleton fade in; a row that had its cards at once (kept pages) shows them at once.
+  // Cards that replace a skeleton fade in; a row that had its cards at once (kept pages) shows them at once. Both sit
+  // in the same wrapper, so the rail has the same size either way.
   const [skeletal] = useState(!items);
   const shown = ready ? items.slice(0, limit) : [];
   const cards = ready ? (
@@ -236,11 +237,9 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
           </Text>
         </View>
         {cards ? (
-          skeletal ? (
-            <Rise u={u}>{cards}</Rise>
-          ) : (
-            cards
-          )
+          <Rise u={u} on={skeletal}>
+            {cards}
+          </Rise>
         ) : mounted && !items ? (
           <Skeleton u={u} id={id} shape={shape} count={Math.min(visible, 10)} inset={inset} />
         ) : null}

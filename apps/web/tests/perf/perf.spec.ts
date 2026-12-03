@@ -316,15 +316,15 @@ async function themeSwitch(page: Page): Promise<ThemeSwitch[]> {
   await openSection(page, 'settings');
   await waitOwner(page, /^settings-tab-/, 60_000);
   await settle(page, 600);
-  // Sources, Home, Playback, Languages, Appearance.
-  for (let i = 0; i < 4; i++) await step(page, 'ArrowDown');
+  // Sources, Home, Playback, Languages, Appearance. A busy host can drop a key (norigin's throttle): pressed until there.
+  for (let i = 0; i < 8 && (await owner(page)) !== 'settings-tab-appearance'; i++) await step(page, 'ArrowDown');
   expect(await owner(page)).toBe('settings-tab-appearance');
   // The pane follows the tab after the rail rest (200 ms).
   await settle(page, 600);
   await step(page, 'ArrowRight');
   await waitOwner(page, /^settings-theme-blue$/);
-  await step(page, 'ArrowDown');
-  await step(page, 'ArrowDown');
+  // Blue, OLED, Light.
+  for (let i = 0; i < 6 && (await owner(page)) !== 'settings-theme-light'; i++) await step(page, 'ArrowDown');
   const out: ThemeSwitch[] = [];
   for (const [line, bg] of [
     ['settings-theme-light', 'rgb(255, 255, 255)'],
@@ -420,6 +420,17 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
   });
   r.warm.downToCardMs = Math.round(await page.evaluate(() => window.__perf.presses[0]!.ms));
   expect(await owner(page)).toMatch(/^card-home-/);
+  // A TV draws the focused row's heading in bone and the others in ash (Blue here).
+  const focusedRow = (await owner(page))!.replace(/^card-home-(.+)-\d+$/, 'row-$1');
+  const headings = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('[data-testid^="row-"]'), (row) => [
+      row.getAttribute('data-testid')!,
+      getComputedStyle(row.querySelector('[role="heading"]')!).color,
+    ]),
+  );
+  expect(headings.length).toBeGreaterThan(1);
+  for (const [row, c] of headings)
+    expect(c, `${row} heading`).toBe(row === focusedRow ? 'rgb(238, 242, 248)' : 'rgb(151, 166, 192)');
 
   // ── Home: Down through the rows, then Right along one ──
   await settle(page, 1000);

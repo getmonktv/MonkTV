@@ -4,7 +4,6 @@
 import type { Catalog, Row, RowDef, Title } from '@monktv/catalog';
 import type { Lang } from '../../i18n';
 import { orderNames, type CustomRow } from '../../state/settings';
-import type { UserEntry } from '../../state/user';
 import { strings as settingsStrings } from '../settings/strings';
 import { strings } from './strings';
 
@@ -173,13 +172,6 @@ export function shortOverview(text: string, max = 180): string {
   if (out.length <= max) return out;
   const cut = out.lastIndexOf(' ', max - 1);
   return `${out.slice(0, cut > 0 ? cut : max - 1).replace(/[\s,;:.–—-]+$/, '')}…`;
-}
-
-/** Whole minutes left ("23 min left"); undefined without a duration or under a minute. */
-export function minutesLeft(e: Pick<UserEntry, 'position' | 'duration'>): number | undefined {
-  if (!e.duration || e.position === undefined) return undefined;
-  const left = (e.duration - e.position) / 60;
-  return left >= 1 ? Math.round(left) : undefined;
 }
 
 export type Years = NonNullable<Extract<RowDef, { kind: 'discover' }>['years']>;

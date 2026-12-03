@@ -22,7 +22,7 @@ const SHADOW = {
   shadowRadius: 12,
   shadowOffset: { width: -4, height: 0 },
 } as const;
-/** The strip at the left edge that takes a swipe (iOS reserves the same width). */
+/** A swipe starts this close to the left edge (iOS reserves the same width). */
 const EDGE = 20;
 
 /** What a released edge swipe does. dx in px, vx in px/ms (PanResponder), the page's width. */
@@ -62,6 +62,7 @@ export function Stack({ left }: { left: number }): ReactElement {
   const pan = animation.usePan({
     axis: 'x',
     size: u.width - left,
+    edge: left + EDGE,
     decide: (d, v, w) => swipeEnd(d, v, w) === 'pop',
     onStart: () => {
       swiping.current = nav.top().key;
@@ -90,7 +91,12 @@ export function Stack({ left }: { left: number }): ReactElement {
   }, [swipe, slide]);
   return (
     <FocusContext.Provider value={focusKey}>
-      <View ref={ref} style={[FILL, { left }]} {...(pan.busy ? { pointerEvents: 'none' as const } : {})}>
+      <View
+        ref={ref}
+        style={[FILL, { left }]}
+        {...(swipe ? (pan.handlers as object) : {})}
+        {...(pan.busy ? { pointerEvents: 'none' as const } : {})}
+      >
         {layers.map((e) => {
           const isTop = e === top;
           const route = routes[e.screen];
@@ -116,13 +122,6 @@ export function Stack({ left }: { left: number }): ReactElement {
             </Activity>
           );
         })}
-        {swipe && !pan.busy ? (
-          <View
-            style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: EDGE }}
-            {...(pan.handlers as object)}
-            testID="edge-swipe"
-          />
-        ) : null}
       </View>
     </FocusContext.Provider>
   );

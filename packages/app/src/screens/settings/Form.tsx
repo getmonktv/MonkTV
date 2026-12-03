@@ -14,7 +14,7 @@ import { sources, useSources } from '../../state';
 import { Button, Header, Line, ScrollPage, Text, TextField, color, setFocus, toast, veil } from '../../ui';
 import type { IconName, TextFieldHandle } from '../../ui';
 import { useFrame, useInitialFocus } from '../../shell/screen';
-import { Actions, Page } from './controls';
+import { Actions, Page, after } from './controls';
 import { GonePage } from './Sources';
 import {
   ADD_KINDS,
@@ -43,10 +43,6 @@ const KIND_ICON: Record<AddKind, IconName> = {
 };
 /** Portals need headers a browser cannot send: web and TV builds offer them dimmed. */
 const PORTALS = !platform.webSecurity;
-
-const after = (f: () => void): void => {
-  requestAnimationFrame(() => requestAnimationFrame(f));
-};
 
 /** The settings entry of the chooser: what a form added from it leaves along with itself. */
 const isChooser = (e: { screen: string; params: Readonly<Record<string, unknown>> }): boolean =>

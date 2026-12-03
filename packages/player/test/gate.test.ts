@@ -579,6 +579,26 @@ describe('lend (a trailer)', () => {
     expect(log.indexOf('release')).toBe(-1);
   });
 
+  it('a second open while the trailer is stopping also waits for its stop', async () => {
+    const log: string[] = [];
+    const pb = createPlayback(fakeEngine(log), fakePlatform());
+    let stopped: () => void = () => undefined;
+    await pb.lend(async () => {
+      log.push('stop');
+      await new Promise<void>((r) => (stopped = r));
+      log.push('stopped');
+    });
+    const first = pb.open(resolveTo(vod, log));
+    await tick();
+    const second = pb.open(resolveTo(vod, log));
+    await tick();
+    expect(log).toEqual(['stop']); // nothing closes, resolves or opens while the trailer plays
+    stopped();
+    expect(await first).toEqual({ ok: false, superseded: true });
+    expect(await second).toEqual({ ok: true });
+    expect(log).toEqual(['stop', 'stopped', 'close', 'closed', 'resolve', 'open']);
+  });
+
   it('a second lend stops the first guest; giving back is idempotent and releases the slot only when idle', async () => {
     const log: string[] = [];
     const pb = createPlayback(fakeEngine(log), fakePlatform(), {
@@ -618,52 +638,70 @@ describe('lend (a trailer)', () => {
     expect(await pb.lend(guest([]))).toBeUndefined(); // nothing is lent while hidden
   });
 
-  it('borrow fails while another tab holds a stream, and that tab is never asked', async () => {
-    const store: Holder = (() => {
-      let h: string | null = null;
-      return async (next, only) => {
-        const prev = h;
-        if (only === undefined || prev === only) h = next;
-        return prev;
+  /** Tabs of one browser: every message reaches the others, later. */
+  const tabs = (posted: unknown[] = []) => {
+    const all: Channel[] = [];
+    return () => {
+      const ch: Channel = {
+        onmessage: null,
+        postMessage: (m) => {
+          posted.push((m as { type: string }).type);
+          for (const o of all) if (o !== ch) setTimeout(() => o.onmessage?.({ data: m }), 0);
+        },
       };
-    })();
+      all.push(ch);
+      return ch;
+    };
+  };
+  const memory = (): Holder => {
+    let h: string | null = null;
+    return async (next, only) => {
+      const prev = h;
+      if (only === undefined || prev === only) h = next;
+      return prev;
+    };
+  };
+
+  it('borrow fails while another tab holds a stream: that tab is only asked whether it is there', async () => {
     const posted: unknown[] = [];
-    const channel = (): Channel => ({ onmessage: null, postMessage: (m) => posted.push(m) });
+    const channel = tabs(posted);
+    const store = memory();
     const a = createPlayback(fakeEngine([]), fakePlatform(), createSlot(channel, store));
     const b = createPlayback(fakeEngine([]), fakePlatform(), createSlot(channel, store));
     expect(await a.open(resolveTo(live))).toEqual({ ok: true });
     expect(await b.lend(guest([]))).toBeUndefined();
-    expect(posted).toEqual([]);
+    expect(posted).toEqual(['ping', 'ack']);
+    expect(a.state().status).toBe('buffering'); // still playing
   });
 
-  for (const kind of ['IndexedDB', 'localStorage fallback', 'no store'] as const)
+  it('a holder that is gone (a reload, a crash) does not block trailers: after one unanswered ask it is replaced', async () => {
+    const store = memory();
+    await store('gone-tab');
+    const b = createPlayback(fakeEngine([]), fakePlatform(), createSlot(tabs(), store));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const lent = b.lend(guest([]));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(await lent).toBeTypeOf('function');
+    } finally {
+      vi.useRealTimers();
+    }
+    const now = await store(null, 'nobody'); // reads the holder, changes nothing
+    expect(now).toBeTruthy();
+    expect(now).not.toBe('gone-tab'); // this tab is the holder now
+  });
+
+  it('no holder can be stored: no trailer, since nothing tells whether another tab plays', async () => {
+    const broken: Holder = () => Promise.reject(new Error('unavailable'));
+    const b = createPlayback(fakeEngine([]), fakePlatform(), createSlot(tabs(), broken));
+    expect(await b.lend(guest([]))).toBeUndefined();
+  });
+
+  for (const kind of ['IndexedDB', 'localStorage fallback'] as const)
     it(`another tab's open stops our trailer before its resolve (${kind})`, async () => {
-      const all: Channel[] = [];
-      const channel = () => {
-        const ch: Channel = {
-          onmessage: null,
-          postMessage: (m) => {
-            for (const o of all) if (o !== ch) setTimeout(() => o.onmessage?.({ data: m }), 0);
-          },
-        };
-        all.push(ch);
-        return ch;
-      };
-      const memory: Holder = (() => {
-        let h: string | null = null;
-        return async (next, only) => {
-          const prev = h;
-          if (only === undefined || prev === only) h = next;
-          return prev;
-        };
-      })();
       const broken: Holder = () => Promise.reject(new Error('unavailable'));
-      const store =
-        kind === 'IndexedDB'
-          ? idbHolder(new IDBFactory())
-          : kind === 'localStorage fallback'
-            ? fallbackHolder(broken, memory)
-            : broken;
+      const store = kind === 'IndexedDB' ? idbHolder(new IDBFactory()) : fallbackHolder(broken, memory());
+      const channel = tabs();
       const log: string[] = [];
       const a = createPlayback(fakeEngine(log, 'A:'), fakePlatform(), createSlot(channel, store));
       const b = createPlayback(fakeEngine(log, 'B:'), fakePlatform(), createSlot(channel, store));

@@ -86,6 +86,9 @@ export interface PanOptions {
   axis: 'x' | 'y';
   /** Size of the moving view on that axis (page width, sheet height). */
   size: number;
+  /** x only: a drag counts only when it starts left of this screen x (the iOS edge). The handlers then go on a view
+   *  that holds the page: an edge drag is claimed before the views under the finger, which keep every tap and scroll. */
+  edge?: number;
   /** On release: true slides out and then calls `done`; false settles back. d in px, v in px/ms. */
   decide(d: number, v: number, size: number): boolean;
   /** The finger took the drag (show the page below now). */
@@ -96,14 +99,15 @@ export interface PanOptions {
 }
 
 export interface Pan {
-  /** Spread on the handle: the 20 pt edge strip, or the sheet's grabber + title row. DOM and memory: {}. */
+  /** Spread on the handle: the view holding the page (with `edge`), or the sheet's grabber + title row. DOM and
+   *  memory: {}. */
   readonly handlers: object;
   /** On the moving view (an `animatable` View): translate on the axis. Undefined when inert. */
   readonly style: unknown;
   /** x only: on the page below, parallax -0.3·size → 0; `shade`: a black overlay 0.25 → 0. Undefined when inert. */
   readonly below: unknown;
   readonly shade: unknown;
-  /** True while sliding or settling: the caller sets pointerEvents 'none'. */
+  /** True while sliding or settling after the finger left (not while it drags): the caller sets pointerEvents 'none'. */
   readonly busy: boolean;
   /** Slides out with no finger (the Back button on edge-swipe devices), then `done`. Inert or off: `done` at once. */
   slide(): void;

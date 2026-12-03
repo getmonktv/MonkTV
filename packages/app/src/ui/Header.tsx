@@ -13,7 +13,7 @@ import { Icon, type IconName } from './Icon';
 import { IconButton } from './IconButton';
 import { useLift } from './motion';
 import { MotionPressable, Ring, usePress } from './press';
-import { color, scrim, useChrome, useUi, type Chrome } from './theme';
+import { color, scheme, scrim, useChrome, useUi, type Chrome } from './theme';
 import { Text } from './Text';
 
 export interface HeaderProps {
@@ -99,7 +99,7 @@ function IdiomBack({
         <Surface
           fill={c.colors.chrome}
           interactive
-          scheme={color.dark ? 'dark' : 'light'}
+          scheme={scheme()}
           {...(overArt ? { tint: scrim(0.25) } : {})}
           style={round}
         />

@@ -12,7 +12,7 @@ const tv = uiFor(1920, 1080, true, false);
 
 describe('chrome', () => {
   it('a TV is always plain', () => {
-    expect(chromeFor(tv, look('apple', 'glass'))).toMatchObject({ tabs: 'dock', backIcon: 'back', ripple: false });
+    expect(chromeFor(tv, look('apple', 'glass'))).toMatchObject({ tabs: 'dock', backIcon: 'back' });
     expect(chromeFor(tv, look('material')).switch).toBe('plain');
   });
 
@@ -28,7 +28,7 @@ describe('chrome', () => {
 
   it('Material 3 on Android phones', () => {
     const c = chromeFor(phone, look('material'));
-    expect(c).toMatchObject({ tabs: 'm3', backIcon: 'arrow-back', backSize: 48, sheetRadius: 28, ripple: true });
+    expect(c).toMatchObject({ tabs: 'm3', backIcon: 'arrow-back', backSize: 48, sheetRadius: 28 });
     expect(tabsBottom(c, 24)).toBe(64 + 24);
   });
 

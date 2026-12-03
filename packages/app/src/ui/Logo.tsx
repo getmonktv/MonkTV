@@ -1,6 +1,7 @@
 // A title's logo in a slot of fixed size: the name (children) shows until the logo has loaded, then the logo fades in,
 // drawn 'contain' at the slot's bottom edge. The slot never changes size, whether the logo loads, fails or is absent; a
-// logo that fails leaves the name. In Light the name always shows: most title logos are white.
+// logo that fails leaves the name. In Light the name always shows (most title logos are white): no logo can come, so
+// the slot is only as tall as the name.
 import { memo, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Img } from './Image';
@@ -24,7 +25,7 @@ export const Logo = memo(function Logo(p: {
     <View
       style={{
         width: p.width,
-        height: p.height,
+        ...(color.dark ? { height: p.height } : null),
         justifyContent: 'flex-end',
         alignItems: p.center ? 'center' : 'flex-start',
       }}

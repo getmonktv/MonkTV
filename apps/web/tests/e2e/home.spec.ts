@@ -313,11 +313,30 @@ test.describe('phone', () => {
     await expect(page.getByTestId('home-billboard-loading')).toHaveCount(0);
   });
 
-  test('S1. @phone the launch screen is in the first HTML and goes once Home shows', async ({ page }) => {
+  test('S1. @phone the launch screen is in the first HTML and fades out once Home shows', async ({ page }) => {
     const html = await (await page.request.get('/')).text();
     expect(html).toContain('<div id="splash">');
+    // Every frame while it exists: its opacity, and whether it still covers the page.
+    await page.addInitScript(() => {
+      const seen: Array<{ o: number; cover: boolean }> = ((window as unknown as { __splash: unknown }).__splash = []);
+      const frame = (): void => {
+        const s = document.getElementById('splash');
+        if (s) {
+          const r = s.getBoundingClientRect();
+          const cs = getComputedStyle(s);
+          seen.push({ o: Number(cs.opacity), cover: cs.position === 'fixed' && r.top <= 0 && r.bottom >= innerHeight });
+        }
+        if (s || !seen.length) requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
     await openApp(page);
     await expect(page.locator('#splash')).toHaveCount(0, { timeout: 1000 });
+    const seen = await page.evaluate(
+      () => (window as unknown as { __splash: Array<{ o: number; cover: boolean }> }).__splash,
+    );
+    expect(seen.every((x) => x.cover)).toBe(true); // it fades where it was, over the page
+    expect(seen.some((x) => x.o > 0 && x.o < 1)).toBe(true); // a fade, not a cut
   });
 });
 
@@ -325,7 +344,7 @@ test.describe('TV size', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
   // The focused row's bone heading is drawn by TV builds only (ui/Row.tsx: `u.tv`); the web build here keeps every
-  // heading bone, so that part is checked on the webOS build.
+  // heading bone, so that part is checked on the webOS build (perf.spec.ts, the warm start).
   test('H5. TV keys: the visit’s hero with its synopsis, Continue watching with logo and minutes left', async ({
     page,
   }) => {
