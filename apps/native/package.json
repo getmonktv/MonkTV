@@ -7,7 +7,7 @@
   "scripts": {
     "start": "expo start",
     "typecheck": "tsc -p tsconfig.json",
-    "export": "expo export --platform android --platform ios --output-dir dist",
+    "export": "NO_TMDB=1 expo export --platform android --platform ios --output-dir dist",
     "prebuild:android": "expo prebuild -p android --clean --no-install",
     "prebuild:tv": "EXPO_TV=1 expo prebuild -p android --clean --no-install",
     "prebuild:ios": "expo prebuild -p ios --clean --no-install"
