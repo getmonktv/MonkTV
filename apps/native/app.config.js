@@ -1,6 +1,6 @@
 // One Expo app for phones, tablets and TVs. EXPO_TV=1 prebuilds the TV variant (Android TV, Google TV, Fire TV; tvOS
 // later) through @react-native-tvos/config-tv. `expo prebuild` generates android/ and ios/, which are not committed.
-const { withSettingsGradle } = require('expo/config-plugins');
+const { withPodfile, withSettingsGradle } = require('expo/config-plugins');
 const tv = process.env.EXPO_TV === '1';
 const INK = '#0A1326';
 // The logo's navy: the adaptive icon's background, behind adaptive-icon.png (the mark inside the safe zone), and the
@@ -15,6 +15,18 @@ function withoutExpoVideo(config) {
     const at = 'expoAutolinking.useExpoModules()';
     if (!c.modResults.contents.includes(at)) throw new Error(`settings.gradle has no ${at}`);
     c.modResults.contents = c.modResults.contents.replace(at, `expoAutolinking.exclude = ['expo-video']\n${at}`);
+    return c;
+  });
+}
+
+// react-native-svg's podspec finds React Native by the folder above `require.resolve('react-native/package.json')`:
+// under pnpm that is the store's react-native-tvos, whose node_modules has no `react-native`, and `pod install` stops
+// ("Invalid RNSVG.podspec"). Its documented fallback is REACT_NATIVE_NODE_MODULES_DIR: this app's node_modules, where
+// `react-native` is linked. Set at the top of the Podfile, so every `pod install` has it (a value from the shell wins).
+function withReactNativeDir(config) {
+  return withPodfile(config, (c) => {
+    const line = "ENV['REACT_NATIVE_NODE_MODULES_DIR'] ||= File.expand_path('../node_modules', __dir__)";
+    if (!c.modResults.contents.includes(line)) c.modResults.contents = `${line}\n${c.modResults.contents}`;
     return c;
   });
 }
@@ -84,5 +96,6 @@ module.exports = {
     // No white strip behind the navigation buttons; `light` = light buttons.
     ['expo-navigation-bar', { enforceContrast: false, style: 'light' }],
     withoutExpoVideo,
+    withReactNativeDir,
   ],
 };
