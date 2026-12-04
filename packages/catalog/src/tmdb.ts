@@ -224,6 +224,8 @@ export function createTmdb(key: string, language: string): Catalog {
    *  request, once, in the background: a page never waits for them, and titles mapped before they arrive have no genre
    *  names (the title page's detail has its own). A failed list is asked again by the next page. */
   type G = { id: number; name?: string };
+  const genreList = (k: Kind, signal: AbortSignal): Promise<G[]> =>
+    get<{ genres?: G[] }>(`genre/${k}/list?${lp}`, signal).then((r) => r.genres || []);
   let genres: Record<number, string> | undefined;
   let asking = false;
   function askGenres(): void {
@@ -231,8 +233,7 @@ export function createTmdb(key: string, language: string): Catalog {
     asking = true;
     // A public list for everyone: never cancelled with a screen.
     const signal = new AbortController().signal;
-    const one = (k: Kind) => get<{ genres?: G[] }>(`genre/${k}/list?${lp}`, signal).then((r) => r.genres || []);
-    Promise.all([one('movie'), one('tv')]).then(
+    Promise.all([genreList('movie', signal), genreList('tv', signal)]).then(
       ([a, b]) => {
         const out: Record<number, string> = {};
         for (const g of a.concat(b)) if (g.name) out[g.id] = g.name;
@@ -363,25 +364,22 @@ export function createTmdb(key: string, language: string): Catalog {
   /** One page of titles of a TMDB page, mapped with the genre names known so far: a list by its own pages; a
    *  collection (in release order) and a person's credits (most popular first, without talk shows and news, where
    *  they only appear) from one cached answer, 20 at a time; the others as discover pages, most popular first, both
-   *  types interleaved unless the link named one. */
-  async function tmdbPage(def: TmdbDef, p: number, signal: AbortSignal): Promise<Title[]> {
+   *  types interleaved unless the link named one. With the page's own name when its answer has one (a list, a
+   *  collection, a person). */
+  async function tmdbPage(def: TmdbDef, p: number, signal: AbortSignal): Promise<{ name?: string; titles: Title[] }> {
     askGenres();
     const map = (items: Item[] | undefined, type?: MediaType): Title[] =>
       (items || []).map((x) => toTitle(x, type, genres || {})).filter(isTitle);
     const slice = (all: Title[]): Title[] => all.slice((p - 1) * SLICE, p * SLICE);
     if (def.of === 'list') {
       const r = await get<List>(`list/${def.id}?${lp}&page=${p}`, signal);
-      return r.total_pages !== undefined && p > r.total_pages ? [] : map(r.items);
+      return { name: r.name, titles: r.total_pages !== undefined && p > r.total_pages ? [] : map(r.items) };
     }
     if (def.of === 'collection') {
       const r = await get<Collection>(`collection/${def.id}?${lp}`, signal);
       const date = (x: Item): string => x.release_date || '9999';
-      return slice(
-        map(
-          (r.parts || []).slice().sort((a, b) => date(a).localeCompare(date(b))),
-          'movie',
-        ),
-      );
+      const parts = (r.parts || []).slice().sort((a, b) => date(a).localeCompare(date(b)));
+      return { name: r.name, titles: slice(map(parts, 'movie')) };
     }
     if (def.of === 'person') {
       const r = await get<PersonDetail>(`person/${def.id}?${lp}&append_to_response=combined_credits`, signal);
@@ -391,26 +389,22 @@ export function createTmdb(key: string, language: string): Catalog {
         .filter((x) => !(x.genre_ids || []).some((g) => APPEARANCES.indexOf(g) >= 0))
         .sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
       // Someone who wrote and directed a film is credited twice.
-      const titles = map(works).filter((t) => !def.type || t.type === def.type);
-      return slice(titles.filter((t, i) => titles.findIndex((x) => x.id === t.id) === i));
+      const seen = new Set<string>();
+      const titles = map(works).filter((t) => (!def.type || t.type === def.type) && !seen.has(t.id) && !!seen.add(t.id));
+      return { name: r.name, titles: slice(titles) };
     }
     const types: MediaType[] = def.of === 'network' ? ['series'] : def.type ? [def.type] : ['movie', 'series'];
     const params = `&include_adult=false&sort_by=popularity.desc&${DISCOVER[def.of]}=${def.id}`;
     const pages = await Promise.all(types.map((t) => page(`discover/${kindOf(t)}`, params, p, signal, t)));
-    return pages.length > 1 ? interleave(pages[0] as Title[], pages[1] as Title[]) : (pages[0] as Title[]);
+    return { titles: pages.length > 1 ? interleave(pages[0] as Title[], pages[1] as Title[]) : (pages[0] as Title[]) };
   }
 
-  /** A TMDB page's own name, in the catalog's language where TMDB has it (one more request for a company, a network
-   *  or a keyword; the others share the first page's answer or the genre lists). Rejects when there is no such page. */
-  async function tmdbName(def: TmdbDef, signal: AbortSignal): Promise<string | undefined> {
-    if (def.of === 'list') return (await get<List>(`list/${def.id}?${lp}&page=1`, signal)).name;
-    if (def.of === 'collection') return (await get<Collection>(`collection/${def.id}?${lp}`, signal)).name;
-    if (def.of === 'person')
-      return (await get<PersonDetail>(`person/${def.id}?${lp}&append_to_response=combined_credits`, signal)).name;
+  /** The name of a TMDB page whose titles come from discover (a company, a network, a keyword: one more request; a
+   *  genre: from the genre lists), in the catalog's language where TMDB has it. Rejects when there is no such page. */
+  async function discoverName(def: TmdbDef, signal: AbortSignal): Promise<string | undefined> {
     if (def.of !== 'genre') return (await get<{ name?: string }>(`${def.of}/${def.id}?${lp}`, signal)).name;
     for (const k of def.type ? [kindOf(def.type)] : (['movie', 'tv'] as Kind[])) {
-      const r = await get<{ genres?: { id: number; name?: string }[] }>(`genre/${k}/list?${lp}`, signal);
-      const g = (r.genres || []).find((x) => x.id === def.id && x.name);
+      const g = (await genreList(k, signal)).find((x) => x.id === def.id && x.name);
       if (g) return g.name;
     }
     throw fail(`TMDB: no genre ${def.id}`, 404);
@@ -444,7 +438,7 @@ export function createTmdb(key: string, language: string): Catalog {
         def.type,
         `&include_adult=false&${discoverQuery(def, today())}`,
       );
-    if (def.kind === 'tmdb') return { id, title: '', load: (p, s) => tmdbPage(def, p, s), cached: notKept };
+    if (def.kind === 'tmdb') return { id, title: '', load: async (p, s) => (await tmdbPage(def, p, s)).titles, cached: notKept };
     if (!supports('mdblist')) return undefined;
     // A short page is the last: the pages after it are empty without a request.
     let last = Infinity;
@@ -512,8 +506,7 @@ export function createTmdb(key: string, language: string): Catalog {
     },
     async genreRows(type, signal) {
       const k = kindOf(type);
-      const r = await get<{ genres?: { id: number; name?: string }[] }>(`genre/${k}/list?${lp}`, signal);
-      return (r.genres || [])
+      return (await genreList(k, signal))
         .filter((g) => g.name)
         .map((g) =>
           row(
@@ -565,8 +558,10 @@ export function createTmdb(key: string, language: string): Catalog {
     supports,
     async preview(def, signal) {
       if (def.kind === 'tmdb') {
-        const [name, titles] = await Promise.all([tmdbName(def, signal), tmdbPage(def, 1, signal)]);
-        return { ...(name ? { name } : {}), titles };
+        const own = def.of === 'list' || def.of === 'collection' || def.of === 'person';
+        const [page, name] = await Promise.all([tmdbPage(def, 1, signal), own ? undefined : discoverName(def, signal)]);
+        const n = name ?? page.name;
+        return { ...(n ? { name: n } : {}), titles: page.titles };
       }
       if (def.kind === 'mdblist') {
         if (!supports('mdblist')) throw fail('MDBList: not readable here', 501);
@@ -575,8 +570,7 @@ export function createTmdb(key: string, language: string): Catalog {
       return { titles: await (customRow('preview', def) as Row).load(1, signal) };
     },
     async genres(type, signal) {
-      const r = await get<{ genres?: { id: number; name?: string }[] }>(`genre/${kindOf(type)}/list?${lp}`, signal);
-      return (r.genres || []).filter((g) => g.name).map((g): Option => ({ id: g.id, name: g.name as string }));
+      return (await genreList(kindOf(type), signal)).filter((g) => g.name).map((g): Option => ({ id: g.id, name: g.name as string }));
     },
     async providers(type, signal) {
       if (!country) return [];

@@ -5,6 +5,7 @@
 // scrolled where it was. The page below never opens anything: it only reads caches (one stream rule).
 import {
   Activity,
+  memo,
   Suspense,
   useCallback,
   useEffect,
@@ -59,8 +60,9 @@ export function goBack(): void {
 
 /** The screens' box starts after the section rail: norigin compares the boxes of focus containers, and a screen under
  *  the rail would never let the remote leave it to the left. Only the stack shown runs effects (a hidden tab's is
- *  inside an Activity): it alone registers the screen's focus box and says where its content ends. */
-export function Stack({
+ *  inside an Activity): it alone registers the screen's focus box and says where its content ends. Memoized: nav keeps
+ *  the array of a section it does not change, so a hidden tab's stack does not render again. */
+export const Stack = memo(function Stack({
   stack,
   left,
   shown,
@@ -146,13 +148,21 @@ export function Stack({
       </View>
     </FocusContext.Provider>
   );
-}
+});
 
 type AnyScreen = (p: { params: unknown; saved: unknown; save(s: unknown): void; top: boolean }) => ReactElement;
 /** The loaded module when there is one (React.lazy suspends once even for a loaded chunk: a blank frame), else the
  *  lazy one. Chosen once per entry. The screen enters with the way it came on top (nav `last`); a page shown again
  *  after it was kept below does not enter again. */
-function ScreenSlot({ route, entry, top }: { route: Route; entry: NavEntry; top: boolean }): ReactElement {
+const ScreenSlot = memo(function ScreenSlot({
+  route,
+  entry,
+  top,
+}: {
+  route: Route;
+  entry: NavEntry;
+  top: boolean;
+}): ReactElement {
   const u = useUi();
   const [Screen] = useState(() => (route.loaded() ?? route.Screen) as unknown as AnyScreen);
   const [enter] = useState(() => enterOf(u, nav.getState().last, !!route.video));
@@ -165,4 +175,4 @@ function ScreenSlot({ route, entry, top }: { route: Route; entry: NavEntry; top:
       <Screen params={entry.params} saved={entry.state} save={save} top={top} />
     </MotionView>
   );
-}
+});

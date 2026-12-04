@@ -103,7 +103,7 @@ export const Card = memo(function Card({
   const onFocus = useCallback(() => onFocusCard(pos), [onFocusCard, pos]);
   const onPress = useCallback(() => onPressCard(pos), [onPressCard, pos]);
   const onLongPress = useMemo(() => (onLongPressCard ? () => onLongPressCard(pos) : undefined), [onLongPressCard, pos]);
-  const { ref, focused, pressed, onPressIn, onPressOut, press, longPress } = usePress({
+  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({
     focusKey,
     onFocus,
     onPress,
@@ -163,7 +163,7 @@ export const Card = memo(function Card({
     <Pressable
       ref={ref}
       onPress={press}
-      {...(longPress ? { onLongPress: longPress, delayLongPress: motion.longPressMs } : {})}
+      {...(onLongPress ? { onLongPress, delayLongPress: motion.longPressMs } : {})}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       ripple="bounded"

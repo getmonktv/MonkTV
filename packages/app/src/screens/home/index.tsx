@@ -46,6 +46,7 @@ import {
   useChrome,
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
+import { openSettings } from '../../shell/sections';
 import { shellStrings } from '../../shell/strings';
 import { Billboard, BillboardArt } from './Billboard';
 import {
@@ -82,6 +83,10 @@ interface Block {
   items: readonly CardItem[] | undefined;
   row?: CatalogRow;
 }
+
+/** Whether row `i` can take the remote's focus: drawn, with titles. */
+const takesFocus = (bs: readonly Block[], mounted: ReadonlySet<number>, i: number): boolean =>
+  mounted.has(i) && !!bs[i]?.items?.length;
 
 const episodeLabel = (pattern: string, e: UserEntry): string | undefined =>
   e.season !== undefined && e.episode !== undefined
@@ -538,9 +543,9 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   // A held Continue watching card offers to take its title off the row. The remote's focus then goes to the card
   // that takes its place, else the one before it, else the row below (or above), else Play.
   const [actions, setActions] = useState<{ entry: UserEntry; pos: number; remote: boolean } | undefined>();
-  const onLongPressItem = useCallback((rowId: string, pos: number) => {
+  const onLongPressItem = useCallback((_row: string, pos: number) => {
     const entry = latest.current.cont[pos];
-    if (rowId !== 'continue' || !entry?.title) return;
+    if (!entry?.title) return;
     setActions({ entry, pos, remote: getCurrentFocusKey() === `home-continue-${pos}` });
   }, []);
   const refocus = useRef<{ pos: number; at: number } | undefined>(undefined);
@@ -560,7 +565,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       // The rows below moved up by one: the nearest row that can take the focus, below before above.
       const far = (k: number): number => (k >= r.at ? k - r.at : r.at - k - 0.5);
       const near = blocks.map((_, i) => i).sort((a, b) => far(a) - far(b));
-      const i = near.find((k) => mounted.has(k) && !!blocks[k]!.items?.length);
+      const i = near.find((k) => takesFocus(blocks, mounted, k));
       if (i !== undefined) to = `row-${blocks[i]!.id}`;
     }
     if (doesFocusableExist(to)) void setFocus(to);
@@ -591,7 +596,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   }, [startTitle]);
   const onSettings = useCallback(() => {
     leave();
-    nav.push('settings');
+    openSettings();
   }, [leave]);
   const onInfo = useCallback(() => {
     const h = heroNow.current;
@@ -611,7 +616,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     const step = dir === 'down' ? 1 : -1;
     const { blocks: bs } = latest.current;
     for (let i = bs.findIndex((b) => `row-${b.id}` === from) + step; i >= 0 && i < bs.length; i += step) {
-      if (mountedNow.current.has(i) && bs[i]!.items?.length) return `row-${bs[i]!.id}`;
+      if (takesFocus(bs, mountedNow.current, i)) return `row-${bs[i]!.id}`;
     }
     return undefined;
   }, []);

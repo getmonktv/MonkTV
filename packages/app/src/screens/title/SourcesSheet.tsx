@@ -339,7 +339,8 @@ export function AddSourceSheet({ onClose, onAddSource }: { onClose(): void; onAd
           testID: 'title-add-go',
           onPress: onAddSource,
         }}
-        style={{ flex: 0, paddingHorizontal: 0, paddingBottom: u.stacked ? 8 : u.px(16) }}
+        inline
+        style={{ paddingBottom: u.stacked ? 8 : u.px(16) }}
       />
     </Sheet>
   );

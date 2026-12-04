@@ -127,6 +127,7 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
         title={t.emptyTitle}
         body={t.emptyBody}
         action={{ label: t.add, icon: 'plus', focusKey: ADD_KEY, testID: ADD_KEY, onPress: add }}
+        inline
         style={pageEmpty(u)}
         testID="settings-sources"
       />
@@ -495,7 +496,7 @@ const NO_ENTRIES: readonly SourceEntry[] = [];
 
 /** An empty state inside a scrolling Settings page: centred across, a little below the header (a scroll view has no
  *  height to centre in). */
-const pageEmpty = (u: Ui) => ({ flex: 0, paddingHorizontal: 0, paddingTop: u.stacked ? 40 : u.px(80) });
+const pageEmpty = (u: Ui) => ({ paddingTop: u.stacked ? 40 : u.px(80) });
 
 /** The source of this page was removed meanwhile. */
 export function GonePage({ t }: { t: SettingsStrings }): ReactElement {
@@ -507,6 +508,7 @@ export function GonePage({ t }: { t: SettingsStrings }): ReactElement {
         icon="sources"
         title={t.gone}
         action={{ label: shell.back, focusKey: 'gone-back', testID: 'gone-back', onPress: () => nav.back() }}
+        inline
         style={pageEmpty(u)}
       />
     </Page>

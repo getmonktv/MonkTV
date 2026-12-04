@@ -6,9 +6,9 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { KeyboardAvoidingView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  listLink,
   parseListLink,
   type Catalog,
-  type ListLink,
   type MediaType,
   type Option,
   type RowDef,
@@ -241,25 +241,19 @@ type Preview =
 type Choice = 'genre' | 'years' | 'language' | 'service' | 'order';
 
 const yearsKey = (y: Years | undefined): string => (y ? `${y.from ?? ''}-${y.to ?? ''}` : ANY);
-const linkOf = (def: RowDef): string =>
-  def.kind === 'tmdb'
-    ? `https://www.themoviedb.org/${def.of}/${def.id}${def.type ? (def.type === 'movie' ? '/movie' : '/tv') : ''}`
-    : def.kind === 'mdblist'
-      ? `https://mdblist.com/lists/${def.path}`
-      : '';
-/** Why a pasted link makes no row here, or undefined when it does (or nothing was pasted). */
-function linkProblem(
+/** The row a pasted link makes here, or why it makes none (nothing when nothing was pasted). */
+function readLink(
   text: string,
-  link: ListLink | undefined,
   t: SettingsStrings,
   supports: Catalog['supports'],
-): string | undefined {
-  if (!text.trim()) return undefined;
-  if (!link) return t.linkBad;
-  if ('def' in link) return supports(link.def.kind) ? undefined : t.linkMdbHere;
+): { def?: Exclude<RowDef, { kind: 'discover' }>; error?: string } {
+  if (!text.trim()) return {};
+  const link = parseListLink(text);
+  if (!link) return { error: t.linkBad };
+  if ('def' in link) return supports(link.def.kind) ? { def: link.def } : { error: t.linkMdbHere };
   // A page of a site it reads that is not a list, or a site it cannot read.
   const why = link.site === 'TMDB' || link.site === 'MDBList' ? t.linkNotList : t.linkSite;
-  return why.replace(/\{site\}/g, link.site);
+  return { error: why.replace(/\{site\}/g, link.site) };
 }
 
 function discoverDef(f: Filters, region: string | undefined): RowDef {
@@ -303,7 +297,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
   const [name, setName] = useState(editing?.name ?? '');
   /** The user typed a name: it stays whatever the choices become. */
   const [named, setNamed] = useState(!!editing);
-  const [link, setLink] = useState(old && old.kind !== 'discover' ? linkOf(old) : '');
+  const [link, setLink] = useState(old && old.kind !== 'discover' ? listLink(old) : '');
   /** The list the link was checked as. */
   const [checked, setChecked] = useState<RowDef | undefined>(old && old.kind !== 'discover' ? old : undefined);
   const [linkError, setLinkError] = useState<string | undefined>();
@@ -370,10 +364,8 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
 
   // A link is read once it rests (at once on Return): its kind comes from the link itself.
   const read = (): void => {
-    const parsed = parseListLink(link);
-    const problem = linkProblem(link, parsed, t, catalog.supports);
-    const d = !problem && parsed && 'def' in parsed ? parsed.def : undefined;
-    setLinkError(problem);
+    const { def: d, error } = readLink(link, t, catalog.supports);
+    setLinkError(error);
     // The same list again: its preview stays (or is asked again after a failure).
     if (d && checked && JSON.stringify(checked) === JSON.stringify(d) && preview?.state === 'failed')
       ask(d, JSON.stringify(d), 0);

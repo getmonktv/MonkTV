@@ -17,7 +17,7 @@ const native = requireNativeModule<{ allow(live: boolean): void; close(): void; 
  *   replaces the policy with one that never retries (NoRetry in StreamConnections.kt).
  * - None of the library's UI, and the remote's focus stays in the app.
  */
-const FIXED: ReactVideoProps = {
+export const FIXED: ReactVideoProps = {
   minLoadRetryCount: 0,
   disableDisconnectError: true,
   controls: false,

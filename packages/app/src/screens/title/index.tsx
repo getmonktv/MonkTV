@@ -46,6 +46,7 @@ import {
   type Ui,
 } from '../../ui';
 import { useFrame, useInitialFocus, type Frame, type ScreenProps } from '../../shell/screen';
+import { openSettings } from '../../shell/sections';
 import { Appear, Episodes, episodeRowHeight, seasonBarHeight, type EpisodeMark } from './Episodes';
 import { Header, type TrailerAction } from './Header';
 import {
@@ -406,7 +407,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const addSource = useCallback(() => {
     setSheet(undefined);
     leave();
-    nav.push('settings', { page: 'add' });
+    openSettings({ page: 'add' });
   }, [leave]);
   const closeSheet = useCallback(() => setSheet(undefined), []);
   // Asked to show the sources (back from a failed play): once, when the title is known.

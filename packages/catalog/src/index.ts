@@ -1,6 +1,6 @@
 import { createCinemeta } from './cinemeta';
 import { createTmdb } from './tmdb';
-import type { Catalog, CatalogOptions, CatalogStore, ListLink, MediaType, Row, Title, TmdbPage } from './types';
+import type { Catalog, CatalogOptions, CatalogStore, ListLink, MediaType, Row, RowDef, Title, TmdbPage } from './types';
 
 export type * from './types';
 
@@ -38,6 +38,13 @@ export function parseListLink(text: string): ListLink | undefined {
   const host = /^(?:https?:\/\/)?([\w-]+(?:\.[\w-]+)+)(?:[:/?#]|$)/i.exec(s);
   const site = host ? SITES.find(([re]) => re.test((host[1] as string).toLowerCase())) : undefined;
   return site ? { site: site[1] } : undefined;
+}
+
+/** The link `parseListLink` reads back as this row. */
+export function listLink(def: Exclude<RowDef, { kind: 'discover' }>): string {
+  if (def.kind === 'mdblist') return `https://mdblist.com/lists/${def.path}`;
+  const media = def.type ? (def.type === 'movie' ? '/movie' : '/tv') : '';
+  return `https://www.themoviedb.org/${def.of}/${def.id}${media}`;
 }
 
 export function createCatalog(options: CatalogOptions): Catalog {

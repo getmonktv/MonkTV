@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { startMock } from '../../../tests/iptv-mock/server.mjs';
 import {
   createCatalog,
+  listLink,
   parseListLink,
   type Catalog,
   type CatalogStore,
@@ -757,6 +758,12 @@ describe('custom rows and typed search (items 6, 8)', () => {
       ['http://panel.example:8080/get.php?username=a&password=b', undefined],
     ];
     for (const [text, want] of cases) expect([text, parseListLink(text)]).toEqual([text, want]);
+  });
+
+  it('listLink: the link parseListLink reads back as the same row', () => {
+    for (const def of [page('list', 1), page('collection', 10), page('company', 420, 'movie'), page('genre', 35, 'series')])
+      expect(parseListLink(listLink(def))).toEqual({ def });
+    expect(parseListLink(listLink({ kind: 'mdblist', path: 'u/s' }))).toEqual({ def: { kind: 'mdblist', path: 'u/s' } });
   });
 
   it('choices: genres, streaming services of the region (best known first), the region', async () => {

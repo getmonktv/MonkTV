@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createNav } from '../src/nav/store';
+import { createNav, shownStack } from '../src/nav/store';
 
 describe('nav stack', () => {
   it('pushes, replaces, resets and pops with unique keys', () => {
     const nav = createNav('home');
     nav.push('title', { id: 'tmdb:movie:1' });
     nav.push('player');
-    const keys = nav.getState().stack.map((e) => e.key);
+    const keys = shownStack(nav.getState()).map((e) => e.key);
     expect(new Set(keys).size).toBe(3);
     nav.replace('title', { id: 'tmdb:movie:2' });
     expect(nav.top()).toMatchObject({ screen: 'title', params: { id: 'tmdb:movie:2' } });
@@ -14,7 +14,7 @@ describe('nav stack', () => {
     expect(nav.top()).toMatchObject({ screen: 'title', params: { id: 'tmdb:movie:1' } });
     nav.push('settings');
     nav.reset('browse', { type: 'movie' });
-    expect(nav.getState().stack).toHaveLength(1);
+    expect(shownStack(nav.getState())).toHaveLength(1);
     expect(nav.top()).toMatchObject({ screen: 'browse', params: { type: 'movie' } });
   });
 
@@ -26,7 +26,7 @@ describe('nav stack', () => {
     nav.push('title', { id: 'b' });
     // Series is another section of the same screen.
     nav.select('browse', { type: 'series' });
-    expect(nav.getState().stack.map((e) => e.screen)).toEqual(['browse']);
+    expect(shownStack(nav.getState()).map((e) => e.screen)).toEqual(['browse']);
     nav.select('home');
     expect(nav.top()).toMatchObject({ screen: 'title', params: { id: 'a' } });
     expect(nav.getState().last).toBe('reset');
@@ -37,7 +37,6 @@ describe('nav stack', () => {
     nav.select('browse', { type: 'movie' });
     expect(nav.top()).toMatchObject({ screen: 'title', params: { id: 'b' } });
     expect(nav.getState().recent).toEqual(['browse:movie', 'home', 'browse:series']);
-    expect(nav.getState().stacks['browse:movie']).toBe(nav.getState().stack);
   });
 
   it('choosing the section shown goes back to its root; reset starts a section again', () => {
@@ -46,29 +45,16 @@ describe('nav stack', () => {
     nav.push('title', { id: 'a' });
     nav.push('title', { id: 'b' });
     nav.select('home');
-    expect(nav.getState().stack.map((e) => e.key)).toEqual([root]);
+    expect(shownStack(nav.getState()).map((e) => e.key)).toEqual([root]);
     nav.select('home');
-    expect(nav.getState().stack.map((e) => e.key)).toEqual([root]);
+    expect(shownStack(nav.getState()).map((e) => e.key)).toEqual([root]);
     nav.select('search');
     nav.push('title', { id: 'c' });
     nav.select('home');
     // A search with its text: the section starts again from it.
     nav.reset('search', { q: 'x' });
-    expect(nav.getState().stack).toEqual([expect.objectContaining({ screen: 'search', params: { q: 'x' } })]);
+    expect(shownStack(nav.getState())).toEqual([expect.objectContaining({ screen: 'search', params: { q: 'x' } })]);
     expect(nav.getState().section).toBe('search');
-  });
-
-  it('never keeps the player on a section that is left: the page it was opened from comes back', () => {
-    const nav = createNav('home');
-    nav.push('title', { id: 'a' });
-    nav.push('player');
-    // A player error's "Open settings".
-    nav.reset('settings');
-    nav.select('home');
-    expect(nav.getState().stack.map((e) => e.screen)).toEqual(['home', 'title']);
-    nav.push('player');
-    nav.select('search');
-    expect(nav.getState().stacks.home!.map((e) => e.screen)).toEqual(['home', 'title']);
   });
 
   it('saves restore state in the entry of any section', () => {
@@ -76,7 +62,7 @@ describe('nav stack', () => {
     const home = nav.top().key;
     nav.select('live');
     nav.save(home, { pos: 3 });
-    expect(nav.getState().stack[0]!.screen).toBe('live');
+    expect(shownStack(nav.getState())[0]!.screen).toBe('live');
     nav.select('home');
     expect(nav.top().state).toEqual({ pos: 3 });
   });

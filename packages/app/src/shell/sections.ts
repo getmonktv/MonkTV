@@ -1,8 +1,7 @@
 // The sections of the menu, in the rail's focus order (top to bottom). Each one is a stack of its own (nav): the
 // system's tab bar shows it as it was left, the app's menus start it again. Search is set apart: it searches
 // everything, while Movies, Series and Live search their own content.
-import { nav, stackKey, type NavState, type Params, type ScreenId } from '../nav';
-import { platform } from '../platform';
+import { nav, stackKey, type NavEntry, type NavState, type Params, type ScreenId } from '../nav';
 import type { IconName } from '../ui/Icon';
 
 export type SectionId = 'home' | 'movies' | 'series' | 'live' | 'guide' | 'search' | 'settings';
@@ -32,6 +31,10 @@ export const SECTIONS: readonly Section[] = [
   { id: 'settings', icon: 'settings', symbol: 'gearshape.fill', screen: 'settings', place: 'end' },
 ];
 
+const byId = new Map(SECTIONS.map((s) => [s.id, s]));
+/** The section of a menu item's id. */
+export const sectionOf = (id: SectionId): Section => byId.get(id)!;
+
 const TABS = SECTIONS.filter((s) => !s.phoneTab && s.place !== 'search');
 const NO_END = TABS.filter((s) => s.place !== 'end');
 /** A phone's tabs, in order; Search is the round button after them. An iPhone's (`gear`) leave Settings to Home's
@@ -51,16 +54,22 @@ export function shownIn(tab: SectionId, recent: NavState['recent']): Section {
     const s = sectionAt(k);
     if (s && tabOf(s) === tab) return s;
   }
-  return SECTIONS.find((s) => s.id === tab)!;
+  return sectionOf(tab);
 }
 
-/** A menu's item. On the system's tab bar each tab keeps its pages, as the system's own apps do: the section as it was
- *  left (the one shown: back to its root). The app's own menus (the rail, the dock, the M3 bar) open it at its root, as
- *  a TV's rail does. */
-export const openSection = (s: Section): void =>
-  platform.look.systemTabs ? nav.select(s.screen, s.params) : nav.reset(s.screen, s.params);
-/** A phone tab: on the system's bar the section of it seen last (Live or the Guide), elsewhere its own. */
-export const openTab = (tab: SectionId): void =>
-  openSection(platform.look.systemTabs ? shownIn(tab, nav.getState().recent) : SECTIONS.find((s) => s.id === tab)!);
+/** Settings, opened from a screen. From a page (Home's gear, an empty state's or a sheet's button) it is pushed in the
+ *  section shown, so Back comes back to the page. From the player (`player`: a failed play's "Open settings", nothing
+ *  plays any more) it takes the player's place where Settings is a page of each tab (`Chrome.gear`), else Settings'
+ *  own section shows from its root. */
+export function openSettings(params?: Params, player?: { gear: boolean }): void {
+  if (!player) nav.push('settings', params);
+  else if (player.gear) nav.replace('settings', params);
+  else nav.reset('settings', params);
+}
+/** The section a menu marks. Where Settings is a page of each tab (`Chrome.gear`): the section shown. The app's other
+ *  menus mark the section the top screen starts when it starts one (Settings opened from a title page), else the one
+ *  shown. */
+export const markedSection = (gear: boolean, shown: Section | undefined, top: NavEntry): Section | undefined =>
+  gear ? shown : (sectionAt(stackKey(top.screen, top.params)) ?? shown);
 
 export const menuKey = (id: SectionId): string => `menu-${id}`;

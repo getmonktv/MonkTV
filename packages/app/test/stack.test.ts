@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Look } from '@monktv/platform/types';
-import { createNav } from '../src/nav/store';
+import { createNav, shownStack } from '../src/nav/store';
 import { stackLayers, swipeEnd } from '../src/shell/Stack';
 
 // The Stack reads the safe area (its frame); Node has no native module behind it.
@@ -23,12 +23,12 @@ describe('edge swipe', () => {
 
   it('stackLayers keeps the page below only where a swipe can reveal it', () => {
     const nav = createNav('home');
-    expect(stackLayers(nav.getState().stack, APPLE).map((e) => e.screen)).toEqual(['home']);
+    expect(stackLayers(shownStack(nav.getState()), APPLE).map((e) => e.screen)).toEqual(['home']);
     nav.push('title', { id: 'x' });
-    const [below, top] = stackLayers(nav.getState().stack, APPLE);
+    const [below, top] = stackLayers(shownStack(nav.getState()), APPLE);
     expect([below!.screen, top!.screen]).toEqual(['home', 'title']);
-    expect(below!.key).toBe(nav.getState().stack[0]!.key);
-    expect(stackLayers(nav.getState().stack, PLAIN).map((e) => e.screen)).toEqual(['title']);
+    expect(below!.key).toBe(shownStack(nav.getState())[0]!.key);
+    expect(stackLayers(shownStack(nav.getState()), PLAIN).map((e) => e.screen)).toEqual(['title']);
     // Video routes and pages without the menu (forms) are never swiped away.
     for (const [screen, params] of [
       ['player', {}],
@@ -38,7 +38,7 @@ describe('edge swipe', () => {
       ['settings', { page: 'row' }],
     ] as const) {
       nav.push(screen, params);
-      expect(stackLayers(nav.getState().stack, APPLE).map((e) => e.screen)).toEqual([screen]);
+      expect(stackLayers(shownStack(nav.getState()), APPLE).map((e) => e.screen)).toEqual([screen]);
       nav.back();
     }
   });

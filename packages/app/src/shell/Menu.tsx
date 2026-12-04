@@ -6,6 +6,7 @@ import { memo, useCallback, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
+import { nav } from '../nav';
 import { Gradient } from '../platform';
 import { useStrings } from '../i18n';
 import { Icon } from '../ui/Icon';
@@ -13,21 +14,14 @@ import { MotionView, useFrom } from '../ui/motion';
 import { Pressable, Ring, usePress } from '../ui/press';
 import { DOCK_EDGE, color, dim, fade, motion, useChrome, useUi, veil, type Chrome, type Ui } from '../ui/theme';
 import { Text } from '../ui/Text';
-import {
-  SEARCH,
-  SECTIONS,
-  menuKey,
-  openSection,
-  openTab,
-  phoneTabs,
-  tabOf,
-  type Section,
-  type SectionId,
-} from './sections';
+import { SEARCH, SECTIONS, menuKey, phoneTabs, sectionOf, tabOf, type Section, type SectionId } from './sections';
 import { shellStrings } from './strings';
 
 /** react-native-web applies pointerEvents from created styles. */
 const pe = StyleSheet.create({ none: { pointerEvents: 'none' } });
+
+/** A menu item opens its section at its root, as a TV's rail does (the system's tab bar keeps each tab's pages: App). */
+const openSection = (s: Section): void => nav.reset(s.screen, s.params);
 
 export function Menu({ active }: { active: SectionId | undefined }): ReactElement {
   const u = useUi();
@@ -200,8 +194,7 @@ function RailLabel({ u, label, tint, active }: { u: Ui; label: string; tint: str
 function Tabs({ active }: { active: SectionId | undefined }): ReactElement {
   const c = useChrome();
   const insets = useSafeAreaInsets();
-  const section = SECTIONS.find((x) => x.id === active);
-  const tab = section ? tabOf(section) : undefined;
+  const tab = active ? tabOf(sectionOf(active)) : undefined;
   if (c.tabs === 'm3') return <M3Tabs c={c} tab={tab} inset={insets.bottom} />;
   return <DockTabs c={c} tab={tab} inset={insets.bottom} />;
 }
@@ -221,7 +214,7 @@ function TabButton({
   const t = useStrings(shellStrings);
   return (
     <Pressable
-      onPress={() => openTab(s.id)}
+      onPress={() => openSection(s)}
       accessibilityRole="tab"
       accessibilityLabel={t.sections[s.id]}
       aria-selected={on}
@@ -258,7 +251,7 @@ function SearchButton({ on, size, style }: { on: boolean; size: number; style?: 
   const t = useStrings(shellStrings);
   return (
     <Pressable
-      onPress={() => openTab(SEARCH.id)}
+      onPress={() => openSection(SEARCH)}
       accessibilityRole="tab"
       accessibilityLabel={t.searchEverything}
       aria-selected={on}

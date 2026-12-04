@@ -41,6 +41,7 @@ import {
   veil,
 } from '../../ui';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
+import { openSettings } from '../../shell/sections';
 import type { VideoBox } from '../../shell/video';
 import { liveSearch, startLive, useLive, useNow, nowSec } from '../live/data';
 import { minutesLeft, progressOf, type LiveRow, type RailEntry } from '../live/model';
@@ -400,7 +401,7 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
         testID="guide-open-sources"
         onPress={() => {
           leave();
-          nav.push('settings', { page: 'sources' });
+          openSettings({ page: 'sources' });
         }}
       />
     </View>

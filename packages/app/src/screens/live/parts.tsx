@@ -45,6 +45,7 @@ import {
   type Ui,
 } from '../../ui';
 import { useFrame, useInitialFocus } from '../../shell/screen';
+import { openSettings } from '../../shell/sections';
 import { useVideoBox, type VideoBox } from '../../shell/video';
 import { useLiveData, useNow } from './data';
 import {
@@ -644,7 +645,7 @@ export function GroupSheet({
         <Pressable
           onPress={() => {
             onClose();
-            nav.push('settings', { page: 'groups', id: sid });
+            openSettings({ page: 'groups', id: sid });
           }}
           accessibilityRole="button"
           style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 0 : gap, minHeight: u.button }}
@@ -695,7 +696,7 @@ export function EmptyLive({
           icon: 'plus',
           focusKey: 'live-add',
           testID: 'live-add',
-          onPress: () => nav.push('settings', { page: 'add' }),
+          onPress: () => openSettings({ page: 'add' }),
         }}
       />
     </View>

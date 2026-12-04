@@ -27,7 +27,7 @@ import { Menu } from './Menu';
 import { menuOn, preloadRoutes, routes } from './routes';
 import { SCREEN_FOCUS, shownFrame, useFrame } from './screen';
 import { Stack } from './Stack';
-import { SEARCH, menuKey, openTab, phoneTabs, sectionAt, shownIn, tabOf, type SectionId } from './sections';
+import { SEARCH, markedSection, menuKey, phoneTabs, sectionAt, shownIn, tabOf, type SectionId } from './sections';
 import { shellStrings } from './strings';
 import { videoBox } from './video';
 import { useStore } from 'zustand';
@@ -102,16 +102,19 @@ export function App(): ReactElement {
   );
 }
 
-const onTab = (id: string): void => openTab(id as SectionId);
+/** The system's tab bar keeps each tab's pages, as the system's own apps do: a tab shows the section of it seen last
+ *  (Live or the Guide) as it was left (the one shown: back to its root). */
+const onTab = (id: string): void => {
+  const s = shownIn(id as SectionId, nav.getState().recent);
+  nav.select(s.screen, s.params);
+};
 
 function Shell(): ReactElement {
   const top = useTop();
   const route = routes[top.screen];
   const section = sectionAt(useNav((s) => s.section));
-  const { gear } = useChrome();
-  // An iPhone's bar marks the tab whose stack shows (Settings is a page of it); the app's other menus mark the section
-  // the top screen starts when it starts one (Settings opened from a title page), else the one shown.
-  const active = (gear ? section : (sectionAt(stackKey(top.screen, top.params)) ?? section))?.id;
+  const { gear, tabs: bar } = useChrome();
+  const active = markedSection(gear, section, top)?.id;
   const stacks = useNav((s) => s.stacks);
   const recent = useNav((s) => s.recent);
   const exitPrompt = useNav((s) => s.exitPrompt);
@@ -200,7 +203,7 @@ function Shell(): ReactElement {
           scheme={scheme()}
           tint={color.sky}
         />
-        {menu && !platform.look.systemTabs ? <Menu active={active} /> : null}
+        {menu && bar !== 'system' ? <Menu active={active} /> : null}
         <LayerHost />
         <InUseDialog />
         <Toasts bottom={bottom} />

@@ -165,6 +165,21 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
     store.setState({ entries: trim(all) });
     later();
   };
+  /** Rewrites every entry of title `titleId` that `f` changes (undefined: as it is), keeping their times. */
+  const eachOf = (titleId: string, f: (e: UserEntry) => UserEntry | undefined): void => {
+    const entries = store.getState().entries;
+    let next: Record<string, UserEntry> | undefined;
+    for (const k of Object.keys(entries)) {
+      const e = entries[k]!;
+      const changed = e.title?.id === titleId ? f(e) : undefined;
+      if (!changed) continue;
+      next = next ?? { ...entries };
+      next[k] = changed;
+    }
+    if (!next) return;
+    store.setState({ entries: next });
+    later();
+  };
 
   return Object.assign(store, {
     async load() {
@@ -244,18 +259,7 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
       return out;
     },
     dismiss(titleId: string) {
-      const entries = store.getState().entries;
-      const next = { ...entries };
-      let changed = false;
-      for (const k of Object.keys(entries)) {
-        const e = entries[k]!;
-        if (e.title?.id !== titleId || !e.position || e.dismissed) continue;
-        next[k] = { ...e, dismissed: true };
-        changed = true;
-      }
-      if (!changed) return;
-      store.setState({ entries: next });
-      later();
+      eachOf(titleId, (e) => (!e.position || e.dismissed ? undefined : { ...e, dismissed: true }));
     },
     favouriteChannels() {
       const entries = store.getState().entries;
@@ -273,20 +277,11 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
     },
     refreshTitle(t: Title) {
       const fresh = snap(t);
-      const entries = store.getState().entries;
-      let next: Record<string, UserEntry> | undefined;
-      for (const k of Object.keys(entries)) {
-        const e = entries[k]!;
-        if (!e.title || e.title.id !== t.id) continue;
-        const title: Title = { ...e.title };
+      eachOf(t.id, (e) => {
+        const title: Title = { ...e.title! };
         for (const f of FRESH) if (fresh[f] !== undefined) (title as unknown as Record<string, unknown>)[f] = fresh[f];
-        if (JSON.stringify(title) === JSON.stringify(e.title)) continue;
-        next = next ?? { ...entries };
-        next[k] = { ...e, title };
-      }
-      if (!next) return;
-      store.setState({ entries: next });
-      later();
+        return JSON.stringify(title) === JSON.stringify(e.title) ? undefined : { ...e, title };
+      });
     },
     flush: write,
   });

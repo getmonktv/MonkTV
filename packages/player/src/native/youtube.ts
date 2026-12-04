@@ -97,6 +97,7 @@ export async function resolve(
 ): Promise<Answer> {
   const k = kept.get(id);
   if (k && now - k.at < KEEP_MS) return k.answer;
+  if (k) kept.delete(id); // expired
   if (now < pausedUntil) return { error: OTHER };
   for (const c of CLIENTS) {
     if (signal.aborted) break;

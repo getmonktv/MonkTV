@@ -13,10 +13,11 @@ import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/
 import { channelLabel, type Guide, type Programme } from '@monktv/sources';
 import { formatTime, useLang, useStrings } from '../../i18n';
 import type { Key, KeyEvent } from '@monktv/platform/types';
-import { nav, useKey, type Params } from '../../nav';
+import { nav, shownStack, useKey, type Params } from '../../nav';
 import { player, usePlay, usePlayback, useWaiting, playback, type EpisodeRef, type Playing } from '../../play';
 import { platform, Gradient } from '../../platform';
 import { routes } from '../../shell/routes';
+import { openSettings } from '../../shell/sections';
 import { useFrame, type ScreenProps } from '../../shell/screen';
 import { getCatalog, sources, useSettings } from '../../state';
 import { liveNow, startLive } from '../live/data';
@@ -255,7 +256,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // ── Leaving ──
   const leave = useCallback(() => {
     seeker.cancel();
-    const stack = nav.getState().stack;
+    const stack = shownStack(nav.getState());
     const below = stack[stack.length - 2];
     const p = player.getState().playing;
     const err = player.getState().failure;
@@ -280,7 +281,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // The title asked for (also when nothing was found), else what played, else the title page below.
   const failedTitle = playFailure?.request?.title ?? (shown?.kind === 'title' ? shown.title : undefined);
   const titleBelow = (() => {
-    const stack = nav.getState().stack;
+    const stack = shownStack(nav.getState());
     const below = stack[stack.length - 2];
     return below && below.screen === 'title' && typeof below.params.id === 'string' ? below.params.id : undefined;
   })();
@@ -324,7 +325,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     player.clearFailure();
     void player.stop();
     // The title page opens its sources panel at once (for this episode): restore state in its nav entry.
-    const stack = nav.getState().stack;
+    const stack = shownStack(nav.getState());
     const below = stack[stack.length - 2];
     if (titleBelow === otherId && below) {
       nav.save(below.key, { ...(below.state as object | undefined), sources: ep });
@@ -334,12 +335,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       nav.save(nav.top().key, { sources: ep });
     }
   }, [otherId, titleBelow]);
-  // Settings' section, or on an iPhone (Settings is a page of each tab there) Settings in the player's place.
   const settingsAction = useCallback(() => {
     player.clearFailure();
     void player.stop();
-    if (gear) nav.replace('settings');
-    else nav.reset('settings');
+    openSettings(undefined, { gear });
   }, [gear]);
   const doAction = (a: FailAction): void => {
     if (a === 'retry') retry();

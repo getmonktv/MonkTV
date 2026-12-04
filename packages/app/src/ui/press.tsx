@@ -94,6 +94,15 @@ export interface PressOptions {
   focusable?: boolean;
 }
 
+type Hold = ReturnType<typeof setTimeout> | undefined;
+/** Ends a held OK's timer; whether one was running. */
+function unhold(hold: { current: Hold }): boolean {
+  if (hold.current === undefined) return false;
+  clearTimeout(hold.current);
+  hold.current = undefined;
+  return true;
+}
+
 /** norigin focus + OK. A held OK repeats: only its first press counts. */
 export function usePress(o: PressOptions) {
   const reveal = useContext(RevealContext);
@@ -101,18 +110,12 @@ export function usePress(o: PressOptions) {
   latest.current = o;
   // With a long press, OK down only starts the hold: its release presses, or the hold ends as a long press. A release
   // without a down here (OK held from the screen before) does nothing.
-  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const unhold = useCallback((): boolean => {
-    if (hold.current === undefined) return false;
-    clearTimeout(hold.current);
-    hold.current = undefined;
-    return true;
-  }, []);
+  const hold = useRef<Hold>(undefined);
   useEffect(
     () => () => {
-      unhold();
+      unhold(hold);
     },
-    [unhold],
+    [],
   );
   const enter = useCallback(
     (_p: object, d: KeyPressDetails) => {
@@ -121,17 +124,17 @@ export function usePress(o: PressOptions) {
         latest.current.onPress?.();
         return;
       }
-      unhold();
+      unhold(hold);
       hold.current = setTimeout(() => {
         hold.current = undefined;
         latest.current.onLongPress?.();
       }, motion.longPressMs);
     },
-    [unhold],
+    [],
   );
   const release = useCallback(() => {
-    if (unhold()) latest.current.onPress?.();
-  }, [unhold]);
+    if (unhold(hold)) latest.current.onPress?.();
+  }, []);
   const host = useRef<{ current: unknown } | null>(null);
   const focus = useCallback(() => {
     // First: it may scroll an inner list, and the page measures after that.
@@ -140,9 +143,9 @@ export function usePress(o: PressOptions) {
     if (reveal && node) reveal(node);
   }, [reveal]);
   const blur = useCallback(() => {
-    unhold();
+    unhold(hold);
     latest.current.onBlur?.();
-  }, [unhold]);
+  }, []);
   const arrow = useCallback((dir: string) => (latest.current.onArrow ? latest.current.onArrow(dir) : true), []);
   const cfg: UseFocusableConfig = {
     focusable: o.focusable !== false,
@@ -157,7 +160,6 @@ export function usePress(o: PressOptions) {
   host.current = f.ref;
   /** A click or a tap. It does not move the remote's focus: that would scroll its target away from the pointer. */
   const press = useCallback(() => latest.current.onPress?.(), []);
-  const longPress = useCallback(() => latest.current.onLongPress?.(), []);
   const show = useShowFocus();
   const { pressed, onPressIn, onPressOut } = usePressed();
   return {
@@ -166,8 +168,6 @@ export function usePress(o: PressOptions) {
     focusKey: f.focusKey,
     focusSelf: f.focusSelf,
     press,
-    /** For the Pressable's onLongPress, only when the caller gave one. */
-    longPress: o.onLongPress ? longPress : undefined,
     pressed,
     onPressIn,
     onPressOut,

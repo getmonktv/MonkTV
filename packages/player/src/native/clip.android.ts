@@ -5,20 +5,14 @@
 import { createElement } from 'react';
 import RNVideo, { type ReactVideoProps, ViewType } from 'react-native-video';
 import type { MakeClip } from './clip';
-import { video } from './video';
+import { FIXED, video } from './video.android';
 
-/** As the engine's views: no retries, none of the library's UI, the remote's focus stays in the app. A TextureView
- *  takes the box's fade and clipping (a SurfaceView ignores them). The trailer never takes the audio focus: it starts
- *  muted, and another app's music goes on. */
-const FIXED: ReactVideoProps = {
-  minLoadRetryCount: 0,
-  disableDisconnectError: true,
-  controls: false,
-  focusable: false,
+/** The engine's views' props (no retries, none of the library's UI, the remote's focus stays in the app). A
+ *  TextureView takes the box's fade and clipping (a SurfaceView ignores them). The trailer never takes the audio focus:
+ *  it starts muted, and another app's music goes on. */
+const PROPS: ReactVideoProps = {
+  ...FIXED,
   disableFocus: true,
-  playInBackground: false,
-  enterPictureInPictureOnLeave: false,
-  showNotificationControls: false,
   resizeMode: 'contain',
   viewType: ViewType.TEXTURE,
   style: { flex: 1, backgroundColor: '#000' },
@@ -34,7 +28,7 @@ export const clip: MakeClip = (src, muted, on, show) => {
     if (!open) return;
     show(
       createElement(RNVideo, {
-        ...FIXED,
+        ...PROPS,
         source,
         paused,
         muted: quiet,

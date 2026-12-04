@@ -5,7 +5,7 @@
 // its own safe area: its bottom includes the bar, so content ends above it and scrolls under it. Opened tabs stay
 // mounted inside a hidden Activity (no effects: no focus, key or video box), so each keeps its pages and only the shown
 // one can open anything.
-import { Activity, useCallback, useState, type ReactNode } from 'react';
+import { Activity, useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Tabs as Native, type TabSelectedEvent } from 'react-native-screens';
@@ -33,19 +33,24 @@ export default function SystemTabs(p: TabsProps): ReactNode {
     },
     [onSelect],
   );
-  const search = p.tabs.find((t) => t.search);
+  const request = useMemo(() => ({ selectedScreenKey: p.selected, baseProvenance: base }), [p.selected, base]);
+  const search = p.tabs.find((t) => t.search)?.id;
+  const ios = useMemo(
+    () => ({
+      tabBarTintColor: p.tint,
+      tabBarMinimizeBehavior: 'onScrollDown' as const,
+      ...(search && PROMINENT ? { prominentScreenKey: search } : {}),
+    }),
+    [p.tint, search],
+  );
   return (
     <Native.Host
-      navStateRequest={{ selectedScreenKey: p.selected, baseProvenance: base }}
+      navStateRequest={request}
       onTabSelected={onTabSelected}
       tabBarHidden={p.hidden}
       colorScheme={p.scheme}
       nativeContainerStyle={CLEAR}
-      ios={{
-        tabBarTintColor: p.tint,
-        tabBarMinimizeBehavior: 'onScrollDown',
-        ...(search && PROMINENT ? { prominentScreenKey: search.id } : {}),
-      }}
+      ios={ios}
     >
       {p.tabs.map((t) => (
         <Native.Screen

@@ -129,9 +129,10 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   top screen starts (Settings opened from a title page). An iPhone's bar (the system's, or the dock before iOS 26.1;
   `Chrome.gear`) holds Home, Movies, Series, Live and Search, as Apple Music and TV do: a compact UITabBarController
   shows five items, the search tab included, and puts the rest under "More". Settings is then a gear at the top right
-  of Home's hero, pushed in the section shown with Back (a player error's "Open settings" replaces the player). `nav.reset` also starts a section from a screen (a search
-  with its text, Live in a category, the Guide key). Back walks the shown stack only. A section that is left never
-  keeps the player on top.
+  of Home's hero, pushed in the section shown with Back. `openSettings` is the one way in: pushed from a page; from the
+  player it replaces the player where tabs keep their pages, so a section that is left never keeps the player on top.
+  `nav.reset` also starts a section from a screen (a search with its text, Live in a category, the Guide key). Back
+  walks the shown stack only.
 - A screen module default-exports `(props: ScreenProps) => ReactElement` (`shell/screen.ts`): `params`, `saved`,
   `save(state)` (restore state lives in the nav entry) and `top`. Only the top screen is mounted, except on devices
   with the iOS edge swipe (`look.edgeSwipe`): there the Stack keeps the page below inside `<Activity mode="hidden">`
