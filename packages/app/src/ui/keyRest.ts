@@ -55,6 +55,12 @@ export function atRest(fn: () => void): () => void {
   return off;
 }
 
+/** Whether a focus move may scroll its page or list to it: on a TV, or once a key was used. A finger or a mouse scrolls
+ *  by itself; a focus set by code there (the one restored when a sheet closes, a list that grows) must never move it. */
+export function focusScrolls(): boolean {
+  return platform.isTV || keyRest.getState().keys;
+}
+
 /** Whether to draw the focus: always on a TV, elsewhere once a key was used (touch and mouse never see a ring). */
 export function useShowFocus(): boolean {
   const keys = useStore(keyRest, (s) => s.keys);

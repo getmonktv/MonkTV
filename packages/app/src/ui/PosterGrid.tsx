@@ -7,7 +7,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { doesFocusableExist, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { platform } from '../platform';
-import { atRest, useShowFocus } from './keyRest';
+import { atRest, focusScrolls, useShowFocus } from './keyRest';
 import { Pressable } from './press';
 import { useUi } from './theme';
 
@@ -33,7 +33,7 @@ export function createListFocus(prefix: string): ListFocus & { prefix: string } 
       if (doesFocusableExist(key(pos))) {
         wanted = -1;
         void setFocus(key(pos));
-      } else this.reveal.current?.(pos);
+      } else if (focusScrolls()) this.reveal.current?.(pos);
     },
     mounted(pos: number) {
       if (wanted !== pos) return;
@@ -96,7 +96,7 @@ function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
   const focused = useStore(ctx.focus, (s) => s.focused === pos) && show;
   const onFocus = useCallback(() => {
     ctx.focus.setState({ focused: pos });
-    ctx.focus.reveal.current?.(pos);
+    if (focusScrolls()) ctx.focus.reveal.current?.(pos);
     ctx.onFocusItem?.(item, pos);
     ctx.nearEnd(pos);
     ctx.ahead(pos);

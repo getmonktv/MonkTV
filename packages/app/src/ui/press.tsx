@@ -22,7 +22,7 @@ import {
   type UseFocusableConfig,
 } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform } from '../platform';
-import { useShowFocus } from './keyRest';
+import { focusScrolls, useShowFocus } from './keyRest';
 import { useLift } from './motion';
 import { glow, motion, usePalette, useUi, veil, type Ui } from './theme';
 
@@ -137,7 +137,7 @@ export function usePress(o: PressOptions) {
     // First: it may scroll an inner list, and the page measures after that.
     latest.current.onFocus?.();
     const node = host.current?.current as Measurable | null | undefined;
-    if (reveal && node) reveal(node);
+    if (reveal && node && focusScrolls()) reveal(node);
   }, [reveal]);
   const blur = useCallback(() => {
     unhold(hold);
