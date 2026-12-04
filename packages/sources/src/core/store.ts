@@ -1,9 +1,10 @@
 // Storage of one source: kv values under `src:<id>:<name>`, secrets under `source:<id>[:<name>]`. Neither store can list
-// keys, so every name written is recorded in `src:<id>:keys` and removeSource can wipe them all. Also the in-memory
-// state shared by every Source object of the same id (caches, the running sync).
+// keys, so every name written is recorded in `src:<id>:keys` (`#<name>` a secret, `*<name>` a paged list) and
+// removeSource can wipe them all. Also the in-memory state shared by every Source object of the same id (caches, the
+// running sync).
 import { platform } from '@monktv/platform';
 import { unblock } from './http';
-import { abortError } from './util';
+import { abortError, pacer } from './util';
 
 const MANIFEST = 'keys';
 /** The user's guide shift of a source (minutes), stored under it: a new link for the source keeps it. */
@@ -52,6 +53,86 @@ export async function kvSet(id: string, name: string, value: unknown): Promise<v
   await platform.kv.set(kvKey(id, name), value);
 }
 
+/** Weight of a stored page: about 1000 rows of a list (a row weighs 1 by default). Every kv value is one JSON text,
+ *  made and read in one task: a whole list of 30k movies held a slow TV for seconds, a page takes a few milliseconds. */
+const PAGE = 1000;
+/** Where a list is (under `<name>#`): generation `g` keeps its `n` pages in slot g % 2 (`<name>#<slot>.<i>`); `n` is
+ *  absent before the first complete write. The other slot may still hold `o` pages of a write that did not finish. */
+interface Pages {
+  g: number;
+  n?: number;
+  o: number;
+}
+const pagesKey = (id: string, name: string): string => kvKey(id, `${name}#`);
+const pageKey = (id: string, name: string, g: number, i: number): string => kvKey(id, `${name}#${g % 2}.${i}`);
+
+/** A list stored by kvSetRows, read page by page with yields between; undefined when none was stored completely. A sync that ends
+ *  while it reads makes it read the new list. */
+export async function kvGetRows<T>(id: string, name: string): Promise<T[] | undefined> {
+  const tick = pacer(new AbortController().signal);
+  for (;;) {
+    const p = await platform.kv.get<Pages>(pagesKey(id, name));
+    // Lists stored whole before they were paged: read until the next sync pages them.
+    if (!p || p.n === undefined) return kvGet<T[]>(id, name);
+    let rows: T[] | undefined = [];
+    for (let i = 0; rows && i < p.n; i++) {
+      await tick();
+      const page = await platform.kv.get<T[]>(pageKey(id, name, p.g, i));
+      if (page) for (const r of page) rows.push(r);
+      else rows = undefined;
+    }
+    const now = await platform.kv.get<Pages>(pagesKey(id, name));
+    if (!now) return undefined;
+    if (now.g === p.g) return rows;
+  }
+}
+
+/** Stores a list page by page with yields between; `weight` sizes a row that is bigger than most (one with many
+ *  programmes or episodes). The new pages go to the slot not in use and the list switches to them only once all are
+ *  written, so a write that is aborted or fails keeps the previous list whole. */
+export async function kvSetRows<T>(
+  id: string,
+  name: string,
+  rows: T[],
+  signal: AbortSignal,
+  weight: (row: T) => number = () => 1,
+): Promise<void> {
+  await record(id, `*${name}`);
+  const tick = pacer(signal);
+  const ends: number[] = [];
+  for (let i = 0, w = 0; i < rows.length; i++) {
+    w += weight(rows[i]!);
+    if (w >= PAGE || i === rows.length - 1) {
+      ends.push(i + 1);
+      w = 0;
+    }
+  }
+  const key = pagesKey(id, name);
+  const p = (await platform.kv.get<Pages>(key)) ?? { g: 0, o: 0 };
+  const g = p.g + 1,
+    n = ends.length,
+    old = p.n ?? 0;
+  // Pages are counted before they exist, so a wipe finds every one even if this write stops halfway.
+  if (n > p.o) await platform.kv.set(key, { ...p, o: n });
+  for (let i = 0; i < n; i++) {
+    await tick();
+    await platform.kv.set(pageKey(id, name, g, i), rows.slice(i ? ends[i - 1] : 0, ends[i]));
+  }
+  for (let i = n; i < p.o; i++) await platform.kv.del(pageKey(id, name, g, i));
+  await platform.kv.set(key, { g, n, o: old });
+  for (let i = 0; i < old; i++) await platform.kv.del(pageKey(id, name, p.g, i));
+  await platform.kv.set(key, { g, n, o: 0 });
+  await platform.kv.del(kvKey(id, name));
+}
+
+async function delRows(id: string, name: string): Promise<void> {
+  const p = await platform.kv.get<Pages>(pagesKey(id, name));
+  if (!p) return;
+  for (let i = 0; i < (p.n ?? 0); i++) await platform.kv.del(pageKey(id, name, p.g, i));
+  for (let i = 0; i < p.o; i++) await platform.kv.del(pageKey(id, name, p.g + 1, i));
+  await platform.kv.del(pagesKey(id, name));
+}
+
 /** Secrets are JSON. `name` '' is the source's main secret. */
 export async function secretGet<T>(id: string, name = ''): Promise<T | undefined> {
   const raw = await platform.secrets.get(secretKey(id, name));
@@ -79,6 +160,7 @@ export async function wipe(id: string, reuse = false): Promise<void> {
   const set = await names(id);
   for (const n of Array.from(set)) {
     if (n.charAt(0) === '#') await platform.secrets.del(secretKey(id, n.slice(1)));
+    else if (n.charAt(0) === '*') await delRows(id, n.slice(1));
     else await platform.kv.del(kvKey(id, n));
   }
   await platform.secrets.del(secretKey(id, ''));

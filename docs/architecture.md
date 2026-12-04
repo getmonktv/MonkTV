@@ -85,7 +85,10 @@ Only by **package export conditions**, never by runtime checks on the platform o
 - **Sync** runs in-thread with streaming parsers that yield, on every platform, only while nothing plays. A body is
   read in chunks of at most 16 KB (`bounded`, also after gunzip): a reader slower than the network gets chunks of
   megabytes, and a parser only yields between chunks. A JSON list is cut into its items by a small scanner that skips
-  strings with `indexOf`, and each item goes to the native `JSON.parse` (a JS tokenizer was most of a sync's CPU).
+  strings with `indexOf`, and each item goes to the native `JSON.parse` (a JS tokenizer was most of a sync's CPU). The
+  lists and the guide are stored in pages of about 1000 rows (`kvSetRows`), one task each: a whole list was one JSON
+  text, made and read in one task of seconds. New pages go to the slot not in use and the list switches to them last,
+  so an aborted sync keeps the previous lists whole.
 
 ## One connection
 

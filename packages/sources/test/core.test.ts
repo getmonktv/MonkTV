@@ -4,7 +4,8 @@ import { platform } from '@monktv/platform';
 import { gzipSync } from 'fflate';
 // @ts-ignore -- Node module; this package has no Node types
 import { readFileSync, readdirSync } from 'node:fs';
-import { titleFields } from '../src/core/library';
+import { loadMovies, titleFields } from '../src/core/library';
+import type { Lists, MovieRow } from '../src/core/library';
 import { cleanTitle, matchRule, tagsOf, wanted } from '../src/core/match';
 import {
   brand,
@@ -25,13 +26,13 @@ import { detectXtream } from '../src/xtream/detect';
 import { CompactGuide } from '../src/xmltv/guide';
 import type { GuideData } from '../src/xmltv/guide';
 import { listSource } from '../src/core/library';
-import { kvSet } from '../src/core/store';
+import { kvGetRows, kvSet, kvSetRows } from '../src/core/store';
 import { addSource, removeSource } from '../src/index';
 import { dedupe, ingestGuide, parseXmltv, parseXmltvTime } from '../src/xmltv/index';
 import type { Prog } from '../src/xmltv/index';
 import { bounded, get, getJsonItems } from '../src/core/http';
 import type { Body } from '../src/core/http';
-import { PE, U, P, startIptvMock, type Mock } from './helpers';
+import { PE, U, P, kvWrites, startIptvMock, type Mock } from './helpers';
 
 const signal = (): AbortSignal => new AbortController().signal;
 const CORPUS = new URL('../../../fixtures/iptv/corpus/', import.meta.url).pathname;
@@ -588,6 +589,105 @@ describe('xmltv', () => {
     expect(await src.guideShift!()).toBe(30);
     await removeSource(id);
     expect(await platform.kv.get(`src:${id}:guideShift`)).toBeUndefined();
+  });
+});
+
+describe('stored lists', () => {
+  const rows = (n: number, tag = 'a'): Array<{ k: string }> =>
+    Array.from({ length: n }, (_, i) => ({ k: `${tag}${i}` }));
+  const page = (id: string, slot: number, i: number): Promise<unknown> => platform.kv.get(`src:${id}:l#${slot}.${i}`);
+
+  it('round trip, page by page; nothing stored reads as undefined, an empty list as empty', async () => {
+    const id = 'src_rows_trip';
+    expect(await kvGetRows(id, 'l')).toBeUndefined();
+    await kvSetRows(id, 'l', rows(2500), signal());
+    expect(await kvGetRows(id, 'l')).toEqual(rows(2500));
+    expect(((await page(id, 1, 2)) as unknown[]).length).toBe(500);
+    await kvSetRows(id, 'l', [], signal());
+    expect(await kvGetRows(id, 'l')).toEqual([]);
+    // A heavy row ends its page: pages of 1, 1, 500 rows.
+    await kvSetRows(id, 'l', rows(502), signal(), (r) => (r.k === 'a0' || r.k === 'a1' ? 1500 : 1));
+    expect(await kvGetRows(id, 'l')).toEqual(rows(502));
+    expect(await Promise.all([0, 1, 2].map(async (i) => ((await page(id, 1, i)) as unknown[]).length))).toEqual([
+      1, 1, 500,
+    ]);
+    await removeSource(id);
+  });
+
+  it('a shorter list leaves no page of the longer one', async () => {
+    const id = 'src_rows_shorter';
+    await kvSetRows(id, 'l', rows(2500), signal());
+    await kvSetRows(id, 'l', rows(500, 'b'), signal());
+    expect(await kvGetRows(id, 'l')).toEqual(rows(500, 'b'));
+    for (const slot of [0, 1])
+      for (let i = 0; i < 3; i++) if (slot || i) expect(await page(id, slot, i)).toBeUndefined();
+    await removeSource(id);
+  });
+
+  it('a sync aborted while it writes keeps the previous lists whole; its pages go with the next write', async () => {
+    const id = 'src_rows_abort';
+    const movies = (n: number, tag: string): MovieRow[] =>
+      Array.from({ length: n }, (_, i) => ({
+        key: `${tag}${i}`,
+        name: `${tag}${i}`,
+        title: `${tag}${i}`,
+        format: 'mp4',
+      }));
+    let next: Lists = { live: [], movies: movies(1500, 'old'), series: [], epg: [] };
+    const src = listSource(
+      { id, kind: 'm3u', name: 'x', enabled: true },
+      { lists: async () => next, stream: () => Promise.reject(new Error('no stream here')) },
+    );
+    await src.sync!(signal());
+    expect(await loadMovies(id)).toEqual(next.movies);
+
+    next = { live: [], movies: movies(3500, 'new'), series: [], epg: [] };
+    const ctl = new AbortController();
+    const set = platform.kv.set;
+    platform.kv.set = (k: string, v: unknown) => {
+      if (k === `src:${id}:movies#0.1`) ctl.abort();
+      return set(k, v);
+    };
+    try {
+      await expect(src.sync!(ctl.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    } finally {
+      platform.kv.set = set;
+    }
+    expect(await platform.kv.get(`src:${id}:movies#0.1`)).toBeDefined();
+    expect(await kvGetRows(id, 'movies')).toEqual(movies(1500, 'old'));
+
+    next = { live: [], movies: movies(10, 'last'), series: [], epg: [] };
+    await src.sync!(signal());
+    expect(await loadMovies(id)).toEqual(next.movies);
+    for (const k of [`src:${id}:movies#0.1`, `src:${id}:movies#1.0`, `src:${id}:movies#1.1`])
+      expect(await platform.kv.get(k)).toBeUndefined();
+    await removeSource(id);
+  });
+
+  it('removing a source wipes every page, those of an unfinished write included', async () => {
+    const id = 'src_rows_wipe';
+    const from = kvWrites.length;
+    await kvSetRows(id, 'l', rows(3000), signal());
+    const ctl = new AbortController();
+    const set = platform.kv.set;
+    platform.kv.set = (k: string, v: unknown) => {
+      if (k === `src:${id}:l#0.2`) ctl.abort();
+      return set(k, v);
+    };
+    try {
+      await expect(kvSetRows(id, 'l', rows(4000), ctl.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    } finally {
+      platform.kv.set = set;
+    }
+    const keys = new Set(
+      kvWrites
+        .slice(from)
+        .map((w) => w.slice(0, w.indexOf('=')))
+        .filter((k) => k.indexOf(`src:${id}:`) === 0),
+    );
+    expect(keys.size).toBeGreaterThan(6);
+    await removeSource(id);
+    for (const k of Array.from(keys)) expect(await platform.kv.get(k)).toBeUndefined();
   });
 });
 

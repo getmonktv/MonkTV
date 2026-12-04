@@ -5,7 +5,7 @@ import { SourceError } from '../types';
 import type { Account, Candidate, Channel, Guide, InUse, Programme, Source, SourceEntry, TitleQuery } from '../types';
 import { comparable, matchRule, tagsOf, wanted } from './match';
 import type { Wanted } from './match';
-import { forget, GUIDE_SHIFT, kvGet, kvSet, memo, state } from './store';
+import { forget, GUIDE_SHIFT, kvGet, kvGetRows, kvSet, kvSetRows, memo, state } from './store';
 import { abortError, childController, isAbort, pacer, raceAbort } from './util';
 import { CompactGuide } from '../xmltv/guide';
 import type { GuideData } from '../xmltv/guide';
@@ -76,11 +76,24 @@ export interface ListKind {
 }
 
 export const loadLive = (id: string): Promise<LiveRow[] | undefined> =>
-  memo(id, 'live', () => kvGet<LiveRow[]>(id, 'live'));
+  memo(id, 'live', () => kvGetRows<LiveRow>(id, 'live'));
 export const loadMovies = (id: string): Promise<MovieRow[] | undefined> =>
-  memo(id, 'movies', () => kvGet<MovieRow[]>(id, 'movies'));
+  memo(id, 'movies', () => kvGetRows<MovieRow>(id, 'movies'));
 export const loadSeries = (id: string): Promise<SeriesRow[] | undefined> =>
-  memo(id, 'series', () => kvGet<SeriesRow[]>(id, 'series'));
+  memo(id, 'series', () => kvGetRows<SeriesRow>(id, 'series'));
+
+/** The guide is stored as a list: its head, then the programmes of each XMLTV channel. */
+type GuideHead = Omit<GuideData, 'b'>;
+type GuideRow = GuideHead | GuideData['b'][number];
+
+async function loadGuide(id: string): Promise<GuideData | undefined> {
+  const rows = await kvGetRows<GuideRow>(id, 'guide');
+  // A guide stored whole, before guides were paged.
+  if (!rows || !Array.isArray(rows)) return rows as GuideData | undefined;
+  const head = rows[0] as GuideHead | undefined;
+  if (!head) return undefined;
+  return { v: head.v, ids: head.ids, blocks: head.blocks, shifts: head.shifts, b: rows.slice(1) as GuideData['b'] };
+}
 
 /** Rows by key (episodes included), built once per sync. */
 export function rowByKey(id: string, key: string): Promise<LiveRow | VodRow | undefined> {
@@ -210,19 +223,20 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
         steps = t + 1;
         report(d, steps);
       });
-      const write = async (name: string, value: unknown): Promise<void> => {
-        if (st.gone || signal.aborted) throw abortError();
-        await kvSet(id, name, value);
-      };
-      await write('live', lists.live);
-      await write('movies', lists.movies);
-      await write('series', lists.series);
+      // A removed source refuses the write, an abort stops it between pages.
+      await kvSetRows(id, 'live', lists.live, signal);
+      await kvSetRows(id, 'movies', lists.movies, signal);
+      await kvSetRows(id, 'series', lists.series, signal, (s) => 1 + (s.episodes ? s.episodes.length : 0));
       forget(id);
       if (lists.epg.length) {
         try {
           const { ingestGuide } = await import('../xmltv');
           const data = await ingestGuide(lists.epg, lists.live, { signal, scope: id });
-          if (data) await write('guide', data);
+          if (data) {
+            const head: GuideHead = { v: data.v, ids: data.ids, blocks: data.blocks, shifts: data.shifts };
+            const rows = ([head] as GuideRow[]).concat(data.b);
+            await kvSetRows(id, 'guide', rows, signal, (r) => (Array.isArray(r) ? r[0].length : r.ids.length));
+          }
           forget(id, 'guide');
           forget(id, 'guideObject');
         } catch (e) {
@@ -264,7 +278,7 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
       });
     },
     async guide(signal): Promise<Guide | undefined> {
-      const data = await ready(() => memo(id, 'guide', () => kvGet<GuideData>(id, 'guide')), signal);
+      const data = await ready(() => memo(id, 'guide', () => loadGuide(id)), signal);
       if (!data) return undefined;
       return memo(id, 'guideObject', async () => new CompactGuide(data, (await guideShift()) * 60));
     },

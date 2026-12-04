@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { platform } from '@monktv/platform';
 import { addSource, openSource, removeSource } from '../src/index';
+import { kvGetRows } from '../src/core/store';
 import type { SourceError, Source } from '../src/index';
 import { add, leaked, PE, signal, startIptvMock, U } from './helpers';
 // @ts-ignore -- plain ESM module without types
@@ -232,7 +233,7 @@ describe('removeSource', () => {
     }
     expect(await platform.secrets.get(`source:${e.id}:vals`)).toBeUndefined();
     expect(await platform.kv.get(`src:${e.id}:keys`)).toBeUndefined();
-    expect(await platform.kv.get(`src:${e.id}:live`)).toBeUndefined();
+    expect(await platform.kv.get(`src:${e.id}:live#`)).toBeUndefined();
   });
 });
 
@@ -250,8 +251,7 @@ describe('the corpus over HTTP', () => {
     ]) {
       const src = await openSource(await add({ url: `${m.url}/lists/${name}.m3u` }));
       await src.sync!(signal());
-      const stored = async (k: string): Promise<number> =>
-        ((await platform.kv.get<unknown[]>(`src:${src.entry.id}:${k}`)) ?? []).length;
+      const stored = async (k: string): Promise<number> => ((await kvGetRows(src.entry.id, k)) ?? []).length;
       const n = (await stored('live')) + (await stored('movies')) + (await stored('series'));
       expect(n, name).toBeGreaterThan(0);
     }

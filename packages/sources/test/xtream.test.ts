@@ -4,7 +4,7 @@ import { platform } from '@monktv/platform';
 import { StreamError } from '@monktv/player/types';
 import { addSource, openSource, removeSource, SourceError } from '../src/index';
 import type { Source } from '../src/index';
-import { add, leaked, P, PE, signal, startIptvMock, U } from './helpers';
+import { add, kvWrites, leaked, P, PE, signal, startIptvMock, U } from './helpers';
 import type { Mock } from './helpers';
 
 vi.mock('@monktv/player', () => ({ support: (f: string) => (f === 'ts' ? 'yes' : 'maybe') }));
@@ -162,12 +162,18 @@ describe('a synced panel', () => {
   });
 
   it('removeSource wipes every value', async () => {
+    const from = kvWrites.length;
     const tmp = await openSource(await add({ url: m.url, user: U, pass: P }));
     await tmp.sync!(signal());
-    expect(await platform.kv.get(`src:${tmp.entry.id}:live`)).toBeDefined();
+    const prefix = `src:${tmp.entry.id}:`;
+    const keys = kvWrites
+      .slice(from)
+      .map((w) => w.slice(0, w.indexOf('=')))
+      .filter((k) => k.indexOf(prefix) === 0);
+    for (const k of ['live#', 'live#1.0', 'movies#1.0', 'series#1.0', 'guide#1.0', 'clock', 'keys'])
+      expect(keys).toContain(prefix + k);
     await removeSource(tmp.entry.id);
-    for (const k of ['live', 'movies', 'series', 'guide', 'clock', 'keys'])
-      expect(await platform.kv.get(`src:${tmp.entry.id}:${k}`)).toBeUndefined();
+    for (const k of keys) expect(await platform.kv.get(k)).toBeUndefined();
     expect(await platform.secrets.get(`source:${tmp.entry.id}`)).toBeUndefined();
   });
 });

@@ -266,7 +266,10 @@ export async function ingestGuide(
   const now = o.now ?? Math.floor(Date.now() / 1000);
   // Each guide channel from its own catch-up start (at most 7 days back), else 6 hours back.
   const owned = new Map<string, number>();
-  for (const r of live) {
+  const tick = pacer(o.signal);
+  for (let i = 0; i < live.length; i++) {
+    if (!(i & 1023)) await tick();
+    const r = live[i]!;
     if (!r.epg) continue;
     const from = now - (r.catchupDays ? Math.min(r.catchupDays, 7) * 86400 : 6 * 3600);
     owned.set(r.epg, Math.min(from, owned.get(r.epg) ?? from));
@@ -286,8 +289,10 @@ export async function ingestGuide(
   if (!into.size) return undefined;
   const data: GuideData = { v: 1, ids: [], blocks: [], shifts: [], b: [] };
   const blockOf = new Map<string, number>();
-  const tick = pacer(o.signal);
-  for (const r of live) {
+  for (let i = 0; i < live.length; i++) {
+    // A list of 300k channels takes long even when they share a few blocks.
+    if (!(i & 1023)) await tick();
+    const r = live[i]!;
     const list = r.epg ? into.get(r.epg) : undefined;
     if (!r.epg || !list) continue;
     let b = blockOf.get(r.epg);
