@@ -165,23 +165,34 @@ export interface RecentStore extends StoreApi<{ list: readonly string[]; loaded:
   clear(): void;
 }
 
-export function createRecent(kv: Kv, key = 'app:search:recent'): RecentStore {
+/** `key`: the kv key of the profile in use, read at every load; a load under another key starts from its list. */
+export function createRecent(kv: Kv, key: () => string = () => 'app:search:recent'): RecentStore {
   const store = createStore<{ list: readonly string[]; loaded: boolean }>(() => ({ list: [], loaded: false }));
+  /** The key the list belongs to. */
+  let at: string | undefined;
   const save = (list: readonly string[]): void => {
     store.setState({ list });
-    void kv.set(key, list).catch(() => undefined);
+    void kv.set(at ?? key(), list).catch(() => undefined);
   };
   let loading: Promise<void> | undefined;
   return Object.assign(store, {
     load() {
+      const k = key();
+      if (k !== at) {
+        // Another profile: its own list.
+        if (at !== undefined) store.setState({ list: [], loaded: false });
+        at = k;
+        loading = undefined;
+      }
       if (!loading) {
         loading = (async () => {
           let list: unknown;
           try {
-            list = await kv.get<string[]>(key);
+            list = await kv.get<string[]>(k);
           } catch {
             /* storage blocked */
           }
+          if (at !== k) return;
           const saved = Array.isArray(list)
             ? list.filter((x): x is string => typeof x === 'string').slice(0, RECENT_MAX)
             : [];
@@ -191,7 +202,7 @@ export function createRecent(kv: Kv, key = 'app:search:recent'): RecentStore {
             .concat(saved.filter((x) => !now.some((y) => y.toLowerCase() === x.toLowerCase())))
             .slice(0, RECENT_MAX);
           store.setState({ list: merged, loaded: true });
-          if (now.length) void kv.set(key, merged).catch(() => undefined);
+          if (now.length) void kv.set(k, merged).catch(() => undefined);
         })();
       }
       return loading;

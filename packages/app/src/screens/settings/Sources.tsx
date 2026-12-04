@@ -7,7 +7,7 @@ import type { Account, Channel, Source, SourceEntry } from '@monktv/sources';
 import { formatDate, formatShortDate, formatTime, plural, useLang, useStrings, type Lang } from '../../i18n';
 import { nav } from '../../nav';
 import { platform } from '../../platform';
-import { settings, sources, useSettings, useSources } from '../../state';
+import { settings, sources, useAdultShown, useSettings, useSources } from '../../state';
 import { moveName, type GroupPrefs } from '../../state/settings';
 import {
   Button,
@@ -645,7 +645,7 @@ function useGroupRows(
 ): { state: Loaded['state']; rows: GroupRow[]; retry(): void } {
   const data = useChannels(source, syncing);
   const prefs = useSettings((s) => s.groups[id]);
-  const adult = useSettings((s) => s.showAdult);
+  const adult = useAdultShown();
   const rows = useMemo(() => groupRows(data.channels, prefs, adult), [data.channels, prefs, adult]);
   return { state: source && !source.channels ? 'ready' : data.state, rows, retry: data.retry };
 }

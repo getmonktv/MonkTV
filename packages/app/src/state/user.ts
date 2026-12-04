@@ -1,7 +1,7 @@
 // What the user did, owned by the app: progress, watched, favourites and the last source used, keyed by title
 // ('tmdb:movie:603'), episode ('tmdb:tv:1399:2:5') or channel ('live:<source>:<channel>'). Each entry keeps a small
 // snapshot so Home renders without catalog requests. A finished episode keeps the one after it (from the catalog), which
-// Continue watching shows in its place. Capped; writes to kv 'app:user' are debounced.
+// Continue watching shows in its place. Capped; writes to the profile's kv key ('app:user' for the first) are debounced.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import type { Title } from '@monktv/catalog';
@@ -105,6 +105,8 @@ const FRESH = ['name', 'overview', 'poster', 'backdrop', 'genres', 'logo'] as co
 
 export interface UserStore extends StoreApi<UserState> {
   load(): Promise<void>;
+  /** Another profile's data (its kv key): what is pending for the one in use is written first. */
+  open(key: string): Promise<void>;
   get(key: string): UserEntry | undefined;
   /** Where to start: seconds, or undefined from the start. */
   resumeAt(key: string): number | undefined;
@@ -146,12 +148,19 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
   const writeMs = opts.writeMs ?? 1500;
   const store = createStore<UserState>(() => ({ entries: {}, loaded: false }));
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const KEY = 'app:user';
+  let KEY = 'app:user';
+  /** A profile's data is being read (open). */
+  let reading = false;
 
   const write = (): Promise<void> => {
     if (timer !== undefined) {
       clearTimeout(timer);
       timer = undefined;
+    }
+    // Never over another profile's data before it was read: what changed meanwhile is written once the load merged it.
+    if (reading) {
+      later();
+      return Promise.resolve();
     }
     const list = Object.keys(store.getState().entries).map((k) => store.getState().entries[k]!);
     return kv.set(KEY, list).catch(() => undefined);
@@ -208,18 +217,52 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
     later();
   };
 
+  /** Each open's number: a read that a later open overtook is dropped. */
+  let gen = 0;
+  /** The open in progress. */
+  let opening: Promise<void> | undefined;
+  const read = async (g: number): Promise<void> => {
+    let list: UserEntry[] | undefined;
+    try {
+      list = await kv.get<UserEntry[]>(KEY);
+    } catch {
+      /* storage blocked */
+    }
+    if (g !== gen) return;
+    const entries: Record<string, UserEntry> = {};
+    for (const e of list ?? []) if (e && e.key) entries[e.key] = e;
+    // What happened before loading finished wins.
+    store.setState((s) => ({ entries: { ...entries, ...s.entries }, loaded: true }));
+  };
+
   return Object.assign(store, {
-    async load() {
-      let list: UserEntry[] | undefined;
-      try {
-        list = await kv.get<UserEntry[]>(KEY);
-      } catch {
-        /* storage blocked */
+    load: () => read(gen),
+    open(key: string): Promise<void> {
+      if (key === KEY && (opening || store.getState().loaded)) return opening ?? Promise.resolve();
+      // The pending write goes to the profile it belongs to (write reads the key and the entries at once). While that
+      // profile was still being read its data is not in the store: writing would replace it, so the change is dropped.
+      if (reading && timer !== undefined) {
+        clearTimeout(timer);
+        timer = undefined;
       }
-      const entries: Record<string, UserEntry> = {};
-      for (const e of list ?? []) if (e && e.key) entries[e.key] = e;
-      // What happened before loading finished wins.
-      store.setState((s) => ({ entries: { ...entries, ...s.entries }, loaded: true }));
+      const pending = timer !== undefined ? write() : undefined;
+      const g = ++gen;
+      KEY = key;
+      reading = true;
+      store.setState({ entries: {}, loaded: false });
+      const run = (async () => {
+        try {
+          await pending;
+          await read(g);
+        } finally {
+          if (g === gen) {
+            reading = false;
+            opening = undefined;
+          }
+        }
+      })();
+      opening = run;
+      return run;
     },
     get: (key: string) => store.getState().entries[key],
     resumeAt(key: string) {

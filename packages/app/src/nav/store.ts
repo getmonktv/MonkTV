@@ -42,6 +42,8 @@ export interface Nav extends StoreApi<NavState> {
   reset(screen: ScreenId, params?: Params): void;
   /** Every stack loses this screen's pushed entries and what was pushed above them (a section's root stays). */
   drop(screen: ScreenId): void;
+  /** Every section starts again from its root and Home shows (another profile): what they had is dropped. */
+  restart(): void;
   /** One step of the Back ladder in the shown section. 'leave': Back on the exit prompt, the platform may leave. */
   back(): BackResult;
   /** Saves the restore state of the entry `key` (call before pushing from it). */
@@ -113,6 +115,21 @@ export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav
         stacks[k] = at > 0 ? stack.slice(0, at) : stack;
       }
       if (changed) store.setState({ stacks });
+    },
+    restart() {
+      const st = store.getState();
+      const stacks: Record<string, readonly NavEntry[]> = {};
+      // Roots keep only what names their section (`type`): a search's text or Live's category was the other profile's.
+      for (const k of Object.keys(st.stacks)) {
+        const root = st.stacks[k]![0]!;
+        const type = root.params.type;
+        stacks[k] = [entry(root.screen, type !== undefined ? { type } : NONE)];
+      }
+      const home = stackKey(screen, params);
+      stacks[home] = stacks[home] ?? [entry(screen, params)];
+      // The sections keep their order (a tab shows the section of it seen last, whose stack exists).
+      const recent = [home].concat(st.recent.filter((x) => x !== home));
+      store.setState({ section: home, stacks, recent, exitPrompt: false, last: 'reset' });
     },
     back(): BackResult {
       const st = store.getState();

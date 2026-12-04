@@ -15,7 +15,7 @@ import { useStrings } from '../i18n';
 import { nav, stackKey, useNav, useTop } from '../nav';
 import { player, usePlay } from '../play';
 import { config } from '../config';
-import { openTitle, settings, startApp, user } from '../state';
+import { openTitle, settings, startApp, user, useProfiles } from '../state';
 import { openFromLauncher } from '../state/launcher';
 import { Button } from '../ui/Button';
 import { startKeyRest } from '../ui/keyRest';
@@ -25,6 +25,7 @@ import { color, dim, media, scheme, setTheme, theme, useChrome, useUi } from '..
 import { Text } from '../ui/Text';
 import { Toasts } from '../ui/Toast';
 import { Menu } from './Menu';
+import { ProfilePicker } from './Profiles';
 import { menuOn, preloadRoutes, routes } from './routes';
 import { SCREEN_FOCUS, shownFrame, useFrame } from './screen';
 import { Stack } from './Stack';
@@ -134,6 +135,7 @@ function Shell(): ReactElement {
   const menu = menuOn(top);
   const box = useStore(videoBox, (s) => s.box);
   const themeId = useStore(theme, (s) => s.id);
+  const picking = !!useProfiles((s) => s.picking);
   const t = useStrings(shellStrings);
   const tabs = useMemo(
     () =>
@@ -167,14 +169,14 @@ function Shell(): ReactElement {
   // Back at a section root moves the focus to the menu before the exit prompt.
   useEffect(() => {
     nav.setRootBack(() => {
-      if (!menu || frame.u.stacked || !active) return false;
+      if (picking || !menu || frame.u.stacked || !active) return false;
       const cur = getCurrentFocusKey();
       if (cur && cur.indexOf('menu-') === 0) return false;
       void setFocus(menuKey(active));
       return true;
     });
     return () => nav.setRootBack(undefined);
-  }, [menu, frame.u.stacked, active]);
+  }, [picking, menu, frame.u.stacked, active]);
 
   useEffect(() => {
     platform.setBackLeaves(exitPrompt);
@@ -205,16 +207,21 @@ function Shell(): ReactElement {
         fit="contain"
       />
       <Fragment key={themeId}>
-        <Tabs
-          tabs={tabs}
-          selected={selected}
-          onSelect={onTab}
-          render={render}
-          hidden={!menu}
-          scheme={scheme()}
-          tint={color.sky}
-        />
-        {menu && bar !== 'system' ? <Menu active={active} /> : null}
+        {/* The picker takes the sections' place: nothing of a profile shows or starts before one is chosen. */}
+        {picking ? (
+          <ProfilePicker />
+        ) : (
+          <Tabs
+            tabs={tabs}
+            selected={selected}
+            onSelect={onTab}
+            render={render}
+            hidden={!menu}
+            scheme={scheme()}
+            tint={color.sky}
+          />
+        )}
+        {menu && !picking && bar !== 'system' ? <Menu active={active} /> : null}
         <LayerHost />
         <InUseDialog />
         <Toasts bottom={bottom} />

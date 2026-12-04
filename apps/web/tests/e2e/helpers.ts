@@ -219,6 +219,19 @@ export async function openApp(page: Page, path = '/', { getStarted = false } = {
   await page.waitForTimeout(700);
 }
 
+/** Leaves the app for another page of its origin (the app writes its stores as it goes), runs `seed` there, and opens
+ *  the app again (and waits for Home unless `home` is false: the profile picker shows first). */
+export async function restartWith(page: Page, seed: () => Promise<unknown>, home = true): Promise<void> {
+  await page.goto('/icon.png');
+  await page.waitForTimeout(300);
+  await seed();
+  await page.goto('/');
+  if (home) {
+    await expect(page.getByTestId('home-play')).toBeVisible();
+    await page.waitForTimeout(700);
+  }
+}
+
 /** Keys like a remote: one press each, `gap` ms apart. */
 export async function press(page: Page, key: string, times = 1, gap = 160): Promise<void> {
   for (let i = 0; i < times; i++) {

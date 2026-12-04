@@ -1,0 +1,121 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Title } from '@monktv/catalog';
+import { createRecent } from '../src/screens/search/model';
+import { createProfiles, MAIN, recentKey, userKey } from '../src/state/profiles';
+import { createUser, titleKey } from '../src/state/user';
+import { testKv } from './kv';
+
+const movie: Title = { id: 'tmdb:movie:603', type: 'movie', name: 'The Matrix', tmdb: 603 };
+
+describe('profiles', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('a device without profiles has one, whose data is the single user’s, untouched; no picker', async () => {
+    const kv = testKv();
+    const before = createUser(kv, { writeMs: 10 });
+    before.setProgress(titleKey(movie), 1200, 6000, { title: movie });
+    await vi.advanceTimersByTimeAsync(10);
+    const stored = kv.data.get('app:user');
+
+    const profiles = createProfiles(kv);
+    await profiles.load();
+    expect(profiles.getState()).toMatchObject({ current: MAIN, picking: false });
+    expect(profiles.getState().list).toHaveLength(1);
+    expect(userKey(MAIN)).toBe('app:user');
+    const user = createUser(kv);
+    await user.open(userKey(profiles.getState().current));
+    expect(user.resumeAt(titleKey(movie))).toBe(1200);
+    expect(kv.data.get('app:user')).toBe(stored);
+  });
+
+  it('keeps each profile’s data apart, writes what is pending to the profile it belongs to, and removes it with it', async () => {
+    const kv = testKv();
+    const profiles = createProfiles(kv);
+    await profiles.load();
+    const kid = profiles.add({ name: 'Anna', color: 2, kids: true })!;
+    const user = createUser(kv, { writeMs: 1000 });
+    await user.open(userKey(MAIN));
+    user.setProgress(titleKey(movie), 1200, 6000, { title: movie });
+    // Switched before the debounced write: it goes to the main profile, not to Anna's.
+    await user.open(userKey(kid.id));
+    expect(user.get(titleKey(movie))).toBeUndefined();
+    user.toggleFavourite(titleKey(movie), { title: movie });
+    await vi.advanceTimersByTimeAsync(1000);
+    await user.open(userKey(MAIN));
+    expect(user.resumeAt(titleKey(movie))).toBe(1200);
+    expect(user.get(titleKey(movie))?.fav).toBeFalsy();
+    await user.open(userKey(kid.id));
+    expect(user.get(titleKey(movie))?.fav).toBe(true);
+    expect(user.resumeAt(titleKey(movie))).toBeUndefined();
+
+    // The profile in use and the last one stay.
+    profiles.use(kid.id);
+    await profiles.remove(kid.id);
+    expect(profiles.getState().list).toHaveLength(2);
+    profiles.use(MAIN);
+    await profiles.remove(kid.id);
+    expect(profiles.getState().list.map((p) => p.id)).toEqual([MAIN]);
+    expect(kv.data.has(userKey(kid.id))).toBe(false);
+    expect(kv.data.has(recentKey(kid.id))).toBe(false);
+    await profiles.remove(MAIN);
+    expect(profiles.getState().list).toHaveLength(1);
+  });
+
+  it('with more than one profile the picker shows at start; edits are kept; empty fields are dropped', async () => {
+    const kv = testKv();
+    const a = createProfiles(kv);
+    await a.load();
+    const b = a.add({ name: 'Luca', color: 1 })!;
+    a.edit(b.id, { pin: '1234', kids: true });
+    a.edit(b.id, { kids: false });
+    a.use(b.id);
+    const again = createProfiles(kv);
+    await again.load();
+    expect(again.getState()).toMatchObject({ current: b.id, picking: 'start' });
+    expect(again.now()).toEqual({ id: b.id, name: 'Luca', color: 1, pin: '1234' });
+  });
+
+  it("two quick switches: only the last profile's data is in the store, and nothing of the first is written to it", async () => {
+    const kv = testKv();
+    await kv.set('app:user:a', [{ key: 'tmdb:movie:1', fav: true, at: 1 }]);
+    await kv.set('app:user:b', [{ key: 'tmdb:movie:2', fav: true, at: 1 }]);
+    const get = kv.get;
+    // A's read is slow (a large list on a slow TV): it returns after B's.
+    kv.get = async <T>(k: string) => {
+      if (k === 'app:user:a') await new Promise((r) => setTimeout(r, 500));
+      return get<T>(k);
+    };
+    const user = createUser(kv, { writeMs: 10 });
+    const a = user.open('app:user:a');
+    const b = user.open('app:user:b');
+    await vi.advanceTimersByTimeAsync(1000);
+    await Promise.all([a, b]);
+    expect(Object.keys(user.getState().entries)).toEqual(['tmdb:movie:2']);
+    user.toggleFavourite('tmdb:movie:3', { title: { ...movie, id: 'tmdb:movie:3' } });
+    await vi.advanceTimersByTimeAsync(10);
+    const stored = (await get<{ key: string }[]>('app:user:b'))!.map((e) => e.key).sort();
+    expect(stored).toEqual(['tmdb:movie:2', 'tmdb:movie:3']);
+  });
+
+  it('recent searches belong to the profile in use', async () => {
+    const kv = testKv();
+    let current = MAIN;
+    const recent = createRecent(kv, () => recentKey(current));
+    await recent.load();
+    recent.add('matrix');
+    current = 'p-kid';
+    await recent.load();
+    expect(recent.getState().list).toEqual([]);
+    recent.add('cartoons');
+    current = MAIN;
+    await recent.load();
+    expect(recent.getState().list).toEqual(['matrix']);
+    expect(await kv.get('app:search:recent')).toEqual(['matrix']);
+    expect(await kv.get('app:search:recent:p-kid')).toEqual(['cartoons']);
+  });
+});

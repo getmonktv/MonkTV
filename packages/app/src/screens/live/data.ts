@@ -8,7 +8,17 @@ import { useStore } from 'zustand';
 import type { Source } from '@monktv/sources';
 import { useStrings } from '../../i18n';
 import { player } from '../../play';
-import { settings, sources, user, useSettings, useUser, type UserEntry } from '../../state';
+import {
+  adultShown,
+  profiles,
+  settings,
+  sources,
+  user,
+  useAdultShown,
+  useSettings,
+  useUser,
+  type UserEntry,
+} from '../../state';
 import { allRows, buildRail, rowsFor, type LiveRow, type RailEntry, type SourceLive } from './model';
 import { strings } from './strings';
 
@@ -81,6 +91,15 @@ export function startLive(): void {
     if (s.entries !== prev.entries || (prev.syncing && prev.syncing !== s.syncing) || s.guides !== prev.guides)
       void reload();
   });
+  // Adult content shown or hidden (the switch, a kids profile): sources that are all adult come or go.
+  let adult = adultShown();
+  const onAdult = (): void => {
+    if (adultShown() === adult) return;
+    adult = !adult;
+    void reload();
+  };
+  settings.subscribe(onAdult);
+  profiles.subscribe(onAdult);
   // Recent: a channel that opened (from Live, the Guide, Home or CH±).
   player.subscribe((s, prev) => {
     const p = s.playing;
@@ -151,7 +170,7 @@ export interface LiveModel {
 export function useLive(savedRail?: string): LiveModel {
   const t = useStrings(strings);
   const data = useLiveData();
-  const showAdult = useSettings((s) => s.showAdult);
+  const showAdult = useAdultShown();
   const groups = useSettings((s) => s.groups);
   const entries = useUser((s) => s.entries);
   const favs = useKeys(useMemo(() => favouriteKeys(), [entries]));
@@ -188,7 +207,7 @@ export function useLive(savedRail?: string): LiveModel {
  *  last (the list CH± walks). */
 export function liveNow(): { all: ReturnType<typeof allRows>; shown: LiveRow[] } {
   const s = settings.getState();
-  const all = allRows(liveData.getState().sources, s.showAdult, s.groups);
+  const all = allRows(liveData.getState().sources, adultShown(), s.groups);
   const id = liveChoice.getState().railId ?? '';
   const [kind, sourceId, ...group] = id.split(':');
   const entry: RailEntry | undefined =

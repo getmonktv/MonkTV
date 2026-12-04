@@ -34,7 +34,7 @@ async function dialog(page: Page): Promise<void> {
   await openSettings(page);
   await page.getByTestId('settings-go-adult').click();
   await page.getByTestId('settings-pin').click();
-  await expect(page.getByTestId('settings-pin-dialog')).toBeVisible();
+  await expect(page.getByTestId('pin-dialog')).toBeVisible();
   await settle(page);
 }
 

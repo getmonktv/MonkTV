@@ -15,6 +15,7 @@ import {
   panelLink,
   press,
   putKv,
+  restartWith,
   shot,
 } from './helpers';
 
@@ -25,17 +26,6 @@ const homeRows = (page: Page): Promise<string[]> =>
   page
     .locator('[data-testid="screen-home"] [data-testid^="row-"]')
     .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(4)));
-
-/** Leaves the app for another page of its origin (the app writes its stores as it goes), runs `seed` there, and opens
- *  the app again. */
-async function restartWith(page: Page, seed: () => Promise<unknown>): Promise<void> {
-  await page.goto('/icon.png');
-  await page.waitForTimeout(300);
-  await seed();
-  await page.goto('/');
-  await expect(page.getByTestId('home-play')).toBeVisible();
-  await page.waitForTimeout(700);
-}
 
 /** Home with nothing kept from the catalog (in the run's theme) and a catalog that answers late: its skeletons. */
 async function coldHome(page: Page): Promise<void> {

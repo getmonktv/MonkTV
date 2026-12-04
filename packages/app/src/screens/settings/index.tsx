@@ -13,7 +13,17 @@ import { platform } from '../../platform';
 import { config } from '../../config';
 import { currentLocale, useStrings } from '../../i18n';
 import { useBack, usePushed } from '../../nav';
-import { settings, useCatalog, useSettings, useSources, type Settings as SettingsState } from '../../state';
+import {
+  settings,
+  useCatalog,
+  useProfile,
+  useProfiles,
+  useSettings,
+  useSources,
+  type Settings as SettingsState,
+} from '../../state';
+import { PinDialog, profileName } from '../../shell/Profiles';
+import { shellStrings } from '../../shell/strings';
 import {
   Button,
   Dialog,
@@ -45,10 +55,22 @@ import {
   type MediaLang,
 } from './model';
 import { HomeRowsBody, RowForm, useHomeRows } from './HomeRows';
+import { ProfilePage, ProfilesBody } from './Profiles';
 import { GroupsPage, SourcePage, SourcesBody, useSourcesValue, type Go } from './Sources';
 import { strings, type CategoryId, type SettingsStrings } from './strings';
 
-const CATEGORIES: readonly CategoryId[] = ['sources', 'home', 'playback', 'languages', 'appearance', 'adult', 'about'];
+const CATEGORIES: readonly CategoryId[] = [
+  'sources',
+  'home',
+  'playback',
+  'languages',
+  'appearance',
+  'adult',
+  'profiles',
+  'about',
+];
+/** A kids profile manages nothing but which profile is in use. */
+const KIDS: readonly CategoryId[] = ['profiles'];
 const ICONS: Record<CategoryId, IconName> = {
   sources: 'sources',
   home: 'home',
@@ -56,6 +78,7 @@ const ICONS: Record<CategoryId, IconName> = {
   languages: 'language',
   appearance: 'appearance',
   adult: 'lock',
+  profiles: 'profile',
   about: 'info',
 };
 /** Where the remote starts on a category page. */
@@ -66,6 +89,7 @@ const FIRST: Record<CategoryId, string> = {
   languages: 'settings-lang-auto',
   appearance: 'settings-theme-blue',
   adult: 'settings-adult',
+  profiles: 'settings-profile-switch',
   about: 'settings-tmdb',
 };
 const THEMES = ['blue', 'oled', 'light'] as const;
@@ -73,7 +97,7 @@ const tabKey = (id: CategoryId): string => `settings-tab-${id}`;
 const PANE = 'settings-pane';
 const VERSION = config.version ?? '';
 
-type PageId = CategoryId | 'add' | 'edit' | 'source' | 'groups' | 'row';
+type PageId = CategoryId | 'add' | 'edit' | 'source' | 'groups' | 'row' | 'profile';
 /** `kind`: the kind of source the add page is for (absent: choose one). */
 type Params = { page?: PageId; id?: string; kind?: AddKind };
 /** What a page restores when Back returns to it: the open category (wide root) and the control the focus was on. */
@@ -96,7 +120,10 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
     (section?: CategoryId) =>
     (focus: string): void =>
       save({ ...(section ? { section } : {}), focus });
-  const page = params.page;
+  // A kids profile reaches only Profiles, whatever opened Settings (an empty state's Add a source).
+  const kids = !!useProfile().kids;
+  const page = kids && params.page !== 'profiles' ? undefined : params.page;
+  if (page === 'profile' && params.id) return <ProfilePage t={t} id={params.id} />;
   if (page === 'row') return <RowForm t={t} {...(params.id ? { id: params.id } : {})} />;
   if (page === 'add')
     return isAddKind(params.kind) ? (
@@ -111,7 +138,12 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
   if (page === 'source' && params.id) return <SourcePage id={params.id} go={go()} {...focusOf(saved)} />;
   if (page === 'groups' && params.id) return <GroupsPage id={params.id} />;
   if (isCategory(page)) return <CategoryPage id={page} go={go()} keep={keep()} saved={saved} />;
-  return u.stacked ? <PhoneRoot go={go()} saved={saved} /> : <WideRoot go={go} keep={keep} saved={saved} />;
+  const shown = kids ? KIDS : CATEGORIES;
+  return u.stacked ? (
+    <PhoneRoot go={go()} saved={saved} shown={shown} />
+  ) : (
+    <WideRoot go={go} keep={keep} saved={saved} shown={shown} />
+  );
 }
 
 const focusOf = (saved: Saved | undefined): { focus?: string } => (saved?.focus ? { focus: saved.focus } : {});
@@ -119,12 +151,23 @@ const focusOf = (saved: Saved | undefined): { focus?: string } => (saved?.focus 
 /** The focus to restore on a category: the saved control, else the category's first. */
 function useRestore(id: CategoryId, saved: Saved | undefined, ready = true): string {
   const count = useSources((s) => s.entries.length);
-  const key = id === 'sources' ? sourcesFocus(saved?.focus, count) : (saved?.focus ?? FIRST[id]);
+  // One profile: no Switch profile, its own line comes first.
+  const only = useProfiles((s) => (s.list.length > 1 ? undefined : s.list[0]!.id));
+  const first = id === 'profiles' && only ? `settings-profile-${only}` : FIRST[id];
+  const key = id === 'sources' ? sourcesFocus(saved?.focus, count) : (saved?.focus ?? first);
   useInitialFocus(key, ready);
   return key;
 }
 
-function PhoneRoot({ go, saved }: { go: Go; saved: Saved | undefined }): ReactElement {
+function PhoneRoot({
+  go,
+  saved,
+  shown,
+}: {
+  go: Go;
+  saved: Saved | undefined;
+  shown: readonly CategoryId[];
+}): ReactElement {
   const frame = useFrame();
   const u = frame.u;
   const t = useStrings(strings);
@@ -135,7 +178,9 @@ function PhoneRoot({ go, saved }: { go: Go; saved: Saved | undefined }): ReactEl
   const rows = useHomeRows();
   const own = rows.filter((r) => r.custom).length;
   const deep = usePushed();
-  useInitialFocus(saved?.focus ?? 'settings-go-sources');
+  const profile = useProfile();
+  const main = useStrings(shellStrings).profiles.main;
+  useInitialFocus(saved?.focus ?? `settings-go-${shown[0]}`);
   const values: Record<CategoryId, { text: string; tone: 'ash' | 'ember' } | undefined> = {
     sources: src,
     home: {
@@ -146,9 +191,10 @@ function PhoneRoot({ go, saved }: { go: Go; saved: Saved | undefined }): ReactEl
     languages: { text: endonym(language) ?? t.deviceLanguage, tone: 'ash' },
     appearance: { text: t.appearanceValue.replace('{theme}', t.themes[themeId] ?? t.themes.blue), tone: 'ash' },
     adult: { text: adult ? t.adultShown : t.adultHidden, tone: 'ash' },
+    profiles: { text: profileName(profile, main), tone: 'ash' },
     about: { text: VERSION, tone: 'ash' },
   };
-  const lines = CATEGORIES.map((id) => {
+  const lines = shown.map((id) => {
     const v = values[id];
     return (
       <Line
@@ -189,15 +235,18 @@ function WideRoot({
   go,
   keep,
   saved,
+  shown,
 }: {
   go(section: CategoryId): Go;
   keep(section: CategoryId): (focus: string) => void;
   saved: Saved | undefined;
+  shown: readonly CategoryId[];
 }): ReactElement {
   const frame = useFrame();
   const u = frame.u;
   const t = useStrings(strings);
-  const [section, setSection] = useState<CategoryId>(saved?.section ?? 'sources');
+  const [chosen, setSection] = useState<CategoryId>(saved?.section ?? shown[0]!);
+  const section = shown.indexOf(chosen) >= 0 ? chosen : shown[0]!;
   const count = useSources((s) => s.entries.length);
   useInitialFocus(
     saved?.focus ? (section === 'sources' ? sourcesFocus(saved.focus, count) : saved.focus) : tabKey(section),
@@ -244,7 +293,7 @@ function WideRoot({
         </Text>
         <View style={{ flex: 1, flexDirection: 'row' }}>
           <TabColumn section={section}>
-            {CATEGORIES.map((id) => (
+            {shown.map((id) => (
               <Tab
                 key={id}
                 id={id}
@@ -385,6 +434,8 @@ function CategoryBody({
       return <AppearanceBody t={t} keep={keep} />;
     case 'adult':
       return <AdultBody t={t} />;
+    case 'profiles':
+      return <ProfilesBody t={t} go={go} />;
     case 'about':
       return <AboutBody t={t} />;
   }
@@ -602,51 +653,13 @@ function AdultBody({ t }: { t: SettingsStrings }): ReactElement {
       {ask ? (
         <PinDialog
           key={ask.title + String(ask.check === undefined)}
-          t={t}
-          ask={ask}
+          title={ask.title}
+          {...(ask.check !== undefined ? { check: ask.check } : {})}
+          onDone={ask.onDone}
           onClose={() => setAsk(undefined)}
         />
       ) : null}
     </View>
-  );
-}
-
-/** Asks for a PIN: the current one (`check`), or a new one (4 to 8 digits). */
-function PinDialog({ t, ask, onClose }: { t: SettingsStrings; ask: PinAsk; onClose(): void }): ReactElement {
-  const [value, setValue] = useState('');
-  const [error, setError] = useState<string | undefined>();
-  const submit = (): void => {
-    const v = value.trim();
-    if (ask.check !== undefined ? v !== ask.check : !/^\d{4,8}$/.test(v)) {
-      setError(ask.check !== undefined ? t.pinWrong : t.pinShape);
-      return;
-    }
-    onClose();
-    ask.onDone(v);
-  };
-  return (
-    <Dialog title={ask.title} focusKey="settings-pin-dialog" onClose={onClose} testID="settings-pin-dialog">
-      <TextField
-        label={t.pin}
-        value={value}
-        onChangeText={(v) => {
-          setValue(v.replace(/\D/g, '').slice(0, 8));
-          setError(undefined);
-        }}
-        secret
-        keyboard="numeric"
-        autoFocus
-        returnKeyType="done"
-        focusKey="pin-input"
-        testID="pin-input"
-        {...(error ? { error } : {})}
-        onSubmit={submit}
-      />
-      <Actions>
-        <Button primary label={t.pinOk} focusKey="pin-ok" testID="pin-ok" onPress={submit} />
-        <Button label={t.cancel} focusKey="pin-cancel" testID="pin-cancel" onPress={onClose} />
-      </Actions>
-    </Dialog>
   );
 }
 

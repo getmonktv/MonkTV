@@ -52,7 +52,8 @@ export type IconName =
   | 'sound-off'
   | 'link'
   | 'addon'
-  | 'phone';
+  | 'phone'
+  | 'profile';
 
 const HEART = 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z';
 const STAR = 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z';
@@ -326,6 +327,13 @@ function shapes(name: IconName, c: string): ReactElement {
         <>
           <Rect x={6.5} y={2.5} width={11} height={19} rx={2.5} />
           <Path d="M11 18.5h2" />
+        </>
+      );
+    case 'profile':
+      return (
+        <>
+          <Circle cx={12} cy={8} r={4} />
+          <Path d="M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5" />
         </>
       );
   }

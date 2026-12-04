@@ -78,8 +78,18 @@ Only by **package export conditions**, never by runtime checks on the platform o
   TV bundle carries the page and the module (`EXPO_PUBLIC_TV`, `tests/build-contents.mjs`); phone builds do not link
   the Kotlin (app.config.js). The dev server's `?phone=1` stands in for it in `phone-input.spec.ts`.
 - **Titles that no catalog knows** (home videos, provider-only series) are not shown.
-- **User state** (progress, watched, favourites, last used `{sourceId, key, group}`, taken off Continue watching until
-  played again) is owned by the app, keyed by
+- **Profiles** (`state/profiles.ts`, kv `app:profiles`, on the device only): up to 6, each a name, a colour (the avatar
+  is its initial on it), an optional PIN (asked before it opens, at start too, and before its Settings page opens from
+  another profile) and a kids flag (no adult content; Settings shows only Profiles; Live's, the Guide's and Home's
+  Get started source buttons hide). "Who's watching?" (`shell/Profiles.tsx`) takes the sections' place at start when
+  there is more than one, and from Settings › Profiles › Switch profile (Back or ✕ keeps the one in use). Switching
+  reads the profile's user state (`user.open`: what was pending is written to the old one first; a read overtaken by a
+  later switch is dropped), locks adult content again behind its PIN and starts every section over (`nav.restart`,
+  roots keep only their `type`) before the picker closes. Sources, settings, Home's rows and the theme belong to the
+  device. The first profile, `main`, keeps the single user's `app:user` and `app:search:recent` as they were (nothing
+  copied); the others use `app:user:<id>` and `app:search:recent:<id>`, deleted with the profile.
+- **User state** (per profile: progress, watched, favourites, last used `{sourceId, key, group}`, taken off Continue
+  watching until played again) is owned by the app, keyed by
   title or episode (`tmdb:movie:603`, `tmdb:tv:1399:2:5`) or channel (`live:<source>:<channel>`), and keeps a small
   title snapshot so Home renders without catalog requests. A watched episode keeps the one after it (`next`: season,
   episode, air date), looked up in the catalog (`episodeAfter`, metadata only) once per playback when it ends or
@@ -120,7 +130,8 @@ Only by **package export conditions**, never by runtime checks on the platform o
   the segment's end. Credits with a next episode open Up Next with `offerNext('credits')` instead (Back hides it and the
   episode plays on); without one, Skip credits. Settings › Skip intros and recaps (off by default) skips those while
   playing, once each per playback.
-- **Adult content** is hidden unless the user shows it (behind an optional PIN, locked again at every start): Xtream
+- **Adult content** is hidden unless the user shows it (behind an optional PIN, locked again at every start and profile
+  switch; always hidden on a kids profile, `adultShown`): Xtream
   and Stalker flags, playlist groups or channels named so (`m3u/parse.ts` ADULT_RE), and Stremio add-ons whose
   manifest says so (`Source.adult()`, left out of `sources.enabled()`).
 - **Live**: channels from every enabled source that has them; the guide from `source.guide()`. Phones and TVs play a

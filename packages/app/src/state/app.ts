@@ -6,13 +6,17 @@ import { playback } from '@monktv/player';
 import { addSource, openSource, removeSource } from '@monktv/sources';
 import { createCatalog, type Catalog, type CatalogStore, type Row, type Title } from '@monktv/catalog';
 import { config } from '../config';
+import { createProfiles, userKey } from './profiles';
 import { createSettings, orderNames } from './settings';
 import { createSources } from './sources';
 import { syncLauncher } from './launcher';
 import { createUser } from './user';
 
 export const settings = createSettings(platform.kv, (p) => playback.setPreferences(p), platform.locale);
+export const profiles = createProfiles(platform.kv);
 export const user = createUser(platform.kv);
+/** Adult content shows: the user turned it on (behind the PIN) and the profile is not a kids one. */
+export const adultShown = (): boolean => settings.getState().showAdult && !profiles.now().kids;
 export const sources = createSources(
   platform.kv,
   { addSource, openSource, removeSource },
@@ -20,7 +24,7 @@ export const sources = createSources(
     playback,
     visible: () => platform.visible,
     onVisibility: (h) => platform.onVisibility(h),
-    hideAdult: () => !settings.getState().showAdult,
+    hideAdult: () => !adultShown(),
     removed: (id) => settings.forgetSource(id),
   },
 );
@@ -101,7 +105,13 @@ export function startApp(): Promise<void> {
   if (started) return started;
   started = (async () => {
     preread = platform.kv.get('catalog').catch(() => undefined);
-    await Promise.all([settings.load(), user.load(), sources.load(), loadHeroes(), loadGetStarted()]);
+    await Promise.all([
+      settings.load(),
+      profiles.load().then(() => user.open(userKey(profiles.getState().current))),
+      sources.load(),
+      loadHeroes(),
+      loadGetStarted(),
+    ]);
     const hasSource = (n: number): void => {
       if (n) endGetStarted();
     };
@@ -134,6 +144,17 @@ function warmHome(catalog: Catalog): void {
   for (const r of rows) if (!r.cached()) r.load(1, never).catch(() => undefined);
   const first = rows.map((r) => r.cached()).find((t) => !!t && t.length > 0);
   if (first) platform.prefetchImages(first.slice(0, 8).flatMap((t) => (t.poster ? [t.poster] : [])));
+}
+
+/** Another profile becomes the one in use: its data is read, and adult content locks again behind its PIN. `restart`
+ *  (the screens starting over) runs once the data is in, before the picker closes. */
+export async function switchProfile(id: string, restart?: () => void): Promise<void> {
+  if (!profiles.getState().list.some((p) => p.id === id)) return;
+  if (id !== profiles.getState().current && settings.getState().pin && settings.getState().showAdult)
+    settings.update({ showAdult: false });
+  await user.open(userKey(id));
+  restart?.();
+  profiles.use(id);
 }
 
 const opened = new Map<string, Title>();

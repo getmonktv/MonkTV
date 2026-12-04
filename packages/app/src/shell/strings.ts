@@ -12,6 +12,24 @@ interface InUseStrings {
   hint: string;
 }
 
+/** The profile picker. `enter` takes {name}. */
+interface ProfileStrings {
+  title: string;
+  main: string;
+  kids: string;
+  locked: string;
+  enter: string;
+}
+
+/** The PIN dialog (a profile's, adult content's). */
+interface PinStrings {
+  label: string;
+  ok: string;
+  cancel: string;
+  wrong: string;
+  shape: string;
+}
+
 /** `tabs`: the short names under a phone's bottom tabs. `back` and `close`: the header buttons (a11y).
  *  `searchEverything`: the global Search (the phone bar's round button, the rail's label). `sheetHint`: a sheet's
  *  grabber (a11y hint). */
@@ -29,6 +47,8 @@ export const shellStrings: Dict<{
   /** The search field's microphone: its label, the placeholder while it listens, and why it gave no words. */
   voice: { label: string; listening: string; denied: string; noSpeech: string; failed: string };
   inUse: InUseStrings;
+  profiles: ProfileStrings;
+  pin: PinStrings;
 }> = {
   en: {
     sections: {
@@ -75,6 +95,14 @@ export const shellStrings: Dict<{
       cancel: 'Cancel',
       hint: 'You can turn this check off in Settings › Playback.',
     },
+    profiles: {
+      title: 'Who’s watching?',
+      main: 'Me',
+      kids: 'Kids',
+      locked: 'Locked with a PIN',
+      enter: 'PIN of {name}',
+    },
+    pin: { label: 'PIN', ok: 'OK', cancel: 'Cancel', wrong: 'That PIN is not right.', shape: 'Use 4 to 8 digits.' },
   },
   it: {
     sections: {
@@ -121,5 +149,13 @@ export const shellStrings: Dict<{
       cancel: 'Annulla',
       hint: 'Puoi disattivare questo controllo in Opzioni › Riproduzione.',
     },
+    profiles: {
+      title: 'Chi guarda?',
+      main: 'Io',
+      kids: 'Bambini',
+      locked: 'Protetto da PIN',
+      enter: 'PIN di {name}',
+    },
+    pin: { label: 'PIN', ok: 'OK', cancel: 'Annulla', wrong: 'Il PIN non è corretto.', shape: 'Usa da 4 a 8 cifre.' },
   },
 };

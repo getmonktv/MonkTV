@@ -308,14 +308,14 @@ test('S7. parental PIN: adult content needs the PIN to show', async ({ page }) =
   await page.getByTestId('pin-ok').click();
   await expect(page.getByTestId('settings-pin')).toContainText('Change the PIN');
   await page.getByTestId('settings-adult').click();
-  await expect(page.getByTestId('settings-pin-dialog')).toBeVisible();
+  await expect(page.getByTestId('pin-dialog')).toBeVisible();
   await page.getByTestId('pin-input').fill('1111');
   await page.getByTestId('pin-ok').click();
-  await expect(page.getByTestId('settings-pin-dialog')).toContainText('That PIN is not right.');
+  await expect(page.getByTestId('pin-dialog')).toContainText('That PIN is not right.');
   await shot(page, 'S7-pin-wrong');
   await page.getByTestId('pin-input').fill('2468');
   await page.getByTestId('pin-ok').click();
-  await expect(page.getByTestId('settings-pin-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('pin-dialog')).toHaveCount(0);
   await expect(page.getByTestId('settings-adult')).toHaveAttribute('aria-checked', 'true');
   // Locked again after a restart.
   await page.reload();

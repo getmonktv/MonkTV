@@ -10,7 +10,7 @@ import { formatNumber, formatTime, plural, useLang, useStrings, type Lang } from
 import { nav } from '../../nav';
 import { player, playStrings, usePlay, usePlayback, useWaiting, type PlayMessage, type Playing } from '../../play';
 import { platform, Gradient } from '../../platform';
-import { sources, user, useUser } from '../../state';
+import { sources, user, useProfile, useUser } from '../../state';
 import {
   Chip,
   EmptyState,
@@ -573,6 +573,7 @@ export function GroupSheet({
   const u = useUi();
   const sz = sizes(u);
   const t = useStrings(strings);
+  const kids = !!useProfile().kids;
   const [q, setQ] = useState('');
   const shown = useMemo(() => matchGroups(entries, q), [entries, q]);
   const focus = useMemo(() => createListFocus('group'), []);
@@ -641,7 +642,7 @@ export function GroupSheet({
           </Pressable>
         </View>
       )}
-      {sid ? (
+      {sid && !kids ? (
         <Pressable
           onPress={() => {
             onClose();
@@ -676,6 +677,8 @@ export function EmptyLive({
   testID: string;
 }): ReactElement {
   const { u, top, bottom } = useFrame();
+  // A kids profile adds no source.
+  const kids = !!useProfile().kids;
   useInitialFocus('live-add');
   return (
     <View
@@ -691,13 +694,17 @@ export function EmptyLive({
         icon={icon}
         title={title}
         body={body}
-        action={{
-          label: addSource,
-          icon: 'plus',
-          focusKey: 'live-add',
-          testID: 'live-add',
-          onPress: () => openSettings({ page: 'add' }),
-        }}
+        {...(kids
+          ? {}
+          : {
+              action: {
+                label: addSource,
+                icon: 'plus' as const,
+                focusKey: 'live-add',
+                testID: 'live-add',
+                onPress: () => openSettings({ page: 'add' }),
+              },
+            })}
       />
     </View>
   );

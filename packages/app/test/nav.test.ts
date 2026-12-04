@@ -115,4 +115,30 @@ describe('nav stack', () => {
     nav.reset('search');
     expect(nav.getState().last).toBe('reset');
   });
+
+  it('restart: every section back to its root with new keys, Home shown, the sections kept in their order', () => {
+    const nav = createNav('home');
+    nav.push('title', { id: 'tmdb:movie:1' });
+    nav.select('guide');
+    nav.push('player');
+    const before = nav.getState();
+    nav.restart();
+    const s = nav.getState();
+    expect(s.section).toBe('home');
+    expect(Object.keys(s.stacks).sort()).toEqual(['guide', 'home']);
+    expect(s.stacks.home!.map((e) => e.screen)).toEqual(['home']);
+    expect(s.stacks.guide!.map((e) => e.screen)).toEqual(['guide']);
+    expect(s.stacks.home![0]!.key).not.toBe(before.stacks.home![0]!.key);
+    expect(s.recent).toEqual(['home', 'guide']);
+  });
+
+  it("restart: a root keeps its section's type but not the rest (the other profile's search text)", () => {
+    const nav = createNav('home');
+    nav.reset('search', { q: 'matrix' });
+    nav.select('browse', { type: 'movie', genre: 28 });
+    nav.restart();
+    const s = nav.getState();
+    expect(s.stacks.search![0]!.params).toEqual({});
+    expect(s.stacks['browse:movie']![0]!.params).toEqual({ type: 'movie' });
+  });
 });

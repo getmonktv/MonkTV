@@ -25,6 +25,7 @@ import {
   rememberHero,
   sources,
   useCatalog,
+  useProfile,
   user,
   useSettings,
   useSources,
@@ -137,10 +138,12 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   const entries = useUser((s) => s.entries);
   const cont = useMemo(() => user.continueWatching(), [entries]);
   const favs = useMemo(() => user.favouriteChannels(), [entries]);
-  // Get started: no source yet, and the card was never done with (a source existed once, or "Not now").
+  // Get started: no source yet, and the card was never done with (a source existed once, or "Not now"). Never on a kids
+  // profile: it cannot add sources.
   const noSource = useSources((s) => !s.entries.length);
+  const kids = !!useProfile().kids;
   const [later, setLater] = useState(false);
-  const start = noSource && !later && !getStartedDone();
+  const start = noSource && !later && !kids && !getStartedDone();
 
   // ── Rows in the user's order ──
   const builtIn = useMemo(() => new Map(catalog.rows().map((r) => [r.id, r])), [catalog]);

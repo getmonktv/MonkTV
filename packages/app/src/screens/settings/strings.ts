@@ -3,7 +3,25 @@ import type { SourceKind } from '@monktv/sources';
 import type { SyncFailure } from '../../state/sources';
 import type { AddErrorKey, AddKind, MediaLang } from './model';
 
-export type CategoryId = 'sources' | 'home' | 'playback' | 'languages' | 'appearance' | 'adult' | 'about';
+export type CategoryId = 'sources' | 'home' | 'playback' | 'languages' | 'appearance' | 'adult' | 'profiles' | 'about';
+
+/** Settings › Profiles. `removeTitle` takes {name}. */
+export interface ProfilesStrings {
+  note: string;
+  switchTo: string;
+  add: string;
+  newTitle: string;
+  inUse: string;
+  name: string;
+  color: string;
+  kids: string;
+  kidsNote: string;
+  kidsInUse: string;
+  pinNote: string;
+  remove: string;
+  removeTitle: string;
+  removeBody: string;
+}
 /** Original languages a custom row can filter by (ISO 639-1). */
 export type RowLang = 'it' | 'en' | 'es' | 'fr' | 'de' | 'ja' | 'ko' | 'hi' | 'zh' | 'pt' | 'tr';
 
@@ -131,11 +149,9 @@ export interface SettingsStrings {
   pinRemove: string;
   pinEnter: string;
   pinNew: string;
-  pinOk: string;
-  pinWrong: string;
-  pinShape: string;
   pinSaved: string;
   pinRemoved: string;
+  profiles: ProfilesStrings;
   // About
   version: string;
   privacy: string;
@@ -234,6 +250,7 @@ export const strings: Dict<SettingsStrings> = {
       languages: 'Languages',
       appearance: 'Appearance',
       adult: 'Adult content',
+      profiles: 'Profiles',
       about: 'About',
     },
     sourcesNone: 'None',
@@ -384,11 +401,24 @@ export const strings: Dict<SettingsStrings> = {
     pinRemove: 'Remove the PIN',
     pinEnter: 'Type the PIN',
     pinNew: 'Choose a PIN (4 to 8 digits)',
-    pinOk: 'OK',
-    pinWrong: 'That PIN is not right.',
-    pinShape: 'Use 4 to 8 digits.',
     pinSaved: 'PIN saved',
     pinRemoved: 'PIN removed',
+    profiles: {
+      note: 'Each profile has its own Continue watching, watched titles and favourites. Sources and settings are shared by the whole device.',
+      switchTo: 'Switch profile',
+      add: 'Add a profile',
+      newTitle: 'New profile',
+      inUse: 'In use',
+      name: 'Name',
+      color: 'Colour',
+      kids: 'Kids profile',
+      kidsNote: 'No adult content; Settings shows only Switch profile.',
+      kidsInUse: 'Switch to another profile to change this one.',
+      pinNote: 'Asked before this profile opens.',
+      remove: 'Remove this profile',
+      removeTitle: 'Remove {name}?',
+      removeBody: 'Its Continue watching, watched titles and favourites are deleted from this device.',
+    },
     version: 'Version {v}',
     privacy: 'Your sources, sign-ins and links stay on this device.',
     catalogSection: 'Catalogue',
@@ -509,6 +539,7 @@ export const strings: Dict<SettingsStrings> = {
       languages: 'Lingue',
       appearance: 'Aspetto',
       adult: 'Contenuti per adulti',
+      profiles: 'Profili',
       about: 'Informazioni',
     },
     sourcesNone: 'Nessuna',
@@ -660,11 +691,24 @@ export const strings: Dict<SettingsStrings> = {
     pinRemove: 'Rimuovi il PIN',
     pinEnter: 'Scrivi il PIN',
     pinNew: 'Scegli un PIN (da 4 a 8 cifre)',
-    pinOk: 'OK',
-    pinWrong: 'Il PIN non è corretto.',
-    pinShape: 'Usa da 4 a 8 cifre.',
     pinSaved: 'PIN salvato',
     pinRemoved: 'PIN rimosso',
+    profiles: {
+      note: 'Ogni profilo ha i suoi Continua a guardare, titoli visti e preferiti. Fonti e opzioni sono condivise da tutto il dispositivo.',
+      switchTo: 'Cambia profilo',
+      add: 'Aggiungi un profilo',
+      newTitle: 'Nuovo profilo',
+      inUse: 'In uso',
+      name: 'Nome',
+      color: 'Colore',
+      kids: 'Profilo bambini',
+      kidsNote: 'Niente contenuti per adulti; Opzioni mostra solo Cambia profilo.',
+      kidsInUse: 'Passa a un altro profilo per modificare questo.',
+      pinNote: 'Chiesto prima di aprire questo profilo.',
+      remove: 'Rimuovi questo profilo',
+      removeTitle: 'Rimuovere {name}?',
+      removeBody: 'I suoi Continua a guardare, titoli visti e preferiti vengono cancellati da questo dispositivo.',
+    },
     version: 'Versione {v}',
     privacy: 'Fonti, dati di accesso e link restano su questo dispositivo.',
     catalogSection: 'Catalogo',

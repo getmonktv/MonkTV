@@ -15,7 +15,7 @@ import { formatTime, plural, useLang, useStrings, type Lang } from '../../i18n';
 import { nav, type Params } from '../../nav';
 import { player, playStrings } from '../../play';
 import { cachedRows } from '../home/model';
-import { openTitle, useCatalog, useSources } from '../../state';
+import { openTitle, profiles, recentKey, useCatalog, useSources } from '../../state';
 import { liveChoice, nowSec, startLive, useLive, useNow } from '../live/data';
 import {
   matchChannels,
@@ -75,11 +75,15 @@ const SIDE = 'search-side';
 const GRID = 'search-t';
 const RECENT = 'search-r';
 
-/** Recent searches, kept in kv. */
-const recent = createRecent(platform.kv);
+/** Recent searches, kept in kv: the profile in use's own (read again when the screen opens for another profile). */
+const recent = createRecent(platform.kv, () => recentKey(profiles.getState().current));
 
-/** The last answer, so Back from a title shows the same grid at once (and the saved focus finds its cell). */
+/** The last answer, so Back from a title shows the same grid at once (and the saved focus finds its cell). Another
+ *  profile starts without it. */
 let lastResult: { catalog: Catalog; q: string; titles: Title[] } | undefined;
+profiles.subscribe((s, was) => {
+  if (s.current !== was.current) lastResult = undefined;
+});
 
 interface Saved {
   q: string;
