@@ -54,7 +54,8 @@ export async function kvSet(id: string, name: string, value: unknown): Promise<v
 }
 
 /** Weight of a stored page: about 1000 rows of a list (a row weighs 1 by default). Every kv value is one JSON text,
- *  made and read in one task: a whole list of 30k movies held a slow TV for seconds, a page takes a few milliseconds. */
+ *  made and read in one task: a list of hundreds of thousands of rows was one task of over a second at 6x CPU
+ *  throttle (seconds on an old TV); a page takes a few milliseconds. */
 const PAGE = 1000;
 /** Where a list is (under `<name>#`): generation `g` keeps its `n` pages in slot g % 2 (`<name>#<slot>.<i>`); `n` is
  *  absent before the first complete write. The other slot may still hold `o` pages of a write that did not finish. */
@@ -72,8 +73,13 @@ export async function kvGetRows<T>(id: string, name: string): Promise<T[] | unde
   const tick = pacer(new AbortController().signal);
   for (;;) {
     const p = await platform.kv.get<Pages>(pagesKey(id, name));
-    // Lists stored whole before they were paged: read until the next sync pages them.
-    if (!p || p.n === undefined) return kvGet<T[]>(id, name);
+    if (!p || p.n === undefined) {
+      // A list stored whole before lists were paged: read until the next sync pages it (and deletes it).
+      const whole = await kvGet<T[]>(id, name);
+      const now = await platform.kv.get<Pages>(pagesKey(id, name));
+      if (!now || now.n === undefined) return whole;
+      continue;
+    }
     let rows: T[] | undefined = [];
     for (let i = 0; rows && i < p.n; i++) {
       await tick();
@@ -89,7 +95,9 @@ export async function kvGetRows<T>(id: string, name: string): Promise<T[] | unde
 
 /** Stores a list page by page with yields between; `weight` sizes a row that is bigger than most (one with many
  *  programmes or episodes). The new pages go to the slot not in use and the list switches to them only once all are
- *  written, so a write that is aborted or fails keeps the previous list whole. */
+ *  written, so a write that is aborted or fails keeps the previous list whole; the list is stored twice until then.
+ *  One write of a list at a time: a source has one sync per app. Two tabs syncing the same source at the same moment
+ *  are not guarded and could mix their pages. */
 export async function kvSetRows<T>(
   id: string,
   name: string,

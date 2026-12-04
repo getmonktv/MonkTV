@@ -309,15 +309,13 @@ export async function getJsonItems(url: string, o: GetOptions, onItem: (item: un
   const items = jsonItems(onItem);
   const dec = new TextDecoder('utf-8');
   const tick = pacer(o.signal);
-  let any = false;
   try {
     for (let c = await res.body.read(); c; c = await res.body.read()) {
-      any = true;
       items.write(dec.decode(c, { stream: true }));
       await tick();
     }
     items.write(dec.decode());
-    return any && items.end();
+    return items.end();
   } catch (e) {
     res.body.cancel();
     if (e instanceof SourceError || o.signal.aborted) throw o.signal.aborted ? abortError() : e;
@@ -327,7 +325,9 @@ export async function getJsonItems(url: string, o: GetOptions, onItem: (item: un
 
 // Where jsonItems is in the text.
 const START = 0; // before the top-level value
-const SCALAR = 1; // the top-level value is not a container: kept whole, checked at the end, no items
+const SCALAR = 1; // the top-level value is not a container (a panel's `null`): kept, checked at the end, no items
+/** A top-level value that is not a list is short; a longer one is not an answer of a list (an HTML page, say). */
+const SCALAR_MAX = 1024;
 const FIRST = 2; // after '[' or '{': an item, a key or the close
 const KEY = 3; // after ',' in an object
 const COLON = 4; // after a key
@@ -344,6 +344,7 @@ const DONE = 8; // after the close: whitespace only
  */
 function jsonItems(onItem: (item: unknown) => void): { write(s: string): void; end(): boolean } {
   let state = START;
+  let scalar = 0; // characters of a top-level value that is not a container
   let object = false; // the top-level value is an object
   let key = false; // the token is a key
   let depth = 0; // open brackets inside the token
@@ -411,6 +412,7 @@ function jsonItems(onItem: (item: unknown) => void): { write(s: string): void; e
   const write = (s: string): void => {
     const n = s.length;
     if (state === SCALAR) {
+      if ((scalar += s.length) > SCALAR_MAX) bad();
       parts.push(s);
       return;
     }
@@ -430,8 +432,10 @@ function jsonItems(onItem: (item: unknown) => void): { write(s: string): void; e
       }
       if (state === START) {
         if (c !== 91 && c !== 123) {
+          // Only what can start a JSON value: anything else fails at its first byte and the body is cancelled.
+          if (c !== 34 && c !== 45 && !(c >= 48 && c <= 57) && c !== 116 && c !== 102 && c !== 110) bad();
           state = SCALAR;
-          parts.push(s.slice(i));
+          write(s.slice(i));
           return;
         }
         object = c === 123;

@@ -614,6 +614,16 @@ describe('stored lists', () => {
     await removeSource(id);
   });
 
+  it('a list stored whole before lists were paged is read until the next write pages it', async () => {
+    const id = 'src_rows_legacy';
+    await platform.kv.set(`src:${id}:l`, rows(1200));
+    expect(await kvGetRows(id, 'l')).toEqual(rows(1200));
+    await kvSetRows(id, 'l', rows(10, 'b'), signal());
+    expect(await kvGetRows(id, 'l')).toEqual(rows(10, 'b'));
+    expect(await platform.kv.get(`src:${id}:l`)).toBeUndefined();
+    await removeSource(id);
+  });
+
   it('a shorter list leaves no page of the longer one', async () => {
     const id = 'src_rows_shorter';
     await kvSetRows(id, 'l', rows(2500), signal());
