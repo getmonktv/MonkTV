@@ -31,6 +31,7 @@ import {
   getCurrentFocusKey,
   setFocus,
   useUi,
+  tint,
   veil,
   type GridCellArgs,
   type ListFocus,
@@ -623,12 +624,12 @@ function DayCell({
         justifyContent: 'center',
         paddingHorizontal: u.px(16),
         borderRadius: u.radius.panel,
-        backgroundColor: on ? color.bone : focused ? veil(0.1) : 'transparent',
+        backgroundColor: on ? tint(focused ? 0.2 : 0.16) : focused ? veil(0.1) : 'transparent',
       }}
       testID={`ov-day-${pos}`}
       aria-selected={on}
     >
-      <Text variant="caption" numberOfLines={1} style={{ color: on ? color.ink : color.bone, fontWeight: '600' }}>
+      <Text variant="caption" numberOfLines={1} style={{ color: on ? color.accent : color.bone, fontWeight: '600' }}>
         {label}
       </Text>
       <Ring u={u} radius={u.radius.panel} on={focused} />

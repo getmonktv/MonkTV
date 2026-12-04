@@ -21,6 +21,7 @@ import {
   createListFocus,
   themed,
   useUi,
+  surface,
   veil,
   type Ui,
 } from '../../ui';
@@ -307,7 +308,7 @@ function Panel({
   const box = {
     padding: s.gap,
     borderRadius: u.radius.panel,
-    backgroundColor: color.stone,
+    ...surface(),
   };
   if (guide === undefined)
     return (

@@ -35,6 +35,7 @@ import {
   themed,
   usePress,
   useUi,
+  tint,
   veil,
   type GridCellArgs,
   type Ui,
@@ -680,16 +681,16 @@ function SearchEntry({
           paddingLeft: u.px(20),
           paddingRight: u.px(12),
           borderRadius: u.radius.pill,
-          backgroundColor: focused ? veil(0.12) : active ? veil(0.06) : 'transparent',
+          backgroundColor: active ? tint(focused ? 0.16 : 0.12) : focused ? veil(0.12) : 'transparent',
         }}
       >
-        <Icon name="search" size={u.px(28)} color={focused || active ? color.bone : color.ash} />
+        <Icon name="search" size={u.px(28)} color={active ? color.accent : focused ? color.bone : color.ash} />
         <Text
           variant="body"
           numberOfLines={1}
           style={{
             marginLeft: u.px(14),
-            color: focused || active ? color.bone : color.ash,
+            color: active ? color.accent : focused ? color.bone : color.ash,
             fontWeight: active ? '700' : '400',
           }}
         >
@@ -817,25 +818,16 @@ const Entry = memo(function Entry({
           paddingLeft: inset,
           paddingRight: u.px(12),
           borderRadius: u.radius.pill,
-          backgroundColor: focused ? veil(0.12) : 'transparent',
+          backgroundColor: active ? tint(focused ? 0.16 : 0.12) : focused ? veil(0.12) : 'transparent',
         }}
       >
-        {active ? (
-          <View
-            style={{
-              position: 'absolute',
-              left: u.px(6),
-              width: u.px(6),
-              height: u.px(6),
-              borderRadius: u.radius.pill,
-              backgroundColor: color.bone,
-            }}
-          />
-        ) : null}
         <Text
           variant="body"
           numberOfLines={1}
-          style={{ color: focused || active ? color.bone : color.ash, fontWeight: active ? '700' : '400' }}
+          style={{
+            color: active ? color.accent : focused ? color.bone : color.ash,
+            fontWeight: active ? '700' : '400',
+          }}
         >
           {name}
         </Text>

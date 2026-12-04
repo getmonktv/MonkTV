@@ -41,6 +41,8 @@ import {
   toast,
   usePalette,
   useUi,
+  tint,
+  surface,
   veil,
   type Tone,
   type Ui,
@@ -225,7 +227,7 @@ export function LiveBar({
             marginHorizontal: 8,
             paddingHorizontal: 14,
             borderRadius: u.radius.pill,
-            backgroundColor: color.stone,
+            ...surface(color, true),
           }}
           testID={`${prefix}-groups`}
         >
@@ -458,7 +460,7 @@ export const ChannelCell = memo(function ChannelCell({
             bottom: sz.row * 0.2,
             width: Math.max(3, u.px(4)),
             borderRadius: 4,
-            backgroundColor: color.bone,
+            backgroundColor: color.accent,
           }}
         />
       ) : null}
@@ -512,7 +514,7 @@ export const RailCell = memo(function RailCell({
           paddingLeft: sz.pad + (entry.indent ? (u.stacked ? 16 : u.px(24)) : 0),
           paddingRight: sz.pad,
           borderRadius: sz.radius,
-          backgroundColor: focused ? veil(0.1) : selected ? veil(0.05) : 'transparent',
+          backgroundColor: selected ? tint(focused ? 0.16 : 0.12) : focused ? veil(0.1) : 'transparent',
         },
         moved,
       ]}
@@ -528,18 +530,22 @@ export const RailCell = memo(function RailCell({
             bottom: sz.railRow * 0.25,
             width: Math.max(3, u.px(4)),
             borderRadius: 4,
-            backgroundColor: color.bone,
+            backgroundColor: color.accent,
           }}
         />
       ) : null}
       {entry.kind === 'search' ? (
         <View style={{ marginRight: u.stacked ? 10 : u.px(16) }}>
-          <Icon name="search" size={u.stacked ? 18 : u.px(28)} color={selected || focused ? color.bone : color.ash} />
+          <Icon
+            name="search"
+            size={u.stacked ? 18 : u.px(28)}
+            color={selected ? color.accent : focused ? color.bone : color.ash}
+          />
         </View>
       ) : null}
       <Text
         variant="body"
-        tone={selected || focused ? 'bone' : 'ash'}
+        tone={selected ? 'accent' : focused ? 'bone' : 'ash'}
         numberOfLines={1}
         style={{ flex: 1, fontWeight: selected ? '700' : '500' }}
       >

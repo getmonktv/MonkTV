@@ -44,7 +44,6 @@ import {
   Sheet,
   atRest,
   cardSize,
-  color,
   doesFocusableExist,
   Text,
   getCurrentFocusKey,
@@ -55,7 +54,7 @@ import {
   type CardItem,
   type CardShape,
   useChrome,
-  veil,
+  surface,
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { openSettings } from '../../shell/sections';
@@ -767,9 +766,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
               style={{
                 padding: u.stacked ? 20 : u.px(40),
                 borderRadius: u.radius.panel,
-                backgroundColor: color.stone,
-                borderWidth: 1,
-                borderColor: veil(0.08),
+                ...surface(),
               }}
               testID="home-start"
             />

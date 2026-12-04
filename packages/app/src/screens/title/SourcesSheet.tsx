@@ -22,6 +22,7 @@ import {
   doesFocusableExist,
   getCurrentFocusKey,
   setFocus,
+  surface,
   toast,
   useUi,
   type Ui,
@@ -62,13 +63,14 @@ const Item = memo(function Item({
   return (
     <Focusable
       focusKey={focusKey}
-      ringRadius={u.radius.poster}
+      ringRadius={u.radius.panel}
       testID={focusKey}
       label={c.label}
       onPress={() => (reason ? toast(reason, 'error') : onPick())}
+      focusStyle={{ backgroundColor: color.cardFocus }}
       style={{
-        backgroundColor: color.stone,
-        borderRadius: u.radius.poster,
+        ...surface(color, true),
+        borderRadius: u.radius.panel,
         padding: u.stacked ? 12 : u.px(20),
         marginBottom: u.stacked ? 8 : u.px(14),
       }}

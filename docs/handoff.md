@@ -308,6 +308,11 @@ reuse was never measured on Tizen or webOS.
 
 ## Open decisions for the owner
 
+- **Look**: the app is restyled "dark premium" (Navy + Gold by default; Settings › Appearance has the theme and the
+  accent). Checked on screenshots in Chromium at 1920×1080 (keys), 1440×900 and 390×844 in Navy, OLED and Light with
+  several accents; not yet on a real TV, iPhone or Android device. On a TV check that the thin ring reads from the sofa
+  and that the glows show no banding on 8-bit panels.
+
 - **App id** `tv.monk.app` (Android, iOS, webOS; Tizen `tvmonkapp0.MonkTV`) is a placeholder. Settle it before the
   first release: changing it later loses user data.
 - **TMDB terms** (the bundled key stays, with the user's own as an option, as in ARVIO and Nuvio): the free API is non-commercial and needs attribution (Settings shows a text line; the logo rules

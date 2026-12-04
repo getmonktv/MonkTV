@@ -29,6 +29,7 @@ import {
   toast,
   useUi,
   type Ui,
+  surface,
   veil,
 } from '../../ui';
 import { shellStrings } from '../../shell/strings';
@@ -196,7 +197,7 @@ const SourceRow = memo(function SourceRow({
         minHeight: u.stacked ? 64 : u.px(104),
         marginBottom: st.line.marginBottom,
         borderRadius: u.radius.panel,
-        backgroundColor: color.stone,
+        ...surface(color, true),
       }}
     >
       <Focusable
@@ -884,7 +885,7 @@ const GroupCell = memo(function GroupCell({
         alignItems: 'center',
         paddingHorizontal: pad,
         borderRadius: u.radius.panel,
-        backgroundColor: color.stone,
+        ...surface(color, true),
       }}
     >
       <View style={{ flex: 1, minWidth: 0 }}>

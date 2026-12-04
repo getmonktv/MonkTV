@@ -277,10 +277,19 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   `save(state)` (restore state lives in the nav entry) and `top`. Only the top screen is mounted, except on devices
   with the iOS edge swipe (`look.edgeSwipe`): there the Stack keeps the page below inside `<Activity mode="hidden">`
   (state kept, effects off) so it can follow the finger; `top` is false for it. A screen's box starts after the rail.
-- **Themes** (Blue, OLED, Light): the `color` palette is swapped in place and the app tree remounts once under a key
-  (stores, nav and player are module state; the video never moves). The `media` palette keeps video and artwork
-  surfaces dark in Light, where titles show as text instead of TMDB's white logos. `platform.setAppearance` makes the
-  system bars, keyboard and glass follow the theme.
+- **Themes and accents** (Navy, OLED, Light × Gold, Blue, Violet, Green, Rose, Orange; default Navy + Gold, device
+  settings `theme` and `accent`): `ui/theme.ts` builds one `Palette` from the theme and the accent's tone for it (a
+  darker tone on Light, so every pair passes WCAG: `theme.test.ts` checks every theme × accent). The style is "dark
+  premium": a page with soft radial glows (`PageGlow`, three static gradients under each page, clipped), cards and lines
+  as a translucent fill with a light from the top and a hairline edge (`surface()`, `panelLight()`: gradients, never
+  backdrop blur), large radii, one accent for primary actions (`accentFill()`, lit pill with a soft `glow()`),
+  selection (an accent tint, accent text and an accent bar) and progress; everything else is grey-blue (`bone`, `ash`),
+  section captions are the spaced upper-case `label` type. The focus is a thin accent ring with a soft glow (`Ring`,
+  test id `ring`; no glow on `lowEnd`), a lighter card and a 3 % growth (5 % for cards). A change swaps `color` in
+  place and the app tree remounts once under a key (stores, nav and player are module state; the video never moves).
+  The `media` palette (Navy with the same accent) keeps video and artwork surfaces dark in Light, where titles show as
+  text instead of TMDB's white logos. `platform.setAppearance` makes the system bars, keyboard and glass follow the
+  theme; system chrome (iOS glass, Material bars and switches) keeps its look and takes the accent.
 - **Motion**: one kit (`platform.animation`: CSS on the DOM, `Animated` with the native driver on native). Only
   opacity and transform, 300 ms or less, enter-only (popping and closing are instant, nothing waits on an animation);
   off on `lowEnd` and with Animations off in Settings; reduced motion keeps fades of 200 ms or less, with no movement
@@ -337,7 +346,7 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   `tests/jellyfin-mock` and `tests/trackers-mock` (Trakt and SIMKL, with synthetic app keys): every kind of source
   added by hand and played (Stalker only in unit tests). The skip segment databases are refused unless a test answers
   them (`mockSegments`).
-  `MONKTV_E2E_THEME=blue|oled|light` runs any spec in that theme (shots carry its name); YouTube is a local stub
+  `MONKTV_E2E_THEME=blue|oled|light` and `MONKTV_E2E_ACCENT=gold|blue|…` run any spec in that look (shots carry it); YouTube is a local stub
   (`/youtube/iframe_api` of the IPTV mock, `trailer.spec.ts`), blocked everywhere else.
 - `pnpm e2e:vidaa`: the VIDAA build, served as built, with a VIDAA U6 user agent, by remote key codes (`vidaa.spec.ts`).
 - `pnpm perf`: the webOS build (Chrome/68 user agent: slow TV) at CPU throttle 1×, 6×, 20× against the mock at scale
