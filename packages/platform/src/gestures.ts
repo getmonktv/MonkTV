@@ -1,8 +1,9 @@
-// The player's touch gestures (phones, tablets, touch browsers): taps, double taps, a held finger and vertical slides on
-// one view. Only touch builds import this file: Tizen, webOS and native TV builds carry none of it.
-import { useEffect, useMemo, useRef } from 'react';
-import { PanResponder } from 'react-native';
-import type { GestureOptions } from './types';
+// Touch gestures (phones, tablets, touch browsers): the player's taps, double taps, held finger and vertical slides on
+// one view, and a sideways drag over a vertical list (the Guide's time). Only touch builds import this file: Tizen,
+// webOS and native TV builds carry none of it.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { PanResponder, Platform as RN } from 'react-native';
+import type { DragX, DragXOptions, GestureOptions } from './types';
 
 /** A second tap within this many ms is a double tap; a single tap waits as long. */
 export const DOUBLE_TAP_MS = 300;
@@ -10,6 +11,8 @@ export const DOUBLE_TAP_MS = 300;
 export const HOLD_MS = 500;
 /** Moving farther than this (px) is a drag, not a tap or a hold. */
 const SLOP = 10;
+/** A drag whose finger rested this long before lifting does not glide. */
+const REST_MS = 100;
 
 /** The recognizer without React or a renderer (tests drive it). x, y: px on the screen; dx, dy: px from the start. */
 export function createGestures(get: () => GestureOptions) {
@@ -114,4 +117,52 @@ export function useGestures(o: GestureOptions): object {
       }).panHandlers,
     [g],
   );
+}
+
+/** Hook: a sideways drag over a list that scrolls up and down. The first move past the slop decides the touch: more
+ *  sideways than up or down takes it (from the views under the finger: a drag is no tap), else the list keeps it. */
+export function useDragX(o: DragXOptions): DragX {
+  const latest = useRef(o);
+  latest.current = o;
+  const [dragging, setDragging] = useState(false);
+  const made = useMemo(() => {
+    let way: 'x' | 'y' | undefined;
+    // Where the drag took over: the content moves from there, without the slop's jump.
+    let x0 = 0;
+    // When the finger last moved: one that rested before it lifted throws nothing.
+    let moved = 0;
+    const end = (vx: number): void => {
+      if (way === 'x') {
+        setDragging(false);
+        latest.current.onEnd(Date.now() - moved > REST_MS ? 0 : vx);
+      }
+      way = undefined;
+    };
+    const handlers = PanResponder.create({
+      onStartShouldSetPanResponderCapture: () => {
+        way = undefined;
+        latest.current.onDown?.();
+        return false;
+      },
+      onMoveShouldSetPanResponderCapture: (_e, s) => {
+        if (way === undefined && (Math.abs(s.dx) > SLOP || Math.abs(s.dy) > SLOP))
+          way = Math.abs(s.dx) > Math.abs(s.dy) ? 'x' : 'y';
+        return way === 'x';
+      },
+      onPanResponderGrant: (_e, s) => {
+        x0 = s.dx;
+        setDragging(true);
+        latest.current.onStart();
+      },
+      onPanResponderMove: (_e, s) => {
+        moved = Date.now();
+        latest.current.onMove(s.dx - x0);
+      },
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderRelease: (_e, s) => end(s.vx),
+      onPanResponderTerminate: (_e, s) => end(s.vx),
+    }).panHandlers;
+    return { handlers, scrollStyle: RN.OS === 'web' ? { touchAction: 'pan-y' } : undefined };
+  }, []);
+  return { ...made, scrollEnabled: RN.OS === 'web' ? undefined : !dragging };
 }

@@ -187,6 +187,15 @@ Only by **package export conditions**, never by runtime checks on the platform o
   the channels and ⓘ (the Schedule sheet) on phones; ⓘ instead of the guide column where it does not fit (a tablet in
   portrait), and ✕ on touch. Browsing opens nothing; OK or a tap on a channel (or a programme:
   live, or its catch-up) plays through `playChannel`, and CH± then walks that category.
+- **Guide** (`screens/guide`): one timeline a week either way of now behind a window (90 min on phones, 2 h
+  elsewhere), as ARVIO's `EpgGrid` (one shared horizontal scroll, cells only near the visible time, D-pad focus
+  moving programme by programme with the timeline following it, the day of the visible hour shown). No buttons move
+  the time: a finger drags it sideways and flings it (`platform.useDragX`, touch builds only: the direction is
+  decided once per touch, up and down stay the list's; the glide is iOS's deceleration), Left/Right move the focus and
+  the window follows it on half hours, into the next or the previous day. Phones: the ruler's day opens Go to… (a day
+  and an hour), and the time pill waits at the edge when now is off screen (a tap goes back). Rows render only the
+  programmes of a span around the window (`spanOf`, changed about once an hour of time); a row's strip moves with
+  the window and only the cells at its edges render again, so a drag does not render the rows.
 - **Search** (the round button, "Search everything"): catalog titles, channels (ranked: number > exact > prefix >
   word > contains), categories, and programmes from `Guide.search` (a lazy title index, now → +24 h, 2+ characters).
   Scoped searches: Movies and Series search only their type (`search/movie`, `search/tv`) and end with "Search

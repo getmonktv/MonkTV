@@ -25,6 +25,29 @@ const timeshifts = async (): Promise<number> =>
     (await (await fetch(`${mock()}/__stats`)).json()) as { requests: Array<{ cls: string; action: string }> }
   ).requests.filter((r) => r.cls === 'stream' && r.action === 'timeshift').length;
 
+/** A finger dragged from a to b in `steps` moves `ms` apart, resting `rest` ms before it lifts: real touch input
+ *  through Chromium's DevTools protocol (the page scrolls as it would). WebKit has no touch input to drive. */
+async function touchDrag(
+  page: Page,
+  a: [number, number],
+  b: [number, number],
+  { steps = 10, ms = 30, rest = 0 }: { steps?: number; ms?: number; rest?: number } = {},
+): Promise<void> {
+  const pts = Array.from({ length: steps + 1 }, (_, i) => ({
+    x: a[0] + ((b[0] - a[0]) * i) / steps,
+    y: a[1] + ((b[1] - a[1]) * i) / steps,
+  }));
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pts[0]!] });
+  for (const p of pts.slice(1)) {
+    await page.waitForTimeout(ms);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] });
+  }
+  if (rest) await page.waitForTimeout(rest);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
 /** Programme titles of the mock's guide on a channel of the list (from its XMLTV): the one on air now, and one that
  *  starts later today or tomorrow and is not on air anywhere now. */
 async function epgTitles(): Promise<{ onAir: string; later: string }> {
@@ -399,7 +422,7 @@ test.describe('phone', () => {
     await oneStream();
   });
 
-  test('L9-L10. @phone the Guide under the same preview: no reopen, the now line, Go to…, a tap picks a programme', async ({
+  test('L9-L10. @phone the Guide under the same preview: no reopen, the now line, the day opens Go to…, a tap picks a programme', async ({
     page,
   }) => {
     await openApp(page);
@@ -440,11 +463,15 @@ test.describe('phone', () => {
       await expectVideoPlays(page, 1);
       expect((await stats()).streamOpens).toBe(opens);
       await shot(page, 'L9-guide');
-      await page.getByTestId('guide-time').click();
+      await page.getByTestId('guide-day').click();
       await page.getByTestId('time-1-21').click();
-      await expect(page.getByTestId('guide-time')).toContainText(/Tomorrow · (21:00–22:30|9:00 PM–10:30 PM)/);
+      await expect(page.getByTestId('guide-day')).toContainText('Tomorrow');
+      // 21:00 sits under now's pill at the left edge: the next half hour shows.
+      await expect(page.getByTestId('guide-ruler')).toContainText(/21:30|9:30 PM/);
       await shot(page, 'L9-guide-tomorrow');
-      await page.getByTestId('guide-now').click();
+      // Now is off to the left: its pill waits at the edge, and a tap goes back.
+      await page.getByTestId('guide-to-now').click();
+      await expect(page.getByTestId('guide-now-line')).toBeVisible();
       // And back to the channels: the same stream in the same box.
       await page.getByTestId('live-view-live').click();
       await expect(page.getByTestId('screen-live')).toBeVisible();
@@ -463,10 +490,11 @@ test.describe('phone', () => {
       const ids = (): Promise<string[]> => cells.evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!));
       const starts = (id: string): number => Number(id.split('-')[3]);
       const onAir = (await ids()).filter((id) => id.split('-')[2] === '0' && starts(id) <= now).pop()!;
-      // Long programmes can fill the whole window: › moves it 30 min later until a programme starts in it.
+      // Long programmes can fill the whole window: a finger drags it later until a programme starts in it.
       let future: string | undefined;
+      const row = (await page.getByTestId('guide-row-0').boundingBox())!;
       for (let i = 0; !(future = (await ids()).find((id) => starts(id) > now)) && i < 6; i++)
-        await page.getByTestId('guide-later').click();
+        await touchDrag(page, [row.x + 300, row.y + row.height / 2], [row.x + 200, row.y + row.height / 2]);
       expect(future).toBeTruthy();
       await page.getByTestId(future!).click();
       await expect(page.getByTestId('schedule')).toBeVisible();
@@ -474,7 +502,7 @@ test.describe('phone', () => {
       await expect(page.getByTestId('schedule-panel')).toContainText('Starts at');
       await shot(page, 'L10-future');
       await page.getByTestId('sheet-close').click();
-      await page.getByTestId('guide-now').click();
+      if (await page.getByTestId('guide-to-now').isVisible()) await page.getByTestId('guide-to-now').click();
       await page.getByTestId('guide-channel-0').click();
       await expect(page.getByTestId('schedule-panel')).toContainText('On now');
       await page.getByTestId('sheet-close').click();
@@ -486,6 +514,64 @@ test.describe('phone', () => {
       await shot(page, 'L10-guide-plays');
     });
     await oneStream();
+  });
+
+  test('L23. @phone the Guide: a finger drags the time and flings it; up and down still scroll the rows; nothing opens', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'touch input through the DevTools protocol');
+    await openApp(page);
+    await addPanel(page);
+    await resetStats();
+    await openLive(page);
+    await page.getByTestId('live-view-guide').click();
+    await expect(page.getByTestId('guide-row-0')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('guide-now-line')).toBeVisible();
+    // No buttons move the time: the finger does.
+    for (const id of ['guide-earlier', 'guide-later', 'guide-now', 'guide-time'])
+      await expect(page.getByTestId(id)).toHaveCount(0);
+    await shot(page, 'L23-guide');
+    const lineX = async (): Promise<number> => (await page.getByTestId('guide-now-line').boundingBox())!.x;
+    const row = (await page.getByTestId('guide-row-2').boundingBox())!;
+    const y = row.y + row.height / 2;
+
+    await test.step('a slow drag to the right shows earlier programmes, under the finger', async () => {
+      const x0 = await lineX();
+      await touchDrag(page, [row.x + 150, y], [row.x + 230, y], { rest: 200 });
+      await page.waitForTimeout(300);
+      expect(Math.abs((await lineX()) - x0 - (80 - 10))).toBeLessThan(14);
+      await shot(page, 'L23-dragged');
+    });
+
+    await test.step('a fling to the left glides on after the finger lifts; the pill at the edge goes back to now', async () => {
+      const x0 = await lineX();
+      expect(x0).toBeGreaterThan(row.x + 76 + 120);
+      await touchDrag(page, [row.x + 330, y], [row.x + 230, y], { steps: 5, ms: 16 });
+      // Without the glide the line would still show 90 px left of where it was.
+      await expect(page.getByTestId('guide-now-line')).toHaveCount(0);
+      await expect(page.getByTestId('guide-to-now')).toBeVisible();
+      await page.waitForTimeout(1500);
+      await shot(page, 'L23-flung');
+      await page.getByTestId('guide-to-now').click();
+      await expect(page.getByTestId('guide-now-line')).toBeVisible();
+    });
+
+    await test.step('up and down scroll the rows and leave the time; a drag opens nothing', async () => {
+      const x0 = await lineX();
+      const top0 = (await page.getByTestId('guide-row-0').boundingBox())!.y;
+      await touchDrag(page, [row.x + 200, y + 200], [row.x + 215, y - 100], { rest: 100 });
+      await page.waitForTimeout(600);
+      // Scrolled away (and unmounted), or well up.
+      const first = (await page.getByTestId('guide-row-0').count())
+        ? await page.getByTestId('guide-row-0').boundingBox()
+        : null;
+      expect(first === null || first.y < top0 - 100).toBe(true);
+      expect(Math.abs((await lineX()) - x0)).toBeLessThan(1);
+      await shot(page, 'L23-scrolled');
+      await expect(page.getByTestId('schedule')).toHaveCount(0);
+      expect((await stats()).streamOpens).toBe(0);
+    });
   });
 
   test('L11. @phone catch-up from the schedule: yesterday, a past programme, Watch again', async ({ page }) => {
@@ -807,6 +893,42 @@ test.describe('TV', () => {
     await expect(page.getByTestId('time-sheet')).toBeVisible();
     await shot(page, 'L17-goto');
     expect((await stats()).inFlight.streams).toBe(0);
+  });
+
+  test('L24. Guide: Right and Left go programme by programme, the window follows into tomorrow; no time buttons', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addPanel(page);
+    await resetStats();
+    await openSection(page, 'guide');
+    await expect(page.getByTestId('guide-row-0')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(800);
+    for (const id of ['guide-earlier', 'guide-later']) await expect(page.getByTestId(id)).toHaveCount(0);
+    /** The focused programme's start (guide-cell-<row>-<start>). */
+    const focusedStart = async (): Promise<number> => {
+      const id = (await focusedTestId(page)) ?? '';
+      expect(id).toMatch(/^guide-cell-0-\d+$/);
+      return Number(id.split('-')[3]);
+    };
+    const label0 = await page.getByTestId('guide-time').innerText();
+    const d = new Date();
+    const midnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() / 1000;
+    let last = await focusedStart();
+    for (let i = 0; i < 80 && last < midnight + 7200; i++) {
+      await press(page, 'ArrowRight', 1, 120);
+      const s = await focusedStart();
+      expect(s).toBeGreaterThan(last);
+      last = s;
+    }
+    expect(last).toBeGreaterThanOrEqual(midnight + 7200);
+    await expect(page.getByTestId('guide-time')).toContainText('Tomorrow');
+    expect(await page.getByTestId('guide-time').innerText()).not.toBe(label0);
+    await shot(page, 'L24-tomorrow');
+    await press(page, 'ArrowLeft', 3, 120);
+    expect(await focusedStart()).toBeLessThan(last);
+    await shot(page, 'L24-back');
+    expect((await stats()).streamOpens).toBe(0);
   });
 
   test('L14b. Live rail › Search › a programme on now › OK plays it in the pane; the Guide has no Search', async ({

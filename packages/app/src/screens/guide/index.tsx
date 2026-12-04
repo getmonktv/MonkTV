@@ -1,11 +1,15 @@
-// The Guide: what is on, for the rail entry chosen in Live (or here). One grid on every screen: a window (90 min on
-// phones, 2 h elsewhere) snapped to 30 min, one row per channel with its programmes (found by binary search in the
-// stored guide) and the now line. A tap on a row's time picks the programme under the finger; with a remote the row
-// has the focus and Left/Right move the time (and the window at its edges). On air: it plays here, in the preview (the
-// band on wide screens, the top on phones); again: full screen. Past and kept: catch-up, full screen. Anything else,
-// the channel column and Info: the channel's schedule. Nothing opens on focus, scroll or a move of the window.
+// The Guide: what is on, for the rail entry chosen in Live (or here). One grid on every screen, as in ARVIO: one
+// timeline a week either way of now, seen through a window (90 min on phones, 2 h elsewhere), one row per channel with
+// its programmes (found by binary search in the stored guide) and the now line. A finger drags the time sideways (with
+// a glide) and the rows up and down; with a remote the row has the focus, Left/Right move it programme by programme and
+// the window follows it, into the next or the previous day. Each row renders only the programmes of a span around the
+// window, and a move of the window re-renders only what crosses its edges. A tap on a row's time picks the programme
+// under the finger. On air: it plays here, in the preview (the band on wide screens, the top on phones); again: full
+// screen. Past and kept: catch-up, full screen. Anything else, the channel column and Info: the channel's schedule.
+// Nothing opens on focus, scroll, drag or a move of the window.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View, type GestureResponderEvent } from 'react-native';
+import type { DragX, DragXOptions } from '@monktv/platform/types';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { useStore } from 'zustand';
@@ -21,7 +25,6 @@ import {
   FocusGroup,
   Focusable,
   Icon,
-  IconButton,
   Pressable,
   Progress,
   Pulse,
@@ -41,6 +44,7 @@ import {
   useUi,
   veil,
 } from '../../ui';
+import { platform } from '../../platform';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
 import { openSettings } from '../../shell/sections';
 import { useKids } from '../../state';
@@ -66,11 +70,15 @@ import {
 import { Schedule } from '../live/Schedule';
 import { strings as liveStrings, type LiveStrings } from '../live/strings';
 import {
+  GLIDE_STOP,
   SNAP_SEC,
   atHour,
-  cellBox,
+  clampStart,
+  clipped,
   dayStart,
   days,
+  glide,
+  inSpan,
   kept,
   nearDay,
   nowLine,
@@ -79,6 +87,8 @@ import {
   programmeAt,
   revealStart,
   shiftStart,
+  snap,
+  spanOf,
   windowSec,
 } from './grid';
 import { strings, type GuideStrings } from './strings';
@@ -91,10 +101,13 @@ interface GuideSaved {
 }
 
 interface GridState {
-  /** Window start (epoch s, on a 30 min step). */
+  /** Window start (epoch s): a drag moves it continuously, the remote on half hours. */
   start: number;
   /** Window width (s). */
   win: number;
+  /** The span the rows render (spanOf): it holds the window. */
+  from: number;
+  to: number;
   /** The focused row. */
   pos: number;
   /** The focused programme of a row is the one on at this time: Up and Down keep it. */
@@ -123,10 +136,17 @@ function dayLabel(t: number, now: number, lt: LiveStrings, lang: Lang): string {
   return near ? lt[near] : formatDay(t, lang, 'short');
 }
 
-/** The programmes of a row in the window: undefined while its guide loads; [] without one. */
-function windowOf(guide: Guide | null | undefined, id: string, start: number, win: number): Programme[] | undefined {
-  return guide === undefined ? undefined : guide ? guide.window(id, start, start + win) : [];
+/** The programmes of a row from `from` to `to`: undefined while its guide loads; [] without one. */
+function windowOf(guide: Guide | null | undefined, id: string, from: number, to: number): Programme[] | undefined {
+  return guide === undefined ? undefined : guide ? guide.window(id, from, to) : [];
 }
+
+/** Where the remote looks for the programme before or after the focused one, around the window. */
+const NEAR_SEC = 6 * 3600;
+
+/** Builds without touch (TVs): no drag. */
+const noDrag = (_o: DragXOptions): DragX => ({ handlers: {}, scrollStyle: undefined, scrollEnabled: undefined });
+const useDragX = platform.useDragX ?? noDrag;
 
 export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSaved>): ReactElement {
   useState(startLive);
@@ -148,15 +168,20 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
 
   const store = useState<GridStore>(() => {
     const now = nowSec();
+    const win = windowSec(u.stacked);
+    const start = clampStart(saved?.start ?? openingStart(now), now, win);
     return createStore<GridState>(() => ({
-      start: saved?.start ?? openingStart(now),
-      win: windowSec(u.stacked),
+      start,
+      win,
+      ...spanOf(start, win),
       pos: saved?.pos ?? 0,
       time: saved?.time ?? now,
     }));
   })[0];
   useEffect(() => {
-    store.setState({ win: windowSec(u.stacked) });
+    const x = store.getState();
+    const win = windowSec(u.stacked);
+    if (win !== x.win) store.setState({ win, ...spanOf(x.start, win) });
   }, [store, u.stacked]);
   const latest = useRef({ rows, guides });
   latest.current = { rows, guides };
@@ -180,46 +205,111 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
   );
 
   // ── Time ──
+  /** The window at `start` (kept in range), with `time` if given; the span follows when the window leaves it. False
+   *  when it stays where it is. */
+  const moveTo = useCallback(
+    (start: number, time?: number): boolean => {
+      const x = store.getState();
+      start = clampStart(start, nowSec(), x.win);
+      if (start === x.start && (time === undefined || time === x.time)) return false;
+      store.setState({
+        start,
+        ...(time === undefined ? null : { time }),
+        ...(inSpan(start, x.win, x.from, x.to) ? null : spanOf(start, x.win)),
+      });
+      return start !== x.start;
+    },
+    [store],
+  );
+  /** FF and RW, and Left/Right where a row has no programme there: the window moves 30 min, the chosen time with it. */
   const shift = useCallback(
     (steps: number) => {
       const x = store.getState();
       const start = shiftStart(x.start, steps, nowSec(), x.win);
-      if (start === x.start) return false;
-      store.setState({ start, time: Math.max(start, Math.min(start + x.win - 1, x.time + (start - x.start))) });
-      return true;
+      return moveTo(start, Math.max(start, Math.min(start + x.win - 1, x.time + (start - x.start))));
     },
-    [store],
+    [store, moveTo],
   );
   const goTo = useCallback(
     (start: number) => {
-      store.setState({ start, time: Math.max(start, nowSec() < start + store.getState().win ? nowSec() : start) });
+      const now = nowSec();
+      moveTo(start, Math.max(start, now < start + store.getState().win ? now : start));
       if (latest.current.rows.length && !u.stacked) focusRow(store.getState().pos);
     },
-    [store, focusRow, u.stacked],
+    [store, moveTo, focusRow, u.stacked],
   );
-  const toNow = useCallback(() => {
-    const now = nowSec();
-    store.setState({ start: openingStart(now), time: now });
-    if (latest.current.rows.length && !u.stacked) focusRow(store.getState().pos);
-  }, [store, focusRow, u.stacked]);
-  /** Left or Right on a row: the programme before or after in the window, else the window moves 30 min. False at the end
-   *  of the range. */
+  const toNow = useCallback(() => goTo(openingStart(nowSec())), [goTo]);
+  /** Left or Right on a row: the programme before or after (the window follows it), else the window moves 30 min.
+   *  False at the end of the range. */
   const step = useCallback(
     (pos: number, dir: 1 | -1): boolean => {
       const row = latest.current.rows[pos];
       const x = store.getState();
-      const progs = row
-        ? (windowOf(latest.current.guides.get(row.source.entry.id), row.channel.id, x.start, x.win) ?? [])
-        : [];
-      const at = programmeAt(progs, Math.max(x.time, x.start));
+      const t = Math.max(x.start, Math.min(x.start + x.win - 1, x.time));
+      const g = row ? latest.current.guides.get(row.source.entry.id) : undefined;
+      const progs = row ? (windowOf(g, row.channel.id, t - NEAR_SEC, t + NEAR_SEC) ?? []) : [];
+      const at = programmeAt(progs, t);
       const to = at >= 0 ? progs[at + dir] : undefined;
       if (!to) return shift(dir);
       const start = revealStart(to, x.start, nowSec(), x.win);
-      store.setState({ start, time: Math.max(to.start, start) });
+      moveTo(start, Math.max(to.start, start));
       return true;
     },
-    [store, shift],
+    [store, shift, moveTo],
   );
+
+  // ── The finger: the time follows it sideways, then glides ──
+  const pps = (u.width - frame.rail - sz.name - sz.right) / windowSec(u.stacked);
+  const ppsRef = useRef(pps);
+  ppsRef.current = pps;
+  const gliding = useRef(0);
+  /** A touch that stopped a glide is no tap. */
+  const caught = useRef(false);
+  const stopGlide = useCallback(() => {
+    if (gliding.current) cancelAnimationFrame(gliding.current);
+    gliding.current = 0;
+  }, []);
+  useEffect(() => stopGlide, [stopGlide]);
+  /** Once the time rests: the chosen time back inside the window. */
+  const settle = useCallback(() => {
+    const x = store.getState();
+    const time = Math.max(x.start, Math.min(x.start + x.win - 1, x.time));
+    if (time !== x.time) store.setState({ time });
+  }, [store]);
+  const base = useRef(0);
+  const drag = useDragX({
+    onDown: () => {
+      caught.current = gliding.current !== 0;
+      stopGlide();
+    },
+    onStart: () => {
+      stopGlide();
+      base.current = store.getState().start;
+    },
+    onMove: (dx) => {
+      moveTo(base.current - dx / ppsRef.current);
+    },
+    onEnd: (vx) => {
+      if (Math.abs(vx) < GLIDE_STOP) {
+        settle();
+        return;
+      }
+      let v = vx,
+        last = 0;
+      const tick = (ms: number): void => {
+        const dt = last ? Math.min(50, ms - last) : 16;
+        last = ms;
+        v = glide(v, dt);
+        if (Math.abs(v) < GLIDE_STOP || !moveTo(store.getState().start - (v * dt) / ppsRef.current)) {
+          gliding.current = 0;
+          settle();
+          return;
+        }
+        gliding.current = requestAnimationFrame(tick);
+      };
+      gliding.current = requestAnimationFrame(tick);
+    },
+  });
 
   // ── Play, catch-up, schedule ──
   const leave = useCallback(() => {
@@ -249,7 +339,8 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
       const row = latest.current.rows[pos];
       if (!row) return;
       const x = store.getState();
-      const progs = windowOf(latest.current.guides.get(row.source.entry.id), row.channel.id, x.start, x.win) ?? [];
+      const g = latest.current.guides.get(row.source.entry.id);
+      const progs = windowOf(g, row.channel.id, x.start, x.start + x.win) ?? [];
       const prog = p ?? progs[programmeAt(progs, Math.max(x.time, x.start))];
       const a = okAction(row.channel, prog, nowSec());
       if ('info' in a) setSchedule({ row, ...(prog ? { at: prog.start } : {}) });
@@ -259,6 +350,7 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
   );
   const onCell = useCallback(
     (pos: number, p: Programme) => {
+      if (caught.current) return;
       store.setState({ pos, time: Math.max(p.start, store.getState().start) });
       open(pos, p);
     },
@@ -344,6 +436,7 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
       store,
       guides,
       area: { left: frame.rail + sz.name, width: u.width - frame.rail - sz.name - sz.right },
+      pps,
       onFocus: (pos) => {
         if (store.getState().pos !== pos) store.setState({ pos });
         reveal(pos);
@@ -359,7 +452,7 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
         }
       },
     }),
-    [store, guides, frame.rail, sz, u.width, reveal, step, open, onCell, info],
+    [store, guides, frame.rail, sz, u.width, pps, reveal, step, open, onCell, info],
   );
   const renderItem = useCallback(
     ({ item, index }: { item: LiveRow; index: number }) => <GuideRow row={item} pos={index} ctx={ctx} />,
@@ -420,7 +513,8 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
       estimatedItemSize={sz.row + sz.gap}
       recycleItems={false}
       drawDistance={sz.row * 2}
-      style={{ flex: 1 }}
+      style={[{ flex: 1 }, drag.scrollStyle]}
+      {...(drag.scrollEnabled === undefined ? null : { scrollEnabled: drag.scrollEnabled })}
       // Room for the first and the last row's ring, which the list would clip.
       ListHeaderComponent={RingSpace}
       ListFooterComponent={RingSpace}
@@ -433,13 +527,20 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
     </Text>
   );
   const grid = (
-    <>
-      <Ruler store={store} lt={lt} lang={lang} />
+    <View style={{ flex: 1 }} {...drag.handlers}>
+      <Ruler
+        store={store}
+        lt={lt}
+        lang={lang}
+        t={t}
+        onNow={toNow}
+        {...(u.stacked ? { onDay: () => setSheet('time') } : {})}
+      />
       <View style={{ flex: 1 }} testID="guide-rows">
         <FadeIn on={skeleton.current}>{body}</FadeIn>
         <NowLine store={store} />
       </View>
-    </>
+    </View>
   );
   const sheets = (
     <>
@@ -479,7 +580,6 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
       ) : null}
     </>
   );
-  const timeLabel = <TimeLabel store={store} t={t} lt={lt} lang={lang} />;
   const full = (): void => {
     leave();
     nav.push('player');
@@ -508,37 +608,6 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
             }}
             prefix="guide"
           />
-          <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 6 }}>
-            <IconButton icon="chevron-left" label={t.hourEarlier} onPress={() => shift(-2)} testID="guide-earlier" />
-            <Pressable
-              onPress={() => setSheet('time')}
-              accessibilityRole="button"
-              accessibilityLabel={t.goTo}
-              style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 44 }}
-              testID="guide-time"
-            >
-              {timeLabel}
-              <Icon name="chevron-down" size={16} color={color.ash} />
-            </Pressable>
-            <IconButton icon="chevron-right" label={t.hourLater} onPress={() => shift(2)} testID="guide-later" />
-            <View style={{ width: 8 }} />
-            <Pressable
-              onPress={toNow}
-              accessibilityRole="button"
-              style={{
-                height: u.button,
-                paddingHorizontal: 12,
-                borderRadius: u.radius.pill,
-                backgroundColor: color.stone,
-                justifyContent: 'center',
-              }}
-              testID="guide-now"
-            >
-              <Text variant="caption" style={{ fontWeight: '600' }}>
-                {t.now}
-              </Text>
-            </Pressable>
-          </View>
           {banner}
           {grid}
         </View>
@@ -574,7 +643,7 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
               backgroundColor: color.stone,
             }}
           >
-            {timeLabel}
+            <TimeLabel store={store} t={t} lt={lt} lang={lang} />
             <View style={{ marginLeft: u.px(10) }}>
               <Icon name="chevron-down" size={u.px(28)} color={color.ash} />
             </View>
@@ -629,7 +698,7 @@ function GuideSkeleton({ store, lt, lang }: { store: GridStore; lt: LiveStrings;
     </View>
   );
   // Wide: the band's preview and the tools line keep their places above the grid.
-  const above = u.stacked ? BAR_H + u.button + 6 : sz.preview.top * 2 + sz.preview.height + u.button + u.px(20);
+  const above = u.stacked ? BAR_H : sz.preview.top * 2 + sz.preview.height + u.button + u.px(20);
   return (
     <View style={{ flex: 1, backgroundColor: color.ink, paddingTop: top, paddingBottom: bottom }} testID="screen-guide">
       <Pulse style={{ height: above, overflow: 'hidden' }}>
@@ -671,7 +740,8 @@ function TimeLabel({
   lang: Lang;
 }): ReactElement {
   const u = useUi();
-  const start = useStore(store, (s) => s.start);
+  // To the minute: a drag does not render it on each frame.
+  const start = useStore(store, (s) => Math.round(s.start / 60) * 60);
   const win = useStore(store, (s) => s.win);
   const now = useNow();
   return (
@@ -689,6 +759,8 @@ interface RowCtx {
   guides: ReadonlyMap<string, Guide | null | undefined>;
   /** The time area of every row, in page coordinates: a tap's x picks the programme. */
   area: { left: number; width: number };
+  /** Points per second of time. */
+  pps: number;
   onFocus(pos: number): void;
   step(pos: number, dir: 1 | -1): boolean;
   open(pos: number, p?: Programme): void;
@@ -708,10 +780,10 @@ const GuideRow = memo(function GuideRow({ row, pos, ctx }: { row: LiveRow; pos: 
   const lang = useLang();
   const lt = useStrings(liveStrings);
   const show = useShowFocus();
-  const start = useStore(ctx.store, (s) => s.start);
-  const win = useStore(ctx.store, (s) => s.win);
+  const from = useStore(ctx.store, (s) => s.from);
+  const to = useStore(ctx.store, (s) => s.to);
   const guide = ctx.guides.get(row.source.entry.id);
-  const progs = useMemo(() => windowOf(guide, row.channel.id, start, win), [guide, row.channel.id, start, win]);
+  const progs = useMemo(() => windowOf(guide, row.channel.id, from, to), [guide, row.channel.id, from, to]);
   const { ref, focused } = useFocusable({
     focusKey: rowKey(pos),
     onFocus: () => ctx.onFocus(pos),
@@ -732,18 +804,18 @@ const GuideRow = memo(function GuideRow({ row, pos, ctx }: { row: LiveRow; pos: 
   }, [ctx, pos]);
   const on = focused && show;
   // Only the focused row follows the chosen time.
-  const time = useStore(ctx.store, (s) => (focused ? Math.max(s.time, s.start) : -1));
+  const time = useStore(ctx.store, (s) => (focused ? s.time : -1));
   const now = useNow();
   const playing = usePlayingKey() === row.key;
   const at = progs && time >= 0 ? programmeAt(progs, time) : -1;
   const tap = (e: GestureResponderEvent): void => {
-    if (!progs || !progs.length) {
-      ctx.open(pos);
-      return;
-    }
-    const x = (e.nativeEvent.pageX - ctx.area.left) / ctx.area.width;
-    const p = progs[programmeAt(progs, start + Math.max(0, Math.min(1, x)) * win)]!;
-    ctx.onCell(pos, p);
+    const x = ctx.store.getState();
+    const t =
+      x.start + (Math.max(0, Math.min(ctx.area.width, e.nativeEvent.pageX - ctx.area.left)) / ctx.area.width) * x.win;
+    const list = progs ?? [];
+    const i = programmeAt(list, t);
+    if (i < 0 || list[i]!.start > x.start + x.win) ctx.open(pos);
+    else ctx.onCell(pos, list[i]!);
   };
   const cells: ReactElement[] = [];
   if (progs) {
@@ -753,9 +825,9 @@ const GuideRow = memo(function GuideRow({ row, pos, ctx }: { row: LiveRow; pos: 
         <Cell
           key={p.start}
           p={p}
-          start={start}
-          win={win}
-          width={ctx.area.width}
+          store={ctx.store}
+          from={from}
+          pps={ctx.pps}
           on={on && j === at}
           when={p.end <= now ? 'past' : p.start <= now ? 'now' : 'next'}
           keep={kept(row.channel, p, now)}
@@ -807,8 +879,10 @@ const GuideRow = memo(function GuideRow({ row, pos, ctx }: { row: LiveRow; pos: 
         accessibilityLabel={row.channel.name}
         style={{ flex: 1, marginRight: sz.right }}
       >
-        {cells.length ? (
-          cells
+        {progs && progs.length ? (
+          <Strip store={ctx.store} pps={ctx.pps}>
+            {cells}
+          </Strip>
         ) : (
           <View style={[cellStyle(u), { left: 0, right: 0, backgroundColor: veil(0.03) }]}>
             {progs ? (
@@ -828,6 +902,22 @@ const GuideRow = memo(function GuideRow({ row, pos, ctx }: { row: LiveRow; pos: 
   );
 });
 
+/** A row's programmes, laid out from the span's start and moved with the window: a drag renders this and the cells at
+ *  the window's edges, not the row. */
+function Strip({ store, pps, children }: { store: GridStore; pps: number; children: ReactElement[] }): ReactElement {
+  const off = useStore(store, (s) => s.from - s.start);
+  return (
+    <View
+      style={[
+        pe.boxNone,
+        { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, transform: [{ translateX: off * pps }] },
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
 const cellStyle = themed((u) => ({
   position: 'absolute' as const,
   top: 0,
@@ -839,13 +929,14 @@ const cellStyle = themed((u) => ({
   borderRightColor: color.ink,
 }));
 
-/** One programme: past ones dim (↺ when kept), the one on air with an ember bar. A sliver too narrow for a word shows
- *  no title (never a letter per line). */
+/** One programme, cut to the window (nothing outside it): past ones dim (↺ when kept), the one on air with an ember bar.
+ *  A sliver too narrow for a word shows no title (never a letter per line). Only a cell at the window's edges renders
+ *  again as the window moves. */
 const Cell = memo(function Cell({
   p,
-  start,
-  win,
-  width,
+  store,
+  from,
+  pps,
   on,
   when,
   keep,
@@ -853,20 +944,23 @@ const Cell = memo(function Cell({
   lang,
 }: {
   p: Programme;
-  start: number;
-  win: number;
-  /** The window's width in points. */
-  width: number;
+  store: GridStore;
+  /** The span's start: where the row's strip begins. */
+  from: number;
+  pps: number;
   on: boolean;
   when: 'past' | 'now' | 'next';
   keep: boolean;
   pos: number;
   lang: Lang;
-}): ReactElement {
+}): ReactElement | null {
   const u = useUi();
-  const box = cellBox(p, start, win);
-  const timed = box.width >= (u.stacked ? 0.3 : 0.1);
-  const px = box.width * width;
+  const l = useStore(store, (s) => clipped(p, s.start, s.win)[0]);
+  const r = useStore(store, (s) => clipped(p, s.start, s.win)[1]);
+  const win = useStore(store, (s) => s.win);
+  if (r <= l) return null;
+  const px = (r - l) * pps;
+  const timed = r - l >= (u.stacked ? 0.3 : 0.1) * win;
   const lines = px < (u.stacked ? 40 : u.px(80)) ? 0 : u.stacked && px >= 80 ? 2 : 1;
   const past = when === 'past';
   return (
@@ -874,8 +968,8 @@ const Cell = memo(function Cell({
       style={[
         cellStyle(u),
         {
-          left: `${box.left * 100}%`,
-          width: `${box.width * 100}%`,
+          left: (l - from) * pps,
+          width: px,
           backgroundColor: on ? veil(0.16) : past ? veil(0.03) : color.stone,
         },
       ]}
@@ -937,15 +1031,15 @@ const Band = memo(function Band({
   const sz = sizes(u);
   const pt = useStrings(playStrings);
   const pos = useStore(ctx.store, (s) => s.pos);
-  const start = useStore(ctx.store, (s) => s.start);
   const win = useStore(ctx.store, (s) => s.win);
-  const time = useStore(ctx.store, (s) => Math.max(s.time, s.start));
+  // The chosen time, not the window: a drag does not render the band.
+  const time = useStore(ctx.store, (s) => s.time);
   const now = useNow();
   const row = rows[pos];
   const guide = row ? ctx.guides.get(row.source.entry.id) : undefined;
   const progs = useMemo(
-    () => (row ? windowOf(guide, row.channel.id, start, win) : undefined),
-    [guide, row, start, win],
+    () => (row ? windowOf(guide, row.channel.id, time, time + win) : undefined),
+    [guide, row, time, win],
   );
   const p = row && progs ? progs[programmeAt(progs, time)] : undefined;
   const live = !!p && p.start <= now && p.end > now;
@@ -1076,42 +1170,91 @@ const Band = memo(function Band({
   );
 });
 
-/** The day and the half hours of the window, with the time now. */
+/** The day and the half hours of the window, with the time now: a pill on it, or at the edge it is off (a tap goes back
+ *  to now). Phones: a tap on the day opens Go to…. */
 const Ruler = memo(function Ruler({
   store,
   lt,
   lang,
+  t,
+  onNow,
+  onDay,
 }: {
   store: GridStore;
   lt: LiveStrings;
   lang: Lang;
+  t?: GuideStrings;
+  onNow?: () => void;
+  onDay?: () => void;
 }): ReactElement {
   const u = useUi();
   const sz = sizes(u);
+  const { rail } = useFrame();
   const start = useStore(store, (s) => s.start);
   const win = useStore(store, (s) => s.win);
   const now = useNow();
   const line = nowLine(now, start, win);
-  // A half-hour label under the now chip is left out (the chip says the time). In minutes of the window: the chip's
-  // half width, and a label's width.
-  const half = u.stacked ? 12 : 5,
-    label = u.stacked ? 18 : 12;
-  const covered = (tick: number): boolean =>
-    line !== undefined && now + half * 60 > tick && now - half * 60 < tick + label * 60;
+  const w = u.width - rail - sz.name - sz.right;
+  const pillW = u.stacked ? 76 : u.px(120);
+  // A half-hour label under the now pill is left out (the pill says the time). In px of the window: the pill, and a
+  // label (its width in minutes of the window).
+  const pillL = line !== undefined ? line * w - pillW / 2 : now < start ? 0 : w - pillW;
+  const labelW = ((u.stacked ? 18 : 12) * 60 * w) / win;
+  const covered = (tick: number): boolean => {
+    const x = ((tick - start) / win) * w;
+    return x < pillL + pillW && x + labelW > pillL;
+  };
   const ticks: number[] = [];
-  for (let x = start; x < start + win; x += SNAP_SEC) ticks.push(x);
-  const corner = nearDay(start, now) ? formatDay(start, lang, 'short') : dayLabel(start, now, lt, lang);
+  for (let x = snap(start); x < start + win; x += SNAP_SEC) ticks.push(x);
+  const day = dayStart(start);
+  const corner = onDay ? dayLabel(day, now, lt, lang) : formatDay(day, lang, 'short');
+  const pill = (
+    <View
+      style={{
+        height: sz.ruler - (u.stacked ? 6 : u.px(16)),
+        width: pillW,
+        borderRadius: u.radius.pill,
+        backgroundColor: color.bone,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {line === undefined && now < start ? <Icon name="chevron-left" size={14} color={color.ink} /> : null}
+      <Text variant="caption" tone="ink" style={{ fontWeight: '700' }}>
+        {formatTime(now, lang)}
+      </Text>
+      {line === undefined && now >= start ? <Icon name="chevron-right" size={14} color={color.ink} /> : null}
+    </View>
+  );
+  const pillTop = u.stacked ? 3 : u.px(8);
   return (
     <View style={{ height: sz.ruler, flexDirection: 'row', alignItems: 'center' }} testID="guide-ruler">
-      <Text
-        variant="caption"
-        tone="ash"
-        numberOfLines={1}
-        style={{ width: sz.name, paddingLeft: u.stacked ? 6 : u.gutter, fontWeight: '600' }}
-      >
-        {corner}
-      </Text>
-      <View style={{ flex: 1, marginRight: sz.right, height: sz.ruler }}>
+      {onDay ? (
+        <Pressable
+          onPress={onDay}
+          accessibilityRole="button"
+          accessibilityLabel={t?.goTo}
+          style={{ width: sz.name, height: sz.ruler, flexDirection: 'row', alignItems: 'center', paddingLeft: 4 }}
+          testID="guide-day"
+        >
+          <Text variant="caption" numberOfLines={1} style={{ fontWeight: '600', fontSize: 11, flexShrink: 1 }}>
+            {corner}
+          </Text>
+          <Icon name="chevron-down" size={12} color={color.ash} />
+        </Pressable>
+      ) : (
+        <Text
+          variant="caption"
+          tone="ash"
+          numberOfLines={1}
+          style={{ width: sz.name, paddingLeft: u.stacked ? 6 : u.gutter, fontWeight: '600' }}
+          testID="guide-day"
+        >
+          {corner}
+        </Text>
+      )}
+      <View style={{ flex: 1, marginRight: sz.right, height: sz.ruler, overflow: 'hidden' }}>
         {ticks.map((tick) => (
           <View
             key={tick}
@@ -1135,25 +1278,23 @@ const Ruler = memo(function Ruler({
             )}
           </View>
         ))}
-        {line === undefined ? null : (
+        {line !== undefined ? (
           <View
-            style={{
-              position: 'absolute',
-              left: `${line * 100}%`,
-              top: u.stacked ? 3 : u.px(8),
-              height: sz.ruler - (u.stacked ? 6 : u.px(16)),
-              marginLeft: u.stacked ? -38 : -u.px(60),
-              width: u.stacked ? 76 : u.px(120),
-              borderRadius: u.radius.pill,
-              backgroundColor: color.bone,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+            style={[{ position: 'absolute', left: `${line * 100}%`, top: pillTop, marginLeft: -pillW / 2 }, pe.none]}
+            testID="guide-now-pill"
           >
-            <Text variant="caption" tone="ink" style={{ fontWeight: '700' }}>
-              {formatTime(now, lang)}
-            </Text>
+            {pill}
           </View>
+        ) : (
+          <Pressable
+            onPress={onNow}
+            accessibilityRole="button"
+            accessibilityLabel={t?.now}
+            style={{ position: 'absolute', top: pillTop, ...(now < start ? { left: 0 } : { right: 0 }) }}
+            testID="guide-to-now"
+          >
+            {pill}
+          </Pressable>
         )}
       </View>
     </View>

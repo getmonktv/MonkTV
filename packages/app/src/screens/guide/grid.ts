@@ -1,6 +1,7 @@
-// The Guide's time axis: a window (90 min on phones, 2 h elsewhere) snapped to 30 min, the programme at a time by
-// binary search, the now line, the days a guide covers, and what OK does on a programme. Pure functions; `win` is the
-// window's width in seconds.
+// The Guide's time axis: one continuous timeline a week either way of now, seen through a window (90 min on phones,
+// 2 h elsewhere) that a finger drags and the remote's focus pushes; the rows render only the programmes of a span around
+// the window. The programme at a time by binary search, the now line, the days a guide covers, and what OK does on a
+// programme. Pure functions; times in epoch s, `win` is the window's width in seconds.
 import type { Channel, Programme } from '@monktv/sources';
 
 export const SNAP_SEC = 30 * 60;
@@ -8,6 +9,7 @@ export const SNAP_SEC = 30 * 60;
 export const RANGE_SEC = 7 * 86400;
 
 export const snap = (t: number): number => Math.floor(t / SNAP_SEC) * SNAP_SEC;
+const snapUp = (t: number): number => Math.ceil(t / SNAP_SEC) * SNAP_SEC;
 
 /** The window's width: 90 min on stacked (phone) screens, 2 h elsewhere. */
 export const windowSec = (stacked: boolean): number => (stacked ? 90 : 120) * 60;
@@ -15,11 +17,22 @@ export const windowSec = (stacked: boolean): number => (stacked ? 90 : 120) * 60
 /** The window that opens with now 10 to 40 min into it. */
 export const openingStart = (now: number): number => snap(now - 600);
 
-/** The window moved by `steps` × 30 min, kept within RANGE_SEC of now. */
+/** A window start kept within RANGE_SEC of now. */
+export const clampStart = (start: number, now: number, win: number): number =>
+  Math.max(snap(now - RANGE_SEC), Math.min(snap(now + RANGE_SEC - win), start));
+
+/** The window moved by `steps` × 30 min from the half hour it starts in (or after, going back), kept in range. */
 export function shiftStart(start: number, steps: number, now: number, win: number): number {
-  const s = snap(start) + steps * SNAP_SEC;
-  return Math.max(snap(now - RANGE_SEC), Math.min(snap(now + RANGE_SEC - win), s));
+  return clampStart((steps > 0 ? snap(start) : snapUp(start)) + steps * SNAP_SEC, now, win);
 }
+
+/** The span the rows render: the window and half a window on each side, on whole hours. It changes only once the window
+ *  leaves it (`inSpan`), so a drag renders the rows' programmes again about once an hour of time, not on each frame. */
+export function spanOf(start: number, win: number): { from: number; to: number } {
+  return { from: Math.floor((start - win / 2) / 3600) * 3600, to: Math.ceil((start + win * 1.5) / 3600) * 3600 };
+}
+export const inSpan = (start: number, win: number, from: number, to: number): boolean =>
+  start >= from && start + win <= to;
 
 /** Where now is in the window (0..1), or undefined outside it. */
 export function nowLine(now: number, start: number, win: number): number | undefined {
@@ -27,30 +40,29 @@ export function nowLine(now: number, start: number, win: number): number | undef
   return f >= 0 && f <= 1 ? f : undefined;
 }
 
-/** A programme's box in the window, as fractions of its width (clipped). */
-export function cellBox(p: Programme, start: number, win: number): { left: number; width: number } {
-  const l = Math.max(p.start, start),
-    r = Math.min(p.end, start + win);
-  return { left: (l - start) / win, width: Math.max(0, r - l) / win };
+/** The part of `p` inside the window [l, r) in s (r <= l: none). */
+export const clipped = (p: Programme, start: number, win: number): [number, number] => [
+  Math.max(p.start, start),
+  Math.min(p.end, start + win),
+];
+
+/** The window start that shows `p` (the remote's focus moved to it): unchanged when it is whole in the window, or a
+ *  third of a longer one is; else the least move that shows it whole (its start when it is longer than the window), on
+ *  half hours. */
+export function revealStart(p: Programme, start: number, now: number, win: number): number {
+  const [l, r] = clipped(p, start, win);
+  const len = p.end - p.start;
+  if (len <= win ? l === p.start && r === p.end : r - l >= win / 3) return start;
+  let s: number;
+  if (len > win) s = snap(p.start);
+  else if (p.start < start) s = snap(p.start);
+  else s = Math.min(snapUp(p.end - win), p.start);
+  return clampStart(s, now, win);
 }
 
-/** The window start that shows `p` well enough: unchanged when a third of it (or of the window) is visible; else the
- *  window moves 30 min at a time until it shows whole, or starts at the window's edge. */
-export function revealStart(p: Programme, start: number, now: number, win: number): number {
-  const seen = (s: number): number => Math.max(0, Math.min(p.end, s + win) - Math.max(p.start, s));
-  const enough = Math.min(p.end - p.start, win) / 3;
-  if (seen(start) >= enough) return start;
-  let s = start;
-  for (let i = 0; i < 48; i++) {
-    const dir = p.start >= s + win || (p.end > s + win && p.start > s) ? 1 : p.start < s ? -1 : 0;
-    if (!dir) break;
-    const next = shiftStart(s, dir, now, win);
-    if (next === s) break;
-    s = next;
-    if (seen(s) >= Math.min(p.end - p.start, win) || (dir > 0 && p.start <= s + SNAP_SEC && p.start >= s)) break;
-  }
-  return s;
-}
+/** The speed (px/ms) a fling keeps after `ms` more ms (iOS's normal deceleration); below `GLIDE_STOP` it stops. */
+export const glide = (v: number, ms: number): number => v * Math.pow(0.998, ms);
+export const GLIDE_STOP = 0.02;
 
 /** Index of the programme on at `t` in a sorted list, else the nearest one after it, else the last; -1 when empty. */
 export function programmeAt(list: readonly Programme[], t: number): number {

@@ -158,6 +158,7 @@ export const platform = {
   setBackLeaves,
   prefetchImages,
   useGestures: touch ? (require('../gestures') as typeof import('../gestures')).useGestures : undefined,
+  useDragX: touch ? (require('../gestures') as typeof import('../gestures')).useDragX : undefined,
   brightness: touch ? (require('./brightness') as typeof import('./brightness')).brightness : undefined,
   setAppearance(a: Appearance) {
     appearance = a;

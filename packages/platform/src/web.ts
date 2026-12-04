@@ -6,7 +6,7 @@ import { domPlatform, lookFromQuery, wakeLock } from './dom';
 import { WEB_KEYS } from './dom/keys-web';
 import { speech } from './dom/speech';
 import { domRoot } from './dom/ui';
-import { useGestures } from './gestures';
+import { useDragX, useGestures } from './gestures';
 
 /** Under the dev server only (the build defines it false): `?look=apple|apple-glass|material` draws a touch idiom, for
  *  screenshots. */
@@ -43,6 +43,9 @@ const phone =
   typeof location !== 'undefined' &&
   new URLSearchParams(location.search).get('phone') === '1';
 
+const touch =
+  typeof window !== 'undefined' && (navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)').matches);
+
 const dom = domPlatform({
   ...(phone ? { phoneInput: devPhone() } : {}),
   name: 'web',
@@ -55,10 +58,7 @@ const dom = domPlatform({
   historyBack: true,
   speech,
   // Touch screens only: with a mouse, a click shows or hides the HUD at once and nothing else.
-  useGestures:
-    typeof window !== 'undefined' && (navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)').matches)
-      ? useGestures
-      : undefined,
+  ...(touch ? { useGestures, useDragX } : {}),
 });
 
 export const platform = dom.platform satisfies Platform;

@@ -11,8 +11,6 @@ export interface GuideStrings {
   catchup: string;
   minLeft: string;
   goTo: string;
-  hourEarlier: string;
-  hourLater: string;
   range: string;
   nowPlaying: string;
   noGuideAny: string;
@@ -31,8 +29,6 @@ export const strings: Dict<GuideStrings> = {
     catchup: 'Catch-up',
     minLeft: '{n} min left',
     goTo: 'Go to…',
-    hourEarlier: 'One hour earlier',
-    hourLater: 'One hour later',
     range: '{day} · {from}–{to}',
     nowPlaying: 'Playing: {name}',
     noGuideAny: 'Your sources have no guide.',
@@ -49,8 +45,6 @@ export const strings: Dict<GuideStrings> = {
     catchup: 'Rivedi',
     minLeft: 'Mancano {n} min',
     goTo: 'Vai a…',
-    hourEarlier: 'Un’ora prima',
-    hourLater: 'Un’ora dopo',
     range: '{day} · {from}–{to}',
     nowPlaying: 'In riproduzione: {name}',
     noGuideAny: 'Le tue fonti non hanno una guida.',

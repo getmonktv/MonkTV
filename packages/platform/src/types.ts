@@ -194,6 +194,29 @@ export interface GestureOptions {
   onSlideEnd(): void;
 }
 
+/** A sideways drag over a list that scrolls up and down (the Guide's time, `Platform.useDragX`). The direction is decided
+ *  once per touch, after the slop: up or down leaves the touch to the list, sideways takes it. */
+export interface DragXOptions {
+  /** A finger touched the view (whatever it does next). */
+  onDown?(): void;
+  /** The finger took the drag sideways (the caller stops its list's vertical scroll and any glide). */
+  onStart(): void;
+  /** px from where the touch started; positive to the right. */
+  onMove(dx: number): void;
+  /** Lifted, or the system took the touch: the finger's speed in px/ms (positive to the right). */
+  onEnd(vx: number): void;
+}
+
+export interface DragX {
+  /** Spread on a view that holds the list. */
+  readonly handlers: object;
+  /** On the list's scroll view: DOM keeps the browser to vertical pans (touch-action), native none. */
+  readonly scrollStyle: object | undefined;
+  /** Native: the list's scrollEnabled (false while the finger drags sideways). DOM: undefined (the browser keeps the
+   *  direction it started with). */
+  readonly scrollEnabled: boolean | undefined;
+}
+
 /** The screen's brightness, for the player's slide (phones and tablets). */
 export interface Brightness {
   /** 0–1, now. */
@@ -397,6 +420,9 @@ export interface Platform {
   /** Touch builds (phones, tablets, browsers on a touch screen): a hook giving the handlers of the player's gestures. Undefined in TV
    *  builds (Tizen, webOS, EXPO_TV=1), which carry no gesture code. Static: call it on every render where it exists. */
   readonly useGestures?: (o: GestureOptions) => object;
+  /** Touch builds: a hook giving a sideways drag over a vertical list (the Guide's time). Undefined where useGestures
+   *  is. Static: call it on every render where it exists. */
+  readonly useDragX?: (o: DragXOptions) => DragX;
   /** Phones and tablets (native): the screen's brightness. Undefined on the DOM and in TV builds. */
   readonly brightness?: Brightness;
   /** The first screen is ready: the launch screen goes (native: it fades out; DOM: #splash fades 200 ms when

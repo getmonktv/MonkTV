@@ -23,7 +23,10 @@ import {
 } from '../src/screens/live/model';
 import {
   SNAP_SEC,
-  cellBox,
+  clipped,
+  revealStart,
+  spanOf,
+  inSpan,
   days,
   nearDay,
   nowLine,
@@ -374,15 +377,43 @@ describe('guide grid', () => {
     expect(nowLine(now + 1800, now, win)).toBeCloseTo(1 / 3);
     expect(nowLine(now + win + 1, now, win)).toBeUndefined();
     expect(nowLine(now - 1, now, win)).toBeUndefined();
-    expect(cellBox(progs[1]!, now, win)).toEqual({ left: 0, width: 600 / win });
-    expect(cellBox(progs[2]!, now, win)).toEqual({ left: 600 / win, width: 3600 / win });
-    expect(cellBox(progs[2]!, now + 1800, win)).toEqual({ left: 0, width: 2400 / win });
+    expect(clipped(progs[1]!, now, win)).toEqual([now, now + 600]);
+    expect(clipped(progs[2]!, now, win)).toEqual([now + 600, now + 4200]);
+    expect(clipped(progs[2]!, now + 1800, win)).toEqual([now + 1800, now + 4200]);
+    const [l, r] = clipped(progs[0]!, now, win);
+    expect(r <= l).toBe(true);
   });
 
-  it('moves the window 30 min at a time and keeps it within a week of now', () => {
+  it('moves the window 30 min at a time from a half hour and keeps it within a week of now', () => {
     expect(shiftStart(now, 1, now, 7200)).toBe(now + SNAP_SEC);
+    expect(shiftStart(now + 600, 1, now, 7200)).toBe(now + SNAP_SEC);
+    expect(shiftStart(now + 600, -1, now, 7200)).toBe(now);
     expect(shiftStart(now, -1000, now, 7200)).toBe(now - 7 * 86400);
     expect(shiftStart(now, 1000, now, 7200)).toBe(now + 7 * 86400 - 7200);
+  });
+
+  it('renders a span around the window, which changes only once the window leaves it', () => {
+    const { from, to } = spanOf(now + 600, 5400);
+    expect(from % 3600).toBe(0);
+    expect(from).toBeLessThanOrEqual(now + 600 - 2700);
+    expect(to).toBeGreaterThanOrEqual(now + 600 + 5400 * 1.5);
+    expect(inSpan(now + 1200, 5400, from, to)).toBe(true);
+    expect(inSpan(to - 5399, 5400, from, to)).toBe(false);
+  });
+
+  it('follows the focus: unchanged while the programme shows whole, else the least move on half hours', () => {
+    const win = 7200;
+    // Whole in the window: no move.
+    expect(revealStart(progs[2]!, now, now, win)).toBe(now);
+    // After the window: it ends at the window's right edge (on a half hour).
+    const later = { start: now + 7200, end: now + 9000, title: 'Later' };
+    expect(revealStart(later, now, now, win)).toBe(now + SNAP_SEC);
+    // Before it: the window starts at its half hour.
+    expect(revealStart(progs[0]!, now, now, win)).toBe(now - 3600);
+    // Longer than the window: unchanged while a third shows, else from its start.
+    const film = { start: now - 1800, end: now + 9000, title: 'Film' };
+    expect(revealStart(film, now, now, win)).toBe(now);
+    expect(revealStart(film, now + 8000, now, win)).toBe(now - 1800);
   });
 
   it('finds the programme at a time by binary search, else the next, else the last', () => {
