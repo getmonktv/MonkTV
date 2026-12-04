@@ -111,7 +111,10 @@ export function createNativeEngine({ Video, allow, closeAll, support }: NativeVi
                 if (stream.live)
                   emit({ type: 'failed', failure: { reason: 'network', detail: 'The live stream ended' } });
                 else state({ status: 'ended' });
-              } else if (e.type === 'status') state({ status: e.status });
+              } else if (e.type === 'status') {
+                // Paused stays paused while a seek loads its frame, as <video> does (no 'waiting' while paused).
+                if (!(e.status === 'buffering' && cur.props.paused)) state({ status: e.status });
+              }
               else if (e.type === 'time')
                 state({ position: e.position, ...(e.duration && !stream.live ? { duration: e.duration } : {}) });
               else if (e.type === 'tracks')

@@ -65,6 +65,7 @@ export function failure(e: { errorCode?: string; errorStackTrace?: string } | un
 function Video(p: VideoProps) {
   const ref = useRef<VideoRef>(null);
   const started = useRef(false);
+  const playing = useRef(false); // the last onPlaybackStateChanged
   const s = p.stream;
   const source = useRef({
     uri: s.url,
@@ -115,10 +116,12 @@ function Video(p: VideoProps) {
         audio: tracks(e.audioTracks),
         text: tracks(e.textTracks),
       }),
-    onPlaybackStateChanged: (e) => ev({ type: 'status', status: e.isPlaying ? 'playing' : 'paused' }),
-    onBuffer: (e) => {
-      if (e.isBuffering) ev({ type: 'status', status: 'buffering' });
+    onPlaybackStateChanged: (e) => {
+      playing.current = e.isPlaying;
+      ev({ type: 'status', status: e.isPlaying ? 'playing' : 'paused' });
     },
+    // Ready again: a seek while paused does not change isPlaying, so nothing else would end 'buffering'.
+    onBuffer: (e) => ev({ type: 'status', status: e.isBuffering ? 'buffering' : playing.current ? 'playing' : 'paused' }),
     onProgress: (e) => ev({ type: 'time', position: e.currentTime, duration: e.seekableDuration }),
     onSeek: () => ev({ type: 'seeked' }),
     onAudioTracks: (e) => {

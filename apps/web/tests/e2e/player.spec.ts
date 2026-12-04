@@ -1,6 +1,7 @@
 // The player as a user meets it when a stream misbehaves or brings its own subtitles: a live channel that stops sending
 // (a stuck panel), and a Jellyfin film with a subtitle file on the server; the Up Next card at the end of an episode, by
-// remote and by touch, and the next episode it leaves on Home's Continue watching. At 1920×1080 (390×844 and 844×390 for @phone), against the mocks.
+// remote and by touch, and the next episode it leaves on Home's Continue watching; a paused film or episode with its
+// synopsis and the time it ends. At 1920×1080 (390×844 and 844×390 for @phone), against the mocks.
 import { expect, test, type Page } from '@playwright/test';
 import {
   addPanel,
@@ -25,6 +26,36 @@ async function holdOk(page: Page, ms = 800): Promise<void> {
   await page.keyboard.down('Enter');
   await page.waitForTimeout(ms);
   await page.keyboard.up('Enter');
+}
+
+/** Stops the page's clock (timers run on) 10 s before a minute turns, as the film starts: its end (20 s long, paused
+ *  before 0:10) then falls in the next minute, never the clock's own. Returns that time (ms). */
+async function freezeClock(page: Page): Promise<number> {
+  const at = Math.ceil(Date.now() / 60000) * 60000 + 50000;
+  await page.clock.setFixedTime(at);
+  return at;
+}
+
+/** "Ends at …" as the app writes it in English, for the frozen clock `at` and `left` seconds still to play. */
+const endsText = (page: Page, at: number, left: number): Promise<string> =>
+  page.evaluate(
+    (end) => `Ends at ${new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' }).format(new Date(end))}`,
+    at + left * 1000,
+  );
+
+/** The paused film tells its synopsis (the title page's overview) and the exact minute it ends, from where it stopped,
+ *  which is not the clock's minute. */
+async function expectPausedInfo(page: Page, overview: string, at: number): Promise<void> {
+  await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '1');
+  await expect(page.getByTestId('player-synopsis')).toHaveText(overview);
+  const { pos, duration } = await page.evaluate(() => {
+    const v = document.querySelector('video')!;
+    return { pos: Math.floor(v.currentTime), duration: Math.floor(v.duration) };
+  });
+  expect(pos).toBeLessThan(10);
+  const ends = await endsText(page, at, duration - pos);
+  expect(ends).not.toBe(await endsText(page, at, 0));
+  await expect(page.getByTestId('player-ends')).toHaveText(ends);
 }
 
 test('a live channel that stops sending ends after 20 s as "no answer", with Try again focused and nothing held', async ({
@@ -464,4 +495,187 @@ test('no Up Next after a film: its end goes back to its title page', async ({ pa
   });
   await expect(page.getByTestId('screen-title')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('player-upnext')).toHaveCount(0);
+});
+
+test('a paused film shows its synopsis and the time it ends; playing hides them; a live channel shows neither', async ({
+  page,
+}) => {
+  await openApp(page);
+  await resetStats();
+  await addPanel(page);
+  // By keys, like a remote: Home's Info, then Play.
+  await page.getByTestId('menu-home').click();
+  await expect(page.getByTestId('home-play')).toBeVisible();
+  await page.waitForTimeout(700);
+  await press(page, 'ArrowRight');
+  expect(await focusedTestId(page)).toBe('home-info');
+  await press(page, 'Enter', 1, 600);
+  await expect(page.getByTestId('screen-title')).toBeVisible();
+  const overview = (await page.getByTestId('title-overview').first().textContent())!.trim();
+  expect(overview.length).toBeGreaterThan(10);
+  await expect.poll(() => focusedTestId(page)).toBe('title-play');
+  const at = await freezeClock(page);
+  await press(page, 'Enter', 1, 300);
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+  await expectVideoPlays(page);
+  // Playing: nothing of it (not even mounted, so no timer runs).
+  await expect(page.getByTestId('player-synopsis')).toHaveCount(0);
+  await expect(page.getByTestId('player-ends')).toHaveCount(0);
+
+  // The remote: OK shows the controls on the bar, OK again pauses (the mock's film lasts 20 s).
+  if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
+    await press(page, 'Enter', 1, 400);
+  await expect.poll(() => focusedTestId(page)).toBe('player-position'); // the bar
+  await press(page, 'Enter', 1, 400);
+  await expect.poll(() => page.evaluate(() => document.querySelector('video')!.paused)).toBe(true);
+  await expectPausedInfo(page, overview, at);
+  await page.waitForTimeout(400);
+  await shot(page, 'player-paused-info');
+  // Right held on the bar: the end follows the seek on its way (10 s later in the file, 10 s earlier on the clock), before
+  // the key is let go; once the seek lands, it follows the new position.
+  const before = await page.evaluate(() => Math.floor(document.querySelector('video')!.currentTime));
+  const pending = await endsText(page, at, 20 - before - 10);
+  await page.keyboard.down('ArrowRight');
+  await expect(page.getByTestId('player-ends')).toHaveText(pending, { timeout: 400 });
+  await page.keyboard.up('ArrowRight');
+  await expect
+    .poll(() => page.evaluate(() => document.querySelector('video')!.currentTime))
+    .toBeGreaterThanOrEqual(before + 9);
+  const landed = await page.evaluate(() => Math.floor(document.querySelector('video')!.currentTime));
+  await expect(page.getByTestId('player-ends')).toHaveText(await endsText(page, at, 20 - landed));
+  expect(await page.evaluate(() => document.querySelector('video')!.paused)).toBe(true);
+  // The HUD stays while paused: still there after its 4 s.
+  await page.waitForTimeout(4500);
+  await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '1');
+  await expect(page.getByTestId('player-ends')).toBeVisible();
+
+  // Play again (the play/pause key): both go.
+  await press(page, ' ', 1, 400);
+  await expect.poll(() => page.evaluate(() => document.querySelector('video')!.paused)).toBe(false);
+  await expect(page.getByTestId('player-synopsis')).toHaveCount(0);
+  await expect(page.getByTestId('player-ends')).toHaveCount(0);
+
+  // A live channel: unchanged, no synopsis, no end.
+  await press(page, 'Escape', 1, 300);
+  if (await page.getByTestId('screen-player').count()) await press(page, 'Escape', 1, 300);
+  await expect(page.getByTestId('screen-player')).toHaveCount(0);
+  await openSection(page, 'search');
+  await page.getByTestId('search-input').fill('Aurora');
+  await page.getByTestId('search-ch-0').click();
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+  await expectVideoPlays(page, 1);
+  // Play/pause does not pause a live channel; the controls show what is on air, as before.
+  await press(page, ' ', 1, 400);
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+  await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '1');
+  await expect(page.getByTestId('player-programme')).toBeVisible();
+  await shot(page, 'player-live-no-pause-info');
+  await expect(page.getByTestId('player-synopsis')).toHaveCount(0);
+  await expect(page.getByTestId('player-ends')).toHaveCount(0);
+  expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
+});
+
+test('a paused episode shows its own synopsis, not the series one, and its end moves on with the clock', async ({
+  page,
+}) => {
+  await page.clock.install(); // time flows as usual until paused below
+  await openApp(page);
+  await addPanel(page);
+  await page.getByTestId('menu-series').click();
+  await page.getByTestId('browse-cell-0').click();
+  await expect(page.getByTestId('screen-title')).toBeVisible();
+  const series = (await page.getByTestId('title-overview').first().textContent())!.trim();
+  await expect(page.getByTestId('title-ep-0')).toBeVisible({ timeout: 30_000 });
+  const episode = (await page.getByTestId('title-ep-0').textContent())!;
+  await page.getByTestId('title-ep-0').click();
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+  await expectVideoPlays(page, 1);
+  await press(page, ' ', 1, 400);
+  await expect.poll(() => page.evaluate(() => document.querySelector('video')!.paused)).toBe(true);
+  await expect(page.getByTestId('player-ends')).toBeVisible();
+  const synopsis = (await page.getByTestId('player-synopsis').textContent())!;
+  expect(synopsis.length).toBeGreaterThan(10);
+  expect(episode).toContain(synopsis);
+  expect(synopsis).not.toBe(series);
+  await page.waitForTimeout(400);
+  await shot(page, 'player-paused-episode');
+
+  // Still paused, the end follows the clock: the same minute until it turns, then the next one.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  const { now, left } = await page.evaluate(() => {
+    const v = document.querySelector('video')!;
+    return { now: Date.now(), left: Math.floor(v.duration) - Math.floor(v.currentTime) };
+  });
+  const end = now + left * 1000;
+  const turn = 60000 - (end % 60000);
+  const first = await endsText(page, end, 0);
+  await expect(page.getByTestId('player-ends')).toHaveText(first);
+  await page.clock.runFor(turn - 200);
+  await expect(page.getByTestId('player-ends')).toHaveText(first);
+  await page.clock.runFor(400);
+  await expect(page.getByTestId('player-ends')).toHaveText(await endsText(page, end + turn, 0));
+  expect(await page.evaluate(() => document.querySelector('video')!.paused)).toBe(true);
+});
+
+/** A tap shows the controls if they hid, the middle button pauses. */
+async function pauseByTouch(page: Page): Promise<void> {
+  if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1')) {
+    await page.getByTestId('player-tap').click();
+    await page.waitForTimeout(500);
+  }
+  await page.getByTestId('player-playpause').click();
+  await expect.poll(() => page.evaluate(() => document.querySelector('video')!.paused)).toBe(true);
+}
+
+test.describe('phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('@phone a paused film by touch: its synopsis and the time it ends under its name', async ({ page }) => {
+    // WebKit's <video> cannot play the panel's MP4 on its own (app.spec.ts 9): Chromium only.
+    test.skip(test.info().project.name === 'webkit-iphone', 'Safari on the web refuses the progressive film');
+    await openApp(page);
+    await addPanel(page);
+    await page.getByTestId('menu-home').click();
+    await page.getByTestId('home-info').click();
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    const overview = (await page.getByTestId('title-overview').first().textContent())!.trim();
+    const at = await freezeClock(page);
+    await page.getByTestId('title-play').click();
+    await expect(page.getByTestId('screen-player')).toBeVisible();
+    await expectVideoPlays(page);
+    await expect(page.getByTestId('player-ends')).toHaveCount(0);
+    await pauseByTouch(page);
+    await expectPausedInfo(page, overview, at);
+    await page.waitForTimeout(400);
+    await shot(page, 'player-paused-info-phone');
+    await page.getByTestId('player-playpause').click();
+    await expect.poll(() => page.evaluate(() => document.querySelector('video')!.paused)).toBe(false);
+    await expect(page.getByTestId('player-ends')).toHaveCount(0);
+    await expect(page.getByTestId('player-synopsis')).toHaveCount(0);
+  });
+
+  test('@phone on its side, a paused episode keeps its synopsis above the transport', async ({ page }) => {
+    test.skip(test.info().project.name === 'webkit-iphone', 'Safari on the web refuses the progressive film');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await openApp(page);
+    await addPanel(page);
+    await page.getByTestId('menu-series').click();
+    await page.getByTestId('browse-cell-0').click();
+    await expect(page.getByTestId('title-ep-0')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('title-ep-0').click();
+    await expect(page.getByTestId('screen-player')).toBeVisible();
+    await expectVideoPlays(page, 1);
+    await pauseByTouch(page);
+    await expect(page.getByTestId('player-ends')).toBeVisible();
+    const synopsis = page.getByTestId('player-synopsis');
+    await expect(synopsis).toBeVisible();
+    await page.waitForTimeout(400);
+    const text = (await synopsis.boundingBox())!;
+    const transport = (await page.getByTestId('player-playpause').boundingBox())!;
+    expect(text.y + text.height).toBeLessThanOrEqual(transport.y);
+    // At most 2 caption lines.
+    const line = await synopsis.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
+    expect(text.height).toBeLessThanOrEqual(line * 2 + 1);
+    await shot(page, 'player-paused-landscape');
+  });
 });

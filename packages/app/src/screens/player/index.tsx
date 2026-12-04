@@ -2,7 +2,8 @@
 // position and seek with Left/Right (presses add up and go out as one seek once the keys rest; a held key takes bigger
 // steps); channels show their programme and zap with Up/Down and CH± (on touch ⌃ ⌄, and ↺ for the previous channel),
 // never seek; digits pick a channel by number and '0' alone the previous one. The HUD hides after 4 s without a key,
-// except while paused, opening, waiting for the stream, failed or with the sheet open.
+// except while paused, opening, waiting for the stream, failed or with the sheet open. A paused film or episode also
+// shows its synopsis (the episode's, else the title's) and the clock time it ends if played on.
 // Keys come here before norigin: the hidden HUD takes every key (the first one shows it), the bar keeps Left/Right for
 // seeking, and the buttons move with norigin. The tracks sheet is modal (CH± goes through it over a channel). Back:
 // typed digits, then the HUD, then the screen: the stream stops, unless a channel goes back to a screen that shows video
@@ -41,8 +42,8 @@ import {
   toast,
   useChrome,
 } from '../../ui';
-import { Position, TrackSheet, UP_NEXT_PLAY, UpNext, useHasTracks } from './Hud';
-import { actionsFor, createSeeker, type FailAction, type UpNextReason } from './model';
+import { EndsAt, Position, TrackSheet, UP_NEXT_PLAY, UpNext, useHasTracks } from './Hud';
+import { actionsFor, createSeeker, untilNextMinute, type FailAction, type UpNextReason } from './model';
 import { strings, type PlayerStrings } from './strings';
 
 const HUD_MS = 4000;
@@ -71,7 +72,7 @@ function useMinute(): number {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const arm = (): void => {
-      const ms = 60000 - (Date.now() % 60000) + 50;
+      const ms = untilNextMinute(Date.now()) + 50;
       timer = setTimeout(() => {
         setNow(Math.floor(Date.now() / 1000));
         arm();
@@ -161,7 +162,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
 
   // ── The next episode ──
   const [next, setNext] = useState<{ key: string; ep: NextEpisode | undefined } | undefined>();
-  const [epName, setEpName] = useState<{ key: string; name: string } | undefined>();
+  const [epInfo, setEpInfo] = useState<{ key: string; name: string; overview?: string } | undefined>();
   const userKey = playing?.userKey;
   useEffect(() => {
     const p = player.getState().playing;
@@ -179,7 +180,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       .then(
         (eps) => {
           const e = eps.find((x) => x.episode === episode);
-          if (alive && e && e.name) setEpName({ key, name: e.name });
+          if (alive && e) setEpInfo({ key, name: e.name, ...(e.overview ? { overview: e.overview } : {}) });
         },
         () => undefined,
       );
@@ -598,9 +599,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     : shown && shown.kind === 'channel'
       ? shown.channel.number
       : undefined;
+  const ep = epInfo && shown && epInfo.key === shown.userKey ? epInfo : undefined;
   const sub =
     shown && shown.kind === 'title' && shown.season !== undefined && shown.episode !== undefined
-      ? `${t.episode.replace('{s}', String(shown.season)).replace('{e}', String(shown.episode))}${epName && epName.key === shown.userKey ? `   ${epName.name}` : ''}`
+      ? `${t.episode.replace('{s}', String(shown.season)).replace('{e}', String(shown.episode))}${ep && ep.name ? `   ${ep.name}` : ''}`
       : undefined;
   const tags = shown && shown.kind === 'title' ? (shown.candidate.tags ?? []).slice(0, 4) : [];
   const busy = working || status === 'opening' || status === 'buffering';
@@ -610,6 +612,12 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       ? shown.title.backdrop
       : undefined;
   const visible = hud || !!failure;
+  // Paused, a film or an episode tells what it is about and when it ends (mounted only then: nothing runs while playing).
+  const pausedInfo = isTitle && status === 'paused' && visible && !failure && !working && !card;
+  const synopsis =
+    pausedInfo && shown && shown.kind === 'title' ? (ep?.overview || shown.title.overview || '').trim() : '';
+  // A phone on its side keeps the synopsis above the transport in the middle.
+  const flat = u.stacked && u.width > u.height;
   // Every box-none layer of the HUD follows this: react-native-web's box-none gives its children pointer events again, so
   // a hidden HUD must say none at each layer, or its invisible buttons take the taps.
   const through = visible && (touchable || !!failure) ? pe.boxNone : pe.none;
@@ -672,11 +680,32 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             ))}
           </View>
         ) : null}
+        {pausedInfo && u.stacked ? (
+          <View style={{ marginTop: 8 }}>
+            <EndsAt target={target} variant="caption" />
+          </View>
+        ) : null}
+        {synopsis ? (
+          <Text
+            variant={flat ? 'caption' : 'body'}
+            tone="ash"
+            numberOfLines={flat ? 2 : u.stacked ? 4 : 3}
+            style={{ marginTop: u.stacked ? 6 : u.px(18), maxWidth: u.stacked ? undefined : u.px(1000) }}
+            testID="player-synopsis"
+          >
+            {synopsis}
+          </Text>
+        ) : null}
       </View>
       {u.stacked ? null : (
-        <Text variant="heading" style={{ marginLeft: u.px(32) }}>
-          {formatTime(now, lang)}
-        </Text>
+        <View style={{ marginLeft: u.px(32), alignItems: 'flex-end' }}>
+          <Text variant="heading">{formatTime(now, lang)}</Text>
+          {pausedInfo ? (
+            <View style={{ marginTop: u.px(6) }}>
+              <EndsAt target={target} variant="body" />
+            </View>
+          ) : null}
+        </View>
       )}
     </View>
   );

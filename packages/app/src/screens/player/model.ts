@@ -99,6 +99,19 @@ export function clock(seconds: number): string {
   return h ? `${h}:${two(m)}:${two(r)}` : `${m}:${two(r)}`;
 }
 
+// ── Paused ──
+
+/** When a file at `position` of `duration` seconds ends if played on from `nowMs`, in epoch ms; undefined without a
+ *  duration. */
+export function endsAt(nowMs: number, position: number, duration: number): number | undefined {
+  return duration > 0 ? nowMs + Math.max(0, duration - Math.max(0, position)) * 1000 : undefined;
+}
+
+/** Ms until the minute of `end` (epoch ms) turns, as a clock running on from it shows. */
+export function untilNextMinute(end: number): number {
+  return 60000 - (((end % 60000) + 60000) % 60000);
+}
+
 // ── The error screen ──
 
 /** What the error screen offers. 'other': the title page, where every source found is listed. */

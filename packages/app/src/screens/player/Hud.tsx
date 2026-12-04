@@ -1,10 +1,11 @@
-// The player's parts: the position bar, the audio and subtitle sheet, and the Up Next card.
+// The player's parts: the position bar, the end time of a paused file, the audio and subtitle sheet, and the Up Next
+// card.
 // They only show; the screen decides what they do.
-import { memo, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { memo, useEffect, useReducer, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View, type GestureResponderEvent, type HostInstance } from 'react-native';
 import type { PlaybackState, Track } from '@monktv/player/types';
 import type { Key } from '@monktv/platform/types';
-import { useLang, useStrings } from '../../i18n';
+import { formatTime, useLang, useStrings } from '../../i18n';
 import { playback, usePlayback, type NextEpisode } from '../../play';
 import { platform } from '../../platform';
 import {
@@ -23,9 +24,10 @@ import {
   usePress,
   useUi,
   veil,
+  type AppTextProps,
   type Ui,
 } from '../../ui';
-import { UP_NEXT_S, clock, createCountdown } from './model';
+import { UP_NEXT_S, clock, createCountdown, endsAt, untilNextMinute } from './model';
 import { strings } from './strings';
 
 // ── Bars ──
@@ -140,6 +142,34 @@ export const Position = memo(function Position({
         <Text variant={time}>{duration > 0 ? clock(duration) : ''}</Text>
       </View>
     </View>
+  );
+});
+
+/** "Ends at 22:47": when a paused film or episode ends if played on from `target` (a seek on its way) or the position.
+ *  Mounted only while paused: its one timer wakes when that minute turns, so playing costs nothing. */
+export const EndsAt = memo(function EndsAt({
+  target,
+  variant,
+}: {
+  target: number | undefined;
+  variant: AppTextProps['variant'];
+}): ReactElement | null {
+  const t = useStrings(strings);
+  const lang = useLang();
+  const pos = usePlayback((s) => Math.floor(s.position));
+  const duration = usePlayback((s) => Math.floor(s.duration));
+  const [, tick] = useReducer((n: number) => n + 1, 0);
+  const end = endsAt(Date.now(), target ?? pos, duration);
+  useEffect(() => {
+    if (end === undefined) return undefined;
+    const timer = setTimeout(tick, untilNextMinute(end) + 50);
+    return () => clearTimeout(timer);
+  });
+  if (end === undefined) return null;
+  return (
+    <Text variant={variant} tone="ash" numberOfLines={1} testID="player-ends">
+      {t.endsAt.replace('{t}', formatTime(Math.floor(end / 1000), lang))}
+    </Text>
   );
 });
 

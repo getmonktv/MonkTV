@@ -177,6 +177,10 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   dock on the web (`dock`, also under `?look=apple-glass`: a browser has no system bar), the rail on wide screens and
   TVs. iPad keeps the rail. `BackButton`, sheets, dialogs and switches follow the idiom. Native phones drag a sheet
   down by its grabber (`usePan`); the web and TVs keep ✕ and the cover tap. Glass is drawn by `Surface`.
+- **Player**: a paused film or episode shows its synopsis (the episode's, else the title's) and "Ends at 22:47" (the
+  clock time it ends if played on, in the locale's format: under the clock on wide screens, under the name on phones).
+  Both mount only while paused and shown: one timeout, set for the minute the end time turns, is all they run. Live
+  channels show neither. Native engines keep a paused file 'paused' while a seek loads, as `<video>` does.
 - **Title page**: on touch a fixed bar holds Back above the page; the media box (16:9, from `heroBox`; top-right on
   wide screens) holds the backdrop or the trailer and nothing is drawn over it. Images load by a window computed from
   the sections' reported heights; `measureLayout` is used only by `reveal` (keys).

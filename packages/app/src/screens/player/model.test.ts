@@ -1,5 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { REST_MS, STEP_MS, actionsFor, clock, createCountdown, createSeeker, stepFor } from './model';
+import {
+  REST_MS,
+  STEP_MS,
+  actionsFor,
+  clock,
+  createCountdown,
+  createSeeker,
+  endsAt,
+  stepFor,
+  untilNextMinute,
+} from './model';
 
 function fakeSeeker() {
   let t = 0;
@@ -112,6 +122,17 @@ describe('helpers', () => {
   it('formats a clock', () => {
     expect(clock(5)).toBe('0:05');
     expect(clock(3723)).toBe('1:02:03');
+  });
+  it('says when a paused file ends if played on', () => {
+    const now = Date.UTC(2026, 11, 4, 21, 0, 30);
+    expect(endsAt(now, 600, 6420)).toBe(Date.UTC(2026, 11, 4, 22, 37, 30));
+    expect(endsAt(now, 7000, 6420)).toBe(now); // past the end: now
+    expect(endsAt(now, 10, 0)).toBeUndefined(); // no duration (a live stream)
+  });
+  it('wakes when the end time turns to the next minute, never at once', () => {
+    expect(untilNextMinute(Date.UTC(2026, 11, 4, 22, 37, 30))).toBe(30000);
+    expect(untilNextMinute(Date.UTC(2026, 11, 4, 22, 37, 0))).toBe(60000);
+    expect(untilNextMinute(Date.UTC(2026, 11, 4, 22, 37, 59, 999))).toBe(1);
   });
 });
 

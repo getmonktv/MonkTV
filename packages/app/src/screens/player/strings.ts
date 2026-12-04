@@ -24,6 +24,8 @@ export interface PlayerStrings {
   opening: string;
   paused: string;
   nextAt: string;
+  /** While a film or an episode is paused: the clock time it ends if played on. */
+  endsAt: string;
   noGuide: string;
   sourceGone: string;
   rewind: string;
@@ -62,6 +64,7 @@ export const strings: Dict<PlayerStrings> = {
     opening: 'Opening',
     paused: 'Paused',
     nextAt: 'Next at {t}',
+    endsAt: 'Ends at {t}',
     noGuide: 'No programme information',
     sourceGone: 'This source was removed. Add it again in Settings.',
     rewind: 'Back 10 seconds',
@@ -140,6 +143,7 @@ export const strings: Dict<PlayerStrings> = {
     opening: 'Avvio in corso',
     paused: 'In pausa',
     nextAt: 'Dopo, alle {t}',
+    endsAt: 'Finisce alle {t}',
     noGuide: 'Nessuna informazione sul programma',
     sourceGone: 'Questa fonte è stata rimossa. Aggiungila di nuovo in Opzioni.',
     rewind: 'Indietro di 10 secondi',
