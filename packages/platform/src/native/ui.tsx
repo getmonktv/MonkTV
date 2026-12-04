@@ -7,7 +7,7 @@ import { AppState, BackHandler, Dimensions, Keyboard, Platform as RN, TVEventCon
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { init } from '@noriginmedia/norigin-spatial-navigation';
 import { keyHub } from '../common';
-import type { KeyEvent, RootComponent } from '../types';
+import type { KeyEvent, Platform, RootComponent } from '../types';
 import { createRemote } from './remote';
 import { exitApp, KeyCatcher, listenRemote } from './input';
 
@@ -16,7 +16,7 @@ const NAV: Partial<Record<string, NavKey>> = { left: 'left', right: 'right', up:
 const toFocus = new Set<(e: KeyEvent) => void>();
 let backLeaves = false;
 
-export const keys = keyHub((e) => {
+const keys = keyHub((e) => {
   if (e.key === 'back') {
     // tvOS: Menu leaves through the system once setBackLeaves turned the app's Menu handling off.
     if (e.type === 'down' && backLeaves) exitApp?.();
@@ -51,7 +51,7 @@ export function setBackLeaves(on: boolean): void {
 
 let started = false;
 /** Once per app, at the first onKey or Root. */
-export function startInput(): void {
+function startInput(): void {
   if (started) return;
   started = true;
   setBackLeaves(backLeaves);
@@ -115,6 +115,16 @@ class NativeLayoutAdapter {
 }
 
 let focusReady = false;
+/** The platform's onKey and watchKeys: the remote starts with the first handler. */
+export const onKey: Platform['onKey'] = (h) => {
+  startInput();
+  return keys.onKey(h);
+};
+export const watchKeys: Platform['watchKeys'] = (w) => {
+  startInput();
+  return keys.watchKeys(w);
+};
+
 export function nativeRoot(lowEnd: boolean, onStart: () => void): RootComponent {
   return function Root(props: { children: ReactNode }): ReactNode {
     // During the first render: children register focusables in their effects, which run before ours.

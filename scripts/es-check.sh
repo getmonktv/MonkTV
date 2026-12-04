@@ -8,7 +8,7 @@ for t in tizen webos vidaa; do
   echo "== $t: ES2017 classic chunks (core-js polyfillable APIs not counted)"
   $ES es2017 --checkFeatures --ignorePolyfillable=core-js --ignore BigInt "apps/web/dist/$t/assets/*.js"
 done
-echo "== web: ES2020 module chunks"
-$ES es2020 --module --checkFeatures --ignorePolyfillable=core-js "apps/web/dist/web/assets/*.js"
-echo "== desktop: ES2020 module chunks"
-$ES es2020 --module --checkFeatures --ignorePolyfillable=core-js "apps/web/dist/desktop/assets/*.js"
+for t in web desktop; do
+  echo "== $t: ES2020 module chunks"
+  $ES es2020 --module --checkFeatures --ignorePolyfillable=core-js "apps/web/dist/$t/assets/*.js"
+done

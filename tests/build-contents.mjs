@@ -9,6 +9,7 @@ let failed = 0;
 // Web and TV (apps/web): the built code is searched for each target's markers. A build carries only its own target's
 // keys and device APIs.
 const WEB_DIST = resolve(root, 'apps/web/dist');
+const WAKE_LOCK = ['Wake Lock', /wakeLock/];
 const MARK = {
   tizen: [
     ['tizen.tvinputdevice', /tvinputdevice/],
@@ -24,7 +25,7 @@ const MARK = {
   // hide the microphone) and takes the player's touch gestures (react-native-web's PanResponder: nothing else on the
   // DOM uses it).
   web: [
-    ['Wake Lock', /wakeLock/],
+    WAKE_LOCK,
     ['YouTube driver', /iframe_api|youtube-nocookie/],
     ['Web Speech API', /webkitSpeechRecognition/],
     ['player gestures', /onPanResponderGrant/],
@@ -78,13 +79,15 @@ const VEGA = [
   ['react-native-w3cmedia', /KeplerVideoSurfaceView/],
   ['Vega remote names', /skip_forward/],
 ];
-const DENY = {
-  web: [...MARK.tizen, ...MARK.webos, ...MARK.vidaa, ...MARK.desktop, ...NATIVE_ONLY, ...VEGA],
-  tizen: [...MARK.webos, ...MARK.vidaa, ...MARK.web, ...MARK.desktop, ...NATIVE_ONLY, ...VEGA],
-  webos: [...MARK.tizen, ...MARK.vidaa, ...MARK.web, ...MARK.desktop, ...NATIVE_ONLY, ...VEGA],
-  vidaa: [...MARK.tizen, ...MARK.webos, ...MARK.web, ...MARK.desktop, ...NATIVE_ONLY, ...VEGA],
-  desktop: [...MARK.tizen, ...MARK.webos, ...MARK.vidaa, ...MARK.web.slice(1), ...WEB_ENGINES, ...NATIVE_ONLY, ...VEGA],
-};
+// Each web build: no other target's markers, native or Vega code. The desktop shares the browsers' Wake Lock and has
+// no browser engine.
+const DENY = Object.fromEntries(
+  Object.keys(MARK).map((t) => [
+    t,
+    [...Object.entries(MARK).flatMap(([k, m]) => (k === t ? [] : m)), ...NATIVE_ONLY, ...VEGA],
+  ]),
+);
+DENY.desktop = [...DENY.desktop.filter((m) => m !== WAKE_LOCK), ...WEB_ENGINES];
 // Liquid Glass, the system's tab bar (react-native-screens' UITabBarController) and the trailer's AVPlayer (expo-video)
 // are Apple's: in the iOS bundle, never on Android (react-native.config.js links react-native-screens on iOS only,
 // app.config.js leaves expo-video out of Android: its trailers play in react-native-video).
@@ -94,7 +97,7 @@ const APPLE = [
   ['react-native-screens tab bar', /RNSTabsHostIOS/],
   ['react-native-screens', /RNSTabsHost|RNSModule/],
 ];
-for (const t of ['web', 'tizen', 'webos', 'vidaa', 'desktop']) {
+for (const t of Object.keys(MARK)) {
   const dir = resolve(WEB_DIST, t, 'assets');
   if (!existsSync(dir)) {
     console.error(`FAIL app ${t}: no build (run pnpm --filter @monktv/web build)`);

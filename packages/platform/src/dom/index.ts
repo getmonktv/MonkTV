@@ -74,6 +74,12 @@ function setFullscreen(on: boolean): void {
   }
 }
 
+/** The page's Chromium is `major` or older; unknown counts as old (TVs' slow sets). */
+export function chromeAtMost(major: number): boolean {
+  const m = typeof navigator !== 'undefined' ? /Chrome\/(\d+)/.exec(navigator.userAgent) : null;
+  return !m || Number(m[1]) <= major;
+}
+
 /** A look for screenshots of the touch idioms in a desktop browser (`?look=` under the dev server only). */
 export function lookFromQuery(v: string | null): Look {
   if (v === 'apple' || v === 'apple-glass')

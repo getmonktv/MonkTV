@@ -164,12 +164,10 @@ void Player::open(int id, const QVariantMap &source, bool paused, double volume,
 }
 
 void Player::begin(int id, const QVariantMap &s) {
-  source_ = s;
   hls_ = s.value(QStringLiteral("hls")).toBool();
   status_ = -1;
   badCertificate_ = false;
   duration_ = sentDuration_ = -1;
-  tuned_.clear();
   const QString uri = s.value(QStringLiteral("uri")).toString();
   const QString scheme = QUrl(uri).scheme().toLower();
   if (scheme != QLatin1String("http") && scheme != QLatin1String("https"))
@@ -306,7 +304,6 @@ void Player::setVolume(double volume) {
 }
 
 void Player::setFit(const QString &fit) {
-  fit_ = fit;
   set("keepaspect", fit == QLatin1String("fill") ? "no" : "yes");
   set("panscan", fit == QLatin1String("cover") ? "1" : "0");
 }
@@ -321,7 +318,6 @@ void Player::select(const QString &type, const QString &id) {
 
 void Player::option(const QString &name, const QString &value) {
   if (!TUNABLE.contains(name)) return;
-  tuned_[name] = value;
   set(name, value);
 }
 

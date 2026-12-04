@@ -15,6 +15,26 @@ import type {
 /** TVs, the web and Node: the app's own chrome. */
 export const PLAIN: Look = { idiom: 'plain', material: 'solid', edgeSwipe: false, systemTabs: false };
 
+/** A linear gradient's start and end (fractions of the box) by direction, for the native gradient views. */
+export const LINEAR_ENDS = {
+  down: [
+    { x: 0, y: 0 },
+    { x: 0, y: 1 },
+  ],
+  up: [
+    { x: 0, y: 1 },
+    { x: 0, y: 0 },
+  ],
+  right: [
+    { x: 0, y: 0 },
+    { x: 1, y: 0 },
+  ],
+  left: [
+    { x: 1, y: 0 },
+    { x: 0, y: 0 },
+  ],
+} as const;
+
 /** No system tab bar: the selected tab's content only (the app draws its menu). */
 export const SelectedTab: TabsComponent = (p) => p.render(p.selected);
 

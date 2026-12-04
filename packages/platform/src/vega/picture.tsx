@@ -11,30 +11,12 @@ import type {
   SurfaceComponent,
   SurfaceProps,
 } from '../types';
-
-const POINTS = {
-  down: [
-    { x: 0, y: 0 },
-    { x: 0, y: 1 },
-  ],
-  up: [
-    { x: 0, y: 1 },
-    { x: 0, y: 0 },
-  ],
-  right: [
-    { x: 0, y: 0 },
-    { x: 1, y: 0 },
-  ],
-  left: [
-    { x: 1, y: 0 },
-    { x: 0, y: 0 },
-  ],
-} as const;
+import { LINEAR_ENDS } from '../common';
 
 export const Gradient: GradientComponent = function Gradient(props: GradientProps): ReactNode {
   // The pages' soft glows: Amazon's gradient port draws no radial one.
   if (props.direction === 'radial') return null;
-  const [start, end] = POINTS[props.direction];
+  const [start, end] = LINEAR_ENDS[props.direction];
   const c = props.colors;
   // Two colors at least.
   const colors = c.length > 1 ? [...c] : [c[0] ?? 'transparent', c[0] ?? 'transparent'];

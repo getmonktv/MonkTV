@@ -11,25 +11,7 @@ import type {
   SurfaceComponent,
   SurfaceProps,
 } from '../types';
-
-const POINTS = {
-  down: [
-    { x: 0, y: 0 },
-    { x: 0, y: 1 },
-  ],
-  up: [
-    { x: 0, y: 1 },
-    { x: 0, y: 0 },
-  ],
-  right: [
-    { x: 0, y: 0 },
-    { x: 1, y: 0 },
-  ],
-  left: [
-    { x: 1, y: 0 },
-    { x: 0, y: 0 },
-  ],
-} as const;
+import { LINEAR_ENDS } from '../common';
 
 export const Gradient: GradientComponent = function Gradient(props: GradientProps): ReactNode {
   // React Native draws CSS radial gradients itself (backgroundImage); expo-linear-gradient has no radial one.
@@ -40,7 +22,7 @@ export const Gradient: GradientComponent = function Gradient(props: GradientProp
         style={[{ backgroundImage: `radial-gradient(closest-side, ${props.colors.join(', ')})` }, props.style as never]}
       />
     );
-  const [start, end] = POINTS[props.direction];
+  const [start, end] = LINEAR_ENDS[props.direction];
   const c = props.colors;
   // LinearGradient needs two colors at least.
   const colors = (c.length > 1 ? c : [c[0] ?? 'transparent', c[0] ?? 'transparent']) as unknown as readonly [

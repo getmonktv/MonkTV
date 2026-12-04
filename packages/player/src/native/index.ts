@@ -35,6 +35,6 @@ const NativeTrailer =
 export function Trailer(p: TrailerProps) {
   return NativeTrailer ? createElement(Suspense, { fallback: null }, createElement(NativeTrailer, p)) : null;
 }
-/** Off on TVs in v1 (a WebView can take the remote's focus from the app), and in TV builds. */
 export const underPage: boolean = false;
+/** Off on TVs in v1 (a WebView can take the remote's focus from the app), and in TV builds. */
 export const trailers: boolean = !!NativeTrailer && !platform.isTV && !platform.lowEnd;

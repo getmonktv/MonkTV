@@ -19,9 +19,9 @@ import legacy from '@vitejs/plugin-legacy';
 import pkg from './package.json' with { type: 'json' };
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-type Target = 'web' | 'tizen' | 'webos' | 'vidaa' | 'desktop';
-const targetOf = (mode: string): Target =>
-  mode === 'tizen' || mode === 'webos' || mode === 'vidaa' || mode === 'desktop' ? mode : 'web';
+const TARGETS = ['web', 'tizen', 'webos', 'vidaa', 'desktop'] as const;
+type Target = (typeof TARGETS)[number];
+const targetOf = (mode: string): Target => TARGETS.find((t) => t === mode) ?? 'web';
 
 /** plugin-legacy marks its two <script> tags `crossorigin`: a file: page (origin "null") then blocks them. */
 const noCrossorigin = (): Plugin => ({

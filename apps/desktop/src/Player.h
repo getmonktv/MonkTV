@@ -76,12 +76,9 @@ private:
   mpv_handle *mpv_ = nullptr;
   QRectF box_;
   int id_ = 0;
-  QVariantMap source_;
   bool hls_ = false;
   bool paused_ = false;
   double volume_ = 100;
-  QString fit_ = QStringLiteral("contain");
-  QVariantMap tuned_;
   QString defaultAgent_;
   /// mpv has a file (loading or loaded) until its END_FILE.
   bool active_ = false;

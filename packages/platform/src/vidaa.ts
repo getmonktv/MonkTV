@@ -1,19 +1,14 @@
 // Hisense VIDAA TVs: the app is a page the TV opens by its URL (no packaged apps). No public screensaver API for web
 // apps: playing video keeps the screen on. `Hisense_Exit` is the TV's own global.
 import type { Platform } from './types';
-import { domPlatform } from './dom';
+import { chromeAtMost, domPlatform } from './dom';
 import { VIDAA_KEYS } from './dom/keys-vidaa';
 import { domRoot } from './dom/ui';
 
 const g = (typeof window !== 'undefined' ? window : {}) as unknown as { Hisense_Exit?: () => void };
 
-/** VIDAA U6 and older run Chromium 88 or older (VIDAA 9 has 111). Unknown counts as slow. */
-function lowEnd(): boolean {
-  const m = typeof navigator !== 'undefined' ? /Chrome\/(\d+)/.exec(navigator.userAgent) : null;
-  return !m || Number(m[1]) <= 88;
-}
-
-const low = lowEnd();
+/** VIDAA U6 and older run Chromium 88 or older (VIDAA 9 has 111). */
+const low = chromeAtMost(88);
 const dom = domPlatform({
   name: 'vidaa',
   isTV: true,

@@ -2,9 +2,9 @@
 // builds' (native/input.kepler.tsx is Vega's key source); storage, images and the rest are Vega's own.
 import { AppState } from 'react-native';
 import AsyncStorage from '@amazon-devices/react-native-async-storage__async-storage';
-import { decode, encode, SelectedTab, signal } from '../common';
+import { decode, encode, PLAIN, SelectedTab, signal } from '../common';
 import { createAnimation } from '../native/motion';
-import { keys, nativeRoot, setBackLeaves, startInput } from '../native/ui';
+import { nativeRoot, onKey, setBackLeaves, watchKeys } from '../native/ui';
 import type { Kv, Platform, SecretStore } from '../types';
 import { prefetchImages } from './picture';
 
@@ -60,7 +60,7 @@ export const platform = {
   name: 'vega',
   isTV: true,
   lowEnd: false,
-  look: { idiom: 'plain', material: 'solid', edgeSwipe: false, systemTabs: false },
+  look: PLAIN,
   locale: (() => {
     try {
       return Intl.DateTimeFormat().resolvedOptions().locale || 'en';
@@ -74,14 +74,8 @@ export const platform = {
   fetch: ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init)) as typeof fetch,
   kv,
   secrets,
-  onKey: (h: Parameters<Platform['onKey']>[0]) => {
-    startInput();
-    return keys.onKey(h);
-  },
-  watchKeys: (w: Parameters<Platform['watchKeys']>[0]) => {
-    startInput();
-    return keys.watchKeys(w);
-  },
+  onKey,
+  watchKeys,
   onVisibility: (h: (v: boolean) => void) => {
     watch();
     return visible.on(h);

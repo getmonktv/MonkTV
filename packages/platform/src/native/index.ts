@@ -15,7 +15,7 @@ import { createAnimation } from './motion';
 import { chunkedSecrets } from './secrets';
 import { systemTabs } from './tabs';
 import { glass, prefetchImages } from './picture';
-import { isPhone, keys, nativeRoot, setBackLeaves, startInput } from './ui';
+import { isPhone, nativeRoot, onKey, setBackLeaves, watchKeys } from './ui';
 
 // The launch screen stays until the first screen is ready (platform.ready()), then fades out (iOS: 250 ms). At module
 // load, as Expo advises: before anything renders.
@@ -121,14 +121,8 @@ export const platform = {
   fetch: expoFetch as unknown as typeof fetch,
   kv,
   secrets: chunkedSecrets(SecureStore),
-  onKey: (h: Parameters<Platform['onKey']>[0]) => {
-    startInput();
-    return keys.onKey(h);
-  },
-  watchKeys: (w: Parameters<Platform['watchKeys']>[0]) => {
-    startInput();
-    return keys.watchKeys(w);
-  },
+  onKey,
+  watchKeys,
   onVisibility: (h: (v: boolean) => void) => {
     watch();
     return visible.on(h);

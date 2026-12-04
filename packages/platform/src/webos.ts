@@ -1,17 +1,12 @@
 // LG webOS TVs. No public screensaver API for web apps: playing video keeps the screen on.
 import type { Platform } from './types';
-import { domPlatform } from './dom';
+import { chromeAtMost, domPlatform } from './dom';
 import { WEBOS_KEYS } from './dom/keys-webos';
 import { domRoot } from './dom/ui';
 
 /** webOS 6 and older run Chromium 79 or older (webOS 22 has 87). The version API needs webOSTV.js, which is not
- *  shipped, so the browser version decides; unknown counts as slow. */
-function lowEnd(): boolean {
-  const m = typeof navigator !== 'undefined' ? /Chrome\/(\d+)/.exec(navigator.userAgent) : null;
-  return !m || Number(m[1]) <= 79;
-}
-
-const low = lowEnd();
+ *  shipped, so the browser version decides. */
+const low = chromeAtMost(79);
 const dom = domPlatform({
   name: 'webos',
   isTV: true,
