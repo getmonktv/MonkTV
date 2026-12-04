@@ -177,33 +177,46 @@ Only by **package export conditions**, never by runtime checks on the platform o
   switch; always hidden on a kids profile, `adultShown`): Xtream
   and Stalker flags, playlist groups or channels named so (`m3u/parse.ts` ADULT_RE), and Stremio add-ons whose
   manifest says so (`Source.adult()`, left out of `sources.enabled()`).
-- **Live**: channels from every enabled source that has them; the guide from `source.guide()`. Phones and TVs play a
-  channel in a preview (phones: the top of Live and of the Guide; TV: the Live pane and the Guide band); full screen
-  reuses the stream. Routes declare `video: 'full' | 'box'`; a box route shows no video until it names a box. One
-  Schedule sheet serves Live, the Guide and Search. Groups can be hidden and ordered per source (`Settings.groups`);
-  hidden channels are left out everywhere. Taps open directly (the gate keeps the newest); CH±, ⌃⌄ and recall (`0`,
-  ↺) share one pending target and open once at rest. CH± walks the list the channel was opened from
-  (`playChannel(…, { zap })`: Live's or the Guide's category, Search's results, Home's favourites); a channel opened
-  without one walks nothing. Catch-up is a new open, not a seek. In the full-screen player, Left (or Guide, or the
-  Channels button) opens the channel list over the picture (`player/Channels.tsx`): categories, channels and the
-  focused channel's guide (days and programmes, following the focus at key rest) on wide screens; the category pill,
-  the channels and ⓘ (the Schedule sheet) on phones; ⓘ instead of the guide column where it does not fit (a tablet in
-  portrait), and ✕ on touch. Browsing opens nothing; OK or a tap on a channel (or a programme:
-  live, or its catch-up) plays through `playChannel`, and CH± then walks that category.
-- **Guide** (`screens/guide`): one timeline a week either way of now behind a window (90 min on phones, 2 h
-  elsewhere), as ARVIO's `EpgGrid` (one shared horizontal scroll, cells only near the visible time, D-pad focus
-  moving programme by programme with the timeline following it, the day of the visible hour shown). No buttons move
-  the time: a finger drags it sideways and flings it (`platform.useDragX`, touch builds only: the direction is
-  decided once per touch, up and down stay the list's; the glide is iOS's deceleration), Left/Right move the focus and
-  the window follows it on half hours, into the next or the previous day. Phones: the ruler's day opens Go to… (a day
-  and an hour), and the time pill waits at the edge when now is off screen (a tap goes back). Rows render only the
-  programmes of a span around the window (`spanOf`, changed about once an hour of time); a row's strip moves with
-  the window and only the cells at its edges render again, so a drag does not render the rows.
+- **TV** (`screens/tv`, one section for live channels and their guide, as ARVIO's TV screen: `ui/screens/tv/live/
+  LiveTvScreen.kt`): channels from every enabled source that has them, the guide from `source.guide()`. Wide (TV,
+  desktop, tablet): a category drawer (`CategorySidebar.kt`, `LiveDrawerWorkspace.kt`: Search, Favourites, Recent, each
+  source and its groups; 232 dp) that pushes the screen when it opens; on top the focused programme
+  (`MiniPlayer.kt` GuideProgrammeSummary) with the preview on the right (its VideoCard, 304 × 147 dp); under them the
+  guide (`EpgGrid.kt`, `ChannelRow.kt`, `ChannelProgrammeCanvas.kt`: a channel column of 196 dp, rows of 32 dp, 4 dp a
+  minute, the NOW pill and line in the accent). Sizes are ARVIO's dp × 2 on a 1080p screen (`tv/Epg.tsx` sizes).
+  Remote: the screen opens on the drawer; focus there changes nothing, OK shows a category and goes to its channels
+  (the row left in each category is remembered), Right goes back to them; Left or Back on a channel opens the drawer,
+  Back in the drawer leaves. Right on a channel goes to the programme on now; Left and Right walk programmes (Left
+  stops at a past one the channel does not keep: back to the channel), Up and Down keep the time, Back returns to the
+  channel. A row is one focusable whose ring sits on its channel or its programme (`GridState.zone`), so a key renders
+  two rows. OK on a channel or on the programme on now plays it in the preview, on the one that plays goes full
+  screen (ARVIO's `channelRowInteractionAction`, `epgProgramInteractionAction`); a past programme kept: catch-up, full
+  screen; any other programme: the Schedule sheet at it. A held OK or Menu opens the channel's menu
+  (`ChannelContextMenu.kt`: watch from the start, next show, favourite, hide its category), on a group the category's
+  (`CategorySidebar.kt`: hide, move). Digits pick by number (`0` recalls), FF/RW move the time 30 min, Info opens the
+  schedule. The drawer's Search is a centred panel (`SearchOverlay.kt`): channels of every category, programmes on now
+  (play) and later (schedule), "Search everywhere"; a pick opens its category and focuses its row. Phones (ARVIO's
+  touch layout, `LiveTvGroupHome.kt`, `MobileChannelList.kt`): a categories page (🔍, the last channel, All channels,
+  Favourites and Recent tiles, every category; a long press on one opens its menu), then a category's page with the
+  preview under the header and its channels (★, a long press opens the menu) or, by its switch, their guide (the
+  compact grid: 164 dp column, 52 dp rows, 3.2 dp a minute). The guide's time is one timeline a week either way of
+  now; a finger drags it and flings it (`platform.useDragX`, touch builds only), the remote's focus pushes it on half
+  hours; it opens with now 30 dp in. Rows render only the programmes of a span around the window (`spanOf`); a row's
+  strip moves with the window and only the cells at its edges render again. Nothing opens on focus, scroll, drag,
+  drawer, menu or typing. Routes declare `video: 'full' | 'box'`; TV is a box route: the preview shows in the box it
+  names and full screen reuses the stream. Groups can be hidden and ordered per source (`Settings.groups`); hidden
+  channels are left out everywhere. Taps open directly (the gate keeps the newest); CH±, ⌃⌄ and recall share one
+  pending target and open once at rest. CH± walks the list the channel was opened from (`playChannel(…, { zap })`:
+  TV's category, Search's results, Home's favourites). Catch-up is a new open, not a seek. In the full-screen player,
+  Left (or Guide, or the Channels button) opens the channel list over the picture (`player/Channels.tsx`):
+  categories, channels and the focused channel's guide on wide screens; the category pill, the channels and ⓘ on
+  phones. Browsing opens nothing; OK or a tap plays through `playChannel`. Shared pieces live in `screens/live`
+  (data, model, the time axis `grid.ts`, the Schedule sheet, cells).
 - **Search** (the round button, "Search everything"): catalog titles, channels (ranked: number > exact > prefix >
   word > contains), categories, and programmes from `Guide.search` (a lazy title index, now → +24 h, 2+ characters).
   Scoped searches: Movies and Series search only their type (`search/movie`, `search/tv`) and end with "Search
-  everywhere"; Live's 🔍 finds channels of every category and the guide's programmes (on TV it is the first entry of
-  Live's rail). Typing and focus never open a stream. **Voice**: a microphone at the end of Search's field
+  everywhere"; TV's search finds channels of every category and the guide's programmes (on TV it is the first entry of
+  its drawer). Typing and focus never open a stream. **Voice**: a microphone at the end of Search's field
   (`TextField.onVoice`, `platform.speech`) where the device has speech to text: expo-speech-recognition on Android and
   iOS (Android needs a recognition service; the microphone is asked for on the first press), the Web Speech API on
   the web (only on a secure page: http:// refuses the microphone); none on Tizen and webOS. The words fill the field
@@ -284,14 +297,14 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
 
 - **Sections** (`shell/sections.ts`): nav keeps one stack per section (`NavState.stacks`, keyed by the root screen and
   its `type`). On the system's tab bar (iPhone) a tab shows its stack as it was left (`nav.select`), choosing the one
-  shown goes back to its root, and a tab shows the section of it seen last (Live's tab: Live or the Guide). The app's
+  shown goes back to its root, and a tab shows the section of it seen last . The app's
   own menus (rail, dock, M3 bar) start a section at its root (`nav.reset`), as TV rails do, and mark the section the
   top screen starts (Settings opened from a title page). An iPhone's bar (the system's, or the dock before iOS 26.1;
-  `Chrome.gear`) holds Home, Movies, Series, Live and Search, as Apple Music and TV do: a compact UITabBarController
+  `Chrome.gear`) holds Home, Movies, Series, TV and Search, as Apple Music and TV do: a compact UITabBarController
   shows five items, the search tab included, and puts the rest under "More". Settings is then a gear at the top right
   of Home's hero, pushed in the section shown with Back. `openSettings` is the one way in: pushed from a page; from the
   player it replaces the player where tabs keep their pages, so a section that is left never keeps the player on top.
-  `nav.reset` also starts a section from a screen (a search with its text, Live in a category, the Guide key). Back
+  `nav.reset` also starts a section from a screen (a search with its text, TV on a category). Back
   walks the shown stack only.
 - A screen module default-exports `(props: ScreenProps) => ReactElement` (`shell/screen.ts`): `params`, `saved`,
   `save(state)` (restore state lives in the nav entry) and `top`. Only the top screen is mounted, except on devices
@@ -371,7 +384,7 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
 - `pnpm e2e:vidaa`: the VIDAA build, served as built, with a VIDAA U6 user agent, by remote key codes (`vidaa.spec.ts`).
 - `pnpm perf`: the webOS build (Chrome/68 user agent: slow TV) at CPU throttle 1×, 6×, 20× against the mock at scale
   `user`: key → second frame p90 (budgets 50 ms at 1×, 100 ms at 6×), mounted cells, image requests during a held key,
-  warm start, Live search typing, the Guide band and the full-screen channel list; `sync.spec.ts`: the longest task during a first sync (budgets
+  warm start, TV search typing, the TV guide with its preview playing and the full-screen channel list; `sync.spec.ts`: the longest task during a first sync (budgets
   100 ms at 1×, 200 ms at 6×); `loading.spec.ts`: cold and warm start, fling and title tap on a
   phone, behind a local HTTPS front with the HTTP cache on (Home's Get started card done with, as for a returning user;
   the other perf specs start on it as a first run). Not part of `pnpm e2e` or `pnpm check`.

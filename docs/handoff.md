@@ -32,8 +32,8 @@ query to JS; not done.
 **Profiles (Dec 2026):** verified on the web only (`profiles.spec.ts`: Chromium keys at 1920×1080 and taps at
 390×844, P2 also in WebKit as an iPhone; unit tests for migration, quick switches and per-profile recent searches). Not
 run on a device (native picker, the system tab bar hidden behind it, PIN entry on a TV IME or an iPhone keyboard). A
-kids profile can still reach Settings from a title page's "Add a source" (it then shows only Profiles), and Live's
-empty state still says to add a source (without the button); the Guide's Open sources button hidden for kids has no
+kids profile can still reach Settings from a title page's "Add a source" (it then shows only Profiles), and TV's
+empty state still says to add a source (without the button); TV's Open sources button hidden for kids has no
 e2e (it needs a source without any guide). The warm start reads `app:profiles` before the user state (one more kv
 read, not measured with `pnpm perf`). The theme is per device, not per profile. Android TV's Watch Next row shows the
 profile in use's Continue watching (the last one used while the start picker shows; a card opened then still waits
@@ -52,6 +52,20 @@ Media3's subtitle view is not in the picture's frame as read in media3-ui 1.8.0,
 `resizeMode` stretch. Web: the subtitle look (`::cue`, the track box moved up) is checked in Chromium only, not WebKit
 or Safari (whose own caption settings may win over `::cue`); Tizen and webOS: Chromium-based, same rules, not run.
 Swift parses with `swiftc -parse`; no Kotlin changed.
+
+**TV (Dec 2026):** Live and the Guide are one section, TV (`screens/tv`), reproducing ARVIO's TV screen
+(`ui/screens/tv/live/LiveTvScreen.kt` with `CategorySidebar.kt`, `LiveDrawerWorkspace.kt`, `MiniPlayer.kt`,
+`EpgGrid.kt`, `ChannelRow.kt`, `ChannelProgrammeCanvas.kt`, `ChannelContextMenu.kt`, `SearchOverlay.kt`,
+`LiveTvGroupHome.kt`, `MobileChannelList.kt`, `EpgProgramActions.kt`, `LiveTvStartup.kt`). Verified on the web only
+(`tv.spec.ts`: Chromium keys at 1920×1080, taps at 390×844, a 1180×820 tablet; `pnpm perf`'s TV run). Not reproduced:
+ARVIO's Sports guide, multiview, recordings and reminders, quality variants, locked categories (PIN), moving
+favourites up and down (the user state keeps them in the order they were added), the guide-fix dialog, the fullscreen
+HUD's own key plan (Up/Down zap, Right the previous channel: MonkTV's player keeps its own), the in-player guide
+overlay's layout (`FullscreenGuideOverlay.kt`, `QuickZapOverlay.kt`: MonkTV's `player/Channels.tsx` is unchanged while
+the player is restyled), a catch-up played in the preview first (ARVIO's TV does; here it opens full screen, as on
+ARVIO's phones), the drawer's slide (it opens at once), and the phones' Sports tile. "Watch from the start" asks the
+provider for the on-air programme's catch-up: tested only against the mock. Phones keep "Go to…" on the guide's day
+(ARVIO's compact header has arrows, which design.md forbids). Not run on any device.
 
 Skip segments were not run on any device, and IntroDB in no build: it is native only (its CORS allows only
 introdb.app), so its answer is read only in unit tests, while the e2e use AniSkip and ARM, as the web and TVs do. The
@@ -157,7 +171,7 @@ Open gaps (not fixed yet):
 
 - iOS native navigation: the system tab bar is native, the page stack is still ours (`Stack.tsx`, `Header.tsx`). The
   next step is react-native-screens' native stack inside each tab (glass navigation bar and Back, large titles, the
-  system back swipe, `formSheet` sheets), the system segmented control (`@expo/ui` Picker) for Channels | Guide, and
+  system back swipe, `formSheet` sheets), and
   the iPad's own tab bar or sidebar in place of the rail.
 - Subtitle files of add-ons and Jellyfin: shown on the web; on iOS given to mpv (not verified on a device); not on
   Android yet (needs a device).
@@ -205,7 +219,7 @@ podspec cannot find React Native under pnpm and `pod install` stops with "Invali
    Home, Film or Serie scroll down and comes back on scrolling up; posters show through it. Each tab keeps its pages:
    open a film from Home, tap Film, tap Home: the film is still there; tap Home again: Home. In Xcode's console (Debug), no
    `[RNScreens] … is supported for iOS >=` warning. **Before iOS 26.1** (26.0, or an older iPhone) the app draws its
-   own bar instead (the web's dock: a pill of the same 4 tabs, the search circle, the gear on Home), and a tab opens its section at its root. Live and the Guide: the preview's video shows inside the tab. The bar hides in the
+   own bar instead (the web's dock: a pill of the same 4 tabs, the search circle, the gear on Home), and a tab opens its section at its root. TV: the preview's video shows inside the tab. The bar hides in the
    full-screen player (also in landscape) and in the add-source form. Light and OLED: the bar follows the theme. A
    toast sits above the bar. The edge swipe still goes back inside a tab. A film no source has: Apri le opzioni shows
    Opzioni in that tab, ‹ returns to the title.
@@ -236,8 +250,8 @@ podspec cannot find React Native under pnpm and `pod install` stops with "Invali
     starts; backgrounding the app leaves no sound; music from another app keeps playing while the trailer is muted.
     In flight mode, then online again, a trailer still comes (the YouTube player when the stream cannot be had).
     Leave a title page right after it opens and open another within 5 s: one trailer, no sound from the first.
-11. **Connections:** open The Mosquito Bowl, seek twice, watch the panel: it must show **1**. Live: a channel in the
-    preview, then Search and back by swipe; Live 🔍 a programme airing now plays in the preview: always 1.
+11. **Connections:** open The Mosquito Bowl, seek twice, watch the panel: it must show **1**. TV: a channel in the
+    preview, then Search and back by swipe; TV's 🔍 a programme airing now plays in the preview: always 1.
 12. **Up Next:** an episode with a next one, seeked to its last seconds: at its end the card "Prossimo episodio" shows
     the next episode's still and name and counts down "Inizia tra 10 s"; at 0 the next episode plays (the panel never
     shows 2); Riproduci ora plays at once; Annulla returns to the series page and nothing plays later. Send the app to
@@ -287,7 +301,7 @@ the remote: the words fill the field (a TV without a microphone or recognizer: n
 Focus lifts smoothly when holding Right; if it stutters, Aspetto › Animazioni off. Home: resting on a poster opens it
 into a wide card (backdrop, logo or name, synopsis) within a fraction of a second; holding Right opens nothing until
 released. No trailers. The TV APK installed
-on a phone: a title page opens with no trailer and no crash. Live › Guide key: the rail marks the Guide. Hold OK on a
+on a phone: a title page opens with no trailer and no crash. Hold OK on a
 Continua a guardare card: the remove sheet opens, not the title page; a short OK opens the title; after removing, the
 focus is on the card that took its place. Up Next as on the iPhone (item 12) with the remote: the card has the focus
 on Riproduci ora at once, OK plays, Back returns to the series page. Panels as item 15 with the remote: OK on
