@@ -96,8 +96,8 @@ Only by **package export conditions**, never by runtime checks on the platform o
   watching until played again) is owned by the app, keyed by
   title or episode (`tmdb:movie:603`, `tmdb:tv:1399:2:5`) or channel (`live:<source>:<channel>`), and keeps a small
   title snapshot so Home renders without catalog requests. A watched episode keeps the one after it (`next`: season,
-  episode, air date), looked up in the catalog (`episodeAfter`, metadata only) once per playback when it ends or
-  passes 95 %, or when it is marked watched on the title page; it is not looked up again later, so a season announced
+  episode, air date), looked up in the catalog (`episodeAfter`, metadata only) once per playback (the lookup the player's Up Next
+  uses) when it ends or passes 95 %, or when it is marked watched on the title page; it is not looked up again later, so a season announced
   or a lookup failed offline after that brings nothing until another episode is finished. Continue watching takes one
   card per title from its newest episode in progress (30 s or more) and its newest watched one: in progress resumes
   when newer, or later in the series (an older episode seen again); else the episode after the watched one, past those

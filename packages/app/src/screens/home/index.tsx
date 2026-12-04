@@ -12,7 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Catalog, Row as CatalogRow, Title, TitleDetail } from '@monktv/catalog';
 import type { Channel } from '@monktv/sources';
-import { useLang, useStrings } from '../../i18n';
+import { episodeCode, useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
 import { rowTitle } from '../../i18n/rows';
 import { nav, type Params } from '../../nav';
@@ -27,7 +27,7 @@ import {
   rememberHero,
   sources,
   useCatalog,
-  useProfile,
+  useKids,
   user,
   useSettings,
   useSources,
@@ -105,10 +105,8 @@ interface Block {
 const takesFocus = (bs: readonly Block[], mounted: ReadonlySet<number>, i: number): boolean =>
   mounted.has(i) && !!bs[i]?.items?.length;
 
-const episodeLabel = (pattern: string, e: UserEntry): string | undefined =>
-  e.season !== undefined && e.episode !== undefined
-    ? pattern.replace('{s}', String(e.season)).replace('{e}', String(e.episode))
-    : undefined;
+const episodeLabel = (e: UserEntry): string | undefined =>
+  e.season !== undefined && e.episode !== undefined ? episodeCode(e.season, e.episode) : undefined;
 
 /** The visit's heroes, picked once per catalog when the rows they come from have answered (or failed). */
 function visitOf(
@@ -144,7 +142,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   // Get started: no source yet, and the card was never done with (a source existed once, or "Not now"). Never on a kids
   // profile: it cannot add sources.
   const noSource = useSources((s) => !s.entries.length);
-  const kids = !!useProfile().kids;
+  const kids = useKids();
   const [later, setLater] = useState(false);
   const start = noSource && !later && !kids && !getStartedDone();
 
@@ -238,7 +236,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
         if (title.logo) item.mark = title.logo;
         const left = minutesLeft(e.position, e.duration);
         const sub = [
-          episodeLabel(t.episode, e),
+          episodeLabel(e),
           e.upNext ? t.nextEpisode : left ? t.minLeft.replace('{n}', String(left)) : undefined,
         ]
           .filter((x) => !!x)
@@ -654,7 +652,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   );
 
   const resumeOf = hero ? cont.find((e) => e.title?.id === hero.id) : undefined;
-  const resumeEp = resumeOf ? episodeLabel(t.episode, resumeOf) : undefined;
+  const resumeEp = resumeOf ? episodeLabel(resumeOf) : undefined;
   const playLabel = resumeEp
     ? (resumeOf!.upNext ? t.playEp : t.resumeEp).replace('{ep}', resumeEp)
     : resumeOf

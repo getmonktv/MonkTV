@@ -16,7 +16,7 @@ import { ActivityIndicator, View, type GestureResponderEvent, type HostInstance 
 import type { Episode, Season, Title } from '@monktv/catalog';
 import type { PlaybackState, Track } from '@monktv/player/types';
 import type { Key } from '@monktv/platform/types';
-import { formatTime, useLang, useStrings } from '../../i18n';
+import { episodeCode, formatTime, useLang, useStrings } from '../../i18n';
 import { playback, usePlayback, type NextEpisode } from '../../play';
 import { platform } from '../../platform';
 import { getCatalog } from '../../state';
@@ -449,7 +449,7 @@ export function EpisodesSheet({
   const rowH = lineStyles(u).line.minHeight;
   const renderCell = useCallback(
     ({ item, focused }: { item: Episode; focused: boolean }) => {
-      const code = t.episode.replace('{s}', String(item.season)).replace('{e}', String(item.episode));
+      const code = episodeCode(item.season, item.episode);
       return (
         <EpisodeCell
           label={item.name ? `${code}   ${item.name}` : code}
@@ -599,7 +599,7 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
   const artW = u.stacked ? 128 : u.px(288);
   const artH = Math.round((artW * 9) / 16);
   const gap = u.stacked ? 12 : u.px(28);
-  const code = t.episode.replace('{s}', String(ep.season)).replace('{e}', String(ep.episode));
+  const code = episodeCode(ep.season, ep.episode);
   return (
     <View
       testID="player-upnext"

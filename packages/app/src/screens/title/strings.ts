@@ -19,8 +19,6 @@ export interface TitleStrings {
   continue: string;
   startOver: string;
   continueEpisode: string;
-  /** {s} season, {e} episode. */
-  episodeCode: string;
   /** {t}: a duration. */
   left: string;
   sources: string;
@@ -68,7 +66,6 @@ export const strings: Dict<TitleStrings> = {
     continue: 'Continue',
     startOver: 'Start over',
     continueEpisode: 'Continue {ep}',
-    episodeCode: 'S{s} E{e}',
     left: '{t} left',
     sources: 'Sources',
     markWatched: 'Mark as watched',
@@ -121,7 +118,6 @@ export const strings: Dict<TitleStrings> = {
     continue: 'Continua',
     startOver: 'Dall’inizio',
     continueEpisode: 'Continua {ep}',
-    episodeCode: 'S{s} E{e}',
     left: 'Mancano {t}',
     sources: 'Fonti',
     markWatched: 'Segna come visto',

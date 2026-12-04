@@ -16,6 +16,7 @@ import { useBack, usePushed } from '../../nav';
 import {
   settings,
   useCatalog,
+  useKids,
   useProfile,
   useProfiles,
   useSettings,
@@ -121,7 +122,7 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
     (focus: string): void =>
       save({ ...(section ? { section } : {}), focus });
   // A kids profile reaches only Profiles, whatever opened Settings (an empty state's Add a source).
-  const kids = !!useProfile().kids;
+  const kids = useKids();
   const page = kids && params.page !== 'profiles' ? undefined : params.page;
   if (page === 'profile' && params.id) return <ProfilePage t={t} id={params.id} />;
   if (page === 'row') return <RowForm t={t} {...(params.id ? { id: params.id } : {})} />;

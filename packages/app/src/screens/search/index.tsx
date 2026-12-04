@@ -467,8 +467,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     [runner, progRunner],
   );
   const onSubmit = useCallback(() => search(textNow.current.trim()), [search]);
-  // A spoken phrase is searched at once, as if typed and submitted.
-  const onVoice = useCallback(
+  // A phrase spoken, or typed on a phone, is searched at once, as if typed here and submitted.
+  const searchNow = useCallback(
     (q: string) => {
       onChangeText(q);
       search(q.trim());
@@ -654,7 +654,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       focusKey={FIELD}
       testID="search-input"
       onSubmit={onSubmit}
-      onVoice={onVoice}
+      onVoice={searchNow}
     />
   );
   // Android TV: the query typed on a phone is searched as if submitted here.
@@ -665,10 +665,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         fields={[{ id: 'q', label: t.placeholder }]}
         onValues={(v) => {
           const q = (v.q ?? '').trim();
-          if (!q) return;
-          onChangeText(q);
-          textNow.current = q;
-          onSubmit();
+          if (q) searchNow(q);
         }}
         focusKey="search-phone"
       />

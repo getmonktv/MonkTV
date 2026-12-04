@@ -10,7 +10,7 @@ import { formatNumber, formatTime, plural, useLang, useStrings, type Lang } from
 import { nav } from '../../nav';
 import { player, playStrings, usePlay, usePlayback, useWaiting, type PlayMessage, type Playing } from '../../play';
 import { platform, Gradient } from '../../platform';
-import { sources, user, useProfile, useUser } from '../../state';
+import { sources, user, useKids, useUser } from '../../state';
 import {
   Chip,
   EmptyState,
@@ -573,7 +573,7 @@ export function GroupSheet({
   const u = useUi();
   const sz = sizes(u);
   const t = useStrings(strings);
-  const kids = !!useProfile().kids;
+  const kids = useKids();
   const [q, setQ] = useState('');
   const shown = useMemo(() => matchGroups(entries, q), [entries, q]);
   const focus = useMemo(() => createListFocus('group'), []);
@@ -678,7 +678,7 @@ export function EmptyLive({
 }): ReactElement {
   const { u, top, bottom } = useFrame();
   // A kids profile adds no source.
-  const kids = !!useProfile().kids;
+  const kids = useKids();
   useInitialFocus('live-add');
   return (
     <View

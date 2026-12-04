@@ -21,13 +21,6 @@ let volume = 1;
 
 const clamp = (v: number): number => Math.min(1, Math.max(0, v));
 const pe = StyleSheet.create({ none: { pointerEvents: 'none' } });
-const fill = {
-  position: 'absolute',
-  left: 0,
-  top: 0,
-  right: 0,
-  bottom: 0,
-} as const;
 
 /** A screen reader's double tap on the picture (VoiceOver, TalkBack): the tap. */
 const ACTIVATE = [{ name: 'activate' }];
@@ -157,7 +150,7 @@ export function Gestures({
   return (
     <>
       <View
-        style={fill}
+        style={StyleSheet.absoluteFill}
         {...handlers}
         accessible
         accessibilityRole="button"

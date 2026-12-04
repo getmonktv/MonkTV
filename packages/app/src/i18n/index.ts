@@ -133,3 +133,8 @@ export function formatRuntime(minutes: number): string {
     m = minutes % 60;
   return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`;
 }
+
+/** "S1 E2": an episode's code, the same in every language. */
+export function episodeCode(season: number, episode: number): string {
+  return `S${season} E${episode}`;
+}

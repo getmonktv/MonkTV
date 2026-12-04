@@ -51,6 +51,9 @@ export const recentKey = (id: string): string => (id === MAIN ? 'app:search:rece
 
 const first = (): Profile => ({ id: MAIN, name: '', color: 0 });
 
+/** The profile in use. */
+export const currentOf = (s: ProfilesState): Profile => s.list.find((p) => p.id === s.current) ?? s.list[0]!;
+
 export interface ProfilesStore extends StoreApi<ProfilesState> {
   load(): Promise<void>;
   /** The profile in use. */
@@ -83,10 +86,7 @@ export function createProfiles(kv: Kv): ProfilesStore {
       const current = list.some((p) => p.id === saved?.current) ? saved!.current! : list[0]!.id;
       store.setState({ list, current, picking: list.length > 1 ? 'start' : false, loaded: true });
     },
-    now() {
-      const s = store.getState();
-      return s.list.find((p) => p.id === s.current) ?? s.list[0]!;
-    },
+    now: () => currentOf(store.getState()),
     add(p: Omit<Profile, 'id'>) {
       const list = store.getState().list;
       if (list.length >= MAX_PROFILES) return undefined;

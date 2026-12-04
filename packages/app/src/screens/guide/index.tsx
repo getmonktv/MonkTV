@@ -42,7 +42,7 @@ import {
 } from '../../ui';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
 import { openSettings } from '../../shell/sections';
-import { useProfile } from '../../state';
+import { useKids } from '../../state';
 import type { VideoBox } from '../../shell/video';
 import { liveSearch, startLive, useLive, useNow, nowSec } from '../live/data';
 import { minutesLeft, progressOf, type LiveRow, type RailEntry } from '../live/model';
@@ -132,7 +132,7 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
   const frame = useFrame();
   const { u } = frame;
   const t = useStrings(strings);
-  const kids = !!useProfile().kids;
+  const kids = useKids();
   const lt = useStrings(liveStrings);
   const pt = useStrings(playStrings);
   const lang = useLang();

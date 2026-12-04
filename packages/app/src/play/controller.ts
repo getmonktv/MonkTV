@@ -194,7 +194,8 @@ export interface PlayController extends StoreApi<PlayState> {
   /** What the UI says for a failure the player reported by itself (a drop, the gate's reopen): 'refused' from a source
    *  with a stream limit becomes 'refused-shared'. */
   message(reason: FailReason): PlayMessage;
-  /** The episode after the one playing, from the catalog (metadata only: nothing is searched or opened). */
+  /** The episode after the one playing, from the catalog (metadata only: nothing is searched or opened), looked up
+   *  once per playback. */
   nextEpisode(): Promise<NextEpisode | undefined>;
   /** Plays the next episode, preferring the last source and release group: the normal play path, so the stream that
    *  played is closed before the next one opens. */
@@ -626,19 +627,23 @@ export function createPlayController(d: PlayDeps): PlayController {
   };
 
   // ── Progress ──
-  /** This playback's lookup of the episode after it: one per playback, whatever it answers (a finale's missing next
-   *  season is not asked again on every progress tick past 95 %, paused on the credits too). */
+  /** This playback's lookup of the episode after it: one per playback, whatever it answers (the player, Up Next and
+   *  Continue watching share it; a finale's missing next season is not asked again on every progress tick past 95 %). */
   let follow: { of: Playing; next: Promise<NextEpisode | undefined> } | undefined;
-  /** An episode just became watched: keeps the one after it for Continue watching. */
-  const followUp = (p: Extract<Playing, { kind: 'title' }>): void => {
+  const nextOf = (p: Playing | undefined): Promise<NextEpisode | undefined> => {
     const catalog = d.catalog?.();
-    const key = p.userKey;
-    if (p.season === undefined || p.episode === undefined || !catalog) return;
-    const e = d.user.get(key);
-    if (!e || !e.watched || e.next) return;
+    if (!p || p.kind !== 'title' || p.season === undefined || p.episode === undefined || !catalog)
+      return Promise.resolve(undefined);
     if (follow?.of !== p)
       follow = { of: p, next: episodeAfter(catalog, p.title.id, { season: p.season, episode: p.episode }) };
-    void follow.next.then((next) => {
+    return follow.next;
+  };
+  /** An episode just became watched: keeps the one after it for Continue watching. */
+  const followUp = (p: Extract<Playing, { kind: 'title' }>): void => {
+    const key = p.userKey;
+    const e = d.user.get(key);
+    if (p.season === undefined || !e || !e.watched || e.next) return;
+    void nextOf(p).then((next) => {
       if (next) d.user.setNext(key, next);
     });
   };
@@ -677,12 +682,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     }
   });
 
-  async function nextEpisode(): Promise<NextEpisode | undefined> {
-    const p = store.getState().playing;
-    const catalog = d.catalog?.();
-    if (!p || p.kind !== 'title' || p.season === undefined || p.episode === undefined || !catalog) return undefined;
-    return episodeAfter(catalog, p.title.id, { season: p.season, episode: p.episode });
-  }
+  const nextEpisode = (): Promise<NextEpisode | undefined> => nextOf(store.getState().playing);
 
   return Object.assign(store, {
     playTitle,

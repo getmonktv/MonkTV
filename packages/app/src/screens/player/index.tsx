@@ -26,7 +26,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { findSegments, type Segment } from '@monktv/catalog';
 import { channelLabel, type Candidate, type Guide, type Programme, type Source } from '@monktv/sources';
-import { formatTime, useLang, useStrings } from '../../i18n';
+import { episodeCode, formatTime, useLang, useStrings } from '../../i18n';
 import type { Key, KeyEvent } from '@monktv/platform/types';
 import { nav, shownStack, useKey, type Params } from '../../nav';
 import { player, usePlay, usePlayback, useWaiting, playback, type NextEpisode, type Playing } from '../../play';
@@ -367,6 +367,14 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     const s = playback.state();
     seeker.press(dir, repeat, s.position, s.duration);
   };
+  /** A seek of its own (the bar, a gesture, Skip): the remote's pending one is dropped first. */
+  const seekTo = useCallback(
+    (s: number) => {
+      seeker.cancel();
+      playback.seek(s);
+    },
+    [seeker],
+  );
   const togglePause = useCallback(() => {
     const s = playback.state().status;
     if (s === 'paused') playback.resume();
@@ -449,11 +457,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   }, [seg]);
   const skip = useCallback(
     (s: Segment) => {
-      seeker.cancel();
       setSkipOff(s);
-      playback.seek(skipTarget(s, playback.state().duration));
+      seekTo(skipTarget(s, playback.state().duration));
     },
-    [seeker],
+    [seekTo],
   );
   const skippable =
     !!seg && seg !== skipOff && !failure && !card && !(seg.kind === 'credits' && (!!nextEp || !nextKnown));
@@ -822,7 +829,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const ep = epInfo && shown && epInfo.key === shown.userKey ? epInfo : undefined;
   const sub =
     shown && shown.kind === 'title' && shown.season !== undefined && shown.episode !== undefined
-      ? `${t.episode.replace('{s}', String(shown.season)).replace('{e}', String(shown.episode))}${ep && ep.name ? `   ${ep.name}` : ''}`
+      ? `${episodeCode(shown.season, shown.episode)}${ep && ep.name ? `   ${ep.name}` : ''}`
       : undefined;
   const tags = shown && shown.kind === 'title' ? (shown.candidate.tags ?? []).slice(0, 4) : [];
   const busy = working || status === 'opening' || status === 'buffering';
@@ -1153,10 +1160,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             onTap={tap}
             active={!isLocked && !card && !failure && !working}
             seekable={seekable}
-            onSeek={(s) => {
-              seeker.cancel();
-              playback.seek(s);
-            }}
+            onSeek={seekTo}
           />
         ) : (
           <Pressable style={fill} onPress={tap} accessibilityLabel={t.controls} testID="player-tap" />
@@ -1263,8 +1267,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                     onPress={togglePause}
                     onTouch={() => show(false)}
                     onSeek={(s) => {
-                      seeker.cancel();
-                      playback.seek(s);
+                      seekTo(s);
                       show(false);
                     }}
                   />
@@ -1296,10 +1299,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             {...(targetEp ? { ep: targetEp } : {})}
             {...(targetEp
               ? {
-                  subtitle:
-                    targetKey === shown?.userKey && sub
-                      ? sub
-                      : t.episode.replace('{s}', String(targetEp.season)).replace('{e}', String(targetEp.episode)),
+                  subtitle: targetKey === shown?.userKey && sub ? sub : episodeCode(targetEp.season, targetEp.episode),
                 }
               : {})}
             {...(pinned ? { playing: pinned } : {})}

@@ -8,7 +8,7 @@ import { ScrollView, View, type HostInstance, type LayoutChangeEvent, type Scrol
 import type { Catalog, Episode, Title, TitleDetail } from '@monktv/catalog';
 import { Trailer, trailers, type TrailerEnd } from '@monktv/player';
 import type { Candidate, Source } from '@monktv/sources';
-import { formatRuntime, useLang } from '../../i18n';
+import { episodeCode, formatRuntime, useLang } from '../../i18n';
 import { nav, type Params } from '../../nav';
 import { animation, platform } from '../../platform';
 import { episodeAfter, player, usePlay } from '../../play';
@@ -98,8 +98,6 @@ function remember(catalog: Catalog, key: string, value: unknown): void {
 /** Titles whose trailer started in this run: it does not start by itself again (Back from the player). */
 const played = new Set<string>();
 
-const code = (t: TitleStrings, ep: EpisodeRef): string =>
-  t.episodeCode.replace('{s}', String(ep.season)).replace('{e}', String(ep.episode));
 /** The position in a focus key such as 'title-ep-12' or 'title-similar-3'. */
 function posIn(focus: string | undefined, prefix: string): number | undefined {
   if (!focus || focus.indexOf(prefix) !== 0) return undefined;
@@ -390,7 +388,10 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
       setRun(undefined);
       if (noSource()) return;
       opener.current = getCurrentFocusKey();
-      setSheet({ kind: 'sources', ...(ep ? { ep, subtitle: `${code(t, ep)}${name ? `  ${name}` : ''}` } : {}) });
+      setSheet({
+        kind: 'sources',
+        ...(ep ? { ep, subtitle: `${episodeCode(ep.season, ep.episode)}${name ? `  ${name}` : ''}` } : {}),
+      });
     },
     [t],
   );
@@ -552,7 +553,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const resume = target.resume;
   const playLabel =
     series && target.ep
-      ? (resume ? t.continueEpisode : t.playEpisode).replace('{ep}', code(t, target.ep))
+      ? (resume ? t.continueEpisode : t.playEpisode).replace('{ep}', episodeCode(target.ep.season, target.ep.episode))
       : resume
         ? t.continue
         : t.play;

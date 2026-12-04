@@ -25,7 +25,6 @@ export interface PlayerStrings {
   skip: Record<'intro' | 'recap' | 'credits', string>;
   back: string;
   live: string;
-  episode: string;
   opening: string;
   paused: string;
   nextAt: string;
@@ -75,7 +74,6 @@ export const strings: Dict<PlayerStrings> = {
     skip: { intro: 'Skip intro', recap: 'Skip recap', credits: 'Skip credits' },
     back: 'Back',
     live: 'Live',
-    episode: 'S{s} E{e}',
     opening: 'Opening',
     paused: 'Paused',
     nextAt: 'Next at {t}',
@@ -163,7 +161,6 @@ export const strings: Dict<PlayerStrings> = {
     skip: { intro: 'Salta la sigla', recap: 'Salta il riassunto', credits: 'Salta i titoli di coda' },
     back: 'Indietro',
     live: 'Diretta',
-    episode: 'S{s} E{e}',
     opening: 'Avvio in corso',
     paused: 'In pausa',
     nextAt: 'Dopo, alle {t}',
