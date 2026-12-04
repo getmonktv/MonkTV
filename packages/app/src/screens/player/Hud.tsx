@@ -1,16 +1,32 @@
-// The player's parts: the position bar, the end time of a paused file, the audio and subtitle sheet, and the Up Next
-// card.
+// The player's parts: the position bar, the end time of a paused file, the audio and subtitle sheet, the episodes
+// sheet and the Up Next card.
 // They only show; the screen decides what they do.
-import { memo, useEffect, useReducer, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { View, type GestureResponderEvent, type HostInstance } from 'react-native';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { ActivityIndicator, View, type GestureResponderEvent, type HostInstance } from 'react-native';
+import type { Episode, Season, Title } from '@monktv/catalog';
 import type { PlaybackState, Track } from '@monktv/player/types';
 import type { Key } from '@monktv/platform/types';
 import { formatTime, useLang, useStrings } from '../../i18n';
 import { playback, usePlayback, type NextEpisode } from '../../play';
 import { platform } from '../../platform';
+import { getCatalog } from '../../state';
+import { orderedSeasons, type EpisodeRef } from '../title/logic';
+import { strings as titleStrings } from '../title/strings';
 import {
   Button,
   FocusGroup,
+  FocusList,
+  Icon,
   Img,
   Line,
   Progress,
@@ -18,8 +34,14 @@ import {
   ScrollPage,
   Sheet,
   Text,
+  color,
+  createListFocus,
+  doesFocusableExist,
+  getCurrentFocusKey,
+  lineStyles,
   media,
   scrim,
+  setFocus,
   themed,
   usePress,
   useUi,
@@ -287,6 +309,242 @@ export function TrackSheet({
             />
           ))}
         </ScrollPage>
+      </View>
+    </Sheet>
+  );
+}
+
+// ── Episodes ──
+
+const EP = 'player-ep';
+const SEASON = 'player-season';
+/** Keys of the sheet's own controls (the focus is inside when it is on one). */
+const inSheet = (k: string | undefined): k is string => !!k && (k.indexOf(`${EP}-`) === 0 || k.indexOf(SEASON) === 0);
+
+/** One episode in the list: fixed height (the list mounts only the rows around what shows), checked when it plays. */
+const EpisodeCell = memo(function EpisodeCell({
+  label,
+  playing,
+  focused,
+  height,
+}: {
+  label: string;
+  playing: boolean;
+  focused: boolean;
+  height: number;
+}): ReactElement {
+  const u = useUi();
+  const st = lineStyles(u);
+  return (
+    <View
+      style={{
+        height,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: st.line.paddingHorizontal,
+        borderRadius: u.radius.panel,
+        backgroundColor: color.stone,
+      }}
+    >
+      <Text variant="body" numberOfLines={1} style={{ flex: 1, minWidth: 0, fontWeight: '500' }}>
+        {label}
+      </Text>
+      <View style={st.check}>{playing ? <Icon name="check" size={st.icon * 0.9} color={color.bone} /> : null}</View>
+      <Ring u={u} radius={u.radius.panel} on={focused} />
+    </View>
+  );
+});
+
+/** The seasons and episodes of the show, from the catalog (metadata only). Browsing opens nothing; picking an episode
+ *  is the screen's (the normal play path). The focus starts on the episode that plays. With more than one season, the
+ *  first line opens the list of seasons in its place (a show can have twenty; Back goes back to the episodes). A season
+ *  can have hundreds of episodes: the list mounts only the rows around what shows. */
+export function EpisodesSheet({
+  title,
+  at,
+  onPick,
+  onClose,
+}: {
+  title: Title;
+  /** The episode that plays (or opens). */
+  at: EpisodeRef;
+  onPick(ep: EpisodeRef): void;
+  onClose(): void;
+}): ReactElement {
+  const u = useUi();
+  const lang = useLang();
+  const t = useStrings(strings);
+  const tt = titleStrings[lang];
+  const [seasons, setSeasons] = useState<Season[]>([]);
+  const [season, setSeason] = useState(at.season);
+  const [choosing, setChoosing] = useState(false);
+  /** The focus goes to the season line rather than to the episode that plays (back from the list of seasons). */
+  const [toLine, setToLine] = useState(false);
+  /** null: the catalog failed. */
+  const [eps, setEps] = useState<{ season: number; list: Episode[] | null } | undefined>();
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    const ctl = new AbortController();
+    getCatalog()
+      .title(title.id, ctl.signal)
+      .then(
+        (d) => setSeasons(orderedSeasons(d.seasons)),
+        () => undefined,
+      );
+    return () => ctl.abort();
+  }, [title.id]);
+  useEffect(() => {
+    const ctl = new AbortController();
+    getCatalog()
+      .episodes(title.id, season, ctl.signal)
+      .then(
+        (list) => setEps({ season, list }),
+        () => {
+          if (!ctl.signal.aborted) setEps({ season, list: null });
+        },
+      );
+    return () => ctl.abort();
+  }, [title.id, season, tries]);
+  const list = eps && eps.season === season ? eps.list : undefined;
+  const playingAt = list && season === at.season ? list.findIndex((e) => e.episode === at.episode) : -1;
+  const multi = seasons.length > 1;
+
+  const focus = useMemo(() => createListFocus(EP), []);
+  // Where the focus belongs: the season chosen, the episode that plays, Retry, the season line, the first episode.
+  const first = choosing
+    ? `${SEASON}-${season}`
+    : list === null
+      ? `${EP}-retry`
+      : playingAt >= 0 && !toLine
+        ? `${EP}-${playingAt}`
+        : multi
+          ? SEASON
+          : list && list.length
+            ? `${EP}-0`
+            : undefined;
+  // It goes there when it is on none of the sheet's controls (the sheet itself at first, or a line that went away), or
+  // from the season line to the episode that plays once listed. The sheet's lines mount and unmount a few frames late.
+  useEffect(() => {
+    if (!first) return undefined;
+    const pos = first.indexOf(`${EP}-`) === 0 ? Number(first.slice(EP.length + 1)) : NaN;
+    let n = 0,
+      raf = 0;
+    const tick = (): void => {
+      const cur = getCurrentFocusKey();
+      if (cur === first) return;
+      const lost = !inSheet(cur) || !doesFocusableExist(cur) || (cur === SEASON && pos >= 0);
+      if (lost && pos >= 0) return focus.want(pos);
+      if (lost && doesFocusableExist(first)) return void setFocus(first);
+      if (++n < 30) raf = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(raf);
+  }, [first]);
+
+  const nameOf = (n: number): string => {
+    const x = seasons.find((y) => y.number === n);
+    return (x && x.name) || (n === 0 ? tt.specials : tt.season.replace('{n}', String(n)));
+  };
+  const gap = u.stacked ? 8 : u.px(16);
+  const rowH = lineStyles(u).line.minHeight;
+  const renderCell = useCallback(
+    ({ item, focused }: { item: Episode; focused: boolean }) => {
+      const code = t.episode.replace('{s}', String(item.season)).replace('{e}', String(item.episode));
+      return (
+        <EpisodeCell
+          label={item.name ? `${code}   ${item.name}` : code}
+          playing={item.season === at.season && item.episode === at.episode}
+          focused={focused}
+          height={rowH}
+        />
+      );
+    },
+    [t, at.season, at.episode, rowH],
+  );
+  const pick = useCallback((e: Episode) => onPick({ season: e.season, episode: e.episode }), [onPick]);
+  const rows = choosing ? seasons.length : (list ? Math.max(1, list.length) : 2) + (multi ? 1 : 0);
+  const phoneH = Math.min(Math.round(u.height * 0.6), rows * (rowH + gap) + gap);
+  return (
+    <Sheet
+      title={t.episodes}
+      focusKey="player-episodes-sheet"
+      // Back from the list of seasons goes back to the episodes.
+      onClose={
+        choosing
+          ? () => {
+              setToLine(true);
+              setChoosing(false);
+            }
+          : onClose
+      }
+      testID="player-episodes-sheet"
+    >
+      {/* A phone: as tall as the rows, up to most of the screen, less where the sheet has no room (on its side). */}
+      <View style={u.stacked ? { height: phoneH, flexShrink: 1 } : { flex: 1 }}>
+        {choosing ? (
+          <ScrollPage fit>
+            {seasons.map((x) => (
+              <Line
+                key={x.number}
+                label={nameOf(x.number)}
+                selected={x.number === season}
+                focusKey={`${SEASON}-${x.number}`}
+                testID={`${SEASON}-${x.number}`}
+                onPress={() => {
+                  setToLine(x.number !== at.season);
+                  setSeason(x.number);
+                  setChoosing(false);
+                }}
+              />
+            ))}
+          </ScrollPage>
+        ) : (
+          <>
+            {multi ? (
+              <FocusGroup style={{ marginBottom: gap }}>
+                <Line
+                  label={nameOf(season)}
+                  chevron
+                  focusKey={SEASON}
+                  testID={SEASON}
+                  onPress={() => setChoosing(true)}
+                />
+              </FocusGroup>
+            ) : null}
+            {list === null ? (
+              <View>
+                <Text variant="body" tone="ash" style={{ marginBottom: gap }}>
+                  {tt.episodesFailed}
+                </Text>
+                <FocusGroup style={{ flexDirection: 'row' }}>
+                  <Button
+                    label={tt.retry}
+                    focusKey={`${EP}-retry`}
+                    testID={`${EP}-retry`}
+                    onPress={() => setTries((n) => n + 1)}
+                  />
+                </FocusGroup>
+              </View>
+            ) : list ? (
+              // Rows as wide as the season line; the inset keeps room for the focus ring.
+              <View style={{ flex: 1, marginHorizontal: -(u.ring + u.ringGap) }}>
+                <FocusList
+                  key={season}
+                  items={list}
+                  itemHeight={rowH + gap}
+                  focus={focus}
+                  renderCell={renderCell}
+                  onPress={pick}
+                  inset={u.ring + u.ringGap}
+                  testID="player-ep-list"
+                  {...(playingAt > 0 ? { initialIndex: playingAt } : {})}
+                />
+              </View>
+            ) : (
+              <ActivityIndicator color={color.bone} style={{ marginVertical: gap }} />
+            )}
+          </>
+        )}
       </View>
     </Sheet>
   );

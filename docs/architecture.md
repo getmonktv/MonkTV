@@ -134,6 +134,15 @@ Only by **package export conditions**, never by runtime checks on the platform o
   the segment's end. Credits with a next episode open Up Next with `offerNext('credits')` instead (Back hides it and the
   episode plays on); without one, Skip credits. Settings › Skip intros and recaps (off by default) skips those while
   playing, once each per playback.
+- **Player panels** (titles, TV and touch): they show what is asked for (`PlayState.asked`: while another episode
+  opens, that one). The HUD's Episodes lists the season's episodes from the catalog (metadata only; a windowed
+  `FocusList`, so a season of hundreds stays light; more than one season: its first line lists them, Back returns), the
+  Sources panel what the search found (`PlayState.found`, the play controller's: the walk's search goes on after the
+  open, the title page's sheet fills it too and it is kept while that episode plays), the one that plays pinned.
+  Browsing opens nothing; the panel searches only when nothing was searched for what plays, or after a sync that ended
+  while a source had no lists, and never in place of a walk's search. A pick is a normal open: `playTitle` for an
+  episode (last source and group first), `playCandidate` for a source; every new request saves the position first, so
+  another source resumes where the last one was.
 - **Adult content** is hidden unless the user shows it (behind an optional PIN, locked again at every start and profile
   switch; always hidden on a kids profile, `adultShown`): Xtream
   and Stalker flags, playlist groups or channels named so (`m3u/parse.ts` ADULT_RE), and Stremio add-ons whose

@@ -5,7 +5,10 @@
 // except while paused, opening, waiting for the stream, failed or with the sheet open. A paused film or episode also
 // shows its synopsis (the episode's, else the title's) and the clock time it ends if played on.
 // Keys come here before norigin: the hidden HUD takes every key (the first one shows it), the bar keeps Left/Right for
-// seeking, and the buttons move with norigin. The tracks sheet is modal (CH± goes through it over a channel). Back:
+// seeking, and the buttons move with norigin. A title's HUD also opens the Episodes panel (another episode or season)
+// and the Sources panel (what the search found for what plays); browsing them opens nothing, a pick goes through the
+// normal play path (the stream that plays is closed before the next one opens). The sheets are modal (CH± goes through
+// the tracks sheet over a channel). Back:
 // typed digits, then the HUD, then the screen: the stream stops, unless a channel goes back to a screen that shows video
 // (Live and the Guide keep it in their preview).
 // Touch builds: the picture takes gestures (Gestures.tsx), and a lock button in the header hides the HUD and leaves only
@@ -22,7 +25,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { findSegments, type Segment } from '@monktv/catalog';
-import { channelLabel, type Guide, type Programme } from '@monktv/sources';
+import { channelLabel, type Candidate, type Guide, type Programme, type Source } from '@monktv/sources';
 import { formatTime, useLang, useStrings } from '../../i18n';
 import type { Key, KeyEvent } from '@monktv/platform/types';
 import { nav, shownStack, useKey, type Params } from '../../nav';
@@ -31,7 +34,7 @@ import { platform, Gradient } from '../../platform';
 import { routes } from '../../shell/routes';
 import { openSettings } from '../../shell/sections';
 import { useFrame, type ScreenProps } from '../../shell/screen';
-import { getCatalog, sources, useSettings } from '../../state';
+import { getCatalog, sources, titleKey, useSettings } from '../../state';
 import { liveNow, startLive } from '../live/data';
 import { createNumberEntry, findByNumber } from '../live/model';
 import { ChannelName, NumberOverlay } from '../live/parts';
@@ -50,8 +53,9 @@ import {
   toast,
   useChrome,
 } from '../../ui';
+import { SourcesSheet } from '../title/SourcesSheet';
 import { Gestures } from './Gestures';
-import { EndsAt, Position, TrackSheet, UP_NEXT_PLAY, UpNext, useHasTracks } from './Hud';
+import { EndsAt, EpisodesSheet, Position, TrackSheet, UP_NEXT_PLAY, UpNext, useHasTracks } from './Hud';
 import {
   actionsFor,
   createSeeker,
@@ -75,6 +79,9 @@ const SKIP = 'player-skip';
 /** The Skip button shows alone (the HUD hidden) this long, then only with the HUD. */
 const SKIP_ALONE_MS = 15_000;
 const NO_SEGMENTS: Segment[] = [];
+const EPISODES = 'player-episodes';
+const SOURCES = 'player-sources';
+type Panel = 'tracks' | 'episodes' | 'sources';
 
 /** Focuses `key` as soon as it exists (a few frames at most). */
 function focusSoon(key: string): void {
@@ -294,8 +301,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
 
   // ── HUD ──
   const [hud, setHud] = useState(true);
-  const [sheet, setSheet] = useState(false);
-  const sticky = working || waiting || !!failure || sheet || status === 'paused' || status === 'opening';
+  const [sheet, setSheet] = useState<Panel | undefined>();
+  const sticky = working || waiting || !!failure || !!sheet || status === 'paused' || status === 'opening';
   const stickyNow = useRef(sticky);
   stickyNow.current = sticky;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -316,7 +323,19 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     if (sticky) setHud(true);
     else arm();
   }, [sticky, arm]);
-  const defaultFocus = failure ? undefined : card ? UP_NEXT_PLAY : seekable ? BAR : hasTracks ? TRACKS : undefined;
+  const defaultFocus = failure
+    ? undefined
+    : card
+      ? UP_NEXT_PLAY
+      : seekable
+        ? BAR
+        : episode
+          ? EPISODES
+          : isTitle
+            ? SOURCES
+            : hasTracks
+              ? TRACKS
+              : undefined;
   const defaultNow = useRef(defaultFocus);
   defaultNow.current = defaultFocus;
   /** Shows the HUD for 4 s more; `focus`: also puts the remote on its usual control when it was hidden. */
@@ -522,8 +541,59 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   };
   const firstAction = failure ? `player-${actions[0]}` : undefined;
   useEffect(() => {
-    if (failure || card) setSheet(false);
+    if (failure || card) setSheet(undefined);
   }, [!!failure, card]);
+
+  // ── Panels: another episode, another source (the normal play path; nothing opens while browsing) ──
+  // They show what is asked for: while another episode opens, that one (its search is the one under way), not the
+  // episode that played.
+  const asked = usePlay((s) => s.asked);
+  const panelFor = isTitle ? (asked ?? (shown?.kind === 'title' ? shown : undefined)) : undefined;
+  const targetEp =
+    panelFor && panelFor.season !== undefined && panelFor.episode !== undefined
+      ? { season: panelFor.season, episode: panelFor.episode }
+      : undefined;
+  const targetKey = panelFor ? titleKey(panelFor.title, panelFor.season, panelFor.episode) : undefined;
+  const closePanel = useCallback(() => {
+    setSheet(undefined);
+    show(false);
+  }, [show]);
+  const pickEpisode = useCallback((ep: { season: number; episode: number }) => {
+    setSheet(undefined);
+    const { asked: a, playing: p } = player.getState();
+    if (!a || (a.season === ep.season && a.episode === ep.episode)) return;
+    const prefer =
+      p && p.kind === 'title'
+        ? { sourceId: p.sourceId, ...(p.candidate.group ? { group: p.candidate.group } : {}) }
+        : undefined;
+    void player.playTitle(a.title, ep, prefer);
+  }, []);
+  const pickSource = useCallback((source: Source, candidate: Candidate) => {
+    setSheet(undefined);
+    const { asked: a, playing: p, working: w } = player.getState();
+    if (!a) return;
+    const ep = a.season !== undefined && a.episode !== undefined ? { season: a.season, episode: a.episode } : undefined;
+    const same =
+      !w &&
+      p &&
+      p.kind === 'title' &&
+      p.userKey === titleKey(a.title, a.season, a.episode) &&
+      p.sourceId === source.entry.id &&
+      p.candidate.key === candidate.key;
+    if (!same) void player.playCandidate(source, candidate, a.title, ep);
+  }, []);
+  const addSource = useCallback(() => {
+    setSheet(undefined);
+    void player.stop();
+    openSettings({ page: 'add' }, { gear });
+  }, [gear]);
+  const pinned = useMemo(
+    () =>
+      playing && playing.kind === 'title' && playing.userKey === targetKey
+        ? { sourceId: playing.sourceId, key: playing.candidate.key }
+        : undefined,
+    [playing, targetKey],
+  );
   useEffect(() => {
     if (firstAction) focusSoon(firstAction);
   }, [firstAction, failure?.message]);
@@ -922,14 +992,15 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     <Button primary icon="next" label={t.skip[seg.kind]} focusKey={SKIP} testID={SKIP} onPress={() => skip(seg)} />
   ) : null;
   const playPauseLabel = status === 'paused' ? t.play : t.pause;
-  const gap = <View style={{ width: u.stacked ? 10 : u.px(20) }} />;
+  // A narrow phone wraps them.
+  const cell = { marginRight: u.stacked ? 10 : u.px(20), marginTop: u.stacked ? 10 : u.px(20) };
   const buttons = (
     <FocusGroup
       focusKey="player-buttons"
-      style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 12 : u.px(28) }}
+      style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: u.stacked ? 2 : u.px(8) }}
     >
       {seekable && !u.stacked ? (
-        <>
+        <View style={cell}>
           <Button
             icon={status === 'paused' ? 'play' : 'pause'}
             label={playPauseLabel}
@@ -937,32 +1008,44 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             testID={PLAYPAUSE}
             onPress={togglePause}
           />
-          {gap}
-        </>
+        </View>
+      ) : null}
+      {episode ? (
+        <View style={cell}>
+          <Button
+            icon="episodes"
+            label={t.episodes}
+            focusKey={EPISODES}
+            testID={EPISODES}
+            onPress={() => setSheet('episodes')}
+          />
+        </View>
+      ) : null}
+      {isTitle ? (
+        <View style={cell}>
+          <Button
+            icon="sources"
+            label={t.sources}
+            focusKey={SOURCES}
+            testID={SOURCES}
+            onPress={() => setSheet('sources')}
+          />
+        </View>
       ) : null}
       {hasTracks ? (
-        <>
-          <Button
-            icon="tracks"
-            label={t.tracks}
-            focusKey={TRACKS}
-            testID={TRACKS}
-            onPress={() => {
-              setSheet(true);
-            }}
-          />
-          {gap}
-        </>
+        <View style={cell}>
+          <Button icon="tracks" label={t.tracks} focusKey={TRACKS} testID={TRACKS} onPress={() => setSheet('tracks')} />
+        </View>
       ) : null}
       {skipInRow ? (
         <>
           <View style={{ flex: 1 }} />
-          {skipButton}
+          <View style={{ marginTop: cell.marginTop }}>{skipButton}</View>
         </>
       ) : null}
     </FocusGroup>
   );
-  const hasButtons = (seekable && !u.stacked) || hasTracks || skipInRow;
+  const hasButtons = (seekable && !u.stacked) || hasTracks || skipInRow || isTitle;
 
   // Phones: the transport in the middle.
   const transport =
@@ -1202,14 +1285,27 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           </View>
         ) : null}
         <NumberOverlay entry={numbers} find={findNumber} top={top} />
-        {sheet ? (
-          <TrackSheet
-            onClose={() => {
-              setSheet(false);
-              show(false);
-            }}
-            onUse={() => show(false)}
-            pass={live ? CH : NO_KEYS}
+        {sheet === 'tracks' ? (
+          <TrackSheet onClose={closePanel} onUse={() => show(false)} pass={live ? CH : NO_KEYS} />
+        ) : sheet === 'episodes' && panelFor && targetEp ? (
+          <EpisodesSheet title={panelFor.title} at={targetEp} onPick={pickEpisode} onClose={closePanel} />
+        ) : sheet === 'sources' && panelFor ? (
+          <SourcesSheet
+            key={targetKey}
+            title={panelFor.title}
+            {...(targetEp ? { ep: targetEp } : {})}
+            {...(targetEp
+              ? {
+                  subtitle:
+                    targetKey === shown?.userKey && sub
+                      ? sub
+                      : t.episode.replace('{s}', String(targetEp.season)).replace('{e}', String(targetEp.episode)),
+                }
+              : {})}
+            {...(pinned ? { playing: pinned } : {})}
+            onClose={closePanel}
+            onPick={pickSource}
+            onAddSource={addSource}
           />
         ) : null}
       </View>

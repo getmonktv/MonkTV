@@ -59,6 +59,20 @@ export interface PlayState {
   ask?: InUseAsk;
   /** The live channel that opened before the current one (recall, '0'). */
   previous?: { channel: Channel; sourceName: string };
+  /** The title or episode the current request asks for (none for a channel, none after stop): the player's panels show
+   *  it, also while it opens and `playing` is still what played before. */
+  asked?: TitleRequest;
+  /** What the sources found for the title (or episode) asked for last: by the walk, or by the title page's sources
+   *  panel. The player's Sources panel lists it: nothing is searched again and no stream is probed to show it. */
+  found?: Found;
+}
+
+export interface Found {
+  userKey: string;
+  /** The sources asked, in the user's order (a walk may try a preferred one first). */
+  sources: Source[];
+  /** Per source id, once it answered. */
+  results: Readonly<Record<string, FindResult>>;
 }
 
 /** The account looked full before anything was opened: the UI asks, then calls `answer`. */
@@ -185,6 +199,11 @@ export interface PlayController extends StoreApi<PlayState> {
   /** Plays the next episode, preferring the last source and release group: the normal play path, so the stream that
    *  played is closed before the next one opens. */
   playNext(): Promise<PlayOutcome>;
+  /** Searches the enabled sources for a title or an episode into `found` (the title page's sources panel). Opens no
+   *  stream. A newer search, a request for something else or stop ends it; while a walk searches, it does nothing. */
+  search(title: Title | TitleDetail, episode?: Partial<EpisodeRef>): Promise<void>;
+  /** The search for `userKey` is no longer shown: it ends, unless that title or episode is what is asked to play. */
+  endSearch(userKey: string): void;
   stop(): Promise<void>;
   clearFailure(): void;
 }
@@ -242,6 +261,9 @@ export function createPlayController(d: PlayDeps): PlayController {
   let asking: Deferred<InUseAnswer | 'superseded'> | undefined;
   /** The title asked for by the current request (none for a channel). */
   let request: TitleRequest | undefined;
+  /** The search that fills `found`; it goes on after the walk opened something, so the Sources panel lists it all. */
+  let search: AbortController | undefined;
+  let searches = 0;
   /** Sources whose accounts allow a fixed number of streams, among those played from. */
   const limited = new Set<string>();
   const note = (s: Source): void => {
@@ -274,13 +296,41 @@ export function createPlayController(d: PlayDeps): PlayController {
     const item = st.playing ?? st.failure?.item;
     return reason === 'refused' && item && limited.has(item.sourceId) ? 'refused-shared' : reason;
   };
+  const keyOf = (r: TitleRequest | undefined): string | undefined => r && titleKey(r.title, r.season, r.episode);
+  const dropSearch = (): void => {
+    search?.abort();
+    search = undefined;
+    if (store.getState().found) store.setState({ found: undefined });
+  };
+  /** One search of `list` into `found`, replacing the one before. */
+  const searchFor = (
+    list: Source[],
+    title: Title | TitleDetail,
+    ep: Partial<EpisodeRef> | undefined,
+    onResult?: FindListener,
+  ): Promise<void> => {
+    search?.abort();
+    const ctl = (search = new AbortController());
+    store.setState({ found: { userKey: titleKey(title, ep?.season, ep?.episode), sources: list, results: {} } });
+    return d.findAll(list, queryOf(title, ep), ctl.signal, (s, r) => {
+      const f = store.getState().found;
+      if (search === ctl && f) store.setState({ found: { ...f, results: { ...f.results, [s.entry.id]: r } } });
+      onResult?.(s, r);
+    });
+  };
   const begin = (req?: TitleRequest): number => {
     settle('superseded');
+    // What played keeps its position: the next open (another source, another episode) resumes it.
+    saveProgress();
+    // Another source of the same title or episode keeps its search; anything else ends it.
+    if (!req || store.getState().found?.userKey !== keyOf(req)) dropSearch();
     request = req;
     walk?.abort();
     walk = undefined;
     cancelZap();
-    store.setState({ working: true, failure: undefined, zapping: undefined });
+    // A search still waiting for the source list never starts after this request.
+    ++searches;
+    store.setState({ working: true, failure: undefined, zapping: undefined, asked: req });
     return ++gen;
   };
   const fail = (g: number, reason: PlayMessage, detail?: string): PlayOutcome => {
@@ -366,9 +416,10 @@ export function createPlayController(d: PlayDeps): PlayController {
       ...(ep?.episode !== undefined ? { episode: ep.episode } : {}),
     });
     zapList = [];
-    let list = await d.sources();
+    const mine = await d.sources();
     if (g !== gen) return superseded(g);
-    if (!list.length) return fail(g, 'no-sources');
+    if (!mine.length) return fail(g, 'no-sources');
+    let list = mine;
     const season = ep?.season,
       episode = ep?.episode;
     const userKey = titleKey(title, season, episode);
@@ -382,10 +433,10 @@ export function createPlayController(d: PlayDeps): PlayController {
     const ctl = new AbortController();
     walk = ctl;
     const aborted = new Promise<'aborted'>((res) => ctl.signal.addEventListener('abort', () => res('aborted')));
-    void d
-      .findAll(list, queryOf(title, ep), ctl.signal, (s, r) => {
-        results[list.indexOf(s)]?.resolve(r);
-      })
+    // `found` keeps the user's order; the walk reads its own.
+    void searchFor(mine, title, ep, (s, r) => {
+      results[list.indexOf(s)]?.resolve(r);
+    })
       .catch(() => undefined)
       .then(() => results.forEach((x) => x.resolve(null)));
     const startAt = fromStart ? undefined : d.user.resumeAt(userKey);
@@ -465,6 +516,7 @@ export function createPlayController(d: PlayDeps): PlayController {
         }
       }
     } finally {
+      // The search goes on: the Sources panel lists everything found.
       ctl.abort();
       if (walk === ctl) walk = undefined;
     }
@@ -723,14 +775,26 @@ export function createPlayController(d: PlayDeps): PlayController {
         ...(p.candidate.group ? { group: p.candidate.group } : {}),
       });
     },
+    async search(title: Title | TitleDetail, ep?: Partial<EpisodeRef>) {
+      const n = ++searches;
+      const list = await d.sources();
+      // Never in place of the search a walk is reading: ending it would end the walk.
+      if (n === searches && !walk) await searchFor(list, title, ep).catch(() => undefined);
+    },
+    endSearch(userKey: string) {
+      if (store.getState().found?.userKey === userKey && keyOf(request) !== userKey) dropSearch();
+    },
     async stop() {
       settle('superseded');
       saveProgress();
       ++gen;
       walk?.abort();
       walk = undefined;
+      request = undefined;
+      ++searches;
+      dropSearch();
       cancelZap();
-      store.setState({ working: false, playing: undefined, zapping: undefined, failure: undefined });
+      store.setState({ working: false, playing: undefined, zapping: undefined, failure: undefined, asked: undefined });
       await d.playback.close();
     },
     clearFailure() {

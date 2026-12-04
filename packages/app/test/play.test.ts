@@ -107,14 +107,15 @@ function fakePlayback(answers: Record<string, FailReason | 'superseded'> = {}, o
   return pb;
 }
 
-/** findAll whose answers arrive when the test releases them, in any order. */
+/** findAll whose answers arrive when the test releases them, in any order. As the real one, nothing is reported after
+ *  its signal aborts, and it ends then. */
 function scriptedFind(results: Record<string, FindResult>) {
   const release = new Map<string, () => void>();
   const queries: TitleQuery[] = [];
   const findAll = (
     sources: Source[],
     query: TitleQuery,
-    _signal: AbortSignal,
+    signal: AbortSignal,
     onResult: FindListener,
   ): Promise<void> => {
     queries.push(query);
@@ -122,8 +123,9 @@ function scriptedFind(results: Record<string, FindResult>) {
       sources.map(
         (s) =>
           new Promise<void>((done) => {
+            signal.addEventListener('abort', () => done());
             release.set(s.entry.id, () => {
-              onResult(s, results[s.entry.id] ?? { candidates: [] });
+              if (!signal.aborted) onResult(s, results[s.entry.id] ?? { candidates: [] });
               done();
             });
           }),
@@ -394,6 +396,88 @@ describe('play controller: title walk', () => {
     expect(user.get(movie.id)).toMatchObject({ watched: true });
     expect(user.get(movie.id)!.next).toBeUndefined();
     expect(asked).toEqual([]);
+  });
+
+  it('the search goes on after the walk opened: the Sources panel lists every source; another source of the same episode keeps it, resumes and holds one stream', async () => {
+    const a = source('a'),
+      b = source('b');
+    const { ctl, playback, find } = setup([a, b], {
+      a: { candidates: [cand('a1')] },
+      b: { candidates: [cand('b1')] },
+    });
+    const series: Title = { id: 'tmdb:tv:1', type: 'series', name: 'Show', tmdb: 1 };
+    const done = ctl.playTitle(series, { season: 1, episode: 2 });
+    await tick();
+    find.release('a');
+    expect(await done).toEqual({ ok: true });
+    expect(ctl.getState().found).toMatchObject({
+      userKey: 'tmdb:tv:1:1:2',
+      results: { a: { candidates: [{ key: 'a1' }] } },
+    });
+    find.release('b');
+    expect(Object.keys(ctl.getState().found!.results)).toEqual(['a', 'b']);
+    // The user picks b's candidate in the player: where a1 was is kept, and b1 opens from there.
+    playback.emit({ status: 'playing', position: 300, duration: 2000 });
+    expect(await ctl.playCandidate(b, cand('b1'), series, { season: 1, episode: 2 })).toEqual({ ok: true });
+    expect(playback.opened.map((s) => [s.url, s.startAt])).toEqual([
+      ['a/a1', undefined],
+      ['b/b1', 300],
+    ]);
+    expect(playback.maxHeld).toBe(1);
+    expect(find.queries).toHaveLength(1);
+    expect(Object.keys(ctl.getState().found!.results)).toEqual(['a', 'b']);
+    // Another episode searches again, for that episode only.
+    const other = ctl.playTitle(series, { season: 1, episode: 3 });
+    expect(ctl.getState().found).toBeUndefined();
+    await tick();
+    expect(ctl.getState().found).toMatchObject({ userKey: 'tmdb:tv:1:1:3', results: {} });
+    find.release('a');
+    await other;
+    await ctl.stop();
+    expect(ctl.getState().found).toBeUndefined();
+  });
+
+  it("a search asked while another episode's walk searches leaves that walk alone", async () => {
+    const a = source('a');
+    const { ctl, playback, find } = setup([a], { a: { candidates: [cand('a1')] } });
+    const series: Title = { id: 'tmdb:tv:1', type: 'series', name: 'Show', tmdb: 1 };
+    const first = ctl.playTitle(series, { season: 1, episode: 1 });
+    await tick();
+    find.release('a');
+    expect(await first).toEqual({ ok: true });
+    // Episodes › S1 E2: while it searches, the Sources panel opens and asks for the episode that played.
+    const next = ctl.playTitle(series, { season: 1, episode: 2 });
+    await tick();
+    expect(ctl.getState().asked).toMatchObject({ season: 1, episode: 2 });
+    await ctl.search(series, { season: 1, episode: 1 });
+    expect(find.queries).toHaveLength(2);
+    expect(ctl.getState().found?.userKey).toBe('tmdb:tv:1:1:2');
+    find.release('a');
+    expect(await next).toEqual({ ok: true });
+    expect(ctl.getState().playing).toMatchObject({ season: 1, episode: 2 });
+    expect(playback.maxHeld).toBe(1);
+    await ctl.stop();
+    expect(ctl.getState().asked).toBeUndefined();
+  });
+
+  it("the title page's search: shown while its sheet is, kept for what it plays", async () => {
+    const a = source('a');
+    const { ctl, find } = setup([a], { a: { candidates: [cand('a1')] } });
+    void ctl.search(movie);
+    await tick();
+    find.release('a');
+    expect(ctl.getState().found).toMatchObject({ userKey: movie.id, results: { a: { candidates: [{ key: 'a1' }] } } });
+    // Closed without a pick: it ends.
+    ctl.endSearch(movie.id);
+    expect(ctl.getState().found).toBeUndefined();
+    void ctl.search(movie);
+    await tick();
+    find.release('a');
+    // Picked: the player keeps what the sheet found.
+    void ctl.playCandidate(a, cand('a1'), movie);
+    ctl.endSearch(movie.id);
+    expect(ctl.getState().found).toMatchObject({ userKey: movie.id });
+    expect(find.queries).toHaveLength(2);
   });
 
   it('prefers the last source and release group for the next episode', async () => {

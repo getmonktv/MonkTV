@@ -46,6 +46,8 @@ export interface TitleStrings {
   found: Plural;
   notHere: string;
   lastUsed: string;
+  /** The player's Sources panel: the candidate that plays. */
+  playingNow: string;
   possible: string;
   /** {format}: MKV, TS... */
   cannotPlay: string;
@@ -87,6 +89,7 @@ export const strings: Dict<TitleStrings> = {
     found: { one: '{n} found', other: '{n} found' },
     notHere: 'Not found here',
     lastUsed: 'Last used',
+    playingNow: 'Playing',
     possible: 'May be a different title',
     cannotPlay: 'This device cannot play {format} files',
     cannotPlayThis: 'This device cannot play this video',
@@ -139,6 +142,7 @@ export const strings: Dict<TitleStrings> = {
     found: { one: '{n} trovato', other: '{n} trovati' },
     notHere: 'Non trovato qui',
     lastUsed: 'Usato di recente',
+    playingNow: 'In riproduzione',
     possible: 'Potrebbe essere un altro titolo',
     cannotPlay: 'Questo dispositivo non riproduce i file {format}',
     cannotPlayThis: 'Questo dispositivo non può riprodurre questo video',

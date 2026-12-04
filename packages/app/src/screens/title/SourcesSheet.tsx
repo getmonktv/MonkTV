@@ -1,11 +1,12 @@
 // The sources panel: every candidate the user's sources have for this title (or episode), grouped by source in the
-// user's order, the last used one pinned on top. Searching opens no stream; picking one plays it. Also the sheet that
-// asks for a first source.
+// user's order, the last used one pinned on top. Searching opens no stream; picking one plays it. The search is the
+// play controller's (`found`): the player's Sources panel shows what was found for what plays, pinned as playing,
+// without searching again. Also the sheet that asks for a first source.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Title, TitleDetail } from '@monktv/catalog';
 import { support as supportOf } from '@monktv/player';
-import { findAll, type Candidate, type FindResult, type Source } from '@monktv/sources';
+import type { Candidate, Source } from '@monktv/sources';
 import { plural, useLang } from '../../i18n';
 import { sources as sourcesStore, user, titleKey } from '../../state';
 import {
@@ -25,7 +26,7 @@ import {
   useUi,
   type Ui,
 } from '../../ui';
-import { queryOf } from '../../play';
+import { player, usePlay } from '../../play';
 import { panelOf, type EpisodeRef, type Group, type Shown } from './logic';
 import { strings, type TitleStrings } from './strings';
 
@@ -47,7 +48,8 @@ const Item = memo(function Item({
 }: {
   shown: Shown;
   focusKey: string;
-  pinned: boolean;
+  /** The chip of the item pinned on top. */
+  pinned?: string;
   onPick(): void;
   t: TitleStrings;
   u: Ui;
@@ -78,7 +80,7 @@ const Item = memo(function Item({
           </Text>
           {pinned || !c.sure || (c.tags && c.tags.length) ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-              {pinned ? <Chip label={t.lastUsed} tone="strong" style={chip} /> : null}
+              {pinned ? <Chip label={pinned} tone="strong" style={chip} /> : null}
               {!c.sure ? <Chip label={t.possible} tone="outline" style={chip} /> : null}
               {(c.tags ?? []).map((tag, i) => (
                 <Chip key={`${i}${tag}`} label={tag} tone="outline" style={chip} />
@@ -144,7 +146,6 @@ function GroupView({
           key={pos}
           shown={x}
           focusKey={`${SHEET}-${g.index}-${pos}`}
-          pinned={false}
           onPick={() => onPick(g.source, x.candidate)}
           t={t}
           u={u}
@@ -172,37 +173,42 @@ export interface SourcesSheetProps {
   onClose(): void;
   onPick(source: Source, candidate: Candidate, ep?: EpisodeRef): void;
   onAddSource(): void;
+  /** In the player: what plays, pinned on top; the search that found it is shown, not run again. */
+  playing?: { sourceId: string; key: string };
 }
 
-export function SourcesSheet({ title, ep, subtitle, onClose, onPick, onAddSource }: SourcesSheetProps): ReactElement {
+const NO_RESULTS = {};
+
+export function SourcesSheet({
+  title,
+  ep,
+  subtitle,
+  onClose,
+  onPick,
+  onAddSource,
+  playing,
+}: SourcesSheetProps): ReactElement {
   const u = useUi();
   const lang = useLang();
   const t = strings[lang];
-  const [list, setList] = useState<Source[] | undefined>();
-  const [results, setResults] = useState<Readonly<Record<string, FindResult>>>({});
   const [open, setOpen] = useState<Readonly<Record<number, boolean>>>({});
   /** Bumped when a sync ends while a source had no lists yet: the search runs again. */
   const [round, setRound] = useState(0);
   const season = ep?.season,
     episode = ep?.episode;
-  useEffect(() => {
-    const ctl = new AbortController();
-    const at = season !== undefined && episode !== undefined ? { season, episode } : undefined;
-    void sourcesStore
-      .enabled()
-      .then((l) => {
-        if (ctl.signal.aborted) return undefined;
-        setList(l);
-        return findAll(l, queryOf(title, at), ctl.signal, (s, r) => {
-          if (!ctl.signal.aborted) setResults((x) => ({ ...x, [s.entry.id]: r }));
-        });
-      })
-      .catch(() => undefined);
-    return () => ctl.abort();
-  }, [title, season, episode, round]);
-
   const key = titleKey(title, season, episode);
-  const last = user.get(key)?.last ?? user.get(title.id)?.last;
+  const found = usePlay((s) => (s.found && s.found.userKey === key ? s.found : undefined));
+  useEffect(() => {
+    // A search already under way or done for this (the player's: the one that found what plays) is shown; a sync that
+    // ended while a list was missing searches again.
+    if (round === 0 && player.getState().found?.userKey === key) return;
+    void player.search(title, season !== undefined && episode !== undefined ? { season, episode } : undefined);
+  }, [title, season, episode, round]);
+  useEffect(() => () => player.endSearch(key), [key]);
+
+  const list = found?.sources;
+  const results = found?.results ?? NO_RESULTS;
+  const last = playing ?? user.get(key)?.last ?? user.get(title.id)?.last;
   const panel = useMemo(() => panelOf(list ?? [], results, last, supportOfCandidate), [list, results, last]);
   const total = list ? list.length : 0;
   const pending = !list || panel.answered < total;
@@ -291,7 +297,7 @@ export function SourcesSheet({ title, ep, subtitle, onClose, onPick, onAddSource
             <Item
               shown={panel.pinned.item}
               focusKey={`${SHEET}-pin`}
-              pinned
+              pinned={playing ? t.playingNow : t.lastUsed}
               onPick={() => pick(panel.pinned!.source, panel.pinned!.item.candidate)}
               t={t}
               u={u}

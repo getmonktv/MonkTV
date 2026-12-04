@@ -1,13 +1,15 @@
 // The player as a user meets it when a stream misbehaves or brings its own subtitles: a live channel that stops sending
 // (a stuck panel), and a Jellyfin film with a subtitle file on the server; the Up Next card at the end of an episode, by
 // remote and by touch, and the next episode it leaves on Home's Continue watching; a paused film or episode with its
-// synopsis and the time it ends. At 1920×1080 (390×844 and 844×390 for @phone), against the mocks.
+// synopsis and the time it ends; touch gestures; the Episodes and Sources panels. At 1920×1080 (390×844 and 844×390
+// for @phone), against the mocks.
 import { expect, test, type Page } from '@playwright/test';
 import {
   addPanel,
   addSource,
   expectVideoPlays,
   focusedTestId,
+  mock,
   mockSegments,
   openApp,
   openSettings,
@@ -19,6 +21,7 @@ import {
   shot,
   stats,
   USER,
+  waitSynced,
 } from './helpers';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
@@ -987,5 +990,281 @@ test.describe('Player gestures on a phone', () => {
 
     expect(await src()).toBe(first);
     expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
+  });
+});
+
+// ── The Episodes and Sources panels ──
+
+/** Series › the first show with a second season, its title page (the panel has every episode of the mock's shows). */
+async function openShowWithSeasons(page: Page): Promise<void> {
+  await page.getByTestId('menu-series').click();
+  for (let i = 0; i < 12; i++) {
+    await page.getByTestId(`browse-cell-${i}`).click();
+    await expect(page.getByTestId('title-ep-0')).toBeVisible({ timeout: 30_000 });
+    if (await page.getByTestId('title-season-2').count()) return;
+    await press(page, 'Escape', 1, 300);
+    await expect(page.getByTestId('screen-title')).toHaveCount(0);
+  }
+  throw new Error('no show with two seasons');
+}
+
+/** The mock's episodes last 20 s: paused (as a user may pause to browse), the one that plays does not end meanwhile. */
+const pause = (page: Page): Promise<void> => page.evaluate(() => document.querySelector('video')!.pause());
+
+/** The HUD's button `id` by remote: paused, the HUD stays with the focus on the bar; Down goes to the buttons, Right
+ *  to `id`. */
+async function focusHudButton(page: Page, id: string): Promise<void> {
+  await expect(page.getByTestId('player-position')).toBeVisible();
+  await expect.poll(() => focusedTestId(page)).toBe('player-position');
+  await press(page, 'ArrowDown', 1, 300);
+  for (let i = 0; i < 5 && (await focusedTestId(page)) !== id; i++) await press(page, 'ArrowRight', 1, 300);
+  expect(await focusedTestId(page)).toBe(id);
+}
+
+test('Episodes panel by remote: browsing seasons opens nothing (a failed season offers Retry); another episode plays through the normal path, one stream at a time', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await openApp(page);
+  await resetStats();
+  await addPanel(page);
+  await openShowWithSeasons(page);
+  await page.getByTestId('title-ep-0').click();
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+  await expectVideoPlays(page, 1);
+  await expect(page.getByTestId('player-episode')).toContainText('S1 E1');
+  await pause(page);
+  await focusHudButton(page, 'player-episodes');
+  await shot(page, 'player-hud-panels');
+  const opens = (await stats()).streamOpens;
+  await press(page, 'Enter', 1, 0);
+  await expect(page.getByTestId('player-episodes-sheet')).toBeVisible();
+  // The focus starts on the episode that plays (checked).
+  await expect.poll(() => focusedTestId(page)).toBe('player-ep-0');
+  await expect(page.getByTestId('player-ep-0')).toContainText('S1 E1');
+  await press(page, 'ArrowDown', 1, 300);
+  expect(await focusedTestId(page)).toBe('player-ep-1');
+  // Up to the season line: it lists the seasons (this show has many). Back there goes back to the episodes.
+  await press(page, 'ArrowUp', 2, 300);
+  expect(await focusedTestId(page)).toBe('player-season');
+  await press(page, 'Enter', 1, 300);
+  await expect.poll(() => focusedTestId(page)).toBe('player-season-1');
+  await press(page, 'Escape', 1, 300);
+  await expect(page.getByTestId('player-episodes-sheet')).toBeVisible();
+  await expect.poll(() => focusedTestId(page)).toBe('player-season');
+  await press(page, 'Enter', 1, 300);
+  await expect.poll(() => focusedTestId(page)).toBe('player-season-1');
+  await page.waitForTimeout(300);
+  await shot(page, 'player-episodes-seasons');
+  // Season 2, with the catalog failing: Retry has the focus; once it answers, Season 2 lists its episodes.
+  const failing = /^https:\/\/api\.themoviedb\.org\/3\/tv\/\d+\/season\/2\b/;
+  await page.route(failing, (r) => r.abort());
+  await press(page, 'ArrowDown', 1, 300);
+  expect(await focusedTestId(page)).toBe('player-season-2');
+  await press(page, 'Enter', 1, 300);
+  await expect(page.getByTestId('player-ep-retry')).toBeVisible();
+  await expect.poll(() => focusedTestId(page)).toBe('player-season');
+  await press(page, 'ArrowDown', 1, 300);
+  expect(await focusedTestId(page)).toBe('player-ep-retry');
+  await shot(page, 'player-episodes-failed');
+  await page.unroute(failing);
+  await press(page, 'Enter', 1, 300);
+  await expect(page.getByTestId('player-ep-0')).toContainText('S2 E1');
+  await expect.poll(() => focusedTestId(page)).toBe('player-season');
+  await page.waitForTimeout(400);
+  await shot(page, 'player-episodes-panel');
+  let s = await stats();
+  expect(s.streamOpens).toBe(opens);
+  expect(s.inFlight.streams).toBeLessThanOrEqual(1);
+  // OK on S2 E1: it plays in place of S1 E1, one open, never two streams.
+  await press(page, 'ArrowDown', 1, 300);
+  expect(await focusedTestId(page)).toBe('player-ep-0');
+  await press(page, 'Enter', 1, 0);
+  await expect(page.getByTestId('player-episodes-sheet')).toHaveCount(0);
+  await expect(page.getByTestId('player-episode')).toContainText('S2 E1', { timeout: 30_000 });
+  await expectVideoPlays(page, 1);
+  s = await stats();
+  expect(s.streamOpens).toBe(opens + 1);
+  expect(s.maxStreams).toBeLessThanOrEqual(1);
+  // Back closes the panel only: the episode plays on.
+  await pause(page);
+  await focusHudButton(page, 'player-episodes');
+  await press(page, 'Enter', 1, 0);
+  await expect.poll(() => focusedTestId(page)).toBe('player-ep-0');
+  await expect(page.getByTestId('player-ep-0')).toContainText('S2 E1');
+  await press(page, 'Escape', 1, 300);
+  await expect(page.getByTestId('player-episodes-sheet')).toHaveCount(0);
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+  expect((await stats()).streamOpens).toBe(opens + 1);
+});
+
+test('Sources panel by remote: what the search found, the one that plays pinned; another source opens after the first closes', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await openApp(page);
+  await resetStats();
+  await addPanel(page);
+  // A second source with the same shows: the mock's playlist.
+  await addSource(page, `${mock()}/lists/catalog.m3u`);
+  await waitSynced(page, 1);
+  await playFirstEpisode(page, true);
+  await expect(page.getByTestId('player-episode')).toContainText('S1 E1');
+  await pause(page);
+  await focusHudButton(page, 'player-sources');
+  const before = await stats();
+  await press(page, 'Enter', 1, 0);
+  await expect(page.getByTestId('title-sources-sheet')).toBeVisible();
+  await expect(page.getByTestId('title-src-pin')).toContainText('Playing');
+  const other = page.locator('[data-testid^="title-src-1-"]').first();
+  await expect(other).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => focusedTestId(page)).toBe('title-src-pin');
+  await page.waitForTimeout(400);
+  await shot(page, 'player-sources-panel');
+  // Showing it opened nothing.
+  expect((await stats()).streamOpens).toBe(before.streamOpens);
+  // Down to the playlist's first candidate, OK: it plays the same episode, after the panel's stream closed.
+  for (let i = 0; i < 8 && (await focusedTestId(page))?.indexOf('title-src-1-') !== 0; i++)
+    await press(page, 'ArrowDown', 1, 300);
+  expect(await focusedTestId(page)).toMatch(/^title-src-1-/);
+  await press(page, 'Enter', 1, 0);
+  await expect(page.getByTestId('title-sources-sheet')).toHaveCount(0);
+  await expect(page.getByTestId('player-episode')).toContainText('S1 E1');
+  await expectVideoPlays(page, 1);
+  await pause(page);
+  const s = await stats();
+  expect(s.streamOpens).toBe(before.streamOpens + 1);
+  expect(s.maxStreams).toBeLessThanOrEqual(1);
+  // Opened again, the panel pins the playlist's candidate as playing.
+  await focusHudButton(page, 'player-sources');
+  await press(page, 'Enter', 1, 0);
+  await expect(page.getByTestId('title-src-pin')).toContainText('Playing');
+  // (The playlist names it "… S01 E01", the panel "… - S01E01 - …".)
+  await expect(page.getByTestId('title-src-pin')).toContainText('S01 E01');
+  await page.waitForTimeout(400);
+  await shot(page, 'player-sources-panel-switched');
+});
+
+test('Sources opened while another episode opens: it lists that episode, and the switch still plays it with one stream', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await openApp(page);
+  await resetStats();
+  await addPanel(page);
+  await playFirstEpisode(page, true);
+  await expect(page.getByTestId('player-episode')).toContainText('S1 E1');
+  await pause(page);
+  const before = await stats();
+  // The next episode's stream answers late: the switch is still under way while the panel opens.
+  const slow = /\/series\//;
+  await page.route(slow, async (r) => {
+    await new Promise((go) => setTimeout(go, 4000));
+    await r.continue().catch(() => undefined);
+  });
+  await focusHudButton(page, 'player-episodes');
+  await press(page, 'Enter', 1, 0);
+  await expect.poll(() => focusedTestId(page)).toBe('player-ep-0');
+  await press(page, 'ArrowDown', 1, 300);
+  await press(page, 'Enter', 1, 0);
+  await expect(page.getByTestId('player-episodes-sheet')).toHaveCount(0);
+  await expect.poll(() => focusedTestId(page)).toBe('player-episodes');
+  await press(page, 'ArrowRight', 1, 200);
+  expect(await focusedTestId(page)).toBe('player-sources');
+  await press(page, 'Enter', 1, 0);
+  await expect(page.getByTestId('title-sources-sheet')).toBeVisible();
+  await expect(page.getByTestId('title-sources-sheet')).toContainText('S1 E2');
+  await shot(page, 'player-sources-while-switching');
+  await page.unroute(slow);
+  await expect(page.getByTestId('player-episode')).toContainText('S1 E2', { timeout: 30_000 });
+  await expect(page.getByTestId('title-src-pin')).toContainText('Playing');
+  await press(page, 'Escape', 1, 300);
+  await expect(page.getByTestId('title-sources-sheet')).toHaveCount(0);
+  await expectVideoPlays(page, 1);
+  const s = await stats();
+  expect(s.streamOpens).toBe(before.streamOpens + 1);
+  expect(s.maxStreams).toBeLessThanOrEqual(1);
+});
+
+test.describe('Panels on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('@phone Episodes and Sources by touch: another episode plays, the sources found are listed', async ({
+    page,
+  }) => {
+    test.skip(test.info().project.name === 'webkit-iphone', 'Safari on the web refuses the progressive file');
+    test.setTimeout(120_000);
+    await openApp(page);
+    await resetStats();
+    await addPanel(page);
+    await playFirstEpisode(page);
+    await pause(page);
+    const hud = async (): Promise<void> => {
+      if (!(await page.getByTestId('player-episodes').isVisible())) await page.getByTestId('player-tap').tap();
+      await page.waitForTimeout(500);
+    };
+    await hud();
+    await shot(page, 'player-hud-panels-phone');
+    await page.getByTestId('player-sources').tap();
+    await expect(page.getByTestId('title-src-pin')).toContainText('Playing');
+    await page.waitForTimeout(400);
+    await shot(page, 'player-sources-panel-phone');
+    await page.getByTestId('title-src-pin').tap();
+    await expect(page.getByTestId('title-sources-sheet')).toHaveCount(0);
+    const opens = (await stats()).streamOpens;
+    await hud();
+    await page.getByTestId('player-episodes').tap();
+    await expect(page.getByTestId('player-ep-1')).toContainText('S1 E2');
+    await page.waitForTimeout(400);
+    await shot(page, 'player-episodes-panel-phone');
+    await page.getByTestId('player-ep-1').tap();
+    await expect(page.getByTestId('player-episode')).toContainText('S1 E2', { timeout: 30_000 });
+    await expectVideoPlays(page, 1);
+    const s = await stats();
+    expect(s.streamOpens).toBe(opens + 1);
+    expect(s.maxStreams).toBeLessThanOrEqual(1);
+  });
+
+  test('@phone on its side: both panels fit, another episode plays', async ({ page }) => {
+    test.skip(test.info().project.name === 'webkit-iphone', 'Safari on the web refuses the progressive file');
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await openApp(page);
+    await resetStats();
+    await addPanel(page);
+    await playFirstEpisode(page);
+    await pause(page);
+    const hud = async (): Promise<void> => {
+      if (!(await page.getByTestId('player-episodes').isVisible())) await page.getByTestId('player-tap').tap();
+      await page.waitForTimeout(500);
+    };
+    const fits = async (id: string): Promise<void> => {
+      const box = (await page.getByTestId(id).boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(391);
+      expect(box.x + box.width).toBeLessThanOrEqual(845);
+    };
+    await hud();
+    await page.getByTestId('player-sources').tap();
+    await expect(page.getByTestId('title-src-pin')).toContainText('Playing');
+    await page.waitForTimeout(600);
+    await fits('title-src-pin');
+    await shot(page, 'player-sources-panel-landscape');
+    await page.getByTestId('sheet-grabber').or(page.getByTestId('sheet-close')).first().tap();
+    await expect(page.getByTestId('title-sources-sheet')).toHaveCount(0);
+    await hud();
+    await page.getByTestId('player-episodes').tap();
+    await expect(page.getByTestId('player-ep-0')).toContainText('S1 E1');
+    // (Once the sheet has slid in.)
+    await page.waitForTimeout(600);
+    await fits('player-ep-list');
+    await fits('player-ep-1');
+    await shot(page, 'player-episodes-panel-landscape');
+    const opens = (await stats()).streamOpens;
+    await page.getByTestId('player-ep-1').tap();
+    await expect(page.getByTestId('player-episode')).toContainText('S1 E2', { timeout: 30_000 });
+    await expectVideoPlays(page, 1);
+    const s = await stats();
+    expect(s.streamOpens).toBe(opens + 1);
+    expect(s.maxStreams).toBeLessThanOrEqual(1);
   });
 });

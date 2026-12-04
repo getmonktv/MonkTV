@@ -10,6 +10,9 @@ export interface PlayerStrings {
   play: string;
   pause: string;
   tracks: string;
+  /** The HUD's panels: the season's episodes, the sources found for what plays. */
+  episodes: string;
+  sources: string;
   audio: string;
   subtitles: string;
   off: string;
@@ -60,6 +63,8 @@ export const strings: Dict<PlayerStrings> = {
     play: 'Play',
     pause: 'Pause',
     tracks: 'Audio and subtitles',
+    episodes: 'Episodes',
+    sources: 'Sources',
     audio: 'Audio',
     subtitles: 'Subtitles',
     off: 'Off',
@@ -146,6 +151,8 @@ export const strings: Dict<PlayerStrings> = {
     play: 'Riproduci',
     pause: 'Pausa',
     tracks: 'Audio e sottotitoli',
+    episodes: 'Episodi',
+    sources: 'Fonti',
     audio: 'Audio',
     subtitles: 'Sottotitoli',
     off: 'Disattivati',
