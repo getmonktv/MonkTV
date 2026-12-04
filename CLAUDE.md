@@ -9,8 +9,8 @@ Only these rules are fixed. Code, architecture, libraries, tools and UI can all 
   Each build contains only what its platform needs.
 - Content is separate from sources, as in ARVIO: posters, lists and details come from public catalogs (TMDB, Cinemeta, MDBList).
 - Users order their sources. Play tries them in that order, one at a time. The title page lets users pick any source found.
-- As little setup as possible. Netflix-style UI inspired by ARVIO; do not copy its code or branding. Every screen follows
-  `docs/design.md`.
+- As little setup as possible. The UX is ARVIO's, 1:1: its sections, layouts and behaviour, reproduced in our code
+  without its name or logo. Every screen follows `docs/design.md`.
 - Scrolling must be fast, even on slow TVs.
 
 ## One IPTV connection, always

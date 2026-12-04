@@ -1,8 +1,8 @@
 # Design
 
-How MonkTV looks and behaves, on every screen and platform. Check a screen against this before it ships. Where a rule
-says "as ARVIO", look at ARVIO's code first (`app/src/main/kotlin/com/arflix/tv/ui/`) and match its behaviour, not its
-code or branding.
+How MonkTV looks and behaves, on every screen and platform. Check a screen against this before it ships. The UX is
+ARVIO's, 1:1: before designing anything, read how ARVIO does it (`app/src/main/kotlin/com/arflix/tv/ui/`) and reproduce
+it in our code, without its name or logo. These rules cover what ARVIO leaves open.
 
 ## Look
 
