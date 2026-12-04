@@ -7,6 +7,7 @@
     ".": {
       "tizen": "./src/web/index.ts",
       "webos": "./src/web/index.ts",
+      "vidaa": "./src/web/index.ts",
       "react-native": "./src/native/index.ts",
       "web": "./src/web/browser.ts",
       "default": "./src/node.ts"

@@ -11,12 +11,13 @@ afterEach(() => {
 });
 
 describe('look', () => {
-  it('is plain on the web, Tizen, webOS and in Node, and each entry has a Surface', async () => {
+  it('is plain on the web, Tizen, webOS, VIDAA and in Node, and each entry has a Surface', async () => {
     for (const load of [
       () => import('../src/memory'),
       () => import('../src/web'),
       () => import('../src/tizen'),
       () => import('../src/webos'),
+      () => import('../src/vidaa'),
     ]) {
       const m = await load();
       expect(m.platform.look).toEqual(PLAIN);

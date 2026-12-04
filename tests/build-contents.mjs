@@ -19,6 +19,7 @@ const MARK = {
     ['webOS relaunch', /webOSRelaunch/],
     ['webOS Back key', /GoBack|[{,]461:/],
   ],
+  vidaa: [['VIDAA exit', /Hisense_Exit/]],
   // Only the web build plays YouTube trailers (TV apps run from file://, which YouTube refuses), has voice search (TVs
   // hide the microphone) and takes the player's touch gestures (react-native-web's PanResponder: nothing else on the
   // DOM uses it).
@@ -63,9 +64,10 @@ const NATIVE_ONLY = [
   ['react-native-screens', /RNSTabsHost|RNSModule/],
 ];
 const DENY = {
-  web: [...MARK.tizen, ...MARK.webos, ...NATIVE_ONLY],
-  tizen: [...MARK.webos, ...MARK.web, ...NATIVE_ONLY],
-  webos: [...MARK.tizen, ...MARK.web, ...NATIVE_ONLY],
+  web: [...MARK.tizen, ...MARK.webos, ...MARK.vidaa, ...NATIVE_ONLY],
+  tizen: [...MARK.webos, ...MARK.vidaa, ...MARK.web, ...NATIVE_ONLY],
+  webos: [...MARK.tizen, ...MARK.vidaa, ...MARK.web, ...NATIVE_ONLY],
+  vidaa: [...MARK.tizen, ...MARK.webos, ...MARK.web, ...NATIVE_ONLY],
 };
 // Liquid Glass, the system's tab bar (react-native-screens' UITabBarController) and the trailer's AVPlayer (expo-video)
 // are Apple's: in the iOS bundle, never on Android (react-native.config.js links react-native-screens on iOS only,
@@ -76,7 +78,7 @@ const APPLE = [
   ['react-native-screens tab bar', /RNSTabsHostIOS/],
   ['react-native-screens', /RNSTabsHost|RNSModule/],
 ];
-for (const t of ['web', 'tizen', 'webos']) {
+for (const t of ['web', 'tizen', 'webos', 'vidaa']) {
   const dir = resolve(WEB_DIST, t, 'assets');
   if (!existsSync(dir)) {
     console.error(`FAIL app ${t}: no build (run pnpm --filter @monktv/web build)`);
@@ -111,6 +113,7 @@ const NATIVE_DENY = [
   ['localStorage', /localStorage/],
   ...MARK.tizen,
   ...MARK.webos,
+  ...MARK.vidaa,
 ];
 const BUNDLES = [
   ['android', '_expo/static/js/android'],

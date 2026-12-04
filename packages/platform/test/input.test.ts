@@ -3,6 +3,7 @@ import { keyHub } from '../src/common';
 import { toKey } from '../src/dom/keys';
 import { TIZEN_KEYS } from '../src/dom/keys-tizen';
 import { WEBOS_KEYS } from '../src/dom/keys-webos';
+import { VIDAA_KEYS } from '../src/dom/keys-vidaa';
 import { WEB_KEYS } from '../src/dom/keys-web';
 import { createRemote, HELD_MAX_MS, REPEAT_MS } from '../src/native/remote';
 import type { KeyEvent } from '../src/types';
@@ -20,7 +21,9 @@ describe('key maps', () => {
     expect(toKey(WEBOS_KEYS, { keyCode: 461 })).toBe('back');
     expect(toKey(WEBOS_KEYS, { keyCode: 34 })).toBe('chdown');
     expect(toKey(WEBOS_KEYS, { keyCode: 457 })).toBe('info');
-    for (const m of [WEB_KEYS, TIZEN_KEYS, WEBOS_KEYS]) {
+    expect(toKey(VIDAA_KEYS, { keyCode: 8, key: 'Backspace' })).toBe('back');
+    expect(toKey(VIDAA_KEYS, { keyCode: 427 })).toBe('chup');
+    for (const m of [WEB_KEYS, TIZEN_KEYS, WEBOS_KEYS, VIDAA_KEYS]) {
       expect(toKey(m, { keyCode: 37, key: 'ArrowLeft' })).toBe('left');
       expect(toKey(m, { keyCode: 13, key: 'Enter' })).toBe('ok');
       expect(toKey(m, { keyCode: 999, key: 'Unidentified' })).toBeUndefined();

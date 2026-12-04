@@ -14,11 +14,16 @@ afterEach(() => {
 class Recognition {}
 
 describe('which builds listen', () => {
-  it('the web where the Web Speech API is and the page is secure; never Tizen, webOS or Node', async () => {
+  it('the web where the Web Speech API is and the page is secure; never Tizen, webOS, VIDAA or Node', async () => {
     vi.stubGlobal('webkitSpeechRecognition', Recognition);
     vi.stubGlobal('isSecureContext', true);
     expect((await import('../src/web')).platform.speech).toBeDefined();
-    for (const load of [() => import('../src/tizen'), () => import('../src/webos'), () => import('../src/memory')])
+    for (const load of [
+      () => import('../src/tizen'),
+      () => import('../src/webos'),
+      () => import('../src/vidaa'),
+      () => import('../src/memory'),
+    ])
       expect('speech' in (await load()).platform).toBe(false);
     vi.resetModules();
     vi.stubGlobal('isSecureContext', false);

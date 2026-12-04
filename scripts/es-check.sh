@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ES=node_modules/.bin/es-check
-for t in tizen webos; do
+for t in tizen webos vidaa; do
   echo "== $t: ES2017 classic chunks (core-js polyfillable APIs not counted)"
   $ES es2017 --checkFeatures --ignorePolyfillable=core-js --ignore BigInt "apps/web/dist/$t/assets/*.js"
 done

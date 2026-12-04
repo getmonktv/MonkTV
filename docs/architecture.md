@@ -3,7 +3,7 @@
 ## Layout
 
 ```
-apps/web           Vite shell: web, Tizen, webOS (VIDAA later).
+apps/web           Vite shell: web, Tizen, webOS, VIDAA.
 apps/native        Expo shell: Android phone/tablet/TV, iPhone/iPad (tvOS later).
 packages/app       Shared screens and state. React + React Native primitives (react-native-web on web/TV).
 packages/player    The only way to play. Owns the one-connection rule. Web and native engines behind one API.
@@ -27,7 +27,7 @@ Each package's `src/types.ts` is its contract. Packages are consumed as TypeScri
 Only by **package export conditions**, never by runtime checks on the platform or on a source kind:
 
 - `package.json` `exports` lists target keys before `default`, with no `browser` key:
-  `{ "tizen": …, "webos": …, "react-native": …, "web": …, "default": … }`. `default` is Node (tests): memory storage.
+  `{ "tizen": …, "webos": …, "vidaa": …, "react-native": …, "web": …, "default": … }`. `default` is Node (tests): memory storage.
 - Vite: `resolve.conditions: [mode, ...defaultClientConditions]`, one build per mode.
 - Metro: package exports are on; `.android`/`.ios` suffixes apply to relative imports inside the native entry.
 - TypeScript: one tsconfig per condition set (`customConditions`); every entry ends with `satisfies <Contract>`.
@@ -328,6 +328,7 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   them (`mockSegments`).
   `MONKTV_E2E_THEME=blue|oled|light` runs any spec in that theme (shots carry its name); YouTube is a local stub
   (`/youtube/iframe_api` of the IPTV mock, `trailer.spec.ts`), blocked everywhere else.
+- `pnpm e2e:vidaa`: the VIDAA build, served as built, with a VIDAA U6 user agent, by remote key codes (`vidaa.spec.ts`).
 - `pnpm perf`: the webOS build (Chrome/68 user agent: slow TV) at CPU throttle 1×, 6×, 20× against the mock at scale
   `user`: key → second frame p90 (budgets 50 ms at 1×, 100 ms at 6×), mounted cells, image requests during a held key,
   warm start, Live search typing, the Guide band and the full-screen channel list; `sync.spec.ts`: the longest task during a first sync (budgets
@@ -341,6 +342,8 @@ Serve the web build over `http://` for IPTV: https pages block http panels and s
 there are no Web Locks, Wake Lock, `crypto.subtle`, `crypto.randomUUID`, `AbortSignal.any` or `AbortSignal.timeout`.
 TV builds run from `file://` (classic scripts, no `crossorigin`). Tizen must load `$WEBAPIS/webapis/webapis.js`.
 `apps/web/targets/<target>/` is each build's public folder (TV manifests, `icon.png`). On the web the browser's Back is the app's Back (one history entry kept in front); it leaves only from the exit prompt.
+VIDAA has no packaged apps: the TV opens a URL, so `dist/vidaa` (the same Chromium 68 build; Back is key code 8, leaving
+is `Hisense_Exit`) is served over http:// on the user's network (`serve:vidaa` or any static server), never by us.
 Packages: `pnpm --filter @monktv/web package:tizen <out.wgt>` (Tizen CLI and a Samsung certificate profile) and
 `package:webos <out.ipk>` (`ares-package`).
 

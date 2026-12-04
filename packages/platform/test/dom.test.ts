@@ -16,6 +16,8 @@ const press = (
 afterEach(() => {
   vi.resetModules();
   delete (globalThis as { tizen?: unknown }).tizen;
+  delete (globalThis as { Hisense_Exit?: unknown }).Hisense_Exit;
+  vi.unstubAllGlobals();
 });
 
 describe('web', () => {
@@ -171,6 +173,33 @@ describe('tizen', () => {
   it('is not low-end from 6.5', async () => {
     fakeTizen('6.5');
     const { platform } = await import('../src/tizen');
+    expect(platform.lowEnd).toBe(false);
+  });
+});
+
+describe('vidaa', () => {
+  it('takes Backspace as Back and leaves through Hisense_Exit on an unconsumed Back when allowed', async () => {
+    const exit = vi.fn();
+    (globalThis as { Hisense_Exit?: unknown }).Hisense_Exit = exit;
+    vi.stubGlobal('navigator', { ...navigator, userAgent: 'Mozilla/5.0 (Linux) Chrome/88.0.4324.187 VIDAA/6.0' });
+    const { platform } = (await import('../src/vidaa')) as { platform: Platform };
+    expect(platform.lowEnd).toBe(true);
+    expect(platform.isTV).toBe(true);
+    const log: string[] = [];
+    const off = platform.onKey((e) => (log.push(e.key), e.key === 'back'));
+    platform.setBackLeaves(true);
+    press(8, 'Backspace');
+    press(428, 'Unidentified');
+    expect(log).toEqual(['back', 'chdown']);
+    expect(exit).not.toHaveBeenCalled(); // consumed
+    off();
+    press(8, 'Backspace');
+    expect(exit).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not low-end on VIDAA 9 (Chromium 111)', async () => {
+    vi.stubGlobal('navigator', { ...navigator, userAgent: 'Mozilla/5.0 (Linux) Chrome/111.0.5563.146 VIDAA/9.0' });
+    const { platform } = await import('../src/vidaa');
     expect(platform.lowEnd).toBe(false);
   });
 });
