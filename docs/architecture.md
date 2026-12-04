@@ -84,7 +84,8 @@ Only by **package export conditions**, never by runtime checks on the platform o
   Live's rail). Typing and focus never open a stream.
 - **Sync** runs in-thread with streaming parsers that yield, on every platform, only while nothing plays. A body is
   read in chunks of at most 16 KB (`bounded`, also after gunzip): a reader slower than the network gets chunks of
-  megabytes, and a parser only yields between chunks.
+  megabytes, and a parser only yields between chunks. A JSON list is cut into its items by a small scanner that skips
+  strings with `indexOf`, and each item goes to the native `JSON.parse` (a JS tokenizer was most of a sync's CPU).
 
 ## One connection
 

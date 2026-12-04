@@ -13,7 +13,6 @@
   "dependencies": {
     "@monktv/platform": "workspace:0.1.0",
     "@monktv/player": "workspace:0.1.0",
-    "@streamparser/json": "0.0.26",
     "fflate": "0.8.3",
     "htmlparser2": "12.0.0"
   }

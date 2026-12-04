@@ -29,7 +29,7 @@ import { kvSet } from '../src/core/store';
 import { addSource, removeSource } from '../src/index';
 import { dedupe, ingestGuide, parseXmltv, parseXmltvTime } from '../src/xmltv/index';
 import type { Prog } from '../src/xmltv/index';
-import { bounded, get } from '../src/core/http';
+import { bounded, get, getJsonItems } from '../src/core/http';
 import type { Body } from '../src/core/http';
 import { PE, U, P, startIptvMock, type Mock } from './helpers';
 
@@ -623,5 +623,102 @@ describe('http', () => {
     } finally {
       (platform as { fetch: typeof fetch }).fetch = orig;
     }
+  });
+
+  describe('getJsonItems', () => {
+    const enc = new TextEncoder();
+    /** The items a body sent in these pieces gives, and whether it was whole and valid. */
+    const items = async (pieces: (string | Uint8Array)[]): Promise<{ ok: boolean; got: unknown[] }> => {
+      const orig = platform.fetch;
+      const queue = pieces.map((p) => (typeof p === 'string' ? enc.encode(p) : p));
+      (platform as { fetch: typeof fetch }).fetch = async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            pull: (c) => {
+              const p = queue.shift();
+              if (p) c.enqueue(p);
+              else c.close();
+            },
+          }),
+        );
+      try {
+        const got: unknown[] = [];
+        const ok = await getJsonItems('http://json.test/list', { signal: never, force: true }, (v) => got.push(v));
+        return { ok, got };
+      } finally {
+        (platform as { fetch: typeof fetch }).fetch = orig;
+      }
+    };
+    /** The body split in two at every byte. */
+    const everySplit = async (text: string): Promise<{ ok: boolean; got: unknown[] }[]> => {
+      const b = enc.encode(text);
+      const out = [];
+      for (let i = 0; i <= b.length; i++) out.push(await items([b.subarray(0, i), b.subarray(i)]));
+      return out;
+    };
+    const tricky =
+      ' [ {"a":"x]}\\"{[","b":[1,{"c":"\\\\"}],"d":{}} ,\n"\\\\\\"","é😀漢","\\u00e9\\/",-1.5e3,0,true,false,null,[],' +
+      '[[["]"]]],{"k\\"}":"v"}\t]\r\n';
+
+    it('gives each item of a top-level array, wherever the chunks break (multi-byte characters too)', async () => {
+      const want = JSON.parse(tricky) as unknown[];
+      for (const r of await everySplit(tricky)) expect(r).toEqual({ ok: true, got: want });
+      expect(await items(Array.from(enc.encode(tricky), (x) => new Uint8Array([x])))).toEqual({ ok: true, got: want });
+    });
+
+    it('gives each value of a top-level object, keys skipped', async () => {
+      const text = '{"a":1, "b\\"}" : {"x":[1,{"y":"}"}]},"c\\\\":"z","d":[] , "e":"\\\\\\""}';
+      const want = Object.values(JSON.parse(text) as object);
+      for (const r of await everySplit(text)) expect(r).toEqual({ ok: true, got: want });
+    });
+
+    it('an empty list is whole; a body that is not a list gives no items', async () => {
+      expect(await items(['[]'])).toEqual({ ok: true, got: [] });
+      expect(await items([' {', ' } '])).toEqual({ ok: true, got: [] });
+      expect(await items(['null'])).toEqual({ ok: true, got: [] });
+      expect(await items(['"x', '"\n'])).toEqual({ ok: true, got: [] });
+      expect(await items([])).toEqual({ ok: false, got: [] });
+      expect(await items(['  '])).toEqual({ ok: false, got: [] });
+      expect(await items(['nul'])).toEqual({ ok: false, got: [] });
+    });
+
+    it('a body that breaks off keeps the items before the break', async () => {
+      expect(await items(['[{"a":1},{"b":'])).toEqual({ ok: false, got: [{ a: 1 }] });
+      expect(await items(['[1,2'])).toEqual({ ok: false, got: [1] });
+      expect(await items(['[1,"a\\'])).toEqual({ ok: false, got: [1] });
+      expect(await items(['{"a":1,"b"'])).toEqual({ ok: false, got: [1] });
+      expect(await items(['[1,2]'])).toEqual({ ok: true, got: [1, 2] });
+    });
+
+    it('invalid JSON stops at the first bad item, keeping the ones before', async () => {
+      const bad: [string, unknown[]][] = [
+        ['[{"a":1},{"b":tru},{"c":3}]', [{ a: 1 }]],
+        ['[1,2,]', [1, 2]],
+        ['[,1]', []],
+        ['[1 2]', [1]],
+        ['[01]', []],
+        ['[NaN]', []],
+        ['["a\tb"]', []],
+        ['["\\x"]', []],
+        ['[1}', [1]],
+        ['{"a":1,}', [1]],
+        ['{"a" 1}', []],
+        ['{1:2}', []],
+        ['{"\\x":1}', []],
+        ['{"a":1 "b":2}', [1]],
+        ['[1,2] x', [1, 2]],
+        ['[1][2]', [1]],
+      ];
+      for (const [text, got] of bad) expect([text, await items([text])]).toEqual([text, { ok: false, got }]);
+    });
+
+    it('an item longer than many chunks is read once, in order', async () => {
+      const long = 'a\\"'.repeat(30_000);
+      const text = `[1,{"s":"${long}","t":[${'[1],'.repeat(5000)}2]},3]`;
+      const b = enc.encode(text);
+      const pieces: Uint8Array[] = [];
+      for (let i = 0; i < b.length; i += 1000) pieces.push(b.subarray(i, i + 1000));
+      expect(await items(pieces)).toEqual({ ok: true, got: JSON.parse(text) as unknown[] });
+    });
   });
 });

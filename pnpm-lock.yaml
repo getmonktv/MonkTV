@@ -459,9 +459,6 @@ importers:
       '@monktv/player':
         specifier: workspace:0.1.0
         version: link:../player
-      '@streamparser/json':
-        specifier: 0.0.26
-        version: 0.0.26
       fflate:
         specifier: 0.8.3
         version: 0.8.3
@@ -2107,9 +2104,6 @@ packages:
 
   '@sinclair/typebox@0.27.12':
     resolution: {integrity: sha512-hhyNJ+nbR6ZR7pToHvllEFun9TL0sbL+tk/ON75lo+Xas054uez98qRbsuNt7MBCyZKK4+8Yli/OAGZhmfBZ/g==}
-
-  '@streamparser/json@0.0.26':
-    resolution: {integrity: sha512-46597LNFI+MFdUnzX2QJWwmdTRdq0XVD+vVNJTtGVzIrnCuhG9pFo1OAzbNBqci8UJgk/X5KJZ6LcV+y7PTuDQ==}
 
   '@tybys/wasm-util@0.10.5':
     resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
@@ -6031,8 +6025,6 @@ snapshots:
   '@rolldown/pluginutils@1.1.1': {}
 
   '@sinclair/typebox@0.27.12': {}
-
-  '@streamparser/json@0.0.26': {}
 
   '@tybys/wasm-util@0.10.5':
     dependencies:

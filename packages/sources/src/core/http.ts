@@ -306,30 +306,169 @@ export async function getJson(url: string, o: GetOptions): Promise<unknown> {
 export async function getJsonItems(url: string, o: GetOptions, onItem: (item: unknown) => void): Promise<boolean> {
   const res = await get(url, o);
   if (!res.ok) throw statusError(res.status);
-  const { JSONParser } = await import('@streamparser/json');
-  const parser = new JSONParser({ paths: ['$.*'], keepStack: false });
-  parser.onValue = ({ value }) => onItem(value);
+  const items = jsonItems(onItem);
+  const dec = new TextDecoder('utf-8');
   const tick = pacer(o.signal);
   let any = false;
   try {
     for (let c = await res.body.read(); c; c = await res.body.read()) {
-      if (parser.isEnded) continue;
       any = true;
-      parser.write(c);
+      items.write(dec.decode(c, { stream: true }));
       await tick();
     }
+    items.write(dec.decode());
+    return any && items.end();
   } catch (e) {
     res.body.cancel();
     if (e instanceof SourceError || o.signal.aborted) throw o.signal.aborted ? abortError() : e;
     return false;
   }
-  if (!any) return false;
-  if (!parser.isEnded) {
-    try {
-      parser.end();
-    } catch (_e) {
-      return false;
+}
+
+// Where jsonItems is in the text.
+const START = 0; // before the top-level value
+const SCALAR = 1; // the top-level value is not a container: kept whole, checked at the end, no items
+const FIRST = 2; // after '[' or '{': an item, a key or the close
+const KEY = 3; // after ',' in an object
+const COLON = 4; // after a key
+const VALUE = 5; // after ',' in an array or ':' in an object
+const TOKEN = 6; // inside an item or a key
+const NEXT = 7; // after an item: ',' or the close
+const DONE = 8; // after the close: whitespace only
+
+/**
+ * Splits JSON text, given in pieces, into the values of its top-level array or object; each value goes to the
+ * native JSON.parse. Only the structure between items is scanned here (strings are skipped with indexOf), and every
+ * piece is scanned once: an item longer than a piece is kept as parts until it ends. `write` throws on invalid JSON;
+ * `end` says whether the text was complete.
+ */
+function jsonItems(onItem: (item: unknown) => void): { write(s: string): void; end(): boolean } {
+  let state = START;
+  let object = false; // the top-level value is an object
+  let key = false; // the token is a key
+  let depth = 0; // open brackets inside the token
+  let inString = false;
+  let escaped = false; // the last piece ended on a backslash inside a string
+  let parts: string[] = []; // the token's text from earlier pieces (or the whole top-level scalar)
+  const bad = (): never => {
+    throw new SyntaxError('Invalid JSON');
+  };
+  const done = (text: string): void => {
+    parts = [];
+    if (key) {
+      JSON.parse(text); // its escapes
+      state = COLON;
+    } else {
+      onItem(JSON.parse(text));
+      state = NEXT;
     }
-  }
-  return true;
+  };
+  // Scans the token from s[i]; returns where it ends, or -1 when it goes on past this piece.
+  const scan = (s: string, i: number): number => {
+    const n = s.length;
+    for (;;) {
+      if (inString) {
+        // The next quote not escaped by an odd run of backslashes (counted back to where the string's text starts
+        // in this piece: a backslash that ended the last piece escaped this piece's first character).
+        const lo = escaped ? i + 1 : i;
+        escaped = false;
+        let q = lo - 1;
+        for (;;) {
+          q = s.indexOf('"', q + 1);
+          const e = q < 0 ? n : q;
+          let b = e;
+          while (b > lo && s.charCodeAt(b - 1) === 92) b--;
+          if ((e - b) % 2 === 0) break;
+          if (q < 0) {
+            escaped = true;
+            break;
+          }
+        }
+        if (q < 0) return -1;
+        inString = false;
+        i = q + 1;
+        if (depth === 0) return i;
+      } else if (depth > 0) {
+        for (; i < n; i++) {
+          const c = s.charCodeAt(i);
+          if (c === 34) break; // "
+          if (c === 91 || c === 123) depth++; // [ {
+          else if ((c === 93 || c === 125) && --depth === 0) return i + 1; // ] }
+        }
+        if (i >= n) return -1;
+        inString = true;
+        i++;
+      } else {
+        // A number, true, false or null: up to the next delimiter.
+        for (; i < n; i++) {
+          const c = s.charCodeAt(i);
+          if (c === 44 || c === 93 || c === 125 || c === 32 || c === 10 || c === 13 || c === 9) return i;
+        }
+        return -1;
+      }
+    }
+  };
+  const write = (s: string): void => {
+    const n = s.length;
+    if (state === SCALAR) {
+      parts.push(s);
+      return;
+    }
+    let from = 0; // where the token's text starts in this piece
+    for (let i = 0; i < n; ) {
+      if (state === TOKEN) {
+        const e = scan(s, i);
+        if (e < 0) break;
+        done(parts.length ? parts.join('') + s.slice(from, e) : s.slice(from, e));
+        i = e;
+        continue;
+      }
+      const c = s.charCodeAt(i);
+      if (c === 32 || c === 10 || c === 13 || c === 9) {
+        i++;
+        continue;
+      }
+      if (state === START) {
+        if (c !== 91 && c !== 123) {
+          state = SCALAR;
+          parts.push(s.slice(i));
+          return;
+        }
+        object = c === 123;
+        state = FIRST;
+        i++;
+      } else if ((state === FIRST || state === NEXT) && c === (object ? 125 : 93)) {
+        state = DONE;
+        i++;
+      } else if (state === NEXT) {
+        if (c !== 44) bad();
+        state = object ? KEY : VALUE;
+        i++;
+      } else if (state === COLON) {
+        if (c !== 58) bad();
+        state = VALUE;
+        i++;
+      } else {
+        // A token starts here: a key (a string) or an item (a value).
+        key = object && state !== VALUE;
+        if (state === DONE || (key && c !== 34) || c === 93 || c === 125 || c === 44 || c === 58) bad();
+        inString = c === 34;
+        depth = c === 91 || c === 123 ? 1 : 0;
+        state = TOKEN;
+        from = i;
+        if (inString || depth) i++;
+      }
+    }
+    if (state === TOKEN) parts.push(from ? s.slice(from) : s);
+  };
+  return {
+    write,
+    end() {
+      if (state === SCALAR) {
+        JSON.parse(parts.join(''));
+        return true;
+      }
+      return state === DONE;
+    },
+  };
 }
