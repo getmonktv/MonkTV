@@ -2,8 +2,18 @@
 // the previous one confirmed natively that its requests are closed (video.android.ts / video.ios.ts).
 import { type ComponentType, createElement, useLayoutEffect, useSyncExternalStore } from 'react';
 import { type Engine, type EngineEvent } from '../gate';
-import { StreamError } from '../types';
-import type { Format, Stream, Support, Track, VideoSurfaceProps } from '../types';
+import { DEFAULT_SUBTITLE_STYLE, NO_ADJUSTMENTS, StreamError } from '../types';
+import type {
+  Adjustments,
+  Controls,
+  Fit,
+  Format,
+  Stream,
+  SubtitleStyle,
+  Support,
+  Track,
+  VideoSurfaceProps,
+} from '../types';
 
 export type NativeEvent =
   | { type: 'ready'; duration: number; position: number; audio: Track[]; text: Track[] }
@@ -25,13 +35,14 @@ export interface VideoHandle {
 export interface VideoProps {
   stream: Stream;
   paused: boolean;
-  /** Speed, 1 normal. */
-  rate: number;
   /** 0–1. */
   volume: number;
   audioId?: string;
   textId: string | null;
-  fit: 'contain' | 'cover';
+  /** Only what `controls` allows differs from NO_ADJUSTMENTS. */
+  adjustments: Adjustments;
+  subtitles: SubtitleStyle;
+  fit: Fit;
   style: unknown;
   handle(h: VideoHandle | null): void;
   onEvent(e: NativeEvent): void;
@@ -45,6 +56,7 @@ export interface NativeVideo {
   /** Closes whatever source has the network, also one without a view. True once confirmed. */
   closeAll(): Promise<boolean>;
   support(format: Format): Support;
+  controls: Controls;
 }
 
 /** Copied on every prop change; `box` keeps the native handle across the copies. */
@@ -56,6 +68,7 @@ interface Current {
 
 export function createNativeEngine({ Video, allow, closeAll, support }: NativeVideo) {
   let cur: Current | null = null;
+  let look = DEFAULT_SUBTITLE_STYLE;
   let keys = 0;
   let volume = 1;
   let surfaces = 0;
@@ -87,9 +100,10 @@ export function createNativeEngine({ Video, allow, closeAll, support }: NativeVi
           props: {
             stream,
             paused: false,
-            rate: 1,
             volume,
             textId: null,
+            adjustments: NO_ADJUSTMENTS,
+            subtitles: look,
             handle: (h) => {
               me.box.handle = h;
             },
@@ -121,8 +135,7 @@ export function createNativeEngine({ Video, allow, closeAll, support }: NativeVi
               } else if (e.type === 'status') {
                 // Paused stays paused while a seek loads its frame, as <video> does (no 'waiting' while paused).
                 if (!(e.status === 'buffering' && cur.props.paused)) state({ status: e.status });
-              }
-              else if (e.type === 'time')
+              } else if (e.type === 'time')
                 state({ position: e.position, ...(e.duration && !stream.live ? { duration: e.duration } : {}) });
               else if (e.type === 'tracks')
                 state({
@@ -166,12 +179,16 @@ export function createNativeEngine({ Video, allow, closeAll, support }: NativeVi
     },
     selectAudio: (id) => update({ audioId: id }),
     selectText: (id) => update({ textId: id }),
-    setRate: (rate) => update({ rate }),
     setVolume(v) {
       volume = v;
       update({ volume: v });
     },
     volumeControl: true,
+    adjust: (a) => update({ adjustments: a }),
+    style(s) {
+      look = s;
+      update({ subtitles: s });
+    },
   };
 
   /** Mount exactly one, for the app's lifetime. */

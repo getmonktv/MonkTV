@@ -2,7 +2,7 @@
 import { platform } from '@monktv/platform';
 import { createPlayback, type Engine } from './gate';
 import { StreamError } from './types';
-import type { Format, Playback, Support, TrailerProps, VideoSurfaceProps } from './types';
+import type { Controls, Format, Playback, Support, TrailerProps, VideoSurfaceProps } from './types';
 
 export * from './types';
 
@@ -14,9 +14,10 @@ const none: Engine = {
   resume: () => undefined,
   selectAudio: () => undefined,
   selectText: () => undefined,
-  setRate: () => undefined,
   setVolume: () => undefined,
   volumeControl: false,
+  adjust: () => undefined,
+  style: () => undefined,
 };
 
 export const playback: Playback = createPlayback(none, platform);
@@ -24,3 +25,12 @@ export const support = (_format: Format): Support => 'no';
 export const VideoSurface = (_props: VideoSurfaceProps) => null;
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
+export const controls: Controls = {
+  speed: false,
+  textDelay: false,
+  audioDelay: false,
+  subtitleSize: false,
+  subtitlePosition: false,
+  subtitleColor: false,
+  subtitleBackground: false,
+};

@@ -58,7 +58,7 @@ import {
 import { SourcesSheet } from '../title/SourcesSheet';
 import { Channels } from './Channels';
 import { Gestures } from './Gestures';
-import { EndsAt, EpisodesSheet, Position, TrackSheet, UP_NEXT_PLAY, UpNext, useHasTracks } from './Hud';
+import { EndsAt, EpisodesSheet, PlaybackSheet, Position, TrackSheet, UP_NEXT_PLAY, UpNext, useHasTracks } from './Hud';
 import {
   actionsFor,
   createSeeker,
@@ -85,7 +85,8 @@ const NO_SEGMENTS: Segment[] = [];
 const EPISODES = 'player-episodes';
 const SOURCES = 'player-sources';
 const CHANNELS = 'player-channels';
-type Panel = 'tracks' | 'episodes' | 'sources';
+const PLAYBACK = 'player-playback';
+type Panel = 'tracks' | 'episodes' | 'sources' | 'playback';
 
 /** Focuses `key` as soon as it exists (a few frames at most). */
 function focusSoon(key: string): void {
@@ -345,7 +346,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
               ? CHANNELS
               : hasTracks
                 ? TRACKS
-                : undefined;
+                : PLAYBACK;
   const defaultNow = useRef(defaultFocus);
   defaultNow.current = defaultFocus;
   /** Shows the HUD for 4 s more; `focus`: also puts the remote on its usual control when it was hidden. */
@@ -1088,6 +1089,15 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           <Button icon="tracks" label={t.tracks} focusKey={TRACKS} testID={TRACKS} onPress={() => setSheet('tracks')} />
         </View>
       ) : null}
+      <View style={cell}>
+        <Button
+          icon="settings"
+          label={t.playback}
+          focusKey={PLAYBACK}
+          testID={PLAYBACK}
+          onPress={() => setSheet('playback')}
+        />
+      </View>
       {skipInRow ? (
         <>
           <View style={{ flex: 1 }} />
@@ -1096,7 +1106,6 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       ) : null}
     </FocusGroup>
   );
-  const hasButtons = (seekable && !u.stacked) || hasTracks || skipInRow || isTitle || live;
 
   // Phones: the transport in the middle.
   const transport =
@@ -1316,7 +1325,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                     }}
                   />
                 ) : null}
-                {hasButtons ? buttons : null}
+                {buttons}
               </View>
             )}
           </View>
@@ -1357,6 +1366,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             onPick={pickSource}
             onAddSource={addSource}
           />
+        ) : sheet === 'playback' ? (
+          <PlaybackSheet onClose={closePanel} onUse={() => show(false)} pass={live ? CH : NO_KEYS} />
         ) : null}
       </View>
     </OnMedia.Provider>

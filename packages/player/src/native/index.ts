@@ -10,8 +10,9 @@ export * from '../types';
 const { engine, VideoSurface } = createNativeEngine(video);
 export { VideoSurface };
 export const support = video.support;
+export const controls = video.controls;
 // No tab slot: one app instance per device.
-export const playback: Playback = createPlayback(engine, platform);
+export const playback: Playback = createPlayback(engine, platform, undefined, controls);
 
 /** Inlined by Metro (apps/native/metro.config.js): TRAILER_EMBED '1' in store builds (MONKTV_TRAILER_EMBED=1), TV
  *  '1' in TV builds (EXPO_TV=1). */

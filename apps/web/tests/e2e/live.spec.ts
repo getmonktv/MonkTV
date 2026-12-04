@@ -158,9 +158,19 @@ test.describe('phone', () => {
       await expectVideoPlays(page, 1);
       await shot(page, 'L3-full');
       await showHud(page);
+      // A channel's Playback sheet: the picture can change, the speed of a live stream cannot.
+      await page.getByTestId('player-playback').click();
+      await expect(page.getByTestId('player-fit')).toBeVisible();
+      await expect(page.getByTestId('player-speed')).toHaveCount(0);
+      await page.getByTestId('player-fit-cover').click();
+      const fit = () => page.evaluate(() => getComputedStyle(document.querySelector('video')!).objectFit);
+      await expect.poll(fit).toBe('cover');
+      await page.keyboard.press('Escape');
+      await showHud(page);
       await page.getByTestId('player-back').click();
       await expect(page.getByTestId('screen-live')).toBeVisible();
       await expect(page.getByTestId('live-preview')).toBeVisible();
+      expect(await fit()).toBe('contain'); // the preview always shows the whole picture
       await expectVideoPlays(page, 1);
       expect((await stats()).streamOpens).toBe(opens);
       await shot(page, 'L3-back');

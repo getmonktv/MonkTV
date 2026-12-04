@@ -2,7 +2,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { RowDef } from '@monktv/catalog';
 import type { Kv } from '@monktv/platform/types';
-import type { Preferences } from '@monktv/player/types';
+import { DEFAULT_SUBTITLE_STYLE, type Preferences, type SubtitleStyle } from '@monktv/player/types';
 
 export interface Settings {
   /** 'auto' follows the device. */
@@ -19,6 +19,8 @@ export interface Settings {
   audioLanguages: string[];
   /** BCP 47 in order of preference, or 'off'. */
   textLanguages: string[] | 'off';
+  /** How text subtitles look (the player's Playback sheet), on every stream. */
+  subtitleStyle: SubtitleStyle;
   /** IPTV accounts with a stream limit: when the provider counts every stream in use, ask before opening. Off: open at
    *  once and let the provider decide (a refusal is shown, never retried). */
   checkInUse: boolean;
@@ -69,6 +71,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSkip: false,
   audioLanguages: [],
   textLanguages: 'off',
+  subtitleStyle: DEFAULT_SUBTITLE_STYLE,
   checkInUse: true,
   groups: {},
   theme: 'blue',
@@ -128,6 +131,7 @@ export function createSettings(kv: Kv, onPreferences?: (p: Preferences) => void,
   const prefs = (s: Settings): Preferences => ({
     audio: s.audioLanguages.length ? s.audioLanguages : [deviceLocale.split('-')[0] || 'en'],
     text: s.textLanguages,
+    subtitles: { ...DEFAULT_SUBTITLE_STYLE, ...s.subtitleStyle },
   });
   let last = '';
   const apply = (s: Settings): void => {

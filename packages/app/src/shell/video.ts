@@ -1,8 +1,10 @@
 // Where the one VideoSurface shows on a screen with video: the whole screen (a 'full' route: the player), or the box a
 // 'box' route names (Live's preview). Layout px from the app's top left. The surface never moves in the tree, only its
-// style changes.
+// style changes. `fit`: how the full-screen picture fills the screen (the player's Picture), until the app restarts;
+// a box always shows the whole picture.
 import { useLayoutEffect } from 'react';
 import { createStore } from 'zustand/vanilla';
+import type { Fit } from '@monktv/player/types';
 
 export interface VideoBox {
   left: number;
@@ -11,7 +13,7 @@ export interface VideoBox {
   height: number;
 }
 
-export const videoBox = createStore<{ box?: VideoBox }>(() => ({}));
+export const videoBox = createStore<{ box?: VideoBox; fit: Fit }>(() => ({ fit: 'contain' }));
 
 /** While mounted, the video of a 'box' route shows in `box` (undefined: hidden). A layout effect: the new box lands in
  *  the same commit as the old one's cleanup, so the video never flashes full screen between two screens. */

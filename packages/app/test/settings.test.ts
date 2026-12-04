@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PlaybackState } from '@monktv/player/types';
+import { DEFAULT_SUBTITLE_STYLE, NO_ADJUSTMENTS, type PlaybackState, type Preferences } from '@monktv/player/types';
 import type { Source, SourceEntry, SourceInput } from '@monktv/sources';
 import { createSettings, groupHidden, moveName, orderNames } from '../src/state/settings';
 import { createSources } from '../src/state/sources';
@@ -25,6 +25,22 @@ describe('settings', () => {
     const again = createSettings(kv);
     await again.load();
     expect(again.getState()).toMatchObject({ theme: 'light', motion: false, trailers: false, home });
+  });
+
+  it('the subtitles look: the default for an old blob, kept on the device and given to the player', async () => {
+    const kv = testKv();
+    await kv.set('app:settings', { language: 'it' });
+    const sent: Preferences[] = [];
+    const s = createSettings(kv, (p) => sent.push(p));
+    await s.load();
+    expect(sent[sent.length - 1]?.subtitles).toEqual(DEFAULT_SUBTITLE_STYLE);
+    const look = { size: 150, position: 10, color: 'yellow' as const, background: 'box' as const };
+    s.update({ subtitleStyle: look });
+    expect(sent[sent.length - 1]?.subtitles).toEqual(look);
+    const again = createSettings(kv, (p) => sent.push(p));
+    await again.load();
+    expect(again.getState().subtitleStyle).toEqual(look);
+    expect(sent[sent.length - 1]?.subtitles).toEqual(look);
   });
 
   it('a TMDB list row saved before rows could show any TMDB page loads as a TMDB list', async () => {
@@ -67,7 +83,15 @@ describe('settings', () => {
 });
 
 describe('sources store', () => {
-  const idle: PlaybackState = { status: 'idle', position: 0, duration: 0, live: false, audio: [], text: [] };
+  const idle: PlaybackState = {
+    status: 'idle',
+    position: 0,
+    duration: 0,
+    live: false,
+    audio: [],
+    text: [],
+    adjustments: NO_ADJUSTMENTS,
+  };
   const setup = () => {
     const settings = createSettings(testKv());
     let n = 0;

@@ -4,8 +4,8 @@ import type HlsType from 'hls.js';
 import type { ErrorData, LoaderConfig, LoadPolicy } from 'hls.js';
 import { type Engine, type EngineEvent, httpError, notMedia } from '../gate';
 import { fetchSubtitle, sidecarTracks } from '../subtitles';
-import { StreamError } from '../types';
-import type { Format, Stream, Subtitle, Support, Track } from '../types';
+import { StreamError, SUBTITLE_RGB } from '../types';
+import type { Adjustments, Controls, Format, Stream, Subtitle, SubtitleStyle, Support, Track } from '../types';
 
 type Emit = (e: EngineEvent) => void;
 interface Running {
@@ -308,10 +308,71 @@ const volumeControl = ((): boolean => {
   return v.volume === 0.5;
 })();
 
+// ---------- subtitle look, place and delay ----------
+// The browser draws every text track (the stream's, hls.js's, the files'): their look and place are a rule of the page,
+// and a delay moves each cue's times (its own are kept). hls.js adds cues while it reads, so new ones are caught at the
+// next timeupdate. The sound has no delay in a browser.
+export const controls: Controls = {
+  speed: true,
+  textDelay: true,
+  audioDelay: false,
+  subtitleSize: true,
+  subtitlePosition: true,
+  subtitleColor: true,
+  subtitleBackground: true,
+};
+
+/** The cues' look (::cue), and their place: Chromium and WebKit (every web target) draw them in a box of the video's
+ *  size that moves up as a whole, so a cue keeps its own line and several lines stay together. */
+const cueCss = (s: SubtitleStyle): string =>
+  `video::cue{font-size:${s.size}%;color:${SUBTITLE_RGB[s.color]};` +
+  (s.background === 'box'
+    ? 'background-color:rgba(0,0,0,0.75);text-shadow:none}'
+    : 'background-color:transparent;text-shadow:0 0 3px #000,0 0 2px #000,1px 1px 2px #000}') +
+  `video::-webkit-media-text-track-container{transform:translateY(-${s.position}%)}`;
+
+/** Keeps every cue of the tracks shown at its own times (kept per cue) plus `delay`, checked cue by cue on each call:
+ *  hls.js adds and drops cues while it reads, and keeps a hidden track's cues with the delay they had when it is shown
+ *  again. A track at no delay whose cues were never moved is skipped. */
+export function cueTimer(v: Pick<HTMLVideoElement, 'textTracks'>) {
+  const own = new WeakMap<TextTrackCue, [number, number]>();
+  /** Per track: the delay its cues were last set to. */
+  const done = new WeakMap<TextTrack, number>();
+  let delay = 0;
+  const apply = () => {
+    for (let i = 0; i < v.textTracks.length; i++) {
+      const t = v.textTracks[i]!;
+      const cues = t.mode === 'showing' ? t.cues : null;
+      if (!cues) continue;
+      if (!delay && !done.get(t)) continue;
+      done.set(t, delay);
+      for (let j = 0; j < cues.length; j++) {
+        const c = cues[j]!;
+        let o = own.get(c);
+        if (!o) own.set(c, (o = [c.startTime, c.endTime]));
+        if (c.startTime !== o[0] + delay) {
+          c.startTime = o[0] + delay;
+          c.endTime = o[1] + delay;
+        }
+      }
+    }
+  };
+  return {
+    apply,
+    setDelay(d: number) {
+      delay = d;
+      apply();
+    },
+  };
+}
+
+let cueSheet: HTMLStyleElement | undefined;
+
 export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null): void } {
   let video: HTMLVideoElement | null = null;
   let mounted: Array<() => void> = [];
   let cur: Running | undefined;
+  let cues: ReturnType<typeof cueTimer> | undefined;
 
   let volume = 1;
   const attach = (v: HTMLVideoElement | null) => {
@@ -362,9 +423,11 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
       };
       let teardown = () => undefined as void;
       const side = sidecars(v, stream.subtitles);
+      const timer = (cues = cueTimer(v));
       const stop = () => {
         if (done) return;
         done = true;
+        if (cues === timer) cues = undefined;
         offs.forEach((f) => f());
         teardown(); // aborts the engine's requests synchronously
         side.stop();
@@ -398,7 +461,10 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
         if (!v.ended) state({ status: 'paused' });
       });
       on(v, 'waiting', () => state({ status: 'buffering' }));
-      on(v, 'timeupdate', () => state({ position: v.currentTime }));
+      on(v, 'timeupdate', () => {
+        state({ position: v.currentTime });
+        timer.apply();
+      });
       on(v, 'durationchange', () =>
         state({ duration: stream.live || lib === 'mpegts' || !isFinite(v.duration) ? 0 : v.duration }),
       );
@@ -585,14 +651,27 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
       video?.play().catch(() => undefined);
     },
     selectAudio: (id) => cur?.audio(id),
-    selectText: (id) => cur?.text(id),
-    setRate: (r) => {
-      if (video) video.playbackRate = r;
+    selectText: (id) => {
+      cur?.text(id);
+      cues?.apply();
     },
     setVolume: (x) => {
       volume = x;
       if (video) video.volume = x;
     },
     volumeControl,
+    adjust(a: Adjustments) {
+      if (!cur || !video) return;
+      video.playbackRate = a.speed;
+      cues?.setDelay(a.textDelay);
+    },
+    style(s: SubtitleStyle) {
+      if (typeof document === 'undefined') return;
+      if (!cueSheet) {
+        cueSheet = document.createElement('style');
+        document.head.appendChild(cueSheet);
+      }
+      cueSheet.textContent = cueCss(s);
+    },
   };
 }

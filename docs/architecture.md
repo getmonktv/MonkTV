@@ -143,6 +143,16 @@ Only by **package export conditions**, never by runtime checks on the platform o
   while a source had no lists, and never in place of a walk's search. A pick is a normal open: `playTitle` for an
   episode (last source and group first), `playCandidate` for a source; every new request saves the position first, so
   another source resumes where the last one was.
+- **Playback sheet** (the player's Playback button, ARVIO's player panels): speed (files of known length; a phone's held finger is 2× through the same `adjust`), the picture (Fit,
+  Stretch, Zoom: `VideoSurfaceProps.fit`, kept until the app restarts; a box route always fits), the subtitles' size,
+  place, colour and background (`Preferences.subtitles`, kept in settings, applied to every stream) and delay, and the
+  sound's delay. `playback.adjust` changes the open stream only: every open starts from `NO_ADJUSTMENTS`. Each entry's
+  static `controls` says what its engine can do, and the sheet shows only that: web, Tizen, webOS (`<video>`: a `::cue`
+  rule, the track box moved up with `::-webkit-media-text-track-container`, cue times shifted; no audio delay); iOS
+  (mpv's `speed`, `sub-*`, `audio-delay`; Zoom and Stretch scale the canvas, and Zoom raises the subtitles by what it
+  cuts); Android (react-native-video: speed, size, place, sized against the player's box; Media3 draws the cues in the
+  picture's frame, so Zoom moves them in by what it cuts, from the picture's size; no delays; colour and background
+  follow the system's caption settings). Nothing here sends a request.
 - **Adult content** is hidden unless the user shows it (behind an optional PIN, locked again at every start and profile
   switch; always hidden on a kids profile, `adultShown`): Xtream
   and Stalker flags, playlist groups or channels named so (`m3u/parse.ts` ADULT_RE), and Stremio add-ons whose

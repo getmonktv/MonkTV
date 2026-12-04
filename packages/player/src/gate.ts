@@ -1,7 +1,20 @@
 // The one platform-neutral implementation of the Playback rules (see types.ts). Engines only open, close and report.
 import type { Platform } from '@monktv/platform/types';
 import { StreamError } from './types';
-import type { Format, OpenResult, Playback, PlaybackState, PlayFailure, Preferences, Stream, Track } from './types';
+import { DEFAULT_SUBTITLE_STYLE, NO_ADJUSTMENTS } from './types';
+import type {
+  Adjustments,
+  Controls,
+  Format,
+  OpenResult,
+  Playback,
+  PlaybackState,
+  PlayFailure,
+  Preferences,
+  Stream,
+  SubtitleStyle,
+  Track,
+} from './types';
 
 export type EngineEvent =
   | {
@@ -23,11 +36,14 @@ export interface Engine {
   resume(): void;
   selectAudio(id: string): void;
   selectText(id: string | null): void;
-  /** The open stream's speed; a new open starts at 1. */
-  setRate(rate: number): void;
   /** Kept for every later open too. */
   setVolume(volume: number): void;
   readonly volumeControl: boolean;
+  /** The open stream's adjustments, all of them (only those `controls` allows differ from NO_ADJUSTMENTS). A new
+   *  stream starts from NO_ADJUSTMENTS by itself. */
+  adjust(a: Adjustments): void;
+  /** The look of text subtitles for this stream and every later one. */
+  style(s: SubtitleStyle): void;
 }
 
 /** The stream slot shared by the tabs and windows of this app on this device. */
@@ -143,13 +159,41 @@ const until = <T>(p: Promise<T>, signal: AbortSignal) =>
     p.then(ok, ko);
   });
 
-const blank = (): PlaybackState => ({ status: 'idle', position: 0, duration: 0, live: false, audio: [], text: [] });
+const blank = (): PlaybackState => ({
+  status: 'idle',
+  position: 0,
+  duration: 0,
+  live: false,
+  audio: [],
+  text: [],
+  adjustments: NO_ADJUSTMENTS,
+});
+
+const clamp = (v: number | undefined, min: number, max: number, was: number): number =>
+  typeof v === 'number' && isFinite(v) ? Math.round(Math.min(max, Math.max(min, v)) * 1000) / 1000 : was;
+
+/** Only what the engine can do moves away from NO_ADJUSTMENTS. */
+export function adjusted(
+  was: Adjustments,
+  patch: Partial<Adjustments>,
+  can: Controls,
+  fixedSpeed: boolean,
+): Adjustments {
+  return {
+    speed: can.speed && !fixedSpeed ? clamp(patch.speed, 0.5, 2, was.speed) : 1,
+    textDelay: can.textDelay ? clamp(patch.textDelay, -30, 30, was.textDelay) : 0,
+    audioDelay: can.audioDelay ? clamp(patch.audioDelay, -10, 10, was.audioDelay) : 0,
+  };
+}
+
+const sameStyle = (a: SubtitleStyle, b: SubtitleStyle) =>
+  a.size === b.size && a.position === b.position && a.color === b.color && a.background === b.background;
 
 /** A live stream that buffers this long while shown has stopped: it ends as 'network', not retried. No engine catches
  *  data that arrives without playing, or a server that keeps the socket open and sends nothing. */
 const STALL_MS = 20_000;
 
-export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: Slot): Playback {
+export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: Slot, can?: Controls): Playback {
   let state = blank();
   const listeners = new Set<(s: PlaybackState) => void>();
   const set = (patch: Partial<PlaybackState>, replace = false) => {
@@ -191,6 +235,8 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
   let wentOffline = false;
   let early: ((failure: PlayFailure) => void) | undefined; // a failure between the engine's resolve and the gate's
   let prefs: Preferences = { audio: [], text: [] };
+  let look: SubtitleStyle = DEFAULT_SUBTITLE_STYLE;
+  engine.style(look);
   let manual = { audio: false, text: false };
   let applied = { audio: false, text: false };
   let seeking = false;
@@ -430,9 +476,6 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       set({ position: t });
       if (!seeking) runSeek();
     },
-    setRate(rate) {
-      if (active && !state.live && state.duration > 0 && rate > 0) engine.setRate(rate);
-    },
     setVolume: (v) => engine.setVolume(Math.min(1, Math.max(0, v))),
     volumeControl: engine.volumeControl,
     selectAudio(id) {
@@ -447,6 +490,16 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
     },
     setPreferences(p) {
       prefs = p;
+      const s = p.subtitles ?? DEFAULT_SUBTITLE_STYLE;
+      if (!sameStyle(s, look)) engine.style((look = s));
+    },
+    adjust(patch) {
+      if (!active || !can) return;
+      const a = adjusted(state.adjustments, patch, can, state.live || !(state.duration > 0)); // speed: files of known length
+      const was = state.adjustments;
+      if (a.speed === was.speed && a.textDelay === was.textDelay && a.audioDelay === was.audioDelay) return;
+      set({ adjustments: a });
+      engine.adjust(a);
     },
     state: () => state,
     subscribe(listener) {

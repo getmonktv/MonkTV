@@ -234,3 +234,35 @@ export function segmentAt(list: readonly Segment[], position: number, duration: 
 
 /** Where Skip goes: the segment's end, never past the file's last second. */
 export const skipTarget = (s: Segment, duration: number): number => Math.max(0, Math.min(s.end, duration - 1));
+
+// ── The Playback sheet's steppers ──
+
+/** A stepper's values: a list, or steps of `by` between `min` and `max`. */
+export type Steps = { list: readonly number[] } | { by: number; min: number; max: number };
+export const SPEED: Steps = { list: [0.5, 0.75, 1, 1.25, 1.5, 2] };
+export const SUB_SIZE: Steps = { by: 10, min: 50, max: 200 };
+export const SUB_POSITION: Steps = { by: 5, min: 0, max: 40 };
+export const TEXT_DELAY: Steps = { by: 0.1, min: -30, max: 30 };
+export const AUDIO_DELAY: Steps = { by: 0.05, min: -10, max: 10 };
+
+/** The value one step from `v` towards `dir`; `v` itself at an end. */
+export function step(v: number, dir: 1 | -1, s: Steps): number {
+  if ('list' in s) {
+    const l = s.list;
+    if (dir > 0) return l.find((x) => x > v + 1e-9) ?? v;
+    for (let i = l.length - 1; i >= 0; i--) if (l[i]! < v - 1e-9) return l[i]!;
+    return v;
+  }
+  const n = Math.round((v + dir * s.by) * 1000) / 1000;
+  return Math.min(s.max, Math.max(s.min, n));
+}
+
+/** Whether a step towards `dir` changes `v`. */
+export const canStep = (v: number, dir: 1 | -1, s: Steps): boolean => step(v, dir, s) !== v;
+
+/** A delay as the sheet shows it: "0 s", "+0.25 s", "−1.5 s". */
+export function delayText(seconds: number): string {
+  if (Math.abs(seconds) < 0.001) return '0 s';
+  const t = String(Math.round(Math.abs(seconds) * 1000) / 1000);
+  return `${seconds > 0 ? '+' : '−'}${t} s`;
+}

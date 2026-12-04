@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchSubtitle, SUB_MAX, sidecarTracks, toVtt } from '../src/subtitles';
+import { cueTimer } from '../src/web/engine';
 import type { Subtitle } from '../src/types';
 
 const sub: Subtitle = { url: 'http://subs/a.srt', label: 'Italiano', language: 'it', format: 'srt' };
@@ -62,5 +63,63 @@ describe('subtitle files', () => {
     await expect(fetchSubtitle(sub, new AbortController().signal)).rejects.toThrow('HTTP 404');
     serve(new Uint8Array(SUB_MAX + 1));
     await expect(fetchSubtitle(sub, new AbortController().signal)).rejects.toThrow('too large');
+  });
+});
+
+describe('the web subtitle delay (cueTimer)', () => {
+  const cue = (s: number) => ({ startTime: s, endTime: s + 1 }) as unknown as TextTrackCue;
+  const track = (starts: number[]) =>
+    ({ mode: 'disabled', cues: starts.map(cue) }) as unknown as TextTrack & {
+      mode: string;
+      cues: TextTrackCue[];
+    };
+  const starts = (t: { cues: TextTrackCue[] }) => t.cues.map((c) => c.startTime);
+  const setup = () => {
+    const a = track([10, 20]);
+    const b = track([15, 25]); // as many cues as a: two languages of one film
+    const v = { textTracks: Object.assign([a, b], { length: 2 }) } as unknown as HTMLVideoElement;
+    return { a, b, timer: cueTimer(v) };
+  };
+
+  it('moves the shown track only, from each cue’s own times', () => {
+    const { a, b, timer } = setup();
+    a.mode = 'showing';
+    timer.setDelay(1);
+    expect(starts(a)).toEqual([11, 21]);
+    expect(a.cues[0]!.endTime).toBe(12);
+    expect(starts(b)).toEqual([15, 25]);
+    timer.setDelay(-0.5);
+    expect(starts(a)).toEqual([9.5, 19.5]);
+  });
+
+  it('a track switch with as many cues, and a delay changed while a track was hidden', () => {
+    const { a, b, timer } = setup();
+    a.mode = 'showing';
+    timer.setDelay(1);
+    a.mode = 'disabled';
+    b.mode = 'showing';
+    timer.apply(); // selectText
+    expect(starts(b)).toEqual([16, 26]);
+    b.mode = 'disabled';
+    timer.setDelay(2); // nothing shown
+    timer.setDelay(0);
+    a.mode = 'showing';
+    timer.apply();
+    expect(starts(a)).toEqual([10, 20]); // not left at +1
+    timer.setDelay(2);
+    a.mode = 'disabled';
+    b.mode = 'showing';
+    timer.apply();
+    expect(starts(b)).toEqual([17, 27]);
+  });
+
+  it('cues added and dropped while it plays (as many as before) are moved at the next check', () => {
+    const { a, timer } = setup();
+    a.mode = 'showing';
+    timer.setDelay(1);
+    a.cues.shift();
+    a.cues.push(cue(30));
+    timer.apply(); // timeupdate
+    expect(starts(a)).toEqual([21, 31]);
   });
 });

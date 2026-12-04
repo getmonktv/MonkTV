@@ -2,7 +2,15 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPlayback, type Engine, type EngineEvent, notMedia } from '../src/gate';
 import { type Channel, createSlot, fallbackHolder, type Holder, idbHolder } from '../src/web/slot';
-import { type Stream, StreamError } from '../src/types';
+import {
+  type Adjustments,
+  type Controls,
+  DEFAULT_SUBTITLE_STYLE,
+  NO_ADJUSTMENTS,
+  type Stream,
+  StreamError,
+  type SubtitleStyle,
+} from '../src/types';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const live: Stream = { url: 'http://x/live/1.ts', format: 'ts', live: true };
@@ -49,13 +57,18 @@ function fakeEngine(log: string[], name = '') {
     selectText(id: string | null) {
       log.push(`${name}text:${id}`);
     },
-    setRate(r: number) {
-      log.push(`${name}rate:${r}`);
-    },
     setVolume(v: number) {
       log.push(`${name}volume:${v}`);
     },
     volumeControl: true,
+    adjusts: [] as Adjustments[],
+    styles: [] as SubtitleStyle[],
+    adjust(a: Adjustments) {
+      e.adjusts.push(a);
+    },
+    style(st: SubtitleStyle) {
+      e.styles.push(st);
+    },
   };
   return e satisfies Engine;
 }
@@ -294,20 +307,12 @@ describe('gate', () => {
     expect(pb.state().position).toBe(30.2);
   });
 
-  it('changes the speed of a file on the same stream, never of a live one', async () => {
+  it('clamps the volume and sends it to the engine', () => {
     const log: string[] = [];
-    const eng = fakeEngine(log);
-    const pb = createPlayback(eng, fakePlatform());
-    pb.setRate(2); // nothing open
-    await pb.open(resolveTo(live));
-    pb.setRate(2);
-    await pb.open(resolveTo(vod));
-    eng.emit({ type: 'state', patch: { duration: 100 } });
-    pb.setRate(2);
-    pb.setRate(1);
+    const pb = createPlayback(fakeEngine(log), fakePlatform());
     pb.setVolume(1.4);
-    expect(log.filter((l) => /rate|volume/.test(l))).toEqual(['rate:2', 'rate:1', 'volume:1']);
-    expect(eng.opens).toHaveLength(2); // no reopen
+    pb.setVolume(-1);
+    expect(log.filter((l) => l.startsWith('volume'))).toEqual(['volume:1', 'volume:0']);
   });
 
   it('sends no seek for a live stream or one of unknown length', async () => {
@@ -812,6 +817,60 @@ describe('hls.js', () => {
     expect(typeof (Hls.DefaultConfig.errorController.prototype as unknown as { onError?: unknown }).onError).toBe(
       'function',
     );
+  });
+});
+
+describe('adjustments and subtitle style', () => {
+  const all: Controls = {
+    speed: true,
+    textDelay: true,
+    audioDelay: false,
+    subtitleSize: true,
+    subtitlePosition: true,
+    subtitleColor: true,
+    subtitleBackground: true,
+  };
+  const ready = (eng: ReturnType<typeof fakeEngine>) => {
+    eng.openResult = () => Promise.resolve();
+    return eng;
+  };
+
+  it('adjusts only an open stream, clamps, keeps what the engine cannot do at none, and starts each open from none', async () => {
+    const eng = ready(fakeEngine([]));
+    const pb = createPlayback(eng, fakePlatform(), undefined, all);
+    pb.adjust({ speed: 2 });
+    expect(eng.adjusts).toEqual([]); // nothing open
+    expect(await pb.open(async () => vod)).toEqual({ ok: true });
+    eng.emit({ type: 'state', patch: { duration: 100 } });
+    pb.adjust({ speed: 3, textDelay: 0.25, audioDelay: 1 });
+    expect(pb.state().adjustments).toEqual({ speed: 2, textDelay: 0.25, audioDelay: 0 });
+    expect(eng.adjusts).toEqual([{ speed: 2, textDelay: 0.25, audioDelay: 0 }]);
+    pb.adjust({ speed: 2 }); // no change: nothing sent
+    expect(eng.adjusts.length).toBe(1);
+    expect(await pb.open(async () => vod)).toEqual({ ok: true });
+    expect(pb.state().adjustments).toEqual(NO_ADJUSTMENTS);
+    expect(eng.opens).toHaveLength(2); // an adjustment never reopens
+  });
+
+  it('keeps live streams and files of unknown length at normal speed', async () => {
+    const eng = ready(fakeEngine([]));
+    const pb = createPlayback(eng, fakePlatform(), undefined, all);
+    await pb.open(async () => live);
+    pb.adjust({ speed: 1.5, textDelay: -1 });
+    expect(pb.state().adjustments).toEqual({ speed: 1, textDelay: -1, audioDelay: 0 });
+    await pb.open(async () => vod);
+    pb.adjust({ speed: 2 });
+    expect(pb.state().adjustments).toEqual(NO_ADJUSTMENTS);
+  });
+
+  it('gives the engine the default style at once, then every changed style', () => {
+    const eng = fakeEngine([]);
+    const pb = createPlayback(eng, fakePlatform());
+    expect(eng.styles).toEqual([DEFAULT_SUBTITLE_STYLE]);
+    const big = { ...DEFAULT_SUBTITLE_STYLE, size: 150 };
+    pb.setPreferences({ audio: [], text: 'off', subtitles: big });
+    pb.setPreferences({ audio: ['it'], text: 'off', subtitles: { ...big } });
+    expect(eng.styles).toEqual([DEFAULT_SUBTITLE_STYLE, big]);
   });
 });
 

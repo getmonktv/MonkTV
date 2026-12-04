@@ -134,6 +134,7 @@ function Shell(): ReactElement {
   const bottom = useStore(shownFrame, (s) => s.bottom);
   const menu = menuOn(top);
   const box = useStore(videoBox, (s) => s.box);
+  const fit = useStore(videoBox, (s) => s.fit);
   const themeId = useStore(theme, (s) => s.id);
   const picking = !!useProfiles((s) => s.picking);
   const t = useStrings(shellStrings);
@@ -204,7 +205,7 @@ function Shell(): ReactElement {
               ? { position: 'absolute', ...box, backgroundColor: media.ink }
               : HIDDEN
         }
-        fit="contain"
+        fit={route.video === 'full' ? fit : 'contain'}
       />
       <Fragment key={themeId}>
         {/* The picker takes the sections' place: nothing of a profile shows or starts before one is chosen. */}

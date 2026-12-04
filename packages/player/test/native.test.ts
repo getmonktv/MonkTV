@@ -4,20 +4,27 @@ import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import { createPlayback } from '../src/gate';
 import { createNativeEngine, type NativeEvent, type NativeVideo, type VideoProps } from '../src/native/engine';
-import { failure as androidFailure } from '../src/native/video.android';
+import { failure as androidFailure, subtitleStyle as androidSubs } from '../src/native/video.android';
 import { failure as iosFailure, video as ios } from '../src/native/video.ios';
-import { type Stream, StreamError } from '../src/types';
+import { DEFAULT_SUBTITLE_STYLE, type Stream, StreamError } from '../src/types';
 
 /** The iOS native view: its last props, and its ref methods as mocks. */
 const mpv = vi.hoisted(() => ({
   props: undefined as
     | undefined
-    | { onState(e: { nativeEvent: { state: string } }): void; onTracks(e: { nativeEvent: { json: string } }): void },
+    | {
+        onState(e: { nativeEvent: { state: string } }): void;
+        onTracks(e: { nativeEvent: { json: string } }): void;
+        onDuration(e: { nativeEvent: { seconds: number } }): void;
+        source: { options: Record<string, string> };
+        fit: string;
+      },
   ref: {
     setPaused: vi.fn(async () => undefined),
     seek: vi.fn(async () => undefined),
     select: vi.fn(async () => undefined),
     addSubtitle: vi.fn(async () => undefined),
+    option: vi.fn(async () => undefined),
     stop: vi.fn(async () => true),
   },
 }));
@@ -30,6 +37,10 @@ vi.mock('expo', async () => {
   });
   return { requireNativeModule: () => ({}), requireNativeView: () => MpvView };
 });
+vi.mock('react-native', () => ({
+  Dimensions: { get: () => ({ width: 844, height: 390 }) },
+  PixelRatio: { getPixelSizeForLayoutSize: (n: number) => n * 3 },
+}));
 vi.mock('react-native-video', () => ({
   default: () => null,
   SelectedTrackType: { INDEX: 'index', DISABLED: 'disabled' },
@@ -79,6 +90,7 @@ function fakeVideo() {
     allow: (live) => log.push(live ? 'allow' : 'allow vod'),
     closeAll: () => Promise.resolve(true),
     support: () => 'yes',
+    controls: ios.controls,
   };
   return {
     video,
@@ -247,6 +259,59 @@ describe('iOS subtitle files', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('iOS adjustments and subtitle look', () => {
+  it('starts mpv with them, then sends only what changed', async () => {
+    mpv.ref.option.mockClear();
+    const { engine, VideoSurface } = createNativeEngine(ios);
+    const root = createRoot(document.createElement('div'));
+    root.render(createElement(VideoSurface, { fit: 'cover' }));
+    await tick();
+    const pb = createPlayback(engine, platform, undefined, ios.controls);
+    pb.setPreferences({ audio: [], text: 'off', subtitles: { ...DEFAULT_SUBTITLE_STYLE, size: 150 } });
+    const r = pb.open(async () => ({ url: 'http://x/movie/2.mkv', format: 'mkv', live: false }));
+    for (let i = 0; i < 5; i++) await tick();
+    expect(mpv.props!.fit).toBe('cover');
+    expect(mpv.props!.source.options).toMatchObject({ speed: '1', 'sub-scale': '1.5', 'sub-pos': '100' });
+    mpv.props!.onDuration({ nativeEvent: { seconds: 600 } });
+    mpv.props!.onState({ nativeEvent: { state: 'playing' } });
+    expect(await r).toEqual({ ok: true });
+    pb.adjust({ speed: 1.5, audioDelay: -0.2 });
+    pb.setPreferences({ audio: [], text: 'off', subtitles: { ...DEFAULT_SUBTITLE_STYLE, size: 150, position: 10 } });
+    for (let i = 0; i < 3; i++) await tick();
+    expect(mpv.ref.option.mock.calls).toEqual([
+      ['speed', '1.5'],
+      ['audio-delay', '-0.2'],
+      ['sub-pos', '90'],
+    ]);
+    root.unmount();
+  });
+});
+
+describe('Android subtitle size and place', () => {
+  const tv = { width: 960, height: 540 };
+  const look = (size: number, position = 0) => ({ ...DEFAULT_SUBTITLE_STYLE, size, position });
+
+  it('one unit at every size: the size grows step by step from 100 %, whatever the fit', () => {
+    const sizes = [50, 90, 100, 110, 200].map((n) => androidSubs(look(n), tv, 'contain')!.fontSize!);
+    expect(sizes).toEqual([...sizes].sort((a, b) => a - b));
+    expect(sizes[2]).toBe(29); // 5.33 % of the box's height, as Media3's own default
+    expect(androidSubs(look(110), tv, 'cover', { width: 1920, height: 1080 })!.fontSize).toBe(sizes[3]);
+  });
+
+  it('Zoom: the cues stay inside what is shown', () => {
+    const phone = { width: 844, height: 390 }; // 2.16:1
+    const film = { width: 1920, height: 1080 }; // 16:9: grows taller than the screen
+    const fit = androidSubs(look(100), phone, 'contain', film)!;
+    const zoom = androidSubs(look(100), phone, 'cover', film)!;
+    expect(fit.paddingBottom).toBe(0);
+    expect(zoom.paddingBottom).toBeGreaterThan(0);
+    expect((zoom.paddingBottom! / 3) * 2).toBeCloseTo(844 / (16 / 9) - 390, 0); // half of what is cut (3 px per dp here)
+    const wide = androidSubs(look(100, 10), tv, 'cover', { width: 2390, height: 1000 })!; // 2.39:1: wider
+    expect(wide.paddingLeft).toBeGreaterThan(0);
+    expect(wide.paddingBottom).toBe(54 * 3); // the place only: nothing cut at the bottom
   });
 });
 

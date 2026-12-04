@@ -110,11 +110,11 @@ test('a live channel that stops sending ends after 20 s as "no answer", with Try
   expect(s.maxStreams).toBeLessThanOrEqual(1);
 });
 
-test('a Jellyfin film: its subtitle file is listed, fetched only when picked, and shows on the video', async ({
-  page,
-}) => {
-  const jellyfin = process.env.MONKTV_E2E_JELLYFIN!;
-  const jf = async (): Promise<{ subtitle: number; stream: number }> => (await fetch(`${jellyfin}/__stats`)).json();
+const jellyfin = (): string => process.env.MONKTV_E2E_JELLYFIN!;
+const jf = async (): Promise<{ subtitle: number; stream: number }> => (await fetch(`${jellyfin()}/__stats`)).json();
+
+/** Adds the Jellyfin mock, finds "Mock Film 2" (it has an Italian subtitle file) and plays it. */
+async function playJellyfinFilm(page: Page): Promise<void> {
   // The mock library's films are "Mock Film n" with TMDB id 100000 + n: the catalog mock learns film 2.
   const film = {
     id: 100002,
@@ -154,7 +154,7 @@ test('a Jellyfin film: its subtitle file is listed, fetched only when picked, an
       },
     });
   });
-  await addSource(page, jellyfin);
+  await addSource(page, jellyfin());
   // The form puts the keyboard on the first sign-in field by itself: type once it has.
   await expect(page.getByTestId('add-user')).toBeFocused();
   await page.getByTestId('add-user').fill('mock user');
@@ -167,7 +167,19 @@ test('a Jellyfin film: its subtitle file is listed, fetched only when picked, an
   await page.getByTestId('title-sources').click();
   await page.locator('[data-testid^="title-src-0-"]').first().click();
   await expectVideoPlays(page, 1);
+}
 
+/** The text of the subtitle cue on screen, or ''. */
+const cueText = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const t = Array.from(document.querySelector('video')!.textTracks).find((x) => x.mode === 'showing');
+    return t && t.activeCues && t.activeCues.length ? (t.activeCues[0] as VTTCue).text : '';
+  });
+
+test('a Jellyfin film: its subtitle file is listed, fetched only when picked, and shows on the video', async ({
+  page,
+}) => {
+  await playJellyfinFilm(page);
   if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
     await page.getByTestId('player-tap').click();
   await expect(page.getByTestId('player-lock')).toHaveCount(0); // a mouse gets no touch gestures and no lock
@@ -184,17 +196,123 @@ test('a Jellyfin film: its subtitle file is listed, fetched only when picked, an
     void v.pause();
   });
   // The browser draws the cue over the video.
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const t = Array.from(document.querySelector('video')!.textTracks).find((x) => x.mode === 'showing');
-        return t && t.activeCues && t.activeCues.length ? (t.activeCues[0] as VTTCue).text : '';
-      }),
-    )
-    .toBe('Sottotitolo di prova');
+  await expect.poll(() => cueText(page)).toBe('Sottotitolo di prova');
   await page.waitForTimeout(600);
   await shot(page, 'player-jellyfin-subtitle');
   expect((await jf()).subtitle).toBe(1); // fetched once
+});
+
+// ── The Playback sheet ──
+
+/** Moves the remote's focus onto `id`: Down until a control of its row has it, then Right or Left. */
+async function focusOn(page: Page, id: string, row = id.replace(/-(less|more|[a-z]+)$/, '')): Promise<void> {
+  for (let i = 0; i < 12 && !((await focusedTestId(page)) ?? '').startsWith(row); i++) await press(page, 'ArrowDown');
+  for (let i = 0; i < 4 && (await focusedTestId(page)) !== id; i++)
+    await press(page, /-(less|contain|white|shadow)$/.test(id) ? 'ArrowLeft' : 'ArrowRight');
+  expect(await focusedTestId(page)).toBe(id);
+}
+
+/** The settings the app keeps on the device (kv 'app:settings'). */
+const savedSettings = (page: Page): Promise<Record<string, unknown>> =>
+  page.evaluate(
+    () =>
+      new Promise((done) => {
+        const open = indexedDB.open('monktv');
+        open.onsuccess = () => {
+          const get = open.result.transaction('kv').objectStore('kv').get('app:settings');
+          get.onsuccess = () => {
+            open.result.close();
+            done(JSON.parse(get.result as string) as Record<string, unknown>);
+          };
+        };
+      }),
+  );
+
+const cueRule = (page: Page): Promise<string> =>
+  page.evaluate(
+    () =>
+      Array.from(document.querySelectorAll('style')).find((e) => /::cue/.test(e.textContent ?? ''))?.textContent ?? '',
+  );
+
+test('the Playback sheet by remote: speed, picture, the subtitles look, place and delay; the look stays after a restart', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await playJellyfinFilm(page);
+  if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
+    await press(page, 'ArrowUp');
+  await page.getByTestId('player-tracks').click();
+  await page.getByTestId('player-tracks-sheet').getByText('Italiano').click();
+  await press(page, 'Escape');
+  await page.evaluate(() => {
+    const v = document.querySelector('video')!;
+    v.currentTime = 1;
+    void v.pause();
+  });
+  await expect.poll(() => cueText(page)).toBe('Sottotitolo di prova');
+  const start = await page.evaluate(() => {
+    const t = Array.from(document.querySelector('video')!.textTracks).find((x) => x.mode === 'showing')!;
+    return t.cues![0]!.startTime;
+  });
+
+  // The remote: from the bar down to the buttons, right to Playback, OK.
+  await focusOn(page, 'player-playback', 'player-playpause');
+  await press(page, 'Enter');
+  await expect(page.getByTestId('player-playback-sheet')).toBeVisible();
+  await expect.poll(() => focusedTestId(page)).toBe('player-speed-less'); // the sheet takes the remote
+  // The web has no audio delay: not shown.
+  await expect(page.getByTestId('player-audio-delay')).toHaveCount(0);
+  await focusOn(page, 'player-speed-more');
+  await press(page, 'Enter', 2);
+  await expect(page.getByTestId('player-speed-value')).toHaveText('1.5×');
+  expect(await page.evaluate(() => document.querySelector('video')!.playbackRate)).toBe(1.5);
+
+  await focusOn(page, 'player-fit-cover');
+  await press(page, 'Enter');
+  await expect
+    .poll(() => page.evaluate(() => getComputedStyle(document.querySelector('video')!).objectFit))
+    .toBe('cover');
+
+  await focusOn(page, 'player-sub-size-more');
+  await press(page, 'Enter', 5);
+  await expect(page.getByTestId('player-sub-size-value')).toHaveText('150 %');
+  await focusOn(page, 'player-sub-position-more');
+  await press(page, 'Enter', 2);
+  await expect(page.getByTestId('player-sub-position-value')).toHaveText('+10 %');
+  await focusOn(page, 'player-sub-color-yellow');
+  await press(page, 'Enter');
+  await focusOn(page, 'player-sub-background-box');
+  await press(page, 'Enter');
+  await focusOn(page, 'player-text-delay-more');
+  await press(page, 'Enter', 3);
+  await expect(page.getByTestId('player-text-delay-value')).toHaveText('+0.3 s');
+
+  expect(await cueRule(page)).toMatch(/font-size:150%;color:#FFE45C;background-color:rgba\(0,0,0,0.75\)/);
+  expect(await cueRule(page)).toMatch(/translateY\(-10%\)/);
+  const cue = await page.evaluate(() => {
+    const t = Array.from(document.querySelector('video')!.textTracks).find((x) => x.mode === 'showing')!;
+    return t.cues![0]!.startTime;
+  });
+  expect(cue).toBeCloseTo(start + 0.3, 5);
+  await shot(page, 'player-playback-sheet');
+  await press(page, 'Escape');
+  await expect(page.getByTestId('player-playback-sheet')).toHaveCount(0);
+  await press(page, 'Escape'); // the HUD
+  await expect.poll(() => cueText(page)).toBe('Sottotitolo di prova');
+  await page.waitForTimeout(600);
+  await shot(page, 'player-playback-subtitles');
+
+  // Kept on the device; speed and delay are this stream's only.
+  expect((await savedSettings(page)).subtitleStyle).toEqual({
+    size: 150,
+    position: 10,
+    color: 'yellow',
+    background: 'box',
+  });
+  await page.reload();
+  await expect(page.getByTestId('home-play')).toBeVisible();
+  await expect.poll(() => cueRule(page)).toMatch(/font-size:150%;color:#FFE45C/);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('video')!).objectFit)).toBe('contain');
 });
 
 // ── Up Next ──
@@ -322,6 +440,46 @@ test('Up Next with "Play the next episode" off: no countdown, the card waits for
   await press(page, 'Enter', 1, 0);
   await expectEpisode(page, second);
   expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
+});
+
+test.describe('the Playback sheet on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('@phone by touch: speed, Zoom fills the screen, Stretch', async ({ page }) => {
+    test.skip(test.info().project.name === 'webkit-iphone', 'Safari on the web refuses the progressive file');
+    test.setTimeout(120_000);
+    await openApp(page);
+    await resetStats();
+    await addPanel(page);
+    await playFirstEpisode(page);
+    if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
+      await page.getByTestId('player-tap').tap();
+    await page.getByTestId('player-playback').tap();
+    await expect(page.getByTestId('player-playback-sheet')).toBeVisible();
+    // Once it has slid in: Playwright scrolls a target that moves under it into view, which a finger does not.
+    await page.waitForTimeout(500);
+    await page.getByTestId('player-speed-more').tap();
+    await expect(page.getByTestId('player-speed-value')).toHaveText('1.25×');
+    await page.getByTestId('player-fit-cover').tap();
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.querySelector('video')!).objectFit))
+      .toBe('cover');
+    await shot(page, 'player-playback-sheet-phone');
+    await page.getByTestId('player-fit-fill').tap();
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.querySelector('video')!).objectFit))
+      .toBe('fill');
+    await page.getByTestId('player-fit-cover').tap();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('player-playback-sheet')).toHaveCount(0);
+    expect(await page.evaluate(() => document.querySelector('video')!.playbackRate)).toBe(1.25);
+    await page.waitForTimeout(400);
+    if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity === '1'))
+      await page.getByTestId('player-tap').tap(); // the HUD away: the zoomed picture alone
+    await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '0');
+    await shot(page, 'player-zoom-phone');
+    expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
+  });
 });
 
 test.describe('Up Next on a phone', () => {

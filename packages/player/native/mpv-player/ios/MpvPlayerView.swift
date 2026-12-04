@@ -47,9 +47,16 @@ final class MpvPlayerView: ExpoView {
   var source: MpvSource?
   var paused = false { didSet { if paused != oldValue { core?.set("pause", paused ? "yes" : "no") } } }
   var muted = false { didSet { if muted != oldValue { core?.set("mute", muted ? "yes" : "no") } } }
-  /// The player's gestures: hold for 2x, the right side's slide for the volume (mpv's, 0–100).
-  var speed = 1.0 { didSet { if speed != oldValue { core?.set("speed", String(speed)) } } }
+  /// The video's own volume (mpv's, 0–100): the player's right-side slide.
   var volume = 100.0 { didSet { if volume != oldValue { core?.set("volume", String(volume)) } } }
+  /// "contain" (the whole picture), "cover" (zoomed to fill, edges cut) or "fill" (stretched): the canvas is scaled.
+  var fit = "contain" { didSet { if fit != oldValue { place() } } }
+  /// The options JavaScript changed while this view plays (speed, delays, the subtitles' look), also before mpv starts.
+  private var tuned: [String: String] = [:]
+  /// The only options JavaScript may change (video.ios.ts tuning()): none of them opens anything.
+  private static let tunable: Set<String> = [
+    "speed", "sub-delay", "audio-delay", "sub-scale", "sub-pos", "sub-color", "sub-border-style", "sub-back-color",
+  ]
 
   private let metal = Canvas()
   /// The size of `metal` in points, lying down: most videos are wide. Fixed before mpv starts.
@@ -138,15 +145,27 @@ final class MpvPlayerView: ExpoView {
     place()
   }
 
-  /// Scales the canvas so that the picture that mpv centred in it fits this view.
+  /// Scales the canvas so that the picture that mpv centred in it fits this view (contain), covers it (cover, the view
+  /// clips the rest) or fills it (fill, each side on its own).
   private func place() {
     let shape = picture.width > 0 && picture.height > 0 ? picture : canvas
-    let fit = { (box: CGSize) in min(box.width / shape.width, box.height / shape.height) }
-    let scale = max(fit(bounds.size) / fit(canvas), 0.001) // a transform of 0 cannot be inverted
+    let inCanvas = min(canvas.width / shape.width, canvas.height / shape.height) // mpv's own fit
+    let x = bounds.width / shape.width / inCanvas, y = bounds.height / shape.height / inCanvas
+    let sx: CGFloat, sy: CGFloat
+    switch fit {
+    case "cover": sx = max(x, y); sy = sx
+    case "fill": sx = x; sy = y
+    default: sx = min(x, y); sy = sx
+    }
+    // mpv draws subtitles inside the picture: when the bottom of a zoomed picture is cut, they go up as much.
+    let shown = shape.height * inCanvas * sy
+    cut = fit == "cover" && shown > bounds.height ? Double((shown - bounds.height) / 2 / shown * 100) : 0
+    setSubPos()
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     metal.position = CGPoint(x: bounds.midX, y: bounds.midY)
-    metal.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
+    // A transform of 0 cannot be inverted.
+    metal.setAffineTransform(CGAffineTransform(scaleX: max(sx, 0.001), y: max(sy, 0.001)))
     CATransaction.commit()
   }
 
@@ -231,8 +250,7 @@ final class MpvPlayerView: ExpoView {
 
   private func play(_ s: MpvSource, _ url: String) {
     var options = [
-      ("mute", muted ? "yes" : "no"), ("pause", paused ? "yes" : "no"), ("sid", "no"), ("speed", String(speed)),
-      ("volume", String(volume)),
+      ("mute", muted ? "yes" : "no"), ("pause", paused ? "yes" : "no"), ("sid", "no"), ("volume", String(volume)),
     ]
     if s.start > 0, !s.live { options.append(("start", String(s.start))) }
     var input: HttpSource?
@@ -242,6 +260,9 @@ final class MpvPlayerView: ExpoView {
       input = HttpSource(url: s.uri, headers: s.headers, live: s.live, format: s.format)
     }
     options += s.options.map { ($0.key, $0.value) }
+    options += tuned.map { ($0.key, $0.value) }
+    sentSubPos = subPos()
+    options.append(("sub-pos", sentSubPos!))
     guard let c = MpvCore(layer: metal, source: input, options: options, onEvent: { [weak self] e in
       DispatchQueue.main.async { self?.handle(e) }
     }) else { return onFailure(["kind": "player"]) }
@@ -264,6 +285,25 @@ final class MpvPlayerView: ExpoView {
   }
 
   func setPaused(_ v: Bool) { paused = v }
+  func option(_ name: String, _ value: String) {
+    guard Self.tunable.contains(name) else { return }
+    tuned[name] = value
+    if name == "sub-pos" { setSubPos() } else { core?.set(name, value) }
+  }
+
+  /// Percent of the picture's height cut at its bottom (cover).
+  private var cut = 0.0
+  private var sentSubPos: String?
+  private func subPos() -> String {
+    let user = Double(tuned["sub-pos"] ?? source?.options["sub-pos"] ?? "100") ?? 100
+    return String(Int(max(0, min(150, user - cut)).rounded()))
+  }
+  private func setSubPos() {
+    let v = subPos()
+    guard let c = core, v != sentSubPos else { return }
+    sentSubPos = v
+    c.set("sub-pos", v)
+  }
   func seek(_ seconds: Double) { core?.seek(seconds) }
   func select(_ type: String, _ id: String) { if type == "aid" || type == "sid" { core?.set(type, id) } }
 

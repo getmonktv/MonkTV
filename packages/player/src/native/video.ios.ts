@@ -4,7 +4,7 @@ import { requireNativeView } from 'expo';
 import { type ComponentType, createElement, type Ref, useEffect, useLayoutEffect, useRef } from 'react';
 import { httpError } from '../gate';
 import { fetchSubtitle, sidecarTracks } from '../subtitles';
-import { StreamError, type Track } from '../types';
+import { type Adjustments, StreamError, SUBTITLE_RGB, type SubtitleStyle, type Track } from '../types';
 import type { NativeVideo, VideoProps } from './engine';
 
 interface MpvRef {
@@ -13,6 +13,8 @@ interface MpvRef {
   select(type: 'aid' | 'sid', id: string): Promise<void>;
   /** Writes the WebVTT text to a file of the view and adds it to mpv, selected. `name` (x0, x1…) names the file. */
   addSubtitle(text: string, name: string, title: string, lang: string): Promise<void>;
+  /** One of the options of `tuning` (MpvPlayerView.option keeps to that list). */
+  option(name: string, value: string): Promise<void>;
   stop(): Promise<boolean>;
 }
 type On<T> = (e: { nativeEvent: T }) => void;
@@ -20,10 +22,18 @@ interface MpvProps {
   ref: Ref<MpvRef>;
   style: unknown;
   paused: boolean;
-  /** mpv's speed and volume (0–100). */
-  speed: number;
+  /** mpv's volume, 0–100. */
   volume: number;
-  source: { uri: string; hls: boolean; live: boolean; format: string; headers: Record<string, string>; start: number };
+  fit: string;
+  source: {
+    uri: string;
+    hls: boolean;
+    live: boolean;
+    format: string;
+    headers: Record<string, string>;
+    start: number;
+    options: Record<string, string>;
+  };
   onState: On<{ state: string }>;
   onFailure: On<{ kind: string; status?: number }>;
   onTime: On<{ seconds: number }>;
@@ -66,6 +76,21 @@ export function failure(kind: string, status?: number): StreamError {
   );
 }
 
+/** mpv's options for the adjustments and the subtitle look. sub-* options apply to text subtitles; an ASS file keeps
+ *  its own styles but for the scale (mpv's sub-ass-override=scale). */
+export function tuning(a: Adjustments, st: SubtitleStyle): Record<string, string> {
+  return {
+    speed: String(a.speed),
+    'sub-delay': String(a.textDelay),
+    'audio-delay': String(a.audioDelay),
+    'sub-scale': String(st.size / 100),
+    'sub-pos': String(100 - st.position),
+    'sub-color': SUBTITLE_RGB[st.color],
+    'sub-border-style': st.background === 'box' ? 'background-box' : 'outline-and-shadow',
+    'sub-back-color': '#BF000000',
+  };
+}
+
 function Video(p: VideoProps) {
   const ref = useRef<MpvRef>(null);
   const s = p.stream;
@@ -76,6 +101,7 @@ function Video(p: VideoProps) {
     format: s.format,
     headers: s.headers ?? {},
     start: s.live ? 0 : (s.startAt ?? 0),
+    options: tuning(p.adjustments, p.subtitles), // set before mpv starts; changes go through option()
   }).current;
   const now = useRef({
     loaded: false,
@@ -91,6 +117,16 @@ function Video(p: VideoProps) {
     const r = ref.current;
     if (r) f(r).catch(() => undefined);
   };
+  // Sent to mpv once it runs (an option before that is dropped: the source carried the first values).
+  const sent = useRef({ ...source.options }).current;
+  useEffect(() => {
+    const next = tuning(p.adjustments, p.subtitles);
+    for (const k of Object.keys(next))
+      if (next[k] !== sent[k]) {
+        sent[k] = next[k]!;
+        call((r) => r.option(k, next[k]!));
+      }
+  }, [p.adjustments, p.subtitles]);
   const subs = s.subtitles ?? [];
   const side = useRef({
     ids: new Map<string, string>(), // x1 → mpv's track id, once the track-list shows the file
@@ -153,8 +189,8 @@ function Video(p: VideoProps) {
     source,
     style: p.style,
     paused: p.paused,
-    speed: p.rate,
     volume: Math.round(p.volume * 100),
+    fit: p.fit,
     onState: ({ nativeEvent: { state } }) => {
       if (state === 'playing') {
         // the first picture, and after every seek
@@ -209,4 +245,13 @@ export const video: NativeVideo = {
   allow: () => undefined, // the module opens nothing before every other player closed (MpvCore.closeAll)
   closeAll: () => Promise.resolve(true),
   support: (format) => (format === 'other' ? 'maybe' : 'yes'),
+  controls: {
+    speed: true,
+    textDelay: true,
+    audioDelay: true,
+    subtitleSize: true,
+    subtitlePosition: true,
+    subtitleColor: true,
+    subtitleBackground: true,
+  },
 };

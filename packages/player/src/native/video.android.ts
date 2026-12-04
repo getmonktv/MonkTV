@@ -1,10 +1,11 @@
 // Android: Media3 through react-native-video 6.19.3, with the StreamConnections module (native/stream-connections)
 // owning the network of every source: a closed source has none, and a source that opens late gets none.
 import { requireNativeModule } from 'expo';
-import { createElement, useLayoutEffect, useRef } from 'react';
+import { createElement, useLayoutEffect, useRef, useState } from 'react';
+import { Dimensions, PixelRatio } from 'react-native';
 import RNVideo, { type ReactVideoProps, SelectedTrackType, type VideoRef } from 'react-native-video';
 import { httpError } from '../gate';
-import { type Format, StreamError, type Track } from '../types';
+import { type Fit, type Format, StreamError, type SubtitleStyle, type Track } from '../types';
 import type { NativeVideo, VideoProps } from './engine';
 
 const native = requireNativeModule<{ allow(live: boolean): void; close(): void; closed(): Promise<boolean> }>(
@@ -46,6 +47,30 @@ const tracks = (list: ReadonlyArray<{ index: number; title?: string; language?: 
     label: t.title || t.language || `Track ${t.index + 1}`,
     ...(t.language ? { language: t.language } : {}),
   }));
+
+const RESIZE: Record<Fit, 'contain' | 'cover' | 'stretch'> = { contain: 'contain', cover: 'cover', fill: 'stretch' };
+
+type Size = { width: number; height: number };
+
+/** The library hands Media3 a size in sp and a padding in px, and Media3's SubtitleView sits in the picture's own frame
+ *  (exo_content_frame), not on the screen. So the size is always given, as Media3's own default (5.33 % of the height,
+ *  SubtitleView.DEFAULT_TEXT_SIZE_FRACTION) of the player's box: one unit at every size and fit. Zoom grows the frame
+ *  past the box and the player clips it: the cues are kept inside what is shown (`natural`: the picture's size), as on
+ *  iOS. Colour and background follow the system's caption settings (the library calls
+ *  setUserDefaultStyle): not in the app. */
+export function subtitleStyle(s: SubtitleStyle, box: Size, fit: Fit, natural?: Size): ReactVideoProps['subtitleStyle'] {
+  const h = Math.min(box.width, box.height);
+  const zoom = fit === 'cover' && natural?.width && natural.height ? natural.width / natural.height : 0;
+  const cutY = zoom ? Math.max(0, box.width / zoom - box.height) / 2 : 0;
+  const cutX = zoom ? Math.max(0, box.height * zoom - box.width) / 2 : 0;
+  const px = (dp: number) => Math.round(PixelRatio.getPixelSizeForLayoutSize(dp));
+  return {
+    fontSize: Math.max(1, Math.round(h * 0.0533 * (s.size / 100))),
+    paddingBottom: px(cutY + (h * s.position) / 100),
+    paddingLeft: px(cutX),
+    paddingRight: px(cutX),
+  };
+}
 
 /** Media3's PlaybackException code ('2' + code in the library's errorCode). The HTTP status is only in the stack trace
  *  (InvalidResponseCodeException), whose text may hold the URL: only the number is read. */
@@ -90,15 +115,19 @@ function Video(p: VideoProps) {
     });
     return () => p.handle(null);
   }, []);
+  const [box, setBox] = useState<Size>(() => Dimensions.get('window')); // until the first layout
+  const [natural, setNatural] = useState<Size>();
   const ev = p.onEvent;
   return createElement(RNVideo, {
     ...FIXED,
     ref,
     source,
     paused: p.paused,
-    rate: p.rate,
+    resizeMode: RESIZE[p.fit],
+    rate: p.adjustments.speed,
     volume: p.volume,
-    resizeMode: p.fit,
+    subtitleStyle: subtitleStyle(p.subtitles, box, p.fit, natural),
+    onLayout: (e) => setBox(e.nativeEvent.layout),
     style: p.style as ReactVideoProps['style'],
     ...(p.audioId !== undefined
       ? { selectedAudioTrack: { type: SelectedTrackType.INDEX, value: Number(p.audioId) } }
@@ -110,20 +139,23 @@ function Video(p: VideoProps) {
     onLoadStart: () => {
       started.current = true;
     },
-    onLoad: (e) =>
+    onLoad: (e) => {
+      if (e.naturalSize?.width && e.naturalSize.height) setNatural(e.naturalSize);
       ev({
         type: 'ready',
         duration: e.duration || 0,
         position: e.currentTime || 0,
         audio: tracks(e.audioTracks),
         text: tracks(e.textTracks),
-      }),
+      });
+    },
     onPlaybackStateChanged: (e) => {
       playing.current = e.isPlaying;
       ev({ type: 'status', status: e.isPlaying ? 'playing' : 'paused' });
     },
     // Ready again: a seek while paused does not change isPlaying, so nothing else would end 'buffering'.
-    onBuffer: (e) => ev({ type: 'status', status: e.isBuffering ? 'buffering' : playing.current ? 'playing' : 'paused' }),
+    onBuffer: (e) =>
+      ev({ type: 'status', status: e.isBuffering ? 'buffering' : playing.current ? 'playing' : 'paused' }),
     onProgress: (e) => ev({ type: 'time', position: e.currentTime, duration: e.seekableDuration }),
     onSeek: () => ev({ type: 'seeked' }),
     onAudioTracks: (e) => {
@@ -146,4 +178,14 @@ export const video: NativeVideo = {
   allow: (live) => native.allow(live),
   closeAll,
   support: (format) => (format === 'other' ? 'maybe' : 'yes'),
+  // react-native-video 6.19.3 has no subtitle or audio delay, and no caption colour or background (see subtitleStyle).
+  controls: {
+    speed: true,
+    textDelay: false,
+    audioDelay: false,
+    subtitleSize: true,
+    subtitlePosition: true,
+    subtitleColor: false,
+    subtitleBackground: false,
+  },
 };

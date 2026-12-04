@@ -7,6 +7,8 @@
 //                                                           device's player (not in store builds)
 //   export const trailers: boolean                          whether this device shows trailers at all: false on
 //                                                           low-end devices, on TVs and in Node. Static.
+//   export const controls: Controls                         what this build's engine can change while a stream
+//                                                           plays. Static.
 // plus everything in this file.
 
 /** Container or protocol. Known before the URL exists (from the provider's data), so unplayable candidates are
@@ -94,12 +96,56 @@ export interface PlaybackState {
   audioId?: string;
   textId?: string | null;
   failure?: PlayFailure;
+  /** This stream's adjustments (`adjust`): every open starts from NO_ADJUSTMENTS. */
+  adjustments: Adjustments;
 }
 
-/** BCP 47 languages in order of preference. Applied when the first tracks appear, never after a manual choice. */
+/** Per stream, set by the user while it plays; never kept for the next open. */
+export interface Adjustments {
+  /** Playback rate, 0.5 to 2. Not for live streams or files of unknown length. */
+  speed: number;
+  /** Seconds the subtitles come later (negative: earlier). */
+  textDelay: number;
+  /** Seconds the sound comes later (negative: earlier). */
+  audioDelay: number;
+}
+export const NO_ADJUSTMENTS: Adjustments = { speed: 1, textDelay: 0, audioDelay: 0 };
+
+/** How text subtitles look: the user's, kept on the device by the app, applied to every stream. */
+export interface SubtitleStyle {
+  /** Percent of the engine's default size, 50 to 200. */
+  size: number;
+  /** Raised above the default place by this percent of the picture's height, 0 to 40. */
+  position: number;
+  color: 'white' | 'yellow' | 'cyan';
+  /** An outline and shadow around the letters, or a dark box behind them. */
+  background: 'shadow' | 'box';
+}
+export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = { size: 100, position: 0, color: 'white', background: 'shadow' };
+export const SUBTITLE_RGB: Record<SubtitleStyle['color'], string> = {
+  white: '#FFFFFF',
+  yellow: '#FFE45C',
+  cyan: '#7FE7FF',
+};
+
+/** What an engine can change while a stream plays. The picture's fit (VideoSurfaceProps.fit) works everywhere. The app
+ *  shows a control only where it is true: nothing is faked. */
+export interface Controls {
+  speed: boolean;
+  textDelay: boolean;
+  audioDelay: boolean;
+  subtitleSize: boolean;
+  subtitlePosition: boolean;
+  subtitleColor: boolean;
+  subtitleBackground: boolean;
+}
+
+/** BCP 47 languages in order of preference. Applied when the first tracks appear, never after a manual choice.
+ *  `subtitles`: the look of text subtitles, applied at once and to every later stream. */
 export interface Preferences {
   audio: string[];
   text: string[] | 'off';
+  subtitles?: SubtitleStyle;
 }
 
 /**
@@ -138,9 +184,6 @@ export interface Playback {
   resume(): void;
   /** Absolute position in seconds. */
   seek(seconds: number): void;
-  /** Speed of the file that plays (1 is normal), on the same stream: nothing reopens. Ignored for live streams and
-   *  files of unknown length; every open starts at 1. */
-  setRate(rate: number): void;
   /** The video's own volume, 0–1 (not the system's), kept across opens. Does nothing where `volumeControl` is false. */
   setVolume(volume: number): void;
   /** Whether setVolume works here: not on iOS browsers (WebKit's volume is read-only), not in Node. */
@@ -148,6 +191,10 @@ export interface Playback {
   selectAudio(id: string): void;
   selectText(id: string | null): void;
   setPreferences(preferences: Preferences): void;
+  /** Changes the open stream's adjustments (ignored while nothing plays, and where `controls` says the engine cannot;
+   *  the speed only for files of known length); values are clamped. Nothing reopens: the engine changes how it plays
+   *  what it already reads. */
+  adjust(patch: Partial<Adjustments>): void;
   state(): PlaybackState;
   subscribe(listener: (state: PlaybackState) => void): () => void;
   /**
@@ -185,5 +232,7 @@ export type Support = 'yes' | 'maybe' | 'no';
  *  mounted. To hide it, make it 1×1 with opacity 0, never 0×0. */
 export interface VideoSurfaceProps {
   style?: unknown;
-  fit?: 'contain' | 'cover';
+  /** contain: the whole picture (bars around it); cover: zoomed to fill the box, edges cut; fill: stretched to the box. */
+  fit?: Fit;
 }
+export type Fit = 'contain' | 'cover' | 'fill';

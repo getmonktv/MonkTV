@@ -1,14 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  AUDIO_DELAY,
   REST_MS,
+  SPEED,
   STEP_MS,
+  SUB_SIZE,
+  TEXT_DELAY,
   actionsFor,
+  canStep,
   clock,
   createCountdown,
   createSeeker,
+  delayText,
   endsAt,
   segmentAt,
   skipTarget,
+  step,
   stepFor,
   untilNextMinute,
 } from './model';
@@ -225,5 +232,28 @@ describe('skip segments', () => {
   it('Skip goes to the end, never past the last second', () => {
     expect(skipTarget(intro, 20)).toBe(9);
     expect(skipTarget(credits, 20)).toBe(19);
+  });
+});
+
+describe('Playback sheet steppers', () => {
+  it('walks a list and stops at its ends', () => {
+    expect(step(1, 1, SPEED)).toBe(1.25);
+    expect(step(1, -1, SPEED)).toBe(0.75);
+    expect(step(2, 1, SPEED)).toBe(2);
+    expect(canStep(0.5, -1, SPEED)).toBe(false);
+    expect(step(1.1, -1, SPEED)).toBe(1); // a value between two goes to the next one
+  });
+  it('steps by a fixed amount within bounds, without float drift', () => {
+    expect(step(100, 1, SUB_SIZE)).toBe(110);
+    expect(step(200, 1, SUB_SIZE)).toBe(200);
+    let d = 0;
+    for (let i = 0; i < 3; i++) d = step(d, 1, TEXT_DELAY);
+    expect(d).toBe(0.3);
+    expect(step(-10, -1, AUDIO_DELAY)).toBe(-10);
+  });
+  it('shows delays with a sign', () => {
+    expect(delayText(0)).toBe('0 s');
+    expect(delayText(0.3)).toBe('+0.3 s');
+    expect(delayText(-1.25)).toBe('−1.25 s');
   });
 });

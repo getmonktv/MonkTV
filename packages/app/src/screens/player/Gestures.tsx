@@ -53,7 +53,8 @@ export function Gestures({
   const slide = useRef<{ side: 'left' | 'right'; base: number } | undefined>(undefined);
   const bright = useRef<number | undefined>(undefined);
   const changedBrightness = useRef(false);
-  const held = useRef(false);
+  /** While a finger is held: the speed to go back to (the Playback sheet's). */
+  const held = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     void platform.brightness?.get().then(
@@ -73,7 +74,7 @@ export function Gestures({
       offVis();
       if (tm.ripple !== undefined) clearTimeout(tm.ripple);
       if (tm.level !== undefined) clearTimeout(tm.level);
-      if (held.current) playback.setRate(1);
+      if (held.current !== undefined) playback.adjust({ speed: held.current });
       if (changedBrightness.current) platform.brightness?.restore();
     };
   }, []);
@@ -106,14 +107,14 @@ export function Gestures({
     },
     onHold() {
       if (!active || !seekable || playback.state().status !== 'playing') return false;
-      held.current = true;
-      playback.setRate(HOLD_RATE);
+      held.current = playback.state().adjustments.speed;
+      playback.adjust({ speed: HOLD_RATE });
       setFast(true);
       return true;
     },
     onHoldEnd() {
-      held.current = false;
-      playback.setRate(1);
+      if (held.current !== undefined) playback.adjust({ speed: held.current });
+      held.current = undefined;
       setFast(false);
     },
     onSlideStart(side) {

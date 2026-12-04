@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Catalog, Episode, Title } from '@monktv/catalog';
-import { StreamError } from '@monktv/player/types';
+import { NO_ADJUSTMENTS, StreamError } from '@monktv/player/types';
 import type { FailReason, OpenResult, Playback, PlaybackState, Stream } from '@monktv/player/types';
 import type {
   Candidate,
@@ -55,7 +55,15 @@ const FREE: InUse = { active: 0, max: 1 };
 function fakePlayback(answers: Record<string, FailReason | 'superseded'> = {}, openMs = 0) {
   const opened: Stream[] = [];
   const subs = new Set<(s: PlaybackState) => void>();
-  let state: PlaybackState = { status: 'idle', position: 0, duration: 0, live: false, audio: [], text: [] };
+  let state: PlaybackState = {
+    status: 'idle',
+    position: 0,
+    duration: 0,
+    live: false,
+    audio: [],
+    text: [],
+    adjustments: NO_ADJUSTMENTS,
+  };
   let calls = 0;
   const pb: Pick<Playback, 'open' | 'close' | 'state' | 'subscribe'> & {
     opened: Stream[];

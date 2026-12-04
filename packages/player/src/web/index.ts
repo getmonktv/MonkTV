@@ -2,11 +2,11 @@ import { platform } from '@monktv/platform';
 import { createElement, useCallback } from 'react';
 import { createPlayback } from '../gate';
 import type { Playback, TrailerProps, VideoSurfaceProps } from '../types';
-import { createWebEngine, support } from './engine';
+import { controls, createWebEngine, support } from './engine';
 import { createSlot, fallbackHolder, idbHolder, storageHolder, webChannel } from './slot';
 
 export * from '../types';
-export { support };
+export { controls, support };
 
 const engine = createWebEngine();
 const idb = ((): IDBFactory | undefined => {
@@ -23,7 +23,7 @@ const slot = createSlot(
 );
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => slot.release());
 
-export const playback: Playback = createPlayback(engine, platform, slot);
+export const playback: Playback = createPlayback(engine, platform, slot, controls);
 
 /** Tizen and webOS show no trailers (TV apps run from file://, which YouTube refuses): no driver in their bundles. The
  *  web entry (browser.ts) has its own. */
@@ -49,7 +49,7 @@ export function VideoSurface({ style, fit }: VideoSurfaceProps) {
       width: '100%',
       height: '100%',
       backgroundColor: 'transparent',
-      objectFit: fit ?? 'contain',
+      objectFit: fit ?? 'contain', // contain, cover and fill are CSS's own
     },
   });
   return createElement('div', { style: { overflow: 'hidden', ...flat(style) } }, video);

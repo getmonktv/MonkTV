@@ -1,5 +1,5 @@
 // The player's parts: the position bar, the end time of a paused file, the audio and subtitle sheet, the episodes
-// sheet and the Up Next card.
+// sheet, the Playback sheet and the Up Next card.
 // They only show; the screen decides what they do.
 import {
   memo,
@@ -13,13 +13,15 @@ import {
   type ReactNode,
 } from 'react';
 import { ActivityIndicator, View, type GestureResponderEvent, type HostInstance } from 'react-native';
+import { useStore } from 'zustand';
 import type { Episode, Season, Title } from '@monktv/catalog';
-import type { PlaybackState, Track } from '@monktv/player/types';
+import type { Adjustments, Fit, PlaybackState, SubtitleStyle, Track } from '@monktv/player/types';
 import type { Key } from '@monktv/platform/types';
 import { episodeCode, formatTime, useLang, useStrings } from '../../i18n';
-import { playback, usePlayback, type NextEpisode } from '../../play';
+import { controls, playback, usePlayback, type NextEpisode } from '../../play';
 import { platform } from '../../platform';
-import { getCatalog } from '../../state';
+import { videoBox } from '../../shell/video';
+import { getCatalog, settings, useSettings } from '../../state';
 import { orderedSeasons, type EpisodeRef } from '../title/logic';
 import { strings as titleStrings } from '../title/strings';
 import {
@@ -27,11 +29,13 @@ import {
   FocusGroup,
   FocusList,
   Icon,
+  IconButton,
   Img,
   Line,
   Progress,
   Ring,
   ScrollPage,
+  Segmented,
   Sheet,
   Text,
   color,
@@ -49,7 +53,22 @@ import {
   type AppTextProps,
   type Ui,
 } from '../../ui';
-import { UP_NEXT_S, clock, createCountdown, endsAt, untilNextMinute } from './model';
+import {
+  AUDIO_DELAY,
+  SPEED,
+  SUB_POSITION,
+  SUB_SIZE,
+  TEXT_DELAY,
+  UP_NEXT_S,
+  canStep,
+  clock,
+  createCountdown,
+  delayText,
+  endsAt,
+  step,
+  untilNextMinute,
+  type Steps,
+} from './model';
 import { strings } from './strings';
 
 // ── Bars ──
@@ -545,6 +564,237 @@ export function EpisodesSheet({
             )}
           </>
         )}
+      </View>
+    </Sheet>
+  );
+}
+
+// ── Playback: speed, picture, the subtitles' look and delay, the sound's delay ──
+// Only what this build's engine can change (`controls`); speed only for files of known length. Speed and delays are this
+// stream's (the next open starts from none), the picture stays until the app restarts, the subtitles' look is a setting.
+
+function Stepper({
+  id,
+  label,
+  value,
+  steps,
+  text,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  steps: Steps;
+  text: string;
+  onChange(v: number): void;
+}): ReactElement {
+  const u = useUi();
+  const t = useStrings(strings);
+  const st = lineStyles(u);
+  const size = u.stacked ? u.button : u.px(64);
+  return (
+    <View style={st.line} testID={id}>
+      <View style={st.lineText}>
+        <Text variant="body" numberOfLines={1} style={{ fontWeight: '500' }}>
+          {label}
+        </Text>
+      </View>
+      <IconButton
+        icon="chevron-left"
+        label={t.less.replace('{name}', label)}
+        size={size}
+        dim={!canStep(value, -1, steps)}
+        focusKey={`${id}-less`}
+        testID={`${id}-less`}
+        onPress={() => onChange(step(value, -1, steps))}
+      />
+      <Text
+        variant="body"
+        numberOfLines={1}
+        testID={`${id}-value`}
+        style={{ width: u.stacked ? 76 : u.px(140), textAlign: 'center' }}
+      >
+        {text}
+      </Text>
+      <IconButton
+        icon="chevron-right"
+        label={t.more.replace('{name}', label)}
+        size={size}
+        dim={!canStep(value, 1, steps)}
+        focusKey={`${id}-more`}
+        testID={`${id}-more`}
+        onPress={() => onChange(step(value, 1, steps))}
+      />
+    </View>
+  );
+}
+
+function Choice<T extends string>({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: T;
+  options: Record<T, string>;
+  onChange(v: T): void;
+}): ReactElement {
+  const u = useUi();
+  const st = lineStyles(u);
+  // A phone puts the choices under the name, as wide as the line: three words do not fit beside it.
+  return (
+    <View style={[st.line, u.stacked ? { flexDirection: 'column', alignItems: 'stretch' } : null]} testID={id}>
+      {/* Beside it (TV), the name keeps its width and the choices give way. */}
+      <View style={u.stacked ? { marginBottom: 8 } : [st.lineText, { flexShrink: 0, flexBasis: 'auto' }]}>
+        <Text variant="body" numberOfLines={1} style={{ fontWeight: '500' }}>
+          {label}
+        </Text>
+      </View>
+      <View style={u.stacked ? null : { width: u.px(420), flexShrink: 1 }}>
+        <Segmented
+          focusKey={id}
+          value={value}
+          onChange={onChange}
+          options={(Object.keys(options) as T[]).map((k) => ({ id: k, label: options[k], testID: `${id}-${k}` }))}
+        />
+      </View>
+    </View>
+  );
+}
+
+const pct = (n: number): string => `${n} %`;
+
+/** The Playback sheet. `pass`: keys that go on to the player under it (CH± over a channel). */
+export function PlaybackSheet({
+  onClose,
+  onUse,
+  pass,
+}: {
+  onClose(): void;
+  onUse(): void;
+  pass: readonly Key[];
+}): ReactElement {
+  const u = useUi();
+  const t = useStrings(strings);
+  const a = usePlayback((s) => s.adjustments);
+  // Speed: files of known length only (as the gate).
+  const speed = usePlayback((s) => controls.speed && !s.live && s.duration > 0);
+  const fit = useStore(videoBox, (s) => s.fit);
+  const look = useSettings((s) => s.subtitleStyle);
+  const heading = (text: string, first: boolean): ReactNode => (
+    <Text
+      variant="heading"
+      tone="ash"
+      style={{ marginTop: first ? 0 : u.stacked ? 16 : u.px(36), marginBottom: u.stacked ? 8 : u.px(14) }}
+    >
+      {text}
+    </Text>
+  );
+  const styleTo = (patch: Partial<SubtitleStyle>): void => {
+    settings.update({ subtitleStyle: { ...settings.getState().subtitleStyle, ...patch } });
+    onUse();
+  };
+  const adjust = (patch: Partial<Adjustments>): void => {
+    playback.adjust(patch);
+    onUse();
+  };
+  const c = controls;
+  const subtitles = c.subtitleSize || c.subtitlePosition || c.subtitleColor || c.subtitleBackground || c.textDelay;
+  return (
+    <Sheet
+      title={t.playback}
+      focusKey="player-playback-sheet"
+      initialFocus={speed ? 'player-speed-less' : 'player-fit'}
+      onClose={onClose}
+      pass={pass}
+      testID="player-playback-sheet"
+    >
+      <View style={u.stacked ? { height: Math.round(u.height * 0.6) } : { flex: 1 }}>
+        <ScrollPage fit>
+          {speed ? (
+            <Stepper
+              id="player-speed"
+              label={t.speed}
+              value={a.speed}
+              steps={SPEED}
+              text={`${a.speed}×`}
+              onChange={(v) => adjust({ speed: v })}
+            />
+          ) : null}
+          <Choice<Fit>
+            id="player-fit"
+            label={t.picture}
+            value={fit}
+            options={t.fits}
+            onChange={(v) => {
+              videoBox.setState({ fit: v });
+              onUse();
+            }}
+          />
+          {subtitles ? heading(t.subtitles, false) : null}
+          {c.subtitleSize ? (
+            <Stepper
+              id="player-sub-size"
+              label={t.size}
+              value={look.size}
+              steps={SUB_SIZE}
+              text={pct(look.size)}
+              onChange={(v) => styleTo({ size: v })}
+            />
+          ) : null}
+          {c.subtitlePosition ? (
+            <Stepper
+              id="player-sub-position"
+              label={t.position}
+              value={look.position}
+              steps={SUB_POSITION}
+              text={look.position ? `+${pct(look.position)}` : pct(0)}
+              onChange={(v) => styleTo({ position: v })}
+            />
+          ) : null}
+          {c.subtitleColor ? (
+            <Choice
+              id="player-sub-color"
+              label={t.color}
+              value={look.color}
+              options={t.colors}
+              onChange={(v) => styleTo({ color: v })}
+            />
+          ) : null}
+          {c.subtitleBackground ? (
+            <Choice
+              id="player-sub-background"
+              label={t.background}
+              value={look.background}
+              options={t.backgrounds}
+              onChange={(v) => styleTo({ background: v })}
+            />
+          ) : null}
+          {c.textDelay ? (
+            <Stepper
+              id="player-text-delay"
+              label={t.delay}
+              value={a.textDelay}
+              steps={TEXT_DELAY}
+              text={delayText(a.textDelay)}
+              onChange={(v) => adjust({ textDelay: v })}
+            />
+          ) : null}
+          {c.audioDelay ? heading(t.audio, false) : null}
+          {c.audioDelay ? (
+            <Stepper
+              id="player-audio-delay"
+              label={t.delay}
+              value={a.audioDelay}
+              steps={AUDIO_DELAY}
+              text={delayText(a.audioDelay)}
+              onChange={(v) => adjust({ audioDelay: v })}
+            />
+          ) : null}
+        </ScrollPage>
       </View>
     </Sheet>
   );

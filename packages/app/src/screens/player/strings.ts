@@ -16,6 +16,21 @@ export interface PlayerStrings {
   audio: string;
   subtitles: string;
   off: string;
+  /** The Playback sheet: its button and title, its rows and their choices. */
+  playback: string;
+  speed: string;
+  picture: string;
+  fits: { contain: string; fill: string; cover: string };
+  size: string;
+  position: string;
+  color: string;
+  colors: { white: string; yellow: string; cyan: string };
+  background: string;
+  backgrounds: { shadow: string; box: string };
+  delay: string;
+  /** a11y of a stepper's buttons ({name}: the row). */
+  less: string;
+  more: string;
   /** The Up Next card: its heading, its buttons and its countdown ({n} seconds). */
   next: string;
   playNow: string;
@@ -70,6 +85,19 @@ export const strings: Dict<PlayerStrings> = {
     audio: 'Audio',
     subtitles: 'Subtitles',
     off: 'Off',
+    playback: 'Playback',
+    speed: 'Speed',
+    picture: 'Picture',
+    fits: { contain: 'Fit', fill: 'Stretch', cover: 'Zoom' },
+    size: 'Size',
+    position: 'Position',
+    color: 'Colour',
+    colors: { white: 'White', yellow: 'Yellow', cyan: 'Cyan' },
+    background: 'Background',
+    backgrounds: { shadow: 'Outline', box: 'Box' },
+    delay: 'Delay',
+    less: 'Less: {name}',
+    more: 'More: {name}',
     next: 'Next episode',
     playNow: 'Play now',
     cancel: 'Cancel',
@@ -159,6 +187,19 @@ export const strings: Dict<PlayerStrings> = {
     audio: 'Audio',
     subtitles: 'Sottotitoli',
     off: 'Disattivati',
+    playback: 'Riproduzione',
+    speed: 'Velocità',
+    picture: 'Immagine',
+    fits: { contain: 'Adatta', fill: 'Allunga', cover: 'Zoom' },
+    size: 'Dimensione',
+    position: 'Posizione',
+    color: 'Colore',
+    colors: { white: 'Bianco', yellow: 'Giallo', cyan: 'Ciano' },
+    background: 'Sfondo',
+    backgrounds: { shadow: 'Contorno', box: 'Riquadro' },
+    delay: 'Ritardo',
+    less: 'Meno: {name}',
+    more: 'Più: {name}',
     next: 'Prossimo episodio',
     playNow: 'Riproduci ora',
     cancel: 'Annulla',
