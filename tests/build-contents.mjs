@@ -101,8 +101,9 @@ for (const t of ['web', 'tizen', 'webos', 'vidaa']) {
 }
 
 // The native bundles (apps/native: pnpm native:export): no web engines, no DOM storage, no TV web APIs. Phones and
-// tablets carry trailers; the TV build (dist/tv) none, since it links neither the WebView nor a trailer player and
-// installs on phones too. Only the TV build types forms on a phone and publishes to the launcher's Watch Next row.
+// tablets carry trailers; the TV builds (dist/tv: Android TV and Apple TV) none, since they link neither the WebView nor
+// a trailer player (Android TV's installs on phones too). Only Android TV types forms on a phone and publishes to the
+// launcher's Watch Next row.
 const NATIVE_DIST = resolve(root, 'apps/native/dist');
 const NATIVE_DENY = [
   ['hls.js', /hls\.js/],
@@ -119,7 +120,11 @@ const BUNDLES = [
   ['android', '_expo/static/js/android'],
   ['ios', '_expo/static/js/ios'],
   ['tv', 'tv/_expo/static/js/android'],
+  ['tvos', 'tv/_expo/static/js/ios'],
 ];
+// Apple TV (dist/tv's iOS bundle): a TV build without what tvOS lacks or does not link (app.config.js): voice search
+// (no Speech framework), Android TV's phone input and launcher row, and Apple's phone-only parts.
+const SPEECH = NATIVE_MARK.filter(([label]) => label === 'expo-speech-recognition');
 if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
   for (const [name, dir] of BUNDLES) {
     const at = resolve(NATIVE_DIST, dir);
@@ -129,15 +134,18 @@ if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
       continue;
     }
     const tv = name === 'tv';
+    const tvos = name === 'tvos';
     const own = [
-      ...NATIVE_MARK,
-      ...(tv ? [...PHONE_INPUT, ...LAUNCHER] : [...TRAILERS, ...GESTURES]),
+      ...(tvos ? NATIVE_MARK.filter((m) => !SPEECH.includes(m)) : NATIVE_MARK),
+      ...(tv ? [...PHONE_INPUT, ...LAUNCHER] : tvos ? [] : [...TRAILERS, ...GESTURES]),
       ...(name === 'ios' ? APPLE : []),
     ];
     const deny = [
       ...NATIVE_DENY,
       ...(name === 'ios' ? [] : APPLE),
-      ...(tv ? [...TRAILERS, ...GESTURES] : [...PHONE_INPUT, ...LAUNCHER]),
+      ...(tv || tvos ? [...TRAILERS, ...GESTURES] : []),
+      ...(tv ? [] : [...PHONE_INPUT, ...LAUNCHER]),
+      ...(tvos ? SPEECH : []),
     ];
     const errs = [];
     let all = '';

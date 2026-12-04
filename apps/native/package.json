@@ -2,15 +2,16 @@
   "name": "@monktv/native",
   "version": "0.1.0",
   "private": true,
-  "description": "Expo shell: Android phone/tablet/TV, iPhone/iPad (tvOS later). Metro only: no web engines.",
+  "description": "Expo shell: Android phone/tablet/TV, iPhone/iPad, Apple TV. Metro only: no web engines.",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
     "typecheck": "tsc -p tsconfig.json",
-    "export": "NO_TMDB=1 expo export --platform android --platform ios --output-dir dist && EXPO_TV=1 NO_TMDB=1 expo export --platform android --output-dir dist/tv",
+    "export": "NO_TMDB=1 expo export --platform android --platform ios --output-dir dist && EXPO_TV=1 NO_TMDB=1 expo export --platform android --platform ios --output-dir dist/tv",
     "prebuild:android": "expo prebuild -p android --clean --no-install",
     "prebuild:tv": "EXPO_TV=1 expo prebuild -p android --clean --no-install",
-    "prebuild:ios": "expo prebuild -p ios --clean --no-install"
+    "prebuild:ios": "expo prebuild -p ios --clean --no-install",
+    "prebuild:tvos": "EXPO_TV=1 expo prebuild -p ios --clean --no-install"
   },
   "dependencies": {
     "@monktv/app": "workspace:0.1.0",

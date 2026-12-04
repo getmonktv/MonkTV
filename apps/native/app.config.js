@@ -1,5 +1,8 @@
-// One Expo app for phones, tablets and TVs. EXPO_TV=1 prebuilds the TV variant (Android TV, Google TV, Fire TV; tvOS
-// later) through @react-native-tvos/config-tv. `expo prebuild` generates android/ and ios/, which are not committed.
+// One Expo app for phones, tablets and TVs. EXPO_TV=1 prebuilds the TV variant (Android TV, Google TV, Fire TV; Apple TV
+// with -p ios) through @react-native-tvos/config-tv. `expo prebuild` generates android/ and ios/, which are not committed.
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
 const { withAndroidManifest, withPodfile, withSettingsGradle } = require('expo/config-plugins');
 const tv = process.env.EXPO_TV === '1';
 const INK = '#0A1326';
@@ -11,15 +14,63 @@ const NAVY = '#182E5A';
 // react-native-video, its streams' engine: no second Media3 (expo-video pins another version), so Gradle never links it
 // (an Expo module: react-native.config.js cannot leave it out). @monktv/platform's Android module (the phone input's
 // server, the launcher's Watch Next row) is linked into TV builds only;
-// TV builds have no player gestures, so no expo-brightness.
+// TV builds have no player gestures and no portrait lock, so no expo-brightness or expo-screen-orientation.
 function withAndroidExcludes(config) {
-  const out = ['expo-video', ...(tv ? ['expo-brightness'] : ['@monktv/platform'])].map((m) => `'${m}'`).join(', ');
+  const out = ['expo-video', ...(tv ? ['expo-brightness', 'expo-screen-orientation'] : ['@monktv/platform'])]
+    .map((m) => `'${m}'`)
+    .join(', ');
   return withSettingsGradle(config, (c) => {
     const at = 'expoAutolinking.useExpoModules()';
     if (!c.modResults.contents.includes(at)) throw new Error(`settings.gradle has no ${at}`);
     c.modResults.contents = c.modResults.contents.replace(at, `expoAutolinking.exclude = [${out}]\n${at}`);
     return c;
   });
+}
+
+// Apple TV links neither the trailer player nor Liquid Glass (TV builds show neither), nor what tvOS lacks: brightness,
+// screen orientation, the Speech framework (autolinking would skip these three with a warning).
+const APPLE_TV_EXCLUDES = [
+  'expo-video',
+  'expo-glass-effect',
+  'expo-brightness',
+  'expo-screen-orientation',
+  'expo-speech-recognition',
+];
+function withAppleTVExcludes(config) {
+  if (!tv) return config;
+  return withPodfile(config, (c) => {
+    const at = 'use_expo_modules!';
+    if (!c.modResults.contents.includes(`  ${at}\n`)) throw new Error(`Podfile has no ${at}`);
+    const list = APPLE_TV_EXCLUDES.map((m) => `'${m}'`).join(', ');
+    c.modResults.contents = c.modResults.contents.replace(`  ${at}\n`, `  ${at}(exclude: [${list}])\n`);
+    return c;
+  });
+}
+
+// The Apple TV icon and Top Shelf: the splash's logo on the navy it melts into, sized by macOS's sips at prebuild into
+// .expo/tvos (not committed; remade when the splash changes). Flat: every layer of the icon is the same image.
+function appleTVImages() {
+  const src = path.join(__dirname, 'assets/splash.png');
+  const dir = path.join(__dirname, '.expo/tvos');
+  const sizes = {
+    icon: [1280, 768, 540],
+    iconSmall: [400, 240, 170],
+    iconSmall2x: [800, 480, 340],
+    topShelf: [1920, 720, 440],
+    topShelf2x: [3840, 1440, 880],
+    topShelfWide: [2320, 720, 440],
+    topShelfWide2x: [4640, 1440, 880],
+  };
+  const out = {};
+  for (const [name, [w, h, logo]] of Object.entries(sizes)) {
+    const to = (out[name] = path.join(dir, `${name}.png`));
+    if (fs.existsSync(to) && fs.statSync(to).mtimeMs > fs.statSync(src).mtimeMs) continue;
+    fs.mkdirSync(dir, { recursive: true });
+    const run = (...a) => execFileSync('sips', a, { stdio: 'ignore' });
+    run('-Z', String(logo), src, '--out', to);
+    run('-p', String(h), String(w), '--padColor', NAVY.slice(1), to, '--out', to);
+  }
+  return out;
 }
 
 // react-native-svg's podspec finds React Native by the folder above `require.resolve('react-native/package.json')`:
@@ -81,8 +132,21 @@ module.exports = {
     },
   },
   plugins: [
-    // The Android TV launcher banner (320×180). Fire TV ignores it: its store listing sets one.
-    ...(tv ? [['@react-native-tvos/config-tv', { isTV: true, androidTVBanner: './assets/tv_banner.png' }]] : []),
+    // The Android TV launcher banner (320×180; Fire TV ignores it: its store listing sets one), the Apple TV icon and
+    // Top Shelf (only on a Mac, where tvOS builds are made), tvOS at least as the iOS build (16.4).
+    ...(tv
+      ? [
+          [
+            '@react-native-tvos/config-tv',
+            {
+              isTV: true,
+              androidTVBanner: './assets/tv_banner.png',
+              tvosDeploymentTarget: '16.4',
+              ...(process.platform === 'darwin' ? { appleTVImages: appleTVImages() } : {}),
+            },
+          ],
+        ]
+      : []),
     // The big logo, until the first screen is ready (platform.ready()). iOS: 260 pt wide, the logo about 213 pt.
     // Android 12+ shows only the 192 dp circle of a 288 dp icon area: the logo, centred on its smallest enclosing
     // circle, is about 159 dp there, the most it allows.
@@ -126,6 +190,7 @@ module.exports = {
     // No white strip behind the navigation buttons; `light` = light buttons.
     ['expo-navigation-bar', { enforceContrast: false, style: 'light' }],
     withAndroidExcludes,
+    withAppleTVExcludes,
     withReactNativeDir,
   ],
 };

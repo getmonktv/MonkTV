@@ -16,7 +16,6 @@ import {
 } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { LinearGradient } from 'expo-linear-gradient';
 import { init } from '@noriginmedia/norigin-spatial-navigation';
 import { keyHub } from '../common';
@@ -254,10 +253,17 @@ export function prefetchImages(urls: readonly string[]): void {
   Image.prefetch(fresh, 'memory-disk').catch(() => undefined);
 }
 
+declare const process: { env: { EXPO_PUBLIC_TV?: string } };
+declare const require: (id: string) => unknown;
+/** Never on a TV: TV builds (EXPO_PUBLIC_TV) leave the module out (Apple TV does not link it). */
+const G =
+  process.env.EXPO_PUBLIC_TV === '1' ? undefined : (require('expo-glass-effect') as typeof import('expo-glass-effect'));
+const GlassView = G?.GlassView;
+
 /** iOS 26 Liquid Glass (and an Xcode 26 build); computed once. Never on a TV. */
 export const glass = ((): boolean => {
   try {
-    return !RN.isTV && RN.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+    return !!G && !RN.isTV && RN.OS === 'ios' && G.isLiquidGlassAvailable() && G.isGlassEffectAPIAvailable();
   } catch (_e) {
     return false;
   }
@@ -270,7 +276,7 @@ export const Surface: SurfaceComponent = function Surface(p: SurfaceProps): Reac
     ...(p.testID ? { testID: p.testID } : {}),
     ...(p.pointerEvents ? { pointerEvents: p.pointerEvents } : {}),
   };
-  if (glass)
+  if (glass && GlassView)
     return (
       <GlassView
         glassEffectStyle="regular"

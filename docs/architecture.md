@@ -4,7 +4,7 @@
 
 ```
 apps/web           Vite shell: web, Tizen, webOS, VIDAA.
-apps/native        Expo shell: Android phone/tablet/TV, iPhone/iPad (tvOS later).
+apps/native        Expo shell: Android phone/tablet/TV, iPhone/iPad, Apple TV.
 packages/app       Shared screens and state. React + React Native primitives (react-native-web on web/TV).
 packages/player    The only way to play. Owns the one-connection rule. Web and native engines behind one API.
 packages/sources   One Source interface: Xtream, M3U, Stalker, Jellyfin, Stremio add-ons. Credentials, indexes, XMLTV,
@@ -115,6 +115,16 @@ Only by **package export conditions**, never by runtime checks on the platform o
   and shows the title page on Home's stack; nothing opens a stream until the user picks Play or Resume. A refused
   publish is sent again at the next change or hide; one row the provider refuses leaves the others. A program the user
   removed in the launcher stays removed until the title is watched again.
+- **Apple TV** (`EXPO_TV=1 expo prebuild -p ios`, `apps/native/scripts/tvos.sh`): the same TV bundle as Android TV
+  (`EXPO_PUBLIC_TV`), Metro's platform `ios`. `packages/platform/src/native/tv.ios.ts` adds nothing where
+  `tv.android.ts` adds the launcher row, the phone input and voice search (tvOS has no Speech framework). The Podfile
+  links no expo-video, expo-glass-effect, expo-brightness, expo-screen-orientation or expo-speech-recognition
+  (app.config.js), and react-native.config.js no WebView or react-native-screens. The engine is the iPhone's mpv
+  (MPVKit has tvOS slices; Swiftfin uses VLCKit there), with no EDR switch on the layer (tvOS has none). The Siri
+  Remote comes through react-native-tvos' TVEventHandler like Android TV's keys (norigin owns the focus; an invisible
+  native view keeps the system's); Menu is Back (`setBackLeaves`: it leaves the app only from a root with nothing to
+  close), Play/Pause is `playpause`. Icon and Top Shelf: the splash logo on navy, made by `sips` at prebuild (flat;
+  no dynamic Top Shelf).
 - **Next episode**: catalog seasons and episodes, then `findAll` for the next one, preferring the last source and group.
   An episode that ends with a next one shows the Up Next card in place of the HUD (its code, name and still, else the
   show's backdrop): Play now (focused; OK or a tap), or a 10 s countdown (off with Settings › Play the next episode),
@@ -288,7 +298,7 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   Both mount only while paused and shown: one timeout, set for the minute the end time turns, is all they run. Live
   channels show neither. Native engines keep a paused file 'paused' while a seek loads, as `<video>` does.
 - **Player gestures** (touch builds only: `platform.useGestures`, `packages/platform/src/gestures.ts` on PanResponder;
-  Tizen, webOS and `EXPO_TV=1` bundles have neither it nor expo-brightness; a browser only on a touch screen, so a
+  Tizen, webOS and `EXPO_TV=1` bundles have neither it nor expo-brightness, nor the phone's portrait lock; a browser only on a touch screen, so a
   mouse keeps the plain click and no lock): a tap toggles the HUD after 300 ms; a
   double tap on the left/right half seeks −/+10 s (each quick tap after it 10 s more) with `playback.seek` on the same
   stream; a held finger plays a file at 2× (`playback.setRate`) until it lifts; a vertical slide on the left half sets

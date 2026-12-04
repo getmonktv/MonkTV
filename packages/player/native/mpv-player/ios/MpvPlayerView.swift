@@ -27,6 +27,8 @@ private final class Canvas: CAMetalLayer {
     get { super.drawableSize }
     set { if newValue.width > 1, newValue.height > 1 { super.drawableSize = newValue } }
   }
+  // tvOS has no EDR on a layer: the Apple TV switches the TV's mode itself (Match Content).
+  #if !os(tvOS)
   override var wantsExtendedDynamicRangeContent: Bool {
     get { super.wantsExtendedDynamicRangeContent }
     set {
@@ -34,6 +36,7 @@ private final class Canvas: CAMetalLayer {
       else { DispatchQueue.main.sync { super.wantsExtendedDynamicRangeContent = newValue } }
     }
   }
+  #endif
 }
 
 /// One source per view, as on Android: a view never changes it.

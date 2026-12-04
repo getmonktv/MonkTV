@@ -1,11 +1,10 @@
-// Android (phone, tablet, TV) and iOS/tvOS builds.
+// Android (phone, tablet, TV), iPhone/iPad and Apple TV builds.
 import { AppState, Appearance as RNAppearance, Platform as RN, StatusBar } from 'react-native';
 import { fetch as expoFetch } from 'expo/fetch';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { getLocales } from 'expo-localization';
 import * as NavigationBar from 'expo-navigation-bar';
 import { addNetworkStateListener, getNetworkStateAsync, type NetworkState } from 'expo-network';
-import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SecureStore from 'expo-secure-store';
 import * as SplashScreen from 'expo-splash-screen';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
@@ -14,7 +13,6 @@ import { decode, encode, signal } from '../common';
 import type { Appearance, Kv, Look, PhoneInput, Platform } from '../types';
 import { createAnimation } from './motion';
 import { chunkedSecrets } from './secrets';
-import { speech } from './speech';
 import { systemTabs } from './tabs';
 import { glass, isPhone, keys, nativeRoot, prefetchImages, setBackLeaves, startInput } from './ui';
 
@@ -89,20 +87,21 @@ let launched = false;
 
 /** Inlined by Metro (apps/native/metro.config.js): '1' in TV builds (EXPO_TV=1), '0' in the others. */
 declare const process: { env: { EXPO_PUBLIC_TV?: string } };
-/** The player's gestures and brightness: not in TV builds, whose production bundle drops the requires below (the TV
- *  build installs on phones too, where `isTV` is false). */
-const touch = process.env.EXPO_PUBLIC_TV !== '1';
-/** Typing a form on a phone: only TV builds carry it (the bundles of the others drop the import), and only a TV shows
- *  it (the TV build installs on phones too). */
-const phoneInput: PhoneInput | undefined =
-  process.env.EXPO_PUBLIC_TV === '1' && RN.isTV && RN.OS === 'android'
-    ? { open: (form, onValues) => import('./phone-input').then((m) => m.phoneInput?.open(form, onValues)) }
-    : undefined;
 declare const require: (id: string) => unknown;
+/** The player's gestures, brightness and the phone's portrait lock: not in TV builds, whose production bundle drops
+ *  the requires below (the Android TV build installs on phones too, where `isTV` is false). */
+const touch = process.env.EXPO_PUBLIC_TV !== '1';
+/** What a TV build adds: tv.android.ts (launcher row, phone input, voice search) or tv.ios.ts (none of them). */
+const tv = process.env.EXPO_PUBLIC_TV === '1' ? (require('./tv') as typeof import('./tv')) : undefined;
+const speech =
+  process.env.EXPO_PUBLIC_TV === '1' ? tv?.speech : (require('./speech') as typeof import('./speech')).speech;
+const ScreenOrientation = touch
+  ? (require('expo-screen-orientation') as typeof import('expo-screen-orientation'))
+  : undefined;
+const phoneInput: PhoneInput | undefined = tv?.phoneInput;
 
 export const platform = {
-  launcher:
-    process.env.EXPO_PUBLIC_TV === '1' ? (require('./launcher') as typeof import('./launcher')).launcher : undefined,
+  launcher: tv?.launcher,
   name: RN.isTV ? `${RN.OS}-tv` : RN.OS,
   isTV: RN.isTV,
   lowEnd: false,
@@ -155,10 +154,11 @@ export const platform = {
     if (RN.OS === 'android') NavigationBar.setVisibilityAsync(on ? 'hidden' : 'visible').catch(noop);
     if (!on) applyAppearance(appearance);
     // Phones are portrait except over full-screen video; tablets turn freely.
-    (on || !isPhone()
-      ? ScreenOrientation.unlockAsync()
-      : ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP)
-    ).catch(noop);
+    if (ScreenOrientation)
+      (on || !isPhone()
+        ? ScreenOrientation.unlockAsync()
+        : ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP)
+      ).catch(noop);
   },
   setBackLeaves,
   prefetchImages,
