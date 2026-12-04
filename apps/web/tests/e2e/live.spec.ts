@@ -641,7 +641,17 @@ test.describe('phone', () => {
     expect((await stats()).streamOpens).toBe(0);
   });
 
-  test('L13. @phone full screen: ⌃ three times is one open; ↺ goes back to the previous channel', async ({ page }) => {
+  test('L13. @phone full screen: three swipes are one open; ↺ goes back to the previous channel', async ({ page }) => {
+    test.skip(test.info().project.name === 'webkit-iphone', 'touches go through CDP (Chromium)');
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    /** A finger across the picture, right to left: the next channel. */
+    const swipe = async (): Promise<void> => {
+      await touch('touchStart', 300, 300);
+      for (let i = 1; i <= 4; i++) await touch('touchMove', 300 - 50 * i, 300);
+      await touch('touchEnd');
+    };
     await openApp(page);
     await addPanel(page);
     await openLive(page);
@@ -650,8 +660,7 @@ test.describe('phone', () => {
     await tapPreview(page);
     const first = (await page.getByTestId('player-name').innerText()).trim();
     await resetStats();
-    await showHud(page);
-    for (let i = 0; i < 3; i++) await page.getByTestId('player-ch-up').click();
+    for (let i = 0; i < 3; i++) await swipe();
     await expect.poll(async () => (await stats()).streamOpens).toBe(1);
     await expectVideoPlays(page, 1);
     await page.waitForTimeout(800);

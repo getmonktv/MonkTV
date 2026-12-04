@@ -12,9 +12,9 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { ActivityIndicator, View, type GestureResponderEvent, type HostInstance } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, type GestureResponderEvent, type HostInstance } from 'react-native';
 import { useStore } from 'zustand';
-import type { Episode, Season, Title } from '@monktv/catalog';
+import type { Episode, Season, Segment, Title } from '@monktv/catalog';
 import type { Adjustments, Fit, PlaybackState, SubtitleStyle, Track } from '@monktv/player/types';
 import type { Key } from '@monktv/platform/types';
 import { episodeCode, formatTime, useLang, useStrings } from '../../i18n';
@@ -30,6 +30,9 @@ import {
   FocusList,
   Icon,
   IconButton,
+  MotionPressable,
+  MotionView,
+  Pressable,
   Img,
   Line,
   Progress,
@@ -42,15 +45,20 @@ import {
   createListFocus,
   doesFocusableExist,
   getCurrentFocusKey,
+  glow,
   lineStyles,
   media,
+  panelLight,
   scrim,
   setFocus,
   themed,
+  useFrom,
+  useLift,
   usePress,
   useUi,
   veil,
   type AppTextProps,
+  type IconName,
   type Ui,
 } from '../../ui';
 import {
@@ -71,30 +79,64 @@ import {
 } from './model';
 import { strings } from './strings';
 
+/** react-native-web applies pointerEvents only from created styles. */
+const noTouch = StyleSheet.create({ none: { pointerEvents: 'none' } });
+
 // ── Bars ──
 
 const bars = themed((u: Ui) => ({
-  track: {
-    height: u.stacked ? 4 : Math.max(3, u.px(6)),
-    borderRadius: 999,
-    backgroundColor: veil(0.25, media),
-    overflow: 'hidden' as const,
-  },
-  fill: { position: 'absolute' as const, left: 0, top: 0, bottom: 0, backgroundColor: media.accent },
-  knob: {
-    position: 'absolute' as const,
-    width: u.stacked ? 14 : u.px(22),
-    height: u.stacked ? 14 : u.px(22),
-    borderRadius: 999,
-    backgroundColor: media.bone,
-  },
-  hit: { height: u.stacked ? 32 : u.px(36), justifyContent: 'center' as const },
-  times: {
-    flexDirection: 'row' as const,
-    justifyContent: 'space-between' as const,
-    marginTop: u.stacked ? 2 : u.px(10),
-  },
+  // The track: thin, thicker under the remote's focus or a finger.
+  track: u.stacked ? 4 : Math.max(3, u.px(5)),
+  trackOn: u.stacked ? 7 : Math.max(6, u.px(10)),
+  knob: u.stacked ? 14 : u.px(20),
+  hit: { height: u.stacked ? 36 : u.px(40), justifyContent: 'center' as const },
+  row: { flexDirection: 'row' as const, alignItems: 'center' as const },
+  time: { width: u.stacked ? 56 : u.px(130), fontVariant: ['tabular-nums' as const] },
+  gap: u.stacked ? 10 : u.px(20),
 }));
+
+/** The line of a file's position: its track, the part played in the accent and a knob that lights when `on`. */
+const SeekTrack = memo(function SeekTrack({ value, on }: { value: number; on: boolean }): ReactElement {
+  const u = useUi();
+  const st = bars(u);
+  const h = on ? st.trackOn : st.track;
+  const k = st.knob;
+  const pct = `${Math.round(Math.max(0, Math.min(1, value)) * 1000) / 10}%`;
+  return (
+    <View style={{ height: Math.max(h, k), justifyContent: 'center' }}>
+      <View style={{ height: h, borderRadius: h, backgroundColor: veil(on ? 0.3 : 0.22, media), overflow: 'hidden' }}>
+        <View
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: pct,
+            borderRadius: h,
+            backgroundColor: media.accent,
+            opacity: on ? 1 : 0.9,
+          }}
+        />
+      </View>
+      <View
+        style={[
+          {
+            position: 'absolute',
+            left: pct,
+            marginLeft: -k / 2,
+            width: k,
+            height: k,
+            borderRadius: k / 2,
+            backgroundColor: on ? media.accent : media.bone,
+            borderWidth: on ? Math.max(2, u.px(3)) : 0,
+            borderColor: media.bone,
+          },
+          on ? glow(u, 0.6, media) : null,
+        ]}
+      />
+    </View>
+  );
+});
 
 export interface PositionProps {
   focusKey: string;
@@ -104,17 +146,18 @@ export interface PositionProps {
   onPress(): void;
   /** A finger or the mouse let go at `seconds`. */
   onSeek(seconds: number): void;
-  /** A finger or the mouse is on the bar (keeps the HUD up). */
-  onTouch(): void;
+  /** A finger or the mouse is on the bar at `seconds` (undefined: it left); keeps the HUD up. */
+  onScrub(seconds: number | undefined): void;
 }
 
-/** The position of a film or an episode: the only part that follows the time, about once a second. */
+/** The position of a film or an episode, the only part that follows the time (about once a second): where it is, the
+ *  bar and what is left ("−12:04"; a tap on it shows the whole length instead, and back). */
 export const Position = memo(function Position({
   focusKey,
   target,
   onPress,
   onSeek,
-  onTouch,
+  onScrub,
 }: PositionProps): ReactElement {
   const u = useUi();
   const st = bars(u);
@@ -123,14 +166,14 @@ export const Position = memo(function Position({
   const duration = usePlayback((s) => Math.floor(s.duration));
   const paused = usePlayback((s) => s.status === 'paused');
   const { ref, focused } = usePress({ focusKey, onPress });
+  const [total, setTotal] = useState(false);
+  const [held, setHeld] = useState(false);
   const at = Math.min(duration, target ?? pos);
   const value = duration > 0 ? at / duration : 0;
-  const pct = `${Math.round(value * 1000) / 10}%`;
-  const knob = st.knob.width;
   // Read from across a room on a TV: body size, bone.
   const time = u.stacked ? 'caption' : 'body';
 
-  // Touch and mouse: where the finger is let go. Measured in the window, where the touch is.
+  // Touch and mouse: where the finger is. Measured in the window, where the touch is.
   const box = useRef({ x: 0, width: 0 });
   const host = useRef<HostInstance>(null);
   const measure = (): void => {
@@ -146,12 +189,15 @@ export const Position = memo(function Position({
       : undefined;
   };
   return (
-    <View testID="player-position">
+    <View testID="player-position" style={st.row}>
+      <Text variant={time} style={st.time} numberOfLines={1} testID="player-time">
+        {clock(at)}
+      </Text>
       <View
         ref={ref as never}
-        style={st.hit}
+        style={[st.hit, { flex: 1, marginHorizontal: st.gap }]}
         accessibilityRole="adjustable"
-        accessibilityLabel={`${clock(at)} / ${clock(duration)}`}
+        accessibilityLabel={`${clock(at)} / ${clock(duration)}${paused ? `, ${t.paused}` : ''}`}
       >
         <View
           ref={host}
@@ -160,29 +206,137 @@ export const Position = memo(function Position({
           onStartShouldSetResponder={() => true}
           onMoveShouldSetResponder={() => true}
           onResponderTerminationRequest={() => false}
-          onResponderGrant={() => {
+          onResponderGrant={(e) => {
             measure();
-            onTouch();
+            setHeld(true);
+            onScrub(seconds(e));
           }}
+          onResponderMove={(e) => onScrub(seconds(e))}
           onResponderRelease={(e) => {
+            setHeld(false);
             const s = seconds(e);
+            onScrub(undefined);
             if (s !== undefined) onSeek(s);
           }}
+          onResponderTerminate={() => {
+            setHeld(false);
+            onScrub(undefined);
+          }}
         >
-          <View style={st.track}>
-            <View style={[st.fill, { width: pct }]} />
-          </View>
-          <View style={[st.knob, { left: pct, marginLeft: -knob / 2 }]} />
+          <SeekTrack value={value} on={focused || held} />
         </View>
         <Ring u={u} radius={u.radius.pill} on={focused} />
       </View>
-      <View style={st.times}>
-        <Text variant={time} testID="player-time">
-          {paused && target === undefined ? `${clock(at)}   ${t.paused}` : clock(at)}
+      <Pressable
+        onPress={() => setTotal((v) => !v)}
+        focusable={false}
+        accessibilityLabel={total ? t.remaining : t.length}
+        testID="player-left"
+      >
+        <Text variant={time} tone="ash" style={[st.time, { textAlign: 'right' }]} numberOfLines={1}>
+          {duration <= 0 ? '' : total ? clock(duration) : `−${clock(Math.max(0, duration - at))}`}
         </Text>
-        <Text variant={time}>{duration > 0 ? clock(duration) : ''}</Text>
-      </View>
+      </Pressable>
     </View>
+  );
+});
+
+/** The bar alone while the remote seeks with the HUD hidden (not focusable: the screen has the keys). */
+export const SeekStrip = memo(function SeekStrip({ target }: { target: number | undefined }): ReactElement {
+  const u = useUi();
+  const st = bars(u);
+  const pos = usePlayback((s) => Math.floor(s.position));
+  const duration = usePlayback((s) => Math.floor(s.duration));
+  const at = Math.min(duration, target ?? pos);
+  const time = u.stacked ? 'caption' : 'body';
+  return (
+    <View testID="player-seekstrip" style={st.row}>
+      <Text variant={time} style={st.time} numberOfLines={1}>
+        {clock(at)}
+      </Text>
+      <View style={[st.hit, { flex: 1, marginHorizontal: st.gap }]}>
+        <SeekTrack value={duration > 0 ? at / duration : 0} on={target !== undefined} />
+      </View>
+      <Text variant={time} tone="ash" style={[st.time, { textAlign: 'right' }]} numberOfLines={1}>
+        {duration > 0 ? `−${clock(Math.max(0, duration - at))}` : ''}
+      </Text>
+    </View>
+  );
+});
+
+// ── The HUD's buttons: icons, the label of the focused one above it ──
+
+export const HudIcon = memo(function HudIcon({
+  icon,
+  label,
+  onPress,
+  focusKey,
+  testID,
+  big,
+}: {
+  icon: IconName;
+  label: string;
+  onPress(): void;
+  focusKey?: string;
+  testID?: string;
+  /** Play/pause in the middle of a touch screen. */
+  big?: boolean;
+}): ReactElement {
+  const u = useUi();
+  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({
+    onPress,
+    ...(focusKey ? { focusKey } : {}),
+  });
+  const d = big ? (u.stacked ? 64 : u.px(96)) : u.stacked ? 40 : u.px(60);
+  const lit = focused || pressed;
+  const moved = useLift(u, focused, pressed, true);
+  return (
+    <MotionPressable
+      ref={ref}
+      onPress={press}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      ripple="borderless"
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={testID ?? focusKey}
+      style={[
+        {
+          width: d,
+          height: d,
+          borderRadius: d / 2,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: lit ? media.accent : big ? scrim(0.45, media) : 'transparent',
+          borderWidth: 1,
+          borderColor: lit ? 'transparent' : big ? veil(0.14, media) : 'transparent',
+        },
+        lit ? glow(u, 0.35, media) : null,
+        moved as object,
+      ]}
+    >
+      <Icon name={icon} size={Math.round(d * (big ? 0.46 : 0.5))} color={lit ? media.onAccent : media.bone} />
+      <Ring u={u} radius={d / 2} on={focused} />
+      {focused && !u.stacked ? (
+        <View style={[noTouch.none, { position: 'absolute', bottom: d + u.px(10), left: 0, width: u.px(480) }]}>
+          <Text
+            variant="caption"
+            numberOfLines={1}
+            style={{
+              alignSelf: 'flex-start',
+              paddingHorizontal: u.px(14),
+              paddingVertical: u.px(5),
+              borderRadius: u.radius.pill,
+              backgroundColor: scrim(0.7, media),
+              overflow: 'hidden',
+            }}
+            testID="player-hint"
+          >
+            {label}
+          </Text>
+        </View>
+      ) : null}
+    </MotionPressable>
   );
 });
 
@@ -332,6 +486,61 @@ export function TrackSheet({
         </ScrollPage>
       </View>
     </Sheet>
+  );
+}
+
+/** Phones, under the bar: the audio, the subtitles and the speed that play (a tap on the first two opens the tracks, on
+ *  the speed the Playback sheet). */
+export function TrackChips({ onTracks, onPlayback }: { onTracks(): void; onPlayback(): void }): ReactElement | null {
+  const t = useStrings(strings);
+  const lang = useLang();
+  const s = usePlayback(trackState, sameTracks);
+  const speed = usePlayback((x) => (controls.speed && !x.live && x.duration > 0 ? x.adjustments.speed : undefined));
+  const name = (tr: Track | undefined, i: number): string =>
+    !tr ? '' : tr.label || languageName(tr.language, lang) || t.track.replace('{n}', String(i + 1));
+  const ai = Math.max(
+    0,
+    s.audio.findIndex((a) => a.id === s.audioId),
+  );
+  const ti = s.text.findIndex((x) => x.id === s.textId);
+  const chips: { key: string; icon: IconName; text: string; onPress(): void }[] = [];
+  if (s.audio.length > 1)
+    chips.push({ key: 'player-tracks', icon: 'sound', text: name(s.audio[ai], ai), onPress: onTracks });
+  if (s.text.length)
+    chips.push({
+      key: chips.length ? 'player-subs-chip' : 'player-tracks',
+      icon: 'tracks',
+      text: ti >= 0 ? name(s.text[ti], ti) : `${t.subtitles}: ${t.off}`,
+      onPress: onTracks,
+    });
+  if (speed !== undefined)
+    chips.push({ key: 'player-speed-chip', icon: 'forward', text: `${speed}×`, onPress: onPlayback });
+  if (!chips.length) return null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 2 }}>
+      {chips.map((c, i) => (
+        <View key={c.key} style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+          {i ? (
+            <View
+              style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: veil(0.46, media), marginHorizontal: 8 }}
+            />
+          ) : null}
+          <Pressable
+            onPress={c.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={c.text}
+            testID={c.key}
+            focusable={false}
+            style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, flexShrink: 1 }}
+          >
+            <Icon name={c.icon} size={15} color={media.ash} />
+            <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginLeft: 5, flexShrink: 1 }}>
+              {c.text}
+            </Text>
+          </Pressable>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -839,22 +1048,23 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
     };
   }, [countdown]);
 
-  const artW = u.stacked ? 128 : u.px(288);
+  const artW = u.stacked ? 136 : u.px(272);
   const artH = Math.round((artW * 9) / 16);
-  const gap = u.stacked ? 12 : u.px(28);
+  const gap = u.stacked ? 12 : u.px(24);
   const code = episodeCode(ep.season, ep.episode);
   return (
     <View
       testID="player-upnext"
       accessibilityRole="alert"
-      style={{
-        width: u.stacked ? Math.min(u.width - 2 * u.gutter, 480) : u.px(760),
-        padding: u.stacked ? 14 : u.px(32),
-        borderRadius: u.radius.panel,
-        backgroundColor: scrim(0.92, media),
-        borderWidth: 1,
-        borderColor: veil(0.12, media),
-      }}
+      style={[
+        {
+          width: u.stacked ? Math.min(u.width - 2 * u.gutter, 440) : u.px(680),
+          padding: u.stacked ? 14 : u.px(28),
+          borderRadius: u.radius.panel,
+          backgroundColor: scrim(0.9, media),
+        },
+        panelLight(media),
+      ]}
     >
       <View style={{ flexDirection: 'row' }}>
         <View
@@ -868,15 +1078,33 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
           }}
         >
           <Img uri={art} width={artW} height={artH} />
+          {countdown ? (
+            <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+              <Progress value={(UP_NEXT_S - left) / UP_NEXT_S} onArt />
+            </View>
+          ) : null}
         </View>
         <View style={{ flex: 1 }}>
-          <Text variant="caption" tone="ash" numberOfLines={1}>
-            {t.next}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text variant="label" style={{ color: media.accent }} numberOfLines={1}>
+              {t.next}
+            </Text>
+            {countdown ? (
+              <Text
+                variant="caption"
+                tone="ash"
+                numberOfLines={1}
+                style={{ marginLeft: u.stacked ? 8 : u.px(14) }}
+                testID="player-upnext-countdown"
+              >
+                {t.startsIn.replace('{n}', String(left))}
+              </Text>
+            ) : null}
+          </View>
           <Text
             variant="heading"
             numberOfLines={2}
-            style={{ marginTop: u.stacked ? 2 : u.px(6) }}
+            style={{ marginTop: u.stacked ? 4 : u.px(8) }}
             testID="player-upnext-name"
           >
             {ep.name ? `${code}   ${ep.name}` : code}
@@ -886,16 +1114,6 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
           </Text>
         </View>
       </View>
-      {countdown ? (
-        <View style={{ marginTop: gap }}>
-          <Text variant="caption" testID="player-upnext-countdown">
-            {t.startsIn.replace('{n}', String(left))}
-          </Text>
-          <View style={{ marginTop: u.stacked ? 6 : u.px(12) }}>
-            <Progress value={(UP_NEXT_S - left) / UP_NEXT_S} />
-          </View>
-        </View>
-      ) : null}
       <FocusGroup
         boundary
         focusKey="player-upnext"
@@ -906,5 +1124,83 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
         <Button label={t.cancel} focusKey="player-upnext-cancel" testID="player-upnext-cancel" onPress={onCancel} />
       </FocusGroup>
     </View>
+  );
+}
+
+// ── Skip ──
+
+/** Skip intro, recap or credits: a glass pill at the bottom right, the accent under the remote's focus. On touch, a line
+ *  under it runs out with the segment. */
+export function SkipPill({
+  seg,
+  label,
+  focusKey,
+  onPress,
+}: {
+  seg: Segment;
+  label: string;
+  focusKey: string;
+  onPress(): void;
+}): ReactElement {
+  const u = useUi();
+  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ onPress, focusKey });
+  const moved = useLift(u, focused, pressed, true);
+  const enter = useFrom({ opacity: 0, scale: 0.9 }, 240);
+  const left = usePlayback((s) =>
+    u.tv || !(seg.end > seg.start)
+      ? 1
+      : Math.round(Math.max(0, Math.min(1, (seg.end - s.position) / (seg.end - seg.start))) * 50) / 50,
+  );
+  const lit = focused || pressed;
+  return (
+    <MotionView style={enter as object}>
+      <MotionPressable
+        ref={ref}
+        onPress={press}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        testID={focusKey}
+        style={[
+          {
+            flexDirection: 'row',
+            alignItems: 'center',
+            height: u.stacked ? 44 : u.px(68),
+            paddingHorizontal: u.stacked ? 18 : u.px(32),
+            borderRadius: u.radius.pill,
+            backgroundColor: lit ? media.accent : scrim(0.72, media),
+            borderWidth: 1,
+            borderColor: lit ? 'transparent' : veil(0.22, media),
+          },
+          lit ? glow(u, 0.4, media) : null,
+          moved as object,
+        ]}
+      >
+        <Icon name="next" size={u.stacked ? 18 : u.px(28)} color={lit ? media.onAccent : media.bone} />
+        <Text
+          variant="body"
+          style={{ marginLeft: u.stacked ? 8 : u.px(14), fontWeight: '700', color: lit ? media.onAccent : media.bone }}
+        >
+          {label}
+        </Text>
+        {!u.tv && left < 1 ? (
+          // Clipped to the pill's shape apart from the focus ring, which draws outside it.
+          <View style={[noTouch.none, StyleSheet.absoluteFill, { borderRadius: u.radius.pill, overflow: 'hidden' }]}>
+            <View
+              style={{
+                position: 'absolute',
+                left: 0,
+                bottom: 0,
+                height: 3,
+                width: `${left * 100}%`,
+                backgroundColor: lit ? media.onAccent : media.accent,
+              }}
+            />
+          </View>
+        ) : null}
+        <Ring u={u} radius={u.radius.pill} on={focused} />
+      </MotionPressable>
+    </MotionView>
   );
 }

@@ -1,17 +1,28 @@
 // Touch builds only (platform.useGestures; TV builds have none): the player's picture takes taps and gestures. A tap shows
-// or hides the HUD (after 300 ms, the time a second tap has); a double tap on the left or right half seeks 10 s back or
-// on, and each quick tap after it 10 s more, on the same stream (the engine's seek: nothing reopens); a held finger plays
-// a file at 2× until it lifts; a vertical slide on the left half sets the screen's brightness (native only), on the right
-// half the video's volume (where the platform allows: not in iOS browsers). Locked, or over the Up Next card or an
-// error, only the tap remains. A screen reader activates the picture as one tap.
+// or hides the HUD (after 300 ms, the time a second tap has); a double tap on the left or right side seeks 10 s back or
+// on, and each quick tap after it 10 s more, on the same stream (the engine's seek: nothing reopens); in the middle it
+// pauses or plays. A held finger plays a file at 2× until it lifts; slid up while held, 2× stays (a tap on its pill or a
+// slide down ends it). A vertical slide on the left half sets the screen's brightness (native only), on the right half
+// the video's volume (where the platform allows: not in iOS browsers). A horizontal drag scrubs a file (the width is
+// 2 min, 3 min from an hour, at most the file), shows where it goes and seeks once, when the finger lifts; over a live
+// channel a swipe zaps (left: the next channel). Locked, or over the Up Next card or an error, only the tap remains. A screen reader activates the picture as one tap.
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { platform } from '../../platform';
-import { playback } from '../../play';
-import { Icon, MotionView, Text, media, scrim, useFrom, useUi } from '../../ui';
+import { playback, usePlayback } from '../../play';
+import { Icon, MotionView, Pressable, Text, media, scrim, useFrom, useUi, veil } from '../../ui';
+import { clock } from './model';
 import type { PlayerStrings } from './strings';
 
 const SEEK_S = 10;
+/** A drag across the whole width moves this many seconds (at most the file's length). */
+const scrubSpan = (duration: number): number => Math.min(duration, duration >= 3600 ? 180 : 120);
+/** The middle of the width, where a double tap pauses or plays. */
+const MIDDLE = [0.42, 0.58] as const;
+/** A swipe over a live channel zaps past this fraction of the width. */
+const ZAP_SWIPE = 0.12;
+/** A held finger slid up this far (px) keeps 2×. */
+const LOCK_PX = 56;
 const HOLD_RATE = 2;
 /** The ripple and the level stay this long after the last tap or the finger lifts. */
 const LINGER_MS = 700;
@@ -20,7 +31,20 @@ const LINGER_MS = 700;
 let volume = 1;
 
 const clamp = (v: number): number => Math.min(1, Math.max(0, v));
-const pe = StyleSheet.create({ none: { pointerEvents: 'none' } });
+/** "+1:05", "−0:40". */
+const signed = (s: number): string => `${s < 0 ? '−' : '+'}${clock(Math.abs(s))}`;
+const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, boxNone: { pointerEvents: 'box-none' } });
+const styles = StyleSheet.create({
+  top: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+  },
+  pillText: { marginLeft: 8, fontWeight: '700' },
+});
 
 /** A screen reader's double tap on the picture (VoiceOver, TalkBack): the tap. */
 const ACTIVATE = [{ name: 'activate' }];
@@ -33,7 +57,11 @@ export function Gestures({
   onTap,
   active,
   seekable,
+  live,
   onSeek,
+  onScrub,
+  onPlayPause,
+  onZap,
 }: {
   /** platform.useGestures: static per build. */
   useGestures: NonNullable<typeof platform.useGestures>;
@@ -42,17 +70,35 @@ export function Gestures({
   /** Double taps, the hold and the slides (not locked, no card, no error). */
   active: boolean;
   seekable: boolean;
+  /** A live channel: a swipe zaps. */
+  live: boolean;
+  onPlayPause(): void;
+  /** 1: the next channel, -1: the one before. */
+  onZap(dir: 1 | -1): void;
   /** Seeks to an absolute position (the player cancels its key seeker first). */
   onSeek(seconds: number): void;
+  /** Where a scrub would land (undefined: it ended); the HUD's bar shows it. */
+  onScrub(seconds: number | undefined): void;
 }): ReactElement {
   const u = useUi();
   const [ripple, setRipple] = useState<{ dir: 1 | -1; total: number; n: number } | undefined>();
   const [level, setLevel] = useState<Level | undefined>();
-  const [fast, setFast] = useState(false);
+  /** 2× while held ('held'), kept after a slide up ('kept'). */
+  const [fast, setFast] = useState<'held' | 'kept' | undefined>();
+  const fastNow = useRef(fast);
+  fastNow.current = fast;
+  /** Where a scrub would land, and how far that is. */
+  const [scrubbing, setScrubbing] = useState<{ to: number; by: number; duration: number } | undefined>();
+  /** The last middle double tap (a streak's further taps do not toggle again). */
+  const middleAt = useRef(0);
+  /** A live swipe: how far it went. */
+  const swipe = useRef<number | undefined>(undefined);
   const timers = useRef<{ ripple?: ReturnType<typeof setTimeout>; level?: ReturnType<typeof setTimeout> }>({});
   const slide = useRef<{ side: 'left' | 'right'; base: number } | undefined>(undefined);
   const bright = useRef<number | undefined>(undefined);
   const changedBrightness = useRef(false);
+  /** While scrubbing: where it started, the file's length and where it would land. */
+  const scrub = useRef<{ from: number; duration: number; to: number } | undefined>(undefined);
   /** While a finger is held: the speed to go back to (the Playback sheet's). */
   const held = useRef<number | undefined>(undefined);
 
@@ -79,6 +125,17 @@ export function Gestures({
     };
   }, []);
 
+  const endFast = (): void => {
+    if (held.current !== undefined) playback.adjust({ speed: held.current });
+    held.current = undefined;
+    setFast(undefined);
+  };
+  // Kept 2× ends where the hold could not start: a pause, the end, another stream, the lock.
+  const playing = usePlayback((x) => x.status === 'playing' || x.status === 'buffering');
+  useEffect(() => {
+    if (fast === 'kept' && (!active || !playing)) endFast();
+  }, [fast, active, playing]);
+
   const linger = (k: 'ripple' | 'level', clear: () => void): void => {
     const tm = timers.current;
     if (tm[k] !== undefined) clearTimeout(tm[k]);
@@ -97,6 +154,12 @@ export function Gestures({
         onTap();
         return;
       }
+      if (x >= MIDDLE[0] && x <= MIDDLE[1]) {
+        const now = Date.now();
+        if (now - middleAt.current > 600) onPlayPause();
+        middleAt.current = now;
+        return;
+      }
       const dir: 1 | -1 = x < 0.5 ? -1 : 1;
       const s = playback.state();
       onSeek(Math.max(0, Math.min(s.duration, s.position + dir * SEEK_S)));
@@ -107,15 +170,22 @@ export function Gestures({
     },
     onHold() {
       if (!active || !seekable || playback.state().status !== 'playing') return false;
-      held.current = playback.state().adjustments.speed;
-      playback.adjust({ speed: HOLD_RATE });
-      setFast(true);
+      // Already kept: this hold only holds.
+      if (held.current === undefined) {
+        held.current = playback.state().adjustments.speed;
+        playback.adjust({ speed: HOLD_RATE });
+      }
+      setFast('held');
       return true;
     },
+    onHoldSlide(d) {
+      const px = d * u.height;
+      if (px > LOCK_PX && fastNow.current !== 'kept') setFast('kept');
+      else if (px < -LOCK_PX && fastNow.current === 'kept') setFast('held');
+    },
     onHoldEnd() {
-      if (held.current !== undefined) playback.adjust({ speed: held.current });
-      held.current = undefined;
-      setFast(false);
+      if (fastNow.current === 'kept') return;
+      endFast();
     },
     onSlideStart(side) {
       if (!active) return false;
@@ -144,6 +214,41 @@ export function Gestures({
     onSlideEnd() {
       slide.current = undefined;
       linger('level', () => setLevel(undefined));
+    },
+    onScrubStart() {
+      if (!active) return false;
+      if (live) {
+        swipe.current = 0;
+        return true;
+      }
+      const s = playback.state();
+      if (!seekable || s.duration <= 0) return false;
+      scrub.current = { from: s.position, duration: s.duration, to: s.position };
+      return true;
+    },
+    onScrub(d) {
+      if (swipe.current !== undefined) {
+        swipe.current = d;
+        return;
+      }
+      const s = scrub.current;
+      if (!s) return;
+      s.to = Math.round(Math.max(0, Math.min(s.duration - 1, s.from + d * scrubSpan(s.duration))));
+      setScrubbing({ to: s.to, by: Math.round(s.to - s.from), duration: s.duration });
+      onScrub(s.to);
+    },
+    onScrubEnd(commit) {
+      const z = swipe.current;
+      swipe.current = undefined;
+      if (z !== undefined) {
+        if (commit && Math.abs(z) >= ZAP_SWIPE) onZap(z < 0 ? 1 : -1);
+        return;
+      }
+      const s = scrub.current;
+      scrub.current = undefined;
+      setScrubbing(undefined);
+      onScrub(undefined);
+      if (s && commit && Math.abs(s.to - s.from) >= 1) onSeek(s.to);
     },
   });
 
@@ -238,32 +343,45 @@ export function Gestures({
         </View>
       ) : null}
       {fast ? (
-        <View
-          style={[
-            pe.none,
-            {
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              top: u.height * 0.12,
-              alignItems: 'center',
-            },
-          ]}
-        >
-          <View
+        <View style={[fast === 'kept' ? pe.boxNone : pe.none, styles.top, { top: u.height * 0.12 }]}>
+          <Pressable
             testID="player-fast"
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingVertical: 8,
-              paddingHorizontal: 16,
-              borderRadius: u.radius.pill,
-              backgroundColor: scrim(0.6),
-            }}
+            onPress={endFast}
+            disabled={fast !== 'kept'}
+            accessibilityLabel={fast === 'kept' ? t.fastKept : t.fast}
+            style={[styles.pill, { borderRadius: u.radius.pill }]}
           >
             <Icon name="forward" size={18} color={media.bone} />
-            <Text variant="caption" style={{ marginLeft: 8, fontWeight: '700' }}>
-              {t.fast}
+            <Text variant="caption" style={styles.pillText}>
+              {fast === 'kept' ? t.fastKept : t.fast}
+            </Text>
+            {fast === 'held' ? (
+              <Text variant="caption" tone="ash" style={{ marginLeft: 8 }}>
+                {t.fastHint}
+              </Text>
+            ) : null}
+          </Pressable>
+        </View>
+      ) : null}
+      {scrubbing ? (
+        <View style={[pe.none, StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+          <View
+            testID="player-scrub"
+            style={{
+              alignItems: 'center',
+              paddingVertical: 12,
+              paddingHorizontal: 22,
+              borderRadius: u.radius.panel,
+              backgroundColor: scrim(0.7),
+              borderWidth: 1,
+              borderColor: veil(0.12, media),
+            }}
+          >
+            <Text variant="title" style={{ fontWeight: '700' }} testID="player-scrub-by">
+              {signed(scrubbing.by)}
+            </Text>
+            <Text variant="caption" tone="ash" style={{ marginTop: 2 }}>
+              {`${clock(scrubbing.to)} / ${clock(scrubbing.duration)}`}
             </Text>
           </View>
         </View>

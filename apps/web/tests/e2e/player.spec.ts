@@ -255,8 +255,10 @@ test('the Playback sheet by remote: speed, picture, the subtitles look, place an
     return t.cues![0]!.startTime;
   });
 
-  // The remote: from the bar down to the buttons, right to Playback, OK.
-  await focusOn(page, 'player-playback', 'player-playpause');
+  // The remote: from the bar up to the icons, right to Playback, OK.
+  await press(page, 'ArrowUp');
+  for (let i = 0; i < 6 && (await focusedTestId(page)) !== 'player-playback'; i++) await press(page, 'ArrowRight');
+  expect(await focusedTestId(page)).toBe('player-playback');
   await press(page, 'Enter');
   await expect(page.getByTestId('player-playback-sheet')).toBeVisible();
   await expect.poll(() => focusedTestId(page)).toBe('player-speed-less'); // the sheet takes the remote
@@ -833,15 +835,14 @@ test('a paused film shows its synopsis and the time it ends; playing hides them;
   await press(page, 'Enter', 1, 300);
   await expect(page.getByTestId('screen-player')).toBeVisible();
   await expectVideoPlays(page);
-  // Playing: nothing of it (not even mounted, so no timer runs).
+  // Playing: no synopsis (not even mounted); the end only with the HUD (a wide screen shows it under the clock).
   await expect(page.getByTestId('player-synopsis')).toHaveCount(0);
+  await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '0', { timeout: 10_000 });
   await expect(page.getByTestId('player-ends')).toHaveCount(0);
 
-  // The remote: OK shows the controls on the bar, OK again pauses (the mock's film lasts 20 s).
-  if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
-    await press(page, 'Enter', 1, 400);
-  await expect.poll(() => focusedTestId(page)).toBe('player-position'); // the bar
+  // The remote: OK over the hidden HUD pauses and shows it, on the bar (the mock's film lasts 20 s).
   await press(page, 'Enter', 1, 400);
+  await expect.poll(() => focusedTestId(page)).toBe('player-position'); // the bar
   await expect.poll(() => page.evaluate(() => document.querySelector('video')!.paused)).toBe(true);
   await expectPausedInfo(page, overview, at);
   await page.waitForTimeout(400);
@@ -864,10 +865,11 @@ test('a paused film shows its synopsis and the time it ends; playing hides them;
   await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '1');
   await expect(page.getByTestId('player-ends')).toBeVisible();
 
-  // Play again (the play/pause key): both go.
+  // Play again (the play/pause key): the synopsis goes; the end goes with the HUD.
   await press(page, ' ', 1, 400);
   await expect.poll(() => page.evaluate(() => document.querySelector('video')!.paused)).toBe(false);
   await expect(page.getByTestId('player-synopsis')).toHaveCount(0);
+  await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '0', { timeout: 10_000 });
   await expect(page.getByTestId('player-ends')).toHaveCount(0);
 
   // A live channel: unchanged, no synopsis, no end.
@@ -887,6 +889,54 @@ test('a paused film shows its synopsis and the time it ends; playing hides them;
   await shot(page, 'player-live-no-pause-info');
   await expect(page.getByTestId('player-synopsis')).toHaveCount(0);
   await expect(page.getByTestId('player-ends')).toHaveCount(0);
+  expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
+});
+
+test('the remote over a hidden HUD: Left and Right seek with the bar alone, Back drops a seek on its way, OK pauses and shows the HUD; Next plays the next episode, one stream at a time', async ({
+  page,
+}) => {
+  await openApp(page);
+  await resetStats();
+  await addPanel(page);
+  await playFirstEpisode(page, true);
+  const video = () =>
+    page.evaluate(() => {
+      const v = document.querySelector('video')!;
+      return { t: v.currentTime, paused: v.paused, src: v.src };
+    });
+  const { src } = await video();
+  const hud = page.getByTestId('player-hud');
+  await expect(hud).toHaveCSS('opacity', '0', { timeout: 10_000 });
+
+  // Left with the HUD hidden: only the bar shows, the seek lands on the same stream, the bar goes again.
+  await press(page, 'ArrowLeft', 1, 0);
+  await expect(page.getByTestId('player-seekstrip')).toBeVisible();
+  await expect(hud).toHaveCSS('opacity', '0');
+  await shot(page, 'player-seekstrip', false);
+  await expect.poll(async () => (await video()).t).toBeLessThan(3);
+  await expect(page.getByTestId('player-seekstrip')).toHaveCount(0, { timeout: 5_000 });
+  // Right then Back at once: the seek is dropped, the picture goes on from where it was.
+  const before = (await video()).t;
+  await page.keyboard.down('ArrowRight');
+  await page.keyboard.press('Escape');
+  await page.keyboard.up('ArrowRight');
+  await expect(page.getByTestId('player-seekstrip')).toHaveCount(0);
+  await page.waitForTimeout(800);
+  expect((await video()).t).toBeLessThan(before + 4);
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+
+  // OK with the HUD hidden: paused, the HUD up with the focus on the bar.
+  await press(page, 'Enter', 1, 300);
+  await expect.poll(async () => (await video()).paused).toBe(true);
+  await expect(hud).toHaveCSS('opacity', '1');
+  await expect.poll(() => focusedTestId(page)).toBe('player-position');
+  await shot(page, 'player-hud-paused-keys');
+
+  // The remote's Next: the next episode through the normal path.
+  await press(page, 'MediaTrackNext', 1, 0);
+  await expect(page.getByTestId('player-episode')).toContainText('S1 E2', { timeout: 30_000 });
+  await expectVideoPlays(page, 1);
+  expect((await video()).src).not.toBe(src);
   expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
 });
 
@@ -1000,7 +1050,7 @@ test.describe('phone', () => {
 test.describe('Player gestures on a phone', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
-  test('@phone double taps seek 10 s on the same stream, a held finger plays at 2×, the right side sets the volume, the lock leaves only the tap', async ({
+  test('@phone double taps seek 10 s on the same stream (in the middle they pause), a held finger plays at 2× (kept when slid up), a drag scrubs, the right side sets the volume, the lock leaves only the tap', async ({
     page,
   }) => {
     test.skip(test.info().project.name === 'webkit-iphone', 'Safari on the web refuses the progressive file');
@@ -1048,6 +1098,45 @@ test.describe('Player gestures on a phone', () => {
     await touch('touchEnd');
     await expect.poll(async () => (await video()).rate).toBe(1);
     await expect(page.getByTestId('player-fast')).toHaveCount(0);
+    // Held and slid up: 2× stays after the finger lifts; a tap on its pill ends it.
+    await touch('touchStart', W / 2, H / 2);
+    await expect.poll(async () => (await video()).rate).toBe(2);
+    for (let i = 1; i <= 4; i++) await touch('touchMove', W / 2, H / 2 - 20 * i);
+    await expect(page.getByTestId('player-fast')).toContainText('2× kept');
+    await touch('touchEnd');
+    await page.waitForTimeout(300);
+    expect((await video()).rate).toBe(2);
+    await shot(page, 'player-gesture-fast-kept', false);
+    await page.getByTestId('player-fast').tap();
+    await expect.poll(async () => (await video()).rate).toBe(1);
+    await expect(page.getByTestId('player-fast')).toHaveCount(0);
+
+    // A double tap in the middle pauses (the HUD stays up while paused); its play button plays again.
+    await page.touchscreen.tap(W / 2, H / 2);
+    await page.touchscreen.tap(W / 2, H / 2);
+    await expect.poll(() => page.evaluate(() => document.querySelector('video')!.paused)).toBe(true);
+    await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '1');
+    await page.waitForTimeout(500);
+    await page.getByTestId('player-playpause').tap();
+    await expect.poll(() => page.evaluate(() => document.querySelector('video')!.paused)).toBe(false);
+    await hudHidden();
+
+    // A horizontal drag scrubs: where it goes shows while the finger moves, one seek when it lifts, the same stream.
+    await page.evaluate(() => {
+      const v = document.querySelector('video')!;
+      v.currentTime = 2;
+    });
+    await page.waitForTimeout(300);
+    const t3 = (await video()).t;
+    await touch('touchStart', W * 0.3, H * 0.6);
+    for (let i = 1; i <= 5; i++) await touch('touchMove', W * 0.3 + (W * 0.3 * i) / 5, H * 0.6);
+    await expect(page.getByTestId('player-scrub-by')).toHaveText('+0:06');
+    await shot(page, 'player-gesture-scrub', false);
+    expect((await video()).t).toBeLessThan(t3 + 2); // nothing seeks while the finger moves
+    await touch('touchEnd');
+    await expect(page.getByTestId('player-scrub')).toHaveCount(0);
+    await expect.poll(async () => (await video()).t).toBeGreaterThan(t3 + 5);
+    expect((await video()).src).toBe(src);
 
     // A slide down on the right: the volume, with its level; the left (brightness) does nothing in a browser.
     await touch('touchStart', W * 0.8, H * 0.3);
@@ -1084,7 +1173,7 @@ test.describe('Player gestures on a phone', () => {
     expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
   });
 
-  test('@phone a live channel: a double tap only shows or hides the HUD; with no video volume (iOS browsers) a slide shows nothing; locked, Back and OK only show "Tap to unlock"', async ({
+  test('@phone a live channel: a double tap only shows or hides the HUD; a swipe zaps; with no video volume (iOS browsers) a slide shows nothing; locked, Back and OK only show "Tap to unlock"', async ({
     page,
   }) => {
     test.skip(test.info().project.name === 'webkit-iphone', 'touches go through CDP (Chromium)');
@@ -1129,6 +1218,16 @@ test.describe('Player gestures on a phone', () => {
     // (a channel's player may chase the live edge at 1.2×, never 2×)
     expect(await page.evaluate(() => document.querySelector('video')!.playbackRate)).toBeLessThan(2);
 
+    // A swipe to the left: the next channel, opened once the one that plays has closed.
+    const opens = (await stats()).streamOpens;
+    await touch('touchStart', W * 0.7, H * 0.5);
+    for (let i = 1; i <= 5; i++) await touch('touchMove', W * 0.7 - (W * 0.3 * i) / 5, H * 0.5);
+    await touch('touchEnd');
+    await expect.poll(async () => (await stats()).streamOpens).toBe(opens + 1);
+    await expectVideoPlays(page, 1);
+    const zapped = await src();
+    expect(zapped).not.toBe(first);
+
     // Locked, Back and OK do nothing but show "Tap to unlock".
     await page.touchscreen.tap(W / 2, H / 2);
     await expect(hud).toHaveCSS('opacity', '1');
@@ -1146,7 +1245,7 @@ test.describe('Player gestures on a phone', () => {
     await page.getByTestId('player-unlock').tap();
     await expect(hud).toHaveCSS('opacity', '1');
 
-    expect(await src()).toBe(first);
+    expect(await src()).toBe(zapped);
     expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
   });
 });
@@ -1169,12 +1268,12 @@ async function openShowWithSeasons(page: Page): Promise<void> {
 /** The mock's episodes last 20 s: paused (as a user may pause to browse), the one that plays does not end meanwhile. */
 const pause = (page: Page): Promise<void> => page.evaluate(() => document.querySelector('video')!.pause());
 
-/** The HUD's button `id` by remote: paused, the HUD stays with the focus on the bar; Down goes to the buttons, Right
+/** The HUD's button `id` by remote: paused, the HUD stays with the focus on the bar; Up goes to the icons, Right
  *  to `id`. */
 async function focusHudButton(page: Page, id: string): Promise<void> {
   await expect(page.getByTestId('player-position')).toBeVisible();
   await expect.poll(() => focusedTestId(page)).toBe('player-position');
-  await press(page, 'ArrowDown', 1, 300);
+  await press(page, 'ArrowUp', 1, 300);
   for (let i = 0; i < 5 && (await focusedTestId(page)) !== id; i++) await press(page, 'ArrowRight', 1, 300);
   expect(await focusedTestId(page)).toBe(id);
 }

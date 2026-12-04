@@ -42,6 +42,9 @@ export interface PlayerStrings {
   live: string;
   opening: string;
   paused: string;
+  /** a11y of the time at the bar's end: what it shows now (a tap switches). */
+  remaining: string;
+  length: string;
   nextAt: string;
   /** While a film or an episode is paused: the clock time it ends if played on. */
   endsAt: string;
@@ -63,6 +66,9 @@ export interface PlayerStrings {
   /** Touch gestures: a double tap's seconds ({n}, signed), the held speed, the slides, the lock. */
   seconds: string;
   fast: string;
+  /** While 2× is held: how to keep it; kept: how to end it. */
+  fastHint: string;
+  fastKept: string;
   brightness: string;
   volume: string;
   lock: string;
@@ -107,6 +113,8 @@ export const strings: Dict<PlayerStrings> = {
     live: 'Live',
     opening: 'Opening',
     paused: 'Paused',
+    remaining: 'Time left',
+    length: 'Length',
     nextAt: 'Next at {t}',
     endsAt: 'Ends at {t}',
     noGuide: 'No programme information',
@@ -124,6 +132,8 @@ export const strings: Dict<PlayerStrings> = {
     previous: 'Back to {name}',
     seconds: '{n} s',
     fast: '2× speed',
+    fastHint: 'Slide up to keep',
+    fastKept: '2× kept · tap to end',
     brightness: 'Brightness',
     volume: 'Volume',
     lock: 'Lock the screen',
@@ -209,6 +219,8 @@ export const strings: Dict<PlayerStrings> = {
     live: 'Diretta',
     opening: 'Avvio in corso',
     paused: 'In pausa',
+    remaining: 'Tempo rimanente',
+    length: 'Durata',
     nextAt: 'Dopo, alle {t}',
     endsAt: 'Finisce alle {t}',
     noGuide: 'Nessuna informazione sul programma',
@@ -226,6 +238,8 @@ export const strings: Dict<PlayerStrings> = {
     previous: 'Torna a {name}',
     seconds: '{n} s',
     fast: 'Velocità 2×',
+    fastHint: 'Scorri su per mantenerla',
+    fastKept: '2× fissa · tocca per tornare',
     brightness: 'Luminosità',
     volume: 'Volume',
     lock: 'Blocca lo schermo',
