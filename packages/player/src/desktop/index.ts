@@ -90,8 +90,9 @@ function MpvView(p: MpvProps) {
       };
       const mine = (id: number) => id === me.id;
       on(s.state, (id, state) => mine(id) && ev.current.onState({ nativeEvent: { state } }));
-      on(s.failure, (id, kind, status) =>
-        mine(id) && ev.current.onFailure({ nativeEvent: status ? { kind, status } : { kind } }),
+      on(
+        s.failure,
+        (id, kind, status) => mine(id) && ev.current.onFailure({ nativeEvent: status ? { kind, status } : { kind } }),
       );
       on(s.time, (id, seconds) => mine(id) && ev.current.onTime({ nativeEvent: { seconds } }));
       on(s.duration, (id, seconds) => mine(id) && ev.current.onDuration({ nativeEvent: { seconds } }));
@@ -119,9 +120,7 @@ function MpvView(p: MpvProps) {
     const place = (): void => {
       const el = box.current;
       const r = el?.getBoundingClientRect();
-      void call((s) =>
-        r && !hidden(flat(p.style)) ? s.place(r.left, r.top, r.width, r.height) : s.place(0, 0, 0, 0),
-      );
+      void call((s) => (r && !hidden(flat(p.style)) ? s.place(r.left, r.top, r.width, r.height) : s.place(0, 0, 0, 0)));
     };
     place();
     const ro = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(place);

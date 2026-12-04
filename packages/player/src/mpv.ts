@@ -241,7 +241,6 @@ function Video(p: VideoProps & { MpvView: ComponentType<MpvProps> }) {
   });
 }
 
-
 export function mpvVideo(MpvView: ComponentType<MpvProps>): NativeVideo {
   return {
     Video: (p: VideoProps) => createElement(Video, { ...p, MpvView }),

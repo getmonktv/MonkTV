@@ -5,6 +5,7 @@
 ```
 apps/web           Vite shell: web, Tizen, webOS, VIDAA.
 apps/native        Expo shell: Android phone/tablet/TV, iPhone/iPad, Apple TV.
+apps/desktop       Qt shell: Windows, macOS, Linux. The web app's `desktop` build in Qt WebEngine over libmpv.
 packages/app       Shared screens and state. React + React Native primitives (react-native-web on web/TV).
 packages/player    The only way to play. Owns the one-connection rule. Web and native engines behind one API.
 packages/sources   One Source interface: Xtream, M3U, Stalker, Jellyfin, Stremio add-ons. Credentials, indexes, XMLTV,
@@ -356,6 +357,33 @@ VIDAA has no packaged apps: the TV opens a URL, so `dist/vidaa` (the same Chromi
 is `Hisense_Exit`) is served over http:// on the user's network (`serve:vidaa` or any static server), never by us.
 Packages: `pnpm --filter @monktv/web package:tizen <out.wgt>` (Tizen CLI and a Samsung certificate profile) and
 `package:webos <out.ipk>` (`ares-package`).
+
+## Desktop
+
+`apps/desktop` (C++, Qt 6 Quick + WebEngine + WebChannel, libmpv, FFmpeg's libavformat): the `desktop` build of the
+web app (ES modules, from `file://` inside the app, with remote URLs allowed as the TV apps have them; browser rules
+otherwise, so no Stalker) in a `WebEngineView` with a see-through background over an OpenGL item where libmpv draws
+(its render API), as Plex, Jellyfin Desktop and Stremio 4 do. Chromium cannot decode HEVC, AC3 or DTS and MKV, and
+nothing may transcode, so the picture is mpv's. Measured 4 Dec 2026 on an M-series Mac before choosing: Electron 39 with
+the same page starts faster (0.9 s against 1.8 s), is smaller (256 MB before mpv) and uses more memory (414 MB against
+~340 MB), but cannot put mpv's picture under its page on every system (a native view per OS, no transparency over a
+child window on Windows); `tauri-plugin-libmpv` is tested on Windows only. Qt's scene graph composes both everywhere.
+
+- The page reaches the one player over Qt WebChannel (`window.__monktvShell`, `apps/desktop/src/Player.h`). The
+  player package's `desktop` entry is the native engine with the iPhone's mpv driver (`player/src/mpv.ts`): the shell
+  mirrors the iOS module (`Player.cpp` ≈ `MpvPlayerView` + `MpvCore`, `HttpSource.cpp` ≈ `HttpSource.swift`): the open
+  closes whatever is open and waits for mpv's end of file and the source's last request (3 s, else `stillOpen`), a
+  progressive file is read one request at a time to where its first redirect led, an HLS master is read and closed
+  before mpv opens one variant (a separate audio playlist is refused), mpv never reconnects or retries.
+- `underPage` (player): the picture is under the page, so the app paints no background of its own and the
+  VideoSurface paints the ink around the picture's box (an outer `box-shadow`); the box's place goes to the shell.
+- Platform `desktop`: the DOM platform with a see-through page (`clearPage`), browser keys, Wake Lock and gamepads
+  (`dom/gamepad.ts`: the standard mapping as key events). No trailers (YouTube refuses a `file://` page).
+- One instance (a lock file): a second copy would be a second player. A minimized window hides the page, so the
+  stream closes. The page's console is not logged. Storage is the WebEngine profile `MonkTV` in the user's app data.
+- macOS: `apps/desktop/scripts/app.sh <dir>` (Homebrew Qt and mpv; macdeployqt; ad-hoc signed). Windows (MSVC Qt,
+  shinchiro's libmpv, BtbN's LGPL FFmpeg; zip) and Linux (AppImage): `.github/workflows/desktop.yml`, by hand.
+  `MONKTV_DESKTOP_PAGE` loads another page (a dev server), `QTWEBENGINE_REMOTE_DEBUGGING=<port>` opens DevTools.
 
 ## Tooling
 
