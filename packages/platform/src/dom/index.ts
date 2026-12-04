@@ -1,6 +1,6 @@
 // The platform of the DOM targets (web, Tizen, webOS). They differ only in what `DomTarget` holds.
 import { PLAIN, keyHub, signal } from '../common';
-import type { Appearance, Look, Platform, Speech } from '../types';
+import type { Appearance, Look, PhoneInput, Platform, Speech } from '../types';
 import { toKey, type KeyMap } from './keys';
 import { createAnimation } from './motion';
 import { browserStorage } from './storage';
@@ -27,6 +27,8 @@ export interface DomTarget {
   look?: Look;
   /** Speech to text (the web's `dom/speech`); TVs have none. */
   speech?: Speech | undefined;
+  /** The dev server's stand-in for the browser tests (web.ts); no DOM build has one. */
+  phoneInput?: PhoneInput;
 }
 
 const hasDom = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -167,6 +169,7 @@ export function domPlatform(t: DomTarget) {
     look: t.look ?? PLAIN,
     locale: (hasDom && navigator.language) || 'en',
     webSecurity: true,
+    ...(t.phoneInput ? { phoneInput: t.phoneInput } : {}),
     listScroll: {},
     fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, init),
     ...browserStorage(),

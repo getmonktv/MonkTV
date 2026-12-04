@@ -35,6 +35,7 @@ import {
   FocusGroup,
   Focusable,
   Icon,
+  PhoneInput,
   Poster,
   posterOf,
   PosterGrid,
@@ -652,6 +653,23 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       onVoice={onVoice}
     />
   );
+  // Android TV: the query typed on a phone is searched as if submitted here.
+  const phone = platform.phoneInput ? (
+    <View style={{ flexDirection: 'row', marginBottom: u.px(24) }}>
+      <PhoneInput
+        title={t.title}
+        fields={[{ id: 'q', label: t.placeholder }]}
+        onValues={(v) => {
+          const q = (v.q ?? '').trim();
+          if (!q) return;
+          onChangeText(q);
+          textNow.current = q;
+          onSubmit();
+        }}
+        focusKey="search-phone"
+      />
+    </View>
+  ) : null;
   const recentList = recents.length ? (
     <View testID="search-recent">
       <Text variant="heading" accessibilityRole="header" style={st.head}>
@@ -893,6 +911,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
           >
             {heading}
             {field}
+            {phone}
             {!query ? recentList : sections}
           </ScrollPage>
         </View>

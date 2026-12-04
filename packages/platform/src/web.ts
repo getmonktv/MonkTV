@@ -1,6 +1,7 @@
 // Browsers and desktop. A tab cannot close itself: the browser's Back is the app's Back, and leaves only from the exit
 // prompt.
-import type { Platform } from './types';
+import { phonePage, phoneValues, qrPath } from './phone-page';
+import type { PhoneInput, Platform } from './types';
 import { domPlatform, lookFromQuery, wakeLock } from './dom';
 import { WEB_KEYS } from './dom/keys-web';
 import { speech } from './dom/speech';
@@ -13,7 +14,36 @@ const devLook =
     ? lookFromQuery(new URLSearchParams(location.search).get('look'))
     : undefined;
 
+/** Under the dev server only: `?phone=1` stands in for Android TV's phone input, for the browser tests. The page is the
+ *  real one (`window.__monktvPhone.page`); `answer(body)` is the phone's POST (false: no code is open). */
+function devPhone(): PhoneInput {
+  const w = window as unknown as { __monktvPhone?: unknown };
+  return {
+    open(form, onValues) {
+      const url = 'http://192.168.1.20:41234/dev-one-time-token';
+      let open = true;
+      w.__monktvPhone = {
+        url,
+        page: phonePage(form),
+        answer(body: string): boolean {
+          if (!open) return false;
+          open = false;
+          onValues(phoneValues(form, body) ?? {});
+          return true;
+        },
+      };
+      return Promise.resolve({ url, qr: qrPath(url), close: () => void (open = false) });
+    },
+  };
+}
+const phone =
+  typeof __MONKTV_DEV_LOOK__ !== 'undefined' &&
+  __MONKTV_DEV_LOOK__ &&
+  typeof location !== 'undefined' &&
+  new URLSearchParams(location.search).get('phone') === '1';
+
 const dom = domPlatform({
+  ...(phone ? { phoneInput: devPhone() } : {}),
   name: 'web',
   ...(devLook ? { look: devLook } : {}),
   isTV: false,

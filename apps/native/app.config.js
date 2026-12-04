@@ -9,12 +9,14 @@ const NAVY = '#182E5A';
 
 // expo-video plays trailers on iPhone and iPad only (packages/player/src/native/clip.ios.ts). Android plays them in
 // react-native-video, its streams' engine: no second Media3 (expo-video pins another version), so Gradle never links it
-// (an Expo module: react-native.config.js cannot leave it out).
-function withoutExpoVideo(config) {
+// (an Expo module: react-native.config.js cannot leave it out). The phone input's server (@monktv/platform's Android
+// module) is linked into TV builds only.
+function withAndroidExcludes(config) {
+  const out = ['expo-video', ...(tv ? [] : ['@monktv/platform'])].map((m) => `'${m}'`).join(', ');
   return withSettingsGradle(config, (c) => {
     const at = 'expoAutolinking.useExpoModules()';
     if (!c.modResults.contents.includes(at)) throw new Error(`settings.gradle has no ${at}`);
-    c.modResults.contents = c.modResults.contents.replace(at, `expoAutolinking.exclude = ['expo-video']\n${at}`);
+    c.modResults.contents = c.modResults.contents.replace(at, `expoAutolinking.exclude = [${out}]\n${at}`);
     return c;
   });
 }
@@ -118,7 +120,7 @@ module.exports = {
     ['expo-secure-store', { configureAndroidBackup: true }],
     // No white strip behind the navigation buttons; `light` = light buttons.
     ['expo-navigation-bar', { enforceContrast: false, style: 'light' }],
-    withoutExpoVideo,
+    withAndroidExcludes,
     withReactNativeDir,
   ],
 };

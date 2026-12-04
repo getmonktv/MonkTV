@@ -39,7 +39,13 @@ const TRAILERS = [
   ['react-native-webview', /RNCWebView/],
   ['trailer extraction', /youtubei\/v1\/player/],
 ];
+// Typing a form on a phone: Android TV builds only (packages/platform/src/phone-page.ts, native/phone-input.ts).
+const PHONE_INPUT = [
+  ['phone input page', /var inputs=C\.fields/],
+  ['phone input module', /MonkPhoneInput/],
+];
 const NATIVE_ONLY = [
+  ...PHONE_INPUT,
   ...NATIVE_MARK,
   ...TRAILERS,
   ['expo-video', /ExpoVideo/],
@@ -86,7 +92,7 @@ for (const t of ['web', 'tizen', 'webos']) {
 
 // The native bundles (apps/native: pnpm native:export): no web engines, no DOM storage, no TV web APIs. Phones and
 // tablets carry trailers; the TV build (dist/tv) none, since it links neither the WebView nor a trailer player and
-// installs on phones too.
+// installs on phones too. Only the TV build types forms on a phone.
 const NATIVE_DIST = resolve(root, 'apps/native/dist');
 const NATIVE_DENY = [
   ['hls.js', /hls\.js/],
@@ -111,8 +117,8 @@ if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
       console.error(`FAIL native ${name}: no export (pnpm native:export)`);
       continue;
     }
-    const own = [...NATIVE_MARK, ...(name === 'tv' ? [] : TRAILERS), ...(name === 'ios' ? APPLE : [])];
-    const deny = [...NATIVE_DENY, ...(name === 'ios' ? [] : APPLE), ...(name === 'tv' ? TRAILERS : [])];
+    const own = [...NATIVE_MARK, ...(name === 'tv' ? PHONE_INPUT : TRAILERS), ...(name === 'ios' ? APPLE : [])];
+    const deny = [...NATIVE_DENY, ...(name === 'ios' ? [] : APPLE), ...(name === 'tv' ? TRAILERS : PHONE_INPUT)];
     const errs = [];
     let all = '';
     for (const f of readdirSync(at).filter((x) => x.endsWith('.hbc') || x.endsWith('.js'))) {

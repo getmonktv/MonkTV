@@ -11,7 +11,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import * as SystemUI from 'expo-system-ui';
 import { decode, encode, signal } from '../common';
-import type { Appearance, Kv, Look, Platform } from '../types';
+import type { Appearance, Kv, Look, PhoneInput, Platform } from '../types';
 import { createAnimation } from './motion';
 import { chunkedSecrets } from './secrets';
 import { speech } from './speech';
@@ -87,6 +87,15 @@ function applyAppearance(a: Appearance): void {
 
 let launched = false;
 
+/** Inlined by Metro (apps/native/metro.config.js): '1' in TV builds (EXPO_TV=1), '0' in the others. */
+declare const process: { env: { EXPO_PUBLIC_TV?: string } };
+/** Typing a form on a phone: only TV builds carry it (the bundles of the others drop the import), and only a TV shows
+ *  it (the TV build installs on phones too). */
+const phoneInput: PhoneInput | undefined =
+  process.env.EXPO_PUBLIC_TV === '1' && RN.isTV && RN.OS === 'android'
+    ? { open: (form, onValues) => import('./phone-input').then((m) => m.phoneInput?.open(form, onValues)) }
+    : undefined;
+
 export const platform = {
   name: RN.isTV ? `${RN.OS}-tv` : RN.OS,
   isTV: RN.isTV,
@@ -100,6 +109,7 @@ export const platform = {
     }
   })(),
   webSecurity: false,
+  ...(phoneInput ? { phoneInput } : {}),
   listScroll: { keyboardShouldPersistTaps: 'handled', keyboardDismissMode: 'on-drag' },
   // Unlike React Native's own, expo's fetch streams the response body.
   fetch: expoFetch as unknown as typeof fetch,

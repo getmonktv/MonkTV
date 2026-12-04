@@ -21,3 +21,6 @@ fixtures/iptv/out/
 *.p12
 *.keystore
 *.jks
+
+# Gradle output of the native modules
+**/android/build/

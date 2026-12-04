@@ -11,7 +11,7 @@ import { platform } from '../../platform';
 import { useStrings } from '../../i18n';
 import { nav } from '../../nav';
 import { sources, useSources } from '../../state';
-import { Button, Header, Line, ScrollPage, Text, TextField, color, setFocus, toast, veil } from '../../ui';
+import { Button, Header, Line, PhoneInput, ScrollPage, Text, TextField, color, setFocus, toast, veil } from '../../ui';
 import type { IconName, TextFieldHandle } from '../../ui';
 import { useFrame, useInitialFocus } from '../../shell/screen';
 import { Actions, Page, after } from './controls';
@@ -246,6 +246,31 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
         }}
       />
     );
+  const title = entry ? t.editLink : link ? t.addTitle : t.kindName[k];
+  // Android TV: the fields on the page, typed on a phone; what it sends fills them, and Add stays the user's.
+  const phone = platform.phoneInput ? (
+    <PhoneInput
+      title={title}
+      fields={order.map((f) => ({
+        id: f,
+        label: f === 'url' ? urlLabel : f === 'epg' ? t.guide : label(f),
+        ...(f === 'pass' ? { secret: true } : {}),
+        ...(f === 'url' || f === 'epg' ? { url: true } : {}),
+      }))}
+      onValues={(v) => {
+        setForm((f) => ({ ...f, ...v }));
+        setError(undefined);
+        if (v.url !== undefined && busy) {
+          ctl.current?.abort();
+          setBusy(false);
+        }
+        after(() => {
+          void setFocus('add-go');
+        });
+      }}
+      focusKey="add-phone"
+    />
+  ) : null;
   const column = { paddingHorizontal: u.gutter, maxWidth: u.stacked ? undefined : u.px(1000) + 2 * u.gutter };
   return (
     <View style={{ flex: 1 }} testID="screen-settings">
@@ -257,7 +282,7 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
         testID="settings-form"
       >
         <View style={column}>
-          <Header close title={entry ? t.editLink : link ? t.addTitle : t.kindName[k]} onBack={close} />
+          <Header close title={title} onBack={close} />
         </View>
         <ScrollPage contentStyle={[column, { paddingTop: u.stacked ? 12 : u.px(24), paddingBottom: gap * 2 }]}>
           <TextField
@@ -348,6 +373,7 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
               <Actions>
                 {go}
                 {guideAdd}
+                {phone}
               </Actions>
             </View>
           )}

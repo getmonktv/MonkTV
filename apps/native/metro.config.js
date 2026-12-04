@@ -23,9 +23,10 @@ else
 const embed = process.env.MONKTV_TRAILER_EMBED === '1';
 if (embed) process.env.EXPO_PUBLIC_TRAILER_EMBED = '1';
 // TV builds (EXPO_TV=1) link neither the WebView nor the trailer player, and install on phones too: the bundle knows it
-// is a TV build, not only the device (packages/player/src/native/index.ts).
+// is a TV build, not only the device (packages/player/src/native/index.ts). Set either way: a switch left unset is not
+// inlined, and the code behind it would stay in the bundle (the phone input of packages/platform/src/native/index.ts).
 const tv = process.env.EXPO_TV === '1';
-if (tv) process.env.EXPO_PUBLIC_TV = '1';
+process.env.EXPO_PUBLIC_TV = tv ? '1' : '0';
 
 const config = getDefaultConfig(__dirname);
 // The key and the switches are inlined when a file is transformed: a cache made without them (or with them) must not

@@ -55,6 +55,7 @@ export { Card, cardSize, type CardItem, type CardShape, type CardProps } from '.
 export { Row, rowHeight, type RowProps } from './Row';
 export { PosterGrid, createListFocus, type ListFocus, type PosterGridProps, type GridCellArgs } from './PosterGrid';
 export { TextField, type TextFieldHandle, type TextFieldProps } from './TextField';
+export { PhoneInput, type PhoneInputProps } from './PhoneInput';
 export { Sheet, Dialog } from './Sheet';
 export { Portal, LayerHost, useLayerOpen } from './Layer';
 export { Header, BackButton, ChromeButton, type HeaderProps } from './Header';

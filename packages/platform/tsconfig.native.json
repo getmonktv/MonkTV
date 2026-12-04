@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "jsx": "react-jsx", "lib": ["ES2020"], "customConditions": ["react-native"] },
-  "include": ["src/native", "src/types.ts", "src/common.ts"]
+  "include": ["src/native", "src/types.ts", "src/common.ts", "src/phone-page.ts"]
 }

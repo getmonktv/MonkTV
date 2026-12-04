@@ -247,7 +247,39 @@ export interface Speech {
   ): SpeechSession;
 }
 
+/** A TV form typed on a phone: the page shows `fields`, empty (no value leaves the TV), in the app's words. */
+export interface PhoneForm {
+  title: string;
+  fields: readonly { id: string; label: string; secret?: boolean; url?: boolean }[];
+  /** The page's wording: what to do, its button, and what it says once the TV has the values or not. */
+  texts: { hint: string; send: string; sent: string; failed: string };
+}
+
+/** The phone side of a form, open: its address and that address as a QR code (an SVG path, one unit a module). */
+export interface PhoneSession {
+  url: string;
+  qr: { size: number; path: string };
+  /** Stops the page's server. Idempotent. */
+  close(): void;
+}
+
+/**
+ * A form filled from a phone on the same network. A server of the device answers only on its local network address, at
+ * a random one-time path, only while the session is open; it serves the page and takes one answer, then stops. The
+ * values are never logged.
+ */
+export interface PhoneInput {
+  /** Starts the page (closing any other); undefined when the device has no local network address or no free port.
+   *  `onValues` gets the fields the phone filled, by id, once: empty when the answer filled none. */
+  open(
+    form: PhoneForm,
+    onValues: (values: Readonly<Record<string, string>>) => void,
+  ): Promise<PhoneSession | undefined>;
+}
+
 export interface Platform {
+  /** Typing a form on a phone: Android TV builds on a TV only, where typing with a remote is slow. */
+  readonly phoneInput?: PhoneInput;
   /** For display and diagnostics only. Never branch on it. */
   readonly name: string;
   /** TV-style device: remote control, 10-foot UI, no touch. */

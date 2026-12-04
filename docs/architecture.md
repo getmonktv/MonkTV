@@ -64,6 +64,18 @@ Only by **package export conditions**, never by runtime checks on the platform o
   to the card that took its place.
 - **Adding a source** starts with its kind (Xtream, M3U, Stalker, Jellyfin, Stremio, or any link):
   `SourceInput.kind` limits detection to that kind; "any link" detects every kind.
+- **Type on your phone** (Android TV builds on a TV only: `platform.phoneInput`, undefined everywhere else): the add
+  form and Search offer a button that opens a QR code of `http://<TV's LAN IPv4>:<free port>/<128-bit one-time
+  token>`. While the dialog is open a tiny HTTP server of the TV (`packages/platform/android`, Kotlin, no library)
+  listens on that private address only, answers only that path and private, link-local or loopback peers, serves the
+  page (`phone-page.ts`: the field labels, never a value, so no link or sign-in leaves the TV) and takes one POST of
+  JSON values (64 KB at most; a connection gets 5 s in all; a request already accepted when the code closes is
+  refused; the answer carries its server's address, so an older code's answer never fills a newer form), then stops.
+  The phone's Send is off until a field is filled; an answer that fills nothing changes nothing. The values fill the TV's fields; the user still presses Add (Search searches
+  at once). The dialog, and with it the server, closes on Back, after the answer, after 10 min, or when the app is
+  hidden. Nothing is logged; the LAN leg is plain HTTP, like ARVIO's. The QR is drawn as one SVG path (`uqr`). Only the
+  TV bundle carries the page and the module (`EXPO_PUBLIC_TV`, `tests/build-contents.mjs`); phone builds do not link
+  the Kotlin (app.config.js). The dev server's `?phone=1` stands in for it in `phone-input.spec.ts`.
 - **Titles that no catalog knows** (home videos, provider-only series) are not shown.
 - **User state** (progress, watched, favourites, last used `{sourceId, key, group}`, taken off Continue watching until
   played again) is owned by the app, keyed by
