@@ -17,12 +17,15 @@ const SEASONS: Dict<{ one: string; other: string }> = {
 export const Facts = memo(function Facts({
   title,
   detail,
+  imdb,
   center,
   genres = 3,
   testID,
 }: {
   title: Title;
   detail: TitleDetail | undefined;
+  /** IMDb's score: its badge, in place of the catalog's star rating. */
+  imdb?: number | undefined;
   center?: boolean;
   genres?: number;
   testID?: string;
@@ -47,7 +50,25 @@ export const Facts = memo(function Facts({
       }}
       testID={testID}
     >
-      {title.rating ? (
+      {imdb ? (
+        <View style={[item, { flexDirection: 'row', alignItems: 'center' }]} testID="facts-imdb">
+          <View
+            style={{
+              backgroundColor: '#F5C518',
+              borderRadius: u.stacked ? 3 : u.px(5),
+              paddingHorizontal: u.stacked ? 4 : u.px(7),
+              marginRight: u.stacked ? 5 : u.px(8),
+            }}
+          >
+            <Text variant="caption" style={{ color: '#000000', fontWeight: '800' }}>
+              IMDb
+            </Text>
+          </View>
+          <Text variant="caption" style={{ fontWeight: '700' }}>
+            {formatNumber(imdb, lang, 1)}
+          </Text>
+        </View>
+      ) : title.rating ? (
         <Text
           variant="caption"
           style={[item, { fontWeight: '700' }]}

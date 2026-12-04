@@ -166,6 +166,8 @@ export function createCinemeta(language: string): Catalog {
   }
 
   return {
+    // A Cinemeta title's rating is IMDb's.
+    imdbRating: (t: Title) => Promise.resolve(t.rating),
     attribution: /^it([-_]|$)/i.test(language) ? ATTRIBUTION.it : ATTRIBUTION.en,
     ready: () => Promise.resolve(),
     rows(type) {

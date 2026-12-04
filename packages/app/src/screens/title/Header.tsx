@@ -3,6 +3,7 @@
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Title, TitleDetail } from '@monktv/catalog';
+import { useImdbRating } from '../../state';
 import { useLang } from '../../i18n';
 import {
   Button,
@@ -106,6 +107,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
   const u = frame.u;
   const t = strings[useLang()];
   const d = detail && detail.id === title.id ? detail : undefined;
+  const imdb = useImdbRating(d ?? title);
   const logo = d?.logo;
   const overview = d?.overview || title.overview;
   const trailerLabel = trailer === 'muted' ? t.soundOn : trailer === 'sound' ? t.soundOff : t.trailer;
@@ -142,7 +144,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
             {name}
           </Logo>
         </View>
-        <Facts title={d ?? title} detail={d} testID="title-facts" />
+        <Facts title={d ?? title} detail={d} imdb={imdb} testID="title-facts" />
         <FocusGroup focusKey="title-actions" {...actions}>
           <Button primary icon="play" label={playLabel} focusKey="title-play" onPress={p.onPlay} testID="title-play" />
           {p.onStartOver ? (
@@ -227,7 +229,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
             {name}
           </Logo>
         </View>
-        <Facts title={d ?? title} detail={d} testID="title-facts" />
+        <Facts title={d ?? title} detail={d} imdb={imdb} testID="title-facts" />
         <View style={{ minHeight: (u.type.body.lineHeight as number) * 4 }}>
           {overview ? (
             <Text variant="body" numberOfLines={4} testID="title-overview">

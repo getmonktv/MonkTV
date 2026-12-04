@@ -1,6 +1,8 @@
 // App state: settings, sources, user data and the catalog. Hooks select a slice, so a screen re-renders only when it changes.
+import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
-import { getAccounts, profiles, settings, sources, user } from './app';
+import type { Title } from '@monktv/catalog';
+import { getAccounts, getCatalog, profiles, settings, sources, user } from './app';
 import { currentOf, type Profile, type ProfilesState } from './profiles';
 import type { Settings } from './settings';
 import type { SourcesState } from './sources';
@@ -82,4 +84,36 @@ export function useAdultShown(): boolean {
 /** The Trakt and SIMKL accounts (none: the build has no keys for them). */
 export function useAccounts<T>(selector: (s: AccountsState) => T): T {
   return useStore(getAccounts(), selector);
+}
+
+/** IMDb scores already asked for this session, by title id and IMDb id when known (null: IMDb has none). */
+const imdbScores = new Map<string, number | null>();
+/** The title's IMDb score (as ARVIO's badge), asked once the title has stayed for a moment (never during a held key);
+ *  undefined until known or when IMDb has none. */
+export function useImdbRating(t: Title | undefined): number | undefined {
+  // The detail brings the IMDb id: asked again with it.
+  const key = t ? `${t.id}|${t.imdb ?? ''}` : '';
+  const known = t ? imdbScores.get(key) : undefined;
+  const [score, setScore] = useState<number | undefined>(known ?? undefined);
+  useEffect(() => {
+    if (!t) return setScore(undefined);
+    const kept = imdbScores.get(key);
+    if (kept !== undefined) return setScore(kept ?? undefined);
+    setScore(undefined);
+    const ctl = new AbortController();
+    const wait = setTimeout(() => {
+      getCatalog()
+        .imdbRating(t, ctl.signal)
+        .then((v) => {
+          imdbScores.set(key, v ?? null);
+          if (!ctl.signal.aborted) setScore(v);
+        })
+        .catch(() => undefined);
+    }, 400);
+    return () => {
+      clearTimeout(wait);
+      ctl.abort();
+    };
+  }, [key]);
+  return score;
 }

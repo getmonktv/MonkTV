@@ -105,6 +105,9 @@ export interface Catalog {
   genreRows(type: MediaType, signal: AbortSignal): Promise<Row[]>;
   /** Accepts every id form either provider produces ('tmdb:movie:603', 'tmdb:tv:1399', 'imdb:tt0133093'). */
   title(id: string, signal: AbortSignal): Promise<TitleDetail>;
+  /** The title's IMDb score (0..10) from Cinemeta, by its IMDb id (as ARVIO); undefined when IMDb has none. Only the
+   *  catalog's ids are sent. Cached. */
+  imdbRating(t: Title, signal: AbortSignal): Promise<number | undefined>;
   episodes(id: string, season: number, signal: AbortSignal): Promise<Episode[]>;
   /** Titles of one type when `type` is given, else of both. */
   search(query: string, signal: AbortSignal, type?: MediaType): Promise<Title[]>;

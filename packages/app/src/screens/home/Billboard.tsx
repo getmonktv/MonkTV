@@ -5,6 +5,7 @@ import { memo, useLayoutEffect, useRef, type ReactElement, type ReactNode } from
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { Gradient } from '../../platform';
 import type { Title, TitleDetail } from '@monktv/catalog';
+import { useImdbRating } from '../../state';
 import { useLang } from '../../i18n';
 import {
   Button,
@@ -69,6 +70,7 @@ export const Billboard = memo(function Billboard({
   const u = frame.u;
   const t = strings[useLang()];
   const d = detail && title && detail.id === title.id ? detail : undefined;
+  const imdb = useImdbRating(d ?? title);
   const logo = d?.logo;
   const name = title ? (
     <Text
@@ -165,7 +167,7 @@ export const Billboard = memo(function Billboard({
                   {name}
                 </Logo>
               </View>
-              <Facts title={d ?? title} detail={d} center genres={2} testID="home-facts" />
+              <Facts title={d ?? title} detail={d} imdb={imdb} center genres={2} testID="home-facts" />
             </Fade>
           ) : (
             <PhoneSkeleton />
@@ -197,7 +199,7 @@ export const Billboard = memo(function Billboard({
               {name}
             </Logo>
           </View>
-          <Facts title={d ?? title} detail={d} genres={2} testID="home-facts" />
+          <Facts title={d ?? title} detail={d} imdb={imdb} genres={2} testID="home-facts" />
           <View style={{ height: textH, maxWidth: u.px(900), marginBottom: u.px(28) }}>
             {overview ? (
               <Text variant="body" numberOfLines={2} testID="home-overview">

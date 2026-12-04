@@ -176,6 +176,8 @@ const isTitle = (t: Title | undefined): t is Title => !!t;
 export function createTmdb(key: string, language: string): Catalog {
   const get = createGet('TMDB', API, `api_key=${encodeURIComponent(key)}`);
   const mdb = createGet('MDBList', MDBLIST);
+  // IMDb scores, as ARVIO: Cinemeta's meta by IMDb id (no key).
+  const cine = createGet('Cinemeta', 'https://v3-cinemeta.strem.io/');
   // BCP 47 may carry a script or a numeric region ('zh-Hant-TW', 'es-419'); TMDB takes only ISO 639-1 + ISO 3166-1.
   const parts = language.split(/[-_]/);
   const lang = (parts[0] || 'en').toLowerCase();
@@ -390,7 +392,9 @@ export function createTmdb(key: string, language: string): Catalog {
         .sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
       // Someone who wrote and directed a film is credited twice.
       const seen = new Set<string>();
-      const titles = map(works).filter((t) => (!def.type || t.type === def.type) && !seen.has(t.id) && !!seen.add(t.id));
+      const titles = map(works).filter(
+        (t) => (!def.type || t.type === def.type) && !seen.has(t.id) && !!seen.add(t.id),
+      );
       return { name: r.name, titles: slice(titles) };
     }
     const types: MediaType[] = def.of === 'network' ? ['series'] : def.type ? [def.type] : ['movie', 'series'];
@@ -438,7 +442,8 @@ export function createTmdb(key: string, language: string): Catalog {
         def.type,
         `&include_adult=false&${discoverQuery(def, today())}`,
       );
-    if (def.kind === 'tmdb') return { id, title: '', load: async (p, s) => (await tmdbPage(def, p, s)).titles, cached: notKept };
+    if (def.kind === 'tmdb')
+      return { id, title: '', load: async (p, s) => (await tmdbPage(def, p, s)).titles, cached: notKept };
     if (!supports('mdblist')) return undefined;
     // A short page is the last: the pages after it are empty without a request.
     let last = Infinity;
@@ -519,6 +524,23 @@ export function createTmdb(key: string, language: string): Catalog {
         );
     },
     title,
+    async imdbRating(t, signal) {
+      let imdb = t.imdb;
+      if (!imdb && t.tmdb) {
+        const kind = t.type === 'movie' ? 'movie' : 'tv';
+        const ids = await get<{ imdb_id?: string | null }>(`${kind}/${t.tmdb}/external_ids?${lp}`, signal).catch(
+          () => ({}),
+        );
+        imdb = (ids as { imdb_id?: string | null }).imdb_id || undefined;
+      }
+      if (!imdb || !/^tt\d+$/.test(imdb)) return undefined;
+      const r = await cine<{ meta?: { imdbRating?: string | number } | null }>(
+        `meta/${t.type}/${imdb}.json`,
+        signal,
+      ).catch(() => ({ meta: undefined }));
+      const v = parseFloat(String(r.meta?.imdbRating));
+      return v > 0 && v <= 10 ? v : undefined;
+    },
     async episodes(id, season, signal) {
       const [kind, n] = await resolve(id, signal);
       if (kind !== 'tv') return [];
@@ -570,7 +592,9 @@ export function createTmdb(key: string, language: string): Catalog {
       return { titles: await (customRow('preview', def) as Row).load(1, signal) };
     },
     async genres(type, signal) {
-      return (await genreList(kindOf(type), signal)).filter((g) => g.name).map((g): Option => ({ id: g.id, name: g.name as string }));
+      return (await genreList(kindOf(type), signal))
+        .filter((g) => g.name)
+        .map((g): Option => ({ id: g.id, name: g.name as string }));
     },
     async providers(type, signal) {
       if (!country) return [];

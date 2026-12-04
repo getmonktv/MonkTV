@@ -63,6 +63,17 @@ const scroller = (page: Page, to?: number) =>
 test.describe('phone', () => {
   test.use({ ...PHONE, locale: 'it-IT' });
 
+  test("10i. @phone the IMDb score, as ARVIO: its badge in the title page and on Home's billboard", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await expect(page.getByTestId('home-facts').getByTestId('facts-imdb')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('home-facts').getByTestId('facts-imdb')).toContainText(/IMDb\s*\d/);
+    await page.getByTestId('card-home-trending-1').click();
+    await expect(page.getByTestId('title-facts').getByTestId('facts-imdb')).toBeVisible({ timeout: 10_000 });
+    await shot(page, '10i-imdb');
+  });
+
   test('10p. @phone Italian text, cast photos and initials, More like this, the page scrolls to the end', async ({
     page,
   }) => {
