@@ -13,6 +13,8 @@
 // (Live and the Guide keep it in their preview).
 // Touch builds: the picture takes gestures (Gestures.tsx), and a lock button in the header hides the HUD and leaves only
 // the tap, which shows "Tap to unlock" (as does Back) for a few seconds.
+// Over a live channel, Left (or Guide, or the Channels button) opens the channel list and the guide (Channels.tsx):
+// browsing there opens nothing; OK or a tap on a channel plays it through playChannel.
 // An episode that ends with a next one shows the Up Next card in place of the HUD (`offerNext`, model.ts): Play now, a
 // 10 s countdown or OK plays it through playNext (the normal path: the old stream closes before the next opens); Back
 // or Cancel leaves for the title page. Credits (skip segments) open the same card before the end.
@@ -54,6 +56,7 @@ import {
   useChrome,
 } from '../../ui';
 import { SourcesSheet } from '../title/SourcesSheet';
+import { Channels } from './Channels';
 import { Gestures } from './Gestures';
 import { EndsAt, EpisodesSheet, Position, TrackSheet, UP_NEXT_PLAY, UpNext, useHasTracks } from './Hud';
 import {
@@ -81,6 +84,7 @@ const SKIP_ALONE_MS = 15_000;
 const NO_SEGMENTS: Segment[] = [];
 const EPISODES = 'player-episodes';
 const SOURCES = 'player-sources';
+const CHANNELS = 'player-channels';
 type Panel = 'tracks' | 'episodes' | 'sources';
 
 /** Focuses `key` as soon as it exists (a few frames at most). */
@@ -302,6 +306,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   // ── HUD ──
   const [hud, setHud] = useState(true);
   const [sheet, setSheet] = useState<Panel | undefined>();
+  /** The channel list over the picture, and where its focus starts. */
+  const [channels, setChannels] = useState<'list' | 'pane' | undefined>();
+  const channelsNow = useRef(channels);
+  channelsNow.current = channels;
   const sticky = working || waiting || !!failure || !!sheet || status === 'paused' || status === 'opening';
   const stickyNow = useRef(sticky);
   stickyNow.current = sticky;
@@ -333,9 +341,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           ? EPISODES
           : isTitle
             ? SOURCES
-            : hasTracks
-              ? TRACKS
-              : undefined;
+            : live
+              ? CHANNELS
+              : hasTracks
+                ? TRACKS
+                : undefined;
   const defaultNow = useRef(defaultFocus);
   defaultNow.current = defaultFocus;
   /** Shows the HUD for 4 s more; `focus`: also puts the remote on its usual control when it was hidden. */
@@ -349,12 +359,18 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     },
     [arm],
   );
-  // The usual control when it appears: the bar once the file is known, Play now on the Up Next card. Never out of the sheet.
+  // The usual control when it appears: the bar once the file is known, Play now on the Up Next card. Never out of the
+  // sheet or the channel list.
   const sheetNow = useRef(sheet);
   sheetNow.current = sheet;
   useEffect(() => {
-    if (defaultFocus && !sheetNow.current) focusSoon(defaultFocus);
+    if (defaultFocus && !sheetNow.current && !channelsNow.current) focusSoon(defaultFocus);
   }, [defaultFocus]);
+  const openChannels = useCallback((at: 'list' | 'pane') => {
+    setHud(false);
+    setChannels(at);
+  }, []);
+  const closeChannels = useCallback(() => setChannels(undefined), []);
 
   // ── Seeking ──
   const [target, setTarget] = useState<number | undefined>();
@@ -548,7 +564,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   };
   const firstAction = failure ? `player-${actions[0]}` : undefined;
   useEffect(() => {
-    if (failure || card) setSheet(undefined);
+    if (failure || card) {
+      setSheet(undefined);
+      setChannels(undefined);
+    }
   }, [!!failure, card]);
 
   // ── Panels: another episode, another source (the normal play path; nothing opens while browsing) ──
@@ -719,6 +738,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       return true; // a film does not zap
     }
     if (failure) return false; // the error screen's buttons move with norigin
+    // Left (from the hidden HUD or its first button) opens the channel list, Guide the playing channel's guide.
+    if (live && ((k === 'left' && (wasHidden || getCurrentFocusKey() === CHANNELS)) || k === 'guide')) {
+      if (!e.repeat) openChannels(k === 'guide' ? 'pane' : 'list');
+      return true;
+    }
     if (seekable) {
       if (k === 'ff' || k === 'rw') {
         seekBy(k === 'ff' ? 1 : -1, e.repeat);
@@ -748,6 +772,15 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     return false;
   };
   useKey(onKey);
+  /** Keys the channel list leaves to the player: digits (and OK after them) pick a channel by number, CH± zaps. */
+  const passToPlayer = useCallback(
+    (e: KeyEvent): boolean =>
+      e.key === 'chup' ||
+      e.key === 'chdown' ||
+      (e.key.length === 1 && e.key >= '0' && e.key <= '9') ||
+      (e.key === 'ok' && !!numbers.store.getState().digits),
+    [numbers],
+  );
 
   // ── Phone and desktop: a tap on the picture shows or hides the HUD ──
   // The tap that shows the HUD only shows it: its controls take touches a moment later (else the same tap would land on
@@ -838,7 +871,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     (working || (card && upNext?.reason === 'ended')) && shown && shown.kind === 'title'
       ? shown.title.backdrop
       : undefined;
-  const visible = (hud && !isLocked) || !!failure;
+  const visible = ((hud && !isLocked) || !!failure) && !channels;
   // Paused, a film or an episode tells what it is about and when it ends (mounted only then: nothing runs while playing).
   const pausedInfo = isTitle && status === 'paused' && visible && !failure && !working && !card;
   const synopsis =
@@ -1039,6 +1072,17 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           />
         </View>
       ) : null}
+      {live ? (
+        <View style={cell}>
+          <Button
+            icon="list"
+            label={t.channels}
+            focusKey={CHANNELS}
+            testID={CHANNELS}
+            onPress={() => openChannels('list')}
+          />
+        </View>
+      ) : null}
       {hasTracks ? (
         <View style={cell}>
           <Button icon="tracks" label={t.tracks} focusKey={TRACKS} testID={TRACKS} onPress={() => setSheet('tracks')} />
@@ -1052,7 +1096,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       ) : null}
     </FocusGroup>
   );
-  const hasButtons = (seekable && !u.stacked) || hasTracks || skipInRow || isTitle;
+  const hasButtons = (seekable && !u.stacked) || hasTracks || skipInRow || isTitle || live;
 
   // Phones: the transport in the middle.
   const transport =
@@ -1286,6 +1330,12 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           <View style={[fill, pe.boxNone, { alignItems: 'center', justifyContent: 'center' }]}>
             <Button icon="unlock" label={t.unlock} onPress={unlock} focusable={false} testID="player-unlock" />
           </View>
+        ) : null}
+        {channels && live ? (
+          // A page over the picture: drawn in the page's palette, like sheets.
+          <OnMedia.Provider value={false}>
+            <Channels start={channels} onClose={closeChannels} pass={passToPlayer} />
+          </OnMedia.Provider>
         ) : null}
         <NumberOverlay entry={numbers} find={findNumber} top={top} />
         {sheet === 'tracks' ? (

@@ -8,16 +8,20 @@
 //   and how long after the last key the programmes are painted (≤ 2 s at 6×; reported at 20×). The first query builds
 //   the guide's title index (bench.mjs on a desktop: 27 ms to build, 2.5 ms a query);
 // - liveSearch: the same two words in Live's own search (the rail's Search entry: every channel and the guide), with
-//   the same budgets.
+//   the same budgets;
+// - overlay: full screen on the band's channel, Left opens the channel list over the picture (9k channels in All
+//   channels): how long until its focus shows, then key → second frame over 60 Down/Up presses (the guide column
+//   follows at rest) with the key budget, the longest task, and no stream opened by browsing.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { addPanel, offline, stats } from '../e2e/helpers';
 
 const RATES = (process.env.MONKTV_PERF_RATES || '1,6,20').split(',').map(Number);
-const BUDGET: Record<number, { key: number; task: number; paint: number }> = {
-  1: { key: 50, task: 100, paint: 2000 },
-  6: { key: 100, task: 100, paint: 2000 },
+/** open: the channel list over the picture, key → its focus shown. */
+const BUDGET: Record<number, { key: number; task: number; paint: number; open: number }> = {
+  1: { key: 50, task: 100, paint: 2000, open: 250 },
+  6: { key: 100, task: 100, paint: 2000, open: 1000 },
 };
 const OUT = join(process.cwd(), 'test-results', 'perf');
 /** An LG webOS 5 TV: the build counts it as slow (lowEnd) and as a TV. */
@@ -28,6 +32,8 @@ test.use({ viewport: { width: 1920, height: 1080 }, userAgent: UA68 });
 
 interface Probe {
   owner: string | null;
+  /** When the owner last changed. */
+  ownerAt: number;
   presses: Array<{ t0: number; from: string | null; moved: boolean; ms: number }>;
   keys: number[];
   tasks: Array<[number, number]>;
@@ -43,6 +49,7 @@ declare global {
 function probe(): void {
   const P: Probe = {
     owner: null,
+    ownerAt: 0,
     presses: [],
     keys: [],
     tasks: [],
@@ -62,7 +69,9 @@ function probe(): void {
     return null;
   };
   new MutationObserver(() => {
-    P.owner = ownerNow();
+    const o = ownerNow();
+    if (o !== P.owner) P.ownerAt = performance.now();
+    P.owner = o;
   }).observe(document, { childList: true, subtree: true });
   window.addEventListener(
     'keydown',
@@ -157,15 +166,27 @@ interface Result {
   guide: { presses: number; p50: number; p90: number; max: number };
   search: Record<string, { paintMs: number; longestTask: number }>;
   liveSearch: Record<string, { paintMs: number; longestTask: number }>;
+  overlay: {
+    openMs: number;
+    presses: number;
+    p50: number;
+    p90: number;
+    max: number;
+    longestTask: number;
+    opens: number;
+    /** Still open after the presses (a stream that fails closes it). */
+    shown: boolean;
+  };
 }
 
-/** 60 Down/Up presses on the Guide, each waited for: key → second frame. */
-async function guideRun(page: Page): Promise<Result['guide']> {
+/** 60 Down/Up presses, each waited for: key → second frame. `inside`: stops once nothing matches it. */
+async function guideRun(page: Page, inside?: string): Promise<Result['guide']> {
   await page.evaluate(() => {
     window.__live.presses = [];
   });
   let key = 'ArrowDown';
   for (let i = 0; i < 60; i++) {
+    if (inside && !(await page.$(inside))) break;
     await page.keyboard.press(key);
     await page.waitForFunction(
       (k) => {
@@ -230,6 +251,7 @@ async function measure(page: Page, rate: number): Promise<Result> {
     guide: { presses: 0, p50: NaN, p90: NaN, max: NaN },
     search: {},
     liveSearch: {},
+    overlay: { openMs: NaN, presses: 0, p50: NaN, p90: NaN, max: NaN, longestTask: NaN, opens: NaN, shown: false },
   };
   // ── Live right after a start: its guide arrives while the rows are mounted ──
   await page.reload();
@@ -297,6 +319,36 @@ async function measure(page: Page, rate: number): Promise<Result> {
   r.guide = await guideRun(page);
   await page.screenshot({ path: join(OUT, `guide-band-${rate}x.png`) });
 
+  // ── Full screen, then the channel list over the picture ──
+  for (let i = 0; i < 3 && !(await page.$('[data-testid="screen-player"]')); i++) {
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('[data-testid="screen-player"]', { timeout: 3000 }).catch(() => undefined);
+  }
+  await page.waitForSelector('[data-testid="screen-player"]', { timeout: 30_000 });
+  await page.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 0.5, undefined, {
+    timeout: 60_000,
+    polling: 200,
+  });
+  await settle(page, 1000);
+  const opens = (await stats()).streamOpens;
+  await page.keyboard.press('ArrowLeft');
+  await waitOwner(page, /^live-row-/);
+  const openMs = await page.evaluate(() => window.__live.ownerAt - window.__live.keys[window.__live.keys.length - 1]!);
+  await settle(page, 1500);
+  await page.evaluate(() => {
+    window.__live.tasks = [];
+  });
+  const run = await guideRun(page, '[data-testid="channels"]');
+  const tasks = await page.evaluate(() => window.__live.tasks.map(([, d]) => d));
+  r.overlay = {
+    openMs: Math.round(openMs),
+    ...run,
+    longestTask: Math.round(Math.max(0, ...tasks)),
+    opens: (await stats()).streamOpens - opens,
+    shown: !!(await page.$('[data-testid="channels"]')),
+  };
+  await page.screenshot({ path: join(OUT, `overlay-${rate}x.png`) });
+
   // ── Search: two words a remote user types, OK on the field opens the IME ──
   await openSection(page, 'search');
   await waitOwner(page, /^screen-search$/);
@@ -328,14 +380,16 @@ test('slow-TV Live, Guide and Search', async ({ page }) => {
     writeFileSync(join(OUT, 'live-results.json'), JSON.stringify(all, null, 1));
   }
   const lines = [
-    'rate  guide p50/p90/max      | search tg: paint task | quiz: paint task | live tg | live quiz | liveRefresh empty/barFrames/rows',
+    'rate  guide p50/p90/max      | search tg: paint task | quiz: paint task | live tg | live quiz | liveRefresh empty/barFrames/rows | overlay open, p50/p90/max, task, opens',
   ];
   for (const [rate, r] of Object.entries(all))
     lines.push(
       `${rate.padStart(3)}x  ${r.guide.p50}/${r.guide.p90}/${r.guide.max} ms (${r.guide.presses}) | ` +
         `${r.search.tg!.paintMs} ms ${r.search.tg!.longestTask} ms | ${r.search.quiz!.paintMs} ms ${r.search.quiz!.longestTask} ms | ` +
         `${r.liveSearch.tg!.paintMs} ms ${r.liveSearch.tg!.longestTask} ms | ${r.liveSearch.quiz!.paintMs} ms ${r.liveSearch.quiz!.longestTask} ms | ` +
-        `${r.liveRefresh.empty}/${r.liveRefresh.barFrames}/${r.liveRefresh.rows}`,
+        `${r.liveRefresh.empty}/${r.liveRefresh.barFrames}/${r.liveRefresh.rows} | ` +
+        `${r.overlay.openMs} ms, ${r.overlay.p50}/${r.overlay.p90}/${r.overlay.max} ms (${r.overlay.presses}), ` +
+        `${r.overlay.longestTask} ms, ${r.overlay.opens}${r.overlay.shown ? '' : ' (closed: the stream failed)'}`,
     );
   console.log(`\n${lines.join('\n')}\n`);
   // One channel played in the band at each rate, never two at once.
@@ -343,9 +397,14 @@ test('slow-TV Live, Guide and Search', async ({ page }) => {
   for (const rate of RATES) {
     const r = all[rate]!;
     expect.soft(r.liveRefresh.empty, `${rate}x: frames with an empty programme line`).toBe(0);
+    // A run whose stream failed (its end closes the list) is reported, not counted: the player's own recovery opens.
+    if (r.overlay.shown) expect.soft(r.overlay.opens, `${rate}x overlay: streams opened while browsing`).toBe(0);
     const b = BUDGET[rate];
     if (!b) continue;
     expect.soft(r.guide.p90, `${rate}x guide: p90 key → second frame`).toBeLessThanOrEqual(b.key);
+    expect.soft(r.overlay.shown, `${rate}x overlay: still open after the presses`).toBe(true);
+    expect.soft(r.overlay.openMs, `${rate}x overlay: Left → the list's focus`).toBeLessThanOrEqual(b.open);
+    expect.soft(r.overlay.p90, `${rate}x overlay: p90 key → second frame`).toBeLessThanOrEqual(b.key);
     for (const [where, runs] of [
       ['search', r.search],
       ['live search', r.liveSearch],

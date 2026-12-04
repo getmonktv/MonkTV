@@ -569,6 +569,52 @@ test.describe('phone', () => {
     await shot(page, 'L13-previous');
     await oneStream();
   });
+
+  test('L20. @phone full screen: Channels lists them over the picture; ⓘ and categories open nothing; a tap switches', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addPanel(page);
+    await openLive(page);
+    await page.getByTestId('live-row-1').click();
+    await expectVideoPlays(page, 1);
+    await tapPreview(page);
+    const first = (await page.getByTestId('player-name').innerText()).trim();
+    await resetStats();
+    await showHud(page);
+    await page.getByTestId('player-channels').click();
+    await expect(page.getByTestId('channels')).toBeVisible();
+    await expect(page.getByTestId('ov-list')).toBeVisible();
+    await shot(page, 'L20-list');
+    // ⓘ: the channel's schedule (its days and programmes), nothing opens.
+    await page.getByTestId('ov-info-0').click();
+    await expect(page.getByTestId('schedule')).toBeVisible();
+    await shot(page, 'L20-schedule');
+    await page.getByTestId('sheet-close').click();
+    await expect(page.getByTestId('schedule')).toHaveCount(0);
+    // The category pill: the categories sheet.
+    await page.getByTestId('channels-groups').click();
+    await expect(page.getByTestId('group-sheet')).toBeVisible();
+    await page.getByTestId('sheet-close').click();
+    await expect(page.getByTestId('group-sheet')).toHaveCount(0);
+    await page.getByTestId('ov-list').evaluate((el) => {
+      const all = [el, ...Array.from(el.querySelectorAll<HTMLElement>('*'))];
+      const sc = all.find((x) => x.scrollHeight > x.clientHeight + 1 && getComputedStyle(x).overflowY !== 'visible');
+      if (sc) sc.scrollTop += 400;
+    });
+    await page.waitForTimeout(300);
+    expect((await stats()).streamOpens).toBe(0);
+    // A tap on a channel: the list closes and that channel opens, once.
+    const num = (await page.getByTestId('live-row-6').innerText()).split('\n')[0]!.trim();
+    await page.getByTestId('ov-ch-6').click();
+    await expect(page.getByTestId('channels')).toHaveCount(0);
+    await expect.poll(async () => (await stats()).streamOpens).toBe(1);
+    await expect(page.getByTestId('player-name')).toHaveText(new RegExp(`^${num}(?!\\d)`));
+    expect((await page.getByTestId('player-name').innerText()).trim()).not.toBe(first);
+    await expectVideoPlays(page, 1);
+    await shot(page, 'L20-switched');
+    await oneStream();
+  });
 });
 
 test.describe('TV', () => {
@@ -803,6 +849,189 @@ test.describe('TV', () => {
     await expect(page.getByTestId('group-sheet')).toBeVisible();
     await expect(page.getByTestId('live-rail-search')).toHaveCount(0);
     await press(page, 'Escape', 1, 300);
+    await oneStream();
+  });
+
+  test('L19. full screen: the channel list and the guide; browsing opens nothing; OK switches through one open', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addPanel(page);
+    await openSection(page, 'live');
+    await expect(page.getByTestId('live-row-0')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(600);
+    // Aurora Uno has a guide: played in the pane, then full screen.
+    const at = await rowWith(page, /Aurora Uno/i);
+    await press(page, 'ArrowDown', at, 250);
+    await press(page, 'Enter', 1, 400);
+    await expectVideoPlays(page, 1);
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('screen-player')).toBeVisible();
+    const first = (await page.getByTestId('player-name').innerText()).trim();
+    await resetStats();
+    // Guide: the playing channel's guide, the focus on the programme on air.
+    await press(page, 'g', 1, 600);
+    await expect(page.getByTestId('channels')).toBeVisible();
+    await expect(page.getByTestId('ov-guide-name')).toContainText('Aurora');
+    await expect.poll(() => focusedTestId(page)).toMatch(/^ov-prog-/);
+    await expect(page.getByTestId(`ov-prog-${/\d+$/.exec((await focusedTestId(page))!)![0]}`)).toContainText('On now');
+    await shot(page, 'L19-guide');
+    // Left: the days (today chosen); Down shows the next day once the keys rest.
+    await press(page, 'ArrowLeft', 1, 300);
+    expect(await focusedTestId(page)).toMatch(/^ov-day-/);
+    await expect(page.locator('[data-testid^="ov-day-"][aria-selected="true"]')).toHaveText('Today');
+    await press(page, 'ArrowDown', 1, 600);
+    await expect(page.locator('[data-testid^="ov-day-"][aria-selected="true"]')).toHaveText('Tomorrow');
+    await shot(page, 'L19-tomorrow');
+    // Left: the channels, on the one that plays; Down walks them and the guide follows at rest.
+    await press(page, 'ArrowLeft', 1, 300);
+    const playingRow = (await focusedTestId(page))!;
+    expect(playingRow).toMatch(/^live-row-/);
+    await press(page, 'ArrowDown', 4, 120);
+    await page.waitForTimeout(600);
+    const row = (await focusedTestId(page))!;
+    expect(+row.slice(9)).toBe(+playingRow.slice(9) + 4);
+    const num = (await page.getByTestId(row).innerText()).split('\n')[0]!.trim();
+    await expect(page.getByTestId('ov-guide-name')).toContainText(new RegExp(`^${num}\\b`));
+    // Left: the categories; another one shows its channels at rest; Right goes to its first channel.
+    await press(page, 'ArrowLeft', 1, 300);
+    expect(await focusedTestId(page)).toMatch(/^live-rail-/);
+    const heading = await page.getByTestId('channels').getByRole('heading').innerText();
+    await press(page, 'ArrowDown', 1, 600);
+    await expect(page.getByTestId('channels').getByRole('heading')).not.toHaveText(heading);
+    await press(page, 'ArrowRight', 1, 400);
+    expect(await focusedTestId(page)).toBe('live-row-0');
+    await shot(page, 'L19-list');
+    // Nothing opened while browsing.
+    expect((await stats()).streamOpens).toBe(0);
+    // OK on another channel: the list closes and that channel opens, once.
+    await press(page, 'ArrowDown', 2, 200);
+    await page.waitForTimeout(600);
+    expect((await stats()).streamOpens).toBe(0);
+    const guideName = (await page.getByTestId('ov-guide-name').innerText()).trim();
+    await press(page, 'Enter', 1, 300);
+    await expect(page.getByTestId('channels')).toHaveCount(0);
+    await expect.poll(async () => (await stats()).streamOpens).toBe(1);
+    await expect(page.getByTestId('player-name')).toContainText(guideName.replace(/^\S+\s+/, ''));
+    expect((await page.getByTestId('player-name').innerText()).trim()).not.toBe(first);
+    await expectVideoPlays(page, 1);
+    await shot(page, 'L19-switched');
+    // Left opens the list again; Back closes it and the channel plays on.
+    await press(page, 'ArrowLeft', 1, 400);
+    await expect(page.getByTestId('channels')).toBeVisible();
+    await press(page, 'Escape', 1, 400);
+    await expect(page.getByTestId('channels')).toHaveCount(0);
+    await expect(page.getByTestId('screen-player')).toBeVisible();
+    // Guide opens in the guide column; Back from there closes it too, nothing opens.
+    await press(page, 'g', 1, 600);
+    await expect.poll(() => focusedTestId(page)).toMatch(/^ov-(prog|day)-/);
+    await press(page, 'Escape', 1, 400);
+    await expect(page.getByTestId('channels')).toHaveCount(0);
+    expect((await stats()).streamOpens).toBe(1);
+    await oneStream();
+  });
+
+  test('L21. full screen guide: OK on a programme that ended plays its catch-up, once', async ({ page }) => {
+    await openApp(page);
+    await addPanel(page);
+    await openSection(page, 'live');
+    await expect(page.getByTestId('live-row-0')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(600);
+    // GRANITO UNO HD keeps its programmes (catch-up): found with the rail's Search, played in the pane.
+    await press(page, 'ArrowLeft', 1, 300);
+    for (let i = 0; i < 20 && (await focusedTestId(page)) !== 'live-rail-search'; i++) await press(page, 'ArrowUp');
+    await press(page, 'Enter', 1, 400);
+    await press(page, 'Enter', 1, 200);
+    await page.keyboard.type('granito uno hd', { delay: 30 });
+    await press(page, 'Escape', 1, 300);
+    await expect(page.getByTestId('live-row-0')).toContainText('GRANITO UNO HD', { timeout: 20_000 });
+    for (let i = 0; i < 5 && (await focusedTestId(page)) !== 'live-row-0'; i++) await press(page, 'ArrowDown');
+    expect(await focusedTestId(page)).toBe('live-row-0');
+    await press(page, 'Enter', 1, 400);
+    await expectVideoPlays(page, 1);
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('screen-player')).toBeVisible();
+    await resetStats();
+    const before = await timeshifts();
+    await press(page, 'g', 1, 600);
+    await expect.poll(() => focusedTestId(page)).toMatch(/^ov-prog-/);
+    // Yesterday: its first programme has ended.
+    await press(page, 'ArrowLeft', 1, 300);
+    await press(page, 'ArrowUp', 1, 300);
+    await press(page, 'Enter', 1, 600);
+    await expect(page.locator('[data-testid^="ov-day-"][aria-selected="true"]')).toHaveText('Yesterday');
+    await expect.poll(() => focusedTestId(page)).toBe('ov-prog-0');
+    await shot(page, 'L21-yesterday');
+    expect((await stats()).streamOpens).toBe(0);
+    await press(page, 'Enter', 1, 300);
+    await expect(page.getByTestId('channels')).toHaveCount(0);
+    await expect.poll(async () => (await stats()).streamOpens).toBe(1);
+    await expectVideoPlays(page, 1);
+    expect(await timeshifts()).toBe(before + 1);
+    await shot(page, 'L21-catchup');
+    await oneStream();
+  });
+});
+
+test.describe('tablet', () => {
+  test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
+
+  test('L22. @phone tablet in portrait: the channel list fits, ⓘ for the guide, ✕ closes; a category opens at its top', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addPanel(page);
+    await openSection(page, 'live');
+    await expect(page.getByTestId('live-row-0')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(600);
+    // A channel deep in the list (a later category must still open at its top).
+    await page.getByTestId('live-list').evaluate((el) => {
+      const all = [el, ...Array.from(el.querySelectorAll<HTMLElement>('*'))];
+      const sc = all.find((x) => x.scrollHeight > x.clientHeight + 1 && getComputedStyle(x).overflowY !== 'visible');
+      if (sc) sc.scrollTop += 2500;
+    });
+    await page.waitForTimeout(500);
+    const ids = await page
+      .locator('[data-testid^="live-row-"]')
+      .evaluateAll((els) =>
+        els.filter((e) => e.getBoundingClientRect().top > 300).map((e) => +e.dataset.testid!.slice(9)),
+      );
+    const deep = Math.max(...ids.filter((i) => i <= 60));
+    expect(deep).toBeGreaterThan(20);
+    await page.getByTestId(`live-row-${deep}`).click();
+    // Plays in the pane; Full screen.
+    await expect(page.getByTestId('live-watch')).toHaveText(/Full screen/i, { timeout: 30_000 });
+    await page.getByTestId('live-watch').click();
+    await expect(page.getByTestId('screen-player')).toBeVisible();
+    await expectVideoPlays(page, 1);
+    await resetStats();
+    await showHud(page);
+    await page.getByTestId('player-channels').click();
+    await expect(page.getByTestId('channels')).toBeVisible();
+    // Everything inside the screen; no guide column, ⓘ on the rows instead.
+    const ov = (await page.getByTestId('channels').boundingBox())!;
+    const rail = (await page.getByTestId('ov-rail').boundingBox())!;
+    const list = (await page.getByTestId('ov-list').boundingBox())!;
+    expect(rail.x).toBeGreaterThanOrEqual(0);
+    expect(list.x + list.width).toBeLessThanOrEqual(ov.width);
+    await expect(page.getByTestId('ov-guide')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="ov-info-"]').first()).toBeVisible();
+    await shot(page, 'L22-tablet');
+    await page.locator('[data-testid^="ov-info-"]').first().click();
+    await expect(page.getByTestId('schedule')).toBeVisible();
+    await page.getByTestId('sheet-close').click();
+    await expect(page.getByTestId('schedule')).toHaveCount(0);
+    await expect(page.getByTestId(`live-row-${deep}`)).toBeVisible();
+    // Another category, longer than that position: its list opens at its first channel.
+    await page.locator('[data-testid^="live-rail-"]', { hasText: 'Calcio Arena' }).click();
+    await expect(page.getByTestId('channels').getByRole('heading')).toContainText('Calcio Arena');
+    await expect(page.getByTestId('live-row-0')).toBeInViewport();
+    await shot(page, 'L22-category');
+    // ✕ closes; nothing opened.
+    await page.getByTestId('channels-close').click();
+    await expect(page.getByTestId('channels')).toHaveCount(0);
+    await expect(page.getByTestId('screen-player')).toBeVisible();
+    expect((await stats()).streamOpens).toBe(0);
     await oneStream();
   });
 });

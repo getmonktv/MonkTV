@@ -154,7 +154,12 @@ Only by **package export conditions**, never by runtime checks on the platform o
   hidden channels are left out everywhere. Taps open directly (the gate keeps the newest); CH±, ⌃⌄ and recall (`0`,
   ↺) share one pending target and open once at rest. CH± walks the list the channel was opened from
   (`playChannel(…, { zap })`: Live's or the Guide's category, Search's results, Home's favourites); a channel opened
-  without one walks nothing. Catch-up is a new open, not a seek.
+  without one walks nothing. Catch-up is a new open, not a seek. In the full-screen player, Left (or Guide, or the
+  Channels button) opens the channel list over the picture (`player/Channels.tsx`): categories, channels and the
+  focused channel's guide (days and programmes, following the focus at key rest) on wide screens; the category pill,
+  the channels and ⓘ (the Schedule sheet) on phones; ⓘ instead of the guide column where it does not fit (a tablet in
+  portrait), and ✕ on touch. Browsing opens nothing; OK or a tap on a channel (or a programme:
+  live, or its catch-up) plays through `playChannel`, and CH± then walks that category.
 - **Search** (the round button, "Search everything"): catalog titles, channels (ranked: number > exact > prefix >
   word > contains), categories, and programmes from `Guide.search` (a lazy title index, now → +24 h, 2+ characters).
   Scoped searches: Movies and Series search only their type (`search/movie`, `search/tv`) and end with "Search
@@ -287,7 +292,7 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   (`/youtube/iframe_api` of the IPTV mock, `trailer.spec.ts`), blocked everywhere else.
 - `pnpm perf`: the webOS build (Chrome/68 user agent: slow TV) at CPU throttle 1×, 6×, 20× against the mock at scale
   `user`: key → second frame p90 (budgets 50 ms at 1×, 100 ms at 6×), mounted cells, image requests during a held key,
-  warm start, Live search typing and the Guide band; `sync.spec.ts`: the longest task during a first sync (budgets
+  warm start, Live search typing, the Guide band and the full-screen channel list; `sync.spec.ts`: the longest task during a first sync (budgets
   100 ms at 1×, 200 ms at 6×); `loading.spec.ts`: cold and warm start, fling and title tap on a
   phone, behind a local HTTPS front with the HTTP cache on (Home's Get started card done with, as for a returning user;
   the other perf specs start on it as a first run). Not part of `pnpm e2e` or `pnpm check`.

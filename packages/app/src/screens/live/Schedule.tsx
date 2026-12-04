@@ -53,10 +53,22 @@ const sz = themed((u) => ({
   logo: u.stacked ? { width: 56, height: 34 } : { width: u.px(96), height: u.px(58) },
 }));
 
-const dayName = (d: number, now: number, t: LiveStrings, lang: Lang): string => {
+export const dayName = (d: number, now: number, t: LiveStrings, lang: Lang): string => {
   const near = nearDay(d, now);
   return near ? t[near] : formatDay(d, lang, 'short');
 };
+
+/** The days the guide has programmes for on this channel, a week either way (today always). */
+export function scheduleDays(guide: Guide | null | undefined, id: string, now: number): number[] {
+  const today = dayStart(now);
+  return days(now, SPAN, SPAN).filter(
+    (d) => d === today || (!!guide && guide.window(id, d, dayStart(d, 1)).length > 0),
+  );
+}
+
+/** What a programme's action does: its catch-up when it ended and the channel keeps it, else the channel live. */
+export const catchupOf = (row: LiveRow, p: Programme | undefined, now: number): Programme | undefined =>
+  p && p.end <= now && kept(row.channel, p, now) ? p : undefined;
 
 export function Schedule({ row, guide, at, playing, onWatch, onClose }: ScheduleProps): ReactElement {
   const u = useUi();
@@ -66,12 +78,7 @@ export function Schedule({ row, guide, at, playing, onWatch, onClose }: Schedule
   const now = useNow();
   const id = row.channel.id;
   const today = dayStart(now);
-  // The days the guide has programmes for (today always).
-  const dayList = useMemo(
-    () =>
-      days(now, SPAN, SPAN).filter((d) => d === today || (!!guide && guide.window(id, d, dayStart(d, 1)).length > 0)),
-    [guide, id, today],
-  );
+  const dayList = useMemo(() => scheduleDays(guide, id, now), [guide, id, today]);
   const [day, setDay] = useState(() => dayStart(at ?? now));
   const progs = useMemo(() => (guide ? guide.window(id, day, dayStart(day, 1)) : []), [guide, id, day]);
   const onAirAt = day === today ? progs.findIndex((p) => p.start <= now && p.end > now) : -1;
@@ -101,8 +108,9 @@ export function Schedule({ row, guide, at, playing, onWatch, onClose }: Schedule
   };
   const act = useCallback(
     (x: Programme | undefined) => {
-      if (!x || x.end > now || !kept(row.channel, x, now)) onWatch(row);
-      else onWatch(row, x);
+      const c = catchupOf(row, x, now);
+      if (c) onWatch(row, c);
+      else onWatch(row);
     },
     [now, row, onWatch],
   );
@@ -370,7 +378,7 @@ function Panel({
 
 /** One programme of the day: its time and title; past ones ash, the one on air with an ember bar and "on now", kept
  *  ones with ↺. */
-function ProgrammeRow({
+export function ProgrammeRow({
   p,
   focused,
   chosen,

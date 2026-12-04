@@ -52,6 +52,9 @@ export interface PlayerStrings {
   volume: string;
   lock: string;
   unlock: string;
+  /** The live channel list over the picture: its button, and the a11y of its close button. */
+  channels: string;
+  closeChannels: string;
   failures: Record<PlayMessage, Failure>;
   /** A channel cannot pick another source: these replace the title wording. */
   channelFailures: Partial<Record<PlayMessage, Failure>>;
@@ -97,6 +100,8 @@ export const strings: Dict<PlayerStrings> = {
     volume: 'Volume',
     lock: 'Lock the screen',
     unlock: 'Tap to unlock',
+    channels: 'Channels',
+    closeChannels: 'Close the channel list',
     failures: {
       refused: {
         title: 'The server refused this video',
@@ -184,6 +189,8 @@ export const strings: Dict<PlayerStrings> = {
     volume: 'Volume',
     lock: 'Blocca lo schermo',
     unlock: 'Tocca per sbloccare',
+    channels: 'Canali',
+    closeChannels: "Chiudi l'elenco dei canali",
     failures: {
       refused: {
         title: 'Il server ha rifiutato questo video',
