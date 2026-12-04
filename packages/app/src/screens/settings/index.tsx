@@ -68,6 +68,7 @@ import { AccountsBody } from './Accounts';
 import { ProfilePage, ProfilesBody } from './Profiles';
 import { GroupsPage, SourcePage, SourcesBody, useSourcesValue, type Go } from './Sources';
 import { strings, type CategoryId, type SettingsStrings } from './strings';
+import { SetupPage, type SetupStep } from './Setup';
 
 const ALL: readonly CategoryId[] = [
   'sources',
@@ -113,13 +114,15 @@ const tabKey = (id: CategoryId): string => `settings-tab-${id}`;
 const PANE = 'settings-pane';
 const VERSION = config.version ?? '';
 
-type PageId = CategoryId | 'add' | 'edit' | 'source' | 'groups' | 'row' | 'profile';
+type PageId = CategoryId | 'add' | 'edit' | 'source' | 'groups' | 'row' | 'profile' | 'setup';
 /** `kind`: the kind of source the add page is for (absent: choose one). */
 type Params = { page?: PageId; id?: string; kind?: AddKind };
 /** What a page restores when Back returns to it: the open category (wide root) and the control the focus was on. */
 interface Saved {
   section?: CategoryId;
   focus?: string;
+  /** The guided setup's step. */
+  step?: SetupStep;
 }
 
 const isCategory = (p: string | undefined): p is CategoryId => categories().indexOf(p as CategoryId) >= 0;
@@ -139,6 +142,15 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
   // A kids profile reaches only Profiles, whatever opened Settings (an empty state's Add a source).
   const kids = useKids();
   const page = kids && params.page !== 'profiles' ? undefined : params.page;
+  if (params.page === 'setup')
+    return (
+      <SetupPage
+        t={t}
+        step={saved?.step}
+        save={save}
+        look={<AppearanceBody t={t} keep={(focus) => save({ ...saved, focus })} />}
+      />
+    );
   if (page === 'profile' && params.id) return <ProfilePage t={t} id={params.id} />;
   if (page === 'row') return <RowForm t={t} {...(params.id ? { id: params.id } : {})} />;
   if (page === 'add')

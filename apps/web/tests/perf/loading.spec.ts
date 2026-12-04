@@ -183,11 +183,11 @@ async function settledPaint(page: Page): Promise<number> {
   const P = await load(page);
   return Math.round(Math.max(0, P.okSince - P.lastScroll));
 }
-/** Home's Get started card done with (as after "Not now"), before the app's first start: the budgets measure Home's
- *  rows as a returning user sees them, not a first run's card. `origin`: a page of the app's origin that is not the app. */
+/** The guided setup done, before the app's first start: the budgets measure Home's rows as a returning user sees them.
+ *  `origin`: a page of the app's origin that is not the app. */
 const skipGetStarted = async (page: Page, origin: string): Promise<void> => {
   await page.goto(`${origin}icon.png`);
-  await putKv(page, 'app:home:started', true);
+  await putKv(page, 'app:profiles', { list: [{ id: 'main', name: '', color: 0 }], current: 'main' });
 };
 const soft = (value: number, budget: number, what: string): void => {
   expect.soft(value, `${what}: ${value} ms (budget ${budget} ms)`).toBeLessThanOrEqual(budget);

@@ -10,7 +10,7 @@ describe('settings', () => {
     const kv = testKv();
     await kv.set('app:settings', { language: 'it', autoplayNext: false });
     const s = createSettings(kv);
-    await s.load();
+    await s.open('app:settings');
     expect(s.getState()).toMatchObject({ language: 'it', autoplayNext: false, checkInUse: true, groups: {} });
   });
 
@@ -18,12 +18,12 @@ describe('settings', () => {
     const kv = testKv();
     await kv.set('app:settings', { language: 'it' });
     const s = createSettings(kv);
-    await s.load();
+    await s.open('app:settings');
     expect(s.getState()).toMatchObject({ theme: 'blue', motion: true, trailers: true, home: {} });
     const home = { order: ['top10-movie', 'continue'], custom: [] };
     s.update({ theme: 'light', motion: false, trailers: false, home });
     const again = createSettings(kv);
-    await again.load();
+    await again.open('app:settings');
     expect(again.getState()).toMatchObject({ theme: 'light', motion: false, trailers: false, home });
   });
 
@@ -32,13 +32,13 @@ describe('settings', () => {
     await kv.set('app:settings', { language: 'it' });
     const sent: Preferences[] = [];
     const s = createSettings(kv, (p) => sent.push(p));
-    await s.load();
+    await s.open('app:settings');
     expect(sent[sent.length - 1]?.subtitles).toEqual(DEFAULT_SUBTITLE_STYLE);
     const look = { size: 150, position: 10, color: 'yellow' as const, background: 'box' as const };
     s.update({ subtitleStyle: look });
     expect(sent[sent.length - 1]?.subtitles).toEqual(look);
     const again = createSettings(kv, (p) => sent.push(p));
-    await again.load();
+    await again.open('app:settings');
     expect(again.getState().subtitleStyle).toEqual(look);
     expect(sent[sent.length - 1]?.subtitles).toEqual(look);
   });
@@ -49,7 +49,7 @@ describe('settings', () => {
     const mdb = { id: 'c-2', name: 'Top', style: 'wide', def: { kind: 'mdblist', path: 'u/s' } };
     await kv.set('app:settings', { home: { order: ['c-2', 'c-1'], custom: [list, mdb] } });
     const s = createSettings(kv);
-    await s.load();
+    await s.open('app:settings');
     expect(s.getState().home).toEqual({
       order: ['c-2', 'c-1'],
       custom: [{ ...list, def: { kind: 'tmdb', of: 'list', id: 7001 } }, mdb],
@@ -227,5 +227,45 @@ describe('sources store', () => {
       expect(synced).toEqual(['new', 'old', 'added']);
       stop();
     });
+  });
+});
+
+describe('sources store › global and personal', () => {
+  it('a profile sees global sources and its own; another profile never sees them; removing a profile removes its own', async () => {
+    const kv = testKv();
+    let n = 0;
+    const removed: string[] = [];
+    const store = createSources(
+      kv,
+      {
+        addSource: async () => ({ entry: { id: `s${++n}`, kind: 'm3u', name: 'List', enabled: true } }),
+        removeSource: async (id) => void removed.push(id),
+        openSource: async () => ({}) as never,
+      },
+      {
+        playback: { state: () => ({ status: 'idle' }) as never, subscribe: () => () => undefined },
+        visible: () => false,
+        onVisibility: () => () => undefined,
+      },
+    );
+    await store.load();
+    store.setProfile('main');
+    const ctl = new AbortController();
+    await store.add({ url: 'http://a' }, ctl.signal);
+    await store.add({ url: 'http://b' }, ctl.signal, undefined, 'main');
+    expect(store.getState().entries.map((e) => e.id)).toEqual(['s1', 's2']);
+    store.setProfile('p-anna');
+    expect(store.getState().entries.map((e) => e.id)).toEqual(['s1']);
+    await store.add({ url: 'http://c' }, ctl.signal, undefined, 'p-anna');
+    store.move('s3', -1);
+    store.setProfile('main');
+    // Each profile has its own order: Anna's move left main's as it was.
+    expect(store.getState().entries.map((e) => e.id)).toEqual(['s1', 's2']);
+    store.setOwner('s2', undefined);
+    store.setProfile('p-anna');
+    expect(store.getState().entries.map((e) => e.id)).toEqual(['s3', 's1', 's2']);
+    await store.removeOwned('p-anna');
+    expect(removed).toEqual(['s3']);
+    expect(((await kv.get('app:sources')) as { id: string }[]).map((e) => e.id)).toEqual(['s1', 's2']);
   });
 });

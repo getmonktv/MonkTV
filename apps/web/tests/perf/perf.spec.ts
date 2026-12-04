@@ -17,7 +17,7 @@ import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
-import { addPanel, offline, resetStats, stats } from '../e2e/helpers';
+import { addPanel, offline, putKv, resetStats, stats } from '../e2e/helpers';
 
 const RATES = (process.env.MONKTV_PERF_RATES || '1,6,20').split(',').map(Number);
 const BUDGET: Record<number, number> = { 1: 50, 6: 100 };
@@ -540,9 +540,11 @@ test('slow-TV scrolling', async ({ page }) => {
   mkdirSync(OUT, { recursive: true });
   await page.addInitScript(probe);
   await offline(page);
+  // A first run with the guided setup done: the source is added from Settings.
+  await page.goto('/icon.png');
+  await putKv(page, 'app:profiles', { list: [{ id: 'main', name: '', color: 0 }], current: 'main' });
   await page.goto('/');
-  // A first run: the remote starts on Home's Get started card.
-  await waitOwner(page, /^home-start-add$/);
+  await waitOwner(page, /^home-play$/);
   await addPanel(page);
   // The mock is shared with the other perf files (Live plays in its Guide band): count from here.
   await resetStats();

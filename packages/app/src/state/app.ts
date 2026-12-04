@@ -6,7 +6,7 @@ import { playback } from '@monktv/player';
 import { addSource, openSource, removeSource } from '@monktv/sources';
 import { createCatalog, type Catalog, type CatalogStore, type Row, type Title } from '@monktv/catalog';
 import { config } from '../config';
-import { createProfiles, userKey } from './profiles';
+import { createProfiles, settingsKey, userKey } from './profiles';
 import { createSettings, orderNames } from './settings';
 import { createSources } from './sources';
 import { syncLauncher } from './launcher';
@@ -116,18 +116,11 @@ async function loadHeroes(): Promise<void> {
   heroes = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, MAX_HEROES) : [];
 }
 
-/** Home's Get started card is done with (kv 'app:home:started'): the user said "Not now", or a source existed once. It
- *  never comes back, even when every source is removed later. */
-const GET_STARTED = 'app:home:started';
-let getStarted = false;
-export const getStartedDone = (): boolean => getStarted;
-export function endGetStarted(): void {
-  if (getStarted) return;
-  getStarted = true;
-  void platform.kv.set(GET_STARTED, true).catch(() => undefined);
-}
-async function loadGetStarted(): Promise<void> {
-  getStarted = (await platform.kv.get<unknown>(GET_STARTED).catch(() => undefined)) === true;
+/** Nothing of the app was ever saved here: the first profile starts with the guided setup. */
+async function freshDevice(): Promise<boolean> {
+  const kv = platform.kv;
+  const saved = await Promise.all(['app:settings', 'app:sources', 'app:user'].map((k) => kv.get(k).catch(() => 1)));
+  return saved.every((v) => v === undefined || v === null);
 }
 
 let started: Promise<void> | undefined;
@@ -138,20 +131,13 @@ export function startApp(): Promise<void> {
   started = (async () => {
     preread = platform.kv.get('catalog').catch(() => undefined);
     await Promise.all([
-      settings.load(),
-      profiles.load().then(() => {
+      Promise.all([profiles.load(freshDevice), sources.load()]).then(() => {
         const id = profiles.getState().current;
-        return Promise.all([getAccounts().open(id), user.open(userKey(id))]);
+        sources.setProfile(id);
+        return Promise.all([settings.open(settingsKey(id)), getAccounts().open(id), user.open(userKey(id))]);
       }),
-      sources.load(),
       loadHeroes(),
-      loadGetStarted(),
     ]);
-    const hasSource = (n: number): void => {
-      if (n) endGetStarted();
-    };
-    hasSource(sources.getState().entries.length);
-    sources.subscribe((s) => hasSource(s.entries.length));
     const catalog = getCatalog();
     await catalog.ready();
     warmHome(catalog);
@@ -190,15 +176,23 @@ export async function switchProfile(id: string, restart?: () => void): Promise<v
   if (id !== profiles.getState().current && settings.getState().pin && settings.getState().showAdult)
     settings.update({ showAdult: false });
   // The accounts first: a sync of the old profile's stops before its data leaves the store.
-  await Promise.all([getAccounts().open(id), user.open(userKey(id))]);
+  await Promise.all([getAccounts().open(id), user.open(userKey(id)), settings.open(settingsKey(id))]);
+  sources.setProfile(id);
   restart?.();
   profiles.use(id);
 }
 
-/** Removes a profile and its data: progress, searches and its Trakt and SIMKL accounts (never the one in use). */
+/** Removes a profile and all its data: progress, searches, settings, its own sources and its Trakt and SIMKL accounts
+ *  (never the one in use). */
 export async function removeProfile(id: string): Promise<void> {
   await profiles.remove(id);
-  if (!profiles.getState().list.some((p) => p.id === id)) await getAccounts().forget(id);
+  if (!profiles.getState().list.some((p) => p.id === id))
+    await Promise.all([getAccounts().forget(id), sources.removeOwned(id)]);
+}
+
+/** The guided setup of the profile in use is done: the sections show. */
+export function finishSetup(): void {
+  profiles.edit(profiles.getState().current, { setup: false });
 }
 
 const opened = new Map<string, Title>();

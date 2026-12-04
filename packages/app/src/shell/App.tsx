@@ -140,6 +140,11 @@ function Shell(): ReactElement {
   const fit = useStore(videoBox, (s) => s.fit);
   const themeId = useStore(theme, (s) => `${s.id}-${s.accent}`);
   const picking = !!useProfiles((s) => s.picking);
+  // The profile in use is new: its guided setup takes the sections' place (Settings' page, no menu) until it is done.
+  const setup = useProfiles((s) => !s.picking && s.loaded && !!s.list.find((p) => p.id === s.current)?.setup);
+  useEffect(() => {
+    if (setup) nav.reset('settings', { page: 'setup' });
+  }, [setup]);
   const t = useStrings(shellStrings);
   const tabs = useMemo(
     () =>

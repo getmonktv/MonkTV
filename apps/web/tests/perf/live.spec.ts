@@ -15,7 +15,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { addPanel, offline, stats } from '../e2e/helpers';
+import { addPanel, offline, putKv, stats } from '../e2e/helpers';
 
 const RATES = (process.env.MONKTV_PERF_RATES || '1,6,20').split(',').map(Number);
 /** open: the channel list over the picture, key → its focus shown. */
@@ -368,9 +368,11 @@ test('slow-TV Live, Guide and Search', async ({ page }) => {
   mkdirSync(OUT, { recursive: true });
   await page.addInitScript(probe);
   await offline(page);
+  // A first run with the guided setup done: the source is added from Settings.
+  await page.goto('/icon.png');
+  await putKv(page, 'app:profiles', { list: [{ id: 'main', name: '', color: 0 }], current: 'main' });
   await page.goto('/');
-  // A first run: the remote starts on Home's Get started card.
-  await waitOwner(page, /^home-start-add$/);
+  await waitOwner(page, /^home-play$/);
   await addPanel(page);
   const all: Record<number, Result> = {};
   for (const rate of RATES) {

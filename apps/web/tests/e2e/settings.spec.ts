@@ -211,7 +211,8 @@ test.describe('pages', () => {
     await expect(page.getByTestId('src-order')).toContainText('Order · 2 of 2');
     await page.getByTestId('src-up').click();
     await expect(page.getByTestId('src-order')).toContainText('Order · 1 of 2');
-    expect((await saved<{ id: string }[]>(page, 'app:sources')).map((e) => e.id)).toEqual([before[1], before[0]]);
+    // The order is the profile's own.
+    expect((await saved<Record<string, string[]>>(page, 'app:sources:order')).main).toEqual([before[1], before[0]]);
     // The guide time is saved at once.
     await page.getByTestId('src-shift').click();
     await page.getByTestId('choice-60').click();

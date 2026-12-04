@@ -90,15 +90,18 @@ Only by **package export conditions**, never by runtime checks on the platform o
   the Kotlin (app.config.js). The dev server's `?phone=1` stands in for it in `phone-input.spec.ts`.
 - **Titles that no catalog knows** (home videos, provider-only series) are not shown.
 - **Profiles** (`state/profiles.ts`, kv `app:profiles`, on the device only): up to 6, each a name, a colour (the avatar
-  is its initial on it), an optional PIN (asked before it opens, at start too, and before its Settings page opens from
-  another profile) and a kids flag (no adult content; Settings shows only Profiles; Live's, the Guide's and Home's
-  Get started source buttons hide). "Who's watching?" (`shell/Profiles.tsx`) takes the sections' place at start when
-  there is more than one, and from Settings › Profiles › Switch profile (Back or ✕ keeps the one in use). Switching
-  reads the profile's user state (`user.open`: what was pending is written to the old one first; a read overtaken by a
-  later switch is dropped), locks adult content again behind its PIN and starts every section over (`nav.restart`,
-  roots keep only their `type`) before the picker closes. Sources, settings, Home's rows and the theme belong to the
-  device. The first profile, `main`, keeps the single user's `app:user` and `app:search:recent` as they were (nothing
-  copied); the others use `app:user:<id>` and `app:search:recent:<id>`, deleted with the profile.
+  initial), an optional PIN and a kids flag (no adult content; Settings shows only Profiles; no source buttons).
+  Everything is per profile: progress, watched, favourites, recent searches, settings (Home's rows, theme and accent
+  among them: `settingsKey`), Trakt and SIMKL accounts, and the profile's own sources. Only global sources are shared
+  (`state/sources.ts`: an entry with no `owner`; each profile keeps its own order in `app:sources:order`). A new source
+  is for all profiles or only the one in use (the add form's "Available to", changed later on the source's page);
+  removing a profile removes its own sources. ARVIO keeps every playlist per profile; the global choice is ours.
+  "Who's watching?" (`shell/Profiles.tsx`) takes the sections' place at start when there is more than one. The first
+  profile, `main`, keeps the single user's keys as they were (nothing copied); the others use `<key>:<id>`.
+- **Guided setup** (`screens/settings/Setup.tsx`, Settings' page `setup`, no menu): a new device (nothing saved) and
+  every profile made later start with it instead of the sections (`Profile.setup`): name and colour, sources (with who
+  sees them; skippable; not for kids), theme and accent, done. Centred column, step bars on top. It replaced Home's Get
+  started card.
 - **User state** (per profile: progress, watched, favourites, last used `{sourceId, key, group}`, taken off Continue
   watching until played again) is owned by the app, keyed by
   title or episode (`tmdb:movie:603`, `tmdb:tv:1399:2:5`) or channel (`live:<source>:<channel>`), and keeps a small

@@ -1,4 +1,5 @@
-// The user's sources: one ordered list (SourceEntry[] in kv 'app:sources'). Source objects open lazily and stay cached.
+// The device's sources (Entry[] in kv 'app:sources', each profile's order in 'app:sources:order'). A source is global (every profile sees it) or a
+// profile's own (`owner`); `entries` holds those the profile in use sees. Source objects open lazily and stay cached.
 // Sync runs every 24 h per source, only while nothing plays and the app is shown, one source at a time. At start a
 // source that has synced before waits STARTUP_MS (as ARVIO): its stored lists show and the start stays light.
 import { createStore, type StoreApi } from 'zustand/vanilla';
@@ -12,8 +13,12 @@ export interface SourcesApi {
   openSource(entry: SourceEntry): Promise<Source>;
 }
 
+/** A source as kept: `owner` is the profile it belongs to; none for a global one. */
+export type Entry = SourceEntry & { owner?: string };
+
 export interface SourcesState {
-  entries: readonly SourceEntry[];
+  /** The sources the profile in use sees (global ones and its own), in the user's order. */
+  entries: readonly Entry[];
   loaded: boolean;
   /** The source that syncs now. */
   syncing?: string;
@@ -28,8 +33,15 @@ export type SyncFailure = Exclude<SourceErrorReason, 'not-ready'> | 'other';
 
 export interface SourcesStore extends StoreApi<SourcesState> {
   load(): Promise<void>;
-  /** Probes and saves a source; with `replaceId` it replaces that one in place. */
-  add(input: SourceInput, signal: AbortSignal, replaceId?: string): Promise<Added>;
+  /** Probes and saves a source; with `replaceId` it replaces that one in place (keeping who it belongs to). `owner`: a
+   *  new source of that profile only; none, a global one. */
+  add(input: SourceInput, signal: AbortSignal, replaceId?: string, owner?: string): Promise<Added>;
+  /** The profile in use: `entries` becomes what it sees, and a sync of a source it does not see stops. */
+  setProfile(id: string): void;
+  /** Makes a source the profile's own (`owner`) or global (undefined). */
+  setOwner(id: string, owner: string | undefined): void;
+  /** Removes every source of a profile that is removed. */
+  removeOwned(owner: string): Promise<void>;
   remove(id: string): Promise<void>;
   move(id: string, by: -1 | 1): void;
   /** A name of the user's own (never a credential). */
@@ -88,10 +100,30 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
   const opened = new Map<string, Promise<Source>>();
   const KEY = 'app:sources',
     SYNC_KEY = 'app:sync';
-  const save = (entries: readonly SourceEntry[]): void => {
-    store.setState({ entries });
-    void kv.set(KEY, entries).catch(() => undefined);
+  /** Every source of the device, oldest first; `entries` is the part the profile in use sees, in its own order. */
+  let all: readonly Entry[] = [];
+  let profile = '';
+  /** Each profile's order of the sources it sees (ids); a source not in it follows, oldest first. */
+  let orders: Record<string, string[]> = {};
+  const ORDER_KEY = 'app:sources:order';
+  const sees = (e: Entry): boolean => !e.owner || e.owner === profile;
+  const show = (): void => {
+    const shown = all.filter(sees);
+    const order = orders[profile];
+    if (order) {
+      const at = new Map(order.map((id, i) => [id, i]));
+      const rank = (e: Entry): number => at.get(e.id) ?? order.length + shown.indexOf(e);
+      shown.sort((a, b) => rank(a) - rank(b));
+    }
+    store.setState({ entries: shown });
   };
+  /** Writes the device's list. */
+  const save = (list: readonly Entry[]): void => {
+    all = list;
+    show();
+    void kv.set(KEY, all).catch(() => undefined);
+  };
+
   const open = (entry: SourceEntry): Promise<Source> => {
     let p = opened.get(entry.id);
     if (!p) {
@@ -199,12 +231,49 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       } catch {
         /* storage blocked */
       }
-      store.setState({ entries: entries ?? [], loaded: true });
+      all = entries ?? [];
+      try {
+        orders = (await kv.get<Record<string, string[]>>(ORDER_KEY)) ?? {};
+      } catch {
+        /* storage blocked */
+      }
+      show();
+      store.setState({ loaded: true });
     },
-    async add(input: SourceInput, signal: AbortSignal, replaceId?: string) {
+    setProfile(id: string) {
+      profile = id;
+      show();
+      const s = store.getState().syncing;
+      if (s && !store.getState().entries.some((e) => e.id === s)) stopSync();
+      void runSync();
+    },
+    setOwner(id: string, owner: string | undefined) {
+      save(
+        all.map((e) => {
+          if (e.id !== id) return e;
+          const out: Entry = { ...e, owner };
+          if (!owner) delete out.owner;
+          return out;
+        }),
+      );
+    },
+    async removeOwned(owner: string) {
+      const gone = all.filter((e) => e.owner === owner);
+      if (!gone.length) return;
+      const rest = { ...orders };
+      delete rest[owner];
+      orders = rest;
+      void kv.set(ORDER_KEY, orders).catch(() => undefined);
+      save(all.filter((e) => e.owner !== owner));
+      for (const e of gone) {
+        opened.delete(e.id);
+        await api.removeSource(e.id).catch(() => undefined);
+      }
+    },
+    async add(input: SourceInput, signal: AbortSignal, replaceId?: string, owner?: string) {
       const r = await api.addSource(input, signal, replaceId);
       if ('entry' in r) {
-        const list = store.getState().entries;
+        const list = all;
         opened.delete(r.entry.id);
         failedAt.delete(r.entry.id);
         setFailed(r.entry.id, undefined);
@@ -213,8 +282,12 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         const i = list.findIndex((e) => e.id === r.entry.id);
         save(
           i >= 0
-            ? list.map((e) => (e.id === r.entry.id ? { ...r.entry, enabled: e.enabled, name: e.name } : e))
-            : list.concat([{ ...r.entry, name: uniqueName(r.entry.name, list) }]),
+            ? list.map((e) =>
+                e.id === r.entry.id
+                  ? { ...r.entry, enabled: e.enabled, name: e.name, ...(e.owner ? { owner: e.owner } : {}) }
+                  : e,
+              )
+            : list.concat([{ ...r.entry, name: uniqueName(r.entry.name, list), ...(owner ? { owner } : {}) }]),
         );
         // A new source syncs now, if nothing plays.
         void runSync();
@@ -224,7 +297,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
     async remove(id: string) {
       if (store.getState().syncing === id) stopSync();
       setFailed(id, undefined);
-      save(store.getState().entries.filter((e) => e.id !== id));
+      save(all.filter((e) => e.id !== id));
       opened.delete(id);
       env.removed?.(id);
       await api.removeSource(id);
@@ -236,11 +309,13 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       if (i < 0 || j < 0 || j >= list.length) return;
       const [e] = list.splice(i, 1);
       list.splice(j, 0, e!);
-      save(list);
+      orders = { ...orders, [profile]: list.map((x) => x.id) };
+      void kv.set(ORDER_KEY, orders).catch(() => undefined);
+      show();
     },
     rename(id: string, name: string) {
       const n = name.trim().slice(0, 80);
-      if (n) save(store.getState().entries.map((e) => (e.id === id ? { ...e, name: n } : e)));
+      if (n) save(all.map((e) => (e.id === id ? { ...e, name: n } : e)));
     },
     refresh(id: string) {
       if (!idle()) return false;
@@ -251,7 +326,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       return true;
     },
     setEnabled(id: string, enabled: boolean) {
-      save(store.getState().entries.map((e) => (e.id === id ? { ...e, enabled } : e)));
+      save(all.map((e) => (e.id === id ? { ...e, enabled } : e)));
       if (enabled) void runSync();
     },
     async setGuideShift(id: string, minutes: number) {

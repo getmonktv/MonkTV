@@ -10,8 +10,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { platform } from '../../platform';
 import { useStrings } from '../../i18n';
 import { nav } from '../../nav';
-import { sources, useSources } from '../../state';
-import { Button, Header, Line, PhoneInput, ScrollPage, Text, TextField, color, setFocus, toast, veil } from '../../ui';
+import { profiles, sources, useSources } from '../../state';
+import {
+  Button,
+  Header,
+  Line,
+  PhoneInput,
+  ScrollPage,
+  Segmented,
+  Text,
+  TextField,
+  color,
+  setFocus,
+  toast,
+  veil,
+} from '../../ui';
 import type { IconName, TextFieldHandle } from '../../ui';
 import { useFrame, useInitialFocus } from '../../shell/screen';
 import { Actions, Page, after } from './controls';
@@ -106,6 +119,8 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
   const [error, setError] = useState<AddErrorKey | undefined>();
   /** A kind's field the source still needs ('missing' under it). */
   const [lack, setLack] = useState<Need | undefined>();
+  /** A new source: every profile's, or only the profile in use's. */
+  const [scope, setScope] = useState<'all' | 'me'>('all');
   const ctl = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => ctl.current?.abort(), []);
   const refs: Record<Field, RefObject<TextFieldHandle | null>> = {
@@ -170,7 +185,7 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
     ctl.current = c;
     setBusy(true);
     setError(undefined);
-    sources.add(input, c.signal, entry?.id).then(
+    sources.add(input, c.signal, entry?.id, !entry && scope === 'me' ? profiles.now().id : undefined).then(
       (r) => {
         if (c.signal.aborted) return;
         setBusy(false);
@@ -286,6 +301,26 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
           <Header close title={title} onBack={close} />
         </View>
         <ScrollPage contentStyle={[column, { paddingTop: u.stacked ? 12 : u.px(24), paddingBottom: gap * 2 }]}>
+          {/* Above the link: the remote starts on the link, Up reaches it; Down from the link is still the button. */}
+          {entry ? null : (
+            <View testID="add-scope" style={{ marginBottom: gap }}>
+              <Text variant="label" tone="ash" style={{ marginBottom: 8 }}>
+                {t.scopeLabel}
+              </Text>
+              <Segmented
+                focusKey="add-scope"
+                value={scope}
+                onChange={(v) => setScope(v === 'me' ? 'me' : 'all')}
+                options={[
+                  { id: 'all', label: t.scopeAll, testID: 'add-scope-all' },
+                  { id: 'me', label: t.scopeMe, testID: 'add-scope-me' },
+                ]}
+              />
+              <Text variant="caption" tone="ash" style={{ marginTop: 8 }}>
+                {scope === 'all' ? t.scopeAllNote : t.scopeMeNote}
+              </Text>
+            </View>
+          )}
           <TextField
             ref={refs.url}
             label={urlLabel}

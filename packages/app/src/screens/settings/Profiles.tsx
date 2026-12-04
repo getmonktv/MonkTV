@@ -101,7 +101,8 @@ export function ProfilesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
           onSave={(name) => {
             const used = new Set(list.map((x) => x.color));
             const free = AVATAR_COLORS.findIndex((_, i) => !used.has(i));
-            profiles.add({ name, color: free < 0 ? list.length % AVATAR_COLORS.length : free });
+            // Its own guided setup (sources, look) shows the first time it opens.
+            profiles.add({ name, color: free < 0 ? list.length % AVATAR_COLORS.length : free, setup: true });
           }}
           onClose={() => setAdding(false)}
         />
@@ -112,7 +113,6 @@ export function ProfilesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
 
 /** A profile's page. One with a PIN that is not in use asks for it first (Cancel goes back). */
 export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): ReactElement | null {
-  const u = useUi();
   const p = t.profiles;
   const shell = useStrings(shellStrings).profiles;
   const profile = useProfiles((s) => s.list.find((x) => x.id === id));
@@ -133,10 +133,6 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
       />
     );
   const inUse = id === current;
-  const side = u.stacked ? 40 : u.px(72);
-  const gap = u.stacked ? 12 : u.px(20);
-  const swatch = (i: number): string => `settings-profile-color-${i}`;
-  const at = (key: string): number => Number(key.slice(key.lastIndexOf('-') + 1));
   return (
     <Page header={{ title: name }} testID="settings-profile-page">
       <Line
@@ -148,39 +144,7 @@ export function ProfilePage({ t, id }: { t: SettingsStrings; id: string }): Reac
         onPress={() => setAsk('name')}
       />
       <Section label={p.color} />
-      <FocusGroup
-        focusKey="settings-profile-colors"
-        next={(d, from) => {
-          const j = at(from) + (d === 'left' ? -1 : d === 'right' ? 1 : 0);
-          return d !== 'up' && d !== 'down' && AVATAR_COLORS[j] ? swatch(j) : undefined;
-        }}
-        preferred={swatch(profile.color)}
-        style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: gap }}
-      >
-        {AVATAR_COLORS.map((c, i) => (
-          <Focusable
-            key={c}
-            focusKey={swatch(i)}
-            testID={swatch(i)}
-            label={`${p.color} ${i + 1}`}
-            checked={profile.color === i}
-            ringRadius={side / 2}
-            onPress={() => profiles.edit(id, { color: i })}
-            style={{
-              width: side,
-              height: side,
-              borderRadius: side / 2,
-              marginRight: gap,
-              marginBottom: gap,
-              backgroundColor: c,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {profile.color === i ? <Icon name="check" size={side * 0.55} color="#FFFFFF" /> : null}
-          </Focusable>
-        ))}
-      </FocusGroup>
+      <ColorSwatches value={profile.color} onPick={(i) => profiles.edit(id, { color: i })} label={p.color} />
       <Line
         label={p.kids}
         note={inUse ? p.kidsInUse : p.kidsNote}
@@ -320,5 +284,57 @@ function RemoveDialog({
         <Button label={t.cancel} focusKey="profile-remove-cancel" testID="profile-remove-cancel" onPress={onClose} />
       </Actions>
     </Dialog>
+  );
+}
+
+/** The avatar colours in a row, the chosen one checked (a profile's page, the guided setup). */
+export function ColorSwatches({
+  value,
+  onPick,
+  label,
+}: {
+  value: number;
+  onPick(i: number): void;
+  label: string;
+}): ReactElement {
+  const u = useUi();
+  const side = u.stacked ? 40 : u.px(72);
+  const gap = u.stacked ? 12 : u.px(20);
+  const swatch = (i: number): string => `settings-profile-color-${i}`;
+  const at = (key: string): number => Number(key.slice(key.lastIndexOf('-') + 1));
+  return (
+    <FocusGroup
+      focusKey="settings-profile-colors"
+      next={(d, from) => {
+        const j = at(from) + (d === 'left' ? -1 : d === 'right' ? 1 : 0);
+        return d !== 'up' && d !== 'down' && AVATAR_COLORS[j] ? swatch(j) : undefined;
+      }}
+      preferred={swatch(value)}
+      style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: gap }}
+    >
+      {AVATAR_COLORS.map((c, i) => (
+        <Focusable
+          key={c}
+          focusKey={swatch(i)}
+          testID={swatch(i)}
+          label={`${label} ${i + 1}`}
+          checked={value === i}
+          ringRadius={side / 2}
+          onPress={() => onPick(i)}
+          style={{
+            width: side,
+            height: side,
+            borderRadius: side / 2,
+            marginRight: gap,
+            marginBottom: gap,
+            backgroundColor: c,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {value === i ? <Icon name="check" size={side * 0.55} color="#FFFFFF" /> : null}
+        </Focusable>
+      ))}
+    </FocusGroup>
   );
 }

@@ -7,6 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   addPanel,
+  finishSetup,
   focusedTestId,
   getKv,
   mock,
@@ -106,7 +107,9 @@ test.describe('TV', () => {
     await shot(page, 'P1-picker');
     await pickByKeys(page, annaId);
     await expect(page.getByTestId('profile-picker')).toHaveCount(0);
-    await expect(page.getByTestId('home-play')).toBeVisible();
+    // A new profile's first opening: its guided setup (a kids profile's has no sources step).
+    await expect(page.getByTestId('setup-profile')).toBeVisible();
+    await finishSetup(page);
     await expect(page.getByTestId('row-continue')).toHaveCount(0);
     await shot(page, 'P1-kids-home');
 
@@ -136,7 +139,7 @@ test.describe('TV', () => {
     page,
   }) => {
     // A first run: Home would offer Get started.
-    await openApp(page, '/', { getStarted: true });
+    await openApp(page, '/');
     const kidId = 'p-kid';
     await restartWith(
       page,
@@ -152,8 +155,7 @@ test.describe('TV', () => {
     );
     await page.getByTestId(`profile-${kidId}`).click();
     await expect(page.getByTestId('home-play')).toBeVisible();
-    // No source on the device: a kids profile is not offered to add one (Home's Get started, Live's button).
-    await expect(page.getByTestId('home-start')).toHaveCount(0);
+    // No source on the device: a kids profile is not offered to add one (Live's button).
     await openSection(page, 'live');
     await expect(page.getByTestId('screen-live')).toBeVisible();
     await expect(page.getByTestId('live-add')).toHaveCount(0);

@@ -212,17 +212,33 @@ export async function mockSegments(page: Page, segs: MockSegments): Promise<stri
   return asked;
 }
 
-/** A first run: no saved state, Home with its rows (in MONKTV_E2E_THEME's theme when it is set). `path`: the page's URL
- *  ('/?look=apple' draws a phone's chrome under the dev server). Home's Get started card is already done with (as after
- *  "Not now"), so the remote starts on Play, unless `getStarted` asks for it. */
-export async function openApp(page: Page, path = '/', { getStarted = false } = {}): Promise<void> {
+/** Through the guided setup as it is (Continue on every step, Start watching at the end), to Home. */
+export async function finishSetup(page: Page): Promise<void> {
+  for (let i = 0; i < 6 && (await page.getByTestId('setup-next').count()); i++) {
+    await page.getByTestId('setup-next').click();
+    await page.waitForTimeout(150);
+  }
+  await expect(page.getByTestId('home-play')).toBeVisible();
+}
+
+/** The device's one profile, its guided setup done: a returning user with nothing else saved. */
+export const SET_UP = { list: [{ id: 'main', name: '', color: 0 }], current: 'main' };
+
+/** A first run with the guided setup done: no other saved state, Home with its rows (in MONKTV_E2E_THEME's theme when it
+ *  is set). `path`: the page's URL ('/?look=apple' draws a phone's chrome under the dev server). `setup`: a new device,
+ *  the guided setup shows instead of Home. */
+export async function openApp(page: Page, path = '/', { setup = false } = {}): Promise<void> {
   await offline(page);
-  if (!getStarted) {
+  if (!setup) {
     // Before the app's first start, from a page of its origin that is not the app.
     await page.goto('/icon.png');
-    await putKv(page, 'app:home:started', true);
+    await putKv(page, 'app:profiles', SET_UP);
   }
   await page.goto(path);
+  if (setup) {
+    await expect(page.getByTestId('setup-profile')).toBeVisible();
+    return;
+  }
   await expect(page.getByTestId('home-play')).toBeVisible();
   if (THEME || ACCENT) {
     // Still a first run after the reload: no hero history, so Home shows the catalogue's #1 as without a theme.

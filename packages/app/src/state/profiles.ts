@@ -1,6 +1,7 @@
-// The device's profiles, kept in kv 'app:profiles' (only on the device). Each profile has its own user data (progress,
-// watched, favourites, Continue watching) and recent searches under its own kv keys; sources and settings belong to the device. A device
-// that had no profiles has one, 'main', whose data is the single user's 'app:user' as it was: nothing is copied.
+// The device's profiles, kept in kv 'app:profiles' (only on the device). Everything is per profile (progress, watched,
+// favourites, Continue watching, recent searches, settings, Home's rows, the theme, accounts, personal sources) under its
+// own kv keys; only global sources are shared. A device that had no profiles has one, 'main', whose data is the single
+// user's as it was: nothing is copied. A new device starts with the guided setup (`setup`) instead of the sections.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 
@@ -15,6 +16,8 @@ export interface Profile {
   pin?: string;
   /** No adult content, no sources and no settings but switching profile. */
   kids?: boolean;
+  /** The guided setup (name, sources, look) shows instead of the sections until it is done. */
+  setup?: boolean;
 }
 
 export interface ProfilesState {
@@ -46,6 +49,9 @@ const KEY = 'app:profiles';
 /** The kv key of a profile's user data: the main profile keeps the one the app had before profiles. */
 export const userKey = (id: string): string => (id === MAIN ? 'app:user' : `app:user:${id}`);
 
+/** The kv key of a profile's settings (Home's rows and the theme among them), kept the same way. */
+export const settingsKey = (id: string): string => (id === MAIN ? 'app:settings' : `app:settings:${id}`);
+
 /** The kv key of a profile's recent searches, kept the same way. */
 export const recentKey = (id: string): string => (id === MAIN ? 'app:search:recent' : `app:search:recent:${id}`);
 
@@ -55,7 +61,9 @@ const first = (): Profile => ({ id: MAIN, name: '', color: 0 });
 export const currentOf = (s: ProfilesState): Profile => s.list.find((p) => p.id === s.current) ?? s.list[0]!;
 
 export interface ProfilesStore extends StoreApi<ProfilesState> {
-  load(): Promise<void>;
+  /** `fresh`: nothing was saved on this device (no profiles, settings or sources): the first profile starts with the
+   *  guided setup. */
+  load(fresh?: () => Promise<boolean>): Promise<void>;
   /** The profile in use. */
   now(): Profile;
   add(p: Omit<Profile, 'id'>): Profile | undefined;
@@ -74,7 +82,7 @@ export function createProfiles(kv: Kv): ProfilesStore {
     void kv.set(KEY, { list, current }).catch(() => undefined);
   };
   return Object.assign(store, {
-    async load() {
+    async load(fresh?: () => Promise<boolean>) {
       let saved: { list?: Profile[]; current?: string } | undefined;
       try {
         saved = await kv.get(KEY);
@@ -82,7 +90,7 @@ export function createProfiles(kv: Kv): ProfilesStore {
         /* storage blocked: the main profile */
       }
       const list = (saved?.list ?? []).filter((p) => p && typeof p.id === 'string');
-      if (!list.length) list.push(first());
+      if (!list.length) list.push(saved || !fresh || !(await fresh()) ? first() : { ...first(), setup: true });
       const current = list.some((p) => p.id === saved?.current) ? saved!.current! : list[0]!.id;
       store.setState({ list, current, picking: list.length > 1 ? 'start' : false, loaded: true });
     },
@@ -102,6 +110,7 @@ export function createProfiles(kv: Kv): ProfilesStore {
           const out: Profile = { ...p, ...patch };
           if (!out.pin) delete out.pin;
           if (!out.kids) delete out.kids;
+          if (!out.setup) delete out.setup;
           return out;
         }),
       }));
@@ -112,7 +121,7 @@ export function createProfiles(kv: Kv): ProfilesStore {
       if (id === s.current || s.list.length < 2 || !s.list.some((p) => p.id === id)) return;
       store.setState({ list: s.list.filter((p) => p.id !== id) });
       save();
-      await Promise.all([kv.del(userKey(id)), kv.del(recentKey(id))]).catch(() => undefined);
+      await Promise.all([kv.del(userKey(id)), kv.del(recentKey(id)), kv.del(settingsKey(id))]).catch(() => undefined);
     },
     use(id: string) {
       store.setState({ current: id, picking: false });

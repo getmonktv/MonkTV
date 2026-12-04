@@ -113,6 +113,32 @@ export interface SettingsStrings {
   guideEditNote: string;
   addGo: string;
   checking: string;
+  scopeLabel: string;
+  scopeAll: string;
+  scopeMe: string;
+  scopeAllNote: string;
+  scopeMeNote: string;
+  /** A source's line: who sees it. */
+  scopeGlobal: string;
+  scopePersonal: string;
+  setup: {
+    welcome: string;
+    welcomeBody: string;
+    profileTitle: string;
+    profileBody: string;
+    name: string;
+    sourcesTitle: string;
+    sourcesBody: string;
+    lookTitle: string;
+    lookBody: string;
+    doneTitle: string;
+    doneBody: string;
+    next: string;
+    back: string;
+    skip: string;
+    start: string;
+    step: string;
+  };
   playlistAsk: string;
   playlistYes: string;
   playlistNo: string;
@@ -352,6 +378,31 @@ export const strings: Dict<SettingsStrings> = {
     guideEditNote: 'If you used a guide link of your own, type it again.',
     addGo: 'Add',
     checking: 'Checking the link…',
+    scopeLabel: 'Available to',
+    scopeAll: 'All profiles',
+    scopeMe: 'Only me',
+    scopeAllNote: 'Every profile on this device can use it.',
+    scopeMeNote: 'Only this profile sees it.',
+    scopeGlobal: 'All profiles',
+    scopePersonal: 'Only {name}',
+    setup: {
+      welcome: 'Welcome to MonkTV',
+      welcomeBody: 'A few steps and you are ready to watch.',
+      profileTitle: 'Who is watching?',
+      profileBody: 'Your profile keeps what you watch, your lists and your settings.',
+      name: 'Name',
+      sourcesTitle: 'Add your sources',
+      sourcesBody: 'Playlists, panels, servers or add-ons. Share one with every profile, or keep it for you.',
+      lookTitle: 'Make it yours',
+      lookBody: 'Pick a theme and a colour. You can change them in Settings.',
+      doneTitle: 'All set',
+      doneBody: 'Enjoy MonkTV.',
+      next: 'Continue',
+      back: 'Back',
+      skip: 'Skip for now',
+      start: 'Start watching',
+      step: 'Step {n} of {of}',
+    },
     playlistAsk:
       'Is this link a playlist (a list of channels)? If it is a single video, opening it would use a connection of your account.',
     playlistYes: 'Yes, a playlist',
@@ -645,6 +696,31 @@ export const strings: Dict<SettingsStrings> = {
     guideEditNote: 'Se usavi un link della guida personale, scrivilo di nuovo.',
     addGo: 'Aggiungi',
     checking: 'Controllo del link…',
+    scopeLabel: 'Disponibile per',
+    scopeAll: 'Tutti i profili',
+    scopeMe: 'Solo io',
+    scopeAllNote: 'Tutti i profili di questo dispositivo possono usarla.',
+    scopeMeNote: 'La vede solo questo profilo.',
+    scopeGlobal: 'Tutti i profili',
+    scopePersonal: 'Solo {name}',
+    setup: {
+      welcome: 'Benvenuto in MonkTV',
+      welcomeBody: 'Pochi passi e sei pronto a guardare.',
+      profileTitle: 'Chi guarda?',
+      profileBody: 'Il tuo profilo tiene ciò che guardi, le tue liste e le tue impostazioni.',
+      name: 'Nome',
+      sourcesTitle: 'Aggiungi le tue sorgenti',
+      sourcesBody: 'Playlist, pannelli, server o add-on. Condividine una con tutti i profili, o tienila per te.',
+      lookTitle: 'Rendila tua',
+      lookBody: 'Scegli un tema e un colore. Puoi cambiarli nelle Impostazioni.',
+      doneTitle: 'Tutto pronto',
+      doneBody: 'Buona visione.',
+      next: 'Continua',
+      back: 'Indietro',
+      skip: 'Salta per ora',
+      start: 'Inizia a guardare',
+      step: 'Passo {n} di {of}',
+    },
     playlistAsk:
       'Questo link è una playlist (un elenco di canali)? Se è un singolo video, aprirlo userebbe una connessione del tuo account.',
     playlistYes: 'Sì, è una playlist',

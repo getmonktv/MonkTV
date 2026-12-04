@@ -1,4 +1,5 @@
-// User settings, kept in kv 'app:settings'. Playback preferences go to the player whenever they change.
+// The profile's settings, kept in kv under its settingsKey (Home's rows and the theme among them). Playback preferences go
+// to the player whenever they change.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { RowDef } from '@monktv/catalog';
 import type { Kv } from '@monktv/platform/types';
@@ -108,8 +109,6 @@ export function moveName(order: readonly string[], name: string, to: 'top' | 1 |
   return out;
 }
 
-const KEY = 'app:settings';
-
 /** Rows saved before a row could show any TMDB page: `{ kind: 'tmdb-list', id }` is a TMDB list. */
 function upgradeHome(home: HomePrefs): HomePrefs {
   if (!home.custom) return home;
@@ -123,7 +122,8 @@ function upgradeHome(home: HomePrefs): HomePrefs {
 }
 
 export interface SettingsStore extends StoreApi<Settings & { loaded: boolean }> {
-  load(): Promise<void>;
+  /** Reads the settings kept under `key` (a profile's settingsKey); later updates are written there. */
+  open(key: string): Promise<void>;
   update(patch: Partial<Settings>): void;
   /** Drops what the user set for a source that was removed. */
   forgetSource(id: string): void;
@@ -137,6 +137,7 @@ export function createSettings(kv: Kv, onPreferences?: (p: Preferences) => void,
     subtitles: { ...DEFAULT_SUBTITLE_STYLE, ...s.subtitleStyle },
   });
   let last = '';
+  let key = '';
   const apply = (s: Settings): void => {
     const p = prefs(s);
     const k = JSON.stringify(p);
@@ -149,16 +150,19 @@ export function createSettings(kv: Kv, onPreferences?: (p: Preferences) => void,
     store.setState(patch);
     const { loaded: _l, ...s } = store.getState();
     apply(s);
-    void kv.set(KEY, s).catch(() => undefined);
+    if (key) void kv.set(key, s).catch(() => undefined);
   }
   return Object.assign(store, {
-    async load() {
+    async open(k: string) {
+      key = k;
       let saved: Partial<Settings> | undefined;
       try {
-        saved = await kv.get<Partial<Settings>>(KEY);
+        saved = await kv.get<Partial<Settings>>(k);
       } catch {
         /* storage blocked: defaults */
       }
+      // Overtaken by another profile's read.
+      if (key !== k) return;
       store.setState({
         ...DEFAULT_SETTINGS,
         ...saved,

@@ -7,7 +7,7 @@ import type { Account, Channel, Source, SourceEntry } from '@monktv/sources';
 import { formatDate, formatShortDate, formatTime, plural, useLang, useStrings, type Lang } from '../../i18n';
 import { nav } from '../../nav';
 import { platform } from '../../platform';
-import { settings, sources, useAdultShown, useSettings, useSources } from '../../state';
+import { profiles, settings, sources, useAdultShown, useSettings, useSources, type SourceItem } from '../../state';
 import { moveName, type GroupPrefs } from '../../state/settings';
 import {
   Button,
@@ -167,7 +167,7 @@ const SourceRow = memo(function SourceRow({
   go,
 }: {
   pos: number;
-  entry: SourceEntry;
+  entry: SourceItem;
   t: SettingsStrings;
   syncing: boolean;
   failed: boolean;
@@ -187,7 +187,8 @@ const SourceRow = memo(function SourceRow({
     expires: state.date ? t.rowExpires.replace('{date}', formatShortDate(state.date, lang)) : '',
   };
   const kind = t.kindsShort[entry.kind] ?? entry.kind;
-  const subtitle = what[state.key] ? `${kind} · ${what[state.key]}` : kind;
+  const head = entry.owner ? `${kind} · ${t.scopeMe}` : kind;
+  const subtitle = what[state.key] ? `${head} · ${what[state.key]}` : head;
   const pad = u.stacked ? 16 : u.px(32);
   return (
     <View
@@ -392,6 +393,14 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
         focusKey="src-use"
         testID="src-use"
         onPress={() => sources.setEnabled(id, !entry.enabled)}
+      />
+      <Line
+        label={t.scopeLabel}
+        value={entry.owner ? t.scopeMe : t.scopeAll}
+        note={entry.owner ? t.scopeMeNote : t.scopeAllNote}
+        focusKey="src-scope"
+        testID="src-scope"
+        onPress={() => sources.setOwner(id, entry.owner ? undefined : profiles.now().id)}
       />
       <Line
         label={t.refresh}

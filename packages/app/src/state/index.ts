@@ -22,8 +22,7 @@ export {
   openedTitle,
   recentHeroes,
   rememberHero,
-  getStartedDone,
-  endGetStarted,
+  finishSetup,
   getAccounts,
   setPlaying,
 } from './app';
@@ -50,7 +49,7 @@ export {
   type NextRef,
   type UserEntry,
 } from './user';
-export type { SourcesState } from './sources';
+export type { Entry as SourceItem, SourcesState } from './sources';
 export { AVATAR_COLORS, MAX_PROFILES, recentKey, type Profile, type ProfilesState } from './profiles';
 
 export function useSettings<T>(selector: (s: Settings) => T): T {

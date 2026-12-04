@@ -35,13 +35,10 @@ test('V1. a VIDAA remote: a source added, a channel played and zapped, Back, and
       (window as unknown as { __exited: number }).__exited = 1;
     };
   });
-  await openApp(page, '/', { getStarted: true });
+  await openApp(page, '/');
   await resetStats();
-  // Get started's Add a source: the kind chooser, then the mock panel by keys.
-  await expect.poll(() => focusedTestId(page)).toBe('home-start-add');
   await shot(page, 'V1-home');
-  await press(page, 'Enter', 1, 400);
-  await addPanel(page, 'keys');
+  await addPanel(page);
   await openSection(page, 'live');
   await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(600);
