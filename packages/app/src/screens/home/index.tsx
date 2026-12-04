@@ -3,6 +3,8 @@
 // favourite channels, the catalog's rows and the user's own; a held Continue watching card (touch or OK) offers to take
 // its title off the row, and a finished episode's card is the next one, played from its start. Works with no source:
 // until one exists, a Get started card above the rows (the remote's first focus) leads to adding one, until "Not now".
+// On a TV the focused poster opens at rest into a wide card with the backdrop, the logo (from the hero's detail, which
+// follows the focus) and a short synopsis.
 // Rows have fixed heights and are windowed by hand: only rows near the view or the focus mount their cards, rows load
 // when they first mount, and images wait for the view to rest. On an iPhone a gear on the hero's top right opens
 // Settings, pushed in Home (its bar holds four sections and Search).
@@ -69,6 +71,7 @@ import {
   loadedRows,
   mountedRows,
   pickHero,
+  shortOverview,
   visitHeroes,
   type RowData,
 } from './model';
@@ -284,6 +287,11 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
             const item: CardItem = { id: x.id, title: x.name };
             if (image) item.image = image;
             if (shape === 'wide' && x.genres?.[0]) item.sub = genreName(x.genres[0], lang);
+            // What an opened TV poster shows.
+            if (platform.isTV && shape !== 'wide') {
+              if (x.backdrop) item.backdrop = x.backdrop;
+              if (x.overview) item.about = shortOverview(x.overview);
+            }
             return item;
           });
           cards.current.set(d.titles, items);
@@ -466,6 +474,12 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       );
     return () => ctl.abort();
   }, [heroId, nextId, catalog]);
+
+  // The logo of the hero's title, for its card when opened (TV: the hero follows the focused title).
+  const heroLogo = useMemo(
+    () => (detail?.logo && detail.id === heroId ? { id: detail.id, uri: detail.logo } : undefined),
+    [detail, heroId],
+  );
 
   // ── Actions ──
   const latest = useRef({ blocks, data, cont, favs });
@@ -759,6 +773,8 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
           mounted={mounted.has(i)}
           images={i >= rested.from - 1 && i <= imagesTo}
           {...(inRows ? { active: focusedRow === b.id } : {})}
+          opens={u.tv}
+          {...(u.tv && focusedRow === b.id ? { logo: heroLogo } : {})}
           {...(saved?.row === b.id && saved.pos ? { minMount: saved.pos } : {})}
           onFocusItem={onFocusItem}
           onPressItem={onPressItem}

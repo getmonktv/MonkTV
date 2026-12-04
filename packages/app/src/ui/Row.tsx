@@ -1,11 +1,11 @@
 // A horizontal row with a fixed height from the first paint (a pulsing skeleton, then cards that fade in). It mounts
 // cards only up to a limit that only grows, shows images only around the visible cards, and scrolls without animation
-// once per focus move.
+// once per focus move. On a TV its focused poster can open at rest into a wide card (Card, `opens`).
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { platform } from '../platform';
-import { Card, cardSize, type CardItem, type CardShape } from './Card';
+import { Card, cardSize, openSize, type CardItem, type CardShape } from './Card';
 import { atRest } from './keyRest';
 import { MotionView, Pulse, Skel, useFrom } from './motion';
 import { useNextChild } from './press';
@@ -108,6 +108,10 @@ export interface RowProps {
   onEndReached?(rowId: string): void;
   /** The row the remote is in (TV): its heading is bone, the others ash. Phones are always bone. */
   active?: boolean;
+  /** TV posters open when focused at rest into a wide card (Home only: its items carry the backdrop and synopsis). */
+  opens?: boolean;
+  /** The logo of a title of this row (by its card id), for its opened card. */
+  logo?: { id: string; uri: string } | undefined;
 }
 
 export const Row = memo(function Row(p: RowProps): ReactElement {
@@ -129,6 +133,9 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
   const u = useUi();
   const st = styles(u);
   const card = cardSize(u, shape);
+  // Posters that open end the rail with room for the widening, so an opened card near the end still fits in view.
+  const opens = !!p.opens && u.tv && shape !== 'wide';
+  const room = opens ? openSize(u).width - u.poster.width : 0;
   const step = card.width + u.gap;
   const visible = Math.max(1, Math.ceil((u.width - inset) / step));
   const scroll = useRef<ScrollViewInstance>(null);
@@ -207,7 +214,7 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
       horizontal
       showsHorizontalScrollIndicator={false}
       scrollEventThrottle={64}
-      contentContainerStyle={[st.rail, { paddingLeft: inset, paddingRight: inset }]}
+      contentContainerStyle={[st.rail, { paddingLeft: inset, paddingRight: inset + room }]}
       onScroll={(e) => {
         const pos = Math.max(0, Math.floor(e.nativeEvent.contentOffset.x / step));
         if (pos !== first) at(pos);
@@ -224,6 +231,8 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
           images={images && pos >= first - 1 && pos <= first + visible + 2}
           onFocusCard={onFocusCard}
           onPressCard={onPressCard}
+          opens={opens}
+          logo={p.logo?.id === item.id ? p.logo.uri : undefined}
           {...(onLongPressCard ? { onLongPressCard } : {})}
           {...(onHoverCard ? { onHoverCard } : {})}
         />

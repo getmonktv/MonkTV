@@ -7,7 +7,9 @@
 // - warm start: navigation to the first focus ring and to the first card (no TMDB list request before it: hard), then
 //   Down to the first focused card.
 // - a theme switch by keys (Blue → Light → Blue): from OK to the ring drawn again, and on which line (soft 500 ms at 6×);
-// - the slow TV animates nothing: no animation while a key is held on Home.
+// - the slow TV animates nothing: no animation while a key is held on Home;
+// - a TV poster opens into its wide card only at rest: none opens within 120 ms of a key, and the focused one is open
+//   after the held key's rest.
 // Budgets (p90) are soft at 1× (50 ms) and 6× (100 ms); 20× is reported only.
 // MONKTV_PERF_UA=modern runs the same suite as a current webOS TV (Chrome/120: not lowEnd, animations on), with the
 // same budgets; its results go to results-modern.json.
@@ -47,6 +49,8 @@ declare global {
       cardAt: number;
       /** The most animations running at once since `animations` was reset. */
       animations: number;
+      /** When a poster opened (Card's opened layer), and which. */
+      opens: [number, string][];
     };
   }
 }
@@ -65,7 +69,17 @@ const RING_SELECTOR = 'div[style*="247, 128, 42"], div[style*="194, 65, 12"]';
 /** In the page before the app: who draws the ring, each key's timing, image requests. */
 function probe(): void {
   const w = window;
-  w.__perf = { owner: null, ringAt: -1, presses: [], keys: [], images: [], lists: [], cardAt: -1, animations: 0 };
+  w.__perf = {
+    owner: null,
+    ringAt: -1,
+    presses: [],
+    keys: [],
+    images: [],
+    lists: [],
+    cardAt: -1,
+    animations: 0,
+    opens: [],
+  };
   const watch = (): void => {
     const n = typeof document.getAnimations === 'function' ? document.getAnimations().length : 0;
     if (n > w.__perf.animations) w.__perf.animations = n;
@@ -101,8 +115,13 @@ function probe(): void {
   };
   const hasRing = (n: Node): boolean =>
     n.nodeType === 1 && ((n as Element).matches(RING) || !!(n as Element).querySelector(RING));
+  const opened = (n: Node): void => {
+    const id = n.nodeType === 1 ? (n as Element).getAttribute('data-testid') : null;
+    if (id && id.indexOf('open-') === 0) P.opens.push([performance.now(), id]);
+  };
   // Only a batch that adds or removes a ring can move it: the page is not searched on every mutation.
   new MutationObserver((ms) => {
+    for (const m of ms) Array.prototype.forEach.call(m.addedNodes, opened);
     if (
       !ms.some(
         (m) => Array.prototype.some.call(m.addedNodes, hasRing) || Array.prototype.some.call(m.removedNodes, hasRing),
@@ -270,6 +289,8 @@ interface Held {
   early: number;
   after: number;
   earlyAt: string[];
+  /** Posters that opened within 120 ms of a key. */
+  openedEarly: number;
 }
 /** A key held at 20 Hz like a remote: repeats leave on a 20 Hz clock whatever the page is doing (a busy page finds them
  *  queued), then one keyup and 1.5 s of rest. `early`: image requests that started before 120 ms passed since the last
@@ -281,6 +302,7 @@ async function held(page: Page, key: string, n = 20): Promise<Held> {
   await page.evaluate(() => {
     window.__perf.keys = [];
     window.__perf.images = [];
+    window.__perf.opens = [];
   });
   const sent: Promise<void>[] = [];
   for (let i = 0; i < n; i++) {
@@ -290,7 +312,11 @@ async function held(page: Page, key: string, n = 20): Promise<Held> {
   await Promise.all(sent);
   await page.keyboard.up(key);
   await settle(page, 1500);
-  const r = await page.evaluate(() => ({ keys: window.__perf.keys, images: window.__perf.images }));
+  const r = await page.evaluate(() => ({
+    keys: window.__perf.keys,
+    images: window.__perf.images,
+    opens: window.__perf.opens,
+  }));
   /** How long after the last key the page handled before `t` (Infinity before the first key). */
   const since = (t: number): number => t - Math.max(...r.keys.filter((k) => k <= t));
   const early = r.images.filter(([t]) => since(t) < 120);
@@ -298,7 +324,15 @@ async function held(page: Page, key: string, n = 20): Promise<Held> {
   const earlyAt = early.map(([t, url]) => `${Math.round(since(t))} ms ${url.slice(-40)}`);
   const maxGapMs = Math.round(Math.max(0, ...r.keys.slice(1).map((k, i) => k - r.keys[i]!)));
   expect(await owner(page), `${key} held: the ring moved`).not.toBe(from);
-  return { keys: r.keys.length, maxGapMs, early: early.length, after: r.images.length - early.length, earlyAt };
+  const openedEarly = r.opens.filter(([t]) => since(t) < 120).length;
+  return {
+    keys: r.keys.length,
+    maxGapMs,
+    early: early.length,
+    after: r.images.length - early.length,
+    earlyAt,
+    openedEarly,
+  };
 }
 
 const counts = (page: Page) =>
@@ -437,6 +471,7 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
   r.runs.homeDown = await keyRun(page, bounce('ArrowDown', 'ArrowUp'));
   r.cells.homeDown = await counts(page);
   r.held.homeDown = await held(page, r.runs.homeDown.nextKey, 12);
+  await page.screenshot({ path: join(OUT, `home-down-${rate}x.png`) });
   // The trending row: long enough to go Right 60 times.
   while (!/^card-home-trending-/.test((await owner(page)) || '')) if (!(await step(page, 'ArrowUp'))) break;
   expect(await owner(page)).toMatch(/^card-home-trending-/);
@@ -448,6 +483,10 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
   });
   r.held.homeRight = await held(page, r.runs.homeRight.nextKey);
   r.animations = await page.evaluate(() => window.__perf.animations);
+  // At rest the focused poster is open: the wide card with its backdrop and synopsis.
+  const rested = (await owner(page))!.replace(/^card-/, 'open-');
+  await expect(page.getByTestId(rested)).toHaveCount(1);
+  await expect(page.locator('[data-testid^="open-"]')).toHaveCount(1);
   await page.screenshot({ path: join(OUT, `home-${rate}x.png`) });
 
   // ── Movies: the grid ──
@@ -529,8 +568,10 @@ test('slow-TV scrolling', async ({ page }) => {
     if (themeMs) for (const t of r.theme) expect.soft(t.ms, `${rate}x theme switch`).toBeLessThanOrEqual(themeMs);
     const card = WARM_CARD[rate];
     if (card) expect.soft(r.warm.cardMs, `${rate}x warm start: first card`).toBeLessThanOrEqual(card);
-    for (const [k, h] of Object.entries(r.held))
+    for (const [k, h] of Object.entries(r.held)) {
       expect.soft(h.early, `${rate}x ${k}: images while the key is held`).toBe(0);
+      expect.soft(h.openedEarly, `${rate}x ${k}: posters opened while the key is held`).toBe(0);
+    }
     const budget = BUDGET[rate];
     if (budget)
       for (const [k, x] of Object.entries(r.runs))

@@ -1,13 +1,18 @@
-// Cards: a 2:3 poster (optionally ranked) and a 16:9 wide card with a caption and progress. No shadows; radius 6.
-import { memo, useCallback, useMemo, useState, type ReactElement } from 'react';
+// Cards: a 2:3 poster (optionally ranked) and a 16:9 wide card with a caption and progress. No shadows; radius 6. On
+// a TV a poster that keeps the focus until the keys rest opens into a 16:9 card of the same height: the backdrop, the
+// title's logo (else its name) and a short synopsis. Its width changes at once (no layout is animated); only the
+// opened art fades in, and never while a key is held, since it waits for the rest.
+import { memo, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Gradient } from '../platform';
 import { Chip } from './Chip';
 import { Img } from './Image';
-import { MotionView, useLift } from './motion';
+import { atRest } from './keyRest';
+import { Logo } from './Logo';
+import { MotionView, useFrom, useLift } from './motion';
 import { Progress } from './Progress';
 import { Pressable, Ring, usePress } from './press';
-import { color, media, motion, scrim, themed, useUi, veil, type Ui } from './theme';
+import { OnMedia, color, media, motion, scrim, themed, useUi, veil, type Ui } from './theme';
 import { Text } from './Text';
 
 export type CardShape = 'poster' | 'top10' | 'wide';
@@ -29,6 +34,10 @@ export interface CardItem {
   /** A wide card's title logo, drawn bottom-left over the art instead of the caption's title line. Not in Light: most
    *  title logos are white. */
   mark?: string;
+  /** The 16:9 art a poster shows once opened (TV). */
+  backdrop?: string;
+  /** A short synopsis, shown once opened. */
+  about?: string;
 }
 
 const styles = themed((u) => {
@@ -53,6 +62,10 @@ const styles = themed((u) => {
       height: u.wide.height * 0.4,
     },
     markScrim: { position: 'absolute' as const, left: 0, right: 0, bottom: 0, height: u.wide.height * 0.6 },
+    opened: { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0 },
+    openScrim: { position: 'absolute' as const, left: 0, right: 0, bottom: 0, height: u.poster.height * 0.8 },
+    openText: { position: 'absolute' as const, left: pad, bottom: pad, width: openSize(u).width * 0.62 },
+    about: { marginTop: u.px(8) },
     rank: {
       width: u.rank,
       alignItems: 'flex-end' as const,
@@ -60,6 +73,12 @@ const styles = themed((u) => {
       marginRight: -u.rank * 0.14,
     },
   };
+});
+
+/** The art of an opened poster: 16:9 at the poster's height. */
+export const openSize = (u: Ui): { width: number; height: number } => ({
+  width: Math.round((u.poster.height * 16) / 9),
+  height: u.poster.height,
 });
 
 /** Width of one card (with its rank area) and the height of the whole cell (caption included). */
@@ -85,6 +104,10 @@ export interface CardProps {
   /** A held touch or OK: the card's actions. */
   onLongPressCard?(pos: number): void;
   onHoverCard?(pos: number): void;
+  /** A poster may open when focused at rest (TV rows). */
+  opens?: boolean;
+  /** The title's logo for the opened card, once known. */
+  logo?: string | undefined;
 }
 
 export const Card = memo(function Card({
@@ -97,6 +120,8 @@ export const Card = memo(function Card({
   onPressCard,
   onLongPressCard,
   onHoverCard,
+  opens,
+  logo,
 }: CardProps): ReactElement {
   const u = useUi();
   const st = styles(u);
@@ -110,7 +135,18 @@ export const Card = memo(function Card({
     ...(onLongPress ? { onLongPress } : {}),
   });
   const moved = useLift(u, focused, pressed, true);
-  const size = shape === 'wide' ? u.wide : u.poster;
+  // Opens once the keys rest on it (a held key opens nothing), closes with the focus.
+  const [rested, setRested] = useState(false);
+  const canOpen = !!opens && shape !== 'wide' && focused;
+  useEffect(() => {
+    if (!canOpen) {
+      setRested(false);
+      return undefined;
+    }
+    return atRest(() => setRested(true));
+  }, [canOpen]);
+  const open = canOpen && rested;
+  const size = shape === 'wide' ? u.wide : open ? openSize(u) : u.poster;
   const mark = shape === 'wide' && color.dark ? item.mark : undefined;
   // The caption keeps the title until the logo has painted: a logo that fails or is slow leaves the name, as in Logo.
   const [marked, setMarked] = useState<string | undefined>();
@@ -151,6 +187,7 @@ export const Card = memo(function Card({
           </View>
         </>
       ) : null}
+      {open ? <Opened u={u} item={item} logo={logo} images={images} testID={`open-${focusKey}`} /> : null}
       {item.badge ? <Chip label={item.badge} tone="ember" style={st.live} /> : null}
       {item.progress ? (
         <View style={st.track}>
@@ -172,7 +209,7 @@ export const Card = memo(function Card({
       accessibilityLabel={item.title}
       testID={`card-${focusKey}`}
       style={[
-        { width: cardSize(u, shape).width, marginRight: u.gap },
+        { width: cardSize(u, shape).width + (open ? openSize(u).width - u.poster.width : 0), marginRight: u.gap },
         shape === 'top10' ? { flexDirection: 'row', alignItems: 'flex-end' } : null,
       ]}
     >
@@ -216,3 +253,43 @@ export const Card = memo(function Card({
     </Pressable>
   );
 });
+
+/** An opened poster's art: the backdrop, a scrim, the logo (else the name) and the synopsis, fading in once. */
+function Opened({
+  u,
+  item,
+  logo,
+  images,
+  testID,
+}: {
+  u: Ui;
+  item: CardItem;
+  logo: string | undefined;
+  images: boolean;
+  testID: string;
+}): ReactElement {
+  const st = styles(u);
+  const size = openSize(u);
+  const enter = useFrom({ opacity: 0 }, motion.openMs);
+  const w = st.openText.width;
+  return (
+    <MotionView style={[st.opened, { backgroundColor: media.stone }, enter as object]} testID={testID}>
+      <Img uri={item.backdrop ?? item.image} ready={images} width={size.width} height={size.height} />
+      <Gradient colors={[scrim(0.85, media), scrim(0, media)]} direction="up" style={st.openScrim} />
+      <OnMedia.Provider value={true}>
+        <View style={st.openText}>
+          <Logo uri={logo} width={w} height={size.height * 0.28} logoWidth={w * 0.8}>
+            <Text variant="heading" numberOfLines={2}>
+              {item.title}
+            </Text>
+          </Logo>
+          {item.about ? (
+            <Text variant="caption" numberOfLines={3} style={st.about}>
+              {item.about}
+            </Text>
+          ) : null}
+        </View>
+      </OnMedia.Provider>
+    </MotionView>
+  );
+}

@@ -63,6 +63,10 @@ Only by **package export conditions**, never by runtime checks on the platform o
   Continue watching card held 500 ms (touch, or OK on a remote: a control with a long press presses on OK's release)
   offers "Remove from Continue watching": the title leaves the row and keeps its progress; on a remote the focus goes
   to the card that took its place.
+  On TVs (`u.tv`) the focused poster of a Home row (Row's `opens`) opens at key rest into a 16:9 card of the poster's height (as ARVIO's
+  Netflix home): the backdrop, the title's logo (from the hero's detail, which follows the focus; else the name) and a
+  short synopsis; no trailer. The other cards and the row keep their size. Its width changes at once and only its art
+  fades in (280 ms, off on `lowEnd`): no layout is animated, and a held key opens nothing.
 - **Adding a source** starts with its kind (Xtream, M3U, Stalker, Jellyfin, Stremio, or any link):
   `SourceInput.kind` limits detection to that kind; "any link" detects every kind.
 - **Type on your phone** (Android TV builds on a TV only: `platform.phoneInput`, undefined everywhere else): the add

@@ -143,6 +143,8 @@ export const motion = {
   fadeMs: 180,
   /** Screen push and pop (phones), sheets, dialogs, toasts, rows replacing skeletons. */
   enterMs: 220,
+  /** A TV poster opening into its wide card. */
+  openMs: 280,
   /** The billboard's backdrop crossfade, the longest transition. */
   heroMs: 300,
   /** The skeleton pulse's period (a loop). */
