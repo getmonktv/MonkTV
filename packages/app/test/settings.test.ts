@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SUBTITLE_STYLE, NO_ADJUSTMENTS, type PlaybackState, type Preferences } from '@monktv/player/types';
 import type { Source, SourceEntry, SourceInput } from '@monktv/sources';
 import { createSettings, groupHidden, moveName, orderNames } from '../src/state/settings';
@@ -158,5 +158,74 @@ describe('sources store', () => {
     expect(sources.getState().guides).toBe(1);
     await sources.setGuideShift('missing', 60);
     expect(sources.getState().guides).toBe(1);
+  });
+
+  describe('sync schedule', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    // 'old' synced two days ago, 'new' never did; the app is shown and nothing plays.
+    const start = async () => {
+      vi.useFakeTimers();
+      const kv = testKv();
+      const entry = (id: string) => ({ id, kind: 'm3u', name: id, enabled: true }) as SourceEntry;
+      await kv.set('app:sources', [entry('old'), entry('new')]);
+      await kv.set('app:sync', { old: Date.now() - 2 * 24 * 3600 * 1000 });
+      const synced: string[] = [];
+      let shown: (v: boolean) => void = () => undefined;
+      const sources = createSources(
+        kv,
+        {
+          addSource: async () => ({ entry: entry('added') }),
+          removeSource: async () => undefined,
+          openSource: async (e) =>
+            ({
+              entry: e,
+              sync: async () => {
+                synced.push(e.id);
+              },
+            }) as unknown as Source,
+        },
+        {
+          playback: { state: () => idle, subscribe: () => () => undefined },
+          visible: () => true,
+          onVisibility: (h) => {
+            shown = h;
+            return () => undefined;
+          },
+        },
+      );
+      await sources.load();
+      const stop = sources.startSync();
+      await vi.advanceTimersByTimeAsync(0);
+      return { sources, synced, stop, shown: (v: boolean) => shown(v) };
+    };
+
+    it('at start a source that never synced syncs at once, one with lists waits 6 minutes, even if shown again', async () => {
+      const { synced, stop, shown } = await start();
+      expect(synced).toEqual(['new']);
+      await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
+      shown(false);
+      shown(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(synced).toEqual(['new']);
+      await vi.advanceTimersByTimeAsync(4 * 60 * 1000);
+      expect(synced).toEqual(['new', 'old']);
+      // Synced now: not again within 24 h.
+      await vi.advanceTimersByTimeAsync(3 * 3600 * 1000);
+      expect(synced).toEqual(['new', 'old']);
+      stop();
+    });
+
+    it('during the first minutes a refresh or a new source syncs at once', async () => {
+      const { sources, synced, stop } = await start();
+      expect(sources.refresh('old')).toBe(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(synced).toEqual(['new', 'old']);
+      await sources.add({ url: 'x' }, signal);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(synced).toEqual(['new', 'old', 'added']);
+      stop();
+    });
   });
 });

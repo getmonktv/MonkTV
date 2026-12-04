@@ -216,13 +216,15 @@ Only by **package export conditions**, never by runtime checks on the platform o
   Scrobbles, one after the other per account: start when a title plays, pause when paused or left before 95 %, stop at
   95 % or the end (where the app marks it watched too). Only catalog ids, season and episode numbers, progress and
   times are sent: never a source, a stream or a credential.
-- **Sync** runs in-thread with streaming parsers that yield, on every platform, only while nothing plays. A body is
-  read in chunks of at most 16 KB (`bounded`, also after gunzip): a reader slower than the network gets chunks of
-  megabytes, and a parser only yields between chunks. A JSON list is cut into its items by a small scanner that skips
-  strings with `indexOf`, and each item goes to the native `JSON.parse` (a JS tokenizer was most of a sync's CPU). The
-  lists and the guide are stored in pages of about 1000 rows (`kvSetRows`), one task each: a whole list was one JSON
-  text, made and read in one task of seconds. New pages go to the slot not in use and the list switches to them last,
-  so an aborted sync keeps the previous lists whole.
+- **Sync** runs in-thread with streaming parsers that yield, on every platform, only while nothing plays. Each source
+  syncs every 24 h (a failed one after 1 h), but at start one that has synced before waits 6 minutes, as ARVIO does:
+  its stored lists show and the start stays light. A source that never synced, Update now and an added or edited
+  source sync at once. A body is read in chunks of at most 16 KB (`bounded`, also after gunzip): a reader slower than
+  the network gets chunks of megabytes, and a parser only yields between chunks. A JSON list is cut into its items by
+  a small scanner that skips strings with `indexOf`, and each item goes to the native `JSON.parse` (a JS tokenizer was
+  most of a sync's CPU). The lists and the guide are stored in pages of about 1000 rows (`kvSetRows`), one task each:
+  a whole list was one JSON text, made and read in one task of seconds. New pages go to the slot not in use and the
+  list switches to them last, so an aborted sync keeps the previous lists whole.
 
 ## One connection
 

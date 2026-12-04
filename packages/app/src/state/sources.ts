@@ -1,5 +1,6 @@
 // The user's sources: one ordered list (SourceEntry[] in kv 'app:sources'). Source objects open lazily and stay cached.
-// Sync runs at start and every 24 h per source, only while nothing plays and the app is shown, one source at a time.
+// Sync runs every 24 h per source, only while nothing plays and the app is shown, one source at a time. At start a
+// source that has synced before waits STARTUP_MS (as ARVIO): its stored lists show and the start stays light.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import type { Playback, Status } from '@monktv/player/types';
@@ -54,6 +55,8 @@ const IDLE: readonly Status[] = ['idle', 'ended', 'failed'];
 const DAY_MS = 24 * 3600 * 1000;
 /** A sync that failed is tried again after this long. */
 const RETRY_MS = 3600 * 1000;
+/** After start, the automatic sync of a source that has synced before waits this long (ARVIO: 6 min). */
+const STARTUP_MS = 6 * 60 * 1000;
 
 export interface SyncEnv {
   playback: Pick<Playback, 'state' | 'subscribe'>;
@@ -107,6 +110,8 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
   /** A run was asked for while one was running: it runs again once that one ends. */
   let again = false;
   const failedAt = new Map<string, number>();
+  /** Until then only sources that never synced, or that the user asked for, sync. */
+  let quietUntil = 0;
   /** Sources the user asked to refresh now. */
   const due = new Set<string>();
   const setFailed = (id: string, reason: SyncFailure | undefined): void => {
@@ -141,7 +146,10 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         const asked = due.delete(entry.id);
         if (
           !entry.enabled ||
-          (!asked && (now - (last[entry.id] ?? 0) < DAY_MS || now - (failedAt.get(entry.id) ?? 0) < RETRY_MS))
+          (!asked &&
+            (now - (last[entry.id] ?? 0) < DAY_MS ||
+              now - (failedAt.get(entry.id) ?? 0) < RETRY_MS ||
+              (last[entry.id] !== undefined && now < quietUntil)))
         )
           continue;
         let source: Source;
@@ -275,7 +283,9 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       return out.filter((s): s is Source => !!s);
     },
     startSync() {
+      quietUntil = Date.now() + STARTUP_MS;
       void runSync();
+      const quiet = setTimeout(() => void runSync(), STARTUP_MS);
       const timer = setInterval(() => {
         void runSync();
       }, RETRY_MS);
@@ -291,6 +301,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         else stopSync();
       });
       return () => {
+        clearTimeout(quiet);
         clearInterval(timer);
         offPlay();
         offVis();
