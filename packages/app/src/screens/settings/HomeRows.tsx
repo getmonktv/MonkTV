@@ -17,6 +17,7 @@ import {
 import { useLang } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
 import { nav } from '../../nav';
+import { platform } from '../../platform';
 import { MAX_CUSTOM, moveName, settings, useCatalog, useSettings, type CustomRow, type HomePrefs } from '../../state';
 import {
   Button,
@@ -481,6 +482,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
   return (
     <View style={{ flex: 1 }} testID="screen-settings">
       <KeyboardAvoidingView
+        enabled={!platform.keyboardOverlay}
         behavior="padding"
         keyboardVerticalOffset={-insets.bottom}
         style={{ flex: 1 }}

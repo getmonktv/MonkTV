@@ -3,7 +3,7 @@
   "plugins": ["typescript", "unicorn", "oxc", "react"],
   "jsPlugins": ["./scripts/oxlint-monktv.js"],
   "categories": { "correctness": "error" },
-  "ignorePatterns": ["**/dist/**", "apps/native/android/**", "apps/native/ios/**"],
+  "ignorePatterns": ["**/dist/**", "apps/native/android/**", "apps/native/ios/**", "apps/vega/build/**"],
   "rules": {
     "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "caughtErrors": "none", "ignoreRestSiblings": true }],
     "no-control-regex": "off",

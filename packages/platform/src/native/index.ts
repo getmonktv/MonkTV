@@ -14,7 +14,8 @@ import type { Appearance, Kv, Look, PhoneInput, Platform } from '../types';
 import { createAnimation } from './motion';
 import { chunkedSecrets } from './secrets';
 import { systemTabs } from './tabs';
-import { glass, isPhone, keys, nativeRoot, prefetchImages, setBackLeaves, startInput } from './ui';
+import { glass, prefetchImages } from './picture';
+import { isPhone, keys, nativeRoot, setBackLeaves, startInput } from './ui';
 
 // The launch screen stays until the first screen is ready (platform.ready()), then fades out (iOS: 250 ms). At module
 // load, as Expo advises: before anything renders.
@@ -180,5 +181,5 @@ export const animation = createAnimation(platform.lowEnd);
 
 // Phones start in portrait with the system bars shown.
 export const Root = nativeRoot(platform.lowEnd, () => platform.immersive(false));
-export { Gradient, Picture, Surface } from './ui';
+export { Gradient, Picture, Surface } from './picture';
 export { Tabs } from './tabs';

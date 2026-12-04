@@ -1,0 +1,20 @@
+// Vega (Fire TV): the native engine (one source per view, closed natively before the next) over the system's player.
+import { platform } from '@monktv/platform';
+import { createPlayback } from '../gate';
+import { createNativeEngine } from '../native/engine';
+import type { Playback, TrailerProps } from '../types';
+import { video } from './video';
+
+export * from '../types';
+
+const { engine, VideoSurface } = createNativeEngine(video);
+export { VideoSurface };
+export const support = video.support;
+export const controls = video.controls;
+// No tab slot: one app instance per device.
+export const playback: Playback = createPlayback(engine, platform);
+
+/** No trailers on TVs. */
+export const Trailer = (_p: TrailerProps): null => null;
+export const trailers: boolean = false;
+export const underPage: boolean = false;

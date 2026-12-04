@@ -1,0 +1,41 @@
+{
+  "name": "@monktv/vega",
+  "version": "0.1.0",
+  "private": true,
+  "description": "React Native for Vega shell: Fire TV on Vega OS. Its own React Native (Amazon's), the shared packages through the 'vega' condition.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "start": "react-native start",
+    "bundle": "react-native bundle --platform kepler --dev false --minify true --entry-file index.js --bundle-output dist/index.bundle --assets-dest dist",
+    "build": "bash scripts/vpkg.sh"
+  },
+  "dependencies": {
+    "@amazon-devices/react-linear-gradient": "2.0.9000000001",
+    "@amazon-devices/react-native-async-storage__async-storage": "2.1.9000000002",
+    "@amazon-devices/react-native-kepler": "4.0.2",
+    "@amazon-devices/react-native-safe-area-context": "8.0.9000000002",
+    "@amazon-devices/react-native-svg": "3.0.9000000002",
+    "@amazon-devices/react-native-w3cmedia": "2.3.5",
+    "@babel/runtime": "7.29.2",
+    "@monktv/app": "workspace:0.1.0",
+    "@sinonjs/text-encoding": "0.7.3",
+    "react": "19.2.0",
+    "react-native": "0.83.0",
+    "scheduler": "0.27.0"
+  },
+  "devDependencies": {
+    "@amazon-devices/kepler-cli-platform": "0.22.14",
+    "@babel/plugin-transform-export-namespace-from": "7.27.1",
+    "@react-native-community/cli": "20.0.0",
+    "@react-native/babel-preset": "0.83.0",
+    "@react-native/metro-config": "0.83.0",
+    "babel-plugin-transform-inline-environment-variables": "0.4.4"
+  },
+  "kepler": {
+    "projectType": "application",
+    "appName": "MonkTV",
+    "targets": [
+      "tv"
+    ]
+  }
+}

@@ -10,6 +10,7 @@
       "webos": "./src/webos.ts",
       "vidaa": "./src/vidaa.ts",
       "desktop": "./src/desktop.ts",
+      "vega": "./src/vega/index.ts",
       "react-native": "./src/native/index.ts",
       "web": "./src/web.ts",
       "default": "./src/memory.ts"
@@ -20,6 +21,8 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.native.json"
   },
   "dependencies": {
+    "@amazon-devices/react-linear-gradient": "2.0.9000000001",
+    "@amazon-devices/react-native-async-storage__async-storage": "2.1.9000000002",
     "@noriginmedia/norigin-spatial-navigation": "3.4.0",
     "expo": "58.0.25",
     "expo-brightness": "58.0.3",

@@ -276,6 +276,7 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
     <View style={{ flex: 1 }} testID="screen-settings">
       {/* The bar below keeps clear of the home indicator, which the keyboard covers too: the padding leaves it out. */}
       <KeyboardAvoidingView
+        enabled={!platform.keyboardOverlay}
         behavior="padding"
         keyboardVerticalOffset={-insets.bottom}
         style={{ flex: 1 }}

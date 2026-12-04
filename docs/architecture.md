@@ -6,6 +6,7 @@
 apps/web           Vite shell: web, Tizen, webOS, VIDAA.
 apps/native        Expo shell: Android phone/tablet/TV, iPhone/iPad, Apple TV.
 apps/desktop       Qt shell: Windows, macOS, Linux. The web app's `desktop` build in Qt WebEngine over libmpv.
+apps/vega          React Native for Vega shell: Fire TV on Vega OS (its own React 19.2, Amazon's React Native 0.83).
 packages/app       Shared screens and state. React + React Native primitives (react-native-web on web/TV).
 packages/player    The only way to play. Owns the one-connection rule. Web and native engines behind one API.
 packages/sources   One Source interface: Xtream, M3U, Stalker, Jellyfin, Stremio add-ons. Credentials, indexes, XMLTV,
@@ -28,9 +29,14 @@ Each package's `src/types.ts` is its contract. Packages are consumed as TypeScri
 Only by **package export conditions**, never by runtime checks on the platform or on a source kind:
 
 - `package.json` `exports` lists target keys before `default`, with no `browser` key:
-  `{ "tizen": …, "webos": …, "vidaa": …, "react-native": …, "web": …, "default": … }`. `default` is Node (tests): memory storage.
+  `{ "tizen": …, "webos": …, "vidaa": …, "vega": …, "react-native": …, "web": …, "default": … }`. `default` is Node
+  (tests): memory storage.
 - Vite: `resolve.conditions: [mode, ...defaultClientConditions]`, one build per mode.
 - Metro: package exports are on; `.android`/`.ios` suffixes apply to relative imports inside the native entry.
+  `apps/vega/metro.config.js` adds the `vega` condition (and not `import`: Babel's ESM helpers break Vega's system
+  bundle), resolves `react`, `react-native` (as `@amazon-devices/react-native-kepler`) and its own dependencies from
+  the app whoever imports them, and maps `react-native-svg` and `react-native-safe-area-context` to Amazon's ports. Its
+  platform is `kepler`: `native/input.kepler.tsx` replaces `native/input.tsx` (the remote's events).
 - TypeScript: one tsconfig per condition set (`customConditions`); every entry ends with `satisfies <Contract>`.
 
 ## Flow
@@ -357,6 +363,23 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   100 ms at 1×, 200 ms at 6×); `loading.spec.ts`: cold and warm start, fling and title tap on a
   phone, behind a local HTTPS front with the HTTP cache on (Home's Get started card done with, as for a returning user;
   the other perf specs start on it as a first run). Not part of `pnpm e2e` or `pnpm check`.
+
+## Vega
+
+`packages/platform/src/vega` and `packages/player/src/vega` are Vega's entries; the remote, Root and animation kit are
+the native builds' (`native/ui.tsx`, `native/motion.ts`). Remote keys come from Vega's `TVEventHandler` (a held key
+repeats as presses: the first repeat becomes react-native-tvos' `long*` event), Back from `BackHandler`. Storage is
+`@amazon-devices/react-native-async-storage__async-storage` (its module is declared in `manifest.toml`: the build does
+not add it), images React Native's `Image`, gradients Amazon's react-native-linear-gradient port. Visibility is
+`AppState` (Home sends 'background'). No network state API without Expo: `online` stays true. `apps/vega/polyfills.ts`
+adds `TextDecoder` (`@sinonjs/text-encoding`; Vega's Hermes has none).
+The player is the native engine (`native/engine.ts`) over `@amazon-devices/react-native-w3cmedia`'s `VideoPlayer` in
+URL mode (`src`, `load()`, `play()` once its `KeplerVideoSurfaceView` has a surface); `stop()` is `deinitialize()`,
+which releases the system's player and its requests, before the next view exists. No Shaka/MSE: HLS is the system's
+URL mode ('maybe'), MPEG-TS and MP4 'yes'; a stream with request headers ends as 'unsupported' (URL mode cannot send
+them). `manifest.toml` allows cleartext to every host
+(`[network-traffic-policy.cleartext]`): without it the system's player refuses `http://`. The system's player follows
+redirects itself: a film's later requests may go back to the panel URL (unmeasured).
 
 ## Web targets
 

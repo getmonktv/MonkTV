@@ -359,6 +359,8 @@ export interface Platform {
    *  open presses it instead of only closing the keyboard, and a drag closes the keyboard (the rows under it come into
    *  reach). Empty where the list is DOM (a tap always presses). */
   readonly listScroll: { readonly keyboardShouldPersistTaps?: 'handled'; readonly keyboardDismissMode?: 'on-drag' };
+  /** The system keyboard is a full-screen window of its own (Vega): the app makes no room for it. */
+  readonly keyboardOverlay?: boolean;
   /** Bound and abortable, with a streaming body (`response.body.getReader()`). */
   readonly fetch: typeof fetch;
   readonly kv: Kv;

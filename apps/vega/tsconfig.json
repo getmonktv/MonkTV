@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // The shared packages resolve their 'vega' entries; Metro's .kepler files are listed here, TypeScript would not pick
+  // them. React Native's API is typed by react-native-tvos' types, as for the other native files.
+  "compilerOptions": { "jsx": "react-jsx", "customConditions": ["vega", "react-native"], "resolveJsonModule": true },
+  "include": ["main.ts", "polyfills.ts", "env.d.ts", "../../packages/platform/src/native/input.kepler.tsx"]
+}

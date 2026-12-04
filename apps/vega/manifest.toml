@@ -1,0 +1,79 @@
+# Vega app manifest. The id is the placeholder of docs/handoff.md (Open decisions). SDK modules ([[needs.module]] of
+# the @amazon-devices packages) are added by the build.
+schema-version = 1
+
+[package]
+title = "MonkTV"
+version = "0.1.0"
+build-number = 1
+id = "tv.monk.app"
+
+[os.version]
+min = "2.0"
+target = "2.0"
+
+[components]
+[[components.interactive]]
+id = "tv.monk.app.main"
+runtime-module = "/com.amazon.kepler.runtime.react_native_kepler_4@IReactNativeKepler_0"
+launch-type = "singleton"
+categories = ["com.amazon.category.main", "com.amazon.category.kepler.media"]
+
+[processes]
+[[processes.group]]
+component-ids = ["tv.monk.app.main"]
+
+[needs]
+# AsyncStorage (kv): the build does not add its module by itself
+[[needs.module]]
+id = "/com.amazon.kepler.async_storage__async_storage_2@IAsyncStorage__AsyncStorage_1"
+
+# The system's player (react-native-w3cmedia, URL mode)
+[[needs.privilege]]
+id = "com.amazon.media.secureplayback"
+
+[wants]
+[[wants.module]]
+id = "/com.amazon.kepler.net.net_manager@INetManager"
+
+[[wants.service]]
+id = "com.amazon.media.server"
+
+[[wants.service]]
+id = "com.amazon.mediametrics.service"
+
+[[wants.service]]
+id = "com.amazon.mediabuffer.service"
+
+[[wants.service]]
+id = "com.amazon.mediatransform.service"
+
+[[wants.service]]
+id = "com.amazon.media.playersession.service"
+
+[[wants.service]]
+id = "com.amazon.audio.stream"
+
+[[wants.service]]
+id = "com.amazon.audio.control"
+
+[[wants.service]]
+id = "com.amazon.gipc.uuid.*"
+
+# The keyboard of text fields, remote keys
+[[wants.service]]
+id = "com.amazon.inputmethod.service"
+
+[[wants.service]]
+id = "com.amazon.inputd.service"
+
+[[wants.service]]
+id = "com.amazon.network.service"
+
+[offers]
+[[offers.service]]
+id = "com.amazon.gipc.uuid.*"
+
+# IPTV panels and playlists are mostly plain http, on any host: the system's player refuses cleartext without this.
+[network-traffic-policy.cleartext]
+allowed-domains = ["*"]

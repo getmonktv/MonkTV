@@ -9,6 +9,7 @@
       "webos": "./src/web/index.ts",
       "vidaa": "./src/web/index.ts",
       "desktop": "./src/desktop/index.ts",
+      "vega": "./src/vega/index.ts",
       "react-native": "./src/native/index.ts",
       "web": "./src/web/browser.ts",
       "default": "./src/node.ts"
@@ -19,6 +20,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@amazon-devices/react-native-w3cmedia": "2.3.5",
     "@monktv/platform": "workspace:0.1.0",
     "expo": "58.0.25",
     "expo-application": "58.1.2",

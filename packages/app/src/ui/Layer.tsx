@@ -6,6 +6,7 @@ import { KeyboardAvoidingView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
 import { LayerContext } from '../nav/keys';
+import { platform } from '../platform';
 import { createStore } from 'zustand/vanilla';
 
 interface Item {
@@ -51,7 +52,12 @@ export function LayerHost(): ReactElement | null {
   const insets = useSafeAreaInsets();
   if (!items.length) return null;
   return (
-    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} style={[FILL, NO_HIT]}>
+    <KeyboardAvoidingView
+      enabled={!platform.keyboardOverlay}
+      behavior="padding"
+      keyboardVerticalOffset={-insets.bottom}
+      style={[FILL, NO_HIT]}
+    >
       {/* In flow, so the keyboard padding shrinks it; the overlays fill it. */}
       <View style={[{ flex: 1 }, NO_HIT]}>
         <LayerContext.Provider value={true}>

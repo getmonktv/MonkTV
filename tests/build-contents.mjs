@@ -73,12 +73,17 @@ const NATIVE_ONLY = [
   ['react-native-webview', /ReactNativeWebView/],
   ['react-native-screens', /RNSTabsHost|RNSModule/],
 ];
+// Vega's player and remote (apps/vega): in no other build.
+const VEGA = [
+  ['react-native-w3cmedia', /KeplerVideoSurfaceView/],
+  ['Vega remote names', /skip_forward/],
+];
 const DENY = {
-  web: [...MARK.tizen, ...MARK.webos, ...MARK.vidaa, ...MARK.desktop, ...NATIVE_ONLY],
-  tizen: [...MARK.webos, ...MARK.vidaa, ...MARK.web, ...MARK.desktop, ...NATIVE_ONLY],
-  webos: [...MARK.tizen, ...MARK.vidaa, ...MARK.web, ...MARK.desktop, ...NATIVE_ONLY],
-  vidaa: [...MARK.tizen, ...MARK.webos, ...MARK.web, ...MARK.desktop, ...NATIVE_ONLY],
-  desktop: [...MARK.tizen, ...MARK.webos, ...MARK.vidaa, ...MARK.web.slice(1), ...WEB_ENGINES, ...NATIVE_ONLY],
+  web: [...MARK.tizen, ...MARK.webos, ...MARK.vidaa, ...MARK.desktop, ...NATIVE_ONLY, ...VEGA],
+  tizen: [...MARK.webos, ...MARK.vidaa, ...MARK.web, ...MARK.desktop, ...NATIVE_ONLY, ...VEGA],
+  webos: [...MARK.tizen, ...MARK.vidaa, ...MARK.web, ...MARK.desktop, ...NATIVE_ONLY, ...VEGA],
+  vidaa: [...MARK.tizen, ...MARK.webos, ...MARK.web, ...MARK.desktop, ...NATIVE_ONLY, ...VEGA],
+  desktop: [...MARK.tizen, ...MARK.webos, ...MARK.vidaa, ...MARK.web.slice(1), ...WEB_ENGINES, ...NATIVE_ONLY, ...VEGA],
 };
 // Liquid Glass, the system's tab bar (react-native-screens' UITabBarController) and the trailer's AVPlayer (expo-video)
 // are Apple's: in the iOS bundle, never on Android (react-native.config.js links react-native-screens on iOS only,
@@ -127,6 +132,7 @@ const NATIVE_DENY = [
   ...MARK.webos,
   ...MARK.vidaa,
   ...MARK.desktop,
+  ...VEGA,
 ];
 const BUNDLES = [
   ['android', '_expo/static/js/android'],
@@ -173,5 +179,27 @@ if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
     } else console.log(`ok   native ${name}: ${own.map(([label]) => label).join(', ')}; no web engines or DOM storage`);
   }
 } else console.log('skip native: no export (pnpm native:export)');
+
+// The Vega bundle (apps/vega: pnpm vega:bundle, no SDK needed): Amazon's player and remote, none of the other
+// builds' engines, Expo modules, WebView, trailers, speech, gestures or launcher row.
+const VEGA_BUNDLE = resolve(root, 'apps/vega/dist/index.bundle');
+if (existsSync(VEGA_BUNDLE)) {
+  const code = readFileSync(VEGA_BUNDLE, 'utf8');
+  const own = VEGA;
+  const deny = [
+    ...NATIVE_DENY.filter((m) => !VEGA.includes(m)),
+    ...NATIVE_ONLY.filter(([label]) => label !== 'Animated (native kit)'),
+    ['Expo modules', /ExpoModulesCore|requireNativeModule\(/],
+    ['react-native-tvos', /TVEventControl/],
+  ];
+  const errs = [
+    ...deny.filter(([, re]) => re.test(code)).map(([label]) => label),
+    ...own.filter(([, re]) => !re.test(code)).map(([label]) => `own marker missing: ${label}`),
+  ];
+  if (errs.length) {
+    failed++;
+    console.error(`FAIL vega:\n  ${errs.join('\n  ')}`);
+  } else console.log(`ok   vega: ${own.map(([label]) => label).join(', ')}; no other build's engines`);
+} else console.log('skip vega: no bundle (pnpm vega:bundle)');
 
 process.exit(failed ? 1 : 0);

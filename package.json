@@ -14,6 +14,7 @@
     "mock": "node tests/iptv-mock/server.mjs",
     "fixtures": "bash fixtures/gen.sh",
     "native:export": "pnpm --filter @monktv/native export",
+    "vega:bundle": "pnpm --filter @monktv/vega bundle",
     "format": "oxfmt"
   },
   "devDependencies": {
