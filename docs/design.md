@@ -1,0 +1,42 @@
+# Design
+
+How MonkTV looks and behaves, on every screen and platform. Check a screen against this before it ships. Where a rule
+says "as ARVIO", look at ARVIO's code first (`app/src/main/kotlin/com/arflix/tv/ui/`) and match its behaviour, not its
+code or branding.
+
+## Look
+
+- **Dark premium.** Deep navy, never pure black (OLED theme aside), with soft static glows. Near-transparent cards
+  with a 1 px hairline border and a light top edge; large radii. No blur: it is too slow on TVs.
+- **One accent** (the user's choice) for the primary action, selection, progress and focus. Everything else is
+  grey-blue. Light theme uses the accent's darker shade.
+- **Type.** Big bold titles, small muted labels, spaced small capitals for section labels. One line of help at most.
+- **Tokens only** (`ui/theme.ts`): no colour, radius or spacing written in a screen.
+
+## Layout
+
+- **Centred.** Single-purpose pages (setup, sign-in, dialogs, empty states, forms on wide screens) sit in a centred
+  column with a title on top. Phones use the full width.
+- **Content first.** Posters, backdrops and video take the space; chrome stays small and fades while watching.
+- **Choices and confirmations are centred dialogs**, as ARVIO (about 230 dialogs, a handful of side panels). A side
+  panel only where what is behind it must stay visible: over a playing video (tracks, episodes, sources, the live
+  channel list), or the title page's source list.
+- **One primary button** per view, on the right of a secondary one on wide screens, full width at the bottom on
+  phones.
+
+## Interaction
+
+- **Gestures before buttons.** Phones swipe, drag, double-tap and hold; TVs move with the D-pad. No arrow, prev/next
+  or page buttons for something a gesture or a key already does (the Guide scrolls in time by finger and by
+  Left/Right).
+- **Focus** on TV is always visible from the sofa: a thin accent border, a slightly lighter card and a small growth.
+  Never a jump: the focus moves to the nearest item in the key's direction, and Back always goes one step back.
+- **Instant.** A key or a tap answers in the next frame; anything slower shows where it is going (skeleton, the
+  pressed state). No fixed waits; nothing heavy while a key is held.
+- **Video is bare.** Trailers and previews show only the picture: never a player's or YouTube's own bars, logos or
+  buttons. If a platform cannot, show the still image instead.
+
+## Words
+
+- Short, plain, in the user's language (English and Italian). Say what happened and what to do, never a code.
+- Name things the way the user does: "playlist", "source", "profile".
