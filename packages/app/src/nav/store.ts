@@ -40,6 +40,8 @@ export interface Nav extends StoreApi<NavState> {
   /** The section this screen starts shows, starting again from this screen (a search with its text, Live in a
    *  category): what it had is dropped. */
   reset(screen: ScreenId, params?: Params): void;
+  /** Every stack loses this screen's pushed entries and what was pushed above them (a section's root stays). */
+  drop(screen: ScreenId): void;
   /** One step of the Back ladder in the shown section. 'leave': Back on the exit prompt, the platform may leave. */
   back(): BackResult;
   /** Saves the restore state of the entry `key` (call before pushing from it). */
@@ -100,6 +102,17 @@ export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav
     },
     reset(s: ScreenId, p?: Params) {
       show(stackKey(s, p), [entry(s, p)]);
+    },
+    drop(s: ScreenId) {
+      const st = store.getState();
+      const stacks: Record<string, readonly NavEntry[]> = {};
+      let changed = false;
+      for (const [k, stack] of Object.entries(st.stacks)) {
+        const at = stack.findIndex((e, i) => i > 0 && e.screen === s);
+        changed ||= at > 0;
+        stacks[k] = at > 0 ? stack.slice(0, at) : stack;
+      }
+      if (changed) store.setState({ stacks });
     },
     back(): BackResult {
       const st = store.getState();

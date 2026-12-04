@@ -9,8 +9,8 @@ const NAVY = '#182E5A';
 
 // expo-video plays trailers on iPhone and iPad only (packages/player/src/native/clip.ios.ts). Android plays them in
 // react-native-video, its streams' engine: no second Media3 (expo-video pins another version), so Gradle never links it
-// (an Expo module: react-native.config.js cannot leave it out). The phone input's server (@monktv/platform's Android
-// module) is linked into TV builds only.
+// (an Expo module: react-native.config.js cannot leave it out). @monktv/platform's Android module (the phone input's
+// server, the launcher's Watch Next row) is linked into TV builds only.
 function withAndroidExcludes(config) {
   const out = ['expo-video', ...(tv ? [] : ['@monktv/platform'])].map((m) => `'${m}'`).join(', ');
   return withSettingsGradle(config, (c) => {

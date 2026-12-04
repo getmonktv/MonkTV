@@ -277,7 +277,41 @@ export interface PhoneInput {
   ): Promise<PhoneSession | undefined>;
 }
 
+/** One card of the system launcher's own Continue watching row. Catalog data only: never a stream, a source or a
+ *  credential (the launcher loads the art itself). */
+export interface LauncherItem {
+  /** The title's catalog id: one card per title, given back to `onOpen`. */
+  id: string;
+  kind: 'movie' | 'episode';
+  /** In progress, or the episode after a finished one (from its start). */
+  next: boolean;
+  /** The film, or the series of an episode. */
+  title: string;
+  description?: string;
+  season?: number;
+  episode?: number;
+  /** Catalog art: the 16:9 backdrop is preferred, else the 2:3 poster. */
+  backdrop?: string;
+  poster?: string;
+  /** Seconds. */
+  position?: number;
+  duration?: number;
+  /** When the user last watched it, epoch ms. */
+  at: number;
+}
+
+/** The system launcher's Continue watching row (Android TV's Watch Next). */
+export interface Launcher {
+  /** The row shows these cards of the app's, in this order, and no other: each publish replaces the last. Rejects when
+   *  the launcher took none of it. */
+  publish(items: readonly LauncherItem[]): Promise<void>;
+  /** The user opened a card from the launcher (the one that started the app too): its `id`. Returns an unsubscribe. */
+  onOpen(handler: (id: string) => void): () => void;
+}
+
 export interface Platform {
+  /** Where the system's launcher has a Continue watching row of its own (Android TV builds). */
+  readonly launcher?: Launcher;
   /** Typing a form on a phone: Android TV builds on a TV only, where typing with a remote is slow. */
   readonly phoneInput?: PhoneInput;
   /** For display and diagnostics only. Never branch on it. */

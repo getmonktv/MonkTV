@@ -44,10 +44,13 @@ const PHONE_INPUT = [
   ['phone input page', /var inputs=C\.fields/],
   ['phone input module', /MonkPhoneInput/],
 ];
+// Android TV's launcher row (Watch Next): the TV bundle only.
+const LAUNCHER = [['launcher Watch Next', /monktv:\/\/title\//]];
 const NATIVE_ONLY = [
   ...PHONE_INPUT,
   ...NATIVE_MARK,
   ...TRAILERS,
+  ...LAUNCHER,
   ['expo-video', /ExpoVideo/],
   ['Animated (native kit)', /createAnimatedComponent|useNativeDriver/],
   ['expo-glass-effect', /ExpoGlassEffect/],
@@ -92,7 +95,7 @@ for (const t of ['web', 'tizen', 'webos']) {
 
 // The native bundles (apps/native: pnpm native:export): no web engines, no DOM storage, no TV web APIs. Phones and
 // tablets carry trailers; the TV build (dist/tv) none, since it links neither the WebView nor a trailer player and
-// installs on phones too. Only the TV build types forms on a phone.
+// installs on phones too. Only the TV build types forms on a phone and publishes to the launcher's Watch Next row.
 const NATIVE_DIST = resolve(root, 'apps/native/dist');
 const NATIVE_DENY = [
   ['hls.js', /hls\.js/],
@@ -117,8 +120,9 @@ if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
       console.error(`FAIL native ${name}: no export (pnpm native:export)`);
       continue;
     }
-    const own = [...NATIVE_MARK, ...(name === 'tv' ? PHONE_INPUT : TRAILERS), ...(name === 'ios' ? APPLE : [])];
-    const deny = [...NATIVE_DENY, ...(name === 'ios' ? [] : APPLE), ...(name === 'tv' ? TRAILERS : PHONE_INPUT)];
+    const tv = name === 'tv';
+    const own = [...NATIVE_MARK, ...(tv ? [...PHONE_INPUT, ...LAUNCHER] : TRAILERS), ...(name === 'ios' ? APPLE : [])];
+    const deny = [...NATIVE_DENY, ...(name === 'ios' ? [] : APPLE), ...(tv ? TRAILERS : [...PHONE_INPUT, ...LAUNCHER])];
     const errs = [];
     let all = '';
     for (const f of readdirSync(at).filter((x) => x.endsWith('.hbc') || x.endsWith('.js'))) {

@@ -8,6 +8,7 @@ import { createCatalog, type Catalog, type CatalogStore, type Row, type Title } 
 import { config } from '../config';
 import { createSettings, orderNames } from './settings';
 import { createSources } from './sources';
+import { syncLauncher } from './launcher';
 import { createUser } from './user';
 
 export const settings = createSettings(platform.kv, (p) => playback.setPreferences(p), platform.locale);
@@ -94,8 +95,8 @@ async function loadGetStarted(): Promise<void> {
 }
 
 let started: Promise<void> | undefined;
-/** Loads the stores (the catalog's first pages among them), starts Home's first requests and the sync schedule. Once
- *  per app. */
+/** Loads the stores (the catalog's first pages among them), starts Home's first requests, the sync schedule and the
+ *  launcher's Continue watching row (where the device has one). Once per app. */
 export function startApp(): Promise<void> {
   if (started) return started;
   started = (async () => {
@@ -112,6 +113,7 @@ export function startApp(): Promise<void> {
     platform.onVisibility((v) => {
       if (!v) void user.flush();
     });
+    if (platform.launcher) syncLauncher(user, platform.launcher, (h) => platform.onVisibility(h));
     sources.startSync();
   })();
   return started;

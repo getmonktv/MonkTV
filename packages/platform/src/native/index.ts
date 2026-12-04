@@ -95,8 +95,11 @@ const phoneInput: PhoneInput | undefined =
   process.env.EXPO_PUBLIC_TV === '1' && RN.isTV && RN.OS === 'android'
     ? { open: (form, onValues) => import('./phone-input').then((m) => m.phoneInput?.open(form, onValues)) }
     : undefined;
+declare const require: (id: string) => unknown;
 
 export const platform = {
+  launcher:
+    process.env.EXPO_PUBLIC_TV === '1' ? (require('./launcher') as typeof import('./launcher')).launcher : undefined,
   name: RN.isTV ? `${RN.OS}-tv` : RN.OS,
   isTV: RN.isTV,
   lowEnd: false,

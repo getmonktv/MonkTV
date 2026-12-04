@@ -1,1 +1,4 @@
-{ "platforms": ["android"], "android": { "modules": ["tv.monk.phoneinput.PhoneInputModule"] } }
+{
+  "platforms": ["android"],
+  "android": { "modules": ["tv.monk.phoneinput.PhoneInputModule", "tv.monk.watchnext.WatchNextModule"] }
+}

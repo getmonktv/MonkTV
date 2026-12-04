@@ -16,7 +16,8 @@ packages/catalog   Public catalogs: TMDB (bundled key, user override) or Cinemet
                    site), then AniSkip for anime through ARM's IMDb/TMDB → MyAnimeList map.
 packages/platform  Keys, lifecycle, network, keep-awake, storage (kv + secrets), fetch, locale, speech to text,
                    Picture and image prefetch; the device's `look`, `Surface`, `Tabs`, the animation kit (`animation`, `usePan`),
-                   `setAppearance`, `ready()`. One entry per target.
+                   `setAppearance`, `ready()`, the launcher's Watch Next row (`launcher`, Android TV). One entry per
+                   target.
 ```
 
 Each package's `src/types.ts` is its contract. Packages are consumed as TypeScript source (no prebuild).
@@ -89,6 +90,17 @@ Only by **package export conditions**, never by runtime checks on the platform o
   already watched, resumes if it has progress, or shows once its air date has come (unknown: not shown), labelled
   "S2 E6 · Next episode" with no progress, and plays from the start on the finished one's source and group first; a
   film or a last episode watched leaves the row.
+- **Launcher row** (Android TV builds only): Home's Continue watching is mirrored in the launcher's Watch Next row
+  (`platform.launcher`; `state/launcher.ts`; `WatchNextModule.kt` in `packages/platform/android`, linked only with
+  `EXPO_TV=1`, a no-op on a phone or without the TV provider). One program per title, kept by its catalog id:
+  updated in place, deleted when it leaves Home's row (finished, removed by the user). Published once the user data is
+  loaded, 3 s after a change of the cards and at once when the app is hidden; positions and times in whole minutes, so
+  playing changes a card once a minute. Catalog data only (name, overview, TMDB or Cinemeta art URLs, season and
+  episode, progress). A card starts the app's own activity (explicit intent, `monktv://title/<id>`, read by
+  `Linking`, the starting link once per app): `openFromLauncher` stops the player, drops it from every section's stack
+  and shows the title page on Home's stack; nothing opens a stream until the user picks Play or Resume. A refused
+  publish is sent again at the next change or hide; one row the provider refuses leaves the others. A program the user
+  removed in the launcher stays removed until the title is watched again.
 - **Next episode**: catalog seasons and episodes, then `findAll` for the next one, preferring the last source and group.
   An episode that ends with a next one shows the Up Next card in place of the HUD (its code, name and still, else the
   show's backdrop): Play now (focused; OK or a tap), or a 10 s countdown (off with Settings › Play the next episode),

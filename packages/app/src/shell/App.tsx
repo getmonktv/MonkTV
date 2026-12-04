@@ -15,7 +15,8 @@ import { useStrings } from '../i18n';
 import { nav, stackKey, useNav, useTop } from '../nav';
 import { player, usePlay } from '../play';
 import { config } from '../config';
-import { settings, startApp } from '../state';
+import { openTitle, settings, startApp, user } from '../state';
+import { openFromLauncher } from '../state/launcher';
 import { Button } from '../ui/Button';
 import { startKeyRest } from '../ui/keyRest';
 import { LayerHost } from '../ui/Layer';
@@ -89,11 +90,21 @@ export function App(): ReactElement {
   useEffect(() => {
     // The first screen waits for the stores and for the font (web, TVs), so no text is drawn twice, and draws in the
     // user's theme from its first frame.
+    let off: (() => void) | undefined;
+    let gone = false;
     const done = (): void => {
+      if (gone) return;
       followSettings();
+      off = platform.launcher?.onOpen((id) =>
+        openFromLauncher(id, { nav, user, stop: () => void player.stop(), opened: openTitle }),
+      );
       setReady(true);
     };
     void Promise.all([startApp(), config.fontsReady]).then(done, done);
+    return () => {
+      gone = true;
+      off?.();
+    };
   }, []);
   return (
     <Root>
