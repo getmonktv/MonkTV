@@ -49,13 +49,13 @@ describe('trailer runner', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('a box under 200×200 fails at once and loads nothing', async () => {
+  it('YouTube player in a box under 200 wide fails at once and loads nothing', async () => {
     const { runTrailer } = await load();
     const log: string[] = [];
     const states: string[] = [];
     const pb = fakePlayback(log);
     runTrailer(
-      { ids, width: 300, height: 169, muted: true, onState: (s) => states.push(s) },
+      { ids, width: 190, height: 107, muted: true, onState: (s) => states.push(s) },
       fakeDriver(log).make,
       pb,
       shown(),
@@ -81,7 +81,7 @@ describe('trailer runner', () => {
     expect(log).toEqual([]);
   });
 
-  it('cued, then revealed, then played on the next frame; reports playing once', async () => {
+  it('cued, then played on the next frame, revealed once it plays; reports playing once', async () => {
     const { runTrailer } = await load();
     const log: string[] = [];
     const states: string[] = [];
@@ -90,11 +90,12 @@ describe('trailer runner', () => {
     await flush();
     expect(log).toEqual(['load aaaaaaaaaaa muted']);
     d.emit({ type: 'ready' });
-    expect(log).toEqual(['load aaaaaaaaaaa muted', 'reveal']);
+    expect(log).toEqual(['load aaaaaaaaaaa muted']);
     await vi.advanceTimersByTimeAsync(20);
-    expect(log).toEqual(['load aaaaaaaaaaa muted', 'reveal', 'play']);
+    expect(log).toEqual(['load aaaaaaaaaaa muted', 'play']);
     d.emit({ type: 'playing' });
     d.emit({ type: 'playing' });
+    expect(log).toEqual(['load aaaaaaaaaaa muted', 'play', 'reveal']);
     expect(states).toEqual(['playing']);
     await vi.advanceTimersByTimeAsync(60_000); // playing: no limit runs any more
     expect(states).toEqual(['playing']);
@@ -247,7 +248,7 @@ describe('trailer runner with a direct driver first (phones)', () => {
     direct.emit({ type: 'ready' });
     await vi.advanceTimersByTimeAsync(20);
     direct.emit({ type: 'playing' });
-    expect(log).toEqual(['direct load aaaaaaaaaaa muted', 'direct reveal', 'direct play']);
+    expect(log).toEqual(['direct load aaaaaaaaaaa muted', 'direct play', 'direct reveal']);
     expect(states).toEqual(['playing']);
   });
 
@@ -348,5 +349,48 @@ describe('trailer runner with a direct driver first (phones)', () => {
     const { log, states } = await start({ ok: false });
     expect(states).toEqual(['failed']);
     expect(log).toEqual([]);
+  });
+
+  it('TVs (no YouTube player): a direct failure before playing ends it; a small box still plays', async () => {
+    const { runTrailer } = await load();
+    const log: string[] = [];
+    const states: string[] = [];
+    const direct = fakeDriver(log, 'direct ');
+    runTrailer(
+      { ids, width: 190, height: 107, muted: true, onState: (s) => states.push(s) },
+      undefined,
+      fakePlayback(log),
+      shown(),
+      direct.make,
+    );
+    await flush();
+    direct.emit({ type: 'ready' });
+    await vi.advanceTimersByTimeAsync(20);
+    direct.emit({ type: 'playing' });
+    expect(states).toEqual(['playing']);
+    const log2: string[] = [];
+    const states2: string[] = [];
+    const d2 = fakeDriver(log2, 'direct ');
+    runTrailer(
+      { ids, ...box, muted: true, onState: (s) => states2.push(s) },
+      undefined,
+      fakePlayback(log2),
+      shown(),
+      d2.make,
+    );
+    await flush();
+    d2.emit({ type: 'error', code: -1 });
+    await flush();
+    expect(states2).toEqual(['failed']);
+    expect(log2).toEqual(['direct load aaaaaaaaaaa muted', 'direct destroyed', 'given back']);
+  });
+
+  it('the embed frame covers the box with room for the chrome above and below', async () => {
+    const { embedFrame } = await load();
+    const f = embedFrame(720, 405);
+    expect(f).toEqual({ left: 0, top: -140, width: 720, height: 685 });
+    const g = embedFrame(1085, 400); // wider than 16:9: cropped above and below
+    expect(g.width).toBe(1085);
+    expect(g.top + (g.height - 610) / 2).toBe((400 - 610) / 2);
   });
 });

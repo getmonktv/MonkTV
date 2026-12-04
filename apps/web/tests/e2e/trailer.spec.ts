@@ -45,16 +45,24 @@ const log = async (): Promise<string[]> =>
 const beacons = async (): Promise<Logged[]> =>
   ((await stats()) as unknown as { requests: Logged[] }).requests.filter((r) => r.cls === 'youtube');
 const player = (page: Page) => page.locator('[data-testid="title-box"] iframe');
+/** The trailer's box, which clips YouTube's larger player frame (iframe → its holder → the box). */
+const trailerBox = (page: Page) => player(page).locator('xpath=../..');
 
-/** Of 25 points spread over the trailer, those where the player is not the first thing. */
+/** Of 25 points spread over the trailer's box, those where the player is not the first thing (pointers are off on the
+ *  box: turned on only to ask), plus the stand-in's title bar or logo (48 px at its frame's top and bottom) inside it. */
 const coveredTrailer = (page: Page): Promise<number> =>
   player(page).evaluate((f) => {
-    const r = f.getBoundingClientRect();
-    let bad = 0;
+    const box = f.parentElement!.parentElement!;
+    if (getComputedStyle(box).pointerEvents !== 'none' || getComputedStyle(box).overflow !== 'hidden') return 99;
+    box.style.pointerEvents = 'auto';
+    const r = box.getBoundingClientRect();
+    const o = f.getBoundingClientRect();
+    let bad = r.top - o.top > 48 && o.bottom - r.bottom > 48 ? 0 : 50;
     for (let i = 0; i < 5; i++)
       for (let j = 0; j < 5; j++)
         if (document.elementFromPoint(r.left + ((i + 0.5) * r.width) / 5, r.top + ((j + 0.5) * r.height) / 5) !== f)
           bad++;
+    box.style.pointerEvents = '';
     return bad;
   });
 
@@ -251,7 +259,7 @@ test.describe('phone', () => {
     await expect(player(page)).toBeVisible({ timeout: 10_000 });
     await expect.poll(log).toEqual(['yt:mute', 'yt:play']);
     const bar = (await page.getByTestId('title-bar').boundingBox())!;
-    const box = (await player(page).boundingBox())!;
+    const box = (await trailerBox(page).boundingBox())!;
     expect(Math.round(box.y)).toBe(Math.round(bar.y + bar.height));
     expect(Math.round(box.width)).toBe(390);
     await settle(page);

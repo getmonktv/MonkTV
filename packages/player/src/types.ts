@@ -2,11 +2,13 @@
 //   export const playback: Playback                       one instance per app, engines load on the first open
 //   export const VideoSurface: ComponentType<VideoSurfaceProps>
 //   export function support(format: Format): Support
-//   export const Trailer: ComponentType<TrailerProps>       a YouTube trailer in a box (see TrailerProps): YouTube's
-//                                                           embedded player; on phones first its stream in the
-//                                                           device's player (not in store builds)
+//   export const Trailer: ComponentType<TrailerProps>       a YouTube trailer's bare picture in a box (see
+//                                                           TrailerProps): on phones and TV builds its stream in the
+//                                                           device's player (not in store builds), else YouTube's
+//                                                           embedded player with its chrome outside the box
 //   export const trailers: boolean                          whether this device shows trailers at all: false on
-//                                                           low-end devices, on TVs and in Node. Static.
+//                                                           low-end devices, Tizen, webOS, desktop, Vega and Node.
+//                                                           Static.
 //   export const controls: Controls                         what this build's engine can change while a stream
 //                                                           plays. Static.
 //   export const underPage: boolean                         the picture is drawn under the page (desktop: mpv
@@ -217,7 +219,7 @@ export interface TrailerProps {
   /** YouTube ids, best first (TitleDetail.trailers). The next is tried when one is removed or blocked (YouTube's 100,
    *  101, 150). */
   ids: readonly string[];
-  /** The box, 16:9. Under 200×200 the trailer fails at once (YouTube's minimum). */
+  /** The box; the picture covers it (cropped). YouTube's player in a box under 200 wide fails at once (its minimum). */
   width: number;
   height: number;
   muted: boolean;

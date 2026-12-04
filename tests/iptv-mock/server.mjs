@@ -1219,7 +1219,8 @@ export async function startMock(o = {}) {
 }
 
 /** A stand-in for YouTube's IFrame Player API (the parts @monktv/player uses). Its player is an <iframe srcdoc> with a
- *  moving picture and the video id; it acts like the real one per window.__ytMode and beacons play, mute, unmute and
+ *  moving picture and the video id, and YouTube's chrome where the real one draws it: a title bar along the frame's top
+ *  edge and a logo at its bottom right (data-yt-chrome; the app must keep both outside its box); it acts like the real one per window.__ytMode and beacons play, mute, unmute and
  *  destroy to `base`/youtube/log, so the mock's request log orders them against stream requests. */
 function youtubeStub(base) {
   return `(function () {
@@ -1230,7 +1231,7 @@ function youtubeStub(base) {
     f.setAttribute('data-yt-stub', '1');
     f.style.cssText = 'border:0;width:100%;height:100%;display:block';
     var page = function (v) {
-      return '<body style="margin:0;background:#000;overflow:hidden"><div id="c" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:bold 28px sans-serif;color:#fff">YouTube ' + v + '</div><script>var h=0;setInterval(function(){h=(h+7)%360;document.getElementById("c").style.background="hsl("+h+",70%,35%)"},50)<\\/script></body>';
+      return '<body style="margin:0;background:#000;overflow:hidden"><div id="c" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:bold 28px sans-serif;color:#fff">YouTube ' + v + '</div><div data-yt-chrome="title" style="position:absolute;left:0;right:0;top:0;height:48px;background:#c00;color:#fff;font:20px sans-serif;padding:12px">Trailer title · Channel</div><div data-yt-chrome="logo" style="position:absolute;right:12px;bottom:12px;height:36px;padding:0 10px;background:#c00;color:#fff;font:bold 20px/36px sans-serif">YouTube</div><script>var h=0;setInterval(function(){h=(h+7)%360;document.getElementById("c").style.background="hsl("+h+",70%,35%)"},50)<\\/script></body>';
     };
     f.srcdoc = page(id);
     el.parentNode.replaceChild(f, el);
@@ -1238,11 +1239,14 @@ function youtubeStub(base) {
     beacon(o.playerVars && o.playerVars.mute ? 'mute' : 'unmute', id);
     if (mode === 'error153') later(function () { ev.onError && ev.onError({ data: 153 }); }, 50);
     else if (mode !== 'never-ready') later(function () { ev.onReady && ev.onReady({ target: self }); ev.onStateChange && ev.onStateChange({ data: 5 }); }, 50);
+    var since = 0;
     this.getIframe = function () { return f; };
+    this.getDuration = function () { return 90; };
+    this.getCurrentTime = function () { return since ? (Date.now() - since) / 1000 : 0; };
     this.playVideo = function () {
       if (mode === 'error150-first' && first) { first = false; return later(function () { ev.onError && ev.onError({ data: 150 }); }, 30); }
       beacon('play', id);
-      later(function () { ev.onStateChange && ev.onStateChange({ data: 1 }); }, 100);
+      later(function () { since = Date.now(); ev.onStateChange && ev.onStateChange({ data: 1 }); }, 100);
     };
     this.cueVideoById = function (v) { id = v; first = false; f.srcdoc = page(v); later(function () { ev.onStateChange && ev.onStateChange({ data: 5 }); }, 50); };
     this.mute = function () { beacon('mute', id); };

@@ -25,8 +25,8 @@ if (typeof window !== 'undefined') window.addEventListener('pagehide', () => slo
 
 export const playback: Playback = createPlayback(engine, platform, slot);
 
-/** Tizen, webOS and VIDAA show no trailers (Tizen and webOS run from file://, which YouTube refuses; never tried on a
- *  VIDAA TV): no driver in their bundles. The web entry (browser.ts) has its own. */
+/** Tizen and webOS show no trailers: they run from file://, which YouTube refuses, and their pages cannot reach its
+ *  streams (CORS): no driver in their bundles. The web and VIDAA entry (browser.ts) has its own. */
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
 export const underPage: boolean = false;

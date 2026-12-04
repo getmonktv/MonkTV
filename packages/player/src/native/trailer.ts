@@ -1,80 +1,30 @@
-// Phones and tablets: YouTube's official IFrame Player API in an OS WebView (WKWebView, android.webkit.WebView), on a
-// page of our own loaded with baseUrl https://<app id>: that is the Referer YouTube asks of embedding apps. With a
-// `direct` driver (direct.ts) the trailer plays in the device's player first, and here only when that fails. Loaded
-// only through the lazy import in index.ts (react-native-webview's module is looked up when this file is evaluated,
-// and the TV builds do not link it).
+// The trailer's box on phones, tablets and TVs: the device's own player (direct.ts) first, and on phones and tablets
+// YouTube's player in a WebView (embed.ts) when that has no stream. TVs have no WebView (`embed` absent): the direct
+// player or the art. Loaded only through the lazy import in index.ts. Only the picture shows: the box fades in once it
+// plays, and no touch reaches it.
 import { animation, platform } from '@monktv/platform';
-import * as Application from 'expo-application';
 import { createElement, type ReactElement, useEffect, useRef, useState } from 'react';
-import { Linking, View } from 'react-native';
-import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import { View } from 'react-native';
 import { type Driver, type DriverEvent, type MakeDriver, type Run, runTrailer } from '../trailer';
 import type { TrailerProps } from '../types';
 import type { DirectDriver } from './direct';
+import type * as Embed from './embed';
 import { playback } from './index';
 
-const ORIGIN = `https://${(Application.applicationId ?? 'tv.monk.app').toLowerCase()}`;
 /** A page that died never answers 'stopped'. */
 const STOP_ACK_MS = 1000;
 const Box = animation.animatable(View);
 
-/** The page: one player, commands in through cmd(), events out as JSON messages. */
-function page(id: string, muted: boolean, language: string): string {
-  const vars = {
-    autoplay: 0,
-    mute: muted ? 1 : 0,
-    controls: 0,
-    playsinline: 1,
-    rel: 0,
-    iv_load_policy: 3,
-    fs: 0,
-    disablekb: 1,
-    cc_load_policy: 0,
-    hl: language,
-    enablejsapi: 1,
-    origin: ORIGIN,
-  };
-  return `<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="referrer" content="strict-origin-when-cross-origin">
-<style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden}</style></head>
-<body><div id="p"></div><script>
-var p, cueing = false;
-function post(m) { window.ReactNativeWebView.postMessage(JSON.stringify(m)); }
-function cmd(c, a) {
-  if (c === 'stop') { if (p) p.stopVideo(); post({ t: 'stopped' }); return; }
-  if (!p) return;
-  if (c === 'play') p.playVideo();
-  else if (c === 'next') { cueing = true; p.cueVideoById(a); }
-  else if (c === 'mute') p.mute();
-  else if (c === 'unmute') p.unMute();
-}
-function onYouTubeIframeAPIReady() {
-  p = new YT.Player('p', {
-    host: 'https://www.youtube-nocookie.com', videoId: ${JSON.stringify(id)}, width: '100%', height: '100%',
-    playerVars: ${JSON.stringify(vars)},
-    events: {
-      onReady: function () { post({ t: 'ready' }); },
-      onStateChange: function (e) {
-        if (e.data === 1) post({ t: 'playing' });
-        else if (e.data === 0) post({ t: 'ended' });
-        else if (e.data === 5 && cueing) { cueing = false; post({ t: 'ready' }); }
-      },
-      onError: function (e) { post({ t: 'error', code: e.data }); }
-    }
-  });
-}
-</script><script src="https://www.youtube.com/iframe_api"></script></body></html>`;
-}
-
-/** `direct`: absent in store builds (index.ts). */
-export default function Trailer(p: TrailerProps & { direct: DirectDriver | undefined }) {
+/** `direct`: absent in store builds; `embed`: absent on TVs (index.ts). */
+export default function Trailer(
+  p: TrailerProps & { direct: DirectDriver | undefined; embed: typeof Embed | undefined },
+) {
   const [html, setHtml] = useState<string | null>(null);
   const [video, setVideo] = useState<ReactElement | null>(null);
   const [shown, setShown] = useState(false);
   /** Bumped when the WebView is asked to go: the effect after that commit confirms it is gone. */
   const [cleared, setCleared] = useState(0);
-  const web = useRef<WebView>(null);
+  const web = useRef<Embed.EmbedHandle>(null);
   const on = useRef<(e: DriverEvent) => void>(() => undefined);
   const live = useRef(false); // the page answered: it can confirm a stop
   const acks = useRef<Array<() => void>>([]);
@@ -105,8 +55,9 @@ export default function Trailer(p: TrailerProps & { direct: DirectDriver | undef
         setCleared((n) => n + 1);
       });
     const reveal = () => setShown(true);
-    const driver: Driver = {
-      load: (id, muted) => setHtml(page(id, muted, p.language)),
+    const { direct, embed } = p;
+    const driver: Driver | undefined = embed && {
+      load: (id, muted) => setHtml(embed.page(id, muted, p.language, p.width, p.height)),
       reveal,
       play: () => cmd('play'),
       next: (id) => cmd('next', id),
@@ -124,7 +75,6 @@ export default function Trailer(p: TrailerProps & { direct: DirectDriver | undef
         await unmount();
       },
     };
-    const { direct } = p;
     const own: MakeDriver | undefined =
       direct &&
       ((cb) => {
@@ -140,10 +90,11 @@ export default function Trailer(p: TrailerProps & { direct: DirectDriver | undef
       });
     const r = runTrailer(
       { ...p, onState: (s) => props.current.onState(s) },
-      (cb) => {
-        on.current = cb;
-        return driver;
-      },
+      driver &&
+        ((cb) => {
+          on.current = cb;
+          return driver;
+        }),
       playback,
       platform,
       own,
@@ -160,10 +111,10 @@ export default function Trailer(p: TrailerProps & { direct: DirectDriver | undef
   useEffect(() => run.current?.mute(p.muted), [p.muted]);
 
   const fade = animation.useTo({ opacity: shown ? 1 : 0 }, 200); // the kit makes it a cut where animations are off
-  const message = (e: WebViewMessageEvent) => {
+  const message = (data: string) => {
     let m: { t?: string; code?: number };
     try {
-      m = JSON.parse(e.nativeEvent.data) as typeof m;
+      m = JSON.parse(data) as typeof m;
     } catch {
       return;
     }
@@ -177,38 +128,12 @@ export default function Trailer(p: TrailerProps & { direct: DirectDriver | undef
   return createElement(
     Box,
     {
-      // No colour of its own: once the WebView goes, the art under the box shows at once.
-      style: [{ width: p.width, height: p.height }, fade as object],
-      pointerEvents: shown ? 'auto' : 'none',
+      // No colour of its own: once the player goes, the art under the box shows at once. No touch reaches YouTube's
+      // player (it would show its chrome) nor the device's.
+      style: [{ width: p.width, height: p.height, overflow: 'hidden' }, fade as object],
+      pointerEvents: 'none',
     },
     video,
-    html &&
-      createElement(WebView, {
-        ref: web,
-        source: { html, baseUrl: ORIGIN },
-        style: { flex: 1, backgroundColor: '#000' },
-        allowsInlineMediaPlayback: true,
-        mediaPlaybackRequiresUserAction: false,
-        allowsPictureInPictureMediaPlayback: false,
-        allowsAirPlayForMediaPlayback: false,
-        allowsFullscreenVideo: false,
-        scrollEnabled: false,
-        bounces: false,
-        overScrollMode: 'never',
-        setSupportMultipleWindows: false,
-        webviewDebuggingEnabled: false,
-        onMessage: message,
-        // Our page and YouTube's player frame load here; anything YouTube opens at the top (its logo, a link) goes to
-        // the YouTube app or the browser.
-        onShouldStartLoadWithRequest: (r) => {
-          if (!r.isTopFrame || r.url === 'about:blank' || r.url.indexOf(ORIGIN) === 0) return true;
-          if (r.url.indexOf('https://www.youtube-nocookie.com/embed/') === 0) return true;
-          Linking.openURL(r.url).catch(() => undefined);
-          return false;
-        },
-        onError: died,
-        onContentProcessDidTerminate: died,
-        onRenderProcessGone: died,
-      }),
+    html && p.embed && createElement(p.embed.EmbedView, { html, web, onMessage: message, onDied: died }),
   );
 }

@@ -164,8 +164,12 @@ terms of service, and stores may reject it.** Store builds must set `MONKTV_TRAI
 (`ipa.sh` and `apk.sh` print `trailers: extracted | YouTube player only` and fail on a mismatch); expo-video stays
 linked on iOS, unused. The client versions in `youtube.ts` go stale: when trailers fall back to the embed everywhere,
 update them from ARVIO or yt-dlp. Android links no expo-video (app.config.js), so Media3 stays at react-native-video's
-1.8.0. TV builds (`EXPO_TV=1`, also the TV APK installed on a phone) carry no trailer code at all (`apk.sh` prints
-`trailers: none` and fails otherwise).
+1.8.0. TV builds (`EXPO_TV=1`, also the TV APK installed on a phone) carry the extraction but no WebView (`apk.sh`
+prints `trailers: extracted`, or `none` with `MONKTV_TRAILER_EMBED=1`, and fails otherwise); Apple TV links expo-video
+for them (Dec 2026). Every player crops the picture to its box (cover); YouTube's player, where it is the only way
+(web, VIDAA, a phone's fallback), is framed so its chrome lies outside the box (`embedFrame`) and stops 20 s before
+the end. Not verified on any device: the cropped embed on a real YouTube page (only the mock's stand-in, whose title bar
+and logo sit at its frame's edges), trailers on Android TV, Apple TV and VIDAA.
 
 Open gaps (not fixed yet):
 
@@ -341,7 +345,9 @@ mode sends the system's own request. Text fields open Vega's full-screen
 keyboard (`platform.keyboardOverlay`: no keyboard padding). Secrets are kept with the rest of the app's data
 (AsyncStorage, app-private): Vega has no secure store for apps.
 
-**TVs and web:** webOS shows the navy logo splash; Tizen, webOS and VIDAA have no trailers; the web plays them.
+**TVs and web:** webOS shows the navy logo splash; Tizen and webOS have no trailers (the art); the web and VIDAA play
+them in YouTube's player, bare: check on a real page that no title, logo or button shows at the start, on a pause or
+near the end.
 **Connections (each TV, and the web):** open The Mosquito Bowl, seek twice, watch the panel: it must show **1**. Redirect
 reuse was never measured on Tizen or webOS.
 
@@ -406,7 +412,7 @@ reuse was never measured on Tizen or webOS.
   no release: the trailer is paused, released and its view removed before the video is given back. YouTube refuses an
   embed without a Referer (error 152/153): native WebViews load the page with `baseUrl https://<app id>`; `file://` TV
   apps send none, so Tizen and webOS have no trailers. Nothing may be drawn over a YouTube player: not the Back button,
-  not a scrim.
+  not a scrim. Its chrome is hidden only by geometry (`embedFrame`): if YouTube moves it inward, trailers show it.
 - Recheck all of this after every player update. Count requests on the server, including blocked ones: if a proxy blocks
   overlaps, "max 1" proves nothing.
 

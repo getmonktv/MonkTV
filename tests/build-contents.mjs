@@ -10,6 +10,9 @@ let failed = 0;
 // keys and device APIs.
 const WEB_DIST = resolve(root, 'apps/web/dist');
 const WAKE_LOCK = ['Wake Lock', /wakeLock/];
+// YouTube's player for trailers: the builds served over http(s) (web, VIDAA). Tizen, webOS and the desktop run from
+// file://, which YouTube refuses.
+const YOUTUBE = ['YouTube driver', /iframe_api|youtube-nocookie/];
 const MARK = {
   tizen: [
     ['tizen.tvinputdevice', /tvinputdevice/],
@@ -20,16 +23,10 @@ const MARK = {
     ['webOS relaunch', /webOSRelaunch/],
     ['webOS Back key', /GoBack|[{,]461:/],
   ],
-  vidaa: [['VIDAA exit', /Hisense_Exit/]],
-  // Only the web build plays YouTube trailers (TV apps run from file://, which YouTube refuses), has voice search (TVs
-  // hide the microphone) and takes the player's touch gestures (react-native-web's PanResponder: nothing else on the
-  // DOM uses it).
-  web: [
-    WAKE_LOCK,
-    ['YouTube driver', /iframe_api|youtube-nocookie/],
-    ['Web Speech API', /webkitSpeechRecognition/],
-    ['player gestures', /onPanResponderGrant/],
-  ],
+  vidaa: [['VIDAA exit', /Hisense_Exit/], YOUTUBE],
+  // Only the web build has voice search (TVs hide the microphone) and takes the player's touch gestures
+  // (react-native-web's PanResponder: nothing else on the DOM uses it).
+  web: [WAKE_LOCK, YOUTUBE, ['Web Speech API', /webkitSpeechRecognition/], ['player gestures', /onPanResponderGrant/]],
   // The desktop app (apps/desktop): mpv in the Qt shell, reached over its web channel, and gamepads. It keeps the
   // screen on with Wake Lock as browsers do, and carries no browser engine (hls.js, mpegts.js).
   desktop: [
@@ -49,10 +46,10 @@ const NATIVE_MARK = [
   ['expo-splash-screen', /ExpoSplashScreen/],
   ['expo-speech-recognition', /ExpoSpeechRecognition/],
 ];
-const TRAILERS = [
-  ['react-native-webview', /RNCWebView/],
-  ['trailer extraction', /youtubei\/v1\/player/],
-];
+// Trailers: phones and tablets extract the stream, else use YouTube's player in a WebView; TV builds only extract.
+const WEBVIEW = [['react-native-webview', /RNCWebView/]];
+const EXTRACT = [['trailer extraction', /youtubei\/v1\/player/]];
+const TRAILERS = [...WEBVIEW, ...EXTRACT];
 // Typing a form on a phone: Android TV builds only (packages/platform/src/phone-page.ts, native/phone-input.ts).
 const PHONE_INPUT = [
   ['phone input page', /var inputs=C\.fields/],
@@ -84,7 +81,11 @@ const VEGA = [
 const DENY = Object.fromEntries(
   Object.keys(MARK).map((t) => [
     t,
-    [...Object.entries(MARK).flatMap(([k, m]) => (k === t ? [] : m)), ...NATIVE_ONLY, ...VEGA],
+    [
+      ...Object.entries(MARK).flatMap(([k, m]) => (k === t ? [] : m.filter((x) => !MARK[t].includes(x)))),
+      ...NATIVE_ONLY,
+      ...VEGA,
+    ],
   ]),
 );
 DENY.desktop = [...DENY.desktop.filter((m) => m !== WAKE_LOCK), ...WEB_ENGINES];
@@ -120,8 +121,8 @@ for (const t of Object.keys(MARK)) {
 }
 
 // The native bundles (apps/native: pnpm native:export): no web engines, no DOM storage, no TV web APIs. Phones and
-// tablets carry trailers; the TV builds (dist/tv: Android TV and Apple TV) none, since they link neither the WebView nor
-// a trailer player (Android TV's installs on phones too). Only Android TV types forms on a phone and publishes to the
+// tablets carry the trailer extraction and the WebView; the TV builds (dist/tv: Android TV and Apple TV) only the
+// extraction, since they link no WebView (Android TV's installs on phones too); Apple TV's trailers play in expo-video. Only Android TV types forms on a phone and publishes to the
 // launcher's Watch Next row.
 const NATIVE_DIST = resolve(root, 'apps/native/dist');
 const NATIVE_DENY = [
@@ -133,7 +134,8 @@ const NATIVE_DENY = [
   ['localStorage', /localStorage/],
   ...MARK.tizen,
   ...MARK.webos,
-  ...MARK.vidaa,
+  // Phones' WebView page loads YouTube's player too.
+  ...MARK.vidaa.filter((m) => m !== YOUTUBE),
   ...MARK.desktop,
   ...VEGA,
 ];
@@ -158,13 +160,13 @@ if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
     const tvos = name === 'tvos';
     const own = [
       ...(tvos ? NATIVE_MARK.filter((m) => !SPEECH.includes(m)) : NATIVE_MARK),
-      ...(tv ? [...PHONE_INPUT, ...LAUNCHER] : tvos ? [] : [...TRAILERS, ...GESTURES]),
-      ...(name === 'ios' ? APPLE : []),
+      ...(tv ? [...PHONE_INPUT, ...LAUNCHER, ...EXTRACT] : tvos ? EXTRACT : [...TRAILERS, ...GESTURES]),
+      ...(name === 'ios' ? APPLE : tvos ? APPLE.filter(([l]) => l === 'expo-video') : []),
     ];
     const deny = [
       ...NATIVE_DENY,
-      ...(name === 'ios' ? [] : APPLE),
-      ...(tv || tvos ? [...TRAILERS, ...GESTURES] : []),
+      ...(name === 'ios' ? [] : tvos ? APPLE.filter(([l]) => l !== 'expo-video') : APPLE),
+      ...(tv || tvos ? [...WEBVIEW, ...GESTURES] : []),
       ...(tv ? [] : [...PHONE_INPUT, ...LAUNCHER]),
       ...(tvos ? SPEECH : []),
     ];

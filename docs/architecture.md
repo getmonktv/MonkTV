@@ -279,13 +279,20 @@ the target ends the film (FFmpeg does not name it). A trailer
 that first; another tab's open does the same through the slot. It plays only while no other tab holds the slot (a
 holder that does not answer within 1 s is gone), and never where no holder can be stored. Trailers come from the catalog as YouTube ids
 (`TitleDetail.trailers`, app language then English): muted after the title page rests 2 s, in a box nothing covers;
-never on low-end devices or TVs, and not in TV builds (`EXPO_TV=1`, which also install on phones). The web plays them
-in YouTube's embedded player. Phones and tablets first ask InnerTube's player API for the stream (`native/youtube.ts`:
-the iOS app's HLS, else the Quest app's MP4; one request at a time, never a probe, cancelled when the trailer stops)
-and play it with no YouTube marks in the device's player (`native/clip.*.ts`: expo-video on iOS; on Android
-react-native-video, whose requests go through StreamConnections like a stream's); when that fails before playing, the
-same id goes to YouTube's player in a WebView, whose own codes decide whether to try the next id. This breaks YouTube's terms (the owner's choice); store builds leave it out
-(`MONKTV_TRAILER_EMBED=1`). "No transcoding or remuxing" means no server does it: hls.js and mpegts.js
+never on low-end devices. **Only the bare picture shows, never YouTube's title, logo, buttons or end screen, and
+nothing opens YouTube**: a trailer is revealed once it plays and takes no touch or pointer. Phones, tablets and TV builds
+first ask InnerTube's player API for the stream (`native/youtube.ts`: the iOS app's HLS, else the Quest app's MP4; one
+request at a time, never a probe, cancelled when the trailer stops) and play it cropped to the box in the device's
+player (`native/clip.*.ts`: expo-video on iPhone, iPad and Apple TV; on Android and Android TV react-native-video,
+whose requests go through StreamConnections like a stream's). When that fails before playing, phones and tablets give
+the same id to YouTube's player in a WebView (`native/embed.ts`), whose own codes decide whether to try the next id; TVs
+have no WebView and show the art. The web and VIDAA (pages over http(s)) play YouTube's player itself
+(`web/trailer.ts`); where a page cannot reach the stream (CORS) only that player exists, so it is shown bare: no
+controls, its frame taller than the box by a quarter of the picture above and below (`embedFrame`), so its title,
+channel, logo and buttons lie outside the clipped box, and ended 20 s before the video's end (its end screen). Tizen,
+webOS and the desktop run from file://, which YouTube refuses, and cannot reach the stream: they show the art. This
+breaks YouTube's terms (the owner's choice); store builds leave the extraction out (`MONKTV_TRAILER_EMBED=1`; a store
+TV build then has no trailers). "No transcoding or remuxing" means no server does it: hls.js and mpegts.js
 repackage TS for MSE inside the browser, which is how a browser plays TS at all.
 
 ## App

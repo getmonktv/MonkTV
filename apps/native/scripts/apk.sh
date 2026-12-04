@@ -18,7 +18,7 @@ cd android && nice -n 15 ./gradlew :app:assembleRelease -PreactNativeArchitectur
   || { grep -E "^e: |What went wrong" -A5 "$OUT/apk-gradle.log" | head -20; exit 1; }
 APK=app/build/outputs/apk/release/app-release.apk
 # Only Android's engine: no web engines, mpv, expo-video or test switches in it; no trailer extraction with
-# MONKTV_TRAILER_EMBED=1; no trailers at all in the TV build.
+# MONKTV_TRAILER_EMBED=1; no WebView in the TV build (its trailers are extracted, or none in a store build).
 python3 -I - "$APK" <<'PY'
 import os, sys, zipfile
 z = zipfile.ZipFile(sys.argv[1]); js = z.read('assets/index.android.bundle'); names = z.namelist()
@@ -28,7 +28,8 @@ direct = b'youtubei/v1/player' in js
 trailers = 'extracted' if direct else 'YouTube player only' if b'RNCWebView' in js else 'none'
 print('ABIs:', sorted({n.split('/')[1] for n in names if n.startswith('lib/')}), '| foreign code:', bad or 'none', '| mpv:', mpv,
       '| trailers:', trailers)
-wrong = (direct and os.environ.get('MONKTV_TRAILER_EMBED') == '1') or ((trailers == 'none') != (os.environ.get('EXPO_TV') == '1'))
+embed, tv = os.environ.get('MONKTV_TRAILER_EMBED') == '1', os.environ.get('EXPO_TV') == '1'
+wrong = (direct and embed) or (tv and b'RNCWebView' in js) or ((trailers == 'none') != (tv and embed))
 sys.exit(1 if bad or mpv or wrong else 0)
 PY
 unzip -p "$APK" assets/index.android.bundle | node "$N/scripts/tmdb-key.js" - || [ "${NO_TMDB:-}" = 1 ] || exit 1

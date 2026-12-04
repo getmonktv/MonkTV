@@ -7,7 +7,7 @@
     ".": {
       "tizen": "./src/web/index.ts",
       "webos": "./src/web/index.ts",
-      "vidaa": "./src/web/index.ts",
+      "vidaa": "./src/web/browser.ts",
       "desktop": "./src/desktop/index.ts",
       "vega": "./src/vega/index.ts",
       "react-native": "./src/native/index.ts",

@@ -10,7 +10,7 @@ const INK = '#0A1020';
 // launch screen's, into which the splash art's feathered edges melt.
 const NAVY = '#182E5A';
 
-// expo-video plays trailers on iPhone and iPad only (packages/player/src/native/clip.ios.ts). Android plays them in
+// expo-video plays trailers on iPhone, iPad and Apple TV (packages/player/src/native/clip.ios.ts). Android plays them in
 // react-native-video, its streams' engine: no second Media3 (expo-video pins another version), so Gradle never links it
 // (an Expo module: react-native.config.js cannot leave it out). @monktv/platform's Android module (the phone input's
 // server, the launcher's Watch Next row) is linked into TV builds only;
@@ -27,10 +27,9 @@ function withAndroidExcludes(config) {
   });
 }
 
-// Apple TV links neither the trailer player nor Liquid Glass (TV builds show neither), nor what tvOS lacks: brightness,
-// screen orientation, the Speech framework (autolinking would skip these three with a warning).
+// Apple TV links no Liquid Glass (TV builds show none), nor what tvOS lacks: brightness, screen orientation, the Speech
+// framework (autolinking would skip these three with a warning). It plays trailers in expo-video, as iPhones do.
 const APPLE_TV_EXCLUDES = [
-  'expo-video',
   'expo-glass-effect',
   'expo-brightness',
   'expo-screen-orientation',

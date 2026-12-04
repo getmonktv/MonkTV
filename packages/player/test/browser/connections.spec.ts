@@ -387,9 +387,13 @@ test('a trailer plays muted with nothing over it, and an open stops it before an
   const [w, h] = phone ? [390, 219] : [1085, 610];
   await page.evaluate(([a, b]) => (window as any).H.trailer(['mkAAAAAAAAA', 'mkBBBBBBBBB'], a, b, true), [w, h]);
   await page.waitForFunction(() => (window as any).H.trailerStates.indexOf('playing') >= 0);
-  // 25 points of the box: the player's iframe is the first thing at each one.
+  // 25 points of the box: the player's iframe is the first thing at each one (pointers are off on the box: turned on
+  // only to ask). Its title bar and logo lie outside the box, which clips them; no pointer reaches YouTube's player.
   const hits = await page.evaluate(() => {
-    const r = document.querySelector('#trailer iframe')!.getBoundingClientRect();
+    const box = document.querySelector<HTMLElement>('#trailer > div')!;
+    const pe = getComputedStyle(box).pointerEvents;
+    box.style.pointerEvents = 'auto';
+    const r = box.getBoundingClientRect();
     const out: boolean[] = [];
     for (let i = 0; i < 5; i++)
       for (let j = 0; j < 5; j++)
@@ -397,9 +401,16 @@ test('a trailer plays muted with nothing over it, and an open stops it before an
           document.elementsFromPoint(r.left + ((i + 0.5) * r.width) / 5, r.top + ((j + 0.5) * r.height) / 5)[0]
             ?.tagName === 'IFRAME',
         );
-    return out;
+    box.style.pointerEvents = '';
+    const f = document.querySelector('#trailer iframe')!.getBoundingClientRect();
+    return { out, pe, clipped: getComputedStyle(box).overflow, above: r.top - f.top, below: f.bottom - r.bottom };
   });
-  expect(hits.filter(Boolean)).toHaveLength(25);
+  expect(hits.out.filter(Boolean)).toHaveLength(25);
+  expect(hits.pe).toBe('none');
+  expect(hits.clipped).toBe('hidden');
+  // The stand-in's title bar is the top 48 px of its frame, its logo the bottom 48 px.
+  expect(hits.above).toBeGreaterThan(48);
+  expect(hits.below).toBeGreaterThan(48);
   await page.waitForTimeout(500);
   await page.locator('#trailer').screenshot({ path: join(OUT, `trailer-playing-${test.info().project.name}.png`) });
   expect(order()).toEqual(['yt:mute', 'yt:play']);

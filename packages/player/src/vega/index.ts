@@ -14,7 +14,7 @@ export const controls = video.controls;
 // No tab slot: one app instance per device.
 export const playback: Playback = createPlayback(engine, platform);
 
-/** No trailers on TVs. */
+/** No trailers on Vega (no stream extraction or player for them in this build yet). */
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
 export const underPage: boolean = false;

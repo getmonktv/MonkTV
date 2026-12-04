@@ -13,7 +13,7 @@ import { FIXED, video } from './video.android';
 const PROPS: ReactVideoProps = {
   ...FIXED,
   disableFocus: true,
-  resizeMode: 'contain',
+  resizeMode: 'cover', // cropped to the box: no bars
   viewType: ViewType.TEXTURE,
   style: { flex: 1, backgroundColor: '#000' },
 };

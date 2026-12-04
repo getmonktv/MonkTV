@@ -1,8 +1,10 @@
-// The web build's trailer: YouTube's official IFrame Player API (youtube-nocookie.com) in the page. Only browser.ts
-// imports it, so the Tizen and webOS bundles never carry it.
+// The web build's trailer: YouTube's official IFrame Player API (youtube-nocookie.com) in the page, showing only the
+// picture: no controls, its frame larger than the box so that its title, channel, logo and buttons lie outside it
+// (embedFrame), no pointer reaching it, shown once it plays and gone before its end screen. Only browser.ts imports
+// it, so the Tizen and webOS bundles never carry it.
 import type { Platform } from '@monktv/platform/types';
 import { type ComponentType, createElement, useEffect, useRef } from 'react';
-import { type Driver, type DriverEvent, type Run, runTrailer } from '../trailer';
+import { type Driver, type DriverEvent, END_SCREEN_S, embedFrame, type Run, runTrailer } from '../trailer';
 import type { Playback, TrailerProps } from '../types';
 
 /** The part of YouTube's API this uses (https://developers.google.com/youtube/iframe_api_reference). */
@@ -13,6 +15,8 @@ interface YTPlayer {
   unMute(): void;
   destroy(): void;
   getIframe(): HTMLIFrameElement;
+  getDuration?(): number;
+  getCurrentTime?(): number;
 }
 interface YTApi {
   Player: new (
@@ -55,20 +59,42 @@ const PLAYING = 1,
   ENDED = 0,
   CUED = 5;
 
-function domDriver(box: HTMLDivElement, on: (e: DriverEvent) => void, language: string, fade: boolean): Driver {
+function domDriver(
+  box: HTMLDivElement,
+  size: { width: number; height: number },
+  on: (e: DriverEvent) => void,
+  language: string,
+  fade: boolean,
+): Driver {
   let player: YTPlayer | undefined;
   let gone = false;
   let cueing = false;
   let quiet = true;
-  let unfocus = () => undefined as void;
+  let ending: ReturnType<typeof setTimeout> | undefined;
+  /** Ends the trailer END_SCREEN_S before the video's end (where the player knows its length). */
+  const endEarly = () => {
+    if (ending !== undefined || !player?.getDuration || !player.getCurrentTime) return;
+    const left = player.getDuration() - END_SCREEN_S - player.getCurrentTime();
+    if (player.getDuration() > 3 * END_SCREEN_S)
+      ending = setTimeout(
+        () => {
+          if (!gone) on({ type: 'ended' });
+        },
+        Math.max(0, left) * 1000,
+      );
+  };
   return {
     load(id, muted) {
       quiet = muted;
       loadApi().then(
         (YT) => {
           if (gone) return;
+          const f = embedFrame(size.width, size.height);
+          const holder = document.createElement('div');
+          holder.style.cssText = `position:absolute;left:${f.left}px;top:${f.top}px;width:${f.width}px;height:${f.height}px`;
           const el = document.createElement('div');
-          box.appendChild(el);
+          holder.appendChild(el);
+          box.appendChild(holder);
           player = new YT.Player(el, {
             host: 'https://www.youtube-nocookie.com',
             videoId: id,
@@ -91,23 +117,14 @@ function domDriver(box: HTMLDivElement, on: (e: DriverEvent) => void, language: 
             events: {
               onReady() {
                 if (gone || !player) return;
-                const frame = player.getIframe();
-                frame.tabIndex = -1; // the remote and the focus engine never reach it
-                // A pointer click (a mouse, LG's Magic Remote) reaches YouTube, then the keys come back to the app.
-                const blur = () => {
-                  if (document.activeElement === frame)
-                    setTimeout(() => {
-                      frame.blur();
-                      window.focus();
-                    }, 0);
-                };
-                window.addEventListener('blur', blur);
-                unfocus = () => window.removeEventListener('blur', blur);
+                player.getIframe().tabIndex = -1; // the remote and the focus engine never reach it
                 on({ type: 'ready' });
               },
               onStateChange(e) {
-                if (e.data === PLAYING) on({ type: 'playing' });
-                else if (e.data === ENDED) on({ type: 'ended' });
+                if (e.data === PLAYING) {
+                  endEarly();
+                  on({ type: 'playing' });
+                } else if (e.data === ENDED) on({ type: 'ended' });
                 else if (e.data === CUED && cueing) {
                   cueing = false;
                   on({ type: 'ready' });
@@ -127,6 +144,8 @@ function domDriver(box: HTMLDivElement, on: (e: DriverEvent) => void, language: 
     play: () => player?.playVideo(),
     next(id) {
       cueing = true;
+      if (ending !== undefined) clearTimeout(ending);
+      ending = undefined;
       player?.cueVideoById(id);
     },
     mute(m) {
@@ -136,7 +155,7 @@ function domDriver(box: HTMLDivElement, on: (e: DriverEvent) => void, language: 
     },
     destroy() {
       gone = true;
-      unfocus();
+      if (ending !== undefined) clearTimeout(ending);
       box.style.transition = '';
       box.style.opacity = '0';
       player?.destroy(); // removes the iframe at once, and with it every request of the player
@@ -162,7 +181,7 @@ export function createTrailer(
     useEffect(() => {
       const r = runTrailer(
         { ...p, onState: (s) => props.current.onState(s) },
-        (on) => domDriver(box.current!, on, p.language, fade()),
+        (on) => domDriver(box.current!, p, on, p.language, fade()),
         playback,
         platform,
       );
@@ -173,9 +192,10 @@ export function createTrailer(
     return createElement('div', {
       ref: box,
       // Positioned, so it paints over the art under it even when that art is absolutely placed (CSS paints positioned
-      // boxes over static ones whatever their order).
+      // boxes over static ones whatever their order). No pointer reaches YouTube's player: it would show its chrome.
       style: {
         position: 'relative',
+        pointerEvents: 'none',
         width: p.width,
         height: p.height,
         opacity: 0,

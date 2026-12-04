@@ -27,7 +27,7 @@ export const clip: MakeClip = (src, muted, on, show) => {
       player: p,
       style: { flex: 1, backgroundColor: '#000' },
       nativeControls: false,
-      contentFit: 'contain',
+      contentFit: 'cover', // cropped to the box, as the films' Zoom: no bars
       allowsPictureInPicture: false,
       allowsVideoFrameAnalysis: false,
     }),
