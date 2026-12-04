@@ -1,6 +1,7 @@
-// Web shell: `vite build --mode web|tizen|webos|vidaa` → dist/<mode>/. Platform code is chosen by export conditions
-// ([mode, ...defaults]); 'react-native' is react-native-web.
+// Web shell: `vite build --mode web|tizen|webos|vidaa|desktop` → dist/<mode>/. Platform code is chosen by export
+// conditions ([mode, ...defaults]); 'react-native' is react-native-web.
 // - web: ES modules for current browsers.
+// - desktop: the same, for the Qt WebEngine page of apps/desktop (run from file://).
 // - tizen/webos/vidaa: classic scripts for Chromium 68 (plugin-legacy with usage-based core-js polyfills), base './', no
 //   crossorigin attributes (a file: page has origin "null"), every chunk lowered to ES2017, no source maps. VIDAA opens
 //   the same files from a URL (http://, on the owner's network: it has no packaged apps).
@@ -18,8 +19,9 @@ import legacy from '@vitejs/plugin-legacy';
 import pkg from './package.json' with { type: 'json' };
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-type Target = 'web' | 'tizen' | 'webos' | 'vidaa';
-const targetOf = (mode: string): Target => (mode === 'tizen' || mode === 'webos' || mode === 'vidaa' ? mode : 'web');
+type Target = 'web' | 'tizen' | 'webos' | 'vidaa' | 'desktop';
+const targetOf = (mode: string): Target =>
+  mode === 'tizen' || mode === 'webos' || mode === 'vidaa' || mode === 'desktop' ? mode : 'web';
 
 /** plugin-legacy marks its two <script> tags `crossorigin`: a file: page (origin "null") then blocks them. */
 const noCrossorigin = (): Plugin => ({
@@ -77,7 +79,7 @@ const EXTENSIONS = [
 
 export default defineConfig(({ mode, command }) => {
   const target = targetOf(mode);
-  const tv = target !== 'web';
+  const tv = target !== 'web' && target !== 'desktop';
   const env = loadEnv(mode, ROOT, 'MONKTV_');
   return {
     base: './',

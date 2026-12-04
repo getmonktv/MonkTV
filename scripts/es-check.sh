@@ -10,3 +10,5 @@ for t in tizen webos vidaa; do
 done
 echo "== web: ES2020 module chunks"
 $ES es2020 --module --checkFeatures --ignorePolyfillable=core-js "apps/web/dist/web/assets/*.js"
+echo "== desktop: ES2020 module chunks"
+$ES es2020 --module --checkFeatures --ignorePolyfillable=core-js "apps/web/dist/desktop/assets/*.js"

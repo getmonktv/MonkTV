@@ -29,6 +29,7 @@ export const playback: Playback = createPlayback(engine, platform, slot);
  *  VIDAA TV): no driver in their bundles. The web entry (browser.ts) has its own. */
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
+export const underPage: boolean = false;
 
 /** React Native styles (objects, nested arrays, falsy entries) as one DOM style. */
 const flat = (s: unknown, out: Record<string, unknown> = {}): Record<string, unknown> => {

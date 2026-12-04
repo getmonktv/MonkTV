@@ -24,3 +24,6 @@ fixtures/iptv/out/
 
 # Gradle output of the native modules
 **/android/build/
+
+# Desktop shell build
+apps/desktop/build/

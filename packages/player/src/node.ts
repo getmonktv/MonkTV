@@ -34,4 +34,5 @@ export const support = (_format: Format): Support => 'no';
 export const VideoSurface = (_props: VideoSurfaceProps) => null;
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
+export const underPage: boolean = false;
 export const controls: Controls = none.controls;

@@ -9,7 +9,7 @@ import type { Key } from '@monktv/platform/types';
 import { View } from 'react-native';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform, Root, Tabs } from '../platform';
-import { VideoSurface } from '@monktv/player';
+import { underPage, VideoSurface } from '@monktv/player';
 import { channelLabel } from '@monktv/sources';
 import { useStrings } from '../i18n';
 import { nav, stackKey, useNav, useTop } from '../nav';
@@ -109,7 +109,10 @@ export function App(): ReactElement {
   }, []);
   return (
     <Root>
-      <View style={{ flex: 1, backgroundColor: color.ink, overflow: 'hidden' }}>{ready ? <Shell /> : null}</View>
+      {/* Where the picture is under the page (desktop), the VideoSurface paints the ink around it. */}
+      <View style={{ flex: 1, backgroundColor: underPage ? undefined : color.ink, overflow: 'hidden' }}>
+        {ready ? <Shell /> : null}
+      </View>
     </Root>
   );
 }
@@ -206,6 +209,7 @@ function Shell(): ReactElement {
               : HIDDEN
         }
         fit={route.video === 'full' ? fit : 'contain'}
+        ink={color.ink}
       />
       <Fragment key={themeId}>
         {/* The picker takes the sections' place: nothing of a profile shows or starts before one is chosen. */}

@@ -1,0 +1,36 @@
+# The desktop shell: Qt 6 (Quick, WebEngine, WebChannel) and libmpv, plus FFmpeg's libavformat (the one mpv uses) for
+# progressive sources (HttpSource). Built by scripts/app.sh (macOS) and .github/workflows/desktop.yml.
+cmake_minimum_required(VERSION 3.21)
+project(MonkTV VERSION 0.1.0 LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+
+find_package(Qt6 6.8 REQUIRED COMPONENTS Gui Quick WebEngineQuick WebChannelQuick OpenGL)
+# macOS and Linux: pkg-config. Windows: MONKTV_MPV_DIR (mpv's dev package) and MONKTV_FFMPEG_DIR (FFmpeg's shared dev
+# package), each with include/ and an import library.
+if(WIN32)
+  add_library(mpv_av INTERFACE)
+  find_library(MPV_LIB NAMES mpv libmpv PATHS "${MONKTV_MPV_DIR}" "${MONKTV_MPV_DIR}/lib" REQUIRED NO_DEFAULT_PATH)
+  find_library(AVFORMAT_LIB avformat PATHS "${MONKTV_FFMPEG_DIR}/lib" REQUIRED NO_DEFAULT_PATH)
+  find_library(AVUTIL_LIB avutil PATHS "${MONKTV_FFMPEG_DIR}/lib" REQUIRED NO_DEFAULT_PATH)
+  target_include_directories(mpv_av INTERFACE "${MONKTV_MPV_DIR}/include" "${MONKTV_FFMPEG_DIR}/include")
+  target_link_libraries(mpv_av INTERFACE ${MPV_LIB} ${AVFORMAT_LIB} ${AVUTIL_LIB})
+else()
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
+  pkg_check_modules(AV REQUIRED IMPORTED_TARGET libavformat libavutil)
+  add_library(mpv_av INTERFACE)
+  target_link_libraries(mpv_av INTERFACE PkgConfig::MPV PkgConfig::AV)
+endif()
+
+qt_add_executable(monktv WIN32 MACOSX_BUNDLE src/main.cpp src/Player.cpp src/HttpSource.cpp)
+qt_add_resources(monktv "qml" PREFIX "/" BASE src FILES src/main.qml)
+target_link_libraries(monktv PRIVATE Qt6::Gui Qt6::Quick Qt6::WebEngineQuick Qt6::WebChannelQuick Qt6::OpenGL mpv_av)
+set_target_properties(monktv PROPERTIES
+  OUTPUT_NAME MonkTV
+  MACOSX_BUNDLE_BUNDLE_NAME MonkTV
+  MACOSX_BUNDLE_GUI_IDENTIFIER tv.monk.desktop
+  MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
+  MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION})
+install(TARGETS monktv BUNDLE DESTINATION . RUNTIME DESTINATION .)

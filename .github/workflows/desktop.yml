@@ -1,0 +1,70 @@
+# Desktop app for Windows (x64 zip) and Linux (x86_64 AppImage); macOS is built locally (apps/desktop/scripts/app.sh).
+# Started by hand only. Not run yet: see docs/handoff.md.
+name: desktop
+on: workflow_dispatch
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 26, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      # The TMDB key is the repository's secret, given to the build only (never printed).
+      - run: pnpm --filter @monktv/web build:desktop
+        env: { MONKTV_TMDB_KEY: '${{ secrets.MONKTV_TMDB_KEY }}' }
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.9.*'
+          modules: 'qtwebengine qtwebchannel qtpositioning'
+          cache: true
+
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libmpv-dev libavformat-dev libavutil-dev pkg-config ninja-build libfuse2
+      - name: Linux build
+        if: runner.os == 'Linux'
+        run: |
+          cmake -S apps/desktop -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          ninja -C build
+          mkdir -p AppDir/usr/bin && cp build/MonkTV AppDir/usr/bin/ && cp -R apps/web/dist/desktop AppDir/usr/bin/web
+          curl -sLO https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          curl -sLO https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x linuxdeploy*.AppImage
+          printf '[Desktop Entry]\nType=Application\nName=MonkTV\nExec=MonkTV\nIcon=monktv\nCategories=AudioVideo;\n' > monktv.desktop
+          cp apps/web/targets/desktop/icon.png monktv.png
+          QML_SOURCES_PATHS=apps/desktop/src ./linuxdeploy-x86_64.AppImage --appdir AppDir -d monktv.desktop -i monktv.png --plugin qt --output appimage
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with: { name: MonkTV-linux-x86_64, path: 'MonkTV*.AppImage' }
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      - name: Windows libraries
+        if: runner.os == 'Windows'
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download --repo shinchiro/mpv-winbuild-cmake --pattern 'mpv-dev-x86_64-2*.7z' --dir dl
+          7z x -ompv dl/mpv-dev-x86_64-2*.7z > /dev/null
+          (cd mpv && lib /def:mpv.def /name:libmpv-2.dll /machine:x64 /out:mpv.lib > /dev/null)
+          gh release download --repo BtbN/FFmpeg-Builds latest --pattern 'ffmpeg-n*-latest-win64-lgpl-shared-*.zip' --dir dl
+          7z x -offmpeg dl/ffmpeg-n*-latest-win64-lgpl-shared-*.zip > /dev/null
+          mv ffmpeg/ffmpeg-* ffmpeg/dev
+      - name: Windows build
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cmake -S apps/desktop -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMONKTV_MPV_DIR="$PWD/mpv" -DMONKTV_FFMPEG_DIR="$PWD/ffmpeg/dev"
+          ninja -C build
+          mkdir -p out && cp build/MonkTV.exe mpv/libmpv-2.dll ffmpeg/dev/bin/*.dll out/ && cp -R apps/web/dist/desktop out/web
+          windeployqt --release --qmldir apps/desktop/src out/MonkTV.exe
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with: { name: MonkTV-windows-x64, path: out }

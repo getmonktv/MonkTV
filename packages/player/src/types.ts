@@ -9,6 +9,10 @@
 //                                                           low-end devices, on TVs and in Node. Static.
 //   export const controls: Controls                         what this build's engine can change while a stream
 //                                                           plays. Static.
+//   export const underPage: boolean                         the picture is drawn under the page (desktop: mpv
+//                                                           under the web view): the app paints no background of
+//                                                           its own and the VideoSurface paints `ink` around the
+//                                                           picture's box. Static.
 // plus everything in this file.
 
 /** Container or protocol. Known before the URL exists (from the provider's data), so unplayable candidates are
@@ -234,5 +238,7 @@ export interface VideoSurfaceProps {
   style?: unknown;
   /** contain: the whole picture (bars around it); cover: zoomed to fill the box, edges cut; fill: stretched to the box. */
   fit?: Fit;
+  /** The app's background colour. Only a surface under the page (`underPage`) paints it, around the picture's box. */
+  ink?: string;
 }
 export type Fit = 'contain' | 'cover' | 'fill';

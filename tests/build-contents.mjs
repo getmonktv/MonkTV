@@ -29,7 +29,17 @@ const MARK = {
     ['Web Speech API', /webkitSpeechRecognition/],
     ['player gestures', /onPanResponderGrant/],
   ],
+  // The desktop app (apps/desktop): mpv in the Qt shell, reached over its web channel, and gamepads. It keeps the
+  // screen on with Wake Lock as browsers do, and carries no browser engine (hls.js, mpegts.js).
+  desktop: [
+    ['desktop shell player', /__monktvShell/],
+    ['gamepad keys', /gamepadconnected/],
+  ],
 };
+const WEB_ENGINES = [
+  ['hls.js', /hlsjs|Hls\.isSupported|enableWorker/],
+  ['mpegts.js', /mpegts/],
+];
 // Native-only modules (platform's Picture is expo-image on native, an <img> elsewhere; the launch screen is the
 // system's; voice search is expo-speech-recognition; phones play trailers from an extracted stream, else in a WebView), the native animation kit (CSS runs the
 // web and TVs), Liquid Glass and the system's tab bar (iOS).
@@ -64,10 +74,11 @@ const NATIVE_ONLY = [
   ['react-native-screens', /RNSTabsHost|RNSModule/],
 ];
 const DENY = {
-  web: [...MARK.tizen, ...MARK.webos, ...MARK.vidaa, ...NATIVE_ONLY],
-  tizen: [...MARK.webos, ...MARK.vidaa, ...MARK.web, ...NATIVE_ONLY],
-  webos: [...MARK.tizen, ...MARK.vidaa, ...MARK.web, ...NATIVE_ONLY],
-  vidaa: [...MARK.tizen, ...MARK.webos, ...MARK.web, ...NATIVE_ONLY],
+  web: [...MARK.tizen, ...MARK.webos, ...MARK.vidaa, ...MARK.desktop, ...NATIVE_ONLY],
+  tizen: [...MARK.webos, ...MARK.vidaa, ...MARK.web, ...MARK.desktop, ...NATIVE_ONLY],
+  webos: [...MARK.tizen, ...MARK.vidaa, ...MARK.web, ...MARK.desktop, ...NATIVE_ONLY],
+  vidaa: [...MARK.tizen, ...MARK.webos, ...MARK.web, ...MARK.desktop, ...NATIVE_ONLY],
+  desktop: [...MARK.tizen, ...MARK.webos, ...MARK.vidaa, ...MARK.web.slice(1), ...WEB_ENGINES, ...NATIVE_ONLY],
 };
 // Liquid Glass, the system's tab bar (react-native-screens' UITabBarController) and the trailer's AVPlayer (expo-video)
 // are Apple's: in the iOS bundle, never on Android (react-native.config.js links react-native-screens on iOS only,
@@ -78,7 +89,7 @@ const APPLE = [
   ['react-native-screens tab bar', /RNSTabsHostIOS/],
   ['react-native-screens', /RNSTabsHost|RNSModule/],
 ];
-for (const t of ['web', 'tizen', 'webos', 'vidaa']) {
+for (const t of ['web', 'tizen', 'webos', 'vidaa', 'desktop']) {
   const dir = resolve(WEB_DIST, t, 'assets');
   if (!existsSync(dir)) {
     console.error(`FAIL app ${t}: no build (run pnpm --filter @monktv/web build)`);
@@ -115,6 +126,7 @@ const NATIVE_DENY = [
   ...MARK.tizen,
   ...MARK.webos,
   ...MARK.vidaa,
+  ...MARK.desktop,
 ];
 const BUNDLES = [
   ['android', '_expo/static/js/android'],

@@ -31,6 +31,9 @@ export interface DomTarget {
   phoneInput?: PhoneInput;
   /** Browsers only: TVs carry no gesture code. */
   useGestures?: Platform['useGestures'];
+  /** The page is see-through (desktop: the video is drawn under it, and the player's VideoSurface paints the app's ink
+   *  around the picture): the page itself has no background. */
+  clearPage?: boolean;
 }
 
 const hasDom = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -79,13 +82,13 @@ export function lookFromQuery(v: string | null): Look {
   return PLAIN;
 }
 
-/** The browser's theme colour and the page behind the app follow the theme. */
-function setAppearance(a: Appearance): void {
+/** The browser's theme colour and the page behind the app follow the theme (a see-through page keeps none). */
+function setAppearance(a: Appearance, clear?: boolean): void {
   if (!hasDom) return;
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.setAttribute('content', a.background);
   const html = document.documentElement.style;
-  html.background = a.background;
+  html.background = clear ? 'transparent' : a.background;
   html.colorScheme = a.dark ? 'dark' : 'light';
 }
 
@@ -127,6 +130,7 @@ export function domPlatform(t: DomTarget) {
     visible.value = document.visibilityState !== 'hidden';
     online.value = navigator.onLine !== false;
     t.start?.();
+    if (t.clearPage) document.documentElement.style.background = document.body.style.background = 'transparent';
     // Capture phase on window: before the focus system's listeners, which stop at a consumed key.
     const onKeyEvent =
       (type: 'down' | 'up') =>
@@ -208,7 +212,7 @@ export function domPlatform(t: DomTarget) {
       backLeaves = on;
     },
     prefetchImages,
-    setAppearance,
+    setAppearance: (a: Appearance) => setAppearance(a, t.clearPage),
     ...(t.speech ? { speech: t.speech } : {}),
     ready,
     useGestures: t.useGestures,
