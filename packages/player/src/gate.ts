@@ -39,6 +39,8 @@ export interface Engine {
   /** Kept for every later open too. */
   setVolume(volume: number): void;
   readonly volumeControl: boolean;
+  /** What it can change while a stream plays (the build's `controls`). */
+  readonly controls: Controls;
   /** The open stream's adjustments, all of them (only those `controls` allows differ from NO_ADJUSTMENTS). A new
    *  stream starts from NO_ADJUSTMENTS by itself. */
   adjust(a: Adjustments): void;
@@ -193,7 +195,7 @@ const sameStyle = (a: SubtitleStyle, b: SubtitleStyle) =>
  *  data that arrives without playing, or a server that keeps the socket open and sends nothing. */
 const STALL_MS = 20_000;
 
-export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: Slot, can?: Controls): Playback {
+export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: Slot): Playback {
   let state = blank();
   const listeners = new Set<(s: PlaybackState) => void>();
   const set = (patch: Partial<PlaybackState>, replace = false) => {
@@ -494,8 +496,8 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       if (!sameStyle(s, look)) engine.style((look = s));
     },
     adjust(patch) {
-      if (!active || !can) return;
-      const a = adjusted(state.adjustments, patch, can, state.live || !(state.duration > 0)); // speed: files of known length
+      if (!active) return;
+      const a = adjusted(state.adjustments, patch, engine.controls, state.live || !(state.duration > 0)); // speed: files of known length
       const was = state.adjustments;
       if (a.speed === was.speed && a.textDelay === was.textDelay && a.audioDelay === was.audioDelay) return;
       set({ adjustments: a });

@@ -29,6 +29,7 @@ import {
   Skel,
   Text,
   TextField,
+  atRest,
   color,
   createListFocus,
   media,
@@ -554,6 +555,69 @@ export const RailCell = memo(function RailCell({
   );
 });
 
+/** A rail list's renderCell, `chosenId` marked through a store: a new choice re-renders the two cells it concerns. */
+export function useRailCell(chosenId: string | undefined): (a: { item: RailEntry; focused: boolean }) => ReactElement {
+  const chosen = useState(() => createStore<{ id?: string }>(() => ({ id: chosenId })))[0];
+  useEffect(() => {
+    chosen.setState({ id: chosenId });
+  }, [chosen, chosenId]);
+  return useCallback(({ item, focused }) => <RailCell entry={item} focused={focused} chosen={chosen} />, [chosen]);
+}
+
+/** A rail's choice: `later` applies the focused entry once the focus rests on it (motion.railRestMs), `now` (OK) at
+ *  once; each drops the one still waiting. */
+export function useRailRest(apply: (id: string) => void): { later(id: string): void; now(id: string): void } {
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const fn = useRef(apply);
+  fn.current = apply;
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return useMemo(
+    () => ({
+      later(id) {
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => {
+          timer.current = undefined;
+          fn.current(id);
+        }, motion.railRestMs);
+      },
+      now(id) {
+        clearTimeout(timer.current);
+        timer.current = undefined;
+        fn.current(id);
+      },
+    }),
+    [],
+  );
+}
+
+/** Where the remote is on a channel list: `cur`, the focused (or last focused) position; `pane`, the position the pane
+ *  describes. */
+export interface ListUi {
+  cur: number;
+  pane: number;
+  zone: 'rail' | 'list' | 'pane';
+}
+/** A channel list's ListUi: `pane` follows `cur` once the keys rest, in a commit of its own (at once on touch), so a key
+ *  press re-renders two cells, never the pane. */
+export function useListUi(init: () => ListUi): StoreApi<ListUi> {
+  const ui = useState(() => createStore<ListUi>(init))[0];
+  useEffect(() => {
+    let cancel = (): void => undefined;
+    const off = ui.subscribe((st, prev) => {
+      if (st.cur === prev.cur) return;
+      cancel();
+      cancel = atRest(() => {
+        if (ui.getState().pane !== ui.getState().cur) ui.setState({ pane: ui.getState().cur });
+      });
+    });
+    return () => {
+      off();
+      cancel();
+    };
+  }, [ui]);
+  return ui;
+}
+
 const stay = (): boolean => true;
 const FILTER_FROM = 12;
 
@@ -577,7 +641,6 @@ export function GroupSheet({
   const [q, setQ] = useState('');
   const shown = useMemo(() => matchGroups(entries, q), [entries, q]);
   const focus = useMemo(() => createListFocus('group'), []);
-  const chosen = useMemo(() => createStore<{ id?: string }>(() => ({ id: selected })), [selected]);
   const rowH = sz.railRow + cellPad(u);
   const at = Math.max(
     0,
@@ -588,12 +651,7 @@ export function GroupSheet({
     const raf = requestAnimationFrame(() => focus.want(at));
     return () => cancelAnimationFrame(raf);
   }, [focus, at]);
-  const renderCell = useCallback(
-    ({ item, focused }: { item: RailEntry; focused: boolean }) => (
-      <RailCell entry={item} focused={focused} chosen={chosen} />
-    ),
-    [chosen],
-  );
+  const renderCell = useRailCell(selected);
   const onPress = useCallback((e: RailEntry) => onPick(e), [onPick]);
   const sid = entries.find((e) => e.id === selected)?.sourceId ?? entries.find((e) => e.sourceId)?.sourceId;
   const gap = u.stacked ? 12 : u.px(24);

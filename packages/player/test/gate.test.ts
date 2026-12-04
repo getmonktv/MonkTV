@@ -61,6 +61,16 @@ function fakeEngine(log: string[], name = '') {
       log.push(`${name}volume:${v}`);
     },
     volumeControl: true,
+    /** Nothing to change unless a test says so. */
+    controls: {
+      speed: false,
+      textDelay: false,
+      audioDelay: false,
+      subtitleSize: false,
+      subtitlePosition: false,
+      subtitleColor: false,
+      subtitleBackground: false,
+    } as Controls,
     adjusts: [] as Adjustments[],
     styles: [] as SubtitleStyle[],
     adjust(a: Adjustments) {
@@ -832,12 +842,13 @@ describe('adjustments and subtitle style', () => {
   };
   const ready = (eng: ReturnType<typeof fakeEngine>) => {
     eng.openResult = () => Promise.resolve();
+    eng.controls = all;
     return eng;
   };
 
   it('adjusts only an open stream, clamps, keeps what the engine cannot do at none, and starts each open from none', async () => {
     const eng = ready(fakeEngine([]));
-    const pb = createPlayback(eng, fakePlatform(), undefined, all);
+    const pb = createPlayback(eng, fakePlatform());
     pb.adjust({ speed: 2 });
     expect(eng.adjusts).toEqual([]); // nothing open
     expect(await pb.open(async () => vod)).toEqual({ ok: true });
@@ -854,7 +865,7 @@ describe('adjustments and subtitle style', () => {
 
   it('keeps live streams and files of unknown length at normal speed', async () => {
     const eng = ready(fakeEngine([]));
-    const pb = createPlayback(eng, fakePlatform(), undefined, all);
+    const pb = createPlayback(eng, fakePlatform());
     await pb.open(async () => live);
     pb.adjust({ speed: 1.5, textDelay: -1 });
     expect(pb.state().adjustments).toEqual({ speed: 1, textDelay: -1, audioDelay: 0 });

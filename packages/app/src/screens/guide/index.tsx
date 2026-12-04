@@ -44,7 +44,7 @@ import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
 import { openSettings } from '../../shell/sections';
 import { useKids } from '../../state';
 import type { VideoBox } from '../../shell/video';
-import { liveSearch, startLive, useLive, useNow, nowSec } from '../live/data';
+import { liveSearch, playsAlready, startLive, useLive, useNow, nowSec } from '../live/data';
 import { minutesLeft, progressOf, type LiveRow, type RailEntry } from '../live/model';
 import {
   BAR_H,
@@ -229,9 +229,7 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
   /** Live here (the preview), or full screen when it plays already; catch-up full screen. */
   const watch = useCallback(
     (row: LiveRow, catchup?: Programme) => {
-      const s = player.getState();
-      const p = s.playing;
-      const here = !catchup && p && p.kind === 'channel' && !p.catchup && p.userKey === row.key && !s.failure;
+      const here = !catchup && playsAlready(row.key);
       if (here || catchup) {
         leave();
         nav.push('player');

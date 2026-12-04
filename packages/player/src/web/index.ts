@@ -23,7 +23,7 @@ const slot = createSlot(
 );
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => slot.release());
 
-export const playback: Playback = createPlayback(engine, platform, slot, controls);
+export const playback: Playback = createPlayback(engine, platform, slot);
 
 /** Tizen and webOS show no trailers (TV apps run from file://, which YouTube refuses): no driver in their bundles. The
  *  web entry (browser.ts) has its own. */

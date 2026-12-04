@@ -29,7 +29,6 @@ import {
   createListFocus,
   doesFocusableExist,
   getCurrentFocusKey,
-  motion,
   setFocus,
   useUi,
   veil,
@@ -37,22 +36,25 @@ import {
   type ListFocus,
 } from '../../ui';
 import { dayStart, programmeAt } from '../guide/grid';
-import { useLive, useNow } from '../live/data';
-import { commonTag, createEpgBatcher, type LiveRow, type RailEntry, type SourceLive } from '../live/model';
-import { BAR_H, ChannelCell, GroupSheet, LogoPlate, RailCell, cellPad, sizes, usePlayingKey } from '../live/parts';
+import { playsAlready, useGuides, useLive, useNow } from '../live/data';
+import { commonTag, type LiveRow, type RailEntry, type SourceLive } from '../live/model';
+import {
+  BAR_H,
+  ChannelCell,
+  GroupSheet,
+  LogoPlate,
+  cellPad,
+  sizes,
+  useListUi,
+  usePlayingKey,
+  useRailCell,
+  useRailRest,
+  type ListUi,
+} from '../live/parts';
 import { ProgrammeRow, Schedule, catchupOf, dayName, scheduleDays } from '../live/Schedule';
 import { strings as liveStrings } from '../live/strings';
 import { strings } from './strings';
 
-/** 'pane': the guide column (days and programmes); ChannelCell keeps the row it describes filled while it has focus. */
-type Zone = 'rail' | 'list' | 'pane';
-interface UiState {
-  /** The focused (or last focused) channel. */
-  cur: number;
-  /** The channel the guide column shows: `cur` once the keys rest. */
-  pane: number;
-  zone: Zone;
-}
 type ListFocusKeyed = ListFocus & { prefix: string };
 
 export interface ChannelsProps {
@@ -81,22 +83,8 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
   const paneW = u.px(700);
   const withPane = u.width - frame.left - frame.right - u.px(24 + 320 + 680) >= paneW;
 
-  const ui = useState(() => createStore<UiState>(() => ({ cur: 0, pane: 0, zone: start })))[0];
-  // The guide column follows the focus once the keys rest (at once on touch).
-  useEffect(() => {
-    let cancel = (): void => undefined;
-    const off = ui.subscribe((st, prev) => {
-      if (st.cur === prev.cur) return;
-      cancel();
-      cancel = atRest(() => {
-        if (ui.getState().pane !== ui.getState().cur) ui.setState({ pane: ui.getState().cur });
-      });
-    });
-    return () => {
-      off();
-      cancel();
-    };
-  }, [ui]);
+  // `pane`: the channel the guide column shows ('pane' zone: ChannelCell keeps the row it describes filled).
+  const ui = useListUi(() => ({ cur: 0, pane: 0, zone: start }));
   const railFocus = useMemo(() => createListFocus('ov-cat'), []);
   const listFocus = useMemo(() => createListFocus('ov-ch'), []);
   const dayFocus = useMemo(() => createListFocus('ov-day'), []);
@@ -104,14 +92,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
   /** Set by the guide column: puts the focus on its programme (or day); false when it has none. */
   const enterPane = useRef<() => boolean>(() => false);
 
-  const guideMap = useRef(new Map<string, SourceLive['guide']>());
-  guideMap.current.clear();
-  for (const d of data.sources) guideMap.current.set(d.source.entry.id, d.guide);
-  const epg = useMemo(() => createEpgBatcher((sid) => guideMap.current.get(sid)), []);
-  useEffect(() => () => epg.dispose(), [epg]);
-  useEffect(() => {
-    epg.refresh();
-  }, [epg, data.sources]);
+  const { guides, epg } = useGuides(data.sources);
 
   /** Where the channel that plays sits in the list the overlay opened with (0 once another list shows). */
   const first = useRef<{ pos?: number; moved?: boolean }>({});
@@ -122,9 +103,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
   const play = useCallback(
     (row: LiveRow, catchup?: Programme) => {
       onClose();
-      const s = player.getState();
-      const p = s.playing;
-      if (!catchup && p && p.kind === 'channel' && !p.catchup && p.userKey === row.key && !s.failure) return;
+      if (!catchup && playsAlready(row.key)) return;
       void player.playChannel(row.source, row.channel, {
         zap: latest.current.rows,
         ...(catchup ? { catchup } : {}),
@@ -150,26 +129,14 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
   }, []);
 
   // ── Categories: the focused one applies once it rests; OK applies it now and moves to the channels ──
-  const restTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(
-    () => () => {
-      if (restTimer.current !== undefined) clearTimeout(restTimer.current);
-    },
-    [],
-  );
-  const apply = useCallback(
-    (id: string) => {
-      if (restTimer.current !== undefined) clearTimeout(restTimer.current);
-      restTimer.current = undefined;
-      if (latest.current.railId === id) return;
-      // Another list opens at its top.
-      first.current.pos = 0;
-      ui.setState({ cur: 0, pane: 0 });
-      listFocus.setState({ focused: -1 });
-      choose(id);
-    },
-    [ui, listFocus, choose],
-  );
+  const rest = useRailRest((id) => {
+    if (latest.current.railId === id) return;
+    // Another list opens at its top.
+    first.current.pos = 0;
+    ui.setState({ cur: 0, pane: 0 });
+    listFocus.setState({ focused: -1 });
+    choose(id);
+  });
   const focusList = useCallback(
     (pos?: number) => {
       const n = latest.current.rows.length;
@@ -199,17 +166,16 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
   const onRailFocus = useCallback(
     (e: RailEntry) => {
       ui.setState({ zone: 'rail' });
-      if (restTimer.current !== undefined) clearTimeout(restTimer.current);
-      restTimer.current = setTimeout(() => apply(e.id), motion.railRestMs);
+      rest.later(e.id);
     },
-    [ui, apply],
+    [ui, rest],
   );
   const onRailPress = useCallback(
     (e: RailEntry) => {
-      apply(e.id);
+      rest.now(e.id);
       requestAnimationFrame(() => focusList());
     },
-    [apply, focusList],
+    [rest, focusList],
   );
   const onRailExit = useCallback((dir: string) => (dir === 'right' ? focusList() : false), [focusList]);
   const onFocusRow = useCallback((_r: LiveRow, pos: number) => ui.setState({ cur: pos, zone: 'list' }), [ui]);
@@ -250,14 +216,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
   }, [ready]);
 
   // ── Render ──
-  const chosenStore = useState(() => createStore<{ id?: string }>(() => ({ id: railId })))[0];
-  useEffect(() => {
-    chosenStore.setState({ id: railId });
-  }, [chosenStore, railId]);
-  const renderRail = useCallback(
-    ({ item, focused }: GridCellArgs<RailEntry>) => <RailCell entry={item} focused={focused} chosen={chosenStore} />,
-    [chosenStore],
-  );
+  const renderRail = useRailCell(railId);
   const renderRow = useCallback(
     ({ item, pos, focused }: GridCellArgs<LiveRow>) => (
       <ChannelCell row={item} pos={pos} focused={focused} epg={epg} described={ui} tag={tag} />
@@ -305,7 +264,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
   const scheduleSheet = schedule ? (
     <Schedule
       row={schedule}
-      guide={guideMap.current.get(schedule.source.entry.id)}
+      guide={guides.get(schedule.source.entry.id)}
       playing={playingKey === schedule.key}
       onWatch={(row, catchup) => play(row, catchup)}
       onClose={() => setSchedule(undefined)}
@@ -359,7 +318,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
             selected={railId}
             onPick={(e) => {
               setSheet(false);
-              apply(e.id);
+              rest.now(e.id);
             }}
             onClose={() => setSheet(false)}
           />
@@ -438,7 +397,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
           <GuidePane
             ui={ui}
             rows={rows}
-            sources={data.sources}
+            guides={guides}
             width={paneW}
             dayFocus={dayFocus}
             progFocus={progFocus}
@@ -466,9 +425,9 @@ function Note({ text }: { text: string }): ReactElement {
 }
 
 interface PaneProps {
-  ui: StoreApi<UiState>;
+  ui: StoreApi<ListUi>;
   rows: readonly LiveRow[];
-  sources: readonly SourceLive[];
+  guides: ReturnType<typeof useGuides>['guides'];
   width: number;
   dayFocus: ListFocusKeyed;
   progFocus: ListFocusKeyed;
@@ -484,7 +443,7 @@ function GuidePane(p: PaneProps): ReactElement {
   const pane = useStore(p.ui, (s) => s.pane);
   const row = p.rows[pane];
   if (!row) return <View style={{ width: p.width }} />;
-  const guide = p.sources.find((d) => d.source === row.source)?.guide;
+  const guide = p.guides.get(row.source.entry.id);
   return <Programmes key={row.key} {...p} row={row} guide={guide} />;
 }
 

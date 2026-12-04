@@ -66,7 +66,7 @@ interface Current {
   box: { handle: VideoHandle | null };
 }
 
-export function createNativeEngine({ Video, allow, closeAll, support }: NativeVideo) {
+export function createNativeEngine({ Video, allow, closeAll, support, controls }: NativeVideo) {
   let cur: Current | null = null;
   let look = DEFAULT_SUBTITLE_STYLE;
   let keys = 0;
@@ -184,6 +184,7 @@ export function createNativeEngine({ Video, allow, closeAll, support }: NativeVi
       update({ volume: v });
     },
     volumeControl: true,
+    controls,
     adjust: (a) => update({ adjustments: a }),
     style(s) {
       look = s;

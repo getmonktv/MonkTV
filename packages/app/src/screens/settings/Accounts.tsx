@@ -4,7 +4,7 @@
 import { useState, type ReactElement } from 'react';
 import { Linking, View } from 'react-native';
 import { platform } from '../../platform';
-import { useStrings } from '../../i18n';
+import { formatDay, formatTime, useLang, useStrings } from '../../i18n';
 import { getAccounts, useAccounts, type DeviceCode, type TrackerId } from '../../state';
 import { Button, Dialog, Line, QrCode, Text, useUi } from '../../ui';
 import { Actions } from './controls';
@@ -65,14 +65,15 @@ type T = (typeof strings)['en'];
 
 export function AccountsBody(): ReactElement {
   const t = useStrings(strings);
+  const lang = useLang();
   const available = useAccounts((s) => s.available);
   const accounts = useAccounts((s) => s.accounts);
   const syncing = useAccounts((s) => s.syncing);
   const login = useAccounts((s) => s.login);
   const [manage, setManage] = useState<TrackerId | undefined>();
   const a = getAccounts();
-  const time = (at: number): string =>
-    new Date(at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  // In the app's language, as the rest of the app (the device's locale may be another).
+  const time = (at: number): string => `${formatDay(at / 1000, lang, 'short')} ${formatTime(at / 1000, lang)}`;
   return (
     <View testID="settings-accounts">
       <Text variant="body" tone="ash" style={{ marginBottom: 12 }}>

@@ -660,6 +660,7 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
       if (video) video.volume = x;
     },
     volumeControl,
+    controls,
     adjust(a: Adjustments) {
       if (!cur || !video) return;
       video.playbackRate = a.speed;

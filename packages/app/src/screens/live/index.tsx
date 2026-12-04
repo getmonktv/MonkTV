@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useStore } from 'zustand';
-import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { StoreApi } from 'zustand/vanilla';
 import { channelLabel, type Guide, type Programme } from '@monktv/sources';
 import { formatTime, plural, useLang, useStrings } from '../../i18n';
 import { nav, useBack, useKey, type Params } from '../../nav';
@@ -28,13 +28,11 @@ import {
   Progress,
   Text,
   TextField,
-  atRest,
   color,
   createListFocus,
   doesFocusableExist,
   getCurrentFocusKey,
   media,
-  motion,
   scrim,
   setFocus,
   toast,
@@ -44,11 +42,10 @@ import {
 } from '../../ui';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
 import { createSearchRunner, programmeQuery, searchProgrammes } from '../search/model';
-import { liveSearch, nowSec, startLive, useLive, useNow } from './data';
+import { liveSearch, nowSec, playsAlready, startLive, useGuides, useLive, useNow } from './data';
 import {
   LIVE_CHANNELS,
   commonTag,
-  createEpgBatcher,
   createNumberEntry,
   findByNumber,
   isRow,
@@ -76,13 +73,16 @@ import {
   LogoPlate,
   MiniPlayer,
   NumberOverlay,
-  RailCell,
   ResumeCard,
   cellPad,
   sizes,
   toggleFavourite,
+  useListUi,
   useMiniBox,
   usePreview,
+  useRailCell,
+  useRailRest,
+  type ListUi,
   type Preview,
 } from './parts';
 import { Schedule } from './Schedule';
@@ -91,20 +91,9 @@ import { strings, type LiveStrings } from './strings';
 interface LiveSaved {
   rail?: string;
   pos?: number;
-  zone?: Zone;
+  zone?: ListUi['zone'];
   /** The search's text while it was open. */
   q?: string;
-}
-type Zone = 'rail' | 'list' | 'pane';
-
-type UiStore = StoreApi<UiState>;
-
-interface UiState {
-  /** The focused (or last focused) list position. */
-  cur: number;
-  /** The position the pane describes: `cur` once the keys rest, so a key press re-renders two cells, not the pane. */
-  pane: number;
-  zone: Zone;
 }
 
 type Programmes = Awaited<ReturnType<typeof searchProgrammes>>;
@@ -156,11 +145,11 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
   );
   useEffect(() => () => runner.dispose(), [runner]);
   // A guide arrived or the channels changed (and the screen came back with a search): searched again.
-  const guides = data.sources.map((d) => (d.guide === undefined ? 'u' : d.guide ? 'g' : 'n')).join('');
+  const guidesSeen = data.sources.map((d) => (d.guide === undefined ? 'u' : d.guide ? 'g' : 'n')).join('');
   useEffect(() => {
     const q = textNow.current?.trim();
     if (q) runner.now(q);
-  }, [guides, all, runner]);
+  }, [guidesSeen, all, runner]);
   const onChangeText = useCallback(
     (v: string) => {
       setText(v);
@@ -187,35 +176,10 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
   const tag = useMemo(() => !commonTag(shownRows), [shownRows]);
 
   // ── Per-screen state: one focused position per list (two cells re-render per key press) ──
-  const ui = useState(() =>
-    createStore<UiState>(() => ({ cur: saved?.pos ?? 0, pane: saved?.pos ?? 0, zone: saved?.zone ?? 'list' })),
-  )[0];
-  // The pane follows the focus once the keys rest, in a commit of its own (at once on touch).
-  useEffect(() => {
-    let cancel = (): void => undefined;
-    const off = ui.subscribe((st, prev) => {
-      if (st.cur === prev.cur) return;
-      cancel();
-      cancel = atRest(() => {
-        if (ui.getState().pane !== ui.getState().cur) ui.setState({ pane: ui.getState().cur });
-      });
-    });
-    return () => {
-      off();
-      cancel();
-    };
-  }, [ui]);
+  const ui = useListUi(() => ({ cur: saved?.pos ?? 0, pane: saved?.pos ?? 0, zone: saved?.zone ?? 'list' }));
   const listFocus = useMemo(() => createListFocus('live-ch'), []);
   const railFocus = useMemo(() => createListFocus('live-rail'), []);
-  const guideMap = useRef(new Map<string, Guide | null | undefined>());
-  guideMap.current.clear();
-  for (const d of data.sources) guideMap.current.set(d.source.entry.id, d.guide);
-  const epg = useMemo(() => createEpgBatcher((sid) => guideMap.current.get(sid)), []);
-  useEffect(() => () => epg.dispose(), [epg]);
-  // A guide arrived (or the lists changed): every mounted row reads it again, keeping its line until then.
-  useEffect(() => {
-    epg.refresh();
-  }, [epg, data.sources]);
+  const { guides, epg } = useGuides(data.sources);
 
   // ── Rail (wide): Search, then the entries of useLive ──
   const railItems = useMemo(
@@ -247,34 +211,21 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
   }, [reset, runner]);
 
   // ── Rail: the focused entry applies once it rests; OK applies it now and moves to the list (or the field) ──
-  const restTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(
-    () => () => {
-      if (restTimer.current !== undefined) clearTimeout(restTimer.current);
-    },
-    [],
-  );
-  const apply = useCallback(
-    (id: string) => {
-      if (restTimer.current !== undefined) clearTimeout(restTimer.current);
-      restTimer.current = undefined;
-      if (id === SEARCH) {
-        openSearch();
-        return;
-      }
-      if (textNow.current !== undefined) closeSearch();
-      else if (latest.current.entry?.id !== id) reset();
-      choose(id);
-    },
-    [openSearch, closeSearch, reset, choose],
-  );
+  const rest = useRailRest((id) => {
+    if (id === SEARCH) {
+      openSearch();
+      return;
+    }
+    if (textNow.current !== undefined) closeSearch();
+    else if (latest.current.entry?.id !== id) reset();
+    choose(id);
+  });
   const onRailFocus = useCallback(
     (e: RailEntry) => {
       ui.setState({ zone: 'rail' });
-      if (restTimer.current !== undefined) clearTimeout(restTimer.current);
-      restTimer.current = setTimeout(() => apply(e.id), motion.railRestMs);
+      rest.later(e.id);
     },
-    [ui, apply],
+    [ui, rest],
   );
   const focusList = useCallback(
     (pos?: number) => {
@@ -292,14 +243,14 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
   const onRailPress = useCallback(
     (e: RailEntry) => {
       const same = e.id === latest.current.chosenId;
-      apply(e.id);
+      rest.now(e.id);
       // After the new list (or the field) mounted.
       requestAnimationFrame(() => {
         if (e.id === SEARCH) void setFocus(FIELD);
         else focusList(same ? undefined : 0);
       });
     },
-    [apply, focusList],
+    [rest, focusList],
   );
   const onRailExit = useCallback(
     (dir: string) => {
@@ -329,9 +280,7 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
   /** Plays `row` here (the preview), or goes full screen when it plays already. One open; the newest tap wins. */
   const play = useCallback(
     (row: LiveRow, list: readonly LiveRow[], catchup?: Programme) => {
-      const s = player.getState();
-      const p = s.playing;
-      if (!catchup && p && p.kind === 'channel' && !p.catchup && p.userKey === row.key && !s.failure) {
+      if (!catchup && playsAlready(row.key)) {
         toFull();
         return;
       }
@@ -523,9 +472,9 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
   const onPick = useCallback(
     (e: RailEntry) => {
       setSheet(false);
-      apply(e.id);
+      rest.now(e.id);
     },
-    [apply],
+    [rest],
   );
 
   // ── The preview: at the top on phones, in the pane on wide screens ──
@@ -535,14 +484,7 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
   const preview = usePreview(u.stacked ? miniBox : pane.box);
 
   // ── Render ──
-  const chosenStore = useState(() => createStore<{ id?: string }>(() => ({ id: chosenId })))[0];
-  useEffect(() => {
-    chosenStore.setState({ id: chosenId });
-  }, [chosenStore, chosenId]);
-  const renderRail = useCallback(
-    ({ item, focused }: GridCellArgs<RailEntry>) => <RailCell entry={item} focused={focused} chosen={chosenStore} />,
-    [chosenStore],
-  );
+  const renderRail = useRailCell(chosenId);
   const renderRow = useCallback(
     ({ item, pos, focused }: GridCellArgs<LiveItem>) =>
       isRow(item) ? (
@@ -649,7 +591,7 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
   const scheduleSheet = schedule ? (
     <Schedule
       row={schedule.row}
-      guide={guideMap.current.get(schedule.row.source.entry.id)}
+      guide={guides.get(schedule.row.source.entry.id)}
       {...(schedule.at !== undefined ? { at: schedule.at } : {})}
       playing={preview.playingKey === schedule.row.key && preview.video}
       onWatch={onWatch}
@@ -741,7 +683,7 @@ export default function Live({ saved, save }: ScreenProps<Params, LiveSaved>): R
         items={items}
         t={t}
         u={u}
-        guides={guideMap.current}
+        guides={guides}
         top={frame.top}
         box={pane.box}
         side={pane.side}
@@ -803,7 +745,7 @@ function Pane({
   onSchedule,
   onBackToList,
 }: {
-  ui: UiStore;
+  ui: StoreApi<ListUi>;
   items: readonly LiveItem[];
   t: LiveStrings;
   u: Ui;
@@ -830,7 +772,7 @@ function Pane({
     () => (playingKey ? items.map(rowOf).find((r) => r?.key === playingKey) : undefined),
     [items, playingKey],
   );
-  // The focus moves a key press ahead of `at` (see UiState.pane): the pane never re-renders with it. A programme found
+  // The focus moves a key press ahead of `at` (see ListUi.pane): the pane never re-renders with it. A programme found
   // by the search describes its channel.
   const row = zone === 'rail' && playingRow ? playingRow : rowOf(items[at]);
   const fav = useUser((s) => (row ? !!s.entries[row.key]?.fav : false));

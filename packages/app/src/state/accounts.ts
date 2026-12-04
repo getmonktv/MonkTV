@@ -183,14 +183,19 @@ function grouper<R>(): { all: Thing<R>[]; add(toks: string[]): Thing<R> | undefi
 
 const idsOfTitle = (t: Title): Ids => ({ ...(t.tmdb ? { tmdb: t.tmdb } : {}), ...(t.imdb ? { imdb: t.imdb } : {}) });
 const kindOf = (t: Title): Ref['kind'] => (t.type === 'movie' ? 'movie' : 'show');
-/** The ref of a user entry (a film, a series or an episode), or undefined (a channel, no catalog id). */
-function refOf(e: UserEntry): Ref | undefined {
-  if (!e.title || e.channel) return undefined;
-  const ids = idsOfTitle(e.title);
+/** The ref of a film, a series or (with both numbers) one of its episodes; undefined without a catalog id. */
+function refFor(t: Title, season?: number, episode?: number): Ref | undefined {
+  const ids = idsOfTitle(t);
   if (!ids.tmdb && !ids.imdb) return undefined;
-  const ep = e.key !== e.title.id && e.season !== undefined && e.episode !== undefined;
-  return { kind: kindOf(e.title), ids, ...(ep ? { season: e.season!, episode: e.episode! } : {}) };
+  return {
+    kind: kindOf(t),
+    ids,
+    ...(season !== undefined && episode !== undefined ? { season, episode } : {}),
+  };
 }
+/** The ref of a user entry, or undefined (a channel, no catalog id). */
+const refOf = (e: UserEntry): Ref | undefined =>
+  e.title && !e.channel ? (e.key !== e.title.id ? refFor(e.title, e.season, e.episode) : refFor(e.title)) : undefined;
 
 /** Says what a playback did, as the services want it: start when it plays, pause when paused or stopped before the
  *  end, stop at the end (95 %, where the app marks it watched too: a stop under it would mark it watched there). */
@@ -276,6 +281,15 @@ export function createAccounts(d: AccountsDeps): Accounts {
     persist(p);
   };
 
+  /** Deletes an account's token and sync state from the device, and asks the service to revoke the token. */
+  const drop = async (p: Session, id: TrackerId): Promise<void> => {
+    const t = await tokenOf(p, id);
+    p.tokens.delete(id);
+    await d.secrets.del(secretKey(p.scope, id)).catch(() => undefined);
+    await d.kv.del(syncKey(p.scope, id)).catch(() => undefined);
+    const tr = byId.get(id);
+    if (t && tr?.revoke) void tr.revoke(t).catch(() => undefined);
+  };
   const tokenOf = async (p: Session, id: TrackerId): Promise<Token | undefined> => {
     const have = p.tokens.get(id);
     if (have) return have;
@@ -727,13 +741,7 @@ export function createAccounts(d: AccountsDeps): Accounts {
     async forget(profile: string) {
       const p = session(profile);
       if (p.scope === cur.scope) return;
-      for (const id of ALL) {
-        const t = await tokenOf(p, id);
-        await d.secrets.del(secretKey(p.scope, id)).catch(() => undefined);
-        await d.kv.del(syncKey(p.scope, id)).catch(() => undefined);
-        const tr = byId.get(id);
-        if (t && tr?.revoke) void tr.revoke(t).catch(() => undefined);
-      }
+      for (const id of ALL) await drop(p, id);
       await d.kv.del(KV + p.scope).catch(() => undefined);
     },
     connect(id: TrackerId) {
@@ -751,27 +759,16 @@ export function createAccounts(d: AccountsDeps): Accounts {
     },
     async disconnect(id: TrackerId) {
       const p = cur;
-      const t = await tokenOf(p, id);
-      p.tokens.delete(id);
       const { [id]: _, ...rest } = p.saved;
       p.saved = rest;
       persist(p);
-      await d.secrets.del(secretKey(p.scope, id)).catch(() => undefined);
-      await d.kv.del(syncKey(p.scope, id)).catch(() => undefined);
-      const tr = byId.get(id);
-      if (t && tr?.revoke) void tr.revoke(t).catch(() => undefined);
+      await drop(p, id);
     },
     sync,
     later,
     scrobble(action: ScrobbleAction, w: Watching, progress: number) {
-      const ids = idsOfTitle(w.title);
-      if (!ids.tmdb && !ids.imdb) return;
-      const ref: Ref = {
-        kind: kindOf(w.title),
-        ids,
-        ...(w.season !== undefined && w.episode !== undefined ? { season: w.season, episode: w.episode } : {}),
-      };
-      if (ref.kind === 'show' && ref.season === undefined) return;
+      const ref = refFor(w.title, w.season, w.episode);
+      if (!ref || (ref.kind === 'show' && ref.season === undefined)) return;
       // The profile in use's accounts; one queued before a switch still goes out with its own profile's token.
       const p = cur;
       for (const id of Object.keys(p.saved) as TrackerId[]) {

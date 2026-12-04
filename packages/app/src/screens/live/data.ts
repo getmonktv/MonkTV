@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
-import type { Source } from '@monktv/sources';
+import type { Guide, Source } from '@monktv/sources';
 import { useStrings } from '../../i18n';
 import { player } from '../../play';
 import {
@@ -19,7 +19,16 @@ import {
   useUser,
   type UserEntry,
 } from '../../state';
-import { allRows, buildRail, rowsFor, type LiveRow, type RailEntry, type SourceLive } from './model';
+import {
+  allRows,
+  buildRail,
+  createEpgBatcher,
+  rowsFor,
+  type EpgBatcher,
+  type LiveRow,
+  type RailEntry,
+  type SourceLive,
+} from './model';
 import { strings } from './strings';
 
 export interface LiveData {
@@ -217,6 +226,31 @@ export function liveNow(): { all: ReturnType<typeof allRows>; shown: LiveRow[] }
         ? { id, kind: kind === 'g' ? 'group' : 'all', label: '', count: 0, sourceId: sourceId!, group: group.join(':') }
         : undefined;
   return { all, shown: rowsFor(entry, all, favouriteKeys(), recentKeys(user.getState().entries)) };
+}
+
+/** Whether `key`'s channel plays already (live, not a catch-up, no failure): watching it again opens nothing. */
+export function playsAlready(key: string): boolean {
+  const s = player.getState();
+  const p = s.playing;
+  return !!p && p.kind === 'channel' && !p.catchup && p.userKey === key && !s.failure;
+}
+
+// ── Guides ──
+/** Each source's guide by source id (one map, filled again on each render) and the batcher of the mounted rows' programme
+ *  lines: a guide that arrives (or new lists) makes every mounted row read it again, keeping its line until then. */
+export function useGuides(list: readonly SourceLive[]): {
+  guides: ReadonlyMap<string, Guide | null | undefined>;
+  epg: EpgBatcher;
+} {
+  const guides = useRef(new Map<string, Guide | null | undefined>()).current;
+  guides.clear();
+  for (const d of list) guides.set(d.source.entry.id, d.guide);
+  const epg = useMemo(() => createEpgBatcher((sid) => guides.get(sid)), [guides]);
+  useEffect(() => () => epg.dispose(), [epg]);
+  useEffect(() => {
+    epg.refresh();
+  }, [epg, list]);
+  return { guides, epg };
 }
 
 // ── Clock ──

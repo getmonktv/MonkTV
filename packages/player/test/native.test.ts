@@ -269,7 +269,7 @@ describe('iOS adjustments and subtitle look', () => {
     const root = createRoot(document.createElement('div'));
     root.render(createElement(VideoSurface, { fit: 'cover' }));
     await tick();
-    const pb = createPlayback(engine, platform, undefined, ios.controls);
+    const pb = createPlayback(engine, platform);
     pb.setPreferences({ audio: [], text: 'off', subtitles: { ...DEFAULT_SUBTITLE_STYLE, size: 150 } });
     const r = pb.open(async () => ({ url: 'http://x/movie/2.mkv', format: 'mkv', live: false }));
     for (let i = 0; i < 5; i++) await tick();

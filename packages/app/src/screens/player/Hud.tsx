@@ -258,6 +258,17 @@ function languageName(code: string | undefined, lang: string): string | undefine
   return code;
 }
 
+/** A heading in the player's sheets; `first`: at the top, no space above. */
+const heading = (u: Ui, text: string, first = false): ReactNode => (
+  <Text
+    variant="heading"
+    tone="ash"
+    style={{ marginTop: first ? 0 : u.stacked ? 16 : u.px(36), marginBottom: u.stacked ? 8 : u.px(14) }}
+  >
+    {text}
+  </Text>
+);
+
 /** The audio and subtitle tracks. `pass`: keys that go on to the player under it (CH± over a channel). */
 export function TrackSheet({
   onClose,
@@ -274,21 +285,12 @@ export function TrackSheet({
   const s = usePlayback(trackState, sameTracks);
   const name = (tr: Track, i: number): string =>
     tr.label || languageName(tr.language, lang) || t.track.replace('{n}', String(i + 1));
-  const heading = (text: string, first: boolean): ReactNode => (
-    <Text
-      variant="heading"
-      tone="ash"
-      style={{ marginTop: first ? 0 : u.stacked ? 16 : u.px(36), marginBottom: u.stacked ? 8 : u.px(14) }}
-    >
-      {text}
-    </Text>
-  );
   const audioSel = s.audioId ?? s.audio[0]?.id;
   return (
     <Sheet title={t.tracks} focusKey="player-tracks-sheet" onClose={onClose} pass={pass} testID="player-tracks-sheet">
       <View style={u.stacked ? { height: Math.round(u.height * 0.5) } : { flex: 1 }}>
         <ScrollPage fit>
-          {s.audio.length > 1 ? heading(t.audio, true) : null}
+          {s.audio.length > 1 ? heading(u, t.audio, true) : null}
           {s.audio.length > 1
             ? s.audio.map((a, i) => (
                 <Line
@@ -303,7 +305,7 @@ export function TrackSheet({
                 />
               ))
             : null}
-          {heading(t.subtitles, s.audio.length <= 1)}
+          {heading(u, t.subtitles, s.audio.length <= 1)}
           <Line
             label={t.off}
             selected={!s.textId}
@@ -684,15 +686,6 @@ export function PlaybackSheet({
   const speed = usePlayback((s) => controls.speed && !s.live && s.duration > 0);
   const fit = useStore(videoBox, (s) => s.fit);
   const look = useSettings((s) => s.subtitleStyle);
-  const heading = (text: string, first: boolean): ReactNode => (
-    <Text
-      variant="heading"
-      tone="ash"
-      style={{ marginTop: first ? 0 : u.stacked ? 16 : u.px(36), marginBottom: u.stacked ? 8 : u.px(14) }}
-    >
-      {text}
-    </Text>
-  );
   const styleTo = (patch: Partial<SubtitleStyle>): void => {
     settings.update({ subtitleStyle: { ...settings.getState().subtitleStyle, ...patch } });
     onUse();
@@ -734,7 +727,7 @@ export function PlaybackSheet({
               onUse();
             }}
           />
-          {subtitles ? heading(t.subtitles, false) : null}
+          {subtitles ? heading(u, t.subtitles) : null}
           {c.subtitleSize ? (
             <Stepper
               id="player-sub-size"
@@ -783,7 +776,7 @@ export function PlaybackSheet({
               onChange={(v) => adjust({ textDelay: v })}
             />
           ) : null}
-          {c.audioDelay ? heading(t.audio, false) : null}
+          {c.audioDelay ? heading(u, t.audio) : null}
           {c.audioDelay ? (
             <Stepper
               id="player-audio-delay"

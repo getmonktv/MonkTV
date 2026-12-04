@@ -162,6 +162,10 @@ export const sameTitle = (a: Ref, b: Ref): boolean =>
 const emptyRemote = (): Remote => ({ watchlist: [], library: [], watched: [], playback: [] });
 const arr = (v: unknown): J[] => (Array.isArray(v) ? (v.filter((x) => x && typeof x === 'object') as J[]) : []);
 
+/** `x` as a history write takes it: with the time `r` was watched when it is an addition that has one. */
+const stamped = (x: J, r: Dated, history: boolean): J =>
+  history && r.at ? { ...x, watched_at: new Date(r.at).toISOString() } : x;
+
 /** Episodes of a show grouped as the services take them: [{ ids, seasons: [{ number, episodes: [{ number }] }] }]. */
 function groupShows(refs: Dated[], withTime: boolean): J[] {
   const shows = new Map<string, { ids: Ids; seasons: Map<number, J[]> }>();
@@ -171,9 +175,7 @@ function groupShows(refs: Dated[], withTime: boolean): J[] {
     let s = shows.get(k);
     if (!s) shows.set(k, (s = { ids: r.ids, seasons: new Map() }));
     const list = s.seasons.get(r.season) ?? [];
-    list.push(
-      withTime && r.at ? { number: r.episode, watched_at: new Date(r.at).toISOString() } : { number: r.episode },
-    );
+    list.push(stamped({ number: r.episode }, r, withTime));
     s.seasons.set(r.season, list);
   }
   const out: J[] = [];
@@ -237,12 +239,22 @@ function episodesWatched(items: J[], stamp: string, fallback: (i: J) => number):
   return out;
 }
 
-const scrobbleBody = (ref: Ref, progress: number): J => {
-  const p = Math.max(0, Math.min(100, Math.round(progress * 100) / 100));
-  return ref.kind === 'movie'
-    ? { progress: p, movie: { ids: ref.ids } }
-    : { progress: p, show: { ids: ref.ids }, episode: { season: ref.season, number: ref.episode } };
-};
+type Call = (path: string, token?: Token, body?: unknown) => Promise<unknown>;
+/** The same scrobble on both services; 409 (scrobbled a moment ago: a second stop) and 422 (under 1 %) are no failure. */
+const scrobbleWith =
+  (call: Call): Tracker['scrobble'] =>
+  async (token, action, ref, progress) => {
+    const p = Math.max(0, Math.min(100, Math.round(progress * 100) / 100));
+    const body =
+      ref.kind === 'movie'
+        ? { progress: p, movie: { ids: ref.ids } }
+        : { progress: p, show: { ids: ref.ids }, episode: { season: ref.season, number: ref.episode } };
+    try {
+      await call(`/scrobble/${action}`, token, body);
+    } catch (e) {
+      if ((e as TrackerError).status !== 409 && (e as TrackerError).status !== 422) throw e;
+    }
+  };
 
 /** SIMKL's library: one entry per title, its status and the episodes (or the film) watched. */
 type Library = Array<Ref & { status: string; at: number; watched: Dated[] }>;
@@ -433,23 +445,14 @@ export function trakt(clientId: string, clientSecret: string, o: TrackerOptions)
     async write(token, op, refs) {
       const path = { watchlist: '/sync/watchlist', unwatchlist: '/sync/watchlist/remove' }[op as string] ?? '';
       const history = op === 'history';
-      const movies = refs
-        .filter((r) => r.kind === 'movie')
-        .map((r) => (history && r.at ? { ids: r.ids, watched_at: new Date(r.at).toISOString() } : { ids: r.ids }));
+      const movies = refs.filter((r) => r.kind === 'movie').map((r) => stamped({ ids: r.ids }, r, history));
       const shows = path
         ? refs.filter((r) => r.kind === 'show').map((r) => ({ ids: r.ids }))
         : groupShows(refs, history);
       if (!movies.length && !shows.length) return;
       await call(path || (history ? '/sync/history' : '/sync/history/remove'), token, { movies, shows });
     },
-    async scrobble(token, action, ref, progress) {
-      try {
-        await call(`/scrobble/${action}`, token, scrobbleBody(ref, progress));
-      } catch (e) {
-        // 409: scrobbled a moment ago (a second stop); 422: under 1 %.
-        if ((e as TrackerError).status !== 409 && (e as TrackerError).status !== 422) throw e;
-      }
-    },
+    scrobble: scrobbleWith(call),
   };
 }
 
@@ -551,20 +554,12 @@ export function simkl(clientId: string, version: string, o: TrackerOptions): Tra
         op === 'unwatchlist'
           ? { movies: movies.map((r) => ({ ids: r.ids })), shows: shows.map((r) => ({ ids: r.ids })) }
           : {
-              movies: movies.map((r) =>
-                history && r.at ? { ids: r.ids, watched_at: new Date(r.at).toISOString() } : { ids: r.ids },
-              ),
+              movies: movies.map((r) => stamped({ ids: r.ids }, r, history)),
               shows: groupShows(shows, history),
             };
       if (!body.movies.length && !body.shows.length) return;
       await call(history ? '/sync/history' : '/sync/history/remove', token, body);
     },
-    async scrobble(token, action, ref, progress) {
-      try {
-        await call(`/scrobble/${action}`, token, scrobbleBody(ref, progress));
-      } catch (e) {
-        if ((e as TrackerError).status !== 409 && (e as TrackerError).status !== 422) throw e;
-      }
-    },
+    scrobble: scrobbleWith(call),
   };
 }
