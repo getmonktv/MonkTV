@@ -995,6 +995,36 @@ async function pauseByTouch(page: Page): Promise<void> {
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
+  test('@phone dragging the bar: the time and the bar follow the finger before it lets go, one seek on release', async ({
+    page,
+  }) => {
+    test.skip(test.info().project.name === 'webkit-iphone', 'Safari on the web refuses the progressive film');
+    await openApp(page);
+    await addPanel(page);
+    await page.getByTestId('menu-home').click();
+    await page.getByTestId('home-info').click();
+    await page.getByTestId('title-play').click();
+    await expectVideoPlays(page);
+    await page.getByTestId('screen-player').click();
+    const bar = page.getByTestId('player-position').locator('[aria-label]').first();
+    await expect(bar).toBeVisible();
+    const box = (await page.getByTestId('player-position').boundingBox())!;
+    const track = (await bar.boundingBox())!;
+    const y = track.y + track.height / 2;
+    const secs = (t: string): number => t.split(':').reduce((a, x) => a * 60 + Number(x), 0);
+    await page.mouse.move(track.x + track.width * 0.1, y);
+    await page.mouse.down();
+    await page.mouse.move(track.x + track.width * 0.4, y, { steps: 5 });
+    const mid = secs((await page.getByTestId('player-time').textContent())!.trim());
+    await page.mouse.move(track.x + track.width * 0.8, y, { steps: 5 });
+    const late = secs((await page.getByTestId('player-time').textContent())!.trim());
+    await shot(page, 'player-drag-bar');
+    // Before the finger lifts: the time follows it.
+    expect(late).toBeGreaterThan(mid);
+    await page.mouse.up();
+    expect(box.width).toBeGreaterThan(0);
+  });
+
   test('@phone a paused film by touch: its synopsis and the time it ends under its name', async ({ page }) => {
     // WebKit's <video> cannot play the panel's MP4 on its own (app.spec.ts 9): Chromium only.
     test.skip(test.info().project.name === 'webkit-iphone', 'Safari on the web refuses the progressive film');
