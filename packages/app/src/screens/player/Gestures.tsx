@@ -41,7 +41,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 8,
     paddingHorizontal: 16,
-    backgroundColor: 'rgba(0,0,0,0.7)',
   },
   pillText: { marginLeft: 8, fontWeight: '700' },
 });
@@ -349,7 +348,7 @@ export function Gestures({
             onPress={endFast}
             disabled={fast !== 'kept'}
             accessibilityLabel={fast === 'kept' ? t.fastKept : t.fast}
-            style={[styles.pill, { borderRadius: u.radius.pill }]}
+            style={[styles.pill, { borderRadius: u.radius.pill, backgroundColor: scrim(0.7) }]}
           >
             <Icon name="forward" size={18} color={media.bone} />
             <Text variant="caption" style={styles.pillText}>

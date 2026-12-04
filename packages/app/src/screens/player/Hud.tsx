@@ -1117,11 +1117,12 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
       <FocusGroup
         boundary
         focusKey="player-upnext"
-        style={{ flexDirection: 'row', alignItems: 'center', marginTop: gap }}
+        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: gap }}
       >
-        <Button primary icon="play" label={t.playNow} focusKey={UP_NEXT_PLAY} testID={UP_NEXT_PLAY} onPress={onPlay} />
-        <View style={{ width: u.stacked ? 10 : u.px(20) }} />
+        {/* The primary action on the right of the secondary one (the focus starts on it). */}
         <Button label={t.cancel} focusKey="player-upnext-cancel" testID="player-upnext-cancel" onPress={onCancel} />
+        <View style={{ width: u.stacked ? 10 : u.px(20) }} />
+        <Button primary icon="play" label={t.playNow} focusKey={UP_NEXT_PLAY} testID={UP_NEXT_PLAY} onPress={onPlay} />
       </FocusGroup>
     </View>
   );

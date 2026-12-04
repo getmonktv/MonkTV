@@ -1527,7 +1527,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
                   <FocusGroup
                     focusKey="player-actions"
                     style={{
-                      flexDirection: u.stacked ? 'column' : 'row',
+                      // The primary action (first, focused) on the right of the others on wide screens.
+                      flexDirection: u.stacked ? 'column' : 'row-reverse',
                       alignItems: u.stacked ? 'stretch' : 'center',
                       alignSelf: u.stacked ? 'stretch' : 'center',
                       marginTop: sp(44, 22),

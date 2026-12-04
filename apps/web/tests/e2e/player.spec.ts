@@ -407,10 +407,10 @@ test('Up Next by remote: the card counts down and plays the next episode at 0, O
   await expectVideoPlays(page, 1);
   await endEpisode(page);
   await expect.poll(() => focusedTestId(page)).toBe('player-upnext-play');
-  // Right moves to Cancel and stays on the card (it holds the remote).
-  await press(page, 'ArrowRight', 1, 300);
+  // Left moves to Cancel (on the left of Play now) and stays on the card (it holds the remote).
+  await press(page, 'ArrowLeft', 1, 300);
   expect(await focusedTestId(page)).toBe('player-upnext-cancel');
-  await press(page, 'ArrowRight', 1, 300);
+  await press(page, 'ArrowLeft', 1, 300);
   expect(await focusedTestId(page)).toBe('player-upnext-cancel');
   await press(page, 'Escape', 1, 0);
   await expect(page.getByTestId('screen-title')).toBeVisible();
