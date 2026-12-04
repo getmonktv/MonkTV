@@ -13,10 +13,10 @@ import { motion, themed, useUi, type Ui } from './theme';
 import { Text } from './Text';
 
 const headH = (u: Ui): number => (u.type.heading.lineHeight as number) + (u.stacked ? 6 : u.px(10));
-/** Room for the ring, the lift and (wide screens that animate) the 4 % growth: a horizontal scroll view clips its
+/** Room for the ring, its glow and (wide screens that animate) the 5 % growth: a horizontal scroll view clips its
  *  content. */
 const railPad = (u: Ui): number =>
-  u.stacked ? 8 : u.ring + u.ringGap + u.lift + u.px(4) + (u.low ? 0 : Math.ceil(u.poster.height * 0.02));
+  u.stacked ? 8 : u.ring + u.ringGap + u.lift + u.px(4) + (u.low ? 0 : Math.ceil(u.poster.height * 0.025));
 /** Fixed height of a row, with or without its cards. */
 export const rowHeight = (u: Ui, shape: CardShape): number =>
   headH(u) + railPad(u) * 2 + cardSize(u, shape).height + (u.stacked ? 10 : u.px(16));

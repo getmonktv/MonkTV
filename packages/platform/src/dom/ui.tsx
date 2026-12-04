@@ -36,9 +36,13 @@ const TO = { up: 'to top', down: 'to bottom', left: 'to left', right: 'to right'
 
 export const Gradient: GradientComponent = function Gradient(props: GradientProps): ReactNode {
   // react-native-web passes backgroundImage through to CSS.
+  const d = props.direction;
   const bg = {
     pointerEvents: 'none',
-    backgroundImage: `linear-gradient(${TO[props.direction]}, ${props.colors.join(', ')})`,
+    backgroundImage:
+      d === 'radial'
+        ? `radial-gradient(closest-side, ${props.colors.join(', ')})`
+        : `linear-gradient(${TO[d]}, ${props.colors.join(', ')})`,
   };
   return <View style={[bg as never, props.style as never]} />;
 };

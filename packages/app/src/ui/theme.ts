@@ -10,24 +10,32 @@ import { config } from '../config';
 import type { IconName } from './Icon';
 
 export type ThemeId = 'blue' | 'oled' | 'light';
-/** One theme. `accent` (the logo's orange) is only the focus ring and the primary action; `sky` (its blue) only fills
- *  progress. */
+export type AccentId = 'gold' | 'blue' | 'violet' | 'green' | 'rose' | 'orange';
+export const ACCENTS: readonly AccentId[] = ['gold', 'blue', 'violet', 'green', 'rose', 'orange'];
+
+/** One theme with its accent. The accent is the one colour of primary actions, selection, links, progress and the
+ *  focus; every other colour is the theme's grey-blue. Surfaces are translucent fills with a top light and
+ *  a hairline edge over a page with soft glows: glass without blur, cheap on slow TVs. */
 export interface Palette {
   id: ThemeId;
+  accentId: AccentId;
   /** Dark page: light text, light status-bar icons, the native dark scheme. */
   dark: boolean;
   /** Page background; text on bone fills. */
   ink: string;
-  /** Surfaces, placeholders, skeletons, dialogs. */
+  /** Solid surfaces: placeholders, skeletons, art boxes. */
   stone: string;
-  /** Text, icons, the "selected" fill. */
+  /** Text, icons. */
   bone: string;
   /** Secondary text and icons. */
   ash: string;
   accent: string;
+  /** The lit top of the accent's gradient (primary buttons). */
+  accentHi: string;
+  /** rgb of the accent: tints (selected pills, badges) and the focus glow. */
+  accentRgb: string;
   /** Text and icons on accent. */
   onAccent: string;
-  sky: string;
   /** The live dot, the now-line, error text. */
   ember: string;
   /** The LIVE chip and a danger button, with ON_EMBER text. */
@@ -38,68 +46,109 @@ export interface Palette {
   lineRgb: string;
   /** dim(a) = scrim(a · dimK): a lighter modal cover on a light page. */
   dimK: number;
+  /** A card's fill, the top of its light, a focused card's fill and the hairline around cards. */
+  card: string;
+  cardHi: string;
+  cardFocus: string;
+  hairline: string;
+  /** rgb of the page's neutral glow, and how strong glows are (0 = none). */
+  glowRgb: string;
+  glowK: number;
 }
 
-const BLUE: Palette = {
+type Base = Omit<Palette, 'accentId' | 'accent' | 'accentHi' | 'accentRgb' | 'onAccent'>;
+
+const BLUE: Base = {
   id: 'blue',
   dark: true,
-  ink: '#0A1326',
-  stone: '#15223D',
-  bone: '#EEF2F8',
-  ash: '#97A6C0',
-  accent: '#F7802A',
-  onAccent: '#0A1326',
-  sky: '#6CBDE9',
+  ink: '#0A1020',
+  stone: '#151D31',
+  bone: '#F1F4F9',
+  ash: '#9AA7BE',
   ember: '#F25F5C',
   emberFill: '#C62F35',
-  pageRgb: '10,19,38',
-  scrimRgb: '10,19,38',
-  lineRgb: '238,242,248',
+  pageRgb: '10,16,32',
+  scrimRgb: '10,16,32',
+  lineRgb: '241,244,249',
   dimK: 1,
+  card: 'rgba(255,255,255,0.035)',
+  cardHi: 'rgba(255,255,255,0.07)',
+  cardFocus: 'rgba(255,255,255,0.1)',
+  hairline: 'rgba(255,255,255,0.08)',
+  glowRgb: '56,92,168',
+  glowK: 1,
 };
-const OLED: Palette = {
+const OLED: Base = {
   id: 'oled',
   dark: true,
   ink: '#000000',
-  stone: '#15171C',
+  stone: '#121419',
   bone: '#F2F4F8',
-  ash: '#9AA3B2',
-  accent: '#F7802A',
-  onAccent: '#000000',
-  sky: '#6CBDE9',
+  ash: '#949DAC',
   ember: '#F25F5C',
   emberFill: '#C62F35',
   pageRgb: '0,0,0',
   scrimRgb: '0,0,0',
   lineRgb: '242,244,248',
   dimK: 1,
+  card: 'rgba(255,255,255,0.04)',
+  cardHi: 'rgba(255,255,255,0.07)',
+  cardFocus: 'rgba(255,255,255,0.11)',
+  hairline: 'rgba(255,255,255,0.09)',
+  glowRgb: '40,52,80',
+  glowK: 0.55,
 };
-const LIGHT: Palette = {
+const LIGHT: Base = {
   id: 'light',
   dark: false,
-  ink: '#FFFFFF',
-  stone: '#EEF1F6',
-  bone: '#0A1326',
-  ash: '#4E5B72',
-  accent: '#C2410C',
-  onAccent: '#FFFFFF',
-  sky: '#0B6BA8',
+  ink: '#F3F5F9',
+  stone: '#E9ECF2',
+  bone: '#0B1324',
+  ash: '#4B566B',
   ember: '#C62F35',
   emberFill: '#C62F35',
-  pageRgb: '255,255,255',
-  scrimRgb: '10,19,38',
-  lineRgb: '10,19,38',
+  pageRgb: '243,245,249',
+  scrimRgb: '10,16,32',
+  lineRgb: '11,19,36',
   dimK: 0.6,
+  card: '#FFFFFF',
+  cardHi: '#FFFFFF',
+  cardFocus: '#FFFFFF',
+  hairline: 'rgba(11,19,36,0.1)',
+  glowRgb: '120,150,210',
+  glowK: 0.8,
 };
-export const PALETTES: Readonly<Record<ThemeId, Palette>> = { blue: BLUE, oled: OLED, light: LIGHT };
+export const PALETTES: Readonly<Record<ThemeId, Base>> = { blue: BLUE, oled: OLED, light: LIGHT };
+
+type Tone = Pick<Palette, 'accent' | 'accentHi' | 'accentRgb' | 'onAccent'>;
+const tone = (accent: string, accentHi: string, onAccent: string): Tone => {
+  const n = parseInt(accent.slice(1), 16);
+  return { accent, accentHi, onAccent, accentRgb: `${n >> 16},${(n >> 8) & 255},${n & 255}` };
+};
+/** Each accent on a dark page (dark text on it) and on a light one (darker, white text on it), so both stay legible. */
+export const ACCENT_TONES: Readonly<Record<AccentId, { dark: Tone; light: Tone }>> = {
+  gold: { dark: tone('#E2B45C', '#F0CD85', '#1C1405'), light: tone('#7A530A', '#8C6110', '#FFFFFF') },
+  blue: { dark: tone('#5E9EFF', '#8AB9FF', '#06101F'), light: tone('#1A55BA', '#1F5FCC', '#FFFFFF') },
+  violet: { dark: tone('#A08BFF', '#BDAEFF', '#130B2B'), light: tone('#5B3CC4', '#6646D6', '#FFFFFF') },
+  green: { dark: tone('#3FCB8C', '#6EDDAA', '#04170E'), light: tone('#0F663D', '#127547', '#FFFFFF') },
+  rose: { dark: tone('#F4738F', '#F89AAF', '#2A0710'), light: tone('#A8264B', '#BB2E55', '#FFFFFF') },
+  orange: { dark: tone('#F7802A', '#FFA25C', '#1A0C02'), light: tone('#A8380A', '#B83F0E', '#FFFFFF') },
+};
 /** Text on emberFill, in every theme. */
 export const ON_EMBER = '#FFFFFF';
 
+/** A theme with an accent (an unknown theme is Blue, an unknown accent Gold). */
+export const paletteOf = (id: ThemeId, accent: AccentId): Palette => {
+  const base = PALETTES[id] ?? BLUE;
+  const a = ACCENT_TONES[accent] ?? ACCENT_TONES.gold;
+  return { ...base, accentId: ACCENT_TONES[accent] ? accent : 'gold', ...(base.dark ? a.dark : a.light) };
+};
+
 /** The palette in use: one object, changed in place by setTheme, read as `color.stone`. */
-export const color: Palette = { ...BLUE };
+export const color: Palette = paletteOf('blue', 'gold');
 /** Video and artwork surfaces (the player, previews, channel logo plates, rank badges): always dark (the theme's own
- *  palette when it is dark, else Blue). */
-export const media: Palette = { ...BLUE };
+ *  palette when it is dark, else Blue with the same accent). */
+export const media: Palette = paletteOf('blue', 'gold');
 
 /** Dark over video or artwork, in every theme (HUD, badges, previews). */
 export const scrim = (a: number, p: Palette = color): string => `rgba(${p.scrimRgb},${a})`;
@@ -109,28 +158,52 @@ export const fade = (a: number): string => `rgba(${color.pageRgb},${a})`;
 export const dim = (a: number): string => `rgba(${color.scrimRgb},${a * color.dimK})`;
 /** Bone at `a`: hairlines and focus fills. */
 export const veil = (a: number, p: Palette = color): string => `rgba(${p.lineRgb},${a})`;
+/** The accent at `a`: selected pills, tinted badges, the focus glow. */
+export const tint = (a: number, p: Palette = color): string => `rgba(${p.accentRgb},${a})`;
 /** The theme's appearance as the system draws it: glass, keyboards. */
 export const scheme = (): 'dark' | 'light' => (color.dark ? 'dark' : 'light');
+
+/** A card or panel: its fill with a light from the top and a hairline edge (react-native-web and React Native both
+ *  draw `backgroundImage` gradients). `flat`: no light (long lists: one fill per line is cheaper). */
+export const surface = (p: Palette = color, flat = false): object => ({
+  backgroundColor: p.card,
+  ...(flat || p.card === p.cardHi ? {} : { backgroundImage: `linear-gradient(to bottom, ${p.cardHi}, ${p.card})` }),
+  borderWidth: 1,
+  borderColor: p.hairline,
+});
+/** An opaque panel's light from the top (sheets, dialogs, the open rail), over its own fill; with its hairline edge. */
+export const panelLight = (p: Palette = color): object => ({
+  backgroundImage: `linear-gradient(to bottom, ${p.cardHi}, ${p.card} 45%, rgba(${p.lineRgb},0))`,
+  borderColor: p.hairline,
+});
+/** The primary action's fill: the accent lit from the top. */
+export const accentFill = (p: Palette = color): object => ({
+  backgroundColor: p.accent,
+  backgroundImage: `linear-gradient(to bottom, ${p.accentHi}, ${p.accent})`,
+});
+/** A soft glow under the focus and primary actions (none on slow devices: one shadow is cheap, many are not). */
+export const glow = (u: Ui, a: number, p: Palette = color): object =>
+  u.low ? {} : { boxShadow: `0 0 ${u.stacked ? 12 : u.px(20)}px rgba(${p.accentRgb},${a})` };
 
 /** Inside it, the kit's primitives (Text, Button, IconButton, Chip, Progress, the ring) draw with `media`. */
 export const OnMedia = createContext(false);
 /** The palette a primitive draws with here: `media` inside OnMedia, else `color`. */
 export const usePalette = (): Palette => (useContext(OnMedia) ? media : color);
 
-/** Which theme is drawn. The shell keys its themed subtree on it. */
-export const theme = createStore<{ id: ThemeId }>(() => ({ id: 'blue' }));
+/** Which theme and accent are drawn. The shell keys its themed subtree on them. */
+export const theme = createStore<{ id: ThemeId; accent: AccentId }>(() => ({ id: 'blue', accent: 'gold' }));
 
 /** Swaps the palette, drops every cached Ui (so every themed() style is made again), tells the platform (system bars,
- *  the browser's theme colour), then re-renders the shell, which remounts its themed subtree. An unknown id is Blue.
- *  `force`: at start, to set the system bars once. */
-export function setTheme(id: ThemeId, force = false): void {
-  const next = PALETTES[id] ?? BLUE;
-  if (!force && next.id === color.id) return;
+ *  the browser's theme colour), then re-renders the shell, which remounts its themed subtree. An unknown id is Blue,
+ *  an unknown accent Gold. `force`: at start, to set the system bars once. */
+export function setTheme(id: ThemeId, accent: AccentId = color.accentId, force = false): void {
+  const next = paletteOf(id, accent);
+  if (!force && next.id === color.id && next.accentId === color.accentId) return;
   Object.assign(color, next);
-  Object.assign(media, next.dark ? next : BLUE);
+  Object.assign(media, next.dark ? next : paletteOf('blue', next.accentId));
   uis.clear();
   platform.setAppearance({ dark: next.dark, background: next.ink });
-  theme.setState({ id: next.id });
+  theme.setState({ id: next.id, accent: next.accentId });
 }
 
 /** Durations (ms). Every transition is 300 ms or less; nothing waits for one. */
@@ -163,7 +236,8 @@ export const motion = {
   zapRestMs: 350,
 } as const;
 
-export type TypeName = 'display' | 'title' | 'heading' | 'body' | 'caption';
+/** `label`: a small, spaced, upper-case caption over a group ("GUIDE"). */
+export type TypeName = 'display' | 'title' | 'heading' | 'body' | 'caption' | 'label';
 type Spec = readonly [size: number, line: number, weight: TextStyle['fontWeight']];
 const WIDE: Record<TypeName, Spec> = {
   display: [64, 1.1, '700'],
@@ -171,6 +245,7 @@ const WIDE: Record<TypeName, Spec> = {
   heading: [28, 1.25, '600'],
   body: [22, 1.45, '400'],
   caption: [18, 1.35, '500'],
+  label: [16, 1.3, '600'],
 };
 const STACKED: Record<TypeName, Spec> = {
   display: [30, 1.12, '700'],
@@ -178,6 +253,7 @@ const STACKED: Record<TypeName, Spec> = {
   heading: [17, 1.3, '600'],
   body: [15, 1.45, '400'],
   caption: [13, 1.35, '500'],
+  label: [11, 1.3, '600'],
 };
 
 export interface Size {
@@ -204,11 +280,12 @@ export interface Ui {
   tabs: number;
   button: number;
   chip: number;
+  /** Corners: art (posters, stills), panels (cards, lines, sheets), pills. */
   radius: { poster: number; panel: number; pill: number };
-  /** Focus ring width and its distance from the element. */
+  /** Focus ring width (a thin accent line) and its distance from the element. */
   ring: number;
   ringGap: number;
-  /** How far a focused element rises. */
+  /** Room kept around a focusable for its focus: the ring, its glow and the growth of a focused element. */
   lift: number;
   poster: Size;
   wide: Size;
@@ -232,7 +309,8 @@ function build(width: number, height: number, tv: boolean, low: boolean): Ui {
       lineHeight: Math.round(fontSize * line),
       fontWeight,
       ...(config.fontFamily ? { fontFamily: config.fontFamily } : {}),
-      ...(name === 'display' ? { letterSpacing: -0.02 * fontSize } : {}),
+      ...(name === 'display' || name === 'title' ? { letterSpacing: -0.015 * fontSize } : {}),
+      ...(name === 'label' ? { letterSpacing: 0.12 * fontSize, textTransform: 'uppercase' as const } : {}),
     };
   }
   return {
@@ -249,8 +327,8 @@ function build(width: number, height: number, tv: boolean, low: boolean): Ui {
     tabs: 56,
     button: stacked ? 44 : px(64),
     chip: stacked ? 24 : px(36),
-    radius: { poster: stacked ? 6 : Math.max(4, px(6)), panel: stacked ? 12 : px(16), pill: 999 },
-    ring: stacked ? 2 : Math.max(2, px(3)),
+    radius: { poster: stacked ? 8 : Math.max(6, px(12)), panel: stacked ? 16 : Math.max(12, px(22)), pill: 999 },
+    ring: stacked ? 2 : Math.max(2, px(2.5)),
     ringGap: stacked ? 2 : Math.max(2, px(3)),
     lift: stacked ? 0 : px(6),
     poster: stacked ? { width: 108, height: 162 } : { width: px(200), height: px(300) },
@@ -264,7 +342,7 @@ function build(width: number, height: number, tv: boolean, low: boolean): Ui {
 const uis = new Map<string, Ui>();
 /** The same object for the same viewport, so styles and memoized components can depend on it. */
 export function uiFor(width: number, height: number, tv = platform.isTV, low = platform.lowEnd): Ui {
-  const key = `${width}x${height}:${tv ? 1 : 0}${low ? 1 : 0}:${color.id}`;
+  const key = `${width}x${height}:${tv ? 1 : 0}${low ? 1 : 0}:${color.id}:${color.accentId}`;
   let u = uis.get(key);
   if (!u) {
     if (uis.size > 8) uis.clear(); // a window being resized
@@ -335,13 +413,18 @@ export function chromeFor(u: Ui, look: Look): Chrome {
     tabHeight: tabs === 'system' ? 0 : tabs === 'm3' ? 64 : u.tabs,
     backIcon: material ? 'arrow-back' : 'back',
     backSize: idiom === 'apple' ? 44 : material ? 48 : u.button,
-    sheetRadius: glass ? 34 : material ? 28 : 16,
+    sheetRadius: glass ? 34 : material ? 28 : idiom === 'apple' ? 16 : u.stacked ? 20 : u.px(28),
     sheetInset: glass ? 8 : 0,
     grabber: material ? { width: 32, height: 4, top: 22 } : { width: 36, height: 5, top: 5 },
-    dialogRadius: glass || material ? 28 : u.radius.panel,
+    dialogRadius: glass || material ? 28 : u.stacked ? 20 : u.px(28),
     cover: glass ? 0.35 : material ? 0.32 : 0.72,
     switch: idiom === 'apple' ? 'system' : material ? 'm3' : 'plain',
-    colors: { chrome: color.stone, sheet: color.ink, indicator: veil(0.16), outline: color.ash },
+    colors: {
+      chrome: color.stone,
+      sheet: color.dark ? color.ink : color.card,
+      indicator: tint(0.18),
+      outline: color.ash,
+    },
   };
 }
 

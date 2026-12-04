@@ -13,7 +13,8 @@ export type RootComponent = (props: { children: ReactNode }) => ReactNode;
 
 export interface GradientProps {
   colors: string[];
-  direction: 'up' | 'down' | 'left' | 'right';
+  /** 'radial': from the centre of its box to its closest sides (a soft glow). */
+  direction: 'up' | 'down' | 'left' | 'right' | 'radial';
   style?: unknown;
 }
 export type GradientComponent = (props: GradientProps) => ReactNode;

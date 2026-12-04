@@ -71,7 +71,7 @@ const look: Look = {
 };
 
 /** The theme last set: immersive(false) shows the bars again in it. Navy-ink until the app sets its theme. */
-let appearance: Appearance = { dark: true, background: '#0A1326' };
+let appearance: Appearance = { dark: true, background: '#0A1020' };
 function applyAppearance(a: Appearance): void {
   // The window behind the app (rotation, the keyboard's edge): no flash of another colour.
   SystemUI.setBackgroundColorAsync(a.background).catch(noop);

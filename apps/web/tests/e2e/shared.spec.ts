@@ -129,11 +129,11 @@ test.describe('TV', () => {
     await expect(page.getByTestId('settings-appearance')).toBeVisible();
     await press(page, 'ArrowRight', 1, 300);
     expect(await focusedTestId(page)).toBe('settings-theme-blue');
-    expect(await htmlBackground(page)).toBe('rgb(10, 19, 38)');
+    expect(await htmlBackground(page)).toBe('rgb(10, 16, 32)');
     await press(page, 'ArrowDown', 2, 300);
     await press(page, 'Enter', 1, 600);
-    expect(await htmlBackground(page)).toBe('rgb(255, 255, 255)');
-    expect(await themeColor(page)).toBe('#FFFFFF');
+    expect(await htmlBackground(page)).toBe('rgb(243, 245, 249)');
+    expect(await themeColor(page)).toBe('#F3F5F9');
     await expect.poll(() => focusedTestId(page)).toBe('settings-theme-light');
     await shot(page, 'shared-T1-tv-light');
     // Home's cards sit on Light's stone.
@@ -143,14 +143,14 @@ test.describe('TV', () => {
       .getByTestId('card-home-trending-0')
       .evaluate((card) =>
         Array.from(card.querySelectorAll('div')).some(
-          (d) => getComputedStyle(d).backgroundColor === 'rgb(238, 241, 246)',
+          (d) => getComputedStyle(d).backgroundColor === 'rgb(233, 236, 242)',
         ),
       );
     expect(stone).toBe(true);
     // Kept: a reload draws Light.
     await page.reload();
     await expect(page.getByTestId('home-play')).toBeVisible();
-    expect(await htmlBackground(page)).toBe('rgb(255, 255, 255)');
+    expect(await htmlBackground(page)).toBe('rgb(243, 245, 249)');
     expect(await savedTheme(page)).toBe('light');
     await openSection(page, 'settings');
     await page.waitForTimeout(400);
@@ -162,7 +162,7 @@ test.describe('TV', () => {
     await expect.poll(() => focusedTestId(page)).toBe('settings-theme-oled');
     await press(page, 'ArrowUp', 1, 300);
     await press(page, 'Enter', 1, 600);
-    expect(await htmlBackground(page)).toBe('rgb(10, 19, 38)');
+    expect(await htmlBackground(page)).toBe('rgb(10, 16, 32)');
     expect((await stats()).streamOpens).toBe(0);
   });
 
@@ -211,13 +211,13 @@ test.describe('phone', () => {
     await page.getByTestId('settings-go-appearance').click();
     await expect(page.getByTestId('settings-appearance')).toBeVisible();
     await page.getByTestId('settings-theme-light').click();
-    await expect.poll(() => htmlBackground(page)).toBe('rgb(255, 255, 255)');
+    await expect.poll(() => htmlBackground(page)).toBe('rgb(243, 245, 249)');
     await expect(page.getByTestId('settings-appearance')).toBeVisible();
     await shot(page, 'shared-T2-phone-light');
     await page.getByTestId('settings-theme-oled').click();
     await expect.poll(() => htmlBackground(page)).toBe('rgb(0, 0, 0)');
     await page.getByTestId('settings-theme-blue').click();
-    await expect.poll(() => htmlBackground(page)).toBe('rgb(10, 19, 38)');
+    await expect.poll(() => htmlBackground(page)).toBe('rgb(10, 16, 32)');
   });
 
   test('T3. @phone Light keeps media dark: a playing preview, and the title page draws names, not white logos', async ({
@@ -245,7 +245,7 @@ test.describe('phone', () => {
       );
       return texts.map((d) => getComputedStyle(d).color);
     });
-    expect(name).toContain('rgb(238, 242, 248)');
+    expect(name).toContain('rgb(241, 244, 249)');
     await shot(page, 'shared-T3-light-preview');
   });
 

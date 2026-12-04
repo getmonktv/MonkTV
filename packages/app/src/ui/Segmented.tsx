@@ -1,5 +1,5 @@
-// A choice between a few views (Channels | Guide): a pill track on the chrome's surface (glass where the device has
-// it), the chosen option bone with ink text or icon. Each option is a Focusable as tall as the track (44 pt on touch),
+// A choice between a few views (Channels | Guide): a translucent pill track with a hairline edge (glass where the
+// device has it), the chosen option a lighter pill with bone text or icon, the others ash. Each option is a Focusable as tall as the track (44 pt on touch),
 // so touch, the mouse and the remote pick it the same way. When every option has an icon, the track shows icons only
 // and each label is what assistive technology reads.
 import type { ReactElement } from 'react';
@@ -8,7 +8,7 @@ import { Surface } from '../platform';
 import { Icon, type IconName } from './Icon';
 import { MotionView, useTo } from './motion';
 import { FocusGroup, Focusable } from './press';
-import { color, scheme, useUi } from './theme';
+import { color, scheme, useUi, veil } from './theme';
 import { Text } from './Text';
 
 export interface SegmentedOption<T extends string> {
@@ -31,7 +31,9 @@ function Pill({ on, radius }: { on: boolean; radius: number }): ReactElement {
           right: 0,
           bottom: 0,
           borderRadius: radius,
-          backgroundColor: color.bone,
+          backgroundColor: color.dark ? veil(0.12) : color.card,
+          borderWidth: 1,
+          borderColor: color.hairline,
         },
         fade as object,
       ]}
@@ -57,10 +59,11 @@ export function Segmented<T extends string>({
   return (
     <FocusGroup {...(focusKey ? { focusKey } : {})}>
       <Surface
-        fill={color.stone}
+        fill={color.dark ? color.card : veil(0.05)}
         scheme={scheme()}
         style={[
           { flexDirection: 'row', height: h, paddingHorizontal: pad, borderRadius: u.radius.pill },
+          { borderWidth: 1, borderColor: color.hairline },
           icons ? { alignSelf: 'flex-start' } : null,
         ]}
       >
@@ -98,13 +101,13 @@ export function Segmented<T extends string>({
                   {o.icon && icons ? (
                     // A View, not the bare icon: on the DOM the absolute pill paints over unpositioned content.
                     <View>
-                      <Icon name={o.icon} size={u.stacked ? 22 : u.px(32)} color={on ? color.ink : color.bone} />
+                      <Icon name={o.icon} size={u.stacked ? 22 : u.px(32)} color={on ? color.bone : color.ash} />
                     </View>
                   ) : (
                     <Text
                       variant="caption"
                       numberOfLines={1}
-                      style={{ color: on ? color.ink : color.bone, fontWeight: '600' }}
+                      style={{ color: on ? color.bone : color.ash, fontWeight: on ? '700' : '600' }}
                     >
                       {o.label}
                     </Text>

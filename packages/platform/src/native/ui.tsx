@@ -207,6 +207,14 @@ const POINTS = {
 } as const;
 
 export const Gradient: GradientComponent = function Gradient(props: GradientProps): ReactNode {
+  // React Native draws CSS radial gradients itself (backgroundImage); expo-linear-gradient has no radial one.
+  if (props.direction === 'radial')
+    return (
+      <View
+        pointerEvents="none"
+        style={[{ backgroundImage: `radial-gradient(closest-side, ${props.colors.join(', ')})` }, props.style as never]}
+      />
+    );
   const [start, end] = POINTS[props.direction];
   const c = props.colors;
   // LinearGradient needs two colors at least.

@@ -56,12 +56,10 @@ function probe(): void {
     epg: { frames: 0, empty: 0, bars: 0, rows: 0, on: false },
   };
   window.__live = P;
-  const RING = 'div[style*="247, 128, 42"]';
+  const RING = 'div[data-testid="ring"]';
   const ownerNow = (): string | null => {
     const all = document.querySelectorAll(RING);
     for (let i = 0; i < all.length; i++) {
-      const s = all[i]!.getAttribute('style') || '';
-      if (s.indexOf('absolute') < 0 || s.indexOf('border') < 0) continue;
       let e = all[i]!.parentElement;
       while (e && !e.getAttribute('data-testid')) e = e.parentElement;
       return e ? e.getAttribute('data-testid') : '?';

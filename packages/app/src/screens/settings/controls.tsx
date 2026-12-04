@@ -57,13 +57,11 @@ export function Section({ label, testID }: { label: string; testID?: string }): 
   const u = useUi();
   return (
     <Text
-      variant="caption"
+      variant="label"
       tone="ash"
       numberOfLines={1}
       testID={testID}
       style={{
-        textTransform: 'uppercase',
-        letterSpacing: 0.6,
         marginTop: u.stacked ? 16 : u.px(32),
         marginBottom: u.stacked ? 8 : u.px(14),
         marginLeft: u.stacked ? 4 : u.px(8),

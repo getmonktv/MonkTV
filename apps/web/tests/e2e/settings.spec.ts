@@ -65,7 +65,7 @@ test.describe('phone', () => {
     await expect(page.locator('[data-testid^="settings-tab-"]')).toHaveCount(0);
     await expect(page.getByTestId('settings-go-sources')).toContainText('None');
     await expect(page.getByTestId('settings-go-home')).toContainText(/\d+ rows/);
-    await expect(page.getByTestId('settings-go-appearance')).toContainText(/Blue|OLED black|Light/);
+    await expect(page.getByTestId('settings-go-appearance')).toContainText(/(Navy|OLED black|Light) · Gold/);
     await expect(page.getByTestId('settings-go-adult')).toContainText('Hidden');
     await expect(page.getByTestId('settings-go-profiles')).toContainText('Me');
     await expect(page.getByTestId('menu-settings')).toContainText('Settings');

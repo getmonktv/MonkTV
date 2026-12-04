@@ -16,13 +16,12 @@ export const useTo = (to: MotionValues, ms: number = motion.fastMs): unknown => 
 export const useFrom = (from: MotionValues | undefined, ms: number = motion.enterMs, delay = 0): unknown =>
   animation.useFrom(from, ms, delay);
 
-/** Focus rises (cards also grow 4 % on wide screens, while animations are on); a held touch presses in. The ring is
- *  not animated: it moves at once. */
+/** Focus grows slightly on wide screens while animations are on (cards 5 %, controls 3 %); a held touch presses in. The
+ *  ring is not animated: it moves at once. */
 export function useLift(u: Ui, focused: boolean, pressed: boolean, grow = false): unknown {
   return animation.useTo(
     {
-      y: focused ? -u.lift : 0,
-      scale: pressed ? 0.97 : focused && grow && !u.stacked && animation.on ? 1.04 : 1,
+      scale: pressed ? 0.97 : focused && !u.stacked && animation.on ? (grow ? 1.05 : 1.03) : 1,
       opacity: pressed ? 0.9 : 1,
     },
     pressed ? motion.pressMs : motion.fastMs,

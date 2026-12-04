@@ -72,13 +72,13 @@ function boot(): void {
   });
 }
 
-/** The user's theme and Animations switch, now and whenever they change. */
+/** The user's theme, accent and Animations switch, now and whenever they change. */
 function followSettings(): void {
   const s = settings.getState();
-  setTheme(s.theme, true);
+  setTheme(s.theme, s.accent, true);
   animation.setOff(!s.motion);
   settings.subscribe((n, o) => {
-    if (n.theme !== o.theme) setTheme(n.theme);
+    if (n.theme !== o.theme || n.accent !== o.accent) setTheme(n.theme, n.accent);
     if (n.motion !== o.motion) animation.setOff(!n.motion);
   });
 }
@@ -138,7 +138,7 @@ function Shell(): ReactElement {
   const menu = menuOn(top);
   const box = useStore(videoBox, (s) => s.box);
   const fit = useStore(videoBox, (s) => s.fit);
-  const themeId = useStore(theme, (s) => s.id);
+  const themeId = useStore(theme, (s) => `${s.id}-${s.accent}`);
   const picking = !!useProfiles((s) => s.picking);
   const t = useStrings(shellStrings);
   const tabs = useMemo(
@@ -223,7 +223,7 @@ function Shell(): ReactElement {
             render={render}
             hidden={!menu}
             scheme={scheme()}
-            tint={color.sky}
+            tint={color.accent}
           />
         )}
         {menu && !picking && bar !== 'system' ? <Menu active={active} /> : null}

@@ -183,6 +183,8 @@ export interface SettingsStrings {
   themeSection: string;
   themes: Record<'blue' | 'oled' | 'light', string>;
   themeNotes: Record<'blue' | 'oled' | 'light', string>;
+  accentSection: string;
+  accents: Record<'gold' | 'blue' | 'violet' | 'green' | 'rose' | 'orange', string>;
   motionSection: string;
   animations: string;
   animationsNote: string;
@@ -445,10 +447,12 @@ export const strings: Dict<SettingsStrings> = {
     keyRejected: 'TMDB did not accept this key. Check it and try again.',
     keyUnchecked: 'TMDB did not answer. Check your connection and try again.',
     credits: 'Credits',
-    appearanceValue: '{theme}',
+    appearanceValue: '{theme} · {accent}',
     themeSection: 'Theme',
-    themes: { blue: 'Blue', oled: 'OLED black', light: 'Light' },
+    themes: { blue: 'Navy', oled: 'OLED black', light: 'Light' },
     themeNotes: { blue: 'The default', oled: 'Pure black, for OLED screens', light: 'Light backgrounds' },
+    accentSection: 'Accent',
+    accents: { gold: 'Gold', blue: 'Blue', violet: 'Violet', green: 'Green', rose: 'Rose', orange: 'Orange' },
     motionSection: 'Motion',
     animations: 'Animations',
     animationsNote: 'Turn them off if the TV is slow',
@@ -736,10 +740,12 @@ export const strings: Dict<SettingsStrings> = {
     keyRejected: 'TMDB non ha accettato questa chiave. Controllala e riprova.',
     keyUnchecked: 'TMDB non ha risposto. Controlla la connessione e riprova.',
     credits: 'Crediti',
-    appearanceValue: '{theme}',
+    appearanceValue: '{theme} · {accent}',
     themeSection: 'Tema',
-    themes: { blue: 'Blu', oled: 'Nero OLED', light: 'Chiaro' },
+    themes: { blue: 'Blu notte', oled: 'Nero OLED', light: 'Chiaro' },
     themeNotes: { blue: 'Predefinito', oled: 'Nero puro, per schermi OLED', light: 'Sfondi chiari' },
+    accentSection: 'Colore',
+    accents: { gold: 'Oro', blue: 'Blu', violet: 'Viola', green: 'Verde', rose: 'Rosa', orange: 'Arancio' },
     motionSection: 'Movimento',
     animations: 'Animazioni',
     animationsNote: 'Disattivale se la TV è lenta',

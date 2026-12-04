@@ -1,11 +1,12 @@
-// Pill buttons. Accent fill only for the screen's main action, ember only for one that deletes; every other button is
-// stone (the media palette's over video).
+// Pill buttons. The accent, lit from the top with a soft glow, only for the screen's main action; ember only for one
+// that deletes; every other button is a translucent pill with a hairline edge (stone over video). Selected (a toggle
+// that is on, the chosen filter) is tinted with the accent and its text is the accent.
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { useLift } from './motion';
 import { MotionPressable, Ring, usePress, type PressOptions } from './press';
-import { ON_EMBER, color, themed, usePalette, useUi } from './theme';
+import { ON_EMBER, accentFill, color, glow, themed, tint, usePalette, useUi } from './theme';
 import { Text } from './Text';
 
 const styles = themed((u) => ({
@@ -16,7 +17,9 @@ const styles = themed((u) => ({
     height: u.button,
     paddingHorizontal: u.stacked ? 18 : u.px(32),
     borderRadius: u.radius.pill,
-    backgroundColor: color.stone,
+    backgroundColor: color.card,
+    borderWidth: 1,
+    borderColor: color.hairline,
   },
   icon: { marginRight: u.stacked ? 8 : u.px(14) },
 }));
@@ -63,8 +66,7 @@ export const Button = memo(function Button({
       if (!disabled) press.onPress?.();
     },
   });
-  // Selected (a toggle that is on, the chosen filter) is bone with ink text: clearly apart from stone.
-  const fg = primary ? pal.onAccent : danger ? ON_EMBER : selected ? pal.ink : pal.bone;
+  const fg = primary ? pal.onAccent : danger ? ON_EMBER : selected ? pal.accent : pal.bone;
   const moved = useLift(u, focused, pressed);
   const size = Math.round((u.type.heading.fontSize as number) * 1.05);
   return (
@@ -83,12 +85,13 @@ export const Button = memo(function Button({
       style={[
         st.pill,
         pal !== color ? { backgroundColor: pal.stone } : null,
+        focused && pal === color && !primary && !danger && !selected ? { backgroundColor: pal.cardFocus } : null,
         primary
-          ? { backgroundColor: pal.accent }
+          ? [accentFill(pal), { borderColor: 'transparent' }, glow(u, focused ? 0.45 : 0.22, pal)]
           : danger
-            ? { backgroundColor: pal.emberFill }
+            ? { backgroundColor: pal.emberFill, borderColor: 'transparent' }
             : selected
-              ? { backgroundColor: pal.bone }
+              ? { backgroundColor: tint(0.16, pal), borderColor: tint(0.5, pal) }
               : null,
         moved as object,
         disabled ? { opacity: 0.5 } : null,

@@ -63,8 +63,8 @@ interface Press {
   ms: number;
 }
 
-/** The focus ring (ui/press.tsx Ring): a view bordered in the accent (the logo's orange; burnt orange in Light). */
-const RING_SELECTOR = 'div[style*="247, 128, 42"], div[style*="194, 65, 12"]';
+/** The focus ring (ui/press.tsx Ring): the view with test id "ring". */
+const RING_SELECTOR = 'div[data-testid="ring"]';
 
 /** In the page before the app: who draws the ring, each key's timing, image requests. */
 function probe(): void {
@@ -99,14 +99,12 @@ function probe(): void {
     else requestAnimationFrame(card);
   };
   requestAnimationFrame(card);
-  // The ring: an absolute view with a accent border (ui/press.tsx Ring). Its owner: the nearest test id above it.
-  // RING_SELECTOR, written out: this function runs in the page.
-  const RING = 'div[style*="247, 128, 42"], div[style*="194, 65, 12"]';
+  // The ring (ui/press.tsx Ring). Its owner: the nearest test id above it. RING_SELECTOR, written out: this function
+  // runs in the page.
+  const RING = 'div[data-testid="ring"]';
   const ownerNow = (): string | null => {
     const all = document.querySelectorAll(RING);
     for (let i = 0; i < all.length; i++) {
-      const s = all[i]!.getAttribute('style') || '';
-      if (s.indexOf('absolute') < 0 || s.indexOf('border') < 0) continue;
       let e = all[i]!.parentElement;
       while (e && !e.getAttribute('data-testid')) e = e.parentElement;
       return e ? e.getAttribute('data-testid') : '?';
@@ -361,8 +359,8 @@ async function themeSwitch(page: Page): Promise<ThemeSwitch[]> {
   for (let i = 0; i < 6 && (await owner(page)) !== 'settings-theme-light'; i++) await step(page, 'ArrowDown');
   const out: ThemeSwitch[] = [];
   for (const [line, bg] of [
-    ['settings-theme-light', 'rgb(255, 255, 255)'],
-    ['settings-theme-blue', 'rgb(10, 19, 38)'],
+    ['settings-theme-light', 'rgb(243, 245, 249)'],
+    ['settings-theme-blue', 'rgb(10, 16, 32)'],
   ] as const) {
     if (line === 'settings-theme-blue') while ((await owner(page)) !== line && (await step(page, 'ArrowUp')));
     // A slow TV drops a key within 100 ms of the last one (norigin's throttle): OK comes after a rest.
@@ -464,7 +462,7 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
   );
   expect(headings.length).toBeGreaterThan(1);
   for (const [row, c] of headings)
-    expect(c, `${row} heading`).toBe(row === focusedRow ? 'rgb(238, 242, 248)' : 'rgb(151, 166, 192)');
+    expect(c, `${row} heading`).toBe(row === focusedRow ? 'rgb(241, 244, 249)' : 'rgb(154, 167, 190)');
 
   // ── Home: Down through the rows, then Right along one ──
   await settle(page, 1000);

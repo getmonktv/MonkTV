@@ -1,10 +1,11 @@
-// A round button with one icon: stone, bone when `on`, accent when `primary`, a dark scrim over video (`overVideo`).
+// A round button with one icon: a translucent disc with a hairline edge (stone over media), tinted with the accent when
+// `on`, the lit accent when `primary`, a dark scrim over video (`overVideo`).
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { useLift } from './motion';
 import { MotionPressable, Ring, usePress } from './press';
-import { scrim, usePalette, useUi } from './theme';
+import { accentFill, color, glow, scrim, tint, usePalette, useUi } from './theme';
 import { Text } from './Text';
 
 export interface IconButtonProps {
@@ -56,8 +57,9 @@ export const IconButton = memo(function IconButton({
     ...(onArrow ? { onArrow } : {}),
   });
   const d = size ?? u.button;
-  const bg = primary ? p.accent : on ? p.bone : overVideo ? scrim(0.55, p) : p.stone;
-  const fg = primary ? p.onAccent : on ? p.ink : p.bone;
+  const page = p === color && !overVideo;
+  const bg = on ? tint(0.18, p) : overVideo ? scrim(0.55, p) : page ? (focused ? p.cardFocus : p.card) : p.stone;
+  const fg = primary ? p.onAccent : on ? p.accent : p.bone;
   const moved = useLift(u, focused, pressed);
   return (
     <MotionPressable
@@ -79,7 +81,10 @@ export const IconButton = memo(function IconButton({
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: bg,
+          borderWidth: 1,
+          borderColor: on ? tint(0.5, p) : page ? p.hairline : 'transparent',
         },
+        primary ? [accentFill(p), { borderColor: 'transparent' }, glow(u, 0.3, p)] : null,
         // Dimmed stays dimmed under a press.
         moved as object,
         dim ? { opacity: 0.4 } : null,

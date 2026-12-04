@@ -1,11 +1,11 @@
-// A full-width line on stone: an icon, a name (and a note), then a value, a switch, a check or a chevron (it opens a
-// page). Settings, choice lists and the player's audio and subtitle sheet use it. Also the on/off Switch it draws.
+// A full-width line on a card (a translucent fill with a hairline edge; lighter with the focus, which never moves it):
+// an icon, a name (and a note), then a value, a switch, a check or a chevron (it opens a page). Settings, choice lists and the player's audio and subtitle sheet use it. Also the on/off Switch it draws.
 import { memo, type ReactElement } from 'react';
 import { Switch as RNSwitch, View } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { MotionView, useTo } from './motion';
 import { Focusable } from './press';
-import { color, themed, useChrome, useUi, veil } from './theme';
+import { accentFill, color, surface, themed, useChrome, useUi, veil } from './theme';
 import { Text, type Tone } from './Text';
 
 export const lineStyles = themed((u) => {
@@ -23,7 +23,7 @@ export const lineStyles = themed((u) => {
       paddingVertical: u.stacked ? 10 : u.px(16),
       marginBottom: u.stacked ? 8 : u.px(12),
       borderRadius: u.radius.panel,
-      backgroundColor: color.stone,
+      ...surface(color, true),
     },
     lineText: { flex: 1, minWidth: 0, marginRight: gap },
     value: { flexShrink: 1, maxWidth: '50%' as const, textAlign: 'right' as const },
@@ -38,6 +38,7 @@ export const lineStyles = themed((u) => {
     switchW,
     knobTravel: switchW - knob - (switchH - knob),
     knobInset: (switchH - knob) / 2,
+    focused: { backgroundColor: color.cardFocus },
     check: { width: u.stacked ? 22 : u.px(32), marginLeft: gap },
     icon: u.stacked ? 22 : u.px(36),
     chevron: u.stacked ? 18 : u.px(28),
@@ -57,7 +58,7 @@ const PICTURE = { 'aria-hidden': true, importantForAccessibility: 'no-hide-desce
 function SystemSwitch({ on }: { on: boolean }): ReactElement {
   return (
     <View style={{ flexShrink: 0, pointerEvents: 'none' }} testID="switch" {...PICTURE}>
-      <RNSwitch value={on} ios_backgroundColor={veil(0.16)} />
+      <RNSwitch value={on} ios_backgroundColor={veil(0.16)} trackColor={{ false: veil(0.16), true: color.accent }} />
     </View>
   );
 }
@@ -73,8 +74,8 @@ function M3Switch({ on }: { on: boolean }): ReactElement {
         height: 32,
         borderRadius: 16,
         borderWidth: 2,
-        borderColor: on ? color.bone : c.colors.outline,
-        backgroundColor: on ? color.bone : c.colors.chrome,
+        borderColor: on ? color.accent : c.colors.outline,
+        backgroundColor: on ? color.accent : c.colors.chrome,
         flexShrink: 0,
       }}
       testID="switch"
@@ -83,7 +84,7 @@ function M3Switch({ on }: { on: boolean }): ReactElement {
       <MotionView
         style={[
           { position: 'absolute', left: 2, top: 2, width: 24, height: 24, borderRadius: 12 },
-          { backgroundColor: on ? color.ink : c.colors.outline },
+          { backgroundColor: on ? color.onAccent : c.colors.outline },
           thumb as object,
         ]}
       />
@@ -91,15 +92,19 @@ function M3Switch({ on }: { on: boolean }): ReactElement {
   );
 }
 
-/** The app's track: on is bone with an ink knob; off is a faint track with an ash knob. */
+/** The app's track: on is the accent with an onAccent knob; off is a faint track with an ash knob. */
 function PlainSwitch({ on }: { on: boolean }): ReactElement {
   const u = useUi();
   const st = lineStyles(u);
   const knob = useTo({ x: on ? st.knobTravel : 0 });
   return (
-    <View style={[st.track, { backgroundColor: on ? color.bone : veil(0.16) }]} testID="switch" {...PICTURE}>
+    <View style={[st.track, on ? accentFill() : { backgroundColor: veil(0.16) }]} testID="switch" {...PICTURE}>
       <MotionView
-        style={[st.knob, { marginLeft: st.knobInset, backgroundColor: on ? color.ink : color.ash }, knob as object]}
+        style={[
+          st.knob,
+          { marginLeft: st.knobInset, backgroundColor: on ? color.onAccent : color.ash },
+          knob as object,
+        ]}
       />
     </View>
   );
@@ -149,7 +154,9 @@ export const Line = memo(function Line({
       onPress={onPress}
       ringRadius={u.radius.panel}
       ripple="bounded"
+      lift={false}
       style={[st.line, dim ? { opacity: 0.5 } : null]}
+      focusStyle={st.focused}
       label={a11y}
       role={checked !== undefined ? 'switch' : 'button'}
       {...(checked !== undefined ? { checked } : {})}
@@ -184,7 +191,7 @@ export const Line = memo(function Line({
       {checked !== undefined ? <Switch on={checked} /> : null}
       {selected !== undefined ? (
         <View style={st.check}>
-          {selected ? <Icon name="check" size={u.stacked ? 22 : u.px(32)} color={color.bone} /> : null}
+          {selected ? <Icon name="check" size={u.stacked ? 22 : u.px(32)} color={color.accent} /> : null}
         </View>
       ) : null}
     </Focusable>

@@ -28,6 +28,8 @@ export interface Settings {
   groups: Record<string, GroupPrefs>;
   /** The app's colours. An unknown stored value draws Blue. */
   theme: 'blue' | 'oled' | 'light';
+  /** The one colour of primary actions, selection and the focus. An unknown stored value draws Gold. */
+  accent: 'gold' | 'blue' | 'violet' | 'green' | 'rose' | 'orange';
   /** Animations (fades, slides, the skeleton pulse). Slow devices have none whatever this says. */
   motion: boolean;
   /** Title pages play the trailer by themselves (muted), where the device shows trailers. */
@@ -75,6 +77,7 @@ export const DEFAULT_SETTINGS: Settings = {
   checkInUse: true,
   groups: {},
   theme: 'blue',
+  accent: 'gold',
   motion: true,
   trailers: true,
   home: {},

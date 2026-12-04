@@ -1,4 +1,5 @@
-// Cards: a 2:3 poster (optionally ranked) and a 16:9 wide card with a caption and progress. No shadows; radius 6. On
+// Cards: a 2:3 poster (optionally ranked) and a 16:9 wide card with a caption and progress. No shadows: large radii and
+// a hairline edge; the focus grows the card with the accent ring. On
 // a TV a poster that keeps the focus until the keys rest opens into a 16:9 card of the same height: the backdrop, the
 // title's logo (else its name) and a short synopsis. Its width changes at once (no layout is animated); only the
 // opened art fades in, and never while a key is held, since it waits for the rest.
@@ -46,6 +47,8 @@ const styles = themed((u) => {
     art: {
       borderRadius: u.radius.poster,
       backgroundColor: color.stone,
+      borderWidth: 1,
+      borderColor: color.hairline,
       overflow: 'hidden' as const,
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
@@ -220,7 +223,7 @@ export const Card = memo(function Card({
               fontSize: u.poster.height * 0.5,
               lineHeight: u.poster.height * 0.5,
               fontWeight: '800',
-              color: focused ? color.bone : veil(0.22),
+              color: focused ? color.accent : veil(0.22),
               fontFamily: u.type.display.fontFamily,
               letterSpacing: -u.rank * 0.08,
             }}

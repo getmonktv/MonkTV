@@ -30,7 +30,10 @@ import { shellStrings } from '../../shell/strings';
 import {
   Button,
   Dialog,
+  ACCENTS,
+  ACCENT_TONES,
   Focusable,
+  Icon,
   Line,
   ScrollPage,
   Text,
@@ -39,6 +42,8 @@ import {
   ringRoom,
   setFocus,
   toast,
+  color,
+  tint,
   useUi,
   veil,
   type IconName,
@@ -191,6 +196,7 @@ function PhoneRoot({
   const language = useSettings((s) => s.language);
   const adult = useSettings((s) => s.showAdult);
   const themeId = useSettings((s) => s.theme);
+  const accentId = useSettings((s) => s.accent);
   const rows = useHomeRows();
   const own = rows.filter((r) => r.custom).length;
   const deep = usePushed();
@@ -212,7 +218,12 @@ function PhoneRoot({
     accounts: { text: linked || t.accountsNone, tone: 'ash' },
     playback: undefined,
     languages: { text: endonym(language) ?? t.deviceLanguage, tone: 'ash' },
-    appearance: { text: t.appearanceValue.replace('{theme}', t.themes[themeId] ?? t.themes.blue), tone: 'ash' },
+    appearance: {
+      text: t.appearanceValue
+        .replace('{theme}', t.themes[themeId] ?? t.themes.blue)
+        .replace('{accent}', t.accents[accentId] ?? t.accents.gold),
+      tone: 'ash',
+    },
     adult: { text: adult ? t.adultShown : t.adultHidden, tone: 'ash' },
     profiles: { text: profileName(profile, main), tone: 'ash' },
     about: { text: VERSION, tone: 'ash' },
@@ -395,14 +406,15 @@ function Tab({
         marginBottom: u.px(8),
         borderRadius: u.radius.pill,
         justifyContent: 'center',
-        backgroundColor: selected ? veil(0.1) : 'transparent',
+        backgroundColor: selected ? tint(0.12) : 'transparent',
       }}
+      focusStyle={{ backgroundColor: selected ? tint(0.16) : veil(0.1) }}
       onFocus={() => onFocus(id)}
       onPress={() => onPress(id)}
     >
       <Text
         variant="heading"
-        tone={selected ? 'bone' : 'ash'}
+        tone={selected ? 'accent' : 'ash'}
         numberOfLines={1}
         style={{ fontWeight: selected ? '700' : '500' }}
       >
@@ -511,8 +523,8 @@ function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
   );
 }
 
-/** The theme (the whole app turns at once; the focus stays on the chosen line) and the Animations switch (not on slow
- *  devices, which have none). */
+/** The theme and the accent (the whole app turns at once; the focus stays on the chosen line or swatch) and the
+ *  Animations switch (not on slow devices, which have none). */
 function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): void }): ReactElement {
   const id = useSettings((s) => s.theme);
   const motionOn = useSettings((s) => s.motion);
@@ -533,6 +545,8 @@ function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): 
           }}
         />
       ))}
+      <Section label={t.accentSection} />
+      <Swatches t={t} keep={keep} />
       {platform.lowEnd ? null : (
         <>
           <Section label={t.motionSection} />
@@ -546,6 +560,64 @@ function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): 
           />
         </>
       )}
+    </View>
+  );
+}
+
+/** One round swatch per accent (in this theme's tone), in a row; the chosen one has a check. */
+function Swatches({ t, keep }: { t: SettingsStrings; keep(focus: string): void }): ReactElement {
+  const u = useUi();
+  const id = useSettings((s) => s.accent);
+  const d = u.stacked ? 44 : u.px(72);
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: u.stacked ? 8 : u.px(12) }}>
+      {ACCENTS.map((a) => {
+        const tone = ACCENT_TONES[a][color.dark ? 'dark' : 'light'];
+        const on = a === id;
+        return (
+          <Focusable
+            key={a}
+            focusKey={`settings-accent-${a}`}
+            testID={`settings-accent-${a}`}
+            label={t.accents[a]}
+            role="button"
+            ringRadius={u.radius.panel}
+            style={{
+              alignItems: 'center',
+              width: u.stacked ? 72 : u.px(132),
+              paddingVertical: u.stacked ? 8 : u.px(14),
+              marginRight: u.stacked ? 4 : u.px(12),
+              borderRadius: u.radius.panel,
+            }}
+            onPress={() => {
+              keep(`settings-accent-${a}`);
+              settings.update({ accent: a });
+            }}
+          >
+            <View
+              style={{
+                width: d,
+                height: d,
+                borderRadius: d / 2,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: tone.accent,
+                backgroundImage: `linear-gradient(to bottom, ${tone.accentHi}, ${tone.accent})`,
+              }}
+            >
+              {on ? <Icon name="check" size={Math.round(d * 0.46)} color={tone.onAccent} /> : null}
+            </View>
+            <Text
+              variant="caption"
+              tone={on ? 'bone' : 'ash'}
+              numberOfLines={1}
+              style={{ marginTop: u.stacked ? 6 : u.px(10) }}
+            >
+              {t.accents[a]}
+            </Text>
+          </Focusable>
+        );
+      })}
     </View>
   );
 }

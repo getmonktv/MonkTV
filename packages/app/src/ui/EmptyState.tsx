@@ -1,4 +1,4 @@
-// What a screen shows when it has nothing yet: an icon in a round tile, a title, one ash line saying what to do, and at
+// What a screen shows when it has nothing yet: an accent icon in a round translucent tile, a title, one ash line saying what to do, and at
 // most one primary button (and a quieter one beside it), centred in the space the screen gives it (on the screen's
 // gutter), or in a page, a sheet or a card that has its own. `side` lays it out as a card among rows on wide screens:
 // the tile on the left, the text and buttons beside it.
@@ -7,7 +7,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
 import { FocusGroup } from './press';
-import { color, useUi, veil } from './theme';
+import { color, surface, useUi } from './theme';
 import { Text } from './Text';
 
 export interface EmptyStateAction {
@@ -109,13 +109,11 @@ export function EmptyState({
           borderRadius: tile / 2,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: color.stone,
-          borderWidth: 1,
-          borderColor: veil(0.08),
+          ...surface(),
           ...(row ? { marginRight: space } : { marginBottom: space }),
         }}
       >
-        <Icon name={icon} size={tile * 0.44} color={color.sky} />
+        <Icon name={icon} size={tile * 0.44} color={color.accent} />
       </View>
       {row ? <View style={{ flex: 1, alignItems: 'flex-start' }}>{words}</View> : words}
     </View>

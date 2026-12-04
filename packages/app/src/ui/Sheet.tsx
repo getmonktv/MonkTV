@@ -24,19 +24,22 @@ import { IconButton } from './IconButton';
 import { Portal } from './Layer';
 import { MotionView, sheetEnd, useFrom } from './motion';
 import { Pressable } from './press';
-import { color, dim, fade, motion, scheme, themed, useChrome, useUi, veil } from './theme';
+import { dim, fade, motion, panelLight, scheme, themed, useChrome, useUi, veil } from './theme';
 import { Text } from './Text';
 
 const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 
+/** Wide screens: the side sheet floats this far inside the screen. */
+const sideInset = (u: { px(n: number): number }): number => u.px(24);
+
 const styles = themed((u) => ({
-  // Every solid panel has a hairline edge: an OLED sheet on an OLED page has none otherwise.
+  // Every solid panel has a light from the top and a hairline edge (an OLED sheet on an OLED page has none otherwise).
   side: {
     flex: 1,
-    borderLeftWidth: 1,
-    borderLeftColor: veil(0.12),
-    paddingHorizontal: u.px(56),
-    paddingVertical: u.px(64),
+    borderWidth: 1,
+    borderColor: veil(0.12),
+    paddingHorizontal: u.px(48),
+    paddingVertical: u.px(48),
   },
   bottom: { flexShrink: 1, borderTopWidth: 1, borderTopColor: veil(0.12), padding: 20 },
   dialog: {
@@ -132,8 +135,9 @@ function SheetBody(p: SheetProps): ReactElement {
   const pan = animation.usePan({ axis: 'y', size: height || u.height, decide: sheetEnd, done: () => close.current() });
   const r = c.sheetRadius;
   const maxHeight = u.height - insets.top - 24;
+  const inset = sideInset(u);
   const frame = !u.stacked
-    ? { position: 'absolute' as const, top: 0, right: 0, bottom: 0, width: u.px(720) }
+    ? { position: 'absolute' as const, top: inset, right: inset, bottom: inset, width: u.px(720) }
     : float
       ? {
           position: 'absolute' as const,
@@ -150,13 +154,10 @@ function SheetBody(p: SheetProps): ReactElement {
           ...(full ? { top: insets.top } : { maxHeight }),
         };
   const box = !u.stacked
-    ? [
-        st.side,
-        c.glass ? { borderLeftWidth: 0 } : null,
-        c.idiom === 'material' ? { borderTopLeftRadius: r, borderBottomLeftRadius: r } : null,
-      ]
+    ? [st.side, c.glass ? { borderWidth: 0 } : panelLight(), { borderRadius: r }]
     : [
         st.bottom,
+        c.glass ? null : panelLight(),
         full ? { flex: 1 } : null,
         c.glass ? { borderTopWidth: 0 } : null,
         float
@@ -246,13 +247,16 @@ function DialogBody(p: OverlayProps): ReactElement {
       <FocusContext.Provider value={focusKey}>
         <MotionView ref={ref} style={[st.dialog, enter as object]}>
           <Surface
-            fill={color.stone}
+            fill={c.colors.sheet}
             scheme={scheme()}
             tint={fade(PANEL_TINT)}
-            style={{
-              borderRadius: c.dialogRadius,
-              padding: c.idiom === 'material' ? 24 : u.stacked ? 20 : u.px(48),
-            }}
+            style={[
+              {
+                borderRadius: c.dialogRadius,
+                padding: c.idiom === 'material' ? 24 : u.stacked ? 20 : u.px(48),
+              },
+              c.glass ? null : [panelLight(), { borderWidth: 1 }],
+            ]}
           >
             {p.title ? (
               <Text variant="title" style={st.title}>

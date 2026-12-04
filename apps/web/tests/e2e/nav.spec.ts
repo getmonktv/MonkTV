@@ -46,11 +46,7 @@ const box = async (page: Page, id: string) => (await page.getByTestId(id).boundi
 async function ringOnField(page: Page, id: string): Promise<boolean> {
   return page.evaluate((testId) => {
     const input = document.querySelector(`[data-testid="${testId}"]`);
-    const ring = Array.from(document.querySelectorAll<HTMLElement>('div')).find(
-      (d) =>
-        ['rgb(247, 128, 42)', 'rgb(194, 65, 12)'].indexOf(getComputedStyle(d).borderTopColor) >= 0 &&
-        getComputedStyle(d).position === 'absolute',
-    );
+    const ring = document.querySelector('[data-testid="ring"]');
     if (!input || !ring) return false;
     const a = input.getBoundingClientRect(),
       b = ring.getBoundingClientRect();

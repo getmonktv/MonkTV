@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { withAndroidManifest, withPodfile, withSettingsGradle } = require('expo/config-plugins');
 const tv = process.env.EXPO_TV === '1';
-const INK = '#0A1326';
+const INK = '#0A1020';
 // The logo's navy: the adaptive icon's background, behind adaptive-icon.png (the mark inside the safe zone), and the
 // launch screen's, into which the splash art's feathered edges melt.
 const NAVY = '#182E5A';

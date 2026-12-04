@@ -24,7 +24,7 @@ import {
 import { animation, platform } from '../platform';
 import { useShowFocus } from './keyRest';
 import { useLift } from './motion';
-import { motion, usePalette, useUi, veil, type Ui } from './theme';
+import { glow, motion, usePalette, useUi, veil, type Ui } from './theme';
 
 export { FocusContext, doesFocusableExist, getCurrentFocusKey, setFocus, useFocusable };
 
@@ -117,21 +117,18 @@ export function usePress(o: PressOptions) {
     },
     [],
   );
-  const enter = useCallback(
-    (_p: object, d: KeyPressDetails) => {
-      if ((d?.pressedKeys?.enter ?? 1) > 1) return;
-      if (!latest.current.onLongPress) {
-        latest.current.onPress?.();
-        return;
-      }
-      unhold(hold);
-      hold.current = setTimeout(() => {
-        hold.current = undefined;
-        latest.current.onLongPress?.();
-      }, motion.longPressMs);
-    },
-    [],
-  );
+  const enter = useCallback((_p: object, d: KeyPressDetails) => {
+    if ((d?.pressedKeys?.enter ?? 1) > 1) return;
+    if (!latest.current.onLongPress) {
+      latest.current.onPress?.();
+      return;
+    }
+    unhold(hold);
+    hold.current = setTimeout(() => {
+      hold.current = undefined;
+      latest.current.onLongPress?.();
+    }, motion.longPressMs);
+  }, []);
   const release = useCallback(() => {
     if (unhold(hold)) latest.current.onPress?.();
   }, []);
@@ -191,24 +188,29 @@ export function usePressed(): { pressed: boolean; onPressIn(): void; onPressOut(
   return { pressed, onPressIn, onPressOut };
 }
 
-/** The accent ring around a focused element, `ringGap` outside it. It moves at once (never animated). */
+/** The focus: a thin accent line `ringGap` outside the element, with a soft glow of the accent (none on slow devices).
+ *  It moves at once (never animated). Tests find the focused control as the parent of the view with testID "ring". */
 export function Ring({ u, radius, on = true }: { u: Ui; radius: number; on?: boolean }): ReactElement | null {
-  const accent = usePalette().accent;
+  const p = usePalette();
   if (!on) return null;
   const out = u.ring + u.ringGap;
   return (
     <View
-      style={{
-        position: 'absolute',
-        top: -out,
-        left: -out,
-        right: -out,
-        bottom: -out,
-        borderWidth: u.ring,
-        borderColor: accent,
-        borderRadius: radius + out,
-        pointerEvents: 'none',
-      }}
+      testID="ring"
+      style={[
+        {
+          position: 'absolute',
+          top: -out,
+          left: -out,
+          right: -out,
+          bottom: -out,
+          borderWidth: u.ring,
+          borderColor: p.accent,
+          borderRadius: radius + out,
+          pointerEvents: 'none',
+        },
+        glow(u, 0.35, p),
+      ]}
     />
   );
 }
@@ -216,6 +218,8 @@ export function Ring({ u, radius, on = true }: { u: Ui; radius: number; on?: boo
 export interface FocusableProps extends PressOptions {
   children: ReactNode | ((focused: boolean) => ReactNode);
   style?: StyleProp<ViewStyle>;
+  /** Added to `style` while focused (a lighter card). */
+  focusStyle?: StyleProp<ViewStyle>;
   /** Corner radius the ring follows; no ring when undefined. */
   ringRadius?: number;
   /** Rises when focused and presses in under a held touch (default true). */
@@ -229,10 +233,11 @@ export interface FocusableProps extends PressOptions {
   onHoverIn?(): void;
 }
 
-/** A pressable, remote-focusable box with the focus signature: accent ring and a slight lift. */
+/** A pressable, remote-focusable box with the focus signature: the accent ring and a slight growth. */
 export function Focusable({
   children,
   style,
+  focusStyle,
   ringRadius,
   lift = true,
   testID,
@@ -259,7 +264,7 @@ export function Focusable({
       {...(ripple ? { ripple } : {})}
       {...(checked !== undefined ? { 'aria-checked': checked } : {})}
       // The lift first: a caller's opacity (a dimmed line) wins over the pressed one.
-      style={[moved, style]}
+      style={[moved, style, focused ? focusStyle : null]}
     >
       {typeof children === 'function' ? children(focused) : children}
       {ringRadius !== undefined ? <Ring u={u} radius={ringRadius} on={focused} /> : null}

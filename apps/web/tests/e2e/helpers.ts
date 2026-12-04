@@ -18,6 +18,9 @@ const SHOTS = process.env.MONKTV_E2E_SHOTS || join(process.cwd(), 'test-results'
 mkdirSync(SHOTS, { recursive: true });
 /** The theme a run draws in (MONKTV_E2E_THEME=blue|oled|light): openApp sets it, and shots carry it in their name. */
 export const THEME = process.env.MONKTV_E2E_THEME as 'blue' | 'oled' | 'light' | undefined;
+/** The accent a run draws in (MONKTV_E2E_ACCENT=gold|blue|violet|green|rose|orange), like THEME. */
+export const ACCENT = process.env.MONKTV_E2E_ACCENT;
+const LOOK = `${THEME ? `-${THEME}` : ''}${ACCENT ? `-${ACCENT}` : ''}`;
 /** Once every animation that ends has ended (the skeleton pulse goes on): what a user sees when the screen rests. */
 export async function settle(page: Page): Promise<void> {
   await page.waitForFunction(
@@ -29,13 +32,13 @@ export async function settle(page: Page): Promise<void> {
     { timeout: 5000 },
   );
 }
-/** A screenshot named after the test (and the theme). `rest: false` takes it as it is, e.g. a skeleton or a splash. */
+/** A screenshot named after the test (and the theme and accent). `rest: false` takes it as it is, e.g. a skeleton or a splash. */
 export async function shot(page: Page, name: string, rest = true): Promise<void> {
   if (rest) {
     await settle(page);
     expect(await clippedRing(page), `the focus ring in ${name}`).toBeNull();
   }
-  await page.screenshot({ path: join(SHOTS, `e2e-${name}${THEME ? `-${THEME}` : ''}.png`) });
+  await page.screenshot({ path: join(SHOTS, `e2e-${name}${LOOK}.png`) });
 }
 
 /** Writes a value into the app's kv (IndexedDB 'monktv', JSON text); the app reads it at its next start. Before the
@@ -221,9 +224,11 @@ export async function openApp(page: Page, path = '/', { getStarted = false } = {
   }
   await page.goto(path);
   await expect(page.getByTestId('home-play')).toBeVisible();
-  if (THEME) {
+  if (THEME || ACCENT) {
     // Still a first run after the reload: no hero history, so Home shows the catalogue's #1 as without a theme.
-    await saveSettings(page, { theme: THEME }, ['app:home:heroes']);
+    await saveSettings(page, { ...(THEME ? { theme: THEME } : {}), ...(ACCENT ? { accent: ACCENT } : {}) }, [
+      'app:home:heroes',
+    ]);
     await expect(page.getByTestId('home-play')).toBeVisible();
   }
   // The billboard takes the focus once its title is known; a remote user sees the screen before pressing.
@@ -255,13 +260,8 @@ export async function press(page: Page, key: string, times = 1, gap = 160): Prom
  *  test id). What the user sees, not norigin's internal state. */
 export async function focusedTestId(page: Page): Promise<string | null> {
   return page.evaluate(() => {
-    // The ring is a child view with an accent border (the logo's orange; burnt orange in Light): its parent is the
-    // focused control.
-    const accents = ['rgb(247, 128, 42)', 'rgb(194, 65, 12)'];
-    const all = Array.from(document.querySelectorAll<HTMLElement>('div'));
-    const ring = all.find(
-      (d) => accents.indexOf(getComputedStyle(d).borderTopColor) >= 0 && getComputedStyle(d).position === 'absolute',
-    );
+    // The ring (ui/press.tsx Ring, test id "ring") is a child view of the focused control.
+    const ring = document.querySelector('[data-testid="ring"]');
     let el: HTMLElement | null = ring ? ring.parentElement : null;
     while (el && !el.getAttribute('data-testid')) el = el.parentElement;
     return el ? el.getAttribute('data-testid') : null;
@@ -272,10 +272,7 @@ export async function focusedTestId(page: Page): Promise<string | null> {
  *  control's test id and the cut sides, or null when the whole ring shows (or no ring does). */
 export async function clippedRing(page: Page): Promise<string | null> {
   return page.evaluate(() => {
-    const accents = ['rgb(247, 128, 42)', 'rgb(194, 65, 12)'];
-    const ring = Array.from(document.querySelectorAll<HTMLElement>('div')).find(
-      (d) => accents.indexOf(getComputedStyle(d).borderTopColor) >= 0 && getComputedStyle(d).position === 'absolute',
-    );
+    const ring = document.querySelector<HTMLElement>('[data-testid="ring"]');
     if (!ring) return null;
     const r = ring.getBoundingClientRect();
     let box = { top: 0, left: 0, bottom: innerHeight, right: innerWidth };

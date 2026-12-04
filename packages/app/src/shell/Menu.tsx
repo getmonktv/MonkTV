@@ -13,7 +13,20 @@ import { useStrings } from '../i18n';
 import { Icon } from '../ui/Icon';
 import { MotionView, useFrom } from '../ui/motion';
 import { Pressable, Ring, usePress } from '../ui/press';
-import { DOCK_EDGE, color, dim, fade, motion, useChrome, useUi, veil, type Chrome, type Ui } from '../ui/theme';
+import {
+  DOCK_EDGE,
+  color,
+  dim,
+  fade,
+  motion,
+  panelLight,
+  tint,
+  useChrome,
+  useUi,
+  veil,
+  type Chrome,
+  type Ui,
+} from '../ui/theme';
 import { Text } from '../ui/Text';
 import { SEARCH, SECTIONS, menuKey, phoneTabs, sectionOf, tabOf, type Section, type SectionId } from './sections';
 import { shellStrings } from './strings';
@@ -109,7 +122,8 @@ const RailItem = memo(function RailItem({
   const u = useUi();
   const onPress = useCallback(() => openSection(section), [section]);
   const { ref, focused, press } = usePress({ focusKey: menuKey(section.id), onPress });
-  const tint = focused || active ? color.bone : color.ash;
+  // The section shown: an accent pill with an accent bar at the rail's edge; the focus: a lighter pill and the ring.
+  const ink = active ? color.accent : focused ? color.bone : color.ash;
   const icon = u.px(34);
   return (
     <Pressable
@@ -126,13 +140,27 @@ const RailItem = memo(function RailItem({
         marginBottom: u.px(8),
         borderRadius: u.radius.pill,
         paddingLeft: (u.rail - u.px(36) - icon) / 2,
-        // The section shown keeps a pill, as Settings' tabs do; the focus adds the ring.
-        backgroundColor: focused ? veil(0.12) : active ? veil(0.1) : 'transparent',
+        // The section shown: an accent pill (as Settings' tabs); the focus adds a lighter pill and the ring.
+        backgroundColor: active ? tint(0.14) : focused ? veil(0.1) : 'transparent',
         width: open ? u.railOpen - u.px(36) : u.rail - u.px(36),
       }}
     >
-      <Icon name={section.icon} size={icon} color={tint} />
-      {open ? <RailLabel u={u} label={label} tint={tint} active={active} /> : null}
+      <Icon name={section.icon} size={icon} color={ink} />
+      {open ? <RailLabel u={u} label={label} tint={ink} active={active} /> : null}
+      {active ? (
+        <View
+          style={{
+            position: 'absolute',
+            left: -u.px(18),
+            top: height * 0.28,
+            bottom: height * 0.28,
+            width: u.px(4),
+            borderTopRightRadius: 999,
+            borderBottomRightRadius: 999,
+            backgroundColor: color.accent,
+          }}
+        />
+      ) : null}
       <Ring u={u} radius={u.radius.pill} on={focused} />
     </Pressable>
   );
@@ -147,7 +175,11 @@ function RailCover({ u, fade: w }: { u: Ui; fade: number }): ReactElement {
     >
       <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: dim(0.7) }} />
       <View
-        style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: u.railOpen, backgroundColor: fade(0.96) }}
+        style={[
+          { position: 'absolute', left: 0, top: 0, bottom: 0, width: u.railOpen, backgroundColor: fade(0.97) },
+          panelLight(),
+          { borderRightWidth: 1 },
+        ]}
       />
       <Gradient
         colors={[fade(0.96), fade(0)]}
@@ -224,7 +256,7 @@ function TabLabel({ s, on, size }: { s: Section; on: boolean; size: number }): R
       style={{
         fontSize: size,
         lineHeight: Math.round(size * 1.3),
-        color: on ? color.bone : color.ash,
+        color: on ? color.accent : color.ash,
         fontFamily: u.type.caption.fontFamily,
         fontWeight: on ? '700' : '500',
       }}
@@ -253,7 +285,7 @@ function SearchButton({ on, size, style }: { on: boolean; size: number; style?: 
           alignItems: 'center',
           justifyContent: 'center',
           borderWidth: 2,
-          borderColor: on ? color.bone : 'transparent',
+          borderColor: on ? color.accent : 'transparent',
         },
         style,
       ]}
@@ -302,7 +334,7 @@ function M3Tabs({ c, tab, inset }: { c: Chrome; tab: SectionId | undefined; inse
               }}
               {...(on ? { testID: 'tabs-indicator' } : {})}
             >
-              <Icon name={s.icon} size={24} color={on ? color.bone : color.ash} />
+              <Icon name={s.icon} size={24} color={on ? color.accent : color.ash} />
             </View>
             <View style={{ marginTop: 4 }}>
               <TabLabel s={s} on={on} size={12} />
@@ -341,6 +373,8 @@ function DockTabs({ c, tab, inset }: { c: Chrome; tab: SectionId | undefined; in
           flexDirection: 'row',
           borderRadius: h / 2,
           backgroundColor: c.colors.chrome,
+          borderWidth: 1,
+          borderColor: color.hairline,
           marginRight: 12,
         }}
       >
@@ -348,7 +382,7 @@ function DockTabs({ c, tab, inset }: { c: Chrome; tab: SectionId | undefined; in
           const on = s.id === tab;
           return (
             <TabButton key={s.id} s={s} on={on} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name={s.icon} size={22} color={on ? color.bone : color.ash} />
+              <Icon name={s.icon} size={22} color={on ? color.accent : color.ash} />
               <View style={{ marginTop: 3 }}>
                 <TabLabel s={s} on={on} size={11} />
               </View>

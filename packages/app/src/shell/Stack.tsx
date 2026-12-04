@@ -20,6 +20,7 @@ import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-naviga
 import { animation, platform } from '../platform';
 import { nav, PushedContext, type NavEntry } from '../nav';
 import { MotionView, enterOf, useFrom } from '../ui/motion';
+import { PageGlow } from '../ui/Glow';
 import { color, useUi } from '../ui/theme';
 import { menuOn, routes, type Route } from './routes';
 import { SCREEN_FOCUS, shownFrame, useFrame } from './screen';
@@ -133,6 +134,7 @@ export const Stack = memo(function Stack({
                   isTop && peek ? SHADOW : undefined,
                 ]}
               >
+                {route.video ? null : <PageGlow />}
                 <PushedContext.Provider value={e.key !== stack[0]!.key}>
                   <Suspense fallback={null}>
                     <ScreenSlot route={route} entry={e} top={isTop && shown} />

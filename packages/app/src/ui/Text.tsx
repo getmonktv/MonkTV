@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { Text as RNText, type TextProps } from 'react-native';
 import { usePalette, useUi, type TypeName } from './theme';
 
-export type Tone = 'bone' | 'ash' | 'ember' | 'ink';
+export type Tone = 'bone' | 'ash' | 'ember' | 'ink' | 'accent';
 
 export interface AppTextProps extends TextProps {
   variant?: TypeName;

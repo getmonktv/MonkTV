@@ -18,14 +18,14 @@ export function phonePage(form: PhoneForm): string {
 <meta name="referrer" content="no-referrer"><title>MonkTV</title>
 <style>
 :root{color-scheme:dark}
-body{margin:0;background:#0A1326;color:#EEF2F8;font:16px/1.4 -apple-system,system-ui,Roboto,sans-serif}
+body{margin:0;background:#0A1020;color:#F1F4F9;font:16px/1.4 -apple-system,system-ui,Roboto,sans-serif}
 main{max-width:520px;margin:0 auto;padding:24px 16px 40px}
 h1{font-size:22px;margin:0 0 6px}
-p{margin:0 0 20px;color:#97A6C0}
-label{display:block;font-size:14px;color:#97A6C0;margin:16px 0 6px}
-input{box-sizing:border-box;width:100%;padding:12px 14px;border:2px solid #15223D;border-radius:12px;background:#15223D;color:#EEF2F8;font-size:16px}
-input:focus{outline:none;border-color:#F7802A}
-button{box-sizing:border-box;width:100%;margin-top:24px;padding:14px;border:0;border-radius:12px;background:#F7802A;color:#0A1326;font-size:17px;font-weight:600}
+p{margin:0 0 20px;color:#9AA7BE}
+label{display:block;font-size:14px;color:#9AA7BE;margin:16px 0 6px}
+input{box-sizing:border-box;width:100%;padding:12px 14px;border:2px solid #1E2740;border-radius:14px;background:#151D31;color:#F1F4F9;font-size:16px}
+input:focus{outline:none;border-color:#E2B45C}
+button{box-sizing:border-box;width:100%;margin-top:24px;padding:14px;border:0;border-radius:999px;background:linear-gradient(#F0CD85,#E2B45C);color:#1C1405;font-size:17px;font-weight:600}
 button:disabled{opacity:.5}
 #msg{margin-top:16px;min-height:22px}
 .ok{color:#6CBDE9}.err{color:#F25F5C}

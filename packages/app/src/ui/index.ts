@@ -6,6 +6,13 @@ export {
   fade,
   dim,
   veil,
+  tint,
+  surface,
+  panelLight,
+  accentFill,
+  glow,
+  ACCENTS,
+  ACCENT_TONES,
   scheme,
   OnMedia,
   usePalette,
@@ -22,6 +29,7 @@ export {
   type Chrome,
   type Palette,
   type ThemeId,
+  type AccentId,
   type Ui,
   type Size,
   type TypeName,
@@ -71,5 +79,6 @@ export { Facts } from './Facts';
 export { Poster, posterOf, type PosterProps } from './Poster';
 export { HeroArt } from './HeroArt';
 export { FocusList, type FocusListProps } from './FocusList';
+export { PageGlow } from './Glow';
 export { Line, Switch, lineStyles, type LineProps } from './Line';
 export { EmptyState, type EmptyStateProps } from './EmptyState';

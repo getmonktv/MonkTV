@@ -80,7 +80,7 @@ const bars = themed((u: Ui) => ({
     backgroundColor: veil(0.25, media),
     overflow: 'hidden' as const,
   },
-  fill: { position: 'absolute' as const, left: 0, top: 0, bottom: 0, backgroundColor: media.sky },
+  fill: { position: 'absolute' as const, left: 0, top: 0, bottom: 0, backgroundColor: media.accent },
   knob: {
     position: 'absolute' as const,
     width: u.stacked ? 14 : u.px(22),

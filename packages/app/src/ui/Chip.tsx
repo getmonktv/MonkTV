@@ -1,8 +1,8 @@
-// A small pill of text. `plain` on stone surfaces, `outline` for tags, `strong` for what stands out among tags (last
-// used), `ember` for Live and errors.
+// A small pill of text. `plain` on surfaces, `outline` for tags (a hairline), `strong` for what stands out among tags
+// (last used: tinted with the accent at 15 %, accent text), `ember` for Live and errors.
 import { memo, type ReactElement } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
-import { ON_EMBER, usePalette, useUi, veil } from './theme';
+import { ON_EMBER, tint, usePalette, useUi, veil } from './theme';
 import { Text } from './Text';
 
 export type ChipTone = 'plain' | 'outline' | 'strong' | 'ember';
@@ -20,7 +20,7 @@ export const Chip = memo(function Chip({
 }): ReactElement {
   const u = useUi();
   const p = usePalette();
-  const line = tone === 'outline' || tone === 'strong';
+  const strong = tone === 'strong';
   return (
     <View
       testID={testID}
@@ -32,9 +32,16 @@ export const Chip = memo(function Chip({
           flexShrink: 0,
           paddingHorizontal: u.stacked ? 8 : u.px(14),
           borderRadius: u.radius.pill,
-          backgroundColor: tone === 'ember' ? p.emberFill : line ? 'transparent' : veil(0.1, p),
-          borderWidth: line ? 1 : 0,
-          borderColor: tone === 'strong' ? p.bone : veil(0.3, p),
+          backgroundColor:
+            tone === 'ember'
+              ? p.emberFill
+              : strong
+                ? tint(0.15, p)
+                : tone === 'outline'
+                  ? 'transparent'
+                  : veil(0.08, p),
+          borderWidth: tone === 'ember' ? 0 : 1,
+          borderColor: strong ? tint(0.4, p) : tone === 'outline' ? veil(0.22, p) : veil(0.08, p),
         },
         style,
       ]}
@@ -43,7 +50,10 @@ export const Chip = memo(function Chip({
         variant="caption"
         numberOfLines={1}
         tone={tone === 'outline' ? 'ash' : 'bone'}
-        style={[{ lineHeight: u.chip - 2 }, tone === 'ember' ? { color: ON_EMBER } : null]}
+        style={[
+          { lineHeight: u.chip - 2, fontWeight: '600' },
+          tone === 'ember' ? { color: ON_EMBER } : strong ? { color: p.accent } : null,
+        ]}
       >
         {label}
       </Text>

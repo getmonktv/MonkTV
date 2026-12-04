@@ -12,7 +12,7 @@ import { platform } from '../platform';
 import { shellStrings } from '../shell/strings';
 import { IconButton } from './IconButton';
 import { RevealContext, Ring, setFocus, usePress, type Measurable } from './press';
-import { color, scheme, themed, useUi, veil } from './theme';
+import { color, scheme, surface, themed, tint, useUi } from './theme';
 import { Text } from './Text';
 import { toast } from './Toast';
 
@@ -22,9 +22,10 @@ const styles = themed((u) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     borderRadius: u.radius.panel,
-    backgroundColor: color.stone,
+    ...surface(color, true),
     minHeight: u.button,
   },
+  typing: { backgroundColor: color.cardFocus, borderColor: tint(0.6) },
   input: {
     ...u.type.body,
     color: color.bone,
@@ -123,7 +124,7 @@ export function TextField(p: TextFieldProps): ReactElement {
           {p.label}
         </Text>
       )}
-      <View style={[st.box, open ? { backgroundColor: veil(0.1) } : null]}>
+      <View style={[st.box, open ? st.typing : null]}>
         <TextInput
           ref={input}
           testID={p.testID}
