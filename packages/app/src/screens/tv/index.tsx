@@ -648,7 +648,8 @@ export default function TvScreen({ params, saved, save }: ScreenProps<TvParams, 
     const at = k ? rows.findIndex((r) => r.key === k) : -1;
     if (at < 0) return;
     pending.current = undefined;
-    if (wide) focusRow(at);
+    // After the search panel gave the focus back to the drawer's entry it was opened from (gone with the drawer).
+    if (wide) requestAnimationFrame(() => focusRow(at));
     else {
       store.setState({ pos: at });
       reveal(at);
