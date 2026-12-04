@@ -1,6 +1,6 @@
-// Touch gestures (phones, tablets, touch browsers): the player's taps, double taps, held finger and vertical slides on
-// one view, and a sideways drag over a vertical list (the Guide's time). Only touch builds import this file: Tizen,
-// webOS and native TV builds carry none of it.
+// Touch gestures (phones, tablets, touch browsers): the player's taps, double taps, held finger, vertical slides and
+// sideways drags (scrubbing) on one view, and a sideways drag over a vertical list (the Guide's time). Only touch builds
+// import this file: Tizen, webOS and native TV builds carry none of it.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Platform as RN } from 'react-native';
 import type { DragX, DragXOptions, GestureOptions } from './types';
@@ -20,6 +20,7 @@ export function createGestures(get: () => GestureOptions) {
   let moved = false;
   let held: boolean | undefined; // undefined: not held; false: the hold was refused
   let sliding = false;
+  let scrubbing = false;
   let lastTap = 0;
   let streak = false;
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
@@ -28,15 +29,16 @@ export function createGestures(get: () => GestureOptions) {
     if (holdTimer !== undefined) clearTimeout(holdTimer);
     holdTimer = undefined;
   };
-  const end = (): void => {
+  const end = (commit: boolean): void => {
     clearHold();
     if (held) get().onHoldEnd();
     else if (sliding) get().onSlideEnd();
+    else if (scrubbing) get().onScrubEnd(commit);
   };
   return {
     down(x: number): void {
       x0 = x;
-      moved = sliding = false;
+      moved = sliding = scrubbing = false;
       held = undefined;
       clearHold();
       holdTimer = setTimeout(() => {
@@ -45,9 +47,15 @@ export function createGestures(get: () => GestureOptions) {
       }, HOLD_MS);
     },
     move(dx: number, dy: number): void {
-      // A held finger stays held; a refused hold is no hold, so the finger can still slide.
-      if (held || moved) {
+      // A held finger stays held (and reports how far it moved up or down); a refused hold is no hold, so the finger
+      // can still slide.
+      if (held) {
+        get().onHoldSlide(-dy / Math.max(1, get().height));
+        return;
+      }
+      if (moved) {
         if (sliding) get().onSlide(-dy / Math.max(1, get().height));
+        else if (scrubbing) get().onScrub(dx / Math.max(1, get().width));
         return;
       }
       if (Math.abs(dx) <= SLOP && Math.abs(dy) <= SLOP) return;
@@ -56,11 +64,14 @@ export function createGestures(get: () => GestureOptions) {
       if (Math.abs(dy) > Math.abs(dx)) {
         sliding = get().onSlideStart(x0 < get().width / 2 ? 'left' : 'right');
         if (sliding) get().onSlide(-dy / Math.max(1, get().height));
+      } else {
+        scrubbing = get().onScrubStart();
+        if (scrubbing) get().onScrub(dx / Math.max(1, get().width));
       }
     },
     up(): void {
       const tap = !moved && held === undefined;
-      end();
+      end(true);
       if (!tap) return;
       const now = Date.now();
       const quick = now - lastTap < DOUBLE_TAP_MS;
@@ -85,9 +96,9 @@ export function createGestures(get: () => GestureOptions) {
     /** The system took the touch: no tap. */
     cancel(): void {
       moved = true;
-      end();
+      end(false);
       held = undefined;
-      sliding = false;
+      sliding = scrubbing = false;
     },
     dispose(): void {
       clearHold();

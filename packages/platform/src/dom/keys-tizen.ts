@@ -2,7 +2,16 @@
 import { MEDIA_NAMES, NAV_CODES, NAV_NAMES, TV_CODES, type KeyMap } from './keys';
 
 export const TIZEN_KEYS: KeyMap = {
-  codes: { ...NAV_CODES, ...TV_CODES, 10009: 'back', 427: 'chup', 428: 'chdown', 10252: 'playpause' },
+  codes: {
+    ...NAV_CODES,
+    ...TV_CODES,
+    10009: 'back',
+    427: 'chup',
+    428: 'chdown',
+    10252: 'playpause',
+    10233: 'next',
+    10232: 'prev',
+  },
   names: { ...NAV_NAMES, ...MEDIA_NAMES, XF86Back: 'back', Info: 'info', Guide: 'guide' },
 };
 
@@ -28,4 +37,6 @@ export const TIZEN_REGISTER = [
   'MediaFastForward',
   'MediaRewind',
   'MediaStop',
+  'MediaTrackNext',
+  'MediaTrackPrevious',
 ];

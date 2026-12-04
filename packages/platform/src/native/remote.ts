@@ -21,6 +21,8 @@ const NAMES: Readonly<Record<string, Key>> = {
   stop: 'stop',
   fastForward: 'ff',
   rewind: 'rw',
+  next: 'next',
+  previous: 'prev',
   channelUp: 'chup',
   channelDown: 'chdown',
   info: 'info',

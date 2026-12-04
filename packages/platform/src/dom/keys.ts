@@ -23,6 +23,8 @@ export const MEDIA_NAMES: Record<string, Key> = {
   MediaStop: 'stop',
   MediaFastForward: 'ff',
   MediaRewind: 'rw',
+  MediaTrackNext: 'next',
+  MediaTrackPrevious: 'prev',
   ChannelUp: 'chup',
   ChannelDown: 'chdown',
   PageUp: 'chup',

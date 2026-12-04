@@ -186,12 +186,20 @@ export interface GestureOptions {
   onDoubleTap(x: number): void;
   /** The finger rested 500 ms without moving. True takes it: `onHoldEnd` when it lifts. */
   onHold(): boolean;
+  /** A held finger moved: its distance from where it started, as a fraction of the height; up is positive. */
+  onHoldSlide(d: number): void;
   onHoldEnd(): void;
   /** A vertical drag began on that side. True takes it: `onSlide` as it moves, `onSlideEnd` when it lifts. */
   onSlideStart(side: 'left' | 'right'): boolean;
   /** Distance from where it started, as a fraction of the height; up is positive. */
   onSlide(d: number): void;
   onSlideEnd(): void;
+  /** A horizontal drag began. True takes it: `onScrub` as it moves, `onScrubEnd` when it lifts (false: the system took
+   *  the touch, nothing to commit). */
+  onScrubStart(): boolean;
+  /** Distance from where it started, as a fraction of the width; right is positive. */
+  onScrub(d: number): void;
+  onScrubEnd(commit: boolean): void;
 }
 
 /** A sideways drag over a list that scrolls up and down (the Guide's time, `Platform.useDragX`). The direction is decided
@@ -240,6 +248,8 @@ export type Key =
   | 'stop'
   | 'ff'
   | 'rw'
+  | 'next'
+  | 'prev'
   | 'chup'
   | 'chdown'
   | 'info'
