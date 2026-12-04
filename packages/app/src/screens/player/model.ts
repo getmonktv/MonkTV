@@ -1,4 +1,4 @@
-// The player's rules that need no React: seeking with the remote, the error screen's actions, the end of a file.
+// The player's rules that need no React: seeking with the remote, the error screen's actions, the Up Next countdown.
 //
 // Seeking with the remote. Presses add to a target that only the screen shows; one seek goes to the player once the
 // keys rest or the key is let go, so a burst of presses costs one seek (a seek may be a close and a reopen). A held key
@@ -151,9 +151,56 @@ export function actionsFor(message: string, can: { other: boolean; retry: boolea
   return out;
 }
 
-/** The next episode is offered this close to the end (seconds), or in the last 3 %. */
-export const NEAR_END_S = 45;
+// ── Up Next ──
+// The card that offers the next episode. It opens when an episode ends ('ended'); a later "credits started" signal opens
+// the same card before the end ('credits'), over the credits that go on playing. Back there hides it and the episode
+// plays on; at the end it leaves for the title page.
 
-export function nearEnd(position: number, duration: number): boolean {
-  return duration > 0 && (duration - position <= NEAR_END_S || position / duration >= 0.97);
+export type UpNextReason = 'ended' | 'credits';
+
+/** Seconds the card counts down before the next episode plays (with Settings › Play the next episode on). */
+export const UP_NEXT_S = 10;
+
+export interface CountdownDeps {
+  seconds: number;
+  /** Seconds left: at once, then at every whole second. */
+  onTick(left: number): void;
+  /** Reached 0: once, and never after stop(). */
+  onDone(): void;
+  now?(): number;
+  setTimer?(f: () => void, ms: number): unknown;
+  clearTimer?(t: unknown): void;
+}
+
+/** Counts to a deadline, not in ticks: a late timer (a slow TV, a throttled tab) skips seconds instead of stretching
+ *  them. One timer at a time, none after the end or stop(). */
+export function createCountdown(d: CountdownDeps): { stop(): void } {
+  const now = d.now ?? (() => Date.now());
+  const setTimer = d.setTimer ?? ((f: () => void, ms: number) => setTimeout(f, ms));
+  const clearTimer = d.clearTimer ?? ((t: unknown) => clearTimeout(t as ReturnType<typeof setTimeout>));
+  const end = now() + d.seconds * 1000;
+  let timer: unknown;
+  let over = false;
+  const tick = (): void => {
+    timer = undefined;
+    if (over) return;
+    const ms = end - now();
+    if (ms <= 0) {
+      over = true;
+      d.onDone();
+      return;
+    }
+    const left = Math.ceil(ms / 1000);
+    d.onTick(left);
+    // Wake when the shown second changes.
+    timer = setTimer(tick, ms - (left - 1) * 1000);
+  };
+  tick();
+  return {
+    stop() {
+      over = true;
+      if (timer !== undefined) clearTimer(timer);
+      timer = undefined;
+    },
+  };
 }

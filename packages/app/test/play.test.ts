@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Title } from '@monktv/catalog';
+import type { Catalog, Episode, Title } from '@monktv/catalog';
 import { StreamError } from '@monktv/player/types';
 import type { FailReason, OpenResult, Playback, PlaybackState, Stream } from '@monktv/player/types';
 import type {
@@ -313,6 +313,29 @@ describe('play controller: title walk', () => {
     find.release('a');
     await again;
     expect(playback.opened[1]!.startAt).toBeUndefined();
+  });
+
+  it('the next episode: in the season, else the first of the next one, with its name and still; none after the last', async () => {
+    const a = source('a');
+    const seasons: Record<number, Episode[]> = {
+      1: [
+        { season: 1, episode: 1, name: 'Pilot' },
+        { season: 1, episode: 2, name: 'Second', still: 'https://img/s2.jpg' },
+      ],
+      2: [
+        { season: 2, episode: 0, name: 'Special' },
+        { season: 2, episode: 1, name: 'Back' },
+      ],
+    };
+    const catalog = { episodes: async (_id: string, n: number) => seasons[n] ?? [] } as unknown as Catalog;
+    const { ctl } = setup([a], {}, {}, { catalog: () => catalog });
+    const series: Title = { id: 'tmdb:tv:1', type: 'series', name: 'Show', tmdb: 1 };
+    await ctl.playCandidate(a, cand('e1'), series, { season: 1, episode: 1 });
+    expect(await ctl.nextEpisode()).toEqual({ season: 1, episode: 2, name: 'Second', still: 'https://img/s2.jpg' });
+    await ctl.playCandidate(a, cand('e2'), series, { season: 1, episode: 2 });
+    expect(await ctl.nextEpisode()).toEqual({ season: 2, episode: 1, name: 'Back' });
+    await ctl.playCandidate(a, cand('e3'), series, { season: 2, episode: 1 });
+    expect(await ctl.nextEpisode()).toBeUndefined();
   });
 
   it('prefers the last source and release group for the next episode', async () => {

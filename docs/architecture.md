@@ -66,6 +66,13 @@ Only by **package export conditions**, never by runtime checks on the platform o
   title or episode (`tmdb:movie:603`, `tmdb:tv:1399:2:5`) or channel (`live:<source>:<channel>`), and keeps a small
   title snapshot so Home renders without catalog requests.
 - **Next episode**: catalog seasons and episodes, then `findAll` for the next one, preferring the last source and group.
+  An episode that ends with a next one shows the Up Next card in place of the HUD (its code, name and still, else the
+  show's backdrop): Play now (focused; OK or a tap), or a 10 s countdown (off with Settings › Play the next episode),
+  plays it through `playNext`, the normal play path, so the ended stream is closed before the next opens; nothing is
+  searched or opened before. Back or Cancel leaves for the show's title page. The countdown runs to a deadline, only
+  while the card is mounted and the app is shown (a hidden app starts it again). A "credits started" signal (not built
+  yet) opens the same card early with `offerNext('credits')`; there Back hides it and the episode plays on. After the
+  last episode, and after a film, the player leaves.
 - **Adult content** is hidden unless the user shows it (behind an optional PIN, locked again at every start): Xtream
   and Stalker flags, playlist groups or channels named so (`m3u/parse.ts` ADULT_RE), and Stremio add-ons whose
   manifest says so (`Source.adult()`, left out of `sources.enabled()`).

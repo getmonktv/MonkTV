@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { REST_MS, STEP_MS, actionsFor, clock, createSeeker, nearEnd, stepFor } from './model';
+import { describe, expect, it, vi } from 'vitest';
+import { REST_MS, STEP_MS, actionsFor, clock, createCountdown, createSeeker, stepFor } from './model';
 
 function fakeSeeker() {
   let t = 0;
@@ -113,9 +113,72 @@ describe('helpers', () => {
     expect(clock(5)).toBe('0:05');
     expect(clock(3723)).toBe('1:02:03');
   });
-  it('knows the end', () => {
-    expect(nearEnd(2600, 2640)).toBe(true);
-    expect(nearEnd(1000, 2640)).toBe(false);
-    expect(nearEnd(10, 0)).toBe(false);
+});
+
+describe('Up Next countdown', () => {
+  /** A clock and timers the test moves by hand. */
+  function fake() {
+    let t = 0;
+    const timers = new Map<number, { at: number; f: () => void }>();
+    let id = 0;
+    return {
+      now: () => t,
+      setTimer: (f: () => void, ms: number) => {
+        timers.set(++id, { at: t + ms, f });
+        return id;
+      },
+      clearTimer: (x: unknown) => void timers.delete(x as number),
+      pending: () => timers.size,
+      /** Moves the clock to `to`; with `late`, timers fire only then (a busy TV), once each. */
+      advance(to: number, late = false) {
+        for (;;) {
+          const due = [...timers.entries()].filter(([, x]) => x.at <= to).sort((a, b) => a[1].at - b[1].at)[0];
+          if (!due) break;
+          timers.delete(due[0]);
+          t = late ? to : due[1].at;
+          due[1].f();
+        }
+        t = to;
+      },
+    };
+  }
+
+  it('shows every second from 10 and plays once at 0', () => {
+    const c = fake();
+    const ticks: number[] = [];
+    const done = vi.fn();
+    createCountdown({ seconds: 10, onTick: (n) => ticks.push(n), onDone: done, ...c });
+    c.advance(9_999);
+    expect(ticks).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    expect(done).not.toHaveBeenCalled();
+    c.advance(10_000);
+    expect(done).toHaveBeenCalledTimes(1);
+    c.advance(60_000);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(c.pending()).toBe(0);
+  });
+
+  it('a late timer skips seconds instead of stretching them', () => {
+    const c = fake();
+    const ticks: number[] = [];
+    const done = vi.fn();
+    createCountdown({ seconds: 10, onTick: (n) => ticks.push(n), onDone: done, ...c });
+    c.advance(6_500, true);
+    expect(ticks).toEqual([10, 4]);
+    c.advance(12_000, true);
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it('stop: no tick, no play, no timer left', () => {
+    const c = fake();
+    const ticks: number[] = [];
+    const done = vi.fn();
+    const cd = createCountdown({ seconds: 10, onTick: (n) => ticks.push(n), onDone: done, ...c });
+    c.advance(3_000);
+    cd.stop();
+    expect(c.pending()).toBe(0);
+    c.advance(20_000);
+    expect(ticks).toEqual([10, 9, 8, 7]);
+    expect(done).not.toHaveBeenCalled();
   });
 });

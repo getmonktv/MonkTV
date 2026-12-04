@@ -2,7 +2,7 @@
 // opens one candidate at a time, asks the user before opening on an account that looks full, coalesces CH± and recall
 // presses into one open, and saves progress while something plays.
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { Catalog, Title, TitleDetail } from '@monktv/catalog';
+import type { Catalog, Episode, Title, TitleDetail } from '@monktv/catalog';
 import { StreamError } from '@monktv/player/types';
 import type { FailReason, Format, OpenResult, Playback, PlaybackState, Stream, Support } from '@monktv/player/types';
 import type {
@@ -92,6 +92,12 @@ export interface EpisodeRef {
   episode: number;
 }
 
+/** The episode after the one playing, with the catalog's name and still for the Up Next card. */
+export interface NextEpisode extends EpisodeRef {
+  name?: string;
+  still?: string;
+}
+
 export interface PlayDeps {
   playback: Pick<Playback, 'open' | 'close' | 'state' | 'subscribe'>;
   support(format: Format): Support;
@@ -145,9 +151,10 @@ export interface PlayController extends StoreApi<PlayState> {
   /** What the UI says for a failure the player reported by itself (a drop, the gate's reopen): 'refused' from a source
    *  with a stream limit becomes 'refused-shared'. */
   message(reason: FailReason): PlayMessage;
-  /** The episode after the one playing, from the catalog. */
-  nextEpisode(): Promise<EpisodeRef | undefined>;
-  /** Plays the next episode, preferring the last source and release group. */
+  /** The episode after the one playing, from the catalog (metadata only: nothing is searched or opened). */
+  nextEpisode(): Promise<NextEpisode | undefined>;
+  /** Plays the next episode, preferring the last source and release group: the normal play path, so the stream that
+   *  played is closed before the next one opens. */
   playNext(): Promise<PlayOutcome>;
   stop(): Promise<void>;
   clearFailure(): void;
@@ -570,17 +577,24 @@ export function createPlayController(d: PlayDeps): PlayController {
     }
   });
 
-  async function nextEpisode(): Promise<EpisodeRef | undefined> {
+  async function nextEpisode(): Promise<NextEpisode | undefined> {
     const p = store.getState().playing;
     const catalog = d.catalog?.();
     if (!p || p.kind !== 'title' || p.season === undefined || p.episode === undefined || !catalog) return undefined;
     const signal = new AbortController().signal;
+    const of = (e: Episode): NextEpisode => ({
+      season: e.season,
+      episode: e.episode,
+      ...(e.name ? { name: e.name } : {}),
+      ...(e.still ? { still: e.still } : {}),
+    });
     try {
       const eps = await catalog.episodes(p.title.id, p.season, signal);
-      if (eps.some((e) => e.episode === p.episode! + 1)) return { season: p.season, episode: p.episode + 1 };
+      const same = eps.find((e) => e.episode === p.episode! + 1);
+      if (same) return of({ ...same, season: p.season });
       const next = await catalog.episodes(p.title.id, p.season + 1, signal);
       const first = next.filter((e) => e.episode > 0).sort((a, b) => a.episode - b.episode)[0];
-      return first ? { season: p.season + 1, episode: first.episode } : undefined;
+      return first ? of({ ...first, season: p.season + 1 }) : undefined;
     } catch {
       return undefined;
     }

@@ -1,5 +1,6 @@
 // The player as a user meets it when a stream misbehaves or brings its own subtitles: a live channel that stops sending
-// (a stuck panel), and a Jellyfin film with a subtitle file on the server. At 1920×1080, against the mocks.
+// (a stuck panel), and a Jellyfin film with a subtitle file on the server; the Up Next card at the end of an episode, by
+// remote and by touch. At 1920×1080 (390×844 and 844×390 for @phone), against the mocks.
 import { expect, test, type Page } from '@playwright/test';
 import {
   addPanel,
@@ -8,7 +9,9 @@ import {
   focusedTestId,
   openApp,
   openSection,
+  press,
   resetStats,
+  saveSettings,
   shot,
   stats,
 } from './helpers';
@@ -146,4 +149,192 @@ test('a Jellyfin film: its subtitle file is listed, fetched only when picked, an
   await page.waitForTimeout(600);
   await shot(page, 'player-jellyfin-subtitle');
   expect((await jf()).subtitle).toBe(1); // fetched once
+});
+
+// ── Up Next ──
+// The panel's episodes are the 20 s fixture: the test jumps the <video> to its last second instead of waiting.
+
+/** Opens the first series' first episode from its title page and waits for the picture. `keys`: on the title page
+ *  the remote goes down to the episode and presses OK. */
+async function playFirstEpisode(page: Page, keys = false): Promise<void> {
+  await page.getByTestId('menu-series').click();
+  await page.getByTestId('browse-cell-0').click();
+  await expect(page.getByTestId('screen-title')).toBeVisible();
+  await expect(page.getByTestId('title-ep-0')).toBeVisible({ timeout: 30_000 });
+  if (keys) {
+    await page.waitForTimeout(700);
+    for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'title-ep-0'; i++) await press(page, 'ArrowDown', 1, 400);
+    expect(await focusedTestId(page)).toBe('title-ep-0');
+    await press(page, 'Enter', 1, 0);
+  } else await page.getByTestId('title-ep-0').click();
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+  await expectVideoPlays(page, 1);
+}
+
+/** Jumps to the last second of what plays and waits for the Up Next card. Returns the next episode's "S1 E2" code. */
+async function endEpisode(page: Page): Promise<string> {
+  await page.evaluate(() => {
+    const v = document.querySelector('video')!;
+    v.currentTime = Math.max(0, v.duration - 0.5);
+  });
+  await expect(page.getByTestId('player-upnext')).toBeVisible({ timeout: 15_000 });
+  const name = (await page.getByTestId('player-upnext-name').textContent())!;
+  const code = /^S\d+ E\d+/.exec(name);
+  expect(code).not.toBeNull();
+  return code![0];
+}
+
+/** The player shows `code` as the episode that plays, and the picture moves. */
+async function expectEpisode(page: Page, code: string): Promise<void> {
+  await expect(page.getByTestId('player-upnext')).toHaveCount(0);
+  await expect(page.getByTestId('player-episode')).toContainText(code, { timeout: 30_000 });
+  await expectVideoPlays(page, 1);
+}
+
+test('Up Next by remote: the card counts down and plays the next episode at 0, OK plays it at once, Back returns to the title page; none after the last episode', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await openApp(page);
+  await resetStats();
+  await addPanel(page);
+  // The mock's first series has two episodes.
+  await playFirstEpisode(page, true);
+  // The end: the card, with Play now focused (no key spent on showing the HUD), counting from 10.
+  const second = await endEpisode(page);
+  const shownAt = Date.now();
+  await expect.poll(() => focusedTestId(page)).toBe('player-upnext-play');
+  await expect(page.getByTestId('player-upnext-countdown')).toHaveText(/^Starts in (10|9) s$/);
+  await expect(page.getByTestId('player-upnext')).toContainText('Next episode');
+  await expect(page.getByTestId('player-hud')).toHaveCount(0);
+  await page.waitForTimeout(400);
+  await shot(page, 'player-upnext');
+  await expect(page.getByTestId('player-upnext-countdown')).toHaveText('Starts in 7 s', { timeout: 5000 });
+  // At 0 it plays, never before.
+  const opens = (await stats()).streamOpens;
+  await expectEpisode(page, second);
+  expect(Date.now() - shownAt).toBeGreaterThan(9_000);
+  expect((await stats()).streamOpens).toBe(opens + 1);
+  // The last episode: no card, back to the title page.
+  await page.evaluate(() => {
+    const v = document.querySelector('video')!;
+    v.currentTime = Math.max(0, v.duration - 0.5);
+  });
+  await expect(page.getByTestId('screen-title')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('screen-player')).toHaveCount(0);
+
+  // OK on the card plays at once.
+  await page.getByTestId('title-ep-0').click();
+  await expectVideoPlays(page, 1);
+  await endEpisode(page);
+  await expect.poll(() => focusedTestId(page)).toBe('player-upnext-play');
+  const okAt = Date.now();
+  await press(page, 'Enter', 1, 0);
+  await expectEpisode(page, second);
+  expect(Date.now() - okAt).toBeLessThan(8_000);
+  await press(page, 'Escape', 1, 300);
+  if (await page.getByTestId('screen-player').count()) await press(page, 'Escape', 1, 300);
+  await expect(page.getByTestId('screen-title')).toBeVisible();
+
+  // Back cancels: the title page, and nothing plays later.
+  await page.getByTestId('title-ep-0').click();
+  await expectVideoPlays(page, 1);
+  await endEpisode(page);
+  await expect.poll(() => focusedTestId(page)).toBe('player-upnext-play');
+  // Right moves to Cancel and stays on the card (it holds the remote).
+  await press(page, 'ArrowRight', 1, 300);
+  expect(await focusedTestId(page)).toBe('player-upnext-cancel');
+  await press(page, 'ArrowRight', 1, 300);
+  expect(await focusedTestId(page)).toBe('player-upnext-cancel');
+  await press(page, 'Escape', 1, 0);
+  await expect(page.getByTestId('screen-title')).toBeVisible();
+  await expect(page.getByTestId('screen-player')).toHaveCount(0);
+  const after = (await stats()).streamOpens;
+  await page.waitForTimeout(11_000);
+  await expect(page.getByTestId('screen-player')).toHaveCount(0);
+  await expect(page.getByTestId('screen-title')).toBeVisible();
+  const s = await stats();
+  expect(s.streamOpens).toBe(after);
+  expect(s.inFlight.streams).toBe(0);
+  expect(s.maxStreams).toBeLessThanOrEqual(1);
+  await shot(page, 'player-upnext-cancelled');
+});
+
+test('Up Next with "Play the next episode" off: no countdown, the card waits for OK', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openApp(page);
+  await addPanel(page);
+  await saveSettings(page, { autoplayNext: false });
+  await playFirstEpisode(page, true);
+  const second = await endEpisode(page);
+  await expect(page.getByTestId('player-upnext-countdown')).toHaveCount(0);
+  await page.waitForTimeout(400);
+  await shot(page, 'player-upnext-no-countdown');
+  await page.waitForTimeout(11_000);
+  await expect(page.getByTestId('player-upnext')).toBeVisible();
+  await expect.poll(() => focusedTestId(page)).toBe('player-upnext-play');
+  await press(page, 'Enter', 1, 0);
+  await expectEpisode(page, second);
+  expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
+});
+
+test.describe('Up Next on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('@phone Up Next by touch: Play now plays the next episode', async ({ page }) => {
+    // WebKit's <video> cannot play the panel's MP4 on its own (app.spec.ts 9): Chromium only.
+    test.skip(test.info().project.name === 'webkit-iphone', 'Safari on the web refuses the progressive file');
+    test.setTimeout(120_000);
+    await openApp(page);
+    await resetStats();
+    await addPanel(page);
+    await playFirstEpisode(page);
+    const second = await endEpisode(page);
+    await page.waitForTimeout(400);
+    await shot(page, 'player-upnext-phone');
+    await page.getByTestId('player-upnext-play').tap();
+    await expectEpisode(page, second);
+    expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
+  });
+
+  test('@phone on its side, Cancel on the card returns to the title page and nothing plays later', async ({ page }) => {
+    test.skip(test.info().project.name === 'webkit-iphone', 'Safari on the web refuses the progressive file');
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await openApp(page);
+    await resetStats();
+    await addPanel(page);
+    await playFirstEpisode(page);
+    await endEpisode(page);
+    await page.waitForTimeout(400);
+    const card = (await page.getByTestId('player-upnext').boundingBox())!;
+    expect(card.y + card.height).toBeLessThanOrEqual(390);
+    expect(card.x + card.width).toBeLessThanOrEqual(844);
+    await shot(page, 'player-upnext-landscape');
+    await page.getByTestId('player-upnext-cancel').tap();
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await page.waitForTimeout(11_000);
+    await expect(page.getByTestId('screen-player')).toHaveCount(0);
+    const s = await stats();
+    expect(s.inFlight.streams).toBe(0);
+    expect(s.maxStreams).toBeLessThanOrEqual(1);
+  });
+});
+
+test('no Up Next after a film: its end goes back to its title page', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openApp(page);
+  await addPanel(page);
+  await page.getByTestId('menu-home').click();
+  await page.getByTestId('home-info').click();
+  await expect(page.getByTestId('screen-title')).toBeVisible();
+  await page.getByTestId('title-play').click();
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+  await expectVideoPlays(page, 1);
+  await page.evaluate(() => {
+    const v = document.querySelector('video')!;
+    v.currentTime = Math.max(0, v.duration - 0.5);
+  });
+  await expect(page.getByTestId('screen-title')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('player-upnext')).toHaveCount(0);
 });

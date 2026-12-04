@@ -13,7 +13,11 @@ export interface PlayerStrings {
   audio: string;
   subtitles: string;
   off: string;
+  /** The Up Next card: its heading, its buttons and its countdown ({n} seconds). */
   next: string;
+  playNow: string;
+  cancel: string;
+  startsIn: string;
   back: string;
   live: string;
   episode: string;
@@ -49,6 +53,9 @@ export const strings: Dict<PlayerStrings> = {
     subtitles: 'Subtitles',
     off: 'Off',
     next: 'Next episode',
+    playNow: 'Play now',
+    cancel: 'Cancel',
+    startsIn: 'Starts in {n} s',
     back: 'Back',
     live: 'Live',
     episode: 'S{s} E{e}',
@@ -124,6 +131,9 @@ export const strings: Dict<PlayerStrings> = {
     subtitles: 'Sottotitoli',
     off: 'Disattivati',
     next: 'Prossimo episodio',
+    playNow: 'Riproduci ora',
+    cancel: 'Annulla',
+    startsIn: 'Inizia tra {n} s',
     back: 'Indietro',
     live: 'Diretta',
     episode: 'S{s} E{e}',

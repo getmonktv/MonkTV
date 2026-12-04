@@ -2,11 +2,14 @@
 // position and seek with Left/Right (presses add up and go out as one seek once the keys rest; a held key takes bigger
 // steps); channels show their programme and zap with Up/Down and CH± (on touch ⌃ ⌄, and ↺ for the previous channel),
 // never seek; digits pick a channel by number and '0' alone the previous one. The HUD hides after 4 s without a key,
-// except while paused, opening, waiting for the stream, failed, near the next episode or with the sheet open.
+// except while paused, opening, waiting for the stream, failed or with the sheet open.
 // Keys come here before norigin: the hidden HUD takes every key (the first one shows it), the bar keeps Left/Right for
 // seeking, and the buttons move with norigin. The tracks sheet is modal (CH± goes through it over a channel). Back:
 // typed digits, then the HUD, then the screen: the stream stops, unless a channel goes back to a screen that shows video
 // (Live and the Guide keep it in their preview).
+// An episode that ends with a next one shows the Up Next card in place of the HUD (`offerNext`, model.ts): Play now, a
+// 10 s countdown or OK plays it through playNext (the normal path: the old stream closes before the next opens); Back
+// or Cancel leaves for the title page. A "credits started" signal can open the same card before the end.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
@@ -14,7 +17,7 @@ import { channelLabel, type Guide, type Programme } from '@monktv/sources';
 import { formatTime, useLang, useStrings } from '../../i18n';
 import type { Key, KeyEvent } from '@monktv/platform/types';
 import { nav, shownStack, useKey, type Params } from '../../nav';
-import { player, usePlay, usePlayback, useWaiting, playback, type EpisodeRef, type Playing } from '../../play';
+import { player, usePlay, usePlayback, useWaiting, playback, type NextEpisode, type Playing } from '../../play';
 import { platform, Gradient } from '../../platform';
 import { routes } from '../../shell/routes';
 import { openSettings } from '../../shell/sections';
@@ -38,8 +41,8 @@ import {
   toast,
   useChrome,
 } from '../../ui';
-import { Position, TrackSheet, useHasTracks } from './Hud';
-import { actionsFor, createSeeker, nearEnd, type FailAction } from './model';
+import { Position, TrackSheet, UP_NEXT_PLAY, UpNext, useHasTracks } from './Hud';
+import { actionsFor, createSeeker, type FailAction, type UpNextReason } from './model';
 import { strings, type PlayerStrings } from './strings';
 
 const HUD_MS = 4000;
@@ -48,7 +51,6 @@ const REVEAL_TAP_MS = 350;
 const BAR = 'player-bar';
 const PLAYPAUSE = 'player-playpause';
 const TRACKS = 'player-tracks';
-const NEXT = 'player-next';
 
 /** Focuses `key` as soon as it exists (a few frames at most). */
 function focusSoon(key: string): void {
@@ -158,7 +160,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const waiting = useWaiting(status === 'buffering' && !working);
 
   // ── The next episode ──
-  const [next, setNext] = useState<{ key: string; ep: EpisodeRef | undefined } | undefined>();
+  const [next, setNext] = useState<{ key: string; ep: NextEpisode | undefined } | undefined>();
   const [epName, setEpName] = useState<{ key: string; name: string } | undefined>();
   const userKey = playing?.userKey;
   useEffect(() => {
@@ -187,13 +189,32 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     };
   }, [userKey]);
   const nextEp = next && shown && next.key === shown.userKey ? next.ep : undefined;
-  const near = usePlayback((s) => !s.live && nearEnd(s.position, s.duration));
-  const offerNext = !!nextEp && near && !failure && !working;
+  const episode = !!shown && shown.kind === 'title' && shown.season !== undefined && shown.episode !== undefined;
+  /** Whether the next episode is known (or there is none to look for). */
+  const nextKnown = !episode || (!!next && next.key === shown.userKey);
+
+  // ── Up Next ──
+  // `dismissed`: Back over the credits hid it; the episode plays on and its end leaves for the title page.
+  const [upNext, setUpNext] = useState<{ key: string; reason: UpNextReason; dismissed?: true } | undefined>();
+  const card = !!upNext && upNext.key === shown?.userKey && !upNext.dismissed && !!nextEp && !failure && !working;
+  /** Play now or Cancel: at most one of them per card (OK, a tap, Back and the countdown can race). */
+  const decided = useRef(false);
+  /** Opens the card for the episode that plays. The end calls it with 'ended'; a credits signal will call it with
+   *  'credits' (never after Back hid it for this episode). */
+  const offerNext = useCallback((reason: UpNextReason) => {
+    const p = player.getState().playing;
+    if (!p || p.kind !== 'title') return;
+    setUpNext((was) => {
+      if (was && was.key === p.userKey && (was.dismissed || was.reason === reason)) return was;
+      decided.current = false;
+      return { key: p.userKey, reason };
+    });
+  }, []);
 
   // ── HUD ──
   const [hud, setHud] = useState(true);
   const [sheet, setSheet] = useState(false);
-  const sticky = working || waiting || !!failure || sheet || status === 'paused' || status === 'opening' || offerNext;
+  const sticky = working || waiting || !!failure || sheet || status === 'paused' || status === 'opening';
   const stickyNow = useRef(sticky);
   stickyNow.current = sticky;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -214,7 +235,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     if (sticky) setHud(true);
     else arm();
   }, [sticky, arm]);
-  const defaultFocus = failure ? undefined : offerNext ? NEXT : seekable ? BAR : hasTracks ? TRACKS : undefined;
+  const defaultFocus = failure ? undefined : card ? UP_NEXT_PLAY : seekable ? BAR : hasTracks ? TRACKS : undefined;
   const defaultNow = useRef(defaultFocus);
   defaultNow.current = defaultFocus;
   /** Shows the HUD for 4 s more; `focus`: also puts the remote on its usual control when it was hidden. */
@@ -228,7 +249,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     },
     [arm],
   );
-  // The usual control when it appears: the bar once the file is known, the next episode near the end. Never out of the sheet.
+  // The usual control when it appears: the bar once the file is known, Play now on the Up Next card. Never out of the sheet.
   const sheetNow = useRef(sheet);
   sheetNow.current = sheet;
   useEffect(() => {
@@ -268,14 +289,44 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     else nav.reset('home');
   }, [seeker]);
 
-  // ── The end ──
+  /** Leaves for the show's title page: the one below, else one in the player's place. */
+  const toTitle = useCallback(() => {
+    const p = player.getState().playing ?? last.current;
+    if (!p || p.kind !== 'title') {
+      leave();
+      return;
+    }
+    seeker.cancel();
+    player.clearFailure();
+    void player.stop();
+    const stack = shownStack(nav.getState());
+    const below = stack[stack.length - 2];
+    if (below && below.screen === 'title' && below.params.id === p.title.id) nav.back();
+    else nav.replace('title', { id: p.title.id });
+  }, [leave, seeker]);
+
+  // ── The end: the Up Next card when there is a next episode (once it is known), else the screen below ──
   const ended = status === 'ended' && !working;
   useEffect(() => {
-    if (!ended) return;
-    if (nextEp && autoplay) void player.playNext();
-    else if (!nextEp) leave();
-    // A next episode without autoplay: the HUD stays with Next focused.
-  }, [ended]);
+    if (!ended || !nextKnown) return;
+    const hidden = !!upNext && upNext.key === shown?.userKey && upNext.dismissed;
+    if (nextEp && !hidden) offerNext('ended');
+    else if (nextEp) toTitle();
+    else leave();
+  }, [ended, nextKnown]);
+  const playUpNext = useCallback(() => {
+    if (decided.current) return;
+    decided.current = true;
+    void player.playNext();
+  }, []);
+  const cancelUpNext = useCallback(() => {
+    if (decided.current) return;
+    decided.current = true;
+    // Over the credits the episode plays on; at the end the user is done with it.
+    if (upNext && upNext.reason === 'credits' && playback.state().status !== 'ended')
+      setUpNext({ ...upNext, dismissed: true });
+    else toTitle();
+  }, [upNext, toTitle]);
 
   // ── Error actions ──
   // The title asked for (also when nothing was found), else what played, else the title page below.
@@ -348,8 +399,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   };
   const firstAction = failure ? `player-${actions[0]}` : undefined;
   useEffect(() => {
-    if (failure) setSheet(false);
-  }, [!!failure]);
+    if (failure || card) setSheet(false);
+  }, [!!failure, card]);
   useEffect(() => {
     if (firstAction) focusSoon(firstAction);
   }, [firstAction, failure?.message]);
@@ -389,6 +440,25 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         return true;
       }
       return false;
+    }
+    if (card) {
+      // The card holds the remote: Back cancels, Stop leaves, play plays, OK and the arrows move on its buttons.
+      if (k === 'back') {
+        if (!e.repeat) cancelUpNext();
+        return true;
+      }
+      if (k === 'stop') {
+        if (!e.repeat && !decided.current) {
+          decided.current = true;
+          toTitle();
+        }
+        return true;
+      }
+      if (k === 'play' || k === 'playpause') {
+        if (!e.repeat) playUpNext();
+        return true;
+      }
+      return !(k === 'ok' || k === 'left' || k === 'right' || k === 'up' || k === 'down');
     }
     if (k === 'back') {
       if (e.repeat) return true;
@@ -477,6 +547,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     [],
   );
   const tap = useCallback(() => {
+    if (card) return;
     if (hud && !stickyNow.current) {
       setHud(false);
       return;
@@ -490,7 +561,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       }, REVEAL_TAP_MS);
     }
     show(false);
-  }, [hud, show]);
+  }, [card, hud, show]);
 
   // ── Device: awake while something plays, full screen while here ──
   const awake = working || status === 'playing' || status === 'buffering' || status === 'opening';
@@ -533,7 +604,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       : undefined;
   const tags = shown && shown.kind === 'title' ? (shown.candidate.tags ?? []).slice(0, 4) : [];
   const busy = working || status === 'opening' || status === 'buffering';
-  const backdrop = working && shown && shown.kind === 'title' ? shown.title.backdrop : undefined;
+  // The show's art while the next title opens, and behind the Up Next card at the end.
+  const backdrop =
+    (working || (card && upNext?.reason === 'ended')) && shown && shown.kind === 'title'
+      ? shown.title.backdrop
+      : undefined;
   const visible = hud || !!failure;
   // Every box-none layer of the HUD follows this: react-native-web's box-none gives its children pointer events again, so
   // a hidden HUD must say none at each layer, or its invisible buttons take the taps.
@@ -570,7 +645,13 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           </Text>
         )}
         {sub ? (
-          <Text variant="body" tone="ash" numberOfLines={1} style={{ marginTop: u.stacked ? 2 : u.px(6) }}>
+          <Text
+            variant="body"
+            tone="ash"
+            numberOfLines={1}
+            style={{ marginTop: u.stacked ? 2 : u.px(6) }}
+            testID="player-episode"
+          >
             {sub}
           </Text>
         ) : null}
@@ -685,21 +766,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           {gap}
         </>
       ) : null}
-      {offerNext ? (
-        <Button
-          primary
-          icon="next"
-          label={t.next}
-          focusKey={NEXT}
-          testID={NEXT}
-          onPress={() => {
-            void player.playNext();
-          }}
-        />
-      ) : null}
     </FocusGroup>
   );
-  const hasButtons = (seekable && !u.stacked) || hasTracks || offerNext;
+  const hasButtons = (seekable && !u.stacked) || hasTracks;
 
   // Phones: the transport in the middle.
   const transport =
@@ -815,79 +884,105 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             ) : null}
           </View>
         ) : null}
-        <View testID="player-hud" style={[fill, through, { opacity: visible ? 1 : 0 }]}>
-          {failure ? null : (
-            <View style={[fill, pe.none]}>
-              <Gradient
-                colors={[scrim(0.85), scrim(0.85), scrim(0)]}
-                direction="down"
-                style={{ position: 'absolute', left: 0, right: 0, top: 0, height: u.stacked ? 160 : u.px(320) }}
-              />
-              <Gradient
-                colors={[scrim(0.92), scrim(0.6), scrim(0)]}
-                direction="up"
-                style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: u.stacked ? 260 : u.px(520) }}
-              />
-            </View>
-          )}
-          {header}
-          {transport}
-          {zapButtons}
-          {failure && failText ? (
-            <View
-              style={{
-                flex: 1,
-                justifyContent: 'center',
+        {card && nextEp && shown && shown.kind === 'title' ? (
+          <View
+            style={[
+              fill,
+              pe.boxNone,
+              {
+                justifyContent: 'flex-end',
+                alignItems: u.width < u.height ? 'center' : 'flex-end',
                 paddingLeft: left,
                 paddingRight: right,
                 paddingBottom: bottom,
-              }}
-              testID="player-error"
-            >
-              <View style={{ maxWidth: u.stacked ? undefined : u.px(1100) }}>
-                <Text variant="title" style={{ marginBottom: u.stacked ? 10 : u.px(20) }} accessibilityRole="header">
-                  {failText.title}
-                </Text>
-                {/* The player's detail is an English diagnostic: never shown. */}
-                <Text variant="body" tone="ash">
-                  {failText.body}
-                </Text>
-              </View>
-              <FocusGroup
-                focusKey="player-actions"
-                style={{
-                  flexDirection: u.stacked ? 'column' : 'row',
-                  alignItems: u.stacked ? 'stretch' : 'center',
-                  marginTop: u.stacked ? 24 : u.px(48),
-                }}
-              >
-                {actions.map((a, i) => (
-                  <View key={a} style={u.stacked ? { marginBottom: 10 } : { marginRight: u.px(20) }}>
-                    <ActionButton t={t} action={a} primary={i === 0 && a !== 'back'} onPress={() => doAction(a)} />
-                  </View>
-                ))}
-              </FocusGroup>
-            </View>
-          ) : (
-            <View style={[through, { position: 'absolute', left, right, bottom }]}>
-              {programme}
-              {seekable ? (
-                <Position
-                  focusKey={BAR}
-                  target={target}
-                  onPress={togglePause}
-                  onTouch={() => show(false)}
-                  onSeek={(s) => {
-                    seeker.cancel();
-                    playback.seek(s);
-                    show(false);
-                  }}
+              },
+            ]}
+          >
+            <UpNext
+              key={upNext?.key}
+              ep={nextEp}
+              art={nextEp.still ?? shown.title.backdrop}
+              show={shown.title.name}
+              countdown={autoplay}
+              onPlay={playUpNext}
+              onCancel={cancelUpNext}
+            />
+          </View>
+        ) : (
+          <View testID="player-hud" style={[fill, through, { opacity: visible ? 1 : 0 }]}>
+            {failure ? null : (
+              <View style={[fill, pe.none]}>
+                <Gradient
+                  colors={[scrim(0.85), scrim(0.85), scrim(0)]}
+                  direction="down"
+                  style={{ position: 'absolute', left: 0, right: 0, top: 0, height: u.stacked ? 160 : u.px(320) }}
                 />
-              ) : null}
-              {hasButtons ? buttons : null}
-            </View>
-          )}
-        </View>
+                <Gradient
+                  colors={[scrim(0.92), scrim(0.6), scrim(0)]}
+                  direction="up"
+                  style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: u.stacked ? 260 : u.px(520) }}
+                />
+              </View>
+            )}
+            {header}
+            {transport}
+            {zapButtons}
+            {failure && failText ? (
+              <View
+                style={{
+                  flex: 1,
+                  justifyContent: 'center',
+                  paddingLeft: left,
+                  paddingRight: right,
+                  paddingBottom: bottom,
+                }}
+                testID="player-error"
+              >
+                <View style={{ maxWidth: u.stacked ? undefined : u.px(1100) }}>
+                  <Text variant="title" style={{ marginBottom: u.stacked ? 10 : u.px(20) }} accessibilityRole="header">
+                    {failText.title}
+                  </Text>
+                  {/* The player's detail is an English diagnostic: never shown. */}
+                  <Text variant="body" tone="ash">
+                    {failText.body}
+                  </Text>
+                </View>
+                <FocusGroup
+                  focusKey="player-actions"
+                  style={{
+                    flexDirection: u.stacked ? 'column' : 'row',
+                    alignItems: u.stacked ? 'stretch' : 'center',
+                    marginTop: u.stacked ? 24 : u.px(48),
+                  }}
+                >
+                  {actions.map((a, i) => (
+                    <View key={a} style={u.stacked ? { marginBottom: 10 } : { marginRight: u.px(20) }}>
+                      <ActionButton t={t} action={a} primary={i === 0 && a !== 'back'} onPress={() => doAction(a)} />
+                    </View>
+                  ))}
+                </FocusGroup>
+              </View>
+            ) : (
+              <View style={[through, { position: 'absolute', left, right, bottom }]}>
+                {programme}
+                {seekable ? (
+                  <Position
+                    focusKey={BAR}
+                    target={target}
+                    onPress={togglePause}
+                    onTouch={() => show(false)}
+                    onSeek={(s) => {
+                      seeker.cancel();
+                      playback.seek(s);
+                      show(false);
+                    }}
+                  />
+                ) : null}
+                {hasButtons ? buttons : null}
+              </View>
+            )}
+          </View>
+        )}
         <NumberOverlay entry={numbers} find={findNumber} top={top} />
         {sheet ? (
           <TrackSheet

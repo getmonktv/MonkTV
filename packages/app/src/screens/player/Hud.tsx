@@ -1,13 +1,31 @@
-// The player's parts: the position bar and the audio and subtitle sheet.
+// The player's parts: the position bar, the audio and subtitle sheet, and the Up Next card.
 // They only show; the screen decides what they do.
-import { memo, useRef, type ReactElement, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View, type GestureResponderEvent, type HostInstance } from 'react-native';
 import type { PlaybackState, Track } from '@monktv/player/types';
 import type { Key } from '@monktv/platform/types';
 import { useLang, useStrings } from '../../i18n';
-import { playback, usePlayback } from '../../play';
-import { Line, Ring, ScrollPage, Sheet, Text, media, themed, usePress, useUi, veil, type Ui } from '../../ui';
-import { clock } from './model';
+import { playback, usePlayback, type NextEpisode } from '../../play';
+import { platform } from '../../platform';
+import {
+  Button,
+  FocusGroup,
+  Img,
+  Line,
+  Progress,
+  Ring,
+  ScrollPage,
+  Sheet,
+  Text,
+  media,
+  scrim,
+  themed,
+  usePress,
+  useUi,
+  veil,
+  type Ui,
+} from '../../ui';
+import { UP_NEXT_S, clock, createCountdown } from './model';
 import { strings } from './strings';
 
 // ── Bars ──
@@ -241,5 +259,121 @@ export function TrackSheet({
         </ScrollPage>
       </View>
     </Sheet>
+  );
+}
+
+// ── Up Next ──
+
+export const UP_NEXT_PLAY = 'player-upnext-play';
+
+export interface UpNextProps {
+  ep: NextEpisode;
+  /** The episode's still, else the show's backdrop. */
+  art: string | undefined;
+  /** The show's name. */
+  show: string;
+  /** Count down from UP_NEXT_S and play at 0 (Settings › Play the next episode). */
+  countdown: boolean;
+  onPlay(): void;
+  onCancel(): void;
+}
+
+/** The next episode, Play now and Cancel. The countdown runs only while the card is mounted and the app is shown: a
+ *  hidden app stops it, and it starts again from UP_NEXT_S when shown. The screen makes Play and Cancel happen once. */
+export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextProps): ReactElement {
+  const u = useUi();
+  const t = useStrings(strings);
+  const [left, setLeft] = useState(UP_NEXT_S);
+  const playNow = useRef(onPlay);
+  playNow.current = onPlay;
+  useEffect(() => {
+    if (!countdown) return undefined;
+    let c: { stop(): void } | undefined;
+    const start = (): void => {
+      c?.stop();
+      c = createCountdown({ seconds: UP_NEXT_S, onTick: setLeft, onDone: () => playNow.current() });
+    };
+    if (platform.visible) start();
+    const off = platform.onVisibility((v) => {
+      if (v) start();
+      else {
+        c?.stop();
+        c = undefined;
+        setLeft(UP_NEXT_S);
+      }
+    });
+    return () => {
+      off();
+      c?.stop();
+    };
+  }, [countdown]);
+
+  const artW = u.stacked ? 128 : u.px(288);
+  const artH = Math.round((artW * 9) / 16);
+  const gap = u.stacked ? 12 : u.px(28);
+  const code = t.episode.replace('{s}', String(ep.season)).replace('{e}', String(ep.episode));
+  return (
+    <View
+      testID="player-upnext"
+      accessibilityRole="alert"
+      style={{
+        width: u.stacked ? Math.min(u.width - 2 * u.gutter, 480) : u.px(760),
+        padding: u.stacked ? 14 : u.px(32),
+        borderRadius: u.radius.panel,
+        backgroundColor: scrim(0.92, media),
+        borderWidth: 1,
+        borderColor: veil(0.12, media),
+      }}
+    >
+      <View style={{ flexDirection: 'row' }}>
+        <View
+          style={{
+            width: artW,
+            height: artH,
+            borderRadius: u.radius.poster,
+            overflow: 'hidden',
+            backgroundColor: media.stone,
+            marginRight: gap,
+          }}
+        >
+          <Img uri={art} width={artW} height={artH} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text variant="caption" tone="ash" numberOfLines={1}>
+            {t.next}
+          </Text>
+          <Text
+            variant="heading"
+            numberOfLines={2}
+            style={{ marginTop: u.stacked ? 2 : u.px(6) }}
+            testID="player-upnext-name"
+          >
+            {ep.name ? `${code}   ${ep.name}` : code}
+          </Text>
+          <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: u.stacked ? 2 : u.px(6) }}>
+            {show}
+          </Text>
+        </View>
+      </View>
+      {countdown ? (
+        <View style={{ marginTop: gap }}>
+          <Text variant="caption" testID="player-upnext-countdown">
+            {t.startsIn.replace('{n}', String(left))}
+          </Text>
+          <View style={{ marginTop: u.stacked ? 6 : u.px(12) }}>
+            <Progress value={(UP_NEXT_S - left) / UP_NEXT_S} />
+          </View>
+        </View>
+      ) : null}
+      <FocusGroup
+        boundary
+        focusKey="player-upnext"
+        style={{ flexDirection: 'row', alignItems: 'center', marginTop: gap }}
+      >
+        <Button primary icon="play" label={t.playNow} focusKey={UP_NEXT_PLAY} testID={UP_NEXT_PLAY} onPress={onPlay} />
+        <View style={{ width: u.stacked ? 10 : u.px(20) }} />
+        <Button label={t.cancel} focusKey="player-upnext-cancel" testID="player-upnext-cancel" onPress={onCancel} />
+      </FocusGroup>
+    </View>
   );
 }
