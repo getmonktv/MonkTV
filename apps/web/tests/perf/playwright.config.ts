@@ -1,11 +1,12 @@
 // Slow-TV performance of the webOS build (lowEnd and isTV: a Chrome/68 user agent), at CPU throttle 1×, 6× and 20×,
-// offline against the IPTV mock at scale 'user' (about 9k channels); and loading (loading.spec.ts): the web build on a
+// offline against the IPTV mock at scale 'user' (about 9k channels); a source's first sync (sync.spec.ts: the longest
+// task while it downloads and parses); and loading (loading.spec.ts): the web build on a
 // phone and the webOS build, with the HTTP cache on, behind a local HTTPS front for the catalog and its images. Not
 // part of `pnpm e2e`: it builds two targets and takes minutes.
 //   pnpm perf            (MONKTV_PERF_RATES=1,6 to choose the rates; MONKTV_PERF_DIST=<dir> measures a webOS build made
 //                         elsewhere, an older version for instance)
 // Ports: MONKTV_PERF_PORT (webOS, 5391), MONKTV_PERF_WEB_PORT (web, 5393), MONKTV_PERF_FRONT_PORT (HTTPS front, 5392).
-// Results: test-results/perf/results.json, test-results/perf/loading.json and a table on stdout.
+// Results: test-results/perf/results.json, sync-results.json, loading.json and a table on stdout.
 import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, statSync } from 'node:fs';

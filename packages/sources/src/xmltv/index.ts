@@ -2,7 +2,7 @@
 // only programmes of owned channels inside their window → per-channel trim and dedupe → compact GuideData. Unowned
 // programmes are skipped while parsing, so memory stays bounded on 100 MB guides. Loaded only during a sync.
 import { Parser } from 'htmlparser2';
-import { get } from '../core/http';
+import { bounded, get } from '../core/http';
 import type { Body } from '../core/http';
 import type { LiveRow } from '../core/library';
 import { abortError, isAbort, pacer } from '../core/util';
@@ -151,7 +151,8 @@ export async function parseXmltv(
   signal: AbortSignal,
 ): Promise<boolean> {
   let { head, body } = await peek(raw, 2);
-  if (head[0] === 0x1f && head[1] === 0x8b) body = await gunzip(body);
+  // Inflated chunks are several times the network's: bounded again.
+  if (head[0] === 0x1f && head[1] === 0x8b) body = bounded(await gunzip(body));
   ({ head, body } = await peek(body, 256));
   const dec = decoderFor(head);
   let from = 0,

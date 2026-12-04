@@ -11,6 +11,7 @@ import { abortError, pacer, raceAbort } from './util';
 const SPACING_MS = 200;
 const HEAD_TIMEOUT_MS = 20_000;
 const BODY_IDLE_MS = 30_000;
+const CHUNK_MAX = 16 * 1024;
 const AUTH_COOLDOWN_MS = 300_000;
 const RETRY_AFTER_MS: [number, number, number] = [30_000, 900_000, 60_000]; // min, max, default
 
@@ -35,7 +36,8 @@ export interface GetOptions {
 }
 
 export interface Body {
-  /** Next chunk, or undefined at the end. Fails as 'unreachable' when nothing arrives for 30 s. */
+  /** Next chunk (at most 16 KB, see `bounded`), or undefined at the end. Fails as 'unreachable' when nothing arrives
+   *  for 30 s. */
   read(): Promise<Uint8Array | undefined>;
   cancel(): void;
 }
@@ -224,7 +226,37 @@ export async function get(url: string, o: GetOptions): Promise<Res> {
     cancel,
   };
   if (status < 200 || status >= 300) cancel();
-  return { status, ok: status >= 200 && status < 300, url: finalUrl, header: (n) => res.headers.get(n), body };
+  return {
+    status,
+    ok: status >= 200 && status < 300,
+    url: finalUrl,
+    header: (n) => res.headers.get(n),
+    body: bounded(body),
+  };
+}
+
+/**
+ * The same bytes in chunks of at most 16 KB (views, no copies). A reader slower than the network gets chunks of
+ * megabytes from the browser; a parser works through a whole chunk before it yields, which held a slow TV for
+ * seconds per chunk. Small chunks keep each piece of work short.
+ */
+export function bounded(body: Body, max = CHUNK_MAX): Body {
+  let rest: Uint8Array | undefined;
+  return {
+    async read() {
+      const c = rest ?? (await body.read());
+      if (!c || c.length <= max) {
+        rest = undefined;
+        return c;
+      }
+      rest = c.subarray(max);
+      return c.subarray(0, max);
+    },
+    cancel() {
+      rest = undefined;
+      body.cancel();
+    },
+  };
 }
 
 /** Forgets the refusals that blocked `scope` (its source was replaced or removed). */

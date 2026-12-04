@@ -29,7 +29,7 @@ import { kvSet } from '../src/core/store';
 import { addSource, removeSource } from '../src/index';
 import { dedupe, ingestGuide, parseXmltv, parseXmltvTime } from '../src/xmltv/index';
 import type { Prog } from '../src/xmltv/index';
-import { get } from '../src/core/http';
+import { bounded, get } from '../src/core/http';
 import type { Body } from '../src/core/http';
 import { PE, U, P, startIptvMock, type Mock } from './helpers';
 
@@ -592,6 +592,23 @@ describe('xmltv', () => {
 });
 
 describe('http', () => {
+  it('bounded: a slow reader gets chunks of at most 16 KB, in order, the same bytes; cancel reaches the body', async () => {
+    const big = new Uint8Array(40 * 1024).map((_v, i) => i % 251);
+    const parts = [big, new Uint8Array([1, 2, 3])];
+    let cancelled = false;
+    const src: Body = { read: async () => parts.shift(), cancel: () => void (cancelled = true) };
+    const b = bounded(src);
+    const sizes: number[] = [];
+    const out: number[] = [];
+    for (let c = await b.read(); c; c = await b.read()) {
+      sizes.push(c.length);
+      out.push(...c);
+    }
+    expect(sizes).toEqual([16384, 16384, 8192, 3]);
+    expect(out).toEqual([...big, 1, 2, 3]);
+    b.cancel();
+    expect(cancelled).toBe(true);
+  });
   it('an abort after the head frees the host for the next request, even when nobody reads the body', async () => {
     const orig = platform.fetch;
     (platform as { fetch: typeof fetch }).fetch = async (u) =>

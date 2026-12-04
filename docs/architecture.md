@@ -82,7 +82,9 @@ Only by **package export conditions**, never by runtime checks on the platform o
   Scoped searches: Movies and Series search only their type (`search/movie`, `search/tv`) and end with "Search
   everywhere"; Live's 🔍 finds channels of every category and the guide's programmes (on TV it is the first entry of
   Live's rail). Typing and focus never open a stream.
-- **Sync** runs in-thread with streaming parsers that yield, on every platform, only while nothing plays.
+- **Sync** runs in-thread with streaming parsers that yield, on every platform, only while nothing plays. A body is
+  read in chunks of at most 16 KB (`bounded`, also after gunzip): a reader slower than the network gets chunks of
+  megabytes, and a parser only yields between chunks.
 
 ## One connection
 
@@ -184,7 +186,8 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   (`/youtube/iframe_api` of the IPTV mock, `trailer.spec.ts`), blocked everywhere else.
 - `pnpm perf`: the webOS build (Chrome/68 user agent: slow TV) at CPU throttle 1×, 6×, 20× against the mock at scale
   `user`: key → second frame p90 (budgets 50 ms at 1×, 100 ms at 6×), mounted cells, image requests during a held key,
-  warm start, Live search typing and the Guide band; `loading.spec.ts`: cold and warm start, fling and title tap on a
+  warm start, Live search typing and the Guide band; `sync.spec.ts`: the longest task during a first sync (budgets
+  100 ms at 1×, 200 ms at 6×); `loading.spec.ts`: cold and warm start, fling and title tap on a
   phone, behind a local HTTPS front with the HTTP cache on. Not part of `pnpm e2e` or `pnpm check`.
 
 ## Web targets
