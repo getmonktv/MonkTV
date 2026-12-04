@@ -25,7 +25,7 @@ import {
   veil,
   type Ui,
 } from '../../ui';
-import { dayStart, days, kept, nearDay, programmeAt } from '../guide/grid';
+import { dayStart, days, kept, nearDay, programmeAt } from './grid';
 import { useNow } from './data';
 import type { LiveRow } from './model';
 import { LineBar, LogoPlate, toggleFavourite } from './parts';

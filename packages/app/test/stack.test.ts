@@ -32,8 +32,7 @@ describe('edge swipe', () => {
     // Video routes and pages without the menu (forms) are never swiped away.
     for (const [screen, params] of [
       ['player', {}],
-      ['live', {}],
-      ['guide', {}],
+      ['tv', {}],
       ['settings', { page: 'add' }],
       ['settings', { page: 'row' }],
     ] as const) {

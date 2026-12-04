@@ -1,12 +1,12 @@
-// Live pieces shared with the Guide, Search and the player: the logo plate, the channel name with its provider tag, the
-// channel cell, the rail cell, the category sheet, the preview (its state, and the phone's box at the top of the
-// screen), the last-channel card and the number overlay.
+// Live TV pieces shared by TV, Search and the player: the logo plate, the channel name with its provider tag, the
+// channel cell, the rail cell, the category sheet, the preview (its state, and the phone's box under the header), the
+// last-channel card and the number overlay.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { channelLabel } from '@monktv/sources';
-import { formatNumber, formatTime, plural, useLang, useStrings, type Lang } from '../../i18n';
+import { formatNumber, formatTime, useLang, useStrings, type Lang } from '../../i18n';
 import { nav } from '../../nav';
 import { player, playStrings, usePlay, usePlayback, useWaiting, type PlayMessage, type Playing } from '../../play';
 import { platform, Gradient } from '../../platform';
@@ -22,11 +22,8 @@ import {
   OnMedia,
   Pressable,
   Progress,
-  Pulse,
   Ring,
-  Segmented,
   Sheet,
-  Skel,
   Text,
   TextField,
   atRest,
@@ -42,7 +39,6 @@ import {
   usePalette,
   useUi,
   tint,
-  surface,
   veil,
   type Tone,
   type Ui,
@@ -176,74 +172,7 @@ export const ChannelName = memo(function ChannelName({
   );
 });
 
-/** Channels | Guide, at the top of both on phones: icons, the names are what assistive technology reads. */
-export const views = (t: LiveStrings) =>
-  [
-    { id: 'live', label: t.viewChannels, icon: 'list', testID: 'live-view-live' },
-    { id: 'guide', label: t.viewGuide, icon: 'guide', testID: 'live-view-guide' },
-  ] as const;
-
-/** The one header line of Live and the Guide on phones (52 pt): Channels | Guide, the category pill (its name; a
- *  screen reader also hears the count) and 🔍, which searches channels and the guide in Live. */
-export function LiveBar({
-  view,
-  onView,
-  category,
-  count,
-  onCategories,
-  onSearch,
-  prefix,
-}: {
-  view: 'live' | 'guide';
-  onView(): void;
-  /** The category shown; undefined when there is only one (no pill). */
-  category: string | undefined;
-  count: number;
-  onCategories(): void;
-  onSearch(): void;
-  /** Test ids: `<prefix>-groups`, `<prefix>-search`. */
-  prefix: string;
-}): ReactElement {
-  const u = useUi();
-  const t = useStrings(strings);
-  const lang = useLang();
-  return (
-    <View style={{ height: BAR_H, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 }}>
-      <View>
-        <Segmented options={views(t)} value={view} onChange={onView} />
-      </View>
-      {category !== undefined ? (
-        <Pressable
-          onPress={onCategories}
-          accessibilityRole="button"
-          accessibilityLabel={t.categoryA11y
-            .replace('{category}', category)
-            .replace('{count}', plural(count, lang, t.channels))}
-          style={{
-            flex: 1,
-            flexDirection: 'row',
-            alignItems: 'center',
-            height: u.button,
-            marginHorizontal: 8,
-            paddingHorizontal: 14,
-            borderRadius: u.radius.pill,
-            ...surface(color, true),
-          }}
-          testID={`${prefix}-groups`}
-        >
-          <Text variant="body" numberOfLines={1} style={{ flex: 1, fontWeight: '600' }}>
-            {category}
-          </Text>
-          <Icon name="chevron-down" size={18} color={color.ash} />
-        </Pressable>
-      ) : (
-        <View style={{ flex: 1 }} />
-      )}
-      <IconButton icon="search" label={t.search} onPress={onSearch} testID={`${prefix}-search`} />
-    </View>
-  );
-}
-/** The phone header line's height. */
+/** A phone's header line's height. */
 export const BAR_H = 52;
 
 /** "21:00" today, "Tomorrow 00:30" past midnight (the guide is searched 24 h ahead). */
@@ -784,85 +713,6 @@ export function FadeIn({ on, children }: { on: boolean; children: ReactNode }): 
 export const fill = (height: number, line: number): number[] =>
   Array.from({ length: Math.max(1, Math.ceil(height / line)) }, (_x, k) => k);
 
-/** One channel row while the channels load: number, logo plate, name and programme line, in a row's places. */
-function SkelRow({ u }: { u: Ui }): ReactElement {
-  const sz = sizes(u);
-  return (
-    <View style={{ height: sz.row + cellPad(u), justifyContent: 'center' }}>
-      <View style={{ height: sz.row, flexDirection: 'row', alignItems: 'center', paddingHorizontal: sz.pad }}>
-        <View style={{ width: sz.num, alignItems: u.stacked ? 'center' : 'flex-start' }}>
-          <Skel w={u.stacked ? 20 : u.px(52)} h={u.stacked ? 16 : u.px(28)} r={4} />
-        </View>
-        <Skel w={sz.logo.width} h={sz.logo.height} r={u.radius.poster} />
-        <View style={{ flex: 1, marginLeft: u.stacked ? 12 : sz.pad }}>
-          <Skel w={u.stacked ? '50%' : '40%'} h={u.stacked ? 16 : u.px(24)} r={4} />
-          <Skel
-            w={u.stacked ? '35%' : '30%'}
-            h={u.stacked ? 12 : u.px(18)}
-            r={4}
-            style={{ marginTop: u.stacked ? 6 : u.px(10) }}
-          />
-        </View>
-      </View>
-    </View>
-  );
-}
-
-/** Live while its channels load (the first sync): the header, the rows (and on wide screens the rail) pulsing in their
- *  final places; the title is real text. */
-export function LiveSkeleton({ testID }: { testID: string }): ReactElement {
-  const { u, top, bottom } = useFrame();
-  const t = useStrings(strings);
-  const sz = sizes(u);
-  const rowH = sz.row + cellPad(u);
-  if (u.stacked) {
-    return (
-      <View style={{ flex: 1, backgroundColor: color.ink, paddingTop: top, paddingBottom: bottom }} testID={testID}>
-        <Pulse style={{ flex: 1, overflow: 'hidden' }} testID="live-loading">
-          <View style={{ height: BAR_H, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 }}>
-            <Skel w={110} h={u.button} r={u.radius.pill} />
-            <Skel w={0} h={u.button} r={u.radius.pill} style={{ flex: 1, marginHorizontal: 8 }} />
-            <Skel w={u.button} h={u.button} r={u.button / 2} />
-          </View>
-          <View style={{ paddingHorizontal: 8 }}>
-            {fill(u.height - top - bottom - BAR_H, rowH).map((k) => (
-              <SkelRow key={k} u={u} />
-            ))}
-          </View>
-        </Pulse>
-      </View>
-    );
-  }
-  const head = top + u.px(48);
-  const railRowH = sz.railRow + cellPad(u);
-  return (
-    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: color.ink }} testID={testID}>
-      <Pulse style={{ width: sz.rail, paddingTop: head, paddingHorizontal: u.px(12), overflow: 'hidden' }}>
-        {fill(railRowH * 8, railRowH).map((k) => (
-          <View key={k} style={{ height: railRowH, justifyContent: 'center', paddingHorizontal: sz.pad }}>
-            <Skel w="60%" h={u.px(20)} r={4} />
-          </View>
-        ))}
-      </Pulse>
-      <View style={{ width: sz.list, paddingTop: head }}>
-        <View style={{ paddingHorizontal: u.px(44), paddingBottom: u.px(12) }}>
-          <Text variant="title" numberOfLines={1} accessibilityRole="header">
-            {t.title}
-          </Text>
-          <Text variant="caption" tone="ash">
-            {t.loading}
-          </Text>
-        </View>
-        <Pulse style={{ flex: 1, paddingHorizontal: u.px(24), overflow: 'hidden' }} testID="live-loading">
-          {fill(u.height - head, rowH).map((k) => (
-            <SkelRow key={k} u={u} />
-          ))}
-        </Pulse>
-      </View>
-    </View>
-  );
-}
-
 // ── The preview ──
 
 export interface Preview {
@@ -1130,13 +980,13 @@ export function MiniPlayer({
   );
 }
 
-/** The video box of the phone preview, in app coordinates. */
-export function useMiniBox(on: boolean): VideoBox | undefined {
+/** The video box of the phone preview, in app coordinates: `below` the status bar (under a header line). */
+export function useMiniBox(on: boolean, below = 0): VideoBox | undefined {
   const { u, top } = useFrame();
   if (!on) return undefined;
   const height = miniHeight(u);
   const width = Math.round(Math.min(u.width, (height * 16) / 9));
-  return { left: Math.round((u.width - width) / 2), top, width, height };
+  return { left: Math.round((u.width - width) / 2), top: top + below, width, height };
 }
 
 /** The last channel watched, one tap away, while nothing plays. Nothing opens before the tap. */

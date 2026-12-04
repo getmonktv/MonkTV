@@ -43,8 +43,7 @@ export const routes: Readonly<Record<ScreenId, Route>> = {
   home: route(() => import('../screens/home')),
   browse: route(() => import('../screens/browse')),
   title: route(() => import('../screens/title')),
-  live: route(() => import('../screens/live'), { video: 'box' }),
-  guide: route(() => import('../screens/guide'), { video: 'box' }),
+  tv: route(() => import('../screens/tv'), { video: 'box' }),
   search: route(() => import('../screens/search')),
   player: route(() => import('../screens/player'), { video: 'full', menu: false }),
   // Forms have the whole screen: a source's (add, edit), a Home row's and the guided setup.
@@ -59,7 +58,7 @@ export const menuOn = (e: NavEntry): boolean => {
   return typeof m === 'function' ? m(e.params) : m !== false;
 };
 
-const PRELOAD: readonly ScreenId[] = ['title', 'live', 'guide', 'browse', 'search', 'settings', 'player'];
+const PRELOAD: readonly ScreenId[] = ['title', 'tv', 'browse', 'search', 'settings', 'player'];
 // Safari has no requestIdleCallback.
 const idle = (f: () => void): void => {
   if (typeof requestIdleCallback === 'function') requestIdleCallback(f, { timeout: 2000 });

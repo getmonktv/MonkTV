@@ -1,9 +1,9 @@
 // Search: one text field for everything. Channels of the user's sources (ranked: number, name, start, word, contains),
 // programmes of their guides on now and in the next 24 h, categories, then titles from the catalog as a poster grid.
 // OK or a tap on a channel or a programme on now plays it full screen (Search has no preview); a programme to come shows
-// its channel's schedule; a category opens Live with it; a title opens its page. Typing waits 300 ms of rest; a new
+// its channel's schedule; a category opens TV on its channels; a title opens its page. Typing waits 300 ms of rest; a new
 // query aborts the previous ones. An empty field shows the recent searches and what is trending. Wide screens: the
-// heading ("Search everything": Movies, Series and Live search only their own), the field and the live sections in a
+// heading ("Search everything": Movies, Series and TV search only their own), the field and the live sections in a
 // column on the left, the grid on the right. Phones: one page that scrolls.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -29,7 +29,7 @@ import {
 import { ChannelName, FadeIn, LineBar, LogoPlate } from '../live/parts';
 import { Schedule } from '../live/Schedule';
 import { strings as liveStrings, type LiveStrings } from '../live/strings';
-import { nearDay } from '../guide/grid';
+import { nearDay } from '../live/grid';
 import {
   Button,
   FocusGroup,
@@ -598,7 +598,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const openCategory = (e: RailEntry): void => {
     recent.add(latest.current.query);
     liveChoice.setState({ railId: e.id });
-    nav.reset('live');
+    nav.reset('tv', { cat: e.id });
   };
   const pickRecent = useCallback(
     (q: string) => {

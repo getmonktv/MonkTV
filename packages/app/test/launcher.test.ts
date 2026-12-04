@@ -133,7 +133,7 @@ describe('a card opened from the launcher', () => {
     const user = createUser(testKv());
     user.setProgress(titleKey(movie), 600, 8160, { title: movie });
     // A channel full screen from Live, then a film's player on Home.
-    nav.select('live');
+    nav.select('tv');
     nav.push('player');
     nav.select('home');
     nav.push('title', { id: 'tmdb:movie:1' });
@@ -146,7 +146,7 @@ describe('a card opened from the launcher', () => {
     expect(nav.getState().section).toBe('home');
     expect(shownStack(nav.getState()).map((e) => e.screen)).toEqual(['home', 'title']);
     expect(nav.top().params).toEqual({ id: movie.id });
-    expect(nav.getState().stacks.live!.map((e) => e.screen)).toEqual(['live']);
+    expect(nav.getState().stacks.tv!.map((e) => e.screen)).toEqual(['tv']);
     // Back returns to Home.
     expect(nav.back()).toBe('popped');
     expect(nav.top().screen).toBe('home');

@@ -1,10 +1,10 @@
 // The sections of the menu, in the rail's focus order (top to bottom). Each one is a stack of its own (nav): the
 // system's tab bar shows it as it was left, the app's menus start it again. Search is set apart: it searches
-// everything, while Movies, Series and Live search their own content.
+// everything, while Movies, Series and TV search their own content.
 import { nav, stackKey, type NavEntry, type NavState, type Params, type ScreenId } from '../nav';
 import type { IconName } from '../ui/Icon';
 
-export type SectionId = 'home' | 'movies' | 'series' | 'live' | 'guide' | 'search' | 'settings';
+export type SectionId = 'home' | 'movies' | 'series' | 'tv' | 'search' | 'settings';
 
 export interface Section {
   id: SectionId;
@@ -26,8 +26,7 @@ export const SECTIONS: readonly Section[] = [
   { id: 'home', icon: 'home', symbol: 'house.fill', screen: 'home' },
   { id: 'movies', icon: 'movies', symbol: 'film.fill', screen: 'browse', params: { type: 'movie' } },
   { id: 'series', icon: 'series', symbol: 'tv.fill', screen: 'browse', params: { type: 'series' } },
-  { id: 'live', icon: 'live', symbol: 'dot.radiowaves.left.and.right', screen: 'live' },
-  { id: 'guide', icon: 'guide', symbol: 'list.bullet.rectangle', screen: 'guide', phoneTab: 'live' },
+  { id: 'tv', icon: 'live', symbol: 'dot.radiowaves.left.and.right', screen: 'tv' },
   { id: 'settings', icon: 'settings', symbol: 'gearshape.fill', screen: 'settings', place: 'end' },
 ];
 
@@ -48,7 +47,7 @@ const byKey = new Map(SECTIONS.map((s) => [stackKey(s.screen, s.params), s]));
 export const sectionAt = (key: string): Section | undefined => byKey.get(key);
 /** The phone tab that shows a section. */
 export const tabOf = (s: Section): SectionId => s.phoneTab ?? s.id;
-/** The section a phone tab shows: the one of its sections seen last (Live or the Guide), else its own. */
+/** The section a phone tab shows: the one of its sections seen last, else its own. */
 export function shownIn(tab: SectionId, recent: NavState['recent']): Section {
   for (const k of recent) {
     const s = sectionAt(k);

@@ -11,6 +11,7 @@ import { useShowFocus } from './keyRest';
 import { platform } from '../platform';
 import { Pressable } from './press';
 import { RingSpace } from './ScrollPage';
+import { motion } from './theme';
 import type { ListFocus } from './PosterGrid';
 
 export interface FocusListProps<T> {
@@ -22,6 +23,8 @@ export interface FocusListProps<T> {
   /** Touch-only controls beside the cell (outside its pressable: a button never sits inside another). */
   renderAside?(item: T, pos: number): ReactNode;
   onPress(item: T, pos: number): void;
+  /** A touch or an OK held `motion.longPressMs` (then OK presses on its release). */
+  onLongPress?(item: T, pos: number): void;
   onFocusItem?(item: T, pos: number): void;
   /** Up from the first item, Down from the last, Left or Right: true when handled (the focus moved). */
   onExit?(direction: 'up' | 'down' | 'left' | 'right', pos: number): boolean;
@@ -37,6 +40,7 @@ interface Ctx<T> {
   count: number;
   renderCell: FocusListProps<T>['renderCell'];
   onPress(item: T, pos: number): void;
+  onLongPress?(item: T, pos: number): void;
   onFocusItem?(item: T, pos: number): void;
   onExit?: FocusListProps<T>['onExit'];
 }
@@ -63,14 +67,45 @@ function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }):
     },
     [ctx, pos],
   );
+  // With a long press, OK down starts the hold: its release presses, or the hold ends as a long press.
+  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const unhold = useCallback((): boolean => {
+    if (hold.current === undefined) return false;
+    clearTimeout(hold.current);
+    hold.current = undefined;
+    return true;
+  }, []);
+  useEffect(() => () => void unhold(), [unhold]);
   const onEnterPress = useCallback(
     (_p: object, d: KeyPressDetails) => {
       // A held OK repeats: only its first press counts.
-      if (((d?.pressedKeys as Record<string, number> | undefined)?.enter ?? 1) <= 1) ctx.onPress(item, pos);
+      if (((d?.pressedKeys as Record<string, number> | undefined)?.enter ?? 1) > 1) return;
+      if (!ctx.onLongPress) {
+        ctx.onPress(item, pos);
+        return;
+      }
+      unhold();
+      hold.current = setTimeout(() => {
+        hold.current = undefined;
+        ctx.onLongPress?.(item, pos);
+      }, motion.longPressMs);
     },
-    [ctx, item, pos],
+    [ctx, item, pos, unhold],
   );
-  const { ref } = useFocusable({ focusKey: `${ctx.focus.prefix}-${pos}`, onFocus, onBlur, onArrowPress, onEnterPress });
+  const onEnterRelease = useCallback(() => {
+    if (unhold()) ctx.onPress(item, pos);
+  }, [ctx, item, pos, unhold]);
+  const { ref } = useFocusable({
+    focusKey: `${ctx.focus.prefix}-${pos}`,
+    onFocus,
+    onBlur: () => {
+      unhold();
+      onBlur();
+    },
+    onArrowPress,
+    onEnterPress,
+    onEnterRelease,
+  });
   useEffect(() => {
     ctx.focus.mounted(pos);
   }, [ctx.focus, pos]);
@@ -78,6 +113,9 @@ function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }):
     <Pressable
       ref={ref}
       onPress={() => ctx.onPress(item, pos)}
+      {...(ctx.onLongPress
+        ? { onLongPress: () => ctx.onLongPress?.(item, pos), delayLongPress: motion.longPressMs }
+        : {})}
       accessibilityRole="button"
       testID={`${ctx.focus.prefix}-${pos}`}
     >
@@ -95,6 +133,7 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
     renderCell,
     renderAside,
     onPress,
+    onLongPress,
     onFocusItem,
     onExit,
     initialIndex,
@@ -121,10 +160,11 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
       count: items.length,
       renderCell,
       onPress,
+      ...(onLongPress ? { onLongPress } : {}),
       ...(onFocusItem ? { onFocusItem } : {}),
       ...(onExit ? { onExit } : {}),
     }),
-    [focus, items.length, renderCell, onPress, onFocusItem, onExit],
+    [focus, items.length, renderCell, onPress, onLongPress, onFocusItem, onExit],
   );
   const renderItem = useCallback(
     ({ item, index }: { item: T; index: number }) => (

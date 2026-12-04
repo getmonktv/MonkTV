@@ -35,7 +35,7 @@ import {
   programmeAt,
   shiftStart,
   windowSec,
-} from '../src/screens/guide/grid';
+} from '../src/screens/live/grid';
 import type { ProgrammeResult } from '../src/screens/search/model';
 
 const labels = { favourites: 'Favourites', recent: 'Recent', all: 'All channels' };
@@ -359,21 +359,15 @@ describe('guide grid', () => {
     vi.unstubAllEnvs();
   });
 
-  it('is 90 min wide on phones and 2 h elsewhere, and opens with now 10 to 40 min in', () => {
-    expect(windowSec(true)).toBe(5400);
-    expect(windowSec(false)).toBe(7200);
-    for (let m = 0; m < 60; m++) {
-      const t = now + m * 60 + 17;
-      const start = openingStart(t);
-      expect(start % SNAP_SEC).toBe(0);
-      const into = (t - start) / 60;
-      expect(into).toBeGreaterThanOrEqual(10);
-      expect(into).toBeLessThan(40);
-    }
+  it('is as wide as the timeline at its scale (ARVIO: 8 px a minute on a 1080p TV), and opens with now a lead in', () => {
+    expect(windowSec(1368, 8)).toBe(10260);
+    expect(windowSec(100, 8)).toBe(SNAP_SEC);
+    const t = now + 17;
+    expect(t - openingStart(t, 450)).toBe(450);
   });
 
   it('places the now line and the cells in a 90 min window', () => {
-    const win = windowSec(true);
+    const win = 5400;
     expect(nowLine(now + 1800, now, win)).toBeCloseTo(1 / 3);
     expect(nowLine(now + win + 1, now, win)).toBeUndefined();
     expect(nowLine(now - 1, now, win)).toBeUndefined();

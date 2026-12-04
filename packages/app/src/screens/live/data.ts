@@ -1,7 +1,6 @@
-// Live data shared by Live, the Guide, Search and the player: the channels and guides of the enabled sources (loaded
-// once, again after a sync, a change of sources or of a guide's time shift), the rows and the rail as the user arranged
-// them, the Recent list (channels that opened, newest first), the rail entry the user chose last (Live and the Guide show
-// the same one) and a clock that ticks every 30 s.
+// Live data shared by TV, Search and the player: the channels and guides of the enabled sources (loaded once, again
+// after a sync, a change of sources or of a guide's time shift), the rows and the rail as the user arranged them, the
+// Recent list (channels that opened, newest first), the category the user chose last and a clock that ticks every 30 s.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
@@ -90,7 +89,7 @@ async function reload(): Promise<void> {
 }
 
 let started = false;
-/** Loads the data the first time Live or the Guide opens, and keeps it current. */
+/** Loads the data the first time TV, Search or the player needs it, and keeps it current. */
 export function startLive(): void {
   if (started) return;
   started = true;
@@ -109,7 +108,7 @@ export function startLive(): void {
   };
   settings.subscribe(onAdult);
   profiles.subscribe(onAdult);
-  // Recent: a channel that opened (from Live, the Guide, Home or CH±).
+  // Recent: a channel that opened (from TV, Home, Search or CH±).
   player.subscribe((s, prev) => {
     const p = s.playing;
     if (!p || p.kind !== 'channel' || s.working || s.failure) return;
@@ -150,10 +149,8 @@ export function favouriteKeys(): string[] {
   return user.favouriteChannels().map((e) => e.key);
 }
 
-/** The rail entry chosen last in Live or the Guide (this session), also by a category found in Search. */
+/** The category chosen last in TV (this session), also by a category found in Search. */
 export const liveChoice = createStore<{ railId?: string }>(() => ({}));
-/** Live opens with its search open (the Guide's 🔍 on phones): Live reads it once and sets it back. */
-export const liveSearch = createStore<{ open: boolean }>(() => ({ open: false }));
 
 /** Stable identity for a list of keys that did not change. */
 function useKeys(keys: string[]): string[] {

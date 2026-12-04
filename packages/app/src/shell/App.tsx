@@ -118,7 +118,7 @@ export function App(): ReactElement {
 }
 
 /** The system's tab bar keeps each tab's pages, as the system's own apps do: a tab shows the section of it seen last
- *  (Live or the Guide) as it was left (the one shown: back to its root). */
+ *  as it was left (the one shown: back to its root). */
 const onTab = (id: string): void => {
   const s = shownIn(id as SectionId, nav.getState().recent);
   nav.select(s.screen, s.params);

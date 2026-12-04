@@ -36,7 +36,7 @@ import {
   type GridCellArgs,
   type ListFocus,
 } from '../../ui';
-import { dayStart, programmeAt } from '../guide/grid';
+import { dayStart, programmeAt } from '../live/grid';
 import { playsAlready, useGuides, useLive, useNow } from '../live/data';
 import { commonTag, type LiveRow, type RailEntry, type SourceLive } from '../live/model';
 import {

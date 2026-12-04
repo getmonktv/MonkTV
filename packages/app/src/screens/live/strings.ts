@@ -19,7 +19,6 @@ export interface LiveStrings {
   addSource: string;
   loading: string;
   emptyGroup: string;
-  syncFailedEmpty: string;
   allHidden: string;
   noGuide: string;
   noGuideShort: string;
@@ -38,7 +37,6 @@ export interface LiveStrings {
   noNumber: string;
   live: string;
   viewChannels: string;
-  viewGuide: string;
   search: string;
   closeSearch: string;
   everywhere: string;
@@ -78,7 +76,6 @@ export const strings: Dict<LiveStrings> = {
     addSource: 'Add a source',
     loading: 'Loading channels',
     emptyGroup: 'No channels here.',
-    syncFailedEmpty: 'No channels: the last update of {source} failed.',
     allHidden: 'Every group of {source} is hidden.',
     noGuide: 'No guide for this channel',
     noGuideShort: 'No guide',
@@ -97,7 +94,6 @@ export const strings: Dict<LiveStrings> = {
     noNumber: 'No channel {n}',
     live: 'Live',
     viewChannels: 'Channels',
-    viewGuide: 'Guide',
     search: 'Search channels and programmes',
     closeSearch: 'Close the search',
     everywhere: 'Search everywhere for “{q}”',
@@ -141,7 +137,6 @@ export const strings: Dict<LiveStrings> = {
     addSource: 'Aggiungi una fonte',
     loading: 'Caricamento dei canali',
     emptyGroup: 'Nessun canale qui.',
-    syncFailedEmpty: 'Nessun canale: l’ultimo aggiornamento di {source} non è riuscito.',
     allHidden: 'Tutti i gruppi di {source} sono nascosti.',
     noGuide: 'Nessuna guida per questo canale',
     noGuideShort: 'Nessuna guida',
@@ -160,7 +155,6 @@ export const strings: Dict<LiveStrings> = {
     noNumber: 'Nessun canale {n}',
     live: 'Diretta',
     viewChannels: 'Canali',
-    viewGuide: 'Guida',
     search: 'Cerca canali e programmi',
     closeSearch: 'Chiudi la ricerca',
     everywhere: 'Cerca «{q}» ovunque',

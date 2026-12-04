@@ -60,9 +60,9 @@ describe('nav stack', () => {
   it('saves restore state in the entry of any section', () => {
     const nav = createNav('home');
     const home = nav.top().key;
-    nav.select('live');
+    nav.select('tv');
     nav.save(home, { pos: 3 });
-    expect(shownStack(nav.getState())[0]!.screen).toBe('live');
+    expect(shownStack(nav.getState())[0]!.screen).toBe('tv');
     nav.select('home');
     expect(nav.top().state).toEqual({ pos: 3 });
   });
@@ -119,17 +119,17 @@ describe('nav stack', () => {
   it('restart: every section back to its root with new keys, Home shown, the sections kept in their order', () => {
     const nav = createNav('home');
     nav.push('title', { id: 'tmdb:movie:1' });
-    nav.select('guide');
+    nav.select('tv');
     nav.push('player');
     const before = nav.getState();
     nav.restart();
     const s = nav.getState();
     expect(s.section).toBe('home');
-    expect(Object.keys(s.stacks).sort()).toEqual(['guide', 'home']);
+    expect(Object.keys(s.stacks).sort()).toEqual(['home', 'tv']);
     expect(s.stacks.home!.map((e) => e.screen)).toEqual(['home']);
-    expect(s.stacks.guide!.map((e) => e.screen)).toEqual(['guide']);
+    expect(s.stacks.tv!.map((e) => e.screen)).toEqual(['tv']);
     expect(s.stacks.home![0]!.key).not.toBe(before.stacks.home![0]!.key);
-    expect(s.recent).toEqual(['home', 'guide']);
+    expect(s.recent).toEqual(['home', 'tv']);
   });
 
   it("restart: a root keeps its section's type but not the rest (the other profile's search text)", () => {

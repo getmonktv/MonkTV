@@ -4,7 +4,7 @@
 // menu, then the exit prompt, then the platform leaves (where an app can).
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-export type ScreenId = 'home' | 'browse' | 'title' | 'live' | 'guide' | 'search' | 'player' | 'settings';
+export type ScreenId = 'home' | 'browse' | 'title' | 'tv' | 'search' | 'player' | 'settings';
 export type Params = Readonly<Record<string, string | number | boolean | undefined>>;
 
 export interface NavEntry {
@@ -93,7 +93,12 @@ export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav
       setStack(shown().concat([entry(s, p)]), 'push');
     },
     replace(s: ScreenId, p?: Params) {
-      setStack(shown().slice(0, -1).concat([entry(s, p)]), 'replace');
+      setStack(
+        shown()
+          .slice(0, -1)
+          .concat([entry(s, p)]),
+        'replace',
+      );
     },
     select(s: ScreenId, p?: Params) {
       const st = store.getState();

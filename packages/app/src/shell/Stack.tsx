@@ -43,7 +43,7 @@ export function swipeEnd(dx: number, vx: number, width: number): 'pop' | 'stay' 
 }
 
 /** The entries to mount, bottom first: the top one, and the one below it where an edge swipe can reveal it. Video
- *  routes (the player, Live, the Guide) and pages without the menu (forms: a swipe could lose what was typed) are never
+ *  routes (the player, TV) and pages without the menu (forms: a swipe could lose what was typed) are never
  *  swiped away. */
 export function stackLayers(stack: readonly NavEntry[], look: Look): NavEntry[] {
   const top = stack[stack.length - 1]!;

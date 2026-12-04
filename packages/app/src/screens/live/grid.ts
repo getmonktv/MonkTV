@@ -1,6 +1,6 @@
-// The Guide's time axis: one continuous timeline a week either way of now, seen through a window (90 min on phones,
-// 2 h elsewhere) that a finger drags and the remote's focus pushes; the rows render only the programmes of a span around
-// the window. The programme at a time by binary search, the now line, the days a guide covers, and what OK does on a
+// The TV guide's time axis: one continuous timeline a week either way of now, seen through a window as wide as the
+// screen leaves it at a fixed scale (as ARVIO's EpgGrid: 4 dp a minute on TVs, 3.2 on phones) that a finger drags and
+// the remote's focus pushes; the rows render only the programmes of a span around the window. The programme at a time by binary search, the now line, the days a guide covers, and what OK does on a
 // programme. Pure functions; times in epoch s, `win` is the window's width in seconds.
 import type { Channel, Programme } from '@monktv/sources';
 
@@ -11,11 +11,11 @@ export const RANGE_SEC = 7 * 86400;
 export const snap = (t: number): number => Math.floor(t / SNAP_SEC) * SNAP_SEC;
 const snapUp = (t: number): number => Math.ceil(t / SNAP_SEC) * SNAP_SEC;
 
-/** The window's width: 90 min on stacked (phone) screens, 2 h elsewhere. */
-export const windowSec = (stacked: boolean): number => (stacked ? 90 : 120) * 60;
+/** The window's width (s) for `px` of timeline at `ppm` px a minute; at least half an hour. */
+export const windowSec = (px: number, ppm: number): number => Math.max(SNAP_SEC, Math.round((px / ppm) * 60));
 
-/** The window that opens with now 10 to 40 min into it. */
-export const openingStart = (now: number): number => snap(now - 600);
+/** The window that opens with now `lead` s into it (ARVIO: the now line 30 dp after the left edge). */
+export const openingStart = (now: number, lead: number): number => now - lead;
 
 /** A window start kept within RANGE_SEC of now. */
 export const clampStart = (start: number, now: number, win: number): number =>
