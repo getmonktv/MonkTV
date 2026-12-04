@@ -3,6 +3,7 @@ import { createTmdb } from './tmdb';
 import type { Catalog, CatalogOptions, CatalogStore, ListLink, MediaType, Row, RowDef, Title, TmdbPage } from './types';
 
 export type * from './types';
+export { findSegments } from './segments';
 
 const TMDB_PAGE =
   /^(?:https?:\/\/)?(?:[\w-]+\.)*themoviedb\.org\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(list|collection|company|network|person|keyword|genre)\/(\d+)(?:-[^/?#]*)?(?:\/(movie|tv))?\/?(?:[?#].*)?$/i;

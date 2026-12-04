@@ -10,10 +10,16 @@
 // (Live and the Guide keep it in their preview).
 // An episode that ends with a next one shows the Up Next card in place of the HUD (`offerNext`, model.ts): Play now, a
 // 10 s countdown or OK plays it through playNext (the normal path: the old stream closes before the next opens); Back
-// or Cancel leaves for the title page. A "credits started" signal can open the same card before the end.
+// or Cancel leaves for the title page. Credits (skip segments) open the same card before the end.
+// Skip segments (intro, recap, credits; `findSegments`, by catalog ids only): a Skip button at the bottom right while
+// one plays. With the HUD hidden it holds the focus for 15 s at most: OK skips, Back hides it, every other key does what
+// it does without it (the first one shows the HUD, whose usual control takes the focus); with the HUD it is the last
+// of its buttons. Credits with a next episode open Up Next instead. Settings › Skip intros and recaps skips those alone,
+// once each per playback.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
+import { findSegments, type Segment } from '@monktv/catalog';
 import { channelLabel, type Guide, type Programme } from '@monktv/sources';
 import { formatTime, useLang, useStrings } from '../../i18n';
 import type { Key, KeyEvent } from '@monktv/platform/types';
@@ -43,7 +49,15 @@ import {
   useChrome,
 } from '../../ui';
 import { EndsAt, Position, TrackSheet, UP_NEXT_PLAY, UpNext, useHasTracks } from './Hud';
-import { actionsFor, createSeeker, untilNextMinute, type FailAction, type UpNextReason } from './model';
+import {
+  actionsFor,
+  createSeeker,
+  segmentAt,
+  skipTarget,
+  untilNextMinute,
+  type FailAction,
+  type UpNextReason,
+} from './model';
 import { strings, type PlayerStrings } from './strings';
 
 const HUD_MS = 4000;
@@ -52,6 +66,10 @@ const REVEAL_TAP_MS = 350;
 const BAR = 'player-bar';
 const PLAYPAUSE = 'player-playpause';
 const TRACKS = 'player-tracks';
+const SKIP = 'player-skip';
+/** The Skip button shows alone (the HUD hidden) this long, then only with the HUD. */
+const SKIP_ALONE_MS = 15_000;
+const NO_SEGMENTS: Segment[] = [];
 
 /** Focuses `key` as soon as it exists (a few frames at most). */
 function focusSoon(key: string): void {
@@ -132,6 +150,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const t = useStrings(strings);
   const lang = useLang();
   const autoplay = useSettings((s) => s.autoplayNext);
+  const autoSkip = useSettings((s) => s.autoSkip);
 
   // ── What plays ──
   const playing = usePlay((s) => s.playing);
@@ -193,6 +212,40 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const episode = !!shown && shown.kind === 'title' && shown.season !== undefined && shown.episode !== undefined;
   /** Whether the next episode is known (or there is none to look for). */
   const nextKnown = !episode || (!!next && next.key === shown.userKey);
+
+  // ── Skip segments: looked up once per episode or film, by its IMDb or TMDB id (from the catalog when the title has
+  //    none), season and episode; never the stream ──
+  const [segments, setSegments] = useState<{ key: string; list: Segment[] } | undefined>();
+  useEffect(() => {
+    const p = player.getState().playing;
+    if (!p || p.kind !== 'title') return undefined;
+    const { title, userKey: key, season, episode: ep } = p;
+    const series = title.type === 'series';
+    if (series && (season === undefined || ep === undefined)) return undefined;
+    const ctl = new AbortController();
+    void findSegments(
+      {
+        type: title.type,
+        // From the catalog when the title has none, only if a database will use it.
+        imdb:
+          title.imdb ||
+          (() =>
+            getCatalog()
+              .title(title.id, ctl.signal)
+              .then((d) => d.imdb)),
+        ...(title.tmdb ? { tmdb: title.tmdb } : {}),
+        ...(series ? { season, episode: ep } : {}),
+      },
+      ctl.signal,
+    ).then((list) => {
+      if (!ctl.signal.aborted && list.length) setSegments({ key, list });
+    });
+    return () => ctl.abort();
+  }, [userKey]);
+  const segmentList = segments && segments.key === shown?.userKey && !working ? segments.list : NO_SEGMENTS;
+  const seg = usePlayback((s) =>
+    segmentList.length && !s.live ? segmentAt(segmentList, s.position, s.duration) : undefined,
+  );
 
   // ── Up Next ──
   // `dismissed`: Back over the credits hid it; the episode plays on and its end leaves for the title page.
@@ -329,6 +382,48 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     else toTitle();
   }, [upNext, toTitle]);
 
+  // ── Skip ──
+  // Credits with a next episode open Up Next (never again after Back hid it); without one, Skip credits.
+  const credits = !!seg && seg.kind === 'credits';
+  useEffect(() => {
+    if (credits && nextEp) offerNext('credits');
+  }, [credits, !!nextEp]);
+  /** Skipped or hidden with Back: no button until that segment plays again after leaving it. */
+  const [skipOff, setSkipOff] = useState<Segment | undefined>();
+  /** Shown alone for SKIP_ALONE_MS: from then on only with the HUD. */
+  const [quiet, setQuiet] = useState<Segment | undefined>();
+  useEffect(() => {
+    if (!seg) {
+      setSkipOff(undefined);
+      setQuiet(undefined);
+      return undefined;
+    }
+    const timer = setTimeout(() => setQuiet(seg), SKIP_ALONE_MS);
+    return () => clearTimeout(timer);
+  }, [seg]);
+  const skip = useCallback(
+    (s: Segment) => {
+      seeker.cancel();
+      setSkipOff(s);
+      playback.seek(skipTarget(s, playback.state().duration));
+    },
+    [seeker],
+  );
+  const skippable =
+    !!seg && seg !== skipOff && !failure && !card && !(seg.kind === 'credits' && (!!nextEp || !nextKnown));
+  const skipAlone = skippable && !hud && seg !== quiet;
+  useEffect(() => {
+    if (skipAlone) focusSoon(SKIP);
+  }, [skipAlone]);
+  // Settings › Skip intros and recaps: each one once per playback, only while it plays (not paused or opening).
+  const autoSkipped = useRef(new Set<Segment>());
+  useEffect(() => {
+    if (!seg || seg.kind === 'credits' || !autoSkip || autoSkipped.current.has(seg)) return;
+    if (status !== 'playing' && status !== 'buffering') return;
+    autoSkipped.current.add(seg);
+    skip(seg);
+  }, [seg, autoSkip, status]);
+
   // ── Error actions ──
   // The title asked for (also when nothing was found), else what played, else the title page below.
   const failedTitle = playFailure?.request?.title ?? (shown?.kind === 'title' ? shown.title : undefined);
@@ -461,12 +556,21 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       }
       return !(k === 'ok' || k === 'left' || k === 'right' || k === 'up' || k === 'down');
     }
+    // Skip alone holds OK (skips) and Back (hides it); every other key goes on as without it.
+    if (skipAlone && seg && (k === 'ok' || k === 'back')) {
+      if (!e.repeat) {
+        if (k === 'ok') skip(seg);
+        else setSkipOff(seg);
+      }
+      return true;
+    }
     if (k === 'back') {
       if (e.repeat) return true;
       if (numbers.clear()) return true;
       // The HUD goes first; while opening, waiting or failed, Back leaves at once.
       if (hud && !failure && !working && !waiting) {
         setHud(false);
+        if (seg) setQuiet(seg); // Back clears the screen: Skip does not come back alone
         return true;
       }
       leave();
@@ -762,6 +866,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     </View>
   ) : null;
 
+  const skipInRow = skippable && hud;
+  const skipButton = seg ? (
+    <Button primary icon="next" label={t.skip[seg.kind]} focusKey={SKIP} testID={SKIP} onPress={() => skip(seg)} />
+  ) : null;
   const playPauseLabel = status === 'paused' ? t.play : t.pause;
   const gap = <View style={{ width: u.stacked ? 10 : u.px(20) }} />;
   const buttons = (
@@ -795,9 +903,15 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           {gap}
         </>
       ) : null}
+      {skipInRow ? (
+        <>
+          <View style={{ flex: 1 }} />
+          {skipButton}
+        </>
+      ) : null}
     </FocusGroup>
   );
-  const hasButtons = (seekable && !u.stacked) || hasTracks;
+  const hasButtons = (seekable && !u.stacked) || hasTracks || skipInRow;
 
   // Phones: the transport in the middle.
   const transport =
@@ -1012,6 +1126,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             )}
           </View>
         )}
+        {skipAlone ? (
+          <View style={[pe.boxNone, { position: 'absolute', right, bottom }]} testID="player-skip-alone">
+            {skipButton}
+          </View>
+        ) : null}
         <NumberOverlay entry={numbers} find={findNumber} top={top} />
         {sheet ? (
           <TrackSheet

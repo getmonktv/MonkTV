@@ -8,13 +8,17 @@ import {
   addSource,
   expectVideoPlays,
   focusedTestId,
+  mockSegments,
   openApp,
+  openSettings,
   openSection,
+  PASS,
   press,
   resetStats,
   saveSettings,
   shot,
   stats,
+  USER,
 } from './helpers';
 
 test.use({ viewport: { width: 1920, height: 1080 } });
@@ -376,6 +380,155 @@ async function backHome(page: Page): Promise<void> {
   await expect(page.getByTestId('screen-player')).toHaveCount(0);
   await expect(page.getByTestId('screen-home')).toBeVisible();
 }
+
+// ── Skip segments ──
+// The databases are answered by mockSegments (the 20 s episodes: an intro at 2–14 s, credits at 16–20 s).
+const SEGMENTS = { intro: [2, 14] as [number, number], credits: [16, 20] as [number, number] };
+
+test('Skip intro by remote: alone with the HUD hidden it has the focus and OK skips; credits open Up Next early and Back lets them play; only catalog ids go out', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await openApp(page);
+  await resetStats();
+  await addPanel(page);
+  const asked = await mockSegments(page, SEGMENTS);
+  await playFirstEpisode(page, true);
+  // The HUD hides after 4 s; the button stays, alone, and takes the focus.
+  await expect(page.getByTestId('player-skip-alone')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('player-skip')).toContainText('Skip intro');
+  await expect.poll(() => focusedTestId(page)).toBe('player-skip');
+  expect(await videoTime(page)).toBeLessThan(13);
+  await shot(page, 'player-skip-intro');
+  // Any other key goes on as without it: Up shows the HUD, its bar takes the focus, Skip waits at the end of its row.
+  await press(page, 'ArrowUp', 1, 300);
+  await expect.poll(() => focusedTestId(page)).toBe('player-position');
+  await expect(page.getByTestId('player-skip-alone')).toHaveCount(0);
+  await expect(page.getByTestId('player-skip')).toBeVisible();
+  await shot(page, 'player-skip-hud');
+  // The HUD hides again: Skip alone has the focus back.
+  await expect(page.getByTestId('player-skip-alone')).toBeVisible({ timeout: 6_000 });
+  await expect.poll(() => focusedTestId(page)).toBe('player-skip');
+  await press(page, 'Enter', 1, 0);
+  await expect.poll(() => videoTime(page)).toBeGreaterThanOrEqual(13.5);
+  await expect(page.getByTestId('player-skip')).toHaveCount(0);
+  // The credits: the Up Next card before the end, over the episode that goes on playing.
+  await expect(page.getByTestId('player-upnext')).toBeVisible({ timeout: 10_000 });
+  const at = await videoTime(page);
+  expect(at).toBeLessThan(19);
+  await expect.poll(() => focusedTestId(page)).toBe('player-upnext-play');
+  await expect(page.getByTestId('player-upnext-countdown')).toBeVisible();
+  await page.waitForTimeout(400);
+  await shot(page, 'player-skip-credits-upnext');
+  // Back hides it: the credits play on, with no Skip credits; the end goes to the title page.
+  await press(page, 'Escape', 1, 300);
+  await expect(page.getByTestId('player-upnext')).toHaveCount(0);
+  await expect.poll(() => videoTime(page)).toBeGreaterThan(at + 0.5);
+  await expect(page.getByTestId('player-skip')).toHaveCount(0);
+  await expect(page.getByTestId('screen-title')).toBeVisible({ timeout: 15_000 });
+  // ARM and AniSkip only (IntroDB refuses browsers), with the catalog's ids: no link, host or credential.
+  expect(asked.some((u) => u.indexOf('https://arm.haglund.dev/api/v2/imdb?id=tt') === 0)).toBe(true);
+  expect(asked.some((u) => /^https:\/\/api\.aniskip\.com\/v2\/skip-times\/4242\/1\?/.test(u))).toBe(true);
+  expect(asked.some((u) => u.indexOf('introdb') >= 0)).toBe(false);
+  for (const u of asked) {
+    expect(u).not.toContain(USER);
+    expect(u).not.toContain(encodeURIComponent(PASS));
+    expect(u).not.toMatch(/localhost|127\.0\.0\.1/);
+  }
+  expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
+});
+
+test('Skip by remote on the last episode: Back hides Skip and the intro plays on; Skip credits goes to the end; Back that hides the HUD does not bring Skip back', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await openApp(page);
+  await resetStats();
+  await addPanel(page);
+  await mockSegments(page, SEGMENTS);
+  await page.getByTestId('menu-series').click();
+  await page.getByTestId('browse-cell-0').click();
+  await expect(page.getByTestId('title-ep-1')).toBeVisible({ timeout: 30_000 });
+  // The mock's first series has two episodes: the second has no next one. By keys (the focus ring shows only then).
+  await page.waitForTimeout(700);
+  for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'title-ep-0'; i++) await press(page, 'ArrowDown', 1, 400);
+  await press(page, 'ArrowDown', 1, 400);
+  expect(await focusedTestId(page)).toBe('title-ep-1');
+  await press(page, 'Enter', 1, 0);
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+  await expectVideoPlays(page, 1);
+  await expect(page.getByTestId('player-skip-alone')).toBeVisible({ timeout: 10_000 });
+  await expect.poll(() => focusedTestId(page)).toBe('player-skip');
+  await press(page, 'Escape', 1, 300);
+  expect(await page.getByTestId('player-skip').count()).toBe(0);
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+  const at = await videoTime(page);
+  await expect.poll(() => videoTime(page)).toBeGreaterThan(at + 1);
+  expect(await videoTime(page)).toBeLessThan(14);
+  // The credits, with no next episode: Skip credits, alone and focused; OK goes to the end, then the title page.
+  await page.evaluate(() => {
+    document.querySelector('video')!.currentTime = 16.2;
+  });
+  await expect(page.getByTestId('player-skip')).toContainText('Skip credits', { timeout: 10_000 });
+  await expect(page.getByTestId('player-upnext')).toHaveCount(0);
+  await expect.poll(() => focusedTestId(page)).toBe('player-skip');
+  await shot(page, 'player-skip-credits');
+  await press(page, 'Enter', 1, 0);
+  await expect(page.getByTestId('screen-title')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId('screen-player')).toHaveCount(0);
+
+  // Back over the HUD during the intro clears the screen: Skip stays hidden, the next Back leaves.
+  await playFirstEpisode(page, true);
+  await expect(page.getByTestId('player-skip-alone')).toBeVisible({ timeout: 10_000 });
+  await press(page, 'ArrowUp', 1, 300);
+  await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '1');
+  await expect(page.getByTestId('player-skip')).toBeVisible();
+  await press(page, 'Escape', 1, 300);
+  await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '0');
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+  expect(await page.getByTestId('player-skip').count()).toBe(0);
+  await press(page, 'Escape', 1, 0);
+  await expect(page.getByTestId('screen-title')).toBeVisible({ timeout: 10_000 });
+  expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
+});
+
+test('Settings › Skip intros and recaps: the intro goes by with no press', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openApp(page);
+  await addPanel(page);
+  await mockSegments(page, SEGMENTS);
+  await openSettings(page);
+  await page.getByRole('tab', { name: 'Playback' }).click();
+  const line = page.getByTestId('settings-auto-skip');
+  await expect(line).toHaveAttribute('aria-checked', 'false');
+  await line.click();
+  await expect(line).toHaveAttribute('aria-checked', 'true');
+  await shot(page, 'player-skip-setting');
+  await playFirstEpisode(page);
+  await expect.poll(() => videoTime(page), { timeout: 15_000 }).toBeGreaterThanOrEqual(13.5);
+  expect(await page.getByTestId('player-skip').count()).toBe(0);
+  expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
+});
+
+test.describe('Skip on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('@phone a tap on Skip intro skips it', async ({ page }) => {
+    test.skip(test.info().project.name === 'webkit-iphone', 'Safari on the web refuses the progressive file');
+    test.setTimeout(120_000);
+    await openApp(page);
+    await addPanel(page);
+    await mockSegments(page, SEGMENTS);
+    await playFirstEpisode(page);
+    await expect(page.getByTestId('player-skip-alone')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(300);
+    await shot(page, 'player-skip-phone');
+    await page.getByTestId('player-skip').tap();
+    await expect.poll(() => videoTime(page)).toBeGreaterThanOrEqual(13.5);
+    await expect(page.getByTestId('player-skip')).toHaveCount(0);
+  });
+});
 
 test('Continue watching by remote: an ended episode leaves its next one, played from the start by the card or the hero; a held OK removes it', async ({
   page,

@@ -159,6 +159,45 @@ export async function offline(page: Page): Promise<void> {
   );
 }
 
+/** Skip segments, as the public databases answer them (the shapes of Dec 2026), in seconds. */
+export interface MockSegments {
+  intro?: [number, number];
+  recap?: [number, number];
+  credits?: [number, number];
+}
+/** Answers the skip segment databases for every episode, offline (`offline` refuses them otherwise): ARM maps any id
+ *  to one MyAnimeList id, AniSkip gives `segs`; IntroDB (native only: the web is refused by its CORS) gives the same.
+ *  Returns every URL asked, to check that only catalog ids went out. */
+export async function mockSegments(page: Page, segs: MockSegments): Promise<string[]> {
+  const asked: string[] = [];
+  const json = (r: Route, body: unknown): Promise<void> =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify(body),
+    });
+  const part = (x?: [number, number]) =>
+    x ? { start_sec: x[0], end_sec: x[1], start_ms: x[0] * 1000, end_ms: x[1] * 1000 } : null;
+  await page.context().route(/^https:\/\/(arm\.haglund\.dev|api\.aniskip\.com|api\.introdb\.app)\//, (r) => {
+    const url = r.request().url();
+    asked.push(url);
+    if (url.indexOf('https://arm.haglund.dev/') === 0) return json(r, [{ myanimelist: 4242 }]);
+    if (url.indexOf('https://api.introdb.app/') === 0)
+      return json(r, { intro: part(segs.intro), recap: part(segs.recap), outro: part(segs.credits) });
+    const kinds: [string, [number, number] | undefined][] = [
+      ['op', segs.intro],
+      ['recap', segs.recap],
+      ['ed', segs.credits],
+    ];
+    const results = kinds
+      .filter((k) => k[1])
+      .map(([skipType, x]) => ({ interval: { startTime: x![0], endTime: x![1] }, skipType, skipId: skipType }));
+    return json(r, { found: results.length > 0, results, statusCode: results.length ? 200 : 404 });
+  });
+  return asked;
+}
+
 /** A first run: no saved state, Home with its rows (in MONKTV_E2E_THEME's theme when it is set). `path`: the page's URL
  *  ('/?look=apple' draws a phone's chrome under the dev server). Home's Get started card is already done with (as after
  *  "Not now"), so the remote starts on Play, unless `getStarted` asks for it. */

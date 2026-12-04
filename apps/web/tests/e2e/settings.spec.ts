@@ -421,6 +421,8 @@ test.describe('TV', () => {
     await press(page, 'ArrowRight', 1, 300);
     expect(await focusedTestId(page)).toBe('settings-autoplay');
     await press(page, 'ArrowDown', 1, 300);
+    expect(await focusedTestId(page)).toBe('settings-auto-skip');
+    await press(page, 'ArrowDown', 1, 300);
     expect(await focusedTestId(page)).toBe('settings-check-in-use');
     await press(page, 'Enter', 1, 300);
     await expect(page.getByTestId('settings-check-in-use')).toHaveAttribute('aria-checked', 'false');

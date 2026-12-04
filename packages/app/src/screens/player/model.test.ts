@@ -7,6 +7,8 @@ import {
   createCountdown,
   createSeeker,
   endsAt,
+  segmentAt,
+  skipTarget,
   stepFor,
   untilNextMinute,
 } from './model';
@@ -201,5 +203,27 @@ describe('Up Next countdown', () => {
     c.advance(20_000);
     expect(ticks).toEqual([10, 9, 8, 7]);
     expect(done).not.toHaveBeenCalled();
+  });
+});
+
+describe('skip segments', () => {
+  const intro = { kind: 'intro' as const, start: 3, end: 9 };
+  const credits = { kind: 'credits' as const, start: 14, end: 20 };
+  it('a segment shows from its start to 1 s before its end, only once the duration is known', () => {
+    const list = [intro, credits];
+    expect(segmentAt(list, 4, 0)).toBeUndefined();
+    expect(segmentAt(list, 2.9, 20)).toBeUndefined();
+    expect(segmentAt(list, 3, 20)).toBe(intro);
+    expect(segmentAt(list, 7.9, 20)).toBe(intro);
+    expect(segmentAt(list, 8, 20)).toBeUndefined();
+    expect(segmentAt(list, 15, 20)).toBe(credits);
+  });
+  it('a segment that ends well past the file belongs to another cut', () => {
+    expect(segmentAt([credits], 15, 14.9)).toBeUndefined();
+    expect(segmentAt([credits], 15, 15)).toBe(credits);
+  });
+  it('Skip goes to the end, never past the last second', () => {
+    expect(skipTarget(intro, 20)).toBe(9);
+    expect(skipTarget(credits, 20)).toBe(19);
   });
 });

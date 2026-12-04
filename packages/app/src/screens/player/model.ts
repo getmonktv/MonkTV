@@ -1,8 +1,11 @@
-// The player's rules that need no React: seeking with the remote, the error screen's actions, the Up Next countdown.
+// The player's rules that need no React: seeking with the remote, the error screen's actions, the Up Next countdown,
+// skip segments.
 //
 // Seeking with the remote. Presses add to a target that only the screen shows; one seek goes to the player once the
 // keys rest or the key is let go, so a burst of presses costs one seek (a seek may be a close and a reopen). A held key
 // takes bigger steps the longer it is held, at most one step per STEP_MS whatever the key repeat rate.
+
+import type { Segment } from '@monktv/catalog';
 
 /** Seconds per press, then while held for 1.5 s and 4 s. */
 export const STEPS: readonly (readonly [heldMs: number, seconds: number])[] = [
@@ -217,3 +220,17 @@ export function createCountdown(d: CountdownDeps): { stop(): void } {
     },
   };
 }
+
+// ── Skip segments ──
+// Intro, recap and credits times from public databases (`findSegments`). The Skip button shows from a segment's start
+// to 1 s before its end (a skip then would gain nothing); a segment that does not fit in the file is someone else's cut.
+
+/** The segment that plays at `position` (seconds) in a file of `duration` seconds (0: not known yet). */
+export function segmentAt(list: readonly Segment[], position: number, duration: number): Segment | undefined {
+  if (!(duration > 0)) return undefined;
+  for (const s of list) if (s.end <= duration + 5 && position >= s.start && position < s.end - 1) return s;
+  return undefined;
+}
+
+/** Where Skip goes: the segment's end, never past the file's last second. */
+export const skipTarget = (s: Segment, duration: number): number => Math.max(0, Math.min(s.end, duration - 1));

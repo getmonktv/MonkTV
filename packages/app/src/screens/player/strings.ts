@@ -18,6 +18,8 @@ export interface PlayerStrings {
   playNow: string;
   cancel: string;
   startsIn: string;
+  /** The Skip button, by segment. */
+  skip: Record<'intro' | 'recap' | 'credits', string>;
   back: string;
   live: string;
   episode: string;
@@ -58,6 +60,7 @@ export const strings: Dict<PlayerStrings> = {
     playNow: 'Play now',
     cancel: 'Cancel',
     startsIn: 'Starts in {n} s',
+    skip: { intro: 'Skip intro', recap: 'Skip recap', credits: 'Skip credits' },
     back: 'Back',
     live: 'Live',
     episode: 'S{s} E{e}',
@@ -137,6 +140,7 @@ export const strings: Dict<PlayerStrings> = {
     playNow: 'Riproduci ora',
     cancel: 'Annulla',
     startsIn: 'Inizia tra {n} s',
+    skip: { intro: 'Salta la sigla', recap: 'Salta il riassunto', credits: 'Salta i titoli di coda' },
     back: 'Indietro',
     live: 'Diretta',
     episode: 'S{s} E{e}',

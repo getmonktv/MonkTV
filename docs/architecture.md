@@ -12,6 +12,8 @@ packages/sources   One Source interface: Xtream, M3U, Stalker, Jellyfin, Stremio
 packages/catalog   Public catalogs: TMDB (bundled key, user override) or Cinemeta (no key). User rows: TMDB filters,
                    a pasted link (`parseListLink`): TMDB pages (list, collection, person, company, network, keyword,
                    genre) with the app's key, MDBList lists by their keyless public JSON (native only: no CORS).
+                   Skip segments (`findSegments`, no key): IntroDB by IMDb id (native only: its CORS allows its own
+                   site), then AniSkip for anime through ARM's IMDb/TMDB → MyAnimeList map.
 packages/platform  Keys, lifecycle, network, keep-awake, storage (kv + secrets), fetch, locale, speech to text,
                    Picture and image prefetch; the device's `look`, `Surface`, `Tabs`, the animation kit (`animation`, `usePan`),
                    `setAppearance`, `ready()`. One entry per target.
@@ -80,9 +82,20 @@ Only by **package export conditions**, never by runtime checks on the platform o
   show's backdrop): Play now (focused; OK or a tap), or a 10 s countdown (off with Settings › Play the next episode),
   plays it through `playNext`, the normal play path, so the ended stream is closed before the next opens; nothing is
   searched or opened before. Back or Cancel leaves for the show's title page. The countdown runs to a deadline, only
-  while the card is mounted and the app is shown (a hidden app starts it again). A "credits started" signal (not built
-  yet) opens the same card early with `offerNext('credits')`; there Back hides it and the episode plays on. After the
-  last episode, and after a film, the player leaves.
+  while the card is mounted and the app is shown (a hidden app starts it again). Credits (skip segments) open the
+  same card early with `offerNext('credits')`; there Back hides it and the episode plays on. After the last episode,
+  and after a film, the player leaves.
+- **Skip segments**: the player looks up an episode's or a film's intro, recap and credits once
+  (`findSegments`: IMDb id, else TMDB id, season and episode; never a stream, a source or a credential). IntroDB answers
+  only native apps; AniSkip, by the one MyAnimeList id ARM maps a show to, only for a first season (several entries
+  could be another season's times). The catalog cannot tell anime apart, so ARM is asked for every first-season episode
+  without IntroDB times. The IMDb id is fetched from the catalog only if a database will use it. While a segment plays (to 1 s before its end, if it fits in the file) a Skip button
+  sits at the bottom right: alone over a hidden HUD it has the focus for 15 s (OK skips, Back hides it, other keys act
+  as usual and the first one shows the HUD with the bar focused); with the HUD it ends the button row, and Back that
+  hides the HUD keeps it from coming back alone. Skip seeks to
+  the segment's end. Credits with a next episode open Up Next with `offerNext('credits')` instead (Back hides it and the
+  episode plays on); without one, Skip credits. Settings › Skip intros and recaps (off by default) skips those while
+  playing, once each per playback.
 - **Adult content** is hidden unless the user shows it (behind an optional PIN, locked again at every start): Xtream
   and Stalker flags, playlist groups or channels named so (`m3u/parse.ts` ADULT_RE), and Stremio add-ons whose
   manifest says so (`Source.adult()`, left out of `sources.enabled()`).
@@ -211,7 +224,8 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
 - `pnpm e2e`: user-like Playwright tests of the web build in Chromium (keys at 1920×1080, taps at 390×844);
   `pnpm e2e:iphone` runs the `@phone` ones in WebKit as an iPhone 14 (touch). Offline against
   `tests/iptv-mock` (panel, playlists, streams, TMDB and Cinemeta answers), `tests/stremio-mock` and
-  `tests/jellyfin-mock`: every kind of source added by hand and played (Stalker only in unit tests).
+  `tests/jellyfin-mock`: every kind of source added by hand and played (Stalker only in unit tests). The skip segment
+  databases are refused unless a test answers them (`mockSegments`).
   `MONKTV_E2E_THEME=blue|oled|light` runs any spec in that theme (shots carry its name); YouTube is a local stub
   (`/youtube/iframe_api` of the IPTV mock, `trailer.spec.ts`), blocked everywhere else.
 - `pnpm perf`: the webOS build (Chrome/68 user agent: slow TV) at CPU throttle 1×, 6×, 20× against the mock at scale

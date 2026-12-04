@@ -108,6 +108,8 @@ export interface SettingsStrings {
   // Playback
   autoplay: string;
   autoplayNote: string;
+  autoSkip: string;
+  autoSkipNote: string;
   checkInUse: string;
   checkInUseNote: string;
   // Languages
@@ -361,6 +363,8 @@ export const strings: Dict<SettingsStrings> = {
     groupsError: 'The channels of this source could not be read. Update it and try again.',
     autoplay: 'Play the next episode',
     autoplayNote: 'When an episode ends, the next one starts after 10 seconds.',
+    autoSkip: 'Skip intros and recaps',
+    autoSkipNote: 'Without asking, when their times are known.',
     checkInUse: 'Check the account first',
     checkInUseNote: 'IPTV panels: when the account seems to use all its streams, ask before opening another.',
     appLanguage: 'App language',
@@ -635,6 +639,8 @@ export const strings: Dict<SettingsStrings> = {
     groupsError: 'Impossibile leggere i canali di questa fonte. Aggiornala e riprova.',
     autoplay: 'Riproduci l’episodio successivo',
     autoplayNote: 'Quando un episodio finisce, il successivo parte dopo 10 secondi.',
+    autoSkip: 'Salta sigle e riassunti',
+    autoSkipNote: 'Senza chiedere, quando se ne conoscono i tempi.',
     checkInUse: 'Controlla prima l’account',
     checkInUseNote: 'Pannelli IPTV: se l’account sembra usare tutti i suoi stream, chiede prima di aprirne un altro.',
     appLanguage: 'Lingua dell’app',

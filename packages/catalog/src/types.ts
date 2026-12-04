@@ -64,6 +64,24 @@ export interface TitleDetail extends Title {
   trailers?: string[];
 }
 
+/** A part of an episode or a film the user may skip, in seconds from the start of the file. */
+export interface Segment {
+  kind: 'intro' | 'recap' | 'credits';
+  start: number;
+  end: number;
+}
+
+/** What `findSegments` looks up: public catalog ids only, never a stream, a source or a credential. */
+export interface SegmentQuery {
+  type: MediaType;
+  /** The IMDb id, or how to get it (called only when a database will use it). */
+  imdb?: string | (() => Promise<string | undefined>);
+  tmdb?: number;
+  /** Series only. */
+  season?: number;
+  episode?: number;
+}
+
 export interface Row {
   id: string;
   title: string;

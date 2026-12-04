@@ -392,6 +392,7 @@ function CategoryBody({
 
 function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
   const autoplay = useSettings((s) => s.autoplayNext);
+  const autoSkip = useSettings((s) => s.autoSkip);
   const check = useSettings((s) => s.checkInUse);
   const trailerOn = useSettings((s) => s.trailers);
   return (
@@ -403,6 +404,14 @@ function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
         focusKey="settings-autoplay"
         testID="settings-autoplay"
         onPress={() => settings.update({ autoplayNext: !settings.getState().autoplayNext })}
+      />
+      <Line
+        label={t.autoSkip}
+        note={t.autoSkipNote}
+        checked={autoSkip}
+        focusKey="settings-auto-skip"
+        testID="settings-auto-skip"
+        onPress={() => settings.update({ autoSkip: !settings.getState().autoSkip })}
       />
       <Line
         label={t.checkInUse}

@@ -13,6 +13,8 @@ export interface Settings {
   /** Parental PIN (digits); '' for none. With one, adult content shows only after it was typed, until the app restarts. */
   pin: string;
   autoplayNext: boolean;
+  /** Intros and recaps whose times are known are skipped without a press (credits never: Up Next or Skip credits). */
+  autoSkip: boolean;
   /** BCP 47, in order of preference. Empty: the device language. */
   audioLanguages: string[];
   /** BCP 47 in order of preference, or 'off'. */
@@ -64,6 +66,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showAdult: false,
   pin: '',
   autoplayNext: true,
+  autoSkip: false,
   audioLanguages: [],
   textLanguages: 'off',
   checkInUse: true,
