@@ -452,13 +452,24 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     },
     [runner, progRunner],
   );
-  const onSubmit = useCallback(() => {
-    const q = textNow.current.trim();
-    if (!q) return;
-    recent.add(q);
-    runner.now(q);
-    progRunner.now(q);
-  }, [runner, progRunner]);
+  const search = useCallback(
+    (q: string) => {
+      if (!q) return;
+      recent.add(q);
+      runner.now(q);
+      progRunner.now(q);
+    },
+    [runner, progRunner],
+  );
+  const onSubmit = useCallback(() => search(textNow.current.trim()), [search]);
+  // A spoken phrase is searched at once, as if typed and submitted.
+  const onVoice = useCallback(
+    (q: string) => {
+      onChangeText(q);
+      search(q.trim());
+    },
+    [onChangeText, search],
+  );
 
   // ── Results ──
   const shown = result && 'value' in result.outcome ? result.outcome.value : undefined;
@@ -638,6 +649,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       focusKey={FIELD}
       testID="search-input"
       onSubmit={onSubmit}
+      onVoice={onVoice}
     />
   );
   const recentList = recents.length ? (

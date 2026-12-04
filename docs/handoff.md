@@ -12,6 +12,20 @@ The rewrite is the only code: `apps/web`, `apps/native`, `packages/{app,player,p
 | Android phone/TV, iPhone/iPad | `expo export` bundles both, and the Android TV bundle: expo-image and the splash screen in all; the WebView and the trailer extraction in phones' only; Liquid Glass, the system tab bar and expo-video in iOS only; no web engines or DOM storage; with `MONKTV_TRAILER_EMBED=1` neither the trailer extraction nor expo-video. Types of the native entries pass; `HttpSource.swift` parses with `swiftc -parse`. The owner builds and runs the native app on his iPhone (Dec 2026).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Not verified until he runs the checklist below: everything of phase 6 on a device (see the list under the table), the Swift changes of Dec 2026 (subtitle files, call/Siri interruption, single HLS variant), expo-image (needs `prebuild`), the phone preview box under mpv, the keyboard avoidance. The Kotlin changes (redirect reuse, Media3 logs off in release) and the Android TV banner were not built. No Gradle build since the rewrite; never run on an Android device. |
 | tvOS, desktop, VIDAA, Vega OS | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Not started.                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
+**Voice search (Dec 2026):** verified only on the web against a scripted recognizer (`voice.spec.ts`, Chromium keys
+and taps, WebKit iPhone taps): the microphone, the words filling the field, the search, a second press, Back, the
+errors, no microphone without the Web Speech API; unit tests for the native session rules with the module mocked
+(one native run at a time; a stop or cancel before the recognizer started waits for its start, as iOS starts and
+aborts in separate tasks; the iOS audio is put back at the run's end; it listens in en-US or it-IT, as iOS lacks
+many language-region pairs such as en-IT);
+`expo export` bundles expo-speech-recognition in Android, iOS and Android TV; `expo config` shows RECORD_AUDIO,
+microphone `required="false"`, the recognizer `<queries>` and the iOS usage strings. **Not verified:** any real
+recognition (no microphone or recognizer in tests: Chrome's and Safari's services, iOS, Android, Android TV's remote
+microphone through the in-app button), the iOS audio session put back after listening (a film's sound afterwards),
+the permission dialogs. **Android TV's remote microphone key** opens Google's assistant, not the app: react-native-tvos
+does not deliver a search key, and landing in the app needs a searchable activity plus a native module to pass the
+query to JS; not done.
+
 Also not done or not verified: MDBList rows on a device (native only; the loader runs against the mock's
 `/mdblist/`, the web refusal in e2e), Stalker and Jellyfin only against mocks, no real TMDB, Cinemeta, MDBList or
 YouTube request in tests (the IPTV mock answers them).
@@ -58,7 +72,7 @@ only `TMDB key: bundled | missing`, never the key.
 **Before the next Xcode or Gradle build:** copy `.env.local`, then `pnpm install` and
 `pnpm --filter @monktv/native prebuild:ios` (or `prebuild:android`, `prebuild:tv`): new native modules
 expo-glass-effect, react-native-webview, expo-application (and expo-image since Dec 2026; expo-video and
-react-native-screens, both on iOS only, since 3 Dec 2026).
+react-native-screens, both on iOS only, since 3 Dec 2026; expo-speech-recognition since 4 Dec 2026).
 
 **Trailers without YouTube's marks (Dec 2026, owner's decision):** phones and tablets take the trailer's stream from
 InnerTube's player API (`packages/player/src/native/youtube.ts`, as ARVIO's and Nuvio's previews do: the iOS app,
@@ -148,7 +162,9 @@ podspec cannot find React Native under pnpm and `pod install` stops with "Invali
    (e.g. `https://www.themoviedb.org/collection/10-star-wars-collection`) and an MDBList link (e.g.
    `https://mdblist.com/lists/linaspurinis/top-watched-movies-of-the-week`): each shows its posters and TMDB's name
    with no key asked, and shows on Home after a restart.
-9. Movies 🔍 finds only movies. Add a source › Xtream panel: server, user and password on one page.
+9. Movies 🔍 finds only movies. Add a source › Xtream panel: server, user and password on one page. Search › 🎤:
+   iOS asks for the microphone and speech recognition once; the words fill the field while spoken and the results
+   follow; then play a film: its sound is normal (speaker or AirPods, full volume).
 10. A film with a trailer: after 2 s it plays muted in the box under the bar, **with no YouTube logo, title or
     controls** (the extracted stream in expo-video); Sound on works; Play → the trailer is gone before the film
     starts; backgrounding the app leaves no sound; music from another app keeps playing while the trailer is muted.
@@ -169,11 +185,13 @@ box, muted, no sound after backgrounding), and Play → a film then opens with *
 corners, the back gesture (predictive) goes back, the launch logo fits the circle, light bar icons on Blue/OLED.
 
 **Android TV:** on a first install the focus starts on the Get started card's Aggiungi una fonte; Down reaches the rows,
-Up comes back to the card. Focus lifts smoothly when holding Right; if it stutters, Aspetto › Animazioni off. No
-trailers. The TV APK installed on a phone: a title page opens with no trailer and no crash. Live › Guide key: the rail
-marks the Guide. Hold OK on a Continua a guardare card: the remove sheet opens, not the title page; a short OK opens the
-title; after removing, the focus is on the card that took its place. Up Next as on the iPhone (item 12) with the remote:
-the card has the focus on Riproduci ora at once, OK plays, Back returns to the series page.
+Up comes back to the card. Search: Right from the field reaches 🎤, OK asks for the microphone once, then speak into
+the remote: the words fill the field (a TV without a microphone or recognizer: no 🎤, or a "not available" note).
+Focus lifts smoothly when holding Right; if it stutters, Aspetto › Animazioni off. No trailers. The TV APK installed
+on a phone: a title page opens with no trailer and no crash. Live › Guide key: the rail marks the Guide. Hold OK on a
+Continua a guardare card: the remove sheet opens, not the title page; a short OK opens the title; after removing, the
+focus is on the card that took its place. Up Next as on the iPhone (item 12) with the remote: the card has the focus
+on Riproduci ora at once, OK plays, Back returns to the series page.
 
 **Store builds (TestFlight, Play):** `MONKTV_TRAILER_EMBED=1 ./ipa.sh` (or `apk.sh`) prints `trailers: YouTube player
 only`; in Xcode, `export MONKTV_TRAILER_EMBED=1` in `apps/native/ios/.xcode.env.local`. Trailers then show YouTube's

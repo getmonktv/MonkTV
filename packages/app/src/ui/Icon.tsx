@@ -39,6 +39,7 @@ export type IconName =
   | 'recall'
   | 'eye'
   | 'eye-off'
+  | 'mic'
   | 'lock'
   | 'language'
   | 'arrow-back'
@@ -232,6 +233,13 @@ function shapes(name: IconName, c: string): ReactElement {
           <Path d={EYE} />
           <Circle cx={12} cy={12} r={3} />
           <Path d="M4 4l16 16" />
+        </>
+      );
+    case 'mic':
+      return (
+        <>
+          <Rect x={9} y={3} width={6} height={11} rx={3} />
+          <Path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
         </>
       );
     case 'lock':

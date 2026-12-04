@@ -1,6 +1,6 @@
 // One Expo app for phones, tablets and TVs. EXPO_TV=1 prebuilds the TV variant (Android TV, Google TV, Fire TV; tvOS
 // later) through @react-native-tvos/config-tv. `expo prebuild` generates android/ and ios/, which are not committed.
-const { withPodfile, withSettingsGradle } = require('expo/config-plugins');
+const { withAndroidManifest, withPodfile, withSettingsGradle } = require('expo/config-plugins');
 const tv = process.env.EXPO_TV === '1';
 const INK = '#0A1326';
 // The logo's navy: the adaptive icon's background, behind adaptive-icon.png (the mark inside the safe zone), and the
@@ -27,6 +27,19 @@ function withReactNativeDir(config) {
   return withPodfile(config, (c) => {
     const line = "ENV['REACT_NATIVE_NODE_MODULES_DIR'] ||= File.expand_path('../node_modules', __dir__)";
     if (!c.modResults.contents.includes(line)) c.modResults.contents = `${line}\n${c.modResults.contents}`;
+    return c;
+  });
+}
+
+// Voice search asks for RECORD_AUDIO, which on its own makes Google Play offer the app only to devices with a microphone:
+// most TVs and boxes have none of their own. Without one, Search shows no microphone or the recognizer says so.
+function withOptionalMicrophone(config) {
+  return withAndroidManifest(config, (c) => {
+    const m = c.modResults.manifest;
+    const features = (m['uses-feature'] = m['uses-feature'] || []);
+    const name = 'android.hardware.microphone';
+    if (!features.some((f) => f.$['android:name'] === name))
+      features.push({ $: { 'android:name': name, 'android:required': 'false' } });
     return c;
   });
 }
@@ -91,6 +104,16 @@ module.exports = {
         },
       },
     ],
+    // Voice search in Search (packages/platform/src/native/speech.ts): the iOS usage strings, Android's RECORD_AUDIO
+    // and the visibility of the device's speech recognizers. Asked for on the first press of the microphone.
+    [
+      'expo-speech-recognition',
+      {
+        microphonePermission: 'MonkTV listens to the microphone only while you search by voice.',
+        speechRecognitionPermission: 'MonkTV turns what you say into the text of your search.',
+      },
+    ],
+    withOptionalMicrophone,
     // Secrets are device-bound: Android must not restore them on another install.
     ['expo-secure-store', { configureAndroidBackup: true }],
     // No white strip behind the navigation buttons; `light` = light buttons.

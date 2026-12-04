@@ -19,18 +19,21 @@ const MARK = {
     ['webOS relaunch', /webOSRelaunch/],
     ['webOS Back key', /GoBack|[{,]461:/],
   ],
-  // Only the web build plays YouTube trailers: TV apps run from file://, which YouTube refuses.
+  // Only the web build plays YouTube trailers: TV apps run from file://, which YouTube refuses. Only the web has voice
+  // search (TVs hide the microphone).
   web: [
     ['Wake Lock', /wakeLock/],
     ['YouTube driver', /iframe_api|youtube-nocookie/],
+    ['Web Speech API', /webkitSpeechRecognition/],
   ],
 };
 // Native-only modules (platform's Picture is expo-image on native, an <img> elsewhere; the launch screen is the
-// system's; phones play trailers from an extracted stream, else in a WebView), the native animation kit (CSS runs the
+// system's; voice search is expo-speech-recognition; phones play trailers from an extracted stream, else in a WebView), the native animation kit (CSS runs the
 // web and TVs), Liquid Glass and the system's tab bar (iOS).
 const NATIVE_MARK = [
   ['expo-image', /ExpoImage/],
   ['expo-splash-screen', /ExpoSplashScreen/],
+  ['expo-speech-recognition', /ExpoSpeechRecognition/],
 ];
 const TRAILERS = [
   ['react-native-webview', /RNCWebView/],

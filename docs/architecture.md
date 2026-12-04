@@ -12,8 +12,8 @@ packages/sources   One Source interface: Xtream, M3U, Stalker, Jellyfin, Stremio
 packages/catalog   Public catalogs: TMDB (bundled key, user override) or Cinemeta (no key). User rows: TMDB filters,
                    a pasted link (`parseListLink`): TMDB pages (list, collection, person, company, network, keyword,
                    genre) with the app's key, MDBList lists by their keyless public JSON (native only: no CORS).
-packages/platform  Keys, lifecycle, network, keep-awake, storage (kv + secrets), fetch, locale, Picture and image
-                   prefetch; the device's `look`, `Surface`, `Tabs`, the animation kit (`animation`, `usePan`),
+packages/platform  Keys, lifecycle, network, keep-awake, storage (kv + secrets), fetch, locale, speech to text,
+                   Picture and image prefetch; the device's `look`, `Surface`, `Tabs`, the animation kit (`animation`, `usePan`),
                    `setAppearance`, `ready()`. One entry per target.
 ```
 
@@ -98,7 +98,12 @@ Only by **package export conditions**, never by runtime checks on the platform o
   word > contains), categories, and programmes from `Guide.search` (a lazy title index, now → +24 h, 2+ characters).
   Scoped searches: Movies and Series search only their type (`search/movie`, `search/tv`) and end with "Search
   everywhere"; Live's 🔍 finds channels of every category and the guide's programmes (on TV it is the first entry of
-  Live's rail). Typing and focus never open a stream.
+  Live's rail). Typing and focus never open a stream. **Voice**: a microphone at the end of Search's field
+  (`TextField.onVoice`, `platform.speech`) where the device has speech to text: expo-speech-recognition on Android and
+  iOS (Android needs a recognition service; the microphone is asked for on the first press), the Web Speech API on
+  the web (only on a secure page: http:// refuses the microphone); none on Tizen and webOS. The words fill the field
+  as they are spoken, in the app's language; the phrase is searched like a submitted one. A second press ends the
+  phrase, Back or leaving cancels. The audio goes to the system's recognizer, which may use its own service.
 - **Sync** runs in-thread with streaming parsers that yield, on every platform, only while nothing plays. A body is
   read in chunks of at most 16 KB (`bounded`, also after gunzip): a reader slower than the network gets chunks of
   megabytes, and a parser only yields between chunks. A JSON list is cut into its items by a small scanner that skips

@@ -26,6 +26,8 @@ export const shellStrings: Dict<{
   sheetHint: string;
   showPassword: string;
   hidePassword: string;
+  /** The search field's microphone: its label, the placeholder while it listens, and why it gave no words. */
+  voice: { label: string; listening: string; denied: string; noSpeech: string; failed: string };
   inUse: InUseStrings;
 }> = {
   en: {
@@ -55,6 +57,13 @@ export const shellStrings: Dict<{
     sheetHint: 'Swipe down to close',
     showPassword: 'Show the password',
     hidePassword: 'Hide the password',
+    voice: {
+      label: 'Search by voice',
+      listening: 'Speak now…',
+      denied: 'The microphone is not allowed. Allow it in the settings of the device or browser.',
+      noSpeech: 'Nothing was heard. Press the microphone and speak.',
+      failed: 'Voice search is not available now.',
+    },
     inUse: {
       title: 'Your account looks busy',
       recent:
@@ -94,6 +103,13 @@ export const shellStrings: Dict<{
     sheetHint: 'Scorri verso il basso per chiudere',
     showPassword: 'Mostra la password',
     hidePassword: 'Nascondi la password',
+    voice: {
+      label: 'Cerca con la voce',
+      listening: 'Parla ora…',
+      denied: 'Il microfono non è consentito. Consentilo nelle impostazioni del dispositivo o del browser.',
+      noSpeech: 'Non si è sentito nulla. Premi il microfono e parla.',
+      failed: 'La ricerca vocale non è disponibile ora.',
+    },
     inUse: {
       title: 'L’account sembra occupato',
       recent:

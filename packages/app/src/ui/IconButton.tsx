@@ -27,6 +27,8 @@ export interface IconButtonProps {
   hint?: boolean;
   /** false: touch and mouse only, the remote never lands on it (a sheet's close button: Back closes it). */
   focusable?: boolean;
+  /** An arrow on it: false keeps the focus system from moving (the handler moved it). */
+  onArrow?(direction: string): boolean;
 }
 
 export const IconButton = memo(function IconButton({
@@ -43,6 +45,7 @@ export const IconButton = memo(function IconButton({
   size,
   hint,
   focusable,
+  onArrow,
 }: IconButtonProps): ReactElement {
   const u = useUi();
   const p = usePalette();
@@ -50,6 +53,7 @@ export const IconButton = memo(function IconButton({
     onPress,
     ...(focusKey ? { focusKey } : {}),
     ...(focusable === false ? { focusable } : {}),
+    ...(onArrow ? { onArrow } : {}),
   });
   const d = size ?? u.button;
   const bg = primary ? p.accent : on ? p.bone : overVideo ? scrim(0.55, p) : p.stone;

@@ -224,6 +224,29 @@ export interface SecretStore {
   del(key: string): Promise<void>;
 }
 
+/** Why listening gave no phrase: the microphone or speech service is not allowed, nothing was heard, or the service
+ *  failed (offline, busy). */
+export type SpeechError = 'denied' | 'no-speech' | 'failed';
+
+export interface SpeechSession {
+  /** Stops listening: the words heard so far are the phrase. */
+  stop(): void;
+  /** Stops at once: `done` is never called. */
+  cancel(): void;
+}
+
+/** Speech to text, one phrase at a time (the system's recognizer, which may send the audio to its own service). */
+export interface Speech {
+  /** Listens for one phrase in `lang` (BCP 47, with a region: 'it-IT'), asking for the microphone the first time.
+   *  `heard` gets the words so far while they are spoken; `done` comes once, last and never synchronously: the phrase,
+   *  or why there is none. A new `listen` cancels the one before. Nothing is recorded or kept. */
+  listen(
+    lang: string,
+    heard: (text: string) => void,
+    done: (r: { text: string } | { error: SpeechError }) => void,
+  ): SpeechSession;
+}
+
 export interface Platform {
   /** For display and diagnostics only. Never branch on it. */
   readonly name: string;
@@ -271,6 +294,9 @@ export interface Platform {
   /** System bars, the native colour scheme (keyboards, alerts, glass) and the window background follow the app's
    *  theme. Re-applied after immersive(false). */
   setAppearance(a: Appearance): void;
+  /** Speech to text; absent where the device has none (TVs' web builds, a browser without the Web Speech API or on
+   *  http://): the app shows no microphone. */
+  readonly speech?: Speech;
   /** The first screen is ready: the launch screen goes (native: it fades out; DOM: #splash fades 200 ms when
    *  animations are on, else is removed). Idempotent. */
   ready(): void;

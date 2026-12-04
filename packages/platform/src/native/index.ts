@@ -14,6 +14,7 @@ import { decode, encode, signal } from '../common';
 import type { Appearance, Kv, Look, Platform } from '../types';
 import { createAnimation } from './motion';
 import { chunkedSecrets } from './secrets';
+import { speech } from './speech';
 import { systemTabs } from './tabs';
 import { glass, isPhone, keys, nativeRoot, prefetchImages, setBackLeaves, startInput } from './ui';
 
@@ -149,6 +150,7 @@ export const platform = {
     appearance = a;
     applyAppearance(a);
   },
+  ...(speech ? { speech } : {}),
   ready() {
     if (launched) return;
     launched = true;

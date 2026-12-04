@@ -1,16 +1,20 @@
 // A text field for a remote and for touch. With a remote the IME opens on OK, not on focus; while it is open the arrows
 // move the caret (norigin's onArrowPress returns false) and Back closes the IME before anything else. On touch it can
 // open the keyboard with its page (`autoFocus`), and Return moves to the next field or submits. A secret has an eye that
-// shows it.
-import { useContext, useImperativeHandle, useRef, useState, type ReactElement, type Ref } from 'react';
+// shows it. A search field can have a microphone (`onVoice`, where the device has speech to text): the words fill the
+// field while they are spoken; pressing it again ends the phrase early; Back, leaving the page or hiding the app cancel.
+import { useContext, useEffect, useImperativeHandle, useRef, useState, type ReactElement, type Ref } from 'react';
 import { TextInput, View, type TextInputInstance, type TextStyle } from 'react-native';
+import type { SpeechSession } from '@monktv/platform/types';
 import { useKey } from '../nav/keys';
-import { useStrings } from '../i18n';
+import { currentLang, useStrings } from '../i18n';
+import { platform } from '../platform';
 import { shellStrings } from '../shell/strings';
 import { IconButton } from './IconButton';
-import { RevealContext, Ring, usePress, type Measurable } from './press';
+import { RevealContext, Ring, setFocus, usePress, type Measurable } from './press';
 import { color, scheme, themed, useUi, veil } from './theme';
 import { Text } from './Text';
+import { toast } from './Toast';
 
 const styles = themed((u) => ({
   field: { marginBottom: u.stacked ? 12 : u.px(24), width: '100%' as const },
@@ -56,6 +60,9 @@ export interface TextFieldProps {
   /** Return moves here (the next field's `focus`) instead of submitting. */
   nextFocus?(): void;
   ref?: Ref<TextFieldHandle>;
+  /** A microphone in the field, where the device has speech to text: the words fill the field as they are heard
+   *  (`onChangeText`), and the whole phrase comes here when the speaker stops. */
+  onVoice?(text: string): void;
 }
 
 export interface TextFieldHandle {
@@ -73,20 +80,38 @@ export function TextField(p: TextFieldProps): ReactElement {
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(false);
   useImperativeHandle(p.ref, () => ({ focus: () => input.current?.focus() }), []);
+  const voice = useVoice(p);
   const { ref, focused } = usePress({
     ...(p.focusKey ? { focusKey: p.focusKey } : {}),
     // OK opens the IME; while it is open OK is the IME's own "done".
     onPress: () => {
       if (!openRef.current) input.current?.focus();
     },
-    onArrow: () => !openRef.current,
+    // The microphone sits inside the field's box, where a search by position does not look: Right goes to it.
+    onArrow: (dir) => {
+      if (openRef.current) return false;
+      if (dir !== 'right' || !voice || !p.focusKey) return true;
+      setFocus(`${p.focusKey}-mic`);
+      return false;
+    },
   });
+  // …and Left from it comes back.
+  const micArrow = (dir: string): boolean => {
+    if (dir !== 'left' || !p.focusKey) return true;
+    setFocus(p.focusKey);
+    return false;
+  };
   // Back closes the IME first: the newest key handler runs before the screen's and the shell's.
   useKey((e) => {
     if (e.key !== 'back') return false;
     if (e.type === 'down') input.current?.blur();
     return true;
   }, open);
+  useKey((e) => {
+    if (e.key !== 'back') return false;
+    if (e.type === 'down') voice?.cancel();
+    return true;
+  }, !!voice?.listening);
   const set = (v: boolean): void => {
     openRef.current = v;
     setOpen(v);
@@ -109,7 +134,7 @@ export function TextField(p: TextFieldProps): ReactElement {
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="off"
-          placeholder={p.placeholder}
+          placeholder={voice?.listening ? t.voice.listening : p.placeholder}
           placeholderTextColor={color.ash}
           keyboardAppearance={scheme()}
           keyboardType={p.keyboard === 'url' ? 'url' : p.keyboard === 'numeric' ? 'number-pad' : 'default'}
@@ -146,6 +171,20 @@ export function TextField(p: TextFieldProps): ReactElement {
             size={u.stacked ? u.button : u.px(52)}
           />
         ) : null}
+        {voice ? (
+          <IconButton
+            icon="mic"
+            label={t.voice.label}
+            onPress={() => {
+              input.current?.blur();
+              voice.toggle();
+            }}
+            {...(p.testID ? { testID: `${p.testID}-mic` } : {})}
+            {...(p.focusKey ? { focusKey: `${p.focusKey}-mic`, onArrow: micArrow } : {})}
+            on={voice.listening}
+            size={u.stacked ? u.button : u.px(52)}
+          />
+        ) : null}
         <Ring u={u} radius={u.radius.panel} on={focused || open} />
       </View>
       {p.error ? (
@@ -159,4 +198,53 @@ export function TextField(p: TextFieldProps): ReactElement {
       ) : null}
     </View>
   );
+}
+
+/** The microphone of a field with `onVoice`, where the device has speech to text; undefined elsewhere. */
+function useVoice(p: TextFieldProps): { listening: boolean; toggle(): void; cancel(): void } | undefined {
+  const t = useStrings(shellStrings);
+  const [listening, setListening] = useState(false);
+  const session = useRef<SpeechSession | undefined>(undefined);
+  const latest = useRef({ p, t });
+  latest.current = { p, t };
+  const cancel = (): void => {
+    session.current?.cancel();
+    session.current = undefined;
+    setListening(false);
+  };
+  // Leaving the page cancels, and so does a page kept but hidden (iOS's system tabs keep their state): the field comes
+  // back idle. So does hiding the app (the recognizer keeps no microphone in the background).
+  useEffect(() => cancel, []);
+  useEffect(() => (listening ? platform.onVisibility((v) => (v ? undefined : cancel())) : undefined), [listening]);
+  const speech = platform.speech;
+  if (!speech || !p.onVoice) return undefined;
+  return {
+    listening,
+    cancel,
+    toggle() {
+      if (session.current) {
+        session.current.stop();
+        return;
+      }
+      setListening(true);
+      // The app's language in the region every recognizer has: the device's tag (e.g. 'en-IT') may be one iOS lacks.
+      const lang = currentLang() === 'it' ? 'it-IT' : 'en-US';
+      const s = speech.listen(
+        lang,
+        (text) => latest.current.p.onChangeText(text),
+        (r) => {
+          if (session.current !== s) return;
+          session.current = undefined;
+          setListening(false);
+          const { p: now, t: tt } = latest.current;
+          if ('text' in r) now.onVoice?.(r.text);
+          else
+            toast(
+              r.error === 'denied' ? tt.voice.denied : r.error === 'no-speech' ? tt.voice.noSpeech : tt.voice.failed,
+            );
+        },
+      );
+      session.current = s;
+    },
+  };
 }

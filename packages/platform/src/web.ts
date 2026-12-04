@@ -3,6 +3,7 @@
 import type { Platform } from './types';
 import { domPlatform, lookFromQuery, wakeLock } from './dom';
 import { WEB_KEYS } from './dom/keys-web';
+import { speech } from './dom/speech';
 import { domRoot } from './dom/ui';
 
 /** Under the dev server only (the build defines it false): `?look=apple|apple-glass|material` draws a touch idiom, for
@@ -21,6 +22,7 @@ const dom = domPlatform({
   keepAwake: wakeLock(),
   fullscreen: true,
   historyBack: true,
+  speech,
 });
 
 export const platform = dom.platform satisfies Platform;
