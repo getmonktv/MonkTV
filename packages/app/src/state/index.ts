@@ -28,7 +28,16 @@ export {
   type HomePrefs,
   type Settings,
 } from './settings';
-export { channelKey, minutesLeft, titleKey, type ChannelSnap, type LastUsed, type UserEntry } from './user';
+export {
+  channelKey,
+  minutesLeft,
+  titleKey,
+  type ChannelSnap,
+  type ContinueEntry,
+  type LastUsed,
+  type NextRef,
+  type UserEntry,
+} from './user';
 export type { SourcesState } from './sources';
 
 export function useSettings<T>(selector: (s: Settings) => T): T {

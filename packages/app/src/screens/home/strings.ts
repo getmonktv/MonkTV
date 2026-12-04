@@ -15,6 +15,8 @@ export const strings: Dict<{
   catalogFailed: string;
   sourceGone: string;
   resumeEp: string;
+  playEp: string;
+  nextEpisode: string;
   minLeft: string;
   heroPage: string;
   /** A custom row's name when nothing narrows it. */
@@ -32,6 +34,8 @@ export const strings: Dict<{
     catalogFailed: 'The catalogue did not load. Check the connection, then open Home again.',
     sourceGone: 'The source of this channel was removed. Add it again in Settings.',
     resumeEp: 'Resume · {ep}',
+    playEp: 'Play · {ep}',
+    nextEpisode: 'Next episode',
     minLeft: '{n} min left',
     heroPage: 'Title {n} of {total}',
     rowName: {
@@ -51,6 +55,8 @@ export const strings: Dict<{
     catalogFailed: 'Il catalogo non si è caricato. Controlla la connessione, poi riapri la Home.',
     sourceGone: 'La fonte di questo canale è stata rimossa. Aggiungila di nuovo in Opzioni.',
     resumeEp: 'Riprendi · {ep}',
+    playEp: 'Riproduci · {ep}',
+    nextEpisode: 'Prossimo episodio',
     minLeft: 'ancora {n} min',
     heroPage: 'Titolo {n} di {total}',
     rowName: {

@@ -96,6 +96,35 @@ export interface EpisodeRef {
 export interface NextEpisode extends EpisodeRef {
   name?: string;
   still?: string;
+  /** ISO date. */
+  airDate?: string;
+}
+
+/** The episode after `ep` in the catalog: the next one of its season, else the first of the next season (specials,
+ *  episode 0, left out). Undefined after the last one or when the catalog fails. Metadata only: no source is asked. */
+export async function episodeAfter(
+  catalog: Catalog,
+  titleId: string,
+  ep: EpisodeRef,
+): Promise<NextEpisode | undefined> {
+  const signal = new AbortController().signal;
+  const of = (e: Episode, season: number): NextEpisode => ({
+    season,
+    episode: e.episode,
+    ...(e.name ? { name: e.name } : {}),
+    ...(e.still ? { still: e.still } : {}),
+    ...(e.airDate ? { airDate: e.airDate } : {}),
+  });
+  try {
+    const eps = await catalog.episodes(titleId, ep.season, signal);
+    const same = eps.find((e) => e.episode === ep.episode + 1);
+    if (same) return of(same, ep.season);
+    const next = await catalog.episodes(titleId, ep.season + 1, signal);
+    const first = next.filter((e) => e.episode > 0).sort((a, b) => a.episode - b.episode)[0];
+    return first ? of(first, ep.season + 1) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export interface PlayDeps {
@@ -545,6 +574,22 @@ export function createPlayController(d: PlayDeps): PlayController {
   };
 
   // ── Progress ──
+  /** This playback's lookup of the episode after it: one per playback, whatever it answers (a finale's missing next
+   *  season is not asked again on every progress tick past 95 %, paused on the credits too). */
+  let follow: { of: Playing; next: Promise<NextEpisode | undefined> } | undefined;
+  /** An episode just became watched: keeps the one after it for Continue watching. */
+  const followUp = (p: Extract<Playing, { kind: 'title' }>): void => {
+    const catalog = d.catalog?.();
+    const key = p.userKey;
+    if (p.season === undefined || p.episode === undefined || !catalog) return;
+    const e = d.user.get(key);
+    if (!e || !e.watched || e.next) return;
+    if (follow?.of !== p)
+      follow = { of: p, next: episodeAfter(catalog, p.title.id, { season: p.season, episode: p.episode }) };
+    void follow.next.then((next) => {
+      if (next) d.user.setNext(key, next);
+    });
+  };
   let progressTimer: ReturnType<typeof setInterval> | undefined;
   const saveProgress = (): void => {
     const p = store.getState().playing;
@@ -554,6 +599,7 @@ export function createPlayController(d: PlayDeps): PlayController {
       title: p.title,
       ...(p.season !== undefined ? { season: p.season, episode: p.episode } : {}),
     });
+    followUp(p);
   };
   let wasPlaying = false;
   d.playback.subscribe((s) => {
@@ -569,11 +615,13 @@ export function createPlayController(d: PlayDeps): PlayController {
     }
     if (s.status === 'ended') {
       const p = store.getState().playing;
-      if (p && p.kind === 'title')
+      if (p && p.kind === 'title') {
         d.user.setWatched(p.userKey, true, {
           title: p.title,
           ...(p.season !== undefined ? { season: p.season, episode: p.episode } : {}),
         });
+        followUp(p);
+      }
     }
   });
 
@@ -581,23 +629,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     const p = store.getState().playing;
     const catalog = d.catalog?.();
     if (!p || p.kind !== 'title' || p.season === undefined || p.episode === undefined || !catalog) return undefined;
-    const signal = new AbortController().signal;
-    const of = (e: Episode): NextEpisode => ({
-      season: e.season,
-      episode: e.episode,
-      ...(e.name ? { name: e.name } : {}),
-      ...(e.still ? { still: e.still } : {}),
-    });
-    try {
-      const eps = await catalog.episodes(p.title.id, p.season, signal);
-      const same = eps.find((e) => e.episode === p.episode! + 1);
-      if (same) return of({ ...same, season: p.season });
-      const next = await catalog.episodes(p.title.id, p.season + 1, signal);
-      const first = next.filter((e) => e.episode > 0).sort((a, b) => a.episode - b.episode)[0];
-      return first ? of({ ...first, season: p.season + 1 }) : undefined;
-    } catch {
-      return undefined;
-    }
+    return episodeAfter(catalog, p.title.id, { season: p.season, episode: p.episode });
   }
 
   return Object.assign(store, {

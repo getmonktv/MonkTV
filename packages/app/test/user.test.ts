@@ -84,6 +84,107 @@ describe('user store', () => {
     expect(again.continueWatching().map((e) => e.key)).toEqual([titleKey(series, 1, 2), titleKey(movie)]);
   });
 
+  it('a finished episode shows the next one, from its start and once aired; none after the last; one per series', () => {
+    const user = createUser(testKv());
+    vi.setSystemTime(new Date(2026, 11, 4, 12).getTime());
+    const ep = (s: number, e: number) => ({ title: series, season: s, episode: e });
+    user.setProgress(titleKey(series, 1, 1), 300, 3000, ep(1, 1));
+    vi.advanceTimersByTime(1000);
+    user.setProgress(titleKey(series, 2, 4), 2900, 3000, ep(2, 4)); // past 95 %: watched
+    // No next known yet (or none): the series leaves the row; the older S1 E1 does not come back.
+    expect(user.continueWatching()).toEqual([]);
+    user.setNext(titleKey(series, 2, 4), { season: 2, episode: 5, airDate: '2026-12-04', name: 'x' } as never);
+    const [next] = user.continueWatching();
+    expect(next).toMatchObject({ key: titleKey(series, 2, 5), season: 2, episode: 5, upNext: true });
+    expect(next!.position).toBeUndefined();
+    expect(next!.title!.name).toBe('Game of Thrones');
+    expect(user.get(titleKey(series, 2, 4))!.next).toEqual({ season: 2, episode: 5, airDate: '2026-12-04' });
+    // Not aired yet, or no date: not shown, and nothing older of the series either.
+    user.setNext(titleKey(series, 2, 4), { season: 2, episode: 5, airDate: '2026-12-05' });
+    expect(user.continueWatching()).toEqual([]);
+    user.setNext(titleKey(series, 2, 4), { season: 2, episode: 5 });
+    expect(user.continueWatching()).toEqual([]);
+    vi.setSystemTime(new Date(2026, 11, 5, 9).getTime());
+    user.setNext(titleKey(series, 2, 4), { season: 2, episode: 5, airDate: '2026-12-05' });
+    expect(user.continueWatching().map((e) => e.key)).toEqual([titleKey(series, 2, 5)]);
+    // Ten seconds of it say nothing; past 30 s it is resumed like any episode.
+    user.setProgress(titleKey(series, 2, 5), 10, 3000, ep(2, 5));
+    expect(user.continueWatching()[0]).toMatchObject({ key: titleKey(series, 2, 5), upNext: true });
+    user.setProgress(titleKey(series, 2, 5), 60, 3000, ep(2, 5));
+    expect(user.continueWatching()[0]).toMatchObject({ key: titleKey(series, 2, 5), position: 60 });
+    expect(user.continueWatching()[0]!.upNext).toBeUndefined();
+    // Played again, or marked unwatched, an episode forgets its next one.
+    user.setProgress(titleKey(series, 2, 4), 100, 3000, ep(2, 4));
+    expect(user.get(titleKey(series, 2, 4))!.next).toBeUndefined();
+    user.setWatched(titleKey(series, 2, 4), true, ep(2, 4));
+    user.setNext(titleKey(series, 2, 4), { season: 2, episode: 5, airDate: '2026-12-05' });
+    user.setWatched(titleKey(series, 2, 4), false, ep(2, 4));
+    expect(user.get(titleKey(series, 2, 4))!.next).toBeUndefined();
+    // Only a watched episode takes a next one (the lookup may answer after the user unmarked it).
+    user.setNext(titleKey(series, 2, 4), { season: 2, episode: 5, airDate: '2026-12-05' });
+    expect(user.get(titleKey(series, 2, 4))!.next).toBeUndefined();
+  });
+
+  it('a next episode taken off Continue watching stays off until the series finishes another episode', () => {
+    const user = createUser(testKv());
+    vi.setSystemTime(new Date(2026, 11, 4, 12).getTime());
+    user.setWatched(titleKey(series, 1, 1), true, { title: series, season: 1, episode: 1 });
+    user.setNext(titleKey(series, 1, 1), { season: 1, episode: 2, airDate: '2020-01-01' });
+    vi.advanceTimersByTime(1000);
+    user.setProgress(titleKey(movie), 600, 6000, { title: movie });
+    expect(user.continueWatching().map((e) => e.key)).toEqual([titleKey(movie), titleKey(series, 1, 2)]);
+    user.dismiss(series.id);
+    expect(user.continueWatching().map((e) => e.key)).toEqual([titleKey(movie)]);
+    expect(user.get(titleKey(series, 1, 1))).toMatchObject({ watched: true, next: { season: 1, episode: 2 } });
+    vi.advanceTimersByTime(1000);
+    user.setWatched(titleKey(series, 1, 2), true, { title: series, season: 1, episode: 2 });
+    user.setNext(titleKey(series, 1, 2), { season: 1, episode: 3, airDate: '2020-01-08' });
+    expect(user.continueWatching().map((e) => e.key)).toEqual([titleKey(series, 1, 3), titleKey(movie)]);
+  });
+
+  it('an episode in progress later in the series stays when an older one is watched again or marked watched', () => {
+    const user = createUser(testKv());
+    vi.setSystemTime(new Date(2026, 11, 4, 12).getTime());
+    const ep = (s: number, e: number) => ({ title: series, season: s, episode: e });
+    user.setProgress(titleKey(series, 1, 6), 600, 3000, ep(1, 6));
+    vi.advanceTimersByTime(1000);
+    user.setProgress(titleKey(series, 1, 2), 2950, 3000, ep(1, 2));
+    user.setNext(titleKey(series, 1, 2), { season: 1, episode: 3, airDate: '2020-01-01' });
+    expect(user.continueWatching()).toEqual([expect.objectContaining({ key: titleKey(series, 1, 6), position: 600 })]);
+    vi.advanceTimersByTime(1000);
+    user.setWatched(titleKey(series, 1, 1), true, ep(1, 1));
+    user.setNext(titleKey(series, 1, 1), { season: 1, episode: 2, airDate: '2020-01-01' });
+    expect(user.continueWatching().map((e) => e.key)).toEqual([titleKey(series, 1, 6)]);
+    expect(user.continueWatching()[0]!.upNext).toBeUndefined();
+  });
+
+  it('the next episode skips those already watched, and resumes one with progress instead of starting it again', () => {
+    const user = createUser(testKv());
+    vi.setSystemTime(new Date(2026, 11, 4, 12).getTime());
+    const ep = (s: number, e: number) => ({ title: series, season: s, episode: e });
+    const watch = (e: number) => {
+      vi.advanceTimersByTime(1000);
+      user.setWatched(titleKey(series, 1, e), true, ep(1, e));
+      user.setNext(titleKey(series, 1, e), { season: 1, episode: e + 1, airDate: '2020-01-01' });
+    };
+    watch(1);
+    watch(2);
+    watch(3);
+    // S1 E1 seen again: E2 and E3 are watched, so E4.
+    watch(1);
+    expect(user.continueWatching()).toEqual([
+      expect.objectContaining({ key: titleKey(series, 1, 4), season: 1, episode: 4, upNext: true }),
+    ]);
+    // E4 already has resumable progress (older than E2 seen again): it resumes from there.
+    user.setProgress(titleKey(series, 1, 4), 90, 3000, ep(1, 4));
+    vi.advanceTimersByTime(1000);
+    user.setProgress(titleKey(series, 1, 1), 60, 3000, ep(1, 1));
+    watch(2);
+    const [e4] = user.continueWatching();
+    expect(e4).toMatchObject({ key: titleKey(series, 1, 4), position: 90 });
+    expect(e4!.upNext).toBeUndefined();
+  });
+
   it('keeps channel favourites in the order they were added', () => {
     const user = createUser(testKv());
     vi.setSystemTime(1000);

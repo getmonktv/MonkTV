@@ -1,6 +1,7 @@
 // What the user did, owned by the app: progress, watched, favourites and the last source used, keyed by title
 // ('tmdb:movie:603'), episode ('tmdb:tv:1399:2:5') or channel ('live:<source>:<channel>'). Each entry keeps a small
-// snapshot so Home renders without catalog requests. Capped; writes to kv 'app:user' are debounced.
+// snapshot so Home renders without catalog requests. A finished episode keeps the one after it (from the catalog), which
+// Continue watching shows in its place. Capped; writes to kv 'app:user' are debounced.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import type { Title } from '@monktv/catalog';
@@ -38,6 +39,21 @@ export interface UserEntry {
   /** When it became a favourite: the order of the favourites row. */
   favAt?: number;
   last?: LastUsed;
+  /** A watched episode: the episode after it, from the catalog's metadata. */
+  next?: NextRef;
+}
+
+export interface NextRef {
+  season: number;
+  episode: number;
+  /** ISO date: Continue watching shows the episode from that day. Unknown: not shown (not aired, or not announced). */
+  airDate?: string;
+}
+
+/** A Continue watching entry. `upNext`: the episode after a finished one (key, season and episode are the next one's,
+ *  `last` the finished one's source); it starts from the beginning. */
+export interface ContinueEntry extends UserEntry {
+  upNext?: true;
 }
 
 export interface UserState {
@@ -51,6 +67,11 @@ const DONE = 0.95;
 
 export function titleKey(title: Pick<Title, 'id'>, season?: number, episode?: number): string {
   return season !== undefined && episode !== undefined ? `${title.id}:${season}:${episode}` : title.id;
+}
+/** The local day, as catalogs write air dates. */
+function isoDay(d: Date): string {
+  const two = (n: number): string => (n < 10 ? '0' : '') + n;
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
 export function channelKey(sourceId: string, channelId: string): string {
   return `live:${sourceId}:${channelId}`;
@@ -100,10 +121,16 @@ export interface UserStore extends StoreApi<UserState> {
     last: LastUsed,
     about?: { title?: Title; season?: number; episode?: number; channel?: ChannelSnap },
   ): void;
-  /** Titles with progress, newest first, one per series, less the ones the user took off. */
-  continueWatching(limit?: number): UserEntry[];
-  /** Takes a title (every episode of a series) off Continue watching until it plays again. Its progress stays, so the
-   *  title page still resumes; nothing becomes watched. */
+  /** A watched episode's next one (`UserEntry.next`). Its time does not change; the title comes back on Continue
+   *  watching if the user took it off. Nothing when the episode is no longer watched. */
+  setNext(key: string, next: NextRef): void;
+  /** One card per title, newest first, from its newest entry in progress and its newest watched one: in progress
+   *  resumes when newer, or later in the series; else the episode after the watched one (past those already watched)
+   *  shows once aired (`upNext`), or resumes if it has progress; a film or a last episode watched, or a title taken
+   *  off by the user, shows nothing. */
+  continueWatching(limit?: number): ContinueEntry[];
+  /** Takes a title (every episode of a series, a next episode too) off Continue watching until it plays again. Its
+   *  progress stays, so the title page still resumes; nothing becomes watched. */
   dismiss(titleId: string): void;
   favouriteChannels(): UserEntry[];
   favouriteTitles(): UserEntry[];
@@ -210,10 +237,10 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
       change(
         key,
         (e) => {
-          // Playing brings a dismissed title back.
-          const { dismissed: _, ...rest } = e;
+          // Playing brings a dismissed title back; an episode played again is not finished (no next one yet).
+          const { dismissed: _, next, ...rest } = e;
           if (duration > 0 && position / duration >= DONE)
-            return { ...rest, watched: true, position: undefined, duration } as UserEntry;
+            return { ...rest, ...(next ? { next } : {}), watched: true, position: undefined, duration } as UserEntry;
           return { ...rest, position, duration, watched: false };
         },
         about,
@@ -225,6 +252,7 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
         (e) => {
           const out = { ...e, watched };
           delete out.position;
+          if (!watched) delete out.next;
           return out;
         },
         about,
@@ -242,24 +270,71 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
     ) {
       change(key, (e) => ({ ...e, last }), about);
     },
+    setNext(key: string, next: NextRef) {
+      const entries = store.getState().entries;
+      const e = entries[key];
+      if (!e || !e.watched) return;
+      const { dismissed: _, ...rest } = e;
+      const n: NextRef = { season: next.season, episode: next.episode };
+      if (next.airDate) n.airDate = next.airDate;
+      store.setState({ entries: { ...entries, [key]: { ...rest, next: n } } });
+      later();
+    },
     continueWatching(limit = 20) {
       const entries = store.getState().entries;
-      const seen = new Set<string>();
-      const out: UserEntry[] = [];
-      const list = Object.keys(entries)
-        .map((k) => entries[k]!)
-        .sort((a, b) => b.at - a.at);
-      for (const e of list) {
-        if (!e.title || e.watched || e.dismissed || !e.position || e.position < MIN_RESUME_S) continue;
-        if (seen.has(e.title.id)) continue;
-        seen.add(e.title.id);
-        out.push(e);
-        if (out.length >= limit) break;
+      const today = isoDay(new Date());
+      const going = (e: UserEntry): boolean => !e.watched && !!e.position && e.position >= MIN_RESUME_S;
+      const order = (e: UserEntry): number => (e.season ?? 0) * 100000 + (e.episode ?? 0);
+      // Per title, what the user did last: the newest entry in progress and the newest finished one (under 30 s says
+      // nothing about where the user is; taken off by the user: left out).
+      const titles = new Map<string, { going?: UserEntry; done?: UserEntry }>();
+      for (const k of Object.keys(entries)) {
+        const e = entries[k]!;
+        const slot = going(e) ? 'going' : e.watched ? 'done' : undefined;
+        if (!slot || !e.title || e.dismissed) continue;
+        let t = titles.get(e.title.id);
+        if (!t) titles.set(e.title.id, (t = {}));
+        if (!t[slot] || t[slot]!.at < e.at) t[slot] = e;
       }
-      return out;
+      const out: ContinueEntry[] = [];
+      titles.forEach(({ going: g, done }) => {
+        // In progress wins over a finished episode older than it, or before it in the series (one watched again).
+        if (g && (!done || g.at > done.at || order(g) > order(done))) {
+          out.push(g);
+          return;
+        }
+        if (!done) return;
+        // The episode after the finished one, past those already watched; one with progress resumes.
+        let n = done.next;
+        for (let i = 0; n && i < 200; i++) {
+          const e = entries[titleKey(done.title!, n.season, n.episode)];
+          if (e && going(e)) {
+            out.push(e);
+            return;
+          }
+          if (!e || !e.watched) break;
+          n = e.next;
+        }
+        if (n && n.airDate && n.airDate <= today)
+          out.push({
+            key: titleKey(done.title!, n.season, n.episode),
+            at: done.at,
+            title: done.title,
+            season: n.season,
+            episode: n.episode,
+            ...(done.last ? { last: done.last } : {}),
+            upNext: true,
+          });
+      });
+      // Newest first: a title's card goes where the user last did something with it.
+      const at = (e: ContinueEntry): number => {
+        const t = titles.get(e.title!.id)!;
+        return Math.max(t.going?.at ?? 0, t.done?.at ?? 0);
+      };
+      return out.sort((x, y) => at(y) - at(x)).slice(0, limit);
     },
     dismiss(titleId: string) {
-      eachOf(titleId, (e) => (!e.position || e.dismissed ? undefined : { ...e, dismissed: true }));
+      eachOf(titleId, (e) => ((!e.position && !e.next) || e.dismissed ? undefined : { ...e, dismissed: true }));
     },
     favouriteChannels() {
       const entries = store.getState().entries;

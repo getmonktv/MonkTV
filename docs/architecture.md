@@ -64,7 +64,15 @@ Only by **package export conditions**, never by runtime checks on the platform o
 - **User state** (progress, watched, favourites, last used `{sourceId, key, group}`, taken off Continue watching until
   played again) is owned by the app, keyed by
   title or episode (`tmdb:movie:603`, `tmdb:tv:1399:2:5`) or channel (`live:<source>:<channel>`), and keeps a small
-  title snapshot so Home renders without catalog requests.
+  title snapshot so Home renders without catalog requests. A watched episode keeps the one after it (`next`: season,
+  episode, air date), looked up in the catalog (`episodeAfter`, metadata only) once per playback when it ends or
+  passes 95 %, or when it is marked watched on the title page; it is not looked up again later, so a season announced
+  or a lookup failed offline after that brings nothing until another episode is finished. Continue watching takes one
+  card per title from its newest episode in progress (30 s or more) and its newest watched one: in progress resumes
+  when newer, or later in the series (an older episode seen again); else the episode after the watched one, past those
+  already watched, resumes if it has progress, or shows once its air date has come (unknown: not shown), labelled
+  "S2 E6 · Next episode" with no progress, and plays from the start on the finished one's source and group first; a
+  film or a last episode watched leaves the row.
 - **Next episode**: catalog seasons and episodes, then `findAll` for the next one, preferring the last source and group.
   An episode that ends with a next one shows the Up Next card in place of the HUD (its code, name and still, else the
   show's backdrop): Play now (focused; OK or a tap), or a 10 s countdown (off with Settings › Play the next episode),

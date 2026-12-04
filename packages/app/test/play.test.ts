@@ -338,6 +338,64 @@ describe('play controller: title walk', () => {
     expect(await ctl.nextEpisode()).toBeUndefined();
   });
 
+  it('a finished episode keeps the next one from the catalog, at its end or past 95 %; a film asks nothing', async () => {
+    vi.useFakeTimers();
+    const a = source('a');
+    const asked: number[] = [];
+    const seasons: Record<number, Episode[]> = {
+      1: [
+        { season: 1, episode: 1, name: 'Pilot' },
+        { season: 1, episode: 2, name: 'Second', airDate: '2020-01-08' },
+      ],
+      2: [{ season: 2, episode: 1, name: 'Back' }],
+    };
+    const catalog = {
+      episodes: async (_id: string, n: number) => {
+        asked.push(n);
+        return seasons[n] ?? [];
+      },
+    } as unknown as Catalog;
+    const { ctl, playback, user } = setup([a], {}, {}, { catalog: () => catalog });
+    const series: Title = { id: 'tmdb:tv:1', type: 'series', name: 'Show', tmdb: 1 };
+    // The end of S1 E1.
+    await ctl.playCandidate(a, cand('e1'), series, { season: 1, episode: 1 });
+    playback.emit({ status: 'playing', position: 100, duration: 3000 });
+    playback.emit({ status: 'ended' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(user.get('tmdb:tv:1:1:1')).toMatchObject({
+      watched: true,
+      next: { season: 1, episode: 2, airDate: '2020-01-08' },
+    });
+    // Past 95 % of S1 E2 (the credits): the next season's first episode, looked up once while the credits play.
+    await ctl.playCandidate(a, cand('e2'), series, { season: 1, episode: 2 });
+    playback.emit({ status: 'playing', position: 2900, duration: 3000 });
+    asked.length = 0;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(user.get('tmdb:tv:1:1:2')).toMatchObject({ watched: true, next: { season: 2, episode: 1 } });
+    expect(user.get('tmdb:tv:1:1:2')!.next!.airDate).toBeUndefined();
+    expect(asked).toEqual([1, 2]);
+    // The last episode, paused on its credits past 95 %: one lookup (no season 3), not one per progress tick; its end
+    // asks nothing more.
+    await ctl.playCandidate(a, cand('e3'), series, { season: 2, episode: 1 });
+    asked.length = 0;
+    playback.emit({ status: 'paused', position: 2900, duration: 3000 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    playback.emit({ status: 'ended' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(user.get('tmdb:tv:1:2:1')).toMatchObject({ watched: true });
+    expect(user.get('tmdb:tv:1:2:1')!.next).toBeUndefined();
+    expect(asked).toEqual([2, 3]);
+    // A film: nothing to look up.
+    await ctl.playCandidate(a, cand('m'), movie);
+    asked.length = 0;
+    playback.emit({ status: 'playing', position: 5900, duration: 6000 });
+    playback.emit({ status: 'ended' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(user.get(movie.id)).toMatchObject({ watched: true });
+    expect(user.get(movie.id)!.next).toBeUndefined();
+    expect(asked).toEqual([]);
+  });
+
   it('prefers the last source and release group for the next episode', async () => {
     const a = source('a'),
       b = source('b');

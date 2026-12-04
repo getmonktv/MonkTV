@@ -1,9 +1,10 @@
 // Home: the hero (picked per visit from the Top 10 and trending rows; on TV it then follows the focused title after
 // 420 ms of rest; phones swipe through the visit's heroes), then the rows in the user's order: Continue watching,
 // favourite channels, the catalog's rows and the user's own; a held Continue watching card (touch or OK) offers to take
-// its title off the row. Works with no source. Rows have fixed heights and are windowed by hand: only rows near the
-// view or the focus mount their cards, rows load when they first mount, and images wait for the view to rest. On an
-// iPhone a gear on the hero's top right opens Settings, pushed in Home (its bar holds four sections and Search).
+// its title off the row, and a finished episode's card is the next one, played from its start. Works with no source.
+// Rows have fixed heights and are windowed by hand: only rows near the view or the focus mount their cards, rows load
+// when they first mount, and images wait for the view to rest. On an iPhone a gear on the hero's top right opens
+// Settings, pushed in Home (its bar holds four sections and Search).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Catalog, Row as CatalogRow, Title, TitleDetail } from '@monktv/catalog';
@@ -24,6 +25,7 @@ import {
   user,
   useSettings,
   useUser,
+  type ContinueEntry,
   type UserEntry,
 } from '../../state';
 import {
@@ -214,7 +216,10 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
         if (image) item.image = image;
         if (title.logo) item.mark = title.logo;
         const left = minutesLeft(e.position, e.duration);
-        const sub = [episodeLabel(t.episode, e), left ? t.minLeft.replace('{n}', String(left)) : undefined]
+        const sub = [
+          episodeLabel(t.episode, e),
+          e.upNext ? t.nextEpisode : left ? t.minLeft.replace('{n}', String(left)) : undefined,
+        ]
           .filter((x) => !!x)
           .join(' · ');
         if (sub) item.sub = sub;
@@ -448,16 +453,34 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     save({ ...(focus ? { focus } : {}), ...place.current, ...(heroNow.current ? { hero: heroNow.current } : {}) });
   }, [save]);
   const startTitle = useCallback(
-    (title: Title, ep?: { season?: number; episode?: number }) => {
+    (
+      title: Title,
+      ep?: { season?: number; episode?: number },
+      prefer?: { sourceId: string; group?: string },
+      fromStart?: boolean,
+    ) => {
       if (!sources.getState().entries.some((e) => e.enabled)) {
         toast(pt['no-sources']);
         return;
       }
       leave();
       nav.push('player');
-      void player.playTitle(title, ep);
+      void player.playTitle(title, ep, prefer, fromStart);
     },
     [leave, pt],
+  );
+  /** A Continue watching entry: from where it stopped; a next episode from its start, on the finished one's source and
+   *  release group first (as Up Next). */
+  const startEntry = useCallback(
+    (title: Title, e: ContinueEntry) => {
+      const ep = e.season !== undefined ? { season: e.season, episode: e.episode } : undefined;
+      const prefer =
+        e.upNext && e.last
+          ? { sourceId: e.last.sourceId, ...(e.last.group ? { group: e.last.group } : {}) }
+          : undefined;
+      startTitle(title, ep, prefer, e.upNext);
+    },
+    [startTitle],
   );
   const titleAt = (rowId: string, pos: number): Title | undefined => {
     const { blocks: bs, data: d, cont: c } = latest.current;
@@ -499,8 +522,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       if (!b) return;
       if (b.kind === 'continue') {
         const e = c[pos];
-        if (e?.title)
-          startTitle(e.title, e.season !== undefined ? { season: e.season, episode: e.episode } : undefined);
+        if (e?.title) startEntry(e.title, e);
         return;
       }
       if (b.kind === 'favs') {
@@ -538,7 +560,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
         nav.push('title', { id: title.id });
       }
     },
-    [leave, startTitle, t],
+    [leave, startEntry, t],
   );
   // A held Continue watching card offers to take its title off the row. The remote's focus then goes to the card
   // that takes its place, else the one before it, else the row below (or above), else Play.
@@ -580,20 +602,19 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
 
   const resumeOf = hero ? cont.find((e) => e.title?.id === hero.id) : undefined;
   const resumeEp = resumeOf ? episodeLabel(t.episode, resumeOf) : undefined;
-  const playLabel = resumeEp ? t.resumeEp.replace('{ep}', resumeEp) : resumeOf ? t.resume : t.play;
+  const playLabel = resumeEp
+    ? (resumeOf!.upNext ? t.playEp : t.resumeEp).replace('{ep}', resumeEp)
+    : resumeOf
+      ? t.resume
+      : t.play;
   const onPlay = useCallback(() => {
     const h = heroNow.current;
     if (!h) return;
     const d = details.current.get(h.id);
     const e = latest.current.cont.find((x) => x.title?.id === h.id);
-    const ep =
-      e && e.season !== undefined
-        ? { season: e.season, episode: e.episode }
-        : h.type === 'series'
-          ? { season: 1, episode: 1 }
-          : undefined;
-    startTitle(d ?? h, ep);
-  }, [startTitle]);
+    if (e) startEntry(d ?? h, e);
+    else startTitle(d ?? h, h.type === 'series' ? { season: 1, episode: 1 } : undefined);
+  }, [startTitle, startEntry]);
   const onSettings = useCallback(() => {
     leave();
     openSettings();

@@ -11,8 +11,9 @@ import type { Candidate, Source } from '@monktv/sources';
 import { formatRuntime, useLang } from '../../i18n';
 import { nav, type Params } from '../../nav';
 import { animation, platform } from '../../platform';
-import { player, usePlay } from '../../play';
+import { episodeAfter, player, usePlay } from '../../play';
 import {
+  getCatalog,
   minutesLeft,
   openTitle,
   openedTitle,
@@ -449,7 +450,13 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     const b = latest.current.base;
     if (!b) return;
     const key = titleKey(b, ep.season, ep.episode);
-    user.setWatched(key, !user.get(key)?.watched, { title: b, season: ep.season, episode: ep.episode });
+    const watched = !user.get(key)?.watched;
+    user.setWatched(key, watched, { title: b, season: ep.season, episode: ep.episode });
+    // Continue watching then offers the episode after it, as when it ends playing.
+    if (watched)
+      void episodeAfter(getCatalog(), b.id, ep).then((next) => {
+        if (next) user.setNext(key, next);
+      });
   }, []);
   const onFocusRow = useCallback((pos: number) => setLimit((l) => Math.max(l, pos + 8)), []);
   const onSeason = useCallback((n: number) => setPicked(n), []);

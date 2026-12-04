@@ -600,6 +600,8 @@ export function tmdb(cat, path, q) {
               : `Puntata ${a.ep} di ${t.title}`,
           overview: en ? `EN ${plot(h, 20)}` : untranslated ? '' : plot(h, 20),
           still_path: img(mix(cat.seed, SALT.meta, e + s * 4096)),
+          // Aired (Continue watching offers a next episode only from its air date).
+          air_date: `${t.year}-09-${String(Math.min(a.ep, 28)).padStart(2, '0')}`,
           runtime: 45,
         });
     }
