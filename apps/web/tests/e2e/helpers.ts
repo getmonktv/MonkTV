@@ -33,6 +33,53 @@ export async function shot(page: Page, name: string, rest = true): Promise<void>
   await page.screenshot({ path: join(SHOTS, `e2e-${name}${THEME ? `-${THEME}` : ''}.png`) });
 }
 
+/** Writes a value into the app's kv (IndexedDB 'monktv', JSON text); the app reads it at its next start. Before the
+ *  app's first start it makes the stores as the app would (packages/platform/src/dom/storage.ts). */
+export function putKv(page: Page, key: string, value: unknown): Promise<void> {
+  return page.evaluate(
+    ([k, v]) =>
+      new Promise<void>((done, fail) => {
+        const open = indexedDB.open('monktv', 1);
+        open.onupgradeneeded = () => {
+          for (const s of ['kv', 'secrets'])
+            if (!open.result.objectStoreNames.contains(s)) open.result.createObjectStore(s);
+        };
+        open.onerror = () => fail(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction('kv', 'readwrite');
+          tx.objectStore('kv').put(JSON.stringify(v), k as string);
+          tx.oncomplete = () => {
+            db.close();
+            done();
+          };
+          tx.onerror = () => fail(tx.error);
+        };
+      }),
+    [key, value] as const,
+  );
+}
+/** Reads a value from the app's kv. */
+export function getKv<T>(page: Page, key: string): Promise<T | undefined> {
+  return page.evaluate(
+    (k) =>
+      new Promise<T | undefined>((ok, fail) => {
+        const open = indexedDB.open('monktv');
+        open.onerror = () => fail(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const g = db.transaction('kv').objectStore('kv').get(k);
+          g.onsuccess = () => {
+            db.close();
+            ok(g.result ? (JSON.parse(g.result as string) as T) : undefined);
+          };
+          g.onerror = () => fail(g.error);
+        };
+      }),
+    key,
+  );
+}
+
 /** Writes `patch` into the app's saved settings (kv 'app:settings' in IndexedDB, JSON text), deletes the kv keys
  *  `drop`, then reloads. */
 export async function saveSettings(page: Page, patch: Record<string, unknown>, drop: string[] = []): Promise<void> {
@@ -113,9 +160,15 @@ export async function offline(page: Page): Promise<void> {
 }
 
 /** A first run: no saved state, Home with its rows (in MONKTV_E2E_THEME's theme when it is set). `path`: the page's URL
- *  ('/?look=apple' draws a phone's chrome under the dev server). */
-export async function openApp(page: Page, path = '/'): Promise<void> {
+ *  ('/?look=apple' draws a phone's chrome under the dev server). Home's Get started card is already done with (as after
+ *  "Not now"), so the remote starts on Play, unless `getStarted` asks for it. */
+export async function openApp(page: Page, path = '/', { getStarted = false } = {}): Promise<void> {
   await offline(page);
+  if (!getStarted) {
+    // Before the app's first start, from a page of its origin that is not the app.
+    await page.goto('/icon.png');
+    await putKv(page, 'app:home:started', true);
+  }
   await page.goto(path);
   await expect(page.getByTestId('home-play')).toBeVisible();
   if (THEME) {

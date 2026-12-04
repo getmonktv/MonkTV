@@ -16,6 +16,8 @@ export {
   openedTitle,
   recentHeroes,
   rememberHero,
+  getStartedDone,
+  endGetStarted,
 } from './app';
 export {
   DEFAULT_SETTINGS,

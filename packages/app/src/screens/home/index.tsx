@@ -1,7 +1,8 @@
 // Home: the hero (picked per visit from the Top 10 and trending rows; on TV it then follows the focused title after
 // 420 ms of rest; phones swipe through the visit's heroes), then the rows in the user's order: Continue watching,
 // favourite channels, the catalog's rows and the user's own; a held Continue watching card (touch or OK) offers to take
-// its title off the row, and a finished episode's card is the next one, played from its start. Works with no source.
+// its title off the row, and a finished episode's card is the next one, played from its start. Works with no source:
+// until one exists, a Get started card above the rows (the remote's first focus) leads to adding one, until "Not now".
 // Rows have fixed heights and are windowed by hand: only rows near the view or the focus mount their cards, rows load
 // when they first mount, and images wait for the view to rest. On an iPhone a gear on the hero's top right opens
 // Settings, pushed in Home (its bar holds four sections and Search).
@@ -16,6 +17,8 @@ import { nav, type Params } from '../../nav';
 import { player, playStrings, type Zap } from '../../play';
 import { platform } from '../../platform';
 import {
+  endGetStarted,
+  getStartedDone,
   minutesLeft,
   openTitle,
   recentHeroes,
@@ -24,18 +27,21 @@ import {
   useCatalog,
   user,
   useSettings,
+  useSources,
   useUser,
   type ContinueEntry,
   type UserEntry,
 } from '../../state';
 import {
   ChromeButton,
+  EmptyState,
   FocusGroup,
   Line,
   Row,
   Sheet,
   atRest,
   cardSize,
+  color,
   doesFocusableExist,
   Text,
   getCurrentFocusKey,
@@ -46,6 +52,7 @@ import {
   type CardItem,
   type CardShape,
   useChrome,
+  veil,
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { openSettings } from '../../shell/sections';
@@ -68,6 +75,10 @@ import { strings } from './strings';
 
 const ROW_LIMIT = 30;
 const MAX_PAGES = 3;
+/** The Get started card's focus group and its buttons. */
+const START = 'home-start';
+const START_ADD = 'home-start-add';
+const START_LATER = 'home-start-later';
 
 interface HomeSaved {
   focus?: string;
@@ -126,6 +137,10 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   const entries = useUser((s) => s.entries);
   const cont = useMemo(() => user.continueWatching(), [entries]);
   const favs = useMemo(() => user.favouriteChannels(), [entries]);
+  // Get started: no source yet, and the card was never done with (a source existed once, or "Not now").
+  const noSource = useSources((s) => !s.entries.length);
+  const [later, setLater] = useState(false);
+  const start = noSource && !later && !getStartedDone();
 
   // ── Rows in the user's order ──
   const builtIn = useMemo(() => new Map(catalog.rows().map((r) => [r.id, r])), [catalog]);
@@ -299,10 +314,15 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   const viewH = u.stacked ? u.height : u.height - u.billboard;
   const scroll = useRef<ScrollViewInstance>(null);
   const y = useRef(0);
+  // What the scroll view holds above the rows: the phone's billboard, and the Get started card.
   const heroH = useRef(0);
+  const startH = useRef(0);
+  if (!start) startH.current = 0;
+  // `start` too: when the card goes, the rows in view are found again at once.
+  const lead = useCallback(() => (u.stacked ? heroH.current : 0) + startH.current, [u.stacked, start]);
   const [seen, setSeen] = useState({ from: 0, to: 0 });
   const look = useCallback(() => {
-    const at = y.current - (u.stacked ? heroH.current : 0);
+    const at = y.current - lead();
     let from = 0,
       to = 0;
     for (let i = 0; i < tops.length - 1; i++) {
@@ -310,7 +330,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       if (tops[i]! < at + viewH) to = i;
     }
     setSeen((x) => (x.from === from && x.to === to ? x : { from, to }));
-  }, [tops, viewH, u.stacked]);
+  }, [tops, viewH, lead]);
   useLayoutEffect(look, [look]);
   // The view once it has rested: images, and the rows just beyond it, follow it. Keys: 120 ms after the last key (a
   // held key mounts and loads nothing). Touch: at once, before the paint (one render per row crossed, not per event).
@@ -368,12 +388,12 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       const i = ids.indexOf(row);
       if (i < 0) return;
       followed.current = { row, at: Date.now() };
-      y.current = tops[i]! + (u.stacked ? heroH.current : 0);
+      y.current = tops[i]! + lead();
       scroll.current?.scrollTo({ y: y.current, animated: false });
       // The rows in view change in this render, not in the one the scroll event would bring.
       look();
     },
-    [ids, tops, u.stacked, look],
+    [ids, tops, lead, look],
   );
   useLayoutEffect(() => {
     if (followed.current) follow(followed.current.row);
@@ -490,6 +510,8 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     if (b.kind === 'catalog' && b.row) return d[b.row.id]?.titles[pos];
     return undefined;
   };
+  const startNow = useRef(start);
+  startNow.current = start;
   const followNow = useRef(follow);
   followNow.current = follow;
   const rowNow = useRef(focusedRow);
@@ -506,6 +528,20 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       if (title) rest(title);
     },
     [rest],
+  );
+  // The remote on the Get started card: the rows go back under it.
+  const onStartInside = useCallback(
+    (inside: boolean) => {
+      if (!inside) return;
+      followed.current = undefined;
+      rowNow.current = undefined;
+      place.current = {};
+      setFocusedRow(undefined);
+      y.current = 0;
+      scroll.current?.scrollTo({ y: 0, animated: false });
+      look();
+    },
+    [look],
   );
   const onHoverItem = useCallback(
     (rowId: string, pos: number) => {
@@ -619,6 +655,20 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     leave();
     openSettings();
   }, [leave]);
+  // Get started: the kind chooser, pushed in Home; the card stays until a source exists.
+  const onStartAdd = useCallback(() => {
+    leave();
+    openSettings({ page: 'add' });
+  }, [leave]);
+  // "Not now": the card never comes back; the remote goes on to Play (or the rows, before the hero is known), once the
+  // card has gone (a focus set before would lose to norigin's restore of the removed card's parent).
+  const onStartLater = useCallback(() => {
+    endGetStarted();
+    setLater(true);
+  }, []);
+  useEffect(() => {
+    if (later) void setFocus(doesFocusableExist('home-play') ? 'home-play' : 'home-rows');
+  }, [later]);
   const onInfo = useCallback(() => {
     const h = heroNow.current;
     if (h) {
@@ -628,18 +678,21 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     }
   }, [leave]);
 
-  // ── Focus: the saved card (Back), else Play ──
-  useInitialFocus(saved?.focus ?? 'home-play', !!hero);
+  // ── Focus: the saved card (Back), else Get started, else Play ──
+  const savedFocus = saved?.focus && (start || saved.focus.indexOf(START) !== 0) ? saved.focus : undefined;
+  useInitialFocus(savedFocus ?? (start ? START_ADD : 'home-play'), start || !!hero);
 
   // Up and Down go to the next row that can take the focus, by order: no geometry search over the rows.
   const nextRow = useCallback((dir: string, from: string) => {
     if (dir !== 'up' && dir !== 'down') return undefined;
     const step = dir === 'down' ? 1 : -1;
     const { blocks: bs } = latest.current;
+    // From Get started (not a row), Down is the first row.
     for (let i = bs.findIndex((b) => `row-${b.id}` === from) + step; i >= 0 && i < bs.length; i += step) {
       if (takesFocus(bs, mountedNow.current, i)) return `row-${bs[i]!.id}`;
     }
-    return undefined;
+    // Up from the first row: Get started; up from it, the billboard.
+    return dir === 'up' && from !== START && startNow.current ? START : undefined;
   }, []);
   // Wide screens: the row the remote is in (Row draws its heading bone, the others ash, on TVs).
   const [inRows, setInRows] = useState(false);
@@ -656,6 +709,41 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
           : Math.max(u.px(48), viewH - (blocks.length ? rowHeight(u, blocks[blocks.length - 1]!.shape) : 0)),
       }}
     >
+      {start ? (
+        <FocusGroup focusKey={START} {...(u.stacked ? {} : { onInside: onStartInside })}>
+          <View
+            onLayout={(e) => {
+              startH.current = e.nativeEvent.layout.height;
+              // A row restored (Back) was placed before the card had a height.
+              if (followed.current) follow(followed.current.row);
+              else look();
+            }}
+            style={{
+              paddingHorizontal: inset,
+              paddingTop: u.stacked ? 16 : 0,
+              paddingBottom: u.stacked ? 8 : u.px(24),
+            }}
+          >
+            <EmptyState
+              icon="sources"
+              title={t.startTitle}
+              body={t.startBody}
+              action={{ label: t.startAdd, icon: 'plus', focusKey: START_ADD, testID: START_ADD, onPress: onStartAdd }}
+              secondary={{ label: t.startLater, focusKey: START_LATER, testID: START_LATER, onPress: onStartLater }}
+              inline
+              side
+              style={{
+                padding: u.stacked ? 20 : u.px(40),
+                borderRadius: u.radius.panel,
+                backgroundColor: color.stone,
+                borderWidth: 1,
+                borderColor: veil(0.08),
+              }}
+              testID="home-start"
+            />
+          </View>
+        </FocusGroup>
+      ) : null}
       {blocks.map((b, i) => (
         <Row
           key={b.id}

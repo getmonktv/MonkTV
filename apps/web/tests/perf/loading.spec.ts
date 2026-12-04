@@ -12,6 +12,7 @@ import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createSecureServer, type Http2SecureServer } from 'node:http2';
 import { join } from 'node:path';
+import { putKv } from '../e2e/helpers';
 
 const OUT = join(process.cwd(), 'test-results', 'perf');
 const FRONT_PORT = Number(process.env.MONKTV_PERF_FRONT_PORT || 5392);
@@ -182,6 +183,12 @@ async function settledPaint(page: Page): Promise<number> {
   const P = await load(page);
   return Math.round(Math.max(0, P.okSince - P.lastScroll));
 }
+/** Home's Get started card done with (as after "Not now"), before the app's first start: the budgets measure Home's
+ *  rows as a returning user sees them, not a first run's card. `origin`: a page of the app's origin that is not the app. */
+const skipGetStarted = async (page: Page, origin: string): Promise<void> => {
+  await page.goto(`${origin}icon.png`);
+  await putKv(page, 'app:home:started', true);
+};
 const soft = (value: number, budget: number, what: string): void => {
   expect.soft(value, `${what}: ${value} ms (budget ${budget} ms)`).toBeLessThanOrEqual(budget);
 };
@@ -191,6 +198,7 @@ test.describe('phone', () => {
 
   test('loading on a phone', async ({ page }) => {
     mkdirSync(OUT, { recursive: true });
+    await skipGetStarted(page, WEB);
     await page.addInitScript(probe);
     const cdp: CDPSession = await page.context().newCDPSession(page);
     // The memory of failed images lives as long as the page: counted from the last load.
@@ -322,6 +330,7 @@ test.describe('TV', () => {
 
   test('loading on a slow TV', async ({ page }) => {
     mkdirSync(OUT, { recursive: true });
+    await skipGetStarted(page, '/');
     await page.addInitScript(probe);
     await page.goto('/');
     await expect(page.getByTestId('card-home-trending-0')).toBeVisible({ timeout: 60_000 });

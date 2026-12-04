@@ -319,7 +319,8 @@ test('slow-TV Live, Guide and Search', async ({ page }) => {
   await page.addInitScript(probe);
   await offline(page);
   await page.goto('/');
-  await waitOwner(page, /^home-play$/);
+  // A first run: the remote starts on Home's Get started card.
+  await waitOwner(page, /^home-start-add$/);
   await addPanel(page);
   const all: Record<number, Result> = {};
   for (const rate of RATES) {

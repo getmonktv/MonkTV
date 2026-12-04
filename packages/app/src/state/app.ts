@@ -79,6 +79,20 @@ async function loadHeroes(): Promise<void> {
   heroes = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, MAX_HEROES) : [];
 }
 
+/** Home's Get started card is done with (kv 'app:home:started'): the user said "Not now", or a source existed once. It
+ *  never comes back, even when every source is removed later. */
+const GET_STARTED = 'app:home:started';
+let getStarted = false;
+export const getStartedDone = (): boolean => getStarted;
+export function endGetStarted(): void {
+  if (getStarted) return;
+  getStarted = true;
+  void platform.kv.set(GET_STARTED, true).catch(() => undefined);
+}
+async function loadGetStarted(): Promise<void> {
+  getStarted = (await platform.kv.get<unknown>(GET_STARTED).catch(() => undefined)) === true;
+}
+
 let started: Promise<void> | undefined;
 /** Loads the stores (the catalog's first pages among them), starts Home's first requests and the sync schedule. Once
  *  per app. */
@@ -86,7 +100,12 @@ export function startApp(): Promise<void> {
   if (started) return started;
   started = (async () => {
     preread = platform.kv.get('catalog').catch(() => undefined);
-    await Promise.all([settings.load(), user.load(), sources.load(), loadHeroes()]);
+    await Promise.all([settings.load(), user.load(), sources.load(), loadHeroes(), loadGetStarted()]);
+    const hasSource = (n: number): void => {
+      if (n) endGetStarted();
+    };
+    hasSource(sources.getState().entries.length);
+    sources.subscribe((s) => hasSource(s.entries.length));
     const catalog = getCatalog();
     await catalog.ready();
     warmHome(catalog);

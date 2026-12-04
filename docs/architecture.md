@@ -31,7 +31,9 @@ Only by **package export conditions**, never by runtime checks on the platform o
 
 ## Flow
 
-- **Content** comes from `catalog`. Home is the first screen and works with no source. There is no onboarding. The
+- **Content** comes from `catalog`. Home is the first screen and works with no source. There is no onboarding: until a
+  source exists, Home shows a Get started card above its rows (the remote's first focus; phones: under the hero) whose
+  Add a source opens the kind chooser; "Not now" or any source ever added ends it for good (kv `app:home:started`). The
   catalog keeps each list's first page on the device (one kv value, titles only, never a key or a request): shown at
   once for 3 days, refreshed in the background after 6 h, shown offline for 30 days.
 - **Sources** are one ordered list (`SourceEntry[]` in kv); the app never sees a credential. Adding never fetches a
@@ -207,7 +209,8 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   `user`: key → second frame p90 (budgets 50 ms at 1×, 100 ms at 6×), mounted cells, image requests during a held key,
   warm start, Live search typing and the Guide band; `sync.spec.ts`: the longest task during a first sync (budgets
   100 ms at 1×, 200 ms at 6×); `loading.spec.ts`: cold and warm start, fling and title tap on a
-  phone, behind a local HTTPS front with the HTTP cache on. Not part of `pnpm e2e` or `pnpm check`.
+  phone, behind a local HTTPS front with the HTTP cache on (Home's Get started card done with, as for a returning user;
+  the other perf specs start on it as a first run). Not part of `pnpm e2e` or `pnpm check`.
 
 ## Web targets
 

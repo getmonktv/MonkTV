@@ -2,47 +2,23 @@
 // a list, a person, a collection, a studio; an MDBList link refused on the web), the hero picked per visit (a phone
 // swipes through the visit's heroes; a restart picks another), the TV heading of the focused row, Continue watching with
 // the title logo and the minutes left, a title taken off Continue watching (a held finger, a held OK), the billboard's
-// skeleton, and the launch screen. Offline against the mocks.
+// skeleton, the launch screen, and a first run's Get started card (taps and keys). Offline against the mocks.
 import { expect, test, type Page } from '@playwright/test';
-import { focusedTestId, mock, openApp, openSection, press, shot } from './helpers';
+import {
+  focusedTestId,
+  getKv,
+  mock,
+  openApp,
+  openSection,
+  openSourcePage,
+  openSources,
+  panelLink,
+  press,
+  putKv,
+  shot,
+} from './helpers';
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } as const;
-
-/** Writes a value into the app's kv (IndexedDB, JSON text); the app reads it at its next start. */
-function putKv(page: Page, key: string, value: unknown): Promise<void> {
-  return page.evaluate(
-    ([k, v]) =>
-      new Promise<void>((done, fail) => {
-        const open = indexedDB.open('monktv');
-        open.onerror = () => fail(open.error);
-        open.onsuccess = () => {
-          const db = open.result;
-          const tx = db.transaction('kv', 'readwrite');
-          tx.objectStore('kv').put(JSON.stringify(v), k as string);
-          tx.oncomplete = () => {
-            db.close();
-            done();
-          };
-          tx.onerror = () => fail(tx.error);
-        };
-      }),
-    [key, value] as const,
-  );
-}
-function getKv<T>(page: Page, key: string): Promise<T | undefined> {
-  return page.evaluate(
-    (k) =>
-      new Promise<T | undefined>((ok, fail) => {
-        const open = indexedDB.open('monktv');
-        open.onerror = () => fail(open.error);
-        open.onsuccess = () => {
-          const g = open.result.transaction('kv').objectStore('kv').get(k);
-          g.onsuccess = () => ok(g.result ? (JSON.parse(g.result as string) as T) : undefined);
-        };
-      }),
-    key,
-  );
-}
 
 /** The ids of Home's rows, top to bottom. */
 const homeRows = (page: Page): Promise<string[]> =>
@@ -426,6 +402,52 @@ test.describe('phone', () => {
     await expect(page.getByTestId('row-continue')).toHaveCount(0);
   });
 
+  test('H10. @phone a first run: Get started under the hero leads to adding a source; once one exists it is gone for good', async ({
+    page,
+  }) => {
+    await openApp(page, '/', { getStarted: true });
+    const card = page.getByTestId('home-start');
+    await expect(card).toBeInViewport();
+    await expect(card).toContainText('Get started');
+    // The hero above it and the rows beneath it are Home as usual.
+    await expect(page.getByTestId('home-play')).toBeVisible();
+    await expect(page.getByTestId('row-trending')).toBeAttached();
+    await shot(page, 'H10-phone-get-started');
+    await page.getByTestId('home-start-add').click();
+    await expect(page.getByTestId('settings-chooser')).toBeVisible();
+    await page.getByTestId('add-kind-link').click();
+    await page.getByTestId('add-url').fill(panelLink());
+    await page.getByTestId('add-go').click();
+    // Added: the form and the chooser go, back to Home, without the card.
+    await expect(page.getByTestId('settings-form')).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByTestId('screen-home')).toBeVisible();
+    await expect(page.getByTestId('home-play')).toBeVisible();
+    await expect(card).toHaveCount(0);
+    await shot(page, 'H10-phone-source-added');
+    // The source removed: Home has no source again, and still no card.
+    await openSources(page);
+    await openSourcePage(page);
+    await page.getByTestId('src-remove').click();
+    await page.getByTestId('remove-confirm').click();
+    await expect(page.getByTestId('src-0')).toHaveCount(0);
+    await page.getByTestId('menu-home').click();
+    await expect(page.getByTestId('home-play')).toBeVisible();
+    await expect(card).toHaveCount(0);
+  });
+
+  test('H10b. @phone Get started: Not now takes it away, after a restart too', async ({ page }) => {
+    await openApp(page, '/', { getStarted: true });
+    const card = page.getByTestId('home-start');
+    await expect(card).toBeVisible();
+    await page.getByTestId('home-start-later').click();
+    await expect(card).toHaveCount(0);
+    await expect(page.getByTestId('row-trending')).toBeVisible();
+    // Stored before the restart, so the restart proves it is read back.
+    await expect.poll(() => getKv(page, 'app:home:started')).toBe(true);
+    await restartWith(page, async () => undefined);
+    await expect(card).toHaveCount(0);
+  });
+
   test('H6. @phone the billboard has a skeleton before its first hero', async ({ page }) => {
     await coldHome(page);
     await expect(page.locator('[data-testid="skeleton-row-trending"]')).toBeVisible();
@@ -540,6 +562,59 @@ test.describe('TV size', () => {
     await restartWith(page, async () => undefined);
     await expect(page.getByTestId('card-home-trending-0')).toBeVisible();
     await expect(page.getByTestId('row-continue')).toHaveCount(0);
+  });
+
+  test('H11. TV keys: a first run starts on Get started above the rows; OK opens the kind chooser; Not now removes it', async ({
+    page,
+  }) => {
+    await openApp(page, '/', { getStarted: true });
+    const card = page.getByTestId('home-start');
+    await expect(card).toBeInViewport();
+    // The focus starts on Add a source (the web draws it once a key is used): Right is Not now, Left back.
+    await press(page, 'ArrowRight', 1, 300);
+    expect(await focusedTestId(page)).toBe('home-start-later');
+    await press(page, 'ArrowLeft', 1, 300);
+    expect(await focusedTestId(page)).toBe('home-start-add');
+    // The first row shows beneath it.
+    await expect(page.getByTestId('row-trending')).toBeInViewport();
+    await shot(page, 'H11-tv-get-started');
+    // Down into the rows (the card scrolls away), Up back to it, Up again to the billboard, Down to the card.
+    await press(page, 'ArrowDown', 1, 400);
+    await expect.poll(() => focusedTestId(page)).toMatch(/^card-home-[\w-]+-0$/);
+    await expect(card).not.toBeInViewport();
+    await shot(page, 'H11-tv-get-started-rows');
+    // A title opened from the row, then Back: the row has the focus at the top of the rows, the card above out of view.
+    await press(page, 'Enter', 1, 600);
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await press(page, 'Escape', 1, 600);
+    await expect(page.getByTestId('screen-home')).toBeVisible();
+    await expect.poll(() => focusedTestId(page)).toMatch(/^card-home-[\w-]+-0$/);
+    await expect(card).not.toBeInViewport();
+    await expect(page.getByTestId('row-trending')).toBeInViewport();
+    await shot(page, 'H11-tv-get-started-back');
+    await press(page, 'ArrowUp', 1, 400);
+    await expect.poll(() => focusedTestId(page)).toBe('home-start-add');
+    await expect(card).toBeInViewport();
+    await press(page, 'ArrowUp', 1, 400);
+    await expect.poll(() => focusedTestId(page)).toBe('home-play');
+    await press(page, 'ArrowDown', 1, 400);
+    await expect.poll(() => focusedTestId(page)).toBe('home-start-add');
+    // OK: the kind chooser; Back: Home, on the card again.
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('settings-chooser')).toBeVisible();
+    await press(page, 'Escape', 1, 400);
+    await expect(card).toBeVisible();
+    await expect.poll(() => focusedTestId(page)).toBe('home-start-add');
+    // Not now: the card goes and Play has the focus; a restart does not bring it back.
+    await press(page, 'ArrowRight');
+    expect(await focusedTestId(page)).toBe('home-start-later');
+    await press(page, 'Enter', 1, 400);
+    await expect(card).toHaveCount(0);
+    await expect.poll(() => focusedTestId(page)).toBe('home-play');
+    await shot(page, 'H11-tv-not-now');
+    await expect.poll(() => getKv(page, 'app:home:started')).toBe(true);
+    await restartWith(page, async () => undefined);
+    await expect(card).toHaveCount(0);
   });
 
   test('H6. the billboard has a skeleton before its first hero at 1920', async ({ page }) => {

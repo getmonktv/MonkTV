@@ -504,7 +504,8 @@ test('slow-TV scrolling', async ({ page }) => {
   await page.addInitScript(probe);
   await offline(page);
   await page.goto('/');
-  await waitOwner(page, /^home-play$/);
+  // A first run: the remote starts on Home's Get started card.
+  await waitOwner(page, /^home-start-add$/);
   await addPanel(page);
   // The mock is shared with the other perf files (Live plays in its Guide band): count from here.
   await resetStats();
