@@ -34,6 +34,7 @@ describe('homeOrder', () => {
   it('default order: the own rows, the catalog rows, then custom rows in creation order', () => {
     expect(ids(homeOrder(built, [own('c-1'), own('c-2')], undefined))).toEqual([
       'continue',
+      'list',
       'favs',
       'trending',
       'top10-movie',
@@ -41,7 +42,7 @@ describe('homeOrder', () => {
       'c-1',
       'c-2',
     ]);
-    expect(homeOrder(built, [own('c-1')], undefined)[5]!.custom?.id).toBe('c-1');
+    expect(homeOrder(built, [own('c-1')], undefined)[6]!.custom?.id).toBe('c-1');
   });
   it('the saved order first; a new built-in follows; an unknown saved id is dropped', () => {
     const order = ['top10-movie', 'gone', 'continue', 'c-1', 'favs', 'trending'];
@@ -51,17 +52,23 @@ describe('homeOrder', () => {
       'c-1',
       'favs',
       'trending',
+      'list',
       'popular-movie',
     ]);
   });
   it('a new custom row goes right after the own rows; an edit keeps its place', () => {
     const now = ids(homeOrder(built, [own('c-1')], ['trending', 'continue', 'top10-movie', 'favs']));
     const added = orderWith(now, 'c-2');
-    expect(added).toEqual(['trending', 'continue', 'top10-movie', 'favs', 'c-2', 'popular-movie', 'c-1']);
+    expect(added).toEqual(['trending', 'continue', 'top10-movie', 'favs', 'list', 'c-2', 'popular-movie', 'c-1']);
     const edited = added.map((x) => (x === 'c-2' ? 'c-3' : x));
     expect(ids(homeOrder(built, [own('c-1'), own('c-3')], edited))).toEqual(edited);
     // Without a saved order the own rows are first, so the new row comes third.
-    expect(orderWith(ids(homeOrder(built, [], undefined)), 'c-9').slice(0, 3)).toEqual(['continue', 'favs', 'c-9']);
+    expect(orderWith(ids(homeOrder(built, [], undefined)), 'c-9').slice(0, 4)).toEqual([
+      'continue',
+      'list',
+      'favs',
+      'c-9',
+    ]);
   });
   it('moveName moves Home rows as it moves live groups', () => {
     const now = ids(homeOrder(built, [own('c-1')], undefined));

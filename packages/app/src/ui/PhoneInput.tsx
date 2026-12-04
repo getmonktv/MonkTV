@@ -4,11 +4,11 @@
 // hidden, or on Back.
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import type { PhoneForm, PhoneSession } from '@monktv/platform/types';
 import { platform } from '../platform';
 import { useStrings, type Dict } from '../i18n';
 import { Button } from './Button';
+import { QrCode } from './QrCode';
 import { Dialog } from './Sheet';
 import { Text } from './Text';
 import { toast } from './Toast';
@@ -138,14 +138,8 @@ function PhoneDialog(p: PhoneInputProps & { onClose(): void }): ReactElement {
     <Dialog title={t.title} focusKey="phone-dialog" onClose={p.onClose} testID="phone-dialog">
       {session ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: gap }}>
-          {/* Dark modules on white with a quiet zone, whatever the theme: phones read it best. */}
-          <View
-            testID="phone-qr"
-            style={{ backgroundColor: '#FFFFFF', padding: u.px(20), borderRadius: u.radius.panel, marginRight: gap }}
-          >
-            <Svg width={side} height={side} viewBox={`0 0 ${session.qr.size} ${session.qr.size}`}>
-              <Path d={session.qr.path} fill="#000000" />
-            </Svg>
+          <View style={{ marginRight: gap }}>
+            <QrCode text={session.url} side={side} testID="phone-qr" />
           </View>
           <View style={{ flex: 1 }}>
             <Text variant="body" style={{ marginBottom: u.px(20) }}>

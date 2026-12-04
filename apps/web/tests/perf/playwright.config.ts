@@ -1,7 +1,7 @@
 // Slow-TV performance of the webOS build (lowEnd and isTV: a Chrome/68 user agent), at CPU throttle 1×, 6× and 20×,
 // offline against the IPTV mock at scale 'user' (about 9k channels); a source's first sync (sync.spec.ts: the longest
-// task while it downloads and parses); and loading (loading.spec.ts): the web build on a
-// phone and the webOS build, with the HTTP cache on, behind a local HTTPS front for the catalog and its images. Not
+// task while it downloads and parses); a large Trakt account's first sync (accounts.spec.ts); and loading
+// (loading.spec.ts): the web build on a phone and the webOS build, with the HTTP cache on, behind a local HTTPS front for the catalog and its images. Not
 // part of `pnpm e2e`: it builds two targets and takes minutes.
 //   pnpm perf            (MONKTV_PERF_RATES=1,6 to choose the rates; MONKTV_PERF_DIST=<dir> measures a webOS build made
 //                         elsewhere, an older version for instance)
@@ -30,7 +30,13 @@ const served = (mode: string, port: number, dist: string, build: boolean) => ({
   url: `http://localhost:${port}/`,
   reuseExistingServer: false,
   timeout: 300_000,
-  env: { MONKTV_TMDB_KEY: 'tmdb-test-key' },
+  // Synthetic keys: the catalog and the Trakt / SIMKL mocks (accounts.spec.ts).
+  env: {
+    MONKTV_TMDB_KEY: 'tmdb-test-key',
+    MONKTV_TRAKT_CLIENT_ID: 'trakt-test-id',
+    MONKTV_TRAKT_CLIENT_SECRET: 'trakt-test-secret',
+    MONKTV_SIMKL_CLIENT_ID: 'simkl-test-id',
+  },
   stdout: 'ignore' as const,
   stderr: 'pipe' as const,
 });

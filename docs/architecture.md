@@ -170,6 +170,31 @@ Only by **package export conditions**, never by runtime checks on the platform o
   the web (only on a secure page: http:// refuses the microphone); none on Tizen and webOS. The words fill the field
   as they are spoken, in the app's language; the phrase is searched like a submitted one. A second press ends the
   phrase, Back or leaving cancels. The audio goes to the system's recognizer, which may use its own service.
+- **Accounts** (Trakt, SIMKL; optional, Settings › Accounts, `state/accounts.ts` over `state/trackers.ts`): shown only
+  when the build has the service's app keys. Login is the services' device code: the code, the page and a QR code of
+  it (Trakt's carries the code), polled at the service's interval; phones and browsers can also open the page. Tokens
+  are per profile (switching profile stops the old one's login and sync; removing a profile deletes its accounts) in
+  `platform.secrets` (`account:<id>`, another profile's `account:<profile>:<id>`), refreshed a day before they expire (Trakt) or after a 401; a refused
+  refresh asks to sign in again. A sync runs at start and when the app is shown (at most every 15 min), 2 s after the
+  user changes a favourite or a watched mark, after a playback and on Sync now; never while a title plays (a running
+  one stops when a title starts). Each first asks what moved (Trakt `/sync/last_activities`, SIMKL `/sync/activities`)
+  and stops there when nothing did; otherwise Trakt re-reads only the lists that moved, one after the other, and SIMKL
+  takes its library once (films, series, anime, one after the other), then only what changed since its last `all`
+  (`date_from`), its ids when something was removed and the paused playback when that moved (SIMKL suspends apps that
+  pull whole libraries). The account as last pulled, with those activity times, is kept per account (kv
+  `app:accounts:<id>`, another profile's `app:accounts:<profile>:<id>`), with what both sides held after the last sync: an addition on either side is copied, a removal
+  on either side is copied, a rewatch (a position) removes nothing. Both sides are matched by any id they share (TMDB,
+  IMDb, TVDB), so a title one side knows by IMDb only stays one title. The watchlist is the user's favourite titles,
+  shown on Home as **My list**; on SIMKL a title has one status, so one already there as watching, completed or on hold
+  counts as listed and is never moved to plan to watch (watching a listed film keeps it on My list). At most 200
+  favourites come from an account and 300 watched films or episodes per sync, newest first with the service's times
+  (older history is only remembered as both sides'); the newest episode of up to 20 series gets its next one from the
+  catalog (Continue watching); paused playback newer than the device's resumes at its percentage of the catalog's
+  runtime. Everything a sync brings in is one update of the user store; its cap drops entries that only say watched
+  before any with progress, a source or a next episode. New titles are named by the catalog (TMDB id, else IMDb).
+  Scrobbles, one after the other per account: start when a title plays, pause when paused or left before 95 %, stop at
+  95 % or the end (where the app marks it watched too). Only catalog ids, season and episode numbers, progress and
+  times are sent: never a source, a stream or a credential.
 - **Sync** runs in-thread with streaming parsers that yield, on every platform, only while nothing plays. A body is
   read in chunks of at most 16 KB (`bounded`, also after gunzip): a reader slower than the network gets chunks of
   megabytes, and a parser only yields between chunks. A JSON list is cut into its items by a small scanner that skips
@@ -278,16 +303,19 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   less the home indicator (`keyboardVerticalOffset={-insets.bottom}`): their bottom bars keep clear of it themselves.
   Only the full-screen player turns to landscape on phones; it keeps clear of the side insets (`Frame.left/right`).
   Touch targets on phones are 44 pt (`u.button`).
-- Shells call `configure({ tmdbKey, version, fontFamily, fontsReady })` before mounting `App`. The native key comes
-  from the repo's `.env.local` (`apps/native/scripts/tmdb-key.js`): Metro stops without one (`expo start`, the bundle
-  step of Release builds in Xcode and Gradle; a Debug run in Xcode bundles nothing) unless `NO_TMDB=1` asks for
+- Shells call `configure({ tmdbKey, trakt, simklClientId, version, fontFamily, fontsReady })` before mounting `App`.
+  The Trakt and SIMKL keys (`MONKTV_TRAKT_CLIENT_ID`, `MONKTV_TRAKT_CLIENT_SECRET`, `MONKTV_SIMKL_CLIENT_ID`) come
+  from `.env.local` like the TMDB key (Vite `define`; Metro `EXPO_PUBLIC_*`, `accountKeys()`), are optional and never
+  printed. The native TMDB key comes from the repo's `.env.local` (`apps/native/scripts/tmdb-key.js`): Metro stops
+  without one (`expo start`, the bundle step of Release builds in Xcode and Gradle; a Debug run in Xcode bundles nothing) unless `NO_TMDB=1` asks for
   Cinemeta on purpose.
 - The one VideoSurface fills the screen under a `'full'` route; a `'box'` route names a box for it (`useVideoBox`).
 - `pnpm e2e`: user-like Playwright tests of the web build in Chromium (keys at 1920×1080, taps at 390×844);
   `pnpm e2e:iphone` runs the `@phone` ones in WebKit as an iPhone 14 (touch). Offline against
-  `tests/iptv-mock` (panel, playlists, streams, TMDB and Cinemeta answers), `tests/stremio-mock` and
-  `tests/jellyfin-mock`: every kind of source added by hand and played (Stalker only in unit tests). The skip segment
-  databases are refused unless a test answers them (`mockSegments`).
+  `tests/iptv-mock` (panel, playlists, streams, TMDB and Cinemeta answers), `tests/stremio-mock`,
+  `tests/jellyfin-mock` and `tests/trackers-mock` (Trakt and SIMKL, with synthetic app keys): every kind of source
+  added by hand and played (Stalker only in unit tests). The skip segment databases are refused unless a test answers
+  them (`mockSegments`).
   `MONKTV_E2E_THEME=blue|oled|light` runs any spec in that theme (shots carry its name); YouTube is a local stub
   (`/youtube/iframe_api` of the IPTV mock, `trailer.spec.ts`), blocked everywhere else.
 - `pnpm perf`: the webOS build (Chrome/68 user agent: slow TV) at CPU throttle 1×, 6×, 20× against the mock at scale

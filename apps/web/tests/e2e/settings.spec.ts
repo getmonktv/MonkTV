@@ -51,11 +51,13 @@ const box = async (page: Page, id: string): Promise<Box> => (await page.getByTes
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('SET1. @phone the root lists eight categories with their values, no chips', async ({ page }) => {
+  test('SET1. @phone the root lists nine categories (Accounts: the e2e build has keys) with their values, no chips', async ({
+    page,
+  }) => {
     await openApp(page);
     await page.getByTestId('menu-settings').click();
     await expect(page.getByTestId('settings-root')).toBeVisible();
-    const ids = ['sources', 'home', 'playback', 'languages', 'appearance', 'adult', 'profiles', 'about'];
+    const ids = ['sources', 'home', 'playback', 'languages', 'appearance', 'adult', 'profiles', 'accounts', 'about'];
     for (const id of ids) await expect(page.getByTestId(`settings-go-${id}`)).toBeVisible();
     // In this order, top to bottom.
     const ys = await Promise.all(ids.map(async (id) => (await box(page, `settings-go-${id}`)).y));
@@ -413,7 +415,8 @@ test.describe('TV', () => {
     await settingsByKeys(page);
     await expect(page.getByTestId('settings-root')).toBeVisible();
     await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
-    await expect(page.locator('[data-testid^="settings-tab-"]')).toHaveCount(8);
+    // Accounts among them: the e2e build has Trakt and SIMKL keys.
+    await expect(page.locator('[data-testid^="settings-tab-"]')).toHaveCount(9);
     await shot(page, 'SET10-tv-root');
     // Sources, Home, Playback.
     await press(page, 'ArrowDown', 2, 400);

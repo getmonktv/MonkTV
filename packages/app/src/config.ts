@@ -5,6 +5,10 @@ export interface AppConfig {
   version?: string;
   /** TMDB key bundled at build time (web: MONKTV_TMDB_KEY in .env.local, native: EXPO_PUBLIC_TMDB_KEY). Never logged. */
   tmdbKey?: string;
+  /** Trakt app keys bundled at build time (MONKTV_TRAKT_CLIENT_ID / _SECRET in .env.local). Absent: no Trakt. */
+  trakt?: { clientId: string; clientSecret: string };
+  /** SIMKL client id bundled at build time (MONKTV_SIMKL_CLIENT_ID in .env.local). Absent: no SIMKL. */
+  simklClientId?: string;
   /** Loaded font family; the system font when absent. */
   fontFamily?: string;
   /** Resolves when the shell's font can draw (or will not come); the first screen waits for it. */

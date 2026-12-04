@@ -284,10 +284,9 @@ export interface PhoneForm {
   texts: { hint: string; send: string; sent: string; failed: string };
 }
 
-/** The phone side of a form, open: its address and that address as a QR code (an SVG path, one unit a module). */
+/** The phone side of a form, open: its address (the app shows it as a QR code). */
 export interface PhoneSession {
   url: string;
-  qr: { size: number; path: string };
   /** Stops the page's server. Idempotent. */
   close(): void;
 }

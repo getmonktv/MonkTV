@@ -11,6 +11,9 @@ import { createSettings, orderNames } from './settings';
 import { createSources } from './sources';
 import { syncLauncher } from './launcher';
 import { createUser } from './user';
+import { createAccounts, STALE, type Accounts } from './accounts';
+import { simkl, trakt, type Tracker } from './trackers';
+import { episodeAfter } from '../play/controller';
 
 export const settings = createSettings(platform.kv, (p) => playback.setPreferences(p), platform.locale);
 export const profiles = createProfiles(platform.kv);
@@ -28,6 +31,35 @@ export const sources = createSources(
     removed: (id) => settings.forgetSource(id),
   },
 );
+
+/** The accounts this build has keys for (config.ts): none, and Settings shows no Accounts. */
+function trackers(): Tracker[] {
+  const out: Tracker[] = [];
+  const f = platform.fetch;
+  if (config.trakt?.clientId && config.trakt.clientSecret)
+    out.push(trakt(config.trakt.clientId, config.trakt.clientSecret, { fetch: f }));
+  if (config.simklClientId) out.push(simkl(config.simklClientId, config.version ?? '', { fetch: f }));
+  return out;
+}
+/** Made at the first use: the shell configures the keys before the app mounts, after this module loads. */
+let accountsMade: Accounts | undefined;
+let playingNow: () => boolean = () => false;
+export function getAccounts(): Accounts {
+  accountsMade ??= createAccounts({
+    trackers: trackers(),
+    kv: platform.kv,
+    secrets: platform.secrets,
+    user,
+    catalog: () => getCatalog(),
+    nextOf: (id, ep) => episodeAfter(getCatalog(), id, ep),
+    playing: () => playingNow(),
+  });
+  return accountsMade;
+}
+/** The player says whether a title plays (play/index.ts). */
+export function setPlaying(f: () => boolean): void {
+  playingNow = f;
+}
 
 function localeFor(language: 'auto' | 'en' | 'it'): string {
   if (language === 'auto') return platform.locale || 'en';
@@ -107,7 +139,10 @@ export function startApp(): Promise<void> {
     preread = platform.kv.get('catalog').catch(() => undefined);
     await Promise.all([
       settings.load(),
-      profiles.load().then(() => user.open(userKey(profiles.getState().current))),
+      profiles.load().then(() => {
+        const id = profiles.getState().current;
+        return Promise.all([getAccounts().open(id), user.open(userKey(id))]);
+      }),
       sources.load(),
       loadHeroes(),
       loadGetStarted(),
@@ -120,8 +155,10 @@ export function startApp(): Promise<void> {
     const catalog = getCatalog();
     await catalog.ready();
     warmHome(catalog);
+    // Trakt and SIMKL once the profile's data is read and when shown again (at most every STALE).
     platform.onVisibility((v) => {
       if (!v) void user.flush();
+      else getAccounts().later(2000, STALE);
     });
     if (platform.launcher) syncLauncher(user, platform.launcher, (h) => platform.onVisibility(h));
     sources.startSync();
@@ -152,9 +189,16 @@ export async function switchProfile(id: string, restart?: () => void): Promise<v
   if (!profiles.getState().list.some((p) => p.id === id)) return;
   if (id !== profiles.getState().current && settings.getState().pin && settings.getState().showAdult)
     settings.update({ showAdult: false });
-  await user.open(userKey(id));
+  // The accounts first: a sync of the old profile's stops before its data leaves the store.
+  await Promise.all([getAccounts().open(id), user.open(userKey(id))]);
   restart?.();
   profiles.use(id);
+}
+
+/** Removes a profile and its data: progress, searches and its Trakt and SIMKL accounts (never the one in use). */
+export async function removeProfile(id: string): Promise<void> {
+  await profiles.remove(id);
+  if (!profiles.getState().list.some((p) => p.id === id)) await getAccounts().forget(id);
 }
 
 const opened = new Map<string, Title>();

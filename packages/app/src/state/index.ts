@@ -1,10 +1,11 @@
 // App state: settings, sources, user data and the catalog. Hooks select a slice, so a screen re-renders only when it changes.
 import { useStore } from 'zustand';
-import { profiles, settings, sources, user } from './app';
+import { getAccounts, profiles, settings, sources, user } from './app';
 import { currentOf, type Profile, type ProfilesState } from './profiles';
 import type { Settings } from './settings';
 import type { SourcesState } from './sources';
 import type { UserState } from './user';
+import type { AccountsState } from './accounts';
 
 export {
   settings,
@@ -13,6 +14,7 @@ export {
   profiles,
   adultShown,
   switchProfile,
+  removeProfile,
   getCatalog,
   useCatalog,
   startApp,
@@ -22,7 +24,11 @@ export {
   rememberHero,
   getStartedDone,
   endGetStarted,
+  getAccounts,
+  setPlaying,
 } from './app';
+export { scrobbler, type Account, type Accounts, type AccountsState, type Login, type TrackerId } from './accounts';
+export type { DeviceCode } from './trackers';
 export {
   DEFAULT_SETTINGS,
   MAX_CUSTOM,
@@ -73,4 +79,8 @@ export function useAdultShown(): boolean {
   const on = useStore(settings, (s) => s.showAdult);
   const kids = useKids();
   return on && !kids;
+}
+/** The Trakt and SIMKL accounts (none: the build has no keys for them). */
+export function useAccounts<T>(selector: (s: AccountsState) => T): T {
+  return useStore(getAccounts(), selector);
 }

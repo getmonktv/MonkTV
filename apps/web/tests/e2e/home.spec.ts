@@ -215,8 +215,9 @@ test.describe('phone', () => {
     await shot(page, 'H2-row-form');
     await page.getByTestId('row-go').click();
     await expect(page.getByTestId('settings-home')).toBeVisible();
-    await expect(page.getByTestId('home-row-2')).toContainText('Commedia');
-    await expect(page.getByTestId('home-row-2')).toContainText('Yours');
+    // After the own rows: Continue watching, My list, Favourite channels.
+    await expect(page.getByTestId('home-row-3')).toContainText('Commedia');
+    await expect(page.getByTestId('home-row-3')).toContainText('Yours');
     await page.getByTestId('menu-home').click();
     const rows = await homeRows(page);
     expect(rows[0]).toBe('continue');
@@ -228,15 +229,15 @@ test.describe('phone', () => {
     await shot(page, 'H2-home-custom');
     // Edit: the form comes back with its choices; a new name.
     await openHomeRows(page);
-    await page.getByTestId('home-row-2').click();
+    await page.getByTestId('home-row-3').click();
     await page.getByTestId('home-edit').click();
     await expect(page.getByTestId('row-genre')).toContainText('Commedia');
     await expect(page.getByTestId('row-preview')).toBeVisible();
     await page.getByTestId('row-name').fill('Comedies I like');
     await page.getByTestId('row-go').click();
-    await expect(page.getByTestId('home-row-2')).toContainText('Comedies I like');
+    await expect(page.getByTestId('home-row-3')).toContainText('Comedies I like');
     // Remove asks first.
-    await page.getByTestId('home-row-2').click();
+    await page.getByTestId('home-row-3').click();
     await page.getByTestId('home-remove').click();
     await expect(page.getByTestId('home-remove-dialog')).toContainText('Remove “Comedies I like” from Home?');
     await page.getByTestId('home-remove-confirm').click();

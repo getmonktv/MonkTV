@@ -93,7 +93,7 @@ interface HomeSaved {
 
 interface Block {
   id: string;
-  kind: 'continue' | 'favs' | 'catalog';
+  kind: 'continue' | 'favs' | 'list' | 'catalog';
   title: string;
   shape: CardShape;
   /** Undefined while loading. */
@@ -145,6 +145,8 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   const kids = useKids();
   const [later, setLater] = useState(false);
   const start = noSource && !later && !kids && !getStartedDone();
+  /** My list: the favourite titles (an account's watchlist too), newest first. */
+  const mine = useMemo(() => user.favouriteTitles().map((e) => e.title!), [entries]);
 
   // ── Rows in the user's order ──
   const builtIn = useMemo(() => new Map(catalog.rows().map((r) => [r.id, r])), [catalog]);
@@ -256,6 +258,15 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       }),
     [favs, t],
   );
+  const mineItems = useMemo(
+    () =>
+      mine.map((x): CardItem => {
+        const item: CardItem = { id: x.id, title: x.name };
+        if (x.poster) item.image = x.poster;
+        return item;
+      }),
+    [mine],
+  );
   const blocks = useMemo(() => {
     const out: Block[] = [];
     for (const e of order) {
@@ -263,6 +274,11 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       if (e.id === 'continue') {
         if (contItems.length)
           out.push({ id: 'continue', kind: 'continue', title: t.continueWatching, shape: 'wide', items: contItems });
+        continue;
+      }
+      if (e.id === 'list') {
+        if (mineItems.length)
+          out.push({ id: 'list', kind: 'list', title: t.myList, shape: 'poster', items: mineItems });
         continue;
       }
       if (e.id === 'favs') {
@@ -305,7 +321,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       });
     }
     return out;
-  }, [order, contItems, favItems, builtIn, custom, data, lang, t]);
+  }, [order, contItems, favItems, mineItems, builtIn, custom, data, lang, t]);
   const failed =
     builtIn.size > 0 &&
     [...builtIn.values()].every((r) => {
@@ -480,8 +496,8 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   );
 
   // ── Actions ──
-  const latest = useRef({ blocks, data, cont, favs });
-  latest.current = { blocks, data, cont, favs };
+  const latest = useRef({ blocks, data, cont, favs, mine });
+  latest.current = { blocks, data, cont, favs, mine };
   const place = useRef<{ row?: string; pos?: number }>({});
   const leave = useCallback(() => {
     const focus = getCurrentFocusKey();
@@ -518,10 +534,11 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     [startTitle],
   );
   const titleAt = (rowId: string, pos: number): Title | undefined => {
-    const { blocks: bs, data: d, cont: c } = latest.current;
+    const { blocks: bs, data: d, cont: c, mine: m } = latest.current;
     const b = bs.find((x) => x.id === rowId);
     if (!b) return undefined;
     if (b.kind === 'continue') return c[pos]?.title;
+    if (b.kind === 'list') return m[pos];
     if (b.kind === 'catalog' && b.row) return d[b.row.id]?.titles[pos];
     return undefined;
   };

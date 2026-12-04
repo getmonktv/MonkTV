@@ -90,7 +90,13 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     timeout: 120_000,
-    env: { MONKTV_TMDB_KEY: 'tmdb-test-key' },
+    env: {
+      MONKTV_TMDB_KEY: 'tmdb-test-key',
+      // Synthetic app keys: Trakt and SIMKL answer from tests/trackers-mock (helpers.ts).
+      MONKTV_TRAKT_CLIENT_ID: 'trakt-test-id',
+      MONKTV_TRAKT_CLIENT_SECRET: 'trakt-test-secret',
+      MONKTV_SIMKL_CLIENT_ID: 'simkl-test-id',
+    },
     stdout: 'ignore',
     stderr: 'pipe',
   },

@@ -4,7 +4,8 @@ import { useStore } from 'zustand';
 import type { PlaybackState } from '@monktv/player/types';
 import { playback, support } from '@monktv/player';
 import { findAll } from '@monktv/sources';
-import { getCatalog, settings, sources, user } from '../state/app';
+import { getAccounts, getCatalog, setPlaying, settings, sources, user } from '../state/app';
+import { scrobbler } from '../state/accounts';
 import { createPlayController, type PlayState } from './controller';
 
 export * from './controller';
@@ -20,6 +21,32 @@ export const player = createPlayController({
   catalog: getCatalog,
   checkInUse: () => settings.getState().checkInUse,
 });
+
+// What plays reaches the Trakt and SIMKL accounts (scrobbles); their syncs wait while a title plays.
+const scrobble = scrobbler((action, w, progress) => getAccounts().scrobble(action, w, progress));
+const watching = () => {
+  const p = player.getState().playing;
+  return p && p.kind === 'title' ? p : undefined;
+};
+setPlaying(() => !!watching());
+const report = (): void => {
+  const p = watching();
+  const s = playback.state();
+  scrobble(
+    p && !s.live
+      ? {
+          key: p.userKey,
+          title: p.title,
+          ...(p.season !== undefined && p.episode !== undefined ? { season: p.season, episode: p.episode } : {}),
+        }
+      : undefined,
+    s.status,
+    s.position,
+    s.duration,
+  );
+};
+playback.subscribe(report);
+player.subscribe(report);
 
 export function usePlay<T>(selector: (s: PlayState) => T): T {
   return useStore(player, selector);

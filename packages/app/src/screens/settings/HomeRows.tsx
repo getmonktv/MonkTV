@@ -60,6 +60,7 @@ export function useHomeRows(): HomeRow[] {
     const rows = catalog.rows();
     const names = new Map<string, string>([
       ['continue', h.continueWatching],
+      ['list', h.myList],
       ['favs', h.favouriteChannels],
     ]);
     for (const r of rows) names.set(r.id, rowTitle(r, lang));

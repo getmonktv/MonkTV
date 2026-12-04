@@ -2,7 +2,7 @@
 // android): bound to the TV's local network address on a free port, at a random one-time path; it serves the page and
 // hands the first answer here, then stops. Only TV builds import this file (native/index.ts).
 import { requireOptionalNativeModule, type EventSubscription } from 'expo';
-import { phonePage, phoneValues, qrPath } from '../phone-page';
+import { phonePage, phoneValues } from '../phone-page';
 import type { PhoneInput } from '../types';
 
 interface Native {
@@ -45,7 +45,7 @@ export const phoneInput: PhoneInput | undefined = native
           close();
           return Promise.resolve(undefined);
         }
-        return Promise.resolve({ url, qr: qrPath(url), close });
+        return Promise.resolve({ url, close });
       },
     }
   : undefined;

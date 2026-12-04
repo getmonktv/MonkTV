@@ -8,7 +8,7 @@ import { strings as settingsStrings } from '../settings/strings';
 import { strings } from './strings';
 
 /** The user's own rows, first in the default order; the catalog's follow. */
-export const OWN_ROWS = ['continue', 'favs'] as const;
+export const OWN_ROWS = ['continue', 'list', 'favs'] as const;
 
 export interface HomeEntry {
   id: string;

@@ -1,6 +1,6 @@
 // Browsers and desktop. A tab cannot close itself: the browser's Back is the app's Back, and leaves only from the exit
 // prompt.
-import { phonePage, phoneValues, qrPath } from './phone-page';
+import { phonePage, phoneValues } from './phone-page';
 import type { PhoneInput, Platform } from './types';
 import { domPlatform, lookFromQuery, wakeLock } from './dom';
 import { WEB_KEYS } from './dom/keys-web';
@@ -33,7 +33,7 @@ function devPhone(): PhoneInput {
           return true;
         },
       };
-      return Promise.resolve({ url, qr: qrPath(url), close: () => void (open = false) });
+      return Promise.resolve({ url, close: () => void (open = false) });
     },
   };
 }

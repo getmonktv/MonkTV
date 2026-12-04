@@ -5,7 +5,15 @@ import { useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useStrings } from '../../i18n';
 import { nav } from '../../nav';
-import { AVATAR_COLORS, MAX_PROFILES, profiles, useProfile, useProfiles, type Profile } from '../../state';
+import {
+  AVATAR_COLORS,
+  MAX_PROFILES,
+  profiles,
+  removeProfile,
+  useProfile,
+  useProfiles,
+  type Profile,
+} from '../../state';
 import {
   Button,
   Dialog,
@@ -288,7 +296,7 @@ function RemoveDialog({
   const confirm = (): void => {
     onClose();
     nav.back();
-    void profiles.remove(profile.id);
+    void removeProfile(profile.id);
   };
   return (
     <Dialog

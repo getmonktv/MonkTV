@@ -10,6 +10,7 @@ export const strings: Dict<{
   continueWatching: string;
   removeContinue: string;
   favouriteChannels: string;
+  myList: string;
   live: string;
   catalogFailed: string;
   sourceGone: string;
@@ -32,6 +33,7 @@ export const strings: Dict<{
     continueWatching: 'Continue watching',
     removeContinue: 'Remove from Continue watching',
     favouriteChannels: 'Favourite channels',
+    myList: 'My list',
     live: 'Live',
     catalogFailed: 'The catalogue did not load. Check the connection, then open Home again.',
     sourceGone: 'The source of this channel was removed. Add it again in Settings.',
@@ -56,6 +58,7 @@ export const strings: Dict<{
     continueWatching: 'Continua a guardare',
     removeContinue: 'Rimuovi da Continua a guardare',
     favouriteChannels: 'Canali preferiti',
+    myList: 'La mia lista',
     live: 'Diretta',
     catalogFailed: 'Il catalogo non si è caricato. Controlla la connessione, poi riapri la Home.',
     sourceGone: 'La fonte di questo canale è stata rimossa. Aggiungila di nuovo in Opzioni.',

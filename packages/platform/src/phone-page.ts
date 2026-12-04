@@ -1,7 +1,6 @@
-// The phone side of a TV form (`Platform.phoneInput`): the page a phone opens from the QR code, the answer it sends,
-// and the QR code. Only the Android TV build carries it (native/phone-input.ts), and the dev server's stand-in
+// The phone side of a TV form (`Platform.phoneInput`): the page a phone opens from the QR code and the answer it
+// sends. Only the Android TV build carries it (native/phone-input.ts), and the dev server's stand-in
 // (web.ts, `?phone=1`) for the browser tests: no other build imports it.
-import { encode } from 'uqr';
 import type { PhoneForm } from './types';
 
 /** The page, with the form's labels in it (never a value: links and sign-ins stay on the TV): plain HTML and old-browser JavaScript, nothing loaded from elsewhere. It posts
@@ -77,22 +76,4 @@ export function phoneValues(form: PhoneForm, body: string): Record<string, strin
     if (typeof x === 'string' && x !== '') out[f.id] = x;
   }
   return out;
-}
-
-/** The address as a QR code without its quiet zone: one SVG path of unit squares, a row's run of dark modules as one
- *  rectangle. */
-export function qrPath(url: string): { size: number; path: string } {
-  const { data, size } = encode(url, { ecc: 'M', border: 0 });
-  let path = '';
-  for (let y = 0; y < size; y++) {
-    const row = data[y]!;
-    for (let x = 0; x < size; x++) {
-      if (!row[x]) continue;
-      let end = x;
-      while (end + 1 < size && row[end + 1]) end++;
-      path += `M${x} ${y}h${end - x + 1}v1h-${end - x + 1}z`;
-      x = end;
-    }
-  }
-  return { size, path };
 }

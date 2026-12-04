@@ -86,6 +86,10 @@ export default defineConfig(({ mode, command }) => {
     define: {
       // The bundled TMDB key (repo-root .env.local). It ships in the build by design; it is never logged.
       __MONKTV_TMDB_KEY__: JSON.stringify(env.MONKTV_TMDB_KEY || ''),
+      // Trakt and SIMKL app keys (repo-root .env.local), the same way; without them Settings has no Accounts.
+      __MONKTV_TRAKT_CLIENT_ID__: JSON.stringify(env.MONKTV_TRAKT_CLIENT_ID || ''),
+      __MONKTV_TRAKT_CLIENT_SECRET__: JSON.stringify(env.MONKTV_TRAKT_CLIENT_SECRET || ''),
+      __MONKTV_SIMKL_CLIENT_ID__: JSON.stringify(env.MONKTV_SIMKL_CLIENT_ID || ''),
       __MONKTV_VERSION__: JSON.stringify(pkg.version),
       // `?look=apple|apple-glass|material` draws a phone's chrome under the dev server (e2e screenshots); never in a build.
       __MONKTV_DEV_LOOK__: JSON.stringify(command === 'serve'),
