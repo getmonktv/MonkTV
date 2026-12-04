@@ -1,17 +1,19 @@
 // The section menu the app draws (an iPhone's is the system's: platform `Tabs`). Wide screens: a slim rail of icons on
 // the left that opens with labels while it has the focus, in one group at its middle: Search (everything), the main
-// sections, Settings; the section shown keeps a pill. Phones: a bar of five tabs and, apart from it, the round button
+// sections, Settings; the section shown keeps a pill. In the Cards layout a bar along the top instead: the profile's
+// avatar on its left (it opens "Who's watching?"), the same items as pills of an icon and a label in its middle,
+// Settings an icon on its right beside the clock. Phones: a bar of five tabs and, apart from it, the round button
 // that searches everything (Material 3 on Android, the dock elsewhere); an iPhone's dock has four, Settings being
 // Home's gear.
-import { memo, useCallback, type ReactElement, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { nav } from '../nav';
 import { Gradient } from '../platform';
-import { useStrings } from '../i18n';
+import { formatTime, useLang, useStrings } from '../i18n';
 import { Icon } from '../ui/Icon';
-import { MotionView, useFrom } from '../ui/motion';
+import { MotionView, useFrom, useLift } from '../ui/motion';
 import { Pressable, Ring, usePress } from '../ui/press';
 import {
   DOCK_EDGE,
@@ -29,17 +31,178 @@ import {
 } from '../ui/theme';
 import { Text } from '../ui/Text';
 import { SEARCH, SECTIONS, menuKey, phoneTabs, sectionOf, tabOf, type Section, type SectionId } from './sections';
+import { profiles, useProfiles } from '../state';
+import { Avatar } from './Profiles';
+import { topBarHeight, useCards } from './screen';
 import { shellStrings } from './strings';
 
 /** react-native-web applies pointerEvents from created styles. */
-const pe = StyleSheet.create({ none: { pointerEvents: 'none' } });
+const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, boxNone: { pointerEvents: 'box-none' } });
 
 /** A menu item opens its section at its root, as a TV's rail does (the system's tab bar keeps each tab's pages: App). */
 const openSection = (s: Section): void => nav.reset(s.screen, s.params);
 
 export function Menu({ active }: { active: SectionId | undefined }): ReactElement {
   const u = useUi();
-  return u.stacked ? <Tabs active={active} /> : <Rail active={active} />;
+  const cards = useCards();
+  return u.stacked ? <Tabs active={active} /> : cards ? <TopBar active={active} /> : <Rail active={active} />;
+}
+
+/** The Cards layout's menu: one row along the top over a fade of the page colour; the remote reaches it by Up from the
+ *  top of a screen (or Back at a section's root) and leaves it by Down. */
+function TopBar({ active }: { active: SectionId | undefined }): ReactElement {
+  const u = useUi();
+  const t = useStrings(shellStrings);
+  const { ref, focusKey } = useFocusable({
+    focusKey: 'menu',
+    trackChildren: false,
+    saveLastFocusedChild: false,
+    ...(active ? { preferredChildFocusKey: menuKey(active) } : {}),
+  });
+  const h = topBarHeight(u);
+  const item = (sec: Section): ReactElement => (
+    <BarItem
+      key={sec.id}
+      section={sec}
+      label={sec.place === 'search' ? t.barSearch : t.tabs[sec.id]}
+      active={sec.id === active}
+      iconOnly={sec.place === 'end'}
+    />
+  );
+  return (
+    <FocusContext.Provider value={focusKey}>
+      <View
+        style={[pe.boxNone, { position: 'absolute', left: 0, top: 0, right: 0, height: h, zIndex: 10 }]}
+        testID="menu"
+      >
+        <Gradient
+          colors={[fade(0.92), fade(0.55), fade(0)]}
+          direction="down"
+          style={[pe.none, { position: 'absolute', left: 0, right: 0, top: 0, height: h * 1.4 }]}
+        />
+        <View
+          ref={ref}
+          style={{
+            position: 'absolute',
+            left: u.gutter,
+            right: u.gutter,
+            top: 0,
+            height: h,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, justifyContent: 'center' }}>
+            <ProfileItem u={u} label={t.profiles.title} />
+          </View>
+          {SECTIONS.filter((x) => x.place !== 'end').map(item)}
+          <View
+            style={{ position: 'absolute', right: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center' }}
+          >
+            {SECTIONS.filter((x) => x.place === 'end').map(item)}
+            <Clock u={u} />
+          </View>
+        </View>
+      </View>
+    </FocusContext.Provider>
+  );
+}
+
+/** A top bar item: the section shown an accent tint with accent ink; the focus a bone pill with ink, a slight growth
+ *  and the ring. */
+const BarItem = memo(function BarItem({
+  section,
+  label,
+  active,
+  iconOnly,
+}: {
+  section: Section;
+  label: string;
+  active: boolean;
+  iconOnly: boolean;
+}): ReactElement {
+  const u = useUi();
+  const onPress = useCallback(() => openSection(section), [section]);
+  const { ref, focused, pressed, press } = usePress({ focusKey: menuKey(section.id), onPress });
+  const lift = useLift(u, focused, pressed);
+  const ink = focused ? color.ink : active ? color.accent : color.ash;
+  const h = u.px(60);
+  return (
+    <Pressable
+      ref={ref}
+      onPress={press}
+      accessibilityRole="tab"
+      accessibilityLabel={label}
+      aria-selected={active}
+      testID={menuKey(section.id)}
+      style={{ marginHorizontal: u.px(6) }}
+    >
+      <MotionView
+        style={[
+          {
+            height: h,
+            minWidth: h,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: iconOnly ? 0 : u.px(22),
+            borderRadius: u.radius.pill,
+            backgroundColor: focused ? color.bone : active ? tint(0.14) : 'transparent',
+          },
+          lift as object,
+        ]}
+      >
+        <Icon name={section.icon} size={u.px(28)} color={ink} />
+        {iconOnly ? null : (
+          <Text
+            variant="body"
+            numberOfLines={1}
+            style={{ color: ink, marginLeft: u.px(12), fontWeight: active || focused ? '700' : '500' }}
+          >
+            {label}
+          </Text>
+        )}
+        <Ring u={u} radius={u.radius.pill} on={focused} />
+      </MotionView>
+    </Pressable>
+  );
+});
+
+/** The profile in use, as a round avatar: OK opens the profile picker. */
+function ProfileItem({ u, label }: { u: Ui; label: string }): ReactElement | null {
+  const me = useProfiles((s) => s.list.find((p) => p.id === s.current));
+  const { ref, focused, press } = usePress({ focusKey: 'menu-profile', onPress: () => profiles.pick('closable') });
+  const d = u.px(56);
+  if (!me) return null;
+  return (
+    <Pressable ref={ref} onPress={press} accessibilityRole="button" accessibilityLabel={label} testID="menu-profile">
+      <View style={{ width: d, height: d, borderRadius: d / 2, overflow: 'hidden' }}>
+        <Avatar profile={me} size={d} />
+      </View>
+      <Ring u={u} radius={d / 2} on={focused} />
+    </Pressable>
+  );
+}
+
+/** The time, as the bar's last thing (minutes: one render a minute). */
+function Clock({ u }: { u: Ui }): ReactElement {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const tick = (): void => {
+      setNow(new Date());
+      t = setTimeout(tick, 60_000 - (Date.now() % 60_000));
+    };
+    t = setTimeout(tick, 60_000 - (Date.now() % 60_000));
+    return () => clearTimeout(t);
+  }, []);
+  const lang = useLang();
+  return (
+    <Text variant="body" tone="ash" style={{ marginLeft: u.px(24) }} testID="menu-clock">
+      {formatTime(now.getTime() / 1000, lang)}
+    </Text>
+  );
 }
 
 function Rail({ active }: { active: SectionId | undefined }): ReactElement {

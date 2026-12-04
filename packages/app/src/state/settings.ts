@@ -31,6 +31,10 @@ export interface Settings {
   theme: 'blue' | 'oled' | 'light';
   /** The one colour of primary actions, selection and the focus. An unknown stored value draws Gold. */
   accent: 'gold' | 'blue' | 'violet' | 'green' | 'rose' | 'orange';
+  /** Wide screens: 'monktv', the side rail and posters; 'cards', the menu along the top and Home's large landscape
+   *  cards, the focused one growing at rest and playing its trailer inside (as ARVIO's TV home). Phones keep their bar
+   *  either way. An unknown stored value draws MonkTV. */
+  layout: 'monktv' | 'cards';
   /** Animations (fades, slides, the skeleton pulse). Slow devices have none whatever this says. */
   motion: boolean;
   /** Title pages play the trailer by themselves (muted), where the device shows trailers. */
@@ -79,6 +83,7 @@ export const DEFAULT_SETTINGS: Settings = {
   groups: {},
   theme: 'blue',
   accent: 'gold',
+  layout: 'monktv',
   motion: true,
   trailers: true,
   home: {},

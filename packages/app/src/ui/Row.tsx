@@ -1,11 +1,13 @@
 // A horizontal row with a fixed height from the first paint (a pulsing skeleton, then cards that fade in). It mounts
 // cards only up to a limit that only grows, shows images only around the visible cards, and scrolls without animation
-// once per focus move. On a TV its focused poster can open at rest into a wide card (Card, `opens`).
+// once per focus move. On a TV its focused poster can open at rest into a wide card, and in the Cards layout its
+// focused large poster into a 16:9 card that plays the trailer (Card, `opens`); there every row keeps room under its
+// cards for what the focused row says of its title (`footer`).
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { platform } from '../platform';
-import { Card, cardSize, openSize, type CardItem, type CardShape } from './Card';
+import { Card, cardSize, largeSize, openSize, type CardItem, type CardShape } from './Card';
 import { atRest } from './keyRest';
 import { MotionView, Pulse, Skel, useFrom } from './motion';
 import { useNextChild } from './press';
@@ -15,15 +17,28 @@ import { Text } from './Text';
 const headH = (u: Ui): number => (u.type.heading.lineHeight as number) + (u.stacked ? 6 : u.px(10));
 /** Room for the ring, its glow and (wide screens that animate) the 5 % growth: a horizontal scroll view clips its
  *  content. */
-const railPad = (u: Ui): number =>
-  u.stacked ? 8 : u.ring + u.ringGap + u.lift + u.px(4) + (u.low ? 0 : Math.ceil(u.poster.height * 0.025));
-/** Fixed height of a row, with or without its cards. */
+const railPad = (u: Ui, shape?: CardShape): number =>
+  u.stacked
+    ? 8
+    : u.ring +
+      u.ringGap +
+      u.lift +
+      u.px(4) +
+      (u.low ? 0 : Math.ceil((shape === 'card' ? openSize(u, shape) : u.poster).height * 0.025));
+/** The Cards layout's room under a row's cards: a line of facts and two lines of synopsis. */
+export const footerHeight = (u: Ui): number => (u.type.body.lineHeight as number) * 3 + u.px(48);
+/** Fixed height of a row, with or without its cards (large posters: and the footer). */
 export const rowHeight = (u: Ui, shape: CardShape): number =>
-  headH(u) + railPad(u) * 2 + cardSize(u, shape).height + (u.stacked ? 10 : u.px(16));
+  headH(u) +
+  railPad(u, shape) * 2 +
+  cardSize(u, shape).height +
+  (shape === 'card' ? footerHeight(u) : 0) +
+  (u.stacked ? 10 : u.px(16));
 
 const styles = themed((u) => ({
   head: { height: headH(u), justifyContent: 'flex-end' as const },
   rail: { paddingTop: railPad(u), paddingBottom: railPad(u) },
+  railLarge: { paddingTop: railPad(u, 'card'), paddingBottom: railPad(u, 'card') },
   skeleton: { flexDirection: 'row' as const, overflow: 'hidden' as const },
   skelCaption: { marginTop: u.stacked ? 6 : u.px(12) },
 }));
@@ -50,10 +65,13 @@ function Skeleton({
 }) {
   const st = styles(u);
   const card = cardSize(u, shape);
-  const art = shape === 'wide' ? u.wide : u.poster;
+  const art = shape === 'wide' ? u.wide : shape === 'card' ? largeSize(u) : u.poster;
   const bar = u.type.caption.fontSize as number;
   return (
-    <Pulse style={[st.rail, st.skeleton, { paddingLeft: inset }]} testID={`skeleton-row-${id}`}>
+    <Pulse
+      style={[shape === 'card' ? st.railLarge : st.rail, st.skeleton, { paddingLeft: inset }]}
+      testID={`skeleton-row-${id}`}
+    >
       {Array.from({ length: count }, (_, k) => (
         <View
           key={k}
@@ -108,10 +126,15 @@ export interface RowProps {
   onEndReached?(rowId: string): void;
   /** The row the remote is in (TV): its heading is bone, the others ash. Phones are always bone. */
   active?: boolean;
-  /** TV posters open when focused at rest into a wide card (Home only: its items carry the backdrop and synopsis). */
+  /** TV posters open when focused at rest into a wide card (Home only: its items carry the backdrop and synopsis);
+   *  large cards (Cards layout) open bigger wherever the focus rests. */
   opens?: boolean;
   /** The logo of a title of this row (by its card id), for its opened card. */
   logo?: { id: string; uri: string } | undefined;
+  /** The trailer of a title of this row (by its card id), for its opened large card, while one may play. */
+  trailer?: { id: string; ids: readonly string[] } | undefined;
+  /** Large posters: what shows under the cards (the focused row's title), in room every such row keeps. */
+  footer?: ReactNode;
 }
 
 export const Row = memo(function Row(p: RowProps): ReactElement {
@@ -134,8 +157,8 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
   const st = styles(u);
   const card = cardSize(u, shape);
   // Posters that open end the rail with room for the widening, so an opened card near the end still fits in view.
-  const opens = !!p.opens && u.tv && shape !== 'wide';
-  const room = opens ? openSize(u).width - u.poster.width : 0;
+  const opens = !!p.opens && (shape === 'card' || (u.tv && shape !== 'wide'));
+  const room = opens ? openSize(u, shape).width - (shape === 'card' ? largeSize(u) : u.poster).width : 0;
   const step = card.width + u.gap;
   const visible = Math.max(1, Math.ceil((u.width - inset) / step));
   const scroll = useRef<ScrollViewInstance>(null);
@@ -214,7 +237,10 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
       horizontal
       showsHorizontalScrollIndicator={false}
       scrollEventThrottle={64}
-      contentContainerStyle={[st.rail, { paddingLeft: inset, paddingRight: inset + room }]}
+      contentContainerStyle={[
+        shape === 'card' ? st.railLarge : st.rail,
+        { paddingLeft: inset, paddingRight: inset + room },
+      ]}
       onScroll={(e) => {
         const pos = Math.max(0, Math.floor(e.nativeEvent.contentOffset.x / step));
         if (pos !== first) at(pos);
@@ -233,6 +259,7 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
           onPressCard={onPressCard}
           opens={opens}
           logo={p.logo?.id === item.id ? p.logo.uri : undefined}
+          trailer={p.trailer?.id === item.id ? p.trailer.ids : undefined}
           {...(onLongPressCard ? { onLongPressCard } : {})}
           {...(onHoverCard ? { onHoverCard } : {})}
         />
@@ -249,6 +276,7 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
             numberOfLines={1}
             accessibilityRole="header"
             tone={u.tv && p.active === false ? 'ash' : 'bone'}
+            {...(shape === 'card' ? { style: { fontWeight: '500' } } : {})}
           >
             {title}
           </Text>
@@ -259,6 +287,9 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
           </Rise>
         ) : mounted && !items ? (
           <Skeleton u={u} id={id} shape={shape} count={Math.min(visible, 10)} inset={inset} />
+        ) : null}
+        {shape === 'card' && p.footer ? (
+          <View style={{ height: footerHeight(u), paddingLeft: inset, paddingRight: u.gutter }}>{p.footer}</View>
         ) : null}
       </View>
     </FocusContext.Provider>

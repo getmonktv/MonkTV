@@ -4,11 +4,15 @@
 // its title off the row, and a finished episode's card is the next one, played from its start. Works with no source
 // (the guided setup offers to add one).
 // On a TV the focused poster opens at rest into a wide card with the backdrop, the logo (from the hero's detail, which
-// follows the focus) and a short synopsis.
+// follows the focus) and a short synopsis. In the Cards layout (wide screens, as ARVIO's TV home) there is no billboard:
+// the rows start under the top bar with large posters, the remote starts in them, the focused row says under its cards
+// what the focused title is (About), and the focused poster opens into a 16:9 card after CARD_OPEN_MS and plays the
+// hero's trailer inside, muted, while nothing else plays and no sheet is open (the hero follows the focus at rest).
 // Rows have fixed heights and are windowed by hand: only rows near the view or the focus mount their cards, rows load
 // when they first mount, and images wait for the view to rest. On an iPhone a gear on the hero's top right opens
 // Settings, pushed in Home (its bar holds four sections and Search).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { trailers } from '@monktv/player';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Catalog, Row as CatalogRow, Title, TitleDetail } from '@monktv/catalog';
 import type { Channel } from '@monktv/sources';
@@ -16,8 +20,8 @@ import { episodeCode, useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
 import { rowTitle } from '../../i18n/rows';
 import { nav, type Params } from '../../nav';
-import { player, playStrings, type Zap } from '../../play';
-import { platform } from '../../platform';
+import { player, playStrings, usePlay, type Zap } from '../../play';
+import { animation, platform } from '../../platform';
 import {
   minutesLeft,
   openTitle,
@@ -46,6 +50,7 @@ import {
   rowHeight,
   setFocus,
   toast,
+  useLayerOpen,
   type CardItem,
   type CardShape,
   useChrome,
@@ -53,7 +58,7 @@ import {
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { openSettings } from '../../shell/sections';
 import { shellStrings } from '../../shell/strings';
-import { Billboard, BillboardArt } from './Billboard';
+import { About, Billboard, BillboardArt } from './Billboard';
 import {
   OWN_ROWS,
   cachedRows,
@@ -115,9 +120,11 @@ function visitOf(
   return pages;
 }
 
-export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): ReactElement {
+export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved>): ReactElement {
   const frame = useFrame();
   const { u } = frame;
+  /** The Cards layout: large posters in every row, no billboard. */
+  const large = frame.cards;
   const c = useChrome();
   const t = useStrings(strings);
   const pt = useStrings(playStrings);
@@ -211,13 +218,15 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
 
   // ── Blocks ──
   const cards = useRef(new WeakMap<Title[], CardItem[]>());
+  const bigCards = useRef(new WeakMap<Title[], CardItem[]>());
   const contItems = useMemo(
     () =>
       cont.map((e): CardItem => {
         const title = e.title!;
         const item: CardItem = { id: e.key, title: title.name };
-        const image = title.backdrop ?? title.poster;
+        const image = large ? (title.poster ?? title.backdrop) : (title.backdrop ?? title.poster);
         if (image) item.image = image;
+        if (large && title.backdrop) item.backdrop = title.backdrop;
         if (title.logo) item.mark = title.logo;
         const left = minutesLeft(e.position, e.duration);
         const sub = [
@@ -230,7 +239,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
         if (e.duration && e.position) item.progress = e.position / e.duration;
         return item;
       }),
-    [cont, t],
+    [cont, t, large],
   );
   const favItems = useMemo(
     () =>
@@ -246,9 +255,10 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       mine.map((x): CardItem => {
         const item: CardItem = { id: x.id, title: x.name };
         if (x.poster) item.image = x.poster;
+        if (large && x.backdrop) item.backdrop = x.backdrop;
         return item;
       }),
-    [mine],
+    [mine, large],
   );
   const blocks = useMemo(() => {
     const out: Block[] = [];
@@ -256,17 +266,29 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       if (out.length >= ROW_LIMIT) break;
       if (e.id === 'continue') {
         if (contItems.length)
-          out.push({ id: 'continue', kind: 'continue', title: t.continueWatching, shape: 'wide', items: contItems });
+          out.push({
+            id: 'continue',
+            kind: 'continue',
+            title: t.continueWatching,
+            shape: large ? 'card' : 'wide',
+            items: contItems,
+          });
         continue;
       }
       if (e.id === 'list') {
         if (mineItems.length)
-          out.push({ id: 'list', kind: 'list', title: t.myList, shape: 'poster', items: mineItems });
+          out.push({ id: 'list', kind: 'list', title: t.myList, shape: large ? 'card' : 'poster', items: mineItems });
         continue;
       }
       if (e.id === 'favs') {
         if (favItems.length)
-          out.push({ id: 'favs', kind: 'favs', title: t.favouriteChannels, shape: 'wide', items: favItems });
+          out.push({
+            id: 'favs',
+            kind: 'favs',
+            title: t.favouriteChannels,
+            shape: large ? 'card' : 'wide',
+            items: favItems,
+          });
         continue;
       }
       const row = e.custom ? custom.get(e.id) : builtIn.get(e.id);
@@ -274,12 +296,19 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       const d = data[row.id];
       if (d && d.done && !d.titles.length) continue;
       const style = e.custom ? e.custom.style : row.style;
-      const shape: CardShape = style === 'top10' ? 'top10' : style === 'wide' ? 'wide' : 'poster';
+      const shape: CardShape = large ? 'card' : style === 'top10' ? 'top10' : style === 'wide' ? 'wide' : 'poster';
       let items: CardItem[] | undefined;
       if (d) {
-        items = cards.current.get(d.titles);
+        const made = large ? bigCards.current : cards.current;
+        items = made.get(d.titles);
         if (!items) {
           items = d.titles.map((x): CardItem => {
+            if (large) {
+              const item: CardItem = { id: x.id, title: x.name };
+              if (x.poster) item.image = x.poster;
+              if (x.backdrop) item.backdrop = x.backdrop;
+              return item;
+            }
             const image = shape === 'wide' ? (x.backdrop ?? x.poster) : x.poster;
             const item: CardItem = { id: x.id, title: x.name };
             if (image) item.image = image;
@@ -291,7 +320,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
             }
             return item;
           });
-          cards.current.set(d.titles, items);
+          made.set(d.titles, items);
         }
       }
       out.push({
@@ -304,7 +333,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
       });
     }
     return out;
-  }, [order, contItems, favItems, mineItems, builtIn, custom, data, lang, t]);
+  }, [order, contItems, favItems, mineItems, builtIn, custom, data, lang, t, large]);
   const failed =
     builtIn.size > 0 &&
     [...builtIn.values()].every((r) => {
@@ -319,7 +348,9 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     for (const b of blocks) out.push(out[out.length - 1]! + rowHeight(u, b.shape));
     return out;
   }, [blocks, u]);
-  const viewH = u.stacked ? u.height : u.height - u.billboard;
+  // Wide: the billboard's fixed height (none in the Cards layout).
+  const billboardH = large ? 0 : u.billboard;
+  const viewH = u.stacked ? u.height : u.height - frame.bar - billboardH;
   const scroll = useRef<ScrollViewInstance>(null);
   const y = useRef(0);
   // What the scroll view holds above the rows: the phone's billboard.
@@ -474,6 +505,25 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     () => (detail?.logo && detail.id === heroId ? { id: detail.id, uri: detail.logo } : undefined),
     [detail, heroId],
   );
+
+  // The Cards layout: the focused card's trailer, the hero's (the hero follows the focus at rest), while one may play.
+  const overlay = useLayerOpen();
+  const busy = usePlay((s) => !!(s.working || s.playing || s.zapping));
+  const trailerOn = useSettings((s) => s.trailers);
+  const heroTrailers = detail && detail.id === heroId ? detail.trailers : undefined;
+  const cardTrailer = useMemo(() => {
+    if (!large || !trailers || !trailerOn || !top || overlay || busy || !animation.on || animation.reduced)
+      return undefined;
+    if (!heroId || !heroTrailers?.length || !focusedRow) return undefined;
+    const b = blocks.find((x) => x.id === focusedRow);
+    const id =
+      b?.kind === 'continue'
+        ? cont.find((e) => e.title?.id === heroId)?.key
+        : b && b.kind !== 'favs'
+          ? heroId
+          : undefined;
+    return id ? { id, ids: heroTrailers } : undefined;
+  }, [large, trailerOn, top, overlay, busy, heroId, heroTrailers, focusedRow, blocks, cont]);
 
   // ── Actions ──
   const latest = useRef({ blocks, data, cont, favs, mine });
@@ -660,8 +710,12 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
     }
   }, [leave]);
 
-  // ── Focus: the saved card (Back), else Play ──
-  useInitialFocus(saved?.focus ?? 'home-play', !!hero);
+  // ── Focus: the saved card (Back), else Play; in the Cards layout the first row that can take it ──
+  const firstRow = large ? blocks.findIndex((_, i) => takesFocus(blocks, mounted, i)) : -1;
+  useInitialFocus(
+    saved?.focus ?? (large ? (firstRow >= 0 ? `row-${blocks[firstRow]!.id}` : undefined) : 'home-play'),
+    large ? firstRow >= 0 : !!hero,
+  );
 
   // Up and Down go to the next row that can take the focus, by order: no geometry search over the rows.
   const nextRow = useCallback((dir: string, from: string) => {
@@ -677,6 +731,7 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   // Wide screens: the row the remote is in (Row draws its heading bone, the others ash, on TVs).
   const [inRows, setInRows] = useState(false);
   const inset = u.gutter;
+  const about = large ? <About title={hero} detail={detail} /> : null;
   const rows = (
     // Wide: room below the last row, so that it too can scroll to the top of the rows.
     <FocusGroup
@@ -701,8 +756,10 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
           mounted={mounted.has(i)}
           images={i >= rested.from - 1 && i <= imagesTo}
           {...(inRows ? { active: focusedRow === b.id } : {})}
-          opens={u.tv}
-          {...(u.tv && focusedRow === b.id ? { logo: heroLogo } : {})}
+          opens={large ? b.kind !== 'favs' : u.tv}
+          {...((u.tv || large) && focusedRow === b.id ? { logo: heroLogo } : {})}
+          {...(cardTrailer && focusedRow === b.id ? { trailer: cardTrailer } : {})}
+          {...(large && inRows && focusedRow === b.id && b.kind !== 'favs' ? { footer: about } : {})}
           {...(saved?.row === b.id && saved.pos ? { minMount: saved.pos } : {})}
           onFocusItem={onFocusItem}
           onPressItem={onPressItem}
@@ -732,13 +789,13 @@ export default function Home({ saved, save }: ScreenProps<Params, HomeSaved>): R
   );
   return (
     <View style={{ flex: 1 }} testID="screen-home">
-      {u.stacked ? null : (
+      {u.stacked || large ? null : (
         <BillboardArt
           uri={(detail && hero && detail.id === hero.id ? detail.backdrop : undefined) ?? hero?.backdrop}
           u={u}
         />
       )}
-      {u.stacked ? null : billboard}
+      {u.stacked || large ? null : billboard}
       <ScrollView
         ref={scroll}
         style={{ flex: 1 }}

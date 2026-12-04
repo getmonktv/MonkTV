@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setFocus, doesFocusableExist, getCurrentFocusKey } from '@noriginmedia/norigin-spatial-navigation';
 import { createStore } from 'zustand/vanilla';
 import { nav, useTop, type Params } from '../nav';
+import { useSettings } from '../state';
 import { tabsBottom, useChrome, useUi, type Ui } from '../ui/theme';
 import { menuOn } from './routes';
 
@@ -27,11 +28,17 @@ export interface ScreenProps<P extends Params = Params, S = unknown> {
 /** Where a screen's content may go: the section menu and the system bars take the rest. */
 export interface Frame {
   u: Ui;
-  /** The collapsed section rail on the left (wide viewports with the menu). The screen's box already starts after it,
-   *  so that the remote can leave the screen to the left; art that should run under the rail starts at `-rail`. */
+  /** The collapsed section rail on the left (wide viewports with the menu, MonkTV layout). The screen's box already
+   *  starts after it, so that the remote can leave the screen to the left; art that should run under the rail starts
+   *  at `-rail`. */
   rail: number;
   /** Status bar / notch. */
   top: number;
+  /** The Cards layout's top bar (wide viewports with the menu). The screen's box already starts below it, so that the
+   *  remote can leave the screen upwards; art that should run under the bar starts at `-bar`. */
+  bar: number;
+  /** The Cards layout on a wide viewport: the menu is the top bar, Home shows large cards. */
+  cards: boolean;
   /** Bottom tabs (phones with the menu) plus the home indicator: where the content ends (the system's glass bar lets
    *  it run under itself, and this is above the bar). Inside a system tab bar the safe area already holds the bar. */
   bottom: number;
@@ -46,18 +53,31 @@ export function useFrame(): Frame {
   const insets = useSafeAreaInsets();
   const top = useTop();
   const menu = menuOn(top);
+  const cards = useCards();
   return useMemo(
     () => ({
       u,
-      rail: menu && !u.stacked ? u.rail : 0,
+      rail: menu && !u.stacked && !cards ? u.rail : 0,
       top: insets.top,
+      bar: menu && cards ? topBarHeight(u) : 0,
+      cards,
       bottom: menu && u.stacked ? tabsBottom(c, insets.bottom) : insets.bottom,
       left: insets.left,
       right: insets.right,
     }),
-    [u, c, menu, insets.top, insets.bottom, insets.left, insets.right],
+    [u, c, menu, cards, insets.top, insets.bottom, insets.left, insets.right],
   );
 }
+
+/** Settings › Appearance › Layout is Cards and the viewport is wide (phones keep their bar and Home). */
+export function useCards(): boolean {
+  const u = useUi();
+  const on = useSettings((s) => s.layout === 'cards');
+  return on && !u.stacked;
+}
+
+/** The Cards layout's top bar (the menu). */
+export const topBarHeight = (u: Ui): number => u.px(124);
 
 /** Where the section shown ends at the bottom (its `Frame.bottom`, published by its Stack from inside its tab): the
  *  shell's toasts and prompt sit above it, clear of a system tab bar the shell cannot measure from outside. */

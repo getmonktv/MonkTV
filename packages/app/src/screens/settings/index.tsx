@@ -537,8 +537,12 @@ function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
 
 /** The theme and the accent (the whole app turns at once; the focus stays on the chosen line or swatch) and the
  *  Animations switch (not on slow devices, which have none). */
+const LAYOUTS = ['monktv', 'cards'] as const;
+
 function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): void }): ReactElement {
+  const u = useUi();
   const id = useSettings((s) => s.theme);
+  const layout = useSettings((s) => (s.layout === 'cards' ? 'cards' : 'monktv'));
   const motionOn = useSettings((s) => s.motion);
   return (
     <View testID="settings-appearance">
@@ -559,6 +563,26 @@ function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): 
       ))}
       <Section label={t.accentSection} />
       <Swatches t={t} keep={keep} />
+      {/* Wide screens only: phones keep their bar and Home either way. */}
+      {u.stacked ? null : (
+        <>
+          <Section label={t.layoutSection} />
+          {LAYOUTS.map((v) => (
+            <Line
+              key={v}
+              label={t.layouts[v]}
+              note={t.layoutNotes[v]}
+              selected={layout === v}
+              focusKey={`settings-layout-${v}`}
+              testID={`settings-layout-${v}`}
+              onPress={() => {
+                keep(`settings-layout-${v}`);
+                settings.update({ layout: v });
+              }}
+            />
+          ))}
+        </>
+      )}
       {platform.lowEnd ? null : (
         <>
           <Section label={t.motionSection} />

@@ -59,17 +59,19 @@ export function goBack(): void {
   else nav.back();
 }
 
-/** The screens' box starts after the section rail: norigin compares the boxes of focus containers, and a screen under
- *  the rail would never let the remote leave it to the left. Only the stack shown runs effects (a hidden tab's is
+/** The screens' box starts after the section rail (below the Cards layout's top bar): norigin compares the boxes of
+ *  focus containers, and a screen under the menu would never let the remote leave it to the left (or upwards). Only the stack shown runs effects (a hidden tab's is
  *  inside an Activity): it alone registers the screen's focus box and says where its content ends. Memoized: nav keeps
  *  the array of a section it does not change, so a hidden tab's stack does not render again. */
 export const Stack = memo(function Stack({
   stack,
   left,
+  top: barH = 0,
   shown,
 }: {
   stack: readonly NavEntry[];
   left: number;
+  top?: number;
   /** The section shown (false: a hidden tab's, kept for when it comes back). */
   shown: boolean;
 }): ReactElement {
@@ -115,7 +117,7 @@ export const Stack = memo(function Stack({
     <FocusContext.Provider value={focusKey}>
       <View
         ref={ref}
-        style={[FILL, { left }]}
+        style={[FILL, { left, top: barH }]}
         {...(swipe ? (pan.handlers as object) : {})}
         {...(pan.busy ? { pointerEvents: 'none' as const } : {})}
       >
@@ -127,14 +129,21 @@ export const Stack = memo(function Stack({
               <MotionView
                 style={[
                   FILL,
-                  { backgroundColor: route.video ? 'transparent' : color.ink },
+                  { backgroundColor: route.video || barH ? 'transparent' : color.ink },
                   // Only while a swipe or its slide runs: afterwards every page rests where it is. The page that moves
                   // casts a shadow on the one below (iOS).
                   (swipe && (peek || pan.busy) ? (isTop ? pan.style : pan.below) : undefined) as object,
                   isTop && peek ? SHADOW : undefined,
                 ]}
               >
-                {route.video ? null : <PageGlow />}
+                {route.video ? null : barH ? (
+                  // The page's colour and light run on under the top bar: one page, no seam.
+                  <View style={[FILL, { top: -barH, backgroundColor: color.ink, pointerEvents: 'none' }]}>
+                    <PageGlow />
+                  </View>
+                ) : (
+                  <PageGlow />
+                )}
                 <PushedContext.Provider value={e.key !== stack[0]!.key}>
                   <Suspense fallback={null}>
                     <ScreenSlot route={route} entry={e} top={isTop && shown} />

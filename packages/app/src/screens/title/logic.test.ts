@@ -122,7 +122,16 @@ describe('title page logic', () => {
 });
 
 describe('media box and trailers', () => {
-  const frameOf = (u: Ui, top = 0): Frame => ({ u, rail: u.stacked ? 0 : u.rail, top, bottom: 0, left: 0, right: 0 });
+  const frameOf = (u: Ui, top = 0): Frame => ({
+    u,
+    rail: u.stacked ? 0 : u.rail,
+    top,
+    bar: 0,
+    cards: false,
+    bottom: 0,
+    left: 0,
+    right: 0,
+  });
 
   it('puts a 16:9 box of at least 200×200 under the bar on phones and top-right on wide screens', () => {
     const phone = uiFor(390, 844, false, false);

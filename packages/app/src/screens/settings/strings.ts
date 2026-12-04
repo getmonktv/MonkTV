@@ -212,6 +212,9 @@ export interface SettingsStrings {
   accentSection: string;
   accents: Record<'gold' | 'blue' | 'violet' | 'green' | 'rose' | 'orange', string>;
   motionSection: string;
+  layoutSection: string;
+  layouts: Record<'monktv' | 'cards', string>;
+  layoutNotes: Record<'monktv' | 'cards', string>;
   animations: string;
   animationsNote: string;
   // Playback: trailers
@@ -505,6 +508,12 @@ export const strings: Dict<SettingsStrings> = {
     accentSection: 'Accent',
     accents: { gold: 'Gold', blue: 'Blue', violet: 'Violet', green: 'Green', rose: 'Rose', orange: 'Orange' },
     motionSection: 'Motion',
+    layoutSection: 'Layout',
+    layouts: { monktv: 'MonkTV', cards: 'Cards' },
+    layoutNotes: {
+      monktv: 'Menu on the side, posters',
+      cards: 'Menu on top, large cards that grow and play the trailer',
+    },
     animations: 'Animations',
     animationsNote: 'Turn them off if the TV is slow',
     trailers: 'Trailers on title pages',
@@ -823,6 +832,12 @@ export const strings: Dict<SettingsStrings> = {
     accentSection: 'Colore',
     accents: { gold: 'Oro', blue: 'Blu', violet: 'Viola', green: 'Verde', rose: 'Rosa', orange: 'Arancio' },
     motionSection: 'Movimento',
+    layoutSection: 'Layout',
+    layouts: { monktv: 'MonkTV', cards: 'Schede' },
+    layoutNotes: {
+      monktv: 'Menu di lato, locandine',
+      cards: 'Menu in alto, schede grandi che si ingrandiscono e mostrano il trailer',
+    },
     animations: 'Animazioni',
     animationsNote: 'Disattivale se la TV è lenta',
     trailers: 'Trailer nelle schede dei titoli',

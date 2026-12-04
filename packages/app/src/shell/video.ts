@@ -1,5 +1,6 @@
 // Where the one VideoSurface shows on a screen with video: the whole screen (a 'full' route: the player), or the box a
-// 'box' route names (Live's preview). Layout px from the app's top left. The surface never moves in the tree, only its
+// 'box' route names (Live's preview). Layout px from the app's left and the screen's top (the shell adds the Cards
+// layout's top bar above it). The surface never moves in the tree, only its
 // style changes. `fit`: how the full-screen picture fills the screen (the player's Picture), until the app restarts;
 // a box always shows the whole picture.
 import { useLayoutEffect } from 'react';

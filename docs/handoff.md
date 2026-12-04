@@ -345,6 +345,11 @@ mode sends the system's own request. Text fields open Vega's full-screen
 keyboard (`platform.keyboardOverlay`: no keyboard padding). Secrets are kept with the rest of the app's data
 (AsyncStorage, app-private): Vega has no secure store for apps.
 
+**Cards layout (Dec 2026):** checked only in Chromium at 1920×1080 by keys (`layout.spec.ts`, `setup.spec.ts` G1)
+and at 390×844, and its slow-TV keys with `MONKTV_PERF_LAYOUT=cards pnpm perf`. Not verified on any device: the top
+bar and the posters on a real TV (Android TV, Apple TV, Tizen, webOS, VIDAA, Vega), the trailer inside a card from
+the extracted stream (Android TV, Apple TV), on a slow set (no trailer: `lowEnd`).
+
 **TVs and web:** webOS shows the navy logo splash; Tizen and webOS have no trailers (the art); the web and VIDAA play
 them in YouTube's player, bare: check on a real page that no title, logo or button shows at the start, on a pause or
 near the end.

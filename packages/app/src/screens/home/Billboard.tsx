@@ -25,6 +25,7 @@ import {
   useFrom,
   useTo,
   useShowFocus,
+  useUi,
   type Ui,
 } from '../../ui';
 import type { Frame } from '../../shell/screen';
@@ -336,4 +337,32 @@ function WideSkeleton({ u, textH }: { u: Ui; textH: number }): ReactElement {
 /** The backdrop of the wide billboard. */
 export const BillboardArt = memo(function BillboardArt({ uri, u }: { uri: string | undefined; u: Ui }): ReactElement {
   return <HeroArt uri={uri} width={u.width} height={u.billboard + u.px(180)} />;
+});
+
+/** The Cards layout's words for the focused title, under its row: the facts line (the IMDb badge once known) and two
+ *  lines of synopsis, fading in whenever the title changes. */
+export const About = memo(function About({
+  title,
+  detail,
+}: {
+  title: Title | undefined;
+  detail: TitleDetail | undefined;
+}): ReactElement | null {
+  const u = useUi();
+  const d = detail && title && detail.id === title.id ? detail : undefined;
+  const imdb = useImdbRating(d ?? title);
+  if (!title) return null;
+  const overview = d?.overview || title.overview;
+  return (
+    <Fade key={title.id}>
+      <View style={{ marginTop: u.px(14), marginBottom: -u.px(10) }}>
+        <Facts title={d ?? title} detail={d} imdb={imdb} genres={1} testID="home-about-facts" />
+      </View>
+      {overview ? (
+        <Text variant="body" numberOfLines={2} style={{ maxWidth: u.px(1000) }} testID="home-about-overview">
+          {overview}
+        </Text>
+      ) : null}
+    </Fade>
+  );
 });

@@ -2,7 +2,7 @@
 // accent, done), and every profile made later gets its own the first time it opens. A source is global (every profile)
 // or a profile's own: another profile never sees a personal one. By keys on a TV, by taps on a phone.
 import { expect, test } from '@playwright/test';
-import { finishSetup, getKv, openApp, openSettings, panelLink, press, shot } from './helpers';
+import { finishSetup, focusedTestId, getKv, openApp, openSettings, panelLink, press, shot } from './helpers';
 
 test.describe('guided setup', () => {
   test('G1. TV keys: a new device is set up step by step; a personal source stays with its profile', async ({
@@ -35,19 +35,32 @@ test.describe('guided setup', () => {
     await shot(page, 'G1-tv-sources-one');
     await page.getByTestId('setup-next').click();
 
-    // The look: an accent, then done.
+    // The look: an accent, the Cards layout by keys (Up from Continue), then done.
     await expect(page.getByTestId('setup-look')).toBeVisible();
     await page.getByTestId('settings-accent-violet').click();
-    await shot(page, 'G1-tv-look');
-    await page.getByTestId('setup-next').click();
-    await expect(page.getByTestId('setup-done')).toBeVisible();
+    for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'settings-layout-cards'; i++) await press(page, 'ArrowUp');
+    expect(await focusedTestId(page)).toBe('settings-layout-cards');
     await press(page, 'Enter', 1, 300);
-    await expect(page.getByTestId('home-play')).toBeVisible();
+    await shot(page, 'G1-tv-look');
+    // Down to Continue, OK; OK on Start watching.
+    for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'setup-next'; i++) await press(page, 'ArrowDown');
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('setup-done')).toBeVisible();
+    await expect.poll(() => focusedTestId(page)).toBe('setup-next');
+    await press(page, 'Enter', 1, 300);
+    // Home in the Cards layout: the menu along the top, no Play button, large posters.
+    await expect(page.getByTestId('screen-home')).toBeVisible();
     await expect(page.getByTestId('menu-home')).toBeVisible();
+    expect((await page.getByTestId('menu-home').boundingBox())!.y).toBeLessThan(100);
+    await expect(page.locator('[data-testid^="card-home-"]').first()).toBeVisible({ timeout: 10_000 });
+    expect(await page.getByTestId('home-play').count()).toBe(0);
+    const card = (await page.locator('[data-testid^="card-home-"]').first().boundingBox())!;
+    expect(card.height).toBeGreaterThan(card.width * 1.4);
+    await shot(page, 'G1-tv-home-cards', false);
     const saved = (await getKv(page, 'app:profiles')) as { list: { name: string; setup?: boolean }[] };
     expect(saved.list[0]).toMatchObject({ name: 'Marco' });
     expect(saved.list[0]!.setup).toBeUndefined();
-    expect(((await getKv(page, 'app:settings')) as { accent: string }).accent).toBe('violet');
+    expect(await getKv(page, 'app:settings')).toMatchObject({ accent: 'violet', layout: 'cards' });
 
     // A second profile: its own setup, where Marco's source is not offered; its settings are its own.
     await openSettings(page);

@@ -74,6 +74,18 @@ Only by **package export conditions**, never by runtime checks on the platform o
   Netflix home): the backdrop, the title's logo (from the hero's detail, which follows the focus; else the name) and a
   short synopsis; no trailer. The other cards and the row keep their size. Its width changes at once and only its art
   fades in (280 ms, off on `lowEnd`): no layout is animated, and a held key opens nothing.
+  **Layouts** (Settings › Appearance › Layout, per profile, also in the guided setup; wide screens only, phones keep
+  their bar and Home): MonkTV (the default: the rail, the billboard, the rows above) and Cards (ARVIO's TV home,
+  `Frame.cards`). Cards: the menu is a bar along the top (`TopBar`: the profile's avatar, which opens the picker, the
+  sections as icon and label pills, Settings and the clock; `Frame.bar`, the screens' box starts below it as it starts
+  after the rail, so Up reaches it; the page's colour runs under it), Home has no billboard and starts on the first
+  row, every row has large 2:3 posters (`'card'`), and the focused row keeps under its cards the hero's facts line
+  (`Facts`, the IMDb badge once known) and two lines of synopsis (the hero follows the focus at rest). The focused poster
+  opens after 500 ms of key rest into a 16:9 card of its height (backdrop, logo or name), pushing the next ones, and
+  1 s after the focus came plays the hero's trailer inside, muted and cropped (the player's `Trailer`, so the bare
+  picture of section Player), only while the Title page's conditions hold (device, Settings › Playback › Trailers,
+  motion, top screen, no sheet, nothing playing); a move or a key unmounts it at once (one trailer at a time, none
+  during held keys).
 - **Adding a source** starts with its kind (Xtream, M3U, Stalker, Jellyfin, Stremio, or any link):
   `SourceInput.kind` limits detection to that kind; "any link" detects every kind.
 - **Type on your phone** (Android TV builds on a TV only: `platform.phoneInput`, undefined everywhere else): the add

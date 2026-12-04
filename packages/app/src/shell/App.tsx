@@ -165,7 +165,7 @@ function Shell(): ReactElement {
   const render = (tab: string): ReactElement => {
     const s = shownIn(tab as SectionId, recent);
     const key = stackKey(s.screen, s.params);
-    return <Stack key={key} stack={stacks[key]!} left={frame.rail} shown={tab === selected} />;
+    return <Stack key={key} stack={stacks[key]!} left={frame.rail} top={frame.bar} shown={tab === selected} />;
   };
   // After Home's first paint: the other screens load one per idle moment.
   useEffect(() => preloadRoutes(), []);
@@ -210,7 +210,7 @@ function Shell(): ReactElement {
           route.video === 'full'
             ? { ...FILL, backgroundColor: media.ink }
             : route.video === 'box' && box
-              ? { position: 'absolute', ...box, backgroundColor: media.ink }
+              ? { position: 'absolute', ...box, top: box.top + frame.bar, backgroundColor: media.ink }
               : HIDDEN
         }
         fit={route.video === 'full' ? fit : 'contain'}

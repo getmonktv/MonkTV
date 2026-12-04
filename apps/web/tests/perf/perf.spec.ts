@@ -12,12 +12,13 @@
 //   after the held key's rest.
 // Budgets (p90) are soft at 1× (50 ms) and 6× (100 ms); 20× is reported only.
 // MONKTV_PERF_UA=modern runs the same suite as a current webOS TV (Chrome/120: not lowEnd, animations on), with the
-// same budgets; its results go to results-modern.json.
+// same budgets; its results go to results-modern.json. MONKTV_PERF_LAYOUT=cards runs it in the Cards layout (the top
+// bar, Home's large posters: the remote starts on the first one); its results go to results-cards.json.
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
-import { addPanel, offline, putKv, resetStats, stats } from '../e2e/helpers';
+import { addPanel, offline, putKv, resetStats, saveSettings, stats } from '../e2e/helpers';
 
 const RATES = (process.env.MONKTV_PERF_RATES || '1,6,20').split(',').map(Number);
 const BUDGET: Record<number, number> = { 1: 50, 6: 100 };
@@ -31,6 +32,9 @@ const UA68 =
 const UA120 =
   'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.6099.270 Safari/537.36 WebAppManager';
 const MODERN = process.env.MONKTV_PERF_UA === 'modern';
+const CARDS = process.env.MONKTV_PERF_LAYOUT === 'cards';
+/** Home's first focus: Play, or in the Cards layout the first poster. */
+const HOME_START = CARDS ? /^card-home-/ : /^home-play$/;
 const THEME_SWITCH_MS: Record<number, number> = { 6: 500 };
 
 test.use({ viewport: { width: 1920, height: 1080 }, userAgent: MODERN ? UA120 : UA68 });
@@ -206,7 +210,7 @@ async function step(page: Page, key: string, ms = 10_000): Promise<boolean> {
     );
 }
 
-/** The rail, top to bottom. */
+/** The rail, top to bottom (the Cards layout's bar, left to right). */
 const SECTIONS = ['search', 'home', 'movies', 'series', 'tv', 'settings'];
 async function openSection(page: Page, id: string): Promise<void> {
   for (let i = 0; i < 6 && !/^menu-/.test((await owner(page)) || ''); i++) {
@@ -216,7 +220,7 @@ async function openSection(page: Page, id: string): Promise<void> {
   const from = SECTIONS.indexOf(((await owner(page)) || 'menu-home').slice(5));
   const to = SECTIONS.indexOf(id);
   for (let i = 0; i < Math.abs(to - from); i++) {
-    await step(page, to > from ? 'ArrowDown' : 'ArrowUp');
+    await step(page, to > from ? (CARDS ? 'ArrowRight' : 'ArrowDown') : CARDS ? 'ArrowLeft' : 'ArrowUp');
     await settle(page, 200);
   }
   expect(await owner(page)).toBe(`menu-${id}`);
@@ -427,7 +431,7 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
   await cdp.send('Emulation.setCPUThrottlingRate', { rate });
   // ── Warm start: the source is synced, the build is cached ──
   await page.reload();
-  await waitOwner(page, /^home-play$/, 180_000);
+  await waitOwner(page, HOME_START, 180_000);
   await page.waitForFunction(() => !!document.querySelector('[data-testid^="card-home-"]'), undefined, {
     timeout: 180_000,
     polling: 50,
@@ -548,13 +552,21 @@ test('slow-TV scrolling', async ({ page }) => {
   await page.goto('/');
   await waitOwner(page, /^home-play$/);
   await addPanel(page);
+  if (CARDS) {
+    await saveSettings(page, { layout: 'cards' });
+    await page.reload();
+    await waitOwner(page, HOME_START, 60_000);
+  }
   // The mock is shared with the other perf files (Live plays in its Guide band): count from here.
   await resetStats();
   const cdp = await page.context().newCDPSession(page);
   const all: Record<number, RateResult> = {};
   for (const rate of RATES) {
     all[rate] = { ...(await measure(page, cdp, rate)), host: { load: loadavg()[0]!, cores: cpus().length } };
-    writeFileSync(join(OUT, MODERN ? 'results-modern.json' : 'results.json'), JSON.stringify(all, null, 1));
+    writeFileSync(
+      join(OUT, `results${MODERN ? '-modern' : ''}${CARDS ? '-cards' : ''}.json`),
+      JSON.stringify(all, null, 1),
+    );
   }
   console.log(`\n${table(all)}\n`);
   // Scrolling never opens a stream (no preload, no probe).

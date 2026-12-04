@@ -41,6 +41,8 @@ export const shellStrings: Dict<{
   back: string;
   close: string;
   searchEverything: string;
+  /** The Cards layout's top bar: its Search pill. */
+  barSearch: string;
   sheetHint: string;
   showPassword: string;
   hidePassword: string;
@@ -72,6 +74,7 @@ export const shellStrings: Dict<{
     back: 'Back',
     close: 'Close',
     searchEverything: 'Search everything',
+    barSearch: 'Search',
     sheetHint: 'Swipe down to close',
     showPassword: 'Show the password',
     hidePassword: 'Hide the password',
@@ -124,6 +127,7 @@ export const shellStrings: Dict<{
     back: 'Indietro',
     close: 'Chiudi',
     searchEverything: 'Cerca ovunque',
+    barSearch: 'Cerca',
     sheetHint: 'Scorri verso il basso per chiudere',
     showPassword: 'Mostra la password',
     hidePassword: 'Nascondi la password',

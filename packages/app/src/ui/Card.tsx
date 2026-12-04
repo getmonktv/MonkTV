@@ -1,10 +1,15 @@
-// Cards: a 2:3 poster (optionally ranked) and a 16:9 wide card with a caption and progress. No shadows: large radii and
-// a hairline edge; the focus grows the card with the accent ring. On
-// a TV a poster that keeps the focus until the keys rest opens into a 16:9 card of the same height: the backdrop, the
-// title's logo (else its name) and a short synopsis. Its width changes at once (no layout is animated); only the
-// opened art fades in, and never while a key is held, since it waits for the rest.
+// Cards: a 2:3 poster (optionally ranked), a 16:9 wide card with a caption and progress, and the Cards layout's large
+// 2:3 poster. No shadows: large radii and a hairline edge; the focus grows the card with the accent ring. On a TV a
+// poster that keeps the focus until the keys rest opens into a 16:9 card of the same height: the backdrop, the title's
+// logo (else its name) and a short synopsis; a large poster that keeps it CARD_OPEN_MS opens into a 16:9 card of its
+// height with the backdrop and the logo (else the name) at its bottom left (pushing the cards after it), and
+// CARD_TRAILER_MS after the focus came plays its trailer inside, muted and cropped, until it ends or the focus leaves
+// (as ARVIO's TV home). Its width changes at once (no layout is animated); only the opened art fades in, and never
+// while a key is held, since it waits for the rest.
 import { memo, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
+import { Trailer } from '@monktv/player';
+import { useLang } from '../i18n';
 import { Gradient } from '../platform';
 import { Chip } from './Chip';
 import { Img } from './Image';
@@ -16,7 +21,12 @@ import { Pressable, Ring, usePress } from './press';
 import { OnMedia, color, media, motion, scrim, themed, useUi, veil, type Ui } from './theme';
 import { Text } from './Text';
 
-export type CardShape = 'poster' | 'top10' | 'wide';
+export type CardShape = 'poster' | 'top10' | 'wide' | 'card';
+
+/** A large card opens after the focus rested on it this long (the keys rest at 120 ms: a held key opens nothing). */
+export const CARD_OPEN_MS = 500;
+/** Its trailer starts this long after the focus came (ARVIO: one second). */
+export const CARD_TRAILER_MS = 1000;
 
 /** What a card shows. Keep the object identity stable: cards are memoized on it. */
 export interface CardItem {
@@ -78,14 +88,17 @@ const styles = themed((u) => {
   };
 });
 
-/** The art of an opened poster: 16:9 at the poster's height. */
-export const openSize = (u: Ui): { width: number; height: number } => ({
-  width: Math.round((u.poster.height * 16) / 9),
-  height: u.poster.height,
-});
+/** A large poster at rest (Cards layout). */
+export const largeSize = (u: Ui): { width: number; height: number } => ({ width: u.px(272), height: u.px(408) });
+/** The art of an opened poster: 16:9 at the poster's height (a large one's too). */
+export const openSize = (u: Ui, shape: CardShape = 'poster'): { width: number; height: number } => {
+  const h = shape === 'card' ? largeSize(u).height : u.poster.height;
+  return { width: Math.round((h * 16) / 9), height: h };
+};
 
 /** Width of one card (with its rank area) and the height of the whole cell (caption included). */
 export function cardSize(u: Ui, shape: CardShape): { width: number; height: number } {
+  if (shape === 'card') return largeSize(u);
   if (shape === 'wide')
     return {
       width: u.wide.width,
@@ -111,6 +124,8 @@ export interface CardProps {
   opens?: boolean;
   /** The title's logo for the opened card, once known. */
   logo?: string | undefined;
+  /** A large card's trailer (YouTube ids), once known and while one may play: it plays inside once opened. */
+  trailer?: readonly string[] | undefined;
 }
 
 export const Card = memo(function Card({
@@ -125,6 +140,7 @@ export const Card = memo(function Card({
   onHoverCard,
   opens,
   logo,
+  trailer,
 }: CardProps): ReactElement {
   const u = useUi();
   const st = styles(u);
@@ -140,16 +156,35 @@ export const Card = memo(function Card({
   const moved = useLift(u, focused, pressed, true);
   // Opens once the keys rest on it (a held key opens nothing), closes with the focus.
   const [rested, setRested] = useState(false);
+  const large = shape === 'card';
   const canOpen = !!opens && shape !== 'wide' && focused;
   useEffect(() => {
     if (!canOpen) {
       setRested(false);
       return undefined;
     }
-    return atRest(() => setRested(true));
-  }, [canOpen]);
+    if (!large) return atRest(() => setRested(true));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = atRest(() => {
+      timer = setTimeout(() => setRested(true), CARD_OPEN_MS - motion.imageRestMs);
+    });
+    return () => {
+      off();
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [canOpen, large]);
   const open = canOpen && rested;
-  const size = shape === 'wide' ? u.wide : open ? openSize(u) : u.poster;
+  // The trailer: CARD_TRAILER_MS after the focus came (CARD_OPEN_MS after the card opened), once per focus.
+  const [play, setPlay] = useState<'wait' | 'go' | 'done'>('wait');
+  useEffect(() => {
+    if (!open) {
+      setPlay('wait');
+      return undefined;
+    }
+    const t = setTimeout(() => setPlay((x) => (x === 'wait' ? 'go' : x)), CARD_TRAILER_MS - CARD_OPEN_MS);
+    return () => clearTimeout(t);
+  }, [open]);
+  const size = shape === 'wide' ? u.wide : open ? openSize(u, shape) : large ? largeSize(u) : u.poster;
   const mark = shape === 'wide' && color.dark ? item.mark : undefined;
   // The caption keeps the title until the logo has painted: a logo that fails or is slow leaves the name, as in Logo.
   const [marked, setMarked] = useState<string | undefined>();
@@ -190,7 +225,18 @@ export const Card = memo(function Card({
           </View>
         </>
       ) : null}
-      {open ? <Opened u={u} item={item} logo={logo} images={images} testID={`open-${focusKey}`} /> : null}
+      {open ? (
+        <Opened
+          u={u}
+          shape={shape}
+          item={item}
+          logo={logo}
+          images={images}
+          trailer={play === 'go' ? trailer : undefined}
+          onTrailerEnd={() => setPlay('done')}
+          testID={`open-${focusKey}`}
+        />
+      ) : null}
       {item.badge ? <Chip label={item.badge} tone="ember" style={st.live} /> : null}
       {item.progress ? (
         <View style={st.track}>
@@ -212,7 +258,11 @@ export const Card = memo(function Card({
       accessibilityLabel={item.title}
       testID={`card-${focusKey}`}
       style={[
-        { width: cardSize(u, shape).width + (open ? openSize(u).width - u.poster.width : 0), marginRight: u.gap },
+        {
+          width:
+            cardSize(u, shape).width + (open ? openSize(u, shape).width - (large ? largeSize(u) : u.poster).width : 0),
+          marginRight: u.gap,
+        },
         shape === 'top10' ? { flexDirection: 'row', alignItems: 'flex-end' } : null,
       ]}
     >
@@ -257,36 +307,63 @@ export const Card = memo(function Card({
   );
 });
 
-/** An opened poster's art: the backdrop, a scrim, the logo (else the name) and the synopsis, fading in once. */
+/** An opened card's art: the backdrop, a scrim, the logo (else the name) and, for a poster, the synopsis, fading in
+ *  once; a large poster's trailer over the backdrop, under its logo, once it plays. */
 function Opened({
   u,
+  shape,
   item,
   logo,
   images,
+  trailer,
+  onTrailerEnd,
   testID,
 }: {
   u: Ui;
+  shape: CardShape;
   item: CardItem;
   logo: string | undefined;
   images: boolean;
+  trailer: readonly string[] | undefined;
+  onTrailerEnd(): void;
   testID: string;
 }): ReactElement {
   const st = styles(u);
-  const size = openSize(u);
+  const size = openSize(u, shape);
+  const large = shape === 'card';
   const enter = useFrom({ opacity: 0 }, motion.openMs);
-  const w = st.openText.width;
+  const lang = useLang();
+  const w = large ? size.width * 0.45 : st.openText.width;
   return (
     <MotionView style={[st.opened, { backgroundColor: media.stone }, enter as object]} testID={testID}>
       <Img uri={item.backdrop ?? item.image} ready={images} width={size.width} height={size.height} />
-      <Gradient colors={[scrim(0.85, media), scrim(0, media)]} direction="up" style={st.openScrim} />
+      {trailer?.length ? (
+        <View style={st.opened} testID={`${testID}-trailer`}>
+          <Trailer
+            ids={trailer}
+            width={size.width}
+            height={size.height}
+            muted
+            language={lang}
+            onState={(s) => {
+              if (s !== 'playing') onTrailerEnd();
+            }}
+          />
+        </View>
+      ) : null}
+      <Gradient
+        colors={[scrim(0.85, media), scrim(0, media)]}
+        direction="up"
+        style={large ? [st.openScrim, { height: size.height * 0.4 }] : st.openScrim}
+      />
       <OnMedia.Provider value={true}>
-        <View style={st.openText}>
-          <Logo uri={logo} width={w} height={size.height * 0.28} logoWidth={w * 0.8}>
-            <Text variant="heading" numberOfLines={2}>
+        <View style={large ? [st.openText, { width: w }] : st.openText}>
+          <Logo uri={logo} width={w} height={size.height * (large ? 0.22 : 0.28)} logoWidth={w}>
+            <Text variant={large ? 'title' : 'heading'} numberOfLines={2}>
               {item.title}
             </Text>
           </Logo>
-          {item.about ? (
+          {!large && item.about ? (
             <Text variant="caption" numberOfLines={3} style={st.about}>
               {item.about}
             </Text>
