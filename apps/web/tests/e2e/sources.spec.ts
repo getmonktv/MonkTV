@@ -55,18 +55,17 @@ test('S1. a playlist by link, with a guide link: it syncs, the guide fills, a ch
   await waitSynced(page);
   expect((await stats()).apiByAction['xmltv.php'] ?? 0).toBeGreaterThan(0);
   await shot(page, 'S1-playlist-settings');
-  await page.getByTestId('menu-guide').click();
-  await expect(page.getByTestId('guide-row-0')).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('menu-tv').click();
+  await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1000);
   // The guide filled: the channels the mock's guide lists programmes for show them (most fixture channels have none,
   // and say "No guide"). The first one, Aurora Uno, is listed.
-  const rows = await page.locator('[data-testid^="guide-row-"]').allInnerTexts();
+  const rows = await page.locator('[data-testid^="tv-row-"]').allInnerTexts();
   expect(rows.filter((r) => !/No guide/.test(r)).length).toBeGreaterThan(1);
-  await expect(page.locator('[data-testid^="guide-cell-0-"]').first()).toBeVisible();
-  await expect(page.getByTestId('guide-row-0')).not.toContainText('No guide');
+  await expect(page.locator('[data-testid^="tv-cell-0-"]').first()).toBeVisible();
+  await expect(page.getByTestId('tv-row-0')).not.toContainText('No guide');
   await shot(page, 'S1-playlist-guide');
-  await page.getByTestId('menu-live').click();
-  await page.locator('[data-testid^="live-row-"]').first().click();
+  await page.getByTestId('tv-ch-0').click();
   await expectVideoPlays(page, 1);
   expect((await stats()).maxStreams).toBe(1);
   await shot(page, 'S1-playlist-live');

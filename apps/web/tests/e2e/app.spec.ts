@@ -171,13 +171,10 @@ test('8. every section by remote keys, Back restores the focus, Back at the root
   await expect(page.getByTestId('browse-cell-0')).toBeVisible();
   await shot(page, '08-series');
 
-  await openSection(page, 'live');
-  await expect(page.getByTestId('screen-live')).toBeVisible();
+  await openSection(page, 'tv');
+  await expect(page.getByTestId('screen-tv')).toBeVisible();
   await expect(page.getByTestId('live-add')).toBeVisible();
-  await shot(page, '08-live-empty');
-
-  await openSection(page, 'guide');
-  await expect(page.getByTestId('screen-guide')).toBeVisible();
+  await shot(page, '08-tv-empty');
 
   await openSection(page, 'search');
   await expect(page.getByTestId('screen-search')).toBeVisible();
@@ -220,16 +217,18 @@ test('10. a click leaves the remote in charge: arrows and OK work after it, no b
   await openApp(page);
   await resetStats();
   await addPanel(page);
-  await page.getByTestId('menu-live').click();
-  await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('menu-tv').click();
+  await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(800);
+  // TV opens on its drawer: Right goes to the channels.
+  await press(page, 'ArrowRight', 1, 400);
   // The clicked tab keeps no DOM focus: the browser draws nothing, and Enter goes to the row with the accent ring.
   expect(await page.evaluate(() => document.activeElement === document.body || document.activeElement === null)).toBe(
     true,
   );
   await press(page, 'ArrowDown', 1, 300);
   await press(page, 'ArrowUp', 1, 300);
-  expect(await focusedTestId(page)).toMatch(/^live-row-/);
+  expect(await focusedTestId(page)).toMatch(/^tv-ch-/);
   await press(page, 'Enter', 1, 300);
   await expectVideoPlays(page, 1);
   expect((await stats()).streamOpens).toBe(1);
@@ -244,9 +243,11 @@ test('11a-e, 11h. an account that looks full: the dialog asks, every answer is o
   await openApp(page);
   await resetStats();
   await addPanel(page, 'click', FULL);
-  await page.getByTestId('menu-live').click();
-  await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('menu-tv').click();
+  await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(800);
+  // TV opens on its drawer: Right goes to the channels.
+  await press(page, 'ArrowRight', 1, 400);
   await press(page, 'Enter', 1, 300);
   await expectVideoPlays(page, 1);
   expect((await stats()).streamOpens).toBe(1);
@@ -386,9 +387,11 @@ test('11g. a title on an account someone else uses: the dialog says so; Cancel s
 test('12. hidden closes the stream and nothing opens while hidden', async ({ page }) => {
   await openApp(page);
   await addPanel(page);
-  await page.getByTestId('menu-live').click();
-  await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId('menu-tv').click();
+  await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(800);
+  // TV opens on its drawer: Right goes to the channels.
+  await press(page, 'ArrowRight', 1, 400);
   await press(page, 'Enter', 1, 300);
   await expectVideoPlays(page, 1);
   await resetStats();
@@ -483,12 +486,13 @@ test.describe('phone', () => {
     await openApp(page);
     await addPanel(page, 'click', FULL);
     await resetStats();
-    await page.getByTestId('menu-live').click();
-    const rows = page.locator('[data-testid^="live-row-"]');
+    await page.getByTestId('menu-tv').click();
+    await page.getByTestId('tv-tile-all').click();
+    const rows = page.locator('[data-testid^="tv-list-"]');
     await expect(rows.first()).toBeVisible({ timeout: 30_000 });
-    // A tap plays in the preview at the top of Live, not full screen.
+    // A tap plays in the preview above the channels, not full screen.
     await rows.nth(0).click();
-    await expect(page.getByTestId('live-preview')).toBeVisible();
+    await expect(page.getByTestId('tv-mini')).toBeVisible();
     await expectVideoPlays(page, 1);
     await expect(page.getByTestId('screen-player')).toHaveCount(0);
     await rows.nth(1).click();
@@ -508,7 +512,7 @@ test.describe('phone', () => {
     expect(boxes[1]!.y).toBeGreaterThan(boxes[0]!.y + boxes[0]!.height - 1);
     expect(boxes[2]!.y).toBeGreaterThan(boxes[1]!.y + boxes[1]!.height - 1);
     // Over the video and the tabs: the preview's and the Home tab's points belong to the dialog's layer.
-    const video = (await page.getByTestId('live-preview').boundingBox())!;
+    const video = (await page.getByTestId('tv-mini').boundingBox())!;
     const tab = (await page.getByTestId('menu-home').boundingBox())!;
     for (const [x, y] of [
       [video.x + video.width / 2, video.y + video.height / 2],

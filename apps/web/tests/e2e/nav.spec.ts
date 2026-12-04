@@ -19,7 +19,7 @@ import {
 } from './helpers';
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } as const;
-const TABS = ['home', 'movies', 'series', 'live', 'settings'] as const;
+const TABS = ['home', 'movies', 'series', 'tv', 'settings'] as const;
 
 /** A word of the first trending title of a type in the mock catalog: it finds that title and few others. */
 async function aWord(type: 'movie' | 'tv'): Promise<string> {
@@ -63,6 +63,7 @@ test.describe('phone', () => {
     await openApp(page);
     for (const id of TABS) await expect(page.getByTestId(`menu-${id}`)).toBeVisible();
     await expect(page.getByTestId('menu-guide')).toHaveCount(0);
+    await expect(page.getByTestId('menu-live')).toHaveCount(0);
     await expect(page.getByTestId('menu-search')).toHaveAttribute('aria-label', 'Search everything');
     // The tabs in one line, the circle after them.
     const tabs = await Promise.all(TABS.map((id) => box(page, `menu-${id}`)));
@@ -89,7 +90,7 @@ test.describe('phone', () => {
     page,
   }) => {
     await openApp(page, '/?look=apple-glass');
-    const ids = ['home', 'movies', 'series', 'live', 'search'];
+    const ids = ['home', 'movies', 'series', 'tv', 'search'];
     await expect(page.getByTestId('tabs').getByRole('tab')).toHaveCount(ids.length);
     for (const id of ids) await expect(page.getByTestId(`menu-${id}`)).toBeVisible();
     await expect(page.getByTestId('menu-settings')).toHaveCount(0);
@@ -163,23 +164,13 @@ test.describe('phone', () => {
     await page.getByTestId('settings-chooser').getByTestId('header-back').click();
     await expect(page.getByTestId('screen-title')).toBeVisible();
     await expect(page.getByTestId('menu-home')).toHaveAttribute('aria-selected', 'true');
-    // Live without channels: its Add opens the chooser, Back returns to Live.
-    await page.getByTestId('menu-live').click();
+    // TV without channels: its Add opens the chooser, Back returns to TV.
+    await page.getByTestId('menu-tv').click();
     await page.getByTestId('live-add').click();
     await expect(page.getByTestId('settings-chooser')).toBeVisible();
     await page.getByTestId('settings-chooser').getByTestId('header-back').click();
     await expect(page.getByTestId('live-add')).toBeVisible();
-    await expect(page.getByTestId('menu-live')).toHaveAttribute('aria-selected', 'true');
-    // With a panel: the category picker's Manage groups is a page of Live, Back returns to Live.
-    await addPanel(page);
-    await page.getByTestId('menu-live').click();
-    await page.getByTestId('live-groups').click();
-    await page.getByTestId('group-manage').click();
-    await expect(page.getByTestId('groups-page')).toBeVisible();
-    await expect(page.getByTestId('menu-live')).toHaveAttribute('aria-selected', 'true');
-    await page.getByTestId('groups-page').getByTestId('header-back').click();
-    await expect(page.getByTestId('screen-live')).toBeVisible();
-    await expect(page.getByTestId('menu-live')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('menu-tv')).toHaveAttribute('aria-selected', 'true');
     expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
   });
 
@@ -337,7 +328,7 @@ test.describe('TV', () => {
     const search = await box(page, 'menu-search');
     const home = await box(page, 'menu-home');
     const movies = await box(page, 'menu-movies');
-    const guide = await box(page, 'menu-guide');
+    const guide = await box(page, 'menu-tv');
     const settings = await box(page, 'menu-settings');
     const step = movies.y - (home.y + home.height);
     for (const gap of [home.y - (search.y + search.height), settings.y - (guide.y + guide.height)]) {
@@ -401,22 +392,5 @@ test.describe('TV', () => {
     // A list entry closes the search and shows its list.
     await press(page, 'ArrowDown', 1, 600);
     await expect(page.getByTestId('browse-q')).toHaveCount(0);
-  });
-
-  test('N7. Live › the Guide key: the Guide opens as its own section and the rail marks it', async ({ page }) => {
-    await openApp(page);
-    await addPanel(page);
-    await openSection(page, 'live');
-    await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible({ timeout: 30_000 });
-    await page.waitForTimeout(600);
-    await press(page, 'g', 1, 600);
-    await expect(page.getByTestId('screen-guide')).toBeVisible();
-    await expect(page.getByTestId('screen-live')).toHaveCount(0);
-    await expect(page.getByTestId('menu-guide')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByTestId('menu-live')).toHaveAttribute('aria-selected', 'false');
-    await shot(page, 'N7-tv-guide-key');
-    // Back at the Guide's root goes to the rail, on the Guide.
-    await backToMenu(page);
-    expect(await focusedTestId(page)).toBe('menu-guide');
   });
 });

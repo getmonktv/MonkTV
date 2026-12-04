@@ -235,11 +235,12 @@ test.describe('phone', () => {
     await expect(page.getByTestId('screen-title')).toBeVisible();
     await page.waitForTimeout(800);
     expect(logos).toEqual([]);
-    await page.getByTestId('menu-live').click();
+    await page.getByTestId('menu-tv').click();
+    await page.getByTestId('tv-tile-all').click();
     await expect(page.getByTestId('live-row-0')).toBeVisible({ timeout: 30_000 });
     await page.getByTestId('live-row-0').click();
     await expectVideoPlays(page);
-    const name = await page.getByTestId('live-preview').evaluate((box) => {
+    const name = await page.getByTestId('tv-mini').evaluate((box) => {
       const texts = Array.from(box.querySelectorAll('div')).filter(
         (d) => d.childElementCount === 0 && (d.textContent ?? '').trim().length > 2,
       );
@@ -341,9 +342,10 @@ async function themeShots(page: Page, size: 'tv' | 'phone'): Promise<void> {
     await expect(page.getByTestId('screen-title')).toBeVisible();
     await page.waitForTimeout(800);
     await shot(page, `shared-title-${size}-${theme}`);
-    await page.getByTestId('menu-live').click();
-    await expect(page.getByTestId('live-row-0')).toBeVisible({ timeout: 30_000 });
-    await page.getByTestId('live-row-0').click();
+    await page.getByTestId('menu-tv').click();
+    if (size === 'phone') await page.getByTestId('tv-tile-all').click();
+    await expect(page.getByTestId(size === 'phone' ? 'live-row-0' : 'tv-ch-0')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId(size === 'phone' ? 'live-row-0' : 'tv-ch-0').click();
     await expectVideoPlays(page, 1);
     await shot(page, `shared-live-${size}-${theme}`);
     await page.getByTestId('menu-settings').click();

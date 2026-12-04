@@ -38,11 +38,13 @@ const saved = <T>(page: Page, key: string): Promise<T> =>
     key,
   );
 
-/** The Guide on a phone: Diretta, then its Guida view. */
+/** The guide on a phone: TV, its categories page, then All channels as the guide. */
 async function openPhoneGuide(page: Page): Promise<void> {
-  await page.getByTestId('menu-live').click();
-  await page.getByTestId('live-view-guide').click();
-  await expect(page.getByTestId('screen-guide')).toBeVisible();
+  await page.getByTestId('menu-tv').click();
+  if (await page.getByTestId('tv-back').isVisible()) await page.getByTestId('tv-back').click();
+  await page.getByTestId('tv-tile-all').click();
+  if (await page.getByTestId('tv-list').isVisible()) await page.getByTestId('tv-view').click();
+  await expect(page.getByTestId('tv-ruler')).toBeVisible();
 }
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -230,12 +232,12 @@ test.describe('pages', () => {
   test('SET7. @phone the guide time: +1 h moves every programme of the guide one hour later', async ({ page }) => {
     await openApp(page);
     await addPanel(page);
-    /** The first guide row's programmes (Diretta › Guida): start (s) → title. */
+    /** The first guide row's programmes (TV › All channels › guide): start (s) → title. */
     const row = async (): Promise<Map<number, string>> => {
       await openPhoneGuide(page);
-      await expect(page.locator('[data-testid^="guide-cell-0-"]').first()).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator('[data-testid^="tv-cell-0-"]').first()).toBeVisible({ timeout: 30_000 });
       const cells = await page
-        .locator('[data-testid^="guide-cell-0-"]')
+        .locator('[data-testid^="tv-cell-0-"]')
         .evaluateAll((els) =>
           els.map((e) => [
             Number(e.getAttribute('data-testid')!.split('-').pop()),
@@ -285,27 +287,15 @@ test.describe('pages', () => {
     await page.getByTestId('grp-top').click();
     await expect(page.getByTestId('grp-0')).toContainText(names[last]!);
 
-    /** The groups a category picker lists, in its order. */
-    const picker = async (opener: string): Promise<string[]> => {
-      await page.getByTestId(opener).click();
-      await expect(page.getByTestId('group-sheet')).toBeVisible();
-      const list = page.locator('[data-testid^="live-rail-g:"]');
-      await expect(list.first()).toBeVisible();
-      const out = await list.evaluateAll((els) => els.map((e) => (e as HTMLElement).innerText.split('\n')[0]!));
-      await page.getByTestId('sheet-close').click();
-      await expect(page.getByTestId('group-sheet')).toHaveCount(0);
-      return out;
-    };
     const check = async (): Promise<void> => {
-      await page.getByTestId('menu-live').click();
-      await expect(page.getByTestId('live-row-0')).toBeVisible({ timeout: 30_000 });
-      const live = await picker('live-groups');
-      expect(live[0]).toBe(names[last]);
-      expect(live).not.toContain(names[sport]);
-      await openPhoneGuide(page);
-      const guide = await picker('guide-groups');
-      expect(guide[0]).toBe(names[last]);
-      expect(guide).not.toContain(names[sport]);
+      // TV's categories page lists the groups in their order, without the hidden one.
+      await page.getByTestId('menu-tv').click();
+      if (await page.getByTestId('tv-back').isVisible()) await page.getByTestId('tv-back').click();
+      const list = page.locator('[data-testid^="tv-cat-g:"]');
+      await expect(list.first()).toBeVisible({ timeout: 30_000 });
+      const groups = await list.evaluateAll((els) => els.map((e) => (e as HTMLElement).innerText.split('\n')[0]!));
+      expect(groups[0]).toBe(names[last]);
+      expect(groups).not.toContain(names[sport]);
       await page.getByTestId('menu-search').click();
       // Sport's category and channels (found by "Sport" while it shows) are gone; the catalog has no such title.
       await page.getByTestId('search-input').fill('Sport');
@@ -488,9 +478,10 @@ test.describe('TV', () => {
     await page.getByTestId('settings-tab-playback').click();
     await page.getByTestId('settings-check-in-use').click();
     await expect(page.getByTestId('settings-check-in-use')).toHaveAttribute('aria-checked', 'false');
-    await page.getByTestId('menu-live').click();
-    await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('menu-tv').click();
+    await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(800);
+    await press(page, 'ArrowRight', 1, 400);
     await press(page, 'Enter', 1, 300);
     await expectVideoPlays(page, 1);
     const checks = (await stats()).apiByAction.auth ?? 0;

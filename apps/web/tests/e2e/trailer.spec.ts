@@ -146,9 +146,10 @@ test.describe('TV', () => {
     await openApp(page);
     await addPanel(page);
     const yt = await youtubeStub(page);
-    await openSection(page, 'live');
-    await expect(page.getByTestId('live-row-0')).toBeVisible({ timeout: 30_000 });
+    await openSection(page, 'tv');
+    await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(600);
+    await press(page, 'ArrowRight', 1, 400);
     await press(page, 'Enter', 1, 400);
     await expectVideoPlays(page, 1);
     const name = await aMovieName();

@@ -207,7 +207,7 @@ async function step(page: Page, key: string, ms = 10_000): Promise<boolean> {
 }
 
 /** The rail, top to bottom. */
-const SECTIONS = ['search', 'home', 'movies', 'series', 'live', 'guide', 'settings'];
+const SECTIONS = ['search', 'home', 'movies', 'series', 'tv', 'settings'];
 async function openSection(page: Page, id: string): Promise<void> {
   for (let i = 0; i < 6 && !/^menu-/.test((await owner(page)) || ''); i++) {
     await back(page);
@@ -500,9 +500,11 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
   r.held.grid = await held(page, gd);
   await page.screenshot({ path: join(OUT, `grid-${rate}x.png`) });
 
-  // ── Live: the channel list ──
-  await openSection(page, 'live');
-  await waitOwner(page, /^live-row-/, 120_000);
+  // ── TV: the channel column ──
+  await openSection(page, 'tv');
+  await waitOwner(page, /^live-rail-/, 120_000);
+  await page.keyboard.press('ArrowRight');
+  await waitOwner(page, /^tv-ch-/, 120_000);
   await settle(page, 1500);
   r.runs.live = await keyRun(page, bounce('ArrowDown', 'ArrowUp'));
   r.cells.live = await counts(page);

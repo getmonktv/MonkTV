@@ -39,10 +39,11 @@ test('V1. a VIDAA remote: a source added, a channel played and zapped, Back, and
   await resetStats();
   await shot(page, 'V1-home');
   await addPanel(page);
-  await openSection(page, 'live');
-  await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible({ timeout: 30_000 });
+  await openSection(page, 'tv');
+  await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(600);
-  expect(await focusedTestId(page)).toMatch(/^live-row-/);
+  await press(page, 'ArrowRight', 1, 400);
+  expect(await focusedTestId(page)).toMatch(/^tv-ch-/);
   await press(page, 'Enter', 1, 300);
   await expectVideoPlays(page);
   await shot(page, 'V1-live-playing');

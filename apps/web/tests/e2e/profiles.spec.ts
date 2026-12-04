@@ -155,9 +155,9 @@ test.describe('TV', () => {
     );
     await page.getByTestId(`profile-${kidId}`).click();
     await expect(page.getByTestId('home-play')).toBeVisible();
-    // No source on the device: a kids profile is not offered to add one (Live's button).
-    await openSection(page, 'live');
-    await expect(page.getByTestId('screen-live')).toBeVisible();
+    // No source on the device: a kids profile is not offered to add one (TV's button).
+    await openSection(page, 'tv');
+    await expect(page.getByTestId('screen-tv')).toBeVisible();
     await expect(page.getByTestId('live-add')).toHaveCount(0);
     await shot(page, 'P3-kids-live-empty');
     // A search of the kids profile.
@@ -179,8 +179,8 @@ test.describe('TV', () => {
     await page.getByTestId('settings-tab-adult').click();
     await page.getByTestId('settings-adult').click();
     await expect(page.getByTestId('settings-adult')).toHaveAttribute('aria-checked', 'true');
-    await openSection(page, 'live');
-    await expect(page.getByTestId('live-rail')).toContainText('XXX Adulti', { timeout: 30_000 });
+    await openSection(page, 'tv');
+    await expect(page.getByTestId('tv-drawer')).toContainText('XXX Adulti', { timeout: 30_000 });
 
     // Anna: the same device and setting, no adult group.
     await openSettings(page);
@@ -188,10 +188,10 @@ test.describe('TV', () => {
     await page.getByTestId('settings-profile-switch').click();
     await page.getByTestId(`profile-${kidId}`).click();
     await expect(page.getByTestId('home-play')).toBeVisible();
-    await openSection(page, 'live');
-    await expect(page.getByTestId('live-rail')).toContainText('Sport', { timeout: 30_000 });
-    await expect(page.getByTestId('live-rail')).not.toContainText('XXX Adulti');
-    await expect(page.getByTestId('live-rail')).not.toContainText('Adult 18+');
+    await openSection(page, 'tv');
+    await expect(page.getByTestId('tv-drawer')).toContainText('Sport', { timeout: 30_000 });
+    await expect(page.getByTestId('tv-drawer')).not.toContainText('XXX Adulti');
+    await expect(page.getByTestId('tv-drawer')).not.toContainText('Adult 18+');
     await shot(page, 'P3-kids-live');
 
     // Back to Me, Anna is removed with her data.

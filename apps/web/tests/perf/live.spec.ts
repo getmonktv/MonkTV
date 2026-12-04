@@ -1,13 +1,13 @@
-// Live, the Guide and Search on a slow TV (the webOS build, scale 'user': about 9k channels and their guide), at each CPU
-// throttle rate:
-// - liveRefresh: Live opens right after a start, so its guide arrives while its rows are mounted; no frame may show a
-//   mounted row with an empty programme line (a loading bar until the programme replaces it);
-// - guide: with a channel playing in the band's preview, key → second frame p90 over 60 Down/Up presses (budgets 50 ms
-//   at 1×, 100 ms at 6×);
+// TV and Search on a slow TV (the webOS build, scale 'user': about 9k channels and their guide), at each CPU throttle
+// rate:
+// - liveRefresh: TV opens right after a start, so its guide arrives while its rows are mounted; no frame may show a
+//   mounted row with an empty programme area (a loading bar until the programmes replace it);
+// - guide: TV's channel column over All channels with a channel playing in the band's preview, key → second frame p90
+//   over 60 Down/Up presses (budgets 50 ms at 1×, 100 ms at 6×);
 // - search: "tg", then "quiz", typed one key at a time through the remote's IME path: the longest task (≤ 100 ms at 6×)
 //   and how long after the last key the programmes are painted (≤ 2 s at 6×; reported at 20×). The first query builds
 //   the guide's title index (bench.mjs on a desktop: 27 ms to build, 2.5 ms a query);
-// - liveSearch: the same two words in Live's own search (the rail's Search entry: every channel and the guide), with
+// - liveSearch: the same two words in TV's own search (the drawer's Search entry: every channel and the guide), with
 //   the same budgets;
 // - overlay: full screen on the band's channel, Left opens the channel list over the picture (9k channels in All
 //   channels): how long until its focus shows, then key → second frame over 60 Down/Up presses (the guide column
@@ -45,7 +45,7 @@ declare global {
   }
 }
 
-/** In the page before the app: who draws the ring, each key's timing, long tasks, and the programme lines of Live. */
+/** In the page before the app: who draws the ring, each key's timing, long tasks, and the programme rows of TV. */
 function probe(): void {
   const P: Probe = {
     owner: null,
@@ -102,10 +102,10 @@ function probe(): void {
   } catch (_e) {
     /* no long task timing */
   }
-  // Every frame while on: each mounted row's programme line has a bar or text, never nothing.
+  // Every frame while on: each mounted row's programme area has a bar or text, never nothing.
   const frame = (): void => {
     if (P.epg.on) {
-      const lines = document.querySelectorAll('[data-testid^="live-epg-"]');
+      const lines = document.querySelectorAll('[data-testid^="tv-epg-"]');
       P.epg.frames++;
       P.epg.rows = Math.max(P.epg.rows, lines.length);
       for (let i = 0; i < lines.length; i++) {
@@ -141,7 +141,7 @@ const back = (page: Page): Promise<void> =>
     }
   });
 /** The rail, top to bottom. */
-const SECTIONS = ['search', 'home', 'movies', 'series', 'live', 'guide', 'settings'];
+const SECTIONS = ['search', 'home', 'movies', 'series', 'tv', 'settings'];
 async function openSection(page: Page, id: string): Promise<void> {
   for (let i = 0; i < 6 && !/^menu-/.test((await owner(page)) || ''); i++) {
     await back(page);
@@ -203,9 +203,9 @@ async function guideRun(page: Page, inside?: string): Promise<Result['guide']> {
 }
 
 /** Types `text` in an open IME one key at a time (after clearing what is there); how long the programmes take after
- *  the last key: Search's field and its sections, or Live's field and its list (`live`). */
+ *  the last key: Search's field and its sections, or TV's search field and its list (`live`). */
 async function typeSearch(page: Page, text: string, live = false): Promise<{ paintMs: number; longestTask: number }> {
-  for (let n = await page.getByTestId(live ? 'live-q' : 'search-input').inputValue(); n.length; n = n.slice(1)) {
+  for (let n = await page.getByTestId(live ? 'tv-q' : 'search-input').inputValue(); n.length; n = n.slice(1)) {
     await page.keyboard.press('Backspace');
     await settle(page, 150);
   }
@@ -220,7 +220,7 @@ async function typeSearch(page: Page, text: string, live = false): Promise<{ pai
   }
   const last = await page.evaluate(() => window.__live.keys[window.__live.keys.length - 1]!);
   // Painted: the guide answered (lines, or its section left out), not "Searching the guide…", after the debounce. In
-  // Live: a programme found, or "nothing matches".
+  // TV: a programme found, or "nothing matches".
   const painted = await page.waitForFunction(
     ([since, inLive]) =>
       performance.now() - since > 350 &&
@@ -251,18 +251,18 @@ async function measure(page: Page, rate: number): Promise<Result> {
     liveSearch: {},
     overlay: { openMs: NaN, presses: 0, p50: NaN, p90: NaN, max: NaN, longestTask: NaN, opens: NaN, shown: false },
   };
-  // ── Live right after a start: its guide arrives while the rows are mounted ──
+  // ── TV right after a start: its guide arrives while the rows are mounted ──
   await page.reload();
   await waitOwner(page, /^home-play$/, 180_000);
   await page.evaluate(() => {
     window.__live.epg = { frames: 0, empty: 0, bars: 0, rows: 0, on: true };
   });
-  await openSection(page, 'live');
-  await waitOwner(page, /^live-row-/);
-  // Until every mounted line shows its programme or "No guide".
+  await openSection(page, 'tv');
+  await waitOwner(page, /^live-rail-/);
+  // Until every mounted row shows its programmes or "No guide".
   await page.waitForFunction(
     () => {
-      const lines = document.querySelectorAll('[data-testid^="live-epg-"]');
+      const lines = document.querySelectorAll('[data-testid^="tv-epg-"]');
       return lines.length >= 8 && Array.prototype.every.call(lines, (el: Element) => !!el.textContent);
     },
     undefined,
@@ -276,9 +276,7 @@ async function measure(page: Page, rate: number): Promise<Result> {
   r.liveRefresh = { frames: epg.frames, empty: epg.empty, barFrames: epg.bars, rows: epg.rows };
   await page.screenshot({ path: join(OUT, `live-refresh-${rate}x.png`) });
 
-  // ── Live's search: Left to the rail, Up to its Search entry, OK to the field, OK opens the IME ──
-  await page.keyboard.press('ArrowLeft');
-  await waitOwner(page, /^live-rail-/);
+  // ── TV's search: Up to the drawer's Search entry, OK opens its panel on the field, OK opens the IME ──
   for (let i = 0; i < 40 && (await owner(page)) !== 'live-rail-search'; i++) {
     await page.keyboard.press('ArrowUp');
     await settle(page, 150);
@@ -292,21 +290,21 @@ async function measure(page: Page, rate: number): Promise<Result> {
     r.liveSearch[text] = await typeSearch(page, text, true);
     await page.screenshot({ path: join(OUT, `live-search-${text}-${rate}x.png`) });
   }
-  // Back: the IME, then the rail; another entry closes the search. All channels, not Recent (there from the second
-  // rate on): the Guide opens in Live's category and must be measured over every channel.
+  // Back: the IME, then the panel; All channels, not Recent (there from the second rate on): the guide must be
+  // measured over every channel.
   await back(page);
   await settle(page, 300);
   await back(page);
   await settle(page, 300);
   for (let i = 0; i < 5 && !/^live-rail-all:/.test((await owner(page)) ?? ''); i++) {
     await page.keyboard.press('ArrowDown');
-    await settle(page, 600);
+    await settle(page, 300);
   }
   expect(await owner(page)).toMatch(/^live-rail-all:/);
 
-  // ── The Guide with a channel in the band's preview ──
-  await openSection(page, 'guide');
-  await waitOwner(page, /^guide-(row|cell)-/);
+  // ── The guide with a channel in the band's preview: OK on All channels goes to its channels ──
+  await page.keyboard.press('Enter');
+  await waitOwner(page, /^tv-ch-/);
   await settle(page, 1500);
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 0.5, undefined, {
@@ -364,7 +362,7 @@ async function measure(page: Page, rate: number): Promise<Result> {
   return r;
 }
 
-test('slow-TV Live, Guide and Search', async ({ page }) => {
+test('slow-TV TV and Search', async ({ page }) => {
   mkdirSync(OUT, { recursive: true });
   await page.addInitScript(probe);
   await offline(page);
