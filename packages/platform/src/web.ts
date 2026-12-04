@@ -6,6 +6,7 @@ import { domPlatform, lookFromQuery, wakeLock } from './dom';
 import { WEB_KEYS } from './dom/keys-web';
 import { speech } from './dom/speech';
 import { domRoot } from './dom/ui';
+import { useGestures } from './gestures';
 
 /** Under the dev server only (the build defines it false): `?look=apple|apple-glass|material` draws a touch idiom, for
  *  screenshots. */
@@ -53,6 +54,11 @@ const dom = domPlatform({
   fullscreen: true,
   historyBack: true,
   speech,
+  // Touch screens only: with a mouse, a click shows or hides the HUD at once and nothing else.
+  useGestures:
+    typeof window !== 'undefined' && (navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)').matches)
+      ? useGestures
+      : undefined,
 });
 
 export const platform = dom.platform satisfies Platform;

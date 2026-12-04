@@ -20,6 +20,9 @@ interface MpvProps {
   ref: Ref<MpvRef>;
   style: unknown;
   paused: boolean;
+  /** mpv's speed and volume (0–100). */
+  speed: number;
+  volume: number;
   source: { uri: string; hls: boolean; live: boolean; format: string; headers: Record<string, string>; start: number };
   onState: On<{ state: string }>;
   onFailure: On<{ kind: string; status?: number }>;
@@ -150,6 +153,8 @@ function Video(p: VideoProps) {
     source,
     style: p.style,
     paused: p.paused,
+    speed: p.rate,
+    volume: Math.round(p.volume * 100),
     onState: ({ nativeEvent: { state } }) => {
       if (state === 'playing') {
         // the first picture, and after every seek

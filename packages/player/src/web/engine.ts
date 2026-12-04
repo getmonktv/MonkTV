@@ -300,14 +300,24 @@ function sidecars(v: HTMLVideoElement, subs: Subtitle[] = []): Sidecars {
   return me;
 }
 
+/** WebKit on iOS keeps a video's volume at 1 (the system's buttons own it). */
+const volumeControl = ((): boolean => {
+  if (typeof document === 'undefined') return false;
+  const v = document.createElement('video');
+  v.volume = 0.5;
+  return v.volume === 0.5;
+})();
+
 export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null): void } {
   let video: HTMLVideoElement | null = null;
   let mounted: Array<() => void> = [];
   let cur: Running | undefined;
 
+  let volume = 1;
   const attach = (v: HTMLVideoElement | null) => {
     video = v;
     if (v) {
+      v.volume = volume;
       const m = mounted;
       mounted = [];
       m.forEach((f) => f());
@@ -322,6 +332,7 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
       });
     const v = video;
     if (signal.aborted || !v) throw new StreamError('network', 'Aborted');
+    v.playbackRate = 1;
     if (stream.headers && Object.keys(stream.headers).length)
       throw new StreamError('unsupported', 'This stream needs request headers, which browsers cannot send');
     if (typeof location !== 'undefined' && location.protocol === 'https:' && /^http:/i.test(stream.url))
@@ -575,5 +586,13 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
     },
     selectAudio: (id) => cur?.audio(id),
     selectText: (id) => cur?.text(id),
+    setRate: (r) => {
+      if (video) video.playbackRate = r;
+    },
+    setVolume: (x) => {
+      volume = x;
+      if (video) video.volume = x;
+    },
+    volumeControl,
   };
 }

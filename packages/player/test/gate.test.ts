@@ -49,6 +49,13 @@ function fakeEngine(log: string[], name = '') {
     selectText(id: string | null) {
       log.push(`${name}text:${id}`);
     },
+    setRate(r: number) {
+      log.push(`${name}rate:${r}`);
+    },
+    setVolume(v: number) {
+      log.push(`${name}volume:${v}`);
+    },
+    volumeControl: true,
   };
   return e satisfies Engine;
 }
@@ -285,6 +292,22 @@ describe('gate', () => {
     eng.emit({ type: 'seeked' });
     eng.emit({ type: 'state', patch: { position: 30.2 } });
     expect(pb.state().position).toBe(30.2);
+  });
+
+  it('changes the speed of a file on the same stream, never of a live one', async () => {
+    const log: string[] = [];
+    const eng = fakeEngine(log);
+    const pb = createPlayback(eng, fakePlatform());
+    pb.setRate(2); // nothing open
+    await pb.open(resolveTo(live));
+    pb.setRate(2);
+    await pb.open(resolveTo(vod));
+    eng.emit({ type: 'state', patch: { duration: 100 } });
+    pb.setRate(2);
+    pb.setRate(1);
+    pb.setVolume(1.4);
+    expect(log.filter((l) => /rate|volume/.test(l))).toEqual(['rate:2', 'rate:1', 'volume:1']);
+    expect(eng.opens).toHaveLength(2); // no reopen
   });
 
   it('sends no seek for a live stream or one of unknown length', async () => {

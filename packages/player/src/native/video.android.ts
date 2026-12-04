@@ -96,6 +96,8 @@ function Video(p: VideoProps) {
     ref,
     source,
     paused: p.paused,
+    rate: p.rate,
+    volume: p.volume,
     resizeMode: p.fit,
     style: p.style as ReactVideoProps['style'],
     ...(p.audioId !== undefined

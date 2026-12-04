@@ -14,6 +14,9 @@ const none: Engine = {
   resume: () => undefined,
   selectAudio: () => undefined,
   selectText: () => undefined,
+  setRate: () => undefined,
+  setVolume: () => undefined,
+  volumeControl: false,
 };
 
 export const playback: Playback = createPlayback(none, platform);

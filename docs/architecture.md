@@ -223,6 +223,15 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   clock time it ends if played on, in the locale's format: under the clock on wide screens, under the name on phones).
   Both mount only while paused and shown: one timeout, set for the minute the end time turns, is all they run. Live
   channels show neither. Native engines keep a paused file 'paused' while a seek loads, as `<video>` does.
+- **Player gestures** (touch builds only: `platform.useGestures`, `packages/platform/src/gestures.ts` on PanResponder;
+  Tizen, webOS and `EXPO_TV=1` bundles have neither it nor expo-brightness; a browser only on a touch screen, so a
+  mouse keeps the plain click and no lock): a tap toggles the HUD after 300 ms; a
+  double tap on the left/right half seeks −/+10 s (each quick tap after it 10 s more) with `playback.seek` on the same
+  stream; a held finger plays a file at 2× (`playback.setRate`) until it lifts; a vertical slide on the left half sets
+  the screen's brightness (`platform.brightness`, expo-brightness: native only; handed back while the app is hidden and when the player leaves), on the
+  right half the video's own volume (`playback.setVolume`, where `playback.volumeControl`: not in iOS browsers). The
+  lock button hides the HUD and leaves only the tap, which (like any key) shows "Tap to unlock". A screen reader
+  activates the picture as one tap.
 - **Title page**: on touch a fixed bar holds Back above the page; the media box (16:9, from `heroBox`; top-right on
   wide screens) holds the backdrop or the trailer and nothing is drawn over it. Images load by a window computed from
   the sections' reported heights; `measureLayout` is used only by `reveal` (keys).

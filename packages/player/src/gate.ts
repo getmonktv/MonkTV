@@ -23,6 +23,11 @@ export interface Engine {
   resume(): void;
   selectAudio(id: string): void;
   selectText(id: string | null): void;
+  /** The open stream's speed; a new open starts at 1. */
+  setRate(rate: number): void;
+  /** Kept for every later open too. */
+  setVolume(volume: number): void;
+  readonly volumeControl: boolean;
 }
 
 /** The stream slot shared by the tabs and windows of this app on this device. */
@@ -425,6 +430,11 @@ export function createPlayback(engine: Engine, platform: PlatformEvents, slot?: 
       set({ position: t });
       if (!seeking) runSeek();
     },
+    setRate(rate) {
+      if (active && !state.live && state.duration > 0 && rate > 0) engine.setRate(rate);
+    },
+    setVolume: (v) => engine.setVolume(Math.min(1, Math.max(0, v))),
+    volumeControl: engine.volumeControl,
     selectAudio(id) {
       if (!active) return;
       manual.audio = true;

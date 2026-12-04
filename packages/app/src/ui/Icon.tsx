@@ -41,6 +41,8 @@ export type IconName =
   | 'eye-off'
   | 'mic'
   | 'lock'
+  | 'unlock'
+  | 'brightness'
   | 'language'
   | 'arrow-back'
   | 'appearance'
@@ -248,6 +250,20 @@ function shapes(name: IconName, c: string): ReactElement {
         <>
           <Rect x={4.5} y={10.5} width={15} height={10} rx={2} />
           <Path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+        </>
+      );
+    case 'unlock':
+      return (
+        <>
+          <Rect x={4.5} y={10.5} width={15} height={10} rx={2} />
+          <Path d="M8 10.5V7.5a4 4 0 0 1 7.7-1.5" />
+        </>
+      );
+    case 'brightness':
+      return (
+        <>
+          <Circle cx={12} cy={12} r={4} />
+          <Path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
         </>
       );
     case 'language':

@@ -29,6 +29,8 @@ export interface DomTarget {
   speech?: Speech | undefined;
   /** The dev server's stand-in for the browser tests (web.ts); no DOM build has one. */
   phoneInput?: PhoneInput;
+  /** Browsers only: TVs carry no gesture code. */
+  useGestures?: Platform['useGestures'];
 }
 
 const hasDom = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -209,6 +211,7 @@ export function domPlatform(t: DomTarget) {
     setAppearance,
     ...(t.speech ? { speech: t.speech } : {}),
     ready,
+    useGestures: t.useGestures,
   } satisfies Platform;
   return { platform, start, animation };
 }

@@ -174,6 +174,35 @@ export interface AnimationKit {
   usePan(o: PanOptions): Pan;
 }
 
+/** The player's touch gestures (`Platform.useGestures`). Sides are the halves of `width`. */
+export interface GestureOptions {
+  /** The view's size in px (the screen). */
+  width: number;
+  height: number;
+  /** One tap, once no second one followed (300 ms later). */
+  onTap(): void;
+  /** A second tap within 300 ms, and each quick tap after it. x: where, 0–1 across the width. */
+  onDoubleTap(x: number): void;
+  /** The finger rested 500 ms without moving. True takes it: `onHoldEnd` when it lifts. */
+  onHold(): boolean;
+  onHoldEnd(): void;
+  /** A vertical drag began on that side. True takes it: `onSlide` as it moves, `onSlideEnd` when it lifts. */
+  onSlideStart(side: 'left' | 'right'): boolean;
+  /** Distance from where it started, as a fraction of the height; up is positive. */
+  onSlide(d: number): void;
+  onSlideEnd(): void;
+}
+
+/** The screen's brightness, for the player's slide (phones and tablets). */
+export interface Brightness {
+  /** 0–1, now. */
+  get(): Promise<number>;
+  /** 0–1. Android: this app's window only; iOS: the screen, until restore or the device locks. */
+  set(level: number): void;
+  /** Back to the system's level (Android), or the one before the first set (iOS). */
+  restore(): void;
+}
+
 export type Key =
   | 'up'
   | 'down'
@@ -363,6 +392,11 @@ export interface Platform {
   /** Speech to text; absent where the device has none (TVs' web builds, a browser without the Web Speech API or on
    *  http://): the app shows no microphone. */
   readonly speech?: Speech;
+  /** Touch builds (phones, tablets, browsers on a touch screen): a hook giving the handlers of the player's gestures. Undefined in TV
+   *  builds (Tizen, webOS, EXPO_TV=1), which carry no gesture code. Static: call it on every render where it exists. */
+  readonly useGestures?: (o: GestureOptions) => object;
+  /** Phones and tablets (native): the screen's brightness. Undefined on the DOM and in TV builds. */
+  readonly brightness?: Brightness;
   /** The first screen is ready: the launch screen goes (native: it fades out; DOM: #splash fades 200 ms when
    *  animations are on, else is removed). Idempotent. */
   ready(): void;

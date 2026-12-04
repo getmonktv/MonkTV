@@ -8,6 +8,8 @@
 // seeking, and the buttons move with norigin. The tracks sheet is modal (CH± goes through it over a channel). Back:
 // typed digits, then the HUD, then the screen: the stream stops, unless a channel goes back to a screen that shows video
 // (Live and the Guide keep it in their preview).
+// Touch builds: the picture takes gestures (Gestures.tsx), and a lock button in the header hides the HUD and leaves only
+// the tap, which shows "Tap to unlock" (as does Back) for a few seconds.
 // An episode that ends with a next one shows the Up Next card in place of the HUD (`offerNext`, model.ts): Play now, a
 // 10 s countdown or OK plays it through playNext (the normal path: the old stream closes before the next opens); Back
 // or Cancel leaves for the title page. Credits (skip segments) open the same card before the end.
@@ -48,6 +50,7 @@ import {
   toast,
   useChrome,
 } from '../../ui';
+import { Gestures } from './Gestures';
 import { EndsAt, Position, TrackSheet, UP_NEXT_PLAY, UpNext, useHasTracks } from './Hud';
 import {
   actionsFor,
@@ -61,6 +64,8 @@ import {
 import { strings, type PlayerStrings } from './strings';
 
 const HUD_MS = 4000;
+/** "Tap to unlock" stays this long. */
+const UNLOCK_MS = 2500;
 /** After a tap shows the HUD, its controls ignore touches this long. */
 const REVEAL_TAP_MS = 350;
 const BAR = 'player-bar';
@@ -265,6 +270,28 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     });
   }, []);
 
+  // ── Lock (touch): the HUD and the gestures go, a tap or Back shows "Tap to unlock" ──
+  const [locked, setLocked] = useState(false);
+  const isLocked = locked && !failure && !card;
+  const lockedNow = useRef(isLocked);
+  lockedNow.current = isLocked;
+  const [unlockShown, setUnlockShown] = useState(false);
+  const unlockTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const flashUnlock = useCallback(() => {
+    setUnlockShown(true);
+    if (unlockTimer.current !== undefined) clearTimeout(unlockTimer.current);
+    unlockTimer.current = setTimeout(() => {
+      unlockTimer.current = undefined;
+      setUnlockShown(false);
+    }, UNLOCK_MS);
+  }, []);
+  useEffect(
+    () => () => {
+      if (unlockTimer.current !== undefined) clearTimeout(unlockTimer.current);
+    },
+    [],
+  );
+
   // ── HUD ──
   const [hud, setHud] = useState(true);
   const [sheet, setSheet] = useState(false);
@@ -411,7 +438,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   );
   const skippable =
     !!seg && seg !== skipOff && !failure && !card && !(seg.kind === 'credits' && (!!nextEp || !nextKnown));
-  const skipAlone = skippable && !hud && seg !== quiet;
+  const skipAlone = skippable && !hud && !isLocked && seg !== quiet;
   useEffect(() => {
     if (skipAlone) focusSoon(SKIP);
   }, [skipAlone]);
@@ -556,6 +583,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       }
       return !(k === 'ok' || k === 'left' || k === 'right' || k === 'up' || k === 'down');
     }
+    // Locked: every key (Back, OK, the arrows: a tablet's keyboard) only shows "Tap to unlock".
+    if (isLocked) {
+      if (!e.repeat) flashUnlock();
+      return true;
+    }
     // Skip alone holds OK (skips) and Back (hides it); every other key goes on as without it.
     if (skipAlone && seg && (k === 'ok' || k === 'back')) {
       if (!e.repeat) {
@@ -653,6 +685,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   );
   const tap = useCallback(() => {
     if (card) return;
+    if (lockedNow.current) {
+      flashUnlock();
+      return;
+    }
     if (hud && !stickyNow.current) {
       setHud(false);
       return;
@@ -666,7 +702,17 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       }, REVEAL_TAP_MS);
     }
     show(false);
-  }, [card, hud, show]);
+  }, [card, hud, show, flashUnlock]);
+  const lock = useCallback(() => {
+    setLocked(true);
+    setHud(false);
+    flashUnlock();
+  }, [flashUnlock]);
+  const unlock = useCallback(() => {
+    setLocked(false);
+    setUnlockShown(false);
+    show(false);
+  }, [show]);
 
   // ── Device: awake while something plays, full screen while here ──
   const awake = working || status === 'playing' || status === 'buffering' || status === 'opening';
@@ -715,7 +761,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     (working || (card && upNext?.reason === 'ended')) && shown && shown.kind === 'title'
       ? shown.title.backdrop
       : undefined;
-  const visible = hud || !!failure;
+  const visible = (hud && !isLocked) || !!failure;
   // Paused, a film or an episode tells what it is about and when it ends (mounted only then: nothing runs while playing).
   const pausedInfo = isTitle && status === 'paused' && visible && !failure && !working && !card;
   const synopsis =
@@ -801,6 +847,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           </Text>
         ) : null}
       </View>
+      {gestures && touch && !failure ? (
+        <View style={{ marginLeft: u.stacked ? 12 : u.px(24) }}>
+          <IconButton overVideo icon="lock" label={t.lock} onPress={lock} size={u.button} testID="player-lock" />
+        </View>
+      ) : null}
       {u.stacked ? null : (
         <View style={{ marginLeft: u.px(32), alignItems: 'flex-end' }}>
           <Text variant="heading">{formatTime(now, lang)}</Text>
@@ -1012,7 +1063,21 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           </View>
         ) : null}
         {failure ? <View style={[fill, { backgroundColor: media.ink }]} /> : null}
-        <Pressable style={fill} onPress={tap} accessibilityLabel={t.controls} testID="player-tap" />
+        {gestures && touch ? (
+          <Gestures
+            useGestures={gestures}
+            t={t}
+            onTap={tap}
+            active={!isLocked && !card && !failure && !working}
+            seekable={seekable}
+            onSeek={(s) => {
+              seeker.cancel();
+              playback.seek(s);
+            }}
+          />
+        ) : (
+          <Pressable style={fill} onPress={tap} accessibilityLabel={t.controls} testID="player-tap" />
+        )}
         {busy && !failure ? (
           <View style={[fill, pe.none, { alignItems: 'center', justifyContent: 'center' }]}>
             <ActivityIndicator color={media.bone} size={u.stacked ? 'large' : (u.px(72) as never)} />
@@ -1131,6 +1196,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             {skipButton}
           </View>
         ) : null}
+        {isLocked && unlockShown ? (
+          <View style={[fill, pe.boxNone, { alignItems: 'center', justifyContent: 'center' }]}>
+            <Button icon="unlock" label={t.unlock} onPress={unlock} focusable={false} testID="player-unlock" />
+          </View>
+        ) : null}
         <NumberOverlay entry={numbers} find={findNumber} top={top} />
         {sheet ? (
           <TrackSheet
@@ -1148,6 +1218,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
 }
 
 const CH: readonly Key[] = ['chup', 'chdown'];
+/** Touch builds only (static). */
+const gestures = platform.useGestures;
 const NO_KEYS: readonly Key[] = [];
 
 function ActionButton({

@@ -10,9 +10,10 @@ const NAVY = '#182E5A';
 // expo-video plays trailers on iPhone and iPad only (packages/player/src/native/clip.ios.ts). Android plays them in
 // react-native-video, its streams' engine: no second Media3 (expo-video pins another version), so Gradle never links it
 // (an Expo module: react-native.config.js cannot leave it out). @monktv/platform's Android module (the phone input's
-// server, the launcher's Watch Next row) is linked into TV builds only.
+// server, the launcher's Watch Next row) is linked into TV builds only;
+// TV builds have no player gestures, so no expo-brightness.
 function withAndroidExcludes(config) {
-  const out = ['expo-video', ...(tv ? [] : ['@monktv/platform'])].map((m) => `'${m}'`).join(', ');
+  const out = ['expo-video', ...(tv ? ['expo-brightness'] : ['@monktv/platform'])].map((m) => `'${m}'`).join(', ');
   return withSettingsGradle(config, (c) => {
     const at = 'expoAutolinking.useExpoModules()';
     if (!c.modResults.contents.includes(at)) throw new Error(`settings.gradle has no ${at}`);
@@ -60,10 +61,14 @@ module.exports = {
     package: 'tv.monk.app',
     // Phones take the system Back gesture's OnBackInvoked path (Android 16 enforces it); TVs keep their remote's Back.
     predictiveBackGestureEnabled: !tv,
-    // From Expo's template; the app uses none of them.
-    blockedPermissions: ['SYSTEM_ALERT_WINDOW', 'VIBRATE', 'READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE'].map(
-      (p) => `android.permission.${p}`,
-    ),
+    // From Expo's template, and expo-brightness's (the player sets only its own window's brightness); the app uses none.
+    blockedPermissions: [
+      'SYSTEM_ALERT_WINDOW',
+      'VIBRATE',
+      'READ_EXTERNAL_STORAGE',
+      'WRITE_EXTERNAL_STORAGE',
+      'WRITE_SETTINGS',
+    ].map((p) => `android.permission.${p}`),
   },
   ios: {
     bundleIdentifier: 'tv.monk.app',

@@ -89,6 +89,9 @@ let launched = false;
 
 /** Inlined by Metro (apps/native/metro.config.js): '1' in TV builds (EXPO_TV=1), '0' in the others. */
 declare const process: { env: { EXPO_PUBLIC_TV?: string } };
+/** The player's gestures and brightness: not in TV builds, whose production bundle drops the requires below (the TV
+ *  build installs on phones too, where `isTV` is false). */
+const touch = process.env.EXPO_PUBLIC_TV !== '1';
 /** Typing a form on a phone: only TV builds carry it (the bundles of the others drop the import), and only a TV shows
  *  it (the TV build installs on phones too). */
 const phoneInput: PhoneInput | undefined =
@@ -159,6 +162,8 @@ export const platform = {
   },
   setBackLeaves,
   prefetchImages,
+  useGestures: touch ? (require('../gestures') as typeof import('../gestures')).useGestures : undefined,
+  brightness: touch ? (require('./brightness') as typeof import('./brightness')).brightness : undefined,
   setAppearance(a: Appearance) {
     appearance = a;
     applyAppearance(a);

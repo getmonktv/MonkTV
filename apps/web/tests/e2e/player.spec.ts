@@ -167,6 +167,7 @@ test('a Jellyfin film: its subtitle file is listed, fetched only when picked, an
 
   if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
     await page.getByTestId('player-tap').click();
+  await expect(page.getByTestId('player-lock')).toHaveCount(0); // a mouse gets no touch gestures and no lock
   await page.getByTestId('player-tracks').click();
   await expect(page.getByTestId('player-tracks-sheet')).toContainText('Italiano');
   expect((await jf()).subtitle).toBe(0); // listed, not fetched
@@ -830,5 +831,161 @@ test.describe('phone', () => {
     const line = await synopsis.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
     expect(text.height).toBeLessThanOrEqual(line * 2 + 1);
     await shot(page, 'player-paused-landscape');
+  });
+});
+
+// ── Touch gestures ──
+
+test.describe('Player gestures on a phone', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+  test('@phone double taps seek 10 s on the same stream, a held finger plays at 2×, the right side sets the volume, the lock leaves only the tap', async ({
+    page,
+  }) => {
+    test.skip(test.info().project.name === 'webkit-iphone', 'Safari on the web refuses the progressive file');
+    test.setTimeout(120_000);
+    const W = 844,
+      H = 390;
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const video = () =>
+      page.evaluate(() => {
+        const v = document.querySelector('video')!;
+        return { t: v.currentTime, rate: v.playbackRate, volume: v.volume, src: v.src };
+      });
+    const hudHidden = () => expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '0', { timeout: 10_000 });
+
+    await openApp(page);
+    await resetStats();
+    await addPanel(page);
+    await playFirstEpisode(page);
+    const { src } = await video();
+    await hudHidden();
+
+    // Double tap on the right: +10 s, with the ripple; again on the left: back.
+    const t0 = (await video()).t;
+    await page.touchscreen.tap(W * 0.85, H / 2);
+    await page.touchscreen.tap(W * 0.85, H / 2);
+    await expect(page.getByTestId('player-ripple')).toHaveText('+10 s');
+    await expect.poll(async () => (await video()).t).toBeGreaterThan(t0 + 8);
+    await shot(page, 'player-gesture-seek');
+    await expect(page.getByTestId('player-ripple')).toHaveCount(0);
+    const t1 = (await video()).t;
+    await page.touchscreen.tap(W * 0.15, H / 2);
+    await page.touchscreen.tap(W * 0.15, H / 2);
+    await expect(page.getByTestId('player-ripple')).toHaveText('−10 s');
+    await expect.poll(async () => (await video()).t).toBeLessThan(t1 - 5);
+    await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '0'); // double taps leave the HUD alone
+    expect((await video()).src).toBe(src);
+
+    // A held finger: 2× until it lifts.
+    await touch('touchStart', W / 2, H / 2);
+    await expect.poll(async () => (await video()).rate).toBe(2);
+    await expect(page.getByTestId('player-fast')).toBeVisible();
+    await shot(page, 'player-gesture-fast', false);
+    await touch('touchEnd');
+    await expect.poll(async () => (await video()).rate).toBe(1);
+    await expect(page.getByTestId('player-fast')).toHaveCount(0);
+
+    // A slide down on the right: the volume, with its level; the left (brightness) does nothing in a browser.
+    await touch('touchStart', W * 0.8, H * 0.3);
+    for (let i = 1; i <= 6; i++) await touch('touchMove', W * 0.8, H * 0.3 + (H * 0.4 * i) / 6);
+    await expect(page.getByTestId('player-level')).toBeVisible();
+    await shot(page, 'player-gesture-volume', false);
+    await touch('touchEnd');
+    expect((await video()).volume).toBeCloseTo(0.6, 1);
+    await expect(page.getByTestId('player-level')).toHaveCount(0);
+    await touch('touchStart', W * 0.2, H * 0.3);
+    for (let i = 1; i <= 6; i++) await touch('touchMove', W * 0.2, H * 0.3 + (H * 0.4 * i) / 6);
+    await expect(page.getByTestId('player-level')).toHaveCount(0);
+    await touch('touchEnd');
+
+    // The lock: no HUD, no gestures; a tap shows "Tap to unlock", which brings the HUD back.
+    await page.touchscreen.tap(W / 2, H / 2);
+    await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '1');
+    await shot(page, 'player-gesture-hud', false);
+    await page.getByTestId('player-lock').tap();
+    await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '0');
+    await expect(page.getByTestId('player-unlock')).toBeVisible();
+    await shot(page, 'player-gesture-locked');
+    await expect(page.getByTestId('player-unlock')).toHaveCount(0, { timeout: 5_000 });
+    const t2 = (await video()).t;
+    await page.touchscreen.tap(W * 0.85, H / 2);
+    await page.touchscreen.tap(W * 0.85, H / 2);
+    await expect(page.getByTestId('player-unlock')).toBeVisible();
+    expect((await video()).t).toBeLessThan(t2 + 3); // no seek
+    await expect(page.getByTestId('player-ripple')).toHaveCount(0);
+    await page.getByTestId('player-unlock').tap();
+    await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '1');
+
+    expect((await video()).src).toBe(src);
+    expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
+  });
+
+  test('@phone a live channel: a double tap only shows or hides the HUD; with no video volume (iOS browsers) a slide shows nothing; locked, Back and OK only show "Tap to unlock"', async ({
+    page,
+  }) => {
+    test.skip(test.info().project.name === 'webkit-iphone', 'touches go through CDP (Chromium)');
+    test.setTimeout(90_000);
+    const W = 844,
+      H = 390;
+    // As in Safari on iOS: a video's volume stays 1.
+    await page.addInitScript(() => {
+      Object.defineProperty(HTMLMediaElement.prototype, 'volume', { configurable: true, get: () => 1, set() {} });
+    });
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const src = () => page.evaluate(() => document.querySelector('video')!.src);
+    const hud = page.getByTestId('player-hud');
+
+    await openApp(page);
+    await resetStats();
+    await addPanel(page);
+    await page.getByTestId('menu-search').click();
+    await page.getByTestId('search-input').fill('Aurora');
+    await page.getByTestId('search-ch-0').click();
+    await expect(page.getByTestId('screen-player')).toBeVisible();
+    await expectVideoPlays(page, 1);
+    const first = await src();
+    await expect(hud).toHaveCSS('opacity', '0', { timeout: 10_000 });
+
+    // A double tap on a channel (no seeking): the HUD, no ripple.
+    await page.touchscreen.tap(W * 0.85, H / 2);
+    await page.touchscreen.tap(W * 0.85, H / 2);
+    await expect(hud).toHaveCSS('opacity', '1');
+    await expect(page.getByTestId('player-ripple')).toHaveCount(0);
+    await expect(hud).toHaveCSS('opacity', '0', { timeout: 10_000 });
+
+    // A finger that rests (no 2× on a channel), then slides on the right: no level, the volume untouched.
+    await touch('touchStart', W * 0.8, H * 0.3);
+    await page.waitForTimeout(700);
+    for (let i = 1; i <= 6; i++) await touch('touchMove', W * 0.8, H * 0.3 + (H * 0.4 * i) / 6);
+    await expect(page.getByTestId('player-fast')).toHaveCount(0);
+    await expect(page.getByTestId('player-level')).toHaveCount(0);
+    await touch('touchEnd');
+    // (a channel's player may chase the live edge at 1.2×, never 2×)
+    expect(await page.evaluate(() => document.querySelector('video')!.playbackRate)).toBeLessThan(2);
+
+    // Locked, Back and OK do nothing but show "Tap to unlock".
+    await page.touchscreen.tap(W / 2, H / 2);
+    await expect(hud).toHaveCSS('opacity', '1');
+    await page.getByTestId('player-lock').tap();
+    await expect(page.getByTestId('player-unlock')).toHaveCount(0, { timeout: 5_000 });
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('player-unlock')).toBeVisible();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(500);
+    await expect(page.getByTestId('screen-player')).toBeVisible();
+    await expect(hud).toHaveCSS('opacity', '0');
+    await expect(page.getByTestId('player-tracks-sheet')).toHaveCount(0);
+    await shot(page, 'player-gesture-locked-back');
+    await page.getByTestId('player-unlock').tap();
+    await expect(hud).toHaveCSS('opacity', '1');
+
+    expect(await src()).toBe(first);
+    expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
   });
 });

@@ -25,6 +25,10 @@ export interface VideoHandle {
 export interface VideoProps {
   stream: Stream;
   paused: boolean;
+  /** Speed, 1 normal. */
+  rate: number;
+  /** 0–1. */
+  volume: number;
   audioId?: string;
   textId: string | null;
   fit: 'contain' | 'cover';
@@ -53,6 +57,7 @@ interface Current {
 export function createNativeEngine({ Video, allow, closeAll, support }: NativeVideo) {
   let cur: Current | null = null;
   let keys = 0;
+  let volume = 1;
   let surfaces = 0;
   let mounted: Array<() => void> = [];
   const listeners = new Set<() => void>();
@@ -82,6 +87,8 @@ export function createNativeEngine({ Video, allow, closeAll, support }: NativeVi
           props: {
             stream,
             paused: false,
+            rate: 1,
+            volume,
             textId: null,
             handle: (h) => {
               me.box.handle = h;
@@ -159,6 +166,12 @@ export function createNativeEngine({ Video, allow, closeAll, support }: NativeVi
     },
     selectAudio: (id) => update({ audioId: id }),
     selectText: (id) => update({ textId: id }),
+    setRate: (rate) => update({ rate }),
+    setVolume(v) {
+      volume = v;
+      update({ volume: v });
+    },
+    volumeControl: true,
   };
 
   /** Mount exactly one, for the app's lifetime. */

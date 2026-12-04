@@ -43,6 +43,13 @@ export interface PlayerStrings {
   chUp: string;
   chDown: string;
   previous: string;
+  /** Touch gestures: a double tap's seconds ({n}, signed), the held speed, the slides, the lock. */
+  seconds: string;
+  fast: string;
+  brightness: string;
+  volume: string;
+  lock: string;
+  unlock: string;
   failures: Record<PlayMessage, Failure>;
   /** A channel cannot pick another source: these replace the title wording. */
   channelFailures: Partial<Record<PlayMessage, Failure>>;
@@ -81,6 +88,12 @@ export const strings: Dict<PlayerStrings> = {
     chUp: 'Next channel',
     chDown: 'Previous channel',
     previous: 'Back to {name}',
+    seconds: '{n} s',
+    fast: '2× speed',
+    brightness: 'Brightness',
+    volume: 'Volume',
+    lock: 'Lock the screen',
+    unlock: 'Tap to unlock',
     failures: {
       refused: {
         title: 'The server refused this video',
@@ -161,6 +174,12 @@ export const strings: Dict<PlayerStrings> = {
     chUp: 'Canale successivo',
     chDown: 'Canale precedente',
     previous: 'Torna a {name}',
+    seconds: '{n} s',
+    fast: 'Velocità 2×',
+    brightness: 'Luminosità',
+    volume: 'Volume',
+    lock: 'Blocca lo schermo',
+    unlock: 'Tocca per sbloccare',
     failures: {
       refused: {
         title: 'Il server ha rifiutato questo video',

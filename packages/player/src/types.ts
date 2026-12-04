@@ -138,6 +138,13 @@ export interface Playback {
   resume(): void;
   /** Absolute position in seconds. */
   seek(seconds: number): void;
+  /** Speed of the file that plays (1 is normal), on the same stream: nothing reopens. Ignored for live streams and
+   *  files of unknown length; every open starts at 1. */
+  setRate(rate: number): void;
+  /** The video's own volume, 0–1 (not the system's), kept across opens. Does nothing where `volumeControl` is false. */
+  setVolume(volume: number): void;
+  /** Whether setVolume works here: not on iOS browsers (WebKit's volume is read-only), not in Node. */
+  readonly volumeControl: boolean;
   selectAudio(id: string): void;
   selectText(id: string | null): void;
   setPreferences(preferences: Preferences): void;

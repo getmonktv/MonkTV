@@ -19,12 +19,14 @@ const MARK = {
     ['webOS relaunch', /webOSRelaunch/],
     ['webOS Back key', /GoBack|[{,]461:/],
   ],
-  // Only the web build plays YouTube trailers: TV apps run from file://, which YouTube refuses. Only the web has voice
-  // search (TVs hide the microphone).
+  // Only the web build plays YouTube trailers (TV apps run from file://, which YouTube refuses), has voice search (TVs
+  // hide the microphone) and takes the player's touch gestures (react-native-web's PanResponder: nothing else on the
+  // DOM uses it).
   web: [
     ['Wake Lock', /wakeLock/],
     ['YouTube driver', /iframe_api|youtube-nocookie/],
     ['Web Speech API', /webkitSpeechRecognition/],
+    ['player gestures', /onPanResponderGrant/],
   ],
 };
 // Native-only modules (platform's Picture is expo-image on native, an <img> elsewhere; the launch screen is the
@@ -46,11 +48,14 @@ const PHONE_INPUT = [
 ];
 // Android TV's launcher row (Watch Next): the TV bundle only.
 const LAUNCHER = [['launcher Watch Next', /monktv:\/\/title\//]];
+// The player's gestures set the brightness on phones and tablets; TV builds carry neither (platform's native entry).
+const GESTURES = [['expo-brightness', /ExpoBrightness/]];
 const NATIVE_ONLY = [
   ...PHONE_INPUT,
   ...NATIVE_MARK,
   ...TRAILERS,
   ...LAUNCHER,
+  ...GESTURES,
   ['expo-video', /ExpoVideo/],
   ['Animated (native kit)', /createAnimatedComponent|useNativeDriver/],
   ['expo-glass-effect', /ExpoGlassEffect/],
@@ -121,8 +126,16 @@ if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
       continue;
     }
     const tv = name === 'tv';
-    const own = [...NATIVE_MARK, ...(tv ? [...PHONE_INPUT, ...LAUNCHER] : TRAILERS), ...(name === 'ios' ? APPLE : [])];
-    const deny = [...NATIVE_DENY, ...(name === 'ios' ? [] : APPLE), ...(tv ? TRAILERS : [...PHONE_INPUT, ...LAUNCHER])];
+    const own = [
+      ...NATIVE_MARK,
+      ...(tv ? [...PHONE_INPUT, ...LAUNCHER] : [...TRAILERS, ...GESTURES]),
+      ...(name === 'ios' ? APPLE : []),
+    ];
+    const deny = [
+      ...NATIVE_DENY,
+      ...(name === 'ios' ? [] : APPLE),
+      ...(tv ? [...TRAILERS, ...GESTURES] : [...PHONE_INPUT, ...LAUNCHER]),
+    ];
     const errs = [];
     let all = '';
     for (const f of readdirSync(at).filter((x) => x.endsWith('.hbc') || x.endsWith('.js'))) {

@@ -9,6 +9,8 @@ public class MpvPlayerModule: Module {
       Prop("source") { (v: MpvPlayerView, s: MpvSource) in if v.source == nil { v.source = s } }
       Prop("paused", false) { (v: MpvPlayerView, p: Bool) in v.paused = p }
       Prop("muted", false) { (v: MpvPlayerView, m: Bool) in v.muted = m }
+      Prop("speed", 1.0) { (v: MpvPlayerView, s: Double) in v.speed = s }
+      Prop("volume", 100.0) { (v: MpvPlayerView, x: Double) in v.volume = x }
       OnViewDidUpdateProps { (v: MpvPlayerView) in v.start() }
 
       AsyncFunction("setPaused") { (v: MpvPlayerView, paused: Bool) in v.setPaused(paused) }

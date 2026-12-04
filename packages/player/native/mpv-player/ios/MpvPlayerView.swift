@@ -47,6 +47,9 @@ final class MpvPlayerView: ExpoView {
   var source: MpvSource?
   var paused = false { didSet { if paused != oldValue { core?.set("pause", paused ? "yes" : "no") } } }
   var muted = false { didSet { if muted != oldValue { core?.set("mute", muted ? "yes" : "no") } } }
+  /// The player's gestures: hold for 2x, the right side's slide for the volume (mpv's, 0–100).
+  var speed = 1.0 { didSet { if speed != oldValue { core?.set("speed", String(speed)) } } }
+  var volume = 100.0 { didSet { if volume != oldValue { core?.set("volume", String(volume)) } } }
 
   private let metal = Canvas()
   /// The size of `metal` in points, lying down: most videos are wide. Fixed before mpv starts.
@@ -227,7 +230,10 @@ final class MpvPlayerView: ExpoView {
   }
 
   private func play(_ s: MpvSource, _ url: String) {
-    var options = [("mute", muted ? "yes" : "no"), ("pause", paused ? "yes" : "no"), ("sid", "no")]
+    var options = [
+      ("mute", muted ? "yes" : "no"), ("pause", paused ? "yes" : "no"), ("sid", "no"), ("speed", String(speed)),
+      ("volume", String(volume)),
+    ]
     if s.start > 0, !s.live { options.append(("start", String(s.start))) }
     var input: HttpSource?
     if s.hls {
