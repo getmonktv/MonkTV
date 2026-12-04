@@ -49,6 +49,7 @@ import {
   createListFocus,
   doesFocusableExist,
   getCurrentFocusKey,
+  ringRoom,
   setFocus,
   themed,
   toast,
@@ -906,7 +907,6 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
             contentStyle={{
               paddingLeft: u.gutter,
               paddingRight: u.px(24),
-              paddingTop: u.ring + u.ringGap + u.lift,
               paddingBottom: u.px(48),
             }}
           >
@@ -919,7 +919,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       </FocusGroup>
       <View style={{ flex: 1 }}>
         {/* Lines up with the heading. */}
-        <View style={{ paddingTop: u.ring + u.ringGap + u.lift, paddingLeft: st.inset }}>
+        <View style={{ paddingTop: ringRoom(u), paddingLeft: st.inset }}>
           {titleHead ? (
             <Text
               variant="heading"

@@ -31,7 +31,10 @@ export async function settle(page: Page): Promise<void> {
 }
 /** A screenshot named after the test (and the theme). `rest: false` takes it as it is, e.g. a skeleton or a splash. */
 export async function shot(page: Page, name: string, rest = true): Promise<void> {
-  if (rest) await settle(page);
+  if (rest) {
+    await settle(page);
+    expect(await clippedRing(page), `the focus ring in ${name}`).toBeNull();
+  }
   await page.screenshot({ path: join(SHOTS, `e2e-${name}${THEME ? `-${THEME}` : ''}.png`) });
 }
 
@@ -262,6 +265,41 @@ export async function focusedTestId(page: Page): Promise<string | null> {
     let el: HTMLElement | null = ring ? ring.parentElement : null;
     while (el && !el.getAttribute('data-testid')) el = el.parentElement;
     return el ? el.getAttribute('data-testid') : null;
+  });
+}
+
+/** Where the focus ring is cut off, by the window or by a box that clips (a scroll view, a sheet): the focused
+ *  control's test id and the cut sides, or null when the whole ring shows (or no ring does). */
+export async function clippedRing(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const accents = ['rgb(247, 128, 42)', 'rgb(194, 65, 12)'];
+    const ring = Array.from(document.querySelectorAll<HTMLElement>('div')).find(
+      (d) => accents.indexOf(getComputedStyle(d).borderTopColor) >= 0 && getComputedStyle(d).position === 'absolute',
+    );
+    if (!ring) return null;
+    const r = ring.getBoundingClientRect();
+    let box = { top: 0, left: 0, bottom: innerHeight, right: innerWidth };
+    for (let el = ring.parentElement; el; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const c = el.getBoundingClientRect();
+      box = {
+        top: Math.max(box.top, c.top),
+        left: Math.max(box.left, c.left),
+        bottom: Math.min(box.bottom, c.bottom),
+        right: Math.min(box.right, c.right),
+      };
+    }
+    const cut = [
+      r.top < box.top - 0.5 ? 'top' : '',
+      r.left < box.left - 0.5 ? 'left' : '',
+      r.bottom > box.bottom + 0.5 ? 'bottom' : '',
+      r.right > box.right + 0.5 ? 'right' : '',
+    ].filter(Boolean);
+    if (!cut.length) return null;
+    let el: HTMLElement | null = ring.parentElement;
+    while (el && !el.getAttribute('data-testid')) el = el.parentElement;
+    return `${el?.getAttribute('data-testid') ?? '?'}: ${cut.join(', ')}`;
   });
 }
 

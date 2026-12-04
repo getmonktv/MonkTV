@@ -36,6 +36,7 @@ import {
   Text,
   TextField,
   motion,
+  ringRoom,
   setFocus,
   toast,
   useUi,
@@ -333,7 +334,6 @@ function WideRoot({
                 contentStyle={{
                   paddingLeft: u.px(56),
                   paddingRight: u.gutter,
-                  paddingTop: u.px(8),
                   paddingBottom: u.px(120),
                   maxWidth: u.px(1240),
                 }}
@@ -359,7 +359,8 @@ function TabColumn({ section, children }: { section: CategoryId; children: React
   });
   return (
     <FocusContext.Provider value={focusKey}>
-      <View ref={ref} style={{ width: u.px(420), paddingLeft: u.gutter }}>
+      {/* The first tab's name in line with the pane's first line (taller, below the ring's room the pane keeps). */}
+      <View ref={ref} style={{ width: u.px(420), paddingLeft: u.gutter, paddingTop: ringRoom(u) + u.px(8) }}>
         {children}
       </View>
     </FocusContext.Provider>

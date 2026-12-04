@@ -78,7 +78,8 @@ const saveHome = (patch: Partial<HomePrefs>): void => {
   settings.update({ home });
 };
 
-/** The Home category: "Add a row", then every row with whether it is built in; a row opens its sheet. */
+/** The Home category: what rows can do, "Add a row", then every row (one of the user's own says so); a row opens its
+ *  sheet. */
 export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactElement {
   const u = useUi();
   const catalog = useCatalog();
@@ -111,6 +112,9 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
   };
   return (
     <View testID="settings-home">
+      <Text variant="caption" tone="ash" style={{ marginBottom: u.stacked ? 10 : u.px(16) }}>
+        {t.rowsNote}
+      </Text>
       <Line
         icon="plus"
         label={t.addRow}
@@ -127,15 +131,12 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
           if (can) go({ page: 'row' }, 'settings-home-add');
         }}
       />
-      <Text variant="caption" tone="ash" style={{ marginVertical: u.stacked ? 10 : u.px(16) }}>
-        {t.rowsNote}
-      </Text>
       {/* Keyed by position: a line keeps the focus key it registered while the rows move. */}
       {rows.map((r, i) => (
         <Line
           key={i}
           label={r.name}
-          value={r.custom ? t.yours : t.builtIn}
+          {...(r.custom ? { value: t.yours } : {})}
           chevron
           focusKey={`home-row-${i}`}
           testID={`home-row-${i}`}

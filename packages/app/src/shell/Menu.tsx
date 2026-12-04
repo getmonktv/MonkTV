@@ -1,7 +1,8 @@
 // The section menu the app draws (an iPhone's is the system's: platform `Tabs`). Wide screens: a slim rail of icons on
-// the left that opens with labels while it has the focus: Search (everything) at the top, the main sections in the
-// middle, Settings at the bottom. Phones: a bar of five tabs and, apart from it, the round button that searches
-// everything (Material 3 on Android, the dock elsewhere); an iPhone's dock has four, Settings being Home's gear.
+// the left that opens with labels while it has the focus, in one group at its middle: Search (everything), the main
+// sections, Settings; the section shown keeps a pill. Phones: a bar of five tabs and, apart from it, the round button
+// that searches everything (Material 3 on Android, the dock elsewhere); an iPhone's dock has four, Settings being
+// Home's gear.
 import { memo, useCallback, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -79,13 +80,12 @@ function Rail({ active }: { active: SectionId | undefined }): ReactElement {
             bottom: 0,
             width: u.rail,
             paddingLeft: u.px(18),
-            paddingTop: u.px(72),
-            paddingBottom: u.px(64),
+            justifyContent: 'center',
           }}
         >
-          {/* Three groups in one focus box: Up and Down walk them in SECTIONS order. */}
+          {/* Three groups together in one focus box: Up and Down walk them in SECTIONS order. */}
           {SECTIONS.filter((x) => x.place === 'search').map(item)}
-          <View style={{ flex: 1, justifyContent: 'center' }}>{SECTIONS.filter((x) => !x.place).map(item)}</View>
+          <View style={{ marginVertical: u.px(24) }}>{SECTIONS.filter((x) => !x.place).map(item)}</View>
           {SECTIONS.filter((x) => x.place === 'end').map(item)}
         </View>
       </View>
@@ -126,25 +126,13 @@ const RailItem = memo(function RailItem({
         marginBottom: u.px(8),
         borderRadius: u.radius.pill,
         paddingLeft: (u.rail - u.px(36) - icon) / 2,
-        backgroundColor: focused ? veil(0.12) : 'transparent',
+        // The section shown keeps a pill, as Settings' tabs do; the focus adds the ring.
+        backgroundColor: focused ? veil(0.12) : active ? veil(0.1) : 'transparent',
         width: open ? u.railOpen - u.px(36) : u.rail - u.px(36),
       }}
     >
       <Icon name={section.icon} size={icon} color={tint} />
       {open ? <RailLabel u={u} label={label} tint={tint} active={active} /> : null}
-      {active && !open ? (
-        <View
-          style={{
-            position: 'absolute',
-            left: (u.rail - u.px(36)) / 2 - u.px(3),
-            bottom: u.px(8),
-            width: u.px(6),
-            height: u.px(6),
-            borderRadius: 999,
-            backgroundColor: color.bone,
-          }}
-        />
-      ) : null}
       <Ring u={u} radius={u.radius.pill} on={focused} />
     </Pressable>
   );

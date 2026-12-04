@@ -26,6 +26,7 @@ import {
   Progress,
   Pulse,
   Ring,
+  RingSpace,
   Sheet,
   Skel,
   Text,
@@ -420,6 +421,9 @@ export default function GuideScreen({ saved, save }: ScreenProps<Params, GuideSa
       recycleItems={false}
       drawDistance={sz.row * 2}
       style={{ flex: 1 }}
+      // Room for the first and the last row's ring, which the list would clip.
+      ListHeaderComponent={RingSpace}
+      ListFooterComponent={RingSpace}
       extraData={ctx}
       {...(saved?.pos && saved.pos > 0 ? { initialScrollIndex: { index: saved.pos, viewPosition: 0.4 } } : {})}
     />

@@ -15,9 +15,9 @@ export interface Section {
   params?: Params;
   /** Not a phone tab: on phones it opens from this tab's screen, and that tab shows it. */
   phoneTab?: SectionId;
-  /** Where the menu draws it. 'search': set apart (rail: at the top; phone bar: the round button at the end, the
-   *  system's search tab on iOS). 'end': the rail's bottom (on phones a normal tab, but an iPhone's bar leaves it out:
-   *  `Chrome.gear`). Default: the main group. */
+  /** Where the menu draws it. 'search': set apart (rail: first, above the main group; phone bar: the round button at
+   *  the end, the system's search tab on iOS). 'end': the rail's last, below the main group (on phones a normal tab,
+   *  but an iPhone's bar leaves it out: `Chrome.gear`). Default: the main group. */
   place?: 'search' | 'end';
 }
 

@@ -10,6 +10,7 @@ import { setFocus, useFocusable, type KeyPressDetails } from '@noriginmedia/nori
 import { useShowFocus } from './keyRest';
 import { platform } from '../platform';
 import { Pressable } from './press';
+import { RingSpace } from './ScrollPage';
 import type { ListFocus } from './PosterGrid';
 
 export interface FocusListProps<T> {
@@ -159,6 +160,9 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
         drawDistance={itemHeight * 2}
         extraData={items}
         style={{ flex: 1 }}
+        // Room for the first and the last cell's ring, which the scroll view would clip.
+        ListHeaderComponent={RingSpace}
+        ListFooterComponent={RingSpace}
         // A tap on a row while a filter's keyboard is open presses it, instead of only closing the keyboard.
         {...platform.listScroll}
         {...(start ? { initialScrollIndex: { index: start, viewPosition: 0.4 } } : {})}

@@ -417,6 +417,8 @@ test.describe('TV', () => {
     await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
     // Accounts among them: the e2e build has Trakt and SIMKL keys.
     await expect(page.locator('[data-testid^="settings-tab-"]')).toHaveCount(9);
+    // The rail marks Settings while the focus is elsewhere.
+    await expect(page.getByTestId('menu-settings')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await shot(page, 'SET10-tv-root');
     // Sources, Home, Playback.
     await press(page, 'ArrowDown', 2, 400);
@@ -437,6 +439,8 @@ test.describe('TV', () => {
     await expect(page.getByTestId('settings-sources')).toBeVisible();
     await press(page, 'ArrowRight', 1, 300);
     expect(await focusedTestId(page)).toBe('settings-add');
+    // The pane's first line: its whole ring shows (shot checks it).
+    await shot(page, 'SET10-tv-add');
     await press(page, 'ArrowDown', 1, 300);
     expect(await focusedTestId(page)).toBe('src-0');
     await press(page, 'Enter', 1, 600);

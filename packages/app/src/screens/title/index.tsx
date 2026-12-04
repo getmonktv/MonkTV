@@ -39,6 +39,7 @@ import {
   color,
   getCurrentFocusKey,
   media,
+  ringRoom,
   toast,
   useLayerOpen,
   useShowFocus,
@@ -511,7 +512,8 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   ) : null;
   const back =
     u.tv || u.stacked ? null : (
-      <View style={{ position: 'absolute', top: frame.top + 4, left: 12 }}>
+      // Low enough for its focus ring to show.
+      <View style={{ position: 'absolute', top: frame.top + ringRoom(u), left: 12 }}>
         <BackButton />
       </View>
     );

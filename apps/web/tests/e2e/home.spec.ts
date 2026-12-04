@@ -164,7 +164,8 @@ test.describe('phone', () => {
     await page.getByTestId('home-top').click();
     await expect(page.getByTestId('home-sheet')).toHaveCount(0);
     await expect(page.getByTestId('home-row-0')).toContainText('Top 10 movies');
-    await expect(page.getByTestId('home-row-0')).toContainText('Built-in');
+    // Only a row of the user's own says whose it is.
+    await expect(page.getByTestId('home-row-0')).toHaveText('Top 10 movies');
     await shot(page, 'H1-rows-list');
     await page.getByTestId('menu-home').click();
     await expect(page.getByTestId('card-home-top10-movie-0')).toBeVisible();

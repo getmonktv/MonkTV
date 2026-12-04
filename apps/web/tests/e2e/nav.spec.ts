@@ -337,14 +337,18 @@ test.describe('TV', () => {
       walked.push(await focusedTestId(page));
     }
     expect(walked).toEqual(SECTIONS.map((s) => `menu-${s}`));
-    // Settings is pinned at the bottom, Search at the top, the main group between them.
+    // One group in the rail's middle: Search, a small gap, the main sections, a small gap, Settings.
     const search = await box(page, 'menu-search');
     const home = await box(page, 'menu-home');
+    const movies = await box(page, 'menu-movies');
     const guide = await box(page, 'menu-guide');
     const settings = await box(page, 'menu-settings');
-    expect(home.y - (search.y + search.height)).toBeGreaterThan(40);
-    expect(settings.y - (guide.y + guide.height)).toBeGreaterThan(40);
-    expect(settings.y + settings.height).toBeGreaterThan(1080 - 160);
+    const step = movies.y - (home.y + home.height);
+    for (const gap of [home.y - (search.y + search.height), settings.y - (guide.y + guide.height)]) {
+      expect(gap).toBeGreaterThan(step);
+      expect(gap).toBeLessThan(80);
+    }
+    expect(Math.abs(search.y - (1080 - (settings.y + settings.height)))).toBeLessThan(16);
     await press(page, 'ArrowUp', SECTIONS.length - 1, 200);
     await expect(page.getByTestId('menu-search')).toHaveAttribute('aria-label', 'Search everything');
     await settle(page);

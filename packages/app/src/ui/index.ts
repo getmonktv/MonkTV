@@ -62,7 +62,7 @@ export { Portal, LayerHost, useLayerOpen } from './Layer';
 export { Header, BackButton, ChromeButton, type HeaderProps } from './Header';
 export { Segmented, type SegmentedOption } from './Segmented';
 export { Toasts, toast, type ToastItem } from './Toast';
-export { ScrollPage } from './ScrollPage';
+export { RingSpace, ScrollPage, ringRoom } from './ScrollPage';
 export { IconButton, type IconButtonProps } from './IconButton';
 export { Chip, type ChipTone } from './Chip';
 export { Progress } from './Progress';

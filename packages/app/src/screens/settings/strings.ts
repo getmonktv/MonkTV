@@ -194,7 +194,6 @@ export interface SettingsStrings {
   homeValueOwn: string;
   rowsNote: string;
   addRow: string;
-  builtIn: string;
   yours: string;
   editRow: string;
   removeRow: string;
@@ -457,9 +456,8 @@ export const strings: Dict<SettingsStrings> = {
     trailersNote: 'Plays the YouTube trailer without sound after a moment.',
     homeValue: '{n} rows',
     homeValueOwn: '{n} rows · {k} yours',
-    rowsNote: 'Rows show on Home in this order. Built-in rows can be moved but not removed.',
+    rowsNote: 'Rows show on Home in this order. Choose one to move it; your own rows can also be edited or removed.',
     addRow: 'Add a row',
-    builtIn: 'Built-in',
     yours: 'Yours',
     editRow: 'Edit',
     removeRow: 'Remove',
@@ -750,9 +748,8 @@ export const strings: Dict<SettingsStrings> = {
     homeValue: '{n} righe',
     homeValueOwn: '{n} righe · {k} tue',
     rowsNote:
-      'Le righe appaiono nella Home in quest’ordine. Le righe predefinite si possono spostare ma non rimuovere.',
+      'Le righe appaiono nella Home in quest’ordine. Scegline una per spostarla; le tue si possono anche modificare o rimuovere.',
     addRow: 'Aggiungi una riga',
-    builtIn: 'Predefinita',
     yours: 'Tua',
     editRow: 'Modifica',
     removeRow: 'Rimuovi',
