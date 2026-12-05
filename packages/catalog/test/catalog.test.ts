@@ -316,6 +316,15 @@ describe('TMDB', () => {
     expect(createCatalog({ tmdbKey: KEY, language: 'en-US' }).attribution).toMatch(/JustWatch/);
   });
 
+  it("a film's saga: named in its details, its films (in release order) from the collection page", async () => {
+    const c = tmdb();
+    const d = await c.title('tmdb:movie:10030', signal());
+    expect(d.collection).toEqual({ id: 7101, name: 'Mock saga' });
+    const saga = await c.preview({ kind: 'tmdb', of: 'collection', id: 7101 }, signal());
+    expect(saga.titles.map((t) => t.id)).toContain('tmdb:movie:10030');
+    expect((await c.title('tmdb:movie:10003', signal())).collection).toBeUndefined();
+  });
+
   it('cast and director carry their TMDB id: their page in one request', async () => {
     const c = tmdb();
     const d = await c.title('tmdb:movie:10003', signal());

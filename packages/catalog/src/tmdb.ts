@@ -138,6 +138,7 @@ interface Detail extends Item {
   content_ratings?: { results?: { iso_3166_1?: string; rating?: string }[] };
   seasons?: { season_number: number; name?: string; episode_count?: number; poster_path?: Path }[];
   videos?: { results?: Video[] };
+  belongs_to_collection?: { id?: number; name?: string } | null;
   'watch/providers'?: { results?: Record<string, Partial<Record<'flatrate' | 'free' | 'ads', WatchOffer[]>>> };
 }
 interface WatchOffer {
@@ -426,6 +427,9 @@ export function createTmdb(key: string, language: string): Catalog {
         undefined,
       certification: certification(d, country),
       seasons: kind === 'tv' ? (numbered.length ? numbered : seasons) : undefined,
+      ...(d.belongs_to_collection && d.belongs_to_collection.id && d.belongs_to_collection.name
+        ? { collection: { id: d.belongs_to_collection.id, name: d.belongs_to_collection.name } }
+        : {}),
       cast: castOf(d),
       ...streamsOf(d),
       similar: (recommended.length ? recommended : (d.similar && d.similar.results) || [])

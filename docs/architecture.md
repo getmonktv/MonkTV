@@ -99,6 +99,8 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
 - **Where a title streams**: the title page shows up to 4 service logos of the region (subscriptions, then free, then
   with ads) from TMDB's `watch/providers` in the same details request, with JustWatch's credit (required, also in
   `Catalog.attribution`). Not focusable, no links.
+- **A film's saga** (TMDB collection, as ARVIO): named in the details, its films (release order) asked once the page
+  has them, as a row before More like this.
 - **Adult content** is hidden unless shown (optional PIN, locked at every start; always hidden on kids profiles).
 - **Hints** shown once per profile (`useHint`, `useHintToast`; settings `hints`).
 

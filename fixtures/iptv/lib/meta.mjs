@@ -193,6 +193,8 @@ function movieRecord(cat, w, language, append) {
     status: 'Released',
     tagline: '',
   };
+  // The mock's one saga (collection 7101): works 0, 10, 20, 30 and 40.
+  if (w % 10 === 0 && w <= 40) rec.belongs_to_collection = { id: 7101, name: 'Mock saga', poster_path: img(h + 3) };
   addAppends(rec, append, h, imdbMovie(w));
   addRelated(rec, append, w, cat.vod.works, (x) => workRow(cat, x));
   return rec;

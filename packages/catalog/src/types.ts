@@ -88,6 +88,8 @@ export interface TitleDetail extends Title {
   seasons?: Season[];
   /** The director first (when known), then the cast. */
   cast?: Person[];
+  /** The saga a film belongs to (TMDB collection): its films come from `preview` of that TMDB page. */
+  collection?: { id: number; name: string };
   /** More like this: TMDB's recommendations, else its similar titles (as ARVIO). */
   similar?: Title[];
   /** Where it streams in the catalog's region (`region`), as JustWatch reports it through TMDB: subscriptions, then
@@ -154,7 +156,7 @@ export interface Catalog {
   /** Whether rows of this kind work in this build: false for every kind on Cinemeta (TMDB pages and MDBList lists
    *  are TMDB titles); 'mdblist' false where `platform.webSecurity` (MDBList sends no CORS headers). */
   supports(kind: RowDef['kind']): boolean;
-  /** The row form's check and preview: the page's own name in the catalog's language (a TMDB page: the list, the
+  /** The row form's check and preview (also a film's saga on its page): the page's own name in the catalog's language (a TMDB page: the list, the
    *  collection, the person, the company…) and its first page. Throws CatalogError (404: no such page, or a private
    *  list). Metadata requests with the catalog's own key: never a stream, never a key of the user's. */
   preview(def: RowDef, signal: AbortSignal): Promise<{ name?: string; titles: Title[] }>;

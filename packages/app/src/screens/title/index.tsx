@@ -117,10 +117,18 @@ function posIn(focus: string | undefined, prefix: string): number | undefined {
 
 /** The page's sections, top to bottom. Each reports its height (its gap above included), so where one starts is the
  *  sum of those above it: no native measure on touch. */
-type Section = 'header' | 'retry' | 'episodes' | 'cast' | 'similar';
-const SECTIONS: readonly Section[] = ['header', 'retry', 'episodes', 'cast', 'similar'];
+type Section = 'header' | 'retry' | 'episodes' | 'cast' | 'collection' | 'similar';
+const SECTIONS: readonly Section[] = ['header', 'retry', 'episodes', 'cast', 'collection', 'similar'];
 const gapAbove = (u: Ui, s: Section): number =>
-  s === 'episodes' ? (u.stacked ? 20 : 0) : s === 'cast' || s === 'similar' ? (u.stacked ? 16 : u.px(40)) : 0;
+  s === 'episodes'
+    ? u.stacked
+      ? 20
+      : 0
+    : s === 'cast' || s === 'collection' || s === 'similar'
+      ? u.stacked
+        ? 16
+        : u.px(40)
+      : 0;
 
 export default function TitleScreen({ params, saved, save, top }: ScreenProps<Params, TitleSaved>): ReactElement {
   const frame = useFrame();
@@ -230,7 +238,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const scrollY = useRef(0);
   const viewH = useRef(u.height);
   const body = useRef<HostInstance>(null);
-  const [win, setWin] = useState({ from: 0, to: -1, cast: false, similar: false });
+  const [win, setWin] = useState({ from: 0, to: -1, cast: false, collection: false, similar: false });
   /** At least half the media box is inside the scroll view. */
   const [boxSeen, setBoxSeen] = useState(true);
   const heights = useRef<Partial<Record<Section, number>>>({});
@@ -257,9 +265,21 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     const to = rows === undefined ? -1 : Math.floor((y + h - rows) / rowH) + 1;
     const seen = (top: number | undefined): boolean => top !== undefined && top < y + h + near;
     if (to >= 0) setLimit((l) => Math.max(l, to + 6));
-    const next = { from, to, cast: seen(at('cast')), similar: seen(at('similar')) };
+    const next = {
+      from,
+      to,
+      cast: seen(at('cast')),
+      collection: seen(at('collection')),
+      similar: seen(at('similar')),
+    };
     setWin((w) =>
-      w.from === next.from && w.to === next.to && w.cast === next.cast && w.similar === next.similar ? w : next,
+      w.from === next.from &&
+      w.to === next.to &&
+      w.cast === next.cast &&
+      w.collection === next.collection &&
+      w.similar === next.similar
+        ? w
+        : next,
     );
     setBoxSeen(y <= box.height / 2);
   }, [rowH, u, box.height]);
@@ -475,6 +495,49 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const onSeason = useCallback((n: number) => setPicked(n), []);
   const onRetryEpisodes = useCallback(() => setEpTries((n) => n + 1), []);
 
+  // ── The film's saga (as ARVIO): its films in release order, asked once the detail names it ──
+  const sagaId = detail?.id === id ? detail.collection?.id : undefined;
+  const [saga, setSaga] = useState<{ id: number; titles: Title[] } | undefined>();
+  useEffect(() => {
+    if (!sagaId) return undefined;
+    const key = `c:${sagaId}`;
+    const known = cached<Title[]>(catalog, key);
+    if (known) {
+      setSaga({ id: sagaId, titles: known });
+      return undefined;
+    }
+    const ctl = new AbortController();
+    catalog.preview({ kind: 'tmdb', of: 'collection', id: sagaId }, ctl.signal).then(
+      (r) => {
+        remember(catalog, key, r.titles);
+        if (!ctl.signal.aborted) setSaga({ id: sagaId, titles: r.titles });
+      },
+      () => undefined,
+    );
+    return () => ctl.abort();
+  }, [catalog, sagaId]);
+  const sagaTitles = saga && saga.id === sagaId ? saga.titles : undefined;
+  const sagaItems = useMemo(
+    (): CardItem[] =>
+      (sagaTitles ?? []).map((x) =>
+        x.poster ? { id: x.id, title: x.name, image: x.poster } : { id: x.id, title: x.name },
+      ),
+    [sagaTitles],
+  );
+  const sagaNow = useRef(sagaTitles);
+  sagaNow.current = sagaTitles;
+  const onPressSaga = useCallback(
+    (_row: string, pos: number) => {
+      const next = sagaNow.current?.[pos];
+      if (next && next.id !== id) {
+        leave();
+        openTitle(next);
+        nav.push('title', { id: next.id });
+      }
+    },
+    [leave, id],
+  );
+
   // ── More like this ──
   const similar = useMemo(
     (): CardItem[] =>
@@ -600,9 +663,11 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
         ? series && season !== undefined
         : s === 'cast'
           ? cast.length > 0 || castLoading
-          : s === 'similar'
-            ? similar.length > 0
-            : true,
+          : s === 'collection'
+            ? sagaItems.length > 1
+            : s === 'similar'
+              ? similar.length > 0
+              : true,
   );
   shown.current = sections;
   seasonCount.current = seasons.length;
@@ -719,6 +784,26 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
               />,
               castLoading ? undefined : 'title-cast',
             )}
+            {detail?.collection
+              ? section(
+                  'collection',
+                  <Row
+                    id="collection"
+                    focusPrefix="title-collection"
+                    title={detail.collection.name}
+                    shape="poster"
+                    items={sagaItems}
+                    inset={u.gutter}
+                    mounted
+                    images={win.collection}
+                    {...(posIn(saved?.focus, 'title-collection-')
+                      ? { minMount: posIn(saved?.focus, 'title-collection-') }
+                      : {})}
+                    onFocusItem={noop}
+                    onPressItem={onPressSaga}
+                  />,
+                )
+              : null}
             {section(
               'similar',
               <Row
