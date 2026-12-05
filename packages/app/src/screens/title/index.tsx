@@ -54,6 +54,7 @@ import {
   type Measurable,
   type Ui,
   glides,
+  useTo,
 } from '../../ui';
 import { useFrame, useInitialFocus, type Frame, type ScreenProps } from '../../shell/screen';
 import { openSettings } from '../../shell/sections';
@@ -319,6 +320,10 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const runNow = useRef(run);
   runNow.current = run;
   const [inside, setInside] = useState(false);
+  // As ARVIO's details: once the remote goes below the header (episodes, cast, more), the art dims to 35 %.
+  const hadInside = useRef(false);
+  if (inside) hadInside.current = true;
+  const dimBox = useTo({ opacity: !u.stacked && hadInside.current && !inside ? 0.35 : 1 }, 240);
   const overlay = useLayerOpen();
   const busy = usePlay((s) => !!(s.working || s.playing || s.zapping));
   const autoOn = useSettings((s) => s.trailers);
@@ -715,7 +720,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                   onActions={setInside}
                 />
                 {/* After the header, so nothing of it lies over the box. */}
-                <View style={boxStyle(u, box)} testID="title-box">
+                <MotionView style={[boxStyle(u, box), dimBox as object]} testID="title-box">
                   <Backdrop
                     uri={detail?.backdrop ?? base.backdrop ?? base.poster}
                     width={box.width}
@@ -731,7 +736,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                       onState={onTrailerState}
                     />
                   ) : null}
-                </View>
+                </MotionView>
               </>,
             )}
             {section(
