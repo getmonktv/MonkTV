@@ -44,11 +44,38 @@ export interface Episode {
 }
 
 export interface Person {
+  /** TMDB's person id: their page (`Catalog.person`). Cinemeta knows only names. */
+  id?: number;
   name: string;
   role?: string;
   photo?: string;
   /** The title's director (first in the cast, as ARVIO): the app names the role. */
   director?: boolean;
+}
+
+/** A title in a person's credits: as whom they appear (a character), or that they directed it. */
+export interface Credit extends Title {
+  role?: string;
+  director?: boolean;
+}
+
+/** A person's page (TMDB): who they are and what they made. */
+export interface PersonDetail {
+  id: number;
+  name: string;
+  photo?: string;
+  /** In the catalog's language, else English. */
+  biography?: string;
+  /** ISO dates. */
+  birthday?: string;
+  deathday?: string;
+  placeOfBirth?: string;
+  /** As ARVIO: their best known titles (at most 20, most voted first), as an actor, or behind the camera for someone
+   *  known for that. */
+  knownFor: Credit[];
+  /** Every title they acted in or made, newest first (each once; talk shows and news, where they only appear, left
+   *  out). */
+  credits: Credit[];
 }
 
 /** Both `tmdb` and `imdb` are filled whenever the provider knows them. */
@@ -113,6 +140,8 @@ export interface Catalog {
    *  catalog's ids are sent. Cached. */
   imdbRating(t: Title, signal: AbortSignal): Promise<number | undefined>;
   episodes(id: string, season: number, signal: AbortSignal): Promise<Episode[]>;
+  /** A person by TMDB id (`Person.id`), in one request. Rejects with 404 on Cinemeta, which has no people. */
+  person(id: number, signal: AbortSignal): Promise<PersonDetail>;
   /** Titles of one type when `type` is given, else of both. */
   search(query: string, signal: AbortSignal, type?: MediaType): Promise<Title[]>;
   /** A row the user made. undefined: this provider cannot make it (Cinemeta: none; MDBList where browser rules

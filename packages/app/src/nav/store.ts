@@ -4,7 +4,7 @@
 // menu, then the exit prompt, then the platform leaves (where an app can).
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-export type ScreenId = 'home' | 'browse' | 'title' | 'tv' | 'search' | 'player' | 'settings';
+export type ScreenId = 'home' | 'browse' | 'title' | 'person' | 'tv' | 'search' | 'player' | 'settings';
 export type Params = Readonly<Record<string, string | number | boolean | undefined>>;
 
 export interface NavEntry {

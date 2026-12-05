@@ -43,6 +43,7 @@ export const routes: Readonly<Record<ScreenId, Route>> = {
   home: route(() => import('../screens/home')),
   browse: route(() => import('../screens/browse')),
   title: route(() => import('../screens/title')),
+  person: route(() => import('../screens/person')),
   tv: route(() => import('../screens/tv'), { video: 'box' }),
   search: route(() => import('../screens/search')),
   player: route(() => import('../screens/player'), { video: 'full', menu: false }),
@@ -58,7 +59,7 @@ export const menuOn = (e: NavEntry): boolean => {
   return typeof m === 'function' ? m(e.params) : m !== false;
 };
 
-const PRELOAD: readonly ScreenId[] = ['title', 'tv', 'browse', 'search', 'settings', 'player'];
+const PRELOAD: readonly ScreenId[] = ['title', 'tv', 'browse', 'search', 'settings', 'player', 'person'];
 // Safari has no requestIdleCallback.
 const idle = (f: () => void): void => {
   if (typeof requestIdleCallback === 'function') requestIdleCallback(f, { timeout: 2000 });

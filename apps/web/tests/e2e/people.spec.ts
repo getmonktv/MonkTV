@@ -1,7 +1,8 @@
-// People and more like this on the title page, as ARVIO: the director first in the cast, TMDB's recommendations as
-// More like this. Silent, against the mock (helpers.ts).
+// People, as ARVIO: the director first in the cast, TMDB's recommendations as More like this; a person opens their
+// page (photo, facts, biography, Known for, Filmography), whose titles open their own page; Back returns to the same
+// card. Silent, against the mock (helpers.ts).
 import { expect, test, type Page } from '@playwright/test';
-import { openApp, settle, shot } from './helpers';
+import { focusedTestId, openApp, press, settle, shot } from './helpers';
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } as const;
 
@@ -22,6 +23,30 @@ test.describe('phone', () => {
     await scrollTo(page, 'title-cast');
     await shot(page, 'P1-cast-director-phone');
   });
+
+  test('P2. @phone a tap on an actor opens their page; a title there opens its page; Back, Back', async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId('menu-movies').click();
+    await page.getByTestId('browse-cell-1').click();
+    await expect(page.getByTestId('title-cast-2')).toBeVisible();
+    const name = (await page.getByTestId('title-cast-2').locator('div[dir="auto"]').first().textContent())!;
+    await page.getByTestId('title-cast-2').click();
+    await expect(page.getByTestId('screen-person')).toBeVisible();
+    await expect(page.getByTestId('person-name')).toHaveText(name);
+    await expect(page.getByTestId('person-bio')).toBeVisible();
+    await expect(page.getByTestId('row-person-known')).toBeVisible();
+    await expect(page.getByTestId('person-born')).toContainText(/\d{4}/);
+    await shot(page, 'P2-person-phone');
+    await page.getByTestId('row-person-all').scrollIntoViewIfNeeded();
+    await shot(page, 'P2-person-phone-rows');
+    await page.getByTestId('card-person-known-1').click();
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await expect(page.getByTestId('title-name')).toBeVisible();
+    await page.getByTestId('header-back').click();
+    await expect(page.getByTestId('person-name')).toHaveText(name);
+    await page.getByTestId('header-back').click();
+    await expect(page.getByTestId('title-cast-2')).toBeVisible();
+  });
 });
 
 test.describe('TV', () => {
@@ -35,5 +60,39 @@ test.describe('TV', () => {
     await scrollTo(page, 'title-cast');
     await settle(page);
     await shot(page, 'P1-cast-director-tv');
+  });
+
+  test('P2. keys: Down to the cast, Right, OK opens the person; OK on a title; Back, Back to the same card', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await press(page, 'ArrowRight');
+    await press(page, 'Enter');
+    await expect.poll(() => focusedTestId(page)).toBe('title-play');
+    await press(page, 'ArrowDown');
+    await expect.poll(() => focusedTestId(page)).toBe('title-cast-0');
+    await press(page, 'ArrowRight', 2);
+    await expect.poll(() => focusedTestId(page)).toBe('title-cast-2');
+    await shot(page, 'P2-cast-focus-tv');
+    await press(page, 'Enter');
+    await expect(page.getByTestId('screen-person')).toBeVisible();
+    await expect.poll(() => focusedTestId(page)).toBe('card-person-known-0');
+    await expect(page.getByTestId('person-bio')).toBeVisible();
+    await shot(page, 'P2-person-tv');
+    await press(page, 'ArrowRight');
+    await press(page, 'ArrowDown');
+    await expect.poll(() => focusedTestId(page)).toMatch(/^card-person-all-/);
+    await shot(page, 'P2-person-tv-filmography');
+    const at = (await focusedTestId(page))!;
+    await press(page, 'Enter');
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await expect.poll(() => focusedTestId(page)).toBe('title-play');
+    await press(page, 'Escape');
+    await expect(page.getByTestId('screen-person')).toBeVisible();
+    await expect.poll(() => focusedTestId(page)).toBe(at);
+    await press(page, 'Escape');
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await expect.poll(() => focusedTestId(page)).toBe('title-cast-2');
+    await shot(page, 'P2-back-to-cast-tv');
   });
 });

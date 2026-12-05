@@ -283,6 +283,48 @@ describe('TMDB', () => {
     expect(d.cast![0]!.photo).toMatch(/\/w185\/d\.jpg$/);
   });
 
+  it('cast and director carry their TMDB id: their page in one request', async () => {
+    const c = tmdb();
+    const d = await c.title('tmdb:movie:10003', signal());
+    expect(d.cast!.every((p) => typeof p.id === 'number')).toBe(true);
+    const actor = d.cast![1]!;
+    urls = [];
+    const p = await c.person(actor.id!, signal());
+    const asked = urls.filter((u) => pathOf(u).startsWith('person/'));
+    expect(asked.map(pathOf)).toEqual([`person/${actor.id}`]);
+    expect(new URL(asked[0]!).searchParams.get('append_to_response')).toBe('combined_credits,translations');
+    expect(p).toMatchObject({ id: actor.id, name: actor.name, placeOfBirth: 'Roma, Lazio, Italia' });
+    expect(p.photo).toMatch(/\/w342\//);
+    expect(p.birthday).toMatch(/^\d{4}-\d\d-\d\d$/);
+    // Known for: acting, most voted first, each title once, 20 at most; the talk show left out.
+    expect(p.knownFor.length).toBeGreaterThan(5);
+    expect(p.knownFor.length).toBeLessThanOrEqual(20);
+    expect(new Set(p.knownFor.map((t) => t.id)).size).toBe(p.knownFor.length);
+    expect(p.knownFor.some((t) => t.name === 'Late Night Mock')).toBe(false);
+    expect(p.knownFor.some((t) => t.role)).toBe(true);
+    // Every title once, newest first; a film they acted in and directed keeps the role.
+    const years = p.credits.map((t) => t.year ?? 0);
+    expect(years).toEqual(years.slice().sort((a, b) => b - a));
+    expect(new Set(p.credits.map((t) => t.id)).size).toBe(p.credits.length);
+    expect(p.credits.filter((t) => t.director).length).toBe(6);
+    expect(p.credits.length).toBe(24);
+  });
+
+  it('a person: the English biography when TMDB has none in the language; known for directing; Cinemeta has none', async () => {
+    const c = tmdb();
+    const director = (await c.title('tmdb:movie:10003', signal())).cast![0]!;
+    expect(director.director).toBe(true);
+    // Mock people with an even id have no Italian biography.
+    const even = director.id! % 2 ? director.id! + 1 : director.id!;
+    const p = await c.person(even, signal());
+    expect(p.biography).toMatch(/^EN /);
+    expect(p.knownFor[0]!.director).toBe(true);
+    const odd = await c.person(even + 1, signal());
+    expect(odd.biography).not.toMatch(/^EN /);
+    expect((await c.person(1, signal()).catch((e) => e)).status).toBe(404);
+    expect((await cinemeta().person(1, signal()).catch((e) => e)).status).toBe(404);
+  });
+
   it('series: seasons without Specials, episodes, content rating', async () => {
     patch = (p, j) =>
       p === 'tv/200003'

@@ -82,6 +82,9 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
   (`UserEntry.fav`) ↔ the account's watchlist (SIMKL: plan to watch). Only catalog ids, episode numbers, progress and times leave the device.
 - **Stremio add-ons**: a manifest is taken by what it offers (streams, subtitles, catalogs). OpenSubtitles v3 is built
   in. Subtitles of every add-on that has them are asked as a title starts, in the user's languages.
+- **People** (as ARVIO): the cast row starts with the director; a person TMDB knows opens `person` (one request:
+  `person/{id}` with `combined_credits,translations`), whose titles open their page. Cinemeta knows names only: not
+  pressable.
 - **Adult content** is hidden unless shown (optional PIN, locked at every start; always hidden on kids profiles).
 - **Hints** shown once per profile (`useHint`, `useHintToast`; settings `hints`).
 

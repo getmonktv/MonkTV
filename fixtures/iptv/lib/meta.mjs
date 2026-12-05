@@ -250,14 +250,11 @@ function addAppends(rec, append, h, imdb) {
   );
   if (set.has('credits'))
     rec.credits = {
-      cast: people(h, 6).map((name, k) => ({
-        id: 1000 + ((h + k) % 9000),
-        name,
-        character: `Ruolo ${k + 1}`,
-        order: k,
-        profile_path: img(h + 20 + k),
-      })),
-      crew: [{ id: 99, name: people(h + 9, 1)[0], job: 'Director', department: 'Directing' }],
+      cast: Array.from({ length: 6 }, (_, k) => {
+        const id = 1000 + ((h + k) % 9000);
+        return { id, name: personName(id), character: `Ruolo ${k + 1}`, order: k, profile_path: img(id) };
+      }),
+      crew: [{ id: 100 + (h % 900), name: personName(100 + (h % 900)), job: 'Director', department: 'Directing' }],
     };
   if (set.has('images'))
     rec.images = {
@@ -392,20 +389,54 @@ const PAGE_NAMES = {
 };
 
 /** A person's combined credits: 24 films and series (cast, then crew repeating 2 of them), and a talk show they
- *  appear in, the most popular of all. */
-function credits(cat) {
+ *  appear in, the most popular of all. `at` moves every title (another person). */
+function credits(cat, at = 0) {
   const cast = [];
   for (let k = 0; k < 18; k++)
     cast.push(
       k % 3 === 2
-        ? { ...seriesRow(cat, k * 2), media_type: 'tv', character: 'Lead' }
-        : { ...workRow(cat, k * 11 + 3), media_type: 'movie', character: 'Lead' },
+        ? { ...seriesRow(cat, (k * 2 + at) % cat.series.count), media_type: 'tv', character: 'Lead' }
+        : { ...workRow(cat, (k * 11 + 3 + at) % cat.vod.works), media_type: 'movie', character: `Ruolo ${k + 1}` },
     );
   cast.push({ ...tvRow(990001, 'Late Night Mock', 2020, 7), genre_ids: [10767], popularity: 999, media_type: 'tv' });
   const crew = [cast[0], cast[1]].concat(
-    Array.from({ length: 6 }, (_, k) => ({ ...workRow(cat, k * 13 + 250), media_type: 'movie', job: 'Director' })),
+    Array.from({ length: 6 }, (_, k) => ({
+      ...workRow(cat, (k * 13 + 250 + at) % cat.vod.works),
+      media_type: 'movie',
+      job: 'Director',
+    })),
   );
   return { cast, crew };
+}
+
+/** The mock's people: a cast member's id gives their name. Ids 100…999 are directors, 1000…9999 actors. */
+const personName = (id) => people(id * 7 + 3, 1)[0];
+/** A person's page as TMDB answers it. Every other person has no Italian biography (TMDB often has none): its
+ *  translations carry the English one. */
+function personRecord(cat, id, language, append) {
+  const set = new Set(String(append ?? '').split(','));
+  const it = lang(language) === 'it';
+  const director = id < 1000;
+  const en = `EN ${plot(id, 40)}`;
+  const rec = {
+    id,
+    name: personName(id),
+    biography: it ? (id % 2 ? plot(id, 40) : '') : en,
+    birthday: `${1950 + (id % 40)}-0${1 + (id % 9)}-1${id % 10}`,
+    deathday: null,
+    place_of_birth: 'Roma, Lazio, Italia',
+    profile_path: img(id),
+    known_for_department: director ? 'Directing' : 'Acting',
+  };
+  if (set.has('combined_credits')) rec.combined_credits = credits(cat, id % 97);
+  if (set.has('translations'))
+    rec.translations = {
+      translations: [
+        { iso_639_1: 'en', iso_3166_1: 'US', data: { biography: en } },
+        { iso_639_1: 'it', iso_3166_1: 'IT', data: { biography: id % 2 ? plot(id, 40) : '' } },
+      ],
+    };
+  return rec;
 }
 
 /** MDBList's public '<list>/json' (path after '/mdblist/'): refs with TMDB ids, paged by limit and offset. The one list
@@ -529,6 +560,8 @@ export function tmdb(cat, path, q) {
       json: { id: LIST_ID, name: 'Mock list', page, items, total_pages: 2, total_results: 30, item_count: 30 },
     };
   }
+  if ((m = /^person\/(\d+)$/.exec(path)) && +m[1] >= 100 && +m[1] < 10000 && +m[1] !== PAGE_IDS.person)
+    return { status: 200, json: personRecord(cat, Number(m[1]), lng, app) };
   if ((m = /^(collection|person|company|network|keyword)\/(\d+)$/.exec(path))) {
     if (Number(m[2]) !== PAGE_IDS[m[1]]) return nf;
     const json = { id: Number(m[2]), name: PAGE_NAMES[m[1]] };

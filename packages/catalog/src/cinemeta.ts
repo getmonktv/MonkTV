@@ -189,6 +189,7 @@ export function createCinemeta(language: string): Catalog {
       );
     },
     title,
+    person: (id) => Promise.reject(fail(`Cinemeta: no person ${id}`, 404)),
     async episodes(id, season, signal) {
       const imdb = imdbOf(id);
       const m = imdb ? await meta('series', imdb, signal) : undefined;

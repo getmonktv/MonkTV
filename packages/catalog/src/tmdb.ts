@@ -4,10 +4,12 @@ import { platform } from '@monktv/platform';
 import { createGet, fail, interleave, notKept } from './http';
 import type {
   Catalog,
+  Credit,
   Episode,
   MediaType,
   Option,
   Person,
+  PersonDetail,
   Row,
   RowDef,
   Season,
@@ -38,6 +40,13 @@ const DISCOVER = {
 } as const;
 /** TMDB's Talk and News genres: a person's appearances, not their work. */
 const APPEARANCES = [10767, 10763];
+const KNOWN_FOR_MAX = 20;
+/** A person's credits without their appearances (talk shows, news). */
+const worksOf = (r: { combined_credits?: { cast?: Item[]; crew?: Item[] } }): { cast: Item[]; crew: Item[] } => {
+  const c = r.combined_credits || {};
+  const work = (x: Item): boolean => !(x.genre_ids || []).some((g) => APPEARANCES.indexOf(g) >= 0);
+  return { cast: (c.cast || []).filter(work), crew: (c.crew || []).filter(work) };
+};
 
 type Kind = 'movie' | 'tv';
 type TmdbDef = Extract<RowDef, { kind: 'tmdb' }>;
@@ -61,6 +70,9 @@ interface Item {
   popularity?: number;
   genre_ids?: number[];
   genres?: { id: number; name?: string }[];
+  /** A person's credit: as whom, or which job. */
+  character?: string;
+  job?: string;
 }
 interface Page {
   results?: Item[];
@@ -123,9 +135,17 @@ interface Collection {
   name?: string;
   parts?: Item[];
 }
-interface PersonDetail {
+interface TmdbPerson {
+  id?: number;
   name?: string;
+  biography?: string;
+  birthday?: string | null;
+  deathday?: string | null;
+  place_of_birth?: string | null;
+  profile_path?: Path;
+  known_for_department?: string;
   combined_credits?: { cast?: Item[]; crew?: Item[] };
+  translations?: { translations?: { iso_639_1?: string; iso_3166_1?: string; data?: { biography?: string } }[] };
 }
 interface Providers {
   results?: {
@@ -382,13 +402,73 @@ export function createTmdb(key: string, language: string): Catalog {
       .filter((c) => c.name && (c.id === undefined || (!seen.has(c.id) && !!seen.add(c.id))))
       .slice(0, CAST_MAX)
       .map((c) => ({
+        ...(c.id ? { id: c.id } : {}),
         name: c.name as string,
         role: c.character || undefined,
         photo: img(c.profile_path, size.profile),
       }));
-    return director
-      ? [{ name: director.name as string, photo: img(director.profile_path, size.profile), director: true }, ...cast]
-      : cast;
+    const head = director && {
+      ...(director.id ? { id: director.id } : {}),
+      name: director.name as string,
+      photo: img(director.profile_path, size.profile),
+      director: true,
+    };
+    return head ? [head, ...cast] : cast;
+  }
+
+  /** A person, their best known titles and every title, from one request (their credits and the biography's
+   *  translations appended). */
+  async function person(id: number, signal: AbortSignal): Promise<PersonDetail> {
+    askGenres();
+    const r = await get<TmdbPerson>(`person/${id}?${lp}&append_to_response=combined_credits,translations`, signal);
+    if (!r.name) throw fail(`TMDB: no person ${id}`, 404);
+    const c = worksOf(r);
+    const credit = (x: Item): Credit | undefined => {
+      const t = toTitle(x, undefined, genres || {});
+      if (!t) return undefined;
+      return {
+        ...t,
+        ...(x.character ? { role: x.character } : {}),
+        ...(x.job === 'Director' ? { director: true } : {}),
+      };
+    };
+    /** Each title once: its first credit (acting, else directing, else another job). */
+    const once = (items: Item[]): Credit[] => {
+      const seen = new Map<string, Credit>();
+      for (const x of items) {
+        const t = credit(x);
+        if (t && !seen.has(t.id)) seen.set(t.id, t);
+      }
+      return Array.from(seen.values());
+    };
+    const votes = (x: Item): number => x.vote_count || 0;
+    const directed = c.crew.filter((x) => x.job === 'Director');
+    // Known for: acting, as ARVIO; behind the camera for someone known for that (or who never acted).
+    const behind = !!r.known_for_department && r.known_for_department !== 'Acting';
+    const main = (behind && c.crew.length) || !c.cast.length ? directed.concat(c.crew) : c.cast;
+    const bios = (r.translations && r.translations.translations) || [];
+    const bio = (l: string): string | undefined =>
+      bios.filter((x) => x.iso_639_1 === l && x.data && x.data.biography).map((x) => x.data!.biography)[0];
+    const biography = r.biography || bio(lang) || bio('en');
+    const all = c.cast.concat(directed, c.crew);
+    // Release dates by title id (a sort that is stable on old TVs too: each title is once in the list sorted).
+    const when = new Map<string, string>();
+    for (const x of all) {
+      const t = credit(x);
+      if (t) when.set(t.id, x.release_date || x.first_air_date || '');
+    }
+    return {
+      id,
+      name: r.name,
+      ...(r.profile_path ? { photo: img(r.profile_path, size.poster) } : {}),
+      ...(biography ? { biography } : {}),
+      ...(r.birthday ? { birthday: r.birthday } : {}),
+      ...(r.deathday ? { deathday: r.deathday } : {}),
+      ...(r.place_of_birth ? { placeOfBirth: r.place_of_birth } : {}),
+      knownFor: once(main.filter((x) => x.poster_path).sort((a, b) => votes(b) - votes(a))).slice(0, KNOWN_FOR_MAX),
+      // Undated titles (announced) last.
+      credits: once(all).sort((a, b) => (when.get(b.id) || '0').localeCompare(when.get(a.id) || '0')),
+    };
   }
 
   /** One page of titles of a TMDB page, mapped with the genre names known so far: a list by its own pages; a
@@ -412,12 +492,9 @@ export function createTmdb(key: string, language: string): Catalog {
       return { name: r.name, titles: slice(map(parts, 'movie')) };
     }
     if (def.of === 'person') {
-      const r = await get<PersonDetail>(`person/${def.id}?${lp}&append_to_response=combined_credits`, signal);
-      const c = r.combined_credits || {};
-      const works = (c.cast || [])
-        .concat(c.crew || [])
-        .filter((x) => !(x.genre_ids || []).some((g) => APPEARANCES.indexOf(g) >= 0))
-        .sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+      const r = await get<TmdbPerson>(`person/${def.id}?${lp}&append_to_response=combined_credits`, signal);
+      const c = worksOf(r);
+      const works = c.cast.concat(c.crew).sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
       // Someone who wrote and directed a film is credited twice.
       const seen = new Set<string>();
       const titles = map(works).filter(
@@ -552,6 +629,7 @@ export function createTmdb(key: string, language: string): Catalog {
         );
     },
     title,
+    person,
     async imdbRating(t, signal) {
       let imdb = t.imdb;
       if (!imdb && t.tmdb) {

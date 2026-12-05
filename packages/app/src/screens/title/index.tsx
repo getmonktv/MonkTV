@@ -31,8 +31,11 @@ import {
   Button,
   FocusGroup,
   Img,
+  MotionPressable,
+  MotionView,
   Pulse,
   RevealContext,
+  Ring,
   Row,
   Skel,
   Text,
@@ -43,6 +46,8 @@ import {
   ringRoom,
   toast,
   useLayerOpen,
+  useLift,
+  usePress,
   useShowFocus,
   type CardItem,
   type Measurable,
@@ -488,6 +493,15 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     [leave],
   );
   const noop = useCallback(() => undefined, []);
+  const onPerson = useCallback(
+    (pos: number) => {
+      const p = (latest.current.base as TitleDetail | undefined)?.cast?.[pos];
+      if (!p?.id) return;
+      leave();
+      nav.push('person', { id: p.id, name: p.name, ...(p.photo ? { photo: p.photo } : {}) });
+    },
+    [leave],
+  );
 
   const resumeShown = useMemo(() => {
     const r = target.resume;
@@ -523,14 +537,16 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     );
 
   // One array while the detail stays (the cast row is memoized); a hook, so above the guard.
-  const cast = useMemo(
-    () =>
-      (detail?.cast ?? []).slice(
-        0,
-        u.stacked ? 15 : Math.max(1, Math.floor((u.width - frame.rail - u.gutter * 2) / (castWidth(u) + u.gap))),
-      ),
-    [detail?.cast, u, frame.rail],
-  );
+  // People with a page scroll with the focus; names only (Cinemeta) are as many as fit, since the remote skips them.
+  const cast = useMemo(() => {
+    const all = detail?.cast ?? [];
+    return all.slice(
+      0,
+      u.stacked || all.some((c) => c.id)
+        ? 21
+        : Math.max(1, Math.floor((u.width - frame.rail - u.gutter * 2) / (castWidth(u) + u.gap))),
+    );
+  }, [detail?.cast, u, frame.rail]);
   if (!base) {
     return (
       <View style={{ flex: 1 }} testID="screen-title">
@@ -690,7 +706,15 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
               : null}
             {section(
               'cast',
-              <Cast u={u} t={t} cast={cast} loading={castLoading} waited={castWaited.current} images={win.cast} />,
+              <Cast
+                u={u}
+                t={t}
+                cast={cast}
+                loading={castLoading}
+                waited={castWaited.current}
+                images={win.cast}
+                onPerson={onPerson}
+              />,
               castLoading ? undefined : 'title-cast',
             )}
             {section(
@@ -790,9 +814,12 @@ function HeaderSkeleton({ frame, box }: { frame: Frame; box: HeroBox }): ReactEl
 }
 
 const castWidth = (u: Ui): number => (u.stacked ? 84 : u.px(150));
+/** Room for a focused photo's ring and growth inside the horizontal scroll view, which clips its content. */
+const castPad = (u: Ui): number => (u.stacked ? 0 : ringRoom(u) + Math.ceil(castWidth(u) * 0.03));
 
-/** The cast row; while the detail loads, circles and name bars in the same places. Not focusable (there is no person
- *  page), so the remote skips it. Memoized: the page renders again as it scrolls (its image window). */
+/** The cast row (the director first); while the detail loads, circles and name bars in the same places. A person TMDB
+ *  knows opens their page (OK on a remote, a tap); Cinemeta's names are not pressable, so the remote skips them. Left
+ *  and Right move by position. Memoized: the page renders again as it scrolls (its image window). */
 const Cast = memo(function Cast({
   u,
   t,
@@ -800,6 +827,7 @@ const Cast = memo(function Cast({
   loading,
   waited,
   images,
+  onPerson,
 }: {
   u: Ui;
   t: TitleStrings;
@@ -807,10 +835,21 @@ const Cast = memo(function Cast({
   loading: boolean;
   waited: boolean;
   images: boolean;
+  onPerson(pos: number): void;
 }): ReactElement {
   const w = castWidth(u);
-  const circle = { width: w, height: w, borderRadius: u.radius.pill, marginBottom: u.stacked ? 6 : u.px(12) };
+  const pad = castPad(u);
   const line = u.type.caption.lineHeight as number;
+  const scroll = useRef<ScrollViewInstance>(null);
+  const step = w + u.gap;
+  const onFocusPos = useCallback((pos: number) => scroll.current?.scrollTo({ x: pos * step, animated: false }), [step]);
+  const next = useCallback(
+    (dir: string, from: string) => {
+      const to = Number(from.slice('title-cast-'.length)) + (dir === 'left' ? -1 : dir === 'right' ? 1 : NaN);
+      return to >= 0 && to < cast.length && cast[to]!.id ? `title-cast-${to}` : undefined;
+    },
+    [cast],
+  );
   return (
     <>
       <Text
@@ -824,7 +863,7 @@ const Cast = memo(function Cast({
         <Pulse testID="title-cast-loading" style={{ flexDirection: 'row', paddingLeft: u.gutter, overflow: 'hidden' }}>
           {Array.from({ length: u.stacked ? 5 : 9 }, (_, k) => (
             <View key={k} style={{ width: w, marginRight: u.gap }}>
-              <Skel w={w} h={w} r={u.radius.pill} style={{ marginBottom: circle.marginBottom }} />
+              <Skel w={w} h={w} r={u.radius.pill} style={{ marginBottom: u.stacked ? 6 : u.px(12) }} />
               <View style={{ height: line, justifyContent: 'center' }}>
                 <Skel w={w} h={u.stacked ? 12 : u.px(18)} />
               </View>
@@ -836,52 +875,109 @@ const Cast = memo(function Cast({
         </Pulse>
       ) : (
         <Appear after={waited}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            scrollEnabled={u.stacked}
-            contentContainerStyle={{ paddingLeft: u.gutter, paddingRight: u.gutter }}
-          >
-            {cast.map((c, i) => (
-              <View key={`${i}${c.name}`} style={{ width: w, marginRight: u.gap }}>
-                {/* As ARVIO: the photo fades in on the stone circle; the initials are only for a person without one. */}
-                <View
-                  style={[circle, { overflow: 'hidden', backgroundColor: color.stone }]}
-                  testID={`title-cast-circle-${i}`}
-                >
-                  {c.photo ? null : (
-                    <View
-                      style={{
-                        position: 'absolute',
-                        left: 0,
-                        top: 0,
-                        right: 0,
-                        bottom: 0,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                      testID={`title-cast-initials-${i}`}
-                    >
-                      <Text variant="heading" tone="ash">
-                        {initials(c.name)}
-                      </Text>
-                    </View>
-                  )}
-                  <Img uri={c.photo} ready={images} width={w} height={w} />
-                </View>
-                <Text variant="caption" numberOfLines={2}>
-                  {c.name}
-                </Text>
-                {c.director || c.role ? (
-                  <Text variant="caption" tone="ash" numberOfLines={2}>
-                    {c.director ? t.director : c.role}
-                  </Text>
-                ) : null}
-              </View>
-            ))}
-          </ScrollView>
+          <FocusGroup focusKey="title-cast" preferred="title-cast-0" next={next}>
+            <ScrollView
+              ref={scroll}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              // The ring's room inside, and as much out, so nothing moves.
+              style={{ marginVertical: -pad }}
+              contentContainerStyle={{ paddingLeft: u.gutter, paddingRight: u.gutter, paddingVertical: pad }}
+            >
+              {cast.map((c, i) => (
+                <CastCard
+                  key={`${i}${c.name}`}
+                  u={u}
+                  t={t}
+                  person={c}
+                  pos={i}
+                  images={images}
+                  onFocusPos={onFocusPos}
+                  onPerson={onPerson}
+                />
+              ))}
+            </ScrollView>
+          </FocusGroup>
         </Appear>
       )}
     </>
+  );
+});
+
+/** One person: the photo on a stone circle (initials without one, as ARVIO), the name and the role. */
+const CastCard = memo(function CastCard({
+  u,
+  t,
+  person: c,
+  pos,
+  images,
+  onFocusPos,
+  onPerson,
+}: {
+  u: Ui;
+  t: TitleStrings;
+  person: NonNullable<TitleDetail['cast']>[number];
+  pos: number;
+  images: boolean;
+  onFocusPos(pos: number): void;
+  onPerson(pos: number): void;
+}): ReactElement {
+  const w = castWidth(u);
+  const { ref, focused, pressed, press, onPressIn, onPressOut } = usePress({
+    focusKey: `title-cast-${pos}`,
+    focusable: !!c.id,
+    onPress: () => onPerson(pos),
+    onFocus: () => onFocusPos(pos),
+  });
+  const lift = useLift(u, focused, pressed, true) as object;
+  const circle = { width: w, height: w, borderRadius: u.radius.pill };
+  return (
+    <MotionPressable
+      ref={ref}
+      onPress={c.id ? press : undefined}
+      onPressIn={c.id ? onPressIn : undefined}
+      onPressOut={c.id ? onPressOut : undefined}
+      disabled={!c.id}
+      accessibilityRole={c.id ? 'button' : undefined}
+      accessibilityLabel={c.name}
+      style={{ width: w, marginRight: u.gap }}
+      testID={`title-cast-${pos}`}
+    >
+      <MotionView style={[circle, { marginBottom: u.stacked ? 6 : u.px(12) }, lift]}>
+        <View
+          style={[circle, { overflow: 'hidden', backgroundColor: color.stone }]}
+          testID={`title-cast-circle-${pos}`}
+        >
+          {c.photo ? null : (
+            <View
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                right: 0,
+                bottom: 0,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              testID={`title-cast-initials-${pos}`}
+            >
+              <Text variant="heading" tone="ash">
+                {initials(c.name)}
+              </Text>
+            </View>
+          )}
+          <Img uri={c.photo} ready={images} width={w} height={w} />
+        </View>
+        <Ring u={u} radius={w / 2} on={focused} />
+      </MotionView>
+      <Text variant="caption" numberOfLines={2}>
+        {c.name}
+      </Text>
+      {c.director || c.role ? (
+        <Text variant="caption" tone="ash" numberOfLines={2}>
+          {c.director ? t.director : c.role}
+        </Text>
+      ) : null}
+    </MotionPressable>
   );
 });
