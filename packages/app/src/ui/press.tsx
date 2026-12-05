@@ -23,7 +23,7 @@ import {
 } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform } from '../platform';
 import { LeavingContext } from '../nav/keys';
-import { focusScrolls, useShowFocus } from './keyRest';
+import { focusScrolls, keyRest, useShowFocus } from './keyRest';
 import { useLift } from './motion';
 import { glow, motion, usePalette, useUi, veil, type Ui } from './theme';
 
@@ -299,8 +299,13 @@ export function Focusable({
   ...press
 }: FocusableProps): ReactElement {
   const u = useUi();
-  const { ref, focused, pressed, press: onPress, onPressIn, onPressOut } = usePress(press);
+  const { ref, focused, focusKey, pressed, press: onPress, onPressIn, onPressOut } = usePress(press);
   const moved = useLift(u, lift && focused, lift && pressed) as ViewStyle;
+  // A TV's pointer (LG's Magic Remote, a mouse): hovering moves the remote's focus there (docs/platforms.md).
+  const hover = useCallback(() => {
+    onHoverIn?.();
+    if (platform.isTV && keyRest.getState().pointer && press.focusable !== false) void setFocus(focusKey);
+  }, [onHoverIn, focusKey, press.focusable]);
   return (
     <MotionPressable
       ref={ref}
@@ -309,7 +314,7 @@ export function Focusable({
       onPressOut={onPressOut}
       // A held touch is the held OK's twin.
       {...(press.onLongPress ? { onLongPress: press.onLongPress, delayLongPress: motion.longPressMs } : {})}
-      onHoverIn={onHoverIn}
+      onHoverIn={hover}
       accessibilityRole={role}
       accessibilityLabel={label}
       testID={testID}

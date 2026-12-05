@@ -234,6 +234,27 @@ export function domPlatform(t: DomTarget) {
     },
     // TVs on the web engine ask (store rules); a page or the desktop window stays.
     rootBack: t.isTV ? 'ask' : 'stay',
+    ...(t.isTV && hasDom
+      ? {
+          watchPointer(h: (visible: boolean) => void): () => void {
+            let shown: boolean | undefined;
+            const tell = (v: boolean): void => {
+              if (v === shown) return;
+              shown = v;
+              h(v);
+            };
+            const move = (): void => tell(true);
+            // webOS: the Magic Remote's pointer shows on a shake or a move, hides on a key or after a rest.
+            const cursor = (e: Event): void => tell(!!(e as CustomEvent<{ visibility?: boolean }>).detail?.visibility);
+            document.addEventListener('mousemove', move, { passive: true });
+            document.addEventListener('cursorStateChange', cursor);
+            return () => {
+              document.removeEventListener('mousemove', move);
+              document.removeEventListener('cursorStateChange', cursor);
+            };
+          },
+        }
+      : {}),
     ...(t.exit ? { exit: t.exit } : {}),
     prefetchImages,
     imageCached,

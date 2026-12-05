@@ -447,6 +447,9 @@ export interface Platform {
    *  leaves (Samsung, LG and Hisense store rules); 'leave', at once (Google forbids an exit prompt; Fire TV and Apple TV
    *  leave through the system); 'stay', nothing (a web page or the desktop window). */
   readonly rootBack: 'ask' | 'leave' | 'stay';
+  /** TVs on the web engine with a pointer (LG's Magic Remote, a mouse on a Samsung, VIDAA's browser): `true` when it
+   *  moves or shows, `false` when it hides (webOS `cursorStateChange`). Absent elsewhere. Returns an unsubscribe. */
+  watchPointer?(h: (visible: boolean) => void): () => void;
   /** Leaves the app now (the exit dialog's Exit); absent where an app cannot quit itself. */
   exit?(): void;
   /** Loads images into this device's image cache, so a Picture of the same URL shows at once. Fire and forget,

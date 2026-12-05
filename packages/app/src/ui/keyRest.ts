@@ -8,10 +8,12 @@ import { motion } from './theme';
 
 /** `held`: a key came before the rest after the one before (a held key or a quick run): scrolls snap instead of
  *  gliding, so the focus never waits for a glide. */
-export const keyRest = createStore<{ resting: boolean; keys: boolean; held: boolean }>(() => ({
+export const keyRest = createStore<{ resting: boolean; keys: boolean; held: boolean; pointer: boolean }>(() => ({
   resting: true,
   keys: false,
   held: false,
+  /** A TV's pointer shows (LG's Magic Remote, a mouse): hover moves the focus and nothing scrolls by itself. */
+  pointer: false,
 }));
 
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -31,6 +33,8 @@ function wait(ms: number): void {
 const LATE_MS = 20;
 
 function notePress(): void {
+  // A key hides a TV's pointer (webOS does so itself): the remote's focus model again.
+  if (keyRest.getState().pointer) keyRest.setState({ pointer: false });
   const s = keyRest.getState();
   if (!s.resting && !s.held) keyRest.setState({ held: true });
   else if (!s.keys || s.resting) keyRest.setState({ keys: true, resting: false });
@@ -45,6 +49,7 @@ export function startKeyRest(): void {
   platform.watchKeys((e) => {
     if (e.type === 'down') notePress();
   });
+  platform.watchPointer?.((visible) => keyRest.setState({ pointer: visible }));
 }
 
 /** Runs `fn` now while the keys rest (always on touch and mouse: they never end the rest), else once at the next rest.
@@ -65,7 +70,9 @@ export function atRest(fn: () => void): () => void {
 /** Whether a focus move may scroll its page or list to it: on a TV, or once a key was used. A finger or a mouse scrolls
  *  by itself; a focus set by code there (the one restored when a sheet closes, a list that grows) must never move it. */
 export function focusScrolls(): boolean {
-  return platform.isTV || keyRest.getState().keys;
+  const s = keyRest.getState();
+  // A TV's pointer moves the focus by hovering: the page stays under it.
+  return !s.pointer && (platform.isTV || s.keys);
 }
 
 /** Whether to draw the focus: always on a TV, elsewhere once a key was used (touch and mouse never see a ring). */
