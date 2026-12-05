@@ -47,12 +47,22 @@ const load = async () => {
   return import('../src/native/youtube');
 };
 
-/** A fetch that answers in order and records each request, and whether one started before the last ended. */
-function fakeFetch(answers: Array<{ status?: number; json?: unknown } | 'throw' | 'hang'>) {
+/** The service worker's data, trimmed to the guest session's visitor id. */
+const SW = `)]}'\n[["data",null,[[[null,null,null,null,null,null,null,null,null,null,null,null,null,"VID"]],"key"]]]`;
+
+/** A fetch that answers the player requests in order and records them (`calls`), and whether one started before the
+ *  last ended. The guest session's requests are answered with `sw` (a status: that HTTP error) and recorded apart. */
+function fakeFetch(answers: Array<{ status?: number; json?: unknown } | 'throw' | 'hang'>, sw: string | number = SW) {
   const calls: Array<{ url: string; init: RequestInit }> = [];
+  const sessions: string[] = [];
   let open = 0;
   let overlapped = false;
   const fetch = vi.fn((url: string, init: RequestInit) => {
+    if (url.includes('sw.js_data')) {
+      sessions.push(url);
+      const s = typeof sw === 'number' ? sw : 200;
+      return Promise.resolve({ ok: s === 200, status: s, text: async () => sw } as unknown as Response);
+    }
     calls.push({ url, init });
     if (open) overlapped = true;
     open++;
@@ -71,7 +81,7 @@ function fakeFetch(answers: Array<{ status?: number; json?: unknown } | 'throw' 
       done({ ok: s >= 200 && s < 300, status: s, json: async () => a.json } as unknown as Response),
     );
   });
-  return { fetch: fetch as unknown as typeof globalThis.fetch, calls, overlapped: () => overlapped };
+  return { fetch: fetch as unknown as typeof globalThis.fetch, calls, sessions, overlapped: () => overlapped };
 }
 /** A signal nobody aborts. */
 const live = () => new AbortController().signal;
@@ -100,33 +110,64 @@ describe('pick', () => {
   });
 });
 
+describe('visitor', () => {
+  it("the guest session's visitor id, or nothing", async () => {
+    const { visitor } = await load();
+    expect(visitor(SW)).toBe('VID');
+    expect(visitor(')]}\'\n[]')).toBeUndefined();
+    expect(visitor('<html>')).toBeUndefined();
+  });
+});
+
 describe('resolve', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('asks the iOS app first: one POST to the player API, nothing else', async () => {
+  it("a guest session first, then the visionOS app with its visitor id: one POST to the player API", async () => {
     const { resolve } = await load();
     const f = fakeFetch([{ json: IOS_OK }]);
     expect(await resolve('aaaaaaaaaaa', f.fetch, live(), 0)).toEqual({ url: HLS, hls: true });
+    expect(f.sessions).toEqual(['https://www.youtube.com/sw.js_data?hl=en']);
     expect(f.calls).toHaveLength(1);
     const c = f.calls[0]!;
     expect(c.url).toBe('https://www.youtube.com/youtubei/v1/player?prettyPrint=false');
     expect(c.init.method).toBe('POST');
-    expect(header(c, 'X-YouTube-Client-Name')).toBe('5');
-    expect(body(c)).toMatchObject({ videoId: 'aaaaaaaaaaa', context: { client: { clientName: 'IOS' } } });
+    expect(header(c, 'X-YouTube-Client-Name')).toBe('101');
+    expect(header(c, 'X-Goog-Visitor-Id')).toBe('VID');
+    expect(body(c)).toMatchObject({
+      videoId: 'aaaaaaaaaaa',
+      context: { client: { clientName: 'VISIONOS', visitorData: 'VID' } },
+    });
   });
 
-  it('no stream from the iOS app: the Quest app next, after the first answered', async () => {
+  it('the session is kept 6 hours; one that failed is asked again after a minute, the apps asked without it', async () => {
     const { resolve } = await load();
-    const f = fakeFetch([{ json: status('LOGIN_REQUIRED') }, { json: VR_OK }]);
+    const f = fakeFetch([{ json: IOS_OK }, { json: IOS_OK }], 503);
+    await resolve('aaaaaaaaaaa', f.fetch, live(), 0);
+    expect(header(f.calls[0]!, 'X-Goog-Visitor-Id')).toBeUndefined();
+    expect(body(f.calls[0]!).context.client.visitorData).toBeUndefined();
+    await resolve('bbbbbbbbbbb', f.fetch, live(), 60_000);
+    expect(f.sessions).toHaveLength(2);
+    const g = fakeFetch([{ json: IOS_OK }, { json: IOS_OK }, { json: IOS_OK }]);
+    const { resolve: again } = await load();
+    await again('aaaaaaaaaaa', g.fetch, live(), 0);
+    await again('bbbbbbbbbbb', g.fetch, live(), 6 * 3_600_000 - 1);
+    expect(g.sessions).toHaveLength(1);
+    await again('ccccccccccc', g.fetch, live(), 6 * 3_600_000);
+    expect(g.sessions).toHaveLength(2);
+  });
+
+  it('no stream from the visionOS app: the iOS app, then the Quest app, each after the last answered', async () => {
+    const { resolve } = await load();
+    const f = fakeFetch([{ json: status('LOGIN_REQUIRED') }, { json: status('OK') }, { json: VR_OK }]);
     expect(await resolve('aaaaaaaaaaa', f.fetch, live(), 0)).toEqual({ url: MP4, hls: false });
-    expect(f.calls.map((c) => body(c).context.client.clientName)).toEqual(['IOS', 'ANDROID_VR']);
+    expect(f.calls.map((c) => body(c).context.client.clientName)).toEqual(['VISIONOS', 'IOS', 'ANDROID_VR']);
     expect(f.overlapped()).toBe(false);
   });
 
   it('an HTTP error, a network error or a silent server: the next client', async () => {
     const { resolve, OTHER } = await load();
-    const f = fakeFetch([{ status: 500 }, 'throw']);
+    const f = fakeFetch([{ status: 500 }, 'throw', { status: 403 }]);
     expect(await resolve('aaaaaaaaaaa', f.fetch, live(), 0)).toEqual({ error: OTHER });
     const g = fakeFetch(['hang', { json: VR_OK }]);
     const got = resolve('bbbbbbbbbbb', g.fetch, live(), 0);
@@ -136,13 +177,11 @@ describe('resolve', () => {
     expect(g.overlapped()).toBe(false);
   });
 
-  it('UNPLAYABLE or ERROR from the iOS app: the Quest app is still asked', async () => {
+  it('UNPLAYABLE or ERROR from an app: the next is still asked', async () => {
     const { resolve } = await load();
-    const f = fakeFetch([{ json: status('UNPLAYABLE') }, { json: VR_OK }]);
+    const f = fakeFetch([{ json: status('UNPLAYABLE') }, { json: status('ERROR') }, { json: VR_OK }]);
     expect(await resolve('aaaaaaaaaaa', f.fetch, live(), 0)).toEqual({ url: MP4, hls: false });
-    const g = fakeFetch([{ json: status('ERROR') }, { json: VR_OK }]);
-    expect(await resolve('bbbbbbbbbbb', g.fetch, live(), 0)).toEqual({ url: MP4, hls: false });
-    expect(g.calls.map((c) => body(c).context.client.clientName)).toEqual(['IOS', 'ANDROID_VR']);
+    expect(f.calls.map((c) => body(c).context.client.clientName)).toEqual(['VISIONOS', 'IOS', 'ANDROID_VR']);
   });
 
   it('aborted: the request in flight is cancelled, no other client is asked, nothing is kept', async () => {
@@ -166,9 +205,14 @@ describe('resolve', () => {
     const { resolve } = await load();
     const ctl = new AbortController();
     const f = fakeFetch([{ status: 429 }, { json: IOS_OK }]);
-    const got = resolve('aaaaaaaaaaa', f.fetch, ctl.signal, 0);
-    ctl.abort();
-    await got;
+    // Aborted once the player API was asked, before its 429 is read.
+    const fetch = ((url: string, init: RequestInit) => {
+      const r = f.fetch(url, init);
+      if (!url.includes('sw.js_data')) ctl.abort();
+      return r;
+    }) as typeof globalThis.fetch;
+    await resolve('aaaaaaaaaaa', fetch, ctl.signal, 0);
+    expect(f.calls).toHaveLength(1);
     expect(await resolve('aaaaaaaaaaa', f.fetch, live(), 1)).toEqual({ url: HLS, hls: true });
   });
 

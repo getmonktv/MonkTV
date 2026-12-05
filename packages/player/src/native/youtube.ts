@@ -1,7 +1,9 @@
 // A trailer's stream without YouTube's player, as ARVIO's and Nuvio's previews get it: InnerTube's player API answers
-// YouTube's own apps with playable URLs. The iOS app's answer has an HLS master (video and sound together: AVPlayer and
-// Media3 play it as is); the Quest app's has a progressive MP4 (360p, sound included). Nothing else: separate video
-// and audio tracks would need a player that merges them.
+// YouTube's own apps with playable URLs. The visionOS and iOS apps' answers can have an HLS master (AVPlayer and Media3
+// play it as is); the Quest app's has a progressive MP4 (360p, sound included). Nothing else: separate video and audio
+// tracks would need a player that merges them. Since Dec 2026 YouTube answers most apps with a bot check unless the
+// request carries a guest session's visitor id (ARVIO's YouTubeExtractor.kt does the same): it is asked once, from the
+// service worker's data, and kept for 6 hours.
 // This breaks YouTube's terms of service. The owner chose it for the builds he installs himself (Dec 2026); store
 // builds leave this file out (MONKTV_TRAILER_EMBED=1, docs/handoff.md) and play YouTube's embedded player.
 // One request at a time, a client after a failed one; the stream is never probed: the player's own first request is
@@ -20,6 +22,18 @@ interface Client {
   client: Record<string, string | number>;
 }
 const CLIENTS: Client[] = [
+  {
+    id: 101,
+    ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
+    client: {
+      clientName: 'VISIONOS',
+      clientVersion: '1.02',
+      deviceMake: 'Apple',
+      deviceModel: 'RealityDevice17,1',
+      osName: 'visionOS',
+      osVersion: '26.5.23O471',
+    },
+  },
   {
     id: 5,
     ua: 'com.google.ios.youtube/20.10.1 (iPhone16,2; U; CPU iOS 17_4 like Mac OS X)',
@@ -47,6 +61,10 @@ const CLIENTS: Client[] = [
   },
 ];
 const API = 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false';
+const SESSION = 'https://www.youtube.com/sw.js_data?hl=en';
+/** A guest session lasts for hours; one that could not be had is asked again after a minute (as ARVIO). */
+const SESSION_MS = 6 * 60 * 60_000;
+const SESSION_RETRY_MS = 60_000;
 /** Per request (the runner's 15 s limit covers the whole load). */
 const REQUEST_MS = 5000;
 /** The URLs last for hours; a short cache serves a title opened again. Dropped when the player fails on one. */
@@ -78,7 +96,21 @@ export function pick(json: unknown): Answer {
   return best ? { url: best.url!, hls: false } : { error: OTHER };
 }
 
+/** The visitor id in the service worker's data (`)]}'` then JSON: [0][2][0][0][13]). */
+export function visitor(text: string): string | undefined {
+  try {
+    const v = [0, 2, 0, 0, 13].reduce<unknown>(
+      (a, i) => (Array.isArray(a) ? a[i] : undefined),
+      JSON.parse(text.replace(/^\s*\)\]\}'/, '')),
+    );
+    return typeof v === 'string' && v ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const kept = new Map<string, { answer: Answer; at: number }>();
+let session: { id: string | undefined; at: number } | undefined;
 let pausedUntil = 0;
 let pause = 0;
 
@@ -99,9 +131,14 @@ export async function resolve(
   if (k && now - k.at < KEEP_MS) return k.answer;
   if (k) kept.delete(id); // expired
   if (now < pausedUntil) return { error: OTHER };
+  if (!session || now - session.at >= (session.id ? SESSION_MS : SESSION_RETRY_MS)) {
+    const v = await guest(fetch, signal);
+    if (signal.aborted) return { error: OTHER };
+    session = { id: v, at: now };
+  }
   for (const c of CLIENTS) {
     if (signal.aborted) break;
-    const got = await ask(c, id, fetch, signal);
+    const got = await ask(c, id, session.id, fetch, signal);
     if (signal.aborted) break;
     if (got === 429) {
       pause = Math.min(pause ? pause * 2 : PAUSE_MS, PAUSE_MAX);
@@ -117,13 +154,45 @@ export async function resolve(
   return { error: OTHER };
 }
 
-async function ask(c: Client, id: string, fetch: typeof globalThis.fetch, signal: AbortSignal): Promise<Answer | 429> {
+/** One request with the 5 s limit, cancelled with `signal`; undefined on any failure. */
+async function request<T>(
+  fetch: typeof globalThis.fetch,
+  signal: AbortSignal,
+  url: string,
+  init: RequestInit,
+  read: (r: Response) => Promise<T>,
+): Promise<T | undefined> {
   const abort = new AbortController();
   const t = setTimeout(() => abort.abort(), REQUEST_MS);
   const cancel = () => abort.abort();
   signal.addEventListener('abort', cancel);
   try {
-    const r = await fetch(API, {
+    return await read(await fetch(url, { ...init, signal: abort.signal }));
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(t);
+    signal.removeEventListener('abort', cancel);
+  }
+}
+
+const guest = (fetch: typeof globalThis.fetch, signal: AbortSignal) =>
+  request(fetch, signal, SESSION, { headers: { 'User-Agent': CLIENTS[0]!.ua } }, async (r) =>
+    r.ok ? visitor(await r.text()) : undefined,
+  );
+
+async function ask(
+  c: Client,
+  id: string,
+  visitorId: string | undefined,
+  fetch: typeof globalThis.fetch,
+  signal: AbortSignal,
+): Promise<Answer | 429> {
+  const got = await request(
+    fetch,
+    signal,
+    API,
+    {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -131,22 +200,18 @@ async function ask(c: Client, id: string, fetch: typeof globalThis.fetch, signal
         'X-YouTube-Client-Name': String(c.id),
         'X-YouTube-Client-Version': String(c.client.clientVersion),
         Origin: 'https://www.youtube.com',
+        ...(visitorId ? { 'X-Goog-Visitor-Id': visitorId } : {}),
       },
       body: JSON.stringify({
         videoId: id,
         contentCheckOk: true,
         racyCheckOk: true,
-        context: { client: { ...c.client, hl: 'en', gl: 'US' } },
+        context: {
+          client: { ...c.client, hl: 'en', gl: 'US', userAgent: c.ua, ...(visitorId ? { visitorData: visitorId } : {}) },
+        },
       }),
-      signal: abort.signal,
-    });
-    if (r.status === 429) return 429;
-    if (!r.ok) return { error: OTHER };
-    return pick(await r.json());
-  } catch {
-    return { error: OTHER };
-  } finally {
-    clearTimeout(t);
-    signal.removeEventListener('abort', cancel);
-  }
+    },
+    async (r): Promise<Answer | 429> => (r.status === 429 ? 429 : r.ok ? pick(await r.json()) : { error: OTHER }),
+  );
+  return got ?? { error: OTHER };
 }
