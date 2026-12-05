@@ -1,5 +1,5 @@
 // Trakt and SIMKL accounts as a user meets them: Settings › Accounts, the code and its QR code, the user confirming on
-// another device, the account's watchlist on My list and its paused film on Continue watching, what plays scrobbled,
+// another device, the account's watchlist on Home's Watchlist row and its paused film on Continue watching, what plays scrobbled,
 // disconnecting. Offline: both services answer from tests/trackers-mock (helpers.ts).
 import { expect, test } from '@playwright/test';
 import {
@@ -39,7 +39,7 @@ test.beforeEach(async () => {
   await fetch(`${trackers()}/__reset`);
 });
 
-test('A1. keys: Trakt by its code, its watchlist on My list, its paused film on Continue watching', async ({
+test('A1. keys: Trakt by its code, its watchlist on Home’s Watchlist row, its paused film on Continue watching', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -81,7 +81,7 @@ test('A1. keys: Trakt by its code, its watchlist on My list, its paused film on 
   await expect(page.getByTestId('row-list')).toContainText(listed!.title, { timeout: 15_000 });
   await expect(page.getByTestId('row-continue')).toContainText(paused!.title);
   await expect(page.getByTestId('row-continue')).toContainText('min left');
-  // Down to Continue watching, then My list.
+  // Down to Continue watching, then the Watchlist.
   await press(page, 'ArrowDown', 1, 500);
   await expect.poll(() => focusedTestId(page)).toBe('card-home-continue-0');
   await shot(page, 'accounts-tv-home-continue');

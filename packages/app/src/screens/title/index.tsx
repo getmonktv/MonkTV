@@ -50,6 +50,7 @@ import {
 } from '../../ui';
 import { useFrame, useInitialFocus, type Frame, type ScreenProps } from '../../shell/screen';
 import { openSettings } from '../../shell/sections';
+import { useWatchlist } from '../../shell/watchlist';
 import { Episodes, episodeRowHeight, seasonBarHeight, type EpisodeMark } from './Episodes';
 import { Header, type TrailerAction } from './Header';
 import {
@@ -445,10 +446,11 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     if (b) user.setWatched(b.id, !user.get(b.id)?.watched, { title: b });
   }, []);
   const fav = !!entries[id]?.fav;
+  const toggleWatchlist = useWatchlist();
   const onFav = useCallback(() => {
     const b = latest.current.base;
-    if (b) user.toggleFavourite(b.id, { title: b });
-  }, []);
+    if (b) toggleWatchlist(b);
+  }, [toggleWatchlist]);
   const onEpisodePlay = useCallback((ep: EpisodeRef) => play(ep), [play]);
   const onEpisodeWatched = useCallback((ep: EpisodeRef) => {
     const b = latest.current.base;

@@ -37,7 +37,7 @@ const strings = {
   },
   it: {
     intro:
-      'Tieni allineati con il tuo account la lista, cosa hai visto e dove ti sei fermato. Si inviano solo gli id del catalogo e i progressi: mai le tue fonti.',
+      'Tieni allineati con il tuo account la lista Da vedere, cosa hai visto e dove ti sei fermato. Si inviano solo gli id del catalogo e i progressi: mai le tue fonti.',
     notConnected: 'Non collegato',
     signInAgain: 'Accedi di nuovo',
     syncFailed: 'Ultima sincronizzazione non riuscita',

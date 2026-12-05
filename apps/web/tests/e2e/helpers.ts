@@ -490,3 +490,19 @@ export async function aMovieName(): Promise<string> {
   ).json()) as { results: { title: string }[] };
   return r.results[0]!.title;
 }
+
+/** A finger held on an element for `ms` (the touches are dispatched: Playwright only taps). */
+export async function holdTouch(page: Page, testId: string, ms = 800): Promise<void> {
+  const el = page.getByTestId(testId);
+  const box = (await el.boundingBox())!;
+  const t = { identifier: 1, clientX: box.x + box.width / 2, clientY: box.y + box.height / 3 };
+  await el.dispatchEvent('touchstart', { touches: [t], targetTouches: [t], changedTouches: [t] });
+  await page.waitForTimeout(ms);
+  await el.dispatchEvent('touchend', { touches: [], targetTouches: [], changedTouches: [t] });
+}
+/** OK held like a remote's: down, `ms`, up. */
+export async function holdOk(page: Page, ms = 800): Promise<void> {
+  await page.keyboard.down('Enter');
+  await page.waitForTimeout(ms);
+  await page.keyboard.up('Enter');
+}

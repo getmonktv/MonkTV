@@ -70,7 +70,7 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
   `offline` → stop and tell the user. Never "not found" for a source that could not search; say which. A candidate is
   sure with the same TMDB id and title or year (titles from every TMDB translation).
 - **Profiles** (`state/profiles.ts`, kv `app:profiles`, device only, up to 6): everything is per profile (progress,
-  favourites, searches, settings via `settingsKey`, accounts, own sources) except global sources (an entry with no
+  Watchlist, searches, settings via `settingsKey`, accounts, own sources) except global sources (an entry with no
   `owner`; each profile keeps its order in `app:sources:order`). Profile `main` keeps the single user's keys; others use
   `<key>:<id>`. A new device or profile starts with the guided setup (`screens/settings/Setup.tsx`, `Profile.setup`).
 - **User state** is keyed by title or episode (`tmdb:movie:603`, `tmdb:tv:1399:2:5`) or channel (`live:<source>:<id>`),
@@ -78,8 +78,8 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
   (`next`), looked up once; Continue watching shows it once its air date has come.
 - **Accounts** (Trakt, SIMKL; shown only when the build has their keys): device-code login, tokens per profile in
   secrets. A sync first asks what moved (`last_activities` / `activities`) and stops if nothing did; SIMKL is read
-  incrementally (`date_from`), never whole libraries. Three-way merge against the last synced state; favourites ↔
-  watchlist (SIMKL: plan to watch). Only catalog ids, episode numbers, progress and times leave the device.
+  incrementally (`date_from`), never whole libraries. Three-way merge against the last synced state; the Watchlist
+  (`UserEntry.fav`) ↔ the account's watchlist (SIMKL: plan to watch). Only catalog ids, episode numbers, progress and times leave the device.
 - **Stremio add-ons**: a manifest is taken by what it offers (streams, subtitles, catalogs). OpenSubtitles v3 is built
   in. Subtitles of every add-on that has them are asked as a title starts, in the user's languages.
 - **Adult content** is hidden unless shown (optional PIN, locked at every start; always hidden on kids profiles).

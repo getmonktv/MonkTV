@@ -24,8 +24,8 @@ export type IconName =
   | 'rewind'
   | 'forward'
   | 'tracks'
-  | 'heart'
-  | 'heart-on'
+  | 'bookmark'
+  | 'bookmark-on'
   | 'star'
   | 'star-on'
   | 'refresh'
@@ -56,7 +56,7 @@ export type IconName =
   | 'phone'
   | 'profile';
 
-const HEART = 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z';
+const BOOKMARK = 'M7 3.5h10a1 1 0 0 1 1 1V20l-6-4.2L6 20V4.5a1 1 0 0 1 1-1z';
 const STAR = 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z';
 const EYE = 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z';
 
@@ -183,10 +183,10 @@ function shapes(name: IconName, c: string): ReactElement {
           <Path d="M7 12.5h3M13 12.5h4M7 15.5h6M15.5 15.5h1.5" />
         </>
       );
-    case 'heart':
-      return <Path d={HEART} />;
-    case 'heart-on':
-      return <Path d={HEART} fill={c} />;
+    case 'bookmark':
+      return <Path d={BOOKMARK} />;
+    case 'bookmark-on':
+      return <Path d={BOOKMARK} fill={c} />;
     case 'star':
       return <Path d={STAR} />;
     case 'star-on':

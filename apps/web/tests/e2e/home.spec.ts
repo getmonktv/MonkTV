@@ -7,6 +7,8 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   focusedTestId,
   getKv,
+  holdOk,
+  holdTouch,
   mock,
   openApp,
   openSection,
@@ -106,22 +108,6 @@ async function seedTwo(page: Page): Promise<{ series: string; film: string }> {
   ]);
   return { series, film: m.title };
 }
-/** A finger held on an element for `ms` (the touches are dispatched: Playwright only taps). */
-async function holdTouch(page: Page, testId: string, ms = 800): Promise<void> {
-  const el = page.getByTestId(testId);
-  const box = (await el.boundingBox())!;
-  const t = { identifier: 1, clientX: box.x + box.width / 2, clientY: box.y + box.height / 3 };
-  await el.dispatchEvent('touchstart', { touches: [t], targetTouches: [t], changedTouches: [t] });
-  await page.waitForTimeout(ms);
-  await el.dispatchEvent('touchend', { touches: [], targetTouches: [], changedTouches: [t] });
-}
-/** OK held like a remote's: down, `ms`, up. */
-async function holdOk(page: Page, ms = 800): Promise<void> {
-  await page.keyboard.down('Enter');
-  await page.waitForTimeout(ms);
-  await page.keyboard.up('Enter');
-}
-
 /** The seeded logo draws (the other logos of the offline catalog fail, so names show). */
 async function logoArt(page: Page): Promise<void> {
   await page.context().route('https://image.tmdb.org/t/p/w500/seeded-logo.png', (r) =>
@@ -215,7 +201,7 @@ test.describe('phone', () => {
     await shot(page, 'H2-row-form');
     await page.getByTestId('row-go').click();
     await expect(page.getByTestId('settings-home')).toBeVisible();
-    // After the own rows: Continue watching, My list, Favourite channels.
+    // After the own rows: Continue watching, Watchlist, Favourite channels.
     await expect(page.getByTestId('home-row-3')).toContainText('Commedia');
     await expect(page.getByTestId('home-row-3')).toContainText('Yours');
     await page.getByTestId('menu-home').click();

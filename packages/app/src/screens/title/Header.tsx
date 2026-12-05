@@ -188,8 +188,8 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
               />
             ) : null}
             <Tile
-              icon={fav ? 'heart-on' : 'heart'}
-              label={fav ? t.favourite : t.addFavourite}
+              icon={fav ? 'bookmark-on' : 'bookmark'}
+              label={fav ? t.inWatchlist : t.addWatchlist}
               on={fav}
               focusKey="title-fav"
               onPress={p.onFav}
@@ -288,9 +288,9 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
         ) : null}
         {gap}
         <Button
-          icon={fav ? 'heart-on' : 'heart'}
+          icon={fav ? 'bookmark-on' : 'bookmark'}
           selected={fav}
-          label={fav ? t.favourite : t.addFavourite}
+          label={fav ? t.inWatchlist : t.addWatchlist}
           focusKey="title-fav"
           onPress={p.onFav}
           testID="title-fav"
