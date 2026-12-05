@@ -316,6 +316,35 @@ function addAppends(rec, append, h, imdb) {
   if (set.has('alternative_titles') && rec.name)
     rec.alternative_titles = { results: [{ iso_3166_1: 'ES', title: `Otra ${rec.name}`, type: '' }] };
   if (set.has('videos')) rec.videos = { results: videosOf(h) };
+  if (set.has('watch/providers')) rec['watch/providers'] = { results: watchOf(h) };
+}
+
+const offer = (provider_id, provider_name, logo, display_priority) => ({
+  provider_id,
+  provider_name,
+  logo_path: `/${logo}.jpg`,
+  display_priority,
+});
+/** Where a title streams, by region, as TMDB relays JustWatch: in Italy three subscriptions (out of order), a free
+ *  service, one with ads and a store; in the US two. Every 4th title only rents in Italy; every 4th + 1 streams nowhere. */
+function watchOf(h) {
+  if (h % 4 === 1) return {};
+  const rent = { rent: [offer(2, 'Apple TV', 'appletv', 4)], buy: [offer(2, 'Apple TV', 'appletv', 4)] };
+  if (h % 4 === 0) return { IT: rent };
+  return {
+    IT: {
+      link: 'https://www.themoviedb.org/movie/0/watch?locale=IT',
+      flatrate: [
+        offer(337, 'Disney Plus', 'disney', 3),
+        offer(8, 'Netflix', 'netflix', 1),
+        offer(119, 'Amazon Prime Video', 'prime', 2),
+      ],
+      free: [offer(222, 'Rai Play', 'raiplay', 9)],
+      ads: [offer(1796, 'Netflix basic with Ads', 'netflixads', 4)],
+      ...rent,
+    },
+    US: { flatrate: [offer(15, 'Hulu', 'hulu', 6), offer(8, 'Netflix', 'netflix', 1)] },
+  };
 }
 
 /** YouTube ids that look real and are not ('mk' + 9 characters). */
@@ -584,7 +613,9 @@ export function tmdb(cat, path, q) {
   if ((m = /^discover\/(movie|tv)$/.exec(path))) {
     const page = Math.max(1, Number(q.get('page')) || 1);
     // A company, a network or a keyword starts its titles elsewhere; so does each genre.
-    const by = Number(q.get('with_companies') || q.get('with_networks') || q.get('with_keywords') || q.get('with_watch_providers') || 0);
+    const by = Number(
+      q.get('with_companies') || q.get('with_networks') || q.get('with_keywords') || q.get('with_watch_providers') || 0,
+    );
     const g = by ? 9 + (by % 7) : Math.max(0, GENRE_IDS.indexOf(Number(q.get('with_genres'))));
     const results =
       m[1] === 'movie'

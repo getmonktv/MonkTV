@@ -90,6 +90,9 @@ export interface TitleDetail extends Title {
   cast?: Person[];
   /** More like this: TMDB's recommendations, else its similar titles (as ARVIO). */
   similar?: Title[];
+  /** Where it streams in the catalog's region (`region`), as JustWatch reports it through TMDB: subscriptions, then
+   *  free, then with ads, best known first, at most 4. Absent when it streams nowhere there. */
+  streams?: Option[];
   /** YouTube video ids of the title's trailers, best first (at most 3): in the catalog's language, then English.
    *  Played only through YouTube's embedded player (`@monktv/player` Trailer). */
   trailers?: string[];
@@ -126,7 +129,8 @@ export interface Row {
 }
 
 export interface Catalog {
-  /** Attribution required by the provider's terms, in the catalog's language, shown in Settings. */
+  /** Attribution required by the provider's terms (TMDB's, and JustWatch's for where titles stream), in the catalog's
+   *  language, shown in Settings. */
   readonly attribution: string;
   /** Resolves once the store was read (at once without a store). Rows answer `cached()` from then on. Never rejects. */
   ready(): Promise<void>;

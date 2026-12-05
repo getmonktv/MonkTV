@@ -19,9 +19,11 @@ import type {
 
 /** TMDB's terms ask for this notice; in Italian for Italian, else in English. */
 const ATTRIBUTION = {
-  en: 'This product uses the TMDB API but is not endorsed or certified by TMDB.',
-  it: "Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB.",
+  en: 'This product uses the TMDB API but is not endorsed or certified by TMDB. Where titles stream: data from JustWatch.',
+  it: "Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB. Dove si guardano i titoli: dati di JustWatch.",
 };
+/** Provider logos a title page shows at most. */
+const STREAMS_MAX = 4;
 const API = 'https://api.themoviedb.org/3/';
 const MDBLIST = 'https://mdblist.com/';
 const IMG = 'https://image.tmdb.org/t/p/';
@@ -136,6 +138,13 @@ interface Detail extends Item {
   content_ratings?: { results?: { iso_3166_1?: string; rating?: string }[] };
   seasons?: { season_number: number; name?: string; episode_count?: number; poster_path?: Path }[];
   videos?: { results?: Video[] };
+  'watch/providers'?: { results?: Record<string, Partial<Record<'flatrate' | 'free' | 'ads', WatchOffer[]>>> };
+}
+interface WatchOffer {
+  provider_id: number;
+  provider_name?: string;
+  logo_path?: Path;
+  display_priority?: number;
 }
 interface SeasonDetail {
   episodes?: {
@@ -360,7 +369,7 @@ export function createTmdb(key: string, language: string): Catalog {
     const [kind, n] = await resolve(id, signal);
     const type = typeOf(kind);
     const d = await get<Detail>(
-      `${kind}/${n}?${lp}&append_to_response=external_ids,credits,recommendations,similar,images,translations,videos,` +
+      `${kind}/${n}?${lp}&append_to_response=external_ids,credits,recommendations,similar,images,translations,videos,watch/providers,` +
         `${kind === 'movie' ? 'release_dates' : 'content_ratings'}&include_image_language=${lang},en,null` +
         `&include_video_language=${lang === 'en' ? 'en' : `${lang},en`},null`,
       signal,
@@ -418,11 +427,32 @@ export function createTmdb(key: string, language: string): Catalog {
       certification: certification(d, country),
       seasons: kind === 'tv' ? (numbered.length ? numbered : seasons) : undefined,
       cast: castOf(d),
+      ...streamsOf(d),
       similar: (recommended.length ? recommended : (d.similar && d.similar.results) || [])
         .map((x) => toTitle(x, type, {}))
         .filter(isTitle),
       ...(trailers.length ? { trailers } : {}),
     };
+  }
+
+  /** Where the title streams in the region: subscriptions, then free, then with ads, each by priority; at most 4. */
+  function streamsOf(d: Detail): { streams?: Option[] } {
+    const r = (d['watch/providers'] && d['watch/providers'].results && d['watch/providers'].results[watch]) || {};
+    const seen = new Set<number>();
+    const out: Option[] = [];
+    for (const kind of ['flatrate', 'free', 'ads'] as const)
+      for (const p of (r[kind] || [])
+        .slice()
+        .sort((a, b) => (a.display_priority ?? Infinity) - (b.display_priority ?? Infinity)))
+        if (p.provider_name && !seen.has(p.provider_id) && out.length < STREAMS_MAX) {
+          seen.add(p.provider_id);
+          out.push({
+            id: p.provider_id,
+            name: p.provider_name,
+            ...(p.logo_path ? { logo: IMG + (small ? 'w92' : 'w154') + p.logo_path } : {}),
+          });
+        }
+    return out.length ? { streams: out } : {};
   }
 
   /** The director first (as ARVIO), then the cast, each person once. */

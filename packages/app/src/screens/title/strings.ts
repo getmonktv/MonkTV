@@ -26,6 +26,8 @@ export interface TitleStrings {
   watched: string;
   addWatchlist: string;
   inWatchlist: string;
+  streamsOn: string;
+  justWatch: string;
   /** {n}: the season number. */
   season: string;
   episodesFailed: string;
@@ -73,6 +75,8 @@ export const strings: Dict<TitleStrings> = {
     watched: 'Watched',
     addWatchlist: 'Watchlist',
     inWatchlist: 'In watchlist',
+    streamsOn: 'Streams on {names}',
+    justWatch: 'Source: JustWatch',
     season: 'Season {n}',
     episodesFailed: 'Could not load the episodes. Check the connection and try again.',
     retry: 'Try again',
@@ -125,6 +129,8 @@ export const strings: Dict<TitleStrings> = {
     watched: 'Visto',
     addWatchlist: 'Da vedere',
     inWatchlist: 'Nella lista',
+    streamsOn: 'In streaming su {names}',
+    justWatch: 'Fonte: JustWatch',
     season: 'Stagione {n}',
     episodesFailed: 'Impossibile caricare gli episodi. Controlla la connessione e riprova.',
     retry: 'Riprova',

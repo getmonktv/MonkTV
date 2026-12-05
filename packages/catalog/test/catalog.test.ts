@@ -85,9 +85,11 @@ describe('TMDB', () => {
   it('Home, Movies and Series rows', () => {
     const c = tmdb();
     // The terms' notice, in the catalog's language.
-    expect(c.attribution).toBe("Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB.");
+    expect(c.attribution).toBe(
+      "Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB. Dove si guardano i titoli: dati di JustWatch.",
+    );
     expect(createCatalog({ tmdbKey: KEY, language: 'en-GB' }).attribution).toBe(
-      'This product uses the TMDB API but is not endorsed or certified by TMDB.',
+      'This product uses the TMDB API but is not endorsed or certified by TMDB. Where titles stream: data from JustWatch.',
     );
     expect(c.rows().map((r) => `${r.id}${r.style === 'top10' ? '*' : ''}`)).toEqual([
       'trending',
@@ -243,7 +245,7 @@ describe('TMDB', () => {
     expect(d.seasons).toBeUndefined();
     const u = new URL(urls[urls.length - 1]!);
     expect(u.searchParams.get('append_to_response')).toBe(
-      'external_ids,credits,recommendations,similar,images,translations,videos,release_dates',
+      'external_ids,credits,recommendations,similar,images,translations,videos,watch/providers,release_dates',
     );
     expect(u.searchParams.get('include_image_language')).toBe('it,en,null');
     expect(u.searchParams.get('include_video_language')).toBe('it,en,null');
@@ -281,6 +283,37 @@ describe('TMDB', () => {
       ['B', undefined, false],
     ]);
     expect(d.cast![0]!.photo).toMatch(/\/w185\/d\.jpg$/);
+  });
+
+  it('where it streams: the region, subscriptions then free then ads, by priority, 4 at most; none: absent', async () => {
+    const offer = (id: number, name: string, prio: number) => ({
+      provider_id: id,
+      provider_name: name,
+      logo_path: `/${id}.jpg`,
+      display_priority: prio,
+    });
+    const answer = {
+      IT: {
+        ads: [offer(1796, 'Ads', 1)],
+        free: [offer(222, 'Free', 1)],
+        flatrate: [offer(337, 'C', 3), offer(8, 'A', 1), offer(119, 'B', 2)],
+        rent: [offer(2, 'Store', 1)],
+      },
+      US: { flatrate: [offer(15, 'US only', 1)] },
+    };
+    patch = (p, j) =>
+      p === 'movie/10006'
+        ? { ...j, 'watch/providers': { results: answer } }
+        : p === 'movie/10009'
+          ? { ...j, 'watch/providers': { results: { IT: { rent: [offer(2, 'Store', 1)] } } } }
+          : j;
+    const c = tmdb();
+    const d = await c.title('tmdb:movie:10006', signal());
+    expect(d.streams!.map((x) => x.name)).toEqual(['A', 'B', 'C', 'Free']);
+    expect(d.streams![0]!.logo).toMatch(/\/w154\/8\.jpg$/);
+    expect((await c.title('tmdb:movie:10009', signal())).streams).toBeUndefined();
+    expect(c.attribution).toMatch(/JustWatch/);
+    expect(createCatalog({ tmdbKey: KEY, language: 'en-US' }).attribution).toMatch(/JustWatch/);
   });
 
   it('cast and director carry their TMDB id: their page in one request', async () => {
@@ -322,7 +355,13 @@ describe('TMDB', () => {
     const odd = await c.person(even + 1, signal());
     expect(odd.biography).not.toMatch(/^EN /);
     expect((await c.person(1, signal()).catch((e) => e)).status).toBe(404);
-    expect((await cinemeta().person(1, signal()).catch((e) => e)).status).toBe(404);
+    expect(
+      (
+        await cinemeta()
+          .person(1, signal())
+          .catch((e) => e)
+      ).status,
+    ).toBe(404);
   });
 
   it('series: seasons without Specials, episodes, content rating', async () => {
@@ -844,9 +883,16 @@ describe('custom rows and typed search (items 6, 8)', () => {
   });
 
   it('listLink: the link parseListLink reads back as the same row', () => {
-    for (const def of [page('list', 1), page('collection', 10), page('company', 420, 'movie'), page('genre', 35, 'series')])
+    for (const def of [
+      page('list', 1),
+      page('collection', 10),
+      page('company', 420, 'movie'),
+      page('genre', 35, 'series'),
+    ])
       expect(parseListLink(listLink(def))).toEqual({ def });
-    expect(parseListLink(listLink({ kind: 'mdblist', path: 'u/s' }))).toEqual({ def: { kind: 'mdblist', path: 'u/s' } });
+    expect(parseListLink(listLink({ kind: 'mdblist', path: 'u/s' }))).toEqual({
+      def: { kind: 'mdblist', path: 'u/s' },
+    });
   });
 
   it('choices: genres, streaming services of the region (best known first), the region', async () => {

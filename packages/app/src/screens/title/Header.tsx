@@ -10,6 +10,7 @@ import {
   Facts,
   FocusGroup,
   Icon,
+  Img,
   Logo,
   MotionPressable,
   Progress,
@@ -24,6 +25,43 @@ import {
 import type { Frame } from '../../shell/screen';
 import type { HeroBox } from './logic';
 import { strings } from './strings';
+
+/** Where the title streams in the catalog's region: up to 4 service logos with JustWatch's credit (its terms ask for
+ *  it). Not focusable and opens nothing: it only tells. Nothing when it streams nowhere there. */
+function Streams({ u, detail }: { u: Ui; detail: TitleDetail | undefined }): ReactElement | null {
+  const t = strings[useLang()];
+  const list = detail?.streams;
+  if (!list?.length) return null;
+  const side = u.stacked ? 32 : u.px(56);
+  return (
+    <View
+      style={{ flexDirection: 'row', alignItems: 'center', marginTop: u.stacked ? 16 : u.px(28) }}
+      accessible
+      accessibilityLabel={t.streamsOn.replace('{names}', list.map((x) => x.name).join(', '))}
+      testID="title-streams"
+    >
+      {list.map((x) => (
+        <View
+          key={x.id}
+          style={{
+            width: side,
+            height: side,
+            borderRadius: u.radius.poster,
+            overflow: 'hidden',
+            backgroundColor: color.stone,
+            marginRight: u.stacked ? 8 : u.px(14),
+          }}
+          testID={`title-stream-${x.id}`}
+        >
+          <Img uri={x.logo} width={side} height={side} />
+        </View>
+      ))}
+      <Text variant="caption" tone="ash" style={{ marginLeft: u.stacked ? 4 : u.px(8) }}>
+        {t.justWatch}
+      </Text>
+    </View>
+  );
+}
 
 /** A phone's secondary action: an icon over a short label. */
 function Tile({
@@ -209,6 +247,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
             ) : null}
           </View>
         </FocusGroup>
+        <Streams u={u} detail={d} />
       </View>
     );
   }
@@ -309,6 +348,7 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
           </>
         ) : null}
       </FocusGroup>
+      <Streams u={u} detail={d} />
     </View>
   );
 });

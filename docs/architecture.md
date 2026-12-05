@@ -96,6 +96,9 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
   services that the region lists (`Catalog.services`; region: the language's country, else the device's, else US); one
   opens `service`, rows of TMDB discover by that provider and region. Built-in Home rows can be hidden
   (`HomePrefs.hidden`).
+- **Where a title streams**: the title page shows up to 4 service logos of the region (subscriptions, then free, then
+  with ads) from TMDB's `watch/providers` in the same details request, with JustWatch's credit (required, also in
+  `Catalog.attribution`). Not focusable, no links.
 - **Adult content** is hidden unless shown (optional PIN, locked at every start; always hidden on kids profiles).
 - **Hints** shown once per profile (`useHint`, `useHintToast`; settings `hints`).
 
