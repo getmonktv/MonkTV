@@ -46,7 +46,8 @@ export function useKey(handler: Handler, enabled = true): void {
   const latest = useRef(handler);
   latest.current = handler;
   const inLayer = useContext(LayerContext);
-  const on = enabled && !useContext(LeavingContext);
+  const leaving = useContext(LeavingContext);
+  const on = enabled && !leaving;
   useEffect(() => (on ? addKeyHandler((e) => latest.current(e), inLayer) : undefined), [on, inLayer]);
 }
 

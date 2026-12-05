@@ -72,6 +72,9 @@ interface SheetProps extends OverlayProps {
   size?: 'auto' | 'full';
 }
 
+/** Where a closing overlay is giving the focus back, until the next frame. */
+let handedTo: string | undefined;
+
 function useOverlayFocus(p: OverlayProps) {
   const leaving = useContext(LeavingContext);
   const { ref, focusKey, focusSelf } = useFocusable({
@@ -86,10 +89,17 @@ function useOverlayFocus(p: OverlayProps) {
   const restore = useCallback(() => {
     const to = before.current;
     before.current = undefined;
-    if (to && doesFocusableExist(to) && !leavingFocus.has(to)) void setFocus(to);
+    if (!to || !doesFocusableExist(to) || leavingFocus.has(to)) return;
+    handedTo = to;
+    requestAnimationFrame(() => {
+      if (handedTo === to) handedTo = undefined;
+    });
+    void setFocus(to);
   }, []);
   useEffect(() => {
-    before.current = getCurrentFocusKey();
+    // An overlay that opens as another closes (a menu's choice asks a PIN) gives the focus back where that one would:
+    // the focus has not moved there yet.
+    before.current = handedTo ?? getCurrentFocusKey();
     focusSelf();
     return restore;
   }, [focusSelf, restore]);
