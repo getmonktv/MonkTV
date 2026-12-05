@@ -113,7 +113,10 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   are: expo-image's downscaling runs on the main thread at every load.
 - **Forms** are full-screen pages; `KeyboardAvoidingView` wraps the form and the layer. Phone touch targets: 44 pt.
 - Shells call `configure({ tmdbKey, trakt, simklClientId, version, … })` before mounting `App`. Keys come from the
-  repo-root `.env.local` (Vite `define`; Metro `EXPO_PUBLIC_*`), never printed.
+  repo-root `.env.local` (Vite `define`; Metro `EXPO_PUBLIC_*`), never printed. The web target also takes
+  `MONKTV_APP_URL_DESKTOP` / `_IOS` / `_ANDROID`: the "Use the MonkTV app" button when the browser cannot play
+  (`PlayFailure.browser`, set by the web player only). A browser cannot tell a server without CORS from one that does
+  not answer: the 'cors' text says both.
 
 ## Devices
 
