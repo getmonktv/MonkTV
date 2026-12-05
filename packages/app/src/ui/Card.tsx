@@ -89,7 +89,14 @@ const styles = themed((u) => {
 });
 
 /** A large poster at rest (Cards layout). */
-export const largeSize = (u: Ui): { width: number; height: number } => ({ width: u.px(272), height: u.px(408) });
+export const largeSize = (u: Ui): { width: number; height: number } => {
+  // A phone: two and a bit per screen, so the next one shows and invites the swipe.
+  if (u.stacked) {
+    const width = Math.round(u.width * 0.42);
+    return { width, height: Math.round(width * 1.5) };
+  }
+  return { width: u.px(272), height: u.px(408) };
+};
 /** The art of an opened poster: 16:9 at the poster's height (a large one's too). */
 export const openSize = (u: Ui, shape: CardShape = 'poster'): { width: number; height: number } => {
   const h = shape === 'card' ? largeSize(u).height : u.poster.height;

@@ -511,8 +511,8 @@ export const strings: Dict<SettingsStrings> = {
     layoutSection: 'Layout',
     layouts: { monktv: 'MonkTV', cards: 'Cards' },
     layoutNotes: {
-      monktv: 'Menu on the side, posters',
-      cards: 'Menu on top, large cards that grow and play the trailer',
+      monktv: 'The billboard on top, then rows of posters',
+      cards: 'Large cards, no billboard; on a TV the menu on top and the trailer in the card',
     },
     animations: 'Animations',
     animationsNote: 'Turn them off if the TV is slow',
@@ -835,8 +835,8 @@ export const strings: Dict<SettingsStrings> = {
     layoutSection: 'Layout',
     layouts: { monktv: 'MonkTV', cards: 'Schede' },
     layoutNotes: {
-      monktv: 'Menu di lato, locandine',
-      cards: 'Menu in alto, schede grandi che si ingrandiscono e mostrano il trailer',
+      monktv: 'In alto il cartellone, poi righe di locandine',
+      cards: 'Schede grandi, senza cartellone; sulla TV il menu in alto e il trailer nella scheda',
     },
     animations: 'Animazioni',
     animationsNote: 'Disattivale se la TV è lenta',

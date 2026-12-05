@@ -809,8 +809,10 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
               heroH.current = e.nativeEvent.layout.height;
               look();
             }}
+            // Cards on a phone: no billboard, only the status bar's room (and the gear where it lives).
+            style={large ? { height: frame.top + (c.gear ? 56 : 12) } : undefined}
           >
-            {billboard}
+            {large ? null : billboard}
             {c.gear ? (
               <View style={{ position: 'absolute', top: frame.top + 6, right: u.gutter }}>
                 <ChromeButton

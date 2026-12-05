@@ -25,8 +25,9 @@ const railPad = (u: Ui, shape?: CardShape): number =>
       u.lift +
       u.px(4) +
       (u.low ? 0 : Math.ceil((shape === 'card' ? openSize(u, shape) : u.poster).height * 0.025));
-/** The Cards layout's room under a row's cards: a line of facts and two lines of synopsis. */
-export const footerHeight = (u: Ui): number => (u.type.body.lineHeight as number) * 3 + u.px(48);
+/** The Cards layout's room under a row's cards: a line of facts and two lines of synopsis, for the focused card (none
+ *  on a phone, which has no focus: a tap opens the title). */
+export const footerHeight = (u: Ui): number => (u.stacked ? 0 : (u.type.body.lineHeight as number) * 3 + u.px(48));
 /** Fixed height of a row, with or without its cards (large posters: and the footer). */
 export const rowHeight = (u: Ui, shape: CardShape): number =>
   headH(u) +

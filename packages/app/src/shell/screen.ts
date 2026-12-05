@@ -59,7 +59,7 @@ export function useFrame(): Frame {
       u,
       rail: menu && !u.stacked && !cards ? u.rail : 0,
       top: insets.top,
-      bar: menu && cards ? topBarHeight(u) : 0,
+      bar: menu && cards && !u.stacked ? topBarHeight(u) : 0,
       cards,
       bottom: menu && u.stacked ? tabsBottom(c, insets.bottom) : insets.bottom,
       left: insets.left,
@@ -69,11 +69,10 @@ export function useFrame(): Frame {
   );
 }
 
-/** Settings › Appearance › Layout is Cards and the viewport is wide (phones keep their bar and Home). */
+/** Settings › Appearance › Layout is Cards, on every device: Home's large cards with no billboard everywhere; the menu
+ *  along the top only on wide screens (a phone keeps its bar at the bottom, where the thumb is). */
 export function useCards(): boolean {
-  const u = useUi();
-  const on = useSettings((s) => s.layout === 'cards');
-  return on && !u.stacked;
+  return useSettings((s) => s.layout === 'cards');
 }
 
 /** The Cards layout's top bar (the menu). */

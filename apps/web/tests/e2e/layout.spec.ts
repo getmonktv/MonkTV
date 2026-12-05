@@ -167,18 +167,24 @@ test('Cards on TV: the section starts under the bar and its preview plays in its
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('@phone both layouts keep the bottom bar and the posters', async ({ page }) => {
+  test('@phone Cards is offered on a phone too: no billboard, large cards, the bar stays at the bottom', async ({
+    page,
+  }) => {
     await openApp(page);
-    const shape = async () => {
-      const tab = await box(page, 'menu-home');
-      const card = (await page.locator('[data-testid^="card-home-trending-"]').first().boundingBox())!;
-      return { bottom: tab.y > 700, poster: card.height > card.width };
-    };
-    expect(await shape()).toEqual({ bottom: true, poster: true });
-    await saveSettings(page, { layout: 'cards' });
-    await page.reload();
     await expect(page.getByTestId('home-play')).toBeVisible();
-    expect(await shape()).toEqual({ bottom: true, poster: true });
+    const tab = await box(page, 'menu-home');
+    expect(tab.y).toBeGreaterThan(700);
+    const small = (await page.locator('[data-testid^="card-home-trending-"]').first().boundingBox())!;
+    // Settings › Appearance offers it on a phone.
+    await page.getByTestId('menu-settings').click();
+    await page.getByTestId('settings-go-appearance').click();
+    await page.getByTestId('settings-layout-cards').click();
+    await shot(page, 'layout-phone-setting', false);
+    await page.getByTestId('menu-home').click();
+    await expect(page.getByTestId('home-play')).toHaveCount(0);
+    const big = (await page.locator('[data-testid^="card-home-trending-"]').first().boundingBox())!;
+    expect(big.height).toBeGreaterThan(small.height);
+    expect((await box(page, 'menu-home')).y).toBeGreaterThan(700);
     await shot(page, 'layout-cards-phone', false);
   });
 });
