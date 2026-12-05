@@ -130,7 +130,8 @@ test.describe('TV', () => {
     await press(page, 'ArrowRight', 1, 300);
     expect(await focusedTestId(page)).toBe('settings-theme-blue');
     expect(await htmlBackground(page)).toBe('rgb(10, 16, 32)');
-    await press(page, 'ArrowDown', 2, 300);
+    // The themes are tiles side by side: Navy, OLED, Light.
+    await press(page, 'ArrowRight', 2, 300);
     await press(page, 'Enter', 1, 600);
     expect(await htmlBackground(page)).toBe('rgb(243, 245, 249)');
     expect(await themeColor(page)).toBe('#F3F5F9');
@@ -155,12 +156,11 @@ test.describe('TV', () => {
     await openSection(page, 'settings');
     await page.waitForTimeout(400);
     await press(page, 'ArrowDown', 4, 400);
-    await press(page, 'ArrowRight', 1, 300);
-    await press(page, 'ArrowDown', 1, 300);
+    await press(page, 'ArrowRight', 2, 300);
     await press(page, 'Enter', 1, 600);
     expect(await htmlBackground(page)).toBe('rgb(0, 0, 0)');
     await expect.poll(() => focusedTestId(page)).toBe('settings-theme-oled');
-    await press(page, 'ArrowUp', 1, 300);
+    await press(page, 'ArrowLeft', 1, 300);
     await press(page, 'Enter', 1, 600);
     expect(await htmlBackground(page)).toBe('rgb(10, 16, 32)');
     expect((await stats()).streamOpens).toBe(0);

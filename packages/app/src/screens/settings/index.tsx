@@ -30,10 +30,7 @@ import { shellStrings } from '../../shell/strings';
 import {
   Button,
   Dialog,
-  ACCENTS,
-  ACCENT_TONES,
   Focusable,
-  Icon,
   Line,
   ScrollPage,
   Text,
@@ -42,7 +39,6 @@ import {
   ringRoom,
   setFocus,
   toast,
-  color,
   tint,
   useUi,
   veil,
@@ -51,6 +47,7 @@ import {
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { Actions, ChoiceSheet, Page, Section, type ChoiceOption } from './controls';
 import { KindPage, SourceForm } from './Form';
+import { LayoutTiles, Swatches, ThemeTiles } from './Looks';
 import {
   MEDIA_LANGS,
   audioChoice,
@@ -109,7 +106,6 @@ const FIRST: Record<CategoryId, string> = {
   profiles: 'settings-profile-switch',
   about: 'settings-tmdb',
 };
-const THEMES = ['blue', 'oled', 'light'] as const;
 const tabKey = (id: CategoryId): string => `settings-tab-${id}`;
 const PANE = 'settings-pane';
 const VERSION = config.version ?? '';
@@ -535,49 +531,19 @@ function PlaybackBody({ t }: { t: SettingsStrings }): ReactElement {
   );
 }
 
-/** The theme and the accent (the whole app turns at once; the focus stays on the chosen line or swatch) and the
+/** The theme, the accent and the layout, drawn (the whole app turns at once; the focus stays on the chosen tile), and the
  *  Animations switch (not on slow devices, which have none). */
-const LAYOUTS = ['monktv', 'cards'] as const;
-
 function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): void }): ReactElement {
-  const id = useSettings((s) => s.theme);
-  const layout = useSettings((s) => (s.layout === 'cards' ? 'cards' : 'monktv'));
   const motionOn = useSettings((s) => s.motion);
   return (
     <View testID="settings-appearance">
       <Section label={t.themeSection} />
-      {THEMES.map((v) => (
-        <Line
-          key={v}
-          label={t.themes[v]}
-          note={t.themeNotes[v]}
-          selected={id === v}
-          focusKey={`settings-theme-${v}`}
-          testID={`settings-theme-${v}`}
-          onPress={() => {
-            keep(`settings-theme-${v}`);
-            settings.update({ theme: v });
-          }}
-        />
-      ))}
+      <ThemeTiles t={t} keep={keep} />
       <Section label={t.accentSection} />
       <Swatches t={t} keep={keep} />
       {/* Every device: each adapts it (a phone keeps its bar at the bottom). */}
       <Section label={t.layoutSection} />
-      {LAYOUTS.map((v) => (
-        <Line
-          key={v}
-          label={t.layouts[v]}
-          note={t.layoutNotes[v]}
-          selected={layout === v}
-          focusKey={`settings-layout-${v}`}
-          testID={`settings-layout-${v}`}
-          onPress={() => {
-            keep(`settings-layout-${v}`);
-            settings.update({ layout: v });
-          }}
-        />
-      ))}
+      <LayoutTiles t={t} keep={keep} />
       {platform.lowEnd ? null : (
         <>
           <Section label={t.motionSection} />
@@ -591,64 +557,6 @@ function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): 
           />
         </>
       )}
-    </View>
-  );
-}
-
-/** One round swatch per accent (in this theme's tone), in a row; the chosen one has a check. */
-function Swatches({ t, keep }: { t: SettingsStrings; keep(focus: string): void }): ReactElement {
-  const u = useUi();
-  const id = useSettings((s) => s.accent);
-  const d = u.stacked ? 44 : u.px(72);
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: u.stacked ? 8 : u.px(12) }}>
-      {ACCENTS.map((a) => {
-        const tone = ACCENT_TONES[a][color.dark ? 'dark' : 'light'];
-        const on = a === id;
-        return (
-          <Focusable
-            key={a}
-            focusKey={`settings-accent-${a}`}
-            testID={`settings-accent-${a}`}
-            label={t.accents[a]}
-            role="button"
-            ringRadius={u.radius.panel}
-            style={{
-              alignItems: 'center',
-              width: u.stacked ? 72 : u.px(132),
-              paddingVertical: u.stacked ? 8 : u.px(14),
-              marginRight: u.stacked ? 4 : u.px(12),
-              borderRadius: u.radius.panel,
-            }}
-            onPress={() => {
-              keep(`settings-accent-${a}`);
-              settings.update({ accent: a });
-            }}
-          >
-            <View
-              style={{
-                width: d,
-                height: d,
-                borderRadius: d / 2,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: tone.accent,
-                backgroundImage: `linear-gradient(to bottom, ${tone.accentHi}, ${tone.accent})`,
-              }}
-            >
-              {on ? <Icon name="check" size={Math.round(d * 0.46)} color={tone.onAccent} /> : null}
-            </View>
-            <Text
-              variant="caption"
-              tone={on ? 'bone' : 'ash'}
-              numberOfLines={1}
-              style={{ marginTop: u.stacked ? 6 : u.px(10) }}
-            >
-              {t.accents[a]}
-            </Text>
-          </Focusable>
-        );
-      })}
     </View>
   );
 }

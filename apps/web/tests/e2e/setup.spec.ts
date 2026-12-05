@@ -51,10 +51,15 @@ test.describe('guided setup', () => {
     await shot(page, 'G1-tv-sources-one');
     await page.getByTestId('setup-next').click();
 
-    // The look: an accent, the Cards layout by keys (Up from Continue), then done.
+    // The look: an accent, the Cards layout by keys (the layouts are tiles side by side, under the accents), then done.
     await expect(page.getByTestId('setup-look')).toBeVisible();
     await page.getByTestId('settings-accent-violet').click();
-    for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'settings-layout-cards'; i++) await press(page, 'ArrowUp');
+    for (let i = 0; i < 8; i++) {
+      const at = (await focusedTestId(page)) ?? '';
+      if (at.startsWith('settings-layout-')) break;
+      await press(page, /^settings-(theme|accent)-/.test(at) ? 'ArrowDown' : 'ArrowUp');
+    }
+    if ((await focusedTestId(page)) === 'settings-layout-monktv') await press(page, 'ArrowRight');
     expect(await focusedTestId(page)).toBe('settings-layout-cards');
     await press(page, 'Enter', 1, 300);
     await shot(page, 'G1-tv-look');
@@ -108,6 +113,14 @@ test.describe('guided setup', () => {
     const line = page.locator('[data-testid^="setup-source-"]');
     await expect(line).toContainText('All profiles', { timeout: 20_000 });
     await shot(page, 'G2-phone-sources');
+    // The look: each choice is a picture; a tap picks it at once.
+    await page.getByTestId('setup-next').click();
+    await expect(page.getByTestId('setup-look')).toBeVisible();
+    await page.getByTestId('settings-layout-cards').click();
+    await expect(page.getByTestId('settings-layout-cards')).toHaveAttribute('aria-checked', 'true');
+    await shot(page, 'G2-phone-look');
+    await page.getByTestId('settings-layout-monktv').click();
+    await expect(page.getByTestId('settings-layout-monktv')).toHaveAttribute('aria-checked', 'true');
     await finishSetup(page);
     const kept = (await getKv(page, 'app:sources')) as { owner?: string }[];
     expect(kept).toHaveLength(1);

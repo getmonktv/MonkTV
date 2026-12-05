@@ -359,14 +359,14 @@ async function themeSwitch(page: Page): Promise<ThemeSwitch[]> {
   await settle(page, 600);
   await step(page, 'ArrowRight');
   await waitOwner(page, /^settings-theme-blue$/);
-  // Blue, OLED, Light.
-  for (let i = 0; i < 6 && (await owner(page)) !== 'settings-theme-light'; i++) await step(page, 'ArrowDown');
+  // Blue, OLED, Light: tiles side by side.
+  for (let i = 0; i < 6 && (await owner(page)) !== 'settings-theme-light'; i++) await step(page, 'ArrowRight');
   const out: ThemeSwitch[] = [];
   for (const [line, bg] of [
     ['settings-theme-light', 'rgb(243, 245, 249)'],
     ['settings-theme-blue', 'rgb(10, 16, 32)'],
   ] as const) {
-    if (line === 'settings-theme-blue') while ((await owner(page)) !== line && (await step(page, 'ArrowUp')));
+    if (line === 'settings-theme-blue') while ((await owner(page)) !== line && (await step(page, 'ArrowLeft')));
     // A slow TV drops a key within 100 ms of the last one (norigin's throttle): OK comes after a rest.
     await settle(page, 800);
     expect(await owner(page)).toBe(line);

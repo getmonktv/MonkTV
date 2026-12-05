@@ -19,6 +19,7 @@ export {
   theme,
   setTheme,
   PALETTES,
+  paletteOf,
   ON_EMBER,
   motion,
   uiFor,

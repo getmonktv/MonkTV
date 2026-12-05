@@ -208,13 +208,11 @@ export interface SettingsStrings {
   appearanceValue: string;
   themeSection: string;
   themes: Record<'blue' | 'oled' | 'light', string>;
-  themeNotes: Record<'blue' | 'oled' | 'light', string>;
   accentSection: string;
   accents: Record<'gold' | 'blue' | 'violet' | 'green' | 'rose' | 'orange', string>;
   motionSection: string;
   layoutSection: string;
   layouts: Record<'monktv' | 'cards', string>;
-  layoutNotes: Record<'monktv' | 'cards', string>;
   animations: string;
   animationsNote: string;
   // Playback: trailers
@@ -504,16 +502,11 @@ export const strings: Dict<SettingsStrings> = {
     appearanceValue: '{theme} · {accent}',
     themeSection: 'Theme',
     themes: { blue: 'Navy', oled: 'OLED black', light: 'Light' },
-    themeNotes: { blue: 'The default', oled: 'Pure black, for OLED screens', light: 'Light backgrounds' },
     accentSection: 'Accent',
     accents: { gold: 'Gold', blue: 'Blue', violet: 'Violet', green: 'Green', rose: 'Rose', orange: 'Orange' },
     motionSection: 'Motion',
     layoutSection: 'Layout',
     layouts: { monktv: 'MonkTV', cards: 'Cards' },
-    layoutNotes: {
-      monktv: 'The billboard on top, then rows of posters',
-      cards: 'Large cards, no billboard; on a TV the menu on top and the trailer in the card',
-    },
     animations: 'Animations',
     animationsNote: 'Turn them off if the TV is slow',
     trailers: 'Trailers on title pages',
@@ -828,16 +821,11 @@ export const strings: Dict<SettingsStrings> = {
     appearanceValue: '{theme} · {accent}',
     themeSection: 'Tema',
     themes: { blue: 'Blu notte', oled: 'Nero OLED', light: 'Chiaro' },
-    themeNotes: { blue: 'Predefinito', oled: 'Nero puro, per schermi OLED', light: 'Sfondi chiari' },
     accentSection: 'Colore',
     accents: { gold: 'Oro', blue: 'Blu', violet: 'Viola', green: 'Verde', rose: 'Rosa', orange: 'Arancio' },
     motionSection: 'Movimento',
     layoutSection: 'Layout',
     layouts: { monktv: 'MonkTV', cards: 'Schede' },
-    layoutNotes: {
-      monktv: 'In alto il cartellone, poi righe di locandine',
-      cards: 'Schede grandi, senza cartellone; sulla TV il menu in alto e il trailer nella scheda',
-    },
     animations: 'Animazioni',
     animationsNote: 'Disattivale se la TV è lenta',
     trailers: 'Trailer nelle schede dei titoli',
