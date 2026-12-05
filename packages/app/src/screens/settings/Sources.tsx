@@ -139,7 +139,7 @@ export function givesText(o: Offers | undefined, t: SettingsStrings, lang: Lang)
   return out.join(' · ');
 }
 
-/** A row's second line: its kind, then what it gives, then its state; syncing, failed and expired come first. */
+/** A row's second line: its kind, its end date, then what it gives; syncing, failed and expired say only that. */
 function rowLine(
   entry: SourceItem,
   t: SettingsStrings,
@@ -157,9 +157,11 @@ function rowLine(
   };
   const now = urgent[state.key];
   if (now) return { text: `${head} · ${now}`, tone: state.tone };
-  const parts = [head, givesText(entry.offers, t, lang)];
+  // The end date before what it gives: a phone's line cuts its end.
+  const parts = [head];
   if (state.key === 'expires' && state.date)
     parts.push(t.rowExpires.replace('{date}', formatShortDate(state.date, lang)));
+  parts.push(givesText(entry.offers, t, lang));
   return { text: parts.filter(Boolean).join(' · '), tone: 'ash' };
 }
 

@@ -116,7 +116,7 @@ test.describe('phone', () => {
     await page.getByTestId('add-go').click();
     await expect(page.getByTestId('settings-form')).toHaveCount(0, { timeout: 30_000 });
     await expect(page.getByTestId('settings-sources')).toBeVisible();
-    await expect(page.getByTestId('src-0-status')).toContainText(/Xtream · Expires/, { timeout: 30_000 });
+    await expect(page.getByTestId('src-0-status')).toContainText(/Xtream · Expires .* · Channels · Films · Series/, { timeout: 30_000 });
     const row = await box(page, 'src-0'),
       on = await box(page, 'src-0-on'),
       status = await box(page, 'src-0-status');
