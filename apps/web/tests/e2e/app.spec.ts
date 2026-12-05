@@ -325,7 +325,8 @@ test('11a-e, 11h. an account that looks full: the dialog asks, every answer is o
     await page.waitForTimeout(1500);
     const s = await stats();
     expect(s.streamOpens).toBe(opens);
-    expect(s.inFlight.streams).toBe(0);
+    // Every stream is closed by the app (this panel counts one for 4 s more: that is the provider, not us).
+    expect(s.streams.filter((x) => !x.closed && x.t1 === null)).toEqual([]);
     expect(s.maxStreams).toBeLessThanOrEqual(1);
   });
 });

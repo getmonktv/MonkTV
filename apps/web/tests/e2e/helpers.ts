@@ -357,6 +357,9 @@ export interface MockStats {
   /** Streams the panel refused because the account was full (maxconn). */
   stream458: number;
   inFlight: { api: number; streams: number };
+  /** Every stream asked: `closed` when the client closed it while the panel still counts it (tslag), `t1` once the
+   *  panel stopped counting it. */
+  streams: Array<{ id: number; t0: number; t1: number | null; closed?: boolean }>;
   apiByAction: Record<string, number>;
 }
 export async function stats(): Promise<MockStats> {
