@@ -1,10 +1,12 @@
 // The sections of the menu, in the rail's focus order (top to bottom). Each one is a stack of its own (nav): the
 // system's tab bar shows it as it was left, the app's menus start it again. Search is set apart: it searches
-// everything, while Movies, Series and TV search their own content.
+// everything, while Movies, Series and TV search their own content. Phones leave Settings to Home's gear (as ARVIO
+// leaves it behind the avatar), so their bar holds Home, Movies, Series, Library and TV; an iPhone's holds four
+// sections and Search, so there Series shares Movies' tab (Browse switches between them).
 import { nav, stackKey, type NavEntry, type NavState, type Params, type ScreenId } from '../nav';
 import type { IconName } from '../ui/Icon';
 
-export type SectionId = 'home' | 'movies' | 'series' | 'tv' | 'search' | 'settings';
+export type SectionId = 'home' | 'movies' | 'series' | 'library' | 'tv' | 'search' | 'settings';
 
 export interface Section {
   id: SectionId;
@@ -13,11 +15,12 @@ export interface Section {
   symbol: string;
   screen: ScreenId;
   params?: Params;
-  /** Not a phone tab: on phones it opens from this tab's screen, and that tab shows it. */
-  phoneTab?: SectionId;
+  /** Not a tab where the bar holds four sections (`Chrome.four`): it opens from this tab's screen, and that tab shows
+   *  it. */
+  fourTab?: SectionId;
   /** Where the menu draws it. 'search': set apart (rail: first, above the main group; phone bar: the round button at
-   *  the end, the system's search tab on iOS). 'end': the rail's last, below the main group (on phones a normal tab,
-   *  but an iPhone's bar leaves it out: `Chrome.gear`). Default: the main group. */
+   *  the end, the system's search tab on iOS). 'end': the rail's last, below the main group (not a phone tab: Home's
+   *  gear, `Chrome.gear`). Default: the main group. */
   place?: 'search' | 'end';
 }
 
@@ -25,7 +28,8 @@ export const SECTIONS: readonly Section[] = [
   { id: 'search', icon: 'search', symbol: 'magnifyingglass', screen: 'search', place: 'search' },
   { id: 'home', icon: 'home', symbol: 'house.fill', screen: 'home' },
   { id: 'movies', icon: 'movies', symbol: 'film.fill', screen: 'browse', params: { type: 'movie' } },
-  { id: 'series', icon: 'series', symbol: 'tv.fill', screen: 'browse', params: { type: 'series' } },
+  { id: 'series', icon: 'series', symbol: 'tv.fill', screen: 'browse', params: { type: 'series' }, fourTab: 'movies' },
+  { id: 'library', icon: 'bookmark', symbol: 'bookmark.fill', screen: 'library' },
   { id: 'tv', icon: 'live', symbol: 'dot.radiowaves.left.and.right', screen: 'tv' },
   { id: 'settings', icon: 'settings', symbol: 'gearshape.fill', screen: 'settings', place: 'end' },
 ];
@@ -34,24 +38,27 @@ const byId = new Map(SECTIONS.map((s) => [s.id, s]));
 /** The section of a menu item's id. */
 export const sectionOf = (id: SectionId): Section => byId.get(id)!;
 
-const TABS = SECTIONS.filter((s) => !s.phoneTab && s.place !== 'search');
-const NO_END = TABS.filter((s) => s.place !== 'end');
-/** A phone's tabs, in order; Search is the round button after them. An iPhone's (`gear`) leave Settings to Home's
- *  gear: four sections and Search, as Apple's own apps. */
-export const phoneTabs = (gear: boolean): readonly Section[] => (gear ? NO_END : TABS);
+const ALL = SECTIONS.filter((s) => s.place !== 'search');
+const NO_END = ALL.filter((s) => s.place !== 'end');
+const FOUR = NO_END.filter((s) => !s.fourTab);
+/** The tabs (each a stack the shell keeps), in order; on a phone Search is the round button after them. Phones
+ *  (`gear`) leave Settings to Home's gear; an iPhone's (`four`) hold four sections and Search, as Apple's own apps (a
+ *  compact UITabBarController shows five items, the search tab included). */
+export const phoneTabs = (c: { gear: boolean; four: boolean }): readonly Section[] =>
+  c.four ? FOUR : c.gear ? NO_END : ALL;
 /** The phone bar's search button. */
 export const SEARCH: Section = SECTIONS.find((s) => s.place === 'search')!;
 
 const byKey = new Map(SECTIONS.map((s) => [stackKey(s.screen, s.params), s]));
 /** The section of a nav stack (`NavState.section`, a key of `stacks`). */
 export const sectionAt = (key: string): Section | undefined => byKey.get(key);
-/** The phone tab that shows a section. */
-export const tabOf = (s: Section): SectionId => s.phoneTab ?? s.id;
+/** The tab that shows a section. */
+export const tabOf = (s: Section, four: boolean): SectionId => (four && s.fourTab ? s.fourTab : s.id);
 /** The section a phone tab shows: the one of its sections seen last, else its own. */
-export function shownIn(tab: SectionId, recent: NavState['recent']): Section {
+export function shownIn(tab: SectionId, recent: NavState['recent'], four: boolean): Section {
   for (const k of recent) {
     const s = sectionAt(k);
-    if (s && tabOf(s) === tab) return s;
+    if (s && tabOf(s, four) === tab) return s;
   }
   return sectionOf(tab);
 }

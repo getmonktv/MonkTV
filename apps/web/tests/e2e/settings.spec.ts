@@ -57,8 +57,7 @@ test.describe('phone', () => {
     page,
   }) => {
     await openApp(page);
-    await page.getByTestId('menu-settings').click();
-    await expect(page.getByTestId('settings-root')).toBeVisible();
+    await openSettings(page);
     const ids = ['sources', 'home', 'playback', 'languages', 'appearance', 'adult', 'profiles', 'accounts', 'about'];
     for (const id of ids) await expect(page.getByTestId(`settings-go-${id}`)).toBeVisible();
     // In this order, top to bottom.
@@ -72,7 +71,8 @@ test.describe('phone', () => {
     );
     await expect(page.getByTestId('settings-go-adult')).toContainText('Hidden');
     await expect(page.getByTestId('settings-go-profiles')).toContainText('Me');
-    await expect(page.getByTestId('menu-settings')).toContainText('Settings');
+    await expect(page.getByTestId('home-settings')).toHaveCount(0);
+    await expect(page.getByTestId('settings-root')).toContainText('Settings');
     // Nothing runs off the side.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await shot(page, 'SET1-root-en');
@@ -82,9 +82,8 @@ test.describe('phone', () => {
     test.use({ locale: 'it-IT' });
     test('SET1-it. @phone the root in Italian: "Opzioni"', async ({ page }) => {
       await openApp(page);
-      await page.getByTestId('menu-settings').click();
+      await openSettings(page);
       await expect(page.getByTestId('settings-root')).toContainText('Opzioni');
-      await expect(page.getByTestId('menu-settings')).toContainText('Opzioni');
       await expect(page.getByTestId('settings-go-sources')).toContainText('Fonti');
       await expect(page.getByTestId('settings-go-sources')).toContainText('Nessuna');
       await expect(page.getByTestId('settings-go-adult')).toContainText('Contenuti per adulti');

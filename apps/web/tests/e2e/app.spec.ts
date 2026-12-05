@@ -10,6 +10,7 @@ import {
   holdStream,
   openApp,
   openSection,
+  openSettings,
   panelLink,
   press,
   resetStats,
@@ -81,7 +82,7 @@ test('2. a title without sources asks to add one', async ({ page }) => {
 test('3. Settings: the panel link as an M3U playlist, the source is added and syncs', async ({ page }) => {
   await openApp(page);
   await resetStats();
-  await page.getByTestId('menu-settings').click();
+  await openSettings(page);
   await expect(page.getByTestId('settings-sources')).toContainText('Nothing to play from yet');
   await page.getByTestId('settings-add').click();
   await expect(page.getByTestId('settings-chooser')).toBeVisible();

@@ -115,9 +115,11 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   state lives in the nav entry) and `top`. Only the top screen is mounted, except with the iOS edge swipe, where the page
   below is kept in `<Activity mode="hidden">`. Routes declare `video: 'full' | 'box'`; one VideoSurface fills the screen
   or the box a route names (`useVideoBox`).
-- **Sections** (`shell/sections.ts`): one stack each. iPhone: the system tab bar (react-native-screens `Tabs.Host`)
-  keeps each stack; Settings is a gear on Home (`openSettings`). Elsewhere the app draws its menu: M3 bar (Android),
-  dock (web), rail or the Cards layout's top bar (wide screens, TVs).
+- **Sections** (`shell/sections.ts`): one stack each. Phones: Settings is a gear on Home (`Chrome.gear`,
+  `openSettings`), so their bar holds Home, Movies, Series, Library, TV and Search; an iPhone's (`Chrome.four`: a
+  compact UITabBarController shows five items) holds four and Search, Series sharing Movies' tab (Browse's header
+  switches them). iPhone: the system tab bar (react-native-screens `Tabs.Host`) keeps each stack. Elsewhere the app
+  draws its menu: M3 bar (Android), dock (web), rail or the Cards layout's top bar (wide screens, TVs).
 - **Focus** is norigin everywhere. Screen keys go through `platform.onKey` (newest first); the shell's Back ladder is
   the oldest: pop, menu, exit prompt. Overlays (`ui/Layer`: Sheet, Dialog) are modal. Lists move by position, not
   geometry. Key rest is 120 ms (`ui/keyRest.ts`): images change source and posters open only at rest; code-driven

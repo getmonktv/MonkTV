@@ -9,7 +9,7 @@ import { memo, useCallback, useEffect, useState, type ReactElement, type ReactNo
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
-import { nav } from '../nav';
+import { nav, useNav } from '../nav';
 import { Gradient } from '../platform';
 import { formatTime, useLang, useStrings } from '../i18n';
 import { Icon } from '../ui/Icon';
@@ -30,7 +30,17 @@ import {
   type Ui,
 } from '../ui/theme';
 import { Text } from '../ui/Text';
-import { SEARCH, SECTIONS, menuKey, phoneTabs, sectionOf, tabOf, type Section, type SectionId } from './sections';
+import {
+  SEARCH,
+  SECTIONS,
+  menuKey,
+  phoneTabs,
+  sectionOf,
+  shownIn,
+  tabOf,
+  type Section,
+  type SectionId,
+} from './sections';
 import { profiles, useProfiles } from '../state';
 import { Avatar } from './Profiles';
 import { topBarHeight, useCards } from './screen';
@@ -377,18 +387,25 @@ function RailLabel({ u, label, tint, active }: { u: Ui; label: string; tint: str
 function Tabs({ active }: { active: SectionId | undefined }): ReactElement {
   const c = useChrome();
   const insets = useSafeAreaInsets();
-  const tab = active ? tabOf(sectionOf(active)) : undefined;
-  if (c.tabs === 'm3') return <M3Tabs c={c} tab={tab} inset={insets.bottom} />;
-  return <DockTabs c={c} tab={tab} inset={insets.bottom} />;
+  const tab = active ? tabOf(sectionOf(active), c.four) : undefined;
+  // A tab that shows two sections (Series in Movies' on an iPhone) is named and opened as the one seen last.
+  const recent = useNav((s) => s.recent);
+  const shown = phoneTabs(c).map((s) => ({ tab: s.id, s: shownIn(s.id, recent, c.four) }));
+  if (c.tabs === 'm3') return <M3Tabs c={c} tab={tab} shown={shown} inset={insets.bottom} />;
+  return <DockTabs c={c} tab={tab} shown={shown} inset={insets.bottom} />;
 }
+
+type Shown = ReadonlyArray<{ tab: SectionId; s: Section }>;
 
 /** One tab: its icon and its short name. The bars give it its size and what marks the chosen one. */
 function TabButton({
+  tab,
   s,
   on,
   style,
   children,
 }: {
+  tab: SectionId;
   s: Section;
   on: boolean;
   style: object;
@@ -401,7 +418,7 @@ function TabButton({
       accessibilityRole="tab"
       accessibilityLabel={t.sections[s.id]}
       aria-selected={on}
-      testID={menuKey(s.id)}
+      testID={menuKey(tab)}
       ripple="borderless"
       style={style}
     >
@@ -459,7 +476,17 @@ function SearchButton({ on, size, style }: { on: boolean; size: number; style?: 
 }
 
 /** Android: the Material 3 navigation bar, 64 dp over the gesture area, in the chrome colour. */
-function M3Tabs({ c, tab, inset }: { c: Chrome; tab: SectionId | undefined; inset: number }): ReactElement {
+function M3Tabs({
+  c,
+  tab,
+  shown,
+  inset,
+}: {
+  c: Chrome;
+  tab: SectionId | undefined;
+  shown: Shown;
+  inset: number;
+}): ReactElement {
   return (
     <View
       style={{
@@ -477,11 +504,12 @@ function M3Tabs({ c, tab, inset }: { c: Chrome; tab: SectionId | undefined; inse
       }}
       testID="tabs"
     >
-      {phoneTabs(c.gear).map((s) => {
-        const on = s.id === tab;
+      {shown.map(({ tab: id, s }) => {
+        const on = id === tab;
         return (
           <TabButton
-            key={s.id}
+            key={id}
+            tab={id}
             s={s}
             on={on}
             style={{ flex: 1, height: c.tabHeight, alignItems: 'center', justifyContent: 'center' }}
@@ -512,7 +540,17 @@ function M3Tabs({ c, tab, inset }: { c: Chrome; tab: SectionId | undefined; inse
 
 /** The web and iPhones before iOS 26.1: a pill of the tabs and the search circle, on the page colour above the home
  *  indicator. */
-function DockTabs({ c, tab, inset }: { c: Chrome; tab: SectionId | undefined; inset: number }): ReactElement {
+function DockTabs({
+  c,
+  tab,
+  shown,
+  inset,
+}: {
+  c: Chrome;
+  tab: SectionId | undefined;
+  shown: Shown;
+  inset: number;
+}): ReactElement {
   const h = c.tabHeight;
   return (
     <View
@@ -541,10 +579,16 @@ function DockTabs({ c, tab, inset }: { c: Chrome; tab: SectionId | undefined; in
           marginRight: 12,
         }}
       >
-        {phoneTabs(c.gear).map((s) => {
-          const on = s.id === tab;
+        {shown.map(({ tab: id, s }) => {
+          const on = id === tab;
           return (
-            <TabButton key={s.id} s={s} on={on} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            <TabButton
+              key={id}
+              tab={id}
+              s={s}
+              on={on}
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+            >
               <Icon name={s.icon} size={22} color={on ? color.accent : color.ash} />
               <View style={{ marginTop: 3 }}>
                 <TabLabel s={s} on={on} size={11} />

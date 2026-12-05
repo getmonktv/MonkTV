@@ -11,6 +11,7 @@ import {
   focusedTestId,
   mock,
   openApp,
+  openSettings,
   press,
   resetStats,
   saveSettings,
@@ -176,7 +177,7 @@ test.describe('phone', () => {
     expect(tab.y).toBeGreaterThan(700);
     const small = (await page.locator('[data-testid^="card-home-trending-"]').first().boundingBox())!;
     // Settings › Appearance offers it on a phone.
-    await page.getByTestId('menu-settings').click();
+    await openSettings(page);
     await page.getByTestId('settings-go-appearance').click();
     await page.getByTestId('settings-layout-cards').click();
     await shot(page, 'layout-phone-setting', false);

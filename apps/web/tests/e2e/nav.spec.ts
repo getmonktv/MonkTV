@@ -19,7 +19,7 @@ import {
 } from './helpers';
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } as const;
-const TABS = ['home', 'movies', 'series', 'tv', 'settings'] as const;
+const TABS = ['home', 'movies', 'series', 'library', 'tv'] as const;
 
 /** A word of the first trending title of a type in the mock catalog: it finds that title and few others. */
 async function aWord(type: 'movie' | 'tv'): Promise<string> {
@@ -57,7 +57,7 @@ async function ringOnField(page: Page, id: string): Promise<boolean> {
 test.describe('phone', () => {
   test.use(PHONE);
 
-  test('N1. @phone five tabs and the round search apart; Settings by its tab; the circle searches everything', async ({
+  test('N1. @phone five tabs and the round search apart; Settings by Home’s gear; the circle searches everything', async ({
     page,
   }) => {
     await openApp(page);
@@ -76,9 +76,10 @@ test.describe('phone', () => {
     expect(Math.round(circle.width)).toBe(Math.round(circle.height));
     expect(circle.x + circle.width).toBeLessThanOrEqual(390 - 15);
     await shot(page, 'N1-phone-bar');
-    await page.getByTestId('menu-settings').click();
+    await expect(page.getByTestId('menu-settings')).toHaveCount(0);
+    await page.getByTestId('home-settings').click();
     await expect(page.getByTestId('settings-root')).toBeVisible();
-    await expect(page.getByTestId('menu-settings')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('menu-home')).toHaveAttribute('aria-selected', 'true');
     await page.getByTestId('menu-search').click();
     await expect(page.getByTestId('screen-search')).toBeVisible();
     await expect(page.getByTestId('search-title')).toHaveText('Search everything');
@@ -90,7 +91,7 @@ test.describe('phone', () => {
     page,
   }) => {
     await openApp(page, '/?look=apple-glass');
-    const ids = ['home', 'movies', 'series', 'tv', 'search'];
+    const ids = ['home', 'movies', 'library', 'tv', 'search'];
     await expect(page.getByTestId('tabs').getByRole('tab')).toHaveCount(ids.length);
     for (const id of ids) await expect(page.getByTestId(`menu-${id}`)).toBeVisible();
     await expect(page.getByTestId('menu-settings')).toHaveCount(0);
@@ -279,8 +280,8 @@ test.describe('phone', () => {
     expect(Math.round(circle.width)).toBe(48);
     expect(circle.y).toBeGreaterThan(bar.y);
     await shot(page, 'look-material-bar');
-    await page.getByTestId('menu-settings').click();
-    await expect(page.getByTestId('menu-settings').getByTestId('tabs-indicator')).toBeVisible();
+    await page.getByTestId('menu-library').click();
+    await expect(page.getByTestId('menu-library').getByTestId('tabs-indicator')).toBeVisible();
     await expect(page.getByTestId('tabs-indicator')).toHaveCount(1);
   });
 

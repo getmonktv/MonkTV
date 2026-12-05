@@ -383,12 +383,14 @@ export async function expectVideoPlays(page: Page, seconds = 1.5): Promise<void>
   expect(box.h).toBeGreaterThan(150);
 }
 
-/** Settings (its root), where the sources are: by its tab, or on an iPhone (no Settings tab) by Home's gear. */
+/** Settings (its root), where the sources are: by its tab (wide screens, TVs), or on a phone by Home's gear. */
 export async function openSettings(page: Page): Promise<void> {
   const tab = page.getByTestId('menu-settings');
   if (await tab.count()) await tab.click();
   else {
     await page.getByTestId('menu-home').click();
+    // A page that leaves fades out over the new one: one gear once it is gone.
+    await expect(page.getByTestId('home-settings')).toHaveCount(1);
     await page.getByTestId('home-settings').click();
   }
   await expect(page.getByTestId('settings-root')).toBeVisible();
@@ -471,7 +473,7 @@ export async function backToMenu(page: Page): Promise<void> {
 }
 
 /** The rail, top to bottom: Search (everything) apart at the top, Settings at the bottom. */
-export const SECTIONS = ['search', 'home', 'movies', 'series', 'tv', 'settings'] as const;
+export const SECTIONS = ['search', 'home', 'movies', 'series', 'library', 'tv', 'settings'] as const;
 
 /** From the menu, moves to `id` with Up/Down and opens it with OK. */
 export async function openSection(page: Page, id: (typeof SECTIONS)[number]): Promise<void> {

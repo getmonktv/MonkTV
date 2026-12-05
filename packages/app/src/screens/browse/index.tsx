@@ -23,6 +23,7 @@ import {
   Pressable,
   Pulse,
   Ring,
+  Segmented,
   Skel,
   Text,
   TextField,
@@ -33,15 +34,18 @@ import {
   motion,
   setFocus,
   themed,
+  useChrome,
   usePress,
   useUi,
   tint,
   veil,
   type GridCellArgs,
+  type SegmentedOption,
   type Ui,
   glides,
 } from '../../ui';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
+import { sectionOf } from '../../shell/sections';
 import { shellStrings } from '../../shell/strings';
 import { FadeIn } from '../live/parts';
 import { MIN_CATALOG, createSearchRunner, type Outcome } from '../search/model';
@@ -431,6 +435,14 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
   useInitialFocus(first, !!first);
 
   const title = type === 'movie' ? shell.sections.movies : shell.sections.series;
+  const { four } = useChrome();
+  const kinds = useMemo<SegmentedOption<'movies' | 'series'>[]>(
+    () => [
+      { id: 'movies', label: shell.sections.movies, testID: 'browse-kind-movies' },
+      { id: 'series', label: shell.sections.series, testID: 'browse-kind-series' },
+    ],
+    [shell],
+  );
   const searchLabel = type === 'movie' ? t.searchMovies : t.searchSeries;
   const q = (text ?? '').trim();
   const grid = (
@@ -509,9 +521,25 @@ export default function Browse({ params, saved, save }: ScreenProps<Params, Brow
             </>
           ) : (
             <>
-              <Text variant="title" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>
-                {title}
-              </Text>
+              {four ? (
+                // Series shares Movies' tab (an iPhone's bar): the switch between them is the page's title.
+                <View style={{ flex: 1, alignItems: 'flex-start' }}>
+                  <View style={{ width: 220 }}>
+                    <Segmented
+                      options={kinds}
+                      value={type === 'movie' ? 'movies' : 'series'}
+                      onChange={(id) => {
+                        const s = sectionOf(id);
+                        nav.select(s.screen, s.params);
+                      }}
+                    />
+                  </View>
+                </View>
+              ) : (
+                <Text variant="title" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>
+                  {title}
+                </Text>
+              )}
               <IconButton icon="search" label={searchLabel} onPress={openSearch} testID="browse-search" />
             </>
           )}

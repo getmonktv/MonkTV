@@ -9,6 +9,7 @@ import {
   focusedTestId,
   openApp,
   openSection,
+  openSettings,
   press,
   resetStats,
   saveSettings,
@@ -250,7 +251,7 @@ test.describe('phone', () => {
     page,
   }) => {
     await openApp(page);
-    await page.getByTestId('menu-settings').click();
+    await openSettings(page);
     await page.getByTestId('settings-go-appearance').click();
     await expect(page.getByTestId('settings-appearance')).toBeVisible();
     await page.getByTestId('settings-mode-light').click();
@@ -322,7 +323,7 @@ test.describe('phone', () => {
 
   test('T6. @phone Animations off: nothing animates', async ({ page }) => {
     await openApp(page);
-    await page.getByTestId('menu-settings').click();
+    await openSettings(page);
     await page.getByTestId('settings-go-appearance').click();
     await page.getByTestId('settings-motion').click();
     await expect(page.getByTestId('settings-motion')).toHaveAttribute('aria-checked', 'false');
@@ -404,7 +405,7 @@ async function themeShots(page: Page, size: 'tv' | 'phone'): Promise<void> {
     await page.getByTestId(size === 'phone' ? 'live-row-0' : 'tv-ch-0').click();
     await expectVideoPlays(page, 1);
     await shot(page, `shared-live-${size}-${theme}`);
-    await page.getByTestId('menu-settings').click();
+    await openSettings(page);
     if (size === 'phone') await page.getByTestId('settings-go-appearance').click();
     else await page.getByTestId('settings-tab-appearance').click();
     await expect(page.getByTestId('settings-appearance')).toBeVisible();
