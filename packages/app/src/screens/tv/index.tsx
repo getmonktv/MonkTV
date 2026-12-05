@@ -12,7 +12,16 @@
 // Phones (ARVIO's touch layout): the categories page (LiveTvGroupHome: Search, the last channel, All, Favourites,
 // Recent, then every category), and a category's page under the preview (its channels, or their guide: a finger drags
 // the time). Focus, scrolling, the drawer, the menus and typing never open a stream: only OK or a tap on a channel.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { createStore } from 'zustand/vanilla';
@@ -58,6 +67,9 @@ import {
   useUi,
   veil,
   revealIndex,
+  MotionView,
+  useFrom,
+  useTo,
 } from '../../ui';
 import { createSearchRunner, programmeQuery, searchProgrammes } from '../search/model';
 import { nowSec, playsAlready, startLive, useGuides, useLive, useNow } from '../live/data';
@@ -928,7 +940,8 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   return (
     <View style={{ flex: 1, flexDirection: 'row' }} testID="screen-tv">
       {drawer ? (
-        <View
+        <DrawerBox
+          width={sz.drawer}
           style={{
             width: sz.drawer,
             paddingTop: bandTop,
@@ -937,7 +950,6 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
             borderRightWidth: 1,
             borderRightColor: veil(0.08),
           }}
-          testID="tv-drawer"
         >
           <Drawer
             items={drawerItems}
@@ -947,9 +959,9 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
             onLong={onCatLong}
             onExit={onDrawerExit}
           />
-        </View>
+        </DrawerBox>
       ) : null}
-      <View style={{ flex: 1 }}>
+      <Slide by={wide ? sz.drawer : 0} open={drawer}>
         <Band
           rows={rows}
           guides={guides}
@@ -978,7 +990,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
           ) : null}
           {grid}
         </View>
-      </View>
+      </Slide>
       <NumberOverlay entry={numbers} find={findNumber} top={bandTop} />
       {overlays}
     </View>
@@ -986,6 +998,39 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
 }
 
 const keyOf = (r: LiveRow): string => r.key;
+
+/** ARVIO's drawer slide (LiveDrawerWorkspace, 260 ms). */
+const DRAWER_MS = 260;
+
+/** The drawer slides in from the left as it opens. */
+function DrawerBox({ width, style, children }: { width: number; style: object; children: ReactNode }): ReactElement {
+  const enter = useFrom({ x: -width }, DRAWER_MS);
+  return (
+    <MotionView style={[style, enter as object]} testID="tv-drawer">
+      {children}
+    </MotionView>
+  );
+}
+
+/** What is beside the drawer: its layout is the new one at once (the video's box too), and it glides there from where
+ *  it was, by the drawer's width, as the drawer opens or closes. */
+function Slide({ by, open, children }: { by: number; open: boolean; children: ReactNode }): ReactElement {
+  const [at, setAt] = useState({ x: 0, ms: 0 });
+  const was = useRef(open);
+  useLayoutEffect(() => {
+    if (was.current === open) return;
+    was.current = open;
+    if (!by) return;
+    // Where it was drawn before (the drawer pushed it by its width, or no longer does), then on to its place.
+    setAt({ x: open ? -by : by, ms: 0 });
+    let f = requestAnimationFrame(() => {
+      f = requestAnimationFrame(() => setAt({ x: 0, ms: DRAWER_MS }));
+    });
+    return () => cancelAnimationFrame(f);
+  }, [open, by]);
+  const slide = useTo({ x: at.x }, at.ms);
+  return <MotionView style={[{ flex: 1 }, slide as object]}>{children}</MotionView>;
+}
 
 /** Hides a source's group, or shows it again (Settings › Sources › groups lists it). */
 function toggleHiddenGroup(sourceId: string, name: string): void {
