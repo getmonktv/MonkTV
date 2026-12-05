@@ -120,6 +120,9 @@ export const Stack = memo(function Stack({
     if (!old || old.key === top.key || !shown || !animation.on || layers.some((e) => e.key === old.key)) return;
     // The player and live TV hold the video; an iPhone's pages slide (a swipe or Back) instead.
     if (routes[old.screen].video || routes[top.screen].video || platform.look.edgeSwipe) return;
+    // Two pages of one screen (a title opened from a title) share every focus key, and norigin keeps one component per
+    // key: the leaving page's unmount would take the new page's controls away from the remote.
+    if (old.screen === top.screen) return;
     setLeaving(old);
     const t = setTimeout(() => setLeaving((l) => (l === old ? undefined : l)), LEAVE_MS);
     return () => clearTimeout(t);

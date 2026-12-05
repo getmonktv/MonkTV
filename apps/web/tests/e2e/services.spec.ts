@@ -36,8 +36,10 @@ test.describe('phone', () => {
     await expect(page.getByTestId('card-service-popular-series-0')).toBeVisible();
     await shot(page, 'S1-service-phone');
     await page.getByTestId('card-service-popular-movie-2').click();
-    await expect(page.getByTestId('screen-title')).toBeVisible();
+    // The page that goes fades out (140 ms) over the new one.
+    await expect(page.getByTestId('screen-service')).toHaveCount(0);
     await page.getByTestId('header-back').click();
+    await expect(page.getByTestId('screen-title')).toHaveCount(0);
     await expect(page.getByTestId('service-name')).toHaveText('Netflix');
     await page.getByTestId('header-back').click();
     await expect(page.getByTestId('row-services')).toBeVisible();

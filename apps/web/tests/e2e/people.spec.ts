@@ -51,6 +51,8 @@ test.describe('phone', () => {
     await shot(page, 'P3-saga-phone');
     const name = await page.getByTestId('title-name').textContent();
     await page.getByTestId('card-title-collection-3').click();
+    // The page that goes fades out (140 ms) over the new one.
+    await expect(page.getByTestId('screen-title')).toHaveCount(1);
     await expect(page.getByTestId('title-name')).not.toHaveText(name!);
   });
 
@@ -81,9 +83,11 @@ test.describe('phone', () => {
     await page.getByTestId('row-person-all').scrollIntoViewIfNeeded();
     await shot(page, 'P2-person-phone-rows');
     await page.getByTestId('card-person-known-1').click();
-    await expect(page.getByTestId('screen-title')).toBeVisible();
+    // The page that goes fades out (140 ms) over the new one.
+    await expect(page.getByTestId('screen-person')).toHaveCount(0);
     await expect(page.getByTestId('title-name')).toBeVisible();
     await page.getByTestId('header-back').click();
+    await expect(page.getByTestId('screen-title')).toHaveCount(0);
     await expect(page.getByTestId('person-name')).toHaveText(name);
     await page.getByTestId('header-back').click();
     await expect(page.getByTestId('title-cast-2')).toBeVisible();
