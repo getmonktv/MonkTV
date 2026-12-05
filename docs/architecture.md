@@ -104,6 +104,8 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
   has them, as a row before More like this.
 - **Adult content** is hidden unless shown (optional PIN, locked at every start; always hidden on kids profiles).
 - **Hints** shown once per profile (`useHint`, `useHintToast`; settings `hints`).
+- **Library** (`screens/library`): the Watchlist (saved snapshots: no request) and My lists (custom Home rows). Sort,
+  Movies / Series and the search work on the titles shown (`model.ts`); they live in the nav entry, not in settings.
 - **Card actions** (`shell/CardMenu.tsx`, as ARVIO's MediaContextMenu): a held title card (touch, OK) or the Menu key
   on Home's rows and the Library's grid: Watchlist, watched (films), off Continue watching. Said once (`home-hold`).
 

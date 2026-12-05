@@ -16,6 +16,17 @@ export const strings: Dict<{
   listEmpty: string;
   listFailed: string;
   retry: string;
+  search: string;
+  closeSearch: string;
+  filters: string;
+  all: string;
+  movies: string;
+  series: string;
+  sorts: Record<'added' | 'title' | 'rating' | 'newest' | 'oldest', string>;
+  reset: string;
+  noMatch: string;
+  noMatchBody: string;
+  clear: string;
 }> = {
   en: {
     title: 'Library',
@@ -32,6 +43,23 @@ export const strings: Dict<{
     listEmpty: 'This list is empty.',
     listFailed: 'This list did not load. Check the connection.',
     retry: 'Try again',
+    search: 'Search the library',
+    closeSearch: 'Close the search',
+    filters: 'Filters',
+    all: 'All',
+    movies: 'Movies',
+    series: 'Series',
+    sorts: {
+      added: 'Recently added',
+      title: 'Title A–Z',
+      rating: 'Highest rated',
+      newest: 'Newest release',
+      oldest: 'Oldest release',
+    },
+    reset: 'Reset',
+    noMatch: 'Nothing matches',
+    noMatchBody: 'Try other words or other filters.',
+    clear: 'Clear search and filters',
   },
   it: {
     title: 'Libreria',
@@ -48,5 +76,22 @@ export const strings: Dict<{
     listEmpty: 'Questa lista è vuota.',
     listFailed: 'Questa lista non si è caricata. Controlla la connessione.',
     retry: 'Riprova',
+    search: 'Cerca nella libreria',
+    closeSearch: 'Chiudi la ricerca',
+    filters: 'Filtri',
+    all: 'Tutti',
+    movies: 'Film',
+    series: 'Serie',
+    sorts: {
+      added: 'Aggiunti di recente',
+      title: 'Titolo A–Z',
+      rating: 'Voto più alto',
+      newest: 'Uscita più recente',
+      oldest: 'Uscita meno recente',
+    },
+    reset: 'Ripristina',
+    noMatch: 'Nessun risultato',
+    noMatchBody: 'Prova altre parole o altri filtri.',
+    clear: 'Azzera ricerca e filtri',
   },
 };

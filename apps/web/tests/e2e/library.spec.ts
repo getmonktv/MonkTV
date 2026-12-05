@@ -210,6 +210,40 @@ test.describe('phone', () => {
     await expect(page.getByText('Hold a card for its options', { exact: false })).toHaveCount(0);
   });
 
+  test('L4. @phone Filters (Series, a sort that closes them) and the search; nothing matching says so', async ({
+    page,
+  }) => {
+    await openApp(page);
+    let names: string[] = [];
+    await restartWith(page, async () => (names = await seedWatchlist(page, 5)));
+    await page.getByTestId('menu-library').click();
+    await expect(page.getByTestId('library-count')).toHaveText('5 titles');
+    await page.getByTestId('library-filters').click();
+    await page.getByTestId('library-kind-series').click();
+    await expect(page.getByTestId('library-count')).toHaveText('2 titles');
+    await shot(page, 'L4-phone-filters');
+    await page.getByTestId('library-sort-title').click();
+    await expect(page.getByTestId('library-filters-sheet')).toHaveCount(0);
+    const series = names.slice(3).sort((a, b) => a.localeCompare(b));
+    await expect(page.getByTestId('library-cell-0')).toContainText(series[0]!);
+    await expect(page.getByTestId('library-filters')).toHaveAttribute('aria-selected', 'true');
+    // Reset, then the search.
+    await page.getByTestId('library-filters').click();
+    await page.getByTestId('library-reset').click();
+    await expect(page.getByTestId('library-count')).toHaveText('5 titles');
+    await page.getByTestId('library-search').click();
+    await page.getByTestId('library-q').fill(names[2]!.split(' ').pop()!);
+    await expect(page.getByTestId('library-count')).toHaveText(/^[12] titles?$/);
+    await expect(page.getByTestId('library-grid')).toContainText(names[2]!);
+    await shot(page, 'L4-phone-search');
+    await page.getByTestId('library-q').fill('zzzz nothing');
+    await expect(page.getByTestId('library-empty')).toContainText('Nothing matches');
+    await shot(page, 'L4-phone-no-match');
+    await page.getByTestId('library-clear').click();
+    await expect(page.getByTestId('library-count')).toHaveText('5 titles');
+    await expect(page.getByTestId('library-q')).toHaveCount(0);
+  });
+
   test('L2b. @phone an empty Watchlist says how to fill it; Find something opens Search', async ({ page }) => {
     await openApp(page);
     await page.getByTestId('menu-library').click();
@@ -351,5 +385,41 @@ test.describe('TV size', () => {
     await shot(page, 'L3-tv-home-actions');
     await press(page, 'Escape', 1, 300);
     expect(await focusedTestId(page)).toBe(at);
+  });
+
+  test('L4. TV keys: Filters in a centred dialog (Highest rated), the search from the header; Back closes it', async ({
+    page,
+  }) => {
+    await openApp(page);
+    let names: string[] = [];
+    await restartWith(page, async () => (names = await seedWatchlist(page, 5)));
+    await openSection(page, 'library');
+    await expect.poll(() => focusedTestId(page)).toBe('library-cell-0');
+    await press(page, 'ArrowUp', 1, 300);
+    await focusTo(page, 'library-filters', 'ArrowRight');
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('library-filters-sheet')).toBeVisible();
+    await focusTo(page, 'library-sort-rating', 'ArrowDown');
+    await press(page, 'Enter', 1, 300);
+    await shot(page, 'L4-tv-filters');
+    await press(page, 'Escape', 1, 400);
+    await expect(page.getByTestId('library-filters-sheet')).toHaveCount(0);
+    // The seeded ratings grow with the position: the last one leads.
+    await expect(page.getByTestId('library-cell-0')).toContainText(names[4]!);
+    // The search: OK on ⌕, type, Down to the grid; Back closes it.
+    await focusTo(page, 'library-search', 'ArrowLeft');
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('library-q')).toBeVisible();
+    // OK on the field opens the IME, as Browse's.
+    await press(page, 'Enter', 1, 300);
+    await expect(page.getByTestId('library-q')).toBeFocused();
+    await page.keyboard.type(names[0]!.split(' ').pop()!);
+    await expect(page.getByTestId('library-grid')).toContainText(names[0]!);
+    await shot(page, 'L4-tv-search');
+    // Back closes the IME, then the search.
+    for (let i = 0; i < 2 && (await page.getByTestId('library-q').count()); i++) await press(page, 'Escape', 1, 400);
+    await expect(page.getByTestId('library-q')).toHaveCount(0);
+    await expect(page.getByTestId('library-count')).toHaveText('5 titles');
+    expect(await focusedTestId(page)).toBe('library-search');
   });
 });
