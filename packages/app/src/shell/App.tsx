@@ -15,7 +15,7 @@ import { useStrings } from '../i18n';
 import { nav, stackKey, useNav, useTop } from '../nav';
 import { player, usePlay } from '../play';
 import { config } from '../config';
-import { openTitle, settings, startApp, user, useProfiles } from '../state';
+import { openTitle, settings, startApp, user, useProfiles, type Settings as SettingsState } from '../state';
 import { openFromLauncher } from '../state/launcher';
 import { Button } from '../ui/Button';
 import { startKeyRest } from '../ui/keyRest';
@@ -72,14 +72,26 @@ function boot(): void {
   });
 }
 
-/** The user's theme, accent and Animations switch, now and whenever they change. */
+type Looks = Pick<SettingsState, 'theme' | 'mode' | 'oled' | 'accent'>;
+/** The theme of these settings: Auto is the device's appearance where it reports one, else dark (TVs). */
+const drawTheme = (s: Looks, force = false): void => {
+  const auto = s.mode === 'auto';
+  const dark = auto ? (platform.systemScheme?.dark() ?? true) : s.mode === 'dark';
+  setTheme({ family: s.theme, dark, oled: s.oled, accent: s.accent }, { auto, force });
+};
+
+/** The user's theme, accent and Animations switch, now and whenever they change (and the device's appearance, in
+ *  Auto). */
 function followSettings(): void {
   const s = settings.getState();
-  setTheme(s.theme, s.accent, true);
+  drawTheme(s, true);
   animation.setOff(!s.motion);
   settings.subscribe((n, o) => {
-    if (n.theme !== o.theme || n.accent !== o.accent) setTheme(n.theme, n.accent);
+    if (n.theme !== o.theme || n.mode !== o.mode || n.oled !== o.oled || n.accent !== o.accent) drawTheme(n);
     if (n.motion !== o.motion) animation.setOff(!n.motion);
+  });
+  platform.systemScheme?.onChange(() => {
+    if (settings.getState().mode === 'auto') drawTheme(settings.getState());
   });
 }
 
@@ -332,7 +344,7 @@ function ExitPrompt({ bottom }: { bottom: number }): ReactElement {
         style={{
           paddingVertical: u.stacked ? 12 : u.px(20),
           paddingHorizontal: u.stacked ? 20 : u.px(40),
-          borderRadius: u.radius.pill,
+          borderRadius: u.radius.control,
           backgroundColor: color.stone,
           borderWidth: 1,
           borderColor: dim(0.4),

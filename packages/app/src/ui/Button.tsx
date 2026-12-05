@@ -16,7 +16,7 @@ const styles = themed((u) => ({
     justifyContent: 'center' as const,
     height: u.button,
     paddingHorizontal: u.stacked ? 18 : u.px(32),
-    borderRadius: u.radius.pill,
+    borderRadius: u.radius.control,
     backgroundColor: color.card,
     borderWidth: 1,
     borderColor: color.hairline,
@@ -105,7 +105,7 @@ export const Button = memo(function Button({
       <Text variant="heading" numberOfLines={1} style={{ color: fg }}>
         {label}
       </Text>
-      <Ring u={u} radius={u.radius.pill} on={focused} />
+      <Ring u={u} radius={u.radius.control} on={focused} />
     </MotionPressable>
   );
 });

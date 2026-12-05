@@ -4,7 +4,19 @@
 // the title logo and the minutes left, a title taken off Continue watching (a held finger, a held OK), the billboard's
 // skeleton, the launch screen, and a first run's Get started card (taps and keys). Offline against the mocks.
 import { expect, test, type Page } from '@playwright/test';
-import { focusedTestId, getKv, mock, openApp, openSection, press, putKv, restartWith, shot } from './helpers';
+import {
+  focusedTestId,
+  getKv,
+  mock,
+  openApp,
+  openSection,
+  press,
+  putKv,
+  restartWith,
+  shot,
+  THEME,
+  themeSettings,
+} from './helpers';
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } as const;
 
@@ -437,7 +449,7 @@ test.describe('TV size', () => {
     const card = page.getByTestId('card-home-continue-0');
     // The logo stands for the name in the caption, which keeps the episode and the minutes left. Light draws no title
     // logos (most are white): the name stays.
-    const light = process.env.MONKTV_E2E_THEME === 'light';
+    const light = !!THEME && themeSettings(THEME).mode === 'light';
     await expect(card.locator('img[src*="seeded-logo"]')).toHaveCount(light ? 0 : 1);
     const caption = card.locator('div[dir="auto"]', { hasText: '23 min left' }).last();
     await expect(caption).toHaveText('S2 E5 · 23 min left');

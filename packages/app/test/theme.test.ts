@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   ACCENTS,
-  PALETTES,
+  FAMILIES,
+  FAMILY,
   color,
   fade,
   media,
@@ -12,8 +13,8 @@ import {
   tint,
   uiFor,
   veil,
+  type Choice,
   type Palette,
-  type ThemeId,
 } from '../src/ui/theme';
 
 type Rgb = [number, number, number];
@@ -45,7 +46,7 @@ const card = (p: Palette): Rgb => (p.card[0] === '#' ? hex(p.card) : over(p.card
 
 /** Every pair the UI draws (text 4.5:1, the ring and progress 3:1). */
 function pairs(p: Palette): [string, number, number][] {
-  const m = p.dark ? p : paletteOf('blue', p.accentId);
+  const m = p.dark ? p : paletteOf({ family: p.family, dark: true, oled: false, accent: p.accentId });
   return [
     ['bone on a card', 4.5, ratio(hex(p.bone), card(p))],
     ['ash on a card', 4.5, ratio(hex(p.ash), card(p))],
@@ -75,55 +76,90 @@ function pairs(p: Palette): [string, number, number][] {
   ];
 }
 
-afterEach(() => setTheme('blue', 'gold'));
+const NAVY: Choice = { family: 'navy', dark: true, oled: false, accent: 'gold' };
+afterEach(() => setTheme(NAVY));
 
 describe('themes', () => {
-  it('every pair the UI draws is readable in every theme with every accent (WCAG 2.2)', () => {
+  it('every pair the UI draws is readable in every family, mode and accent (WCAG 2.2)', () => {
     const low: string[] = [];
-    for (const id of Object.keys(PALETTES) as ThemeId[])
-      for (const a of ACCENTS)
-        for (const [name, min, got] of pairs(paletteOf(id, a)))
-          if (got < min) low.push(`${id} ${a}: ${name} ${got.toFixed(2)} < ${min}`);
+    for (const family of FAMILIES)
+      for (const [dark, oled] of [
+        [true, false],
+        [true, true],
+        [false, false],
+      ] as const)
+        for (const a of ACCENTS) {
+          const p = paletteOf({ family, dark, oled, accent: a });
+          for (const [name, min, got] of pairs(p))
+            if (got < min) low.push(`${p.id} ${a}: ${name} ${got.toFixed(2)} < ${min}`);
+        }
     expect(low).toEqual([]);
+  });
+
+  it('each family has both modes, its accent and its shape; OLED is its dark mode on black', () => {
+    for (const family of FAMILIES) {
+      const dark = paletteOf({ family, dark: true, oled: false, accent: 'nope' as never });
+      const light = paletteOf({ family, dark: false, oled: true, accent: 'nope' as never });
+      const black = paletteOf({ family, dark: true, oled: true, accent: 'gold' });
+      expect(dark.accentId).toBe(FAMILY[family].accent);
+      expect([dark.dark, light.dark, light.oled]).toEqual([true, false, false]);
+      expect(dark.ink).toBe(FAMILY[family].dark.ink);
+      expect(light.ink).toBe(FAMILY[family].light.ink);
+      expect(black.ink).toBe('#000000');
+      expect(black.pageRgb).toBe('0,0,0');
+      expect(dark.round).toBe(FAMILY[family].shape.round);
+    }
+    // Graphite is flat and sharp; Rosé round with pill controls.
+    setTheme({ family: 'graphite' });
+    const sharp = uiFor(1920, 1080);
+    expect(color.card).toBe(color.cardHi);
+    expect(sharp.radius.control).toBeLessThan(sharp.button / 2);
+    setTheme({ family: 'rose' });
+    const round = uiFor(1920, 1080);
+    expect(round.radius.panel).toBeGreaterThan(sharp.radius.panel);
+    expect(round.radius.control).toBe(999);
   });
 
   it('switches the palette in place, keeps media dark, and makes every themed style again', () => {
     const styles = themed(() => ({ bg: color.ink }));
-    const blue = uiFor(390, 844);
-    expect(styles(blue).bg).toBe(PALETTES.blue.ink);
-    setTheme('light');
-    expect(color.ink).toBe(PALETTES.light.ink);
-    expect(media.ink).toBe(PALETTES.blue.ink);
+    const navy = uiFor(390, 844);
+    expect(styles(navy).bg).toBe('#0A1020');
+    setTheme({ dark: false });
+    expect(color.ink).toBe(FAMILY.navy.light.ink);
+    expect(media.ink).toBe(FAMILY.navy.dark.ink);
     const light = uiFor(390, 844);
-    expect(light).not.toBe(blue);
-    expect(styles(light).bg).toBe(PALETTES.light.ink);
+    expect(light).not.toBe(navy);
+    expect(styles(light).bg).toBe(FAMILY.navy.light.ink);
     // The same theme again changes nothing.
-    setTheme('light');
+    setTheme({ dark: false });
     expect(uiFor(390, 844)).toBe(light);
-    setTheme('oled');
+    setTheme({ family: 'ember' });
+    expect(media.ink).toBe(FAMILY.ember.dark.ink);
+    setTheme({ dark: true, oled: true });
     expect(media.ink).toBe('#000000');
-    setTheme('nope' as never);
-    expect(color.id).toBe('blue');
+    setTheme({ family: 'nope' as never });
+    expect(color.family).toBe('navy');
   });
 
   it('the accent is chosen apart from the theme, kept across theme changes, and media follow it', () => {
-    setTheme('blue', 'violet');
+    setTheme({ accent: 'violet' });
     const violet = color.accent;
     expect(color.accentId).toBe('violet');
-    setTheme('light');
+    setTheme({ dark: false });
     expect(color.accentId).toBe('violet');
     // Darker on a light page; media stay dark with the dark tone.
     expect(color.accent).not.toBe(violet);
     expect(media.accent).toBe(violet);
-    setTheme('light', 'nope' as never);
+    setTheme({ accent: 'nope' as never });
     expect(color.accentId).toBe('gold');
   });
 
   it('fades keep the page colour; dim is lighter on a light page', () => {
-    setTheme('light');
-    expect(fade(0)).toBe(`rgba(${PALETTES.light.pageRgb},0)`);
-    expect(scrim(0.5)).toBe(`rgba(${PALETTES.light.scrimRgb},0.5)`);
-    setTheme('blue');
+    setTheme({ dark: false });
+    expect(fade(0)).toBe(`rgba(${color.pageRgb},0)`);
+    expect(color.pageRgb).toBe('243,245,249');
+    expect(scrim(0.5)).toBe('rgba(10,16,32,0.5)');
+    setTheme({ dark: true });
     expect(fade(0.5)).toBe(scrim(0.5));
   });
 });

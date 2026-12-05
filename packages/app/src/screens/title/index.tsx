@@ -737,7 +737,7 @@ const boxStyle = (u: Ui, box: HeroBox) =>
 /** A title opened without its card (restored, linked): the page's own geometry, pulsing, so nothing moves. */
 function HeaderSkeleton({ frame, box }: { frame: Frame; box: HeroBox }): ReactElement {
   const { u } = frame;
-  const pill = (w: number): ReactElement => <Skel w={w} h={u.button} r={u.radius.pill} />;
+  const pill = (w: number): ReactElement => <Skel w={w} h={u.button} r={u.radius.control} />;
   if (u.stacked)
     return (
       <Pulse testID="title-loading">

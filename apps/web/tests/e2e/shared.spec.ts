@@ -1,4 +1,5 @@
-// The shared core as a user meets it: the three themes (by remote and by touch), media surfaces that stay dark, the
+// The shared core as a user meets it: theme families, modes and Pure black (by remote and by touch, Auto following
+// the device), media surfaces that stay dark, the
 // motion limits (≤ 300 ms, reduced motion, Animations off), row skeletons in the cards' exact places, the page an
 // edge-swipe device keeps below, and the screenshots of every theme at both sizes.
 import { expect, test, type Page } from '@playwright/test';
@@ -15,13 +16,27 @@ import {
   shot,
   stats,
   THEME,
+  themeSettings,
 } from './helpers';
 
-const THEMES = ['blue', 'oled', 'light'] as const;
+/** A few families in both modes (and Navy on black): the screenshots looked at. */
+const THEMES = [
+  'navy',
+  'navy-light',
+  'navy-dark-oled',
+  'graphite',
+  'graphite-light',
+  'ember',
+  'ember-light',
+  'rose-light',
+  'ocean',
+] as const;
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } as const;
 
 const htmlBackground = (page: Page): Promise<string> =>
   page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+/** A swatch's aria-checked. */
+const checkedOf = (page: Page, id: string): Promise<string | null> => page.getByTestId(id).getAttribute('aria-checked');
 const themeColor = (page: Page): Promise<string | null> =>
   page.evaluate(() => document.querySelector('meta[name=theme-color]')!.getAttribute('content'));
 
@@ -57,7 +72,10 @@ const savedTheme = (page: Page): Promise<string | undefined> =>
         const r = indexedDB.open('monktv');
         r.onsuccess = () => {
           const g = r.result.transaction('kv').objectStore('kv').get('app:settings');
-          g.onsuccess = () => ok(g.result ? (JSON.parse(g.result as string) as { theme?: string }).theme : undefined);
+          g.onsuccess = () => {
+            const s = g.result ? (JSON.parse(g.result as string) as { theme?: string; mode?: string }) : undefined;
+            ok(s ? `${s.theme}-${s.mode}` : undefined);
+          };
         };
       }),
   );
@@ -114,10 +132,10 @@ async function skeletonMatchesCards(page: Page, name: string): Promise<void> {
 test.describe('TV', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  test('T1. themes by remote: the whole app turns at once, the ring stays on the line, it is kept; no stream', async ({
+  test('T1. themes by remote: a family, a mode and Pure black; the whole app turns at once, the ring stays, it is kept; no stream', async ({
     page,
   }) => {
-    test.skip(!!THEME && THEME !== 'blue', 'it starts from the default theme and walks the others itself');
+    test.skip(!!THEME && THEME !== 'navy', 'it starts from the default theme and walks the others itself');
     await openApp(page);
     await resetStats();
     await openSection(page, 'settings');
@@ -128,14 +146,19 @@ test.describe('TV', () => {
     expect(await focusedTestId(page)).toBe('settings-tab-appearance');
     await expect(page.getByTestId('settings-appearance')).toBeVisible();
     await press(page, 'ArrowRight', 1, 300);
-    expect(await focusedTestId(page)).toBe('settings-theme-blue');
+    expect(await focusedTestId(page)).toBe('settings-theme-navy');
     expect(await htmlBackground(page)).toBe('rgb(10, 16, 32)');
-    // The themes are tiles side by side: Navy, OLED, Light.
-    await press(page, 'ArrowRight', 2, 300);
+    // Down to the mode: Auto, Dark, Light side by side, entered on the chosen one.
+    await press(page, 'ArrowDown', 1, 300);
+    expect(await focusedTestId(page)).toBe('settings-mode-dark');
+    for (let i = 0; i < 3 && (await focusedTestId(page)) !== 'settings-mode-light'; i++)
+      await press(page, 'ArrowRight');
     await press(page, 'Enter', 1, 600);
     expect(await htmlBackground(page)).toBe('rgb(243, 245, 249)');
     expect(await themeColor(page)).toBe('#F3F5F9');
-    await expect.poll(() => focusedTestId(page)).toBe('settings-theme-light');
+    await expect.poll(() => focusedTestId(page)).toBe('settings-mode-light');
+    // Pure black is a switch of the dark mode: not offered in Light.
+    await expect(page.getByTestId('settings-oled')).toHaveCount(0);
     await shot(page, 'shared-T1-tv-light');
     // Home's cards sit on Light's stone.
     await openSection(page, 'home');
@@ -152,15 +175,33 @@ test.describe('TV', () => {
     await page.reload();
     await expect(page.getByTestId('home-play')).toBeVisible();
     expect(await htmlBackground(page)).toBe('rgb(243, 245, 249)');
-    expect(await savedTheme(page)).toBe('light');
+    expect(await savedTheme(page)).toBe('navy-light');
+    // Graphite, the next family: its light page, its own accent (violet) and square buttons.
     await openSection(page, 'settings');
     await page.waitForTimeout(400);
     await press(page, 'ArrowDown', 4, 400);
     await press(page, 'ArrowRight', 2, 300);
+    expect(await focusedTestId(page)).toBe('settings-theme-graphite');
+    await press(page, 'Enter', 1, 600);
+    expect(await htmlBackground(page)).toBe('rgb(245, 245, 246)');
+    await expect.poll(() => focusedTestId(page)).toBe('settings-theme-graphite');
+    expect(await checkedOf(page, 'settings-accent-violet')).toBe('true');
+    await shot(page, 'shared-T1-tv-graphite-light');
+    // Dark, then Pure black: the remote enters the mode on the chosen one.
+    await press(page, 'ArrowDown', 1, 300);
+    expect(await focusedTestId(page)).toBe('settings-mode-light');
+    for (let i = 0; i < 3 && (await focusedTestId(page)) !== 'settings-mode-dark'; i++) await press(page, 'ArrowLeft');
+    await press(page, 'Enter', 1, 600);
+    expect(await htmlBackground(page)).toBe('rgb(16, 17, 19)');
+    await press(page, 'ArrowDown', 1, 300);
+    expect(await focusedTestId(page)).toBe('settings-oled');
     await press(page, 'Enter', 1, 600);
     expect(await htmlBackground(page)).toBe('rgb(0, 0, 0)');
-    await expect.poll(() => focusedTestId(page)).toBe('settings-theme-oled');
-    await press(page, 'ArrowLeft', 1, 300);
+    await expect.poll(() => focusedTestId(page)).toBe('settings-oled');
+    await press(page, 'Enter', 1, 600);
+    // Back to Navy.
+    await press(page, 'ArrowUp', 2, 300);
+    for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'settings-theme-navy'; i++) await press(page, 'ArrowLeft');
     await press(page, 'Enter', 1, 600);
     expect(await htmlBackground(page)).toBe('rgb(10, 16, 32)');
     expect((await stats()).streamOpens).toBe(0);
@@ -205,18 +246,33 @@ test.describe('TV', () => {
 test.describe('phone', () => {
   test.use(PHONE);
 
-  test('T2. @phone themes by touch: the page stays open, the app turns at once', async ({ page }) => {
+  test('T2. @phone themes by touch: the page stays open, the app turns at once; Auto follows the device', async ({
+    page,
+  }) => {
     await openApp(page);
     await page.getByTestId('menu-settings').click();
     await page.getByTestId('settings-go-appearance').click();
     await expect(page.getByTestId('settings-appearance')).toBeVisible();
-    await page.getByTestId('settings-theme-light').click();
+    await page.getByTestId('settings-mode-light').click();
     await expect.poll(() => htmlBackground(page)).toBe('rgb(243, 245, 249)');
     await expect(page.getByTestId('settings-appearance')).toBeVisible();
     await shot(page, 'shared-T2-phone-light');
-    await page.getByTestId('settings-theme-oled').click();
+    await page.getByTestId('settings-theme-ember').click();
+    await expect.poll(() => htmlBackground(page)).toBe('rgb(250, 245, 240)');
+    await expect(page.getByTestId('settings-accent-orange')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('settings-mode-dark').click();
+    await expect.poll(() => htmlBackground(page)).toBe('rgb(21, 14, 12)');
+    await page.getByTestId('settings-oled').click();
     await expect.poll(() => htmlBackground(page)).toBe('rgb(0, 0, 0)');
-    await page.getByTestId('settings-theme-blue').click();
+    await page.getByTestId('settings-oled').click();
+    // Auto: the device's appearance, now and when it changes.
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.getByTestId('settings-mode-auto').click();
+    await expect.poll(() => htmlBackground(page)).toBe('rgb(250, 245, 240)');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect.poll(() => htmlBackground(page)).toBe('rgb(21, 14, 12)');
+    await page.getByTestId('settings-theme-navy').click();
+    await page.getByTestId('settings-mode-dark').click();
     await expect.poll(() => htmlBackground(page)).toBe('rgb(10, 16, 32)');
   });
 
@@ -225,7 +281,7 @@ test.describe('phone', () => {
   }) => {
     await openApp(page);
     await addPanel(page);
-    await saveSettings(page, { theme: 'light' });
+    await saveSettings(page, themeSettings('navy-light'));
     await expect(page.getByTestId('home-play')).toBeVisible();
     const logos: string[] = [];
     page.on('request', (r) => {
@@ -328,12 +384,12 @@ test.describe('phone', () => {
   });
 });
 
-/** Home, a title page, Live with a preview and Settings › Appearance in every theme, at one size. */
+/** Home, a title page, Live with a preview and Settings › Appearance in a few families and modes, at one size. */
 async function themeShots(page: Page, size: 'tv' | 'phone'): Promise<void> {
   await openApp(page);
   await addPanel(page);
   for (const theme of THEMES) {
-    await saveSettings(page, { theme });
+    await saveSettings(page, themeSettings(theme));
     await expect(page.getByTestId('home-play')).toBeVisible();
     await expect(page.getByTestId('card-home-trending-0')).toBeVisible();
     await page.waitForTimeout(800);
@@ -355,7 +411,7 @@ async function themeShots(page: Page, size: 'tv' | 'phone'): Promise<void> {
     await page.waitForTimeout(400);
     await shot(page, `shared-appearance-${size}-${theme}`);
   }
-  await saveSettings(page, { theme: 'blue' });
+  await saveSettings(page, themeSettings('navy'));
   expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
 }
 

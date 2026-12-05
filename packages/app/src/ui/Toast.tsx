@@ -41,7 +41,7 @@ const styles = themed((u) => ({
     marginTop: u.stacked ? 8 : u.px(12),
     paddingVertical: u.stacked ? 10 : u.px(18),
     paddingHorizontal: u.stacked ? 16 : u.px(32),
-    borderRadius: u.radius.pill,
+    borderRadius: u.radius.control,
     backgroundColor: color.stone,
     borderWidth: 1,
     borderColor: veil(0.12),

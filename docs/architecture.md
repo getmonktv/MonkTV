@@ -112,8 +112,8 @@ Only by **package export conditions**, never by runtime checks on the platform o
   profile, `main`, keeps the single user's keys as they were (nothing copied); the others use `<key>:<id>`.
 - **Guided setup** (`screens/settings/Setup.tsx`, Settings' page `setup`, no menu): a new device (nothing saved) and
   every profile made later start with it instead of the sections (`Profile.setup`): name and colour, sources (with who
-  sees them; skippable; not for kids), theme and accent, done. Centred column, step bars on top. It replaced Home's Get
-  started card.
+  sees them; skippable; not for kids), the look (theme, mode, accent, layout), done. Centred column, step bars on
+  top. It replaced Home's Get started card.
 - **User state** (per profile: progress, watched, favourites, last used `{sourceId, key, group}`, taken off Continue
   watching until played again) is owned by the app, keyed by
   title or episode (`tmdb:movie:603`, `tmdb:tv:1399:2:5`) or channel (`live:<source>:<channel>`), and keeps a small
@@ -329,19 +329,27 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   `save(state)` (restore state lives in the nav entry) and `top`. Only the top screen is mounted, except on devices
   with the iOS edge swipe (`look.edgeSwipe`): there the Stack keeps the page below inside `<Activity mode="hidden">`
   (state kept, effects off) so it can follow the finger; `top` is false for it. A screen's box starts after the rail.
-- **Themes and accents** (Navy, OLED, Light × Gold, Blue, Violet, Green, Rose, Orange; default Navy + Gold, device
-  settings `theme` and `accent`): `ui/theme.ts` builds one `Palette` from the theme and the accent's tone for it (a
-  darker tone on Light, so every pair passes WCAG: `theme.test.ts` checks every theme × accent). The style is "dark
-  premium": a page with soft radial glows (`PageGlow`, three static gradients under each page, clipped), cards and lines
-  as a translucent fill with a light from the top and a hairline edge (`surface()`, `panelLight()`: gradients, never
-  backdrop blur), large radii, one accent for primary actions (`accentFill()`, lit pill with a soft `glow()`),
-  selection (an accent tint, accent text and an accent bar) and progress; everything else is grey-blue (`bone`, `ash`),
-  section captions are the spaced upper-case `label` type. The focus is a thin accent ring with a soft glow (`Ring`,
-  test id `ring`; no glow on `lowEnd`), a lighter card and a 3 % growth (5 % for cards). A change swaps `color` in
-  place and the app tree remounts once under a key (stores, nav and player are module state; the video never moves).
-  The `media` palette (Navy with the same accent) keeps video and artwork surfaces dark in Light, where titles show as
-  text instead of TMDB's white logos. `platform.setAppearance` makes the system bars, keyboard and glass follow the
-  theme; system chrome (iOS glass, Material bars and switches) keeps its look and takes the accent.
+- **Themes** (per profile settings `theme`, `mode`, `oled`, `accent`; default Navy, Dark, Gold): a family (Navy,
+  Graphite, Nord, Ocean, Forest, Ember, Rosé) defines a dark and a light palette, its own accent and a shape: corner
+  scale (`round`, sharp Graphite 0.45 … round Rosé 1.7), controls (`pill` or `rect`: buttons, chips, segmented tracks,
+  menu items take `Ui.radius.control`), glow strength (`PageGlow`, `glow()`; 0 in Graphite) and glass (a card's top
+  light in `surface()`; 0 = flat). Mode is Auto (the device's appearance via `platform.systemScheme`: browsers'
+  prefers-color-scheme, React Native's Appearance; TVs report none and stay dark), Dark or Light; Pure black (`oled`)
+  is the dark mode on #000. Picking a family also picks its accent; the accent stays a choice of its own (six, each
+  with a dark-page and a darker light-page tone). `ui/theme.ts` `paletteOf()` builds one `Palette`; `theme.test.ts`
+  checks WCAG for every family × mode × OLED × accent. Settings saved with the old `blue`/`oled`/`light` load as Navy
+  Dark / Dark + Pure black / Light. The style is "dark premium": a page with soft radial glows (three static gradients
+  under each page, clipped), cards and lines as a translucent fill with a light from the top and a hairline edge
+  (`surface()`, `panelLight()`: gradients, never backdrop blur), one accent for primary actions (`accentFill()` with a
+  soft `glow()`), selection (an accent tint, accent text and an accent bar) and progress; everything else is the
+  family's greys (`bone`, `ash`), section captions are the spaced upper-case `label` type. The focus is a thin accent
+  ring with a soft glow (`Ring`, test id `ring`; no glow on `lowEnd`), a lighter card and a 3 % growth (5 % for
+  cards). A change swaps `color` in place, drops the cached `Ui` (radii come from the shape) and the app tree remounts
+  once under a key (stores, nav and player are module state; the video never moves). The `media` palette (the family's
+  dark mode with the same accent) keeps video and artwork surfaces dark in Light, where titles show as text instead of
+  TMDB's white logos. `platform.setAppearance` makes the system bars, keyboard, glass and the iOS system tab bar follow
+  the mode (in Auto iOS gets no override); system chrome (iOS glass, Material bars and switches) keeps its shape and
+  takes the accent. MONKTV_E2E_THEME=family[-light][-oled] draws an e2e run in a theme.
 - **Motion**: one kit (`platform.animation`: CSS on the DOM, `Animated` with the native driver on native). Only
   opacity and transform, 300 ms or less, enter-only (popping and closing are instant, nothing waits on an animation);
   off on `lowEnd` and with Animations off in Settings; reduced motion keeps fades of 200 ms or less, with no movement

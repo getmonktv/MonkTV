@@ -6,7 +6,7 @@
 // - a key held at 20 Hz: no image request may start until 120 ms after the last key;
 // - warm start: navigation to the first focus ring and to the first card (no TMDB list request before it: hard), then
 //   Down to the first focused card.
-// - a theme switch by keys (Blue → Light → Blue): from OK to the ring drawn again, and on which line (soft 500 ms at 6×);
+// - a mode switch by keys (Navy Dark → Light → Dark): from OK to the ring drawn again, and on which line (soft 500 ms at 6×);
 // - the slow TV animates nothing: no animation while a key is held on Home;
 // - a TV poster opens into its wide card only at rest: none opens within 120 ms of a key, and the focused one is open
 //   after the held key's rest.
@@ -346,8 +346,8 @@ const counts = (page: Page) =>
     imgs: document.querySelectorAll('img').length,
   }));
 
-/** Settings › Appearance › a theme by keys: ms from OK until the page is in that theme and the ring is drawn again on
- *  a theme line (the themed screens remount once), and the line it is on. */
+/** Settings › Appearance › Mode by keys (Light, then Dark): ms from OK until the page is in that mode and the ring is
+ *  drawn again on its option (the themed screens remount once), and the line it is on. */
 async function themeSwitch(page: Page): Promise<ThemeSwitch[]> {
   await openSection(page, 'settings');
   await waitOwner(page, /^settings-tab-/, 60_000);
@@ -358,15 +358,17 @@ async function themeSwitch(page: Page): Promise<ThemeSwitch[]> {
   // The pane follows the tab after the rail rest (200 ms).
   await settle(page, 600);
   await step(page, 'ArrowRight');
-  await waitOwner(page, /^settings-theme-blue$/);
-  // Blue, OLED, Light: tiles side by side.
-  for (let i = 0; i < 6 && (await owner(page)) !== 'settings-theme-light'; i++) await step(page, 'ArrowRight');
+  await waitOwner(page, /^settings-theme-navy$/);
+  // Down to the mode (Auto, Dark, Light side by side), then to Light.
+  await step(page, 'ArrowDown');
+  await waitOwner(page, /^settings-mode-/);
+  for (let i = 0; i < 6 && (await owner(page)) !== 'settings-mode-light'; i++) await step(page, 'ArrowRight');
   const out: ThemeSwitch[] = [];
   for (const [line, bg] of [
-    ['settings-theme-light', 'rgb(243, 245, 249)'],
-    ['settings-theme-blue', 'rgb(10, 16, 32)'],
+    ['settings-mode-light', 'rgb(243, 245, 249)'],
+    ['settings-mode-dark', 'rgb(10, 16, 32)'],
   ] as const) {
-    if (line === 'settings-theme-blue') while ((await owner(page)) !== line && (await step(page, 'ArrowLeft')));
+    if (line === 'settings-mode-dark') while ((await owner(page)) !== line && (await step(page, 'ArrowLeft')));
     // A slow TV drops a key within 100 ms of the last one (norigin's throttle): OK comes after a rest.
     await settle(page, 800);
     expect(await owner(page)).toBe(line);
@@ -413,7 +415,7 @@ interface RateResult {
   runs: Record<string, Run>;
   held: Record<string, Held>;
   cells: Record<string, Awaited<ReturnType<typeof counts>>>;
-  /** Blue → Light, Light → Blue. */
+  /** Dark → Light, Light → Dark. */
   theme: ThemeSwitch[];
   /** The most animations at once during a held key on Home. */
   animations: number;
@@ -534,7 +536,7 @@ function table(all: Record<number, RateResult>): string {
       );
     }
     lines.push(
-      `${rate.padStart(3)}x  theme: ${r.theme.map((x) => `${x.ms} ms (OK on ${x.line.slice(15)}, ring back on ${(x.ring || '-').slice(15)})`).join(', ')}; animations during a held key ${r.animations}`,
+      `${rate.padStart(3)}x  theme: ${r.theme.map((x) => `${x.ms} ms (OK on ${x.line.slice(9)}, ring back on ${(x.ring || '-').slice(9)})`).join(', ')}; animations during a held key ${r.animations}`,
       `${rate.padStart(3)}x  warm: first ring ${r.warm.ringMs} ms, first card ${r.warm.cardMs} ms (${r.warm.apiBeforeCard} list requests before it), Down to a focused card ${r.warm.downToCardMs} ms`,
       `${rate.padStart(3)}x  host load ${r.host.load.toFixed(1)} on ${r.host.cores} cores`,
     );

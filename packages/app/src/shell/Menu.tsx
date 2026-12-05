@@ -147,7 +147,7 @@ const BarItem = memo(function BarItem({
             alignItems: 'center',
             justifyContent: 'center',
             paddingHorizontal: iconOnly ? 0 : u.px(22),
-            borderRadius: u.radius.pill,
+            borderRadius: u.radius.control,
             backgroundColor: focused ? color.bone : active ? tint(0.14) : 'transparent',
           },
           lift as object,
@@ -163,7 +163,7 @@ const BarItem = memo(function BarItem({
             {label}
           </Text>
         )}
-        <Ring u={u} radius={u.radius.pill} on={focused} />
+        <Ring u={u} radius={u.radius.control} on={focused} />
       </MotionView>
     </Pressable>
   );
@@ -301,7 +301,7 @@ const RailItem = memo(function RailItem({
         flexDirection: 'row',
         alignItems: 'center',
         marginBottom: u.px(8),
-        borderRadius: u.radius.pill,
+        borderRadius: u.radius.control,
         paddingLeft: (u.rail - u.px(36) - icon) / 2,
         // The section shown: an accent pill (as Settings' tabs); the focus adds a lighter pill and the ring.
         backgroundColor: active ? tint(0.14) : focused ? veil(0.1) : 'transparent',
@@ -324,7 +324,7 @@ const RailItem = memo(function RailItem({
           }}
         />
       ) : null}
-      <Ring u={u} radius={u.radius.pill} on={focused} />
+      <Ring u={u} radius={u.radius.control} on={focused} />
     </Pressable>
   );
 });

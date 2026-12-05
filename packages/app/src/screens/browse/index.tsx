@@ -680,7 +680,7 @@ function SearchEntry({
           alignItems: 'center',
           paddingLeft: u.px(20),
           paddingRight: u.px(12),
-          borderRadius: u.radius.pill,
+          borderRadius: u.radius.control,
           backgroundColor: active ? tint(focused ? 0.16 : 0.12) : focused ? veil(0.12) : 'transparent',
         }}
       >
@@ -696,7 +696,7 @@ function SearchEntry({
         >
           {label}
         </Text>
-        <Ring u={u} radius={u.radius.pill} on={focused} />
+        <Ring u={u} radius={u.radius.control} on={focused} />
       </Pressable>
     </View>
   );
@@ -817,7 +817,7 @@ const Entry = memo(function Entry({
           justifyContent: 'center',
           paddingLeft: inset,
           paddingRight: u.px(12),
-          borderRadius: u.radius.pill,
+          borderRadius: u.radius.control,
           backgroundColor: active ? tint(focused ? 0.16 : 0.12) : focused ? veil(0.12) : 'transparent',
         }}
       >
@@ -831,7 +831,7 @@ const Entry = memo(function Entry({
         >
           {name}
         </Text>
-        <Ring u={u} radius={u.radius.pill} on={focused} />
+        <Ring u={u} radius={u.radius.control} on={focused} />
       </Pressable>
     </View>
   );

@@ -196,7 +196,7 @@ export function Schedule({ row, guide, at, playing, onWatch, onClose }: Schedule
                   role="tab"
                   checked={d === day}
                   label={dayName(d, now, t, lang)}
-                  ringRadius={u.radius.pill}
+                  ringRadius={u.radius.control}
                   lift={false}
                   onPress={() => showDay(d)}
                   style={{
@@ -204,7 +204,7 @@ export function Schedule({ row, guide, at, playing, onWatch, onClose }: Schedule
                     justifyContent: 'center',
                     paddingHorizontal: u.stacked ? 14 : u.px(24),
                     marginRight: u.stacked ? 8 : u.px(12),
-                    borderRadius: u.radius.pill,
+                    borderRadius: u.radius.control,
                     backgroundColor: d === day ? color.bone : color.stone,
                   }}
                 >
@@ -263,7 +263,7 @@ export function Schedule({ row, guide, at, playing, onWatch, onClose }: Schedule
                     alignItems: 'center',
                     height: u.stacked ? u.button : u.px(52),
                     paddingHorizontal: u.stacked ? 16 : u.px(28),
-                    borderRadius: u.radius.pill,
+                    borderRadius: u.radius.control,
                     backgroundColor: color.bone,
                   }}
                   testID="schedule-now"

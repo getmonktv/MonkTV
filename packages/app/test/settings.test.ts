@@ -19,12 +19,33 @@ describe('settings', () => {
     await kv.set('app:settings', { language: 'it' });
     const s = createSettings(kv);
     await s.open('app:settings');
-    expect(s.getState()).toMatchObject({ theme: 'blue', motion: true, trailers: true, home: {} });
+    expect(s.getState()).toMatchObject({
+      theme: 'navy',
+      mode: 'dark',
+      oled: false,
+      motion: true,
+      trailers: true,
+      home: {},
+    });
     const home = { order: ['top10-movie', 'continue'], custom: [] };
-    s.update({ theme: 'light', motion: false, trailers: false, home });
+    s.update({ theme: 'nord', mode: 'light', motion: false, trailers: false, home });
     const again = createSettings(kv);
     await again.open('app:settings');
-    expect(again.getState()).toMatchObject({ theme: 'light', motion: false, trailers: false, home });
+    expect(again.getState()).toMatchObject({ theme: 'nord', mode: 'light', motion: false, trailers: false, home });
+  });
+
+  it('a theme saved as one of the three old palettes becomes Navy in its mode', async () => {
+    for (const [old, want] of [
+      ['blue', { mode: 'dark', oled: false }],
+      ['oled', { mode: 'dark', oled: true }],
+      ['light', { mode: 'light', oled: false }],
+    ] as const) {
+      const kv = testKv();
+      await kv.set('app:settings', { theme: old, accent: 'rose' });
+      const s = createSettings(kv);
+      await s.open('app:settings');
+      expect(s.getState()).toMatchObject({ theme: 'navy', accent: 'rose', ...want });
+    }
   });
 
   it('the subtitles look: the default for an old blob, kept on the device and given to the player', async () => {

@@ -47,7 +47,7 @@ import {
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { Actions, ChoiceSheet, Page, Section, type ChoiceOption } from './controls';
 import { KindPage, SourceForm } from './Form';
-import { LayoutTiles, Swatches, ThemeTiles } from './Looks';
+import { LayoutTiles, ModePicker, Swatches, ThemeTiles } from './Looks';
 import {
   MEDIA_LANGS,
   audioChoice,
@@ -204,6 +204,7 @@ function PhoneRoot({
   const language = useSettings((s) => s.language);
   const adult = useSettings((s) => s.showAdult);
   const themeId = useSettings((s) => s.theme);
+  const modeId = useSettings((s) => s.mode);
   const accentId = useSettings((s) => s.accent);
   const rows = useHomeRows();
   const own = rows.filter((r) => r.custom).length;
@@ -228,7 +229,7 @@ function PhoneRoot({
     languages: { text: endonym(language) ?? t.deviceLanguage, tone: 'ash' },
     appearance: {
       text: t.appearanceValue
-        .replace('{theme}', t.themes[themeId] ?? t.themes.blue)
+        .replace('{theme}', `${t.themes[themeId] ?? t.themes.navy} · ${t.modes[modeId]}`)
         .replace('{accent}', t.accents[accentId] ?? t.accents.gold),
       tone: 'ash',
     },
@@ -406,13 +407,13 @@ function Tab({
       testID={tabKey(id)}
       role="tab"
       label={label}
-      ringRadius={u.radius.pill}
+      ringRadius={u.radius.control}
       lift={false}
       style={{
         height: u.px(72),
         paddingHorizontal: u.px(28),
         marginBottom: u.px(8),
-        borderRadius: u.radius.pill,
+        borderRadius: u.radius.control,
         justifyContent: 'center',
         backgroundColor: selected ? tint(0.12) : 'transparent',
       }}
@@ -539,6 +540,8 @@ function AppearanceBody({ t, keep }: { t: SettingsStrings; keep(focus: string): 
     <View testID="settings-appearance">
       <Section label={t.themeSection} />
       <ThemeTiles t={t} keep={keep} />
+      <Section label={t.modeSection} />
+      <ModePicker t={t} keep={keep} />
       <Section label={t.accentSection} />
       <Swatches t={t} keep={keep} />
       {/* Every device: each adapts it (a phone keeps its bar at the bottom). */}

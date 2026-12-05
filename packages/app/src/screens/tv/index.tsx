@@ -1772,7 +1772,7 @@ function TimeSheet({
                   justifyContent: 'center',
                   marginRight: gap,
                   marginBottom: gap,
-                  borderRadius: u.radius.pill,
+                  borderRadius: u.radius.control,
                   backgroundColor: color.stone,
                 }}
                 testID={`time-${k}-${h}`}

@@ -31,7 +31,7 @@ export const Chip = memo(function Chip({
           alignSelf: 'flex-start',
           flexShrink: 0,
           paddingHorizontal: u.stacked ? 8 : u.px(14),
-          borderRadius: u.radius.pill,
+          borderRadius: u.radius.control,
           backgroundColor:
             tone === 'ember'
               ? p.emberFill

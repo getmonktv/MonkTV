@@ -16,8 +16,30 @@ export const panelLink = (toggles?: string): string =>
 
 const SHOTS = process.env.MONKTV_E2E_SHOTS || join(process.cwd(), 'test-results', 'e2e-shots');
 mkdirSync(SHOTS, { recursive: true });
-/** The theme a run draws in (MONKTV_E2E_THEME=blue|oled|light): openApp sets it, and shots carry it in their name. */
-export const THEME = process.env.MONKTV_E2E_THEME as 'blue' | 'oled' | 'light' | undefined;
+/** The theme a run draws in, MONKTV_E2E_THEME=family[-dark|-light][-oled] (navy, graphite-light, ember-dark-oled…;
+ *  the old blue|oled|light are Navy's): openApp sets it, and shots carry it in their name. */
+export const THEME = process.env.MONKTV_E2E_THEME;
+const OLD_THEMES: Record<string, string> = { blue: 'navy', oled: 'navy-dark-oled', light: 'navy-light' };
+/** Each family's own accent (ui/theme.ts FAMILY), as picking it in Settings gives. */
+const FAMILY_ACCENT: Record<string, string> = {
+  navy: 'gold',
+  graphite: 'violet',
+  nord: 'blue',
+  ocean: 'green',
+  forest: 'gold',
+  ember: 'orange',
+  rose: 'rose',
+};
+/** The settings of a theme id (see THEME), with the family's accent. */
+export function themeSettings(id: string): { theme: string; mode: 'dark' | 'light'; oled: boolean; accent: string } {
+  const [theme = 'navy', ...rest] = (OLD_THEMES[id] ?? id).split('-');
+  return {
+    theme,
+    mode: rest.includes('light') ? 'light' : 'dark',
+    oled: rest.includes('oled'),
+    accent: FAMILY_ACCENT[theme] ?? 'gold',
+  };
+}
 /** The accent a run draws in (MONKTV_E2E_ACCENT=gold|blue|violet|green|rose|orange), like THEME. */
 export const ACCENT = process.env.MONKTV_E2E_ACCENT;
 const LOOK = `${THEME ? `-${THEME}` : ''}${ACCENT ? `-${ACCENT}` : ''}`;
@@ -250,7 +272,7 @@ export async function openApp(page: Page, path = '/', { setup = false } = {}): P
   await expect(page.getByTestId('home-play')).toBeVisible();
   if (THEME || ACCENT) {
     // Still a first run after the reload: no hero history, so Home shows the catalogue's #1 as without a theme.
-    await saveSettings(page, { ...(THEME ? { theme: THEME } : {}), ...(ACCENT ? { accent: ACCENT } : {}) }, [
+    await saveSettings(page, { ...(THEME ? themeSettings(THEME) : {}), ...(ACCENT ? { accent: ACCENT } : {}) }, [
       'app:home:heroes',
     ]);
     await expect(page.getByTestId('home-play')).toBeVisible();

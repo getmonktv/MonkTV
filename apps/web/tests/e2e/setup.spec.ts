@@ -57,7 +57,7 @@ test.describe('guided setup', () => {
     for (let i = 0; i < 8; i++) {
       const at = (await focusedTestId(page)) ?? '';
       if (at.startsWith('settings-layout-')) break;
-      await press(page, /^settings-(theme|accent)-/.test(at) ? 'ArrowDown' : 'ArrowUp');
+      await press(page, /^settings-(theme|mode|oled|accent)/.test(at) ? 'ArrowDown' : 'ArrowUp');
     }
     if ((await focusedTestId(page)) === 'settings-layout-monktv') await press(page, 'ArrowRight');
     expect(await focusedTestId(page)).toBe('settings-layout-cards');

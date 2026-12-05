@@ -7,10 +7,12 @@ from its minimalism. These rules cover what ARVIO leaves open.
 
 ## Look
 
-- **Dark premium.** Deep navy, never pure black (OLED theme aside), with soft static glows. Near-transparent cards
-  with a 1 px hairline border and a light top edge; large radii. No blur: it is too slow on TVs.
-- **One accent** (the user's choice) for the primary action, selection, progress and focus. Everything else is
-  grey-blue. Light theme uses the accent's darker shade.
+- **Dark premium.** Deep navy by default, never pure black (Pure black aside), with soft static glows.
+  Near-transparent cards with a 1 px hairline border and a light top edge; large radii. No blur: it is too slow on TVs.
+- **Theme families** change colours (dark and light), corners, button shape, glows and glass, only through tokens;
+  each keeps this calm look. Light mode uses the accent's darker shade.
+- **One accent** (the user's choice) for the primary action, selection, progress and focus. Everything else is the
+  family's greys.
 - **Type.** Big bold titles, small muted labels, spaced small capitals for section labels. One line of help at most.
 - **Tokens only** (`ui/theme.ts`): no colour, radius or spacing written in a screen.
 

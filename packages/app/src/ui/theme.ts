@@ -1,6 +1,7 @@
 // Tokens, themes and viewport scaling. Sizes are px on a 1920×1080 TV; wide viewports (TV, desktop, tablet) scale them,
 // a small viewport ("stacked": phones) has its own table and scrolls as one page. Colours come from the theme in use:
-// one `color` object, changed in place by setTheme, after which the shell remounts everything themed once.
+// one `color` object, changed in place by setTheme, after which the shell remounts everything themed once. A theme is a
+// family (its colours in a dark and a light mode, and its shape: corners, controls, glows, glass) with an accent.
 import { createContext, useContext } from 'react';
 import { useWindowDimensions, type TextStyle } from 'react-native';
 import { createStore } from 'zustand/vanilla';
@@ -9,18 +10,36 @@ import { platform } from '../platform';
 import { config } from '../config';
 import type { IconName } from './Icon';
 
-export type ThemeId = 'blue' | 'oled' | 'light';
+/** A theme family: a dark and a light palette, a default accent and a shape (corners, glows, glass). */
+export type FamilyId = 'navy' | 'graphite' | 'nord' | 'ocean' | 'forest' | 'ember' | 'rose';
+export const FAMILIES: readonly FamilyId[] = ['navy', 'graphite', 'nord', 'ocean', 'forest', 'ember', 'rose'];
 export type AccentId = 'gold' | 'blue' | 'violet' | 'green' | 'rose' | 'orange';
 export const ACCENTS: readonly AccentId[] = ['gold', 'blue', 'violet', 'green', 'rose', 'orange'];
 
-/** One theme with its accent. The accent is the one colour of primary actions, selection, links, progress and the
- *  focus; every other colour is the theme's grey-blue. Surfaces are translucent fills with a top light and
- *  a hairline edge over a page with soft glows: glass without blur, cheap on slow TVs. */
-export interface Palette {
-  id: ThemeId;
+/** What a family changes beyond its colours, all through tokens (Ui.radius, surface(), glow(), PageGlow). */
+export interface Shape {
+  /** Corners of art and panels, × the base (sharp 0.45 … round 1.7). */
+  round: number;
+  /** Buttons, chips and choice tracks: pills, or rectangles with the family's corners. */
+  controls: 'pill' | 'rect';
+  /** The page's glows and the focus glow, × (0: none). */
+  glow: number;
+  /** A card's light from the top, × (0: flat cards). */
+  glass: number;
+}
+
+/** One family in one mode with its accent. The accent is the one colour of primary actions, selection, links, progress
+ *  and the focus; every other colour is the family's greys. Surfaces are translucent fills with a top light and a
+ *  hairline edge over a page with soft glows: glass without blur, cheap on slow TVs. */
+export interface Palette extends Shape {
+  /** family-mode(-oled): what Ui and the themed subtree are keyed on. */
+  id: string;
+  family: FamilyId;
   accentId: AccentId;
   /** Dark page: light text, light status-bar icons, the native dark scheme. */
   dark: boolean;
+  /** The dark mode on a true black page. */
+  oled: boolean;
   /** Page background; text on bone fills. */
   ink: string;
   /** Solid surfaces: placeholders, skeletons, art boxes. */
@@ -56,75 +75,82 @@ export interface Palette {
   glowK: number;
 }
 
-type Base = Omit<Palette, 'accentId' | 'accent' | 'accentHi' | 'accentRgb' | 'onAccent'>;
+/** A mode's own colours: the page, solid surfaces, text, secondary text, the neutral glow (rgb) and, light modes, the
+ *  opaque card. */
+interface Tones {
+  ink: string;
+  stone: string;
+  bone: string;
+  ash: string;
+  glow: string;
+  card?: string;
+}
+export interface Family {
+  accent: AccentId;
+  dark: Tones;
+  light: Tones;
+  shape: Shape;
+}
 
-const BLUE: Base = {
-  id: 'blue',
-  dark: true,
-  ink: '#0A1020',
-  stone: '#151D31',
-  bone: '#F1F4F9',
-  ash: '#9AA7BE',
-  ember: '#F25F5C',
-  emberFill: '#C62F35',
-  pageRgb: '10,16,32',
-  scrimRgb: '10,16,32',
-  lineRgb: '241,244,249',
-  dimK: 1,
-  card: 'rgba(255,255,255,0.035)',
-  cardHi: 'rgba(255,255,255,0.07)',
-  cardFocus: 'rgba(255,255,255,0.1)',
-  hairline: 'rgba(255,255,255,0.08)',
-  glowRgb: '56,92,168',
-  glowK: 1,
+/** Each family has a personality: Navy (deep blue, soft, glowing: the default), Graphite (neutral grey, sharp, flat, no
+ *  glow), Nord (arctic slate, square controls, faint glow), Ocean (deep teal, the glassiest), Forest (green, rounder),
+ *  Ember (warm brown and cream, round, warm glows), Rosé (plum and blush, the roundest). */
+export const FAMILY: Readonly<Record<FamilyId, Family>> = {
+  navy: {
+    accent: 'gold',
+    dark: { ink: '#0A1020', stone: '#151D31', bone: '#F1F4F9', ash: '#9AA7BE', glow: '56,92,168' },
+    light: { ink: '#F3F5F9', stone: '#E9ECF2', bone: '#0B1324', ash: '#4B566B', glow: '120,150,210' },
+    shape: { round: 1, controls: 'pill', glow: 1, glass: 1 },
+  },
+  graphite: {
+    accent: 'violet',
+    dark: { ink: '#101113', stone: '#1C1D20', bone: '#F2F2F3', ash: '#A0A2A8', glow: '90,92,100' },
+    light: { ink: '#F5F5F6', stone: '#E8E8EA', bone: '#121316', ash: '#50525A', glow: '150,150,160' },
+    shape: { round: 0.45, controls: 'rect', glow: 0, glass: 0 },
+  },
+  nord: {
+    accent: 'blue',
+    dark: { ink: '#171A21', stone: '#20242D', bone: '#ECEFF4', ash: '#A9B1C1', glow: '94,129,172' },
+    light: { ink: '#EFF2F6', stone: '#E2E6ED', bone: '#2E3440', ash: '#4A5468', glow: '129,161,193', card: '#F8F9FB' },
+    shape: { round: 0.7, controls: 'rect', glow: 0.5, glass: 0.6 },
+  },
+  ocean: {
+    accent: 'green',
+    dark: { ink: '#05151A', stone: '#0D2329', bone: '#EAF5F6', ash: '#93B1B6', glow: '30,120,140' },
+    light: { ink: '#EFF6F7', stone: '#DFECEE', bone: '#08232A', ash: '#41585C', glow: '110,180,195' },
+    shape: { round: 1.1, controls: 'pill', glow: 1.2, glass: 1.5 },
+  },
+  forest: {
+    accent: 'gold',
+    dark: { ink: '#0A1410', stone: '#14221B', bone: '#EEF3EF', ash: '#9BB0A3', glow: '52,110,80' },
+    light: { ink: '#F1F5F1', stone: '#E3EAE3', bone: '#0F1D15', ash: '#46574C', glow: '120,170,135' },
+    shape: { round: 1.25, controls: 'pill', glow: 0.9, glass: 1 },
+  },
+  ember: {
+    accent: 'orange',
+    dark: { ink: '#150E0C', stone: '#231815', bone: '#F7EFEA', ash: '#B5A197', glow: '160,72,40' },
+    light: { ink: '#FAF5F0', stone: '#EFE6DD', bone: '#24160F', ash: '#5D4B41', glow: '225,150,110', card: '#FFFDFB' },
+    shape: { round: 1.4, controls: 'pill', glow: 1.4, glass: 1.1 },
+  },
+  rose: {
+    accent: 'rose',
+    dark: { ink: '#150D13', stone: '#241722', bone: '#F8EEF3', ash: '#B6A0AD', glow: '150,60,110' },
+    light: { ink: '#FBF4F6', stone: '#F1E5EA', bone: '#27131D', ash: '#614A56', glow: '220,150,180' },
+    shape: { round: 1.7, controls: 'pill', glow: 1.2, glass: 1.2 },
+  },
 };
-const OLED: Base = {
-  id: 'oled',
-  dark: true,
-  ink: '#000000',
-  stone: '#121419',
-  bone: '#F2F4F8',
-  ash: '#949DAC',
-  ember: '#F25F5C',
-  emberFill: '#C62F35',
-  pageRgb: '0,0,0',
-  scrimRgb: '0,0,0',
-  lineRgb: '242,244,248',
-  dimK: 1,
-  card: 'rgba(255,255,255,0.04)',
-  cardHi: 'rgba(255,255,255,0.07)',
-  cardFocus: 'rgba(255,255,255,0.11)',
-  hairline: 'rgba(255,255,255,0.09)',
-  glowRgb: '40,52,80',
-  glowK: 0.55,
-};
-const LIGHT: Base = {
-  id: 'light',
-  dark: false,
-  ink: '#F3F5F9',
-  stone: '#E9ECF2',
-  bone: '#0B1324',
-  ash: '#4B566B',
-  ember: '#C62F35',
-  emberFill: '#C62F35',
-  pageRgb: '243,245,249',
-  scrimRgb: '10,16,32',
-  lineRgb: '11,19,36',
-  dimK: 0.6,
-  card: '#FFFFFF',
-  cardHi: '#FFFFFF',
-  cardFocus: '#FFFFFF',
-  hairline: 'rgba(11,19,36,0.1)',
-  glowRgb: '120,150,210',
-  glowK: 0.8,
-};
-export const PALETTES: Readonly<Record<ThemeId, Base>> = { blue: BLUE, oled: OLED, light: LIGHT };
 
 type Tone = Pick<Palette, 'accent' | 'accentHi' | 'accentRgb' | 'onAccent'>;
-const tone = (accent: string, accentHi: string, onAccent: string): Tone => {
-  const n = parseInt(accent.slice(1), 16);
-  return { accent, accentHi, onAccent, accentRgb: `${n >> 16},${(n >> 8) & 255},${n & 255}` };
+const rgbOf = (h: string): string => {
+  const n = parseInt(h.slice(1), 16);
+  return `${n >> 16},${(n >> 8) & 255},${n & 255}`;
 };
+const tone = (accent: string, accentHi: string, onAccent: string): Tone => ({
+  accent,
+  accentHi,
+  onAccent,
+  accentRgb: rgbOf(accent),
+});
 /** Each accent on a dark page (dark text on it) and on a light one (darker, white text on it), so both stay legible. */
 export const ACCENT_TONES: Readonly<Record<AccentId, { dark: Tone; light: Tone }>> = {
   gold: { dark: tone('#E2B45C', '#F0CD85', '#1C1405'), light: tone('#7A530A', '#8C6110', '#FFFFFF') },
@@ -137,18 +163,80 @@ export const ACCENT_TONES: Readonly<Record<AccentId, { dark: Tone; light: Tone }
 /** Text on emberFill, in every theme. */
 export const ON_EMBER = '#FFFFFF';
 
-/** A theme with an accent (an unknown theme is Blue, an unknown accent Gold). */
-export const paletteOf = (id: ThemeId, accent: AccentId): Palette => {
-  const base = PALETTES[id] ?? BLUE;
-  const a = ACCENT_TONES[accent] ?? ACCENT_TONES.gold;
-  return { ...base, accentId: ACCENT_TONES[accent] ? accent : 'gold', ...(base.dark ? a.dark : a.light) };
+/** What is drawn: a family in a mode (OLED: the dark one on black) with an accent. */
+export interface Choice {
+  family: FamilyId;
+  dark: boolean;
+  oled: boolean;
+  accent: AccentId;
+}
+
+const a3 = (n: number): number => Math.round(n * 1000) / 1000;
+/** `hex` darkened toward black by `k`. */
+const darker = (hex: string, k: number): string =>
+  '#' +
+  rgbOf(hex)
+    .split(',')
+    .map((v) =>
+      Math.round(Number(v) * (1 - k))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')
+    .toUpperCase();
+
+/** The palette of a choice (an unknown family is Navy, an unknown accent the family's). */
+export const paletteOf = ({ family, dark, oled, accent }: Choice): Palette => {
+  const id = FAMILY[family] ? family : 'navy';
+  const f = FAMILY[id];
+  const accentId = ACCENT_TONES[accent] ? accent : f.accent;
+  const black = dark && oled;
+  const t = dark ? f.dark : f.light;
+  const g = f.shape.glass;
+  const card = a3(0.025 + 0.01 * g + (black ? 0.005 : 0));
+  const white = (a: number): string => `rgba(255,255,255,${a3(a)})`;
+  return {
+    ...f.shape,
+    id: `${id}-${dark ? 'dark' : 'light'}${black ? '-oled' : ''}`,
+    family: id,
+    accentId,
+    dark,
+    oled: black,
+    ink: black ? '#000000' : t.ink,
+    stone: black ? darker(t.stone, 0.3) : t.stone,
+    bone: t.bone,
+    ash: t.ash,
+    ...ACCENT_TONES[accentId][dark ? 'dark' : 'light'],
+    ember: dark ? '#F25F5C' : '#B3272D',
+    emberFill: '#C62F35',
+    pageRgb: black ? '0,0,0' : rgbOf(t.ink),
+    scrimRgb: black ? '0,0,0' : rgbOf(f.dark.ink),
+    lineRgb: rgbOf(t.bone),
+    dimK: dark ? 1 : 0.6,
+    ...(dark
+      ? {
+          card: white(card),
+          cardHi: white(card + 0.035 * g),
+          cardFocus: white(card + 0.065 + (black ? 0.005 : 0)),
+          hairline: white(0.08 + 0.02 * Math.max(0, g - 1) + (black ? 0.01 : 0)),
+        }
+      : {
+          card: t.card ?? '#FFFFFF',
+          cardHi: t.card ?? '#FFFFFF',
+          cardFocus: t.card ?? '#FFFFFF',
+          hairline: `rgba(${rgbOf(t.bone)},0.1)`,
+        }),
+    glowRgb: t.glow,
+    glowK: a3(f.shape.glow * (black ? 0.55 : dark ? 1 : 0.8)),
+  };
 };
 
+const START: Choice = { family: 'navy', dark: true, oled: false, accent: 'gold' };
 /** The palette in use: one object, changed in place by setTheme, read as `color.stone`. */
-export const color: Palette = paletteOf('blue', 'gold');
-/** Video and artwork surfaces (the player, previews, channel logo plates, rank badges): always dark (the theme's own
- *  palette when it is dark, else Blue with the same accent). */
-export const media: Palette = paletteOf('blue', 'gold');
+export const color: Palette = paletteOf(START);
+/** Video and artwork surfaces (the player, previews, channel logo plates, rank badges): always dark (the family's dark
+ *  mode, OLED when chosen, with the same accent). */
+export const media: Palette = paletteOf(START);
 
 /** Dark over video or artwork, in every theme (HUD, badges, previews). */
 export const scrim = (a: number, p: Palette = color): string => `rgba(${p.scrimRgb},${a})`;
@@ -164,7 +252,7 @@ export const tint = (a: number, p: Palette = color): string => `rgba(${p.accentR
 export const scheme = (): 'dark' | 'light' => (color.dark ? 'dark' : 'light');
 
 /** A card or panel: its fill with a light from the top and a hairline edge (react-native-web and React Native both
- *  draw `backgroundImage` gradients). `flat`: no light (long lists: one fill per line is cheaper). */
+ *  draw `backgroundImage` gradients). `flat`: no light (long lists: one fill per line is cheaper; a flat family). */
 export const surface = (p: Palette = color, flat = false): object => ({
   backgroundColor: p.card,
   ...(flat || p.card === p.cardHi ? {} : { backgroundImage: `linear-gradient(to bottom, ${p.cardHi}, ${p.card})` }),
@@ -173,7 +261,9 @@ export const surface = (p: Palette = color, flat = false): object => ({
 });
 /** An opaque panel's light from the top (sheets, dialogs, the open rail), over its own fill; with its hairline edge. */
 export const panelLight = (p: Palette = color): object => ({
-  backgroundImage: `linear-gradient(to bottom, ${p.cardHi}, ${p.card} 45%, rgba(${p.lineRgb},0))`,
+  ...(p.card === p.cardHi
+    ? {}
+    : { backgroundImage: `linear-gradient(to bottom, ${p.cardHi}, ${p.card} 45%, rgba(${p.lineRgb},0))` }),
   borderColor: p.hairline,
 });
 /** The primary action's fill: the accent lit from the top. */
@@ -181,28 +271,44 @@ export const accentFill = (p: Palette = color): object => ({
   backgroundColor: p.accent,
   backgroundImage: `linear-gradient(to bottom, ${p.accentHi}, ${p.accent})`,
 });
-/** A soft glow under the focus and primary actions (none on slow devices: one shadow is cheap, many are not). */
+/** A soft glow under the focus and primary actions, as strong as the family's glows (none on slow devices: one shadow
+ *  is cheap, many are not; none in a family without glows). */
 export const glow = (u: Ui, a: number, p: Palette = color): object =>
-  u.low ? {} : { boxShadow: `0 0 ${u.stacked ? 12 : u.px(20)}px rgba(${p.accentRgb},${a})` };
+  u.low || !p.glow
+    ? {}
+    : { boxShadow: `0 0 ${u.stacked ? 12 : u.px(20)}px rgba(${p.accentRgb},${a3(Math.min(1, a * p.glow))})` };
 
 /** Inside it, the kit's primitives (Text, Button, IconButton, Chip, Progress, the ring) draw with `media`. */
 export const OnMedia = createContext(false);
 /** The palette a primitive draws with here: `media` inside OnMedia, else `color`. */
 export const usePalette = (): Palette => (useContext(OnMedia) ? media : color);
 
-/** Which theme and accent are drawn. The shell keys its themed subtree on them. */
-export const theme = createStore<{ id: ThemeId; accent: AccentId }>(() => ({ id: 'blue', accent: 'gold' }));
+/** Which palette and accent are drawn. The shell keys its themed subtree on them. */
+export const theme = createStore<{ id: string; accent: AccentId }>(() => ({ id: color.id, accent: color.accentId }));
 
+let following = false;
 /** Swaps the palette, drops every cached Ui (so every themed() style is made again), tells the platform (system bars,
- *  the browser's theme colour), then re-renders the shell, which remounts its themed subtree. An unknown id is Blue,
- *  an unknown accent Gold. `force`: at start, to set the system bars once. */
-export function setTheme(id: ThemeId, accent: AccentId = color.accentId, force = false): void {
-  const next = paletteOf(id, accent);
-  if (!force && next.id === color.id && next.accentId === color.accentId) return;
+ *  the browser's theme colour, whether the native scheme follows the device), then re-renders the shell, which
+ *  remounts its themed subtree. `auto`: the mode follows the device. `force`: at start, to set the system bars once. */
+export function setTheme(choice: Partial<Choice>, { auto = following, force = false } = {}): void {
+  const next = paletteOf({
+    family: color.family,
+    dark: color.dark,
+    oled: color.oled,
+    accent: color.accentId,
+    ...choice,
+  });
+  const same = next.id === color.id && next.accentId === color.accentId;
+  if (!force && same && auto === following) return;
+  following = auto;
+  platform.setAppearance({ dark: next.dark, background: next.ink, auto });
+  if (same && !force) return;
   Object.assign(color, next);
-  Object.assign(media, next.dark ? next : paletteOf('blue', next.accentId));
+  Object.assign(
+    media,
+    next.dark ? next : paletteOf({ family: next.family, dark: true, oled: false, accent: next.accentId }),
+  );
   uis.clear();
-  platform.setAppearance({ dark: next.dark, background: next.ink });
   theme.setState({ id: next.id, accent: next.accentId });
 }
 
@@ -280,8 +386,9 @@ export interface Ui {
   tabs: number;
   button: number;
   chip: number;
-  /** Corners: art (posters, stills), panels (cards, lines, sheets), pills. */
-  radius: { poster: number; panel: number; pill: number };
+  /** Corners, in the family's shape: art (posters, stills), panels (cards, lines, sheets, dialogs), controls (buttons,
+   *  chips, choice tracks: a pill or the family's rectangle) and pills (always round: knobs, progress, badges). */
+  radius: { poster: number; panel: number; control: number; pill: number };
   /** Focus ring width (a thin accent line) and its distance from the element. */
   ring: number;
   ringGap: number;
@@ -327,7 +434,12 @@ function build(width: number, height: number, tv: boolean, low: boolean): Ui {
     tabs: 56,
     button: stacked ? 44 : px(64),
     chip: stacked ? 24 : px(36),
-    radius: { poster: stacked ? 8 : Math.max(6, px(12)), panel: stacked ? 16 : Math.max(12, px(22)), pill: 999 },
+    radius: {
+      poster: Math.max(3, Math.round((stacked ? 8 : Math.max(6, px(12))) * Math.min(color.round, 1.4))),
+      panel: Math.max(4, Math.round((stacked ? 16 : Math.max(12, px(22))) * color.round)),
+      control: color.controls === 'pill' ? 999 : Math.max(4, Math.round((stacked ? 44 : px(64)) * 0.2 * color.round)),
+      pill: 999,
+    },
     ring: stacked ? 2 : Math.max(2, px(2.5)),
     ringGap: stacked ? 2 : Math.max(2, px(3)),
     lift: stacked ? 0 : px(6),
@@ -413,11 +525,17 @@ export function chromeFor(u: Ui, look: Look): Chrome {
     tabHeight: tabs === 'system' ? 0 : tabs === 'm3' ? 64 : u.tabs,
     backIcon: material ? 'arrow-back' : 'back',
     backSize: idiom === 'apple' ? 44 : material ? 48 : u.button,
-    sheetRadius: glass ? 34 : material ? 28 : idiom === 'apple' ? 16 : u.stacked ? 20 : u.px(28),
+    sheetRadius: glass
+      ? 34
+      : material
+        ? 28
+        : idiom === 'apple'
+          ? 16
+          : Math.round((u.stacked ? 20 : u.px(28)) * color.round),
     sheetInset: glass ? 8 : 0,
     // iOS 26's floating sheets: the grabber sits lower under their larger corners.
     grabber: material ? { width: 32, height: 4, top: 22 } : { width: 36, height: 5, top: 9 },
-    dialogRadius: glass || material ? 28 : u.stacked ? 20 : u.px(28),
+    dialogRadius: glass || material ? 28 : Math.round((u.stacked ? 20 : u.px(28)) * color.round),
     cover: glass ? 0.35 : material ? 0.32 : 0.72,
     switch: idiom === 'apple' ? 'system' : material ? 'm3' : 'plain',
     colors: {

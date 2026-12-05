@@ -2,6 +2,7 @@ import type { Dict } from '../../i18n';
 import type { SourceKind } from '@monktv/sources';
 import type { SyncFailure } from '../../state/sources';
 import type { AddErrorKey, AddKind, MediaLang } from './model';
+import type { FamilyId } from '../../ui/theme';
 
 export type CategoryId =
   | 'sources'
@@ -207,7 +208,11 @@ export interface SettingsStrings {
   // Appearance
   appearanceValue: string;
   themeSection: string;
-  themes: Record<'blue' | 'oled' | 'light', string>;
+  themes: Record<FamilyId, string>;
+  modeSection: string;
+  modes: Record<'auto' | 'dark' | 'light', string>;
+  oled: string;
+  oledNote: string;
   accentSection: string;
   accents: Record<'gold' | 'blue' | 'violet' | 'green' | 'rose' | 'orange', string>;
   motionSection: string;
@@ -501,7 +506,19 @@ export const strings: Dict<SettingsStrings> = {
     credits: 'Credits',
     appearanceValue: '{theme} · {accent}',
     themeSection: 'Theme',
-    themes: { blue: 'Navy', oled: 'OLED black', light: 'Light' },
+    themes: {
+      navy: 'Navy',
+      graphite: 'Graphite',
+      nord: 'Nord',
+      ocean: 'Ocean',
+      forest: 'Forest',
+      ember: 'Ember',
+      rose: 'Rosé',
+    },
+    modeSection: 'Mode',
+    modes: { auto: 'Auto', dark: 'Dark', light: 'Light' },
+    oled: 'Pure black',
+    oledNote: 'Dark mode on true black, for OLED screens',
     accentSection: 'Accent',
     accents: { gold: 'Gold', blue: 'Blue', violet: 'Violet', green: 'Green', rose: 'Rose', orange: 'Orange' },
     motionSection: 'Motion',
@@ -820,7 +837,19 @@ export const strings: Dict<SettingsStrings> = {
     credits: 'Crediti',
     appearanceValue: '{theme} · {accent}',
     themeSection: 'Tema',
-    themes: { blue: 'Blu notte', oled: 'Nero OLED', light: 'Chiaro' },
+    themes: {
+      navy: 'Blu notte',
+      graphite: 'Grafite',
+      nord: 'Nord',
+      ocean: 'Oceano',
+      forest: 'Foresta',
+      ember: 'Brace',
+      rose: 'Rosé',
+    },
+    modeSection: 'Modalità',
+    modes: { auto: 'Auto', dark: 'Scuro', light: 'Chiaro' },
+    oled: 'Nero assoluto',
+    oledNote: 'Modalità scura su nero, per schermi OLED',
     accentSection: 'Colore',
     accents: { gold: 'Oro', blue: 'Blu', violet: 'Viola', green: 'Verde', rose: 'Rosa', orange: 'Arancio' },
     motionSection: 'Movimento',

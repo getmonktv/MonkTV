@@ -27,9 +27,15 @@ export interface Settings {
   checkInUse: boolean;
   /** Each source's live groups as the user arranged them, by source id. */
   groups: Record<string, GroupPrefs>;
-  /** The app's colours. An unknown stored value draws Blue. */
-  theme: 'blue' | 'oled' | 'light';
-  /** The one colour of primary actions, selection and the focus. An unknown stored value draws Gold. */
+  /** The theme family: its colours in both modes and its shape (ui/theme.ts FAMILY). An unknown stored value draws
+   *  Navy. */
+  theme: 'navy' | 'graphite' | 'nord' | 'ocean' | 'forest' | 'ember' | 'rose';
+  /** 'auto' follows the device's appearance where it reports one (TVs: dark). */
+  mode: 'auto' | 'dark' | 'light';
+  /** The dark mode on a true black page (OLED screens). */
+  oled: boolean;
+  /** The one colour of primary actions, selection and the focus; picking a family sets its own. An unknown stored
+   *  value draws the family's. */
   accent: 'gold' | 'blue' | 'violet' | 'green' | 'rose' | 'orange';
   /** Wide screens: 'monktv', the side rail and posters; 'cards', the menu along the top and Home's large landscape
    *  cards, the focused one growing at rest and playing its trailer inside (as ARVIO's TV home). Phones keep their bar
@@ -81,7 +87,9 @@ export const DEFAULT_SETTINGS: Settings = {
   subtitleStyle: DEFAULT_SUBTITLE_STYLE,
   checkInUse: true,
   groups: {},
-  theme: 'blue',
+  theme: 'navy',
+  mode: 'dark',
+  oled: false,
   accent: 'gold',
   layout: 'monktv',
   motion: true,
@@ -125,6 +133,13 @@ function upgradeHome(home: HomePrefs): HomePrefs {
     }),
   };
 }
+
+/** Settings saved when a theme was one of three palettes: Navy dark, the same on black, Navy light. */
+const OLD_THEMES: Record<string, Pick<Settings, 'theme' | 'mode' | 'oled'>> = {
+  blue: { theme: 'navy', mode: 'dark', oled: false },
+  oled: { theme: 'navy', mode: 'dark', oled: true },
+  light: { theme: 'navy', mode: 'light', oled: false },
+};
 
 export interface SettingsStore extends StoreApi<Settings & { loaded: boolean }> {
   /** Reads the settings kept under `key` (a profile's settingsKey); later updates are written there. */
@@ -172,6 +187,7 @@ export function createSettings(kv: Kv, onPreferences?: (p: Preferences) => void,
         ...DEFAULT_SETTINGS,
         ...saved,
         ...(saved && saved.home ? { home: upgradeHome(saved.home) } : {}),
+        ...(saved?.theme ? OLD_THEMES[saved.theme] : undefined),
         loaded: true,
       });
       // Locked again at every start while a PIN is set.

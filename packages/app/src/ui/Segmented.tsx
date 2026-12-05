@@ -57,12 +57,13 @@ export function Segmented<T extends string>({
   const h = u.stacked ? u.button : u.px(56);
   const pad = u.stacked ? 3 : u.px(4);
   return (
-    <FocusGroup {...(focusKey ? { focusKey } : {})}>
+    // The remote enters on the chosen option.
+    <FocusGroup {...(focusKey ? { focusKey, preferred: `${focusKey}-${value}` } : {})}>
       <Surface
         fill={color.dark ? color.card : veil(0.05)}
         scheme={scheme()}
         style={[
-          { flexDirection: 'row', height: h, paddingHorizontal: pad, borderRadius: u.radius.pill },
+          { flexDirection: 'row', height: h, paddingHorizontal: pad, borderRadius: u.radius.control },
           { borderWidth: 1, borderColor: color.hairline },
           icons ? { alignSelf: 'flex-start' } : null,
         ]}
@@ -80,11 +81,11 @@ export function Segmented<T extends string>({
                 role="tab"
                 checked={on}
                 label={o.label}
-                ringRadius={u.radius.pill}
+                ringRadius={u.radius.control}
                 lift={false}
                 {...(o.testID ? { testID: o.testID } : {})}
                 style={[
-                  { paddingVertical: pad, borderRadius: u.radius.pill },
+                  { paddingVertical: pad, borderRadius: u.radius.control },
                   icons ? { width: u.stacked ? 52 : u.px(88) } : { flex: 1 },
                 ]}
               >
@@ -94,10 +95,10 @@ export function Segmented<T extends string>({
                     alignItems: 'center',
                     justifyContent: 'center',
                     paddingHorizontal: icons ? 0 : u.stacked ? 14 : u.px(28),
-                    borderRadius: u.radius.pill,
+                    borderRadius: u.radius.control,
                   }}
                 >
-                  <Pill on={on} radius={u.radius.pill} />
+                  <Pill on={on} radius={u.radius.control} />
                   {o.icon && icons ? (
                     // A View, not the bare icon: on the DOM the absolute pill paints over unpositioned content.
                     <View>
