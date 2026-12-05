@@ -184,7 +184,7 @@ test('Up Next by remote: the card counts down and plays the next episode at 0, O
   expect(s.streamOpens).toBe(after);
   expect(s.inFlight.streams).toBe(0);
   expect(s.maxStreams).toBeLessThanOrEqual(1);
-  await shot(page, 'player-upnext-cancelled');
+  await shot(page, 'player-upnext-cancelled', false);
 });
 
 // ── Continue watching after an episode ends ──
