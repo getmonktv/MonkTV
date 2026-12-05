@@ -103,7 +103,9 @@ module.exports = {
   version: require('./package.json').version,
   orientation: 'default',
   icon: './assets/icon.png',
-  userInterfaceStyle: 'dark',
+  // Phones and tablets report the device's appearance (Settings › Appearance › Auto; the app forces Dark or Light
+  // otherwise); TVs are dark.
+  userInterfaceStyle: tv ? 'dark' : 'automatic',
   backgroundColor: INK,
   android: {
     adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: NAVY },

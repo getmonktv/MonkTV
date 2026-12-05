@@ -1,6 +1,6 @@
 // The platform of the DOM targets (web, Tizen, webOS). They differ only in what `DomTarget` holds.
 import { PLAIN, keyHub, signal } from '../common';
-import type { Appearance, Look, PhoneInput, Platform, Speech } from '../types';
+import type { Appearance, Look, PhoneInput, Platform, Speech, SystemScheme } from '../types';
 import { toKey, type KeyMap } from './keys';
 import { createAnimation } from './motion';
 import { browserStorage } from './storage';
@@ -97,6 +97,19 @@ function setAppearance(a: Appearance, clear?: boolean): void {
   const html = document.documentElement.style;
   html.background = clear ? 'transparent' : a.background;
   html.colorScheme = a.dark ? 'dark' : 'light';
+}
+
+/** The browser's prefers-color-scheme (not on TVs, whose browsers report none the user set). */
+function systemScheme(): SystemScheme | undefined {
+  if (!hasDom || typeof matchMedia !== 'function') return undefined;
+  const q = matchMedia('(prefers-color-scheme: dark)');
+  return {
+    dark: () => q.matches,
+    onChange(h) {
+      q.addEventListener('change', h);
+      return () => q.removeEventListener('change', h);
+    },
+  };
 }
 
 const SPLASH_FADE_MS = 200;
@@ -220,6 +233,7 @@ export function domPlatform(t: DomTarget) {
     },
     prefetchImages,
     setAppearance: (a: Appearance) => setAppearance(a, t.clearPage),
+    ...(t.isTV ? {} : { systemScheme: systemScheme() }),
     ...(t.speech ? { speech: t.speech } : {}),
     ready,
     useGestures: t.useGestures,

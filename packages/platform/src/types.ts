@@ -109,6 +109,15 @@ export interface Appearance {
   dark: boolean;
   /** The page colour: the window behind the app, the browser's theme colour. */
   background: string;
+  /** The app follows the device's appearance (Settings › Appearance › Auto): the native scheme is not forced. */
+  auto?: boolean;
+}
+
+/** The device's light or dark appearance. */
+export interface SystemScheme {
+  dark(): boolean;
+  /** Called when the device's appearance changes; returns the unsubscribe. */
+  onChange(handler: () => void): () => void;
 }
 
 /** What `useTo` eases to and `useFrom` starts from. Only opacity and transform ever animate. */
@@ -424,6 +433,8 @@ export interface Platform {
   /** System bars, the native colour scheme (keyboards, alerts, glass) and the window background follow the app's
    *  theme. Re-applied after immersive(false). */
   setAppearance(a: Appearance): void;
+  /** The device's appearance, where it reports one (phones, tablets, browsers, desktops; not TVs, which are dark). */
+  readonly systemScheme?: SystemScheme;
   /** Speech to text; absent where the device has none (TVs' web builds, a browser without the Web Speech API or on
    *  http://): the app shows no microphone. */
   readonly speech?: Speech;

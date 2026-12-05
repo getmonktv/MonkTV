@@ -10,7 +10,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import * as SystemUI from 'expo-system-ui';
 import { decode, encode, signal } from '../common';
-import type { Appearance, Kv, Look, PhoneInput, Platform } from '../types';
+import type { Appearance, Kv, Look, PhoneInput, Platform, SystemScheme } from '../types';
 import { createAnimation } from './motion';
 import { chunkedSecrets } from './secrets';
 import { systemTabs } from './tabs';
@@ -78,11 +78,33 @@ function applyAppearance(a: Appearance): void {
   SystemUI.setBackgroundColorAsync(a.background).catch(noop);
   if (RN.isTV) return;
   StatusBar.setBarStyle(a.dark ? 'light-content' : 'dark-content', true);
-  // Keyboards, alerts and glass follow the app's theme, not the system's.
-  if (RN.OS === 'ios') RNAppearance.setColorScheme(a.dark ? 'dark' : 'light');
+  // Keyboards, alerts, glass and the system tab bar follow the app's theme; in Auto, the device's (no override).
+  if (RN.OS === 'ios') {
+    forced = !a.auto;
+    RNAppearance.setColorScheme(a.auto ? 'unspecified' : a.dark ? 'dark' : 'light');
+  }
   // expo-navigation-bar 58: 'light' draws light buttons (for a dark page), 'dark' dark ones.
   if (RN.OS === 'android') NavigationBar.NavigationBar.setStyle(a.dark ? 'light' : 'dark');
 }
+
+/** iOS reports the forced scheme while the app forces one. */
+let forced = false;
+/** Phones and tablets: the device's appearance (in Auto the app forces none, so iOS reports the device's). */
+const systemScheme: SystemScheme | undefined = RN.isTV
+  ? undefined
+  : {
+      dark() {
+        if (forced) {
+          forced = false;
+          RNAppearance.setColorScheme('unspecified');
+        }
+        return RNAppearance.getColorScheme() !== 'light';
+      },
+      onChange(h) {
+        const sub = RNAppearance.addChangeListener(() => h());
+        return () => sub.remove();
+      },
+    };
 
 let launched = false;
 
@@ -164,6 +186,7 @@ export const platform = {
     appearance = a;
     applyAppearance(a);
   },
+  ...(systemScheme ? { systemScheme } : {}),
   ...(speech ? { speech } : {}),
   ready() {
     if (launched) return;
