@@ -234,8 +234,11 @@ export function discoverQuery(def: Extract<RowDef, { kind: 'discover' }>, today:
   if (def.sort === 'newest' && (!lte || today < lte)) lte = today;
   if (def.years && def.years.from) q.push(`${date}.gte=${def.years.from}-01-01`);
   if (lte) q.push(`${date}.lte=${lte}`);
+  if (def.rating) q.push(`vote_average.gte=${def.rating}`);
   if (def.sort === 'popular') q.push('sort_by=popularity.desc', 'vote_count.gte=20');
   else if (def.sort === 'rated') q.push('sort_by=vote_average.desc', `vote_count.gte=${movie ? 300 : 150}`);
+  // The oldest titles people know, not a reel nobody rated.
+  else if (def.sort === 'oldest') q.push(`sort_by=${date}.asc`, 'vote_count.gte=50');
   else q.push(`sort_by=${date}.desc`, 'vote_count.gte=5');
   return q.join('&');
 }

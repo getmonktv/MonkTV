@@ -752,6 +752,9 @@ describe('custom rows and typed search (items 6, 8)', () => {
     expect(discoverQuery(disc({ type: 'series', sort: 'newest' }), T)).toBe(
       'first_air_date.lte=2026-12-02&sort_by=first_air_date.desc&vote_count.gte=5',
     );
+    expect(discoverQuery(disc({ genre: 28, sort: 'oldest', rating: 7 }), T)).toBe(
+      'with_genres=28&vote_average.gte=7&sort_by=primary_release_date.asc&vote_count.gte=50',
+    );
   });
 
   it('a discover row pages; a TMDB list maps both types and ends; its preview has its name; 404 rejects', async () => {

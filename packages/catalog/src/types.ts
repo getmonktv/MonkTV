@@ -196,7 +196,9 @@ export type RowDef =
       language?: string;
       /** TMDB watch provider id, with the region it was picked for. */
       provider?: { id: number; region: string };
-      sort: 'popular' | 'rated' | 'newest';
+      /** Lowest TMDB score (0..10). */
+      rating?: number;
+      sort: 'popular' | 'rated' | 'newest' | 'oldest';
     }
   | {
       kind: 'tmdb';

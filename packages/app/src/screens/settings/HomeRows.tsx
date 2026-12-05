@@ -346,7 +346,8 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
     old && old.kind === 'discover'
       ? {
           type: old.type,
-          sort: old.sort,
+          // The form offers no Oldest (only Movies' and Series' filters do).
+          sort: old.sort === 'oldest' ? 'popular' : old.sort,
           ...(old.genre !== undefined ? { genre: old.genre } : {}),
           ...(old.years ? { years: old.years } : {}),
           ...(old.language ? { language: old.language } : {}),
