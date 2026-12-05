@@ -9,9 +9,10 @@ Only these rules are fixed. Code, architecture, libraries, tools and UI can all 
   Each build contains only what its platform needs.
 - Content is separate from sources, as in ARVIO: posters, lists and details come from public catalogs (TMDB, Cinemeta, MDBList).
 - Users order their sources. Play tries them in that order, one at a time. The title page lets users pick any source found.
-- As little setup as possible. The UX follows ARVIO closely: its sections, layouts, behaviour and minimalism,
-  reproduced in our code without its name or logo. Better than ARVIO is welcome; extras that stray from it are not.
-  Every screen follows `docs/design.md`.
+- As little setup as possible. The UX follows ARVIO closely ([github.com/ProdigyV21/ARVIO](https://github.com/ProdigyV21/ARVIO),
+  Kotlin: read its code before designing): its sections, layouts, behaviour and minimalism, reproduced in our code without
+  its name or logo. Better than ARVIO is welcome; extras that stray from it are not. Every screen follows `docs/design.md`.
+- Every option exists on every device, adapted to it. Essential features are free in every build.
 - Scrolling must be fast, even on slow TVs.
 
 ## One IPTV connection, always
@@ -25,16 +26,25 @@ Only these rules are fixed. Code, architecture, libraries, tools and UI can all 
 
 ## Constraints
 
-- No server or proxy of ours. No transcoding or remuxing. If a platform cannot play something, say so.
+- No server or proxy of ours. No transcoding or remuxing. If a platform cannot play something, say why.
 - Credentials and links stay on the device: never in logs, errors, commits or metadata requests. Never commit API keys.
 
 ## How to work
 
 - Fix the cause in the right layer, even if everything above it must change. No temporary patches.
 - Keep it simple: fewer files, less code, popular maintained libraries.
-- Measure tools before choosing them (Node, Bun, Vite+, linters, formatters). They must work for every build.
-- Before big decisions, check how ARVIO, Stremio, Nuvio, TiviMate, Jellyfin and Swiftfin do it.
+- Before big decisions, check how ARVIO, Stremio, Nuvio, TiviMate, Jellyfin and Swiftfin do it. Measure tools before
+  choosing them: they must work for every build.
 - Test like a user, with touch or a remote, and **look at the screenshots**. Passing tests do not prove that video is visible.
-- Tests must be silent and use the mock servers. Use a real account only with its owner's permission and 0 active connections.
+- Tests are silent and use the mock servers. A real account only with its owner's permission and 0 active connections.
 - Emulators are not real devices. Never report something as working if it was not tested.
-- Work on `main`. Keep these docs short, current and in English.
+- Work on `main`, in separate commits. Keep the docs short, current and in English; update them in the same commit.
+
+## Docs
+
+- `docs/architecture.md`: where code lives, how platforms are picked, the mechanisms and the traps. Read before changing
+  a package, the player or a source.
+- `docs/design.md`: how every screen looks and behaves. Read before any UI change.
+- `docs/handoff.md`: what each platform has verified, what was never run on a device, how to build, open decisions.
+- `docs/decisions.md`: the owners' product decisions and plans for later (monetization, account, GitHub). Read before
+  proposing anything about pricing, servers or distribution; add every new decision there.

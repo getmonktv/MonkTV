@@ -4,8 +4,9 @@ One media app for movies, series and live TV on phones, tablets, TVs and the web
 and details come from public catalogs (TMDB or Cinemeta); playback comes from the user's own sources (Xtream, M3U,
 Stalker, Jellyfin, Stremio add-ons), tried in the order the user sets, with never more than one IPTV stream open.
 
-Read [CLAUDE.md](CLAUDE.md) (rules), [docs/architecture.md](docs/architecture.md) (layout and contracts) and
-[docs/handoff.md](docs/handoff.md) (current state, traps, open decisions).
+Read [CLAUDE.md](CLAUDE.md) (rules), [docs/architecture.md](docs/architecture.md) (layout and mechanisms),
+[docs/design.md](docs/design.md) (UI), [docs/handoff.md](docs/handoff.md) (state, building, traps) and
+[docs/decisions.md](docs/decisions.md) (product decisions and plans).
 
 ```sh
 pnpm install
