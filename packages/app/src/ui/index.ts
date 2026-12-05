@@ -14,6 +14,7 @@ export {
   ACCENTS,
   ACCENT_TONES,
   scheme,
+  Inverted,
   OnMedia,
   usePalette,
   theme,
@@ -39,6 +40,7 @@ export {
 } from './theme';
 export { MotionView, useTo, useFrom, useLift, Pulse, Skel, Appear, useSettled, enterOf } from './motion';
 export { atRest, keyRest, startKeyRest, useShowFocus } from './keyRest';
+export { glides, offsetToShow, revealIndex } from './reveal';
 export {
   FocusContext,
   FocusGroup,

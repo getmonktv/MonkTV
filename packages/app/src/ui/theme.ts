@@ -280,8 +280,22 @@ export const glow = (u: Ui, a: number, p: Palette = color): object =>
 
 /** Inside it, the kit's primitives (Text, Button, IconButton, Chip, Progress, the ring) draw with `media`. */
 export const OnMedia = createContext(false);
-/** The palette a primitive draws with here: `media` inside OnMedia, else `color`. */
-export const usePalette = (): Palette => (useContext(OnMedia) ? media : color);
+/** Inside, primitives draw on the inverted focus card of dense lists (a bone ground, as ARVIO's guide): bone and ink
+ *  swap, ash is a softer ink. */
+export const Inverted = createContext(false);
+const inverted = new Map<string, Palette>();
+/** `p` for the inverted card (per palette and accent: the palettes change in place with the theme). */
+export function invert(p: Palette): Palette {
+  const k = `${p === media ? 'm' : 'c'}:${p.id}:${p.accentId}`;
+  let out = inverted.get(k);
+  if (!out) inverted.set(k, (out = { ...p, bone: p.ink, ink: p.bone, ash: `rgba(${p.pageRgb},0.62)` }));
+  return out;
+}
+/** The palette a primitive draws with here: `media` inside OnMedia, else `color`; inverted inside Inverted. */
+export const usePalette = (): Palette => {
+  const p = useContext(OnMedia) ? media : color;
+  return useContext(Inverted) ? invert(p) : p;
+};
 
 /** Which palette and accent are drawn. The shell keys its themed subtree on them. */
 export const theme = createStore<{ id: string; accent: AccentId }>(() => ({ id: color.id, accent: color.accentId }));

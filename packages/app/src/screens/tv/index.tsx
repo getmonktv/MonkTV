@@ -57,6 +57,7 @@ import {
   toast,
   useUi,
   veil,
+  revealIndex,
 } from '../../ui';
 import { createSearchRunner, programmeQuery, searchProgrammes } from '../search/model';
 import { nowSec, playsAlready, startLive, useGuides, useLive, useNow } from '../live/data';
@@ -205,8 +206,10 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   const latest = useRef({ rows, guides, rail, catId, all });
   latest.current = { rows, guides, rail, catId, all };
   const list = useRef<LegendListRef>(null);
+  const placed = useRef(false);
   const reveal = useCallback((pos: number) => {
-    void list.current?.scrollToIndex({ index: pos, animated: false, viewPosition: 0.4 });
+    revealIndex(list.current, pos, !placed.current);
+    placed.current = true;
   }, []);
   /** A row to focus once it mounts. */
   const wanted = useRef(-1);

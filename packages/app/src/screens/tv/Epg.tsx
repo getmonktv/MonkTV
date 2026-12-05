@@ -231,7 +231,8 @@ export const GuideRow = memo(function GuideRow({
             alignItems: 'center',
             borderRadius: sz.radius,
             paddingRight: u.stacked ? 4 : u.px(12),
-            backgroundColor: chOn ? veil(0.16) : undefined,
+            // The focus is the inverted card (as ARVIO's guide): bone with ink text, readable from the sofa.
+            backgroundColor: chOn ? color.bone : undefined,
           }}
         >
           {playing && !chOn ? (
@@ -253,7 +254,7 @@ export const GuideRow = memo(function GuideRow({
           ) : (
             <Text
               variant="label"
-              tone={playing ? 'bone' : 'ash'}
+              tone={chOn ? 'ink' : playing ? 'bone' : 'ash'}
               numberOfLines={1}
               style={{ width: sz.num, paddingLeft: u.px(22), fontWeight: '500' }}
             >
@@ -263,7 +264,7 @@ export const GuideRow = memo(function GuideRow({
           <LogoPlate uri={row.channel.logo} name={row.channel.name} {...sz.logo} />
           <Text
             variant={u.stacked ? 'caption' : 'body'}
-            tone={chOn || playing ? 'bone' : 'ash'}
+            tone={chOn ? 'ink' : playing ? 'bone' : 'ash'}
             numberOfLines={1}
             style={{ flexShrink: 1, marginLeft: u.stacked ? 6 : u.px(12), fontWeight: '600' }}
           >
@@ -414,7 +415,7 @@ const Cell = memo(function Cell({
             justifyContent: timed && !u.stacked ? 'space-between' : 'center',
             paddingTop: timed && !u.stacked ? u.px(4) : 0,
             paddingBottom: timed && !u.stacked ? u.px(10) : 0,
-            backgroundColor: on ? veil(0.2) : when === 'now' ? veil(0.1) : veil(0.05),
+            backgroundColor: on ? color.bone : when === 'now' ? veil(0.1) : veil(0.05),
             opacity: faded ? 0.55 : 1,
           },
         ]}
@@ -437,7 +438,7 @@ const Cell = memo(function Cell({
             ) : null}
             <Text
               variant={u.stacked ? 'caption' : 'body'}
-              tone={on || when !== 'past' ? 'bone' : 'ash'}
+              tone={on ? 'ink' : when !== 'past' ? 'bone' : 'ash'}
               numberOfLines={u.stacked && !timed ? 2 : 1}
               style={{
                 flexShrink: 1,
@@ -452,7 +453,7 @@ const Cell = memo(function Cell({
         {timed ? (
           <Text
             variant="label"
-            tone="ash"
+            tone={on ? 'ink' : 'ash'}
             numberOfLines={1}
             style={{
               fontWeight: '500',

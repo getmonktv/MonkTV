@@ -18,6 +18,7 @@ import {
   Icon,
   IconButton,
   Img,
+  Inverted,
   MotionView,
   OnMedia,
   Pressable,
@@ -374,44 +375,46 @@ export const ChannelCell = memo(function ChannelCell({
           alignItems: 'center',
           paddingHorizontal: sz.pad,
           borderRadius: sz.radius,
-          backgroundColor: focused ? veil(0.1) : selected ? color.stone : 'transparent',
+          backgroundColor: focused ? color.bone : selected ? color.stone : 'transparent',
         },
         moved,
       ]}
       testID={`live-row-${pos}`}
     >
-      {playing ? (
-        <View
-          style={{
-            position: 'absolute',
-            left: 0,
-            top: sz.row * 0.2,
-            bottom: sz.row * 0.2,
-            width: Math.max(3, u.px(4)),
-            borderRadius: 4,
-            backgroundColor: color.accent,
-          }}
-        />
-      ) : null}
-      <Text
-        variant={u.stacked ? 'caption' : 'heading'}
-        tone={playing ? 'bone' : 'ash'}
-        numberOfLines={1}
-        style={{ width: sz.num, textAlign: u.stacked ? 'center' : 'left' }}
-      >
-        {String(row.num)}
-      </Text>
-      <LogoPlate uri={row.channel.logo} name={row.channel.name} {...sz.logo} />
-      <View style={{ flex: 1, marginLeft: u.stacked ? 12 : sz.pad, marginRight: u.stacked ? 4 : u.px(12) }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <ChannelName name={row.channel.name} tag={tag} variant={u.stacked ? 'body' : 'heading'} bold />
-          {playing ? <Chip label={t.live} tone="ember" style={{ marginLeft: u.stacked ? 6 : u.px(12) }} /> : null}
+      <Inverted.Provider value={focused}>
+        {playing ? (
+          <View
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: sz.row * 0.2,
+              bottom: sz.row * 0.2,
+              width: Math.max(3, u.px(4)),
+              borderRadius: 4,
+              backgroundColor: color.accent,
+            }}
+          />
+        ) : null}
+        <Text
+          variant={u.stacked ? 'caption' : 'heading'}
+          tone={playing ? 'bone' : 'ash'}
+          numberOfLines={1}
+          style={{ width: sz.num, textAlign: u.stacked ? 'center' : 'left' }}
+        >
+          {String(row.num)}
+        </Text>
+        <LogoPlate uri={row.channel.logo} name={row.channel.name} {...sz.logo} />
+        <View style={{ flex: 1, marginLeft: u.stacked ? 12 : sz.pad, marginRight: u.stacked ? 4 : u.px(12) }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <ChannelName name={row.channel.name} tag={tag} variant={u.stacked ? 'body' : 'heading'} bold />
+            {playing ? <Chip label={t.live} tone="ember" style={{ marginLeft: u.stacked ? 6 : u.px(12) }} /> : null}
+          </View>
+          <View style={{ marginTop: u.stacked ? 2 : u.px(2) }} testID={`live-epg-${pos}`}>
+            <EpgLines nn={nn} now={now} />
+          </View>
         </View>
-        <View style={{ marginTop: u.stacked ? 2 : u.px(2) }} testID={`live-epg-${pos}`}>
-          <EpgLines nn={nn} now={now} />
-        </View>
-      </View>
-      {fav && !u.stacked ? <Star size={u.px(26)} on /> : null}
+        {fav && !u.stacked ? <Star size={u.px(26)} on /> : null}
+      </Inverted.Provider>
       <Ring u={u} radius={sz.radius} on={focused} />
     </MotionView>
   );
@@ -443,7 +446,8 @@ export const RailCell = memo(function RailCell({
           paddingLeft: sz.pad + (entry.indent ? (u.stacked ? 16 : u.px(24)) : 0),
           paddingRight: sz.pad,
           borderRadius: sz.radius,
-          backgroundColor: selected ? tint(focused ? 0.16 : 0.12) : focused ? veil(0.1) : 'transparent',
+          // The focus is the inverted card (as ARVIO's category sidebar); the chosen one keeps its accent.
+          backgroundColor: focused ? color.bone : selected ? tint(0.12) : 'transparent',
         },
         moved,
       ]}
@@ -468,20 +472,20 @@ export const RailCell = memo(function RailCell({
           <Icon
             name="search"
             size={u.stacked ? 18 : u.px(28)}
-            color={selected ? color.accent : focused ? color.bone : color.ash}
+            color={focused ? color.ink : selected ? color.accent : color.ash}
           />
         </View>
       ) : null}
       <Text
         variant="body"
-        tone={selected ? 'accent' : focused ? 'bone' : 'ash'}
+        tone={focused ? 'ink' : selected ? 'accent' : 'ash'}
         numberOfLines={1}
         style={{ flex: 1, fontWeight: selected ? '700' : '500' }}
       >
         {entry.label}
       </Text>
       {entry.kind === 'search' ? null : (
-        <Text variant="caption" tone="ash" style={{ marginLeft: u.px(12) }}>
+        <Text variant="caption" tone={focused ? 'ink' : 'ash'} style={{ marginLeft: u.px(12) }}>
           {formatNumber(entry.count, lang)}
         </Text>
       )}

@@ -638,8 +638,22 @@ test.describe('TV', () => {
     await toRows(page);
     await expect(page.getByTestId('tv-drawer')).toHaveCount(0);
     expect((await page.getByTestId('tv-ch-0').boundingBox())!.x).toBeLessThan(drawer.x + 200);
+    // As ARVIO's guide: rows in view never move the list; the focused channel is the inverted card (bone, ink text).
+    const scrolled = () =>
+      page.getByTestId('tv-rows').evaluate((r) => {
+        const all = [r, ...Array.from(r.querySelectorAll('*'))] as HTMLElement[];
+        return all.find(
+          (e) => e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY),
+        )!.scrollTop;
+      });
+    const top = await scrolled();
     await press(page, 'ArrowDown', 3, 200);
     await page.waitForTimeout(800);
+    expect(await scrolled()).toBe(top);
+    const card = await page
+      .getByTestId(`tv-ch-${await focusedRow(page)}`)
+      .evaluate((e) => getComputedStyle(e.firstElementChild as HTMLElement).backgroundColor);
+    expect(card).toMatch(/rgb\((2[3-5]\d), (2[3-5]\d), (2[3-5]\d)\)/);
     // The band tells the focused channel's programme.
     const name = (await page.getByTestId(`tv-ch-${await focusedRow(page)}`).innerText()).trim();
     await expect(page.getByTestId('tv-summary')).toContainText(name.split('\n').pop()!.trim());

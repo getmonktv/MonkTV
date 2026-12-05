@@ -6,7 +6,13 @@ import { useStore } from 'zustand';
 import { platform } from '../platform';
 import { motion } from './theme';
 
-export const keyRest = createStore<{ resting: boolean; keys: boolean }>(() => ({ resting: true, keys: false }));
+/** `held`: a key came before the rest after the one before (a held key or a quick run): scrolls snap instead of
+ *  gliding, so the focus never waits for a glide. */
+export const keyRest = createStore<{ resting: boolean; keys: boolean; held: boolean }>(() => ({
+  resting: true,
+  keys: false,
+  held: false,
+}));
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let due = 0;
@@ -19,14 +25,15 @@ function wait(ms: number): void {
     // A late timer means the app was busy, and a held key's next repeat may be waiting behind that work: rest is only
     // a quiet time in which the app could have seen a key.
     if (Date.now() - due > LATE_MS) wait(motion.imageRestMs / 2);
-    else keyRest.setState({ resting: true });
+    else keyRest.setState({ resting: true, held: false });
   }, ms);
 }
 const LATE_MS = 20;
 
 function notePress(): void {
   const s = keyRest.getState();
-  if (!s.keys || s.resting) keyRest.setState({ keys: true, resting: false });
+  if (!s.resting && !s.held) keyRest.setState({ held: true });
+  else if (!s.keys || s.resting) keyRest.setState({ keys: true, resting: false });
   wait(motion.imageRestMs);
 }
 

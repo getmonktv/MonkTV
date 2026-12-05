@@ -12,6 +12,7 @@ import { platform } from '../platform';
 import { Pressable } from './press';
 import { RingSpace } from './ScrollPage';
 import { motion } from './theme';
+import { revealIndex } from './reveal';
 import type { ListFocus } from './PosterGrid';
 
 export interface FocusListProps<T> {
@@ -143,11 +144,12 @@ export function FocusList<T>(p: FocusListProps<T>): ReactElement {
   const list = useRef<LegendListRef>(null);
   const last = useRef(-1);
   useEffect(() => {
-    // Without animation, once per position change.
+    // Once per position change: in view nothing moves, a cut-off row comes in (reveal.ts).
     const show = (pos: number): void => {
       if (pos === last.current) return;
+      const first = last.current < 0;
       last.current = pos;
-      void list.current?.scrollToIndex({ index: pos, animated: false, viewPosition: 0.4 });
+      revealIndex(list.current, pos, first);
     };
     focus.reveal.current = show;
     return () => {
