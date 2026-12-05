@@ -84,6 +84,8 @@ export interface PlayerStrings {
   browser: Record<BrowserLimit, Failure>;
   /** The button to the MonkTV app for this device. */
   useApp: string;
+  /** The one-time hint for a live channel full screen with a remote. */
+  liveKeysHint: string;
   /** A channel cannot pick another source: these replace the title wording. */
   channelFailures: Partial<Record<PlayMessage, Failure>>;
 }
@@ -132,6 +134,7 @@ export const strings: Dict<PlayerStrings> = {
     controls: 'Show or hide the controls',
     retry: 'Try again',
     useApp: 'Use the MonkTV app',
+    liveKeysHint: 'Left opens the channel list, Right goes back to the channel before',
     browser: {
       insecure: {
         title: 'This stream is not secure (HTTP)',
@@ -262,6 +265,7 @@ export const strings: Dict<PlayerStrings> = {
     controls: 'Mostra o nascondi i controlli',
     retry: 'Riprova',
     useApp: 'Usa l’app MonkTV',
+    liveKeysHint: 'Sinistra apre la lista dei canali, Destra torna al canale di prima',
     browser: {
       insecure: {
         title: 'Questo flusso non è protetto (HTTP)',

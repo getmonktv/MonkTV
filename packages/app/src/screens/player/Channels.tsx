@@ -35,6 +35,8 @@ import {
   veil,
   type GridCellArgs,
   type ListFocus,
+  MotionView,
+  useFrom,
 } from '../../ui';
 import { dayStart, programmeAt } from '../live/grid';
 import { playsAlready, useGuides, useLive, useNow } from '../live/data';
@@ -271,10 +273,13 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
       onClose={() => setSchedule(undefined)}
     />
   ) : null;
+  // It comes in as ARVIO's channel overlay: from the left on a TV, from below on a phone.
+  const enter = useFrom(u.stacked ? { y: 24, opacity: 0 } : { x: -u.px(80), opacity: 0 }, 220);
   if (u.stacked) {
     return (
-      <View
+      <MotionView
         style={[
+          enter as object,
           fill,
           {
             backgroundColor: color.ink,
@@ -325,13 +330,13 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
           />
         ) : null}
         {scheduleSheet}
-      </View>
+      </MotionView>
     );
   }
 
   const head = { paddingHorizontal: u.px(28), paddingBottom: u.px(12), height: u.px(96) };
   return (
-    <View style={[fill, { flexDirection: 'row' }]} testID="channels">
+    <MotionView style={[fill, { flexDirection: 'row' }, enter as object]} testID="channels">
       <FocusGroup
         focusKey="channels"
         boundary
@@ -412,7 +417,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
       {/* The picture stays visible on the right; a tap there closes the overlay. */}
       <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel={pt.closeChannels} />
       {scheduleSheet}
-    </View>
+    </MotionView>
   );
 }
 

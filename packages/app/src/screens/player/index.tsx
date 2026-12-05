@@ -70,6 +70,7 @@ import {
 import { SourcesSheet } from '../title/SourcesSheet';
 import { Channels } from './Channels';
 import { GestureGuide, Gestures } from './Gestures';
+import { useHintToast } from '../../shell/hints';
 import {
   EndsAt,
   EpisodesSheet,
@@ -232,6 +233,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const hasTracks = useHasTracks();
   const isTitle = shown?.kind === 'title';
   const live = !!shown && shown.kind === 'channel' && !shown.catchup;
+  // The live keys a remote could not guess, said once: the first live channel full screen on a TV.
+  useHintToast('live-keys', t.liveKeysHint, u.tv && live && status === 'playing');
   const previous = usePlay((s) => s.previous);
   const asked0 = usePlay((s) => s.asked);
   // Number entry needs the channels.
@@ -872,6 +875,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     // Left (from the hidden HUD or its first button) opens the channel list, Guide the playing channel's guide.
     if (live && ((k === 'left' && (wasHidden || getCurrentFocusKey() === CHANNELS)) || k === 'guide')) {
       if (!e.repeat) openChannels(k === 'guide' ? 'pane' : 'list');
+      return true;
+    }
+    // Right with the HUD hidden goes back to the channel watched before (ARVIO's full screen; '0' does the same).
+    if (live && k === 'right' && wasHidden && player.getState().previous) {
+      if (!e.repeat) player.recall();
       return true;
     }
     if (seekable) {
