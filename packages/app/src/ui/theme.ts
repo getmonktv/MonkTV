@@ -507,8 +507,9 @@ export interface Chrome {
   /** Alpha of the cover behind sheets and dialogs. */
   cover: number;
   switch: 'system' | 'm3' | 'plain';
-  /** Chrome colours, from the theme: bars, sheets, the selected tab's indicator, outlines. (The ripple: press.tsx.) */
-  colors: { chrome: string; sheet: string; indicator: string; outline: string };
+  /** Chrome colours, from the theme: bars, sheets (solid, and the glass's tint), the selected tab's indicator,
+   *  outlines. (The ripple: press.tsx.) */
+  colors: { chrome: string; sheet: string; sheetTint: string; indicator: string; outline: string };
 }
 
 /** The chrome of `look` at this Ui. A TV is always plain. */
@@ -540,7 +541,10 @@ export function chromeFor(u: Ui, look: Look): Chrome {
     switch: idiom === 'apple' ? 'system' : material ? 'm3' : 'plain',
     colors: {
       chrome: color.stone,
-      sheet: color.dark ? color.ink : color.card,
+      // Raised above the page as iOS's and Material's dark sheets are: on the page's own colour (black on a true black
+      // page) a sheet had no edge, and the page showed beside a floating one as if it were cut.
+      sheet: color.dark ? color.stone : color.card,
+      sheetTint: `rgba(${rgbOf(color.dark ? color.stone : color.card)},0.9)`,
       indicator: tint(0.18),
       outline: color.ash,
     },
