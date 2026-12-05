@@ -22,7 +22,7 @@ import {
 
 test.use({ viewport: { width: 1920, height: 1080 } });
 
-test('1. first run lands on Home with rows, no onboarding', async ({ page }) => {
+test('1. first run lands on Home with rows, no onboarding @smoke', async ({ page }) => {
   await openApp(page);
   await expect(page.getByTestId('home-billboard')).toBeVisible();
   await expect(page.getByTestId('home-play')).toBeVisible();
@@ -79,7 +79,7 @@ test('2. a title without sources asks to add one', async ({ page }) => {
   await expect(page.getByTestId('screen-title')).toBeVisible();
 });
 
-test('3. Settings: the panel link as an M3U playlist, the source is added and syncs', async ({ page }) => {
+test('3. Settings: the panel link as an M3U playlist, the source is added and syncs @smoke', async ({ page }) => {
   await openApp(page);
   await resetStats();
   await openSettings(page);
@@ -96,7 +96,7 @@ test('3. Settings: the panel link as an M3U playlist, the source is added and sy
   await shot(page, '03-settings-source');
 });
 
-test('4. the title page lists the mock candidates; Play and a picked candidate both show video', async ({ page }) => {
+test('4. the title page lists the mock candidates; Play and a picked candidate both show video @smoke', async ({ page }) => {
   await openApp(page);
   await resetStats();
   await addPanel(page);
@@ -131,7 +131,7 @@ test('4. the title page lists the mock candidates; Play and a picked candidate b
   expect((await stats()).maxStreams).toBe(1);
 });
 
-test('8. every section by remote keys, Back restores the focus, Back at the root asks before leaving', async ({
+test('8. every section by remote keys, Back restores the focus, Back at the root asks before leaving @smoke', async ({
   page,
 }) => {
   await openApp(page);
@@ -242,7 +242,7 @@ const FULL = 'maxcons=1;maxconn=1;tslag=4000';
 /** The calls to player_api without an action: the account checks (and the sync's first login). */
 const checks = async (): Promise<number> => (await stats()).apiByAction.auth ?? 0;
 
-test('11a-e, 11h. an account that looks full: the dialog asks, every answer is one open at most', async ({ page }) => {
+test('11a-e, 11h. an account that looks full: the dialog asks, every answer is one open at most @smoke', async ({ page }) => {
   await openApp(page);
   await resetStats();
   await addPanel(page, 'click', FULL);
@@ -387,7 +387,7 @@ test('11g. a title on an account someone else uses: the dialog says so; Cancel s
   }
 });
 
-test('12. hidden closes the stream and nothing opens while hidden', async ({ page }) => {
+test('12. hidden closes the stream and nothing opens while hidden @smoke', async ({ page }) => {
   await openApp(page);
   await addPanel(page);
   await page.getByTestId('menu-tv').click();
@@ -417,7 +417,7 @@ test('12. hidden closes the stream and nothing opens while hidden', async ({ pag
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('9. @phone every section by taps at 390×844, add a source, play', async ({ page }) => {
+  test('9. @phone every section by taps at 390×844, add a source, play @smoke', async ({ page }) => {
     await openApp(page);
     await expect(page.getByTestId('tabs')).toBeVisible();
     await page.waitForTimeout(800);

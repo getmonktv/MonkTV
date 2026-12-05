@@ -301,7 +301,7 @@ test.describe('TV size', () => {
     });
   });
 
-  test('L2. TV keys: the Library from the rail, the spotlight follows the focus, a title and back, My lists', async ({
+  test('L2. TV keys: the Library from the rail, the spotlight follows the focus, a title and back, My lists @smoke', async ({
     page,
   }) => {
     await openApp(page);

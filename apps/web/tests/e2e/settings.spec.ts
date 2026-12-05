@@ -404,7 +404,7 @@ test.describe('TV', () => {
     await openSection(page, 'settings');
   };
 
-  test('SET10. TV keys: two panes, a page and back to the same row', async ({ page }) => {
+  test('SET10. TV keys: two panes, a page and back to the same row @smoke', async ({ page }) => {
     await openApp(page);
     await addPanel(page);
     await settingsByKeys(page);

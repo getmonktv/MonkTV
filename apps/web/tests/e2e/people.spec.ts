@@ -152,7 +152,7 @@ test.describe('TV', () => {
     await shot(page, 'P1-cast-director-tv');
   });
 
-  test('P2. keys: Down to the cast, Right, OK opens the person; OK on a title; Back, Back to the same card', async ({
+  test('P2. keys: Down to the cast, Right, OK opens the person; OK on a title; Back, Back to the same card @smoke', async ({
     page,
   }) => {
     await openApp(page);

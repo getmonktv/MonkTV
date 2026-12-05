@@ -158,7 +158,7 @@ async function showPreviewControls(page: Page): Promise<void> {
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('T1. @phone the categories page, a category under the preview: a tap plays; a burst ends on the last; full screen and back keep it', async ({
+  test('T1. @phone the categories page, a category under the preview: a tap plays; a burst ends on the last; full screen and back keep it @smoke', async ({
     page,
   }) => {
     await openApp(page);
@@ -609,7 +609,7 @@ const fastForward = (page: Page): Promise<void> =>
 test.describe('TV', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  test('T10. the drawer, the band and the guide in ARVIO’s places; focus alone opens nothing', async ({ page }) => {
+  test('T10. the drawer, the band and the guide in ARVIO’s places; focus alone opens nothing @smoke', async ({ page }) => {
     await openApp(page);
     await addPanel(page);
     await resetStats();
@@ -661,7 +661,7 @@ test.describe('TV', () => {
     expect((await stats()).streamOpens).toBe(0);
   });
 
-  test('T11. OK plays in the preview, again full screen; Back comes back to the row; CH+ once; eight fast CH+ one open', async ({
+  test('T11. OK plays in the preview, again full screen; Back comes back to the row; CH+ once; eight fast CH+ one open @smoke', async ({
     page,
   }) => {
     await openApp(page);
@@ -872,7 +872,7 @@ test.describe('TV', () => {
     await oneStream();
   });
 
-  test('7. Search finds a title and a channel', async ({ page }) => {
+  test('7. Search finds a title and a channel @smoke', async ({ page }) => {
     const name = await aMovieName();
     await openApp(page);
     await addPanel(page);

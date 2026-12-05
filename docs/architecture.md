@@ -180,8 +180,11 @@ Node 26, pnpm, Vite 8, Vitest, TypeScript, oxlint, oxfmt (Bun and Vite+ measured
 enforces import boundaries (`packages/app` imports only package roots and `/types`; `catalog` never imports `sources`)
 and no flex `gap` (Chromium 68). es-check gates the TV builds' syntax.
 
-- `pnpm e2e`: Playwright on the web build in Chromium (keys at 1920×1080, taps at 390×844), offline against
-  `tests/iptv-mock`, `stremio-mock`, `jellyfin-mock`, `trackers-mock`; `pnpm e2e:iphone` runs `@phone` tests in WebKit.
+- `pnpm e2e`: the essential tests (`@smoke`: one stream, playing from every source kind, adding a source, setup,
+  profiles, keys and taps through the sections, the guide, search, Library, a person page), a few minutes;
+  `pnpm e2e:all [spec]` runs every test (targeted runs too). Playwright on the web build in Chromium (keys at
+  1920×1080, taps at 390×844), offline against `tests/iptv-mock`, `stremio-mock`, `jellyfin-mock`, `trackers-mock`;
+  `pnpm e2e:iphone` runs `@phone` tests in WebKit. A new feature tags at most one test `@smoke`.
   `MONKTV_E2E_THEME=<family>[-light][-oled]` runs a spec in a theme. Helpers seed a set-up profile with hints seen.
 - `pnpm e2e:player` (one-stream tests of the web engines), `pnpm e2e:vidaa`, `pnpm perf` (webOS build at CPU throttle
   1×/6×/20×: key → frame budgets, sync longest task, cold and warm start). Not part of `pnpm check`.

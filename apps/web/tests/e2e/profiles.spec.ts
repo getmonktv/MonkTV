@@ -68,7 +68,7 @@ async function pickByKeys(page: Page, id: string): Promise<void> {
 test.describe('TV', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  test('P1. the single user’s data stays in the first profile; a kids profile of its own; the picker by keys', async ({
+  test('P1. the single user’s data stays in the first profile; a kids profile of its own; the picker by keys @smoke', async ({
     page,
   }) => {
     await openApp(page);

@@ -16,7 +16,7 @@ import {
 } from './helpers';
 
 test.describe('guided setup', () => {
-  test('G1. TV keys: a new device is set up step by step; a personal source stays with its profile', async ({
+  test('G1. TV keys: a new device is set up step by step; a personal source stays with its profile @smoke', async ({
     page,
   }) => {
     await openApp(page, '/', { setup: true });

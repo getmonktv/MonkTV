@@ -357,7 +357,7 @@ async function expectEpisode(page: Page, code: string): Promise<void> {
   await expectVideoPlays(page, 1);
 }
 
-test('Up Next by remote: the card counts down and plays the next episode at 0, OK plays it at once, Back returns to the title page; none after the last episode', async ({
+test('Up Next by remote: the card counts down and plays the next episode at 0, OK plays it at once, Back returns to the title page; none after the last episode @smoke', async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -1105,7 +1105,7 @@ test.describe('phone', () => {
 test.describe('Player gestures on a phone', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
-  test('@phone double taps seek 10 s on the same stream (in the middle they pause), a held finger plays at 2× (kept when slid up), a drag scrubs, the right side sets the volume, the lock leaves only the tap', async ({
+  test('@phone double taps seek 10 s on the same stream (in the middle they pause), a held finger plays at 2× (kept when slid up), a drag scrubs, the right side sets the volume, the lock leaves only the tap @smoke', async ({
     page,
   }) => {
     test.skip(test.info().project.name === 'webkit-iphone', 'Safari on the web refuses the progressive file');
@@ -1410,7 +1410,7 @@ test('Episodes panel by remote: browsing seasons opens nothing (a failed season 
   expect((await stats()).streamOpens).toBe(opens + 1);
 });
 
-test('Sources panel by remote: what the search found, the one that plays pinned; another source opens after the first closes', async ({
+test('Sources panel by remote: what the search found, the one that plays pinned; another source opens after the first closes @smoke', async ({
   page,
 }) => {
   test.setTimeout(240_000);

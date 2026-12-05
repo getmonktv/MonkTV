@@ -217,7 +217,7 @@ test.describe('phone', () => {
     expect(asked).toContain('search/multi');
   });
 
-  test('N2b. @phone a title from the results and Back: the same results; Back clears the field, then closes it', async ({
+  test('N2b. @phone a title from the results and Back: the same results; Back clears the field, then closes it @smoke', async ({
     page,
   }) => {
     const word = await aWord('tv');

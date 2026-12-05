@@ -44,7 +44,7 @@ async function playFromSources(page: Page): Promise<void> {
   await expect(page.getByTestId('screen-player')).toBeVisible();
 }
 
-test('S1. a playlist by link, with a guide link: it syncs, the guide fills, a channel plays', async ({ page }) => {
+test('S1. a playlist by link, with a guide link: it syncs, the guide fills, a channel plays @smoke', async ({ page }) => {
   await openApp(page);
   await resetStats();
   await addSource(
@@ -140,7 +140,7 @@ test('S3. the panel page shows its account; a new link replaces it in place, Upd
   await expect(page.getByTestId('src-0-status')).toContainText('Update failed');
 });
 
-test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the video', async ({ page }) => {
+test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the video @smoke', async ({ page }) => {
   await openApp(page);
   await addSource(page, `${stremio()}/subtitles/manifest.json`);
   await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
@@ -240,7 +240,7 @@ test('S9. add-ons as ARVIO: any manifest is taken by what it offers; the built-i
   expect(subs.length).toBe(before);
 });
 
-test('S5. a Jellyfin server: sign in, find a film, play it', async ({ page }) => {
+test('S5. a Jellyfin server: sign in, find a film, play it @smoke', async ({ page }) => {
   // The mock library's films are "Mock Film n" with TMDB id 100000 + n: the catalog mock learns film 2.
   const film = {
     id: 100002,

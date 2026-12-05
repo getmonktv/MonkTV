@@ -11,7 +11,7 @@ async function playFirst(page: Page): Promise<void> {
   await page.getByTestId('title-play').click();
 }
 
-test('B1. a stream that needs request headers: "this provider needs the app", and the app for this computer', async ({
+test('B1. a stream that needs request headers: "this provider needs the app", and the app for this computer @smoke', async ({
   page,
 }) => {
   await openApp(page);
