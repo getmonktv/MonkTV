@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
-import { mock, offline, trackers } from '../e2e/helpers';
+import { mock, offline, putKv, SET_UP, trackers } from '../e2e/helpers';
 
 const RATES = (process.env.MONKTV_PERF_RATES || '1,6,20').split(',').map(Number);
 const BUDGET: Record<number, number> = { 1: 100, 6: 200 };
@@ -65,6 +65,9 @@ for (const rate of RATES)
       }).observe({ entryTypes: ['longtask'] });
     });
     await offline(page);
+    // A device set up (one profile, its guided setup done): Home first, not "Who's watching?".
+    await page.goto('/icon.png');
+    await putKv(page, 'app:profiles', SET_UP);
     await page.goto('/');
     await expect(page.getByTestId('home-play')).toBeVisible({ timeout: 60_000 });
     await page.getByTestId('menu-settings').click();
