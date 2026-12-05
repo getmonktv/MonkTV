@@ -10,7 +10,7 @@ import { View } from 'react-native';
 import type { Title } from '@monktv/catalog';
 import { plural, useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
-import { nav, useBack, useKey, type Params } from '../../nav';
+import { useBack, useKey, type Params } from '../../nav';
 import { FAVOURITES, WATCHLIST, lists, openTitle, useLists, useUser, type ListInfo } from '../../state';
 import {
   Button,
@@ -46,7 +46,7 @@ import { OnMedia } from '../../ui/theme';
 import { CardMenu, useCardHint } from '../../shell/CardMenu';
 import { ListMenu, ListNameDialog } from '../../shell/lists';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
-import { sectionOf } from '../../shell/sections';
+import { openSearch as searchEverything } from '../../shell/sections';
 import { gridFit } from '../browse/model';
 import { SORTS, isDefault, matches, viewTitles, type LibraryKind, type LibrarySort, type LibraryView } from './model';
 import { strings } from './strings';
@@ -398,10 +398,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
             icon: 'search',
             focusKey: 'library-find',
             testID: 'library-find',
-            onPress: () => {
-              const s = sectionOf('search');
-              nav.reset(s.screen, s.params);
-            },
+            onPress: () => searchEverything(),
           }}
           testID="library-empty"
         />

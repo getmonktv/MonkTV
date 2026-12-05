@@ -36,7 +36,6 @@ describe('nav stack', () => {
     expect(nav.back()).toBe('prompt');
     nav.select('browse', { type: 'movie' });
     expect(nav.top()).toMatchObject({ screen: 'title', params: { id: 'b' } });
-    expect(nav.getState().recent).toEqual(['browse:movie', 'home', 'browse:series']);
   });
 
   it('choosing the section shown goes back to its root; reset starts a section again', () => {
@@ -156,7 +155,6 @@ describe('nav stack', () => {
     expect(s.stacks.home!.map((e) => e.screen)).toEqual(['home']);
     expect(s.stacks.tv!.map((e) => e.screen)).toEqual(['tv']);
     expect(s.stacks.home![0]!.key).not.toBe(before.stacks.home![0]!.key);
-    expect(s.recent).toEqual(['home', 'tv']);
   });
 
   it("restart: a root keeps its section's type but not the rest (the other profile's search text)", () => {

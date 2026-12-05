@@ -508,10 +508,6 @@ export interface Chrome {
   /** Settings is a gear at the top right of Home, pushed in the section shown (every phone, as ARVIO leaves it behind
    *  the avatar), not a tab. */
   gear: boolean;
-  /** An iPhone (its system bar, or the dock where the system cannot set Search apart): the bar holds four sections and
-   *  Search, as Apple's own apps do (a compact UITabBarController shows five items, the search tab included, and puts
-   *  the rest under "More"); Series shares Movies' tab. */
-  four: boolean;
   /** The app's bar (m3, dock); 0 where the system draws it. */
   tabHeight: number;
   backIcon: IconName;
@@ -540,7 +536,6 @@ export function chromeFor(u: Ui, look: Look): Chrome {
     glass,
     tabs,
     gear: tabs === 'system' || u.stacked,
-    four: tabs === 'system' || (idiom === 'apple' && u.stacked),
     tabHeight: tabs === 'system' ? 0 : tabs === 'm3' ? 64 : u.tabs,
     backIcon: material ? 'arrow-back' : 'back',
     backSize: idiom === 'apple' ? 44 : material ? 48 : u.button,

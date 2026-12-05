@@ -2,14 +2,13 @@
 // the left that opens with labels while it has the focus, in one group at its middle: Search (everything), the main
 // sections, Settings; the section shown keeps a pill. In the Cards layout a bar along the top instead: the profile's
 // avatar on its left (it opens "Who's watching?"), the same items as pills of an icon and a label in its middle,
-// Settings an icon on its right beside the clock. Phones: a bar of five tabs and, apart from it, the round button
-// that searches everything (Material 3 on Android, the dock elsewhere); an iPhone's dock has four, Settings being
-// Home's gear.
+// Settings an icon on its right beside the clock. Phones: a bar of five tabs (Settings is Home's gear) and, apart from
+// it, the round button that searches everything (Material 3 on Android, the dock elsewhere).
 import { memo, useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
-import { nav, useNav } from '../nav';
+import { nav } from '../nav';
 import { Gradient } from '../platform';
 import { formatTime, useLang, useStrings } from '../i18n';
 import { Icon } from '../ui/Icon';
@@ -35,9 +34,6 @@ import {
   SECTIONS,
   menuKey,
   phoneTabs,
-  sectionOf,
-  shownIn,
-  tabOf,
   type Section,
   type SectionId,
 } from './sections';
@@ -378,8 +374,8 @@ function RailLabel({ u, label, tint, active }: { u: Ui; label: string; tint: str
   );
 }
 
-/** The phone bar, drawn the device's way (`useChrome().tabs`) with the same tabs (five; four on an iPhone) and the
- *  round button that searches everything:
+/** The phone bar, drawn the device's way (`useChrome().tabs`) with the same five tabs and the round button that
+ *  searches everything:
  *  - 'm3' (Android): a Material 3 navigation bar across the bottom, with a pill behind the chosen icon and a tonal
  *    search circle at its end;
  *  - 'dock' (the web, iPhones before iOS 26.1): a pill and a circle 12 pt apart above the home indicator, on the
@@ -387,10 +383,8 @@ function RailLabel({ u, label, tint, active }: { u: Ui; label: string; tint: str
 function Tabs({ active }: { active: SectionId | undefined }): ReactElement {
   const c = useChrome();
   const insets = useSafeAreaInsets();
-  const tab = active ? tabOf(sectionOf(active), c.four) : undefined;
-  // A tab that shows two sections (Series in Movies' on an iPhone) is named and opened as the one seen last.
-  const recent = useNav((s) => s.recent);
-  const shown = phoneTabs(c).map((s) => ({ tab: s.id, s: shownIn(s.id, recent, c.four) }));
+  const tab = active;
+  const shown = phoneTabs(c).map((s) => ({ tab: s.id, s }));
   if (c.tabs === 'm3') return <M3Tabs c={c} tab={tab} shown={shown} inset={insets.bottom} />;
   return <DockTabs c={c} tab={tab} shown={shown} inset={insets.bottom} />;
 }

@@ -4,7 +4,8 @@
 // its channel's schedule; a category opens TV on its channels; a title opens its page. Typing waits 300 ms of rest; a new
 // query aborts the previous ones. An empty field shows the recent searches and what is trending. Wide screens: the
 // heading ("Search everything": Movies, Series and TV search only their own), the field and the live sections in a
-// column on the left, the grid on the right. Phones: one page that scrolls.
+// column on the left, the grid on the right. Phones: one page that scrolls; on an iPhone it is a page pushed from Home
+// (`openSearch`), with Back beside the heading.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useStore } from 'zustand';
@@ -12,7 +13,7 @@ import type { Catalog, PersonHit, Title } from '@monktv/catalog';
 import { channelLabel, type Programme } from '@monktv/sources';
 import { platform } from '../../platform';
 import { formatTime, plural, useLang, useStrings, type Lang } from '../../i18n';
-import { nav, type Params } from '../../nav';
+import { nav, usePushed, type Params } from '../../nav';
 import { player, playStrings } from '../../play';
 import { cachedRows } from '../home/model';
 import { openTitle, playable, profiles, recentKey, useCatalog, useSources } from '../../state';
@@ -31,6 +32,7 @@ import { Schedule } from '../live/Schedule';
 import { strings as liveStrings, type LiveStrings } from '../live/strings';
 import { nearDay } from '../live/grid';
 import {
+  BackButton,
   Button,
   FocusGroup,
   Focusable,
@@ -676,16 +678,27 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   );
 
   // ── Layout ──
-  const heading = (
+  const pushed = usePushed() && !u.tv;
+  const title = (
     <Text
       variant="title"
       numberOfLines={1}
       accessibilityRole="header"
-      style={{ marginBottom: u.stacked ? 12 : u.px(24) }}
+      style={pushed ? { flex: 1 } : { marginBottom: u.stacked ? 12 : u.px(24) }}
       testID="search-title"
     >
       {t.title}
     </Text>
+  );
+  const heading = pushed ? (
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u.stacked ? 12 : u.px(24) }}>
+      <View style={{ marginRight: u.stacked ? 8 : u.px(24) }}>
+        <BackButton />
+      </View>
+      {title}
+    </View>
+  ) : (
+    title
   );
   const field = (
     <TextField

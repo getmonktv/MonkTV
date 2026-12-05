@@ -30,7 +30,7 @@ describe('chrome', () => {
     expect(solid).toMatchObject({ tabs: 'dock', sheetRadius: 16, switch: 'system', backSize: 44 });
   });
 
-  it("every phone leaves Settings to Home's gear; an iPhone's bar holds four sections and Search", () => {
+  it("every phone leaves Settings to Home's gear", () => {
     for (const l of [
       look('apple', 'glass', true),
       look('apple', 'glass'),
@@ -39,12 +39,6 @@ describe('chrome', () => {
       look('plain'),
     ])
       expect(chromeFor(phone, l).gear).toBe(true);
-    // The iPhone (before iOS 26.1 the dock, and the web under ?look=apple too): four sections.
-    expect(chromeFor(phone, look('apple', 'glass', true)).four).toBe(true);
-    expect(chromeFor(phone, look('apple', 'glass')).four).toBe(true);
-    expect(chromeFor(phone, look('apple')).four).toBe(true);
-    expect(chromeFor(phone, look('material')).four).toBe(false);
-    expect(chromeFor(phone, look('plain')).four).toBe(false);
     // iPad (its rail) and TVs keep Settings in their menu.
     expect(chromeFor(uiFor(1180, 820, false, false), look('apple', 'glass')).gear).toBe(false);
     expect(chromeFor(tv, look('apple', 'glass')).gear).toBe(false);

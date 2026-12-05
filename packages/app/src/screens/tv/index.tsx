@@ -34,7 +34,7 @@ import { platform } from '../../platform';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
 import { useHintToast } from '../../shell/hints';
 import { PinDialog } from '../../shell/Profiles';
-import { openSettings } from '../../shell/sections';
+import { openSearch, openSettings } from '../../shell/sections';
 import { closeGroup, openGroup, profiles, settings, useKids, useSettings, user, useUser } from '../../state';
 import { moveName } from '../../state/settings';
 import {
@@ -1795,7 +1795,7 @@ function SearchPanel({
         else onLater(item.hit.row, p.start);
       } else {
         onClose();
-        nav.reset('search', { q: item.everywhere });
+        openSearch({ q: item.everywhere });
       }
     },
     [onRow, onLater, onClose, rowsOf, onNowRows],

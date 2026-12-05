@@ -38,7 +38,7 @@ import { ProfilePicker } from './Profiles';
 import { menuOn, preloadRoutes, routes } from './routes';
 import { SCREEN_FOCUS, shownFrame, useFrame } from './screen';
 import { Stack } from './Stack';
-import { SEARCH, markedSection, menuKey, phoneTabs, sectionAt, shownIn, tabOf, type SectionId } from './sections';
+import { SEARCH, markedSection, menuKey, phoneTabs, searchPushed, sectionAt, sectionOf, type SectionId } from './sections';
 import { shellStrings } from './strings';
 import { videoBox } from './video';
 import { useStore } from 'zustand';
@@ -192,10 +192,10 @@ export function App(): ReactElement {
   );
 }
 
-/** The system's tab bar keeps each tab's pages, as the system's own apps do: a tab shows the section of it seen last
- *  as it was left (the one shown: back to its root). */
+/** The system's tab bar keeps each tab's pages, as the system's own apps do: a tab shows its section as it was left
+ *  (the one shown: back to its root). */
 const onTab = (id: string): void => {
-  const s = shownIn(id as SectionId, nav.getState().recent, true);
+  const s = sectionOf(id as SectionId);
   nav.select(s.screen, s.params);
 };
 
@@ -203,10 +203,9 @@ function Shell(): ReactElement {
   const top = useTop();
   const route = routes[top.screen];
   const section = sectionAt(useNav((s) => s.section));
-  const { gear, four, tabs: bar } = useChrome();
+  const { gear, tabs: bar } = useChrome();
   const active = markedSection(gear, section, top)?.id;
   const stacks = useNav((s) => s.stacks);
-  const recent = useNav((s) => s.recent);
   const exitPrompt = useNav((s) => s.exitPrompt);
   const frame = useFrame();
   const bottom = useStore(shownFrame, (s) => s.bottom);
@@ -230,26 +229,22 @@ function Shell(): ReactElement {
   const t = useStrings(shellStrings);
   const tabs = useMemo(
     () =>
-      phoneTabs({ gear, four })
-        .concat([SEARCH])
-        .map((tab) => {
-          // A tab that shows two sections (Series in Movies') is named as the one seen last.
-          const s = tab === SEARCH ? tab : shownIn(tab.id, recent, four);
-          return {
-            id: tab.id,
-            title: t.tabs[s.id],
-            label: s === SEARCH ? t.searchEverything : t.sections[s.id],
-            symbol: s.symbol,
-            search: s === SEARCH,
-            testID: menuKey(tab.id),
-          };
-        }),
-    [t, gear, four, recent],
+      phoneTabs({ gear })
+        .concat(searchPushed() ? [] : [SEARCH])
+        .map((s) => ({
+          id: s.id,
+          title: t.tabs[s.id],
+          label: s === SEARCH ? t.searchEverything : t.sections[s.id],
+          symbol: s.symbol,
+          search: s === SEARCH,
+          testID: menuKey(s.id),
+        })),
+    [t, gear],
   );
-  const selected = section ? tabOf(section, four) : 'home';
-  /** A tab's content: the stack of the section it shows (a tab is drawn once it was shown, so its stack exists). */
+  const selected = section?.id ?? 'home';
+  /** A tab's content: its section's stack (a tab is drawn once it was shown, so its stack exists). */
   const render = (tab: string): ReactElement => {
-    const s = shownIn(tab as SectionId, recent, four);
+    const s = sectionOf(tab as SectionId);
     const key = stackKey(s.screen, s.params);
     return <Stack key={key} stack={stacks[key]!} left={frame.rail} top={frame.bar} shown={tab === selected} />;
   };

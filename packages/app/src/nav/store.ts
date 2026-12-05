@@ -31,8 +31,6 @@ export interface NavState {
   section: string;
   /** Every section visited since the app started, bottom of each stack first. */
   stacks: Readonly<Record<string, readonly NavEntry[]>>;
-  /** The sections visited, the one shown first. */
-  recent: readonly string[];
   /** After Back at the root: the shell shows "Press Back again to leave". */
   exitPrompt: boolean;
   /** How the top entry came to be on top: the way it enters. */
@@ -86,7 +84,6 @@ export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav
   const store = createStore<NavState>(() => ({
     section: first,
     stacks: { [first]: [entry(screen, params)] },
-    recent: [first],
     exitPrompt: false,
     last: 'reset',
   }));
@@ -99,7 +96,6 @@ export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav
     store.setState((st) => ({
       section,
       stacks: { ...st.stacks, [section]: stack },
-      recent: [section].concat(st.recent.filter((x) => x !== section)),
       exitPrompt: false,
       last: 'reset',
     }));
@@ -149,9 +145,7 @@ export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav
       }
       const home = stackKey(screen, params);
       stacks[home] = stacks[home] ?? [entry(screen, params)];
-      // The sections keep their order (a tab shows the section of it seen last, whose stack exists).
-      const recent = [home].concat(st.recent.filter((x) => x !== home));
-      store.setState({ section: home, stacks, recent, exitPrompt: false, last: 'reset' });
+      store.setState({ section: home, stacks, exitPrompt: false, last: 'reset' });
     },
     back(): BackResult {
       const st = store.getState();

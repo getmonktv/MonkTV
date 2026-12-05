@@ -27,7 +27,6 @@ import {
   ChromeButton,
   FocusGroup,
   Row,
-  Segmented,
   Text,
   atRest,
   getCurrentFocusKey,
@@ -38,10 +37,8 @@ import {
   useChrome,
   glides,
   type CardItem,
-  type SegmentedOption,
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
-import { sectionOf } from '../../shell/sections';
 import { shellStrings } from '../../shell/strings';
 import { Billboard, BillboardArt } from '../home/Billboard';
 import { heroPages, heroPool, mountedRows, pickHero, shortOverview } from '../home/model';
@@ -407,13 +404,6 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
 
   const title = type === 'movie' ? shell.sections.movies : shell.sections.series;
   const searchLabel = type === 'movie' ? t.searchMovies : t.searchSeries;
-  const kinds = useMemo<SegmentedOption<'movies' | 'series'>[]>(
-    () => [
-      { id: 'movies', label: shell.sections.movies, testID: 'browse-kind-movies' },
-      { id: 'series', label: shell.sections.series, testID: 'browse-kind-series' },
-    ],
-    [shell],
-  );
   const rowsView = (
     <FocusGroup
       focusKey="browse-rows"
@@ -465,7 +455,7 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
     />
   );
 
-  // Phones: the title (an iPhone: the Movies / Series switch) and round buttons, over the hero's art. Wide: the name,
+  // Phones: the title and round buttons, over the hero's art. Wide: the name,
   // then Search and Filters, where ARVIO's service page has its header.
   const header = u.stacked ? (
     <View
@@ -476,25 +466,9 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
           : { paddingTop: frame.top + 6, paddingHorizontal: u.gutter, paddingBottom: 8 },
       ]}
     >
-      {c.four ? (
-        // Series shares Movies' tab (an iPhone's bar): the switch between them is the page's title.
-        <View style={{ flex: 1, alignItems: 'flex-start' }}>
-          <View style={{ width: 220 }}>
-            <Segmented
-              options={kinds}
-              value={type === 'movie' ? 'movies' : 'series'}
-              onChange={(id) => {
-                const s = sectionOf(id);
-                nav.select(s.screen, s.params);
-              }}
-            />
-          </View>
-        </View>
-      ) : (
-        <Text variant="title" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>
-          {title}
-        </Text>
-      )}
+      <Text variant="title" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>
+        {title}
+      </Text>
       <ChromeButton
         c={c}
         icon="search"
