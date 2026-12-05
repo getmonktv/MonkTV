@@ -22,6 +22,7 @@ import {
   type UseFocusableConfig,
 } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform } from '../platform';
+import { LeavingContext } from '../nav/keys';
 import { focusScrolls, useShowFocus } from './keyRest';
 import { useLift } from './motion';
 import { glow, motion, usePalette, useUi, veil, type Ui } from './theme';
@@ -144,8 +145,9 @@ export function usePress(o: PressOptions) {
     latest.current.onBlur?.();
   }, []);
   const arrow = useCallback((dir: string) => (latest.current.onArrow ? latest.current.onArrow(dir) : true), []);
+  const leaving = useContext(LeavingContext);
   const cfg: UseFocusableConfig = {
-    focusable: o.focusable !== false,
+    focusable: o.focusable !== false && !leaving,
     onEnterPress: enter,
     onEnterRelease: release,
     onFocus: focus,

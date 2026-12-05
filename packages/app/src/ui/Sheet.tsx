@@ -5,7 +5,7 @@
 // Android) it also has a grabber that drags it down to close, or closes it on a tap. They are drawn in the device's
 // shapes and material (iOS 26 glass), enter with a short slide or zoom over a cover that fades (none on slow devices)
 // and leave at once.
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -18,7 +18,7 @@ import {
 import type { Key } from '@monktv/platform/types';
 import { animation, Surface } from '../platform';
 import { useStrings } from '../i18n';
-import { useKey } from '../nav/keys';
+import { LeavingContext, useKey } from '../nav/keys';
 import { shellStrings } from '../shell/strings';
 import { IconButton } from './IconButton';
 import { Portal } from './Layer';
@@ -73,21 +73,29 @@ interface SheetProps extends OverlayProps {
 }
 
 function useOverlayFocus(p: OverlayProps) {
+  const leaving = useContext(LeavingContext);
   const { ref, focusKey, focusSelf } = useFocusable({
     focusKey: p.focusKey,
+    focusable: !leaving,
     isFocusBoundary: true,
     saveLastFocusedChild: true,
     ...(p.initialFocus ? { preferredChildFocusKey: p.initialFocus } : {}),
   });
   const before = useRef<string | undefined>(undefined);
+  // The focus goes back where it was once, as the overlay closes (its exit runs after).
+  const restore = useCallback(() => {
+    const to = before.current;
+    before.current = undefined;
+    if (to && doesFocusableExist(to)) void setFocus(to);
+  }, []);
   useEffect(() => {
     before.current = getCurrentFocusKey();
     focusSelf();
-    return () => {
-      const to = before.current;
-      if (to && doesFocusableExist(to)) void setFocus(to);
-    };
-  }, [focusSelf]);
+    return restore;
+  }, [focusSelf, restore]);
+  useEffect(() => {
+    if (leaving) restore();
+  }, [leaving, restore]);
   const close = useRef(p.onClose);
   close.current = p.onClose;
   // Modal: Back closes it, every other key goes to the focus system (or on, for `pass`).
@@ -100,7 +108,6 @@ function useOverlayFocus(p: OverlayProps) {
   });
   return { ref, focusKey, close };
 }
-
 
 /** The overlay's frame over the screen, on a cover that fades in (the panel enters on its own). */
 function Cover({ children, testID, center }: { children: ReactNode; testID?: string; center?: object }): ReactElement {

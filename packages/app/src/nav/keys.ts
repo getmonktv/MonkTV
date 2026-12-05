@@ -10,6 +10,8 @@ type Handler = (e: KeyEvent) => boolean | 'focus' | void;
 
 /** True inside the overlay layer (ui/Layer.tsx provides it). */
 export const LayerContext = createContext(false);
+/** True inside an overlay that is leaving (its short exit, ui/Layer.tsx): it takes no key and no focus. */
+export const LeavingContext = createContext(false);
 
 /** The layer's handlers in the order they came, each with its current subscription. */
 const layer: Array<{ h: Handler; off: () => void }> = [];
@@ -44,7 +46,8 @@ export function useKey(handler: Handler, enabled = true): void {
   const latest = useRef(handler);
   latest.current = handler;
   const inLayer = useContext(LayerContext);
-  useEffect(() => (enabled ? addKeyHandler((e) => latest.current(e), inLayer) : undefined), [enabled, inLayer]);
+  const on = enabled && !useContext(LeavingContext);
+  useEffect(() => (on ? addKeyHandler((e) => latest.current(e), inLayer) : undefined), [on, inLayer]);
 }
 
 /** Back while mounted and `enabled`: `handler` runs on the press (not its repeats) and Back goes no further, unless the

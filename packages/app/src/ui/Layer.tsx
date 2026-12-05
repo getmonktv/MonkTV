@@ -1,18 +1,24 @@
 // Overlays render here, above the screen, the menu and the video: a sheet or a dialog covers the tab bar and takes
 // every touch. A screen mounts <Portal> where it wants the overlay; the shell mounts <LayerHost> once. The layer pads its
-// bottom by the keyboard (KeyboardAvoidingView), so a dialog re-centres above it and a bottom sheet sits on it.
-import { Fragment, useLayoutEffect, useState, type ReactElement, type ReactNode } from 'react';
+// bottom by the keyboard (KeyboardAvoidingView), so a dialog re-centres above it and a bottom sheet sits on it. An
+// overlay that closes fades out for EXIT_MS, taking no key, touch or focus meanwhile; nothing waits for it.
+import { useLayoutEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { KeyboardAvoidingView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
-import { LayerContext } from '../nav/keys';
-import { platform } from '../platform';
+import { LayerContext, LeavingContext } from '../nav/keys';
+import { animation, platform } from '../platform';
+import { MotionView, useTo } from './motion';
 import { createStore } from 'zustand/vanilla';
 
 interface Item {
   id: number;
   node: ReactNode;
+  /** Closed: fading out, then gone. */
+  leaving?: boolean;
 }
+/** An overlay's exit (as ARVIO's sheets and menus close). */
+const EXIT_MS = 150;
 const layer = createStore<{ items: readonly Item[] }>(() => ({ items: [] }));
 let lastId = 0;
 
@@ -29,7 +35,10 @@ export function Portal({ children }: { children: ReactNode }): null {
   }, [id, children]);
   useLayoutEffect(
     () => () => {
-      layer.setState({ items: layer.getState().items.filter((x) => x.id !== id) });
+      const drop = (): void => layer.setState({ items: layer.getState().items.filter((x) => x.id !== id) });
+      if (!animation.on) return drop();
+      layer.setState({ items: layer.getState().items.map((x) => (x.id === id ? { ...x, leaving: true } : x)) });
+      setTimeout(drop, EXIT_MS);
     },
     [id],
   );
@@ -38,11 +47,25 @@ export function Portal({ children }: { children: ReactNode }): null {
 
 /** Whether a sheet, a dialog or another overlay is open. */
 export function useLayerOpen(): boolean {
-  return useStore(layer, (s) => s.items.length > 0);
+  return useStore(layer, (s) => s.items.some((x) => !x.leaving));
 }
 
 const FILL = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 30 } as const;
 const NO_HIT = { pointerEvents: 'box-none' } as const;
+const NONE = { pointerEvents: 'none' } as const;
+const ITEM = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as const;
+
+/** One overlay; the same element while it shows and while it leaves, so its state stays. */
+function LayerItem({ item }: { item: Item }): ReactElement {
+  const leaving = !!item.leaving;
+  // 1 from its mount (nothing animates), eased to 0 once it leaves.
+  const fade = useTo({ opacity: leaving ? 0 : 1 }, EXIT_MS);
+  return (
+    <MotionView style={[ITEM, leaving ? NONE : NO_HIT, fade as object]}>
+      <LeavingContext.Provider value={leaving}>{item.node}</LeavingContext.Provider>
+    </MotionView>
+  );
+}
 
 /** Once, in the shell, after the menu: nothing while no overlay is open. Its frame fills the screen, and every overlay
  *  keeps clear of the home indicator itself (insets.bottom). The keyboard covers that strip too, so the padding is the
@@ -62,7 +85,7 @@ export function LayerHost(): ReactElement | null {
       <View style={[{ flex: 1 }, NO_HIT]}>
         <LayerContext.Provider value={true}>
           {items.map((x) => (
-            <Fragment key={x.id}>{x.node}</Fragment>
+            <LayerItem key={x.id} item={x} />
           ))}
         </LayerContext.Provider>
       </View>

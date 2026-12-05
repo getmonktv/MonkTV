@@ -17,7 +17,11 @@ export interface ToastItem {
   label?: string;
   /** How long it stays. */
   ms: number;
+  /** Its time is up: fading out. */
+  leaving?: boolean;
 }
+/** A message's exit. */
+const EXIT_MS = 200;
 
 const store = createStore<{ items: ToastItem[] }>(() => ({ items: [] }));
 let seq = 0;
@@ -39,7 +43,10 @@ function show(item: Omit<ToastItem, 'id'>): void {
   // The same message twice in a row shows once.
   const items = store.getState().items.filter((t) => t.text !== item.text);
   store.setState({ items: items.concat([{ ...item, id }]).slice(-3) });
-  setTimeout(() => store.setState((s) => ({ items: s.items.filter((t) => t.id !== id) })), item.ms);
+  setTimeout(() => {
+    store.setState((s) => ({ items: s.items.map((t) => (t.id === id ? { ...t, leaving: true } : t)) }));
+    setTimeout(() => store.setState((s) => ({ items: s.items.filter((t) => t.id !== id) })), EXIT_MS);
+  }, item.ms);
 }
 
 const styles = themed((u) => ({
@@ -106,11 +113,17 @@ export const Toasts = memo(function Toasts({ bottom }: { bottom: number }): Reac
 function Toast({ item, u }: { item: ToastItem; u: Ui }): ReactElement {
   const st = styles(u);
   const enter = useFrom({ y: 12, opacity: 0 }, 200);
-  if (item.tone === 'tip') return <Tip item={item} u={u} enter={enter} />;
+  const exit = useTo({ opacity: item.leaving ? 0 : 1 }, EXIT_MS);
   return (
-    <MotionView style={[st.toast, enter as object]}>
-      {item.tone === 'error' ? <View style={st.dot} /> : null}
-      <Text variant="body">{item.text}</Text>
+    <MotionView style={exit as object}>
+      {item.tone === 'tip' ? (
+        <Tip item={item} u={u} enter={enter} />
+      ) : (
+        <MotionView style={[st.toast, enter as object]}>
+          {item.tone === 'error' ? <View style={st.dot} /> : null}
+          <Text variant="body">{item.text}</Text>
+        </MotionView>
+      )}
     </MotionView>
   );
 }
@@ -128,10 +141,7 @@ function Tip({ item, u, enter }: { item: ToastItem; u: Ui; enter: unknown }): Re
   }, []);
   const drain = useTo({ x: -width * gone }, STEP_MS);
   return (
-    <MotionView
-      style={[st.toast, st.tip, enter as object]}
-      testID="toast-tip"
-    >
+    <MotionView style={[st.toast, st.tip, enter as object]} testID="toast-tip">
       <View style={st.tipHead}>
         <Icon name="tip" size={u.stacked ? 16 : u.px(24)} color={color.accent} />
         <Text variant="label" style={st.tipLabel}>
