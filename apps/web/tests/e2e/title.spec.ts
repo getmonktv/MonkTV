@@ -149,16 +149,17 @@ test.describe('phone', () => {
     await page.getByTestId('menu-movies').click();
     await page.getByTestId('browse-cell-3').click();
     await expect(page.getByTestId('title-cast-loading')).toBeVisible();
-    // Its header is the card's own: name and art at once, while the detail loads.
-    await expect(page.getByTestId('title-name')).toBeVisible();
+    // The card's art and overview at once; the name's slot waits for the detail (logo or name, decided once).
+    await expect(page.getByTestId('title-overview')).toBeVisible();
+    await expect(page.getByTestId('title-name')).toHaveCount(0);
     await settle(page);
     const circle = await rect(page, '[data-testid="title-cast-loading"] > div > div');
     await shot(page, '10s-title-loading');
     detail.release();
-    await expect(page.getByTestId('title-cast-initials-0')).toBeVisible();
+    await expect(page.getByTestId('title-cast-circle-0')).toBeVisible();
     await settle(page);
     await expect(page.getByTestId('title-cast-loading')).toHaveCount(0);
-    expect(await rect(page, '[data-testid="title-cast-initials-0"]')).toEqual(circle);
+    expect(await rect(page, '[data-testid="title-cast-circle-0"]')).toEqual(circle);
 
     const season = gate();
     await page.context().route(/^https:\/\/api\.themoviedb\.org\/3\/tv\/\d+\/season\/\d+/, async (r) => {

@@ -131,7 +131,7 @@ export interface RowProps {
    *  large cards (Cards layout) open bigger wherever the focus rests. */
   opens?: boolean;
   /** The logo of a title of this row (by its card id), for its opened card. */
-  logo?: { id: string; uri: string } | undefined;
+  logo?: { id: string; uri: string | undefined } | undefined;
   /** The trailer of a title of this row (by its card id), for its opened large card, while one may play. */
   trailer?: { id: string; ids: readonly string[] } | undefined;
   /** Large posters: what shows under the cards (the focused row's title), in room every such row keeps. */
@@ -259,7 +259,7 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
           onFocusCard={onFocusCard}
           onPressCard={onPressCard}
           opens={opens}
-          logo={p.logo?.id === item.id ? p.logo.uri : undefined}
+          logo={p.logo?.id === item.id ? (p.logo.uri ?? null) : undefined}
           trailer={p.trailer?.id === item.id ? p.trailer.ids : undefined}
           {...(onLongPressCard ? { onLongPressCard } : {})}
           {...(onHoverCard ? { onHoverCard } : {})}

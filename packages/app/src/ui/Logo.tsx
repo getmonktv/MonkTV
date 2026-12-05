@@ -1,15 +1,18 @@
-// A title's logo in a slot of fixed size: the name (children) shows until the logo has loaded, then the logo fades in,
-// drawn 'contain' at the slot's bottom edge. The slot never changes size, whether the logo loads, fails or is absent; a
-// logo that fails leaves the name. In Light the name always shows (most title logos are white): no logo can come, so
-// the slot is only as tall as the name.
-import { memo, useState, type ReactElement, type ReactNode } from 'react';
+// A title's logo in a slot of fixed size, as ARVIO: the slot stays empty while the logo may still come (the detail that
+// names it, the image itself), then shows the logo or the name (children), decided once and faded in: a name is never
+// replaced by a logo. The logo is drawn 'contain' at the slot's bottom edge. The slot never changes size, whether the
+// logo loads, fails or is absent. In Light the name always shows at once (most title logos are white): no logo can
+// come, so the slot is only as tall as the name. Key it by the title.
+import { memo, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Img } from './Image';
-import { MotionView, useFrom } from './motion';
+import { Img, failedLately } from './Image';
+import { Appear, MotionView, useFrom, useSettled } from './motion';
 import { color, motion } from './theme';
 
 export const Logo = memo(function Logo(p: {
   uri: string | undefined;
+  /** The detail that may bring a logo is still on its way. */
+  pending?: boolean;
   /** The slot. */
   width: number;
   height: number;
@@ -18,9 +21,16 @@ export const Logo = memo(function Logo(p: {
   center?: boolean;
   children: ReactNode;
 }): ReactElement {
-  const uri = color.dark ? p.uri : undefined;
-  const [shown, setShown] = useState<string | undefined>();
-  const on = !!uri && shown === uri;
+  const uri = color.dark && p.uri && !failedLately(p.uri) ? p.uri : undefined;
+  // A logo may still come: the detail is on its way, or its image loads.
+  const wait = color.dark && (!!p.pending || !!uri);
+  const [pick, setPick] = useState<'logo' | 'name' | undefined>(wait ? undefined : 'name');
+  const late = useRef(pick === undefined);
+  // Waited long enough (a slow detail or image): the name, for good.
+  const settled = useSettled(!wait);
+  useEffect(() => {
+    if (settled) setPick((x) => x ?? 'name');
+  }, [settled]);
   return (
     <View
       style={{
@@ -30,8 +40,17 @@ export const Logo = memo(function Logo(p: {
         alignItems: p.center ? 'center' : 'flex-start',
       }}
     >
-      {on ? null : p.children}
-      {uri ? <LogoArt key={uri} uri={uri} on={on} slot={p} onLoad={() => setShown(uri)} /> : null}
+      {pick === 'name' ? <Appear after={late.current}>{p.children}</Appear> : null}
+      {uri && pick !== 'name' ? (
+        <LogoArt
+          key={uri}
+          uri={uri}
+          on={pick === 'logo'}
+          slot={p}
+          onLoad={() => setPick((x) => x ?? 'logo')}
+          onError={() => setPick((x) => x ?? 'name')}
+        />
+      ) : null}
     </View>
   );
 });
@@ -42,11 +61,13 @@ function LogoArt({
   on,
   slot,
   onLoad,
+  onError,
 }: {
   uri: string;
   on: boolean;
   slot: { width: number; height: number; logoWidth: number; center?: boolean };
   onLoad(): void;
+  onError(): void;
 }): ReactElement {
   const enter = useFrom(on ? { opacity: 0 } : undefined, motion.fadeMs);
   return (
@@ -62,6 +83,7 @@ function LogoArt({
         },
         enter as object,
       ]}
+      testID={on ? 'title-logo' : undefined}
     >
       <Img
         uri={uri}
@@ -71,6 +93,7 @@ function LogoArt({
         fade={false}
         position={slot.center ? 'bottom center' : 'bottom left'}
         onLoad={onLoad}
+        onError={onError}
       />
     </MotionView>
   );

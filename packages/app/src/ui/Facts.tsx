@@ -1,13 +1,17 @@
-// What a title is, in one line of separate items with space between them (no separators): rating, year, runtime or
-// seasons, the certification as a chip, then genres in ash. The billboard and the title page show the same facts.
+// What a title is, in one line of separate items with space between them (no separators): the IMDb badge, year,
+// runtime or seasons, the certification as a chip, then genres in ash. One line always: what does not fit is left out
+// (genres first), so the line never grows. As ARVIO, the rating is IMDb's only, and nothing in the line is replaced: it
+// shows once the detail is there (or after a short wait), fading in, and the badge's place is kept until IMDb answers.
+// The billboard and the title page show the same facts.
 import { memo, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Title, TitleDetail } from '@monktv/catalog';
 import { formatNumber, formatRuntime, plural, useLang, type Dict } from '../i18n';
 import { genreName } from '../i18n/genres';
 import { Chip } from './Chip';
+import { MotionView, useSettled, useTo } from './motion';
 import { Text } from './Text';
-import { useUi } from './theme';
+import { motion, useUi } from './theme';
 
 const SEASONS: Dict<{ one: string; other: string }> = {
   en: { one: '{n} season', other: '{n} seasons' },
@@ -24,8 +28,8 @@ export const Facts = memo(function Facts({
 }: {
   title: Title;
   detail: TitleDetail | undefined;
-  /** IMDb's score: its badge, in place of the catalog's star rating. */
-  imdb?: number | undefined;
+  /** IMDb's score; null: none; undefined: not known yet (its place is kept). */
+  imdb: number | null | undefined;
   center?: boolean;
   genres?: number;
   testID?: string;
@@ -38,20 +42,32 @@ export const Facts = memo(function Facts({
   const seasons = (detail?.seasons ?? []).filter((s) => s.number > 0 && s.episodeCount > 0).length;
   if (seasons) parts.push(plural(seasons, lang, SEASONS[lang]));
   const kinds = (detail?.genres ?? title.genres ?? []).slice(0, genres).map((g) => genreName(g, lang));
-  const item = { marginRight: u.stacked ? 12 : u.px(24), marginBottom: u.stacked ? 4 : u.px(6) };
+  const item = { marginRight: u.stacked ? 12 : u.px(24) };
+  const settled = useSettled(!!detail);
+  const shown = useTo({ opacity: settled ? 1 : 0 }, motion.fadeMs);
+  const badge = useTo({ opacity: imdb ? 1 : 0 }, motion.fadeMs);
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        justifyContent: center ? 'center' : 'flex-start',
-        marginBottom: u.stacked ? 12 : u.px(18),
-      }}
+    <MotionView
+      style={[
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          justifyContent: center ? 'center' : 'flex-start',
+          // One line: a wrapped item is clipped away whole.
+          height: Math.max(u.chip, u.type.caption.lineHeight as number),
+          overflow: 'hidden',
+          marginBottom: u.stacked ? 12 : u.px(18),
+        },
+        shown as object,
+      ]}
       testID={testID}
     >
-      {imdb ? (
-        <View style={[item, { flexDirection: 'row', alignItems: 'center' }]} testID="facts-imdb">
+      {imdb !== null ? (
+        <MotionView
+          style={[item, { flexDirection: 'row', alignItems: 'center' }, badge as object]}
+          testID={imdb ? 'facts-imdb' : 'facts-imdb-wait'}
+        >
           <View
             style={{
               backgroundColor: '#F5C518',
@@ -64,15 +80,11 @@ export const Facts = memo(function Facts({
               IMDb
             </Text>
           </View>
-          <Text variant="caption" style={{ fontWeight: '700' }}>
-            {formatNumber(imdb, lang, 1)}
+          {/* Digits of one width: the place kept for the score is the score's. */}
+          <Text variant="caption" style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+            {formatNumber(imdb ?? 0, lang, 1)}
           </Text>
-        </View>
-      ) : title.rating ? (
-        <Text
-          variant="caption"
-          style={[item, { fontWeight: '700' }]}
-        >{`★ ${formatNumber(title.rating, lang, 1)}`}</Text>
+        </MotionView>
       ) : null}
       {parts.map((p) => (
         <Text key={p} variant="caption" style={item}>
@@ -85,6 +97,6 @@ export const Facts = memo(function Facts({
           {g}
         </Text>
       ))}
-    </View>
+    </MotionView>
   );
 });

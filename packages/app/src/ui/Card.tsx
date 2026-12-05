@@ -129,8 +129,8 @@ export interface CardProps {
   onHoverCard?(pos: number): void;
   /** A poster may open when focused at rest (TV rows). */
   opens?: boolean;
-  /** The title's logo for the opened card, once known. */
-  logo?: string | undefined;
+  /** The title's logo for the opened card; null: it has none; undefined: not known yet. */
+  logo?: string | null | undefined;
   /** A large card's trailer (YouTube ids), once known and while one may play: it plays inside once opened. */
   trailer?: readonly string[] | undefined;
 }
@@ -329,7 +329,7 @@ function Opened({
   u: Ui;
   shape: CardShape;
   item: CardItem;
-  logo: string | undefined;
+  logo: string | null | undefined;
   images: boolean;
   trailer: readonly string[] | undefined;
   onTrailerEnd(): void;
@@ -365,7 +365,13 @@ function Opened({
       />
       <OnMedia.Provider value={true}>
         <View style={large ? [st.openText, { width: w }] : st.openText}>
-          <Logo uri={logo} width={w} height={size.height * (large ? 0.22 : 0.28)} logoWidth={w}>
+          <Logo
+            uri={logo ?? undefined}
+            pending={logo === undefined}
+            width={w}
+            height={size.height * (large ? 0.22 : 0.28)}
+            logoWidth={w}
+          >
             <Text variant={large ? 'title' : 'heading'} numberOfLines={2}>
               {item.title}
             </Text>

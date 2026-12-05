@@ -1,5 +1,5 @@
 // Picture, Gradient and Surface of the Android and iOS builds: expo-image, expo-linear-gradient and Liquid Glass.
-import { memo, type ReactNode } from 'react';
+import { memo, useRef, type ReactNode } from 'react';
 import { Platform as RN, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -37,9 +37,12 @@ export const Gradient: GradientComponent = function Gradient(props: GradientProp
 const FADE = { duration: 150, effect: 'cross-dissolve', timing: 'ease-out', skipOnCacheHit: 'all' } as const;
 /** The hero: the old image dissolves into the new one, cached or not. */
 const CROSSFADE = { duration: 300, effect: 'cross-dissolve', timing: 'ease-out' } as const;
+/** The hero's first image (nothing to dissolve from): a cached one shows at once, as on the web. */
+const FIRST = { ...CROSSFADE, skipOnCacheHit: 'all' } as const;
 
 /** expo-image: memory and disk cache (SDWebImage on iOS, Glide on Android). The stone box around it is the placeholder. */
 export const Picture: PictureComponent = memo(function Picture(p: PictureProps): ReactNode {
+  const shown = useRef(false);
   return (
     <Image
       source={p.uri}
@@ -51,8 +54,11 @@ export const Picture: PictureComponent = memo(function Picture(p: PictureProps):
       // crossfade keeps it on purpose, until the new one dissolves in.
       {...(p.crossfade ? {} : { recyclingKey: p.uri })}
       priority={p.priority ?? 'normal'}
-      transition={p.fade ? (p.crossfade ? CROSSFADE : FADE) : null}
-      {...(p.onLoad ? { onLoad: p.onLoad } : {})}
+      transition={p.fade ? (p.crossfade ? (shown.current ? CROSSFADE : FIRST) : FADE) : null}
+      onLoad={() => {
+        shown.current = true;
+        p.onLoad?.();
+      }}
       {...(p.onError ? { onError: p.onError } : {})}
     />
   );

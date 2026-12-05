@@ -1,6 +1,6 @@
 // The app's motion, on the platform's kit: only opacity and transform, every transition 300 ms or less, enter-only
 // (closing, popping and unmounting are instant). Off on slow devices and when the user turns animations off.
-import type { ReactElement, ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import type { MotionValues } from '@monktv/platform/types';
 import type { NavState } from '../nav';
@@ -15,6 +15,29 @@ export const useTo = (to: MotionValues, ms: number = motion.fastMs): unknown => 
 /** A style that plays once at mount from `from` to rest. Undefined: none. */
 export const useFrom = (from: MotionValues | undefined, ms: number = motion.enterMs, delay = 0): unknown =>
   animation.useFrom(from, ms, delay);
+
+/** Its children fade in once at mount when `after` (they replace a skeleton or an empty slot); at once otherwise. */
+export function Appear({ after, children }: { after: boolean; children: ReactNode }): ReactElement {
+  return (
+    <MotionView style={useFrom(after ? { opacity: 0 } : undefined, motion.fadeMs) as ViewStyle}>{children}</MotionView>
+  );
+}
+
+/** How long a slot waits for what decides it (the detail, a logo) before it settles on what it has. */
+export const SETTLE_MS = 1500;
+/** True once `ready` was, or SETTLE_MS after mount: a slot decides once what it shows, so nothing in it is replaced
+ *  later (a name by a logo, a star by the IMDb badge). Key the owner by the title for a new wait. */
+export function useSettled(ready: boolean): boolean {
+  const [late, setLate] = useState(false);
+  const was = useRef(false);
+  useEffect(() => {
+    if (ready || was.current) return undefined;
+    const t = setTimeout(() => setLate(true), SETTLE_MS);
+    return () => clearTimeout(t);
+  }, [ready]);
+  if (ready || late) was.current = true;
+  return was.current;
+}
 
 /** Focus grows slightly on wide screens while animations are on (cards 5 %, controls 3 %); a held touch presses in. The
  *  ring is not animated: it moves at once. */

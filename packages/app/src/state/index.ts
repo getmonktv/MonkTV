@@ -1,5 +1,5 @@
 // App state: settings, sources, user data and the catalog. Hooks select a slice, so a screen re-renders only when it changes.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { Title } from '@monktv/catalog';
 import { getAccounts, getCatalog, profiles, settings, sources, user } from './app';
@@ -86,34 +86,41 @@ export function useAccounts<T>(selector: (s: AccountsState) => T): T {
   return useStore(getAccounts(), selector);
 }
 
-/** IMDb scores already asked for this session, by title id and IMDb id when known (null: IMDb has none). */
+/** IMDb scores already asked for this session, by title id (null: IMDb has none). */
 const imdbScores = new Map<string, number | null>();
-/** The title's IMDb score (as ARVIO's badge), asked once the title has stayed for a moment (never during a held key);
- *  undefined until known or when IMDb has none. */
-export function useImdbRating(t: Title | undefined): number | undefined {
-  // The detail brings the IMDb id: asked again with it.
-  const key = t ? `${t.id}|${t.imdb ?? ''}` : '';
-  const known = t ? imdbScores.get(key) : undefined;
-  const [score, setScore] = useState<number | undefined>(known ?? undefined);
+/** The title's IMDb score (as ARVIO's badge), asked once the title has stayed `wait` ms (never during a held key).
+ *  Undefined until known, null when IMDb has none or the request failed. Asked once per title (a detail that comes
+ *  later does not ask again), so a score never goes away and comes back. */
+export function useImdbRating(t: Title | undefined, wait = 400): number | null | undefined {
+  const key = t ? t.id : '';
+  const [score, setScore] = useState<number | null | undefined>(() => imdbScores.get(key));
+  const latest = useRef(t);
+  latest.current = t;
   useEffect(() => {
-    if (!t) return setScore(undefined);
+    const title = latest.current;
+    if (!title) return setScore(undefined);
     const kept = imdbScores.get(key);
-    if (kept !== undefined) return setScore(kept ?? undefined);
+    if (kept !== undefined) return setScore(kept);
     setScore(undefined);
     const ctl = new AbortController();
-    const wait = setTimeout(() => {
+    const go = setTimeout(() => {
+      // The latest: a detail that came meanwhile brings the IMDb id.
       getCatalog()
-        .imdbRating(t, ctl.signal)
-        .then((v) => {
-          imdbScores.set(key, v ?? null);
-          if (!ctl.signal.aborted) setScore(v);
-        })
-        .catch(() => undefined);
-    }, 400);
+        .imdbRating(latest.current ?? title, ctl.signal)
+        .then(
+          (v) => {
+            imdbScores.set(key, v ?? null);
+            if (!ctl.signal.aborted) setScore(v ?? null);
+          },
+          () => {
+            if (!ctl.signal.aborted) setScore(null);
+          },
+        );
+    }, wait);
     return () => {
-      clearTimeout(wait);
+      clearTimeout(go);
       ctl.abort();
     };
-  }, [key]);
+  }, [key, wait]);
   return score;
 }

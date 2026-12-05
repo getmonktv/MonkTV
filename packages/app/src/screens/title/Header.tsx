@@ -107,7 +107,8 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
   const u = frame.u;
   const t = strings[useLang()];
   const d = detail && detail.id === title.id ? detail : undefined;
-  const imdb = useImdbRating(d ?? title);
+  // Asked at once with the IMDb id (the detail brings it): no lookup of ours first.
+  const imdb = useImdbRating(d ?? (title.imdb ? title : undefined), 0);
   const logo = d?.logo;
   const overview = d?.overview || title.overview;
   const trailerLabel = trailer === 'muted' ? t.soundOn : trailer === 'sound' ? t.soundOff : t.trailer;
@@ -140,11 +141,11 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
     return (
       <View style={{ paddingTop: box.height + 12, paddingHorizontal: u.gutter }} testID="title-header">
         <View style={{ marginBottom: 10 }}>
-          <Logo uri={logo} width={box.column} height={84} logoWidth={u.width * 0.66}>
+          <Logo key={title.id} uri={logo} pending={!d} width={box.column} height={84} logoWidth={u.width * 0.66}>
             {name}
           </Logo>
         </View>
-        <Facts title={d ?? title} detail={d} imdb={imdb} testID="title-facts" />
+        <Facts key={title.id} title={d ?? title} detail={d} imdb={imdb} testID="title-facts" />
         <FocusGroup focusKey="title-actions" {...actions}>
           <Button primary icon="play" label={playLabel} focusKey="title-play" onPress={p.onPlay} testID="title-play" />
           {p.onStartOver ? (
@@ -225,11 +226,18 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
         }}
       >
         <View style={{ marginBottom: u.px(24) }}>
-          <Logo uri={logo} width={box.column} height={u.px(200)} logoWidth={Math.min(box.column, u.px(640))}>
+          <Logo
+            key={title.id}
+            uri={logo}
+            pending={!d}
+            width={box.column}
+            height={u.px(200)}
+            logoWidth={Math.min(box.column, u.px(640))}
+          >
             {name}
           </Logo>
         </View>
-        <Facts title={d ?? title} detail={d} imdb={imdb} testID="title-facts" />
+        <Facts key={title.id} title={d ?? title} detail={d} imdb={imdb} testID="title-facts" />
         <View style={{ minHeight: (u.type.body.lineHeight as number) * 4 }}>
           {overview ? (
             <Text variant="body" numberOfLines={4} testID="title-overview">

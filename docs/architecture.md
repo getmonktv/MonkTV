@@ -370,7 +370,10 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   activates the picture as one tap.
 - **Title page**: on touch a fixed bar holds Back above the page; the media box (16:9, from `heroBox`; top-right on
   wide screens) holds the backdrop or the trailer and nothing is drawn over it. Images load by a window computed from
-  the sections' reported heights; `measureLayout` is used only by `reveal` (keys).
+  the sections' reported heights; `measureLayout` is used only by `reveal` (keys). Nothing is shown and then replaced
+  (as ARVIO; also the billboard and an opened card): the name's slot stays empty until the detail and the logo image
+  decide between logo and name (`useSettled`, 1.5 s at most), then fades in; the facts line is one line that shows
+  with the detail, with the IMDb badge's place kept until IMDb answers (no TMDB star).
 - **Launch screen**: the logo on navy `#182E5A` (expo-splash-screen on native, `#splash` in `index.html` on the DOM);
   `App` calls `platform.ready()` once the first screen is ready.
 - Focus is norigin everywhere. Screen keys go through `platform.onKey` (newest first, before norigin); the shell's Back

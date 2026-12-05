@@ -1,17 +1,17 @@
 // Seasons and episodes. Seasons are pills that apply after the focus rests; episodes are rows of one fixed height,
 // mounted up to a limit that only grows (spacer below), with stills only inside the window the page reports.
-import { memo, useCallback, useEffect, useRef, type ReactElement, type ReactNode } from 'react';
-import { ScrollView, View, type ScrollViewInstance, type ViewStyle } from 'react-native';
+import { memo, useCallback, useEffect, useRef, type ReactElement } from 'react';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Episode, Season } from '@monktv/catalog';
 import { formatDate, formatRuntime, useLang } from '../../i18n';
 import {
+  Appear,
   Button,
   FocusGroup,
   Icon,
   IconButton,
   Img,
   MotionPressable,
-  MotionView,
   Progress,
   Pulse,
   Ring,
@@ -19,7 +19,6 @@ import {
   Text,
   color,
   motion,
-  useFrom,
   useLift,
   usePress,
   type Ui,
@@ -39,12 +38,6 @@ export function seasonBarHeight(u: Ui, seasons: number): number {
 }
 
 /** Content that replaced its skeleton fades in once (180 ms); content that was there at once does not. */
-export function Appear({ after, children }: { after: boolean; children: ReactNode }): ReactElement {
-  return (
-    <MotionView style={useFrom(after ? { opacity: 0 } : undefined, motion.fadeMs) as ViewStyle}>{children}</MotionView>
-  );
-}
-
 export const seasonKey = (i: number): string => `title-season-${i}`;
 export const episodeKey = (pos: number): string => `title-ep-${pos}`;
 

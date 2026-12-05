@@ -29,12 +29,14 @@ export interface ImgProps {
   ready?: boolean;
   fit?: 'cover' | 'contain';
   position?: 'center' | 'bottom left' | 'bottom center';
-  /** False: no fade (a logo replacing a name). Default: a fade while animations are on. */
+  /** False: no fade (a logo, which fades in as a whole). Default: a fade while animations are on. */
   fade?: boolean;
   /** A new source dissolves in over the old one, which stays meanwhile (also while the new one waits for key rest). */
   crossfade?: boolean;
   priority?: 'low' | 'normal' | 'high';
   onLoad?(): void;
+  /** It failed (not asked again for a while). */
+  onError?(): void;
 }
 
 /** A source (a new one, or one that became `ready`) is given only while the keys rest: a held key never starts a
@@ -63,6 +65,7 @@ export const Img = memo(function Img(p: ImgProps): ReactElement | null {
       onError={() => {
         noteFailed(shown);
         failedNow();
+        p.onError?.();
       }}
     />
   );

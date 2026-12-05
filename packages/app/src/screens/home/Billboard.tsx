@@ -164,7 +164,14 @@ export const Billboard = memo(function Billboard({
           {title ? (
             <Fade key={title.id}>
               <View style={{ marginBottom: 10 }}>
-                <Logo uri={logo} width={u.width - 2 * u.gutter} height={90} logoWidth={u.width * 0.7} center>
+                <Logo
+                  uri={logo}
+                  pending={!d}
+                  width={u.width - 2 * u.gutter}
+                  height={90}
+                  logoWidth={u.width * 0.7}
+                  center
+                >
                   {name}
                 </Logo>
               </View>
@@ -196,7 +203,7 @@ export const Billboard = memo(function Billboard({
       {title ? (
         <Fade key={title.id}>
           <View style={{ marginBottom: u.px(20) }}>
-            <Logo uri={logo} width={u.px(900)} height={u.px(180)} logoWidth={u.px(620)}>
+            <Logo uri={logo} pending={!d} width={u.px(900)} height={u.px(180)} logoWidth={u.px(620)}>
               {name}
             </Logo>
           </View>

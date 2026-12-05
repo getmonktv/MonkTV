@@ -502,7 +502,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
 
   // The logo of the hero's title, for its card when opened (TV: the hero follows the focused title).
   const heroLogo = useMemo(
-    () => (detail?.logo && detail.id === heroId ? { id: detail.id, uri: detail.logo } : undefined),
+    () => (detail && detail.id === heroId ? { id: detail.id, uri: detail.logo } : undefined),
     [detail, heroId],
   );
 

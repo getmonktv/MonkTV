@@ -25,6 +25,7 @@ import {
   useUser,
 } from '../../state';
 import {
+  Appear,
   BackButton,
   Backdrop,
   Button,
@@ -49,7 +50,7 @@ import {
 } from '../../ui';
 import { useFrame, useInitialFocus, type Frame, type ScreenProps } from '../../shell/screen';
 import { openSettings } from '../../shell/sections';
-import { Appear, Episodes, episodeRowHeight, seasonBarHeight, type EpisodeMark } from './Episodes';
+import { Episodes, episodeRowHeight, seasonBarHeight, type EpisodeMark } from './Episodes';
 import { Header, type TrailerAction } from './Header';
 import {
   BAR,
@@ -835,24 +836,29 @@ function Cast({
           >
             {cast.map((c, i) => (
               <View key={`${i}${c.name}`} style={{ width: w, marginRight: u.gap }}>
-                {/* The initials stay under the photo until it paints, and are all there is without one. */}
-                <View style={[circle, { overflow: 'hidden', backgroundColor: color.stone }]}>
-                  <View
-                    style={{
-                      position: 'absolute',
-                      left: 0,
-                      top: 0,
-                      right: 0,
-                      bottom: 0,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                    testID={`title-cast-initials-${i}`}
-                  >
-                    <Text variant="heading" tone="ash">
-                      {initials(c.name)}
-                    </Text>
-                  </View>
+                {/* As ARVIO: the photo fades in on the stone circle; the initials are only for a person without one. */}
+                <View
+                  style={[circle, { overflow: 'hidden', backgroundColor: color.stone }]}
+                  testID={`title-cast-circle-${i}`}
+                >
+                  {c.photo ? null : (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        top: 0,
+                        right: 0,
+                        bottom: 0,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                      testID={`title-cast-initials-${i}`}
+                    >
+                      <Text variant="heading" tone="ash">
+                        {initials(c.name)}
+                      </Text>
+                    </View>
+                  )}
                   <Img uri={c.photo} ready={images} width={w} height={w} />
                 </View>
                 <Text variant="caption" numberOfLines={2}>

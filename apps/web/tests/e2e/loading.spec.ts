@@ -1,8 +1,8 @@
 // Nothing loads in pieces: Home's rows come from the device on a warm start and offline, the title page draws its
 // header from the pressed card, a failed logo is asked once, and a first visit never shows a blank screen. Playwright
 // routes bypass the HTTP cache, so these check the app's own logic.
-import { expect, test, type Page, type Request } from '@playwright/test';
-import { mock, openApp, shot, THEME } from './helpers';
+import { expect, test, type Page, type Request, type Route } from '@playwright/test';
+import { mock, openApp, settle, shot, THEME } from './helpers';
 
 const CARD = 'card-home-trending-0';
 
@@ -92,11 +92,94 @@ async function warmStart(page: Page, w: number): Promise<void> {
   });
 }
 
+/** The title page opened from a card while its detail (1 s), the IMDb score (1.5 s) and the logo come late: as ARVIO,
+ *  the name's slot stays empty until the logo is known, then the logo fades in (the name is never shown and replaced);
+ *  the facts line keeps its place, with the IMDb badge's place kept, and only the badge (never a TMDB star) shows. */
+async function titleLoads(page: Page, w: number): Promise<void> {
+  test.skip(THEME === 'light', 'Light draws no title logos: the name shows at once');
+  await page.addInitScript(() => {
+    const seen: Record<string, boolean> = {};
+    (window as unknown as { __seen: Record<string, boolean> }).__seen = seen;
+    const tick = (): void => {
+      for (const id of ['title-name', 'title-logo', 'facts-imdb'])
+        if (document.querySelector(`[data-testid="${id}"]`)) seen[id] = true;
+      if (/★/.test(document.querySelector('[data-testid="title-facts"]')?.textContent ?? '')) seen.star = true;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await openApp(page);
+  const list = (await (
+    await fetch(`${mock()}/tmdb/3/trending/all/day?api_key=tmdb-test-key&language=en-US&page=1`)
+  ).json()) as { results: { media_type?: string; adult?: boolean; backdrop_path?: string }[] };
+  const card = list.results.filter((x) => (x.media_type === 'movie' || x.media_type === 'tv') && !x.adult)[1]!;
+  const backdrop = `https://image.tmdb.org/t/p/w1280${card.backdrop_path}`;
+  const late = (ms: number) => async (r: Route) => {
+    await new Promise((go) => setTimeout(go, ms));
+    await r.fallback();
+  };
+  await page.context().route(/^https:\/\/api\.themoviedb\.org\/3\/(movie|tv)\/\d+\?/, late(1000));
+  await page.context().route(/^https:\/\/v3-cinemeta\.strem\.io\//, late(1500));
+  // Logos load here (the mock's 404 elsewhere): a wide white word.
+  await page.context().route(/^https:\/\/image\.tmdb\.org\/t\/p\/\w+\/.*\.png$/, async (r) => {
+    await new Promise((go) => setTimeout(go, 200));
+    await r.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      body:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="200"><text x="0" y="170" font-size="180" ' +
+        'font-family="serif" font-weight="bold" fill="#fff">LOGO</text></svg>',
+    });
+  });
+  const images: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().indexOf('https://image.tmdb.org/') === 0) images.push(r.url());
+  });
+  await page.waitForTimeout(500);
+  await page.getByTestId('card-home-trending-1').click();
+  await expect(page.getByTestId('screen-title')).toBeVisible();
+  expect(images).toContain(backdrop);
+  await page.waitForTimeout(300);
+  await shot(page, `loading-title-first-${w}`, false);
+  const boxOf = async (id: string) => page.getByTestId(id).boundingBox();
+  const first = {
+    facts: await boxOf('title-facts'),
+    play: await boxOf('title-play'),
+    overview: await boxOf('title-overview'),
+    badge: await boxOf('facts-imdb-wait'),
+  };
+  // Nothing in the name's slot yet, no rating: the place is kept.
+  await expect(page.getByTestId('title-name')).toHaveCount(0);
+  await expect(page.getByTestId('title-logo')).toHaveCount(0);
+  await expect(page.getByTestId('facts-imdb')).toHaveCount(0);
+  expect(first.badge).not.toBeNull();
+  // The detail, the logo and the score arrive.
+  await expect(page.getByTestId('title-logo')).toBeVisible({ timeout: 4000 });
+  await expect(page.getByTestId('facts-imdb')).toContainText(/IMDb\s*\d/, { timeout: 4000 });
+  await settle(page);
+  await shot(page, `loading-title-loaded-${w}`);
+  expect(await boxOf('title-facts')).toEqual(first.facts);
+  expect(await boxOf('title-play')).toEqual(first.play);
+  // Its 4 lines' place is kept (the mock's card and detail texts differ).
+  const overview = (await boxOf('title-overview'))!;
+  expect([overview.x, overview.y]).toEqual([first.overview!.x, first.overview!.y]);
+  const badge = (await boxOf('facts-imdb'))!;
+  expect([badge.x, badge.y, badge.height]).toEqual([first.badge!.x, first.badge!.y, first.badge!.height]);
+  expect(Math.abs(badge.width - first.badge!.width)).toBeLessThan(1);
+  // Never a name replaced by the logo, never a star replaced by the badge.
+  const seen = await page.evaluate(() => (window as unknown as { __seen: Record<string, boolean> }).__seen);
+  expect(seen).toEqual({ 'title-logo': true, 'facts-imdb': true });
+}
+
 test.describe('TV size', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
   test('L-1/2 warm start and offline at 1920', async ({ page }) => {
     await warmStart(page, 1920);
+  });
+
+  test('L-3 the title page while its detail loads: nothing swaps, nothing moves', async ({ page }) => {
+    await titleLoads(page, 1920);
   });
 
   test('L-4 a logo that failed is asked once', async ({ page }) => {
@@ -178,44 +261,7 @@ test.describe('phone', () => {
     await warmStart(page, 390);
   });
 
-  test('L-3 the title page draws its header from the pressed card at once @phone', async ({ page }) => {
-    await openApp(page);
-    // The card's title as the mock catalog lists it (the second one: the first is the billboard's).
-    const list = (await (
-      await fetch(`${mock()}/tmdb/3/trending/all/day?api_key=tmdb-test-key&language=en-US&page=1`)
-    ).json()) as {
-      results: { media_type?: string; adult?: boolean; title?: string; name?: string; backdrop_path?: string }[];
-    };
-    const shown = list.results.filter((x) => (x.media_type === 'movie' || x.media_type === 'tv') && !x.adult);
-    const card = shown[1]!;
-    const backdrop = `https://image.tmdb.org/t/p/w1280${card.backdrop_path}`;
-    // The detail answers 3 s late.
-    await page.context().route(/^https:\/\/api\.themoviedb\.org\/3\/(movie|tv)\/\d+\?/, async (r) => {
-      await new Promise((go) => setTimeout(go, 3000));
-      await r.fulfill({
-        response: await r.fetch({
-          url: r.request().url().replace('https://api.themoviedb.org/3/', `${mock()}/tmdb/3/`),
-        }),
-      });
-    });
-    const images: string[] = [];
-    page.on('request', (r) => {
-      if (r.url().indexOf('https://image.tmdb.org/') === 0) images.push(r.url());
-    });
-    await page.waitForTimeout(500);
-    expect(images).not.toContain(backdrop);
-    await page.getByTestId('card-home-trending-1').tap();
-    await expect(page.getByTestId('title-name')).toHaveText(card.title ?? card.name ?? '', { timeout: 500 });
-    expect(images).toContain(backdrop);
-    // Once the page has slid in (≤ 220 ms).
-    await shot(page, 'loading-title-first-frame');
-    const before = await page.getByTestId('title-facts').boundingBox();
-    // The detail arrives: the name keeps its slot, nothing below it moves.
-    await page.waitForTimeout(3500);
-    expect(await page.getByTestId('title-facts').boundingBox()).toEqual(before);
-    await expect(page.getByTestId('header-back')).toBeVisible();
-    await shot(page, 'loading-title-detail');
-    await page.getByTestId('header-back').tap();
-    await expect(page.getByTestId('screen-home')).toBeVisible();
+  test('L-3 the title page while its detail loads: nothing swaps, nothing moves @phone', async ({ page }) => {
+    await titleLoads(page, 390);
   });
 });

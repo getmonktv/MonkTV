@@ -35,7 +35,7 @@ export {
   type Size,
   type TypeName,
 } from './theme';
-export { MotionView, useTo, useFrom, useLift, Pulse, Skel, enterOf } from './motion';
+export { MotionView, useTo, useFrom, useLift, Pulse, Skel, Appear, useSettled, enterOf } from './motion';
 export { atRest, keyRest, startKeyRest, useShowFocus } from './keyRest';
 export {
   FocusContext,
