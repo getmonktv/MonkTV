@@ -71,6 +71,8 @@ export interface PlayerStrings {
   fastKept: string;
   brightness: string;
   volume: string;
+  /** The gestures' one-time guide over the first video on a touch screen. */
+  guide: { slide: string; seek: string; hold: string; scrub: string; zap: string; ok: string };
   lock: string;
   unlock: string;
   /** The live channel list over the picture: its button, and the a11y of its close button. */
@@ -136,6 +138,14 @@ export const strings: Dict<PlayerStrings> = {
     fastKept: '2× kept · tap to end',
     brightness: 'Brightness',
     volume: 'Volume',
+    guide: {
+      slide: 'Slide up or down',
+      seek: 'Double tap a side: 10 s back or on',
+      hold: 'Hold: 2× speed',
+      scrub: 'Drag sideways: move through the video',
+      zap: 'Swipe sideways: another channel',
+      ok: 'Tap to start',
+    },
     lock: 'Lock the screen',
     unlock: 'Tap to unlock',
     channels: 'Channels',
@@ -242,6 +252,14 @@ export const strings: Dict<PlayerStrings> = {
     fastKept: '2× fissa · tocca per tornare',
     brightness: 'Luminosità',
     volume: 'Volume',
+    guide: {
+      slide: 'Scorri su o giù',
+      seek: 'Doppio tocco ai lati: 10 s indietro o avanti',
+      hold: 'Tieni premuto: velocità 2×',
+      scrub: 'Trascina di lato: muoviti nel video',
+      zap: 'Scorri di lato: cambia canale',
+      ok: 'Tocca per iniziare',
+    },
     lock: 'Blocca lo schermo',
     unlock: 'Tocca per sbloccare',
     channels: 'Canali',

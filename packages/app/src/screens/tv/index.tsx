@@ -23,6 +23,7 @@ import { nav, useBack, useKey, type Params } from '../../nav';
 import { player, playStrings } from '../../play';
 import { platform } from '../../platform';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
+import { useHintToast } from '../../shell/hints';
 import { openSettings } from '../../shell/sections';
 import { settings, useKids, useSettings, useUser } from '../../state';
 import { moveName } from '../../state/settings';
@@ -159,7 +160,7 @@ const useDragX = platform.useDragX ?? noDrag;
 
 type Menu = { kind: 'channel'; row: LiveRow } | { kind: 'cat'; entry: RailEntry } | undefined;
 
-export default function TvScreen({ params, saved, save }: ScreenProps<TvParams, TvSaved>): ReactElement {
+export default function TvScreen({ params, saved, save, top }: ScreenProps<TvParams, TvSaved>): ReactElement {
   useState(startLive);
   const frame = useFrame();
   const { u } = frame;
@@ -616,6 +617,8 @@ export default function TvScreen({ params, saved, save }: ScreenProps<TvParams, 
 
   // ── Focus when the screen opens (remote): back from full screen on the row left, else the drawer ──
   const ready = rows.length > 0;
+  // Favourites and the categories' order are only behind a held press: said once, the first time channels show.
+  useHintToast('tv-hold', u.tv ? t.holdHintTv : t.holdHint, top && ready);
   useEffect(() => {
     if (!ready) return undefined;
     const before = getCurrentFocusKey();

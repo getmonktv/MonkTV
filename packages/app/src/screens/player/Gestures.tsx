@@ -10,6 +10,9 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { platform } from '../../platform';
 import { playback, usePlayback } from '../../play';
+import { useStrings } from '../../i18n';
+import { shellStrings } from '../../shell/strings';
+import { useHint } from '../../state';
 import { Icon, MotionView, Pressable, Text, media, scrim, useFrom, useUi, veil } from '../../ui';
 import { clock } from './model';
 import type { PlayerStrings } from './strings';
@@ -410,3 +413,93 @@ function Ripple({ size, children }: { size: number; children: ReactElement[] }):
     </MotionView>
   );
 }
+
+/** The gestures, told once: over the first video this profile plays on a touch screen, until a tap. Labelled as a tip
+ *  that shows only this once; each side is drawn as the area a vertical slide uses (where the device lets the app set
+ *  that level), the middle says what taps and sideways moves do. */
+export function GestureGuide({
+  t,
+  live,
+  seekable,
+}: {
+  t: PlayerStrings;
+  live: boolean;
+  seekable: boolean;
+}): ReactElement | null {
+  const u = useUi();
+  const sh = useStrings(shellStrings);
+  const enter = useFrom({ opacity: 0 }, 250);
+  const [due, seen] = useHint('player-gestures');
+  if (!due) return null;
+  const g = t.guide;
+  const side = (icon: 'brightness' | 'sound', label: string, on: boolean): ReactElement =>
+    on ? (
+      <View style={[guide.zone, { borderRadius: u.radius.panel }]}>
+        <Icon name="chevron-up" size={18} color={media.ash} />
+        <View style={[guide.disc, { backgroundColor: veil(0.12) }]}>
+          <Icon name={icon} size={26} color={media.bone} />
+        </View>
+        <Text variant="label">{label}</Text>
+        <Text variant="caption" tone="ash" style={{ marginTop: 4, textAlign: 'center' }}>
+          {g.slide}
+        </Text>
+        <View style={{ marginTop: 8 }}>
+          <Icon name="chevron-down" size={18} color={media.ash} />
+        </View>
+      </View>
+    ) : (
+      <View style={guide.empty} />
+    );
+  const middle = live ? [g.zap] : seekable ? [g.seek, g.hold, g.scrub] : [];
+  return (
+    <MotionView style={[StyleSheet.absoluteFill, enter as object]}>
+      <Pressable
+        style={[StyleSheet.absoluteFill, { backgroundColor: scrim(0.8), padding: u.stacked ? 16 : u.px(40) }]}
+        onPress={seen}
+        accessibilityRole="button"
+        accessibilityLabel={`${sh.tip}. ${g.ok}`}
+        testID="player-guide"
+      >
+        <View style={{ alignItems: 'center' }}>
+          <View style={[guide.pill, { borderRadius: u.radius.pill, borderColor: media.accent }]}>
+            <Icon name="tip" size={16} color={media.accent} />
+            <Text variant="label" style={{ color: media.accent, marginLeft: 6 }}>
+              {sh.tip}
+            </Text>
+          </View>
+        </View>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'stretch', marginVertical: 12 }}>
+          {side('brightness', t.brightness, !!platform.brightness)}
+          <View style={{ flex: 1.4, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 }}>
+            {middle.map((line) => (
+              <Text key={line} variant="body" style={{ textAlign: 'center', marginVertical: 6 }}>
+                {line}
+              </Text>
+            ))}
+          </View>
+          {side('sound', t.volume, playback.volumeControl)}
+        </View>
+        <View style={{ alignItems: 'center' }}>
+          <Text variant="label">{g.ok}</Text>
+          <Text variant="caption" tone="ash" style={{ marginTop: 2 }}>
+            {sh.tipOnce}
+          </Text>
+        </View>
+      </Pressable>
+    </MotionView>
+  );
+}
+
+const guide = StyleSheet.create({
+  zone: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(255,255,255,0.28)',
+  },
+  empty: { flex: 1 },
+  disc: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', marginVertical: 8 },
+  pill: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingHorizontal: 12, borderWidth: 1 },
+});

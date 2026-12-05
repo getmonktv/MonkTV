@@ -67,7 +67,7 @@ import {
 } from '../../ui';
 import { SourcesSheet } from '../title/SourcesSheet';
 import { Channels } from './Channels';
-import { Gestures } from './Gestures';
+import { GestureGuide, Gestures } from './Gestures';
 import {
   EndsAt,
   EpisodesSheet,
@@ -1601,6 +1601,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           <OnMedia.Provider value={false}>
             <Channels start={channels} onClose={closeChannels} pass={passToPlayer} />
           </OnMedia.Provider>
+        ) : null}
+        {gestures && touch && status === 'playing' && !isLocked && !card && !failure && !working && !channels && !sheet ? (
+          <GestureGuide t={t} live={live} seekable={seekable} />
         ) : null}
         <NumberOverlay entry={numbers} find={findNumber} top={top} />
         {sheet === 'tracks' ? (

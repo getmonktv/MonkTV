@@ -25,6 +25,9 @@ export interface TvStrings {
     up: string;
     down: string;
   };
+  /** The one-time hint for the held channel or group, by touch and by remote. */
+  holdHint: string;
+  holdHintTv: string;
 }
 
 export const strings: Dict<TvStrings> = {
@@ -52,6 +55,8 @@ export const strings: Dict<TvStrings> = {
       up: 'Move up',
       down: 'Move down',
     },
+    holdHint: 'Hold a channel to add it to your favourites, or a category to hide or move it',
+    holdHintTv: 'Hold OK on a channel to add it to your favourites, or on a category to hide or move it',
   },
   it: {
     title: 'TV',
@@ -77,5 +82,7 @@ export const strings: Dict<TvStrings> = {
       up: 'Sposta su',
       down: 'Sposta giù',
     },
+    holdHint: 'Tieni premuto un canale per aggiungerlo ai preferiti, o una categoria per nasconderla o spostarla',
+    holdHintTv: 'Tieni premuto OK su un canale per aggiungerlo ai preferiti, o su una categoria per nasconderla o spostarla',
   },
 };

@@ -369,6 +369,7 @@ test('slow-TV TV and Search', async ({ page }) => {
   // A first run with the guided setup done: the source is added from Settings.
   await page.goto('/icon.png');
   await putKv(page, 'app:profiles', { list: [{ id: 'main', name: '', color: 0 }], current: 'main' });
+  await putKv(page, 'app:settings', { hints: ['home-hold', 'tv-hold', 'player-gestures'] });
   await page.goto('/');
   await waitOwner(page, /^home-play$/);
   await addPanel(page);

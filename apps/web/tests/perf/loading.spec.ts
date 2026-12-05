@@ -188,6 +188,7 @@ async function settledPaint(page: Page): Promise<number> {
 const skipGetStarted = async (page: Page, origin: string): Promise<void> => {
   await page.goto(`${origin}icon.png`);
   await putKv(page, 'app:profiles', { list: [{ id: 'main', name: '', color: 0 }], current: 'main' });
+  await putKv(page, 'app:settings', { hints: ['home-hold', 'tv-hold', 'player-gestures'] });
 };
 const soft = (value: number, budget: number, what: string): void => {
   expect.soft(value, `${what}: ${value} ms (budget ${budget} ms)`).toBeLessThanOrEqual(budget);

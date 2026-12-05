@@ -251,6 +251,10 @@ export async function finishSetup(page: Page): Promise<void> {
   await expect(page.getByTestId('home-play')).toBeVisible();
 }
 
+/** The one-time hints (a held press, the player's gestures), already seen: they would cover what a test looks at.
+ *  hints.spec.ts shows them. */
+export const SEEN_HINTS = { hints: ['home-hold', 'tv-hold', 'player-gestures'] };
+
 /** The device's one profile, its guided setup done: a returning user with nothing else saved. */
 export const SET_UP = { list: [{ id: 'main', name: '', color: 0 }], current: 'main' };
 
@@ -263,6 +267,7 @@ export async function openApp(page: Page, path = '/', { setup = false } = {}): P
     // Before the app's first start, from a page of its origin that is not the app.
     await page.goto('/icon.png');
     await putKv(page, 'app:profiles', SET_UP);
+    await putKv(page, 'app:settings', SEEN_HINTS);
   }
   await page.goto(path);
   if (setup) {

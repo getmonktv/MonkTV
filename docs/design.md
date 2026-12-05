@@ -32,6 +32,9 @@ from its minimalism. These rules cover what ARVIO leaves open.
 - **Gestures before buttons.** Phones swipe, drag, double-tap and hold; TVs move with the D-pad. No arrow, prev/next
   or page buttons for something a gesture or a key already does (the Guide scrolls in time by finger and by
   Left/Right).
+- **Told once.** What a user could not guess (a gesture, a held press) is said the first time it is there, once per
+  profile: the player's gestures over the first video until a tap, a held press as a hint at the bottom
+  (`useHint`, `useHintToast`). A new gesture comes with its hint.
 - **Focus** on TV is always visible from the sofa: a thin accent border, a slightly lighter card and a small growth.
   Never a jump: the focus moves to the nearest item in the key's direction, and Back always goes one step back.
 - **Instant.** A key or a tap answers in the next frame; anything slower shows where it is going (skeleton, the

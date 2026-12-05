@@ -46,6 +46,9 @@ export const shellStrings: Dict<{
   loading: string;
   back: string;
   close: string;
+  /** A one-time hint's label, and the note that it shows only once. */
+  tip: string;
+  tipOnce: string;
   searchEverything: string;
   /** The Cards layout's top bar: its Search pill. */
   barSearch: string;
@@ -79,6 +82,8 @@ export const shellStrings: Dict<{
     loading: 'Loading',
     back: 'Back',
     close: 'Close',
+    tip: 'Tip',
+    tipOnce: 'Shown only this once',
     searchEverything: 'Search everything',
     barSearch: 'Search',
     sheetHint: 'Swipe down to close',
@@ -138,6 +143,8 @@ export const shellStrings: Dict<{
     loading: 'Caricamento',
     back: 'Indietro',
     close: 'Chiudi',
+    tip: 'Suggerimento',
+    tipOnce: 'Lo vedi solo questa volta',
     searchEverything: 'Cerca ovunque',
     barSearch: 'Cerca',
     sheetHint: 'Scorri verso il basso per chiudere',

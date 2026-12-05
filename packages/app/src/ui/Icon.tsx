@@ -16,6 +16,7 @@ export type IconName =
   | 'plus'
   | 'check'
   | 'info'
+  | 'tip'
   | 'episodes'
   | 'sources'
   | 'pause'
@@ -127,6 +128,13 @@ function shapes(name: IconName, c: string): ReactElement {
       return <Path d="M12 5v14M5 12h14" />;
     case 'check':
       return <Path d="M5 12.5l4.5 4.5L19 7.5" />;
+    case 'tip':
+      return (
+        <>
+          <Path d="M9 16.5c0-1.6-.6-2.4-1.6-3.6A5.5 5.5 0 1 1 16.6 12.9c-1 1.2-1.6 2-1.6 3.6" />
+          <Path d="M9.5 19.5h5M10.5 22h3" />
+        </>
+      );
     case 'info':
       return (
         <>

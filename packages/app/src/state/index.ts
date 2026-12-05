@@ -1,5 +1,5 @@
 // App state: settings, sources, user data and the catalog. Hooks select a slice, so a screen re-renders only when it changes.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { Title } from '@monktv/catalog';
 import { getAccounts, getCatalog, profiles, settings, sources, user } from './app';
@@ -56,6 +56,15 @@ export { AVATARS, AVATAR_COLORS, MAX_PROFILES, isDraft, recentKey, type Profile,
 
 export function useSettings<T>(selector: (s: Settings) => T): T {
   return useStore(settings, selector);
+}
+/** Whether the one-time hint `id` is still to show to this profile, and the call that marks it seen. */
+export function useHint(id: string): [boolean, () => void] {
+  const due = useStore(settings, (s) => s.loaded && s.hints.indexOf(id) < 0);
+  const seen = useCallback(() => {
+    const h = settings.getState().hints;
+    if (h.indexOf(id) < 0) settings.update({ hints: h.concat(id) });
+  }, [id]);
+  return [due, seen];
 }
 export function useSources<T>(selector: (s: SourcesState) => T): T {
   return useStore(sources, selector);

@@ -57,6 +57,7 @@ import {
   useChrome,
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
+import { useHintToast } from '../../shell/hints';
 import { openSettings } from '../../shell/sections';
 import { shellStrings } from '../../shell/strings';
 import { About, Billboard, BillboardArt } from './Billboard';
@@ -135,6 +136,8 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const home = useSettings((s) => s.home);
   const entries = useUser((s) => s.entries);
   const cont = useMemo(() => user.continueWatching(), [entries]);
+  // Holding a card is the only way to take it off the row: said once, the first time the row shows.
+  useHintToast('home-hold', u.tv ? t.holdHintTv : t.holdHint, top && cont.length > 0);
   const favs = useMemo(() => user.favouriteChannels(), [entries]);
   /** My list: the favourite titles (an account's watchlist too), newest first. */
   const mine = useMemo(() => user.favouriteTitles().map((e) => e.title!), [entries]);

@@ -34,6 +34,7 @@ for (const rate of RATES)
     // A device set up (one profile, its guided setup done): Home first, not "Who's watching?".
     await page.goto('/icon.png');
     await putKv(page, 'app:profiles', SET_UP);
+    await putKv(page, 'app:settings', { hints: ['home-hold', 'tv-hold', 'player-gestures'] });
     await page.goto('/');
     await expect(page.getByTestId('home-play')).toBeVisible({ timeout: 60_000 });
     const cdp = await page.context().newCDPSession(page);

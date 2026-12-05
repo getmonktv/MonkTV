@@ -23,10 +23,15 @@ export const strings: Dict<{
   startBody: string;
   startAdd: string;
   startLater: string;
+  /** The one-time hint for the held card, by touch and by remote. */
+  holdHint: string;
+  holdHintTv: string;
   /** A custom row's name when nothing narrows it. */
   rowName: Record<MediaType, Record<Sort, string>>;
 }> = {
   en: {
+    holdHint: 'Hold a card in Continue watching to take it off the row',
+    holdHintTv: 'Hold OK on a card in Continue watching to take it off the row',
     play: 'Play',
     resume: 'Resume',
     moreInfo: 'More info',
@@ -52,6 +57,8 @@ export const strings: Dict<{
     },
   },
   it: {
+    holdHint: 'Tieni premuta una card di Continua a guardare per toglierla dalla fila',
+    holdHintTv: 'Tieni premuto OK su una card di Continua a guardare per toglierla dalla fila',
     play: 'Riproduci',
     resume: 'Riprendi',
     moreInfo: 'Altre info',

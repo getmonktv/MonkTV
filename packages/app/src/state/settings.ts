@@ -47,6 +47,8 @@ export interface Settings {
   trailers: boolean;
   /** Home's rows as the user arranged them, and the rows of their own. */
   home: HomePrefs;
+  /** The one-time hints this profile has seen (a gesture or a held press it could not guess), by id. */
+  hints: string[];
 }
 
 /** A Home row the user made. */
@@ -95,6 +97,7 @@ export const DEFAULT_SETTINGS: Settings = {
   motion: true,
   trailers: true,
   home: {},
+  hints: [],
 };
 
 /** Names in the user's order, then the others in their default order; names that no longer exist are ignored. Live

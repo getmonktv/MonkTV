@@ -1,28 +1,45 @@
-// Short messages at the bottom of the screen. `toast(text)` from anywhere; the shell renders them.
-import { memo, type ReactElement } from 'react';
+// Short messages at the bottom of the screen. `toast(text)` from anywhere; the shell renders them. `tip` is a one-time
+// hint: labelled as one, and a line under it empties until it goes.
+import { memo, useEffect, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
-import { MotionView, useFrom } from './motion';
-import { color, themed, useUi, veil, type Ui } from './theme';
+import { Icon } from './Icon';
+import { MotionView, useFrom, useTo } from './motion';
+import { color, themed, tint, useUi, veil, type Ui } from './theme';
 import { Text } from './Text';
 
 export interface ToastItem {
   id: number;
   text: string;
-  tone: 'info' | 'error';
+  tone: 'info' | 'error' | 'tip';
+  /** A tip's label ("Tip"). */
+  label?: string;
+  /** How long it stays. */
+  ms: number;
 }
 
 const store = createStore<{ items: ToastItem[] }>(() => ({ items: [] }));
 let seq = 0;
 const SHOW_MS = 4000;
+/** A tip's line moves this often. */
+const STEP_MS = 300;
 
-export function toast(text: string, tone: ToastItem['tone'] = 'info'): void {
+export function toast(text: string, tone: 'info' | 'error' = 'info'): void {
+  show({ text, tone, ms: SHOW_MS });
+}
+
+/** A one-time hint, read rather than glanced at: it stays `ms`. */
+export function tip(label: string, text: string, ms: number): void {
+  show({ text, tone: 'tip', label, ms });
+}
+
+function show(item: Omit<ToastItem, 'id'>): void {
   const id = ++seq;
   // The same message twice in a row shows once.
-  const items = store.getState().items.filter((t) => t.text !== text);
-  store.setState({ items: items.concat([{ id, text, tone }]).slice(-3) });
-  setTimeout(() => store.setState((s) => ({ items: s.items.filter((t) => t.id !== id) })), SHOW_MS);
+  const items = store.getState().items.filter((t) => t.text !== item.text);
+  store.setState({ items: items.concat([{ ...item, id }]).slice(-3) });
+  setTimeout(() => store.setState((s) => ({ items: s.items.filter((t) => t.id !== id) })), item.ms);
 }
 
 const styles = themed((u) => ({
@@ -46,6 +63,22 @@ const styles = themed((u) => ({
     borderWidth: 1,
     borderColor: veil(0.12),
   },
+  tip: {
+    flexDirection: 'column' as const,
+    alignItems: 'stretch' as const,
+    borderColor: tint(0.45),
+    borderRadius: u.radius.panel,
+  },
+  tipHead: { flexDirection: 'row' as const, alignItems: 'center' as const, marginBottom: u.stacked ? 4 : u.px(6) },
+  tipLabel: { color: color.accent, marginLeft: u.stacked ? 6 : u.px(10) },
+  track: {
+    height: u.stacked ? 3 : u.px(5),
+    marginTop: u.stacked ? 10 : u.px(16),
+    borderRadius: 99,
+    overflow: 'hidden' as const,
+    backgroundColor: veil(0.1),
+  },
+  bar: { flex: 1, backgroundColor: color.accent },
   dot: {
     width: u.stacked ? 8 : u.px(12),
     height: u.stacked ? 8 : u.px(12),
@@ -73,10 +106,42 @@ export const Toasts = memo(function Toasts({ bottom }: { bottom: number }): Reac
 function Toast({ item, u }: { item: ToastItem; u: Ui }): ReactElement {
   const st = styles(u);
   const enter = useFrom({ y: 12, opacity: 0 }, 200);
+  if (item.tone === 'tip') return <Tip item={item} u={u} enter={enter} />;
   return (
     <MotionView style={[st.toast, enter as object]}>
       {item.tone === 'error' ? <View style={st.dot} /> : null}
       <Text variant="body">{item.text}</Text>
+    </MotionView>
+  );
+}
+
+/** A tip: the bulb and its label over the text, and under it a line that empties until it goes. */
+function Tip({ item, u, enter }: { item: ToastItem; u: Ui; enter: unknown }): ReactElement {
+  const st = styles(u);
+  const [width, setWidth] = useState(0);
+  // The kit's moves last at most 300 ms: the line slides out to the left in steps of that length, the tip's time over.
+  const [gone, setGone] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const t = setInterval(() => setGone(Math.min(1, (Date.now() - start) / item.ms)), STEP_MS);
+    return () => clearInterval(t);
+  }, []);
+  const drain = useTo({ x: -width * gone }, STEP_MS);
+  return (
+    <MotionView
+      style={[st.toast, st.tip, enter as object]}
+      testID="toast-tip"
+    >
+      <View style={st.tipHead}>
+        <Icon name="tip" size={u.stacked ? 16 : u.px(24)} color={color.accent} />
+        <Text variant="label" style={st.tipLabel}>
+          {item.label}
+        </Text>
+      </View>
+      <Text variant="body">{item.text}</Text>
+      <View style={st.track} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        <MotionView style={[st.bar, { opacity: 0.8 }, drain as object]} />
+      </View>
     </MotionView>
   );
 }
