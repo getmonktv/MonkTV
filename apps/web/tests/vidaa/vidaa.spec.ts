@@ -3,6 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   addPanel,
+  addSource,
   expectVideoPlays,
   focusedTestId,
   openApp,
@@ -66,4 +67,20 @@ test('V1. a VIDAA remote: a source added, a channel played and zapped, Back, and
   await remote(page, BACK);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __exited?: number }).__exited)).toBe(1);
   expect((await stats()).maxStreams).toBe(1);
+});
+
+test('V2. a VIDAA remote: an add-on to set up shows its page as a QR code, and takes the new link', async ({
+  page,
+}) => {
+  const stremio = process.env.MONKTV_E2E_STREMIO!;
+  await openApp(page, '/');
+  await addSource(page, `${stremio}/config/manifest.json`);
+  await expect(page.getByTestId('src-0-on')).toContainText('Set up', { timeout: 30_000 });
+  await page.getByTestId('src-0-on').click();
+  await expect(page.getByTestId('setup-qr')).toBeVisible();
+  await expect(page.getByTestId('setup-open')).toHaveCount(0);
+  await shot(page, 'V2-setup-qr');
+  await page.getByTestId('setup-link').fill(`${stremio}/config/c0nf/manifest.json`);
+  await page.getByTestId('setup-save').click();
+  await expect(page.getByTestId('src-0-on')).toHaveAttribute('aria-checked', 'true');
 });

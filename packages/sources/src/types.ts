@@ -212,6 +212,9 @@ export interface Source {
   subtitles?(query: TitleQuery, signal: AbortSignal): Promise<Subtitle[]>;
   /** What it gives, as its stored data says (for entries saved without `offers`). */
   offers?(): Promise<Offers>;
+  /** Reads what it gives again from its stored link (an add-on's manifest: one request, never a stream) and keeps it.
+   *  Only kinds without a sync offer it. */
+  update?(signal: AbortSignal): Promise<Offers>;
   /** The page that sets it up (a Stremio add-on's configure page). It may hold the user's keys: open it on this
    *  device or show it as a code, never send it elsewhere. Undefined when it has none. */
   configure?(): Promise<string | undefined>;

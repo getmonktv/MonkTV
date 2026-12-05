@@ -72,7 +72,14 @@ describe('adding', () => {
     expect(await offersOf(old)).toEqual(conf.offers);
     expect(await (await openSource(conf)).configure!()).toBe(`${m.url}/config/configure`);
     expect(await (await openSource(cat)).configure!()).toBeUndefined();
-    expect(await offersOf({ id: 'x', kind: 'xtream', name: 'x', enabled: true })).toMatchObject({ video: true, channels: true });
+    // Update reads the manifest again (one request) and keeps what it gives now.
+    const before = m.count('config', 'manifest');
+    expect(await (await openSource(conf)).update!(signal())).toEqual(conf.offers);
+    expect(m.count('config', 'manifest')).toBe(before + 1);
+    expect(await offersOf({ id: 'x', kind: 'xtream', name: 'x', enabled: true })).toMatchObject({
+      video: true,
+      channels: true,
+    });
     expect(await reason(addSource({ url: m.manifest('invalid') }, signal()))).toBe('not-a-source');
     expect(await reason(addSource({ url: `${m.url}/nothing/manifest.json` }, signal()))).toBe('not-a-source');
   });
@@ -180,7 +187,10 @@ describe('subtitles and catalogs', () => {
     ]);
     expect(await subs.subtitles!(film, signal())).toEqual(files);
     expect(m.count('opensubs', 'subtitles')).toBe(1);
-    const ep = await subs.subtitles!({ type: 'series', imdb: 'tt0944947', titles: ['x'], season: 1, episode: 2 }, signal());
+    const ep = await subs.subtitles!(
+      { type: 'series', imdb: 'tt0944947', titles: ['x'], season: 1, episode: 2 },
+      signal(),
+    );
     expect(ep[3]!.url).toContain(encodeURIComponent('tt0944947:1:2'));
     // No IMDb id, or a stream add-on: nothing asked.
     expect(await subs.subtitles!({ type: 'movie', tmdb: 603, titles: ['x'] }, signal())).toEqual([]);
@@ -189,7 +199,7 @@ describe('subtitles and catalogs', () => {
     expect(m.count('simple')).toBe(0);
   });
 
-  it("a catalog add-on lists the catalogs a row can show and pages of their IMDb titles", async () => {
+  it('a catalog add-on lists the catalogs a row can show and pages of their IMDb titles', async () => {
     const cat = await openSource(await add({ url: m.manifest('catalog') }));
     const lists = await cat.catalogs!();
     // The genre one needs a genre and the search one a query: left out.
@@ -204,7 +214,9 @@ describe('subtitles and catalogs', () => {
       year: 2000,
     });
     const next = await cat.catalog!(lists[0]!.key, 100, signal());
-    expect(next.map((x) => x.imdb)).toEqual(Array.from({ length: 30 }, (_, i) => `tt${String(101 + i).padStart(7, '0')}`));
+    expect(next.map((x) => x.imdb)).toEqual(
+      Array.from({ length: 30 }, (_, i) => `tt${String(101 + i).padStart(7, '0')}`),
+    );
     expect(await cat.catalog!('movie/nope', 0, signal())).toEqual([]);
   });
 

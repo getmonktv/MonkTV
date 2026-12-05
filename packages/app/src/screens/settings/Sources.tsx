@@ -2,7 +2,7 @@
 // page of one source (state, name, link, guide, groups, order, remove) with its dialogs, and the page of its channel
 // groups (hide and order). Rows are keyed and focus-keyed by position; a page names its source by id.
 import { memo, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import type { Account, Channel, Offers, Source, SourceEntry } from '@monktv/sources';
 import { formatDate, formatShortDate, formatTime, plural, useLang, useStrings, type Lang } from '../../i18n';
 import { nav } from '../../nav';
@@ -26,7 +26,9 @@ import {
   Focusable,
   Icon,
   Line,
+  PhoneInput,
   Pressable,
+  QrCode,
   ReorderList,
   Ring,
   Sheet,
@@ -48,6 +50,7 @@ import { useHintToast } from '../../shell/hints';
 import { Actions, AppButton, ChoiceSheet, Page, Section, after } from './controls';
 import {
   ADD_KEY,
+  addErrorKey,
   SHIFT_STEPS,
   accountLine,
   filterGroups,
@@ -178,6 +181,7 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
   const add = (): void => go({ page: 'add' }, ADD_KEY);
   useHintToast(ORDER_HINT, u.tv ? t.holdHintTv : t.holdHint, plays.length > 1);
   const words = useMemo(() => ({ moving: t.moving, up: t.moveUp, down: t.moveDown }), [t]);
+  const [setting, setSetting] = useState<SourceEntry | undefined>();
   const note = { marginTop: u.stacked ? -2 : u.px(-6), marginBottom: u.stacked ? 10 : u.px(16) };
   return (
     <View testID="settings-sources">
@@ -209,7 +213,7 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
                 testID={`src-${pos}-status`}
               />
             )}
-            renderAside={(e, pos) => <RowSwitch entry={e} t={t} focusKey={`src-${pos}-on`} />}
+            renderAside={(e, pos) => <RowSwitch entry={e} t={t} focusKey={`src-${pos}-on`} onSetUp={setSetting} />}
             onPress={(e, pos) => go({ page: 'source', id: e.id }, `src-${pos}`)}
             onMove={(e, to) => sources.move(e.id, to)}
             testID="src-list"
@@ -237,11 +241,16 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
           })}
           t={t}
           go={go}
+          onSetUp={setSetting}
         />
       ))}
+      {setting ? <SetUpDialog t={t} entry={setting} onClose={() => setSetting(undefined)} /> : null}
     </View>
   );
 }
+
+/** Kept off until it is set up: its row has "Set up" instead of a switch. */
+const needsSetUp = (e: SourceEntry): boolean => !!e.offers?.setup && !e.enabled;
 
 /** The one-time hint of a held press that moves a row (Sources and Home rows). */
 export const ORDER_HINT = 'order-hold';
@@ -284,10 +293,27 @@ const RowText = memo(function RowText({
   );
 });
 
-/** A row's on/off switch, a control of its own beside the row's body. */
-function RowSwitch({ entry, t, focusKey }: { entry: SourceEntry; t: SettingsStrings; focusKey: string }): ReactElement {
+/** A row's on/off switch, a control of its own beside the row's body; "Set up" instead for an add-on that must be set
+ *  up first (a switch only ever switches). */
+function RowSwitch({
+  entry,
+  t,
+  focusKey,
+  onSetUp,
+}: {
+  entry: SourceEntry;
+  t: SettingsStrings;
+  focusKey: string;
+  onSetUp(e: SourceEntry): void;
+}): ReactElement {
   const u = useUi();
   const pad = u.stacked ? 16 : u.px(32);
+  if (needsSetUp(entry))
+    return (
+      <View style={{ alignSelf: 'center', marginRight: pad }}>
+        <Button label={t.setUp} focusKey={focusKey} testID={focusKey} onPress={() => onSetUp(entry)} />
+      </View>
+    );
   return (
     <Focusable
       focusKey={focusKey}
@@ -316,12 +342,14 @@ const ExtraRow = memo(function ExtraRow({
   line,
   t,
   go,
+  onSetUp,
 }: {
   pos: number;
   entry: SourceItem;
   line: { text: string; tone: 'ash' | 'ember' };
   t: SettingsStrings;
   go: Go;
+  onSetUp(e: SourceEntry): void;
 }): ReactElement {
   const u = useUi();
   const st = lineStyles(u);
@@ -348,7 +376,7 @@ const ExtraRow = memo(function ExtraRow({
       >
         <RowText entry={entry} line={line} testID={`${key}-status`} />
       </Focusable>
-      <RowSwitch entry={entry} t={t} focusKey={`${key}-on`} />
+      <RowSwitch entry={entry} t={t} focusKey={`${key}-on`} onSetUp={onSetUp} />
     </View>
   );
 });
@@ -415,7 +443,7 @@ function useChannels(source: Source | undefined, syncing: boolean): Loaded & { r
   return { ...st, retry };
 }
 
-type SourceOverlay = 'rename' | 'guide' | 'shift' | 'remove' | 'order' | undefined;
+type SourceOverlay = 'rename' | 'guide' | 'shift' | 'remove' | 'order' | 'setup' | undefined;
 
 export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: string }): ReactElement {
   const u = useUi();
@@ -435,6 +463,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
   const [shift, setShift] = useGuideShift(source);
   const groups = useGroupRows(source, id, syncing);
   const [overlay, setOverlay] = useState<SourceOverlay>();
+  const [updating, setUpdating] = useState(false);
   useInitialFocus(entry ? (focus ?? 'src-use') : 'gone-back');
   if (!entry) return <GonePage t={t} />;
 
@@ -453,6 +482,20 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
               tone: 'bone' as const,
             }
           : undefined;
+  const update = (): void => {
+    if (updating) return;
+    setUpdating(true);
+    sources.update(id, new AbortController().signal).then(
+      () => {
+        setUpdating(false);
+        toast(t.updated.replace('{name}', entry.name));
+      },
+      (e: unknown) => {
+        setUpdating(false);
+        toast(t.errors[addErrorKey(e)], 'error');
+      },
+    );
+  };
   const refresh = (): void => {
     if (!entry.enabled || syncing) return;
     if (!sources.refresh(id)) toast(t.refreshPlaying);
@@ -526,6 +569,19 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
               focusKey="src-refresh"
               testID="src-refresh"
               onPress={refresh}
+            />
+          ) : null}
+          {entry.offers?.configurable ? (
+            <Line label={t.setUp} chevron focusKey="src-setup" testID="src-setup" onPress={() => setOverlay('setup')} />
+          ) : null}
+          {source?.update ? (
+            <Line
+              label={t.update}
+              note={t.updateNote}
+              dim={updating}
+              focusKey="src-update"
+              testID="src-update"
+              onPress={update}
             />
           ) : null}
           <Line
@@ -613,6 +669,7 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
         />
       ) : null}
       {overlay === 'remove' ? <RemoveDialog t={t} entry={entry} onClose={close} /> : null}
+      {overlay === 'setup' ? <SetUpDialog t={t} entry={entry} onClose={close} /> : null}
       {overlay === 'order' ? (
         <ChoiceSheet
           title={t.order}
@@ -651,6 +708,134 @@ export function GonePage({ t }: { t: SettingsStrings }): ReactElement {
         style={pageEmpty(u)}
       />
     </Page>
+  );
+}
+
+/**
+ * Sets an add-on up on its own page, then takes the link that page gives: a centred dialog. Touch screens open the page;
+ * a TV shows it as a QR code for the phone, and the link comes back typed or sent from the phone. The new link
+ * replaces the add-on in place (only its manifest is read) and turns it on when setup was all it lacked.
+ */
+function SetUpDialog({ t, entry, onClose }: { t: SettingsStrings; entry: SourceEntry; onClose(): void }): ReactElement {
+  const u = useUi();
+  const [page, setPage] = useState<string | undefined>();
+  const [link, setLink] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  const ctl = useMemo(() => new AbortController(), []);
+  useEffect(() => () => ctl.abort(), [ctl]);
+  useEffect(() => {
+    let live = true;
+    sources
+      .open(entry)
+      .then((s) => s.configure?.())
+      .then(
+        (url) => {
+          if (live) setPage(url);
+        },
+        () => undefined,
+      );
+    return () => {
+      live = false;
+    };
+  }, [entry]);
+  const save = (url = link): void => {
+    const v = url.trim();
+    if (busy) return;
+    if (!v) {
+      setError(t.errors.empty);
+      return;
+    }
+    setBusy(true);
+    setError(undefined);
+    sources.add({ url: v, kind: entry.kind }, ctl.signal, entry.id).then(
+      (r) => {
+        if (ctl.signal.aborted) return;
+        setBusy(false);
+        if ('needs' in r) {
+          setError(t.errors['not-a-source']);
+          return;
+        }
+        toast(t.saved.replace('{name}', entry.name));
+        onClose();
+      },
+      (e: unknown) => {
+        if (ctl.signal.aborted) return;
+        setBusy(false);
+        setError(t.errors[addErrorKey(e)]);
+      },
+    );
+  };
+  const tv = platform.isTV;
+  const side = u.stacked ? 160 : u.px(240);
+  return (
+    <Dialog
+      title={t.setUpTitle.replace('{name}', entry.name)}
+      focusKey="setup-dialog"
+      initialFocus={tv ? 'setup-link' : 'setup-open'}
+      onClose={onClose}
+      testID="setup-dialog"
+    >
+      <Text variant="body" tone="ash" style={{ marginBottom: u.stacked ? 12 : u.px(24) }}>
+        {tv ? t.setUpBodyTv : t.setUpBody}
+      </Text>
+      {tv && page ? (
+        <View style={{ alignItems: 'center', marginBottom: u.stacked ? 12 : u.px(24) }}>
+          <QrCode text={page} side={side} label={t.setUpOpen} testID="setup-qr" />
+        </View>
+      ) : null}
+      {!tv ? (
+        <View style={{ alignItems: u.stacked ? 'stretch' : 'flex-start', marginBottom: u.stacked ? 12 : u.px(24) }}>
+          <Button
+            icon="link"
+            label={t.setUpOpen}
+            disabled={!page}
+            focusKey="setup-open"
+            testID="setup-open"
+            onPress={() => {
+              if (page) void Linking.openURL(page).catch(() => undefined);
+            }}
+          />
+        </View>
+      ) : null}
+      <TextField
+        label={t.setUpLink}
+        value={link}
+        onChangeText={(v) => {
+          setLink(v);
+          setError(undefined);
+        }}
+        keyboard="url"
+        placeholder="https://…/manifest.json"
+        returnKeyType="go"
+        focusKey="setup-link"
+        testID="setup-link"
+        {...(error ? { error } : {})}
+        onSubmit={() => save()}
+      />
+      <Actions stack={u.stacked}>
+        <Button
+          primary
+          label={busy ? t.checking : t.save}
+          disabled={busy}
+          focusKey="setup-save"
+          testID="setup-save"
+          onPress={() => save()}
+        />
+        <PhoneInput
+          title={t.setUpTitle.replace('{name}', entry.name)}
+          fields={[{ id: 'url', label: t.setUpLink, url: true }]}
+          onValues={(v) => {
+            if (v.url) {
+              setLink(v.url);
+              save(v.url);
+            }
+          }}
+          focusKey="setup-phone"
+        />
+        <Button label={t.cancel} focusKey="setup-cancel" testID="setup-cancel" onPress={onClose} />
+      </Actions>
+    </Dialog>
   );
 }
 

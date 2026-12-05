@@ -615,3 +615,31 @@ test.describe('phone', () => {
     await expect(page.getByTestId('src-page')).toHaveCount(0);
   });
 });
+
+test('S15. an add-on to set up first: Set up instead of its switch, its page opens, the new link turns it on; Update reads it again', async ({
+  page,
+}) => {
+  await openApp(page);
+  await addSource(page, `${stremio()}/config/manifest.json`);
+  await expect(page.getByTestId('src-0-status')).toContainText('Add-on · Needs setup', { timeout: 30_000 });
+  const setUp = page.getByTestId('src-0-on');
+  await expect(setUp).toContainText('Set up');
+  await setUp.click();
+  await expect(page.getByTestId('setup-dialog')).toBeVisible();
+  await shot(page, 'S15-setup-dialog');
+  // Its page opens in the browser (only the configure page: no stream, no manifest asked again).
+  const [tab] = await Promise.all([page.context().waitForEvent('page'), page.getByTestId('setup-open').click()]);
+  expect(tab.url()).toBe(`${stremio()}/config/configure`);
+  await tab.close();
+  await page.getByTestId('setup-link').fill(`${stremio()}/config/c0nf/manifest.json`);
+  await page.getByTestId('setup-save').click();
+  await expect(page.getByTestId('setup-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('src-0-status')).toContainText('Add-on · Films · Series');
+  await expect(page.getByTestId('src-0-on')).toHaveAttribute('aria-checked', 'true');
+  // Update: the manifest once more, nothing else.
+  await openSourcePage(page, 0);
+  await page.getByTestId('src-update').click();
+  await expect(page.getByText('Updated: Mock config')).toBeVisible();
+  await expect(page.getByTestId('src-refresh')).toHaveCount(0);
+  expect((await stats()).streamOpens).toBe(0);
+});

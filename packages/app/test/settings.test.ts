@@ -306,7 +306,8 @@ describe('sources: what plays and what only adds to it', () => {
           return { entry: replaceId ? { ...e, id: replaceId } : e };
         },
         removeSource: async () => undefined,
-        openSource: async (entry) => ({ entry, find: async () => [] }) as unknown as Source,
+        openSource: async (entry) =>
+          ({ entry, find: async () => [], update: async () => ({ video: true, films: true }) }) as unknown as Source,
         builtinAddons: () => [{ id: 'builtin-os', kind: 'stremio', name: 'OS', enabled: true, offers: SUBS }],
         ...(offersOf ? { offersOf } : {}),
       },
@@ -375,6 +376,15 @@ describe('sources: what plays and what only adds to it', () => {
       ['cfg', 'Cfg', true, VIDEO],
       ['cfg2', 'Cfg2', false, VIDEO],
     ]);
+  });
+
+  it('Update keeps what an add-on gives now, and turns on one that no longer needs setup', async () => {
+    const { store, add } = make();
+    await store.load();
+    store.setProfile('main');
+    await add({ id: 'a', kind: 'stremio', name: 'A', enabled: false, offers: { video: true, setup: true } });
+    expect(await store.update('a', new AbortController().signal)).toBe(true);
+    expect(store.getState().entries[0]).toMatchObject({ enabled: true, offers: { video: true, films: true } });
   });
 
   it('entries saved before offers learn them once at load, and are saved with them', async () => {

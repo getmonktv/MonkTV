@@ -306,6 +306,14 @@ export function open(entry: SourceEntry): Source {
     async offers() {
       return offersOf(await saved());
     },
+    async update(signal: AbortSignal) {
+      const s = await saved();
+      if (BUILTIN[id]) return offersOf(s);
+      const p = await probe({ kind: 'stremio', score: 0, data: { url: s.url } }, signal);
+      await p.save(id);
+      forget(id);
+      return p.offers!;
+    },
     async configure() {
       const s = await saved();
       // Stremio's convention: the configure page sits next to the manifest (its query kept).

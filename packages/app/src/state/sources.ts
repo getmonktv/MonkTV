@@ -60,6 +60,8 @@ export interface SourcesStore extends StoreApi<SourcesState> {
   move(id: string, to: number): void;
   /** A name of the user's own (never a credential). */
   rename(id: string, name: string): void;
+  /** Reads again what a source without a sync gives (an add-on's manifest) and keeps it. False when it cannot. */
+  update(id: string, signal: AbortSignal): Promise<boolean>;
   /** Syncs this source now, whenever it last synced, if nothing plays. False while something plays. */
   refresh(id: string): boolean;
   setEnabled(id: string, enabled: boolean): void;
@@ -114,7 +116,7 @@ const reasonOf = (e: unknown): SyncFailure => {
 export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesStore {
   const store = createStore<SourcesState>(() => ({
     entries: [],
-    builtins: (api.builtinAddons?.() ?? []),
+    builtins: api.builtinAddons?.() ?? [],
     loaded: false,
     failed: {},
     guides: 0,
@@ -259,14 +261,18 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       // Entries saved before `offers`: said once, saved once.
       if (api.offersOf && all.some((e) => !e.offers)) {
         const filled = await Promise.all(
-          all.map(async (e) => (e.offers ? e : { ...e, offers: await api.offersOf!(e).catch(() => ({ video: true })) })),
+          all.map(async (e) =>
+            e.offers ? e : { ...e, offers: await api.offersOf!(e).catch(() => ({ video: true })) },
+          ),
         );
         all = filled;
         void kv.set(KEY, all).catch(() => undefined);
       }
       try {
         const on = (await kv.get<Record<string, boolean>>(ADDONS_KEY)) ?? {};
-        store.setState({ builtins: (api.builtinAddons?.() ?? []).map((b) => (b.id in on ? { ...b, enabled: !!on[b.id] } : b)) });
+        store.setState({
+          builtins: (api.builtinAddons?.() ?? []).map((b) => (b.id in on ? { ...b, enabled: !!on[b.id] } : b)),
+        });
       } catch {
         /* storage blocked */
       }
@@ -362,6 +368,19 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       const n = name.trim().slice(0, 80);
       if (n) save(all.map((e) => (e.id === id ? { ...e, name: n } : e)));
     },
+    async update(id: string, signal: AbortSignal) {
+      const e = all.find((x) => x.id === id);
+      const s = e && (await open(e).catch(() => undefined));
+      if (!s?.update) return false;
+      const offers = await s.update(signal);
+      opened.delete(id);
+      save(
+        all.map((x) =>
+          x.id === id ? { ...x, offers, enabled: x.enabled || (!!x.offers?.setup && !offers.setup) } : x,
+        ),
+      );
+      return true;
+    },
     refresh(id: string) {
       if (!idle()) return false;
       due.add(id);
@@ -374,9 +393,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       if (isBuiltin(id)) {
         const builtins = store.getState().builtins.map((b) => (b.id === id ? { ...b, enabled } : b));
         store.setState({ builtins });
-        void kv
-          .set(ADDONS_KEY, Object.fromEntries(builtins.map((b) => [b.id, b.enabled])))
-          .catch(() => undefined);
+        void kv.set(ADDONS_KEY, Object.fromEntries(builtins.map((b) => [b.id, b.enabled]))).catch(() => undefined);
         return;
       }
       save(all.map((e) => (e.id === id ? { ...e, enabled } : e)));
