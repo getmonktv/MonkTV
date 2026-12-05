@@ -94,6 +94,9 @@ export const userKey = (id: string): string => (id === MAIN ? 'app:user' : `app:
 /** The kv key of a profile's settings (Home's rows and the theme among them), kept the same way. */
 export const settingsKey = (id: string): string => (id === MAIN ? 'app:settings' : `app:settings:${id}`);
 
+/** The kv key of a profile's own lists (Favourites and the user's), kept the same way. */
+export const listsKey = (id: string): string => (id === MAIN ? 'app:lists' : `app:lists:${id}`);
+
 /** The kv key of a profile's recent searches, kept the same way. */
 export const recentKey = (id: string): string => (id === MAIN ? 'app:search:recent' : `app:search:recent:${id}`);
 
@@ -173,7 +176,12 @@ export function createProfiles(kv: Kv): ProfilesStore {
       if (id === s.current || s.list.length < 2 || !s.list.some((p) => p.id === id)) return;
       store.setState({ list: s.list.filter((p) => p.id !== id) });
       save();
-      await Promise.all([kv.del(userKey(id)), kv.del(recentKey(id)), kv.del(settingsKey(id))]).catch(() => undefined);
+      await Promise.all([
+        kv.del(userKey(id)),
+        kv.del(recentKey(id)),
+        kv.del(settingsKey(id)),
+        kv.del(listsKey(id)),
+      ]).catch(() => undefined);
     },
     use(id: string) {
       store.setState({ current: id, picking: false });

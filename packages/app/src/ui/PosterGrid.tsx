@@ -268,7 +268,8 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
       ...(onFocusItem ? { onFocusItem } : {}),
       ...(onExit ? { onExit } : {}),
     }),
-    [focus, cols, items.length, cellWidth, gap, renderCell, onPress, onLongPress, onFocusItem, onExit, nearEnd, ahead],
+    // `items`, not only its length: an item changed in place (a list renamed) draws again.
+    [focus, cols, items, cellWidth, gap, renderCell, onPress, onLongPress, onFocusItem, onExit, nearEnd, ahead],
   );
   const renderItem = useCallback(
     ({ item: start }: { item: number }) => {

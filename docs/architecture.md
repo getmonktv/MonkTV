@@ -73,7 +73,7 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
   `offline` → stop and tell the user. Never "not found" for a source that could not search; say which. A candidate is
   sure with the same TMDB id and title or year (titles from every TMDB translation).
 - **Profiles** (`state/profiles.ts`, kv `app:profiles`, device only, up to 6): everything is per profile (progress,
-  Watchlist, searches, settings via `settingsKey`, accounts, own sources) except global sources (an entry with no
+  Watchlist, lists, searches, settings via `settingsKey`, accounts, own sources) except global sources (an entry with no
   `owner`; each profile keeps its order in `app:sources:order`). Profile `main` keeps the single user's keys; others use
   `<key>:<id>`. A new device or profile starts with the guided setup (`screens/settings/Setup.tsx`, `Profile.setup`).
 - **User state** is keyed by title or episode (`tmdb:movie:603`, `tmdb:tv:1399:2:5`) or channel (`live:<source>:<id>`),
@@ -107,10 +107,16 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
   its channels are in no list (All channels, Favourites, Recent, Search, the guide, CH±), like a hidden group; TV lists
   it with a lock, and the PIN opens it until a restart or another profile (`openGroups`). Kids profiles never see it.
 - **Hints** shown once per profile (`useHint`, `useHintToast`; settings `hints`).
-- **Library** (`screens/library`): the Watchlist (saved snapshots: no request) and My lists (custom Home rows). Sort,
-  Movies / Series and the search work on the titles shown (`model.ts`); they live in the nav entry, not in settings.
+- **User lists** (`state/lists.ts`, kv `app:lists` per profile, device only): the Watchlist (`UserEntry.fav`, synced),
+  Favourites and the lists the user makes, renames and deletes; title snapshots, newest first. Never Home rows (those
+  are Settings' Home rows). "Add to list" (`shell/lists.tsx`, as ARVIO's ListPickerMenu) ticks every list holding the
+  title and stays open; from the title page and the card actions.
+- **Library** (`screens/library`): Watchlist, Favourites and My lists (covers; held or Menu: Rename, Delete). No
+  request. Sort, Movies / Series and the search work on the titles shown (`model.ts`); they live in the nav entry.
 - **Card actions** (`shell/CardMenu.tsx`, as ARVIO's MediaContextMenu): a held title card (touch, OK) or the Menu key
-  on Home's rows and the Library's grid: Watchlist, watched (films), off Continue watching. Said once (`home-hold`).
+  on Home's rows and the Library's grid: Watchlist, watched (films), Add to list, off Continue watching. Said once
+  (`home-hold`). A dialog opened from another (the picker, Rename) stacks over it and they close together, so the
+  focus goes back to the card.
 
 ## App
 

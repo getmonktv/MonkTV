@@ -160,6 +160,7 @@ export const Line = memo(function Line({
       label={a11y}
       role={checked !== undefined ? 'switch' : 'button'}
       {...(checked !== undefined ? { checked } : {})}
+      {...(selected !== undefined ? { selected } : {})}
       {...(focusKey ? { focusKey } : {})}
       {...(testID ? { testID } : {})}
     >

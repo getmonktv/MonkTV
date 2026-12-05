@@ -92,7 +92,7 @@ export function minutesLeft(position: number | undefined, duration: number | und
 }
 
 /** Only what Home and the title page need from a title. */
-function snap(t: Title): Title {
+export function snap(t: Title): Title {
   const out: Title = { id: t.id, type: t.type, name: t.name };
   if (t.tmdb !== undefined) out.tmdb = t.tmdb;
   if (t.imdb) out.imdb = t.imdb;

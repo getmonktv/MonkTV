@@ -48,6 +48,7 @@ export type IconName =
   | 'arrow-back'
   | 'appearance'
   | 'list'
+  | 'list-add'
   | 'trailer'
   | 'sound'
   | 'sound-off'
@@ -300,6 +301,8 @@ function shapes(name: IconName, c: string): ReactElement {
           <Circle cx={4.5} cy={18} r={1} fill={c} />
         </>
       );
+    case 'list-add':
+      return <Path d="M4 6h15M4 12h15M4 18h8M18 14.5v7M14.5 18h7" />;
     case 'trailer':
       return (
         <>

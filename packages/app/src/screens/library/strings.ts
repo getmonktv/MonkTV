@@ -4,6 +4,7 @@ import type { Dict } from '../../i18n';
 export const strings: Dict<{
   title: string;
   watchlist: string;
+  favourites: string;
   lists: string;
   titles: { one: string; other: string };
   listCount: { one: string; other: string };
@@ -11,11 +12,12 @@ export const strings: Dict<{
   emptyWatch: string;
   emptyWatchBody: string;
   find: string;
+  emptyFav: string;
+  emptyFavBody: string;
   noLists: string;
   noListsBody: string;
   listEmpty: string;
-  listFailed: string;
-  retry: string;
+  listEmptyBody: string;
   search: string;
   closeSearch: string;
   filters: string;
@@ -31,6 +33,7 @@ export const strings: Dict<{
   en: {
     title: 'Library',
     watchlist: 'Watchlist',
+    favourites: 'Favourites',
     lists: 'My lists',
     titles: { one: '{n} title', other: '{n} titles' },
     listCount: { one: '{n} list', other: '{n} lists' },
@@ -38,11 +41,12 @@ export const strings: Dict<{
     emptyWatch: 'Your Watchlist is empty',
     emptyWatchBody: 'Save a title with the bookmark on its page and it shows here.',
     find: 'Find something',
+    emptyFav: 'No favourites yet',
+    emptyFavBody: 'Add a title with Add to list on its page, or hold its card.',
     noLists: 'No lists yet',
-    noListsBody: 'Make a list from TMDB or MDBList: it shows here and on Home.',
-    listEmpty: 'This list is empty.',
-    listFailed: 'This list did not load. Check the connection.',
-    retry: 'Try again',
+    noListsBody: 'Make your own lists to keep titles in order. Only you see them, here.',
+    listEmpty: 'This list is empty',
+    listEmptyBody: 'Add a title with Add to list on its page, or hold its card.',
     search: 'Search the library',
     closeSearch: 'Close the search',
     filters: 'Filters',
@@ -63,19 +67,21 @@ export const strings: Dict<{
   },
   it: {
     title: 'Libreria',
-    watchlist: 'Da vedere',
+    watchlist: 'Da guardare',
+    favourites: 'Preferiti',
     lists: 'Le mie liste',
     titles: { one: '{n} titolo', other: '{n} titoli' },
     listCount: { one: '{n} lista', other: '{n} liste' },
     newList: 'Nuova lista',
-    emptyWatch: 'La lista Da vedere è vuota',
+    emptyWatch: 'La lista Da guardare è vuota',
     emptyWatchBody: 'Salva un titolo con il segnalibro nella sua pagina e lo trovi qui.',
     find: 'Trova qualcosa',
+    emptyFav: 'Ancora nessun preferito',
+    emptyFavBody: 'Aggiungi un titolo con Aggiungi a una lista nella sua pagina, o tenendo premuta la sua card.',
     noLists: 'Ancora nessuna lista',
-    noListsBody: 'Crea una lista da TMDB o MDBList: la trovi qui e nella Home.',
-    listEmpty: 'Questa lista è vuota.',
-    listFailed: 'Questa lista non si è caricata. Controlla la connessione.',
-    retry: 'Riprova',
+    noListsBody: 'Crea le tue liste per tenere in ordine i titoli. Le vedi solo tu, qui.',
+    listEmpty: 'Questa lista è vuota',
+    listEmptyBody: 'Aggiungi un titolo con Aggiungi a una lista nella sua pagina, o tenendo premuta la sua card.',
     search: 'Cerca nella libreria',
     closeSearch: 'Chiudi la ricerca',
     filters: 'Filtri',

@@ -26,6 +26,7 @@ export interface TitleStrings {
   watched: string;
   addWatchlist: string;
   inWatchlist: string;
+  addToList: string;
   streamsOn: string;
   justWatch: string;
   /** {n}: the season number. */
@@ -75,6 +76,7 @@ export const strings: Dict<TitleStrings> = {
     watched: 'Watched',
     addWatchlist: 'Watchlist',
     inWatchlist: 'In watchlist',
+    addToList: 'Add to list',
     streamsOn: 'Streams on {names}',
     justWatch: 'Source: JustWatch',
     season: 'Season {n}',
@@ -127,8 +129,9 @@ export const strings: Dict<TitleStrings> = {
     sources: 'Fonti',
     markWatched: 'Segna come visto',
     watched: 'Visto',
-    addWatchlist: 'Da vedere',
+    addWatchlist: 'Da guardare',
     inWatchlist: 'Nella lista',
+    addToList: 'Aggiungi a una lista',
     streamsOn: 'In streaming su {names}',
     justWatch: 'Fonte: JustWatch',
     season: 'Stagione {n}',

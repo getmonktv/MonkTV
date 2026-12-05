@@ -16,6 +16,7 @@ import {
   getCatalog,
   minutesLeft,
   openTitle,
+  lists,
   openedTitle,
   playable,
   sources as sourcesStore,
@@ -58,6 +59,7 @@ import {
 } from '../../ui';
 import { useFrame, useInitialFocus, type Frame, type ScreenProps } from '../../shell/screen';
 import { openSettings } from '../../shell/sections';
+import { ListPicker } from '../../shell/lists';
 import { useWatchlist } from '../../shell/watchlist';
 import { Episodes, episodeRowHeight, seasonBarHeight, type EpisodeMark } from './Episodes';
 import { Header, type TrailerAction } from './Header';
@@ -170,7 +172,10 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   }, [catalog, id, tries]);
   // Saved snapshots (Continue watching, favourites) follow the catalog: its language, its art.
   useEffect(() => {
-    if (detail) user.refreshTitle(detail);
+    if (detail) {
+      user.refreshTitle(detail);
+      lists.refreshTitle(detail);
+    }
   }, [detail]);
   const snapshot = useMemo((): Title | undefined => {
     if (entries[id]?.title) return entries[id]!.title;
@@ -483,6 +488,8 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     const b = latest.current.base;
     if (b) toggleWatchlist(b);
   }, [toggleWatchlist]);
+  const [picking, setPicking] = useState(false);
+  const onLists = useCallback(() => setPicking(true), []);
   const onEpisodePlay = useCallback((ep: EpisodeRef) => play(ep), [play]);
   const onEpisodeWatched = useCallback((ep: EpisodeRef) => {
     const b = latest.current.base;
@@ -717,6 +724,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                   onPlay={onPlay}
                   onSources={onSources}
                   onFav={onFav}
+                  onLists={onLists}
                   onActions={setInside}
                 />
                 {/* After the header, so nothing of it lies over the box. */}
@@ -841,6 +849,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
       ) : sheet?.kind === 'add' ? (
         <AddSourceSheet onClose={closeSheet} onAddSource={addSource} />
       ) : null}
+      {picking ? <ListPicker id="title-picker" title={base} onClose={() => setPicking(false)} /> : null}
     </View>
   );
 }

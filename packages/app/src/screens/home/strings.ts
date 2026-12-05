@@ -58,7 +58,7 @@ export const strings: Dict<{
     moreInfo: 'Altre info',
     continueWatching: 'Continua a guardare',
     favouriteChannels: 'Canali preferiti',
-    myList: 'Da vedere',
+    myList: 'Da guardare',
     services: 'Servizi di streaming',
     live: 'Diretta',
     catalogFailed: 'Il catalogo non si è caricato. Controlla la connessione, poi riapri la Home.',

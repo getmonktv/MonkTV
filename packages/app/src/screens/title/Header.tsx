@@ -10,6 +10,7 @@ import {
   Facts,
   FocusGroup,
   Icon,
+  IconButton,
   Img,
   Logo,
   MotionPressable,
@@ -135,6 +136,8 @@ export interface HeaderProps {
   onSources(): void;
   onWatched?(): void;
   onFav(): void;
+  /** Add to list (the user's lists). */
+  onLists(): void;
   onTrailer?(): void;
   /** The remote's focus entered or left the actions. */
   onActions?(inside: boolean): void;
@@ -233,6 +236,14 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
               onPress={p.onFav}
               u={u}
               testID="title-fav"
+            />
+            <Tile
+              icon="list-add"
+              label={t.addToList}
+              focusKey="title-lists"
+              onPress={p.onLists}
+              u={u}
+              testID="title-lists"
             />
             {trailer && p.onTrailer ? (
               <Tile
@@ -333,6 +344,16 @@ export const Header = memo(function Header(p: HeaderProps): ReactElement {
           focusKey="title-fav"
           onPress={p.onFav}
           testID="title-fav"
+        />
+        {gap}
+        {/* As ARVIO's: an icon only, its name under it with the focus, so the row stays as it was. */}
+        <IconButton
+          icon="list-add"
+          label={t.addToList}
+          hint
+          focusKey="title-lists"
+          onPress={p.onLists}
+          testID="title-lists"
         />
         {trailer && p.onTrailer ? (
           <>

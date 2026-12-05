@@ -8,7 +8,7 @@ import { toast } from '../ui/Toast';
 
 const strings = {
   en: { added: 'Added to your Watchlist', removed: 'Removed from your Watchlist' },
-  it: { added: 'Aggiunto alla lista Da vedere', removed: 'Tolto dalla lista Da vedere' },
+  it: { added: 'Aggiunto alla lista Da guardare', removed: 'Tolto dalla lista Da guardare' },
 };
 
 /** Adds a title to the Watchlist or takes it off, and says which. */

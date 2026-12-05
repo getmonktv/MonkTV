@@ -1,17 +1,17 @@
-// Library, as ARVIO's: two sections, the Watchlist (the titles the user saved, an account's watchlist too) and My lists
-// (the user's own lists, the custom Home rows, as covers that open their titles). Wide screens: the sections and the
-// count on top, a spotlight of the focused title (its saved snapshot only: no request, never a video) and the grid
-// under it; phones: the title, the sections and the grid with the first title's spotlight at its top. The remote starts
-// on the first poster; Up from the grid goes to the sections (or the open list's way back). Back closes an open list,
-// then leaves; the section, the list and the poster come back with the nav entry.
+// Library, as ARVIO's: the Watchlist (an account's watchlist too), Favourites and My lists (the lists the user makes, as
+// covers that open their titles), all kept on the device (state/lists.ts) and never on Home. Wide screens: the sections
+// and the count on top, a spotlight of the focused title (its saved snapshot only: no request, never a video) and the
+// grid under it; phones: the title, the sections and the grid with the first title's spotlight at its top. The remote
+// starts on the first poster; Up from the grid goes to the sections (or the open list's way back). Back closes an open
+// list, then leaves; the section, the list and the poster come back with the nav entry. A held cover (or Menu) renames
+// or deletes its list.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
-import type { Catalog, Row as CatalogRow, Title } from '@monktv/catalog';
+import type { Title } from '@monktv/catalog';
 import { plural, useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
 import { nav, useBack, useKey, type Params } from '../../nav';
-import { openTitle, useCatalog, useSettings, user, useUser } from '../../state';
-import type { CustomRow } from '../../state/settings';
+import { FAVOURITES, WATCHLIST, lists, openTitle, useLists, useUser, type ListInfo } from '../../state';
 import {
   Button,
   Dialog,
@@ -44,13 +44,14 @@ import {
 } from '../../ui';
 import { OnMedia } from '../../ui/theme';
 import { CardMenu, useCardHint } from '../../shell/CardMenu';
+import { ListMenu, ListNameDialog } from '../../shell/lists';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
-import { openSettings, sectionOf } from '../../shell/sections';
-import { addPage, failPage, gridFit, type ListData } from '../browse/model';
+import { sectionOf } from '../../shell/sections';
+import { gridFit } from '../browse/model';
 import { SORTS, isDefault, matches, viewTitles, type LibraryKind, type LibrarySort, type LibraryView } from './model';
 import { strings } from './strings';
 
-type Section = 'watchlist' | 'lists';
+type Section = 'watchlist' | 'favourites' | 'lists';
 
 interface LibrarySaved {
   section: Section;
@@ -70,19 +71,11 @@ const CELL = 'library-cell';
 const COVER = 'library-list';
 const SEARCH = 'library-search';
 const FIELD = 'library-q';
-const NONE: readonly CustomRow[] = [];
 
-// Lists loaded per catalog: Back from a title shows them at once. Failed ones are not kept.
-const listCache = new WeakMap<Catalog, Map<string, ListData>>();
-function cacheOf(catalog: Catalog): Map<string, ListData> {
-  let m = listCache.get(catalog);
-  if (!m) listCache.set(catalog, (m = new Map()));
-  return m;
-}
-
-interface UserList {
-  c: CustomRow;
-  row: CatalogRow;
+/** A user list's cover: its name and the art of its newest title that has one. */
+interface Cover {
+  list: ListInfo;
+  art?: string;
 }
 
 export default function Library({ saved, save, top }: ScreenProps<Params, LibrarySaved>): ReactElement {
@@ -90,101 +83,38 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   const { u } = frame;
   const t = useStrings(strings);
   const lang = useLang();
-  const catalog = useCatalog();
-  const custom = useSettings((s) => s.home.custom) ?? NONE;
   const entries = useUser((s) => s.entries);
+  const stored = useLists((s) => s.lists);
   const [section, setSection] = useState<Section>(saved?.section ?? 'watchlist');
   const [open, setOpen] = useState<string | undefined>(saved?.list);
-  const watch = useMemo(() => user.favouriteTitles().map((e) => e.title!), [entries]);
-  const lists = useMemo(
-    () => custom.map((c) => ({ c, row: catalog.customRow(c.id, c.def) })).filter((x): x is UserList => !!x.row),
-    [catalog, custom],
+  const mine = useMemo<Cover[]>(
+    () =>
+      stored
+        .filter((l) => l.id !== FAVOURITES)
+        .map((l) => {
+          const x = l.items.find((i) => i.title.backdrop) ?? l.items[0];
+          const art = x?.title.backdrop ?? x?.title.poster;
+          return { list: { id: l.id, name: l.name, fixed: false }, ...(art ? { art } : {}) };
+        }),
+    [stored],
   );
-  const opened = section === 'lists' && open ? lists.find((l) => l.c.id === open) : undefined;
+  const opened = section === 'lists' && open ? mine.find((l) => l.list.id === open) : undefined;
+  const listId = section === 'watchlist' ? WATCHLIST : section === 'favourites' ? FAVOURITES : opened?.list.id;
   // Filters (sort, Movies / Series) and the search (undefined: closed), as ARVIO's.
   const [view, setView] = useState<LibraryView>(() => ({ sort: saved?.sort ?? 'added', kind: saved?.kind ?? 'all' }));
   const [q, setQ] = useState<string | undefined>(saved?.q);
   const [filters, setFilters] = useState(false);
   const [typing, setTyping] = useState(false);
 
-  // ── An open list's titles, a page at a time ──
-  const [data, setData] = useState<{ catalog: Catalog; lists: ReadonlyMap<string, ListData> }>(() => ({
-    catalog,
-    lists: new Map(cacheOf(catalog)),
-  }));
-  const known = data.catalog === catalog ? data.lists : cacheOf(catalog);
-  const knownNow = useRef(known);
-  knownNow.current = known;
-  const loading = useRef(new Map<string, AbortController>());
-  useEffect(() => {
-    const map = loading.current;
-    return () => {
-      map.forEach((c) => c.abort());
-      map.clear();
-    };
-  }, [catalog]);
-  const put = useCallback(
-    (id: string, d: ListData | undefined) => {
-      const cache = cacheOf(catalog);
-      if (d && !d.failed) cache.set(id, d);
-      else cache.delete(id);
-      setData((s) => {
-        const next = new Map(s.catalog === catalog ? s.lists : cache);
-        if (d) next.set(id, d);
-        else next.delete(id);
-        return { catalog, lists: next };
-      });
-    },
-    [catalog],
-  );
-  const firstPage = (r: CatalogRow): ListData | undefined => {
-    const titles = r.cached();
-    return titles ? { titles, page: 1, done: false } : undefined;
-  };
-  const load = useCallback(
-    (r: CatalogRow, more: boolean) => {
-      const cur = knownNow.current.get(r.id) ?? firstPage(r);
-      if (loading.current.has(r.id) || (cur && (!more || cur.done))) return;
-      const page = cur ? cur.page + 1 : 1;
-      const ctl = new AbortController();
-      loading.current.set(r.id, ctl);
-      r.load(page, ctl.signal).then(
-        (titles) => {
-          if (ctl.signal.aborted) return;
-          loading.current.delete(r.id);
-          put(r.id, addPage(knownNow.current.get(r.id) ?? firstPage(r), titles, page, false));
-        },
-        () => {
-          if (ctl.signal.aborted) return;
-          loading.current.delete(r.id);
-          put(r.id, failPage(knownNow.current.get(r.id) ?? firstPage(r), page));
-        },
-      );
-    },
-    [put],
-  );
-  const listData = opened ? (known.get(opened.row.id) ?? firstPage(opened.row)) : undefined;
-  useEffect(() => {
-    if (opened && !listData) load(opened.row, false);
-  }, [opened, listData, load]);
-
-  // ── What shows: titles (the Watchlist, an open list) or the lists' covers ──
+  // ── What shows: a list's titles or the lists' covers ──
   const covers = section === 'lists' && !opened;
-  // A cover shows its list's first art: the first page as the device keeps it, else loaded (catalog metadata only).
-  useEffect(() => {
-    if (covers) for (const l of lists) if (!knownNow.current.get(l.row.id) && !l.row.cached()) load(l.row, false);
-  }, [covers, lists, load]);
-  const artOf = useCallback(
-    (l: UserList): string | undefined =>
-      (known.get(l.row.id)?.titles ?? l.row.cached())?.find((x) => x.backdrop)?.backdrop,
-    [known],
+  // The Watchlist follows the user data, the others the lists.
+  const raw = useMemo(
+    () => (listId ? lists.titles(listId) : undefined),
+    [listId, listId === WATCHLIST ? entries : stored],
   );
-  const raw: readonly Title[] | undefined = section === 'watchlist' ? watch : listData?.titles;
   const items = useMemo(() => raw && viewTitles(raw, view, q ?? '', lang), [raw, view, q, lang]);
-  const shownLists = useMemo(() => lists.filter((l) => matches([l.c.name], q ?? '')), [lists, q]);
-  const onEndReached = useCallback(() => {
-    if (opened) load(opened.row, true);
-  }, [opened, load]);
+  const shownLists = useMemo(() => mine.filter((l) => matches([l.list.name], q ?? '')), [mine, q]);
 
   // ── Sizes ──
   const area = u.stacked ? u.width - u.gutter * 2 : u.width - frame.rail - u.gutter * 2;
@@ -246,65 +176,84 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     },
     [save, section, open, view, q],
   );
-  // A list opened: its first poster takes the focus once its titles are there, unless the user moved meanwhile.
-  const toGrid = useRef<string | undefined>(undefined);
+  // A list opened: its first poster takes the focus, else its way back.
+  const toGrid = useRef(false);
   const pressCover = useCallback(
-    (l: UserList, pos: number) => {
-      const r = knownNow.current.get(l.row.id);
-      if (r?.failed) put(l.row.id, undefined);
+    (l: Cover) => {
       focus.setState({ focused: -1 });
       setSpot(undefined);
-      toGrid.current = `${COVER}-${pos}`;
-      setOpen(l.c.id);
+      toGrid.current = true;
+      setOpen(l.list.id);
     },
-    [focus, put],
+    [focus],
   );
   useEffect(() => {
-    const from = toGrid.current;
-    if (!from || !items) return;
-    toGrid.current = undefined;
+    if (!toGrid.current || !items) return;
+    toGrid.current = false;
     if (items.length) focus.want(0);
     else if (doesFocusableExist(BACK)) void setFocus(BACK);
   }, [items, focus]);
   const closeList = useCallback(() => {
-    const at = shownLists.findIndex((l) => l.c.id === open);
+    const at = shownLists.findIndex((l) => l.list.id === open);
     setOpen(undefined);
     setSpot(undefined);
     focus.setState({ focused: -1 });
     coverFocus.want(Math.max(0, at));
   }, [shownLists, open, focus, coverFocus]);
-  // A held poster (touch, OK) or the Menu key: the card's actions. Off the Watchlist, the focus goes to the poster that
-  // takes its place, else the one before it, else the sections.
+  // A held poster (touch, OK) or the Menu key: the card's actions. When the title leaves the list shown, the focus goes
+  // to the poster that takes its place, else the one before it, else the sections.
   const [actions, setActions] = useState<{ title: Title; pos: number; remote: boolean } | undefined>();
   const onLongPress = useCallback((x: Title, pos: number) => {
     setActions({ title: x, pos, remote: getCurrentFocusKey() === `${CELL}-${pos}` });
   }, []);
+  // A held cover (or Menu on it): the list's own menu.
+  const [listMenu, setListMenu] = useState<{ list: ListInfo; pos: number } | undefined>();
+  const onLongPressCover = useCallback((l: Cover, pos: number) => setListMenu({ list: l.list, pos }), []);
+  const [naming, setNaming] = useState(false);
   const itemsNow = useRef(items);
   itemsNow.current = items;
+  const listsNow = useRef(shownLists);
+  listsNow.current = shownLists;
   useKey((e) => {
     if (e.key !== 'menu' || e.type !== 'down') return false;
     if (e.repeat) return true;
-    const m = /^library-cell-(\d+)$/.exec(getCurrentFocusKey() ?? '');
+    const key = getCurrentFocusKey() ?? '';
+    const m = /^library-cell-(\d+)$/.exec(key);
     const x = m ? itemsNow.current?.[Number(m[1])] : undefined;
-    if (!x) return false;
-    onLongPress(x, Number(m![1]));
+    if (x) {
+      onLongPress(x, Number(m![1]));
+      return true;
+    }
+    const c = /^library-list-(\d+)$/.exec(key);
+    const l = c ? listsNow.current[Number(c[1])] : undefined;
+    if (!l) return false;
+    onLongPressCover(l, Number(c![1]));
     return true;
-  }, !actions);
+  }, !actions && !listMenu);
   useCardHint(top && !!items?.length);
-  const refocus = useRef<number | undefined>(undefined);
-  const onAction = useCallback(
-    (what: 'watchlist' | 'watched') => {
-      if (actions?.remote && section === 'watchlist' && what === 'watchlist') refocus.current = actions.pos;
-    },
-    [actions, section],
+  // A title or a list that left what shows through a dialog: once the dialogs gave the focus back (the next frame), a
+  // focus left on nothing goes to what took its place, else the one before it, else the way up.
+  const toSectionsNow = useRef(toSections);
+  toSectionsNow.current = toSections;
+  const regain = useCallback(
+    (what: 'cell' | 'cover', at: number) =>
+      requestAnimationFrame(() => {
+        const k = getCurrentFocusKey();
+        if (k && doesFocusableExist(k)) return;
+        const n = what === 'cell' ? (itemsNow.current?.length ?? 0) : listsNow.current.length;
+        if (n) (what === 'cell' ? focus : coverFocus).want(Math.min(at, n - 1));
+        else if (what === 'cover' && doesFocusableExist('library-new')) void setFocus('library-new');
+        else toSectionsNow.current();
+      }),
+    [focus, coverFocus],
   );
-  useEffect(() => {
-    const at = refocus.current;
-    if (at === undefined || !items) return;
-    refocus.current = undefined;
-    if (items.length) focus.want(Math.min(at, items.length - 1));
-    else toSections();
-  }, [items, focus, toSections]);
+  const onAction = useCallback(
+    (what: 'watchlist' | 'watched' | 'lists') => {
+      if (!actions?.remote || what === 'watched' || !listId) return;
+      if (!lists.has(listId, actions.title.id)) regain('cell', actions.pos);
+    },
+    [actions, listId, regain],
+  );
   // The search: it filters what shows as the user types (names and original names; the lists by name).
   const openSearch = useCallback(() => {
     focus.setState({ focused: -1 });
@@ -363,12 +312,12 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   const sectionOptions = useMemo<SegmentedOption<Section>[]>(
     () => [
       { id: 'watchlist', label: t.watchlist, testID: 'library-watchlist' },
+      { id: 'favourites', label: t.favourites, testID: 'library-favourites' },
       { id: 'lists', label: t.lists, testID: 'library-lists' },
     ],
     [t],
   );
-  const canMake = catalog.supports('discover');
-  const newList = useCallback(() => openSettings({ page: 'row' }), []);
+  const newList = useCallback(() => setNaming(true), []);
   const renderPoster = useCallback(
     ({ item, focused }: GridCellArgs<Title>) => (
       <Poster
@@ -383,10 +332,10 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     [posters.cell, posterH, entries],
   );
   const renderCover = useCallback(
-    ({ item, focused }: GridCellArgs<UserList>) => (
-      <Cover list={item} art={artOf(item)} focused={focused} width={boxes.cell} height={coverH} u={u} />
+    ({ item, focused }: GridCellArgs<Cover>) => (
+      <CoverCard cover={item} focused={focused} width={boxes.cell} height={coverH} u={u} />
     ),
-    [boxes.cell, coverH, u, artOf],
+    [boxes.cell, coverH, u],
   );
   const count = covers
     ? plural(shownLists.length, lang, t.listCount)
@@ -403,11 +352,18 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
       testID="library-empty"
     />
   );
+  const newAction = {
+    label: t.newList,
+    icon: 'plus' as const,
+    focusKey: 'library-new',
+    testID: 'library-new-empty',
+    onPress: newList,
+  };
 
   let body: ReactElement;
-  if (covers && lists.length && !shownLists.length) body = noMatch;
+  if (covers && mine.length && !shownLists.length) body = noMatch;
   else if (covers) {
-    body = lists.length ? (
+    body = mine.length ? (
       <FocusGroup key="covers" focusKey="library-covers" preferred={`${COVER}-0`} style={{ flex: 1 }}>
         <PosterGrid
           items={shownLists}
@@ -417,19 +373,14 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           focus={coverFocus}
           renderCell={renderCover}
           onPress={pressCover}
+          onLongPress={onLongPressCover}
           onExit={onExit}
           inset={u.gutter}
           testID="library-covers"
         />
       </FocusGroup>
     ) : (
-      <EmptyState
-        icon="list"
-        title={t.noLists}
-        body={t.noListsBody}
-        {...(canMake ? { action: { label: t.newList, icon: 'plus', focusKey: 'library-new', onPress: newList } } : {})}
-        testID="library-empty"
-      />
+      <EmptyState icon="list" title={t.noLists} body={t.noListsBody} action={newAction} testID="library-empty" />
     );
   } else if (!items) {
     body = <View style={{ flex: 1 }} testID="library-loading" />;
@@ -454,26 +405,16 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           }}
           testID="library-empty"
         />
-      ) : listData?.failed ? (
-        <EmptyState
-          icon="refresh"
-          title={t.listFailed}
-          action={{
-            label: t.retry,
-            icon: 'refresh',
-            focusKey: 'library-retry',
-            onPress: () => opened && put(opened.row.id, undefined),
-          }}
-          testID="library-empty"
-        />
+      ) : section === 'favourites' ? (
+        <EmptyState icon="star" title={t.emptyFav} body={t.emptyFavBody} testID="library-empty" />
       ) : (
-        <EmptyState icon="list" title={t.listEmpty} testID="library-empty" />
+        <EmptyState icon="list" title={t.listEmpty} body={t.listEmptyBody} testID="library-empty" />
       );
   } else {
     body = (
       <FocusGroup key="grid" focusKey="library-grid" preferred={`${CELL}-0`} style={{ flex: 1 }}>
         <PosterGrid
-          key={opened ? opened.c.id : section}
+          key={listId}
           items={items}
           cols={posters.cols}
           cellWidth={posters.cell}
@@ -484,7 +425,6 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           onLongPress={onLongPress}
           onFocusItem={onFocusItem}
           onExit={onExit}
-          onEndReached={onEndReached}
           imageOf={posterOf}
           inset={u.gutter}
           {...(u.stacked && shown
@@ -498,6 +438,14 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
 
   const menu = actions ? (
     <CardMenu id="library-card" title={actions.title} onClose={() => setActions(undefined)} onDone={onAction} />
+  ) : listMenu ? (
+    <ListMenu
+      list={listMenu.list}
+      onClose={() => setListMenu(undefined)}
+      onDeleted={() => regain('cover', listMenu.pos)}
+    />
+  ) : naming ? (
+    <ListNameDialog title={t.newList} onSave={(name) => lists.create(name)} onClose={() => setNaming(false)} />
   ) : null;
   const sections = <Segmented options={sectionOptions} value={section} onChange={choose} focusKey={SECTIONS} />;
   const searching = q !== undefined;
@@ -533,6 +481,10 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
       onPress={() => setFilters(true)}
     />
   );
+  const newButton =
+    covers && mine.length ? (
+      <Button icon="plus" label={t.newList} focusKey="library-new" testID="library-new" onPress={newList} />
+    ) : null;
   const Overlay = u.stacked ? Sheet : Dialog;
   const filtersSheet = filters ? (
     <Overlay
@@ -588,7 +540,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     >
       <Button icon="chevron-left" label={t.lists} focusKey={BACK} testID={BACK} onPress={closeList} />
       <Text variant="heading" numberOfLines={1} style={{ flex: 1, marginLeft: u.stacked ? 12 : u.px(24) }}>
-        {opened.c.name}
+        {opened.list.name}
       </Text>
     </View>
   ) : null;
@@ -617,13 +569,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
             minHeight: u.button,
           }}
         >
-          {covers ? (
-            lists.length && canMake ? (
-              <Button icon="plus" label={t.newList} focusKey="library-new" testID="library-new" onPress={newList} />
-            ) : null
-          ) : (
-            filtersButton
-          )}
+          {covers ? newButton : filtersButton}
           <View style={{ flex: 1 }} />
           <Text variant="caption" tone="ash" testID="library-count">
             {count}
@@ -649,18 +595,14 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           marginBottom: u.px(12),
         }}
       >
-        <View style={{ width: u.px(560) }}>{sections}</View>
+        <View style={{ width: u.px(760) }}>{sections}</View>
         <View style={{ flex: 1, marginHorizontal: u.px(40) }}>{field}</View>
         <Text variant="body" tone="ash" testID="library-count" style={{ marginRight: u.px(24) }}>
           {count}
         </Text>
         {searchButton}
         {filtersButton ? <View style={{ marginLeft: u.px(24) }}>{filtersButton}</View> : null}
-        {covers && lists.length && canMake ? (
-          <View style={{ marginLeft: u.px(24) }}>
-            <Button icon="plus" label={t.newList} focusKey="library-new" testID="library-new" onPress={newList} />
-          </View>
-        ) : null}
+        {newButton ? <View style={{ marginLeft: u.px(24) }}>{newButton}</View> : null}
       </View>
       {back}
       {!covers && shown ? <Spotlight title={shown} width={u.width - frame.rail} height={spotH} u={u} /> : null}
@@ -745,25 +687,23 @@ function Spotlight({
   );
 }
 
-// ── A list's cover: the art of its first title that has one, its name over it ──
+// ── A list's cover: the art of its newest title that has one, its name over it ──
 
-function Cover({
-  list,
-  art,
+function CoverCard({
+  cover,
   focused,
   width,
   height,
   u,
 }: {
-  list: UserList;
-  art: string | undefined;
+  cover: Cover;
   focused: boolean;
   width: number;
   height: number;
   u: Ui;
 }): ReactElement {
   return (
-    <Poster name="" image={art} width={width} height={height} focused={focused}>
+    <Poster name="" image={cover.art} width={width} height={height} focused={focused}>
       <OnMedia.Provider value={true}>
         <View
           style={{
@@ -781,7 +721,7 @@ function Cover({
         >
           <Icon name="list" size={u.stacked ? 18 : u.px(28)} color={color.bone} />
           <Text variant="heading" numberOfLines={1} style={{ flex: 1, marginLeft: u.stacked ? 8 : u.px(14) }}>
-            {list.c.name}
+            {cover.list.name}
           </Text>
         </View>
       </OnMedia.Provider>

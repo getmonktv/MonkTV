@@ -2,17 +2,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { Title } from '@monktv/catalog';
-import { getAccounts, getCatalog, openGroups, profiles, settings, sources, user } from './app';
+import { getAccounts, getCatalog, lists, openGroups, profiles, settings, sources, user } from './app';
 import { currentOf, type Profile, type ProfilesState } from './profiles';
 import type { OpenGroups, Settings } from './settings';
 import type { SourcesState } from './sources';
 import type { UserState } from './user';
+import type { ListsState } from './lists';
 import type { AccountsState } from './accounts';
 
 export {
   settings,
   sources,
   user,
+  lists,
   profiles,
   adultShown,
   openGroups,
@@ -56,6 +58,7 @@ export {
   type NextRef,
   type UserEntry,
 } from './user';
+export { FAVOURITES, MAX_NAME, WATCHLIST, type ListInfo } from './lists';
 export { playable } from './sources';
 export type { Entry as SourceItem, SourcesState } from './sources';
 export { AVATARS, AVATAR_COLORS, MAX_PROFILES, isDraft, recentKey, type Profile, type ProfilesState } from './profiles';
@@ -78,6 +81,11 @@ export function useSources<T>(selector: (s: SourcesState) => T): T {
 /** Re-renders when the user data changes; read it with `user.*` inside the selector or after. */
 export function useUser<T>(selector: (s: UserState) => T): T {
   return useStore(user, selector);
+}
+/** Re-renders when the user's lists change; read them with `lists.*` inside the selector or after (the Watchlist also
+ *  needs `useUser`). */
+export function useLists<T>(selector: (s: ListsState) => T): T {
+  return useStore(lists, selector);
 }
 export function useProfiles<T>(selector: (s: ProfilesState) => T): T {
   return useStore(profiles, selector);

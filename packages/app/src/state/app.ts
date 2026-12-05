@@ -7,7 +7,8 @@ import { playback } from '@monktv/player';
 import { addSource, builtinAddons, offersOf, openSource, removeSource } from '@monktv/sources';
 import { createCatalog, type Catalog, type CatalogStore, type Row, type Title } from '@monktv/catalog';
 import { config } from '../config';
-import { createProfiles, settingsKey, userKey } from './profiles';
+import { createProfiles, listsKey, settingsKey, userKey } from './profiles';
+import { createLists } from './lists';
 import { createSettings, orderNames, type OpenGroups } from './settings';
 import { createSources } from './sources';
 import { syncLauncher } from './launcher';
@@ -19,6 +20,7 @@ import { episodeAfter } from '../play/controller';
 export const settings = createSettings(platform.kv, (p) => playback.setPreferences(p), platform.locale);
 export const profiles = createProfiles(platform.kv);
 export const user = createUser(platform.kv);
+export const lists = createLists(platform.kv, user);
 /** Adult content shows: the user turned it on (behind the PIN) and the profile is not a kids one. */
 export const adultShown = (): boolean => settings.getState().showAdult && !profiles.now().kids;
 /** The locked live groups the profile's PIN opened this session (`GroupPrefs.locked`), by source id. */
@@ -147,7 +149,12 @@ export function startApp(): Promise<void> {
       Promise.all([profiles.load(freshDevice), sources.load()]).then(() => {
         const id = profiles.getState().current;
         sources.setProfile(id);
-        return Promise.all([settings.open(settingsKey(id)), getAccounts().open(id), user.open(userKey(id))]);
+        return Promise.all([
+          settings.open(settingsKey(id)),
+          getAccounts().open(id),
+          user.open(userKey(id)),
+          lists.open(listsKey(id)),
+        ]);
       }),
       loadHeroes(),
     ]);
@@ -191,7 +198,12 @@ export async function switchProfile(id: string, restart?: () => void): Promise<v
     openGroups.setState(() => ({}), true);
   }
   // The accounts first: a sync of the old profile's stops before its data leaves the store.
-  await Promise.all([getAccounts().open(id), user.open(userKey(id)), settings.open(settingsKey(id))]);
+  await Promise.all([
+    getAccounts().open(id),
+    user.open(userKey(id)),
+    settings.open(settingsKey(id)),
+    lists.open(listsKey(id)),
+  ]);
   sources.setProfile(id);
   restart?.();
   profiles.use(id);

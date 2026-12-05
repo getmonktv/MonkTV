@@ -1,8 +1,6 @@
-// The Watchlist and the Library as a user meets them: one name and a bookmark for saved titles (the title page's
-// toggle with its toast, Home's Watchlist row); the Library section (the Watchlist's grid with the focused title's
-// spotlight, My lists as covers that open their titles, Back closing a list, the poster kept when coming back); phones
-// open Settings from Home's gear and an iPhone's Movies tab holds Series too. Keys like a remote at 1920×1080, touch at
-// 390×844. Offline against the mocks (helpers.ts).
+// The Library as a user meets it: the Watchlist's grid with the focused title's spotlight, My lists as covers that open
+// their titles, Back closing a list, the poster kept when coming back; the user's own lists (made in the Library,
+// filled from a title page, never on Home). Keys like a remote at 1920×1080. Offline against the mocks (helpers.ts).
 import { expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
 import { SEEN_HINTS, focusedTestId, mock, openApp, openSection, press, putKv, restartWith, shot } from './helpers';
@@ -46,19 +44,33 @@ async function seedWatchlist(page: Page, n = 5): Promise<string[]> {
   return all.map((x) => x.name);
 }
 
-/** A list of the user's own (a custom Home row of comedies). */
-const LIST = {
-  home: {
-    custom: [
-      {
-        id: 'c-lib1',
-        name: 'Comedy night',
-        def: { kind: 'discover', type: 'movie', genre: 35, sort: 'popular' },
-        style: 'poster',
-      },
-    ],
-  },
-};
+/** A list of the user's own, 'Comedy night', with the first two titles of the mock's popular films. */
+async function seedList(page: Page): Promise<void> {
+  const res = (await (
+    await fetch(`${mock()}/tmdb/3/movie/popular?api_key=tmdb-test-key&language=en-US&page=1`)
+  ).json()) as { results: Array<Record<string, unknown>> };
+  const items = res.results.slice(0, 2).map((r, i) => ({
+    at: Date.now() - i * 1000,
+    title: {
+      id: `tmdb:movie:${r.id}`,
+      type: 'movie',
+      tmdb: r.id,
+      name: r.title,
+      ...(r.poster_path ? { poster: `https://image.tmdb.org/t/p/w342${r.poster_path as string}` } : {}),
+      ...(r.backdrop_path ? { backdrop: `https://image.tmdb.org/t/p/w780${r.backdrop_path as string}` } : {}),
+    },
+  }));
+  await putKv(page, 'app:lists', [
+    { id: 'favourites', name: '', items: [] },
+    { id: 'l-lib1', name: 'Comedy night', items },
+  ]);
+}
+
+/** Moves with `key` until `id` has the focus (at most `max` presses). */
+async function focusTo(page: Page, id: string, key: string, max = 8): Promise<void> {
+  for (let i = 0; i < max && (await focusedTestId(page)) !== id; i++) await press(page, key, 1, 250);
+  expect(await focusedTestId(page)).toBe(id);
+}
 
 test.describe('TV size', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
@@ -70,7 +82,8 @@ test.describe('TV size', () => {
     let names: string[] = [];
     await restartWith(page, async () => {
       names = await seedWatchlist(page, 9);
-      await putKv(page, 'app:settings', { ...SEEN_HINTS, ...LIST });
+      await seedList(page);
+      await putKv(page, 'app:settings', SEEN_HINTS);
     });
     await openSection(page, 'library');
     await expect(page.getByTestId('screen-library')).toBeVisible();
@@ -86,10 +99,10 @@ test.describe('TV size', () => {
     await expect(page.getByTestId('title-name')).toBeVisible();
     await press(page, 'Escape', 1, 600);
     await expect.poll(() => focusedTestId(page)).toBe('library-cell-1');
-    // Up to the sections, Right to My lists: its cover; OK opens it, Back closes it onto its cover.
+    // Up to the sections, Right past Favourites to My lists: its cover; OK opens it, Back closes it onto its cover.
     await press(page, 'ArrowUp', 1, 300);
     expect(await focusedTestId(page)).toBe('library-watchlist');
-    await press(page, 'ArrowRight', 1, 300);
+    await press(page, 'ArrowRight', 2, 300);
     await press(page, 'Enter', 1, 500);
     await expect(page.getByTestId('library-list-0')).toContainText('Comedy night');
     await press(page, 'ArrowDown', 1, 300);
@@ -103,5 +116,54 @@ test.describe('TV size', () => {
     // Back again: the menu.
     await press(page, 'Escape', 1, 400);
     expect(await focusedTestId(page)).toBe('menu-library');
+  });
+
+  test('L5. TV keys: a new list in the Library, a title added from its page, in the list and not on Home', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await openSection(page, 'library');
+    await expect(page.getByTestId('library-empty')).toContainText('Your Watchlist is empty');
+    // My lists: none yet; New list asks a name in a centred dialog.
+    await page.getByTestId('library-lists').click();
+    await expect(page.getByTestId('library-empty')).toContainText('No lists yet');
+    await focusTo(page, 'library-new-empty', 'ArrowDown');
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('list-name-dialog')).toBeVisible();
+    if (!(await page.getByTestId('list-name-input').evaluate((e) => e === document.activeElement)))
+      await press(page, 'Enter', 1, 300);
+    await page.keyboard.type('Sunday films');
+    await shot(page, 'L5-tv-new-list');
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('list-name-dialog')).toHaveCount(0);
+    await expect(page.getByTestId('library-list-0')).toContainText('Sunday films');
+    // A title from Home: Add to list, the new list ticked; the picker stays open.
+    await openSection(page, 'home');
+    await press(page, 'ArrowDown', 1, 400);
+    await press(page, 'Enter', 1, 600);
+    const name = (await page.getByTestId('title-name').textContent())!;
+    await focusTo(page, 'title-lists', 'ArrowRight');
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('title-picker-lists')).toBeVisible();
+    const line = page.getByTestId('title-picker-list-2');
+    await expect(line).toContainText('Sunday films');
+    await focusTo(page, 'title-picker-list-2', 'ArrowDown');
+    await press(page, 'Enter', 1, 300);
+    await expect(page.getByText('Added to Sunday films')).toBeVisible();
+    await expect(line).toHaveAttribute('aria-selected', 'true');
+    await shot(page, 'L5-tv-picker');
+    await press(page, 'Escape', 1, 400);
+    expect(await focusedTestId(page)).toBe('title-lists');
+    // Home has no row for it.
+    await press(page, 'Escape', 1, 600);
+    await expect(page.getByTestId('screen-home')).toBeVisible();
+    await expect(page.getByTestId('screen-home')).not.toContainText('Sunday films');
+    // The Library's list holds it.
+    await openSection(page, 'library');
+    await page.getByTestId('library-lists').click();
+    await page.getByTestId('library-list-0').click();
+    await expect(page.getByTestId('library-count')).toHaveText('1 title');
+    await expect(page.getByTestId('library-grid')).toContainText(name.replace(/^\[\w+\] /, '').slice(0, 8));
+    await shot(page, 'L5-tv-list-open');
   });
 });

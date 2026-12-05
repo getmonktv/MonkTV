@@ -752,7 +752,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     user.dismiss(actions.entry.title!.id);
   }, [actions, ids]);
   const onAction = useCallback(
-    (what: 'watchlist' | 'watched') => {
+    (what: 'watchlist' | 'watched' | 'lists') => {
       // Off the Watchlist: its row loses the card.
       if (actions?.remote && actions.row === 'list' && what === 'watchlist')
         refocus.current = { row: 'list', pos: actions.pos, at: ids.indexOf('list') };

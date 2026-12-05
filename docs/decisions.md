@@ -12,6 +12,8 @@ applies it, so both owners and their agents share it.
 - **The browser says why.** When the web app cannot play a stream or load a list, it names the cause (HTTP on an HTTPS
   page, a provider without CORS, a format the browser cannot decode, headers a browser cannot send) and offers the
   native or desktop app for that device. It never just says "unsupported".
+- **The Library's lists are the user's own**, kept on the device: Watchlist, Favourites and the lists the user makes,
+  only to keep titles in order. They never appear on Home; Home's rows live in Settings, a separate thing (Dec 2026).
 - **ARVIO is the reference** for UX (CLAUDE.md); better is welcome, extras that stray from it are not.
 
 ## Later (not now: the app comes first)

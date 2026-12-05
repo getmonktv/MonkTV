@@ -272,6 +272,8 @@ export interface FocusableProps extends PressOptions {
   role?: 'button' | 'tab' | 'link' | 'switch';
   /** A switch's state, for assistive technology. */
   checked?: boolean;
+  /** A chosen option (a tick), for assistive technology. */
+  selected?: boolean;
   onHoverIn?(): void;
   /** Actions assistive technology offers on it (a row's Move up and Move down). */
   actions?: ReadonlyArray<{ name: string; label: string }>;
@@ -289,6 +291,7 @@ export function Focusable({
   label,
   role = 'button',
   checked,
+  selected,
   onHoverIn,
   ripple,
   actions,
@@ -312,6 +315,7 @@ export function Focusable({
       testID={testID}
       {...(ripple ? { ripple } : {})}
       {...(checked !== undefined ? { 'aria-checked': checked } : {})}
+      {...(selected !== undefined ? { 'aria-selected': selected } : {})}
       {...(actions
         ? {
             accessibilityActions: actions.slice(),

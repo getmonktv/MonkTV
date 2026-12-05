@@ -904,7 +904,7 @@ export const strings: Dict<SettingsStrings> = {
     pinSaved: 'PIN salvato',
     pinRemoved: 'PIN rimosso',
     profiles: {
-      note: 'Ogni profilo ha i suoi Continua a guardare, titoli visti e la lista Da vedere. Fonti e opzioni sono condivise da tutto il dispositivo.',
+      note: 'Ogni profilo ha i suoi Continua a guardare, titoli visti e la lista Da guardare. Fonti e opzioni sono condivise da tutto il dispositivo.',
       switchTo: 'Cambia profilo',
       add: 'Aggiungi un profilo',
       newTitle: 'Nuovo profilo',
@@ -917,7 +917,8 @@ export const strings: Dict<SettingsStrings> = {
       pinNote: 'Chiesto prima di aprire questo profilo.',
       remove: 'Rimuovi questo profilo',
       removeTitle: 'Rimuovere {name}?',
-      removeBody: 'I suoi Continua a guardare, titoli visti e la lista Da vedere vengono cancellati da questo dispositivo.',
+      removeBody:
+        'I suoi Continua a guardare, titoli visti e la lista Da guardare vengono cancellati da questo dispositivo.',
     },
     version: 'Versione {v}',
     privacy: 'Fonti, dati di accesso e link restano su questo dispositivo.',
