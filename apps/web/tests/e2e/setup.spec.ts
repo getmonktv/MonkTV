@@ -148,6 +148,42 @@ test.describe('guided setup', () => {
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'it-IT' });
 
+  test('G5. @phone the look keeps its place when a switch redraws the theme; ‹ goes back a step, then to "Who\'s watching?"', async ({
+    page,
+  }) => {
+    await openApp(page, '/?look=apple', { setup: true });
+    await makeProfile(page, 'Io');
+    await page.getByTestId('setup-next').click();
+    await expect(page.getByTestId('setup-look')).toBeVisible();
+    // The page's scroller, moved as a finger would (the switch near the top of the screen).
+    const scroller = (dy?: number) =>
+      page.getByTestId('setup-look').evaluate((r, by) => {
+        const all = [r, ...Array.from(r.querySelectorAll('*'))] as HTMLElement[];
+        const e = all.find((x) => x.scrollHeight > x.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(x).overflowY))!;
+        if (by !== undefined) e.scrollTop += by;
+        return e.scrollTop;
+      }, dy);
+    const top = () => scroller();
+    const oled = page.getByTestId('settings-oled');
+    await scroller((await oled.boundingBox())!.y - 160);
+    await page.waitForTimeout(300);
+    const before = await top();
+    expect(before).toBeGreaterThan(100);
+    await oled.click();
+    await expect(page.getByTestId('settings-oled')).toHaveAttribute('aria-checked', 'true');
+    await page.waitForTimeout(300);
+    expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1);
+    await shot(page, 'G5-phone-oled-kept');
+    // Back: the sources, then the profiles (the one just made is there); picking it again resumes its setup.
+    await page.getByTestId('setup-back').click();
+    await expect(page.getByTestId('setup-sources')).toBeVisible();
+    await page.getByTestId('setup-back').click();
+    await expect(page.getByTestId('profile-add')).toBeVisible();
+    await shot(page, 'G5-phone-back-picker');
+    await page.getByText('Io', { exact: true }).click();
+    await expect(page.getByTestId('setup-sources')).toBeVisible();
+  });
+
   test('G4. @phone "Who\'s watching?" on a phone: Add profile\'s label shows whole, never cut', async ({ page }) => {
     await openApp(page, '/?look=apple', { setup: true });
     const add = page.getByTestId('profile-add');

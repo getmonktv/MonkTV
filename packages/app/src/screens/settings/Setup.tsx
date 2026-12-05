@@ -1,14 +1,15 @@
 // The guided setup: a new device's first profile, and every profile made later, the first time it opens. It takes the
 // sections' place (no menu) as a page of Settings, so adding a source is the usual kind chooser and form, pushed over it.
 // Steps (the profile itself is made in "Who's watching?", as ARVIO): the sources (global or the profile's own), the
-// look (theme, accent, layout), done.
+// look (theme, accent, layout), done. Back (the remote's, Android's, the ‹ on touch) goes to the step before, and from the
+// first to "Who's watching?".
 import { useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useStrings } from '../../i18n';
-import { nav } from '../../nav';
-import { finishSetup, useProfile, useSources } from '../../state';
+import { nav, useBack } from '../../nav';
+import { finishSetup, profiles, useProfile, useSources } from '../../state';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Line, ScrollPage, Text, color, surface, tint, useUi } from '../../ui';
+import { BackButton, Button, Line, ScrollPage, Text, color, surface, tint, useUi } from '../../ui';
 import { pushFrom, useInitialFocus } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
 import { profileName } from '../../shell/Profiles';
@@ -53,6 +54,11 @@ export function SetupPage({
       nav.reset('home');
     }
   };
+  const back = (): void => {
+    if (i > 0) go(steps[i - 1]!);
+    else profiles.pick('start');
+  };
+  useBack(() => back());
   useInitialFocus('setup-next');
   const insets = useSafeAreaInsets();
   const gap = u.stacked ? 16 : u.px(32);
@@ -69,7 +75,10 @@ export function SetupPage({
   const wide = !u.stacked;
   return (
     <View style={{ flex: 1 }} testID={`setup-${at}`}>
+      {/* One page per step: each starts at its top, and keeps its place when a theme switch remounts it. */}
       <ScrollPage
+        key={at}
+        keep={at}
         contentStyle={{
           alignItems: 'center',
           paddingHorizontal: u.gutter,
@@ -143,13 +152,16 @@ export function SetupPage({
                 testID="setup-next"
                 onPress={next}
               />
-              {i > 0 ? (
-                <Button label={s.back} focusKey="setup-back" testID="setup-back" onPress={() => go(steps[i - 1]!)} />
-              ) : null}
             </Actions>
           </View>
         </View>
       </ScrollPage>
+      {/* On touch, the way back as on every page (a TV has its remote's Back). */}
+      {u.tv ? null : (
+        <View style={{ position: 'absolute', top: insets.top + 8, left: u.gutter }}>
+          <BackButton onPress={back} testID="setup-back" />
+        </View>
+      )}
     </View>
   );
 }

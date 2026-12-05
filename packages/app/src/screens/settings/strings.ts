@@ -135,7 +135,6 @@ export interface SettingsStrings {
     doneTitle: string;
     doneBody: string;
     next: string;
-    back: string;
     skip: string;
     start: string;
     step: string;
@@ -404,7 +403,6 @@ export const strings: Dict<SettingsStrings> = {
       doneTitle: 'All set',
       doneBody: 'Enjoy MonkTV.',
       next: 'Continue',
-      back: 'Back',
       skip: 'Skip for now',
       start: 'Start watching',
       step: 'Step {n} of {of}',
@@ -735,7 +733,6 @@ export const strings: Dict<SettingsStrings> = {
       doneTitle: 'Tutto pronto',
       doneBody: 'Buona visione.',
       next: 'Continua',
-      back: 'Indietro',
       skip: 'Salta per ora',
       start: 'Inizia a guardare',
       step: 'Passo {n} di {of}',
