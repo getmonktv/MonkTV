@@ -13,7 +13,7 @@ import type { Claim, Probed } from '../core/registry';
 import { forget, memo, secretGet, secretSet } from '../core/store';
 import { fnv1a } from '../core/url';
 import { SourceError } from '../types';
-import type { AddonCatalog, Candidate, CatalogItem, Source, SourceEntry, TitleQuery } from '../types';
+import type { AddonCatalog, Candidate, CatalogItem, Offers, Source, SourceEntry, TitleQuery } from '../types';
 
 /** Where a resource is answered: its types, and the id prefixes it knows. */
 interface Res {
@@ -27,6 +27,10 @@ interface Saved extends Res {
   subs?: Res;
   /** Its catalogs that need nothing but a page number: type and id as the add-on names them. */
   catalogs?: Array<{ type: 'movie' | 'series'; id: string; name: string }>;
+  /** It must be configured before it works (behaviorHints.configurationRequired). */
+  setup?: boolean;
+  /** It has a configure page (behaviorHints.configurable). */
+  configurable?: boolean;
 }
 
 /** The add-ons every device has (ARVIO's defaultAddons): no link stored, never removed. */
@@ -43,6 +47,18 @@ interface Found {
   s: Stream;
 }
 type J = Record<string, unknown>;
+
+/** What an add-on gives: video when its stream resource takes films or series (ARVIO's filter). */
+function offersOf(s: Saved): Offers {
+  const o: Offers = { video: s.types.some((t) => t === 'movie' || t === 'series') };
+  if (s.types.indexOf('movie') >= 0) o.films = true;
+  if (s.types.indexOf('series') >= 0) o.series = true;
+  if (s.subs && s.subs.types.length) o.subtitles = true;
+  if (s.catalogs?.length) o.rows = s.catalogs.length;
+  if (s.setup) o.setup = true;
+  if (s.setup || s.configurable) o.configurable = true;
+  return o;
+}
 
 const MAX_STREAMS = 300;
 const MAX_SUBTITLES = 200;
@@ -74,7 +90,9 @@ function catalogsOf(m: J): Saved['catalogs'] {
     const type = c.type === 'movie' || c.type === 'series' ? c.type : undefined;
     const id = text(c.id),
       name = text(c.name);
-    const required = (Array.isArray(c.extra) ? c.extra : []).some((e) => obj(e).isRequired === true && obj(e).name !== 'skip');
+    const required = (Array.isArray(c.extra) ? c.extra : []).some(
+      (e) => obj(e).isRequired === true && obj(e).name !== 'skip',
+    );
     if (!type || !id || !name || required || (strings(c.extraRequired) ?? []).length) continue;
     out.push({ type, id, name: name.slice(0, 80) });
     if (out.length >= MAX_CATALOGS) break;
@@ -93,7 +111,11 @@ function videoId(q: TitleQuery, r: Res | undefined): string | undefined {
   const imdb = q.imdb && /^tt\d{1,15}$/.test(q.imdb) ? q.imdb : undefined;
   if (!imdb || !r) return undefined;
   const vid =
-    q.type === 'movie' ? imdb : typeof q.season === 'number' && q.episode ? `${imdb}:${q.season}:${q.episode}` : undefined;
+    q.type === 'movie'
+      ? imdb
+      : typeof q.season === 'number' && q.episode
+        ? `${imdb}:${q.season}:${q.episode}`
+        : undefined;
   if (!vid || r.types.indexOf(q.type) < 0 || (r.prefixes && !r.prefixes.some((p) => vid.indexOf(p) === 0)))
     return undefined;
   return vid;
@@ -110,12 +132,16 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   if (subs) saved.subs = subs;
   const catalogs = resource(m, 'catalog') && catalogsOf(m);
   if (catalogs) saved.catalogs = catalogs;
+  const hints = obj(m.behaviorHints);
   // An add-on for adults says so in its manifest: its streams stay hidden with the adult content.
-  if (obj(m.behaviorHints).adult === true) saved.adult = true;
+  if (hints.adult === true) saved.adult = true;
+  if (hints.configurationRequired === true) saved.setup = true;
+  if (hints.configurable === true) saved.configurable = true;
   return {
     name: name.slice(0, 80),
     // One that must be configured first is kept switched off (ARVIO): the link its configure page gives replaces it.
-    ...(obj(m.behaviorHints).configurationRequired === true ? { enabled: false } : {}),
+    ...(saved.setup ? { enabled: false } : {}),
+    offers: offersOf(saved),
     save: (id) => secretSet(id, saved),
   };
 }
@@ -276,6 +302,14 @@ export function open(entry: SourceEntry): Source {
     entry,
     async adult() {
       return (await saved()).adult === true;
+    },
+    async offers() {
+      return offersOf(await saved());
+    },
+    async configure() {
+      const s = await saved();
+      // Stremio's convention: the configure page sits next to the manifest (its query kept).
+      return s.setup || s.configurable ? at(s.url, 'configure') : undefined;
     },
     async find(q: TitleQuery, signal) {
       const vid = videoId(q, await saved());

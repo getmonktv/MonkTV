@@ -16,7 +16,7 @@ test('B1. a stream that needs request headers: "this provider needs the app", an
 }) => {
   await openApp(page);
   await addSource(page, `${stremio()}/headers/manifest.json`);
-  await expect(page.getByTestId('src-0-status')).toContainText('Stremio', { timeout: 30_000 });
+  await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
   await playFirst(page);
   const error = page.getByTestId('player-error');
   await expect(error).toBeVisible({ timeout: 30_000 });
@@ -52,7 +52,7 @@ test.describe('phone', () => {
     });
     await openApp(page);
     await addSource(page, `${stremio()}/headers/manifest.json`);
-    await expect(page.getByTestId('src-0-status')).toContainText('Stremio', { timeout: 30_000 });
+    await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
     await playFirst(page);
     await expect(page.getByTestId('player-error')).toContainText('Questo provider richiede l’app', { timeout: 30_000 });
     await expect(page.getByTestId('player-app')).toContainText('Usa l’app MonkTV');

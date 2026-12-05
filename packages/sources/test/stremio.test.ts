@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { platform } from '@monktv/platform';
 import { StreamError } from '@monktv/player/types';
-import { addSource, openSource, SourceError } from '../src/index';
+import { addSource, offersOf, openSource, SourceError } from '../src/index';
 import type { Source } from '../src/index';
 import { detectStremio } from '../src/stremio/detect';
 import { chips } from '../src/stremio/index';
@@ -53,9 +53,26 @@ describe('adding', () => {
   });
 
   it('takes any manifest by what it offers (one to configure first switched off), refuses what is not one', async () => {
-    expect(await add({ url: m.manifest('catalog') })).toMatchObject({ name: 'Mock catalog', enabled: true });
-    expect(await add({ url: m.manifest('opensubs') })).toMatchObject({ name: 'Mock opensubs', enabled: true });
-    expect(await add({ url: m.manifest('config') })).toMatchObject({ name: 'Mock config', enabled: false });
+    // What each gives decides where the app lists it: video (Play order) or only subtitles and rows (Extras).
+    const cat = await add({ url: m.manifest('catalog') });
+    expect(cat).toMatchObject({ name: 'Mock catalog', enabled: true, offers: { video: false, rows: 1 } });
+    expect(await add({ url: m.manifest('opensubs') })).toMatchObject({
+      name: 'Mock opensubs',
+      enabled: true,
+      offers: { video: false, subtitles: true },
+    });
+    const conf = await add({ url: m.manifest('config') });
+    expect(conf).toMatchObject({
+      name: 'Mock config',
+      enabled: false,
+      offers: { video: true, films: true, series: true, setup: true, configurable: true },
+    });
+    // An entry saved before `offers` learns them from its stored data; the configure page is next to the manifest.
+    const { offers: _o, ...old } = conf;
+    expect(await offersOf(old)).toEqual(conf.offers);
+    expect(await (await openSource(conf)).configure!()).toBe(`${m.url}/config/configure`);
+    expect(await (await openSource(cat)).configure!()).toBeUndefined();
+    expect(await offersOf({ id: 'x', kind: 'xtream', name: 'x', enabled: true })).toMatchObject({ video: true, channels: true });
     expect(await reason(addSource({ url: m.manifest('invalid') }, signal()))).toBe('not-a-source');
     expect(await reason(addSource({ url: `${m.url}/nothing/manifest.json` }, signal()))).toBe('not-a-source');
   });
@@ -194,7 +211,13 @@ describe('subtitles and catalogs', () => {
   it('the built-in OpenSubtitles v3 opens without a stored link', async () => {
     const { builtinAddons } = await import('../src/index');
     const [os] = builtinAddons();
-    expect(os).toEqual({ id: 'builtin-opensubtitles', kind: 'stremio', name: 'OpenSubtitles v3', enabled: true });
+    expect(os).toEqual({
+      id: 'builtin-opensubtitles',
+      kind: 'stremio',
+      name: 'OpenSubtitles v3',
+      enabled: true,
+      offers: { video: false, subtitles: true },
+    });
     const src = await openSource(os!);
     expect(await src.find(film, signal())).toEqual([]);
     expect(await src.catalogs!()).toEqual([]);

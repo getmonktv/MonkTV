@@ -253,7 +253,7 @@ export async function finishSetup(page: Page): Promise<void> {
 
 /** The one-time hints (a held press, the player's gestures), already seen: they would cover what a test looks at.
  *  hints.spec.ts shows them. */
-export const SEEN_HINTS = { hints: ['home-hold', 'tv-hold', 'player-gestures'] };
+export const SEEN_HINTS = { hints: ['home-hold', 'tv-hold', 'player-gestures', 'order-hold'] };
 
 /** The device's one profile, its guided setup done: a returning user with nothing else saved. */
 export const SET_UP = { list: [{ id: 'main', name: '', color: 0 }], current: 'main' };

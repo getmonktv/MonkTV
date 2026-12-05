@@ -25,6 +25,7 @@ import { animation, platform } from '../../platform';
 import {
   minutesLeft,
   openTitle,
+  playable,
   recentHeroes,
   rememberHero,
   sources,
@@ -595,7 +596,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       prefer?: { sourceId: string; group?: string },
       fromStart?: boolean,
     ) => {
-      if (!sources.getState().entries.some((e) => e.enabled)) {
+      if (!sources.getState().entries.some((e) => e.enabled && playable(e))) {
         toast(pt['no-sources']);
         return;
       }

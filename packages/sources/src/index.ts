@@ -8,6 +8,7 @@ import { SourceError } from './types';
 import type {
   Added,
   FindListener,
+  Offers,
   FindResult,
   Source,
   SourceEntry,
@@ -85,7 +86,10 @@ export async function addSource(input: SourceInput, signal: AbortSignal, replace
     if (replaceId) await wipe(replaceId, true);
     await probed.save(id);
     if (shift) await kvSet(id, GUIDE_SHIFT, shift);
-    return { entry: { id, kind: c.kind, name: probed.name, enabled: probed.enabled ?? true } };
+    const offers = probed.offers ?? kinds[c.kind]!.offers;
+    return {
+      entry: { id, kind: c.kind, name: probed.name, enabled: probed.enabled ?? true, ...(offers ? { offers } : {}) },
+    };
   }
   // Only what the server said is a SourceError: anything else failed on this device and keeps its own error.
   throw failure;
@@ -100,6 +104,16 @@ export async function openSource(entry: SourceEntry): Promise<Source> {
   const kind = kinds[entry.kind];
   if (!kind) throw new SourceError('not-a-source', 'This kind of source is not available in this build.');
   return (await kind.load()).open(entry);
+}
+
+/** What a source gives: as saved with it, else as its kind or its stored data says (an entry saved before `offers`).
+ *  Reads no network. */
+export async function offersOf(entry: SourceEntry): Promise<Offers> {
+  if (entry.offers) return entry.offers;
+  const kind = kinds[entry.kind];
+  if (kind?.offers) return kind.offers;
+  const s = await openSource(entry);
+  return (await s.offers?.()) ?? { video: true };
 }
 
 /**

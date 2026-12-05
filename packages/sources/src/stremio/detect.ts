@@ -6,7 +6,13 @@ import type { SourceEntry, SourceInput } from '../types';
 /** The add-ons every device has, switched on (ARVIO's defaultAddons: OpenSubtitles v3). The app always lists them; the
  *  user can switch one off, never remove it. Their links are in the kind's module (BUILTIN). */
 export const builtinAddons = (): SourceEntry[] => [
-  { id: 'builtin-opensubtitles', kind: 'stremio', name: 'OpenSubtitles v3', enabled: true },
+  {
+    id: 'builtin-opensubtitles',
+    kind: 'stremio',
+    name: 'OpenSubtitles v3',
+    enabled: true,
+    offers: { video: false, subtitles: true },
+  },
 ];
 import { parseUrl } from '../core/url';
 

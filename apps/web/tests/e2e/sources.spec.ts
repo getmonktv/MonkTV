@@ -143,7 +143,7 @@ test('S3. the panel page shows its account; a new link replaces it in place, Upd
 test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the video', async ({ page }) => {
   await openApp(page);
   await addSource(page, `${stremio()}/subtitles/manifest.json`);
-  await expect(page.getByTestId('src-0-status')).toContainText('Stremio', { timeout: 30_000 });
+  await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
   await playFromSources(page);
   await expectVideoPlays(page, 1);
   if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
@@ -201,11 +201,13 @@ test('S9. add-ons as ARVIO: any manifest is taken by what it offers; the built-i
     await r.fulfill({ response: await r.fetch({ url }) });
   });
   await addSource(page, `${stremio()}/simple/manifest.json`);
-  await expect(page.getByTestId('src-0-status')).toContainText('Stremio', { timeout: 30_000 });
-  // A catalog-only add-on is added too (it said "only catalogs, no streams" before).
+  await expect(page.getByTestId('src-0-status')).toContainText('Add-on · Films · Series', { timeout: 30_000 });
+  // A catalog-only add-on is added too, to Extras: it gives Home rows, never video.
   await addSource(page, `${stremio()}/catalog/manifest.json`);
-  await expect(page.getByTestId('src-1-status')).toContainText('Stremio', { timeout: 30_000 });
-  await expect(page.getByTestId('addon-builtin-opensubtitles')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('ext-1-status')).toContainText('Add-on · 1 Home row', { timeout: 30_000 });
+  await expect(page.getByTestId('src-1')).toHaveCount(0);
+  await expect(page.getByTestId('ext-0-status')).toContainText('Built-in · Subtitles');
+  await expect(page.getByTestId('ext-0-on')).toHaveAttribute('aria-checked', 'true');
   await shot(page, 'S9-sources-builtin');
   await playFromSources(page);
   await expectVideoPlays(page, 1);
@@ -222,15 +224,18 @@ test('S9. add-ons as ARVIO: any manifest is taken by what it offers; the built-i
   await expect(page.getByTestId('screen-player')).toHaveCount(0);
   // Switched off: kept, and nothing more is asked of it.
   await openSources(page);
-  await page.getByTestId('addon-builtin-opensubtitles').click();
-  await expect(page.getByTestId('addon-builtin-opensubtitles')).toHaveAttribute('aria-checked', 'false');
+  await page.getByTestId('ext-0-on').click();
+  await expect(page.getByTestId('ext-0-on')).toHaveAttribute('aria-checked', 'false');
   await expect.poll(() => getKv(page, 'app:addons')).toEqual({ 'builtin-opensubtitles': false });
   const before = subs.length;
   // The same title again: its last used stream heads the Sources panel.
   await page.getByTestId('menu-home').click();
   await page.getByTestId('home-info').click();
   await page.getByTestId('title-sources').click();
-  await page.getByRole('button', { name: /Mock answer/ }).first().click();
+  await page
+    .getByRole('button', { name: /Mock answer/ })
+    .first()
+    .click();
   await expectVideoPlays(page, 1);
   expect(subs.length).toBe(before);
 });
@@ -454,7 +459,7 @@ test.describe('phone', () => {
     await page.getByTestId('add-kind-stremio').click();
     await page.getByTestId('add-url').fill(`${stremio()}/subtitles`);
     await page.getByTestId('add-go').click();
-    await expect(page.getByTestId('src-2-status')).toContainText('Stremio', { timeout: 30_000 });
+    await expect(page.getByTestId('src-2-status')).toContainText('Add-on', { timeout: 30_000 });
     await expect(page.locator('[data-testid^="src-"][data-testid$="-on"]')).toHaveCount(3);
     expect((await stats()).streamOpens).toBe(0);
   });
@@ -490,4 +495,123 @@ test('A2. TV keys: the chooser, Jellyfin, its sign-in by Return, added', async (
   await expect(page.getByTestId('src-0-status')).toContainText('Jellyfin', { timeout: 30_000 });
   await expect(page.getByTestId('settings-chooser')).toHaveCount(0);
   await expect.poll(() => focusedTestId(page)).toBe('settings-add');
+});
+
+/** Three add-ons by their links: two that give video (Play order), one with subtitles only (Extras). */
+async function threeAddons(page: Page): Promise<void> {
+  await addSource(page, `${stremio()}/simple/manifest.json`);
+  await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
+  await addSource(page, `${stremio()}/object/manifest.json`);
+  await expect(page.getByTestId('src-1-status')).toContainText('Add-on · Series', { timeout: 30_000 });
+  await addSource(page, `${stremio()}/opensubs/manifest.json`);
+  await expect(page.getByTestId('ext-1-status')).toContainText('Add-on · Subtitles', { timeout: 30_000 });
+}
+const names = async (page: Page): Promise<string[]> =>
+  page.locator('[data-testid="src-list"] [data-testid^="src-"][role="button"]').allInnerTexts();
+
+test('S12. Sources & add-ons: no sources, Extras still shown; only extras on, Play says to add a source', async ({
+  page,
+}) => {
+  await openApp(page);
+  await openSources(page);
+  await expect(page.getByTestId('src-play-empty')).toContainText('Nothing to play from yet');
+  await expect(page.getByTestId('ext-0-status')).toContainText('Built-in · Subtitles');
+  await shot(page, 'S12-empty-tv');
+  // A subtitles-only add-on joins Extras: Play still has nothing to play from.
+  await addSource(page, `${stremio()}/opensubs/manifest.json`);
+  await expect(page.getByTestId('ext-1-status')).toContainText('Add-on · Subtitles', { timeout: 30_000 });
+  await expect(page.getByTestId('src-play-empty')).toBeVisible();
+  await page.getByTestId('menu-home').click();
+  await page.getByTestId('home-play').click();
+  await expect(page.getByText('Add a source in Settings to watch.')).toBeVisible();
+  expect((await stats()).streamOpens).toBe(0);
+});
+
+test('S13. TV: OK held lifts a Play order row, Down carries it, Back drops it there; one order saved', async ({
+  page,
+}) => {
+  await openApp(page);
+  await threeAddons(page);
+  await openSources(page);
+  expect(await names(page)).toEqual([expect.stringContaining('Mock simple'), expect.stringContaining('Mock object')]);
+  // From the category to its pane, then down to the first row.
+  await page.getByTestId('settings-tab-sources').click();
+  await press(page, 'ArrowRight', 1, 300);
+  await expect.poll(() => focusedTestId(page)).toBe('settings-add');
+  await press(page, 'ArrowDown', 1, 300);
+  await expect.poll(() => focusedTestId(page)).toBe('src-0');
+  await page.keyboard.down('Enter');
+  await page.waitForTimeout(800);
+  await page.keyboard.up('Enter');
+  await expect(page.getByTestId('src-0-moving')).toContainText('Moving');
+  await press(page, 'ArrowDown', 1, 300);
+  await expect.poll(() => focusedTestId(page)).toBe('src-1');
+  await expect(page.getByTestId('src-1-moving')).toBeVisible();
+  // Left and Right stay on the carried row; nothing is saved before the drop.
+  await press(page, 'ArrowRight', 1, 200);
+  expect(await focusedTestId(page)).toBe('src-1');
+  expect(await getKv(page, 'app:sources:order')).toBeUndefined();
+  await shot(page, 'S13-tv-moving');
+  await press(page, 'Escape', 1, 300);
+  await expect(page.getByTestId('src-1-moving')).toHaveCount(0);
+  await expect(page.getByTestId('settings-sources')).toBeVisible();
+  expect(await names(page)).toEqual([expect.stringContaining('Mock object'), expect.stringContaining('Mock simple')]);
+  const order = (await getKv<Record<string, string[]>>(page, 'app:sources:order'))!.main!;
+  expect(order).toHaveLength(3);
+  // OK drops too: back to the first place.
+  await page.keyboard.down('Enter');
+  await page.waitForTimeout(800);
+  await page.keyboard.up('Enter');
+  await press(page, 'ArrowUp', 1, 300);
+  await press(page, 'Enter', 1, 300);
+  await expect(page.getByTestId('src-0-moving')).toHaveCount(0);
+  expect(await names(page)).toEqual([expect.stringContaining('Mock simple'), expect.stringContaining('Mock object')]);
+  // A short OK still opens the row's page.
+  await press(page, 'Enter', 1, 300);
+  await expect(page.getByTestId('src-page')).toContainText('Gives: Films · Series');
+});
+
+test.describe('phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('S14. @phone a row dragged by its number, and a row held then dragged, to a new place', async ({ page }) => {
+    await openApp(page);
+    await threeAddons(page);
+    await openSources(page);
+    await shot(page, 'S14-phone-sources');
+    const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
+    // A row held lifts, then follows the finger (touches dispatched: Playwright only taps).
+    const row = await box('src-0');
+    const el = page.getByTestId('src-0');
+    const at = (dy: number) => {
+      const x = row.x + row.width / 2,
+        y = row.y + row.height / 2 + dy;
+      return { identifier: 1, clientX: x, clientY: y, pageX: x, pageY: y };
+    };
+    await el.dispatchEvent('touchstart', { touches: [at(0)], targetTouches: [at(0)], changedTouches: [at(0)] });
+    await page.waitForTimeout(800);
+    await expect(page.getByTestId('src-0-moving')).toBeVisible();
+    for (let i = 1; i <= 8; i++) {
+      const t = at((i * row.height) / 6);
+      await el.dispatchEvent('touchmove', { touches: [t], targetTouches: [t], changedTouches: [t] });
+    }
+    const end = at((8 * row.height) / 6);
+    await el.dispatchEvent('touchend', { touches: [], targetTouches: [], changedTouches: [end] });
+    await expect(page.getByTestId('src-1-moving')).toHaveCount(0);
+    expect(await names(page)).toEqual([expect.stringContaining('Mock object'), expect.stringContaining('Mock simple')]);
+    // The number is a grip: it drags at once.
+    const grip = await box('src-1-grip');
+    const first = await box('src-row-0');
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i++)
+      await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 - (i * first.height) / 8);
+    await expect(page.getByTestId('src-0-moving')).toBeVisible();
+    await shot(page, 'S14-phone-dragging', false);
+    await page.mouse.up();
+    await expect(page.getByTestId('src-0-moving')).toHaveCount(0);
+    expect(await names(page)).toEqual([expect.stringContaining('Mock simple'), expect.stringContaining('Mock object')]);
+    expect((await getKv<Record<string, string[]>>(page, 'app:sources:order'))!.main).toHaveLength(3);
+    await expect(page.getByTestId('src-page')).toHaveCount(0);
+  });
 });

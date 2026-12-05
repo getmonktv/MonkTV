@@ -46,12 +46,38 @@ export interface SettingsStrings {
   adultShown: string;
   // Sources
   add: string;
-  orderNote: string;
-  /** The add-ons every device has (OpenSubtitles v3): their section and what they do. */
-  builtinSection: string;
-  builtinNote: string;
-  emptyTitle: string;
-  emptyBody: string;
+  /** What plays, in the user's order, and what only adds to it. */
+  playOrder: string;
+  playOrderNote: string;
+  playEmpty: string;
+  extras: string;
+  extrasNote: string;
+  /** What a row gives, after its kind. */
+  tags: { channels: string; films: string; series: string; subtitles: string; builtin: string; setup: string };
+  rowsOne: string;
+  rowsOther: string;
+  moving: string;
+  holdHint: string;
+  holdHintTv: string;
+  addedPlay: string;
+  addedExtras: string;
+  /** "1st", "2nd"… ({n}: the number). */
+  nth: (n: number) => string;
+  orderOf: string;
+  orderBefore: string;
+  orderAfter: string;
+  orderHere: string;
+  gives: string;
+  setUp: string;
+  setUpTitle: string;
+  setUpBody: string;
+  setUpBodyTv: string;
+  setUpOpen: string;
+  setUpLink: string;
+  update: string;
+  updateNote: string;
+  updated: string;
+  homeRows: string;
   kinds: Record<SourceKind, string>;
   kindsShort: Record<SourceKind, string>;
   rowSyncing: string;
@@ -90,7 +116,6 @@ export interface SettingsStrings {
   groupsOne: string;
   groupsOther: string;
   groupsHidden: string;
-  orderSection: string;
   moveUp: string;
   moveDown: string;
   moveTop: string;
@@ -292,7 +317,7 @@ export const strings: Dict<SettingsStrings> = {
   en: {
     title: 'Settings',
     sections: {
-      sources: 'Sources',
+      sources: 'Sources & add-ons',
       home: 'Home',
       accounts: 'Accounts',
       playback: 'Playback',
@@ -307,12 +332,47 @@ export const strings: Dict<SettingsStrings> = {
     accountsNone: 'Not connected',
     adultHidden: 'Hidden',
     adultShown: 'Shown',
-    add: 'Add a source',
-    orderNote: 'When you press Play, MonkTV tries your sources in this order, one at a time.',
-    builtinSection: 'Built-in add-ons',
-    builtinNote: 'Subtitles for whatever you play',
-    emptyTitle: 'No sources yet',
-    emptyBody: 'Add a playlist, a panel, a server or an add-on to watch. Posters and lists work without one.',
+    add: 'Add a source or add-on',
+    playOrder: 'Play order',
+    playOrderNote: 'Play tries these from the top, one at a time. Live TV lists channels in this order too.',
+    playEmpty:
+      'Nothing to play from yet. Add a panel, a playlist, a server or an add-on with videos. Posters and lists work without one.',
+    extras: 'Extras',
+    extrasNote: 'Subtitles and Home rows. They never play video.',
+    tags: {
+      channels: 'Channels',
+      films: 'Films',
+      series: 'Series',
+      subtitles: 'Subtitles',
+      builtin: 'Built-in',
+      setup: 'Needs setup',
+    },
+    rowsOne: '1 Home row',
+    rowsOther: '{n} Home rows',
+    moving: 'Moving',
+    holdHint: 'Hold a row to move it',
+    holdHintTv: 'Hold OK to move',
+    addedPlay: 'Added · {nth} in Play order',
+    addedExtras: 'Added to Extras',
+    nth: (n) => {
+      const ten = n % 100 >= 11 && n % 100 <= 13;
+      return `${n}${ten ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
+    },
+    orderOf: '{i} of {n}',
+    orderBefore: '{nth} · before {name}',
+    orderAfter: '{nth} · after {name}',
+    orderHere: '{nth} · now',
+    gives: 'Gives: {list}',
+    setUp: 'Set up',
+    setUpTitle: 'Set up {name}',
+    setUpBody: 'Open its page, choose its options, then paste the link it gives here.',
+    setUpBodyTv: 'Scan the code with your phone, choose its options, then send the link it gives here.',
+    setUpOpen: 'Open its page',
+    setUpLink: 'New link',
+    update: 'Update',
+    updateNote: 'Reads the add-on again: its videos, subtitles and rows.',
+    updated: 'Updated: {name}',
+    homeRows: 'Home rows',
     kinds: {
       xtream: 'Xtream panel',
       m3u: 'Playlist',
@@ -320,7 +380,7 @@ export const strings: Dict<SettingsStrings> = {
       jellyfin: 'Jellyfin server',
       stremio: 'Stremio add-on',
     },
-    kindsShort: { xtream: 'Xtream', m3u: 'M3U', stalker: 'Stalker', jellyfin: 'Jellyfin', stremio: 'Stremio' },
+    kindsShort: { xtream: 'Xtream', m3u: 'M3U', stalker: 'Stalker', jellyfin: 'Jellyfin', stremio: 'Add-on' },
     rowSyncing: 'Updating…',
     rowFailed: 'Update failed',
     rowExpired: 'Subscription expired',
@@ -364,7 +424,6 @@ export const strings: Dict<SettingsStrings> = {
     groupsOne: '1 group',
     groupsOther: '{n} groups',
     groupsHidden: ' · {h} hidden',
-    orderSection: 'Order · {i} of {n}',
     moveUp: 'Move up',
     moveDown: 'Move down',
     moveTop: 'Move to the top',
@@ -625,7 +684,7 @@ export const strings: Dict<SettingsStrings> = {
   it: {
     title: 'Opzioni',
     sections: {
-      sources: 'Fonti',
+      sources: 'Fonti e add-on',
       home: 'Home',
       accounts: 'Account',
       playback: 'Riproduzione',
@@ -640,13 +699,45 @@ export const strings: Dict<SettingsStrings> = {
     accountsNone: 'Non collegati',
     adultHidden: 'Nascosti',
     adultShown: 'Visibili',
-    add: 'Aggiungi una fonte',
-    orderNote: 'Quando premi Riproduci, MonkTV prova le fonti in quest’ordine, una alla volta.',
-    builtinSection: 'Add-on integrati',
-    builtinNote: 'Sottotitoli per tutto quello che guardi',
-    emptyTitle: 'Ancora nessuna fonte',
-    emptyBody:
-      'Aggiungi una playlist, un pannello, un server o un add-on per guardare. Locandine e liste funzionano anche senza.',
+    add: 'Aggiungi una fonte o un add-on',
+    playOrder: 'Ordine di riproduzione',
+    playOrderNote:
+      'Riproduci le prova dall’alto, una alla volta. Anche la TV in diretta elenca i canali in quest’ordine.',
+    playEmpty:
+      'Ancora niente da cui riprodurre. Aggiungi un pannello, una playlist, un server o un add-on con video. Locandine e liste funzionano anche senza.',
+    extras: 'Extra',
+    extrasNote: 'Sottotitoli e righe della Home. Non riproducono mai video.',
+    tags: {
+      channels: 'Canali',
+      films: 'Film',
+      series: 'Serie',
+      subtitles: 'Sottotitoli',
+      builtin: 'Integrato',
+      setup: 'Da configurare',
+    },
+    rowsOne: '1 riga Home',
+    rowsOther: '{n} righe Home',
+    moving: 'In spostamento',
+    holdHint: 'Tieni premuta una riga per spostarla',
+    holdHintTv: 'Tieni premuto OK per spostare',
+    addedPlay: 'Aggiunto · {nth} nell’ordine',
+    addedExtras: 'Aggiunto agli Extra',
+    nth: (n) => `${n}°`,
+    orderOf: '{i} di {n}',
+    orderBefore: '{nth} · prima di {name}',
+    orderAfter: '{nth} · dopo {name}',
+    orderHere: '{nth} · ora',
+    gives: 'Offre: {list}',
+    setUp: 'Configura',
+    setUpTitle: 'Configura {name}',
+    setUpBody: 'Apri la sua pagina, scegli le opzioni, poi incolla qui il link che ti dà.',
+    setUpBodyTv: 'Inquadra il codice con il telefono, scegli le opzioni, poi invia qui il link che ti dà.',
+    setUpOpen: 'Apri la sua pagina',
+    setUpLink: 'Nuovo link',
+    update: 'Aggiorna',
+    updateNote: 'Rilegge l’add-on: video, sottotitoli e righe.',
+    updated: 'Aggiornato: {name}',
+    homeRows: 'Righe della Home',
     kinds: {
       xtream: 'Pannello Xtream',
       m3u: 'Playlist',
@@ -654,7 +745,7 @@ export const strings: Dict<SettingsStrings> = {
       jellyfin: 'Server Jellyfin',
       stremio: 'Add-on Stremio',
     },
-    kindsShort: { xtream: 'Xtream', m3u: 'M3U', stalker: 'Stalker', jellyfin: 'Jellyfin', stremio: 'Stremio' },
+    kindsShort: { xtream: 'Xtream', m3u: 'M3U', stalker: 'Stalker', jellyfin: 'Jellyfin', stremio: 'Add-on' },
     rowSyncing: 'Aggiornamento…',
     rowFailed: 'Aggiornamento non riuscito',
     rowExpired: 'Abbonamento scaduto',
@@ -698,7 +789,6 @@ export const strings: Dict<SettingsStrings> = {
     groupsOne: '1 gruppo',
     groupsOther: '{n} gruppi',
     groupsHidden: ' · {h} nascosti',
-    orderSection: 'Ordine · {i} di {n}',
     moveUp: 'Sposta su',
     moveDown: 'Sposta giù',
     moveTop: 'Sposta in cima',

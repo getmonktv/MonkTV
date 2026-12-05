@@ -182,6 +182,7 @@ export const platform = {
   imageCached,
   useGestures: touch ? (require('../gestures') as typeof import('../gestures')).useGestures : undefined,
   useDragX: touch ? (require('../gestures') as typeof import('../gestures')).useDragX : undefined,
+  useDragY: touch ? (require('../gestures') as typeof import('../gestures')).useDragY : undefined,
   brightness: touch ? (require('./brightness') as typeof import('./brightness')).brightness : undefined,
   setAppearance(a: Appearance) {
     appearance = a;

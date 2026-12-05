@@ -17,6 +17,7 @@ import {
   minutesLeft,
   openTitle,
   openedTitle,
+  playable,
   sources as sourcesStore,
   titleKey,
   useCatalog,
@@ -378,7 +379,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const latest = useRef({ base, episodes, target });
   latest.current = { base, episodes, target };
   const noSource = (): boolean => {
-    if (sourcesStore.getState().entries.some((e) => e.enabled)) return false;
+    if (sourcesStore.getState().entries.some((e) => e.enabled && playable(e))) return false;
     opener.current = getCurrentFocusKey();
     setSheet({ kind: 'add' });
     return true;

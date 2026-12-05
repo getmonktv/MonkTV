@@ -16,6 +16,25 @@ export interface SourceEntry {
   /** Shown to the user. Never contains a credential. */
   name: string;
   enabled: boolean;
+  /** What it gives (saved when it was added; `offersOf` for an entry saved before). Holds no link. */
+  offers?: Offers;
+}
+
+/** What a source gives. Video ones are tried by Play in the user's order; the others only add to what plays
+ *  (subtitles) or to Home (rows). */
+export interface Offers {
+  /** Films, episodes or channels to play. */
+  video: boolean;
+  channels?: boolean;
+  films?: boolean;
+  series?: boolean;
+  subtitles?: boolean;
+  /** Home rows (an add-on's catalogs). */
+  rows?: number;
+  /** It must be set up on its own page first (kept off until a link that needs nothing replaces it). */
+  setup?: boolean;
+  /** It has a page to set it up or change its options. */
+  configurable?: boolean;
 }
 
 /** What the user typed or pasted: a playlist or panel URL, a Stremio manifest URL, a portal URL, a server URL. */
@@ -191,6 +210,11 @@ export interface Source {
   /** Subtitle files for a film or an episode, whichever source plays it (a Stremio add-on with subtitles). One request
    *  to the add-on, never a stream; [] when it has none for this title. */
   subtitles?(query: TitleQuery, signal: AbortSignal): Promise<Subtitle[]>;
+  /** What it gives, as its stored data says (for entries saved without `offers`). */
+  offers?(): Promise<Offers>;
+  /** The page that sets it up (a Stremio add-on's configure page). It may hold the user's keys: open it on this
+   *  device or show it as a code, never send it elsewhere. Undefined when it has none. */
+  configure?(): Promise<string | undefined>;
   /** The lists it offers (a Stremio add-on's catalogs). */
   catalogs?(): Promise<AddonCatalog[]>;
   /** A page of a list, from `skip`. */

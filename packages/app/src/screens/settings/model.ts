@@ -170,11 +170,13 @@ export function shiftLabel(minutes: number, none: string): string {
 /** Focus key and test id of "Add a source". */
 export const ADD_KEY = 'settings-add';
 
-/** The focus to give back on the Sources page: a row that is gone (removed) gives way to the last one, then to Add. */
-export function sourcesFocus(focus: string | undefined, count: number): string {
-  const m = focus ? /^src-(\d+)/.exec(focus) : null;
+/** The focus to give back on the Sources page: a Play order row (`src-i`) or an Extras row (`ext-i`) that is gone
+ *  (removed) gives way to the last one of its list, then to Add. */
+export function sourcesFocus(focus: string | undefined, plays: number, extras = Infinity): string {
+  const m = focus ? /^(src|ext)-(\d+)/.exec(focus) : null;
   if (!focus || !m) return focus ?? ADD_KEY;
-  return Number(m[1]) < count ? focus : count ? `src-${count - 1}` : ADD_KEY;
+  const count = m[1] === 'src' ? plays : extras;
+  return Number(m[2]) < count ? focus : count ? `${m[1]}-${count - 1}` : ADD_KEY;
 }
 
 /** The Sources value on the root: how many sources, and how many enabled ones need a look (their last sync failed, or

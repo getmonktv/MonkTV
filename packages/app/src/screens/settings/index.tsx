@@ -15,6 +15,7 @@ import { currentLocale, useStrings } from '../../i18n';
 import { useBack, usePushed } from '../../nav';
 import {
   getAccounts,
+  playable,
   settings,
   useAccounts,
   useCatalog,
@@ -174,7 +175,8 @@ const focusOf = (saved: Saved | undefined): { focus?: string } => (saved?.focus 
 
 /** The focus to restore on a category: the saved control, else the category's first. */
 function useRestore(id: CategoryId, saved: Saved | undefined, ready = true): string {
-  const count = useSources((s) => s.entries.length);
+  const plays = useSources((s) => s.entries.filter(playable).length);
+  const extras = useSources((s) => s.builtins.length + s.entries.filter((e) => !playable(e)).length);
   // One profile: no Switch profile, its own line comes first.
   const only = useProfiles((s) => (s.list.length > 1 ? undefined : s.list[0]!.id));
   const first =
@@ -183,7 +185,7 @@ function useRestore(id: CategoryId, saved: Saved | undefined, ready = true): str
       : id === 'accounts'
         ? `settings-account-${getAccounts().getState().available[0]}`
         : FIRST[id];
-  const key = id === 'sources' ? sourcesFocus(saved?.focus, count) : (saved?.focus ?? first);
+  const key = id === 'sources' ? sourcesFocus(saved?.focus, plays, extras) : (saved?.focus ?? first);
   useInitialFocus(key, ready);
   return key;
 }
@@ -290,9 +292,10 @@ function WideRoot({
   const t = useStrings(strings);
   const [chosen, setSection] = useState<CategoryId>(saved?.section ?? shown[0]!);
   const section = shown.indexOf(chosen) >= 0 ? chosen : shown[0]!;
-  const count = useSources((s) => s.entries.length);
+  const plays = useSources((s) => s.entries.filter(playable).length);
+  const extras = useSources((s) => s.builtins.length + s.entries.filter((e) => !playable(e)).length);
   useInitialFocus(
-    saved?.focus ? (section === 'sources' ? sourcesFocus(saved.focus, count) : saved.focus) : tabKey(section),
+    saved?.focus ? (section === 'sources' ? sourcesFocus(saved.focus, plays, extras) : saved.focus) : tabKey(section),
   );
 
   // A focused tab opens its pane once the remote rests on it.

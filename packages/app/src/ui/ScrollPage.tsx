@@ -2,7 +2,16 @@
 // for the focus ring (and a focused control's lift) on every side, which the scroll view would otherwise clip: a
 // page's content is inset by at least that room, `fit` (a sheet, sized to its content up to the room it has) draws
 // past its box by it. A page with `keep` comes back where the finger left it when the shell remounts it (a theme change).
-import { useCallback, useContext, useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -25,6 +34,13 @@ export const ringRoom = (u: Ui): number => u.ring + u.ringGap + u.lift + 2;
 export function RingSpace(): ReactElement {
   return <View style={{ height: ringRoom(useUi()) }} />;
 }
+
+/** The page's own scroll, for a row dragged to its edge (touch only: a TV page does not track its offset). */
+export interface PageScroll {
+  /** Scrolls by `dy` px within the content; returns how far it went. */
+  by(dy: number): number;
+}
+export const PageScrollContext = createContext<PageScroll | undefined>(undefined);
 
 /** Where the `keep` pages were, by nav entry and id. */
 const offsets = new Map<string, number>();
@@ -59,15 +75,35 @@ export function ScrollPage({
   useLayoutEffect(() => {
     if (start) scroll.current?.scrollTo({ y: start, animated: false });
   }, []);
-  const note = id
-    ? (e: NativeSyntheticEvent<NativeScrollEvent>) => offsets.set(id, e.nativeEvent.contentOffset.y)
-    : undefined;
+  // Touch screens know where the page is (a dragged row scrolls it); a TV page sends no scroll events.
+  const at = useRef(start);
+  const content = useRef(0);
+  const note =
+    id || !u.tv
+      ? (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+          at.current = e.nativeEvent.contentOffset.y;
+          if (id) offsets.set(id, at.current);
+        }
+      : undefined;
   const pad = ringRoom(u);
   const scroll = useRef<ScrollViewInstance>(null);
   const body = useRef<HostInstance>(null);
   const height = useRef(0);
   /** A control focused before the page knew its height (the first focus of a page): revealed on the first layout. */
   const pending = useRef<Measurable | undefined>(undefined);
+  const pageScroll = useMemo<PageScroll>(
+    () => ({
+      by(dy) {
+        const y = Math.max(0, Math.min(content.current - height.current, at.current + dy));
+        const went = y - at.current;
+        if (!went) return 0;
+        at.current = y;
+        scroll.current?.scrollTo({ y, animated: false });
+        return went;
+      },
+    }),
+    [],
+  );
   const reveal = useCallback(
     (node: Measurable) => {
       if (!height.current || !body.current) {
@@ -101,6 +137,9 @@ export function ScrollPage({
         : {})}
       // A tap on a button while the keyboard is open presses it, instead of only closing the keyboard.
       keyboardShouldPersistTaps="handled"
+      onContentSizeChange={(_w, h) => {
+        content.current = h;
+      }}
       onLayout={(e) => {
         height.current = e.nativeEvent.layout.height;
         const node = pending.current;
@@ -109,9 +148,11 @@ export function ScrollPage({
       }}
     >
       <RevealContext.Provider value={reveal}>
-        <View ref={body} style={fit ? [{ padding: pad }, contentStyle] : inset(contentStyle, pad)}>
-          {children}
-        </View>
+        <PageScrollContext.Provider value={pageScroll}>
+          <View ref={body} style={fit ? [{ padding: pad }, contentStyle] : inset(contentStyle, pad)}>
+            {children}
+          </View>
+        </PageScrollContext.Provider>
       </RevealContext.Provider>
     </ScrollView>
   );

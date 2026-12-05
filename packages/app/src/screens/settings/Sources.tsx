@@ -3,11 +3,20 @@
 // groups (hide and order). Rows are keyed and focus-keyed by position; a page names its source by id.
 import { memo, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
-import type { Account, Channel, Source, SourceEntry } from '@monktv/sources';
+import type { Account, Channel, Offers, Source, SourceEntry } from '@monktv/sources';
 import { formatDate, formatShortDate, formatTime, plural, useLang, useStrings, type Lang } from '../../i18n';
 import { nav } from '../../nav';
 import { platform } from '../../platform';
-import { profiles, settings, sources, useAdultShown, useSettings, useSources, type SourceItem } from '../../state';
+import {
+  playable,
+  profiles,
+  settings,
+  sources,
+  useAdultShown,
+  useSettings,
+  useSources,
+  type SourceItem,
+} from '../../state';
 import { moveName, type GroupPrefs } from '../../state/settings';
 import {
   Button,
@@ -18,6 +27,7 @@ import {
   Icon,
   Line,
   Pressable,
+  ReorderList,
   Ring,
   Sheet,
   Switch,
@@ -34,6 +44,7 @@ import {
 } from '../../ui';
 import { shellStrings } from '../../shell/strings';
 import { useInitialFocus } from '../../shell/screen';
+import { useHintToast } from '../../shell/hints';
 import { Actions, AppButton, ChoiceSheet, Page, Section, after } from './controls';
 import {
   ADD_KEY,
@@ -102,117 +113,220 @@ function useAccounts(entries: readonly SourceEntry[]): Readonly<Record<string, A
   return accounts;
 }
 
-/** The root's Sources value: "None", the count, or "{n} to check" in ember. */
+/** The root's Sources value: "None", how many play, or "{n} to check" in ember. */
 export function useSourcesValue(t: SettingsStrings): { text: string; tone: 'ash' | 'ember' } {
   const entries = useSources((s) => s.entries);
+  const plays = useMemo(() => entries.filter(playable), [entries]);
   const failed = useSources((s) => s.failed);
-  const v = sourcesValue(entries, failed, useAccounts(entries), Date.now());
+  const v = sourcesValue(plays, failed, useAccounts(plays), Date.now());
   if (!v.count) return { text: t.sourcesNone, tone: 'ash' };
   if (v.check) return { text: t.sourcesCheck.replace('{n}', String(v.check)), tone: 'ember' };
   return { text: String(v.count), tone: 'ash' };
 }
 
+/** What a source gives, in words: "Channels · Films · 3 Home rows". */
+export function givesText(o: Offers | undefined, t: SettingsStrings, lang: Lang): string {
+  if (!o) return '';
+  const out: string[] = [];
+  if (o.channels) out.push(t.tags.channels);
+  if (o.films) out.push(t.tags.films);
+  if (o.series) out.push(t.tags.series);
+  if (o.subtitles) out.push(t.tags.subtitles);
+  if (o.rows) out.push(plural(o.rows, lang, { one: t.rowsOne, other: t.rowsOther }));
+  return out.join(' · ');
+}
+
+/** A row's second line: its kind, then what it gives, then its state; syncing, failed and expired come first. */
+function rowLine(
+  entry: SourceItem,
+  t: SettingsStrings,
+  lang: Lang,
+  s: { syncing: boolean; failed: boolean; account: Account | undefined; builtin?: boolean },
+): { text: string; tone: 'ash' | 'ember' } {
+  const state = rowState(entry, s, Date.now());
+  const kind = s.builtin ? t.tags.builtin : (t.kindsShort[entry.kind] ?? entry.kind);
+  const head = entry.owner ? `${kind} · ${t.scopeMe}` : kind;
+  if (entry.offers?.setup && !entry.enabled) return { text: `${head} · ${t.tags.setup}`, tone: 'ember' };
+  const urgent: Partial<Record<typeof state.key, string>> = {
+    syncing: t.rowSyncing,
+    failed: t.rowFailed,
+    expired: t.rowExpired,
+  };
+  const now = urgent[state.key];
+  if (now) return { text: `${head} · ${now}`, tone: state.tone };
+  const parts = [head, givesText(entry.offers, t, lang)];
+  if (state.key === 'expires' && state.date)
+    parts.push(t.rowExpires.replace('{date}', formatShortDate(state.date, lang)));
+  return { text: parts.filter(Boolean).join(' · '), tone: 'ash' };
+}
+
 // ── The list ──
 
+/** "Add", then Play order (what plays, numbered, moved in place), then Extras (subtitles and Home rows; the built-in
+ *  add-ons first), shown even with no source. */
 export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactElement {
   const u = useUi();
+  const lang = useLang();
   const entries = useSources((s) => s.entries);
+  const builtins = useSources((s) => s.builtins);
   const syncing = useSources((s) => s.syncing);
   const failed = useSources((s) => s.failed);
-  const accounts = useAccounts(entries);
+  const plays = useMemo(() => entries.filter(playable), [entries]);
+  const extras = useMemo(() => builtins.concat(entries.filter((e) => !playable(e))), [builtins, entries]);
+  const accounts = useAccounts(plays);
+  const builtinIds = useMemo(() => new Set(builtins.map((b) => b.id)), [builtins]);
   const add = (): void => go({ page: 'add' }, ADD_KEY);
-  // Nothing plays yet: the page says only how to add a source (the built-in add-ons show once there is one).
-  if (!entries.length)
-    return (
-      <EmptyState
-        icon="sources"
-        title={t.emptyTitle}
-        body={t.emptyBody}
-        action={{ label: t.add, icon: 'plus', focusKey: ADD_KEY, testID: ADD_KEY, onPress: add }}
-        inline
-        style={pageEmpty(u)}
-        testID="settings-sources"
-      />
-    );
+  useHintToast(ORDER_HINT, u.tv ? t.holdHintTv : t.holdHint, plays.length > 1);
+  const words = useMemo(() => ({ moving: t.moving, up: t.moveUp, down: t.moveDown }), [t]);
+  const note = { marginTop: u.stacked ? -2 : u.px(-6), marginBottom: u.stacked ? 10 : u.px(16) };
   return (
     <View testID="settings-sources">
-      <Line icon="plus" label={t.add} focusKey={ADD_KEY} testID={ADD_KEY} onPress={add} />
-      {entries.length > 1 ? (
-        <Text variant="caption" tone="ash" style={{ marginTop: u.stacked ? 12 : u.px(24), marginBottom: 8 }}>
-          {t.orderNote}
+      <Line icon="plus" label={t.add} chevron focusKey={ADD_KEY} testID={ADD_KEY} onPress={add} />
+      <Section label={t.playOrder} testID="src-play" />
+      {plays.length ? (
+        <>
+          {plays.length > 1 ? (
+            <Text variant="caption" tone="ash" style={note}>
+              {t.playOrderNote}
+            </Text>
+          ) : null}
+          <ReorderList
+            items={plays}
+            prefix="src"
+            words={words}
+            label={(e) =>
+              `${e.name}, ${rowLine(e, t, lang, { syncing: syncing === e.id, failed: !!failed[e.id], account: accounts[e.id] }).text}`
+            }
+            dim={(e) => !e.enabled}
+            renderBody={(e, pos) => (
+              <RowText
+                entry={e}
+                line={rowLine(e, t, lang, {
+                  syncing: syncing === e.id,
+                  failed: !!failed[e.id],
+                  account: accounts[e.id],
+                })}
+                testID={`src-${pos}-status`}
+              />
+            )}
+            renderAside={(e, pos) => <RowSwitch entry={e} t={t} focusKey={`src-${pos}-on`} />}
+            onPress={(e, pos) => go({ page: 'source', id: e.id }, `src-${pos}`)}
+            onMove={(e, to) => sources.move(e.id, to)}
+            testID="src-list"
+          />
+        </>
+      ) : (
+        <Text variant="body" tone="ash" style={note} testID="src-play-empty">
+          {t.playEmpty}
         </Text>
-      ) : null}
-      {entries.map((e, i) => (
-        <SourceRow
+      )}
+      <Section label={t.extras} testID="src-extras" />
+      <Text variant="caption" tone="ash" style={note}>
+        {t.extrasNote}
+      </Text>
+      {extras.map((e, i) => (
+        <ExtraRow
           key={i}
           pos={i}
           entry={e}
+          line={rowLine(e, t, lang, {
+            syncing: syncing === e.id,
+            failed: !!failed[e.id],
+            account: undefined,
+            builtin: builtinIds.has(e.id),
+          })}
           t={t}
-          syncing={syncing === e.id}
-          failed={!!failed[e.id]}
-          account={accounts[e.id]}
           go={go}
         />
       ))}
-      <Builtins t={t} />
     </View>
   );
 }
 
-/** The built-in add-ons (OpenSubtitles v3, as ARVIO's): switched on or off, never removed. */
-function Builtins({ t }: { t: SettingsStrings }): ReactElement {
-  const builtins = useSources((s) => s.builtins);
+/** The one-time hint of a held press that moves a row (Sources and Home rows). */
+export const ORDER_HINT = 'order-hold';
+
+/** A row's name (dimmed when off) and its second line. */
+const RowText = memo(function RowText({
+  entry,
+  line,
+  testID,
+}: {
+  entry: SourceEntry;
+  line: { text: string; tone: 'ash' | 'ember' };
+  testID: string;
+}): ReactElement {
+  const u = useUi();
+  const st = lineStyles(u);
   return (
     <>
-      <Section label={t.builtinSection} />
-      {builtins.map((b) => (
-        <Line
-          key={b.id}
-          label={b.name}
-          note={t.builtinNote}
-          checked={b.enabled}
-          focusKey={`addon-${b.id}`}
-          testID={`addon-${b.id}`}
-          onPress={() => sources.setEnabled(b.id, !b.enabled)}
-        />
-      ))}
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Text
+          variant="body"
+          tone={entry.enabled ? 'bone' : 'ash'}
+          numberOfLines={1}
+          style={{ fontWeight: '600', flexShrink: 1 }}
+        >
+          {entry.name}
+        </Text>
+        <Icon name="chevron-right" size={st.chevron} color={color.ash} />
+      </View>
+      <Text
+        variant="caption"
+        tone={line.tone}
+        numberOfLines={1}
+        style={{ marginTop: u.stacked ? 2 : u.px(4) }}
+        testID={testID}
+      >
+        {line.text}
+      </Text>
     </>
+  );
+});
+
+/** A row's on/off switch, a control of its own beside the row's body. */
+function RowSwitch({ entry, t, focusKey }: { entry: SourceEntry; t: SettingsStrings; focusKey: string }): ReactElement {
+  const u = useUi();
+  const pad = u.stacked ? 16 : u.px(32);
+  return (
+    <Focusable
+      focusKey={focusKey}
+      testID={focusKey}
+      role="switch"
+      checked={entry.enabled}
+      label={t.useLabel.replace('{name}', entry.name)}
+      lift={false}
+      style={{ alignSelf: 'center', minWidth: 44, minHeight: 44, justifyContent: 'center', marginRight: pad }}
+      onPress={() => sources.setEnabled(entry.id, !entry.enabled)}
+    >
+      {(focused) => (
+        <View>
+          <Switch on={entry.enabled} />
+          <Ring u={u} radius={u.radius.pill} on={focused} />
+        </View>
+      )}
+    </Focusable>
   );
 }
 
-const SourceRow = memo(function SourceRow({
+/** An Extras row: no number (they have no order); its body opens its page, its switch turns it on or off. */
+const ExtraRow = memo(function ExtraRow({
   pos,
   entry,
+  line,
   t,
-  syncing,
-  failed,
-  account,
   go,
 }: {
   pos: number;
   entry: SourceItem;
+  line: { text: string; tone: 'ash' | 'ember' };
   t: SettingsStrings;
-  syncing: boolean;
-  failed: boolean;
-  account: Account | undefined;
   go: Go;
 }): ReactElement {
   const u = useUi();
   const st = lineStyles(u);
-  const lang = useLang();
-  const state = rowState(entry, { syncing, failed, account }, Date.now());
-  const what: Record<typeof state.key, string> = {
-    off: '',
-    none: '',
-    syncing: t.rowSyncing,
-    failed: t.rowFailed,
-    expired: t.rowExpired,
-    expires: state.date ? t.rowExpires.replace('{date}', formatShortDate(state.date, lang)) : '',
-  };
-  const kind = t.kindsShort[entry.kind] ?? entry.kind;
-  const head = entry.owner ? `${kind} · ${t.scopeMe}` : kind;
-  const subtitle = what[state.key] ? `${head} · ${what[state.key]}` : head;
   const pad = u.stacked ? 16 : u.px(32);
+  const key = `ext-${pos}`;
   return (
     <View
       style={{
@@ -225,51 +339,16 @@ const SourceRow = memo(function SourceRow({
       }}
     >
       <Focusable
-        focusKey={`src-${pos}`}
-        testID={`src-${pos}`}
-        label={`${entry.name}, ${subtitle}`}
+        focusKey={key}
+        testID={key}
+        label={`${entry.name}, ${line.text}`}
         ringRadius={u.radius.panel}
         style={{ flex: 1, minWidth: 0, justifyContent: 'center', paddingLeft: pad, paddingRight: st.gap }}
-        onPress={() => go({ page: 'source', id: entry.id }, `src-${pos}`)}
+        onPress={() => go({ page: 'source', id: entry.id }, key)}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text
-            variant="body"
-            tone={entry.enabled ? 'bone' : 'ash'}
-            numberOfLines={1}
-            style={{ fontWeight: '600', flexShrink: 1 }}
-          >
-            {entry.name}
-          </Text>
-          <Icon name="chevron-right" size={st.chevron} color={color.ash} />
-        </View>
-        <Text
-          variant="caption"
-          tone={state.tone}
-          numberOfLines={1}
-          style={{ marginTop: u.stacked ? 2 : u.px(4) }}
-          testID={`src-${pos}-status`}
-        >
-          {subtitle}
-        </Text>
+        <RowText entry={entry} line={line} testID={`${key}-status`} />
       </Focusable>
-      <Focusable
-        focusKey={`src-${pos}-on`}
-        testID={`src-${pos}-on`}
-        role="switch"
-        checked={entry.enabled}
-        label={t.useLabel.replace('{name}', entry.name)}
-        lift={false}
-        style={{ alignSelf: 'center', minWidth: 44, minHeight: 44, justifyContent: 'center', marginRight: pad }}
-        onPress={() => sources.setEnabled(entry.id, !entry.enabled)}
-      >
-        {(focused) => (
-          <View>
-            <Switch on={entry.enabled} />
-            <Ring u={u} radius={u.radius.pill} on={focused} />
-          </View>
-        )}
-      </Focusable>
+      <RowSwitch entry={entry} t={t} focusKey={`${key}-on`} />
     </View>
   );
 });
@@ -336,15 +415,17 @@ function useChannels(source: Source | undefined, syncing: boolean): Loaded & { r
   return { ...st, retry };
 }
 
-type SourceOverlay = 'rename' | 'guide' | 'shift' | 'remove' | undefined;
+type SourceOverlay = 'rename' | 'guide' | 'shift' | 'remove' | 'order' | undefined;
 
 export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: string }): ReactElement {
   const u = useUi();
   const t = useStrings(strings);
   const lang = useLang();
   const entries = useSources((s) => s.entries);
-  const pos = entries.findIndex((e) => e.id === id);
-  const entry = entries[pos];
+  const builtin = useSources((s) => s.builtins.find((b) => b.id === id));
+  const entry: SourceItem | undefined = entries.find((e) => e.id === id) ?? builtin;
+  const plays = useMemo(() => entries.filter(playable), [entries]);
+  const pos = plays.findIndex((e) => e.id === id);
   const syncing = useSources((s) => s.syncing === id);
   const failed = useSources((s) => s.failed[id]);
   const source = useSource(entry);
@@ -384,12 +465,18 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
       : undefined;
   const gap = u.stacked ? 4 : u.px(8);
   const close = (): void => setOverlay(undefined);
+  const gives = givesText(entry.offers, t, lang);
   return (
     <Page header={{ title: entry.name }} testID="src-page">
       <View style={{ marginBottom: u.stacked ? 16 : u.px(32) }}>
         <Text variant="caption" tone="ash" testID="src-page-kind">
-          {t.kinds[entry.kind] ?? entry.kind}
+          {builtin ? t.tags.builtin : (t.kinds[entry.kind] ?? entry.kind)}
         </Text>
+        {gives ? (
+          <Text variant="body" style={{ marginTop: gap }} testID="src-page-gives">
+            {t.gives.replace('{list}', gives)}
+          </Text>
+        ) : null}
         {sync ? (
           <Text variant="body" tone={sync.tone} style={{ marginTop: gap }} testID="src-page-sync">
             {sync.text}
@@ -422,95 +509,95 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
         testID="src-use"
         onPress={() => sources.setEnabled(id, !entry.enabled)}
       />
-      <Line
-        label={t.scopeLabel}
-        value={entry.owner ? t.scopeMe : t.scopeAll}
-        note={entry.owner ? t.scopeMeNote : t.scopeAllNote}
-        focusKey="src-scope"
-        testID="src-scope"
-        onPress={() => sources.setOwner(id, entry.owner ? undefined : profiles.now().id)}
-      />
-      <Line
-        label={t.refresh}
-        dim={!entry.enabled || syncing}
-        focusKey="src-refresh"
-        testID="src-refresh"
-        onPress={refresh}
-      />
-      <Line
-        label={t.name}
-        value={entry.name}
-        chevron
-        focusKey="src-rename"
-        testID="src-rename"
-        onPress={() => setOverlay('rename')}
-      />
-      <Line
-        label={t.editLink}
-        chevron
-        focusKey="src-edit"
-        testID="src-edit"
-        onPress={() => go({ page: 'edit', id }, 'src-edit')}
-      />
-      {source && (source.guide || source.setGuide) ? <Section label={t.guideSection} /> : null}
-      {source?.setGuide ? (
-        <Line label={t.guideLink} chevron focusKey="src-guide" testID="src-guide" onPress={() => setOverlay('guide')} />
-      ) : null}
-      {source?.setGuideShift ? (
-        <Line
-          label={t.shift}
-          note={t.shiftNote}
-          value={shiftLabel(shift, t.shiftNone)}
-          chevron
-          focusKey="src-shift"
-          testID="src-shift"
-          onPress={() => setOverlay('shift')}
-        />
-      ) : null}
-      {source?.channels ? (
+      {builtin ? null : (
         <>
-          <Section label={t.channelsSection} />
           <Line
-            label={t.groups}
-            {...(groupsValue ? { value: groupsValue } : {})}
+            label={t.scopeLabel}
+            value={entry.owner ? t.scopeMe : t.scopeAll}
+            note={entry.owner ? t.scopeMeNote : t.scopeAllNote}
+            focusKey="src-scope"
+            testID="src-scope"
+            onPress={() => sources.setOwner(id, entry.owner ? undefined : profiles.now().id)}
+          />
+          {source?.sync ? (
+            <Line
+              label={t.refresh}
+              dim={!entry.enabled || syncing}
+              focusKey="src-refresh"
+              testID="src-refresh"
+              onPress={refresh}
+            />
+          ) : null}
+          <Line
+            label={t.name}
+            value={entry.name}
             chevron
-            focusKey="src-groups"
-            testID="src-groups"
-            onPress={() => go({ page: 'groups', id }, 'src-groups')}
-          />
-        </>
-      ) : null}
-      {entries.length > 1 ? (
-        <>
-          <Section
-            label={t.orderSection.replace('{i}', String(pos + 1)).replace('{n}', String(entries.length))}
-            testID="src-order"
+            focusKey="src-rename"
+            testID="src-rename"
+            onPress={() => setOverlay('rename')}
           />
           <Line
-            label={t.moveUp}
-            dim={pos === 0}
-            focusKey="src-up"
-            testID="src-up"
-            onPress={() => sources.move(id, -1)}
+            label={t.editLink}
+            chevron
+            focusKey="src-edit"
+            testID="src-edit"
+            onPress={() => go({ page: 'edit', id }, 'src-edit')}
           />
-          <Line
-            label={t.moveDown}
-            dim={pos === entries.length - 1}
-            focusKey="src-down"
-            testID="src-down"
-            onPress={() => sources.move(id, 1)}
-          />
+          {pos >= 0 && plays.length > 1 ? (
+            <Line
+              label={t.order}
+              value={t.orderOf.replace('{i}', String(pos + 1)).replace('{n}', String(plays.length))}
+              chevron
+              focusKey="src-order"
+              testID="src-order"
+              onPress={() => setOverlay('order')}
+            />
+          ) : null}
+          {source && (source.guide || source.setGuide) ? <Section label={t.guideSection} /> : null}
+          {source?.setGuide ? (
+            <Line
+              label={t.guideLink}
+              chevron
+              focusKey="src-guide"
+              testID="src-guide"
+              onPress={() => setOverlay('guide')}
+            />
+          ) : null}
+          {source?.setGuideShift ? (
+            <Line
+              label={t.shift}
+              note={t.shiftNote}
+              value={shiftLabel(shift, t.shiftNone)}
+              chevron
+              focusKey="src-shift"
+              testID="src-shift"
+              onPress={() => setOverlay('shift')}
+            />
+          ) : null}
+          {source?.channels ? (
+            <>
+              <Section label={t.channelsSection} />
+              <Line
+                label={t.groups}
+                {...(groupsValue ? { value: groupsValue } : {})}
+                chevron
+                focusKey="src-groups"
+                testID="src-groups"
+                onPress={() => go({ page: 'groups', id }, 'src-groups')}
+              />
+            </>
+          ) : null}
+          <View style={{ marginTop: u.stacked ? 24 : u.px(48), alignItems: u.stacked ? 'stretch' : 'flex-start' }}>
+            <Button
+              danger
+              label={t.removeSource}
+              focusKey="src-remove"
+              testID="src-remove"
+              onPress={() => setOverlay('remove')}
+            />
+          </View>
         </>
-      ) : null}
-      <View style={{ marginTop: u.stacked ? 24 : u.px(48), alignItems: u.stacked ? 'stretch' : 'flex-start' }}>
-        <Button
-          danger
-          label={t.removeSource}
-          focusKey="src-remove"
-          testID="src-remove"
-          onPress={() => setOverlay('remove')}
-        />
-      </View>
+      )}
       {overlay === 'rename' ? <RenameDialog t={t} entry={entry} onClose={close} /> : null}
       {overlay === 'guide' && source ? <GuideDialog t={t} source={source} onClose={close} /> : null}
       {overlay === 'shift' ? (
@@ -526,6 +613,20 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
         />
       ) : null}
       {overlay === 'remove' ? <RemoveDialog t={t} entry={entry} onClose={close} /> : null}
+      {overlay === 'order' ? (
+        <ChoiceSheet
+          title={t.order}
+          options={plays.map((e, j) => ({
+            value: String(j),
+            label: (j === pos ? t.orderHere : j < pos ? t.orderBefore : t.orderAfter)
+              .replace('{nth}', t.nth(j + 1))
+              .replace('{name}', e.name),
+          }))}
+          value={String(pos)}
+          onPick={(v) => sources.move(id, Number(v))}
+          onClose={close}
+        />
+      ) : null}
     </Page>
   );
 }

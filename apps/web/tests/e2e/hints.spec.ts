@@ -1,7 +1,17 @@
 // One-time hints: what a user could not guess (the player's gestures, a held press) is told once per profile, the first
 // time it is there, and never again.
 import { expect, test, type Page } from '@playwright/test';
-import { addPanel, expectVideoPlays, getKv, openApp, restartWith, saveSettings, shot } from './helpers';
+import {
+  addPanel,
+  addSource,
+  expectVideoPlays,
+  getKv,
+  openApp,
+  openSources,
+  restartWith,
+  saveSettings,
+  shot,
+} from './helpers';
 
 /** A profile that has seen no hint yet. */
 async function fresh(page: Page): Promise<void> {
@@ -41,6 +51,22 @@ test.describe('phone', () => {
     await expectVideoPlays(page, 1);
     await page.waitForTimeout(500);
     await expect(guide).toHaveCount(0);
+  });
+
+  test('H5. @phone Sources says once, when two sources play, that a held row moves', async ({ page }) => {
+    await fresh(page);
+    const stremio = process.env.MONKTV_E2E_STREMIO!;
+    await addSource(page, `${stremio}/simple/manifest.json`);
+    await expect(page.getByTestId('src-0')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Hold a row to move it')).toHaveCount(0);
+    await addSource(page, `${stremio}/object/manifest.json`);
+    await expect(page.getByText('Hold a row to move it')).toBeVisible({ timeout: 30_000 });
+    await shot(page, 'H5-phone-order-hint', false);
+    await expect.poll(() => seen(page)).toContain('order-hold');
+    await page.reload();
+    await openSources(page);
+    await page.waitForTimeout(1500);
+    await expect(page.getByText('Hold a row to move it')).toHaveCount(0);
   });
 
   test('H2. @phone the TV section says once that a held channel or category has options', async ({ page }) => {

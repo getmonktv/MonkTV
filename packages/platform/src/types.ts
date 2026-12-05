@@ -234,6 +234,23 @@ export interface DragX {
   readonly scrollEnabled: boolean | undefined;
 }
 
+/** A row dragged up and down to a new place in a short list (`Platform.useDragY`). */
+export interface DragYOptions {
+  /** The finger may drag now: always on a row's grip, on a row only after a long press lifted it. */
+  armed(): boolean;
+  onStart(): void;
+  /** `dy`: px from where the drag started; `y`: the finger on the screen. */
+  onMove(dy: number, y: number): void;
+  onEnd(): void;
+}
+
+export interface DragY {
+  /** Spread on the view the finger drags (a grip, or a whole row). */
+  readonly handlers: object;
+  /** On a grip: the browser leaves its touches to the drag (touch-action); native none. */
+  readonly gripStyle: object | undefined;
+}
+
 /** The screen's brightness, for the player's slide (phones and tablets). */
 export interface Brightness {
   /** 0–1, now. */
@@ -447,6 +464,8 @@ export interface Platform {
   /** Touch builds: a hook giving a sideways drag over a vertical list (the Guide's time). Undefined where useGestures
    *  is. Static: call it on every render where it exists. */
   readonly useDragX?: (o: DragXOptions) => DragX;
+  /** Touch builds: a hook giving a row dragged to a new place (reordering). Undefined where useGestures is. Static. */
+  readonly useDragY?: (o: DragYOptions) => DragY;
   /** Phones and tablets (native): the screen's brightness. Undefined on the DOM and in TV builds. */
   readonly brightness?: Brightness;
   /** The first screen is ready: the launch screen goes (native: it fades out; DOM: #splash fades 200 ms when

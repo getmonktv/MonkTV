@@ -1,9 +1,10 @@
 // Touch gestures (phones, tablets, touch browsers): the player's taps, double taps, held finger, vertical slides and
-// sideways drags (scrubbing) on one view, and a sideways drag over a vertical list (the Guide's time). Only touch builds
+// sideways drags (scrubbing) on one view, a sideways drag over a vertical list (the Guide's time) and a row dragged to a
+// new place. Only touch builds
 // import this file: Tizen, webOS and native TV builds carry none of it.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Platform as RN } from 'react-native';
-import type { DragX, DragXOptions, GestureOptions } from './types';
+import type { DragX, DragXOptions, DragY, DragYOptions, GestureOptions } from './types';
 
 /** A second tap within this many ms is a double tap; a single tap waits as long. */
 export const DOUBLE_TAP_MS = 300;
@@ -176,4 +177,48 @@ export function useDragX(o: DragXOptions): DragX {
     return { handlers, scrollStyle: RN.OS === 'web' ? { touchAction: 'pan-y' } : undefined };
   }, []);
   return { ...made, scrollEnabled: RN.OS === 'web' ? undefined : !dragging };
+}
+
+/** The DOM's document, as far as a drag needs it (this file also builds without the DOM's types). */
+interface TouchDoc {
+  addEventListener(type: 'touchmove', h: (e: { cancelable: boolean; preventDefault(): void }) => void, o: object): void;
+  removeEventListener(type: 'touchmove', h: (e: { cancelable: boolean; preventDefault(): void }) => void): void;
+}
+
+/** Hook: a row dragged up and down while `armed` (its grip at once, the row after a long press). The drag is taken from
+ *  the views under the finger and from the page's scroll: on the DOM a touch that moves while armed is kept from
+ *  scrolling the page (a grip already says so with touch-action). */
+export function useDragY(o: DragYOptions): DragY {
+  const latest = useRef(o);
+  latest.current = o;
+  const handlers = useMemo(() => {
+    let on = false;
+    const end = (): void => {
+      if (!on) return;
+      on = false;
+      latest.current.onEnd();
+    };
+    return PanResponder.create({
+      onStartShouldSetPanResponderCapture: () => latest.current.armed(),
+      onMoveShouldSetPanResponderCapture: () => latest.current.armed(),
+      onPanResponderGrant: () => {
+        on = true;
+        latest.current.onStart();
+      },
+      onPanResponderMove: (_e, s) => latest.current.onMove(s.dy, s.moveY),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderRelease: end,
+      onPanResponderTerminate: end,
+    }).panHandlers;
+  }, []);
+  useEffect(() => {
+    const doc = RN.OS === 'web' ? (globalThis as { document?: TouchDoc }).document : undefined;
+    if (!doc) return undefined;
+    const stop = (e: { cancelable: boolean; preventDefault(): void }): void => {
+      if (latest.current.armed() && e.cancelable) e.preventDefault();
+    };
+    doc.addEventListener('touchmove', stop, { passive: false });
+    return () => doc.removeEventListener('touchmove', stop);
+  }, []);
+  return { handlers, gripStyle: RN.OS === 'web' ? { touchAction: 'none', cursor: 'grab' } : undefined };
 }

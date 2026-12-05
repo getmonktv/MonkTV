@@ -278,7 +278,7 @@ describe('sources store › global and personal', () => {
     store.setProfile('p-anna');
     expect(store.getState().entries.map((e) => e.id)).toEqual(['s1']);
     await store.add({ url: 'http://c' }, ctl.signal, undefined, 'p-anna');
-    store.move('s3', -1);
+    store.move('s3', 0);
     store.setProfile('main');
     // Each profile has its own order: Anna's move left main's as it was.
     expect(store.getState().entries.map((e) => e.id)).toEqual(['s1', 's2']);
@@ -288,5 +288,115 @@ describe('sources store › global and personal', () => {
     await store.removeOwned('p-anna');
     expect(removed).toEqual(['s3']);
     expect(((await kv.get('app:sources')) as { id: string }[]).map((e) => e.id)).toEqual(['s1', 's2']);
+  });
+});
+
+describe('sources: what plays and what only adds to it', () => {
+  const idle = { status: 'idle' } as PlaybackState;
+  const VIDEO = { video: true, films: true };
+  const SUBS = { video: false, subtitles: true };
+  const ROWS = { video: false, rows: 2 };
+  const make = (kv = testKv(), offersOf?: (e: SourceEntry) => Promise<SourceEntry['offers'] & object>) => {
+    const queue: SourceEntry[] = [];
+    const store = createSources(
+      kv,
+      {
+        addSource: async (_input: SourceInput, _signal, replaceId) => {
+          const e = queue.shift()!;
+          return { entry: replaceId ? { ...e, id: replaceId } : e };
+        },
+        removeSource: async () => undefined,
+        openSource: async (entry) => ({ entry, find: async () => [] }) as unknown as Source,
+        builtinAddons: () => [{ id: 'builtin-os', kind: 'stremio', name: 'OS', enabled: true, offers: SUBS }],
+        ...(offersOf ? { offersOf } : {}),
+      },
+      {
+        playback: { state: () => idle, subscribe: () => () => undefined },
+        visible: () => false,
+        onVisibility: () => () => undefined,
+      },
+    );
+    const add = async (e: Omit<SourceEntry, 'enabled'> & { enabled?: boolean }, replaceId?: string) => {
+      queue.push({ enabled: true, ...e } as SourceEntry);
+      await store.add({ url: 'http://x' }, new AbortController().signal, replaceId);
+    };
+    return { store, add, kv };
+  };
+  const ids = (list: { entry: SourceEntry }[]) => list.map((s) => s.entry.id);
+
+  it('Play uses only what gives video; subtitles come from video sources, subtitle extras and built-ins', async () => {
+    const { store, add } = make();
+    await store.load();
+    store.setProfile('main');
+    await add({ id: 'subs', kind: 'stremio', name: 'Subs', offers: SUBS });
+    await add({ id: 'rows', kind: 'stremio', name: 'Rows', offers: ROWS });
+    // Only extras: nothing plays, so Play says there are no sources.
+    expect(ids(await store.enabled())).toEqual([]);
+    await add({ id: 'iptv', kind: 'xtream', name: 'IPTV', offers: VIDEO });
+    await add({ id: 'old', kind: 'm3u', name: 'Old' });
+    // An entry whose offers are not known yet plays, as before.
+    expect(ids(await store.enabled())).toEqual(['iptv', 'old']);
+    expect(ids(await store.withAddons())).toEqual(['iptv', 'old', 'subs', 'builtin-os']);
+    store.setEnabled('subs', false);
+    store.setEnabled('builtin-os', false);
+    expect(ids(await store.withAddons())).toEqual(['iptv', 'old']);
+  });
+
+  it('move(id, to) puts a source at a place of Play order; extras keep theirs; one write', async () => {
+    const { store, add, kv } = make();
+    await store.load();
+    store.setProfile('main');
+    await add({ id: 'a', kind: 'xtream', name: 'A', offers: VIDEO });
+    await add({ id: 'x', kind: 'stremio', name: 'X', offers: SUBS });
+    await add({ id: 'b', kind: 'm3u', name: 'B', offers: VIDEO });
+    await add({ id: 'c', kind: 'jellyfin', name: 'C', offers: VIDEO });
+    const writes = vi.spyOn(kv, 'set');
+    store.move('c', 0);
+    expect(store.getState().entries.map((e) => e.id)).toEqual(['c', 'x', 'a', 'b']);
+    expect(writes).toHaveBeenCalledTimes(1);
+    store.move('c', 9);
+    expect(ids(await store.enabled())).toEqual(['a', 'b', 'c']);
+    store.move('x', 0);
+    expect(store.getState().entries.map((e) => e.id)).toEqual(['a', 'x', 'b', 'c']);
+    expect(await kv.get('app:sources:order')).toEqual({ main: ['a', 'x', 'b', 'c'] });
+  });
+
+  it('an add-on set up with a new link turns on; one switched off by the user stays off', async () => {
+    const { store, add } = make();
+    await store.load();
+    store.setProfile('main');
+    await add({ id: 'cfg', kind: 'stremio', name: 'Cfg', enabled: false, offers: { video: true, setup: true } });
+    await add({ id: 'cfg2', kind: 'stremio', name: 'Cfg2', offers: VIDEO });
+    store.setEnabled('cfg2', false);
+    await add({ id: 'n', kind: 'stremio', name: 'New name', offers: VIDEO }, 'cfg');
+    await add({ id: 'n', kind: 'stremio', name: 'New name', offers: VIDEO }, 'cfg2');
+    const e = store.getState().entries;
+    expect(e.map((x) => [x.id, x.name, x.enabled, x.offers])).toEqual([
+      ['cfg', 'Cfg', true, VIDEO],
+      ['cfg2', 'Cfg2', false, VIDEO],
+    ]);
+  });
+
+  it('entries saved before offers learn them once at load, and are saved with them', async () => {
+    const kv = testKv();
+    await kv.set('app:sources', [
+      { id: 'a', kind: 'xtream', name: 'A', enabled: true },
+      { id: 's', kind: 'stremio', name: 'S', enabled: true },
+      { id: 'k', kind: 'm3u', name: 'K', enabled: true, offers: VIDEO },
+    ]);
+    const asked: string[] = [];
+    const { store } = make(kv, async (e) => {
+      asked.push(e.id);
+      return e.kind === 'stremio' ? SUBS : { video: true, channels: true };
+    });
+    await store.load();
+    store.setProfile('main');
+    expect(asked).toEqual(['a', 's']);
+    expect(ids(await store.enabled())).toEqual(['a', 'k']);
+    expect(((await kv.get('app:sources')) as SourceEntry[]).map((e) => e.offers)).toEqual([
+      { video: true, channels: true },
+      SUBS,
+      VIDEO,
+    ]);
   });
 });

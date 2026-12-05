@@ -231,6 +231,9 @@ export interface FocusableProps extends PressOptions {
   /** A switch's state, for assistive technology. */
   checked?: boolean;
   onHoverIn?(): void;
+  /** Actions assistive technology offers on it (a row's Move up and Move down). */
+  actions?: ReadonlyArray<{ name: string; label: string }>;
+  onAction?(name: string): void;
 }
 
 /** A pressable, remote-focusable box with the focus signature: the accent ring and a slight growth. */
@@ -246,6 +249,8 @@ export function Focusable({
   checked,
   onHoverIn,
   ripple,
+  actions,
+  onAction,
   ...press
 }: FocusableProps): ReactElement {
   const u = useUi();
@@ -257,12 +262,20 @@ export function Focusable({
       onPress={onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
+      // A held touch is the held OK's twin.
+      {...(press.onLongPress ? { onLongPress: press.onLongPress, delayLongPress: motion.longPressMs } : {})}
       onHoverIn={onHoverIn}
       accessibilityRole={role}
       accessibilityLabel={label}
       testID={testID}
       {...(ripple ? { ripple } : {})}
       {...(checked !== undefined ? { 'aria-checked': checked } : {})}
+      {...(actions
+        ? {
+            accessibilityActions: actions.slice(),
+            onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => onAction?.(e.nativeEvent.actionName),
+          }
+        : {})}
       // The lift first: a caller's opacity (a dimmed line) wins over the pressed one.
       style={[moved, style, focused ? focusStyle : null]}
     >

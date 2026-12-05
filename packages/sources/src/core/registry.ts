@@ -1,6 +1,6 @@
 // Kinds of source. `detect` is pure and light (no request, no heavy import); everything else of a kind is loaded with
 // import() only when a source of that kind is added or opened.
-import type { Need, Source, SourceEntry, SourceInput, SourceKind } from '../types';
+import type { Need, Offers, Source, SourceEntry, SourceInput, SourceKind } from '../types';
 import { detectJellyfin } from '../jellyfin/detect';
 import { detectM3u } from '../m3u/detect';
 import { detectStalker } from '../stalker/detect';
@@ -23,6 +23,8 @@ export interface Probed {
   name: string;
   /** false: kept switched off (a Stremio add-on that must be configured first). */
   enabled?: false;
+  /** What it gives, when it depends on the source (else the kind's). */
+  offers?: Offers;
   /** Stores what the source needs under `id`. Called only after the probe passed. */
   save(id: string): Promise<void>;
 }
@@ -35,13 +37,21 @@ export interface KindModule {
 
 export interface Kind {
   detect(input: SourceInput, url: string): Claim[];
+  /** What every source of this kind gives; absent when each says (its probe, Source.offers). */
+  offers?: Offers;
   load(): Promise<KindModule>;
 }
 
+const IPTV: Offers = { video: true, channels: true, films: true, series: true };
+
 export const kinds: Record<SourceKind, Kind | undefined> = {
-  xtream: { detect: detectXtream, load: () => import('../xtream') },
-  m3u: { detect: detectM3u, load: () => import('../m3u') },
-  stalker: { detect: detectStalker, load: () => import('../stalker') },
-  jellyfin: { detect: detectJellyfin, load: () => import('../jellyfin') },
+  xtream: { detect: detectXtream, load: () => import('../xtream'), offers: IPTV },
+  m3u: { detect: detectM3u, load: () => import('../m3u'), offers: { video: true, channels: true } },
+  stalker: { detect: detectStalker, load: () => import('../stalker'), offers: IPTV },
+  jellyfin: {
+    detect: detectJellyfin,
+    load: () => import('../jellyfin'),
+    offers: { video: true, films: true, series: true },
+  },
   stremio: { detect: detectStremio, load: () => import('../stremio') },
 };

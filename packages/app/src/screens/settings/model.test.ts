@@ -150,6 +150,10 @@ describe('settings model', () => {
     expect(sourcesFocus('src-2', 2)).toBe('src-1');
     expect(sourcesFocus('src-0', 0)).toBe('settings-add');
     expect(sourcesFocus('settings-add', 0)).toBe('settings-add');
+    // Extras rows count apart.
+    expect(sourcesFocus('ext-2', 0, 2)).toBe('ext-1');
+    expect(sourcesFocus('ext-1', 3, 2)).toBe('ext-1');
+    expect(sourcesFocus('ext-0', 3, 0)).toBe('settings-add');
   });
 
   it('lists a source’s groups in the user’s order, with their counts', () => {

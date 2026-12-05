@@ -51,6 +51,7 @@ export {
   type NextRef,
   type UserEntry,
 } from './user';
+export { playable } from './sources';
 export type { Entry as SourceItem, SourcesState } from './sources';
 export { AVATARS, AVATAR_COLORS, MAX_PROFILES, isDraft, recentKey, type Profile, type ProfilesState } from './profiles';
 

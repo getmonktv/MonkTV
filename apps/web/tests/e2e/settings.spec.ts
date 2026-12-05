@@ -210,11 +210,14 @@ test.describe('pages', () => {
     await addSource(page, `${mock()}/lists/catalog.m3u`);
     await waitSynced(page, 1);
     const before = (await saved<{ id: string }[]>(page, 'app:sources')).map((e) => e.id);
-    await expect(page.getByTestId('settings-sources')).toContainText('tries your sources in this order');
+    await expect(page.getByTestId('settings-sources')).toContainText('Play tries these from the top');
     await openSourcePage(page, 1);
-    await expect(page.getByTestId('src-order')).toContainText('Order · 2 of 2');
-    await page.getByTestId('src-up').click();
-    await expect(page.getByTestId('src-order')).toContainText('Order · 1 of 2');
+    // The fallback for a remote with no held OK: Order · 2 of 2 › a centred choice.
+    await expect(page.getByTestId('src-order')).toContainText('2 of 2');
+    await page.getByTestId('src-order').click();
+    await expect(page.getByTestId('choice-0')).toContainText('1st · before');
+    await page.getByTestId('choice-0').click();
+    await expect(page.getByTestId('src-order')).toContainText('1 of 2');
     // The order is the profile's own.
     expect((await saved<Record<string, string[]>>(page, 'app:sources:order')).main).toEqual([before[1], before[0]]);
     // The guide time is saved at once.

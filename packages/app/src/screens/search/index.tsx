@@ -15,7 +15,7 @@ import { formatTime, plural, useLang, useStrings, type Lang } from '../../i18n';
 import { nav, type Params } from '../../nav';
 import { player, playStrings } from '../../play';
 import { cachedRows } from '../home/model';
-import { openTitle, profiles, recentKey, useCatalog, useSources } from '../../state';
+import { openTitle, playable, profiles, recentKey, useCatalog, useSources } from '../../state';
 import { liveChoice, nowSec, startLive, useLive, useNow } from '../live/data';
 import {
   matchChannels,
@@ -417,7 +417,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const cap = (s: Section): number => (open[s] ? Infinity : s === 'g' ? (u.stacked ? 3 : 5) : u.stacked ? 3 : 6);
 
   // ── Live: channels, categories and the guides, once a query needs them ──
-  const none = !useSources((s) => s.entries.some((e) => e.enabled));
+  const none = !useSources((s) => s.entries.some((e) => e.enabled && playable(e)));
   useEffect(() => {
     if (query && !none) startLive();
   }, [query, none]);

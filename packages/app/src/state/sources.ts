@@ -1,13 +1,15 @@
 // The device's sources (Entry[] in kv 'app:sources', each profile's order in 'app:sources:order'), and the built-in
 // add-ons (OpenSubtitles v3, as ARVIO's defaultAddons): always listed, global, switched off or on (kv 'app:addons'),
-// never removed; they offer no videos, only what goes with them (subtitles). A source is global (every profile sees it) or a
+// never removed; they offer no videos, only what goes with them (subtitles). What an entry gives (`offers`) splits them:
+// those with video are Play's, in the user's order (enabled()); the others only add subtitles or Home rows (extras).
+// A source is global (every profile sees it) or a
 // profile's own (`owner`); `entries` holds those the profile in use sees. Source objects open lazily and stay cached.
 // Sync runs every 24 h per source, only while nothing plays and the app is shown, one source at a time. At start a
 // source that has synced before waits STARTUP_MS (as ARVIO): its stored lists show and the start stays light.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import type { Playback, Status } from '@monktv/player/types';
-import type { Added, Source, SourceEntry, SourceErrorReason, SourceInput } from '@monktv/sources';
+import type { Added, Offers, Source, SourceEntry, SourceErrorReason, SourceInput } from '@monktv/sources';
 
 export interface SourcesApi {
   addSource(input: SourceInput, signal: AbortSignal, replaceId?: string): Promise<Added>;
@@ -15,7 +17,12 @@ export interface SourcesApi {
   openSource(entry: SourceEntry): Promise<Source>;
   /** The built-in add-ons, switched on (none when absent). */
   builtinAddons?(): SourceEntry[];
+  /** What an entry saved without `offers` gives (absent: it plays). */
+  offersOf?(entry: SourceEntry): Promise<Offers>;
 }
+
+/** It gives something to play: Play, Live TV and Search use it, in the user's order. An entry not yet known plays. */
+export const playable = (e: Pick<SourceEntry, 'offers'>): boolean => e.offers?.video !== false;
 
 /** A source as kept: `owner` is the profile it belongs to; none for a global one. */
 export type Entry = SourceEntry & { owner?: string };
@@ -49,7 +56,8 @@ export interface SourcesStore extends StoreApi<SourcesState> {
   /** Removes every source of a profile that is removed. */
   removeOwned(owner: string): Promise<void>;
   remove(id: string): Promise<void>;
-  move(id: string, by: -1 | 1): void;
+  /** Puts a source that plays at position `to` of the playable ones (the others keep their places). One write. */
+  move(id: string, to: number): void;
   /** A name of the user's own (never a credential). */
   rename(id: string, name: string): void;
   /** Syncs this source now, whenever it last synced, if nothing plays. False while something plays. */
@@ -60,10 +68,10 @@ export interface SourcesStore extends StoreApi<SourcesState> {
   /** The opened Source of an entry (cached). */
   open(entry: SourceEntry): Promise<Source>;
   get(id: string): Promise<Source | undefined>;
-  /** Enabled sources, opened, in the user's order. One that fails to open is left out, and so is an adult one while
-   *  adult content is hidden. */
+  /** Enabled sources that give video, opened, in the user's order. One that fails to open is left out, and so is an
+   *  adult one while adult content is hidden. */
   enabled(): Promise<Source[]>;
-  /** Those and the built-in add-ons that are on: whatever may offer subtitles or lists. */
+  /** Those, the enabled extras with subtitles and the built-in add-ons that are on: whatever may offer subtitles. */
   withAddons(): Promise<Source[]>;
   /** Starts the sync schedule. Returns a stop function. */
   startSync(): () => void;
@@ -248,6 +256,14 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         /* storage blocked */
       }
       all = entries ?? [];
+      // Entries saved before `offers`: said once, saved once.
+      if (api.offersOf && all.some((e) => !e.offers)) {
+        const filled = await Promise.all(
+          all.map(async (e) => (e.offers ? e : { ...e, offers: await api.offersOf!(e).catch(() => ({ video: true })) })),
+        );
+        all = filled;
+        void kv.set(KEY, all).catch(() => undefined);
+      }
       try {
         const on = (await kv.get<Record<string, boolean>>(ADDONS_KEY)) ?? {};
         store.setState({ builtins: (api.builtinAddons?.() ?? []).map((b) => (b.id in on ? { ...b, enabled: !!on[b.id] } : b)) });
@@ -302,11 +318,13 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         // Replaced in place: its new lists are fetched now, whenever the old ones were.
         if (replaceId) due.add(r.entry.id);
         const i = list.findIndex((e) => e.id === r.entry.id);
+        // A link that needs no setup any more turns on the add-on that was off only for that.
+        const on = (e: Entry): boolean => e.enabled || (!!e.offers?.setup && !r.entry.offers?.setup && r.entry.enabled);
         save(
           i >= 0
             ? list.map((e) =>
                 e.id === r.entry.id
-                  ? { ...r.entry, enabled: e.enabled, name: e.name, ...(e.owner ? { owner: e.owner } : {}) }
+                  ? { ...r.entry, enabled: on(e), name: e.name, ...(e.owner ? { owner: e.owner } : {}) }
                   : e,
               )
             : list.concat([{ ...r.entry, name: uniqueName(r.entry.name, list), ...(owner ? { owner } : {}) }]),
@@ -325,14 +343,18 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       env.removed?.(id);
       await api.removeSource(id);
     },
-    move(id: string, by: -1 | 1) {
-      const list = store.getState().entries.slice();
-      const i = list.findIndex((e) => e.id === id),
-        j = i + by;
-      if (i < 0 || j < 0 || j >= list.length) return;
-      const [e] = list.splice(i, 1);
-      list.splice(j, 0, e!);
-      orders = { ...orders, [profile]: list.map((x) => x.id) };
+    move(id: string, to: number) {
+      const list = store.getState().entries;
+      const plays = list.filter(playable);
+      const i = plays.findIndex((e) => e.id === id);
+      const j = Math.max(0, Math.min(plays.length - 1, Math.round(to)));
+      if (i < 0 || i === j) return;
+      const [e] = plays.splice(i, 1);
+      plays.splice(j, 0, e!);
+      // The playable ones take the playable slots in their new order; extras stay where they were.
+      let k = 0;
+      const next = list.map((x) => (playable(x) ? plays[k++]! : x));
+      orders = { ...orders, [profile]: next.map((x) => x.id) };
       void kv.set(ORDER_KEY, orders).catch(() => undefined);
       show();
     },
@@ -378,7 +400,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       }
     },
     async enabled() {
-      const list = store.getState().entries.filter((e) => e.enabled);
+      const list = store.getState().entries.filter((e) => e.enabled && playable(e));
       const hide = !!env.hideAdult?.();
       const out = await Promise.all(
         list.map(async (e) => {
@@ -389,8 +411,15 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       return out.filter((s): s is Source => !!s);
     },
     async withAddons() {
-      const on = store.getState().builtins.filter((b) => b.enabled);
-      const extra = await Promise.all(on.map((b) => open(b).catch(() => undefined)));
+      const subs = store.getState().entries.filter((e) => e.enabled && !playable(e) && e.offers?.subtitles);
+      const on = subs.concat(store.getState().builtins.filter((b) => b.enabled));
+      const hide = !!env.hideAdult?.();
+      const extra = await Promise.all(
+        on.map(async (b) => {
+          const s = await open(b).catch(() => undefined);
+          return s && hide && s.adult && (await s.adult().catch(() => false)) ? undefined : s;
+        }),
+      );
       return (await (store as SourcesStore).enabled()).concat(extra.filter((s): s is Source => !!s));
     },
     startSync() {

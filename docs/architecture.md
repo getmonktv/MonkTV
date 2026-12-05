@@ -60,7 +60,10 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
 
 ## Data and flows
 
-- **Sources**: one ordered list in kv; the app never sees a credential (`platform.secrets`). Adding never fetches a link
+- **Sources**: one ordered list in kv; the app never sees a credential (`platform.secrets`). What each gives
+  (`SourceEntry.offers`: set by the probe, filled once at load for older entries) splits it, never its kind: those with
+  video are the Play order (`sources.enabled()`: Play, Live TV, Search), the rest are Extras (subtitles, Home rows);
+  `withAddons()` adds the subtitle extras and the built-ins. Adding never fetches a link
   that may be a stream. Each source syncs every 24 h (a failure after 1 h); at start one that synced before waits 6 min
   (as ARVIO), so stored lists show and the start stays light. Sync runs in-thread with streaming parsers that yield,
   only while nothing plays: bodies in chunks of at most 16 KB, JSON lists cut into items for the native `JSON.parse`,
@@ -121,6 +124,9 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   wait for a glide: lists move focus by position, and pages scroll as a whole.
 - **Images** draw through `platform`'s `Picture` (expo-image on native, `<img>` on the DOM). iOS draws images as they
   are: expo-image's downscaling runs on the main thread at every load.
+- **Ordered lists** (Play order, Home rows) are a `ReorderList`, numbered and moved in place: OK held carries a row,
+  OK or Back drops it; on touch the number drags at once and a held row follows the finger (`Platform.useDragY`). One
+  write per drop. The item's page has "Order · n of N" for remotes without a held OK.
 - **Forms** are full-screen pages; `KeyboardAvoidingView` wraps the form and the layer. Phone touch targets: 44 pt.
 - Shells call `configure({ tmdbKey, trakt, simklClientId, version, … })` before mounting `App`. Keys come from the
   repo-root `.env.local` (Vite `define`; Metro `EXPO_PUBLIC_*`), never printed. The web target also takes
