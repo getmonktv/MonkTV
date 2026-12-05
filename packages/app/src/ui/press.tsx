@@ -41,7 +41,9 @@ export interface Measurable {
   ): void;
 }
 /** A scrolling page that brings the node the remote focuses into view (ScrollPage provides it). */
-export const RevealContext = createContext<((node: Measurable) => void) | undefined>(undefined);
+/** Brings a focused node into view; `at`: where its middle goes, as a share of the view's height (default the middle;
+ *  a TV's text field goes higher, above the on-screen keyboard). */
+export const RevealContext = createContext<((node: Measurable, at?: number) => void) | undefined>(undefined);
 
 /** Moves focus to `key` unless something that still exists has it (the menu, or what the user reached meanwhile). */
 export function focusIfLost(key: string, container?: string): void {

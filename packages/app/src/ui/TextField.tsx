@@ -150,9 +150,10 @@ export function TextField(p: TextFieldProps): ReactElement {
           style={st.input}
           onFocus={() => {
             set(true);
-            // A field reached by touch or by Return comes into view too, not only one the remote focuses.
+            // A field reached by touch or by Return comes into view too, not only one the remote focuses. On a TV the
+            // on-screen keyboard takes the lower third (webOS, Tizen): the field goes to the upper part.
             const node = ref.current as Measurable | null;
-            if (reveal && node) reveal(node);
+            if (reveal && node) reveal(node, u.tv ? 0.3 : 0.5);
           }}
           onBlur={() => set(false)}
           onSubmitEditing={() => {

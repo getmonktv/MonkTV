@@ -105,7 +105,7 @@ export function ScrollPage({
     [],
   );
   const reveal = useCallback(
-    (node: Measurable) => {
+    (node: Measurable, at = 0.5) => {
       if (!height.current || !body.current) {
         pending.current = node;
         return;
@@ -114,7 +114,10 @@ export function ScrollPage({
         body.current,
         (_x, top, _w, h) => {
           const fits = keepTop && top + h + pad <= height.current;
-          scroll.current?.scrollTo({ y: fits ? 0 : Math.max(0, top + h / 2 - height.current / 2), animated: glides() });
+          scroll.current?.scrollTo({
+            y: fits ? 0 : Math.max(0, top + h / 2 - height.current * at),
+            animated: glides(),
+          });
         },
         () => undefined,
       );
