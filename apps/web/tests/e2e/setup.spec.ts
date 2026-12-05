@@ -131,3 +131,34 @@ test.describe('guided setup', () => {
     await expect(page.getByTestId('home-play')).toBeVisible();
   });
 });
+
+test.describe('phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'it-IT' });
+
+  test('G4. @phone "Who\'s watching?" on a phone: Add profile\'s label shows whole, never cut', async ({ page }) => {
+    await openApp(page, '/?look=apple', { setup: true });
+    const add = page.getByTestId('profile-add');
+    await expect(add).toContainText('Aggiungi profilo');
+    const cut = await add.evaluate((e) =>
+      [...e.querySelectorAll('div')].some((d) => d.childElementCount === 0 && d.scrollWidth > d.clientWidth + 1),
+    );
+    expect(cut).toBe(false);
+    await shot(page, 'G4-phone-picker');
+    // New profile with the room a keyboard leaves: the dialog stays on screen and scrolls; no keyboard opens by itself.
+    await add.click();
+    await expect(page.getByTestId('profile-maker')).toBeVisible();
+    await expect(page.getByTestId('profile-maker-name')).not.toBeFocused();
+    await page.setViewportSize({ width: 390, height: 480 });
+    await page.waitForTimeout(400);
+    await shot(page, 'G4-phone-maker-short');
+    // The title at the top and the panel within the screen; Create is reached by scrolling the panel.
+    const title = (await page.getByText('Nuovo profilo').boundingBox())!;
+    expect(title.y).toBeGreaterThanOrEqual(0);
+    await page.getByTestId('profile-maker-ok').scrollIntoViewIfNeeded();
+    const ok = (await page.getByTestId('profile-maker-ok').boundingBox())!;
+    expect(ok.y + ok.height).toBeLessThanOrEqual(481);
+    await page.getByTestId('profile-maker-name').fill('Io');
+    await page.getByTestId('profile-maker-ok').click();
+    await expect(page.getByTestId('setup-sources')).toBeVisible();
+  });
+});

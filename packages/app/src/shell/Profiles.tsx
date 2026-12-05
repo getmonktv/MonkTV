@@ -120,7 +120,6 @@ export function ProfileMaker({ onClose, onMade }: { onClose(): void; onMade(p: P
           setName(v);
           setError(undefined);
         }}
-        autoFocus
         returnKeyType="done"
         focusKey="profile-maker-name"
         testID="profile-maker-name"
@@ -299,7 +298,7 @@ export function ProfilePicker(): ReactElement {
                   <Icon name="lock" size={u.stacked ? 16 : u.px(28)} color={color.ash} />
                 </View>
               ) : null}
-              <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>
+              <Text variant="heading" numberOfLines={2} style={{ flexShrink: 1, textAlign: 'center' }}>
                 {profileName(p, t.main)}
               </Text>
             </View>
@@ -332,7 +331,12 @@ export function ProfilePicker(): ReactElement {
             >
               <Icon name="plus" size={Math.round(side * 0.36)} color={color.ash} />
             </View>
-            <Text variant="heading" tone="ash" numberOfLines={1} style={{ marginTop: u.stacked ? 10 : u.px(20) }}>
+            <Text
+              variant="heading"
+              tone="ash"
+              numberOfLines={2}
+              style={{ marginTop: u.stacked ? 10 : u.px(20), textAlign: 'center' }}
+            >
               {t.add}
             </Text>
           </Focusable>

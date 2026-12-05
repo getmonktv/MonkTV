@@ -26,6 +26,7 @@ import { MotionView, sheetEnd, useFrom } from './motion';
 import { Pressable } from './press';
 import { dim, fade, motion, panelLight, scheme, themed, useChrome, useUi, veil } from './theme';
 import { Text } from './Text';
+import { ScrollPage } from './ScrollPage';
 
 const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 
@@ -245,13 +246,15 @@ function DialogBody(p: OverlayProps): ReactElement {
       {...(p.testID ? { testID: p.testID } : {})}
     >
       <FocusContext.Provider value={focusKey}>
-        <MotionView ref={ref} style={[st.dialog, enter as object]}>
+        {/* At most the room it has (above the keyboard too): what does not fit scrolls, never under the keyboard. */}
+        <MotionView ref={ref} style={[st.dialog, { flexShrink: 1, maxHeight: '100%' }, enter as object]}>
           <Surface
             fill={c.colors.sheet}
             scheme={scheme()}
             tint={fade(PANEL_TINT)}
             style={[
               {
+                flexShrink: 1,
                 borderRadius: c.dialogRadius,
                 padding: c.idiom === 'material' ? 24 : u.stacked ? 20 : u.px(48),
               },
@@ -263,7 +266,7 @@ function DialogBody(p: OverlayProps): ReactElement {
                 {p.title}
               </Text>
             ) : null}
-            {p.children}
+            <ScrollPage fit>{p.children}</ScrollPage>
           </Surface>
         </MotionView>
       </FocusContext.Provider>
