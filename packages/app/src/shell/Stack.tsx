@@ -18,7 +18,7 @@ import { View } from 'react-native';
 import type { Look } from '@monktv/platform/types';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform } from '../platform';
-import { nav, PushedContext, type NavEntry } from '../nav';
+import { EntryContext, nav, PushedContext, type NavEntry } from '../nav';
 import { MotionView, enterOf, useFrom } from '../ui/motion';
 import { PageGlow } from '../ui/Glow';
 import { color, useUi } from '../ui/theme';
@@ -145,9 +145,11 @@ export const Stack = memo(function Stack({
                   <PageGlow />
                 )}
                 <PushedContext.Provider value={e.key !== stack[0]!.key}>
-                  <Suspense fallback={null}>
-                    <ScreenSlot route={route} entry={e} top={isTop && shown} />
-                  </Suspense>
+                  <EntryContext.Provider value={e.key}>
+                    <Suspense fallback={null}>
+                      <ScreenSlot route={route} entry={e} top={isTop && shown} />
+                    </Suspense>
+                  </EntryContext.Provider>
                 </PushedContext.Provider>
                 {!isTop && peek ? (
                   <MotionView style={[FILL, { backgroundColor: '#000', pointerEvents: 'none' }, pan.shade as object]} />

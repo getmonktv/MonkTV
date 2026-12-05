@@ -42,6 +42,7 @@ export function Page({
           <View style={{ flex: 1, paddingBottom: frame.bottom }}>{children}</View>
         ) : (
           <ScrollPage
+            keep="page"
             contentStyle={[column, { paddingTop: u.stacked ? 8 : u.px(16), paddingBottom: frame.bottom + 24 }]}
           >
             {children}

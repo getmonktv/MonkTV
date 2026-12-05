@@ -1,8 +1,8 @@
 // A vertical page that brings the control the remote focuses to its middle (a click never scrolls it). It keeps room
 // for the focus ring (and a focused control's lift) on every side, which the scroll view would otherwise clip: a
 // page's content is inset by at least that room, `fit` (a sheet, sized to its content up to the room it has) draws
-// past its box by it.
-import { useCallback, useRef, type ReactElement, type ReactNode } from 'react';
+// past its box by it. A page with `keep` comes back where the finger left it when the shell remounts it (a theme change).
+import { useCallback, useContext, useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -10,8 +10,11 @@ import {
   type HostInstance,
   type ScrollViewInstance,
   type StyleProp,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type ViewStyle,
 } from 'react-native';
+import { EntryContext } from '../nav';
 import { RevealContext, type Measurable } from './press';
 import { useUi, type Ui } from './theme';
 
@@ -22,20 +25,38 @@ export function RingSpace(): ReactElement {
   return <View style={{ height: ringRoom(useUi()) }} />;
 }
 
+/** Where the `keep` pages were, by nav entry and id. */
+const offsets = new Map<string, number>();
+
 export function ScrollPage({
   children,
   contentStyle,
   style,
   fit,
+  keep,
   testID,
 }: {
   children: ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
   style?: StyleProp<ViewStyle>;
   fit?: boolean;
+  /** The page's id in its screen: its offset outlives a remount of the screen (the shell remounts every screen when
+   *  the theme changes, as a switch on that very page does), not the screen's entry (a page opened again starts at
+   *  the top). */
+  keep?: string;
   testID?: string;
 }): ReactElement {
   const u = useUi();
+  const entry = useContext(EntryContext);
+  const id = keep === undefined ? undefined : `${entry}:${keep}`;
+  const start = useRef(id ? (offsets.get(id) ?? 0) : 0).current;
+  // contentOffset places it before the first frame on iOS and Android; the web has no such prop.
+  useLayoutEffect(() => {
+    if (start) scroll.current?.scrollTo({ y: start, animated: false });
+  }, []);
+  const note = id
+    ? (e: NativeSyntheticEvent<NativeScrollEvent>) => offsets.set(id, e.nativeEvent.contentOffset.y)
+    : undefined;
   const pad = ringRoom(u);
   const scroll = useRef<ScrollViewInstance>(null);
   const body = useRef<HostInstance>(null);
@@ -60,6 +81,15 @@ export function ScrollPage({
       ref={scroll}
       style={[fit ? { flexGrow: 0, flexShrink: 1, margin: -pad } : { flex: 1 }, style]}
       testID={testID}
+      {...(note
+        ? {
+            onScroll: note,
+            onScrollEndDrag: note,
+            onMomentumScrollEnd: note,
+            scrollEventThrottle: 100,
+            ...(start ? { contentOffset: { x: 0, y: start } } : {}),
+          }
+        : {})}
       // A tap on a button while the keyboard is open presses it, instead of only closing the keyboard.
       keyboardShouldPersistTaps="handled"
       onLayout={(e) => {

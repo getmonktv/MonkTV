@@ -351,6 +351,7 @@ function WideRoot({
             <View ref={pane.ref} style={{ flex: 1 }}>
               <ScrollPage
                 key={section}
+                keep={section}
                 contentStyle={{
                   paddingLeft: u.px(56),
                   paddingRight: u.gutter,

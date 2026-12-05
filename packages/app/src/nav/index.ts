@@ -32,6 +32,8 @@ export function useTop(): NavEntry {
 /** Set by the stack that draws a screen: whether its entry sits above the root of its own stack. A hidden tab's pages
  *  keep their answer when another section's stack changes (the shown stack's length would not). */
 export const PushedContext = createContext(false);
+/** The key of the nav entry whose screen this is (0 outside a stack): it outlives the screen's remounts. */
+export const EntryContext = createContext(0);
 export function usePushed(): boolean {
   return useContext(PushedContext);
 }
