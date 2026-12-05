@@ -353,7 +353,8 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
 - **Motion**: one kit (`platform.animation`: CSS on the DOM, `Animated` with the native driver on native). Only
   opacity and transform, 300 ms or less, enter-only (popping and closing are instant, nothing waits on an animation);
   off on `lowEnd` and with Animations off in Settings; reduced motion keeps fades of 200 ms or less, with no movement
-  and no pulse. Skeletons pulse in the content's final places.
+  and no pulse. Skeletons pulse in the content's final places. On native a value already at its target is never set or
+  animated again: Fabric re-renders an animated view each time a native animation ends.
 - **Chrome per device** (`look.idiom`): on an iPhone (`look.systemTabs`) the system draws the tab bar: platform
   `Tabs` is react-native-screens' `Tabs.Host` (a UITabBarController; Liquid Glass on iOS 26, minimized while the
   content scrolls down, Search as the system's search tab; the classic bar before iOS 26). Each tab gets its own safe

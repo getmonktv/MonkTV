@@ -65,42 +65,57 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
       }
       return a;
     },
+    // A value that is already where it should be is never set or animated again: on Fabric every native animation that
+    // ends, and every setValue, re-renders its component (React Native syncs the props back), so a card that mounts
+    // with its rest values, or a kept page shown again (its effects run again), would cost a commit per value.
     useTo(to, ms) {
-      const r = useRef<{ v: Values; style: unknown } | null>(null);
+      const r = useRef<{ v: Values; style: unknown; at: Partial<Record<K, number>> } | null>(null);
       if (!r.current) {
         const v: Values = {};
-        for (const k of KEYS) if (to[k] !== undefined) v[k] = new Animated.Value(to[k] as number);
-        r.current = { v, style: styleOf(v) };
+        const at: Partial<Record<K, number>> = {};
+        for (const k of KEYS) if (to[k] !== undefined) v[k] = new Animated.Value((at[k] = to[k] as number));
+        r.current = { v, style: styleOf(v), at };
       }
       useEffect(() => {
+        const cur = r.current!;
         const runs: Animated.CompositeAnimation[] = [];
+        const moving: [K, number][] = [];
         for (const k of KEYS) {
-          const v = r.current!.v[k];
+          const v = cur.v[k];
           const target = to[k];
-          if (!v || target === undefined) continue;
-          if (!on() || (reduced && k !== 'opacity')) v.setValue(target);
-          else runs.push(timing(v, target, ms, MOVE));
+          if (!v || target === undefined || cur.at[k] === target) continue;
+          if (!on() || (reduced && k !== 'opacity')) {
+            v.setValue(target);
+            cur.at[k] = target;
+          } else {
+            runs.push(timing(v, target, ms, MOVE));
+            // Somewhere on the way until it ends: stopped half way, the next effect takes it on.
+            delete cur.at[k];
+            moving.push([k, target]);
+          }
         }
         if (!runs.length) return undefined;
         const a = Animated.parallel(runs);
-        a.start();
+        a.start(({ finished }) => {
+          if (finished) for (const [k, target] of moving) cur.at[k] = target;
+        });
         return () => a.stop();
       }, [to.opacity, to.x, to.y, to.scale, ms]);
       return r.current.style;
     },
     useFrom(from, ms, delay = 0) {
-      const r = useRef<{ v: Values; style: unknown } | null>(null);
+      const r = useRef<{ v: Values; style: unknown; done: boolean } | null>(null);
       // The values start at `from` once, on the first render that asks: an effect that runs again (a hidden page
-      // shown again) eases from where they are, which is rest.
+      // shown again) eases from where they are to rest, or does nothing once they have reached it.
       if (!r.current && from && on()) {
         const v: Values = {};
         for (const k of KEYS) if (from[k] !== undefined) v[k] = new Animated.Value(from[k] as number);
-        r.current = { v, style: styleOf(v) };
+        r.current = { v, style: styleOf(v), done: false };
       }
       const made = !!r.current;
       useEffect(() => {
         const cur = r.current;
-        if (!cur) return undefined;
+        if (!cur || cur.done) return undefined;
         const runs: Animated.CompositeAnimation[] = [];
         for (const k of KEYS) {
           const v = cur.v[k];
@@ -109,7 +124,9 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
           else runs.push(timing(v, REST[k], reduced ? Math.min(ms, 200) : ms, ENTER, delay));
         }
         const a = Animated.parallel(runs);
-        a.start();
+        a.start(({ finished }) => {
+          if (finished) cur.done = true;
+        });
         return () => a.stop();
       }, [made]);
       return r.current?.style;
