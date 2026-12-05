@@ -46,7 +46,8 @@ const NATIVE_MARK = [
   ['expo-splash-screen', /ExpoSplashScreen/],
   ['expo-speech-recognition', /ExpoSpeechRecognition/],
 ];
-// Trailers: phones and tablets extract the stream, else use YouTube's player in a WebView; TV builds only extract.
+// Trailers: every native build extracts the stream; only store builds (MONKTV_TRAILER_EMBED=1, never exported here)
+// use YouTube's player in a WebView instead, so the exports carry no WebView.
 const WEBVIEW = [['react-native-webview', /RNCWebView/]];
 const EXTRACT = [['trailer extraction', /youtubei\/v1\/player/]];
 const TRAILERS = [...WEBVIEW, ...EXTRACT];
@@ -120,10 +121,9 @@ for (const t of Object.keys(MARK)) {
   } else console.log(`ok   app ${t}: ${files.length} chunks, no other target's code`);
 }
 
-// The native bundles (apps/native: pnpm native:export): no web engines, no DOM storage, no TV web APIs. Phones and
-// tablets carry the trailer extraction and the WebView; the TV builds (dist/tv: Android TV and Apple TV) only the
-// extraction, since they link no WebView (Android TV's installs on phones too); Apple TV's trailers play in expo-video. Only Android TV types forms on a phone and publishes to the
-// launcher's Watch Next row.
+// The native bundles (apps/native: pnpm native:export): no web engines, no DOM storage, no TV web APIs. Every one
+// carries the trailer extraction and none the WebView (only store builds have it); Apple TV's trailers play in
+// expo-video. Only Android TV types forms on a phone and publishes to the launcher's Watch Next row.
 const NATIVE_DIST = resolve(root, 'apps/native/dist');
 const NATIVE_DENY = [
   ['hls.js', /hls\.js/],
@@ -160,13 +160,14 @@ if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
     const tvos = name === 'tvos';
     const own = [
       ...(tvos ? NATIVE_MARK.filter((m) => !SPEECH.includes(m)) : NATIVE_MARK),
-      ...(tv ? [...PHONE_INPUT, ...LAUNCHER, ...EXTRACT] : tvos ? EXTRACT : [...TRAILERS, ...GESTURES]),
+      ...(tv ? [...PHONE_INPUT, ...LAUNCHER, ...EXTRACT] : tvos ? EXTRACT : [...EXTRACT, ...GESTURES]),
       ...(name === 'ios' ? APPLE : tvos ? APPLE.filter(([l]) => l === 'expo-video') : []),
     ];
     const deny = [
       ...NATIVE_DENY,
       ...(name === 'ios' ? [] : tvos ? APPLE.filter(([l]) => l !== 'expo-video') : APPLE),
-      ...(tv || tvos ? [...WEBVIEW, ...GESTURES] : []),
+      ...WEBVIEW,
+      ...(tv || tvos ? GESTURES : []),
       ...(tv ? [] : [...PHONE_INPUT, ...LAUNCHER]),
       ...(tvos ? SPEECH : []),
     ];
