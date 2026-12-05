@@ -45,6 +45,9 @@ Only these rules are fixed. Code, architecture, libraries, tools and UI can all 
 - `docs/architecture.md`: where code lives, how platforms are picked, the mechanisms and the traps. Read before changing
   a package, the player or a source.
 - `docs/design.md`: how every screen looks and behaves. Read before any UI change.
+- `docs/platforms.md`: each ecosystem's own conventions (iOS, Android, Apple TV, Android TV, Fire TV, Tizen, webOS,
+  VIDAA, desktop, web: back, exit, long press and menus, haptics, focus, safe areas). Read before any interaction
+  change; research a new question once and add the answer there.
 - `docs/handoff.md`: what each platform has verified, what was never run on a device, how to build, open decisions.
 - `docs/decisions.md`: the owners' product decisions and plans for later (monetization, account, GitHub). Read before
   proposing anything about pricing, servers or distribution; add every new decision there.

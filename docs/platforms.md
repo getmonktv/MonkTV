@@ -1,0 +1,427 @@
+# Platforms: how each ecosystem expects an app to behave
+
+Read before any UI or interaction change. `docs/design.md` says what MonkTV looks like everywhere. This page says how
+each device's own conventions bend it, so the app feels native on each one (owner, Dec 2026: "every device must fit its
+own ecosystem"). It was researched once from the official guidelines (sources inline); add to it instead of
+researching again. Platforms are picked by `platform.look` and the chrome idioms (docs/architecture.md), never by
+`if (ios)` in screens.
+
+## Decisions that differ by ecosystem
+
+| | iPhone / iPad | Android phone / tablet | Apple TV | Android TV / Google TV | Fire TV / Vega | Tizen / webOS / VIDAA | Desktop / web |
+|---|---|---|---|---|---|---|---|
+| Back | Edge swipe (iOS 26: content swipe); ‹ in the bar | System back with predictive back | Menu: the **parent** screen; top level → Home Screen | Previous page; from a row → the menu first | Previous page | Return/Back: previous page | History: browser Back, Alt+←, ⌘[, mouse back; Esc closes the top layer first |
+| Exit from Home | System | System | Menu leaves | **No exit confirmation** (Google) | Confirmation allowed | **Confirmation required** (Samsung, LG): only Yes exits | Window close |
+| Options on an item | Long press: item shrinks then lifts into a preview, background dims, **impact haptic**, context menu beside it | Long press: ripple, `LONG_PRESS` haptic, bottom sheet (anchored menu on tablets) | Press and hold → context menu | Held Select / OK → options | Menu key → options | Held OK, colour keys optional | Right-click, Ctrl-click, menu key |
+| Haptics | selection / impact / notification, by meaning only | `performHapticFeedback` constants | — | — | — | — | — |
+| Focus | Touch, no focus | Touch, no focus | System focus: grows, shadow, parallax; never moved for the user | Scale 1.1 + outline/glow, never colour alone | Draw it yourself (border/scale); High Contrast | One clear style; webOS pointer: hover moves focus, ring hidden while the pointer shows | `:focus-visible` only; hover tints, never moves focus |
+| Safe area | Insets | Edge-to-edge + insets | 60 pt top/bottom, 80 pt sides | 48 × 27 dp (5 %) | Central 90 % | ≥ 20 px inside each edge | Window width breakpoints 640 / 1008 |
+| Text min | Body 17 pt (min 11) | 48 dp targets | Body 29 pt (min 23) | M3 TV scale | Body ≥ 14 sp | ≥ 20 px at 1080p, body 24–28 | — |
+| Typing | System keyboard | System keyboard | System keyboard (Continuity) | System IME + voice | System keyboard | IME; keep ⅓ of the screen free below the field | — |
+
+The sections below give each ecosystem's rules and what MonkTV must do there.
+
+## Apple: iOS / iPadOS and tvOS
+
+These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `…/` stands for `https://developer.apple.com/design/human-interface-guidelines/`. Where Apple gives no number, none is written here.
+
+### iOS / iPadOS
+
+**Navigation and bars**
+- **Tab bar.** It holds sections, never actions, and stays visible; only a modal covers it. Search can be its own tab at the trailing end. On iPad the tab bar sits near the top and can turn into a sidebar. (…/tab-bars, …/searching)
+- **Liquid Glass (iOS 26).** The tab bar floats on glass and can shrink while the user scrolls. Glass is only for controls and navigation, never for cards or content. Over bright video or art, use the clear variant with a 35% dimming layer. (…/materials)
+- **Toolbars.** No background or tint of their own: use the scroll edge effect instead. Use the standard Back and Close icons, never the words. Large titles shrink as the page scrolls; titles stay under 15 characters. (…/toolbars)
+- **Back.** A swipe from the left edge, and since iOS 26 a horizontal swipe anywhere in the content. Never use horizontal swipes for anything else on a pushed screen. ([interactiveContentPopGestureRecognizer](https://developer.apple.com/documentation/uikit/uinavigationcontroller/interactivecontentpopgesturerecognizer))
+
+**Long press, context menus and haptics**
+- **Long press opens the context menu.** (…/context-menus)
+  - The item lifts into a preview, the background dims, and the menu sits beside it. The preview keeps its corner shape.
+  - At most about three groups and one level of submenus.
+  - The most used item goes nearest the finger; destructive items go last, in red.
+  - Actions that do not apply are hidden, not greyed out.
+  - Every action is also reachable without the menu.
+  - Either every card everywhere has a context menu, or none does.
+- **Haptics.** Standard controls play their own. Otherwise there are three kinds, each always meaning the same thing. Never use one kind for opposite outcomes, and never add haptics for decoration. (…/playing-haptics)
+  - **Selection:** a value changing (picker ticks, segments).
+  - **Impact** (light, medium, heavy): something snaps into place.
+  - **Notification** (success, warning, error): a task's result.
+
+**Sheets, alerts and controls**
+- **Sheets.** (…/sheets)
+  - Detents: medium (about half) and large. A resizable sheet has a grabber.
+  - Swiping down closes it; if it has unsaved changes, ask first.
+  - Cancel goes top leading and Done top trailing.
+  - One sheet at a time. On iPad, use a centred form sheet.
+  - Video and long multi-step flows use a full-screen modal.
+- **Alerts.** Rare, and never at launch. Buttons have one or two words. A destructive action comes with Cancel, and Cancel is never the default. (…/alerts)
+- **Controls.** Switches only inside list rows. Segmented controls have at most about five segments on iPhone. (…/toggles, …/segmented-controls)
+- **Lists.** A swipe on a row shows its actions; a long press shows more. (…/lists-and-tables)
+- **Search.** Recent searches before typing, suggestions while typing. (…/searching)
+
+**Sizes, text and motion**
+- **Touch targets.** 44×44 pt, never below 28. (…/accessibility)
+- **Text.** Body is 17 pt, never below 11. The sizes:
+
+  | Large Title | Title 1 | Title 2 | Title 3 | Body / Headline | Callout | Subhead | Footnote | Caption 1 / 2 |
+  |---|---|---|---|---|---|---|---|---|
+  | 34 | 28 | 22 | 20 | 17 | 16 | 15 | 13 | 12 / 11 |
+
+  Support Dynamic Type up to at least 200%. (…/typography)
+- **Motion.** Motion has a purpose, stays short and can be interrupted. Nothing animates on frequent actions. Reduce Motion cuts zoom, scale and looping. The default spring is 0.5 s with no bounce. (…/motion)
+
+**Video**
+- Keep the original aspect ratio.
+- Resume without asking.
+- Leaving the player lands on the title page with Resume.
+
+(…/playing-video)
+
+### tvOS
+
+**Focus and layout**
+- **Focus.** (…/focus-and-selection)
+  - The remote moves focus; selecting is a separate press.
+  - Never move focus on the user's behalf, except when the focused item goes away. There is no pointer.
+  - The focused item rises, grows, shows parallax, shines and casts a shadow. Apple gives no scale figure; about 1.1 is the common convention.
+  - Every item has five states: unfocused, focused, pressed, selected and unavailable.
+  - Leave room around items so a focused one covers nothing.
+- **Layout.** (…/layout)
+  - The safe area is 60 pt at the top and bottom and **80 pt** at the sides.
+  - Grids have 40 pt between columns and at least 100 pt between rows.
+  - Item widths for 2–7 columns: 860, 560, 410, 320, 260, 217 pt.
+  - No scroll bars: the page scrolls to keep focus visible, and the next item peeks in.
+  - Artwork runs edge to edge.
+
+**Remote and player**
+- **Siri Remote.** (…/remotes)
+  - Swipe moves, press selects.
+  - Back goes to the **parent** screen; from the top level it goes to the Home Screen.
+  - Play/Pause plays and pauses.
+  - A press and hold opens a context menu.
+  - Never redefine the standard gestures.
+- **Live TV.** The Guide button opens the guide. Page Up/Down pages through it, and changes channel while one plays.
+- **Player.** ([control playback](https://support.apple.com/guide/tv/control-playback-atvb120650e1/tvos))
+  - Resting a finger or pressing Up shows the controls.
+  - Left/Right skips 10 s, and again 10 s more.
+  - Press then swipe scrubs, with 160 px thumbnails.
+  - Subtitles and audio are in the controls; tabs underneath (Info, Episodes) give more.
+
+**Chrome, text and other screens**
+- **Tab bar.** See-through, 68 pt high, 46 pt from the top. It scrolls away on single-view screens. (…/tab-bars)
+- **Glass.** tvOS 26 puts Liquid Glass on navigation, and on buttons and images when they are focused.
+- **Text.** Body is 29 pt, never below 23. The sizes:
+
+  | Title 1 | Title 2 | Title 3 | Headline | Callout | Body | Caption 1 / 2 |
+  |---|---|---|---|---|---|---|
+  | 76 | 57 | 48 | 38 | 31 | 29 | 25 / 23 |
+
+  (…/typography)
+- **Typing.** Use the system keyboard; a nearby iPhone or iPad can type through Continuity Keyboard, so use real text fields with the right content type. (…/virtual-keyboards)
+- **Alerts.** The remote's Back cancels them.
+- **Top Shelf.** A carousel or a row of content, with Play and More Info: what to resume and personal picks, no ads. (…/top-shelf)
+- **Apple's TV app** (the reference).
+  - A sidebar opened with Back or a swipe holds Search, Home, Library and profiles.
+  - Home has a full-screen hero, then rows.
+  - Leaving playback shows the title page with Resume.
+
+### MonkTV must
+
+**iOS / iPadOS**
+1. Native stack and tabs: the edge swipe and the iOS 26 content swipe go back, and the tab bar floats.
+2. The same long-press context menu on every card: a lifting preview, a dimmed background, short, destructive items last.
+3. Haptics only by meaning: selection for pickers and segments, a light impact as a menu or preview opens, success or error for results.
+4. Sheets with medium and large detents, a grabber and swipe down to close; form sheets on iPad.
+5. Touch targets of 44 pt or more, text of 17 pt or more with Dynamic Type, Reduce Motion respected, and short springs (about 0.5 s, no bounce).
+6. Glass only on bars and controls over video, dimmed; never on cards.
+
+**tvOS**
+1. Focus grows with a shadow and parallax. No pointer. Focus never moves without the user, and there is room around every item.
+2. Margins of 60 pt top and bottom and 80 pt at the sides; the grid widths and the 40/100 pt gaps; text of 29 pt or more (never below 23).
+3. Back goes to the parent and, from the top, leaves the app. Play/Pause, the 10 s skips, Guide and Page Up/Down work as listed above.
+4. The system keyboard (Continuity Keyboard). Resume without asking, and leave the player to the title page.
+5. Context menu actions that do not apply are hidden, and each one is also reachable without a long press.
+
+## Android phones and tablets, Android TV / Google TV, Fire TV / Vega OS
+
+M3 component rules come from Material 3. Its pages did not render for the research tool, so check them there before relying on a detail. Rules marked *(observed)* describe Google's and Amazon's own apps, not an official document.
+
+### Android phones and tablets
+- **Navigation.**
+  - Bottom navigation bar with 3–5 destinations under 600 dp ([nav bar](https://m3.material.io/components/navigation-bar/guidelines)).
+  - Navigation rail from 600 dp ([rail](https://m3.material.io/components/navigation-rail/guidelines)).
+  - Top app bar for the title and actions ([top app bar](https://m3.material.io/components/top-app-bar/guidelines)).
+- **Back.** Support the system gesture and predictive back. In a full-screen custom transition:
+  - the leaving page scales from 100% to 90% and the arriving page from 110% to 100%;
+  - both fade at 35% of the gesture, on the curve (0.1, 0.1, 0, 1);
+  - letting go before the commit restores the page;
+  - bottom sheets and search have this built in;
+  - keep touch targets out of the gesture areas.
+
+  [predictive back](https://developer.android.com/design/ui/mobile/guides/patterns/predictive-back)
+- **Edge-to-edge.** Draw behind the system bars and pad with the insets. Android 15 enforces it at target SDK 35. [edge-to-edge](https://developer.android.com/develop/ui/views/layout/edge-to-edge)
+- **Touch.** Targets are at least 48×48 dp ([large controls](https://developer.android.com/guide/topics/ui/accessibility/apps#large-controls)), and every pressable thing gets a bounded ripple (`android_ripple`).
+- **Haptics.** `View.performHapticFeedback(HapticFeedbackConstants.X)`: it needs no permission and follows the user's setting. [haptic feedback](https://developer.android.com/develop/ui/views/haptics/haptic-feedback)
+  - `LONG_PRESS` on a long press.
+  - `CONFIRM` / `REJECT` for a result.
+  - `VIRTUAL_KEY` for keys.
+- **Long press on a card.** The `LONG_PRESS` haptic, then a modal bottom sheet of actions on phones, or an anchored menu on tablets. [bottom sheets](https://m3.material.io/components/bottom-sheets/guidelines), [menus](https://m3.material.io/components/menus/guidelines)
+- **Dialogs.** Only for decisions. Text buttons sit bottom right, with the confirming one last. [dialogs](https://m3.material.io/components/dialogs/guidelines)
+- **Controls.**
+  - Segmented buttons for 2–5 options that stay visible ([segmented buttons](https://m3.material.io/components/segmented-buttons/guidelines)).
+  - Filter chips for filters ([chips](https://m3.material.io/components/chips/guidelines)).
+  - A switch for on/off.
+  - Search: a search bar that expands into a full-screen search view ([search](https://m3.material.io/components/search/guidelines)).
+- **Motion.** Values from [Motion.md](https://github.com/material-components/material-components-android/blob/master/docs/theming/Motion.md).
+
+  | Easing | cubic-bezier |
+  |---|---|
+  | standard | (0.2, 0, 0, 1) |
+  | standard decelerate | (0, 0, 0, 1) |
+  | standard accelerate | (0.3, 0, 1, 1) |
+  | emphasized decelerate (enter) | (0.05, 0.7, 0.1, 1) |
+  | emphasized accelerate (exit) | (0.3, 0, 0.8, 0.15) |
+
+  | M3 Expressive spring | damping / stiffness | used for |
+  |---|---|---|
+  | fast spatial | 0.9 / 1400 | buttons, switches |
+  | default spatial | 0.9 / 700 | sheets |
+  | slow spatial | 0.9 / 300 | full screen |
+  | effects | 1 / 3800, 1600, 800 | opacity and colour |
+
+  Durations run from 50 ms to 1000 ms; larger or longer moves get longer durations.
+
+### Android TV / Google TV
+- **Canvas.** 960×540 dp with 1080p assets. The safe margin is 5%: 48 dp left and right, 27 dp top and bottom. Backgrounds and partly visible rows stay full bleed. [layouts](https://developer.android.com/design/ui/tv/guides/styles/layouts)
+- **D-pad.** [navigation on TV](https://developer.android.com/design/ui/tv/guides/foundations/navigation-on-tv)
+  - Everything is reached in straight lines: rows are vertical, items move horizontally.
+  - Move any control that is hard to reach.
+  - Holding Select may show more options.
+- **Back.** Same page as above.
+  - Back goes to the previous page, finally to the launcher.
+  - With a top or left menu, Back first scrolls to the top or moves focus to the menu.
+  - Never an on-screen Back button.
+  - **No exit confirmation, no loops.**
+  - A deep link behaves as if the user had navigated there, so Back leads to the app's home.
+  - Show Cancel when the only actions are confirm, destructive or purchase.
+- **Focus.**
+  - One focused element at a time.
+  - Scale of 1.025, 1.05 or 1.1, plus an outline or glow (2–32 dp) and colour.
+  - Cards and buttons scale by 1.1 (Compose `focusedScale = 1.1f`), and the grid leaves room for it.
+
+  [focus system](https://developer.android.com/design/ui/tv/guides/styles/focus-system), [CardDefaults](https://developer.android.com/reference/kotlin/androidx/tv/material3/CardDefaults)
+- **Hero.** An immersive list: a 16:9 backdrop of the focused card, a scrim, the subject top right, and details revealed as focus moves ([immersive list](https://developer.android.com/design/ui/tv/guides/components/immersive-list)). Promoted items go in a featured carousel ([featured carousel](https://developer.android.com/design/ui/tv/guides/components/featured-carousel)).
+- **Type.** The M3 type scale. Display only for the main heading; headline for row headings, title for cards. [typography](https://developer.android.com/design/ui/tv/guides/styles/typography)
+- **Text.** The system keyboard, which has a voice key; the remote's microphone opens Assistant or voice input.
+- **Watch Next.** Continue watching goes to the system row with the title id and a deep link only. [Watch Next](https://developer.android.com/training/tv/discovery/watch-next-add-programs)
+- **Reference apps** *(observed)*.
+  - Google TV and YouTube: top tabs and a full-bleed hero; Back from a row goes to the menu.
+  - Prime Video title page: backdrop, Play / Trailer / Watchlist, then episodes and "More like this".
+
+### Fire TV / Vega OS
+- **Layout.**
+  - 1080p (960×540 dp).
+  - Focus and text stay inside the central 90%.
+  - Less saturated, cooler colours.
+  - Body text at least 14 sp (about 28 px at 1080p).
+
+  [design guidelines](https://developer.amazon.com/docs/fire-tv/design-and-user-experience-guidelines.html)
+- **Focus.**
+  - Always obvious; Select shows a short selected state.
+  - Vega draws no focus style of its own, so draw it in `onFocus` / `onBlur` with a border or scale, never colour alone (High Contrast).
+  - Navigation goes to the nearest item. Override it with `nextFocus*`, `TVFocusGuideView` and `hasTVPreferredFocus`.
+
+  [Vega focus](https://developer.amazon.com/docs/vega/latest/focus-management.html)
+- **Keys.** [controller behaviour](https://developer.amazon.com/docs/fire-tv/controller-behavior-guidelines.html)
+  - Home and the microphone are the system's: save state on pause, and pause or mute video while voice search runs.
+  - Menu opens the options; in the player it shows or hides the controls.
+  - Rewind / Fast-forward, and Left / Right while playing, seek.
+- **Back.** Back goes to the previous page or cancels. Amazon allows an exit confirmation on the main screen, which Google forbids. Vega's `BackHandler` exits when no handler returns true. [BackHandler](https://developer.amazon.com/docs/react-native-vega/0.72/backhandler.html)
+- **Text.** The system keyboard opens when a field gets focus.
+- **Reference patterns.** A left global menu with horizontal rows; wide lists wrap from the end back to the first item; on the details page the actions sit under the description, with related content beside them.
+
+### MonkTV must
+1. **Phones.**
+   - A bottom bar with 3–5 destinations; a rail from 600 dp.
+   - Edge-to-edge with insets.
+   - 48 dp targets and a ripple on every pressable thing.
+2. **Long press.** `LONG_PRESS` haptic, then a bottom sheet on phones. On TV, a held OK or Menu opens a centred dialog.
+3. **Predictive back.** 90% / 110% scale on the curve (0.1, 0.1, 0, 1); a gesture dismisses sheets.
+4. **Motion.** M3 tokens only: emphasized decelerate to enter, emphasized accelerate to leave, 200–500 ms, and the 0.9 / 700 spring for sheets.
+5. **TV focus.** A 1.1 scale plus an outline or glow, never colour alone. Grids leave room for the growth.
+6. **TV safe area.** 48 × 27 dp margins with full-bleed backgrounds; body text at least 14 sp.
+7. **TV Back.**
+   - Always the previous page; from a row, focus goes to the menu first.
+   - No on-screen Back button.
+   - **No exit confirmation on Android TV** (Google). Tizen and webOS store rules require one (see the Tizen/webOS section): the exit prompt is per platform.
+8. **Player keys.** Menu shows or hides the controls; Rewind, Fast-forward and Left / Right seek; pause or mute during voice search.
+9. **TV text.** The system keyboard and system voice only.
+10. **Hero / title page.** A 16:9 backdrop with a scrim and the subject top right; details revealed as focus moves; actions under the description.
+11. **Watch Next.** Carries the title id and a deep link only, never a stream URL.
+
+## Smart TVs on the web engine (Tizen, webOS, VIDAA)
+
+### Samsung Tizen
+- **Navigation.** The four directions plus Select reach every feature on the basic remote. Focusable items sit in a grid with no diagonal moves. Focus stops at the first and last item and never wraps. Holding a direction speeds it up. [input methods](https://developer.samsung.com/smarttv/design/input-methods.html)
+- **Focus.** Only one item is focused at a time, with one clear look across the app. Feedback is instant, and a loader shows whenever a load is noticeable. [UX checklist](https://developer.samsung.com/smarttv/design/ux-checklist.html), [design principles](https://developer.samsung.com/smarttv/design/design-principles.html)
+- **Scrolling.** Show a scroll indicator when content overflows. Never put selectable areas at the ends of scrolling lists. [UX checklist](https://developer.samsung.com/smarttv/design/ux-checklist.html)
+- **Disabled controls** look translucent but still take focus. [input methods](https://developer.samsung.com/smarttv/design/input-methods.html)
+- **Keys.** Return 10009, Exit 10182, Red/Green/Yellow/Blue 403–406, arrows 37–40, Enter 13. Arrows, Enter and Return need no registration; register the others with `registerKeyBatch`. Colour keys have no required role. [remote control](https://developer.samsung.com/smarttv/develop/guides/user-interaction/remote-control.html)
+- **Long press.** Holding Return on the Smart Remote is Exit. Holding Rewind or Fast-forward on the basic remote is Previous or Next. Never register a long press of Return or Exit: it force-closes the app. [terminating applications](https://developer.samsung.com/smarttv/develop/guides/fundamentals/terminating-applications.html)
+- **Return and exit (store policy).** On an inner page, Return goes back one page. On the home page, Return opens an exit confirmation drawn in HTML, and only "Yes" calls `tizen.application.getCurrentApplication().exit()`.
+- **Background.** `hide()` keeps the app in memory. On `visibilitychange`, pause playback; on resume, check that logins and links still work. [multitasking](https://developer.samsung.com/smarttv/develop/guides/fundamentals/multitasking.html)
+- **Resolution.** Design at 1920×1080; 1280×720 works through the viewport meta tag. Published apps are 16:9. [screen resolution](https://developer.samsung.com/smarttv/develop/guides/fundamentals/managing-screen-resolution.html)
+- **Text input.** Focusing an input opens the IME, and Enter opens it too. Back closes it, and from 2020 models so does Up at the top row. Its action key reads Done, or Go inside a form, or a search icon for `type=search`. [keyboard / IME](https://developer.samsung.com/smarttv/develop/guides/user-interaction/keyboardime.html)
+- **Mouse.** Give on-screen Return and Exit buttons. A click outside an overlay closes it. Horizontal lists get arrow buttons for the pointer, dimmed at the ends. [input methods](https://developer.samsung.com/smarttv/design/input-methods.html)
+- **Chromium by year.** 2017 M47, 2018 M56, 2019 M63, 2020 M69, 2021 M76, 2022 M85, 2023 M94, 2024 M108, 2025 M120, 2026 M130. 2016 is WebKit. [web engine](https://developer.samsung.com/smarttv/develop/specifications/web-engine-specifications.html)
+
+### LG webOS
+- **Two modes.** The Magic Remote pointer is the main mode. An arrow key switches to 5-way and hides the pointer; shaking the remote brings it back. Apps must work fully in 5-way. [Magic Remote](https://webostv.developer.lge.com/develop/guides/magic-remote)
+- **Pointer visibility.** `cursorStateChange` (`event.detail.visibility`, webOS 2+); keys 1536/1537 on webOS 1. When the Launcher or Settings opens over the app, the window gets `blur` and pointer events stop. [system UI visibility](https://webostv.developer.lge.com/develop/guides/system-ui-visibility)
+- **Self-checklist.**
+  - Every screen works with the arrows, OK and Back.
+  - Every object shows a selection effect.
+  - The wheel scrolls what is under the pointer.
+  - Holding an arrow speeds up the list.
+  - Loading has a visual cue.
+
+  [self-checklist](https://webostv.developer.lge.com/distribute/app-self-checklist)
+- **Keys.** OK 13, Back 461, colour keys 403–406, Play 415, Pause 19, FF 417, Rewind 412, Stop 413. Holding Back exits to Home.
+- **Back.**
+  - Back goes to the previous page.
+  - **On the entry page, webOS 6+:** use `webOS.platformBack()` for the system exit popup, or draw your own popup and call `window.close()`.
+  - **webOS 5 and older:** Back goes to the Home launcher.
+  - **Handling 461 yourself:** set `"disableBackHistoryAPI": true`.
+  - **No close button:** apps may not draw one.
+
+  Check the current self-checklist before submitting: for webOS 23–25 it says Back on the entry page must show Home. [back button](https://webostv.developer.lge.com/develop/guides/back-button)
+- **Lifecycle.** `visibilitychange` with `document.hidden` means suspended. `webOSRelaunch` fires when a running app is launched again. [app lifecycle](https://webostv.developer.lge.com/develop/guides/app-lifecycle-management)
+- **Sizes.**
+  - 1920×1080 by default; `"resolution": "1280x720"` in appinfo.json for 720p.
+  - Keep text and controls 20 px inside each edge.
+  - Text at least 20 px at 1080p.
+  - Button images at least 75×75.
+
+  [resolution](https://webostv.developer.lge.com/develop/specifications/app-resolution), [overscan](https://webostv.developer.lge.com/develop/guides/overscan)
+- **Keyboard.** Full width and a third of the height: keep a third of the screen free below each field. It cannot be turned off. [virtual keyboard](https://webostv.developer.lge.com/develop/guides/virtual-keyboard)
+- **Theme.** Dark by default. [color](https://webostv.developer.lge.com/develop/guides/color)
+- **Chromium by version.** webOS 3 (2016–17) 38, webOS 4 (2018–19) 53, webOS 5 (2020) 68, webOS 6 (2021) 79, webOS 22 87, webOS 23 94, webOS 24 108, webOS 25 120, webOS 26 132. [web engine](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine)
+
+### Hisense VIDAA
+No official documentation could be read; the store takes only partners' hosted HTTPS apps. The notes below come from community ports and are unverified ([stremio-vidaa-tv](https://github.com/NoobyGains/stremio-vidaa-tv), [vidaa-edge](https://github.com/weinzii/vidaa-edge)).
+- **Exit.** `window.close()` does nothing; use `Hisense_Exit()`.
+- **Engine.** VIDAA U6 runs Chromium 88; newer firmware runs ≥96.
+- **Viewport.** Some firmware reports a 720p viewport, so scale the layout.
+- **Input modes.** The built-in browser shows a mouse cursor; a home-screen tile gets D-pad focus. Support both.
+- **On-screen keyboard.** It drops input on some firmware: search after a pause or on OK.
+- **Keys.** Back is Backspace 8 (some remotes send Escape 27); CH± is 427/428. These codes are in `packages/platform/src/dom/keys-vidaa.ts`, taken from community ports and never checked on a TV.
+
+### MonkTV must
+1. Run on the arrows, OK and Back alone everywhere; colour keys stay optional shortcuts.
+2. Give every focusable thing one focus style. Focus stops at row ends without wrapping, and holding a key speeds it up.
+3. **With a pointer** (webOS, the VIDAA browser, a Tizen mouse):
+   - hover moves focus, a click is OK, and the wheel scrolls rows;
+   - hide the focus ring while the pointer shows (`cursorStateChange`) and bring it back on the next key;
+   - rows get dimmed arrow buttons while the pointer is visible.
+4. **Back** goes back one step. On Home, Back opens our own exit dialog, and only Yes exits: `tizen…exit()`, `window.close()` on webOS, `Hisense_Exit()` on VIDAA. Never take a long press of Back or Exit; never draw a close button.
+5. **Hidden app** (`visibilitychange`): pause and close the stream (also our one-stream rule). On return, check that links still work.
+6. **Layout:**
+   - 1920×1080, scaled to 1280×720 by the viewport;
+   - everything at least 20 px inside the edges;
+   - text at least 20 px, body about 24–28 px;
+   - focus targets at least 75 px.
+7. **Text fields:** keep a third of the screen free below each one, search after a pause or on Done, and use `type="search"`.
+8. **Oldest engine:** Chromium 68 on webOS and Tizen. Animate only transform and opacity, and keep rows virtualised.
+9. **Look:** a dark theme, a loader on every visible wait, and a 16:9 frame.
+
+## Desktop (macOS, Windows) and web browsers
+
+`…/` = https://developer.apple.com/design/human-interface-guidelines/.
+
+### macOS
+
+- **Full screen**: the system's own, from the green button, View › Enter Full Screen and Control‑Command‑F. (…/going-full-screen)
+- **Menu bar**:
+  - lists every command, including those in context menus;
+  - Settings… goes in the app menu with Command‑,;
+  - a View menu holds full screen and the sidebar toggle.
+  - (…/the-menu-bar)
+- **Context menus**:
+  - open on secondary click or Control‑click;
+  - every action also exists in the main UI;
+  - actions that don't apply are hidden, not dimmed;
+  - no keyboard shortcuts are shown inside them.
+  - (…/context-menus)
+- **Keys**:
+  - Space plays and pauses video. (…/playing-video)
+  - Command‑W, Command‑Q, Command‑F and Tab/Shift‑Tab keep their usual meaning.
+  - The app's own shortcuts are Command plus a letter. (…/keyboards)
+- **Focus**: a highlight on list and grid items, a ring on fields. Focus never moves without the user. (…/focus-and-selection)
+- **Pointer**:
+  - Hover shows as scale, tint or shadow on large elements, and as tint only where items are packed close together.
+  - Hover-only controls also need a touch path and an entry in the context menu.
+  - Carousels may show buttons for mice without a scroll wheel.
+  - (…/pointing-devices)
+- **Media controls**: the lock screen and Control Center come from MPNowPlayingInfoCenter and MPRemoteCommandCenter. ([docs](https://developer.apple.com/documentation/mediaplayer/mpnowplayinginfocenter))
+
+### Windows
+
+- **Layout**: by window width, in effective pixels. ([breakpoints](https://learn.microsoft.com/en-us/windows/apps/design/layout/screen-sizes-and-breakpoints-for-responsive-design))
+
+  | Size | Width (epx) |
+  |---|---|
+  | Small | < 640 |
+  | Medium | 641–1007 |
+  | Large | ≥ 1008 |
+- **Keyboard**:
+  - Tab moves between groups, and the arrows move inside a list or grid.
+  - Home and End go to the first and last item; Page Up and Page Down move one viewport.
+  - Esc cancels a dialog or menu.
+  - The focus visual shows only for keyboard, gamepad or remote. ([keyboard interactions](https://learn.microsoft.com/en-us/windows/apps/design/input/keyboard-interactions))
+- **Context menus**: right-click or press and hold. Frequent commands also stay visible in the UI. ([menus](https://learn.microsoft.com/en-us/windows/apps/design/controls/menus-and-context-menus))
+- **Mouse**: hover informs, left-click runs the main action, right-click shows commands, and the wheel scrolls. ([mouse](https://learn.microsoft.com/en-us/windows/apps/design/input/mouse-interactions))
+- **Back**: at the top left, or in the title bar when the title bar is custom. ([navigation](https://learn.microsoft.com/en-us/windows/apps/design/basics/navigation-history-and-backwards-navigation))
+- **Title bar**: the system caption buttons stay, so snap layouts still appear (Win+Z, hover on maximise). ([snap](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-snap-layout-menu))
+- **Media controls**: SMTC is automatic only with Windows' MediaPlayer. Any other player must integrate it by hand. ([SMTC](https://learn.microsoft.com/en-us/windows/apps/develop/media-playback/integrate-with-systemmediatransportcontrols))
+
+### Web browsers
+
+- **Focus**: the focus ring shows only on `:focus-visible`. ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/:focus-visible))
+- **Hover**: only inside `@media (hover: hover) and (pointer: fine)`, branching on `pointerType` so touch never sticks in a hover state. ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/hover))
+- **History**: every screen and dialog is a history entry, so browser Back, Alt+Left, Command‑[ and the mouse back button (`MouseEvent.button` 3) all work. ([History API](https://developer.mozilla.org/en-US/docs/Web/API/History_API))
+- **Right-click menu**: the `contextmenu` event, which also covers the keyboard's menu key, on cards and titles only, never on fields or links. ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Element/contextmenu_event))
+- **Single-key shortcuts**: active only inside the player (WCAG 2.1.4). ([WCAG](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html))
+- **Player keys**:
+  - YouTube: Space/K play, J/L ±10 s, ←/→ ±5 s, ↑/↓ volume, M mute, F full screen (Esc leaves), C captions, 0–9 a percentage, Shift+? the list. ([YouTube](https://support.google.com/youtube/answer/7631406))
+  - Netflix: ←/→ ±10 s, S skips the intro. ([Netflix](https://help.netflix.com/en/node/24855))
+- **Full screen and PiP**:
+  - `requestFullscreen()` needs a user gesture, and Esc always leaves.
+  - `requestPictureInPicture()` works on `<video>`; Document PiP is Chromium only. ([Fullscreen](https://developer.mozilla.org/en-US/docs/Web/API/Fullscreen_API), [PiP](https://developer.mozilla.org/en-US/docs/Web/API/Picture-in-Picture_API))
+- **Media Session**: metadata plus play, pause, seekbackward, seekforward, seekto and stop handlers. ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Media_Session_API))
+- **Scrolling**: `scroll-snap-type: … proximity`, never mandatory, and `overscroll-behavior: contain` on rows so a sideways swipe does not go Back. ([MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior))
+- **Preferences**: `prefers-reduced-motion` swaps slides and zooms for fades; `prefers-color-scheme` is followed in Auto.
+
+### MonkTV must
+
+1. **Focus and hover**: keyboard focus only through `:focus-visible`. Mouse hover is a light tint or scale, gated by `(hover: hover) and (pointer: fine)`, and never moves focus. Touch never shows hover.
+2. **Back is one history**. Browser Back, Alt+Left, Command‑[, the mouse back button and the app's own Back all go back.
+   - Esc closes the top dialog, menu, search or full screen first, then acts as Back.
+   - Backspace means Back only outside text fields.
+3. **Card menu**: right-click, Control‑click and the menu key open the same card dialog as a long press or a held OK. Every action in it is also on the title page.
+4. **Player keys**, inside the player only:
+   - Space or K play and pause; ←/→ seek; J/L move 10 s; ↑/↓ change the volume.
+   - M mutes; F or a double-click goes full screen; Esc leaves it.
+   - C turns subtitles on and off; 0–9 jump to a percentage; ? lists the keys.
+   - Each button's tooltip names its key.
+5. **Live channels**: ↑/↓ zap. Each zap fully closes the old stream before opening the new one (one-stream rule).
+6. **Rows**: trackpad, Shift+wheel and arrows; `proximity` snapping at most; `overscroll-behavior: contain`. Arrow buttons that appear on hover for mice without a horizontal wheel are still an open decision, because of gestures-over-buttons.
+7. **Layout**: by window width (< 640 / 641–1007 / ≥ 1008). Narrow windows collapse the side menu, and nothing essential sits at the bottom edge.
+8. **Desktop shell (Qt)**:
+   - native full screen (Control‑Command‑F on macOS, F11 on Windows);
+   - on macOS, a menu bar with Settings… (Command‑,), View › Full Screen, Command‑W and Command‑Q;
+   - on Windows, the system caption buttons (snap layouts).
+   - Not verified:
+     - libmpv bypasses the OS media controls, so the shell must feed MPNowPlayingInfoCenter on macOS and SMTC on Windows itself;
+     - whether Qt WebEngine passes the mouse back button through is untested.
+9. **Web**: Media Session metadata and handlers; PiP and full screen only from a user gesture.
+10. **Reduced motion**: slides and zooms become fades or nothing.
+
