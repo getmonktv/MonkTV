@@ -43,6 +43,8 @@ test('P1. TV keys: Xtream typed on the phone fills the form, Add adds it; the co
   await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
   await press(page, 'ArrowRight', 1, 300);
   await press(page, 'Enter', 1, 600);
+  await expect.poll(() => focusedTestId(page)).toBe('add-kind-link');
+  await press(page, 'ArrowDown', 1, 300);
   await expect.poll(() => focusedTestId(page)).toBe('add-kind-xtream');
   await press(page, 'Enter', 1, 600);
   await expect(page.getByTestId('settings-form')).toContainText('Server address');

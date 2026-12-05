@@ -54,8 +54,18 @@ export function visibleNeeds(asked: Asked | undefined, url: string): readonly Ne
 
 /** A kind of source the Add page offers, or any link (detected). */
 export type AddKind = SourceKind | 'link';
-/** The chooser's order: the kinds, then any link apart (the fallback). */
-export const ADD_KINDS: readonly AddKind[] = ['xtream', 'm3u', 'stalker', 'jellyfin', 'stremio', 'link'];
+/** The chooser's order: any link first (MonkTV works out what it is), then the kinds in their groups. */
+export const ADD_KINDS: readonly AddKind[] = ['link', 'xtream', 'm3u', 'stalker', 'jellyfin', 'stremio'];
+/** The chooser's section of each kind (any link has none). */
+export type AddGroup = 'iptv' | 'server' | 'addons';
+export const ADD_GROUP: Readonly<Record<AddKind, AddGroup | undefined>> = {
+  link: undefined,
+  xtream: 'iptv',
+  m3u: 'iptv',
+  stalker: 'iptv',
+  jellyfin: 'server',
+  stremio: 'addons',
+};
 export const isAddKind = (v: unknown): v is AddKind => ADD_KINDS.indexOf(v as AddKind) >= 0;
 
 export interface KindForm {

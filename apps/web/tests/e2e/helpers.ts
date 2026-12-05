@@ -441,7 +441,7 @@ export async function addPanel(page: Page, by: 'click' | 'keys' = 'click', toggl
     // The focus starts on the first kind (shown once a key is used).
     await expect(page.getByTestId('settings-chooser')).toBeVisible();
     await page.waitForTimeout(300);
-    await press(page, 'ArrowDown');
+    await press(page, 'ArrowDown', 2);
     await expect.poll(() => focusedTestId(page)).toBe('add-kind-m3u');
     await press(page, 'Enter', 1, 400);
     await expect(page.getByTestId('settings-form')).toBeVisible();

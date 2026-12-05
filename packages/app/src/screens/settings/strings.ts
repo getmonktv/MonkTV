@@ -1,7 +1,7 @@
 import type { Dict } from '../../i18n';
 import type { SourceKind } from '@monktv/sources';
 import type { SyncFailure } from '../../state/sources';
-import type { AddErrorKey, AddKind, MediaLang } from './model';
+import type { AddErrorKey, AddGroup, AddKind, MediaLang } from './model';
 import type { FamilyId } from '../../ui/theme';
 
 export type CategoryId =
@@ -305,6 +305,7 @@ export interface SettingsStrings {
   chooseKind: string;
   kindName: Record<AddKind, string>;
   kindNote: Record<AddKind, string>;
+  addGroups: Record<AddGroup, string>;
   appOnly: string;
   server: string;
   portal: string;
@@ -435,7 +436,7 @@ export const strings: Dict<SettingsStrings> = {
     gone: 'This source is no longer here.',
     save: 'Save',
     cancel: 'Cancel',
-    addTitle: 'Add a source',
+    addTitle: 'Add a source or add-on',
     link: 'Link',
     linkNote: 'An M3U playlist, an Xtream panel, a portal, a Jellyfin server or a Stremio add-on.',
     editNote: 'The new link replaces the current one. Favourites, history and groups stay.',
@@ -674,6 +675,7 @@ export const strings: Dict<SettingsStrings> = {
       stremio: 'The add-on’s link (manifest.json)',
       link: 'MonkTV works out what it is',
     },
+    addGroups: { iptv: 'IPTV', server: 'Media server', addons: 'Add-ons' },
     appOnly: 'Android and iOS apps only',
     server: 'Server address',
     portal: 'Portal address',
@@ -800,7 +802,7 @@ export const strings: Dict<SettingsStrings> = {
     gone: 'Questa fonte non c’è più.',
     save: 'Salva',
     cancel: 'Annulla',
-    addTitle: 'Aggiungi una fonte',
+    addTitle: 'Aggiungi una fonte o un add-on',
     link: 'Link',
     linkNote: 'Una playlist M3U, un pannello Xtream, un portale, un server Jellyfin o un add-on Stremio.',
     editNote: 'Il nuovo link sostituisce quello attuale. Preferiti, cronologia e gruppi restano.',
@@ -1040,6 +1042,7 @@ export const strings: Dict<SettingsStrings> = {
       stremio: 'Il link dell’add-on (manifest.json)',
       link: 'MonkTV capisce di cosa si tratta',
     },
+    addGroups: { iptv: 'IPTV', server: 'Server multimediale', addons: 'Add-on' },
     appOnly: 'Solo nelle app Android e iOS',
     server: 'Indirizzo del server',
     portal: 'Indirizzo del portale',

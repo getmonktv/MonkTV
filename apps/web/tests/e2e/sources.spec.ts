@@ -474,8 +474,10 @@ test('A2. TV keys: the chooser, Jellyfin, its sign-in by Return, added', async (
   expect(await focusedTestId(page)).toBe('settings-add');
   await press(page, 'Enter', 1, 600);
   await expect(page.getByTestId('settings-chooser')).toBeVisible();
-  await expect.poll(() => focusedTestId(page)).toBe('add-kind-xtream');
-  await press(page, 'ArrowDown', 3, 250);
+  // Any link first, then the kinds under IPTV, Media server and Add-ons.
+  await expect.poll(() => focusedTestId(page)).toBe('add-kind-link');
+  await expect(page.getByTestId('settings-chooser')).toContainText('Media server');
+  await press(page, 'ArrowDown', 4, 250);
   expect(await focusedTestId(page)).toBe('add-kind-jellyfin');
   await shot(page, 'A2-tv-chooser');
   await press(page, 'Enter', 1, 600);
@@ -494,7 +496,9 @@ test('A2. TV keys: the chooser, Jellyfin, its sign-in by Return, added', async (
   await press(page, 'Enter');
   await expect(page.getByTestId('src-0-status')).toContainText('Jellyfin', { timeout: 30_000 });
   await expect(page.getByTestId('settings-chooser')).toHaveCount(0);
-  await expect.poll(() => focusedTestId(page)).toBe('settings-add');
+  // Where it went, and the focus on its row.
+  await expect(page.getByText('Added · 1st in Play order')).toBeVisible();
+  await expect.poll(() => focusedTestId(page)).toBe('src-0');
 });
 
 /** Three add-ons by their links: two that give video (Play order), one with subtitles only (Extras). */
@@ -520,6 +524,7 @@ test('S12. Sources & add-ons: no sources, Extras still shown; only extras on, Pl
   // A subtitles-only add-on joins Extras: Play still has nothing to play from.
   await addSource(page, `${stremio()}/opensubs/manifest.json`);
   await expect(page.getByTestId('ext-1-status')).toContainText('Add-on · Subtitles', { timeout: 30_000 });
+  await expect(page.getByText('Added to Extras · Subtitles')).toBeVisible();
   await expect(page.getByTestId('src-play-empty')).toBeVisible();
   await page.getByTestId('menu-home').click();
   await page.getByTestId('home-play').click();

@@ -8,9 +8,9 @@ import { useEffect, useRef, useState, type ReactElement, type RefObject } from '
 import { KeyboardAvoidingView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { platform } from '../../platform';
-import { useStrings } from '../../i18n';
+import { plural, useLang, useStrings, type Lang } from '../../i18n';
 import { nav } from '../../nav';
-import { profiles, sources, useSources } from '../../state';
+import { playable, profiles, sources, useSources } from '../../state';
 import {
   Button,
   Header,
@@ -21,15 +21,17 @@ import {
   Text,
   TextField,
   color,
+  doesFocusableExist,
   setFocus,
   toast,
   veil,
 } from '../../ui';
 import type { IconName, TextFieldHandle } from '../../ui';
 import { useFrame, useInitialFocus } from '../../shell/screen';
-import { Actions, AppButton, Page, after } from './controls';
-import { GonePage } from './Sources';
+import { Actions, AppButton, Page, Section, after } from './controls';
+import { GonePage, givesText } from './Sources';
 import {
+  ADD_GROUP,
   ADD_KINDS,
   KIND_FORM,
   addErrorKey,
@@ -41,9 +43,26 @@ import {
   type Asked,
   type Need,
 } from './model';
-import { strings } from './strings';
+import { strings, type SettingsStrings } from './strings';
 
 const NEED_ORDER: readonly Need[] = ['user', 'pass', 'mac'];
+
+/** Where a new source went: "Added · 3rd in Play order · 2 Home rows" or "Added to Extras · Subtitles", and its row. */
+function addedPlace(id: string, t: SettingsStrings, lang: Lang): { text: string; row: string } {
+  const { entries, builtins } = sources.getState();
+  const e = entries.find((x) => x.id === id);
+  if (!e) return { text: t.addedExtras, row: 'settings-add' };
+  if (playable(e)) {
+    const at = entries.filter(playable).indexOf(e);
+    const rows = e.offers?.rows ? plural(e.offers.rows, lang, { one: t.rowsOne, other: t.rowsOther }) : '';
+    return {
+      text: [t.addedPlay.replace('{nth}', t.nth(at + 1)), rows].filter(Boolean).join(' · '),
+      row: `src-${at}`,
+    };
+  }
+  const at = builtins.length + entries.filter((x) => !playable(x)).indexOf(e);
+  return { text: [t.addedExtras, givesText(e.offers, t, lang)].filter(Boolean).join(' · '), row: `ext-${at}` };
+}
 const EMPTY: AddForm = { url: '', user: '', pass: '', mac: '', epg: '' };
 type Field = 'url' | Need | 'epg';
 const KIND_ICON: Record<AddKind, IconName> = {
@@ -61,7 +80,8 @@ const PORTALS = !platform.webSecurity;
 const isChooser = (e: { screen: string; params: Readonly<Record<string, unknown>> }): boolean =>
   e.screen === 'settings' && e.params.page === 'add' && e.params.kind === undefined;
 
-/** "What do you want to add?": the five kinds, then any link apart. `focus`: the line to come back to. */
+/** "What do you want to add?": any link first, then the kinds under their groups (IPTV, media server, add-ons).
+ *  `focus`: the line to come back to. */
 export function KindPage({
   focus,
   onPick,
@@ -71,19 +91,21 @@ export function KindPage({
 }): ReactElement {
   const t = useStrings(strings);
   const u = useFrame().u;
-  useInitialFocus(focus ?? 'add-kind-xtream');
+  useInitialFocus(focus ?? 'add-kind-link');
   return (
     <Page header={{ title: t.addTitle, close: true }} narrow testID="settings-chooser">
       <Text variant="body" tone="ash" style={{ marginBottom: u.stacked ? 12 : u.px(24) }}>
         {t.chooseKind}
       </Text>
-      {ADD_KINDS.map((k) => {
+      {ADD_KINDS.map((k, i) => {
+        const group = ADD_GROUP[k];
         const off = k === 'stalker' && !PORTALS;
         const key = `add-kind-${k}`;
         // Why it is dimmed: on the right where there is room, else in place of the note.
         const why = !off ? { chevron: true } : u.stacked ? { note: t.appOnly } : { value: t.appOnly };
         return (
-          <View key={k} style={k === 'link' ? { marginTop: u.stacked ? 16 : u.px(32) } : null}>
+          <View key={k}>
+            {group && group !== ADD_GROUP[ADD_KINDS[i - 1]!] ? <Section label={t.addGroups[group]} /> : null}
             <Line
               icon={KIND_ICON[k]}
               label={t.kindName[k]}
@@ -107,6 +129,7 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
   const u = frame.u;
   const insets = useSafeAreaInsets();
   const t = useStrings(strings);
+  const lang = useLang();
   const entry = useSources((s) => (id === undefined ? undefined : s.entries.find((e) => e.id === id)));
   const k: AddKind = entry?.kind ?? kind ?? 'link';
   const spec = KIND_FORM[k];
@@ -215,8 +238,18 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
         }
         setAskedPlaylist(undefined);
         const name = sources.getState().entries.find((e) => e.id === r.entry.id)?.name ?? r.entry.name;
-        toast((entry ? t.saved : t.added).replace('{name}', name));
+        if (entry) {
+          toast(t.saved.replace('{name}', name));
+          done();
+          return;
+        }
+        // Where it went (Play order or Extras), and the focus on its row.
+        const went = addedPlace(r.entry.id, t, lang);
+        toast(went.text);
         done();
+        after(() => {
+          if (doesFocusableExist(went.row)) void setFocus(went.row);
+        });
       },
       (e: unknown) => {
         if (c.signal.aborted) return;

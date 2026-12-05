@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SourceError } from '@monktv/sources';
 import {
+  ADD_GROUP,
+  ADD_KINDS,
   SHIFT_STEPS,
   accountLine,
   addErrorKey,
@@ -22,6 +24,12 @@ import {
 } from './model';
 
 describe('settings model', () => {
+  it('offers any link first, then the kinds under IPTV, Media server and Add-ons', () => {
+    expect(ADD_KINDS[0]).toBe('link');
+    expect(ADD_GROUP.link).toBeUndefined();
+    expect(ADD_KINDS.map((k) => ADD_GROUP[k])).toEqual([undefined, 'iptv', 'iptv', 'iptv', 'server', 'addons']);
+  });
+
   it('maps addSource failures to messages', () => {
     expect(addErrorKey(new SourceError('auth', 'x'))).toBe('auth');
     expect(addErrorKey(new SourceError('blocked-here', 'x'))).toBe('blocked-here');

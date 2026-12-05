@@ -52,8 +52,10 @@ test('2. a title without sources asks to add one', async ({ page }) => {
   await press(page, 'Enter', 1, 600);
   await expect(page.getByTestId('settings-chooser')).toBeVisible();
   await expect(page.getByTestId('menu-home')).toHaveCount(0);
-  await expect.poll(() => focusedTestId(page)).toBe('add-kind-xtream');
+  await expect.poll(() => focusedTestId(page)).toBe('add-kind-link');
   await shot(page, '02-add-chooser');
+  await press(page, 'ArrowDown', 1, 300);
+  expect(await focusedTestId(page)).toBe('add-kind-xtream');
   // OK opens that kind's form, with every field at once.
   await press(page, 'Enter', 1, 600);
   await expect(page.getByTestId('settings-form')).toBeVisible();
