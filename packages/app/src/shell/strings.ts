@@ -46,6 +46,8 @@ export const shellStrings: Dict<{
   loading: string;
   back: string;
   close: string;
+  /** The screen when a part of the app failed: it stopped what played and can start again. */
+  crash: { title: string; body: string; restart: string };
   /** A one-time hint's label, and the note that it shows only once. */
   tip: string;
   tipOnce: string;
@@ -82,6 +84,7 @@ export const shellStrings: Dict<{
     loading: 'Loading',
     back: 'Back',
     close: 'Close',
+    crash: { title: 'Something went wrong', body: 'What was playing has stopped.', restart: 'Start again' },
     tip: 'Tip',
     tipOnce: 'Shown only this once',
     searchEverything: 'Search everything',
@@ -143,6 +146,11 @@ export const shellStrings: Dict<{
     loading: 'Caricamento',
     back: 'Indietro',
     close: 'Chiudi',
+    crash: {
+      title: 'Qualcosa è andato storto',
+      body: 'Quello che stavi guardando si è fermato.',
+      restart: 'Ricomincia',
+    },
     tip: 'Suggerimento',
     tipOnce: 'Lo vedi solo questa volta',
     searchEverything: 'Cerca ovunque',

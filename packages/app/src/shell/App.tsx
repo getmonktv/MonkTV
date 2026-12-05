@@ -4,7 +4,16 @@
 // (sheets, dialogs, the account-in-use question) → toasts and the exit prompt. Everything after the VideoSurface is
 // themed: a theme change remounts it once (the stores, the nav stacks and the player are module state and stay); the
 // video never moves.
-import { Fragment, useEffect, useLayoutEffect, useMemo, useState, type ReactElement } from 'react';
+import {
+  Component,
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import type { Key } from '@monktv/platform/types';
 import { View } from 'react-native';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
@@ -95,6 +104,53 @@ function followSettings(): void {
   });
 }
 
+/** A part of the app that throws leaves this, not a blank app: the stream stops (one stream rule) and Start again
+ *  draws the sections again, from Home. */
+class Crash extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+  override componentDidCatch(): void {
+    void player.stop();
+  }
+  override render(): ReactNode {
+    return this.state.failed ? (
+      <CrashScreen
+        onRestart={() => {
+          nav.restart();
+          this.setState({ failed: false });
+        }}
+      />
+    ) : (
+      this.props.children
+    );
+  }
+}
+
+function CrashScreen({ onRestart }: { onRestart(): void }): ReactElement {
+  const u = useUi();
+  const t = useStrings(shellStrings).crash;
+  useEffect(() => {
+    void setFocus('crash-restart');
+  }, []);
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: u.gutter }} testID="crash">
+      <Text variant="title" style={{ textAlign: 'center' }}>
+        {t.title}
+      </Text>
+      <Text
+        variant="body"
+        tone="ash"
+        style={{ textAlign: 'center', marginTop: 8, marginBottom: u.stacked ? 24 : u.px(48) }}
+      >
+        {t.body}
+      </Text>
+      <Button primary label={t.restart} focusKey="crash-restart" testID="crash-restart" onPress={onRestart} />
+    </View>
+  );
+}
+
 export function App(): ReactElement {
   useState(boot);
   // The root's background follows the theme.
@@ -123,7 +179,11 @@ export function App(): ReactElement {
     <Root>
       {/* Where the picture is under the page (desktop), the VideoSurface paints the ink around it. */}
       <View style={{ flex: 1, backgroundColor: underPage ? undefined : color.ink, overflow: 'hidden' }}>
-        {ready ? <Shell /> : null}
+        {ready ? (
+          <Crash>
+            <Shell />
+          </Crash>
+        ) : null}
       </View>
     </Root>
   );
