@@ -375,6 +375,11 @@ const PROVIDERS = [
     display_priorities: { IT: 1, US: 3 },
   },
   { provider_id: 337, provider_name: 'Disney Plus', logo_path: '/disney.jpg', display_priorities: { IT: 3, US: 2 } },
+  // A store (rent or buy), not a service Home offers.
+  { provider_id: 2, provider_name: 'Apple TV', logo_path: '/appletv.jpg', display_priorities: { IT: 4, US: 4 } },
+  { provider_id: 350, provider_name: 'Apple TV Plus', logo_path: '/atvp.jpg', display_priorities: { IT: 5, US: 5 } },
+  // Not in Italy.
+  { provider_id: 15, provider_name: 'Hulu', logo_path: '/hulu.jpg', display_priorities: { US: 6 } },
 ];
 /** The one public list the mock knows: 30 titles over 2 pages. */
 const LIST_ID = 7001;
@@ -546,7 +551,11 @@ export function tmdb(cat, path, q) {
   }
   if ((m = /^genre\/(movie|tv)\/list$/.exec(path)))
     return { status: 200, json: { genres: W.GENRES.map((name, k) => ({ id: GENRE_IDS[k], name })) } };
-  if ((m = /^watch\/providers\/(movie|tv)$/.exec(path))) return { status: 200, json: { results: PROVIDERS } };
+  if ((m = /^watch\/providers\/(movie|tv)$/.exec(path)))
+    return {
+      status: 200,
+      json: { results: PROVIDERS.filter((p) => q.get('watch_region') in p.display_priorities) },
+    };
   if ((m = /^list\/(\d+)$/.exec(path))) {
     if (Number(m[1]) !== LIST_ID) return nf;
     const page = Math.max(1, Number(q.get('page')) || 1);
@@ -575,7 +584,7 @@ export function tmdb(cat, path, q) {
   if ((m = /^discover\/(movie|tv)$/.exec(path))) {
     const page = Math.max(1, Number(q.get('page')) || 1);
     // A company, a network or a keyword starts its titles elsewhere; so does each genre.
-    const by = Number(q.get('with_companies') || q.get('with_networks') || q.get('with_keywords') || 0);
+    const by = Number(q.get('with_companies') || q.get('with_networks') || q.get('with_keywords') || q.get('with_watch_providers') || 0);
     const g = by ? 9 + (by % 7) : Math.max(0, GENRE_IDS.indexOf(Number(q.get('with_genres'))));
     const results =
       m[1] === 'movie'

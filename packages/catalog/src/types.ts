@@ -157,9 +157,13 @@ export interface Catalog {
   /** The row form's choices, localized: genres of a type. [] when the provider has none. */
   genres(type: MediaType, signal: AbortSignal): Promise<Option[]>;
   /** The streaming services of the catalog's region, best known there first (at most 30). [] when the provider has
-   *  none or there is no region. */
+   *  none. */
   providers(type: MediaType, signal: AbortSignal): Promise<Option[]>;
-  /** The region custom rows filter streaming services by ('IT'), or undefined (no region in the language). */
+  /** Home's Services row, as ARVIO: the well-known subscription services (Netflix, Disney+, Prime Video…) that the
+   *  region lists, best known there first, with their logos. [] when the provider has none. */
+  services(signal: AbortSignal): Promise<Option[]>;
+  /** Where streaming services are looked up ('IT'): the language's country, else the device's, else 'US'. undefined
+   *  when the provider has no services (Cinemeta). */
   readonly region: string | undefined;
 }
 

@@ -2,8 +2,8 @@
 // PersonModal: the photo, name, birth and place, the biography, then their best known titles and every title they
 // made, newest first. A title opens its page; Back returns to the same card. On a wide screen the photo and facts sit
 // on the left of the biography; on a phone everything is stacked and centred.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { ScrollView, View, type HostInstance, type ScrollViewInstance } from 'react-native';
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { View } from 'react-native';
 import type { Catalog, Credit, PersonDetail } from '@monktv/catalog';
 import { formatDate, useLang, useStrings, type Lang } from '../../i18n';
 import { nav, type Params } from '../../nav';
@@ -14,15 +14,14 @@ import {
   FocusGroup,
   Img,
   Pulse,
-  RevealContext,
   Row,
+  ScrollPage,
   Skel,
   Text,
   color,
   getCurrentFocusKey,
   ringRoom,
   type CardItem,
-  type Measurable,
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { strings } from './strings';
@@ -98,26 +97,6 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
     [person, save],
   );
   const noop = useCallback(() => undefined, []);
-
-  // The page scrolls to what the remote focuses: it stays at the top while that fits (the photo and the biography
-  // stay in view), else the focused row comes to the middle.
-  const scroll = useRef<ScrollViewInstance>(null);
-  const body = useRef<HostInstance>(null);
-  const viewH = useRef(0);
-  const reveal = useCallback(
-    (node: Measurable) => {
-      if (!body.current) return;
-      node.measureLayout(
-        body.current,
-        (_x, top, _w, h) => {
-          const fits = top + h + ringRoom(u) <= viewH.current;
-          scroll.current?.scrollTo({ y: fits ? 0 : Math.max(0, top + h / 2 - viewH.current / 2), animated: false });
-        },
-        () => undefined,
-      );
-    },
-    [u],
-  );
 
   const name = person?.name ?? (typeof params.name === 'string' ? params.name : '');
   const photo = person?.photo ?? (typeof params.photo === 'string' ? params.photo : undefined);
@@ -220,7 +199,8 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
   const loading = !person && !failed;
   const row = (key: 'known' | 'all', title: string, items: CardItem[]): ReactElement | null =>
     loading || items.length ? (
-      <View style={{ marginTop: stacked ? 16 : u.px(32) }}>
+      // Across the whole width: the page's ring room is the row's own.
+      <View style={{ marginTop: stacked ? 16 : u.px(32), marginHorizontal: -ringRoom(u) }}>
         <Row
           id={`person-${key}`}
           focusPrefix={`person-${key}`}
@@ -245,37 +225,27 @@ export default function PersonScreen({ params, saved, save }: ScreenProps<Params
           <BackButton />
         </View>
       ) : null}
-      <ScrollView
-        ref={scroll}
-        style={{ flex: 1 }}
-        showsVerticalScrollIndicator={false}
-        onLayout={(e) => {
-          viewH.current = e.nativeEvent.layout.height;
+      {/* The page stays at its top while the focused row fits there: the photo and the biography stay in view. */}
+      <ScrollPage
+        keepTop
+        contentStyle={{
+          paddingTop: stacked ? 0 : frame.top + u.px(64),
+          paddingBottom: frame.bottom + (stacked ? 24 : u.px(64)),
         }}
       >
-        <RevealContext.Provider value={reveal}>
-          <View
-            ref={body}
-            style={{
-              paddingTop: stacked ? ringRoom(u) : frame.top + u.px(64),
-              paddingBottom: frame.bottom + (stacked ? 24 : u.px(64)),
-            }}
-          >
-            <View
-              style={{
-                flexDirection: stacked ? 'column' : 'row',
-                alignItems: stacked ? 'stretch' : 'flex-start',
-                paddingHorizontal: u.gutter,
-              }}
-            >
-              {facts}
-              {about}
-            </View>
-            {row('known', t.knownFor, knownFor)}
-            {row('all', t.filmography, credits)}
-          </View>
-        </RevealContext.Provider>
-      </ScrollView>
+        <View
+          style={{
+            flexDirection: stacked ? 'column' : 'row',
+            alignItems: stacked ? 'stretch' : 'flex-start',
+            paddingHorizontal: u.gutter - ringRoom(u),
+          }}
+        >
+          {facts}
+          {about}
+        </View>
+        {row('known', t.knownFor, knownFor)}
+        {row('all', t.filmography, credits)}
+      </ScrollPage>
       {u.tv || stacked ? null : (
         <View style={{ position: 'absolute', top: frame.top + ringRoom(u), left: 12 }}>
           <BackButton />

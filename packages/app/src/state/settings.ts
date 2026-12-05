@@ -65,6 +65,8 @@ export interface HomePrefs {
   /** Every row id as the user last arranged them; absent until the user moves or adds one. */
   order?: string[];
   custom?: CustomRow[];
+  /** Built-in rows the user hid from Home. */
+  hidden?: string[];
 }
 
 /** Rows of the user's own, at most. */

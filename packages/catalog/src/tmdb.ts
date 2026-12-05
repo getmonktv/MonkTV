@@ -41,6 +41,31 @@ const DISCOVER = {
 /** TMDB's Talk and News genres: a person's appearances, not their work. */
 const APPEARANCES = [10767, 10763];
 const KNOWN_FOR_MAX = 20;
+/** The streaming services Home offers, as ARVIO (ArvioCollections), by TMDB watch provider id: the first id the
+ *  region lists (some services have another id in some regions). */
+const SERVICES: readonly { name: string; ids: readonly number[] }[] = [
+  { name: 'Netflix', ids: [8] },
+  { name: 'Disney+', ids: [337] },
+  { name: 'Apple TV+', ids: [350] },
+  { name: 'Prime Video', ids: [9, 119] },
+  { name: 'HBO Max', ids: [1899, 384] },
+  { name: 'Hulu', ids: [15] },
+  { name: 'Paramount+', ids: [2303, 2616, 531] },
+  { name: 'Peacock', ids: [386, 387] },
+  { name: 'Starz', ids: [43] },
+  { name: 'Shudder', ids: [99] },
+  { name: 'MGM+', ids: [34] },
+  { name: 'Discovery+', ids: [520] },
+  { name: 'Crunchyroll', ids: [283] },
+];
+/** The country of a BCP 47 tag ('it-IT' → 'IT'), if it names one. */
+const regionOf = (tag: string | undefined): string | undefined => {
+  const cc = String(tag || '')
+    .split(/[-_]/)
+    .slice(1)
+    .filter((x) => /^[A-Za-z]{2}$/.test(x))[0];
+  return cc ? cc.toUpperCase() : undefined;
+};
 /** A person's credits without their appearances (talk shows, news). */
 const worksOf = (r: { combined_credits?: { cast?: Item[]; crew?: Item[] } }): { cast: Item[]; crew: Item[] } => {
   const c = r.combined_credits || {};
@@ -220,6 +245,12 @@ export function createTmdb(key: string, language: string): Catalog {
   const country = cc ? cc.toUpperCase() : lang === 'zh' && /-hant/i.test(language) ? 'TW' : '';
   const lp = `language=${country ? `${lang}-${country}` : lang}`;
   const region = country ? `&region=${country}` : '';
+  // Where streaming services are looked up: the language's country, else the device's, else the US (TMDB needs one).
+  const watch = country || regionOf(platform.locale) || 'US';
+  const providerList = (k: Kind, signal: AbortSignal): Promise<Providers> =>
+    get<Providers>(`watch/providers/${k}?${lp}&watch_region=${watch}`, signal);
+  const at = (p: { display_priorities?: Record<string, number> }): number =>
+    (p.display_priorities && p.display_priorities[watch]) ?? Infinity;
   const small = platform.lowEnd;
   const size = {
     poster: small ? 'w185' : 'w342',
@@ -703,10 +734,7 @@ export function createTmdb(key: string, language: string): Catalog {
         .map((g): Option => ({ id: g.id, name: g.name as string }));
     },
     async providers(type, signal) {
-      if (!country) return [];
-      const r = await get<Providers>(`watch/providers/${kindOf(type)}?${lp}&watch_region=${country}`, signal);
-      const at = (p: { display_priorities?: Record<string, number> }): number =>
-        (p.display_priorities && p.display_priorities[country]) ?? Infinity;
+      const r = await providerList(kindOf(type), signal);
       return (r.results || [])
         .filter((p) => p.provider_name)
         .sort((a, b) => at(a) - at(b))
@@ -717,7 +745,25 @@ export function createTmdb(key: string, language: string): Catalog {
           ...(p.logo_path ? { logo: IMG + 'w92' + p.logo_path } : {}),
         }));
     },
-    region: country || undefined,
+    async services(signal) {
+      const [m, tv] = await Promise.all([providerList('movie', signal), providerList('tv', signal)]);
+      const known = new Map<number, { logo_path?: Path; at: number }>();
+      for (const p of (m.results || []).concat(tv.results || [])) known.set(p.provider_id, { ...p, at: at(p) });
+      const out: (Option & { at: number })[] = [];
+      for (const s of SERVICES) {
+        const id = s.ids.find((x) => known.has(x));
+        const p = id === undefined ? undefined : known.get(id)!;
+        if (id !== undefined && p)
+          out.push({
+            id,
+            name: s.name,
+            at: p.at,
+            ...(p.logo_path ? { logo: IMG + (small ? 'w154' : 'w300') + p.logo_path } : {}),
+          });
+      }
+      return out.sort((a, b) => a.at - b.at).map(({ at: _at, ...o }) => o);
+    },
+    region: watch,
   };
 }
 

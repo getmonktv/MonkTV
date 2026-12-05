@@ -40,7 +40,16 @@ import {
 } from '../../ui';
 import { useFrame, useInitialFocus } from '../../shell/screen';
 import { strings as homeStrings } from '../home/strings';
-import { OWN_ROWS, defaultRowName, homeOrder, orderWith, yearChoices, yearsLabel, type Years } from '../home/model';
+import {
+  SERVICES_ROW,
+  builtInRows,
+  defaultRowName,
+  homeOrder,
+  orderWith,
+  yearChoices,
+  yearsLabel,
+  type Years,
+} from '../home/model';
 import { Actions, ChoiceSheet, Section, after, type ChoiceOption } from './controls';
 import type { Go } from './Sources';
 import type { RowLang, SettingsStrings } from './strings';
@@ -49,6 +58,7 @@ interface HomeRow {
   id: string;
   name: string;
   custom: boolean;
+  hidden: boolean;
 }
 
 /** Every Home row, in the user's order: its id, its name and whether it is one of the user's own. */
@@ -63,12 +73,15 @@ export function useHomeRows(): HomeRow[] {
       ['continue', h.continueWatching],
       ['list', h.myList],
       ['favs', h.favouriteChannels],
+      [SERVICES_ROW, h.services],
     ]);
     for (const r of rows) names.set(r.id, rowTitle(r, lang));
-    return homeOrder([...OWN_ROWS, ...rows.map((r) => r.id)], home.custom ?? [], home.order).map((e) => ({
+    const hidden = home.hidden ?? [];
+    return homeOrder(builtInRows(catalog), home.custom ?? [], home.order).map((e) => ({
       id: e.id,
       name: e.custom ? e.custom.name : names.get(e.id)!,
       custom: !!e.custom,
+      hidden: hidden.indexOf(e.id) >= 0,
     }));
   }, [lang, catalog, home]);
 }
@@ -76,6 +89,7 @@ export function useHomeRows(): HomeRow[] {
 const saveHome = (patch: Partial<HomePrefs>): void => {
   const home = { ...settings.getState().home, ...patch };
   if (!home.order) delete home.order;
+  if (!home.hidden) delete home.hidden;
   settings.update({ home });
 };
 
@@ -137,7 +151,7 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
         <Line
           key={i}
           label={r.name}
-          {...(r.custom ? { value: t.yours } : {})}
+          {...(r.custom ? { value: t.yours } : r.hidden ? { value: t.hiddenRow, dim: true } : {})}
           chevron
           focusKey={`home-row-${i}`}
           testID={`home-row-${i}`}
@@ -168,6 +182,20 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
           {open < rows.length - 1 ? (
             <Line label={t.moveDown} focusKey="home-down" testID="home-down" onPress={() => move(row, 1)} />
           ) : null}
+          {row.custom ? null : (
+            <Line
+              label={row.hidden ? t.showRow : t.hideRow}
+              focusKey="home-hide"
+              testID="home-hide"
+              onPress={() => {
+                setOpen(undefined);
+                const was = settings.getState().home.hidden ?? [];
+                const hidden = row.hidden ? was.filter((x) => x !== row.id) : was.concat(row.id);
+                saveHome({ hidden: hidden.length ? hidden : undefined });
+                after(() => void setFocus(`home-row-${open}`));
+              }}
+            />
+          )}
           {row.custom ? (
             <>
               <Line
@@ -413,7 +441,7 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
         ...(home.order ? { order: home.order.map((x) => (x === editing.id ? row.id : x)) } : {}),
       });
     } else {
-      const ids = homeOrder([...OWN_ROWS, ...catalog.rows().map((r) => r.id)], list, home.order).map((e) => e.id);
+      const ids = homeOrder(builtInRows(catalog), list, home.order).map((e) => e.id);
       saveHome({ custom: list.concat(row), order: orderWith(ids, row.id) });
       toast(t.rowAdded.replace('{name}', row.name));
     }

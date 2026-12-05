@@ -854,12 +854,27 @@ describe('custom rows and typed search (items 6, 8)', () => {
     expect(c.region).toBe('IT');
     expect((await c.genres('movie', signal())).length).toBeGreaterThan(0);
     const p = await c.providers('series', signal());
-    expect(p.map((x) => x.name)).toEqual(['Amazon Prime Video', 'Netflix', 'Disney Plus']);
+    expect(p.map((x) => x.name)).toEqual(['Amazon Prime Video', 'Netflix', 'Disney Plus', 'Apple TV', 'Apple TV Plus']);
     expect(p[0]!.logo).toMatch(/\/w92\/prime\.jpg$/);
     expect(new URL(urls[urls.length - 1]!).searchParams.get('watch_region')).toBe('IT');
+    // No country in the language, none on the device (tests): the US.
     const bare = createCatalog({ tmdbKey: KEY, language: 'it' });
-    expect(bare.region).toBeUndefined();
-    expect(await bare.providers('movie', signal())).toEqual([]);
+    expect(bare.region).toBe('US');
+    expect((await bare.providers('movie', signal())).map((x) => x.name)).toContain('Hulu');
+  });
+
+  it("services: ARVIO's services the region lists, by its priority, under their short names, with large logos", async () => {
+    const svc = await tmdb().services(signal());
+    expect(svc.map((x) => [x.id, x.name])).toEqual([
+      [119, 'Prime Video'],
+      [8, 'Netflix'],
+      [337, 'Disney+'],
+      [350, 'Apple TV+'],
+    ]);
+    expect(svc[0]!.logo).toMatch(/\/w300\/prime\.jpg$/);
+    const us = await createCatalog({ tmdbKey: KEY, language: 'en-US' }).services(signal());
+    expect(us.map((x) => x.name)).toEqual(['Netflix', 'Disney+', 'Prime Video', 'Apple TV+', 'Hulu']);
+    expect(await cinemeta().services(signal())).toEqual([]);
   });
 
   it('typed search asks one type only; Cinemeta has no custom rows', async () => {

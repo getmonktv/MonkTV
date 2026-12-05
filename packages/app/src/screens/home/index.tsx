@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { trailers } from '@monktv/player';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
-import type { Catalog, Row as CatalogRow, Title, TitleDetail } from '@monktv/catalog';
+import type { Catalog, Row as CatalogRow, Option, Title, TitleDetail } from '@monktv/catalog';
 import type { Channel } from '@monktv/sources';
 import { episodeCode, useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
@@ -63,7 +63,8 @@ import { openSettings } from '../../shell/sections';
 import { shellStrings } from '../../shell/strings';
 import { About, Billboard, BillboardArt } from './Billboard';
 import {
-  OWN_ROWS,
+  SERVICES_ROW,
+  builtInRows,
   cachedRows,
   heroPages,
   heroPool,
@@ -90,13 +91,19 @@ interface HomeSaved {
 
 interface Block {
   id: string;
-  kind: 'continue' | 'favs' | 'list' | 'catalog';
+  kind: 'continue' | 'favs' | 'list' | 'services' | 'catalog';
   title: string;
   shape: CardShape;
   /** Undefined while loading. */
   items: readonly CardItem[] | undefined;
   row?: CatalogRow;
 }
+
+/** Rows whose cards are not titles (channels, services): they never open, nor tell what a title is. */
+const notTitles = (b: Block | undefined): boolean => !!b && (b.kind === 'favs' || b.kind === 'services');
+
+/** The streaming services of each catalog, once asked: Back to Home shows them at once. */
+const servicesOf = new WeakMap<Catalog, Option[]>();
 
 /** Whether row `i` can take the remote's focus: drawn, with titles. */
 const takesFocus = (bs: readonly Block[], mounted: ReadonlySet<number>, i: number): boolean =>
@@ -154,9 +161,40 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     return out;
   }, [catalog, home.custom]);
   const extra = useMemo(() => [...custom.values()], [custom]);
-  const order = useMemo(
-    () => homeOrder([...OWN_ROWS, ...builtIn.keys()], home.custom ?? [], home.order),
-    [builtIn, home],
+  const order = useMemo(() => {
+    const hidden = home.hidden ?? [];
+    return homeOrder(builtInRows(catalog), home.custom ?? [], home.order).filter(
+      (e) => e.custom || hidden.indexOf(e.id) < 0,
+    );
+  }, [catalog, home]);
+
+  // ── Streaming services (as ARVIO's Services rail), asked once per catalog ──
+  const [services, setServices] = useState(() => ({ catalog, list: servicesOf.get(catalog) }));
+  const serviceList = services.catalog === catalog ? services.list : servicesOf.get(catalog);
+  const wantServices = order.some((e) => e.id === SERVICES_ROW);
+  useEffect(() => {
+    if (!wantServices || servicesOf.get(catalog)) return undefined;
+    const ctl = new AbortController();
+    catalog.services(ctl.signal).then(
+      (list) => {
+        servicesOf.set(catalog, list);
+        if (!ctl.signal.aborted) setServices({ catalog, list });
+      },
+      () => {
+        if (!ctl.signal.aborted) setServices({ catalog, list: [] });
+      },
+    );
+    return () => ctl.abort();
+  }, [catalog, wantServices]);
+  const serviceItems = useMemo(
+    () =>
+      serviceList?.map((o): CardItem => ({
+        id: `service-${o.id}`,
+        title: o.name,
+        logo: true,
+        ...(o.logo ? { image: o.logo } : {}),
+      })),
+    [serviceList],
   );
 
   // ── Catalog rows: loaded when first mounted, more pages near their end ──
@@ -285,6 +323,17 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
           out.push({ id: 'list', kind: 'list', title: t.myList, shape: large ? 'card' : 'poster', items: mineItems });
         continue;
       }
+      if (e.id === SERVICES_ROW) {
+        if (!serviceItems || serviceItems.length)
+          out.push({
+            id: SERVICES_ROW,
+            kind: 'services',
+            title: t.services,
+            shape: large ? 'card' : 'wide',
+            items: serviceItems,
+          });
+        continue;
+      }
       if (e.id === 'favs') {
         if (favItems.length)
           out.push({
@@ -338,7 +387,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       });
     }
     return out;
-  }, [order, contItems, favItems, mineItems, builtIn, custom, data, lang, t, large]);
+  }, [order, contItems, favItems, mineItems, serviceItems, builtIn, custom, data, lang, t, large]);
   const failed =
     builtIn.size > 0 &&
     [...builtIn.values()].every((r) => {
@@ -527,17 +576,13 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     if (!heroId || !heroTrailers?.length || !focusedRow) return undefined;
     const b = blocks.find((x) => x.id === focusedRow);
     const id =
-      b?.kind === 'continue'
-        ? cont.find((e) => e.title?.id === heroId)?.key
-        : b && b.kind !== 'favs'
-          ? heroId
-          : undefined;
+      b?.kind === 'continue' ? cont.find((e) => e.title?.id === heroId)?.key : b && !notTitles(b) ? heroId : undefined;
     return id ? { id, ids: heroTrailers } : undefined;
   }, [large, trailerOn, top, overlay, busy, heroId, heroTrailers, focusedRow, blocks, cont]);
 
   // ── Actions ──
-  const latest = useRef({ blocks, data, cont, favs, mine });
-  latest.current = { blocks, data, cont, favs, mine };
+  const latest = useRef({ blocks, data, cont, favs, mine, services: serviceList });
+  latest.current = { blocks, data, cont, favs, mine, services: serviceList };
   const place = useRef<{ row?: string; pos?: number }>({});
   const leave = useCallback(() => {
     const focus = getCurrentFocusKey();
@@ -615,6 +660,13 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       if (b.kind === 'continue') {
         const e = c[pos];
         if (e?.title) startEntry(e.title, e);
+        return;
+      }
+      if (b.kind === 'services') {
+        const o = latest.current.services?.[pos];
+        if (!o) return;
+        leave();
+        nav.push('service', { id: o.id, name: o.name, ...(o.logo ? { logo: o.logo } : {}) });
         return;
       }
       if (b.kind === 'favs') {
@@ -766,10 +818,10 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
           mounted={mounted.has(i)}
           images={i >= rested.from - 1 && i <= imagesTo}
           {...(inRows ? { active: focusedRow === b.id } : {})}
-          opens={large ? b.kind !== 'favs' : u.tv}
+          opens={large ? !notTitles(b) : u.tv}
           {...((u.tv || large) && focusedRow === b.id ? { logo: heroLogo } : {})}
           {...(cardTrailer && focusedRow === b.id ? { trailer: cardTrailer } : {})}
-          {...(large && inRows && focusedRow === b.id && b.kind !== 'favs' ? { footer: about } : {})}
+          {...(large && inRows && focusedRow === b.id && !notTitles(b) ? { footer: about } : {})}
           {...(saved?.row === b.id && saved.pos ? { minMount: saved.pos } : {})}
           onFocusItem={onFocusItem}
           onPressItem={onPressItem}

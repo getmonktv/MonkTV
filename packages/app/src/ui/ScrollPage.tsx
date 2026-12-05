@@ -35,6 +35,7 @@ export function ScrollPage({
   style,
   fit,
   keep,
+  keepTop,
   testID,
 }: {
   children: ReactNode;
@@ -45,6 +46,9 @@ export function ScrollPage({
    *  the theme changes, as a switch on that very page does), not the screen's entry (a page opened again starts at
    *  the top). */
   keep?: string;
+  /** The page stays at its top while the focused control fits in view there (a header with no control stays in
+   *  view); else the control comes to the middle. */
+  keepTop?: boolean;
   testID?: string;
 }): ReactElement {
   const u = useUi();
@@ -64,19 +68,23 @@ export function ScrollPage({
   const height = useRef(0);
   /** A control focused before the page knew its height (the first focus of a page): revealed on the first layout. */
   const pending = useRef<Measurable | undefined>(undefined);
-  const reveal = useCallback((node: Measurable) => {
-    if (!height.current || !body.current) {
-      pending.current = node;
-      return;
-    }
-    node.measureLayout(
-      body.current,
-      (_x, top, _w, h) => {
-        scroll.current?.scrollTo({ y: Math.max(0, top + h / 2 - height.current / 2), animated: glides() });
-      },
-      () => undefined,
-    );
-  }, []);
+  const reveal = useCallback(
+    (node: Measurable) => {
+      if (!height.current || !body.current) {
+        pending.current = node;
+        return;
+      }
+      node.measureLayout(
+        body.current,
+        (_x, top, _w, h) => {
+          const fits = keepTop && top + h + pad <= height.current;
+          scroll.current?.scrollTo({ y: fits ? 0 : Math.max(0, top + h / 2 - height.current / 2), animated: glides() });
+        },
+        () => undefined,
+      );
+    },
+    [keepTop, pad],
+  );
   return (
     <ScrollView
       ref={scroll}

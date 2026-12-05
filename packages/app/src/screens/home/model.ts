@@ -9,6 +9,15 @@ import { strings } from './strings';
 
 /** The user's own rows, first in the default order; the catalog's follow. */
 export const OWN_ROWS = ['continue', 'list', 'favs'] as const;
+/** The streaming services row (as ARVIO's Services rail), where the catalog has services. */
+export const SERVICES_ROW = 'services';
+
+/** Every built-in row id in the default order: the user's own, then the catalog's, with the services after its first
+ *  three (as ARVIO, after its three lead catalogs). */
+export function builtInRows(catalog: Catalog): string[] {
+  const rows = catalog.rows().map((r) => r.id);
+  return [...OWN_ROWS, ...rows.slice(0, 3), ...(catalog.region ? [SERVICES_ROW] : []), ...rows.slice(3)];
+}
 
 export interface HomeEntry {
   id: string;

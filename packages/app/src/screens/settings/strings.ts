@@ -231,6 +231,9 @@ export interface SettingsStrings {
   rowsNote: string;
   addRow: string;
   yours: string;
+  hideRow: string;
+  showRow: string;
+  hiddenRow: string;
   editRow: string;
   removeRow: string;
   removeRowAsk: string;
@@ -531,9 +534,13 @@ export const strings: Dict<SettingsStrings> = {
     trailersNote: 'Plays the YouTube trailer without sound after a moment.',
     homeValue: '{n} rows',
     homeValueOwn: '{n} rows · {k} yours',
-    rowsNote: 'Rows show on Home in this order. Choose one to move it; your own rows can also be edited or removed.',
+    rowsNote:
+      'Rows show on Home in this order. Choose one to move or hide it; your own rows can also be edited or removed.',
     addRow: 'Add a row',
     yours: 'Yours',
+    hideRow: 'Hide from Home',
+    showRow: 'Show on Home',
+    hiddenRow: 'Hidden',
     editRow: 'Edit',
     removeRow: 'Remove',
     removeRowAsk: 'Remove “{name}” from Home?',
@@ -862,9 +869,12 @@ export const strings: Dict<SettingsStrings> = {
     homeValue: '{n} righe',
     homeValueOwn: '{n} righe · {k} tue',
     rowsNote:
-      'Le righe appaiono nella Home in quest’ordine. Scegline una per spostarla; le tue si possono anche modificare o rimuovere.',
+      'Le righe appaiono nella Home in quest’ordine. Scegline una per spostarla o nasconderla; le tue si possono anche modificare o rimuovere.',
     addRow: 'Aggiungi una riga',
     yours: 'Tua',
+    hideRow: 'Nascondi dalla Home',
+    showRow: 'Mostra nella Home',
+    hiddenRow: 'Nascosta',
     editRow: 'Modifica',
     removeRow: 'Rimuovi',
     removeRowAsk: 'Rimuovere «{name}» dalla Home?',
