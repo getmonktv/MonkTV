@@ -34,7 +34,7 @@ import {
 } from '../../ui';
 import { shellStrings } from '../../shell/strings';
 import { useInitialFocus } from '../../shell/screen';
-import { Actions, ChoiceSheet, Page, Section, after } from './controls';
+import { Actions, AppButton, ChoiceSheet, Page, Section, after } from './controls';
 import {
   ADD_KEY,
   SHIFT_STEPS,
@@ -394,6 +394,11 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           <Text variant="body" tone={sync.tone} style={{ marginTop: gap }} testID="src-page-sync">
             {sync.text}
           </Text>
+        ) : null}
+        {failed === 'blocked-here' || failed === 'app-only' ? (
+          <View style={{ marginTop: u.stacked ? 12 : u.px(24) }}>
+            <AppButton testID="src-app" />
+          </View>
         ) : null}
         {account ? (
           <View testID="src-page-account">

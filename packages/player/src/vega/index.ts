@@ -18,3 +18,5 @@ export const playback: Playback = createPlayback(engine, platform);
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
 export const underPage: boolean = false;
+/** Not a page in a browser: see browser.ts. */
+export const browser: boolean = false;

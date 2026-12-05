@@ -175,3 +175,5 @@ export function VideoSurface(p: VideoSurfaceProps) {
 /** No trailers: YouTube refuses an app page (file://), as on the TVs. */
 export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
+/** Not a page in a browser: see browser.ts. */
+export const browser: boolean = false;

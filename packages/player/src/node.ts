@@ -36,3 +36,5 @@ export const Trailer = (_p: TrailerProps): null => null;
 export const trailers: boolean = false;
 export const underPage: boolean = false;
 export const controls: Controls = none.controls;
+/** Not a page in a browser: see browser.ts. */
+export const browser: boolean = false;

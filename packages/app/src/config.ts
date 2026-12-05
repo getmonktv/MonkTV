@@ -9,6 +9,9 @@ export interface AppConfig {
   trakt?: { clientId: string; clientSecret: string };
   /** SIMKL client id bundled at build time (MONKTV_SIMKL_CLIENT_ID in .env.local). Absent: no SIMKL. */
   simklClientId?: string;
+  /** In a browser only: where this device gets the MonkTV app (the desktop app on a computer, the iPhone or Android app
+   *  on a phone), offered when the browser cannot play or reach something the app can. Absent: no link. */
+  appLink?: () => string | undefined;
   /** Loaded font family; the system font when absent. */
   fontFamily?: string;
   /** Resolves when the shell's font can draw (or will not come); the first screen waits for it. */

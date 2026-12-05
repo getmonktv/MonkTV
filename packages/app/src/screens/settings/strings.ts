@@ -425,7 +425,7 @@ export const strings: Dict<SettingsStrings> = {
       unreachable: 'The server did not answer. Check the link and your connection.',
       'not-a-source': 'This is not a link to a playlist, panel, portal, server or add-on.',
       'blocked-here':
-        'This server blocks web apps like this one. If the link works elsewhere, use MonkTV for Android or iPhone.',
+        'Your provider’s server does not let browsers connect (or is not answering). The MonkTV app connects to it directly.',
       'app-only':
         'Portals (Stalker) work only in the Android and iPhone apps: browsers and TVs cannot send what portals require.',
       other: 'Something went wrong. Try again.',
@@ -755,7 +755,7 @@ export const strings: Dict<SettingsStrings> = {
       unreachable: 'Il server non ha risposto. Controlla il link e la connessione.',
       'not-a-source': 'Questo non è il link di una playlist, un pannello, un portale, un server o un add-on.',
       'blocked-here':
-        'Questo server blocca le app web come questa. Se il link funziona altrove, usa MonkTV per Android o iPhone.',
+        'Il server del tuo provider non permette la connessione dai browser (oppure non risponde). L’app MonkTV si collega direttamente.',
       'app-only':
         'I portali (Stalker) funzionano solo nelle app per Android e iPhone: browser e TV non possono inviare ciò che i portali richiedono.',
       other: 'Qualcosa è andato storto. Riprova.',

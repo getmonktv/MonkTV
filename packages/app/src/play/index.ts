@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 import type { PlaybackState } from '@monktv/player/types';
-import { controls, playback, support } from '@monktv/player';
+import { browser, controls, playback, support } from '@monktv/player';
 import { findAll, type TitleQuery } from '@monktv/sources';
 import { platform } from '../platform';
 import { getAccounts, getCatalog, setPlaying, settings, sources, user } from '../state/app';
@@ -15,6 +15,7 @@ export { playStrings } from './strings';
 export const player = createPlayController({
   playback,
   support,
+  browser,
   sources: () => sources.enabled(),
   findAll,
   subtitles: async (q: TitleQuery, signal: AbortSignal) => {

@@ -55,3 +55,5 @@ export function VideoSurface({ style, fit }: VideoSurfaceProps) {
   });
   return createElement('div', { style: { overflow: 'hidden', ...flat(style) } }, video);
 }
+/** Not a page in a browser: see browser.ts. */
+export const browser: boolean = false;

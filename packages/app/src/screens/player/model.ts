@@ -117,13 +117,14 @@ export function untilNextMinute(end: number): number {
 
 // ── The error screen ──
 
-/** What the error screen offers. 'other': the title page, where every source found is listed. */
-export type FailAction = 'retry' | 'other' | 'settings' | 'back';
+/** What the error screen offers. 'other': the title page, where every source found is listed; 'app': the MonkTV app
+ *  for this device, where a browser cannot do what the app can. */
+export type FailAction = 'app' | 'retry' | 'other' | 'settings' | 'back';
 
 /** The actions after a failure, the first one focused. Retry is only ever the user's own press: nothing retries alone.
  *  `other`: the title page can list other sources; `retry`: what failed is known, so it can be opened again. */
-export function actionsFor(message: string, can: { other: boolean; retry: boolean }): FailAction[] {
-  const out: FailAction[] = [];
+export function actionsFor(message: string, can: { other: boolean; retry: boolean; app?: boolean }): FailAction[] {
+  const out: FailAction[] = can.app ? ['app'] : [];
   const retry = (): void => {
     if (can.retry) out.push('retry');
   };

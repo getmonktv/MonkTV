@@ -1,8 +1,11 @@
 // Settings pieces: a pushed page (header and its scrolling column), a section caption, a choice sheet and a row of
 // actions. Lines, buttons and fields come from ui; everything is a norigin focusable through ui/press.
 import { Children, useEffect, type ReactElement, type ReactNode } from 'react';
-import { View } from 'react-native';
-import { Header, Line, ScrollPage, Sheet, Text, lineStyles, setFocus, useUi, type HeaderProps } from '../../ui';
+import { Linking, View } from 'react-native';
+import { config } from '../../config';
+import { useStrings } from '../../i18n';
+import { Button, Header, Line, ScrollPage, Sheet, Text, lineStyles, setFocus, useUi, type HeaderProps } from '../../ui';
+import { strings as playerStrings } from '../player/strings';
 import { useFrame } from '../../shell/screen';
 
 /** Runs `f` once the change just made has rendered (two frames): its focus target is mounted by then. */
@@ -148,6 +151,25 @@ export function Actions({
       {Children.map(children, (c) =>
         c ? <View style={stack ? { marginBottom: gap } : { marginRight: gap, marginBottom: gap }}>{c}</View> : null,
       )}
+    </View>
+  );
+}
+
+/** In a browser that cannot reach a source the app can (no CORS, http from an https page, a portal): the button to the
+ *  MonkTV app for this device. Nothing where there is no such link (the apps themselves, TVs). */
+export function AppButton({ testID }: { testID: string }): ReactElement | null {
+  const label = useStrings(playerStrings).useApp;
+  const url = config.appLink?.();
+  if (!url) return null;
+  return (
+    <View style={{ alignItems: 'flex-start' }}>
+      <Button
+        primary
+        label={label}
+        focusKey={testID}
+        testID={testID}
+        onPress={() => void Linking.openURL(url).catch(() => undefined)}
+      />
     </View>
   );
 }

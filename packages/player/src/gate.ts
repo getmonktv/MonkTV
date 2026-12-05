@@ -70,9 +70,12 @@ const OFFLINE: PlayFailure = { reason: 'offline', detail: 'The device is offline
 
 export function toFailure(e: unknown): PlayFailure {
   if (e instanceof StreamError)
-    return e.status === undefined
-      ? { reason: e.reason, detail: e.detail }
-      : { reason: e.reason, detail: e.detail, status: e.status };
+    return {
+      reason: e.reason,
+      detail: e.detail,
+      ...(e.status === undefined ? {} : { status: e.status }),
+      ...(e.browser ? { browser: e.browser } : {}),
+    };
   // Anything else may carry a URL in its message: never copied.
   return { reason: 'network', detail: 'The stream could not be opened' };
 }

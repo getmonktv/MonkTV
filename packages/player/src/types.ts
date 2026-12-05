@@ -11,6 +11,8 @@
 //                                                           Static.
 //   export const controls: Controls                         what this build's engine can change while a stream
 //                                                           plays. Static.
+//   export const browser: boolean                           a page in a browser (web, VIDAA): what it cannot play,
+//                                                           the apps can. Static.
 //   export const underPage: boolean                         the picture is drawn under the page (desktop: mpv
 //                                                           under the web view): the app paints no background of
 //                                                           its own and the VideoSurface paints `ink` around the
@@ -58,9 +60,16 @@ export type FailReason =
   /** Another tab or window of this app holds the stream and did not release it. */
   | 'busy';
 
+/** Why a browser, and only a browser, cannot play a stream that the apps can: an http stream in an https page, a
+ *  server that does not let browsers read it (CORS; a browser cannot tell that from a server that does not answer), a
+ *  container or codec the browser does not decode, request headers a browser cannot send. */
+export type BrowserLimit = 'insecure' | 'cors' | 'format' | 'headers';
+
 export interface PlayFailure {
   reason: FailReason;
   status?: number;
+  /** Set by the web player only: what the browser cannot do (the app can). */
+  browser?: BrowserLimit;
   /** English, specific. Never contains a URL or a credential. */
   detail: string;
 }
@@ -71,12 +80,14 @@ export class StreamError extends Error implements PlayFailure {
   readonly reason: FailReason;
   readonly status?: number;
   readonly detail: string;
-  constructor(reason: FailReason, detail: string, status?: number) {
+  readonly browser?: BrowserLimit;
+  constructor(reason: FailReason, detail: string, status?: number, browser?: BrowserLimit) {
     super(detail);
     this.name = 'StreamError';
     this.reason = reason;
     this.detail = detail;
     if (status !== undefined) this.status = status;
+    if (browser) this.browser = browser;
   }
 }
 

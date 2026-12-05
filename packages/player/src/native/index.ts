@@ -45,3 +45,5 @@ export const underPage: boolean = false;
 /** Not on slow devices; and not on a TV whose build can only use the WebView (a store phone build on a TV). */
 export const trailers: boolean =
   !!NativeTrailer && !platform.lowEnd && !(process.env.EXPO_PUBLIC_TRAILER_EMBED === '1' && platform.isTV);
+/** Not a page in a browser: see browser.ts. */
+export const browser: boolean = false;

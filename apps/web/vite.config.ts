@@ -94,6 +94,13 @@ export default defineConfig(({ mode, command }) => {
       __MONKTV_TRAKT_CLIENT_SECRET__: JSON.stringify(env.MONKTV_TRAKT_CLIENT_SECRET || ''),
       __MONKTV_SIMKL_CLIENT_ID__: JSON.stringify(env.MONKTV_SIMKL_CLIENT_ID || ''),
       __MONKTV_VERSION__: JSON.stringify(pkg.version),
+      // Where a browser user gets the MonkTV app (MONKTV_APP_URL_DESKTOP / _IOS / _ANDROID in .env.local): offered when
+      // the browser cannot play or reach what the app can. The web target only: TVs and the desktop app are apps.
+      __MONKTV_APP_LINKS__: JSON.stringify(
+        target === 'web'
+          ? { desktop: env.MONKTV_APP_URL_DESKTOP, ios: env.MONKTV_APP_URL_IOS, android: env.MONKTV_APP_URL_ANDROID }
+          : {},
+      ),
       // `?look=apple|apple-glass|material` draws a phone's chrome under the dev server (e2e screenshots); never in a build.
       __MONKTV_DEV_LOOK__: JSON.stringify(command === 'serve'),
     },

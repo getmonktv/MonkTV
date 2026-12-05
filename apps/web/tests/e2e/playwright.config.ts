@@ -96,6 +96,10 @@ export default defineConfig({
       MONKTV_TRAKT_CLIENT_ID: 'trakt-test-id',
       MONKTV_TRAKT_CLIENT_SECRET: 'trakt-test-secret',
       MONKTV_SIMKL_CLIENT_ID: 'simkl-test-id',
+      // Where the "Use the MonkTV app" button leads in a browser that cannot play something (never opened by tests).
+      MONKTV_APP_URL_DESKTOP: 'https://example.org/monktv/desktop',
+      MONKTV_APP_URL_IOS: 'https://example.org/monktv/ios',
+      MONKTV_APP_URL_ANDROID: 'https://example.org/monktv/android',
     },
     stdout: 'ignore',
     stderr: 'pipe',

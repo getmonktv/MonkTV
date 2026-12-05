@@ -88,20 +88,25 @@ const HLS_CONFIG = {
   interstitialAssetListLoadPolicy: policy(10000, 20000),
 };
 
+const online = (): boolean => typeof navigator === 'undefined' || navigator.onLine !== false;
+
 function hlsFailure(d: ErrorData): StreamError {
   const status = d.response?.code;
   const details = String(d.details);
   if (status && status >= 400) return httpError(status);
   if (details === 'manifestParsingError' || details === 'fragParsingError')
     return new StreamError('refused', 'The answer is not an HLS stream');
-  if (d.type === 'networkError')
+  if (d.type === 'networkError') {
+    const timeout = details.indexOf('TimeOut') >= 0;
     return new StreamError(
       'network',
-      details.indexOf('TimeOut') >= 0
-        ? 'The server did not answer in time'
-        : 'The connection failed or the playlist broke',
+      timeout ? 'The server did not answer in time' : 'The connection failed or the playlist broke',
+      undefined,
+      // Refused before any answer while the device is online: the server does not let browsers read it, or is down.
+      !timeout && !status && online() ? 'cors' : undefined,
     );
-  return new StreamError('unsupported', 'This device cannot play the stream');
+  }
+  return new StreamError('unsupported', 'This device cannot play the stream', undefined, 'format');
 }
 
 // ---------- mpegts.js: a loader that always aborts its fetch at once ----------
@@ -212,10 +217,17 @@ function mpegtsFailure(type: unknown, detail: unknown, info: unknown): StreamErr
   if (detail === 'HttpStatusCodeInvalid' && i.code) return httpError(i.code);
   if (typeof i.msg === 'string' && i.msg.indexOf(NOT_MEDIA) === 0)
     return new StreamError('refused', i.msg.slice(NOT_MEDIA.length));
-  if (type === 'NetworkError') return new StreamError('network', 'The connection failed or was closed');
+  if (type === 'NetworkError')
+    return new StreamError(
+      'network',
+      'The connection failed or was closed',
+      undefined,
+      // fetch failed before any answer (code -1) while online: no CORS, or the server is down.
+      i.code === -1 && online() ? 'cors' : undefined,
+    );
   if (detail === 'FormatError' || detail === 'FormatUnsupported')
     return new StreamError('refused', 'The answer is not an MPEG-TS stream');
-  return new StreamError('unsupported', 'This device cannot decode the stream');
+  return new StreamError('unsupported', 'This device cannot decode the stream', undefined, 'format');
 }
 
 // ---------- <video> ----------
@@ -225,7 +237,7 @@ function mpegtsFailure(type: unknown, detail: unknown, info: unknown): StreamErr
 function videoFailure(v: HTMLVideoElement, loaded: boolean): StreamError {
   const code = v.error?.code;
   if (code === 3 || (!loaded && /NO_SUPPORTED_STREAMS|codec/i.test(v.error?.message ?? '')))
-    return new StreamError('unsupported', 'This device cannot decode the file');
+    return new StreamError('unsupported', 'This device cannot decode the file', undefined, 'format');
   if (loaded || code === 2)
     return new StreamError(
       'network',
@@ -395,16 +407,27 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
     if (signal.aborted || !v) throw new StreamError('network', 'Aborted');
     v.playbackRate = 1;
     if (stream.headers && Object.keys(stream.headers).length)
-      throw new StreamError('unsupported', 'This stream needs request headers, which browsers cannot send');
+      throw new StreamError(
+        'unsupported',
+        'This stream needs request headers, which browsers cannot send',
+        undefined,
+        'headers',
+      );
     if (typeof location !== 'undefined' && location.protocol === 'https:' && /^http:/i.test(stream.url))
-      throw new StreamError('unsupported', 'An https page cannot play an http stream');
+      throw new StreamError('unsupported', 'An https page cannot play an http stream', undefined, 'insecure');
     const s = support(stream.format);
-    if (s === 'no') throw new StreamError('unsupported', `This browser cannot play ${stream.format} streams`);
+    if (s === 'no')
+      throw new StreamError('unsupported', `This browser cannot play ${stream.format} streams`, undefined, 'format');
     const useMse = !!mse()?.isTypeSupported(MP4_AVC);
     const lib: 'hls' | 'mpegts' | 'video' =
       stream.format === 'hls' && useMse ? 'hls' : stream.format === 'ts' ? 'mpegts' : 'video';
     if (lib === 'mpegts' && stream.startAt)
-      throw new StreamError('unsupported', 'This browser cannot start an MPEG-TS file at a position');
+      throw new StreamError(
+        'unsupported',
+        'This browser cannot start an MPEG-TS file at a position',
+        undefined,
+        'format',
+      );
     const mod =
       lib === 'hls'
         ? (await import('hls.js')).default

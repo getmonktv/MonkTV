@@ -1,4 +1,5 @@
 import type { Dict } from '../../i18n';
+import type { BrowserLimit } from '@monktv/player/types';
 import type { PlayMessage } from '../../play';
 
 interface Failure {
@@ -79,6 +80,10 @@ export interface PlayerStrings {
   channels: string;
   closeChannels: string;
   failures: Record<PlayMessage, Failure>;
+  /** In a browser, what it cannot do that the app can: these replace the failure's words. */
+  browser: Record<BrowserLimit, Failure>;
+  /** The button to the MonkTV app for this device. */
+  useApp: string;
   /** A channel cannot pick another source: these replace the title wording. */
   channelFailures: Partial<Record<PlayMessage, Failure>>;
 }
@@ -126,6 +131,22 @@ export const strings: Dict<PlayerStrings> = {
     track: 'Track {n}',
     controls: 'Show or hide the controls',
     retry: 'Try again',
+    useApp: 'Use the MonkTV app',
+    browser: {
+      insecure: {
+        title: 'This stream is not secure (HTTP)',
+        body: 'Browsers block it on this page. The MonkTV app plays it.',
+      },
+      cors: {
+        title: 'Your provider does not let browsers play it',
+        body: 'Or its server is not answering. The MonkTV app connects to it directly.',
+      },
+      format: {
+        title: 'The browser cannot read this video or audio format',
+        body: 'Such as MKV, HEVC or AC-3. The MonkTV app plays it.',
+      },
+      headers: { title: 'This provider needs the app', body: 'A browser cannot connect to it.' },
+    },
     other: 'Other sources',
     settings: 'Open settings',
     waiting: 'Waiting for the stream…',
@@ -240,6 +261,22 @@ export const strings: Dict<PlayerStrings> = {
     track: 'Traccia {n}',
     controls: 'Mostra o nascondi i controlli',
     retry: 'Riprova',
+    useApp: 'Usa l’app MonkTV',
+    browser: {
+      insecure: {
+        title: 'Questo flusso non è protetto (HTTP)',
+        body: 'I browser lo bloccano. L’app MonkTV lo riproduce.',
+      },
+      cors: {
+        title: 'Il server del tuo provider non permette la riproduzione nei browser',
+        body: 'Oppure non risponde. L’app MonkTV si collega direttamente.',
+      },
+      format: {
+        title: 'Il browser non legge questo formato video o audio',
+        body: 'Come MKV, HEVC o AC-3. L’app MonkTV lo riproduce.',
+      },
+      headers: { title: 'Questo provider richiede l’app', body: 'Il browser non può collegarsi.' },
+    },
     other: 'Altre fonti',
     settings: 'Apri le opzioni',
     waiting: 'In attesa dello stream…',

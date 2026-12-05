@@ -24,7 +24,9 @@
 // of its buttons. Credits with a next episode open Up Next instead. Settings › Skip intros and recaps skips those alone,
 // once each per playback.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
+import type { BrowserLimit } from '@monktv/player/types';
+import { config } from '../../config';
 import { doesFocusableExist, getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { findSegments, type Segment } from '@monktv/catalog';
 import { channelLabel, type Candidate, type Guide, type Programme, type Source } from '@monktv/sources';
@@ -186,10 +188,19 @@ const fill = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } as c
 /** Created styles: react-native-web applies pointerEvents only from StyleSheet.create, not from inline styles. */
 const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, boxNone: { pointerEvents: 'box-none' } });
 
-function failureText(t: PlayerStrings, message: string, title: boolean): { title: string; body: string } {
+function failureText(
+  t: PlayerStrings,
+  message: string,
+  title: boolean,
+  browser?: BrowserLimit,
+): { title: string; body: string } {
+  if (browser) return t.browser[browser];
   const m = message as keyof PlayerStrings['failures'];
   return (!title && t.channelFailures[m]) || t.failures[m] || t.failures.network;
 }
+
+/** The MonkTV app for this device, where the browser cannot play what it can (web builds only). */
+const appLink = (browser: BrowserLimit | undefined): string | undefined => (browser ? config.appLink?.() : undefined);
 
 export default function Player(_props: ScreenProps<Params, undefined>): ReactElement {
   const frame = useFrame();
@@ -213,8 +224,11 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const status = usePlayback((s) => s.status);
   const seekable = usePlayback((s) => !s.live && s.duration > 0);
   const dropped = usePlayback((s) => (s.status === 'failed' ? s.failure : undefined));
-  const failure =
-    playFailure ?? (!working && playing && dropped ? { message: player.message(dropped.reason) as string } : undefined);
+  const failure: { message: string; browser?: BrowserLimit } | undefined =
+    playFailure ??
+    (!working && playing && dropped
+      ? { message: player.message(dropped.reason), ...(dropped.browser ? { browser: dropped.browser } : {}) }
+      : undefined);
   const hasTracks = useHasTracks();
   const isTitle = shown?.kind === 'title';
   const live = !!shown && shown.kind === 'channel' && !shown.catchup;
@@ -586,6 +600,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     ? actionsFor(failure.message, {
         other: !!otherId && (!!playFailure?.request || isTitle || !shown),
         retry: !!last.current,
+        app: !!appLink(failure.browser),
       })
     : [];
   const retry = useCallback(() => {
@@ -637,7 +652,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     openSettings(undefined, { gear });
   }, [gear]);
   const doAction = (a: FailAction): void => {
-    if (a === 'retry') retry();
+    if (a === 'app') {
+      const url = appLink(failure?.browser);
+      if (url) void Linking.openURL(url).catch(() => undefined);
+    } else if (a === 'retry') retry();
     else if (a === 'other') other();
     else if (a === 'settings') settingsAction();
     else leave();
@@ -1380,7 +1398,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       </View>
     ) : null;
 
-  const failText = failure ? failureText(t, failure.message, isTitle || !shown || !!playFailure?.request) : undefined;
+  const failText = failure
+    ? failureText(t, failure.message, isTitle || !shown || !!playFailure?.request, failure.browser)
+    : undefined;
   const scrimTop = scrim(0.8);
 
   // Everything here is over video: the media palette, in every theme (sheets render in the layer, in the page's).
@@ -1602,7 +1622,15 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             <Channels start={channels} onClose={closeChannels} pass={passToPlayer} />
           </OnMedia.Provider>
         ) : null}
-        {gestures && touch && status === 'playing' && !isLocked && !card && !failure && !working && !channels && !sheet ? (
+        {gestures &&
+        touch &&
+        status === 'playing' &&
+        !isLocked &&
+        !card &&
+        !failure &&
+        !working &&
+        !channels &&
+        !sheet ? (
           <GestureGuide t={t} live={live} seekable={seekable} />
         ) : null}
         <NumberOverlay entry={numbers} find={findNumber} top={top} />
@@ -1650,7 +1678,15 @@ function ActionButton({
   onPress(): void;
 }): ReactElement {
   const label =
-    action === 'retry' ? t.retry : action === 'other' ? t.other : action === 'settings' ? t.settings : t.back;
+    action === 'app'
+      ? t.useApp
+      : action === 'retry'
+        ? t.retry
+        : action === 'other'
+          ? t.other
+          : action === 'settings'
+            ? t.settings
+            : t.back;
   const icon = action === 'retry' ? 'play' : action === 'back' ? 'back' : undefined;
   return (
     <Button

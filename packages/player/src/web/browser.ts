@@ -8,3 +8,5 @@ import { createTrailer } from './trailer';
 export * from './index';
 export const Trailer = createTrailer(playback, platform, () => animation.on);
 export const trailers: boolean = !platform.lowEnd;
+/** A page in a browser: what it cannot play (a format, CORS, http in https, headers) the MonkTV apps can. */
+export const browser: boolean = true;

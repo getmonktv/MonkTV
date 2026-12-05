@@ -5,6 +5,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Catalog, Episode, Title, TitleDetail } from '@monktv/catalog';
 import { StreamError, languageKey } from '@monktv/player/types';
 import type {
+  BrowserLimit,
   FailReason,
   Format,
   OpenResult,
@@ -98,6 +99,8 @@ export type InUseAnswer = 'retry' | 'open' | 'cancel';
 export interface PlayFailure {
   message: PlayMessage;
   detail?: string;
+  /** In a browser: what the browser cannot do, which the apps can (the screen offers the app). */
+  browser?: BrowserLimit;
   item?: Playing;
   /** The title (and episode) the user asked for, also when no candidate was found: "Other sources" opens its page. */
   request?: TitleRequest;
@@ -153,6 +156,8 @@ export async function episodeAfter(
 export interface PlayDeps {
   playback: Pick<Playback, 'open' | 'close' | 'state' | 'subscribe'>;
   support(format: Format): Support;
+  /** A page in a browser (player's `browser`): what it cannot play, the apps can. */
+  browser?: boolean;
   /** Enabled sources, opened, in the user's order. */
   sources(): Promise<Source[]>;
   findAll(sources: Source[], query: TitleQuery, signal: AbortSignal, onResult: FindListener): Promise<void>;
@@ -378,7 +383,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     store.setState({ working: true, failure: undefined, zapping: undefined, asked: req });
     return ++gen;
   };
-  const fail = (g: number, reason: PlayMessage, detail?: string): PlayOutcome => {
+  const fail = (g: number, reason: PlayMessage, detail?: string, browser?: BrowserLimit): PlayOutcome => {
     const message: PlayMessage = reason === 'refused' ? messageOf(reason) : reason;
     if (g === gen) {
       const what = store.getState().playing;
@@ -388,6 +393,7 @@ export function createPlayController(d: PlayDeps): PlayController {
         failure: {
           message,
           ...(detail ? { detail } : {}),
+          ...(browser ? { browser } : {}),
           ...(what ? { item: what } : {}),
           ...(request ? { request } : {}),
         },
@@ -487,7 +493,7 @@ export function createPlayController(d: PlayDeps): PlayController {
       .then(() => results.forEach((x) => x.resolve(null)));
     const startAt = fromStart ? undefined : d.user.resumeAt(userKey);
     const unchecked = new Set<string>();
-    let lastFailure: { reason: FailReason; detail: string } | undefined;
+    let lastFailure: { reason: FailReason; detail: string; browser?: BrowserLimit } | undefined;
     /** Why nothing opened when no open failed: never "nothing found" for a source that did not search, or found
      *  something it did not play by itself. */
     let unsure = false,
@@ -558,7 +564,7 @@ export function createPlayController(d: PlayDeps): PlayController {
           if (reason === 'not-found' || reason === 'unsupported') continue;
           if (reason === 'network') break;
           // refused, busy, offline: never worked around.
-          return fail(g, reason, res.failure.detail);
+          return fail(g, reason, res.failure.detail, res.failure.browser);
         }
       }
     } finally {
@@ -566,19 +572,18 @@ export function createPlayController(d: PlayDeps): PlayController {
       ctl.abort();
       if (walk === ctl) walk = undefined;
     }
-    if (lastFailure) return fail(g, lastFailure.reason, lastFailure.detail);
-    return fail(
-      g,
-      unsure
-        ? 'unsure'
-        : unplayable
-          ? 'unsupported'
-          : notReady
-            ? 'not-ready'
-            : notSearched
-              ? 'not-searched'
-              : 'nothing-found',
-    );
+    if (lastFailure) return fail(g, lastFailure.reason, lastFailure.detail, lastFailure.browser);
+    const why = unsure
+      ? 'unsure'
+      : unplayable
+        ? 'unsupported'
+        : notReady
+          ? 'not-ready'
+          : notSearched
+            ? 'not-searched'
+            : 'nothing-found';
+    // Only formats this browser cannot read were found: the app can.
+    return fail(g, why, undefined, why === 'unsupported' && d.browser ? 'format' : undefined);
   }
 
   async function single(
@@ -597,7 +602,7 @@ export function createPlayController(d: PlayDeps): PlayController {
     }
     if ('superseded' in res) return superseded(g);
     if ('cancelled' in res) return fail(g, 'in-use');
-    return fail(g, res.failure.reason, res.failure.detail);
+    return fail(g, res.failure.reason, res.failure.detail, res.failure.browser);
   }
 
   /** A live channel opened: it becomes the current one, and the one before it the previous. */

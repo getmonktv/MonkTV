@@ -27,7 +27,7 @@ import {
 } from '../../ui';
 import type { IconName, TextFieldHandle } from '../../ui';
 import { useFrame, useInitialFocus } from '../../shell/screen';
-import { Actions, Page, after } from './controls';
+import { Actions, AppButton, Page, after } from './controls';
 import { GonePage } from './Sources';
 import {
   ADD_KINDS,
@@ -341,6 +341,11 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
             <Text variant="body" tone="ember" testID="add-error" style={{ marginBottom: gap }}>
               {message}
             </Text>
+          ) : null}
+          {error === 'blocked-here' || error === 'app-only' ? (
+            <View style={{ marginBottom: gap }}>
+              <AppButton testID="add-app" />
+            </View>
           ) : null}
           {link && needs.length ? (
             <Text variant="caption" tone="ash" style={{ marginBottom: gap }}>
