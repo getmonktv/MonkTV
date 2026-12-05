@@ -296,9 +296,9 @@ nothing opens YouTube**: a trailer is revealed once it plays and takes no touch 
 first ask InnerTube's player API for the stream (`native/youtube.ts`: the iOS app's HLS, else the Quest app's MP4; one
 request at a time, never a probe, cancelled when the trailer stops) and play it cropped to the box in the device's
 player (`native/clip.*.ts`: expo-video on iPhone, iPad and Apple TV; on Android and Android TV react-native-video,
-whose requests go through StreamConnections like a stream's). When that fails before playing, phones and tablets give
-the same id to YouTube's player in a WebView (`native/embed.ts`), whose own codes decide whether to try the next id; TVs
-have no WebView and show the art. The web and VIDAA (pages over http(s)) play YouTube's player itself
+whose requests go through StreamConnections like a stream's). When that fails before playing, the art stays: YouTube's
+player in a WebView drew its own pause button over the picture. Only store builds (`MONKTV_TRAILER_EMBED=1`), which
+may not extract, use that WebView (`native/embed.ts`) on phones and tablets. The web and VIDAA (pages over http(s)) play YouTube's player itself
 (`web/trailer.ts`); where a page cannot reach the stream (CORS) only that player exists, so it is shown bare: no
 controls, its frame taller than the box by a quarter of the picture above and below (`embedFrame`), so its title,
 channel, logo and buttons lie outside the clipped box, and ended 20 s before the video's end (its end screen). Tizen,
