@@ -88,7 +88,7 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
   configuration is added off; its row has Set up (its configure page: opened on touch, a QR code on TV), and the link
   that page gives replaces it in place (`add(…, replaceId)`) and turns it on. Update reads the manifest again
   (`Source.update`). None of these opens a stream. Their lists are Home rows "{list} · {add-on}" (`home/addons.ts`,
-  IMDb titles), after the built-in rows until moved; any Home row can be hidden (`HomePrefs.hidden`).
+  IMDb titles), after the built-in rows until moved; hidden like the built-in rows.
 - **People** (as ARVIO): the cast row starts with the director; a person TMDB knows opens `person` (one request:
   `person/{id}` with `combined_credits,translations`), whose titles open their page. Cinemeta knows names only: not
   pressable.

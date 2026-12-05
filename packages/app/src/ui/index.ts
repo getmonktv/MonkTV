@@ -84,7 +84,7 @@ export { Facts } from './Facts';
 export { Poster, posterOf, type PosterProps } from './Poster';
 export { HeroArt } from './HeroArt';
 export { FocusList, type FocusListProps } from './FocusList';
-export { ReorderList, type ReorderListProps } from './ReorderList';
+export { ReorderList, carried, type ReorderListProps } from './ReorderList';
 export { PageGlow } from './Glow';
 export { Line, Switch, lineStyles, type LineProps } from './Line';
 export { EmptyState, type EmptyStateProps } from './EmptyState';

@@ -130,7 +130,7 @@ async function openHomeRows(page: Page): Promise<void> {
   await expect(page.getByTestId('settings-home')).toBeVisible();
 }
 const rowLine = (page: Page, name: string | RegExp) =>
-  page.locator('[data-testid^="home-row-"]').filter({ hasText: name });
+  page.locator('[data-testid^="home-row-"][role="button"]').filter({ hasText: name });
 
 test.describe('phone', () => {
   test.use(PHONE);
@@ -151,17 +151,18 @@ test.describe('phone', () => {
     await expect(page.getByTestId('home-sheet')).toHaveCount(0);
     await expect(page.getByTestId('home-row-0')).toContainText('Top 10 movies');
     // Only a row of the user's own says whose it is.
-    await expect(page.getByTestId('home-row-0')).toHaveText('Top 10 movies');
+    await expect(page.getByTestId('home-row-0')).not.toContainText('Yours');
     await shot(page, 'H1-rows-list');
     await page.getByTestId('menu-home').click();
     await expect(page.getByTestId('card-home-top10-movie-0')).toBeVisible();
     expect((await homeRows(page))[0]).toBe('top10-movie');
     await shot(page, 'H1-home-order');
-    // The first row on the list cannot move up.
+    // The first row cannot go to the top; any row can be hidden. Rows move in place (held, dragged): no arrows.
     await openHomeRows(page);
     await page.getByTestId('home-row-0').click();
+    await expect(page.getByTestId('home-top')).toHaveCount(0);
+    await expect(page.getByTestId('home-hide')).toBeVisible();
     await expect(page.getByTestId('home-up')).toHaveCount(0);
-    await expect(page.getByTestId('home-down')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('home-sheet')).toHaveCount(0);
     await page.getByTestId('home-reset').click();
@@ -530,7 +531,7 @@ test.describe('TV size', () => {
     await expect(page.getByTestId('home-play')).toBeVisible({ timeout: 20_000 });
   });
 
-  test('H7. TV keys: Settings › Home in the pane, a row moved by its sheet keeps the focus; the row page', async ({
+  test('H7. TV keys: Settings › Home in the pane, a row carried by a held OK keeps the focus; the row page', async ({
     page,
   }) => {
     await openApp(page);
@@ -542,12 +543,14 @@ test.describe('TV size', () => {
     expect(await focusedTestId(page)).toBe('settings-home-add');
     await press(page, 'ArrowDown', 1, 250);
     expect(await focusedTestId(page)).toBe('home-row-0');
-    await press(page, 'Enter', 1, 400);
-    await expect(page.getByTestId('home-sheet')).toBeVisible();
-    expect(await focusedTestId(page)).toBe('home-down');
+    await holdOk(page);
+    await expect(page.getByTestId('home-row-0-moving')).toBeVisible();
+    await press(page, 'ArrowDown', 1, 300);
     await press(page, 'Enter', 1, 500);
+    await expect(page.getByTestId('home-row-1-moving')).toHaveCount(0);
     await expect(page.getByTestId('home-sheet')).toHaveCount(0);
     await expect(page.getByTestId('home-row-1')).toContainText('Continue watching');
+    expect((await getKv<{ home: { order: string[] } }>(page, 'app:settings'))!.home.order[1]).toBe('continue');
     await expect.poll(() => focusedTestId(page)).toBe('home-row-1');
     await shot(page, 'H7-tv-rows');
     // The row page: the kind first, then every control in order.

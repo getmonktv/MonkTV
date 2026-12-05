@@ -47,7 +47,7 @@ test.describe('phone', () => {
     await openApp(page);
     await expect(page.getByTestId('row-services')).toBeAttached();
     await openHomeRows(page);
-    const line = page.locator('[data-testid^="home-row-"]').filter({ hasText: 'Servizi di streaming' });
+    const line = page.locator('[data-testid^="home-row-"][role="button"]').filter({ hasText: 'Servizi di streaming' });
     await line.click();
     await page.getByTestId('home-hide').click();
     await expect(line).toContainText('Nascosta');

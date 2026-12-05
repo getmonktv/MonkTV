@@ -26,6 +26,8 @@ import {
   Line,
   Poster,
   Pulse,
+  ReorderList,
+  carried,
   ScrollPage,
   Segmented,
   Sheet,
@@ -52,6 +54,8 @@ import {
 } from '../home/model';
 import { Actions, ChoiceSheet, Section, after, type ChoiceOption } from './controls';
 import { useAddonRows } from '../home/addons';
+import { useHintToast } from '../../shell/hints';
+import { ORDER_HINT } from './Sources';
 import type { Go } from './Sources';
 import type { RowLang, SettingsStrings } from './strings';
 
@@ -89,6 +93,29 @@ export function useHomeRows(): HomeRow[] {
   }, [lang, catalog, home, addons]);
 }
 
+/** A row's name, and "Yours" or "Hidden". */
+function RowName({ row, t }: { row: HomeRow; t: SettingsStrings }): ReactElement {
+  const u = useUi();
+  const note = row.hidden ? t.hiddenRow : row.custom ? t.yours : '';
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <Text
+        variant="body"
+        tone={row.hidden ? 'ash' : 'bone'}
+        numberOfLines={1}
+        style={{ fontWeight: '600', flex: 1, minWidth: 0 }}
+      >
+        {row.name}
+      </Text>
+      {note ? (
+        <Text variant="body" tone="ash" numberOfLines={1} style={{ marginLeft: u.stacked ? 8 : u.px(16) }}>
+          {note}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 const saveHome = (patch: Partial<HomePrefs>): void => {
   const home = { ...settings.getState().home, ...patch };
   if (!home.order) delete home.order;
@@ -108,9 +135,11 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
   const own = rows.filter((r) => r.custom).length;
   const can = catalog.supports('discover') && own < MAX_CUSTOM;
   const row = open === undefined ? undefined : rows[open];
+  const words = useMemo(() => ({ moving: t.moving, up: t.moveUp, down: t.moveDown }), [t]);
+  useHintToast(ORDER_HINT, u.tv ? t.holdHintTv : t.holdHint, rows.length > 1);
 
   // The sheet closes, and the focus follows the row to its new place.
-  const move = (r: HomeRow, to: 'top' | 1 | -1): void => {
+  const move = (r: HomeRow, to: 'top'): void => {
     setOpen(undefined);
     const order = moveName(
       rows.map((x) => x.id),
@@ -150,18 +179,21 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
           if (can) go({ page: 'row' }, 'settings-home-add');
         }}
       />
-      {/* Keyed by position: a line keeps the focus key it registered while the rows move. */}
-      {rows.map((r, i) => (
-        <Line
-          key={i}
-          label={r.name}
-          {...(r.custom ? { value: t.yours } : r.hidden ? { value: t.hiddenRow, dim: true } : {})}
-          chevron
-          focusKey={`home-row-${i}`}
-          testID={`home-row-${i}`}
-          onPress={() => setOpen(i)}
-        />
-      ))}
+      {/* Numbered and moved in place (held OK, a drag); a row opens its sheet. */}
+      <ReorderList
+        items={rows}
+        prefix="home-row"
+        words={words}
+        label={(r) => r.name}
+        dim={(r) => r.hidden}
+        renderBody={(r) => <RowName row={r} t={t} />}
+        onPress={(_r, i) => setOpen(i)}
+        onMove={(r, to) => {
+          const ids = rows.map((x) => x.id);
+          saveHome({ order: carried(ids, ids.indexOf(r.id), to) });
+        }}
+        testID="home-rows"
+      />
       {ordered ? (
         <View style={{ flexDirection: 'row', marginTop: u.stacked ? 16 : u.px(32) }}>
           <Button
@@ -178,13 +210,7 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
       {row && open !== undefined ? (
         <Sheet title={row.name} focusKey="home-sheet" onClose={() => setOpen(undefined)} testID="home-sheet">
           {open > 0 ? (
-            <>
-              <Line label={t.moveTop} focusKey="home-top" testID="home-top" onPress={() => move(row, 'top')} />
-              <Line label={t.moveUp} focusKey="home-up" testID="home-up" onPress={() => move(row, -1)} />
-            </>
-          ) : null}
-          {open < rows.length - 1 ? (
-            <Line label={t.moveDown} focusKey="home-down" testID="home-down" onPress={() => move(row, 1)} />
+            <Line label={t.moveTop} focusKey="home-top" testID="home-top" onPress={() => move(row, 'top')} />
           ) : null}
           {row.custom ? null : (
             <Line
