@@ -2,7 +2,7 @@
 // accent, done), and every profile made later gets its own the first time it opens. A source is global (every profile)
 // or a profile's own: another profile never sees a personal one. By keys on a TV, by taps on a phone.
 import { expect, test } from '@playwright/test';
-import { finishSetup, focusedTestId, getKv, openApp, openSettings, panelLink, press, shot } from './helpers';
+import { finishSetup, focusedTestId, getKv, putKv, openApp, openSettings, panelLink, press, shot } from './helpers';
 
 test.describe('guided setup', () => {
   test('G1. TV keys: a new device is set up step by step; a personal source stays with its profile', async ({
@@ -100,5 +100,22 @@ test.describe('guided setup', () => {
     const kept = (await getKv(page, 'app:sources')) as { owner?: string }[];
     expect(kept).toHaveLength(1);
     expect(kept[0]!.owner).toBeUndefined();
+  });
+
+  test('G3. @phone an iPhone (Settings is a page of each tab): the setup shows at the first start, and again after a restart until it is done', async ({
+    page,
+  }) => {
+    await openApp(page, '/?look=apple', { setup: true });
+    await expect(page.getByTestId('setup-name')).toBeVisible();
+    await shot(page, 'G3-iphone-setup');
+    // Killed before it was done, after the app wrote data of its own (an iPhone saves the user's data when it leaves):
+    // the next start asks again.
+    await putKv(page, 'app:user', { v: 1, entries: [] });
+    await page.reload();
+    await expect(page.getByTestId('setup-profile')).toBeVisible();
+    await page.getByTestId('setup-name').fill('Io');
+    await finishSetup(page);
+    await page.reload();
+    await expect(page.getByTestId('home-play')).toBeVisible();
   });
 });

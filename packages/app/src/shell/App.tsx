@@ -141,10 +141,17 @@ function Shell(): ReactElement {
   const themeId = useStore(theme, (s) => `${s.id}-${s.accent}`);
   const picking = !!useProfiles((s) => s.picking);
   // The profile in use is new: its guided setup takes the sections' place (Settings' page, no menu) until it is done.
+  // Where Settings is a page of each tab (an iPhone's bar has no Settings tab), it is a page of Home's; a swipe back that
+  // left it brings it back.
   const setup = useProfiles((s) => !s.picking && s.loaded && !!s.list.find((p) => p.id === s.current)?.setup);
+  const inSetup = top.screen === 'settings';
   useEffect(() => {
-    if (setup) nav.reset('settings', { page: 'setup' });
-  }, [setup]);
+    if (!setup || inSetup) return;
+    if (gear) {
+      nav.reset('home');
+      nav.push('settings', { page: 'setup' });
+    } else nav.reset('settings', { page: 'setup' });
+  }, [setup, inSetup, gear]);
   const t = useStrings(shellStrings);
   const tabs = useMemo(
     () =>

@@ -90,9 +90,12 @@ export function createProfiles(kv: Kv): ProfilesStore {
         /* storage blocked: the main profile */
       }
       const list = (saved?.list ?? []).filter((p) => p && typeof p.id === 'string');
-      if (!list.length) list.push(saved || !fresh || !(await fresh()) ? first() : { ...first(), setup: true });
+      const isNew = !list.length && !saved && !!fresh && (await fresh());
+      if (!list.length) list.push(isNew ? { ...first(), setup: true } : first());
       const current = list.some((p) => p.id === saved?.current) ? saved!.current! : list[0]!.id;
       store.setState({ list, current, picking: list.length > 1 ? 'start' : false, loaded: true });
+      // Kept at once: a start that ends before the setup is done (the app killed, data written meanwhile) asks again.
+      if (isNew) save();
     },
     now: () => currentOf(store.getState()),
     add(p: Omit<Profile, 'id'>) {
