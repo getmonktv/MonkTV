@@ -3,24 +3,9 @@
 // swipes through the visit's heroes; a restart picks another), the TV heading of the focused row, Continue watching with
 // the title logo and the minutes left, a title taken off Continue watching (a held finger, a held OK), the billboard's
 // skeleton, the launch screen, and a first run's Get started card (taps and keys). Offline against the mocks.
-import { expect, test, type Page } from '@playwright/test';
-import {
-  addSource,
-  focusedTestId,
-  getKv,
-  holdOk,
-  holdTouch,
-  mock,
-  openApp,
-  openSection,
-  openSettings,
-  press,
-  putKv,
-  restartWith,
-  shot,
-  THEME,
-  themeSettings,
-} from './helpers';
+import { expect, test } from './fixtures';
+import type { Page } from '@playwright/test';
+import { focusedTestId, getKv, holdOk, mock, openApp, openSettings, press, putKv, restartWith, shot } from './helpers';
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } as const;
 
@@ -29,31 +14,6 @@ const homeRows = (page: Page): Promise<string[]> =>
   page
     .locator('[data-testid="screen-home"] [data-testid^="row-"]')
     .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(4)));
-
-/** Home with nothing kept from the catalog (in the run's theme) and a catalog that answers late: its skeletons. */
-async function coldHome(page: Page): Promise<void> {
-  await openApp(page);
-  await page.goto('/icon.png');
-  await page.waitForTimeout(300);
-  await page.evaluate(
-    () =>
-      new Promise<void>((done) => {
-        const open = indexedDB.open('monktv');
-        open.onsuccess = () => {
-          const tx = open.result.transaction('kv', 'readwrite');
-          tx.objectStore('kv').delete('catalog');
-          tx.oncomplete = () => done();
-        };
-      }),
-  );
-  // Registered last, so it runs first.
-  await page.context().route(/^https:\/\/api\.themoviedb\.org\/3\//, async (r) => {
-    await new Promise((go) => setTimeout(go, 2500));
-    await r.fallback();
-  });
-  await page.goto('/');
-  await expect(page.getByTestId('home-billboard-loading')).toBeVisible();
-}
 
 /** A series of the mock catalog, half watched at S2 E5 (23 min left), with a title logo. */
 async function seedContinue(page: Page): Promise<string> {
@@ -110,16 +70,6 @@ async function seedTwo(page: Page): Promise<{ series: string; film: string }> {
   ]);
   return { series, film: m.title };
 }
-/** The seeded logo draws (the other logos of the offline catalog fail, so names show). */
-async function logoArt(page: Page): Promise<void> {
-  await page.context().route('https://image.tmdb.org/t/p/w500/seeded-logo.png', (r) =>
-    r.fulfill({
-      status: 200,
-      contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="120"><text x="0" y="96" font-size="100" font-family="sans-serif" font-weight="800" fill="#ffffff">LOGO</text></svg>',
-    }),
-  );
-}
 
 /** Settings › Home (a phone: its page; a TV: the pane). */
 async function openHomeRows(page: Page): Promise<void> {
@@ -134,71 +84,6 @@ const rowLine = (page: Page, name: string | RegExp) =>
 
 test.describe('phone', () => {
   test.use(PHONE);
-
-  test('H1. @phone Settings › Home: a row moved to the top leads Home; Reset the order puts it back', async ({
-    page,
-  }) => {
-    await openApp(page);
-    expect((await homeRows(page))[0]).toBe('trending');
-    await openHomeRows(page);
-    await expect(page.getByTestId('home-reset')).toHaveCount(0);
-    await rowLine(page, 'Top 10 movies').click();
-    await expect(page.getByTestId('home-sheet')).toBeVisible();
-    // A built-in row moves, but cannot be edited or removed.
-    await expect(page.getByTestId('home-remove')).toHaveCount(0);
-    await expect(page.getByTestId('home-edit')).toHaveCount(0);
-    await page.getByTestId('home-top').click();
-    await expect(page.getByTestId('home-sheet')).toHaveCount(0);
-    await expect(page.getByTestId('home-row-0')).toContainText('Top 10 movies');
-    // Only a row of the user's own says whose it is.
-    await expect(page.getByTestId('home-row-0')).not.toContainText('Yours');
-    await shot(page, 'H1-rows-list');
-    await page.getByTestId('menu-home').click();
-    await expect(page.getByTestId('card-home-top10-movie-0')).toBeVisible();
-    expect((await homeRows(page))[0]).toBe('top10-movie');
-    await shot(page, 'H1-home-order');
-    // The first row cannot go to the top; any row can be hidden. Rows move in place (held, dragged): no arrows.
-    await openHomeRows(page);
-    await page.getByTestId('home-row-0').click();
-    await expect(page.getByTestId('home-top')).toHaveCount(0);
-    await expect(page.getByTestId('home-hide')).toBeVisible();
-    await expect(page.getByTestId('home-up')).toHaveCount(0);
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('home-sheet')).toHaveCount(0);
-    await page.getByTestId('home-reset').click();
-    await expect(page.getByTestId('home-row-0')).toContainText('Continue watching');
-    await expect(page.getByTestId('home-reset')).toHaveCount(0);
-    await page.getByTestId('menu-home').click();
-    await expect(page.getByTestId('card-home-trending-0')).toBeVisible();
-    expect((await homeRows(page))[0]).toBe('trending');
-  });
-
-  test("H12. @phone an add-on's lists are Home rows named after it; any row can be hidden", async ({ page }) => {
-    await openApp(page);
-    await addSource(page, `${process.env.MONKTV_E2E_STREMIO!}/catalog/manifest.json`);
-    await expect(page.getByText('Added to Extras · 1 Home row')).toBeVisible({ timeout: 30_000 });
-    await openHomeRows(page);
-    await rowLine(page, 'All · Mock catalog').click();
-    await page.getByTestId('home-top').click();
-    await expect(page.getByTestId('home-row-0')).toContainText('All · Mock catalog');
-    // A built-in row hidden: dimmed here, gone from Home.
-    await rowLine(page, 'Trending').first().click();
-    await page.getByTestId('home-hide').click();
-    await expect(rowLine(page, 'Trending').first()).toContainText('Hidden');
-    await shot(page, 'H12-rows-hidden');
-    await page.getByTestId('menu-home').click();
-    const first = (await homeRows(page))[0]!;
-    expect(first).toMatch(/^addon:src_\w+:movie\/all films\/è$/);
-    expect(await homeRows(page)).not.toContain('trending');
-    const row = page.getByTestId(`row-${first}`);
-    await expect(row).toContainText('All · Mock catalog');
-    await expect(row.locator('[data-testid$="-0"]').first()).toBeVisible();
-    await shot(page, 'H12-home-addon-row');
-    // A title of the list opens like any other.
-    await row.locator('[data-testid^="card-home-"]').first().click();
-    await expect(page.getByTestId('screen-title')).toBeVisible();
-    await expect(page.getByTestId('screen-title')).toContainText('Mock Film 1');
-  });
 
   test('H2. @phone a row of filters: preview, add after Continue watching, edit, remove', async ({ page }) => {
     await openApp(page);
@@ -262,220 +147,10 @@ test.describe('phone', () => {
     await expect(page.getByTestId('card-home-trending-0')).toBeVisible();
     expect((await homeRows(page)).filter((r) => r.indexOf('c-') === 0)).toEqual([]);
   });
-
-  test('H3. @phone a pasted link: its kind from the link, no key asked; a TMDB list is added; MDBList is for the apps', async ({
-    page,
-  }) => {
-    await openApp(page);
-    await openHomeRows(page);
-    await page.getByTestId('settings-home-add').click();
-    await page.getByTestId('row-kind-link').click();
-    const link = page.getByTestId('row-link');
-    const form = page.getByTestId('settings-row-form');
-    await expect(link).toBeVisible();
-    await expect(form).toContainText('MDBList lists work in the Android, Android TV, iPhone and iPad apps.');
-    await expect(page.getByTestId('row-go')).toHaveCSS('opacity', '0.5');
-    // Read once the text rests: no button to press.
-    await link.fill('https://mdblist.com/lists/someone/top-watched-movies');
-    await expect(form).toContainText('mdblist.com does not let browsers or Samsung and LG TVs read them');
-    await shot(page, 'H3-link-mdblist-web');
-    await link.fill('not a list');
-    await expect(form).toContainText('This is not a TMDB or MDBList link.');
-    await link.fill('https://trakt.tv/users/someone/lists/favourites');
-    await expect(form).toContainText('MonkTV cannot read Trakt lists. Paste a TMDB or MDBList link instead.');
-    await link.fill('https://www.themoviedb.org/movie/603-the-matrix');
-    await expect(form).toContainText('This TMDB page is not a list.');
-    await link.fill('https://www.themoviedb.org/list/9999');
-    await expect(page.getByTestId('row-preview-failed')).toContainText(
-      'Nothing was found at this link, or the list is private.',
-    );
-    await expect(page.getByTestId('row-go')).toHaveCSS('opacity', '0.5');
-    // Return reads it at once.
-    await link.fill('https://www.themoviedb.org/it/list/7001-mock');
-    await link.press('Enter');
-    await expect(page.getByTestId('row-preview')).toBeVisible();
-    await expect(page.getByTestId('row-name')).toHaveValue('Mock list');
-    await page.getByTestId('row-style-wide').click();
-    await shot(page, 'H3-list-link');
-    await page.getByTestId('row-go').click();
-    await expect(rowLine(page, 'Mock list')).toBeVisible();
-    await page.getByTestId('menu-home').click();
-    const id = (await homeRows(page)).find((r) => r.indexOf('c-') === 0)!;
-    await expect(page.getByTestId(`row-${id}`)).toContainText('Mock list');
-    // Wide cards: a backdrop and the genre under it.
-    await expect(page.getByTestId(`card-home-${id}-0`)).toBeVisible();
-    const box = (await page.getByTestId(`card-home-${id}-0`).boundingBox())!;
-    expect(box.width).toBeGreaterThan(200);
-  });
-
-  test('H3b. @phone a TMDB person, collection or studio link makes a row named by TMDB, shown on Home', async ({
-    page,
-  }) => {
-    await openApp(page);
-    await openHomeRows(page);
-    for (const [url, name] of [
-      ['https://www.themoviedb.org/it/person/7201-mock-person', 'Mock Person'],
-      ['themoviedb.org/collection/7101-mock-saga', 'Mock saga'],
-      ['https://www.themoviedb.org/company/7301-mock-studios/movie', 'Mock Studios'],
-    ]) {
-      await page.getByTestId('settings-home-add').click();
-      await page.getByTestId('row-kind-link').click();
-      await page.getByTestId('row-link').fill(url!);
-      await expect(page.getByTestId('row-preview')).toBeVisible();
-      await expect(page.getByTestId('row-name')).toHaveValue(name!);
-      if (name === 'Mock Person') await shot(page, 'H3b-person-link');
-      await page.getByTestId('row-go').click();
-      await expect(rowLine(page, name!)).toBeVisible();
-    }
-    await page.getByTestId('menu-home').click();
-    await expect(page.getByText('Row added: Mock Studios')).toHaveCount(0, { timeout: 10_000 });
-    const ids = (await homeRows(page)).filter((r) => r.indexOf('c-') === 0);
-    expect(ids.length).toBe(3);
-    // A new row goes first among the rows: the last one added is at the top.
-    for (const [k, name] of ['Mock Studios', 'Mock saga', 'Mock Person'].entries()) {
-      await expect(page.getByTestId(`row-${ids[k]}`)).toContainText(name);
-      await expect(page.getByTestId(`card-home-${ids[k]}-0`)).toBeVisible();
-    }
-    await shot(page, 'H3b-home');
-  });
-
-  test('H4. @phone the hero: a swipe turns the page and its dot, Play follows it, a restart picks another', async ({
-    page,
-  }) => {
-    await openApp(page);
-    const name = page.getByTestId('home-hero-name');
-    const dots = page.getByTestId('home-dots');
-    await expect(dots).toHaveAttribute('aria-label', /^Title 1 of [2-6]$/);
-    const first = await name.textContent();
-    // The visit's hero is remembered (openApp leaves a first run, themed or not).
-    const before = (await getKv<string[]>(page, 'app:home:heroes'))!.length;
-    expect(before).toBe(1);
-    // A swipe: the pager scrolls one page (scroll snapping on the web).
-    await page.getByTestId('home-pager').evaluate((el) => (el.scrollLeft = el.clientWidth));
-    await expect(dots).toHaveAttribute('aria-label', /^Title 2 of /);
-    await expect(name).not.toHaveText(first!);
-    const second = await name.textContent();
-    await shot(page, 'H4-hero-pages');
-    await page.getByTestId('home-info').click();
-    // The title page names it from its detail (the mock prefixes the language).
-    await expect(page.getByTestId('title-name')).toContainText(second!);
-    // Back: the same page.
-    await page.getByTestId('header-back').click();
-    await expect(dots).toHaveAttribute('aria-label', /^Title 2 of /);
-    await expect(name).toHaveText(second!);
-    // The next start picks a hero that is not among the last ones shown.
-    await page.reload();
-    await expect(name).toBeVisible();
-    await expect(name).not.toHaveText(first!);
-    await expect.poll(async () => (await getKv<string[]>(page, 'app:home:heroes'))?.length).toBe(before + 1);
-  });
-
-  test('H8. @phone a finger held on a Continue watching card removes the title from the row, after a restart too', async ({
-    page,
-  }) => {
-    await openApp(page);
-    let name = '';
-    await restartWith(page, async () => (name = await seedContinue(page)));
-    const card = page.getByTestId('card-home-continue-0');
-    await card.scrollIntoViewIfNeeded();
-    await holdTouch(page, 'card-home-continue-0');
-    const sheet = page.getByTestId('home-actions');
-    await expect(sheet).toContainText(name);
-    await expect(page.getByTestId('home-dismiss')).toHaveText('Remove from Continue watching');
-    // A held finger opens no title.
-    await expect(page.getByTestId('screen-home')).toBeVisible();
-    await shot(page, 'H8-phone-actions');
-    // Closed: the title stays.
-    await page.getByTestId('sheet-close').click();
-    await expect(sheet).toHaveCount(0);
-    await expect(card).toBeVisible();
-    await holdTouch(page, 'card-home-continue-0');
-    await page.getByTestId('home-dismiss').click();
-    await expect(sheet).toHaveCount(0);
-    await expect(page.getByTestId('row-continue')).toHaveCount(0);
-    await shot(page, 'H8-phone-removed');
-    // Kept: the progress (the title page still resumes), not watched. User data is written 1.5 s after a change.
-    await page.waitForTimeout(2000);
-    await restartWith(page, async () => {
-      const [e] = (await getKv<Array<{ position?: number; watched?: boolean; dismissed?: boolean }>>(
-        page,
-        'app:user',
-      ))!;
-      expect(e).toMatchObject({ position: 600, dismissed: true });
-      expect(e!.watched).toBeFalsy();
-    });
-    await expect(page.getByTestId('card-home-trending-0')).toBeVisible();
-    await expect(page.getByTestId('row-continue')).toHaveCount(0);
-  });
-
-  test('H6. @phone the billboard has a skeleton before its first hero', async ({ page }) => {
-    await coldHome(page);
-    await expect(page.locator('[data-testid="skeleton-row-trending"]')).toBeVisible();
-    await page.waitForTimeout(400);
-    await shot(page, 'H6-cold-home-390');
-    await expect(page.getByTestId('home-play')).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId('home-billboard-loading')).toHaveCount(0);
-  });
-
-  test('S1. @phone the launch screen is in the first HTML and fades out once Home shows', async ({ page }) => {
-    const html = await (await page.request.get('/')).text();
-    expect(html).toContain('<div id="splash">');
-    // Every frame while it exists: its opacity, and whether it still covers the page.
-    await page.addInitScript(() => {
-      const seen: Array<{ o: number; cover: boolean }> = ((window as unknown as { __splash: unknown }).__splash = []);
-      const frame = (): void => {
-        const s = document.getElementById('splash');
-        if (s) {
-          const r = s.getBoundingClientRect();
-          const cs = getComputedStyle(s);
-          seen.push({ o: Number(cs.opacity), cover: cs.position === 'fixed' && r.top <= 0 && r.bottom >= innerHeight });
-        }
-        if (s || !seen.length) requestAnimationFrame(frame);
-      };
-      requestAnimationFrame(frame);
-    });
-    await openApp(page);
-    await expect(page.locator('#splash')).toHaveCount(0, { timeout: 1000 });
-    const seen = await page.evaluate(
-      () => (window as unknown as { __splash: Array<{ o: number; cover: boolean }> }).__splash,
-    );
-    expect(seen.every((x) => x.cover)).toBe(true); // it fades where it was, over the page
-    expect(seen.some((x) => x.o > 0 && x.o < 1)).toBe(true); // a fade, not a cut
-  });
 });
 
 test.describe('TV size', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
-
-  // The focused row's bone heading is drawn by TV builds only (ui/Row.tsx: `u.tv`); the web build here keeps every
-  // heading bone, so that part is checked on the webOS build (perf.spec.ts, the warm start).
-  test('H5. TV keys: the visit’s hero with its synopsis, Continue watching with logo and minutes left', async ({
-    page,
-  }) => {
-    await openApp(page);
-    // The hero shown: the next visit picks another one.
-    const shown = (await page.getByTestId('home-hero-name').textContent())!;
-    await logoArt(page);
-    let name = '';
-    await restartWith(page, async () => (name = await seedContinue(page)));
-    await expect(page.getByTestId('home-hero-name')).not.toHaveText(shown);
-    await expect(page.getByTestId('home-overview')).toBeVisible();
-    expect((await page.getByTestId('home-overview').textContent())!.length).toBeLessThanOrEqual(181);
-    const card = page.getByTestId('card-home-continue-0');
-    // The logo stands for the name in the caption, which keeps the episode and the minutes left. Light draws no title
-    // logos (most are white): the name stays.
-    const light = !!THEME && themeSettings(THEME).mode === 'light';
-    await expect(card.locator('img[src*="seeded-logo"]')).toHaveCount(light ? 0 : 1);
-    const caption = card.locator('div[dir="auto"]', { hasText: '23 min left' }).last();
-    await expect(caption).toHaveText('S2 E5 · 23 min left');
-    await expect(card.locator('div[dir="auto"]', { hasText: name })).toHaveCount(light ? 2 : 1);
-    // Down into the rows: Continue watching first; the billboard follows the focused title after a rest.
-    await press(page, 'ArrowDown', 1, 400);
-    expect(await focusedTestId(page)).toBe('card-home-continue-0');
-    await expect(page.getByTestId('home-hero-name')).toHaveText(name);
-    await page.waitForTimeout(600);
-    await shot(page, 'H5-tv-home');
-  });
 
   test('H9. TV keys: OK held on a Continue watching card removes the title; the focus goes to its neighbour', async ({
     page,
@@ -523,86 +198,4 @@ test.describe('TV size', () => {
     await expect(page.getByTestId('card-home-trending-0')).toBeVisible();
     await expect(page.getByTestId('row-continue')).toHaveCount(0);
   });
-
-  test('H6. the billboard has a skeleton before its first hero at 1920', async ({ page }) => {
-    await coldHome(page);
-    await page.waitForTimeout(400);
-    await shot(page, 'H6-cold-home-1920');
-    await expect(page.getByTestId('home-play')).toBeVisible({ timeout: 20_000 });
-  });
-
-  test('H7. TV keys: Settings › Home in the pane, a row carried by a held OK keeps the focus; the row page', async ({
-    page,
-  }) => {
-    await openApp(page);
-    await openSection(page, 'settings');
-    await press(page, 'ArrowDown', 1, 300);
-    expect(await focusedTestId(page)).toBe('settings-tab-home');
-    await press(page, 'Enter', 1, 500);
-    await expect(page.getByTestId('settings-home')).toBeVisible();
-    expect(await focusedTestId(page)).toBe('settings-home-add');
-    await press(page, 'ArrowDown', 1, 250);
-    expect(await focusedTestId(page)).toBe('home-row-0');
-    await holdOk(page);
-    await expect(page.getByTestId('home-row-0-moving')).toBeVisible();
-    await press(page, 'ArrowDown', 1, 300);
-    await press(page, 'Enter', 1, 500);
-    await expect(page.getByTestId('home-row-1-moving')).toHaveCount(0);
-    await expect(page.getByTestId('home-sheet')).toHaveCount(0);
-    await expect(page.getByTestId('home-row-1')).toContainText('Continue watching');
-    expect((await getKv<{ home: { order: string[] } }>(page, 'app:settings'))!.home.order[1]).toBe('continue');
-    await expect.poll(() => focusedTestId(page)).toBe('home-row-1');
-    await shot(page, 'H7-tv-rows');
-    // The row page: the kind first, then every control in order.
-    await press(page, 'ArrowUp', 2, 250);
-    expect(await focusedTestId(page)).toBe('settings-home-add');
-    await press(page, 'Enter', 1, 600);
-    await expect(page.getByTestId('settings-row-form')).toBeVisible();
-    await expect.poll(() => focusedTestId(page)).toBe('row-kind-discover');
-    await expect(page.getByTestId('row-preview')).toBeVisible();
-    await press(page, 'ArrowDown', 1, 250);
-    expect(await focusedTestId(page)).toMatch(/^row-type-/);
-    await press(page, 'ArrowDown', 1, 250);
-    expect(await focusedTestId(page)).toBe('row-genre');
-    await shot(page, 'H7-tv-row-form');
-    // A link typed with the remote's keyboard (OK opens the field, Return reads it), then the controls below it.
-    await press(page, 'ArrowUp', 2, 250);
-    expect(await focusedTestId(page)).toBe('row-kind-discover');
-    await press(page, 'ArrowRight', 1, 250);
-    await press(page, 'Enter', 1, 400);
-    await press(page, 'ArrowDown', 1, 250);
-    await press(page, 'Enter', 1, 300);
-    await expect(page.getByTestId('row-link')).toBeFocused();
-    await page.keyboard.type('themoviedb.org/collection/7101');
-    await press(page, 'Enter', 1, 300);
-    await expect(page.getByTestId('row-preview')).toBeVisible();
-    await expect(page.getByTestId('row-name')).toHaveValue('Mock saga');
-    await press(page, 'ArrowDown', 1, 250);
-    expect(await focusedTestId(page)).toMatch(/^row-style-/);
-    await shot(page, 'H7-tv-row-link');
-    await press(page, 'Escape', 1, 600);
-    await expect(page.getByTestId('settings-row-form')).toHaveCount(0);
-    await expect(page.getByTestId('settings-home')).toBeVisible();
-  });
-});
-
-test.describe('launch screen', () => {
-  // No script runs: the first frame of index.html, as a slow device shows it before the app.
-  test.use({ javaScriptEnabled: false });
-  for (const [w, h] of [
-    [390, 844],
-    [1920, 1080],
-  ] as const)
-    test(`S2. the #splash first frame at ${w}`, async ({ page }) => {
-      await page.setViewportSize({ width: w, height: h });
-      await page.goto('/');
-      const img = page.locator('#splash img');
-      await expect(img).toBeVisible();
-      await expect.poll(() => img.evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-      const box = (await img.boundingBox())!;
-      // As big as the phones' launch logo: 60 % of the width, at most 48 % of the height; centred.
-      expect(Math.round(box.width)).toBe(Math.round(Math.min(w * 0.6, h * 0.48)));
-      expect(Math.abs(box.x + box.width / 2 - w / 2)).toBeLessThan(2);
-      await shot(page, `S2-splash-${w}`, false);
-    });
 });

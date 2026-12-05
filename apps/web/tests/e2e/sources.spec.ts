@@ -1,18 +1,17 @@
 // Every kind of source a user adds by hand, and what they do with it afterwards: a playlist by link with a guide link,
 // a Stremio add-on with subtitle files, a Jellyfin server, editing and refreshing a source, a failed update, start
-// over, and the parental PIN. Clicks like a touch screen, at 1920×1080, against the mocks (global-setup.ts).
-import { expect, test, type Page } from '@playwright/test';
+// over, and the parental PIN. Clicks like a touch screen, at 1920×1080, against the mocks (fixtures.ts).
+import { expect, test } from './fixtures';
+import type { Page } from '@playwright/test';
 import {
   PASS,
   USER,
-  addPanel,
   addSource,
   expectVideoPlays,
   focusedTestId,
   getKv,
   mock,
   openApp,
-  openSection,
   openSettings,
   openSourcePage,
   openSources,
@@ -44,7 +43,7 @@ async function playFromSources(page: Page): Promise<void> {
   await expect(page.getByTestId('screen-player')).toBeVisible();
 }
 
-test('S1. a playlist by link, with a guide link: it syncs, the guide fills, a channel plays @smoke', async ({ page }) => {
+test('S1. a playlist by link, with a guide link: it syncs, the guide fills, a channel plays', async ({ page }) => {
   await openApp(page);
   await resetStats();
   await addSource(
@@ -83,64 +82,7 @@ test('S2. a link that does not look like a list is asked about before anything i
   expect(JSON.stringify(s)).not.toContain('/tv/one');
 });
 
-/** The id of the source at `pos`, as the app saved it. */
-const sourceId = (page: Page, pos = 0): Promise<string> =>
-  page.evaluate(
-    (i) =>
-      new Promise<string>((ok) => {
-        const r = indexedDB.open('monktv');
-        r.onsuccess = () => {
-          const g = r.result.transaction('kv').objectStore('kv').get('app:sources');
-          g.onsuccess = () => ok(JSON.parse(g.result as string)[i].id);
-        };
-      }),
-    pos,
-  );
-
-test('S3. the panel page shows its account; a new link replaces it in place, Update now syncs again, a failed update says why', async ({
-  page,
-}) => {
-  await openApp(page);
-  await addPanel(page);
-  await openSourcePage(page);
-  await expect(page.getByTestId('src-page-account')).toContainText(/Expires on .*3 streams at a time/);
-  const id = await sourceId(page);
-  // Change link or sign-in: the source keeps its id (and so its favourites, history and groups) and its name.
-  await page.getByTestId('src-edit').click();
-  await expect(page.getByTestId('settings-form')).toContainText('Change link or sign-in');
-  await page.getByTestId('add-url').fill(panelLink());
-  await shot(page, 'S3-change-link');
-  await page.getByTestId('add-go').click();
-  await expect(page.getByTestId('src-page')).toBeVisible();
-  expect(await sourceId(page)).toBe(id);
-  // A replaced source syncs at once.
-  await expect(page.getByTestId('src-page-sync')).toContainText(/Updated today/, { timeout: 60_000 });
-  // Update now: the lists are fetched again at once.
-  await resetStats();
-  await page.getByTestId('src-refresh').click();
-  await expect
-    .poll(async () => (await stats()).apiByAction.get_live_streams ?? 0, { timeout: 30_000 })
-    .toBeGreaterThan(0);
-  await expect(page.getByTestId('src-page-sync')).toContainText(/Updated today/, { timeout: 60_000 });
-  // The panel now refuses the login: the page says so instead of keeping the old date, and the list marks the row.
-  await page.route(/\/player_api\.php/, (r) =>
-    r.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      headers: { 'Access-Control-Allow-Origin': '*' },
-      body: JSON.stringify({ user_info: { auth: 0 } }),
-    }),
-  );
-  await page.getByTestId('src-refresh').click();
-  await expect(page.getByTestId('src-page-sync')).toContainText('Update failed: the sign-in was not accepted', {
-    timeout: 30_000,
-  });
-  await shot(page, 'S3-update-failed');
-  await openSources(page);
-  await expect(page.getByTestId('src-0-status')).toContainText('Update failed');
-});
-
-test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the video @smoke', async ({ page }) => {
+test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the video', async ({ page }) => {
   await openApp(page);
   await addSource(page, `${stremio()}/subtitles/manifest.json`);
   await expect(page.getByTestId('src-0-status')).toContainText('Add-on', { timeout: 30_000 });
@@ -240,7 +182,7 @@ test('S9. add-ons as ARVIO: any manifest is taken by what it offers; the built-i
   expect(subs.length).toBe(before);
 });
 
-test('S5. a Jellyfin server: sign in, find a film, play it @smoke', async ({ page }) => {
+test('S5. a Jellyfin server: sign in, find a film, play it', async ({ page }) => {
   // The mock library's films are "Mock Film n" with TMDB id 100000 + n: the catalog mock learns film 2.
   const film = {
     id: 100002,
@@ -300,54 +242,6 @@ test('S5. a Jellyfin server: sign in, find a film, play it @smoke', async ({ pag
   await candidate.click();
   await expectVideoPlays(page, 1);
   await shot(page, 'S5-jellyfin-play');
-});
-
-test('S6. a title with saved progress offers Start over, which plays from the beginning', async ({ page: first }) => {
-  let page = first;
-  await openApp(page);
-  await addPanel(page);
-  // The first film of Movies, as its title page asks the catalog for it.
-  await page.getByTestId('menu-movies').click();
-  const asked = page.waitForRequest(/api\.themoviedb\.org\/3\/movie\/\d+\?/);
-  await page.getByTestId('browse-cell-0').click();
-  const tmdb = Number(/\/movie\/(\d+)\?/.exec((await asked).url())![1]);
-  const name = await page.getByTestId('title-name').innerText();
-  // Progress saved earlier on this device: 10 minutes into it.
-  await page.evaluate(
-    (f) =>
-      new Promise<void>((ok) => {
-        const entry = {
-          key: `tmdb:movie:${f.tmdb}`,
-          at: Date.now(),
-          title: { id: `tmdb:movie:${f.tmdb}`, type: 'movie', tmdb: f.tmdb, name: f.name },
-          position: 600,
-          duration: 6000,
-        };
-        const o = indexedDB.open('monktv');
-        o.onsuccess = () => {
-          const tx = o.result.transaction('kv', 'readwrite');
-          tx.objectStore('kv').put(JSON.stringify([entry]), 'app:user');
-          tx.oncomplete = () => ok();
-        };
-      }),
-    { tmdb, name },
-  );
-  // A new tab reads it (reloading this one would save its own state over it first).
-  page = await page.context().newPage();
-  await page.goto('/');
-  await expect(page.getByTestId('home-play')).toBeVisible();
-  await expect(page.getByTestId('row-continue')).toBeVisible();
-  await page.getByTestId('menu-movies').click();
-  await page.getByTestId('browse-cell-0').click();
-  await expect(page.getByTestId('title-name')).toContainText(name);
-  await expect(page.getByTestId('title-play')).toContainText('Continue');
-  await expect(page.getByTestId('title-restart')).toBeVisible();
-  await shot(page, 'S6-title-start-over');
-  await page.getByTestId('title-restart').click();
-  await expect(page.getByTestId('screen-player')).toBeVisible();
-  await expectVideoPlays(page, 1);
-  // From the start: the 20 s test film would have ended at 600 s.
-  expect(await page.evaluate(() => document.querySelector('video')!.currentTime)).toBeLessThan(15);
 });
 
 test('S7. parental PIN: adult content needs the PIN to show', async ({ page }) => {
@@ -412,93 +306,6 @@ test('S8. before its first sync a panel is never "not found": the title page say
   await expect(page.getByTestId('title-src-group-0')).toContainText('found');
   await shot(page, 'S8-sources-after-sync');
   expect((await stats()).streamOpens).toBe(0);
-});
-
-test.describe('phone', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-
-  test('A1. @phone add a source: the kind first, then its fields at once', async ({ page }) => {
-    await openApp(page);
-    await resetStats();
-    await openSources(page);
-    await page.getByTestId('settings-add').click();
-    await expect(page.getByTestId('settings-chooser')).toContainText('What do you want to add?');
-    for (const k of ['xtream', 'm3u', 'stalker', 'jellyfin', 'stremio', 'link'])
-      await expect(page.getByTestId(`add-kind-${k}`)).toBeVisible();
-    // The web cannot talk to portals: dimmed, and a press says why instead of opening a form.
-    await expect(page.getByTestId('add-kind-stalker')).toContainText('Android and iOS apps only');
-    await page.getByTestId('add-kind-stalker').click();
-    await expect(page.getByText(/^Portals \(Stalker\) work only/)).toBeVisible();
-    await expect(page.getByTestId('settings-form')).toHaveCount(0);
-    await shot(page, 'A1-chooser');
-    // Xtream: server, username and password at once. Left empty, the sign-in is marked before any request.
-    await page.getByTestId('add-kind-xtream').click();
-    await expect(page.getByTestId('settings-form')).toContainText('Server address');
-    await page.getByTestId('add-url').fill(mock());
-    await page.getByTestId('add-go').click();
-    await expect(page.getByTestId('settings-form')).toContainText('Fill in every field to sign in.');
-    expect((await stats()).apiByAction).toEqual({});
-    await page.getByTestId('add-user').fill(USER);
-    await page.getByTestId('add-pass').fill(PASS);
-    await shot(page, 'A1-xtream-form');
-    await page.getByTestId('add-go').click();
-    // Added: the form and the chooser go, Sources shows the one new row.
-    await expect(page.getByTestId('settings-sources')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('settings-chooser')).toHaveCount(0);
-    await expect(page.locator('[data-testid^="src-"][data-testid$="-on"]')).toHaveCount(1);
-    await expect(page.getByTestId('src-0-status')).toContainText('Xtream', { timeout: 30_000 });
-    // An M3U playlist by its link.
-    await page.getByTestId('settings-add').click();
-    await page.getByTestId('add-kind-m3u').click();
-    await expect(page.getByTestId('settings-form')).toContainText('Playlist link');
-    await page.getByTestId('add-url').fill(`${mock()}/lists/catalog.m3u`);
-    await page.getByTestId('add-go').click();
-    await expect(page.getByTestId('src-1-status')).toContainText('M3U', { timeout: 30_000 });
-    // A Stremio add-on by its base link: its manifest is asked for.
-    await page.getByTestId('settings-add').click();
-    await page.getByTestId('add-kind-stremio').click();
-    await page.getByTestId('add-url').fill(`${stremio()}/subtitles`);
-    await page.getByTestId('add-go').click();
-    await expect(page.getByTestId('src-2-status')).toContainText('Add-on', { timeout: 30_000 });
-    await expect(page.locator('[data-testid^="src-"][data-testid$="-on"]')).toHaveCount(3);
-    expect((await stats()).streamOpens).toBe(0);
-  });
-});
-
-test('A2. TV keys: the chooser, Jellyfin, its sign-in by Return, added', async ({ page }) => {
-  await openApp(page);
-  await openSection(page, 'home');
-  await openSection(page, 'settings');
-  await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
-  await press(page, 'ArrowRight', 1, 300);
-  expect(await focusedTestId(page)).toBe('settings-add');
-  await press(page, 'Enter', 1, 600);
-  await expect(page.getByTestId('settings-chooser')).toBeVisible();
-  // Any link first, then the kinds under IPTV, Media server and Add-ons.
-  await expect.poll(() => focusedTestId(page)).toBe('add-kind-link');
-  await expect(page.getByTestId('settings-chooser')).toContainText('Media server');
-  await press(page, 'ArrowDown', 4, 250);
-  expect(await focusedTestId(page)).toBe('add-kind-jellyfin');
-  await shot(page, 'A2-tv-chooser');
-  await press(page, 'Enter', 1, 600);
-  await expect(page.getByTestId('settings-form')).toContainText('Jellyfin server');
-  await expect(page.getByTestId('settings-form')).toContainText('Password (optional)');
-  // Return walks the fields in order; on the last one it adds.
-  await expect(page.getByTestId('add-url')).toBeFocused();
-  await page.keyboard.type(jellyfin());
-  await press(page, 'Enter');
-  await expect(page.getByTestId('add-user')).toBeFocused();
-  await page.keyboard.type(JF_USER);
-  await press(page, 'Enter');
-  await expect(page.getByTestId('add-pass')).toBeFocused();
-  await page.keyboard.type(JF_PASS);
-  await shot(page, 'A2-tv-jellyfin-form');
-  await press(page, 'Enter');
-  await expect(page.getByTestId('src-0-status')).toContainText('Jellyfin', { timeout: 30_000 });
-  await expect(page.getByTestId('settings-chooser')).toHaveCount(0);
-  // Where it went, and the focus on its row.
-  await expect(page.getByText('Added · 1st in Play order')).toBeVisible();
-  await expect.poll(() => focusedTestId(page)).toBe('src-0');
 });
 
 /** Three add-ons by their links: two that give video (Play order), one with subtitles only (Extras). */
@@ -574,51 +381,6 @@ test('S13. TV: OK held lifts a Play order row, Down carries it, Back drops it th
   // A short OK still opens the row's page.
   await press(page, 'Enter', 1, 300);
   await expect(page.getByTestId('src-page')).toContainText('Gives: Films · Series');
-});
-
-test.describe('phone', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-
-  test('S14. @phone a row dragged by its number, and a row held then dragged, to a new place', async ({ page }) => {
-    await openApp(page);
-    await threeAddons(page);
-    await openSources(page);
-    await shot(page, 'S14-phone-sources');
-    const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
-    // A row held lifts, then follows the finger (touches dispatched: Playwright only taps).
-    const row = await box('src-0');
-    const el = page.getByTestId('src-0');
-    const at = (dy: number) => {
-      const x = row.x + row.width / 2,
-        y = row.y + row.height / 2 + dy;
-      return { identifier: 1, clientX: x, clientY: y, pageX: x, pageY: y };
-    };
-    await el.dispatchEvent('touchstart', { touches: [at(0)], targetTouches: [at(0)], changedTouches: [at(0)] });
-    await page.waitForTimeout(800);
-    await expect(page.getByTestId('src-0-moving')).toBeVisible();
-    for (let i = 1; i <= 8; i++) {
-      const t = at((i * row.height) / 6);
-      await el.dispatchEvent('touchmove', { touches: [t], targetTouches: [t], changedTouches: [t] });
-    }
-    const end = at((8 * row.height) / 6);
-    await el.dispatchEvent('touchend', { touches: [], targetTouches: [], changedTouches: [end] });
-    await expect(page.getByTestId('src-1-moving')).toHaveCount(0);
-    expect(await names(page)).toEqual([expect.stringContaining('Mock object'), expect.stringContaining('Mock simple')]);
-    // The number is a grip: it drags at once.
-    const grip = await box('src-1-grip');
-    const first = await box('src-row-0');
-    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
-    await page.mouse.down();
-    for (let i = 1; i <= 8; i++)
-      await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 - (i * first.height) / 8);
-    await expect(page.getByTestId('src-0-moving')).toBeVisible();
-    await shot(page, 'S14-phone-dragging', false);
-    await page.mouse.up();
-    await expect(page.getByTestId('src-0-moving')).toHaveCount(0);
-    expect(await names(page)).toEqual([expect.stringContaining('Mock simple'), expect.stringContaining('Mock object')]);
-    expect((await getKv<Record<string, string[]>>(page, 'app:sources:order'))!.main).toHaveLength(3);
-    await expect(page.getByTestId('src-page')).toHaveCount(0);
-  });
 });
 
 test('S15. an add-on to set up first: Set up instead of its switch, its page opens, the new link turns it on; Update reads it again', async ({

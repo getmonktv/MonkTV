@@ -1,4 +1,4 @@
-// The IPTV, Stremio, Jellyfin and Trakt / SIMKL mocks on free ports for the whole run; their URLs reach the tests
+// The perf suite's mocks (the e2e suite has its own per worker: fixtures.ts), on free ports for the whole run; their URLs reach the tests
 // through process.env.
 // The perf suite asks for a bigger scale (MONKTV_MOCK_SCALE).
 import { join } from 'node:path';

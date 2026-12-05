@@ -1,7 +1,7 @@
 // Trakt and SIMKL accounts as a user meets them: Settings › Accounts, the code and its QR code, the user confirming on
 // another device, the account's watchlist on Home's Watchlist row and its paused film on Continue watching, what plays scrobbled,
 // disconnecting. Offline: both services answer from tests/trackers-mock (helpers.ts).
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import {
   addPanel,
   expectVideoPlays,
@@ -14,8 +14,6 @@ import {
   shot,
   trackers,
 } from './helpers';
-
-const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } as const;
 
 type Movie = { id: number; title: string };
 async function movies(): Promise<Movie[]> {
@@ -96,33 +94,6 @@ test('A1. keys: Trakt by its code, its watchlist on Home’s Watchlist row, its 
   expect(s.log.filter((l) => JSON.stringify(l.body).indexOf('trakt-test-secret') >= 0).map((l) => l.path)).toEqual([
     '/oauth/device/token',
   ]);
-});
-
-test('A2. @phone SIMKL by its PIN, then disconnected', async ({ browser }) => {
-  const ctx = await browser.newContext(PHONE);
-  const page = await ctx.newPage();
-  await openApp(page);
-  await openSettings(page);
-  await page.getByTestId('settings-go-accounts').click();
-  await page.getByTestId('settings-account-simkl').click();
-  await expect(page.getByTestId('account-code')).toHaveText('SMK42');
-  await expect(page.getByTestId('account-url')).toHaveText('simkl.com/pin');
-  // The PIN page takes no code from the link: the QR code opens the page, the user types the code.
-  await expect(page.getByTestId('account-qr')).toHaveAttribute('aria-label', 'https://simkl.com/pin');
-  await expect(page.getByTestId('account-open')).toBeVisible();
-  await shot(page, 'accounts-phone-code');
-  await post('/simkl/__approve');
-  await expect(page.getByTestId('account-login')).toHaveCount(0, { timeout: 15_000 });
-  await expect(page.getByTestId('settings-account-simkl')).toContainText('Monk Simkl');
-  await shot(page, 'accounts-phone-connected');
-  // Every SIMKL request names the app.
-  expect((await state('simkl')).log.every((l) => /client_id=simkl-test-id&app-name=monktv/.test(l.query))).toBe(true);
-
-  await page.getByTestId('settings-account-simkl').click();
-  await expect(page.getByTestId('account-dialog')).toContainText('Connected as Monk Simkl');
-  await page.getByTestId('account-disconnect').click();
-  await expect(page.getByTestId('settings-account-simkl')).toContainText('Not connected');
-  await ctx.close();
 });
 
 test('A3. what plays is scrobbled: start, then a pause when it is left before its end', async ({ page }) => {

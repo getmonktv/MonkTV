@@ -1,6 +1,6 @@
 // User-like end-to-end tests of the web build: Chromium, keys like a remote at 1920×1080 and clicks at 390×844; the
 // phone tests (@phone in the title) also in WebKit as an iPhone 14 (390×844, touch). Offline and silent: the IPTV mock
-// (tests/iptv-mock, started by global-setup.ts on free ports) serves the panel, the streams and TMDB / Cinemeta answers;
+// (tests/iptv-mock, started per worker by fixtures.ts on free ports) serves the panel, the streams and TMDB / Cinemeta answers;
 // every other request is answered locally or blocked (helpers.ts). The app runs on the Vite dev server with the mock's
 // TMDB key. Screenshots go to MONKTV_E2E_SHOTS (default test-results/e2e-shots).
 //   pnpm e2e           Chromium, every test
@@ -47,10 +47,10 @@ export default defineConfig({
   testDir: '.',
   timeout: 120_000,
   expect: { timeout: 20_000 },
-  fullyParallel: false,
-  workers: 1,
+  // Each worker has its own mocks (fixtures.ts).
+  fullyParallel: true,
+  workers: 4,
   reporter: [['list']],
-  globalSetup: './global-setup.ts',
   outputDir: '../../../../test-results/app-e2e',
   use: {
     baseURL: `http://localhost:${PORT}`,

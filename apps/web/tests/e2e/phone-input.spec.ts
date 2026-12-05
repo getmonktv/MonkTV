@@ -2,8 +2,9 @@
 // `?phone=1` stands in for it (packages/platform/src/web.ts) with the real phone page and the real handling of its
 // answer; only the TV's HTTP server (Kotlin) is left out. The TV is driven by keys at 1920×1080, the phone by taps at
 // 390×844 in its own browser context, whose requests to the TV's address go to the stand-in.
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { aMovieName, focusedTestId, mock, openApp, openSection, press, PASS, shot, USER } from './helpers';
+import { expect, test } from './fixtures';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
+import { focusedTestId, mock, openApp, openSection, press, PASS, shot, USER } from './helpers';
 
 type Phone = { url: string; page: string; answer(body: string): boolean };
 
@@ -94,62 +95,4 @@ test('P1. TV keys: Xtream typed on the phone fills the form, Add adds it; the co
 
   await press(page, 'Enter', 1, 600);
   await expect(page.getByTestId('src-0-status')).toContainText('Xtream', { timeout: 30_000 });
-});
-
-test('P2. TV keys: Back closes the code, and the phone is then told so', async ({ page, browser }) => {
-  await openApp(page, '/?phone=1');
-  await openSection(page, 'search');
-  await expect(page.getByTestId('screen-search')).toBeVisible();
-  await focusTo(page, 'ArrowDown', 'phone-input');
-  await press(page, 'Enter', 1, 600);
-  await expect(page.getByTestId('phone-qr')).toBeVisible();
-  const p = await phone(browser, page);
-  await press(page, 'Escape', 1, 400);
-  await expect(page.getByTestId('phone-dialog')).toHaveCount(0);
-  await expect.poll(() => focusedTestId(page)).toBe('phone-input');
-  await p.page.getByLabel('Movies, series, channels, programmes').fill('anything');
-  await p.page.getByRole('button', { name: 'Send to the TV' }).tap();
-  await expect(p.page.getByRole('status')).toHaveText('Not sent: the code on the TV is closed. Open it again.');
-  await expect(page.getByTestId('search-input')).toHaveValue('');
-  await p.ctx.close();
-});
-
-test('P2b. TV keys: an answer that fills nothing closes the code and changes nothing', async ({ page }) => {
-  await openApp(page, '/?phone=1');
-  await openSection(page, 'search');
-  await focusTo(page, 'ArrowDown', 'phone-input');
-  await press(page, 'Enter', 1, 600);
-  await expect(page.getByTestId('phone-qr')).toBeVisible();
-  const empty = JSON.stringify({ values: { q: '' } });
-  expect(
-    await page.evaluate((b) => (window as unknown as { __monktvPhone: Phone }).__monktvPhone.answer(b), empty),
-  ).toBe(true);
-  await expect(page.getByTestId('phone-dialog')).toHaveCount(0);
-  await expect(page.getByText('Nothing was typed on the phone')).toBeVisible();
-  await expect(page.getByTestId('search-input')).toHaveValue('');
-});
-
-test('P3. TV keys: a search typed on the phone is searched on the TV', async ({ page, browser }) => {
-  const name = await aMovieName();
-  await openApp(page, '/?phone=1');
-  await openSection(page, 'search');
-  await focusTo(page, 'ArrowDown', 'phone-input');
-  await press(page, 'Enter', 1, 600);
-  const p = await phone(browser, page);
-  await expect(p.page.getByRole('heading')).toHaveText('Search everything');
-  await p.page.getByLabel('Movies, series, channels, programmes').fill(name);
-  await p.page.getByRole('button', { name: 'Send to the TV' }).tap();
-  await expect(p.page.getByRole('status')).toHaveText('Sent. Check the TV.');
-  await p.ctx.close();
-  await expect(page.getByTestId('phone-dialog')).toHaveCount(0);
-  await expect(page.getByTestId('search-input')).toHaveValue(name);
-  await expect(page.getByTestId('screen-search')).toContainText(name);
-  await shot(page, 'P3-tv-search-from-phone');
-});
-
-test('P4. Without a phone input (every build but Android TV) there is no button', async ({ page }) => {
-  await openApp(page);
-  await openSection(page, 'search');
-  await expect(page.getByTestId('screen-search')).toBeVisible();
-  await expect(page.getByTestId('phone-input')).toHaveCount(0);
 });

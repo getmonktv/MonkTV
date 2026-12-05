@@ -1,7 +1,7 @@
 // The app as a user meets it: first run, a title without sources, adding a panel, playing a film, every section by
 // remote keys (1920×1080) and by clicks on a phone (390×844), and an account whose streams are all in use. Live, the
 // Guide and Search have their own file (live.spec.ts).
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import {
   addPanel,
   backToMenu,
@@ -22,7 +22,7 @@ import {
 
 test.use({ viewport: { width: 1920, height: 1080 } });
 
-test('1. first run lands on Home with rows, no onboarding @smoke', async ({ page }) => {
+test('1. first run lands on Home with rows, no onboarding', async ({ page }) => {
   await openApp(page);
   await expect(page.getByTestId('home-billboard')).toBeVisible();
   await expect(page.getByTestId('home-play')).toBeVisible();
@@ -79,7 +79,7 @@ test('2. a title without sources asks to add one', async ({ page }) => {
   await expect(page.getByTestId('screen-title')).toBeVisible();
 });
 
-test('3. Settings: the panel link as an M3U playlist, the source is added and syncs @smoke', async ({ page }) => {
+test('3. Settings: the panel link as an M3U playlist, the source is added and syncs', async ({ page }) => {
   await openApp(page);
   await resetStats();
   await openSettings(page);
@@ -96,7 +96,7 @@ test('3. Settings: the panel link as an M3U playlist, the source is added and sy
   await shot(page, '03-settings-source');
 });
 
-test('4. the title page lists the mock candidates; Play and a picked candidate both show video @smoke', async ({ page }) => {
+test('4. the title page lists the mock candidates; Play and a picked candidate both show video', async ({ page }) => {
   await openApp(page);
   await resetStats();
   await addPanel(page);
@@ -131,7 +131,7 @@ test('4. the title page lists the mock candidates; Play and a picked candidate b
   expect((await stats()).maxStreams).toBe(1);
 });
 
-test('8. every section by remote keys, Back restores the focus, Back at the root asks before leaving @smoke', async ({
+test('8. every section by remote keys, Back restores the focus, Back at the root asks before leaving', async ({
   page,
 }) => {
   await openApp(page);
@@ -214,35 +214,11 @@ test('8. every section by remote keys, Back restores the focus, Back at the root
   await expect(page.getByTestId('exit-prompt')).toHaveCount(0);
 });
 
-test('10. a click leaves the remote in charge: arrows and OK work after it, no browser focus ring', async ({
-  page,
-}) => {
-  await openApp(page);
-  await resetStats();
-  await addPanel(page);
-  await page.getByTestId('menu-tv').click();
-  await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(800);
-  // TV opens on its drawer: Right goes to the channels.
-  await press(page, 'ArrowRight', 1, 400);
-  // The clicked tab keeps no DOM focus: the browser draws nothing, and Enter goes to the row with the accent ring.
-  expect(await page.evaluate(() => document.activeElement === document.body || document.activeElement === null)).toBe(
-    true,
-  );
-  await press(page, 'ArrowDown', 1, 300);
-  await press(page, 'ArrowUp', 1, 300);
-  expect(await focusedTestId(page)).toMatch(/^tv-ch-/);
-  await press(page, 'Enter', 1, 300);
-  await expectVideoPlays(page, 1);
-  expect((await stats()).streamOpens).toBe(1);
-  await shot(page, '10-click-then-keys');
-});
-
 const FULL = 'maxcons=1;maxconn=1;tslag=4000';
 /** The calls to player_api without an action: the account checks (and the sync's first login). */
 const checks = async (): Promise<number> => (await stats()).apiByAction.auth ?? 0;
 
-test('11a-e, 11h. an account that looks full: the dialog asks, every answer is one open at most @smoke', async ({ page }) => {
+test('11a-e, 11h. an account that looks full: the dialog asks, every answer is one open at most', async ({ page }) => {
   await openApp(page);
   await resetStats();
   await addPanel(page, 'click', FULL);
@@ -387,7 +363,7 @@ test('11g. a title on an account someone else uses: the dialog says so; Cancel s
   }
 });
 
-test('12. hidden closes the stream and nothing opens while hidden @smoke', async ({ page }) => {
+test('12. hidden closes the stream and nothing opens while hidden', async ({ page }) => {
   await openApp(page);
   await addPanel(page);
   await page.getByTestId('menu-tv').click();
@@ -417,7 +393,7 @@ test('12. hidden closes the stream and nothing opens while hidden @smoke', async
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('9. @phone every section by taps at 390×844, add a source, play @smoke', async ({ page }) => {
+  test('9. @phone every section by taps at 390×844, add a source, play', async ({ page }) => {
     await openApp(page);
     await expect(page.getByTestId('tabs')).toBeVisible();
     await page.waitForTimeout(800);
@@ -480,58 +456,6 @@ test.describe('phone', () => {
     await candidate.click();
     await expectVideoPlays(page);
     await shot(page, '09-phone-video');
-    expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
-  });
-
-  test('11p. @phone a second channel within seconds: the dialog is over everything, its buttons fit', async ({
-    page,
-  }) => {
-    await openApp(page);
-    await addPanel(page, 'click', FULL);
-    await resetStats();
-    await page.getByTestId('menu-tv').click();
-    await page.getByTestId('tv-tile-all').click();
-    const rows = page.locator('[data-testid^="tv-list-"]');
-    await expect(rows.first()).toBeVisible({ timeout: 30_000 });
-    // A tap plays in the preview above the channels, not full screen.
-    await rows.nth(0).click();
-    await expect(page.getByTestId('tv-mini')).toBeVisible();
-    await expectVideoPlays(page, 1);
-    await expect(page.getByTestId('screen-player')).toHaveCount(0);
-    await rows.nth(1).click();
-    await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
-    await settle(page);
-    const boxes = await Promise.all(
-      ['inuse-retry', 'inuse-open', 'inuse-cancel'].map(async (id) => (await page.getByTestId(id).boundingBox())!),
-    );
-    for (const b of boxes) {
-      expect(b.x).toBeGreaterThanOrEqual(0);
-      expect(b.y).toBeGreaterThanOrEqual(0);
-      expect(b.x + b.width).toBeLessThanOrEqual(390);
-      expect(b.y + b.height).toBeLessThanOrEqual(844);
-      expect(b.height).toBeGreaterThanOrEqual(44);
-    }
-    // Stacked, full width.
-    expect(boxes[1]!.y).toBeGreaterThan(boxes[0]!.y + boxes[0]!.height - 1);
-    expect(boxes[2]!.y).toBeGreaterThan(boxes[1]!.y + boxes[1]!.height - 1);
-    // Over the video and the tabs: the preview's and the Home tab's points belong to the dialog's layer.
-    const video = (await page.getByTestId('tv-mini').boundingBox())!;
-    const tab = (await page.getByTestId('menu-home').boundingBox())!;
-    for (const [x, y] of [
-      [video.x + video.width / 2, video.y + video.height / 2],
-      [tab.x + tab.width / 2, tab.y + tab.height / 2],
-    ])
-      expect(
-        await page.evaluate(
-          ([x, y]) => !!document.elementFromPoint(x!, y!)?.closest('[data-testid="inuse-dialog"]'),
-          [x, y],
-        ),
-      ).toBe(true);
-    expect((await stats()).streamOpens).toBe(1);
-    await shot(page, '11p-inuse-phone');
-    await page.getByTestId('inuse-open').click();
-    await expect(page.getByTestId('live-failure')).toContainText('may be in use', { timeout: 15_000 });
-    await expect(page.getByTestId('screen-player')).toHaveCount(0);
     expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
   });
 });

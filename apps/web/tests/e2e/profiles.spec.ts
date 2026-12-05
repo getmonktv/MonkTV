@@ -4,7 +4,8 @@
 // every start), what a kids profile never sees (adult groups, source buttons), recent searches kept per profile and a
 // profile removed with its data.
 // Offline against the mocks.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import type { Page } from '@playwright/test';
 import {
   addPanel,
   finishSetup,
@@ -68,7 +69,7 @@ async function pickByKeys(page: Page, id: string): Promise<void> {
 test.describe('TV', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  test('P1. the single user’s data stays in the first profile; a kids profile of its own; the picker by keys @smoke', async ({
+  test('P1. the single user’s data stays in the first profile; a kids profile of its own; the picker by keys', async ({
     page,
   }) => {
     await openApp(page);
