@@ -50,6 +50,10 @@ export const Picture: PictureComponent = memo(function Picture(p: PictureProps):
       contentFit={p.fit}
       contentPosition={p.position ?? 'center'}
       cachePolicy="memory-disk"
+      // iOS: no redraw to the view's size. expo-image does it on the main thread at every load, cached or not (a row
+      // of posters mounting stalled a scroll); the catalog's sizes are close to the views', the GPU scales. Android's
+      // Glide downsamples while it decodes, off the main thread: kept.
+      allowDownscaling={RN.OS !== 'ios'}
       // Cards keep their slot when a row's items change: the old poster must not show while the new one loads. A
       // crossfade keeps it on purpose, until the new one dissolves in.
       {...(p.crossfade ? {} : { recyclingKey: p.uri })}

@@ -391,7 +391,8 @@ contract, video box), `screens/<id>/` (one folder per screen). A piece two scree
   `nextFocusResolver`, no geometry search). Key rest (`ui/keyRest.ts`, fed by `platform.watchKeys`, which sees every
   key and repeat) is 120 ms without a key. Images draw through `platform`'s `Picture` (expo-image on native, a plain
   `<img>` on web and TV) and `platform.prefetchImages`; an image gets a new source only at key rest, and failed URLs
-  are remembered for 10 min. Home mounts the rows beyond the view at rest for keys, at once on touch.
+  are remembered for 10 min. iOS draws the catalog's image as it is (no `allowDownscaling`: expo-image redraws it on
+  the main thread at every load). Home mounts the rows beyond the view at rest for keys, at once on touch.
 - Forms are full-screen pages (`Route.menu` per entry). `KeyboardAvoidingView` (padding) wraps the form and the layer,
   less the home indicator (`keyboardVerticalOffset={-insets.bottom}`): their bottom bars keep clear of it themselves.
   Only the full-screen player turns to landscape on phones; it keeps clear of the side insets (`Frame.left/right`).
