@@ -42,7 +42,10 @@ interface PinStrings {
 export const shellStrings: Dict<{
   sections: Record<SectionId, string>;
   tabs: Record<SectionId, string>;
-  exit: string;
+  /** The exit dialog of TVs that ask (Samsung, LG, Hisense). */
+  exitTitle: string;
+  exitLeave: string;
+  exitCancel: string;
   loading: string;
   back: string;
   close: string;
@@ -82,7 +85,9 @@ export const shellStrings: Dict<{
       search: 'Search everything',
       settings: 'Settings',
     },
-    exit: 'Press Back again to leave',
+    exitTitle: 'Leave MonkTV?',
+    exitLeave: 'Exit',
+    exitCancel: 'Cancel',
     loading: 'Loading',
     back: 'Back',
     close: 'Close',
@@ -146,7 +151,9 @@ export const shellStrings: Dict<{
       search: 'Cerca ovunque',
       settings: 'Opzioni',
     },
-    exit: 'Premi di nuovo Indietro per uscire',
+    exitTitle: 'Uscire da MonkTV?',
+    exitLeave: 'Esci',
+    exitCancel: 'Annulla',
     loading: 'Caricamento',
     back: 'Indietro',
     close: 'Chiudi',

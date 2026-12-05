@@ -206,12 +206,10 @@ test('8. every section by remote keys, Back restores the focus, Back at the root
   await openSection(page, 'home');
   await expect(page.getByTestId('screen-home')).toBeVisible();
   await backToMenu(page);
+  // A web page never leaves by Back (docs/platforms.md): the app stays, nothing asks.
   await press(page, 'Escape', 1, 300);
-  await expect(page.getByTestId('exit-prompt')).toBeVisible();
-  await shot(page, '08-exit-prompt');
-  // Any other key keeps the app.
-  await press(page, 'ArrowRight', 1, 300);
-  await expect(page.getByTestId('exit-prompt')).toHaveCount(0);
+  await expect(page.getByTestId('exit-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('screen-home')).toBeVisible();
 });
 
 const FULL = 'maxcons=1;maxconn=1;tslag=4000';

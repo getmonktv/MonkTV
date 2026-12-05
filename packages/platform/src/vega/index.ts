@@ -90,6 +90,7 @@ export const platform = {
   keepAwake: noop,
   immersive: noop,
   setBackLeaves,
+  rootBack: 'leave',
   prefetchImages,
   imageCached,
   setAppearance: noop,

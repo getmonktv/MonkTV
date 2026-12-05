@@ -33,6 +33,7 @@ export const platform = {
   keepAwake: () => undefined,
   immersive: () => undefined,
   setBackLeaves: () => undefined,
+  rootBack: 'stay',
   prefetchImages: () => undefined,
   imageCached: () => false,
   setAppearance: () => undefined,

@@ -134,7 +134,7 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   switches them). iPhone: the system tab bar (react-native-screens `Tabs.Host`) keeps each stack. Elsewhere the app
   draws its menu: M3 bar (Android), dock (web), rail or the Cards layout's top bar (wide screens, TVs).
 - **Focus** is norigin everywhere. Screen keys go through `platform.onKey` (newest first); the shell's Back ladder is
-  the oldest: pop, menu, exit prompt. Overlays (`ui/Layer`: Sheet, Dialog) are modal. Lists move by position, not
+  the oldest: pop, menu, then the device's root Back (`platform.rootBack`, docs/platforms.md): Samsung, LG and Hisense ask in a dialog where only Exit leaves; Android, Android TV, Fire TV and Apple TV leave at once; web and desktop stay. Overlays (`ui/Layer`: Sheet, Dialog) are modal. Lists move by position, not
   geometry. Key rest is 120 ms (`ui/keyRest.ts`): images change source and posters open only at rest; code-driven
   scrolling happens only on TV or after a key (`focusScrolls()`).
 - **Themes** (per profile): a family (Navy, Graphite, Nord, Ocean, Forest, Ember, Rosé) with a dark and a light palette,

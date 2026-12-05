@@ -232,6 +232,9 @@ export function domPlatform(t: DomTarget) {
       start();
       backLeaves = on;
     },
+    // TVs on the web engine ask (store rules); a page or the desktop window stays.
+    rootBack: t.isTV ? 'ask' : 'stay',
+    ...(t.exit ? { exit: t.exit } : {}),
     prefetchImages,
     imageCached,
     setAppearance: (a: Appearance) => setAppearance(a, t.clearPage),

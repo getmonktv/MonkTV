@@ -30,7 +30,7 @@ import { Button } from '../ui/Button';
 import { startKeyRest } from '../ui/keyRest';
 import { LayerHost } from '../ui/Layer';
 import { Dialog } from '../ui/Sheet';
-import { color, dim, media, scheme, setTheme, theme, useChrome, useUi } from '../ui/theme';
+import { color, media, scheme, setTheme, theme, useChrome, useUi } from '../ui/theme';
 import { Text } from '../ui/Text';
 import { Toasts } from '../ui/Toast';
 import { Menu } from './Menu';
@@ -57,13 +57,16 @@ function boot(): void {
   if (booted) return;
   booted = true;
   startKeyRest();
+  nav.setExitMode(platform.rootBack);
   // Home is the first screen: load it while the stores load.
   void routes.home.load();
   platform.onKey((e) => {
     if (e.key === 'back') {
       if (e.type !== 'down' || e.repeat) return true;
-      // 'leave': not consumed, so the platform leaves where it can (setBackLeaves is on while the prompt shows).
-      return nav.back() !== 'leave';
+      // 'leave': not consumed, so the platform leaves where it can (armed now if it was not yet).
+      const r = nav.back();
+      if (r === 'leave') platform.setBackLeaves(true);
+      return r !== 'leave';
     }
     if (e.type !== 'down') return false;
     if (nav.getState().exitPrompt) nav.dismissExit();
@@ -270,9 +273,12 @@ function Shell(): ReactElement {
     return () => nav.setRootBack(undefined);
   }, [picking, menu, frame.u.stacked, active]);
 
+  // Leaving at once: armed while the focus rests on the menu at the root, for a while. Asking: the dialog stays until
+  // it is answered, and only its Exit leaves.
   useEffect(() => {
-    platform.setBackLeaves(exitPrompt);
-    if (!exitPrompt) return undefined;
+    const leaves = platform.rootBack === 'leave';
+    platform.setBackLeaves(exitPrompt && leaves);
+    if (!exitPrompt || !leaves) return undefined;
     const t = setTimeout(() => nav.dismissExit(), EXIT_PROMPT_MS);
     return () => clearTimeout(t);
   }, [exitPrompt]);
@@ -318,7 +324,7 @@ function Shell(): ReactElement {
         <LayerHost />
         <InUseDialog />
         <Toasts bottom={bottom} />
-        {exitPrompt ? <ExitPrompt bottom={bottom} /> : null}
+        {exitPrompt && platform.rootBack === 'ask' ? <ExitDialog /> : null}
       </Fragment>
     </>
   );
@@ -388,34 +394,30 @@ function InUseDialog(): ReactElement | null {
   );
 }
 
-function ExitPrompt({ bottom }: { bottom: number }): ReactElement {
+/** Leaving from Home on a TV whose store asks for it (Samsung, LG, Hisense): only Exit leaves; Back or Cancel stays. */
+function ExitDialog(): ReactElement {
   const u = useUi();
   const t = useStrings(shellStrings);
   return (
-    <View
-      style={{
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: bottom + (u.stacked ? 16 : u.px(64)),
-        alignItems: 'center',
-        zIndex: 40,
-        pointerEvents: 'none',
-      }}
-      testID="exit-prompt"
+    <Dialog
+      title={t.exitTitle}
+      focusKey="exit-dialog"
+      initialFocus="exit-cancel"
+      onClose={() => nav.dismissExit()}
+      testID="exit-dialog"
     >
-      <View
-        style={{
-          paddingVertical: u.stacked ? 12 : u.px(20),
-          paddingHorizontal: u.stacked ? 20 : u.px(40),
-          borderRadius: u.radius.control,
-          backgroundColor: color.stone,
-          borderWidth: 1,
-          borderColor: dim(0.4),
-        }}
-      >
-        <Text variant="heading">{t.exit}</Text>
+      <View style={{ flexDirection: u.stacked ? 'column' : 'row', marginTop: u.stacked ? 8 : u.px(16) }}>
+        <View style={u.stacked ? { marginBottom: 12 } : { marginRight: u.px(24) }}>
+          <Button label={t.exitCancel} focusKey="exit-cancel" testID="exit-cancel" onPress={() => nav.dismissExit()} />
+        </View>
+        <Button
+          primary
+          label={t.exitLeave}
+          focusKey="exit-leave"
+          testID="exit-leave"
+          onPress={() => platform.exit?.()}
+        />
       </View>
-    </View>
+    </Dialog>
   );
 }

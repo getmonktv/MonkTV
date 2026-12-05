@@ -58,13 +58,17 @@ test('V1. a VIDAA remote: a source added, a channel played and zapped, Back, and
   expect(s.maxStreams).toBe(1);
   expect(s.streamOpens - opens).toBe(1);
   await shot(page, 'V1-live-zapped');
-  // Back to the menu, the exit prompt, then out through the TV.
+  // Back to the menu, the exit dialog (Back stays, Exit leaves), then out through the TV.
   for (let i = 0; i < 6 && !/^menu-/.test((await focusedTestId(page)) ?? ''); i++) await remote(page, BACK);
   expect(await focusedTestId(page)).toMatch(/^menu-/);
   await remote(page, BACK);
-  await expect(page.getByTestId('exit-prompt')).toBeVisible();
-  await shot(page, 'V1-exit-prompt');
+  await expect(page.getByTestId('exit-dialog')).toBeVisible();
+  await shot(page, 'V1-exit-dialog');
   await remote(page, BACK);
+  await expect(page.getByTestId('exit-dialog')).toHaveCount(0);
+  await remote(page, BACK);
+  await expect(page.getByTestId('exit-dialog')).toBeVisible();
+  await page.getByTestId('exit-leave').click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __exited?: number }).__exited)).toBe(1);
   expect((await stats()).maxStreams).toBe(1);
 });

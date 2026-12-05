@@ -39,7 +39,10 @@ export interface NavState {
   last: 'push' | 'pop' | 'replace' | 'reset';
 }
 
-export type BackResult = 'popped' | 'menu' | 'prompt' | 'leave';
+/** 'stay': at the root of a page or window that never leaves (Back does nothing more). */
+export type BackResult = 'popped' | 'menu' | 'prompt' | 'leave' | 'stay';
+/** What Back at the root does on this device (platform.rootBack): ask first, leave at once, or nothing. */
+export type ExitMode = 'ask' | 'leave' | 'stay';
 
 export interface Nav extends StoreApi<NavState> {
   push(screen: ScreenId, params?: Params): void;
@@ -61,6 +64,9 @@ export interface Nav extends StoreApi<NavState> {
   dismissExit(): void;
   /** The shell's step between pop and the exit prompt: true when it moved the focus to the section menu. */
   setRootBack(handler: (() => boolean) | undefined): void;
+  /** The device's root Back (once, at start): 'ask' shows the exit dialog, 'leave' arms leaving once the focus reached
+   *  the menu (exitPrompt then shows nothing), 'stay' does nothing. */
+  setExitMode(mode: ExitMode): void;
   top(): NavEntry;
 }
 
@@ -98,6 +104,7 @@ export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav
       last: 'reset',
     }));
   let rootBack: (() => boolean) | undefined;
+  let exitMode: ExitMode = 'ask';
   return Object.assign(store, {
     push(s: ScreenId, p?: Params) {
       setStack(shown().concat([entry(s, p)]), 'push');
@@ -157,7 +164,13 @@ export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav
         setStack(stack.slice(0, -1), 'pop');
         return 'popped';
       }
-      if (rootBack && rootBack()) return 'menu';
+      if (rootBack && rootBack()) {
+        // Leaving at once: armed now, so the next Back leaves (tvOS hands Menu to the system only while armed).
+        if (exitMode === 'leave') store.setState({ exitPrompt: true });
+        return 'menu';
+      }
+      if (exitMode === 'stay') return 'stay';
+      if (exitMode === 'leave') return 'leave';
       store.setState({ exitPrompt: true });
       return 'prompt';
     },
@@ -172,6 +185,9 @@ export function createNav(screen: ScreenId = 'home', params: Params = NONE): Nav
     },
     dismissExit() {
       if (store.getState().exitPrompt) store.setState({ exitPrompt: false });
+    },
+    setExitMode(mode: ExitMode) {
+      exitMode = mode;
     },
     setRootBack(h: (() => boolean) | undefined) {
       rootBack = h;

@@ -178,6 +178,7 @@ export const platform = {
       ).catch(noop);
   },
   setBackLeaves,
+  rootBack: 'leave',
   prefetchImages,
   imageCached,
   useGestures: touch ? (require('../gestures') as typeof import('../gestures')).useGestures : undefined,

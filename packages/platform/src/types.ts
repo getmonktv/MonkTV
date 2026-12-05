@@ -443,6 +443,12 @@ export interface Platform {
   immersive(on: boolean): void;
   /** On the root screen an unconsumed Back leaves the app the platform's way (no-op where apps cannot quit). */
   setBackLeaves(on: boolean): void;
+  /** What Back on the root screen does, as each ecosystem asks (docs/platforms.md): 'ask', a dialog where only Exit
+   *  leaves (Samsung, LG and Hisense store rules); 'leave', at once (Google forbids an exit prompt; Fire TV and Apple TV
+   *  leave through the system); 'stay', nothing (a web page or the desktop window). */
+  readonly rootBack: 'ask' | 'leave' | 'stay';
+  /** Leaves the app now (the exit dialog's Exit); absent where an app cannot quit itself. */
+  exit?(): void;
   /** Loads images into this device's image cache, so a Picture of the same URL shows at once. Fire and forget,
    *  deduped, never throws. Catalog art and channel logos only: never a stream. The app calls it only while the keys
    *  rest (a held key must start no request). */

@@ -92,6 +92,33 @@ describe('nav stack', () => {
     expect(nav.getState().exitPrompt).toBe(false);
   });
 
+  it("the root Back by device: 'leave' arms once the menu has the focus and leaves next; 'stay' never leaves", () => {
+    const ladder = (mode: 'leave' | 'stay') => {
+      const nav = createNav('home');
+      nav.setExitMode(mode);
+      let inMenu = false;
+      nav.setRootBack(() => {
+        if (inMenu) return false;
+        inMenu = true;
+        return true;
+      });
+      return nav;
+    };
+    const leave = ladder('leave');
+    expect(leave.back()).toBe('menu');
+    expect(leave.getState().exitPrompt).toBe(true); // armed, nothing shown
+    expect(leave.back()).toBe('leave');
+    const fresh = ladder('leave');
+    fresh.back();
+    fresh.dismissExit();
+    expect(fresh.back()).toBe('leave'); // the menu already had the focus: at once
+    const stay = ladder('stay');
+    expect(stay.back()).toBe('menu');
+    expect(stay.back()).toBe('stay');
+    expect(stay.back()).toBe('stay');
+    expect(stay.getState().exitPrompt).toBe(false);
+  });
+
   it('hides the exit prompt when the user navigates', () => {
     const nav = createNav('home');
     expect(nav.back()).toBe('prompt');

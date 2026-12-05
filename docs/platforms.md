@@ -252,7 +252,7 @@ M3 component rules come from Material 3. Its pages did not render for the resear
 7. **TV Back.**
    - Always the previous page; from a row, focus goes to the menu first.
    - No on-screen Back button.
-   - **No exit confirmation on Android TV** (Google). Tizen and webOS store rules require one (see the Tizen/webOS section): the exit prompt is per platform.
+   - **No exit confirmation on Android TV** (Google). Tizen and webOS store rules require one (see the Tizen/webOS section): the exit prompt is per platform (`platform.rootBack`).
 8. **Player keys.** Menu shows or hides the controls; Rewind, Fast-forward and Left / Right seek; pause or mute during voice search.
 9. **TV text.** The system keyboard and system voice only.
 10. **Hero / title page.** A 16:9 backdrop with a scrim and the subject top right; details revealed as focus moves; actions under the description.
