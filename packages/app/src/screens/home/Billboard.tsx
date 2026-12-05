@@ -33,6 +33,8 @@ import { shortOverview } from './model';
 import { strings } from './strings';
 
 export interface BillboardProps {
+  /** Prefix of its focus keys and test ids ('home': home-play, home-info…). */
+  id?: string;
   title: Title | undefined;
   detail: TitleDetail | undefined;
   frame: Frame;
@@ -57,6 +59,7 @@ function Fade({ children }: { children: ReactNode }): ReactElement {
 }
 
 export const Billboard = memo(function Billboard({
+  id = 'home',
   title,
   detail,
   frame,
@@ -79,14 +82,14 @@ export const Billboard = memo(function Billboard({
       numberOfLines={2}
       style={{ textAlign: u.stacked ? 'center' : 'left' }}
       accessibilityRole="header"
-      testID="home-hero-name"
+      testID={`${id}-hero-name`}
     >
       {title.name}
     </Text>
   ) : null;
   // The buttons step back (half strength) while the remote is in the rows, as the billboard then only shows a title.
   const { ref, focusKey, hasFocusedChild } = useFocusable({
-    focusKey: 'home-billboard',
+    focusKey: `${id}-billboard`,
     saveLastFocusedChild: true,
     trackChildren: true,
   });
@@ -106,19 +109,19 @@ export const Billboard = memo(function Billboard({
               primary
               icon="play"
               label={playLabel}
-              focusKey="home-play"
+              focusKey={`${id}-play`}
               onPress={onPlay}
               onFocus={onHold}
-              testID="home-play"
+              testID={`${id}-play`}
             />
             <View style={{ width: u.stacked ? 10 : u.px(20) }} />
             <Button
               icon="info"
               label={t.moreInfo}
-              focusKey="home-info"
+              focusKey={`${id}-info`}
               onPress={onInfo}
               onFocus={onHold}
-              testID="home-info"
+              testID={`${id}-info`}
             />
           </>
         ) : null}
@@ -130,12 +133,12 @@ export const Billboard = memo(function Billboard({
     const h = phoneHeight(u);
     const many = !!pages && pages.length > 1;
     return (
-      <View style={{ height: h }} testID="home-billboard">
+      <View style={{ height: h }} testID={`${id}-billboard`}>
         <View
           style={{ position: 'absolute', left: 0, top: 0, width: u.width, height: h, backgroundColor: color.stone }}
         >
           {many ? (
-            <Pager pages={pages} page={page} onPage={onPage} u={u} h={h} detail={d} />
+            <Pager id={id} pages={pages} page={page} onPage={onPage} u={u} h={h} detail={d} />
           ) : (
             <Img uri={d?.backdrop ?? title?.backdrop ?? title?.poster} width={u.width} height={h} priority="high" />
           )}
@@ -175,13 +178,13 @@ export const Billboard = memo(function Billboard({
                   {name}
                 </Logo>
               </View>
-              <Facts title={d ?? title} detail={d} imdb={imdb} center genres={2} testID="home-facts" />
+              <Facts title={d ?? title} detail={d} imdb={imdb} center genres={2} testID={`${id}-facts`} />
             </Fade>
           ) : (
-            <PhoneSkeleton />
+            <PhoneSkeleton id={id} />
           )}
           {buttons}
-          {many ? <Dots count={pages.length} at={page} label={t.heroPage} /> : null}
+          {many ? <Dots id={id} count={pages.length} at={page} label={t.heroPage} /> : null}
         </View>
       </View>
     );
@@ -198,7 +201,7 @@ export const Billboard = memo(function Billboard({
         justifyContent: 'flex-end',
         paddingBottom: u.px(28),
       }}
-      testID="home-billboard"
+      testID={`${id}-billboard`}
     >
       {title ? (
         <Fade key={title.id}>
@@ -207,17 +210,17 @@ export const Billboard = memo(function Billboard({
               {name}
             </Logo>
           </View>
-          <Facts title={d ?? title} detail={d} imdb={imdb} genres={2} testID="home-facts" />
+          <Facts title={d ?? title} detail={d} imdb={imdb} genres={2} testID={`${id}-facts`} />
           <View style={{ height: textH, maxWidth: u.px(900), marginBottom: u.px(28) }}>
             {overview ? (
-              <Text variant="body" numberOfLines={2} testID="home-overview">
+              <Text variant="body" numberOfLines={2} testID={`${id}-overview`}>
                 {shortOverview(overview)}
               </Text>
             ) : null}
           </View>
         </Fade>
       ) : (
-        <WideSkeleton u={u} textH={textH} />
+        <WideSkeleton id={id} u={u} textH={textH} />
       )}
       <View style={{ height: u.button }}>{buttons}</View>
     </View>
@@ -227,6 +230,7 @@ export const Billboard = memo(function Billboard({
 /** The phone's art pages: a horizontal pager, images for the page and its neighbours only. The page follows the scroll
  *  (react-native-web has no momentum events). */
 function Pager({
+  id,
   pages,
   page,
   onPage,
@@ -234,6 +238,7 @@ function Pager({
   h,
   detail,
 }: {
+  id: string;
   pages: readonly Title[];
   page: number;
   onPage: ((page: number) => void) | undefined;
@@ -258,7 +263,7 @@ function Pager({
         const p = Math.max(0, Math.min(pages.length - 1, Math.round(e.nativeEvent.contentOffset.x / u.width)));
         if (p !== page) onPage?.(p);
       }}
-      testID="home-pager"
+      testID={`${id}-pager`}
     >
       {pages.map((x, i) => (
         <View key={x.id} style={{ width: u.width, height: h }}>
@@ -280,12 +285,12 @@ const DOT = 6;
 const DOTS_H = 14 + DOT;
 
 /** Where the pager is: the current page bone, the others ash. */
-function Dots({ count, at, label }: { count: number; at: number; label: string }): ReactElement {
+function Dots({ id, count, at, label }: { id: string; count: number; at: number; label: string }): ReactElement {
   return (
     <View
       style={{ flexDirection: 'row', justifyContent: 'center', marginTop: DOTS_H - DOT, pointerEvents: 'none' }}
       accessibilityLabel={label.replace('{n}', String(at + 1)).replace('{total}', String(count))}
-      testID="home-dots"
+      testID={`${id}-dots`}
     >
       {Array.from({ length: count }, (_, i) => (
         <View
@@ -305,9 +310,9 @@ function Dots({ count, at, label }: { count: number; at: number; label: string }
 
 /** The phone billboard before its first hero: the name, the facts and the two buttons, centred (the buttons' row is
  *  empty until then). */
-function PhoneSkeleton(): ReactElement {
+function PhoneSkeleton({ id }: { id: string }): ReactElement {
   return (
-    <Pulse style={{ alignItems: 'center' }} testID="home-billboard-loading">
+    <Pulse style={{ alignItems: 'center' }} testID={`${id}-billboard-loading`}>
       <Skel w={234} h={28} style={{ marginBottom: 10 }} />
       <Skel w={156} h={14} style={{ marginTop: 2, marginBottom: 16 }} />
       <View style={{ flexDirection: 'row' }}>
@@ -321,10 +326,10 @@ function PhoneSkeleton(): ReactElement {
 }
 
 /** The wide billboard before its first hero: name, facts, two lines of synopsis and the two buttons, on the left. */
-function WideSkeleton({ u, textH }: { u: Ui; textH: number }): ReactElement {
+function WideSkeleton({ id, u, textH }: { id: string; u: Ui; textH: number }): ReactElement {
   const line = u.px(22);
   return (
-    <Pulse testID="home-billboard-loading">
+    <Pulse testID={`${id}-billboard-loading`}>
       <View style={{ height: u.px(180), justifyContent: 'flex-end', marginBottom: u.px(20) }}>
         <Skel w={u.px(620)} h={u.px(72)} />
       </View>

@@ -11,9 +11,10 @@ import { platform } from '../platform';
 import { Card, cardSize, largeSize, openSize, type CardItem, type CardShape } from './Card';
 import { atRest } from './keyRest';
 import { glides } from './reveal';
-import { MotionView, Pulse, Skel, useFrom } from './motion';
-import { useNextChild } from './press';
-import { motion, themed, useUi, type Ui } from './theme';
+import { Icon } from './Icon';
+import { MotionView, Pulse, Skel, useFrom, useLift } from './motion';
+import { Pressable, Ring, useNextChild, usePress } from './press';
+import { color, motion, themed, useUi, veil, type Ui } from './theme';
 import { Text } from './Text';
 
 const headH = (u: Ui): number => (u.type.heading.lineHeight as number) + (u.stacked ? 6 : u.px(10));
@@ -138,7 +139,76 @@ export interface RowProps {
   trailer?: { id: string; ids: readonly string[] } | undefined;
   /** Large posters: what shows under the cards (the focused row's title), in room every such row keeps. */
   footer?: ReactNode;
+  /** A last tile that opens the row's whole list (as ARVIO's View all), at position `items.length`. */
+  viewAll?: { label: string; onPress(rowId: string): void };
 }
+
+/** The tile after a row's last card: the size of its art, a chevron and the label. */
+const ViewAll = memo(function ViewAll({
+  u,
+  shape,
+  pos,
+  focusKey,
+  label,
+  onFocusCard,
+  onPress,
+}: {
+  u: Ui;
+  shape: CardShape;
+  pos: number;
+  focusKey: string;
+  label: string;
+  onFocusCard(pos: number): void;
+  onPress(): void;
+}): ReactElement {
+  const onFocus = useCallback(() => onFocusCard(pos), [onFocusCard, pos]);
+  const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({ focusKey, onFocus, onPress });
+  const moved = useLift(u, focused, pressed, true);
+  const art = shape === 'wide' ? u.wide : shape === 'card' ? largeSize(u) : u.poster;
+  return (
+    <Pressable
+      ref={ref}
+      onPress={press}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={`card-${focusKey}`}
+      style={{
+        width: art.width,
+        marginRight: u.gap,
+        marginLeft: shape === 'top10' ? cardSize(u, shape).width - art.width : 0,
+      }}
+    >
+      <MotionView style={moved as object}>
+        <View
+          style={{
+            width: art.width,
+            height: art.height,
+            borderRadius: u.radius.poster,
+            borderWidth: 1,
+            borderColor: veil(0.12),
+            backgroundColor: veil(focused ? 0.14 : 0.06),
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: u.stacked ? 8 : u.px(16),
+          }}
+        >
+          <Icon name="chevron-right" size={u.stacked ? 28 : u.px(48)} color={focused ? color.bone : color.ash} />
+          <Text
+            variant="body"
+            tone={focused ? 'bone' : 'ash'}
+            numberOfLines={2}
+            style={{ textAlign: 'center', marginTop: u.stacked ? 6 : u.px(12) }}
+          >
+            {label}
+          </Text>
+          <Ring u={u} radius={u.radius.poster} on={focused} />
+        </View>
+      </MotionView>
+    </Pressable>
+  );
+});
 
 export const Row = memo(function Row(p: RowProps): ReactElement {
   const {
@@ -180,6 +250,8 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
     [visible],
   );
   const count = items ? items.length : 0;
+  const viewAll = p.viewAll;
+  const onViewAll = useCallback(() => viewAll?.onPress(id), [viewAll, id]);
   const onFocusCard = useCallback(
     (pos: number) => {
       if (pos !== lastPos.current) {
@@ -220,9 +292,9 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
   const next = useCallback(
     (dir: string, from: string) => {
       const to = Number(from.slice(focusPrefix.length + 1)) + (dir === 'left' ? -1 : dir === 'right' ? 1 : NaN);
-      return to >= 0 && to < count ? `${focusPrefix}-${to}` : undefined;
+      return to >= 0 && to < count + (viewAll ? 1 : 0) ? `${focusPrefix}-${to}` : undefined;
     },
-    [focusPrefix, count],
+    [focusPrefix, count, viewAll],
   );
   const { ref, focusKey } = useFocusable({
     focusKey: `row-${id}`,
@@ -268,7 +340,19 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
           {...(onHoverCard ? { onHoverCard } : {})}
         />
       ))}
-      {items.length > shown.length ? <View style={{ width: (items.length - shown.length) * step }} /> : null}
+      {items.length > shown.length ? (
+        <View style={{ width: (items.length - shown.length + (viewAll ? 1 : 0)) * step }} />
+      ) : viewAll ? (
+        <ViewAll
+          u={u}
+          shape={shape}
+          pos={count}
+          focusKey={`${focusPrefix}-${count}`}
+          label={viewAll.label}
+          onFocusCard={onFocusCard}
+          onPress={onViewAll}
+        />
+      ) : null}
     </ScrollView>
   ) : null;
   return (
