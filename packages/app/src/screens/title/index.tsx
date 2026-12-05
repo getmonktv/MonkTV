@@ -843,7 +843,16 @@ const Cast = memo(function Cast({
   const line = u.type.caption.lineHeight as number;
   const scroll = useRef<ScrollViewInstance>(null);
   const step = w + u.gap;
-  const onFocusPos = useCallback((pos: number) => scroll.current?.scrollTo({ x: pos * step, animated: false }), [step]);
+  // As a row: glides for a step of 3 people or fewer, unless a key is held.
+  const last = useRef(-1);
+  const onFocusPos = useCallback(
+    (pos: number) => {
+      const glide = glides() && last.current >= 0 && Math.abs(pos - last.current) <= 3;
+      last.current = pos;
+      scroll.current?.scrollTo({ x: pos * step, animated: glide });
+    },
+    [step],
+  );
   const next = useCallback(
     (dir: string, from: string) => {
       const to = Number(from.slice('title-cast-'.length)) + (dir === 'left' ? -1 : dir === 'right' ? 1 : NaN);
