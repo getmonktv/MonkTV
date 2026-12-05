@@ -2,7 +2,9 @@
 // each tab opened so far). Every device mounts the top screen; devices with the iOS edge swipe (`look.edgeSwipe`)
 // also keep the page below it, hidden inside an Activity (state kept, effects off: it registers no focus, key or
 // video box), so a swipe from the left edge shows the real page under the finger and Back returns to it at once,
-// scrolled where it was. The page below never opens anything: it only reads caches (one stream rule).
+// scrolled where it was. The page below never opens anything: it only reads caches (one stream rule). As ARVIO's
+// pages, the page that goes fades out while the new one fades in (LEAVE_MS): it is not on top meanwhile (it starts
+// nothing, its trailer stops) and takes no key, touch or focus. Never for the player or a live TV page (one video).
 import {
   Activity,
   memo,
@@ -13,13 +15,15 @@ import {
   useRef,
   useState,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 import { View } from 'react-native';
 import type { Look } from '@monktv/platform/types';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { animation, platform } from '../platform';
 import { EntryContext, nav, PushedContext, type NavEntry } from '../nav';
-import { MotionView, enterOf, useFrom } from '../ui/motion';
+import { LeavingContext } from '../nav/keys';
+import { MotionView, enterOf, useFrom, useTo } from '../ui/motion';
 import { PageGlow } from '../ui/Glow';
 import { color, useUi } from '../ui/theme';
 import { menuOn, routes, type Route } from './routes';
@@ -34,6 +38,8 @@ const SHADOW = {
 } as const;
 /** A swipe starts this close to the left edge (iOS reserves the same width). */
 const EDGE = 20;
+/** The page that goes fades out over this (ARVIO: 140 ms while the new one fades in over 180). */
+const LEAVE_MS = 140;
 
 /** What a released edge swipe does. dx in px, vx in px/ms (PanResponder), the page's width. */
 export function swipeEnd(dx: number, vx: number, width: number): 'pop' | 'stay' {
@@ -104,6 +110,21 @@ export const Stack = memo(function Stack({
       if (k === undefined || nav.top().key === k) nav.back();
     },
   });
+  // The page that was on top and is no longer mounted stays for LEAVE_MS, fading out under the new one.
+  const [leaving, setLeaving] = useState<NavEntry | undefined>();
+  const was = useRef(layers);
+  useLayoutEffect(() => {
+    const before = was.current;
+    was.current = layers;
+    const old = before[before.length - 1];
+    if (!old || old.key === top.key || !shown || !animation.on || layers.some((e) => e.key === old.key)) return;
+    // The player and live TV hold the video; an iPhone's pages slide (a swipe or Back) instead.
+    if (routes[old.screen].video || routes[top.screen].video || platform.look.edgeSwipe) return;
+    setLeaving(old);
+    const t = setTimeout(() => setLeaving((l) => (l === old ? undefined : l)), LEAVE_MS);
+    return () => clearTimeout(t);
+  }, [top.key]);
+  const drawn = leaving && !layers.some((e) => e.key === leaving.key) ? [leaving, ...layers] : layers;
   const swipe = layers.length > 1;
   const slide = pan.slide;
   useEffect(() => {
@@ -121,12 +142,14 @@ export const Stack = memo(function Stack({
         {...(swipe ? (pan.handlers as object) : {})}
         {...(pan.busy ? { pointerEvents: 'none' as const } : {})}
       >
-        {layers.map((e) => {
+        {drawn.map((e) => {
           const isTop = e === top;
+          const gone = e === leaving && !layers.includes(e);
           const route = routes[e.screen];
           return (
-            <Activity key={e.key} mode={isTop || peek ? 'visible' : 'hidden'}>
-              <MotionView
+            <Activity key={e.key} mode={isTop || peek || gone ? 'visible' : 'hidden'}>
+              <Page
+                gone={gone}
                 style={[
                   FILL,
                   { backgroundColor: route.video || barH ? 'transparent' : color.ink },
@@ -154,7 +177,7 @@ export const Stack = memo(function Stack({
                 {!isTop && peek ? (
                   <MotionView style={[FILL, { backgroundColor: '#000', pointerEvents: 'none' }, pan.shade as object]} />
                 ) : null}
-              </MotionView>
+              </Page>
             </Activity>
           );
         })}
@@ -162,6 +185,18 @@ export const Stack = memo(function Stack({
     </FocusContext.Provider>
   );
 });
+
+/** One page of the stack; `gone`: it fades out, taking no key, touch or focus. The same element either way, so the
+ *  page keeps its state. */
+function Page({ gone, style, children }: { gone: boolean; style: unknown[]; children: ReactNode }): ReactElement {
+  const fade = useTo({ opacity: gone ? 0 : 1 }, LEAVE_MS);
+  return (
+    <MotionView style={[...(style as object[]), fade as object, gone ? NO_HIT : undefined]}>
+      <LeavingContext.Provider value={gone}>{children}</LeavingContext.Provider>
+    </MotionView>
+  );
+}
+const NO_HIT = { pointerEvents: 'none' } as const;
 
 type AnyScreen = (p: { params: unknown; saved: unknown; save(s: unknown): void; top: boolean }) => ReactElement;
 /** The loaded module when there is one (React.lazy suspends once even for a loaded chunk: a blank frame), else the

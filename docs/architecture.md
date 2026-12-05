@@ -127,7 +127,9 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   remounts once under a key (so `ScrollPage keep` restores offsets). The `media` palette keeps video surfaces dark.
 - **Motion**: one kit (CSS on the DOM, `Animated` with the native driver on native). Only opacity and transform, 300 ms
   or less; off on `lowEnd` and with Animations off. Overlays (the layer) and toasts fade out in 150-200 ms; a leaving
-  overlay takes no key, touch or focus (`LeavingContext`) and the focus goes back at once: nothing waits for an exit. On native a value already at its target is never set
+  overlay takes no key, touch or focus (`LeavingContext`) and the focus goes back at once: nothing waits for an exit.
+  Pages crossfade (shell/Stack.tsx: the old one stays 140 ms, not on top, fading out), except video routes and
+  edge-swipe devices. On native a value already at its target is never set
   again (Fabric re-renders an animated view each time a native animation ends). Focus-driven scrolls glide (the
   scroll view's own animation, `ui/reveal.ts` `glides()`): rows by 3 cards or fewer, Home by 4 rows or fewer, as
   ARVIO's home; they snap while a key is held (`keyRest.held`), on `lowEnd` and with Animations off. Focus moves never
