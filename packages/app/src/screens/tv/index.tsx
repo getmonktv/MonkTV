@@ -34,7 +34,7 @@ import { platform } from '../../platform';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
 import { useHintToast } from '../../shell/hints';
 import { openSettings } from '../../shell/sections';
-import { settings, useKids, useSettings, useUser } from '../../state';
+import { settings, useKids, useSettings, user, useUser } from '../../state';
 import { moveName } from '../../state/settings';
 import {
   Button,
@@ -729,6 +729,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
         <ChannelMenu
           row={menu.row}
           guide={guides.get(menu.row.source.entry.id)}
+          inFavourites={catId === 'fav'}
           t={t}
           onClose={() => setMenu(undefined)}
           onRestart={(p) => {
@@ -1510,6 +1511,7 @@ function FavButton({ row, pos, lt }: { row: LiveRow; pos: number; lt: LiveString
 function ChannelMenu({
   row,
   guide,
+  inFavourites,
   t,
   onClose,
   onRestart,
@@ -1517,6 +1519,8 @@ function ChannelMenu({
 }: {
   row: LiveRow;
   guide: Guide | null | undefined;
+  /** Shown from Favourites: the channel moves in that list (ARVIO's Move up / Move down). */
+  inFavourites: boolean;
   t: TvStrings;
   onClose(): void;
   onRestart(p: Programme): void;
@@ -1546,6 +1550,26 @@ function ChannelMenu({
         }}
         testID="tv-menu-fav"
       />
+      {fav && inFavourites
+        ? (
+            [
+              ['top', t.menu.top, 'tv-menu-top'],
+              [-1, t.menu.up, 'tv-menu-up'],
+              [1, t.menu.down, 'tv-menu-down'],
+            ] as const
+          ).map(([to, label, id]) => (
+            <Line
+              key={id}
+              icon={to === 1 ? 'chevron-down' : 'chevron-up'}
+              label={label}
+              onPress={() => {
+                user.moveFavouriteChannel(row.key, to);
+                onClose();
+              }}
+              testID={id}
+            />
+          ))
+        : null}
       {row.channel.group ? (
         <Line
           icon="eye-off"

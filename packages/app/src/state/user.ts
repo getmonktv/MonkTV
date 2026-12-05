@@ -142,6 +142,8 @@ export interface UserStore extends StoreApi<UserState> {
    *  progress stays, so the title page still resumes; nothing becomes watched. */
   dismiss(titleId: string): void;
   favouriteChannels(): UserEntry[];
+  /** Moves a favourite channel in the Favourites list (to the top, or one step), as ARVIO's channel menu. */
+  moveFavouriteChannel(key: string, to: 'top' | 1 | -1): void;
   favouriteTitles(): UserEntry[];
   /** The catalog's newest answer for a title (another language, new art): every snapshot of it follows. Changes no
    *  time; nothing when they are equal. */
@@ -398,6 +400,24 @@ export function createUser(kv: Kv, opts: { cap?: number; writeMs?: number } = {}
         .map((k) => entries[k]!)
         .filter((e) => e.fav && e.channel)
         .sort((a, b) => (a.favAt ?? a.at) - (b.favAt ?? b.at));
+    },
+    moveFavouriteChannel(key: string, to: 'top' | 1 | -1) {
+      const favs = Object.values(store.getState().entries)
+        .filter((e) => e.fav && e.channel)
+        .sort((a, b) => (a.favAt ?? a.at) - (b.favAt ?? b.at));
+      const i = favs.findIndex((e) => e.key === key);
+      if (i < 0) return;
+      const j = to === 'top' ? 0 : Math.max(0, Math.min(favs.length - 1, i + to));
+      if (j === i) return;
+      const order = favs.slice();
+      order.splice(j, 0, order.splice(i, 1)[0]!);
+      // The list's order is its favAt order: the same times, given out again in the new order.
+      const times: number[] = [];
+      for (const e of favs) times.push(Math.max(e.favAt ?? e.at, (times[times.length - 1] ?? -Infinity) + 1));
+      const next = { ...store.getState().entries };
+      order.forEach((e, n) => (next[e.key] = { ...e, favAt: times[n]! }));
+      store.setState({ entries: next });
+      later();
     },
     favouriteTitles() {
       const entries = store.getState().entries;

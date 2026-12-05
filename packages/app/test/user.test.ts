@@ -245,3 +245,21 @@ describe('user store', () => {
     expect('cast' in user.get(titleKey(movie))!.title!).toBe(false);
   });
 });
+
+describe('favourite channels: their order', () => {
+  it('moves one to the top or a step, keeping the others in order', async () => {
+    const { createUser } = await import('../src/state/user');
+    const { testKv } = await import('./kv');
+    const u = createUser(testKv());
+    const ch = (id: string) => ({ channel: { id, name: id, sourceId: 's' } as never });
+    for (const k of ['a', 'b', 'c']) u.toggleFavourite(`live:s:${k}`, ch(k));
+    const order = () => u.favouriteChannels().map((e) => e.key.slice(7));
+    expect(order()).toEqual(['a', 'b', 'c']);
+    u.moveFavouriteChannel('live:s:c', 'top');
+    expect(order()).toEqual(['c', 'a', 'b']);
+    u.moveFavouriteChannel('live:s:c', 1);
+    expect(order()).toEqual(['a', 'c', 'b']);
+    u.moveFavouriteChannel('live:s:a', -1);
+    expect(order()).toEqual(['a', 'c', 'b']);
+  });
+});
