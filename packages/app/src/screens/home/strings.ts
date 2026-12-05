@@ -8,7 +8,6 @@ export const strings: Dict<{
   resume: string;
   moreInfo: string;
   continueWatching: string;
-  removeContinue: string;
   favouriteChannels: string;
   myList: string;
   services: string;
@@ -25,19 +24,14 @@ export const strings: Dict<{
   startAdd: string;
   startLater: string;
   /** The one-time hint for the held card, by touch and by remote. */
-  holdHint: string;
-  holdHintTv: string;
   /** A custom row's name when nothing narrows it. */
   rowName: Record<MediaType, Record<Sort, string>>;
 }> = {
   en: {
-    holdHint: 'Hold a card in Continue watching to take it off the row',
-    holdHintTv: 'Hold OK on a card in Continue watching to take it off the row',
     play: 'Play',
     resume: 'Resume',
     moreInfo: 'More info',
     continueWatching: 'Continue watching',
-    removeContinue: 'Remove from Continue watching',
     favouriteChannels: 'Favourite channels',
     myList: 'Watchlist',
     services: 'Streaming services',
@@ -59,13 +53,10 @@ export const strings: Dict<{
     },
   },
   it: {
-    holdHint: 'Tieni premuta una card di Continua a guardare per toglierla dalla fila',
-    holdHintTv: 'Tieni premuto OK su una card di Continua a guardare per toglierla dalla fila',
     play: 'Riproduci',
     resume: 'Riprendi',
     moreInfo: 'Altre info',
     continueWatching: 'Continua a guardare',
-    removeContinue: 'Rimuovi da Continua a guardare',
     favouriteChannels: 'Canali preferiti',
     myList: 'Da vedere',
     services: 'Servizi di streaming',

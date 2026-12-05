@@ -9,8 +9,8 @@ import { doesFocusableExist, setFocus, useFocusable } from '@noriginmedia/norigi
 import { platform } from '../platform';
 import { atRest, focusScrolls, useShowFocus } from './keyRest';
 import { glides } from './reveal';
-import { Pressable } from './press';
-import { useUi } from './theme';
+import { Pressable, useHeldOk } from './press';
+import { motion, useUi } from './theme';
 
 export interface ListFocus extends StoreApi<{ focused: number }> {
   /** Set by the mounted list: brings a position into view. */
@@ -59,6 +59,8 @@ export interface PosterGridProps<T> {
   focus: ListFocus & { prefix: string };
   renderCell(args: GridCellArgs<T>): ReactNode;
   onPress(item: T, pos: number): void;
+  /** A touch or an OK held `motion.longPressMs` (then OK presses on its release). */
+  onLongPress?(item: T, pos: number): void;
   onFocusItem?(item: T, pos: number): void;
   /** Leaving the grid: Up from the first row, Left from the first column. Return true when handled (focus moved). */
   onExit?(direction: 'up' | 'left' | 'down' | 'right', pos: number): boolean;
@@ -88,6 +90,7 @@ interface CellContext<T> {
   gap: number;
   renderCell(args: GridCellArgs<T>): ReactNode;
   onPress(item: T, pos: number): void;
+  onLongPress?(item: T, pos: number): void;
   onFocusItem?(item: T, pos: number): void;
   onExit?(direction: 'up' | 'left' | 'down' | 'right', pos: number): boolean;
   nearEnd(pos: number): void;
@@ -104,9 +107,14 @@ function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
     ctx.nearEnd(pos);
     ctx.ahead(pos);
   }, [ctx, pos, item]);
+  const ok = useHeldOk(
+    () => ctx.onPress(item, pos),
+    ctx.onLongPress ? () => ctx.onLongPress?.(item, pos) : undefined,
+  );
   const onBlur = useCallback(() => {
+    ok.cancel();
     if (ctx.focus.getState().focused === pos) ctx.focus.setState({ focused: -1 });
-  }, [ctx, pos]);
+  }, [ctx, pos, ok]);
   const onArrowPress = useCallback(
     (dir: string) => {
       const col = pos % ctx.cols;
@@ -136,13 +144,14 @@ function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
     },
     [ctx, pos],
   );
-  const onEnterPress = useCallback(
-    (_p: object, d: { pressedKeys?: Record<string, number> }) => {
-      if ((d?.pressedKeys?.enter ?? 1) <= 1) ctx.onPress(item, pos);
-    },
-    [ctx, item, pos],
-  );
-  const { ref } = useFocusable({ focusKey: `${ctx.focus.prefix}-${pos}`, onFocus, onBlur, onArrowPress, onEnterPress });
+  const { ref } = useFocusable({
+    focusKey: `${ctx.focus.prefix}-${pos}`,
+    onFocus,
+    onBlur,
+    onArrowPress,
+    onEnterPress: ok.onEnterPress,
+    onEnterRelease: ok.onEnterRelease,
+  });
   useEffect(() => {
     ctx.focus.mounted(pos);
   }, [ctx.focus, pos]);
@@ -150,6 +159,9 @@ function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
     <Pressable
       ref={ref}
       onPress={() => ctx.onPress(item, pos)}
+      {...(ctx.onLongPress
+        ? { onLongPress: () => ctx.onLongPress?.(item, pos), delayLongPress: motion.longPressMs }
+        : {})}
       style={{ width: ctx.width, marginRight: ctx.gap }}
       accessibilityRole="button"
       testID={`${ctx.focus.prefix}-${pos}`}
@@ -169,6 +181,7 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
     focus,
     renderCell,
     onPress,
+    onLongPress,
     onFocusItem,
     onExit,
     onEndReached,
@@ -251,10 +264,11 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
       onPress,
       nearEnd,
       ahead,
+      ...(onLongPress ? { onLongPress } : {}),
       ...(onFocusItem ? { onFocusItem } : {}),
       ...(onExit ? { onExit } : {}),
     }),
-    [focus, cols, items.length, cellWidth, gap, renderCell, onPress, onFocusItem, onExit, nearEnd, ahead],
+    [focus, cols, items.length, cellWidth, gap, renderCell, onPress, onLongPress, onFocusItem, onExit, nearEnd, ahead],
   );
   const renderItem = useCallback(
     ({ item: start }: { item: number }) => {

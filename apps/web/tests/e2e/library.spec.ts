@@ -4,7 +4,19 @@
 // open Settings from Home's gear and an iPhone's Movies tab holds Series too. Keys like a remote at 1920×1080, touch at
 // 390×844. Offline against the mocks (helpers.ts).
 import { expect, test, type Page } from '@playwright/test';
-import { SEEN_HINTS, focusedTestId, mock, openApp, openSection, press, putKv, restartWith, shot } from './helpers';
+import {
+  SEEN_HINTS,
+  focusedTestId,
+  holdOk,
+  holdTouch,
+  mock,
+  openApp,
+  openSection,
+  press,
+  putKv,
+  restartWith,
+  shot,
+} from './helpers';
 
 /** Saves `n` titles of the mock catalog to the Watchlist (films and series), the newest first; their names. */
 async function seedWatchlist(page: Page, n = 5): Promise<string[]> {
@@ -138,6 +150,59 @@ test.describe('phone', () => {
     await expect(page.getByTestId('menu-home')).toHaveAttribute('aria-selected', 'true');
   });
 
+  test('L3. @phone a held card’s actions on Home and in the Library: watched (its tick), Watchlist off and on', async ({
+    page,
+  }) => {
+    await openApp(page);
+    let names: string[] = [];
+    await restartWith(page, async () => (names = await seedWatchlist(page, 3)));
+    const card = page.getByTestId('card-home-list-0');
+    await card.scrollIntoViewIfNeeded();
+    // A film of the Watchlist: watched, then its tick.
+    await holdTouch(page, 'card-home-list-0');
+    const sheet = page.getByTestId('home-actions');
+    await expect(sheet).toContainText(names[0]!);
+    await expect(page.getByTestId('home-watchlist')).toHaveText('Remove from Watchlist');
+    await expect(page.getByTestId('screen-home')).toBeVisible();
+    await shot(page, 'L3-phone-home-actions');
+    await page.getByTestId('home-watched').click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByText('Marked as watched')).toBeVisible();
+    // Off the Watchlist: the row loses it.
+    await holdTouch(page, 'card-home-list-0');
+    await page.getByTestId('home-watchlist').click();
+    await expect(page.getByText('Removed from your Watchlist')).toBeVisible();
+    await expect(page.getByTestId('row-list')).not.toContainText(names[0]!);
+    // A catalog card: onto the Watchlist.
+    await holdTouch(page, 'card-home-trending-0');
+    await expect(page.getByTestId('home-watchlist')).toHaveText('Add to Watchlist');
+    await expect(page.getByTestId('home-dismiss')).toHaveCount(0);
+    await page.getByTestId('home-watchlist').click();
+    await expect(page.getByText('Added to your Watchlist')).toBeVisible();
+    // The Library's grid takes the same hold.
+    await page.getByTestId('menu-library').click();
+    await expect(page.getByTestId('library-count')).toHaveText('3 titles');
+    await holdTouch(page, 'library-cell-0');
+    await expect(page.getByTestId('library-card-actions')).toBeVisible();
+    await shot(page, 'L3-phone-library-actions');
+    await page.getByTestId('library-card-watchlist').click();
+    await expect(page.getByTestId('library-count')).toHaveText('2 titles');
+  });
+
+  test('L3b. @phone the first Home with a Watchlist says once that a held card has options', async ({ page }) => {
+    await openApp(page);
+    await restartWith(page, async () => {
+      await seedWatchlist(page, 2);
+      await putKv(page, 'app:settings', { hints: ['tv-hold', 'player-gestures'] });
+    });
+    await expect(page.getByText('Hold a card for its options', { exact: false })).toBeVisible();
+    await shot(page, 'L3-phone-hint', false);
+    await page.reload();
+    await expect(page.getByTestId('home-play')).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(page.getByText('Hold a card for its options', { exact: false })).toHaveCount(0);
+  });
+
   test('L2b. @phone an empty Watchlist says how to fill it; Find something opens Search', async ({ page }) => {
     await openApp(page);
     await page.getByTestId('menu-library').click();
@@ -235,5 +300,49 @@ test.describe('TV size', () => {
     // Back again: the menu.
     await press(page, 'Escape', 1, 400);
     expect(await focusedTestId(page)).toBe('menu-library');
+  });
+
+  test('L3. TV keys: OK held on a poster opens its actions in a centred dialog; Menu too; the focus stays in place', async ({
+    page,
+  }) => {
+    await openApp(page);
+    let names: string[] = [];
+    await restartWith(page, async () => {
+      names = await seedWatchlist(page, 5);
+    });
+    await openSection(page, 'library');
+    await expect.poll(() => focusedTestId(page)).toBe('library-cell-0');
+    await press(page, 'ArrowRight', 1, 300);
+    // A short OK still opens the title.
+    await press(page, 'Enter', 1, 600);
+    await expect(page.getByTestId('title-name')).toBeVisible();
+    await press(page, 'Escape', 1, 600);
+    await expect.poll(() => focusedTestId(page)).toBe('library-cell-1');
+    await holdOk(page);
+    const dialog = page.getByTestId('library-card-actions');
+    await expect(dialog).toContainText(names[1]!);
+    expect(await focusedTestId(page)).toBe('library-card-watchlist');
+    await shot(page, 'L3-tv-library-actions');
+    // Back closes it, the poster keeps the focus.
+    await press(page, 'Escape', 1, 300);
+    await expect(dialog).toHaveCount(0);
+    expect(await focusedTestId(page)).toBe('library-cell-1');
+    // Menu: the same actions; off the Watchlist, the next poster takes the focus.
+    await press(page, 'ContextMenu', 1, 300);
+    await expect(dialog).toBeVisible();
+    await press(page, 'Enter', 1, 500);
+    await expect(page.getByTestId('library-count')).toHaveText('4 titles');
+    await expect(page.getByTestId('library-grid')).not.toContainText(names[1]!);
+    await expect.poll(() => focusedTestId(page)).toBe('library-cell-1');
+    // Home: Menu on a catalog card.
+    await openSection(page, 'home');
+    await press(page, 'ArrowDown', 1, 400);
+    const at = (await focusedTestId(page))!;
+    expect(at).toMatch(/^card-home-/);
+    await press(page, 'ContextMenu', 1, 300);
+    await expect(page.getByTestId('home-actions')).toBeVisible();
+    await shot(page, 'L3-tv-home-actions');
+    await press(page, 'Escape', 1, 300);
+    expect(await focusedTestId(page)).toBe(at);
   });
 });

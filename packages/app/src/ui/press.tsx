@@ -104,6 +104,38 @@ function unhold(hold: { current: Hold }): boolean {
   return true;
 }
 
+/** OK on a list's cell that may take a long press (PosterGrid, FocusList): without `longPress` OK presses at once;
+ *  with it OK down starts the hold, its release presses, or the hold ends as a long press. A held OK repeats: only its
+ *  first press counts. Spread the result into useFocusable, and call `cancel` on blur. */
+export function useHeldOk(press: () => void, longPress: (() => void) | undefined) {
+  const latest = useRef({ press, longPress });
+  latest.current = { press, longPress };
+  const hold = useRef<Hold>(undefined);
+  useEffect(
+    () => () => {
+      unhold(hold);
+    },
+    [],
+  );
+  const onEnterPress = useCallback((_p: object, d: KeyPressDetails) => {
+    if ((d?.pressedKeys?.enter ?? 1) > 1) return;
+    if (!latest.current.longPress) {
+      latest.current.press();
+      return;
+    }
+    unhold(hold);
+    hold.current = setTimeout(() => {
+      hold.current = undefined;
+      latest.current.longPress?.();
+    }, motion.longPressMs);
+  }, []);
+  const onEnterRelease = useCallback(() => {
+    if (unhold(hold)) latest.current.press();
+  }, []);
+  const cancel = useCallback(() => void unhold(hold), []);
+  return { onEnterPress, onEnterRelease, cancel };
+}
+
 /** norigin focus + OK. A held OK repeats: only its first press counts. */
 export function usePress(o: PressOptions) {
   const reveal = useContext(RevealContext);

@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import type { Catalog, Row as CatalogRow, Title } from '@monktv/catalog';
 import { plural, useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
-import { nav, useBack, type Params } from '../../nav';
+import { nav, useBack, useKey, type Params } from '../../nav';
 import { openTitle, useCatalog, useSettings, user, useUser } from '../../state';
 import type { CustomRow } from '../../state/settings';
 import {
@@ -30,6 +30,7 @@ import {
   color,
   createListFocus,
   doesFocusableExist,
+  getCurrentFocusKey,
   scrim,
   setFocus,
   type GridCellArgs,
@@ -37,6 +38,7 @@ import {
   type Ui,
 } from '../../ui';
 import { OnMedia } from '../../ui/theme';
+import { CardMenu, useCardHint } from '../../shell/CardMenu';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { openSettings, sectionOf } from '../../shell/sections';
 import { addPage, failPage, gridFit, type ListData } from '../browse/model';
@@ -71,7 +73,7 @@ interface UserList {
   row: CatalogRow;
 }
 
-export default function Library({ saved, save }: ScreenProps<Params, LibrarySaved>): ReactElement {
+export default function Library({ saved, save, top }: ScreenProps<Params, LibrarySaved>): ReactElement {
   const frame = useFrame();
   const { u } = frame;
   const t = useStrings(strings);
@@ -249,6 +251,38 @@ export default function Library({ saved, save }: ScreenProps<Params, LibrarySave
     focus.setState({ focused: -1 });
     coverFocus.want(Math.max(0, at));
   }, [lists, open, focus, coverFocus]);
+  // A held poster (touch, OK) or the Menu key: the card's actions. Off the Watchlist, the focus goes to the poster that
+  // takes its place, else the one before it, else the sections.
+  const [actions, setActions] = useState<{ title: Title; pos: number; remote: boolean } | undefined>();
+  const onLongPress = useCallback((x: Title, pos: number) => {
+    setActions({ title: x, pos, remote: getCurrentFocusKey() === `${CELL}-${pos}` });
+  }, []);
+  const itemsNow = useRef(items);
+  itemsNow.current = items;
+  useKey((e) => {
+    if (e.key !== 'menu' || e.type !== 'down') return false;
+    if (e.repeat) return true;
+    const m = /^library-cell-(\d+)$/.exec(getCurrentFocusKey() ?? '');
+    const x = m ? itemsNow.current?.[Number(m[1])] : undefined;
+    if (!x) return false;
+    onLongPress(x, Number(m![1]));
+    return true;
+  }, !actions);
+  useCardHint(top && !!items?.length);
+  const refocus = useRef<number | undefined>(undefined);
+  const onAction = useCallback(
+    (what: 'watchlist' | 'watched') => {
+      if (actions?.remote && section === 'watchlist' && what === 'watchlist') refocus.current = actions.pos;
+    },
+    [actions, section],
+  );
+  useEffect(() => {
+    const at = refocus.current;
+    if (at === undefined || !items) return;
+    refocus.current = undefined;
+    if (items.length) focus.want(Math.min(at, items.length - 1));
+    else toSections();
+  }, [items, focus, toSections]);
   // Back: an open list closes; then the shell (the menu, the exit prompt).
   useBack(() => {
     if (!opened) return false;
@@ -372,6 +406,7 @@ export default function Library({ saved, save }: ScreenProps<Params, LibrarySave
           focus={focus}
           renderCell={renderPoster}
           onPress={press}
+          onLongPress={onLongPress}
           onFocusItem={onFocusItem}
           onExit={onExit}
           onEndReached={onEndReached}
@@ -386,6 +421,9 @@ export default function Library({ saved, save }: ScreenProps<Params, LibrarySave
     );
   }
 
+  const menu = actions ? (
+    <CardMenu id="library-card" title={actions.title} onClose={() => setActions(undefined)} onDone={onAction} />
+  ) : null;
   const sections = <Segmented options={sectionOptions} value={section} onChange={choose} focusKey={SECTIONS} />;
   const back = opened ? (
     <View
@@ -422,6 +460,7 @@ export default function Library({ saved, save }: ScreenProps<Params, LibrarySave
           </View>
         ) : null}
         {body}
+        {menu}
       </View>
     );
   }
@@ -452,6 +491,7 @@ export default function Library({ saved, save }: ScreenProps<Params, LibrarySave
       {back}
       {!covers && shown ? <Spotlight title={shown} width={u.width - frame.rail} height={spotH} u={u} /> : null}
       {body}
+      {menu}
     </View>
   );
 }

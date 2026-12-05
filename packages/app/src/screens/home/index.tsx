@@ -19,7 +19,7 @@ import type { Channel } from '@monktv/sources';
 import { episodeCode, useLang, useStrings } from '../../i18n';
 import { genreName } from '../../i18n/genres';
 import { rowTitle } from '../../i18n/rows';
-import { nav, type Params } from '../../nav';
+import { nav, useKey, type Params } from '../../nav';
 import { player, playStrings, usePlay, type Zap } from '../../play';
 import { animation, platform } from '../../platform';
 import {
@@ -39,9 +39,7 @@ import {
 import {
   ChromeButton,
   FocusGroup,
-  Line,
   Row,
-  Sheet,
   atRest,
   keyRest,
   cardSize,
@@ -59,7 +57,7 @@ import {
   glides,
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
-import { useHintToast } from '../../shell/hints';
+import { CardMenu, useCardHint } from '../../shell/CardMenu';
 import { useAddonRows } from './addons';
 import { openSettings } from '../../shell/sections';
 import { shellStrings } from '../../shell/strings';
@@ -146,11 +144,12 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const home = useSettings((s) => s.home);
   const entries = useUser((s) => s.entries);
   const cont = useMemo(() => user.continueWatching(), [entries]);
-  // Holding a card is the only way to take it off the row: said once, the first time the row shows.
-  useHintToast('home-hold', u.tv ? t.holdHintTv : t.holdHint, top && cont.length > 0);
   const favs = useMemo(() => user.favouriteChannels(), [entries]);
   /** My list: the favourite titles (an account's watchlist too), newest first. */
   const mine = useMemo(() => user.favouriteTitles().map((e) => e.title!), [entries]);
+  // A held card's actions (the Watchlist, watched, taking it off Continue watching): said once, the first time the
+  // user has a row of their own (Continue watching, the Watchlist).
+  useCardHint(top && (cont.length > 0 || mine.length > 0));
 
   // ── Rows in the user's order ──
   const builtIn = useMemo(() => new Map(catalog.rows().map((r) => [r.id, r])), [catalog]);
@@ -710,27 +709,48 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     },
     [leave, startEntry, t],
   );
-  // A held Continue watching card offers to take its title off the row. The remote's focus then goes to the card
-  // that takes its place, else the one before it, else the row below (or above), else Play.
-  const [actions, setActions] = useState<{ entry: UserEntry; pos: number; remote: boolean } | undefined>();
-  const onLongPressItem = useCallback((_row: string, pos: number) => {
-    const entry = latest.current.cont[pos];
-    if (!entry?.title) return;
-    setActions({ entry, pos, remote: getCurrentFocusKey() === `home-continue-${pos}` });
+  // A held title card (touch, OK, or the Menu key) opens its actions (CardMenu). When one takes the card off its row
+  // (Continue watching, the Watchlist), the remote's focus goes to the card that takes its place, else the one before
+  // it, else the row below (or above), else Play.
+  const [actions, setActions] = useState<
+    { title: Title; row: string; pos: number; entry?: UserEntry; remote: boolean } | undefined
+  >();
+  const onLongPressItem = useCallback((row: string, pos: number) => {
+    const entry = row === 'continue' ? latest.current.cont[pos] : undefined;
+    const title = entry ? entry.title : titleAt(row, pos);
+    if (!title) return;
+    setActions({ title, row, pos, ...(entry ? { entry } : {}), remote: getCurrentFocusKey() === `home-${row}-${pos}` });
   }, []);
-  const refocus = useRef<{ pos: number; at: number } | undefined>(undefined);
+  useKey((e) => {
+    if (e.key !== 'menu' || e.type !== 'down') return false;
+    if (e.repeat) return true;
+    const m = /^home-(.+)-(\d+)$/.exec(getCurrentFocusKey() ?? '');
+    if (!m || notTitles(latest.current.blocks.find((b) => b.id === m[1]))) return false;
+    onLongPressItem(m[1]!, Number(m[2]));
+    return true;
+  }, !actions);
+  const refocus = useRef<{ row: string; pos: number; at: number } | undefined>(undefined);
   const dismiss = useCallback(() => {
-    if (!actions) return;
+    if (!actions?.entry) return;
     setActions(undefined);
-    if (actions.remote) refocus.current = { pos: actions.pos, at: ids.indexOf('continue') };
+    if (actions.remote) refocus.current = { row: 'continue', pos: actions.pos, at: ids.indexOf('continue') };
     user.dismiss(actions.entry.title!.id);
   }, [actions, ids]);
+  const onAction = useCallback(
+    (what: 'watchlist' | 'watched') => {
+      // Off the Watchlist: its row loses the card.
+      if (actions?.remote && actions.row === 'list' && what === 'watchlist')
+        refocus.current = { row: 'list', pos: actions.pos, at: ids.indexOf('list') };
+    },
+    [actions, ids],
+  );
   useEffect(() => {
     const r = refocus.current;
     if (!r) return;
     refocus.current = undefined;
     let to = 'home-play';
-    if (contItems.length) to = `home-continue-${Math.min(r.pos, contItems.length - 1)}`;
+    const left = r.row === 'continue' ? contItems.length : mineItems.length;
+    if (left) to = `home-${r.row}-${Math.min(r.pos, left - 1)}`;
     else {
       // The rows below moved up by one: the nearest row that can take the focus, below before above.
       const far = (k: number): number => (k >= r.at ? k - r.at : r.at - k - 0.5);
@@ -739,7 +759,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       if (i !== undefined) to = `row-${blocks[i]!.id}`;
     }
     if (doesFocusableExist(to)) void setFocus(to);
-  }, [contItems, blocks, mounted]);
+  }, [contItems, mineItems, blocks, mounted]);
   const onEndReached = useCallback(
     (rowId: string) => {
       const b = latest.current.blocks.find((x) => x.id === rowId);
@@ -829,7 +849,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
           {...(saved?.row === b.id && saved.pos ? { minMount: saved.pos } : {})}
           onFocusItem={onFocusItem}
           onPressItem={onPressItem}
-          {...(b.kind === 'continue' ? { onLongPressItem } : {})}
+          {...(notTitles(b) ? {} : { onLongPressItem })}
           onHoverItem={onHoverItem}
           onEndReached={onEndReached}
         />
@@ -897,20 +917,13 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         {rows}
       </ScrollView>
       {actions ? (
-        <Sheet
-          title={actions.entry.title!.name}
-          focusKey="home-actions"
+        <CardMenu
+          id="home"
+          title={actions.title}
           onClose={() => setActions(undefined)}
-          testID="home-actions"
-        >
-          <Line
-            icon="eye-off"
-            label={t.removeContinue}
-            focusKey="home-dismiss"
-            testID="home-dismiss"
-            onPress={dismiss}
-          />
-        </Sheet>
+          onDone={onAction}
+          {...(actions.entry ? { onDismiss: dismiss } : {})}
+        />
       ) : null}
     </View>
   );

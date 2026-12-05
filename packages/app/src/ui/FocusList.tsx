@@ -6,10 +6,10 @@ import { memo, useCallback, useEffect, useMemo, useRef, type ReactElement, type 
 import { View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { useStore } from 'zustand';
-import { setFocus, useFocusable, type KeyPressDetails } from '@noriginmedia/norigin-spatial-navigation';
+import { setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { useShowFocus } from './keyRest';
 import { platform } from '../platform';
-import { Pressable } from './press';
+import { Pressable, useHeldOk } from './press';
 import { RingSpace } from './ScrollPage';
 import { motion } from './theme';
 import { revealIndex } from './reveal';
@@ -68,44 +68,17 @@ function CellImpl<T>({ item, pos, ctx }: { item: T; pos: number; ctx: Ctx<T> }):
     },
     [ctx, pos],
   );
-  // With a long press, OK down starts the hold: its release presses, or the hold ends as a long press.
-  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const unhold = useCallback((): boolean => {
-    if (hold.current === undefined) return false;
-    clearTimeout(hold.current);
-    hold.current = undefined;
-    return true;
-  }, []);
-  useEffect(() => () => void unhold(), [unhold]);
-  const onEnterPress = useCallback(
-    (_p: object, d: KeyPressDetails) => {
-      // A held OK repeats: only its first press counts.
-      if (((d?.pressedKeys as Record<string, number> | undefined)?.enter ?? 1) > 1) return;
-      if (!ctx.onLongPress) {
-        ctx.onPress(item, pos);
-        return;
-      }
-      unhold();
-      hold.current = setTimeout(() => {
-        hold.current = undefined;
-        ctx.onLongPress?.(item, pos);
-      }, motion.longPressMs);
-    },
-    [ctx, item, pos, unhold],
-  );
-  const onEnterRelease = useCallback(() => {
-    if (unhold()) ctx.onPress(item, pos);
-  }, [ctx, item, pos, unhold]);
+  const ok = useHeldOk(() => ctx.onPress(item, pos), ctx.onLongPress ? () => ctx.onLongPress?.(item, pos) : undefined);
   const { ref } = useFocusable({
     focusKey: `${ctx.focus.prefix}-${pos}`,
     onFocus,
     onBlur: () => {
-      unhold();
+      ok.cancel();
       onBlur();
     },
     onArrowPress,
-    onEnterPress,
-    onEnterRelease,
+    onEnterPress: ok.onEnterPress,
+    onEnterRelease: ok.onEnterRelease,
   });
   useEffect(() => {
     ctx.focus.mounted(pos);
