@@ -22,6 +22,7 @@ import {
   useLift,
   usePress,
   type Ui,
+  glides,
 } from '../../ui';
 import type { EpisodeRef } from './logic';
 import { strings } from './strings';
@@ -273,7 +274,7 @@ export const Episodes = memo(function Episodes(p: EpisodesProps): ReactElement {
       b.x - u.gutter < v.x ? b.x - u.gutter : b.x + b.w + u.gutter > v.x + v.w ? b.x + b.w + u.gutter - v.w : undefined;
     if (to === undefined) return;
     v.x = Math.max(0, to);
-    pills.current?.scrollTo({ x: v.x, animated: false });
+    pills.current?.scrollTo({ x: v.x, animated: glides() });
   };
   const pick = useCallback(
     (i: number, now: boolean) => {

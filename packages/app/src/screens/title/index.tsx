@@ -52,6 +52,7 @@ import {
   type CardItem,
   type Measurable,
   type Ui,
+  glides,
 } from '../../ui';
 import { useFrame, useInitialFocus, type Frame, type ScreenProps } from '../../shell/screen';
 import { openSettings } from '../../shell/sections';
@@ -286,7 +287,7 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
       (_x, top, _w, h) => {
         // The header stays whole while its buttons have the focus.
         const y = top < viewH.current * 0.6 ? 0 : Math.max(0, top + h / 2 - viewH.current / 2);
-        scroll.current?.scrollTo({ y, animated: false });
+        scroll.current?.scrollTo({ y, animated: glides() });
       },
       () => undefined,
     );

@@ -39,6 +39,7 @@ import {
   veil,
   type GridCellArgs,
   type Ui,
+  glides,
 } from '../../ui';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
@@ -719,13 +720,13 @@ function Lists({ names, split, active, label, onFocusEntry, onPressEntry, onRigh
   const viewH = useRef(0);
   const ring = u.ring + u.ringGap;
   const topOf = useCallback((i: number) => i * L.entry + (i >= split ? L.split : 0), [L, split]);
-  // Scroll once per change of entry, without animation, keeping the entry in the middle.
+  // Scroll once per change of entry, keeping the entry in the middle (gliding unless a key is held).
   const shown = useRef(-1);
   const reveal = useCallback(
     (i: number) => {
       if (i === shown.current) return;
       shown.current = i;
-      scroll.current?.scrollTo({ y: Math.max(0, topOf(i) + L.entry / 2 - viewH.current / 2), animated: false });
+      scroll.current?.scrollTo({ y: Math.max(0, topOf(i) + L.entry / 2 - viewH.current / 2), animated: glides() });
     },
     [topOf, L],
   );

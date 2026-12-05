@@ -1,6 +1,7 @@
 // A horizontal row with a fixed height from the first paint (a pulsing skeleton, then cards that fade in). It mounts
-// cards only up to a limit that only grows, shows images only around the visible cards, and scrolls without animation
-// once per focus move. On a TV its focused poster can open at rest into a wide card, and in the Cards layout its
+// cards only up to a limit that only grows, shows images only around the visible cards, and scrolls once per focus
+// move, the focused card first: gliding for a step of 3 cards or fewer (ARVIO's home), else at once, and at once while
+// a key is held. On a TV its focused poster can open at rest into a wide card, and in the Cards layout its
 // focused large poster into a 16:9 card that plays the trailer (Card, `opens`); there every row keeps room under its
 // cards for what the focused row says of its title (`footer`).
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
@@ -9,6 +10,7 @@ import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-naviga
 import { platform } from '../platform';
 import { Card, cardSize, largeSize, openSize, type CardItem, type CardShape } from './Card';
 import { atRest } from './keyRest';
+import { glides } from './reveal';
 import { MotionView, Pulse, Skel, useFrom } from './motion';
 import { useNextChild } from './press';
 import { motion, themed, useUi, type Ui } from './theme';
@@ -181,8 +183,9 @@ export const Row = memo(function Row(p: RowProps): ReactElement {
   const onFocusCard = useCallback(
     (pos: number) => {
       if (pos !== lastPos.current) {
+        const glide = glides() && lastPos.current >= 0 && Math.abs(pos - lastPos.current) <= 3;
         lastPos.current = pos;
-        scroll.current?.scrollTo({ x: pos * step, animated: false });
+        scroll.current?.scrollTo({ x: pos * step, animated: glide });
       }
       at(pos);
       if (onEndReached && pos >= count - visible) onEndReached(id);

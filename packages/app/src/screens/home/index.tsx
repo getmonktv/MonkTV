@@ -55,6 +55,7 @@ import {
   type CardItem,
   type CardShape,
   useChrome,
+  glides,
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { useHintToast } from '../../shell/hints';
@@ -427,12 +428,14 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     saved?.row ? { row: saved.row, at: Date.now() } : undefined,
   );
   const follow = useCallback(
-    (row: string) => {
+    (row: string, glide = false) => {
       const i = ids.indexOf(row);
       if (i < 0) return;
+      const from = followed.current ? ids.indexOf(followed.current.row) : -1;
       followed.current = { row, at: Date.now() };
       y.current = tops[i]! + lead();
-      scroll.current?.scrollTo({ y: y.current, animated: false });
+      // A move of 4 rows or fewer glides (ARVIO's home), a longer one or a layout change goes at once.
+      scroll.current?.scrollTo({ y: y.current, animated: glide && glides() && from >= 0 && Math.abs(i - from) <= 4 });
       // The rows in view change in this render, not in the one the scroll event would bring.
       look();
     },
@@ -589,7 +592,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       if (rowNow.current !== rowId || !followed.current) {
         rowNow.current = rowId;
         setFocusedRow(rowId);
-        followNow.current(rowId);
+        followNow.current(rowId, true);
       }
       const title = titleAt(rowId, pos);
       if (title) rest(title);

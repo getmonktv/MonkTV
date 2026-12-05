@@ -17,6 +17,7 @@ import {
 import { EntryContext } from '../nav';
 import { RevealContext, type Measurable } from './press';
 import { useUi, type Ui } from './theme';
+import { glides } from './reveal';
 
 /** The room a focused control needs around it: its ring, the ring's gap and its lift. */
 export const ringRoom = (u: Ui): number => u.ring + u.ringGap + u.lift + 2;
@@ -71,7 +72,7 @@ export function ScrollPage({
     node.measureLayout(
       body.current,
       (_x, top, _w, h) => {
-        scroll.current?.scrollTo({ y: Math.max(0, top + h / 2 - height.current / 2), animated: false });
+        scroll.current?.scrollTo({ y: Math.max(0, top + h / 2 - height.current / 2), animated: glides() });
       },
       () => undefined,
     );

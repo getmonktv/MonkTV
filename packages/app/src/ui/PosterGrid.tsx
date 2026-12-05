@@ -8,6 +8,7 @@ import { useStore } from 'zustand';
 import { doesFocusableExist, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { platform } from '../platform';
 import { atRest, focusScrolls, useShowFocus } from './keyRest';
+import { glides } from './reveal';
 import { Pressable } from './press';
 import { useUi } from './theme';
 
@@ -181,16 +182,17 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
     for (let i = 0; i < items.length; i += cols) out.push(i);
     return out;
   }, [items.length, cols]);
-  // Scroll once per row change, without animation, by whole rows: the row above the focused one sits at the top, so the
+  // Scroll once per row change (gliding unless a key is held, reveal.ts), by whole rows: the row above the focused one sits at the top, so the
   // list's edge never slices a row (and the row above stays mounted, so Up has a target).
   const lastRow = useRef(-1);
   useEffect(() => {
     const show = (pos: number): void => {
       const r = Math.floor(pos / cols);
       if (r === lastRow.current) return;
+      const animated = glides() && lastRow.current >= 0 && Math.abs(r - lastRow.current) <= 2;
       lastRow.current = r;
-      if (r <= 1) void list.current?.scrollToOffset({ offset: 0, animated: false });
-      else void list.current?.scrollToIndex({ index: r - 1, animated: false, viewPosition: 0 });
+      if (r <= 1) void list.current?.scrollToOffset({ offset: 0, animated });
+      else void list.current?.scrollToIndex({ index: r - 1, animated, viewPosition: 0 });
     };
     focus.reveal.current = show;
     return () => {

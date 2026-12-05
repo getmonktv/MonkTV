@@ -111,7 +111,10 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   remounts once under a key (so `ScrollPage keep` restores offsets). The `media` palette keeps video surfaces dark.
 - **Motion**: one kit (CSS on the DOM, `Animated` with the native driver on native). Only opacity and transform, 300 ms
   or less, enter-only; off on `lowEnd` and with Animations off. On native a value already at its target is never set
-  again (Fabric re-renders an animated view each time a native animation ends).
+  again (Fabric re-renders an animated view each time a native animation ends). Focus-driven scrolls glide (the
+  scroll view's own animation, `ui/reveal.ts` `glides()`): rows by 3 cards or fewer, Home by 4 rows or fewer, as
+  ARVIO's home; they snap while a key is held (`keyRest.held`), on `lowEnd` and with Animations off. Focus moves never
+  wait for a glide: lists move focus by position, and pages scroll as a whole.
 - **Images** draw through `platform`'s `Picture` (expo-image on native, `<img>` on the DOM). iOS draws images as they
   are: expo-image's downscaling runs on the main thread at every load.
 - **Forms** are full-screen pages; `KeyboardAvoidingView` wraps the form and the layer. Phone touch targets: 44 pt.
