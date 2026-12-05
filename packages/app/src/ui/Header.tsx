@@ -1,11 +1,11 @@
 // A screen's header. On touch a back button (‹, or ✕ for a form, which is a task to finish or leave) sits before the
 // title whenever its page sits above the root of its own stack (usePushed); a TV has no button (the remote has Back). It
 // starts at the top of the screen and keeps clear of the status bar itself.
-import type { ReactElement, ReactNode } from 'react';
+import { useContext, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStrings } from '../i18n';
-import { usePushed } from '../nav';
+import { EntryContext, usePushed } from '../nav';
 import { goBack } from '../shell/Stack';
 import { shellStrings } from '../shell/strings';
 import { Surface } from '../platform';
@@ -48,19 +48,32 @@ export function BackButton({
   const icon = close ? 'close' : c.backIcon;
   const label = close ? t.close : t.back;
   const press = onPress ?? goBack;
+  // Every page has its back button: its focus key is the page's own, so a page fading out (shell/Stack.tsx) never
+  // unregisters the next page's.
+  const focusKey = `${testID}@${useContext(EntryContext)}`;
   if (c.idiom === 'plain')
     return (
       <IconButton
         icon={icon}
         label={label}
         onPress={press}
-        focusKey={testID}
+        focusKey={focusKey}
         testID={testID}
         size={44}
         {...(overArt ? { overVideo: true } : {})}
       />
     );
-  return <ChromeButton c={c} icon={icon} label={label} onPress={press} testID={testID} overArt={!!overArt} />;
+  return (
+    <ChromeButton
+      c={c}
+      icon={icon}
+      label={label}
+      onPress={press}
+      testID={testID}
+      focusKey={focusKey}
+      overArt={!!overArt}
+    />
+  );
 }
 
 /** A round button of the device's chrome (apple or material idiom), the size of its back button: a glass circle on
@@ -71,6 +84,7 @@ export function ChromeButton({
   label,
   onPress,
   testID,
+  focusKey,
   overArt,
   glyph,
 }: {
@@ -79,11 +93,13 @@ export function ChromeButton({
   label: string;
   onPress(): void;
   testID: string;
+  /** Default: the test id. */
+  focusKey?: string;
   overArt: boolean;
   glyph?: number;
 }): ReactElement {
   const u = useUi();
-  const { ref, focused, pressed, press, onPressIn, onPressOut } = usePress({ onPress, focusKey: testID });
+  const { ref, focused, pressed, press, onPressIn, onPressOut } = usePress({ onPress, focusKey: focusKey ?? testID });
   const moved = useLift(u, focused, pressed);
   const d = c.backSize;
   const round = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0, borderRadius: d / 2 };
