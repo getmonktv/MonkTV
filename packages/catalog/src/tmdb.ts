@@ -43,6 +43,8 @@ const DISCOVER = {
 /** TMDB's Talk and News genres: a person's appearances, not their work. */
 const APPEARANCES = [10767, 10763];
 const KNOWN_FOR_MAX = 20;
+/** People a search shows (as ARVIO). */
+const PEOPLE_MAX = 3;
 /** The streaming services Home offers, as ARVIO (ArvioCollections), by TMDB watch provider id: the first id the
  *  region lists (some services have another id in some regions). */
 const SERVICES: readonly { name: string; ids: readonly number[] }[] = [
@@ -97,6 +99,8 @@ interface Item {
   popularity?: number;
   genre_ids?: number[];
   genres?: { id: number; name?: string }[];
+  /** search/multi's people: what they are known for. */
+  known_for?: Item[];
   /** A person's credit: as whom, or which job. */
   character?: string;
   job?: string;
@@ -536,6 +540,15 @@ export function createTmdb(key: string, language: string): Catalog {
     };
   }
 
+  /** A search's first page: one request for titles and people alike (the answer is cached). */
+  function searchPage(q: string, signal: AbortSignal, type?: MediaType): Promise<Page> {
+    askGenres();
+    return get<Page>(
+      `search/${type ? kindOf(type) : 'multi'}?query=${encodeURIComponent(q)}&include_adult=false&${lp}&page=1`,
+      signal,
+    );
+  }
+
   /** One page of titles of a TMDB page, mapped with the genre names known so far: a list by its own pages; a
    *  collection (in release order) and a person's credits (most popular first, without talk shows and news, where
    *  they only appear) from one cached answer, 20 at a time; the others as discover pages, most popular first, both
@@ -740,12 +753,28 @@ export function createTmdb(key: string, language: string): Catalog {
     async search(query, signal, type) {
       const q = query.trim();
       if (!q) return [];
-      askGenres();
-      const r = await get<Page>(
-        `search/${type ? kindOf(type) : 'multi'}?query=${encodeURIComponent(q)}&include_adult=false&${lp}&page=1`,
-        signal,
-      );
+      const r = await searchPage(q, signal, type);
       return (r.results || []).map((x) => toTitle(x, type, genres || {})).filter(isTitle);
+    },
+    async searchPeople(query, signal) {
+      const q = query.trim();
+      if (!q) return [];
+      const r = await searchPage(q, signal);
+      const score = (x: Item): number => x.vote_count || 0;
+      return (r.results || [])
+        .filter((x) => x.media_type === 'person' && x.id > 0 && x.name)
+        .sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
+        .slice(0, PEOPLE_MAX)
+        .map((x) => ({
+          id: x.id,
+          name: x.name as string,
+          knownFor: (x.known_for || [])
+            .filter((k) => k.poster_path)
+            .sort((a, b) => score(b) - score(a) || (b.popularity || 0) - (a.popularity || 0))
+            .map((k) => toTitle(k, undefined, genres || {}))
+            .filter(isTitle),
+        }))
+        .filter((p) => p.knownFor.length);
     },
     customRow,
     supports,

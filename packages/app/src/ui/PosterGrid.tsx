@@ -70,6 +70,8 @@ export interface PosterGridProps<T> {
   inset?: number;
   gap?: number;
   header?: ReactElement;
+  /** After the last row (Search's people). */
+  footer?: ReactElement;
   testID?: string;
 }
 
@@ -171,6 +173,7 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
     onExit,
     onEndReached,
     header,
+    footer,
     testID,
   } = p;
   const u = useUi();
@@ -288,6 +291,7 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
         // Touch: three rows ahead mount during a fling and start their images; a TV draws one (cells mounted per step).
         drawDistance={platform.isTV ? rowHeight : rowHeight * 3}
         ListHeaderComponent={header}
+        ListFooterComponent={footer}
         // Rows are keyed by their first position, which does not change when a page arrives: without this a drawn row
         // keeps its old cells and its old idea of the end (a shorter last row would never fill, Down would stop there).
         extraData={ctx}

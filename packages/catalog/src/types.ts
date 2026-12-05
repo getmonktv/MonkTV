@@ -59,6 +59,13 @@ export interface Credit extends Title {
   director?: boolean;
 }
 
+/** A person a search found: one row of their best known titles. */
+export interface PersonHit {
+  id: number;
+  name: string;
+  knownFor: Title[];
+}
+
 /** A person's page (TMDB): who they are and what they made. */
 export interface PersonDetail {
   id: number;
@@ -150,6 +157,9 @@ export interface Catalog {
   person(id: number, signal: AbortSignal): Promise<PersonDetail>;
   /** Titles of one type when `type` is given, else of both. */
   search(query: string, signal: AbortSignal, type?: MediaType): Promise<Title[]>;
+  /** People the same search found (the same request as `search` without a type), as ARVIO: the 3 best known, each
+   *  with the titles they are known for (most voted first); people with none are left out. [] on Cinemeta. */
+  searchPeople(query: string, signal: AbortSignal): Promise<PersonHit[]>;
   /** A row the user made. undefined: this provider cannot make it (Cinemeta: none; MDBList where browser rules
    *  apply). Synchronous; loads lazily, a page at a time; its first page is kept like the built-in rows, under `id`. */
   customRow(id: string, def: RowDef): Row | undefined;

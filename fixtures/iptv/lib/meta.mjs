@@ -447,6 +447,31 @@ function credits(cat, at = 0) {
 
 /** The mock's people: a cast member's id gives their name. Ids 100…999 are directors, 1000…9999 actors. */
 const personName = (id) => people(id * 7 + 3, 1)[0];
+/** search/multi's people whose name has `query` (4 at most, by id): what each is known for (3 films; none for every
+ *  5th id, as TMDB for some). */
+function peopleNamed(cat, query) {
+  const want = String(query ?? '')
+    .toLowerCase()
+    .trim();
+  const out = [];
+  if (want.length < 3) return out;
+  for (let id = 1000; id < 10000 && out.length < 4; id++)
+    if (personName(id).toLowerCase().includes(want))
+      out.push({
+        id,
+        media_type: 'person',
+        name: personName(id),
+        popularity: (id % 50) + 1,
+        profile_path: img(id),
+        known_for_department: 'Acting',
+        known_for:
+          id % 5 === 0
+            ? []
+            : [0, 1, 2].map((k) => ({ ...workRow(cat, (id + k * 17) % cat.vod.works), media_type: 'movie' })),
+      });
+  return out;
+}
+
 /** A person's page as TMDB answers it. Every other person has no Italian biography (TMDB often has none): its
  *  translations carry the English one. */
 function personRecord(cat, id, language, append) {
@@ -646,7 +671,10 @@ export function tmdb(cat, path, q) {
   if (path === 'search/multi') {
     const mv = tmdb(cat, 'search/movie', q).json.results.map((r) => ({ ...r, media_type: 'movie' }));
     const tv = tmdb(cat, 'search/tv', q).json.results.map((r) => ({ ...r, media_type: 'tv' }));
-    const results = mv.concat(tv).slice(0, 20);
+    const results = mv
+      .concat(tv)
+      .slice(0, 20)
+      .concat(peopleNamed(cat, q.get('query')));
     return { status: 200, json: { page: 1, results, total_pages: 1, total_results: results.length } };
   }
   if ((m = /^tv\/(\d+)$/.exec(path))) {

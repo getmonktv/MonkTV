@@ -91,7 +91,8 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
   IMDb titles), after the built-in rows until moved; hidden like the built-in rows.
 - **People** (as ARVIO): the cast row starts with the director; a person TMDB knows opens `person` (one request:
   `person/{id}` with `combined_credits,translations`), whose titles open their page. Cinemeta knows names only: not
-  pressable.
+  pressable. Search shows, after the titles, a row per person the query names (3 at most, what each is known for), from
+  the same `search/multi` answer (`Catalog.searchPeople`).
 - **Services** (as ARVIO's Services rail): Home's `services` row (after the first three catalog rows) shows ARVIO's
   services that the region lists (`Catalog.services`; region: the language's country, else the device's, else US); one
   opens `service`, rows of TMDB discover by that provider and region. Built-in Home rows can be hidden

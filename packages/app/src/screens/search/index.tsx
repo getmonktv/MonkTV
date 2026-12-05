@@ -8,7 +8,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useStore } from 'zustand';
-import type { Catalog, Title } from '@monktv/catalog';
+import type { Catalog, PersonHit, Title } from '@monktv/catalog';
 import { channelLabel, type Programme } from '@monktv/sources';
 import { platform } from '../../platform';
 import { formatTime, plural, useLang, useStrings, type Lang } from '../../i18n';
@@ -41,6 +41,7 @@ import {
   PosterGrid,
   Progress,
   Pulse,
+  Row,
   ScrollPage,
   Skel,
   Text,
@@ -54,6 +55,7 @@ import {
   themed,
   toast,
   useUi,
+  type CardItem,
   type GridCellArgs,
   type Size,
   type Ui,
@@ -81,7 +83,9 @@ const recent = createRecent(platform.kv, () => recentKey(profiles.getState().cur
 
 /** The last answer, so Back from a title shows the same grid at once (and the saved focus finds its cell). Another
  *  profile starts without it. */
-let lastResult: { catalog: Catalog; q: string; titles: Title[] } | undefined;
+/** What a query found in the catalog: titles, and people with what they are known for (as ARVIO). */
+type Found = { titles: Title[]; people: PersonHit[] };
+let lastResult: { catalog: Catalog; q: string; found: Found } | undefined;
 profiles.subscribe((s, was) => {
   if (s.current !== was.current) lastResult = undefined;
 });
@@ -394,18 +398,24 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const textNow = useRef(text);
   textNow.current = text;
   const [query, setQuery] = useState(() => start.trim());
-  const [result, setResult] = useState<{ q: string; outcome: Outcome<Title[]> } | undefined>(() =>
+  const [result, setResult] = useState<{ q: string; outcome: Outcome<Found> } | undefined>(() =>
     lastResult && lastResult.catalog === catalog && lastResult.q === start.trim()
-      ? { q: lastResult.q, outcome: { value: lastResult.titles } }
+      ? { q: lastResult.q, outcome: { value: lastResult.found } }
       : undefined,
   );
   const runner = useMemo(
     () =>
-      createSearchRunner<Title[]>({
-        run: (q, signal) => (q.length < MIN_CATALOG ? Promise.resolve([]) : catalog.search(q, signal)),
+      createSearchRunner<Found>({
+        // One request: people come from the same answer as the titles.
+        run: (q, signal) =>
+          q.length < MIN_CATALOG
+            ? Promise.resolve({ titles: [], people: [] })
+            : Promise.all([catalog.search(q, signal), catalog.searchPeople(q, signal).catch(() => [])]).then(
+                ([titles, people]) => ({ titles, people }),
+              ),
         onQuery: setQuery,
         onResult: (q, outcome) => {
-          if ('value' in outcome) lastResult = { catalog, q, titles: outcome.value };
+          if ('value' in outcome) lastResult = { catalog, q, found: outcome.value };
           setResult({ q, outcome });
         },
       }),
@@ -481,7 +491,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const shown = result && 'value' in result.outcome ? result.outcome.value : undefined;
   const current = !!result && result.q === query;
   const trending = useTrending(catalog, !query);
-  const titles: readonly Title[] = !query ? trending : query.length >= MIN_CATALOG && shown ? shown : NONE;
+  const titles: readonly Title[] = !query ? trending : query.length >= MIN_CATALOG && shown ? shown.titles : NONE;
+  const people: readonly PersonHit[] = query && query.length >= MIN_CATALOG && shown ? shown.people : NO_PEOPLE;
   const failed = current && !!result && 'failed' in result.outcome;
   const loading = query.length >= MIN_CATALOG && !current;
   // The grid that replaces the skeleton fades in; one shown again (Back) is there at once.
@@ -518,7 +529,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     !categories.length &&
     !onNow.length &&
     !later.length &&
-    !titles.length;
+    !titles.length &&
+    !people.length;
 
   // ── Focus ──
   const gridFocus = useMemo(() => createListFocus(GRID), []);
@@ -563,8 +575,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     const focus = getCurrentFocusKey();
     save({ q: textNow.current, ...(focus && focus.indexOf('search-') === 0 ? { focus } : {}) });
   }, [save]);
-  const latest = useRef({ query, channels });
-  latest.current = { query, channels };
+  const latest = useRef({ query, channels, people });
+  latest.current = { query, channels, people };
   const showTitle = useCallback(
     (title: Title) => {
       recent.add(latest.current.query);
@@ -610,6 +622,35 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     [runner, progRunner],
   );
   const onPressCell = useCallback((title: Title) => showTitle(title), [showTitle]);
+  const onPressPerson = useCallback(
+    (rowId: string, pos: number) => {
+      const p = latest.current.people.find((x) => `person-${x.id}` === rowId);
+      const title = p?.knownFor[pos];
+      if (title) showTitle(title);
+    },
+    [showTitle],
+  );
+  const noop = useCallback(() => undefined, []);
+  // People the query names (as ARVIO): a row each of what they are known for, after the titles.
+  const peopleRows = people.length ? (
+    <View testID="search-people">
+      {people.map((p) => (
+        <Row
+          key={p.id}
+          id={`person-${p.id}`}
+          focusPrefix={`search-person-${p.id}`}
+          title={p.name}
+          shape="poster"
+          items={personCards(p)}
+          inset={st.inset}
+          mounted
+          images
+          onFocusItem={noop}
+          onPressItem={onPressPerson}
+        />
+      ))}
+    </View>
+  ) : undefined;
   const renderCell = useCallback(
     ({ item, focused }: GridCellArgs<Title>) => (
       <PosterCell
@@ -627,6 +668,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       if (u.stacked) return false;
       if (dir === 'left') void setFocus(SIDE);
       else if (dir === 'up') void setFocus(FIELD);
+      else if (dir === 'down' && latest.current.people[0]) void setFocus(`row-person-${latest.current.people[0].id}`);
       // Right and Down at the edge: stay.
       return true;
     },
@@ -882,6 +924,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
           onPress={onPressCell}
           onExit={onExit}
           header={header}
+          {...(peopleRows ? { footer: peopleRows } : {})}
           testID="search-grid"
         />
         {scheduleSheet}
@@ -938,7 +981,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
           {retry}
         </View>
         {loading && !titles.length ? <Skeletons u={u} cols={cols} inset={st.inset} size={st.cell} /> : null}
-        {titles.length ? (
+        {titles.length || people.length ? (
           <FadeIn on={skeleton.current}>
             <PosterGrid
               items={titles}
@@ -951,6 +994,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
               imageOf={posterOf}
               onPress={onPressCell}
               onExit={onExit}
+              {...(peopleRows ? { footer: peopleRows } : {})}
               testID="search-grid"
             />
           </FadeIn>
@@ -962,3 +1006,15 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
 }
 
 const NONE: readonly Title[] = [];
+const NO_PEOPLE: readonly PersonHit[] = [];
+
+/** A person's cards (kept per person: rows are memoized on their items). */
+const cardsOf = new WeakMap<PersonHit, CardItem[]>();
+function personCards(p: PersonHit): CardItem[] {
+  let out = cardsOf.get(p);
+  if (!out) {
+    out = p.knownFor.map((x) => ({ id: x.id, title: x.name, ...(x.poster ? { image: x.poster } : {}) }));
+    cardsOf.set(p, out);
+  }
+  return out;
+}

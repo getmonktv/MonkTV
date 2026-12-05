@@ -2,7 +2,7 @@
 // page (photo, facts, biography, Known for, Filmography), whose titles open their own page; Back returns to the same
 // card. Silent, against the mock (helpers.ts).
 import { expect, test, type Page } from '@playwright/test';
-import { focusedTestId, mock, openApp, press, settle, shot } from './helpers';
+import { focusedTestId, mock, openApp, openSection, press, settle, shot } from './helpers';
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } as const;
 
@@ -22,6 +22,23 @@ const scrollTo = (page: Page, testId: string) =>
 
 test.describe('phone', () => {
   test.use({ ...PHONE, locale: 'it-IT' });
+
+  test('P4. @phone Search: a name gives rows of what those people are known for; a tap opens a title', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await page.getByTestId('menu-search').click();
+    await page.getByTestId('search-input').fill('Grigiotti');
+    const rows = page.getByTestId('search-people');
+    await expect(rows).toBeVisible();
+    // No title has the name: no "nothing found".
+    await expect(page.getByTestId('search-note')).toHaveCount(0);
+    await shot(page, 'P4-search-people-phone');
+    await rows.locator('[data-testid^="card-search-person-"]').first().click();
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await page.getByTestId('header-back').click();
+    await expect(page.getByTestId('search-people')).toBeVisible();
+  });
 
   test("P3. @phone a film's saga as a row; a tap opens one of its films", async ({ page }) => {
     await openApp(page);
@@ -75,6 +92,28 @@ test.describe('phone', () => {
 
 test.describe('TV', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
+
+  test('P4. Search: a name gives a row of what each person is known for, after the titles; keys reach it', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await openSection(page, 'search');
+    await page.getByTestId('search-input').fill('Grigiotti');
+    await page.getByTestId('search-input').press('Enter');
+    const rows = page.getByTestId('search-people');
+    await expect(rows).toBeVisible();
+    await expect(rows.locator('[data-testid^="row-person-"]').first()).toContainText('Grigiotti');
+    for (let i = 0; i < 6 && !/^card-search-person-/.test((await focusedTestId(page)) ?? ''); i++)
+      await press(page, 'ArrowRight');
+    await expect.poll(() => focusedTestId(page)).toMatch(/^card-search-person-\d+-0$/);
+    const at = (await focusedTestId(page))!;
+    await shot(page, 'P4-search-people-tv');
+    await press(page, 'Enter');
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await press(page, 'Escape');
+    await expect(page.getByTestId('screen-search')).toBeVisible();
+    await expect.poll(() => focusedTestId(page)).toBe(at);
+  });
 
   test("P3. a film's saga as a row named after it, in release order; OK opens one; Back to the same card", async ({
     page,
