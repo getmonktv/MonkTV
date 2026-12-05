@@ -1,6 +1,6 @@
 // Images: the platform's Picture (cached by the device, faded in only from the network), given a source only while the
 // keys rest, and a URL that failed lately is not asked again. Plus a backdrop that crossfades.
-import { memo, useEffect, useReducer, useState, type ReactElement } from 'react';
+import { memo, useReducer, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useStore } from 'zustand';
 import { Picture, animation } from '../platform';
@@ -44,11 +44,10 @@ export interface ImgProps {
 export const Img = memo(function Img(p: ImgProps): ReactElement | null {
   const want = p.ready !== false && p.uri && !failedLately(p.uri) ? p.uri : undefined;
   const [shown, setShown] = useState(() => (keyRest.getState().resting ? want : undefined));
-  // Only an image that waits listens to the keys.
+  // Only an image that waits listens to the keys. Taken in this render (not in an effect): a source that may show now
+  // costs no second commit.
   const go = useStore(keyRest, (s) => want !== shown && s.resting);
-  useEffect(() => {
-    if (go) setShown(want);
-  }, [go, want]);
+  if (go) setShown(want);
   const [, failedNow] = useReducer((n: number) => n + 1, 0);
   if (!shown || (shown !== want && !p.crossfade)) return null;
   return (

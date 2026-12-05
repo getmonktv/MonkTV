@@ -42,6 +42,7 @@ import {
   Row,
   Sheet,
   atRest,
+  keyRest,
   cardSize,
   doesFocusableExist,
   Text,
@@ -357,6 +358,10 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const heroH = useRef(0);
   const lead = useCallback(() => (u.stacked ? heroH.current : 0), [u.stacked]);
   const [seen, setSeen] = useState({ from: 0, to: 0 });
+  // The view once it has rested: images, and the rows just beyond it, follow it. Keys: 120 ms after the last key (a
+  // held key mounts and loads nothing). Touch: at once, in the same render as the view (one commit per row crossed,
+  // not per event).
+  const [rested, setRested] = useState(seen);
   const look = useCallback(() => {
     const at = y.current - lead();
     let from = 0,
@@ -365,12 +370,11 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       if (tops[i + 1]! <= at) from = i + 1;
       if (tops[i]! < at + viewH) to = i;
     }
-    setSeen((x) => (x.from === from && x.to === to ? x : { from, to }));
+    const same = (x: { from: number; to: number }) => (x.from === from && x.to === to ? x : { from, to });
+    setSeen(same);
+    if (keyRest.getState().resting) setRested(same);
   }, [tops, viewH, lead]);
   useLayoutEffect(look, [look]);
-  // The view once it has rested: images, and the rows just beyond it, follow it. Keys: 120 ms after the last key (a
-  // held key mounts and loads nothing). Touch: at once, before the paint (one render per row crossed, not per event).
-  const [rested, setRested] = useState(seen);
   useLayoutEffect(() => atRest(() => setRested((r) => (r.from === seen.from && r.to === seen.to ? r : seen))), [seen]);
   const [focusedRow, setFocusedRow] = useState<string | undefined>(saved?.row);
   const focusedAt = focusedRow ? ids.indexOf(focusedRow) : -1;
