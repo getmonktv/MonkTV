@@ -61,6 +61,7 @@ export const Picture: PictureComponent = memo(function Picture(p: PictureProps):
       transition={p.fade ? (p.crossfade ? (shown.current ? CROSSFADE : FIRST) : FADE) : null}
       onLoad={() => {
         shown.current = true;
+        see(p.uri);
         p.onLoad?.();
       }}
       {...(p.onError ? { onError: p.onError } : {})}
@@ -69,13 +70,23 @@ export const Picture: PictureComponent = memo(function Picture(p: PictureProps):
 });
 
 const asked = new Set<string>();
+/** Loaded by a Picture or prefetched in this session: in the image cache's memory. */
+const seen = new Set<string>();
+const see = (u: string): void => {
+  if (seen.size > 2000) seen.clear();
+  seen.add(u);
+};
+export const imageCached = (u: string): boolean => seen.has(u);
 /** Into expo-image's memory and disk cache, the same key (the URL) a Picture reads. */
 export function prefetchImages(urls: readonly string[]): void {
   const fresh = urls.filter((u) => !!u && !asked.has(u));
   if (!fresh.length) return;
   if (asked.size > 1000) asked.clear();
   for (const u of fresh) asked.add(u);
-  Image.prefetch(fresh, 'memory-disk').catch(() => undefined);
+  Image.prefetch(fresh, 'memory-disk').then(
+    (ok) => ok && fresh.forEach(see),
+    () => undefined,
+  );
 }
 
 declare const process: { env: { EXPO_PUBLIC_TV?: string } };

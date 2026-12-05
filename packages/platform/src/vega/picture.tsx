@@ -31,13 +31,23 @@ export const Picture: PictureComponent = memo(function Picture(p: PictureProps):
       source={{ uri: p.uri }}
       style={{ width: p.width, height: p.height }}
       resizeMode={p.fit}
-      {...(p.onLoad ? { onLoad: p.onLoad } : {})}
+      onLoad={() => {
+        see(p.uri);
+        p.onLoad?.();
+      }}
       {...(p.onError ? { onError: p.onError } : {})}
     />
   );
 });
 
 const asked = new Set<string>();
+/** Loaded by a Picture or prefetched in this session: in the image cache's memory. */
+const seen = new Set<string>();
+const see = (u: string): void => {
+  if (seen.size > 2000) seen.clear();
+  seen.add(u);
+};
+export const imageCached = (u: string): boolean => seen.has(u);
 /** Into the image cache a Picture of the same URL reads. */
 export function prefetchImages(urls: readonly string[]): void {
   const fresh = urls.filter((u) => !!u && !asked.has(u));
@@ -45,7 +55,10 @@ export function prefetchImages(urls: readonly string[]): void {
   if (asked.size > 1000) asked.clear();
   for (const u of fresh) {
     asked.add(u);
-    Image.prefetch(u).catch(() => undefined);
+    Image.prefetch(u).then(
+      (ok) => ok && see(u),
+      () => undefined,
+    );
   }
 }
 

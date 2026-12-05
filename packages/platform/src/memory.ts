@@ -34,6 +34,7 @@ export const platform = {
   immersive: () => undefined,
   setBackLeaves: () => undefined,
   prefetchImages: () => undefined,
+  imageCached: () => false,
   setAppearance: () => undefined,
   ready: () => undefined,
 } satisfies Platform;

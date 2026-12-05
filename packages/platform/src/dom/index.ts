@@ -4,7 +4,7 @@ import type { Appearance, Look, PhoneInput, Platform, Speech, SystemScheme } fro
 import { toKey, type KeyMap } from './keys';
 import { createAnimation } from './motion';
 import { browserStorage } from './storage';
-import { prefetchImages } from './ui';
+import { imageCached, prefetchImages } from './ui';
 
 export interface DomTarget {
   name: string;
@@ -232,6 +232,7 @@ export function domPlatform(t: DomTarget) {
       backLeaves = on;
     },
     prefetchImages,
+    imageCached,
     setAppearance: (a: Appearance) => setAppearance(a, t.clearPage),
     ...(t.isTV ? {} : { systemScheme: systemScheme() }),
     ...(t.speech ? { speech: t.speech } : {}),

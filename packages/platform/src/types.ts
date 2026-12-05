@@ -430,6 +430,9 @@ export interface Platform {
    *  deduped, never throws. Catalog art and channel logos only: never a stream. The app calls it only while the keys
    *  rest (a held key must start no request). */
   prefetchImages(urls: readonly string[]): void;
+  /** An image already loaded or prefetched in this session (the device's memory has it): it may show while a key is
+   *  held, as it starts no request. */
+  imageCached(uri: string): boolean;
   /** System bars, the native colour scheme (keyboards, alerts, glass) and the window background follow the app's
    *  theme. Re-applied after immersive(false). */
   setAppearance(a: Appearance): void;

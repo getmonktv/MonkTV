@@ -159,6 +159,9 @@ export const Surface: SurfaceComponent = function Surface(p: SurfaceProps): Reac
   );
 };
 
+/** Loaded by an <img> or a prefetch in this page. */
+export const imageCached = (u: string): boolean => loaded.has(u);
+
 const asked = new Set<string>();
 /** Plain Image objects: the browser shares their response (memory and HTTP cache) with a later <img> of the same URL.
  *  All start now (no queue of ours), so a request never starts later, while a key is held. */

@@ -3,7 +3,7 @@
 import { memo, useReducer, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useStore } from 'zustand';
-import { Picture, animation } from '../platform';
+import { Picture, animation, platform } from '../platform';
 import { keyRest } from './keyRest';
 
 const FAILED_MS = 10 * 60_000; // as ARVIO: a failed URL (a logo that 404s, a dead logo host) waits 10 minutes
@@ -42,11 +42,14 @@ export interface ImgProps {
 /** A source (a new one, or one that became `ready`) is given only while the keys rest: a held key never starts a
  *  request. Nothing renders without one, so the parent's stone and text show through. */
 export const Img = memo(function Img(p: ImgProps): ReactElement | null {
-  const want = p.ready !== false && p.uri && !failedLately(p.uri) ? p.uri : undefined;
-  const [shown, setShown] = useState(() => (keyRest.getState().resting ? want : undefined));
+  // One the device has in memory starts no request: it shows at once, also out of the window and while a key is held
+  // (as ARVIO's rows: art that was seen passes by, not grey cards).
+  const cached = !!p.uri && platform.imageCached(p.uri);
+  const want = (p.ready !== false || cached) && p.uri && !failedLately(p.uri) ? p.uri : undefined;
+  const [shown, setShown] = useState(() => (keyRest.getState().resting || cached ? want : undefined));
   // Only an image that waits listens to the keys. Taken in this render (not in an effect): a source that may show now
   // costs no second commit.
-  const go = useStore(keyRest, (s) => want !== shown && s.resting);
+  const go = useStore(keyRest, (s) => want !== shown && (s.resting || cached));
   if (go) setShown(want);
   const [, failedNow] = useReducer((n: number) => n + 1, 0);
   if (!shown || (shown !== want && !p.crossfade)) return null;

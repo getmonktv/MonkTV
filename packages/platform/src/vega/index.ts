@@ -6,7 +6,7 @@ import { decode, encode, PLAIN, SelectedTab, signal } from '../common';
 import { createAnimation } from '../native/motion';
 import { nativeRoot, onKey, setBackLeaves, watchKeys } from '../native/ui';
 import type { Kv, Platform, SecretStore } from '../types';
-import { prefetchImages } from './picture';
+import { imageCached, prefetchImages } from './picture';
 
 // AsyncStorage keeps text: bytes are stored as base64 behind a mark JSON text never starts with.
 const BYTES = '\u0001';
@@ -91,6 +91,7 @@ export const platform = {
   immersive: noop,
   setBackLeaves,
   prefetchImages,
+  imageCached,
   setAppearance: noop,
   ready: noop,
 } satisfies Platform;

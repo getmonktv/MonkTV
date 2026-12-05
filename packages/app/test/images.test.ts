@@ -6,7 +6,7 @@ import type { PictureProps } from '@monktv/platform/types';
 // A device whose images all fail: each Picture reports its error once mounted.
 const drawn = vi.hoisted(() => [] as string[]);
 vi.mock('../src/platform', () => ({
-  platform: { lowEnd: false, watchKeys: () => () => undefined },
+  platform: { lowEnd: false, watchKeys: () => () => undefined, imageCached: () => false },
   animation: { on: false },
   Picture: (p: PictureProps) => {
     useEffect(() => {

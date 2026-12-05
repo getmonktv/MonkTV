@@ -14,7 +14,7 @@ import type { Appearance, Kv, Look, PhoneInput, Platform, SystemScheme } from '.
 import { createAnimation } from './motion';
 import { chunkedSecrets } from './secrets';
 import { systemTabs } from './tabs';
-import { glass, prefetchImages } from './picture';
+import { glass, imageCached, prefetchImages } from './picture';
 import { isPhone, nativeRoot, onKey, setBackLeaves, watchKeys } from './ui';
 
 // The launch screen stays until the first screen is ready (platform.ready()), then fades out (iOS: 250 ms). At module
@@ -179,6 +179,7 @@ export const platform = {
   },
   setBackLeaves,
   prefetchImages,
+  imageCached,
   useGestures: touch ? (require('../gestures') as typeof import('../gestures')).useGestures : undefined,
   useDragX: touch ? (require('../gestures') as typeof import('../gestures')).useDragX : undefined,
   brightness: touch ? (require('./brightness') as typeof import('./brightness')).brightness : undefined,
