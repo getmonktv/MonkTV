@@ -9,7 +9,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile:
 async function scrollerOf(
   page: Page,
   root: Locator,
-): Promise<{ top(): Promise<number>; by(dy: number): Promise<void> }> {
+): Promise<{ top(): Promise<number>; max(): Promise<number>; by(dy: number): Promise<void> }> {
   const handle = await root.evaluateHandle((r) => {
     const all = [r, ...Array.from(r.querySelectorAll('*'))] as HTMLElement[];
     return all.find((e) => e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY))!;
