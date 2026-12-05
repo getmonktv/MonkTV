@@ -149,29 +149,24 @@ test('8. every section by remote keys, Back restores the focus, Back at the root
   await expect(page.getByTestId('screen-home')).toBeVisible();
   await expect.poll(() => focusedTestId(page)).toBe(card);
 
-  // Movies: the grid, a poster, Back to the same poster.
+  // Movies: the featured title, then rows; a poster, Back to the same poster.
   await openSection(page, 'movies');
   await expect(page.getByTestId('screen-browse')).toBeVisible();
-  await expect(page.getByTestId('browse-cell-0')).toBeVisible();
-  await expect.poll(() => focusedTestId(page)).toBe('browse-cell-0');
+  await expect.poll(() => focusedTestId(page)).toBe('browse-play');
+  await press(page, 'ArrowDown', 2, 400);
   await press(page, 'ArrowRight', 2, 250);
-  await press(page, 'ArrowDown', 1, 400);
   const poster = await focusedTestId(page);
-  expect(poster).toMatch(/^browse-cell-\d+$/);
+  expect(poster).toBe('card-browse-popular-2');
   await shot(page, '08-movies');
   await press(page, 'Enter', 1, 800);
   await expect(page.getByTestId('screen-title')).toBeVisible();
   await press(page, 'Escape', 1, 800);
   await expect(page.getByTestId('screen-browse')).toBeVisible();
   await expect.poll(() => focusedTestId(page)).toBe(poster);
-  // Left reaches the lists; another list after a rest.
-  await press(page, 'ArrowLeft', 3, 250);
-  expect(await focusedTestId(page)).toMatch(/^browse-list-\d+$/);
-  await press(page, 'ArrowDown', 1, 600);
 
   await openSection(page, 'series');
   await expect(page.getByTestId('screen-browse')).toBeVisible();
-  await expect(page.getByTestId('browse-cell-0')).toBeVisible();
+  await expect(page.getByTestId('card-browse-trending-0')).toBeVisible();
   await shot(page, '08-series');
 
   await openSection(page, 'tv');
@@ -434,7 +429,7 @@ test.describe('phone', () => {
     for (const id of ['movies', 'series', 'search'] as const) {
       await page.getByTestId(`menu-${id}`).click();
       await expect(page.getByTestId(`screen-${id === 'search' ? id : 'browse'}`)).toBeVisible();
-      if (id === 'movies') await expect(page.getByTestId('browse-cell-0')).toBeVisible();
+      if (id === 'movies') await expect(page.getByTestId('card-browse-trending-0')).toBeVisible();
       await page.waitForTimeout(700);
       await shot(page, `09-phone-${id}`);
     }

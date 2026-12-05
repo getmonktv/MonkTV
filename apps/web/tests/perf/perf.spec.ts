@@ -493,8 +493,10 @@ async function measure(page: Page, cdp: CDPSession, rate: number): Promise<Omit<
   await expect(page.locator('[data-testid^="open-"]')).toHaveCount(1);
   await page.screenshot({ path: join(OUT, `home-${rate}x.png`) });
 
-  // ── Movies: the grid ──
+  // ── Movies: the grid of its Filters (Up to the header, Right to Filters, OK; Back closes the dialog, Down) ──
   await openSection(page, 'movies');
+  await waitOwner(page, /^browse-play$/, 120_000);
+  for (const key of ['ArrowUp', 'ArrowRight', 'Enter', 'Escape', 'ArrowDown']) await step(page, key);
   await waitOwner(page, /^browse-cell-\d+$/, 120_000);
   await settle(page, 1500);
   let gd = 'ArrowDown';

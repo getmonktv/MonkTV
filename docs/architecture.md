@@ -94,6 +94,12 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
   `person/{id}` with `combined_credits,translations`), whose titles open their page. Cinemeta knows names only: not
   pressable. Search shows, after the titles, a row per person the query names (3 at most, what each is known for), from
   the same `search/multi` answer (`Catalog.searchPeople`).
+- **Movies and Series** (`screens/browse`, as ARVIO's service pages): a featured title of the type (Home's billboard;
+  none in the Cards layout), then a finite set of rows, one page each (TMDB: Trending, Popular, New releases or
+  Airing, Top rated, six genres as discover rows; Cinemeta: its lists and six genre rows), each ending in View all. The
+  grid page (`params.grid`, same screen) pages a row (`row`) or TMDB discover filters (genre, sort, decade, minimum
+  rating: `model.ts` → `RowDef` 'discover'; a row and its grid share one id, so its kept first page shows at once), or
+  the section's search (`grid: 'search'`). Filters live in the nav entry; Cinemeta has no Filters.
 - **Services** (as ARVIO's Services rail): Home's `services` row (after the first three catalog rows) shows ARVIO's
   services that the region lists (`Catalog.services`; region: the language's country, else the device's, else US); one
   opens `service`, rows of TMDB discover by that provider and region. Built-in Home rows can be hidden
