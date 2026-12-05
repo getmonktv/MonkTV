@@ -19,6 +19,12 @@ interface ProfileStrings {
   kids: string;
   locked: string;
   enter: string;
+  add: string;
+  addTitle: string;
+  name: string;
+  nameNeeded: string;
+  color: string;
+  create: string;
 }
 
 /** The PIN dialog (a profile's, adult content's). */
@@ -102,6 +108,12 @@ export const shellStrings: Dict<{
       kids: 'Kids',
       locked: 'Locked with a PIN',
       enter: 'PIN of {name}',
+      add: 'Add profile',
+      addTitle: 'New profile',
+      name: 'Name',
+      nameNeeded: 'Give it a name.',
+      color: 'Colour',
+      create: 'Create',
     },
     pin: { label: 'PIN', ok: 'OK', cancel: 'Cancel', wrong: 'That PIN is not right.', shape: 'Use 4 to 8 digits.' },
   },
@@ -155,6 +167,12 @@ export const shellStrings: Dict<{
       kids: 'Bambini',
       locked: 'Protetto da PIN',
       enter: 'PIN di {name}',
+      add: 'Aggiungi profilo',
+      addTitle: 'Nuovo profilo',
+      name: 'Nome',
+      nameNeeded: 'Dagli un nome.',
+      color: 'Colore',
+      create: 'Crea',
     },
     pin: { label: 'PIN', ok: 'OK', cancel: 'Annulla', wrong: 'Il PIN non è corretto.', shape: 'Usa da 4 a 8 cifre.' },
   },

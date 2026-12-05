@@ -415,7 +415,8 @@ export function chromeFor(u: Ui, look: Look): Chrome {
     backSize: idiom === 'apple' ? 44 : material ? 48 : u.button,
     sheetRadius: glass ? 34 : material ? 28 : idiom === 'apple' ? 16 : u.stacked ? 20 : u.px(28),
     sheetInset: glass ? 8 : 0,
-    grabber: material ? { width: 32, height: 4, top: 22 } : { width: 36, height: 5, top: 5 },
+    // iOS 26's floating sheets: the grabber sits lower under their larger corners.
+    grabber: material ? { width: 32, height: 4, top: 22 } : { width: 36, height: 5, top: 9 },
     dialogRadius: glass || material ? 28 : u.stacked ? 20 : u.px(28),
     cover: glass ? 0.35 : material ? 0.32 : 0.72,
     switch: idiom === 'apple' ? 'system' : material ? 'm3' : 'plain',

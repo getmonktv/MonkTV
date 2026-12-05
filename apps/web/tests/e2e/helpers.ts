@@ -212,6 +212,14 @@ export async function mockSegments(page: Page, segs: MockSegments): Promise<stri
   return asked;
 }
 
+/** A new profile from "Who's watching?" (Add profile: its name, the avatar shown first), into its guided setup. */
+export async function makeProfile(page: Page, name: string): Promise<void> {
+  await page.getByTestId('profile-add').click();
+  await page.getByTestId('profile-maker-name').fill(name);
+  await page.getByTestId('profile-maker-ok').click();
+  await expect(page.getByTestId('setup-sources').or(page.getByTestId('setup-look'))).toBeVisible();
+}
+
 /** Through the guided setup as it is (Continue on every step, Start watching at the end), to Home. */
 export async function finishSetup(page: Page): Promise<void> {
   for (let i = 0; i < 6 && (await page.getByTestId('setup-next').count()); i++) {
@@ -236,7 +244,7 @@ export async function openApp(page: Page, path = '/', { setup = false } = {}): P
   }
   await page.goto(path);
   if (setup) {
-    await expect(page.getByTestId('setup-profile')).toBeVisible();
+    await expect(page.getByTestId('profile-add')).toBeVisible();
     return;
   }
   await expect(page.getByTestId('home-play')).toBeVisible();

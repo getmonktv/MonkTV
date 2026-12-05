@@ -5,30 +5,9 @@ import { useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useStrings } from '../../i18n';
 import { nav } from '../../nav';
-import {
-  AVATAR_COLORS,
-  MAX_PROFILES,
-  profiles,
-  removeProfile,
-  useProfile,
-  useProfiles,
-  type Profile,
-} from '../../state';
-import {
-  Button,
-  Dialog,
-  FocusGroup,
-  Focusable,
-  Icon,
-  Line,
-  Text,
-  TextField,
-  color,
-  lineStyles,
-  toast,
-  useUi,
-} from '../../ui';
-import { Avatar, PinDialog, profileName } from '../../shell/Profiles';
+import { MAX_PROFILES, profiles, removeProfile, useProfile, useProfiles, type Profile } from '../../state';
+import { Button, Dialog, Focusable, Icon, Line, Text, TextField, color, lineStyles, toast, useUi } from '../../ui';
+import { Avatar, ColorSwatches, PinDialog, ProfileMaker, profileName } from '../../shell/Profiles';
 import { shellStrings } from '../../shell/strings';
 import { Actions, Page, Section } from './controls';
 import type { Go } from './Sources';
@@ -93,20 +72,7 @@ export function ProfilesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
           </Text>
         </>
       )}
-      {adding ? (
-        <NameDialog
-          t={t}
-          title={p.newTitle}
-          name=""
-          onSave={(name) => {
-            const used = new Set(list.map((x) => x.color));
-            const free = AVATAR_COLORS.findIndex((_, i) => !used.has(i));
-            // Its own guided setup (sources, look) shows the first time it opens.
-            profiles.add({ name, color: free < 0 ? list.length % AVATAR_COLORS.length : free, setup: true });
-          }}
-          onClose={() => setAdding(false)}
-        />
-      ) : null}
+      {adding ? <ProfileMaker onClose={() => setAdding(false)} onMade={() => setAdding(false)} /> : null}
     </View>
   );
 }
@@ -284,57 +250,5 @@ function RemoveDialog({
         <Button label={t.cancel} focusKey="profile-remove-cancel" testID="profile-remove-cancel" onPress={onClose} />
       </Actions>
     </Dialog>
-  );
-}
-
-/** The avatar colours in a row, the chosen one checked (a profile's page, the guided setup). */
-export function ColorSwatches({
-  value,
-  onPick,
-  label,
-}: {
-  value: number;
-  onPick(i: number): void;
-  label: string;
-}): ReactElement {
-  const u = useUi();
-  const side = u.stacked ? 40 : u.px(72);
-  const gap = u.stacked ? 12 : u.px(20);
-  const swatch = (i: number): string => `settings-profile-color-${i}`;
-  const at = (key: string): number => Number(key.slice(key.lastIndexOf('-') + 1));
-  return (
-    <FocusGroup
-      focusKey="settings-profile-colors"
-      next={(d, from) => {
-        const j = at(from) + (d === 'left' ? -1 : d === 'right' ? 1 : 0);
-        return d !== 'up' && d !== 'down' && AVATAR_COLORS[j] ? swatch(j) : undefined;
-      }}
-      preferred={swatch(value)}
-      style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: gap }}
-    >
-      {AVATAR_COLORS.map((c, i) => (
-        <Focusable
-          key={c}
-          focusKey={swatch(i)}
-          testID={swatch(i)}
-          label={`${label} ${i + 1}`}
-          checked={value === i}
-          ringRadius={side / 2}
-          onPress={() => onPick(i)}
-          style={{
-            width: side,
-            height: side,
-            borderRadius: side / 2,
-            marginRight: gap,
-            marginBottom: gap,
-            backgroundColor: c,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          {value === i ? <Icon name="check" size={side * 0.55} color="#FFFFFF" /> : null}
-        </Focusable>
-      ))}
-    </FocusGroup>
   );
 }

@@ -2,7 +2,18 @@
 // accent, done), and every profile made later gets its own the first time it opens. A source is global (every profile)
 // or a profile's own: another profile never sees a personal one. By keys on a TV, by taps on a phone.
 import { expect, test } from '@playwright/test';
-import { finishSetup, focusedTestId, getKv, putKv, openApp, openSettings, panelLink, press, shot } from './helpers';
+import {
+  finishSetup,
+  focusedTestId,
+  getKv,
+  makeProfile,
+  putKv,
+  openApp,
+  openSettings,
+  panelLink,
+  press,
+  shot,
+} from './helpers';
 
 test.describe('guided setup', () => {
   test('G1. TV keys: a new device is set up step by step; a personal source stays with its profile', async ({
@@ -10,12 +21,17 @@ test.describe('guided setup', () => {
   }) => {
     await openApp(page, '/', { setup: true });
     await expect(page.getByTestId('menu-home')).toHaveCount(0);
-    // The remote starts on the name, ready to type; Down is the colours.
-    await expect(page.getByTestId('setup-name')).toBeFocused();
-    await page.getByTestId('setup-name').fill('Marco');
-    await shot(page, 'G1-tv-profile');
-    // OK on the keyboard: the next step.
+    // "Who's watching?" with only Add profile, as ARVIO on a new device; the remote starts on it.
+    await page.waitForTimeout(300);
+    await press(page, 'ArrowDown');
+    await expect.poll(() => focusedTestId(page)).toBe('profile-add');
+    await shot(page, 'G1-tv-picker');
     await press(page, 'Enter', 1, 300);
+    await expect(page.getByTestId('profile-maker')).toBeVisible();
+    await page.getByTestId('profile-maker-name').fill('Marco');
+    await page.getByTestId('profile-avatar-2').click();
+    await shot(page, 'G1-tv-maker');
+    await page.getByTestId('profile-maker-ok').click();
 
     // Sources: none yet (Skip for now), then one only Marco sees.
     await expect(page.getByTestId('setup-sources')).toBeVisible();
@@ -66,14 +82,11 @@ test.describe('guided setup', () => {
     await openSettings(page);
     await page.getByTestId('settings-tab-profiles').click();
     await page.getByTestId('settings-profile-add').click();
-    await page.getByTestId('profile-name-input').fill('Anna');
-    await page.getByTestId('profile-name-save').click();
+    await page.getByTestId('profile-maker-name').fill('Anna');
+    await page.getByTestId('profile-maker-ok').click();
     await page.reload();
     await expect(page.getByTestId('profile-picker')).toBeVisible();
     await page.locator('[data-testid^="profile-p-"]').click();
-    await expect(page.getByTestId('setup-profile')).toBeVisible();
-    await expect(page.getByTestId('setup-name')).toHaveValue('Anna');
-    await page.getByTestId('setup-next').click();
     await expect(page.getByTestId('setup-sources')).toBeVisible();
     await expect(page.locator('[data-testid^="setup-source-"]')).toHaveCount(0);
     await shot(page, 'G1-tv-second-sources');
@@ -85,8 +98,7 @@ test.describe('guided setup', () => {
 
   test("G2. @phone taps: a global source is every profile's", async ({ page }) => {
     await openApp(page, '/', { setup: true });
-    await page.getByTestId('setup-name').fill('Io');
-    await page.getByTestId('setup-next').click();
+    await makeProfile(page, 'Io');
     await page.getByTestId('setup-add').click();
     await page.getByTestId('add-kind-link').click();
     await expect(page.getByTestId('add-scope-all')).toBeVisible();
@@ -106,14 +118,14 @@ test.describe('guided setup', () => {
     page,
   }) => {
     await openApp(page, '/?look=apple', { setup: true });
-    await expect(page.getByTestId('setup-name')).toBeVisible();
+    await shot(page, 'G3-iphone-picker');
+    await makeProfile(page, 'Io');
     await shot(page, 'G3-iphone-setup');
     // Killed before it was done, after the app wrote data of its own (an iPhone saves the user's data when it leaves):
     // the next start asks again.
     await putKv(page, 'app:user', { v: 1, entries: [] });
     await page.reload();
-    await expect(page.getByTestId('setup-profile')).toBeVisible();
-    await page.getByTestId('setup-name').fill('Io');
+    await expect(page.getByTestId('setup-sources')).toBeVisible();
     await finishSetup(page);
     await page.reload();
     await expect(page.getByTestId('home-play')).toBeVisible();

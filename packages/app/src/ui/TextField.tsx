@@ -134,6 +134,9 @@ export function TextField(p: TextFieldProps): ReactElement {
           secureTextEntry={!!p.secret && !shown}
           autoCapitalize="none"
           autoCorrect={false}
+          // One line, scrolled sideways: a long link never wraps out of the box.
+          multiline={false}
+          numberOfLines={1}
           autoComplete="off"
           placeholder={voice?.listening ? t.voice.listening : p.placeholder}
           placeholderTextColor={color.ash}

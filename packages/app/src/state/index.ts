@@ -52,7 +52,7 @@ export {
   type UserEntry,
 } from './user';
 export type { Entry as SourceItem, SourcesState } from './sources';
-export { AVATAR_COLORS, MAX_PROFILES, recentKey, type Profile, type ProfilesState } from './profiles';
+export { AVATARS, AVATAR_COLORS, MAX_PROFILES, isDraft, recentKey, type Profile, type ProfilesState } from './profiles';
 
 export function useSettings<T>(selector: (s: Settings) => T): T {
   return useStore(settings, selector);

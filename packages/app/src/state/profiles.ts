@@ -12,6 +12,8 @@ export interface Profile {
   name: string;
   /** Index into AVATAR_COLORS. */
   color: number;
+  /** One of AVATARS (an emoji drawn on the colour); none: the name's initial. */
+  avatar?: string;
   /** Digits, asked before the profile opens (and before it is edited from another profile). */
   pin?: string;
   /** No adult content, no sources and no settings but switching profile. */
@@ -28,6 +30,46 @@ export interface ProfilesState {
   picking: false | 'start' | 'closable';
   loaded: boolean;
 }
+
+/** Avatars to pick from, as ARVIO's (animals, characters, media, nature): emoji drawn on the profile's colour. */
+export const AVATARS: readonly string[] = [
+  '🐱',
+  '🐶',
+  '🦊',
+  '🐼',
+  '🐨',
+  '🦁',
+  '🐯',
+  '🐸',
+  '🐵',
+  '🦉',
+  '🐧',
+  '🐙',
+  '🦄',
+  '🐲',
+  '👽',
+  '🤖',
+  '👻',
+  '🦸',
+  '🧙',
+  '🥷',
+  '🎬',
+  '🍿',
+  '🎮',
+  '🎧',
+  '🎸',
+  '⚽',
+  '🏀',
+  '🚀',
+  '🌵',
+  '🌻',
+  '🍄',
+  '🌊',
+  '🔥',
+  '⭐',
+  '🌙',
+  '🍕',
+];
 
 /** Avatar colours (fixed in every theme: white initials on them). */
 export const AVATAR_COLORS: readonly string[] = [
@@ -56,6 +98,9 @@ export const settingsKey = (id: string): string => (id === MAIN ? 'app:settings'
 export const recentKey = (id: string): string => (id === MAIN ? 'app:search:recent' : `app:search:recent:${id}`);
 
 const first = (): Profile => ({ id: MAIN, name: '', color: 0 });
+
+/** The first profile of a new device until the user makes it ("Who's watching?" shows only Add a profile). */
+export const isDraft = (p: Profile): boolean => !!p.setup && !p.name.trim();
 
 /** The profile in use. */
 export const currentOf = (s: ProfilesState): Profile => s.list.find((p) => p.id === s.current) ?? s.list[0]!;
@@ -93,7 +138,10 @@ export function createProfiles(kv: Kv): ProfilesStore {
       const isNew = !list.length && !saved && !!fresh && (await fresh());
       if (!list.length) list.push(isNew ? { ...first(), setup: true } : first());
       const current = list.some((p) => p.id === saved?.current) ? saved!.current! : list[0]!.id;
-      store.setState({ list, current, picking: list.length > 1 ? 'start' : false, loaded: true });
+      // As ARVIO: "Who's watching?" first when there is a choice, or a profile to make (a new device). One profile
+      // opens by itself.
+      const choose = list.length > 1 || list.some(isDraft);
+      store.setState({ list, current, picking: choose ? 'start' : false, loaded: true });
       // Kept at once: a start that ends before the setup is done (the app killed, data written meanwhile) asks again.
       if (isNew) save();
     },
@@ -114,6 +162,7 @@ export function createProfiles(kv: Kv): ProfilesStore {
           if (!out.pin) delete out.pin;
           if (!out.kids) delete out.kids;
           if (!out.setup) delete out.setup;
+          if (!out.avatar) delete out.avatar;
           return out;
         }),
       }));

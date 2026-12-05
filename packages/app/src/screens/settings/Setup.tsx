@@ -1,21 +1,22 @@
 // The guided setup: a new device's first profile, and every profile made later, the first time it opens. It takes the
 // sections' place (no menu) as a page of Settings, so adding a source is the usual kind chooser and form, pushed over it.
-// Steps: the profile (name, colour), the sources (global or the profile's own), the look (theme, accent), done.
+// Steps (the profile itself is made in "Who's watching?", as ARVIO): the sources (global or the profile's own), the
+// look (theme, accent, layout), done.
 import { useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { useStrings } from '../../i18n';
 import { nav } from '../../nav';
-import { finishSetup, profiles, useProfile, useSources } from '../../state';
-import { Button, Line, ScrollPage, Text, TextField, color, surface, tint, useUi } from '../../ui';
+import { finishSetup, useProfile, useSources } from '../../state';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button, Line, ScrollPage, Text, color, surface, tint, useUi } from '../../ui';
 import { pushFrom, useInitialFocus } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
 import { profileName } from '../../shell/Profiles';
 import { Actions } from './controls';
-import { ColorSwatches } from './Profiles';
 import type { SettingsStrings } from './strings';
 
-export type SetupStep = 'profile' | 'sources' | 'look' | 'done';
-const STEPS: readonly SetupStep[] = ['profile', 'sources', 'look', 'done'];
+export type SetupStep = 'sources' | 'look' | 'done';
+const STEPS: readonly SetupStep[] = ['sources', 'look', 'done'];
 
 export function SetupPage({
   t,
@@ -37,12 +38,10 @@ export function SetupPage({
   const kids = !!me.kids;
   // A kids profile adds no sources.
   const steps = kids ? STEPS.filter((x) => x !== 'sources') : STEPS;
-  const [at, setAt] = useState<SetupStep>(step && steps.indexOf(step) >= 0 ? step : 'profile');
-  const [name, setName] = useState(me.name);
+  const [at, setAt] = useState<SetupStep>(step && steps.indexOf(step) >= 0 ? step : steps[0]!);
   const entries = useSources((x) => x.entries);
   const i = steps.indexOf(at);
   const go = (to: SetupStep): void => {
-    if (at === 'profile') profiles.edit(me.id, { name: name.trim().slice(0, 40) });
     save({ step: to });
     setAt(to);
   };
@@ -54,17 +53,15 @@ export function SetupPage({
       nav.reset('home');
     }
   };
-  useInitialFocus(at === 'profile' ? 'setup-name' : 'setup-next');
+  useInitialFocus('setup-next');
+  const insets = useSafeAreaInsets();
   const gap = u.stacked ? 16 : u.px(32);
-  const first = me.id === profiles.getState().list[0]?.id;
   const titles: Record<SetupStep, string> = {
-    profile: first ? s.welcome : s.profileTitle,
     sources: s.sourcesTitle,
     look: s.lookTitle,
     done: s.doneTitle,
   };
   const bodies: Record<SetupStep, string> = {
-    profile: first ? `${s.welcomeBody} ${s.profileBody}` : s.profileBody,
     sources: s.sourcesBody,
     look: s.lookBody,
     done: s.doneBody,
@@ -76,8 +73,9 @@ export function SetupPage({
         contentStyle={{
           alignItems: 'center',
           paddingHorizontal: u.gutter,
-          paddingTop: wide ? u.px(96) : 48,
-          paddingBottom: gap * 2,
+          // Below the status bar and the notch on phones.
+          paddingTop: (wide ? u.px(96) : 32) + insets.top,
+          paddingBottom: gap * 2 + insets.bottom,
         }}
       >
         <View style={{ width: '100%', maxWidth: wide ? u.px(1040) : undefined }}>
@@ -113,26 +111,6 @@ export function SetupPage({
               display: at === 'done' ? 'none' : 'flex',
             }}
           >
-            {at === 'profile' ? (
-              <View>
-                <TextField
-                  label={s.name}
-                  value={name}
-                  onChangeText={setName}
-                  placeholder={profileName(me, main)}
-                  returnKeyType="go"
-                  autoFocus
-                  focusKey="setup-name"
-                  testID="setup-name"
-                  onSubmit={next}
-                />
-                <ColorSwatches
-                  value={me.color}
-                  onPick={(c) => profiles.edit(me.id, { color: c })}
-                  label={t.profiles.color}
-                />
-              </View>
-            ) : null}
             {at === 'sources' ? (
               <View>
                 {entries.map((e) => (

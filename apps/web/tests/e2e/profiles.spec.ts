@@ -83,8 +83,8 @@ test.describe('TV', () => {
     await expect(page.getByTestId('settings-profile-main')).toContainText('In use');
     await expect(page.getByTestId('settings-profile-switch')).toHaveCount(0);
     await page.getByTestId('settings-profile-add').click();
-    await page.getByTestId('profile-name-input').fill('Anna');
-    await page.getByTestId('profile-name-save').click();
+    await page.getByTestId('profile-maker-name').fill('Anna');
+    await page.getByTestId('profile-maker-ok').click();
     const anna = page.locator('[data-testid^="settings-profile-p-"]');
     await expect(anna).toContainText('Anna');
     const annaId = (await anna.getAttribute('data-testid'))!.slice('settings-profile-'.length);
@@ -108,7 +108,7 @@ test.describe('TV', () => {
     await pickByKeys(page, annaId);
     await expect(page.getByTestId('profile-picker')).toHaveCount(0);
     // A new profile's first opening: its guided setup (a kids profile's has no sources step).
-    await expect(page.getByTestId('setup-profile')).toBeVisible();
+    await expect(page.getByTestId('setup-look')).toBeVisible();
     await finishSetup(page);
     await expect(page.getByTestId('row-continue')).toHaveCount(0);
     await shot(page, 'P1-kids-home');
