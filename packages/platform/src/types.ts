@@ -161,7 +161,8 @@ export interface Pan {
 }
 
 /**
- * The one animation kit. Only opacity and transform animate, every transition is 300 ms or less, and nothing waits
+ * The one animation kit. Only opacity and transform animate, every transition is 300 ms or less (a held press's sink
+ * lasts its hold, 500 ms at most), and nothing waits
  * for an animation (enter-only: closing, popping and unmounting are instant).
  */
 export interface AnimationKit {
@@ -173,7 +174,8 @@ export interface AnimationKit {
   setOff(off: boolean): void;
   /** The component, able to take the styles below (native: Animated.createAnimatedComponent; DOM: itself). */
   animatable<P extends object>(c: ComponentType<P>): ComponentType<P>;
-  /** Hook: a style that eases to `to` whenever a value changes (≤ 300 ms). Off: the values at once. */
+  /** Hook: a style that eases to `to` whenever a value changes (≤ 300 ms; a held press's sink ≤ 500 ms). Off: the
+   *  values at once. */
   useTo(to: MotionValues, ms: number): unknown;
   /** Hook: a style that plays once at mount from `from` to rest (opacity 1, no offset, scale 1). Key the element to
    *  play it again; a hidden page shown again does not replay it. Undefined `from` or off: no style. */
@@ -397,6 +399,10 @@ export interface Launcher {
   onOpen(handler: (id: string) => void): () => void;
 }
 
+/** A haptic tap: 'impact' as a held press opens options or lifts a row (iOS's context menu, Android's long press);
+ *  'select' for a switch toggled, a segmented choice, a dropped row. */
+export type Haptic = 'impact' | 'select';
+
 export interface Platform {
   /** Where the system's launcher has a Continue watching row of its own (Android TV builds). */
   readonly launcher?: Launcher;
@@ -475,6 +481,9 @@ export interface Platform {
   readonly useDragX?: (o: DragXOptions) => DragX;
   /** Touch builds: a hook giving a row dragged to a new place (reordering). Undefined where useGestures is. Static. */
   readonly useDragY?: (o: DragYOptions) => DragY;
+  /** Phones and tablets (native): the system's haptics (iOS's feedback generators, Android's view feedback), off where
+   *  the user turned them off in the system. Undefined on the DOM and in TV builds. */
+  readonly haptic?: (kind: Haptic) => void;
   /** Phones and tablets (native): the screen's brightness. Undefined on the DOM and in TV builds. */
   readonly brightness?: Brightness;
   /** The first screen is ready: the launch screen goes (native: it fades out; DOM: #splash fades 200 ms when

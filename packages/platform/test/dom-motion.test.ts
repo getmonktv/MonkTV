@@ -27,8 +27,8 @@ describe('DOM animation kit', () => {
       transitionDuration: '140ms',
       transitionProperty: 'opacity, transform',
     });
-    // Never past 300 ms.
-    expect(a.useTo({ opacity: 1 }, 900)).toMatchObject({ transitionDuration: '300ms' });
+    // Capped at a held press's sink, the longest easing (500 ms).
+    expect(a.useTo({ opacity: 1 }, 900)).toMatchObject({ transitionDuration: '500ms' });
     const from = a.useFrom({ x: 24, opacity: 0 }, 220);
     expect(from).toBeDefined();
     expect(a.useFrom({ x: 24, opacity: 0 }, 220)).toBe(from); // made once

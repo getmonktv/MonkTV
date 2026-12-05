@@ -39,15 +39,30 @@ export function useSettled(ready: boolean): boolean {
   return was.current;
 }
 
-/** Focus grows slightly on wide screens while animations are on (cards 5 %, controls 3 %); a held touch presses in. The
- *  ring is not animated: it moves at once. */
-export function useLift(u: Ui, focused: boolean, pressed: boolean, grow = false): unknown {
+/** A held touch, until it lifts. 'press': it presses in (0.97, dimmed). 'sink' (iOS, on what takes a long press): it
+ *  sinks to 0.95 over the rest of the hold, as a context menu's preview does before the menu opens, and eases back when
+ *  released early or once the long press fired. Without movement (animations off, reduced motion) nothing sinks. */
+export function heldTo(
+  how: 'press' | 'sink',
+  pressed: boolean,
+  moves: boolean,
+): { scale: number; opacity: number; ms: number } {
+  if (!pressed) return { scale: 1, opacity: 1, ms: motion.fastMs };
+  if (how === 'press') return { scale: 0.97, opacity: 0.9, ms: motion.pressMs };
+  // "Pressed" shows pressDelayMs after the touch: the sink ends as the long press fires.
+  return { scale: moves ? 0.95 : 1, opacity: 1, ms: motion.longPressMs - motion.pressDelayMs };
+}
+
+/** Focus grows slightly on wide screens while animations are on (cards 5 %, controls 3 %); a held touch presses in, or
+ *  sinks (`sink`: see heldTo). The ring is not animated: it moves at once. */
+export function useLift(u: Ui, focused: boolean, pressed: boolean, grow = false, sink = false): unknown {
+  const held = heldTo(sink ? 'sink' : 'press', pressed, animation.on && !animation.reduced);
   return animation.useTo(
     {
-      scale: pressed ? 0.97 : focused && !u.stacked && animation.on ? (grow ? 1.05 : 1.03) : 1,
-      opacity: pressed ? 0.9 : 1,
+      scale: pressed ? held.scale : focused && !u.stacked && animation.on ? (grow ? 1.05 : 1.03) : 1,
+      opacity: held.opacity,
     },
-    pressed ? motion.pressMs : motion.fastMs,
+    held.ms,
   );
 }
 

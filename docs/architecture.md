@@ -13,7 +13,8 @@ packages/sources   One Source interface: Xtream, M3U, Stalker, Jellyfin, Stremio
 packages/catalog   Public catalogs: TMDB (bundled key, user override) or Cinemeta; user rows (TMDB, MDBList links);
                    skip segments (IntroDB, AniSkip through ARM); IMDb ratings.
 packages/platform  Keys, lifecycle, network, storage (kv + secrets), fetch, locale, speech, images, the device's
-                   `look` and chrome, the animation kit, brightness, launcher row, phone input. One entry per target.
+                   `look` and chrome, the animation kit, haptics, brightness, launcher row, phone input. One entry per
+                   target.
 ```
 
 Each package's `src/types.ts` is its contract. Packages are consumed as TypeScript source (no prebuild).
@@ -117,6 +118,22 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
   on Home's rows and the Library's grid: Watchlist, watched (films), Add to list, off Continue watching. Said once
   (`home-hold`). A dialog opened from another (the picker, Rename) stacks over it and they close together, so the
   focus goes back to the card.
+- **Held presses** (every `onLongPress`: card actions, Library covers, channels and categories, a Play order row's
+  lift) go through `ui/press.tsx`'s `Pressable`, as each device's apps do them (docs/platforms.md). iOS: the held view
+  sinks to 0.95 over the hold (`heldTo`; none with Animations off or reduced motion), then an impact haptic and the
+  menu; released early it comes back. Android: the bounded ripple, the `LONG_PRESS` haptic, the sheet. A browser's
+  right click (or menu key) is the long press. TVs: held OK or Menu, unchanged.
+  - **Haptics** (`platform.haptic`, phones and tablets only): expo-haptics, the Expo SDK's module. iOS: the system's
+    generators ('impact' medium, 'select'); Android only `performAndroidHapticsAsync` (the view's own feedback: no
+    VIBRATE permission, which app.config.js blocks; its Vibrator calls are never used). 'select' only for a switch, a
+    segmented choice and a dropped row. TV builds leave it out (app.config.js, `build-contents`); the DOM has none.
+  - **The menu is our sheet**, not iOS's own UIContextMenu (measured Dec 2026: `@react-native-menu/menu` 2.4.0 opens
+    one on a long press under Fabric; zeego and react-native-ios-context-menu sit on it or on an unmaintained
+    utilities package). A native menu declares its actions before the press, so every card would carry a native view
+    and subscribe to its title's state (slower rows), the actions that open a dialog (Add to list, Rename, a PIN) would
+    leave it, and it can be checked only on a device. Our sheet is the idiom's own (glass on iOS 26), dims what is
+    behind and has one code path for touch, remote and mouse. Missing against iOS: the lifted preview and the menu
+    beside the item.
 
 ## App
 
@@ -142,7 +159,7 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   `paletteOf()`; `theme.test.ts` checks contrast for every combination. A change swaps `color` in place and the app tree
   remounts once under a key (so `ScrollPage keep` restores offsets). The `media` palette keeps video surfaces dark.
 - **Motion**: one kit (CSS on the DOM, `Animated` with the native driver on native). Only opacity and transform, 300 ms
-  or less; off on `lowEnd` and with Animations off. Overlays (the layer) and toasts fade out in 150-200 ms; a leaving
+  or less (a held press's sink lasts its hold, 420 ms); off on `lowEnd` and with Animations off. Overlays (the layer) and toasts fade out in 150-200 ms; a leaving
   overlay takes no key, touch or focus (`LeavingContext`) and the focus goes back at once: nothing waits for an exit.
   Pages crossfade (shell/Stack.tsx: the old one stays 140 ms, not on top, fading out), except video routes,
   edge-swipe devices and two pages of one screen (they share focus keys; norigin keeps one component per key). On native a value already at its target is never set

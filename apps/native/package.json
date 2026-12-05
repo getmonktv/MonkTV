@@ -18,6 +18,7 @@
     "expo": "58.0.25",
     "expo-application": "58.1.2",
     "expo-build-properties": "58.0.12",
+    "expo-haptics": "58.0.8",
     "expo-navigation-bar": "58.0.4",
     "expo-secure-store": "58.0.3",
     "expo-speech-recognition": "58.0.2",

@@ -4,7 +4,7 @@
 // and each label is what assistive technology reads.
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
-import { Surface } from '../platform';
+import { Surface, platform } from '../platform';
 import { Icon, type IconName } from './Icon';
 import { MotionView, useTo } from './motion';
 import { FocusGroup, Focusable } from './press';
@@ -76,7 +76,9 @@ export function Segmented<T extends string>({
                 key={o.id}
                 {...(focusKey ? { focusKey: `${focusKey}-${o.id}` } : {})}
                 onPress={() => {
-                  if (!on) onChange(o.id);
+                  if (on) return;
+                  platform.haptic?.('select');
+                  onChange(o.id);
                 }}
                 role="tab"
                 checked={on}

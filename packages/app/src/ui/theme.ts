@@ -326,7 +326,7 @@ export function setTheme(choice: Partial<Choice>, { auto = following, force = fa
   theme.setState({ id: next.id, accent: next.accentId });
 }
 
-/** Durations (ms). Every transition is 300 ms or less; nothing waits for one. */
+/** Durations (ms). Every transition is 300 ms or less (a held press's sink lasts its hold); nothing waits for one. */
 export const motion = {
   /** Focus lift and grow, pressed out, rail labels, the segment pill. */
   fastMs: 140,

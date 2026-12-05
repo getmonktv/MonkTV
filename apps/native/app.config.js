@@ -14,9 +14,13 @@ const NAVY = '#182E5A';
 // react-native-video, its streams' engine: no second Media3 (expo-video pins another version), so Gradle never links it
 // (an Expo module: react-native.config.js cannot leave it out). @monktv/platform's Android module (the phone input's
 // server, the launcher's Watch Next row) is linked into TV builds only;
-// TV builds have no player gestures and no portrait lock, so no expo-brightness or expo-screen-orientation.
+// TV builds have no player gestures, no portrait lock and no haptics, so no expo-brightness, expo-screen-orientation or
+// expo-haptics.
 function withAndroidExcludes(config) {
-  const out = ['expo-video', ...(tv ? ['expo-brightness', 'expo-screen-orientation'] : ['@monktv/platform'])]
+  const out = [
+    'expo-video',
+    ...(tv ? ['expo-brightness', 'expo-screen-orientation', 'expo-haptics'] : ['@monktv/platform']),
+  ]
     .map((m) => `'${m}'`)
     .join(', ');
   return withSettingsGradle(config, (c) => {
@@ -28,12 +32,13 @@ function withAndroidExcludes(config) {
 }
 
 // Apple TV links no Liquid Glass (TV builds show none), nor what tvOS lacks: brightness, screen orientation, the Speech
-// framework (autolinking would skip these three with a warning). It plays trailers in expo-video, as iPhones do.
+// framework, haptics (autolinking would skip these four with a warning). It plays trailers in expo-video, as iPhones do.
 const APPLE_TV_EXCLUDES = [
   'expo-glass-effect',
   'expo-brightness',
   'expo-screen-orientation',
   'expo-speech-recognition',
+  'expo-haptics',
 ];
 function withAppleTVExcludes(config) {
   if (!tv) return config;

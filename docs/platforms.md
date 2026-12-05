@@ -129,7 +129,12 @@ These rules come from Apple's Human Interface Guidelines, read on 2026-12-05. `�
 **iOS / iPadOS**
 1. Native stack and tabs: the edge swipe and the iOS 26 content swipe go back, and the tab bar floats.
 2. The same long-press context menu on every card: a lifting preview, a dimmed background, short, destructive items last.
-3. Haptics only by meaning: selection for pickers and segments, a light impact as a menu or preview opens, success or error for results.
+   Done (Dec 2026): the held item sinks over the hold, an impact haptic, then our sheet over the dimmed page. Not done:
+   the lifted preview and the menu beside the item (iOS's own UIContextMenu was measured and not taken: see
+   architecture.md, Held presses).
+3. Haptics only by meaning: selection for pickers and segments, an impact as a menu or preview opens, success or error for results.
+   Done (`platform.haptic`, expo-haptics): medium impact as a held press opens options or lifts a row; selection for a
+   switch, a segmented choice and a dropped row. No notification kind yet.
 4. Sheets with medium and large detents, a grabber and swipe down to close; form sheets on iPad.
 5. Touch targets of 44 pt or more, text of 17 pt or more with Dynamic Type, Reduce Motion respected, and short springs (about 0.5 s, no bounce).
 6. Glass only on bars and controls over video, dimmed; never on cards.
@@ -245,6 +250,8 @@ M3 component rules come from Material 3. Its pages did not render for the resear
    - Edge-to-edge with insets.
    - 48 dp targets and a ripple on every pressable thing.
 2. **Long press.** `LONG_PRESS` haptic, then a bottom sheet on phones. On TV, a held OK or Menu opens a centred dialog.
+   Done: the bounded ripple, `LONG_PRESS` through `View.performHapticFeedback` (no VIBRATE permission), the sheet;
+   'select' is `CLOCK_TICK`. Tablets get the centred dialog, not an anchored menu.
 3. **Predictive back.** 90% / 110% scale on the curve (0.1, 0.1, 0, 1); a gesture dismisses sheets.
 4. **Motion.** M3 tokens only: emphasized decelerate to enter, emphasized accelerate to leave, 200–500 ms, and the 0.9 / 700 spring for sheets.
 5. **TV focus.** A 1.1 scale plus an outline or glow, never colour alone. Grids leave room for the growth.
@@ -407,6 +414,7 @@ No official documentation could be read; the store takes only partners' hosted H
    - Esc closes the top dialog, menu, search or full screen first, then acts as Back.
    - Backspace means Back only outside text fields.
 3. **Card menu**: right-click, Control‑click and the menu key open the same card dialog as a long press or a held OK. Every action in it is also on the title page.
+   Done: `contextmenu` on whatever takes a long press is that long press (`ui/press.tsx`).
 4. **Player keys**, inside the player only:
    - Space or K play and pause; ←/→ seek; J/L move 10 s; ↑/↓ change the volume.
    - M mutes; F or a double-click goes full screen; Esc leaves it.

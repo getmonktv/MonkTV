@@ -24,7 +24,7 @@ import {
 import { animation, platform } from '../platform';
 import { LeavingContext } from '../nav/keys';
 import { focusScrolls, keyRest, useShowFocus } from './keyRest';
-import { useLift } from './motion';
+import { heldTo, useLift } from './motion';
 import { glow, motion, usePalette, useUi, veil, type Ui } from './theme';
 
 export { FocusContext, doesFocusableExist, getCurrentFocusKey, setFocus, useFocusable };
@@ -60,25 +60,77 @@ const dropFocus = (e: { target?: unknown }): void => {
 
 /** Android phones draw the system's ripple under a finger (Material); presses by remote never do. */
 const RIPPLE = platform.look.idiom === 'material' && !platform.isTV;
+/** iPhone and iPad: what a finger holds for its options sinks first, as under iOS's context menus (heldTo). */
+export const SINKS = platform.look.idiom === 'apple' && !platform.isTV;
 
 export interface AppPressableProps extends PressableProps {
   ref?: unknown;
-  /** Where the device has one, the system's ripple: inside the box, or a circle around it (icons, tabs). */
+  /** Where the device has one, the system's ripple: inside the box, or a circle around it (icons, tabs). With
+   *  `onLongPress`, bounded unless set. */
   ripple?: 'bounded' | 'borderless';
+  /** False: the caller draws a held press itself, on this same view (Focusable). */
+  sink?: boolean;
 }
 
+type PressEvent = Parameters<NonNullable<PressableProps['onPress']>>[0];
+
 /** Never takes the system focus: remote focus is norigin's. Not a tab stop either (react-native-web gives a pressable
- *  tabindex 0 unless told otherwise). */
-export function Pressable({ ripple, ...props }: AppPressableProps): ReactElement {
+ *  tabindex 0 unless told otherwise). A long press (a finger held `motion.longPressMs`) is what the device's own apps
+ *  do: the system's haptic tap as it fires (iOS's context menu, Android's long press), on iOS after the held view sank
+ *  (`sink`), on Android under the ripple. A mouse's right click is the long press too (a browser). */
+export function Pressable({ ripple, sink = true, ...props }: AppPressableProps): ReactElement {
+  const long = props.onLongPress;
+  const rippled = ripple ?? (long ? 'bounded' : undefined);
+  const own = {
+    ...(rippled && RIPPLE
+      ? { android_ripple: { color: veil(0.12), borderless: rippled === 'borderless', foreground: true } }
+      : {}),
+    ...(long
+      ? {
+          onLongPress: (e: PressEvent) => {
+            platform.haptic?.('impact');
+            long(e);
+          },
+          delayLongPress: props.delayLongPress ?? motion.longPressMs,
+          // react-native-web: a touch's context menu is the long press already (it prevents the menu).
+          onContextMenu: (e: { defaultPrevented?: boolean; preventDefault?: () => void }) => {
+            if (e.defaultPrevented) return;
+            e.preventDefault?.();
+            long(e as unknown as PressEvent);
+          },
+        }
+      : {}),
+    focusable: false,
+    tabIndex: -1 as const,
+    onFocus: dropFocus,
+  };
+  if (long && sink && SINKS && typeof props.style !== 'function') return <Sinking {...props} {...own} />;
+  return <RNPressable {...(props as PressableProps)} {...own} />;
+}
+
+const AnimatedPressable = animation.animatable(RNPressable);
+
+/** A Pressable that sinks under a held finger (heldTo 'sink') and comes back once its long press fired. */
+function Sinking({ style, onPressIn, onPressOut, onLongPress, ...props }: PressableProps & { ref?: unknown }) {
+  const held = usePressed();
+  const to = heldTo('sink', held.pressed, animation.on && !animation.reduced);
+  const sunk = animation.useTo({ scale: to.scale }, to.ms);
   return (
-    <RNPressable
+    <AnimatedPressable
       {...(props as PressableProps)}
-      {...(ripple && RIPPLE
-        ? { android_ripple: { color: veil(0.12), borderless: ripple === 'borderless', foreground: true } }
-        : {})}
-      focusable={false}
-      tabIndex={-1}
-      onFocus={dropFocus}
+      onPressIn={(e) => {
+        held.onPressIn();
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        held.onPressOut();
+        onPressOut?.(e);
+      }}
+      onLongPress={(e) => {
+        held.onPressOut();
+        onLongPress?.(e);
+      }}
+      style={[style as StyleProp<ViewStyle>, sunk as ViewStyle]}
     />
   );
 }
@@ -302,7 +354,10 @@ export function Focusable({
 }: FocusableProps): ReactElement {
   const u = useUi();
   const { ref, focused, focusKey, pressed, press: onPress, onPressIn, onPressOut } = usePress(press);
-  const moved = useLift(u, lift && focused, lift && pressed) as ViewStyle;
+  const long = press.onLongPress;
+  // It sinks itself: the Pressable must not animate the view this one does.
+  const sinks = SINKS && !!long;
+  const moved = useLift(u, lift && focused, (lift || sinks) && pressed, false, sinks) as ViewStyle;
   // A TV's pointer (LG's Magic Remote, a mouse): hovering moves the remote's focus there (docs/platforms.md).
   const hover = useCallback(() => {
     onHoverIn?.();
@@ -314,8 +369,16 @@ export function Focusable({
       onPress={onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
-      // A held touch is the held OK's twin.
-      {...(press.onLongPress ? { onLongPress: press.onLongPress, delayLongPress: motion.longPressMs } : {})}
+      sink={false}
+      // A held touch is the held OK's twin; a sunk view comes back as it fires.
+      {...(long
+        ? {
+            onLongPress: () => {
+              onPressOut();
+              long();
+            },
+          }
+        : {})}
       onHoverIn={hover}
       accessibilityRole={role}
       accessibilityLabel={label}

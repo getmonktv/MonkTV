@@ -123,7 +123,9 @@ export function ReorderList<T>(p: ReorderListProps<T>): ReactElement {
         stopEdge();
         set(undefined);
         const item = ref.current.items[k.from];
-        if (k.at !== k.from && item !== undefined) ref.current.onMove(item, k.at);
+        if (k.at === k.from || item === undefined) return;
+        platform.haptic?.('select');
+        ref.current.onMove(item, k.at);
       },
       dragStart(pos) {
         if (!c.carry) c.lift(pos);

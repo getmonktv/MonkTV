@@ -184,6 +184,7 @@ export const platform = {
   useGestures: touch ? (require('../gestures') as typeof import('../gestures')).useGestures : undefined,
   useDragX: touch ? (require('../gestures') as typeof import('../gestures')).useDragX : undefined,
   useDragY: touch ? (require('../gestures') as typeof import('../gestures')).useDragY : undefined,
+  haptic: touch ? (require('./haptic') as typeof import('./haptic')).haptic : undefined,
   brightness: touch ? (require('./brightness') as typeof import('./brightness')).brightness : undefined,
   setAppearance(a: Appearance) {
     appearance = a;

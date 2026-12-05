@@ -8,6 +8,8 @@ const MOVE = Easing.bezier(0.2, 0, 0, 1);
 const ENTER = Easing.bezier(0.05, 0.7, 0.1, 1);
 const OUT = Easing.out(Easing.cubic);
 const MAX_MS = 300;
+/** `useTo` only: a held press sinks for the whole hold (the app's `motion.longPressMs`). */
+const HOLD_MS = 500;
 const SETTLE_MS = 200;
 const KEYS = ['opacity', 'x', 'y', 'scale'] as const;
 type K = (typeof KEYS)[number];
@@ -22,8 +24,14 @@ function styleOf(v: Values): Record<string, unknown> {
     out.transform = [{ translateX: v.x ?? 0 }, { translateY: v.y ?? 0 }, { scale: v.scale ?? 1 }];
   return out;
 }
-const timing = (v: Animated.Value, toValue: number, duration: number, easing: (t: number) => number, delay = 0) =>
-  Animated.timing(v, { toValue, duration: Math.min(duration, MAX_MS), easing, delay, useNativeDriver: true });
+const timing = (
+  v: Animated.Value,
+  toValue: number,
+  duration: number,
+  easing: (t: number) => number,
+  delay = 0,
+  max = MAX_MS,
+) => Animated.timing(v, { toValue, duration: Math.min(duration, max), easing, delay, useNativeDriver: true });
 
 export function createAnimation(lowEnd: boolean): AnimationKit {
   let off = false;
@@ -88,7 +96,7 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
             v.setValue(target);
             cur.at[k] = target;
           } else {
-            runs.push(timing(v, target, ms, MOVE));
+            runs.push(timing(v, target, ms, MOVE, 0, HOLD_MS));
             // Somewhere on the way until it ends: stopped half way, the next effect takes it on.
             delete cur.at[k];
             moving.push([k, target]);

@@ -60,12 +60,15 @@ const PHONE_INPUT = [
 const LAUNCHER = [['launcher Watch Next', /monktv:\/\/title\//]];
 // The player's gestures set the brightness on phones and tablets; TV builds carry neither (platform's native entry).
 const GESTURES = [['expo-brightness', /ExpoBrightness/]];
+// Haptics (platform.haptic): phones and tablets only, as the gestures.
+const HAPTICS = [['expo-haptics', /ExpoHaptics/]];
 const NATIVE_ONLY = [
   ...PHONE_INPUT,
   ...NATIVE_MARK,
   ...TRAILERS,
   ...LAUNCHER,
   ...GESTURES,
+  ...HAPTICS,
   ['expo-video', /ExpoVideo/],
   ['Animated (native kit)', /createAnimatedComponent|useNativeDriver/],
   ['expo-glass-effect', /ExpoGlassEffect/],
@@ -123,7 +126,8 @@ for (const t of Object.keys(MARK)) {
 
 // The native bundles (apps/native: pnpm native:export): no web engines, no DOM storage, no TV web APIs. Every one
 // carries the trailer extraction and none the WebView (only store builds have it); Apple TV's trailers play in
-// expo-video. Only Android TV types forms on a phone and publishes to the launcher's Watch Next row.
+// expo-video. Only phones and tablets carry the player's gestures and haptics. Only Android TV types forms on a phone
+// and publishes to the launcher's Watch Next row.
 const NATIVE_DIST = resolve(root, 'apps/native/dist');
 const NATIVE_DENY = [
   ['hls.js', /hls\.js/],
@@ -160,14 +164,14 @@ if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
     const tvos = name === 'tvos';
     const own = [
       ...(tvos ? NATIVE_MARK.filter((m) => !SPEECH.includes(m)) : NATIVE_MARK),
-      ...(tv ? [...PHONE_INPUT, ...LAUNCHER, ...EXTRACT] : tvos ? EXTRACT : [...EXTRACT, ...GESTURES]),
+      ...(tv ? [...PHONE_INPUT, ...LAUNCHER, ...EXTRACT] : tvos ? EXTRACT : [...EXTRACT, ...GESTURES, ...HAPTICS]),
       ...(name === 'ios' ? APPLE : tvos ? APPLE.filter(([l]) => l === 'expo-video') : []),
     ];
     const deny = [
       ...NATIVE_DENY,
       ...(name === 'ios' ? [] : tvos ? APPLE.filter(([l]) => l !== 'expo-video') : APPLE),
       ...WEBVIEW,
-      ...(tv || tvos ? GESTURES : []),
+      ...(tv || tvos ? [...GESTURES, ...HAPTICS] : []),
       ...(tv ? [] : [...PHONE_INPUT, ...LAUNCHER]),
       ...(tvos ? SPEECH : []),
     ];

@@ -2,6 +2,7 @@
 // an icon, a name (and a note), then a value, a switch, a check or a chevron (it opens a page). Settings, choice lists and the player's audio and subtitle sheet use it. Also the on/off Switch it draws.
 import { memo, type ReactElement } from 'react';
 import { Switch as RNSwitch, View } from 'react-native';
+import { platform } from '../platform';
 import { Icon, type IconName } from './Icon';
 import { MotionView, useTo } from './motion';
 import { Focusable } from './press';
@@ -132,6 +133,14 @@ export interface LineProps {
   testID?: string;
 }
 
+/** A switch's press: the system's selection tick, then the change. */
+const toggled =
+  (onPress: () => void): (() => void) =>
+  () => {
+    platform.haptic?.('select');
+    onPress();
+  };
+
 export const Line = memo(function Line({
   label,
   note,
@@ -151,7 +160,8 @@ export const Line = memo(function Line({
   const a11y = checked !== undefined ? `${label}` : value ? `${label}: ${value}` : label;
   return (
     <Focusable
-      onPress={onPress}
+      // A switch ticks as it turns, as the system's own do.
+      onPress={checked === undefined ? onPress : toggled(onPress)}
       ringRadius={u.radius.panel}
       ripple="bounded"
       lift={false}

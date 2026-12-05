@@ -8,6 +8,8 @@ import type { AnimationKit, MotionValues } from '../types';
 const MOVE = 'cubic-bezier(0.2, 0, 0, 1)';
 const ENTER = 'cubic-bezier(0.05, 0.7, 0.1, 1)';
 const MAX_MS = 300;
+/** `useTo` only: a held press sinks for the whole hold (the app's `motion.longPressMs`). */
+const HOLD_MS = 500;
 
 const frame = (v: MotionValues, moves: boolean): Record<string, unknown> => ({
   opacity: v.opacity ?? 1,
@@ -48,7 +50,7 @@ export function createAnimation(lowEnd: boolean): AnimationKit {
       return {
         ...rest,
         transitionProperty: reduced() ? 'opacity' : 'opacity, transform',
-        transitionDuration: `${Math.min(ms, MAX_MS)}ms`,
+        transitionDuration: `${Math.min(ms, HOLD_MS)}ms`,
         transitionTimingFunction: MOVE,
       };
     },

@@ -18,7 +18,7 @@ import { Logo } from './Logo';
 import { MotionView, useFrom, useLift } from './motion';
 import { Watched } from './Poster';
 import { Progress } from './Progress';
-import { Pressable, Ring, usePress } from './press';
+import { Pressable, Ring, SINKS, usePress } from './press';
 import { OnMedia, color, media, motion, scrim, themed, useUi, veil, type Ui } from './theme';
 import { Text } from './Text';
 
@@ -163,7 +163,8 @@ export const Card = memo(function Card({
     onPress,
     ...(onLongPress ? { onLongPress } : {}),
   });
-  const moved = useLift(u, focused, pressed, true);
+  // Held for its actions on iOS, the whole card sinks (its Pressable): the art does not press in as well.
+  const moved = useLift(u, focused, pressed && !(SINKS && onLongPress), true);
   // Opens once the keys rest on it (a held key opens nothing), closes with the focus.
   const [rested, setRested] = useState(false);
   const large = shape === 'card';
