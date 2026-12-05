@@ -988,6 +988,11 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
               </Text>
               <Icon name={drawer ? 'chevron-left' : 'chevron-right'} size={u.px(28)} color={color.ash} />
             </Pressable>
+          ) : !drawer ? (
+            // A TV with the drawer closed still says which category the guide shows (ARVIO's category title).
+            <Text variant="heading" numberOfLines={1} style={{ paddingVertical: u.px(8) }} testID="tv-category-title">
+              {label}
+            </Text>
           ) : null}
           {grid}
         </View>

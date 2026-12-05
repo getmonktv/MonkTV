@@ -206,6 +206,26 @@ export const GuideRow = memo(function GuideRow({
           archive={t.archive}
         />,
       );
+      // A hole of 5 minutes or more before the next programme: a muted filler, as ARVIO's guide (never focused).
+      const next = progs[j + 1];
+      if (next && next.start - p.end >= GAP_S)
+        cells.push(
+          <Cell
+            key={`gap-${p.end}`}
+            p={{ start: p.end, end: next.start, title: '' }}
+            store={ctx.store}
+            from={from}
+            pps={ctx.pps}
+            on={false}
+            when="next"
+            keep={false}
+            progress={0}
+            pos={pos}
+            lang={lang}
+            archive={t.archive}
+            filler
+          />,
+        );
     }
   }
   const chOn = on && zone === 'ch';
@@ -370,6 +390,9 @@ const cellFill = themed((u) => ({
 /** One programme, cut to the window: its title at the top, its times at the bottom when there is room, the one on air
  *  on a lighter fill with how much has played along its bottom, past ones that are not kept faded, kept ones with an
  *  archive badge (ARVIO's ChannelProgrammeCanvas). A sliver too narrow for a word shows no title. */
+/** Holes in a row's guide this long or longer get a filler cell. */
+const GAP_S = 5 * 60;
+
 const Cell = memo(function Cell({
   p,
   store,
@@ -382,8 +405,11 @@ const Cell = memo(function Cell({
   pos,
   lang,
   archive,
+  filler,
 }: {
   p: Programme;
+  /** A hole between two programmes: muted, no text. */
+  filler?: boolean;
   store: GridStore;
   /** The span's start: where the row's strip begins. */
   from: number;
@@ -407,7 +433,10 @@ const Cell = memo(function Cell({
   const badge = keep && px >= (u.stacked ? 120 : u.px(300));
   const faded = when === 'past' && !keep && !on;
   return (
-    <View style={[cellBox(u), { left: (l - from) * pps, width: px }]} testID={`tv-cell-${pos}-${p.start}`}>
+    <View
+      style={[cellBox(u), { left: (l - from) * pps, width: px }]}
+      testID={filler ? `tv-gap-${pos}-${p.start}` : `tv-cell-${pos}-${p.start}`}
+    >
       <View
         style={[
           cellFill(u),
@@ -415,7 +444,7 @@ const Cell = memo(function Cell({
             justifyContent: timed && !u.stacked ? 'space-between' : 'center',
             paddingTop: timed && !u.stacked ? u.px(4) : 0,
             paddingBottom: timed && !u.stacked ? u.px(10) : 0,
-            backgroundColor: on ? color.bone : when === 'now' ? veil(0.1) : veil(0.05),
+            backgroundColor: on ? color.bone : filler ? veil(0.02) : when === 'now' ? veil(0.1) : veil(0.05),
             opacity: faded ? 0.55 : 1,
           },
         ]}
