@@ -2,14 +2,13 @@
 // catalog rows), each opening a page of what it streams there; Settings › Home moves or hides the row. Silent, against
 // the mock (helpers.ts).
 import { expect, test, type Page } from '@playwright/test';
-import { focusedTestId, mock, openApp, press, shot } from './helpers';
+import { focusedTestId, mock, openApp, openSettings, press, shot } from './helpers';
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } as const;
 
 /** Settings › Home (a phone: its page; a TV: the pane). */
 async function openHomeRows(page: Page): Promise<void> {
-  await page.getByTestId('menu-settings').click();
-  await expect(page.getByTestId('settings-root')).toBeVisible();
+  await openSettings(page);
   const go = page.getByTestId('settings-go-home');
   if (await go.count()) await go.click();
   else await page.getByTestId('settings-tab-home').click();

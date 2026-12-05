@@ -29,6 +29,9 @@ import { glow, motion, usePalette, useUi, veil, type Ui } from './theme';
 
 export { FocusContext, doesFocusableExist, getCurrentFocusKey, setFocus, useFocusable };
 
+/** Focus keys of controls in a page or an overlay that is fading out: nothing gives the focus back to them. */
+export const leavingFocus = new Set<string>();
+
 /** A host node (React Native's measure API). */
 export interface Measurable {
   measureLayout(
@@ -189,6 +192,11 @@ export function usePress(o: PressOptions) {
   if (o.focusKey) cfg.focusKey = o.focusKey;
   const f = useFocusable(cfg);
   host.current = f.ref;
+  useEffect(() => {
+    if (!leaving) return undefined;
+    leavingFocus.add(f.focusKey);
+    return () => void leavingFocus.delete(f.focusKey);
+  }, [leaving, f.focusKey]);
   /** A click or a tap. It does not move the remote's focus: that would scroll its target away from the pointer. */
   const press = useCallback(() => latest.current.onPress?.(), []);
   const show = useShowFocus();

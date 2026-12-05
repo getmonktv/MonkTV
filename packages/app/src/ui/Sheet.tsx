@@ -23,7 +23,7 @@ import { shellStrings } from '../shell/strings';
 import { IconButton } from './IconButton';
 import { Portal } from './Layer';
 import { MotionView, sheetEnd, useFrom } from './motion';
-import { Pressable } from './press';
+import { Pressable, leavingFocus } from './press';
 import { dim, motion, panelLight, scheme, themed, useChrome, useUi, veil } from './theme';
 import { Text } from './Text';
 import { ScrollPage } from './ScrollPage';
@@ -86,7 +86,7 @@ function useOverlayFocus(p: OverlayProps) {
   const restore = useCallback(() => {
     const to = before.current;
     before.current = undefined;
-    if (to && doesFocusableExist(to)) void setFocus(to);
+    if (to && doesFocusableExist(to) && !leavingFocus.has(to)) void setFocus(to);
   }, []);
   useEffect(() => {
     before.current = getCurrentFocusKey();
