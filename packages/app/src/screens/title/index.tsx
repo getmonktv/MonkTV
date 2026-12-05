@@ -3,7 +3,7 @@
 // One page that scrolls: the media box (backdrop, or the trailer), the header, seasons and episodes, cast, more like
 // this. Nothing is ever drawn over the box: on touch, Back sits in a bar above the page. Episode rows are fixed-height
 // and windowed.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type HostInstance, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 import type { Catalog, Episode, Title, TitleDetail } from '@monktv/catalog';
 import { Trailer, trailers, type TrailerEnd } from '@monktv/player';
@@ -122,7 +122,8 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const catalog = useCatalog();
   const id = typeof params.id === 'string' ? params.id : '';
   const entries = useUser((s) => s.entries);
-  const box = heroBox(u, frame);
+  // One object per frame: the memoized header takes it.
+  const box = useMemo(() => heroBox(u, frame), [u, frame]);
 
   // ── The title: a snapshot the user data kept is the first paint; the catalog's detail follows ──
   const [detail, setDetail] = useState<TitleDetail | undefined>(() =>
@@ -519,6 +520,15 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
       </View>
     );
 
+  // One array while the detail stays (the cast row is memoized); a hook, so above the guard.
+  const cast = useMemo(
+    () =>
+      (detail?.cast ?? []).slice(
+        0,
+        u.stacked ? 15 : Math.max(1, Math.floor((u.width - frame.rail - u.gutter * 2) / (castWidth(u) + u.gap))),
+      ),
+    [detail?.cast, u, frame.rail],
+  );
   if (!base) {
     return (
       <View style={{ flex: 1 }} testID="screen-title">
@@ -560,10 +570,6 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
       : resume
         ? t.continue
         : t.play;
-  const cast = (detail?.cast ?? []).slice(
-    0,
-    u.stacked ? 15 : Math.max(1, Math.floor((u.width - frame.rail - u.gutter * 2) / (castWidth(u) + u.gap))),
-  );
   const castLoading = !detail && !failed;
   // A cast that replaced its skeleton fades in.
   if (castLoading) castWaited.current = true;
@@ -784,8 +790,8 @@ function HeaderSkeleton({ frame, box }: { frame: Frame; box: HeroBox }): ReactEl
 const castWidth = (u: Ui): number => (u.stacked ? 84 : u.px(150));
 
 /** The cast row; while the detail loads, circles and name bars in the same places. Not focusable (there is no person
- *  page), so the remote skips it. */
-function Cast({
+ *  page), so the remote skips it. Memoized: the page renders again as it scrolls (its image window). */
+const Cast = memo(function Cast({
   u,
   t,
   cast,
@@ -876,4 +882,4 @@ function Cast({
       )}
     </>
   );
-}
+});
