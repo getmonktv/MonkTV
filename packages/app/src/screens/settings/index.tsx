@@ -223,7 +223,9 @@ function PhoneRoot({
   const values: Record<CategoryId, { text: string; tone: 'ash' | 'ember' } | undefined> = {
     sources: src,
     home: {
-      text: (own ? t.homeValueOwn : t.homeValue).replace('{n}', String(rows.length)).replace('{k}', String(own)),
+      text: (own ? t.homeValueOwn : t.homeValue)
+        .replace('{n}', String(rows.filter((r) => !r.hidden).length))
+        .replace('{k}', String(own)),
       tone: 'ash',
     },
     accounts: { text: linked || t.accountsNone, tone: 'ash' },

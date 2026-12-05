@@ -60,6 +60,7 @@ import {
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { useHintToast } from '../../shell/hints';
+import { useAddonRows } from './addons';
 import { openSettings } from '../../shell/sections';
 import { shellStrings } from '../../shell/strings';
 import { About, Billboard, BillboardArt } from './Billboard';
@@ -162,12 +163,14 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     return out;
   }, [catalog, home.custom]);
   const extra = useMemo(() => [...custom.values()], [custom]);
+  const addonRows = useAddonRows();
+  const addons = useMemo(() => new Map(addonRows.map((r) => [r.id, r])), [addonRows]);
   const order = useMemo(() => {
     const hidden = home.hidden ?? [];
-    return homeOrder(builtInRows(catalog), home.custom ?? [], home.order).filter(
+    return homeOrder(builtInRows(catalog).concat([...addons.keys()]), home.custom ?? [], home.order).filter(
       (e) => e.custom || hidden.indexOf(e.id) < 0,
     );
-  }, [catalog, home]);
+  }, [catalog, addons, home]);
 
   // ── Streaming services (as ARVIO's Services rail), asked once per catalog ──
   const [services, setServices] = useState(() => ({ catalog, list: servicesOf.get(catalog) }));
@@ -346,7 +349,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
           });
         continue;
       }
-      const row = e.custom ? custom.get(e.id) : builtIn.get(e.id);
+      const row = e.custom ? custom.get(e.id) : (builtIn.get(e.id) ?? addons.get(e.id));
       if (!row) continue;
       const d = data[row.id];
       if (d && d.done && !d.titles.length) continue;
@@ -388,7 +391,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       });
     }
     return out;
-  }, [order, contItems, favItems, mineItems, serviceItems, builtIn, custom, data, lang, t, large]);
+  }, [order, contItems, favItems, mineItems, serviceItems, builtIn, addons, custom, data, lang, t, large]);
   const failed =
     builtIn.size > 0 &&
     [...builtIn.values()].every((r) => {

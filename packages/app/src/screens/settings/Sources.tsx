@@ -576,6 +576,16 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           {entry.offers?.configurable ? (
             <Line label={t.setUp} chevron focusKey="src-setup" testID="src-setup" onPress={() => setOverlay('setup')} />
           ) : null}
+          {entry.offers?.rows ? (
+            <Line
+              label={t.homeRows}
+              value={String(entry.offers.rows)}
+              chevron
+              focusKey="src-rows"
+              testID="src-rows"
+              onPress={() => go({ page: 'home' }, 'src-rows')}
+            />
+          ) : null}
           {source?.update ? (
             <Line
               label={t.update}

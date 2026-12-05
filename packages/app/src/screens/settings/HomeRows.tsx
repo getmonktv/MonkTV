@@ -51,6 +51,7 @@ import {
   type Years,
 } from '../home/model';
 import { Actions, ChoiceSheet, Section, after, type ChoiceOption } from './controls';
+import { useAddonRows } from '../home/addons';
 import type { Go } from './Sources';
 import type { RowLang, SettingsStrings } from './strings';
 
@@ -61,11 +62,13 @@ interface HomeRow {
   hidden: boolean;
 }
 
-/** Every Home row, in the user's order: its id, its name and whether it is one of the user's own. */
+/** Every Home row (built-in, the add-ons' lists, the user's own), in the user's order: its id, its name, whether it is
+ *  one of the user's own and whether it is hidden. */
 export function useHomeRows(): HomeRow[] {
   const lang = useLang();
   const catalog = useCatalog();
   const home = useSettings((s) => s.home);
+  const addons = useAddonRows();
   return useMemo(() => {
     const h = homeStrings[lang];
     const rows = catalog.rows();
@@ -75,15 +78,15 @@ export function useHomeRows(): HomeRow[] {
       ['favs', h.favouriteChannels],
       [SERVICES_ROW, h.services],
     ]);
-    for (const r of rows) names.set(r.id, rowTitle(r, lang));
+    for (const r of rows.concat(addons)) names.set(r.id, rowTitle(r, lang));
     const hidden = home.hidden ?? [];
-    return homeOrder(builtInRows(catalog), home.custom ?? [], home.order).map((e) => ({
+    return homeOrder(builtInRows(catalog).concat(addons.map((r) => r.id)), home.custom ?? [], home.order).map((e) => ({
       id: e.id,
       name: e.custom ? e.custom.name : names.get(e.id)!,
       custom: !!e.custom,
       hidden: hidden.indexOf(e.id) >= 0,
     }));
-  }, [lang, catalog, home]);
+  }, [lang, catalog, home, addons]);
 }
 
 const saveHome = (patch: Partial<HomePrefs>): void => {
@@ -122,6 +125,7 @@ export function HomeRowsBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEl
     saveHome({
       custom: (home.custom ?? []).filter((c) => c.id !== r.id),
       ...(home.order ? { order: home.order.filter((x) => x !== r.id) } : {}),
+      ...(home.hidden ? { hidden: home.hidden.filter((x) => x !== r.id) } : {}),
     });
     after(() => void setFocus('settings-home-add'));
   };

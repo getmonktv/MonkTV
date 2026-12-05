@@ -5,6 +5,7 @@
 // skeleton, the launch screen, and a first run's Get started card (taps and keys). Offline against the mocks.
 import { expect, test, type Page } from '@playwright/test';
 import {
+  addSource,
   focusedTestId,
   getKv,
   holdOk,
@@ -169,6 +170,33 @@ test.describe('phone', () => {
     await page.getByTestId('menu-home').click();
     await expect(page.getByTestId('card-home-trending-0')).toBeVisible();
     expect((await homeRows(page))[0]).toBe('trending');
+  });
+
+  test("H12. @phone an add-on's lists are Home rows named after it; any row can be hidden", async ({ page }) => {
+    await openApp(page);
+    await addSource(page, `${process.env.MONKTV_E2E_STREMIO!}/catalog/manifest.json`);
+    await expect(page.getByText('Added to Extras · 1 Home row')).toBeVisible({ timeout: 30_000 });
+    await openHomeRows(page);
+    await rowLine(page, 'All · Mock catalog').click();
+    await page.getByTestId('home-top').click();
+    await expect(page.getByTestId('home-row-0')).toContainText('All · Mock catalog');
+    // A built-in row hidden: dimmed here, gone from Home.
+    await rowLine(page, 'Trending').first().click();
+    await page.getByTestId('home-hide').click();
+    await expect(rowLine(page, 'Trending').first()).toContainText('Hidden');
+    await shot(page, 'H12-rows-hidden');
+    await page.getByTestId('menu-home').click();
+    const first = (await homeRows(page))[0]!;
+    expect(first).toMatch(/^addon:src_\w+:movie\/all films\/è$/);
+    expect(await homeRows(page)).not.toContain('trending');
+    const row = page.getByTestId(`row-${first}`);
+    await expect(row).toContainText('All · Mock catalog');
+    await expect(row.locator('[data-testid$="-0"]').first()).toBeVisible();
+    await shot(page, 'H12-home-addon-row');
+    // A title of the list opens like any other.
+    await row.locator('[data-testid^="card-home-"]').first().click();
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await expect(page.getByTestId('screen-title')).toContainText('Mock Film 1');
   });
 
   test('H2. @phone a row of filters: preview, add after Continue watching, edit, remove', async ({ page }) => {
