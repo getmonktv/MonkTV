@@ -20,9 +20,11 @@ APK=app/build/outputs/apk/release/app-release.apk
 # Only Android's engine: no web engines, mpv, expo-video or test switches in it; no trailer extraction with
 # MONKTV_TRAILER_EMBED=1; no WebView in the TV build (its trailers are extracted, or none in a store build).
 python3 -I - "$APK" <<'PY'
-import os, sys, zipfile
+import os, re, sys, zipfile
 z = zipfile.ZipFile(sys.argv[1]); js = z.read('assets/index.android.bundle'); names = z.namelist()
-bad = [b.decode() for b in (b'hls.js', b'mpegts', b'react-native-web', b'ExpoVideo', b'EXPO_PUBLIC_MONKTV') if b in js]
+# Not react-native-webview: apps/native's package.json is in the bundle for its version.
+bad = [b.decode() for b in (b'hls.js', b'mpegts', b'ExpoVideo', b'EXPO_PUBLIC_MONKTV') if b in js]
+bad += ['react-native-web'] if re.search(rb'react-native-web(?!view)', js) else []
 mpv = any('libmpv' in n or 'cacert' in n for n in names)
 direct = b'youtubei/v1/player' in js
 trailers = 'extracted' if direct else 'YouTube player only' if b'RNCWebView' in js else 'none'

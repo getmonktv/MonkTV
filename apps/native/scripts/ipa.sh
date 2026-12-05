@@ -21,9 +21,11 @@ echo "built: $(du -sh "$APP" | cut -f1), $(lipo -archs "$APP/MonkTV")"
 # Only the iOS engine (mpv, with its root certificates): no react-native-video, web engines or test switches; no
 # trailer extraction with MONKTV_TRAILER_EMBED=1.
 python3 -I - "$APP" <<'PY'
-import os, sys
+import os, re, sys
 js = open(os.path.join(sys.argv[1], 'main.jsbundle'), 'rb').read()
-bad = [b.decode() for b in (b'hls.js', b'mpegts', b'react-native-web', b'EXPO_PUBLIC_MONKTV') if b in js]
+# Not react-native-webview: apps/native's package.json is in the bundle for its version.
+bad = [b.decode() for b in (b'hls.js', b'mpegts', b'EXPO_PUBLIC_MONKTV') if b in js]
+bad += ['react-native-web'] if re.search(rb'react-native-web(?!view)', js) else []
 walk = list(os.walk(sys.argv[1]))
 pem = sum(f == 'cacert.pem' for _, _, fs in walk for f in fs)
 video = any('RCTVideo' in d for d, _, _ in walk)
