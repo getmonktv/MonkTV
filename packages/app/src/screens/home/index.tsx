@@ -263,8 +263,9 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   );
 
   // ── Blocks ──
-  const cards = useRef(new WeakMap<Title[], CardItem[]>());
-  const bigCards = useRef(new WeakMap<Title[], CardItem[]>());
+  // Per row's titles and the watched set: a row's cards keep their identity until either changes.
+  const cards = useRef(new WeakMap<Title[], { seen: Set<string>; items: CardItem[] }>());
+  const bigCards = useRef(new WeakMap<Title[], { seen: Set<string>; items: CardItem[] }>());
   const contItems = useMemo(
     () =>
       cont.map((e): CardItem => {
@@ -296,15 +297,26 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       }),
     [favs, t],
   );
+  // Films the user watched (their tick), by a key that changes only when the set does.
+  const seenKey = useMemo(
+    () =>
+      Object.keys(entries)
+        .filter((k) => entries[k]!.watched && entries[k]!.title?.type === 'movie' && k === entries[k]!.title!.id)
+        .sort()
+        .join(' '),
+    [entries],
+  );
+  const watchedSet = useMemo(() => new Set(seenKey ? seenKey.split(' ') : []), [seenKey]);
   const mineItems = useMemo(
     () =>
       mine.map((x): CardItem => {
         const item: CardItem = { id: x.id, title: x.name };
+        if (watchedSet.has(x.id)) item.watched = true;
         if (x.poster) item.image = x.poster;
         if (large && x.backdrop) item.backdrop = x.backdrop;
         return item;
       }),
-    [mine, large],
+    [mine, large, watchedSet],
   );
   const blocks = useMemo(() => {
     const out: Block[] = [];
@@ -357,17 +369,20 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       let items: CardItem[] | undefined;
       if (d) {
         const made = large ? bigCards.current : cards.current;
-        items = made.get(d.titles);
+        const kept = made.get(d.titles);
+        items = kept && kept.seen === watchedSet ? kept.items : undefined;
         if (!items) {
           items = d.titles.map((x): CardItem => {
             if (large) {
               const item: CardItem = { id: x.id, title: x.name };
               if (x.poster) item.image = x.poster;
               if (x.backdrop) item.backdrop = x.backdrop;
+              if (watchedSet.has(x.id)) item.watched = true;
               return item;
             }
             const image = shape === 'wide' ? (x.backdrop ?? x.poster) : x.poster;
             const item: CardItem = { id: x.id, title: x.name };
+            if (watchedSet.has(x.id)) item.watched = true;
             if (image) item.image = image;
             if (shape === 'wide' && x.genres?.[0]) item.sub = genreName(x.genres[0], lang);
             // What an opened TV poster shows.
@@ -377,7 +392,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
             }
             return item;
           });
-          made.set(d.titles, items);
+          made.set(d.titles, { seen: watchedSet, items });
         }
       }
       out.push({
@@ -390,7 +405,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
       });
     }
     return out;
-  }, [order, contItems, favItems, mineItems, serviceItems, builtIn, addons, custom, data, lang, t, large]);
+  }, [order, contItems, favItems, mineItems, serviceItems, builtIn, addons, custom, data, lang, t, large, watchedSet]);
   const failed =
     builtIn.size > 0 &&
     [...builtIn.values()].every((r) => {

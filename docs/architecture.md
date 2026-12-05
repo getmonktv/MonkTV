@@ -78,7 +78,7 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
   `<key>:<id>`. A new device or profile starts with the guided setup (`screens/settings/Setup.tsx`, `Profile.setup`).
 - **User state** is keyed by title or episode (`tmdb:movie:603`, `tmdb:tv:1399:2:5`) or channel (`live:<source>:<id>`),
   with a small title snapshot so Home renders without catalog requests. A watched episode keeps the one after it
-  (`next`), looked up once; Continue watching shows it once its air date has come.
+  (`next`), looked up once; Continue watching shows it once its air date has come. A watched film has a tick on its cards (Home, Library).
 - **Accounts** (Trakt, SIMKL; shown only when the build has their keys): device-code login, tokens per profile in
   secrets. A sync first asks what moved (`last_activities` / `activities`) and stops if nothing did; SIMKL is read
   incrementally (`date_from`), never whole libraries. Three-way merge against the last synced state; the Watchlist

@@ -320,9 +320,16 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   const newList = useCallback(() => openSettings({ page: 'row' }), []);
   const renderPoster = useCallback(
     ({ item, focused }: GridCellArgs<Title>) => (
-      <Poster name={item.name} image={item.poster} focused={focused} width={posters.cell} height={posterH} />
+      <Poster
+        name={item.name}
+        image={item.poster}
+        focused={focused}
+        width={posters.cell}
+        height={posterH}
+        watched={item.type === 'movie' && !!entries[item.id]?.watched}
+      />
     ),
-    [posters.cell, posterH],
+    [posters.cell, posterH, entries],
   );
   const renderCover = useCallback(
     ({ item, focused }: GridCellArgs<UserList>) => (

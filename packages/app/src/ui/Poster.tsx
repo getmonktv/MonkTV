@@ -3,11 +3,37 @@
 // the art (captions).
 import { memo, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { Icon } from './Icon';
 import { Img } from './Image';
 import { MotionView, useLift } from './motion';
 import { Ring } from './press';
-import { OnMedia, color, scrim, useUi } from './theme';
+import { OnMedia, color, scrim, useUi, type Ui } from './theme';
 import { Text } from './Text';
+
+/** A watched title's mark, as ARVIO's: a small accent tick at the art's bottom right. Inside the art's box. */
+export const Watched = memo(function Watched({ u }: { u: Ui }): ReactElement {
+  const s = u.stacked ? 20 : u.px(36);
+  const pad = u.stacked ? 6 : u.px(12);
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        right: pad,
+        bottom: pad,
+        width: s,
+        height: s,
+        borderRadius: s / 2,
+        backgroundColor: color.accent,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+      accessibilityLabel="✓"
+      testID="watched"
+    >
+      <Icon name="check" size={s * 0.7} color={color.ink} />
+    </View>
+  );
+});
 
 /** A title's poster: what a grid of titles prefetches (PosterGrid's `imageOf`). */
 export const posterOf = (t: { poster?: string }): string | undefined => t.poster;
@@ -20,6 +46,8 @@ export interface PosterProps {
   focused: boolean;
   /** 1-based rank of a Top 10 list; 0 or undefined for none. */
   rank?: number;
+  /** Watched: a tick on the art. */
+  watched?: boolean;
   children?: ReactNode;
 }
 
@@ -30,6 +58,7 @@ export const Poster = memo(function Poster({
   height,
   focused,
   rank,
+  watched,
   children,
 }: PosterProps): ReactElement {
   const u = useUi();
@@ -80,6 +109,7 @@ export const Poster = memo(function Poster({
               </View>
             </OnMedia.Provider>
           ) : null}
+          {watched ? <Watched u={u} /> : null}
         </View>
         <Ring u={u} radius={u.radius.poster} on={focused} />
       </View>

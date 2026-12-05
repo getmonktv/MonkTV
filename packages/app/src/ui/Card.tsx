@@ -16,6 +16,7 @@ import { Img } from './Image';
 import { atRest } from './keyRest';
 import { Logo } from './Logo';
 import { MotionView, useFrom, useLift } from './motion';
+import { Watched } from './Poster';
 import { Progress } from './Progress';
 import { Pressable, Ring, usePress } from './press';
 import { OnMedia, color, media, motion, scrim, themed, useUi, veil, type Ui } from './theme';
@@ -49,6 +50,8 @@ export interface CardItem {
   backdrop?: string;
   /** A short synopsis, shown once opened. */
   about?: string;
+  /** Watched (a film the user saw): a tick on the art. */
+  watched?: boolean;
 }
 
 const styles = themed((u) => {
@@ -245,6 +248,7 @@ export const Card = memo(function Card({
         />
       ) : null}
       {item.badge ? <Chip label={item.badge} tone="ember" style={st.live} /> : null}
+      {item.watched && !open ? <Watched u={u} /> : null}
       {item.progress ? (
         <View style={st.track}>
           <Progress value={item.progress} onArt />

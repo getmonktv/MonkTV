@@ -168,6 +168,8 @@ test.describe('phone', () => {
     await page.getByTestId('home-watched').click();
     await expect(sheet).toHaveCount(0);
     await expect(page.getByText('Marked as watched')).toBeVisible();
+    await expect(card.getByTestId('watched')).toBeVisible();
+    await shot(page, 'H1-phone-home-tick');
     // Off the Watchlist: the row loses it.
     await holdTouch(page, 'card-home-list-0');
     await page.getByTestId('home-watchlist').click();
@@ -182,6 +184,11 @@ test.describe('phone', () => {
     // The Library's grid takes the same hold.
     await page.getByTestId('menu-library').click();
     await expect(page.getByTestId('library-count')).toHaveText('3 titles');
+    // A film watched from the grid: its tick.
+    await holdTouch(page, 'library-cell-1');
+    await page.getByTestId('library-card-watched').click();
+    await expect(page.getByTestId('library-cell-1').getByTestId('watched')).toBeVisible();
+    await shot(page, 'H1-phone-library-tick');
     await holdTouch(page, 'library-cell-0');
     await expect(page.getByTestId('library-card-actions')).toBeVisible();
     await shot(page, 'L3-phone-library-actions');
