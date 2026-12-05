@@ -9,6 +9,7 @@ import {
   addSource,
   expectVideoPlays,
   focusedTestId,
+  getKv,
   mock,
   openApp,
   openSection,
@@ -186,6 +187,52 @@ test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the 
   });
   await page.waitForTimeout(800);
   await shot(page, 'S4-stremio-subtitles');
+});
+
+test('S9. add-ons as ARVIO: any manifest is taken by what it offers; the built-in OpenSubtitles gives subtitles to what plays, until it is switched off', async ({
+  page,
+}) => {
+  await openApp(page);
+  // The built-in add-on's host answers from the mock's subtitles-only add-on.
+  const subs: string[] = [];
+  await page.context().route(/^https:\/\/opensubtitles-v3\.strem\.io\//, async (r) => {
+    const url = r.request().url().replace('https://opensubtitles-v3.strem.io/', `${stremio()}/opensubs/`);
+    subs.push(url);
+    await r.fulfill({ response: await r.fetch({ url }) });
+  });
+  await addSource(page, `${stremio()}/simple/manifest.json`);
+  await expect(page.getByTestId('src-0-status')).toContainText('Stremio', { timeout: 30_000 });
+  // A catalog-only add-on is added too (it said "only catalogs, no streams" before).
+  await addSource(page, `${stremio()}/catalog/manifest.json`);
+  await expect(page.getByTestId('src-1-status')).toContainText('Stremio', { timeout: 30_000 });
+  await expect(page.getByTestId('addon-builtin-opensubtitles')).toHaveAttribute('aria-checked', 'true');
+  await shot(page, 'S9-sources-builtin');
+  await playFromSources(page);
+  await expectVideoPlays(page, 1);
+  expect(subs.some((u) => /\/opensubs\/subtitles\/movie\/tt\d+\.json/.test(u))).toBe(true);
+  if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
+    await press(page, 'i', 1, 400);
+  await page.getByTestId('player-tracks').click();
+  // The device's language (English) only: the German and Brazilian files are left out.
+  const sheet = page.getByTestId('player-tracks-sheet');
+  await expect(sheet).toContainText('English');
+  await expect(sheet).not.toContainText(/Deutsch|German|Portugu/);
+  await shot(page, 'S9-builtin-subtitles');
+  for (let i = 0; i < 4 && (await page.getByTestId('screen-player').count()); i++) await press(page, 'Escape', 1, 400);
+  await expect(page.getByTestId('screen-player')).toHaveCount(0);
+  // Switched off: kept, and nothing more is asked of it.
+  await openSources(page);
+  await page.getByTestId('addon-builtin-opensubtitles').click();
+  await expect(page.getByTestId('addon-builtin-opensubtitles')).toHaveAttribute('aria-checked', 'false');
+  await expect.poll(() => getKv(page, 'app:addons')).toEqual({ 'builtin-opensubtitles': false });
+  const before = subs.length;
+  // The same title again: its last used stream heads the Sources panel.
+  await page.getByTestId('menu-home').click();
+  await page.getByTestId('home-info').click();
+  await page.getByTestId('title-sources').click();
+  await page.getByRole('button', { name: /Mock answer/ }).first().click();
+  await expectVideoPlays(page, 1);
+  expect(subs.length).toBe(before);
 });
 
 test('S5. a Jellyfin server: sign in, find a film, play it', async ({ page }) => {

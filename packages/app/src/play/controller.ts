@@ -3,8 +3,17 @@
 // presses into one open, and saves progress while something plays.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Catalog, Episode, Title, TitleDetail } from '@monktv/catalog';
-import { StreamError } from '@monktv/player/types';
-import type { FailReason, Format, OpenResult, Playback, PlaybackState, Stream, Support } from '@monktv/player/types';
+import { StreamError, languageKey } from '@monktv/player/types';
+import type {
+  FailReason,
+  Format,
+  OpenResult,
+  Playback,
+  PlaybackState,
+  Stream,
+  Subtitle,
+  Support,
+} from '@monktv/player/types';
 import type {
   Candidate,
   Channel,
@@ -147,6 +156,8 @@ export interface PlayDeps {
   /** Enabled sources, opened, in the user's order. */
   sources(): Promise<Source[]>;
   findAll(sources: Source[], query: TitleQuery, signal: AbortSignal, onResult: FindListener): Promise<void>;
+  /** The add-ons' subtitles for a film or an episode (any source plays it): requests to add-ons, never a stream. */
+  subtitles?(query: TitleQuery, signal: AbortSignal): Promise<Subtitle[]>;
   user: UserStore;
   /** Runs right before every open (stops a sync). */
   beforeOpen?(): void;
@@ -230,6 +241,25 @@ function deferred<T>(): Deferred<T> {
 }
 
 /** What the sources are asked for a title or an episode. The title page's sources panel asks the same. */
+/** How long a stream waits for the add-ons' subtitles, from when they were asked. */
+const SUBS_MS = 4000;
+
+/** At most this many subtitle files of one language. */
+const PER_LANGUAGE = 3;
+
+/** The subtitles worth listing: those in `languages` (the user's, in order of preference), at most PER_LANGUAGE each,
+ *  in that order. An add-on such as OpenSubtitles answers dozens in every language. */
+export function pickSubtitles(all: readonly Subtitle[], languages: readonly string[]): Subtitle[] {
+  const keys = languages.map(languageKey).filter((k, i, a) => !!k && a.indexOf(k) === i);
+  const out: Subtitle[] = [];
+  for (const k of keys) out.push(...all.filter((s) => languageKey(s.language) === k).slice(0, PER_LANGUAGE));
+  return out;
+}
+
+/** The stream with the add-ons' subtitles after its own. */
+const withSubtitles = (s: Stream, extra: Subtitle[]): Stream =>
+  extra.length && !s.live ? { ...s, subtitles: (s.subtitles ?? []).concat(extra) } : s;
+
 export function queryOf(t: Title | TitleDetail, ep?: Partial<EpisodeRef>): TitleQuery {
   const aka = (t as TitleDetail).aka ?? [];
   const titles = [t.name, t.originalName].concat(aka).filter((x, i, a): x is string => !!x && a.indexOf(x) === i);
@@ -318,6 +348,20 @@ export function createPlayController(d: PlayDeps): PlayController {
       if (search === ctl && f) store.setState({ found: { ...f, results: { ...f.results, [s.entry.id]: r } } });
       onResult?.(s, r);
     });
+  };
+  /** The add-ons' subtitles for what starts now, asked at once: the stream waits for them at most SUBS_MS after
+   *  they were asked, so a slow add-on never holds the video (it is usually found and opened by then). */
+  const addonSubtitles = (title: Title | TitleDetail, ep?: Partial<EpisodeRef>): Promise<Subtitle[]> => {
+    if (!d.subtitles) return Promise.resolve([]);
+    const ctl = new AbortController();
+    const asked = d.subtitles(queryOf(title, ep), ctl.signal).catch((): Subtitle[] => []);
+    const late = new Promise<Subtitle[]>((ok) =>
+      setTimeout(() => {
+        ctl.abort();
+        ok([]);
+      }, SUBS_MS),
+    );
+    return Promise.race([asked, late]);
   };
   const begin = (req?: TitleRequest): number => {
     settle('superseded');
@@ -417,6 +461,7 @@ export function createPlayController(d: PlayDeps): PlayController {
       ...(ep?.episode !== undefined ? { episode: ep.episode } : {}),
     });
     zapList = [];
+    const subs = addonSubtitles(title, ep);
     const mine = await d.sources();
     if (g !== gen) return superseded(g);
     if (!mine.length) return fail(g, 'no-sources');
@@ -489,8 +534,8 @@ export function createPlayController(d: PlayDeps): PlayController {
             source,
             playing,
             async (signal) => {
-              const s = await source.stream(c.key, signal);
-              return startAt !== undefined && !s.live ? { ...s, startAt } : s;
+              const [s, extra] = await Promise.all([source.stream(c.key, signal), subs]);
+              return withSubtitles(startAt !== undefined && !s.live ? { ...s, startAt } : s, extra);
             },
             unchecked,
           );
@@ -696,6 +741,7 @@ export function createPlayController(d: PlayDeps): PlayController {
       });
       note(source);
       zapList = [];
+      const subs = addonSubtitles(title, ep);
       const userKey = titleKey(title, season, episode);
       const startAt = d.user.resumeAt(userKey);
       const playing: Playing = {
@@ -713,8 +759,8 @@ export function createPlayController(d: PlayDeps): PlayController {
         playing,
         source,
         async (signal) => {
-          const s = await source.stream(candidate.key, signal);
-          return startAt !== undefined && !s.live ? { ...s, startAt } : s;
+          const [s, extra] = await Promise.all([source.stream(candidate.key, signal), subs]);
+          return withSubtitles(startAt !== undefined && !s.live ? { ...s, startAt } : s, extra);
         },
         () => {
           const lastUsed = {

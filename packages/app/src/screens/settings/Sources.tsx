@@ -121,6 +121,7 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
   const failed = useSources((s) => s.failed);
   const accounts = useAccounts(entries);
   const add = (): void => go({ page: 'add' }, ADD_KEY);
+  // Nothing plays yet: the page says only how to add a source (the built-in add-ons show once there is one).
   if (!entries.length)
     return (
       <EmptyState
@@ -153,7 +154,29 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
           go={go}
         />
       ))}
+      <Builtins t={t} />
     </View>
+  );
+}
+
+/** The built-in add-ons (OpenSubtitles v3, as ARVIO's): switched on or off, never removed. */
+function Builtins({ t }: { t: SettingsStrings }): ReactElement {
+  const builtins = useSources((s) => s.builtins);
+  return (
+    <>
+      <Section label={t.builtinSection} />
+      {builtins.map((b) => (
+        <Line
+          key={b.id}
+          label={b.name}
+          note={t.builtinNote}
+          checked={b.enabled}
+          focusKey={`addon-${b.id}`}
+          testID={`addon-${b.id}`}
+          onPress={() => sources.setEnabled(b.id, !b.enabled)}
+        />
+      ))}
+    </>
   );
 }
 

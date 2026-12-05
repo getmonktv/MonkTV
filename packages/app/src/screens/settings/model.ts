@@ -27,7 +27,6 @@ export function addErrorKey(e: unknown): AddErrorKey {
     case 'not-a-source':
     case 'blocked-here':
     case 'app-only':
-    case 'no-streams':
       return reason;
     default:
       return 'other';

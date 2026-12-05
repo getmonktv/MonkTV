@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { useStore } from 'zustand';
 import { platform } from '../platform';
 import { playback } from '@monktv/player';
-import { addSource, openSource, removeSource } from '@monktv/sources';
+import { addSource, builtinAddons, openSource, removeSource } from '@monktv/sources';
 import { createCatalog, type Catalog, type CatalogStore, type Row, type Title } from '@monktv/catalog';
 import { config } from '../config';
 import { createProfiles, settingsKey, userKey } from './profiles';
@@ -22,7 +22,7 @@ export const user = createUser(platform.kv);
 export const adultShown = (): boolean => settings.getState().showAdult && !profiles.now().kids;
 export const sources = createSources(
   platform.kv,
-  { addSource, openSource, removeSource },
+  { addSource, openSource, removeSource, builtinAddons },
   {
     playback,
     visible: () => platform.visible,

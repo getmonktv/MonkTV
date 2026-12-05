@@ -244,3 +244,53 @@ export interface VideoSurfaceProps {
   ink?: string;
 }
 export type Fit = 'contain' | 'cover' | 'fill';
+
+// ISO 639-2 codes whose first two letters are not the ISO 639-1 code (OpenSubtitles' 'pob' is Brazilian Portuguese).
+const ALIAS: Record<string, string> = {
+  ger: 'de',
+  deu: 'de',
+  spa: 'es',
+  dut: 'nl',
+  nld: 'nl',
+  gre: 'el',
+  ell: 'el',
+  chi: 'zh',
+  zho: 'zh',
+  alb: 'sq',
+  sqi: 'sq',
+  rum: 'ro',
+  ron: 'ro',
+  per: 'fa',
+  fas: 'fa',
+  cze: 'cs',
+  ces: 'cs',
+  heb: 'he',
+  jpn: 'ja',
+  swe: 'sv',
+  ukr: 'uk',
+  srp: 'sr',
+  slv: 'sl',
+  slo: 'sk',
+  slk: 'sk',
+  dan: 'da',
+  fin: 'fi',
+  kor: 'ko',
+  vie: 'vi',
+  por: 'pt',
+  pob: 'pt',
+  pol: 'pl',
+  tur: 'tr',
+  bul: 'bg',
+  est: 'et',
+  ice: 'is',
+  isl: 'is',
+  ind: 'id',
+  may: 'ms',
+  msa: 'ms',
+};
+/** A language's two-letter key, whether it is written 'it', 'it-IT', 'ita' or 'deu': two are the same language when
+ *  their keys are. */
+export function languageKey(l: string | undefined): string {
+  const p = (l ?? '').toLowerCase().split(/[-_]/)[0]!;
+  return ALIAS[p] ?? p.slice(0, 2);
+}

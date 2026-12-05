@@ -3,10 +3,11 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { useStore } from 'zustand';
 import type { PlaybackState } from '@monktv/player/types';
 import { controls, playback, support } from '@monktv/player';
-import { findAll } from '@monktv/sources';
+import { findAll, type TitleQuery } from '@monktv/sources';
+import { platform } from '../platform';
 import { getAccounts, getCatalog, setPlaying, settings, sources, user } from '../state/app';
 import { scrobbler } from '../state/accounts';
-import { createPlayController, type PlayState } from './controller';
+import { createPlayController, pickSubtitles, type PlayState } from './controller';
 
 export * from './controller';
 export { playStrings } from './strings';
@@ -16,6 +17,14 @@ export const player = createPlayController({
   support,
   sources: () => sources.enabled(),
   findAll,
+  subtitles: async (q: TitleQuery, signal: AbortSignal) => {
+    const list = await sources.withAddons();
+    const all = await Promise.all(list.map((s) => s.subtitles?.(q, signal).catch(() => []) ?? []));
+    // The subtitle languages chosen, the audio ones, the device's, then English.
+    const s = settings.getState();
+    const langs = (s.textLanguages === 'off' ? [] : s.textLanguages).concat(s.audioLanguages, [platform.locale, 'en']);
+    return pickSubtitles(([] as Parameters<typeof pickSubtitles>[0]).concat(...all), langs);
+  },
   user,
   beforeOpen: () => sources.stopSync(),
   catalog: getCatalog,

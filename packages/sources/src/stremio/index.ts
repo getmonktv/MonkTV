@@ -1,5 +1,8 @@
-// Stremio add-ons: /stream/{type}/{imdb[:season:episode]}.json for the title being opened. Only http(s) streams are
-// kept (no torrents, YouTube or external apps). The manifest URL can hold the user's keys: it lives in the secret store,
+// Stremio add-ons, as ARVIO takes them: any manifest, by what it offers. `stream`: /stream/{type}/{imdb[:season:episode]}.json
+// for the title being opened (only http(s) streams: no torrents, YouTube or external apps); `subtitles`: the files for
+// it, offered to the player next to any source's video; `catalog`: lists of IMDb titles (Home rows). A manifest that
+// needs a configuration is kept switched off. Built-in add-ons (BUILTIN) have no stored link: the app always lists
+// them, the user can switch them off but not remove them. The manifest URL can hold the user's keys: it lives in the secret store,
 // requests use no cache and no Referer, and keys are built from the stream's name, never from its URL. Answers are kept
 // for the session; stream() asks again, because links can carry tokens that expire.
 import { StreamError } from '@monktv/player/types';
@@ -10,14 +13,31 @@ import type { Claim, Probed } from '../core/registry';
 import { forget, memo, secretGet, secretSet } from '../core/store';
 import { fnv1a } from '../core/url';
 import { SourceError } from '../types';
-import type { Candidate, Source, SourceEntry, TitleQuery } from '../types';
+import type { AddonCatalog, Candidate, CatalogItem, Source, SourceEntry, TitleQuery } from '../types';
 
-interface Saved {
-  url: string;
+/** Where a resource is answered: its types, and the id prefixes it knows. */
+interface Res {
   types: string[];
   prefixes?: string[];
-  adult?: boolean;
 }
+/** `types` and `prefixes` are the stream resource's (types [] when the add-on has none). */
+interface Saved extends Res {
+  url: string;
+  adult?: boolean;
+  subs?: Res;
+  /** Its catalogs that need nothing but a page number: type and id as the add-on names them. */
+  catalogs?: Array<{ type: 'movie' | 'series'; id: string; name: string }>;
+}
+
+/** The add-ons every device has (ARVIO's defaultAddons): no link stored, never removed. */
+const BUILTIN: Record<string, Saved> = {
+  'builtin-opensubtitles': {
+    url: 'https://opensubtitles-v3.strem.io/manifest.json',
+    types: [],
+    subs: { types: ['movie', 'series'], prefixes: ['tt'] },
+  },
+};
+
 interface Found {
   c: Candidate;
   s: Stream;
@@ -25,23 +45,58 @@ interface Found {
 type J = Record<string, unknown>;
 
 const MAX_STREAMS = 300;
-const MAX_SUBTITLES = 40;
+const MAX_SUBTITLES = 200;
+const MAX_CATALOGS = 20;
+const MAX_ITEMS = 100;
 const obj = (v: unknown): J => (v && typeof v === 'object' && !Array.isArray(v) ? (v as J) : {});
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 const strings = (v: unknown): string[] | undefined =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x) : undefined;
 
-/** Where the stream resource is answered: its own types and prefixes (object form) or the manifest's (short form). */
-function streamResource(m: J): Pick<Saved, 'types' | 'prefixes'> | undefined {
+/** Where a resource is answered: its own types and prefixes (object form) or the manifest's (short form). */
+function resource(m: J, name: string): Res | undefined {
   for (const r of Array.isArray(m.resources) ? m.resources : []) {
     const o = obj(r);
-    if (r !== 'stream' && o.name !== 'stream') continue;
-    const prefixes = strings(r === 'stream' ? m.idPrefixes : o.idPrefixes);
-    const out: Pick<Saved, 'types' | 'prefixes'> = { types: strings(r === 'stream' ? m.types : o.types) ?? [] };
+    if (r !== name && o.name !== name) continue;
+    const prefixes = strings(r === name ? m.idPrefixes : o.idPrefixes);
+    const out: Res = { types: strings(r === name ? m.types : o.types) ?? [] };
     if (prefixes && prefixes.length) out.prefixes = prefixes;
     return out;
   }
   return undefined;
+}
+
+/** The catalogs a row can show: a film or series list that needs no genre or search, only (at most) a page. */
+function catalogsOf(m: J): Saved['catalogs'] {
+  const out: NonNullable<Saved['catalogs']> = [];
+  for (const v of Array.isArray(m.catalogs) ? m.catalogs : []) {
+    const c = obj(v);
+    const type = c.type === 'movie' || c.type === 'series' ? c.type : undefined;
+    const id = text(c.id),
+      name = text(c.name);
+    const required = (Array.isArray(c.extra) ? c.extra : []).some((e) => obj(e).isRequired === true && obj(e).name !== 'skip');
+    if (!type || !id || !name || required || (strings(c.extraRequired) ?? []).length) continue;
+    out.push({ type, id, name: name.slice(0, 80) });
+    if (out.length >= MAX_CATALOGS) break;
+  }
+  return out.length ? out : undefined;
+}
+
+/** The add-on's base URL for `path` (its query, which may hold the user's keys, kept). */
+function at(url: string, path: string): string {
+  const u = url.replace(/[?#].*$/, '');
+  return `${u.slice(0, -'/manifest.json'.length)}/${path}${url.slice(u.length)}`;
+}
+
+/** The id an add-on answers for a film or an episode (IMDb only), if its resource takes it. */
+function videoId(q: TitleQuery, r: Res | undefined): string | undefined {
+  const imdb = q.imdb && /^tt\d{1,15}$/.test(q.imdb) ? q.imdb : undefined;
+  if (!imdb || !r) return undefined;
+  const vid =
+    q.type === 'movie' ? imdb : typeof q.season === 'number' && q.episode ? `${imdb}:${q.season}:${q.episode}` : undefined;
+  if (!vid || r.types.indexOf(q.type) < 0 || (r.prefixes && !r.prefixes.some((p) => vid.indexOf(p) === 0)))
+    return undefined;
+  return vid;
 }
 
 export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> {
@@ -50,17 +105,19 @@ export async function probe(claim: Claim, signal: AbortSignal): Promise<Probed> 
   const name = text(m.name);
   if (!text(m.id) || !name || !Array.isArray(m.resources))
     throw new SourceError('not-a-source', 'This link is not a Stremio add-on manifest.');
-  if (obj(m.behaviorHints).configurationRequired === true) {
-    throw new SourceError(
-      'not-a-source',
-      'This add-on must be configured first: open its configure page, then add the link it gives.',
-    );
-  }
-  const res = streamResource(m);
-  if (!res) throw new SourceError('no-streams', `${name.slice(0, 80)} only has catalogs, no streams.`);
+  const saved: Saved = Object.assign({ url }, resource(m, 'stream') ?? { types: [] });
+  const subs = resource(m, 'subtitles');
+  if (subs) saved.subs = subs;
+  const catalogs = resource(m, 'catalog') && catalogsOf(m);
+  if (catalogs) saved.catalogs = catalogs;
   // An add-on for adults says so in its manifest: its streams stay hidden with the adult content.
-  const adult = obj(m.behaviorHints).adult === true ? { adult: true } : {};
-  return { name: name.slice(0, 80), save: (id) => secretSet(id, Object.assign({ url }, res, adult)) };
+  if (obj(m.behaviorHints).adult === true) saved.adult = true;
+  return {
+    name: name.slice(0, 80),
+    // One that must be configured first is kept switched off (ARVIO): the link its configure page gives replaces it.
+    ...(obj(m.behaviorHints).configurationRequired === true ? { enabled: false } : {}),
+    save: (id) => secretSet(id, saved),
+  };
 }
 
 // Display chips: one per group, languages all, size last.
@@ -182,10 +239,28 @@ export function parseStreams(json: unknown, prefix: string): Found[] {
   return out;
 }
 
+/** A catalog page's titles that the public catalogs know (IMDb ids), in the add-on's order. */
+export function itemsOf(json: unknown, type: 'movie' | 'series'): CatalogItem[] {
+  const out: CatalogItem[] = [];
+  for (const v of Array.isArray(obj(json).metas) ? (obj(json).metas as unknown[]).slice(0, MAX_ITEMS) : []) {
+    const o = obj(v);
+    const imdb = text(o.imdb_id) ?? text(o.id);
+    const name = text(o.name);
+    if (!imdb || !/^tt\d{1,15}$/.test(imdb) || !name) continue;
+    const item: CatalogItem = { imdb, type, name: name.slice(0, 200) };
+    const poster = text(o.poster);
+    if (poster && /^https?:\/\//i.test(poster)) item.poster = poster;
+    const year = /\b(19|20)\d{2}\b/.exec(text(o.releaseInfo) ?? String(o.year ?? ''));
+    if (year) item.year = Number(year[0]);
+    out.push(item);
+  }
+  return out;
+}
+
 export function open(entry: SourceEntry): Source {
   const id = entry.id;
   const saved = async (): Promise<Saved> => {
-    const s = await memo(id, 'saved', () => secretGet<Saved>(id));
+    const s = BUILTIN[id] ?? (await memo(id, 'saved', () => secretGet<Saved>(id)));
     if (!s) throw new SourceError('not-a-source', 'This add-on has no link stored. Add it again.');
     return s;
   };
@@ -193,9 +268,7 @@ export function open(entry: SourceEntry): Source {
   /** One fresh /stream request. */
   async function ask(type: string, vid: string, signal: AbortSignal): Promise<Found[]> {
     const s = await saved();
-    const u = s.url.replace(/[?#].*$/, ''),
-      q = s.url.slice(u.length);
-    const url = `${u.slice(0, -'/manifest.json'.length)}/stream/${type}/${encodeURIComponent(vid)}.json${q}`;
+    const url = at(s.url, `stream/${type}/${encodeURIComponent(vid)}.json`);
     return parseStreams(await getJson(url, { signal, scope: id, private: true, timeout: 15_000 }), `${type}/${vid}`);
   }
 
@@ -205,18 +278,29 @@ export function open(entry: SourceEntry): Source {
       return (await saved()).adult === true;
     },
     async find(q: TitleQuery, signal) {
-      const imdb = q.imdb && /^tt\d{1,15}$/.test(q.imdb) ? q.imdb : undefined;
-      if (!imdb) return [];
-      const vid =
-        q.type === 'movie'
-          ? imdb
-          : typeof q.season === 'number' && q.episode
-            ? `${imdb}:${q.season}:${q.episode}`
-            : undefined;
-      const s = await saved();
-      if (!vid || s.types.indexOf(q.type) < 0 || (s.prefixes && !s.prefixes.some((p) => vid.indexOf(p) === 0)))
-        return [];
+      const vid = videoId(q, await saved());
+      if (!vid) return [];
       return (await memo(id, `q:${q.type}/${vid}`, () => ask(q.type, vid, signal))).map((f) => f.c);
+    },
+    async subtitles(q: TitleQuery, signal: AbortSignal) {
+      const s = await saved();
+      const vid = videoId(q, s.subs);
+      if (!vid) return [];
+      const url = at(s.url, `subtitles/${q.type}/${encodeURIComponent(vid)}.json`);
+      return memo(id, `s:${q.type}/${vid}`, async () =>
+        subtitlesOf(obj(await getJson(url, { signal, scope: id, private: true, timeout: 15_000 })).subtitles),
+      );
+    },
+    async catalogs(): Promise<AddonCatalog[]> {
+      return ((await saved()).catalogs ?? []).map((c) => ({ key: `${c.type}/${c.id}`, name: c.name, type: c.type }));
+    },
+    async catalog(key: string, skip: number, signal: AbortSignal): Promise<CatalogItem[]> {
+      const s = await saved();
+      const c = (s.catalogs ?? []).find((x) => `${x.type}/${x.id}` === key);
+      if (!c) return [];
+      const page = skip > 0 ? `/skip=${skip}` : '';
+      const url = at(s.url, `catalog/${c.type}/${encodeURIComponent(c.id)}${page}.json`);
+      return itemsOf(await getJson(url, { signal, scope: id, private: true, timeout: 15_000 }), c.type);
     },
     async stream(key, signal) {
       const m = /^(movie|series)\/([^/]+)\//.exec(key);

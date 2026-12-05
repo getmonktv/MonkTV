@@ -18,6 +18,7 @@ import type {
 
 export * from './types';
 export { foldText } from './core/util';
+export { builtinAddons } from './stremio/detect';
 export { channelLabel } from './core/match';
 export type { ChannelLabel } from './core/match';
 
@@ -84,7 +85,7 @@ export async function addSource(input: SourceInput, signal: AbortSignal, replace
     if (replaceId) await wipe(replaceId, true);
     await probed.save(id);
     if (shift) await kvSet(id, GUIDE_SHIFT, shift);
-    return { entry: { id, kind: c.kind, name: probed.name, enabled: true } };
+    return { entry: { id, kind: c.kind, name: probed.name, enabled: probed.enabled ?? true } };
   }
   // Only what the server said is a SourceError: anything else failed on this device and keeps its own error.
   throw failure;

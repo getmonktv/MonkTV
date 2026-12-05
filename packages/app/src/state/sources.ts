@@ -1,4 +1,6 @@
-// The device's sources (Entry[] in kv 'app:sources', each profile's order in 'app:sources:order'). A source is global (every profile sees it) or a
+// The device's sources (Entry[] in kv 'app:sources', each profile's order in 'app:sources:order'), and the built-in
+// add-ons (OpenSubtitles v3, as ARVIO's defaultAddons): always listed, global, switched off or on (kv 'app:addons'),
+// never removed; they offer no videos, only what goes with them (subtitles). A source is global (every profile sees it) or a
 // profile's own (`owner`); `entries` holds those the profile in use sees. Source objects open lazily and stay cached.
 // Sync runs every 24 h per source, only while nothing plays and the app is shown, one source at a time. At start a
 // source that has synced before waits STARTUP_MS (as ARVIO): its stored lists show and the start stays light.
@@ -11,6 +13,8 @@ export interface SourcesApi {
   addSource(input: SourceInput, signal: AbortSignal, replaceId?: string): Promise<Added>;
   removeSource(id: string): Promise<void>;
   openSource(entry: SourceEntry): Promise<Source>;
+  /** The built-in add-ons, switched on (none when absent). */
+  builtinAddons?(): SourceEntry[];
 }
 
 /** A source as kept: `owner` is the profile it belongs to; none for a global one. */
@@ -19,6 +23,8 @@ export type Entry = SourceEntry & { owner?: string };
 export interface SourcesState {
   /** The sources the profile in use sees (global ones and its own), in the user's order. */
   entries: readonly Entry[];
+  /** The built-in add-ons, with whether each is on. */
+  builtins: readonly SourceEntry[];
   loaded: boolean;
   /** The source that syncs now. */
   syncing?: string;
@@ -57,6 +63,8 @@ export interface SourcesStore extends StoreApi<SourcesState> {
   /** Enabled sources, opened, in the user's order. One that fails to open is left out, and so is an adult one while
    *  adult content is hidden. */
   enabled(): Promise<Source[]>;
+  /** Those and the built-in add-ons that are on: whatever may offer subtitles or lists. */
+  withAddons(): Promise<Source[]>;
   /** Starts the sync schedule. Returns a stop function. */
   startSync(): () => void;
   /** Stops a running sync now (playback is about to open). */
@@ -90,13 +98,21 @@ function uniqueName(name: string, entries: readonly SourceEntry[]): string {
 
 const reasonOf = (e: unknown): SyncFailure => {
   const r = e && typeof e === 'object' ? (e as { reason?: unknown }).reason : undefined;
-  return typeof r === 'string' && /^(auth|expired|unreachable|not-a-source|blocked-here|app-only|no-streams)$/.test(r)
+  return typeof r === 'string' && /^(auth|expired|unreachable|not-a-source|blocked-here|app-only)$/.test(r)
     ? (r as SyncFailure)
     : 'other';
 };
 
 export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesStore {
-  const store = createStore<SourcesState>(() => ({ entries: [], loaded: false, failed: {}, guides: 0 }));
+  const store = createStore<SourcesState>(() => ({
+    entries: [],
+    builtins: (api.builtinAddons?.() ?? []),
+    loaded: false,
+    failed: {},
+    guides: 0,
+  }));
+  const ADDONS_KEY = 'app:addons';
+  const isBuiltin = (id: string): boolean => store.getState().builtins.some((b) => b.id === id);
   const opened = new Map<string, Promise<Source>>();
   const KEY = 'app:sources',
     SYNC_KEY = 'app:sync';
@@ -233,6 +249,12 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       }
       all = entries ?? [];
       try {
+        const on = (await kv.get<Record<string, boolean>>(ADDONS_KEY)) ?? {};
+        store.setState({ builtins: (api.builtinAddons?.() ?? []).map((b) => (b.id in on ? { ...b, enabled: !!on[b.id] } : b)) });
+      } catch {
+        /* storage blocked */
+      }
+      try {
         orders = (await kv.get<Record<string, string[]>>(ORDER_KEY)) ?? {};
       } catch {
         /* storage blocked */
@@ -295,6 +317,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       return r;
     },
     async remove(id: string) {
+      if (isBuiltin(id)) return;
       if (store.getState().syncing === id) stopSync();
       setFailed(id, undefined);
       save(all.filter((e) => e.id !== id));
@@ -326,6 +349,14 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
       return true;
     },
     setEnabled(id: string, enabled: boolean) {
+      if (isBuiltin(id)) {
+        const builtins = store.getState().builtins.map((b) => (b.id === id ? { ...b, enabled } : b));
+        store.setState({ builtins });
+        void kv
+          .set(ADDONS_KEY, Object.fromEntries(builtins.map((b) => [b.id, b.enabled])))
+          .catch(() => undefined);
+        return;
+      }
       save(all.map((e) => (e.id === id ? { ...e, enabled } : e)));
       if (enabled) void runSync();
     },
@@ -356,6 +387,11 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         }),
       );
       return out.filter((s): s is Source => !!s);
+    },
+    async withAddons() {
+      const on = store.getState().builtins.filter((b) => b.enabled);
+      const extra = await Promise.all(on.map((b) => open(b).catch(() => undefined)));
+      return (await (store as SourcesStore).enabled()).concat(extra.filter((s): s is Source => !!s));
     },
     startSync() {
       quietUntil = Date.now() + STARTUP_MS;

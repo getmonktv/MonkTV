@@ -13,7 +13,7 @@ import type {
   TitleQuery,
 } from '@monktv/sources';
 import { SourceError } from '@monktv/sources';
-import { createPlayController, type PlayDeps } from '../src/play/controller';
+import { createPlayController, pickSubtitles, type PlayDeps } from '../src/play/controller';
 import { createUser } from '../src/state/user';
 import { testKv } from './kv';
 
@@ -184,6 +184,41 @@ describe('play controller: title walk', () => {
     find.release('a');
     expect(await done).toEqual({ ok: true });
     expect(playback.opened.map((s) => s.url)).toEqual(['a/a1']);
+  });
+
+  it("the add-ons' subtitles in the user's languages follow the stream's own; a slow add-on never holds the video", async () => {
+    const a = source('a');
+    const vtt = (language: string, n = 1) =>
+      Array.from({ length: n }, (_, i) => ({ url: `https://subs/${language}/${i}`, label: '', language, format: 'srt' as const }));
+    const asked: TitleQuery[] = [];
+    const { ctl, playback, find } = setup([a], { a: { candidates: [cand('a1')] } }, {}, {
+      subtitles: async (q) => {
+        asked.push(q);
+        return pickSubtitles(vtt('deu', 2).concat(vtt('ita', 5), vtt('eng')), ['it-IT', 'en']);
+      },
+    });
+    const done = ctl.playTitle(movie);
+    await tick();
+    find.release('a');
+    await done;
+    expect(asked).toHaveLength(1);
+    expect(playback.opened[0]!.subtitles!.map((s) => s.url)).toEqual([
+      'https://subs/ita/0',
+      'https://subs/ita/1',
+      'https://subs/ita/2',
+      'https://subs/eng/0',
+    ]);
+    // An add-on that does not answer: the video opens 4 s after it was asked, with none of its subtitles.
+    vi.useFakeTimers();
+    const slow = setup([a], { a: { candidates: [cand('a1')] } }, {}, { subtitles: () => new Promise(() => undefined) });
+    const late = slow.ctl.playTitle(movie);
+    await vi.advanceTimersByTimeAsync(0);
+    slow.find.release('a');
+    await vi.advanceTimersByTimeAsync(3999);
+    expect(slow.playback.opened).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    await late;
+    expect(slow.playback.opened[0]!.subtitles).toBeUndefined();
   });
 
   it('plays only sure candidates this device can play', async () => {

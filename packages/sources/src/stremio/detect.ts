@@ -1,7 +1,13 @@
 // A Stremio add-on is its manifest URL (http(s), or a stremio:// link, which is https). The whole URL is a secret.
 // When the user chose "Stremio add-on", the add-on's base link stands for its manifest.
 import type { Claim } from '../core/registry';
-import type { SourceInput } from '../types';
+import type { SourceEntry, SourceInput } from '../types';
+
+/** The add-ons every device has, switched on (ARVIO's defaultAddons: OpenSubtitles v3). The app always lists them; the
+ *  user can switch one off, never remove it. Their links are in the kind's module (BUILTIN). */
+export const builtinAddons = (): SourceEntry[] => [
+  { id: 'builtin-opensubtitles', kind: 'stremio', name: 'OpenSubtitles v3', enabled: true },
+];
 import { parseUrl } from '../core/url';
 
 export function detectStremio(input: SourceInput, url: string): Claim[] {

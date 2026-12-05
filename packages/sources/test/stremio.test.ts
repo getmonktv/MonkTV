@@ -52,9 +52,10 @@ describe('adding', () => {
     expect(await platform.secrets.get(`source:${e.id}`)).toContain('s3cr3t-conf');
   });
 
-  it('refuses catalog-only add-ons, add-ons to configure first, and other answers', async () => {
-    expect(await reason(addSource({ url: m.manifest('catalog') }, signal()))).toBe('no-streams');
-    expect(await reason(addSource({ url: m.manifest('config') }, signal()))).toBe('not-a-source');
+  it('takes any manifest by what it offers (one to configure first switched off), refuses what is not one', async () => {
+    expect(await add({ url: m.manifest('catalog') })).toMatchObject({ name: 'Mock catalog', enabled: true });
+    expect(await add({ url: m.manifest('opensubs') })).toMatchObject({ name: 'Mock opensubs', enabled: true });
+    expect(await add({ url: m.manifest('config') })).toMatchObject({ name: 'Mock config', enabled: false });
     expect(await reason(addSource({ url: m.manifest('invalid') }, signal()))).toBe('not-a-source');
     expect(await reason(addSource({ url: `${m.url}/nothing/manifest.json` }, signal()))).toBe('not-a-source');
   });
@@ -145,5 +146,57 @@ describe('a saved add-on', () => {
       'ENG',
       '12.3 GB',
     ]);
+  });
+});
+
+describe('subtitles and catalogs', () => {
+  it('a subtitles add-on finds no stream and gives the files of a film or an episode, once per title', async () => {
+    const subs = await openSource(await add({ url: m.manifest('opensubs') }));
+    expect(await subs.find(film, signal())).toEqual([]);
+    expect(m.count('opensubs', 'stream')).toBe(0);
+    const files = await subs.subtitles!(film, signal());
+    expect(files.map((f) => [f.language, f.format])).toEqual([
+      ['ita', 'vtt'],
+      ['eng', 'srt'],
+      ['deu', 'srt'],
+      ['pob', 'srt'],
+    ]);
+    expect(await subs.subtitles!(film, signal())).toEqual(files);
+    expect(m.count('opensubs', 'subtitles')).toBe(1);
+    const ep = await subs.subtitles!({ type: 'series', imdb: 'tt0944947', titles: ['x'], season: 1, episode: 2 }, signal());
+    expect(ep[3]!.url).toContain(encodeURIComponent('tt0944947:1:2'));
+    // No IMDb id, or a stream add-on: nothing asked.
+    expect(await subs.subtitles!({ type: 'movie', tmdb: 603, titles: ['x'] }, signal())).toEqual([]);
+    const simple = await openSource(await add({ url: m.manifest('simple') }));
+    expect(await simple.subtitles!(film, signal())).toEqual([]);
+    expect(m.count('simple')).toBe(0);
+  });
+
+  it("a catalog add-on lists the catalogs a row can show and pages of their IMDb titles", async () => {
+    const cat = await openSource(await add({ url: m.manifest('catalog') }));
+    const lists = await cat.catalogs!();
+    // The genre one needs a genre and the search one a query: left out.
+    expect(lists).toEqual([{ key: 'movie/all films/è', name: 'All', type: 'movie' }]);
+    const first = await cat.catalog!(lists[0]!.key, 0, signal());
+    expect(first).toHaveLength(100);
+    expect(first[0]).toEqual({
+      imdb: 'tt0000001',
+      type: 'movie',
+      name: 'Mock Film 1',
+      poster: 'https://example.org/poster/1.png',
+      year: 2000,
+    });
+    const next = await cat.catalog!(lists[0]!.key, 100, signal());
+    expect(next.map((x) => x.imdb)).toEqual(Array.from({ length: 30 }, (_, i) => `tt${String(101 + i).padStart(7, '0')}`));
+    expect(await cat.catalog!('movie/nope', 0, signal())).toEqual([]);
+  });
+
+  it('the built-in OpenSubtitles v3 opens without a stored link', async () => {
+    const { builtinAddons } = await import('../src/index');
+    const [os] = builtinAddons();
+    expect(os).toEqual({ id: 'builtin-opensubtitles', kind: 'stremio', name: 'OpenSubtitles v3', enabled: true });
+    const src = await openSource(os!);
+    expect(await src.find(film, signal())).toEqual([]);
+    expect(await src.catalogs!()).toEqual([]);
   });
 });

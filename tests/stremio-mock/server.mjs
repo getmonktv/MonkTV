@@ -82,6 +82,8 @@ export const MANIFESTS = {
       { type: 'series', id: 'search', name: 'Search only', extraSupported: ['search'], extraRequired: ['search'] },
     ],
   }),
+  // Subtitles only, as OpenSubtitles v3.
+  opensubs: base('opensubs', { resources: ['subtitles'], idPrefixes: ['tt'] }),
   invalid: { id: 'org.example.invalid', name: 'No resources' },
   huge: base('huge', { description: 'x'.repeat(2 * 1024 * 1024) }),
 };
@@ -237,7 +239,9 @@ export async function start(options = {}) {
       name = seg[0];
     const entry = Object.prototype.hasOwnProperty.call(MANIFESTS, name) ? MANIFESTS[name] : undefined;
     const last = seg[seg.length - 1];
-    const at = seg.findIndex((s, i) => i > 0 && (s === 'stream' || s === 'catalog') && seg.length - i >= 3);
+    const at = seg.findIndex(
+      (s, i) => i > 0 && (s === 'stream' || s === 'catalog' || s === 'subtitles') && seg.length - i >= 3,
+    );
     const resource =
       last === 'manifest.json' ? 'manifest' : at > 0 ? seg[at] : last === 'configure' ? 'configure' : 'unknown';
     log.push({ method: req.method, name, path: req.url, resource, headers: req.headers });
@@ -269,6 +273,18 @@ export async function start(options = {}) {
     if (resource === 'catalog') {
       const extra = seg.length - at > 3 ? Object.fromEntries(new URLSearchParams(last.slice(0, -5))) : {};
       json(catalogPage(decodeURIComponent(seg[at + 2].replace(/\.json$/, '')), extra));
+      return;
+    }
+    if (resource === 'subtitles') {
+      const vid = decodeURIComponent(seg[at + 2].replace(/\.json$/, ''));
+      json({
+        subtitles: [
+          { id: 'a', url: `${origin}/media/subs.vtt`, lang: 'ita' },
+          { id: 'b', url: `${origin}/media/subs.srt`, lang: 'eng' },
+          { id: 'c', url: `${origin}/media/subs.srt?x`, lang: 'deu' },
+          { id: 'd', url: `${origin}/media/subs.srt?for=${encodeURIComponent(vid)}`, lang: 'pob' },
+        ],
+      });
       return;
     }
     if (resource !== 'stream') {

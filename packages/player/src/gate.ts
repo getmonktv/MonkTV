@@ -1,7 +1,7 @@
 // The one platform-neutral implementation of the Playback rules (see types.ts). Engines only open, close and report.
 import type { Platform } from '@monktv/platform/types';
 import { StreamError } from './types';
-import { DEFAULT_SUBTITLE_STYLE, NO_ADJUSTMENTS } from './types';
+import { DEFAULT_SUBTITLE_STYLE, NO_ADJUSTMENTS, languageKey } from './types';
 import type {
   Adjustments,
   Controls,
@@ -110,42 +110,7 @@ export function notMedia(format: Format, contentType: string | null, head?: Uint
   return undefined;
 }
 
-// ISO 639-2 codes whose first two letters are not the ISO 639-1 code.
-const ALIAS: Record<string, string> = {
-  ger: 'de',
-  deu: 'de',
-  spa: 'es',
-  dut: 'nl',
-  nld: 'nl',
-  gre: 'el',
-  ell: 'el',
-  chi: 'zh',
-  zho: 'zh',
-  alb: 'sq',
-  sqi: 'sq',
-  rum: 'ro',
-  ron: 'ro',
-  per: 'fa',
-  fas: 'fa',
-  cze: 'cs',
-  ces: 'cs',
-  heb: 'he',
-  jpn: 'ja',
-  swe: 'sv',
-  ukr: 'uk',
-  srp: 'sr',
-  slv: 'sl',
-  slo: 'sk',
-  slk: 'sk',
-  dan: 'da',
-  fin: 'fi',
-  kor: 'ko',
-  vie: 'vi',
-};
-const lang = (l: string | undefined) => {
-  const p = (l ?? '').toLowerCase().split(/[-_]/)[0]!;
-  return ALIAS[p] ?? p.slice(0, 2);
-};
+const lang = languageKey;
 const pick = (tracks: Track[], langs: string[]) => {
   for (const l of langs) {
     const t = tracks.find((x) => !!x.language && lang(x.language) === lang(l));

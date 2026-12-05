@@ -21,6 +21,8 @@ export interface Claim {
 export interface Probed {
   /** Display name (never a credential). */
   name: string;
+  /** false: kept switched off (a Stremio add-on that must be configured first). */
+  enabled?: false;
   /** Stores what the source needs under `id`. Called only after the probe passed. */
   save(id: string): Promise<void>;
 }

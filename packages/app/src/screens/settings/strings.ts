@@ -47,6 +47,9 @@ export interface SettingsStrings {
   // Sources
   add: string;
   orderNote: string;
+  /** The add-ons every device has (OpenSubtitles v3): their section and what they do. */
+  builtinSection: string;
+  builtinNote: string;
   emptyTitle: string;
   emptyBody: string;
   kinds: Record<SourceKind, string>;
@@ -303,6 +306,8 @@ export const strings: Dict<SettingsStrings> = {
     adultShown: 'Shown',
     add: 'Add a source',
     orderNote: 'When you press Play, MonkTV tries your sources in this order, one at a time.',
+    builtinSection: 'Built-in add-ons',
+    builtinNote: 'Subtitles for whatever you play',
     emptyTitle: 'No sources yet',
     emptyBody: 'Add a playlist, a panel, a server or an add-on to watch. Posters and lists work without one.',
     kinds: {
@@ -331,7 +336,6 @@ export const strings: Dict<SettingsStrings> = {
       'not-a-source': 'the link no longer works. Fix it with “Change link or sign-in”.',
       'blocked-here': 'this device cannot reach the server.',
       'app-only': 'this kind of source works only in the Android and iPhone apps.',
-      'no-streams': 'the add-on has no streams.',
       other: 'something went wrong.',
     },
     expires: 'Expires on {date}',
@@ -424,7 +428,6 @@ export const strings: Dict<SettingsStrings> = {
         'This server blocks web apps like this one. If the link works elsewhere, use MonkTV for Android or iPhone.',
       'app-only':
         'Portals (Stalker) work only in the Android and iPhone apps: browsers and TVs cannot send what portals require.',
-      'no-streams': 'This add-on only has catalogues, no streams.',
       other: 'Something went wrong. Try again.',
       notKind: {
         xtream: 'No Xtream panel answers at this address.',
@@ -632,6 +635,8 @@ export const strings: Dict<SettingsStrings> = {
     adultShown: 'Visibili',
     add: 'Aggiungi una fonte',
     orderNote: 'Quando premi Riproduci, MonkTV prova le fonti in quest’ordine, una alla volta.',
+    builtinSection: 'Add-on integrati',
+    builtinNote: 'Sottotitoli per tutto quello che guardi',
     emptyTitle: 'Ancora nessuna fonte',
     emptyBody:
       'Aggiungi una playlist, un pannello, un server o un add-on per guardare. Locandine e liste funzionano anche senza.',
@@ -661,7 +666,6 @@ export const strings: Dict<SettingsStrings> = {
       'not-a-source': 'il link non funziona più. Correggilo con «Cambia link o accesso».',
       'blocked-here': 'questo dispositivo non raggiunge il server.',
       'app-only': 'questo tipo di fonte funziona solo nelle app per Android e iPhone.',
-      'no-streams': 'l’add-on non ha stream.',
       other: 'qualcosa è andato storto.',
     },
     expires: 'Scade il {date}',
@@ -754,7 +758,6 @@ export const strings: Dict<SettingsStrings> = {
         'Questo server blocca le app web come questa. Se il link funziona altrove, usa MonkTV per Android o iPhone.',
       'app-only':
         'I portali (Stalker) funzionano solo nelle app per Android e iPhone: browser e TV non possono inviare ciò che i portali richiedono.',
-      'no-streams': 'Questo add-on ha solo cataloghi, nessuno stream.',
       other: 'Qualcosa è andato storto. Riprova.',
       notKind: {
         xtream: 'A questo indirizzo non risponde nessun pannello Xtream.',

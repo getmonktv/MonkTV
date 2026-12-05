@@ -4,7 +4,7 @@
 //   removeSource(id): Promise<void>                           wipes the secrets and every stored blob of that source
 //   openSource(entry): Promise<Source>                        lazy-loads the kind's module
 //   findAll(sources, query, signal, onResult: FindListener): Promise<void>  all in parallel, onResult once per source
-import type { Format, Stream } from '@monktv/player/types';
+import type { Format, Stream, Subtitle } from '@monktv/player/types';
 
 export type SourceKind = 'xtream' | 'm3u' | 'stalker' | 'jellyfin' | 'stremio';
 
@@ -53,8 +53,6 @@ export type SourceErrorReason =
   | 'blocked-here'
   /** This kind of source works only in the Android and iOS apps (Stalker portals need headers browsers cannot send). */
   | 'app-only'
-  /** A Stremio add-on without streams (catalog only). */
-  | 'no-streams'
   /** find() only: the source's lists are not downloaded yet (its first sync is running, was stopped or failed). Never
    *  "not found": nothing was searched. */
   | 'not-ready';
@@ -190,8 +188,32 @@ export interface Source {
   account?(): Promise<Account | undefined>;
   /** Everything this source offers is for adults (a Stremio add-on that says so): hidden with adult content. */
   adult?(): Promise<boolean>;
+  /** Subtitle files for a film or an episode, whichever source plays it (a Stremio add-on with subtitles). One request
+   *  to the add-on, never a stream; [] when it has none for this title. */
+  subtitles?(query: TitleQuery, signal: AbortSignal): Promise<Subtitle[]>;
+  /** The lists it offers (a Stremio add-on's catalogs). */
+  catalogs?(): Promise<AddonCatalog[]>;
+  /** A page of a list, from `skip`. */
+  catalog?(key: string, skip: number, signal: AbortSignal): Promise<CatalogItem[]>;
   /** Refreshes lists, the VOD match index and the guide. Never opens a stream. */
   sync?(signal: AbortSignal, progress?: (done: number, total?: number) => void): Promise<void>;
+}
+
+/** A list an add-on offers: a Home row of its own. */
+export interface AddonCatalog {
+  /** Opaque, stable for the add-on. */
+  key: string;
+  name: string;
+  type: 'movie' | 'series';
+}
+
+/** A title of an add-on's list: one the public catalogs know by its IMDb id. */
+export interface CatalogItem {
+  imdb: string;
+  type: 'movie' | 'series';
+  name: string;
+  poster?: string;
+  year?: number;
 }
 
 export type FindResult = { candidates: Candidate[] } | { error: SourceError };
