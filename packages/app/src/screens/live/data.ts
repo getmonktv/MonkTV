@@ -9,11 +9,14 @@ import { useStrings } from '../../i18n';
 import { player } from '../../play';
 import {
   adultShown,
+  openGroups,
   profiles,
   settings,
   sources,
   user,
   useAdultShown,
+  useKids,
+  useOpenGroups,
   useSettings,
   useUser,
   type UserEntry,
@@ -172,16 +175,21 @@ export interface LiveModel {
   choose(id: string): void;
 }
 
-/** The rows and the rail as the user arranged them (adult content, hidden and ordered groups), and the entry shown. */
-export function useLive(savedRail?: string): LiveModel {
+/** The rows and the rail as the user arranged them (adult content, hidden, locked and ordered groups), and the entry
+ *  shown. `withShut`: the rail lists the locked groups still shut (TV, where the profile's PIN opens them; never on a
+ *  kids profile, which cannot). */
+export function useLive(savedRail?: string, withShut = false): LiveModel {
   const t = useStrings(strings);
   const data = useLiveData();
   const showAdult = useAdultShown();
+  const kids = useKids();
   const groups = useSettings((s) => s.groups);
+  const open = useOpenGroups();
   const entries = useUser((s) => s.entries);
   const favs = useKeys(useMemo(() => favouriteKeys(), [entries]));
   const recent = useKeys(useMemo(() => recentKeys(entries), [entries]));
-  const all = useMemo(() => allRows(data.sources, showAdult, groups), [data.sources, showAdult, groups]);
+  const all = useMemo(() => allRows(data.sources, showAdult, groups, open), [data.sources, showAdult, groups, open]);
+  const shut = withShut && !kids;
   const rail = useMemo(
     () =>
       buildRail(
@@ -191,14 +199,16 @@ export function useLive(savedRail?: string): LiveModel {
         recent,
         { favourites: t.favourites, recent: t.recent, all: t.allChannels },
         groups,
+        shut,
       ),
-    [data.sources, all, favs, recent, t, groups],
+    [data.sources, all, favs, recent, t, groups, shut],
   );
   const [chosen, choose] = useState<string | undefined>(() => savedRail ?? liveChoice.getState().railId);
   // The entry shown stays when the rail changes (a first favourite does not switch the list under the user).
+  // A shut group is never the one shown: it opens only through the PIN.
   const entry =
-    rail.find((e) => e.id === chosen) ??
-    rail.find((e) => e.id === liveChoice.getState().railId) ??
+    rail.find((e) => e.id === chosen && e.lock !== 'shut') ??
+    rail.find((e) => e.id === liveChoice.getState().railId && e.lock !== 'shut') ??
     rail.find((e) => e.kind === 'fav') ??
     rail.find((e) => e.kind === 'all');
   const railId = entry?.id;
@@ -213,7 +223,7 @@ export function useLive(savedRail?: string): LiveModel {
  *  last (the list CH± walks). */
 export function liveNow(): { all: ReturnType<typeof allRows>; shown: LiveRow[] } {
   const s = settings.getState();
-  const all = allRows(liveData.getState().sources, adultShown(), s.groups);
+  const all = allRows(liveData.getState().sources, adultShown(), s.groups, openGroups.getState());
   const id = liveChoice.getState().railId ?? '';
   const [kind, sourceId, ...group] = id.split(':');
   const entry: RailEntry | undefined =

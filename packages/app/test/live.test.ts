@@ -109,6 +109,60 @@ describe('live rail and rows', () => {
     expect(rail[0]!.count).toBe(1);
   });
 
+  it('leaves a locked group out of every list until the PIN opened it, and lists it shut only where it can open', () => {
+    const groups = { a: { locked: ['News'], order: ['Sport'] } };
+    const all = allRows(data, false, groups);
+    expect(all.rows.map((r) => r.channel.id)).toEqual(['2', 'x']);
+    expect(all.byKey.has(liveKey('a', '4'))).toBe(false);
+    expect(all.shut.get('a')).toEqual(new Map([['News', 2]]));
+    // Its numbers reach nothing, its favourites are gone, and CH± never walks it.
+    expect(findByNumber(101, [], all, 'a')).toBeUndefined();
+    const elsewhere = buildRail(data, all, [liveKey('a', '1')], [], labels, groups);
+    expect(elsewhere.map((e) => e.id)).toEqual(['all:a', 'g:a:Sport', 'all:b', 'g:b:Kids']);
+    expect(elsewhere[0]!.count).toBe(1);
+    const tv = buildRail(data, all, [], [], labels, groups, true);
+    expect(tv.filter((e) => e.sourceId === 'a').map((e) => [e.id, e.count, e.lock])).toEqual([
+      ['all:a', 1, undefined],
+      ['g:a:Sport', 1, undefined],
+      ['g:a:News', 2, 'shut'],
+    ]);
+    expect(
+      rowsFor(
+        tv.find((e) => e.id === 'g:a:News'),
+        all,
+        [],
+        [],
+      ),
+    ).toEqual([]);
+    // Opened this session: back everywhere, still marked as locked.
+    const open = allRows(data, false, groups, { a: ['News'] });
+    expect(open.rows.map((r) => r.channel.id)).toEqual(['1', '2', '4', 'x']);
+    expect(open.shut.size).toBe(0);
+    const rail = buildRail(data, open, [], [], labels, groups, true);
+    expect(rail.find((e) => e.id === 'g:a:News')).toMatchObject({ count: 2, lock: 'open' });
+    expect(
+      rowsFor(
+        rail.find((e) => e.id === 'g:a:News'),
+        open,
+        [],
+        [],
+      ).map((r) => r.channel.id),
+    ).toEqual(['1', '4']);
+  });
+
+  it('lists a shut group in the provider order, a hidden one never, and a source all locked by its groups only', () => {
+    const groups = { a: { locked: ['News', 'Sport'], hidden: ['Sport'] }, b: { locked: ['Kids'] } };
+    const all = allRows(data, true, groups);
+    const rail = buildRail(data, all, [], [], labels, groups, true);
+    expect(rail.map((e) => [e.id, e.lock])).toEqual([
+      ['all:a', undefined],
+      ['g:a:News', 'shut'],
+      ['g:a:Night', undefined],
+      ['g:b:Kids', 'shut'],
+    ]);
+    expect(buildRail(data, all, [], [], labels, groups).map((e) => e.id)).toEqual(['all:a', 'g:a:Night']);
+  });
+
   it('orders the groups as the user did, then the others as the provider sends them', () => {
     const groups = { a: { order: ['Sport', 'Gone'] } };
     const all = allRows(data, true, groups);

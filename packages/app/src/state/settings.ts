@@ -77,7 +77,12 @@ export interface GroupPrefs {
   /** Groups in the user's order; the others follow in the provider's order. */
   order?: string[];
   hidden?: string[];
+  /** Groups behind the profile's PIN (ARVIO's locked groups): left out everywhere until opened this session. */
+  locked?: string[];
 }
+
+/** The locked groups opened with the PIN this session, by source id (forgotten at restart and on another profile). */
+export type OpenGroups = Readonly<Record<string, readonly string[]>>;
 
 export const DEFAULT_SETTINGS: Settings = {
   language: 'auto',
@@ -115,6 +120,10 @@ export function orderNames(names: readonly string[], order: readonly string[] | 
 /** Whether the user hid this group of a source. Channels with no group are never hidden. */
 export const groupHidden = (name: string | undefined, p: GroupPrefs | undefined): boolean =>
   !!name && !!p?.hidden && p.hidden.indexOf(name) >= 0;
+
+/** Whether this group of a source is locked and not opened this session: its channels are left out as if hidden. */
+export const groupShut = (name: string | undefined, p: GroupPrefs | undefined, open: readonly string[] = []): boolean =>
+  !!name && !!p?.locked && p.locked.indexOf(name) >= 0 && open.indexOf(name) < 0;
 
 /** The order after moving `name` to the top or one step, as the whole list to save (`order`: every name, as shown). */
 export function moveName(order: readonly string[], name: string, to: 'top' | 1 | -1): string[] {

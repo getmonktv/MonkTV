@@ -103,6 +103,9 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
 - **A film's saga** (TMDB collection, as ARVIO): named in the details, its films (release order) asked once the page
   has them, as a row before More like this.
 - **Adult content** is hidden unless shown (optional PIN, locked at every start; always hidden on kids profiles).
+- **Locked categories** (as ARVIO's): a live group's menu locks it behind the profile's PIN (`GroupPrefs.locked`). Shut,
+  its channels are in no list (All channels, Favourites, Recent, Search, the guide, CH±), like a hidden group; TV lists
+  it with a lock, and the PIN opens it until a restart or another profile (`openGroups`). Kids profiles never see it.
 - **Hints** shown once per profile (`useHint`, `useHintToast`; settings `hints`).
 - **Library** (`screens/library`): the Watchlist (saved snapshots: no request) and My lists (custom Home rows). Sort,
   Movies / Series and the search work on the titles shown (`model.ts`); they live in the nav entry, not in settings.

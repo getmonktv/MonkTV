@@ -3,7 +3,7 @@
 // the guide only for mounted rows after a short rest.
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { channelLabel, foldText, type Channel, type Guide, type Programme, type Source } from '@monktv/sources';
-import { groupHidden, orderNames, type GroupPrefs } from '../../state/settings';
+import { groupHidden, groupShut, orderNames, type GroupPrefs, type OpenGroups } from '../../state/settings';
 import type { ProgrammeResult } from '../search/model';
 
 /** One source's channels and guide, as loaded for Live, the Guide and Search. */
@@ -37,6 +37,8 @@ export interface RailEntry {
   group?: string;
   /** A group under its source's entry (several sources). */
   indent?: boolean;
+  /** A locked group: 'shut' until the profile's PIN opens it this session (its channels are in no list), then 'open'. */
+  lock?: 'shut' | 'open';
 }
 
 export interface RailLabels {
@@ -47,26 +49,42 @@ export interface RailLabels {
 
 type Groups = Readonly<Record<string, GroupPrefs>>;
 const NO_GROUPS: Groups = {};
+const NO_OPEN: OpenGroups = {};
 
 export const liveKey = (sourceId: string, channelId: string): string => `live:${sourceId}:${channelId}`;
 
-/** Every row of every source, numbered; adult channels unless shown and the groups the user hid are left out. Numbers
- *  stay the provider's, so a number always reaches the same channel and never a hidden one. */
+/** Every row of every source, numbered; adult channels unless shown, the groups the user hid and the locked groups not
+ *  opened this session are left out (`shut` counts the last ones' channels by source and group). Numbers stay the
+ *  provider's, so a number always reaches the same channel and never a hidden one. */
 export function allRows(
   data: readonly SourceLive[],
   showAdult: boolean,
   groups: Groups = NO_GROUPS,
-): { rows: LiveRow[]; bySource: Map<string, LiveRow[]>; byKey: Map<string, LiveRow> } {
+  open: OpenGroups = NO_OPEN,
+): {
+  rows: LiveRow[];
+  bySource: Map<string, LiveRow[]>;
+  byKey: Map<string, LiveRow>;
+  shut: Map<string, Map<string, number>>;
+} {
   const rows: LiveRow[] = [];
   const bySource = new Map<string, LiveRow[]>();
   const byKey = new Map<string, LiveRow>();
+  const shut = new Map<string, Map<string, number>>();
   for (const d of data) {
     const sid = d.source.entry.id;
     const prefs = groups[sid];
+    const opened = open[sid];
     const mine: LiveRow[] = [];
+    let locked: Map<string, number> | undefined;
     for (let i = 0; i < d.channels.length; i++) {
       const channel = d.channels[i]!;
       if ((channel.adult && !showAdult) || groupHidden(channel.group, prefs)) continue;
+      if (groupShut(channel.group, prefs, opened)) {
+        if (!locked) shut.set(sid, (locked = new Map()));
+        locked.set(channel.group!, (locked.get(channel.group!) ?? 0) + 1);
+        continue;
+      }
       const row: LiveRow = { key: liveKey(sid, channel.id), source: d.source, channel, num: channel.number ?? i + 1 };
       mine.push(row);
       rows.push(row);
@@ -74,10 +92,11 @@ export function allRows(
     }
     bySource.set(sid, mine);
   }
-  return { rows, bySource, byKey };
+  return { rows, bySource, byKey, shut };
 }
 
-/** Favourites and Recent (only when they have channels), then each source with its groups in the user's order. */
+/** Favourites and Recent (only when they have channels), then each source with its groups in the user's order. Locked
+ *  groups still shut are listed only `withShut` (TV's categories, where the PIN opens them). */
 export function buildRail(
   data: readonly SourceLive[],
   all: ReturnType<typeof allRows>,
@@ -85,6 +104,7 @@ export function buildRail(
   recent: readonly string[],
   l: RailLabels,
   groups: Groups = NO_GROUPS,
+  withShut = false,
 ): RailEntry[] {
   const out: RailEntry[] = [];
   const known = (keys: readonly string[]): number => keys.filter((k) => all.byKey.has(k)).length;
@@ -96,17 +116,32 @@ export function buildRail(
   for (const d of data) {
     const sid = d.source.entry.id;
     const rows = all.bySource.get(sid) ?? [];
-    if (!rows.length) continue;
-    out.push({
-      id: `all:${sid}`,
-      kind: 'all',
-      label: many ? d.source.entry.name : l.all,
-      count: rows.length,
-      sourceId: sid,
-    });
+    const shut = withShut ? all.shut.get(sid) : undefined;
+    if (!rows.length && !shut) continue;
+    if (rows.length)
+      out.push({
+        id: `all:${sid}`,
+        kind: 'all',
+        label: many ? d.source.entry.name : l.all,
+        count: rows.length,
+        sourceId: sid,
+      });
     const counts = new Map<string, number>();
     for (const r of rows) if (r.channel.group) counts.set(r.channel.group, (counts.get(r.channel.group) ?? 0) + 1);
-    for (const group of orderNames(Array.from(counts.keys()), groups[sid]?.order)) {
+    let names = Array.from(counts.keys());
+    if (shut) {
+      // In the provider's order, with the shut ones where they are.
+      for (const [g, n] of shut) counts.set(g, n);
+      const seen = new Set<string>();
+      names = [];
+      for (const c of d.channels)
+        if (c.group && counts.has(c.group) && !seen.has(c.group)) {
+          seen.add(c.group);
+          names.push(c.group);
+        }
+    }
+    const locked = groups[sid]?.locked ?? [];
+    for (const group of orderNames(names, groups[sid]?.order)) {
       const e: RailEntry = {
         id: `g:${sid}:${group}`,
         kind: 'group',
@@ -116,6 +151,7 @@ export function buildRail(
         group,
       };
       if (many) e.indent = true;
+      if (locked.indexOf(group) >= 0) e.lock = shut?.has(group) ? 'shut' : 'open';
       out.push(e);
     }
   }

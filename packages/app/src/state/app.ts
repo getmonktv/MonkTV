@@ -1,5 +1,6 @@
 // The app's state instances, wired to this build's platform, player, sources and catalog.
 import { useMemo } from 'react';
+import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import { platform } from '../platform';
 import { playback } from '@monktv/player';
@@ -7,7 +8,7 @@ import { addSource, builtinAddons, offersOf, openSource, removeSource } from '@m
 import { createCatalog, type Catalog, type CatalogStore, type Row, type Title } from '@monktv/catalog';
 import { config } from '../config';
 import { createProfiles, settingsKey, userKey } from './profiles';
-import { createSettings, orderNames } from './settings';
+import { createSettings, orderNames, type OpenGroups } from './settings';
 import { createSources } from './sources';
 import { syncLauncher } from './launcher';
 import { createUser } from './user';
@@ -20,6 +21,18 @@ export const profiles = createProfiles(platform.kv);
 export const user = createUser(platform.kv);
 /** Adult content shows: the user turned it on (behind the PIN) and the profile is not a kids one. */
 export const adultShown = (): boolean => settings.getState().showAdult && !profiles.now().kids;
+/** The locked live groups the profile's PIN opened this session (`GroupPrefs.locked`), by source id. */
+export const openGroups = createStore<OpenGroups>(() => ({}));
+/** Opens a locked group until the app restarts or another profile is used. */
+export function openGroup(sourceId: string, name: string): void {
+  const was = openGroups.getState()[sourceId] ?? [];
+  if (was.indexOf(name) < 0) openGroups.setState({ [sourceId]: was.concat([name]) });
+}
+/** Locks a group again at once (a lock just set), or forgets it was opened. */
+export function closeGroup(sourceId: string, name: string): void {
+  const was = openGroups.getState()[sourceId];
+  if (was && was.indexOf(name) >= 0) openGroups.setState({ [sourceId]: was.filter((n) => n !== name) });
+}
 export const sources = createSources(
   platform.kv,
   { addSource, openSource, removeSource, builtinAddons, offersOf },
@@ -169,12 +182,14 @@ function warmHome(catalog: Catalog): void {
   if (first) platform.prefetchImages(first.slice(0, 8).flatMap((t) => (t.poster ? [t.poster] : [])));
 }
 
-/** Another profile becomes the one in use: its data is read, and adult content locks again behind its PIN. `restart`
+/** Another profile becomes the one in use: its data is read, and adult content and locked groups lock again. `restart`
  *  (the screens starting over) runs once the data is in, before the picker closes. */
 export async function switchProfile(id: string, restart?: () => void): Promise<void> {
   if (!profiles.getState().list.some((p) => p.id === id)) return;
-  if (id !== profiles.getState().current && settings.getState().pin && settings.getState().showAdult)
-    settings.update({ showAdult: false });
+  if (id !== profiles.getState().current) {
+    if (settings.getState().pin && settings.getState().showAdult) settings.update({ showAdult: false });
+    openGroups.setState(() => ({}), true);
+  }
   // The accounts first: a sync of the old profile's stops before its data leaves the store.
   await Promise.all([getAccounts().open(id), user.open(userKey(id)), settings.open(settingsKey(id))]);
   sources.setProfile(id);

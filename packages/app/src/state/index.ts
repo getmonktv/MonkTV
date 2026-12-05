@@ -2,9 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { Title } from '@monktv/catalog';
-import { getAccounts, getCatalog, profiles, settings, sources, user } from './app';
+import { getAccounts, getCatalog, openGroups, profiles, settings, sources, user } from './app';
 import { currentOf, type Profile, type ProfilesState } from './profiles';
-import type { Settings } from './settings';
+import type { OpenGroups, Settings } from './settings';
 import type { SourcesState } from './sources';
 import type { UserState } from './user';
 import type { AccountsState } from './accounts';
@@ -15,6 +15,9 @@ export {
   user,
   profiles,
   adultShown,
+  openGroups,
+  openGroup,
+  closeGroup,
   switchProfile,
   removeProfile,
   getCatalog,
@@ -34,11 +37,13 @@ export {
   DEFAULT_SETTINGS,
   MAX_CUSTOM,
   groupHidden,
+  groupShut,
   moveName,
   orderNames,
   type CustomRow,
   type GroupPrefs,
   type HomePrefs,
+  type OpenGroups,
   type Settings,
 } from './settings';
 export {
@@ -90,6 +95,10 @@ export function useAdultShown(): boolean {
   const on = useStore(settings, (s) => s.showAdult);
   const kids = useKids();
   return on && !kids;
+}
+/** The locked live groups opened this session, by source id. */
+export function useOpenGroups(): OpenGroups {
+  return useStore(openGroups);
 }
 /** The Trakt and SIMKL accounts (none: the build has no keys for them). */
 export function useAccounts<T>(selector: (s: AccountsState) => T): T {

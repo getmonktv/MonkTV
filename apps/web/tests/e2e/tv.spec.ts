@@ -4,6 +4,7 @@
 import { expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
 import {
+  SET_UP,
   aMovieName,
   addPanel,
   expectVideoPlays,
@@ -12,7 +13,9 @@ import {
   openApp,
   openSection,
   press,
+  putKv,
   resetStats,
+  restartWith,
   shot,
   stats,
 } from './helpers';
@@ -282,6 +285,59 @@ test.describe('TV', () => {
     await shot(page, 'T14-category-menu');
     await press(page, 'Enter', 1, 400);
     await expect(page.getByTestId(group)).toHaveCount(0);
+    expect((await stats()).streamOpens).toBe(0);
+  });
+
+  test('T16. a category locked with the profile PIN leaves All channels; opening it asks the PIN, then shows it; nothing opens', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addPanel(page);
+    await restartWith(page, () =>
+      putKv(page, 'app:profiles', { ...SET_UP, list: [{ ...SET_UP.list[0], pin: '2468' }] }),
+    );
+    await resetStats();
+    await openTv(page);
+    const count = async (id: string): Promise<number> =>
+      Number(/(\d[\d.,]*)\s*$/.exec(await page.getByTestId(id).innerText())![1]!.replace(/\D/g, ''));
+    const all = (await page.locator('[data-testid^="live-rail-all:"]').first().getAttribute('data-testid'))!;
+    const before = await count(all);
+    // A held press (Menu) on a group: Lock with PIN, the profile's PIN.
+    for (let i = 0; i < 20 && !/^live-rail-g:/.test((await focusedTestId(page)) ?? ''); i++)
+      await press(page, 'ArrowDown', 1, 150);
+    const group = (await focusedTestId(page))!;
+    const name = (await page.getByTestId(group).innerText()).split('\n')[0]!.trim();
+    const size = await count(group);
+    await press(page, 'm', 1, 400);
+    for (let i = 0; i < 5 && (await focusedTestId(page)) !== 'tv-cat-menu-lock'; i++)
+      await press(page, 'ArrowDown', 1, 150);
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('pin-dialog')).toBeVisible();
+    await page.keyboard.type('2468');
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('pin-dialog')).toHaveCount(0);
+    // Still listed, with its lock; its channels are gone from All channels.
+    await expect(page.getByTestId(group.replace('live-rail-', 'live-rail-lock-'))).toBeVisible();
+    await expect.poll(() => count(all)).toBe(before - size);
+    await shot(page, 'T16-locked');
+    // Choosing it asks the PIN: a wrong one says so, the right one shows its channels.
+    await expect.poll(() => focusedTestId(page)).toBe(group);
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('pin-dialog')).toBeVisible();
+    await page.keyboard.type('1111');
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('pin-dialog')).toContainText('That PIN is not right.');
+    await shot(page, 'T16-pin');
+    await page.getByTestId('pin-input').fill('2468');
+    await press(page, 'Enter', 1, 600);
+    await expect(page.getByTestId('pin-dialog')).toHaveCount(0);
+    await expect.poll(() => focusedTestId(page)).toBe('tv-ch-0');
+    await expect(page.getByTestId('tv-drawer')).toHaveCount(0);
+    await expect(page.locator('[data-testid="tv-categories"], [data-testid="tv-category-title"]')).toContainText(name);
+    await expect(page.getByTestId('tv-row-0')).toBeVisible();
+    // Open this session: All channels has them again.
+    await press(page, 'ArrowLeft', 1, 400);
+    await expect.poll(() => count(all)).toBe(before);
     expect((await stats()).streamOpens).toBe(0);
   });
 

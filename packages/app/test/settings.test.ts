@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SUBTITLE_STYLE, NO_ADJUSTMENTS, type PlaybackState, type Preferences } from '@monktv/player/types';
 import type { Source, SourceEntry, SourceInput } from '@monktv/sources';
-import { createSettings, groupHidden, moveName, orderNames } from '../src/state/settings';
+import { createSettings, groupHidden, groupShut, moveName, orderNames } from '../src/state/settings';
 import { createSources } from '../src/state/sources';
 import { testKv } from './kv';
 
@@ -100,6 +100,13 @@ describe('settings', () => {
     expect(groupHidden('News', { hidden: ['Kids'] })).toBe(false);
     expect(groupHidden(undefined, { hidden: [''] })).toBe(false);
     expect(groupHidden('Kids', undefined)).toBe(false);
+  });
+
+  it('tells a locked group still shut: opened this session, it is not', () => {
+    expect(groupShut('Adult', { locked: ['Adult'] })).toBe(true);
+    expect(groupShut('Adult', { locked: ['Adult'] }, ['Adult'])).toBe(false);
+    expect(groupShut('News', { locked: ['Adult'] })).toBe(false);
+    expect(groupShut(undefined, { locked: [''] })).toBe(false);
   });
 });
 

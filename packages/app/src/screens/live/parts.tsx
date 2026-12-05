@@ -484,6 +484,11 @@ export const RailCell = memo(function RailCell({
       >
         {entry.label}
       </Text>
+      {entry.lock ? (
+        <View style={{ marginLeft: u.stacked ? 8 : u.px(12) }} testID={`live-rail-lock-${entry.id}`}>
+          <Icon name="lock" size={u.stacked ? 16 : u.px(24)} color={focused ? color.ink : color.ash} />
+        </View>
+      ) : null}
       {entry.kind === 'search' ? null : (
         <Text variant="caption" tone={focused ? 'ink' : 'ash'} style={{ marginLeft: u.px(12) }}>
           {formatNumber(entry.count, lang)}

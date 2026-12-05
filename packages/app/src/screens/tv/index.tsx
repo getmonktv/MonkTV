@@ -33,8 +33,9 @@ import { player, playStrings } from '../../play';
 import { platform } from '../../platform';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
 import { useHintToast } from '../../shell/hints';
+import { PinDialog } from '../../shell/Profiles';
 import { openSettings } from '../../shell/sections';
-import { settings, useKids, useSettings, user, useUser } from '../../state';
+import { closeGroup, openGroup, profiles, settings, useKids, useSettings, user, useUser } from '../../state';
 import { moveName } from '../../state/settings';
 import {
   Button,
@@ -172,6 +173,9 @@ const noDrag = (_o: DragXOptions): DragX => ({ handlers: {}, scrollStyle: undefi
 const useDragX = platform.useDragX ?? noDrag;
 
 type Menu = { kind: 'channel'; row: LiveRow } | { kind: 'cat'; entry: RailEntry } | undefined;
+/** The profile's PIN asked for a locked group: to open it this session, to lock it, or to take its lock off; 'nopin':
+ *  the profile has none to ask (ARVIO's LockedGroupPinAction and its missing-PIN dialog). */
+type LockAsk = { kind: 'open' | 'lock' | 'unlock'; entry: RailEntry } | { kind: 'nopin' } | undefined;
 
 export default function TvScreen({ params, saved, save, top }: ScreenProps<TvParams, TvSaved>): ReactElement {
   useState(startLive);
@@ -183,7 +187,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   const kids = useKids();
   // A category opened from Search shows its channels.
   const asked = saved ? undefined : params.cat;
-  const { data, all, rail, entry, rows, recent, choose } = useLive(saved?.cat ?? asked);
+  const { data, all, rail, entry, rows, recent, choose } = useLive(saved?.cat ?? asked, true);
   const catId = entry?.id;
   const { guides, epg } = useGuides(data.sources);
   const sz = sizes(u);
@@ -439,6 +443,11 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     [rail, lt],
   );
   const [search, setSearch] = useState(false);
+  const [lockAsk, setLockAsk] = useState<LockAsk>(undefined);
+  /** The profile's PIN for a locked group (none: the dialog that says to set one). */
+  const askLock = useCallback((kind: 'open' | 'lock' | 'unlock', e: RailEntry) => {
+    setLockAsk(profiles.now().pin ? { kind, entry: e } : { kind: 'nopin' });
+  }, []);
   const focusDrawer = useCallback(() => {
     const at = drawerItems.findIndex((e) => e.id === latest.current.catId);
     drawerFocus.want(Math.max(0, at));
@@ -461,6 +470,10 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
         setSearch(true);
         return;
       }
+      if (e.lock === 'shut') {
+        askLock('open', e);
+        return;
+      }
       const same = e.id === latest.current.catId;
       if (!same) {
         const x = store.getState();
@@ -474,7 +487,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
       // After the new rows mounted.
       requestAnimationFrame(toRows);
     },
-    [choose, store, toRows, wide],
+    [choose, store, toRows, wide, askLock],
   );
   const onDrawerExit = useCallback(
     (dir: string) => {
@@ -558,7 +571,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     [findNumber, focusRow, watch, wide],
   );
   useEffect(() => () => numbers.dispose(), [numbers]);
-  const overlay = !!menu || !!schedule || search;
+  const overlay = !!menu || !!schedule || search || !!lockAsk;
   useKey((e) => {
     if (e.type !== 'down') return false;
     if (e.key.length === 1 && e.key >= '0' && e.key <= '9') {
@@ -743,7 +756,43 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
         />
       ) : null}
       {menu?.kind === 'cat' ? (
-        <CategoryMenu entry={menu.entry} rail={rail} t={t} onClose={() => setMenu(undefined)} />
+        <CategoryMenu
+          entry={menu.entry}
+          rail={rail}
+          kids={kids}
+          t={t}
+          onClose={() => setMenu(undefined)}
+          onLock={(how) => {
+            setMenu(undefined);
+            askLock(how, menu.entry);
+          }}
+        />
+      ) : null}
+      {lockAsk?.kind === 'nopin' ? (
+        <NoPinDialog
+          t={t}
+          onClose={() => setLockAsk(undefined)}
+          onSettings={() => {
+            setLockAsk(undefined);
+            leave();
+            openSettings({ page: 'profile', id: profiles.now().id });
+          }}
+        />
+      ) : lockAsk ? (
+        <PinDialog
+          title={t.lock[lockAsk.kind]}
+          check={profiles.now().pin ?? ''}
+          onClose={() => setLockAsk(undefined)}
+          onDone={() => {
+            const e = lockAsk.entry;
+            const sid = e.sourceId ?? '';
+            if (lockAsk.kind === 'open') {
+              openGroup(sid, e.group!);
+              // Shown once its rows are in (the rail lists it as open on the next render).
+              pick({ ...e, lock: 'open' });
+            } else setGroupLock(sid, e.group!, lockAsk.kind === 'lock');
+          }}
+        />
       ) : null}
       {schedule ? (
         <Schedule
@@ -1044,6 +1093,17 @@ function toggleHiddenGroup(sourceId: string, name: string): void {
   const hidden = groups[sourceId]?.hidden ?? [];
   const next = hidden.indexOf(name) >= 0 ? hidden.filter((n) => n !== name) : hidden.concat([name]);
   settings.update({ groups: { ...groups, [sourceId]: { ...groups[sourceId], hidden: next } } });
+}
+
+/** Locks a source's group behind the profile's PIN (shut at once), or takes the lock off. */
+function setGroupLock(sourceId: string, name: string, on: boolean): void {
+  const groups = settings.getState().groups;
+  const locked = (groups[sourceId]?.locked ?? []).filter((n) => n !== name);
+  if (on) {
+    locked.push(name);
+    closeGroup(sourceId, name);
+  }
+  settings.update({ groups: { ...groups, [sourceId]: { ...groups[sourceId], locked } } });
 }
 
 /** The category drawer (ARVIO's CategorySidebar): Search, then the categories; OK shows one, a held OK or Menu opens a
@@ -1430,6 +1490,11 @@ function PhoneTv(p: {
                 >
                   {item.label}
                 </Text>
+                {item.lock ? (
+                  <View style={{ marginRight: 8 }} testID={`tv-cat-lock-${item.id}`}>
+                    <Icon name="lock" size={16} color={color.ash} />
+                  </View>
+                ) : null}
                 <Text variant="caption" tone="ash" style={{ marginRight: 6 }}>
                   {formatNumber(item.count, lang)}
                 </Text>
@@ -1590,17 +1655,22 @@ function ChannelMenu({
   );
 }
 
-/** A category's menu (ARVIO's CategoryContextMenu): hide it, or move it in its source's order. */
+/** A category's menu (ARVIO's CategoryContextMenu): hide it, lock it behind the profile's PIN or take the lock off (not
+ *  on a kids profile), or move it in its source's order. */
 function CategoryMenu({
   entry,
   rail,
+  kids,
   t,
   onClose,
+  onLock,
 }: {
   entry: RailEntry;
   rail: readonly RailEntry[];
+  kids: boolean;
   t: TvStrings;
   onClose(): void;
+  onLock(how: 'lock' | 'unlock'): void;
 }): ReactElement {
   const groups = useSettings((s) => s.groups);
   const sid = entry.sourceId ?? '';
@@ -1620,9 +1690,34 @@ function CategoryMenu({
         }}
         testID="tv-cat-menu-hide"
       />
+      {kids ? null : entry.lock ? (
+        <Line icon="lock" label={t.menu.unlock} onPress={() => onLock('unlock')} testID="tv-cat-menu-unlock" />
+      ) : (
+        <Line icon="lock" label={t.menu.lock} onPress={() => onLock('lock')} testID="tv-cat-menu-lock" />
+      )}
       <Line icon="chevron-up" label={t.menu.top} onPress={() => move('top')} testID="tv-cat-menu-top" />
       <Line icon="chevron-up" label={t.menu.up} onPress={() => move(-1)} testID="tv-cat-menu-up" />
       <Line icon="chevron-down" label={t.menu.down} onPress={() => move(1)} testID="tv-cat-menu-down" />
+    </Dialog>
+  );
+}
+
+/** Locking a group asks the profile's PIN, and this profile has none: Settings › Profiles opens on it (ARVIO's
+ *  "Profile PIN required"). */
+function NoPinDialog({ t, onClose, onSettings }: { t: TvStrings; onClose(): void; onSettings(): void }): ReactElement {
+  const u = useUi();
+  const gap = u.stacked ? 10 : u.px(16);
+  return (
+    <Dialog title={t.lock.noPinTitle} focusKey="tv-nopin" onClose={onClose} testID="tv-nopin">
+      <Text variant="body" tone="ash">
+        {t.lock.noPin}
+      </Text>
+      <View style={{ flexDirection: 'row', marginTop: u.stacked ? 20 : u.px(32) }}>
+        <View style={{ marginRight: gap }}>
+          <Button primary label={t.lock.setPin} focusKey="tv-nopin-set" testID="tv-nopin-set" onPress={onSettings} />
+        </View>
+        <Button label={t.lock.cancel} focusKey="tv-nopin-cancel" testID="tv-nopin-cancel" onPress={onClose} />
+      </View>
     </Dialog>
   );
 }
