@@ -995,6 +995,31 @@ async function pauseByTouch(page: Page): Promise<void> {
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
+  test('@phone a film longer than an hour: both times show whole on a phone, never cut', async ({ page }) => {
+    test.skip(test.info().project.name === 'webkit-iphone', 'Safari on the web refuses the progressive film');
+    // The engine reads the length from the video element: 1 h 23 min.
+    await page.addInitScript(() => {
+      Object.defineProperty(HTMLMediaElement.prototype, 'duration', { get: () => 4980, configurable: true });
+    });
+    await openApp(page);
+    await addPanel(page);
+    await page.getByTestId('menu-home').click();
+    await page.getByTestId('home-info').click();
+    await page.getByTestId('title-play').click();
+    await expectVideoPlays(page);
+    await page.getByTestId('screen-player').click();
+    const left = page.getByTestId('player-left');
+    await expect(left).toContainText(/−1:2\d:\d\d/);
+    // Nothing cut: the label's text fits its box.
+    const cut = await left.evaluate((e) => {
+      const t = e.querySelector('div,span') as HTMLElement | null;
+      const el = t ?? (e as HTMLElement);
+      return el.scrollWidth > el.clientWidth + 1;
+    });
+    expect(cut).toBe(false);
+    await shot(page, 'player-long-times');
+  });
+
   test('@phone dragging the bar: the time and the bar follow the finger before it lets go, one seek on release', async ({
     page,
   }) => {

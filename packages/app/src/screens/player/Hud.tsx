@@ -91,7 +91,8 @@ const bars = themed((u: Ui) => ({
   knob: u.stacked ? 14 : u.px(20),
   hit: { height: u.stacked ? 36 : u.px(40), justifyContent: 'center' as const },
   row: { flexDirection: 'row' as const, alignItems: 'center' as const },
-  time: { width: u.stacked ? 56 : u.px(130), fontVariant: ['tabular-nums' as const] },
+  // At least a short time's room, so the bar keeps its place; longer times ("−1:20:15") widen it, never cut.
+  time: { minWidth: u.stacked ? 56 : u.px(130), flexShrink: 0, fontVariant: ['tabular-nums' as const] },
   gap: u.stacked ? 10 : u.px(20),
 }));
 
