@@ -110,23 +110,32 @@ export const Stack = memo(function Stack({
       if (k === undefined || nav.top().key === k) nav.back();
     },
   });
-  // The page that was on top and is no longer mounted stays for LEAVE_MS, fading out under the new one.
+  // The page that was on top and is no longer mounted stays for LEAVE_MS, fading out under the new one. Decided in
+  // this render (not after its commit): the page never unmounts and mounts again as a fresh one, which would read and
+  // save its state anew.
   const [leaving, setLeaving] = useState<NavEntry | undefined>();
-  const was = useRef(layers);
-  useLayoutEffect(() => {
-    const before = was.current;
-    was.current = layers;
-    const old = before[before.length - 1];
-    if (!old || old.key === top.key || !shown || !animation.on || layers.some((e) => e.key === old.key)) return;
-    // The player and live TV hold the video; an iPhone's pages slide (a swipe or Back) instead.
-    if (routes[old.screen].video || routes[top.screen].video || platform.look.edgeSwipe) return;
-    // Two pages of one screen (a title opened from a title) share every focus key, and norigin keeps one component per
-    // key: the leaving page's unmount would take the new page's controls away from the remote.
-    if (old.screen === top.screen) return;
-    setLeaving(old);
-    const t = setTimeout(() => setLeaving((l) => (l === old ? undefined : l)), LEAVE_MS);
+  const wasTop = useRef(top);
+  if (wasTop.current.key !== top.key) {
+    const old = wasTop.current;
+    wasTop.current = top;
+    const fades =
+      shown &&
+      animation.on &&
+      !layers.some((e) => e.key === old.key) &&
+      // The player and live TV hold the video; an iPhone's pages slide (a swipe or Back) instead.
+      !routes[old.screen].video &&
+      !routes[top.screen].video &&
+      !platform.look.edgeSwipe &&
+      // Two pages of one screen (a title opened from a title) share every focus key, and norigin keeps one component
+      // per key: the leaving page's unmount would take the new page's controls away from the remote.
+      old.screen !== top.screen;
+    if (fades || leaving) setLeaving(fades ? old : undefined);
+  }
+  useEffect(() => {
+    if (!leaving) return undefined;
+    const t = setTimeout(() => setLeaving(undefined), LEAVE_MS);
     return () => clearTimeout(t);
-  }, [top.key]);
+  }, [leaving]);
   const drawn = leaving && !layers.some((e) => e.key === leaving.key) ? [leaving, ...layers] : layers;
   const swipe = layers.length > 1;
   const slide = pan.slide;
