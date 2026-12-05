@@ -211,6 +211,7 @@ describe('TMDB', () => {
                 { iso_3166_1: 'IT', release_dates: [{ certification: '' }, { certification: 'VM14' }] },
               ],
             },
+            recommendations: { results: [] },
             similar: {
               results: [
                 { id: 10006, title: 'Simile' },
@@ -231,19 +232,55 @@ describe('TMDB', () => {
       certification: 'VM14',
     });
     expect(d.logo).toMatch(/^https:\/\/image\.tmdb\.org\/t\/p\/w500\/\w+\.png$/);
-    expect(d.cast!.length).toBe(6);
-    expect(d.cast![0]!.photo).toMatch(/\/w185\//);
+    // The director first, named by the app; then the cast.
+    expect(d.cast!.length).toBe(7);
+    expect(d.cast![0]).toMatchObject({ director: true });
+    expect(d.cast![0]!.role).toBeUndefined();
+    expect(d.cast![1]!.photo).toMatch(/\/w185\//);
+    expect(d.cast![1]!.director).toBeUndefined();
+    // No recommendations: the similar titles.
     expect(d.similar!.map((t) => t.id)).toEqual(['tmdb:movie:10006']);
     expect(d.seasons).toBeUndefined();
     const u = new URL(urls[urls.length - 1]!);
     expect(u.searchParams.get('append_to_response')).toBe(
-      'external_ids,credits,similar,images,translations,videos,release_dates',
+      'external_ids,credits,recommendations,similar,images,translations,videos,release_dates',
     );
     expect(u.searchParams.get('include_image_language')).toBe('it,en,null');
     expect(u.searchParams.get('include_video_language')).toBe('it,en,null');
     urls = [];
     expect(await c.title('imdb:tt1000001', signal())).toEqual(d);
     expect(urls.map(pathOf)).toEqual(['find/tt1000001']); // details came from the cache
+  });
+
+  it('more like this: recommendations first, else similar; the director once, first; each actor once', async () => {
+    patch = (p, j) =>
+      p === 'movie/10006'
+        ? {
+            ...j,
+            credits: {
+              cast: [
+                { id: 1, name: 'A', character: 'Uno' },
+                { id: 1, name: 'A', character: 'Uno' },
+                { id: 2, name: 'B' },
+              ],
+              crew: [
+                { id: 3, name: 'W', job: 'Writer' },
+                { id: 4, name: 'D', job: 'Director', profile_path: '/d.jpg' },
+                { id: 5, name: 'E', job: 'Director' },
+              ],
+            },
+            recommendations: { results: [{ id: 10009, title: 'Raccomandato' }] },
+            similar: { results: [{ id: 10012, title: 'Simile' }] },
+          }
+        : j;
+    const d = await tmdb().title('tmdb:movie:10006', signal());
+    expect(d.similar!.map((t) => t.id)).toEqual(['tmdb:movie:10009']);
+    expect(d.cast!.map((p) => [p.name, p.role, !!p.director])).toEqual([
+      ['D', undefined, true],
+      ['A', 'Uno', false],
+      ['B', undefined, false],
+    ]);
+    expect(d.cast![0]!.photo).toMatch(/\/w185\/d\.jpg$/);
   });
 
   it('series: seasons without Specials, episodes, content rating', async () => {
@@ -432,6 +469,7 @@ describe('Cinemeta', () => {
     });
     expect(d.seasons![0]).toMatchObject({ number: 1, name: '' });
     expect(d.cast![0]).toEqual({ name: 'Clara Azzurri' });
+    expect(d.cast!.some((p) => p.director)).toBe(false); // Cinemeta names no director of a series
     const eps = await c.episodes('imdb:tt5000000', 1, signal());
     expect(eps[0]).toMatchObject({ season: 1, episode: 1, name: 'Episode 1', airDate: '1989-09-02' });
     expect(eps.length).toBe(d.seasons![0]!.episodeCount);
@@ -443,6 +481,9 @@ describe('Cinemeta', () => {
     const d = await c.title('imdb:tt1000001', signal());
     expect(d).toMatchObject({ type: 'movie', tmdb: 10003, runtime: expect.any(Number) });
     expect(d.seasons).toBeUndefined();
+    // The director first, as on TMDB.
+    expect(d.cast![0]!.director).toBe(true);
+    expect(d.cast!.slice(1).every((p) => !p.director)).toBe(true);
     expect(urls.map(pathOf)).toEqual(['meta/series/tt1000001.json', 'meta/movie/tt1000001.json']);
     for (const id of ['tmdb:tv:200003', 'imdb:tt0000009'])
       expect((await c.episodes(id, 1, signal()).catch((e) => e)).status).toBe(404);

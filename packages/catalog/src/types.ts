@@ -47,6 +47,8 @@ export interface Person {
   name: string;
   role?: string;
   photo?: string;
+  /** The title's director (first in the cast, as ARVIO): the app names the role. */
+  director?: boolean;
 }
 
 /** Both `tmdb` and `imdb` are filled whenever the provider knows them. */
@@ -57,7 +59,9 @@ export interface TitleDetail extends Title {
   runtime?: number;
   certification?: string;
   seasons?: Season[];
+  /** The director first (when known), then the cast. */
   cast?: Person[];
+  /** More like this: TMDB's recommendations, else its similar titles (as ARVIO). */
   similar?: Title[];
   /** YouTube video ids of the title's trailers, best first (at most 3): in the catalog's language, then English.
    *  Played only through YouTube's embedded player (`@monktv/player` Trailer). */

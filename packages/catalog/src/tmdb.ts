@@ -2,7 +2,18 @@
 // (no CORS preflight).
 import { platform } from '@monktv/platform';
 import { createGet, fail, interleave, notKept } from './http';
-import type { Catalog, Episode, MediaType, Option, Row, RowDef, Season, Title, TitleDetail } from './types';
+import type {
+  Catalog,
+  Episode,
+  MediaType,
+  Option,
+  Person,
+  Row,
+  RowDef,
+  Season,
+  Title,
+  TitleDetail,
+} from './types';
 
 /** TMDB's terms ask for this notice; in Italian for Italian, else in English. */
 const ATTRIBUTION = {
@@ -70,7 +81,11 @@ interface Detail extends Item {
   episode_run_time?: number[];
   last_episode_to_air?: { runtime?: number | null } | null;
   external_ids?: { imdb_id?: string | null };
-  credits?: { cast?: { name?: string; character?: string; profile_path?: Path }[] };
+  credits?: {
+    cast?: { id?: number; name?: string; character?: string; profile_path?: Path }[];
+    crew?: { id?: number; name?: string; job?: string; profile_path?: Path }[];
+  };
+  recommendations?: Page;
   similar?: Page;
   images?: { logos?: { file_path?: string; iso_639_1?: string | null }[] };
   translations?: {
@@ -294,7 +309,7 @@ export function createTmdb(key: string, language: string): Catalog {
     const [kind, n] = await resolve(id, signal);
     const type = typeOf(kind);
     const d = await get<Detail>(
-      `${kind}/${n}?${lp}&append_to_response=external_ids,credits,similar,images,translations,videos,` +
+      `${kind}/${n}?${lp}&append_to_response=external_ids,credits,recommendations,similar,images,translations,videos,` +
         `${kind === 'movie' ? 'release_dates' : 'content_ratings'}&include_image_language=${lang},en,null` +
         `&include_video_language=${lang === 'en' ? 'en' : `${lang},en`},null`,
       signal,
@@ -333,6 +348,7 @@ export function createTmdb(key: string, language: string): Catalog {
       }));
     const numbered = seasons.filter((s) => s.number > 0);
     const trailers = pickTrailers((d.videos && d.videos.results) || [], lang);
+    const recommended = (d.recommendations && d.recommendations.results) || [];
     return {
       ...t,
       name,
@@ -350,17 +366,29 @@ export function createTmdb(key: string, language: string): Catalog {
         undefined,
       certification: certification(d, country),
       seasons: kind === 'tv' ? (numbered.length ? numbered : seasons) : undefined,
-      cast: ((d.credits && d.credits.cast) || [])
-        .slice(0, CAST_MAX)
-        .filter((c) => c.name)
-        .map((c) => ({
-          name: c.name as string,
-          role: c.character || undefined,
-          photo: img(c.profile_path, size.profile),
-        })),
-      similar: ((d.similar && d.similar.results) || []).map((x) => toTitle(x, type, {})).filter(isTitle),
+      cast: castOf(d),
+      similar: (recommended.length ? recommended : (d.similar && d.similar.results) || [])
+        .map((x) => toTitle(x, type, {}))
+        .filter(isTitle),
       ...(trailers.length ? { trailers } : {}),
     };
+  }
+
+  /** The director first (as ARVIO), then the cast, each person once. */
+  function castOf(d: Detail): Person[] {
+    const director = ((d.credits && d.credits.crew) || []).find((c) => c.job === 'Director' && c.name);
+    const seen = new Set<number>();
+    const cast = ((d.credits && d.credits.cast) || [])
+      .filter((c) => c.name && (c.id === undefined || (!seen.has(c.id) && !!seen.add(c.id))))
+      .slice(0, CAST_MAX)
+      .map((c) => ({
+        name: c.name as string,
+        role: c.character || undefined,
+        photo: img(c.profile_path, size.profile),
+      }));
+    return director
+      ? [{ name: director.name as string, photo: img(director.profile_path, size.profile), director: true }, ...cast]
+      : cast;
   }
 
   /** One page of titles of a TMDB page, mapped with the genre names known so far: a list by its own pages; a

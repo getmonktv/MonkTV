@@ -1,7 +1,7 @@
 // Cinemeta: Stremio's public catalog. No key, English only. Titles keep their IMDb id; moviedb_id fills `tmdb`.
 import { platform } from '@monktv/platform';
 import { createGet, fail, interleave, notKept } from './http';
-import type { Catalog, Episode, MediaType, Row, Season, Title, TitleDetail } from './types';
+import type { Catalog, Episode, MediaType, Person, Row, Season, Title, TitleDetail } from './types';
 
 /** The credit for Stremio's service: in Italian for Italian, else in English. */
 const ATTRIBUTION = {
@@ -34,6 +34,7 @@ interface Meta {
   genres?: string[];
   genre?: string[];
   cast?: string[];
+  director?: string[];
   imdbRating?: string | number;
   moviedb_id?: string | number;
   poster?: string;
@@ -157,7 +158,10 @@ export function createCinemeta(language: string): Catalog {
         ...t,
         logo: m.logo,
         runtime: minutes(m.runtime),
-        cast: (m.cast || []).filter((n) => !!n).map((name) => ({ name })),
+        // The director first, as on TMDB.
+        cast: ((m.director || []).filter((n) => !!n).slice(0, 1) as string[])
+          .map((name): Person => ({ name, director: true }))
+          .concat((m.cast || []).filter((n) => !!n).map((name) => ({ name }))),
         seasons: type === 'series' ? seasons : undefined,
         ...(trailers.length ? { trailers } : {}),
       };

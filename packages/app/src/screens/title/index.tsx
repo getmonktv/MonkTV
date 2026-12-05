@@ -870,9 +870,9 @@ const Cast = memo(function Cast({
                 <Text variant="caption" numberOfLines={2}>
                   {c.name}
                 </Text>
-                {c.role ? (
+                {c.director || c.role ? (
                   <Text variant="caption" tone="ash" numberOfLines={2}>
-                    {c.role}
+                    {c.director ? t.director : c.role}
                   </Text>
                 ) : null}
               </View>

@@ -194,6 +194,7 @@ function movieRecord(cat, w, language, append) {
     tagline: '',
   };
   addAppends(rec, append, h, imdbMovie(w));
+  addRelated(rec, append, w, cat.vod.works, (x) => workRow(cat, x));
   return rec;
 }
 
@@ -225,7 +226,20 @@ function tvRecord(cat, s, language, append) {
     })),
   };
   addAppends(rec, append, h, imdbSeries(s));
+  addRelated(rec, append, s, cat.series.count, (x) => seriesRow(cat, x));
   return rec;
+}
+
+/** More like this: 8 recommendations (none for every 3rd title, as TMDB for little-known ones) and 6 similar titles,
+ *  all of them titles TMDB knows. */
+function addRelated(rec, append, n, count, row) {
+  const set = new Set(String(append ?? '').split(','));
+  const pick = (from, k) =>
+    Array.from({ length: k }, (_, i) => (n + from + i * 7) % count)
+      .filter((x) => x !== n && x % 10 !== 9)
+      .map(row);
+  if (set.has('recommendations')) rec.recommendations = { page: 1, results: n % 3 === 0 ? [] : pick(1, 8) };
+  if (set.has('similar')) rec.similar = { page: 1, results: pick(2, 6) };
 }
 
 function addAppends(rec, append, h, imdb) {
