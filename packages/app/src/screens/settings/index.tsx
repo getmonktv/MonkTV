@@ -101,7 +101,7 @@ const FIRST: Record<CategoryId, string> = {
   home: 'settings-home-add',
   accounts: 'settings-account-trakt',
   playback: 'settings-autoplay',
-  languages: 'settings-lang-auto',
+  languages: 'settings-lang',
   appearance: 'settings-theme-blue',
   adult: 'settings-adult',
   profiles: 'settings-profile-switch',
@@ -579,6 +579,8 @@ const endonym = (l: SettingsState['language']): string | undefined => APP_LANGS.
 
 type Choice = { title: string; options: ChoiceOption[]; value: string; onPick(v: string): void };
 
+/** Three sections, one choice each, in the order they matter: the app's own language, then the audio track and the
+ *  subtitles a video starts with. Each opens the same choice sheet. */
 function LanguagesBody({ t }: { t: SettingsStrings }): ReactElement {
   const language = useSettings((s) => s.language);
   const audio = useSettings(audioChoice);
@@ -588,20 +590,27 @@ function LanguagesBody({ t }: { t: SettingsStrings }): ReactElement {
   const textName = (v: string): string => (v === 'off' ? t.subtitlesOff : name(v));
   return (
     <View testID="settings-languages">
-      <Section label={t.appLanguage} />
-      {APP_LANGS.map((l) => (
-        <Line
-          key={l.value}
-          label={l.endonym ?? t.deviceLanguage}
-          selected={language === l.value}
-          focusKey={`settings-lang-${l.value}`}
-          testID={`settings-lang-${l.value}`}
-          onPress={() => settings.update({ language: l.value })}
-        />
-      ))}
-      <Section label={t.videoSection} />
+      <Section label={t.appSection} />
       <Line
-        label={t.audio}
+        label={t.languageLine}
+        note={t.appLanguageNote}
+        value={endonym(language) ?? t.deviceLanguage}
+        chevron
+        focusKey="settings-lang"
+        testID="settings-lang"
+        onPress={() =>
+          setChoice({
+            title: t.appLanguage,
+            options: APP_LANGS.map((l) => ({ value: l.value, label: l.endonym ?? t.deviceLanguage })),
+            value: language,
+            onPick: (v) => settings.update({ language: v as SettingsState['language'] }),
+          })
+        }
+      />
+      <Section label={t.audio} />
+      <Line
+        label={t.preferredLanguage}
+        note={t.audioNote}
         value={name(audio)}
         chevron
         focusKey="settings-audio"
@@ -615,8 +624,10 @@ function LanguagesBody({ t }: { t: SettingsStrings }): ReactElement {
           })
         }
       />
+      <Section label={t.subtitles} />
       <Line
-        label={t.subtitles}
+        label={t.preferredLanguage}
+        note={t.subtitlesNote}
         value={textName(text)}
         chevron
         focusKey="settings-subtitles"

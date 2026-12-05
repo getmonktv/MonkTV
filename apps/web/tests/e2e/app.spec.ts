@@ -186,8 +186,8 @@ test('8. every section by remote keys, Back restores the focus, Back at the root
   await expect(page.getByTestId('settings-languages')).toBeVisible();
   expect(await focusedTestId(page)).toBe('settings-tab-languages');
   await press(page, 'ArrowRight', 1, 300);
-  expect(await focusedTestId(page)).toBe('settings-lang-auto');
-  await press(page, 'ArrowDown', 3, 250);
+  expect(await focusedTestId(page)).toBe('settings-lang');
+  await press(page, 'ArrowDown', 1, 250);
   expect(await focusedTestId(page)).toBe('settings-audio');
   await press(page, 'Enter', 1, 400);
   await expect(page.getByTestId('settings-choice')).toBeVisible();

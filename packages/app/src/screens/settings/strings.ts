@@ -195,10 +195,16 @@ export interface SettingsStrings {
   checkInUse: string;
   checkInUseNote: string;
   // Languages
+  /** Languages: three sections (the app, audio, subtitles), one choice each. */
+  appSection: string;
   appLanguage: string;
-  videoSection: string;
+  appLanguageNote: string;
+  languageLine: string;
+  preferredLanguage: string;
   audio: string;
+  audioNote: string;
   subtitles: string;
+  subtitlesNote: string;
   subtitlesOff: string;
   deviceLanguage: string;
   langs: Record<MediaLang, string>;
@@ -518,10 +524,15 @@ export const strings: Dict<SettingsStrings> = {
     autoSkipNote: 'Without asking, when their times are known.',
     checkInUse: 'Check the account first',
     checkInUseNote: 'IPTV panels: when the account seems to use all its streams, ask before opening another.',
+    appSection: 'App',
     appLanguage: 'App language',
-    videoSection: 'Video',
+    appLanguageNote: 'Menus, buttons and messages.',
+    languageLine: 'Language',
+    preferredLanguage: 'Preferred language',
     audio: 'Audio',
+    audioNote: 'The track picked when a video has more than one.',
     subtitles: 'Subtitles',
+    subtitlesNote: 'Turned on by themselves when a video has them in this language.',
     subtitlesOff: 'Off',
     deviceLanguage: 'Device language',
     langs: { en: 'English', it: 'Italian', es: 'Spanish', fr: 'French', de: 'German', pt: 'Portuguese' },
@@ -884,10 +895,15 @@ export const strings: Dict<SettingsStrings> = {
     autoSkipNote: 'Senza chiedere, quando se ne conoscono i tempi.',
     checkInUse: 'Controlla prima l’account',
     checkInUseNote: 'Pannelli IPTV: se l’account sembra usare tutti i suoi stream, chiede prima di aprirne un altro.',
+    appSection: 'App',
     appLanguage: 'Lingua dell’app',
-    videoSection: 'Video',
+    appLanguageNote: 'Menu, pulsanti e messaggi.',
+    languageLine: 'Lingua',
+    preferredLanguage: 'Lingua preferita',
     audio: 'Audio',
+    audioNote: 'La traccia scelta quando un video ne ha più di una.',
     subtitles: 'Sottotitoli',
+    subtitlesNote: 'Si attivano da soli quando un video li ha in questa lingua.',
     subtitlesOff: 'Disattivati',
     deviceLanguage: 'Lingua del dispositivo',
     langs: { en: 'Inglese', it: 'Italiano', es: 'Spagnolo', fr: 'Francese', de: 'Tedesco', pt: 'Portoghese' },
