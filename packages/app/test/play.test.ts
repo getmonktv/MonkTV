@@ -193,14 +193,24 @@ describe('play controller: title walk', () => {
   it("the add-ons' subtitles in the user's languages follow the stream's own; a slow add-on never holds the video", async () => {
     const a = source('a');
     const vtt = (language: string, n = 1) =>
-      Array.from({ length: n }, (_, i) => ({ url: `https://subs/${language}/${i}`, label: '', language, format: 'srt' as const }));
+      Array.from({ length: n }, (_, i) => ({
+        url: `https://subs/${language}/${i}`,
+        label: '',
+        language,
+        format: 'srt' as const,
+      }));
     const asked: TitleQuery[] = [];
-    const { ctl, playback, find } = setup([a], { a: { candidates: [cand('a1')] } }, {}, {
-      subtitles: async (q) => {
-        asked.push(q);
-        return pickSubtitles(vtt('deu', 2).concat(vtt('ita', 5), vtt('eng')), ['it-IT', 'en']);
+    const { ctl, playback, find } = setup(
+      [a],
+      { a: { candidates: [cand('a1')] } },
+      {},
+      {
+        subtitles: async (q) => {
+          asked.push(q);
+          return pickSubtitles(vtt('deu', 2).concat(vtt('ita', 5), vtt('eng')), ['it-IT', 'en']);
+        },
       },
-    });
+    );
     const done = ctl.playTitle(movie);
     await tick();
     find.release('a');
