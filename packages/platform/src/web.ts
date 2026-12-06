@@ -9,14 +9,14 @@ import { pickPhoto } from './dom/photo';
 import { domRoot } from './dom/ui';
 import { useDragX, useDragY, useGestures, usePullDown } from './gestures';
 
-/** Under the dev server only (the build defines it false): `?look=apple|apple-glass|material` draws a touch idiom, for
- *  screenshots. */
+/** Under the dev server and in the e2e build only (a shipped build defines it false): `?look=apple|apple-glass|material`
+ *  draws a touch idiom, for screenshots. */
 const devLook =
   typeof __MONKTV_DEV_LOOK__ !== 'undefined' && __MONKTV_DEV_LOOK__ && typeof location !== 'undefined'
     ? lookFromQuery(new URLSearchParams(location.search).get('look'))
     : undefined;
 
-/** Under the dev server only: `?phone=1` stands in for Android TV's phone input, for the browser tests. The page is the
+/** The same: `?phone=1` stands in for Android TV's phone input, for the browser tests. The page is the
  *  real one (`window.__monktvPhone.page`); `answer(body)` is the phone's POST (false: no code is open). */
 function devPhone(): PhoneInput {
   const w = window as unknown as { __monktvPhone?: unknown };

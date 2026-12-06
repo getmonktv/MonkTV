@@ -130,7 +130,7 @@ test.describe('phone', () => {
     await oneStream();
   });
 
-  test('T2. @phone live controls by touch: play/pause in the middle keeps the one connection, back 10 s, Back to live; Restart without catch-up opens the channel again', async ({
+  test('T2. @phone live controls by touch: play/pause in the middle keeps the one connection; Restart without catch-up opens the channel again', async ({
     page,
   }) => {
     await openApp(page);
@@ -143,34 +143,18 @@ test.describe('phone', () => {
     await tapPreview(page);
     await expectVideoPlays(page, 1);
     const paused = () => page.evaluate(() => document.querySelector('video')!.paused);
-    const time = () => page.evaluate(() => document.querySelector('video')!.currentTime);
 
     await showHud(page);
     await page.getByTestId('player-playpause').click();
     expect(await paused()).toBe(true);
     await expect(page.getByTestId('player-behind')).toBeVisible();
-    await page.waitForTimeout(11_000);
-    await expect(page.getByTestId('player-tolive')).toBeVisible();
     await shot(page, 'T2-paused');
     expect((await stats()).inFlight.streams).toBe(1);
     await page.getByTestId('player-playpause').click();
     expect(await paused()).toBe(false);
     await expectVideoPlays(page, 1);
-
-    // Back 10 s, or as far as the stream holds (what played since it opened).
-    await expect.poll(time).toBeGreaterThan(12);
-    await showHud(page);
-    const t0 = await time();
-    await page.getByTestId('player-rewind').click();
-    await expect.poll(time).toBeLessThan(t0 - 7);
-    await expectVideoPlays(page, 1);
-
-    await showHud(page);
-    await page.getByTestId('player-tolive').click();
-    await expect(page.getByTestId('player-live')).toBeVisible();
-    await expectVideoPlays(page, 1);
-
-    // Pause, the 10 s and Back to live all stayed on the one connection.
+    // Pause and play stayed on the one connection. (Back 10 s and Back to live: L22 by remote; every web engine in
+    // pnpm e2e:player.)
     expect((await stats()).streamOpens).toBe(1);
 
     await showHud(page);
@@ -227,6 +211,12 @@ async function controls(page: Page): Promise<void> {
   if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '1'))
     await press(page, 'i', 1, 400);
   await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '1');
+}
+/** The focus on the HUD's button `id`, moving with `key`. */
+async function toButton(page: Page, id: string, key: 'ArrowLeft' | 'ArrowRight'): Promise<void> {
+  await controls(page);
+  for (let i = 0; i < 10 && (await focusedTestId(page)) !== id; i++) await press(page, key, 1, 200);
+  expect(await focusedTestId(page)).toBe(id);
 }
 
 test.describe('TV', () => {
@@ -489,7 +479,7 @@ test.describe('TV', () => {
     await oneStream();
   });
 
-  test('L22. live controls by remote: pause keeps the one connection, behind live, Rewind and Back to live in what it holds, CH buttons; Restart from catch-up, Back to live opening the channel again', async ({
+  test('L22. live controls by remote: pause keeps the one connection, behind live, Rewind and Back to live in what it holds, CH buttons', async ({
     page,
   }) => {
     await openApp(page);
@@ -504,14 +494,12 @@ test.describe('TV', () => {
     // Opens since the channel first played (in Live's preview).
     const opens = async (): Promise<number> => (await stats()).streamOpens - 1;
     const paused = () => page.evaluate(() => document.querySelector('video')!.paused);
-    const toButton = async (id: string, key: 'ArrowLeft' | 'ArrowRight'): Promise<void> => {
-      await controls(page);
-      for (let i = 0; i < 10 && (await focusedTestId(page)) !== id; i++) await press(page, key, 1, 200);
-      expect(await focusedTestId(page)).toBe(id);
-    };
 
     await test.step('OK shows the controls on play/pause, as ARVIO; OK pauses: the stream stays open, behind live grows', async () => {
-      await page.waitForTimeout(5500); // the HUD fades
+      // Back hides the controls (as they fade by themselves after a while).
+      if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '0'))
+        await press(page, 'Escape', 1, 300);
+      await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '0');
       await press(page, 'Enter', 1, 400);
       await expect.poll(() => focusedTestId(page)).toBe('player-playpause');
       await expect(page.getByTestId('player-live')).toBeVisible();
@@ -522,8 +510,7 @@ test.describe('TV', () => {
       await press(page, 'Enter', 1, 400);
       expect(await paused()).toBe(true);
       await expect(page.getByTestId('player-behind')).toContainText('behind live', { timeout: 5000 });
-      await page.waitForTimeout(11_000);
-      await expect(page.getByTestId('player-behind')).toContainText(/0:1\d behind live/);
+      await expect(page.getByTestId('player-behind')).toContainText(/0:1\d behind live/, { timeout: 20_000 });
       await expect(page.getByTestId('player-tolive')).toBeVisible();
       // The mock sends 4× faster than the picture: the buffer filled and the stream waits on the server, still open.
       await expect(page.getByTestId('player-full')).toBeVisible();
@@ -538,7 +525,10 @@ test.describe('TV', () => {
       expect(await paused()).toBe(false);
       await expectVideoPlays(page, 1);
       await expect(page.getByTestId('player-behind')).toBeVisible();
-      const t0 = await page.evaluate(() => document.querySelector('video')!.currentTime);
+      // The stream holds what played since it opened: 10 s of it, for a whole step back.
+      const time = () => page.evaluate(() => document.querySelector('video')!.currentTime);
+      await expect.poll(time, { timeout: 20_000 }).toBeGreaterThan(10);
+      const t0 = await time();
       await remote(page, 'MediaRewind', 800);
       const t1 = await page.evaluate(() => document.querySelector('video')!.currentTime);
       expect(t1).toBeLessThan(t0 - 7);
@@ -547,7 +537,7 @@ test.describe('TV', () => {
     });
 
     await test.step('Back to live: a seek to what the stream holds, no new connection', async () => {
-      await toButton('player-tolive', 'ArrowRight');
+      await toButton(page, 'player-tolive', 'ArrowRight');
       await shot(page, 'L22-tolive');
       await press(page, 'Enter', 1, 800);
       await expect(page.getByTestId('player-live')).toBeVisible();
@@ -560,50 +550,45 @@ test.describe('TV', () => {
 
     await test.step('the next and previous channel buttons zap, one stream at a time', async () => {
       const name = (await page.getByTestId('player-name').innerText()).trim();
-      await toButton('player-next-ch', 'ArrowRight');
+      await toButton(page, 'player-next-ch', 'ArrowRight');
       await press(page, 'Enter', 1, 300);
       await expect.poll(opens).toBe(1);
       await expect.poll(async () => (await page.getByTestId('player-name').innerText()).trim()).not.toBe(name);
       await expectVideoPlays(page, 1);
-      await toButton('player-prev-ch', 'ArrowLeft');
+      await toButton(page, 'player-prev-ch', 'ArrowLeft');
       await press(page, 'Enter', 1, 300);
       await expect.poll(opens).toBe(2);
       await expect.poll(async () => (await page.getByTestId('player-name').innerText()).trim()).toBe(name);
       await expectVideoPlays(page, 1);
       await oneStream();
     });
-
-    await test.step('Restart plays the programme on air from its start (catch-up); Back to live opens the channel after it closed', async () => {
-      // GRANITO UNO HD keeps its programmes (catch-up), found with Search from TV (it plays full screen).
-      await press(page, 'Escape', 1, 300);
-      await press(page, 'Escape', 1, 600);
-      await expect(page.getByTestId('screen-tv')).toBeVisible();
-      await searchChannel(page, 'granito uno hd', 'GRANITO UNO HD');
-      await expectVideoPlays(page, 1);
-      const base = await opens();
-      const before = await timeshifts();
-      await toButton('player-restart', 'ArrowLeft');
-      await press(page, 'Enter', 1, 300);
-      await expect.poll(opens).toBe(base + 1);
-      expect(await timeshifts()).toBe(before + 1);
-      await expectVideoPlays(page, 1);
-      await toButton('player-tolive', 'ArrowRight');
-      await shot(page, 'L22-catchup');
-      await press(page, 'Enter', 1, 300);
-      await expect.poll(opens).toBe(base + 2);
-      await expect(page.getByTestId('player-live')).toBeVisible();
-      await expectVideoPlays(page, 1);
-      await oneStream();
-    });
   });
 
-  test('L21. full screen guide: OK on a programme that ended plays its catch-up, once', async ({ page }) => {
+  test('L21. catch-up, once each: Restart plays the programme on air from its start, Back to live opens the channel after it closed; in the full screen guide OK on a programme that ended', async ({
+    page,
+  }) => {
     await openApp(page);
     await addPanel(page);
     await openTv(page);
     // GRANITO UNO HD keeps its programmes (catch-up): found with Search from TV, played full screen.
     await searchChannel(page, 'granito uno hd', 'GRANITO UNO HD');
     await expectVideoPlays(page, 1);
+    const opens = async (): Promise<number> => (await stats()).streamOpens;
+    const base = await opens();
+    const shifts = await timeshifts();
+    await toButton(page, 'player-restart', 'ArrowLeft');
+    await press(page, 'Enter', 1, 300);
+    await expect.poll(opens).toBe(base + 1);
+    expect(await timeshifts()).toBe(shifts + 1);
+    await expectVideoPlays(page, 1);
+    await toButton(page, 'player-tolive', 'ArrowRight');
+    await shot(page, 'L21-catchup');
+    await press(page, 'Enter', 1, 300);
+    await expect.poll(opens).toBe(base + 2);
+    await expect(page.getByTestId('player-live')).toBeVisible();
+    await expectVideoPlays(page, 1);
+    await oneStream();
+
     await resetStats();
     const before = await timeshifts();
     await press(page, 'g', 1, 600);

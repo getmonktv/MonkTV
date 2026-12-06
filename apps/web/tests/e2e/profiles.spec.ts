@@ -19,6 +19,7 @@ import {
   openSettings,
   press,
   putKv,
+  quiet,
   restartWith,
   shot,
 } from './helpers';
@@ -55,7 +56,7 @@ async function seedFilm(page: Page): Promise<void> {
 async function pickByKeys(page: Page, id: string): Promise<void> {
   await expect(page.getByTestId('profile-picker')).toBeVisible();
   // The ring shows once a key is used; Left on the first profile stays there.
-  await page.waitForTimeout(300);
+  await quiet(page);
   if (!(await focusedTestId(page))) await press(page, 'ArrowLeft');
   await expect.poll(() => focusedTestId(page)).toMatch(/^profile-/);
   const order = await page
@@ -145,7 +146,7 @@ test.describe('TV', () => {
     // Two profiles: "Who's watching?" first, on the profile in use.
     await page.reload();
     await expect(page.getByTestId('profile-picker')).toBeVisible();
-    await page.waitForTimeout(300);
+    await quiet(page);
     await press(page, 'ArrowLeft');
     await expect.poll(() => focusedTestId(page)).toBe('profile-main');
     await expect(page.getByTestId('menu-home')).toHaveCount(0);

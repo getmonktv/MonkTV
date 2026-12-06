@@ -2,7 +2,7 @@
 // accent, done), and every profile made later gets its own the first time it opens. A source is global (every profile)
 // or a profile's own: another profile never sees a personal one. By keys on a TV, by taps on a phone.
 import { expect, test } from './fixtures';
-import { finishSetup, focusedTestId, getKv, openApp, openSettings, panelLink, press, shot } from './helpers';
+import { finishSetup, focusedTestId, getKv, openApp, openSettings, panelLink, press, quiet, shot } from './helpers';
 
 test.describe('guided setup', () => {
   test('G1. TV keys: a new device is set up step by step; a personal source stays with its profile', async ({
@@ -11,7 +11,7 @@ test.describe('guided setup', () => {
     await openApp(page, '/', { setup: true });
     await expect(page.getByTestId('menu-home')).toHaveCount(0);
     // "Who's watching?" with only Add profile, as ARVIO on a new device; the remote starts on it.
-    await page.waitForTimeout(300);
+    await quiet(page);
     await press(page, 'ArrowDown');
     await expect.poll(() => focusedTestId(page)).toBe('profile-add');
     await shot(page, 'G1-tv-picker');
@@ -64,8 +64,8 @@ test.describe('guided setup', () => {
     expect((await page.getByTestId('menu-home').boundingBox())!.y).toBeLessThan(100);
     await expect(page.locator('[data-testid^="card-home-"]').first()).toBeVisible({ timeout: 10_000 });
     expect(await page.getByTestId('home-play').count()).toBe(0);
-    const card = (await page.locator('[data-testid^="card-home-"]').first().boundingBox())!;
-    expect(card.height).toBeGreaterThan(card.width * 1.4);
+    const card = page.locator('[data-testid^="card-home-"]').first();
+    await expect.poll(async () => ((b) => b.height / b.width)((await card.boundingBox())!)).toBeGreaterThan(1.4);
     await shot(page, 'G1-tv-home-cards', false);
     const saved = (await getKv(page, 'app:profiles')) as { list: { name: string; setup?: boolean }[] };
     expect(saved.list[0]).toMatchObject({ name: 'Marco' });
@@ -78,6 +78,8 @@ test.describe('guided setup', () => {
     await page.getByTestId('settings-profile-add').click();
     await page.getByTestId('profile-maker-name').fill('Anna');
     await page.getByTestId('profile-maker-ok').click();
+    // Stored, then the app opened again.
+    await expect.poll(async () => ((await getKv(page, 'app:profiles')) as { list: unknown[] }).list.length).toBe(2);
     await page.reload();
     await expect(page.getByTestId('profile-picker')).toBeVisible();
     await page.locator('[data-testid^="profile-p-"]').click();

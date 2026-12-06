@@ -45,14 +45,38 @@ export const ACCENT = process.env.MONKTV_E2E_ACCENT;
 const LOOK = `${THEME ? `-${THEME}` : ''}${ACCENT ? `-${ACCENT}` : ''}`;
 /** Once every animation that ends has ended (the skeleton pulse goes on): what a user sees when the screen rests. */
 export async function settle(page: Page): Promise<void> {
+  await quiet(page, 0);
+}
+/** Once the app has answered: two frames drawn, no animation that ends still running, and the page unchanged for
+ *  `still` ms (a screen that opens, a list that fills). Never sooner than `min` ms after the call. Instead of a fixed
+ *  wait: as long as the app needs, on a fast or a loaded machine. */
+export async function quiet(page: Page, min = 0, still = 100): Promise<void> {
+  const t0 = Date.now();
   await page.waitForFunction(
-    () =>
-      document
-        .getAnimations()
-        .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity),
-    undefined,
-    { timeout: 5000 },
+    ([still]) => {
+      const w = window as unknown as { __quiet?: { at: number; obs: MutationObserver } };
+      if (!w.__quiet) {
+        const q = { at: performance.now(), obs: new MutationObserver(() => (q.at = performance.now())) };
+        q.obs.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+        w.__quiet = q;
+        return false;
+      }
+      const done =
+        performance.now() - w.__quiet.at >= still &&
+        document
+          .getAnimations()
+          .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity);
+      if (done) {
+        w.__quiet.obs.disconnect();
+        delete w.__quiet;
+      }
+      return done;
+    },
+    [still] as const,
+    { timeout: 5000, polling: 'raf' },
   );
+  const left = min - (Date.now() - t0);
+  if (left > 0) await page.waitForTimeout(left);
 }
 /** A screenshot named after the test (and the theme and accent). `rest: false` takes it as it is, e.g. a skeleton or a splash. */
 export async function shot(page: Page, name: string, rest = true): Promise<void> {
@@ -246,7 +270,7 @@ export async function makeProfile(page: Page, name: string): Promise<void> {
 export async function finishSetup(page: Page): Promise<void> {
   for (let i = 0; i < 6 && (await page.getByTestId('setup-next').count()); i++) {
     await page.getByTestId('setup-next').click();
-    await page.waitForTimeout(150);
+    await quiet(page);
   }
   await expect(page.getByTestId('home-play')).toBeVisible();
 }
@@ -285,7 +309,7 @@ export async function openApp(page: Page, path = '/', { setup = false } = {}): P
     await expect(page.getByTestId('home-play')).toBeVisible();
   }
   // The billboard takes the focus once its title is known; a remote user sees the screen before pressing.
-  await page.waitForTimeout(700);
+  await quiet(page);
 }
 
 /** Leaves the app for another page of its origin (the app writes its stores as it goes), runs `seed` there, and opens
@@ -297,15 +321,19 @@ export async function restartWith(page: Page, seed: () => Promise<unknown>, home
   await page.goto('/');
   if (home) {
     await expect(page.getByTestId('home-play')).toBeVisible();
-    await page.waitForTimeout(700);
+    await quiet(page);
   }
 }
 
-/** Keys like a remote: one press each, `gap` ms apart. */
+/** The app takes keys less than 120 ms apart as a held key (ui/keyRest.ts): presses of a remote are further apart. */
+const KEY_REST_MS = 130;
+/** Keys like a remote, one press each. After each, the app answers (`quiet`), and the next press comes at least 130
+ *  ms later; `gap` up to 150 ms is an exact rhythm (fast digits), 0 none at all (a burst). */
 export async function press(page: Page, key: string, times = 1, gap = 160): Promise<void> {
   for (let i = 0; i < times; i++) {
     await page.keyboard.press(key);
-    if (gap) await page.waitForTimeout(gap);
+    if (gap > 150) await quiet(page, i < times - 1 ? KEY_REST_MS : 0);
+    else if (gap) await page.waitForTimeout(gap);
   }
 }
 
@@ -449,7 +477,7 @@ export async function addPanel(page: Page, by: 'click' | 'keys' = 'click', toggl
   } else {
     // The focus starts on the first kind (shown once a key is used).
     await expect(page.getByTestId('settings-chooser')).toBeVisible();
-    await page.waitForTimeout(300);
+    await quiet(page);
     await press(page, 'ArrowDown', 2);
     await expect.poll(() => focusedTestId(page)).toBe('add-kind-m3u');
     await press(page, 'Enter', 1, 400);

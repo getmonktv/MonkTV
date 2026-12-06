@@ -185,7 +185,6 @@ test.describe('TV size', () => {
     await expect(row).not.toContainText(names.series);
     await expect(row).toContainText(names.film);
     expect(await focusedTestId(page)).toBe('card-home-continue-0');
-    await page.waitForTimeout(600);
     await shot(page, 'H9-tv-removed');
     // The last one, a film half watched: Start over is offered too. The row goes, the focus moves to the row below.
     await holdOk(page);

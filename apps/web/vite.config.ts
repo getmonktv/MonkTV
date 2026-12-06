@@ -120,8 +120,9 @@ export default defineConfig(({ mode, command }) => {
           ? { desktop: env.MONKTV_APP_URL_DESKTOP, ios: env.MONKTV_APP_URL_IOS, android: env.MONKTV_APP_URL_ANDROID }
           : {},
       ),
-      // `?look=apple|apple-glass|material` draws a phone's chrome under the dev server (e2e screenshots); never in a build.
-      __MONKTV_DEV_LOOK__: JSON.stringify(command === 'serve'),
+      // `?look=apple|apple-glass|material` draws a phone's chrome and `?phone=1` stands in for Android TV's phone input:
+      // under the dev server and in the e2e tests' build (MONKTV_E2E_BUILD=1), never in a shipped build.
+      __MONKTV_DEV_LOOK__: JSON.stringify(command === 'serve' || env.MONKTV_E2E_BUILD === '1'),
     },
     resolve: {
       conditions: [target, ...defaultClientConditions],

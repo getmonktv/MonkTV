@@ -1,4 +1,4 @@
-// Typing a TV form on a phone (Android TV's Platform.phoneInput). The browser has none: under the dev server
+// Typing a TV form on a phone (Android TV's Platform.phoneInput). The browser has none: in the e2e build
 // `?phone=1` stands in for it (packages/platform/src/web.ts) with the real phone page and the real handling of its
 // answer; only the TV's HTTP server (Kotlin) is left out. The TV is driven by keys at 1920×1080, the phone by taps at
 // 390×844 in its own browser context, whose requests to the TV's address go to the stand-in.

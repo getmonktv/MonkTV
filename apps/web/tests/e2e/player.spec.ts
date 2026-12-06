@@ -16,6 +16,7 @@ import {
   openSettings,
   openSection,
   press,
+  quiet,
   resetStats,
   shot,
   stats,
@@ -25,13 +26,6 @@ import {
 test.use({ viewport: { width: 1920, height: 1080 } });
 
 const videoTime = (page: Page): Promise<number> => page.evaluate(() => document.querySelector('video')!.currentTime);
-
-/** OK held like a remote's: down, `ms`, up. */
-async function holdOk(page: Page, ms = 800): Promise<void> {
-  await page.keyboard.down('Enter');
-  await page.waitForTimeout(ms);
-  await page.keyboard.up('Enter');
-}
 
 test('a live channel that stops sending ends after 20 s as "no answer", with Try again focused and nothing held', async ({
   page,
@@ -96,7 +90,7 @@ async function playFirstEpisode(page: Page, keys = false): Promise<void> {
   await expect(page.getByTestId('screen-title')).toBeVisible();
   await expect(page.getByTestId('title-ep-0')).toBeVisible({ timeout: 30_000 });
   if (keys) {
-    await page.waitForTimeout(700);
+    await quiet(page);
     for (let i = 0; i < 8 && (await focusedTestId(page)) !== 'title-ep-0'; i++) await press(page, 'ArrowDown', 1, 400);
     expect(await focusedTestId(page)).toBe('title-ep-0');
     await press(page, 'Enter', 1, 0);
@@ -141,7 +135,6 @@ test('Up Next by remote: the card counts down and plays the next episode at 0, O
   await expect(page.getByTestId('player-upnext-countdown')).toHaveText(/^Starts in (10|9) s$/);
   await expect(page.getByTestId('player-upnext')).toContainText('Next episode');
   await expect(page.getByTestId('player-hud')).toHaveCount(0);
-  await page.waitForTimeout(400);
   await shot(page, 'player-upnext');
   await expect(page.getByTestId('player-upnext-countdown')).toHaveText('Starts in 7 s', { timeout: 5000 });
   // At 0 it plays, never before.
@@ -174,6 +167,7 @@ test('Up Next by remote: the card counts down and plays the next episode at 0, O
   await page.getByTestId('title-ep-0').click();
   await expectVideoPlays(page, 1);
   await endEpisode(page);
+  const shown = Date.now();
   await expect.poll(() => focusedTestId(page)).toBe('player-upnext-play');
   // Left moves to Cancel (on the left of Play now) and stays on the card (it holds the remote).
   await press(page, 'ArrowLeft', 1, 300);
@@ -184,7 +178,8 @@ test('Up Next by remote: the card counts down and plays the next episode at 0, O
   await expect(page.getByTestId('screen-title')).toBeVisible();
   await expect(page.getByTestId('screen-player')).toHaveCount(0);
   const after = (await stats()).streamOpens;
-  await page.waitForTimeout(11_000);
+  // Past the end of the card's 10 s countdown.
+  await page.waitForTimeout(shown + 11_000 - Date.now());
   await expect(page.getByTestId('screen-player')).toHaveCount(0);
   await expect(page.getByTestId('screen-title')).toBeVisible();
   const s = await stats();
@@ -204,9 +199,13 @@ async function expectNextCard(page: Page, code: string): Promise<void> {
   );
 }
 
-/** Back from a playing episode once its HUD has hidden: one press reaches Home. */
+/** Back from a playing episode: the first press hides the HUD when it shows, the next reaches Home. */
 async function backHome(page: Page): Promise<void> {
-  await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '0', { timeout: 10_000 });
+  if (await page.getByTestId('player-hud').evaluate((e) => getComputedStyle(e).opacity !== '0')) {
+    await press(page, 'Escape', 1, 300);
+    await expect(page.getByTestId('player-hud')).toHaveCSS('opacity', '0');
+    await expect(page.getByTestId('screen-player')).toBeVisible();
+  }
   await press(page, 'Escape', 1, 300);
   await expect(page.getByTestId('screen-player')).toHaveCount(0);
   await expect(page.getByTestId('screen-home')).toBeVisible();
@@ -234,7 +233,7 @@ test('Settings › Skip intros and recaps: the intro goes by with no press', asy
   expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
 });
 
-test('Continue watching by remote: an ended episode leaves its next one, played from the start by the card or the hero; a held OK removes it', async ({
+test('Continue watching by remote: an ended episode leaves its next one, played from the start by the card or the hero', async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -253,7 +252,6 @@ test('Continue watching by remote: an ended episode leaves its next one, played 
   expect(await focusedTestId(page)).toBe('card-home-continue-0');
   // The hero follows the card: Play, not Resume, the next episode.
   await expect(page.getByTestId('home-play')).toContainText(`Play · ${second}`);
-  await page.waitForTimeout(600);
   await shot(page, 'continue-next-tv');
   // OK plays it from its start, with one stream.
   let opens = (await stats()).streamOpens;
@@ -277,15 +275,8 @@ test('Continue watching by remote: an ended episode leaves its next one, played 
   expect((await stats()).streamOpens).toBe(opens + 1);
   expect((await stats()).maxStreams).toBeLessThanOrEqual(1);
   await backHome(page);
-  // A held OK takes the series off the row.
+  // (A held OK on the card takes the series off the row: home.spec.ts H9.)
   await expectNextCard(page, second);
-  for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'card-home-continue-0'; i++)
-    await press(page, 'ArrowDown', 1, 400);
-  expect(await focusedTestId(page)).toBe('card-home-continue-0');
-  await holdOk(page);
-  await expect(page.getByTestId('home-dismiss')).toBeVisible();
-  await press(page, 'Enter');
-  await expect(page.getByTestId('row-continue')).toHaveCount(0);
   expect((await stats()).inFlight.streams).toBe(0);
 });
 
@@ -452,7 +443,6 @@ test('Sources panel by remote: what the search found, the one that plays pinned;
   const other = page.locator('[data-testid^="title-src-1-"]').first();
   await expect(other).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => focusedTestId(page)).toBe('title-src-pin');
-  await page.waitForTimeout(400);
   await shot(page, 'player-sources-panel');
   // Showing it opened nothing.
   expect((await stats()).streamOpens).toBe(before.streamOpens);
@@ -474,6 +464,5 @@ test('Sources panel by remote: what the search found, the one that plays pinned;
   await expect(page.getByTestId('title-src-pin')).toContainText('Playing');
   // (The playlist names it "… S01 E01", the panel "… - S01E01 - …".)
   await expect(page.getByTestId('title-src-pin')).toContainText('S01 E01');
-  await page.waitForTimeout(400);
   await shot(page, 'player-sources-panel-switched');
 });

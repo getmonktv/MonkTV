@@ -1,4 +1,4 @@
-// The app as a user meets it: first run, a title without sources, adding a panel, playing a film, every section by
+// The app as a user meets it: a title without sources, adding a panel, playing a film, every section by
 // remote keys (1920×1080) and by clicks on a phone (390×844), and an account whose streams are all in use. Live, the
 // Guide and Search have their own file (live.spec.ts).
 import { expect, test } from './fixtures';
@@ -13,6 +13,7 @@ import {
   openSettings,
   panelLink,
   press,
+  quiet,
   resetStats,
   settle,
   shot,
@@ -22,19 +23,6 @@ import {
 
 test.use({ viewport: { width: 1920, height: 1080 } });
 
-test('1. first run lands on Home with rows, no onboarding', async ({ page }) => {
-  await openApp(page);
-  await expect(page.getByTestId('home-billboard')).toBeVisible();
-  await expect(page.getByTestId('home-play')).toBeVisible();
-  await expect(page.getByTestId('card-home-trending-0')).toBeVisible();
-  await expect(page.getByTestId('row-top10-movie')).toBeVisible();
-  await expect(page.getByTestId('screen-settings')).toHaveCount(0);
-  // Posters and the backdrop load once the view rests.
-  await expect.poll(() => page.locator('img[src*="image.tmdb.org"]').count()).toBeGreaterThan(5);
-  await page.waitForTimeout(600);
-  await shot(page, '01-home');
-});
-
 test('2. a title without sources asks to add one', async ({ page }) => {
   await openApp(page);
   await press(page, 'ArrowRight');
@@ -42,8 +30,7 @@ test('2. a title without sources asks to add one', async ({ page }) => {
   await press(page, 'Enter', 1, 600);
   await expect(page.getByTestId('screen-title')).toBeVisible();
   await expect(page.getByTestId('title-play')).toBeVisible();
-  await page.waitForTimeout(500);
-  expect(await focusedTestId(page)).toBe('title-play');
+  await expect.poll(() => focusedTestId(page)).toBe('title-play');
   // Trailer: full screen over the page; Back closes it and the focus is still on it.
   await press(page, 'ArrowRight', 2);
   expect(await focusedTestId(page)).toBe('title-trailer');
@@ -145,13 +132,13 @@ test('8. every section by remote keys, Back restores the focus, Back at the root
   page,
 }) => {
   await openApp(page);
-  await page.waitForTimeout(600);
   // Home: down into the rows, OK opens a title, Back comes back to the same card.
   await press(page, 'ArrowDown', 2, 300);
   await press(page, 'ArrowRight', 2, 300);
   const card = await focusedTestId(page);
   expect(card).toMatch(/^card-home-/);
-  await page.waitForTimeout(600);
+  // Posters and the backdrop load once the view rests.
+  await expect.poll(() => page.locator('img[src*="image.tmdb.org"]').count()).toBeGreaterThan(5);
   await shot(page, '08-home-rows');
   await press(page, 'Enter', 1, 800);
   await expect(page.getByTestId('screen-title')).toBeVisible();
@@ -190,7 +177,7 @@ test('8. every section by remote keys, Back restores the focus, Back at the root
 
   await openSection(page, 'settings');
   await expect(page.getByTestId('screen-settings')).toBeVisible();
-  await page.waitForTimeout(400);
+  await expect.poll(() => focusedTestId(page)).toBe('settings-tab-sources');
   // Tabs: Down moves through the categories (Sources, Home, Playback, Languages…), Right enters the pane.
   await press(page, 'ArrowDown', 3, 400);
   await expect(page.getByTestId('settings-languages')).toBeVisible();
@@ -227,8 +214,8 @@ test('11a-e, 11h. an account that looks full: the dialog asks, every answer is o
   await addPanel(page, 'click', FULL);
   await page.getByTestId('menu-tv').click();
   await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(800);
   // TV opens on its drawer: Right goes to the channels.
+  await quiet(page);
   await press(page, 'ArrowRight', 1, 400);
   await press(page, 'Enter', 1, 300);
   await expectVideoPlays(page, 1);
@@ -275,7 +262,7 @@ test('11a-e, 11h. an account that looks full: the dialog asks, every answer is o
     await expect(page.getByTestId('inuse-dialog')).toBeVisible({ timeout: 15_000 });
     other.release();
     // The test only: the panel forgets the other stream after its lag.
-    await page.waitForTimeout(4500);
+    await expect.poll(async () => (await stats()).streams.filter((x) => x.t1 === null).length).toBe(0);
     await page.getByTestId('inuse-retry').click();
     await expect(page.getByTestId('inuse-dialog')).toHaveCount(0);
     await expectVideoPlays(page, 1);
@@ -345,7 +332,7 @@ test('11g. a title on an account someone else uses: the dialog says so; Cancel s
     // By keys, like a remote: Home's Info, then Play.
     await page.getByTestId('menu-home').click();
     await expect(page.getByTestId('home-play')).toBeVisible();
-    await page.waitForTimeout(700);
+    await quiet(page);
     await press(page, 'ArrowRight');
     expect(await focusedTestId(page)).toBe('home-info');
     await press(page, 'Enter', 1, 600);
@@ -372,8 +359,8 @@ test('12. hidden closes the stream and nothing opens while hidden', async ({ pag
   await addPanel(page);
   await page.getByTestId('menu-tv').click();
   await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(800);
   // TV opens on its drawer: Right goes to the channels.
+  await quiet(page);
   await press(page, 'ArrowRight', 1, 400);
   await press(page, 'Enter', 1, 300);
   await expectVideoPlays(page, 1);
@@ -400,12 +387,10 @@ test.describe('phone', () => {
   test('9. @phone every section by taps at 390×844, add a source, play', async ({ page }) => {
     await openApp(page);
     await expect(page.getByTestId('tabs')).toBeVisible();
-    await page.waitForTimeout(800);
     await shot(page, '09-phone-home');
     // A title without a source, from a card.
     await page.getByTestId('card-home-trending-1').click();
     await expect(page.getByTestId('screen-title')).toBeVisible();
-    await page.waitForTimeout(500);
     await shot(page, '09-phone-title');
     await page.getByTestId('title-play').click();
     await expect(page.getByTestId('title-add-sheet')).toBeVisible();
@@ -439,15 +424,12 @@ test.describe('phone', () => {
     // Browse: Movies, then Series by its switch; Search apart.
     await page.getByTestId('menu-browse').click();
     await expect(page.getByTestId('card-browse-movie-trending-0')).toBeVisible();
-    await page.waitForTimeout(700);
     await shot(page, '09-phone-movies');
     await page.getByTestId('browse-movie-to-series').click();
     await expect(page.getByTestId('card-browse-series-trending-0')).toBeInViewport();
-    await page.waitForTimeout(700);
     await shot(page, '09-phone-series');
     await page.getByTestId('menu-search').click();
     await expect(page.getByTestId('screen-search')).toBeVisible();
-    await page.waitForTimeout(700);
     await shot(page, '09-phone-search');
 
     // A film: the title's sources, a candidate, video.

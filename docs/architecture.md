@@ -358,11 +358,15 @@ file a tool requires as JavaScript is `apps/vega/index.js` (the Vega CLI bundles
   and the trackers' poll second (`createAccounts` `secondMs`) are shortened in tests.
 
 - `pnpm e2e`: logic only (one stream, playing from every source kind, adding and ordering sources, setup, profiles
-  and PINs, accounts, the guide and channels, search, Library, keys and taps through the sections), about 48 tests on 4
-  workers, each with its own mocks (`fixtures.ts`). No tests for looks or for bugs already fixed: screenshots are
-  looked at instead. Playwright on the web build in Chromium (keys at 1920×1080, taps at 390×844), offline against
+  and PINs, accounts, the guide and channels, search, Library, keys and taps through the sections), 57 tests on 8
+  workers (about 2 min), each worker with its own mocks (`fixtures.ts`). No tests for looks or for bugs already fixed:
+  screenshots are looked at instead. Playwright on a production build of the web target (`vite preview`;
+  `MONKTV_E2E_BUILD=1` keeps `?phone=1` and `?look=`) in Chromium (keys at 1920×1080, taps at 390×844), offline against
   `tests/iptv-mock`, `stremio-mock`, `jellyfin-mock`, `trackers-mock`; `pnpm e2e:iphone` runs `@phone` tests in
-  WebKit. A new feature adds at most one test, for its logic.
+  WebKit. No fixed sleeps: after a key `press` waits for the app to answer (`quiet`: two frames, animations ended, the
+  page unchanged for 100 ms), keys of a run 130 ms apart (less is a held key for the app); a test waits for what it
+  checks (`expect.poll`, the mock's counters), and sleeps only to prove that nothing happens. A new feature adds at most
+  one test, for its logic.
   `MONKTV_E2E_THEME=<family>[-light][-oled]` runs a spec in a theme. Helpers seed a set-up profile with hints seen.
 - `pnpm e2e:player` (one-stream tests of the web engines), `pnpm e2e:vidaa`, `pnpm perf` (webOS build at CPU throttle
   1×/6×/20×: key → frame budgets, sync longest task, cold and warm start). Not part of `pnpm check`.

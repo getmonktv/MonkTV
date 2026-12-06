@@ -17,6 +17,7 @@ import {
   openSources,
   panelLink,
   press,
+  quiet,
   resetStats,
   shot,
   stats,
@@ -57,7 +58,7 @@ test('S1. a playlist by link, with a guide link: it syncs, the guide fills, a ch
   await shot(page, 'S1-playlist-settings');
   await page.getByTestId('menu-tv').click();
   await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(1000);
+  await quiet(page);
   // The guide filled: the channels the mock's guide lists programmes for show them (most fixture channels have none,
   // and say "No guide"). The first one, Aurora Uno, is listed.
   const rows = await page.locator('[data-testid^="tv-row-"]').allInnerTexts();
@@ -127,7 +128,6 @@ test('S4. a Stremio add-on: its stream plays and its subtitle file shows on the 
     const v = document.querySelector('video')!;
     v.currentTime = 1.5;
   });
-  await page.waitForTimeout(800);
   await shot(page, 'S4-stremio-subtitles');
 });
 
@@ -542,7 +542,7 @@ test('S17. the guide says where it comes from: the panel’s own, a playlist’s
   await expect(page.getByTestId('tv-no-guide')).toContainText('The programme guide of Mock Plain TV did not load.');
   await shot(page, 'S17-tv-banner', false);
   // By remote: from the categories into the guide, then Up reaches the banner's button.
-  await page.waitForTimeout(500);
+  await quiet(page);
   await press(page, 'ArrowRight', 1, 300);
   for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'tv-open-sources'; i++) await press(page, 'ArrowUp', 1, 300);
   expect(await focusedTestId(page)).toBe('tv-open-sources');

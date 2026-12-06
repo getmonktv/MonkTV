@@ -13,6 +13,7 @@ import {
   openSection,
   openSourcePage,
   press,
+  quiet,
   shot,
   stats,
 } from './helpers';
@@ -131,7 +132,7 @@ test.describe('TV', () => {
     await expect(page.getByTestId('settings-check-in-use')).toHaveAttribute('aria-checked', 'false');
     await page.getByTestId('menu-tv').click();
     await expect(page.getByTestId('tv-row-0')).toBeVisible({ timeout: 30_000 });
-    await page.waitForTimeout(800);
+    await quiet(page);
     await press(page, 'ArrowRight', 1, 400);
     await press(page, 'Enter', 1, 300);
     await expectVideoPlays(page, 1);

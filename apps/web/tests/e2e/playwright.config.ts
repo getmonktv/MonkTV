@@ -1,8 +1,8 @@
 // User-like end-to-end tests of the web build: Chromium, keys like a remote at 1920×1080 and clicks at 390×844; the
 // phone tests (@phone in the title) also in WebKit as an iPhone 14 (390×844, touch). Offline and silent: the IPTV mock
 // (tests/iptv-mock, started per worker by fixtures.ts on free ports) serves the panel, the streams and TMDB / Cinemeta answers;
-// every other request is answered locally or blocked (helpers.ts). The app runs on the Vite dev server with the mock's
-// TMDB key. Screenshots go to MONKTV_E2E_SHOTS (default test-results/e2e-shots).
+// every other request is answered locally or blocked (helpers.ts). The app is a production build of the web target with
+// the mock's TMDB key, served as built (a page loads in a fraction of the dev server's time). Screenshots go to MONKTV_E2E_SHOTS (default test-results/e2e-shots).
 //   pnpm e2e           Chromium, every test
 //   pnpm e2e:iphone    WebKit iPhone, the @phone tests
 import { defineConfig, devices } from '@playwright/test';
@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PORT = Number(process.env.MONKTV_E2E_PORT || 5291);
+const DIST = '../../test-results/e2e/dist';
 
 const cache =
   process.env.PLAYWRIGHT_BROWSERS_PATH ??
@@ -47,9 +48,10 @@ export default defineConfig({
   testDir: '.',
   timeout: 120_000,
   expect: { timeout: 20_000 },
-  // Each worker has its own mocks (fixtures.ts).
+  // Each worker has its own mocks (fixtures.ts). The tests mostly wait on the app and the video, not the CPU: 8 at once
+  // took half the time of 4 with no failure, even on a loaded machine (Dec 2026).
   fullyParallel: true,
-  workers: 4,
+  workers: 8,
   reporter: [['list']],
   outputDir: '../../../../test-results/app-e2e',
   use: {
@@ -84,13 +86,16 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // --bypass-lock: another dev server of this project (a developer's) may run beside the tests.
-    command: `pnpm exec vite --mode web --port ${PORT} --strictPort --bypass-lock`,
+    command:
+      `pnpm exec vite build --mode web --outDir ${DIST} --emptyOutDir --logLevel error && ` +
+      `pnpm exec vite preview --mode web --outDir ${DIST} --port ${PORT} --strictPort`,
     cwd: fileURLToPath(new URL('../..', import.meta.url)),
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     timeout: 120_000,
     env: {
+      // The dev stand-ins (?phone=1, ?look=) in this build only.
+      MONKTV_E2E_BUILD: '1',
       MONKTV_TMDB_KEY: 'tmdb-test-key',
       // Synthetic app keys: Trakt and SIMKL answer from tests/trackers-mock (helpers.ts).
       MONKTV_TRAKT_CLIENT_ID: 'trakt-test-id',
