@@ -18,6 +18,8 @@ From `@monktv/catalog`:
 - `listLink(def)`: the link `parseListLink` reads back as that row
 - `cardArt(url)`: a TMDB backdrop at card size
 - `findSegments(query, signal)`: intro, recap and credits of an episode or a film; never rejects
+- `CatalogError`: what a request rejects with (an abort is an `AbortError`); `status` is the HTTP status, 404 for an
+  unknown id or page, 501 for what the provider or build cannot do
 
 A `Catalog` gives `rows(type?)`, `genreRows`, `title`, `episodes`, `knownTitle` / `knownEpisodes` (no request),
 `person`, `search`, `searchPeople`, `imdbRating`, `customRow`, `supports`, `preview`, `genres`, `providers`, `services`,
@@ -58,12 +60,17 @@ export async function details(signal: AbortSignal): Promise<TitleDetail> {
 A user's row from a link, and skip segments:
 
 ```ts
-// A row from a pasted link (no request), checked with its first page.
+// A row from a pasted link (no request), checked with its first page. 404: no such page, or a private list.
 export async function userRow(link: string, signal: AbortSignal): Promise<Row | undefined> {
   const parsed = parseListLink(link);
   if (!parsed || !('def' in parsed) || !catalog.supports(parsed.def.kind)) return undefined;
-  const { name } = await catalog.preview(parsed.def, signal);
-  console.log(name);
+  try {
+    const { name } = await catalog.preview(parsed.def, signal);
+    console.log(name);
+  } catch (e) {
+    if (e instanceof CatalogError && e.status === 404) return undefined;
+    throw e;
+  }
   return catalog.customRow('my-row', parsed.def);
 }
 

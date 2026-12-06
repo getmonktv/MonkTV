@@ -1,6 +1,6 @@
 // The README's examples, typechecked by `pnpm check` (tests/readmes.test.ts keeps them equal to the README).
 import { platform } from '@monktv/platform';
-import { createCatalog, findSegments, parseListLink } from '@monktv/catalog';
+import { CatalogError, createCatalog, findSegments, parseListLink } from '@monktv/catalog';
 import type { Catalog, Row, Segment, Title, TitleDetail } from '@monktv/catalog';
 
 // TMDB with a key (the build's or the user's), else Cinemeta. A store keeps Home's first pages between runs.
@@ -37,12 +37,17 @@ export async function search(text: string, signal: AbortSignal): Promise<void> {
   );
 }
 
-// A row from a pasted link (no request), checked with its first page.
+// A row from a pasted link (no request), checked with its first page. 404: no such page, or a private list.
 export async function userRow(link: string, signal: AbortSignal): Promise<Row | undefined> {
   const parsed = parseListLink(link);
   if (!parsed || !('def' in parsed) || !catalog.supports(parsed.def.kind)) return undefined;
-  const { name } = await catalog.preview(parsed.def, signal);
-  console.log(name);
+  try {
+    const { name } = await catalog.preview(parsed.def, signal);
+    console.log(name);
+  } catch (e) {
+    if (e instanceof CatalogError && e.status === 404) return undefined;
+    throw e;
+  }
   return catalog.customRow('my-row', parsed.def);
 }
 

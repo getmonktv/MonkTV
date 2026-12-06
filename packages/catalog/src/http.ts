@@ -1,10 +1,10 @@
 // Every catalog request: a GET through platform.fetch, cached in memory, shared while in flight, a few at a time.
 import { lru, platform } from '@monktv/platform';
+import { CatalogError } from './types';
 import type { Catalog } from './types';
 
 /** `keep` false: the answer is not cached raw (a big one whose mapped value the catalog keeps instead). */
 export type Get = <T>(path: string, signal: AbortSignal, keep?: boolean) => Promise<T>;
-export type CatalogError = Error & { status?: number };
 /** What TMDB and Cinemeta implement: createCatalog adds the memory of recent details. */
 export type Provider = Omit<Catalog, 'knownTitle' | 'knownEpisodes'>;
 
@@ -14,12 +14,7 @@ const CACHE_MAX = 30;
 const TIMEOUT_MS = 20_000;
 const RETRY_AFTER_MAX_MS = 15_000;
 
-export function fail(message: string, status?: number): CatalogError {
-  const e: CatalogError = new Error(message);
-  e.name = 'CatalogError';
-  if (status) e.status = status;
-  return e;
-}
+export const fail = (message: string, status?: number): CatalogError => new CatalogError(message, status);
 
 // DOMException is missing on React Native.
 function abortError(): Error {

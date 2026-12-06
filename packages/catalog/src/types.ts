@@ -4,6 +4,17 @@
 
 export type MediaType = 'movie' | 'series';
 
+/** What a catalog request rejects with (an abort is an AbortError). `status`: the server's HTTP status, or 404 for an
+ *  id or page the catalog does not know, 501 for what this provider or build cannot do. */
+export class CatalogError extends Error {
+  readonly status?: number;
+  constructor(message: string, status?: number) {
+    super(message);
+    this.name = 'CatalogError';
+    if (status) this.status = status;
+  }
+}
+
 export interface Title {
   /** 'tmdb:movie:603', 'tmdb:tv:1399', or 'imdb:tt0133093' when only Cinemeta knows it. */
   id: string;

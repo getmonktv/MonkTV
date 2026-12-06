@@ -16,7 +16,7 @@ import type {
   TmdbPage,
 } from './types';
 
-export type * from './types';
+export * from './types';
 export { findSegments } from './segments';
 
 const TMDB_PAGE =

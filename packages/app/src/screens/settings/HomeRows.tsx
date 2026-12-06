@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { KeyboardAvoidingView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  CatalogError,
   listLink,
   parseListLink,
   type Catalog,
@@ -406,9 +407,13 @@ export function RowForm({ id, t }: { id?: string; t: SettingsStrings }): ReactEl
           if (!c.signal.aborted)
             setPreview({ state: 'ready', key: k, titles: r.titles, ...(r.name ? { name: r.name } : {}) });
         },
-        (e: { status?: number }) => {
+        (e: unknown) => {
           if (!c.signal.aborted)
-            setPreview({ state: 'failed', key: k, error: e && e.status === 404 ? 'linkGone' : 'previewFailed' });
+            setPreview({
+              state: 'failed',
+              key: k,
+              error: e instanceof CatalogError && e.status === 404 ? 'linkGone' : 'previewFailed',
+            });
         },
       );
     }, rest);

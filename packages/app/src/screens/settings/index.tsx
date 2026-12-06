@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
-import { createCatalog } from '@monktv/catalog';
+import { CatalogError, createCatalog } from '@monktv/catalog';
 import { trailers } from '@monktv/player';
 import { platform } from '../../platform';
 import { config } from '../../config';
@@ -789,10 +789,10 @@ function TmdbDialog({ t, onClose }: { t: SettingsStrings; onClose(): void }): Re
         toast(t.keySaved);
         onClose();
       },
-      (e: { status?: number }) => {
+      (e: unknown) => {
         if (c.signal.aborted) return;
         setBusy(false);
-        setError(e && (e.status === 401 || e.status === 403) ? t.keyRejected : t.keyUnchecked);
+        setError(e instanceof CatalogError && (e.status === 401 || e.status === 403) ? t.keyRejected : t.keyUnchecked);
       },
     );
   };
