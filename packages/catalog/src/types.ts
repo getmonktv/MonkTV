@@ -190,14 +190,31 @@ export type RowDef =
       type: MediaType;
       /** TMDB genre id. */
       genre?: number;
+      /** Several TMDB genre ids (instead of `genre`): titles with every one, or (`anyGenre`) with at least one. */
+      genres?: number[];
+      anyGenre?: boolean;
+      /** Series only: anime (TMDB's animation genre and its "anime" keyword). */
+      anime?: boolean;
       /** Inclusive years; either end may be absent ("before 1980": { to: 1979 }). */
       years?: { from?: number; to?: number };
+      /** One year exactly (instead of `years`). */
+      year?: number;
+      /** Released in the last `days` days. */
+      days?: number;
+      /** Only titles out by today. */
+      released?: boolean;
       /** ISO 639-1 original language. */
       language?: string;
       /** TMDB watch provider id, with the region it was picked for. */
       provider?: { id: number; region: string };
       /** Lowest TMDB score (0..10). */
       rating?: number;
+      /** Highest TMDB score. */
+      maxRating?: number;
+      /** Fewest votes (instead of the sort's own floor). */
+      votes?: number;
+      /** Films only: at most this age rating of that country ('IT', '14+'). */
+      cert?: { country: string; max: string };
       sort: 'popular' | 'rated' | 'newest' | 'oldest';
     }
   | {

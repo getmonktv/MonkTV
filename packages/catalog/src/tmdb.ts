@@ -221,25 +221,47 @@ export function pickTrailers(videos: readonly Video[], lang: string): string[] {
     .slice(0, TRAILERS_MAX);
 }
 
+/** TMDB's animation genre and its "anime" keyword: what tells anime from western animation (as ARVIO). */
+const ANIMATION = 16;
+const ANIME_KEYWORD = 210024;
+const dayBefore = (today: string, days: number): string =>
+  new Date(Date.parse(`${today}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
+
 /** The filters of a discover row, as TMDB's query (`today`: YYYY-MM-DD, the newest titles end there). */
 export function discoverQuery(def: Extract<RowDef, { kind: 'discover' }>, today: string): string {
   const movie = def.type === 'movie';
   const date = movie ? 'primary_release_date' : 'first_air_date';
   const q: string[] = [];
-  if (def.genre) q.push(`with_genres=${def.genre}`);
+  const ids = def.genres && def.genres.length ? def.genres : def.genre ? [def.genre] : [];
+  // Anime: animation is a floor, not a choice (a comma even when any genre will do).
+  let genres = ids.join(def.anyGenre ? '|' : ',');
+  if (def.anime && !movie && ids.indexOf(ANIMATION) < 0) genres = genres ? `${ANIMATION},${genres}` : `${ANIMATION}`;
+  if (genres) q.push(`with_genres=${encodeURIComponent(genres)}`);
+  if (def.anime && !movie) q.push(`with_keywords=${ANIME_KEYWORD}`);
   if (def.language) q.push(`with_original_language=${encodeURIComponent(def.language)}`);
   if (def.provider)
     q.push(`with_watch_providers=${def.provider.id}`, `watch_region=${encodeURIComponent(def.provider.region)}`);
-  let lte = def.years && def.years.to ? `${def.years.to}-12-31` : undefined;
-  if (def.sort === 'newest' && (!lte || today < lte)) lte = today;
-  if (def.years && def.years.from) q.push(`${date}.gte=${def.years.from}-01-01`);
-  if (lte) q.push(`${date}.lte=${lte}`);
+  if (def.cert && movie)
+    q.push(
+      `certification_country=${encodeURIComponent(def.cert.country)}`,
+      `certification.lte=${encodeURIComponent(def.cert.max)}`,
+    );
+  if (def.year) q.push(`${movie ? 'primary_release_year' : 'first_air_date_year'}=${def.year}`);
+  else {
+    let lte = def.years && def.years.to ? `${def.years.to}-12-31` : undefined;
+    if ((def.sort === 'newest' || def.released || def.days) && (!lte || today < lte)) lte = today;
+    const gte = def.years && def.years.from ? `${def.years.from}-01-01` : def.days ? dayBefore(today, def.days) : '';
+    if (gte) q.push(`${date}.gte=${gte}`);
+    if (lte) q.push(`${date}.lte=${lte}`);
+  }
   if (def.rating) q.push(`vote_average.gte=${def.rating}`);
-  if (def.sort === 'popular') q.push('sort_by=popularity.desc', 'vote_count.gte=20');
-  else if (def.sort === 'rated') q.push('sort_by=vote_average.desc', `vote_count.gte=${movie ? 300 : 150}`);
+  if (def.maxRating) q.push(`vote_average.lte=${def.maxRating}`);
+  const floor = (n: number): string => `vote_count.gte=${def.votes ?? n}`;
+  if (def.sort === 'popular') q.push('sort_by=popularity.desc', floor(20));
+  else if (def.sort === 'rated') q.push('sort_by=vote_average.desc', floor(movie ? 300 : 150));
   // The oldest titles people know, not a reel nobody rated.
-  else if (def.sort === 'oldest') q.push(`sort_by=${date}.asc`, 'vote_count.gte=50');
-  else q.push(`sort_by=${date}.desc`, 'vote_count.gte=5');
+  else if (def.sort === 'oldest') q.push(`sort_by=${date}.asc`, floor(50));
+  else q.push(`sort_by=${date}.desc`, floor(5));
   return q.join('&');
 }
 const today = (): string => new Date().toISOString().slice(0, 10);

@@ -755,6 +755,35 @@ describe('custom rows and typed search (items 6, 8)', () => {
     expect(discoverQuery(disc({ genre: 28, sort: 'oldest', rating: 7 }), T)).toBe(
       'with_genres=28&vote_average.gte=7&sort_by=primary_release_date.asc&vote_count.gte=50',
     );
+    // Search's Discover (as ARVIO): several genres, AND or OR, a rating range and a vote floor, one year, an age
+    // rating, anime, a window of the last days.
+    expect(
+      discoverQuery(
+        disc({
+          genres: [28, 12],
+          anyGenre: true,
+          rating: 6,
+          maxRating: 8,
+          votes: 100,
+          cert: { country: 'IT', max: '14+' },
+        }),
+        T,
+      ),
+    ).toBe(
+      'with_genres=28%7C12&certification_country=IT&certification.lte=14%2B&vote_average.gte=6&vote_average.lte=8&sort_by=popularity.desc&vote_count.gte=100',
+    );
+    expect(discoverQuery(disc({ genres: [35, 18], year: 2014, released: true }), T)).toBe(
+      'with_genres=35%2C18&primary_release_year=2014&sort_by=popularity.desc&vote_count.gte=20',
+    );
+    expect(
+      discoverQuery(disc({ type: 'series', anime: true, genres: [10759], cert: { country: 'US', max: 'R' } }), T),
+    ).toBe('with_genres=16%2C10759&with_keywords=210024&sort_by=popularity.desc&vote_count.gte=20');
+    expect(discoverQuery(disc({ days: 90, votes: 10 }), T)).toBe(
+      'primary_release_date.gte=2026-09-03&primary_release_date.lte=2026-12-02&sort_by=popularity.desc&vote_count.gte=10',
+    );
+    expect(discoverQuery(disc({ type: 'series', years: { from: 2020, to: 2029 }, released: true }), T)).toBe(
+      'first_air_date.gte=2020-01-01&first_air_date.lte=2026-12-02&sort_by=popularity.desc&vote_count.gte=20',
+    );
   });
 
   it('a discover row pages; a TMDB list maps both types and ends; its preview has its name; 404 rejects', async () => {
