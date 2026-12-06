@@ -1,11 +1,13 @@
-// The player's rules that need no React: seeking with the remote, the error screen's actions, the Up Next countdown,
-// skip segments.
+// The player's rules that need no React: seeking with the remote, the live controls, the error screen's actions, the
+// Up Next countdown, skip segments.
 //
 // Seeking with the remote. Presses add to a target that only the screen shows; one seek goes to the player once the
 // keys rest or the key is let go, so a burst of presses costs one seek (a seek may be a close and a reopen). A held key
 // takes bigger steps the longer it is held, at most one step per STEP_MS whatever the key repeat rate.
 
 import type { Segment } from '@monktv/catalog';
+import type { PlaybackState } from '@monktv/player/types';
+import type { Channel, Programme } from '@monktv/sources';
 
 /** Seconds per press, then while held for 1.5 s and 4 s. */
 export const STEPS: readonly (readonly [heldMs: number, seconds: number])[] = [
@@ -91,6 +93,51 @@ export function createSeeker(d: SeekerDeps): Seeker {
     },
   };
 }
+
+// ── Live controls (as ARVIO's full-screen live HUD) ──
+// Pause keeps the one connection (the engine holds up to 30 s, then waits on the server). Back and Forward 10 s move
+// inside what the open stream holds; Back to live shows from 10 s behind or over a past programme; Restart plays the
+// programme on air from its start through the channel's catch-up.
+
+/** Behind live by this much (or more), a channel shows Back to live (ARVIO's LIVE_THRESHOLD_MS). */
+export const LIVE_GAP_S = 10;
+/** Back and Forward on a live channel. */
+export const LIVE_STEP_S = 10;
+
+type LiveState = Pick<PlaybackState, 'position' | 'behind' | 'back' | 'ahead'>;
+
+export interface LiveButtons {
+  /** Back 10 s: the stream holds something behind the picture. */
+  back: boolean;
+  /** Forward 10 s: behind live, with something held ahead. */
+  forward: boolean;
+  /** Back to live: 10 s or more behind, or a past programme of the channel. */
+  toLive: boolean;
+}
+
+export function liveButtons(s: LiveState, catchup: boolean): LiveButtons {
+  return {
+    back: !catchup && s.back >= 1,
+    forward: !catchup && s.behind >= 1 && s.ahead >= 1,
+    toLive: catchup || s.behind >= LIVE_GAP_S,
+  };
+}
+
+/** Where Back (-1) or Forward (1) goes: 10 s, as far as the stream holds; undefined when it holds nothing that way. */
+export function liveStep(s: LiveState, dir: 1 | -1): number | undefined {
+  const room = dir > 0 ? Math.min(s.ahead, s.behind) : s.back;
+  return room >= 1 ? s.position + dir * Math.min(LIVE_STEP_S, room) : undefined;
+}
+
+/** Back to live: a seek to the end of what the stream holds when that reaches the edge (within LIVE_GAP_S), else the
+ *  channel opens again (the stream closes first, as every open). */
+export function toLive(s: LiveState): { seek: number } | 'reopen' {
+  return s.behind - s.ahead < LIVE_GAP_S && s.ahead >= 1 ? { seek: s.position + s.ahead } : 'reopen';
+}
+
+/** The programme on air can play from its start: the channel keeps catch-up and the guide knows the programme. */
+export const restartable = (channel: Channel, p: Programme | undefined, now: number): p is Programme =>
+  !!p && (channel.catchupDays ?? 0) > 0 && p.start < now && p.end > now;
 
 // ── Paused ──
 

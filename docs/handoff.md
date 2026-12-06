@@ -29,7 +29,9 @@ the avatars' WebP on Vega (Amazon does not list its Image's formats), the film r
 page by page from storage (measured only in Chromium, up to the mock's 300k channels; never on a TV's IndexedDB, the
 native SQLite store or Vega's AsyncStorage), and the cards' release dates and "No source" (seen only in Chromium, phone
 and TV sizes; Hermes' and Vega's `Intl` short months never checked), and the guide status (only the mock's guides
-in Chromium; never a real panel's or playlist's XMLTV, a real timeout or a browser's CORS refusal of a guide).
+in Chromium; never a real panel's or playlist's XMLTV, a real timeout or a browser's CORS refusal of a guide), and the live controls (pause, ±10 s, Back to live, the media keys: only
+in Chromium against the mock; never on a TV's Chromium 68 MSE, a real panel holding a paused stream, mpv, Media3 or
+Vega, which pause but report nothing held, so they show no ±10 s and Back to live opens the channel again).
 
 **Open gaps**: Stalker portals' own guide is not read (no guide, no link offered); one guide link per source
 (ARVIO takes several, tried in order); iOS still uses our own page stack (next: react-native-screens' native stack per tab; iPad's own tab bar

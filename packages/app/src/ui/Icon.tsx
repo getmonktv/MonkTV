@@ -21,6 +21,7 @@ export type IconName =
   | 'sources'
   | 'pause'
   | 'next'
+  | 'previous'
   | 'rewind'
   | 'forward'
   | 'tracks'
@@ -174,6 +175,13 @@ function shapes(name: IconName, c: string): ReactElement {
         <>
           <Path d="M5.5 5v14l10-7z" fill={c} />
           <Path d="M18.5 5v14" />
+        </>
+      );
+    case 'previous':
+      return (
+        <>
+          <Path d="M18.5 5v14l-10-7z" fill={c} />
+          <Path d="M5.5 5v14" />
         </>
       );
     case 'rewind':

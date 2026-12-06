@@ -13,6 +13,10 @@ import {
   createSeeker,
   delayText,
   endsAt,
+  liveButtons,
+  liveStep,
+  restartable,
+  toLive,
   segmentAt,
   skipTarget,
   step,
@@ -255,5 +259,36 @@ describe('Playback sheet steppers', () => {
     expect(delayText(0)).toBe('0 s');
     expect(delayText(0.3)).toBe('+0.3 s');
     expect(delayText(-1.25)).toBe('−1.25 s');
+  });
+});
+
+describe('live controls', () => {
+  const at = (behind: number, back: number, ahead: number) => ({ position: 100, behind, back, ahead });
+  it('Back with something held behind, Forward only behind live, Back to live from 10 s or over a past programme', () => {
+    expect(liveButtons(at(0, 0, 0), false)).toEqual({ back: false, forward: false, toLive: false });
+    expect(liveButtons(at(0, 40, 25), false)).toEqual({ back: true, forward: false, toLive: false });
+    expect(liveButtons(at(12, 30, 12), false)).toEqual({ back: true, forward: true, toLive: true });
+    expect(liveButtons(at(9, 30, 9), false).toLive).toBe(false);
+    expect(liveButtons(at(0, 0, 0), true)).toEqual({ back: false, forward: false, toLive: true });
+  });
+  it('a step is 10 s, cut to what is held, never past the edge', () => {
+    expect(liveStep(at(0, 40, 0), -1)).toBe(90);
+    expect(liveStep(at(0, 4, 0), -1)).toBe(96);
+    expect(liveStep(at(0, 0.5, 0), -1)).toBeUndefined();
+    expect(liveStep(at(6, 30, 20), 1)).toBe(106);
+    expect(liveStep(at(30, 30, 25), 1)).toBe(110);
+  });
+  it('Back to live seeks when the stream holds the edge, else opens the channel again', () => {
+    expect(toLive(at(30, 10, 29))).toEqual({ seek: 129 });
+    expect(toLive(at(15, 10, 6))).toEqual({ seek: 106 });
+    expect(toLive(at(90, 10, 30))).toBe('reopen');
+    expect(toLive(at(12, 0, 0))).toBe('reopen');
+  });
+  it('Restart: catch-up kept and a programme on air', () => {
+    const p = { title: 'News', start: 1000, end: 4600 };
+    expect(restartable({ id: '1', name: 'A', catchupDays: 3 }, p, 2000)).toBe(true);
+    expect(restartable({ id: '1', name: 'A' }, p, 2000)).toBe(false);
+    expect(restartable({ id: '1', name: 'A', catchupDays: 3 }, undefined, 2000)).toBe(false);
+    expect(restartable({ id: '1', name: 'A', catchupDays: 3 }, p, 5000)).toBe(false);
   });
 });

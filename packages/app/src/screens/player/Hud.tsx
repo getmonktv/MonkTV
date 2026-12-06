@@ -26,6 +26,7 @@ import { orderedSeasons, type EpisodeRef } from '../title/logic';
 import { strings as titleStrings } from '../title/strings';
 import {
   Button,
+  Chip,
   FocusGroup,
   FocusList,
   Icon,
@@ -67,6 +68,7 @@ import {
   SUB_POSITION,
   SUB_SIZE,
   TEXT_DELAY,
+  LIVE_GAP_S,
   UP_NEXT_S,
   canStep,
   createCountdown,
@@ -273,6 +275,7 @@ export const HudIcon = memo(function HudIcon({
   focusKey,
   testID,
   big,
+  off,
 }: {
   icon: IconName;
   label: string;
@@ -281,6 +284,8 @@ export const HudIcon = memo(function HudIcon({
   testID?: string;
   /** Play/pause in the middle of a touch screen. */
   big?: boolean;
+  /** Cannot act now: translucent, still focusable (as TV platforms want), its label saying why. */
+  off?: boolean;
 }): ReactElement {
   const u = useUi();
   const { ref, focused, pressed, onPressIn, onPressOut, press } = usePress({
@@ -314,8 +319,11 @@ export const HudIcon = memo(function HudIcon({
         lit ? glow(u, 0.35, media) : null,
         moved as object,
       ]}
+      accessibilityState={off ? { disabled: true } : undefined}
     >
-      <Icon name={icon} size={Math.round(d * (big ? 0.46 : 0.5))} color={lit ? media.onAccent : media.bone} />
+      <View style={off ? { opacity: 0.4 } : null}>
+        <Icon name={icon} size={Math.round(d * (big ? 0.46 : 0.5))} color={lit ? media.onAccent : media.bone} />
+      </View>
       <Ring u={u} radius={d / 2} on={focused} />
       {focused && !u.stacked ? (
         <View style={[noTouch.none, { position: 'absolute', bottom: d + u.px(10), left: 0, width: u.px(480) }]}>
@@ -1128,17 +1136,91 @@ export function UpNext({ ep, art, show, countdown, onPlay, onCancel }: UpNextPro
   );
 }
 
+// ── Live ──
+
+/** "Live", or how far behind it plays once paused or 10 s behind (ARVIO's badge goes the same way). */
+export const LiveBadge = memo(function LiveBadge(): ReactElement {
+  const t = useStrings(strings);
+  const behind = usePlayback((s) => (s.status === 'paused' || s.behind >= LIVE_GAP_S ? Math.floor(s.behind) : -1));
+  return behind < 0 ? (
+    <Chip label={t.live} tone="ember" testID="player-live" />
+  ) : (
+    <Text variant="caption" style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }} testID="player-behind">
+      {t.behind.replace('{t}', clock(behind))}
+    </Text>
+  );
+});
+
+/** The programme on air where the picture is (behind live counted): its line and "12:04 / 45:00". Ticks each second
+ *  while `on`. */
+export const LiveLine = memo(function LiveLine({
+  start,
+  end,
+  on,
+}: {
+  start: number;
+  end: number;
+  on: boolean;
+}): ReactElement {
+  const u = useUi();
+  const behind = usePlayback((s) => Math.floor(s.behind));
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => {
+    if (!on) return undefined;
+    setNow(Date.now() / 1000);
+    const id = setInterval(() => setNow(Date.now() / 1000), 1000);
+    return () => clearInterval(id);
+  }, [on]);
+  const total = Math.max(1, end - start);
+  const at = Math.max(0, Math.min(total, now - behind - start));
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <View style={{ flex: 1 }}>
+        <Progress value={at / total} />
+      </View>
+      <Text
+        variant="caption"
+        tone="ash"
+        style={{ marginLeft: u.stacked ? 10 : u.px(20), fontVariant: ['tabular-nums'] }}
+        testID="player-programme-time"
+      >
+        {`${clock(Math.floor(at))} / ${clock(total)}`}
+      </Text>
+    </View>
+  );
+});
+
+/** A paused live stream whose buffer is full says so: the provider holds the rest, or closes the stream. */
+export const LiveFull = memo(function LiveFull(): ReactElement | null {
+  const u = useUi();
+  const t = useStrings(strings);
+  const full = usePlayback((s) => s.live && s.full && s.status === 'paused');
+  return full ? (
+    <Text
+      variant="caption"
+      tone="ash"
+      numberOfLines={1}
+      style={{ marginTop: u.stacked ? 6 : u.px(10) }}
+      testID="player-full"
+    >
+      {t.full}
+    </Text>
+  ) : null;
+});
+
 // ── Skip ──
 
-/** Skip intro, recap or credits: a glass pill at the bottom right, the accent under the remote's focus. On touch, a line
+/** Skip intro, recap or credits (and Back to live): a glass pill, the accent under the remote's focus. On touch, a line
  *  under it runs out with the segment. */
 export function SkipPill({
   seg,
+  icon = 'next',
   label,
   focusKey,
   onPress,
 }: {
-  seg: Segment;
+  seg?: Segment;
+  icon?: IconName;
   label: string;
   focusKey: string;
   onPress(): void;
@@ -1148,7 +1230,7 @@ export function SkipPill({
   const moved = useLift(u, focused, pressed, true);
   const enter = useFrom({ opacity: 0, scale: 0.9 }, 240);
   const left = usePlayback((s) =>
-    u.tv || !(seg.end > seg.start)
+    u.tv || !seg || !(seg.end > seg.start)
       ? 1
       : Math.round(Math.max(0, Math.min(1, (seg.end - s.position) / (seg.end - seg.start))) * 50) / 50,
   );
@@ -1178,7 +1260,7 @@ export function SkipPill({
           moved as object,
         ]}
       >
-        <Icon name="next" size={u.stacked ? 18 : u.px(28)} color={lit ? media.onAccent : media.bone} />
+        <Icon name={icon} size={u.stacked ? 18 : u.px(28)} color={lit ? media.onAccent : media.bone} />
         <Text
           variant="body"
           style={{ marginLeft: u.stacked ? 8 : u.px(14), fontWeight: '700', color: lit ? media.onAccent : media.bone }}

@@ -1,7 +1,6 @@
 // The player: a HUD over the one VideoSurface (the shell mounts it; this screen is transparent). Titles show their
 // position and seek with Left/Right (presses add up and go out as one seek once the keys rest; a held key takes bigger
-// steps); channels show their programme and zap with Up/Down and CH± (on touch ⌃ ⌄, and ↺ for the previous channel),
-// never seek; digits pick a channel by number and '0' alone the previous one. The HUD hides after 4 s without a key,
+// steps); channels show their programme and zap with Up/Down and CH± (on phones ⌃ ⌄, and ↺ for the previous channel); digits pick a channel by number and '0' alone the previous one. The HUD hides after 4 s without a key,
 // except while paused, opening, waiting for the stream, failed or with the sheet open. A paused film or episode also
 // shows its synopsis (the episode's, else the title's) and the clock time it ends if played on.
 // Keys come here before norigin: the hidden HUD takes every key (the first one shows it), the bar keeps Left/Right for
@@ -15,6 +14,12 @@
 // the tap, which shows "Tap to unlock" (as does Back) for a few seconds.
 // Over a live channel, Left (or Guide, or the Channels button) opens the channel list and the guide (Channels.tsx):
 // browsing there opens nothing; OK or a tap on a channel plays it through playChannel.
+// A live channel's controls follow ARVIO's: Restart (the programme on air from its start, through catch-up; translucent
+// and saying why without it), the previous channel, back 10 s, play/pause (the remote's first focus), forward 10 s, the
+// next channel, Back to live; phones keep play/pause and the 10 s in the middle. Pause keeps the one connection, the
+// 10 s stay inside what the stream holds, and Back to live seeks there when it holds the edge, else opens the channel
+// again (model.ts liveButtons, toLive). The remote's Play/Pause, Rewind and Fast-forward keys do the same, also with
+// the HUD hidden. A past programme of a channel pauses too and has Back to live.
 // An episode that ends with a next one shows the Up Next card in place of the HUD (`offerNext`, model.ts): Play now, a
 // 10 s countdown or OK plays it through playNext (the normal path: the old stream closes before the next opens); Back
 // or Cancel leaves for the title page. Credits (skip segments) open the same card before the end.
@@ -45,7 +50,6 @@ import { ChannelName, NumberOverlay } from '../live/parts';
 import {
   Backdrop,
   Button,
-  Chip,
   FocusGroup,
   Icon,
   IconButton,
@@ -54,7 +58,6 @@ import {
   MotionView,
   OnMedia,
   Pressable,
-  Progress,
   Pulse,
   Text,
   color,
@@ -75,6 +78,9 @@ import {
   EndsAt,
   EpisodesSheet,
   HudIcon,
+  LiveBadge,
+  LiveFull,
+  LiveLine,
   PlaybackSheet,
   Position,
   SeekStrip,
@@ -88,8 +94,12 @@ import {
 import {
   actionsFor,
   createSeeker,
+  liveButtons,
+  liveStep,
+  restartable,
   segmentAt,
   skipTarget,
+  toLive,
   untilNextMinute,
   type FailAction,
   type UpNextReason,
@@ -120,6 +130,12 @@ const EPISODES = 'player-episodes';
 const SOURCES = 'player-sources';
 const CHANNELS = 'player-channels';
 const PLAYBACK = 'player-playback';
+const RESTART = 'player-restart';
+const TO_LIVE = 'player-tolive';
+const PREV_CH = 'player-prev-ch';
+const NEXT_CH = 'player-next-ch';
+const BACK_10 = 'player-back10';
+const FWD_10 = 'player-fwd10';
 type Panel = 'tracks' | 'episodes' | 'sources' | 'playback';
 
 /** Focuses `key` as soon as it exists (a few frames at most). */
@@ -234,6 +250,19 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const hasTracks = useHasTracks();
   const isTitle = shown?.kind === 'title';
   const live = !!shown && shown.kind === 'channel' && !shown.catchup;
+  /** A channel, live or one of its past programmes: it pauses whether or not it has a length. */
+  const channelItem = !!shown && shown.kind === 'channel';
+  const catchupItem = !!shown && shown.kind === 'channel' && !!shown.catchup;
+  const pausable = seekable || channelItem;
+  // The live controls (as ARVIO's): what the open stream holds decides Back and Forward 10 s, how far behind live it
+  // plays decides Back to live (always over a past programme). Bits, so the screen renders only when one changes.
+  const liveBits = usePlayback((s) => {
+    const b = liveButtons(s, catchupItem);
+    return (b.back ? 1 : 0) | (b.forward ? 2 : 0) | (b.toLive ? 4 : 0);
+  });
+  const canBack = live && (liveBits & 1) > 0;
+  const canForward = live && (liveBits & 2) > 0;
+  const canToLive = channelItem && (liveBits & 4) > 0;
   // The live keys a remote could not guess, said once: the first live channel full screen on a TV.
   useHintToast('live-keys', t.liveKeysHint, u.tv && live && status === 'playing');
   const previous = usePlay((s) => s.previous);
@@ -406,15 +435,17 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       ? UP_NEXT_PLAY
       : seekable
         ? BAR
-        : episode
-          ? EPISODES
-          : isTitle
-            ? SOURCES
-            : live
-              ? CHANNELS
-              : hasTracks
-                ? TRACKS
-                : PLAYBACK;
+        : channelItem
+          ? PLAYPAUSE
+          : episode
+            ? EPISODES
+            : isTitle
+              ? SOURCES
+              : live
+                ? CHANNELS
+                : hasTracks
+                  ? TRACKS
+                  : PLAYBACK;
   const defaultNow = useRef(defaultFocus);
   defaultNow.current = defaultFocus;
   /** Shows the HUD for 4 s more; `focus`: also puts the remote on its usual control when it was hidden. */
@@ -486,6 +517,36 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     else if (s === 'playing' || s === 'buffering') playback.pause();
     show(false);
   }, [show]);
+  /** Back (-1) or Forward (1) 10 s on a live channel: inside what the open stream holds, never a new request. */
+  const liveSeek = useCallback(
+    (dir: 1 | -1) => {
+      const to = liveStep(playback.state(), dir);
+      if (to !== undefined) seekTo(to);
+      show(false);
+    },
+    [seekTo, show],
+  );
+  /** Back to live: a seek when the open stream holds the edge; else (or from a past programme) the channel opens again,
+   *  its stream closed first like every open. */
+  const backToLive = useCallback(() => {
+    show(false);
+    // The button goes with what it did: the remote lands on play/pause, as ARVIO.
+    focusSoon(PLAYPAUSE);
+    const p = player.getState().playing;
+    if (!p || p.kind !== 'channel') return;
+    if (!p.catchup) {
+      const a = toLive(playback.state());
+      if (a !== 'reopen') {
+        seekTo(a.seek);
+        playback.resume();
+        return;
+      }
+    }
+    void sources.get(p.sourceId).then((source) => {
+      if (source) void player.playChannel(source, p.channel);
+      else toast(t.sourceGone, 'error');
+    });
+  }, [seekTo, show, t]);
 
   // ── Leaving ──
   const leave = useCallback(() => {
@@ -878,7 +939,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     }
     if (failure) return false; // the error screen's buttons move with norigin
     // Left (from the hidden HUD or its first button) opens the channel list, Guide the playing channel's guide.
-    if (live && ((k === 'left' && (wasHidden || getCurrentFocusKey() === CHANNELS)) || k === 'guide')) {
+    if (live && ((k === 'left' && (wasHidden || getCurrentFocusKey() === RESTART)) || k === 'guide')) {
       if (!e.repeat) openChannels(k === 'guide' ? 'pane' : 'list');
       return true;
     }
@@ -905,14 +966,20 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         show();
         return true;
       }
-      if (k === 'playpause' || k === 'play' || k === 'pause') {
-        if (!e.repeat) {
-          const s = playback.state().status;
-          if (k === 'playpause' || (k === 'play' && s === 'paused') || (k === 'pause' && s !== 'paused')) togglePause();
-        }
-        show(false);
-        return true;
+    }
+    // The remote's media keys: Play/Pause on whatever pauses (a channel too, live or past), Rewind and Fast-forward 10 s
+    // on a live channel inside what its stream holds.
+    if (pausable && (k === 'playpause' || k === 'play' || k === 'pause')) {
+      if (!e.repeat) {
+        const s = playback.state().status;
+        if (k === 'playpause' || (k === 'play' && s === 'paused') || (k === 'pause' && s !== 'paused')) togglePause();
       }
+      show(false);
+      return true;
+    }
+    if (live && (k === 'rw' || k === 'ff')) {
+      if (!e.repeat) liveSeek(k === 'ff' ? 1 : -1);
+      return true;
     }
     // The hidden HUD: the first key shows it and does nothing else.
     if (wasHidden) {
@@ -1190,7 +1257,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const programme = live ? (
     <View testID="player-programme" style={{ marginBottom: sp(28, 14), maxWidth: u.stacked ? undefined : u.px(1100) }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Chip label={t.live} tone="ember" />
+        <LiveBadge />
         {prog.now && !zapping ? (
           <Text variant="caption" tone="ash" style={{ marginLeft: sp(16, 8) }}>
             {`${formatTime(prog.now.start, lang)} – ${formatTime(prog.now.end, lang)}`}
@@ -1208,9 +1275,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
       )}
       {prog.now && !zapping ? (
         <View style={{ marginTop: sp(14, 8) }}>
-          <Progress value={(now - prog.now.start) / Math.max(1, prog.now.end - prog.now.start)} />
+          <LiveLine start={prog.now.start} end={prog.now.end} on={visible} />
         </View>
       ) : null}
+      <LiveFull />
       {prog.next && !zapping ? (
         <Text variant="caption" tone="ash" numberOfLines={1} style={{ marginTop: sp(12, 6) }}>
           {`${t.nextAt.replace('{t}', formatTime(prog.next.start, lang))}   `}
@@ -1237,11 +1305,56 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   ) : null;
   const playPauseLabel = paused ? t.play : t.pause;
   const gapX = sp(18, 14);
-  const icon = (key: string, name: IconName, label: string, onPress: () => void): ReactElement => (
+  const icon = (key: string, name: IconName, label: string, onPress: () => void, off?: boolean): ReactElement => (
     <View key={key} style={{ marginRight: gapX }}>
-      <HudIcon icon={name} label={label} focusKey={key} testID={key} onPress={onPress} />
+      <HudIcon icon={name} label={label} focusKey={key} testID={key} onPress={onPress} off={!!off} />
     </View>
   );
+  // ── Live controls (as ARVIO's): Restart, the previous channel, back 10 s, play/pause, forward 10 s, the next channel;
+  //    Back to live; then the panels. Restart without catch-up stays, translucent, saying why (a tap says it too). ──
+  const nowSec = Math.floor(Date.now() / 1000);
+  const onAir = prog.now && prog.now.start <= nowSec && prog.now.end > nowSec ? prog.now : undefined;
+  const canRestart = live && shown && shown.kind === 'channel' && restartable(shown.channel, onAir, nowSec);
+  const restartWhy =
+    shown && shown.kind === 'channel' && (shown.channel.catchupDays ?? 0) > 0 ? t.noProgramme : t.noCatchup;
+  const restart = (): void => {
+    show(false);
+    const p = player.getState().playing;
+    if (!canRestart || !onAir || !p || p.kind !== 'channel') {
+      toast(restartWhy);
+      return;
+    }
+    void sources.get(p.sourceId).then((source) => {
+      if (source) void player.playChannel(source, p.channel, { catchup: onAir });
+      else toast(t.sourceGone, 'error');
+    });
+  };
+  const zapBy = (dir: 1 | -1): void => {
+    player.zap(dir);
+    show(false);
+  };
+  const playPauseIcon = (): ReactElement =>
+    icon(PLAYPAUSE, paused ? 'play' : 'pause', paused ? t.play : t.pause, togglePause);
+  const toLiveButton = canToLive ? (
+    <View key={TO_LIVE} style={{ marginRight: gapX }}>
+      <SkipPill icon="live" label={t.toLive} focusKey={TO_LIVE} onPress={backToLive} />
+    </View>
+  ) : null;
+  const liveTransport = live
+    ? [
+        icon(RESTART, 'restart', canRestart ? t.restart : restartWhy, restart, !canRestart),
+        <View key="gap" style={{ width: gapX * 2 }} />,
+        icon(PREV_CH, 'previous', t.chDown, () => zapBy(-1)),
+        canBack ? icon(BACK_10, 'rewind', t.rewind, () => liveSeek(-1)) : null,
+        playPauseIcon(),
+        canForward ? icon(FWD_10, 'forward', t.forward, () => liveSeek(1)) : null,
+        icon(NEXT_CH, 'next', t.chUp, () => zapBy(1)),
+        <View key="flex" style={{ flex: 1 }} />,
+        toLiveButton,
+      ]
+    : catchupItem
+      ? [seekable ? null : playPauseIcon(), toLiveButton]
+      : null;
   // Each panel once; a remote's OK already plays and pauses, so a TV has no play button.
   const panelIcons = [
     episode ? icon(EPISODES, 'episodes', t.episodes, () => setSheet('episodes')) : null,
@@ -1261,7 +1374,10 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         minHeight: u.px(68),
       }}
     >
-      {seekable && !u.tv ? icon(PLAYPAUSE, paused ? 'play' : 'pause', playPauseLabel, togglePause) : null}
+      {seekable && !u.tv && !channelItem
+        ? icon(PLAYPAUSE, paused ? 'play' : 'pause', playPauseLabel, togglePause)
+        : null}
+      {liveTransport}
       {panelIcons}
       {hasTracks ? icon(TRACKS, 'tracks', t.tracks, () => setSheet('tracks')) : null}
       {icon(PLAYBACK, 'settings', t.playback, () => setSheet('playback'))}
@@ -1276,22 +1392,25 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
 
   // Phones: play/pause in the middle (with ±10 s where no double tap does it); a scrub's preview takes its place.
   const transport =
-    u.stacked && seekable && !failure && !working && scrubTo === undefined ? (
+    u.stacked && pausable && !failure && !working && scrubTo === undefined ? (
       <View style={[fill, through, { alignItems: 'center', justifyContent: 'center', flexDirection: 'row' }]}>
-        {gestures ? null : (
+        {/* A channel's 10 s go inside what its stream holds; no gesture does them. */}
+        {(seekable && !gestures) || canBack ? (
           <IconButton
             overVideo
             icon="rewind"
             label={t.rewind}
             focusKey="player-rewind"
             onPress={() => {
-              seekBy(-1, false);
-              show(false);
+              if (seekable) {
+                seekBy(-1, false);
+                show(false);
+              } else liveSeek(-1);
             }}
             size={48}
           />
-        )}
-        {gestures ? null : <View style={{ width: 40 }} />}
+        ) : null}
+        {(seekable && !gestures) || canBack ? <View style={{ width: 40 }} /> : null}
         <HudIcon
           big
           icon={paused ? 'play' : 'pause'}
@@ -1299,26 +1418,29 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           focusKey={PLAYPAUSE}
           onPress={togglePause}
         />
-        {gestures ? null : <View style={{ width: 40 }} />}
-        {gestures ? null : (
+        {(seekable && !gestures) || canForward ? <View style={{ width: 40 }} /> : null}
+        {(seekable && !gestures) || canForward ? (
           <IconButton
             overVideo
             icon="forward"
             label={t.forward}
             focusKey="player-forward"
             onPress={() => {
-              seekBy(1, false);
-              show(false);
+              if (seekable) {
+                seekBy(1, false);
+                show(false);
+              } else liveSeek(1);
             }}
             size={48}
           />
-        )}
+        ) : null}
       </View>
     ) : null;
 
   // Phones: the bottom block.
   const phoneBottom = (
     <>
+      {toLiveButton ? <View style={{ alignItems: 'flex-end', marginBottom: 12 }}>{toLiveButton}</View> : null}
       {programme}
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: 6 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -1337,6 +1459,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
           {info}
         </View>
         <FocusGroup focusKey="player-buttons" style={{ flexDirection: 'row', marginLeft: 8 }}>
+          {live ? icon(RESTART, 'restart', canRestart ? t.restart : restartWhy, restart, !canRestart) : null}
           {panelIcons}
         </FocusGroup>
       </View>
@@ -1360,12 +1483,14 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
     </>
   );
 
-  // Touch, live: ↺ goes back to the previous channel; where no swipe zaps, ⌃ ⌄ too (each opens once the presses rest).
+  // Touch, live: ↺ goes back to the previous channel; on phones where no swipe zaps, ⌃ ⌄ too (each opens once the
+  // presses rest). Wide screens have them in the controls' row.
   const zapStep = { marginBottom: sp(24, 14) };
+  const sideZap = !gestures && u.stacked;
   const zapButtons =
-    touch && live && !failure && (previous || !gestures) ? (
+    touch && live && !failure && (previous || sideZap) ? (
       <View style={[{ position: 'absolute', right, top: 0, bottom: 0, justifyContent: 'center' }, through]}>
-        {gestures ? null : (
+        {sideZap ? (
           <View style={zapStep}>
             <IconButton
               overVideo
@@ -1379,9 +1504,9 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
               testID="player-ch-up"
             />
           </View>
-        )}
+        ) : null}
         {previous ? (
-          <View style={gestures ? null : zapStep}>
+          <View style={sideZap ? zapStep : null}>
             <IconButton
               overVideo
               icon="recall"
@@ -1395,7 +1520,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             />
           </View>
         ) : null}
-        {gestures ? null : (
+        {sideZap ? (
           <IconButton
             overVideo
             icon="chevron-down"
@@ -1407,7 +1532,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
             }}
             testID="player-ch-down"
           />
-        )}
+        ) : null}
       </View>
     ) : null;
 

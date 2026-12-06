@@ -86,6 +86,14 @@ export interface PlayerStrings {
   useApp: string;
   /** The one-time hint for a live channel full screen with a remote. */
   liveKeysHint: string;
+  /** Live controls (as ARVIO's): the programme on air from its start (catch-up), and why it cannot; back to the live
+   *  edge; how far behind it plays ({t}); a paused stream whose buffer is full. */
+  restart: string;
+  noCatchup: string;
+  noProgramme: string;
+  toLive: string;
+  behind: string;
+  full: string;
   /** A channel cannot pick another source: these replace the title wording. */
   channelFailures: Partial<Record<PlayMessage, Failure>>;
 }
@@ -135,6 +143,12 @@ export const strings: Dict<PlayerStrings> = {
     retry: 'Try again',
     useApp: 'Use the MonkTV app',
     liveKeysHint: 'Left opens the channel list, Right goes back to the channel before',
+    restart: 'Restart',
+    noCatchup: 'Restart: this channel keeps no past programmes',
+    noProgramme: 'Restart: the guide has no programme on air',
+    toLive: 'Back to live',
+    behind: '{t} behind live',
+    full: 'Buffer full: your provider may close the paused channel',
     browser: {
       insecure: {
         title: 'This stream is not secure (HTTP)',
@@ -266,6 +280,12 @@ export const strings: Dict<PlayerStrings> = {
     retry: 'Riprova',
     useApp: 'Usa l’app MonkTV',
     liveKeysHint: 'Sinistra apre la lista dei canali, Destra torna al canale di prima',
+    restart: 'Ricomincia',
+    noCatchup: 'Ricomincia: questo canale non tiene i programmi passati',
+    noProgramme: 'Ricomincia: la guida non ha il programma in onda',
+    toLive: 'Torna in diretta',
+    behind: '{t} dietro la diretta',
+    full: 'Buffer pieno: il provider potrebbe chiudere il canale in pausa',
     browser: {
       insecure: {
         title: 'Questo flusso non è protetto (HTTP)',

@@ -333,6 +333,9 @@ No official documentation could be read; the store takes only partners' hosted H
    - rows get dimmed arrow buttons while the pointer is visible.
 4. **Back** goes back one step. On Home, Back opens our own exit dialog, and only Yes exits: `tizen…exit()`, `window.close()` on webOS, `Hisense_Exit()` on VIDAA. Never take a long press of Back or Exit; never draw a close button.
 5. **Hidden app** (`visibilitychange`): pause and close the stream (also our one-stream rule). On return, check that links still work.
+   **Player keys:** Play 415, Pause 19, Play/Pause (Tizen 10252), Rewind 412, Fast-forward 417 and Stop 413 work on a
+   live channel as on a film: pause on the same connection, 10 s inside what the stream holds, Stop leaves. With the
+   Magic Remote's pointer every live control is a button (prev/next channel, ±10 s, Back to live).
 6. **Layout:**
    - 1920×1080, scaled to 1280×720 by the viewport;
    - everything at least 20 px inside the edges;

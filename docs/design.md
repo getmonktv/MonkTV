@@ -40,7 +40,8 @@ long press, haptics, focus, safe areas) is in `docs/platforms.md`: the app feels
   choice applying at once. On a remote the row is one line for Left / Right even where it wraps.
 - **Gestures before buttons.** Phones swipe, drag, double-tap and hold; TVs move with the D-pad. No arrow, prev/next
   or page buttons for something a gesture or a key already does (the Guide scrolls in time by finger and by
-  Left/Right).
+  Left/Right). The player's transport is the exception, as ARVIO's: a live channel's row has the previous and next
+  channel, ±10 s and play/pause, for pointers (the Magic Remote) and remotes without media keys.
 - **Told once.** What a user could not guess (a gesture, a held press) is said the first time it is there, once per
   profile: the player's gestures over the first video until a tap, a held press as a hint at the bottom
   (`useHint`, `useHintToast`). A new gesture comes with its hint.
