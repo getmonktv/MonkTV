@@ -436,13 +436,19 @@ test.describe('phone', () => {
     await waitSynced(page);
     await shot(page, '09-phone-settings');
 
-    for (const id of ['movies', 'series', 'search'] as const) {
-      await page.getByTestId(`menu-${id}`).click();
-      await expect(page.getByTestId(`screen-${id === 'search' ? id : 'browse'}`)).toBeVisible();
-      if (id === 'movies') await expect(page.getByTestId('card-browse-trending-0')).toBeVisible();
-      await page.waitForTimeout(700);
-      await shot(page, `09-phone-${id}`);
-    }
+    // Browse: Movies, then Series by its switch; Search apart.
+    await page.getByTestId('menu-browse').click();
+    await expect(page.getByTestId('card-browse-movie-trending-0')).toBeVisible();
+    await page.waitForTimeout(700);
+    await shot(page, '09-phone-movies');
+    await page.getByTestId('browse-movie-to-series').click();
+    await expect(page.getByTestId('card-browse-series-trending-0')).toBeInViewport();
+    await page.waitForTimeout(700);
+    await shot(page, '09-phone-series');
+    await page.getByTestId('menu-search').click();
+    await expect(page.getByTestId('screen-search')).toBeVisible();
+    await page.waitForTimeout(700);
+    await shot(page, '09-phone-search');
 
     // A film: the title's sources, a candidate, video.
     await page.getByTestId('menu-home').click();

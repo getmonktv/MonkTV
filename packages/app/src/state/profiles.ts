@@ -118,6 +118,9 @@ export const listsKey = (id: string): string => (id === MAIN ? 'app:lists' : `ap
 
 /** The kv key of a profile's recent searches, kept the same way. */
 export const recentKey = (id: string): string => (id === MAIN ? 'app:search:recent' : `app:search:recent:${id}`);
+/** Search's scopes other than everything keep their recent searches under `recentKey` + `:<scope>`
+ *  (shell/scope.ts `recentSuffix`). */
+export const RECENT_SCOPES = ['movie', 'series', 'channels', 'library'] as const;
 
 const first = (): Profile => ({ id: MAIN, name: '', color: 0 });
 
@@ -209,6 +212,7 @@ export function createProfiles(kv: Kv): ProfilesStore {
       await Promise.all([
         kv.del(userKey(id)),
         kv.del(recentKey(id)),
+        ...RECENT_SCOPES.map((k) => kv.del(`${recentKey(id)}:${k}`)),
         kv.del(settingsKey(id)),
         kv.del(listsKey(id)),
         kv.del(photoKey(id)),

@@ -1,0 +1,84 @@
+// A phone's shortcut to Search: a section's page pulled down from its top opens Search, scoped to that page (the
+// device's own overscroll: iOS's rubber band with a selection haptic at the threshold, Android's stretch, a browser's
+// touches; platform.usePullDown). Only a section's root on a phone, never a pushed page, the player, a sheet or a
+// dialog. Told once (docs/design.md "Told once"), after the held card's hint.
+import { useCallback, useState, type ReactElement } from 'react';
+import { StyleSheet, View } from 'react-native';
+import type { PullDownOptions } from '@monktv/platform/types';
+import { useStrings } from '../i18n';
+import { usePushed } from '../nav';
+import { platform } from '../platform';
+import { useHint } from '../state';
+import { Icon } from '../ui/Icon';
+import { color, veil } from '../ui/theme';
+import { useHintToast } from './hints';
+import { openSearch } from './sections';
+import { useFrame } from './screen';
+import { shellStrings } from './strings';
+
+/** Builds without touch (TVs): nothing pulls. */
+const noPull = (o: PullDownOptions): object => (o.onScroll ? { onScroll: o.onScroll } : {});
+const usePullDown = platform.usePullDown ?? noPull;
+/** react-native-web applies pointerEvents from created styles. */
+const pe = StyleSheet.create({ none: { pointerEvents: 'none' } });
+
+export interface PullSearch {
+  /** Spread on the page's vertical scroll view in place of its onScroll. */
+  handlers: object;
+  /** The magnifier that shows past the threshold: draw it over the page. */
+  cue: ReactElement | null;
+}
+
+/** The page's pull-down to Search. `top`: the page is the top of the section shown (ScreenProps.top). `onScroll`: the
+ *  page's own. `leave`: what the page saves before another section shows (its focus, its place). */
+export function usePullSearch(o: {
+  top: boolean;
+  onScroll?(e: { nativeEvent: { contentOffset: { y: number } } }): void;
+  leave?(): void;
+}): PullSearch {
+  const { u, top: inset } = useFrame();
+  const t = useStrings(shellStrings);
+  const pushed = usePushed();
+  const on = u.stacked && !u.tv && o.top && !pushed && !!platform.usePullDown;
+  const [armed, setArmed] = useState(false);
+  const { leave } = o;
+  const onArm = useCallback((a: boolean) => {
+    setArmed(a);
+    if (a) platform.haptic?.('select');
+  }, []);
+  const onPull = useCallback(() => {
+    leave?.();
+    openSearch();
+  }, [leave]);
+  const handlers = usePullDown({ enabled: on, onArm, onPull, ...(o.onScroll ? { onScroll: o.onScroll } : {}) });
+  // After the held card's hint: two hints at once would cover each other.
+  const [cardHint] = useHint('home-hold');
+  useHintToast('pull-search', t.pullSearch, on && !cardHint);
+  const d = 44;
+  const cue =
+    armed && on ? (
+      <View
+        style={[
+          pe.none,
+          {
+            position: 'absolute',
+            top: inset + 8,
+            left: (u.width - d) / 2,
+            width: d,
+            height: d,
+            borderRadius: d / 2,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: veil(0.14),
+            borderWidth: 2,
+            borderColor: color.accent,
+            zIndex: 5,
+          },
+        ]}
+        testID="pull-search"
+      >
+        <Icon name="search" size={22} color={color.bone} />
+      </View>
+    ) : null;
+  return { handlers, cue };
+}

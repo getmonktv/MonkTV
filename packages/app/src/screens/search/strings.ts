@@ -1,9 +1,21 @@
 import type { Dict } from '../../i18n';
 import type { DiscoverRowKey } from '../browse/model';
+import type { ScopeKind } from '../../shell/scope';
 
 export const strings: Dict<{
   title: string;
   placeholder: string;
+  /** The scope chip's names ("Channels · {cat}" in a TV category), the field's placeholder in each. */
+  scopes: Record<ScopeKind, string>;
+  inCategory: string;
+  placeholders: Record<Exclude<ScopeKind, 'all'>, string>;
+  /** The chip's × (assistive technology): the scope goes, Search looks everywhere. */
+  removeScope: string;
+  /** "Also in": the other scopes that found something, `{name} {n}`. */
+  alsoIn: string;
+  library: string;
+  /** Nothing in the scope (`{q}`), maybe elsewhere. */
+  noneIn: string;
   recent: string;
   clearRecent: string;
   rows: Record<DiscoverRowKey, string>;
@@ -30,6 +42,18 @@ export const strings: Dict<{
   en: {
     title: 'Search',
     placeholder: 'Movies, series, people, channels, programmes',
+    scopes: { all: 'Everything', movie: 'Movies', series: 'Series', channels: 'Channels', library: 'My library' },
+    inCategory: 'Channels · {cat}',
+    placeholders: {
+      movie: 'Search movies',
+      series: 'Search series',
+      channels: 'Channels, numbers, programmes',
+      library: 'Search your library',
+    },
+    removeScope: 'Search everything instead of {scope}',
+    alsoIn: 'Also in',
+    library: 'My library ({n})',
+    noneIn: 'Nothing in {scope} for “{q}”.',
     recent: 'Recent',
     clearRecent: 'Clear',
     rows: {
@@ -60,6 +84,18 @@ export const strings: Dict<{
   it: {
     title: 'Cerca',
     placeholder: 'Film, serie, persone, canali, programmi',
+    scopes: { all: 'Tutto', movie: 'Film', series: 'Serie', channels: 'Canali', library: 'La mia libreria' },
+    inCategory: 'Canali · {cat}',
+    placeholders: {
+      movie: 'Cerca film',
+      series: 'Cerca serie',
+      channels: 'Canali, numeri, programmi',
+      library: 'Cerca nella tua libreria',
+    },
+    removeScope: 'Cerca ovunque invece che in {scope}',
+    alsoIn: 'Anche in',
+    library: 'La mia libreria ({n})',
+    noneIn: 'Niente in {scope} per «{q}».',
     recent: 'Recenti',
     clearRecent: 'Cancella',
     rows: {

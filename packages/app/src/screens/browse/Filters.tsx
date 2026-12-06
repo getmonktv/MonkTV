@@ -93,6 +93,8 @@ export function Pill(p: {
   a11y?: string;
   on?: boolean;
   chevron?: boolean;
+  /** A × after the label: pressing it takes the chip away (Search's scope). */
+  close?: boolean;
   dim?: boolean;
   onPress(): void;
 }): ReactElement {
@@ -132,9 +134,13 @@ export function Pill(p: {
       >
         {p.label}
       </Text>
-      {p.chevron ? (
+      {p.chevron || p.close ? (
         <View style={{ marginLeft: u.stacked ? 4 : u.px(6) }}>
-          <Icon name="chevron-down" size={u.stacked ? 14 : u.px(20)} color={on ? color.ink : color.ash} />
+          <Icon
+            name={p.close ? 'close' : 'chevron-down'}
+            size={u.stacked ? 14 : u.px(20)}
+            color={on ? color.ink : color.ash}
+          />
         </View>
       ) : null}
     </Focusable>

@@ -6,19 +6,36 @@
 // have: channels, programmes on now and later, categories (channels first when one is a sure hit). OK or a tap on a
 // channel or a programme on now plays it full screen; one to come shows its channel's schedule; a category opens TV on
 // it; a title opens its page. A query is kept in the recent searches once it found something, on submit or when a
-// result opens. Phones: one page that scrolls (an iPhone's is pushed from Home, with Back beside the field).
-// Remote: Down goes field → recents → filters → results, Up back; Back goes results → filters (or field) → field.
+// result opens. Phones: one page that scrolls.
+// The one search of the app (no page has its own): it starts scoped to where it was opened from (shell/scope.ts), a
+// chip under the field that × takes away: Movies or Series (Discover of that type, their results), Channels (a TV
+// category's own first, a typed number first of all; programmes, categories), My library (the user's lists). The
+// scope's results come first, then "Also in: Series 3 · Channels 2" switches the scope in one tap. Each scope keeps
+// its own recent searches.
+// Remote: Down goes field → scope → recents → filters → results → Also in, Up back; Back goes to the field.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useStore } from 'zustand';
-import type { Catalog, PersonHit, Row as CatalogRow, Title } from '@monktv/catalog';
+import type { Catalog, MediaType, PersonHit, Row as CatalogRow, Title } from '@monktv/catalog';
 import { channelLabel, type Guide, type Programme } from '@monktv/sources';
 import { platform } from '../../platform';
 import { formatTime, plural, useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
-import { nav, useBack, usePushed, type Params } from '../../nav';
+import { nav, useBack, useKey, usePushed, type Params } from '../../nav';
 import { player, playStrings } from '../../play';
-import { openTitle, playable, profiles, recentKey, useCatalog, useSources } from '../../state';
+import {
+  FAVOURITES,
+  WATCHLIST,
+  lists as userLists,
+  openTitle,
+  playable,
+  profiles,
+  recentKey,
+  useCatalog,
+  useLists as useUserLists,
+  useSources,
+  useUser,
+} from '../../state';
 import { liveChoice, nowSec, startLive, useLive, useNow } from '../live/data';
 import {
   matchGroups,
@@ -51,6 +68,7 @@ import {
   type Kind,
 } from '../browse/model';
 import { strings as browseStrings } from '../browse/strings';
+import { DEFAULT_VIEW, viewTitles } from '../library/model';
 import {
   BackButton,
   FocusGroup,
@@ -74,6 +92,17 @@ import {
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import {
+  ALL,
+  alsoIn,
+  inCategory,
+  recentSuffix,
+  scopeChannels,
+  scopeOf,
+  useSearchScope,
+  type Scope,
+  type ScopeKind,
+} from '../../shell/scope';
+import {
   CHANNEL_LIMIT,
   createRecent,
   createRecentRule,
@@ -83,6 +112,7 @@ import {
   searchProgrammes,
   type Outcome,
   type ProgrammeResult,
+  type RecentStore,
 } from './model';
 import { strings } from './strings';
 
@@ -91,13 +121,25 @@ const CELL = 'search-t';
 const ROWS = 'search-rows';
 const CHIPS = 'search-filters';
 const RECENT = 'search-recent';
+const SCOPE = 'search-scope';
 
-/** Recent searches, kept in kv: the profile in use's own (read again when the screen opens for another profile). */
-const recent = createRecent(platform.kv, () => recentKey(profiles.getState().current));
-const rule = createRecentRule((q) => recent.add(q));
+const KINDS: readonly ScopeKind[] = ['all', 'movie', 'series', 'channels', 'library'];
+/** Recent searches, kept in kv per scope: the profile in use's own (read again when the screen opens for another
+ *  profile). Everything keeps the key it always had. */
+const recents = {} as Record<ScopeKind, RecentStore>;
+const rules = {} as Record<ScopeKind, ReturnType<typeof createRecentRule>>;
+for (const k of KINDS) {
+  recents[k] = createRecent(platform.kv, () => recentKey(profiles.getState().current) + recentSuffix(k));
+  rules[k] = createRecentRule((q) => recents[k].add(q));
+}
 
 /** What a query found in the catalog: titles, and people with what they are known for (as ARVIO). */
-type Found = { titles: Title[]; people: PersonHit[] };
+type Found = {
+  titles: Title[];
+  people: PersonHit[];
+  /** Scoped to Movies or Series: the catalog's search of that type (fuller than the mixed one). */
+  typed?: { type: MediaType; titles: Title[] };
+};
 /** The last answer, so Back from a title shows the same rows at once. Another profile starts without it. */
 let lastResult: { catalog: Catalog; q: string; found: Found } | undefined;
 profiles.subscribe((s, was) => {
@@ -106,6 +148,7 @@ profiles.subscribe((s, was) => {
 
 interface Saved {
   q: string;
+  scope: Scope;
   focus?: string;
   kind: Kind;
   filters: Filters;
@@ -208,10 +251,21 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const catalog = useCatalog();
   const discover = catalog.supports('discover');
   const watched = useWatched();
-  const recents = useStore(recent, (s) => s.list);
+
+  // ── Scope: where Search was opened from, until the chip goes ──
+  const [scope, setScope] = useState<Scope>(() => saved?.scope ?? scopeOf(params));
+  useSearchScope(scope);
+  const scopeNow = useRef(scope);
+  scopeNow.current = scope;
+  const recent = recents[scope.kind];
+  const ruleNow = useRef(rules[scope.kind]);
+  ruleNow.current = rules[scope.kind];
+  const recentList = useStore(recent, (s) => s.list);
   useEffect(() => {
     void recent.load();
-  }, []);
+  }, [recent]);
+  /** Discover's titles show where the scope is everything, Movies or Series. */
+  const browsing = scope.kind === 'all' || scope.kind === 'movie' || scope.kind === 'series';
 
   // ── Query: `text` is the field, `query` what was searched (after the rest) ──
   const start = saved?.q ?? (typeof params.q === 'string' ? params.q : '');
@@ -229,17 +283,27 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const runner = useMemo(
     () =>
       createSearchRunner<Found>({
-        // One request: people come from the same answer as the titles.
-        run: (q, signal) =>
-          Promise.all([catalog.search(q, signal), catalog.searchPeople(q, signal).catch(() => [])]).then(
-            ([titles, people]) => ({ titles, people }),
-          ),
+        // One request: people come from the same answer as the titles; a type's scope asks for that type too (the
+        // mixed answer still counts the other scopes' hits).
+        run: (q, signal) => {
+          const sk = scopeNow.current.kind;
+          const type = sk === 'movie' || sk === 'series' ? sk : undefined;
+          return Promise.all([
+            catalog.search(q, signal),
+            catalog.searchPeople(q, signal).catch(() => []),
+            type ? catalog.search(q, signal, type).catch(() => undefined) : undefined,
+          ]).then(([titles, people, typed]) => ({
+            titles,
+            people,
+            ...(type && typed ? { typed: { type, titles: typed } } : {}),
+          }));
+        },
         onQuery: setQuery,
         onResult: (q, outcome) => {
           if ('value' in outcome) {
             lastResult = { catalog, q, found: outcome.value };
             const live = foundLive.current.q === q ? foundLive.current.n : 0;
-            rule.answered(q, outcome.value.titles.length + outcome.value.people.length + live);
+            ruleNow.current.answered(q, outcome.value.titles.length + outcome.value.people.length + live);
           }
           setResult({ q, outcome });
         },
@@ -248,11 +312,11 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   );
 
   // ── Discover: the kind and the filters (the field empty) ──
-  const [kind, setKind] = useState<Kind>(saved?.kind ?? 'movie');
+  const [kind, setKind] = useState<Kind>(saved?.kind ?? (scope.kind === 'series' ? 'series' : 'movie'));
   const [filters, setFilters] = useState<Filters>(saved?.filters ?? NO_FILTERS);
   // The open filter's dialog: kept here, as the chips move between the rows and the grid on a phone.
   const [dialog, setDialog] = useState<FilterId | undefined>();
-  const filtered = discover && filtersSet(filters);
+  const filtered = discover && browsing && filtersSet(filters);
   const lists = useLists(catalog);
   const rowsOfKind = useMemo(() => discoverRows(catalog, kind), [catalog, kind]);
   const gridRow = useMemo(
@@ -262,9 +326,9 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const grid = useGridList(lists, query ? undefined : gridRow, !!filters.hide, watched);
   const { load } = lists;
   useEffect(() => {
-    if (query || filtered) return;
+    if (query || filtered || !browsing) return;
     for (const r of rowsOfKind) load(r.row, false);
-  }, [query, filtered, rowsOfKind, load]);
+  }, [query, filtered, browsing, rowsOfKind, load]);
   const gridFocus = useMemo(() => createListFocus(CELL), []);
   const onFilters = useCallback(
     (f: Filters) => {
@@ -279,8 +343,23 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       gridFocus.setState({ focused: -1 });
       setKind(k);
       setFilters((f) => forKind(f, k));
+      // Discover's type is the scope's where the scope is a type.
+      const sk = scopeNow.current.kind;
+      if ((sk === 'movie' || sk === 'series') && (k === 'movie' || k === 'series') && k !== sk) setScope({ kind: k });
     },
     [gridFocus],
+  );
+  /** Another scope (the chip's ×: everything; a tap in "Also in"): the same query, its results at once. */
+  const changeScope = useCallback(
+    (s: Scope) => {
+      setScope(s);
+      if ((s.kind === 'movie' || s.kind === 'series') && s.kind !== kind) {
+        gridFocus.setState({ focused: -1 });
+        setKind(s.kind);
+        setFilters((f) => forKind(f, s.kind as Kind));
+      }
+    },
+    [kind, gridFocus],
   );
 
   // ── Live: channels, categories and the guides, once a query needs them ──
@@ -313,7 +392,9 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     () =>
       createSearchRunner<readonly ChannelMatch[]>({
         run: async (q, signal) => {
-          const found = await searchChannels(liveNow.current.all, q, CHANNEL_LIMIT, signal);
+          // A category's own come first: more are asked for, so that they are among them.
+          const limit = scopeNow.current.cat ? CHANNEL_LIMIT * 3 : CHANNEL_LIMIT;
+          const found = await searchChannels(liveNow.current.all, q, limit, signal);
           const by = new Map<Guide, string[]>();
           for (const m of found) {
             const g = liveNow.current.data.sources.find((d) => d.source === m.row.source)?.guide;
@@ -344,6 +425,16 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     return () => runner.dispose();
   }, [runner, catalog]);
   useEffect(() => () => progRunner.dispose(), [progRunner]);
+  // Another type's scope: its own search, once (the answer shown was the other type's, or everything's).
+  const resultNow = useRef(result);
+  resultNow.current = result;
+  useEffect(() => {
+    const sk = scope.kind;
+    const q = textNow.current.trim();
+    const r = resultNow.current;
+    if (!q || (sk !== 'movie' && sk !== 'series') || !r || r.q !== q || !('value' in r.outcome)) return;
+    if (r.outcome.value.typed?.type !== sk) runner.now(q);
+  }, [scope.kind, runner]);
   const onChangeText = useCallback(
     (v: string) => {
       setText(v);
@@ -383,7 +474,28 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   }, [people, catalog, query]);
   const known = (p: PersonHit): readonly Title[] =>
     p.knownFor.length ? p.knownFor : credits.q === query ? (credits.of[p.id] ?? NONE) : NONE;
-  const channels = query && live.data.loaded && chans && chans.q === query ? chans.v : NO_CHANNELS;
+  const channelsFound = query && live.data.loaded && chans && chans.q === query ? chans.v : NO_CHANNELS;
+  const inCat = useMemo(() => {
+    const f = scope.kind === 'channels' && scope.cat ? inCategory(scope.cat) : undefined;
+    return f ? (m: ChannelMatch) => f(m.row.source.entry.id, m.row.channel.group) : undefined;
+  }, [scope]);
+  const channels = useMemo(() => scopeChannels(channelsFound, inCat).slice(0, CHANNEL_LIMIT), [channelsFound, inCat]);
+  // My library: the titles of the user's lists whose name has every word typed (as the Library's own filter did).
+  const entries = useUser((s) => s.entries);
+  const stored = useUserLists((s) => s.lists);
+  const libraryHits = useMemo(() => {
+    if (!query) return NONE;
+    const seen = new Set<string>();
+    const mine: Title[] = [];
+    for (const id of [WATCHLIST, FAVOURITES].concat(stored.map((l) => l.id)))
+      for (const x of userLists.titles(id))
+        if (!seen.has(x.id)) {
+          seen.add(x.id);
+          mine.push(x);
+        }
+    return viewTitles(mine, DEFAULT_VIEW, query, lang);
+    // `entries`: the Watchlist follows the user data.
+  }, [query, entries, stored, lang]);
   const searchingChannels = !!query && !none && (!live.data.loaded || !chans || chans.q !== query);
   const categories = useMemo(
     () =>
@@ -401,7 +513,37 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const searchingGuide = guideAsked && (!progsNow || !live.data.loaded);
   const onNow = guideAsked && progsNow ? progsNow.onNow : NO_PROGS;
   const later = guideAsked && progsNow ? progsNow.later : NO_PROGS;
-  foundLive.current = { q: query, n: channels.length + categories.length + onNow.length + later.length };
+  const liveFound = channels.length + categories.length + onNow.length + later.length;
+  foundLive.current = { q: query, n: liveFound };
+  const movieHits = ranked.filter((x) => x.type === 'movie').length;
+  // A type's scope: its own search, ranked (the mixed one's while it has none: another scope asked).
+  const typedList = useMemo(() => {
+    const sk = scope.kind;
+    if (sk !== 'movie' && sk !== 'series') return NONE;
+    const typed = shown?.typed;
+    return typed && typed.type === sk ? rankTitles(query, typed.titles) : ranked.filter((x) => x.type === sk);
+  }, [scope.kind, shown, query, ranked]);
+  const also = query
+    ? alsoIn(scope.kind, {
+        movie: scope.kind === 'movie' ? typedList.length : movieHits,
+        series: scope.kind === 'series' ? typedList.length : ranked.length - movieHits,
+        channels: liveFound,
+        library: libraryHits.length,
+      })
+    : [];
+  /** What the scope found (undefined while it is searched). */
+  const inScope =
+    scope.kind === 'movie' || scope.kind === 'series'
+      ? current
+        ? typedList.length
+        : undefined
+      : scope.kind === 'channels'
+        ? none || (live.data.loaded && !searchingGuide && !searchingChannels)
+          ? liveFound
+          : undefined
+        : scope.kind === 'library'
+          ? libraryHits.length
+          : undefined;
   const liveDone = none || (live.data.loaded && !searchingGuide && !searchingChannels);
   const nothing =
     !!query &&
@@ -414,14 +556,16 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     !later.length &&
     !ranked.length &&
     !people.length;
-  const found = (): number | undefined => (current ? ranked.length + people.length + foundLive.current.n : undefined);
+  const found = (): number | undefined =>
+    current ? ranked.length + people.length + foundLive.current.n + libraryHits.length : undefined;
 
   // ── Actions ──
   const leave = useCallback(() => {
     const focus = getCurrentFocusKey();
-    rule.remember(textNow.current, foundNow.current());
+    ruleNow.current.remember(textNow.current, foundNow.current());
     save({
       q: textNow.current,
+      scope: scopeNow.current,
       kind: state.current.kind,
       filters: state.current.filters,
       ...(focus && focus.indexOf('search-') === 0 ? { focus } : {}),
@@ -452,7 +596,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   );
   const [schedule, setSchedule] = useState<ProgrammeResult | undefined>(undefined);
   const openCategory = useCallback((e: RailEntry) => {
-    rule.remember(textNow.current, foundNow.current());
+    ruleNow.current.remember(textNow.current, foundNow.current());
     liveChoice.setState({ railId: e.id });
     nav.reset('tv', { cat: e.id });
   }, []);
@@ -461,7 +605,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const onSubmit = useCallback(() => {
     const q = textNow.current.trim();
     if (!q) return;
-    rule.remember(q, foundNow.current());
+    ruleNow.current.remember(q, foundNow.current());
     jump.current = !u.stacked;
     runner.now(q);
     progRunner.now(q);
@@ -470,7 +614,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     (q: string) => {
       jump.current = !u.stacked;
       setText(q);
-      rule.remember(q, undefined);
+      ruleNow.current.remember(q, undefined);
       runner.now(q);
       progRunner.now(q);
     },
@@ -490,7 +634,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const now = useNow();
   const blocks = useMemo((): Block[] => {
     if (!query) {
-      if (filtered) return [];
+      if (filtered || !browsing) return [];
       const out: Block[] = [];
       for (const r of rowsOfKind) {
         const d = lists.get(r.row);
@@ -519,15 +663,23 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         if (x) showTitle(x);
       },
     });
+    const waiting = (id: string, label: string): Block => ({
+      id,
+      title: label.replace(' ({n})', ''),
+      shape: 'wide',
+      items: undefined,
+      press: noop,
+    });
+    const sk = scope.kind;
+    if (sk === 'movie' || sk === 'series') {
+      const label = sk === 'movie' ? t.movies : t.series;
+      const id = sk === 'movie' ? 'search-movies' : 'search-series';
+      const list = typedList;
+      return loading ? [waiting(id, label)] : list.length ? [titleRow(id, label, list)] : [];
+    }
+    if (sk === 'library') return libraryHits.length ? [titleRow('search-lib', t.library, libraryHits)] : [];
     const titles: Block[] = [];
-    if (loading)
-      titles.push({
-        id: 'search-top',
-        title: t.top.replace(' ({n})', ''),
-        shape: 'wide',
-        items: undefined,
-        press: noop,
-      });
+    if (loading) titles.push(waiting('search-top', t.top));
     else if (ranked.length) {
       titles.push(titleRow('search-top', t.top, ranked));
       const movies = ranked.filter((x) => x.type === 'movie');
@@ -625,6 +777,13 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
           },
         }
       : undefined;
+    if (sk === 'channels')
+      return [
+        channelRow ?? (searchingChannels ? waiting('search-ch', t.channels) : undefined),
+        nowRow,
+        laterRow,
+        categoryRow,
+      ].filter((b): b is Block => !!b);
     // Channels first when one is a sure hit (its number or its name); else the titles first.
     const sure = !!channels.length && channels[0]!.rank <= 1;
     const liveFirst = [channelRow, nowRow];
@@ -636,6 +795,11 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   }, [
     query,
     filtered,
+    browsing,
+    scope.kind,
+    typedList,
+    libraryHits,
+    searchingChannels,
     rowsOfKind,
     lists,
     discover,
@@ -678,12 +842,19 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   useEffect(() => {
     const raf = requestAnimationFrame(() => focusIfLost(FIELD));
     return () => cancelAnimationFrame(raf);
-  }, [blocks, grid.titles, recents]);
+  }, [blocks, grid.titles, recentList, scope]);
   useEffect(() => {
     if (!jump.current || !current || !blocks.length) return;
     jump.current = false;
     if (blocks[0]!.items?.length) void setFocus(`row-${blocks[0]!.id}`);
   }, [current, blocks]);
+  // Down from the field: the scope's chip first (the remote; its row is narrower than the field).
+  useKey((e) => {
+    if (u.stacked || e.type !== 'down' || e.key !== 'down') return false;
+    if (getCurrentFocusKey() !== FIELD || !doesFocusableExist(SCOPE)) return false;
+    void setFocus(SCOPE);
+    return true;
+  });
   // Back (remote): the results go to the filters (or the field), the chips and recent searches to the field.
   useBack(() => {
     if (u.stacked) return false;
@@ -693,7 +864,13 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       void setFocus(!query && doesFocusableExist(CHIPS) ? CHIPS : FIELD);
       return true;
     }
-    if (cur.indexOf('search-f-') === 0 || cur.indexOf('search-type-') === 0 || cur.indexOf(`${RECENT}-`) === 0) {
+    if (
+      cur.indexOf('search-f-') === 0 ||
+      cur.indexOf('search-type-') === 0 ||
+      cur.indexOf(`${RECENT}-`) === 0 ||
+      cur.indexOf('search-also-') === 0 ||
+      cur === SCOPE
+    ) {
       void setFocus(FIELD);
       return true;
     }
@@ -790,7 +967,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       hideLabel
       value={text}
       onChangeText={onChangeText}
-      placeholder={t.placeholder}
+      placeholder={scope.kind === 'all' ? t.placeholder : t.placeholders[scope.kind]}
       focusKey={FIELD}
       testID="search-input"
       onSubmit={onSubmit}
@@ -826,11 +1003,11 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       ) : null}
     </View>
   );
-  const recentChips = recents.map((q, i) => (
+  const recentChips = recentList.map((q, i) => (
     <Pill key={q} id={`${RECENT}-${i}`} icon="search" label={q} onPress={() => pickRecent(q)} />
   ));
   const recentRow =
-    !query && recents.length ? (
+    !query && recentList.length ? (
       u.stacked ? (
         <ScrollView
           horizontal
@@ -846,7 +1023,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         <FocusGroup
           focusKey={RECENT}
           testID={RECENT}
-          next={rowNext(recents.map((_, i) => `${RECENT}-${i}`).concat(`${RECENT}-clear`))}
+          next={rowNext(recentList.map((_, i) => `${RECENT}-${i}`).concat(`${RECENT}-clear`))}
           style={{
             flexDirection: 'row',
             flexWrap: 'wrap',
@@ -869,7 +1046,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       )
     ) : null;
   const chips =
-    !query && discover ? (
+    !query && discover && browsing ? (
       <FilterChips
         prefix="search"
         kind={kind}
@@ -879,10 +1056,69 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         onOpen={setDialog}
       />
     ) : null;
-  const note = nothing ? t.noResults.replace('{q}', query) : failed ? t.catalogDown : undefined;
+  const scopeName = (x: Scope): string =>
+    x.kind === 'channels' && x.cat ? t.inCategory.replace('{cat}', x.catName ?? '') : t.scopes[x.kind];
+  const scoped = scope.kind !== 'all';
+  const note =
+    scoped && query && inScope === 0
+      ? t.noneIn.replace('{scope}', scopeName(scope)).replace('{q}', query)
+      : !scoped && nothing
+        ? t.noResults.replace('{q}', query)
+        : failed && scope.kind !== 'channels' && scope.kind !== 'library'
+          ? t.catalogDown
+          : undefined;
+  const scopeChip = scoped ? (
+    <View
+      style={{
+        flexDirection: 'row',
+        justifyContent: u.stacked ? 'flex-start' : 'center',
+        paddingHorizontal: u.gutter,
+        marginBottom: u.stacked ? 8 : u.px(4),
+      }}
+    >
+      <FocusGroup focusKey={`${SCOPE}-row`}>
+        <Pill
+          id={SCOPE}
+          on
+          close
+          label={scopeName(scope)}
+          a11y={t.removeScope.replace('{scope}', scopeName(scope))}
+          onPress={() => changeScope(ALL)}
+        />
+      </FocusGroup>
+    </View>
+  ) : null;
+  const alsoRow = also.length ? (
+    <FocusGroup
+      focusKey="search-also"
+      testID="search-also"
+      next={rowNext(also.map((a) => `search-also-${a.kind}`))}
+      onInside={(inside) => {
+        if (inside && focusScrolls()) scroll.current?.scrollToEnd({ animated: glides() });
+      }}
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        paddingHorizontal: u.gutter,
+        marginTop: u.stacked ? 8 : u.px(16),
+      }}
+    >
+      <RecentLabel label={t.alsoIn} />
+      {also.map((a) => (
+        <Pill
+          key={a.kind}
+          id={`search-also-${a.kind}`}
+          label={`${t.scopes[a.kind]} ${a.n}`}
+          onPress={() => changeScope({ kind: a.kind })}
+        />
+      ))}
+    </FocusGroup>
+  ) : null;
   const header = (
     <View style={{ paddingTop: u.stacked ? frame.top + 12 : 0 }}>
       {bar}
+      {scopeChip}
       {recentRow}
       {chips ? <View style={{ marginTop: u.stacked ? 4 : 0, marginBottom: u.stacked ? 8 : 0 }}>{chips}</View> : null}
       {note ? (
@@ -949,6 +1185,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
         </View>
       ) : null}
       {rows}
+      {alsoRow}
       <View style={{ height: u.stacked ? frame.bottom + 24 : u.height / 2 }} />
     </ScrollView>
   );
@@ -960,7 +1197,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       {u.stacked ? null : <View style={{ marginBottom: u.px(8) }}>{header}</View>}
       {gridArea ?? rowsArea}
       {scheduleSheet}
-      {dialog && !query ? (
+      {dialog && !query && browsing ? (
         <FilterDialog
           id={dialog}
           prefix="search"

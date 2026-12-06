@@ -1,8 +1,10 @@
 // Movies and Series (params.type), as ARVIO's service pages: a featured title of the type (the billboard: Play and More
 // info; phones swipe through a few; on a TV it follows the focused title at rest, as Home), then a finite set of rows
 // (Trending, Popular, New releases or Airing, Top rated, six genres; Cinemeta: its lists and six genres), one page
-// each, ending with View all, which opens the grid of that row (Grid.tsx). The header has the section's search and
-// Filters (TMDB): both open the grid page. Back from a title returns to the same card.
+// each, ending with View all, which opens the grid of that row (Grid.tsx). The header has Filters (TMDB), which opens
+// the grid page; searching is Search's, scoped to the type (shell/scope.ts). Back from a title returns to the same card.
+// A phone's Browse (no `type`): both pages side by side, a Film | Series switch in their header, a sideways swipe from
+// one to the other; each keeps its place. Pulled down from its top, a phone's page opens Search.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import type { Catalog, MediaType, Title, TitleDetail } from '@monktv/catalog';
@@ -27,6 +29,7 @@ import {
   ChromeButton,
   FocusGroup,
   Row,
+  Segmented,
   Text,
   atRest,
   focusScrolls,
@@ -38,9 +41,12 @@ import {
   useChrome,
   glides,
   type CardItem,
+  type SegmentedOption,
 } from '../../ui';
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
+import { usePullSearch } from '../../shell/pull';
+import { useSearchScope } from '../../shell/scope';
 import { Billboard, BillboardArt } from '../home/Billboard';
 import { firstRow, heroPages, heroPool, mountedRows, pickHero, shortOverview } from '../home/model';
 import { strings as homeStrings } from '../home/strings';
@@ -52,10 +58,137 @@ import { strings } from './strings';
 export default function Browse(props: ScreenProps<Params, unknown>): ReactElement {
   return props.params.grid ? (
     <Grid {...(props as ScreenProps<Params, GridSaved>)} />
-  ) : (
+  ) : props.params.type ? (
     <Rows {...(props as ScreenProps<Params, RowsSaved>)} />
+  ) : (
+    <Both {...(props as ScreenProps<Params, BothSaved>)} />
   );
 }
+
+/** A phone's Browse: the side shown, and each side's place. */
+interface BothSaved {
+  side: MediaType;
+  movie?: RowsSaved;
+  series?: RowsSaved;
+}
+
+const SIDES: readonly MediaType[] = ['movie', 'series'];
+/** The side last shown: Browse opened again from the bar (from its start) shows it. */
+let lastSide: MediaType = 'movie';
+
+/** Movies and Series on one page (a phone's Browse): a horizontal pager of the two, each mounted once it was shown and
+ *  kept, so a switch keeps its scroll, its hero and its rows; the switch and a sideways swipe move between them. */
+function Both({ saved, save, top }: ScreenProps<Params, BothSaved>): ReactElement {
+  const { u } = useFrame();
+  const shell = useStrings(shellStrings);
+  const [side, setSide] = useState<MediaType>(saved?.side ?? lastSide);
+  useEffect(() => {
+    lastSide = side;
+  }, [side]);
+  const [opened, setOpened] = useState<ReadonlySet<MediaType>>(() => new Set([side]));
+  if (!opened.has(side)) setOpened(new Set(opened).add(side));
+  useSearchScope({ kind: side });
+  const sideNow = useRef(side);
+  sideNow.current = side;
+  // Each side's place: the side that leaves saves both (the other one's from its snapshot).
+  const kept = useRef<BothSaved>(saved ?? { side });
+  const snaps = useRef<Partial<Record<MediaType, () => RowsSaved>>>({});
+  const saves = useMemo(() => {
+    const of = (type: MediaType) => (s: RowsSaved) => {
+      const other = type === 'movie' ? 'series' : 'movie';
+      const o = snaps.current[other]?.();
+      kept.current = { ...kept.current, side: sideNow.current, [type]: s, ...(o ? { [other]: o } : {}) };
+      save(kept.current);
+    };
+    return { movie: of('movie'), series: of('series') };
+  }, [save]);
+  const registers = useMemo(
+    () => ({
+      movie: (f: () => RowsSaved) => {
+        snaps.current.movie = f;
+      },
+      series: (f: () => RowsSaved) => {
+        snaps.current.series = f;
+      },
+    }),
+    [],
+  );
+  const pager = useRef<ScrollViewInstance>(null);
+  // The switch's side, while the pager glides there: the pages it passes are not chosen.
+  const gliding = useRef<MediaType | undefined>(undefined);
+  const width = u.width;
+  // The side shown, at once (Back, a rotation), and again once the pager has its size (a page mounts before it).
+  const place = useCallback(() => {
+    if (!gliding.current) pager.current?.scrollTo({ x: sideNow.current === 'series' ? width : 0, animated: false });
+  }, [width]);
+  useLayoutEffect(place, [place]);
+  // Shown again after it was kept below a page (an edge-swipe device): a hidden DOM page lost its scroll.
+  useEffect(() => {
+    if (top) place();
+  }, [top, place]);
+  const go = useCallback(
+    (s: MediaType) => {
+      gliding.current = s;
+      setSide(s);
+      pager.current?.scrollTo({ x: s === 'series' ? width : 0, animated: true });
+    },
+    [width],
+  );
+  const options = useMemo(
+    () =>
+      SIDES.map((s): SegmentedOption<MediaType> => ({
+        id: s,
+        label: s === 'movie' ? shell.sections.movies : shell.sections.series,
+      })),
+    [shell],
+  );
+  return (
+    <ScrollView
+      ref={pager}
+      horizontal
+      pagingEnabled
+      showsHorizontalScrollIndicator={false}
+      scrollEventThrottle={32}
+      onLayout={place}
+      onContentSizeChange={place}
+      onScroll={(e) => {
+        const x = e.nativeEvent.contentOffset.x;
+        const s = SIDES[Math.max(0, Math.min(1, Math.round(x / width)))]!;
+        if (gliding.current) {
+          if (Math.abs(x - (gliding.current === 'series' ? width : 0)) < 2) gliding.current = undefined;
+          return;
+        }
+        if (s !== sideNow.current) setSide(s);
+      }}
+      style={{ flex: 1 }}
+      testID="screen-browse"
+    >
+      {SIDES.map((s) => (
+        <View key={s} style={{ width, flex: 1 }} testID={`browse-side-${s}`}>
+          {opened.has(s) ? (
+            <Rows
+              params={s === 'movie' ? MOVIE : SERIES}
+              saved={saved?.[s]}
+              save={saves[s]}
+              top={top && side === s}
+              register={registers[s]}
+              head={
+                <Segmented
+                  options={options.map((o) => ({ ...o, testID: `browse-${s}-to-${o.id}` }))}
+                  value={s}
+                  onChange={go}
+                  focusKey={`browse-${s}-side`}
+                />
+              }
+            />
+          ) : null}
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+const MOVIE: Params = { type: 'movie' };
+const SERIES: Params = { type: 'series' };
 
 interface RowsSaved {
   focus?: string;
@@ -73,8 +206,9 @@ interface Block {
 }
 
 const SHAPE = 'poster';
-const SEARCH = 'browse-search';
-const FILTERS = 'browse-filters';
+/** Focus keys and test ids: 'browse' (Movies or Series), 'browse-movie' and 'browse-series' (a phone's Browse, both
+ *  mounted side by side). */
+const prefixOf = (type: MediaType, both: boolean): string => (both ? `browse-${type}` : 'browse');
 
 /** A row's cards, made once per page of titles: a render that changes nothing else keeps them, so no card redraws. */
 const cardsOf = new WeakMap<readonly Title[], readonly CardItem[]>();
@@ -99,8 +233,22 @@ function cards(titles: readonly Title[]): readonly CardItem[] {
 /** The visit's heroes per catalog and type: picked once, so neither Back nor a tab switch changes them. */
 const visits = new WeakMap<Catalog, Partial<Record<MediaType, Title[]>>>();
 
-function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactElement {
+function Rows({
+  params,
+  saved,
+  save,
+  top,
+  head,
+  register,
+}: ScreenProps<Params, RowsSaved> & {
+  /** A phone's Browse: the Film | Series switch in place of the page's name. */
+  head?: ReactElement;
+  /** A phone's Browse: how to read this side's place when the other side leaves. */
+  register?(snapshot: () => RowsSaved): void;
+}): ReactElement {
   const type: MediaType = params.type === 'series' ? 'series' : 'movie';
+  const pre = prefixOf(type, !!head);
+  const FILTERS = `${pre}-filters`;
   const frame = useFrame();
   const { u } = frame;
   const c = useChrome();
@@ -140,14 +288,14 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
       // A genre waits for its name; a list that ended empty or failed goes away.
       if (!title || (d && (d.done || d.failed) && !d.titles.length)) continue;
       out.push({
-        id: `browse-${r.key}`,
+        id: `${pre}-${r.key}`,
         title,
         page: r,
         items: d ? cards(d.titles) : undefined,
       });
     }
     return out;
-  }, [rows, lists, named]);
+  }, [rows, lists, named, pre]);
   const failed = rows.length > 0 && rows.every((r) => lists.get(r.row)?.failed);
 
   // ── Windowing (as Home): rows near the view or the focus mount their cards and load; images wait for the rest ──
@@ -157,6 +305,7 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
   const headH = u.px(140);
   const viewH = u.stacked ? u.height : u.height - frame.bar - (hasHero ? u.billboard : headH);
   const scroll = useRef<ScrollViewInstance>(null);
+  const leaveNow = useRef<() => void>(() => undefined);
   const y = useRef(0);
   const heroH = useRef(0);
   const lead = useCallback(() => (u.stacked ? heroH.current : 0), [u.stacked]);
@@ -220,6 +369,7 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
     },
     [look],
   );
+  const pull = usePullSearch({ top, onScroll, leave: () => leaveNow.current() });
 
   // ── The hero: the visit's pick from the first row (Trending), once it has answered ──
   const firstList = rows[0] ? lists.get(rows[0].row) : undefined;
@@ -291,10 +441,17 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
   const latest = useRef({ blocks, cont });
   latest.current = { blocks, cont };
   const place = useRef<{ row?: string; pos?: number }>({});
-  const leave = useCallback(() => {
-    const focus = getCurrentFocusKey();
-    save({ ...(focus ? { focus } : {}), ...place.current, ...(heroNow.current ? { hero: heroNow.current } : {}) });
-  }, [save]);
+  const snapshot = useCallback(
+    (focus?: string): RowsSaved => ({
+      ...(focus ? { focus } : {}),
+      ...place.current,
+      ...(heroNow.current ? { hero: heroNow.current } : {}),
+    }),
+    [],
+  );
+  const leave = useCallback(() => save(snapshot(getCurrentFocusKey())), [save, snapshot]);
+  leaveNow.current = leave;
+  useEffect(() => register?.(() => snapshot()), [register, snapshot]);
   const titleAt = (rowId: string, pos: number): Title | undefined => {
     const b = latest.current.blocks.find((x) => x.id === rowId);
     return b ? lists.get(b.page.row)?.titles[pos] : undefined;
@@ -400,14 +557,13 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
     openTitle(h);
     nav.push('title', { id: h.id });
   }, [leave]);
-  const onSearch = useCallback(() => openGrid({ grid: 'search' }), [openGrid]);
   const onFilters = useCallback(() => openGrid({ grid: 'all', open: true }), [openGrid]);
 
   // ── Focus: the saved one (Back), else Play once the hero is known, else (no hero comes) the first row ──
   const settled = !rows[0] || (!!firstList && (firstList.done || !!firstList.failed || firstList.titles.length > 0));
   const firstAt = hero || (hasHero && !settled) ? -1 : firstRow(blocks.length, (i) => blocks[i]!.items, mounted);
   useInitialFocus(
-    saved?.focus ?? (hero ? 'browse-play' : firstAt >= 0 ? `row-${blocks[firstAt]!.id}` : undefined),
+    saved?.focus ?? (hero ? `${pre}-play` : firstAt >= 0 ? `row-${blocks[firstAt]!.id}` : undefined),
     !!hero || firstAt >= 0,
   );
   // Up and Down go to the next row that can take the focus, by order.
@@ -423,10 +579,9 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
   const [inRows, setInRows] = useState(false);
 
   const title = type === 'movie' ? shell.sections.movies : shell.sections.series;
-  const searchLabel = type === 'movie' ? t.searchMovies : t.searchSeries;
   const rowsView = (
     <FocusGroup
-      focusKey="browse-rows"
+      focusKey={`${pre}-rows`}
       next={nextRow}
       {...(u.stacked ? {} : { onInside: setInRows })}
       style={{
@@ -463,7 +618,7 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
   );
   const billboard = (
     <Billboard
-      id="browse"
+      id={pre}
       title={hero}
       detail={detail}
       frame={frame}
@@ -475,8 +630,8 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
     />
   );
 
-  // Phones: the title and round buttons, over the hero's art. Wide: the name,
-  // then Search and Filters, where ARVIO's service page has its header.
+  // Phones: the title (Browse: the Film | Series switch) and Filters' round button, over the hero's art. Wide: the
+  // name, then Filters, where ARVIO's service page has its header.
   const header = u.stacked ? (
     <View
       style={[
@@ -486,18 +641,15 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
           : { paddingTop: frame.top + 6, paddingHorizontal: u.gutter, paddingBottom: 8 },
       ]}
     >
-      <Text variant="title" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>
-        {title}
-      </Text>
-      <ChromeButton
-        c={c}
-        icon="search"
-        label={searchLabel}
-        onPress={onSearch}
-        testID={SEARCH}
-        overArt={hasHero}
-        glyph={22}
-      />
+      {head ? (
+        <View style={{ flex: 1, alignItems: 'flex-start' }}>
+          <View style={{ width: 220 }}>{head}</View>
+        </View>
+      ) : (
+        <Text variant="title" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>
+          {title}
+        </Text>
+      )}
       {discover ? (
         <View style={{ marginLeft: 8 }}>
           <ChromeButton
@@ -524,26 +676,24 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
       <Text variant="title" numberOfLines={1} accessibilityRole="header" style={{ marginRight: u.px(40) }}>
         {title}
       </Text>
-      <FocusGroup focusKey="browse-head" style={{ flexDirection: 'row' }}>
-        <Button icon="search" label={searchLabel} focusKey={SEARCH} testID={SEARCH} onPress={onSearch} />
-        {discover ? (
-          <View style={{ marginLeft: u.px(20) }}>
-            <Button icon="list" label={t.filters} focusKey={FILTERS} testID={FILTERS} onPress={onFilters} />
-          </View>
-        ) : null}
-      </FocusGroup>
+      {discover ? (
+        <FocusGroup focusKey={`${pre}-head`} style={{ flexDirection: 'row' }}>
+          <Button icon="list" label={t.filters} focusKey={FILTERS} testID={FILTERS} onPress={onFilters} />
+        </FocusGroup>
+      ) : null}
     </View>
   );
 
   if (u.stacked) {
     // Phones: the page scrolls as one, the header with it (as Home's gear).
     return (
-      <View style={{ flex: 1 }} testID="screen-browse">
+      <View style={{ flex: 1 }} testID={head ? `${pre}-page` : 'screen-browse'}>
         <ScrollView
           ref={scroll}
           style={{ flex: 1 }}
           scrollEventThrottle={64}
-          onScroll={onScroll}
+          {...pull.handlers}
+          {...(head ? { testID: `${pre}-scroll` } : {})}
           showsVerticalScrollIndicator={false}
         >
           <View
@@ -557,11 +707,12 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
           </View>
           {rowsView}
         </ScrollView>
+        {pull.cue}
       </View>
     );
   }
   return (
-    <View style={{ flex: 1 }} testID="screen-browse">
+    <View style={{ flex: 1 }} testID={head ? `${pre}-page` : 'screen-browse'}>
       {hasHero ? (
         <BillboardArt
           uri={(detail && hero && detail.id === hero.id ? detail.backdrop : undefined) ?? hero?.backdrop}

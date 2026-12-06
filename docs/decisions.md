@@ -15,8 +15,15 @@ applies it, so both owners and their agents share it.
 - **The Library's lists are the user's own**, kept on the device: Watchlist, Favourites and the lists the user makes,
   only to keep titles in order. They never appear on Home; Home's rows live in Settings, a separate thing (Dec 2026).
 - **ARVIO is the reference** for UX (CLAUDE.md); better is welcome, extras that stray from it are not.
-- **Menu order**: Search, Home, Movies, Series, TV, Library, Settings. TV sits with the other things to watch, before
-  the Library (ARVIO, which has no Movies and Series sections, puts it after its Library) (Dec 2026).
+- **Menu order** on wide screens and TVs: Search, Home, Movies, Series, TV, Library, Settings. TV sits with the other
+  things to watch, before the Library (ARVIO, which has no Movies and Series sections, puts it after its Library)
+  (Dec 2026).
+- **Phones' menu**: Home, Browse (Movies and Series on one page, a Film | Series switch), TV, Library, and Search apart
+  at the bar's end as a round button, iOS 26's search tab (the system's own on an iPhone). Settings stays Home's gear
+  (Dec 2026).
+- **One search**, started where it was opened (a removable chip: Movies, Series, Channels and its category, My
+  library; everything from anywhere else), "Also in" for the rest; no page keeps its own search. On phones a page pulled
+  down from its top opens it; no search field or button at the top of pages (Dec 2026).
 
 ## Later (not now: the app comes first)
 

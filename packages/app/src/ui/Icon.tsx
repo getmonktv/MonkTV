@@ -5,6 +5,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 export type IconName =
   | 'home'
   | 'movies'
+  | 'browse'
   | 'series'
   | 'live'
   | 'guide'
@@ -77,6 +78,15 @@ function shapes(name: IconName, c: string): ReactElement {
         <>
           <Rect x={3} y={4} width={18} height={16} rx={2} />
           <Path d="M7.5 4v16M16.5 4v16M3 9h4.5M3 15h4.5M16.5 9H21M16.5 15H21" />
+        </>
+      );
+    case 'browse':
+      return (
+        <>
+          <Rect x={3.5} y={3.5} width={7} height={7} rx={1.5} />
+          <Rect x={13.5} y={3.5} width={7} height={7} rx={1.5} />
+          <Rect x={3.5} y={13.5} width={7} height={7} rx={1.5} />
+          <Rect x={13.5} y={13.5} width={7} height={7} rx={1.5} />
         </>
       );
     case 'series':

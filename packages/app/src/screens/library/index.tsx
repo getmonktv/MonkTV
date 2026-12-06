@@ -4,7 +4,8 @@
 // grid under it; phones: the title, the sections and the grid with the first title's spotlight at its top. The remote
 // starts on the first poster; Up from the grid goes to the sections (or the open list's way back). Back closes an open
 // list, then leaves; the section, the list and the poster come back with the nav entry. A held cover (or Menu) renames
-// or deletes its list.
+// or deletes its list. Searching is Search's, scoped to My library (shell/scope.ts); a phone's grid pulled down from
+// its top opens it.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { Title } from '@monktv/catalog';
@@ -19,7 +20,6 @@ import {
   FocusGroup,
   HeroArt,
   Icon,
-  IconButton,
   Img,
   Line,
   Logo,
@@ -30,7 +30,6 @@ import {
   Segmented,
   Sheet,
   Text,
-  TextField,
   atRest,
   color,
   createListFocus,
@@ -46,9 +45,10 @@ import { OnMedia } from '../../ui/theme';
 import { CardMenu, useCardHint } from '../../shell/CardMenu';
 import { ListMenu, ListNameDialog } from '../../shell/lists';
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
-import { openSearch as searchEverything } from '../../shell/sections';
+import { usePullSearch } from '../../shell/pull';
+import { openSearch } from '../../shell/sections';
 import { gridFit } from '../browse/model';
-import { SORTS, isDefault, matches, viewTitles, type LibraryKind, type LibrarySort, type LibraryView } from './model';
+import { SORTS, isDefault, viewTitles, type LibraryKind, type LibrarySort, type LibraryView } from './model';
 import { strings } from './strings';
 
 type Section = 'watchlist' | 'favourites' | 'lists';
@@ -61,16 +61,12 @@ interface LibrarySaved {
   pos?: number;
   sort?: LibrarySort;
   kind?: LibraryKind;
-  /** The search's text while it is open. */
-  q?: string;
 }
 
 const SECTIONS = 'library-sections';
 const BACK = 'library-back';
 const CELL = 'library-cell';
 const COVER = 'library-list';
-const SEARCH = 'library-search';
-const FIELD = 'library-q';
 
 /** A user list's cover: its name and the art of its newest title that has one. */
 interface Cover {
@@ -100,11 +96,9 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   );
   const opened = section === 'lists' && open ? mine.find((l) => l.list.id === open) : undefined;
   const listId = section === 'watchlist' ? WATCHLIST : section === 'favourites' ? FAVOURITES : opened?.list.id;
-  // Filters (sort, Movies / Series) and the search (undefined: closed), as ARVIO's.
+  // Filters (sort, Movies / Series), as ARVIO's.
   const [view, setView] = useState<LibraryView>(() => ({ sort: saved?.sort ?? 'added', kind: saved?.kind ?? 'all' }));
-  const [q, setQ] = useState<string | undefined>(saved?.q);
   const [filters, setFilters] = useState(false);
-  const [typing, setTyping] = useState(false);
 
   // ── What shows: a list's titles or the lists' covers ──
   const covers = section === 'lists' && !opened;
@@ -113,8 +107,8 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     () => (listId ? lists.titles(listId) : undefined),
     [listId, listId === WATCHLIST ? entries : stored],
   );
-  const items = useMemo(() => raw && viewTitles(raw, view, q ?? '', lang), [raw, view, q, lang]);
-  const shownLists = useMemo(() => mine.filter((l) => matches([l.list.name], q ?? '')), [mine, q]);
+  const items = useMemo(() => raw && viewTitles(raw, view, '', lang), [raw, view, lang]);
+  const shownLists = mine;
 
   // ── Sizes ──
   const area = u.stacked ? u.width - u.gutter * 2 : u.width - frame.rail - u.gutter * 2;
@@ -171,10 +165,9 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
       openTitle(x);
       const keep: LibrarySaved = { section, pos, sort: view.sort, kind: view.kind };
       if (open) keep.list = open;
-      if (q !== undefined) keep.q = q;
       pushFrom(save, keep, 'title', { id: x.id });
     },
-    [save, section, open, view, q],
+    [save, section, open, view],
   );
   // A list opened: its first poster takes the focus, else its way back.
   const toGrid = useRef(false);
@@ -254,29 +247,10 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     },
     [actions, listId, regain],
   );
-  // The search: it filters what shows as the user types (names and original names; the lists by name).
-  const openSearch = useCallback(() => {
-    focus.setState({ focused: -1 });
-    setTyping(true);
-    setQ('');
-    requestAnimationFrame(() => void setFocus(FIELD));
-  }, [focus]);
-  const closeSearch = useCallback(() => {
-    focus.setState({ focused: -1 });
-    setQ(undefined);
-    requestAnimationFrame(() => void setFocus(SEARCH));
-  }, [focus]);
-  const clearAll = useCallback(() => {
-    setQ(undefined);
-    setView({ sort: 'added', kind: 'all' });
-  }, []);
-  // Back: the search closes, then an open list; then the shell (the menu, the exit prompt).
+  const clearAll = useCallback(() => setView({ sort: 'added', kind: 'all' }), []);
+  // Back: an open list closes; then the shell (the menu, the exit prompt).
   useBack(() => {
     if (filters) return false;
-    if (q !== undefined) {
-      closeSearch();
-      return true;
-    }
     if (!opened) return false;
     closeList();
     return true;
@@ -299,6 +273,8 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     else setFirst(items.length ? `${CELL}-0` : opened ? BACK : `${SECTIONS}-${section}`);
   }, [covers, items, shownLists, saved, focus, coverFocus, opened, section]);
   useInitialFocus(first, !!first);
+
+  const pull = usePullSearch({ top });
 
   // ── Drawing ──
   const kindOptions = useMemo<SegmentedOption<LibraryKind>[]>(
@@ -362,8 +338,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
   };
 
   let body: ReactElement;
-  if (covers && mine.length && !shownLists.length) body = noMatch;
-  else if (covers) {
+  if (covers) {
     body = mine.length ? (
       <FocusGroup key="covers" focusKey="library-covers" preferred={`${COVER}-0`} style={{ flex: 1 }}>
         <PosterGrid
@@ -399,7 +374,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
             icon: 'search',
             focusKey: 'library-find',
             testID: 'library-find',
-            onPress: () => searchEverything(),
+            onPress: () => openSearch({}, { kind: 'all' }),
           }}
           testID="library-empty"
         />
@@ -425,6 +400,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
           onExit={onExit}
           imageOf={posterOf}
           inset={u.gutter}
+          scroll={pull.handlers}
           {...(u.stacked && shown
             ? { header: <Spotlight title={shown} width={u.width} height={spotH} u={u} onPress={press} /> }
             : {})}
@@ -446,29 +422,6 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     <ListNameDialog title={t.newList} onSave={(name) => lists.create(name)} onClose={() => setNaming(false)} />
   ) : null;
   const sections = <Segmented options={sectionOptions} value={section} onChange={choose} focusKey={SECTIONS} />;
-  const searching = q !== undefined;
-  const field = searching ? (
-    <TextField
-      label={t.search}
-      hideLabel
-      value={q}
-      onChangeText={setQ}
-      placeholder={t.search}
-      autoFocus={u.stacked && typing}
-      returnKeyType="done"
-      focusKey={FIELD}
-      testID={FIELD}
-    />
-  ) : null;
-  const searchButton = (
-    <IconButton
-      icon={searching ? 'close' : 'search'}
-      label={searching ? t.closeSearch : t.search}
-      onPress={searching ? closeSearch : openSearch}
-      focusKey={SEARCH}
-      testID={SEARCH}
-    />
-  );
   const filtersButton = covers ? null : (
     <Button
       icon="list"
@@ -547,15 +500,9 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
     return (
       <View style={{ flex: 1, paddingTop: frame.top + 12, paddingBottom: frame.bottom }} testID="screen-library">
         <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: u.gutter }}>
-          {searching ? (
-            // The field's own bottom margin hangs below the line.
-            <View style={{ flex: 1, height: u.button, marginRight: 8 }}>{field}</View>
-          ) : (
-            <Text variant="title" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>
-              {t.title}
-            </Text>
-          )}
-          {searchButton}
+          <Text variant="title" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>
+            {t.title}
+          </Text>
         </View>
         <View style={{ paddingHorizontal: u.gutter, marginBottom: 12 }}>{sections}</View>
         <View
@@ -575,6 +522,7 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         </View>
         {back}
         {body}
+        {pull.cue}
         {menu}
         {filtersSheet}
       </View>
@@ -594,11 +542,10 @@ export default function Library({ saved, save, top }: ScreenProps<Params, Librar
         }}
       >
         <View style={{ width: u.px(760) }}>{sections}</View>
-        <View style={{ flex: 1, marginHorizontal: u.px(40) }}>{field}</View>
-        <Text variant="body" tone="ash" testID="library-count" style={{ marginRight: u.px(24) }}>
+        <View style={{ flex: 1 }} />
+        <Text variant="body" tone="ash" testID="library-count">
           {count}
         </Text>
-        {searchButton}
         {filtersButton ? <View style={{ marginLeft: u.px(24) }}>{filtersButton}</View> : null}
         {newButton ? <View style={{ marginLeft: u.px(24) }}>{newButton}</View> : null}
       </View>

@@ -74,6 +74,8 @@ export interface PosterGridProps<T> {
   header?: ReactElement;
   /** After the last row (Search's people). */
   footer?: ReactElement;
+  /** Handlers of the list's scroll view (a phone page's pull-down to Search, `usePullSearch`). */
+  scroll?: object;
   testID?: string;
 }
 
@@ -107,10 +109,7 @@ function CellImpl<T>({ pos, item, ctx }: CellProps<T>): ReactElement {
     ctx.nearEnd(pos);
     ctx.ahead(pos);
   }, [ctx, pos, item]);
-  const ok = useHeldOk(
-    () => ctx.onPress(item, pos),
-    ctx.onLongPress ? () => ctx.onLongPress?.(item, pos) : undefined,
-  );
+  const ok = useHeldOk(() => ctx.onPress(item, pos), ctx.onLongPress ? () => ctx.onLongPress?.(item, pos) : undefined);
   const onBlur = useCallback(() => {
     ok.cancel();
     if (ctx.focus.getState().focused === pos) ctx.focus.setState({ focused: -1 });
@@ -315,6 +314,7 @@ export function PosterGrid<T>(p: PosterGridProps<T>): ReactElement {
         style={{ flex: 1 }}
         // A tap on a card or on the header (Search's results on a phone) while the keyboard is open presses it.
         {...platform.listScroll}
+        {...p.scroll}
       />
     </View>
   );

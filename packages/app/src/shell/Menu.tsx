@@ -2,13 +2,13 @@
 // the left that opens with labels while it has the focus, in one group at its middle: Search (everything), the main
 // sections, Settings; the section shown keeps a pill. In the Cards layout a bar along the top instead: the profile's
 // avatar on its left (it opens "Who's watching?"), the same items as pills of an icon and a label in its middle,
-// Settings an icon on its right beside the clock. Phones: a bar of five tabs (Settings is Home's gear) and, apart from
-// it, the round button that searches everything (Material 3 on Android, the dock elsewhere).
+// Settings an icon on its right beside the clock. Phones: a bar of four tabs (Home, Browse, TV, Library; Settings is
+// Home's gear) and, apart from it, the round button of Search (Material 3 on Android, the dock elsewhere), as iOS 26
+// sets its search tab apart. Search starts from the page shown (`openSection`).
 import { memo, useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
-import { nav } from '../nav';
 import { Gradient } from '../platform';
 import { formatTime, useLang, useStrings } from '../i18n';
 import { Icon } from '../ui/Icon';
@@ -29,7 +29,7 @@ import {
   type Ui,
 } from '../ui/theme';
 import { Text } from '../ui/Text';
-import { SEARCH, SECTIONS, menuKey, phoneTabs, type Section, type SectionId } from './sections';
+import { SEARCH, SECTIONS, menuKey, openSection, phoneTab, phoneTabs, type Section, type SectionId } from './sections';
 import { profiles, useProfiles } from '../state';
 import { Avatar } from './Avatar';
 import { topBarHeight, useCards } from './screen';
@@ -37,9 +37,6 @@ import { shellStrings } from './strings';
 
 /** react-native-web applies pointerEvents from created styles. */
 const pe = StyleSheet.create({ none: { pointerEvents: 'none' }, boxNone: { pointerEvents: 'box-none' } });
-
-/** A menu item opens its section at its root, as a TV's rail does (the system's tab bar keeps each tab's pages: App). */
-const openSection = (s: Section): void => nav.reset(s.screen, s.params);
 
 export function Menu({ active }: { active: SectionId | undefined }): ReactElement {
   const u = useUi();
@@ -367,8 +364,8 @@ function RailLabel({ u, label, tint, active }: { u: Ui; label: string; tint: str
   );
 }
 
-/** The phone bar, drawn the device's way (`useChrome().tabs`) with the same five tabs and the round button that
- *  searches everything:
+/** The phone bar, drawn the device's way (`useChrome().tabs`) with the same four tabs and the round button of
+ *  Search:
  *  - 'm3' (Android): a Material 3 navigation bar across the bottom, with a pill behind the chosen icon and a tonal
  *    search circle at its end;
  *  - 'dock' (the web, iPhones before iOS 26.1): a pill and a circle 12 pt apart above the home indicator, on the
@@ -376,7 +373,7 @@ function RailLabel({ u, label, tint, active }: { u: Ui; label: string; tint: str
 function Tabs({ active }: { active: SectionId | undefined }): ReactElement {
   const c = useChrome();
   const insets = useSafeAreaInsets();
-  const tab = active;
+  const tab = phoneTab(active);
   const shown = phoneTabs(c).map((s) => ({ tab: s.id, s }));
   if (c.tabs === 'm3') return <M3Tabs c={c} tab={tab} shown={shown} inset={insets.bottom} />;
   return <DockTabs c={c} tab={tab} shown={shown} inset={insets.bottom} />;
@@ -433,7 +430,7 @@ function TabLabel({ s, on, size }: { s: Section; on: boolean; size: number }): R
   );
 }
 
-/** The button that searches everything: a circle of `size`, ringed while Search is the section shown. */
+/** Search's button: a circle of `size` apart from the tabs, ringed while Search is the section shown. */
 function SearchButton({ on, size, style }: { on: boolean; size: number; style?: object }): ReactElement {
   const t = useStrings(shellStrings);
   return (

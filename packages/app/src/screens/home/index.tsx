@@ -10,7 +10,7 @@
 // hero's trailer inside, muted, while nothing else plays and no sheet is open (the hero follows the focus at rest).
 // Rows have fixed heights and are windowed by hand: only rows near the view or the focus mount their cards, rows load
 // when they first mount, and images wait for the view to rest. On a phone a gear on the hero's top right opens
-// Settings, pushed in Home; on an iPhone Search sits beside it (its system bar holds the five sections).
+// Settings, pushed in Home. Pulled down from its top, the page opens Search (`usePullSearch`).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { trailers } from '@monktv/player';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
@@ -60,7 +60,8 @@ import {
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { CardMenu, useCardHint } from '../../shell/CardMenu';
 import { useAddonRows } from './addons';
-import { openSearch, openSettings, searchPushed } from '../../shell/sections';
+import { openSettings } from '../../shell/sections';
+import { usePullSearch } from '../../shell/pull';
 import { shellStrings } from '../../shell/strings';
 import { About, Billboard, BillboardArt } from './Billboard';
 import {
@@ -616,6 +617,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     const focus = getCurrentFocusKey();
     save({ ...(focus ? { focus } : {}), ...place.current, ...(heroNow.current ? { hero: heroNow.current } : {}) });
   }, [save]);
+  const pull = usePullSearch({ top, onScroll, leave });
   const startTitle = useCallback(
     (
       title: Title,
@@ -817,10 +819,6 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     leave();
     openSettings();
   }, [leave]);
-  const onSearch = useCallback(() => {
-    leave();
-    openSearch();
-  }, [leave]);
   const onInfo = useCallback(() => {
     const h = heroNow.current;
     if (h) {
@@ -920,7 +918,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         ref={scroll}
         style={{ flex: 1 }}
         scrollEventThrottle={64}
-        onScroll={onScroll}
+        {...pull.handlers}
         showsVerticalScrollIndicator={false}
       >
         {u.stacked ? (
@@ -935,19 +933,6 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
             {large ? null : billboard}
             {c.gear ? (
               <View style={{ position: 'absolute', top: frame.top + 6, right: u.gutter, flexDirection: 'row' }}>
-                {searchPushed() ? (
-                  <View style={{ marginRight: 8 }}>
-                    <ChromeButton
-                      c={c}
-                      icon="search"
-                      label={shell.searchEverything}
-                      onPress={onSearch}
-                      testID="home-search"
-                      overArt
-                      glyph={22}
-                    />
-                  </View>
-                ) : null}
                 <ChromeButton
                   c={c}
                   icon="gear"
@@ -963,6 +948,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
         ) : null}
         {rows}
       </ScrollView>
+      {pull.cue}
       {actions ? (
         <CardMenu
           id="home"

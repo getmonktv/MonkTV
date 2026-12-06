@@ -1,11 +1,13 @@
-// Navigation as a user meets it: the phone bar (five tabs and the round search apart, drawn per device: the dock on the
-// web, Material 3 under ?look=material; an iPhone's holds four, Settings being Home's gear, and is the system's own on
-// iOS 26.1+, which cannot be drawn here: ?look=apple-glass draws the dock iPhones use before it), each section opening
-// at its root, the TV rail (Search on top, Settings at the bottom), global Search ("Search everything") and the search
-// scoped to Movies or Series, by taps on a phone and by keys on a TV; the Discover filters by keys in Movies and in Search;
-// the first focus of a section whose catalog is slow. Mocks only; nothing here opens a stream.
+// Navigation as a user meets it: the phone bar (Home, Browse, TV, Library and Search apart at its end, drawn per device:
+// the dock on the web, Material 3 under ?look=material; the system's own on iOS 26.1+, which cannot be drawn here:
+// ?look=apple-glass draws the dock iPhones use before it), Browse's Movies | Series switch keeping each side, the one
+// Search started from the page it was opened from (its removable chip, "Also in", recent searches per scope), a phone
+// page pulled down from its top, the TV rail (Search on top, Settings at the bottom) and its Search scoped the same way,
+// by taps on a phone and by keys on a TV; the Discover filters by keys in Movies and in Search; the first focus of a
+// section whose catalog is slow. Mocks only; nothing here opens a stream.
 import { expect, test } from './fixtures';
-import { focusedTestId, mock, openApp, openSection, press, shot } from './helpers';
+import type { Page } from '@playwright/test';
+import { focusedTestId, mock, openApp, openSection, press, putKv, restartWith, saveSettings, shot } from './helpers';
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } as const;
 
@@ -18,34 +20,193 @@ async function aWord(type: 'movie' | 'tv'): Promise<string> {
   return name.split(/\s+/).sort((a, b) => b.length - a.length)[0]!;
 }
 
+/** The first popular film's longest word, set by `seedLibraryList`. */
+const LIST_WORD = { value: '' };
+
+/** A list of the user's own with the mock's first two popular films (the app restarts with it). */
+async function seedLibraryList(page: Page): Promise<void> {
+  const res = (await (
+    await fetch(`${mock()}/tmdb/3/movie/popular?api_key=tmdb-test-key&language=en-US&page=1`)
+  ).json()) as { results: Array<Record<string, unknown>> };
+  const films = res.results.slice(0, 2);
+  LIST_WORD.value = (films[0]!.title as string).split(/\s+/).sort((a, b) => b.length - a.length)[0]!;
+  await restartWith(page, () =>
+    putKv(page, 'app:lists', [
+      { id: 'favourites', name: '', items: [] },
+      {
+        id: 'l-nav1',
+        name: 'Weekend',
+        items: films.map((r, i) => ({
+          at: Date.now() - i * 1000,
+          title: { id: `tmdb:movie:${r.id}`, type: 'movie', tmdb: r.id, name: r.title },
+        })),
+      },
+    ]),
+  );
+}
+
 test.describe('phone', () => {
   test.use(PHONE);
 
-  test('N2b. @phone a title from the results and Back: the same results; Back clears the field, then closes it', async ({
+  test('N1. @phone the bar: Home, Browse, TV, Library and Search apart; Browse switches Movies | Series and keeps each side', async ({
+    page,
+  }) => {
+    await openApp(page);
+    for (const id of ['home', 'browse', 'tv', 'library', 'search'])
+      await expect(page.getByTestId(`menu-${id}`)).toBeVisible();
+    for (const id of ['movies', 'series', 'settings']) await expect(page.getByTestId(`menu-${id}`)).toHaveCount(0);
+    // Search: a circle apart, after the bar's last tab.
+    const last = (await page.getByTestId('menu-library').boundingBox())!;
+    const bubble = (await page.getByTestId('menu-search').boundingBox())!;
+    expect(bubble.x).toBeGreaterThan(last.x + last.width + 4);
+    expect(Math.abs(bubble.width - bubble.height)).toBeLessThan(2);
+    await shot(page, 'N1-phone-bar');
+
+    await page.getByTestId('menu-browse').click();
+    const movies = page.getByTestId('browse-side-movie');
+    const series = page.getByTestId('browse-side-series');
+    await expect(movies.getByTestId('card-browse-movie-trending-0')).toBeVisible();
+    await expect(page.getByTestId('menu-browse')).toHaveAttribute('aria-selected', 'true');
+    await shot(page, 'N1-phone-browse-movies');
+    // The switch: Series, then Movies again.
+    const scroller = (side: 'movie' | 'series') => page.getByTestId(`browse-${side}-scroll`);
+    await movies.getByTestId('browse-movie-to-series').click();
+    await expect(series.getByTestId('card-browse-series-trending-0')).toBeInViewport();
+    await expect(series.getByTestId('browse-series-to-series')).toHaveAttribute('aria-checked', 'true');
+    await shot(page, 'N1-phone-browse-series');
+    await series.getByTestId('browse-series-to-movie').click();
+    await expect(movies.getByTestId('card-browse-movie-trending-0')).toBeInViewport();
+    // Movies scrolled down, a sideways swipe to Series (from its top), and back: Movies where it was left.
+    await page.waitForTimeout(800);
+    await scroller('movie').evaluate((el) => {
+      el.scrollTop = 900;
+    });
+    await page.waitForTimeout(300);
+    const kept = await scroller('movie').evaluate((el) => el.scrollTop);
+    expect(kept).toBeGreaterThan(500);
+    const swipe = (to: 'movie' | 'series') =>
+      page.getByTestId('screen-browse').evaluate((el, s) => {
+        el.scrollLeft = s === 'series' ? el.clientWidth : 0;
+      }, to);
+    await swipe('series');
+    await expect.poll(() => series.getByTestId('browse-series-to-series').getAttribute('aria-checked')).toBe('true');
+    expect(await scroller('series').evaluate((el) => el.scrollTop)).toBe(0);
+    await swipe('movie');
+    await expect.poll(() => movies.getByTestId('browse-movie-to-movie').getAttribute('aria-checked')).toBe('true');
+    expect(await scroller('movie').evaluate((el) => el.scrollTop)).toBe(kept);
+    // Back from a title: the side and its place.
+    await swipe('series');
+    await expect.poll(() => series.getByTestId('browse-series-to-series').getAttribute('aria-checked')).toBe('true');
+    await series.getByTestId('card-browse-series-trending-1').click();
+    await expect(page.getByTestId('screen-title')).toBeVisible();
+    await page.goBack();
+    await expect(page.getByTestId('browse-side-series').getByTestId('card-browse-series-trending-1')).toBeInViewport();
+    // No per-page search: Browse's header has the switch and Filters only.
+    await expect(page.locator('[data-testid="browse-search"], [data-testid="browse-q"]')).toHaveCount(0);
+  });
+
+  test('N2. @phone Search starts where it was opened: a chip per section, "Also in" switches it, × searches everything; recents per scope', async ({
     page,
   }) => {
     const word = await aWord('tv');
     await openApp(page);
-    await page.getByTestId('menu-series').click();
-    await page.getByTestId('browse-search').click();
-    await page.getByTestId('browse-q').fill(word);
-    const first = page.locator('[data-testid="browse-grid"] [data-testid^="browse-cell-"]').first();
-    await expect(page.getByTestId('browse-everywhere')).toBeVisible();
-    await expect(first).toContainText(new RegExp(word, 'i'), { timeout: 20_000 });
-    const name = (await first.innerText()).trim();
-    await first.click();
-    await expect(page.getByTestId('screen-title')).toBeVisible();
-    await page.goBack();
+    await seedLibraryList(page);
+    // Home: everything, no chip.
+    await page.getByTestId('menu-search').click();
+    await expect(page.getByTestId('screen-search')).toBeVisible();
+    await expect(page.getByTestId('search-scope')).toHaveCount(0);
+    // Browse on Series: the chip says so, Discover shows series.
+    await page.getByTestId('menu-browse').click();
+    await page.getByTestId('browse-movie-to-series').click();
+    await expect(page.getByTestId('card-browse-series-trending-0')).toBeVisible();
+    await page.getByTestId('menu-search').click();
+    await expect(page.getByTestId('search-scope')).toHaveText('Series');
+    await expect(page.getByTestId('search-type-series')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('search-input').fill(word);
+    await expect(page.getByTestId('card-search-row-series-0')).toHaveAttribute('aria-label', new RegExp(word, 'i'));
+    await expect(page.getByTestId('card-search-row-movies-0')).toHaveCount(0);
+    await expect(page.getByTestId('card-search-row-top-0')).toHaveCount(0);
+    await shot(page, 'N2-phone-search-series');
+    // Kept for Series only.
+    await page.getByTestId('search-input').press('Enter');
+    await page.getByTestId('search-input').fill('');
+    await expect(page.getByTestId('search-recent-0')).toHaveText(word);
+    // ×: everything, with its own recent searches (none yet).
+    await page.getByTestId('search-scope').click();
+    await expect(page.getByTestId('search-scope')).toHaveCount(0);
+    await expect(page.getByTestId('search-recent')).toHaveCount(0);
+    // Library: My library first; "Also in" for the rest, one tap away.
+    await page.getByTestId('menu-library').click();
+    await expect(page.getByTestId('screen-library')).toBeVisible();
+    await expect(page.locator('[data-testid="library-search"], [data-testid="library-q"]')).toHaveCount(0);
+    await page.getByTestId('menu-search').click();
+    await expect(page.getByTestId('search-scope')).toHaveText('My library');
+    await page.getByTestId('search-input').fill(LIST_WORD.value);
+    await expect(page.getByTestId('card-search-row-lib-0')).toBeVisible();
+    await expect(page.getByTestId('search-also-movie')).toBeVisible();
+    await shot(page, 'N2-phone-search-library');
+    await page.getByTestId('search-also-movie').click();
+    await expect(page.getByTestId('search-scope')).toHaveText('Movies');
+    await expect(page.getByTestId('card-search-row-movies-0')).toBeVisible();
+    await expect(page.getByTestId('search-also-library')).toBeVisible();
+    // TV: Channels (no source here: what it says, and the other scopes).
+    await page.getByTestId('menu-tv').click();
+    await expect(page.getByTestId('screen-tv')).toBeVisible();
+    await expect(page.getByTestId('tv-search')).toHaveCount(0);
+    await page.getByTestId('menu-search').click();
+    await expect(page.getByTestId('search-scope')).toHaveText('Channels');
+    await expect(page.getByTestId('search-input')).toHaveAttribute('placeholder', 'Channels, numbers, programmes');
+  });
+
+  test('N3. a phone page pulled down from its top opens Search, scoped to it; told once', async ({ page }) => {
+    await openApp(page);
+    // The hint, the first time a section's page shows on this profile.
+    await saveSettings(page, { hints: ['home-hold', 'tv-hold', 'player-gestures', 'order-hold', 'live-keys'] });
+    await expect(page.getByTestId('home-play')).toBeVisible();
+    await expect(page.getByText('Pull a page down from its top to search.')).toBeVisible();
+    await shot(page, 'N3-phone-pull-hint', false);
+    const cdp = await page.context().newCDPSession(page);
+    const drag = async (from: number, to: number, held?: () => Promise<void>) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 195, y: from }] });
+      for (let i = 1; i <= 8; i++)
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: 195, y: from + ((to - from) * i) / 8 }],
+        });
+      if (held) await held();
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    // A short pull: nothing.
+    await drag(300, 340);
+    await page.waitForTimeout(400);
+    await expect(page.getByTestId('screen-home')).toBeVisible();
+    // Past the threshold: the magnifier shows while the finger holds; let go, Search, everything (from Home).
+    await drag(300, 460, async () => {
+      await expect(page.getByTestId('pull-search')).toBeVisible();
+      await shot(page, 'N3-phone-pull-armed', false);
+    });
+    await expect(page.getByTestId('screen-search')).toBeVisible();
+    await expect(page.getByTestId('search-scope')).toHaveCount(0);
+    // From Browse's Series: Search on Series.
+    await page.getByTestId('menu-browse').click();
+    await page.getByTestId('browse-movie-to-series').click();
+    await expect(page.getByTestId('card-browse-series-trending-0')).toBeInViewport();
+    await page.waitForTimeout(800);
+    await drag(400, 560);
+    await expect(page.getByTestId('search-scope')).toHaveText('Series');
+    // A page scrolled down does not pull: the finger scrolls it. (Browse from the bar: on the side last shown.)
+    await page.getByTestId('menu-browse').click();
+    const series = page.getByTestId('browse-series-scroll');
+    await expect(page.getByTestId('card-browse-series-trending-0')).toBeInViewport();
+    await page.waitForTimeout(800);
+    await series.evaluate((el) => {
+      el.scrollTop = 900;
+    });
+    await page.waitForTimeout(300);
+    await drag(400, 560);
+    await page.waitForTimeout(500);
     await expect(page.getByTestId('screen-browse')).toBeVisible();
-    await expect(page.getByTestId('browse-q')).toHaveValue(word);
-    // Back with results: no keyboard over them.
-    await expect(page.getByTestId('browse-q')).not.toBeFocused();
-    await expect(page.locator('[data-testid^="browse-cell-"]').first()).toHaveText(name);
-    await page.goBack();
-    await expect(page.getByTestId('browse-q')).toHaveValue('');
-    await page.goBack();
-    await expect(page.getByTestId('browse-q')).toHaveCount(0);
-    await expect(page.getByTestId('card-browse-trending-0')).toBeVisible();
+    await expect(page.getByTestId('screen-search')).toHaveCount(0);
   });
 });
 
@@ -107,6 +268,31 @@ test.describe('TV', () => {
     await press(page, 'Escape', 1, 600);
     await expect(page.getByTestId('browse-heading')).toHaveCount(0);
     await expect.poll(() => focusedTestId(page)).toBe('browse-filters');
+  });
+
+  test("N4. keys: the rail's Search starts from the section shown (Movies, Library); OK on its chip searches everything", async ({
+    page,
+  }) => {
+    await openApp(page);
+    await openSection(page, 'movies');
+    await expect.poll(() => focusedTestId(page)).toBe('browse-play');
+    await expect(page.getByTestId('browse-search')).toHaveCount(0);
+    await openSection(page, 'search');
+    await expect(page.getByTestId('search-scope')).toHaveText('Movies');
+    await expect(page.getByTestId('search-type-movie')).toHaveAttribute('aria-checked', 'true');
+    await shot(page, 'N4-tv-search-movies');
+    // Down from the field: the chip; OK takes it away, the focus back on the field.
+    await press(page, 'ArrowDown', 1, 300);
+    expect(await focusedTestId(page)).toBe('search-scope');
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('search-scope')).toHaveCount(0);
+    await expect.poll(() => focusedTestId(page)).not.toBeNull();
+    // The rail's Search pressed on Search keeps it; from the Library it starts there.
+    await openSection(page, 'library');
+    await expect(page.getByTestId('screen-library')).toBeVisible();
+    await openSection(page, 'search');
+    await expect(page.getByTestId('search-scope')).toHaveText('My library');
+    await shot(page, 'N4-tv-search-library');
   });
 
   test('N12. keys: Search › Series › Sort: Top rated › the filtered grid; Up to the filters, Back to the field; a query ranks', async ({

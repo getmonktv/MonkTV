@@ -84,8 +84,15 @@ test('a live channel that stops sending ends after 20 s as "no answer", with Try
 /** Opens the first series' first episode from its title page and waits for the picture. `keys`: on the title page
  *  the remote goes down to the episode and presses OK. */
 async function playFirstEpisode(page: Page, keys = false): Promise<void> {
-  await page.getByTestId('menu-series').click();
-  await page.getByTestId('card-browse-trending-0').click();
+  // Series: its rail section, or a phone's Browse on its Series side.
+  if (await page.getByTestId('menu-series').count()) {
+    await page.getByTestId('menu-series').click();
+    await page.getByTestId('card-browse-trending-0').click();
+  } else {
+    await page.getByTestId('menu-browse').click();
+    await page.getByTestId('browse-movie-to-series').click();
+    await page.getByTestId('card-browse-series-trending-0').click();
+  }
   await expect(page.getByTestId('screen-title')).toBeVisible();
   await expect(page.getByTestId('title-ep-0')).toBeVisible({ timeout: 30_000 });
   if (keys) {

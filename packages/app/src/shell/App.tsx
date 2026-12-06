@@ -38,7 +38,16 @@ import { ProfilePicker } from './Profiles';
 import { menuOn, preloadRoutes, routes } from './routes';
 import { SCREEN_FOCUS, shownFrame, useFrame } from './screen';
 import { Stack } from './Stack';
-import { SEARCH, markedSection, menuKey, phoneTabs, searchPushed, sectionAt, sectionOf, type SectionId } from './sections';
+import {
+  SEARCH,
+  markedSection,
+  menuKey,
+  openSection,
+  phoneTabs,
+  sectionAt,
+  sectionOf,
+  type SectionId,
+} from './sections';
 import { shellStrings } from './strings';
 import { videoBox } from './video';
 import { useStore } from 'zustand';
@@ -193,10 +202,11 @@ export function App(): ReactElement {
 }
 
 /** The system's tab bar keeps each tab's pages, as the system's own apps do: a tab shows its section as it was left
- *  (the one shown: back to its root). */
+ *  (the one shown: back to its root). Its search tab starts Search from the page shown, as the app's menus do. */
 const onTab = (id: string): void => {
   const s = sectionOf(id as SectionId);
-  nav.select(s.screen, s.params);
+  if (s === SEARCH) openSection(s);
+  else nav.select(s.screen, s.params);
 };
 
 function Shell(): ReactElement {
@@ -230,7 +240,7 @@ function Shell(): ReactElement {
   const tabs = useMemo(
     () =>
       phoneTabs({ gear })
-        .concat(searchPushed() ? [] : [SEARCH])
+        .concat([SEARCH])
         .map((s) => ({
           id: s.id,
           title: t.tabs[s.id],

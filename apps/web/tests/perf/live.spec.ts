@@ -7,8 +7,8 @@
 // - search: "tg", then "quiz", typed one key at a time through the remote's IME path: the longest task (≤ 100 ms at 6×)
 //   and how long after the last key the programmes are painted (≤ 2 s at 6×; reported at 20×). The first query builds
 //   the guide's title index (bench.mjs on a desktop: 27 ms to build, 2.5 ms a query);
-// - liveSearch: the same two words in TV's own search (the drawer's Search entry: every channel and the guide), with
-//   the same budgets;
+// - liveSearch: the same two words in Search opened from TV (the rail's Search: scoped to Channels, the category open
+//   first; every channel and the guide), with the same budgets;
 // - overlay: full screen on the band's channel, Left opens the channel list over the picture (9k channels in All
 //   channels): how long until its focus shows, then key → second frame over 60 Down/Up presses (the guide column
 //   follows at rest) with the key budget, the longest task, and no stream opened by browsing.
@@ -202,10 +202,10 @@ async function guideRun(page: Page, inside?: string): Promise<Result['guide']> {
   return { presses: ms.length, p50: q(ms, 0.5), p90: q(ms, 0.9), max: q(ms, 1) };
 }
 
-/** Types `text` in an open IME one key at a time (after clearing what is there); how long the programmes take after
- *  the last key: Search's field and its sections, or TV's search field and its list (`live`). */
-async function typeSearch(page: Page, text: string, live = false): Promise<{ paintMs: number; longestTask: number }> {
-  for (let n = await page.getByTestId(live ? 'tv-q' : 'search-input').inputValue(); n.length; n = n.slice(1)) {
+/** Types `text` in Search's open IME one key at a time (after clearing what is there); how long the programmes take
+ *  after the last key. */
+async function typeSearch(page: Page, text: string): Promise<{ paintMs: number; longestTask: number }> {
+  for (let n = await page.getByTestId('search-input').inputValue(); n.length; n = n.slice(1)) {
     await page.keyboard.press('Backspace');
     await settle(page, 150);
   }
@@ -219,20 +219,17 @@ async function typeSearch(page: Page, text: string, live = false): Promise<{ pai
     await settle(page, 150);
   }
   const last = await page.evaluate(() => window.__live.keys[window.__live.keys.length - 1]!);
-  // Painted: the guide answered (cards, or its row left out), not its loading row, after the debounce. In
-  // TV: a programme found, or "nothing matches".
+  // Painted: the guide answered (cards, or its row left out), not its loading row, after the debounce.
   const painted = await page.waitForFunction(
-    ([since, inLive]) =>
+    (since) =>
       performance.now() - since > 350 &&
-      (inLive
-        ? !!document.querySelector('[data-testid^="live-hit-"], [data-testid="live-no-match"]')
-        : !document.querySelector('[data-testid="skeleton-row-search-now"]') &&
-          !!document.querySelector(
-            '[data-testid="card-search-row-now-0"], [data-testid="card-search-row-later-0"], [data-testid="card-search-row-ch-0"], [data-testid="search-note"]',
-          ))
+      !document.querySelector('[data-testid="skeleton-row-search-now"]') &&
+      !!document.querySelector(
+        '[data-testid="card-search-row-now-0"], [data-testid="card-search-row-later-0"], [data-testid="card-search-row-ch-0"], [data-testid="search-note"]',
+      )
         ? performance.now()
         : 0,
-    [last, live] as const,
+    last,
     { timeout: 60_000, polling: 'raf' },
   );
   const at = (await painted.jsonValue()) as number;
@@ -276,26 +273,23 @@ async function measure(page: Page, rate: number): Promise<Result> {
   r.liveRefresh = { frames: epg.frames, empty: epg.empty, barFrames: epg.bars, rows: epg.rows };
   await page.screenshot({ path: join(OUT, `live-refresh-${rate}x.png`) });
 
-  // ── TV's search: Up to the drawer's Search entry, OK opens its panel on the field, OK opens the IME ──
-  for (let i = 0; i < 40 && (await owner(page)) !== 'live-rail-search'; i++) {
-    await page.keyboard.press('ArrowUp');
-    await settle(page, 150);
-  }
-  expect(await owner(page)).toBe('live-rail-search');
-  await page.keyboard.press('Enter');
-  await settle(page, 600);
+  // ── Search from TV: the rail's Search (scoped to Channels), OK opens the IME on its field ──
+  await openSection(page, 'search');
+  await waitOwner(page, /^screen-search$/);
+  await settle(page, 800);
   await page.keyboard.press('Enter');
   await settle(page, 300);
   for (const text of ['tg', 'quiz']) {
-    r.liveSearch[text] = await typeSearch(page, text, true);
+    r.liveSearch[text] = await typeSearch(page, text);
     await page.screenshot({ path: join(OUT, `live-search-${text}-${rate}x.png`) });
   }
-  // Back: the IME, then the panel; All channels, not Recent (there from the second rate on): the guide must be
-  // measured over every channel.
+  // Back: the IME; TV again, on All channels, not Recent (there from the second rate on): the guide must be measured
+  // over every channel.
   await back(page);
   await settle(page, 300);
-  await back(page);
-  await settle(page, 300);
+  await openSection(page, 'tv');
+  await waitOwner(page, /^live-rail-/);
+  await settle(page, 600);
   for (let i = 0; i < 5 && !/^live-rail-all:/.test((await owner(page)) ?? ''); i++) {
     await page.keyboard.press('ArrowDown');
     await settle(page, 300);

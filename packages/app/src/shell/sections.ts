@@ -1,13 +1,14 @@
-// The sections of the menu, in the rail's focus order (top to bottom). Each one is a stack of its own (nav): the
-// system's tab bar shows it as it was left, the app's menus start it again. Search is set apart: it searches
-// everything, while Movies, Series and TV search their own content. Phones leave Settings to Home's gear (as ARVIO
-// leaves it behind the avatar), so their bar holds Home, Movies, Series, TV and Library, then Search. The iPhone's
-// system bar holds five items, so there Search is a round button on Home, next to the gear (`openSearch`).
+// The sections of the menu. Wide screens and TVs (the rail, the Cards layout's top bar), in the rail's focus order:
+// Search, Home, Movies, Series, TV, Library, Settings. Phones (the bottom bar): Home, Browse (Movies and Series on one
+// page, a Film | Series switch on top), TV and Library, and Search apart at the bar's end (the system's search tab on
+// an iPhone, a round button elsewhere); Settings is Home's gear (as ARVIO leaves it behind the avatar). Each section is
+// a stack of its own (nav): the system's tab bar shows it as it was left, the app's menus start it again. There is one
+// Search: it starts scoped to the page it was opened from (`scope.ts`).
 import { nav, stackKey, type NavEntry, type Params, type ScreenId } from '../nav';
-import { platform } from '../platform';
 import type { IconName } from '../ui/Icon';
+import { scopeHere, scopeParams, type Scope } from './scope';
 
-export type SectionId = 'home' | 'movies' | 'series' | 'library' | 'tv' | 'search' | 'settings';
+export type SectionId = 'home' | 'browse' | 'movies' | 'series' | 'library' | 'tv' | 'search' | 'settings';
 
 export interface Section {
   id: SectionId;
@@ -22,6 +23,7 @@ export interface Section {
   place?: 'search' | 'end';
 }
 
+/** The rail's sections (wide screens, TVs). */
 export const SECTIONS: readonly Section[] = [
   { id: 'search', icon: 'search', symbol: 'magnifyingglass', screen: 'search', place: 'search' },
   { id: 'home', icon: 'home', symbol: 'house.fill', screen: 'home' },
@@ -31,28 +33,31 @@ export const SECTIONS: readonly Section[] = [
   { id: 'library', icon: 'bookmark', symbol: 'bookmark.fill', screen: 'library' },
   { id: 'settings', icon: 'settings', symbol: 'gearshape.fill', screen: 'settings', place: 'end' },
 ];
+/** A phone's Browse: Movies and Series on one page (screens/browse, no `type`). */
+export const BROWSE: Section = { id: 'browse', icon: 'browse', symbol: 'square.grid.2x2.fill', screen: 'browse' };
 
-const byId = new Map(SECTIONS.map((s) => [s.id, s]));
+const byId = new Map(SECTIONS.concat([BROWSE]).map((s) => [s.id, s]));
 /** The section of a menu item's id. */
 export const sectionOf = (id: SectionId): Section => byId.get(id)!;
 
-const ALL = SECTIONS.filter((s) => s.place !== 'search');
-const NO_END = ALL.filter((s) => s.place !== 'end');
-/** The tabs (each a stack the shell keeps), in order; Search comes after them where the bar has room for it. Phones
- *  (`gear`) leave Settings to Home's gear. */
-export const phoneTabs = (c: { gear: boolean }): readonly Section[] => (c.gear ? NO_END : ALL);
-/** The phone bar's search button. */
-export const SEARCH: Section = SECTIONS.find((s) => s.place === 'search')!;
-/** Search is a page pushed in the section shown, not a tab: the iPhone's system bar (a compact UITabBarController
- *  shows five items, and the five sections take them). */
-export const searchPushed = (): boolean => platform.look.systemTabs;
-/** Search everything, with a query or not: its own section, or a page of the one shown (`searchPushed`). */
-export function openSearch(params?: Params): void {
-  if (searchPushed()) nav.push(SEARCH.screen, params);
-  else nav.reset(SEARCH.screen, params);
+const at = (id: SectionId): Section => sectionOf(id);
+const PHONE = [at('home'), BROWSE, at('tv'), at('library')];
+/** A phone bar's tabs (each a stack the shell keeps), in order, Search aside: Home, Browse, TV, Library, and Settings
+ *  where it is not Home's gear (`gear`). */
+export const phoneTabs = (c: { gear: boolean }): readonly Section[] =>
+  c.gear ? PHONE : PHONE.concat([at('settings')]);
+/** The phone bar's search (the round button, the system's search tab). */
+export const SEARCH: Section = at('search');
+/** The tab a phone bar marks for a section: Movies and Series (a wide screen's, kept after a rotation) are Browse. */
+export const phoneTab = (id: SectionId | undefined): SectionId | undefined =>
+  id === 'movies' || id === 'series' ? 'browse' : id;
+
+/** Search, starting from `scope` (the page shown's, by default) and a query or none: its own section, from its top. */
+export function openSearch(params: Params = {}, scope: Scope = scopeHere()): void {
+  nav.reset(SEARCH.screen, { ...scopeParams(scope), ...params });
 }
 
-const byKey = new Map(SECTIONS.map((s) => [stackKey(s.screen, s.params), s]));
+const byKey = new Map(SECTIONS.concat([BROWSE]).map((s) => [stackKey(s.screen, s.params), s]));
 /** The section of a nav stack (`NavState.section`, a key of `stacks`). */
 export const sectionAt = (key: string): Section | undefined => byKey.get(key);
 
@@ -70,5 +75,13 @@ export function openSettings(params?: Params, player?: { gear: boolean }): void 
  *  shown. */
 export const markedSection = (gear: boolean, shown: Section | undefined, top: NavEntry): Section | undefined =>
   gear ? shown : (sectionAt(stackKey(top.screen, top.params)) ?? shown);
+
+/** A menu item opens its section at its root, as a TV's rail does (the system's tab bar keeps each tab's pages: App).
+ *  Search starts from the page shown; on Search itself it keeps what it has. */
+export function openSection(s: Section): void {
+  if (s !== SEARCH) nav.reset(s.screen, s.params);
+  else if (sectionAt(nav.getState().section) === SEARCH) nav.select(s.screen);
+  else openSearch();
+}
 
 export const menuKey = (id: SectionId): string => `menu-${id}`;

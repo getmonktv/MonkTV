@@ -47,7 +47,7 @@ interface PinStrings {
 }
 
 /** `tabs`: the short names under a phone's bottom tabs. `back` and `close`: the header buttons (a11y).
- *  `searchEverything`: the global Search (the phone bar's round button, the rail's label). `sheetHint`: a sheet's
+ *  `searchEverything`: the one Search (the phone bar's round button, the rail's label). `sheetHint`: a sheet's
  *  grabber (a11y hint). */
 export const shellStrings: Dict<{
   sections: Record<SectionId, string>;
@@ -67,6 +67,8 @@ export const shellStrings: Dict<{
   searchEverything: string;
   /** The Cards layout's top bar: its Search pill. */
   barSearch: string;
+  /** The one-time hint of a phone's pull-down to Search. */
+  pullSearch: string;
   sheetHint: string;
   showPassword: string;
   hidePassword: string;
@@ -79,20 +81,22 @@ export const shellStrings: Dict<{
   en: {
     sections: {
       home: 'Home',
+      browse: 'Browse',
       movies: 'Movies',
       series: 'Series',
       library: 'Library',
       tv: 'TV',
-      search: 'Search everything',
+      search: 'Search',
       settings: 'Settings',
     },
     tabs: {
       home: 'Home',
+      browse: 'Browse',
       movies: 'Movies',
       series: 'Series',
       library: 'Library',
       tv: 'TV',
-      search: 'Search everything',
+      search: 'Search',
       settings: 'Settings',
     },
     exitTitle: 'Leave MonkTV?',
@@ -104,8 +108,9 @@ export const shellStrings: Dict<{
     crash: { title: 'Something went wrong', body: 'What was playing has stopped.', restart: 'Start again' },
     tip: 'Tip',
     tipOnce: 'Shown only this once',
-    searchEverything: 'Search everything',
+    searchEverything: 'Search',
     barSearch: 'Search',
+    pullSearch: 'Pull a page down from its top to search.',
     sheetHint: 'Swipe down to close',
     showPassword: 'Show the password',
     hidePassword: 'Hide the password',
@@ -154,20 +159,22 @@ export const shellStrings: Dict<{
   it: {
     sections: {
       home: 'Home',
+      browse: 'Sfoglia',
       movies: 'Film',
       series: 'Serie',
       library: 'Libreria',
       tv: 'TV',
-      search: 'Cerca ovunque',
+      search: 'Cerca',
       settings: 'Opzioni',
     },
     tabs: {
       home: 'Home',
+      browse: 'Sfoglia',
       movies: 'Film',
       series: 'Serie',
       library: 'Libreria',
       tv: 'TV',
-      search: 'Cerca ovunque',
+      search: 'Cerca',
       settings: 'Opzioni',
     },
     exitTitle: 'Uscire da MonkTV?',
@@ -183,8 +190,9 @@ export const shellStrings: Dict<{
     },
     tip: 'Suggerimento',
     tipOnce: 'Lo vedi solo questa volta',
-    searchEverything: 'Cerca ovunque',
+    searchEverything: 'Cerca',
     barSearch: 'Cerca',
+    pullSearch: 'Tira giù una pagina dalla cima per cercare.',
     sheetHint: 'Scorri verso il basso per chiudere',
     showPassword: 'Mostra la password',
     hidePassword: 'Nascondi la password',

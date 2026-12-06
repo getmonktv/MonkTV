@@ -47,11 +47,6 @@ export const strings: Dict<{
   empty: string;
   noMatch: string;
   failed: string;
-  searchMovies: string;
-  searchSeries: string;
-  noMovies: string;
-  noSeries: string;
-  everywhere: string;
 }> = {
   en: {
     trending: 'Trending',
@@ -103,11 +98,6 @@ export const strings: Dict<{
     empty: 'This list is empty.',
     noMatch: 'No titles match these filters. Change or clear them.',
     failed: 'This list did not load. Check the connection, then open it again.',
-    searchMovies: 'Search movies',
-    searchSeries: 'Search series',
-    noMovies: 'No movies match “{q}”.',
-    noSeries: 'No series match “{q}”.',
-    everywhere: 'Search “{q}” everywhere',
   },
   it: {
     trending: 'Di tendenza',
@@ -159,10 +149,5 @@ export const strings: Dict<{
     empty: 'Questo elenco è vuoto.',
     noMatch: 'Nessun titolo con questi filtri. Cambiali o azzerali.',
     failed: 'Questo elenco non si è caricato. Controlla la connessione, poi riaprilo.',
-    searchMovies: 'Cerca film',
-    searchSeries: 'Cerca serie',
-    noMovies: 'Nessun film corrisponde a «{q}».',
-    noSeries: 'Nessuna serie corrisponde a «{q}».',
-    everywhere: 'Cerca «{q}» ovunque',
   },
 };

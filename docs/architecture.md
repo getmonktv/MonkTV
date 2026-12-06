@@ -170,8 +170,10 @@ update them from ARVIO's `YouTubeExtractor.kt`.
 - **Movies and Series** (`screens/browse`, as ARVIO's service pages): a featured title of the type (Home's billboard;
   none in the Cards layout), then a finite set of rows, one page each (TMDB: Trending, Popular, New releases or
   Airing, Top rated, six genres as discover rows; Cinemeta: its lists and six genre rows), each ending in View all. The
-  grid page (`params.grid`, same screen) pages a row (`row`) or the Discover filters, or the section's search
-  (`grid: 'search'`). Filters live in the nav entry; Cinemeta has no filters.
+  grid page (`params.grid`, same screen) pages a row (`row`) or the Discover filters. Filters live in the nav entry;
+  Cinemeta has no filters. A phone's Browse (`browse` without `type`) holds both pages in a horizontal pager (each
+  mounted once shown and kept, with its own focus and test ids `browse-movie-*` / `browse-series-*`), a Film | Series
+  switch in their header; the nav entry keeps the side and both places (the side that leaves reads the other's).
 - **Discover filters** (as ARVIO's): one model (`browse/model.ts` `Filters`: sort, genres AND/OR, score range and vote
   floor, decade or year, age rating, original language, Hide watched) and one chip row with its dialogs
   (`browse/Filters.tsx`), in Search and the Movies / Series grid. `filterDef` → `RowDef` 'discover' → `discoverQuery`
@@ -185,7 +187,16 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   give way to the filtered grid once a filter is set. A query (260 ms of rest, one letter on) shows rows: Top results
   (ARVIO's eight tiers, Italian articles too: `rankTitles`), Movies, Series, people, and the sources' channels,
   programmes on now and later, categories (channels first when one is a sure hit). Add-on catalog search is not
-  merged: `sources/stremio` keeps only catalogs that need no extra.
+  merged: `sources/stremio` keeps only catalogs that need no extra. It is the app's only search: no page has its own.
+- **Search's scope** (`shell/scope.ts`): Search starts from the page it was opened from, as a chip under the field
+  (`scope`, `cat`, `catName` params; never `type`, which names a stack). A page's default is `entryScope` (Library: My
+  library; TV: Channels; Movies / Series / a phone's Browse: the type; anything else everything); a page publishes a
+  finer one with `useSearchScope` (Browse's side, TV's category open), read from `nav.top()` by `openSearch` (the
+  rail's and the bar's Search, a phone's pull-down). Every search runs whatever the scope (catalog, people, channels,
+  guide, the user's lists), so the scope only orders and filters what shows and "Also in" (`alsoIn`) counts the
+  rest; Movies and Series also ask the catalog for that type (`Catalog.search(q, signal, type)`: fuller than the
+  mixed answer), Channels from a category ranks a typed number, then the category's channels, then the rest
+  (`scopeChannels`). Recent searches live per scope (`recentSuffix`: everything keeps the old key).
 - **Services** (as ARVIO's Services rail): Home's `services` row (after the first three catalog rows) shows ARVIO's
   services that the region lists (`Catalog.services`; region: the language's country, else the device's, else US); one
   opens `service`, rows of TMDB discover by that provider and region. Built-in Home rows can be hidden
@@ -210,7 +221,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   are Settings' Home rows). "Add to list" (`shell/lists.tsx`, as ARVIO's ListPickerMenu) ticks every list holding the
   title and stays open; from the title page and the card actions.
 - **Library** (`screens/library`): Watchlist, Favourites and My lists (covers; held or Menu: Rename, Delete). No
-  request. Sort, Movies / Series and the search work on the titles shown (`model.ts`); they live in the nav entry.
+  request. Sort and Movies / Series work on the titles shown (`model.ts`); they live in the nav entry. Its search is
+  Search's My library scope (`viewTitles` with the query over every list).
 - **Card actions** (`shell/CardMenu.tsx`, as ARVIO's MediaContextMenu): a held title card (touch, OK) or the Menu key
   on Home's rows and the Library's grid: Watchlist, watched (films), Add to list, off Continue watching, and Start over
   on a Continue watching card that resumes (the title page's Play resumes; it has no Start over, as ARVIO). Said once
@@ -254,11 +266,19 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   state lives in the nav entry) and `top`. Only the top screen is mounted, except with the iOS edge swipe, where the page
   below is kept in `<Activity mode="hidden">`. Routes declare `video: 'full' | 'box'`; one VideoSurface fills the screen
   or the box a route names (`useVideoBox`).
-- **Sections** (`shell/sections.ts`): one stack each. Phones: Settings is a gear on Home (`Chrome.gear`,
-  `openSettings`), so their bar holds Home, Movies, Series, TV, Library and Search. An iPhone's system bar (a compact
-  UITabBarController shows five items) holds the five sections; Search is a round button beside Home's gear, pushed
-  in the section shown (`openSearch`, `searchPushed`). iPhone: the system tab bar (react-native-screens `Tabs.Host`) keeps each stack. Elsewhere the app
-  draws its menu: M3 bar (Android), dock (web), rail or the Cards layout's top bar (wide screens, TVs).
+- **Sections** (`shell/sections.ts`): one stack each. Wide screens and TVs: `SECTIONS` (Search, Home, Movies, Series,
+  TV, Library, Settings). Phones: `phoneTabs` (Home, `BROWSE`, TV, Library; Settings is a gear on Home: `Chrome.gear`,
+  `openSettings`) and `SEARCH` apart at the bar's end. iPhone (iOS 26.1+): the system tab bar (react-native-screens
+  `Tabs.Host`) keeps each stack, Search its search tab (`role: 'search'`, UISearchTab: apart at the end, the prominent
+  tab on iOS 27); selecting it starts Search from the tab left (`onTab` → `openSection`). Elsewhere the app draws its
+  menu: M3 bar (Android), dock (web, older iPhones): the tabs and a round Search apart; rail or the Cards layout's top
+  bar (wide screens, TVs). `phoneTab` marks Browse for a Movies or Series stack (a rotation).
+- **Pull-down to Search** (`shell/pull.tsx` over `platform.usePullDown`, touch builds): a phone section's root
+  (Home, Browse's sides, Library's grid, TV's categories) pulled down from its top opens Search scoped to it. iOS
+  reads the rubber band's negative offset (−72 pt arms it: a selection haptic and a magnifier cue; letting go there
+  opens); Android's stretch reports no offset and its scroll view takes the touch from React at its slop, so a drag
+  counts that began at the top going down (the moves React saw first), ended at the top and lasted 250 ms (no cue,
+  no haptic); the DOM reads the touches. Told once (`pull-search`), after the held card's hint.
 - **Focus** is norigin everywhere. Screen keys go through `platform.onKey` (newest first); the shell's Back ladder is
   the oldest: pop, menu, then the device's root Back (`platform.rootBack`, docs/platforms.md): Samsung, LG and Hisense ask in a dialog where only Exit leaves; Android, Android TV, Fire TV and Apple TV leave at once; web and desktop stay. Overlays (`ui/Layer`: Sheet, Dialog) are modal. Lists move by position, not
   geometry. Key rest is 120 ms (`ui/keyRest.ts`): images change source and posters open only at rest; code-driven

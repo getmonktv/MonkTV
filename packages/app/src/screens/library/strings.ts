@@ -18,8 +18,6 @@ export const strings: Dict<{
   noListsBody: string;
   listEmpty: string;
   listEmptyBody: string;
-  search: string;
-  closeSearch: string;
   filters: string;
   all: string;
   movies: string;
@@ -47,8 +45,6 @@ export const strings: Dict<{
     noListsBody: 'Make your own lists to keep titles in order. Only you see them, here.',
     listEmpty: 'This list is empty',
     listEmptyBody: 'Add a title with Add to list on its page, or hold its card.',
-    search: 'Search the library',
-    closeSearch: 'Close the search',
     filters: 'Filters',
     all: 'All',
     movies: 'Movies',
@@ -62,8 +58,8 @@ export const strings: Dict<{
     },
     reset: 'Reset',
     noMatch: 'Nothing matches',
-    noMatchBody: 'Try other words or other filters.',
-    clear: 'Clear search and filters',
+    noMatchBody: 'Try other filters.',
+    clear: 'Clear the filters',
   },
   it: {
     title: 'Libreria',
@@ -82,8 +78,6 @@ export const strings: Dict<{
     noListsBody: 'Crea le tue liste per tenere in ordine i titoli. Le vedi solo tu, qui.',
     listEmpty: 'Questa lista è vuota',
     listEmptyBody: 'Aggiungi un titolo con Aggiungi a una lista nella sua pagina, o tenendo premuta la sua card.',
-    search: 'Cerca nella libreria',
-    closeSearch: 'Chiudi la ricerca',
     filters: 'Filtri',
     all: 'Tutti',
     movies: 'Film',
@@ -97,7 +91,7 @@ export const strings: Dict<{
     },
     reset: 'Ripristina',
     noMatch: 'Nessun risultato',
-    noMatchBody: 'Prova altre parole o altri filtri.',
-    clear: 'Azzera ricerca e filtri',
+    noMatchBody: 'Prova altri filtri.',
+    clear: 'Azzera i filtri',
   },
 };

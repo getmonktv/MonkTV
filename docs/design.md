@@ -33,6 +33,22 @@ long press, haptics, focus, safe areas) is in `docs/platforms.md`: the app feels
 - **One primary button** per view, on the right of a secondary one on wide screens, full width at the bottom on
   phones. The title page follows ARVIO: Play first, then the other actions; on touch Play and Sources share a row.
 
+## Menu and search
+
+- **Phones**: a bar of four sections, Home, Browse, TV and Library, and Search apart at its end as a round button
+  (iOS 26's search tab: the system's own bar on an iPhone; Material 3 on Android; the dock elsewhere). Settings is
+  Home's gear. Browse is Movies and Series on one page: a Film | Series switch in its header, a sideways swipe between
+  them, each side kept where it was left.
+- **Wide screens and TVs**: the rail (or the Cards layout's top bar) unchanged: Search, Home, Movies, Series, TV,
+  Library, Settings.
+- **One search.** No page has a search of its own. Search starts where it was opened, as a chip under the field that ×
+  takes away: Movies or Series (Browse's side), Channels (TV; "Channels · Sport" in a category, a typed number first),
+  My library (Library), everything from Home, a title or a person. The scope's results come first, then one row
+  "Also in: Series 3 · Channels 2" switches the scope in one tap. Each scope keeps its own recent searches.
+- **Pull down to search** (phones): a section's page pulled down from its top opens Search, scoped to it, with the
+  device's own overscroll (iOS's rubber band and a tick at the threshold, Android's stretch). Never in the player, a
+  sheet or a dialog, and no search field or button at the top of pages. Told once.
+
 ## Interaction
 
 - **Filters are chips** (as ARVIO's Discover): one row, a set chip filled and showing its value ("Top rated", not

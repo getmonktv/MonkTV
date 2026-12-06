@@ -1,5 +1,5 @@
 // TV: live channels and their guide on one screen, as ARVIO's TV screen (ui/screens/tv/live/LiveTvScreen.kt).
-// Wide (TV, desktop, tablet): a category drawer (LiveDrawerWorkspace, CategorySidebar: Search, Favourites, Recent, each
+// Wide (TV, desktop, tablet): a category drawer (LiveDrawerWorkspace, CategorySidebar: Favourites, Recent, each
 // source and its groups) that pushes the screen when it opens; on top the focused programme (GuideProgrammeSummary) with
 // the preview on the right (MiniPlayerRow's VideoCard); under them the guide (EpgGrid: channel column and programmes).
 // Remote: the screen opens on the drawer; OK on a category shows it and goes to its channels, Right goes to them; Left
@@ -9,7 +9,8 @@
 // it goes full screen with the same stream. OK on a past programme the channel keeps plays its catch-up full screen; on
 // any other one it shows the channel's schedule at it. A held OK or Menu opens the channel's menu (ChannelContextMenu);
 // on a category, the category's. Digits pick a channel by number, FF and RW move the time, Info shows the schedule.
-// Phones (ARVIO's touch layout): the categories page (LiveTvGroupHome: Search, the last channel, All, Favourites,
+// Searching is Search's, scoped to Channels and the category open (shell/scope.ts: the rail's Search, a phone's bar).
+// Phones (ARVIO's touch layout): the categories page (LiveTvGroupHome: the last channel, All, Favourites,
 // Recent, then every category), and a category's page under the preview (its channels, or their guide: a finger drags
 // the time). Focus, scrolling, the drawer, the menus and typing never open a stream: only OK or a tap on a channel.
 import {
@@ -34,7 +35,9 @@ import { platform } from '../../platform';
 import { SCREEN_FOCUS, useFrame, type ScreenProps } from '../../shell/screen';
 import { useHintToast } from '../../shell/hints';
 import { PinDialog } from '../../shell/Profiles';
-import { openSearch, openSettings } from '../../shell/sections';
+import { openSettings } from '../../shell/sections';
+import { useSearchScope } from '../../shell/scope';
+import { usePullSearch } from '../../shell/pull';
 import { closeGroup, openGroup, profiles, settings, useKids, useSettings, user, useUser } from '../../state';
 import { moveName } from '../../state/settings';
 import {
@@ -55,7 +58,6 @@ import {
   ringRoom,
   Sheet,
   Text,
-  TextField,
   atRest,
   color,
   createListFocus,
@@ -73,7 +75,6 @@ import {
   useFrom,
   useTo,
 } from '../../ui';
-import { createSearchRunner, programmeQuery, searchProgrammes } from '../search/model';
 import {
   nowSec,
   playsAlready,
@@ -104,33 +105,23 @@ import {
   windowSec,
 } from '../live/grid';
 import {
-  LIVE_CHANNELS,
   allOf,
   createNumberEntry,
   findByNumber,
-  isRow,
   liveRow,
-  liveSearchItems,
   minutesLeft,
   progressOf,
-  rowsOf,
-  searchChannels,
   slots,
-  type ChannelMatch,
   type LiveIndex,
-  type LiveItem,
   type LiveRow,
   type RailEntry,
   type Rows,
-  type SourceLive,
 } from '../live/model';
 import {
   BAR_H,
-  ChannelCell,
   RowCell,
   EmptyLive,
   FadeIn,
-  HitCell,
   LogoPlate,
   MiniPlayer,
   NumberOverlay,
@@ -179,10 +170,7 @@ interface TvSaved {
   guide?: boolean;
 }
 
-/** The drawer's first entry: the channel search (ARVIO's SearchEntry). */
-const SEARCH = 'search';
 const DRAWER = 'tv-cat';
-const FIELD = 'tv-q';
 /** Where the remote looks for the programme before or after the focused one, around the window. */
 const NEAR_SEC = 6 * 3600;
 
@@ -214,6 +202,8 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   // ── Layout: the drawer pushes the screen; the timeline keeps its scale and shows less time ──
   const [drawer, setDrawer] = useState(() => wide && (saved?.drawer ?? !asked));
   const [page, setPage] = useState(() => !!saved?.page || !!asked);
+  // Search from here: Channels, in the category open (on a phone: once one is open).
+  useSearchScope({ kind: 'channels', ...(entry && (wide || page) ? { cat: entry.id, catName: entry.label } : {}) });
   const [asGuide, setAsGuide] = useState(() => !!saved?.guide);
   const left = wide ? frame.rail + (drawer ? sz.drawer : 0) + sz.side : 0;
   const timeline = u.width - left - (wide ? sz.side : 0) - sz.name - 1 - sz.edge;
@@ -456,11 +446,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
 
   // ── The drawer ──
   const drawerFocus = useMemo(() => createListFocus(DRAWER), []);
-  const drawerItems = useMemo(
-    () => [{ id: SEARCH, kind: 'search', label: lt.railSearch, count: 0 } as RailEntry].concat(rail),
-    [rail, lt],
-  );
-  const [search, setSearch] = useState(false);
+  const drawerItems = rail;
   const [lockAsk, setLockAsk] = useState<LockAsk>(undefined);
   /** The profile's PIN for a locked group (none: the dialog that says to set one). */
   const askLock = useCallback((kind: 'open' | 'lock' | 'unlock', e: RailEntry) => {
@@ -484,10 +470,6 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   }, [target, focusRow]);
   const pick = useCallback(
     (e: RailEntry) => {
-      if (e.id === SEARCH) {
-        setSearch(true);
-        return;
-      }
       if (e.lock === 'shut') {
         askLock('open', e);
         return;
@@ -599,7 +581,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     [findNumber, focusRow, watch, wide],
   );
   useEffect(() => () => numbers.dispose(), [numbers]);
-  const overlay = !!menu || !!schedule || search || !!lockAsk;
+  const overlay = !!menu || !!schedule || !!lockAsk;
   useKey((e) => {
     if (e.type !== 'down') return false;
     if (e.key.length === 1 && e.key >= '0' && e.key <= '9') {
@@ -698,24 +680,8 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     store.setState({ pos: target(), zone: 'ch' });
     if (!wide) void list.current?.scrollToIndex({ index: 0, animated: false });
   }, [catId, store, target, wide]);
-  // A channel picked in the search: its row, once its category's rows are there (ARVIO focuses it).
-  const pending = useRef<LiveRow | undefined>(undefined);
-  const [pendingTick, setPendingTick] = useState(0);
   const listFocus = useMemo(() => createListFocus('tv-list'), []);
-  useEffect(() => {
-    const k = pending.current;
-    const at = k ? rows.indexOf(k.source.entry.id, k.channel) : -1;
-    if (at < 0) return;
-    pending.current = undefined;
-    // After the search panel gave the focus back to the drawer's entry it was opened from (gone with the drawer).
-    if (wide) requestAnimationFrame(() => focusRow(at));
-    else {
-      store.setState({ pos: at });
-      reveal(at);
-      listFocus.reveal.current?.(at);
-    }
-  }, [rows, pendingTick, wide, focusRow, store, reveal, listFocus]);
-  // A menu, a sheet or the search closed over a row that is gone: the focus goes back somewhere useful.
+  // A menu or a sheet closed over a row that is gone: the focus goes back somewhere useful.
   useEffect(() => {
     if (!overlay && wide) focusIfLost?.(rowKey(store.getState().pos));
   }, [overlay, wide, store]);
@@ -745,29 +711,6 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   // ── Overlays ──
   const overlays = (
     <>
-      {search ? (
-        <SearchPanel
-          sources={data.sources}
-          all={all}
-          onClose={() => setSearch(false)}
-          onRow={(row, list) => {
-            setSearch(false);
-            // Its category, then its row (ARVIO: the search picks the channel's category and tunes it).
-            const g = row.channel.group ? `g:${row.source.entry.id}:${row.channel.group}` : '';
-            const cat = rail.find((e) => e.id === g) ?? rail.find((e) => e.id === `all:${row.source.entry.id}`);
-            if (cat && cat.id !== latest.current.catId) choose(cat.id);
-            if (!wide) setPage(true);
-            setDrawer(false);
-            watch(row, undefined, list);
-            pending.current = row;
-            setPendingTick((n) => n + 1);
-          }}
-          onLater={(row, at) => {
-            setSearch(false);
-            setSchedule({ row, at });
-          }}
-        />
-      ) : null}
       {menu?.kind === 'channel' ? (
         <ChannelMenu
           row={menu.row}
@@ -1012,7 +955,6 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
         t={t}
         lt={lt}
         onBack={() => setPage(false)}
-        onSearch={() => setSearch(true)}
         onPick={pick}
         onCatLong={onCatLong}
         onRow={(row) => watch(row)}
@@ -1467,7 +1409,6 @@ function PhoneTv(p: {
   t: TvStrings;
   lt: LiveStrings;
   onBack(): void;
-  onSearch(): void;
   onPick(e: RailEntry): void;
   onCatLong(e: RailEntry): void;
   onRow(row: LiveRow): void;
@@ -1481,6 +1422,8 @@ function PhoneTv(p: {
   const tag = !p.rows.tag;
   const rows = p.rows;
   const recentRow = useKeptRow(p.recentKey, p.all);
+  // The categories page pulled down from its top: Search, in Channels.
+  const pull = usePullSearch({ top: !p.page });
   const items = useMemo(() => slots(rows.length), [rows]);
   const renderRow = useCallback(
     ({ pos, focused }: { pos: number; focused: boolean }) => (
@@ -1527,7 +1470,6 @@ function PhoneTv(p: {
       <Text variant="title" numberOfLines={1} style={{ flex: 1, marginLeft: 8 }} accessibilityRole="header">
         {p.page ? p.label : p.t.title}
       </Text>
-      <IconButton icon="search" label={p.lt.search} onPress={p.onSearch} testID="tv-search" />
     </View>
   );
   const mini = <MiniPlayer preview={p.preview} onFull={p.onFull} testID="tv-mini" />;
@@ -1549,6 +1491,7 @@ function PhoneTv(p: {
             estimatedItemSize={64}
             recycleItems={false}
             style={{ flex: 1 }}
+            {...pull.handlers}
             ListHeaderComponent={
               <View>
                 {recentRow ? <ResumeCard row={recentRow} onPress={p.onRow} /> : null}
@@ -1629,6 +1572,7 @@ function PhoneTv(p: {
             )}
           />
         </View>
+        {pull.cue}
         {p.overlays}
       </View>
     );
@@ -1849,187 +1793,6 @@ function NoPinDialog({ t, onClose, onSettings }: { t: TvStrings; onClose(): void
         <Button label={t.lock.cancel} focusKey="tv-nopin-cancel" testID="tv-nopin-cancel" onPress={onClose} />
       </View>
     </Dialog>
-  );
-}
-
-type Programmes = Awaited<ReturnType<typeof searchProgrammes>>;
-const NO_PROGS: Programmes = { onNow: [], later: [] };
-const NO_MATCH: readonly ChannelMatch[] = [];
-
-/** The channel search (ARVIO's SearchOverlay): a centred panel on wide screens, the whole screen on phones. Channels of
- *  every category, then programmes on now (OK plays them), then later ones (OK opens their schedule), then "Search
- *  everywhere". Typing opens nothing. */
-/** Up from the first hit goes back to the field; Left and Right stay in the list. Module-level, so the list's shared
- *  context does not change with each render of the panel. */
-const exitHits = (dir: string, pos: number): boolean => {
-  if (dir === 'up' && pos === 0) {
-    void setFocus(FIELD);
-    return true;
-  }
-  return dir === 'left' || dir === 'right';
-};
-
-function SearchPanel({
-  sources,
-  all,
-  onClose,
-  onRow,
-  onLater,
-}: {
-  sources: readonly SourceLive[];
-  all: LiveIndex;
-  onClose(): void;
-  onRow(row: LiveRow, list: Rows): void;
-  onLater(row: LiveRow, at: number): void;
-}): ReactElement {
-  const u = useUi();
-  const lt = useStrings(liveStrings);
-  const [text, setText] = useState('');
-  const [query, setQuery] = useState('');
-  const [progs, setProgs] = useState<{ q: string; v: Programmes } | undefined>(undefined);
-  const [chans, setChans] = useState<{ q: string; v: readonly ChannelMatch[] } | undefined>(undefined);
-  const source = useRef({ sources, all });
-  source.current = { sources, all };
-  const runner = useMemo(
-    () =>
-      createSearchRunner<Programmes>({
-        run: (q, signal) =>
-          programmeQuery(q)
-            ? searchProgrammes(source.current.sources, source.current.all, q, nowSec(), signal)
-            : Promise.resolve(NO_PROGS),
-        onQuery: setQuery,
-        onResult: (q, out) => setProgs({ q, v: 'value' in out ? out.value : NO_PROGS }),
-      }),
-    [],
-  );
-  // Channels: the stored lists, read with pauses (no list in memory).
-  const chanRunner = useMemo(
-    () =>
-      createSearchRunner<readonly ChannelMatch[]>({
-        run: (q, signal) => searchChannels(source.current.all, q, LIVE_CHANNELS, signal),
-        onQuery: () => undefined,
-        onResult: (q, out) => setChans({ q, v: 'value' in out ? out.value : NO_MATCH }),
-      }),
-    [],
-  );
-  useEffect(
-    () => () => {
-      runner.dispose();
-      chanRunner.dispose();
-    },
-    [runner, chanRunner],
-  );
-  const { epg } = useGuides(sources);
-  const channelHits = query && chans && chans.q === query ? chans.v : NO_MATCH;
-  const guideAsked = !!query && programmeQuery(query) && sources.some((d) => d.guide !== null);
-  const found = guideAsked && progs && progs.q === query ? progs.v : undefined;
-  const items = useMemo(() => (query ? liveSearchItems(channelHits, found, query) : []), [channelHits, found, query]);
-  const noMatch =
-    !!query &&
-    !!chans &&
-    chans.q === query &&
-    !channelHits.length &&
-    (!guideAsked || (!!found && !found.onNow.length && !found.later.length));
-  const listFocus = useMemo(() => createListFocus('tv-hit'), []);
-  const hitRows = useMemo(() => rowsOf(channelHits.map((m) => m.row)), [channelHits]);
-  const onNowRows = useMemo(() => rowsOf(found ? found.onNow.map((h) => h.row) : []), [found]);
-  const render = useCallback(
-    ({ item, pos, focused }: { item: LiveItem; pos: number; focused: boolean }) =>
-      isRow(item) ? (
-        <ChannelCell row={item} pos={pos} focused={focused} epg={epg} tag />
-      ) : 'hit' in item ? (
-        <HitCell hit={item.hit} pos={pos} focused={focused} />
-      ) : (
-        <Everywhere q={item.everywhere} focused={focused} lt={lt} />
-      ),
-    [epg, lt],
-  );
-  const press = useCallback(
-    (item: LiveItem) => {
-      if (isRow(item)) onRow(item, hitRows);
-      else if ('hit' in item) {
-        const p = item.hit.programme;
-        if (p.start <= nowSec()) onRow(item.hit.row, onNowRows);
-        else onLater(item.hit.row, p.start);
-      } else {
-        onClose();
-        openSearch({ q: item.everywhere });
-      }
-    },
-    [onRow, onLater, onClose, hitRows, onNowRows],
-  );
-  const body = (
-    <View style={u.stacked ? { flex: 1 } : { height: u.px(880) }}>
-      <TextField
-        label={lt.searchLive}
-        hideLabel
-        value={text}
-        onChangeText={(v) => {
-          setText(v);
-          runner.input(v);
-          chanRunner.input(v);
-        }}
-        placeholder={lt.searchLive}
-        autoFocus={u.stacked}
-        returnKeyType="done"
-        focusKey={FIELD}
-        testID={FIELD}
-      />
-      {noMatch ? (
-        <Text variant="body" tone="ash" style={{ paddingVertical: u.stacked ? 8 : u.px(12) }} testID="live-no-match">
-          {lt.noLiveMatch.replace('{q}', query)}
-        </Text>
-      ) : null}
-      <View style={{ flex: 1 }}>
-        {items.length ? (
-          <FocusList
-            key={query}
-            items={items}
-            itemHeight={liveSizes(u).row + cellPad(u)}
-            focus={listFocus}
-            // Room for the ring of a focused row, which grows 3 %.
-            inset={u.px(28)}
-            renderCell={render}
-            onPress={press}
-            onExit={exitHits}
-            testID="tv-hits"
-          />
-        ) : null}
-      </View>
-    </View>
-  );
-  return u.stacked ? (
-    <Sheet size="full" title={lt.railSearch} focusKey="tv-search-panel" onClose={onClose} testID="tv-search-panel">
-      {body}
-    </Sheet>
-  ) : (
-    <Dialog focusKey="tv-search-panel" initialFocus={FIELD} onClose={onClose} testID="tv-search-panel">
-      {body}
-    </Dialog>
-  );
-}
-
-/** "Search everywhere for …": the last line of the search's list. */
-function Everywhere({ q, focused, lt }: { q: string; focused: boolean; lt: LiveStrings }): ReactElement {
-  const u = useUi();
-  const s = liveSizes(u);
-  return (
-    <View
-      style={{
-        height: s.row,
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: u.stacked ? 12 : s.pad,
-        borderRadius: s.radius,
-        backgroundColor: focused ? veil(0.12) : 'transparent',
-      }}
-      testID="live-search-everywhere"
-    >
-      <Icon name="search" size={u.stacked ? 20 : u.px(28)} color={color.ash} />
-      <Text variant="body" numberOfLines={1} style={{ marginLeft: u.stacked ? 12 : u.px(16), flex: 1 }}>
-        {lt.everywhere.replace('{q}', q)}
-      </Text>
-    </View>
   );
 }
 

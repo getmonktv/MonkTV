@@ -197,6 +197,19 @@ async function toRows(page: Page): Promise<void> {
   await press(page, 'ArrowRight', 1, 400);
   await expect.poll(() => focusedTestId(page)).toMatch(/^tv-ch-\d+$/);
 }
+/** From TV, the rail's Search (Channels, in the category open) by keys: `text` typed, its first channel played full
+ *  screen. */
+async function searchChannel(page: Page, text: string, name: string): Promise<void> {
+  await openSection(page, 'search');
+  await expect(page.getByTestId('search-scope')).toHaveText(/^Channels/);
+  await press(page, 'Enter', 1, 200);
+  await page.keyboard.type(text, { delay: 30 });
+  await press(page, 'Escape', 1, 300);
+  await expect(page.getByTestId('card-search-row-ch-0')).toContainText(name, { timeout: 20_000 });
+  for (let i = 0; i < 5 && (await focusedTestId(page)) !== 'card-search-row-ch-0'; i++) await press(page, 'ArrowDown');
+  await press(page, 'Enter', 1, 400);
+  await expect(page.getByTestId('screen-player')).toBeVisible();
+}
 const focusedRow = async (page: Page): Promise<number> =>
   Number(/^tv-(?:ch|cell|epg)-(\d+)/.exec((await focusedTestId(page)) ?? '')![1]);
 
@@ -236,7 +249,8 @@ test.describe('TV', () => {
     expect(Math.round(preview.height)).toBe(294);
     expect(ruler.y).toBeGreaterThan(preview.y + preview.height);
     expect(ch.x).toBeGreaterThan(drawer.x + drawer.width);
-    await expect(page.getByTestId('live-rail-search')).toHaveText('Search');
+    // Searching is Search's (the rail's), not a drawer entry.
+    await expect(page.getByTestId('live-rail-search')).toHaveCount(0);
     await shot(page, 'T10-drawer');
     // Down walks the categories: nothing changes until OK.
     const title = await page.getByTestId('tv-ch-0').innerText();
@@ -427,6 +441,30 @@ test.describe('TV', () => {
     await oneStream();
   });
 
+  test('7b. Search from TV: Channels in the category open (its name on the chip), a typed number first; × searches everything', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await addPanel(page);
+    await openTv(page);
+    // A group of the panel, opened (Down past Favourites, Recent and All channels).
+    for (let i = 0; i < 8 && !/^live-rail-g:/.test((await focusedTestId(page)) ?? ''); i++)
+      await press(page, 'ArrowDown');
+    const focused = (await focusedTestId(page))!;
+    const group = (await page.getByTestId(focused).innerText()).split('\n')[0]!.trim();
+    await press(page, 'Enter', 1, 600);
+    await openSection(page, 'search');
+    await expect(page.getByTestId('search-scope')).toHaveText(`Channels · ${group}`);
+    await page.getByTestId('search-input').fill('7');
+    await expect(page.getByTestId('card-search-row-ch-0')).toContainText(/^7 /, { timeout: 20_000 });
+    await shot(page, '7b-search-channels');
+    // ×: everything, the same query.
+    await page.getByTestId('search-scope').click();
+    await expect(page.getByTestId('search-scope')).toHaveCount(0);
+    await expect(page.getByTestId('card-search-row-ch-0')).toContainText(/^7 /);
+    expect((await stats()).streamOpens).toBe(0);
+  });
+
   test('L16. player: digits open a channel by number at rest; "0" goes back to the previous one', async ({ page }) => {
     await openApp(page);
     await addPanel(page);
@@ -536,23 +574,12 @@ test.describe('TV', () => {
     });
 
     await test.step('Restart plays the programme on air from its start (catch-up); Back to live opens the channel after it closed', async () => {
-      // GRANITO UNO HD keeps its programmes (catch-up), found with the drawer's Search.
+      // GRANITO UNO HD keeps its programmes (catch-up), found with Search from TV (it plays full screen).
       await press(page, 'Escape', 1, 300);
       await press(page, 'Escape', 1, 600);
       await expect(page.getByTestId('screen-tv')).toBeVisible();
-      for (let i = 0; i < 4 && !/^live-rail-/.test((await focusedTestId(page)) ?? ''); i++)
-        await press(page, 'ArrowLeft', 1, 300);
-      for (let i = 0; i < 20 && (await focusedTestId(page)) !== 'live-rail-search'; i++) await press(page, 'ArrowUp');
-      await press(page, 'Enter', 1, 400);
-      await press(page, 'Enter', 1, 200);
-      await page.keyboard.type('granito uno hd', { delay: 30 });
-      await press(page, 'Escape', 1, 300);
-      await expect(page.getByTestId('live-row-0')).toContainText('GRANITO UNO HD', { timeout: 20_000 });
-      for (let i = 0; i < 5 && (await focusedTestId(page)) !== 'live-row-0'; i++) await press(page, 'ArrowDown');
-      await press(page, 'Enter', 1, 400);
+      await searchChannel(page, 'granito uno hd', 'GRANITO UNO HD');
       await expectVideoPlays(page, 1);
-      await press(page, 'Enter', 1, 400);
-      await expect(page.getByTestId('screen-player')).toBeVisible();
       const base = await opens();
       const before = await timeshifts();
       await toButton('player-restart', 'ArrowLeft');
@@ -574,18 +601,9 @@ test.describe('TV', () => {
     await openApp(page);
     await addPanel(page);
     await openTv(page);
-    // GRANITO UNO HD keeps its programmes (catch-up): found with the drawer's Search, played in the preview.
-    for (let i = 0; i < 20 && (await focusedTestId(page)) !== 'live-rail-search'; i++) await press(page, 'ArrowUp');
-    await press(page, 'Enter', 1, 400);
-    await press(page, 'Enter', 1, 200);
-    await page.keyboard.type('granito uno hd', { delay: 30 });
-    await press(page, 'Escape', 1, 300);
-    await expect(page.getByTestId('live-row-0')).toContainText('GRANITO UNO HD', { timeout: 20_000 });
-    for (let i = 0; i < 5 && (await focusedTestId(page)) !== 'live-row-0'; i++) await press(page, 'ArrowDown');
-    await press(page, 'Enter', 1, 400);
+    // GRANITO UNO HD keeps its programmes (catch-up): found with Search from TV, played full screen.
+    await searchChannel(page, 'granito uno hd', 'GRANITO UNO HD');
     await expectVideoPlays(page, 1);
-    await press(page, 'Enter', 1, 400);
-    await expect(page.getByTestId('screen-player')).toBeVisible();
     await resetStats();
     const before = await timeshifts();
     await press(page, 'g', 1, 600);
