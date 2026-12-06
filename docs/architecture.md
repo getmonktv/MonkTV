@@ -24,7 +24,8 @@ Each package's `src/types.ts` is its contract. Packages are consumed as TypeScri
 Only by **package export conditions**, never by runtime checks on the platform or on a source kind:
 
 - `exports` lists target keys before `default`, with no `browser` key:
-  `{ "tizen", "webos", "vidaa", "vega", "react-native", "web", "default" }`. `default` is Node (tests): memory storage.
+  `{ "tizen", "webos", "vidaa", "desktop", "vega", "react-native", "web", "default" }` (`desktop` where a package has
+  its own Electron code: platform, player). `default` is Node (tests): memory storage.
 - Vite: `resolve.conditions: [mode, ...defaultClientConditions]`, one build per mode.
 - Metro: package exports on; `.android`/`.ios` suffixes apply to relative imports inside the native entry. Build-time
   switches are inlined `EXPO_PUBLIC_*` values (`EXPO_PUBLIC_TV`, `EXPO_PUBLIC_TRAILER_EMBED`) so Metro drops the imports
