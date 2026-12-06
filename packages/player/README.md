@@ -6,6 +6,46 @@ stream; other tabs and windows share one slot. Engines (hls.js and mpegts.js on 
 and desktop, Media3 on Android, W3C media on Vega) sit behind one API. It never transcodes or remuxes on a server, and
 a stream it cannot play fails as `'unsupported'` with the reason.
 
+## What it is
+
+Not a ready-made player screen. Two pieces:
+
+- **`playback`**, a service: `open`, `close`, `pause`, `resume`, `seek`, tracks. It owns the stream and the one-connection
+  rule; call it from anywhere.
+- **`<VideoSurface>`**, one React component: where the picture appears. Mount it once at the app's root and never
+  unmount it; move or hide it with its `style` (full screen, or a box for a preview).
+
+The controls, the HUD, the channel list and the gestures are the app's ([@monktv/app](../app/README.md),
+`src/screens/player`): this package draws only the picture.
+
+```tsx
+// The app's root: the one VideoSurface under everything, never unmounted. A screen moves it (full screen, or a box for
+// a preview) by its style; the player draws whatever playback.open() opened into it.
+export function Root(): ReactElement {
+  const [state, setState] = useState(() => playback.state());
+  useEffect(() => playback.subscribe(setState), []);
+  return (
+    <View style={{ flex: 1 }}>
+      <VideoSurface style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} fit="contain" />
+      {/* Your controls go over it: the package draws no buttons, only the picture. */}
+      <Pressable
+        onPress={() =>
+          void playback.open(async () => ({ url: 'https://example.com/live.m3u8', format: 'hls', live: true }))
+        }
+      >
+        <Text>{state.status === 'playing' ? 'Playing' : 'Play'}</Text>
+      </Pressable>
+      <Pressable onPress={() => (state.status === 'paused' ? playback.resume() : playback.pause())}>
+        <Text>Pause / resume</Text>
+      </Pressable>
+      <Pressable onPress={() => void playback.close()}>
+        <Text>Stop</Text>
+      </Pressable>
+    </View>
+  );
+}
+```
+
 The contract and every rule are in [src/types.ts](src/types.ts). Mechanisms and traps (redirects, live pause, trailers):
 [docs/architecture.md](../../docs/architecture.md#one-connection).
 
