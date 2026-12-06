@@ -190,6 +190,50 @@ describe('commands with a login in them', { timeout: 30_000 }, () => {
   });
 });
 
+describe('a list above 32 MB', { timeout: 60_000 }, () => {
+  it('get_all_channels is read as it arrives, row by row', async () => {
+    const n = 120_000,
+      pad = 'x'.repeat(200);
+    const enc = new TextEncoder();
+    const orig = platform.fetch;
+    let sent = 0;
+    (platform as { fetch: typeof fetch }).fetch = async (u, i) => {
+      const res = await orig(u, i);
+      if (!/action=get_all_channels/.test(String(u))) return res;
+      await res.body?.cancel();
+      let k = 0;
+      const body = new ReadableStream<Uint8Array>({
+        pull(c) {
+          if (k > n) return c.close();
+          let t = k ? '' : '{"js":{"total_items":' + n + ',"max_page_items":' + n + ',"data":[';
+          for (const end = Math.min(n, k + 1000); k < end; k++)
+            t += `${k ? ',' : ''}{"id":"${k + 1}","name":"Channel ${k + 1}","number":"${k + 1}","cmd":"ffrt http://localhost/ch/${k + 1}","descr":"${pad}"}`;
+          if (k === n) {
+            t += ']}}';
+            k++;
+          }
+          const b = enc.encode(t);
+          sent += b.length;
+          c.enqueue(b);
+        },
+      });
+      return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } });
+    };
+    let src: Source;
+    try {
+      src = await openSource(await add({ url: `${m.url}/stalker_portal/c/`, mac: STALKER_MAC }));
+      await src.sync!(signal());
+    } finally {
+      (platform as { fetch: typeof fetch }).fetch = orig;
+    }
+    expect(sent).toBeGreaterThan(32 * 1024 * 1024);
+    const ch = await src.channels!(signal());
+    expect(ch).toHaveLength(n);
+    expect(ch[n - 1]).toMatchObject({ id: String(n), name: `Channel ${n}`, number: n });
+    expect(calls('itv.get_ordered_list')).toBe(0);
+  });
+});
+
 describe('link refusals', { timeout: 30_000 }, () => {
   it('a refused link is "refused" and is not asked again', async () => {
     const src = await openSource(await add({ url: `${m.url}/x/link=nothing_to_play/c/`, mac: STALKER_MAC }));

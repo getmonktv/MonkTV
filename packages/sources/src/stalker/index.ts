@@ -5,7 +5,8 @@
 import { StreamError } from '@monktv/player/types';
 import type { Stream } from '@monktv/player/types';
 import { platform } from '@monktv/platform';
-import { get, readAll, statusError } from '../core/http';
+import { get, jsonItems, readAll, statusError } from '../core/http';
+import type { Body } from '../core/http';
 import { listSource, rowByKey, titleFields } from '../core/library';
 import type { EpisodeRow, LiveRow, MovieRow, Save, SeriesRow } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
@@ -13,7 +14,7 @@ import type { Claim, Probed } from '../core/registry';
 import { kvGet, kvSet, memo, secretGet, secretSet, state } from '../core/store';
 import type { State } from '../core/store';
 import { brand, parseQuery, parseUrl, seal, unseal } from '../core/url';
-import { isAbort, raceAbort } from '../core/util';
+import { isAbort, pacer, raceAbort } from '../core/util';
 import { SourceError } from '../types';
 import type { Programme, Source, SourceEntry } from '../types';
 
@@ -140,6 +141,44 @@ function answerOf(t: string): Answer {
   return typeof why === 'string' && DEAD_RE.test(why.trim()) ? 'dead' : { js };
 }
 
+/** answerOf for an answer read as it arrives: the rows of its list (`js` or `js.data`) go to `onRow` one by one, so a
+ *  list of hundreds of thousands of channels is never one text or one tree. */
+async function answerRows(body: Body, onRow: (o: J) => void, signal: AbortSignal): Promise<Answer> {
+  let head = '',
+    js: unknown,
+    error: unknown;
+  const items = jsonItems(
+    (v, key, depth) => {
+      if (depth === 1 && key === 'js') js = v;
+      else if (depth === 2 && key === 'error') error = v;
+      else if (depth > 1 && key === '' && v && typeof v === 'object' && !Array.isArray(v)) onRow(v as J);
+    },
+    (key, depth) => {
+      if (depth === 1 && key === 'js') js = true;
+      return (depth === 1 && key === 'js') || (depth === 2 && key === 'data');
+    },
+  );
+  const dec = new TextDecoder('utf-8');
+  const tick = pacer(signal);
+  try {
+    for (let c = await body.read(); c; c = await body.read()) {
+      const t = dec.decode(c, { stream: true });
+      if (head.length < 256) head += t.slice(0, 256);
+      items.write(t);
+      await tick();
+    }
+    items.write(dec.decode());
+    if (!items.end()) return head.trim() ? 'bad' : 'empty';
+  } catch (e) {
+    body.cancel();
+    if (!(e instanceof SyntaxError)) throw e;
+    return DEAD_RE.test(head.trim()) ? 'dead' : 'bad';
+  }
+  if (js === undefined) return 'bad';
+  const why = js === true ? error : js;
+  return typeof why === 'string' && DEAD_RE.test(why.trim()) ? 'dead' : { js };
+}
+
 function absolute(loc: string, from: string): string {
   const f = parseUrl(from)!;
   if (/^[a-z][a-z0-9+.-]*:/i.test(loc)) return loc;
@@ -147,12 +186,14 @@ function absolute(loc: string, from: string): string {
   return loc.charAt(0) === '/' ? f.origin + loc : f.origin + f.path.replace(/[^/]*$/, '') + loc;
 }
 
-/** One API call. Same-origin redirects are followed twice at most; another origin gets nothing. */
+/** One API call. Same-origin redirects are followed twice at most; another origin gets nothing. With `onRow` the
+ *  answer's list is streamed to it (answerRows). */
 async function send(
   l: Login,
   s: Pick<Session, 'endpoint' | 'macInQuery' | 'jar' | 'token'>,
   params: Params,
   o: Opts,
+  onRow?: (o: J) => void,
 ): Promise<{ a: Answer; at: string }> {
   let q = Object.keys(params)
     .map((k) => `${k}=${enc(String(params[k]))}`)
@@ -183,6 +224,7 @@ async function send(
       continue;
     }
     if (!res.ok) throw statusError(res.status);
+    if (onRow) return { a: await answerRows(res.body, onRow, o.signal), at };
     return { a: answerOf(new TextDecoder('utf-8').decode(await readAll(res.body)).trim()), at };
   }
 }
@@ -319,11 +361,18 @@ function drop(id: string, s: Session): void {
   if (slot && slot.s === s) sessions.delete(st);
 }
 
-/** The `js` of one call, or undefined when the portal has no data for it. A dead token is renewed once. */
-async function call(id: string, l: Login, params: Params, signal: AbortSignal): Promise<unknown> {
+/** The `js` of one call, or undefined when the portal has no data for it. A dead token is renewed once. With `onRow`
+ *  the rows of its list are streamed to it instead (send). */
+async function call(
+  id: string,
+  l: Login,
+  params: Params,
+  signal: AbortSignal,
+  onRow?: (o: J) => void,
+): Promise<unknown> {
   for (let again = false; ; again = true) {
     const s = await session(id, l, signal);
-    const { a } = await send(l, s, params, { signal, scope: id });
+    const { a } = await send(l, s, params, { signal, scope: id }, onRow);
     if (a === 'empty' || a === 'bad') throw notPortal();
     if (typeof a === 'object' && a.js) return a.js;
     // `false`, null and '' are what a dead token gets too; with a new token they mean "nothing here".
@@ -510,14 +559,14 @@ export function open(entry: SourceEntry): Source {
       live.push(r);
     };
     const seenLive = new Set<string>();
-    // Every channel in one answer; pages only when the portal gives nothing there.
-    for (const o of pageOf(await ask({ type: 'itv', action: 'get_all_channels' })).items) {
+    // Every channel in one answer, read as it arrives; pages only when the portal gives nothing there.
+    await call(id, l, { type: 'itv', action: 'get_all_channels' }, signal, (o) => {
       const k = str(o.id);
       if (k && !seenLive.has(k)) {
         seenLive.add(k);
         addLive(o);
       }
-    }
+    });
     if (!live.length)
       await readList(
         ask,

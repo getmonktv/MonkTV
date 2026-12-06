@@ -30,7 +30,7 @@ import { forget, kvGetRows, kvSet, kvSetRows, state } from '../src/core/store';
 import { addSource, removeSource } from '../src/index';
 import { dedupe, ingestGuide, parseXmltv, parseXmltvTime } from '../src/xmltv/index';
 import type { Prog } from '../src/xmltv/index';
-import { bounded, get, getJsonItems } from '../src/core/http';
+import { bounded, get, getJsonItems, jsonItems } from '../src/core/http';
 import type { Body } from '../src/core/http';
 import { PE, U, P, kvWrites, startIptvMock, type Mock } from './helpers';
 
@@ -966,6 +966,35 @@ describe('http', () => {
       expect(await items([])).toEqual({ ok: false, got: [] });
       expect(await items(['  '])).toEqual({ ok: false, got: [] });
       expect(await items(['nul'])).toEqual({ ok: false, got: [] });
+    });
+
+    it("splits the containers `open` names too, wherever the pieces break, with each item's key and depth", () => {
+      const text = '{"js":{"total_items":2,"data":[{"id":"1","n":"a]}"},{"id":"2"}],"x":[3]},"js2":[4],"text":"t"}';
+      const want = [
+        [2, 'total_items', 2],
+        [{ id: '1', n: 'a]}' }, '', 3],
+        [{ id: '2' }, '', 3],
+        [[3], 'x', 2],
+        [[4], 'js2', 1],
+        ['t', 'text', 1],
+      ];
+      for (let i = 0; i <= text.length; i++) {
+        const got: unknown[] = [];
+        const p = jsonItems(
+          (v, k, d) => got.push([v, k, d]),
+          (k, d) => (d === 1 && k === 'js') || (d === 2 && k === 'data'),
+        );
+        p.write(text.slice(0, i));
+        p.write(text.slice(i));
+        expect(p.end()).toBe(true);
+        expect(got).toEqual(want);
+      }
+      expect(() =>
+        jsonItems(
+          () => undefined,
+          () => true,
+        ).write('{"a":[1}'),
+      ).toThrow();
     });
 
     it('a body that breaks off keeps the items before the break', async () => {

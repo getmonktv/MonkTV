@@ -338,14 +338,20 @@ const DONE = 8; // after the close: whitespace only
 
 /**
  * Splits JSON text, given in pieces, into the values of its top-level array or object; each value goes to the
- * native JSON.parse. Only the structure between items is scanned here (strings are skipped with indexOf), and every
- * piece is scanned once: an item longer than a piece is kept as parts until it ends. `write` throws on invalid JSON;
- * `end` says whether the text was complete.
+ * native JSON.parse, with its key ('' in an array) and depth (1 at the top). `open(key, depth)` says which object
+ * values to split too, when they are arrays or objects (a list wrapped in `{"js":{"data":[…]}}`). Only the structure
+ * between items is scanned here (strings are skipped with indexOf), and every piece is scanned once: an item longer
+ * than a piece is kept as parts until it ends. `write` throws on invalid JSON; `end` says whether the text was complete.
  */
-function jsonItems(onItem: (item: unknown) => void): { write(s: string): void; end(): boolean } {
+export function jsonItems(
+  onItem: (item: unknown, key: string, depth: number) => void,
+  open?: (key: string, depth: number) => boolean,
+): { write(s: string): void; end(): boolean } {
   let state = START;
   let scalar = 0; // characters of a top-level value that is not a container
-  let object = false; // the top-level value is an object
+  const stack: boolean[] = []; // the containers open around the item: true for an object
+  let object = false; // the innermost one is an object
+  let name = ''; // the item's key
   let key = false; // the token is a key
   let depth = 0; // open brackets inside the token
   let inString = false;
@@ -354,13 +360,18 @@ function jsonItems(onItem: (item: unknown) => void): { write(s: string): void; e
   const bad = (): never => {
     throw new SyntaxError('Invalid JSON');
   };
+  const push = (o: boolean): void => {
+    stack.push((object = o));
+    name = '';
+    state = FIRST;
+  };
   const done = (text: string): void => {
     parts = [];
     if (key) {
-      JSON.parse(text); // its escapes
+      name = JSON.parse(text) as string;
       state = COLON;
     } else {
-      onItem(JSON.parse(text));
+      onItem(JSON.parse(text), name, stack.length);
       state = NEXT;
     }
   };
@@ -417,7 +428,7 @@ function jsonItems(onItem: (item: unknown) => void): { write(s: string): void; e
       return;
     }
     let from = 0; // where the token's text starts in this piece
-    for (let i = 0; i < n; ) {
+    for (let i = 0; i < n;) {
       if (state === TOKEN) {
         const e = scan(s, i);
         if (e < 0) break;
@@ -438,24 +449,31 @@ function jsonItems(onItem: (item: unknown) => void): { write(s: string): void; e
           write(s.slice(i));
           return;
         }
-        object = c === 123;
-        state = FIRST;
+        push(c === 123);
         i++;
       } else if ((state === FIRST || state === NEXT) && c === (object ? 125 : 93)) {
-        state = DONE;
+        stack.pop();
+        object = !!stack[stack.length - 1];
+        state = stack.length ? NEXT : DONE;
         i++;
       } else if (state === NEXT) {
         if (c !== 44) bad();
         state = object ? KEY : VALUE;
+        if (!object) name = '';
         i++;
       } else if (state === COLON) {
         if (c !== 58) bad();
         state = VALUE;
         i++;
       } else {
-        // A token starts here: a key (a string) or an item (a value).
+        // A token starts here: a key (a string) or an item (a value), unless the item is a container to split too.
         key = object && state !== VALUE;
         if (state === DONE || (key && c !== 34) || c === 93 || c === 125 || c === 44 || c === 58) bad();
+        if (!key && object && (c === 91 || c === 123) && open && open(name, stack.length)) {
+          push(c === 123);
+          i++;
+          continue;
+        }
         inString = c === 34;
         depth = c === 91 || c === 123 ? 1 : 0;
         state = TOKEN;
