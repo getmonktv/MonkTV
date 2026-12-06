@@ -40,7 +40,7 @@ import { openSettings } from '../../shell/sections';
 import { useFrame, type ScreenProps } from '../../shell/screen';
 import { getCatalog, sources, titleKey, useSettings } from '../../state';
 import { liveNow, startLive } from '../live/data';
-import { createNumberEntry, findByNumber } from '../live/model';
+import { allOf, createNumberEntry, findByNumber, liveRow } from '../live/model';
 import { ChannelName, NumberOverlay } from '../live/parts';
 import {
   Backdrop,
@@ -174,9 +174,10 @@ function useProgramme(p: Playing | undefined, now: number): { now?: Programme; n
         .catch(() => undefined);
       guides.current.set(sourceId, g);
     }
-    void g.then((guide) => {
+    void g.then(async (guide) => {
+      if (guide) await guide.load([channel.channel.id]);
       if (ctl.signal.aborted) return;
-      const [a, b] = guide ? guide.nowNext(channel.channel.id, Math.floor(Date.now() / 1000)) : [undefined, undefined];
+      const [a, b] = (guide ? guide.nowNext(channel.channel.id, Math.floor(Date.now() / 1000)) : undefined) ?? [];
       setOut({ id, ...(a ? { now: a } : {}), ...(b ? { next: b } : {}) });
     });
     return () => ctl.abort();
@@ -741,7 +742,8 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
   const findNumber = useCallback((n: number) => {
     const p = player.getState().playing ?? player.getState().failure?.item;
     const { all, shown: list } = liveNow();
-    return findByNumber(n, list, all, p?.sourceId);
+    const at = findByNumber(n, list, all, p?.sourceId);
+    return at ? at.d.list.read(at.pos).then((c) => (c ? liveRow(at.d.source, c) : undefined)) : undefined;
   }, []);
   const numbers = useMemo(
     () =>
@@ -749,10 +751,13 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
         commit: (n) => {
           const p = player.getState().playing ?? player.getState().failure?.item;
           const { all, shown: list } = liveNow();
-          const row = findByNumber(n, list, all, p?.sourceId);
-          if (!row) return false;
-          const zap = list.indexOf(row) >= 0 ? list : (all.bySource.get(row.source.entry.id) ?? [row]);
-          void player.playChannel(row.source, row.channel, { zap });
+          const at = findByNumber(n, list, all, p?.sourceId);
+          if (!at) return false;
+          const sid = at.d.source.entry.id;
+          const zap = list.indexAt(sid, at.pos) >= 0 ? list : allOf(all, sid);
+          void at.d.list.read(at.pos).then((c) => {
+            if (c) void player.playChannel(at.d.source, c, { zap });
+          });
           return true;
         },
         recall: () => player.recall(),

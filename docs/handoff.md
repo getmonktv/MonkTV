@@ -23,7 +23,9 @@ held press's sink on iOS (seen only in a browser with `?look=apple`), reordering
 predictive back and ripple, `setAppearance`, voice search (no real recognizer in tests), profiles' PIN entry on a TV
 or iPhone keyboard, the Cards layout on a real TV, Trakt and SIMKL against the real services (only the mock), MDBList
 rows, add-on and Jellyfin subtitle files on iOS (not implemented on Android), the film redirect reuse in
-`HttpSource.swift` and `StreamConnections.kt`, and its behaviour on Tizen and webOS.
+`HttpSource.swift` and `StreamConnections.kt`, and its behaviour on Tizen and webOS, and Live's channels and guide read
+page by page from storage (measured only in Chromium, up to the mock's 300k channels; never on a TV's IndexedDB, the
+native SQLite store or Vega's AsyncStorage).
 
 **Open gaps**: iOS still uses our own page stack (next: react-native-screens' native stack per tab; iPad's own tab bar
 or sidebar); channel groups cannot be renamed or locked; favourite channels cannot be reordered; iOS refuses an HLS

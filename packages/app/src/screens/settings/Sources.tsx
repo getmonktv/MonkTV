@@ -3,7 +3,7 @@
 // groups (hide and order). Rows are keyed and focus-keyed by position; a page names its source by id.
 import { memo, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Linking, View } from 'react-native';
-import type { Account, Channel, Offers, Source, SourceEntry } from '@monktv/sources';
+import type { Account, ChannelList, Offers, Source, SourceEntry } from '@monktv/sources';
 import { formatDate, formatShortDate, formatTime, plural, useLang, useStrings, type Lang } from '../../i18n';
 import { nav } from '../../nav';
 import { platform } from '../../platform';
@@ -422,11 +422,12 @@ function useGuideShift(source: Source | undefined): [number, (m: number) => void
   return [shift, setShift];
 }
 
-type Loaded = { state: 'loading' | 'error' | 'ready'; channels: Channel[] };
+type Loaded = { state: 'loading' | 'error' | 'ready'; channels?: ChannelList };
 
-/** A source's channels from its local index: read again after each of its syncs, and on `retry`. */
+/** A source's channel list (its header: the channels stay in storage): read again after each of its syncs, and on
+ *  `retry`. */
 function useChannels(source: Source | undefined, syncing: boolean): Loaded & { retry(): void } {
-  const [st, setSt] = useState<Loaded>({ state: 'loading', channels: [] });
+  const [st, setSt] = useState<Loaded>({ state: 'loading' });
   const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!source?.channels || syncing) return undefined;
@@ -436,7 +437,7 @@ function useChannels(source: Source | undefined, syncing: boolean): Loaded & { r
         if (!c.signal.aborted) setSt({ state: 'ready', channels });
       },
       () => {
-        if (!c.signal.aborted) setSt({ state: 'error', channels: [] });
+        if (!c.signal.aborted) setSt({ state: 'error' });
       },
     );
     return () => c.abort();

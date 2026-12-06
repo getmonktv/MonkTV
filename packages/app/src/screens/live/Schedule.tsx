@@ -26,7 +26,7 @@ import {
   type Ui,
 } from '../../ui';
 import { dayStart, days, kept, nearDay, programmeAt } from './grid';
-import { useDescription, useNow } from './data';
+import { useDescription, useLoadedGuide, useNow } from './data';
 import type { LiveRow } from './model';
 import { LineBar, LogoPlate, toggleFavourite } from './parts';
 import { strings, type LiveStrings } from './strings';
@@ -63,7 +63,7 @@ export const dayName = (d: number, now: number, t: LiveStrings, lang: Lang): str
 export function scheduleDays(guide: Guide | null | undefined, id: string, now: number): number[] {
   const today = dayStart(now);
   return days(now, SPAN, SPAN).filter(
-    (d) => d === today || (!!guide && guide.window(id, d, dayStart(d, 1)).length > 0),
+    (d) => d === today || (!!guide && (guide.window(id, d, dayStart(d, 1))?.length ?? 0) > 0),
   );
 }
 
@@ -71,17 +71,19 @@ export function scheduleDays(guide: Guide | null | undefined, id: string, now: n
 export const catchupOf = (row: LiveRow, p: Programme | undefined, now: number): Programme | undefined =>
   p && p.end <= now && kept(row.channel, p, now) ? p : undefined;
 
-export function Schedule({ row, guide, at, playing, onWatch, onClose }: ScheduleProps): ReactElement {
+export function Schedule({ row, guide: all, at, playing, onWatch, onClose }: ScheduleProps): ReactElement {
   const u = useUi();
   const s = sz(u);
   const t = useStrings(strings);
   const lang = useLang();
   const now = useNow();
   const id = row.channel.id;
+  // Loading until the page of the guide with this channel's programmes is read.
+  const guide = useLoadedGuide(all, id);
   const today = dayStart(now);
   const dayList = useMemo(() => scheduleDays(guide, id, now), [guide, id, today]);
   const [day, setDay] = useState(() => dayStart(at ?? now));
-  const progs = useMemo(() => (guide ? guide.window(id, day, dayStart(day, 1)) : []), [guide, id, day]);
+  const progs = useMemo(() => (guide ? (guide.window(id, day, dayStart(day, 1)) ?? []) : []), [guide, id, day]);
   const onAirAt = day === today ? progs.findIndex((p) => p.start <= now && p.end > now) : -1;
   const [picked, setPicked] = useState<number | undefined>(undefined);
   const first = useRef(at);

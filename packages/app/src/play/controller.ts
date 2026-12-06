@@ -192,13 +192,9 @@ export interface PlayController extends StoreApi<PlayState> {
   ): Promise<PlayOutcome>;
   /** Opens a channel (or a past programme of it). `zap`: the channels CH± walks from it, in the order the user sees
    *  them. Without it CH± walks nothing, unless the channel is the one that plays or just failed (Try again). */
-  playChannel(
-    source: Source,
-    channel: Channel,
-    opt?: { zap?: ReadonlyArray<Zap>; catchup?: Programme },
-  ): Promise<PlayOutcome>;
+  playChannel(source: Source, channel: Channel, opt?: { zap?: ZapSource; catchup?: Programme }): Promise<PlayOutcome>;
   /** A screen that lists the channel that plays now: CH± walks its list, in the order the user sees it. */
-  setZapList(list: ReadonlyArray<Zap>): void;
+  setZapList(list: ZapSource): void;
   /** CH+ (1) or CH− (−1), only while a live channel plays, opens or has just failed. False when there is nothing to zap.
    *  Opens once the keys rest; back where it started, nothing opens. */
   zap(by: 1 | -1): boolean;
@@ -232,6 +228,25 @@ const RECENT_MS = 30_000;
 
 export type Zap = { source: Source; channel: Channel };
 const same = (a: Zap, b: Zap): boolean => a.source.entry.id === b.source.entry.id && a.channel.id === b.channel.id;
+/** The channels CH± walks, read as it walks them (a list of 300 000 channels is not in memory). */
+export interface ZapList {
+  readonly length: number;
+  /** The channel at `i` when it is in memory now. */
+  at(i: number): Zap | undefined;
+  get(i: number): Promise<Zap | undefined>;
+  /** Where a source's channel is in the list, −1 when not. */
+  indexOf(sourceId: string, channel: Channel): number;
+}
+export type ZapSource = ZapList | ReadonlyArray<Zap>;
+const zapListOf = (z: ZapSource): ZapList =>
+  Array.isArray(z)
+    ? {
+        length: z.length,
+        at: (i) => z[i],
+        get: async (i) => z[i],
+        indexOf: (sid, c) => z.findIndex((y) => y.source.entry.id === sid && y.channel.id === c.id),
+      }
+    : (z as ZapList);
 
 interface Deferred<T> {
   promise: Promise<T>;
@@ -285,7 +300,7 @@ export function createPlayController(d: PlayDeps): PlayController {
   /** Bumped by every new request: an older walk stops at its next step. */
   let gen = 0;
   let walk: AbortController | undefined;
-  let zapList: ReadonlyArray<Zap> = [];
+  let zapList: ZapList = zapListOf([]);
   /** Where CH± or recall points while the keys rest; `zapAt` caches its index in the zap list. */
   let pending: Zap | undefined;
   let zapAt: number | undefined;
@@ -466,7 +481,7 @@ export function createPlayController(d: PlayDeps): PlayController {
       ...(ep?.season !== undefined ? { season: ep.season } : {}),
       ...(ep?.episode !== undefined ? { episode: ep.episode } : {}),
     });
-    zapList = [];
+    zapList = zapListOf([]);
     const subs = addonSubtitles(title, ep);
     const mine = await d.sources();
     if (g !== gen) return superseded(g);
@@ -745,7 +760,7 @@ export function createPlayController(d: PlayDeps): PlayController {
         ...(episode !== undefined ? { episode } : {}),
       });
       note(source);
-      zapList = [];
+      zapList = zapListOf([]);
       const subs = addonSubtitles(title, ep);
       const userKey = titleKey(title, season, episode);
       const startAt = d.user.resumeAt(userKey);
@@ -781,29 +796,38 @@ export function createPlayController(d: PlayDeps): PlayController {
         },
       );
     },
-    playChannel(source: Source, channel: Channel, opt: { zap?: ReadonlyArray<Zap>; catchup?: Programme } = {}) {
+    playChannel(source: Source, channel: Channel, opt: { zap?: ZapSource; catchup?: Programme } = {}) {
       const st = store.getState();
       const p = st.playing ?? st.failure?.item;
       // A new channel never walks a list another screen left behind; Try again keeps the one it had.
       const again = !!p && p.kind === 'channel' && p.sourceId === source.entry.id && p.channel.id === channel.id;
-      if (opt.zap || !again) zapList = opt.zap ?? [];
+      if (opt.zap || !again) zapList = zapListOf(opt.zap ?? []);
       return openChannel(source, channel, opt.catchup);
     },
-    setZapList(list: ReadonlyArray<Zap>) {
-      zapList = list;
+    setZapList(list: ZapSource) {
+      zapList = zapListOf(list);
     },
     zap(by: 1 | -1) {
-      const n = zapList.length;
+      const list = zapList;
+      const n = list.length;
       const p = liveItem();
       // Only from a live channel: never over a film, and never from a list another screen left behind.
       if (!n || !p) return false;
       const from = pending;
       if (zapAt === undefined)
-        zapAt = zapList.findIndex(
-          from ? (z) => same(z, from) : (z) => z.source.entry.id === p.sourceId && z.channel.id === p.channel.id,
-        );
-      zapAt = ((zapAt < 0 ? (by > 0 ? -1 : 0) : zapAt) + by + n) % n;
-      schedule(zapList[zapAt]!);
+        zapAt = from ? list.indexOf(from.source.entry.id, from.channel) : list.indexOf(p.sourceId, p.channel);
+      const at = ((zapAt < 0 ? (by > 0 ? -1 : 0) : zapAt) + by + n) % n;
+      zapAt = at;
+      const z = list.at(at);
+      if (z) schedule(z);
+      else {
+        // Read first (a page of the list): nothing pending opens meanwhile.
+        if (zapTimer !== undefined) clearTimeout(zapTimer);
+        zapTimer = undefined;
+        void list.get(at).then((x) => {
+          if (x && zapAt === at && zapList === list) schedule(x);
+        });
+      }
       return true;
     },
     recall() {

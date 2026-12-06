@@ -4,7 +4,7 @@ import { platform } from '@monktv/platform';
 import { addSource, openSource, removeSource } from '../src/index';
 import { kvGetRows } from '../src/core/store';
 import type { SourceError, Source } from '../src/index';
-import { add, leaked, PE, signal, startIptvMock, U } from './helpers';
+import { add, allChannels, leaked, PE, signal, startIptvMock, U } from './helpers';
 // @ts-ignore -- plain ESM module without types
 import { startTsServer } from './ts-server.mjs';
 import type { Mock } from './helpers';
@@ -121,7 +121,7 @@ describe('a synced playlist', () => {
 
   it('gives panel entries the panel stream ids', async () => {
     const cat = m.fixture().catalog;
-    const ch = await src.channels!(signal());
+    const ch = await allChannels(src);
     expect(ch.length).toBeGreaterThan(250);
     const ids = new Set(ch.map((c) => c.id));
     for (let i = 0; i < 40; i++) {
@@ -146,7 +146,7 @@ describe('a synced playlist', () => {
   });
 
   it('builds streams from the stored rows, with no request', async () => {
-    const ch = await src.channels!(signal());
+    const ch = await allChannels(src);
     const panel = ch.find((c) => /^\d+$/.test(c.id))!;
     const zoo = ch.find((c) => c.name === 'Zoo VLC Opts')!;
     m.reset();

@@ -21,6 +21,8 @@ export * from './types';
 export { foldText } from './core/util';
 export { builtinAddons } from './stremio/detect';
 export { channelLabel } from './core/match';
+export { listOf } from './core/channels';
+export { onChannelsChanged } from './core/library';
 export type { ChannelLabel } from './core/match';
 
 const FIND_TIMEOUT_MS = 8000;

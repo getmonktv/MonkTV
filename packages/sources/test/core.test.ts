@@ -4,7 +4,7 @@ import { platform } from '@monktv/platform';
 import { gzipSync } from 'fflate';
 // @ts-ignore -- Node module; this package has no Node types
 import { readFileSync, readdirSync } from 'node:fs';
-import { loadLive, rowByKey, titleFields } from '../src/core/library';
+import { rowByKey, titleFields } from '../src/core/library';
 import type { ListKind, LiveRow, MovieRow, SeriesRow } from '../src/core/library';
 import { cleanTitle, matchRule, tagsOf, wanted } from '../src/core/match';
 import {
@@ -23,9 +23,10 @@ import { detectJellyfin } from '../src/jellyfin/detect';
 import { detectM3u } from '../src/m3u/detect';
 import { detectStremio } from '../src/stremio/detect';
 import { detectXtream } from '../src/xtream/detect';
-import { CompactGuide, TextPages } from '../src/xmltv/guide';
+import { PagedGuide, TextPages } from '../src/xmltv/guide';
 import type { GuideData, TextPage } from '../src/xmltv/guide';
 import { listSource } from '../src/core/library';
+import { allChannels } from './helpers';
 import { forget, kvGetRows, kvSet, kvSetRows, memoRecent, state } from '../src/core/store';
 import { addSource, removeSource } from '../src/index';
 import { dedupe, ingestGuide, parseXmltv, parseXmltvTime } from '../src/xmltv/index';
@@ -533,9 +534,9 @@ describe('xmltv', () => {
     (platform as { fetch: typeof fetch }).fetch = async () => new Response(`${x}</tv>`);
     try {
       const live = { ids: ['1', '2'], epg: ['n.it', 'm.it'], shift: [0, 0], days: [7, 0] };
-      const g = new CompactGuide((await ingestGuide(['http://g.test/x.xml'], live, { signal: never, now }))!.guide);
-      expect(g.nowNext('1', now)[0]).toBeDefined();
-      expect(g.window('1', now - 7 * 86400, now).length).toBeGreaterThan(600);
+      const g = PagedGuide.of((await ingestGuide(['http://g.test/x.xml'], live, { signal: never, now }))!.guide);
+      expect(g.nowNext('1', now)![0]).toBeDefined();
+      expect(g.window('1', now - 7 * 86400, now)!.length).toBeGreaterThan(600);
       expect(g.nowNext('2', now)).toEqual([
         expect.objectContaining({ title: expect.any(String) }),
         expect.objectContaining({ title: expect.any(String) }),
@@ -572,7 +573,7 @@ describe('xmltv', () => {
   });
 
   it('answers now/next and windows from the compact guide, with the channel shift', async () => {
-    const g = new CompactGuide({
+    const data: GuideData = {
       v: 1,
       ids: ['a', 'b'],
       blocks: [0, 0],
@@ -585,7 +586,8 @@ describe('xmltv', () => {
           ['', 'd', ''],
         ],
       ],
-    });
+    };
+    const g = PagedGuide.of(data);
     expect(g.nowNext('a', 150)).toEqual([
       { start: 100, end: 200, title: 'A' },
       { start: 200, end: 300, title: 'B' },
@@ -596,14 +598,14 @@ describe('xmltv', () => {
     expect(await g.description('a', 100)).toBeUndefined();
     expect(await g.description('a', 150)).toBeUndefined();
     expect(g.nowNext('a', 350)).toEqual([undefined, { start: 400, end: 500, title: 'C' }]);
-    expect(g.nowNext('b', 3750)[0]).toMatchObject({ start: 3700, title: 'A' });
-    expect(g.window('a', 150, 401).map((p) => p.title)).toEqual(['A', 'B', 'C']);
+    expect(g.nowNext('b', 3750)![0]).toMatchObject({ start: 3700, title: 'A' });
+    expect(g.window('a', 150, 401)!.map((p) => p.title)).toEqual(['A', 'B', 'C']);
     expect(g.nowNext('zz', 1)).toEqual([undefined, undefined]);
     // The user's shift adds to the channel's.
-    const x = new CompactGuide(g['data'], 3600);
-    expect(x.nowNext('a', 3750)[0]).toMatchObject({ start: 3700, end: 3800, title: 'A' });
-    expect(x.nowNext('b', 7350)[0]).toMatchObject({ start: 7300, title: 'A' });
-    expect(x.window('a', 3750, 4001).map((p) => p.start)).toEqual([3700, 3800, 4000]);
+    const x = PagedGuide.of(data, 3600);
+    expect(x.nowNext('a', 3750)![0]).toMatchObject({ start: 3700, end: 3800, title: 'A' });
+    expect(x.nowNext('b', 7350)![0]).toMatchObject({ start: 7300, title: 'A' });
+    expect(x.window('a', 3750, 4001)!.map((p) => p.start)).toEqual([3700, 3800, 4000]);
   });
 
   it('keeps descriptions in text pages, deduped, and reads one page at a time with a small cache', async () => {
@@ -623,7 +625,7 @@ describe('xmltv', () => {
     // The texts are kept once per page: a page of the same 300 texts holds them once.
     expect(pages[0]![2]).toHaveLength(2000);
     const reads: number[] = [];
-    const g = new CompactGuide(
+    const g = PagedGuide.of(
       { v: 2, ids: ['a', 'b'], blocks: [0, 1], shifts: [0, 3600], s: 7, tp: texts.starts, b },
       0,
       async (i) => {
@@ -631,7 +633,7 @@ describe('xmltv', () => {
         return pages[i];
       },
     );
-    expect(g.nowNext('a', 30)[0]).toEqual({ start: 0, end: 60, title: 'P0' });
+    expect(g.nowNext('a', 30)![0]).toEqual({ start: 0, end: 60, title: 'P0' });
     expect(await g.description('a', 60)).toBe(desc(1));
     expect(await g.description('a', 0)).toBeUndefined();
     expect(await g.description('a', 2999 * 60)).toBe(desc(2999));
@@ -646,7 +648,7 @@ describe('xmltv', () => {
     expect(await g.description('zz', 60)).toBeUndefined();
     expect(reads).toEqual([0, 1, 2]);
     // Pages of another sync (another stamp) give no text rather than a wrong one.
-    const stale = new CompactGuide(
+    const stale = PagedGuide.of(
       { v: 2, ids: ['a'], blocks: [0], shifts: [0], s: 8, tp: [0], b },
       0,
       async () => pages[0],
@@ -660,7 +662,7 @@ describe('xmltv', () => {
     const pages = texts.done();
     const st = Array.from({ length: 12_000 }, (_x, i) => i * 60);
     const reads: number[] = [];
-    const g = new CompactGuide(
+    const g = PagedGuide.of(
       {
         v: 2,
         ids: ['a'],
@@ -696,12 +698,12 @@ describe('xmltv', () => {
     await kvSet(id, 'guide', data);
     expect(await src.guideShift!()).toBe(0);
     const before = (await src.guide!(signal()))!;
-    expect(before.nowNext('a', 1500)[0]?.start).toBe(1000);
+    expect(before.nowNext('a', 1500)![0]?.start).toBe(1000);
     await src.setGuideShift!(50);
     expect(await src.guideShift!()).toBe(60);
     const after = (await src.guide!(signal()))!;
     expect(after).not.toBe(before);
-    expect(after.nowNext('a', 4700)[0]).toMatchObject({ start: 4600, end: 5600 });
+    expect(after.nowNext('a', 4700)![0]).toMatchObject({ start: 4600, end: 5600 });
     await src.setGuideShift!(-5000);
     expect(await src.guideShift!()).toBe(-720);
     await src.setGuideShift!(15);
@@ -813,10 +815,10 @@ describe('stored lists', () => {
       },
     );
     await kvSetRows(id, 'live', [{ id: 'old', name: 'Old' }], signal());
-    await loadLive(id);
+    await src.channels!(signal());
     expect(state(id).cache.has('live')).toBe(true);
     await src.sync!(signal());
-    expect(await loadLive(id)).toEqual(live);
+    expect(await allChannels(src)).toEqual([{ id: 'c1', name: 'One', pos: 0 }]);
     await removeSource(id);
   });
 
@@ -877,7 +879,7 @@ describe('stored lists', () => {
       expect((await rowByKey(id, 'm2100'))?.name).toBe('Heat (1995)');
       expect((await rowByKey(id, 'e1'))?.name).toBe('Dark S01E02');
       expect(await rowByKey(id, 'nothing')).toBeUndefined();
-      // Only the indexes are kept, never the rows.
+      // Only the indexes are kept, never the rows: the channels' header (its ids index lives in it), and Play's.
       const cache = state(id).cache;
       expect(Array.from(cache.keys()).sort()).toEqual(['live', 'moviesIndex', 'seriesIndex']);
 
@@ -891,7 +893,7 @@ describe('stored lists', () => {
       forget(id);
       expect((await rowByKey(id, 'c1'))?.name).toBe('One');
       expect(Array.from(cache.keys())).toEqual(['live']);
-      expect(await loadLive(id)).toBe(await loadLive(id));
+      expect(await src.channels!(signal())).toBe(await src.channels!(signal()));
     } finally {
       await removeSource(id);
     }

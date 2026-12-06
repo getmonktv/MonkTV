@@ -12,7 +12,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElem
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useStore } from 'zustand';
 import type { Catalog, PersonHit, Row as CatalogRow, Title } from '@monktv/catalog';
-import { channelLabel, type Programme } from '@monktv/sources';
+import { channelLabel, type Guide, type Programme } from '@monktv/sources';
 import { platform } from '../../platform';
 import { formatTime, plural, useLang, useStrings } from '../../i18n';
 import { rowTitle } from '../../i18n/rows';
@@ -20,7 +20,17 @@ import { nav, useBack, usePushed, type Params } from '../../nav';
 import { player, playStrings } from '../../play';
 import { openTitle, playable, profiles, recentKey, useCatalog, useSources } from '../../state';
 import { liveChoice, nowSec, startLive, useLive, useNow } from '../live/data';
-import { matchChannels, matchGroups, nowNextOf, progressOf, type LiveRow, type RailEntry } from '../live/model';
+import {
+  matchGroups,
+  nowNextOf,
+  progressOf,
+  rowsOf,
+  searchChannels,
+  type ChannelMatch,
+  type LiveRow,
+  type RailEntry,
+  type Rows,
+} from '../live/model';
 import { Schedule } from '../live/Schedule';
 import { strings as liveStrings } from '../live/strings';
 import { nearDay } from '../live/grid';
@@ -289,12 +299,37 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       }),
     [],
   );
+  // Channels: the stored lists, read with pauses (no list in memory); their programmes on now are read with them.
+  const [chans, setChans] = useState<{ q: string; v: readonly ChannelMatch[] } | undefined>(undefined);
+  const chanRunner = useMemo(
+    () =>
+      createSearchRunner<readonly ChannelMatch[]>({
+        run: async (q, signal) => {
+          const found = await searchChannels(liveNow.current.all, q, CHANNEL_LIMIT, signal);
+          const by = new Map<Guide, string[]>();
+          for (const m of found) {
+            const g = liveNow.current.data.sources.find((d) => d.source === m.row.source)?.guide;
+            if (g) by.set(g, (by.get(g) ?? []).concat([m.row.channel.id]));
+          }
+          await Promise.all(Array.from(by, ([g, ids]) => g.load(ids)));
+          return found;
+        },
+        onQuery: () => undefined,
+        onResult: (q, outcome) => setChans({ q, v: 'value' in outcome ? outcome.value : [] }),
+      }),
+    [],
+  );
   // The guides changed (one arrived, a sync): the programmes are searched again.
   const guides = live.data.sources.map((d) => (d.guide === undefined ? 'u' : d.guide ? 'g' : 'n')).join('');
   useEffect(() => {
     const q = textNow.current.trim();
     if (q) progRunner.now(q);
   }, [guides, live.all, progRunner]);
+  useEffect(() => {
+    const q = textNow.current.trim();
+    if (q && live.data.loaded) chanRunner.now(q);
+  }, [guides, live.all, live.data.loaded, chanRunner]);
+  useEffect(() => () => chanRunner.dispose(), [chanRunner]);
   useEffect(() => {
     const q = textNow.current.trim();
     if (q && !(lastResult && lastResult.catalog === catalog && lastResult.q === q)) runner.now(q);
@@ -306,8 +341,9 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       setText(v);
       runner.input(v);
       progRunner.input(v);
+      chanRunner.input(v);
     },
-    [runner, progRunner],
+    [runner, progRunner, chanRunner],
   );
 
   // ── Results ──
@@ -339,10 +375,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   }, [people, catalog, query]);
   const known = (p: PersonHit): readonly Title[] =>
     p.knownFor.length ? p.knownFor : credits.q === query ? (credits.of[p.id] ?? NONE) : NONE;
-  const channels = useMemo(
-    () => (query && live.data.loaded ? matchChannels(live.all.rows, query, CHANNEL_LIMIT) : []),
-    [live.data.loaded, live.all, query],
-  );
+  const channels = query && live.data.loaded && chans && chans.q === query ? chans.v : NO_CHANNELS;
+  const searchingChannels = !!query && !none && (!live.data.loaded || !chans || chans.q !== query);
   const categories = useMemo(
     () =>
       query
@@ -360,7 +394,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const onNow = guideAsked && progsNow ? progsNow.onNow : NO_PROGS;
   const later = guideAsked && progsNow ? progsNow.later : NO_PROGS;
   foundLive.current = { q: query, n: channels.length + categories.length + onNow.length + later.length };
-  const liveDone = none || (live.data.loaded && !searchingGuide);
+  const liveDone = none || (live.data.loaded && !searchingGuide && !searchingChannels);
   const nothing =
     !!query &&
     liveDone &&
@@ -399,7 +433,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   );
   /** Full screen: Search has no preview. */
   const playRow = useCallback(
-    (row: LiveRow, list: readonly LiveRow[], catchup?: Programme) => {
+    (row: LiveRow, list: Rows | readonly LiveRow[], catchup?: Programme) => {
       leave();
       nav.push('player');
       void player.playChannel(row.source, row.channel, { zap: list, catchup }).then((out) => {
@@ -497,7 +531,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       const list = known(p);
       if (list.length) titles.push(titleRow(`search-person-${p.id}`, p.name, list));
     }
-    const channelList = channels.map((m) => m.row);
+    const channelList = rowsOf(channels.map((m) => m.row));
     const channelRow: Block | undefined = channels.length
       ? {
           id: 'search-ch',
@@ -517,7 +551,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
             return c;
           }),
           press: (pos) => {
-            const row = channelList[pos];
+            const row = channelList.at(pos);
             if (row) playRow(row, channelList);
           },
         }
@@ -957,3 +991,4 @@ const noop = (): void => undefined;
 const NONE: readonly Title[] = [];
 const NO_PEOPLE: readonly PersonHit[] = [];
 const NO_PROGS: readonly ProgrammeResult[] = [];
+const NO_CHANNELS: readonly ChannelMatch[] = [];

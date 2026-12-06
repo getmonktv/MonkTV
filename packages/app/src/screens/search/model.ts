@@ -4,7 +4,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import { channelLabel, foldText, type Programme } from '@monktv/sources';
 import type { Title } from '@monktv/catalog';
-import { liveKey, type allRows, type LiveRow, type SourceLive } from '../live/model';
+import { liveRow, shows, type LiveIndex, type LiveRow, type SourceLive } from '../live/model';
 
 /** As ARVIO: one letter is searched too. */
 export const DEBOUNCE_MS = 260;
@@ -148,39 +148,47 @@ export interface ProgrammeResult {
 }
 
 /** Every source's guide.search in parallel, [now, now + 24 h). Each hit maps to the first visible row of its channels
- *  (`all.byKey`: adult and hidden-group rows are absent); `also` counts the other visible ones. The same programme on
- *  the same channel in two sources shows once. Best rank first, then on air, then start; split at now. */
+ *  (`all`: adult and hidden-group channels do not show), read from the list; `also` counts the other visible ones. The
+ *  same programme on the same channel in two sources shows once. Best rank first, then on air, then start; split at
+ *  now. */
 export async function searchProgrammes(
   data: readonly SourceLive[],
-  all: ReturnType<typeof allRows>,
+  all: LiveIndex,
   query: string,
   now: number,
   signal: AbortSignal,
 ): Promise<{ onNow: ProgrammeResult[]; later: ProgrammeResult[] }> {
   if (!programmeQuery(query)) return { onNow: [], later: [] };
   const per = await Promise.all(
-    data.map(async (d) =>
-      d.guide
-        ? { d, hits: await d.guide.search(query, now, now + PROGRAMME_AHEAD, PROGRAMME_LIST * 3, signal) }
-        : { d, hits: [] },
-    ),
+    data.map(async (d) => {
+      if (!d.guide) return { d, hits: [], at: [] as number[][] };
+      const hits = await d.guide.search(query, now, now + PROGRAMME_AHEAD, PROGRAMME_LIST * 3, signal);
+      // Where each hit's channels are, those that show.
+      const sid = d.source.entry.id;
+      const ids = ([] as string[]).concat(...hits.map((h) => h.channelIds));
+      const found = await d.list.find(ids);
+      let k = 0;
+      const at = hits.map((h) => h.channelIds.map(() => found[k++]!).filter((pos) => shows(all, sid, pos)));
+      return { d, hits, at };
+    }),
   );
   const seen = new Set<string>();
   const out: ProgrammeResult[] = [];
-  for (const { d, hits } of per) {
-    for (const h of hits) {
-      const rows: LiveRow[] = [];
-      for (const id of h.channelIds) {
-        const r = all.byKey.get(liveKey(d.source.entry.id, id));
-        if (r) rows.push(r);
-      }
-      const row = rows[0];
-      if (!row) continue;
+  for (const { d, hits, at } of per) {
+    for (let i = 0; i < hits.length; i++) {
+      const h = hits[i]!,
+        places = at[i]!;
+      if (!places.length) continue;
+      const c = await d.list.read(places[0]!);
+      // A newer query took over: what this one found is not shown.
+      if (signal.aborted) return { onNow: [], later: [] };
+      if (!c) continue;
+      const row: LiveRow = liveRow(d.source, c);
       const p = h.programme;
       const key = `${p.start}|${foldText(p.title)}|${foldText(channelLabel(row.channel).name)}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ row, programme: p, also: rows.length - 1, rank: h.rank, onAir: p.start <= now && p.end > now });
+      out.push({ row, programme: p, also: places.length - 1, rank: h.rank, onAir: p.start <= now && p.end > now });
     }
   }
   out.sort((a, b) => a.rank - b.rank || (a.onAir ? 0 : 1) - (b.onAir ? 0 : 1) || a.programme.start - b.programme.start);

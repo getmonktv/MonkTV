@@ -1,10 +1,11 @@
-// Live data shared by TV, Search and the player: the channels and guides of the enabled sources (loaded once, again
-// after a sync, a change of sources or of a guide's time shift), the rows and the rail as the user arranged them, the
-// Recent list (channels that opened, newest first), the category the user chose last and a clock that ticks every 30 s.
+// Live data shared by TV, Search and the player: the channel lists and guides of the enabled sources (their headers:
+// loaded once, again after a sync, a change of sources or of a guide's time shift; the channels themselves stay in
+// storage), the rows and the rail as the user arranged them, the Recent list (channels that opened, newest first), the
+// category the user chose last and a clock that ticks every 30 s.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
-import type { Guide, Programme, Source } from '@monktv/sources';
+import { onChannelsChanged, type Guide, type Programme, type Source } from '@monktv/sources';
 import { useStrings } from '../../i18n';
 import { player } from '../../play';
 import {
@@ -22,13 +23,19 @@ import {
   type UserEntry,
 } from '../../state';
 import {
-  allRows,
   buildRail,
   createEpgBatcher,
+  keyParts,
+  known,
+  liveIndex,
+  liveRow,
+  shows,
   rowsFor,
   type EpgBatcher,
+  type LiveIndex,
   type LiveRow,
   type RailEntry,
+  type Rows,
   type SourceLive,
 } from './model';
 import { strings } from './strings';
@@ -38,11 +45,45 @@ export interface LiveData {
   sources: readonly SourceLive[];
   /** The first load finished. */
   loaded: boolean;
+  /** Bumped when the positions of the channels the user keeps (model `known`) changed. */
+  kept: number;
 }
 
-export const liveData = createStore<LiveData>(() => ({ sources: [], loaded: false }));
+export const liveData = createStore<LiveData>(() => ({ sources: [], loaded: false, kept: 0 }));
+
+/** Finds where the channels the user keeps (Favourites, Recent) are in their lists, those not found yet; nothing when
+ *  another load (`g`) replaced the lists meanwhile. */
+async function findKept(list: readonly SourceLive[], g: number, into: Map<string, number> = known): Promise<boolean> {
+  const want = new Map<SourceLive, string[]>();
+  const by = new Map(list.map((d) => [d.source.entry.id, d]));
+  const keys = favouriteKeys().concat(recentKeys(user.getState().entries));
+  for (const k of keys) {
+    if (into.has(k)) continue;
+    const p = keyParts(k);
+    const d = p ? by.get(p.sourceId) : undefined;
+    if (!d) continue;
+    const l = want.get(d);
+    if (l) l.push(k);
+    else want.set(d, [k]);
+  }
+  if (!want.size) return false;
+  await Promise.all(
+    Array.from(want, async ([d, ks]) => {
+      let found: number[] = [];
+      try {
+        found = await d.list.find(ks.map((k) => keyParts(k)!.id));
+      } catch {
+        /* none found */
+      }
+      if (g === gen) ks.forEach((k, i) => into.set(k, found[i] ?? -1));
+    }),
+  );
+  return true;
+}
 
 let gen = 0;
+/** The load whose lists `liveData` holds. */
+let shownGen = 0;
 let running: AbortController | undefined;
 
 /** Reads channels (then guides) of every enabled source that has channels, in the user's order. */
@@ -59,26 +100,37 @@ async function reload(): Promise<void> {
   }
   const live = list.filter((s) => !!s.channels);
   const loaded = await Promise.all(
-    live.map(async (source): Promise<SourceLive> => {
+    live.map(async (source): Promise<SourceLive | undefined> => {
       try {
-        return { source, channels: await source.channels!(ctl.signal) };
+        const l = await source.channels!(ctl.signal);
+        return l && l.count ? { source, list: l } : undefined;
       } catch {
-        return { source, channels: [] };
+        return undefined;
       }
     }),
   );
   if (g !== gen) return;
   // Guides come after: the lists show first. A source without one has null at once; one that showed a guide keeps
   // showing it until the new one replaces it (a sync never blanks the programmes on screen).
-  const before = new Map(liveData.getState().sources.map((d) => [d.source.entry.id, d.guide]));
+  const before = new Map(liveData.getState().sources.map((d) => [d.source.entry.id, d]));
   const shown = loaded
-    .filter((d) => d.channels.length > 0)
+    .filter((d): d is SourceLive => !!d)
     .map((d): SourceLive => {
       if (!d.source.guide) return { ...d, guide: null };
-      const old = before.get(d.source.entry.id);
+      const old = before.get(d.source.entry.id)?.guide;
       return old ? { ...d, guide: old } : d;
     });
-  liveData.setState({ sources: shown, loaded: true });
+  // Positions of another list are no longer right: found again, and swapped with the lists.
+  const moved = shown.some((d) => before.get(d.source.entry.id)?.list !== d.list) || shown.length !== before.size;
+  const next = moved ? new Map<string, number>() : known;
+  await findKept(shown, g, next);
+  if (g !== gen) return;
+  if (next !== known) {
+    known.clear();
+    next.forEach((v, k) => known.set(k, v));
+  }
+  shownGen = g;
+  liveData.setState((s) => ({ sources: shown, loaded: true, kept: s.kept + 1 }));
   for (const d of shown) {
     if (d.guide === null) continue;
     const set = (guide: SourceLive['guide']): void => {
@@ -98,6 +150,8 @@ export function startLive(): void {
   if (started) return;
   started = true;
   void reload();
+  // A sync stored a new channel list: the old one's pages are gone.
+  onChannelsChanged(() => void reload());
   sources.subscribe((s, prev) => {
     // A source was added, removed, moved or switched; a sync finished (new lists and guide); a guide moved in time.
     if (s.entries !== prev.entries || (prev.syncing && prev.syncing !== s.syncing) || s.guides !== prev.guides)
@@ -112,6 +166,14 @@ export function startLive(): void {
   };
   settings.subscribe(onAdult);
   profiles.subscribe(onAdult);
+  // A new favourite or recent channel: where it is.
+  user.subscribe((s, prev) => {
+    if (s.entries === prev.entries) return;
+    const g = shownGen;
+    void findKept(liveData.getState().sources, g).then((any) => {
+      if (any && g === gen) liveData.setState((x) => ({ kept: x.kept + 1 }));
+    });
+  });
   // Recent: a channel that opened (from TV, Home, Search or CH±).
   player.subscribe((s, prev) => {
     const p = s.playing;
@@ -163,13 +225,13 @@ const NO_SOURCES: readonly SourceLive[] = [];
 function useChannelLists(list: readonly SourceLive[]): readonly SourceLive[] {
   const ref = useRef<readonly SourceLive[]>([]);
   const prev = ref.current;
-  if (
-    list.length !== prev.length ||
-    list.some((d, i) => d.source !== prev[i]!.source || d.channels !== prev[i]!.channels)
-  )
-    ref.current = list.map((d) => ({ source: d.source, channels: d.channels }));
+  if (list.length !== prev.length || list.some((d, i) => d.source !== prev[i]!.source || d.list !== prev[i]!.list))
+    ref.current = list.map((d) => ({ source: d.source, list: d.list }));
   return ref.current;
 }
+
+/** The name a kept channel was saved with (its snapshot). */
+const keptName = (key: string): string | undefined => user.getState().entries[key]?.channel?.name;
 
 /** Stable identity for a list of keys that did not change. */
 function useKeys(keys: string[]): string[] {
@@ -180,14 +242,15 @@ function useKeys(keys: string[]): string[] {
 
 export interface LiveModel {
   data: LiveData;
-  all: ReturnType<typeof allRows>;
+  /** What shows of each source. */
+  all: LiveIndex;
   rail: RailEntry[];
   favs: string[];
   recent: string[];
   /** The rail entry shown: the one chosen (saved, or last this session), else Favourites, else the first source. */
   entry: RailEntry | undefined;
-  /** Its rows. */
-  rows: LiveRow[];
+  /** Its rows, read as they show. */
+  rows: Rows;
   choose(id: string): void;
 }
 
@@ -205,20 +268,14 @@ export function useLive(savedRail?: string, withShut = false, active = true): Li
   const favs = useKeys(useMemo(() => favouriteKeys(), [entries]));
   const recent = useKeys(useMemo(() => recentKeys(entries), [entries]));
   const lists = useChannelLists(active ? data.sources : NO_SOURCES);
-  const all = useMemo(() => allRows(lists, showAdult, groups, open), [lists, showAdult, groups, open]);
+  const kept = data.kept;
+  const all = useMemo(() => liveIndex(lists, showAdult, groups, open), [lists, showAdult, groups, open]);
   const shut = withShut && !kids;
   const rail = useMemo(
     () =>
-      buildRail(
-        lists,
-        all,
-        favs,
-        recent,
-        { favourites: t.favourites, recent: t.recent, all: t.allChannels },
-        groups,
-        shut,
-      ),
-    [lists, all, favs, recent, t, groups, shut],
+      buildRail(all, favs, recent, { favourites: t.favourites, recent: t.recent, all: t.allChannels }, groups, shut),
+    // `kept`: where the kept channels are changed.
+    [all, favs, recent, t, groups, shut, kept],
   );
   const [chosen, choose] = useState<string | undefined>(() => savedRail ?? liveChoice.getState().railId);
   // The entry shown stays when the rail changes (a first favourite does not switch the list under the user).
@@ -232,15 +289,15 @@ export function useLive(savedRail?: string, withShut = false, active = true): Li
   useEffect(() => {
     if (railId) liveChoice.setState({ railId });
   }, [railId]);
-  const rows = useMemo(() => rowsFor(entry, all, favs, recent), [entry, all, favs, recent]);
+  const rows = useMemo(() => rowsFor(entry, all, favs, recent, keptName), [entry, all, favs, recent]);
   return { data, all, rail, favs, recent, entry, rows, choose };
 }
 
-/** Outside React (the player's number entry), with the rules of useLive: every row, and the rows of the entry chosen
- *  last (the list CH± walks). */
-export function liveNow(): { all: ReturnType<typeof allRows>; shown: LiveRow[] } {
+/** Outside React (the player's number entry), with the rules of useLive: what shows of each source, and the rows of
+ *  the entry chosen last (the list CH± walks). */
+export function liveNow(): { all: LiveIndex; shown: Rows } {
   const s = settings.getState();
-  const all = allRows(liveData.getState().sources, adultShown(), s.groups, openGroups.getState());
+  const all = liveIndex(liveData.getState().sources, adultShown(), s.groups, openGroups.getState());
   const id = liveChoice.getState().railId ?? '';
   const [kind, sourceId, ...group] = id.split(':');
   const entry: RailEntry | undefined =
@@ -249,7 +306,7 @@ export function liveNow(): { all: ReturnType<typeof allRows>; shown: LiveRow[] }
       : kind === 'all' || kind === 'g'
         ? { id, kind: kind === 'g' ? 'group' : 'all', label: '', count: 0, sourceId: sourceId!, group: group.join(':') }
         : undefined;
-  return { all, shown: rowsFor(entry, all, favouriteKeys(), recentKeys(user.getState().entries)) };
+  return { all, shown: rowsFor(entry, all, favouriteKeys(), recentKeys(user.getState().entries), keptName) };
 }
 
 /** Whether `key`'s channel plays already (live, not a catch-up, no failure): watching it again opens nothing. */
@@ -281,6 +338,77 @@ export function useGuides(list: readonly SourceLive[]): {
     epg.refresh();
   }, [epg, list]);
   return { guides, epg };
+}
+
+// ── Reading on demand ──
+
+/** The row at `i` of `rows`: at once when its page is in memory, else read (undefined meanwhile: a placeholder). Kept
+ *  while mounted, even when its page leaves the list's small cache. */
+export function useRow(rows: Rows, i: number): LiveRow | undefined {
+  const now = rows.at(i);
+  const [got, setGot] = useState<{ rows: Rows; i: number; r: LiveRow } | undefined>(undefined);
+  useEffect(() => {
+    if (now) return undefined;
+    let on = true;
+    void rows.get(i).then((r) => {
+      if (on && r) setGot({ rows, i, r });
+    });
+    return () => {
+      on = false;
+    };
+  }, [rows, i, now]);
+  return now ?? (got && got.rows === rows && got.i === i ? got.r : undefined);
+}
+
+/** Reads the page of `guide` that holds a channel's programmes when it is not in memory; gives a value that changes
+ *  once it is (a dependency for what reads them). */
+export function useGuideFor(guide: Guide | null | undefined, channelId: string | undefined): number {
+  const [n, setN] = useState(0);
+  const missing = !!guide && channelId !== undefined && guide.nowNext(channelId, 0) === undefined;
+  useEffect(() => {
+    if (!missing || !guide || channelId === undefined) return undefined;
+    let on = true;
+    void guide.load([channelId]).then(() => {
+      if (on) setN((x) => x + 1);
+    });
+    return () => {
+      on = false;
+    };
+  }, [guide, channelId, missing]);
+  return n;
+}
+
+/** `guide` once the channel's programmes are in memory (read now when they are not); undefined while they are read,
+ *  as while a guide loads. */
+export function useLoadedGuide(
+  guide: Guide | null | undefined,
+  channelId: string | undefined,
+): Guide | null | undefined {
+  useGuideFor(guide, channelId);
+  return guide && channelId !== undefined && guide.nowNext(channelId, 0) === undefined ? undefined : guide;
+}
+
+/** The row of a channel the user keeps (Recent's first: the categories page's card), when it shows. */
+export function useKeptRow(key: string | undefined, idx: LiveIndex): LiveRow | undefined {
+  const [got, setGot] = useState<LiveRow | undefined>(undefined);
+  const kept = useStore(liveData, (s) => s.kept);
+  useEffect(() => {
+    const p = key ? keyParts(key) : undefined;
+    const pos = key ? known.get(key) : undefined;
+    const d = p ? idx.of.get(p.sourceId)?.d : undefined;
+    if (!p || !d || pos === undefined || !shows(idx, p.sourceId, pos)) {
+      setGot(undefined);
+      return undefined;
+    }
+    let on = true;
+    void d.list.read(pos).then((c) => {
+      if (on) setGot(c ? liveRow(d.source, c) : undefined);
+    });
+    return () => {
+      on = false;
+    };
+  }, [key, idx, kept]);
+  return got && got.key === key ? got : undefined;
 }
 
 // ── Clock ──

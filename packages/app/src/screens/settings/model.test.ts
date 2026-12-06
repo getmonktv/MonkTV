@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SourceError } from '@monktv/sources';
+import { listOf, SourceError } from '@monktv/sources';
 import {
   ADD_GROUP,
   ADD_KINDS,
@@ -173,12 +173,15 @@ describe('settings model', () => {
       { group: 'Adult', adult: true },
       { group: 'Kids' },
     ];
-    expect(groupRows(ch, undefined, false)).toEqual([
+    const list = listOf(ch.map((c, i) => ({ id: String(i), name: 'x', ...c })));
+    expect(groupRows(list, undefined, false)).toEqual([
       { name: 'News', count: 2, hidden: false },
       { name: 'Sport', count: 1, hidden: false },
       { name: 'Kids', count: 1, hidden: false },
     ]);
-    expect(groupRows(ch, { order: ['Kids', 'Gone'], hidden: ['Sport'] }, true).map((g) => [g.name, g.hidden])).toEqual([
+    expect(
+      groupRows(list, { order: ['Kids', 'Gone'], hidden: ['Sport'] }, true).map((g) => [g.name, g.hidden]),
+    ).toEqual([
       ['Kids', false],
       ['News', false],
       ['Sport', true],

@@ -39,12 +39,12 @@ import {
   useFrom,
 } from '../../ui';
 import { dayStart, programmeAt } from '../live/grid';
-import { playsAlready, useGuides, useLive, useNow } from '../live/data';
-import { commonTag, type LiveRow, type RailEntry, type SourceLive } from '../live/model';
+import { playsAlready, useGuides, useLive, useLoadedGuide, useNow, useRow } from '../live/data';
+import { slots, type LiveRow, type RailEntry, type Rows, type SourceLive } from '../live/model';
 import {
   BAR_H,
-  ChannelCell,
   GroupSheet,
+  RowCell,
   LogoPlate,
   cellPad,
   sizes,
@@ -80,7 +80,8 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
   const { data, rail, entry, rows, choose } = useLive();
   const railId = entry?.id;
   const playingKey = usePlayingKey();
-  const tag = useMemo(() => !commonTag(rows), [rows]);
+  const tag = !rows.tag;
+  const items = useMemo(() => slots(rows.length), [rows]);
 
   // The guide column when it fits beside the categories and the channels (a tablet in portrait: ⓘ on a row instead).
   const paneW = u.px(700);
@@ -160,7 +161,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
   }, [railFocus]);
   const focusPane = useCallback(() => {
     const s = ui.getState();
-    if (!withPane || !latest.current.rows[s.cur]) return false;
+    if (!withPane || !latest.current.rows.at(s.cur)) return false;
     if (s.pane !== s.cur) ui.setState({ pane: s.cur });
     // After the column shows this channel.
     requestAnimationFrame(() => enterPane.current());
@@ -181,8 +182,14 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
     [rest, focusList],
   );
   const onRailExit = useCallback((dir: string) => (dir === 'right' ? focusList() : false), [focusList]);
-  const onFocusRow = useCallback((_r: LiveRow, pos: number) => ui.setState({ cur: pos, zone: 'list' }), [ui]);
-  const onPressRow = useCallback((row: LiveRow) => play(row), [play]);
+  const onFocusRow = useCallback((_x: number, pos: number) => ui.setState({ cur: pos, zone: 'list' }), [ui]);
+  const onPressRow = useCallback(
+    (_x: number, pos: number) => {
+      const row = latest.current.rows.at(pos);
+      if (row) play(row);
+    },
+    [play],
+  );
   const onListExit = useCallback(
     (dir: string) => (dir === 'left' ? focusRail() : dir === 'right' ? focusPane() : false),
     [focusRail, focusPane],
@@ -195,8 +202,8 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
   // ── Where it opens: the channel that plays, in the category chosen last when it has it, else in all of its
   // source's channels; in the list or in the guide column ──
   if (first.current.pos === undefined && data.loaded) {
-    const at = rows.findIndex((r) => r.key === playingKey);
     const p = player.getState().playing;
+    const at = p?.kind === 'channel' && playingKey ? rows.indexOf(p.sourceId, p.channel) : -1;
     const all = p?.kind === 'channel' ? `all:${p.sourceId}` : undefined;
     if (at < 0 && all && railId !== all && !first.current.moved) {
       // Before anything shows: React renders again at once with that list.
@@ -221,21 +228,24 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
   // ── Render ──
   const renderRail = useRailCell(railId);
   const renderRow = useCallback(
-    ({ item, pos, focused }: GridCellArgs<LiveRow>) => (
-      <ChannelCell row={item} pos={pos} focused={focused} epg={epg} described={ui} tag={tag} />
+    ({ pos, focused }: GridCellArgs<number>) => (
+      <RowCell rows={rows} pos={pos} focused={focused} epg={epg} described={ui} tag={tag} />
     ),
-    [epg, ui, tag],
+    [rows, epg, ui, tag],
   );
   const [sheet, setSheet] = useState(false);
   const [schedule, setSchedule] = useState<LiveRow | undefined>(undefined);
   const renderInfo = useCallback(
-    (item: LiveRow, pos: number) => (
+    (_x: number, pos: number) => (
       <IconButton
         icon="info"
         label={t.programmes}
         size={44}
         focusable={false}
-        onPress={() => setSchedule(item)}
+        onPress={() => {
+          const row = latest.current.rows.at(pos);
+          if (row) setSchedule(row);
+        }}
         testID={`ov-info-${pos}`}
       />
     ),
@@ -248,7 +258,7 @@ export function Channels({ start, onClose, pass }: ChannelsProps): ReactElement 
   ) : rows.length ? (
     <FocusList
       key={railId}
-      items={rows}
+      items={items}
       itemHeight={sz.row + cellPad(u)}
       focus={listFocus}
       inset={u.stacked ? 8 : u.px(16)}
@@ -432,7 +442,7 @@ function Note({ text }: { text: string }): ReactElement {
 
 interface PaneProps {
   ui: StoreApi<ListUi>;
-  rows: readonly LiveRow[];
+  rows: Rows;
   guides: ReturnType<typeof useGuides>['guides'];
   width: number;
   dayFocus: ListFocusKeyed;
@@ -447,7 +457,7 @@ interface PaneProps {
 /** The guide of the channel at `pane`: re-rendered when the keys rest on another channel, never per key press. */
 function GuidePane(p: PaneProps): ReactElement {
   const pane = useStore(p.ui, (s) => s.pane);
-  const row = p.rows[pane];
+  const row = useRow(p.rows, pane);
   if (!row) return <View style={{ width: p.width }} />;
   const guide = p.guides.get(row.source.entry.id);
   return <Programmes key={row.key} {...p} row={row} guide={guide} />;
@@ -469,13 +479,15 @@ function Programmes({
   const lang = useLang();
   const now = useNow();
   const id = row.channel.id;
+  // Loading until the page of the guide with this channel's programmes is read.
+  guide = useLoadedGuide(guide, id);
   const today = dayStart(now);
   const dayList = useMemo(() => scheduleDays(guide, id, now), [guide, id, today]);
   // A store, not a prop: the day list keeps its rendered cells, and a new day re-renders the two it concerns.
   const dayStore = useState(() => createStore<{ day: number }>(() => ({ day: today })))[0];
   const day = useStore(dayStore, (s) => s.day);
   const setDay = useCallback((d: number) => dayStore.setState({ day: d }), [dayStore]);
-  const progs = useMemo(() => (guide ? guide.window(id, day, dayStart(day, 1)) : []), [guide, id, day]);
+  const progs = useMemo(() => (guide ? (guide.window(id, day, dayStart(day, 1)) ?? []) : []), [guide, id, day]);
   const onAirAt = day === today ? progs.findIndex((x) => x.start <= now && x.end > now) : -1;
   const sel = !progs.length ? -1 : onAirAt >= 0 ? onAirAt : day === today ? Math.max(0, programmeAt(progs, now)) : 0;
   const latest = useRef({ sel, dayAt: 0 });

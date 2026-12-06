@@ -47,8 +47,9 @@ import {
 import { useFrame, useInitialFocus } from '../../shell/screen';
 import { openSettings } from '../../shell/sections';
 import { useVideoBox, type VideoBox } from '../../shell/video';
-import { useLiveData, useNow } from './data';
+import { useGuideFor, useLiveData, useNow, useRow } from './data';
 import {
+  liveRow,
   matchGroups,
   monogram,
   nowNextOf,
@@ -58,6 +59,7 @@ import {
   type NowNext,
   type NumberEntry,
   type RailEntry,
+  type Rows,
 } from './model';
 import type { ProgrammeResult } from '../search/model';
 import { strings, type LiveStrings } from './strings';
@@ -335,6 +337,32 @@ export interface ChannelCellProps {
 }
 
 const never = createStore<{ zone: string; pane: number }>(() => ({ zone: '', pane: -1 }));
+
+/** The cell of row `pos` of `rows`: the channel once its page is read, a blank cell of the same size until then. */
+export function RowCell(p: Omit<ChannelCellProps, 'row'> & { rows: Rows; pos: number }): ReactElement {
+  const row = useRow(p.rows, p.pos);
+  const u = useUi();
+  if (row)
+    return (
+      <ChannelCell
+        row={row}
+        pos={p.pos}
+        focused={p.focused}
+        epg={p.epg}
+        tag={p.tag}
+        {...(p.described ? { described: p.described } : {})}
+      />
+    );
+  return (
+    <View
+      style={{
+        height: sizes(u).row,
+        borderRadius: sizes(u).radius,
+        backgroundColor: p.focused ? color.bone : 'transparent',
+      }}
+    />
+  );
+}
 
 /** One channel: number, logo, name, the programme on air with its progress and the next one. Fixed height. */
 export const ChannelCell = memo(function ChannelCell({
@@ -794,12 +822,10 @@ const HIDE_MS = 4000;
  *  brings them back. */
 export function MiniPlayer({
   preview,
-  byKey,
   onFull,
   testID,
 }: {
   preview: Preview;
-  byKey: ReadonlyMap<string, LiveRow>;
   onFull(): void;
   testID: string;
 }): ReactElement | null {
@@ -809,6 +835,11 @@ export function MiniPlayer({
   const data = useLiveData();
   const now = useNow();
   const item = preview.item;
+  // Its programmes are read from the guide's storage.
+  useGuideFor(
+    item ? data.sources.find((x) => x.source.entry.id === item.sourceId)?.guide : undefined,
+    item?.channel.id,
+  );
   const fav = useUser((s) => (item ? !!s.entries[item.userKey]?.fav : false));
   const [shown, setShown] = useState(true);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -831,9 +862,10 @@ export function MiniPlayer({
   if (!item) return null;
   const h = miniHeight(u);
   const w = Math.round(Math.min(u.width, (h * 16) / 9));
-  const row = byKey.get(item.userKey);
-  const num = row ? row.num : item.channel.number;
-  const guide = data.sources.find((d) => d.source.entry.id === item.sourceId)?.guide;
+  const d = data.sources.find((x) => x.source.entry.id === item.sourceId);
+  const row = d ? liveRow(d.source, item.channel) : undefined;
+  const num = row && row.pos >= 0 ? row.num : item.channel.number;
+  const guide = d?.guide;
   const nn = nowNextOf(guide, item.channel.id, now);
   const onAir = nn && nn !== 'loading' && nn.now && nn.now.start <= now && nn.now.end > now ? nn.now : undefined;
   const plate = !plays || preview.stopped !== undefined;
@@ -958,8 +990,7 @@ export function MiniPlayer({
                 size={btn}
                 onPress={() => {
                   touch();
-                  const r = byKey.get(item.userKey);
-                  if (r) toggleFavourite(r);
+                  if (row) toggleFavourite(row);
                 }}
                 testID={`${testID}-fav`}
               />
@@ -1043,7 +1074,8 @@ export function NumberOverlay({
   top,
 }: {
   entry: NumberEntry;
-  find(n: number): LiveRow | undefined;
+  /** The channel a number reaches, read from its list. */
+  find(n: number): Promise<LiveRow | undefined> | undefined;
   top: number;
 }): ReactElement | null {
   const u = useUi();
@@ -1053,12 +1085,22 @@ export function NumberOverlay({
   const digits = useStore(entry.store, (s) => s.digits);
   const missing = useStore(entry.store, (s) => s.missing);
   const zapping = usePlay((s) => s.zapping);
+  const [found, setFound] = useState<{ digits: string; name: string } | undefined>(undefined);
+  useEffect(() => {
+    if (!digits) return undefined;
+    let on = true;
+    void Promise.resolve(find(Number(digits))).then((row) => {
+      if (on) setFound({ digits, name: row ? channelLabel(row.channel).name : '' });
+    });
+    return () => {
+      on = false;
+    };
+  }, [digits, find]);
   let big = '',
     name = '';
   if (digits) {
     big = digits;
-    const row = find(Number(digits));
-    name = row ? channelLabel(row.channel).name : '';
+    name = found && found.digits === digits ? found.name : '';
   } else if (missing) {
     big = missing;
     name = t.noNumber.replace('{n}', missing);

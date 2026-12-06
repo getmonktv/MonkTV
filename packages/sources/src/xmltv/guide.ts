@@ -1,8 +1,13 @@
-// The stored guide: compact JSON (one block of parallel arrays per XMLTV channel), loaded with one JSON value and
-// searched by binary search. No parser is needed to read it. Title search builds a small index on its first use.
-// Descriptions are not in it: they are stored apart in text pages (TextPage), and `description()` reads the one page
-// that holds a programme's, keeping the last few pages read.
-import { foldText, isAbort, pacer } from '../core/util';
+// The stored guide: compact JSON (one block of parallel arrays per XMLTV channel), stored as a list of pages (its head,
+// then the blocks) and read a page at a time: memory keeps the head (an index of channel ids, each one's block and
+// shift) and the last pages read, so only the programmes of the rows on screen are in memory. Title search reads the
+// whole guide once and keeps the programmes of its window with folded titles while searches come. Descriptions are not
+// in it: they are stored apart in text pages (TextPage), and `description()` reads the one page that holds a
+// programme's, keeping the last few pages read.
+import { lru } from '@monktv/platform';
+import { IdIndex } from '../core/channels';
+import { pageEnds } from '../core/store';
+import { foldText, pacer, raceAbort } from '../core/util';
 import type { Guide, GuideHit, Programme } from '../types';
 
 /** Per XMLTV channel: starts and ends (epoch seconds, sorted, not overlapping), titles; a v1 guide also descriptions
@@ -73,19 +78,43 @@ export class TextPages {
   }
 }
 
+/** A stored guide's head: GuideData without its blocks, and where its pages start. */
+export interface GuideHead extends Omit<GuideData, 'b'> {
+  /** The stored row each page starts with (row 0 the head, row k + 1 block k). */
+  pr?: number[];
+  /** The first programme of each block, counted block by block (for descriptions). */
+  f?: number[];
+}
+export type GuideRow = GuideHead | GuideBlock;
+
+const weight = (r: GuideRow): number => (Array.isArray(r) ? r[0].length : r.ids.length);
+
+/** The rows a guide is stored as (kvSetRows with `weight`): its head, with where each page starts, then its blocks. */
+export function guideRows(data: GuideData): { rows: GuideRow[]; weight: (r: GuideRow) => number } {
+  const { b, ...rest } = data;
+  const head: GuideHead = { ...rest, pr: [], f: [] };
+  const rows = ([head] as GuideRow[]).concat(b);
+  head.pr = [0].concat(pageEnds(rows, weight).slice(0, -1));
+  for (let k = 0, n = 0; k < b.length; k++) {
+    head.f!.push(n);
+    n += b[k]![0].length;
+  }
+  return { rows, weight };
+}
+
 /** Text pages kept by one guide. */
 const KEEP = 4;
+/** Pages of programmes kept by one guide (about 1000 programmes each): the rows on screen and those near. */
+const KEEP_PAGES = 32;
+/** How long a search keeps its programmes after the last one. */
+const SEARCH_IDLE = 60_000;
+/** What a search keeps beyond its window, so the next queries (later by the time typed) reuse it. */
+const SEARCH_SLACK = 2 * 3600;
 
-/** Programmes one search looks at, at most: a huge guide is searched in part rather than slowly. */
+/** Programmes one search keeps, at most: a huge guide is searched in part rather than slowly. */
 export const SEARCH_CAP = 300_000;
 /** Work between two checks of the pacer (which yields after 12 ms). */
 const STEP = 1024;
-
-/** Unique folded titles (each with a leading space), and per block the title id of each programme. */
-interface TitleIndex {
-  titles: string[];
-  ids: Int32Array[];
-}
 
 /** Channels that read one block with one shift, in list order. */
 interface Group {
@@ -94,29 +123,151 @@ interface Group {
   channelIds: string[];
 }
 
-export class CompactGuide implements Guide {
-  private readonly at = new Map<string, number>();
-  private index?: Promise<TitleIndex>;
-  private groups?: Group[];
-  /** v2: the first programme of each block, counted block by block. */
-  private firsts?: Int32Array;
-  private readonly pages = new Map<number, Promise<TextPage | undefined>>();
+/** What searches read while they come: per channel group, its programmes in the window (shifted), with title ids. */
+interface Found {
+  from: number;
+  to: number;
+  groups: Group[];
+  /** Where each group's programmes start in the arrays below; one more at the end. */
+  at: Int32Array;
+  starts: Int32Array;
+  ends: Int32Array;
+  ids: Int32Array;
+  /** Unique folded titles (each with a leading space), and as written. */
+  folded: string[];
+  titles: string[];
+}
 
-  /** `extra`: seconds added to every channel's shift (the user's guide shift). `text` reads a text page. */
+export class PagedGuide implements Guide {
+  private readonly ix: IdIndex;
+  private readonly blocks: Int32Array;
+  private readonly shifts: Int32Array;
+  private readonly pr: Int32Array;
+  private readonly f: Int32Array;
+  private readonly v: GuideHead['v'];
+  private readonly s?: number;
+  private readonly tp?: number[];
+  private readonly loaded = lru<number, GuideRow[]>(KEEP_PAGES);
+  private readonly reading = new Map<number, Promise<void>>();
+  private readonly texts = new Map<number, Promise<TextPage | undefined>>();
+  private found?: Promise<Found>;
+  private idle?: ReturnType<typeof setTimeout>;
+
+  /** `head` must have `pr` and `f` (PagedGuide.open finds them for a guide stored before them). `read` gives a
+   *  stored page; `extra`: seconds added to every channel's shift (the user's guide shift); `text` reads a text page. */
   constructor(
-    private readonly data: GuideData,
+    head: GuideHead,
+    private readonly read: (page: number) => Promise<GuideRow[] | undefined>,
     private readonly extra = 0,
     private readonly text?: (page: number) => Promise<TextPage | undefined>,
+    ix?: IdIndex,
   ) {
-    data.ids.forEach((id, i) => this.at.set(id, i));
+    this.ix = ix ?? IdIndex.now(head.ids);
+    this.blocks = Int32Array.from(head.blocks);
+    this.shifts = Int32Array.from(head.shifts);
+    this.pr = Int32Array.from(head.pr ?? [0]);
+    this.f = Int32Array.from(head.f ?? []);
+    this.v = head.v;
+    if (head.s !== undefined) this.s = head.s;
+    if (head.tp) this.tp = head.tp;
   }
 
-  private block(channelId: string): { b: GuideBlock; k: number; shift: number } | undefined {
-    const i = this.at.get(channelId);
-    if (i === undefined) return undefined;
-    const k = this.data.blocks[i]!;
-    const b = this.data.b[k];
-    return b ? { b, k, shift: (this.data.shifts[i] || 0) + this.extra } : undefined;
+  /** A guide from its stored pages, with where they start found by reading them once when it was stored without. */
+  static async open(
+    read: (page: number) => Promise<GuideRow[] | undefined>,
+    extra = 0,
+    text?: (page: number) => Promise<TextPage | undefined>,
+  ): Promise<PagedGuide | undefined> {
+    const first = await read(0);
+    const head = first?.[0] as GuideHead | undefined;
+    if (!head || Array.isArray(head)) return undefined;
+    const tick = pacer(new AbortController().signal);
+    // Its channels' index, then the head's ids leave memory with it.
+    const ix = await IdIndex.build(head.ids, tick);
+    if (!head.pr || !head.f) {
+      const pr: number[] = [],
+        f: number[] = [];
+      for (let i = 0, row = 0, n = 0; ; i++) {
+        await tick();
+        const rows = i ? await read(i) : first;
+        if (!rows || !rows.length) break;
+        pr.push(row);
+        for (const r of rows)
+          if (Array.isArray(r)) {
+            f.push(n);
+            n += r[0].length;
+          }
+        row += rows.length;
+      }
+      return new PagedGuide({ ...head, pr, f }, read, extra, text, ix);
+    }
+    return new PagedGuide(head, read, extra, text, ix);
+  }
+
+  /** A guide held in memory (tests, and a guide stored whole before guides were paged): one page, read already. */
+  static of(data: GuideData, extra = 0, text?: (page: number) => Promise<TextPage | undefined>): PagedGuide {
+    const { b, ...rest } = data;
+    const f: number[] = [];
+    for (let k = 0, n = 0; k < b.length; k++) {
+      f.push(n);
+      n += b[k]![0].length;
+    }
+    const rows = ([{ ...rest, pr: [0], f }] as GuideRow[]).concat(b);
+    const g = new PagedGuide(rows[0] as GuideHead, async (i) => (i ? undefined : rows), extra, text);
+    g.loaded.set(0, rows);
+    return g;
+  }
+
+  private pageOf(row: number): number {
+    const pr = this.pr;
+    let lo = 0,
+      hi = pr.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (pr[mid]! <= row) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo - 1;
+  }
+
+  /** The channel's block and shift; null when it has none, undefined while its page is not in memory. */
+  private block(channelId: string): { b: GuideBlock; k: number; shift: number } | null | undefined {
+    const i = this.ix.get(channelId);
+    if (i < 0) return null;
+    const k = this.blocks[i]!;
+    const p = this.pageOf(k + 1);
+    const rows = this.loaded.get(p);
+    if (!rows) return undefined;
+    const b = rows[k + 1 - this.pr[p]!];
+    return Array.isArray(b) ? { b, k, shift: (this.shifts[i] || 0) + this.extra } : null;
+  }
+
+  private page(p: number): Promise<void> {
+    if (this.loaded.get(p)) return Promise.resolve();
+    let r = this.reading.get(p);
+    if (!r) {
+      r = this.read(p).then(
+        (rows) => {
+          this.reading.delete(p);
+          // A page gone (a sync replaced the guide) stays unread: its programmes show as loading until the new guide.
+          if (rows) this.loaded.set(p, rows);
+        },
+        () => {
+          this.reading.delete(p);
+        },
+      );
+      this.reading.set(p, r);
+    }
+    return r;
+  }
+
+  async load(channelIds: readonly string[]): Promise<void> {
+    const want = new Set<number>();
+    for (const id of channelIds) {
+      const i = this.ix.get(id);
+      if (i >= 0) want.add(this.pageOf(this.blocks[i]! + 1));
+    }
+    await Promise.all(Array.from(want, (p) => this.page(p)));
   }
 
   private programme(b: GuideBlock, i: number, shift: number): Programme {
@@ -124,20 +275,19 @@ export class CompactGuide implements Guide {
   }
 
   async description(channelId: string, start: number): Promise<string | undefined> {
-    const x = this.block(channelId);
+    let x = this.block(channelId);
+    if (x === undefined) {
+      await this.load([channelId]);
+      x = this.block(channelId);
+    }
     if (!x) return undefined;
     const t = start - x.shift;
-    const i = CompactGuide.after(x.b[1], t);
+    const i = PagedGuide.after(x.b[1], t);
     if (x.b[0][i] !== t) return undefined;
     if (x.b[3]) return x.b[3][i] || undefined;
-    const tp = this.data.tp;
-    if (!tp || !tp.length || !this.text) return undefined;
-    if (!this.firsts) {
-      const f = new Int32Array(this.data.b.length);
-      for (let k = 1; k < f.length; k++) f[k] = f[k - 1]! + this.data.b[k - 1]![0].length;
-      this.firsts = f;
-    }
-    const n = this.firsts[x.k]! + i;
+    const tp = this.tp;
+    if (!tp || !tp.length || !this.text || this.v === 1) return undefined;
+    const n = this.f[x.k]! + i;
     // The last page that starts at or before programme n.
     let lo = 0,
       hi = tp.length;
@@ -147,25 +297,25 @@ export class CompactGuide implements Guide {
       else hi = mid;
     }
     const at = lo - 1;
-    let p = this.pages.get(at);
-    if (p) this.pages.delete(at);
+    let p = this.texts.get(at);
+    if (p) this.texts.delete(at);
     else {
       p = this.text(at).then(undefined, () => undefined);
       p.then((v) => {
-        if (!v) this.pages.delete(at);
+        if (!v) this.texts.delete(at);
       });
     }
-    this.pages.set(at, p);
-    if (this.pages.size > KEEP) this.pages.delete(this.pages.keys().next().value!);
+    this.texts.set(at, p);
+    if (this.texts.size > KEEP) this.texts.delete(this.texts.keys().next().value!);
     const page = await p;
     // A page of another sync (this guide was replaced meanwhile): no text rather than a wrong one.
-    if (!page || page[0] !== this.data.s) return undefined;
+    if (!page || page[0] !== this.s) return undefined;
     const ix = page[2][n - tp[at]!];
     return ix ? page[1][ix - 1] : undefined;
   }
 
   /** Index of the first programme that ends after `t`. */
-  private static after(ends: number[], t: number): number {
+  private static after(ends: ArrayLike<number>, t: number): number {
     let lo = 0,
       hi = ends.length;
     while (lo < hi) {
@@ -176,24 +326,26 @@ export class CompactGuide implements Guide {
     return lo;
   }
 
-  nowNext(channelId: string, at: number): [Programme | undefined, Programme | undefined] {
+  nowNext(channelId: string, at: number): [Programme | undefined, Programme | undefined] | undefined {
     const x = this.block(channelId);
+    if (x === undefined) return undefined;
     if (!x) return [undefined, undefined];
     const t = at - x.shift,
       b = x.b;
-    const i = CompactGuide.after(b[1], t);
+    const i = PagedGuide.after(b[1], t);
     if (i >= b[0].length) return [undefined, undefined];
     if (b[0][i]! <= t)
       return [this.programme(b, i, x.shift), i + 1 < b[0].length ? this.programme(b, i + 1, x.shift) : undefined];
     return [undefined, this.programme(b, i, x.shift)];
   }
 
-  window(channelId: string, from: number, to: number): Programme[] {
+  window(channelId: string, from: number, to: number): Programme[] | undefined {
     const x = this.block(channelId);
+    if (x === undefined) return undefined;
     if (!x) return [];
     const out: Programme[] = [];
     const b = x.b;
-    for (let i = CompactGuide.after(b[1], from - x.shift); i < b[0].length && b[0][i]! < to - x.shift; i++)
+    for (let i = PagedGuide.after(b[1], from - x.shift); i < b[0].length && b[0][i]! < to - x.shift; i++)
       out.push(this.programme(b, i, x.shift));
     return out;
   }
@@ -202,21 +354,30 @@ export class CompactGuide implements Guide {
     const q = foldText(text);
     if (q.replace(/ /g, '').length < 2 || limit <= 0) return [];
     const words = q.split(' ');
-    let idx: TitleIndex;
+    let f: Found;
     for (;;) {
-      try {
-        idx = await (this.index || (this.index = this.buildIndex(signal)));
-        break;
-      } catch (e) {
-        // A build aborted by another call is redone for this one.
-        if (!isAbort(e) || signal.aborted) throw e;
+      if (!this.found) {
+        const p = this.collect(from, to + SEARCH_SLACK);
+        this.found = p;
+        p.then(undefined, () => {
+          if (this.found === p) this.found = undefined;
+        });
       }
+      const p = this.found;
+      f = await raceAbort(p, signal);
+      if (f.from <= from && to <= f.to) break;
+      // Another window (time went on): read again.
+      if (this.found === p) this.found = undefined;
     }
+    clearTimeout(this.idle);
+    this.idle = setTimeout(() => {
+      this.found = undefined;
+    }, SEARCH_IDLE);
     const tick = pacer(signal);
-    const rank = new Int8Array(idx.titles.length);
+    const rank = new Int8Array(f.folded.length);
     const whole = ` ${q}`;
-    for (let i = 0; i < idx.titles.length; i++) {
-      const t = idx.titles[i]!;
+    for (let i = 0; i < f.folded.length; i++) {
+      const t = f.folded[i]!;
       let r = t === whole ? 0 : t.startsWith(whole) ? 1 : 2;
       for (let w = 0; r >= 0 && w < words.length; w++)
         if (t.indexOf(` ${words[w]}`) < 0) r = t.indexOf(words[w]!) < 0 ? -1 : 3;
@@ -228,19 +389,17 @@ export class CompactGuide implements Guide {
     const air = (p: Programme): number => (p.start <= from && from < p.end ? 0 : 1);
     const order = (a: GuideHit, b: GuideHit): number =>
       a.rank - b.rank || air(a.programme) - air(b.programme) || a.programme.start - b.programme.start;
-    let scanned = 0;
-    for (const g of this.channelGroups()) {
-      const b = this.data.b[g.block]!,
-        ids = idx.ids[g.block]!;
-      const end = to - g.shift;
-      for (let i = CompactGuide.after(b[1], from - g.shift); i < b[0].length && b[0][i]! < end; i++) {
-        if (scanned >= SEARCH_CAP) return kept;
-        if (!(++scanned % STEP)) await tick();
-        const r = rank[ids[i]!]!;
+    let n = 0;
+    for (let gi = 0; gi < f.groups.length; gi++) {
+      const g = f.groups[gi]!;
+      for (let i = f.at[gi]!; i < f.at[gi + 1]!; i++) {
+        if (!(++n % STEP)) await tick();
+        if (f.ends[i]! <= from || f.starts[i]! >= to) continue;
+        const r = rank[f.ids[i]!]!;
         if (r < 0) continue;
         const h: GuideHit = {
           channelIds: g.channelIds,
-          programme: this.programme(b, i, g.shift),
+          programme: { start: f.starts[i]!, end: f.ends[i]!, title: f.titles[f.ids[i]!]! },
           rank: r as GuideHit['rank'],
         };
         if (kept.length === limit && order(h, kept[limit - 1]!) >= 0) continue;
@@ -258,51 +417,78 @@ export class CompactGuide implements Guide {
     return kept;
   }
 
-  /** Folds each distinct title once. A build aborted half way is forgotten, so the next search builds again. */
-  private async buildIndex(signal: AbortSignal): Promise<TitleIndex> {
-    try {
-      const tick = pacer(signal);
-      const titles: string[] = [];
-      const seen = new Map<string, number>();
-      const ids: Int32Array[] = [];
-      let n = 0;
-      for (const b of this.data.b) {
-        const raw = b[2];
-        const out = new Int32Array(raw.length);
-        for (let i = 0; i < raw.length; i++) {
-          const t = raw[i]!;
-          let id = seen.get(t);
-          if (id === undefined) {
-            id = titles.length;
-            seen.set(t, id);
-            titles.push(` ${foldText(t)}`);
-          }
-          out[i] = id;
-          if (!(++n % STEP)) await tick();
-        }
-        ids.push(out);
-      }
-      return { titles, ids };
-    } catch (e) {
-      this.index = undefined;
-      throw e;
-    }
-  }
-
-  /** Channels grouped by (block, shift): one programme found once, with every channel that airs it. */
-  private channelGroups(): Group[] {
-    if (this.groups) return this.groups;
+  /** Reads the stored guide once (to the end, whoever asked: typing aborts each query) and keeps, per channel group,
+   *  the programmes overlapping [from, to), at most SEARCH_CAP, with each distinct title folded once. */
+  private async collect(from: number, to: number): Promise<Found> {
+    const tick = pacer(new AbortController().signal);
+    const first = await this.read(0);
+    const head = first?.[0] as GuideHead | undefined;
+    // Channels grouped by (block, shift): one programme found once, with every channel that airs it.
     const by = new Map<string, Group>();
-    const d = this.data;
-    d.ids.forEach((id, i) => {
-      const block = d.blocks[i]!;
-      if (!d.b[block]) return;
-      const shift = (d.shifts[i] || 0) + this.extra;
-      const k = `${block}|${shift}`;
-      const g = by.get(k);
-      if (g) g.channelIds.push(id);
-      else by.set(k, { block, shift, channelIds: [id] });
+    const groupsOf = new Map<number, Group[]>();
+    if (head && !Array.isArray(head))
+      head.ids.forEach((id, i) => {
+        const block = head.blocks[i]!;
+        const shift = (head.shifts[i] || 0) + this.extra;
+        const k = `${block}|${shift}`;
+        const g = by.get(k);
+        if (g) g.channelIds.push(id);
+        else {
+          const ng = { block, shift, channelIds: [id] };
+          by.set(k, ng);
+          const l = groupsOf.get(block);
+          if (l) l.push(ng);
+          else groupsOf.set(block, [ng]);
+        }
+      });
+    const groups = Array.from(by.values());
+    // Each group's programmes, block by block as the pages come, then put in group order.
+    const per = new Map<Group, number[]>();
+    const folded: string[] = [],
+      titles: string[] = [];
+    const seen = new Map<string, number>();
+    let kept = 0,
+      n = 0;
+    for (let p = 0, row = 0; kept < SEARCH_CAP; p++) {
+      const rows = p ? await this.read(p) : first;
+      if (!rows || !rows.length) break;
+      for (let r = 0; r < rows.length && kept < SEARCH_CAP; r++, row++) {
+        const b = rows[r]!;
+        if (!Array.isArray(b)) continue;
+        for (const g of groupsOf.get(row - 1) ?? []) {
+          const out = per.get(g) ?? [];
+          per.set(g, out);
+          for (let i = PagedGuide.after(b[1], from - g.shift); i < b[0].length && b[0][i]! < to - g.shift; i++) {
+            if (kept >= SEARCH_CAP) break;
+            if (!(++n % STEP)) await tick();
+            const t = b[2][i]!;
+            let id = seen.get(t);
+            if (id === undefined) {
+              id = titles.push(t) - 1;
+              folded.push(` ${foldText(t)}`);
+              seen.set(t, id);
+            }
+            out.push(b[0][i]! + g.shift, b[1][i]! + g.shift, id);
+            kept++;
+          }
+        }
+      }
+    }
+    const at = new Int32Array(groups.length + 1);
+    const starts = new Int32Array(kept),
+      ends = new Int32Array(kept),
+      ids = new Int32Array(kept);
+    let o = 0;
+    groups.forEach((g, gi) => {
+      at[gi] = o;
+      const l = per.get(g) ?? [];
+      for (let i = 0; i < l.length; i += 3) {
+        starts[o] = l[i]!;
+        ends[o] = l[i + 1]!;
+        ids[o++] = l[i + 2]!;
+      }
     });
-    return (this.groups = Array.from(by.values()));
+    at[groups.length] = o;
+    return { from, to, groups, at, starts, ends, ids, folded, titles };
   }
 }

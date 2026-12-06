@@ -2,7 +2,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { channelLabel } from '../src/core/match';
 import { foldText } from '../src/core/util';
-import { CompactGuide, SEARCH_CAP } from '../src/xmltv/guide';
+import { pageEnds } from '../src/core/store';
+import { guideRows, PagedGuide, SEARCH_CAP } from '../src/xmltv/guide';
+import type { GuideRow } from '../src/xmltv/guide';
 import type { GuideData } from '../src/xmltv/guide';
 
 const signal = (): AbortSignal => new AbortController().signal;
@@ -50,8 +52,8 @@ describe('Guide.search', () => {
   });
 
   const NOW = 10_000;
-  const guide = (extra = 0): CompactGuide =>
-    new CompactGuide(
+  const guide = (extra = 0): PagedGuide =>
+    PagedGuide.of(
       {
         v: 1,
         ids: ['a', 'b', 'c', 'd'],
@@ -98,7 +100,7 @@ describe('Guide.search', () => {
     expect(quiz.map((h) => [h.channelIds, h.programme.start])).toEqual([[['d'], 9_600]]);
     const g = guide(1800);
     const shifted = await g.search('quiz', NOW, NOW + 3600, 10, signal());
-    expect(shifted[0]!.programme).toEqual(g.window('d', NOW, NOW + 3600)[0]);
+    expect(shifted[0]!.programme).toEqual(g.window('d', NOW, NOW + 3600)![0]);
     expect(shifted[0]!.programme.start).toBe(11_400);
   });
 
@@ -114,7 +116,7 @@ describe('Guide.search', () => {
     expect((await guide().search('telé-giornale', NOW, NOW + 86_400, 10, signal()))[0]?.programme.title).toBe(
       'Telegiornale',
     );
-    const ru = new CompactGuide({ v: 1, ids: ['r'], blocks: [0], shifts: [0], b: [block([[0, 100, 'Новости дня']])] });
+    const ru = PagedGuide.of({ v: 1, ids: ['r'], blocks: [0], shifts: [0], b: [block([[0, 100, 'Новости дня']])] });
     expect((await ru.search('новости', 0, 100, 10, signal()))[0]?.rank).toBe(1);
   });
 
@@ -125,7 +127,7 @@ describe('Guide.search', () => {
   });
 
   /** `blocks` channels with `per` programmes each from t = 0, 60 s apart: 'Chan <k>' first, then 'Match' every 7th. */
-  const big = (blocks: number, per: number): CompactGuide => {
+  const big = (blocks: number, per: number): PagedGuide => {
     const b: Block[] = [];
     for (let k = 0; k < blocks; k++) {
       const starts: number[] = [],
@@ -141,7 +143,7 @@ describe('Guide.search', () => {
       b.push([starts, ends, titles, desc]);
     }
     const ids = b.map((_x, i) => `ch${i}`);
-    return new CompactGuide({ v: 1, ids, blocks: ids.map((_x, i) => i), shifts: ids.map(() => 0), b });
+    return PagedGuide.of({ v: 1, ids, blocks: ids.map((_x, i) => i), shifts: ids.map(() => 0), b });
   };
 
   it(`scans at most ${SEARCH_CAP} programmes and returns what it found`, async () => {
@@ -151,14 +153,14 @@ describe('Guide.search', () => {
     expect(await g.search('match', 0, 1e9, 10, signal())).toHaveLength(10);
   });
 
-  it('an abort during the build or the scan rejects with AbortError; the next search builds again', async () => {
+  it('an abort during the read or the scan rejects with AbortError; the next search uses the same read', async () => {
     const g = big(200, 1000);
     const c = new AbortController();
     const p = g.search('match', 0, 1e9, 10, c.signal);
     c.abort();
     await expect(p).rejects.toMatchObject({ name: 'AbortError' });
     expect((await g.search('match', 0, 1e9, 10, signal())).length).toBe(10);
-    // The index is built now: abort the scan.
+    // The guide is read now: abort the scan.
     const d = new AbortController();
     const q = g.search('show', 0, 1e9, 10, d.signal);
     d.abort();
@@ -188,7 +190,63 @@ describe('Guide.search', () => {
       return real(fn, ms);
     }) as typeof setTimeout);
     await g.search('match', 0, 1e9, 10, signal());
-    // Building the title index, then scanning: 200 000 programmes each.
+    // Reading the guide, then scanning: 200 000 programmes each.
     expect(yields).toBeGreaterThanOrEqual(2 * Math.floor(200_000 / 1024));
+  });
+});
+
+describe('paged guide', () => {
+  /** 100 channels of 500 programmes each (about 50 pages), stored as the sync stores them. */
+  const stored = (legacy = false) => {
+    const b: Block[] = [];
+    for (let k = 0; k < 100; k++) {
+      const st = Array.from({ length: 500 }, (_x, i) => i * 60);
+      b.push([st, st.map((t) => t + 60), st.map((_t, i) => `K${k} P${i}`)]);
+    }
+    const ids = b.map((_x, i) => `ch${i}`);
+    const { rows, weight } = guideRows({ v: 2, ids, blocks: ids.map((_x, i) => i), shifts: ids.map(() => 0), b });
+    if (legacy) {
+      const h = rows[0] as Exclude<GuideRow, Block>;
+      delete h.pr;
+      delete h.f;
+    }
+    const pages: GuideRow[][] = [];
+    let at = 0;
+    for (const end of pageEnds(rows, weight)) {
+      pages.push(rows.slice(at, end));
+      at = end;
+    }
+    const reads: number[] = [];
+    return { pages, reads, read: async (i: number) => (reads.push(i), pages[i]) };
+  };
+
+  it('reads only the pages of the channels asked for, and keeps 32', async () => {
+    const s = stored();
+    expect(s.pages.length).toBeGreaterThan(33);
+    const g = (await PagedGuide.open(s.read))!;
+    expect(s.reads).toEqual([0]);
+    expect(g.nowNext('ch30', 90)).toBeUndefined();
+    expect(g.window('ch30', 0, 120)).toBeUndefined();
+    // A channel the guide has not: answered at once.
+    expect(g.nowNext('nope', 90)).toEqual([undefined, undefined]);
+    s.reads.length = 0;
+    await g.load(['ch30']);
+    expect(s.reads).toHaveLength(1);
+    expect(g.nowNext('ch30', 90)![0]).toEqual({ start: 60, end: 120, title: 'K30 P1' });
+    expect(g.window('ch30', 0, 120)!.map((p) => p.title)).toEqual(['K30 P0', 'K30 P1']);
+    // A page holds two channels: reading every page leaves the last 32 in memory.
+    for (let k = 0; k < 100; k += 2) await g.load([`ch${k}`]);
+    expect(g.nowNext('ch98', 90)).toBeDefined();
+    expect(g.nowNext('ch36', 90)).toBeDefined();
+    expect(g.nowNext('ch34', 90)).toBeUndefined();
+    expect((await g.search('k0 p1', 0, 1e9, 1, signal()))[0]?.programme.title).toBe('K0 P1');
+  });
+
+  it('a guide stored before page starts were kept finds them by reading its pages once', async () => {
+    const s = stored(true);
+    const g = (await PagedGuide.open(s.read))!;
+    expect(s.reads.length).toBe(s.pages.length + 1);
+    await g.load(['ch99']);
+    expect(g.nowNext('ch99', 30)![0]?.title).toBe('K99 P0');
   });
 });

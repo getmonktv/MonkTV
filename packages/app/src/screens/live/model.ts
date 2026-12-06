@@ -1,16 +1,25 @@
 // Live TV, pure parts: the rail (Favourites, Recent, then each source and its groups in the user's order), the rows of
 // a rail entry, channel numbers and number entry, channel and category matching, and the now/next batcher that reads
-// the guide only for mounted rows after a short rest.
+// the guide only for mounted rows after a short rest. No list of channels is in memory: a source's ChannelList keeps
+// counts and runs of its categories, and a list of rows (Rows) reads the channels it shows page by page.
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import { channelLabel, foldText, type Channel, type Guide, type Programme, type Source } from '@monktv/sources';
+import {
+  channelLabel,
+  foldText,
+  type Channel,
+  type ChannelList,
+  type Guide,
+  type Programme,
+  type Source,
+} from '@monktv/sources';
 import { groupHidden, groupShut, orderNames, type GroupPrefs, type OpenGroups } from '../../state/settings';
 import type { ProgrammeResult } from '../search/model';
 
 /** One source's channels and guide, as loaded for Live, the Guide and Search. */
 export interface SourceLive {
   source: Source;
-  /** In the provider's order, adult channels and hidden groups included. */
-  channels: readonly Channel[];
+  /** In the provider's order, adult channels and hidden groups included: counts in memory, channels in storage. */
+  list: ChannelList;
   /** Undefined while it loads; null when the source has none or it failed. */
   guide?: Guide | null;
 }
@@ -22,6 +31,8 @@ export interface LiveRow {
   channel: Channel;
   /** The provider's number, else the position in the source's whole list (1-based). */
   num: number;
+  /** Its position in the source's list. */
+  pos: number;
 }
 
 /** 'search' is Live's own entry on wide screens (channels and the guide), never in `buildRail`. */
@@ -52,54 +63,306 @@ const NO_GROUPS: Groups = {};
 const NO_OPEN: OpenGroups = {};
 
 export const liveKey = (sourceId: string, channelId: string): string => `live:${sourceId}:${channelId}`;
+/** A channel key's source id and channel id. */
+export function keyParts(key: string): { sourceId: string; id: string } | undefined {
+  const i = key.indexOf(':', 5);
+  return key.startsWith('live:') && i > 5 ? { sourceId: key.slice(5, i), id: key.slice(i + 1) } : undefined;
+}
 
-/** Every row of every source, numbered; adult channels unless shown, the groups the user hid and the locked groups not
- *  opened this session are left out (`shut` counts the last ones' channels by source and group). Numbers stay the
- *  provider's, so a number always reaches the same channel and never a hidden one. */
-export function allRows(
+/** The positions of the channels the user keeps (Favourites, Recent) in their source's list: found once per list
+ *  (an index, no page read), so these lists and their counts need no channel in memory. −1: no longer in the list. */
+export const known = new Map<string, number>();
+
+const made = new WeakMap<Channel, LiveRow>();
+/** The row of a channel read from its source's list (one object per channel read). */
+export function liveRow(source: Source, channel: Channel): LiveRow {
+  let r = made.get(channel);
+  if (!r || r.source !== source) {
+    const key = liveKey(source.entry.id, channel.id);
+    const pos = channel.pos ?? known.get(key) ?? -1;
+    r = { key, source, channel, num: channel.number ?? pos + 1, pos };
+    made.set(channel, r);
+  }
+  return r;
+}
+
+/** Where a source's channel is in its list: as read, else as found for the channels the user keeps. */
+const posOf = (sourceId: string, c: Channel): number => c.pos ?? known.get(liveKey(sourceId, c.id)) ?? -1;
+
+/** A list of rows read on demand: what TV, the player's list and CH± walk. A row whose page is not in memory is
+ *  undefined (a placeholder shows) until `get` read it. */
+export interface Rows {
+  readonly length: number;
+  /** The row at `i` when its page is in memory. */
+  at(i: number): LiveRow | undefined;
+  /** Reads the row at `i`. */
+  get(i: number): Promise<LiveRow | undefined>;
+  /** The source and position at `i`, without reading. */
+  where(i: number): { d: SourceLive; pos: number } | undefined;
+  /** Where the channel at `pos` of source `sourceId` is in this list, −1 when not. */
+  indexAt(sourceId: string, pos: number): number;
+  /** Where a source's channel is in this list (by its position), −1 when not. */
+  indexOf(sourceId: string, channel: Channel): number;
+  /** The provider tag every row has ("IT" on an all-Italian list): then no row shows it. */
+  readonly tag: string | undefined;
+  /** A row keeps catch-up. */
+  readonly catchup: boolean;
+}
+
+abstract class BaseRows implements Rows {
+  abstract readonly length: number;
+  abstract readonly tag: string | undefined;
+  abstract readonly catchup: boolean;
+  abstract where(i: number): { d: SourceLive; pos: number } | undefined;
+  abstract indexAt(sourceId: string, pos: number): number;
+  at(i: number): LiveRow | undefined {
+    const w = this.where(i);
+    const c = w ? w.d.list.peek(w.pos) : undefined;
+    return c && w ? liveRow(w.d.source, c) : undefined;
+  }
+  async get(i: number): Promise<LiveRow | undefined> {
+    const w = this.where(i);
+    const c = w ? await w.d.list.read(w.pos) : undefined;
+    return c && w ? liveRow(w.d.source, c) : undefined;
+  }
+  indexOf(sourceId: string, channel: Channel): number {
+    const i = this.indexAt(sourceId, posOf(sourceId, channel));
+    // A position of another list (a sync moved the channels): not this channel.
+    const r = i >= 0 ? this.at(i) : undefined;
+    return r && r.channel.id !== channel.id ? -1 : i;
+  }
+}
+
+/** Positions of one source by runs: [start, length] pairs in order. */
+class RunRows extends BaseRows {
+  readonly length: number;
+  /** Rows before each run. */
+  private readonly before: Int32Array;
+  constructor(
+    private readonly d: SourceLive,
+    private readonly runs: Int32Array,
+    readonly tag: string | undefined,
+    readonly catchup: boolean,
+  ) {
+    super();
+    this.before = new Int32Array(runs.length / 2);
+    let n = 0;
+    for (let k = 0; k < runs.length; k += 2) {
+      this.before[k / 2] = n;
+      n += runs[k + 1]!;
+    }
+    this.length = n;
+  }
+  where(i: number): { d: SourceLive; pos: number } | undefined {
+    if (i < 0 || i >= this.length) return undefined;
+    const b = this.before;
+    let lo = 0,
+      hi = b.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (b[mid]! <= i) lo = mid + 1;
+      else hi = mid;
+    }
+    const k = lo - 1;
+    return { d: this.d, pos: this.runs[k * 2]! + i - b[k]! };
+  }
+  indexAt(sourceId: string, pos: number): number {
+    if (sourceId !== this.d.source.entry.id || pos < 0) return -1;
+    const r = this.runs;
+    let lo = 0,
+      hi = r.length / 2;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (r[mid * 2]! <= pos) lo = mid + 1;
+      else hi = mid;
+    }
+    const k = lo - 1;
+    return k >= 0 && pos < r[k * 2]! + r[k * 2 + 1]! ? this.before[k]! + pos - r[k * 2]! : -1;
+  }
+}
+
+/** Rows given one by one (Favourites, Recent, results). */
+class ItemRows extends BaseRows {
+  constructor(
+    private readonly items: ReadonlyArray<{ d: SourceLive; pos: number }>,
+    readonly tag: string | undefined,
+  ) {
+    super();
+  }
+  get length(): number {
+    return this.items.length;
+  }
+  get catchup(): boolean {
+    return this.items.some((x, i) => {
+      const r = this.at(i);
+      return r ? (r.channel.catchupDays ?? 0) > 0 : x.d.list.buckets.catchup[x.d.list.bucketAt(x.pos)]! > 0;
+    });
+  }
+  where(i: number): { d: SourceLive; pos: number } | undefined {
+    return this.items[i];
+  }
+  indexAt(sourceId: string, pos: number): number {
+    return this.items.findIndex((x) => x.pos === pos && x.d.source.entry.id === sourceId);
+  }
+}
+
+export const NO_ROWS: Rows = new ItemRows([], undefined);
+/** The data of a virtual list over `n` rows: their positions (a cell reads its row by position; LegendList needs an
+ *  item for each). Small numbers: no object per row. */
+export const slots = (n: number): number[] => Array.from({ length: n }, (_x, i) => i);
+/** Rows of channels already read (Search's results, tests). */
+export function rowsOf(rows: readonly LiveRow[]): Rows {
+  const by = new Map<Source, SourceLive>();
+  const items = rows.map((r) => {
+    let d = by.get(r.source);
+    if (!d) {
+      d = { source: r.source, list: holding(rows.filter((x) => x.source === r.source)) };
+      by.set(r.source, d);
+    }
+    return { d, pos: r.pos };
+  });
+  return new ItemRows(items, commonTag(rows.map((r) => r.channel.name)));
+}
+/** A stand-in list that holds rows already read. */
+function holding(rows: readonly LiveRow[]): ChannelList {
+  const at = new Map(rows.map((r) => [r.pos, r.channel]));
+  const none = new Int32Array(0);
+  return {
+    count: 0,
+    groups: [],
+    buckets: { count: none, catchup: none, first: none, tag: [] },
+    runs: none,
+    bucketAt: () => 0,
+    withNumber: (n) => rows.filter((r) => r.num === n).map((r) => r.pos),
+    peek: (pos) => at.get(pos),
+    read: async (pos) => at.get(pos),
+    find: async (ids) => ids.map((id) => rows.find((r) => r.channel.id === id)?.pos ?? -1),
+    search: async () => [],
+  };
+}
+
+/** Per source: which buckets (ChannelList.buckets) show, under the user's rules. */
+interface Shown {
+  d: SourceLive;
+  /** 1 a bucket that shows. */
+  show: Uint8Array;
+  /** Channels shown. */
+  count: number;
+  /** Locked groups still shut, with their channels (adult ones only when shown). */
+  shut?: Map<string, number>;
+}
+
+/** What shows of every source: adult channels unless shown, the groups the user hid and the locked groups not opened
+ *  this session are left out (`shut` counts the last ones' channels). Numbers stay the provider's, so a number always
+ *  reaches the same channel and never a hidden one. */
+export interface LiveIndex {
+  sources: readonly SourceLive[];
+  of: ReadonlyMap<string, Shown>;
+  /** Channels shown in every source. */
+  count: number;
+}
+
+export function liveIndex(
   data: readonly SourceLive[],
   showAdult: boolean,
   groups: Groups = NO_GROUPS,
   open: OpenGroups = NO_OPEN,
-): {
-  rows: LiveRow[];
-  bySource: Map<string, LiveRow[]>;
-  byKey: Map<string, LiveRow>;
-  shut: Map<string, Map<string, number>>;
-} {
-  const rows: LiveRow[] = [];
-  const bySource = new Map<string, LiveRow[]>();
-  const byKey = new Map<string, LiveRow>();
-  const shut = new Map<string, Map<string, number>>();
+): LiveIndex {
+  const of = new Map<string, Shown>();
+  let total = 0;
   for (const d of data) {
     const sid = d.source.entry.id;
     const prefs = groups[sid];
     const opened = open[sid];
-    const mine: LiveRow[] = [];
-    let locked: Map<string, number> | undefined;
-    for (let i = 0; i < d.channels.length; i++) {
-      const channel = d.channels[i]!;
-      if ((channel.adult && !showAdult) || groupHidden(channel.group, prefs)) continue;
-      if (groupShut(channel.group, prefs, opened)) {
-        if (!locked) shut.set(sid, (locked = new Map()));
-        locked.set(channel.group!, (locked.get(channel.group!) ?? 0) + 1);
-        continue;
+    const { count } = d.list.buckets;
+    const show = new Uint8Array(count.length);
+    let n = 0;
+    let shut: Map<string, number> | undefined;
+    d.list.groups.forEach((name, gi) => {
+      const group = name || undefined;
+      if (groupHidden(group, prefs)) return;
+      const c = count[gi * 2]! + (showAdult ? count[gi * 2 + 1]! : 0);
+      if (groupShut(group, prefs, opened)) {
+        if (c) (shut ??= new Map()).set(name, c);
+        return;
       }
-      const row: LiveRow = { key: liveKey(sid, channel.id), source: d.source, channel, num: channel.number ?? i + 1 };
-      mine.push(row);
-      rows.push(row);
-      byKey.set(row.key, row);
-    }
-    bySource.set(sid, mine);
+      show[gi * 2] = 1;
+      if (showAdult) show[gi * 2 + 1] = 1;
+      n += c;
+    });
+    of.set(sid, shut ? { d, show, count: n, shut } : { d, show, count: n });
+    total += n;
   }
-  return { rows, bySource, byKey, shut };
+  return { sources: data, of, count: total };
+}
+
+/** Whether the channel at `pos` of source `sid` shows. */
+export function shows(idx: LiveIndex, sid: string, pos: number): boolean {
+  const s = idx.of.get(sid);
+  return !!s && pos >= 0 && pos < s.d.list.count && s.show[s.d.list.bucketAt(pos)] === 1;
+}
+
+/** The common tag of the buckets given (undefined when they differ or one has none). */
+function bucketTag(list: ChannelList, buckets: readonly number[]): string | undefined {
+  let tag: string | undefined;
+  for (const b of buckets) {
+    if (!list.buckets.count[b]) continue;
+    const t = list.buckets.tag[b];
+    if (!t || (tag !== undefined && t !== tag)) return undefined;
+    tag = t;
+  }
+  return tag;
+}
+
+/** The rows of one source whose bucket passes `pick`, as runs. */
+function sourceRows(s: Shown, pick: (b: number) => boolean): Rows {
+  const r = s.d.list.runs;
+  const out: number[] = [];
+  const used = new Set<number>();
+  for (let k = 0, at = 0; k < r.length; k += 2) {
+    const b = r[k]!,
+      len = r[k + 1]!;
+    if (s.show[b] && pick(b)) {
+      used.add(b);
+      const n = out.length;
+      if (n && out[n - 2]! + out[n - 1]! === at) out[n - 1]! += len;
+      else out.push(at, len);
+    }
+    at += len;
+  }
+  const b = Array.from(used);
+  return new RunRows(
+    s.d,
+    Int32Array.from(out),
+    bucketTag(s.d.list, b),
+    b.some((x) => s.d.list.buckets.catchup[x]! > 0),
+  );
+}
+
+/** A source's channels shown (All channels). */
+export function allOf(idx: LiveIndex, sid: string): Rows {
+  const s = idx.of.get(sid);
+  return s ? sourceRows(s, () => true) : NO_ROWS;
+}
+
+/** Keys of channels the user keeps that show, with where they are, in the order given. */
+function keptRows(idx: LiveIndex, keys: readonly string[], names?: (key: string) => string | undefined): Rows {
+  const items: Array<{ d: SourceLive; pos: number }> = [];
+  const shown: string[] = [];
+  for (const k of keys) {
+    const p = keyParts(k);
+    const pos = known.get(k);
+    if (!p || pos === undefined || !shows(idx, p.sourceId, pos)) continue;
+    items.push({ d: idx.of.get(p.sourceId)!.d, pos });
+    shown.push(names?.(k) ?? '');
+  }
+  return new ItemRows(items, commonTag(shown));
 }
 
 /** Favourites and Recent (only when they have channels), then each source with its groups in the user's order. Locked
  *  groups still shut are listed only `withShut` (TV's categories, where the PIN opens them). */
 export function buildRail(
-  data: readonly SourceLive[],
-  all: ReturnType<typeof allRows>,
+  idx: LiveIndex,
   favs: readonly string[],
   recent: readonly string[],
   l: RailLabels,
@@ -107,41 +370,46 @@ export function buildRail(
   withShut = false,
 ): RailEntry[] {
   const out: RailEntry[] = [];
-  const known = (keys: readonly string[]): number => keys.filter((k) => all.byKey.has(k)).length;
-  const nf = known(favs),
-    nr = known(recent);
+  const nf = keptRows(idx, favs).length,
+    nr = keptRows(idx, recent).length;
   if (nf) out.push({ id: 'fav', kind: 'fav', label: l.favourites, count: nf });
   if (nr) out.push({ id: 'recent', kind: 'recent', label: l.recent, count: nr });
-  const many = data.filter((d) => (all.bySource.get(d.source.entry.id) ?? []).length > 0).length > 1;
-  for (const d of data) {
+  const many = idx.sources.filter((d) => (idx.of.get(d.source.entry.id)?.count ?? 0) > 0).length > 1;
+  for (const d of idx.sources) {
     const sid = d.source.entry.id;
-    const rows = all.bySource.get(sid) ?? [];
-    const shut = withShut ? all.shut.get(sid) : undefined;
-    if (!rows.length && !shut) continue;
-    if (rows.length)
+    const s = idx.of.get(sid)!;
+    const shut = withShut ? s.shut : undefined;
+    if (!s.count && !shut) continue;
+    if (s.count)
       out.push({
         id: `all:${sid}`,
         kind: 'all',
         label: many ? d.source.entry.name : l.all,
-        count: rows.length,
+        count: s.count,
         sourceId: sid,
       });
-    const counts = new Map<string, number>();
-    for (const r of rows) if (r.channel.group) counts.set(r.channel.group, (counts.get(r.channel.group) ?? 0) + 1);
-    let names = Array.from(counts.keys());
-    if (shut) {
-      // In the provider's order, with the shut ones where they are.
-      for (const [g, n] of shut) counts.set(g, n);
-      const seen = new Set<string>();
-      names = [];
-      for (const c of d.channels)
-        if (c.group && counts.has(c.group) && !seen.has(c.group)) {
-          seen.add(c.group);
-          names.push(c.group);
-        }
-    }
+    const { count, first } = d.list.buckets;
+    // Groups by their first channel shown; with shut ones, by their first channel of all (the provider's order).
+    const listed: Array<{ name: string; n: number; at: number }> = [];
+    d.list.groups.forEach((name, gi) => {
+      if (!name) return;
+      const n = s.show[gi * 2]
+        ? count[gi * 2]! + (s.show[gi * 2 + 1] ? count[gi * 2 + 1]! : 0)
+        : (shut?.get(name) ?? 0);
+      if (!n) return;
+      const firsts = shut
+        ? [first[gi * 2]!, first[gi * 2 + 1]!]
+        : [s.show[gi * 2] && count[gi * 2] ? first[gi * 2]! : -1, s.show[gi * 2 + 1] ? first[gi * 2 + 1]! : -1];
+      const at = Math.min(...firsts.filter((x) => x >= 0));
+      listed.push({ name, n, at });
+    });
+    listed.sort((a, b) => a.at - b.at);
+    const counts = new Map(listed.map((x) => [x.name, x.n]));
     const locked = groups[sid]?.locked ?? [];
-    for (const group of orderNames(names, groups[sid]?.order)) {
+    for (const group of orderNames(
+      listed.map((x) => x.name),
+      groups[sid]?.order,
+    )) {
       const e: RailEntry = {
         id: `g:${sid}:${group}`,
         kind: 'group',
@@ -158,40 +426,60 @@ export function buildRail(
   return out;
 }
 
-/** The rows a rail entry lists, in the order the user sees them (also the order CH± walks). */
+/** The rows a rail entry lists, in the order the user sees them (also the order CH± walks). `names`: the name each
+ *  kept channel was saved with (Favourites, Recent), for their common tag. */
 export function rowsFor(
   entry: RailEntry | undefined,
-  all: ReturnType<typeof allRows>,
+  idx: LiveIndex,
   favs: readonly string[],
   recent: readonly string[],
-): LiveRow[] {
-  if (!entry) return [];
-  const pick = (keys: readonly string[]): LiveRow[] =>
-    keys.map((k) => all.byKey.get(k)).filter((r): r is LiveRow => !!r);
-  if (entry.kind === 'fav') return pick(favs);
-  if (entry.kind === 'recent') return pick(recent);
-  const rows = all.bySource.get(entry.sourceId ?? '') ?? [];
-  return entry.kind === 'all' ? rows : rows.filter((r) => r.channel.group === entry.group);
+  names?: (key: string) => string | undefined,
+): Rows {
+  if (!entry) return NO_ROWS;
+  if (entry.kind === 'fav') return keptRows(idx, favs, names);
+  if (entry.kind === 'recent') return keptRows(idx, recent, names);
+  const s = idx.of.get(entry.sourceId ?? '');
+  if (!s) return NO_ROWS;
+  if (entry.kind === 'all') return sourceRows(s, () => true);
+  const gi = s.d.list.groups.indexOf(entry.group ?? '');
+  return gi > 0 ? sourceRows(s, (b) => b >> 1 === gi) : NO_ROWS;
 }
 
-/** The row with this number: in the list shown first, then in its source, then in any source. */
+/** The channel with this number: in the list shown first, then in its source, then in any source. */
 export function findByNumber(
   n: number,
-  shown: readonly LiveRow[],
-  all: ReturnType<typeof allRows>,
+  shown: Rows,
+  idx: LiveIndex,
   sourceId: string | undefined,
-): LiveRow | undefined {
-  const hit = (rows: readonly LiveRow[] | undefined): LiveRow | undefined => rows?.find((r) => r.num === n);
-  return hit(shown) ?? (sourceId ? hit(all.bySource.get(sourceId)) : undefined) ?? hit(all.rows);
+): { d: SourceLive; pos: number } | undefined {
+  let best = -1;
+  for (const d of idx.sources)
+    for (const pos of d.list.withNumber(n)) {
+      const i = shown.indexAt(d.source.entry.id, pos);
+      if (i >= 0 && (best < 0 || i < best)) best = i;
+    }
+  if (best >= 0) return shown.where(best);
+  const first = (d: SourceLive | undefined): { d: SourceLive; pos: number } | undefined => {
+    if (!d) return undefined;
+    const pos = d.list.withNumber(n).find((p) => shows(idx, d.source.entry.id, p));
+    return pos === undefined ? undefined : { d, pos };
+  };
+  const mine = sourceId ? first(idx.of.get(sourceId)?.d) : undefined;
+  if (mine) return mine;
+  for (const d of idx.sources) {
+    const hit = first(d);
+    if (hit) return hit;
+  }
+  return undefined;
 }
 
 // ── Names ──
 
-/** The provider tag every row has ("IT" on an all-Italian list): then no row shows it. */
-export function commonTag(rows: readonly LiveRow[]): string | undefined {
-  const tag = rows.length ? channelLabel(rows[0]!.channel).tag : undefined;
+/** The provider tag every name has ("IT" on an all-Italian list): then no row shows it. */
+export function commonTag(names: readonly string[]): string | undefined {
+  const tag = names.length ? channelLabel(names[0]!).tag : undefined;
   if (!tag) return undefined;
-  for (const r of rows) if (channelLabel(r.channel).tag !== tag) return undefined;
+  for (const n of names) if (channelLabel(n).tag !== tag) return undefined;
   return tag;
 }
 
@@ -213,49 +501,34 @@ export function monogram(name: string): string {
 
 // ── Matching ──
 
-/** Folded name and label name of a channel, with a leading space (a word starts after a space). Cached per channel. */
-const keys = new WeakMap<Channel, { name: string; label: string }>();
-function keysOf(c: Channel): { name: string; label: string } {
-  let k = keys.get(c);
-  if (!k) keys.set(c, (k = { name: ` ${foldText(c.name)}`, label: ` ${foldText(channelLabel(c).name)}` }));
-  return k;
-}
-
-/** How well a row matches `q` (folded): 0 its number, 1 its name, 2 its name starts with it, 3 each word starts a word
- *  of the name, 4 the name has each word; -1 no match. The raw name and the name without the provider tag both count. */
-function rankChannel(row: LiveRow, q: string, num?: number): number {
-  if (num !== undefined && row.num === num) return 0;
-  const k = keysOf(row.channel);
-  const sq = ` ${q}`;
-  if (k.name === sq || k.label === sq) return 1;
-  if (k.name.indexOf(sq) === 0 || k.label.indexOf(sq) === 0) return 2;
-  const words = q.split(' ');
-  let starts = true;
-  for (const w of words) {
-    if (k.name.indexOf(w) < 0) return -1;
-    if (starts && k.name.indexOf(` ${w}`) < 0) starts = false;
-  }
-  return starts ? 3 : 4;
-}
-
 export interface ChannelMatch {
   row: LiveRow;
   rank: number;
 }
 
-/** The rows that match `query`, best first, in list order inside a rank. */
-export function matchChannels(rows: readonly LiveRow[], query: string, limit = rows.length): ChannelMatch[] {
-  const q = foldText(query);
-  if (!q || limit <= 0) return [];
-  const num = /^\d+$/.test(q) ? Number(q) : undefined;
-  const buckets: ChannelMatch[][] = [[], [], [], [], []];
-  for (const row of rows) {
-    const rank = rankChannel(row, q, num);
-    if (rank < 0) continue;
-    const b = buckets[rank]!;
-    if (b.length < limit) b.push({ row, rank });
-  }
-  return buckets[0]!.concat(buckets[1]!, buckets[2]!, buckets[3]!, buckets[4]!).slice(0, limit);
+/** The channels shown whose number or name matches `query` (ChannelList.search's ranks), best first, in the sources'
+ *  order and list order inside a rank, at most `limit`. Reads the stored lists with pauses. */
+export async function searchChannels(
+  idx: LiveIndex,
+  query: string,
+  limit: number,
+  signal: AbortSignal,
+): Promise<ChannelMatch[]> {
+  if (!foldText(query) || limit <= 0) return [];
+  const per = await Promise.all(
+    idx.sources.map(async (d) => {
+      const sid = d.source.entry.id;
+      const found = await d.list.search(query, limit, (pos) => shows(idx, sid, pos), signal);
+      return found.map((m) => ({ row: liveRow(d.source, m.channel), rank: m.rank }));
+    }),
+  );
+  const all: ChannelMatch[] = ([] as ChannelMatch[]).concat(...per);
+  // Stable: the sources' order, then list order, inside a rank.
+  return all
+    .map((m, i) => ({ m, i }))
+    .sort((a, b) => a.m.rank - b.m.rank || a.i - b.i)
+    .slice(0, limit)
+    .map((x) => x.m);
 }
 
 /** A word of flags, emoji or symbols ("🇮🇹", "★"): a label's decoration, not its start. */
@@ -405,10 +678,13 @@ export interface EpgBatcher {
   dispose(): void;
 }
 
+/** 'loading' also while the channel's programmes are not read yet (Guide.load). */
 export function nowNextOf(guide: Guide | null | undefined, channelId: string, at: number): NowNext {
   if (guide === undefined) return 'loading';
   if (!guide) return null;
-  const [now, next] = guide.nowNext(channelId, at);
+  const nn = guide.nowNext(channelId, at);
+  if (!nn) return 'loading';
+  const [now, next] = nn;
   if (!now && !next) return null;
   const out: { now?: Programme; next?: Programme } = {};
   // Between two programmes nowNext gives only the next one: it is shown as the one to come.
@@ -424,6 +700,9 @@ const sameNN = (a: NowNext | undefined, b: NowNext): boolean =>
   a === b ||
   (!!a && typeof a === 'object' && !!b && typeof b === 'object' && sameProg(a.now, b.now) && sameProg(a.next, b.next));
 
+/** Unmounted rows whose line the batcher keeps. */
+const KEPT_AWAY = 100;
+
 export function createEpgBatcher(
   guideOf: (sourceId: string) => Guide | null | undefined,
   clock: () => number = () => Math.floor(Date.now() / 1000),
@@ -438,16 +717,48 @@ export function createEpgBatcher(
     const at = clock();
     const old = store.getState().epg;
     let epg: Record<string, NowNext> | undefined;
+    const read = new Map<Guide, string[]>();
     pending.forEach((key) => {
       const row = rows.get(key);
       if (!row) return;
-      const v = nowNextOf(guideOf(row.source.entry.id), row.channel.id, at);
+      const g = guideOf(row.source.entry.id);
+      const v = nowNextOf(g, row.channel.id, at);
+      // Not read yet: asked for in one go per guide; the row keeps what it shows until then.
+      if (v === 'loading' && g) {
+        const l = read.get(g);
+        if (l) l.push(key);
+        else read.set(g, [key]);
+        if (key in old) return;
+      }
       // The same programmes keep their object: the row does not render again.
       if (key in old && sameNN(old[key], v)) return;
       (epg ??= { ...old })[key] = v;
     });
     pending.clear();
+    // What rows long unmounted showed leaves memory (those just scrolled away keep theirs: they come back drawn).
+    const base = epg ?? old;
+    if (Object.keys(base).length > rows.size + KEPT_AWAY) {
+      const kept: Record<string, NowNext> = {};
+      rows.forEach((_r, k) => {
+        if (k in base) kept[k] = base[k]!;
+      });
+      epg = kept;
+    }
     if (epg) store.setState({ epg });
+    read.forEach((keys, g) => {
+      void g.load(keys.map((k) => rows.get(k)!.channel.id)).then(() => {
+        let any = false;
+        for (const k of keys) {
+          const r = rows.get(k);
+          // Read now (a page gone with a replaced guide stays loading until the new guide's refresh).
+          if (r && guideOf(r.source.entry.id) === g && g.nowNext(r.channel.id, 0)) {
+            pending.add(k);
+            any = true;
+          }
+        }
+        if (any) later();
+      });
+    });
   };
   const later = (): void => {
     if (timer !== undefined) clearTimeout(timer);
@@ -473,6 +784,7 @@ export function createEpgBatcher(
       if (timer !== undefined) clearTimeout(timer);
       rows.clear();
       pending.clear();
+      store.setState({ epg: {} });
     },
   };
 }

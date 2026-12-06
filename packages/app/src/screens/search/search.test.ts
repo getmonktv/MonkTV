@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Channel, Guide, GuideHit, Programme, Source } from '@monktv/sources';
+import { listOf, type Channel, type Guide, type GuideHit, type Programme, type Source } from '@monktv/sources';
 import { testKv } from '../../../test/kv';
-import { allRows, type SourceLive } from '../live/model';
+import { liveIndex, type SourceLive } from '../live/model';
 import {
   DEBOUNCE_MS,
   PROGRAMME_AHEAD,
@@ -164,6 +164,7 @@ describe('programme search', () => {
   const p = (start: number, title: string): Programme => ({ start, end: start + 1800, title });
   /** A guide that answers `hits` and remembers the queries. */
   const guide = (hits: GuideHit[], asked: string[] = []): Guide => ({
+    load: async () => undefined,
     nowNext: () => [undefined, undefined],
     window: () => [],
     description: async () => undefined,
@@ -180,7 +181,7 @@ describe('programme search', () => {
     const data: SourceLive[] = [
       {
         source: a,
-        channels: [ch('1', { adult: true }), ch('2', { group: 'Hidden' }), ch('3'), ch('4')],
+        list: listOf([ch('1', { adult: true }), ch('2', { group: 'Hidden' }), ch('3'), ch('4')]),
         guide: guide(
           [
             { channelIds: ['1', '2', '3', '4'], programme: quiz, rank: 1 },
@@ -191,7 +192,7 @@ describe('programme search', () => {
         ),
       },
     ];
-    const all = allRows(data, false, { a: { hidden: ['Hidden'] } });
+    const all = liveIndex(data, false, { a: { hidden: ['Hidden'] } });
     const r = await searchProgrammes(data, all, 'quiz', now, new AbortController().signal);
     expect(asked).toEqual([`quiz|${now}|${now + PROGRAMME_AHEAD}`]);
     expect(r.onNow.map((x) => [x.row.channel.id, x.also, x.onAir])).toEqual([['3', 1, true]]);
@@ -204,20 +205,20 @@ describe('programme search', () => {
     const data: SourceLive[] = [
       {
         source: a,
-        channels: [ch('1', { name: 'IT| Aurora' })],
+        list: listOf([ch('1', { name: 'IT| Aurora' })]),
         guide: guide([{ channelIds: ['1'], programme: quiz, rank: 2 }]),
       },
       {
         source: b,
-        channels: [ch('9', { name: 'Aurora' }), ch('8', { name: 'Borea' })],
+        list: listOf([ch('9', { name: 'Aurora' }), ch('8', { name: 'Borea' })]),
         guide: guide([
           { channelIds: ['9'], programme: quiz, rank: 2 },
           { channelIds: ['8'], programme: p(now - 900, 'Quiz'), rank: 0 },
         ]),
       },
-      { source: src('c'), channels: [ch('7')], guide: null },
+      { source: src('c'), list: listOf([ch('7')]), guide: null },
     ];
-    const r = await searchProgrammes(data, allRows(data, false), 'quiz', now, new AbortController().signal);
+    const r = await searchProgrammes(data, liveIndex(data, false), 'quiz', now, new AbortController().signal);
     expect(r.onNow.map((x) => [x.row.source.entry.id, x.row.channel.id, x.rank])).toEqual([
       ['b', '8', 0],
       ['a', '1', 2],
@@ -226,8 +227,8 @@ describe('programme search', () => {
 
   it('needs two characters, and a query of digits is a channel number', async () => {
     const asked: string[] = [];
-    const data: SourceLive[] = [{ source: a, channels: [ch('1')], guide: guide([], asked) }];
-    const all = allRows(data, false);
+    const data: SourceLive[] = [{ source: a, list: listOf([ch('1')]), guide: guide([], asked) }];
+    const all = liveIndex(data, false);
     const signal = new AbortController().signal;
     expect(await searchProgrammes(data, all, 'q', now, signal)).toEqual({ onNow: [], later: [] });
     expect(await searchProgrammes(data, all, '12', now, signal)).toEqual({ onNow: [], later: [] });

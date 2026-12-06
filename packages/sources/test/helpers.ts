@@ -48,3 +48,14 @@ platform.kv.set = (key: string, value: unknown) => {
 
 export const leaked = (): string[] =>
   kvWrites.filter((w) => w.indexOf(P) >= 0 || w.indexOf(PE) >= 0 || w.indexOf('p%40ss') >= 0);
+
+/** Every channel of a source's stored list, read page by page (tests only: the app reads the pages it shows). */
+export async function allChannels(
+  src: { channels?(signal: AbortSignal): Promise<import('../src/index').ChannelList | undefined> },
+  signal = new AbortController().signal,
+): Promise<import('../src/index').Channel[]> {
+  const list = await src.channels!(signal);
+  const out: import('../src/index').Channel[] = [];
+  for (let i = 0; list && i < list.count; i++) out.push((await list.read(i))!);
+  return out;
+}

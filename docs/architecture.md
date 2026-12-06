@@ -78,10 +78,22 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   (`own`): engines share a substring with the piece it was cut from, so kept names would hold the whole body. The
   M3U parser resolves ids at the end from parallel arrays (a repeat is known only then). The XMLTV ingest keeps a
   channel's programmes as parallel arrays (`Progs`) with each title and description once, and drops them as the
-  channel's block is made. The guide in memory holds times
-  and titles only: descriptions are text pages apart (`guideText`, ~32k characters each, a text
-  once per page), and `Guide.description` reads the one page a programme needs (4 kept), once the keys rest. A guide
-  stored before them keeps its descriptions inline until the next sync.
+  channel's block is made.
+- **Live without the lists in memory** (as ARVIO's channel store past 10,000 channels): beside a source's channel pages
+  the sync stores a header built from the pages as they are written (`core/channels.ts`: category names, per category
+  and adult flag the count, catch-up count, first position and common provider tag; runs of positions by category; runs
+  of numbers; an index of ids, 12 bytes a channel, read when Favourites, Recent or a search need it and dropped after 3
+  min unused). `Source.channels` gives a `ChannelList`: the header in memory, the channels read a page at a time (8
+  pages kept). Live builds its rail, counts, hidden, locked and adult rules from the header, and a list of rows (`Rows`
+  in `live/model.ts`: runs of positions, or the positions of Favourites and Recent found by id) reads the rows it shows;
+  virtual lists get positions and each cell reads its row (blank until read). Number entry and CH± use the same runs.
+  Channel search scans folded names kept until a minute after the last search. A list stored before headers gets one
+  built from its pages once. The guide is read the same way (`PagedGuide`: its channels' index in memory, 32 pages of
+  programmes kept, `Guide.load` reads a channel's page; `nowNext`/`window` answer undefined until then); its search
+  reads every page once and keeps the window's programmes with folded titles a minute after the last search.
+  Descriptions are text pages apart (`guideText`, ~32k characters each, a text once per page), and `Guide.description`
+  reads the one page a programme needs (4 kept), once the keys rest. A guide stored before them keeps its descriptions
+  inline until the next sync; one stored before its page starts finds them by reading it once.
 - **Play walk**: `findAll` gives candidates grouped by source in user order. Play tries sure, supported candidates in
   order: `not-found` or `unsupported` → next candidate, `network` → next source, `refused`, `busy`, `in-use`,
   `offline` → stop and tell the user. Never "not found" for a source that could not search; say which. A candidate is
@@ -185,7 +197,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   for every caller (`Catalog.knownTitle`, `knownEpisodes`: 30 each, 30 min), the title page adds its last 10 sagas.
   Sources keep the answers of their last 10 titles each (`memoRecent`): an add-on's streams and subtitles, a panel's
   or portal's episodes of a series. Also the last 10 people, 300 IMDb scores and 20 trailer streams; Home keeps the
-  rows it shows (3 pages each). A sync holds one downloaded list at a time (Data and flows, Sources).
+  rows it shows (3 pages each). A sync holds one downloaded list at a time (Data and flows, Sources). Live keeps each
+  source's channel header and guide index (typed arrays: no object per channel) with their few pages.
 
 ## App
 

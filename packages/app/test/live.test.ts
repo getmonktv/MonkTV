@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Channel, Guide, Programme, Source, SourceEntry } from '@monktv/sources';
+import { listOf } from '@monktv/sources';
 import {
-  allRows,
+  allOf,
   buildRail,
   commonTag,
   createEpgBatcher,
@@ -9,16 +10,24 @@ import {
   EPG_BATCH_MS,
   findByNumber,
   isRow,
+  known,
   LIVE_CHANNELS,
+  liveIndex,
   liveKey,
+  liveRow,
   liveSearchItems,
-  matchChannels,
   matchGroups,
   monogram,
+  NO_ROWS,
   nowNextOf,
   rowOf,
   rowsFor,
+  searchChannels,
+  shows,
+  type ChannelMatch,
+  type LiveRow,
   type RailEntry,
+  type Rows,
   type SourceLive,
 } from '../src/screens/live/model';
 import {
@@ -55,6 +64,7 @@ const ch = (id: string, more: Partial<Channel> = {}): Channel => ({ id, name: `C
 function guideOf(map: Record<string, Programme[]>): Guide & { calls: number } {
   const g = {
     calls: 0,
+    load: async () => undefined,
     nowNext(id: string, at: number): [Programme | undefined, Programme | undefined] {
       g.calls++;
       const list = map[id] ?? [];
@@ -71,57 +81,63 @@ function guideOf(map: Record<string, Programme[]>): Guide & { calls: number } {
   return g;
 }
 
+/** The rows of a list, as read. */
+const ids = (rows: Rows): string[] => Array.from({ length: rows.length }, (_x, i) => rows.at(i)?.channel.id ?? '?');
+
 describe('live rail and rows', () => {
   const a = source('a', 'Alpha'),
     b = source('b', 'Beta');
   const data: SourceLive[] = [
     {
       source: a,
-      channels: [
+      list: listOf([
         ch('1', { group: 'News', number: 101 }),
         ch('2', { group: 'Sport' }),
         ch('3', { group: 'Night', adult: true }),
         ch('4', { group: 'News' }),
-      ],
+      ]),
     },
-    { source: b, channels: [ch('x', { group: 'Kids' })] },
+    { source: b, list: listOf([ch('x', { group: 'Kids' })]) },
   ];
+  afterEach(() => known.clear());
 
   it('hides adult channels and their groups unless they are shown', () => {
-    const all = allRows(data, false);
-    const rail = buildRail(data, all, [], [], labels);
+    const all = liveIndex(data, false);
+    const rail = buildRail(all, [], [], labels);
     expect(rail.map((e) => e.id)).toEqual(['all:a', 'g:a:News', 'g:a:Sport', 'all:b', 'g:b:Kids']);
     expect(rail[0]).toMatchObject({ label: 'Alpha', count: 3 });
     expect(rail[1]).toMatchObject({ count: 2, indent: true });
-    const shown = buildRail(data, allRows(data, true), [], [], labels);
+    const shown = buildRail(liveIndex(data, true), [], [], labels);
     expect(shown.map((e) => e.id)).toContain('g:a:Night');
   });
 
   it('leaves the hidden groups out everywhere, and the other channels keep their numbers', () => {
     const groups = { a: { hidden: ['News'] } };
-    const all = allRows(data, false, groups);
-    expect(all.rows.map((r) => r.channel.id)).toEqual(['2', 'x']);
-    expect(all.rows.map((r) => r.num)).toEqual([2, 1]);
-    expect(all.byKey.has(liveKey('a', '1'))).toBe(false);
+    const all = liveIndex(data, false, groups);
+    expect(ids(allOf(all, 'a')).concat(ids(allOf(all, 'b')))).toEqual(['2', 'x']);
+    expect([allOf(all, 'a').at(0)!.num, allOf(all, 'b').at(0)!.num]).toEqual([2, 1]);
+    expect(shows(all, 'a', 0)).toBe(false);
     // A number of a hidden channel reaches nothing.
-    expect(findByNumber(101, [], all, 'a')).toBeUndefined();
-    const rail = buildRail(data, all, [liveKey('a', '1')], [], labels, groups);
+    expect(findByNumber(101, NO_ROWS, all, 'a')).toBeUndefined();
+    known.set(liveKey('a', '1'), 0);
+    const rail = buildRail(all, [liveKey('a', '1')], [], labels, groups);
     expect(rail.map((e) => e.id)).toEqual(['all:a', 'g:a:Sport', 'all:b', 'g:b:Kids']);
     expect(rail[0]!.count).toBe(1);
   });
 
   it('leaves a locked group out of every list until the PIN opened it, and lists it shut only where it can open', () => {
     const groups = { a: { locked: ['News'], order: ['Sport'] } };
-    const all = allRows(data, false, groups);
-    expect(all.rows.map((r) => r.channel.id)).toEqual(['2', 'x']);
-    expect(all.byKey.has(liveKey('a', '4'))).toBe(false);
-    expect(all.shut.get('a')).toEqual(new Map([['News', 2]]));
+    const all = liveIndex(data, false, groups);
+    expect(ids(allOf(all, 'a')).concat(ids(allOf(all, 'b')))).toEqual(['2', 'x']);
+    expect(shows(all, 'a', 3)).toBe(false);
+    expect(all.of.get('a')!.shut).toEqual(new Map([['News', 2]]));
     // Its numbers reach nothing, its favourites are gone, and CH± never walks it.
-    expect(findByNumber(101, [], all, 'a')).toBeUndefined();
-    const elsewhere = buildRail(data, all, [liveKey('a', '1')], [], labels, groups);
+    expect(findByNumber(101, NO_ROWS, all, 'a')).toBeUndefined();
+    known.set(liveKey('a', '1'), 0);
+    const elsewhere = buildRail(all, [liveKey('a', '1')], [], labels, groups);
     expect(elsewhere.map((e) => e.id)).toEqual(['all:a', 'g:a:Sport', 'all:b', 'g:b:Kids']);
     expect(elsewhere[0]!.count).toBe(1);
-    const tv = buildRail(data, all, [], [], labels, groups, true);
+    const tv = buildRail(all, [], [], labels, groups, true);
     expect(tv.filter((e) => e.sourceId === 'a').map((e) => [e.id, e.count, e.lock])).toEqual([
       ['all:a', 1, undefined],
       ['g:a:Sport', 1, undefined],
@@ -133,41 +149,43 @@ describe('live rail and rows', () => {
         all,
         [],
         [],
-      ),
-    ).toEqual([]);
+      ).length,
+    ).toBe(0);
     // Opened this session: back everywhere, still marked as locked.
-    const open = allRows(data, false, groups, { a: ['News'] });
-    expect(open.rows.map((r) => r.channel.id)).toEqual(['1', '2', '4', 'x']);
-    expect(open.shut.size).toBe(0);
-    const rail = buildRail(data, open, [], [], labels, groups, true);
+    const open = liveIndex(data, false, groups, { a: ['News'] });
+    expect(ids(allOf(open, 'a')).concat(ids(allOf(open, 'b')))).toEqual(['1', '2', '4', 'x']);
+    expect(open.of.get('a')!.shut).toBeUndefined();
+    const rail = buildRail(open, [], [], labels, groups, true);
     expect(rail.find((e) => e.id === 'g:a:News')).toMatchObject({ count: 2, lock: 'open' });
     expect(
-      rowsFor(
-        rail.find((e) => e.id === 'g:a:News'),
-        open,
-        [],
-        [],
-      ).map((r) => r.channel.id),
+      ids(
+        rowsFor(
+          rail.find((e) => e.id === 'g:a:News'),
+          open,
+          [],
+          [],
+        ),
+      ),
     ).toEqual(['1', '4']);
   });
 
   it('lists a shut group in the provider order, a hidden one never, and a source all locked by its groups only', () => {
     const groups = { a: { locked: ['News', 'Sport'], hidden: ['Sport'] }, b: { locked: ['Kids'] } };
-    const all = allRows(data, true, groups);
-    const rail = buildRail(data, all, [], [], labels, groups, true);
+    const all = liveIndex(data, true, groups);
+    const rail = buildRail(all, [], [], labels, groups, true);
     expect(rail.map((e) => [e.id, e.lock])).toEqual([
       ['all:a', undefined],
       ['g:a:News', 'shut'],
       ['g:a:Night', undefined],
       ['g:b:Kids', 'shut'],
     ]);
-    expect(buildRail(data, all, [], [], labels, groups).map((e) => e.id)).toEqual(['all:a', 'g:a:Night']);
+    expect(buildRail(all, [], [], labels, groups).map((e) => e.id)).toEqual(['all:a', 'g:a:Night']);
   });
 
   it('orders the groups as the user did, then the others as the provider sends them', () => {
     const groups = { a: { order: ['Sport', 'Gone'] } };
-    const all = allRows(data, true, groups);
-    const rail = buildRail(data, all, [], [], labels, groups);
+    const all = liveIndex(data, true, groups);
+    const rail = buildRail(all, [], [], labels, groups);
     expect(rail.filter((e) => e.sourceId === 'a').map((e) => e.id)).toEqual([
       'all:a',
       'g:a:Sport',
@@ -178,46 +196,78 @@ describe('live rail and rows', () => {
 
   it('puts Favourites and Recent first, only with channels it still has, and one source reads "All channels"', () => {
     const one = data.slice(0, 1);
-    const all = allRows(one, false);
+    const all = liveIndex(one, false);
     const favs = [liveKey('a', '4'), liveKey('gone', '9')];
-    const rail = buildRail(one, all, favs, [liveKey('a', '2')], labels);
+    known.set(liveKey('a', '4'), 3);
+    known.set(liveKey('a', '2'), 1);
+    known.set(liveKey('gone', '9'), -1);
+    const rail = buildRail(all, favs, [liveKey('a', '2')], labels);
     expect(rail.slice(0, 3).map((e) => [e.id, e.label, e.count])).toEqual([
       ['fav', 'Favourites', 1],
       ['recent', 'Recent', 1],
       ['all:a', 'All channels', 3],
     ]);
-    expect(rowsFor(rail[0], all, favs, []).map((r) => r.channel.id)).toEqual(['4']);
+    expect(ids(rowsFor(rail[0], all, favs, []))).toEqual(['4']);
     expect(
-      rowsFor(
-        rail.find((e) => e.id === 'g:a:News'),
-        all,
-        favs,
-        [],
-      ).map((r) => r.channel.id),
+      ids(
+        rowsFor(
+          rail.find((e) => e.id === 'g:a:News'),
+          all,
+          favs,
+          [],
+        ),
+      ),
     ).toEqual(['1', '4']);
   });
 
   it('numbers channels by the provider, else by position, and finds them in the list shown first', () => {
-    const all = allRows(data, false);
-    expect(all.rows.map((r) => r.num)).toEqual([101, 2, 4, 1]);
-    expect(findByNumber(101, [], all, 'a')?.channel.id).toBe('1');
+    const all = liveIndex(data, false);
+    const at = (x: { d: SourceLive; pos: number } | undefined): string | undefined =>
+      x && `${x.d.source.entry.id}:${x.d.list.peek(x.pos)?.id}`;
+    expect([0, 1, 2].map((i) => allOf(all, 'a').at(i)!.num)).toEqual([101, 2, 4]);
+    expect(at(findByNumber(101, NO_ROWS, all, 'a'))).toBe('a:1');
     // Number 1 exists in source b (by position): found when nothing nearer has it.
-    expect(findByNumber(1, [], all, 'a')?.source.entry.id).toBe('b');
-    const shownB = all.bySource.get('b')!;
-    expect(findByNumber(1, shownB, all, 'b')?.channel.id).toBe('x');
-    expect(findByNumber(999, [], all, undefined)).toBeUndefined();
+    expect(at(findByNumber(1, NO_ROWS, all, 'a'))).toBe('b:x');
+    expect(at(findByNumber(1, allOf(all, 'b'), all, 'b'))).toBe('b:x');
+    expect(findByNumber(999, NO_ROWS, all, undefined)).toBeUndefined();
+  });
+
+  it('a list of rows finds a channel by its position, not one of another list', () => {
+    const rows = allOf(liveIndex(data, false), 'a');
+    expect(rows.indexOf('a', { id: '4', name: 'x', pos: 3 })).toBe(2);
+    expect(rows.indexOf('a', { id: 'other', name: 'x', pos: 3 })).toBe(-1);
+    expect(rows.indexOf('b', { id: '4', name: 'x', pos: 3 })).toBe(-1);
+    expect(rows.tag).toBeUndefined();
+    expect(rows.where(1)?.pos).toBe(1);
+  });
+
+  it('searches the channels shown of every source: by rank, then the sources’ order', async () => {
+    const all = liveIndex(data, false, { a: { hidden: ['Sport'] } });
+    const found = await searchChannels(all, 'channel', 10, new AbortController().signal);
+    expect(found.map((m) => m.row.channel.id)).toEqual(['1', '4', 'x']);
+    expect((await searchChannels(all, 'x', 10, new AbortController().signal)).map((m) => m.row.key)).toEqual([
+      liveKey('b', 'x'),
+    ]);
   });
 });
 
 describe('names and matching', () => {
   const s = source('a');
-  const rowsOf = (chs: Channel[]) => allRows([{ source: s, channels: chs }], true).rows;
+  const rowsOf = (chs: Channel[]): LiveRow[] => chs.map((c, i) => liveRow(s, { ...c, pos: i }));
+  const matched = (rows: LiveRow[]): ChannelMatch[] => rows.map((row) => ({ row, rank: 1 }));
 
-  it('shows a provider tag only when the rows do not all have it', () => {
-    expect(commonTag(rowsOf([ch('1', { name: 'IT| Uno' }), ch('2', { name: 'IT: Due' })]))).toBe('IT');
-    expect(commonTag(rowsOf([ch('1', { name: 'IT| Uno' }), ch('2', { name: 'Due' })]))).toBeUndefined();
-    expect(commonTag(rowsOf([ch('1', { name: 'IT| Uno' }), ch('2', { name: 'US: Due' })]))).toBeUndefined();
+  it('finds the provider tag every name has', () => {
+    expect(commonTag(['IT| Uno', 'IT: Due'])).toBe('IT');
+    expect(commonTag(['IT| Uno', 'Due'])).toBeUndefined();
+    expect(commonTag(['IT| Uno', 'US: Due'])).toBeUndefined();
     expect(commonTag([])).toBeUndefined();
+    // A list's tag comes from its header: News is all 'IT|'.
+    const l = listOf([ch('1', { name: 'IT| Uno', group: 'News' }), ch('2', { name: 'Due', group: 'Other' })]);
+    const all = liveIndex([{ source: s, list: l }], false);
+    expect(
+      rowsFor({ id: 'g:a:News', kind: 'group', label: '', count: 1, sourceId: 'a', group: 'News' }, all, [], []).tag,
+    ).toBe('IT');
+    expect(allOf(all, 'a').tag).toBeUndefined();
   });
 
   it('makes a monogram of the name without its tag', () => {
@@ -225,32 +275,6 @@ describe('names and matching', () => {
     expect(monogram('Borea')).toBe('B');
     expect(monogram('[DAB] tramonto uno')).toBe('DT');
     expect(monogram('Первый канал')).toBe('ПК');
-  });
-
-  it('ranks channels: number, name, start, word starts, contains; list order inside a rank', () => {
-    const rows = rowsOf([
-      ch('a', { name: '12 Gradi' }),
-      ch('b', { name: 'Aurora Uno HD' }),
-      ch('c', { name: 'Aurora Uno' }),
-      ch('d', { name: 'IT| AURORA UNO' }),
-      ch('e', { name: 'Sport Aurora' }),
-      ch('f', { name: 'Channel', number: 12 }),
-      ch('g', { name: 'Laurora Uno' }),
-    ]);
-    const ids = (q: string, limit?: number) => matchChannels(rows, q, limit).map((m) => m.row.channel.id);
-    expect(ids('12')).toEqual(['f', 'a']);
-    expect(matchChannels(rows, '12')[0]!.rank).toBe(0);
-    // Both "Aurora Uno" rows (one with a provider tag) are exact, before the HD one.
-    expect(ids('aurora uno')).toEqual(['c', 'd', 'b', 'g']);
-    expect(matchChannels(rows, 'aurora uno').map((m) => m.rank)).toEqual([1, 1, 2, 4]);
-    expect(ids('aurora')).toEqual(['b', 'c', 'd', 'e', 'g']);
-    expect(ids('Àurora')).toEqual(ids('aurora'));
-    expect(ids('uno aur')).toEqual(['b', 'c', 'd', 'g']);
-    expect(ids('aurora', 2)).toEqual(['b', 'c']);
-    expect(ids('')).toEqual([]);
-    expect(ids('zzz')).toEqual([]);
-    // Scope: only the rows given.
-    expect(matchChannels(rows.slice(0, 2), 'aurora').map((m) => m.row.channel.id)).toEqual(['b']);
   });
 
   it('filters categories: the start before the rest; pinned entries only when they match', () => {
@@ -283,11 +307,7 @@ describe('names and matching', () => {
       rank: 0,
       onAir: start <= 1000,
     });
-    const items = liveSearchItems(
-      matchChannels(rows.slice(0, 2), 'aurora'),
-      { onNow: [hit(3, 900)], later: [hit(4, 2000)] },
-      ' aur ',
-    );
+    const items = liveSearchItems(matched(rows.slice(0, 2)), { onNow: [hit(3, 900)], later: [hit(4, 2000)] }, ' aur ');
     expect(items.map((x) => (isRow(x) ? x.channel.id : 'hit' in x ? `hit:${x.hit.row.channel.id}` : x))).toEqual([
       '0',
       '1',
@@ -297,10 +317,10 @@ describe('names and matching', () => {
     ]);
     expect(items.map((x) => rowOf(x)?.channel.id)).toEqual(['0', '1', '3', '4', undefined]);
     // The guide still searching: the channels at once, then "everywhere".
-    expect(liveSearchItems(matchChannels(rows, 'aurora 1', 5), undefined, 'aurora 1')).toHaveLength(6);
+    expect(liveSearchItems(matched(rows.slice(0, 5)), undefined, 'aurora 1')).toHaveLength(6);
     // Caps: LIVE_CHANNELS channels, 40 programmes on now and 40 later.
     const many = Array.from({ length: 50 }, (_x, i) => hit(i, 900));
-    const capped = liveSearchItems(matchChannels(rows, 'aurora'), { onNow: many, later: many }, 'aurora');
+    const capped = liveSearchItems(matched(rows), { onNow: many, later: many }, 'aurora');
     expect(capped.filter(isRow)).toHaveLength(LIVE_CHANNELS);
     expect(capped.filter((x) => 'hit' in x)).toHaveLength(80);
     // Nothing typed: nothing to list.
@@ -364,7 +384,7 @@ describe('now and next', () => {
       () => g,
       () => 50,
     );
-    const rows = allRows([{ source: s, channels: [ch('1'), ch('2')] }], false).rows;
+    const rows = [ch('1', { pos: 0 }), ch('2', { pos: 1 })].map((c) => liveRow(s, c));
     rows.forEach((r) => epg.want(r));
     rows.forEach((r) => epg.want(r));
     expect(epg.store.getState().epg).toEqual({});

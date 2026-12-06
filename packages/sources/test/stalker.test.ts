@@ -6,7 +6,7 @@ import { addSource, openSource, SourceError } from '../src/index';
 import type { Source } from '../src/index';
 // @ts-ignore -- plain ESM module without types
 import { STALKER_MAC } from '../../../fixtures/iptv/gen.mjs';
-import { add, kvWrites, signal, startIptvMock } from './helpers';
+import { add, allChannels, kvWrites, signal, startIptvMock } from './helpers';
 import type { Mock } from './helpers';
 
 vi.mock('@monktv/player', () => ({ support: () => 'yes' }));
@@ -96,7 +96,7 @@ describe('a synced portal', { timeout: 30_000 }, () => {
   }, 30_000);
 
   it('lists channels with their genres', async () => {
-    const ch = await src.channels!(signal());
+    const ch = await allChannels(src);
     expect(ch.length).toBeGreaterThan(30);
     expect(ch[0]).toMatchObject({
       id: expect.stringMatching(/^\d+$/),
@@ -123,7 +123,7 @@ describe('a synced portal', { timeout: 30_000 }, () => {
   });
 
   it('stream() asks for a new link every time and sends only the User-Agent', async () => {
-    const temp = (await src.channels!(signal())).filter((c) => !direct().has(c.id))[0]!;
+    const temp = (await allChannels(src)).filter((c) => !direct().has(c.id))[0]!;
     const a = await src.stream(temp.id, signal());
     expect(a).toEqual({
       url: expect.stringMatching(new RegExp(`^${m.url}/live/stbuser/stbpass/${temp.id}\\.ts\\?play_token=`)),
@@ -152,7 +152,7 @@ describe('a synced portal', { timeout: 30_000 }, () => {
   });
 
   it('plays a direct link as it is, without create_link', async () => {
-    const xui = (await src.channels!(signal())).filter((c) => direct().has(c.id))[0]!;
+    const xui = (await allChannels(src)).filter((c) => direct().has(c.id))[0]!;
     const s = await src.stream(xui.id, signal());
     expect(s.url).toBe(`${m.url}/play/live.php?mac=${encodeURIComponent(STALKER_MAC)}&stream=${xui.id}&extension=ts`);
     expect(s.format).toBe('ts');
@@ -185,7 +185,7 @@ describe('commands with a login in them', { timeout: 30_000 }, () => {
       (platform as { fetch: typeof fetch }).fetch = orig;
     }
     expect(kvWrites.filter((w) => /xpass|tok123/.test(w))).toEqual([]);
-    const ch = (await src.channels!(signal()))[0]!;
+    const ch = (await allChannels(src))[0]!;
     expect((await src.stream(ch.id, signal())).url).toBe(link);
   });
 });
@@ -227,7 +227,7 @@ describe('a list above 32 MB', { timeout: 60_000 }, () => {
       (platform as { fetch: typeof fetch }).fetch = orig;
     }
     expect(sent).toBeGreaterThan(32 * 1024 * 1024);
-    const ch = await src.channels!(signal());
+    const ch = await allChannels(src);
     expect(ch).toHaveLength(n);
     expect(ch[n - 1]).toMatchObject({ id: String(n), name: `Channel ${n}`, number: n });
     expect(calls('itv.get_ordered_list')).toBe(0);
@@ -238,7 +238,7 @@ describe('link refusals', { timeout: 30_000 }, () => {
   it('a refused link is "refused" and is not asked again', async () => {
     const src = await openSource(await add({ url: `${m.url}/x/link=nothing_to_play/c/`, mac: STALKER_MAC }));
     await src.sync!(signal());
-    const ch = (await src.channels!(signal())).filter((c) => !direct().has(c.id))[0]!;
+    const ch = (await allChannels(src)).filter((c) => !direct().has(c.id))[0]!;
     m.reset();
     expect(await reason(src.stream(ch.id, signal()))).toBe('refused');
     expect(calls('itv.create_link')).toBe(1);
@@ -247,7 +247,7 @@ describe('link refusals', { timeout: 30_000 }, () => {
   it('a link that would take the MAC to another server is refused without naming that server', async () => {
     const src = await openSource(await add({ url: `${m.url}/x/link=away/c/`, mac: STALKER_MAC }));
     await src.sync!(signal());
-    const ch = (await src.channels!(signal())).filter((c) => !direct().has(c.id))[0]!;
+    const ch = (await allChannels(src)).filter((c) => !direct().has(c.id))[0]!;
     const e = (await src.stream(ch.id, signal()).catch((x: unknown) => x)) as StreamError;
     expect(e).toMatchObject({ reason: 'refused' });
     expect(e.detail).toMatch(/another server/);

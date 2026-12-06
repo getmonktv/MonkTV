@@ -4,7 +4,7 @@ import { platform } from '@monktv/platform';
 import { StreamError } from '@monktv/player/types';
 import { addSource, openSource, removeSource, SourceError } from '../src/index';
 import type { Source } from '../src/index';
-import { add, kvWrites, leaked, P, PE, signal, startIptvMock, U } from './helpers';
+import { add, allChannels, kvWrites, leaked, P, PE, signal, startIptvMock, U } from './helpers';
 import type { Mock } from './helpers';
 
 vi.mock('@monktv/player', () => ({ support: (f: string) => (f === 'ts' ? 'yes' : 'maybe') }));
@@ -69,7 +69,7 @@ describe('a synced panel', () => {
   });
 
   it('lists channels with stable numeric ids, without separators', async () => {
-    const ch = await src.channels!(signal());
+    const ch = await allChannels(src);
     const cat = m.fixture().catalog;
     expect(ch.length).toBeGreaterThan(250);
     for (const c of ch.slice(0, 20)) expect(c.id).toBe(String(cat.liveRow!(c.number! - 1).stream_id));
@@ -80,14 +80,17 @@ describe('a synced panel', () => {
   it('has a guide for channels with an epg id', async () => {
     const g = (await src.guide!(signal()))!;
     const now = Math.floor(Date.now() / 1000);
-    const ch = await src.channels!(signal());
-    const onAir = ch.filter((c) => g.nowNext(c.id, now)[0]);
+    const ch = await allChannels(src);
+    // Programmes stay in storage until a channel's page is read.
+    expect(g.nowNext(ch[0]!.id, now)).toBeUndefined();
+    await g.load(ch.map((c) => c.id));
+    const onAir = ch.filter((c) => g.nowNext(c.id, now)?.[0]);
     expect(onAir.length).toBeGreaterThan(5);
-    const w = g.window(onAir[0]!.id, now - 3600, now + 3600);
+    const w = g.window(onAir[0]!.id, now - 3600, now + 3600)!;
     for (let i = 1; i < w.length; i++) expect(w[i]!.start).toBeGreaterThanOrEqual(w[i - 1]!.end);
     // Descriptions are read from the stored text pages, one programme at a time.
     expect(Object.keys(w[0]!)).toEqual(['start', 'end', 'title']);
-    const texts = await Promise.all(onAir.map((c) => g.description(c.id, g.nowNext(c.id, now)[0]!.start)));
+    const texts = await Promise.all(onAir.map((c) => g.description(c.id, g.nowNext(c.id, now)![0]!.start)));
     expect(texts.filter((d) => d && d.length > 10).length).toBeGreaterThan(3);
   });
 
@@ -138,7 +141,7 @@ describe('a synced panel', () => {
   });
 
   it('builds the stream without asking the panel anything', async () => {
-    const id = (await src.channels!(signal()))[3]!.id;
+    const id = (await allChannels(src))[3]!.id;
     const a = await src.stream(id, signal());
     expect(a).toEqual({ url: `${m.url}/live/${U}/${PE}/${id}.ts`, format: 'ts', live: true });
     expect(await src.stream('m:1000001.mkv', signal())).toEqual({
@@ -261,14 +264,14 @@ describe('fallbacks and refusals during sync', { timeout: 30_000 }, () => {
   it('splits a bulk list the panel cannot send (512) into categories', async () => {
     const src = await openSource(await add({ url: `${m.url}/x/bulk=512`, user: U, pass: P }));
     await src.sync!(signal());
-    expect((await src.channels!(signal())).length).toBeGreaterThan(250);
+    expect((await allChannels(src)).length).toBeGreaterThan(250);
     expect(m.stats().apiByAction.get_live_streams).toBeGreaterThan(1);
   });
 
   it('uses the panel playlist when the API fails, with the same channel ids', async () => {
     const xt = await openSource(await add({ url: m.url, user: U, pass: P }));
     await xt.sync!(signal());
-    const viaApi = (await xt.channels!(signal())).map((c) => c.id);
+    const viaApi = (await allChannels(xt)).map((c) => c.id);
     const fb = await openSource(await add({ url: `${m.url}/get.php?username=${U}&password=${PE}&type=m3u_plus` }));
     expect(fb.entry.kind).toBe('xtream');
     const orig = platform.fetch;
@@ -279,7 +282,7 @@ describe('fallbacks and refusals during sync', { timeout: 30_000 }, () => {
     } finally {
       (platform as { fetch: typeof fetch }).fetch = orig;
     }
-    const viaM3u = (await fb.channels!(signal())).map((c) => c.id);
+    const viaM3u = (await allChannels(fb)).map((c) => c.id);
     expect(viaM3u.length).toBeGreaterThan(250);
     expect(viaM3u.filter((id) => viaApi.indexOf(id) < 0)).toEqual([]);
     const s = await fb.stream(viaM3u[0]!, signal());

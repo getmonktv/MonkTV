@@ -28,9 +28,9 @@ import {
   veil,
 } from '../../ui';
 import { useUser } from '../../state';
-import { useNow } from '../live/data';
+import { useGuideFor, useNow, useRow } from '../live/data';
 import { SNAP_SEC, clipped, dayStart, kept, nearDay, nowLine, programmeAt, snap } from '../live/grid';
-import { progressOf, type LiveRow } from '../live/model';
+import { progressOf, type Rows } from '../live/model';
 import { LogoPlate, Star, pe, usePlayingKey } from '../live/parts';
 import { strings as liveStrings, type LiveStrings } from '../live/strings';
 import { strings } from './strings';
@@ -76,7 +76,8 @@ export const sizes = themed((u) => ({
 
 export const rowKey = (pos: number): string => `tv-row-${pos}`;
 
-/** The programmes of a row from `from` to `to`: undefined while its guide loads; [] without one. */
+/** The programmes of a row from `from` to `to`: undefined while its guide (or the page of it that holds the row's
+ *  programmes: useGuideFor) loads; [] without one. */
 export function windowOf(
   guide: Guide | null | undefined,
   id: string,
@@ -118,14 +119,16 @@ const held = (d: KeyPressDetails | undefined): boolean =>
  *  tap on the channel plays it, one on the time picks the programme under the finger; a long press opens the menu. A
  *  held OK opens the menu, its release otherwise presses (as ARVIO's ChannelRow). */
 export const GuideRow = memo(function GuideRow({
-  row,
+  rows,
   pos,
   ctx,
 }: {
-  row: LiveRow;
+  /** The list: the row is read from it (a placeholder until its page is). */
+  rows: Rows;
   pos: number;
   ctx: RowCtx;
 }): ReactElement {
+  const row = useRow(rows, pos);
   const u = useUi();
   const sz = sizes(u);
   const lang = useLang();
@@ -134,8 +137,14 @@ export const GuideRow = memo(function GuideRow({
   const show = useShowFocus();
   const from = useStore(ctx.store, (s) => s.from);
   const to = useStore(ctx.store, (s) => s.to);
-  const guide = ctx.guides.get(row.source.entry.id);
-  const progs = useMemo(() => windowOf(guide, row.channel.id, from, to), [guide, row.channel.id, from, to]);
+  const guide = row ? ctx.guides.get(row.source.entry.id) : undefined;
+  const id = row?.channel.id;
+  const read = useGuideFor(guide, id);
+  const progs = useMemo(
+    () => (id === undefined ? undefined : windowOf(guide, id, from, to)),
+    // `read`: its programmes were read.
+    [guide, id, from, to, read],
+  );
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const unhold = (): boolean => {
     if (hold.current === undefined) return false;
@@ -174,8 +183,8 @@ export const GuideRow = memo(function GuideRow({
     if (focused && zone === 'epg' && progs && !progs.length) ctx.noGuide(pos);
   }, [focused, zone, progs, ctx, pos]);
   const now = useNow();
-  const playing = usePlayingKey() === row.key;
-  const fav = useUser((s) => !!s.entries[row.key]?.fav);
+  const playing = usePlayingKey() === row?.key;
+  const fav = useUser((s) => !!row && !!s.entries[row.key]?.fav);
   const at = progs && time >= 0 ? programmeAt(progs, time) : -1;
   const tap = (e: GestureResponderEvent): void => {
     const x = ctx.store.getState();
@@ -199,7 +208,7 @@ export const GuideRow = memo(function GuideRow({
           pps={ctx.pps}
           on={on && zone === 'epg' && j === at}
           when={p.end <= now ? 'past' : p.start <= now ? 'now' : 'next'}
-          keep={kept(row.channel, p, now)}
+          keep={!!row && kept(row.channel, p, now)}
           progress={p.start <= now && p.end > now ? progressOf(p, now) : 0}
           pos={pos}
           lang={lang}
@@ -240,7 +249,7 @@ export const GuideRow = memo(function GuideRow({
         onLongPress={() => ctx.menu(pos)}
         delayLongPress={motion.longPressMs}
         accessibilityRole="button"
-        accessibilityLabel={row.channel.name}
+        accessibilityLabel={row?.channel.name}
         style={{ width: sz.name, padding: sz.inset, paddingLeft: sz.edge }}
         testID={`tv-ch-${pos}`}
       >
@@ -278,17 +287,17 @@ export const GuideRow = memo(function GuideRow({
               numberOfLines={1}
               style={{ width: sz.num, paddingLeft: u.px(22), fontWeight: '500' }}
             >
-              {String(row.num)}
+              {row ? String(row.num) : ''}
             </Text>
           )}
-          <LogoPlate uri={row.channel.logo} name={row.channel.name} {...sz.logo} />
+          <LogoPlate uri={row?.channel.logo} name={row?.channel.name ?? ''} {...sz.logo} />
           <Text
             variant={u.stacked ? 'caption' : 'body'}
             tone={chOn ? 'ink' : playing ? 'bone' : 'ash'}
             numberOfLines={1}
             style={{ flexShrink: 1, marginLeft: u.stacked ? 6 : u.px(12), fontWeight: '600' }}
           >
-            {row.channel.name}
+            {row?.channel.name ?? ''}
           </Text>
           {fav ? (
             <View style={{ marginLeft: u.stacked ? 3 : u.px(8) }}>
@@ -306,7 +315,7 @@ export const GuideRow = memo(function GuideRow({
         onLongPress={() => ctx.menu(pos)}
         delayLongPress={motion.longPressMs}
         accessibilityRole="button"
-        accessibilityLabel={row.channel.name}
+        accessibilityLabel={row?.channel.name}
         style={{ flex: 1, marginRight: sz.edge }}
         testID={`tv-epg-${pos}`}
       >

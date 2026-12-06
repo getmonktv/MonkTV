@@ -4,7 +4,7 @@
 import {
   foldText,
   type Account,
-  type Channel,
+  type ChannelList,
   type SourceEntry,
   type SourceErrorReason,
   type SourceInput,
@@ -215,15 +215,30 @@ export interface GroupRow {
 /** A source's channel groups in the user's order (then the provider's), with their channel counts. Channels without a
  *  group belong to none; adult ones count only while adult content shows. */
 export function groupRows(
-  channels: readonly Pick<Channel, 'group' | 'adult'>[],
+  list: Pick<ChannelList, 'groups' | 'buckets'> | undefined,
   p: GroupPrefs | undefined,
   showAdult: boolean,
 ): GroupRow[] {
-  const count = new Map<string, number>();
-  for (const c of channels) if (c.group && (showAdult || !c.adult)) count.set(c.group, (count.get(c.group) ?? 0) + 1);
-  return orderNames(Array.from(count.keys()), p?.order).map((name) => ({
+  if (!list) return [];
+  const { count, first } = list.buckets;
+  // In the order of each group's first channel counted, from the list's header (no channel is read).
+  const found: Array<{ name: string; n: number; at: number }> = [];
+  list.groups.forEach((name, gi) => {
+    if (!name) return;
+    const plain = count[gi * 2]!,
+      adult = showAdult ? count[gi * 2 + 1]! : 0;
+    if (!plain && !adult) return;
+    const at = Math.min(plain ? first[gi * 2]! : Infinity, adult ? first[gi * 2 + 1]! : Infinity);
+    found.push({ name, n: plain + adult, at });
+  });
+  found.sort((x, y) => x.at - y.at);
+  const n = new Map(found.map((x) => [x.name, x.n]));
+  return orderNames(
+    found.map((x) => x.name),
+    p?.order,
+  ).map((name) => ({
     name,
-    count: count.get(name) ?? 0,
+    count: n.get(name) ?? 0,
     hidden: groupHidden(name, p),
   }));
 }

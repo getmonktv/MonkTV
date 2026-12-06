@@ -73,7 +73,18 @@ import {
   useTo,
 } from '../../ui';
 import { createSearchRunner, programmeQuery, searchProgrammes } from '../search/model';
-import { nowSec, playsAlready, startLive, useDescription, useGuides, useLive, useNow } from '../live/data';
+import {
+  nowSec,
+  playsAlready,
+  startLive,
+  useDescription,
+  useGuideFor,
+  useGuides,
+  useKeptRow,
+  useLive,
+  useNow,
+  useRow,
+} from '../live/data';
 import {
   GLIDE_STOP,
   atHour,
@@ -93,23 +104,29 @@ import {
 } from '../live/grid';
 import {
   LIVE_CHANNELS,
-  commonTag,
+  allOf,
   createNumberEntry,
   findByNumber,
   isRow,
+  liveRow,
   liveSearchItems,
-  matchChannels,
   minutesLeft,
   progressOf,
+  rowsOf,
+  searchChannels,
+  slots,
   type ChannelMatch,
+  type LiveIndex,
   type LiveItem,
   type LiveRow,
   type RailEntry,
+  type Rows,
   type SourceLive,
 } from '../live/model';
 import {
   BAR_H,
   ChannelCell,
+  RowCell,
   EmptyLive,
   FadeIn,
   HitCell,
@@ -250,7 +267,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     const r = id ? remembered.current.get(id) : undefined;
     if (r !== undefined && r < shown.length) return r;
     const p = player.getState().playing;
-    const at = p && p.kind === 'channel' ? shown.findIndex((x) => x.key === p.userKey) : -1;
+    const at = p && p.kind === 'channel' ? shown.indexOf(p.sourceId, p.channel) : -1;
     return Math.max(0, at);
   }, []);
 
@@ -291,7 +308,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   /** Right on a channel: the programme on now (the window shows it). False when the row has none. */
   const enterGuide = useCallback(
     (pos: number): boolean => {
-      const row = latest.current.rows[pos];
+      const row = latest.current.rows.at(pos);
       const now = nowSec();
       if (!row || !progsOf(row, now - NEAR_SEC, now + NEAR_SEC).length) return false;
       const x = store.getState();
@@ -306,7 +323,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
    *  channel does not keep (false: back to the channel); Right at the last one. */
   const step = useCallback(
     (pos: number, dir: 1 | -1): boolean => {
-      const row = latest.current.rows[pos];
+      const row = latest.current.rows.at(pos);
       if (!row) return false;
       const x = store.getState();
       const tt = Math.max(x.start, Math.min(x.start + x.win - 1, x.time));
@@ -396,12 +413,12 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   /** Plays `row` in the preview, or goes full screen when it plays already (ARVIO's selectChannel); a catch-up full
    *  screen. One open; the newest press wins. */
   const watch = useCallback(
-    (row: LiveRow, catchup?: Programme, zap?: readonly LiveRow[]) => {
+    (row: LiveRow, catchup?: Programme, zap?: Rows) => {
       const here = !catchup && playsAlready(row.key);
       if (here || catchup) full();
       if (here) return;
       const shown = latest.current.rows;
-      const list = zap ?? (shown.indexOf(row) >= 0 ? shown : [row]);
+      const list = zap ?? (shown.indexOf(row.source.entry.id, row.channel) >= 0 ? shown : [row]);
       void player.playChannel(row.source, row.channel, { zap: list, catchup }).then((out) => {
         if (!out.ok && 'message' in out && nav.top().screen === 'tv') toast(pt[out.message], 'error');
       });
@@ -411,7 +428,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   const press = useCallback(
     (pos: number, where: 'ch' | 'epg', p?: Programme) => {
       if (caught.current) return;
-      const row = latest.current.rows[pos];
+      const row = latest.current.rows.at(pos);
       if (!row) return;
       if (wide && drawer) setDrawer(false);
       if (where === 'ch') {
@@ -432,7 +449,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   // ── Menus ──
   const [menu, setMenu] = useState<Menu>(undefined);
   const openMenu = useCallback((pos: number) => {
-    const row = latest.current.rows[pos];
+    const row = latest.current.rows.at(pos);
     if (row) setMenu({ kind: 'channel', row });
   }, []);
 
@@ -552,18 +569,28 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   const findNumber = useCallback((n: number) => {
     const { rows: shown, all: a, catId: id } = latest.current;
     const sid = id ? latest.current.rail.find((e) => e.id === id)?.sourceId : undefined;
-    return findByNumber(n, shown, a, sid ?? shown[0]?.source.entry.id);
+    return findByNumber(n, shown, a, sid ?? shown.where(0)?.d.source.entry.id);
   }, []);
+  const readNumber = useCallback(
+    (n: number) => {
+      const at = findNumber(n);
+      return at ? at.d.list.read(at.pos).then((c) => (c ? liveRow(at.d.source, c) : undefined)) : undefined;
+    },
+    [findNumber],
+  );
   const numbers = useMemo(
     () =>
       createNumberEntry({
         commit: (n) => {
-          const row = findNumber(n);
-          if (!row) return false;
+          const found = findNumber(n);
+          if (!found) return false;
           const { rows: shown, all: a } = latest.current;
-          const at = shown.indexOf(row);
+          const sid = found.d.source.entry.id;
+          const at = shown.indexAt(sid, found.pos);
           if (at >= 0 && wide) focusRow(at);
-          watch(row, undefined, at >= 0 ? shown : (a.bySource.get(row.source.entry.id) ?? [row]));
+          void found.d.list.read(found.pos).then((c) => {
+            if (c) watch(liveRow(found.d.source, c), undefined, at >= 0 ? shown : allOf(a, sid));
+          });
           return true;
         },
         recall: () => player.recall(),
@@ -575,7 +602,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   useKey((e) => {
     if (e.type !== 'down') return false;
     if (e.key.length === 1 && e.key >= '0' && e.key <= '9') {
-      if (!latest.current.all.rows.length) return false;
+      if (!latest.current.all.count) return false;
       if (!e.repeat) numbers.digit(e.key);
       return true;
     }
@@ -590,7 +617,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     const cur = getCurrentFocusKey() ?? '';
     const onRow = cur.startsWith('tv-row-');
     if (e.key === 'info' && onRow) {
-      const row = latest.current.rows[store.getState().pos];
+      const row = latest.current.rows.at(store.getState().pos);
       if (row && !e.repeat) setSchedule({ row });
       return true;
     }
@@ -637,7 +664,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
         const p = st.playing;
         if (!p || p.kind !== 'channel' || p === prev.playing) return;
         if (!(getCurrentFocusKey() ?? '').startsWith('tv-row-')) return;
-        const at = latest.current.rows.findIndex((r) => r.key === p.userKey);
+        const at = latest.current.rows.indexOf(p.sourceId, p.channel);
         if (at >= 0 && at !== store.getState().pos) focusRow(at);
       }),
     [store, focusRow],
@@ -652,7 +679,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     const before = getCurrentFocusKey();
     const raf = requestAnimationFrame(() => {
       const p = player.getState().playing;
-      if (p && p.kind === 'channel' && latest.current.rows.some((r) => r.key === p.userKey))
+      if (p && p.kind === 'channel' && latest.current.rows.indexOf(p.sourceId, p.channel) >= 0)
         player.setZapList(latest.current.rows);
       if (!wide) return;
       const cur = getCurrentFocusKey();
@@ -671,12 +698,12 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     if (!wide) void list.current?.scrollToIndex({ index: 0, animated: false });
   }, [catId, store, target, wide]);
   // A channel picked in the search: its row, once its category's rows are there (ARVIO focuses it).
-  const pending = useRef<string | undefined>(undefined);
+  const pending = useRef<LiveRow | undefined>(undefined);
   const [pendingTick, setPendingTick] = useState(0);
   const listFocus = useMemo(() => createListFocus('tv-list'), []);
   useEffect(() => {
     const k = pending.current;
-    const at = k ? rows.findIndex((r) => r.key === k) : -1;
+    const at = k ? rows.indexOf(k.source.entry.id, k.channel) : -1;
     if (at < 0) return;
     pending.current = undefined;
     // After the search panel gave the focus back to the drawer's entry it was opened from (gone with the drawer).
@@ -704,9 +731,11 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
   const preview = usePreview(wide ? videoBox : miniBox);
 
   const renderItem = useCallback(
-    ({ item, index }: { item: LiveRow; index: number }) => <GuideRow row={item} pos={index} ctx={ctx} />,
-    [ctx],
+    ({ index }: { index: number }) => <GuideRow rows={rows} pos={index} ctx={ctx} />,
+    [rows, ctx],
   );
+  // The list's data: as many slots as rows, each row read by its position.
+  const cells = useMemo(() => slots(rows.length), [rows]);
   const fixed = useCallback(() => sz.row, [sz]);
   // The rows replace their skeleton with a fade; rows that were there already (Back) show at once.
   const skeleton = useRef(false);
@@ -729,7 +758,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
             if (!wide) setPage(true);
             setDrawer(false);
             watch(row, undefined, list);
-            pending.current = row.key;
+            pending.current = row;
             setPendingTick((n) => n + 1);
           }}
           onLater={(row, at) => {
@@ -874,7 +903,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
     );
   }
   if (!rail.length) {
-    const hidden = data.sources.find((d) => d.channels.length && !all.bySource.get(d.source.entry.id)?.length);
+    const hidden = data.sources.find((d) => d.list.count && !all.of.get(d.source.entry.id)?.count);
     return (
       <EmptyLive
         icon="live"
@@ -926,7 +955,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
           {rows.length ? (
             <LegendList
               ref={list}
-              data={rows}
+              data={cells}
               renderItem={renderItem}
               keyExtractor={keyOf}
               getFixedItemSize={fixed}
@@ -938,7 +967,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
               // Room for the first and the last row's ring, which the list would clip.
               ListHeaderComponent={RingSpace}
               ListFooterComponent={RingSpace}
-              extraData={ctx}
+              extraData={renderItem}
               {...(store.getState().pos > 0
                 ? { initialScrollIndex: { index: store.getState().pos, viewPosition: 0.4 } }
                 : {})}
@@ -965,10 +994,10 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
         listFocus={listFocus}
         pos={store.getState().pos}
         rail={rail}
-        recentRow={!preview.item && recent[0] ? all.byKey.get(recent[0]) : undefined}
+        recentKey={!preview.item ? recent[0] : undefined}
+        all={all}
         catId={catId}
         preview={preview}
-        byKey={all.byKey}
         epg={epg}
         grid={grid}
         banner={banner}
@@ -981,7 +1010,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
         onRow={(row) => watch(row)}
         onRowLong={(row) => setMenu({ kind: 'channel', row })}
         onFull={full}
-        numbers={<NumberOverlay entry={numbers} find={findNumber} top={frame.top + 8} />}
+        numbers={<NumberOverlay entry={numbers} find={readNumber} top={frame.top + 8} />}
         overlays={overlays}
       />
     );
@@ -1046,13 +1075,13 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
           {grid}
         </View>
       </Slide>
-      <NumberOverlay entry={numbers} find={findNumber} top={bandTop} />
+      <NumberOverlay entry={numbers} find={readNumber} top={bandTop} />
       {overlays}
     </View>
   );
 }
 
-const keyOf = (r: LiveRow): string => r.key;
+const keyOf = (_x: number, i: number): string => String(i);
 
 /** ARVIO's drawer slide (LiveDrawerWorkspace, 260 ms). */
 const DRAWER_MS = 260;
@@ -1162,7 +1191,7 @@ function Band({
   t,
   lt,
 }: {
-  rows: readonly LiveRow[];
+  rows: Rows;
   guides: ReadonlyMap<string, Guide | null | undefined>;
   store: GridStore;
   preview: Preview;
@@ -1179,19 +1208,23 @@ function Band({
   const now = useNow();
   const shown = useRested(store, (s) => `${s.pos}|${s.zone === 'epg' ? s.time : ''}`);
   const [posStr, timeStr] = shown.split('|');
-  const playingRow = preview.item ? rows.find((r) => r.key === preview.playingKey) : undefined;
-  const row = rows[Number(posStr)] ?? playingRow;
+  const item = preview.item;
+  const playingAt = item ? rows.indexOf(item.sourceId, item.channel) : -1;
+  const atPos = useRow(rows, Number(posStr));
+  const atPlaying = useRow(rows, playingAt);
+  const row = atPos ?? atPlaying;
   const time = timeStr ? Number(timeStr) : now;
   const g = row ? guides.get(row.source.entry.id) : undefined;
+  const read = useGuideFor(g, row?.channel.id);
   const progs = useMemo(
     () => (row ? windowOf(g, row.channel.id, time - 6 * 3600, time + 6 * 3600) : undefined),
-    [g, row, time],
+    // `read`: the row's programmes were read.
+    [g, row, time, read],
   );
   const p = progs && progs.length ? progs[programmeAt(progs, time)] : undefined;
   const on = !!p && p.start <= time && p.end > time ? p : timeStr ? p : undefined;
   const live = !!on && on.start <= now && on.end > now;
   const description = useDescription(g, row?.channel.id, on);
-  const item = preview.item;
   const plate = !preview.video || preview.working;
   const pvLeft = box.left - x0;
   const plateRow = item ? undefined : row;
@@ -1349,15 +1382,16 @@ function PhoneTv(p: {
   asGuide: boolean;
   setAsGuide(v: boolean): void;
   label: string;
-  rows: readonly LiveRow[];
+  rows: Rows;
   listFocus: ReturnType<typeof createListFocus>;
   /** The row to open the list on. */
   pos: number;
   rail: readonly RailEntry[];
-  recentRow: LiveRow | undefined;
+  /** The channel that opened last (the categories page's card). */
+  recentKey: string | undefined;
+  all: LiveIndex;
   catId: string | undefined;
   preview: Preview;
-  byKey: ReadonlyMap<string, LiveRow>;
   epg: ReturnType<typeof useGuides>['epg'];
   grid: ReactElement;
   banner: ReactElement | null;
@@ -1375,14 +1409,36 @@ function PhoneTv(p: {
 }): ReactElement {
   const { u, top, bottom } = useFrame();
   const lang = useLang();
-  const tag = useMemo(() => !commonTag(p.rows), [p.rows]);
+  const tag = !p.rows.tag;
+  const rows = p.rows;
+  const recentRow = useKeptRow(p.recentKey, p.all);
+  const items = useMemo(() => slots(rows.length), [rows]);
   const renderRow = useCallback(
-    ({ item, pos, focused }: { item: LiveRow; pos: number; focused: boolean }) => (
-      <ChannelCell row={item} pos={pos} focused={focused} epg={p.epg} tag={tag} />
+    ({ pos, focused }: { pos: number; focused: boolean }) => (
+      <RowCell rows={rows} pos={pos} focused={focused} epg={p.epg} tag={tag} />
     ),
-    [p.epg, tag],
+    [rows, p.epg, tag],
   );
-  const renderStar = useCallback((item: LiveRow, pos: number) => <FavButton row={item} pos={pos} lt={p.lt} />, [p.lt]);
+  const renderStar = useCallback(
+    (_x: number, pos: number) => <FavButton rows={rows} pos={pos} lt={p.lt} />,
+    [rows, p.lt],
+  );
+  const onRow = p.onRow,
+    onRowLong = p.onRowLong;
+  const pressRow = useCallback(
+    (_x: number, pos: number) => {
+      const r = rows.at(pos);
+      if (r) onRow(r);
+    },
+    [rows, onRow],
+  );
+  const holdRow = useCallback(
+    (_x: number, pos: number) => {
+      const r = rows.at(pos);
+      if (r) onRowLong(r);
+    },
+    [rows, onRowLong],
+  );
   const head = (
     <View
       style={{
@@ -1405,7 +1461,7 @@ function PhoneTv(p: {
       <IconButton icon="search" label={p.lt.search} onPress={p.onSearch} testID="tv-search" />
     </View>
   );
-  const mini = <MiniPlayer preview={p.preview} byKey={p.byKey} onFull={p.onFull} testID="tv-mini" />;
+  const mini = <MiniPlayer preview={p.preview} onFull={p.onFull} testID="tv-mini" />;
   if (!p.page) {
     const tiles = p.rail.filter(
       (e) => e.kind !== 'group' && (e.kind !== 'all' || e === p.rail.find((x) => x.kind === 'all')),
@@ -1426,7 +1482,7 @@ function PhoneTv(p: {
             style={{ flex: 1 }}
             ListHeaderComponent={
               <View>
-                {p.recentRow ? <ResumeCard row={p.recentRow} onPress={p.onRow} /> : null}
+                {recentRow ? <ResumeCard row={recentRow} onPress={p.onRow} /> : null}
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12, paddingTop: 8 }}>
                   {tiles.map((e) => (
                     <View key={e.id} style={{ width: '50%', padding: 4 }}>
@@ -1536,15 +1592,15 @@ function PhoneTv(p: {
             {p.rows.length ? (
               <FocusList
                 key={p.catId}
-                items={p.rows}
+                items={items}
                 itemHeight={liveSizes(u).row + cellPad(u)}
                 focus={p.listFocus}
                 initialIndex={p.pos}
                 inset={8}
                 renderCell={renderRow}
                 renderAside={renderStar}
-                onPress={p.onRow}
-                onLongPress={p.onRowLong}
+                onPress={pressRow}
+                onLongPress={holdRow}
                 testID="tv-list"
               />
             ) : (
@@ -1562,8 +1618,9 @@ function PhoneTv(p: {
 }
 
 /** A channel's star on a phone's list (ARVIO's MobileChannelList). */
-function FavButton({ row, pos, lt }: { row: LiveRow; pos: number; lt: LiveStrings }): ReactElement {
-  const fav = useUser((s) => !!s.entries[row.key]?.fav);
+function FavButton({ rows, pos, lt }: { rows: Rows; pos: number; lt: LiveStrings }): ReactElement {
+  const row = useRow(rows, pos);
+  const fav = useUser((s) => !!row && !!s.entries[row.key]?.fav);
   return (
     <IconButton
       icon={fav ? 'star-on' : 'star'}
@@ -1571,7 +1628,9 @@ function FavButton({ row, pos, lt }: { row: LiveRow; pos: number; lt: LiveString
       label={fav ? lt.removeFavourite : lt.addFavourite}
       size={44}
       focusable={false}
-      onPress={() => toggleFavourite(row)}
+      onPress={() => {
+        if (row) toggleFavourite(row);
+      }}
       testID={`tv-fav-${pos}`}
     />
   );
@@ -1599,6 +1658,7 @@ function ChannelMenu({
 }): ReactElement {
   const now = nowSec();
   const fav = useUser((s) => !!s.entries[row.key]?.fav);
+  useGuideFor(guide, row.channel.id);
   const progs = windowOf(guide, row.channel.id, now - 60, now + 12 * 3600) ?? [];
   const at = programmeAt(progs, now);
   const onAir = at >= 0 && progs[at]!.start <= now && progs[at]!.end > now ? progs[at] : undefined;
@@ -1748,9 +1808,9 @@ function SearchPanel({
   onLater,
 }: {
   sources: readonly SourceLive[];
-  all: ReturnType<typeof useLive>['all'];
+  all: LiveIndex;
   onClose(): void;
-  onRow(row: LiveRow, list: readonly LiveRow[]): void;
+  onRow(row: LiveRow, list: Rows): void;
   onLater(row: LiveRow, at: number): void;
 }): ReactElement {
   const u = useUi();
@@ -1758,6 +1818,7 @@ function SearchPanel({
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
   const [progs, setProgs] = useState<{ q: string; v: Programmes } | undefined>(undefined);
+  const [chans, setChans] = useState<{ q: string; v: readonly ChannelMatch[] } | undefined>(undefined);
   const source = useRef({ sources, all });
   source.current = { sources, all };
   const runner = useMemo(
@@ -1772,20 +1833,37 @@ function SearchPanel({
       }),
     [],
   );
-  useEffect(() => () => runner.dispose(), [runner]);
-  const { epg } = useGuides(sources);
-  const channelHits = useMemo(
-    () => (query ? matchChannels(all.rows, query, LIVE_CHANNELS) : NO_MATCH),
-    [all.rows, query],
+  // Channels: the stored lists, read with pauses (no list in memory).
+  const chanRunner = useMemo(
+    () =>
+      createSearchRunner<readonly ChannelMatch[]>({
+        run: (q, signal) => searchChannels(source.current.all, q, LIVE_CHANNELS, signal),
+        onQuery: () => undefined,
+        onResult: (q, out) => setChans({ q, v: 'value' in out ? out.value : NO_MATCH }),
+      }),
+    [],
   );
+  useEffect(
+    () => () => {
+      runner.dispose();
+      chanRunner.dispose();
+    },
+    [runner, chanRunner],
+  );
+  const { epg } = useGuides(sources);
+  const channelHits = query && chans && chans.q === query ? chans.v : NO_MATCH;
   const guideAsked = !!query && programmeQuery(query) && sources.some((d) => d.guide !== null);
   const found = guideAsked && progs && progs.q === query ? progs.v : undefined;
   const items = useMemo(() => (query ? liveSearchItems(channelHits, found, query) : []), [channelHits, found, query]);
   const noMatch =
-    !!query && !channelHits.length && (!guideAsked || (!!found && !found.onNow.length && !found.later.length));
+    !!query &&
+    !!chans &&
+    chans.q === query &&
+    !channelHits.length &&
+    (!guideAsked || (!!found && !found.onNow.length && !found.later.length));
   const listFocus = useMemo(() => createListFocus('tv-hit'), []);
-  const rowsOf = useMemo(() => channelHits.map((m) => m.row), [channelHits]);
-  const onNowRows = useMemo(() => (found ? found.onNow.map((h) => h.row) : []), [found]);
+  const hitRows = useMemo(() => rowsOf(channelHits.map((m) => m.row)), [channelHits]);
+  const onNowRows = useMemo(() => rowsOf(found ? found.onNow.map((h) => h.row) : []), [found]);
   const render = useCallback(
     ({ item, pos, focused }: { item: LiveItem; pos: number; focused: boolean }) =>
       isRow(item) ? (
@@ -1799,7 +1877,7 @@ function SearchPanel({
   );
   const press = useCallback(
     (item: LiveItem) => {
-      if (isRow(item)) onRow(item, rowsOf);
+      if (isRow(item)) onRow(item, hitRows);
       else if ('hit' in item) {
         const p = item.hit.programme;
         if (p.start <= nowSec()) onRow(item.hit.row, onNowRows);
@@ -1809,7 +1887,7 @@ function SearchPanel({
         openSearch({ q: item.everywhere });
       }
     },
-    [onRow, onLater, onClose, rowsOf, onNowRows],
+    [onRow, onLater, onClose, hitRows, onNowRows],
   );
   const body = (
     <View style={u.stacked ? { flex: 1 } : { height: u.px(880) }}>
@@ -1820,6 +1898,7 @@ function SearchPanel({
         onChangeText={(v) => {
           setText(v);
           runner.input(v);
+          chanRunner.input(v);
         }}
         placeholder={lt.searchLive}
         autoFocus={u.stacked}
@@ -1900,7 +1979,7 @@ function TimeSheet({
   onPick,
   onClose,
 }: {
-  rows: readonly LiveRow[];
+  rows: Rows;
   guides: ReadonlyMap<string, Guide | null | undefined>;
   t: TvStrings;
   lt: LiveStrings;
@@ -1912,14 +1991,19 @@ function TimeSheet({
   const lang = useLang();
   const now = useNow();
   const list = useMemo(() => {
-    const peek = rows.slice(0, PEEK);
+    // The first rows as far as they are read (they are the ones on screen).
+    const peek: LiveRow[] = [];
+    for (let i = 0; i < PEEK && i < rows.length; i++) {
+      const r = rows.at(i);
+      if (r) peek.push(r);
+    }
     const covers = (d: number): boolean =>
       peek.some((r) => {
         const g = guides.get(r.source.entry.id);
-        return !!g && g.window(r.channel.id, d, dayStart(d, 1)).length > 0;
+        return !!g && (g.window(r.channel.id, d, dayStart(d, 1))?.length ?? 0) > 0;
       });
     const out: Array<{ k: number; day: number }> = [];
-    if (rows.some((r) => (r.channel.catchupDays ?? 0) > 0)) out.push({ k: -1, day: dayStart(now, -1) });
+    if (rows.catchup) out.push({ k: -1, day: dayStart(now, -1) });
     out.push({ k: 0, day: dayStart(now) });
     for (const [k, d] of days(now, 0, 3).slice(1).entries()) {
       if (!covers(d)) break;

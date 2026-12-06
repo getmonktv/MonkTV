@@ -122,6 +122,48 @@ export interface Channel {
   /** Days of catch-up the provider keeps. */
   catchupDays?: number;
   adult?: boolean;
+  /** Where it is in its source's list as read (ChannelList); another sync may move it. */
+  pos?: number;
+}
+
+/** A source's channels as its last sync stored them (as ARVIO's channel store): counts, categories, numbers and runs
+ *  in memory, the channels themselves read from storage page by page (a few pages kept). A sync gives a new one. */
+export interface ChannelList {
+  /** Channels, in the provider's order: positions 0 … count − 1. */
+  readonly count: number;
+  /** Category names in the order their first channel comes; 0 is '' (no category). */
+  readonly groups: readonly string[];
+  /** Per bucket (category index * 2, + 1 for its adult channels): how many channels, how many keep catch-up, the
+   *  first one's position (−1 none), and the provider tag every one of them has ('' when not all have the same). */
+  readonly buckets: {
+    readonly count: Int32Array;
+    readonly catchup: Int32Array;
+    readonly first: Int32Array;
+    readonly tag: readonly string[];
+  };
+  /** The list as runs of one bucket: [bucket, length] pairs in position order. */
+  readonly runs: Int32Array;
+  bucketAt(pos: number): number;
+  /** Positions of the channels with this number (the provider's, else position + 1), in order. */
+  withNumber(n: number): number[];
+  /** The channel at a position when its page is in memory; undefined until `read`. */
+  peek(pos: number): Channel | undefined;
+  /** Reads the page that holds a position (a few are kept); undefined when the list was replaced since. */
+  read(pos: number): Promise<Channel | undefined>;
+  /** Positions of these channel ids (−1 absent), from a small index: no page is read. */
+  find(ids: readonly string[]): Promise<number[]>;
+  /**
+   * Channels whose number is `text`, or whose name has every word of it (foldText): rank 0 the number, 1 the name (or
+   * the name without its provider tag) is the text, 2 starts with it, 3 a word starts with each word, 4 contains each.
+   * Best rank first, list order inside a rank, at most `limit` (each rank capped at `limit` too); `keep` filters
+   * positions. Scans a folded copy of the names, kept until a minute after the last search. Throws AbortError.
+   */
+  search(text: string, limit: number, keep: (pos: number) => boolean, signal: AbortSignal): Promise<ChannelMatch[]>;
+}
+
+export interface ChannelMatch {
+  channel: Channel;
+  rank: number;
 }
 
 export interface Programme {
@@ -140,16 +182,22 @@ export interface GuideHit {
   rank: 0 | 1 | 2 | 3;
 }
 
+/** A source's saved guide. Programmes stay in storage: a channel's are read with the page that holds them (a few pages
+ *  kept), so `nowNext` and `window` answer undefined until `load` has read them. */
 export interface Guide {
-  /** On air at `at` (epoch seconds), and the next one. */
-  nowNext(channelId: string, at: number): [Programme | undefined, Programme | undefined];
-  /** Programmes overlapping [from, to), in order. */
-  window(channelId: string, from: number, to: number): Programme[];
+  /** Reads the programmes of these channels into memory; resolves once they are, or once their page is found gone (a
+   *  sync replaced the guide: they stay unread). */
+  load(channelIds: readonly string[]): Promise<void>;
+  /** On air at `at` (epoch seconds), and the next one; undefined until loaded. */
+  nowNext(channelId: string, at: number): [Programme | undefined, Programme | undefined] | undefined;
+  /** Programmes overlapping [from, to), in order; undefined until loaded. */
+  window(channelId: string, from: number, to: number): Programme[] | undefined;
   /**
    * Programmes overlapping [from, to) whose title has every word of `text` (foldText: no case, accents or punctuation;
    * every script kept). Best rank first, then on air at `from`, then start; at most `limit`. Text under 2 folded
-   * characters: []. The first call after a sync builds a title index, yielding as it goes; at most 300 000 programmes
-   * are scanned per call (the rest is left out). Throws AbortError when `signal` aborts. Reads the stored guide only.
+   * characters: []. The first call reads the stored guide once, yielding as it goes, and keeps the programmes of the
+   * window with their folded titles until a minute after the last search; at most 300 000 programmes are kept (the
+   * rest is left out). Throws AbortError when `signal` aborts.
    */
   search(text: string, from: number, to: number, limit: number, signal: AbortSignal): Promise<GuideHit[]>;
   /** The description of the channel's programme that starts at `start` (as nowNext and window give it), read from
@@ -193,8 +241,8 @@ export interface Source {
    * login; anything else ends the open as 'network'. Only kinds whose API reports it offer it (Xtream).
    */
   inUse?(signal: AbortSignal): Promise<InUse | undefined>;
-  /** Live channels from the local index. */
-  channels?(signal: AbortSignal): Promise<Channel[]>;
+  /** Live channels from the local index; undefined when no list is stored. */
+  channels?(signal: AbortSignal): Promise<ChannelList | undefined>;
   /** The guide saved by the last sync. */
   guide?(signal: AbortSignal): Promise<Guide | undefined>;
   /** Sets the XMLTV link used instead of the source's own guide ('' goes back to its own). Stored as a secret; the next
