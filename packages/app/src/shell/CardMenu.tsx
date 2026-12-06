@@ -1,8 +1,8 @@
 // A title card's actions, as ARVIO's MediaContextMenu: a finger or OK held on a card, or the remote's Menu key, opens
 // them over Home's rows and the Library's grid. A centred dialog on wide screens and TVs, a sheet on phones. Watchlist
-// on or off, watched on or off (films: a series is watched episode by episode), and on Continue watching taking the
-// title off the row, and Add to list (the list picker, over them). A tap or OK on the card still opens or plays
-// it, so neither is repeated here.
+// on or off, watched on or off (films: a series is watched episode by episode), and on Continue watching playing it from
+// the start and taking the title off the row, and Add to list (the list picker, over them). A tap or OK on the card
+// still opens or plays it, so neither is repeated here.
 import { useState, type ReactElement } from 'react';
 import type { Title } from '@monktv/catalog';
 import { useStrings } from '../i18n';
@@ -21,6 +21,7 @@ const strings = {
     markedWatched: 'Marked as watched',
     markedUnwatched: 'Marked as not watched',
     dismiss: 'Remove from Continue watching',
+    startOver: 'Start over',
     lists: 'Add to list…',
     hint: 'Hold a card for its options: Watchlist, watched, Continue watching',
     hintTv: 'Hold OK or press Menu on a card for its options: Watchlist, watched, Continue watching',
@@ -33,6 +34,7 @@ const strings = {
     markedWatched: 'Segnato come visto',
     markedUnwatched: 'Segnato come non visto',
     dismiss: 'Rimuovi da Continua a guardare',
+    startOver: 'Dall’inizio',
     lists: 'Aggiungi a una lista…',
     hint: 'Tieni premuta una card per le sue opzioni: Da guardare, visto, Continua a guardare',
     hintTv: 'Tieni premuto OK o premi Menu su una card per le sue opzioni: Da guardare, visto, Continua a guardare',
@@ -46,20 +48,23 @@ export function useCardHint(when: boolean): void {
   useHintToast('home-hold', u.tv ? t.hintTv : t.hint, when);
 }
 
-/** `id`: the overlay is `<id>-actions`, its lines `<id>-watchlist`, `<id>-watched`, `<id>-dismiss`, `<id>-add-list`
- *  (then the picker is `<id>-lists`, see ListPicker). `onDismiss`: a Continue watching card (its line has the focus
- *  first). */
+/** `id`: the overlay is `<id>-actions`, its lines `<id>-restart`, `<id>-watchlist`, `<id>-watched`, `<id>-dismiss`,
+ *  `<id>-add-list` (then the picker is `<id>-lists`, see ListPicker). `onDismiss`: a Continue watching card (its line
+ *  has the focus first). `onStartOver`: one that resumes (the title page's Play resumes too; this is the way to the
+ *  start, as ARVIO's details have no Start over). */
 export function CardMenu({
   id,
   title,
   onClose,
   onDismiss,
+  onStartOver,
   onDone,
 }: {
   id: string;
   title: Title;
   onClose(): void;
   onDismiss?(): void;
+  onStartOver?(): void;
   /** After a change (the Watchlist, watched, the lists once the picker closes), so the screen can move the focus from
    *  a card that left its row. */
   onDone?(what: 'watchlist' | 'watched' | 'lists'): void;
@@ -92,6 +97,18 @@ export function CardMenu({
         onClose={onClose}
         testID={`${id}-actions`}
       >
+        {onStartOver ? (
+          <Line
+            icon="restart"
+            label={t.startOver}
+            focusKey={`${id}-restart`}
+            testID={`${id}-restart`}
+            onPress={() => {
+              onClose();
+              onStartOver();
+            }}
+          />
+        ) : null}
         <Line
           icon={fav ? 'bookmark-on' : 'bookmark'}
           label={fav ? t.remove : t.add}

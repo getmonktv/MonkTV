@@ -187,8 +187,9 @@ test.describe('TV size', () => {
     expect(await focusedTestId(page)).toBe('card-home-continue-0');
     await page.waitForTimeout(600);
     await shot(page, 'H9-tv-removed');
-    // The last one: the row goes, the focus moves to the row below.
+    // The last one, a film half watched: Start over is offered too. The row goes, the focus moves to the row below.
     await holdOk(page);
+    await expect(page.getByTestId('home-restart')).toBeVisible();
     await press(page, 'Enter');
     await expect(row).toHaveCount(0);
     await expect.poll(() => focusedTestId(page)).toMatch(/^card-home-(?!continue)[\w-]+-0$/);

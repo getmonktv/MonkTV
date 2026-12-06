@@ -121,7 +121,8 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
 - **Library** (`screens/library`): Watchlist, Favourites and My lists (covers; held or Menu: Rename, Delete). No
   request. Sort, Movies / Series and the search work on the titles shown (`model.ts`); they live in the nav entry.
 - **Card actions** (`shell/CardMenu.tsx`, as ARVIO's MediaContextMenu): a held title card (touch, OK) or the Menu key
-  on Home's rows and the Library's grid: Watchlist, watched (films), Add to list, off Continue watching. Said once
+  on Home's rows and the Library's grid: Watchlist, watched (films), Add to list, off Continue watching, and Start over
+  on a Continue watching card that resumes (the title page's Play resumes; it has no Start over, as ARVIO). Said once
   (`home-hold`). A dialog opened from another (the picker, Rename) stacks over it and they close together, so the
   focus goes back to the card.
 - **Held presses** (every `onLongPress`: card actions, Library covers, channels and categories, a Play order row's

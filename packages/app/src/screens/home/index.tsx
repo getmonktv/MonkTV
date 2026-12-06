@@ -729,7 +729,7 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   // (Continue watching, the Watchlist), the remote's focus goes to the card that takes its place, else the one before
   // it, else the row below (or above), else Play.
   const [actions, setActions] = useState<
-    { title: Title; row: string; pos: number; entry?: UserEntry; remote: boolean } | undefined
+    { title: Title; row: string; pos: number; entry?: ContinueEntry; remote: boolean } | undefined
   >();
   const onLongPressItem = useCallback((row: string, pos: number) => {
     const entry = row === 'continue' ? latest.current.cont[pos] : undefined;
@@ -752,6 +752,11 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     if (actions.remote) refocus.current = { row: 'continue', pos: actions.pos, at: ids.indexOf('continue') };
     user.dismiss(actions.entry.title!.id);
   }, [actions, ids]);
+  const startOver = useCallback(() => {
+    const e = actions?.entry;
+    if (!e?.title) return;
+    startTitle(e.title, e.season !== undefined ? { season: e.season, episode: e.episode } : undefined, undefined, true);
+  }, [actions, startTitle]);
   const onAction = useCallback(
     (what: 'watchlist' | 'watched' | 'lists') => {
       // Off the Watchlist: its row loses the card.
@@ -956,6 +961,9 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
           onClose={() => setActions(undefined)}
           onDone={onAction}
           {...(actions.entry ? { onDismiss: dismiss } : {})}
+          {...(actions.entry && !actions.entry.upNext && user.resumeAt(actions.entry.key) !== undefined
+            ? { onStartOver: startOver }
+            : {})}
         />
       ) : null}
     </View>
