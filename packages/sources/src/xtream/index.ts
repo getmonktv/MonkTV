@@ -150,10 +150,11 @@ async function list<R extends { key?: string; id?: string }>(
   base: GetOptions,
   m: Meter,
 ): Promise<R[]> {
+  // The list's bytes are counted, not its categories'.
   const o: GetOptions = { ...base, onBytes: (n, size) => m.bytes(n, size) };
   const cats = new Map<string, string>();
   try {
-    const c = await getJson(api(l, actions[0]), o);
+    const c = await getJson(api(l, actions[0]), base);
     if (Array.isArray(c))
       for (const v of c) {
         const k = str(obj(v).category_id);
