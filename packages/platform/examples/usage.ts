@@ -1,6 +1,6 @@
 // The README's examples, typechecked by `pnpm check` (tests/readmes.test.ts keeps them equal to the README).
 import { lru, platform as current } from '@monktv/platform';
-import type { KeyEvent, Platform } from '@monktv/platform/types';
+import type { KeyEvent, Platform } from '@monktv/platform';
 
 // Typed by the contract, so optional features read as optional whatever the build.
 export const platform: Platform = current;

@@ -61,10 +61,10 @@ From `@monktv/player` (each build's entry):
 - `browser`, `underPage`: a page in a browser (what it cannot play, the apps can); the picture drawn under the page
   (desktop)
 
-From `@monktv/player/types` (no engine code; what `@monktv/sources` and the app's logic import): `Stream`, `Format`,
-`Subtitle`, `StreamError`, `PlayFailure`, `FailReason`, `OpenResult`, `PlaybackState`, `Preferences`, `Adjustments`,
-`SubtitleStyle`, `Controls`, `TrailerProps`, `VideoSurfaceProps`, `languageKey`, `LIVE_BUFFER_S`, `NO_ADJUSTMENTS`,
-`DEFAULT_SUBTITLE_STYLE`.
+Also from the root, and from `@monktv/player/types` without engine code (what `@monktv/sources` and the app's logic
+import): `Stream`, `Format`, `Subtitle`, `StreamError`, `PlayFailure`, `FailReason`, `OpenResult`, `PlaybackState`,
+`Preferences`, `Adjustments`, `SubtitleStyle`, `Controls`, `TrailerProps`, `VideoSurfaceProps`, `languageKey`,
+`LIVE_BUFFER_S`, `NO_ADJUSTMENTS`, `DEFAULT_SUBTITLE_STYLE`.
 
 ## Usage
 

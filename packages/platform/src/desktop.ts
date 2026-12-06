@@ -28,3 +28,4 @@ export const animation = dom.animation;
 export { Gradient, Picture, Surface } from './dom/ui';
 export { SelectedTab as Tabs } from './common';
 export { lru } from './lru';
+export type * from './types';

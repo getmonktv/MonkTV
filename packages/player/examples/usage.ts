@@ -1,8 +1,7 @@
 // The README's examples, typechecked by `pnpm check` (tests/readmes.test.ts keeps them equal to the README).
 import { platform } from '@monktv/platform';
-import { browser, controls, playback, support } from '@monktv/player';
-import { StreamError } from '@monktv/player/types';
-import type { PlaybackState } from '@monktv/player/types';
+import { browser, controls, playback, StreamError, support } from '@monktv/player';
+import type { PlaybackState } from '@monktv/player';
 
 // Open a stream. The player closes the one before and waits for its close, then calls `resolve`: build the URL there.
 export async function watch(): Promise<void> {

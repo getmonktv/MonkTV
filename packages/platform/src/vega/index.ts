@@ -102,3 +102,4 @@ export const Root = nativeRoot(platform.lowEnd, noop);
 export { Gradient, Picture, Surface } from './picture';
 export { SelectedTab as Tabs };
 export { lru } from '../lru';
+export type * from '../types';

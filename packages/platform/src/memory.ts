@@ -47,3 +47,4 @@ export const Surface: SurfaceComponent = (props): ReactNode => props.children;
 export const animation: AnimationKit = stillKit;
 export { SelectedTab as Tabs } from './common';
 export { lru } from './lru';
+export type * from './types';
