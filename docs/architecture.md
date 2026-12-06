@@ -100,9 +100,16 @@ update them from ARVIO's `YouTubeExtractor.kt`.
 - **Movies and Series** (`screens/browse`, as ARVIO's service pages): a featured title of the type (Home's billboard;
   none in the Cards layout), then a finite set of rows, one page each (TMDB: Trending, Popular, New releases or
   Airing, Top rated, six genres as discover rows; Cinemeta: its lists and six genre rows), each ending in View all. The
-  grid page (`params.grid`, same screen) pages a row (`row`) or TMDB discover filters (genre, sort, decade, minimum
-  rating: `model.ts` → `RowDef` 'discover'; a row and its grid share one id, so its kept first page shows at once), or
-  the section's search (`grid: 'search'`). Filters live in the nav entry; Cinemeta has no Filters.
+  grid page (`params.grid`, same screen) pages a row (`row`) or the Discover filters, or the section's search
+  (`grid: 'search'`). Filters live in the nav entry; Cinemeta has no filters.
+- **Discover filters** (as ARVIO's): one model (`browse/model.ts` `Filters`: sort, genres AND/OR, score range and vote
+  floor, decade or year, age rating, original language, Hide watched) and one chip row with its dialogs
+  (`browse/Filters.tsx`), in the Movies / Series grid. `filterDef` → `RowDef` 'discover' → `discoverQuery`
+  (TMDB discover: titles out by today, 50 votes unless chosen; anime is series with TMDB's animation genre and "anime"
+  keyword; genres remapped between films and series). Age ratings are films only, by the catalog's country (`CERTS`).
+  Hide watched (films watched, series started: `watchedIds`) filters after loading and skips at most 5 pages of
+  watched titles per step (`useGridList`). Grids page to TMDB's 500th page; a failed page keeps the titles and ends
+  with Retry. A row and its grid share one id, so the kept first page shows at once.
 - **Services** (as ARVIO's Services rail): Home's `services` row (after the first three catalog rows) shows ARVIO's
   services that the region lists (`Catalog.services`; region: the language's country, else the device's, else US); one
   opens `service`, rows of TMDB discover by that provider and region. Built-in Home rows can be hidden

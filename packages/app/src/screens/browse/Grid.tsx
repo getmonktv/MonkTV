@@ -1,9 +1,9 @@
 // Movies' and Series' grid (params.grid), as ARVIO's Discover: a poster grid of the type, loaded a page at a time, of
-// either a row's whole list (View all; `row`: a catalog row) or filters (Genre, Sort, Year, Rating) chosen in a centred
-// dialog (a sheet on phones; each choice applies at once). The Filters entry of the first screen opens it with the
-// dialog open. `grid: 'search'` is the section's search: a field that searches only this type, its results ending with
-// "Search … everywhere". Back from a title shows the same grid, filters and poster; Back leaves the page (the search:
-// the results go to the field first; phones clear the field first).
+// either a row's whole list (View all; `row`: a catalog row) or the shared Discover filters (Filters.tsx: chips over the
+// grid, each choice applies at once). The Filters entry of the first screen opens it on the chips. `grid: 'search'` is
+// the section's search: a field that searches only this type, its results ending with "Search … everywhere". Back from
+// a title shows the same grid, filters and poster; Back leaves the page (the search: the results go to the field
+// first; phones clear the field first).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 import type { MediaType, Title } from '@monktv/catalog';
@@ -14,17 +14,13 @@ import { openTitle, useCatalog } from '../../state';
 import {
   BackButton,
   Button,
-  Dialog,
   FocusGroup,
   Focusable,
   Icon,
-  IconButton,
-  Line,
   Poster,
   posterOf,
   PosterGrid,
   Pulse,
-  Sheet,
   Skel,
   Text,
   TextField,
@@ -40,11 +36,11 @@ import {
 import { pushFrom, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
 import { FadeIn } from '../live/parts';
-import { MIN_CATALOG, createSearchRunner, type Outcome } from '../search/model';
+import { createSearchRunner, type Outcome } from '../search/model';
 import { strings as searchStrings } from '../search/strings';
-import { Section } from '../settings/controls';
-import { discoverRow, rowById, useGenres, useLists } from './data';
-import { DEFAULT_FILTERS, RATINGS, SORTS, decades, filtersOf, gridFit, isDefault, type Filters } from './model';
+import { discoverRow, rowById, useGenres, useGridList, useLists, useWatched } from './data';
+import { FilterChips } from './Filters';
+import { NO_FILTERS, filtersOf, filtersSet, gridFit, type Filters } from './model';
 import { strings } from './strings';
 
 export interface GridSaved {
@@ -56,10 +52,10 @@ export interface GridSaved {
   q?: string;
 }
 
-const GRID = 'browse-grid';
 const CELL = 'browse-cell';
 const FIELD = 'browse-q';
 const FILTERS = 'browse-filters';
+const FIRST_CHIP = 'browse-f-genre';
 const cellKey = (pos: number): string => `${CELL}-${pos}`;
 
 /** The last scoped search's answer: Back from a title shows the same results at once. */
@@ -98,11 +94,8 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
   );
   // A row that is not there (once the genres answered): the page says so.
   const missing = !search && !row && (!rowId || genres !== undefined);
-  const list = row ? lists.get(row) : undefined;
-  const { load } = lists;
-  useEffect(() => {
-    if (row && !list) load(row, false);
-  }, [row, list, load]);
+  const watched = useWatched();
+  const grid = useGridList(lists, search ? undefined : row, !rowId && !!filters.hide, watched);
 
   // ── The search: the field's text, the query after the rest, the answer ──
   const [text, setText] = useState<string>(saved?.q ?? '');
@@ -116,7 +109,7 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
   const runner = useMemo(
     () =>
       createSearchRunner<Title[]>({
-        run: (q, signal) => (q.length < MIN_CATALOG ? Promise.resolve([]) : catalog.search(q, signal, type)),
+        run: (q, signal) => catalog.search(q, signal, type),
         onQuery: setQuery,
         onResult: (q, outcome) => {
           if ('value' in outcome) lastSearch = { type, q, titles: outcome.value };
@@ -137,7 +130,7 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
     },
     [runner],
   );
-  const asked = search && query.length >= MIN_CATALOG;
+  const asked = search && !!query;
   const answer = asked && found && found.q === query ? found.outcome : undefined;
 
   // ── Grid ──
@@ -152,8 +145,8 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
         : undefined
     : missing
       ? []
-      : list?.titles;
-  const failed = search ? !!answer && 'failed' in answer : missing || !!list?.failed;
+      : grid.titles;
+  const failed = search ? !!answer && 'failed' in answer : missing || grid.failed;
   const posterH = Math.round(cell * 1.5);
   const pad = u.ring + u.ringGap + u.lift;
   const rowH = pad + posterH + (u.stacked ? u.gap : u.px(28));
@@ -164,12 +157,13 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
         name={item.name}
         image={item.poster}
         rank={ranked ? pos + 1 : 0}
+        watched={watched.has(item.id)}
         focused={focused}
         width={cell}
         height={posterH}
       />
     ),
-    [ranked, cell, posterH],
+    [ranked, cell, posterH, watched],
   );
   const state = useRef({ rowId, filters });
   state.current = { rowId, filters };
@@ -186,12 +180,9 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
     },
     [save, search],
   );
-  const onEndReached = useCallback(() => {
-    if (row) load(row, true);
-  }, [row, load]);
   const onExit = useCallback(
     (dir: 'up' | 'down' | 'left' | 'right') => {
-      // Up from the first row: the field, or the Filters button.
+      // Up from the first row: the field, or the filters.
       if (dir === 'up' && !u.stacked) {
         const to = search ? FIELD : FILTERS;
         if (doesFocusableExist(to)) void setFocus(to);
@@ -203,7 +194,6 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
   );
 
   // ── Filters: each choice applies at once and shows the grid from its top ──
-  const [open, setOpen] = useState(false);
   const apply = useCallback(
     (f: Filters) => {
       focus.setState({ focused: -1 });
@@ -212,15 +202,13 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
     },
     [focus],
   );
-  // From the first screen's Filters entry: the dialog over the grid, opened from the Filters button (where it gives the
-  // focus back when it closes).
+  // From the first screen's Filters entry: the focus on the chips.
   const arrived = useRef(false);
   const openOnArrival = !!params.open && !saved && discover;
   useEffect(() => {
     if (!openOnArrival) return;
     arrived.current = true;
-    void setFocus(FILTERS);
-    setOpen(true);
+    void setFocus(FIRST_CHIP);
   }, [openOnArrival]);
 
   // Back: the results go to the field first (wide), phones clear the field first; then the page goes.
@@ -244,32 +232,13 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
     if (arrived.current || (!items && !(search && !saved))) return;
     arrived.current = true;
     if (saved && items && items.length) focus.want(Math.min(saved.pos, items.length - 1));
-    else setFirst(search ? FIELD : items && items.length ? cellKey(0) : discover ? FILTERS : undefined);
+    else setFirst(search ? FIELD : items && items.length ? cellKey(0) : discover ? FIRST_CHIP : undefined);
   }, [items, saved, focus, search, discover]);
   useInitialFocus(first, !!first);
-  const closeFilters = useCallback(() => setOpen(false), []);
 
   // ── What the page says ──
   const sectionName = type === 'movie' ? shell.sections.movies : shell.sections.series;
-  const genreName = (id: number | undefined): string | undefined =>
-    id ? genres?.names?.find((g) => g.id === id)?.name : undefined;
-  const yearsName = (f: { from?: number; to?: number }): string | undefined =>
-    f.to && !f.from
-      ? t.before.replace('{n}', String(f.to + 1))
-      : f.from
-        ? t.decade.replace('{n}', String(f.from))
-        : undefined;
-  const heading = rowId ? (row ? rowTitle(row, lang) : sectionName) : (genreName(filters.genre) ?? sectionName);
-  const summary = rowId
-    ? undefined
-    : [
-        filters.genre ? sectionName : undefined,
-        t.sorts[filters.sort],
-        yearsName(filters),
-        filters.rating ? `${t.rating} ${t.atLeast.replace('{n}', String(filters.rating))}` : undefined,
-      ]
-        .filter((x) => !!x)
-        .join(' · ');
+  const heading = rowId && row ? rowTitle(row, lang) : sectionName;
   const searchLabel = type === 'movie' ? t.searchMovies : t.searchSeries;
   const q = text.trim();
   const emptyText = search
@@ -280,22 +249,15 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
       ? t.failed
       : rowId
         ? t.empty
-        : t.noMatch;
+        : filtersSet(filters)
+          ? t.noMatch
+          : t.empty;
 
-  const filtersButton =
+  const chips =
     discover && !search ? (
-      u.stacked ? (
-        <IconButton icon="list" label={t.filters} onPress={() => setOpen(true)} testID={FILTERS} focusKey={FILTERS} />
-      ) : (
-        <Button
-          icon="list"
-          label={t.filters}
-          selected={!rowId && !isDefault(filters)}
-          focusKey={FILTERS}
-          testID={FILTERS}
-          onPress={() => setOpen(true)}
-        />
-      )
+      <View style={{ marginBottom: u.stacked ? 4 : u.px(8) }}>
+        <FilterChips prefix="browse" kind={type} filters={rowId ? NO_FILTERS : filters} onChange={apply} />
+      </View>
     ) : null;
   const field = search ? (
     <TextField
@@ -336,16 +298,9 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
       </Focusable>
     ) : null;
   const titleText = (
-    <View style={{ flex: 1 }}>
-      <Text variant="title" numberOfLines={1} accessibilityRole="header" testID="browse-heading">
-        {heading}
-      </Text>
-      {summary ? (
-        <Text variant="caption" tone="ash" numberOfLines={1} testID="browse-summary">
-          {summary}
-        </Text>
-      ) : null}
-    </View>
+    <Text variant="title" numberOfLines={1} accessibilityRole="header" testID="browse-heading" style={{ flex: 1 }}>
+      {heading}
+    </Text>
   );
 
   return (
@@ -374,13 +329,14 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
         ) : (
           titleText
         )}
-        {filtersButton ? <View style={{ marginLeft: u.stacked ? 8 : u.px(24) }}>{filtersButton}</View> : null}
       </View>
+      {chips}
       {everywhere}
-      {/* The search with fewer than two letters: nothing yet. */}
+      {/* The search with an empty field: nothing yet. */}
       {search && !asked ? null : (
         <GridArea
           key={search ? `q:${query}` : (row?.id ?? '')}
+          id="browse"
           u={u}
           items={items}
           cols={cols}
@@ -392,164 +348,94 @@ export default function Grid({ params, saved, save }: ScreenProps<Params, GridSa
           renderCell={renderCell}
           onPress={onPress}
           onExit={onExit}
-          onEndReached={onEndReached}
+          onEndReached={grid.onEndReached}
           emptyText={emptyText}
-          {...(!search && !rowId && !isDefault(filters)
-            ? { onReset: () => apply(DEFAULT_FILTERS), resetLabel: t.reset }
+          {...(!search && grid.more
+            ? { more: { label: grid.more === 'retry' ? t.retry : t.loadMore, onPress: grid.onMore } }
+            : {})}
+          {...(!search && !rowId && filtersSet(filters)
+            ? { onReset: () => apply(NO_FILTERS), resetLabel: t.clear }
             : {})}
         />
       )}
-      {open ? (
-        <FiltersDialog
-          filters={rowId ? DEFAULT_FILTERS : filters}
-          genres={genres?.names ?? []}
-          yearsName={yearsName}
-          onChange={apply}
-          onClose={closeFilters}
-        />
-      ) : null}
     </View>
   );
 }
 
-// ── The filters: Sort, Genre, Year, Rating, and Reset when they are not the default ──
+// ── The grid area: skeletons, the grid, or what to do (also Search's filtered grid) ──
 
-function FiltersDialog({
-  filters,
-  genres,
-  yearsName,
-  onChange,
-  onClose,
-}: {
-  filters: Filters;
-  genres: readonly { id: number; name: string }[];
-  yearsName(f: { from?: number; to?: number }): string | undefined;
-  onChange(f: Filters): void;
-  onClose(): void;
-}): ReactElement {
-  const frame = useFrame();
-  const { u } = frame;
-  const t = useStrings(strings);
-  const ranges = useMemo(() => decades(new Date().getFullYear()), []);
-  const Overlay = u.stacked ? Sheet : Dialog;
-  const choice = (key: string, label: string, selected: boolean, next: Filters): ReactElement => (
-    <View key={key} style={{ marginRight: u.stacked ? 8 : u.px(16), marginBottom: u.stacked ? 8 : u.px(16) }}>
-      <Button
-        label={label}
-        selected={selected}
-        focusKey={`browse-${key}`}
-        testID={`browse-${key}`}
-        onPress={() => onChange(next)}
-      />
-    </View>
-  );
-  const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const };
-  const without = (k: 'genre' | 'rating'): Filters => {
-    const f = { ...filters };
-    delete f[k];
-    return f;
-  };
-  const noYears = (): Filters => {
-    const f = { ...filters };
-    delete f.from;
-    delete f.to;
-    return f;
-  };
-  return (
-    <Overlay
-      title={t.filters}
-      focusKey="browse-filters-sheet"
-      initialFocus={`browse-sort-${filters.sort}`}
-      onClose={onClose}
-      testID="browse-filters-sheet"
-      {...(u.stacked ? { size: 'full' as const } : {})}
-    >
-      <Section label={t.sortBy} />
-      <View style={wrap}>
-        {SORTS.map((s) => choice(`sort-${s}`, t.sorts[s], filters.sort === s, { ...filters, sort: s }))}
-      </View>
-      <Section label={t.genre} />
-      <View style={wrap}>
-        {choice('genre-any', t.any, !filters.genre, without('genre'))}
-        {genres.map((g) => choice(`genre-${g.id}`, g.name, filters.genre === g.id, { ...filters, genre: g.id }))}
-      </View>
-      <Section label={t.year} />
-      <View style={wrap}>
-        {choice('years-any', t.any, !filters.from && !filters.to, noYears())}
-        {ranges.map((r) =>
-          choice(
-            `years-${r.from ?? ''}-${r.to ?? ''}`,
-            yearsName(r) ?? '',
-            filters.from === r.from && filters.to === r.to,
-            { ...noYears(), ...r },
-          ),
-        )}
-      </View>
-      <Section label={t.rating} />
-      <View style={wrap}>
-        {choice('rating-any', t.any, !filters.rating, without('rating'))}
-        {RATINGS.map((n) =>
-          choice(`rating-${n}`, t.atLeast.replace('{n}', String(n)), filters.rating === n, { ...filters, rating: n }),
-        )}
-      </View>
-      {isDefault(filters) ? null : (
-        <View style={{ marginTop: u.stacked ? 8 : u.px(16) }}>
-          <Line
-            icon="restart"
-            label={t.reset}
-            focusKey="browse-reset"
-            testID="browse-reset"
-            onPress={() => onChange(DEFAULT_FILTERS)}
-          />
-        </View>
-      )}
-    </Overlay>
-  );
-}
-
-// ── The grid area: skeletons, the grid, or what to do ──
-
-interface GridAreaProps {
+export interface GridAreaProps<T> {
+  /** Test ids `<id>-grid`, `-loading`, `-empty`, `-more`; the grid's focus group `<id>-grid`. */
+  id: string;
   u: Ui;
-  items: readonly Title[] | undefined;
+  items: readonly T[] | undefined;
   cols: number;
   cell: number;
   posterH: number;
   rowH: number;
   inset: number;
   focus: ReturnType<typeof createListFocus>;
-  renderCell(a: GridCellArgs<Title>): ReactElement;
-  onPress(x: Title, pos: number): void;
+  renderCell(a: GridCellArgs<T>): ReactElement;
+  onPress(x: T, pos: number): void;
   onExit(dir: 'up' | 'down' | 'left' | 'right', pos: number): boolean;
   onEndReached(): void;
   /** Why there is nothing: an empty list, one that failed, no match. */
   emptyText: string;
-  /** Filters that match nothing: one button that resets them. */
+  /** Filters that match nothing: one button that clears them. */
   onReset?(): void;
   resetLabel?: string;
+  /** The last item: Retry a page that failed, or Load more (as ARVIO). */
+  more?: { label: string; onPress(): void };
+  /** Scrolls with the grid (phones: the page above it). */
+  header?: ReactElement;
 }
 
-function GridArea(p: GridAreaProps): ReactElement {
-  const { u, items, cols, cell, posterH, rowH, inset } = p;
+export function GridArea<T extends { id: string; poster?: string }>(p: GridAreaProps<T>): ReactElement {
+  const { u, items, cols, cell, posterH, rowH, inset, id } = p;
   // The grid that replaces the skeleton fades in; a list known at once shows at once.
   const skeleton = useRef(false);
-  if (!items) {
-    skeleton.current = true;
-    // Two rows of posters pulsing in the grid's own places.
-    const cells: ReactElement[] = [];
-    for (let k = 0; k < cols * 2; k++) {
-      cells.push(
-        <Skel
-          key={k}
-          w={cell}
-          h={posterH}
-          r={u.radius.poster}
-          style={{ marginRight: u.gap, marginBottom: rowH - posterH }}
-        />,
-      );
-    }
-    return (
-      <View style={{ flex: 1, overflow: 'hidden' }}>
+  const moreKey = `${id}-more`;
+  const more = p.more ? (
+    <FocusGroup
+      style={{
+        flexDirection: 'row',
+        paddingLeft: inset,
+        paddingTop: u.stacked ? 8 : u.px(8),
+        paddingBottom: u.stacked ? 24 : u.px(48),
+      }}
+    >
+      <Button icon="refresh" label={p.more.label} focusKey={moreKey} testID={moreKey} onPress={p.more.onPress} />
+    </FocusGroup>
+  ) : undefined;
+  const { onExit } = p;
+  const exit = useCallback(
+    (dir: 'up' | 'down' | 'left' | 'right', pos: number): boolean => {
+      if (dir === 'down' && doesFocusableExist(moreKey)) {
+        void setFocus(moreKey);
+        return true;
+      }
+      return onExit(dir, pos);
+    },
+    [onExit, moreKey],
+  );
+  if (!items || !items.length) {
+    let body: ReactElement;
+    if (!items) {
+      skeleton.current = true;
+      // Two rows of posters pulsing in the grid's own places.
+      const cells: ReactElement[] = [];
+      for (let k = 0; k < cols * 2; k++) {
+        cells.push(
+          <Skel
+            key={k}
+            w={cell}
+            h={posterH}
+            r={u.radius.poster}
+            style={{ marginRight: u.gap, marginBottom: rowH - posterH }}
+          />,
+        );
+      }
+      body = (
         <Pulse
           style={{
             flexDirection: 'row',
@@ -558,29 +444,43 @@ function GridArea(p: GridAreaProps): ReactElement {
             paddingTop: u.ring + u.ringGap + u.lift,
             width: inset + cols * (cell + u.gap),
           }}
-          testID="browse-loading"
+          testID={`${id}-loading`}
         >
           {cells}
         </Pulse>
-      </View>
-    );
-  }
-  if (!items.length) {
+      );
+    } else
+      body = (
+        <View style={{ paddingLeft: inset, paddingRight: u.gutter, paddingTop: u.stacked ? 8 : u.px(8) }}>
+          <Text variant="body" tone="ash" testID={`${id}-empty`}>
+            {p.emptyText}
+          </Text>
+          {p.more || p.onReset ? (
+            <FocusGroup style={{ flexDirection: 'row', marginTop: u.stacked ? 12 : u.px(24) }}>
+              {p.more ? (
+                <Button
+                  icon="refresh"
+                  label={p.more.label}
+                  focusKey={moreKey}
+                  testID={moreKey}
+                  onPress={p.more.onPress}
+                />
+              ) : (
+                <Button icon="restart" label={p.resetLabel ?? ''} focusKey={`${id}-empty-reset`} onPress={p.onReset!} />
+              )}
+            </FocusGroup>
+          ) : null}
+        </View>
+      );
     return (
-      <View style={{ flex: 1, paddingLeft: inset, paddingRight: u.gutter, paddingTop: u.stacked ? 8 : u.px(8) }}>
-        <Text variant="body" tone="ash" testID="browse-empty">
-          {p.emptyText}
-        </Text>
-        {p.onReset ? (
-          <FocusGroup style={{ flexDirection: 'row', marginTop: u.stacked ? 12 : u.px(24) }}>
-            <Button icon="restart" label={p.resetLabel ?? ''} focusKey="browse-empty-reset" onPress={p.onReset} />
-          </FocusGroup>
-        ) : null}
+      <View style={{ flex: 1, overflow: 'hidden' }}>
+        {p.header}
+        {body}
       </View>
     );
   }
   return (
-    <FocusGroup focusKey={GRID} style={{ flex: 1 }}>
+    <FocusGroup focusKey={`${id}-grid`} style={{ flex: 1 }}>
       <FadeIn on={skeleton.current}>
         <PosterGrid
           items={items}
@@ -590,11 +490,13 @@ function GridArea(p: GridAreaProps): ReactElement {
           focus={p.focus}
           renderCell={p.renderCell}
           onPress={p.onPress}
-          onExit={p.onExit}
+          onExit={exit}
           onEndReached={p.onEndReached}
           imageOf={posterOf}
           inset={inset}
-          testID="browse-grid"
+          {...(p.header ? { header: p.header } : {})}
+          {...(more ? { footer: more } : {})}
+          testID={`${id}-grid`}
         />
       </FadeIn>
     </FocusGroup>

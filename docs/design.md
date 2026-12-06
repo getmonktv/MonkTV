@@ -30,6 +30,9 @@ long press, haptics, focus, safe areas) is in `docs/platforms.md`: the app feels
 
 ## Interaction
 
+- **Filters are chips** (as ARVIO's Discover): one row, a set chip filled and showing its value ("Top rated", not
+  "Sort"); a chip with a chevron opens its choices in a centred dialog (a sheet on phones) that stays open, every
+  choice applying at once. On a remote the row is one line for Left / Right even where it wraps.
 - **Gestures before buttons.** Phones swipe, drag, double-tap and hold; TVs move with the D-pad. No arrow, prev/next
   or page buttons for something a gesture or a key already does (the Guide scrolls in time by finger and by
   Left/Right).

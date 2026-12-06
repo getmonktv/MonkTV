@@ -1,10 +1,21 @@
 // What Movies and Series load, shared by the first screen and the grid: the rows, their pages (kept per catalog, so
 // Back shows them at once), the genres' names (TMDB) or genre rows (Cinemeta).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Catalog, MediaType, Option, Row as CatalogRow } from '@monktv/catalog';
-import { addPage, failPage, filterDef, filterId, rowSpecs, type Filters, type ListData } from './model';
+import { useUser } from '../../state';
+import type { Catalog, MediaType, Option, Row as CatalogRow, Title } from '@monktv/catalog';
+import {
+  addPage,
+  failPage,
+  filterDef,
+  filterId,
+  rowSpecs,
+  watchedIds,
+  type Filters,
+  type Kind,
+  type ListData,
+} from './model';
 
-// Loaded pages and genres per catalog. Failed lists are not kept.
+// Loaded pages and genres per catalog. Lists that failed before any title are not kept.
 const listCache = new WeakMap<Catalog, Map<string, ListData>>();
 const genreCache = new WeakMap<Catalog, Partial<Record<MediaType, Genres>>>();
 
@@ -29,6 +40,8 @@ export function useLists(catalog: Catalog): {
   load(r: CatalogRow, more: boolean): void;
   /** Forgets a list (one that failed loads again). */
   drop(id: string): void;
+  /** Asks again for the page that failed. */
+  retry(r: CatalogRow): void;
 } {
   const [data, setData] = useState<{ catalog: Catalog; lists: ReadonlyMap<string, ListData> }>(() => ({
     catalog,
@@ -48,7 +61,7 @@ export function useLists(catalog: Catalog): {
   const put = useCallback(
     (id: string, d: ListData | undefined) => {
       const cache = cacheOf(catalog);
-      if (d && !d.failed) cache.set(id, d);
+      if (d && d.titles.length) cache.set(id, d);
       else cache.delete(id);
       setData((s) => {
         const next = new Map(s.catalog === catalog ? s.lists : cache);
@@ -61,15 +74,16 @@ export function useLists(catalog: Catalog): {
   );
   const get = useCallback((r: CatalogRow) => known.get(r.id) ?? fromStore(r), [known]);
   const load = useCallback(
-    (r: CatalogRow, more: boolean) => {
+    (r: CatalogRow, more: boolean, retry = false) => {
       const cur = knownNow.current.get(r.id) ?? fromStore(r);
-      if (loading.current.has(r.id) || (cur && (!more || cur.done))) return;
+      if (loading.current.has(r.id) || (cur && (!more || cur.done || (cur.failed && !retry)))) return;
       const page = cur ? cur.page + 1 : 1;
       const ctl = new AbortController();
       loading.current.set(r.id, ctl);
       // What the new page joins: nothing for a first page (the store holds it once it loaded, and joining it to itself
       // would end the list), else the list as known.
-      const before = (): ListData | undefined => (page > 1 ? (knownNow.current.get(r.id) ?? cur) : undefined);
+      const before = (): ListData | undefined =>
+        page > 1 || cur?.failed ? (knownNow.current.get(r.id) ?? cur) : undefined;
       r.load(page, ctl.signal).then(
         (titles) => {
           if (ctl.signal.aborted) return;
@@ -86,8 +100,9 @@ export function useLists(catalog: Catalog): {
     [put],
   );
   const drop = useCallback((id: string) => put(id, undefined), [put]);
+  const retry = useCallback((r: CatalogRow) => load(r, true, true), [load]);
   // One object while nothing changed: the page's rows and their cards are built from it.
-  return useMemo(() => ({ get, load, drop }), [get, load, drop]);
+  return useMemo(() => ({ get, load, drop, retry }), [get, load, drop, retry]);
 }
 
 interface Genres {
@@ -120,8 +135,8 @@ export function useGenres(catalog: Catalog, type: MediaType): Genres | undefined
 }
 
 /** A TMDB discover row of these filters (undefined on Cinemeta). */
-export const discoverRow = (catalog: Catalog, type: MediaType, f: Filters): CatalogRow | undefined =>
-  catalog.customRow(filterId(type, f), filterDef(type, f));
+export const discoverRow = (catalog: Catalog, kind: Kind, f: Filters): CatalogRow | undefined =>
+  catalog.customRow(filterId(kind, f), filterDef(kind, f, catalog.region));
 
 export interface PageRow {
   key: string;
@@ -144,7 +159,7 @@ export function pageRows(catalog: Catalog, type: MediaType, genres: Genres | und
     out.push({
       key: s.key,
       row,
-      ...('filters' in s ? { filters: s.filters, ...(s.filters.genre ? { genre: s.filters.genre } : {}) } : {}),
+      ...('filters' in s ? { filters: s.filters, ...(s.filters.genres[0] ? { genre: s.filters.genres[0] } : {}) } : {}),
     });
   }
   return out;
@@ -161,3 +176,76 @@ export const rowById = (
     .rows(type)
     .concat(genres?.rows ?? [])
     .find((r) => r.id === id);
+
+/** The ids of the titles the user watched (films) or started (series): a set that changes only when they do. */
+export function useWatched(): ReadonlySet<string> {
+  const key = useUser((s) => watchedIds(s.entries));
+  return useMemo(() => new Set(key ? key.split(' ') : []), [key]);
+}
+
+/** Pages one step of Hide watched may skip (titles all watched) before it waits for Load more (as ARVIO). */
+const SCAN = 5;
+
+/** A grid's list: its first page loads at once, the next ones near its end; Hide watched leaves out what `watched`
+ *  holds and skips pages that are all watched. `more`: what the end of the grid offers (Retry a failed page, Load
+ *  more after SCAN pages skipped). `failed`: the first page did not load. */
+export function useGridList(
+  lists: ReturnType<typeof useLists>,
+  row: CatalogRow | undefined,
+  hide: boolean,
+  watched: ReadonlySet<string>,
+): {
+  titles: readonly Title[] | undefined;
+  failed: boolean;
+  more: 'retry' | 'more' | undefined;
+  onEndReached(): void;
+  onMore(): void;
+} {
+  const { load, retry } = lists;
+  const list = row ? lists.get(row) : undefined;
+  useEffect(() => {
+    if (row && !list) load(row, false);
+  }, [row, list, load]);
+  const all = list?.titles;
+  const titles = useMemo(() => (all && hide ? all.filter((x) => !watched.has(x.id)) : all), [all, hide, watched]);
+  const scan = useRef({ id: '', seen: -1, tries: 0 });
+  const [paused, setPaused] = useState('');
+  useEffect(() => {
+    if (!row || !list || !titles || !hide) return;
+    const s = scan.current;
+    if (s.id !== row.id) Object.assign(s, { id: row.id, seen: -1, tries: 0 });
+    if (titles.length > s.seen) {
+      // Something to show: this step is done.
+      s.seen = titles.length;
+      s.tries = 0;
+      if (titles.length) return;
+    }
+    if (list.done || list.failed) return;
+    if (s.tries >= SCAN) {
+      setPaused(row.id);
+      return;
+    }
+    s.tries++;
+    load(row, true);
+  }, [row, list, titles, hide, load]);
+  const onEndReached = useCallback(() => {
+    if (row) load(row, true);
+  }, [row, load]);
+  const onMore = useCallback(() => {
+    if (!row) return;
+    if (list?.failed) retry(row);
+    else {
+      scan.current.tries = 0;
+      setPaused('');
+      load(row, true);
+    }
+  }, [row, list, retry, load]);
+  const failed = !!list?.failed && !list.titles.length;
+  return {
+    titles: failed ? [] : titles,
+    failed,
+    more: list?.failed ? 'retry' : hide && row && paused === row.id && !list?.done ? 'more' : undefined,
+    onEndReached,
+    onMore,
+  };
+}

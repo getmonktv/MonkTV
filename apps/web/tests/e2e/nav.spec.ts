@@ -51,41 +51,44 @@ test.describe('phone', () => {
 test.describe('TV', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  test('N11. keys: Movies › Filters › a sort and a genre › the grid of that type and genre › a title › Back keeps them', async ({
+  test('N11. keys: Movies › Filters › a genre and a sort › the grid of that type › a title › Back keeps them', async ({
     page,
   }) => {
     const asked: string[] = [];
     page.on('request', (r) => {
       const m = /api\.themoviedb\.org\/3\/(discover\/[a-z]+\?.*)$/.exec(r.url());
-      if (m) asked.push(m[1]!);
+      if (m) asked.push(decodeURIComponent(m[1]!));
     });
     await openApp(page);
     await openSection(page, 'movies');
     await expect.poll(() => focusedTestId(page)).toBe('browse-play');
-    // The header: Search, then Filters.
+    // The header: Search, then Filters, which opens the grid on its filter chips.
     await press(page, 'ArrowUp', 1, 300);
     await press(page, 'ArrowRight', 1, 300);
     expect(await focusedTestId(page)).toBe('browse-filters');
     await press(page, 'Enter', 1, 600);
-    // The grid comes with the dialog over it, on the sort chosen.
-    await expect(page.getByTestId('browse-filters-sheet')).toBeVisible();
-    await expect.poll(() => focusedTestId(page)).toBe('browse-sort-popular');
-    await press(page, 'ArrowRight', 1, 250);
-    expect(await focusedTestId(page)).toBe('browse-sort-rated');
-    await press(page, 'Enter', 1, 300);
-    // Down to the genres, Right to Action (the mock's third genre: 28, "Azione").
+    await expect.poll(() => focusedTestId(page)).toBe('browse-f-genre');
+    // Genre: the dialog on AND, Down to the genres, Right to Action (the mock's 28, "Azione"); it applies at once.
+    await press(page, 'Enter', 1, 500);
+    await expect(page.getByTestId('browse-dialog')).toBeVisible();
+    await expect.poll(() => focusedTestId(page)).toBe('browse-genre-all');
     await press(page, 'ArrowDown', 1, 300);
     for (let i = 0; i < 6 && (await focusedTestId(page)) !== 'browse-genre-28'; i++) await press(page, 'ArrowRight');
-    expect(await focusedTestId(page)).toBe('browse-genre-28');
     await press(page, 'Enter', 1, 300);
     await expect(page.getByTestId('browse-genre-28')).toHaveAttribute('aria-selected', 'true');
     await shot(page, 'N11-tv-filters');
-    // Back closes the dialog, on Filters.
+    // Back closes the dialog, on its chip, which shows the genre; then Sort: Top rated.
     await press(page, 'Escape', 1, 400);
-    await expect(page.getByTestId('browse-filters-sheet')).toHaveCount(0);
-    expect(await focusedTestId(page)).toBe('browse-filters');
-    await expect(page.getByTestId('browse-heading')).toHaveText('Azione');
-    await expect(page.getByTestId('browse-summary')).toHaveText('Movies · Top rated');
+    await expect(page.getByTestId('browse-dialog')).toHaveCount(0);
+    expect(await focusedTestId(page)).toBe('browse-f-genre');
+    await expect(page.getByTestId('browse-f-genre')).toHaveText('Azione');
+    await press(page, 'ArrowRight', 1, 300);
+    await press(page, 'Enter', 1, 500);
+    await press(page, 'ArrowRight', 1, 250);
+    expect(await focusedTestId(page)).toBe('browse-sort-rated');
+    await press(page, 'Enter', 1, 300);
+    await press(page, 'Escape', 1, 400);
+    await expect(page.getByTestId('browse-f-sort')).toHaveText('Top rated');
     await expect(page.getByTestId('browse-cell-0')).toBeVisible();
     expect(asked.some((q) => /^discover\/movie\?.*with_genres=28&.*sort_by=vote_average\.desc/.test(q))).toBe(true);
     expect(asked.some((q) => q.indexOf('discover/tv') === 0)).toBe(false);
@@ -98,11 +101,11 @@ test.describe('TV', () => {
     await expect(page.getByTestId('screen-title')).toBeVisible();
     await press(page, 'Escape', 1, 600);
     await expect.poll(() => focusedTestId(page)).toBe('browse-cell-1');
-    await expect(page.getByTestId('browse-heading')).toHaveText('Azione');
-    await expect(page.getByTestId('browse-summary')).toHaveText('Movies · Top rated');
+    await expect(page.getByTestId('browse-f-genre')).toHaveText('Azione');
     // Back leaves the grid for the first screen, on Filters.
     await press(page, 'Escape', 1, 600);
     await expect(page.getByTestId('browse-heading')).toHaveCount(0);
     await expect.poll(() => focusedTestId(page)).toBe('browse-filters');
   });
+
 });

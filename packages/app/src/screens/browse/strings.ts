@@ -1,5 +1,5 @@
 import type { Dict } from '../../i18n';
-import type { Sort } from './model';
+import type { Kind, Sort } from './model';
 
 export const strings: Dict<{
   trending: string;
@@ -9,19 +9,40 @@ export const strings: Dict<{
   rated: string;
   viewAll: string;
   filters: string;
-  sortBy: string;
+  kinds: Record<Kind, string>;
+  sort: string;
   sorts: Record<Sort, string>;
   genre: string;
-  year: string;
+  /** Genres: titles with every one, or with at least one. */
+  all: string;
+  some: string;
+  genreHint: string;
   rating: string;
-  any: string;
+  from: string;
+  to: string;
+  votes: string;
+  /** A score range: {from} and {to}. */
+  range: string;
+  ratingHint: string;
+  year: string;
   /** A decade: {n} is its first year. */
   decade: string;
-  /** Before a year. */
-  before: string;
-  /** A minimum score. */
+  decadeLabel: string;
+  exactYear: string;
+  yearHint: string;
+  age: string;
+  ageHint: string;
+  language: string;
+  languages: Record<string, string>;
+  languageHint: string;
+  hideWatched: string;
+  clear: string;
+  any: string;
+  /** At least {n} (votes). */
   atLeast: string;
-  reset: string;
+  panelHint: string;
+  retry: string;
+  loadMore: string;
   catalogFailed: string;
   empty: string;
   noMatch: string;
@@ -40,19 +61,47 @@ export const strings: Dict<{
     rated: 'Top rated',
     viewAll: 'View all',
     filters: 'Filters',
-    sortBy: 'Sort by',
-    sorts: { popular: 'Popular', rated: 'Top rated', newest: 'Newest', oldest: 'Oldest' },
+    kinds: { movie: 'Movies', series: 'Series', anime: 'Anime' },
+    sort: 'Sort',
+    sorts: { popular: 'Popular', rated: 'Top rated', newest: 'Newest' },
     genre: 'Genre',
-    year: 'Year',
+    all: 'All of them',
+    some: 'Any of them',
+    genreHint: 'All of them: titles with every genre ticked. Any of them: with at least one.',
     rating: 'Rating',
-    any: 'Any',
+    from: 'From',
+    to: 'Up to',
+    votes: 'Minimum votes',
+    range: '{from} – {to}',
+    ratingHint: 'A high vote floor hides new releases.',
+    year: 'Year',
     decade: '{n}s',
-    before: 'Before {n}',
+    decadeLabel: 'Decade',
+    exactYear: 'Exact year',
+    yearHint: 'The decade filters on its own; the exact year narrows it.',
+    age: 'Age rating',
+    ageHint: 'Movies only: TMDB has no age ratings for series.',
+    language: 'Language',
+    languages: {
+      ja: 'Japanese',
+      ko: 'Korean',
+      hi: 'Hindi',
+      it: 'Italian',
+      en: 'English',
+      es: 'Spanish',
+      fr: 'French',
+    },
+    languageHint: 'The language a title was made in, not the app’s.',
+    hideWatched: 'Hide watched',
+    clear: 'Clear filters',
+    any: 'Any',
     atLeast: '{n}+',
-    reset: 'Reset',
+    panelHint: 'The list changes as you choose.',
+    retry: 'Could not load titles · Retry',
+    loadMore: 'Load more',
     catalogFailed: 'The catalog did not answer. Check the connection, then open this page again.',
     empty: 'This list is empty.',
-    noMatch: 'Nothing matches these filters. Change them or reset them.',
+    noMatch: 'No titles match these filters. Change or clear them.',
     failed: 'This list did not load. Check the connection, then open it again.',
     searchMovies: 'Search movies',
     searchSeries: 'Search series',
@@ -68,19 +117,47 @@ export const strings: Dict<{
     rated: 'I più votati',
     viewAll: 'Vedi tutti',
     filters: 'Filtri',
-    sortBy: 'Ordina per',
-    sorts: { popular: 'Popolari', rated: 'Più votati', newest: 'Più recenti', oldest: 'Meno recenti' },
+    kinds: { movie: 'Film', series: 'Serie', anime: 'Anime' },
+    sort: 'Ordina',
+    sorts: { popular: 'Popolari', rated: 'Più votati', newest: 'Più recenti' },
     genre: 'Genere',
-    year: 'Anno',
+    all: 'Tutti',
+    some: 'Almeno uno',
+    genreHint: 'Tutti: titoli con ogni genere scelto. Almeno uno: con uno di essi.',
     rating: 'Voto',
-    any: 'Tutti',
+    from: 'Da',
+    to: 'Fino a',
+    votes: 'Voti minimi',
+    range: '{from} – {to}',
+    ratingHint: 'Molti voti minimi nascondono le nuove uscite.',
+    year: 'Anno',
     decade: 'Anni {n}',
-    before: 'Prima del {n}',
+    decadeLabel: 'Decennio',
+    exactYear: 'Anno esatto',
+    yearHint: 'Il decennio basta da solo; l’anno esatto lo restringe.',
+    age: 'Età',
+    ageHint: 'Solo film: TMDB non ha divieti per le serie.',
+    language: 'Lingua',
+    languages: {
+      ja: 'Giapponese',
+      ko: 'Coreano',
+      hi: 'Hindi',
+      it: 'Italiano',
+      en: 'Inglese',
+      es: 'Spagnolo',
+      fr: 'Francese',
+    },
+    languageHint: 'La lingua in cui è stato girato un titolo, non quella dell’app.',
+    hideWatched: 'Nascondi visti',
+    clear: 'Azzera filtri',
+    any: 'Tutti',
     atLeast: '{n}+',
-    reset: 'Ripristina',
+    panelHint: 'L’elenco cambia mentre scegli.',
+    retry: 'Titoli non caricati · Riprova',
+    loadMore: 'Carica altri',
     catalogFailed: 'Il catalogo non ha risposto. Controlla la connessione, poi riapri questa pagina.',
     empty: 'Questo elenco è vuoto.',
-    noMatch: 'Nessun titolo con questi filtri. Cambiali o ripristinali.',
+    noMatch: 'Nessun titolo con questi filtri. Cambiali o azzerali.',
     failed: 'Questo elenco non si è caricato. Controlla la connessione, poi riaprilo.',
     searchMovies: 'Cerca film',
     searchSeries: 'Cerca serie',

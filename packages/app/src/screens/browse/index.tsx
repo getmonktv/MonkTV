@@ -138,7 +138,7 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
       const d: ListData | undefined = lists.get(r.row);
       const title = named(r);
       // A genre waits for its name; a list that ended empty or failed goes away.
-      if (!title || (d && d.done && !d.titles.length)) continue;
+      if (!title || (d && (d.done || d.failed) && !d.titles.length)) continue;
       out.push({
         id: `browse-${r.key}`,
         title,
@@ -351,7 +351,12 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
         const b = latest.current.blocks.find((x) => x.id === rowId);
         if (!b) return;
         place.current = { row: rowId, pos: b.items?.length ?? 0 };
-        openGrid(b.page.filters ? { grid: 'all', ...b.page.filters } : { grid: 'all', row: b.page.row.id });
+        const f = b.page.filters;
+        openGrid(
+          f
+            ? { grid: 'all', sort: f.sort, ...(f.genres[0] ? { genre: f.genres[0] } : {}) }
+            : { grid: 'all', row: b.page.row.id },
+        );
       },
     }),
     [t, openGrid],
