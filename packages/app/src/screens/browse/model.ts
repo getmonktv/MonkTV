@@ -7,6 +7,9 @@ export const MAX_PAGES = 500;
 
 export interface ListData {
   titles: readonly Title[];
+  /** The ids of `titles`, grown in place by `addPage` (only a list's newest data is ever extended), so a page costs
+   *  its own titles, not the whole list's. */
+  ids?: Set<string>;
   /** Last page loaded. */
   page: number;
   /** No more pages. */
@@ -24,10 +27,11 @@ export function gridFit(area: number, min: number, gap: number): { cols: number;
 /** `old` with page `page` added. Titles already in the list are skipped; a page with nothing new ends it. A ranked list
  *  (`single`) has one page. */
 export function addPage(old: ListData | undefined, titles: readonly Title[], page: number, single: boolean): ListData {
-  const seen = new Set(old ? old.titles.map((x) => x.id) : []);
-  const add = titles.filter((x) => !seen.has(x.id) && (seen.add(x.id), true));
+  const ids = (old && old.ids) || new Set(old ? old.titles.map((x) => x.id) : []);
+  const add = titles.filter((x) => !ids.has(x.id) && (ids.add(x.id), true));
   return {
     titles: old && old.titles.length ? old.titles.concat(add) : add,
+    ids,
     page,
     done: single || !add.length || page >= MAX_PAGES,
   };
@@ -35,7 +39,13 @@ export function addPage(old: ListData | undefined, titles: readonly Title[], pag
 
 /** A page that did not load: the titles stay, and only Retry asks for that page again (as ARVIO). */
 export function failPage(old: ListData | undefined, page: number): ListData {
-  return { titles: old ? old.titles : [], page: page - 1, done: false, failed: true };
+  return {
+    titles: old ? old.titles : [],
+    ...(old && old.ids ? { ids: old.ids } : {}),
+    page: page - 1,
+    done: false,
+    failed: true,
+  };
 }
 
 // ── Discover filters (as ARVIO's DiscoverFilters): one model for Search and the Movies / Series grid ──

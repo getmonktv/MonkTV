@@ -206,3 +206,4 @@ export const animation = createAnimation(platform.lowEnd);
 export const Root = nativeRoot(platform.lowEnd, () => platform.immersive(false));
 export { Gradient, Picture, Surface } from './picture';
 export { Tabs } from './tabs';
+export { lru } from '../lru';

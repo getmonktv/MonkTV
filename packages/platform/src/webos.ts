@@ -29,3 +29,4 @@ export const Root = domRoot({ lowEnd: low, start: dom.start });
 export const animation = dom.animation;
 export { Gradient, Picture, Surface } from './dom/ui';
 export { SelectedTab as Tabs } from './common';
+export { lru } from './lru';

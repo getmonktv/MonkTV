@@ -1,6 +1,7 @@
-// What Movies and Series load, shared by the first screen and the grid: the rows, their pages (kept per catalog, so
-// Back shows them at once), the genres' names (TMDB) or genre rows (Cinemeta).
+// What Movies and Series load, shared by the first screen and the grid: the rows, their pages (the recent lists kept
+// per catalog, so Back shows them at once), the genres' names (TMDB) or genre rows (Cinemeta).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lru, type Lru } from '../../platform';
 import { useUser } from '../../state';
 import type { Catalog, MediaType, Option, Row as CatalogRow, Title } from '@monktv/catalog';
 import {
@@ -15,14 +16,19 @@ import {
   type ListData,
 } from './model';
 
+/** Titles kept per catalog (about 1 KB each), newest list first: a screen of rows, or a grid paged about 100 deep. The
+ *  newest list stays whole however deep, since it is the one shown or the one Back returns to; older lists go whole,
+ *  and their first page still shows at once from the catalog's store. */
+const KEPT_TITLES = 2000;
+
 // Loaded pages and genres per catalog. Lists that failed before any title are not kept.
-const listCache = new WeakMap<Catalog, Map<string, ListData>>();
+const listCache = new WeakMap<Catalog, Lru<string, ListData>>();
 const genreCache = new WeakMap<Catalog, Partial<Record<MediaType, Genres>>>();
 
-function cacheOf(catalog: Catalog): Map<string, ListData> {
+function cacheOf(catalog: Catalog): Lru<string, ListData> {
   let m = listCache.get(catalog);
   if (!m) {
-    m = new Map();
+    m = lru(KEPT_TITLES, { weigh: (d) => d.titles.length });
     listCache.set(catalog, m);
   }
   return m;
@@ -34,6 +40,8 @@ const fromStore = (r: CatalogRow): ListData | undefined => {
   return titles ? { titles, page: 1, done: r.style === 'top10' } : undefined;
 };
 
+const NONE: ReadonlyMap<string, ListData> = new Map();
+
 /** The pages of every list the screen asks for. `load(row, more)`: its first page, or (`more`) the next one. */
 export function useLists(catalog: Catalog): {
   get(r: CatalogRow): ListData | undefined;
@@ -43,13 +51,19 @@ export function useLists(catalog: Catalog): {
   /** Asks again for the page that failed. */
   retry(r: CatalogRow): void;
 } {
-  const [data, setData] = useState<{ catalog: Catalog; lists: ReadonlyMap<string, ListData> }>(() => ({
+  // The kept lists live in the catalog's cache; this screen holds only the lists that failed before any title (their
+  // Retry), and a new state object after each change, so it renders again.
+  const [data, setData] = useState<{ catalog: Catalog; failed: ReadonlyMap<string, ListData> }>(() => ({
     catalog,
-    lists: new Map(cacheOf(catalog)),
+    failed: NONE,
   }));
-  const known = data.catalog === catalog ? data.lists : cacheOf(catalog);
-  const knownNow = useRef(known);
-  knownNow.current = known;
+  const failed = data.catalog === catalog ? data.failed : NONE;
+  const failedNow = useRef(failed);
+  failedNow.current = failed;
+  const known = useCallback(
+    (id: string): ListData | undefined => failedNow.current.get(id) ?? cacheOf(catalog).get(id),
+    [catalog],
+  );
   const loading = useRef(new Map<string, AbortController>());
   useEffect(() => {
     const map = loading.current;
@@ -64,26 +78,25 @@ export function useLists(catalog: Catalog): {
       if (d && d.titles.length) cache.set(id, d);
       else cache.delete(id);
       setData((s) => {
-        const next = new Map(s.catalog === catalog ? s.lists : cache);
-        if (d) next.set(id, d);
+        const next = new Map(s.catalog === catalog ? s.failed : NONE);
+        if (d && !d.titles.length) next.set(id, d);
         else next.delete(id);
-        return { catalog, lists: next };
+        return { catalog, failed: next };
       });
     },
     [catalog],
   );
-  const get = useCallback((r: CatalogRow) => known.get(r.id) ?? fromStore(r), [known]);
+  const get = useCallback((r: CatalogRow) => known(r.id) ?? fromStore(r), [known, data]);
   const load = useCallback(
     (r: CatalogRow, more: boolean, retry = false) => {
-      const cur = knownNow.current.get(r.id) ?? fromStore(r);
+      const cur = known(r.id) ?? fromStore(r);
       if (loading.current.has(r.id) || (cur && (!more || cur.done || (cur.failed && !retry)))) return;
       const page = cur ? cur.page + 1 : 1;
       const ctl = new AbortController();
       loading.current.set(r.id, ctl);
       // What the new page joins: nothing for a first page (the store holds it once it loaded, and joining it to itself
       // would end the list), else the list as known.
-      const before = (): ListData | undefined =>
-        page > 1 || cur?.failed ? (knownNow.current.get(r.id) ?? cur) : undefined;
+      const before = (): ListData | undefined => (page > 1 || cur?.failed ? (known(r.id) ?? cur) : undefined);
       r.load(page, ctl.signal).then(
         (titles) => {
           if (ctl.signal.aborted) return;
@@ -97,7 +110,7 @@ export function useLists(catalog: Catalog): {
         },
       );
     },
-    [put],
+    [known, put],
   );
   const drop = useCallback((id: string) => put(id, undefined), [put]);
   const retry = useCallback((r: CatalogRow) => load(r, true, true), [load]);

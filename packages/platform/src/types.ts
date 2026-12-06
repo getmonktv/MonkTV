@@ -7,6 +7,7 @@
 //   export const Surface: SurfaceComponent      the material floating chrome is drawn on (glass where the device has it).
 //   export const Tabs: TabsComponent            the app's sections, in the system's own tab bar where it has one.
 //   export const animation: AnimationKit        the one animation kit (CSS on DOM, Animated on native, off in Node).
+//   export function lru                          the one bounded in-memory cache (`Lru`), the same on every target.
 import type { ComponentType, ReactNode } from 'react';
 
 export type RootComponent = (props: { children: ReactNode }) => ReactNode;
@@ -489,4 +490,22 @@ export interface Platform {
   /** The first screen is ready: the launch screen goes (native: it fades out; DOM: #splash fades 200 ms when
    *  animations are on, else is removed). Idempotent. */
   ready(): void;
+}
+
+/** `lru(max, options)`: a map bounded by count or weight, least recently used out first. */
+export interface Lru<K, V> {
+  /** The value, now the most recently used; undefined when absent or expired. */
+  get(key: K): V | undefined;
+  set(key: K, value: V): void;
+  delete(key: K): void;
+  clear(): void;
+  readonly size: number;
+}
+export interface LruOptions<K, V> {
+  /** Ms an entry lives after its write. */
+  ttl?: number;
+  /** An entry's weight against `max` (1 by default). */
+  weigh?(value: V): number;
+  /** Told of every entry that leaves (evicted, expired or deleted), not of one a write replaces. */
+  drop?(key: K, value: V): void;
 }

@@ -40,6 +40,9 @@ describe('browse model', () => {
     expect(two.page).toBe(2);
     expect(addPage(two, [t(1), t(3)], 3, false).done).toBe(true);
     expect(addPage(two, [], 3, false).done).toBe(true);
+    // One set of ids per list, grown page by page.
+    expect(two.ids).toBe(one.ids);
+    expect([...two.ids!]).toEqual(['tmdb:movie:1', 'tmdb:movie:2', 'tmdb:movie:3']);
   });
 
   it('has one page for a ranked list and stops at the page limit', () => {
@@ -50,7 +53,7 @@ describe('browse model', () => {
   it('keeps the titles when a page fails, and asks for that page again', () => {
     const one = addPage(undefined, [t(1)], 1, false);
     const f = failPage(one, 2);
-    expect(f).toEqual({ titles: one.titles, page: 1, done: false, failed: true });
+    expect(f).toEqual({ titles: one.titles, ids: one.ids, page: 1, done: false, failed: true });
     expect(failPage(undefined, 1)).toEqual({ titles: [], page: 0, done: false, failed: true });
     expect(addPage(f, [t(2)], 2, false).failed).toBeUndefined();
   });
