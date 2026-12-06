@@ -18,6 +18,7 @@ import {
   minutesLeft,
   openTitle,
   lists,
+  lookupHas,
   openedTitle,
   playable,
   sources as sourcesStore,
@@ -179,6 +180,16 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     // Only the first paint needs it: not recomputed when the user data changes.
   }, [id]);
   const base: Title | TitleDetail | undefined = detail ?? snapshot;
+  // Whether a source has it, asking the sources that must be asked too (the cards that show it say "No source").
+  const known = !!base;
+  const baseNow = useRef(base);
+  baseNow.current = base;
+  useEffect(() => {
+    if (!known || !baseNow.current) return undefined;
+    const ctl = new AbortController();
+    lookupHas(baseNow.current, ctl.signal).catch(() => undefined);
+    return () => ctl.abort();
+  }, [id, known]);
   const series = (base?.type ?? (id.indexOf('tmdb:tv:') === 0 ? 'series' : 'movie')) === 'series';
 
   // ── What Play plays ──

@@ -252,7 +252,10 @@ export const Card = memo(function Card({
         />
       ) : null}
       {item.badge ? <Chip label={item.badge} tone="ember" style={st.live} /> : null}
-      {item.of && !open ? <TitleNote of={item.of} u={u} width={size.width} watched={item.watched} /> : null}
+      {/* Kept while the card opens: its lookup of the rested title goes on. */}
+      {item.of ? (
+        <TitleNote of={item.of} u={u} width={size.width} watched={item.watched && !open} focused={focused} top={open} />
+      ) : null}
       {item.watched && !open ? <Watched u={u} /> : null}
       {item.progress ? (
         <View style={st.track}>

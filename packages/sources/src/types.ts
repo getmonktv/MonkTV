@@ -234,7 +234,8 @@ export interface Source {
   has?(query: TitleQuery): Promise<boolean | undefined>;
   /** The same for kinds that must ask their server (an add-on's list of streams, a server's items): metadata only, never
    *  a stream, so only for the one title the user rests on. A series is asked as its first episode where that is all
-   *  the server answers for (an add-on): none there is undefined. Kinds with `has` leave it out. */
+   *  the server answers for (an add-on): none there is undefined, and so is a title without the id it is asked by.
+   *  Kinds with `has` leave it out. */
   lookup?(query: TitleQuery, signal: AbortSignal): Promise<boolean | undefined>;
   /**
    * Builds the stream for a candidate key or a channel id, now. Call it only inside the `resolve` given to

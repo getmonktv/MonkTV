@@ -16,7 +16,9 @@ long press, haptics, focus, safe areas) is in `docs/platforms.md`: the app feels
   family's greys.
 - **Card notes.** A title's card says one thing at the bottom left of its art, in a small dark pill: the date of a
   release still to come ("12 mar", with the year when it is not this one; ARVIO's card date), else "No source" when
-  none of the user's sources has it. Nothing on Continue watching or channels, nothing while a TV poster is open.
+  none of the user's sources has it. Nothing on Continue watching or channels; an opened TV card has it top left. An
+  add-on or a server is asked only about the title the user rests on (a TV card focused at rest, a held card, the
+  title page): scrolling never sends a request.
 - **Type.** Big bold titles, small muted labels, spaced small capitals for section labels. One line of help at most.
 - **Tokens only** (`ui/theme.ts`): no colour, radius or spacing written in a screen.
 

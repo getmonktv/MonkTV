@@ -327,6 +327,8 @@ export function open(entry: SourceEntry): Source {
     },
     find,
     async lookup(q: TitleQuery, signal) {
+      // Asked by IMDb id only: without one nothing can be said.
+      if (!q.imdb) return undefined;
       // Streams are asked per episode: the first one stands for the series, and none there says nothing.
       if ((await find(q.type === 'series' ? { ...q, season: 1, episode: 1 } : q, signal)).length) return true;
       return q.type === 'movie' ? false : undefined;

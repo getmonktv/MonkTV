@@ -125,6 +125,10 @@ describe('a saved add-on', () => {
     expect(await empty.lookup!(film, signal())).toBe(false);
     // No stream for the first episode says nothing of the others.
     expect(await empty.lookup!({ type: 'series', imdb: 'tt0944947', titles: ['x'] }, signal())).toBeUndefined();
+    // Asked by IMDb id: without one, nothing is asked and nothing said.
+    const asked = m.count('empty');
+    expect(await empty.lookup!({ type: 'movie', tmdb: 603, titles: ['The Matrix'] }, signal())).toBeUndefined();
+    expect(m.count('empty')).toBe(asked);
     expect(src.has).toBeUndefined();
   });
 

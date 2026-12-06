@@ -308,7 +308,7 @@ test('S8. before its first sync a panel is never "not found": the title page say
   expect((await stats()).streamOpens).toBe(0);
 });
 
-test('S16. cards say a release still to come and, once a panel has its lists, a title none of the sources has; no stream', async ({
+test('S16. cards say a release still to come and a title none of the sources has: a panel from its lists, an add-on for the card rested on; no stream', async ({
   page,
 }) => {
   await openApp(page);
@@ -330,6 +330,26 @@ test('S16. cards say a release still to come and, once a panel has its lists, a 
   await expect(card(7).getByTestId('upcoming')).toBeVisible();
   await expect(card(7).getByTestId('no-source')).toHaveCount(0);
   await shot(page, 'S16-movies-notes');
+  // An add-on can say only over the network: no note while browsing, and it is asked only for the card rested on.
+  await addSource(page, `${stremio()}/empty/manifest.json`);
+  await expect(page.getByTestId('src-1-status')).toContainText('Add-on', { timeout: 30_000 });
+  await page.getByTestId('menu-movies').click();
+  await expect(card(3)).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(card(3).getByTestId('no-source')).toHaveCount(0);
+  const asked = async (): Promise<string[]> =>
+    ((await (await fetch(`${stremio()}/__stats`)).json()) as { requests: { name: string; path: string }[] }).requests
+      .filter((r) => r.name === 'empty' && r.path.indexOf('/stream/') >= 0)
+      .map((r) => r.path);
+  expect(await asked()).toEqual([]);
+  for (let i = 0; i < 6 && !/^card-browse-trending-/.test((await focusedTestId(page)) ?? ''); i++)
+    await press(page, 'ArrowDown');
+  while (((await focusedTestId(page)) ?? '') < 'card-browse-trending-3') await press(page, 'ArrowRight');
+  expect(await focusedTestId(page)).toBe('card-browse-trending-3');
+  await expect(card(3).getByTestId('no-source')).toBeVisible({ timeout: 10_000 });
+  // The one title outside the panel, by the IMDb id the catalog gives (Quartz Meridian).
+  expect(await asked()).toEqual(['/empty/stream/movie/tt9000001.json']);
+  await shot(page, 'S16-rested-addon');
   expect((await stats()).streamOpens).toBe(0);
 });
 

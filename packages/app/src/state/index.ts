@@ -61,6 +61,7 @@ export {
 } from './user';
 export { FAVOURITES, MAX_NAME, WATCHLIST, type ListInfo } from './lists';
 export { playable } from './sources';
+export { lookupHas } from './available';
 export type { Entry as SourceItem, SourcesState } from './sources';
 export {
   AVATAR_COLORS,

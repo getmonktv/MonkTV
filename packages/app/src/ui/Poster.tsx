@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { useStore } from 'zustand';
 import type { Title } from '@monktv/catalog';
 import { upcomingDate, useLang, useStrings } from '../i18n';
-import { askHas, availability, knownHas } from '../state/available';
+import { askHas, availability, knownHas, lookupHas, onHas } from '../state/available';
 import { Icon } from './Icon';
 import { atRest } from './keyRest';
 import { Img } from './Image';
@@ -47,26 +47,43 @@ const noteStrings = {
   it: { none: 'Nessuna fonte', noneSaid: 'Nessuna delle tue fonti ce l’ha', out: 'Esce il {date}' },
 };
 
-/** Whether none of the user's sources has the title (state/available). Asked once the keys rest, while mounted; a
- *  known answer shows at once. Only "none" re-renders the note. */
-function useNone(t: Title | undefined): boolean {
+/** Whether none of the user's sources has the title (state/available): from the device once the keys rest, while
+ *  mounted; a known answer shows at once, and one the title gets later (it was rested on) when it comes. Focused at
+ *  rest, the sources that must be asked are asked too, until the focus leaves. Only "none" re-renders the note. */
+function useNone(t: Title | undefined, focused: boolean): boolean {
   const gen = useStore(availability, (s) => s.gen);
   const [none, setNone] = useState(() => !!t && knownHas(t) === false);
   useEffect(() => {
     if (!t) return setNone(false);
-    const known = knownHas(t);
-    if (known !== null) return setNone(known === false);
+    const read = (): void => setNone(knownHas(t) === false);
+    const heard = onHas(t.id, read);
+    if (knownHas(t) !== null) {
+      read();
+      return heard;
+    }
     let live = true;
     const off = atRest(() => {
-      void askHas(t).then((a) => {
-        if (live) setNone(a === false);
+      void askHas(t).then(() => {
+        if (live) read();
       });
     });
     return () => {
       live = false;
       off();
+      heard();
     };
   }, [t, gen]);
+  useEffect(() => {
+    if (!t || !focused) return undefined;
+    const ctl = new AbortController();
+    const off = atRest(() => {
+      lookupHas(t, ctl.signal).catch(() => undefined);
+    });
+    return () => {
+      off();
+      ctl.abort();
+    };
+  }, [t, focused, gen]);
   return none;
 }
 
@@ -78,15 +95,21 @@ export const TitleNote = memo(function TitleNote({
   u,
   width,
   watched,
+  focused = false,
+  top = false,
 }: {
   of: Title;
   u: Ui;
   width: number;
   watched?: boolean;
+  /** Focused (keys): at rest, the sources that must be asked are asked for this title. */
+  focused?: boolean;
+  /** At the top left (an opened TV card: its logo and synopsis are at the bottom). */
+  top?: boolean;
 }): ReactElement | null {
   const t = useStrings(noteStrings);
   const date = upcomingDate(of.released, useLang());
-  const none = useNone(date ? undefined : of);
+  const none = useNone(date ? undefined : of, focused);
   const label = date ?? (none ? t.none : undefined);
   if (!label) return null;
   const { s, pad } = tickOf(u);
@@ -97,7 +120,7 @@ export const TitleNote = memo(function TitleNote({
         style={{
           position: 'absolute',
           left: pad,
-          bottom: pad,
+          ...(top ? { top: pad } : { bottom: pad }),
           maxWidth: width - pad * 2 - tick,
           height: u.chip,
           paddingHorizontal: pad * 0.7,
@@ -198,7 +221,7 @@ export const Poster = memo(function Poster({
               </View>
             </OnMedia.Provider>
           ) : null}
-          {of ? <TitleNote of={of} u={u} width={width} watched={watched} /> : null}
+          {of ? <TitleNote of={of} u={u} width={width} watched={watched} focused={focused} /> : null}
           {watched ? <Watched u={u} /> : null}
         </View>
         <Ring u={u} radius={u.radius.poster} on={focused} />

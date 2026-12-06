@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Title } from '@monktv/catalog';
 import type { Source, SourceEntry, TitleQuery } from '@monktv/sources';
 import { upcomingDate } from '../i18n';
-import { anyHas, hasTitle } from './available';
+import { anyHas, hasTitle, lookupTitle } from './available';
 
 // Node's: TZ set at run time applies to the dates made after it. (The app's tsconfig has no Node types.)
 declare const process: { env: Record<string, string | undefined> };
@@ -51,9 +51,14 @@ describe('whether a source has a title', () => {
   });
 
   const film: Title = { id: 'tmdb:movie:1', type: 'movie', tmdb: 1, name: 'Il film', originalName: 'The Film' };
-  const source = (offers: SourceEntry['offers'], has?: (q: TitleQuery) => boolean | undefined): Source => {
+  const source = (
+    offers: SourceEntry['offers'],
+    has?: (q: TitleQuery) => boolean | undefined,
+    lookup?: (q: TitleQuery, signal: AbortSignal) => Promise<boolean | undefined>,
+  ): Source => {
     const s = { entry: { id: 'x', kind: 'xtream', name: 'x', enabled: true, offers } } as unknown as Source;
     if (has) s.has = async (q) => has(q);
+    if (lookup) s.lookup = lookup;
     return s;
   };
 
@@ -69,10 +74,39 @@ describe('whether a source has a title', () => {
     expect(await hasTitle([list, source({ video: true }, () => undefined)], film)).toBeUndefined();
   });
 
-  it('is unknown, reading nothing, when a source can tell only over the network', async () => {
-    let read = 0;
-    const list = source({ video: true }, () => (read++, false));
-    expect(await hasTitle([list, source({ video: true, films: true })], film)).toBeUndefined();
-    expect(read).toBe(0);
+  it('from the device alone, a source that must be asked over the network leaves it unknown', async () => {
+    let asked = 0;
+    const addon = source({ video: true, films: true }, undefined, async () => (asked++, false));
+    expect(await hasTitle([source({ video: true }, () => false), addon], film)).toBeUndefined();
+    expect(await hasTitle([source({ video: true }, () => true), addon], film)).toBe(true);
+    expect(asked).toBe(0);
+  });
+
+  it('for the title rested on, asks those sources only when the device cannot settle it, and stops when told', async () => {
+    const signals: AbortSignal[] = [];
+    const addon = (a: boolean | undefined) =>
+      source({ video: true }, undefined, async (_q, signal) => (signals.push(signal), a));
+    const panel = source({ video: true }, () => false);
+    const ctl = new AbortController();
+    expect(await lookupTitle([panel, addon(false)], film, ctl.signal)).toBe(false);
+    expect(await lookupTitle([panel, addon(true)], film, ctl.signal)).toBe(true);
+    expect(await lookupTitle([panel, addon(undefined)], film, ctl.signal)).toBeUndefined();
+    expect(signals).toEqual([ctl.signal, ctl.signal, ctl.signal]);
+    // A panel that has it settles it: no request, not even for the catalog's detail.
+    let details = 0;
+    const detail = async (): Promise<Title> => (details++, { ...film, imdb: 'tt1' });
+    expect(await lookupTitle([source({ video: true }, () => true), addon(false)], film, ctl.signal, detail)).toBe(true);
+    expect(signals.length).toBe(3);
+    expect(details).toBe(0);
+    // Else the add-on is asked about the title as the catalog details it (its IMDb id).
+    let q: TitleQuery | undefined;
+    const byId = source({ video: true }, undefined, async (x) => ((q = x), false));
+    expect(await lookupTitle([panel, byId], film, ctl.signal, detail)).toBe(false);
+    expect(q?.imdb).toBe('tt1');
+    // A failed request is unknown; a cancelled one gives no answer.
+    const failing = source({ video: true }, undefined, () => Promise.reject(new Error('offline')));
+    expect(await lookupTitle([panel, failing], film, ctl.signal)).toBeUndefined();
+    ctl.abort();
+    await expect(lookupTitle([panel, addon(false)], film, ctl.signal)).rejects.toThrow();
   });
 });

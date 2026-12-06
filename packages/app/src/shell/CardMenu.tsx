@@ -3,10 +3,10 @@
 // on or off, watched on or off (films: a series is watched episode by episode), and on Continue watching playing it from
 // the start and taking the title off the row, and Add to list (the list picker, over them). A tap or OK on the card
 // still opens or plays it, so neither is repeated here.
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import type { Title } from '@monktv/catalog';
 import { useStrings } from '../i18n';
-import { useUser, user } from '../state';
+import { lookupHas, useUser, user } from '../state';
 import { Dialog, Line, Sheet, toast, useUi } from '../ui';
 import { useHintToast } from './hints';
 import { ListPicker } from './lists';
@@ -76,6 +76,12 @@ export function CardMenu({
   const fav = !!entry?.fav;
   const watched = !!entry?.watched;
   const [picking, setPicking] = useState(false);
+  // A held card (touch): whether a source has it, asking the sources that must be asked too, while the menu is open.
+  useEffect(() => {
+    const ctl = new AbortController();
+    lookupHas(title, ctl.signal).catch(() => undefined);
+    return () => ctl.abort();
+  }, [title]);
   const Overlay = u.stacked ? Sheet : Dialog;
   // The picker opens over the actions, which stay: both close together and the focus goes back to the card.
   const picker = picking ? (
