@@ -2,7 +2,7 @@
 // Synthetic IPTV fixture generator. Deterministic for a given seed; nothing comes from a real
 // provider. `generate({seed, scale})` returns lazy writers (each file is a generator of string chunks) plus
 // the route functions the mock server uses. CLI:
-//   node fixtures/iptv/gen.mjs --seed 1 --scale small|user|huge --out fixtures/iptv/out/<scale>
+//   node fixtures/iptv/gen.ts --seed 1 --scale small|user|huge --out fixtures/iptv/out/<scale>
 import { createHash } from 'node:crypto';
 import { createWriteStream, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -10,28 +10,44 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { buildCatalog, SCALES } from './lib/catalog.mjs';
-import { playerApi, authResponse, categories, streams, vodInfo, seriesInfo } from './lib/xtream.mjs';
-import { m3u, m3uCounts } from './lib/m3u.mjs';
-import { xmltv, xmltvCounts, channelTable, shortEpg, simpleDataTable } from './lib/epg.mjs';
-import { stalkerApi, stalkerToken, STALKER_MAC, AUTH_FAILED } from './lib/stalker.mjs';
-import { tmdb, cinemeta, mdblist, TMDB_KEY, imdbMovie, imdbSeries } from './lib/meta.mjs';
-import { ANCHOR } from './lib/time.mjs';
+import { buildCatalog, type Catalog, SCALES, type ScaleName } from './lib/catalog.ts';
+import { type AuthCtx, playerApi, authResponse, categories, streams, vodInfo, seriesInfo } from './lib/xtream.ts';
+import { m3u, m3uCounts, type M3uOptions } from './lib/m3u.ts';
+import { xmltv, xmltvCounts, channelTable, shortEpg, simpleDataTable } from './lib/epg.ts';
+import { stalkerApi, stalkerToken, STALKER_MAC, AUTH_FAILED } from './lib/stalker.ts';
+import { tmdb, cinemeta, mdblist, TMDB_KEY, imdbMovie, imdbSeries } from './lib/meta.ts';
+import { ANCHOR } from './lib/time.ts';
 
 export { SCALES, ANCHOR, STALKER_MAC, TMDB_KEY, AUTH_FAILED };
 export const DEFAULT_CREDS = Object.freeze({ user: 'u1', pass: 'p@ss/1' });
 
-const one = (v) =>
+const one = (v: unknown) =>
   function* () {
     yield typeof v === 'string' ? v : JSON.stringify(v);
   };
-const qp = (o) => ({ get: (k) => (o[k] === undefined ? null : String(o[k])) });
+type Query = Pick<URLSearchParams, 'get'>;
+const qp = (o: Record<string, string | number | undefined>): Query => ({
+  get: (k) => (o[k] === undefined ? null : String(o[k])),
+});
+/** One fixture file: its bytes as a lazy generator of string chunks. */
+interface FixtureFile {
+  path: string;
+  type: string;
+  chunks: () => Iterable<string>;
+  gzip?: boolean;
+}
 
-/**
- * @param {{seed?: number, scale?: 'small'|'user'|'huge', adult?: boolean, base?: string, anchor?: number,
- *          user?: string, pass?: string}} o
- */
-export function generate(o = {}) {
+export function generate(
+  o: {
+    seed?: number;
+    scale?: ScaleName;
+    adult?: boolean;
+    base?: string;
+    anchor?: number;
+    user?: string;
+    pass?: string;
+  } = {},
+) {
   const seed = o.seed ?? 1,
     scale = o.scale ?? 'small';
   const base = o.base ?? 'http://localhost:4100';
@@ -42,8 +58,9 @@ export function generate(o = {}) {
   const adult = () => (adultCat ??= buildCatalog({ seed, scale, adult: true, base, anchor }));
   const authCtx = { ...creds, now: anchor, host: new URL(base).hostname, port: new URL(base).port || '80' };
 
-  const files = [];
-  const add = (path, type, chunks, extra = {}) => files.push({ path, type, chunks, ...extra });
+  const files: FixtureFile[] = [];
+  const add = (path: string, type: string, chunks: () => Iterable<string>, extra: { gzip?: boolean } = {}) =>
+    files.push({ path, type, chunks, ...extra });
   const J = 'application/json';
 
   // Xtream player_api
@@ -61,7 +78,7 @@ export function generate(o = {}) {
     ['live', 'get_live_categories'],
     ['movie', 'get_vod_categories'],
     ['series', 'get_series_categories'],
-  ])
+  ] as const)
     add(`player_api/${a}.json`, J, one(categories(cat, k)));
   add('player_api/get_live_streams.json', J, () => streams(cat, 'live'));
   add('player_api/get_vod_streams.json', J, () => streams(cat, 'movie'));
@@ -104,7 +121,11 @@ export function generate(o = {}) {
 
   // Stalker
   const st =
-    (q, h = {}, so = {}) =>
+    (
+      q: Record<string, string | number>,
+      h: { cookie?: string; authorization?: string } = {},
+      so: { profileStatus?: number } = {},
+    ) =>
     () => {
       const r = stalkerApi(cat, qp(q), h, { base, ...so });
       return one(r.json ?? r.text)();
@@ -152,7 +173,8 @@ export function generate(o = {}) {
   add('stalker/auth-failed.txt', 'text/plain', st({ type: 'itv', action: 'get_genres' }, { cookie: auth.cookie }));
 
   // Metadata subset
-  const mt = (path, q) => () => one(tmdb(cat, path, qp({ api_key: TMDB_KEY, ...q })).json)();
+  const mt = (path: string, q: Record<string, string | number>) => () =>
+    one(tmdb(cat, path, qp({ api_key: TMDB_KEY, ...q })).json)();
   for (const w of samples.works)
     add(
       `meta/tmdb/movie/${cat.tmdbOfWork(w)}.json`,
@@ -184,17 +206,19 @@ export function generate(o = {}) {
     files,
     samples,
     adultCatalog: adult,
-    playerApi: (params, ctx) => playerApi(ctx?.adult ? adult() : cat, params, { ...authCtx, ...ctx }),
-    m3u: (mo = {}) => m3u(mo.adult ? adult() : cat, { base, ...creds, ...mo }),
-    xmltv: (xo = {}) => xmltv(cat, xo),
-    stalker: (q, h, so = {}) => stalkerApi(cat, q, h, { base, ...so }),
-    tmdb: (path, q) => tmdb(cat, path, q),
-    cinemeta: (path) => cinemeta(cat, path),
-    mdblist: (path, q) => mdblist(cat, path, q),
+    playerApi: (params: Query, ctx?: Partial<AuthCtx> & { adult?: boolean }) =>
+      playerApi(ctx?.adult ? adult() : cat, params, { ...authCtx, ...ctx }),
+    m3u: (mo: M3uOptions & { adult?: boolean } = {}) => m3u(mo.adult ? adult() : cat, { base, ...creds, ...mo }),
+    xmltv: (xo: Parameters<typeof xmltv>[1] = {}) => xmltv(cat, xo),
+    stalker: (q: Query, h: Parameters<typeof stalkerApi>[2], so: { profileStatus?: number } = {}) =>
+      stalkerApi(cat, q, h, { base, ...so }),
+    tmdb: (path: string, q: Query) => tmdb(cat, path, q),
+    cinemeta: (path: string) => cinemeta(cat, path),
+    mdblist: (path: string, q: Query) => mdblist(cat, path, q),
     counts: () => counts(cat),
     /** sha256 over sorted (path, sha256(file)) pairs of every non-gzip file (gzip bytes depend on the zlib build). */
     digest() {
-      const per = new Map();
+      const per = new Map<string, string>();
       for (const f of files) {
         if (f.gzip) continue;
         const h = createHash('sha256');
@@ -203,10 +227,10 @@ export function generate(o = {}) {
       }
       return combine(per);
     },
-    async write(outDir) {
+    async write(outDir: string) {
       const t0 = performance.now();
-      const out = [];
-      const per = new Map();
+      const out: { path: string; bytes: number }[] = [];
+      const per = new Map<string, string>();
       for (const f of files) {
         const p = join(outDir, f.path);
         mkdirSync(dirname(p), { recursive: true });
@@ -227,7 +251,7 @@ export function generate(o = {}) {
         seed,
         scale,
         anchor,
-        generatedBy: 'fixtures/iptv/gen.mjs',
+        generatedBy: 'fixtures/iptv/gen.ts',
         counts: counts(cat),
         files: out,
         digest: combine(per),
@@ -244,17 +268,17 @@ export function generate(o = {}) {
   };
 }
 
-function combine(per) {
+function combine(per: Map<string, string>) {
   const h = createHash('sha256');
   for (const k of [...per.keys()].sort()) h.update(`${k}\0${per.get(k)}\n`);
   return h.digest('hex');
 }
 
-function sampleIds(cat) {
+function sampleIds(cat: Catalog) {
   const V = cat.vod,
     L = cat.live,
     SR = cat.series;
-  const find = (n, pred) => {
+  const find = (n: number, pred: (k: number) => boolean) => {
     for (let k = 0; k < n; k++) if (pred(k)) return k;
     return -1;
   };
@@ -266,8 +290,8 @@ function sampleIds(cat) {
     find(V.unique, (j) => V.tag[j] === 2),
   ].filter((j) => j >= 0);
   const ch = channelTable(cat);
-  const withProg = find(L.count, (i) => L.epgIdx[i] >= 0 && ch.hasProg(ch.ofEpg(L.epgIdx[i])));
-  const noEpg = find(L.count, (i) => L.epgIdx[i] < 0 && !L.isSep[i]);
+  const withProg = find(L.count, (i) => L.epgIdx[i]! >= 0 && ch.hasProg(ch.ofEpg(L.epgIdx[i]!)));
+  const noEpg = find(L.count, (i) => L.epgIdx[i]! < 0 && !L.isSep[i]);
   const arch = [...L.archRows].sort((a, b) => a - b)[0] ?? -1;
   const emptySeries = find(SR.count, (s) => SR.epCount[s] === 0);
   return {
@@ -282,7 +306,7 @@ function sampleIds(cat) {
 }
 
 /** Add-source inputs: Xtream get.php forms, the Stalker get.php export (conjunction) and a stray mac=. */
-function inputs(base, { user, pass }) {
+function inputs(base: string, { user, pass }: { user: string; pass: string }) {
   const u = user,
     p = pass; // raw in the query: '@' and '/' are legal there and URLSearchParams decodes them exactly
   const host = new URL(base).host;
@@ -320,28 +344,28 @@ function inputs(base, { user, pass }) {
   ];
 }
 
-function counts(cat) {
+function counts(cat: Catalog) {
   const L = cat.live,
     V = cat.vod,
     SR = cat.series;
   let seps = 0,
     nullCat = 0,
     epgRows = 0;
-  const epg = new Set();
+  const epg = new Set<number>();
   for (let i = 0; i < cat.S.live; i++) {
     if (L.isSep[i]) seps++;
-    if (L.catOf[i] < 0) nullCat++;
-    if (L.epgIdx[i] >= 0) {
+    if (L.catOf[i]! < 0) nullCat++;
+    if (L.epgIdx[i]! >= 0) {
       epgRows++;
-      epg.add(L.epgIdx[i]);
+      epg.add(L.epgIdx[i]!);
     }
   }
-  const tmdbIds = new Set();
+  const tmdbIds = new Set<number>();
   let tagged = 0;
   for (let j = 0; j < V.unique; j++)
     if (V.tm[j] === 1 || V.tm[j] === 2) {
       tagged++;
-      tmdbIds.add(V.tm[j] === 2 ? -1 - j : V.work[j]);
+      tmdbIds.add(V.tm[j]! === 2 ? -1 - j : V.work[j]!);
     }
   return {
     live: {
@@ -375,11 +399,13 @@ function counts(cat) {
 // ---------- CLI ----------
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const arg = (k, d) => {
+  const arg = (k: string, d: string) => {
     const i = args.indexOf(`--${k}`);
-    return i >= 0 ? args[i + 1] : d;
+    return (i >= 0 ? args[i + 1] : undefined) ?? d;
   };
   const scale = arg('scale', 'small');
+  const isScale = (x: string): x is ScaleName => x in SCALES;
+  if (!isScale(scale)) throw new Error(`--scale: ${Object.keys(SCALES).join(', ')}`);
   const seed = Number(arg('seed', '1'));
   const here = dirname(fileURLToPath(import.meta.url));
   const out = resolve(arg('out', join(here, 'out', scale)));

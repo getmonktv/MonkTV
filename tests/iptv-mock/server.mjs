@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Local IPTV mock: node:http/https only, data from fixtures/iptv/gen.mjs (synthetic).
+// Local IPTV mock: node:http/https only, data from fixtures/iptv/gen.ts (synthetic).
 // Toggles live in a path prefix: /x/<k=v;k=v>/<route>  (URL-encoded or not).
 //   cors=off  auth=0  status=Expired|Banned|Disabled  ttfb=<ms>  get884  enc=gzip|br|none  maxconn=<N>
 //   rate=429;retry=<s>[;after=<N>]  empty=live[,movie,series]  bulk=512|truncate  ignorecat=1  drip=<kbps>
@@ -27,7 +27,7 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
-import { generate, STALKER_MAC } from '../../fixtures/iptv/gen.mjs';
+import { generate, STALKER_MAC } from '../../fixtures/iptv/gen.ts';
 import { STREAMS as FOUND_STREAMS } from '../test-streams.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

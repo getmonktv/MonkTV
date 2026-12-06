@@ -2,7 +2,7 @@
 // (seed, salt, index) so any row can be generated on its own, in any order, without state.
 
 /** mulberry32: returns a function yielding floats in [0, 1). */
-export function mulberry32(a) {
+export function mulberry32(a: number) {
   a >>>= 0;
   return function next() {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -14,7 +14,7 @@ export function mulberry32(a) {
 }
 
 /** 32-bit finalizer (murmur3 fmix32) over seed, salt and index. */
-export function mix(seed, salt, i) {
+export function mix(seed: number, salt: number, i: number) {
   let h = (seed ^ Math.imul(salt, 0x9e3779b1) ^ Math.imul(i + 1, 0x85ebca6b)) >>> 0;
   h ^= h >>> 16;
   h = Math.imul(h, 0x85ebca6b);
@@ -25,13 +25,14 @@ export function mix(seed, salt, i) {
 }
 
 /** A small random toolkit bound to one row. */
-export function rng(seed, salt, i) {
+export function rng(seed: number, salt: number, i: number) {
   const r = mulberry32(mix(seed, salt, i));
   return {
     f: r,
-    int: (lo, hi) => lo + Math.floor(r() * (hi - lo + 1)),
-    pick: (arr) => arr[Math.floor(r() * arr.length)],
-    chance: (p) => r() < p,
+    int: (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1)),
+    /** One item of a non-empty list. */
+    pick: <T>(arr: readonly T[]) => arr[Math.floor(r() * arr.length)]!,
+    chance: (p: number) => r() < p,
   };
 }
 
@@ -54,7 +55,7 @@ export const SALT = {
 
 const B36 = '0123456789abcdefghijklmnopqrstuvwxyz';
 /** Deterministic token of `n` base36 chars from a uint32 seed. */
-export function token(h, n) {
+export function token(h: number, n: number) {
   const r = mulberry32(h);
   let s = '';
   for (let k = 0; k < n; k++) s += B36[Math.floor(r() * 36)];

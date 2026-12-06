@@ -3,14 +3,18 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-// @ts-ignore -- plain ESM module without types
-import { generate } from '../gen.mjs';
-// @ts-ignore -- plain ESM module without types
-import { seriesInfo, vodInfo } from '../lib/xtream.mjs';
+import { generate } from '../gen.ts';
+import { seriesInfo, vodInfo } from '../lib/xtream.ts';
 
 const golden = JSON.parse(readFileSync(new URL('./golden.json', import.meta.url), 'utf8'));
-const text = (fx: any, path: string) => [...fx.files.find((f: any) => f.path === path).chunks()].join('');
-const json = (fx: any, path: string) => JSON.parse(text(fx, path));
+type Fixture = ReturnType<typeof generate>;
+const file = (fx: Fixture, path: string) => {
+  const f = fx.files.find((x) => x.path === path);
+  if (!f) throw new Error(`no fixture ${path}`);
+  return f;
+};
+const text = (fx: Fixture, path: string) => [...file(fx, path).chunks()].join('');
+const json = (fx: Fixture, path: string) => JSON.parse(text(fx, path));
 
 describe('determinism', () => {
   it('small seed 1 matches the committed sha256 golden and is stable across runs', () => {
@@ -257,7 +261,7 @@ describe('user scale', () => {
   });
 
   it('TMDB and Cinemeta JSON for a subset of ids', () => {
-    const w = fx.samples.works[0];
+    const w = fx.samples.works[0]!;
     const m = json(fx, `meta/tmdb/movie/${fx.catalog.tmdbOfWork(w)}.json`);
     expect(m).toMatchObject({
       id: fx.catalog.tmdbOfWork(w),
@@ -311,7 +315,7 @@ describe('huge scale', () => {
       'player_api/get_vod_streams.json',
     ]) {
       let n = 0;
-      for (const c of fx.files.find((f: any) => f.path === path).chunks()) {
+      for (const c of file(fx, path).chunks()) {
         n += c.length;
         if (n >= 10 * 1048576) break;
       }

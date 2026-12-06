@@ -2,16 +2,24 @@
 // /U/P/ID form (as the real panel does) and sometimes /live/U/P/ID.ts; movies /movie/U/P/ID.ext; episodes
 // /series/U/P/EPISODE_ID.ext. Extra entries at the end carry the attribute zoo: tvg-shift, tvg-rec,
 // timeshift=, tvg-chno, catchup*, #EXTVLCOPT, #KODIPROP, url|User-Agent= and plain non-Xtream URLs.
-import { mix } from './prng.mjs';
+import type { Catalog } from './catalog.ts';
+import { mix } from './prng.ts';
 
-const q = (s) => String(s ?? '').replace(/"/g, "'");
+const q = (s: unknown) => String(s ?? '').replace(/"/g, "'");
 const enc = encodeURIComponent;
 
-/**
- * o: {base, user, pass, bomCrlf, header ('bare'|'tvg'), output ('ts'|'m3u8')}
- * The catalog's credentials are put into URLs path-encoded, so 'p@ss/1' becomes 'p%40ss%2F1'.
- */
-export function* m3u(cat, o = {}) {
+export interface M3uOptions {
+  base?: string;
+  user?: string;
+  pass?: string;
+  /** A byte-order mark and CRLF line ends. */
+  bomCrlf?: boolean;
+  header?: 'bare' | 'tvg';
+  output?: 'ts' | 'm3u8';
+}
+
+/** The catalog's credentials are put into URLs path-encoded, so 'p@ss/1' becomes 'p%40ss%2F1'. */
+export function* m3u(cat: Catalog, o: M3uOptions = {}) {
   const base = o.base ?? cat.base;
   const U = enc(o.user ?? 'u1'),
     P = enc(o.pass ?? 'p@ss/1');
@@ -48,7 +56,7 @@ export function* m3u(cat, o = {}) {
   const V = cat.vod;
   const nVod = Math.min(V.unique, lim.vod);
   for (let j = 0; j < nVod; j++) {
-    const k = V.mult[j] > 1 ? mix(cat.seed, 78, j) % V.mult[j] : 0;
+    const k = V.mult[j]! > 1 ? mix(cat.seed, 78, j) % V.mult[j]! : 0;
     const row = cat.vodRow(j, k);
     buf += `#EXTINF:-1 tvg-id="" tvg-name="${q(row.name)}" tvg-logo="${q(row.stream_icon)}" group-title="${q(V.catNames[row.category_id - 1])}",${row.name}${nl}${base}/movie/${U}/${P}/${row.stream_id}.${row.container_extension}${nl}`;
     yield* flush();
@@ -98,7 +106,7 @@ export function* m3u(cat, o = {}) {
 }
 
 /** Entry counts of the m3u for a catalog (without rendering). */
-export function m3uCounts(cat) {
+export function m3uCounts(cat: Catalog) {
   const live = Math.min(cat.live.count, cat.S.m3u.live),
     vod = Math.min(cat.vod.unique, cat.S.m3u.vod);
   const episodes = cat.series.episodes;

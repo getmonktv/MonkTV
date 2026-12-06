@@ -77,7 +77,7 @@ export const QUALITY = [
   ['UHD', 0.004],
   ['RAW', 0.004],
   ['HDR PLUS', 0.002],
-];
+] satisfies [string, number][];
 export const FLAGS = {
   it: '\u{1F1EE}\u{1F1F9}',
   world: '\u{1F30D}',
@@ -110,10 +110,10 @@ export const LIVE_CAT_WORDS = [
 ];
 export const LIVE_CAT_FEEDS = ['(Nord)', '(SAT)', '(Cavo)', '(Stella)', '(RAW)', '(Mare)'];
 export const SEPARATOR_STYLES = [
-  (w) => `---${w}---`,
-  (w) => `⭐ ----- ${w.toUpperCase()} ----- ⭐`,
-  (w) => `##### ${w} #####`,
-  (w) => `====== ${w} ======`,
+  (w: string) => `---${w}---`,
+  (w: string) => `⭐ ----- ${w.toUpperCase()} ----- ⭐`,
+  (w: string) => `##### ${w} #####`,
+  (w: string) => `====== ${w} ======`,
 ];
 
 export const TITLE_A = ['Il', 'La', 'Lo', 'Gli', 'Le', 'Un', 'Una', 'The', 'A'];

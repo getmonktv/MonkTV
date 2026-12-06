@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.base.json",
+  // What Node runs (`node file.ts`, type stripping) or loads as a tool's config: scripts, the fixture generator, the
+  // native shells' configs. Erasable syntax only; imports name their .ts files.
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "declaration": false
+  },
+  "include": [
+    "fixtures/iptv"
+  ]
+}

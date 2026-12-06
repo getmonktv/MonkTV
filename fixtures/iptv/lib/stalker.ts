@@ -1,17 +1,18 @@
 // Ministra/Stalker portal responses (load.php?type=..&action=..). Channels and movies are the first rows of
 // the same catalog. Pages hold 14 items. Two series shapes: (a) classic VOD items with is_series=1 and a
 // `series` array of episode numbers; (b) type=series with movie_id/season_id drill-down.
-import { mix, token } from './prng.mjs';
+import type { Catalog } from './catalog.ts';
+import { mix, token } from './prng.ts';
 
 export const STALKER_MAC = '00:1A:79:12:34:56';
 export const PAGE = 14;
 export const AUTH_FAILED = 'Authorization failed.';
 
-export function stalkerToken(cat) {
+export function stalkerToken(cat: Pick<Catalog, 'seed'>) {
   return token(mix(cat.seed, 51, 0), 32).toUpperCase();
 }
 
-function page(items, p) {
+function page<T>(items: T[], p: string | null) {
   const n = Math.max(1, Number(p) || 1);
   return {
     js: {
@@ -24,7 +25,7 @@ function page(items, p) {
   };
 }
 
-function channels(cat, base) {
+function channels(cat: Catalog, base: string) {
   const out = [];
   const n = Math.min(cat.S.stalkerChannels, cat.S.live);
   for (let i = 0; i < n; i++) {
@@ -49,7 +50,7 @@ function channels(cat, base) {
   return out;
 }
 
-function movies(cat) {
+function movies(cat: Catalog) {
   const out = [];
   const n = Math.min(cat.S.stalkerChannels, cat.vod.unique);
   for (let j = 0; j < n; j++) {
@@ -89,7 +90,12 @@ function movies(cat) {
  * One load.php request. q: URLSearchParams; h: {authorization, cookie}; o: {base, profileStatus}.
  * Returns {json} or {text} (the 'Authorization failed.' body is plain text with status 200).
  */
-export function stalkerApi(cat, q, h, o = {}) {
+export function stalkerApi(
+  cat: Catalog,
+  q: Pick<URLSearchParams, 'get'>,
+  h: { authorization?: string; cookie?: string },
+  o: { base?: string; profileStatus?: number } = {},
+) {
   const type = q.get('type') ?? '',
     action = q.get('action') ?? '';
   const base = o.base ?? cat.base;
@@ -200,11 +206,11 @@ export function stalkerApi(cat, q, h, o = {}) {
     } else {
       const s = cat.ids.seriesIndex(Number(movieId));
       if (s >= 0 && (!seasonId || seasonId === '0')) {
-        for (let k = 1; k <= cat.series.seasons[s]; k++)
+        for (let k = 1; k <= cat.series.seasons[s]!; k++)
           list.push({ id: `${movieId}:${k}`, name: `Stagione ${k}`, is_season: 1, season_number: k });
       } else if (s >= 0) {
         const want = Number(String(seasonId).split(':').pop());
-        for (let e = 0; e < cat.series.epCount[s]; e++) {
+        for (let e = 0; e < cat.series.epCount[s]!; e++) {
           const { season, ep } = cat.episodeAt(s, e);
           if (season !== want) continue;
           const id = cat.ids.episodeId(s, e);

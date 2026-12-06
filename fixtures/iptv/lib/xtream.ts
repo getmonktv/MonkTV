@@ -1,13 +1,35 @@
 // Xtream Codes player_api.php shapes: the bare auth response, categories, bulk lists (streamed),
 // get_vod_info and get_series_info. Field types mix strings and numbers as real panels do.
-import { rng, mix, SALT, token } from './prng.mjs';
-import { plot, people } from './catalog.mjs';
-import { localString } from './time.mjs';
-import * as W from './words.mjs';
-import { shortEpg, simpleDataTable } from './epg.mjs';
+import { rng, mix, SALT, token } from './prng.ts';
+import { type Catalog, plot, people } from './catalog.ts';
+import { localString } from './time.ts';
+import * as W from './words.ts';
+import { shortEpg, simpleDataTable } from './epg.ts';
 
-/** Bare player_api.php. ctx: {user, pass, auth, status, outputs, maxConnections, activeCons, now, host, port, httpsPort, protocol} */
-export function authResponse(cat, ctx) {
+/** The panel's account and server as player_api.php reports them, and the mock's toggles (playerApi). */
+export interface AuthCtx {
+  user: string;
+  pass: string;
+  now: number;
+  auth?: number;
+  status?: string;
+  /** 'empty': no output formats; 'lying': m3u8 only. */
+  outputs?: string;
+  maxConnections?: number;
+  activeCons?: number;
+  host?: string;
+  port?: string | number;
+  httpsPort?: string | number;
+  protocol?: string;
+  /** player_api ignores category_id. */
+  ignorecat?: boolean;
+  /** Comma-separated kinds whose lists come back empty (live, movie or vod, series). */
+  empty?: string;
+}
+type Kind = 'live' | 'movie' | 'series';
+
+/** Bare player_api.php. */
+export function authResponse(cat: Catalog, ctx: AuthCtx) {
   if (ctx.auth === 0) return { user_info: { auth: 0 } };
   const outputs = ctx.outputs === 'empty' ? [] : ctx.outputs === 'lying' ? ['m3u8'] : ['m3u8', 'ts'];
   return {
@@ -40,7 +62,7 @@ export function authResponse(cat, ctx) {
   };
 }
 
-export function categories(cat, kind) {
+export function categories(cat: Catalog, kind: Kind) {
   const names = kind === 'live' ? cat.live.catNames : kind === 'movie' ? cat.vod.catNames : cat.series.catNames;
   return names.map((n, c) => ({ category_id: String(c + 1), category_name: n, parent_id: 0 }));
 }
@@ -49,11 +71,11 @@ export function categories(cat, kind) {
  * Bulk list as string chunks. `categoryId` filters (string compare after normalization); null = all.
  * Adult fixture rows come last. `limit` truncates the row count (used by the huge scale's capped views).
  */
-export function* streams(cat, kind, { categoryId = null } = {}) {
+export function* streams(cat: Catalog, kind: Kind, { categoryId = null as string | null } = {}) {
   const want = categoryId == null || categoryId === '' ? null : Number(categoryId);
   let buf = '[';
   let first = true;
-  const emit = (row) => {
+  const emit = (row: object) => {
     buf += (first ? '' : ',') + JSON.stringify(row);
     first = false;
   };
@@ -61,7 +83,7 @@ export function* streams(cat, kind, { categoryId = null } = {}) {
     const L = cat.live;
     for (let i = 0; i < L.count; i++) {
       if (want !== null) {
-        const c = i < cat.S.live ? L.catOf[i] + 1 : L.catNames.length - (i % 2);
+        const c = i < cat.S.live ? L.catOf[i]! + 1 : L.catNames.length - (i % 2);
         if (c !== want) continue;
       }
       emit(cat.liveRow(i));
@@ -77,7 +99,7 @@ export function* streams(cat, kind, { categoryId = null } = {}) {
         const cs = cat.vodCats(j);
         const k = cs.indexOf(want - 1);
         if (k >= 0) emit(cat.vodRow(j, k));
-      } else for (let k = 0; k < V.mult[j]; k++) emit(cat.vodRow(j, k));
+      } else for (let k = 0; k < V.mult[j]!; k++) emit(cat.vodRow(j, k));
       if (buf.length > 65536) {
         yield buf;
         buf = '';
@@ -104,10 +126,10 @@ export function* streams(cat, kind, { categoryId = null } = {}) {
   yield buf + ']';
 }
 
-const hms = (sec) =>
+const hms = (sec: number) =>
   [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60].map((n) => String(n).padStart(2, '0')).join(':');
 
-function ffVideo(h, attachedPic) {
+function ffVideo(h: number, attachedPic: boolean) {
   if (attachedPic)
     return {
       index: 0,
@@ -135,7 +157,7 @@ function ffVideo(h, attachedPic) {
     tags: { BPS: String(2000000 + (h % 6000000)), DURATION: '00:44:12.000000000' },
   };
 }
-function ffAudio(h) {
+function ffAudio(h: number) {
   return {
     index: 1,
     codec_name: h % 4 === 0 ? 'ac3' : 'aac',
@@ -148,7 +170,7 @@ function ffAudio(h) {
   };
 }
 
-export function vodInfo(cat, vodId) {
+export function vodInfo(cat: Catalog, vodId: string | number | null) {
   const j = cat.ids.vodIndex(Number(vodId));
   if (j < 0) return { info: [], movie_data: [] };
   const row = cat.vodRow(j, 0);
@@ -207,19 +229,19 @@ export function vodInfo(cat, vodId) {
   };
 }
 
-export function seriesInfo(cat, seriesId) {
+export function seriesInfo(cat: Catalog, seriesId: string | number | null) {
   const s = cat.ids.seriesIndex(Number(seriesId));
   if (s < 0) return { seasons: [], info: [], episodes: [] };
   const row = cat.seriesRow(s);
-  const n = cat.series.epCount[s];
-  const seasonsN = cat.series.seasons[s];
+  const n = cat.series.epCount[s]!;
+  const seasonsN = cat.series.seasons[s]!;
   const h0 = mix(cat.seed, SALT.series, s);
   const { year } = cat.seriesName(s);
-  const episodes = {};
-  for (let e = 0; e < n; e++) {
+  const episodes: Record<string, ReturnType<typeof entry>[]> = {};
+  function entry(e: number) {
     const { season, ep } = cat.episodeAt(s, e);
-    const h = mix(cat.seed, SALT.episode, cat.series.epStart[s] + e);
-    const r = rng(cat.seed, SALT.episode, cat.series.epStart[s] + e);
+    const h = mix(cat.seed, SALT.episode, cat.series.epStart[s]! + e);
+    const r = rng(cat.seed, SALT.episode, cat.series.epStart[s]! + e);
     const epTitle = `${W.TITLE_W[h % W.TITLE_W.length]} ${W.TITLE_C[(h >>> 4) % W.TITLE_C.length]}`;
     const title =
       s % 2
@@ -243,7 +265,7 @@ export function seriesInfo(cat, seriesId) {
         id: typeof row.tmdb === 'number' ? row.tmdb : Number(row.tmdb) || 0,
       });
     if (e % 37 === 5) Object.assign(info, { page: 1, results: [], total_pages: 0, total_results: 0 });
-    (episodes[String(season)] ??= []).push({
+    return {
       id: String(cat.ids.episodeId(s, e)),
       episode_num: e % 3 ? ep : String(ep),
       title,
@@ -253,7 +275,11 @@ export function seriesInfo(cat, seriesId) {
       added: String(1600000000 + (h % 190000000)),
       season,
       direct_source: '',
-    });
+    };
+  }
+  for (let e = 0; e < n; e++) {
+    const ep = entry(e);
+    (episodes[String(ep.season)] ??= []).push(ep);
   }
   const seasons =
     s % 3 !== 0
@@ -274,11 +300,8 @@ export function seriesInfo(cat, seriesId) {
   return { seasons, info: { ...info, category_id: row.category_id, category_ids }, episodes: n ? episodes : [] };
 }
 
-/**
- * Route one player_api.php request. Returns {json} (object), {chunks} (string iterable) or {status, text}.
- * params: URLSearchParams-like {get(k)}. ctx: auth ctx + toggles {ignorecat, empty}.
- */
-export function playerApi(cat, params, ctx) {
+/** Route one player_api.php request. Returns {json} (object) or {chunks} (string iterable). */
+export function playerApi(cat: Catalog, params: Pick<URLSearchParams, 'get'>, ctx: AuthCtx) {
   const action = params.get('action') ?? '';
   const empty = new Set(
     String(ctx.empty ?? '')

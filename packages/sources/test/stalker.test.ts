@@ -4,10 +4,11 @@ import { platform } from '@monktv/platform';
 import { StreamError } from '@monktv/player/types';
 import { addSource, openSource, SourceError } from '../src/index';
 import type { Source } from '../src/index';
-// @ts-ignore -- plain ESM module without types
-import { STALKER_MAC } from '../../../fixtures/iptv/gen.mjs';
 import { add, allChannels, kvWrites, signal, startIptvMock } from './helpers';
 import type { Mock } from './helpers';
+
+/** The IPTV mock's MAC (fixtures/iptv/lib/stalker.ts): the generator is Node code, outside this package's tsconfig. */
+const STALKER_MAC = '00:1A:79:12:34:56';
 
 vi.mock('@monktv/player', () => ({ support: () => 'yes' }));
 

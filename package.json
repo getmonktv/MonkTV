@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "pnpm --filter @monktv/web dev",
     "build": "pnpm --filter @monktv/web build",
-    "check": "pnpm -r typecheck && oxlint && vitest run && pnpm build && node tests/build-contents.mjs && bash scripts/es-check.sh",
+    "check": "pnpm -r typecheck && tsc -p tsconfig.json && oxlint && vitest run && pnpm build && node tests/build-contents.mjs && bash scripts/es-check.sh",
     "e2e": "playwright test -c apps/web/tests/e2e/playwright.config.ts --project=chromium",
     "e2e:vidaa": "playwright test -c apps/web/tests/vidaa/playwright.config.ts",
     "e2e:iphone": "playwright test -c apps/web/tests/e2e/playwright.config.ts --project=webkit-iphone",

@@ -4,13 +4,13 @@
 /** Default fixture anchor: 2026-11-28 12:00 UTC (winter time, +0100). */
 export const ANCHOR = Date.UTC(2026, 10, 28, 12, 0, 0) / 1000;
 
-const cache = new Map();
-function lastSundayUtc(year, month) {
+const cache = new Map<number, [number, number]>();
+function lastSundayUtc(year: number, month: number) {
   const d = new Date(Date.UTC(year, month + 1, 0, 1, 0, 0)); // last day of month, 01:00 UTC
   d.setUTCDate(d.getUTCDate() - d.getUTCDay());
   return d.getTime() / 1000;
 }
-function dstRange(year) {
+function dstRange(year: number) {
   let r = cache.get(year);
   if (!r) {
     r = [lastSundayUtc(year, 2), lastSundayUtc(year, 9)];
@@ -20,14 +20,14 @@ function dstRange(year) {
 }
 
 /** Offset of Europe/Rome from UTC in minutes (60 or 120) at epoch seconds `t`. */
-export function romeOffsetMin(t) {
+export function romeOffsetMin(t: number) {
   const year = new Date(t * 1000).getUTCFullYear();
   const [a, b] = dstRange(year);
   return t >= a && t < b ? 120 : 60;
 }
 
-const p2 = (n) => (n < 10 ? '0' : '') + n;
-function parts(t) {
+const p2 = (n: number) => (n < 10 ? '0' : '') + n;
+function parts(t: number) {
   const off = romeOffsetMin(t);
   const d = new Date((t + off * 60) * 1000);
   return {
@@ -42,19 +42,19 @@ function parts(t) {
 }
 
 /** XMLTV time 'YYYYMMDDhhmmss +0100' in Europe/Rome. */
-export function xmltvTime(t) {
+export function xmltvTime(t: number) {
   const x = parts(t);
   return `${x.Y}${x.M}${x.D}${x.h}${x.m}${x.s} +0${x.off / 60}00`;
 }
 
 /** Server-local 'YYYY-MM-DD HH:MM:SS' (Europe/Rome, no offset), as Xtream panels print it. */
-export function localString(t) {
+export function localString(t: number) {
   const x = parts(t);
   return `${x.Y}-${x.M}-${x.D} ${x.h}:${x.m}:${x.s}`;
 }
 
 /** 'YYYY-MM-DD' in UTC. */
-export function isoDate(t) {
+export function isoDate(t: number) {
   const d = new Date(t * 1000);
   return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`;
 }

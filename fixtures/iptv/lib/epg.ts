@@ -1,32 +1,42 @@
 // EPG: deterministic programme schedule per XMLTV channel, the XMLTV writer, and the Xtream short-EPG /
 // simple-data-table shapes. Programmes carry real panels' defects on purpose: exact duplicates, same-title
 // overlaps (shifted by 1-3 min), different-title overlaps, 'EPG non disponibile' fillers, entities, CDATA.
-import { rng, mix, SALT, token } from './prng.mjs';
-import { PROG_W } from './words.mjs';
-import { xmltvTime, localString } from './time.mjs';
-import { plot } from './catalog.mjs';
+import { rng, mix, SALT, token } from './prng.ts';
+import { PROG_W } from './words.ts';
+import { xmltvTime, localString } from './time.ts';
+import { type Catalog, plot } from './catalog.ts';
 
 export const FILLER = 'EPG non disponibile';
 const DUR = [15, 30, 30, 45, 45, 60, 60, 60, 90, 90];
 
+/** A programme; `dup` marks the defect copies (1 exact, 2 same title shifted, 3 another title overlapping). */
+interface Programme {
+  start: number;
+  stop: number;
+  title: string;
+  desc: string;
+  k: number;
+  dup?: number;
+}
+
 /** XMLTV channel table: API epg ids first (all but the last one are declared), then extra channels. */
-export function channelTable(cat) {
+export function channelTable(cat: Catalog) {
   const S = cat.S;
   const declaredApi = S.epgIds - 1;
   const extraWithProg = S.xmltvWithProg - S.apiEpgWithProg;
   return {
     count: S.xmltvChannels,
-    id(x) {
-      return x < declaredApi ? cat.epgId(x) : `Extra${x - declaredApi + 1}.xx`;
+    id(x: number) {
+      return x < declaredApi ? (cat.epgId(x) ?? '') : `Extra${x - declaredApi + 1}.xx`;
     },
-    name(x) {
+    name(x: number) {
       return x < declaredApi ? cat.epgName(x) : `Canale Extra ${x - declaredApi + 1}`;
     },
-    hasProg(x) {
+    hasProg(x: number) {
       return x < S.apiEpgWithProg || (x >= declaredApi && x - declaredApi < extraWithProg);
     },
     /** XMLTV channel index of API epg index e, or -1 if undeclared. */
-    ofEpg(e) {
+    ofEpg(e: number) {
       return e >= 0 && e < declaredApi ? e : -1;
     },
   };
@@ -36,14 +46,14 @@ export function channelTable(cat) {
  * Programmes of XMLTV channel x in [from, to) (epoch seconds), sorted by start, defects included when
  * `defects` is true. Walks from a fixed origin (anchor - 8 days) so any window is reproducible.
  */
-export function programmes(cat, x, from, to, defects = true) {
-  const out = [];
+export function programmes(cat: Catalog, x: number, from: number, to: number, defects = true) {
+  const out: Programme[] = [];
   const origin = cat.anchor - 8 * 86400;
   let t = origin + (mix(cat.seed, SALT.prog, x) % 1800);
   let k = 0;
   while (t < to) {
     const r = rng(cat.seed, SALT.prog, x * 4096 + (k & 4095) + Math.floor(k / 4096) * 7919);
-    const dur = DUR[Math.floor(r.f() * DUR.length)] * 60;
+    const dur = r.pick(DUR) * 60;
     const stop = t + dur;
     if (stop > from) {
       const filler = r.chance(0.0045);
@@ -74,7 +84,7 @@ export function programmes(cat, x, from, to, defects = true) {
   return out;
 }
 
-function progTitle(r, k) {
+function progTitle(r: ReturnType<typeof rng>, k: number) {
   const base = r.pick(PROG_W);
   const v = k % 23;
   if (v === 3) return `${base} & Amici`;
@@ -83,12 +93,12 @@ function progTitle(r, k) {
   return k % 4 ? base : `${base} - Ep. ${1 + (k % 40)}`;
 }
 
-const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const escTitle = (s) =>
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const escTitle = (s: string) =>
   s === 'Caff\u00e8 Insieme' ? 'Caff&#232; Insieme' : s.charAt(0) === '"' ? esc(s).replace(/&quot;/g, '&#34;') : esc(s);
 
 /** XMLTV document as string chunks. `days` overrides the scale window ([from, to] in days around anchor). */
-export function* xmltv(cat, o = {}) {
+export function* xmltv(cat: Catalog, o: { days?: [number, number]; channels?: number[] } = {}) {
   const ch = channelTable(cat);
   const [fd, td] = o.days ?? [cat.S.epgFrom, cat.S.epgTo];
   const from = cat.anchor + fd * 86400,
@@ -99,7 +109,7 @@ export function* xmltv(cat, o = {}) {
   const list = only ?? null;
   const n = list ? list.length : ch.count;
   for (let a = 0; a < n; a++) {
-    const x = list ? list[a] : a;
+    const x = list ? list[a]! : a;
     buf += `  <channel id="${esc(ch.id(x))}">\n    <display-name>${esc(ch.name(x))}</display-name>\n    <icon src="${esc(cat.icon(mix(cat.seed, SALT.epg, x), 'logo'))}" />\n  </channel>\n`;
     if (buf.length > 65536) {
       yield buf;
@@ -107,7 +117,7 @@ export function* xmltv(cat, o = {}) {
     }
   }
   for (let a = 0; a < n; a++) {
-    const x = list ? list[a] : a;
+    const x = list ? list[a]! : a;
     if (!ch.hasProg(x)) continue;
     const id = esc(ch.id(x));
     for (const p of programmes(cat, x, from, to)) {
@@ -128,7 +138,7 @@ export function* xmltv(cat, o = {}) {
 }
 
 /** Count channels / programmes without rendering (for tests and manifests). */
-export function xmltvCounts(cat) {
+export function xmltvCounts(cat: Catalog) {
   const ch = channelTable(cat);
   const from = cat.anchor + cat.S.epgFrom * 86400,
     to = cat.anchor + cat.S.epgTo * 86400;
@@ -148,10 +158,10 @@ export function xmltvCounts(cat) {
   return { channels: ch.count, withProg, programmes: progs, fillers, exactDuplicates: dups };
 }
 
-const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
+const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64');
 
-function listing(cat, p, streamId, epgId, i, now, archive) {
-  const out = {
+function listing(cat: Catalog, p: Programme, streamId: number, epgId: string | null, now: number, archive?: boolean) {
+  return {
     id: String(100000 + (mix(cat.seed, SALT.prog + 2, p.start ^ streamId) % 899999)),
     epg_id: String(1 + (streamId % 50)),
     title: b64(p.title),
@@ -163,16 +173,14 @@ function listing(cat, p, streamId, epgId, i, now, archive) {
     start_timestamp: String(p.start),
     stop_timestamp: String(p.stop),
     stream_id: String(streamId),
+    ...(archive === undefined
+      ? {}
+      : { now_playing: p.start <= now && now < p.stop ? 1 : 0, has_archive: archive && p.stop <= now ? 1 : 0 }),
   };
-  if (archive !== undefined) {
-    out.now_playing = p.start <= now && now < p.stop ? 1 : 0;
-    out.has_archive = archive && p.stop <= now ? 1 : 0;
-  }
-  return out;
 }
 
-function fillerRows(now, n) {
-  const rows = [];
+function fillerRows(now: number, n: number) {
+  const rows: Programme[] = [];
   const t0 = Math.floor(now / 3600) * 3600;
   for (let k = 0; k < n; k++)
     rows.push({ start: t0 + k * 3600, stop: t0 + (k + 1) * 3600, title: FILLER, desc: '', k });
@@ -180,7 +188,7 @@ function fillerRows(now, n) {
 }
 
 /** get_short_epg: next 4 listings from `now` (the panel ignores `limit` above 4). */
-export function shortEpg(cat, streamId, now, limit = 4) {
+export function shortEpg(cat: Catalog, streamId: number, now: number, limit: number | string | null = 4) {
   const i = cat.ids.liveIndex(streamId);
   if (i < 0) return { epg_listings: [] };
   const e = cat.live.epgIdx[i] ?? -1;
@@ -189,11 +197,11 @@ export function shortEpg(cat, streamId, now, limit = 4) {
   const n = Math.min(4, Math.max(1, Number(limit) || 4));
   let progs = x >= 0 && ch.hasProg(x) ? programmes(cat, x, now, now + 12 * 3600).slice(0, n) : fillerRows(now, n);
   if (!progs.length) progs = fillerRows(now, n);
-  return { epg_listings: progs.map((p, k) => listing(cat, p, streamId, cat.epgId(e), k, now)) };
+  return { epg_listings: progs.map((p) => listing(cat, p, streamId, cat.epgId(e), now)) };
 }
 
 /** get_simple_data_table: 7 days back (archive) to 1 day ahead. */
-export function simpleDataTable(cat, streamId, now) {
+export function simpleDataTable(cat: Catalog, streamId: number, now: number) {
   const i = cat.ids.liveIndex(streamId);
   if (i < 0) return { epg_listings: [] };
   const e = cat.live.epgIdx[i] ?? -1;
@@ -202,8 +210,8 @@ export function simpleDataTable(cat, streamId, now) {
   if (x < 0 || !ch.hasProg(x)) return { epg_listings: [] };
   const arch = cat.live.archRows.has(i);
   return {
-    epg_listings: programmes(cat, x, now - 7 * 86400, now + 86400, false).map((p, k) =>
-      listing(cat, p, streamId, cat.epgId(e), k, now, arch),
+    epg_listings: programmes(cat, x, now - 7 * 86400, now + 86400, false).map((p) =>
+      listing(cat, p, streamId, cat.epgId(e), now, arch),
     ),
   };
 }
