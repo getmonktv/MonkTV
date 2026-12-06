@@ -10,6 +10,9 @@ export const strings: Dict<{
   /** Result rows: {n} is how many. */
   top: string;
   movies: string;
+  /** Under a result: what it is, then its year ("Movie · 2013"). */
+  movie: string;
+  show: string;
   series: string;
   channels: string;
   categories: string;
@@ -38,6 +41,8 @@ export const strings: Dict<{
     },
     top: 'Top results ({n})',
     movies: 'Movies ({n})',
+    movie: 'Movie',
+    show: 'Series',
     series: 'Series ({n})',
     channels: 'Channels',
     categories: 'Categories',
@@ -66,6 +71,8 @@ export const strings: Dict<{
     },
     top: 'Risultati principali ({n})',
     movies: 'Film ({n})',
+    movie: 'Film',
+    show: 'Serie',
     series: 'Serie ({n})',
     channels: 'Canali',
     categories: 'Categorie',

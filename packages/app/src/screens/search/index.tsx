@@ -121,6 +121,23 @@ const titleCards = (titles: readonly Title[], watched: ReadonlySet<string>): Car
     return c;
   });
 
+/** A result row's cards, as ARVIO's: 16:9 art (the backdrop, else the poster) with the name and "Movie · 2013" under it,
+ *  so a typed query's hits are told apart at a glance. */
+const resultCards = (
+  titles: readonly Title[],
+  watched: ReadonlySet<string>,
+  kinds: { movie: string; show: string },
+): CardItem[] =>
+  titles.map((x) => {
+    const c: CardItem = { id: x.id, title: x.name };
+    const art = x.backdrop ?? x.poster;
+    if (art) c.image = art;
+    const kind = x.type === 'series' ? kinds.show : kinds.movie;
+    c.sub = x.year ? `${kind} · ${x.year}` : kind;
+    if (watched.has(x.id)) c.watched = true;
+    return c;
+  });
+
 /** A grid cell: the poster (a tick when watched) and its name on one line, as ARVIO's grid. */
 const PosterCell = memo(function PosterCell({
   title,
@@ -450,8 +467,8 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     const titleRow = (id: string, label: string, list: readonly Title[]): Block => ({
       id,
       title: label.replace('{n}', String(list.length)),
-      shape: 'poster',
-      items: titleCards(list, watched),
+      shape: 'wide',
+      items: resultCards(list, watched, t),
       press: (pos) => {
         const x = list[pos];
         if (x) showTitle(x);
@@ -462,7 +479,7 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       titles.push({
         id: 'search-top',
         title: t.top.replace(' ({n})', ''),
-        shape: 'poster',
+        shape: 'wide',
         items: undefined,
         press: noop,
       });
