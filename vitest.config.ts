@@ -17,5 +17,7 @@ export default defineConfig({
       'tests/*.test.ts',
     ],
     environment: 'node',
+    // pnpm check runs the tests beside five builds: a test that needs 1 s alone can need more than the default 5 s.
+    testTimeout: 30_000,
   },
 });

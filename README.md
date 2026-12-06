@@ -12,7 +12,7 @@ Read [CLAUDE.md](CLAUDE.md) (rules), [docs/architecture.md](docs/architecture.md
 pnpm install
 pnpm fixtures         # test media into test-streams/ (needs ffmpeg)
 pnpm dev              # web app on the Vite dev server
-pnpm check            # types, lint, unit tests, web/Tizen/webOS builds and their contents
+pnpm check            # types, lint, unit tests, every web/TV build with es-check and its contents, side by side
 pnpm e2e              # user-like browser tests against the IPTV mock (first: pnpm exec playwright install chromium)
 ```
 

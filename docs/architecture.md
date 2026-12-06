@@ -352,6 +352,11 @@ name the `.ts` file); the root `tsconfig.json` typechecks what Node runs or load
 `scripts/ts-only.ts` (first in `pnpm check`) fails on any `.js`/`.mjs`/`.cjs`/`.jsx` outside its allowlist; the only
 file a tool requires as JavaScript is `apps/vega/index.js` (the Vega CLI bundles only `index.js`).
 
+- `pnpm check` (`scripts/check.ts`): `scripts/ts-only.ts`, every typecheck, oxlint, Vitest and the five builds at once, each build's es-check as
+  soon as it is built, build-contents once all are; a step's output prints whole when it ends, any failure fails it
+  (about 25 s). Unit tests never wait on real timers meant for servers: the sources' host spacing (`http.ts` `spacing`)
+  and the trackers' poll second (`createAccounts` `secondMs`) are shortened in tests.
+
 - `pnpm e2e`: logic only (one stream, playing from every source kind, adding and ordering sources, setup, profiles
   and PINs, accounts, the guide and channels, search, Library, keys and taps through the sections), about 48 tests on 4
   workers, each with its own mocks (`fixtures.ts`). No tests for looks or for bugs already fixed: screenshots are
