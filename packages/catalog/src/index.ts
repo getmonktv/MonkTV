@@ -17,6 +17,12 @@ const SITES: [RegExp, Extract<ListLink, { site: string }>['site']][] = [
   [/(^|\.)(letterboxd\.com|boxd\.it)$/, 'Letterboxd'],
 ];
 
+/** A TMDB backdrop at the size of a card (w780) rather than of the screen (w1280): a 16:9 card on a 1080p TV is at most
+ *  about 640 px wide, and a w1280 decodes about 2.7× its pixels. Other images are left as they are. */
+export function cardArt(url: string | undefined): string | undefined {
+  return url && url.replace('image.tmdb.org/t/p/w1280/', 'image.tmdb.org/t/p/w780/');
+}
+
 /** What a pasted link is, without a request: a TMDB page (themoviedb.org/[lang/]<list|collection|company|network|
  *  person|keyword|genre>/<id>[-slug][/movie|tv], or a bare number: a TMDB list), an MDBList list
  *  (mdblist.com/lists/user/slug; '/json' and a query dropped), or the list site of a link it cannot use. undefined:

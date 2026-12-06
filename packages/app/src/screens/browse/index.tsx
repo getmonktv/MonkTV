@@ -76,6 +76,26 @@ const SHAPE = 'poster';
 const SEARCH = 'browse-search';
 const FILTERS = 'browse-filters';
 
+/** A row's cards, made once per page of titles: a render that changes nothing else keeps them, so no card redraws. */
+const cardsOf = new WeakMap<readonly Title[], readonly CardItem[]>();
+function cards(titles: readonly Title[]): readonly CardItem[] {
+  let out = cardsOf.get(titles);
+  if (!out) {
+    out = titles.map((x): CardItem => {
+      const item: CardItem = { id: x.id, title: x.name };
+      if (x.poster) item.image = x.poster;
+      // What an opened TV poster shows.
+      if (platform.isTV) {
+        if (x.backdrop) item.backdrop = x.backdrop;
+        if (x.overview) item.about = shortOverview(x.overview);
+      }
+      return item;
+    });
+    cardsOf.set(titles, out);
+  }
+  return out;
+}
+
 /** The visit's heroes per catalog and type: picked once, so neither Back nor a tab switch changes them. */
 const visits = new WeakMap<Catalog, Partial<Record<MediaType, Title[]>>>();
 
@@ -123,16 +143,7 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
         id: `browse-${r.key}`,
         title,
         page: r,
-        items: d?.titles.map((x): CardItem => {
-          const item: CardItem = { id: x.id, title: x.name };
-          if (x.poster) item.image = x.poster;
-          // What an opened TV poster shows.
-          if (platform.isTV) {
-            if (x.backdrop) item.backdrop = x.backdrop;
-            if (x.overview) item.about = shortOverview(x.overview);
-          }
-          return item;
-        }),
+        items: d ? cards(d.titles) : undefined,
       });
     }
     return out;

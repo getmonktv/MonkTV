@@ -1729,6 +1729,16 @@ const NO_MATCH: readonly ChannelMatch[] = [];
 /** The channel search (ARVIO's SearchOverlay): a centred panel on wide screens, the whole screen on phones. Channels of
  *  every category, then programmes on now (OK plays them), then later ones (OK opens their schedule), then "Search
  *  everywhere". Typing opens nothing. */
+/** Up from the first hit goes back to the field; Left and Right stay in the list. Module-level, so the list's shared
+ *  context does not change with each render of the panel. */
+const exitHits = (dir: string, pos: number): boolean => {
+  if (dir === 'up' && pos === 0) {
+    void setFocus(FIELD);
+    return true;
+  }
+  return dir === 'left' || dir === 'right';
+};
+
 function SearchPanel({
   sources,
   all,
@@ -1832,13 +1842,7 @@ function SearchPanel({
             inset={u.px(28)}
             renderCell={render}
             onPress={press}
-            onExit={(dir, pos) => {
-              if (dir === 'up' && pos === 0) {
-                void setFocus(FIELD);
-                return true;
-              }
-              return dir === 'left' || dir === 'right';
-            }}
+            onExit={exitHits}
             testID="tv-hits"
           />
         ) : null}

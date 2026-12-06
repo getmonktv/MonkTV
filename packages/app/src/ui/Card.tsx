@@ -8,6 +8,7 @@
 // while a key is held, since it waits for the rest.
 import { memo, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
+import { cardArt } from '@monktv/catalog';
 import { Trailer } from '@monktv/player';
 import { useLang } from '../i18n';
 import { Gradient } from '../platform';
@@ -209,7 +210,7 @@ export const Card = memo(function Card({
         </Text>
       )}
       <Img
-        uri={item.image}
+        uri={cardArt(item.image)}
         ready={images}
         fit={item.logo ? 'contain' : 'cover'}
         width={item.logo ? size.width * 0.6 : size.width}
@@ -348,7 +349,7 @@ function Opened({
   const w = large ? size.width * 0.45 : st.openText.width;
   return (
     <MotionView style={[st.opened, { backgroundColor: media.stone }, enter as object]} testID={testID}>
-      <Img uri={item.backdrop ?? item.image} ready={images} width={size.width} height={size.height} />
+      <Img uri={cardArt(item.backdrop ?? item.image)} ready={images} width={size.width} height={size.height} />
       {trailer?.length ? (
         <View style={st.opened} testID={`${testID}-trailer`}>
           <Trailer

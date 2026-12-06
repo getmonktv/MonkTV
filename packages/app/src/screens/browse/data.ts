@@ -1,6 +1,6 @@
 // What Movies and Series load, shared by the first screen and the grid: the rows, their pages (kept per catalog, so
 // Back shows them at once), the genres' names (TMDB) or genre rows (Cinemeta).
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Catalog, MediaType, Option, Row as CatalogRow } from '@monktv/catalog';
 import { addPage, failPage, filterDef, filterId, rowSpecs, type Filters, type ListData } from './model';
 
@@ -86,7 +86,8 @@ export function useLists(catalog: Catalog): {
     [put],
   );
   const drop = useCallback((id: string) => put(id, undefined), [put]);
-  return { get, load, drop };
+  // One object while nothing changed: the page's rows and their cards are built from it.
+  return useMemo(() => ({ get, load, drop }), [get, load, drop]);
 }
 
 interface Genres {
