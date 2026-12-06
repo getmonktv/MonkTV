@@ -169,12 +169,13 @@ update them from ARVIO's `YouTubeExtractor.kt`.
     leave it, and it can be checked only on a device. Our sheet is the idiom's own (glass on iOS 26), dims what is
     behind and has one code path for touch, remote and mouse. Missing against iOS: the lifted preview and the menu
     beside the item.
-- **Memory** (slow TVs have 1-1.5 GB): memory holds what is shown and what Back returns to, never a session's
-  history. Every in-memory cache is a `lru` (`@monktv/platform`: by count or weight, the newest entry always kept,
-  optional expiry). Movies / Series / Search lists: 2000 titles per catalog, newest list first and always whole (the
-  grid on screen or under the title page); an older list's first page comes back from the catalog's store. Catalog
-  answers: 30 raw ones per provider (list pages, searches; 30 min); TMDB details and seasons are kept only mapped, once for
-  every caller (`Catalog.knownTitle`, `knownEpisodes`: 30 each, 30 min), the title page adds its last 10 sagas.
+- **Memory** (slow TVs have 1-1.5 GB): memory holds what is shown and what Back returns to, never a session's history.
+  Every in-memory cache is a `lru` (`@monktv/platform`: by count or weight, the newest entry always kept, optional
+  expiry). Movies / Series / Search lists: 2000 titles per catalog, newest list first and always whole (the grid on
+  screen or under the title page); an older list's first page comes back from the catalog's store. Catalog answers: 30
+  raw ones per provider (list pages, searches; 30 min); TMDB details and seasons are kept only mapped, once for every
+  caller (`Catalog.knownTitle`, `knownEpisodes`: 30 each, 30 min), the title page adds its last 10 sagas. Stremio
+  add-ons: the streams and subtitles of their last 10 titles each.
 
 ## App
 

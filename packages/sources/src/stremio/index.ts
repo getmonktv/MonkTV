@@ -4,7 +4,9 @@
 // needs a configuration is kept switched off. Built-in add-ons (BUILTIN) have no stored link: the app always lists
 // them, the user can switch them off but not remove them. The manifest URL can hold the user's keys: it lives in the secret store,
 // requests use no cache and no Referer, and keys are built from the stream's name, never from its URL. Answers are kept
-// for the session; stream() asks again, because links can carry tokens that expire.
+// for the last RECENT titles per add-on; stream() asks again, because links can carry tokens that expire.
+import { lru } from '@monktv/platform';
+import type { Lru } from '@monktv/platform/types';
 import { StreamError } from '@monktv/player/types';
 import type { Format, Stream, Subtitle } from '@monktv/player/types';
 import { getJson } from '../core/http';
@@ -14,6 +16,17 @@ import { forget, memo, secretGet, secretSet } from '../core/store';
 import { fnv1a } from '../core/url';
 import { SourceError } from '../types';
 import type { AddonCatalog, Candidate, CatalogItem, Offers, Source, SourceEntry, TitleQuery } from '../types';
+
+/** Titles whose streams or subtitles an add-on keeps answered: Back to a title or the player's list shows them at once. */
+const RECENT = 10;
+const recent = new Map<string, Lru<string, true>>();
+/** `memo` of a title's answer, the add-on's oldest one forgotten past RECENT. */
+function memoRecent<T>(id: string, key: string, load: () => Promise<T>): Promise<T> {
+  let r = recent.get(id);
+  if (!r) recent.set(id, (r = lru(RECENT, { drop: (k) => forget(id, k) })));
+  r.set(key, true);
+  return memo(id, key, load);
+}
 
 /** Where a resource is answered: its types, and the id prefixes it knows. */
 interface Res {
@@ -322,14 +335,14 @@ export function open(entry: SourceEntry): Source {
     async find(q: TitleQuery, signal) {
       const vid = videoId(q, await saved());
       if (!vid) return [];
-      return (await memo(id, `q:${q.type}/${vid}`, () => ask(q.type, vid, signal))).map((f) => f.c);
+      return (await memoRecent(id, `q:${q.type}/${vid}`, () => ask(q.type, vid, signal))).map((f) => f.c);
     },
     async subtitles(q: TitleQuery, signal: AbortSignal) {
       const s = await saved();
       const vid = videoId(q, s.subs);
       if (!vid) return [];
       const url = at(s.url, `subtitles/${q.type}/${encodeURIComponent(vid)}.json`);
-      return memo(id, `s:${q.type}/${vid}`, async () =>
+      return memoRecent(id, `s:${q.type}/${vid}`, async () =>
         subtitlesOf(obj(await getJson(url, { signal, scope: id, private: true, timeout: 15_000 })).subtitles),
       );
     },
@@ -349,7 +362,7 @@ export function open(entry: SourceEntry): Source {
       if (!m) throw new StreamError('not-found', 'This stream is not from this add-on.');
       const list = await ask(m[1]!, m[2]!, signal);
       forget(id, `q:${m[1]}/${m[2]}`);
-      void memo(id, `q:${m[1]}/${m[2]}`, () => Promise.resolve(list));
+      void memoRecent(id, `q:${m[1]}/${m[2]}`, () => Promise.resolve(list));
       const hit = list.filter((f) => f.c.key === key)[0];
       if (!hit) throw new StreamError('not-found', 'The add-on no longer offers this stream.');
       return hit.s;

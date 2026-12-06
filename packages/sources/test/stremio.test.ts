@@ -127,6 +127,16 @@ describe('a saved add-on', () => {
     expect(await reason(src.stream('movie/tt0133093/nope', signal()))).toBe('not-found');
   });
 
+  it('keeps the answers of its last 10 titles only', async () => {
+    const one = (n: number) => ({ ...film, imdb: `tt${1000000 + n}` });
+    for (let n = 0; n < 11; n++) await src.find(one(n), signal());
+    expect(m.count('simple')).toBe(11);
+    await src.find(one(10), signal());
+    expect(m.count('simple')).toBe(11);
+    await src.find(one(0), signal());
+    expect(m.count('simple')).toBe(12);
+  });
+
   it('keeps only http(s) streams, passes proxy headers, reads the format', async () => {
     const kinds = await openSource(await add({ url: m.manifest('kinds') }));
     const c = await kinds.find(film, signal());
