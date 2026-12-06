@@ -8,7 +8,7 @@ import type { Title, TitleDetail } from '@monktv/catalog';
 import { support as supportOf } from '@monktv/player';
 import type { Candidate, Source } from '@monktv/sources';
 import { plural, useLang } from '../../i18n';
-import { sources as sourcesStore, user, titleKey } from '../../state';
+import { sources as sourcesStore, user, titleKey, useSources } from '../../state';
 import {
   Button,
   Chip,
@@ -26,6 +26,7 @@ import {
   toast,
   useUi,
   type Ui,
+  SyncLine,
 } from '../../ui';
 import { player, usePlay } from '../../play';
 import { panelOf, type EpisodeRef, type Group, type Shown } from './logic';
@@ -100,6 +101,17 @@ const Item = memo(function Item({
   );
 });
 
+/** How far the sync of a source whose lists are not stored yet is. */
+function Loading({ id, u }: { id: string; u: Ui }): ReactElement | null {
+  const on = useSources((s) => s.syncing === id);
+  if (!on) return null;
+  return (
+    <View style={{ maxWidth: u.stacked ? undefined : u.px(720), marginBottom: u.stacked ? 8 : u.px(14) }}>
+      <SyncLine id={id} fallback="" testID={`title-src-sync-${id}`} />
+    </View>
+  );
+}
+
 function GroupView({
   g,
   open,
@@ -143,6 +155,7 @@ function GroupView({
           {status}
         </Text>
       </View>
+      {g.state === 'error' && g.error === 'not-ready' ? <Loading id={g.source.entry.id} u={u} /> : null}
       {items.map((x, pos) => (
         <Item
           key={pos}
