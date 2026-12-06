@@ -64,7 +64,8 @@ test.describe('guided setup', () => {
     expect((await page.getByTestId('menu-home').boundingBox())!.y).toBeLessThan(100);
     await expect(page.locator('[data-testid^="card-home-"]').first()).toBeVisible({ timeout: 10_000 });
     expect(await page.getByTestId('home-play').count()).toBe(0);
-    const card = page.locator('[data-testid^="card-home-"]').first();
+    // A card the focus is not on (the focused one widens to its backdrop once the remote rests).
+    const card = page.getByTestId('card-home-trending-1');
     await expect.poll(async () => ((b) => b.height / b.width)((await card.boundingBox())!)).toBeGreaterThan(1.4);
     await shot(page, 'G1-tv-home-cards', false);
     const saved = (await getKv(page, 'app:profiles')) as { list: { name: string; setup?: boolean }[] };
