@@ -861,7 +861,17 @@ describe('stored lists', () => {
       const heat = { type: 'movie' as const, tmdb: 949, titles: ['Heat'], year: 1995 };
       await expect(src.find(heat, signal())).rejects.toMatchObject({ reason: 'not-ready' });
       await src.sync!(signal());
-      expect((await src.find(heat, signal())).map((c) => c.key)).toEqual(['m2100']);
+      // The sync stored the indexes: Play reads the films' index and the one page holding the film, no other page.
+      const read: string[] = [];
+      const get = platform.kv.get;
+      platform.kv.get = ((k: string) => (read.push(k), get(k))) as typeof get;
+      try {
+        expect((await src.find(heat, signal())).map((c) => c.key)).toEqual(['m2100']);
+      } finally {
+        platform.kv.get = get;
+      }
+      expect(read.filter((k) => /movies#\d\.\d+$/.test(k))).toHaveLength(1);
+      expect(read.some((k) => k.endsWith('moviesIndex'))).toBe(true);
       const dark = { type: 'series' as const, titles: ['Dark'], year: 2017, season: 1, episode: 2 };
       expect((await src.find(dark, signal())).map((c) => c.key)).toEqual(['e1']);
       expect((await rowByKey(id, 'm2100'))?.name).toBe('Heat (1995)');
@@ -871,7 +881,7 @@ describe('stored lists', () => {
       const cache = state(id).cache;
       expect(Array.from(cache.keys()).sort()).toEqual(['live', 'moviesIndex', 'seriesIndex']);
 
-      // A list replaced after the index was built: the find reads the new one.
+      // A list replaced without its index (another generation): the find builds one from the new pages.
       movies[2100] = film(2100, 'Old film (1960)');
       movies[7] = film(7, 'Heat (1995)', 949);
       await kvSetRows(id, 'movies', movies, signal());

@@ -13,6 +13,7 @@ import {
   kvGet,
   kvGetPage,
   kvGetRows,
+  kvRowsGen,
   kvSet,
   kvSetRows,
   memo,
@@ -115,7 +116,7 @@ async function loadGuide(id: string): Promise<GuideData | undefined> {
   return { ...head, b: rows.slice(1) as GuideData['b'] };
 }
 
-/** A string's 32-bit FNV-1a over UTF-16 units: memory only, never stored. */
+/** A string's 32-bit FNV-1a over UTF-16 units (stored in the indexes: changing it needs a new INDEX_V). */
 function hash(s: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
@@ -137,6 +138,14 @@ class Lookup {
     this.add_ = [];
     return this;
   }
+  get values(): Float64Array<ArrayBuffer> {
+    return this.v;
+  }
+  static of(v: Float64Array<ArrayBuffer>): Lookup {
+    const l = new Lookup();
+    l.v = v;
+    return l;
+  }
   get(n: number): number[] {
     const v = this.v,
       from = n * 2 ** 21,
@@ -154,8 +163,9 @@ class Lookup {
 }
 
 /** What Play needs to find a film or a series without keeping the list: row places by TMDB id, by title and by key
- *  (a series row by its episodes' keys). The rows stay in storage. Kept until a sync replaces the list: it is small
- *  (~1 MB for 31k films), and building it again reads every stored page. */
+ *  (a series row by its episodes' keys), for generation `g` of the list. The rows stay in storage. A sync builds it as
+ *  it writes the list and stores it (`<list>Index`, ~1 MB for 31k films), so Play never reads every page; it stays in
+ *  memory until a sync replaces the list. */
 interface VodIndex {
   g: number;
   tmdb: Lookup;
@@ -163,25 +173,74 @@ interface VodIndex {
   keys: Lookup;
 }
 type VodList = 'movies' | 'series';
+/** Format of a stored index: [INDEX_V, g, tmdb count, titles count, keys count, ...their values], as float64. */
+const INDEX_V = 1;
+
+const indexing = (): { tmdb: Lookup; titles: Lookup; keys: Lookup } => ({
+  tmdb: new Lookup(),
+  titles: new Lookup(),
+  keys: new Lookup(),
+});
+function addRows(ix: ReturnType<typeof indexing>, name: VodList, rows: Array<MovieRow | SeriesRow>, page: number) {
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i]!,
+      place = page * SLOT + i;
+    if (r.tmdb) ix.tmdb.add(r.tmdb, place);
+    if (r.title) ix.titles.add(hash(r.title), place);
+    const eps = (r as SeriesRow).episodes;
+    if (name === 'movies') ix.keys.add(hash(r.key), place);
+    else if (eps) for (const e of eps) ix.keys.add(hash(e.key), place);
+  }
+}
+const sealed = (g: number, ix: ReturnType<typeof indexing>): VodIndex => ({
+  g,
+  tmdb: ix.tmdb.seal(),
+  titles: ix.titles.seal(),
+  keys: ix.keys.seal(),
+});
+
+function indexBytes(ix: VodIndex): Uint8Array {
+  const parts = [ix.tmdb.values, ix.titles.values, ix.keys.values];
+  const out = new Float64Array(5 + parts.reduce((n, p) => n + p.length, 0));
+  out.set([INDEX_V, ix.g, parts[0]!.length, parts[1]!.length, parts[2]!.length]);
+  let at = 5;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return new Uint8Array(out.buffer);
+}
+function indexOf(bytes: unknown): VodIndex | undefined {
+  if (!(bytes instanceof Uint8Array) || bytes.byteLength % 8 || bytes.byteLength < 40) return undefined;
+  // A copy: the stored view may not start on an 8-byte boundary.
+  const v = new Float64Array(new Uint8Array(bytes).buffer);
+  if (v[0] !== INDEX_V || 5 + v[2]! + v[3]! + v[4]! !== v.length) return undefined;
+  const a = 5 + v[2]!,
+    b = a + v[3]!;
+  return {
+    g: v[1]!,
+    tmdb: Lookup.of(v.subarray(5, a)),
+    titles: Lookup.of(v.subarray(a, b)),
+    keys: Lookup.of(v.subarray(b)),
+  };
+}
 
 function vodIndex(id: string, name: VodList): Promise<VodIndex | undefined> {
   return memo(id, `${name}Index`, async () => {
-    let ix = { tmdb: new Lookup(), titles: new Lookup(), keys: new Lookup() };
+    const [stored, now] = await Promise.all([kvGet<Uint8Array>(id, `${name}Index`), kvRowsGen(id, name)]);
+    const kept = indexOf(stored);
+    if (kept && now !== undefined && kept.g === now) return kept;
+    // None stored for this list (one stored before indexes were, or a sync that stopped between): built from its pages.
+    let ix = indexing();
     const g = await kvEachPage<MovieRow | SeriesRow>(id, name, (rows, page) => {
       // Page 0 again: a sync replaced the list meanwhile.
-      if (!page) ix = { tmdb: new Lookup(), titles: new Lookup(), keys: new Lookup() };
-      for (let i = 0; i < rows.length; i++) {
-        const r = rows[i]!,
-          place = page * SLOT + i;
-        if (r.tmdb) ix.tmdb.add(r.tmdb, place);
-        if (r.title) ix.titles.add(hash(r.title), place);
-        const eps = (r as SeriesRow).episodes;
-        if (name === 'movies') ix.keys.add(hash(r.key), place);
-        else if (eps) for (const e of eps) ix.keys.add(hash(e.key), place);
-      }
+      if (!page) ix = indexing();
+      addRows(ix, name, rows, page);
     });
     if (g === undefined) return undefined;
-    return { g, tmdb: ix.tmdb.seal(), titles: ix.titles.seal(), keys: ix.keys.seal() };
+    const built = sealed(g, ix);
+    if (g >= 0) await kvSet(id, `${name}Index`, indexBytes(built)).catch(() => undefined);
+    return built;
   });
 }
 
@@ -315,10 +374,17 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
             c.days.push(r.catchupDays || 0);
           }
         }
-        // A removed source refuses the write, an abort stops it between pages.
-        await kvSetRows<LiveRow | MovieRow | SeriesRow>(id, name, rows, signal, (r) =>
-          name === 'series' ? 1 + ((r as SeriesRow).episodes?.length ?? 0) : 1,
+        // A removed source refuses the write, an abort stops it between pages. Films and series get their index too.
+        const ix = name === 'live' ? undefined : indexing();
+        const g = await kvSetRows<LiveRow | MovieRow | SeriesRow>(
+          id,
+          name,
+          rows,
+          signal,
+          (r) => (name === 'series' ? 1 + ((r as SeriesRow).episodes?.length ?? 0) : 1),
+          ix && ((page, i) => addRows(ix, name as VodList, page as Array<MovieRow | SeriesRow>, i)),
         );
+        if (ix) await kvSet(id, `${name}Index`, indexBytes(sealed(g, ix)));
         rows.length = 0;
         forget(id, name === 'live' ? 'live' : `${name}Index`);
       };

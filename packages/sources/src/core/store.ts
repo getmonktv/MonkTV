@@ -154,14 +154,15 @@ export async function kvGetPage<T>(id: string, name: string, g: number, i: numbe
  *  programmes or episodes). The new pages go to the slot not in use and the list switches to them only once all are
  *  written, so a write that is aborted or fails keeps the previous list whole; the list is stored twice until then.
  *  One write of a list at a time: a source has one sync per app. Two tabs syncing the same source at the same moment
- *  are not guarded and could mix their pages. */
+ *  are not guarded and could mix their pages. `each` sees every page as it is written. Gives the new generation. */
 export async function kvSetRows<T>(
   id: string,
   name: string,
   rows: T[],
   signal: AbortSignal,
   weight: (row: T) => number = () => 1,
-): Promise<void> {
+  each?: (rows: T[], page: number) => void,
+): Promise<number> {
   await record(id, `*${name}`);
   const tick = pacer(signal);
   const ends: number[] = [];
@@ -181,13 +182,22 @@ export async function kvSetRows<T>(
   if (n > p.o) await platform.kv.set(key, { ...p, o: n });
   for (let i = 0; i < n; i++) {
     await tick();
-    await platform.kv.set(pageKey(id, name, g, i), rows.slice(i ? ends[i - 1] : 0, ends[i]));
+    const page = rows.slice(i ? ends[i - 1] : 0, ends[i]);
+    each?.(page, i);
+    await platform.kv.set(pageKey(id, name, g, i), page);
   }
   for (let i = n; i < p.o; i++) await platform.kv.del(pageKey(id, name, g, i));
   await platform.kv.set(key, { g, n, o: old });
   for (let i = 0; i < old; i++) await platform.kv.del(pageKey(id, name, p.g, i));
   await platform.kv.set(key, { g, n, o: 0 });
   await platform.kv.del(kvKey(id, name));
+  return g;
+}
+
+/** The generation of a list stored by kvSetRows, undefined before its first complete write. */
+export async function kvRowsGen(id: string, name: string): Promise<number | undefined> {
+  const p = await platform.kv.get<Pages>(pagesKey(id, name));
+  return p && p.n !== undefined ? p.g : undefined;
 }
 
 async function delRows(id: string, name: string): Promise<void> {
