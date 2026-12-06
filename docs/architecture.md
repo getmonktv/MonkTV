@@ -51,13 +51,16 @@ offline → online change, a live stream buffering for 20 s ends as 'network'. `
 - A trailer borrows the device's one video with `playback.lend`; `open` stops it and waits first. Other tabs: the slot.
 - "No transcoding" means no server does it: hls.js and mpegts.js repackage TS for MSE inside the browser.
 
-**Trailers** come from the catalog as YouTube ids. Only the bare picture shows, never YouTube's chrome, and nothing
-opens YouTube. Phones, tablets and TV builds take the stream from InnerTube (`native/youtube.ts`, as ARVIO: a guest
-session's visitor id, then the visionOS, iOS and Quest apps, one request at a time) and play it cropped in the device's
-player (`native/clip.*.ts`); on failure the art stays. Store builds (`MONKTV_TRAILER_EMBED=1`) leave the extraction out
-and use YouTube's player in a WebView. The web and VIDAA use YouTube's player framed so its chrome lies outside the box
-(`embedFrame`). Tizen, webOS and desktop run from `file://`, which YouTube refuses: art only. The extraction breaks
-YouTube's terms (owner's choice). The client versions go stale: update them from ARVIO's `YouTubeExtractor.kt`.
+**Trailers** come from the catalog as YouTube ids. On the title page (as ARVIO) the Trailer action plays one full screen
+with sound over the page, and Back closes it with the focus still on Trailer; with Settings › Trailers on, a muted
+preview plays in the media box after 2 s of rest. One `<Trailer>` at a time. Only the bare picture shows, never
+YouTube's chrome, and nothing opens YouTube. Phones, tablets and TV builds take the stream from InnerTube
+(`native/youtube.ts`, as ARVIO: a guest session's visitor id, then the visionOS, iOS and Quest apps, one request at a
+time) and play it cropped in the device's player (`native/clip.*.ts`); on failure the art stays. Store builds
+(`MONKTV_TRAILER_EMBED=1`) leave the extraction out and use YouTube's player in a WebView. The web and VIDAA use
+YouTube's player framed so its chrome lies outside the box (`embedFrame`). Tizen, webOS and desktop run from `file://`,
+which YouTube refuses: art only. The extraction breaks YouTube's terms (owner's choice). The client versions go stale:
+update them from ARVIO's `YouTubeExtractor.kt`.
 
 ## Data and flows
 
@@ -104,6 +107,11 @@ YouTube's terms (owner's choice). The client versions go stale: update them from
   services that the region lists (`Catalog.services`; region: the language's country, else the device's, else US); one
   opens `service`, rows of TMDB discover by that provider and region. Built-in Home rows can be hidden
   (`HomePrefs.hidden`).
+- **The title page** (`screens/title`, as ARVIO's details): the media box fades into the page (`HeroFades`, as Home's
+  hero art); on a phone it runs under the status bar with Back over it, a TV has no Back button. The actions are
+  `ui/Action.tsx`: with keys (TVs, computers) one button for each, an icon that fills with the accent and shows its
+  name when focused or hovered; with touch (phones, tablets) Play and Sources side by side, then round tiles. Play's
+  label says where it starts ("Resume 46:55", "Play S1 E3").
 - **Where a title streams**: the title page shows up to 4 service logos of the region (subscriptions, then free, then
   with ads) from TMDB's `watch/providers` in the same details request, with JustWatch's credit (required, also in
   `Catalog.attribution`). Not focusable, no links.

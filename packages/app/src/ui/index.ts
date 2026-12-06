@@ -62,6 +62,7 @@ export {
 } from './press';
 export { Text, type AppTextProps, type Tone } from './Text';
 export { Button, type ButtonProps } from './Button';
+export { ActionButton, ActionPill, ActionRows, ActionTile, type ActionProps } from './Action';
 export { Icon, type IconName } from './Icon';
 export { Img, Backdrop, type ImgProps } from './Image';
 export { Card, cardSize, type CardItem, type CardShape, type CardProps } from './Card';
@@ -82,7 +83,7 @@ export { Progress } from './Progress';
 export { Logo } from './Logo';
 export { Facts } from './Facts';
 export { Poster, posterOf, type PosterProps } from './Poster';
-export { HeroArt } from './HeroArt';
+export { HeroArt, HeroFades } from './HeroArt';
 export { FocusList, type FocusListProps } from './FocusList';
 export { ReorderList, carried, type ReorderListProps } from './ReorderList';
 export { PageGlow } from './Glow';

@@ -7,13 +7,12 @@ import type { Frame } from '../../shell/screen';
 import type { LastUsed, UserEntry } from '../../state/user';
 import type { Ui } from '../../ui';
 
-/** The touch bar above the page (Back), outside the scroll view: nothing is ever drawn over the media box. */
-export const BAR = 44;
-/** The page rests this long before a trailer starts by itself. */
+/** The page rests this long before the muted preview starts by itself. */
 export const REST_MS = 2000;
 
-/** The 16:9 media box (backdrop, trailer) on screen when the page is not scrolled. Phones: full width under the bar.
- *  Wide screens: 60 % of the screen's box, top-right and flush; `column` is the text's width on its left. */
+/** The media box (backdrop, the muted preview) on screen when the page is not scrolled. Phones: full width from the
+ *  top edge, under the status bar, 16:9 below it. Wide screens: 16:9, 60 % of the screen's box, top-right and flush;
+ *  `column` is the text's width on its left. */
 export interface HeroBox {
   left: number;
   top: number;
@@ -25,9 +24,9 @@ export function heroBox(u: Ui, frame: Frame): HeroBox {
   if (u.stacked) {
     return {
       left: 0,
-      top: frame.top + BAR,
+      top: 0,
       width: u.width,
-      height: Math.round((u.width * 9) / 16),
+      height: frame.top + Math.round((u.width * 9) / 16),
       column: u.width - 2 * u.gutter,
     };
   }
@@ -36,7 +35,7 @@ export function heroBox(u: Ui, frame: Frame): HeroBox {
   return { left, top: 0, width, height: Math.round((width * 9) / 16), column: left - u.gutter - u.px(48) };
 }
 
-/** What a trailer needs to go on, whoever started it. */
+/** What the muted preview in the media box needs to go on. */
 export interface TrailerGate {
   /** The page is the top entry (not the page an edge-swipe device keeps below). */
   top: boolean;
@@ -51,7 +50,7 @@ export function trailerMayRun(g: TrailerGate): boolean {
   return g.top && !g.overlay && g.inView && !g.busy;
 }
 
-/** What it also needs to start by itself (after REST_MS). */
+/** What it also needs to start (by itself, after REST_MS). */
 export interface AutoplayGate extends TrailerGate {
   /** The device shows trailers (the player's `trailers`). */
   device: boolean;

@@ -1,16 +1,17 @@
 // The title page (params.id: a catalog id such as 'tmdb:movie:603'). What the title is comes from the catalog; what can
 // play it from the user's sources, asked only when the user opens Sources (Play asks through the play controller).
-// One page that scrolls: the media box (backdrop, or the trailer), the header, seasons and episodes, cast, more like
-// this. Nothing is ever drawn over the box: on touch, Back sits in a bar above the page. Episode rows are fixed-height
+// One page that scrolls: the media box (backdrop, or a muted preview of the trailer) fading into the page, the header,
+// seasons and episodes, cast, more like this. The Trailer action plays it full screen with sound, over the page. On a
+// phone the box runs under the status bar with Back over it; a TV has the remote's Back. Episode rows are fixed-height
 // and windowed.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { ScrollView, View, type HostInstance, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 import type { Catalog, Episode, Title, TitleDetail } from '@monktv/catalog';
 import { Trailer, trailers, type TrailerEnd } from '@monktv/player';
 import type { Candidate, Source } from '@monktv/sources';
-import { episodeCode, formatRuntime, useLang } from '../../i18n';
-import { nav, type Params } from '../../nav';
-import { animation, platform } from '../../platform';
+import { clock, episodeCode, formatRuntime, useLang } from '../../i18n';
+import { nav, useKey, type Params } from '../../nav';
+import { Gradient, animation, platform } from '../../platform';
 import { episodeAfter, player, usePlay } from '../../play';
 import {
   getCatalog,
@@ -32,9 +33,13 @@ import {
   Backdrop,
   Button,
   FocusGroup,
+  HeroFades,
+  IconButton,
   Img,
   MotionPressable,
   MotionView,
+  Portal,
+  Pressable,
   Pulse,
   RevealContext,
   Ring,
@@ -45,7 +50,9 @@ import {
   color,
   getCurrentFocusKey,
   media,
+  fade,
   ringRoom,
+  scrim,
   toast,
   useLayerOpen,
   useLift,
@@ -56,15 +63,15 @@ import {
   type Ui,
   glides,
   useTo,
+  useUi,
 } from '../../ui';
 import { useFrame, useInitialFocus, type Frame, type ScreenProps } from '../../shell/screen';
 import { openSettings } from '../../shell/sections';
 import { ListPicker } from '../../shell/lists';
 import { useWatchlist } from '../../shell/watchlist';
 import { Episodes, episodeRowHeight, seasonBarHeight, type EpisodeMark } from './Episodes';
-import { Header, type TrailerAction } from './Header';
+import { Header } from './Header';
 import {
-  BAR,
   REST_MS,
   autoplayAllowed,
   heroBox,
@@ -87,8 +94,8 @@ export interface TitleSaved {
 }
 
 type SheetState = { kind: 'sources'; ep?: EpisodeRef; subtitle?: string } | { kind: 'add' } | undefined;
-/** A trailer on the page: muted, and whether the user started it (then a failure is told). */
-type Run = { muted: boolean; user: boolean };
+/** The trailer that plays: the muted preview in the box, or the Trailer action's, full screen with sound. */
+type Run = 'preview' | 'full';
 
 // ── Answers kept per catalog, so Back to a title (from the player or another title) shows it at once ──
 const answers = new WeakMap<Catalog, Map<string, unknown>>();
@@ -108,7 +115,7 @@ function remember(catalog: Catalog, key: string, value: unknown): void {
     if (!oldest.done) m.delete(oldest.value);
   }
 }
-/** Titles whose trailer started in this run: it does not start by itself again (Back from the player). */
+/** Titles whose trailer played in this run: the preview does not start by itself again (Back from the player). */
 const played = new Set<string>();
 
 /** The position in a focus key such as 'title-ep-12' or 'title-similar-3'. */
@@ -322,8 +329,6 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
 
   // ── The trailer: one video at a time (the player lends it the device's video only while nothing else plays) ──
   const [run, setRun] = useState<Run>();
-  const runNow = useRef(run);
-  runNow.current = run;
   const [inside, setInside] = useState(false);
   // As ARVIO's details: once the remote goes below the header (episodes, cast, more), the art dims to 35 %.
   const hadInside = useRef(false);
@@ -335,7 +340,6 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   const keys = useShowFocus();
   const ids = (trailers && detail?.id === id && detail.trailers) || undefined;
   const gate = { top, overlay, inView: boxSeen && (!keys || inside), busy };
-  const may = trailerMayRun(gate);
   const auto = autoplayAllowed({
     ...gate,
     device: trailers,
@@ -345,15 +349,18 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     motion: animation.on,
     reduced: animation.reduced,
   });
+  // The preview goes as soon as the page stops showing it; the full-screen trailer (itself an overlay) once the page is
+  // left or something plays.
+  const goes = run === 'preview' ? !trailerMayRun(gate) : run === 'full' ? !top || busy : false;
   useEffect(() => {
-    if (!may) setRun(undefined);
-  }, [may]);
-  // Starts by itself once the page has rested REST_MS (a key starts the count again).
+    if (goes) setRun(undefined);
+  }, [goes]);
+  // The preview starts once the page has rested REST_MS (a key starts the count again).
   useEffect(() => {
     if (!auto || run) return undefined;
     const go = (): void => {
       played.add(id);
-      setRun({ muted: true, user: false });
+      setRun('preview');
     };
     let timer = setTimeout(go, REST_MS);
     const off = platform.watchKeys(() => {
@@ -365,32 +372,31 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
       off();
     };
   }, [auto, run, id]);
-  const onTrailerState = useCallback(
+  const onPreviewState = useCallback((s: 'playing' | TrailerEnd) => {
+    if (s !== 'playing') setRun(undefined);
+  }, []);
+  const onFullState = useCallback(
     (s: 'playing' | TrailerEnd) => {
       if (s === 'playing') return;
-      if (s === 'failed' && runNow.current?.user) toast(t.trailerFailed);
+      if (s === 'failed') toast(t.trailerFailed);
       setRun(undefined);
     },
     [t],
   );
-  const mayNow = useRef(may);
-  mayNow.current = may;
+  const closeFull = useCallback(() => setRun(undefined), []);
+  const may = useRef({ top, busy, has: !!ids?.length });
+  may.current = { top, busy, has: !!ids?.length };
+  // As ARVIO: full screen with sound; Back closes it, the focus still on Trailer. None: faded, nothing happens.
   const onTrailer = useCallback(() => {
-    const r = runNow.current;
-    if (r) setRun({ ...r, muted: !r.muted });
-    else if (!mayNow.current) toast(t.trailerFailed);
-    else {
-      played.add(id);
-      setRun({ muted: false, user: true });
+    const m = may.current;
+    if (!m.has) return;
+    if (!m.top || m.busy) {
+      toast(t.trailerFailed);
+      return;
     }
+    played.add(id);
+    setRun('full');
   }, [id, t]);
-  const trailerAction: TrailerAction | undefined = ids?.length
-    ? run
-      ? run.muted
-        ? 'muted'
-        : 'sound'
-      : 'idle'
-    : undefined;
 
   // ── Leaving and coming back ──
   const seasonNow = useRef(season);
@@ -415,12 +421,12 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     return true;
   };
   const play = useCallback(
-    (ep?: EpisodeRef, fromStart?: boolean) => {
+    (ep?: EpisodeRef) => {
       const b = latest.current.base;
       if (!b || noSource()) return;
       leave();
       nav.push('player');
-      void player.playTitle(b, ep, undefined, fromStart);
+      void player.playTitle(b, ep);
     },
     [leave],
   );
@@ -469,7 +475,6 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   }, [base, series, openSources]);
 
   const onPlay = useCallback(() => play(latest.current.target.ep), [play]);
-  const onStartOver = useCallback(() => play(latest.current.target.ep, true), [play]);
   const onSources = useCallback(() => {
     const ep = latest.current.target.ep;
     const name = ep
@@ -589,29 +594,19 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   }, [target, t]);
 
   // ── Drawing ──
-  // Touch screens have no Back key on iOS. Phones: a solid bar above the page; wide touch screens: the button on the
-  // left of the text, never over the media box. A TV has the remote's Back.
-  const bar = u.stacked ? (
-    <View
-      style={{
-        height: frame.top + BAR,
-        paddingTop: frame.top,
-        paddingLeft: 12,
-        justifyContent: 'center',
-        backgroundColor: color.ink,
-      }}
-      testID="title-bar"
-    >
+  // Touch screens have no Back key on iOS. Phones: the button over the art, under the status bar, where it stays as the
+  // page scrolls (as Browse's header); wide screens: on the left of the text, never over the media box. A TV has the
+  // remote's Back.
+  const back = u.tv ? null : u.stacked ? (
+    <View style={{ position: 'absolute', top: frame.top + 6, left: u.gutter }}>
+      <BackButton overArt />
+    </View>
+  ) : (
+    // Low enough for its focus ring to show.
+    <View style={{ position: 'absolute', top: frame.top + ringRoom(u), left: 12 }}>
       <BackButton />
     </View>
-  ) : null;
-  const back =
-    u.tv || u.stacked ? null : (
-      // Low enough for its focus ring to show.
-      <View style={{ position: 'absolute', top: frame.top + ringRoom(u), left: 12 }}>
-        <BackButton />
-      </View>
-    );
+  );
 
   // One array while the detail stays (the cast row is memoized); a hook, so above the guard.
   // People with a page scroll with the focus; names only (Cinemeta) are as many as fit, since the remote skips them.
@@ -627,13 +622,12 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
   if (!base) {
     return (
       <View style={{ flex: 1 }} testID="screen-title">
-        {bar}
         {!id || failed ? (
           <View
             style={{
               paddingLeft: u.gutter,
               paddingRight: u.gutter,
-              paddingTop: u.stacked ? 20 : frame.top + u.px(240),
+              paddingTop: u.stacked ? frame.top + 64 : frame.top + u.px(240),
             }}
           >
             <Text variant="title" style={{ marginBottom: u.stacked ? 8 : u.px(16) }} testID="title-failed">
@@ -658,12 +652,16 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     );
   }
 
+  // As ARVIO: what Play plays, and from where ("Resume 46:55", "Resume S1 E2 at 12:30", "Play S1 E3").
   const resume = target.resume;
+  const at = resume ? clock(resume.position) : '';
   const playLabel =
     series && target.ep
-      ? (resume ? t.continueEpisode : t.playEpisode).replace('{ep}', episodeCode(target.ep.season, target.ep.episode))
+      ? (resume ? t.continueEpisode : t.playEpisode)
+          .replace('{ep}', episodeCode(target.ep.season, target.ep.episode))
+          .replace('{t}', at)
       : resume
-        ? t.continue
+        ? t.continue.replace('{t}', at)
         : t.play;
   const castLoading = !detail && !failed;
   // A cast that replaced its skeleton fades in.
@@ -691,7 +689,6 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
     );
   return (
     <View style={{ flex: 1 }} testID="screen-title">
-      {bar}
       <ScrollView
         ref={scroll}
         style={{ flex: 1 }}
@@ -711,16 +708,18 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
             {section(
               'header',
               <>
+                <Seams u={u} box={box} dim={dimBox} />
                 <Header
                   title={base}
                   detail={detail}
                   frame={frame}
                   box={box}
                   playLabel={playLabel}
-                  {...(resumeShown ? { resume: resumeShown, onStartOver } : {})}
+                  {...(resumeShown ? { resume: resumeShown } : {})}
                   {...(series ? {} : { watched, onWatched })}
                   fav={fav}
-                  {...(trailerAction ? { trailer: trailerAction, onTrailer } : {})}
+                  trailer={!!ids?.length}
+                  onTrailer={onTrailer}
                   onPlay={onPlay}
                   onSources={onSources}
                   onFav={onFav}
@@ -734,16 +733,19 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
                     width={box.width}
                     height={box.height}
                   />
-                  {run && top && ids ? (
+                  {run === 'preview' && top && ids ? (
                     <Trailer
                       ids={ids}
                       width={box.width}
                       height={box.height}
-                      muted={run.muted}
+                      muted
                       language={lang}
-                      onState={onTrailerState}
+                      onState={onPreviewState}
                     />
                   ) : null}
+                  {/* Into the page with no edge, as Home's hero art; on a phone a shade under the status bar too. */}
+                  <HeroFades width={box.width} height={box.height} left={!u.stacked} />
+                  {u.stacked ? <Shade height={frame.top + 56} /> : null}
                 </MotionView>
               </>,
             )}
@@ -850,7 +852,115 @@ export default function TitleScreen({ params, saved, save, top }: ScreenProps<Pa
         <AddSourceSheet onClose={closeSheet} onAddSource={addSource} />
       ) : null}
       {picking ? <ListPicker id="title-picker" title={base} onClose={() => setPicking(false)} /> : null}
+      {run === 'full' && ids ? (
+        <Portal>
+          <FullTrailer
+            ids={ids}
+            art={detail?.backdrop ?? base.backdrop}
+            language={lang}
+            onState={onFullState}
+            onClose={closeFull}
+          />
+        </Portal>
+      ) : null}
     </View>
+  );
+}
+
+/** The page's glows (ui/Glow.tsx) are lighter than the flat page colour the box fades into, so its edges would show:
+ *  under the text, bands from the box's edges hide the glows gradually toward it (left of it on wide screens, under it
+ *  everywhere). They dim with the box. */
+function Seams({ u, box, dim }: { u: Ui; box: HeroBox; dim: unknown }): ReactElement {
+  const band = u.stacked ? 120 : u.px(240);
+  const top = u.stacked ? 0 : box.top;
+  return (
+    <MotionView style={[{ position: 'absolute', top: 0, left: 0, right: 0, pointerEvents: 'none' }, dim as object]}>
+      {u.stacked ? null : (
+        <Gradient
+          colors={[fade(0), fade(1)]}
+          direction="right"
+          style={{ position: 'absolute', top, left: box.left - band, width: band, height: box.height }}
+        />
+      )}
+      <Gradient
+        colors={[fade(1), fade(0)]}
+        direction="down"
+        style={{ position: 'absolute', top: top + box.height, left: box.left, width: box.width, height: band }}
+      />
+    </MotionView>
+  );
+}
+
+/** A dark shade from the top edge: the status bar and Back stay legible over bright art. */
+function Shade({ height }: { height: number }): ReactElement {
+  return (
+    <Gradient
+      colors={[scrim(0.5), scrim(0)]}
+      direction="down"
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, height, pointerEvents: 'none' }}
+    />
+  );
+}
+
+/** The trailer full screen with sound, over everything (ARVIO's YouTubeTrailerModal). A TV fills the screen and Back
+ *  closes it; touch screens and computers keep it 16:9 on black with a close button beside it (below it upright), and a
+ *  tap anywhere closes it too. Every key stays here: the page's focus does not move under it. */
+function FullTrailer({
+  ids,
+  art,
+  language,
+  onState,
+  onClose,
+}: {
+  ids: readonly string[];
+  art: string | undefined;
+  language: string;
+  onState(s: 'playing' | TrailerEnd): void;
+  onClose(): void;
+}): ReactElement {
+  const u = useUi();
+  const t = strings[useLang()];
+  const close = useRef(onClose);
+  close.current = onClose;
+  useKey((e) => {
+    if (e.key === 'back' && e.type === 'down' && !e.repeat) close.current();
+    return true;
+  });
+  // ARVIO's 72 dp slot for the button, beside the picture when the screen is wide, under it when upright.
+  const slot = u.tv ? 0 : 72;
+  const side = u.width > u.height;
+  const room = { w: side ? u.width - 2 * slot : u.width * 0.96, h: side ? u.height : u.height - slot };
+  const w = u.tv ? u.width : Math.min(room.w, (room.h * 16) / 9);
+  const h = u.tv ? u.height : Math.round((w * 9) / 16);
+  const closeButton = u.tv ? null : (
+    <View style={{ width: slot, height: slot, alignItems: 'center', justifyContent: 'center' }}>
+      <IconButton icon="close" label={t.closeTrailer} onPress={onClose} size={44} focusable={false} />
+    </View>
+  );
+  return (
+    <Pressable
+      onPress={onClose}
+      accessibilityLabel={t.closeTrailer}
+      style={{
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        backgroundColor: media.ink,
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexDirection: side ? 'row' : 'column',
+      }}
+      testID="title-trailer-full"
+    >
+      {side && closeButton ? <View style={{ width: slot }} /> : null}
+      <View style={{ width: w, height: h, overflow: 'hidden', backgroundColor: media.stone }}>
+        <Backdrop uri={art} width={w} height={h} />
+        <Trailer ids={ids} width={w} height={h} muted={false} language={language} onState={onState} />
+      </View>
+      {closeButton}
+    </Pressable>
   );
 }
 
@@ -870,7 +980,6 @@ const boxStyle = (u: Ui, box: HeroBox) =>
 /** A title opened without its card (restored, linked): the page's own geometry, pulsing, so nothing moves. */
 function HeaderSkeleton({ frame, box }: { frame: Frame; box: HeroBox }): ReactElement {
   const { u } = frame;
-  const pill = (w: number): ReactElement => <Skel w={w} h={u.button} r={u.radius.control} />;
   if (u.stacked)
     return (
       <Pulse testID="title-loading">
@@ -879,12 +988,14 @@ function HeaderSkeleton({ frame, box }: { frame: Frame; box: HeroBox }): ReactEl
           <View style={{ height: 84, justifyContent: 'flex-end', marginBottom: 10 }}>
             <Skel w={220} h={28} />
           </View>
-          <View style={{ height: 22, justifyContent: 'center', marginBottom: 12 }}>
+          <View style={{ height: 22, justifyContent: 'center', marginBottom: 16 }}>
             <Skel w={160} h={14} />
           </View>
-          {pill(box.column)}
-          <View style={{ height: 10 }} />
-          {pill(box.column)}
+          <View style={{ flexDirection: 'row' }}>
+            <Skel w={(box.column - 10) / 2} h={52} r={u.radius.pill} />
+            <View style={{ width: 10 }} />
+            <Skel w={(box.column - 10) / 2} h={52} r={u.radius.pill} />
+          </View>
         </View>
       </Pulse>
     );
@@ -905,10 +1016,11 @@ function HeaderSkeleton({ frame, box }: { frame: Frame; box: HeroBox }): ReactEl
         <Skel w={Math.min(box.column, u.px(420))} h={u.px(24)} style={{ marginBottom: u.px(24) }} />
         <View style={{ height: (u.type.body.lineHeight as number) * 4 }} />
       </View>
-      <View style={{ flexDirection: 'row', marginTop: u.px(24) }}>
-        {pill(u.px(200))}
-        <View style={{ width: u.px(20) }} />
-        {pill(u.px(200))}
+      {/* The actions at rest: icons. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', height: u.px(72), marginTop: u.px(24) }}>
+        {[0, 1, 2, 3, 4].map((k) => (
+          <Skel key={k} w={u.px(40)} h={u.px(40)} r={u.radius.pill} style={{ marginRight: u.px(24) }} />
+        ))}
       </View>
     </Pulse>
   );

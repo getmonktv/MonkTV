@@ -26,7 +26,7 @@ long press, haptics, focus, safe areas) is in `docs/platforms.md`: the app feels
   panel only where what is behind it must stay visible: over a playing video (tracks, episodes, sources, the live
   channel list), or the title page's source list.
 - **One primary button** per view, on the right of a secondary one on wide screens, full width at the bottom on
-  phones.
+  phones. The title page follows ARVIO: Play first, then the other actions; on touch Play and Sources share a row.
 
 ## Interaction
 
@@ -37,6 +37,8 @@ long press, haptics, focus, safe areas) is in `docs/platforms.md`: the app feels
   profile: the player's gestures over the first video until a tap, a held press as a hint at the bottom
   (`useHint`, `useHintToast`). A new gesture comes with its hint.
 - **Focus** on TV is always visible from the sofa: a thin accent border, a slightly lighter card and a small growth.
+  A page's action buttons (the title page's, as ARVIO's) are the exception: an icon alone at rest, and focused (or
+  under a mouse) a rounded rectangle filled with the accent, the name beside the icon, 5 % larger, no border.
   In dense lists (the guide, channel and category lists) the focused row is the inverted card, bone with ink text, as
   ARVIO's guide. A list moves only when the focused row is cut off, by that part, gliding unless a key is held.
   Never a jump: the focus moves to the nearest item in the key's direction, and Back always goes one step back.

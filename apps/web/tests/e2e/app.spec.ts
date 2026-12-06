@@ -44,6 +44,16 @@ test('2. a title without sources asks to add one', async ({ page }) => {
   await expect(page.getByTestId('title-play')).toBeVisible();
   await page.waitForTimeout(500);
   expect(await focusedTestId(page)).toBe('title-play');
+  // Trailer: full screen over the page; Back closes it and the focus is still on it.
+  await press(page, 'ArrowRight', 2);
+  expect(await focusedTestId(page)).toBe('title-trailer');
+  await press(page, 'Enter', 1, 300);
+  await expect(page.getByTestId('title-trailer-full')).toBeVisible();
+  await press(page, 'Escape', 1, 300);
+  await expect(page.getByTestId('title-trailer-full')).toHaveCount(0);
+  expect(await focusedTestId(page)).toBe('title-trailer');
+  await press(page, 'ArrowLeft', 2);
+  expect(await focusedTestId(page)).toBe('title-play');
   await press(page, 'Enter', 1, 600);
   await expect(page.getByTestId('title-add-sheet')).toBeVisible();
   await expect(page.getByTestId('title-add-sheet')).toContainText('No sources yet');

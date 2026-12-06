@@ -10,14 +10,14 @@ export interface TitleStrings {
   /** Season 0 when the provider names none. */
   specials: string;
   trailer: string;
-  soundOn: string;
-  soundOff: string;
+  closeTrailer: string;
   trailerFailed: string;
   play: string;
   /** {ep}: the episode code. */
   playEpisode: string;
+  /** {t}: where it stopped, "46:55". */
   continue: string;
-  startOver: string;
+  /** {ep}: the episode code; {t}: where it stopped. */
   continueEpisode: string;
   /** {t}: a duration. */
   left: string;
@@ -67,9 +67,8 @@ export const strings: Dict<TitleStrings> = {
   en: {
     play: 'Play',
     playEpisode: 'Play {ep}',
-    continue: 'Continue',
-    startOver: 'Start over',
-    continueEpisode: 'Continue {ep}',
+    continue: 'Resume {t}',
+    continueEpisode: 'Resume {ep} at {t}',
     left: '{t} left',
     sources: 'Sources',
     markWatched: 'Mark as watched',
@@ -115,16 +114,14 @@ export const strings: Dict<TitleStrings> = {
     },
     specials: 'Specials',
     trailer: 'Trailer',
-    soundOn: 'Sound on',
-    soundOff: 'Sound off',
+    closeTrailer: 'Close the trailer',
     trailerFailed: "This trailer can't play here.",
   },
   it: {
     play: 'Riproduci',
     playEpisode: 'Riproduci {ep}',
-    continue: 'Continua',
-    startOver: 'Dall’inizio',
-    continueEpisode: 'Continua {ep}',
+    continue: 'Riprendi {t}',
+    continueEpisode: 'Riprendi {ep} da {t}',
     left: 'Mancano {t}',
     sources: 'Fonti',
     markWatched: 'Segna come visto',
@@ -170,8 +167,7 @@ export const strings: Dict<TitleStrings> = {
     },
     specials: 'Speciali',
     trailer: 'Trailer',
-    soundOn: 'Attiva audio',
-    soundOff: 'Disattiva audio',
+    closeTrailer: 'Chiudi il trailer',
     trailerFailed: 'Questo trailer non si può riprodurre qui.',
   },
 };
