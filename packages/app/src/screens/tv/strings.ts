@@ -6,6 +6,11 @@ export interface TvStrings {
   noGuide: string;
   noChannels: string;
   noGuideAny: string;
+  /** The one source has no guide, or its guide did not load; the button to its guide link. */
+  noGuideOne: string;
+  noGuideFailed: string;
+  guideAdd: string;
+  guideWhy: string;
   openSources: string;
   goTo: string;
   liveBug: string;
@@ -49,6 +54,10 @@ export const strings: Dict<TvStrings> = {
     noGuide: 'No guide for this channel',
     noChannels: 'No channels here.',
     noGuideAny: 'Your sources have no guide.',
+    noGuideOne: '{name} has no programme guide.',
+    noGuideFailed: 'The programme guide of {name} did not load.',
+    guideAdd: 'Add a guide link',
+    guideWhy: 'See why',
     openSources: 'Open sources',
     goTo: 'Go to…',
     liveBug: 'LIVE',
@@ -87,6 +96,10 @@ export const strings: Dict<TvStrings> = {
     noGuide: 'Nessuna guida per questo canale',
     noChannels: 'Nessun canale qui.',
     noGuideAny: 'Le tue fonti non hanno una guida.',
+    noGuideOne: '{name} non ha una guida dei programmi.',
+    noGuideFailed: 'La guida dei programmi di {name} non è arrivata.',
+    guideAdd: 'Aggiungi un link della guida',
+    guideWhy: 'Vedi perché',
     openSources: 'Apri le fonti',
     goTo: 'Vai a…',
     liveBug: 'LIVE',

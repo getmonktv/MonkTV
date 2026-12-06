@@ -1,10 +1,13 @@
 // Settings logic without React: the add-source form (each kind's fields, what to send, which sign-in fields to show,
 // error keys), a source
-// row's state, the guide time shift, the Sources value on the root, a source's channel groups and the language choices.
+// row's state, the guide's status and time shift, the Sources value on the root, a source's channel groups and the language choices.
 import {
   foldText,
   type Account,
   type ChannelList,
+  type GuideError,
+  type GuideFrom,
+  type GuideStatus,
   type SourceEntry,
   type SourceErrorReason,
   type SourceInput,
@@ -164,6 +167,39 @@ export function syncDay(at: number, now: number): 'today' | 'before' {
     ? 'today'
     : 'before';
 }
+
+/** What a source's Guide section says from its last sync: the guide in use (where it came from, its channels with
+ *  programmes, the day most of them reach, `late` once that day has passed), no guide at all, or why its links gave
+ *  none (`kept`: when the guide still in use was stored). Undefined before a sync said. */
+export type GuideLine =
+  | { key: 'ok'; from: Exclude<GuideFrom, 'none'>; matched: number; channels: number; until: number; late: boolean }
+  | { key: 'none' }
+  | { key: 'failed'; from: Exclude<GuideFrom, 'none'>; error: GuideError; kept?: number };
+
+export function guideLine(s: GuideStatus | undefined, now: number): GuideLine | undefined {
+  if (!s) return undefined;
+  if (s.from === 'none') return { key: 'none' };
+  if (s.error) return { key: 'failed', from: s.from, error: s.error, ...(s.guide ? { kept: s.guide.at } : {}) };
+  if (!s.guide) return { key: 'none' };
+  const g = s.guide;
+  return {
+    key: 'ok',
+    from: s.from,
+    matched: g.matched,
+    channels: g.channels,
+    until: g.until,
+    late: g.until * 1000 < now,
+  };
+}
+
+/** Whose guide link a source uses: the user's, the source's own, or none (unknown before a sync said). */
+export function guideLink(s: GuideStatus | undefined): 'user' | 'own' | 'none' | undefined {
+  if (!s) return undefined;
+  return s.from === 'user' ? 'user' : s.own ? 'own' : 'none';
+}
+
+/** No guide in use after a sync: a source row says so. */
+export const noGuide = (s: GuideStatus | undefined): boolean => !!s && !s.guide;
 
 /** The guide time shifts offered, in minutes: −12 h to +12 h in steps of 30 minutes. */
 export const SHIFT_STEPS: readonly number[] = Array.from({ length: 49 }, (_, i) => (i - 24) * 30);

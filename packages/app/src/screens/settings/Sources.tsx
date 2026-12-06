@@ -3,8 +3,18 @@
 // groups (hide and order). Rows are keyed and focus-keyed by position; a page names its source by id.
 import { memo, useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Linking, View } from 'react-native';
-import type { Account, ChannelList, Offers, Source, SourceEntry } from '@monktv/sources';
-import { formatDate, formatShortDate, formatTime, plural, useLang, useStrings, type Lang } from '../../i18n';
+import type { Account, ChannelList, GuideStatus, Offers, Source, SourceEntry } from '@monktv/sources';
+import {
+  formatDate,
+  formatDay,
+  formatNumber,
+  formatShortDate,
+  formatTime,
+  plural,
+  useLang,
+  useStrings,
+  type Lang,
+} from '../../i18n';
 import { nav } from '../../nav';
 import { platform } from '../../platform';
 import {
@@ -56,6 +66,10 @@ import {
   SHIFT_STEPS,
   accountLine,
   filterGroups,
+  guideLine,
+  guideLink,
+  noGuide,
+  type GuideLine,
   groupRows,
   rowState,
   shiftLabel,
@@ -88,10 +102,13 @@ function useSource(entry: SourceEntry | undefined): Source | undefined {
   return source;
 }
 
-/** What each source knows about its account (end date, streams allowed), read again after every sync. */
-function useAccounts(entries: readonly SourceEntry[]): Readonly<Record<string, Account | undefined>> {
+/** What `read` (stable) says of each source, read again after every sync. */
+function usePerSource<T>(
+  entries: readonly SourceEntry[],
+  read: (s: Source) => Promise<T | undefined> | undefined,
+): Readonly<Record<string, T | undefined>> {
   const syncing = useSources((s) => s.syncing);
-  const [accounts, setAccounts] = useState<Readonly<Record<string, Account | undefined>>>({});
+  const [values, setValues] = useState<Readonly<Record<string, T | undefined>>>({});
   useEffect(() => {
     if (syncing) return undefined;
     let live = true;
@@ -99,7 +116,7 @@ function useAccounts(entries: readonly SourceEntry[]): Readonly<Record<string, A
       entries.map((e) =>
         sources
           .open(e)
-          .then((s) => s.account?.())
+          .then(read)
           .then(
             (a) => [e.id, a] as const,
             () => [e.id, undefined] as const,
@@ -107,15 +124,47 @@ function useAccounts(entries: readonly SourceEntry[]): Readonly<Record<string, A
       ),
     ).then((list) => {
       if (!live) return;
-      const out: Record<string, Account | undefined> = {};
+      const out: Record<string, T | undefined> = {};
       for (const [id, a] of list) out[id] = a;
-      setAccounts(out);
+      setValues(out);
     });
     return () => {
       live = false;
     };
-  }, [entries, syncing]);
-  return accounts;
+  }, [entries, syncing, read]);
+  return values;
+}
+
+const readAccount = (s: Source): Promise<Account | undefined> | undefined => s.account?.();
+const readGuide = (s: Source): Promise<GuideStatus | undefined> | undefined => s.guideStatus?.();
+/** What each source knows about its account (end date, streams allowed), read again after every sync. */
+const useAccounts = (entries: readonly SourceEntry[]): Readonly<Record<string, Account | undefined>> =>
+  usePerSource(entries, readAccount);
+/** What each source's last sync found of its guide. */
+const useGuides = (entries: readonly SourceEntry[]): Readonly<Record<string, GuideStatus | undefined>> =>
+  usePerSource(entries, readGuide);
+
+/** A source's guide status in words: the guide in use, none, or why its link gave none; ember when it needs the
+ *  user. */
+export function guideText(
+  g: GuideLine,
+  t: SettingsStrings,
+  lang: Lang,
+  kind: SourceEntry['kind'],
+): { text: string; tone: 'bone' | 'ember' } {
+  if (g.key === 'none') return { text: t.guideNone[kind === 'm3u' ? 'playlist' : 'other'], tone: 'bone' };
+  if (g.key === 'failed') {
+    const why = `${t.guideWho[g.from]}: ${t.guideWhy[g.error]}`;
+    const kept = g.kept ? ` · ${t.guideKept.replace('{date}', formatDay(g.kept / 1000, lang, 'short'))}` : '';
+    return { text: why + kept, tone: 'ember' };
+  }
+  const total = formatNumber(g.channels, lang);
+  const cover =
+    g.matched >= g.channels && g.channels > 1
+      ? t.guideCoverAll.replace('{total}', total)
+      : plural(g.matched, lang, { one: t.guideCoverOne, other: t.guideCoverOther }).replace('{total}', total);
+  const until = t.guideUntil.replace('{day}', formatDay(g.until, lang, 'short'));
+  return { text: [t.guideFrom[g.from], cover, until].join(' · '), tone: g.late ? 'ember' : 'bone' };
 }
 
 /** The root's Sources value: "None", how many play, or "{n} to check" in ember. */
@@ -150,7 +199,7 @@ function rowLine(
   entry: SourceItem,
   t: SettingsStrings,
   lang: Lang,
-  s: { syncing: boolean; failed: boolean; account: Account | undefined; builtin?: boolean },
+  s: { syncing: boolean; failed: boolean; account: Account | undefined; builtin?: boolean; noGuide?: boolean },
 ): RowLine {
   const state = rowState(entry, s, Date.now());
   const kind = s.builtin ? t.tags.builtin : (t.kindsShort[entry.kind] ?? entry.kind);
@@ -163,10 +212,11 @@ function rowLine(
   };
   const now = urgent[state.key];
   if (now) return { text: `${head} · ${now}`, tone: state.tone, sync: state.key === 'syncing' };
-  // The end date before what it gives: a phone's line cuts its end.
+  // The end date and a missing guide before what it gives: a phone's line cuts its end.
   const parts = [head];
   if (state.key === 'expires' && state.date)
     parts.push(t.rowExpires.replace('{date}', formatShortDate(state.date, lang)));
+  if (s.noGuide) parts.push(t.rowNoGuide);
   parts.push(givesText(entry.offers, t, lang));
   return { text: parts.filter(Boolean).join(' · '), tone: 'ash' };
 }
@@ -185,6 +235,7 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
   const plays = useMemo(() => entries.filter(playable), [entries]);
   const extras = useMemo(() => builtins.concat(entries.filter((e) => !playable(e))), [builtins, entries]);
   const accounts = useAccounts(plays);
+  const guides = useGuides(plays);
   const builtinIds = useMemo(() => new Set(builtins.map((b) => b.id)), [builtins]);
   const add = (): void => go({ page: 'add' }, ADD_KEY);
   useHintToast(ORDER_HINT, u.tv ? t.holdHintTv : t.holdHint, plays.length > 1);
@@ -207,7 +258,7 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
             prefix="src"
             words={words}
             label={(e) =>
-              `${e.name}, ${rowLine(e, t, lang, { syncing: syncing === e.id, failed: !!failed[e.id], account: accounts[e.id] }).text}`
+              `${e.name}, ${rowLine(e, t, lang, { syncing: syncing === e.id, failed: !!failed[e.id], account: accounts[e.id], noGuide: noGuide(guides[e.id]) }).text}`
             }
             dim={(e) => !e.enabled}
             renderBody={(e, pos) => (
@@ -217,6 +268,7 @@ export function SourcesBody({ t, go }: { t: SettingsStrings; go: Go }): ReactEle
                   syncing: syncing === e.id,
                   failed: !!failed[e.id],
                   account: accounts[e.id],
+                  noGuide: noGuide(guides[e.id]),
                 })}
                 testID={`src-${pos}-status`}
               />
@@ -484,6 +536,8 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
   const last = useLastSync(id, syncing);
   const one = useMemo(() => (entry ? [entry] : NO_ENTRIES), [entry]);
   const account = accountLine(useAccounts(one)[id], Date.now());
+  const guideStatus = useGuides(one)[id];
+  const guide = guideLine(guideStatus, Date.now());
   const [shift, setShift] = useGuideShift(source);
   const groups = useGroupRows(source, id, syncing);
   const [overlay, setOverlay] = useState<SourceOverlay>();
@@ -649,13 +703,20 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
           ) : null}
           {source && (source.guide || source.setGuide) ? <Section label={t.guideSection} /> : null}
           {source?.setGuide ? (
-            <Line
-              label={t.guideLink}
-              chevron
-              focusKey="src-guide"
-              testID="src-guide"
-              onPress={() => setOverlay('guide')}
-            />
+            <>
+              {guide ? <GuideStatusLine g={guide} t={t} lang={lang} kind={entry.kind} /> : null}
+              <Text variant="caption" tone="ash" style={{ marginBottom: u.stacked ? 10 : u.px(16) }}>
+                {t.guideAbout}
+              </Text>
+              <Line
+                label={t.guideLink}
+                {...(guideStatus ? { value: t.guideLinkValue[guideLink(guideStatus)!] } : {})}
+                chevron
+                focusKey="src-guide"
+                testID="src-guide"
+                onPress={() => setOverlay('guide')}
+              />
+            </>
           ) : null}
           {source?.setGuideShift ? (
             <Line
@@ -693,7 +754,9 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
         </>
       )}
       {overlay === 'rename' ? <RenameDialog t={t} entry={entry} onClose={close} /> : null}
-      {overlay === 'guide' && source ? <GuideDialog t={t} source={source} onClose={close} /> : null}
+      {overlay === 'guide' && source ? (
+        <GuideDialog t={t} source={source} status={guideStatus} onClose={close} />
+      ) : null}
       {overlay === 'shift' ? (
         <ChoiceSheet
           title={t.shift}
@@ -911,8 +974,41 @@ function RenameDialog({
   );
 }
 
-/** The source's guide link (a secret: never read back). Saving it, or going back to the source's own, syncs again. */
-function GuideDialog({ t, source, onClose }: { t: SettingsStrings; source: Source; onClose(): void }): ReactElement {
+/** The Guide section's status line, in words (guideText). */
+function GuideStatusLine({
+  g,
+  t,
+  lang,
+  kind,
+}: {
+  g: GuideLine;
+  t: SettingsStrings;
+  lang: Lang;
+  kind: SourceEntry['kind'];
+}): ReactElement {
+  const u = useUi();
+  const { text, tone } = guideText(g, t, lang, kind);
+  return (
+    <Text variant="body" tone={tone} style={{ marginBottom: u.stacked ? 6 : u.px(10) }} testID="src-guide-status">
+      {text}
+    </Text>
+  );
+}
+
+/** The source's guide link (a secret: never read back). Saving it, or going back to the source's own, syncs again.
+ *  Going back is offered only while the user's link is in use (or before a sync said whose it is); with no guide of
+ *  the source's own it removes the link. */
+function GuideDialog({
+  t,
+  source,
+  status,
+  onClose,
+}: {
+  t: SettingsStrings;
+  source: Source;
+  status: GuideStatus | undefined;
+  onClose(): void;
+}): ReactElement {
   const u = useUi();
   const [url, setUrl] = useState('');
   const [bad, setBad] = useState(false);
@@ -955,7 +1051,14 @@ function GuideDialog({ t, source, onClose }: { t: SettingsStrings; source: Sourc
       />
       <Actions stack={u.stacked}>
         <Button primary label={t.save} focusKey="guide-save" testID="guide-save" onPress={save} />
-        <Button label={t.guideReset} focusKey="guide-reset" testID="guide-reset" onPress={() => apply('')} />
+        {!status || status.from === 'user' ? (
+          <Button
+            label={status && !status.own ? t.guideRemove : t.guideReset}
+            focusKey="guide-reset"
+            testID="guide-reset"
+            onPress={() => apply('')}
+          />
+        ) : null}
         <Button label={t.cancel} focusKey="guide-cancel" testID="guide-cancel" onPress={onClose} />
       </Actions>
     </Dialog>

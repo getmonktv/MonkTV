@@ -11,6 +11,9 @@ import {
   audioPatch,
   filterGroups,
   groupRows,
+  guideLine,
+  guideLink,
+  noGuide,
   rowState,
   shiftLabel,
   sourcesFocus,
@@ -24,6 +27,38 @@ import {
 } from './model';
 
 describe('settings model', () => {
+  it("says a source's guide: in use, none, or why its link failed with the guide kept", () => {
+    const guide = { matched: 1240, channels: 1500, until: 2_000_000, at: 5 };
+    expect(guideLine(undefined, 0)).toBeUndefined();
+    expect(guideLine({ from: 'panel', own: true, guide }, 1_000_000_000)).toEqual({
+      key: 'ok',
+      from: 'panel',
+      matched: 1240,
+      channels: 1500,
+      until: 2_000_000,
+      late: false,
+    });
+    expect(guideLine({ from: 'playlist', own: true, guide }, 3_000_000_000)).toMatchObject({ late: true });
+    expect(guideLine({ from: 'none', own: false }, 0)).toEqual({ key: 'none' });
+    expect(guideLine({ from: 'user', own: true, error: 'timeout', guide }, 0)).toEqual({
+      key: 'failed',
+      from: 'user',
+      error: 'timeout',
+      kept: 5,
+    });
+    expect(guideLine({ from: 'user', own: false, error: 'not-found' }, 0)).toEqual({
+      key: 'failed',
+      from: 'user',
+      error: 'not-found',
+    });
+    expect(guideLink({ from: 'user', own: true, guide })).toBe('user');
+    expect(guideLink({ from: 'panel', own: true, error: 'format' })).toBe('own');
+    expect(guideLink({ from: 'none', own: false })).toBe('none');
+    expect(
+      [undefined, { from: 'none', own: false } as const, { from: 'panel', own: true, guide } as const].map(noGuide),
+    ).toEqual([false, true, false]);
+  });
+
   it('offers any link first, then the kinds under IPTV, Media server and Add-ons', () => {
     expect(ADD_KINDS[0]).toBe('link');
     expect(ADD_GROUP.link).toBeUndefined();

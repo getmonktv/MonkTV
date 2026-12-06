@@ -28,9 +28,11 @@ the avatars' WebP on Vega (Amazon does not list its Image's formats), the film r
 `HttpSource.swift` and `StreamConnections.kt`, and its behaviour on Tizen and webOS, and Live's channels and guide read
 page by page from storage (measured only in Chromium, up to the mock's 300k channels; never on a TV's IndexedDB, the
 native SQLite store or Vega's AsyncStorage), and the cards' release dates and "No source" (seen only in Chromium, phone
-and TV sizes; Hermes' and Vega's `Intl` short months never checked).
+and TV sizes; Hermes' and Vega's `Intl` short months never checked), and the guide status (only the mock's guides
+in Chromium; never a real panel's or playlist's XMLTV, a real timeout or a browser's CORS refusal of a guide).
 
-**Open gaps**: iOS still uses our own page stack (next: react-native-screens' native stack per tab; iPad's own tab bar
+**Open gaps**: Stalker portals' own guide is not read (no guide, no link offered); one guide link per source
+(ARVIO takes several, tried in order); iOS still uses our own page stack (next: react-native-screens' native stack per tab; iPad's own tab bar
 or sidebar); channel groups cannot be renamed or locked; favourite channels cannot be reordered; iOS refuses an HLS
 master with a separate audio playlist; native low-end detection (RAM under 1.75 GB, `expo-device`) never ran on a slow stick, and Vega has none; Android TV's remote
 microphone key opens Google's assistant, not the app.

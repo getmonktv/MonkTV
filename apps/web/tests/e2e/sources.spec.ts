@@ -488,3 +488,75 @@ test('S16. a big panel syncing says how far it is: count and percentage on its r
   // Nothing was ever opened as a stream.
   expect((await stats()).streamOpens).toBe(0);
 });
+
+test('S17. the guide says where it comes from: the panel’s own, a playlist’s header link, none, or why the user’s link fails; TV points to it', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await openApp(page);
+  const status = page.getByTestId('src-guide-status');
+  // The add form does not push a link: the source's own guide comes by itself, a link is an extra below Add.
+  await openSources(page);
+  await page.getByTestId('settings-add').click();
+  await page.getByTestId('add-kind-link').click();
+  await expect(page.getByTestId('add-guide-extra')).toContainText('The TV guide comes from the source by itself.');
+  await expect(page.getByTestId('add-epg')).toHaveCount(0);
+  await shot(page, 'S17-add-form');
+  await page.getByTestId('add-url').fill(panelLink());
+  await page.getByTestId('add-go').click();
+  // A panel: its own guide (xmltv.php), some channels of all.
+  await waitSynced(page, 0);
+  await openSourcePage(page, 0);
+  await expect(status).toHaveText(/^From the provider · [\d,]+ of [\d,]+ channels · until \w{3} \d+ \w{3}$/);
+  await expect(page.getByTestId('src-guide')).toContainText('The source’s');
+  await shot(page, 'S17-guide-panel');
+  // A playlist with url-tvg in its header.
+  await addSource(page, `${mock()}/lists/bom-crlf.m3u`);
+  await waitSynced(page, 1);
+  await openSourcePage(page, 1);
+  await expect(status).toHaveText(/^From the playlist · /);
+  // A playlist without any guide: its page and its row say so.
+  await addSource(page, `${mock()}/lists/plain.m3u`);
+  await waitSynced(page, 2);
+  await expect(page.getByTestId('src-2-status')).toContainText('No guide');
+  await shot(page, 'S17-rows');
+  await openSourcePage(page, 2);
+  await expect(status).toHaveText('This playlist has no guide: add a link if you want to see what is on.');
+  await expect(page.getByTestId('src-guide')).toContainText('None');
+  await shot(page, 'S17-guide-none');
+  // A link of the user's that is not there: why, and the link row says it is the user's.
+  await page.getByTestId('src-guide').click();
+  await expect(page.getByTestId('guide-reset')).toHaveCount(0);
+  await page.getByTestId('guide-input').fill(`${mock()}/lists/missing.xml`);
+  await page.getByTestId('guide-save').click();
+  await expect(status).toHaveText('Your guide link: nothing at that address', { timeout: 60_000 });
+  await expect(page.getByTestId('src-guide')).toContainText('Yours');
+  await shot(page, 'S17-guide-broken');
+  // With only that playlist on, TV says its guide did not load and takes the remote to its guide link.
+  for (const pos of [0, 1]) {
+    await openSources(page);
+    await openSourcePage(page, pos);
+    await page.getByTestId('src-use').click();
+  }
+  await page.getByTestId('menu-tv').click();
+  await expect(page.getByTestId('tv-no-guide')).toContainText('The programme guide of Mock Plain TV did not load.');
+  await shot(page, 'S17-tv-banner', false);
+  // By remote: from the categories into the guide, then Up reaches the banner's button.
+  await page.waitForTimeout(500);
+  await press(page, 'ArrowRight', 1, 300);
+  for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'tv-open-sources'; i++) await press(page, 'ArrowUp', 1, 300);
+  expect(await focusedTestId(page)).toBe('tv-open-sources');
+  await expect(page.getByTestId('tv-open-sources')).toContainText('See why');
+  await press(page, 'Enter', 1, 400);
+  await expect(page.getByTestId('src-page')).toBeVisible();
+  await expect.poll(() => focusedTestId(page)).toBe('src-guide');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(status).toBeVisible();
+  await shot(page, 'S17-guide-broken-phone', false);
+  // A phone shows it over a category's channels.
+  await page.getByTestId('menu-tv').click();
+  await page.getByText('All channels').first().click();
+  await expect(page.getByTestId('tv-no-guide')).toContainText('did not load');
+  await shot(page, 'S17-tv-banner-phone', false);
+  expect((await stats()).streamOpens).toBe(0);
+});

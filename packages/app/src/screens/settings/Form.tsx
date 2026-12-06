@@ -281,18 +281,23 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
       onPress={() => submit()}
     />
   );
+  // The source's own guide comes by itself: a link of the user's is an extra, below the main action.
   const guideAdd =
-    guides || !spec.guide ? null : (
-      <Button
-        icon="plus"
-        label={t.guideAdd}
-        focusKey="add-guide"
-        testID="add-guide"
-        onPress={() => {
-          setGuides(true);
-          after(() => focusField('epg', true));
-        }}
-      />
+    guides || !spec.guide || ask ? null : (
+      <View testID="add-guide-extra" style={{ marginTop: gap * 2, alignItems: u.stacked ? 'stretch' : 'flex-start' }}>
+        <Text variant="caption" tone="ash" style={{ marginBottom: u.stacked ? 8 : u.px(12) }}>
+          {t.guideAuto}
+        </Text>
+        <Button
+          label={t.guideAdd}
+          focusKey="add-guide"
+          testID="add-guide"
+          onPress={() => {
+            setGuides(true);
+            after(() => focusField('epg', true));
+          }}
+        />
+      </View>
     );
   const title = entry ? t.editLink : link ? t.addTitle : t.kindName[k];
   // Android TV: the fields on the page, typed on a phone; what it sends fills them, and Add stays the user's.
@@ -438,19 +443,15 @@ export function SourceForm({ id, kind }: { id?: string; kind?: AddKind }): React
                 />
               </Actions>
             </View>
-          ) : u.stacked ? (
-            guideAdd ? (
-              <View style={{ alignItems: 'flex-start', marginTop: gap }}>{guideAdd}</View>
-            ) : null
-          ) : (
+          ) : u.stacked ? null : (
             <View style={{ marginTop: gap }}>
               <Actions>
                 {go}
-                {guideAdd}
                 {phone}
               </Actions>
             </View>
           )}
+          {guideAdd}
         </ScrollPage>
         {u.stacked && !ask ? (
           <View

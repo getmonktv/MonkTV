@@ -26,7 +26,7 @@ import { View } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { createStore } from 'zustand/vanilla';
 import type { DragX, DragXOptions } from '@monktv/platform/types';
-import { channelLabel, type Guide, type Programme } from '@monktv/sources';
+import { channelLabel, type Guide, type GuideStatus, type Programme, type Source } from '@monktv/sources';
 import { formatNumber, formatTime, plural, useLang, useStrings } from '../../i18n';
 import { nav, useBack, useKey, type Params } from '../../nav';
 import { player, playStrings } from '../../play';
@@ -939,33 +939,19 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
 
   const noGuide = data.sources.length > 0 && data.sources.every((d) => d.guide === null);
   const banner = noGuide ? (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginHorizontal: wide ? 0 : 16,
-        marginBottom: wide ? u.px(12) : 8,
-        padding: wide ? u.px(16) : 12,
-        borderRadius: u.radius.panel,
-        backgroundColor: color.stone,
-      }}
-      testID="tv-no-guide"
-    >
-      <Text variant="body" tone="ash" style={{ flex: 1, marginRight: wide ? u.px(20) : 8 }}>
-        {t.noGuideAny}
-      </Text>
-      {kids ? null : (
-        <Button
-          label={t.openSources}
-          focusKey="tv-open-sources"
-          testID="tv-open-sources"
-          onPress={() => {
-            leave();
-            openSettings({ page: 'sources' });
-          }}
-        />
-      )}
-    </View>
+    <NoGuide
+      t={t}
+      wide={wide}
+      one={data.sources.length === 1 ? data.sources[0]!.source : undefined}
+      onOpen={
+        kids
+          ? undefined
+          : (params) => {
+              leave();
+              openSettings(params);
+            }
+      }
+    />
   ) : null;
   const label = entry?.label ?? lt.categories;
   const grid = (
@@ -1109,6 +1095,67 @@ const keyOf = (_x: number, i: number): string => String(i);
 const DRAWER_MS = 260;
 
 /** The drawer slides in from the left as it opens. */
+/** No source has a guide. With one source that takes a guide link: which, whether its guide failed, and a way to
+ *  its guide link (its page, on the link's row); else a way to Sources. No way out on a kids profile. */
+function NoGuide({
+  t,
+  wide,
+  one,
+  onOpen,
+}: {
+  t: TvStrings;
+  wide: boolean;
+  one: Source | undefined;
+  onOpen: ((params: { page: string; id?: string; focus?: string }) => void) | undefined;
+}): ReactElement | null {
+  const u = useUi();
+  const own = one?.setGuide ? one : undefined;
+  // What its last sync found, once read (a kv read): the banner waits for it rather than say one thing then another.
+  const [status, setStatus] = useState<{ of: Source; v: GuideStatus | undefined } | undefined>();
+  useEffect(() => {
+    let live = true;
+    own?.guideStatus?.().then(
+      (v) => {
+        if (live) setStatus({ of: own, v });
+      },
+      () => {
+        if (live) setStatus({ of: own, v: undefined });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [own]);
+  if (own && status?.of !== own) return null;
+  const failed = !!status?.v?.error;
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginHorizontal: wide ? 0 : 16,
+        marginBottom: wide ? u.px(12) : 8,
+        padding: wide ? u.px(16) : 12,
+        borderRadius: u.radius.panel,
+        backgroundColor: color.stone,
+      }}
+      testID="tv-no-guide"
+    >
+      <Text variant="body" tone="ash" style={{ flex: 1, marginRight: wide ? u.px(20) : 8 }}>
+        {own ? (failed ? t.noGuideFailed : t.noGuideOne).replace('{name}', own.entry.name) : t.noGuideAny}
+      </Text>
+      {onOpen ? (
+        <Button
+          label={own ? (failed ? t.guideWhy : t.guideAdd) : t.openSources}
+          focusKey="tv-open-sources"
+          testID="tv-open-sources"
+          onPress={() => onOpen(own ? { page: 'source', id: own.entry.id, focus: 'src-guide' } : { page: 'sources' })}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 function DrawerBox({ width, style, children }: { width: number; style: object; children: ReactNode }): ReactElement {
   const enter = useFrom({ x: -width }, DRAWER_MS);
   return (

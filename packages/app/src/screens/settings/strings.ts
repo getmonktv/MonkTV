@@ -1,5 +1,5 @@
 import type { Dict } from '../../i18n';
-import type { SourceKind } from '@monktv/sources';
+import type { GuideError, SourceKind } from '@monktv/sources';
 import type { SyncFailure } from '../../state/sources';
 import type { AddErrorKey, AddGroup, AddKind, MediaLang } from './model';
 import type { FamilyId } from '../../ui/theme';
@@ -83,6 +83,8 @@ export interface SettingsStrings {
   rowSyncing: string;
   rowFailed: string;
   rowExpired: string;
+  /** A source row whose last sync found no guide. */
+  rowNoGuide: string;
   rowExpires: string;
   useLabel: string;
   // A source
@@ -103,10 +105,26 @@ export interface SettingsStrings {
   renameTitle: string;
   editLink: string;
   guideSection: string;
+  /** What a guide is, for whoever does not know the word: one line under the status. */
+  guideAbout: string;
+  /** The guide in use: where it came from, its channels with programmes, the day most of them reach. */
+  guideFrom: { user: string; panel: string; playlist: string };
+  guideCoverOne: string;
+  guideCoverOther: string;
+  guideCoverAll: string;
+  guideUntil: string;
+  /** No guide: a playlist's, any other source's. */
+  guideNone: { playlist: string; other: string };
+  /** Whose link gave nothing, and why; the guide still in use. */
+  guideWho: { user: string; panel: string; playlist: string };
+  guideWhy: Record<GuideError, string>;
+  guideKept: string;
   guideLink: string;
+  guideLinkValue: { user: string; own: string; none: string };
   guideDialog: string;
   guideDialogNote: string;
   guideReset: string;
+  guideRemove: string;
   guideBad: string;
   shift: string;
   shiftNote: string;
@@ -136,6 +154,8 @@ export interface SettingsStrings {
   pass: string;
   mac: string;
   needsNote: string;
+  /** The form says the source's own guide comes by itself, and offers a link of the user's as an extra. */
+  guideAuto: string;
   guideAdd: string;
   guide: string;
   guideNote: string;
@@ -391,6 +411,7 @@ export const strings: Dict<SettingsStrings> = {
     rowSyncing: 'Updating…',
     rowFailed: 'Update failed',
     rowExpired: 'Subscription expired',
+    rowNoGuide: 'No guide',
     rowExpires: 'Expires {date}',
     useLabel: 'Use {name}',
     use: 'Use this source',
@@ -417,11 +438,37 @@ export const strings: Dict<SettingsStrings> = {
     name: 'Name',
     renameTitle: 'Rename the source',
     editLink: 'Change link or sign-in',
-    guideSection: 'Guide',
+    guideSection: 'TV guide',
+    guideAbout:
+      'The guide shows what is on each channel. The source usually gives it; add a link (XMLTV) only if it is missing or wrong.',
+    guideFrom: { user: 'From your link', panel: 'From the provider', playlist: 'From the playlist' },
+    guideCoverOne: '{n} of {total} channels',
+    guideCoverOther: '{n} of {total} channels',
+    guideCoverAll: 'all {total} channels',
+    guideUntil: 'until {day}',
+    guideNone: {
+      playlist: 'This playlist has no guide: add a link if you want to see what is on.',
+      other: 'This source has no guide: add a link if you want to see what is on.',
+    },
+    guideWho: { user: 'Your guide link', panel: 'The provider’s guide', playlist: 'The playlist’s guide' },
+    guideWhy: {
+      'not-found': 'nothing at that address',
+      refused: 'the server refuses access',
+      unreachable: 'the server cannot be reached',
+      timeout: 'the server is too slow',
+      blocked: 'this browser cannot reach it: use the app',
+      format: 'not an XMLTV guide',
+      empty: 'no programmes in it',
+      unmatched: 'its channels are not this source’s',
+      old: 'only past programmes',
+    },
+    guideKept: 'still showing the one from {date}',
     guideLink: 'Guide link',
+    guideLinkValue: { user: 'Yours', own: 'The source’s', none: 'None' },
     guideDialog: 'Guide link (XMLTV)',
     guideDialogNote: 'Used instead of the source’s own guide. It stays on this device.',
     guideReset: 'Use the source’s guide',
+    guideRemove: 'Remove your link',
     guideBad: 'Type a link that starts with http:// or https://.',
     shift: 'Guide time',
     shiftNote: 'Moves every programme of this source’s guide. Use it when the guide is early or late.',
@@ -450,9 +497,10 @@ export const strings: Dict<SettingsStrings> = {
     pass: 'Password',
     mac: 'MAC address',
     needsNote: 'This source needs a sign-in.',
-    guideAdd: 'Add a guide link',
+    guideAuto: 'The TV guide comes from the source by itself.',
+    guideAdd: 'I have a guide link',
     guide: 'Guide link (optional)',
-    guideNote: 'An XMLTV link, for a playlist or a panel without its own guide.',
+    guideNote: 'An XMLTV link, only if the source has no guide or a wrong one. It stays on this device.',
     guideEditNote: 'If you used a guide link of your own, type it again.',
     addGo: 'Add',
     checking: 'Checking the link…',
@@ -762,6 +810,7 @@ export const strings: Dict<SettingsStrings> = {
     rowSyncing: 'Aggiornamento…',
     rowFailed: 'Aggiornamento non riuscito',
     rowExpired: 'Abbonamento scaduto',
+    rowNoGuide: 'Senza guida',
     rowExpires: 'Scade il {date}',
     useLabel: 'Usa {name}',
     use: 'Usa questa fonte',
@@ -788,11 +837,37 @@ export const strings: Dict<SettingsStrings> = {
     name: 'Nome',
     renameTitle: 'Rinomina la fonte',
     editLink: 'Cambia link o accesso',
-    guideSection: 'Guida',
+    guideSection: 'Guida dei programmi',
+    guideAbout:
+      'La guida mostra cosa va in onda su ogni canale. Di solito la dà la fonte; aggiungi un link (XMLTV) solo se manca o è sbagliata.',
+    guideFrom: { user: 'Dal tuo link', panel: 'Presa dal pannello', playlist: 'Presa dalla playlist' },
+    guideCoverOne: '{n} canale su {total}',
+    guideCoverOther: '{n} canali su {total}',
+    guideCoverAll: 'tutti i {total} canali',
+    guideUntil: 'fino a {day}',
+    guideNone: {
+      playlist: 'Questa playlist non ha una guida: aggiungi un link se vuoi vedere i programmi.',
+      other: 'Questa fonte non ha una guida: aggiungi un link se vuoi vedere i programmi.',
+    },
+    guideWho: { user: 'Il tuo link della guida', panel: 'La guida del pannello', playlist: 'La guida della playlist' },
+    guideWhy: {
+      'not-found': 'a quell’indirizzo non c’è niente',
+      refused: 'il server nega l’accesso',
+      unreachable: 'il server non è raggiungibile',
+      timeout: 'il server è troppo lento',
+      blocked: 'questo browser non può raggiungerla: usa l’app',
+      format: 'non è una guida XMLTV',
+      empty: 'senza programmi',
+      unmatched: 'i suoi canali non sono quelli di questa fonte',
+      old: 'solo programmi già passati',
+    },
+    guideKept: 'resta quella del {date}',
     guideLink: 'Link della guida',
+    guideLinkValue: { user: 'Il tuo', own: 'Della fonte', none: 'Nessuno' },
     guideDialog: 'Link della guida (XMLTV)',
     guideDialogNote: 'Si usa al posto della guida della fonte. Resta su questo dispositivo.',
     guideReset: 'Usa la guida della fonte',
+    guideRemove: 'Togli il tuo link',
     guideBad: 'Scrivi un link che inizia con http:// o https://.',
     shift: 'Orario della guida',
     shiftNote: 'Sposta tutti i programmi della guida di questa fonte. Usalo se la guida è in anticipo o in ritardo.',
@@ -821,9 +896,10 @@ export const strings: Dict<SettingsStrings> = {
     pass: 'Password',
     mac: 'Indirizzo MAC',
     needsNote: 'Questa fonte richiede l’accesso.',
-    guideAdd: 'Aggiungi il link della guida',
+    guideAuto: 'La guida dei programmi arriva dalla fonte, da sola.',
+    guideAdd: 'Ho un link della guida',
     guide: 'Link della guida (facoltativo)',
-    guideNote: 'Un link XMLTV, per una playlist o un pannello senza guida propria.',
+    guideNote: 'Un link XMLTV, solo se la fonte non ha una guida o è sbagliata. Resta su questo dispositivo.',
     guideEditNote: 'Se usavi un link della guida personale, scrivilo di nuovo.',
     addGo: 'Aggiungi',
     checking: 'Controllo del link…',

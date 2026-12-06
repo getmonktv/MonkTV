@@ -55,6 +55,11 @@ long press, haptics, focus, safe areas) is in `docs/platforms.md`: the app feels
 - **A sync says how far it is** (as ARVIO's playlist load, with counts): wherever the app says a source is updating
   (its row in Sources, its page, TV before its channels, a title's Sources while its lists are not stored), one line "Channels 120,345 / 300,000 · 40%" (the total only
   when known; bytes for the guide) over a thin accent bar (`ui/SyncProgress.tsx`).
+- **The guide says where it comes from.** A source's page says, in one line, whose guide it uses (the provider's, the
+  playlist's, the user's link), how many channels have programmes and until when, or that it has none, or why the
+  link failed, with one line on what a guide is. Adding a source never asks for a guide link: the source's own comes
+  by itself, a link is an extra below Add. A source with no guide says so on its row, and TV's empty guide leads to
+  its guide link.
 - **Video is bare.** Trailers and previews show only the picture: never a player's or YouTube's own bars, logos or
   buttons. If a platform cannot, show the still image instead.
 

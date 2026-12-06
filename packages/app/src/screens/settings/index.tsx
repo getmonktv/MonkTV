@@ -112,8 +112,9 @@ const PANE = 'settings-pane';
 const VERSION = config.version ?? '';
 
 type PageId = CategoryId | 'add' | 'edit' | 'source' | 'groups' | 'row' | 'profile' | 'setup';
-/** `kind`: the kind of source the add page is for (absent: choose one). */
-type Params = { page?: PageId; id?: string; kind?: AddKind };
+/** `kind`: the kind of source the add page is for (absent: choose one). `focus`: the control a page opens on (a
+ *  source's guide link, from TV). */
+type Params = { page?: PageId; id?: string; kind?: AddKind; focus?: string };
 /** What a page restores when Back returns to it: the open category (wide root) and the control the focus was on. */
 interface Saved {
   section?: CategoryId;
@@ -160,7 +161,8 @@ export default function Screen({ params, saved, save }: ScreenProps<Params, Save
       />
     );
   if (page === 'edit' && params.id) return <SourceForm id={params.id} />;
-  if (page === 'source' && params.id) return <SourcePage id={params.id} go={go()} {...focusOf(saved)} />;
+  if (page === 'source' && params.id)
+    return <SourcePage id={params.id} go={go()} {...focusOf({ focus: saved?.focus ?? params.focus })} />;
   if (page === 'groups' && params.id) return <GroupsPage id={params.id} />;
   if (isCategory(page)) return <CategoryPage id={page} go={go()} keep={keep()} saved={saved} />;
   const shown = kids ? KIDS : categories();
