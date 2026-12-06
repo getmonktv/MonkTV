@@ -61,8 +61,13 @@ export function formatNumber(n: number, lang: Lang, digits = 0): string {
     () => new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits }),
   );
   if (f) return f.format(n);
-  const s = n.toFixed(digits);
-  return lang === 'it' ? s.replace('.', ',') : s;
+  // No Intl: grouped by hand, as the language does (Italian from 10.000 on).
+  const [int, dec] = n.toFixed(digits).split('.') as [string, string | undefined];
+  const grouped =
+    lang === 'it' && int.replace('-', '').length < 5
+      ? int
+      : int.replace(/\B(?=(\d{3})+(?!\d))/g, lang === 'it' ? '.' : ',');
+  return dec ? grouped + (lang === 'it' ? ',' : '.') + dec : grouped;
 }
 
 /** 'one' or 'other' (the forms English and Italian need). */

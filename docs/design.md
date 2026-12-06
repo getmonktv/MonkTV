@@ -47,6 +47,9 @@ long press, haptics, focus, safe areas) is in `docs/platforms.md`: the app feels
   Never a jump: the focus moves to the nearest item in the key's direction, and Back always goes one step back.
 - **Instant.** A key or a tap answers in the next frame; anything slower shows where it is going (skeleton, the
   pressed state). No fixed waits; nothing heavy while a key is held.
+- **A sync says how far it is** (as ARVIO's playlist load, with counts): wherever the app says a source is updating
+  (its row in Sources, its page, TV before its channels), one line "Channels 120,345 / 300,000 · 40%" (the total only
+  when known; bytes for the guide) over a thin accent bar (`ui/SyncProgress.tsx`).
 - **Video is bare.** Trailers and previews show only the picture: never a player's or YouTube's own bars, logos or
   buttons. If a platform cannot, show the still image instead.
 

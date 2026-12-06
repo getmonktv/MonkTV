@@ -86,7 +86,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   (rows of their total, bytes of a trusted length, categories or guide links done; with no length, items of what the
   last sync found, `syncCounts`, at most 95 %). Content-Length counts the bytes
   sent: it is trusted only when the answer shows no Content-Encoding (a browser hides that header cross-origin, so
-  there only for a gzip file, seen by its first bytes), and dropped once more bytes arrive.
+  there only for a gzip file, seen by its first bytes), and dropped once more bytes arrive. The app keeps the latest in
+  `sources` state (`progress`, of `syncing`); only `ui/SyncProgress.tsx`'s line reads it, so no list re-renders.
 - **Live without the lists in memory** (as ARVIO's channel store past 10,000 channels): beside a source's channel pages
   the sync stores a header built from the pages as they are written (`core/channels.ts`: category names, per category
   and adult flag the count, catch-up count, first position and common provider tag; runs of positions by category; runs

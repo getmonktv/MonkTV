@@ -10,7 +10,7 @@ import { formatNumber, formatTime, useLang, useStrings, type Lang } from '../../
 import { nav } from '../../nav';
 import { player, playStrings, usePlay, usePlayback, useWaiting, type PlayMessage, type Playing } from '../../play';
 import { platform, Gradient } from '../../platform';
-import { sources, user, useKids, useUser } from '../../state';
+import { sources, user, useKids, useSources, useUser } from '../../state';
 import {
   Chip,
   EmptyState,
@@ -43,6 +43,7 @@ import {
   veil,
   type Tone,
   type Ui,
+  SyncNote,
 } from '../../ui';
 import { useFrame, useInitialFocus } from '../../shell/screen';
 import { openSettings } from '../../shell/sections';
@@ -692,24 +693,52 @@ export function GroupSheet({
   );
 }
 
-/** No channels: what to do. */
+/** No channels: what to do; while a source syncs (its first channels are not stored yet), how far it is. */
 export function EmptyLive({
   icon,
   title,
   body,
   addSource,
+  loading,
   testID,
 }: {
   icon: 'live' | 'guide';
   title: string;
   body: string;
   addSource: string;
+  /** The title while a source syncs. */
+  loading: string;
   testID: string;
 }): ReactElement {
   const { u, top, bottom } = useFrame();
   // A kids profile adds no source.
   const kids = useKids();
+  const syncing = useSources((s) => !!s.syncing);
   useInitialFocus('live-add');
+  if (syncing)
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: color.ink,
+          paddingTop: top,
+          paddingBottom: bottom + (u.stacked ? 48 : u.px(96)),
+          paddingHorizontal: u.gutter,
+        }}
+        testID={testID}
+      >
+        <Text
+          variant="title"
+          accessibilityRole="header"
+          style={{ textAlign: 'center', marginBottom: u.stacked ? 16 : u.px(32) }}
+        >
+          {loading}
+        </Text>
+        <SyncNote testID="live-sync" />
+      </View>
+    );
   return (
     <View
       style={{

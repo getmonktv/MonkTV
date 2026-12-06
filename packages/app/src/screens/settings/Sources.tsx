@@ -43,6 +43,7 @@ import {
   useUi,
   type Ui,
   surface,
+  SyncLine,
   veil,
 } from '../../ui';
 import { shellStrings } from '../../shell/strings';
@@ -140,13 +141,17 @@ export function givesText(o: Offers | undefined, t: SettingsStrings, lang: Lang)
   return out.join(' · ');
 }
 
-/** A row's second line: its kind, its end date, then what it gives; syncing, failed and expired say only that. */
+/** A row's second line; `sync`: it shows the sync's progress instead. */
+type RowLine = { text: string; tone: 'ash' | 'ember'; sync?: boolean };
+
+/** A row's second line: its kind, its end date, then what it gives; syncing (then its progress, RowText), failed and
+ *  expired say only that. */
 function rowLine(
   entry: SourceItem,
   t: SettingsStrings,
   lang: Lang,
   s: { syncing: boolean; failed: boolean; account: Account | undefined; builtin?: boolean },
-): { text: string; tone: 'ash' | 'ember' } {
+): RowLine {
   const state = rowState(entry, s, Date.now());
   const kind = s.builtin ? t.tags.builtin : (t.kindsShort[entry.kind] ?? entry.kind);
   const head = entry.owner ? `${kind} · ${t.scopeMe}` : kind;
@@ -157,7 +162,7 @@ function rowLine(
     expired: t.rowExpired,
   };
   const now = urgent[state.key];
-  if (now) return { text: `${head} · ${now}`, tone: state.tone };
+  if (now) return { text: `${head} · ${now}`, tone: state.tone, sync: state.key === 'syncing' };
   // The end date before what it gives: a phone's line cuts its end.
   const parts = [head];
   if (state.key === 'expires' && state.date)
@@ -258,14 +263,14 @@ const needsSetUp = (e: SourceEntry): boolean => !!e.offers?.setup && !e.enabled;
 /** The one-time hint of a held press that moves a row (Sources and Home rows). */
 export const ORDER_HINT = 'order-hold';
 
-/** A row's name (dimmed when off) and its second line. */
+/** A row's name (dimmed when off) and its second line: while it syncs, how far (as ARVIO's playlist rows, with a bar). */
 const RowText = memo(function RowText({
   entry,
   line,
   testID,
 }: {
   entry: SourceEntry;
-  line: { text: string; tone: 'ash' | 'ember' };
+  line: RowLine;
   testID: string;
 }): ReactElement {
   const u = useUi();
@@ -283,15 +288,21 @@ const RowText = memo(function RowText({
         </Text>
         <Icon name="chevron-right" size={st.chevron} color={color.ash} />
       </View>
-      <Text
-        variant="caption"
-        tone={line.tone}
-        numberOfLines={1}
-        style={{ marginTop: u.stacked ? 2 : u.px(4) }}
-        testID={testID}
-      >
-        {line.text}
-      </Text>
+      {line.sync ? (
+        <View style={{ marginTop: u.stacked ? 2 : u.px(4) }}>
+          <SyncLine id={entry.id} fallback={line.text} testID={testID} />
+        </View>
+      ) : (
+        <Text
+          variant="caption"
+          tone={line.tone}
+          numberOfLines={1}
+          style={{ marginTop: u.stacked ? 2 : u.px(4) }}
+          testID={testID}
+        >
+          {line.text}
+        </Text>
+      )}
     </>
   );
 });
@@ -358,7 +369,7 @@ const ExtraRow = memo(function ExtraRow({
 }: {
   pos: number;
   entry: SourceItem;
-  line: { text: string; tone: 'ash' | 'ember' };
+  line: RowLine;
   t: SettingsStrings;
   go: Go;
   onSetUp(e: SourceEntry): void;
@@ -533,7 +544,11 @@ export function SourcePage({ id, go, focus }: { id: string; go: Go; focus?: stri
             {t.gives.replace('{list}', gives)}
           </Text>
         ) : null}
-        {sync ? (
+        {syncing && entry.enabled ? (
+          <View style={{ marginTop: gap, maxWidth: u.stacked ? undefined : u.px(720) }}>
+            <SyncLine id={id} fallback={t.syncing} variant="body" tone="bone" testID="src-page-sync" />
+          </View>
+        ) : sync ? (
           <Text variant="body" tone={sync.tone} style={{ marginTop: gap }} testID="src-page-sync">
             {sync.text}
           </Text>

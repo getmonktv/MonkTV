@@ -80,6 +80,7 @@ export { PageScrollContext, RingSpace, ScrollPage, ringRoom, type PageScroll } f
 export { IconButton, type IconButtonProps } from './IconButton';
 export { Chip, type ChipTone } from './Chip';
 export { Progress } from './Progress';
+export { SyncLine, SyncNote } from './SyncProgress';
 export { Logo } from './Logo';
 export { Facts } from './Facts';
 export { Poster, posterOf, type PosterProps } from './Poster';

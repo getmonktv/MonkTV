@@ -50,6 +50,7 @@ import {
   Progress,
   Pulse,
   Skel,
+  SyncNote,
   RingSpace,
   ringRoom,
   Sheet,
@@ -858,6 +859,24 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
 
   if (!data.loaded) {
     skeleton.current = true;
+    // A first sync: its channels come once they are stored, so how far it is shows over the skeleton.
+    const syncNote = (
+      <View
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: 0,
+          bottom: 0,
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: u.gutter,
+          pointerEvents: 'none',
+        }}
+      >
+        <SyncNote testID="tv-sync" />
+      </View>
+    );
     const lines = (h: number, line: number, k: string, w: number, r: number): ReactElement => (
       <Pulse style={{ flex: 1, overflow: 'hidden' }} testID={k}>
         {fill(h, line).map((i) => (
@@ -881,6 +900,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
               {lines(u.height - frame.top - BAR_H, 64, 'tv-loading', u.width - 24, u.radius.poster)}
             </View>
           )}
+          {syncNote}
         </View>
       );
     return (
@@ -899,6 +919,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
             <GridSkeleton rows={fill(u.height - bandTop - sz.video.height - sz.ruler, sz.row).length} />
           </View>
         </View>
+        {syncNote}
       </View>
     );
   }
@@ -910,6 +931,7 @@ export default function TvScreen({ params, saved, save, top }: ScreenProps<TvPar
         title={lt.emptyTitle}
         body={hidden ? lt.allHidden.replace('{source}', hidden.source.entry.name) : lt.emptyBody}
         addSource={lt.addSource}
+        loading={lt.loading}
         testID="screen-tv"
       />
     );

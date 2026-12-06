@@ -9,7 +9,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import type { Playback, Status } from '@monktv/player/types';
-import type { Added, Offers, Source, SourceEntry, SourceErrorReason, SourceInput } from '@monktv/sources';
+import type { Added, Offers, Source, SourceEntry, SourceErrorReason, SourceInput, SyncProgress } from '@monktv/sources';
 
 export interface SourcesApi {
   addSource(input: SourceInput, signal: AbortSignal, replaceId?: string): Promise<Added>;
@@ -35,6 +35,8 @@ export interface SourcesState {
   loaded: boolean;
   /** The source that syncs now. */
   syncing?: string;
+  /** How far its sync is (at most 4 changes a second): read it in a small component of its own, not in a list's. */
+  progress?: SyncProgress;
   /** Why the last sync of a source failed (cleared by the next one that works). Not kept across starts. */
   failed: Readonly<Record<string, SyncFailure>>;
   /** Bumped when a guide changes without a sync (its time shift): screens that show a guide read it again. */
@@ -221,9 +223,11 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
         if (!source.sync || !may()) continue;
         const ctl = new AbortController();
         running = ctl;
-        store.setState({ syncing: entry.id });
+        store.setState({ syncing: entry.id, progress: undefined });
         try {
-          await source.sync(ctl.signal);
+          await source.sync(ctl.signal, (p) => {
+            if (running === ctl) store.setState({ progress: p });
+          });
           last[entry.id] = Date.now();
           failedAt.delete(entry.id);
           setFailed(entry.id, undefined);
@@ -238,7 +242,7 @@ export function createSources(kv: Kv, api: SourcesApi, env: SyncEnv): SourcesSto
           }
         } finally {
           if (running === ctl) running = undefined;
-          store.setState({ syncing: undefined });
+          store.setState({ syncing: undefined, progress: undefined });
         }
         // Let the UI breathe between sources.
         await new Promise((r) => setTimeout(r, 0));

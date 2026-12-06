@@ -410,3 +410,36 @@ test('S15. an add-on to set up first: Set up instead of its switch, its page ope
   await expect(page.getByTestId('src-refresh')).toHaveCount(0);
   expect((await stats()).streamOpens).toBe(0);
 });
+
+test('S16. a big panel syncing says how far it is: count and percentage on its row, its page and TV, wide and on a phone', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await openApp(page);
+  // 300k channels, streamed gzipped with no length and slowed down: a sync that lasts.
+  await addSource(page, panelLink('scale=huge;drip=1500'));
+  await expect(page.getByTestId('settings-form')).toHaveCount(0, { timeout: 30_000 });
+  await openSources(page);
+  const counted = /Channels \d{1,3}(,\d{3})+ · \d+%/;
+  await expect(page.getByTestId('src-0-status')).toHaveText(counted, { timeout: 60_000 });
+  const first = await page.getByTestId('src-0-status').innerText();
+  await expect(page.getByTestId('src-0-status-bar')).toBeVisible();
+  await shot(page, 'S16-sync-row', false);
+  // The count moves while the row stays.
+  await expect.poll(() => page.getByTestId('src-0-status').innerText()).not.toBe(first);
+  await openSourcePage(page, 0);
+  await expect(page.getByTestId('src-page-sync')).toHaveText(counted);
+  await shot(page, 'S16-sync-page');
+  await page.getByTestId('menu-tv').click();
+  const tv = page.locator('[data-testid$="sync-line"]');
+  await expect(tv).toHaveText(counted);
+  await shot(page, 'S16-sync-tv');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(tv).toHaveText(counted);
+  await shot(page, 'S16-sync-tv-phone');
+  await openSources(page);
+  await expect(page.getByTestId('src-0-status')).toHaveText(counted);
+  await shot(page, 'S16-sync-row-phone', false);
+  // Nothing was ever opened as a stream.
+  expect((await stats()).streamOpens).toBe(0);
+});

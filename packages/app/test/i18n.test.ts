@@ -25,6 +25,10 @@ describe('i18n', () => {
     });
     expect(formatNumber(1.25, 'it', 4)).toBe('1,2500');
     expect(formatNumber(1.25, 'en', 4)).toBe('1.2500');
+    // Grouped as the language does.
+    expect(formatNumber(1234567.5, 'it', 1)).toBe('1.234.567,5');
+    expect(formatNumber(1234567.5, 'en', 1)).toBe('1,234,567.5');
+    expect(formatNumber(2000.5, 'it', 1)).toBe('2000,5');
   });
 
   it('formats days and dates in its own order, with the Italian first of the month', () => {
