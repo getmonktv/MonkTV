@@ -122,6 +122,22 @@ export function mountedRows(
   return out;
 }
 
+/** The row the remote's first focus goes to: the first, in order, with cards (`items(i)`: undefined while row i loads)
+ *  and drawn (`mounted`, when rows are windowed). -1 while a row before it still loads, so that the focus waits instead
+ *  of landing on a later row first. */
+export function firstRow(
+  count: number,
+  items: (i: number) => readonly unknown[] | undefined,
+  mounted?: ReadonlySet<number>,
+): number {
+  for (let i = 0; i < count; i++) {
+    const it = items(i);
+    if (!it) return -1;
+    if (it.length) return !mounted || mounted.has(i) ? i : -1;
+  }
+  return -1;
+}
+
 // ── The hero ──
 
 /** The rows the hero comes from: Top 10 and trending ones, else the first two. */

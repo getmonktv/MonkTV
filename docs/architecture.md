@@ -247,6 +247,10 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   the oldest: pop, menu, then the device's root Back (`platform.rootBack`, docs/platforms.md): Samsung, LG and Hisense ask in a dialog where only Exit leaves; Android, Android TV, Fire TV and Apple TV leave at once; web and desktop stay. Overlays (`ui/Layer`: Sheet, Dialog) are modal. Lists move by position, not
   geometry. Key rest is 120 ms (`ui/keyRest.ts`): images change source and posters open only at rest; code-driven
   scrolling happens only on TV or after a key (`focusScrolls()`).
+  A screen's first focus (`useInitialFocus`) is taken once, so a screen passes its real target or nothing until it
+  knows it: Play once the hero is known, else the first row in order once the rows before it answered (`firstRow`).
+  Trap: a provisional target (the first row that answered, then Play) moved the focus twice, and the row it scrolled
+  stayed above the billboard, where norigin finds nothing below Play: the keys pressed meanwhile were lost.
 - **Themes** (per profile): a family (Navy, Graphite, Nord, Ocean, Forest, Ember, Rosé) with a dark and a light palette,
   an accent and a shape (corners, controls, glow, glass); mode Auto / Dark / Light; Pure black. `ui/theme.ts`
   `paletteOf()`; `theme.test.ts` checks contrast for every combination. A change swaps `color` in place and the app tree

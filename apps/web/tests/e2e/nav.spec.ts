@@ -2,7 +2,8 @@
 // web, Material 3 under ?look=material; an iPhone's holds four, Settings being Home's gear, and is the system's own on
 // iOS 26.1+, which cannot be drawn here: ?look=apple-glass draws the dock iPhones use before it), each section opening
 // at its root, the TV rail (Search on top, Settings at the bottom), global Search ("Search everything") and the search
-// scoped to Movies or Series, by taps on a phone and by keys on a TV; the Discover filters by keys in Movies and in Search. Mocks only; nothing here opens a stream.
+// scoped to Movies or Series, by taps on a phone and by keys on a TV; the Discover filters by keys in Movies and in Search;
+// the first focus of a section whose catalog is slow. Mocks only; nothing here opens a stream.
 import { expect, test } from './fixtures';
 import { focusedTestId, mock, openApp, openSection, press, shot } from './helpers';
 
@@ -158,5 +159,35 @@ test.describe('TV', () => {
     await expect(page.getByTestId('card-search-row-top-0')).toHaveAttribute('aria-label', new RegExp(word, 'i'));
     await expect(page.getByTestId('search-filters')).toHaveCount(0);
     await shot(page, 'N12-tv-typed');
+  });
+
+  test('N13. keys: Movies with a slow catalog waits for its first focus, then keys pressed at once reach the rows', async ({
+    page,
+  }) => {
+    // Trending movies, the featured title's row, answers after Popular, as on a slow TV. Home's copy fails, so that the
+    // catalog keeps none and Movies asks for its own.
+    let opened = false;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    await page.route(/api\.themoviedb\.org\/3\/trending\/movie\//, async (route) => {
+      if (!opened) return route.abort();
+      await gate;
+      return route.fallback();
+    });
+    await openApp(page);
+    opened = true;
+    await openSection(page, 'movies');
+    await expect(page.getByTestId('card-browse-popular-0')).toBeVisible();
+    // No featured title yet: the focus stays on the menu, and never visits a row on its way to Play.
+    await page.waitForTimeout(500);
+    expect(await focusedTestId(page)).toBe('menu-movies');
+    release();
+    await expect.poll(() => focusedTestId(page), { intervals: [20] }).toBe('browse-play');
+    await press(page, 'ArrowDown', 2);
+    await press(page, 'ArrowRight', 2);
+    expect(await focusedTestId(page)).toBe('card-browse-popular-2');
+    await shot(page, 'N13-tv-slow-catalog');
   });
 });

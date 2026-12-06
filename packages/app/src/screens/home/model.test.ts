@@ -6,6 +6,7 @@ import {
   WALK,
   cachedRows,
   defaultRowName,
+  firstRow,
   heroPages,
   heroPool,
   heroRows,
@@ -173,6 +174,23 @@ describe('texts', () => {
   });
 });
 const sorted = (s: Set<number>): number[] => [...s].sort((a, b) => a - b);
+
+describe('firstRow', () => {
+  const rows =
+    (...r: (number | undefined)[]) =>
+    (i: number): readonly unknown[] | undefined =>
+      r[i] === undefined ? undefined : Array.from({ length: r[i]! }, () => 0);
+  it('waits while a row before the first with cards still loads, instead of taking a later row first', () => {
+    expect(firstRow(3, rows(undefined, 5, 5))).toBe(-1);
+    expect(firstRow(3, rows(5, undefined, 5))).toBe(0);
+  });
+  it('skips rows that ended empty, and waits for the row to be drawn', () => {
+    expect(firstRow(3, rows(0, 0, 5))).toBe(2);
+    expect(firstRow(3, rows(0, 5, 5), new Set([0]))).toBe(-1);
+    expect(firstRow(3, rows(0, 5, 5), new Set([0, 1]))).toBe(1);
+    expect(firstRow(2, rows(0, 0))).toBe(-1);
+  });
+});
 
 describe('mountedRows', () => {
   const none = (): boolean => false;

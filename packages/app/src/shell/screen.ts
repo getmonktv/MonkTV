@@ -2,7 +2,7 @@
 // that takes ScreenProps. Only the top screen is mounted (edge-swipe devices also keep the one below, hidden, with its
 // effects off); what it needs to come back to (focus, scroll, a selection) it saves in its own nav entry with `save`
 // before it pushes another screen, and gets back as `saved`.
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setFocus, doesFocusableExist, getCurrentFocusKey } from '@noriginmedia/norigin-spatial-navigation';
 import { createStore } from 'zustand/vanilla';
@@ -83,17 +83,29 @@ export const topBarHeight = (u: Ui): number => u.px(124);
 export const shownFrame = createStore<{ bottom: number }>(() => ({ bottom: 0 }));
 
 /** Focuses `key` once it exists, unless the user moved the focus meanwhile (what had it when the screen opened, such as
- *  the menu item that opened it, does not count). */
+ *  the menu item that opened it, does not count). Once: a later key moves the focus only if what has it is gone. So a
+ *  screen passes its real first focus, or undefined until it knows it: a provisional one (the first row that answered,
+ *  then Play once the hero is known) would move the focus twice, under keys the user already pressed. */
 export function useInitialFocus(key: string | undefined, ready = true): void {
+  const at = useRef<{ before: string | null; done: boolean } | null>(null);
+  if (!at.current) at.current = { before: getCurrentFocusKey(), done: false };
   useEffect(() => {
+    const s = at.current!;
     if (!key || !ready) return undefined;
-    const before = getCurrentFocusKey();
+    if (s.done) {
+      const cur = getCurrentFocusKey();
+      if (cur && doesFocusableExist(cur)) return undefined;
+    }
     let frames = 0;
     let raf = 0;
     const tick = (): void => {
       const cur = getCurrentFocusKey();
-      if (cur && cur !== before && cur !== SCREEN_FOCUS && doesFocusableExist(cur)) return;
+      if (cur && cur !== s.before && cur !== SCREEN_FOCUS && doesFocusableExist(cur)) {
+        s.done = true;
+        return;
+      }
       if (doesFocusableExist(key)) {
+        s.done = true;
         void setFocus(key);
         return;
       }

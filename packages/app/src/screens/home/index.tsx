@@ -67,6 +67,7 @@ import {
   SERVICES_ROW,
   builtInRows,
   cachedRows,
+  firstRow,
   heroPages,
   heroPool,
   heroRows,
@@ -829,11 +830,11 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
     }
   }, [leave]);
 
-  // ── Focus: the saved card (Back), else Play; in the Cards layout the first row that can take it ──
-  const firstRow = large ? blocks.findIndex((_, i) => takesFocus(blocks, mounted, i)) : -1;
+  // ── Focus: the saved card (Back), else Play; in the Cards layout the first row, once the rows before it answered ──
+  const firstAt = large ? firstRow(blocks.length, (i) => blocks[i]!.items, mounted) : -1;
   useInitialFocus(
-    saved?.focus ?? (large ? (firstRow >= 0 ? `row-${blocks[firstRow]!.id}` : undefined) : 'home-play'),
-    large ? firstRow >= 0 : !!hero,
+    saved?.focus ?? (large ? (firstAt >= 0 ? `row-${blocks[firstAt]!.id}` : undefined) : 'home-play'),
+    large ? firstAt >= 0 : !!hero,
   );
 
   // Up and Down go to the next row that can take the focus, by order: no geometry search over the rows.

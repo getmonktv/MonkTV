@@ -42,7 +42,7 @@ import {
 import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import { shellStrings } from '../../shell/strings';
 import { Billboard, BillboardArt } from '../home/Billboard';
-import { heroPages, heroPool, mountedRows, pickHero, shortOverview } from '../home/model';
+import { firstRow, heroPages, heroPool, mountedRows, pickHero, shortOverview } from '../home/model';
 import { strings as homeStrings } from '../home/strings';
 import { pageRows, useGenres, useLists, type PageRow } from './data';
 import Grid, { type GridSaved } from './Grid';
@@ -403,11 +403,12 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
   const onSearch = useCallback(() => openGrid({ grid: 'search' }), [openGrid]);
   const onFilters = useCallback(() => openGrid({ grid: 'all', open: true }), [openGrid]);
 
-  // ── Focus: the saved one (Back), else Play, else the first row ──
-  const firstRow = blocks.findIndex((b, i) => mounted.has(i) && !!b.items?.length);
+  // ── Focus: the saved one (Back), else Play once the hero is known, else (no hero comes) the first row ──
+  const settled = !rows[0] || (!!firstList && (firstList.done || !!firstList.failed || firstList.titles.length > 0));
+  const firstAt = hero || (hasHero && !settled) ? -1 : firstRow(blocks.length, (i) => blocks[i]!.items, mounted);
   useInitialFocus(
-    saved?.focus ?? (hero ? 'browse-play' : firstRow >= 0 ? `row-${blocks[firstRow]!.id}` : undefined),
-    !!hero || firstRow >= 0,
+    saved?.focus ?? (hero ? 'browse-play' : firstAt >= 0 ? `row-${blocks[firstAt]!.id}` : undefined),
+    !!hero || firstAt >= 0,
   );
   // Up and Down go to the next row that can take the focus, by order.
   const nextRow = useCallback((dir: string, from: string) => {
