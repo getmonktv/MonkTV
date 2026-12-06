@@ -1,9 +1,13 @@
 // Public contract of @monktv/sources. Every kind implements `Source`; the app never branches on `kind` and never sees a
-// credential. Entry points (src/index.ts):
+// credential. Entry points (src/index.ts; README.md has the full list):
 //   addSource(input, signal, replaceId?): Promise<Added>      probes API/playlist endpoints only, saves the secrets
 //   removeSource(id): Promise<void>                           wipes the secrets and every stored blob of that source
 //   openSource(entry): Promise<Source>                        lazy-loads the kind's module
+//   offersOf(entry): Promise<Offers>                          what it gives, from the entry or its kind: no request
 //   findAll(sources, query, signal, onResult: FindListener): Promise<void>  all in parallel, onResult once per source
+//   onChannelsChanged(fn): () => void                         told when a sync replaced a source's channel pages
+//   builtinAddons(), channelLabel(channel), foldText(text)    the built-in add-ons, a channel's shown name, search text
+// Tests only (src/testing.ts, @monktv/sources/testing): listOf(channels): ChannelList, a list held in memory.
 import type { Format, Stream, Subtitle } from '@monktv/player/types';
 
 export type SourceKind = 'xtream' | 'm3u' | 'stalker' | 'jellyfin' | 'stremio';

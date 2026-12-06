@@ -25,7 +25,6 @@ From `@monktv/sources`:
 - `builtinAddons()`: the add-ons every device has (OpenSubtitles v3)
 - `channelLabel(channel)`: a channel's name with the provider's prefix apart (`{ name, tag }`), for display
 - `foldText(text)`: text as search compares it (no case, accents or punctuation)
-- `listOf(channels)`: a `ChannelList` held in memory (tests)
 - `SourceError`: thrown with a `reason`: `auth`, `expired`, `unreachable`, `not-a-source`, `blocked-here`, `app-only`,
   `not-ready`
 
@@ -118,6 +117,8 @@ One entry for every build. What differs by device (storage, secrets, `fetch`, br
 pnpm vitest run packages/sources
 pnpm --filter @monktv/sources typecheck
 ```
+
+For tests only, `@monktv/sources/testing` gives `listOf(channels)`: a `ChannelList` held in memory.
 
 Silent, offline, against `tests/iptv-mock`, `tests/stremio-mock` and `tests/jellyfin-mock`. Some tests stream the test
 media: run `pnpm fixtures` once; in a worktree outside the main checkout set

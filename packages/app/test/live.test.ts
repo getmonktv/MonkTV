@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Channel, Guide, Programme, Source, SourceEntry } from '@monktv/sources';
-import { listOf } from '@monktv/sources';
+import { listOf } from '@monktv/sources/testing';
 import {
   allOf,
   buildRail,

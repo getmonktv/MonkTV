@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { listOf, type Channel, type Guide, type GuideHit, type Programme, type Source } from '@monktv/sources';
+import type { Channel, Guide, GuideHit, Programme, Source } from '@monktv/sources';
+import { listOf } from '@monktv/sources/testing';
 import { testKv } from '../../../test/kv';
 import { liveIndex, type SourceLive } from '../live/model';
 import {

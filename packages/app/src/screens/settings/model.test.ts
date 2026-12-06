@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { listOf, SourceError } from '@monktv/sources';
+import { SourceError } from '@monktv/sources';
+import { listOf } from '@monktv/sources/testing';
 import {
   ADD_GROUP,
   ADD_KINDS,

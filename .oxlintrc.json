@@ -26,8 +26,8 @@
           {
             "patterns": [
               {
-                "group": ["@monktv/*/*", "!@monktv/*/types"],
-                "message": "Import a package's root or its /types, never its internals or platform entries."
+                "group": ["@monktv/*/*", "!@monktv/*/types", "!@monktv/*/testing"],
+                "message": "Import a package's root, its /types or (tests only) its /testing, never its internals or platform entries."
               },
               {
                 "regex": "(^|/)(platform|player|sources|catalog)/src(/|$)",
