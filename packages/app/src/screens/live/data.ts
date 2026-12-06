@@ -156,6 +156,19 @@ export function favouriteKeys(): string[] {
 /** The category chosen last in TV (this session), also by a category found in Search. */
 export const liveChoice = createStore<{ railId?: string }>(() => ({}));
 
+/** The sources' channel lists, one array (without guides) as long as they are the same: a guide that arrives changes
+ *  `LiveData.sources` but rebuilds no row and no rail. */
+function useChannelLists(list: readonly SourceLive[]): readonly SourceLive[] {
+  const ref = useRef<readonly SourceLive[]>([]);
+  const prev = ref.current;
+  if (
+    list.length !== prev.length ||
+    list.some((d, i) => d.source !== prev[i]!.source || d.channels !== prev[i]!.channels)
+  )
+    ref.current = list.map((d) => ({ source: d.source, channels: d.channels }));
+  return ref.current;
+}
+
 /** Stable identity for a list of keys that did not change. */
 function useKeys(keys: string[]): string[] {
   const ref = useRef(keys);
@@ -189,12 +202,13 @@ export function useLive(savedRail?: string, withShut = false): LiveModel {
   const entries = useUser((s) => s.entries);
   const favs = useKeys(useMemo(() => favouriteKeys(), [entries]));
   const recent = useKeys(useMemo(() => recentKeys(entries), [entries]));
-  const all = useMemo(() => allRows(data.sources, showAdult, groups, open), [data.sources, showAdult, groups, open]);
+  const lists = useChannelLists(data.sources);
+  const all = useMemo(() => allRows(lists, showAdult, groups, open), [lists, showAdult, groups, open]);
   const shut = withShut && !kids;
   const rail = useMemo(
     () =>
       buildRail(
-        data.sources,
+        lists,
         all,
         favs,
         recent,
@@ -202,7 +216,7 @@ export function useLive(savedRail?: string, withShut = false): LiveModel {
         groups,
         shut,
       ),
-    [data.sources, all, favs, recent, t, groups, shut],
+    [lists, all, favs, recent, t, groups, shut],
   );
   const [chosen, choose] = useState<string | undefined>(() => savedRail ?? liveChoice.getState().railId);
   // The entry shown stays when the rail changes (a first favourite does not switch the list under the user).
@@ -244,16 +258,22 @@ export function playsAlready(key: string): boolean {
 }
 
 // ── Guides ──
-/** Each source's guide by source id (one map, filled again on each render) and the batcher of the mounted rows' programme
- *  lines: a guide that arrives (or new lists) makes every mounted row read it again, keeping its line until then. */
+/** Each source's guide by source id, a new map only when a guide changed (so whatever shows programmes repaints, the
+ *  guide grid's rows through their context), and the batcher of the mounted rows' programme lines: a guide that
+ *  arrives (or new lists) makes every mounted row read it again, keeping its line until then. */
 export function useGuides(list: readonly SourceLive[]): {
   guides: ReadonlyMap<string, Guide | null | undefined>;
   epg: EpgBatcher;
 } {
-  const guides = useRef(new Map<string, Guide | null | undefined>()).current;
-  guides.clear();
-  for (const d of list) guides.set(d.source.entry.id, d.guide);
-  const epg = useMemo(() => createEpgBatcher((sid) => guides.get(sid)), [guides]);
+  const ref = useRef<ReadonlyMap<string, Guide | null | undefined>>(new Map());
+  const prev = ref.current;
+  if (
+    list.length !== prev.size ||
+    list.some((d) => !prev.has(d.source.entry.id) || prev.get(d.source.entry.id) !== d.guide)
+  )
+    ref.current = new Map(list.map((d) => [d.source.entry.id, d.guide]));
+  const guides = ref.current;
+  const epg = useMemo(() => createEpgBatcher((sid) => ref.current.get(sid)), []);
   useEffect(() => () => epg.dispose(), [epg]);
   useEffect(() => {
     epg.refresh();
