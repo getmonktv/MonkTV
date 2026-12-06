@@ -31,6 +31,7 @@ import {
   QrCode,
   ReorderList,
   Ring,
+  ringRoom,
   Sheet,
   Switch,
   Text,
@@ -310,9 +311,11 @@ function RowSwitch({
 }): ReactElement {
   const u = useUi();
   const pad = u.stacked ? 16 : u.px(32);
+  // Room for the row's ring and the switch's own, so the row's focus never runs over the switch.
+  const gap = 2 * ringRoom(u) + pad / 2;
   if (needsSetUp(entry))
     return (
-      <View style={{ alignSelf: 'center', marginRight: pad }}>
+      <View style={{ alignSelf: 'center', marginLeft: gap, marginRight: pad }}>
         <Button label={t.setUp} focusKey={focusKey} testID={focusKey} onPress={() => onSetUp(entry)} />
       </View>
     );
@@ -324,7 +327,14 @@ function RowSwitch({
       checked={entry.enabled}
       label={t.useLabel.replace('{name}', entry.name)}
       lift={false}
-      style={{ alignSelf: 'center', minWidth: 44, minHeight: 44, justifyContent: 'center', marginRight: pad }}
+      style={{
+        alignSelf: 'center',
+        minWidth: 44,
+        minHeight: 44,
+        justifyContent: 'center',
+        marginLeft: gap,
+        marginRight: pad,
+      }}
       onPress={() => sources.setEnabled(entry.id, !entry.enabled)}
     >
       {(focused) => (
