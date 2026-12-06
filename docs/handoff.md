@@ -27,7 +27,7 @@ rows, add-on and Jellyfin subtitle files on iOS (not implemented on Android), th
 
 **Open gaps**: iOS still uses our own page stack (next: react-native-screens' native stack per tab; iPad's own tab bar
 or sidebar); channel groups cannot be renamed or locked; favourite channels cannot be reordered; iOS refuses an HLS
-master with a separate audio playlist; no native low-end detection (needs a Fire TV Stick); Android TV's remote
+master with a separate audio playlist; native low-end detection (RAM under 1.75 GB, `expo-device`) never ran on a slow stick, and Vega has none; Android TV's remote
 microphone key opens Google's assistant, not the app.
 
 ## Building

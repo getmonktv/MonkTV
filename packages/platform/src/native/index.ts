@@ -1,6 +1,7 @@
 // Android (phone, tablet, TV), iPhone/iPad and Apple TV builds.
 import { AppState, Appearance as RNAppearance, Platform as RN, StatusBar } from 'react-native';
 import { fetch as expoFetch } from 'expo/fetch';
+import { totalMemory } from 'expo-device';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { getLocales } from 'expo-localization';
 import * as NavigationBar from 'expo-navigation-bar';
@@ -9,7 +10,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as SplashScreen from 'expo-splash-screen';
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import * as SystemUI from 'expo-system-ui';
-import { decode, encode, signal } from '../common';
+import { decode, encode, lowRam, signal } from '../common';
 import type { Appearance, Kv, Look, PhoneInput, Platform, SystemScheme } from '../types';
 import { createAnimation } from './motion';
 import { chunkedSecrets } from './secrets';
@@ -127,7 +128,7 @@ export const platform = {
   launcher: tv?.launcher,
   name: RN.isTV ? `${RN.OS}-tv` : RN.OS,
   isTV: RN.isTV,
-  lowEnd: false,
+  lowEnd: lowRam(totalMemory),
   look,
   locale: (() => {
     try {

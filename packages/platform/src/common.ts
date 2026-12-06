@@ -13,6 +13,10 @@ import type {
 } from './types';
 
 /** TVs, the web and Node: the app's own chrome. */
+/** Slow device by its RAM: the 1 and 1.5 GB sticks (Fire TV Stick Lite and 3rd gen, Chromecast HD, Fire TV Stick 4K),
+ *  as Android's low-RAM flag that ARVIO reads. The kernel reports a little less than the label. Unknown is not slow. */
+export const lowRam = (bytes: number | null | undefined): boolean => !!bytes && bytes < 1.75 * 2 ** 30;
+
 export const PLAIN: Look = { idiom: 'plain', material: 'solid', edgeSwipe: false, systemTabs: false };
 
 /** A linear gradient's start and end (fractions of the box) by direction, for the native gradient views. */

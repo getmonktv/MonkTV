@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { keyHub } from '../src/common';
+import { keyHub, lowRam } from '../src/common';
 import { toKey } from '../src/dom/keys';
 import { TIZEN_KEYS } from '../src/dom/keys-tizen';
 import { WEBOS_KEYS } from '../src/dom/keys-webos';
@@ -277,5 +277,16 @@ describe('native remote', () => {
     remote.press('back');
     remote.event({ eventType: 'select', eventKeyAction: 1 });
     expect(focus).toEqual(['ok down', 'ok up']);
+  });
+});
+
+describe('lowRam', () => {
+  it('counts the 1 and 1.5 GB sticks as slow, 2 GB and unknown as not', () => {
+    const gb = 2 ** 30;
+    expect(lowRam(0.9 * gb)).toBe(true);
+    expect(lowRam(1.4 * gb)).toBe(true);
+    expect(lowRam(1.9 * gb)).toBe(false);
+    expect(lowRam(null)).toBe(false);
+    expect(lowRam(undefined)).toBe(false);
   });
 });
