@@ -85,6 +85,10 @@ describe('a synced panel', () => {
     expect(onAir.length).toBeGreaterThan(5);
     const w = g.window(onAir[0]!.id, now - 3600, now + 3600);
     for (let i = 1; i < w.length; i++) expect(w[i]!.start).toBeGreaterThanOrEqual(w[i - 1]!.end);
+    // Descriptions are read from the stored text pages, one programme at a time.
+    expect(Object.keys(w[0]!)).toEqual(['start', 'end', 'title']);
+    const texts = await Promise.all(onAir.map((c) => g.description(c.id, g.nowNext(c.id, now)[0]!.start)));
+    expect(texts.filter((d) => d && d.length > 10).length).toBeGreaterThan(3);
   });
 
   it('finds a movie by tmdb id, and by exact title and year', async () => {

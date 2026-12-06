@@ -23,8 +23,8 @@ import { detectJellyfin } from '../src/jellyfin/detect';
 import { detectM3u } from '../src/m3u/detect';
 import { detectStremio } from '../src/stremio/detect';
 import { detectXtream } from '../src/xtream/detect';
-import { CompactGuide } from '../src/xmltv/guide';
-import type { GuideData } from '../src/xmltv/guide';
+import { CompactGuide, TextPages } from '../src/xmltv/guide';
+import type { GuideData, TextPage } from '../src/xmltv/guide';
 import { listSource } from '../src/core/library';
 import { kvGetRows, kvSet, kvSetRows } from '../src/core/store';
 import { addSource, removeSource } from '../src/index';
@@ -520,7 +520,7 @@ describe('xmltv', () => {
         { id: '1', name: 'N', epg: 'n.it', catchupDays: 7 },
         { id: '2', name: 'M', epg: 'm.it' },
       ];
-      const g = new CompactGuide((await ingestGuide(['http://g.test/x.xml'], live, { signal: never, now }))!);
+      const g = new CompactGuide((await ingestGuide(['http://g.test/x.xml'], live, { signal: never, now }))!.guide);
       expect(g.nowNext('1', now)[0]).toBeDefined();
       expect(g.window('1', now - 7 * 86400, now).length).toBeGreaterThan(600);
       expect(g.nowNext('2', now)).toEqual([
@@ -534,7 +534,7 @@ describe('xmltv', () => {
     }
   });
 
-  it('answers now/next and windows from the compact guide, with the channel shift', () => {
+  it('answers now/next and windows from the compact guide, with the channel shift', async () => {
     const g = new CompactGuide({
       v: 1,
       ids: ['a', 'b'],
@@ -551,8 +551,13 @@ describe('xmltv', () => {
     });
     expect(g.nowNext('a', 150)).toEqual([
       { start: 100, end: 200, title: 'A' },
-      { start: 200, end: 300, title: 'B', description: 'd' },
+      { start: 200, end: 300, title: 'B' },
     ]);
+    // A v1 guide (stored before text pages) keeps its descriptions inline.
+    expect(await g.description('a', 200)).toBe('d');
+    expect(await g.description('b', 3800)).toBe('d');
+    expect(await g.description('a', 100)).toBeUndefined();
+    expect(await g.description('a', 150)).toBeUndefined();
     expect(g.nowNext('a', 350)).toEqual([undefined, { start: 400, end: 500, title: 'C' }]);
     expect(g.nowNext('b', 3750)[0]).toMatchObject({ start: 3700, title: 'A' });
     expect(g.window('a', 150, 401).map((p) => p.title)).toEqual(['A', 'B', 'C']);
@@ -562,6 +567,83 @@ describe('xmltv', () => {
     expect(x.nowNext('a', 3750)[0]).toMatchObject({ start: 3700, end: 3800, title: 'A' });
     expect(x.nowNext('b', 7350)[0]).toMatchObject({ start: 7300, title: 'A' });
     expect(x.window('a', 3750, 4001).map((p) => p.start)).toEqual([3700, 3800, 4000]);
+  });
+
+  it('keeps descriptions in text pages, deduped, and reads one page at a time with a small cache', async () => {
+    // Two blocks of 3000 and 1500 programmes, each with one of 300 texts (none every 10th).
+    const texts = new TextPages(7);
+    const desc = (k: number): string => (k % 10 ? `Text ${k % 300} `.repeat(5) : '');
+    const b: GuideData['b'] = [];
+    let k = 0;
+    for (const n of [3000, 1500]) {
+      const st = Array.from({ length: n }, (_x, i) => i * 60);
+      b.push([st, st.map((t) => t + 60), st.map((_t, i) => `P${i}`)]);
+      for (let i = 0; i < n; i++) texts.add(desc(k++));
+    }
+    const pages = texts.done();
+    expect(texts.starts).toEqual([0, 2000, 4000]);
+    expect(pages[0]![1].length).toBeLessThan(300);
+    // The texts are kept once per page: a page of the same 300 texts holds them once.
+    expect(pages[0]![2]).toHaveLength(2000);
+    const reads: number[] = [];
+    const g = new CompactGuide(
+      { v: 2, ids: ['a', 'b'], blocks: [0, 1], shifts: [0, 3600], s: 7, tp: texts.starts, b },
+      0,
+      async (i) => {
+        reads.push(i);
+        return pages[i];
+      },
+    );
+    expect(g.nowNext('a', 30)[0]).toEqual({ start: 0, end: 60, title: 'P0' });
+    expect(await g.description('a', 60)).toBe(desc(1));
+    expect(await g.description('a', 0)).toBeUndefined();
+    expect(await g.description('a', 2999 * 60)).toBe(desc(2999));
+    // Block 1 starts at programme 3000; its channel reads it an hour late.
+    expect(await g.description('b', 3600 + 1001 * 60)).toBe(desc(4001));
+    expect(await g.description('b', 3600 + 999 * 60)).toBe(desc(3999));
+    expect(reads).toEqual([0, 1, 2]);
+    await g.description('a', 120);
+    expect(reads).toEqual([0, 1, 2]);
+    // Not a programme's start, or no such channel: nothing read.
+    expect(await g.description('a', 61)).toBeUndefined();
+    expect(await g.description('zz', 60)).toBeUndefined();
+    expect(reads).toEqual([0, 1, 2]);
+    // Pages of another sync (another stamp) give no text rather than a wrong one.
+    const stale = new CompactGuide(
+      { v: 2, ids: ['a'], blocks: [0], shifts: [0], s: 8, tp: [0], b },
+      0,
+      async () => pages[0],
+    );
+    expect(await stale.description('a', 60)).toBeUndefined();
+  });
+
+  it('keeps at most 4 text pages', async () => {
+    const texts = new TextPages(1);
+    for (let i = 0; i < 6 * 2000; i++) texts.add(`T${i}`);
+    const pages = texts.done();
+    const st = Array.from({ length: 12_000 }, (_x, i) => i * 60);
+    const reads: number[] = [];
+    const g = new CompactGuide(
+      {
+        v: 2,
+        ids: ['a'],
+        blocks: [0],
+        shifts: [0],
+        s: 1,
+        tp: texts.starts,
+        b: [[st, st.map((t) => t + 60), st.map(String)]],
+      },
+      0,
+      async (i): Promise<TextPage | undefined> => {
+        reads.push(i);
+        return pages[i];
+      },
+    );
+    for (const p of [0, 1, 2, 3, 4, 0]) expect(await g.description('a', p * 2000 * 60)).toBe(`T${p * 2000}`);
+    // Page 0 was the oldest when page 4 came: read again.
+    expect(reads).toEqual([0, 1, 2, 3, 4, 0]);
+    await g.description('a', 4 * 2000 * 60 + 60);
+    expect(reads).toHaveLength(6);
   });
 
   it("a source's guide shift: rounded and bounded, applied to the next guide, wiped with the source", async () => {

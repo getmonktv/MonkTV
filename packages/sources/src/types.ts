@@ -129,7 +129,6 @@ export interface Programme {
   start: number;
   end: number;
   title: string;
-  description?: string;
 }
 
 /** A programme found by Guide.search. */
@@ -153,6 +152,9 @@ export interface Guide {
    * are scanned per call (the rest is left out). Throws AbortError when `signal` aborts. Reads the stored guide only.
    */
   search(text: string, from: number, to: number, limit: number, signal: AbortSignal): Promise<GuideHit[]>;
+  /** The description of the channel's programme that starts at `start` (as nowNext and window give it), read from
+   *  storage: the guide keeps none in memory. Undefined when it has none. */
+  description(channelId: string, start: number): Promise<string | undefined>;
 }
 
 /** What the provider counts on an account right now. */

@@ -6,7 +6,8 @@ import { bounded, get } from '../core/http';
 import type { Body } from '../core/http';
 import type { LiveRow } from '../core/library';
 import { abortError, isAbort, pacer } from '../core/util';
-import type { GuideData } from './guide';
+import { TextPages } from './guide';
+import type { GuideData, TextPage } from './guide';
 
 export interface Prog {
   start: number;
@@ -257,12 +258,13 @@ export function dedupe(list: Prog[], from: number): Prog[] {
   return out;
 }
 
-/** Downloads every URL in turn and builds the guide for `live`. Undefined when nothing usable arrived. */
+/** Downloads every URL in turn and builds the guide for `live` and its text pages. Undefined when nothing usable
+ *  arrived. */
 export async function ingestGuide(
   urls: string[],
   live: LiveRow[],
   o: { signal: AbortSignal; scope?: string; now?: number },
-): Promise<GuideData | undefined> {
+): Promise<{ guide: GuideData; texts: TextPage[] } | undefined> {
   const now = o.now ?? Math.floor(Date.now() / 1000);
   // Each guide channel from its own catch-up start (at most 7 days back), else 6 hours back.
   const owned = new Map<string, number>();
@@ -287,7 +289,8 @@ export async function ingestGuide(
     }
   }
   if (!into.size) return undefined;
-  const data: GuideData = { v: 1, ids: [], blocks: [], shifts: [], b: [] };
+  const texts = new TextPages(Date.now());
+  const data: GuideData = { v: 2, ids: [], blocks: [], shifts: [], s: texts.stamp, tp: texts.starts, b: [] };
   const blockOf = new Map<string, number>();
   for (let i = 0; i < live.length; i++) {
     // A list of 300k channels takes long even when they share a few blocks.
@@ -300,17 +303,13 @@ export async function ingestGuide(
       const kept = dedupe(trim(list, now), owned.get(r.epg)!);
       b = data.b.length;
       blockOf.set(r.epg, b);
-      data.b.push([
-        kept.map((p) => p.start),
-        kept.map((p) => p.stop),
-        kept.map((p) => p.title),
-        kept.map((p) => p.desc),
-      ]);
+      data.b.push([kept.map((p) => p.start), kept.map((p) => p.stop), kept.map((p) => p.title)]);
+      for (const p of kept) texts.add(p.desc);
       await tick();
     }
     data.ids.push(r.id);
     data.blocks.push(b);
     data.shifts.push((r.shift || 0) * 60);
   }
-  return data;
+  return { guide: data, texts: texts.done() };
 }

@@ -5,10 +5,10 @@ import { SourceError } from '../types';
 import type { Account, Candidate, Channel, Guide, InUse, Programme, Source, SourceEntry, TitleQuery } from '../types';
 import { comparable, matchRule, tagsOf, wanted } from './match';
 import type { Wanted } from './match';
-import { forget, GUIDE_SHIFT, kvGet, kvGetRows, kvSet, kvSetRows, memo, state } from './store';
+import { forget, GUIDE_SHIFT, kvGet, kvGetPage, kvGetRows, kvSet, kvSetRows, memo, state } from './store';
 import { abortError, childController, isAbort, pacer, raceAbort } from './util';
 import { CompactGuide } from '../xmltv/guide';
-import type { GuideData } from '../xmltv/guide';
+import type { GuideData, TextPage } from '../xmltv/guide';
 
 /** A live channel as stored. `url` is sealed (see core/url seal). */
 export interface LiveRow extends Channel {
@@ -82,9 +82,11 @@ export const loadMovies = (id: string): Promise<MovieRow[] | undefined> =>
 export const loadSeries = (id: string): Promise<SeriesRow[] | undefined> =>
   memo(id, 'series', () => kvGetRows<SeriesRow>(id, 'series'));
 
-/** The guide is stored as a list: its head, then the programmes of each XMLTV channel. */
+/** The guide is stored as a list: its head, then the programmes of each XMLTV channel. Their descriptions are the list
+ *  `guideText`, one TextPage per stored page. */
 type GuideHead = Omit<GuideData, 'b'>;
 type GuideRow = GuideHead | GuideData['b'][number];
+const TEXT = 'guideText';
 
 async function loadGuide(id: string): Promise<GuideData | undefined> {
   const rows = await kvGetRows<GuideRow>(id, 'guide');
@@ -92,7 +94,7 @@ async function loadGuide(id: string): Promise<GuideData | undefined> {
   if (!rows || !Array.isArray(rows)) return rows as GuideData | undefined;
   const head = rows[0] as GuideHead | undefined;
   if (!head) return undefined;
-  return { v: head.v, ids: head.ids, blocks: head.blocks, shifts: head.shifts, b: rows.slice(1) as GuideData['b'] };
+  return { ...head, b: rows.slice(1) as GuideData['b'] };
 }
 
 /** Rows by key (episodes included), built once per sync. */
@@ -231,10 +233,12 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
       if (lists.epg.length) {
         try {
           const { ingestGuide } = await import('../xmltv');
-          const data = await ingestGuide(lists.epg, lists.live, { signal, scope: id });
-          if (data) {
-            const head: GuideHead = { v: data.v, ids: data.ids, blocks: data.blocks, shifts: data.shifts };
-            const rows = ([head] as GuideRow[]).concat(data.b);
+          const got = await ingestGuide(lists.epg, lists.live, { signal, scope: id });
+          if (got) {
+            const { b, ...head } = got.guide;
+            // Texts first: until the guide switches too, its old one finds another stamp on them and shows none.
+            await kvSetRows(id, TEXT, got.texts, signal, () => Infinity);
+            const rows = ([head] as GuideRow[]).concat(b);
             await kvSetRows(id, 'guide', rows, signal, (r) => (Array.isArray(r) ? r[0].length : r.ids.length));
           }
           forget(id, 'guide');
@@ -280,7 +284,9 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     async guide(signal): Promise<Guide | undefined> {
       const data = await ready(() => memo(id, 'guide', () => loadGuide(id)), signal);
       if (!data) return undefined;
-      return memo(id, 'guideObject', async () => new CompactGuide(data, (await guideShift()) * 60));
+      const text = (i: number): Promise<TextPage | undefined> =>
+        kvGetPage<TextPage>(id, TEXT, i).then((rows) => (rows ? rows[0] : undefined));
+      return memo(id, 'guideObject', async () => new CompactGuide(data, (await guideShift()) * 60, text));
     },
     guideShift,
     async setGuideShift(minutes) {

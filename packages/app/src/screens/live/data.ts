@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
-import type { Guide, Source } from '@monktv/sources';
+import type { Guide, Programme, Source } from '@monktv/sources';
 import { useStrings } from '../../i18n';
 import { player } from '../../play';
 import {
@@ -32,6 +32,7 @@ import {
   type SourceLive,
 } from './model';
 import { strings } from './strings';
+import { atRest } from '../../ui';
 
 export interface LiveData {
   sources: readonly SourceLive[];
@@ -281,3 +282,33 @@ export function useNow(): number {
   return useStore(clock, (s) => s.now);
 }
 export const nowSec = (): number => Math.floor(Date.now() / 1000);
+
+/** A programme's description, read from storage once the keys rest (a guide keeps none in memory): it shows shortly
+ *  after the programme is focused or opened, never while a key is held. */
+export function useDescription(
+  guide: Guide | null | undefined,
+  channelId: string | undefined,
+  p: Programme | undefined,
+): string | undefined {
+  const [got, setGot] = useState<{ k: string; v?: string }>();
+  const start = p ? p.start : undefined;
+  const k = guide && channelId !== undefined && start !== undefined ? `${channelId}|${start}` : '';
+  useEffect(() => {
+    if (!guide || channelId === undefined || start === undefined) return undefined;
+    let on = true;
+    const key = `${channelId}|${start}`;
+    const cancel = atRest(() => {
+      guide.description(channelId, start).then(
+        (v) => {
+          if (on) setGot({ k: key, v });
+        },
+        () => undefined,
+      );
+    });
+    return () => {
+      on = false;
+      cancel();
+    };
+  }, [guide, channelId, start]);
+  return got && got.k === k ? got.v : undefined;
+}

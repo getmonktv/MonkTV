@@ -66,6 +66,7 @@ function guideOf(map: Record<string, Programme[]>): Guide & { calls: number } {
       return (map[id] ?? []).filter((p) => p.end > from && p.start < to);
     },
     search: async () => [],
+    description: async () => undefined,
   };
   return g;
 }

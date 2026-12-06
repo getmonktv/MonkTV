@@ -73,7 +73,7 @@ import {
   useTo,
 } from '../../ui';
 import { createSearchRunner, programmeQuery, searchProgrammes } from '../search/model';
-import { nowSec, playsAlready, startLive, useGuides, useLive, useNow } from '../live/data';
+import { nowSec, playsAlready, startLive, useDescription, useGuides, useLive, useNow } from '../live/data';
 import {
   GLIDE_STOP,
   atHour,
@@ -1190,6 +1190,7 @@ function Band({
   const p = progs && progs.length ? progs[programmeAt(progs, time)] : undefined;
   const on = !!p && p.start <= time && p.end > time ? p : timeStr ? p : undefined;
   const live = !!on && on.start <= now && on.end > now;
+  const description = useDescription(g, row?.channel.id, on);
   const item = preview.item;
   const plate = !preview.video || preview.working;
   const pvLeft = box.left - x0;
@@ -1312,9 +1313,9 @@ function Band({
               <Progress value={progressOf(on, now)} height={Math.max(3, u.px(6))} />
             </View>
           ) : null}
-          {on?.description ? (
-            <Text variant="body" numberOfLines={3} style={{ marginTop: u.px(10) }}>
-              {on.description}
+          {on && description ? (
+            <Text variant="body" numberOfLines={3} style={{ marginTop: u.px(10) }} testID="tv-description">
+              {description}
             </Text>
           ) : null}
         </View>

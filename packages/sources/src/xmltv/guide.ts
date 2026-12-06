@@ -1,17 +1,80 @@
 // The stored guide: compact JSON (one block of parallel arrays per XMLTV channel), loaded with one JSON value and
 // searched by binary search. No parser is needed to read it. Title search builds a small index on its first use.
+// Descriptions are not in it: they are stored apart in text pages (TextPage), and `description()` reads the one page
+// that holds a programme's, keeping the last few pages read.
 import { foldText, isAbort, pacer } from '../core/util';
 import type { Guide, GuideHit, Programme } from '../types';
 
+/** Per XMLTV channel: starts and ends (epoch seconds, sorted, not overlapping), titles; a v1 guide also descriptions
+ *  ('' = none). */
+export type GuideBlock = [number[], number[], string[], string[]?];
+
 export interface GuideData {
-  v: 1;
+  /** 1: descriptions inside the blocks (stored before text pages; read until the next sync replaces it). 2: in text
+   *  pages. */
+  v: 1 | 2;
   /** Channel ids, with their block and guide shift (seconds) at the same index. */
   ids: string[];
   blocks: number[];
   shifts: number[];
-  /** Per XMLTV channel: starts and ends (epoch seconds, sorted, not overlapping), titles, descriptions ('' = none). */
-  b: Array<[number[], number[], string[], string[]]>;
+  /** v2: the stamp its text pages carry, and the first programme of each page (programmes counted block by block). */
+  s?: number;
+  tp?: number[];
+  b: GuideBlock[];
 }
+
+/** The descriptions of the programmes from one `GuideData.tp` start to the next: the guide's stamp, the page's distinct
+ *  texts, and per programme 0 (none) or 1 + the index of its text (empty when the page has no text at all). */
+export type TextPage = [s: number, texts: string[], ix: number[]];
+
+/** Text pages hold about this many characters of distinct text, or this many programmes. */
+const PAGE_CHARS = 32_000;
+const PAGE_ROWS = 2000;
+
+/** Builds the text pages, one programme at a time in guide order. */
+export class TextPages {
+  readonly starts: number[] = [];
+  readonly pages: TextPage[] = [];
+  private n = 0;
+  private chars = 0;
+  private seen = new Map<string, number>();
+  private cur?: TextPage;
+
+  constructor(readonly stamp: number) {}
+
+  add(desc: string): void {
+    let c = this.cur;
+    if (!c || this.chars >= PAGE_CHARS || c[2].length >= PAGE_ROWS) {
+      this.end();
+      this.cur = c = [this.stamp, [], []];
+      this.pages.push(c);
+      this.starts.push(this.n);
+      this.seen.clear();
+      this.chars = 0;
+    }
+    this.n++;
+    let k = desc ? this.seen.get(desc) : 0;
+    if (k === undefined) {
+      k = c[1].push(desc);
+      this.seen.set(desc, k);
+      this.chars += desc.length;
+    }
+    c[2].push(k);
+  }
+
+  /** The pages, once every programme was added. */
+  done(): TextPage[] {
+    this.end();
+    return this.pages;
+  }
+
+  private end(): void {
+    if (this.cur && !this.cur[1].length) this.cur[2] = [];
+  }
+}
+
+/** Text pages kept by one guide. */
+const KEEP = 4;
 
 /** Programmes one search looks at, at most: a huge guide is searched in part rather than slowly. */
 export const SEARCH_CAP = 300_000;
@@ -35,26 +98,70 @@ export class CompactGuide implements Guide {
   private readonly at = new Map<string, number>();
   private index?: Promise<TitleIndex>;
   private groups?: Group[];
+  /** v2: the first programme of each block, counted block by block. */
+  private firsts?: Int32Array;
+  private readonly pages = new Map<number, Promise<TextPage | undefined>>();
 
-  /** `extra`: seconds added to every channel's shift (the user's guide shift). */
+  /** `extra`: seconds added to every channel's shift (the user's guide shift). `text` reads a text page. */
   constructor(
     private readonly data: GuideData,
     private readonly extra = 0,
+    private readonly text?: (page: number) => Promise<TextPage | undefined>,
   ) {
     data.ids.forEach((id, i) => this.at.set(id, i));
   }
 
-  private block(channelId: string): { b: GuideData['b'][number]; shift: number } | undefined {
+  private block(channelId: string): { b: GuideBlock; k: number; shift: number } | undefined {
     const i = this.at.get(channelId);
     if (i === undefined) return undefined;
-    const b = this.data.b[this.data.blocks[i]!];
-    return b ? { b, shift: (this.data.shifts[i] || 0) + this.extra } : undefined;
+    const k = this.data.blocks[i]!;
+    const b = this.data.b[k];
+    return b ? { b, k, shift: (this.data.shifts[i] || 0) + this.extra } : undefined;
   }
 
-  private programme(b: GuideData['b'][number], i: number, shift: number): Programme {
-    const p: Programme = { start: b[0][i]! + shift, end: b[1][i]! + shift, title: b[2][i]! };
-    if (b[3][i]) p.description = b[3][i];
-    return p;
+  private programme(b: GuideBlock, i: number, shift: number): Programme {
+    return { start: b[0][i]! + shift, end: b[1][i]! + shift, title: b[2][i]! };
+  }
+
+  async description(channelId: string, start: number): Promise<string | undefined> {
+    const x = this.block(channelId);
+    if (!x) return undefined;
+    const t = start - x.shift;
+    const i = CompactGuide.after(x.b[1], t);
+    if (x.b[0][i] !== t) return undefined;
+    if (x.b[3]) return x.b[3][i] || undefined;
+    const tp = this.data.tp;
+    if (!tp || !tp.length || !this.text) return undefined;
+    if (!this.firsts) {
+      const f = new Int32Array(this.data.b.length);
+      for (let k = 1; k < f.length; k++) f[k] = f[k - 1]! + this.data.b[k - 1]![0].length;
+      this.firsts = f;
+    }
+    const n = this.firsts[x.k]! + i;
+    // The last page that starts at or before programme n.
+    let lo = 0,
+      hi = tp.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (tp[mid]! <= n) lo = mid + 1;
+      else hi = mid;
+    }
+    const at = lo - 1;
+    let p = this.pages.get(at);
+    if (p) this.pages.delete(at);
+    else {
+      p = this.text(at).then(undefined, () => undefined);
+      p.then((v) => {
+        if (!v) this.pages.delete(at);
+      });
+    }
+    this.pages.set(at, p);
+    if (this.pages.size > KEEP) this.pages.delete(this.pages.keys().next().value!);
+    const page = await p;
+    // A page of another sync (this guide was replaced meanwhile): no text rather than a wrong one.
+    if (!page || page[0] !== this.data.s) return undefined;
+    const ix = page[2][n - tp[at]!];
+    return ix ? page[1][ix - 1] : undefined;
   }
 
   /** Index of the first programme that ends after `t`. */

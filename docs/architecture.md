@@ -71,7 +71,10 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   that may be a stream. Each source syncs every 24 h (a failure after 1 h); at start one that synced before waits 6 min
   (as ARVIO), so stored lists show and the start stays light. Sync runs in-thread with streaming parsers that yield,
   only while nothing plays: bodies in chunks of at most 16 KB, JSON lists cut into items for the native `JSON.parse`,
-  lists and guide stored in pages of ~1000 rows (`kvSetRows`) into the slot not in use, switched last.
+  lists and guide stored in pages of ~1000 rows (`kvSetRows`) into the slot not in use, switched last. The guide in
+  memory holds times and titles only: descriptions are text pages apart (`guideText`, ~32k characters each, a text
+  once per page), and `Guide.description` reads the one page a programme needs (4 kept), once the keys rest. A guide
+  stored before them keeps its descriptions inline until the next sync.
 - **Play walk**: `findAll` gives candidates grouped by source in user order. Play tries sure, supported candidates in
   order: `not-found` or `unsupported` → next candidate, `network` → next source, `refused`, `busy`, `in-use`,
   `offline` → stop and tell the user. Never "not found" for a source that could not search; say which. A candidate is

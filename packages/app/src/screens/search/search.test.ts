@@ -166,6 +166,7 @@ describe('programme search', () => {
   const guide = (hits: GuideHit[], asked: string[] = []): Guide => ({
     nowNext: () => [undefined, undefined],
     window: () => [],
+    description: async () => undefined,
     search: async (text, from, to) => {
       asked.push(`${text}|${from}|${to}`);
       return hits;

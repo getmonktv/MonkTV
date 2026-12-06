@@ -93,6 +93,14 @@ export async function kvGetRows<T>(id: string, name: string): Promise<T[] | unde
   }
 }
 
+/** The rows of page `i` alone of a list stored by kvSetRows (a weight of Infinity stores each row as its own page);
+ *  undefined when there is none. */
+export async function kvGetPage<T>(id: string, name: string, i: number): Promise<T[] | undefined> {
+  const p = await platform.kv.get<Pages>(pagesKey(id, name));
+  if (!p || p.n === undefined || i >= p.n) return undefined;
+  return platform.kv.get<T[]>(pageKey(id, name, p.g, i));
+}
+
 /** Stores a list page by page with yields between; `weight` sizes a row that is bigger than most (one with many
  *  programmes or episodes). The new pages go to the slot not in use and the list switches to them only once all are
  *  written, so a write that is aborted or fails keeps the previous list whole; the list is stored twice until then.

@@ -26,7 +26,7 @@ import {
   type Ui,
 } from '../../ui';
 import { dayStart, days, kept, nearDay, programmeAt } from './grid';
-import { useNow } from './data';
+import { useDescription, useNow } from './data';
 import type { LiveRow } from './model';
 import { LineBar, LogoPlate, toggleFavourite } from './parts';
 import { strings, type LiveStrings } from './strings';
@@ -305,6 +305,7 @@ function Panel({
   onAct(): void;
 }): ReactElement | null {
   const s = sz(u);
+  const description = useDescription(guide, row.channel.id, p);
   const box = {
     padding: s.gap,
     borderRadius: u.radius.panel,
@@ -360,9 +361,9 @@ function Panel({
           {p.title}
         </Text>
       ) : null}
-      {p?.description ? (
+      {p && description ? (
         <Text variant="body" tone="ash" numberOfLines={4} style={{ marginTop: u.stacked ? 4 : u.px(8) }}>
-          {p.description}
+          {description}
         </Text>
       ) : null}
       {past && !keep ? (
