@@ -5,6 +5,7 @@ import type { PhoneInput, Platform } from './types';
 import { domPlatform, lookFromQuery, wakeLock } from './dom';
 import { WEB_KEYS } from './dom/keys-web';
 import { speech } from './dom/speech';
+import { pickPhoto } from './dom/photo';
 import { domRoot } from './dom/ui';
 import { useDragX, useDragY, useGestures } from './gestures';
 
@@ -57,6 +58,7 @@ const dom = domPlatform({
   fullscreen: true,
   historyBack: true,
   speech,
+  pickPhoto,
   // Touch screens only: with a mouse, a click shows or hides the HUD at once and nothing else.
   ...(touch ? { useGestures, useDragX, useDragY } : {}),
 });

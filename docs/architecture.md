@@ -13,8 +13,8 @@ packages/sources   One Source interface: Xtream, M3U, Stalker, Jellyfin, Stremio
 packages/catalog   Public catalogs: TMDB (bundled key, user override) or Cinemeta; user rows (TMDB, MDBList links);
                    skip segments (IntroDB, AniSkip through ARM); IMDb ratings.
 packages/platform  Keys, lifecycle, network, storage (kv + secrets), fetch, locale, speech, images, the device's
-                   `look` and chrome, the animation kit, haptics, brightness, launcher row, phone input. One entry per
-                   target.
+                   `look` and chrome, the animation kit, haptics, brightness, launcher row, phone input, photo picker. One
+                   entry per target.
 ```
 
 Each package's `src/types.ts` is its contract. Packages are consumed as TypeScript source (no prebuild).

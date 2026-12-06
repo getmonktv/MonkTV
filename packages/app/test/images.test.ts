@@ -10,7 +10,7 @@ vi.mock('../src/platform', () => ({
   animation: { on: false },
   Picture: (p: PictureProps) => {
     useEffect(() => {
-      drawn.push(p.uri);
+      drawn.push(String(p.uri));
       p.onError?.();
     }, [p.uri]);
     return null;

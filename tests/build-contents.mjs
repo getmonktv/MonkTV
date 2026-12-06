@@ -13,6 +13,8 @@ const WAKE_LOCK = ['Wake Lock', /wakeLock/];
 // YouTube's player for trailers: the builds served over http(s) (web, VIDAA). Tizen, webOS and the desktop run from
 // file://, which YouTube refuses.
 const YOUTUBE = ['YouTube driver', /iframe_api|youtube-nocookie/];
+// A profile's photo from the system's file dialog: browsers and the desktop; TVs have none.
+const FILE_PHOTO = ['photo file dialog', /accept=["`]image\/\*["`]/];
 const MARK = {
   tizen: [
     ['tizen.tvinputdevice', /tvinputdevice/],
@@ -26,13 +28,16 @@ const MARK = {
   vidaa: [['VIDAA exit', /Hisense_Exit/], YOUTUBE],
   // Only the web build has voice search (TVs hide the microphone) and takes the player's touch gestures
   // (react-native-web's PanResponder: nothing else on the DOM uses it).
-  web: [WAKE_LOCK, YOUTUBE, ['Web Speech API', /webkitSpeechRecognition/], ['player gestures', /onPanResponderGrant/]],
+  web: [
+    WAKE_LOCK,
+    YOUTUBE,
+    FILE_PHOTO,
+    ['Web Speech API', /webkitSpeechRecognition/],
+    ['player gestures', /onPanResponderGrant/],
+  ],
   // The desktop app (apps/desktop): mpv in the Qt shell, reached over its web channel, and gamepads. It keeps the
   // screen on with Wake Lock as browsers do, and carries no browser engine (hls.js, mpegts.js).
-  desktop: [
-    ['desktop shell player', /__monktvShell/],
-    ['gamepad keys', /gamepadconnected/],
-  ],
+  desktop: [['desktop shell player', /__monktvShell/], ['gamepad keys', /gamepadconnected/], FILE_PHOTO],
 };
 const WEB_ENGINES = [
   ['hls.js', /hlsjs|Hls\.isSupported|enableWorker/],
@@ -62,6 +67,8 @@ const LAUNCHER = [['launcher Watch Next', /monktv:\/\/title\//]];
 const GESTURES = [['expo-brightness', /ExpoBrightness/]];
 // Haptics (platform.haptic): phones and tablets only, as the gestures.
 const HAPTICS = [['expo-haptics', /ExpoHaptics/]];
+// A profile's photo from the system's picker: phones, tablets and Android TV (tvOS has no photo library).
+const PHOTO = [['expo-image-picker', /ExponentImagePicker/]];
 const NATIVE_ONLY = [
   ...PHONE_INPUT,
   ...NATIVE_MARK,
@@ -69,6 +76,7 @@ const NATIVE_ONLY = [
   ...LAUNCHER,
   ...GESTURES,
   ...HAPTICS,
+  ...PHOTO,
   ['expo-video', /ExpoVideo/],
   ['Animated (native kit)', /createAnimatedComponent|useNativeDriver/],
   ['expo-glass-effect', /ExpoGlassEffect/],
@@ -126,7 +134,7 @@ for (const t of Object.keys(MARK)) {
 
 // The native bundles (apps/native: pnpm native:export): no web engines, no DOM storage, no TV web APIs. Every one
 // carries the trailer extraction and none the WebView (only store builds have it); Apple TV's trailers play in
-// expo-video. Only phones and tablets carry the player's gestures and haptics. Only Android TV types forms on a phone
+// expo-video and it has no photo picker. Only phones and tablets carry the player's gestures and haptics. Only Android TV types forms on a phone
 // and publishes to the launcher's Watch Next row.
 const NATIVE_DIST = resolve(root, 'apps/native/dist');
 const NATIVE_DENY = [
@@ -164,7 +172,11 @@ if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
     const tvos = name === 'tvos';
     const own = [
       ...(tvos ? NATIVE_MARK.filter((m) => !SPEECH.includes(m)) : NATIVE_MARK),
-      ...(tv ? [...PHONE_INPUT, ...LAUNCHER, ...EXTRACT] : tvos ? EXTRACT : [...EXTRACT, ...GESTURES, ...HAPTICS]),
+      ...(tv
+        ? [...PHONE_INPUT, ...LAUNCHER, ...EXTRACT, ...PHOTO]
+        : tvos
+          ? EXTRACT
+          : [...EXTRACT, ...GESTURES, ...HAPTICS, ...PHOTO]),
       ...(name === 'ios' ? APPLE : tvos ? APPLE.filter(([l]) => l === 'expo-video') : []),
     ];
     const deny = [
@@ -173,7 +185,7 @@ if (existsSync(resolve(NATIVE_DIST, '_expo'))) {
       ...WEBVIEW,
       ...(tv || tvos ? [...GESTURES, ...HAPTICS] : []),
       ...(tv ? [] : [...PHONE_INPUT, ...LAUNCHER]),
-      ...(tvos ? SPEECH : []),
+      ...(tvos ? [...SPEECH, ...PHOTO] : []),
     ];
     const errs = [];
     let all = '';

@@ -32,13 +32,16 @@ function withAndroidExcludes(config) {
 }
 
 // Apple TV links no Liquid Glass (TV builds show none), nor what tvOS lacks: brightness, screen orientation, the Speech
-// framework, haptics (autolinking would skip these four with a warning). It plays trailers in expo-video, as iPhones do.
+// framework, haptics, a photo library (autolinking would skip these with a warning; the image manipulator only serves
+// the picker). It plays trailers in expo-video, as iPhones do.
 const APPLE_TV_EXCLUDES = [
   'expo-glass-effect',
   'expo-brightness',
   'expo-screen-orientation',
   'expo-speech-recognition',
   'expo-haptics',
+  'expo-image-picker',
+  'expo-image-manipulator',
 ];
 function withAppleTVExcludes(config) {
   if (!tv) return config;
@@ -179,6 +182,17 @@ module.exports = {
           useExoplayerDash: true,
           useExoplayerHls: true,
         },
+      },
+    ],
+    // A profile's photo (packages/platform/src/native/photo.ts): the system's photo picker, which needs no permission on
+    // Android 13+ (older ones get the backported picker). No camera: CAMERA would also make Google Play ask TVs for one.
+    // The microphone string is voice search's (below), whichever plugin writes it.
+    [
+      'expo-image-picker',
+      {
+        photosPermission: 'MonkTV opens your photos only for the profile picture you choose.',
+        cameraPermission: false,
+        microphonePermission: 'MonkTV listens to the microphone only while you search by voice.',
       },
     ],
     // Voice search in Search (packages/platform/src/native/speech.ts): the iOS usage strings, Android's RECORD_AUDIO

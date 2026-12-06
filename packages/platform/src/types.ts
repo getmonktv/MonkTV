@@ -21,8 +21,9 @@ export interface GradientProps {
 export type GradientComponent = (props: GradientProps) => ReactNode;
 
 export interface PictureProps {
-  /** http(s) URL of catalog art or a channel logo. Never a stream. */
-  uri: string;
+  /** http(s) URL of catalog art or a channel logo, a data URL (a profile's photo), or an image of the build (an
+   *  import's value: a URL on the DOM, Metro's asset id on native). Never a stream. */
+  uri: string | number;
   width: number;
   height: number;
   fit: 'cover' | 'contain';
@@ -485,6 +486,11 @@ export interface Platform {
   /** Phones and tablets (native): the system's haptics (iOS's feedback generators, Android's view feedback), off where
    *  the user turned them off in the system. Undefined on the DOM and in TV builds. */
   readonly haptic?: (kind: Haptic) => void;
+  /** The device's photos (phones, tablets, Android TV, browsers, desktop): the one the user picks, cut to its centre
+   *  square and made at most `side` px (`squareCrop`), as a JPEG data URL; undefined when the user cancels. Rejects
+   *  where the system has no picker (an Android TV without one). Undefined in builds that have none (Apple TV, Tizen,
+   *  webOS, VIDAA, Vega). */
+  readonly pickPhoto?: (side: number) => Promise<string | undefined>;
   /** Phones and tablets (native): the screen's brightness. Undefined on the DOM and in TV builds. */
   readonly brightness?: Brightness;
   /** The first screen is ready: the launch screen goes (native: it fades out; DOM: #splash fades 200 ms when

@@ -18,6 +18,7 @@ researching again. Platforms are picked by `platform.look` and the chrome idioms
 | Safe area | Insets | Edge-to-edge + insets | 60 pt top/bottom, 80 pt sides | 48 × 27 dp (5 %) | Central 90 % | ≥ 20 px inside each edge | Window width breakpoints 640 / 1008 |
 | Text min | Body 17 pt (min 11) | 48 dp targets | Body 29 pt (min 23) | M3 TV scale | Body ≥ 14 sp | ≥ 20 px at 1080p, body 24–28 | — |
 | Typing | System keyboard | System keyboard | System keyboard (Continuity) | System IME + voice | System keyboard | IME; keep ⅓ of the screen free below the field | — |
+| Profile photo | Photos picker, then the system's square crop | System photo picker, then a square crop | None: no photo library (says so; avatars) | System picker where the TV has one, centre square, no editor (as ARVIO); none → says so | None (says so) | None: no file dialog (says so) | File dialog, centre square |
 
 The sections below give each ecosystem's rules and what MonkTV must do there.
 

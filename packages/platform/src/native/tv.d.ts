@@ -3,3 +3,4 @@ import type { Launcher, PhoneInput, Speech } from '../types';
 export declare const launcher: Launcher | undefined;
 export declare const phoneInput: PhoneInput | undefined;
 export declare const speech: Speech | undefined;
+export declare const pickPhoto: ((side: number) => Promise<string | undefined>) | undefined;

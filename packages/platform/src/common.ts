@@ -193,3 +193,19 @@ export function memorySecrets(): SecretStore {
     },
   };
 }
+
+/** The centre square of a `width` × `height` image (`x`, `y`, `size`) and the side it is drawn at: `side`, or the
+ *  square's own when smaller (never enlarged). */
+export function squareCrop(
+  width: number,
+  height: number,
+  side: number,
+): { x: number; y: number; size: number; out: number } {
+  const size = Math.max(1, Math.floor(Math.min(width, height)));
+  return {
+    x: Math.max(0, Math.floor((width - size) / 2)),
+    y: Math.max(0, Math.floor((height - size) / 2)),
+    size,
+    out: Math.max(1, Math.min(Math.round(side), size)),
+  };
+}

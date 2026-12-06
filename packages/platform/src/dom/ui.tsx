@@ -83,7 +83,10 @@ const imgStyle = (p: PictureProps) =>
 
 /** One <img> with async decode, faded in only when this page has not loaded the URL yet. No crossorigin: TV builds run
  *  from file://, and the prefetch below must share the cache entry. */
-export const Picture: PictureComponent = memo(function Picture(p: PictureProps): ReactNode {
+export const Picture: PictureComponent = memo(function Picture(props: PictureProps): ReactNode {
+  // An image of the build is a URL here (Vite's import).
+  const p =
+    typeof props.uri === 'string' ? (props as PictureProps & { uri: string }) : { ...props, uri: String(props.uri) };
   if (p.crossfade) return <Crossfade {...p} />;
   const hidden = p.fade && !loaded.has(p.uri);
   return (
@@ -111,7 +114,7 @@ export const Picture: PictureComponent = memo(function Picture(p: PictureProps):
 
 /** The last image that was fully shown stays under a new one until the new one has loaded and faded in (or at once
  *  without `fade`). Two images at most. */
-function Crossfade(p: PictureProps): ReactNode {
+function Crossfade(p: PictureProps & { uri: string }): ReactNode {
   const [base, setBase] = useState<string | undefined>(() => (loaded.has(p.uri) ? p.uri : undefined));
   const fresh = base !== p.uri;
   const shown = (): void => setBase(p.uri);

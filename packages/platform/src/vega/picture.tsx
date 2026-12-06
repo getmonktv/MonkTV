@@ -28,7 +28,7 @@ export const Gradient: GradientComponent = function Gradient(props: GradientProp
 export const Picture: PictureComponent = memo(function Picture(p: PictureProps): ReactNode {
   return (
     <Image
-      source={{ uri: p.uri }}
+      source={typeof p.uri === 'number' ? p.uri : { uri: p.uri }}
       style={{ width: p.width, height: p.height }}
       resizeMode={p.fit}
       onLoad={() => {
@@ -42,8 +42,8 @@ export const Picture: PictureComponent = memo(function Picture(p: PictureProps):
 
 const asked = new Set<string>();
 /** Loaded by a Picture or prefetched in this session: in the image cache's memory. */
-const seen = new Set<string>();
-const see = (u: string): void => {
+const seen = new Set<string | number>();
+const see = (u: string | number): void => {
   if (seen.size > 2000) seen.clear();
   seen.add(u);
 };

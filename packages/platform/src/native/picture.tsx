@@ -56,7 +56,7 @@ export const Picture: PictureComponent = memo(function Picture(p: PictureProps):
       allowDownscaling={RN.OS !== 'ios'}
       // Cards keep their slot when a row's items change: the old poster must not show while the new one loads. A
       // crossfade keeps it on purpose, until the new one dissolves in.
-      {...(p.crossfade ? {} : { recyclingKey: p.uri })}
+      {...(p.crossfade ? {} : { recyclingKey: String(p.uri) })}
       priority={p.priority ?? 'normal'}
       transition={p.fade ? (p.crossfade ? (shown.current ? CROSSFADE : FIRST) : FADE) : null}
       onLoad={() => {
@@ -71,8 +71,8 @@ export const Picture: PictureComponent = memo(function Picture(p: PictureProps):
 
 const asked = new Set<string>();
 /** Loaded by a Picture or prefetched in this session: in the image cache's memory. */
-const seen = new Set<string>();
-const see = (u: string): void => {
+const seen = new Set<string | number>();
+const see = (u: string | number): void => {
   if (seen.size > 2000) seen.clear();
   seen.add(u);
 };

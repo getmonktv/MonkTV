@@ -4,6 +4,7 @@ import type { Platform } from './types';
 import { domPlatform, wakeLock } from './dom';
 import { gamepadKeys } from './dom/gamepad';
 import { WEB_KEYS } from './dom/keys-web';
+import { pickPhoto } from './dom/photo';
 import { domRoot } from './dom/ui';
 
 const dom = domPlatform({
@@ -18,6 +19,7 @@ const dom = domPlatform({
   },
   fullscreen: true,
   clearPage: true,
+  pickPhoto,
 });
 
 export const platform = dom.platform satisfies Platform;

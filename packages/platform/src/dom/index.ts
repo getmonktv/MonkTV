@@ -27,6 +27,8 @@ export interface DomTarget {
   look?: Look;
   /** Speech to text (the web's `dom/speech`); TVs have none. */
   speech?: Speech | undefined;
+  /** The system's file dialog (`dom/photo`): browsers and the desktop; TVs have none. */
+  pickPhoto?: Platform['pickPhoto'];
   /** The dev server's stand-in for the browser tests (web.ts); no DOM build has one. */
   phoneInput?: PhoneInput;
   /** Browsers only: TVs carry no gesture code. */
@@ -261,6 +263,7 @@ export function domPlatform(t: DomTarget) {
     setAppearance: (a: Appearance) => setAppearance(a, t.clearPage),
     ...(t.isTV ? {} : { systemScheme: systemScheme() }),
     ...(t.speech ? { speech: t.speech } : {}),
+    ...(t.pickPhoto ? { pickPhoto: t.pickPhoto } : {}),
     ready,
     useGestures: t.useGestures,
     useDragX: t.useDragX,
