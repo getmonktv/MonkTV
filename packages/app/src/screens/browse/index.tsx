@@ -29,6 +29,7 @@ import {
   Row,
   Text,
   atRest,
+  focusScrolls,
   getCurrentFocusKey,
   keyRest,
   motion,
@@ -295,10 +296,12 @@ function Rows({ params, saved, save }: ScreenProps<Params, RowsSaved>): ReactEle
   const onFocusItem = useCallback(
     (rowId: string, pos: number) => {
       place.current = { row: rowId, pos };
+      // Only where a focus may move the page (a TV, a key): on a phone the first row could take the first focus before
+      // the hero is known, and the page would scroll under it.
       if (rowNow.current !== rowId || !followed.current) {
         rowNow.current = rowId;
         setFocusedRow(rowId);
-        followNow.current(rowId, true);
+        if (focusScrolls()) followNow.current(rowId, true);
       }
       const title = titleAtNow.current(rowId, pos);
       if (title) rest(title);

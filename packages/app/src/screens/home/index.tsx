@@ -45,6 +45,7 @@ import {
   cardSize,
   doesFocusableExist,
   Text,
+  focusScrolls,
   getCurrentFocusKey,
   motion,
   rowHeight,
@@ -651,11 +652,11 @@ export default function Home({ saved, save, top }: ScreenProps<Params, HomeSaved
   const onFocusItem = useCallback(
     (rowId: string, pos: number) => {
       place.current = { row: rowId, pos };
-      // Scroll once per row change.
+      // Scroll once per row change, only where a focus may move the page (a TV, a key): a finger scrolls by itself.
       if (rowNow.current !== rowId || !followed.current) {
         rowNow.current = rowId;
         setFocusedRow(rowId);
-        followNow.current(rowId, true);
+        if (focusScrolls()) followNow.current(rowId, true);
       }
       const title = titleAt(rowId, pos);
       if (title) rest(title);
