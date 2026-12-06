@@ -105,7 +105,8 @@ microphone key opens Google's assistant, not the app.
 - TV builds target Chromium 68 from `file://`: classic scripts, no `crossorigin`, workers may not start. es-check covers
   syntax only: feature-detect missing APIs by hand, and run `scripts/old-engines.mjs` (a missing DOM method fails
   silently: react-native-web skips the measure, Legend List the scroll).
-- Onest is a variable font declared `woff2-variations`, which Chromium reads from 62: webOS 3 and 4 draw the system font.
+- Chromium reads a variable font (`woff2-variations`) from 62, and 38 skips woff2: TVs ship Onest's static woff2 and
+  woff (`apps/web/src/onest-tv.css`). In the 38, 53 and 68 snapshots every weight draws in Onest; never seen on a TV.
 - Fire TV ignores the Android TV launcher banner; its store listing sets one.
 
 **Sources and catalogs**

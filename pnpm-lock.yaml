@@ -348,6 +348,9 @@ importers:
       '@fontsource-variable/onest':
         specifier: 5.3.1
         version: 5.3.1
+      '@fontsource/onest':
+        specifier: 5.3.1
+        version: 5.3.1
       '@monktv/app':
         specifier: workspace:0.1.0
         version: link:../../packages/app
@@ -1891,6 +1894,9 @@ packages:
 
   '@fontsource-variable/onest@5.3.1':
     resolution: {integrity: sha512-xaaw6G4HDB2/RczsWLD/2bnib4ykmQlTlBUN3GOEOiyErilZukQWVJG95h9zwAy0i8KY+QzDa+COPfqhI72Acw==}
+
+  '@fontsource/onest@5.3.1':
+    resolution: {integrity: sha512-2uA9HUzQHBB8H7T2R6inmrnqPofB6+svATHM/huIG640duJr4rm+uanmAIheTTlbZvRC0ujMtf2T4U4RX51oEQ==}
 
   '@hapi/hoek@9.3.0':
     resolution: {integrity: sha512-/c6rf4UJlmHlC9b5BaNvzAcFv7HZ2QHaV0D4/HNlBdvFnvQq8RI4kYdhyPCl7Xj+oWvTWQ8ujhqS53LIgAe6KQ==}
@@ -7452,6 +7458,8 @@ snapshots:
       js-yaml: 4.3.2
 
   '@fontsource-variable/onest@5.3.1': {}
+
+  '@fontsource/onest@5.3.1': {}
 
   '@hapi/hoek@9.3.0': {}
 

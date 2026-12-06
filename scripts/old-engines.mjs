@@ -67,6 +67,7 @@ const TYPES = {
   '.webp': 'image/webp',
   '.json': 'application/json',
   '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
 };
 const listen = (srv) => new Promise((r) => srv.listen(0, () => r(srv.address().port)));
 const statics = (dir) =>

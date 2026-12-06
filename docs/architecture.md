@@ -303,7 +303,9 @@ box), `screens/<id>/`. A piece two screens need lives in `ui/`.
   http://) lacks Web Locks, Wake Lock, `crypto.subtle`, `randomUUID`, `AbortSignal.any/timeout`: feature-detect.
   webOS 3 and 4 (Chromium 38, 53) also lack `Element.scrollTo`/`scrollBy` with options, `Node.isConnected` and
   `getRootNode`, without which react-native-web never measures (no page follows the focus) and Legend List neither
-  scrolls nor finds its focus: `platform/src/webos.ts` adds them.
+  scrolls nor finds its focus: `platform/src/webos.ts` adds them. Onest by build (`#font`, apps/web `imports`): web
+  and desktop load its variable font (Chromium 62+); TVs load `src/onest-tv.css`, static 400–800 in Latin and Latin
+  Extended, woff2 then woff (Chromium 38 skips woff2).
   Tizen and webOS run from `file://` (classic scripts, no `crossorigin`); Tizen loads `$WEBAPIS/webapis/webapis.js`.
   VIDAA has no packaged apps: `dist/vidaa` is served over http:// on the user's network, never by us. Packages:
   `pnpm --filter @monktv/web package:tizen <out.wgt>` and `package:webos <out.ipk>`.
