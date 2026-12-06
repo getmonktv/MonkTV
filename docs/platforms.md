@@ -312,6 +312,7 @@ M3 component rules come from Material 3. Its pages did not render for the resear
 - **Keyboard.** Full width and a third of the height: keep a third of the screen free below each field. It cannot be turned off. [virtual keyboard](https://webostv.developer.lge.com/develop/guides/virtual-keyboard)
 - **Theme.** Dark by default. [color](https://webostv.developer.lge.com/develop/guides/color)
 - **Chromium by version.** webOS 3 (2016–17) 38, webOS 4 (2018–19) 53, webOS 5 (2020) 68, webOS 6 (2021) 79, webOS 22 87, webOS 23 94, webOS 24 108, webOS 25 120, webOS 26 132. [web engine](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine)
+- **`play()` returns nothing before Chromium 50** (webOS 3 and 4; seen on a webOS 3 TV): never chain `.catch` on it.
 
 ### Hisense VIDAA
 No official documentation could be read; the store takes only partners' hosted HTTPS apps. The notes below come from community ports and are unverified ([stremio-vidaa-tv](https://github.com/NoobyGains/stremio-vidaa-tv), [vidaa-edge](https://github.com/weinzii/vidaa-edge)).

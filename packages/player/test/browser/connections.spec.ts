@@ -542,6 +542,28 @@ for (const [name, refuse] of [
   });
 }
 
+test('an engine whose play() returns nothing (Chromium before 50: webOS 3 and 4) opens and plays a film', async ({
+  page,
+}) => {
+  test.skip(webkit(), 'WebKit plays no progressive file: its <video> overlaps range requests');
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      void play.call(this).catch(() => undefined);
+      return undefined as unknown as Promise<void>;
+    };
+  });
+  await harness(page);
+  mock.reset();
+  const r = await result(page, await open(page, `${mock.url}/movie/u1/${PASS}/${vod}.mp4`, 'mp4', false));
+  expect(r).toEqual({ ok: true });
+  await page.waitForFunction(() => (window as any).H.playback.state().status === 'playing', undefined, {
+    timeout: 15_000,
+  });
+  await page.evaluate(() => (window as any).H.playback.close());
+  expect(mock.stats().maxStreams).toBe(1);
+});
+
 test('HLS with alternate audio renditions plays (an append without buffer growth is not fatal)', async ({ page }) => {
   await harness(page);
   await fakePanel(page, () => false);

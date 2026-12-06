@@ -369,7 +369,7 @@ export async function resetStats(): Promise<void> {
   await fetch(`${mock()}/__reset`);
 }
 
-/** The <video> plays: its time moves on by at least `seconds`. */
+/** The <video> plays: its time moves on by at least `seconds`, and the player no longer says it is opening. */
 export async function expectVideoPlays(page: Page, seconds = 1.5): Promise<void> {
   await expect
     .poll(() => page.evaluate(() => document.querySelector('video')?.currentTime ?? 0), { timeout: 30_000 })
@@ -384,6 +384,8 @@ export async function expectVideoPlays(page: Page, seconds = 1.5): Promise<void>
   });
   expect(box.w).toBeGreaterThan(300);
   expect(box.h).toBeGreaterThan(150);
+  // The video runs, and the app knows it: nothing says it is still opening over the picture.
+  await expect(page.getByTestId('player-opening')).toHaveCount(0);
 }
 
 /** Settings (its root), where the sources are: by its tab (wide screens, TVs), or on a phone by Home's gear. */

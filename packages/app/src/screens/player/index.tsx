@@ -1459,7 +1459,7 @@ export default function Player(_props: ScreenProps<Params, undefined>): ReactEle
               <ActivityIndicator color={media.bone} size={u.stacked ? 'large' : (u.px(72) as never)} />
             )}
             {working ? (
-              <Text variant="body" tone="ash" style={{ marginTop: sp(28, 14) }}>
+              <Text variant="body" tone="ash" style={{ marginTop: sp(28, 14) }} testID="player-opening">
                 {t.opening}
               </Text>
             ) : waiting ? (

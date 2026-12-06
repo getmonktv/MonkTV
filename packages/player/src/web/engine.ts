@@ -31,6 +31,12 @@ const canPlay = (type: string) =>
  *  names the engine, not the device. */
 const overlapsRanges = () => typeof navigator !== 'undefined' && navigator.vendor === 'Apple Computer, Inc.';
 
+/** Plays; `refused` runs if autoplay is refused. Chromium before 50 (webOS 3 and 4) returns nothing from play(), and
+ *  refuses nothing. */
+function play(v: HTMLMediaElement, refused: () => void): void {
+  (v.play() as Promise<void> | undefined)?.catch(refused);
+}
+
 /** Static: MSE, canPlayType and the engine only. Matroska: Chromium answers 'maybe' and plays H.264/VP9 + AAC/Opus. */
 export function support(format: Format): Support {
   const m = mse();
@@ -476,7 +482,7 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
         if (loaded || done) return;
         loaded = true;
         if (stream.startAt && lib === 'video') v.currentTime = stream.startAt;
-        v.play().catch(() => state({ status: 'paused' })); // autoplay refused: the app resumes after a gesture
+        play(v, () => state({ status: 'paused' })); // autoplay refused: the app resumes after a gesture
         resolve();
       });
       on(v, 'playing', () => state({ status: 'playing' }));
@@ -671,7 +677,7 @@ export function createWebEngine(): Engine & { attach(v: HTMLVideoElement | null)
     seek: (t) => cur?.seek(t),
     pause: () => video?.pause(),
     resume: () => {
-      video?.play().catch(() => undefined);
+      if (video) play(video, () => undefined);
     },
     selectAudio: (id) => cur?.audio(id),
     selectText: (id) => {
