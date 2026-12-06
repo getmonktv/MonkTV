@@ -158,7 +158,7 @@ export interface Catalog {
   /** Titles of one type when `type` is given, else of both. */
   search(query: string, signal: AbortSignal, type?: MediaType): Promise<Title[]>;
   /** People the same search found (the same request as `search` without a type), as ARVIO: the 3 best known, each
-   *  with the titles they are known for (most voted first); people with none are left out. [] on Cinemeta. */
+   *  with the titles they are known for (most voted first; none for some: `person` has them). [] on Cinemeta. */
   searchPeople(query: string, signal: AbortSignal): Promise<PersonHit[]>;
   /** A row the user made. undefined: this provider cannot make it (Cinemeta: none; MDBList where browser rules
    *  apply). Synchronous; loads lazily, a page at a time; its first page is kept like the built-in rows, under `id`. */

@@ -82,7 +82,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   `<key>:<id>`. A new device or profile starts with the guided setup (`screens/settings/Setup.tsx`, `Profile.setup`).
 - **User state** is keyed by title or episode (`tmdb:movie:603`, `tmdb:tv:1399:2:5`) or channel (`live:<source>:<id>`),
   with a small title snapshot so Home renders without catalog requests. A watched episode keeps the one after it
-  (`next`), looked up once; Continue watching shows it once its air date has come. A watched film has a tick on its cards (Home, Library).
+  (`next`), looked up once; Continue watching shows it once its air date has come. A watched film has a tick on its
+  cards (Home, Library; Search and the grids also tick a started series).
 - **Accounts** (Trakt, SIMKL; shown only when the build has their keys): device-code login, tokens per profile in
   secrets. A sync first asks what moved (`last_activities` / `activities`) and stops if nothing did; SIMKL is read
   incrementally (`date_from`), never whole libraries. Three-way merge against the last synced state; the Watchlist
@@ -96,7 +97,8 @@ update them from ARVIO's `YouTubeExtractor.kt`.
 - **People** (as ARVIO): the cast row starts with the director; a person TMDB knows opens `person` (one request:
   `person/{id}` with `combined_credits,translations`), whose titles open their page. Cinemeta knows names only: not
   pressable. Search shows, after the titles, a row per person the query names (3 at most, what each is known for), from
-  the same `search/multi` answer (`Catalog.searchPeople`).
+  the same `search/multi` answer (`Catalog.searchPeople`); one TMDB names no titles for is asked for by `person` (2 s at
+  most) and added when it answers.
 - **Movies and Series** (`screens/browse`, as ARVIO's service pages): a featured title of the type (Home's billboard;
   none in the Cards layout), then a finite set of rows, one page each (TMDB: Trending, Popular, New releases or
   Airing, Top rated, six genres as discover rows; Cinemeta: its lists and six genre rows), each ending in View all. The
@@ -104,12 +106,18 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   (`grid: 'search'`). Filters live in the nav entry; Cinemeta has no filters.
 - **Discover filters** (as ARVIO's): one model (`browse/model.ts` `Filters`: sort, genres AND/OR, score range and vote
   floor, decade or year, age rating, original language, Hide watched) and one chip row with its dialogs
-  (`browse/Filters.tsx`), in the Movies / Series grid. `filterDef` → `RowDef` 'discover' → `discoverQuery`
+  (`browse/Filters.tsx`), in Search and the Movies / Series grid. `filterDef` → `RowDef` 'discover' → `discoverQuery`
   (TMDB discover: titles out by today, 50 votes unless chosen; anime is series with TMDB's animation genre and "anime"
   keyword; genres remapped between films and series). Age ratings are films only, by the catalog's country (`CERTS`).
   Hide watched (films watched, series started: `watchedIds`) filters after loading and skips at most 5 pages of
   watched titles per step (`useGridList`). Grids page to TMDB's 500th page; a failed page keeps the titles and ends
   with Retry. A row and its grid share one id, so the kept first page shows at once.
+- **Search** (`screens/search`, as ARVIO's): the field empty, recent searches (kept once a query found something, on
+  submit or when a result opens: `createRecentRule`), the filter chips and five Discover rows of the chosen type, which
+  give way to the filtered grid once a filter is set. A query (260 ms of rest, one letter on) shows rows: Top results
+  (ARVIO's eight tiers, Italian articles too: `rankTitles`), Movies, Series, people, and the sources' channels,
+  programmes on now and later, categories (channels first when one is a sure hit). Add-on catalog search is not
+  merged: `sources/stremio` keeps only catalogs that need no extra.
 - **Services** (as ARVIO's Services rail): Home's `services` row (after the first three catalog rows) shows ARVIO's
   services that the region lists (`Catalog.services`; region: the language's country, else the device's, else US); one
   opens `service`, rows of TMDB discover by that provider and region. Built-in Home rows can be hidden

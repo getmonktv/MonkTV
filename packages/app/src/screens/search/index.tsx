@@ -1,74 +1,75 @@
-// Search: one text field for everything. Channels of the user's sources (ranked: number, name, start, word, contains),
-// programmes of their guides on now and in the next 24 h, categories, then titles from the catalog as a poster grid.
-// OK or a tap on a channel or a programme on now plays it full screen (Search has no preview); a programme to come shows
-// its channel's schedule; a category opens TV on its channels; a title opens its page. Typing waits 300 ms of rest; a new
-// query aborts the previous ones. An empty field shows the recent searches and what is trending. Wide screens: the
-// heading ("Search everything": Movies, Series and TV search only their own), the field and the live sections in a
-// column on the left, the grid on the right. Phones: one page that scrolls; on an iPhone it is a page pushed from Home
-// (`openSearch`), with Back beside the heading.
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { View } from 'react-native';
+// Search, as ARVIO's: the field on top (centred on wide screens), then, while it is empty, the recent searches as one
+// row of chips and Discover's filter chips (browse/Filters.tsx) over five Discover rows of the chosen type (Trending,
+// Popular this year, Top rated, New releases, Hidden gems), which give way to an endless filtered grid once a filter
+// is set. A typed query (260 ms of rest, from one letter) shows rows: Top results (ARVIO's ranking), Movies, Series,
+// up to three people (one asked for by `person` when TMDB names none of their titles), and what the user's sources
+// have: channels, programmes on now and later, categories (channels first when one is a sure hit). OK or a tap on a
+// channel or a programme on now plays it full screen; one to come shows its channel's schedule; a category opens TV on
+// it; a title opens its page. A query is kept in the recent searches once it found something, on submit or when a
+// result opens. Phones: one page that scrolls (an iPhone's is pushed from Home, with Back beside the field).
+// Remote: Down goes field → recents → filters → results, Up back; Back goes results → filters (or field) → field.
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useStore } from 'zustand';
-import type { Catalog, PersonHit, Title } from '@monktv/catalog';
+import type { Catalog, PersonHit, Row as CatalogRow, Title } from '@monktv/catalog';
 import { channelLabel, type Programme } from '@monktv/sources';
 import { platform } from '../../platform';
-import { formatTime, plural, useLang, useStrings, type Lang } from '../../i18n';
-import { nav, usePushed, type Params } from '../../nav';
+import { formatTime, plural, useLang, useStrings } from '../../i18n';
+import { rowTitle } from '../../i18n/rows';
+import { nav, useBack, usePushed, type Params } from '../../nav';
 import { player, playStrings } from '../../play';
-import { cachedRows } from '../home/model';
 import { openTitle, playable, profiles, recentKey, useCatalog, useSources } from '../../state';
 import { liveChoice, nowSec, startLive, useLive, useNow } from '../live/data';
-import {
-  matchChannels,
-  matchGroups,
-  nowNextOf,
-  progressOf,
-  type LiveRow,
-  type RailEntry,
-  type SourceLive,
-} from '../live/model';
-import { ChannelName, FadeIn, LineBar, LogoPlate } from '../live/parts';
+import { matchChannels, matchGroups, nowNextOf, progressOf, type LiveRow, type RailEntry } from '../live/model';
 import { Schedule } from '../live/Schedule';
-import { strings as liveStrings, type LiveStrings } from '../live/strings';
+import { strings as liveStrings } from '../live/strings';
 import { nearDay } from '../live/grid';
+import { useGridList, useLists, useWatched } from '../browse/data';
+import { FilterChips, FilterDialog, Pill, pillHeight, rowNext, type FilterId } from '../browse/Filters';
+import { GridArea } from '../browse/Grid';
+import {
+  DISCOVER_ROWS,
+  NO_FILTERS,
+  discoverRowDef,
+  filterDef,
+  filterId,
+  filtersSet,
+  forKind,
+  genreType,
+  gridFit,
+  type Filters,
+  type Kind,
+} from '../browse/model';
+import { strings as browseStrings } from '../browse/strings';
 import {
   BackButton,
-  Button,
   FocusGroup,
-  Focusable,
-  Icon,
   PhoneInput,
   Poster,
-  posterOf,
-  PosterGrid,
-  Progress,
-  Pulse,
   Row,
-  ScrollPage,
-  Skel,
   Text,
   TextField,
-  color,
   createListFocus,
   doesFocusableExist,
+  focusIfLost,
+  focusScrolls,
   getCurrentFocusKey,
-  ringRoom,
+  glides,
+  rowHeight,
   setFocus,
-  themed,
   toast,
-  useUi,
   type CardItem,
+  type CardShape,
   type GridCellArgs,
-  type Size,
-  type Ui,
 } from '../../ui';
-import { SCREEN_FOCUS, useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
+import { useFrame, useInitialFocus, type ScreenProps } from '../../shell/screen';
 import {
   CHANNEL_LIMIT,
-  MIN_CATALOG,
   createRecent,
+  createRecentRule,
   createSearchRunner,
   programmeQuery,
+  rankTitles,
   searchProgrammes,
   type Outcome,
   type ProgrammeResult,
@@ -76,17 +77,18 @@ import {
 import { strings } from './strings';
 
 const FIELD = 'search-field';
-const SIDE = 'search-side';
-const GRID = 'search-t';
-const RECENT = 'search-r';
+const CELL = 'search-t';
+const ROWS = 'search-rows';
+const CHIPS = 'search-filters';
+const RECENT = 'search-recent';
 
 /** Recent searches, kept in kv: the profile in use's own (read again when the screen opens for another profile). */
 const recent = createRecent(platform.kv, () => recentKey(profiles.getState().current));
+const rule = createRecentRule((q) => recent.add(q));
 
-/** The last answer, so Back from a title shows the same grid at once (and the saved focus finds its cell). Another
- *  profile starts without it. */
 /** What a query found in the catalog: titles, and people with what they are known for (as ARVIO). */
 type Found = { titles: Title[]; people: PersonHit[] };
+/** The last answer, so Back from a title shows the same rows at once. Another profile starts without it. */
 let lastResult: { catalog: Catalog; q: string; found: Found } | undefined;
 profiles.subscribe((s, was) => {
   if (s.current !== was.current) lastResult = undefined;
@@ -95,300 +97,82 @@ profiles.subscribe((s, was) => {
 interface Saved {
   q: string;
   focus?: string;
+  kind: Kind;
+  filters: Filters;
 }
 
 type Programmes = { onNow: ProgrammeResult[]; later: ProgrammeResult[] };
-type Section = 'ch' | 'now' | 'later' | 'g';
 
-/** What shows while the field is empty: the trending titles Home loaded (loaded here when Home has not yet). */
-function useTrending(catalog: Catalog, active: boolean): readonly Title[] {
-  const [titles, setTitles] = useState<readonly Title[]>(() => fromHome(catalog));
-  useEffect(() => {
-    if (!active) return undefined;
-    const known = fromHome(catalog);
-    if (known.length) {
-      setTitles(known);
-      return undefined;
-    }
-    const row = catalog.rows()[0];
-    if (!row) return undefined;
-    const ctl = new AbortController();
-    row.load(1, ctl.signal).then(
-      (x) => {
-        if (!ctl.signal.aborted) setTitles(x.slice(0, TRENDING));
-      },
-      () => undefined,
-    );
-    return () => ctl.abort();
-  }, [catalog, active]);
-  return titles;
-}
-const TRENDING = 18;
-function fromHome(catalog: Catalog): readonly Title[] {
-  const rows = cachedRows(catalog);
-  for (const r of catalog.rows()) {
-    const d = rows[r.id];
-    if (d && d.titles.length) return d.titles.slice(0, TRENDING);
-  }
-  return NONE;
+/** A row of the page: its cards and what pressing one does. */
+interface Block {
+  id: string;
+  title: string;
+  shape: CardShape;
+  /** Undefined while it loads. */
+  items: readonly CardItem[] | undefined;
+  press(pos: number): void;
 }
 
-// ── Pieces ──
+const titleCards = (titles: readonly Title[], watched: ReadonlySet<string>): CardItem[] =>
+  titles.map((x) => {
+    const c: CardItem = { id: x.id, title: x.name };
+    if (x.poster) c.image = x.poster;
+    if (watched.has(x.id)) c.watched = true;
+    return c;
+  });
 
-const styles = themed((u) => {
-  const s = u.stacked;
-  const caption = u.type.caption.lineHeight as number;
-  const lineH = s ? 60 : u.px(96);
-  // Phones: the columns fill the width.
-  const cols = s ? Math.max(1, Math.floor((u.width - 32 + u.gap) / (u.poster.width + u.gap))) : 0;
-  const cellW = s ? Math.floor((u.width - 32 - (cols - 1) * u.gap) / cols) : u.poster.width;
-  const cell: Size = { width: cellW, height: Math.round(cellW * 1.5) };
-  return {
-    cols,
-    cell,
-    gridRow: cell.height + (s ? 6 : u.px(12)) + caption * 2 + u.ring + u.ringGap + u.lift + (s ? 16 : u.px(28)),
-    side: u.px(640),
-    inset: s ? 16 : u.ring + u.ringGap + u.px(12),
-    top: s ? 16 : u.px(72),
-    head: { marginTop: s ? 12 : u.px(24), marginBottom: s ? 6 : u.px(12) },
-    note: { marginTop: s ? 4 : u.px(8), marginBottom: s ? 12 : u.px(16) },
-    line: {
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
-      minHeight: lineH,
-      paddingHorizontal: s ? 8 : u.px(16),
-      borderRadius: u.radius.panel,
-      marginBottom: s ? 2 : u.px(6),
-    },
-    logo: { width: Math.round((lineH * 0.7 * 16) / 9), height: Math.round(lineH * 0.7) },
-    gap: s ? 12 : u.px(20),
-    recent: {
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
-      height: u.button,
-      paddingHorizontal: s ? 8 : u.px(16),
-      borderRadius: u.radius.panel,
-      marginBottom: s ? 2 : u.px(6),
-    },
-  };
-});
-
-/** A poster in the grid with its name, year and kind under it. */
+/** A grid cell: the poster (a tick when watched) and its name on one line, as ARVIO's grid. */
 const PosterCell = memo(function PosterCell({
   title,
   focused,
-  u,
-  kind,
-  size,
+  watched,
+  width,
+  height,
+  gap,
 }: {
   title: Title;
   focused: boolean;
-  u: Ui;
-  kind: string;
-  size: Size;
+  watched: boolean;
+  width: number;
+  height: number;
+  gap: number;
 }): ReactElement {
   return (
-    <Poster name={title.name} image={title.poster} width={size.width} height={size.height} focused={focused}>
-      <Text
-        variant="caption"
-        tone={focused ? 'bone' : 'ash'}
-        numberOfLines={1}
-        style={{ marginTop: u.stacked ? 6 : u.px(12) }}
-      >
+    <Poster name={title.name} image={title.poster} width={width} height={height} focused={focused} watched={watched}>
+      <Text variant="caption" tone={focused ? 'bone' : 'ash'} numberOfLines={1} style={{ marginTop: gap }}>
         {title.name}
       </Text>
-      <View style={{ flexDirection: 'row' }}>
-        {title.year ? (
-          <Text variant="caption" tone="ash" style={{ marginRight: u.stacked ? 8 : u.px(16) }}>
-            {String(title.year)}
-          </Text>
-        ) : null}
-        <Text variant="caption" tone="ash">
-          {kind}
-        </Text>
-      </View>
     </Poster>
   );
 });
 
-/** A line of a live section: a logo, then two lines of text. */
-function LiveLine({
-  id,
-  label,
-  logo,
-  onPress,
-  children,
-}: {
-  id: string;
-  label: string;
-  logo: { uri: string | undefined; name: string };
-  onPress(): void;
-  children: ReactNode;
-}): ReactElement {
-  const u = useUi();
-  const st = styles(u);
-  return (
-    <Focusable focusKey={id} ringRadius={u.radius.panel} style={st.line} label={label} onPress={onPress} testID={id}>
-      <LogoPlate uri={logo.uri} name={logo.name} {...st.logo} />
-      <View style={{ flex: 1, marginLeft: st.gap, paddingVertical: u.stacked ? 6 : u.px(8) }}>{children}</View>
-    </Focusable>
-  );
-}
-
-/** A channel: number and name (with its provider tag), and what is on now. */
-const ChannelLine = memo(function ChannelLine({
-  row,
-  pos,
-  guide,
-  source,
-  onPress,
-}: {
-  row: LiveRow;
-  pos: number;
-  guide: SourceLive['guide'];
-  /** The source's name, when there are several. */
-  source?: string;
-  onPress(pos: number): void;
-}): ReactElement {
-  const u = useUi();
-  const t = useStrings(strings);
-  const now = useNow();
-  const nn = nowNextOf(guide, row.channel.id, now);
-  const p = nn && nn !== 'loading' && nn.now && nn.now.start <= now && nn.now.end > now ? nn.now : undefined;
-  return (
-    <LiveLine
-      id={`search-ch-${pos}`}
-      label={row.channel.name}
-      logo={{ uri: row.channel.logo, name: row.channel.name }}
-      onPress={() => onPress(pos)}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Text variant="body" tone="ash" style={{ marginRight: u.stacked ? 6 : u.px(12) }}>
-          {String(row.num)}
-        </Text>
-        <ChannelName name={row.channel.name} bold />
-        {source ? (
-          <Text
-            variant="caption"
-            tone="ash"
-            numberOfLines={1}
-            style={{ marginLeft: u.stacked ? 6 : u.px(12), flexShrink: 1 }}
-          >
-            {`· ${source}`}
-          </Text>
-        ) : null}
-      </View>
-      {nn === 'loading' ? (
-        <LineBar width="50%" />
-      ) : p ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text variant="caption" tone="ash" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {t.nowLine.replace('{title}', p.title)}
-          </Text>
-          <View style={{ width: u.stacked ? 40 : u.px(80), marginLeft: u.stacked ? 8 : u.px(14) }}>
-            <Progress value={progressOf(p, now)} height={2} />
-          </View>
-        </View>
-      ) : null}
-    </LiveLine>
-  );
-});
-
-/** A programme found in a guide: on now (its channel, until when, progress) or later (day and time, its channel). */
-function ProgrammeLine({
-  r,
-  id,
-  lt,
-  lang,
-  onPress,
-}: {
-  r: ProgrammeResult;
-  id: string;
-  lt: LiveStrings;
-  lang: Lang;
-  onPress(): void;
-}): ReactElement {
-  const u = useUi();
-  const t = useStrings(strings);
-  const now = useNow();
-  const p = r.programme;
-  const near = nearDay(p.start, now);
-  const when = `${near ? lt[near] : ''} ${formatTime(p.start, lang)}`.trim();
-  return (
-    <LiveLine id={id} label={p.title} logo={{ uri: r.row.channel.logo, name: r.row.channel.name }} onPress={onPress}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Text variant="body" numberOfLines={1} style={{ flexShrink: 1, fontWeight: '600' }}>
-          {r.onAir ? p.title : `${when} · ${p.title}`}
-        </Text>
-        {r.also ? (
-          <Text variant="caption" tone="ash" style={{ marginLeft: u.stacked ? 6 : u.px(12) }}>
-            {t.also.replace('{n}', String(r.also))}
-          </Text>
-        ) : null}
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Text variant="caption" tone="ash" numberOfLines={1} style={{ flexShrink: 1 }}>
-          {`${r.row.num} ${channelLabel(r.row.channel).name}${r.onAir ? ` · ${t.until.replace('{time}', formatTime(p.end, lang))}` : ''}`}
-        </Text>
-        {r.onAir ? (
-          <View style={{ width: u.stacked ? 40 : u.px(80), marginLeft: u.stacked ? 8 : u.px(14) }}>
-            <Progress value={progressOf(p, now)} height={2} />
-          </View>
-        ) : null}
-      </View>
-    </LiveLine>
-  );
-}
-
-function RecentLine({ q, pos, onPress }: { q: string; pos: number; onPress(q: string): void }): ReactElement {
-  const u = useUi();
-  const st = styles(u);
-  return (
-    <Focusable
-      focusKey={`${RECENT}-${pos}`}
-      ringRadius={u.radius.panel}
-      style={st.recent}
-      label={q}
-      onPress={() => onPress(q)}
-      testID={`${RECENT}-${pos}`}
-    >
-      <View style={{ marginRight: u.stacked ? 12 : u.px(20) }}>
-        <Icon name="search" size={u.stacked ? 18 : u.px(28)} color={color.ash} />
-      </View>
-      <Text variant="body" numberOfLines={1} style={{ flex: 1 }}>
-        {q}
-      </Text>
-    </Focusable>
-  );
-}
-
-/** One row of posters pulsing in the grid's places while the catalog answers. */
-function Skeletons({ u, cols, inset, size }: { u: Ui; cols: number; inset: number; size: Size }): ReactElement {
-  const cells: ReactElement[] = [];
-  for (let k = 0; k < cols; k++) {
-    cells.push(<Skel key={k} w={size.width} h={size.height} r={u.radius.poster} style={{ marginRight: u.gap }} />);
+/** Discover's five rows of a kind (as ARVIO; Hidden gems shows page 2), or the catalog's own lists without TMDB. */
+function discoverRows(catalog: Catalog, kind: Kind): { key: string; row: CatalogRow }[] {
+  if (!catalog.supports('discover'))
+    return kind === 'anime' ? [] : catalog.rows(genreType(kind)).map((row) => ({ key: row.id, row }));
+  const out: { key: string; row: CatalogRow }[] = [];
+  for (const r of DISCOVER_ROWS) {
+    const row = catalog.customRow(`search-${kind}-${r.key}`, discoverRowDef(kind, r));
+    if (!row) continue;
+    out.push({
+      key: r.key,
+      row: 'skip' in r ? { ...row, load: (p, s) => row.load(p + r.skip, s), cached: () => undefined } : row,
+    });
   }
-  return (
-    <Pulse
-      style={{ flexDirection: 'row', paddingLeft: inset, paddingTop: u.ring + u.ringGap + u.lift, overflow: 'hidden' }}
-      testID="search-loading"
-    >
-      {cells}
-    </Pulse>
-  );
+  return out;
 }
-
-// ── Screen ──
 
 export default function Search({ params, saved, save }: ScreenProps<Params, Saved>): ReactElement {
   const frame = useFrame();
   const { u } = frame;
-  const st = styles(u);
   const t = useStrings(strings);
+  const bt = useStrings(browseStrings);
   const lt = useStrings(liveStrings);
   const pt = useStrings(playStrings);
   const lang = useLang();
   const catalog = useCatalog();
+  const discover = catalog.supports('discover');
+  const watched = useWatched();
   const recents = useStore(recent, (s) => s.list);
   useEffect(() => {
     void recent.load();
@@ -405,28 +189,64 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       ? { q: lastResult.q, outcome: { value: lastResult.found } }
       : undefined,
   );
+  // What a query found in the user's sources too: it counts for the recent searches.
+  const foundLive = useRef<{ q: string; n: number }>({ q: '', n: 0 });
   const runner = useMemo(
     () =>
       createSearchRunner<Found>({
         // One request: people come from the same answer as the titles.
         run: (q, signal) =>
-          q.length < MIN_CATALOG
-            ? Promise.resolve({ titles: [], people: [] })
-            : Promise.all([catalog.search(q, signal), catalog.searchPeople(q, signal).catch(() => [])]).then(
-                ([titles, people]) => ({ titles, people }),
-              ),
+          Promise.all([catalog.search(q, signal), catalog.searchPeople(q, signal).catch(() => [])]).then(
+            ([titles, people]) => ({ titles, people }),
+          ),
         onQuery: setQuery,
         onResult: (q, outcome) => {
-          if ('value' in outcome) lastResult = { catalog, q, found: outcome.value };
+          if ('value' in outcome) {
+            lastResult = { catalog, q, found: outcome.value };
+            const live = foundLive.current.q === q ? foundLive.current.n : 0;
+            rule.answered(q, outcome.value.titles.length + outcome.value.people.length + live);
+          }
           setResult({ q, outcome });
         },
       }),
     [catalog],
   );
 
-  // ── Sections: phones show 3 lines each, wide screens 6 (categories 5); "Show all" opens one in place ──
-  const [open, setOpen] = useState<Partial<Record<Section, true>>>({});
-  const cap = (s: Section): number => (open[s] ? Infinity : s === 'g' ? (u.stacked ? 3 : 5) : u.stacked ? 3 : 6);
+  // ── Discover: the kind and the filters (the field empty) ──
+  const [kind, setKind] = useState<Kind>(saved?.kind ?? 'movie');
+  const [filters, setFilters] = useState<Filters>(saved?.filters ?? NO_FILTERS);
+  // The open filter's dialog: kept here, as the chips move between the rows and the grid on a phone.
+  const [dialog, setDialog] = useState<FilterId | undefined>();
+  const filtered = discover && filtersSet(filters);
+  const lists = useLists(catalog);
+  const rowsOfKind = useMemo(() => discoverRows(catalog, kind), [catalog, kind]);
+  const gridRow = useMemo(
+    () => (filtered ? catalog.customRow(filterId(kind, filters), filterDef(kind, filters, catalog.region)) : undefined),
+    [filtered, catalog, kind, filters],
+  );
+  const grid = useGridList(lists, query ? undefined : gridRow, !!filters.hide, watched);
+  const { load } = lists;
+  useEffect(() => {
+    if (query || filtered) return;
+    for (const r of rowsOfKind) load(r.row, false);
+  }, [query, filtered, rowsOfKind, load]);
+  const gridFocus = useMemo(() => createListFocus(CELL), []);
+  const onFilters = useCallback(
+    (f: Filters) => {
+      // A new list: the focus starts again from its first card, the scroll from the top.
+      gridFocus.setState({ focused: -1 });
+      setFilters(f);
+    },
+    [gridFocus],
+  );
+  const onKind = useCallback(
+    (k: Kind) => {
+      gridFocus.setState({ focused: -1 });
+      setKind(k);
+      setFilters((f) => forKind(f, k));
+    },
+    [gridFocus],
+  );
 
   // ── Live: channels, categories and the guides, once a query needs them ──
   const none = !useSources((s) => s.entries.some((e) => e.enabled && playable(e)));
@@ -466,40 +286,39 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       setText(v);
       runner.input(v);
       progRunner.input(v);
-      setOpen({});
     },
     [runner, progRunner],
-  );
-  const search = useCallback(
-    (q: string) => {
-      if (!q) return;
-      recent.add(q);
-      runner.now(q);
-      progRunner.now(q);
-    },
-    [runner, progRunner],
-  );
-  const onSubmit = useCallback(() => search(textNow.current.trim()), [search]);
-  // A phrase spoken, or typed on a phone, is searched at once, as if typed here and submitted.
-  const searchNow = useCallback(
-    (q: string) => {
-      onChangeText(q);
-      search(q.trim());
-    },
-    [onChangeText, search],
   );
 
   // ── Results ──
-  const shown = result && 'value' in result.outcome ? result.outcome.value : undefined;
+  const shown = result && result.q === query && 'value' in result.outcome ? result.outcome.value : undefined;
   const current = !!result && result.q === query;
-  const trending = useTrending(catalog, !query);
-  const titles: readonly Title[] = !query ? trending : query.length >= MIN_CATALOG && shown ? shown.titles : NONE;
-  const people: readonly PersonHit[] = query && query.length >= MIN_CATALOG && shown ? shown.people : NO_PEOPLE;
   const failed = current && !!result && 'failed' in result.outcome;
-  const loading = query.length >= MIN_CATALOG && !current;
-  // The grid that replaces the skeleton fades in; one shown again (Back) is there at once.
-  const skeleton = useRef(false);
-  if (loading) skeleton.current = true;
+  const loading = !!query && !current;
+  const ranked = useMemo(() => (shown ? rankTitles(query, shown.titles) : []), [shown, query]);
+  const people = shown ? shown.people : NO_PEOPLE;
+  // People TMDB names no titles for: their own page's, asked for 2 s at most, added when they come (as ARVIO).
+  const [credits, setCredits] = useState<{ q: string; of: Record<number, Title[]> }>({ q: '', of: {} });
+  useEffect(() => {
+    const need = people.filter((p) => !p.knownFor.length);
+    if (!need.length) return undefined;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 2000);
+    for (const p of need)
+      catalog.person(p.id, ctl.signal).then(
+        (d) => {
+          if (ctl.signal.aborted || !d.knownFor.length) return;
+          setCredits((c) => ({ q: query, of: { ...(c.q === query ? c.of : {}), [p.id]: d.knownFor } }));
+        },
+        () => undefined,
+      );
+    return () => {
+      clearTimeout(timer);
+      ctl.abort();
+    };
+  }, [people, catalog, query]);
+  const known = (p: PersonHit): readonly Title[] =>
+    p.knownFor.length ? p.knownFor : credits.q === query ? (credits.of[p.id] ?? NONE) : NONE;
   const channels = useMemo(
     () => (query && live.data.loaded ? matchChannels(live.all.rows, query, CHANNEL_LIMIT) : []),
     [live.data.loaded, live.all, query],
@@ -518,70 +337,40 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   const guideAsked = !!query && programmeQuery(query) && withGuide && !none;
   const progsNow = progs && progs.q === query && 'value' in progs.outcome ? progs.outcome.value : undefined;
   const searchingGuide = guideAsked && (!progsNow || !live.data.loaded);
-  const onNow = guideAsked && progsNow ? progsNow.onNow : [];
-  const later = guideAsked && progsNow ? progsNow.later : [];
+  const onNow = guideAsked && progsNow ? progsNow.onNow : NO_PROGS;
+  const later = guideAsked && progsNow ? progsNow.later : NO_PROGS;
+  foundLive.current = { q: query, n: channels.length + categories.length + onNow.length + later.length };
   const liveDone = none || (live.data.loaded && !searchingGuide);
-  const titlesDone = query.length < MIN_CATALOG || current;
   const nothing =
     !!query &&
     liveDone &&
-    titlesDone &&
+    current &&
     !failed &&
     !channels.length &&
     !categories.length &&
     !onNow.length &&
     !later.length &&
-    !titles.length &&
+    !ranked.length &&
     !people.length;
-
-  // ── Focus ──
-  const gridFocus = useMemo(() => createListFocus(GRID), []);
-  const back = saved?.focus;
-  const backPos = back && back.indexOf(`${GRID}-`) === 0 ? Number(back.slice(GRID.length + 1)) : -1;
-  // The side column's ScrollPage centres the focused line only once it knows its own height.
-  const [laid, setLaid] = useState(u.stacked);
-  useInitialFocus(backPos >= 0 ? undefined : (back ?? FIELD), laid);
-  const restored = useRef(backPos < 0);
-  useEffect(() => {
-    if (restored.current || !titles.length) return;
-    restored.current = true;
-    gridFocus.want(Math.min(backPos, titles.length - 1));
-  }, [titles, gridFocus, backPos]);
-  // What had the focus went away with the results: the nearest thing that is still there.
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => {
-      const cur = getCurrentFocusKey();
-      if (!cur || doesFocusableExist(cur) || (cur !== SCREEN_FOCUS && cur.indexOf('search-') !== 0)) return;
-      const n = Number(cur.slice(cur.lastIndexOf('-') + 1));
-      const prefix = cur.slice(0, cur.lastIndexOf('-'));
-      if (prefix === GRID && titles.length) gridFocus.want(Math.min(n, titles.length - 1));
-      else if (n > 0 && doesFocusableExist(`${prefix}-0`)) {
-        let k = n - 1;
-        while (k > 0 && !doesFocusableExist(`${prefix}-${k}`)) k--;
-        void setFocus(`${prefix}-${k}`);
-      } else void setFocus(FIELD);
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [titles, channels, onNow, later, categories, recents, gridFocus]);
-  // A recent search was picked: its first result takes the focus when it comes.
-  const jump = useRef(false);
-  useEffect(() => {
-    if (!jump.current || !current) return;
-    jump.current = false;
-    if (channels.length) void setFocus('search-ch-0');
-    else if (titles.length) gridFocus.want(0);
-  }, [current, titles, channels, gridFocus]);
+  const found = (): number | undefined => (current ? ranked.length + people.length + foundLive.current.n : undefined);
 
   // ── Actions ──
   const leave = useCallback(() => {
     const focus = getCurrentFocusKey();
-    save({ q: textNow.current, ...(focus && focus.indexOf('search-') === 0 ? { focus } : {}) });
+    rule.remember(textNow.current, foundNow.current());
+    save({
+      q: textNow.current,
+      kind: state.current.kind,
+      filters: state.current.filters,
+      ...(focus && focus.indexOf('search-') === 0 ? { focus } : {}),
+    });
   }, [save]);
-  const latest = useRef({ query, channels, people });
-  latest.current = { query, channels, people };
+  const state = useRef({ kind, filters });
+  state.current = { kind, filters };
+  const foundNow = useRef(found);
+  foundNow.current = found;
   const showTitle = useCallback(
     (title: Title) => {
-      recent.add(latest.current.query);
       leave();
       openTitle(title);
       nav.push('title', { id: title.id });
@@ -591,7 +380,6 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
   /** Full screen: Search has no preview. */
   const playRow = useCallback(
     (row: LiveRow, list: readonly LiveRow[], catchup?: Programme) => {
-      recent.add(latest.current.query);
       leave();
       nav.push('player');
       void player.playChannel(row.source, row.channel, { zap: list, catchup }).then((out) => {
@@ -600,106 +388,340 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     },
     [leave, pt],
   );
-  const playChannel = useCallback(
-    (pos: number) => {
-      const list = latest.current.channels.map((m) => m.row);
-      const row = list[pos];
-      if (row) playRow(row, list);
-    },
-    [playRow],
-  );
   const [schedule, setSchedule] = useState<ProgrammeResult | undefined>(undefined);
-  const openCategory = (e: RailEntry): void => {
-    recent.add(latest.current.query);
+  const openCategory = useCallback((e: RailEntry) => {
+    rule.remember(textNow.current, foundNow.current());
     liveChoice.setState({ railId: e.id });
     nav.reset('tv', { cat: e.id });
-  };
+  }, []);
+  // Submitted, or a recent search picked: the focus goes into the results when they come (remote).
+  const jump = useRef(false);
+  const onSubmit = useCallback(() => {
+    const q = textNow.current.trim();
+    if (!q) return;
+    rule.remember(q, foundNow.current());
+    jump.current = !u.stacked;
+    runner.now(q);
+    progRunner.now(q);
+  }, [runner, progRunner, u.stacked]);
   const pickRecent = useCallback(
     (q: string) => {
-      jump.current = true;
+      jump.current = !u.stacked;
       setText(q);
+      rule.remember(q, undefined);
       runner.now(q);
       progRunner.now(q);
     },
-    [runner, progRunner],
+    [runner, progRunner, u.stacked],
   );
-  const onPressCell = useCallback((title: Title) => showTitle(title), [showTitle]);
-  const onPressPerson = useCallback(
-    (rowId: string, pos: number) => {
-      const p = latest.current.people.find((x) => `person-${x.id}` === rowId);
-      const title = p?.knownFor[pos];
-      if (title) showTitle(title);
+  // A phrase spoken, or typed on a phone, is searched at once, as if typed here and submitted.
+  const searchNow = useCallback(
+    (q: string) => {
+      onChangeText(q);
+      textNow.current = q;
+      onSubmit();
     },
-    [showTitle],
+    [onChangeText, onSubmit],
   );
-  const noop = useCallback(() => undefined, []);
-  // People the query names (as ARVIO): a row each of what they are known for, after the titles.
-  const peopleRows = people.length ? (
-    <View testID="search-people">
-      {people.map((p) => (
+
+  // ── The rows: a query's results, or Discover's ──
+  const now = useNow();
+  const blocks = useMemo((): Block[] => {
+    if (!query) {
+      if (filtered) return [];
+      const out: Block[] = [];
+      for (const r of rowsOfKind) {
+        const d = lists.get(r.row);
+        if (d && (d.done || d.failed) && !d.titles.length) continue;
+        const titles = d?.titles.slice(0, 20);
+        out.push({
+          id: `search-${r.key}`,
+          title: discover ? t.rows[r.key as keyof typeof t.rows] : rowTitle(r.row, lang),
+          shape: 'poster',
+          items: titles ? titleCards(titles, watched) : undefined,
+          press: (pos) => {
+            const x = titles?.[pos];
+            if (x) showTitle(x);
+          },
+        });
+      }
+      return out;
+    }
+    const titleRow = (id: string, label: string, list: readonly Title[]): Block => ({
+      id,
+      title: label.replace('{n}', String(list.length)),
+      shape: 'poster',
+      items: titleCards(list, watched),
+      press: (pos) => {
+        const x = list[pos];
+        if (x) showTitle(x);
+      },
+    });
+    const titles: Block[] = [];
+    if (loading)
+      titles.push({
+        id: 'search-top',
+        title: t.top.replace(' ({n})', ''),
+        shape: 'poster',
+        items: undefined,
+        press: noop,
+      });
+    else if (ranked.length) {
+      titles.push(titleRow('search-top', t.top, ranked));
+      const movies = ranked.filter((x) => x.type === 'movie');
+      const series = ranked.filter((x) => x.type === 'series');
+      if (movies.length) titles.push(titleRow('search-movies', t.movies, movies));
+      if (series.length) titles.push(titleRow('search-series', t.series, series));
+    }
+    for (const p of people) {
+      const list = known(p);
+      if (list.length) titles.push(titleRow(`search-person-${p.id}`, p.name, list));
+    }
+    const channelList = channels.map((m) => m.row);
+    const channelRow: Block | undefined = channels.length
+      ? {
+          id: 'search-ch',
+          title: t.channels,
+          shape: 'wide',
+          items: channels.map((m): CardItem => {
+            const ch = m.row.channel;
+            const guide = live.data.sources.find((d) => d.source === m.row.source)?.guide ?? null;
+            const nn = nowNextOf(guide, ch.id, now);
+            const p = nn && nn !== 'loading' && nn.now && nn.now.start <= now && nn.now.end > now ? nn.now : undefined;
+            const c: CardItem = { id: m.row.key, title: `${m.row.num} ${ch.name}`, logo: true };
+            if (ch.logo) c.image = ch.logo;
+            if (p) {
+              c.sub = t.nowLine.replace('{title}', p.title);
+              c.progress = progressOf(p, now);
+            }
+            return c;
+          }),
+          press: (pos) => {
+            const row = channelList[pos];
+            if (row) playRow(row, channelList);
+          },
+        }
+      : undefined;
+    const programmeCards = (list: readonly ProgrammeResult[], on: boolean): CardItem[] =>
+      list.map((r): CardItem => {
+        const p = r.programme;
+        const near = nearDay(p.start, now);
+        const when = `${near ? lt[near] : ''} ${formatTime(p.start, lang)}`.trim();
+        const ch = `${r.row.num} ${channelLabel(r.row.channel).name}`;
+        const c: CardItem = {
+          id: `${r.row.key}|${p.start}`,
+          title: on ? p.title : `${when} · ${p.title}`,
+          sub: on ? `${ch} · ${t.until.replace('{time}', formatTime(p.end, lang))}` : ch,
+          logo: true,
+        };
+        if (r.row.channel.logo) c.image = r.row.channel.logo;
+        if (on) c.progress = progressOf(p, now);
+        return c;
+      });
+    const nowRow: Block | undefined = searchingGuide
+      ? { id: 'search-now', title: t.onNow, shape: 'wide', items: undefined, press: noop }
+      : onNow.length
+        ? {
+            id: 'search-now',
+            title: t.onNow,
+            shape: 'wide',
+            items: programmeCards(onNow, true),
+            press: (pos) => {
+              const r = onNow[pos];
+              if (r)
+                playRow(
+                  r.row,
+                  onNow.map((x) => x.row),
+                );
+            },
+          }
+        : undefined;
+    const laterRow: Block | undefined =
+      !searchingGuide && later.length
+        ? {
+            id: 'search-later',
+            title: t.later,
+            shape: 'wide',
+            items: programmeCards(later, false),
+            press: (pos) => setSchedule(later[pos]),
+          }
+        : undefined;
+    const categoryRow: Block | undefined = categories.length
+      ? {
+          id: 'search-g',
+          title: t.categories,
+          shape: 'wide',
+          items: categories.map((e): CardItem => ({
+            id: e.id,
+            title: e.label,
+            sub: plural(e.count, lang, t.channelCount),
+            logo: true,
+          })),
+          press: (pos) => {
+            const e = categories[pos];
+            if (e) openCategory(e);
+          },
+        }
+      : undefined;
+    // Channels first when one is a sure hit (its number or its name); else the titles first.
+    const sure = !!channels.length && channels[0]!.rank <= 1;
+    const liveFirst = [channelRow, nowRow];
+    const out = sure
+      ? [...liveFirst, ...titles, laterRow, categoryRow]
+      : [titles[0], nowRow, channelRow, ...titles.slice(1), laterRow, categoryRow];
+    return out.filter((b): b is Block => !!b);
+    // `known` reads `credits`.
+  }, [
+    query,
+    filtered,
+    rowsOfKind,
+    lists,
+    discover,
+    t,
+    lt,
+    lang,
+    watched,
+    showTitle,
+    loading,
+    ranked,
+    people,
+    credits,
+    channels,
+    live.data.sources,
+    now,
+    playRow,
+    searchingGuide,
+    onNow,
+    later,
+    categories,
+    openCategory,
+  ]);
+  const blocksNow = useRef(blocks);
+  blocksNow.current = blocks;
+  const onPressItem = useCallback((rowId: string, pos: number) => {
+    blocksNow.current.find((b) => b.id === rowId)?.press(pos);
+  }, []);
+
+  // ── Focus ──
+  const back = saved?.focus;
+  const backPos = back && back.indexOf(`${CELL}-`) === 0 ? Number(back.slice(CELL.length + 1)) : -1;
+  useInitialFocus(backPos >= 0 ? undefined : (back ?? FIELD));
+  const restored = useRef(backPos < 0);
+  useEffect(() => {
+    if (restored.current || !grid.titles?.length) return;
+    restored.current = true;
+    gridFocus.want(Math.min(backPos, grid.titles.length - 1));
+  }, [grid.titles, gridFocus, backPos]);
+  // What had the focus went away with the results: the field.
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => focusIfLost(FIELD));
+    return () => cancelAnimationFrame(raf);
+  }, [blocks, grid.titles, recents]);
+  useEffect(() => {
+    if (!jump.current || !current || !blocks.length) return;
+    jump.current = false;
+    if (blocks[0]!.items?.length) void setFocus(`row-${blocks[0]!.id}`);
+  }, [current, blocks]);
+  // Back (remote): the results go to the filters (or the field), the chips and recent searches to the field.
+  useBack(() => {
+    if (u.stacked) return false;
+    const cur = getCurrentFocusKey() ?? '';
+    const results = cur.indexOf('search-row-') === 0 || cur.indexOf(`${CELL}-`) === 0 || cur === 'search-more';
+    if (results) {
+      void setFocus(!query && doesFocusableExist(CHIPS) ? CHIPS : FIELD);
+      return true;
+    }
+    if (cur.indexOf('search-f-') === 0 || cur.indexOf('search-type-') === 0 || cur.indexOf(`${RECENT}-`) === 0) {
+      void setFocus(FIELD);
+      return true;
+    }
+    return false;
+  });
+
+  // ── Rows: Up and Down go to the next row by order; the remote keeps its row near the top ──
+  const scroll = useRef<ScrollViewInstance>(null);
+  const headH = useRef(0);
+  const nextRow = useCallback((dir: string, from: string) => {
+    if (dir !== 'up' && dir !== 'down') return undefined;
+    const bs = blocksNow.current;
+    const i = bs.findIndex((b) => `row-${b.id}` === from) + (dir === 'down' ? 1 : -1);
+    for (let k = i; k >= 0 && k < bs.length; k += dir === 'down' ? 1 : -1)
+      if (bs[k]!.items?.length) return `row-${bs[k]!.id}`;
+    return undefined;
+  }, []);
+  const followed = useRef('');
+  const onFocusItem = useCallback(
+    (rowId: string) => {
+      if (followed.current === rowId || !focusScrolls()) return;
+      const bs = blocksNow.current;
+      const i = bs.findIndex((b) => b.id === rowId);
+      const from = bs.findIndex((b) => b.id === followed.current);
+      followed.current = rowId;
+      let y = u.stacked ? headH.current : 0;
+      for (let k = 0; k < i; k++) y += rowHeight(u, bs[k]!.shape);
+      scroll.current?.scrollTo({ y, animated: glides() && from >= 0 && Math.abs(i - from) <= 4 });
+    },
+    [u],
+  );
+  const rows = (
+    <FocusGroup focusKey={ROWS} next={nextRow} testID={ROWS}>
+      {blocks.map((b) => (
         <Row
-          key={p.id}
-          id={`person-${p.id}`}
-          focusPrefix={`search-person-${p.id}`}
-          title={p.name}
-          shape="poster"
-          items={personCards(p)}
-          inset={st.inset}
+          key={b.id}
+          id={b.id}
+          focusPrefix={`search-row-${b.id.slice(7)}`}
+          {...(back && back.indexOf(`search-row-${b.id.slice(7)}-`) === 0
+            ? { minMount: Number(back.slice(back.lastIndexOf('-') + 1)) + 1 }
+            : {})}
+          title={b.title}
+          shape={b.shape}
+          items={b.items}
+          inset={u.gutter}
           mounted
           images
-          onFocusItem={noop}
-          onPressItem={onPressPerson}
+          onFocusItem={onFocusItem}
+          onPressItem={onPressItem}
         />
       ))}
-    </View>
-  ) : undefined;
+    </FocusGroup>
+  );
+
+  // ── The grid (a filter set) ──
+  const area = u.width - frame.rail - u.gutter * 2;
+  const fit = useMemo(() => gridFit(area, u.stacked ? u.poster.width : u.px(180), u.gap), [area, u]);
+  const posterH = Math.round(fit.cell * 1.5);
+  const capGap = u.stacked ? 6 : u.px(12);
+  const rowH =
+    u.ring +
+    u.ringGap +
+    u.lift +
+    posterH +
+    capGap +
+    (u.type.caption.lineHeight as number) +
+    (u.stacked ? 14 : u.px(28));
   const renderCell = useCallback(
     ({ item, focused }: GridCellArgs<Title>) => (
       <PosterCell
         title={item}
         focused={focused}
-        u={u}
-        size={st.cell}
-        kind={item.type === 'series' ? t.series : t.movie}
+        watched={watched.has(item.id)}
+        width={fit.cell}
+        height={posterH}
+        gap={capGap}
       />
     ),
-    [u, st, t],
+    [watched, fit.cell, posterH, capGap],
   );
-  const onExit = useCallback(
-    (dir: 'up' | 'down' | 'left' | 'right') => {
-      if (u.stacked) return false;
-      if (dir === 'left') void setFocus(SIDE);
-      else if (dir === 'up') void setFocus(FIELD);
-      else if (dir === 'down' && latest.current.people[0]) void setFocus(`row-person-${latest.current.people[0].id}`);
-      // Right and Down at the edge: stay.
-      return true;
-    },
-    [u.stacked],
-  );
+  const onPressCell = useCallback((x: Title) => showTitle(x), [showTitle]);
+  const onExit = useCallback((dir: 'up' | 'down' | 'left' | 'right') => {
+    // Up from the first line: the filters.
+    if (dir === 'up') void setFocus(CHIPS);
+    // Left leaves for the menu; the other edges stay.
+    return dir !== 'left';
+  }, []);
 
   // ── Layout ──
   const pushed = usePushed() && !u.tv;
-  const title = (
-    <Text
-      variant="title"
-      numberOfLines={1}
-      accessibilityRole="header"
-      style={pushed ? { flex: 1 } : { marginBottom: u.stacked ? 12 : u.px(24) }}
-      testID="search-title"
-    >
-      {t.title}
-    </Text>
-  );
-  const heading = pushed ? (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u.stacked ? 12 : u.px(24) }}>
-      <View style={{ marginRight: u.stacked ? 8 : u.px(24) }}>
-        <BackButton />
-      </View>
-      {title}
-    </View>
-  ) : (
-    title
-  );
   const field = (
     <TextField
       label={t.title}
@@ -713,170 +735,110 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
       onVoice={searchNow}
     />
   );
-  // Android TV: the query typed on a phone is searched as if submitted here.
-  const phone = platform.phoneInput ? (
-    <View style={{ flexDirection: 'row', marginBottom: u.px(24) }}>
-      <PhoneInput
-        title={t.title}
-        fields={[{ id: 'q', label: t.placeholder }]}
-        onValues={(v) => {
-          const q = (v.q ?? '').trim();
-          if (q) searchNow(q);
-        }}
-        focusKey="search-phone"
-      />
+  const barW = Math.min(u.px(1360), Math.max(u.px(920), (u.width - frame.rail) * 0.48));
+  const bar = u.stacked ? (
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: u.gutter }}>
+      {pushed ? (
+        <View style={{ marginRight: 8, marginBottom: 12 }}>
+          <BackButton />
+        </View>
+      ) : null}
+      <View style={{ flex: 1 }}>{field}</View>
     </View>
-  ) : null;
-  const recentList = recents.length ? (
-    <View testID="search-recent">
-      <Text variant="heading" accessibilityRole="header" style={st.head}>
-        {t.recent}
-      </Text>
-      {recents.map((q, i) => (
-        <RecentLine key={q} q={q} pos={i} onPress={pickRecent} />
-      ))}
-      <View style={{ flexDirection: 'row', marginTop: u.stacked ? 12 : u.px(24) }}>
-        <Button
-          label={t.clearRecent}
-          focusKey="search-clear"
-          onPress={() => {
-            recent.clear();
-            void setFocus(FIELD);
-          }}
-          testID="search-clear"
-        />
-      </View>
-    </View>
-  ) : null;
-  const many = live.data.sources.length > 1;
-  const guideOf = (row: LiveRow): SourceLive['guide'] =>
-    live.data.sources.find((d) => d.source === row.source)?.guide ?? null;
-  const more = (s: Section, n: number): ReactElement | null =>
-    n > cap(s) ? (
-      <Focusable
-        focusKey={`search-${s}-more`}
-        testID={`search-${s === 'now' ? 'onnow' : s}-more`}
-        ringRadius={u.radius.panel}
-        style={[st.recent, { marginBottom: u.stacked ? 4 : u.px(8) }]}
-        onPress={() => setOpen((o) => ({ ...o, [s]: true }))}
-      >
-        <Text variant="body" tone="ash">
-          {t.showAll.replace('{n}', String(n))}
-        </Text>
-      </Focusable>
-    ) : null;
-  const head = (label: string): ReactElement => (
-    <Text variant="heading" accessibilityRole="header" style={st.head}>
-      {label}
-    </Text>
-  );
-  const channelSection = channels.length ? (
-    <View key="ch" testID="search-channels">
-      {head(t.channels)}
-      {channels.slice(0, cap('ch')).map((m, i) => (
-        <ChannelLine
-          key={m.row.key}
-          row={m.row}
-          pos={i}
-          guide={guideOf(m.row)}
-          {...(many ? { source: m.row.source.entry.name } : {})}
-          onPress={playChannel}
-        />
-      ))}
-      {more('ch', channels.length)}
-    </View>
-  ) : null;
-  const nowSection = searchingGuide ? (
-    <View key="now" testID="search-onnow">
-      {head(t.onNow)}
-      <Text variant="body" tone="ash">
-        {t.searchingGuide}
-      </Text>
-      <LineBar width="80%" />
-      <LineBar width="60%" />
-    </View>
-  ) : onNow.length ? (
-    <View key="now" testID="search-onnow">
-      {head(t.onNow)}
-      {onNow.slice(0, cap('now')).map((r, i) => (
-        <ProgrammeLine
-          key={`${r.row.key}|${r.programme.start}`}
-          r={r}
-          id={`search-now-${i}`}
-          lt={lt}
-          lang={lang}
-          onPress={() =>
-            playRow(
-              r.row,
-              onNow.map((x) => x.row),
-            )
-          }
-        />
-      ))}
-      {more('now', onNow.length)}
-    </View>
-  ) : null;
-  const laterSection =
-    !searchingGuide && later.length ? (
-      <View key="later" testID="search-later">
-        {head(t.later)}
-        {later.slice(0, cap('later')).map((r, i) => (
-          <ProgrammeLine
-            key={`${r.row.key}|${r.programme.start}`}
-            r={r}
-            id={`search-later-${i}`}
-            lt={lt}
-            lang={lang}
-            onPress={() => setSchedule(r)}
+  ) : (
+    <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start' }}>
+      <View style={{ width: barW }}>{field}</View>
+      {/* Android TV: the query typed on a phone is searched as if submitted here. */}
+      {platform.phoneInput ? (
+        <View style={{ marginLeft: u.px(24) }}>
+          <PhoneInput
+            title={t.title}
+            fields={[{ id: 'q', label: t.placeholder }]}
+            onValues={(v) => {
+              const q = (v.q ?? '').trim();
+              if (q) searchNow(q);
+            }}
+            focusKey="search-phone"
           />
-        ))}
-        {more('later', later.length)}
-      </View>
-    ) : null;
-  const categorySection = categories.length ? (
-    <View key="g" testID="search-categories">
-      {head(t.categories)}
-      {categories.slice(0, cap('g')).map((e, i) => (
-        <Focusable
-          key={e.id}
-          focusKey={`search-g-${i}`}
-          testID={`search-g-${i}`}
-          ringRadius={u.radius.panel}
-          style={st.recent}
-          label={e.label}
-          onPress={() => openCategory(e)}
+        </View>
+      ) : null}
+    </View>
+  );
+  const recentChips = recents.map((q, i) => (
+    <Pill key={q} id={`${RECENT}-${i}`} icon="search" label={q} onPress={() => pickRecent(q)} />
+  ));
+  const recentRow =
+    !query && recents.length ? (
+      u.stacked ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          testID={RECENT}
+          contentContainerStyle={{ paddingHorizontal: u.gutter, paddingVertical: 4, alignItems: 'center' }}
         >
-          <Text variant="body" numberOfLines={1} style={{ flex: 1 }}>{`▸ ${e.label}`}</Text>
-          <Text variant="caption" tone="ash">
-            {plural(e.count, lang, t.channelCount)}
-          </Text>
-        </Focusable>
-      ))}
-      {more('g', categories.length)}
+          <RecentLabel label={t.recent} />
+          {recentChips}
+          <Pill id={`${RECENT}-clear`} label={t.clearRecent} onPress={() => recent.clear()} />
+        </ScrollView>
+      ) : (
+        <FocusGroup
+          focusKey={RECENT}
+          testID={RECENT}
+          next={rowNext(recents.map((_, i) => `${RECENT}-${i}`).concat(`${RECENT}-clear`))}
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            alignItems: 'center',
+            paddingHorizontal: u.gutter,
+          }}
+        >
+          <RecentLabel label={t.recent} />
+          {recentChips}
+          <Pill
+            id={`${RECENT}-clear`}
+            label={t.clearRecent}
+            onPress={() => {
+              recent.clear();
+              void setFocus(FIELD);
+            }}
+          />
+        </FocusGroup>
+      )
+    ) : null;
+  const chips =
+    !query && discover ? (
+      <FilterChips
+        prefix="search"
+        kind={kind}
+        onKind={onKind}
+        filters={filters}
+        onChange={onFilters}
+        onOpen={setDialog}
+      />
+    ) : null;
+  const note = nothing ? t.noResults.replace('{q}', query) : failed ? t.catalogDown : undefined;
+  const header = (
+    <View style={{ paddingTop: u.stacked ? frame.top + 12 : 0 }}>
+      {bar}
+      {recentRow}
+      {chips ? <View style={{ marginTop: u.stacked ? 4 : 0, marginBottom: u.stacked ? 8 : 0 }}>{chips}</View> : null}
+      {note ? (
+        <Text
+          variant="body"
+          tone="ash"
+          style={{ paddingHorizontal: u.gutter, marginTop: u.stacked ? 8 : u.px(16) }}
+          testID="search-note"
+        >
+          {note}
+        </Text>
+      ) : null}
     </View>
-  ) : null;
-  // Channels first when one is a sure hit (its number or its name); else the programmes first.
-  const sure = !!channels.length && channels[0]!.rank <= 1;
-  const sections = sure
-    ? [channelSection, nowSection, laterSection, categorySection]
-    : [nowSection, laterSection, channelSection, categorySection];
-  const titleNote = nothing ? t.noResults.replace('{q}', query) : failed ? t.catalogDown : undefined;
-  const titleHead = !query
-    ? titles.length
-      ? t.trending
-      : t.hint
-    : query.length >= MIN_CATALOG && !nothing && !failed && (titles.length || loading)
-      ? t.titles
-      : undefined;
-  const retry = failed ? (
-    <View style={{ flexDirection: 'row', marginBottom: st.gap }}>
-      <Button label={t.retry} focusKey="search-retry" testID="search-retry" onPress={() => runner.now(query)} />
-    </View>
-  ) : null;
+  );
   const scheduleSheet = schedule ? (
     <Schedule
       row={schedule.row}
-      guide={guideOf(schedule.row)}
+      guide={live.data.sources.find((d) => d.source === schedule.row.source)?.guide ?? null}
       at={schedule.programme.start}
       playing={false}
       onWatch={(row, catchup) => {
@@ -887,147 +849,91 @@ export default function Search({ params, saved, save }: ScreenProps<Params, Save
     />
   ) : null;
 
-  if (u.stacked) {
-    const cols = st.cols;
-    const pad = { paddingHorizontal: u.gutter };
-    const header = (
-      <View style={{ paddingTop: frame.top + st.top }}>
-        <View style={pad}>
-          {heading}
-          {field}
-        </View>
-        {!query ? (
-          <View style={pad}>
-            {recentList}
-            <Text
-              variant={titles.length ? 'heading' : 'body'}
-              tone={titles.length ? 'bone' : 'ash'}
-              accessibilityRole="header"
-              style={st.head}
-            >
-              {titleHead}
-            </Text>
-          </View>
-        ) : (
-          <View style={pad}>
-            {sections}
-            {titleNote ? (
-              <Text variant="body" tone="ash" style={st.note} testID="search-note">
-                {titleNote}
-              </Text>
-            ) : null}
-            {retry}
-            {titleHead ? head(titleHead) : null}
-            {loading && !titles.length ? <Skeletons u={u} cols={cols} inset={0} size={st.cell} /> : null}
-          </View>
-        )}
-      </View>
-    );
-    return (
-      <View style={{ flex: 1, paddingBottom: frame.bottom }} testID="screen-search">
-        <PosterGrid
-          items={titles}
-          cols={cols}
-          cellWidth={st.cell.width}
-          rowHeight={st.gridRow}
-          focus={gridFocus}
-          inset={st.inset}
-          renderCell={renderCell}
-          imageOf={posterOf}
-          onPress={onPressCell}
-          onExit={onExit}
-          header={header}
-          {...(peopleRows ? { footer: peopleRows } : {})}
-          testID="search-grid"
-        />
-        {scheduleSheet}
-      </View>
-    );
-  }
-
-  const areaW = u.width - frame.rail - st.side;
-  const cols = Math.max(1, Math.floor((areaW - st.inset - u.gutter + u.gap) / (u.poster.width + u.gap)));
-  return (
-    <View
-      style={{ flex: 1, flexDirection: 'row', paddingTop: frame.top + st.top, paddingBottom: frame.bottom }}
-      testID="screen-search"
-    >
-      <FocusGroup focusKey={SIDE} style={{ width: st.side }}>
+  const gridArea =
+    filtered && !query ? (
+      <GridArea
+        key={gridRow?.id ?? ''}
+        id="search"
+        u={u}
+        items={grid.titles}
+        cols={fit.cols}
+        cell={fit.cell}
+        posterH={posterH}
+        rowH={rowH}
+        inset={u.gutter}
+        focus={gridFocus}
+        renderCell={renderCell}
+        onPress={onPressCell}
+        onExit={onExit}
+        onEndReached={grid.onEndReached}
+        emptyText={grid.failed ? t.catalogDown : t.noTitles}
+        onReset={() => onFilters(NO_FILTERS)}
+        resetLabel={bt.clear}
+        {...(grid.more
+          ? { more: { label: grid.more === 'retry' ? bt.retry : bt.loadMore, onPress: grid.onMore } }
+          : {})}
+        {...(u.stacked ? { header } : {})}
+      />
+    ) : undefined;
+  const rowsArea = (
+    <ScrollView ref={scroll} style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
+      {u.stacked ? (
         <View
-          style={{ flex: 1 }}
-          onLayout={() => {
-            if (!laid) setLaid(true);
+          onLayout={(e) => {
+            headH.current = e.nativeEvent.layout.height;
           }}
         >
-          <ScrollPage
-            contentStyle={{
-              paddingLeft: u.gutter,
-              paddingRight: u.px(24),
-              paddingBottom: u.px(48),
-            }}
-          >
-            {heading}
-            {field}
-            {phone}
-            {!query ? recentList : sections}
-          </ScrollPage>
+          {header}
         </View>
-      </FocusGroup>
-      <View style={{ flex: 1 }}>
-        {/* Lines up with the heading. */}
-        <View style={{ paddingTop: ringRoom(u), paddingLeft: st.inset }}>
-          {titleHead ? (
-            <Text
-              variant="heading"
-              tone={query || titles.length ? 'bone' : 'ash'}
-              accessibilityRole="header"
-              style={st.head}
-            >
-              {titleHead}
-            </Text>
-          ) : null}
-          {titleNote ? (
-            <Text variant="body" tone="ash" style={st.note} testID="search-note">
-              {titleNote}
-            </Text>
-          ) : null}
-          {retry}
-        </View>
-        {loading && !titles.length ? <Skeletons u={u} cols={cols} inset={st.inset} size={st.cell} /> : null}
-        {titles.length || people.length ? (
-          <FadeIn on={skeleton.current}>
-            <PosterGrid
-              items={titles}
-              cols={cols}
-              cellWidth={u.poster.width}
-              rowHeight={st.gridRow}
-              focus={gridFocus}
-              inset={st.inset}
-              renderCell={renderCell}
-              imageOf={posterOf}
-              onPress={onPressCell}
-              onExit={onExit}
-              {...(peopleRows ? { footer: peopleRows } : {})}
-              testID="search-grid"
-            />
-          </FadeIn>
-        ) : null}
-      </View>
+      ) : null}
+      {rows}
+      <View style={{ height: u.stacked ? frame.bottom + 24 : u.height / 2 }} />
+    </ScrollView>
+  );
+  return (
+    <View
+      style={{ flex: 1, paddingTop: u.stacked ? 0 : frame.top + u.px(40), paddingBottom: u.stacked ? frame.bottom : 0 }}
+      testID="screen-search"
+    >
+      {u.stacked ? null : <View style={{ marginBottom: u.px(8) }}>{header}</View>}
+      {gridArea ?? rowsArea}
       {scheduleSheet}
+      {dialog && !query ? (
+        <FilterDialog
+          id={dialog}
+          prefix="search"
+          kind={kind}
+          filters={filters}
+          onChange={onFilters}
+          onClose={() => setDialog(undefined)}
+        />
+      ) : null}
     </View>
   );
 }
 
+/** The recent searches' label: an icon and "Recent", not a chip. */
+function RecentLabel({ label }: { label: string }): ReactElement {
+  const frame = useFrame();
+  const { u } = frame;
+  return (
+    <View
+      style={{
+        height: pillHeight(u),
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginRight: u.stacked ? 8 : u.px(14),
+        marginBottom: u.stacked ? 0 : u.px(14),
+      }}
+    >
+      <Text variant="label" tone="ash" numberOfLines={1}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+const noop = (): void => undefined;
 const NONE: readonly Title[] = [];
 const NO_PEOPLE: readonly PersonHit[] = [];
-
-/** A person's cards (kept per person: rows are memoized on their items). */
-const cardsOf = new WeakMap<PersonHit, CardItem[]>();
-function personCards(p: PersonHit): CardItem[] {
-  let out = cardsOf.get(p);
-  if (!out) {
-    out = p.knownFor.map((x) => ({ id: x.id, title: x.name, ...(x.poster ? { image: x.poster } : {}) }));
-    cardsOf.set(p, out);
-  }
-  return out;
-}
+const NO_PROGS: readonly ProgrammeResult[] = [];

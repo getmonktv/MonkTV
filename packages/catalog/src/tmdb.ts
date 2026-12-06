@@ -798,8 +798,7 @@ export function createTmdb(key: string, language: string): Catalog {
             .sort((a, b) => score(b) - score(a) || (b.popularity || 0) - (a.popularity || 0))
             .map((k) => toTitle(k, undefined, genres || {}))
             .filter(isTitle),
-        }))
-        .filter((p) => p.knownFor.length);
+        }));
     },
     customRow,
     supports,

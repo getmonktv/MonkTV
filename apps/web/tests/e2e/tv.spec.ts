@@ -348,12 +348,12 @@ test.describe('TV', () => {
     await openSection(page, 'search');
     await expect(page.getByTestId('screen-search')).toBeVisible();
     await page.getByTestId('search-input').fill(name);
-    await expect(page.getByTestId('search-t-0')).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId('search-grid')).toContainText(name);
+    // The exact title first.
+    await expect(page.getByTestId('card-search-row-top-0')).toHaveAttribute('aria-label', name, { timeout: 20_000 });
     await page.getByTestId('search-input').fill('Aurora');
-    await expect(page.getByTestId('search-ch-0')).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId('search-ch-0')).toContainText('Aurora');
-    await page.getByTestId('search-ch-0').click();
+    await expect(page.getByTestId('card-search-row-ch-0')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('card-search-row-ch-0')).toContainText('Aurora');
+    await page.getByTestId('card-search-row-ch-0').click();
     await expect(page.getByTestId('screen-player')).toBeVisible();
     await expectVideoPlays(page, 1);
     await oneStream();

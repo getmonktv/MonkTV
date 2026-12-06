@@ -410,7 +410,7 @@ describe('TMDB', () => {
     expect(await tmdb().search('  ', signal())).toEqual([]);
   });
 
-  it('people: from the same search request, best known first, 3 at most, each with what they are known for', async () => {
+  it('people: from the same search request, best known first, 3 at most, with what they are known for (if TMDB says)', async () => {
     const c = tmdb();
     expect(await c.search('grigiotti', signal())).toEqual([]);
     const people = await c.searchPeople('grigiotti', signal());
@@ -419,8 +419,9 @@ describe('TMDB', () => {
     expect(people.length).toBeLessThanOrEqual(3);
     for (const p of people) {
       expect(p.name).toMatch(/Grigiotti/);
-      expect(p.knownFor.length).toBe(3);
-      expect(p.knownFor[0]!.id).toMatch(/^tmdb:movie:/);
+      // The mock knows nothing for every 5th person, as TMDB for some: the app asks `person` for them.
+      expect(p.knownFor.length).toBe(p.id % 5 ? 3 : 0);
+      if (p.knownFor[0]) expect(p.knownFor[0].id).toMatch(/^tmdb:movie:/);
     }
     expect(await cinemeta().searchPeople('grigiotti', signal())).toEqual([]);
   });

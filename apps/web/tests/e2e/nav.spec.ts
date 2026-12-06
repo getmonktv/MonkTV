@@ -2,7 +2,7 @@
 // web, Material 3 under ?look=material; an iPhone's holds four, Settings being Home's gear, and is the system's own on
 // iOS 26.1+, which cannot be drawn here: ?look=apple-glass draws the dock iPhones use before it), each section opening
 // at its root, the TV rail (Search on top, Settings at the bottom), global Search ("Search everything") and the search
-// scoped to Movies or Series, by taps on a phone and by keys on a TV; Movies' Filters by keys. Mocks only; nothing here opens a stream.
+// scoped to Movies or Series, by taps on a phone and by keys on a TV; the Discover filters by keys in Movies and in Search. Mocks only; nothing here opens a stream.
 import { expect, test } from './fixtures';
 import { focusedTestId, mock, openApp, openSection, press, shot } from './helpers';
 
@@ -108,4 +108,55 @@ test.describe('TV', () => {
     await expect.poll(() => focusedTestId(page)).toBe('browse-filters');
   });
 
+  test('N12. keys: Search › Series › Sort: Top rated › the filtered grid; Up to the filters, Back to the field; a query ranks', async ({
+    page,
+  }) => {
+    const asked: string[] = [];
+    page.on('request', (r) => {
+      const m = /api\.themoviedb\.org\/3\/(discover\/[a-z]+\?.*)$/.exec(r.url());
+      if (m) asked.push(decodeURIComponent(m[1]!));
+    });
+    await openApp(page);
+    await openSection(page, 'search');
+    await expect(page.getByTestId('card-search-row-trending-0')).toBeVisible();
+    // The field has the focus; Down: the type (Movies), Right: Series; then Right to Sort.
+    await press(page, 'ArrowDown', 1, 300);
+    expect(await focusedTestId(page)).toBe('search-type-movie');
+    await press(page, 'ArrowRight', 1, 250);
+    await press(page, 'Enter', 1, 400);
+    await expect(page.getByTestId('search-type-series')).toHaveAttribute('aria-checked', 'true');
+    await expect.poll(() => asked.some((q) => /^discover\/tv\?/.test(q))).toBe(true);
+    for (let i = 0; i < 4 && (await focusedTestId(page)) !== 'search-f-sort'; i++) await press(page, 'ArrowRight');
+    await press(page, 'Enter', 1, 500);
+    await press(page, 'ArrowRight', 1, 250);
+    await press(page, 'Enter', 1, 300);
+    await press(page, 'Escape', 1, 400);
+    // A set filter: the chip says its value, the rows give way to the grid.
+    await expect(page.getByTestId('search-f-sort')).toHaveText('Top rated');
+    await expect(page.getByTestId('search-t-0')).toBeVisible();
+    await expect(page.getByTestId('card-search-row-trending-0')).toHaveCount(0);
+    expect(asked.some((q) => /^discover\/tv\?.*sort_by=vote_average\.desc/.test(q))).toBe(true);
+    await press(page, 'ArrowDown', 1, 300);
+    expect(await focusedTestId(page)).toBe('search-t-0');
+    await shot(page, 'N12-tv-grid');
+    await press(page, 'ArrowUp', 1, 300);
+    expect(await focusedTestId(page)).toBe('search-f-sort');
+    // Back: the grid goes to the filters, the filters to the field.
+    await press(page, 'ArrowDown', 1, 300);
+    await press(page, 'Escape', 1, 300);
+    expect(await focusedTestId(page)).toBe('search-f-sort');
+    await press(page, 'Escape', 1, 300);
+    expect(await focusedTestId(page)).not.toMatch(/^search-/);
+    // Down from the field: the chips, on the one last used.
+    await press(page, 'ArrowDown', 1, 300);
+    expect(await focusedTestId(page)).toBe('search-f-sort');
+    await press(page, 'ArrowUp', 1, 300);
+    // A query: rows of results, the best match first.
+    const word = await aWord('movie');
+    await page.getByTestId('search-input').fill(word);
+    await expect(page.getByTestId('card-search-row-top-0')).toBeVisible();
+    await expect(page.getByTestId('card-search-row-top-0')).toHaveAttribute('aria-label', new RegExp(word, 'i'));
+    await expect(page.getByTestId('search-filters')).toHaveCount(0);
+    await shot(page, 'N12-tv-typed');
+  });
 });

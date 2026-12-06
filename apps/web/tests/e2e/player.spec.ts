@@ -43,7 +43,7 @@ test('a live channel that stops sending ends after 20 s as "no answer", with Try
   await addPanel(page, 'click', 'tsstall=3000;drip=1000');
   await openSection(page, 'search');
   await page.getByTestId('search-input').fill('Aurora');
-  await page.getByTestId('search-ch-0').click();
+  await page.getByTestId('card-search-row-ch-0').click();
   await expect(page.getByTestId('screen-player')).toBeVisible();
   await expectVideoPlays(page, 1);
   const playing = Date.now();

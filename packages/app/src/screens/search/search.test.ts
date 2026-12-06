@@ -6,11 +6,67 @@ import {
   DEBOUNCE_MS,
   PROGRAMME_AHEAD,
   createRecent,
+  createRecentRule,
   createSearchRunner,
+  matchTier,
+  rankTitles,
   programmeQuery,
   searchProgrammes,
   type Outcome,
 } from './model';
+
+describe('ranking (ARVIO)', () => {
+  const title = (name: string, n: number) => ({ id: `tmdb:movie:${n}`, type: 'movie' as const, name });
+  it('puts exact titles first, then without an article (English or Italian), then by word, keeping the order in a tier', () => {
+    expect(matchTier('Matrix', 'The Matrix')).toBe(1);
+    expect(matchTier('amica geniale', "L'amica geniale")).toBe(1);
+    expect(matchTier('pianista', 'Il pianista')).toBe(1);
+    expect(matchTier('fast & furious', 'Fast and Furious')).toBe(0);
+    expect(matchTier('Amélie', 'amelie')).toBe(0);
+    expect(matchTier('star', 'Star Wars')).toBe(2);
+    expect(matchTier('wars', 'Star Wars')).toBe(3);
+    expect(matchTier('wars star', 'Star Wars')).toBe(4);
+    expect(matchTier('sta', 'Star Wars')).toBe(5);
+    expect(matchTier('tar', 'Star Wars')).toBe(6);
+    expect(matchTier('zzz', 'Star Wars')).toBe(7);
+    const ranked = rankTitles('dune', [
+      title('Dune: Part Two', 1),
+      title('Children of Dune', 2),
+      title('Dune', 3),
+      title('Dunes', 4),
+      title('Dune', 3),
+      title('Jodorowsky’s Dune', 5),
+    ]);
+    expect(ranked.map((x) => x.id)).toEqual([
+      'tmdb:movie:3',
+      'tmdb:movie:1',
+      'tmdb:movie:2',
+      'tmdb:movie:5',
+      'tmdb:movie:4',
+    ]);
+  });
+});
+
+describe('recent searches rule', () => {
+  it('keeps a query only once it found something, on submit or when a result opens; never one letter', () => {
+    const kept: string[] = [];
+    const r = createRecentRule((q) => kept.push(q));
+    r.remember('dune', 0);
+    r.remember('d', 5);
+    expect(kept).toEqual([]);
+    r.remember(' dune ', 3);
+    expect(kept).toEqual(['dune']);
+    // Submitted before the answer: kept when it finds something, not when another query answers.
+    r.remember('matrix', undefined);
+    r.answered('matri', 4);
+    r.answered('Matrix', 2);
+    r.answered('matrix', 2);
+    expect(kept).toEqual(['dune', 'Matrix']);
+    r.remember('zzz', undefined);
+    r.answered('zzz', 0);
+    expect(kept).toEqual(['dune', 'Matrix']);
+  });
+});
 
 describe('search runner', () => {
   beforeEach(() => {
@@ -35,7 +91,7 @@ describe('search runner', () => {
     return { calls, queries, results, runner };
   }
 
-  it('waits 300 ms of rest and sends one request for a burst of keys', () => {
+  it('waits 260 ms of rest and sends one request for a burst of keys', () => {
     const { calls, queries, runner } = setup();
     runner.input('m');
     vi.advanceTimersByTime(200);

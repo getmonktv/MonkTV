@@ -1,13 +1,13 @@
-// Search logic without UI: the debounced, abortable queries (catalog, guide), programme search across the sources and
-// the recent searches. Channels and categories are matched by the Live model (the same ranking as Live's filter).
+// Search logic without UI: the debounced, abortable queries (catalog, guide), ARVIO's ranking of the titles found,
+// programme search across the sources and the recent searches (kept only once a query found something). Channels and categories are matched by the Live model (the same ranking as Live's filter).
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Kv } from '@monktv/platform/types';
 import { channelLabel, foldText, type Programme } from '@monktv/sources';
+import type { Title } from '@monktv/catalog';
 import { liveKey, type allRows, type LiveRow, type SourceLive } from '../live/model';
 
-export const DEBOUNCE_MS = 300;
-/** Shorter queries do not reach the catalog (one letter matches everything). Channels match from one character. */
-export const MIN_CATALOG = 2;
+/** As ARVIO: one letter is searched too. */
+export const DEBOUNCE_MS = 260;
 export const CHANNEL_LIMIT = 30;
 export const RECENT_MAX = 8;
 
@@ -87,6 +87,41 @@ export function createSearchRunner<T>(o: {
   };
 }
 
+// ── Ranking (ARVIO's SearchRanking) ──
+
+/** Accents and punctuation out, & as "and", apostrophes dropped, lower case. */
+const norm = (s: string): string => foldText(s.replace(/&/g, ' and ').replace(/['\u2019]/g, ''));
+/** Without a leading article: English, and Italian (l', un' joined to the word). */
+const bare = (s: string): string =>
+  norm(s.replace(/^\s*(l|un)['\u2019]\s*/i, '')).replace(/^(the|an|a|il|lo|la|i|gli|le|un|uno|una) /, '');
+
+/** How well a title matches, best 0: exact; exact without a leading article; starts with the query and a space; has it
+ *  as whole words; has every word; starts with it; contains it; the rest. */
+export function matchTier(query: string, name: string): number {
+  const q = norm(query);
+  const t = norm(name);
+  if (t === q) return 0;
+  if (bare(name) === bare(query)) return 1;
+  if (t.indexOf(`${q} `) === 0) return 2;
+  if (` ${t} `.indexOf(` ${q} `) >= 0) return 3;
+  const words = t.split(' ');
+  const want = q.split(' ').filter((w) => !!w);
+  if (want.length && want.every((w) => words.indexOf(w) >= 0)) return 4;
+  if (t.indexOf(q) === 0) return 5;
+  if (t.indexOf(q) >= 0) return 6;
+  return 7;
+}
+
+/** The titles best match first, the catalog's order kept within a tier; each title once. */
+export function rankTitles(query: string, titles: readonly Title[]): Title[] {
+  const seen = new Set<string>();
+  return titles
+    .filter((x) => !seen.has(x.id) && (seen.add(x.id), true))
+    .map((x, i) => ({ x, i, k: matchTier(query, x.name) }))
+    .sort((a, b) => a.k - b.k || a.i - b.i)
+    .map((r) => r.x);
+}
+
 // ── Programmes ──
 
 /** Programme search needs this many characters (and not only digits: those are channel numbers). */
@@ -156,6 +191,32 @@ export async function searchProgrammes(
 }
 
 // ── Recent searches ──
+
+/** ARVIO's rule: a query of 2 characters or more is kept once it found something, on submit or when a result opens;
+ *  typing alone never keeps one. Submitted before its answer, it is kept when the answer finds something. */
+export function createRecentRule(add: (query: string) => void): {
+  /** Submit, or a result opened. `found`: what the query shown found, undefined while it is searched. */
+  remember(query: string, found: number | undefined): void;
+  /** A query's answer arrived. */
+  answered(query: string, found: number): void;
+} {
+  let pending: string | undefined;
+  return {
+    remember(query, found) {
+      const q = query.trim();
+      pending = undefined;
+      if (q.length < 2) return;
+      if (found === undefined) pending = q;
+      else if (found > 0) add(q);
+    },
+    answered(query, found) {
+      const q = query.trim();
+      if (!pending || pending.toLowerCase() !== q.toLowerCase()) return;
+      pending = undefined;
+      if (found > 0) add(q);
+    },
+  };
+}
 
 export interface RecentStore extends StoreApi<{ list: readonly string[]; loaded: boolean }> {
   load(): Promise<void>;

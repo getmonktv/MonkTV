@@ -1,75 +1,83 @@
 import type { Dict } from '../../i18n';
+import type { DiscoverRowKey } from '../browse/model';
 
 export const strings: Dict<{
   title: string;
   placeholder: string;
   recent: string;
   clearRecent: string;
-  hint: string;
+  rows: Record<DiscoverRowKey, string>;
+  /** Result rows: {n} is how many. */
+  top: string;
+  movies: string;
+  series: string;
   channels: string;
   categories: string;
   onNow: string;
   later: string;
   until: string;
-  also: string;
-  showAll: string;
   nowLine: string;
   searchingGuide: string;
-  titles: string;
-  movie: string;
-  series: string;
   channelCount: { one: string; other: string };
   noResults: string;
   catalogDown: string;
   retry: string;
-  trending: string;
+  noTitles: string;
 }> = {
   en: {
-    title: 'Search everything',
-    placeholder: 'Movies, series, channels, programmes',
-    recent: 'Recent searches',
-    clearRecent: 'Clear recent searches',
-    hint: 'Find movies, series, channels and programmes.',
+    title: 'Search',
+    placeholder: 'Movies, series, people, channels, programmes',
+    recent: 'Recent',
+    clearRecent: 'Clear',
+    rows: {
+      trending: 'Trending',
+      year: 'Popular this year',
+      rated: 'Top rated',
+      new: 'New releases',
+      gems: 'Hidden gems',
+    },
+    top: 'Top results ({n})',
+    movies: 'Movies ({n})',
+    series: 'Series ({n})',
     channels: 'Channels',
     categories: 'Categories',
     onNow: 'On now',
     later: 'Later',
     until: 'until {time}',
-    also: '+{n}',
-    showAll: 'Show all ({n})',
     nowLine: 'Now: {title}',
     searchingGuide: 'Searching the guide…',
-    titles: 'Movies and series',
-    movie: 'Movie',
-    series: 'Series',
     channelCount: { one: '{n} channel', other: '{n} channels' },
     noResults: 'No results for “{q}”.',
-    catalogDown: 'Movies and series are not available now.',
+    catalogDown: 'Movies and series did not load. Check the connection.',
     retry: 'Try again',
-    trending: 'Trending now',
+    noTitles: 'No titles match these filters.',
   },
   it: {
-    title: 'Cerca ovunque',
-    placeholder: 'Film, serie, canali, programmi',
-    recent: 'Ricerche recenti',
-    clearRecent: 'Cancella le ricerche recenti',
-    hint: 'Trova film, serie, canali e programmi.',
+    title: 'Cerca',
+    placeholder: 'Film, serie, persone, canali, programmi',
+    recent: 'Recenti',
+    clearRecent: 'Cancella',
+    rows: {
+      trending: 'Di tendenza',
+      year: 'Popolari quest’anno',
+      rated: 'I più votati',
+      new: 'Nuove uscite',
+      gems: 'Gemme nascoste',
+    },
+    top: 'Risultati principali ({n})',
+    movies: 'Film ({n})',
+    series: 'Serie ({n})',
     channels: 'Canali',
     categories: 'Categorie',
     onNow: 'In onda ora',
     later: 'Più tardi',
     until: 'fino alle {time}',
-    also: '+{n}',
-    showAll: 'Mostra tutti ({n})',
     nowLine: 'Ora: {title}',
     searchingGuide: 'Ricerca nella guida…',
-    titles: 'Film e serie',
-    movie: 'Film',
-    series: 'Serie',
     channelCount: { one: '{n} canale', other: '{n} canali' },
     noResults: 'Nessun risultato per «{q}».',
-    catalogDown: 'Film e serie non disponibili ora.',
+    catalogDown: 'Film e serie non caricati. Controlla la connessione.',
     retry: 'Riprova',
-    trending: 'Di tendenza',
+    noTitles: 'Nessun titolo con questi filtri.',
   },
 };

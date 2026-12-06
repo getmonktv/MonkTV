@@ -7,6 +7,7 @@
 import { expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
 import {
+  aMovieName,
   addPanel,
   finishSetup,
   focusedTestId,
@@ -163,10 +164,13 @@ test.describe('TV', () => {
     await shot(page, 'P3-kids-live-empty');
     // A search of the kids profile.
     await openSection(page, 'search');
-    await page.getByTestId('search-input').fill('cartoons');
+    // Kept once it found something (a title of the mock's catalog).
+    const found = await aMovieName();
+    await page.getByTestId('search-input').fill(found);
+    await expect(page.getByTestId('card-search-row-top-0')).toBeVisible();
     await page.getByTestId('search-input').press('Enter');
     await page.getByTestId('search-input').fill('');
-    await expect(page.getByTestId('search-recent')).toContainText('cartoons');
+    await expect(page.getByTestId('search-recent')).toContainText(found);
 
     // Me: its own recent searches; a panel with adult groups, adult content shown.
     await openSettings(page);
@@ -200,7 +204,7 @@ test.describe('TV', () => {
     await page.getByTestId('settings-profile-switch').click();
     await page.getByTestId('profile-main').click();
     await expect(page.getByTestId('home-play')).toBeVisible();
-    expect(await getKv(page, `app:search:recent:${kidId}`)).toEqual(['cartoons']);
+    expect(await getKv(page, `app:search:recent:${kidId}`)).toEqual([found]);
     await openSettings(page);
     await page.getByTestId('settings-tab-profiles').click();
     await page.getByTestId(`settings-profile-${kidId}`).click();

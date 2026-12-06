@@ -233,7 +233,7 @@ test('S5. a Jellyfin server: sign in, find a film, play it', async ({ page }) =>
   await expect(page.getByTestId('src-0-status')).toContainText('Jellyfin', { timeout: 30_000 });
   await page.getByTestId('menu-search').click();
   await page.getByTestId('search-input').fill('Mock Film');
-  await page.getByTestId('search-grid').getByText('Mock Film 2', { exact: true }).first().click();
+  await page.locator('[data-testid^="card-search-row-"][aria-label="Mock Film 2"]').first().click();
   await expect(page.getByTestId('screen-title')).toBeVisible();
   await page.getByTestId('title-sources').click();
   const candidate = page.locator('[data-testid^="title-src-0-"]').first();
