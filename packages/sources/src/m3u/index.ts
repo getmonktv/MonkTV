@@ -3,7 +3,7 @@ import { StreamError } from '@monktv/player/types';
 import type { Format, Stream } from '@monktv/player/types';
 import { get, statusError } from '../core/http';
 import { listSource, rowByKey } from '../core/library';
-import type { LiveRow, Lists } from '../core/library';
+import type { LiveRow, Save } from '../core/library';
 import { formatOfExt } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
 import { forget, memo, secretGet, secretSet } from '../core/store';
@@ -91,7 +91,7 @@ export function open(entry: SourceEntry): Source {
   };
   const values = (): Promise<string[]> => memo(id, 'vals', async () => (await secretGet<string[]>(id, 'vals')) ?? []);
 
-  async function lists(signal: AbortSignal, progress: (d: number, t: number) => void): Promise<Lists> {
+  async function lists(signal: AbortSignal, progress: (d: number, t: number) => void, save: Save): Promise<string[]> {
     const s = await saved();
     // Seeded with the earlier values, so references in rows stored before stay valid.
     const table = new Map<string, number>();
@@ -101,7 +101,10 @@ export function open(entry: SourceEntry): Source {
     await secretSet(id, Array.from(table.keys()), 'vals');
     forget(id, 'vals');
     progress(1, 1);
-    return { live: p.live, movies: p.movies, series: p.series, epg: s.epg ? [s.epg] : p.epg };
+    await save('live', p.live);
+    await save('movies', p.movies);
+    await save('series', p.series);
+    return s.epg ? [s.epg] : p.epg;
   }
 
   async function stream(key: string, _signal: AbortSignal, catchup?: Programme): Promise<Stream> {

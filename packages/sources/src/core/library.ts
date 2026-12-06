@@ -18,7 +18,7 @@ import {
   memo,
   state,
 } from './store';
-import { abortError, childController, isAbort, raceAbort } from './util';
+import { abortError, childController, isAbort, pacer, raceAbort } from './util';
 import { CompactGuide } from '../xmltv/guide';
 import type { GuideData, TextPage } from '../xmltv/guide';
 
@@ -67,17 +67,27 @@ export interface SeriesRow {
   episodes?: EpisodeRow[];
 }
 
-export interface Lists {
-  live: LiveRow[];
-  movies: MovieRow[];
-  series: SeriesRow[];
-  /** XMLTV URLs for the guide (may hold credentials: memory only). */
+/** Takes a downloaded list as soon as it is whole, stores it and empties it: a kind hands each list over once and keeps
+ *  nothing of it, so the next one downloads without it in memory. */
+export interface Save {
+  (name: 'live', rows: LiveRow[]): Promise<void>;
+  (name: 'movies', rows: MovieRow[]): Promise<void>;
+  (name: 'series', rows: SeriesRow[]): Promise<void>;
+}
+
+/** What the guide needs of the live list, in list order, for the channels with a guide id: id, guide id, shift
+ *  (minutes) and catch-up days (0 for none). */
+export interface GuideChannels {
+  ids: string[];
   epg: string[];
+  shift: number[];
+  days: number[];
 }
 
 export interface ListKind {
-  /** Downloads the lists. Reports progress over its own steps and yields often. */
-  lists(signal: AbortSignal, progress: (done: number, total: number) => void): Promise<Lists>;
+  /** Downloads the lists, handing each to `save`, and gives the XMLTV URLs for the guide (they may hold credentials:
+   *  memory only). Reports progress over its own steps and yields often. */
+  lists(signal: AbortSignal, progress: (done: number, total: number) => void, save: Save): Promise<string[]>;
   stream(key: string, signal: AbortSignal, catchup?: Programme): Promise<Stream>;
   /** Episodes of a series whose row carries none. */
   episodes?(row: SeriesRow, signal: AbortSignal): Promise<EpisodeRow[]>;
@@ -287,20 +297,44 @@ export function listSource(entry: SourceEntry, kind: ListKind): Source {
     st.stop = controller;
     signal = controller.signal;
     const run = (async () => {
-      let steps = 1;
-      const lists = await kind.lists(signal, (d, t) => {
-        steps = t + 1;
-        report(d, steps);
-      });
-      // A removed source refuses the write, an abort stops it between pages.
-      await kvSetRows(id, 'live', lists.live, signal);
-      await kvSetRows(id, 'movies', lists.movies, signal);
-      await kvSetRows(id, 'series', lists.series, signal, (s) => 1 + (s.episodes ? s.episodes.length : 0));
+      let steps = 1,
+        chans: GuideChannels | undefined;
+      // What memory holds of the old lists goes before the new ones download, not after.
+      for (const k of ['live', 'moviesIndex', 'seriesIndex', 'guide', 'guideObject']) forget(id, k);
+      const tick = pacer(signal);
+      const save = async (name: 'live' | VodList, rows: Array<LiveRow | MovieRow | SeriesRow>): Promise<void> => {
+        if (name === 'live') {
+          const c: GuideChannels = (chans = { ids: [], epg: [], shift: [], days: [] });
+          for (let i = 0; i < rows.length; i++) {
+            if (!(i & 1023)) await tick();
+            const r = rows[i] as LiveRow;
+            if (!r.epg) continue;
+            c.ids.push(r.id);
+            c.epg.push(r.epg);
+            c.shift.push(r.shift || 0);
+            c.days.push(r.catchupDays || 0);
+          }
+        }
+        // A removed source refuses the write, an abort stops it between pages.
+        await kvSetRows<LiveRow | MovieRow | SeriesRow>(id, name, rows, signal, (r) =>
+          name === 'series' ? 1 + ((r as SeriesRow).episodes?.length ?? 0) : 1,
+        );
+        rows.length = 0;
+        forget(id, name === 'live' ? 'live' : `${name}Index`);
+      };
+      const epg = await kind.lists(
+        signal,
+        (d, t) => {
+          steps = t + 1;
+          report(d, steps);
+        },
+        save,
+      );
       forget(id);
-      if (lists.epg.length) {
+      if (epg.length && chans && chans.ids.length) {
         try {
           const { ingestGuide } = await import('../xmltv');
-          const got = await ingestGuide(lists.epg, lists.live, { signal, scope: id });
+          const got = await ingestGuide(epg, chans, { signal, scope: id });
           if (got) {
             const { b, ...head } = got.guide;
             // Texts first: until the guide switches too, its old one finds another stamp on them and shows none.

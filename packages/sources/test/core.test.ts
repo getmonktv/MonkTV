@@ -5,7 +5,7 @@ import { gzipSync } from 'fflate';
 // @ts-ignore -- Node module; this package has no Node types
 import { readFileSync, readdirSync } from 'node:fs';
 import { loadLive, rowByKey, titleFields } from '../src/core/library';
-import type { Lists, MovieRow, SeriesRow } from '../src/core/library';
+import type { ListKind, LiveRow, MovieRow, SeriesRow } from '../src/core/library';
 import { cleanTitle, matchRule, tagsOf, wanted } from '../src/core/match';
 import {
   brand,
@@ -35,6 +35,22 @@ import type { Body } from '../src/core/http';
 import { PE, U, P, kvWrites, startIptvMock, type Mock } from './helpers';
 
 const signal = (): AbortSignal => new AbortController().signal;
+interface Lists {
+  live: LiveRow[];
+  movies: MovieRow[];
+  series: SeriesRow[];
+  epg: string[];
+}
+/** A kind's lists() that hands over copies of these lists (save empties what it gets). */
+const handing =
+  (get: () => Lists): ListKind['lists'] =>
+  async (_s, _p, save) => {
+    const l = get();
+    await save('live', l.live.slice());
+    await save('movies', l.movies.slice());
+    await save('series', l.series.slice());
+    return l.epg;
+  };
 const CORPUS = new URL('../../../fixtures/iptv/corpus/', import.meta.url).pathname;
 const read = (p: string): Uint8Array => new Uint8Array(readFileSync(CORPUS + p));
 const bodyOf = (bytes: Uint8Array, size = 7): Body => {
@@ -516,10 +532,7 @@ describe('xmltv', () => {
     const orig = platform.fetch;
     (platform as { fetch: typeof fetch }).fetch = async () => new Response(`${x}</tv>`);
     try {
-      const live = [
-        { id: '1', name: 'N', epg: 'n.it', catchupDays: 7 },
-        { id: '2', name: 'M', epg: 'm.it' },
-      ];
+      const live = { ids: ['1', '2'], epg: ['n.it', 'm.it'], shift: [0, 0], days: [7, 0] };
       const g = new CompactGuide((await ingestGuide(['http://g.test/x.xml'], live, { signal: never, now }))!.guide);
       expect(g.nowNext('1', now)[0]).toBeDefined();
       expect(g.window('1', now - 7 * 86400, now).length).toBeGreaterThan(600);
@@ -728,7 +741,7 @@ describe('stored lists', () => {
     let next: Lists = { live: [], movies: movies(1500, 'old'), series: [], epg: [] };
     const src = listSource(
       { id, kind: 'm3u', name: 'x', enabled: true },
-      { lists: async () => next, stream: () => Promise.reject(new Error('no stream here')) },
+      { lists: handing(() => next), stream: () => Promise.reject(new Error('no stream here')) },
     );
     await src.sync!(signal());
     expect(await kvGetRows(id, 'movies')).toEqual(next.movies);
@@ -756,6 +769,33 @@ describe('stored lists', () => {
     await removeSource(id);
   });
 
+  it('a sync stores each list as it arrives and empties it, the old ones dropped from memory first', async () => {
+    const id = 'src_sync_each';
+    const live: LiveRow[] = [{ id: 'c1', name: 'One', epg: 'one.it' }];
+    const src = listSource(
+      { id, kind: 'm3u', name: 'x', enabled: true },
+      {
+        lists: async (_s, _p, save) => {
+          expect(state(id).cache.has('live')).toBe(false);
+          const rows = live.slice();
+          await save('live', rows);
+          expect(rows).toEqual([]);
+          expect(await kvGetRows(id, 'live')).toEqual(live);
+          await save('movies', []);
+          await save('series', []);
+          return [];
+        },
+        stream: () => Promise.reject(new Error('no stream here')),
+      },
+    );
+    await kvSetRows(id, 'live', [{ id: 'old', name: 'Old' }], signal());
+    await loadLive(id);
+    expect(state(id).cache.has('live')).toBe(true);
+    await src.sync!(signal());
+    expect(await loadLive(id)).toEqual(live);
+    await removeSource(id);
+  });
+
   it('Play keeps only an index of films and series, reads their rows from storage', async () => {
     const id = 'src_vod_index';
     try {
@@ -779,7 +819,7 @@ describe('stored lists', () => {
       const lists: Lists = { live: [{ id: 'c1', name: 'One', url: 'u' }], movies, series, epg: [] };
       const src = listSource(
         { id, kind: 'm3u', name: 'x', enabled: true },
-        { lists: async () => lists, stream: () => Promise.reject(new Error('no stream here')) },
+        { lists: handing(() => lists), stream: () => Promise.reject(new Error('no stream here')) },
       );
       const heat = { type: 'movie' as const, tmdb: 949, titles: ['Heat'], year: 1995 };
       await expect(src.find(heat, signal())).rejects.toMatchObject({ reason: 'not-ready' });

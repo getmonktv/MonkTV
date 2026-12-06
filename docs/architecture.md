@@ -70,9 +70,12 @@ update them from ARVIO's `YouTubeExtractor.kt`.
   `withAddons()` adds the subtitle extras and the built-ins. Adding never fetches a link
   that may be a stream. Each source syncs every 24 h (a failure after 1 h); at start one that synced before waits 6 min
   (as ARVIO), so stored lists show and the start stays light. Sync runs in-thread with streaming parsers that yield,
-  only while nothing plays: bodies in chunks of at most 16 KB, JSON lists cut into items for the native `JSON.parse`,
-  lists and guide stored in pages of ~1000 rows (`kvSetRows`) into the slot not in use, switched last. The guide in
-  memory holds times and titles only: descriptions are text pages apart (`guideText`, ~32k characters each, a text
+  only while nothing plays: bodies in chunks of at most 16 KB, JSON lists cut into items for the native `JSON.parse`
+  (Stalker's `get_all_channels` too, inside `js.data`: no size cap), lists and guide stored in pages of ~1000 rows
+  (`kvSetRows`) into the slot not in use, switched last. A sync first drops what memory holds of the old lists; each
+  list is stored as soon as it has downloaded and then emptied (`Save`), so the next one downloads without it, and the
+  guide gets only the channels' guide ids, shifts and catch-up days (`GuideChannels`). The guide in memory holds times
+  and titles only: descriptions are text pages apart (`guideText`, ~32k characters each, a text
   once per page), and `Guide.description` reads the one page a programme needs (4 kept), once the keys rest. A guide
   stored before them keeps its descriptions inline until the next sync.
 - **Play walk**: `findAll` gives candidates grouped by source in user order. Play tries sure, supported candidates in

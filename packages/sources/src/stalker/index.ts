@@ -7,7 +7,7 @@ import type { Stream } from '@monktv/player/types';
 import { platform } from '@monktv/platform';
 import { get, readAll, statusError } from '../core/http';
 import { listSource, rowByKey, titleFields } from '../core/library';
-import type { EpisodeRow, LiveRow, Lists, MovieRow, SeriesRow } from '../core/library';
+import type { EpisodeRow, LiveRow, MovieRow, Save, SeriesRow } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
 import { kvGet, kvSet, memo, secretGet, secretSet, state } from '../core/store';
@@ -480,7 +480,7 @@ export function open(entry: SourceEntry): Source {
     });
   const saveTable = (t: Map<string, number>): Promise<void> => secretSet(id, Array.from(t.keys()), 'vals');
 
-  async function lists(signal: AbortSignal, progress: (d: number, t: number) => void): Promise<Lists> {
+  async function lists(signal: AbortSignal, progress: (d: number, t: number) => void, save: Save): Promise<string[]> {
     const l = await login();
     const ask = (p: Params): Promise<unknown> => call(id, l, p, signal);
     const endpoint = (await session(id, l, signal)).endpoint;
@@ -526,6 +526,10 @@ export function open(entry: SourceEntry): Source {
         { left: PAGES },
         addLive,
       );
+    seenLive.clear();
+    // Rows are stored after the credentials their commands refer to.
+    await saveTable(vals);
+    await save('live', live);
     progress(1, 3);
 
     /** Rows of one section: all at once ('*'), or category by category when that gives nothing. */
@@ -564,11 +568,13 @@ export function open(entry: SourceEntry): Source {
         ),
       );
     });
+    await saveTable(vals);
+    await save('movies', movies);
     progress(2, 3);
     await section('series', (o) => show(o, `s:${str(o.id)}`));
-    await saveTable(vals);
+    await save('series', series);
     progress(3, 3);
-    return { live, movies, series, epg: [] };
+    return [];
   }
 
   /** Seasons and episodes of a show, named `S1E2`. Episodes keep their command when the portal gives it with the list. */

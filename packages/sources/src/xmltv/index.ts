@@ -4,7 +4,7 @@
 import { Parser } from 'htmlparser2';
 import { bounded, get } from '../core/http';
 import type { Body } from '../core/http';
-import type { LiveRow } from '../core/library';
+import type { GuideChannels } from '../core/library';
 import { abortError, isAbort, pacer } from '../core/util';
 import { TextPages } from './guide';
 import type { GuideData, TextPage } from './guide';
@@ -258,23 +258,23 @@ export function dedupe(list: Prog[], from: number): Prog[] {
   return out;
 }
 
-/** Downloads every URL in turn and builds the guide for `live` and its text pages. Undefined when nothing usable
+/** Downloads every URL in turn and builds the guide for the channels and its text pages. Undefined when nothing usable
  *  arrived. */
 export async function ingestGuide(
   urls: string[],
-  live: LiveRow[],
+  live: GuideChannels,
   o: { signal: AbortSignal; scope?: string; now?: number },
 ): Promise<{ guide: GuideData; texts: TextPage[] } | undefined> {
   const now = o.now ?? Math.floor(Date.now() / 1000);
   // Each guide channel from its own catch-up start (at most 7 days back), else 6 hours back.
   const owned = new Map<string, number>();
   const tick = pacer(o.signal);
-  for (let i = 0; i < live.length; i++) {
+  for (let i = 0; i < live.ids.length; i++) {
     if (!(i & 1023)) await tick();
-    const r = live[i]!;
-    if (!r.epg) continue;
-    const from = now - (r.catchupDays ? Math.min(r.catchupDays, 7) * 86400 : 6 * 3600);
-    owned.set(r.epg, Math.min(from, owned.get(r.epg) ?? from));
+    const epg = live.epg[i]!,
+      days = live.days[i]!;
+    const from = now - (days ? Math.min(days, 7) * 86400 : 6 * 3600);
+    owned.set(epg, Math.min(from, owned.get(epg) ?? from));
   }
   if (!owned.size) return undefined;
   const to = now + 4 * 86400;
@@ -292,24 +292,24 @@ export async function ingestGuide(
   const texts = new TextPages(Date.now());
   const data: GuideData = { v: 2, ids: [], blocks: [], shifts: [], s: texts.stamp, tp: texts.starts, b: [] };
   const blockOf = new Map<string, number>();
-  for (let i = 0; i < live.length; i++) {
+  for (let i = 0; i < live.ids.length; i++) {
     // A list of 300k channels takes long even when they share a few blocks.
     if (!(i & 1023)) await tick();
-    const r = live[i]!;
-    const list = r.epg ? into.get(r.epg) : undefined;
-    if (!r.epg || !list) continue;
-    let b = blockOf.get(r.epg);
+    const epg = live.epg[i]!;
+    const list = into.get(epg);
+    if (!list) continue;
+    let b = blockOf.get(epg);
     if (b === undefined) {
-      const kept = dedupe(trim(list, now), owned.get(r.epg)!);
+      const kept = dedupe(trim(list, now), owned.get(epg)!);
       b = data.b.length;
-      blockOf.set(r.epg, b);
+      blockOf.set(epg, b);
       data.b.push([kept.map((p) => p.start), kept.map((p) => p.stop), kept.map((p) => p.title)]);
       for (const p of kept) texts.add(p.desc);
       await tick();
     }
-    data.ids.push(r.id);
+    data.ids.push(live.ids[i]!);
     data.blocks.push(b);
-    data.shifts.push((r.shift || 0) * 60);
+    data.shifts.push(live.shift[i]! * 60);
   }
   return { guide: data, texts: texts.done() };
 }

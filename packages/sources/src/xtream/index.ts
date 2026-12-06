@@ -5,7 +5,7 @@ import type { Stream } from '@monktv/player/types';
 import { getJson, getJsonItems } from '../core/http';
 import type { GetOptions } from '../core/http';
 import { listSource, titleFields } from '../core/library';
-import type { EpisodeRow, LiveRow, Lists, MovieRow, SeriesRow } from '../core/library';
+import type { EpisodeRow, LiveRow, MovieRow, Save, SeriesRow } from '../core/library';
 import { formatOfExt, isSeparator } from '../core/match';
 import type { Claim, Probed } from '../core/registry';
 import { forget, kvGet, kvSet, memo, secretGet, secretSet } from '../core/store';
@@ -159,12 +159,16 @@ async function list<R extends { key?: string; id?: string }>(
   } catch (e) {
     if (isAbort(e)) throw e;
   }
-  const rows = new Map<string, R>();
+  const rows: R[] = [],
+    seen = new Set<string>();
   const add = (v: unknown, cat?: string): void => {
     const x = obj(v);
     const r = norm(x, cats.get(str(x.category_id) || cat || ''));
     const k = r && (r.key || r.id);
-    if (r && k && !rows.has(k)) rows.set(k, r);
+    if (r && k && !seen.has(k)) {
+      seen.add(k);
+      rows.push(r);
+    }
   };
   let complete = false;
   try {
@@ -192,9 +196,25 @@ async function list<R extends { key?: string; id?: string }>(
       fails = ok ? 0 : fails + 1;
       if (fails >= 3) break;
     }
-    if (!rows.size) throw new SourceError('unreachable', 'The provider did not send its lists.');
+    if (!rows.length) throw new SourceError('unreachable', 'The provider did not send its lists.');
   }
-  return Array.from(rows.values());
+  return rows;
+}
+
+/** Keeps, in place, the playlist rows `keep` accepts, as Xtream's own: without URL and headers (set to undefined, not
+ *  deleted: an object keeps its shape, and storage drops them). */
+function asXtream<R extends { url?: string; headers?: Record<string, string> }>(
+  rows: R[],
+  keep: (r: R) => boolean,
+): R[] {
+  let n = 0;
+  for (const r of rows)
+    if (keep(r)) {
+      r.url = r.headers = undefined;
+      rows[n++] = r;
+    }
+  rows.length = n;
+  return rows;
 }
 
 const XT_ID = /^(?:[me]:)?\d+(?:#\d+)?(?:\.[a-z0-9]+)?$/i;
@@ -207,7 +227,7 @@ export function open(entry: SourceEntry): Source {
     return l;
   };
 
-  async function lists(signal: AbortSignal, progress: (d: number, t: number) => void): Promise<Lists> {
+  async function lists(signal: AbortSignal, progress: (d: number, t: number) => void, save: Save): Promise<string[]> {
     const l = await login();
     const o: GetOptions = { signal, scope: id, timeout: 30_000 };
     const epg = [l.epg || `${l.base}/xmltv.php?username=${enc(l.user)}&password=${enc(l.pass)}`];
@@ -217,40 +237,34 @@ export function open(entry: SourceEntry): Source {
       await kvSet(id, 'account', accountOf(account(j)));
       await kvSet(id, 'clock', clockOf(j));
       progress(1, 4);
-      const live = await list(l, ['get_live_categories', 'get_live_streams'], liveRow, o);
+      await save('live', await list(l, ['get_live_categories', 'get_live_streams'], liveRow, o));
       progress(2, 4);
-      const movies = await list(l, ['get_vod_categories', 'get_vod_streams'], movieRow, o);
+      await save('movies', await list(l, ['get_vod_categories', 'get_vod_streams'], movieRow, o));
       progress(3, 4);
-      const series = await list(l, ['get_series_categories', 'get_series'], seriesRow, o);
+      await save('series', await list(l, ['get_series_categories', 'get_series'], seriesRow, o));
       progress(4, 4);
-      return { live, movies, series, epg };
+      return epg;
     } catch (e) {
-      if (isAbort(e) || !l.m3u || (e instanceof SourceError && (e.reason === 'auth' || e.reason === 'expired')))
-        throw e;
-      // The API failed: the account's playlist carries the same stream ids, so channels and keys stay the same.
+      // Only an API that failed falls back: not a write, an abort or a refused account.
+      if (isAbort(e) || !l.m3u || !(e instanceof SourceError) || e.reason === 'auth' || e.reason === 'expired') throw e;
+      // The account's playlist carries the same stream ids, so channels and keys stay the same.
       const { fetchPlaylist } = await import('../m3u/parse');
       const p = await fetchPlaylist(l.m3u, signal, id, new Map());
-      const plain = <R extends { url?: string; headers?: Record<string, string> }>(r: R): R => {
-        const c = Object.assign({}, r);
-        delete c.url;
-        delete c.headers;
-        return c;
-      };
       progress(4, 4);
-      return {
-        live: p.live
-          .filter((r) => XT_ID.test(r.id))
-          .map((r) => {
-            const c = plain(r);
-            delete c.catchup;
-            return c;
-          }),
-        movies: p.movies.filter((r) => XT_ID.test(r.key)).map(plain),
-        series: p.series.map((s) =>
-          Object.assign({}, s, { episodes: (s.episodes || []).filter((e) => XT_ID.test(e.key)).map(plain) }),
-        ),
-        epg: l.epg ? epg : p.epg.length ? p.epg : epg,
-      };
+      await save(
+        'live',
+        asXtream(p.live, (r) => {
+          r.catchup = undefined;
+          return XT_ID.test(r.id);
+        }),
+      );
+      await save(
+        'movies',
+        asXtream(p.movies, (r) => XT_ID.test(r.key)),
+      );
+      for (const s of p.series) s.episodes = asXtream(s.episodes || [], (e) => XT_ID.test(e.key));
+      await save('series', p.series);
+      return l.epg ? epg : p.epg.length ? p.epg : epg;
     }
   }
 
